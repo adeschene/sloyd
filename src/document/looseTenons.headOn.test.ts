@@ -82,12 +82,23 @@ describe('head-on mortises shorten evenly (fu 907)', () => {
     expect(words).toContain(p.skipped[0]!.reason);
   });
 
-  it('two Dominos head-on still skip the later joint', () => {
-    // Two 8x50s: 25 mm + 1/16" = 1.047" each, 2.09" > 1 3/4": they meet; neither is shortened.
+  it('two Dominos head-on: neither shortened; the later joint STAGGERED along its run (fu 932 M3, was a skip)', () => {
+    // Two 8x50s: 25 mm + 1/16" = 1.047" each, 2.09" > 1 3/4": they meet; neither is shortened, the later one moves along the shelf's
+    // run by ceilGrid(22 mm + TOUCH) = 15/16".
     const doc = post(1.75, 0.75);
     const p = plan(doc, { domino: '8x50' });
-    expect(p.joints).toBe(1);
-    expect(p.skipped[0]!.reason).toBe(dominoWouldMeet('Left shelf – Post', 'Post'));
+    expect(p.joints).toBe(2);
+    expect(p.skipped).toEqual([]);
+    const ms = mortisesOf(p.parts.get('M')!);
+    // Two per joint (Auto on the 11-1/4" run), one joint per face: the later face's pair is the earlier's moved as ONE block.
+    expect(ms).toHaveLength(4);
+    for (const m of ms) expect(m.depth).toBe(25 / 25.4 + 1 / 16);
+    const [lo, hi] = (['min', 'max'] as const).map((from) => ms.filter((m) => m.from === from).map((m) => m.station).sort((a, b) => a - b));
+    expect(lo).toHaveLength(2);
+    const d = [Math.abs(lo![0]! - hi![0]!), Math.abs(lo![1]! - hi![1]!)];
+    expect(d[0]).toBeCloseTo(d[1]!, 9);
+    expect(d[0]).toBeCloseTo(15 / 16, 9);
+    expect(dominoWouldMeet('Left shelf – Post', 'Post')).toBe('its Dominos would meet the Left shelf – Post joint\'s Dominos inside Post (try a shorter size)');
   });
 
   it('doubled rows head-on (1 1/2" shelves into a 1 3/4" post): both planned, each joint\'s post mortises one depth, 13/16"', () => {

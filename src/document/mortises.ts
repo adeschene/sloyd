@@ -452,6 +452,17 @@ function piecesHulls(b: Pick<Board, Dimension>, m: Mortise, fr: MortiseFrame = m
   return [main, hullOf(st.mouth, st.bottom, fr.axis)];
 }
 
+/** The corner points of each of the mortise's pieces (`piecesHulls`' pieces: the main prism, then a usable step's step piece), in
+ *  `b`'s frame: what the Domino corner stagger (fu 932 M3, `looseTenonPlan.ts` `staggerOf`) boxes as its blockers, so it reads
+ *  the same pieces `meets` judges. */
+export function mortisePieceCorners(b: Pick<Board, Dimension>, m: Mortise): V3[][] {
+  const fr = mortiseFrame(b, m);
+  const main = [...fr.mouth, ...fr.bottom];
+  if (!stepUsable(b, m)) return [main];
+  const st = stepPiece(fr, m);
+  return [main, [...st.mouth, ...st.bottom]];
+}
+
 /** A hull of every piece of every one of `b`'s mortises with a finite placement (`piecesHulls`, the per-piece hulls
  *  `mortiseFaults`' `meets` and `boreMeetsMortise` judge), for another feature's meets test (splined miters spec §4: a slot
  *  meets any mortise piece). A non-finite mortise has no prism and contributes none. */

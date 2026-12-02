@@ -95,6 +95,22 @@ export const dominoTooShortFor = (n: number, size: DominoSize) => `too short for
  *  `A – B`; `part` the part they meet in. Copy review fu 915 A: `try`, since a shorter size does not always clear (DA-R1). */
 export const dominoWouldMeet = (other: string, part: string) =>
   `its Dominos would meet the ${other} joint's Dominos inside ${part} (try a shorter size)`;
+/** A later DOMINO joint that would meet another joint's mortises inside `part`, where no stagger along its run fits (fu 932 M3,
+ *  Domino corner stagger spec): `other` the joint it meets, `A – B`. Draft (copy review owed). A shorter size can still clear by
+ *  depth, so the hint stays. */
+export const dominoNoRoomToStagger = (other: string, part: string) =>
+  `its Dominos would meet the ${other} joint's mortises inside ${part}, and there isn't room along the joint to set them past (try a shorter size)`;
+/** The same, inside a part whose mortises are SHARED (a link or a copy), where no stagger is tried (the spec's linked-legs ruling).
+ *  Draft (copy review owed). */
+export const dominoLinkedMeet = (other: string, part: string) =>
+  `its Dominos would meet the ${other} joint's mortises inside ${part} (unlink ${part} to stagger them, or try a shorter size)`;
+/** A planned Domino meeting a mortise already in `part` that is half of no loose pair (fu 932 M3, clause (b)), where no stagger
+ *  fits. Draft (copy review owed). */
+export const dominoNoRoomPastStored = (part: string) =>
+  `its Dominos would meet a mortise already in ${part}, and there isn't room along the joint to set them past (try a shorter size)`;
+/** The same inside a part whose mortises are shared (no stagger tried). Draft (copy review owed). */
+export const dominoLinkedMeetStored = (part: string) =>
+  `its Dominos would meet a mortise already in ${part} (unlink ${part} to stagger them, or try a shorter size)`;
 /** A SHOP-MADE joint whose mortises would meet the EARLIER joint's Dominos inside one part (C12, DA-R3: the later joint is skipped,
  *  never the Domino shortened); it has no Dominos of its own, so `dominoWouldMeet`'s "its Dominos … pick a shorter size" would be
  *  wrong. `other` is the earlier joint, `A – B`. Kept by the copy review (fu 915 A). */

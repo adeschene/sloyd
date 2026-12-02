@@ -8,7 +8,7 @@ import { dominoDims } from './dominos';
 import { uniqueName } from './names';
 import { flatDocument, worldParts } from './tree';
 import { plumbTable } from './looseTenonFixtures';
-import { dominoAcrossTooThin, dominoTooShortFor, dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseWouldMeet } from './looseTenonText';
+import { dominoAcrossTooThin, dominoNoRoomToStagger, dominoTooShortFor, dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino } from './looseTenonText';
 import { TOUCH } from './checkTolerances';
 
 /*
@@ -138,21 +138,16 @@ describe('a corner (C12): the corner rule never shortens a Domino', () => {
     expect(deep('8x50')).toBeGreaterThan(near('8x50') + TOUCH);
   });
 
-  it('8x50: the later joint skipped, dominoWouldMeet; the earlier planned at FULL depth (never shortened)', () => {
+  it('8x50: both joints at FULL depth (never shortened); the later one STAGGERED (fu 932 M3, was a skip)', () => {
     const doc = corner();
     const p = plan(doc, { domino: '8x50' });
-    expect(p.joints).toBe(1);
-    expect(p.skipped).toHaveLength(1);
-    const s = p.skipped[0]!;
-    const earlier = ['Front apron – Front left leg', 'Front left leg – Front apron', 'Left apron – Front left leg', 'Front left leg – Left apron']
-      .find((n) => s.reason === dominoWouldMeet(n, 'Front left leg'));
-    expect(earlier).toBeDefined();
-    expect(s.reason).not.toBe(looseWouldMeet(earlier!));
+    expect(p.joints).toBe(2);
+    expect(p.skipped).toEqual([]);
     const ms = allFresh(doc, p);
-    expect(ms).toHaveLength(2);
+    expect(ms).toHaveLength(4);
     for (const m of ms) {
       expect(m.domino).toBe('8x50');
-      expect(m.depth!).toBeGreaterThanOrEqual(25 / 25.4 + C);
+      expect(m.depth!).toBe(25 / 25.4 + C);
     }
     expect(dominoWouldMeet('Front apron – Front left leg', 'Front left leg'))
       .toBe('its Dominos would meet the Front apron – Front left leg joint\'s Dominos inside Front left leg (try a shorter size)');
@@ -215,7 +210,8 @@ describe('a corner (C12): the corner rule never shortens a Domino', () => {
       // The EARLIER joint is the one planned: the apron that was not skipped.
       const other = [[s.a, s.b].includes('Left apron') ? 'Front apron' : 'Left apron', 'Front left leg'];
       const names = [`${other[0]} – ${other[1]}`, `${other[1]} – ${other[0]}`];
-      const want = names.flatMap((n) => [skippedShop ? looseMeetsDomino(n, 'Front left leg') : dominoWouldMeet(n, 'Front left leg')]);
+      // A Domino later joint is staggered where it can be (fu 932 M3); past a 2" shop-made mortise it cannot: no room.
+      const want = names.flatMap((n) => [skippedShop ? looseMeetsDomino(n, 'Front left leg') : dominoNoRoomToStagger(n, 'Front left leg')]);
       expect(want).toContain(s.reason);
       reasons.set(skippedShop ? 'shop' : 'domino', s.reason);
     }
@@ -337,11 +333,11 @@ describe('the DF 700 sizes (fu 916)', () => {
     expect(p.skipped[0]!.reason).toMatch(/^the joint is 1-1\/2" long, and a Domino 14 × 100 needs \d/);
     expect(p.skipped[0]!.reason).not.toMatch(/loose tenon/);
   });
-  it('two 14x140s into one 4" leg at one height: the later joint skipped with dominoWouldMeet', () => {
+  it('two 14x140s into one 4" leg: the later joint STAGGERED, both at full depth (fu 932 M3, was a skip)', () => {
     const doc = docOf(plumbTable(true, { leg: 4, apron: 1.75 }).filter((b) => ['FL', 'AF', 'AL'].includes(b.id)));
     const p = plan(doc, { domino: '14x140' });
-    expect(p.joints).toBe(1);
-    expect(p.skipped).toHaveLength(1);
-    expect(p.skipped[0]!.reason).toMatch(/^its Dominos would meet the .* joint's Dominos inside Front left leg \(try a shorter size\)$/);
+    expect(p.joints).toBe(2);
+    expect(p.skipped).toEqual([]);
+    for (const m of allFresh(doc, p)) expect(m.depth).toBe(70 / 25.4 + C);
   });
 });

@@ -73,9 +73,11 @@ skip; it now also re-runs from unshifted stations). Step 8 (`mortiseFaults` on b
 step 10 assertion confirm as today; a stagger never bypasses them.
 
 **When the stagger fails.** The later joint is skipped in Domino words that say why (draft, copy review owed):
-`its Dominos would meet the <earlier> joint's Dominos inside <Leg>, and there isn't room along the joint to set them past`. (b)'s failure names the existing mortise's joint when it is a recognised
-pair, else `a mortise in <Leg>`. `dominoWouldMeet`'s `(try a shorter size)` is dropped from the stagger-failed case (a shorter
-size moves nothing along the run); it stays where today's other Domino skips use it.
+`its Dominos would meet the <earlier> joint's mortises inside <Leg>, and there isn't room along the joint to set them past (try a shorter size)`.
+*Amended (planning, Claude's call):* the shorter-size hint is KEPT — a shorter Domino can still clear by depth (the 8x40/8x50 fixture);
+"mortises", since the earlier joint may be shop-made. (b)'s failure names the existing mortise's joint when it is a recognised
+pair, else `a mortise already in <Leg>`. ~~`dominoWouldMeet`'s `(try a shorter size)` is dropped from the stagger-failed case~~
+(superseded by the amendment above).
 
 ## Readers this touches
 
@@ -110,6 +112,15 @@ each corner; X-ray); then the same with Loose tenon the joints on all four (8 jo
 
 Docs: inv 71's corner rule gains the stagger clause (full in `docs/invariants.md`, condensed in CLAUDE.md); fu 932 M3 closes; a new
 fu for the copy review of the new sentence.
+
+## Amended (final review, Claude's calls under the user's "use your best judgement")
+
+- I1 fixed: the blockers are every PIECE `meets` judges (a usable step too, `mortisePieceCorners`); pinned.
+- M2: the no-stagger gate is the part where the Dominos MEET; a linked or copied APRON may be staggered (step 9 keeps its group
+  agreeing or refuses; measured benign). Kept.
+- M3: "the same layout" holds for the same ORDER; added one at a time in another order, the apron added later is the one moved.
+- M5 fixed: the horizontal tie reads A's STORED frame (`flip`).
+- M4, M6 and the tie's missing pin: record-only (fu 937).
 
 ## Left to the builder
 
