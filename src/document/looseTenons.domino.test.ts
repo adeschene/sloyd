@@ -51,7 +51,7 @@ describe('looseTenonOf for a Domino', () => {
     const t = looseTenonOf(f, looseTenonJoints(f)[0]!, 0);
     const d = dominoDims('5x30');
     expect(t.length).toBe(30 / MM);
-    expect(t).toEqual({ thickness: d.thickness, width: d.width, length: d.length, material: 'oak', picked: false });
+    expect(t).toEqual({ thickness: d.thickness, width: d.width, length: d.length, material: 'oak', picked: false, round: true });   // a Domino is round (fu 898)
   });
   it('a units switch to metric keeps the Domino and the length', () => {
     const f = pair(undefined, undefined, METRIC_MM);

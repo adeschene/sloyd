@@ -16,7 +16,8 @@ export const LOOSE_TENONS_HEADING = 'Loose tenons';
  *  cut list; a coarser display precision rounds it UP again (`ceilToTick`: a blank never reads short, `keyRowLine`'s rule). */
 export function looseTenonRowLine(qty: number, t: LooseTenon, materialLabel: string, units: Units): string {
   const f = (n: number) => formatLength(n, units);
-  return `${qty} × ${f(ceilToTick(t.length, units))} × ${f(t.width)} × ${f(t.thickness)}, ${materialLabel}, loose tenons`;
+  // A ROUND tenon (fu 898; a draft for the copy review): the blank's numbers, and its edges to round over.
+  return `${qty} × ${f(ceilToTick(t.length, units))} × ${f(t.width)} × ${f(t.thickness)}, ${materialLabel}, loose tenons${t.round ? ', edges rounded' : ''}`;
 }
 
 /** A loose tenon piece's name in Buying (its planing note, a board layout's key), shared by every piece of row `n`. */
@@ -192,14 +193,26 @@ export const looseMortiseRow = (partner: string, via?: string, material?: string
 };
 /** The Loose tenons section's material select (fu 900, loose tenon material spec §5) and its first option. */
 export const LOOSE_FIELD_MATERIAL = 'Tenon material';
+/** The Mortise ends select (round-ended mortises spec §7, fu 898): square, as before, or round (a router bit's or a Domino's
+ *  half-circle ends). A Domino shows Round, disabled. `Mortise ends`, not `Ends` (copy review fu 924): beside `Tenon` and `Tenon
+ *  material` a bare `Ends` reads as the tenon's. */
+export const LOOSE_FIELD_ENDS = 'Mortise ends';
+export const LOOSE_ENDS_SQUARE = 'Square';
+export const LOOSE_ENDS_ROUND = 'Round';
 export const LOOSE_MATERIAL_SAME = 'Same as the part';
 /** The store's refusal of an edit to a paired mortise (fu 906 H). */
 export const LOOSE_MORTISE_LOCKED = 'This mortise is half of a loose tenon. To change it, remove it and loose-tenon the joint again.';
 
 /** Buying's planing note for a loose tenon piece (fu 906 F, as `keyPlaneNote`): `Loose tenons, row 4: resaw or plane 3/4" stock
  *  to 1/4", grain along the tenon`. */
-export const looseTenonPlaneNote = (name: string, stock: string, thickness: string) =>
-  `${name}: resaw or plane ${stock} stock to ${thickness}, grain along the tenon`;
+export const looseTenonPlaneNote = (name: string, stock: string, thickness: string, round = false) =>
+  `${name}: resaw or plane ${stock} stock to ${thickness}, grain along the tenon${round ? LOOSE_ROUND_TAIL : ''}`;
+/** A ROUND tenon's own Buying note (fu 898): appended to the planing note, or, when the stock is the tenon's thickness already, said
+ *  alone (`looseTenonRoundNote`). Copy review fu 924: `round over` is the router's verb, and `a half-round` says how far (a radius of
+ *  half the thickness, the mortise's half-circle ends) without printing a radius a fraction display could round. */
+const LOOSE_ROUND_WORDS = 'round over both edges to a half-round';
+const LOOSE_ROUND_TAIL = `; ${LOOSE_ROUND_WORDS}`;
+export const looseTenonRoundNote = (name: string) => `${name}: ${LOOSE_ROUND_WORDS}`;
 
 /**
  * The Plans key's line for ONE part's side of a loose-tenon joint (fu 904, loose tenon callouts spec §4.3; copy reviewed
@@ -210,13 +223,14 @@ export const looseTenonPlaneNote = (name: string, stock: string, thickness: stri
 export function looseTenonKeyText(mortises: readonly Mortise[], units: Units, rows: 1 | 2 = 1): string {
   const f = (n: number) => formatLength(n, units);
   const m = mortises[0]!;
-  return `Loose tenon, ${mortiseCount(mortises.length, rows)} ${f(Math.min(m.long, m.short))} × ${f(Math.max(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
+  return `Loose tenon, ${mortiseCount(mortises.length, rows, m.ends === 'round')} ${f(Math.min(m.long, m.short))} × ${f(Math.max(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
 }
 
 /** `N mortise(s)`, or with two rows (fu 902, spec §5.6, biscuits' grammar) `2 rows of <N/2> mortise(s)`. */
-const mortiseCount = (n: number, rows: 1 | 2) => {
+const mortiseCount = (n: number, rows: 1 | 2, round = false) => {
   const per = rows === 2 ? n / 2 : n;
-  const words = `${per} ${per === 1 ? 'mortise' : 'mortises'}`;
+  // Round ends (fu 898; a draft for the copy review): `round-ended mortise(s)`.
+  const words = `${per} ${round ? 'round-ended ' : ''}${per === 1 ? 'mortise' : 'mortises'}`;
   return rows === 2 ? `2 rows of ${words}` : words;
 };
 

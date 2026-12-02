@@ -233,3 +233,19 @@ describe('Loose tenon again keeps a joint\'s rows (fu 902, spec §4 C4)', () => 
     expect(p.skipped.map((s) => s.reason)).toEqual([looseTooThinRows(9 / 16, 25 / 16, IMPERIAL) + LOOSE_AGAIN_KEPT]);
   });
 });
+
+/* Round-ended mortises Task 6 (spec §7, C5): Again keeps each joint's ends, whatever the panel's Ends says. */
+describe('Again keeps the ends (fu 898, C5)', () => {
+  const ends = (doc: SloydDocument) => worldParts(doc).flatMap((b) => mortisesOf(b).map((m) => m.ends ?? 'square'));
+  it('a round joint re-planned with the panel at Square stays round', () => {
+    const doc = tenon(plainDoorFrame(), { ends: 'round' });
+    const after = applyLooseTenons(doc, again(doc, { ends: null }));
+    expect(new Set(ends(after))).toEqual(new Set(['round']));
+    expect(pairs(after)).toBe(4);
+  });
+  it('a square joint re-planned with the panel at Round stays square', () => {
+    const doc = tenon(plainDoorFrame());
+    const after = applyLooseTenons(doc, again(doc, { ends: 'round' }));
+    expect(new Set(ends(after))).toEqual(new Set(['square']));
+  });
+});

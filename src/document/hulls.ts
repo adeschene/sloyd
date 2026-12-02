@@ -82,12 +82,15 @@ export function hullsMeet(A: Hull, B: Hull): boolean {
   return true;
 }
 
-/** `mortisePrism`'s construction for any prism given by its mouth and bottom corners (each a mouth corner + depth along the
- *  axis). The caps are pushed OUT by `push` (PRISM_EPS by default; `0`, the exact prism, for `throughSlotPieces`). */
-export function prismPlanes(mouth: Quad, bottom: Quad, push = PRISM_EPS): Plane[] {
+/** `mortisePrism`'s construction for any CONVEX prism given by its mouth and bottom rings (each bottom vertex a mouth vertex + the
+ *  same vector along the axis): one side plane per ring edge, then the mouth's cap, then the bottom's — N sides and two caps (a
+ *  quadrilateral's four sides, exactly as before; a round-ended mortise's stadium, fu 898). The caps are pushed OUT by `push`
+ *  (PRISM_EPS by default; `0`, the exact prism, for `throughSlotPieces`). */
+export function prismPlanes(mouth: readonly V3[], bottom: readonly V3[], push = PRISM_EPS): Plane[] {
+  const n = mouth.length;
   const c: V3 = [0, 0, 0];
-  for (const p of [...mouth, ...bottom]) for (let i = 0; i < 3; i += 1) c[i] += p[i]! / 8;
-  const axis = unit([bottom[0][0] - mouth[0][0], bottom[0][1] - mouth[0][1], bottom[0][2] - mouth[0][2]]);
+  for (const p of [...mouth, ...bottom]) for (let i = 0; i < 3; i += 1) c[i] += p[i]! / (2 * n);
+  const axis = unit([bottom[0]![0] - mouth[0]![0], bottom[0]![1] - mouth[0]![1], bottom[0]![2] - mouth[0]![2]]);
   const inward = (n: V3, p: V3, push: number): Plane => {
     const u = unit(n);
     const k = dot(u, c) - dot(u, p) < 0 ? -1 : 1;
@@ -95,15 +98,15 @@ export function prismPlanes(mouth: Quad, bottom: Quad, push = PRISM_EPS): Plane[
     return { n: nn, d: -dot(nn, p) + push };
   };
   const out: Plane[] = [];
-  for (let i = 0; i < 4; i += 1) {
-    const a = mouth[i]!, b = mouth[(i + 1) % 4]!;
+  for (let i = 0; i < n; i += 1) {
+    const a = mouth[i]!, b = mouth[(i + 1) % n]!;
     out.push(inward(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], axis), a, 0));
   }
   // The caps: the mouth's and the bottom's planes are parallel (the bottom is parallel to the face).
-  const fn = cross([mouth[1][0] - mouth[0][0], mouth[1][1] - mouth[0][1], mouth[1][2] - mouth[0][2]],
-    [mouth[3][0] - mouth[0][0], mouth[3][1] - mouth[0][1], mouth[3][2] - mouth[0][2]]);
-  out.push(inward(fn, mouth[0], push));
-  out.push(inward(fn, bottom[0], push));
+  const [m0, m1, ml] = [mouth[0]!, mouth[1]!, mouth[n - 1]!];
+  const fn = cross([m1[0] - m0[0], m1[1] - m0[1], m1[2] - m0[2]], [ml[0] - m0[0], ml[1] - m0[1], ml[2] - m0[2]]);
+  out.push(inward(fn, m0, push));
+  out.push(inward(fn, bottom[0]!, push));
   return out;
 }
 

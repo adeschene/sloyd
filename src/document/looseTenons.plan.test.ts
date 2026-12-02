@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, migrateDocument } from './document';
 import type { BiscuitSlot, Board, Definition, Mortise, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
+import { looseAgainPlan } from './looseAgain';
 import { looseTenonJoints } from './looseTenons';
 import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { biscuitSpec } from './biscuitModel';
@@ -417,5 +418,60 @@ describe('a reveal (fu 903): the row is centred on the contact, not on the recei
       expect(z).toHaveLength(2);
       expect((z[0]! + z[1]!) / 2).toBeCloseTo(1, 9);
     }
+  });
+});
+
+/*
+ * Round-ended mortises Task 6 (spec §7, fu 898): `LooseFields.ends`. Shop-made joints planned with `ends: 'round'` store it on every
+ * planned mortise, both sides; the default stores no key; a Domino never stores it (C9: round by its size).
+ */
+describe('Ends: Round (fu 898)', () => {
+  const planned = (doc: SloydDocument, p: Plan) => [...p.parts.keys()].flatMap((id) => fresh(doc, p, id));
+  it('the door frame planned round: every planned mortise, both sides, stores ends round; the plan pairs and is sound', () => {
+    const doc = plainDoorFrame();
+    const p = plan(doc, { ends: 'round' });
+    expect(p.joints).toBe(4);
+    const ms = planned(doc, p);
+    expect(ms).toHaveLength(8);
+    for (const m of ms) expect(m.ends).toBe('round');
+    sound(doc, p);
+  });
+  it('the default (square) stores no ends key', () => {
+    const doc = plainDoorFrame();
+    for (const m of planned(doc, plan(doc))) expect('ends' in m).toBe(false);
+    for (const m of planned(doc, plan(doc, { ends: null }))) expect('ends' in m).toBe(false);
+  });
+  it('a Domino plan with Ends round stores NO ends key (C9)', () => {
+    const doc = plainDoorFrame();
+    const ms = planned(doc, plan(doc, { ends: 'round', domino: '5x30' }));
+    expect(ms.length).toBeGreaterThan(0);
+    for (const m of ms) { expect(m.domino).toBe('5x30'); expect('ends' in m).toBe(false); }
+  });
+  it('round pair across a mirrored instance: the definition stores ends on every mortise and every joint pairs', () => {
+    const d: Definition = { id: 'd', boards: looseCarcase(), instances: [], hardware: [] };
+    const inst = (id: string, x: number, mirrored: boolean) => ({ id, name: `Case ${id}`, definition: 'd', position: [x, 0, 0] as [number, number, number], rotation: 0 as const, ...(mirrored ? { mirrored: true as const } : {}) });
+    const doc = docOf([], { definitions: [d], instances: [inst('i1', 100, true), inst('i2', 0, false)] });
+    const p = plan(doc, { ends: 'round' });
+    expect(p.joints).toBe(8);
+    const after = sound(doc, p);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+    for (const b of after.definitions[0]!.boards as Board[]) for (const m of mortisesOf(b)) expect(m.ends).toBe('round');
+  });
+});
+
+describe('linked copies must agree on ends (fu 898: agreeMortises compares ends)', () => {
+  it('Again on two linked rails whose joints were left with different ends (a hand edit) refuses: the Shape cannot hold both', () => {
+    const before = linked([2, 3]);
+    const doc = applyLooseTenons(before, plan(before, { ends: 'round' }));
+    // Hand edit: the stiles' halves of the BOTTOM rail's joints made square; the Shape's (both rails') and the top rail's stay round.
+    const flat = flatDocument(doc);
+    const square = new Set(looseTenonJoints(flat).flatMap((j) => {
+      const [a, b] = [flat.boards[j.a]!, flat.boards[j.b]!];
+      if (a.id !== 'rail-b' && b.id !== 'rail-b') return [];
+      return j.pairs.map((p) => (a.id === 'rail-b' ? p.mb : p.ma));
+    }));
+    expect(square.size).toBe(2);
+    const edited: SloydDocument = { ...doc, boards: (doc.boards as Board[]).map((b) => (b.id.startsWith('stile') ? { ...b, mortises: mortisesOf(b).map((m) => { if (!square.has(m.id)) return m; const { ends: _e, ...rest } = m; return rest; }) } : b)) };
+    expect(looseAgainPlan(edited, ALL(edited), AUTO)).toBe(looseLinkedDisagree(['Bottom rail', 'Top rail']));
   });
 });

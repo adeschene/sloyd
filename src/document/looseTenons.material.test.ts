@@ -32,7 +32,7 @@ describe('the pair material (spec §4)', () => {
   });
   it("no pick → part A's, not picked, the numbers unchanged", () => {
     const t = tenon(rawPair());
-    expect(t).toEqual({ thickness: 0.25, width: 2, length: 2, material: 'oak', picked: false });
+    expect(t).toEqual({ thickness: 0.25, width: 2, length: 2, material: 'oak', picked: false, round: false });
   });
   it("a pick equal to part A's material is still picked (C10)", () => {
     const t = tenon(both(rawPair(), 'oak'));

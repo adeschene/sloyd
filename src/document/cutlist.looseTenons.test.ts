@@ -181,3 +181,46 @@ describe('Buying buys the loose tenons (spec §5)', () => {
     expect(p.entries[0]!.lines.some((l) => l.includes('loose'))).toBe(false);
   });
 });
+
+/*
+ * Round-ended mortises Task 7 (spec §8, fu 898): the words. Drafts for the copy review.
+ */
+describe('round loose tenons on the cut list and in Buying (fu 898)', () => {
+  const round = (flat: FlatDocument, only?: (b: Board) => boolean): FlatDocument => ({
+    ...flat, boards: flat.boards.map((b) => (!b.mortises || (only && !only(b)) ? b : { ...b, mortises: b.mortises.map((m) => ({ ...m, ends: 'round' as const })) })),
+  });
+  it('a round row keeps the blank\'s numbers and says the edges are rounded; the square line is unchanged', () => {
+    expect(buildCutList(doorFrame()).looseTenons!.rows[0]!.line).toBe(LINE);
+    const r = buildCutList(round(doorFrame())).looseTenons!.rows[0]!;
+    expect(r).toMatchObject({ qty: 4, length: 2, width: 2, thickness: 0.25, round: true });
+    expect(r.line).toBe('4 × 2" × 2" × 1/4", Pine, loose tenons, edges rounded');
+    expect('round' in buildCutList(doorFrame()).looseTenons!.rows[0]!).toBe(false);
+  });
+  it('round and square tenons of one size are TWO rows', () => {
+    // Only the top rail's two joints round (both halves: its mortises and the stiles' facing it are found by joint).
+    const flat = doorFrame();
+    const j = looseTenonJoints(flat).filter((x) => [x.a, x.b].some((i) => flat.boards[i]!.id === 'rail-t'));
+    const ids = new Set(j.flatMap((x) => x.pairs.flatMap((p) => [p.ma, p.mb])));
+    const mixed = { ...flat, boards: flat.boards.map((b) => ({ ...b, mortises: b.mortises?.map((m) => (ids.has(m.id) ? { ...m, ends: 'round' as const } : m)) })) };
+    const rows = buildCutList(mixed).looseTenons!.rows;
+    expect(rows.map((r) => r.qty).sort()).toEqual([2, 2]);
+    expect(rows.filter((r) => r.round)).toHaveLength(1);
+  });
+  it('metric round row: whole mm, edges rounded', () => {
+    expect(buildCutList(round(doorFrame(METRIC))).looseTenons!.rows[0]!.line).toBe('4 × 50 mm × 50 mm × 6 mm, Pine, loose tenons, edges rounded');
+  });
+  it('Buying: a round row\'s planing note says to round over both edges to a half-round; the square note is unchanged', () => {
+    const flat = round(doorFrame());
+    const list = buildCutList(flat);
+    const p = buildPurchase(flat, list, defaultShop());
+    const n = list.looseTenons!.rows[0]!.number;
+    expect(p.entries[0]!.notes.filter((s) => s.includes('Loose tenons'))).toEqual([`Loose tenons, row ${n}: resaw or plane 3/4" stock to 1/4", grain along the tenon; round over both edges to a half-round`]);
+  });  it('Buying: a round tenon from stock its thickness already says only to round the edges', () => {
+    const flat = round(doorFrame());
+    const list = buildCutList(flat);
+    const stock = [{ id: 'q', thickness: 0.25, width: 3.5, length: 48, price: null }, { id: 's', thickness: 0.75, width: 3.5, length: 96, price: null }];
+    const p = buildPurchase(flat, list, shopWith({ pine: { mode: 'piece', stock } }));
+    const n = list.looseTenons!.rows[0]!.number;
+    expect(p.entries[0]!.notes.filter((s) => s.includes('Loose tenons'))).toEqual([`Loose tenons, row ${n}: round over both edges to a half-round`]);
+  });
+});

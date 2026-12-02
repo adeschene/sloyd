@@ -169,7 +169,8 @@ export function mortiseText(m: Mortise, units: Units, b?: Board, vertical = true
     : m.through ? `${f(m.short)} × ${f(m.long)}, through,` : `${f(m.short)} × ${f(m.long)} × ${f(m.depth ?? 0)} deep`;
   const words = stepWords(m, units, b, vertical);
   const step = words ? `, ${words}` : '';
-  return `Mortise ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}`;
+  // A shop-made round-ended mortise (fu 898; a draft for the copy review) says so; a Domino's size already does.
+  return `${m.ends === 'round' && !m.domino ? 'Round-ended mortise' : 'Mortise'} ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}`;
 }
 
 /** Where a tenon seated in a THROUGH mortise ends against the far face (through-tenons spec §7.3; new copy, to the copy-review

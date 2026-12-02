@@ -122,6 +122,13 @@ describe('seatedInMortise (spec §5.1)', () => {
   const [a, b, r] = doc.boards as [Board, Board, Board];
   const [t0, t1] = r.rectTenons as [RectTenon, RectTenon];
 
+  it('a round-ended mortise seats no cut tenon (fu 898, inv 67): the same mortise, round, refuses the tenon it seated', () => {
+    const mR: Mortise = { ...mA, ends: 'round' };
+    const aR = { ...a, mortises: [mR] };
+    expect(seatedInMortise(r, t0, a, mA)).toBe(true);
+    expect(seatedInMortise(r, t0, aR, mR)).toBe(false);
+    expect(seatedInMortise(r, t0, { ...a, mortises: [{ ...mA, domino: '5x30' as const }] }, { ...mA, domino: '5x30' })).toBe(false);
+  });
   it('seated: a matching tenon and mortise, each end in its own post only', () => {
     expect(seatedInMortise(r, t0, a, mA)).toBe(true);
     expect(seatedInMortise(r, t1, b, mB)).toBe(true);

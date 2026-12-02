@@ -248,6 +248,8 @@ interface LooseTenonRow {
   line: string;
   /** The row's pieces' ids (`CutListLooseTenons.pieces`), in joint order. */
   pieceIds: string[];
+  /** Present (and `true`) only on a row of ROUND tenons (fu 898, `LooseTenon.round`): its edges are rounded over full. */
+  round?: true;
 }
 
 /** The Loose tenons block: its rows, and every tenon as a plain solid PIECE (a `Board`, never a document part) for Buying to
@@ -871,7 +873,8 @@ function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: n
       if (dominoOf(doc, j, i) !== null) continue;
       const exact = looseTenonOf(doc, j, i);
       const blank = ceilToGrid(exact.length, doc.units);
-      const key = [exact.material, String(blank), String(exact.width), String(exact.thickness)].join('|');
+      // Round and square tenons of one size are two rows (fu 898); a square row's key is as before.
+      const key = [exact.material, String(blank), String(exact.width), String(exact.thickness), ...(exact.round ? ['round'] : [])].join('|');
       let row = byKey.get(key);
       if (!row) { row = { t: { ...exact, length: blank }, pieces: [] }; byKey.set(key, row); }
       const t = row.t;
@@ -891,7 +894,7 @@ function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: n
     const number = last + rows.length + 1;
     own.forEach((p, i) => { p.id = `${LOOSE_TAG}${number}.${i + 1}`; p.name = looseTenonPieceName(number); });
     rows.push({ key, number, qty: own.length, length: t.length, width: t.width, thickness: t.thickness, material: t.material,
-      line: looseTenonRowLine(own.length, t, catalog.label(t.material), doc.units), pieceIds: own.map((p) => p.id) });
+      line: looseTenonRowLine(own.length, t, catalog.label(t.material), doc.units), pieceIds: own.map((p) => p.id), ...(t.round ? { round: true as const } : {}) });
     pieces.push(...own);
   }
   return { rows, pieces };

@@ -42,8 +42,10 @@ describe('the cut list skips Domino pairs (spec §7, G3)', () => {
   });
 
   it('weight is unchanged: the same frame with `domino` stripped weighs the same, and the fill is read (mixed materials)', () => {
+    // A Domino is round-ended (fu 898, C2): the stripped frame keeps that shape as shop-made round ends, so only the mark differs.
     const flat = oakRails(dominoDoorFrame());
-    const a = buildCutList(flat), b = buildCutList(strip(flat));
+    const roundStripped = (f: FlatDocument): FlatDocument => ({ ...f, boards: f.boards.map((b) => ({ ...b, mortises: b.mortises?.map((m) => ({ ...m, ends: 'round' as const })) })) });
+    const a = buildCutList(flat), b = buildCutList(roundStripped(strip(flat)));
     expect(a.pounds).toBe(b.pounds);
     expect(a.weight).toEqual(b.weight);
     expect(a.groups.map((g) => g.pounds)).toEqual(b.groups.map((g) => g.pounds));

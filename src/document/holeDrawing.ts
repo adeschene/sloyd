@@ -5,7 +5,7 @@ import { partGeometry } from './bodies';
 import { camLoop, HOLE_EPS, holeBottom, holePieces, holeRing, tiltedHole, type Hole } from './holes';
 import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
-import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
+import { mortiseInStock, mortiseLines, mouthRing, stadiumRings } from './mortises';
 import { biscuitLens, hasMiterSlots, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
 import { isBiscuitSlot } from './biscuitModel';
@@ -379,6 +379,37 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       push(l.walls);
       push(l.bottom);
       push(l.exit);   // a through mortise's exit outline (its bottom list is empty); a blind one's is empty
+      continue;
+    }
+    if (m.round) {
+      // A clean ROUND-ENDED mortise (fu 898, C11): its stadium at the drawings' chord count, mouth and bottom (or exit) as outlines,
+      // and, as a bore draws its two tangent lines, the SILHOUETTE generators: ring vertex i, from mouth to bottom, where the two
+      // wall facets meeting there face opposite ways to the view, or where a run of facets square to the view begins (a straight
+      // wall seen edge-on is the outline's side). Down the axis every facet is square to the view, with no run to enter: none. A
+      // silhouette is not a facet edge (inv 16).
+      const r = stadiumRings(m.mouth, m.bottom, DRAWING_HOLE_SEGMENTS / 2);
+      const mouth = r.mouth.map(P), bottom = r.bottom.map(P);
+      out.push(...outline(mouth, toward).map(([A, E]) => ({ A, E, id: m.id })));
+      if (visibleOnly) {
+        if (m.through) out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
+        continue;
+      }
+      const n = mouth.length;
+      const minus = (p: readonly number[], q: readonly number[]): Vec3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
+      const axis = minus(bottom[0]!, mouth[0]!);
+      const facing = (i: number) => {
+        const a = mouth[i]!, b = mouth[(i + 1) % n]!;
+        const d = dot(cross(minus(b, a), axis), toward);
+        return Math.abs(d) <= 1e-9 * Math.hypot(...minus(b, a)) * Math.hypot(...axis) ? 0 : Math.sign(d);
+      };
+      const f = mouth.map((_, i) => facing(i));
+      for (let i = 0; i < n; i += 1) {
+        const before = f[(i + n - 1) % n]!, after = f[i]!;
+        // Opposite ways: a silhouette. Entering a run of facets square to the view (a straight wall seen edge-on, along `long`): that
+        // run IS the outline's side, drawn once, at its first vertex (its last projects onto the same line).
+        if ((before !== 0 && after !== 0 && before !== after) || (before !== 0 && after === 0)) out.push({ A: mouth[i]!, E: bottom[i]!, id: m.id });
+      }
+      out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
       continue;
     }
     // A stepped mortise's mouth is its whole opening (`mouthRing`: main and step as one outline, the shared edge not drawn).

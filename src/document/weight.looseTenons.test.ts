@@ -104,7 +104,9 @@ describe('a picked loose-tenon material weighs (fu 900)', () => {
   });
   it('a Domino pair with a maple pick fills both sides in maple at h = l / 2 (Review Focus 4)', () => {
     const fills = looseFills(picked(dominoDoorFrame('5x30'), 'maple'));
-    const half = (5 / 25.4) * (30 / 25.4) / 2 * (19 / 25.4);
+    // A Domino is round-ended (fu 898, C2): its section is the stadium, (W − T)·T + π·T²/4 with T 5 mm, W 19 mm; h = l / 2.
+    const [T, W] = [5 / 25.4, 19 / 25.4];
+    const half = ((W - T) * T + (Math.PI * T ** 2) / 4) * (30 / 25.4) / 2;
     expect([...fills.keys()].sort()).toEqual(['rail-b', 'rail-t', 'stile-l', 'stile-r']);
     for (const v of fills.get('stile-l')!) {
       expect(v.material).toBe('maple');

@@ -190,7 +190,6 @@
  "document/holeText.ts:miterFaceWhere",
  "document/holes.ts:HEAD_ANGLES",
  "document/holes.ts:HOLE_FIELDS",
- "document/holes.ts:HOLE_SEGMENTS",
  "document/jointClear.ts:NotClear",
  "document/jointClear.ts:effectiveZone",
  "document/jointOverlap.ts:jointOverlapNotes",

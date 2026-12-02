@@ -3,7 +3,7 @@ import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
 import { builtRectTenons, hasHaunch, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane } from './rectTenons';
-import { hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, stepCentre } from './mortises';
+import { hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, roundEnded, stepCentre } from './mortises';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { add, cross, dot, sub } from './vec';
@@ -74,6 +74,8 @@ const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
  */
 export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes?: readonly BandType[]): boolean {
   if (a === b || a.id === b.id) return false;
+  // A ROUND-ENDED mortise (fu 898, inv 67; a Domino's too) seats no cut tenon: a square-edged tenon does not go into half-circle ends.
+  if (roundEnded(m)) return false;
   if (!builtRectTenons(a).some((x) => x === t || (x.id === t.id && sameRectTenon(x, t)))) return false;
   if (!isThrough(m) && t.length > mortiseDepth(b, m) + TOUCH) return false;
   if (mortiseFaults(b, m, bandTypes).length > 0) return false;

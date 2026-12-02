@@ -71,7 +71,7 @@ describe('the Loose tenons section', () => {
     await user.type(screen.getAllByLabelText('Thickness').at(-1)!, '3/8{Enter}');
     await user.type(screen.getAllByLabelText('Count').at(-1)!, '2{Enter}');
     await user.click(button());
-    expect(spy).toHaveBeenCalledWith(expect.arrayContaining(ALL), { thickness: 0.375, width: null, depth: null, count: 2, domino: null, material: null, rows: null });
+    expect(spy).toHaveBeenCalledWith(expect.arrayContaining(ALL), { thickness: 0.375, width: null, depth: null, count: 2, domino: null, material: null, rows: null, ends: null });
     expect(screen.getByText('Loose-tenoned 4 joints.')).toBeTruthy();
     await user.type(screen.getAllByLabelText('Width').at(-1)!, '1{Enter}');
     expect(screen.queryByText('Loose-tenoned 4 joints.')).toBeNull();
@@ -240,5 +240,33 @@ describe('the Rows select (fu 902)', () => {
     const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText('Tenon'), 'Domino 5 × 30');
     expect([...rows().options].map((o) => o.text)).toEqual(['Auto', '1', '2']);
+  });
+});
+
+/* Round-ended mortises Task 6 (spec §7, fu 898): the Ends select. */
+describe('the Mortise ends select (fu 898, label by the copy review fu 924)', () => {
+  const ends = () => screen.getByLabelText('Mortise ends') as HTMLSelectElement;
+  it('Square (the default) and Round; Round passes ends round', async () => {
+    const spy = vi.fn(() => null);
+    useStore.setState({ looseTenonButts: spy });
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    expect([...ends().options].map((o) => o.text)).toEqual(['Square', 'Round']);
+    expect(ends().value).toBe('square');
+    await user.click(button());
+    expect(spy).toHaveBeenLastCalledWith(ALL, expect.objectContaining({ ends: null }));
+    await user.selectOptions(ends(), 'Round');
+    await user.click(button());
+    expect(spy).toHaveBeenLastCalledWith(ALL, expect.objectContaining({ ends: 'round' }));
+  });
+  it('a Domino shows Round, disabled; back to Shop-made restores the choice', async () => {
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText('Tenon'), 'Domino 5 × 30');
+    expect(ends().value).toBe('round');
+    expect(ends().disabled).toBe(true);
+    await user.selectOptions(screen.getByLabelText('Tenon'), 'Shop-made');
+    expect(ends().value).toBe('square');
+    expect(ends().disabled).toBe(false);
   });
 });

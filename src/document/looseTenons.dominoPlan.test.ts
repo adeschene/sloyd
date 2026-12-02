@@ -265,15 +265,19 @@ describe('a Domino pair\'s halves and fill are l / 2 whatever the units (spec §
   const halfVolumes = (flat: ReturnType<typeof flatDocument>) => [...looseTenonHalves(flat).values()].flat().map((h) => h.pieces[0]!.volume);
   const fillVolumes = (flat: ReturnType<typeof flatDocument>) => [...looseFills(flat).values()].flat().map((f) => f.volume);
 
-  it('planned in imperial, switched to metric: each half and the fill are T × W × l/2', () => {
+  it('planned in imperial, switched to metric: each half and the fill are the round section × l/2', () => {
+    // A Domino is round-ended (fu 898, C2): the fill weighs the exact stadium (W − T)·T + π·T²/4; the drawn half is the inscribed
+    // stadium (HOLE_SEGMENTS / 2 = 24 chords per end), a regular 48-gon of radius T/2 plus the straight run.
     const d = dominoDims('5x30');
-    const want = d.thickness * d.width * (d.length / 2);
+    const fill = ((d.width - d.thickness) * d.thickness + (Math.PI * d.thickness ** 2) / 4) * (d.length / 2);
+    const drawn = ((d.width - d.thickness) * d.thickness + 24 * (d.thickness / 2) ** 2 * Math.sin(Math.PI / 24)) * (d.length / 2);
     for (const units of [null, METRIC]) {
       const flat = planned(units);
       const hs = halfVolumes(flat);
       expect(hs).toHaveLength(2);
-      for (const v of hs) expect(v).toBeCloseTo(want, 12);
-      expect(fillVolumes(flat)).toEqual([want]);
+      for (const v of hs) expect(v).toBeCloseTo(drawn, 12);
+      expect(fillVolumes(flat)).toHaveLength(1);
+      expect(fillVolumes(flat)[0]).toBeCloseTo(fill, 15);
     }
   });
 
