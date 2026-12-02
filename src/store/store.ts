@@ -19,7 +19,7 @@ import { socketPlan } from '../document/legSockets';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
-import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type TenonApronOptions } from '../document/aprons';
+import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type LooseApronOptions, type TenonApronOptions } from '../document/aprons';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
@@ -795,7 +795,7 @@ interface StoreState {
    * AND the new mortises. The apron is selected (through `selectionPatch`); held points re-judged (inv 24). Null on success;
    * null and nothing done while exploded (inv 47) or gesturing, and for a stale leg id.
    */
-  addApron: (legIds: [string, string], o: ApronOptions | TenonApronOptions) => string | null;
+  addApron: (legIds: [string, string], o: ApronOptions | TenonApronOptions | LooseApronOptions) => string | null;
   /**
    * Fit the apron again (aprons spec §6.3, §6.4; apron tenons spec §4.3) on world apron `apronId`: `apronRefitPlan` (its
    * closure) written in ONE `edit` through `mapWorld`, each leg's holes and, where the plan moves one, its mortises
@@ -3398,7 +3398,7 @@ export const useStore = create<StoreState>((set, get) => {
       // Every refusal is decided here, before edit(). Add passes neither `keep` nor `except`.
       const plan = apronPlan(doc0, legIds, o);
       if (typeof plan === 'string') return plan;
-      const { apron, container, legs } = plan;
+      const { apron, container, legs, newTypes } = plan;
       // Dovetails spec §3.6, before edit(): a bore in a dovetailed leg's zone; apron tenons spec §6: a NEW mortise in one (the
       // plan's list carries the leg's own mortises too, by id).
       for (const l of legs) {
@@ -3416,14 +3416,18 @@ export const useStore = create<StoreState>((set, get) => {
       const holes = new Map(legs.filter((l) => !sameRows(l.holes, world0.find((b) => b.id === l.id)!.holes)).map((l) => [l.id, l.holes]));
       const mortises = new Map(legs.filter((l) => l.mortises !== undefined).map((l) => [l.id, l.mortises!]));
       edit(
-        (doc) => mapWorld(insertItems(doc, container, { boards: [apron] }), (w) => w.map((b) => {
-          if (b.id === at) return { ...apron, id: at };
-          const rows = holes.get(b.id);
-          const ms = mortises.get(b.id);
-          if (!rows && !ms) return b;
-          const next = rows ? { ...b, holes: rows } : b;
-          return ms ? withMortises(next, ms) : next;
-        })),
+        (doc) => {
+          const written = mapWorld(insertItems(doc, container, { boards: [apron] }), (w) => w.map((b) => {
+            if (b.id === at) return { ...apron, id: at };
+            const rows = holes.get(b.id);
+            const ms = mortises.get(b.id);
+            if (!rows && !ms) return b;
+            const next = rows ? { ...b, holes: rows } : b;
+            return ms ? withMortises(next, ms) : next;
+          }));
+          // Apron loose tenon spec §5.3 (inv 55): a loose apron's new Domino type, in the SAME edit.
+          return newTypes ? { ...written, hardwareTypes: [...written.hardwareTypes, ...newTypes] } : written;
+        },
         () => [at],
       );
       // Inv 24: a bore swallows the lattice points in its mouth.
@@ -3437,7 +3441,7 @@ export const useStore = create<StoreState>((set, get) => {
       const world0 = worldParts(doc0);
       const apron = world0.find((b) => b.id === apronId);
       if (!apron) return null; // a stale id
-      if (!apronOf(world0, apron, doc0.bandTypes)) return null; // not an apron (the button shows only for one)
+      if (!apronOf(world0, apron, doc0.bandTypes, doc0)) return null; // not an apron (the button shows only for one)
       const plan = apronRefitPlan(doc0, apronId);
       if (typeof plan === 'string') return plan;
       // Dovetails spec §3.6, before edit(): a moved bore in a dovetailed leg's zone; apron tenons spec §6: a NEW or MOVED

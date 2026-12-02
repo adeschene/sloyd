@@ -28,7 +28,7 @@
 | corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
-| aprons, dowel joints | `aprons.ts` (both joints), `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
+| aprons, dowel joints | `aprons.ts` (all three joints: dowels, tenons, loose — the loose branch through `looseTenonPlan`, fu 674), `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
 | rect tenons, mortises | `rectTenons.ts` (a round tenon's section: `tenonSectionRing`, `tenonHalfSpaces`, fu 926), `mortises.ts` (round ends: `roundEnded`, fu 898); the stadium `stadiumRings` in `hulls.ts` (both read it); a round tenon's Plans silhouettes `rectTenonDrawing.ts`; the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
 | dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
@@ -36,7 +36,7 @@
 | biscuits | sizes `biscuitModel.ts`; joint `splines.ts` `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68; lens, allowance, rows, text, keys: `docs/module-map.md`) |
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
-| loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the clearance `mortises.ts` `mortiseClearance` (inv 71) |
+| loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the three picks `panels/LooseTenonPicks.tsx` (shared with the Apron section); the clearance `mortises.ts` `mortiseClearance` (inv 71) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
@@ -159,7 +159,7 @@ src/
 │   │                     stretcherReadout / stretcherStale (the rung's readout, formatLength with the document's units; the gap rounded UP,
 │   │                     ceilToTick, under "up to"), the
 │   │                     section's heading, fields and buttons; STRETCHER_NOT_A_STRETCHER (internal, ruling T4b)
-│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1; `TenonApronOptions.haunched` gives each tenon a world-UP haunch (inset 0, a third of the length) and each mortise the step via `mortiseFor`'s `haunch`, Fit again re-steps a kept haunch or refuses with `apronHaunchUnkept` / `apronHaunchAngle`, haunched tenons chunk 2; `haunchStrip` reads a stored haunched tenon as `mortiseFor` takes it: `dir` world up or down along the apron's vertical width edge toward `haunchFrom`'s side, `width` from the section's edge out to `haunchInset` from the part's face there, `depth` the haunch's length plus the clearance), the ONE planner, no → units edge (a TYPE-only `Units`;
+│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; the LOOSE joint, fu 674: `loosePlan` frames the apron and joins both contacts through `looseTenonPlan`, all or nothing; `apronOf`'s `'loose'` kind reads pairs from `looseTenonJoints` and throws without `doc`; Fit's `usedLooseMortise` / `movedLegMortise` keep the apron's mortises and move the leg's in place, the recogniser asserted; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1; `TenonApronOptions.haunched` gives each tenon a world-UP haunch (inset 0, a third of the length) and each mortise the step via `mortiseFor`'s `haunch`, Fit again re-steps a kept haunch or refuses with `apronHaunchUnkept` / `apronHaunchAngle`, haunched tenons chunk 2; `haunchStrip` reads a stored haunched tenon as `mortiseFor` takes it: `dir` world up or down along the apron's vertical width edge toward `haunchFrom`'s side, `width` from the section's edge out to `haunchInset` from the part's face there, `depth` the haunch's length plus the clearance), the ONE planner, no → units edge (a TYPE-only `Units`;
 │   │                     its sentences come from apronText.ts); deterministic apart from the ids it mints (nextId): apronFrame (the run through
 │   │                     rungLine at y_m, each end cut ON the leg's entry face plane taken into the apron's frame — a single-slope end miter, `across`
 │   │                     when the leg cants across it, none on a square end —, the long-point length EXACT; out of reach / not square / out of reach
@@ -193,6 +193,7 @@ src/
 │   │                     (ids kept; mortisesAgree, MORTISE_FIELDS at 1e-9), a tenon with no mortise gets one appended, tenons never patched; the
 │   │                     `disagree` helper (linked: apronLinkedDisagree when the lowered patches differ, apronLinkedTenons when the shared tenon's
 │   │                     offset sides differ; else apronClosureDisagrees); backstops mortiseFaults / rectTenonFaults; aprons.test.ts
+│   ├── apronLooseFixture.ts TEST-ONLY (never import it from a module): loose aprons on the plain table (fu 674): `LOOSE_TABLE`, `addLooseApron`, `turnedLinkedTableDocument`, `handLooseTableDocument`
 │   ├── apronTenonsFixture.ts TEST-ONLY (never import it from a module): the square stool with four tenoned aprons at the defaults
 │   │                     (tenonStoolDocument; STOOL_TENONS; applyApronPlan, the store's write; addTenonApron; pairNamed)
 │   ├── apronText.ts      THE aprons words (→ units: it produces strings), verbatim (haunched tenons chunk 2: `haunched` in `APRON_FIELDS`, `apronHaunchUnkept`, `apronHaunchAngle`, `apronTenonWords('haunch')`): the refusals (APRON_SIZE_POSITIVE, APRON_NOT_SQUARE,
@@ -1600,6 +1601,7 @@ src/
                      joint named, a reason given twice or more as one sentence listing its joints); FaceSlotsPart (Properties' `Biscuit slots` list after the Miter slots list: one read-only row per face slot,
                      faceBiscuitNote over faceSlotPlace (BB-R20), with Remove: the store's `removeBiscuitSlot`, one undo entry);
                      BiscuitJoints.test.tsx, Properties.biscuitSlots.test.tsx
+                     LooseTenonPicks.tsx (fu 674): the Tenon / Tenon material / Mortise ends selects, shared by LooseTenons and the Apron section's Loose tenon joint.
                      LooseTenons.tsx (loose tenons §7.4, inv 71): LooseTenons (in the multi-selection panel after BiscuitJoints, two or more parts,
                      inside the same EditLock; renders nothing when buttJoints offers no joint, but keeps showing a pending note or refusal (LT-R10,
                      Ruling 13); a finder refusal shows its sentence with the button disabled): `N butt joints`, Thickness, Width, Depth and Count
@@ -1683,7 +1685,7 @@ Files with an entry below (moved from `CLAUDE.md` 2026-11-01; add a file's name 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `dowelledMiterFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
 `dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners),
-`featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons), `splineFixtures.ts` (splined miters), `biscuitFixtures.ts` (biscuited frame), `looseTenonFixtures.ts` (loose-tenoned door frame, fu 674).
+`featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons), `apronLooseFixture.ts` (loose aprons, fu 674), `splineFixtures.ts` (splined miters), `biscuitFixtures.ts` (biscuited frame), `looseTenonFixtures.ts` (loose-tenoned door frame, fu 674).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).

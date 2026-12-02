@@ -397,9 +397,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const short = new Map<Entry, number>();
     const pairs: [Entry, Entry][] = [];
     // fu 922 (spec `2026-12-02-sloyd-head-on-existing-domino-design.md`): an EXISTING mortise is fixed. A planned shop-made entry that
-    // meets exactly one existing mortise and nothing else, that mortise blind, untilted and HEAD-ON to it (axes opposed, mouths
-    // facing, `D` apart), is shortened alone to clear it by TOUCH, never past its `h0`, and only when that leaves `hMin` (else step 8
-    // judges it as before). The existing mortise is never changed.
+    // meets exactly one existing mortise and nothing else, that mortise blind and untilted, is shortened alone to clear it by TOUCH,
+    // never past its `h0`, and only when that leaves `hMin` (else step 8 judges it as before), when the two are HEAD-ON (axes opposed,
+    // mouths facing, `D` apart) or, since fu 674's apron round (apron loose tenon spec, Ruling T1-a), SQUARE (axes perpendicular: a
+    // second apron at a corner leg), cleared as a planned square corner is, from the existing prism's corners (`near`). The existing
+    // mortise is never changed.
     for (const [id, es] of onPart()) {
       const b = byId.get(id)!;
       const olds = mortisesOf(b);
@@ -411,8 +413,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         if (m.depth === undefined || isThrough(m) || (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0) continue;
         const [fe, fm] = [mortiseFrame(b, mortiseOf(doc, e, c)), mortiseFrame(b, m)];
         const D = dot([fm.centre[0] - fe.centre[0], fm.centre[1] - fe.centre[1], fm.centre[2] - fe.centre[2]], fe.axis);
-        if (dot(fe.axis, fm.axis) > -1 + 1e-9 || D <= 0) continue;
-        const h = Math.min(e.h0, floorGrid(D - m.depth - c - TOUCH));
+        const headOn = dot(fe.axis, fm.axis) <= -1 + 1e-9 && D > 0;
+        if (!headOn && Math.abs(dot(fe.axis, fm.axis)) >= 1e-9) continue;
+        const near = headOn ? D - m.depth
+          : Math.min(...[...fm.mouth, ...fm.bottom].map((pt) => dot([pt[0] - fe.centre[0], pt[1] - fe.centre[1], pt[2] - fe.centre[2]], fe.axis)));
+        const h = Math.min(e.h0, floorGrid(near - c - TOUCH));
         if (h < r.hMin - EPS) continue;
         e.h = h;
         short.set(e, Math.min(short.get(e) ?? Infinity, h));

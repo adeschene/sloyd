@@ -12,6 +12,7 @@ import {
 } from '../document/apronText';
 import { holeLengthText } from '../document/holeText';
 import { CountField } from './CountField';
+import { LooseTenonPicks, prunedPick, type LoosePicks } from './LooseTenonPicks';
 import { DimensionField } from './DimensionField';
 
 /** The link notes of the last successful Add apron, as `AddedStretcher` (ruling T5a). */
@@ -39,6 +40,11 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const [typed, setTyped] = useState<{ top?: number; width?: number; thickness?: number; dowels?: number; diameter?: number;
     legDepth?: number; apronDepth?: number; tenon?: number; offset?: number; tenonLength?: number }>({});
   const [haunched, setHaunched] = useState(false);
+  // The Loose tenon joint's three picks (apron loose tenon spec §5.4); everything else of the loose planner is Auto.
+  const [picks, setPicks] = useState<LoosePicks>({ domino: null, material: null, ends: null });
+  const materials = useStore((s) => s.doc.materials);
+  // A picked material that has left the catalog resets to Same as the part, in this section's own render (final review I1).
+  if (prunedPick(picks.material, { materials })) setPicks((p) => ({ ...p, material: null }));
   const [joint, setJoint] = useState<keyof typeof APRON_JOINTS>('dowels');
   const [error, setError] = useDocBound<string | null>(null);
   const [refused, setRefused] = useState<Record<string, boolean>>({});
@@ -78,7 +84,8 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
     const before = useStore.getState().doc;
     const o = joint === 'tenons'
       ? { joint: 'tenons' as const, top, width, thickness, tenon, tenonLength, offset, ...(haunched ? { haunched: true as const } : {}) }
-      : { top, width, thickness, dowels, diameter, legDepth, apronDepth: depthInApron };
+      : joint === 'loose' ? { joint: 'loose' as const, top, width, thickness, domino: picks.domino, material: picks.material, ends: picks.ends ?? null }
+        : { top, width, thickness, dowels, diameter, legDepth, apronDepth: depthInApron };
     const plan = apronPlan(before, [a, b], o);
     const r = addApron([a, b], o);
     setError(r);
@@ -118,6 +125,8 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
             {dim('legDepth', legDepth)}
             {dim('apronDepth', depthInApron)}
           </>
+        ) : joint === 'loose' ? (
+          <LooseTenonPicks value={picks} onChange={(next) => { setPicks(next); setError(null); }} />
         ) : (
           <>
             {dim('tenon', tenon)}
@@ -152,7 +161,7 @@ export function ApronReadout({ board, notes }: { board: Board; notes: readonly s
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [doc, board]);
   const found = useMemo(() => {
-    const f = apronOf(worldParts(doc), board, doc.bandTypes);
+    const f = apronOf(worldParts(doc), board, doc.bandTypes, doc);
     if (!f) return null;
     const names = displayNames(doc);
     const [a, b] = f.legs.map((l) => names.get(l.id) ?? l.name) as [string, string];

@@ -5,14 +5,12 @@ import { buttJoints } from '../document/biscuits';
 import { LOOSE_COUNT_MAX, type LooseFields } from '../document/looseTenonPlan';
 import { looseJointsInSelection } from '../document/looseAgain';
 import {
-  LOOSE_FIELD_MATERIAL, LOOSE_MATERIAL_SAME, LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_TENON, LOOSE_FIELD_THICKNESS, LOOSE_SHOP_MADE, LOOSE_GROUP_DF500, LOOSE_GROUP_DF700, dominoName, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
-  looseJointsCount, LOOSE_FIELD_ROWS, LOOSE_ROWS_LABEL, LOOSE_FIELD_ENDS, LOOSE_ENDS_SQUARE, LOOSE_ENDS_ROUND,
+  LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_THICKNESS, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
+  looseJointsCount, LOOSE_FIELD_ROWS, LOOSE_ROWS_LABEL,
 } from '../document/looseTenonText';
 import { formatLength, parseLength } from '../units/length';
-import { DOMINO_SIZES, dominoMachine } from '../document/dominos';
-import type { DominoSize } from '../document/types';
 import { AutoField } from './SplineMiters';
-import { catalogOf } from '../document/materials';
+import { LooseTenonPicks, prunedPick } from './LooseTenonPicks';
 
 /**
  * The Loose tenons section (loose tenons spec §7.2), below Biscuit the joints in the multi-selection panel (the caller wraps it in
@@ -22,9 +20,6 @@ import { catalogOf } from '../document/materials';
  */
 export function LooseTenons({ ids }: { ids: string[] }) {
   const doc = useStore((s) => s.doc);
-  const tenonId = useId();
-  const materialId = useId();
-  const endsId = useId();
   const rowsId = useId();
   const units = doc.units;
   const looseTenonButts = useStore((s) => s.looseTenonButts);
@@ -34,10 +29,8 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   const loose = useMemo(() => (ids.length < 1 ? 0 : looseJointsInSelection(doc, ids)), [doc, ids]);
   const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
   const [f, setF] = useState<LooseFields>({ thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null });
-  const catalog = catalogOf(doc);
-  // A picked material that has left the catalog (pruned with its last user, inv 49) resets to Same as the part, during render, so no
-  // render submits or shows the stale id (SplineMiters' rule, fu 900).
-  if (f.material !== null && !catalog.ids.includes(f.material)) setF((p) => ({ ...p, material: null }));
+  // A picked material that has left the catalog resets to Same as the part, in this section's own render (fu 900, final review I1).
+  if (prunedPick(f.material, doc)) setF((p) => ({ ...p, material: null }));
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -65,39 +58,12 @@ export function LooseTenons({ ids }: { ids: string[] }) {
       <h3>{LOOSE_HEADING}</h3>
       {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{looseJointsCount((joints as unknown[]).length)}</p>}
       <div className="field-grid field-grid-2">
-        <div className="field">
-          <label htmlFor={tenonId}>{LOOSE_FIELD_TENON}</label>
-          <select id={tenonId} className="input" value={f.domino ?? ''} onChange={(e) => {
-            const domino = (e.target.value || null) as DominoSize | null;
-            setF((p) => ({ ...p, domino }));
-            // The three length fields unmount under a Domino and remount clean, so their stale parse-error flags go now.
-            if (domino !== null) setBad((p) => [false, false, false, p[3]]);
-            clear();
-          }}>
-            <option value="">{LOOSE_SHOP_MADE}</option>
-            {([['DF 500', LOOSE_GROUP_DF500], ['DF 700', LOOSE_GROUP_DF700]] as const).map(([machine, label]) => (
-              <optgroup key={machine} label={label}>
-                {DOMINO_SIZES.filter((d) => dominoMachine(d) === machine).map((d) => <option key={d} value={d}>{dominoName(d)}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor={materialId}>{LOOSE_FIELD_MATERIAL}</label>
-          <select id={materialId} className="input" value={f.material ?? ''} onChange={(e) => { const material = e.target.value || null; setF((p) => ({ ...p, material })); clear(); }}>
-            <option value="">{LOOSE_MATERIAL_SAME}</option>
-            {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor={endsId}>{LOOSE_FIELD_ENDS}</label>
-          {/* A Domino is always round (fu 898, C2): shown Round and disabled; the shop-made choice stays in `f.ends`. */}
-          <select id={endsId} className="input" value={f.domino !== null ? 'round' : f.ends ?? 'square'} disabled={f.domino !== null}
-            onChange={(e) => { const ends = e.target.value === 'round' ? 'round' as const : null; setF((p) => ({ ...p, ends })); clear(); }}>
-            <option value="square">{LOOSE_ENDS_SQUARE}</option>
-            <option value="round">{LOOSE_ENDS_ROUND}</option>
-          </select>
-        </div>
+        <LooseTenonPicks value={f} onChange={(next) => {
+          // The three length fields unmount under a Domino and remount clean, so their stale parse-error flags go now.
+          if (next.domino !== null && f.domino === null) setBad((p) => [false, false, false, p[3]]);
+          setF((p) => ({ ...p, ...next }));
+          clear();
+        }} />
         {f.domino === null && (
           <>
           <AutoField label={LOOSE_FIELD_THICKNESS} value={f.thickness} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('thickness')} onErrorChange={flag(0)} />

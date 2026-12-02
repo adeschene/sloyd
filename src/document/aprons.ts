@@ -1,5 +1,5 @@
 import { halfTurnInPlace } from './frames';
-import type { AngleCut, BandType, Board, CutFrom, Dimension, HoleRow, Mortise, RectTenon, Shape, SloydDocument } from './types';
+import type { AngleCut, BandType, Board, CutFrom, Dimension, DominoSize, FlatDocument, HardwareType, HoleRow, Mortise, RectTenon, Shape, SloydDocument } from './types';
 import type { Units } from '../units/length';
 import type { V3 } from './angleCuts';
 import { DEFAULT_MATERIAL } from './types';
@@ -21,11 +21,16 @@ import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
-import { MORTISE_FIELDS, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { MORTISE_FIELDS, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { claimedMortises, dominoOf, looseTenonJoints, looseTenonOf } from './looseTenons';
 import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sectionOf, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
-import { containerAt, displayNames, parentPath, worldParts } from './tree';
+import { containerAt, displayNames, flatDocument, joinPath, parentPath, worldParts } from './tree';
+import { insertItems } from './treeOps';
+import { buttJoints } from './biscuits';
+import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
+import { looseLeaning } from './looseTenonText';
 import { mapWorld, storageKey } from './treeEdit';
 import {
   APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
@@ -33,7 +38,7 @@ import {
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
-  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle,
+  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseLinked, apronLooseSkipped, apronLooseUnpaired,
 } from './apronText';
 import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
 import { dot } from './vec';
@@ -267,6 +272,24 @@ export interface ApronPlan {
   notes: string[];
   /** The stations' shift from the centred bands (world Y, up positive): Add's search result, or the kept one. */
   stagger: number;
+  /** The loose branch only (apron loose tenon spec §5.3, inv 55): the marked Domino hardware types the plan needs that no type is
+   *  marked with yet, appended in the SAME `edit()`; absent when none. */
+  newTypes?: HardwareType[];
+}
+
+/** Add apron's loose-tenon joint (apron loose tenon spec §5.1): the section, and the loose planner's three picks; Thickness,
+ *  Width, Depth, Count and Rows are Auto (Loose tenon again takes typed ones afterwards). */
+export interface LooseApronOptions {
+  joint: 'loose';
+  top: number;
+  width: number;
+  thickness: number;
+  /** A bought Domino size, or null for shop-made. */
+  domino: DominoSize | null;
+  /** A picked tenon material id, or null for Same as the part. */
+  material: string | null;
+  /** `'round'` for round-ended shop-made mortises; null square (a Domino is round by its size). */
+  ends: 'round' | null;
 }
 
 /** The planned bores at one end (the apron's `min` end first): the leg, the dowels' world lines, the leg rows and the
@@ -375,9 +398,10 @@ function shifts(o: ApronOptions, units: Units, keep?: number): number[] {
  * The apron is `on-edge`, unleaned, its frame's end cuts and one single-hole row per dowel per end (`from` that end); its
  * material the legs' when they share one, else the project default; its grain along its length (spec §3.2).
  */
-export function apronPlan(doc: SloydDocument, legIds: [string, string], o: ApronOptions | TenonApronOptions,
+export function apronPlan(doc: SloydDocument, legIds: [string, string], o: ApronOptions | TenonApronOptions | LooseApronOptions,
   keep?: { offset: number; stagger: number; name?: string } | TenonKeep, except?: ReadonlySet<string>): ApronPlan | string {
   if (o.joint === 'tenons') return tenonPlan(doc, legIds, o, keep, except);
+  if (o.joint === 'loose') return loosePlan(doc, legIds, o);
   const sizes = [o.top, o.width, o.thickness, o.diameter, o.legDepth, o.apronDepth];
   if (!sizes.every((v) => Number.isFinite(v) && v > 0) || !Number.isInteger(o.dowels) || o.dowels < 1) return APRON_SIZE_POSITIVE;
   const world = worldParts(doc);
@@ -470,6 +494,80 @@ function planAt(doc: SloydDocument, world: readonly Board[], legs: readonly [Boa
   }
 
   return { apron, legs: legsByTarget(doc, legs, written, after), after };
+}
+
+/**
+ * Add apron's LOOSE branch (apron loose tenon spec §5.2, §5.3): the apron framed as the dowel branch frames it (offset 0, no
+ * holes), then BOTH its contacts loose-tenoned through THE planner (`looseTenonPlan`, inv 71) on a trial document holding it —
+ * never a second layout. Every refusal before anything is written, in this order: a size not finite and more than zero
+ * (`APRON_SIZE_POSITIVE`); the legs' checks (`legRefusal`); a leaning leg (`looseLeaning`, the planner's own words, before the
+ * frame would place a mitered apron); the frame (`apronFrame`); a leg whose contact `buttJoints` does not find
+ * (`apronLooseNoJoint`); the planner's whole-action refusal; then ALL OR NOTHING: either joint skipped refuses with its reason (an
+ * apron joined at one end reads as a plain part). The plan's `legs` carry each leg storage target's FULL new mortise list, so the
+ * store's own pre-edit checks and write run unchanged; `newTypes` carries a new Domino type.
+ */
+function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOptions): ApronPlan | string {
+  if (![o.top, o.width, o.thickness].every((v) => Number.isFinite(v) && v > 0)) return APRON_SIZE_POSITIVE;
+  const world = worldParts(doc);
+  const legs = legIds.map((id) => {
+    const w = world.find((b) => b.id === id);
+    if (!w) throw new Error(`apronPlan: no part ${id}`);
+    return w;
+  }) as [Board, Board];
+  const names = displayNames(doc);
+  const nameOf = (b: Board) => names.get(b.id) ?? b.name;
+  const legsRefuse = legRefusal(doc, legs, nameOf, apronMirrored);
+  if (legsRefuse) return legsRefuse;
+  const leaning = legs.find((l) => leans(l));
+  if (leaning) return looseLeaning(nameOf(leaning));
+  // Ruling T1-b: a leg whose storage another part shares (a link, a definition's copies) would need the same mortise on every
+  // sharer, which one apron at a time cannot give (THE planner's step 9 refuses); said in the apron's words, before the frame.
+  const shared = legs.find((l) => world.some((b) => !legIds.includes(b.id) && holesKey(doc, b) === holesKey(doc, l)));
+  if (shared) return apronLooseLinked(nameOf(shared));
+  const container = parentPath(legs[0].id);
+  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 },
+    doc.units, [nameOf(legs[0]), nameOf(legs[1])]);
+  if (typeof f === 'string') return f;
+
+  const home = containerAt(doc, container)!;
+  const base = createBoard({
+    name: uniqueName('Apron', [...home.boards, ...home.instances]),
+    posture: 'on-edge', rotation: f.rotation, length: f.length, width: o.width, thickness: o.thickness, position: f.position,
+    grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
+    angleCuts: f.angleCuts,
+  });
+  const trial = insertItems(doc, container, { boards: [base] });
+  const at = joinPath(container, base.id);
+  const ids = [at, legIds[0], legIds[1]];
+  const ours = (j: { a: string; b: string }) => {
+    const pair = [j.a, j.b];
+    return pair.includes(at) && (pair.includes(legIds[0]) || pair.includes(legIds[1]));
+  };
+  // Each leg's contact must be found before the planner is asked: a leg the apron does not sit square against is named.
+  const found = buttJoints(flatDocument(trial), ids);
+  if (typeof found !== 'string') {
+    const missing = legs.find((l) => !found.some((j) => ours(j) && (j.a === l.id || j.b === l.id)));
+    if (missing) return apronLooseNoJoint(nameOf(missing));
+  }
+  const plan = looseTenonPlan(trial, ids,
+    { thickness: null, width: null, depth: null, count: null, rows: null, domino: o.domino, material: o.material, ends: o.ends },
+    { only: ours });
+  if (typeof plan === 'string') return plan;
+  if (plan.skipped.length > 0) return apronLooseSkipped(plan.skipped[0]!.a, plan.skipped[0]!.b, plan.skipped[0]!.reason);
+  if (plan.joints !== 2) throw new Error(`apronPlan: the loose planner joined ${plan.joints} of the apron's two contacts`);
+
+  const done = applyLooseTenons(trial, plan);
+  const after = worldParts(done);
+  const apron = { ...after.find((b) => b.id === at)!, id: base.id };
+  const written = new Set(legs.map((l) => holesKey(doc, l)));
+  const before = new Map(world.map((b) => [b.id, b]));
+  const notes = after.filter((b) => b.id !== at && !legIds.includes(b.id)
+    && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id)!)))
+    .map((b) => apronMortiseLinkNote(nameOf(b)));
+  return {
+    apron, container, legs: legsByTarget(doc, legs, new Set(), after, written), notes, stagger: 0,
+    ...(plan.newTypes.length > 0 ? { newTypes: plan.newTypes } : {}),
+  };
 }
 
 /** The panel's default Top (Global Constraints, spec §4): the lower of the two legs' highest world Y (`partBounds`, the
@@ -1119,8 +1217,20 @@ export interface FoundTenonApron extends FoundApronBase {
   clearance: [number, number];
 }
 
+/** One end of a loose apron as the readout says it (apron loose tenon spec §6.1, §6.2): the tenon's thickness × width × length
+ *  (`looseTenonOf` when seated; when stale, from the apron's own first mortise there), how many, a Domino size or null, round. */
+interface LooseEnd { thickness: number; width: number; length: number; count: number; domino: DominoSize | null; round: boolean }
+
+/** A loose-tenoned apron (apron loose tenon spec §6.1): its end mortises by end (`looseEndMortises`, the `min` end's first) and
+ *  each end's readout facts. */
+interface FoundLooseApron extends FoundApronBase {
+  joint: 'loose';
+  ends: [Mortise[], Mortise[]];
+  looseEnds: [LooseEnd, LooseEnd];
+}
+
 /** A found apron, by its joint (both ends the same kind; mixed ends are a plain part, apron tenons spec §4.3). */
-export type FoundApron = FoundDowelApron | FoundTenonApron;
+export type FoundApron = FoundDowelApron | FoundTenonApron | FoundLooseApron;
 
 /** The apron's dowel rows at end `from`, top station first: single blind headless square bores on its `length` face. */
 function endRows(apron: Board, from: CutFrom): HoleRow[] {
@@ -1307,10 +1417,83 @@ function towardOutside(world: readonly Board[], apron: Board, f: FoundTenonApron
   return face === out ? f.tenonOffset : 0 - f.tenonOffset;
 }
 
-/** An end's joint kind: a built rect tenon on it, else dowel rows (`endRows`), else none. */
-function endKind(apron: Board, from: CutFrom): 'tenons' | 'dowels' | null {
+/** An end's joint kind: a built rect tenon on it, else dowel rows (`endRows`), else loose-candidate mortises
+ *  (`looseEndMortises`, apron loose tenon spec §6.1), else none. */
+function endKind(apron: Board, from: CutFrom): 'tenons' | 'dowels' | 'loose' | null {
   if (builtRectTenons(apron).some((t) => t.end === from)) return 'tenons';
-  return endRows(apron, from).length > 0 ? 'dowels' : null;
+  if (endRows(apron, from).length > 0) return 'dowels';
+  return looseEndMortises(apron, from).length > 0 ? 'loose' : null;
+}
+
+/** The apron's loose-candidate mortises at end `from` (apron loose tenon spec §6.1): blind and step-free (a loose half's shape,
+ *  `looseTenons.ts`' `blindPlain`), on its `length` face from that end, in stored order. */
+function looseEndMortises(apron: Board, from: CutFrom): Mortise[] {
+  return mortisesOf(apron).filter((m) => m.face === 'length' && m.from === from && !isThrough(m) && !hasStep(m));
+}
+
+/** Mortise `m`'s mouth centre on `b` and the unit world direction OUT of `b` along its axis. */
+function mortiseOutward(b: Board, m: Mortise): { p: V3; u: V3 } {
+  const fr = mortiseFrame(b, m);
+  const p = toWorld(b, { length: fr.centre[0], width: fr.centre[1], thickness: fr.centre[2] });
+  const q = toWorld(b, { length: fr.centre[0] - fr.axis[0], width: fr.centre[1] - fr.axis[1], thickness: fr.centre[2] - fr.axis[2] });
+  const d: V3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+  const n = Math.hypot(d[0], d[1], d[2]);
+  return { p, u: [d[0] / n, d[1] / n, d[2] / n] };
+}
+
+/**
+ * The leg at a STALE loose end (apron loose tenon spec §6.1; `tenonLegAtEnd`'s measure): the first UPRIGHT part in world order,
+ * other than the apron, carrying a blind step-free mortise, whose world bodies (`bodySpans`) EVERY one of the end's mortise axes,
+ * carried from its mouth OUT of the apron by that part's deepest such mortise, meets by more than `TOUCH`. Null when none.
+ */
+function looseLegAtEnd(world: readonly Board[], apron: Board, ms: readonly Mortise[]): Board | null {
+  const axes = ms.map((m) => mortiseOutward(apron, m));
+  for (const b of world) {
+    if (b.id === apron.id || b.posture !== 'upright') continue;
+    const own = mortisesOf(b).filter((m) => !isThrough(m) && !hasStep(m));
+    if (own.length === 0) continue;
+    const reach = Math.max(...own.map((m) => mortiseDepth(b, m)));
+    if (axes.every(({ p, u }) => bodySpans(b, p, u).some(([lo, hi]) => Math.min(reach, hi) - Math.max(0, lo) > TOUCH))) return b;
+  }
+  return null;
+}
+
+/**
+ * A loose apron (apron loose tenon spec §6.1): its pairs read ONLY from `looseTenonJoints` (inv 71) over the world parts as a
+ * `FlatDocument` (`doc` with `boards` = the world, `apron` standing in for its own entry). An end is SEATED when every one of its
+ * mortises is in a pair and every pair's other part is ONE upright part; otherwise its leg is `looseLegAtEnd`'s. Null unless both
+ * legs are found and different.
+ */
+function looseApronOf(world: readonly Board[], apron: Board, k: 0 | 2, top: number, width: number, doc: SloydDocument): FoundLooseApron | null {
+  const boards = world.some((b) => b.id === apron.id) ? world.map((b) => (b.id === apron.id ? apron : b)) : [...world, apron];
+  const flat: FlatDocument = { ...doc, boards };
+  const i = boards.findIndex((b) => b.id === apron.id);
+  const pairOf = new Map<string, { other: number; j: ReturnType<typeof looseTenonJoints>[number]; n: number }>();
+  for (const j of looseTenonJoints(flat)) {
+    if (j.a !== i && j.b !== i) continue;
+    j.pairs.forEach((p, n) => pairOf.set(j.a === i ? p.ma : p.mb, { other: j.a === i ? j.b : j.a, j, n }));
+  }
+  const ends: [Mortise[], Mortise[]] = [looseEndMortises(apron, 'min'), looseEndMortises(apron, 'max')];
+  const c = mortiseClearance(doc.units);
+  const endOf = (ms: Mortise[]): { leg: Board; seated: boolean; end: LooseEnd } | null => {
+    const ps = ms.map((m) => pairOf.get(m.id));
+    const others = new Set(ps.map((p) => p?.other));
+    if (ps.every((p) => p !== undefined) && others.size === 1 && boards[ps[0]!.other]!.posture === 'upright') {
+      const t = looseTenonOf(flat, ps[0]!.j, ps[0]!.n);
+      return { leg: boards[ps[0]!.other]!, seated: true,
+        end: { thickness: t.thickness, width: t.width, length: t.length, count: ms.length, domino: dominoOf(flat, ps[0]!.j, ps[0]!.n), round: t.round } };
+    }
+    const leg = looseLegAtEnd(boards, apron, ms);
+    if (!leg) return null;
+    const m = ms[0]!;
+    return { leg, seated: false, end: { thickness: Math.min(m.long, m.short), width: Math.max(m.long, m.short),
+      length: 2 * mortiseDepth(apron, m) - 2 * c, count: ms.length, domino: m.domino ?? null, round: m.ends === 'round' || m.domino !== undefined } };
+  };
+  const a = endOf(ends[0]);
+  const b = endOf(ends[1]);
+  if (!a || !b || a.leg.id === b.leg.id) return null;
+  const legs: [Board, Board] = [a.leg, b.leg];
+  return { joint: 'loose', legs, top, offset: apronOffset(apron, k, legs, top, width), seated: a.seated && b.seated, ends, looseEnds: [a.end, b.end] };
 }
 
 /**
@@ -1327,7 +1510,7 @@ function endKind(apron: Board, from: CutFrom): 'tenons' | 'dowels' | null {
  *   null when neither end has one.
  * `bandTypes`: the document's, so a banded leg's mortise is judged as the checks judge it (`seatedInMortise`).
  */
-export function apronOf(world: readonly Board[], apron: Board, bandTypes?: readonly BandType[]): FoundApron | null {
+export function apronOf(world: readonly Board[], apron: Board, bandTypes?: readonly BandType[], doc?: SloydDocument): FoundApron | null {
   if (apron.posture !== 'on-edge' || leans(apron)) return null;
   const k = levelAxisOf(apron);
   if (k === null) return null;
@@ -1337,6 +1520,11 @@ export function apronOf(world: readonly Board[], apron: Board, bandTypes?: reado
   const width = e[1];
   const top = apron.position[1] + width;
 
+  if (kind === 'loose') {
+    // A loose end is read through THE recogniser, which needs the document (units, band types): never a silent plain part.
+    if (!doc) throw new Error('apronOf: a loose end needs the document');
+    return looseApronOf(world, apron, k, top, width, doc);
+  }
   if (kind === 'tenons') {
     const built = builtRectTenons(apron);
     const ts = [built.find((t) => t.end === 'min')!, built.find((t) => t.end === 'max')!] as [RectTenon, RectTenon];
@@ -1408,6 +1596,92 @@ export interface ApronRefitPlan {
 interface ApronMember {
   apron: Board; found: FoundApron; rows: [HoleRow[], HoleRow[]]; used: [(HoleRow | null)[], (HoleRow | null)[]];
   mortises: [Mortise | null, Mortise | null]; stale: string[];
+  /** A LOOSE member (apron loose tenon spec §7.1): the leg mortise each of its end mortises uses, by end (`found.ends`' order); null
+   *  where none is left (a new one is cut). */
+  loose?: [(Mortise | null)[], (Mortise | null)[]];
+}
+
+/** The world loose pairs, keyed `${partId}\u0000${mortiseId}` → the partner's part id and mortise id (`looseTenonJoints`, inv 71). */
+function loosePartners(flat: FlatDocument): Map<string, { part: string; mortise: string }> {
+  const out = new Map<string, { part: string; mortise: string }>();
+  for (const j of looseTenonJoints(flat)) {
+    const [a, b] = [flat.boards[j.a]!.id, flat.boards[j.b]!.id];
+    for (const p of j.pairs) {
+      out.set(`${a}\u0000${p.ma}`, { part: b, mortise: p.mb });
+      out.set(`${b}\u0000${p.mb}`, { part: a, mortise: p.ma });
+    }
+  }
+  return out;
+}
+
+/**
+ * The leg mortise the apron's end mortise `am` uses (apron loose tenon spec §7.1, `usedMortise`'s loose twin): its loose partner on
+ * `leg`; once stale, among `leg`'s blind step-free mortises NOT in `taken` (an earlier mortise of this end took it), not claimed by a
+ * seated cut tenon (`claimed`), not in a loose pair with any part outside `except`, of `am`'s section (either pairing, 1e-9), its
+ * Domino mark and its ends, and entered from `am`'s side (`facing`), the one whose mouth is nearest `am`'s — `{ tied }` when two are
+ * equally near (to 1e-9), null when none is left (a new one is cut).
+ */
+function usedLooseMortise(apron: Board, am: Mortise, leg: Board, partners: ReadonlyMap<string, { part: string; mortise: string }>,
+  claimed: ReadonlySet<string>, except: ReadonlySet<string>, taken: ReadonlySet<string>): Mortise | null | { tied: Mortise[] } {
+  const ms = mortisesOf(leg);
+  const mine = partners.get(`${apron.id}\u0000${am.id}`);
+  if (mine && mine.part === leg.id) {
+    const m = ms.find((x) => x.id === mine.mortise);
+    if (m) return m;
+  }
+  const { p, u } = mortiseOutward(apron, am);
+  const same = (x: number, y: number) => Math.abs(x - y) <= EPS;
+  const near = ms.filter((m) => {
+    if (taken.has(m.id) || isThrough(m) || hasStep(m) || claimed.has(`${leg.id}\u0000${m.id}`)) return false;
+    const partner = partners.get(`${leg.id}\u0000${m.id}`);
+    if (partner && !except.has(partner.part)) return false;
+    return ((same(m.long, am.long) && same(m.short, am.short)) || (same(m.long, am.short) && same(m.short, am.long)))
+      && m.domino === am.domino && m.ends === am.ends && facing(leg, m, u);
+  }).map((m) => {
+    const q = mortiseMouth(leg, m);
+    return { m, d: Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) };
+  }).sort((x, y) => x.d - y.d);
+  if (near.length === 0) return null;
+  const tied = near.filter((n) => n.d - near[0]!.d <= EPS);
+  return tied.length > 1 ? { tied: tied.map((n) => n.m) } : near[0]!.m;
+}
+
+const DIMS = ['length', 'width', 'thickness'] as const;
+
+/**
+ * The leg mortise that pairs with the apron's end mortise `am` once the apron is re-placed (apron loose tenon spec §7.2): `old` MOVED
+ * IN PLACE — every flag, the section, depth, Domino mark, material, ends and id kept; only `station` and `inset` re-solved from `am`'s
+ * world mouth centre (`fromWorld`) against the kept flags — or, with no `old`, a new one (Ruling T4-a: `'min'` flags, `along` the
+ * leg's dimension along `am`'s long edge, `am`'s section, depth, Domino mark, material and ends; mirrored legs are refused before).
+ * Null when the mouth centre is not on the face (the leg turned): the caller refuses.
+ */
+function movedLegMortise(apron: Board, am: Mortise, leg: Board, old: Mortise | null, entry: { face: Dimension; from: CutFrom }): Mortise | null {
+  const { p } = mortiseOutward(apron, am);
+  const l = fromWorld(leg, p);
+  const onFace = (face: Dimension, from: CutFrom) => Math.abs(l[face] - (from === 'min' ? 0 : leg[face])) <= 1e-7;
+  const place = (along: Dimension, alongFrom: CutFrom, across: Dimension, acrossFrom: CutFrom) => ({
+    station: alongFrom === 'min' ? l[along] : leg[along] - l[along],
+    inset: acrossFrom === 'min' ? l[across] : leg[across] - l[across],
+  });
+  if (old) {
+    if (!onFace(old.face, old.from)) return null;
+    const across = DIMS.find((d) => d !== old.face && d !== old.along)!;
+    return { ...old, ...place(old.along, old.alongFrom, across, old.acrossFrom) };
+  }
+  if (!onFace(entry.face, entry.from)) return null;
+  // `am`'s long edge in the world, then the leg dimension it runs along.
+  const fr = mortiseFrame(apron, am);
+  const a0 = toWorld(apron, { length: fr.centre[0], width: fr.centre[1], thickness: fr.centre[2] });
+  const a1 = toWorld(apron, { length: fr.centre[0] + fr.long[0], width: fr.centre[1] + fr.long[1], thickness: fr.centre[2] + fr.long[2] });
+  const l1 = fromWorld(leg, [p[0] + a1[0] - a0[0], p[1] + a1[1] - a0[1], p[2] + a1[2] - a0[2]]);
+  const along = DIMS.filter((d) => d !== entry.face).sort((x, y) => Math.abs(l1[y] - l[y]) - Math.abs(l1[x] - l[x]))[0]!;
+  const across = DIMS.find((d) => d !== entry.face && d !== along)!;
+  return {
+    id: nextId(), face: entry.face, from: entry.from, along, alongFrom: 'min', ...place(along, 'min', across, 'min'),
+    acrossFrom: 'min', long: am.long, short: am.short, depth: mortiseDepth(apron, am),
+    ...(am.domino !== undefined ? { domino: am.domino } : {}), ...(am.material !== undefined ? { material: am.material } : {}),
+    ...(am.ends !== undefined ? { ends: am.ends } : {}),
+  } as Mortise;
 }
 
 /** An end cut of an apron (its frame's kind): a `face 'length'` miter. Every other angle cut is kept as it is. */
@@ -1502,15 +1776,46 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
   const mkeyOf = (leg: Board, m: Mortise) => `${holesKey(doc, leg)}#m:${m.id}`;
   const storedOf = (b: Board) => storageKey(doc, b.id) ?? b.id;
 
+  // The world's loose pairs and cut-tenon claims (apron loose tenon spec §7.1), read once, only when a loose member asks.
+  let partnersMemo: Map<string, { part: string; mortise: string }> | null = null;
+  let claimedMemo: Set<string> | null = null;
+  const partners = () => (partnersMemo ??= loosePartners({ ...doc, boards: world }));
+  const claimed = () => (claimedMemo ??= claimedMortises({ ...doc, boards: world }));
+
   // The closure. A candidate's rows and mortises are resolved once (excepting only itself; the closure is not known yet); a
   // tie or a tenon-held row refuses only an apron that joins.
   type Candidate = { m: ApronMember; keys: string[] } | { refusal: string; keys: string[] };
   const memberOf = (apron: Board): Candidate | null => {
-    const f = apronOf(world, apron, bt);
+    const f = apronOf(world, apron, bt, doc);
     if (!f) return null;
     const keys: string[] = [];
     const stale: string[] = [];
     let refusal: string | null = null;
+    if (f.joint === 'loose') {
+      // Apron loose tenon spec §7.1: each end mortise's leg mortise (`usedLooseMortise`, excepting only the apron).
+      const loose: [(Mortise | null)[], (Mortise | null)[]] = [[], []];
+      for (const i of [0, 1] as const) {
+        const leg = f.legs[i];
+        const taken = new Set<string>();
+        for (const am of f.ends[i]) {
+          const m = usedLooseMortise(apron, am, leg, partners(), claimed(), new Set([apron.id]), taken);
+          if (m && 'tied' in m) {
+            refusal ??= apronAmbiguousMortise(nameOf(leg));
+            keys.push(...m.tied.map((x) => mkeyOf(leg, x)));
+            loose[i].push(null);
+            continue;
+          }
+          if (m) {
+            taken.add(m.id);
+            keys.push(mkeyOf(leg, m));
+            const mate = partners().get(`${apron.id}\u0000${am.id}`);
+            if (!mate || mate.part !== leg.id || mate.mortise !== m.id) stale.push(mkeyOf(leg, m));
+          }
+          loose[i].push(m);
+        }
+      }
+      return refusal ? { refusal, keys } : { m: { apron, found: f, rows: [[], []], used: [[], []], mortises: [null, null], stale, loose }, keys };
+    }
     if (f.joint === 'tenons') {
       const mortises: [Mortise | null, Mortise | null] = [null, null];
       for (const i of [0, 1] as const) {
@@ -1554,7 +1859,7 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
   const apron0 = world.find((b) => b.id === apronId);
   const first = apron0 ? memberOf(apron0) : null;
   if (!first) throw new Error(`apronRefitPlan: ${apronId} is not an apron`);
-  const pool = new Map(world.filter((b) => b.id !== apronId && b.posture === 'on-edge' && (b.holes.length > 0 || hasRectTenons(b)))
+  const pool = new Map(world.filter((b) => b.id !== apronId && b.posture === 'on-edge' && (b.holes.length > 0 || hasRectTenons(b) || mortisesOf(b).length > 0))
     .map((b) => [b.id, b]));
   const members: ApronMember[] = [];
   const usedKeys = new Set<string>();
@@ -1600,7 +1905,7 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
   }
 
   // Each member re-planned on its own.
-  interface Planned { m: ApronMember; plan: ApronPlan; after: Board[] }
+  interface Planned { m: ApronMember; plan: ApronPlan; after: Board[]; loose?: [Mortise[], Mortise[]] }
   const planned: Planned[] = [];
   for (const m of members) {
     const { apron, found: f } = m;
@@ -1615,6 +1920,25 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
     const e = boardExtents(apron);
     const thickness = e[line.axis === 0 ? 2 : 0];
     const ids: [string, string] = [legs[0].id, legs[1].id];
+    if (f.joint === 'loose') {
+      // Apron loose tenon spec §7.2: the apron re-framed (its mortises KEPT, the stored objects), each used leg mortise moved in place.
+      const fr = apronFrame(legs[0], legs[1], { top: f.top, width: e[1], thickness, offset: f.offset }, doc.units, [nameOf(legs[0]), nameOf(legs[1])]);
+      if (typeof fr === 'string') return fr;
+      const placed: Board = { ...apron, length: fr.length, position: fr.position, angleCuts: fr.angleCuts };
+      const loose: [Mortise[], Mortise[]] = [[], []];
+      for (const i of [0, 1] as const) {
+        const leg = legs[i];
+        // Leg i's entry face looks toward the other leg (the frame's `entries`, by which leg is at which end).
+        const entry = fr.entries[fr.legOf[0] === i ? 0 : 1];
+        for (const [j, am] of f.ends[i].entries()) {
+          const mm = movedLegMortise(placed, am, leg, m.loose![i][j] ?? null, entry);
+          if (!mm) return apronLooseUnpaired(nameOf(apron), nameOf(leg));
+          loose[i].push(mm);
+        }
+      }
+      planned.push({ m, plan: { apron: placed, container: parentPath(apron.id), legs: [], notes: [], stagger: 0 }, after: world, loose });
+      continue;
+    }
     const plan = f.joint === 'tenons'
       ? apronPlan(base, ids, {
         joint: 'tenons', top: f.top, width: e[1], thickness, tenon: f.tenon, tenonLength: f.tenonLength, offset: f.tenonOffset,
@@ -1712,7 +2036,26 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
   for (const p of planned) {
     const { apron } = p.m;
     const newRows = [endRows(p.plan.apron, 'min'), endRows(p.plan.apron, 'max')] as const;
-    if (p.m.found.joint === 'tenons') {
+    if (p.loose) {
+      // Apron loose tenon spec §7.2: each used leg mortise in place (index and id kept; the stored object when it agrees), a new one appended.
+      for (const i of [0, 1] as const) {
+        for (const [j, planM] of p.loose[i].entries()) {
+          const leg = worldParts(trial).find((b) => b.id === p.m.found.legs[i].id)!;
+          const old = p.m.loose![i][j] ?? null;
+          const now = old ? mortisesOf(leg).find((x) => x.id === old.id) : undefined;
+          const mm: Mortise = now && mortisesAgree(now, planM) ? now : { ...planM, id: old?.id ?? planM.id };
+          const by = claim(mkeyOf(leg, mm), p, leg);
+          if (by && by !== p) {
+            if (!mortisesAgree(mortisesOf(leg).find((x) => x.id === mm.id)!, planM)) return disagree(by, p);
+          } else if (!by && mm !== now) {
+            mortisesWritten.add(holesKey(doc, leg));
+            trial = mapWorld(trial, (ws) => ws.map((b) => (b.id !== leg.id ? b
+              : withMortises(b, now ? mortisesOf(b).map((x) => (x.id === mm.id ? mm : x)) : [...mortisesOf(b), mm]))));
+          }
+          placedM.push({ legId: leg.id, id: mm.id });
+        }
+      }
+    } else if (p.m.found.joint === 'tenons') {
       for (const i of [0, 1] as const) {
         const legAfter = p.after.find((b) => b.id === p.m.found.legs[i].id)!;
         const t = p.plan.apron.rectTenons!.find((x) => x.end === (i === 0 ? 'min' : 'max'))!;
@@ -1806,6 +2149,20 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
     for (const t of rectTenonsOf(a)) {
       const faults = rectTenonFaults(a, t);
       if (faults.length > 0) return apronTenonFaulted(nameOf(a), apronTenonWords(faults[0]!));
+    }
+  }
+
+  // Apron loose tenon spec §7.3: the recogniser ASSERTED — every loose member's end mortises paired with its legs on the final document.
+  if (planned.some((p) => p.loose)) {
+    const final = loosePartners({ ...doc, boards: after });
+    for (const p of planned) {
+      if (!p.loose || p.m.found.joint !== 'loose') continue;
+      for (const i of [0, 1] as const) {
+        const leg = p.m.found.legs[i];
+        for (const am of p.m.found.ends[i]) {
+          if (final.get(`${p.m.apron.id}\u0000${am.id}`)?.part !== leg.id) return apronLooseUnpaired(nameOf(p.m.apron), nameOf(leg));
+        }
+      }
     }
   }
 

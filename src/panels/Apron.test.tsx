@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { useStore } from '../store/store';
-import { worldParts } from '../document/document';
+import { createBoard, worldParts } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { squareStoolDocument } from '../document/stoolFixture';
 import { linkedTableDocument } from '../document/apronTenonsFixture';
@@ -135,7 +135,7 @@ describe('the Joint select (tenons spec §4.2)', () => {
   it('the Joint select defaults to Dowels and shows the dowel fields', () => {
     open(squareStoolDocument(), 'Front right', 'Front left');
     expect(joint().value).toBe('dowels');
-    expect(Array.from(joint().options).map((o) => o.textContent)).toEqual(['Dowels', 'Mortise and tenon']);
+    expect(Array.from(joint().options).map((o) => o.textContent)).toEqual(['Dowels', 'Mortise and tenon', 'Loose tenon']);
     expect(screen.getAllByLabelText('Dowels').length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('Tenon')).toBeNull();
     expect(screen.queryByLabelText('Offset')).toBeNull();
@@ -297,5 +297,57 @@ describe('the apron readout', () => {
     useStore.setState({ fitApron: () => 'Refused for the test.' });
     await user.click(screen.getByRole('button', { name: 'Fit the apron again' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Refused for the test.');
+  });
+});
+
+describe('the Apron section, Loose tenon (apron loose tenon spec §5.4)', () => {
+  afterEach(cleanup);
+  const joint = () => screen.getByLabelText('Apron joint') as HTMLSelectElement;
+  it('the Joint select offers Loose tenon; choosing it shows the three picks and hides the other joints\' fields', async () => {
+    open(linkedTableDocument(false), 'Front left', 'Front right');
+    expect([...joint().options].map((o) => o.text)).toContain('Loose tenon');
+    await userEvent.selectOptions(joint(), 'loose');
+    expect(screen.getByLabelText('Tenon')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tenon material')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mortise ends')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Dowels')).toBeNull();
+    expect(screen.queryByLabelText('Offset')).toBeNull();
+    expect(screen.queryByLabelText('Tenon length')).toBeNull();
+  });
+  it('Add apron with a Domino picked writes the size on the new apron\'s mortises', async () => {
+    open(linkedTableDocument(false), 'Front left', 'Front right');
+    await userEvent.selectOptions(joint(), 'loose');
+    await userEvent.selectOptions(screen.getByLabelText('Tenon'), '5x30');
+    await userEvent.click(addButton());
+    expect(aprons()).toHaveLength(1);
+    const ms = aprons()[0]!.mortises ?? [];
+    expect(ms).toHaveLength(2);
+    for (const m of ms) expect(m.domino).toBe('5x30');
+  });
+  it('a picked custom material that leaves the catalog resets to Same as the part, in the section\'s own render (final review I1)', async () => {
+    const ash = { id: 'm-s-ash1', label: 'Ash', color: '#d8c8a8', kind: 'solid' as const };
+    const base = linkedTableDocument(false);
+    const doc: SloydDocument = { ...base, materials: [ash],
+      boards: [...base.boards, createBoard({ id: 'X', name: 'Spare', length: 10, width: 4, thickness: 0.75, position: [60, 0, 0], material: ash.id })] };
+    open(doc, 'Front left', 'Front right');
+    await userEvent.selectOptions(joint(), 'loose');
+    const material = () => screen.getByLabelText('Tenon material') as HTMLSelectElement;
+    await userEvent.selectOptions(material(), 'Ash');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    act(() => { s().updateBoard('X', { material: 'pine' }); });
+    expect(err.mock.calls.flat().join(' ')).not.toMatch(/while rendering a different component/);
+    err.mockRestore();
+    expect(material().value).toBe('');
+    await userEvent.click(addButton());
+    for (const m of aprons()[0]!.mortises ?? []) expect(m.material).toBeUndefined();
+  });
+
+  it('a refusal shows as the alert; switching the joint clears it', async () => {
+    open(linkedTableDocument(true), 'Front left', 'Front right');
+    await userEvent.selectOptions(joint(), 'loose');
+    await userEvent.click(addButton());
+    expect(screen.getByRole('alert')).toHaveTextContent('unlink it first');
+    await userEvent.selectOptions(joint(), 'dowels');
+    expect(screen.queryByText(/unlink it first/)).toBeNull();
   });
 });

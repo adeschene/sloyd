@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `918f45a9` (master; fu 926 + 928, round-edged cut tenons), bundle `index-DjEQBk7s.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-02; `docs/rounds.md`).
 - **Rollback:** SCHEMA 49: any build before it (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** nothing undeployed. Owed to the user: fu 898's and fu 926's look by eye (screen and print); fu 929 M2 (the shoulder-centre snap, ask first). Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 905 (903 closed 2026-12-02 by measurement).
+- **NEXT:** the apron loose tenon round (fu 674, no schema) BUILT on branch `apron-loose-tenon`, not merged (final review done, browser 6 PASS; row 7 by eye owed): merge and deploy on the user's word; copy review fu 930, linked legs fu 931 (ask first). Owed to the user: fu 898's and fu 926's look by eye (screen and print); fu 929 M2 (the shoulder-centre snap, ask first). Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 905 (903 closed 2026-12-02 by measurement).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -456,6 +456,10 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     the ONE planner of Dowel the miters** (pairs ASSERTED against `dowelJoints`). Dowel-free is byte for byte as before, but for
     inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the
     CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction (its twin, `halfTurnInPlace`; R5b): only an axis swing refuses.
+    **A LOOSE apron** (fu 674): Add's `Loose tenon` joint frames the apron, then joins BOTH contacts through `looseTenonPlan` (never a
+    second layout), ALL OR NOTHING; a leg whose storage is shared refuses. `apronOf` reads loose pairs ONLY from `looseTenonJoints` and
+    throws on a loose end without `doc`. Fit keeps the apron's mortises EXACTLY and moves each used leg mortise IN PLACE (flags, id kept);
+    never another apron's pair, never a cut tenon's claim; the recogniser ASSERTED.
 
 67. **A rect tenon and a mortise are STORED features; `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
     fault decider; `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser.** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
@@ -499,6 +503,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
     is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
+    **An EXISTING mortise is fixed** (fu 922): a new one meeting it head-on, or SQUARE (fu 674, a corner leg), is shortened alone.
     **Doubled rows** (fu 902): symmetric about the contact (one `c` from each across edge, on the grid, nearest equal wall and web), one run, one set of stations, one size and depth per side; Auto doubles only THICK joints where two SOUND rows fit, and never skips for doubling (falls back to one row); the single row is byte for byte as before.
     **Round ends** (fu 898): `LooseFields.ends` writes `ends: 'round'` on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`), drawn, weighed and listed rounded; Again keeps each joint's ends.
 
@@ -507,7 +512,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16995 tests (2 todo) across 544 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17039 tests (2 todo) across 545 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -516,7 +521,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–929). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–932). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
