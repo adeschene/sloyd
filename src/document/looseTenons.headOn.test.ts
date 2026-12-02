@@ -159,6 +159,15 @@ describe('an EXISTING head-on mortise is fixed; the new one takes the room (fu 9
     expect(p.skipped[0]!.reason).toMatch(/already joined/);
   });
 
+  it('the second joint later on a 1 1/2" post: floorGrid(1.5 − 17/16 − 1/16 − 1/32 = 0.344) = 5/16 < 3/8, so it is not shortened and step 8 skips it', () => {
+    // 1.5 − 17/16 = 7/16 > 1/8: faceBlocked does not see the left mortise; the existing pass alone guards the 3/8" floor here.
+    const { after } = apply(post(1.5, 0.75), ['M', 'A']);
+    const p = looseTenonPlan(after, ['M', 'B'], AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.joints).toBe(0);
+    expect(p.skipped[0]!.reason).toMatch(/^its mortise in .* would meet/);
+  });
+
   it('metric 45 mm post, second joint later: floorGrid(45 − 27 − 2 − 0.79375 = 15.2) = 15 mm, stored 17 mm', () => {
     const { after } = apply(post(mm(45), mm(19), METRIC), ['M', 'A']);
     const { p, after: both } = apply(after, ['M', 'B']);
