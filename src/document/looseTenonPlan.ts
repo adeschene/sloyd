@@ -236,7 +236,8 @@ type LooseOpts = {
   /** World part ids on which the FACE RULE applies (fu 936, Domino linked faces spec): a planned Domino entering one of the part's
    *  `thickness` faces is offset along its run by `ceilGrid(W + TOUCH)` whenever that fits the usable run (a FIXED shift, set before
    *  step 7 and kept through every skip; else centred), so every link-mate's faces agree whatever the order. Add apron passes its
-   *  Shape-user legs; nothing else does. */
+   *  Shape-user legs (which it plans standing alone); every Shape user the planner itself unions (fu 938, unless `noUnion`) takes the
+   *  rule too, without being named here. */
   offsetFaces?: ReadonlySet<string>;
   /** Fu 938: true keeps today's step 9 on parts linked as a Shape (a group planning different lists refuses, `looseLinkedDisagree`)
    *  instead of the UNION. Loose tenon again passes it (it strips old mortises by contact only, so a union mortise would survive). */
@@ -559,7 +560,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           if (olds.length === 0 || !meets(withNew(b, [e]), e) || meets(withNew(withMortises(b, []), [e]), e)) continue;
           const hit = olds.filter((m) => meets(withNew(withMortises(b, [m]), [e]), e));
           if (hit.some((m) => m.depth === undefined || isThrough(m) || (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0)) continue;
-          return dominoSkip(e.joint, -1, b, false, storedJointName(b, hit[0]), e.s.b.name);
+          // Named from the entry's OWN part (fu 938 final review M6: a Shape's stored ids are every user's, its pairs are not).
+          return dominoSkip(e.joint, -1, b, false, storedJointName(byId.get(e.s.b.id)!, hit[0]), e.s.b.name);
         }
         if (olds.length === 0 || !meets(withNew(b, [e]), e)) continue;
         const cause = olds.filter((m) => !meets(withNew(withMortises(b, olds.filter((x) => x !== m)), [e]), e));
@@ -667,6 +669,14 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       // C10 (final review): the EARLIER joint's second row may be what the later one meets; an Auto-doubled earlier joint is retried
       // single too, so Auto never loses a joint one row would cut.
       if (bad.earlier >= 0 && autoDoubled.has(bad.earlier)) retry.push(pairKey(taken[bad.earlier]!.a, taken[bad.earlier]!.b));
+      // Fu 938 final review I1: on a SHAPE target every user's joints meet in one union, so the pair that trips may have been
+      // shortened by a THIRD, still-doubled joint (`short` is a minimum over every pair): every Auto-doubled joint with entries on a
+      // Shape target the later joint touches is retried single too (step 8's fault path already does this for its part).
+      const laterTargets = new Set(entries.filter((e) => e.joint === bad.later).map((e) => targetOf(e.s.b.id)));
+      for (const e of entries) {
+        if (e.joint === bad.later || !autoDoubled.has(e.joint) || !live.has(e.joint) || !shared(byId.get(e.s.b.id)!)) continue;
+        if (laterTargets.has(targetOf(e.s.b.id))) retry.push(pairKey(taken[e.joint]!.a, taken[e.joint]!.b));
+      }
       // Clause (b): a STORED mortise met, named by its joint when it is half of a recognised pair (`other`), else as a mortise.
       if (stored) {
         const part = bad.part!;

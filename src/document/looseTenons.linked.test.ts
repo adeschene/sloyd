@@ -134,6 +134,33 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
     }
   });
 
+  it('final review I1: thick rails, Rows Auto: every joint the unlinked table joins (an Auto-doubled joint on the Shape retried single)', () => {
+    const thick = (doc: SloydDocument): SloydDocument => {
+      const base = linkedTableDocument(false);
+      const rails: Board[] = PAIRS.map(([a, b], i) => {
+        const p = apronPlan(base, pairNamed(base, a, b), { ...LOOSE_TABLE, width: 8, thickness: 1.5 });
+        if (typeof p === 'string') throw new Error(p);
+        const x: Board = { ...p.apron, name: `Rail ${i}` };
+        delete (x as Partial<Board>).mortises;
+        return x;
+      });
+      return insertItems(doc, null, { boards: rails });
+    };
+    const f = { ...FIELDS(null), thickness: 0.25 };
+    const unDoc = thick(linkedTableDocument(false));
+    const un = looseTenonPlan(unDoc, worldParts(unDoc).map((b) => b.id), f);
+    if (typeof un === 'string') throw new Error(un);
+    expect(un.joints).toBe(8);
+    for (const [, make] of ARRANGEMENTS) {
+      const doc = thick(make());
+      const lp = looseTenonPlan(doc, worldParts(doc).map((b) => b.id), f);
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(lp.skipped).toEqual([]);
+      expect(lp.joints).toBe(8);
+      expect(faultFree(applyLooseTenons(doc, lp))).toBe(true);
+    }
+  });
+
   it('an unselected link-mate receives the union (one Shape, one list)', () => {
     const doc = withRails(linkedTableDocument(true), [PAIRS[0]!]);
     const ids = ['Rail 0', 'Front left', 'Front right'].map((n) => named(doc, n).id);

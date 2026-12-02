@@ -12306,6 +12306,8 @@ carry into the representative, the corner frames (killed only by MIXED mirrored 
 fail tests; the existing-mortise pass's frame (fu 922) survives: upright legs mirror along their length, so its horizontal distances
 are unchanged (equivalent on every fixture tried). The spec's "an unselected mate's own cut" test was impossible (cuts are shared):
 replaced by "an unselected mate receives the union".
+**Status:** final review: no Critical; I1 (Rows Auto on a linked table lost half its joints to a wrong C10 retry) FIXED and pinned;
+I2 and the minors fu 942; browser check 2 PASS, row 3 by eye owed (`docs/browser-verification-loose-linked-legs.md`). Not merged.
 
 **939. The face rule's residue (fu 936).** Record-only: shelves Domino'd into OPPOSITE thickness faces of a linked post both move the same
 way and still meet head-on (skipped, `dominoLinkedMeet`); a linked leg taking one apron only on a thickness side carries an off-centre
@@ -12326,4 +12328,15 @@ skipped, named (pinned). Reuse (Add apron's `looseOldMortises` candidates) or a 
 
 **941. Loose tenon again over LINKED parts (fu 938).** Again passes `noUnion`, so it refuses on a linked table as before: it strips old
 mortises by contact only (`stripPerGroup`), and a Shape's union mortise on a face with no joint would survive its re-plan. Stripping a
-Shape's whole union (or the orphans) would let Again take the union. **Status:** open (ask first).
+Shape's whole union (or the orphans) would let Again take the union. Note (final review M8): Again therefore refuses on ANY result of
+Loose tenon the joints over linked legs. **Status:** open (ask first).
+
+**942. Loose tenon the joints over linked legs: the final review's residue (fu 938).** (I2) Rows TYPED 2: a linked table joins fewer than
+the same table unlinked (2 vs 4 on 1-1/2" × 8" rails), four faces of double rows per leg in one union; (M3) an unselected mate's union
+mortises can complete a joint with an unselected rail's stored, unpaired mortises: the plan reports 2 joints and `looseTenonJoints`
+finds 4 (master refused, "select every one's joints or unlink first"); (M4) unselected mates get empty mortises silently (spec-sanctioned;
+an empty one on a contact later skips that joint, `faceBlocked`); (M6) a corner skip on the union can name a link-mate's joint ("would
+meet the Rail 0 – Front left joint's mortise" at Back right), true only through the shared storage; (M7) the face rule now offsets a
+Domino into a Shape user's thickness face where a plan before fu 938 centred it (intended). Fixed before the merge: I1 (Rows Auto lost
+half the joints: every Auto-doubled joint on the Shape target now retried single), M6's clause-(b) naming (from the entry's own part),
+M7's stale `offsetFaces` comment. **Status:** open (record-only; I2 and M3 ask first).
