@@ -3441,7 +3441,7 @@ export const useStore = create<StoreState>((set, get) => {
       const world0 = worldParts(doc0);
       const apron = world0.find((b) => b.id === apronId);
       if (!apron) return null; // a stale id
-      if (!apronOf(world0, apron, doc0.bandTypes)) return null; // not an apron (the button shows only for one)
+      if (!apronOf(world0, apron, doc0.bandTypes, doc0)) return null; // not an apron (the button shows only for one)
       const plan = apronRefitPlan(doc0, apronId);
       if (typeof plan === 'string') return plan;
       // Dovetails spec §3.6, before edit(): a moved bore in a dovetailed leg's zone; apron tenons spec §6: a NEW or MOVED

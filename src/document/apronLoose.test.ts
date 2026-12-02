@@ -8,10 +8,12 @@ import { mortisesOf } from './mortises';
 import { looseTenonJoints, looseTenonOf } from './looseTenons';
 import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
 import { looseLeaning } from './looseTenonText';
-import { apronPlan, type ApronPlan } from './aprons';
-import { APRON_SIZE_POSITIVE, apronLooseLinked } from './apronText';
+import { apronOf, apronPlan, type ApronPlan, type FoundApron } from './aprons';
+import { APRON_SIZE_POSITIVE, apronLooseLinked, apronReadout } from './apronText';
+import { formatLength } from '../units/length';
+import { dominoName } from './looseTenonText';
 import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
-import { addLooseApron, LOOSE_TABLE, turnedLinkedTableDocument } from './apronLooseFixture';
+import { addLooseApron, handLooseTableDocument, LOOSE_TABLE, turnedLinkedTableDocument } from './apronLooseFixture';
 
 const table = () => linkedTableDocument(false);
 const named = (doc: SloydDocument, name: string) => worldParts(doc).find((b) => b.name === name)!;
@@ -150,5 +152,78 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5)', () => {
       const r = plan(table(), 'Front left', 'Front right', { thickness: 0.3 });
       expect(r).toMatch(/^Can't loose-tenon (Apron – Front left|Front left – Apron): the joint is too thin/);
     });
+  });
+});
+
+/** `apronOf` on the named part of `doc`, with the document (a loose end needs it). */
+const foundIn = (doc: SloydDocument, name: string): FoundApron | null => apronOf(worldParts(doc), named(doc, name), doc.bandTypes, doc);
+const moved = (doc: SloydDocument, name: string, dx: number, dz = 0): SloydDocument =>
+  ({ ...doc, boards: doc.boards.map((b) => (b.name === name ? { ...b, position: [b.position[0] + dx, b.position[1], b.position[2] + dz] as Board['position'] } : b)) });
+
+describe('apronOf: a loose apron (apron loose tenon spec §6.1)', () => {
+  it('finds a loose apron, legs min end first, seated', () => {
+    const d = addLooseApron(table(), 'Front left', 'Front right');
+    const f = foundIn(d, 'Apron')!;
+    expect(f.joint).toBe('loose');
+    expect(f.legs.map((l) => l.name)).toEqual(['Front left', 'Front right']);
+    expect(f.seated).toBe(true);
+    expect(f.top).toBe(28);
+    expect(f.offset).toBe(0);
+    if (f.joint !== 'loose') return;
+    for (const e of f.looseEnds) {
+      expect(e).toMatchObject({ thickness: 1 / 4, width: 2, count: 1, domino: null, round: false });
+    }
+  });
+  it('finds a hand-made loose apron (spec §6.4)', () => {
+    const f = foundIn(handLooseTableDocument(), 'Rail')!;
+    expect(f?.joint).toBe('loose');
+    expect(f.seated).toBe(true);
+  });
+  it('stale after a leg moves: still found, both legs, not seated', () => {
+    const d = moved(addLooseApron(table(), 'Front left', 'Front right'), 'Front right', 0.5);
+    const f = foundIn(d, 'Apron')!;
+    expect(f.joint).toBe('loose');
+    expect(f.seated).toBe(false);
+    expect(f.legs.map((l) => l.name)).toEqual(['Front left', 'Front right']);
+  });
+  it('mixed ends are a plain part', () => {
+    const d = addLooseApron(table(), 'Front left', 'Front right');
+    const a = named(d, 'Apron');
+    const oneEnd = { ...a, mortises: mortisesOf(a).filter((m) => m.from === 'min') };
+    expect(apronOf(worldParts(d), oneEnd, d.bandTypes, d)).toBeNull();
+  });
+  it('a loose end without the document is a programming error, never a silent plain part', () => {
+    const d = addLooseApron(table(), 'Front left', 'Front right');
+    expect(() => apronOf(worldParts(d), named(d, 'Apron'), d.bandTypes)).toThrow(/document/);
+  });
+});
+
+describe('the loose readout (apron loose tenon spec §6.2)', () => {
+  const read = (d: SloydDocument) => {
+    const f = foundIn(d, 'Apron')!;
+    return apronReadout('Front left', 'Front right', f, d.units);
+  };
+  const lengthOf = (d: SloydDocument) => {
+    const flat = flatDocument(d);
+    return formatLength(looseTenonOf(flat, looseTenonJoints(flat)[0]!, 0).length, d.units);
+  };
+  it('shop-made', () => {
+    const d = addLooseApron(table(), 'Front left', 'Front right');
+    expect(read(d)).toBe(`Between Front left and Front right, top at 28" · loose tenons 1/4" × 2" × ${lengthOf(d)} at each end`);
+  });
+  it('a Domino', () => {
+    const d = addLooseApron(table(), 'Front left', 'Front right', { domino: '5x30' });
+    expect(read(d)).toBe(`Between Front left and Front right, top at 28" · ${dominoName('5x30')} at each end`);
+  });
+  it('round-ended shop-made', () => {
+    const d = addLooseApron(table(), 'Front left', 'Front right', { ends: 'round' });
+    expect(read(d)).toBe(`Between Front left and Front right, top at 28" · round-ended loose tenons 1/4" × 2" × ${lengthOf(d)} at each end`);
+  });
+  it('a count of two', () => {
+    const d = addLooseApron(table(), 'Front left', 'Front right', { width: 9 });
+    const f = foundIn(d, 'Apron')!;
+    if (f.joint !== 'loose') throw new Error('not loose');
+    expect(f.looseEnds[0].count).toBe(2);
+    expect(read(d)).toMatch(/ · 2 loose tenons 1\/4" × [^ ]+" × [^ ]+ at each end$/);
   });
 });

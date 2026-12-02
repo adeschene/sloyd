@@ -152,7 +152,7 @@ export function ApronReadout({ board, notes }: { board: Board; notes: readonly s
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [doc, board]);
   const found = useMemo(() => {
-    const f = apronOf(worldParts(doc), board, doc.bandTypes);
+    const f = apronOf(worldParts(doc), board, doc.bandTypes, doc);
     if (!f) return null;
     const names = displayNames(doc);
     const [a, b] = f.legs.map((l) => names.get(l.id) ?? l.name) as [string, string];

@@ -3,6 +3,8 @@ import { STRETCHER_CONTAINERS, stretcherOutOfReach, stretcherTurnedLeg } from '.
 import { holeLengthText } from './holeText';
 import type { RectTenonFault } from './rectTenons';
 import type { MortiseFault } from './mortises';
+import type { DominoSize } from './types';
+import { dominoName } from './looseTenonText';
 
 /**
  * The aprons' copy (aprons spec §3, §4, §6; Global Constraints, verbatim): the ONE home of every new sentence. Lengths
@@ -52,7 +54,15 @@ export const apronSide = (crossAxis: 0 | 2, sign: 1 | -1): ApronSide =>
 export type ApronReadoutFields = { top: number } & (
   | { joint: 'dowels'; dowels: number; diameter: number; legDepth: number; apronDepth: number }
   | { joint: 'tenons'; tenonOffset: number; side: ApronSide;
-    tenons: readonly [ReadoutTenon, ReadoutTenon] });
+    tenons: readonly [ReadoutTenon, ReadoutTenon] }
+  | { joint: 'loose'; looseEnds: readonly [LooseReadout, LooseReadout] });
+/** One loose end as the readout says it (apron loose tenon spec §6.2). */
+type LooseReadout = ReadoutTenon & { count: number; domino: DominoSize | null; round: boolean };
+/** One loose end's words: `2 Dominos 5 × 30`, `Domino 5 × 30`, or `[2 ][round-ended ]loose tenons <t> × <w> × <L>`. Draft copy. */
+const looseEndText = (e: LooseReadout, units: Units) => (e.domino !== null
+  ? (e.count > 1 ? `${e.count} ${dominoName(e.domino).replace(/^Domino/, 'Dominos')}` : dominoName(e.domino))
+  : `${e.count > 1 ? `${e.count} ` : ''}${e.round ? 'round-ended ' : ''}loose tenons ${tenonSize(e, units)}`);
+const sameLoose = (a: LooseReadout, b: LooseReadout) => sameSize(a, b) && a.count === b.count && a.domino === b.domino && a.round === b.round;
 type ReadoutTenon = { thickness: number; width: number; length: number };
 
 /** One tenon's `<t> × <w> × <L>`. */
@@ -67,7 +77,10 @@ const sameSize = (a: ReadoutTenon, b: ReadoutTenon) =>
  *  different sizes print both, the `min` end's first: `… at one end, … at the other`; at offset 0, `centred` in place of the
  *  offset clause: fu 716's copy review). */
 export const apronReadout = (a: string, b: string, f: ApronReadoutFields, units: Units) =>
-  `Between ${a} and ${b}, top at ${formatLength(f.top, units)} · ${f.joint === 'dowels'
+  `Between ${a} and ${b}, top at ${formatLength(f.top, units)} · ${f.joint === 'loose'
+    ? (sameLoose(f.looseEnds[0], f.looseEnds[1]) ? `${looseEndText(f.looseEnds[0], units)} at each end`
+      : `${looseEndText(f.looseEnds[0], units)} at one end, ${looseEndText(f.looseEnds[1], units)} at the other`)
+    : f.joint === 'dowels'
     ? `${f.dowels} dowels ${holeLengthText(f.diameter, units, 'diameter')} × ${formatLength(f.legDepth + f.apronDepth, units)} at each end`
     : `tenons ${sameSize(f.tenons[0], f.tenons[1]) ? `${tenonSize(f.tenons[0], units)} at each end`
       : `${tenonSize(f.tenons[0], units)} at one end, ${tenonSize(f.tenons[1], units)} at the other`}, ${f.tenonOffset <= 1e-9 ? 'centred' : `offset ${formatLength(f.tenonOffset, units)} toward the ${f.side}`}`}`;
