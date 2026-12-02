@@ -11961,6 +11961,8 @@ sentences), the cut-list heading and row, Buying's piece name and stock label, P
 **907. Head-on mortises through a thick post: shorten both instead of skipping.** Two loose-tenon mortises meeting head-on from
 opposite faces of a post (antiparallel) skip the later joint (LT-R8, Ruling 10); the shop answer shortens both to clear. A closed form
 like the square corner's, along the shared axis. **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-01 on branch `head-on-mortises` (the user picked it, approved the sketch; spec `2026-12-01-sloyd-head-on-mortises-design.md`, plan beside it; no schema change; inv 71's corner rule): both shortened evenly to `floorGrid((D − 2c − TOUCH) / 2)`; a Domino never shortened (the later joint skipped, unchanged). Not merged, not deployed.
+Final review (2026-12-01): no Critical or Important; three Minor, recorded as fu 922, 923 and the test gaps below. Test gaps (record-only): no test pins a mortise in a head-on pair AND a square corner (the least wins; probed on a 1 3/4" T leg, all three at 11/16"); no test of two same-direction mortises that meet (still skip; unbuildable without overlapping parts).
 
 **908. A loose-tenon sentence for any future `buttJoints` refusal.** `looseTenonPlan` re-says `buttJoints`' one refusal (a lean) in its
 own words and THROWS on any other string (LT-R6). A second refusal added to `buttJoints` must get a loose-tenon sentence in the same
@@ -12065,3 +12067,15 @@ would otherwise skip the later joint; effectively unreachable. **Status:** open 
 **920. A Domino too short is named.** A Domino joint whose run cannot take one Domino between its stops said `a loose tenon needs …`, and a typed Count `too short for 4 loose tenons`. **Status:** CLOSED 2026-12-01 (the user's "do the too-short sentence too"): `dominoTooShort` (`the joint is 1-1/2" long, and a Domino 14 × 100 needs 1-5/8"`, the need being the stops plus the Domino's own width) and `dominoTooShortFor` (`too short for 4 Dominos 14 × 100`); shop-made unchanged. Checked in the user's Chrome on `Domino DF 700 check` (left with a 1-3/4" × 4" front apron, no mortises). DEPLOYED 2026-12-01 as `6322bce1` (`index-DwXWVK65.js`).
 
 **921. Copy review: a picked loose-tenon material (fu 900).** The new strings are drafts: the select's label `Tenon material` (a ruling: Properties already has a part `Material` field) and its first option `Same as the part`; the paired row `for a Maple loose tenon into Left stile` / `for a Maple Domino 5 × 30 into Left stile` (the catalog label as written, a spline row's `Walnut spline` precedent; a ruling against the plan's lower-cased draft). **Status:** open (copy review; ask first). **Status:** CLOSED 2026-12-01 (the user's "go ahead with the copy review"; Claude's calls): the label and `Same as the part` KEPT (`Spline material` / `Key material` precedent); the paired row REWORDED to name the label after the partner with no article, `for a loose tenon into Left stile, in Maple` / `for a Domino 5 × 30 into Left stile, in Maple` / `for Bottom rail's loose tenon into Left stile, in Maple (a linked copy)`, because `for a Oak …` and `for a MDF …` (built-in labels) were wrong and a custom label's sound is unknowable. Tests pin `Oak` and `MDF`. DEPLOYED 2026-12-01 with fu 900 (`3f893d93`).
+
+**922. Loose tenon again on ONE joint of a head-on pair keeps the old mortises (fu 907 final review, Minor 1).** A 2" post with shelves on
+both faces, planned together (15/16" each). Again with only Post + Left shelf selected leaves the partner's 15/16" mortise as an existing
+mortise, so the corner rule sees no head-on pair; the re-planned full-depth mortise touches it, step 8 faults, and the joint is kept with
+`… would meet another mortise … — its old loose tenons are kept`. Safe (nothing changes), but the message blames a meet the plan avoided,
+and the user must select both joints. Square corners re-plan one joint fine (each clears the other's original prism). Remedy to weigh:
+clear a head-on partner's EXISTING loose mortise at its stored depth (`D − partner depth − TOUCH`). **Status:** open (ask first).
+
+**923. A head-on Domino skips even when only the shop-made side need shorten (fu 907 final review, Minor 2).** A 1 3/4" post, a Domino
+8x40 on one face (0.85" stored), shop-made on the other: shortening only the shop-made mortise gives 3/4" (over 3/8"), yet the later joint
+is skipped. The square rule keeps a Domino that clears and shortens the shop-made partner; head-on is stricter by the spec's choice.
+**Status:** open (ask first).

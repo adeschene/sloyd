@@ -4191,8 +4191,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`worldMortise0`, `storedMortiseForm` through `mirrorMortise`, inv 44).
     - **The corner rule** (C9): two planned mortises on one part that meet ONLY each other and are SQUARE (axes perpendicular) are
       each shortened on that part to clear the other's ORIGINAL prism by `TOUCH` (floored to the grid; the partner side keeps its
-      depth); under `3/8"` (9 mm), still meeting, or not square — two mortises meeting HEAD-ON from opposite faces of a thick post
-      included (LT-R8, Ruling 10; fu 907) — SKIPS the later joint in world order (`looseWouldMeet`). After any skip the rule re-runs
+      depth). **HEAD-ON** (fu 907, spec `2026-12-01-sloyd-head-on-mortises-design.md`): two meeting from opposite faces of a post
+      (axes exactly opposed, mouths facing, `D` apart) are BOTH shortened evenly to `floorGrid((D − 2c − TOUCH) / 2)` (their `h0` are
+      equal: one part, one axis), through the same `short` map and checks; a Domino in the pair is never shortened (the later joint
+      skipped, as below). Under `3/8"` (9 mm), still meeting, or neither square nor head-on (oblique, or parallel) SKIPS the later
+      joint in world order (`looseWouldMeet`). After any skip the rule re-runs
       from the UNSHORTENED depths, so a corner whose partner went keeps its full depth.
     - **The assertion:** every live joint's planned pairs are recognised loose pairs between its two parts, each matched by BOTH world
       mouth centres within `TOUCH` (never a count alone), each recognised pair used once; else the planner throws.
