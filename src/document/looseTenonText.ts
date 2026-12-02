@@ -192,6 +192,11 @@ export const looseMortiseRow = (partner: string, via?: string, material?: string
 };
 /** The Loose tenons section's material select (fu 900, loose tenon material spec §5) and its first option. */
 export const LOOSE_FIELD_MATERIAL = 'Tenon material';
+/** The Ends select (round-ended mortises spec §7, fu 898; a draft for the copy review): square, as before, or round (a router bit's or a
+ *  Domino's half-circle ends). A Domino shows Round, disabled. */
+export const LOOSE_FIELD_ENDS = 'Ends';
+export const LOOSE_ENDS_SQUARE = 'Square';
+export const LOOSE_ENDS_ROUND = 'Round';
 export const LOOSE_MATERIAL_SAME = 'Same as the part';
 /** The store's refusal of an edit to a paired mortise (fu 906 H). */
 export const LOOSE_MORTISE_LOCKED = 'This mortise is half of a loose tenon. To change it, remove it and loose-tenon the joint again.';
