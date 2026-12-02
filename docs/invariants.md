@@ -3368,7 +3368,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       near refuse (`apronAmbiguousMortise`); none: a new one cut at the apron mortise's depth (`'min'` flags). A loose member never
       shares a mortise with a tenoned one (inv 71), so a closure still holds ONE joint kind. A member that claims a stored mortise it
       already holds (one stored mortise serving BOTH ends of one apron, fu 931) must agree with itself (`mortisesAgree`), else
-      `apronClosureDisagrees` naming the apron — the tenoned branch too. After the fault pass the recogniser is
+      `apronClosureDisagrees` naming the apron — the tenoned branch too, and the DOWELLED one for a stored row (fu 934). After the fault pass the recogniser is
       ASSERTED on the final document (`apronLooseUnpaired`). A fitted loose apron's Fit pushes no entry.
 67. **A rectangular tenon and a mortise are STORED features of a part (schema 37: `Board.rectTenons?`, `Board.mortises?`);
     `rectTenons.ts` is the tenon's ONE home and ONE fault decider (`rectTenonFaults`), `mortises.ts` the mortise's ONE geometry home
