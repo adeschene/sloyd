@@ -115,7 +115,7 @@ export const APRON_FIELDS = {
   joint: 'Joint', tenon: 'Tenon', offset: 'Offset', tenonLength: 'Tenon length', haunched: 'Haunched',
 } as const;
 /** The Joint select's options (apron tenons spec §4.2). */
-export const APRON_JOINTS = { dowels: 'Dowels', tenons: 'Mortise and tenon' } as const;
+export const APRON_JOINTS = { dowels: 'Dowels', tenons: 'Mortise and tenon', loose: 'Loose tenon' } as const;
 export const ADD_APRON = 'Add apron';
 export const FIT_APRON = 'Fit the apron again';
 

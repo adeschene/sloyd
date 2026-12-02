@@ -135,7 +135,7 @@ describe('the Joint select (tenons spec §4.2)', () => {
   it('the Joint select defaults to Dowels and shows the dowel fields', () => {
     open(squareStoolDocument(), 'Front right', 'Front left');
     expect(joint().value).toBe('dowels');
-    expect(Array.from(joint().options).map((o) => o.textContent)).toEqual(['Dowels', 'Mortise and tenon']);
+    expect(Array.from(joint().options).map((o) => o.textContent)).toEqual(['Dowels', 'Mortise and tenon', 'Loose tenon']);
     expect(screen.getAllByLabelText('Dowels').length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('Tenon')).toBeNull();
     expect(screen.queryByLabelText('Offset')).toBeNull();
@@ -297,5 +297,39 @@ describe('the apron readout', () => {
     useStore.setState({ fitApron: () => 'Refused for the test.' });
     await user.click(screen.getByRole('button', { name: 'Fit the apron again' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Refused for the test.');
+  });
+});
+
+describe('the Apron section, Loose tenon (apron loose tenon spec §5.4)', () => {
+  afterEach(cleanup);
+  const joint = () => screen.getByLabelText('Apron joint') as HTMLSelectElement;
+  it('the Joint select offers Loose tenon; choosing it shows the three picks and hides the other joints\' fields', async () => {
+    open(linkedTableDocument(false), 'Front left', 'Front right');
+    expect([...joint().options].map((o) => o.text)).toContain('Loose tenon');
+    await userEvent.selectOptions(joint(), 'loose');
+    expect(screen.getByLabelText('Tenon')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tenon material')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mortise ends')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Dowels')).toBeNull();
+    expect(screen.queryByLabelText('Offset')).toBeNull();
+    expect(screen.queryByLabelText('Tenon length')).toBeNull();
+  });
+  it('Add apron with a Domino picked writes the size on the new apron\'s mortises', async () => {
+    open(linkedTableDocument(false), 'Front left', 'Front right');
+    await userEvent.selectOptions(joint(), 'loose');
+    await userEvent.selectOptions(screen.getByLabelText('Tenon'), '5x30');
+    await userEvent.click(addButton());
+    expect(aprons()).toHaveLength(1);
+    const ms = aprons()[0]!.mortises ?? [];
+    expect(ms).toHaveLength(2);
+    for (const m of ms) expect(m.domino).toBe('5x30');
+  });
+  it('a refusal shows as the alert; switching the joint clears it', async () => {
+    open(linkedTableDocument(true), 'Front left', 'Front right');
+    await userEvent.selectOptions(joint(), 'loose');
+    await userEvent.click(addButton());
+    expect(screen.getByRole('alert')).toHaveTextContent('unlink it first');
+    await userEvent.selectOptions(joint(), 'dowels');
+    expect(screen.queryByText(/unlink it first/)).toBeNull();
   });
 });
