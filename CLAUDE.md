@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `af5cca2a` (master; fu 898 + 924, round-ended mortises), bundle `index-DBuaMSMK.js`, CSS `index-BhmzVexx.css`, SCHEMA 48** (2026-12-02; `docs/rounds.md`).
-- **Rollback:** SCHEMA 48: any build before it (nearest `deae598c`, schema 47) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** fu 926 (round-edged cut tenons, SCHEMA 49) BUILT on branch `round-cut-tenons`, not merged; browser check and copy review fu 928 owed. Owed to the user: fu 898's smoothness by eye (screen and print). Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 905 (903 closed 2026-12-02 by measurement).
+- **Production: `918f45a9` (master; fu 926 + 928, round-edged cut tenons), bundle `index-DjEQBk7s.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-02; `docs/rounds.md`).
+- **Rollback:** SCHEMA 49: any build before it (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** nothing undeployed. Owed to the user: fu 898's and fu 926's look by eye (screen and print); fu 929 M2 (the shoulder-centre snap, ask first). Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 905 (903 closed 2026-12-02 by measurement).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
