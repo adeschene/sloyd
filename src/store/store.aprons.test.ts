@@ -14,7 +14,8 @@ import { createBoard, createDocument } from '../document/document';
 import type { Dovetail } from '../document/types';
 import { withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear } from '../document/dovetailText';
-import { STOOL_TENONS, tenonStoolDocument } from '../document/apronTenonsFixture';
+import { linkedTableDocument, STOOL_TENONS, tenonStoolDocument } from '../document/apronTenonsFixture';
+import { LOOSE_TABLE } from '../document/apronLooseFixture';
 import type { Board } from '../document/types';
 import { mapWorld } from '../document/treeEdit';
 
@@ -372,5 +373,37 @@ describe('fitApron, the tenon branch (apron tenons spec §4.3)', () => {
     setup(movedBy(added, 'Apron', [0, -0.25, 0]));
     expect(s().fitApron(aprons()[0]!.id)).toBeNull();
     expect(s().past.length).toBe(1);
+  });
+});
+
+describe('Add apron, Loose tenon (apron loose tenon spec §5.3)', () => {
+  it('one undo entry restores the document before', () => {
+    setup(linkedTableDocument(false));
+    const before = s().doc;
+    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toBeNull();
+    expect(s().doc).not.toBe(before);
+    s().undo();
+    expect(s().doc).toBe(before);
+  });
+  it('the Domino type lands in the same edit; one undo removes the apron and the type', () => {
+    setup(linkedTableDocument(false));
+    const before = s().doc;
+    expect(s().addApron(legs('Front left', 'Front right'), { ...LOOSE_TABLE, domino: '5x30' })).toBeNull();
+    expect(s().doc.hardwareTypes.filter((t) => t.domino === '5x30')).toHaveLength(1);
+    expect(aprons()).toHaveLength(1);
+    s().undo();
+    expect(s().doc).toBe(before);
+  });
+  it('a refusal writes nothing', () => {
+    setup(linkedTableDocument(true));
+    const before = s().doc;
+    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toMatch(/unlink it first/);
+    expect(s().doc).toBe(before);
+  });
+  it('the new apron is selected', () => {
+    setup(linkedTableDocument(false));
+    s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE);
+    expect(s().selectedIds).toEqual([aprons()[0]!.id]);
+    expect(mortisesOf(aprons()[0]!)).toHaveLength(2);
   });
 });
