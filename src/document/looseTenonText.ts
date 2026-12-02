@@ -104,6 +104,13 @@ export const dominoNoRoomToStagger = (other: string, part: string) =>
  *  Draft (copy review owed). */
 export const dominoLinkedMeet = (other: string, part: string) =>
   `its Dominos would meet the ${other} joint's mortises inside ${part} (unlink ${part} to stagger them, or try a shorter size)`;
+/** A planned Domino meeting a mortise already in `part` that is half of no loose pair (fu 932 M3, clause (b)), where no stagger
+ *  fits. Draft (copy review owed). */
+export const dominoNoRoomPastStored = (part: string) =>
+  `its Dominos would meet a mortise already in ${part}, and there isn't room along the joint to set them past (try a shorter size)`;
+/** The same inside a part whose mortises are shared (no stagger tried). Draft (copy review owed). */
+export const dominoLinkedMeetStored = (part: string) =>
+  `its Dominos would meet a mortise already in ${part} (unlink ${part} to stagger them, or try a shorter size)`;
 /** A SHOP-MADE joint whose mortises would meet the EARLIER joint's Dominos inside one part (C12, DA-R3: the later joint is skipped,
  *  never the Domino shortened); it has no Dominos of its own, so `dominoWouldMeet`'s "its Dominos … pick a shorter size" would be
  *  wrong. `other` is the earlier joint, `A – B`. Kept by the copy review (fu 915 A). */

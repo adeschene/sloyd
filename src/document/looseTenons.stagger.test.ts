@@ -3,12 +3,16 @@ import { createDocument } from './document';
 import type { Board, HoleRow, Mortise, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
 import { dominoOf, looseTenonJoints } from './looseTenons';
-import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { insertItems } from './treeOps';
+import { apronPlan } from './aprons';
+import { pairNamed } from './apronTenonsFixture';
+import { LOOSE_TABLE, turnedLinkedTableDocument } from './apronLooseFixture';
 import { dominoDims } from './dominos';
 import { flatDocument, worldParts } from './tree';
 import { toWorld } from './snapPoints';
 import { plumbTable } from './looseTenonFixtures';
-import { dominoNoRoomToStagger, looseMeetsDomino } from './looseTenonText';
+import { dominoLinkedMeet, dominoNoRoomPastStored, dominoNoRoomToStagger, looseMeetsDomino } from './looseTenonText';
 import { TOUCH } from './checkTolerances';
 
 /*
@@ -155,4 +159,54 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
   });
 
 
+
+  /** The corner with ONLY the front joint's leg mortise stored (its apron half removed: an unpaired mortise), as the front joint
+   *  alone plans it. */
+  const storedOnly = (apronWidth: number) => {
+    const base = corner(apronWidth);
+    const one = applyLooseTenons(base, plan(base, { domino: '8x50' }, ['FL', 'AF']));
+    return { ...one, boards: one.boards.map((b) => (b.id === 'AF' ? withMortises(b as Board, []) : b)) };
+  };
+
+  it('clause (b): a Domino meeting an UNPAIRED stored mortise is staggered past it; the stored one never moves', () => {
+    const doc = storedOnly(4);
+    const kept = mortisesOf(part(doc, 'FL'))[0]!;
+    const p = plan(doc, { domino: '8x50' }, ['FL', 'AL']);
+    expect(p.skipped).toEqual([]);
+    expect(p.joints).toBe(1);
+    const leg = part(applyLooseTenons(doc, p), 'FL');
+    expect(mortisesOf(leg)[0]).toEqual(kept);
+    expect(at(leg, mortisesOf(leg)[1]!)[1]).toBeCloseTo(26 + 15 / 16, 9);
+  });
+
+  it('clause (b) with no room: named as a mortise already in the leg', () => {
+    const doc = storedOnly(1.75);
+    const p = plan(doc, { domino: '8x50' }, ['FL', 'AL']);
+    expect(p.joints).toBe(0);
+    expect(p.skipped[0]!.reason).toBe(dominoNoRoomPastStored('Front left leg'));
+    expect(dominoNoRoomPastStored('Front left leg'))
+      .toBe('its Dominos would meet a mortise already in Front left leg, and there isn\'t room along the joint to set them past (try a shorter size)');
+  });
+
+  it('LINKED legs (one Shape), all four rails at once: never staggered; the four later joints skipped with the unlink words', () => {
+    const t = turnedLinkedTableDocument();
+    const rails: Board[] = ([['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']] as const)
+      .map(([a, b], i) => {
+        const ap = apronPlan(t, pairNamed(t, a, b), { ...LOOSE_TABLE, domino: '5x30' as const });
+        if (typeof ap === 'string') throw new Error(ap);
+        const x: Board = { ...ap.apron, name: `Rail ${i}` };
+        delete (x as Partial<Board>).mortises;
+        return x;
+      });
+    const doc = insertItems(t, null, { boards: rails });
+    const p = plan(doc, { domino: '5x30' });
+    expect(p.joints).toBe(4);
+    expect(p.skipped.map((s) => s.reason)).toEqual([
+      dominoLinkedMeet('Rail 0 – Front left', 'Front left'), dominoLinkedMeet('Rail 0 – Front right', 'Front right'),
+      dominoLinkedMeet('Rail 1 – Back left', 'Back left'), dominoLinkedMeet('Rail 1 – Back right', 'Back right'),
+    ]);
+    expect(dominoLinkedMeet('Rail 0 – Front left', 'Front left'))
+      .toBe('its Dominos would meet the Rail 0 – Front left joint\'s mortises inside Front left (unlink Front left to stagger them, or try a shorter size)');
+  });
 });
+

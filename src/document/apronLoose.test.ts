@@ -4,8 +4,10 @@ import { BUILT_IN_MATERIAL_IDS, createBoard } from './document';
 import { chooseFace } from './lean';
 import { flatDocument, worldParts } from './tree';
 import { insertItems } from './treeOps';
-import { mortisesOf } from './mortises';
-import { looseTenonJoints, looseTenonOf } from './looseTenons';
+import { mortiseFrame, mortisesOf } from './mortises';
+import { toWorld } from './snapPoints';
+import { TOUCH } from './checkTolerances';
+import { dominoOf, looseTenonJoints, looseTenonOf } from './looseTenons';
 import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
 import { looseLeaning } from './looseTenonText';
 import { apronOf, apronPlan, apronRefitPlan, type ApronPlan, type ApronRefitPlan, type FoundApron } from './aprons';
@@ -583,5 +585,78 @@ describe('fu 934: a DOWELLED apron whose two ends share one stored leg row (Fit)
     // the Add plan's own bore check passes); the one stored row is then planned in two places.
     const d = { ...d1, boards: d1.boards.map((b) => (b.name === 'Front right' ? { ...b, position: [b.position[0], 1, b.position[2]] as Board['position'] } : b)) };
     expect(fit(d, 'Apron')).toBe(apronClosureDisagrees(['Apron']));
+  });
+});
+
+describe('Domino corners: the later apron is staggered (fu 932 M3)', () => {
+  const PAIRS = [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']] as const;
+  const DOM = { domino: '5x30' as const };
+  /** Every leg mortise's mouth centre (world, 1e-6) and depth, sorted: what is cut, ids and order aside. */
+  const legSig = (d: SloydDocument) => worldParts(d).filter((b) => / (left|right)$/.test(b.name)).flatMap((b) => mortisesOf(b).map((m) => {
+    const c = mortiseFrame(b, m).centre;
+    const w = toWorld(b, { length: c[0], width: c[1], thickness: c[2] });
+    return `${b.name} ${w.map((x) => x.toFixed(6)).join(',')} ${m.depth!.toFixed(6)} ${m.domino}`;
+  })).sort();
+  const legY = (b: Board, m: Mortise) => { const c = mortiseFrame(b, m).centre; return toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1]; };
+
+  it('four 5x30 aprons one at a time: every Add succeeds, 8 joints, all Dominos', () => {
+    let d = table();
+    for (const [a, b] of PAIRS) d = addLooseApron(d, a, b, DOM);
+    expect(jointsOf(d)).toHaveLength(8);
+    const flat = flatDocument(d);
+    for (const j of looseTenonJoints(flat)) expect(dominoOf(flat, j, 0)).toBe('5x30');
+  });
+
+  it('the second apron at a corner leg is staggered UP by ceilGrid(19 mm + TOUCH) = 13/16"; the first leg mortise is the stored object', () => {
+    const d1 = addLooseApron(table(), 'Front left', 'Front right', DOM);
+    const first = mortisesOf(named(d1, 'Front left'))[0]!;
+    const d2 = addLooseApron(d1, 'Front left', 'Back left', DOM);
+    const leg = named(d2, 'Front left');
+    const ms = mortisesOf(leg);
+    expect(ms).toHaveLength(2);
+    expect(ms[0]).toBe(first);
+    expect(Math.ceil((19 / 25.4 + TOUCH) * 16 - 1e-9) / 16).toBe(13 / 16);
+    expect(legY(leg, ms[1]!) - legY(leg, ms[0]!)).toBeCloseTo(13 / 16, 9);
+    // The Domino keeps its full half-length (never shortened, C12).
+    expect(ms[1]!.depth).toBe(ms[0]!.depth);
+  });
+
+  it('one at a time cuts exactly what Loose tenon the joints cuts on all four at once', () => {
+    let d = table();
+    for (const [a, b] of PAIRS) d = addLooseApron(d, a, b, DOM);
+    const t = table();
+    const plains: Board[] = PAIRS.map(([a, b], i) => {
+      const p = planned(t, a, b, DOM);
+      const x: Board = { ...p.apron, name: `Rail ${i}` };
+      delete (x as Partial<Board>).mortises;
+      return x;
+    });
+    const doc = insertItems(t, null, { boards: plains });
+    const lp = looseTenonPlan(doc, worldParts(doc).map((b) => b.id),
+      { thickness: null, width: null, depth: null, count: null, domino: '5x30', material: null, rows: null, ends: null });
+    if (typeof lp === 'string') throw new Error(lp);
+    expect(lp.skipped).toEqual([]);
+    expect(lp.joints).toBe(8);
+    expect(legSig(applyLooseTenons(doc, lp))).toEqual(legSig(d));
+  });
+
+  it('linked legs: the second 5x30 apron at a corner refuses with the unlink words; nothing is staggered', () => {
+    let d = addLooseApron(turnedLinkedTableDocument(), 'Front left', 'Front right', DOM);
+    d = addLooseApron(d, 'Back left', 'Back right', DOM);
+    const p = plan(d, 'Front left', 'Back left', DOM);
+    expect(typeof p).toBe('string');
+    expect(p as string).toMatch(/^Can't loose-tenon .*: its Dominos would meet the .* joint's mortises inside Front left \(unlink Front left to stagger them, or try a shorter size\)\.$/);
+  });
+
+  it('Fit after a leg move keeps the stagger', () => {
+    let d = addLooseApron(table(), 'Front left', 'Front right', DOM);
+    d = addLooseApron(d, 'Front left', 'Back left', DOM);
+    const before = legY(named(d, 'Front left'), mortisesOf(named(d, 'Front left'))[1]!);
+    d = moved(d, 'Back left', 0, 0.5);
+    const f = fitted(d, 'Apron (1)');
+    const leg = named(f, 'Front left');
+    expect(legY(leg, mortisesOf(leg)[1]!)).toBeCloseTo(before, 9);
+    expect(foundIn(f, 'Apron (1)')!.seated).toBe(true);
+    expect(jointsOf(f)).toHaveLength(4);
   });
 });

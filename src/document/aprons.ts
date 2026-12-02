@@ -595,7 +595,8 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   const attempt = (depth: number | null): Attempt => {
     const plan = looseTenonPlan(trial, ids,
       { thickness: null, width: null, depth, count: null, rows: null, domino: o.domino, material: o.material, ends: o.ends },
-      { only: ours });
+      // Fu 932 M3: a Shape-user leg stands alone here, but its mortises are every link-mate's: never STAGGER a Domino on it.
+      { only: ours, noStagger: new Set(legs.filter((l) => l.shape !== undefined).map((l) => l.id)) });
     if (typeof plan === 'string') return { refusal: plan };
     if (plan.skipped.length > 0) return { refusal: apronLooseSkipped(plan.skipped[0]!.a, plan.skipped[0]!.b, plan.skipped[0]!.reason) };
     if (plan.joints !== 2) throw new Error(`apronPlan: the loose planner joined ${plan.joints} of the apron's two contacts`);
