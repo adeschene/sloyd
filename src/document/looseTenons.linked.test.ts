@@ -14,7 +14,7 @@ import { apronPlan } from './aprons';
 import { linkByRole } from './roleLinks';
 import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
 import { addLooseApron, LOOSE_TABLE, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
-import type { DominoSize } from './dominos';
+import type { DominoSize } from './types';
 
 type Pair = readonly [string, string];
 const PAIRS: readonly Pair[] = [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']];
@@ -154,7 +154,7 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
 
   it('a mirrored link-mate: the same joints as unlinked, the union fault-free', () => {
     const d0 = linkedTableDocument(false);
-    const mirrored = { ...d0, boards: d0.boards.map((b) => (b.name.endsWith('right') ? { ...b, mirrored: true } : b)) };
+    const mirrored = { ...d0, boards: d0.boards.map((b) => (b.name.endsWith('right') ? { ...b, mirrored: true as const } : b)) };
     const linked = linkByRole(mirrored, new Map(mirrored.boards.map((b) => [b.id, 'leg'])));
     expect(linked.shapes).toHaveLength(1);
     const { lp, after } = applied(withRails(linked), null);
@@ -174,7 +174,7 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
   it('MIXED mirrored link-mates (some faces only a mirrored mate needs): the corner rule judges them in the representative\'s frame', () => {
     for (const set of [['Back left'], ['Front right'], ['Back left', 'Back right'], ['Front right', 'Back left']]) {
       const d0 = linkedTableDocument(false);
-      const m = { ...d0, boards: d0.boards.map((b) => (set.includes(b.name) ? { ...b, mirrored: true } : b)) };
+      const m = { ...d0, boards: d0.boards.map((b) => (set.includes(b.name) ? { ...b, mirrored: true as const } : b)) };
       const linked = linkByRole(m, new Map(m.boards.map((b) => [b.id, 'leg'])));
       expect(linked.shapes).toHaveLength(1);
       const { lp, after } = applied(withRails(linked), null);
@@ -191,7 +191,7 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
     // faces on every leg, so a side mortise meets two (a known limit, fu 940).
     for (const set of [[], ['Back left']]) {
       const d0 = linkedTableDocument(false);
-      const m = { ...d0, boards: d0.boards.map((b) => (set.includes(b.name) ? { ...b, mirrored: true } : b)) };
+      const m = { ...d0, boards: d0.boards.map((b) => (set.includes(b.name) ? { ...b, mirrored: true as const } : b)) };
       let d = linkByRole(m, new Map(m.boards.map((b) => [b.id, 'leg'])));
       d = addLooseApron(d, 'Front left', 'Front right');
       const doc = withRails(d, [PAIRS[2]!, PAIRS[3]!]);
