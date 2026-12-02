@@ -388,7 +388,7 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5.3)', () => {
   it('the Domino type lands in the same edit; one undo removes the apron and the type', () => {
     setup(linkedTableDocument(false));
     const before = s().doc;
-    expect(s().addApron(legs('Front left', 'Front right'), { ...LOOSE_TABLE, domino: '5x30' })).toBeNull();
+    expect(s().addApron(legs('Front left', 'Front right'), { ...LOOSE_TABLE, domino: '5x30' as const })).toBeNull();
     expect(s().doc.hardwareTypes.filter((t) => t.domino === '5x30')).toHaveLength(1);
     expect(aprons()).toHaveLength(1);
     s().undo();
