@@ -30,7 +30,7 @@ import { rowConsts, rowDistance, twoRowNeed, webBound, type RowsField } from './
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
-  dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet, dominoNoRoomPastStored, dominoLinkedMeetStored, dominoLinkedNoRoom,
+  dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet, dominoNoRoomPastStored, dominoLinkedMeetStored,
 } from './looseTenonText';
 import { storageKey } from './treeEdit';
 
@@ -234,8 +234,9 @@ type LooseOpts = {
    *  staggered on either; this names the ones the planner cannot see as shared. */
   noStagger?: ReadonlySet<string>;
   /** World part ids on which the FACE RULE applies (fu 936, Domino linked faces spec): a planned Domino entering one of the part's
-   *  `thickness` faces is always offset along its run by `ceilGrid(W + TOUCH)` (a FIXED shift, set before step 7 and kept through
-   *  every skip), so every link-mate's faces agree whatever the order. Add apron passes its Shape-user legs; nothing else does. */
+   *  `thickness` faces is offset along its run by `ceilGrid(W + TOUCH)` whenever that fits the usable run (a FIXED shift, set before
+   *  step 7 and kept through every skip; else centred), so every link-mate's faces agree whatever the order. Add apron passes its
+   *  Shape-user legs; nothing else does. */
   offsetFaces?: ReadonlySet<string>;
 };
 
@@ -618,14 +619,15 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
 
   // The FACE RULE (fu 936, Domino linked faces spec): on an `offsetFaces` part, a Domino entering a `thickness` face is offset along
   // its run by ceilGrid(W + TOUCH), toward the tie's side; the whole joint moves (both sides, every station and row). Off the usable
-  // run: skipped, `dominoLinkedNoRoom`. Set once; kept through every skip.
+  // run it stays CENTRED (final review I1: never worse than before the rule; step 7 then refuses only what really meets, in
+  // `dominoLinkedMeet` words). Set once; kept through every skip.
   for (const e of entries) {
     if (e.domino === undefined || !live.has(e.joint) || fixedShift.has(e.joint) || !(opts?.offsetFaces?.has(e.s.b.id) ?? false) || e.s.face !== 'thickness') continue;
     const b = byId.get(e.s.b.id)!;
     const run = runOn(e, b);
     const { lo, hi } = runBounds.get(e.joint)!;
     const s0 = run ? run.prefer * ceilGrid(e.long + TOUCH) : NaN;
-    if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) { skipTaken(e.joint, dominoLinkedNoRoom(b.name)); continue; }
+    if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) continue;
     fixedShift.set(e.joint, s0);
   }
 

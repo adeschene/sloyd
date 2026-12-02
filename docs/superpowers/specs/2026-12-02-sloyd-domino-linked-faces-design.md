@@ -85,6 +85,11 @@ Browser (dev, the user's Chrome): a quarter-turned linked Domino table, four Add
 Docs: inv 71's stagger clause gains the face rule (full and condensed); fu 936 closes; a copy-review fu for the new sentence; the
 record-only head-on case.
 
+## Amended (final review, Claude's call under "use your best judgement")
+
+- I1: an offset that does not fit the usable run no longer SKIPS the joint (the `dominoLinkedNoRoom` sentence is gone): the Domino stays
+  CENTRED, as before the rule, and step 7 refuses only what really meets. On two linked legs a narrow side apron builds again.
+
 ## Left to the builder
 
 Where the offset is set (a per-joint pass after step 6, before the corner loop); the rename's reach; the new text function's name.

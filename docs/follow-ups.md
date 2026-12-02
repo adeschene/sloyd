@@ -12280,7 +12280,8 @@ earlier apron's Dominos at one corner) is the likely shape. **Status:** open (fe
 best judgement"; spec `2026-12-02-sloyd-domino-linked-faces-design.md`, plan beside it; no schema): on Add apron's Shape-user legs a
 Domino into a `thickness` face is always offset up `ceilGrid(W + TOUCH)`, `width` faces centred; all 24 add orders on turn-0 and
 quarter-turned linked legs give 8 joints and one result (the quarter-turned FIRST apron used to refuse). Scope (Claude's calls,
-builder check): Add apron only (fu 938), no other shared part.
+builder check): Add apron only (fu 938), no other shared part. Final review: I1 (a narrow apron newly refused) fixed, an offset that
+does not fit stays centred; the rest fu 939; browser check 2 PASS, row 3 by eye owed.
 
 **937. The Domino corner stagger final review's minors (fu 932 M3).** (M4) holes, bands and other features are not stagger blockers
 (the spec scopes them to mortises): a stagger into a leg bore is caught by step 8 in that fault's words, and the other direction, which
@@ -12295,9 +12296,13 @@ faces (Add apron unions them into the Shape; the planner does not), and on quart
 by joint (`agreeMortises` compares by position). A union or an order-free compare in step 9 (`splines.ts`, shared by every planner) and
 the face rule passed there would make it work. **Status:** open (feature-sized; ask first).
 
-**939. The face rule's copy and residue (fu 936).** Copy review: `dominoLinkedNoRoom` (`<part> shares its mortises with other parts, so
-its Dominos on this side are set off-centre to clear the next side's, and the joint isn't long enough for that (try a shorter size)`),
-draft. Record-only: shelves Domino'd into OPPOSITE thickness faces of a linked post both move the same way and still meet head-on
-(skipped, `dominoLinkedMeet`); a linked leg taking one apron only on a thickness side carries an off-centre Domino it did not need
-(the chosen cost); `dominoSkip`'s "already shifted" early return (the stagger's termination guard) survives deletion in the suite (no
-fixture re-meets after a stagger). **Status:** open (copy review: ask first; the rest record-only).
+**939. The face rule's residue (fu 936).** Record-only: shelves Domino'd into OPPOSITE thickness faces of a linked post both move the same
+way and still meet head-on (skipped, `dominoLinkedMeet`); a linked leg taking one apron only on a thickness side carries an off-centre
+Domino it did not need (the chosen cost); `dominoSkip`'s "already shifted" early return (the stagger's termination guard) survives
+deletion in the suite (no fixture re-meets after a stagger). From the final review: (I1, FIXED before the merge) an offset that does not
+fit the run used to SKIP the joint (`dominoLinkedNoRoom`, now gone) where master built it centred; it now stays centred; (M3) the offset
+is always UP: a turn-0 linked table with 3" front/back and 4" side aprons refuses in every order (up meets the front Domino; down would
+clear; master refused too); (M4) a definition-shared later joint already staggered now reads the `linked` words (intended). Copy: the
+`dominoLinkedMeet` tail "they can't be offset there because <part> shares its mortises" is now only partly true on Add apron's linked
+legs (the face rule offsets them; what remains is no room or a real meet): worth a look in the next copy review.
+**Status:** open (record-only; the copy note ask first).

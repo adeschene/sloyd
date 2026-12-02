@@ -4303,11 +4303,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       apron added later is the one moved.
       **The FACE RULE on linked legs** (fu 936, spec `2026-12-02-sloyd-domino-linked-faces-design.md`): on a part in `opts.offsetFaces`
       (Add apron's Shape-user legs, which it plans standing alone; NOTHING else passes it), a planned Domino entering a `thickness` face
-      is ALWAYS offset along its run by `ceilGrid(W + TOUCH)`, toward the tie's side (up a leg), as a FIXED per-joint shift set before
+      is offset along its run by `ceilGrid(W + TOUCH)` whenever that fits the usable run, toward the tie's side (up a leg), as a FIXED per-joint shift set before
       step 7 and never cleared by a skip; Dominos entering its `width` (or `length`) faces stay centred. Two adjacent sides of an upright
       leg are one of each, so every corner pairs a centred Domino with an offset one, and every Shape face is consistent: any add order
-      gives the same mortises (pinned: all 24 orders, turn-0 and quarter-turned linked legs). Off the usable run: skipped,
-      `dominoLinkedNoRoom`. A face-offset joint is never also staggered; one that still meets on the shared leg reads `dominoLinkedMeet`
+      gives the same mortises (pinned: all 24 orders, turn-0 and quarter-turned linked legs). Off the usable run it stays CENTRED
+      (final review I1: never worse than before the rule; step 7 refuses only what really meets). A face-offset joint is never also staggered; one that still meets on the shared leg reads `dominoLinkedMeet`
       (the `linked` test precedes the "already shifted" one in `dominoSkip`). Loose tenon the joints over linked legs is unchanged (it
       refuses at step 9 today, fu 938).
     - **The assertion:** every live joint's planned pairs are recognised loose pairs between its two parts, each matched by BOTH world
