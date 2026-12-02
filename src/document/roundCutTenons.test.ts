@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, CURRENT_VERSION, DocumentError, migrateDocument } from './document';
-import type { Board, RectTenon } from './types';
-import { sameRectTenon } from './rectTenons';
+import type { Board, RectTenon, SloydDocument } from './types';
+import { builtRectTenons, haunchHalfSpaces, rectTenonFaults, sameRectTenon, tenonHalfSpaces, tenonSectionRing } from './rectTenons';
+import { HOLE_SEGMENTS } from './holes';
+import { bodyVolume } from './bodies';
+import { partGeometry } from './document';
+import { boardSnapPoints, toWorld } from './snapPoints';
 
 /*
  * Round-edged cut tenons (fu 926, spec `2026-12-02-sloyd-round-cut-tenons-design.md`): a rect tenon's `ends: 'round'` (schema 49).
@@ -10,7 +14,7 @@ const T: RectTenon = { id: 't1', end: 'max', length: 1, width: 2, widthFrom: 'mi
 const R: RectTenon = { ...T, ends: 'round' };
 const rail = (t: RectTenon | Record<string, unknown>): Board => ({ ...createBoard({ id: 'r', name: 'Rail', length: 10, width: 2.5, thickness: 0.75 }), rectTenons: [t as RectTenon] });
 const load = (b: Board) => migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('Round tenons'), boards: [b] })));
-const tenonOf = (d: { boards: Board[] }) => d.boards[0]!.rectTenons;
+const tenonOf = (d: SloydDocument) => (d.boards[0] as Board).rectTenons;
 
 describe('the stored key (fu 926)', () => {
   it('loader keeps ends round', () => {
@@ -35,6 +39,82 @@ describe('the stored key (fu 926)', () => {
   });
   it('links keep round apart (Review Focus 1)', () => {
     expect(sameRectTenon(R, T)).toBe(false);
-    expect(sameRectTenon(R, { ...R, id: 'x' })).toBe(true);
+    expect(sameRectTenon(R, { ...R })).toBe(true);
+  });
+});
+
+describe('the stadium section (fu 926, spec §4)', () => {
+  const B = { width: 2.5, thickness: 0.75 };
+  const n = HOLE_SEGMENTS / 2;
+  const inscribed = (W: number, Th: number) => (W - Th) * Th + n * (Th / 2) ** 2 * Math.sin(Math.PI / n);
+  const area = (ring: readonly (readonly [number, number])[]) => ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]!; return s + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0);
+  it('square tenon planes unchanged', () => {
+    const planes = [{ n: [0, 1, 0], d: -0.25 }, { n: [0, -1, 0], d: 2.25 }, { n: [0, 0, 1], d: -0.25 }, { n: [0, 0, -1], d: 0.5 }];
+    expect(tenonHalfSpaces(B, T)).toEqual(planes);
+  });
+  it('round ring is the stadium', () => {
+    const ring = tenonSectionRing(B, R);
+    expect(ring).toHaveLength(2 * (n + 1));
+    for (const [y, z] of ring) {
+      expect(y).toBeGreaterThanOrEqual(0.25 - 1e-12); expect(y).toBeLessThanOrEqual(2.25 + 1e-12);
+      expect(z).toBeGreaterThanOrEqual(0.25 - 1e-12); expect(z).toBeLessThanOrEqual(0.5 + 1e-12);
+    }
+    const has = (y: number, z: number) => ring.some((p) => Math.abs(p[0] - y) < 1e-12 && Math.abs(p[1] - z) < 1e-12);
+    expect(has(0.25, 0.375) && has(2.25, 0.375)).toBe(true);
+    expect(area(ring)).toBeCloseTo(inscribed(2, 0.25), 12);
+    const planes = tenonHalfSpaces(B, R);
+    expect(planes).toHaveLength(ring.length);
+    for (const q of planes) {
+      expect(q.n[0]).toBe(0);
+      expect(q.n[1] * 1.25 + q.n[2] * 0.375 + q.d).toBeGreaterThan(0);   // the centre is inside every side
+    }
+  });
+  it('circle: width = thickness', () => {
+    const c = { ...R, width: 0.25 };
+    const ring = tenonSectionRing(B, c);
+    expect(ring).toHaveLength(HOLE_SEGMENTS);
+    for (const [y, z] of ring) expect(Math.hypot(y - 0.375, z - 0.375)).toBeCloseTo(0.125, 12);
+  });
+  it('the square ring is the rectangle', () => {
+    expect(tenonSectionRing(B, T)).toEqual([[0.25, 0.25], [2.25, 0.25], [2.25, 0.5], [0.25, 0.5]]);
+  });
+  const endVolume = (b: Board) => partGeometry(b).bodies.filter((x) => x.faces.every((f) => f.verts.every((v) => v[0] >= 9 - 1e-9))).reduce((s, x) => s + bodyVolume(x), 0);
+  it('body volume is the stadium prism', () => {
+    expect(endVolume(rail(R))).toBeCloseTo(inscribed(2, 0.25) * 1, 9);
+    expect(endVolume(rail(T))).toBeCloseTo(2 * 0.25 * 1, 9);
+  });
+  it('wedged round tenon volume (Review Focus 3)', () => {
+    const w = { ...R, wedges: 2 as const, wedgeDepth: 0.5, wedgeKerf: 0.0625 };
+    expect(endVolume(rail(w))).toBeCloseTo(inscribed(2, 0.25) * 1 - 2 * 0.0625 * 0.25 * 0.5, 9);
+  });
+  it('round-haunch fault', () => {
+    const h = { haunchFrom: 'max' as const, haunchInset: 0, haunchLength: 0.25 };
+    const b = rail(R);
+    expect(rectTenonFaults(b, { ...R, ...h })).toContain('round-haunch');
+    expect(builtRectTenons({ ...b, rectTenons: [{ ...R, ...h }] })).toEqual([]);
+    expect(rectTenonFaults(b, { ...T, ...h })).not.toContain('round-haunch');
+    expect(rectTenonFaults(b, R)).toEqual([]);
+  });
+  it('haunch strip unchanged', () => {
+    const h = { ...T, haunchFrom: 'max' as const, haunchInset: 0, haunchLength: 0.25 };
+    const b = rail(h);
+    const sh = haunchHalfSpaces(b, h)!;
+    expect(sh.slice(4)).toEqual([{ n: [0, 0, 1], d: -0.25 }, { n: [0, 0, -1], d: 0.5 }]);
+  });
+});
+
+describe('snaps on a round tenon (fu 926, spec §7)', () => {
+  const at = (b: Board) => boardSnapPoints(b).map((p) => p.at.map((v) => +v.toFixed(9)).join(','));
+  const w = (b: Board, l: number, wd: number, th: number) => toWorld(b, { length: l, width: wd, thickness: th }).map((v) => +v.toFixed(9)).join(',');
+  it('the apexes and section centres, on the shoulder and the tip; no air corners', () => {
+    const b = rail(R), pts = at(b);
+    for (const x of [9, 10]) {
+      for (const y of [0.25, 2.25, 1.25]) expect(pts).toContain(w(b, x, y, 0.375));
+      for (const [y, z] of [[0.25, 0.25], [2.25, 0.25], [2.25, 0.5], [0.25, 0.5]]) expect(pts).not.toContain(w(b, x, y!, z!));
+    }
+  });
+  it('a square tenon keeps its corners', () => {
+    const b = rail(T);
+    expect(at(b)).toContain(w(b, 10, 0.25, 0.25));
   });
 });

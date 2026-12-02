@@ -64,6 +64,7 @@ export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
     case 'length': return 'The tenons would meet — shorten one.';
     case 'wedges': return "The wedge kerfs don't fit: use 1 to 3, each shallower than the tenon, with wood between them and at both edges.";
     case 'haunch': return "The haunch doesn't fit: it must be shorter than the tenon, have some width beside it, and stay inside the part.";
+    case 'round-haunch': return "A round tenon can't have a haunch: the haunch's mortise step can't be round. Make the tenon square, or remove the haunch.";
     case 'clear': {
       const noun = hit === undefined ? undefined : CLEAR_NOUN[hit];
       return noun === undefined

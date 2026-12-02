@@ -1,6 +1,7 @@
 import { formatLength, type Units } from '../units/length';
 import { STRETCHER_CONTAINERS, stretcherOutOfReach, stretcherTurnedLeg } from './stretcherText';
 import { holeLengthText } from './holeText';
+import type { RectTenonFault } from './rectTenons';
 
 /**
  * The aprons' copy (aprons spec §3, §4, §6; Global Constraints, verbatim): the ONE home of every new sentence. Lengths
@@ -156,13 +157,14 @@ export function apronMortiseWords(f: 'size' | 'tilt' | 'off-flat' | 'breaks-out'
 }
 
 /** The `<words>` of a rectangular tenon fault. */
-export function apronTenonWords(f: 'size' | 'end' | 'length' | 'wedges' | 'haunch' | 'clear'): string {
+export function apronTenonWords(f: RectTenonFault): string {
   switch (f) {
     case 'size': return 'leave no shoulder';
     case 'end': return 'sit on an end that has another joint';
     case 'length': return 'meet the other tenon';
     case 'wedges': return 'have wedge kerfs that do not fit';
     case 'haunch': return 'have a haunch that does not fit';
+    case 'round-haunch': return 'be round with a haunch';
     case 'clear': return 'run into another feature';
   }
 }

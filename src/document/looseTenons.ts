@@ -1,9 +1,9 @@
 import type { Board, DominoSize, FlatDocument, Mortise, SloydDocument } from './types';
 import { dominoDims } from './dominos';
 import type { V3 } from './angleCuts';
-import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortiseShapes, mortisesOf, roundEnded, stadiumRings } from './mortises';
+import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortiseShapes, mortisesOf, roundEnded } from './mortises';
 import { HOLE_SEGMENTS } from './holes';
-import { convexPiece, prismPlanes, type ConvexPiece } from './hulls';
+import { convexPiece, prismPlanes, stadiumRings, type ConvexPiece } from './hulls';
 import { mortiseJoints } from './mortiseJoints';
 import { builtRectTenons } from './rectTenons';
 import { toWorld } from './snapPoints';
