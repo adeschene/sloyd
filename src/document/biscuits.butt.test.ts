@@ -586,3 +586,26 @@ describe('hardware (inv 55, BI-R12)', () => {
   });
 });
 
+
+/*
+ * fu 850 (2026-12-02): a reveal. The slot is centred on the CONTACT's across span (`sharedOn`), never the receiving face's, so a
+ * rail set back from a stile's or leg's face is slotted on the rail's centre and the receiving slot lands set back with it.
+ */
+describe('a reveal (fu 850): the slot is centred on the contact, not on the receiving face', () => {
+  it('a 3/4" rail set back 1/4" on a 1 3/4" post: both slots centred at z 5/8", not the post face\'s 7/8"', () => {
+    const doc = docOf([
+      createBoard({ id: 'P', name: 'Post', length: 28, width: 1.75, thickness: 1.75, posture: 'upright', position: [0, 0, 0] }),
+      createBoard({ id: 'R', name: 'Rail', length: 10, width: 4, thickness: T, posture: 'on-edge', position: [1.75, 24, 0.25] }),
+    ]);
+    const p = plan(doc);
+    expect(p.joints).toBe(1);
+    for (const id of ['P', 'R']) {
+      const slots = fresh(doc, p, id);
+      expect(slots.length).toBeGreaterThan(0);
+      for (const s of slots) {
+        const z = mouthWorld(p.parts.get(id)!, s).map((q) => q[2]);
+        expect((Math.min(...z) + Math.max(...z)) / 2).toBeCloseTo(0.25 + T / 2, 9);
+      }
+    }
+  });
+});

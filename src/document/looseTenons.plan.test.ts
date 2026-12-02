@@ -3,7 +3,7 @@ import { createBoard, createDocument, migrateDocument } from './document';
 import type { BiscuitSlot, Board, Definition, Mortise, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
 import { looseTenonJoints } from './looseTenons';
-import { mortiseFaults, mortisesOf } from './mortises';
+import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { biscuitSpec } from './biscuitModel';
 import { rectTenonFaults } from './rectTenons';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
@@ -16,6 +16,7 @@ import {
   looseWouldMeet,
 } from './looseTenonText';
 import { mm } from './holes';
+import { toWorld } from './snapPoints';
 
 /*
  * Loose tenons Task 5 (spec §7): Loose tenon the joints' planner. Expected numbers are the MEASURED record
@@ -377,5 +378,44 @@ describe('looseTenonPlan opts (fu 901)', () => {
     const auto = looseTenonPlan(doc, ALL(doc), AUTO, { thicknessFor: () => null });
     if (typeof auto === 'string') throw new Error(auto);
     for (const id of auto.parts.keys()) for (const m of fresh(doc, auto, id)) expect(Math.min(m.long, m.short)).toBe(1 / 4);
+  });
+});
+
+/*
+ * fu 903 (2026-12-02): a reveal. The across centre is the CONTACT's (`sharedOn`, the shared span), never the receiving face's, so a
+ * rail set back from a leg's face is tenoned on the rail's centre and the leg's mortise lands set back with it: no offset field is
+ * needed for a reveal. Measured on a leg and a front apron set back 1/4" (one row) and a 1 1/2" apron (two rows).
+ */
+describe('a reveal (fu 903): the row is centred on the contact, not on the receiving face', () => {
+  const revealed = (legW: number, t: number, back: number) => docOf([
+    createBoard({ id: 'L', name: 'Leg', length: 28, width: legW, thickness: legW, posture: 'upright', position: [0, 0, 0] }),
+    createBoard({ id: 'A', name: 'Apron', length: 10, width: 4, thickness: t, posture: 'on-edge', position: [legW, 24, back] }),
+  ]);
+  /** Each new mortise's mouth centre on world part `id`, world z (the joint's across axis here). */
+  const zs = (doc: SloydDocument, p: Plan, id: string) => fresh(doc, p, id).map((m) => {
+    const b = p.parts.get(id)!;
+    const c = mortiseFrame(b, m).centre;
+    return toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[2];
+  });
+
+  it('one row: a 3/4" apron set back 1/4" on a 1 3/4" leg — both mortises at z 5/8", not the leg face\'s 7/8"', () => {
+    const doc = revealed(1.75, T, 0.25);
+    const p = plan(doc);
+    expect(p.joints).toBe(1);
+    sound(doc, p);
+    for (const id of ['L', 'A']) for (const z of zs(doc, p, id)) expect(z).toBeCloseTo(0.25 + T / 2, 9);
+    expect(zs(doc, p, 'L')[0]).not.toBeCloseTo(1.75 / 2, 3);
+  });
+
+  it('two rows: a 1 1/2" apron set back 1/4" on a 2 1/2" leg — the rows symmetric about z 1", not the leg face\'s 1 1/4"', () => {
+    const doc = revealed(2.5, 1.5, 0.25);
+    const p = plan(doc, { rows: 2 });
+    expect(p.joints).toBe(1);
+    sound(doc, p);
+    for (const id of ['L', 'A']) {
+      const z = zs(doc, p, id).sort((a, b) => a - b);
+      expect(z).toHaveLength(2);
+      expect((z[0]! + z[1]!) / 2).toBeCloseTo(1, 9);
+    }
   });
 });

@@ -8639,3 +8639,12 @@ two too-short skips.
 verified by curl only (bundle sha256 at the edge and in-network, the old bundle 404, CSP).
 
 Suite at the end: 530 files, 16769 tests passed, 2 todo (`curvesPerf` and other timing guards fail under load and pass alone).
+
+## 2026-12-02 — fu 903 and 850 closed by measurement (a reveal already works)
+
+The user picked fu 903 (an off-centre row of loose tenons for a reveal), then "use your best judgement". Reading `sharedOn` showed
+the across centre is the CONTACT's shared span, not the receiving face's; three tests then measured it (a 3/4" rail set back 1/4"
+on a leg, one and two rows of loose tenons, and the same for butt biscuits, fu 850's identical premise), and mutating each planner to
+centre the leg on its own face turned them red. Claude's call: close both for the reveal; keep a general across offset open by
+decision until a real project needs one (no case asked for, and its direction rule is unresolved). No product code changed; nothing
+to deploy. Suite: 536 files, 16869 tests, 2 todo.
