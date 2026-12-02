@@ -12247,4 +12247,4 @@ dowelled apron). **Status:** open (record-only; the dowel case worth a fix).
 holds (one row serving both ends, two legs linked and turned to face each other) must agree with itself (`rowsAgree`), else
 `apronClosureDisagrees` naming the apron. Pinned in `apronLoose.test.ts` (fu 934): a leg raised 1" (rows clear of each other, so the
 Add plan's bore check passes) refuses; without the fix Fit returned a plan that moved one end only. M1–M5 and the diagonal case stay
-open (record-only).
+open (record-only). The dowel fix MERGED `4f4f9bf9` and DEPLOYED 2026-12-02 as `index-DVRyp-CD.js` (rollback to `41282373` free).
