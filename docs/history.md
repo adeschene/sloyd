@@ -8648,3 +8648,26 @@ on a leg, one and two rows of loose tenons, and the same for butt biscuits, fu 8
 centre the leg on its own face turned them red. Claude's call: close both for the reveal; keep a general across offset open by
 decision until a real project needs one (no case asked for, and its direction rule is unresolved). No product code changed; nothing
 to deploy. Suite: 536 files, 16869 tests, 2 todo.
+
+## 2026-12-02, afternoon and evening (round-ended mortises, fu 898; round-edged cut tenons, fu 926; the Apron section's Loose tenon joint, fu 674's residue; loose aprons on linked legs, fu 931; the dowel Fit fix, fu 934; their copy reviews; seven deploys, schemas 48 and 49)
+
+Two earlier rounds shipped first: round-ended mortises and tenons (fu 898 + copy review 924, schema 48, `af5cca2a`) and round-edged
+cut tenons (fu 926 + copy review 928, schema 49, `918f45a9`); their records are in `docs/rounds.md`.
+
+Then the user asked for "the next feature" and picked, from four offered, the Apron section's `Loose tenon` joint (fu 674's residue),
+with "use your best judgement" on the design. Spec, a builder check (four findings folded in: the wrong exclusion helper, `mortiseFor`'s
+nearer-end flags rewriting a fitted apron, the store's write path, linked legs), plan, native execution, a fresh final review. Two
+findings mid-build changed the shape: a second apron at a corner leg was SKIPPED by the planner (its mortise met the first's inside the
+1-1/2" leg), so the planner's fixed-existing-mortise rule (fu 922, head-on only) was widened to SQUARE meetings (Ruling T1-a; Loose
+tenon the joints gets it too); and linked legs refused even when turned (the planner's step 9 needs every link-mate's mortises alike),
+which became fu 931. Fit keeps the apron's mortises exactly and moves the leg's in place (flags kept); the review's one Important was a
+React state write during render in the extracted `LooseTenonPicks`. Deployed `d74275f2`; the copy review fu 930 `142b8c1a`.
+
+The user then picked fu 931 (approach 1: union and reuse in the apron path only). The builder check found the real problem: a union puts
+the other leg's mortise on this one, and full-depth loose mortises from two faces meet inside a 1-1/2" leg, so the design gained a search
+over the planner's typed half-depth (1/2" a side on quarter-turned legs). The final review found a mirrored link-mate's identical
+mortise not reused (flags compared literally; "exact" ruled to mean the same box) and a "remove it first" refusal pointing at a mortise
+the store locks (now `apronLooseInUse`, naming the apron). Deployed `73fa454d`; copy review fu 933 `41282373`. Last, fu 934's latent
+dowel bug (one stored row serving both ends of a dowelled apron, Fit writing one end only) was fixed the same way as the mortise case and
+deployed `4f4f9bf9`. Suite at the close: 545 files, 17054 tests, 2 todo. Owed to the user: the by-eye rows of fu 674 and 931.
+

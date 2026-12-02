@@ -1,6 +1,6 @@
 # Sloyd — a `Loose tenon` joint in the Apron section (fu 674 residue)
 
-Date: 2026-12-02. Status: DRAFT (awaiting the owner's approval). No schema change.
+Date: 2026-12-02. Status: APPROVED 2026-12-02 ("approved, go ahead with the plan"); built with the rulings in the plan's ledger (recorded in `docs/rounds.md`, `docs/follow-ups.md` fu 674, 930, 932) and DEPLOYED as `d74275f2`. No schema change.
 
 The owner picked "a full third joint" (approach 1 below) and said "use your best judgement" on everything else. Every decision
 not stated by the owner is marked **(Claude's call)** with its reason.

@@ -1,6 +1,6 @@
 # Sloyd — loose-tenoned aprons on LINKED legs (fu 931)
 
-Date: 2026-12-02. Status: DRAFT (awaiting the owner's approval). No schema change.
+Date: 2026-12-02. Status: APPROVED 2026-12-02 ("approved, go ahead with the plan"); built with rulings L1-a–L1-e and L2-a (fu 931's Status, `docs/invariants.md` inv 66) and DEPLOYED as `73fa454d`. No schema change.
 
 The owner picked approach 1 below ("apron-only union and reuse") and said "use your best judgement". Every decision not stated by
 the owner is marked **(Claude's call)** with its reason.
