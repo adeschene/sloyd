@@ -7,7 +7,7 @@ import {
   autoStopNeed, boxEnd, cutStops, linkSplit, oneTargetPerGroup, outsideDefinition, runBox, symmetricRound, writePlanned,
   type FoundCorner, type Side,
 } from './splines';
-import { mirrorMortise, mortiseAcrossPlace, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { isThrough, mirrorMortise, mortiseAcrossPlace, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
 import { looseTenonJoints } from './looseTenons';
 import { addedMiterSlotFaults } from './miterSlotFaults';
 import { addedMiterKeyFaults } from './miterKeyFaults';
@@ -388,6 +388,28 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     for (const e of entries) e.h = e.h0;
     const short = new Map<Entry, number>();
     const pairs: [Entry, Entry][] = [];
+    // fu 922 (spec `2026-12-02-sloyd-head-on-existing-domino-design.md`): an EXISTING mortise is fixed. A planned shop-made entry that
+    // meets exactly one existing mortise and nothing else, that mortise blind, untilted and HEAD-ON to it (axes opposed, mouths
+    // facing, `D` apart), is shortened alone to clear it by TOUCH, never past its `h0`, and only when that leaves `hMin` (else step 8
+    // judges it as before). The existing mortise is never changed.
+    for (const [id, es] of onPart()) {
+      const b = byId.get(id)!;
+      const olds = mortisesOf(b);
+      for (const e of es) {
+        if (e.domino !== undefined || olds.length === 0 || !meets(withNew(b, [e]), e)) continue;
+        const cause = olds.filter((m) => !meets(withNew(withMortises(b, olds.filter((x) => x !== m)), [e]), e));
+        if (cause.length !== 1) continue;
+        const m = cause[0]!;
+        if (m.depth === undefined || isThrough(m) || (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0) continue;
+        const [fe, fm] = [mortiseFrame(b, mortiseOf(doc, e, c)), mortiseFrame(b, m)];
+        const D = dot([fm.centre[0] - fe.centre[0], fm.centre[1] - fe.centre[1], fm.centre[2] - fe.centre[2]], fe.axis);
+        if (dot(fe.axis, fm.axis) > -1 + 1e-9 || D <= 0) continue;
+        const h = Math.min(e.h0, floorGrid(D - m.depth - c - TOUCH));
+        if (h < r.hMin - EPS) continue;
+        e.h = h;
+        short.set(e, Math.min(short.get(e) ?? Infinity, h));
+      }
+    }
     for (const [id, es] of onPart()) {
       const b = byId.get(id)!;
       for (let i = 0; i < es.length; i += 1) {
@@ -404,7 +426,16 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           // shortened (C12): the later joint is skipped as the square rule's Domino branch says.
           const D = dot([fq.centre[0] - fp.centre[0], fq.centre[1] - fp.centre[1], fq.centre[2] - fp.centre[2]], fp.axis);
           if (dot(fp.axis, fq.axis) <= -1 + 1e-9 && D > 0) {
-            if (p.domino !== undefined || q.domino !== undefined) return { later, earlier, part: b.name, shopMade: (p.joint === later ? p : q).domino === undefined };
+            if (p.domino !== undefined && q.domino !== undefined) return { later, earlier, part: b.name, shopMade: false };
+            // fu 923: ONE Domino keeps its depth; the shop-made side takes the rest, or the later joint is skipped in Domino words.
+            if (p.domino !== undefined || q.domino !== undefined) {
+              const [dom, shop] = p.domino !== undefined ? [p, q] : [q, p];
+              const hs = Math.min(shop.h0, floorGrid(D - 2 * c - TOUCH - dom.h0));
+              if (hs < r.hMin - EPS) return { later, earlier, part: b.name, shopMade: (p.joint === later ? p : q).domino === undefined };
+              short.set(shop, Math.min(short.get(shop) ?? Infinity, hs));
+              pairs.push([p, q]);
+              continue;
+            }
             const h = floorGrid((D - 2 * c - TOUCH) / 2);
             for (const x of [p, q]) short.set(x, Math.min(short.get(x) ?? Infinity, h));
             pairs.push([p, q]);
