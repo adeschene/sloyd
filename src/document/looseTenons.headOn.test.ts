@@ -6,6 +6,7 @@ import { looseTenonJoints } from './looseTenons';
 import { mortiseFaults, mortisesOf } from './mortises';
 import { flatDocument, worldParts } from './tree';
 import { looseMeetsDomino, looseWouldMeet, dominoWouldMeet } from './looseTenonText';
+import { looseAgainPlan } from './looseAgain';
 import { IMPERIAL, type Units } from '../units/length';
 import { mm } from './holes';
 
@@ -59,15 +60,34 @@ describe('head-on mortises shorten evenly (fu 907)', () => {
     sound(doc, p);
   });
 
-  it('a Domino 8x40 on one side: never shortened, the later joint skipped as the square rule says', () => {
-    // 1 3/4" post: the Domino's 20 mm + 1/16" (0.85") and the shop-made 1 1/16" overlap (1.91" > 1.75").
+  it('a Domino 8x40 on one side (fu 923): the Domino keeps its depth, the shop-made side takes the rest, 13/16"', () => {
+    // 1 3/4" post: the Domino's 20 mm (0.787") + 1/16" = 0.85" stored; the shop side floorGrid(1.75 − 1/8 − 1/32 − 0.787 = 0.806) = 3/4,
+    // stored 13/16". (Before fu 923 the later joint was skipped.)
     const doc = post(1.75, 0.75);
     const p = plan(doc, {}, { dominoFor: (j) => ([j.a, j.b].includes('A') ? '8x40' : null) });
+    expect(p.skipped).toEqual([]);
+    expect(p.joints).toBe(2);
+    const ms = onPost(p);
+    expect(ms.filter((m) => m.domino === '8x40').map((m) => m.depth)).toEqual(ms.filter((m) => m.domino === '8x40').map(() => 20 / 25.4 + 1 / 16));
+    for (const m of ms.filter((x) => x.domino === undefined)) expect(m.depth).toBe(13 / 16);
+    sound(doc, p);
+  });
+
+  it('a 1" post, Domino left, shop right (fu 923): the shop side would fall to 0 (< 3/8"), the later joint skipped in Domino words', () => {
+    // floorGrid(1 − 1/8 − 1/32 − 0.787 = 0.057) = 0.
+    const doc = post(1, 0.75);
+    const p = plan(doc, {}, { dominoFor: (j) => ([j.a, j.b].includes('A') ? '8x40' : null) });
     expect(p.joints).toBe(1);
-    expect(p.skipped).toHaveLength(1);
-    const reason = p.skipped[0]!.reason;
     const words = [looseMeetsDomino('Left shelf – Post', 'Post'), looseMeetsDomino('Post – Left shelf', 'Post'), dominoWouldMeet('Right shelf – Post', 'Post'), dominoWouldMeet('Post – Right shelf', 'Post')];
-    expect(words).toContain(reason);
+    expect(words).toContain(p.skipped[0]!.reason);
+  });
+
+  it('two Dominos head-on still skip the later joint', () => {
+    // Two 8x50s: 25 mm + 1/16" = 1.047" each, 2.09" > 1 3/4": they meet; neither is shortened.
+    const doc = post(1.75, 0.75);
+    const p = plan(doc, { domino: '8x50' });
+    expect(p.joints).toBe(1);
+    expect(p.skipped[0]!.reason).toBe(dominoWouldMeet('Left shelf – Post', 'Post'));
   });
 
   it('doubled rows head-on (1 1/2" shelves into a 1 3/4" post): both planned, each joint\'s post mortises one depth, 13/16"', () => {
@@ -85,5 +105,74 @@ describe('head-on mortises shorten evenly (fu 907)', () => {
     const p = plan(doc);
     expect(p.joints).toBe(1);
     expect(p.skipped.map((s) => s.reason)).toEqual([looseWouldMeet('Left shelf – Post')]);
+  });
+});
+
+/** The written document: every mortise fault-free, and both joints (the first and the later one) recognised. */
+function twoJointsSound(doc: SloydDocument) {
+  const flat = flatDocument(doc);
+  for (const b of flat.boards) for (const m of mortisesOf(b)) expect(mortiseFaults(b, m, doc.bandTypes)).toEqual([]);
+  expect(looseTenonJoints(flat)).toHaveLength(2);
+}
+
+describe('an EXISTING head-on mortise is fixed; the new one takes the room (fu 922)', () => {
+  const apply = (doc: SloydDocument, ids: string[], f: Partial<LooseFields> = {}) => {
+    const p = looseTenonPlan(doc, ids, { ...AUTO, ...f });
+    if (typeof p === 'string') throw new Error(p);
+    return { p, after: applyLooseTenons(doc, p) };
+  };
+  const depthsFrom = (doc: SloydDocument, from: 'min' | 'max') =>
+    mortisesOf(worldParts(doc).find((b) => b.id === 'M')!).filter((m) => m.from === from).map((m) => m.depth);
+
+  it('Again on Post + Left shelf of a planned 2" pair: Left stored 1", Right keeps 15/16"', () => {
+    // Both planned: 15/16" each (fu 907). Again on the left only: min(1, floorGrid(2 − 15/16 − 1/16 − 1/32 = 0.969)) = 15/16, + 1/16.
+    const { after } = apply(post(2, 0.75), ['M', 'A', 'B']);
+    const p = looseAgainPlan(after, ['M', 'A'], AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.skipped).toEqual([]);
+    expect(p.joints).toBe(1);
+    const again = applyLooseTenons(after, p);
+    // The left shelf's post mortise enters the post's min-X face (thickness, min); the right's the max face.
+    expect(new Set(depthsFrom(again, 'min'))).toEqual(new Set([1]));
+    expect(new Set(depthsFrom(again, 'max'))).toEqual(new Set([15 / 16]));
+    const flat = flatDocument(again);
+    for (const b of flat.boards) for (const m of mortisesOf(b)) expect(mortiseFaults(b, m, again.bandTypes)).toEqual([]);
+    expect(looseTenonJoints(flat)).toHaveLength(2);
+  });
+
+  it('the second joint planned later on a 2" post: 13/16", stored 7/8"', () => {
+    // Left alone: 1 1/16" stored. Right: floorGrid(2 − 17/16 − 1/16 − 1/32 = 0.844) = 13/16, + 1/16.
+    const { after } = apply(post(2, 0.75), ['M', 'A']);
+    const { p, after: both } = apply(after, ['M', 'B']);
+    expect(p.joints).toBe(1);
+    expect(new Set(depthsFrom(both, 'max'))).toEqual(new Set([14 / 16]));
+    expect(new Set(depthsFrom(both, 'min'))).toEqual(new Set([17 / 16]));
+    twoJointsSound(both);
+  });
+
+  it('the second joint later on a 3/4" side: skipped as before (the left mortise ends inside the right face\'s 1/8" probe)', () => {
+    // 3/4 − 5/8 = 1/8: faceBlocked sees it first (`already joined`); the head-on pass would give floorGrid(0.031) = 0 anyway.
+    const { after } = apply(post(0.75, 0.75), ['M', 'A']);
+    const p = looseTenonPlan(after, ['M', 'B'], AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.joints).toBe(0);
+    expect(p.skipped[0]!.reason).toMatch(/already joined/);
+  });
+
+  it('metric 45 mm post, second joint later: floorGrid(45 − 27 − 2 − 0.79375 = 15.2) = 15 mm, stored 17 mm', () => {
+    const { after } = apply(post(mm(45), mm(19), METRIC), ['M', 'A']);
+    const { p, after: both } = apply(after, ['M', 'B']);
+    expect(p.joints).toBe(1);
+    for (const d of depthsFrom(both, 'max')) expect(d).toBeCloseTo(mm(17), 9);
+  });
+
+  it('a doubled 1 1/2" shelf added later against an existing doubled side on a 1 3/4" post: one depth, 5/8"', () => {
+    // Left alone: h0 = 1, stored 1 1/16". Right: floorGrid(1.75 − 17/16 − 1/16 − 1/32 = 0.594) = 9/16, + 1/16 = 5/8.
+    const { after } = apply(post(1.75, 1.5), ['M', 'A']);
+    const { p, after: both } = apply(after, ['M', 'B']);
+    expect(p.joints).toBe(1);
+    expect(p.doubled).toBe(1);
+    expect(new Set(depthsFrom(both, 'max'))).toEqual(new Set([5 / 8]));
+    twoJointsSound(both);
   });
 });
