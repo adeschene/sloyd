@@ -364,3 +364,42 @@ describe('Fit the apron again: a loose apron (apron loose tenon spec §7)', () =
     expect(foundIn(f, 'Apron (1)')!.seated).toBe(true);
   });
 });
+
+describe('pins from the final review', () => {
+  it('M1: Fit re-solves the leg mortise\'s station on a TURNED leg raised 1/4" (its flags kept)', () => {
+    for (const rotation of [90, 180, 270] as const) {
+      const t = table();
+      const turned = { ...t, boards: t.boards.map((b) => (b.name === 'Front right' ? { ...b, rotation } : b)) };
+      const d0 = addLooseApron(turned, 'Front left', 'Front right');
+      const was = mortisesOf(named(d0, 'Front right'))[0]!;
+      const d = { ...d0, boards: d0.boards.map((b) => (b.name === 'Front right' ? { ...b, position: [b.position[0], 0.25, b.position[2]] as Board['position'] } : b)) };
+      expect(foundIn(d, 'Apron')!.seated).toBe(false);
+      const f = fitted(d);
+      const now = mortisesOf(named(f, 'Front right'))[0]!;
+      for (const k of ['id', 'face', 'from', 'along', 'alongFrom', 'acrossFrom', 'inset', 'depth'] as const) expect(now[k]).toEqual(was[k]);
+      // The apron's mortise centre stays at world Y 26-1/2" (top 28, width 3); the leg now starts at Y 1/4".
+      expect(now.along).toBe('length');
+      expect(now.alongFrom === 'min' ? now.station : 28 - now.station).toBe(26.25);
+      expect(foundIn(f, 'Apron')!.seated).toBe(true);
+    }
+  });
+
+  it('M2: Loose tenon the joints joins a SQUARE meeting with an existing mortise, the new one shortened alone (Ruling T1-a)', () => {
+    const d0 = addLooseApron(table(), 'Front left', 'Front right');
+    const front = mortisesOf(named(d0, 'Front left'))[0]!;
+    // A plain side rail placed where Add apron would put it, then joined by the multi-selection planner itself.
+    const p = planned(d0, 'Front left', 'Back left');
+    const plain: Board = { ...p.apron, name: 'Side' };
+    delete (plain as Partial<Board>).mortises;
+    const doc = insertItems(d0, null, { boards: [plain] });
+    const lp = looseTenonPlan(doc, [plain.id, ...pairNamed(doc, 'Front left', 'Back left')],
+      { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null });
+    if (typeof lp === 'string') throw new Error(lp);
+    expect(lp.skipped).toEqual([]);
+    const d = applyLooseTenons(doc, lp);
+    const ms = mortisesOf(named(d, 'Front left'));
+    expect(ms[0]).toEqual(front);
+    expect(ms[1]!.depth).toBe(1 / 2 + 1 / 16);
+    expect(jointsOf(d)).toHaveLength(4);
+  });
+});

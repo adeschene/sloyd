@@ -200,7 +200,11 @@ describe('the Tenon material select (fu 900)', () => {
     act(() => { useStore.setState({ looseTenonButts: fn }); });
     await user.selectOptions(select(), 'Ash');
     expect(select().value).toBe(ash.id);
+    // The reset happens in the section's OWN render (final review I1): never a parent update from the picks' render.
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     act(() => { s().updateBoard('X', { material: 'pine' }); });
+    expect(err.mock.calls.flat().join(' ')).not.toMatch(/while rendering a different component/);
+    err.mockRestore();
     expect(s().doc.materials).toEqual([]);
     expect(select().value).toBe('');
     await user.click(button());

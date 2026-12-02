@@ -12,7 +12,7 @@ import {
 } from '../document/apronText';
 import { holeLengthText } from '../document/holeText';
 import { CountField } from './CountField';
-import { LooseTenonPicks, type LoosePicks } from './LooseTenonPicks';
+import { LooseTenonPicks, prunedPick, type LoosePicks } from './LooseTenonPicks';
 import { DimensionField } from './DimensionField';
 
 /** The link notes of the last successful Add apron, as `AddedStretcher` (ruling T5a). */
@@ -42,6 +42,9 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const [haunched, setHaunched] = useState(false);
   // The Loose tenon joint's three picks (apron loose tenon spec §5.4); everything else of the loose planner is Auto.
   const [picks, setPicks] = useState<LoosePicks>({ domino: null, material: null, ends: null });
+  const materials = useStore((s) => s.doc.materials);
+  // A picked material that has left the catalog resets to Same as the part, in this section's own render (final review I1).
+  if (prunedPick(picks.material, { materials })) setPicks((p) => ({ ...p, material: null }));
   const [joint, setJoint] = useState<keyof typeof APRON_JOINTS>('dowels');
   const [error, setError] = useDocBound<string | null>(null);
   const [refused, setRefused] = useState<Record<string, boolean>>({});

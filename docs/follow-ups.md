@@ -12191,4 +12191,10 @@ recogniser assertion (`apronLooseUnpaired`) has no fixture that reaches it (a fa
 `meets` first); kept per inv 71, mutation survives. (c) No fixture for a same-section cut tenon's claimed mortise on the leg face, nor
 for a closure of several loose aprons (linked aprons, which Add refuses). (d) The readout of a STALE loose end reads its Domino off the
 apron's own mortise (never shown: `apronStale` shows instead). (e) The early lean check in `loosePlan` duplicates the planner's own
-`looseLeaning` outcome (kept: it decides before the frame). **Status:** open (record-only).
+`looseLeaning` outcome (kept: it decides before the frame). From the final review: (M3) a DOMINO four-apron table cannot be built one
+apron at a time: the second apron at a corner leg refuses (a Domino is never shortened, C12), in the generic `would meet` words rather
+than the Domino words (the existing-mortise rule stops on a Domino before shortening); Loose tenon the joints on all four at once joins 4
+of 8; (M4) two legs linked ONLY to each other bypass `apronLooseLinked` (the planner then refuses in its own words, nothing written; fix:
+also refuse when the two legs share one storage key), and `apronLooseLinked` says "linked" for a definition's copies (copy review, fu
+930); (M5) Fit re-runs `looseTenonJoints` once per pool candidate (`apronOf` → `looseApronOf`), measured 343 ms for 40 loose aprons in
+80 parts: pass the pairs computed once in `apronRefitPlan` into `apronOf`. **Status:** open (record-only).

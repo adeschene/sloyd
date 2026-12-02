@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { useStore } from '../store/store';
-import { worldParts } from '../document/document';
+import { createBoard, worldParts } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { squareStoolDocument } from '../document/stoolFixture';
 import { linkedTableDocument } from '../document/apronTenonsFixture';
@@ -324,6 +324,24 @@ describe('the Apron section, Loose tenon (apron loose tenon spec §5.4)', () => 
     expect(ms).toHaveLength(2);
     for (const m of ms) expect(m.domino).toBe('5x30');
   });
+  it('a picked custom material that leaves the catalog resets to Same as the part, in the section\'s own render (final review I1)', async () => {
+    const ash = { id: 'm-s-ash1', label: 'Ash', color: '#d8c8a8', kind: 'solid' as const };
+    const base = linkedTableDocument(false);
+    const doc: SloydDocument = { ...base, materials: [ash],
+      boards: [...base.boards, createBoard({ id: 'X', name: 'Spare', length: 10, width: 4, thickness: 0.75, position: [60, 0, 0], material: ash.id })] };
+    open(doc, 'Front left', 'Front right');
+    await userEvent.selectOptions(joint(), 'loose');
+    const material = () => screen.getByLabelText('Tenon material') as HTMLSelectElement;
+    await userEvent.selectOptions(material(), 'Ash');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    act(() => { s().updateBoard('X', { material: 'pine' }); });
+    expect(err.mock.calls.flat().join(' ')).not.toMatch(/while rendering a different component/);
+    err.mockRestore();
+    expect(material().value).toBe('');
+    await userEvent.click(addButton());
+    for (const m of aprons()[0]!.mortises ?? []) expect(m.material).toBeUndefined();
+  });
+
   it('a refusal shows as the alert; switching the joint clears it', async () => {
     open(linkedTableDocument(true), 'Front left', 'Front right');
     await userEvent.selectOptions(joint(), 'loose');

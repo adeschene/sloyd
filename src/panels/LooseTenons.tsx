@@ -10,7 +10,7 @@ import {
 } from '../document/looseTenonText';
 import { formatLength, parseLength } from '../units/length';
 import { AutoField } from './SplineMiters';
-import { LooseTenonPicks } from './LooseTenonPicks';
+import { LooseTenonPicks, prunedPick } from './LooseTenonPicks';
 
 /**
  * The Loose tenons section (loose tenons spec §7.2), below Biscuit the joints in the multi-selection panel (the caller wraps it in
@@ -29,6 +29,8 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   const loose = useMemo(() => (ids.length < 1 ? 0 : looseJointsInSelection(doc, ids)), [doc, ids]);
   const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
   const [f, setF] = useState<LooseFields>({ thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null });
+  // A picked material that has left the catalog resets to Same as the part, in this section's own render (fu 900, final review I1).
+  if (prunedPick(f.material, doc)) setF((p) => ({ ...p, material: null }));
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
