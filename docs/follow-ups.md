@@ -12269,7 +12269,7 @@ offset them clear (try a shorter size)` (was `there isn't room along the joint t
 offset and gives both remedies, `…, and they can't be offset there because <part> shares its mortises with other parts (unlink it or
 make it unique first, or try a shorter size)` (was `(unlink <part> to stagger them, …)`, wrong for a definition's copies, which are
 made unique, not unlinked: fu 933's pair). KEPT: "mortises" for what is met, the `A – B joint's` shape (as `dominoWouldMeet`), the
-shorter-size hint. Pinned verbatim in `looseTenons.stagger.test.ts` and `apronLoose.test.ts`.
+shorter-size hint. Pinned verbatim in `looseTenons.stagger.test.ts` and `apronLoose.test.ts`. DEPLOYED 2026-12-02 as `index-CeuEkWN9.js` (`1cd61309`, copy only; rollback to `7beebc2d` free).
 
 **936. Staggered Domino corners on LINKED legs (fu 932 M3, the user's ruling 2026-12-02).** A Shape's (or a definition's copies')
 mortises are one set per leg face, so every corner of a four-corner loop must stagger the SAME local face; "later only" cannot give that
