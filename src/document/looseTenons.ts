@@ -1,7 +1,8 @@
 import type { Board, DominoSize, FlatDocument, Mortise, SloydDocument } from './types';
 import { dominoDims } from './dominos';
 import type { V3 } from './angleCuts';
-import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortiseShapes, mortisesOf } from './mortises';
+import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortiseShapes, mortisesOf, roundEnded, stadiumRings } from './mortises';
+import { HOLE_SEGMENTS } from './holes';
 import { convexPiece, prismPlanes, type ConvexPiece } from './hulls';
 import { mortiseJoints } from './mortiseJoints';
 import { builtRectTenons } from './rectTenons';
@@ -30,7 +31,9 @@ export interface LooseJoint { a: number; b: number; pairs: { ma: string; mb: str
  *  larger (a mortise stored in the turned pairing has `long < short`),
  *  `length = ma.depth + mb.depth − 2c` (`c = mortiseClearance`), and its material: the pick both halves store alike, else part
  *  A's (fu 900, `pairMaterial`); `picked` says which (Properties names only a stored pick, loose tenon material spec C10). */
-export interface LooseTenon { thickness: number; width: number; length: number; material: string; picked: boolean }
+/** A derived loose tenon. `round` (fu 898, C6): its edges are rounded over full, a stadium section, when EITHER half is
+ *  `roundEnded` (a round tenon fits a square mortise; a square one does not fit a round mortise). */
+export interface LooseTenon { thickness: number; width: number; length: number; material: string; picked: boolean; round: boolean }
 
 type P = readonly number[];
 const norm = (a: P) => Math.hypot(a[0]!, a[1]!, a[2]!);
@@ -187,9 +190,10 @@ export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): Loos
   const mb = mortisesOf(flat.boards[j.b]!).find((m) => m.id === pair.mb)!;
   const size = dominoMark(ma, mb);
   const m = pairMaterial(ma, mb, a);
-  if (size) return { ...dominoDims(size), ...m };
+  const round = roundEnded(ma) || roundEnded(mb);
+  if (size) return { ...dominoDims(size), ...m, round };
   const c = mortiseClearance(flat.units);
-  return { thickness: Math.min(ma.long, ma.short), width: Math.max(ma.long, ma.short), length: (ma.depth as number) + (mb.depth as number) - 2 * c, ...m };
+  return { thickness: Math.min(ma.long, ma.short), width: Math.max(ma.long, ma.short), length: (ma.depth as number) + (mb.depth as number) - 2 * c, ...m, round };
 }
 
 /**
@@ -217,7 +221,9 @@ export function looseFills(flat: FlatDocument, joints?: readonly LooseJoint[]): 
         if (part.material === t.material) continue;
         const m = mortisesOf(part).find((x) => x.id === id)!;
         const h = domino ? t.length / 2 : (m.depth as number) - c;
-        const v = { volume: t.thickness * t.width * h, material: t.material };
+        // A round tenon's section is the stadium (fu 898, inv 63): exact, (W − T)·T + π·T²/4.
+        const section = t.round ? (t.width - t.thickness) * t.thickness + (Math.PI * t.thickness ** 2) / 4 : t.thickness * t.width;
+        const v = { volume: section * h, material: t.material };
         const l = out.get(part.id);
         if (l) l.push(v); else out.set(part.id, [v]);
       }
@@ -285,24 +291,28 @@ export function looseTenonHalves(flat: FlatDocument): Map<string, { pieces: Conv
   if (!hasLooseCandidates(flat)) return out;
   const c = mortiseClearance(flat.units);
   /** `half`: the engaged depth, a Domino's `l / 2` (spec §5) or, shop-made (`null`), `depth − c`. */
-  const piece = (b: Board, id: string, half: number | null): ConvexPiece[] => {
+  const piece = (b: Board, id: string, half: number | null, round: boolean): ConvexPiece[] => {
     const s = mortiseShapes(b).find((x) => x.id === id);
     const m = mortisesOf(b).find((x) => x.id === id);
     if (!s || !m || typeof m.depth !== 'number') return [];
     const h = half ?? m.depth - c;
     if (!(h > 0)) return [];
     const t = Math.min(h, m.depth) / m.depth;   // a Domino depth may sit EPS under l / 2 (`dominoMark`): never past the floor
-    const inner = s.mouth.map((p, i) => add(p, s.bottom[i]!.map((q, k) => (q - p[k]!) * t))) as typeof s.mouth;
-    const p = convexPiece(prismPlanes(s.mouth, inner, 0));
+    // A ROUND tenon (fu 898, C12): the stadium built from THIS side's rectangle, whatever this side's own ends (on a square half of
+    // an imported mixed pair, a round tenon in a square mortise, as it would be in the wood); its rings coincide with a round side's
+    // drawn air (the same builder, the same chords), so the wood sits flush.
+    const r = round ? stadiumRings(s.mouth, s.bottom, HOLE_SEGMENTS / 2) : { mouth: s.mouth, bottom: s.bottom };
+    const inner = r.mouth.map((p, i) => add(p, r.bottom[i]!.map((q, k) => (q - p[k]!) * t)) as V3);
+    const p = convexPiece(prismPlanes(r.mouth, inner, 0));
     return p ? [p] : [];
   };
   for (const j of looseTenonJoints(flat)) {
     const a = flat.boards[j.a]!, b = flat.boards[j.b]!;
     for (let k = 0; k < j.pairs.length; k += 1) {
-      const { material, length } = looseTenonOf(flat, j, k);
+      const { material, length, round } = looseTenonOf(flat, j, k);
       const half = dominoOf(flat, j, k) !== null ? length / 2 : null;
       for (const [part, id] of [[a, j.pairs[k]!.ma], [b, j.pairs[k]!.mb]] as const) {
-        const v = { pieces: piece(part, id, half), material };
+        const v = { pieces: piece(part, id, half, round), material };
         const l = out.get(part.id);
         if (l) l.push(v); else out.set(part.id, [v]);
       }

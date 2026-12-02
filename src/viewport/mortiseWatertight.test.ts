@@ -327,7 +327,7 @@ describe('a round-ended mortise\'s mesh (fu 898)', () => {
     ['a post (per-face path)', { ...post, mortises: [thr(round(square))] }],
     ['a split arch (the merged-plane path, through exitShape)', { ...archedAlone, mortises: [thr(round(archMortise))] }],
   ] as [string, Board][])('through round exit is a stadium on %s: watertight, the rectangle corners are wood, the centre open', (_n, board) => {
-    expect(mortiseFaults(board, board.mortises[0]!)).toEqual([]);
+    expect(mortiseFaults(board, board.mortises![0]!)).toEqual([]);
     const { unmatched, mortiseTriangles } = unmatchedEdges(board);
     expect(unmatched).toBe(0);
     expect(mortiseTriangles).toBe(2 * RING);
