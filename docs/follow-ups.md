@@ -12276,6 +12276,12 @@ mortises are one set per leg face, so every corner of a four-corner loop must st
 (adding front, right, back, left: one corner staggers Q, three stagger P, the Shape then carries an unshifted P and Q that cross).
 Today such a corner is skipped in `dominoLinkedMeet` words. A per-face rule (stagger one named leg face at every corner, moving an
 earlier apron's Dominos at one corner) is the likely shape. **Status:** open (feature-sized; ask first).
+**Status:** BUILT 2026-12-02 on branch `domino-linked-faces` (the user picked it and approach 1, "a fixed face rule", then "use your
+best judgement"; spec `2026-12-02-sloyd-domino-linked-faces-design.md`, plan beside it; no schema): on Add apron's Shape-user legs a
+Domino into a `thickness` face is always offset up `ceilGrid(W + TOUCH)`, `width` faces centred; all 24 add orders on turn-0 and
+quarter-turned linked legs give 8 joints and one result (the quarter-turned FIRST apron used to refuse). Scope (Claude's calls,
+builder check): Add apron only (fu 938), no other shared part. Final review: I1 (a narrow apron newly refused) fixed, an offset that
+does not fit stays centred; the rest fu 939; browser check 2 PASS, row 3 by eye owed. Full suite 17079 green (the curvesPerf timing guard re-run quiet), build clean. NOT merged (awaits the user's "merge and deploy").
 
 **937. The Domino corner stagger final review's minors (fu 932 M3).** (M4) holes, bands and other features are not stagger blockers
 (the spec scopes them to mortises): a stagger into a leg bore is caught by step 8 in that fault's words, and the other direction, which
@@ -12283,3 +12289,20 @@ might fit, is never tried; (M6) re-skip wording: a joint already staggered and s
 ("the X joint's Dominos") even when X is shop-made, and a TILTED stored blocker gives the no-room words where the spec said "as today";
 (M5's pin) the horizontal tie's `flip` (fixed in review) has no test (a mirrored head-on part whose storage is its own). I1 (step piece
 blockers) fixed and pinned; M2 kept by Claude's call; M3's wording fixed in inv 71. **Status:** open (record-only).
+
+**938. Loose tenon the joints over LINKED legs (fu 936 builder check Q1).** The direct planner refuses the WHOLE action at step 9
+(`oneTargetPerGroup` / `looseLinkedDisagree`) for shop-made and Dominos alike: on turn-0 linked legs each leg needs a different set of
+faces (Add apron unions them into the Shape; the planner does not), and on quarter-turned legs the sets agree but each list is ordered
+by joint (`agreeMortises` compares by position). A union or an order-free compare in step 9 (`splines.ts`, shared by every planner) and
+the face rule passed there would make it work. **Status:** open (feature-sized; ask first).
+
+**939. The face rule's residue (fu 936).** Record-only: shelves Domino'd into OPPOSITE thickness faces of a linked post both move the same
+way and still meet head-on (skipped, `dominoLinkedMeet`); a linked leg taking one apron only on a thickness side carries an off-centre
+Domino it did not need (the chosen cost); `dominoSkip`'s "already shifted" early return (the stagger's termination guard) survives
+deletion in the suite (no fixture re-meets after a stagger). From the final review: (I1, FIXED before the merge) an offset that does not
+fit the run used to SKIP the joint (`dominoLinkedNoRoom`, now gone) where master built it centred; it now stays centred; (M3) the offset
+is always UP: a turn-0 linked table with 3" front/back and 4" side aprons refuses in every order (up meets the front Domino; down would
+clear; master refused too); (M4) a definition-shared later joint already staggered now reads the `linked` words (intended). Copy: the
+`dominoLinkedMeet` tail "they can't be offset there because <part> shares its mortises" is now only partly true on Add apron's linked
+legs (the face rule offsets them; what remains is no room or a real meet): worth a look in the next copy review.
+**Status:** open (record-only; the copy note ask first).

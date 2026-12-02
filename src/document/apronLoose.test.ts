@@ -493,8 +493,10 @@ describe('Add apron, Loose tenon, on LINKED legs (fu 931)', () => {
     const d1 = addLooseApron(quarterTurnedLinkedTableDocument(), 'Front left', 'Front right');
     const r = plan(d1, 'Back left', 'Back right', { domino: '5x30' });
     expect(typeof r).toBe('string');
+    // fu 936: the Domino on the offset (thickness) side no longer lines up with the shop-made one there: in use by the front apron.
     expect([apronLooseDifferentMortise('Back left'), apronLooseDifferentMortise('Back right'),
-      apronLooseLinkedMeet('Back left'), apronLooseLinkedMeet('Back right')]).toContain(r);
+      apronLooseLinkedMeet('Back left'), apronLooseLinkedMeet('Back right'),
+      apronLooseInUse('Back left', 'Apron'), apronLooseInUse('Back right', 'Apron')]).toContain(r);
   });
 });
 
@@ -640,13 +642,13 @@ describe('Domino corners: the later apron is staggered (fu 932 M3)', () => {
     expect(legSig(applyLooseTenons(doc, lp))).toEqual(legSig(d));
   });
 
-  it('linked legs: the second 5x30 apron at a corner refuses with the unlink words; nothing is staggered', () => {
+  it('linked legs (fu 936, was a refusal): the second 5x30 apron at a corner goes on, its thickness-side Domino offset', () => {
     let d = addLooseApron(turnedLinkedTableDocument(), 'Front left', 'Front right', DOM);
     d = addLooseApron(d, 'Back left', 'Back right', DOM);
-    const p = plan(d, 'Front left', 'Back left', DOM);
-    expect(typeof p).toBe('string');
-    expect(p as string).toMatch(/^Can't loose-tenon .*: its Dominos would meet the .* joint's mortises inside Front left, and they can't be offset there because Front left shares its mortises with other parts \(unlink it or make it unique first, or try a shorter size\)\.$/);
+    d = addLooseApron(d, 'Front left', 'Back left', DOM);
+    expect(jointsOf(d)).toHaveLength(6);
   });
+
 
   it('Fit after a leg move keeps the stagger', () => {
     let d = addLooseApron(table(), 'Front left', 'Front right', DOM);
@@ -660,3 +662,87 @@ describe('Domino corners: the later apron is staggered (fu 932 M3)', () => {
     expect(jointsOf(f)).toHaveLength(4);
   });
 });
+
+describe('Domino corners on LINKED legs: the face rule (fu 936)', () => {
+  const PAIRS = [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']] as const;
+  const DOM = { domino: '5x30' as const };
+  const perms = <T,>(a: readonly T[]): T[][] => (a.length <= 1 ? [[...a]] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r])));
+  /** Every leg mortise: its part, face, mouth centre (world, 1e-4) and Domino mark, sorted. */
+  const legSig = (d: SloydDocument) => worldParts(d).filter((b) => / (left|right)$/.test(b.name)).flatMap((b) => mortisesOf(b).map((m) => {
+    const c = mortiseFrame(b, m).centre;
+    const w = toWorld(b, { length: c[0], width: c[1], thickness: c[2] });
+    return `${b.name} ${m.face} ${w.map((x) => x.toFixed(4)).join(',')} ${m.domino}`;
+  })).sort();
+
+  for (const [label, mk] of [['turn-0 linked legs', () => linkedTableDocument(true)], ['quarter-turned linked legs', quarterTurnedLinkedTableDocument]] as const) {
+    it(`${label}: all 24 add orders give 8 Domino joints and the SAME leg mortises; width sides centred (y 26.5), thickness sides up 13/16"`, () => {
+      const sigs = new Set<string>();
+      for (const order of perms(PAIRS)) {
+        let d = mk();
+        for (const [a, b] of order) d = addLooseApron(d, a, b, DOM);
+        expect(jointsOf(d)).toHaveLength(8);
+        sigs.add(legSig(d).join('\n'));
+      }
+      expect(sigs.size).toBe(1);
+      const lines = [...sigs][0]!.split('\n');
+      for (const l of lines) expect(l).toMatch(l.includes(' width ') ? /,26\.5000,/ : /,27\.3125,/);
+      expect(lines.some((l) => l.includes(' thickness '))).toBe(true);
+    });
+  }
+
+  it('quarter-turned: the FIRST apron (was refused) has one end centred and one offset', () => {
+    const d = addLooseApron(quarterTurnedLinkedTableDocument(), 'Front left', 'Front right', DOM);
+    const apron = named(d, 'Apron');
+    const ys = mortisesOf(apron).map((m) => { const c = mortiseFrame(apron, m).centre; return toWorld(apron, { length: c[0], width: c[1], thickness: c[2] })[1]; }).sort((a, b) => a - b);
+    expect(ys[0]).toBeCloseTo(26.5, 9);
+    expect(ys[1]).toBeCloseTo(26.5 + 13 / 16, 9);
+  });
+
+  it('final review I1: on two linked legs a 2-1/2" side apron the offset does not fit stays CENTRED, as before the rule', () => {
+    // Only the two left legs, linked; Front left – Back left enters their thickness faces. 5x30 offset 13/16" is past the 2" usable
+    // run, and nothing meets a centred Domino: built centred (top 28, so y 26.75), never refused.
+    const base = linkedTableDocument(false);
+    const two = { ...base, boards: base.boards.filter((b) => b.name.endsWith('left')) };
+    const d0 = linkByRole(two, new Map(two.boards.map((b) => [b.id, 'leg'])));
+    const d = addLooseApron(d0, 'Front left', 'Back left', { ...DOM, width: 2.5 });
+    const leg = named(d, 'Front left');
+    const m = mortisesOf(leg)[0]!;
+    const c = mortiseFrame(leg, m).centre;
+    expect(m.face).toBe('thickness');
+    expect(toWorld(leg, { length: c[0], width: c[1], thickness: c[2] })[1]).toBeCloseTo(26.75, 9);
+    expect(jointsOf(d)).toHaveLength(2);
+  });
+
+  it('a 2" quarter-turned linked table: the offset does not fit, so the first apron\'s centred Dominos meet through the link (refused)', () => {
+    const r = plan(quarterTurnedLinkedTableDocument(), 'Front left', 'Front right', { ...DOM, width: 2, top: 28 });
+    expect(typeof r).toBe('string');
+    expect([apronLooseLinkedMeet('Front left'), apronLooseLinkedMeet('Front right')]).toContain(r);
+  });
+
+
+  it('unlinked legs are untouched by the face rule: the side apron is centred when it is alone', () => {
+    const d = addLooseApron(table(), 'Front left', 'Back left', DOM);
+    const leg = named(d, 'Front left');
+    const m = mortisesOf(leg)[0]!;
+    const c = mortiseFrame(leg, m).centre;
+    expect(m.face).toBe('thickness');
+    expect(toWorld(leg, { length: c[0], width: c[1], thickness: c[2] })[1]).toBeCloseTo(26.5, 9);
+  });
+
+  it('Fit after a linked leg moves keeps the offset side\'s Domino where it was, never centred', () => {
+    // Turn 0: the front apron, then the left side (thickness faces, offset). Front left moves out 1/2" along X; Fit the side apron.
+    let d = addLooseApron(linkedTableDocument(true), 'Front left', 'Front right', DOM);
+    d = addLooseApron(d, 'Front left', 'Back left', DOM);
+    const y = (doc: SloydDocument) => {
+      const leg = named(doc, 'Front left');
+      const m = mortisesOf(leg).find((x) => x.face === 'thickness')!;
+      const c = mortiseFrame(leg, m).centre;
+      return toWorld(leg, { length: c[0], width: c[1], thickness: c[2] })[1];
+    };
+    expect(y(d)).toBeCloseTo(26.5 + 13 / 16, 9);
+    const p = fit(moved(d, 'Back left', 0, -0.5), 'Apron (1)');
+    if (typeof p === 'string') throw new Error(p);
+    expect(y(applyRefit(moved(d, 'Back left', 0, -0.5), p))).toBeCloseTo(26.5 + 13 / 16, 9);
+  });
+});
+
