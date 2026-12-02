@@ -15,7 +15,7 @@ import type { Dovetail } from '../document/types';
 import { withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear } from '../document/dovetailText';
 import { linkedTableDocument, STOOL_TENONS, tenonStoolDocument } from '../document/apronTenonsFixture';
-import { LOOSE_TABLE } from '../document/apronLooseFixture';
+import { LOOSE_TABLE, placedTwiceTableDocument, quarterTurnedLinkedTableDocument } from '../document/apronLooseFixture';
 import type { Board } from '../document/types';
 import { mapWorld } from '../document/treeEdit';
 
@@ -394,10 +394,18 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5.3)', () => {
     s().undo();
     expect(s().doc).toBe(before);
   });
-  it('a refusal writes nothing', () => {
-    setup(linkedTableDocument(true));
+  it('a refusal writes nothing (a leg placed twice through a definition)', () => {
+    setup(placedTwiceTableDocument());
     const before = s().doc;
-    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toMatch(/unlink it or make it unique first/);
+    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toMatch(/make it unique first/);
+    expect(s().doc).toBe(before);
+  });
+  it('linked legs (fu 931): one undo entry; the union lands in the Shape', () => {
+    setup(quarterTurnedLinkedTableDocument());
+    const before = s().doc;
+    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toBeNull();
+    expect(mortisesOf(part('Back left'))).toHaveLength(2);
+    s().undo();
     expect(s().doc).toBe(before);
   });
   it('the new apron is selected', () => {
