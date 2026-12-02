@@ -3338,11 +3338,20 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       dowel branch does, then joins BOTH contacts through THE planner (`looseTenonPlan`, `only` the two apron↔leg joints) on a trial
       document holding it — never a second layout. Its picks are the planner's Tenon (shop-made or a Domino), Tenon material and Mortise
       ends; Thickness, Width, Depth, Count and Rows are Auto (Loose tenon again takes typed ones afterwards). Refusals before any write,
-      in order: a size (`APRON_SIZE_POSITIVE`); the legs' checks; a leaning leg (`looseLeaning`); a leg whose storage another part shares
-      (a link or a definition's copies: `apronLooseLinked`, Ruling T1-b — THE planner's step 9 would need the same mortise on every
-      sharer, which one apron at a time cannot give); the frame; a leg the apron's end does not sit square against
+      in order: a size (`APRON_SIZE_POSITIVE`); the legs' checks; a leaning leg (`looseLeaning`); a leg PLACED more than once through a
+      definition (`apronLooseLinked`: its storage is shared by placement); the frame; a leg the apron's end does not sit square against
       (`apronLooseNoJoint`); the planner's refusal; then **ALL OR NOTHING**: either joint skipped refuses (`apronLooseSkipped`, both parts
       named) — an apron joined at one end reads as a plain part. ONE `edit()`, a new Domino hardware type in it (inv 55).
+      **LINKED legs** (fu 931, spec `2026-12-02-sloyd-apron-loose-linked-legs-design.md`): a Shape-user leg is planned STANDING ALONE
+      (`plainOf`, placement unchanged) with its contact's unpaired, unclaimed mortises set aside as REUSE candidates; its new mortises
+      are written into the Shape as a UNION, leg by leg (the second read after the first's write), an exact match (`mortisesAgree`:
+      flags, numbers to 1e-9, Domino, material, ends) REUSED, never cut twice; every added mortise on every world part is judged
+      (`mortiseFaults`) and the recogniser asserted. A union that faults (or, on linked legs, a planner skip) is SEARCHED shallower over
+      the planner's typed half-depth only, from `hMax` down by grid steps to `3/8"` (9 mm) — the layout is still THE planner's — the
+      first clearing depth wins (a Domino is never searched); none clearing refuses with the SHALLOWEST fault: a reuse candidate in the
+      way that is not an exact match (`apronLooseDifferentMortise`, judged by the candidate's id on any link-mate, named on the leg that
+      offered it), else `apronLooseLinkedMeet` (named on the apron's own leg of that Shape). Unlinked legs are byte for byte as before.
+      The link note names each link-mate. Loose tenon the joints keeps step 9's refusal.
       **Found** (`apronOf(world, apron, bandTypes, doc)`): an end's kind is a built rect tenon, else dowel rows, else blind step-free
       mortises on its `length` face from that end (`'loose'`); both ends one kind. Its pairs are read ONLY from `looseTenonJoints` (inv 71)
       over the world as a `FlatDocument`; **`apronOf` throws on a loose end without `doc`** (never a silent plain part). Seated: every end
@@ -3355,7 +3364,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       once stale the nearest of the leg's blind step-free mortises of the same section, Domino mark and ends, facing, not taken by an
       earlier mortise of the end, NEVER one in a loose pair with a part outside the closure nor one a seated cut tenon claims; two equally
       near refuse (`apronAmbiguousMortise`); none: a new one cut at the apron mortise's depth (`'min'` flags). A loose member never
-      shares a mortise with a tenoned one (inv 71), so a closure still holds ONE joint kind. After the fault pass the recogniser is
+      shares a mortise with a tenoned one (inv 71), so a closure still holds ONE joint kind. A member that claims a stored mortise it
+      already holds (one stored mortise serving BOTH ends of one apron, fu 931) must agree with itself (`mortisesAgree`), else
+      `apronClosureDisagrees` naming the apron — the tenoned branch too. After the fault pass the recogniser is
       ASSERTED on the final document (`apronLooseUnpaired`). A fitted loose apron's Fit pushes no entry.
 67. **A rectangular tenon and a mortise are STORED features of a part (schema 37: `Board.rectTenons?`, `Board.mortises?`);
     `rectTenons.ts` is the tenon's ONE home and ONE fault decider (`rectTenonFaults`), `mortises.ts` the mortise's ONE geometry home

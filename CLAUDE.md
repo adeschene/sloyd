@@ -457,7 +457,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the
     CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction (its twin, `halfTurnInPlace`; R5b): only an axis swing refuses.
     **A LOOSE apron** (fu 674): Add's `Loose tenon` joint frames the apron, then joins BOTH contacts through `looseTenonPlan` (never a
-    second layout), ALL OR NOTHING; a leg whose storage is shared refuses. `apronOf` reads loose pairs ONLY from `looseTenonJoints` and
+    second layout), ALL OR NOTHING; a definition copy refuses. LINKED legs (fu 931): planned standing alone, written into the Shape as a
+    UNION, an exact match REUSED, a faulting union searched shallower over the typed half-depth only. `apronOf` reads loose pairs ONLY from `looseTenonJoints` and
     throws on a loose end without `doc`. Fit keeps the apron's mortises EXACTLY and moves each used leg mortise IN PLACE (flags, id kept);
     never another apron's pair, never a cut tenon's claim; the recogniser ASSERTED.
 
@@ -512,7 +513,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17040 tests (2 todo) across 545 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17051 tests (2 todo) across 545 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -521,7 +522,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–932). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–933). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

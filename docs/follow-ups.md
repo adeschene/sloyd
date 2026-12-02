@@ -12195,6 +12195,11 @@ first.` (covers a definition's copies, final review M4); `apronLooseUnpaired` to
 give that (spec §5.3 assumed turned linked legs would agree; measured, they refuse too, because the link's other members are not in the
 plan). The dowel and tenon branches instead let both linked legs carry both rows and REUSE a shared row for the next apron. A union
 policy for loose aprons needs the planner to reuse a shared mortise (it never does today). **Status:** open (feature-sized; ask first).
+**Status:** BUILT 2026-12-02 on branch `apron-loose-linked` for SHAPE links (the user picked approach 1, "apron-only union and reuse",
+then "use your best judgement"; spec `2026-12-02-sloyd-apron-loose-linked-legs-design.md`, plan beside it; no schema): planned standing
+alone, a union into the Shape, exact matches reused, a faulting union searched shallower (1/2" a side on the 1-1/2" test legs);
+quarter-turned linked legs use every mortise. Fit refuses one apron needing one shared mortise in two places. Open: definition copies
+(still refuse; ask first).
 
 **932. The apron loose tenon round's record-only residue (fu 674).** (a) A stale loose end is found only within the leg's deepest
 mortise (`tenonLegAtEnd`'s reach, as for every apron kind): a leg moved more than about 1" leaves the apron a plain part. (b) Fit's
@@ -12209,3 +12214,10 @@ of 8; (M4) two legs linked ONLY to each other bypass `apronLooseLinked` (the pla
 also refuse when the two legs share one storage key), and `apronLooseLinked` says "linked" for a definition's copies (copy review, fu
 930); (M5) Fit re-runs `looseTenonJoints` once per pool candidate (`apronOf` → `looseApronOf`), measured 343 ms for 40 loose aprons in
 80 parts: pass the pairs computed once in `apronRefitPlan` into `apronOf`. **Status:** open (record-only).
+**Status:** (M4) closed 2026-12-02 by fu 931 (two legs linked only to each other plan through the union).
+
+**933. The loose aprons on linked legs copy review (fu 931).** Drafts: `apronLooseLinked` reworded for copies only (`<Leg> is a copy that
+shares its mortises with the other copies, so a loose-tenoned apron would cut the same mortise in each — make it unique first.`),
+`apronLooseDifferentMortise` (`<Leg> already has a different mortise there — remove it first.`), `apronLooseLinkedMeet` (`<Leg>'s linked
+copies would get mortises that meet inside it, even at the shallowest loose tenon — turn the copies so their inside faces match, or
+unlink it.`). **Status:** open (copy review; ask first).
