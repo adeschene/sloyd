@@ -2112,7 +2112,7 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
   // the outside for one and the inside for the other (`towardOutside`) — each with the remedy that resolves it; anything
   // else (different tops, a reveal: the parts' own placement) is the legs' shared holes (`apronClosureDisagrees`).
   const disagree = (a: Planned, b: Planned): string => {
-    const names = [nameOf(a.m.apron), nameOf(b.m.apron)];
+    const names = a === b ? [nameOf(a.m.apron)] : [nameOf(a.m.apron), nameOf(b.m.apron)];
     const sh = a.m.apron.shape;
     if (sh === undefined || sh !== b.m.apron.shape) return apronClosureDisagrees(names);
     const lowered = (q: Planned) => mapWorld(doc, (ws) => ws.map((x) => (x.id === q.m.apron.id ? { ...x, ...patchOf.get(q)! } : x)))
@@ -2143,9 +2143,11 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
           const now = old ? mortisesOf(leg).find((x) => x.id === old.id) : undefined;
           const mm: Mortise = now && mortisesAgree(now, planM) ? now : { ...planM, id: old?.id ?? planM.id };
           const by = claim(mkeyOf(leg, mm), p, leg);
-          if (by && by !== p) {
+          // By another member or by THIS one at its other end (fu 931 §6: one stored mortise serving both ends of one apron): the
+          // two plans must agree, else the closure refuses — never a silent one-end write.
+          if (by) {
             if (!mortisesAgree(mortisesOf(leg).find((x) => x.id === mm.id)!, planM)) return disagree(by, p);
-          } else if (!by && mm !== now) {
+          } else if (mm !== now) {
             mortisesWritten.add(holesKey(doc, leg));
             trial = mapWorld(trial, (ws) => ws.map((b) => (b.id !== leg.id ? b
               : withMortises(b, now ? mortisesOf(b).map((x) => (x.id === mm.id ? mm : x)) : [...mortisesOf(b), mm]))));
@@ -2164,9 +2166,10 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
         const now = old ? mortisesOf(leg).find((x) => x.id === old.id) : undefined;
         const mm: Mortise = now && mortisesAgree(now, planM) ? now : { ...planM, id: old?.id ?? planM.id };
         const by = claim(mkeyOf(leg, mm), p, leg);
-        if (by && by !== p) {
+        // By another member or by THIS one at its other end (fu 931 §6): the two plans must agree.
+        if (by) {
           if (!mortisesAgree(mortisesOf(leg).find((x) => x.id === mm.id)!, planM)) return disagree(by, p);
-        } else if (!by && mm !== now) {
+        } else if (mm !== now) {
           mortisesWritten.add(holesKey(doc, leg));
           trial = mapWorld(trial, (ws) => ws.map((b) => (b.id !== leg.id ? b
             : withMortises(b, now ? mortisesOf(b).map((x) => (x.id === mm.id ? mm : x)) : [...mortisesOf(b), mm]))));

@@ -10,8 +10,9 @@ import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
 import { looseLeaning } from './looseTenonText';
 import { apronOf, apronPlan, apronRefitPlan, type ApronPlan, type ApronRefitPlan, type FoundApron } from './aprons';
 import { mapWorld } from './treeEdit';
+import { linkByRole } from './roleLinks';
 import { withMortises } from './mortises';
-import { apronLooseDifferentMortise, apronLooseLinkedMeet, apronMortiseLinkNote, APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
+import { apronClosureDisagrees, apronLooseDifferentMortise, apronLooseLinkedMeet, apronMortiseLinkNote, APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
 import { formatLength } from '../units/length';
 import { dominoName } from './looseTenonText';
 import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
@@ -481,5 +482,49 @@ describe('Add apron, Loose tenon, on LINKED legs (fu 931)', () => {
     expect(typeof r).toBe('string');
     expect([apronLooseDifferentMortise('Back left'), apronLooseDifferentMortise('Back right'),
       apronLooseLinkedMeet('Back left'), apronLooseLinkedMeet('Back right')]).toContain(r);
+  });
+});
+
+describe('Fit the apron again on LINKED legs (fu 931 §6)', () => {
+  const four = (d0: SloydDocument) => {
+    let d = addLooseApron(d0, 'Front left', 'Front right');
+    d = addLooseApron(d, 'Back left', 'Back right');
+    d = addLooseApron(d, 'Front left', 'Back left');
+    return addLooseApron(d, 'Front right', 'Back right');
+  };
+  const nudge = (d: SloydDocument, name: string, dy: number, dz = 0): SloydDocument =>
+    ({ ...d, boards: d.boards.map((b) => (b.name === name ? { ...b, position: [b.position[0], b.position[1] + dy, b.position[2] + dz] as Board['position'] } : b)) });
+
+  it('a fitted apron on quarter-turned linked legs writes nothing', () => {
+    const d = four(quarterTurnedLinkedTableDocument());
+    const p = fit(d, 'Apron');
+    if (typeof p === 'string') throw new Error(p);
+    for (const l of p.legs) {
+      if (!l.mortises) continue;
+      const leg = worldParts(d).find((b) => b.id === l.id)!;
+      l.mortises.forEach((m, i) => expect(m).toBe(mortisesOf(leg)[i]));
+    }
+  });
+
+  it('one leg raised: its shared mortise is every link-mate\'s, so the aprons through the others disagree', () => {
+    // Front right up 1/8": the front apron's end there needs the shared mortise 1/8" lower in the leg; the aprons using that stored
+    // mortise through the other (unmoved) legs need it where it is. The closure holds both: they disagree.
+    const d = nudge(four(quarterTurnedLinkedTableDocument()), 'Front right', 0.125);
+    const r = fit(d, 'Apron');
+    expect(typeof r).toBe('string');
+    expect(r).toMatch(/need the linked legs' shared holes in different places/);
+  });
+
+  it('one stored mortise at BOTH ends of one apron: a raised leg refuses, never a silent one-end write', () => {
+    const t = linkedTableDocument(false);
+    const turned = { ...t, boards: t.boards.map((b) => (b.name === 'Front right' ? { ...b, rotation: 180 as const } : b)) };
+    const d0 = linkByRole(turned, new Map(turned.boards.filter((b) => b.name.startsWith('Front')).map((b) => [b.id, 'leg'])));
+    const d1 = addLooseApron(d0, 'Front left', 'Front right');
+    // The two legs' mortises are ONE stored mortise (the same id, reused at the second end).
+    expect(mortisesOf(named(d1, 'Front left')).map((m) => m.id)).toEqual(mortisesOf(named(d1, 'Front right')).map((m) => m.id));
+    expect(mortisesOf(named(d1, 'Front left'))).toHaveLength(1);
+    // Front right raised 1/8": its end needs the one stored mortise 1/8" lower, Front left's end needs it where it is.
+    const r = fit(nudge(d1, 'Front right', 0.125), 'Apron');
+    expect(r).toBe(apronClosureDisagrees(['Apron']));
   });
 });
