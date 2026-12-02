@@ -29,7 +29,7 @@
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
 | aprons, dowel joints | `aprons.ts` (both joints), `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
-| rect tenons, mortises | `rectTenons.ts`, `mortises.ts` (round ends: `roundEnded`, the stadium `stadiumRings`, fu 898); the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
+| rect tenons, mortises | `rectTenons.ts` (a round tenon's section: `tenonSectionRing`, `tenonHalfSpaces`, fu 926), `mortises.ts` (round ends: `roundEnded`, fu 898); the stadium `stadiumRings` in `hulls.ts` (both read it); a round tenon's Plans silhouettes `rectTenonDrawing.ts`; the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
 | dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
@@ -493,6 +493,7 @@ src/
 │   │                     corners on the round side), tenonViewCurves (the waste as two overlapping square-span view curves, ids
 │   │                     `tenon/<id>/a|b`; appended by profiles.ts' geometryBoard); joint callouts: tenonHolding (the built tenon whose
 │   │                     round surface holds an edge: the drawing's tenon tag) and tenonOfViewCurve (THE one reader of the view-curve id)
+│   ├── rectTenonDrawing.ts  a ROUND rect tenon's Plans silhouette generators from its own stadium (`rectTenonSilhouettes`, fu 926, inv 16; the round mortise's rule in holeDrawing.ts), tagged with the tenon's id; empty for a part with no built round tenon
 │   ├── rectTenons.ts     THE rectangular tenon (schema 37, wedge kerfs 38, inv 67), no → units edge: kerfSlabs (the n + 1 wood slabs between kerfs, board-local across the width) / kerfBottomPlane (the tip plane moved wedgeDepth back) and the `'wedges'` fault (wedgesFault: count 1..3, depth < length, no empty slab), RECT_TENON_FIELDS (inv 40, with wedges / wedgeDepth / wedgeKerf) / rectTenonValues /
 │   │                     sameRectTenon / copyRectTenon, rectTenonsOf, hasRectTenons, rectTenonAt, withRectTenons (canonical order; an empty list
 │   │                     REMOVES the key), mirrorRectTenons / lowerRectTenons (inv 44: flag flips), shoulderPlane (the tip plane — the end face or

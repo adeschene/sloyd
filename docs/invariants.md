@@ -126,7 +126,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     points are its section's four corners at the shoulder and four at the tip plus the shoulder face's four outer corners
     (`rectTenonCorners`, all body vertices; ruling: they lie on drawn edges, where a woodworker measures a shoulder from), and its
     waste — past the shoulder and outside the section — is air to `stockProbe` (`rectTenonWaste`, strict: the shoulder face and
-    the tenon's surface stay wood), so the lattice offers no end-face point in the air beside a tenon. A MORTISE (inv 67) draws
+    the tenon's surface stay wood), so the lattice offers no end-face point in the air beside a tenon. A ROUND rect tenon
+    (`ends: 'round'`, fu 926) draws its shoulder and tip outlines (its stadium rings) and NO facet line on its round side: ONE
+    smooth rule for both edge paths (`rectTenonSmoothPair`, `bodies.ts`) — two faces of one tenon (`rtenon` tag), both parallel to
+    the length axis, turning by at most one chord (`2π / HOLE_SEGMENTS`), meet without a line; a square tenon's sides turn by 90°
+    and never qualify, and a part with no round tenon never installs the rule (byte for byte as before). Its suppressed facets are
+    NOT recorded as profile joins (dropped before `joinsOf`); its Plans silhouettes come from its own stadium
+    (`rectTenonSilhouettes`, `rectTenonDrawing.ts`, the round mortise's generator rule). Its snap points are its two APEXES and its
+    section CENTRE at the shoulder and at the tip, plus the shoulder face's four outer corners (the section's rectangle corners are
+    in air on a stadium). A MORTISE (inv 67) draws
     its mouth outline only, no wall facets (a faulted one's lines clipped to the stock and every angle cut's kept side,
     `mortiseLines`); its snap points are the mouth's four corners and its centre (the hole-centre exception: the centre sits in
     air, offered only when it lies on the stock), and its prism is air to `stockProbe` and to `lineFaces` through `inMortiseAir`
@@ -582,7 +590,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Hole rows' `HOLE_FIELDS` also lists the head (counterbores, schema 30): `head`, `headDiameter`, `headDepth`, `headAngle`, all exact;
     `holeRowValues` appends each PRESENT head key's NAME then its value in `HOLE_KEYS` order, so a headless row's values are unchanged
     and a counterbore never equals a countersink of the same numbers (the cut list never groups a headed row with a headless one).
-    Rectangular tenons (schema 37, inv 67) have `RECT_TENON_FIELDS` (`rectTenons.ts`, `satisfies`: every field but `id`) and mortises
+    Rectangular tenons (schema 37, inv 67) have `RECT_TENON_FIELDS` (`rectTenons.ts`, `satisfies`: every field but `id`; its later
+    keys, the wedges, the haunch and `ends` (schema 49, fu 926), appended BY NAME only when present, so an older tenon's string is unchanged) and mortises
     `MORTISE_FIELDS` (`mortises.ts`, `satisfies`: every field but `id`, the three optional slopes included), exact (`rectTenonValues`,
     `mortiseValues`: `-0` told apart from 0, an absent `tiltAlong`/`tiltAcross`/`twist` reading `undefined`, never equal to a number):
     `sameRectTenon`, `sameMortise`; the cut list keys by `rectTenonSignature` / `mortiseSignature` (exact, order-independent, ids
@@ -3626,9 +3635,23 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       stepped one's whole opening — so section caps, the mesh's mouths, walls and floor, `exitShape`, `inMortiseAir`'s probes, rim lines
       with NO wall lines, drawings with silhouette generators, the diagram, the snaps' two end apexes, and the drawn loose tenon).
       `prismPlanes` takes any convex ring (N sides, then the two caps); a rectangle's numbers are byte for byte as before. **A
-      round-ended mortise seats no cut tenon** (`seatedInMortise`). Properties names a shop-made one `Round-ended mortise`; ends are never
-      edited there (C7). **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended
-      mortise as its rectangle.**
+      round-ended mortise seats no cut tenon** (`seatedInMortise`) — SUPERSEDED by fu 926 below: a Domino mortise seats no cut tenon,
+      and otherwise ends are both or neither. Properties names a shop-made one `Round-ended mortise`. **PROHIBITION: never judge a
+      fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
+    - **Round cut tenons (fu 926, schema 49; spec `2026-12-02-sloyd-round-cut-tenons-design.md`).** A RECT tenon may be ROUND:
+      `RectTenon.ends?: 'round'` (never `'square'`, never `undefined`; in `RECT_TENON_FIELDS`, inv 40; the loader drops a tenon with
+      another value or with a haunch). Its section is the stadium on its rectangle (`tenonSectionRing`, from `stadiumRings`, now in
+      `hulls.ts`, at `HOLE_SEGMENTS / 2` per end, the round mortise's own count and vertex angles, so a seated pair is flush);
+      **`tenonHalfSpaces` is the ONE section home** (bodies, waste, the surface test), byte for byte as before on a square tenon; the
+      haunch reads the rectangle (`rectSectionPlanes`). Tenon faults judge the rectangle (CONSERVATIVE); `round-haunch` (round with a
+      haunch) is a fault. **Seating (`seatedInMortise`): a Domino mortise seats no cut tenon; otherwise `(t.ends === 'round') ===
+      roundEnded(m)`, both or neither** (beside the haunch's rule). A mortise's `ends` may now be written by Properties (Add mortise
+      and a stored mortise's `Mortise ends`), Mortise to fit and an apron's Fit (each copies the tenon's); **a round-ended mortise
+      that is stepped, tilted or twisted is the `round-shape` fault** (decided first; added or edited into, refused), so nothing
+      authored can reach the loader's drop. Mortise to fit refuses a round tenon whose mortise would tilt (`MORTISE_FIT_ROUND_TILTED`)
+      and a mortise at the planned place whose ends differ (`MORTISE_FIT_ENDS_CHANGED`); an apron's Fit re-cuts that mortise with the
+      tenon's ends. Text: `Round-edged tenon …`. **PROHIBITION: never let a round tenon seat in a square mortise or a square tenon in a
+      round one, and never judge a tenon fault on the stadium.**
 
 68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`; `through` and `material`, schema 40); `miterSlots.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault

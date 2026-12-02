@@ -12125,6 +12125,11 @@ ms fault-free; a faulted bore takes the same path. Only a faulted (noted) mortis
 **926. Round ends on a hand-placed mortise (fu 898, C7).** Only the loose tenon planner writes `ends`; Properties shows it but cannot set it,
 so a router-cut mortise for a cut tenon cannot be drawn round, and a round mortise would refuse a square cut tenon anyway (inv 67). Needs a
 rounded cut tenon (its edges or its cheeks) to pair with. **Status:** open (feature-sized; ask first).
+**Status:** BUILT 2026-12-02 on branch `round-cut-tenons` (the user picked it, then "use your best judgement"; spec
+`2026-12-02-sloyd-round-cut-tenons-design.md`, plan beside it; SCHEMA 49; invs 16, 40, 67): `RectTenon.ends: 'round'` (a stadium section,
+the round mortise's chords); seating both or neither (a Domino mortise seats none); `Tenon ends` and `Mortise ends` in Properties;
+Mortise to fit and apron Fit carry ends; `round-haunch` and `round-shape` faults; no facet lines, silhouettes from the stadium, apex and
+centre snaps. Copy: fu 928. Not merged, not deployed; browser check `docs/browser-verification-round-cut-tenons.md` pending.
 
 **927. The round-ended mortises final review's minors (fu 898).** (M1) a FAULTED round mortise that breaks out of the stock (run past an
 end, or out a side) leaks 114–168 open mesh edges against a square one's 24 (the square leak is on master; only the off-flat-by-edging
@@ -12132,3 +12137,11 @@ faulted case is guarded); (M2) a faulted round mortise draws on paper at the vie
 48; (M3) an IMPORTED Domino mortise carrying `ends` AND a tilt is dropped whole (the tilt gate runs before C9's drop-the-key rule;
 unreachable from the UI). The review's I1 (a square-section round mortise's ring) was fixed before the merge.
 **Status:** open (record-only).
+
+**928. The round-edged cut tenons copy review (fu 926).** Every new string is a draft: the labels `Tenon ends` and `Mortise ends`
+(options `Square` / `Round`, shared with the loose tenons' select); the tenon text prefix `Round-edged tenon …`; the faults' words
+`round-haunch` (`A round tenon can't have a haunch: …`) and `round-shape` (`A round-ended mortise can't be stepped or tilted: …`, and
+the planners' `be round-ended and tilted` / `would be round-ended and tilted`, `be round with a haunch`); Mortise to fit's
+`MORTISE_FIT_ROUND_TILTED` (also apron Fit's, where "fitted" may read oddly) and `MORTISE_FIT_ENDS_CHANGED`; the disabled-select titles
+`ENDS_HAUNCHED`, `HAUNCH_ROUND`, `MORTISE_ENDS_LOCKED`. Also: whether Buying should say to round a cut tenon (it lists the stock, not the
+tenon). **Status:** open (copy review, before or with the merge).
