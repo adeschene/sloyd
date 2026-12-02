@@ -3,7 +3,7 @@ import { createBoard, partGeometry } from './document';
 import type { Mortise } from './types';
 import { sectionCaps } from './section';
 import { DRAWING_HOLE_SEGMENTS, mortiseDrawingSegments } from './holeDrawing';
-import { FRONT, ISO, TOP } from './drawing';
+import { FRONT, ISO, SIDE, TOP } from './drawing';
 import { buildDiagrams } from './diagram';
 import { boardSnapPoints, toWorld } from './snapPoints';
 import { IMPERIAL } from '../units/length';
@@ -51,6 +51,12 @@ describe('the drawings (mortiseDrawingSegments)', () => {
     expect(walls.map((s) => s.A[0]).sort((a, b) => a - b).map((x) => +x.toFixed(9))).toEqual([9, 11]);
     for (const s of walls) expect([s.A[1], s.E[1]].sort()).toEqual([0.5, 1.5]);
     expect(segs).toHaveLength(4);   // the mouth and the bottom, each one segment edge-on (R2), and the two generators
+  });
+  it('side view (along long): the straight walls are edge-on and ARE the outline\'s sides — one generator each', () => {
+    const segs = mortiseDrawingSegments(block(), SIDE.toward);
+    const walls = segs.filter((s) => Math.abs(s.A[1] - s.E[1]) > 1e-9);
+    expect(walls).toHaveLength(2);
+    expect(walls.map((s) => s.A[2]).sort((a, b) => a - b).map((z) => +z.toFixed(9))).toEqual([2.75, 3.25]);
   });
   it('an oblique view: exactly two silhouette generators', () => {
     const segs = mortiseDrawingSegments(block(), ISO.toward);

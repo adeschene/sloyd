@@ -384,8 +384,9 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
     if (m.round) {
       // A clean ROUND-ENDED mortise (fu 898, C11): its stadium at the drawings' chord count, mouth and bottom (or exit) as outlines,
       // and, as a bore draws its two tangent lines, the SILHOUETTE generators: ring vertex i, from mouth to bottom, where the two
-      // wall facets meeting there face opposite ways to the view (a facet square to the view counts as neither). Down the axis
-      // every facet is square to the view: none. A silhouette is not a facet edge (inv 16).
+      // wall facets meeting there face opposite ways to the view, or where a run of facets square to the view begins (a straight
+      // wall seen edge-on is the outline's side). Down the axis every facet is square to the view, with no run to enter: none. A
+      // silhouette is not a facet edge (inv 16).
       const r = stadiumRings(m.mouth, m.bottom, DRAWING_HOLE_SEGMENTS / 2);
       const mouth = r.mouth.map(P), bottom = r.bottom.map(P);
       out.push(...outline(mouth, toward).map(([A, E]) => ({ A, E, id: m.id })));
@@ -404,7 +405,9 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       const f = mouth.map((_, i) => facing(i));
       for (let i = 0; i < n; i += 1) {
         const before = f[(i + n - 1) % n]!, after = f[i]!;
-        if (before !== 0 && after !== 0 && before !== after) out.push({ A: mouth[i]!, E: bottom[i]!, id: m.id });
+        // Opposite ways: a silhouette. Entering a run of facets square to the view (a straight wall seen edge-on, along `long`): that
+        // run IS the outline's side, drawn once, at its first vertex (its last projects onto the same line).
+        if ((before !== 0 && after !== 0 && before !== after) || (before !== 0 && after === 0)) out.push({ A: mouth[i]!, E: bottom[i]!, id: m.id });
       }
       out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
       continue;
