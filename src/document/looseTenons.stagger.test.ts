@@ -3,7 +3,7 @@ import { createDocument } from './document';
 import type { Board, HoleRow, Mortise, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
 import { dominoOf, looseTenonJoints } from './looseTenons';
-import { mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { mortiseFaults, mortiseFrame, mortisesOf, stepUsable, withMortises } from './mortises';
 import { insertItems } from './treeOps';
 import { apronPlan } from './aprons';
 import { pairNamed } from './apronTenonsFixture';
@@ -207,6 +207,25 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
     ]);
     expect(dominoLinkedMeet('Rail 0 – Front left', 'Front left'))
       .toBe('its Dominos would meet the Rail 0 – Front left joint\'s mortises inside Front left (unlink Front left to stagger them, or try a shorter size)');
+  });
+
+  it('final review I1: a stored mortise\'s STEP piece blocks too, so the stagger goes the other way instead of refusing', () => {
+    // A 1-3/4" leg, 4" aprons: the front joint's leg mortise stored shop-made, 3/8" x 1-1/2" x 1" deep, haunched on its max side
+    // (1" long, 3/4" deep). Up (27-1/4") lands in the haunch; down (24-3/4", the mirror image of the min-side haunch's 27-1/4") is
+    // clear. Before the fix the step was not a blocker: up was picked, `meets` caught it, and the joint was refused for "no room".
+    const base = corner(4, 1.75);
+    const first = applyLooseTenons(base, plan(base, { thickness: 3 / 8, width: 3 / 2, depth: 1 }, ['FL', 'AF']));
+    const m0 = mortisesOf(part(first, 'FL'))[0]!;
+    const haunched: Mortise = { ...m0, haunchSide: 'max', haunchLong: 1, haunchDepth: 3 / 4 };
+    const doc = { ...first, boards: first.boards.map((b) => (b.id === 'FL' ? withMortises(b as Board, [haunched]) : b.id === 'AF' ? withMortises(b as Board, []) : b)) };
+    expect(stepUsable(part(doc, 'FL'), haunched)).toBe(true);
+    const p = plan(doc, { domino: '8x50' }, ['FL', 'AL']);
+    expect(p.skipped).toEqual([]);
+    expect(p.joints).toBe(1);
+    const after = applyLooseTenons(doc, p);
+    const leg = part(after, 'FL');
+    expect(at(leg, mortisesOf(leg)[1]!)[1]).toBeCloseTo(24.75, 9);
+    for (const m of mortisesOf(leg)) expect(mortiseFaults(leg, m, after.bandTypes)).toEqual([]);
   });
 });
 

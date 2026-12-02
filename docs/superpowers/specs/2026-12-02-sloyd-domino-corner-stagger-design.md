@@ -113,6 +113,15 @@ each corner; X-ray); then the same with Loose tenon the joints on all four (8 jo
 Docs: inv 71's corner rule gains the stagger clause (full in `docs/invariants.md`, condensed in CLAUDE.md); fu 932 M3 closes; a new
 fu for the copy review of the new sentence.
 
+## Amended (final review, Claude's calls under the user's "use your best judgement")
+
+- I1 fixed: the blockers are every PIECE `meets` judges (a usable step too, `mortisePieceCorners`); pinned.
+- M2: the no-stagger gate is the part where the Dominos MEET; a linked or copied APRON may be staggered (step 9 keeps its group
+  agreeing or refuses; measured benign). Kept.
+- M3: "the same layout" holds for the same ORDER; added one at a time in another order, the apron added later is the one moved.
+- M5 fixed: the horizontal tie reads A's STORED frame (`flip`).
+- M4, M6 and the tie's missing pin: record-only (fu 937).
+
 ## Left to the builder
 
 Where in `corners()` the shift is computed and stored (a map beside `short`); the exact section-overlap test; helper names; the

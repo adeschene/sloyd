@@ -12266,3 +12266,10 @@ mortises are one set per leg face, so every corner of a four-corner loop must st
 (adding front, right, back, left: one corner staggers Q, three stagger P, the Shape then carries an unshifted P and Q that cross).
 Today such a corner is skipped in `dominoLinkedMeet` words. A per-face rule (stagger one named leg face at every corner, moving an
 earlier apron's Dominos at one corner) is the likely shape. **Status:** open (feature-sized; ask first).
+
+**937. The Domino corner stagger final review's minors (fu 932 M3).** (M4) holes, bands and other features are not stagger blockers
+(the spec scopes them to mortises): a stagger into a leg bore is caught by step 8 in that fault's words, and the other direction, which
+might fit, is never tried; (M6) re-skip wording: a joint already staggered and skipped again in branch (a) reads `dominoWouldMeet`
+("the X joint's Dominos") even when X is shop-made, and a TILTED stored blocker gives the no-room words where the spec said "as today";
+(M5's pin) the horizontal tie's `flip` (fixed in review) has no test (a mirrored head-on part whose storage is its own). I1 (step piece
+blockers) fixed and pinned; M2 kept by Claude's call; M3's wording fixed in inv 71. **Status:** open (record-only).

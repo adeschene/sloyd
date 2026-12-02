@@ -7,7 +7,7 @@ import {
   autoStopNeed, boxEnd, cutStops, linkSplit, oneTargetPerGroup, outsideDefinition, runBox, symmetricRound, writePlanned,
   type FoundCorner, type Side,
 } from './splines';
-import { isThrough, mirrorMortise, mortiseAcrossPlace, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { isThrough, mirrorMortise, mortiseAcrossPlace, mortiseClearance, mortiseFaults, mortiseFrame, mortisePieceCorners, mortisesOf, withMortises } from './mortises';
 import { looseTenonJoints } from './looseTenons';
 import { addedMiterSlotFaults } from './miterSlotFaults';
 import { addedMiterKeyFaults } from './miterKeyFaults';
@@ -264,7 +264,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const entries: Entry[] = [];
   /** Per taken joint, the stagger's bounds (fu 932 M3): the least and greatest shift along A's run (the step-6 `from` measure) that
    *  keeps every station inside the usable run, its stops kept. */
-  const runBounds = new Map<number, { lo: number; hi: number }>();
+  const runBounds = new Map<number, { lo: number; hi: number; flip: boolean }>();
   /** The STAGGER per taken joint (fu 932 M3, Domino corner stagger spec): a later Domino joint's shift along A's run, on the grid;
    *  absent = 0. Cleared by every skip (the rule re-runs from unshifted stations, as from unshortened depths). */
   const shift = new Map<number, number>();
@@ -373,7 +373,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const rounded = symmetricRound(usable, exact, W, roundGrid);
     // The stagger's bounds (fu 932 M3): every station's `from` stays in [stops0, run − stops1 − W] (the usable run, as step 6 placed it).
     const froms = rounded.map((t) => (flip ? A.r[1] - stops[1] - t - W : A.r[0] + stops[0] + t) - A.r[0]);
-    runBounds.set(joint, { lo: stops[0] - Math.min(...froms), hi: A.r[1] - A.r[0] - stops[1] - W - Math.max(...froms) });
+    runBounds.set(joint, { lo: stops[0] - Math.min(...froms), hi: A.r[1] - A.r[0] - stops[1] - W - Math.max(...froms), flip });
     rounded.forEach((t, k) => {
       const x0 = flip ? A.r[1] - stops[1] - t - W : A.r[0] + stops[0] + t;
       const from = x0 - A.r[0];
@@ -413,9 +413,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
 
   /** An axis-aligned box (the part's own frame) of a mortise's mouth and bottom corners. */
   type Box = { min: V3; max: V3 };
-  const boxOf = (b: Board, m: Mortise): Box => {
-    const f = mortiseFrame(b, m);
-    const pts = [...f.mouth, ...f.bottom];
+  const boxOf = (b: Board, m: Mortise): Box => boxOfPoints([...mortiseFrame(b, m).mouth, ...mortiseFrame(b, m).bottom]);
+  const boxOfPoints = (pts: readonly V3[]): Box => {
     return {
       min: [0, 1, 2].map((i) => Math.min(...pts.map((pt) => pt[i]!))) as V3,
       max: [0, 1, 2].map((i) => Math.max(...pts.map((pt) => pt[i]!))) as V3,
@@ -436,7 +435,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const others = [
       ...mortisesOf(b).map((m) => ({ m, tilted: (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 })),
       ...(onPart().get(b.id) ?? []).filter((e) => e.joint !== L).map((e) => ({ m: mortiseOf(doc, e, c), tilted: false })),
-    ].map(({ m, tilted }) => ({ box: boxOf(b, m), tilted }));
+    // Every PIECE `meets` judges (final review I1): a stepped mortise's step piece blocks too.
+    ].flatMap(({ m, tilted }) => mortisePieceCorners(b, m).map((pts) => ({ box: boxOfPoints(pts), tilted })));
     // The run direction on `b`, in `b`'s frame: an entry's centre moved by one unit of `s` (its side's `dir`).
     const e0 = mine[0]!;
     const c0 = mortiseFrame(b, mortiseOf(doc, e0, c)).centre;
@@ -459,13 +459,14 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         forbidden.push([Math.min(lo, hi), Math.max(lo, hi)]);
       }
     }
-    const { lo, hi } = runBounds.get(L)!;
+    const { lo, hi, flip } = runBounds.get(L)!;
     const allowed = (x: number) => x >= lo - 1e-9 && x <= hi + 1e-9 && forbidden.every(([a, z]) => !(x > a + 1e-9 && x < z - 1e-9));
     const cands = [0, ...forbidden.flatMap(([a, z]) => [floorGrid(a), ceilGrid(z)])].filter(allowed);
     if (cands.length === 0) return null;
-    // The tie: up the world when the run climbs or falls, else toward A's run start (a negative `s`).
+    // The tie: up the world when the run climbs or falls, else toward A's run start IN ITS STORED FRAME (a negative `s`; a positive
+    // one when A is mirrored along the run, step 6's `flip`; final review M5).
     const up = toWorld(b, { length: c0[0] + u[0]!, width: c0[1] + u[1]!, thickness: c0[2] + u[2]! })[1]! - toWorld(b, { length: c0[0], width: c0[1], thickness: c0[2] })[1]!;
-    const prefer = Math.abs(up) > 1e-9 ? Math.sign(up) : -1;
+    const prefer = Math.abs(up) > 1e-9 ? Math.sign(up) : flip ? 1 : -1;
     const rank = (x: number) => (Math.sign(x) === prefer ? 0 : 1);
     cands.sort((x, y) => (Math.abs(Math.abs(x) - Math.abs(y)) > 1e-9 ? Math.abs(x) - Math.abs(y) : rank(x) - rank(y)));
     return cands[0]!;

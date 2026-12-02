@@ -4286,17 +4286,21 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the rule skip the LATER joint and that joint is a Domino joint, (a) against a planned joint (square or head-on) or (b) against the
       part's STORED blind, untilted mortises (nothing else met), every mortise of the later joint, on both its parts and every station
       and row, moves along its run by ONE shift `s`, so its mouths still coincide: closed form, never a search over `mortiseFaults` —
-      each other mortise on the part whose section across the run overlaps an entry's (grown by `TOUCH`) forbids an open interval of
+      each PIECE of each other mortise on the part (`mortisePieceCorners`: the main prism and a usable step, the pieces `meets` judges;
+      final review I1) whose section across the run overlaps an entry's (grown by `TOUCH`) forbids an open interval of
       `s`; the candidates are 0 and each interval's ends rounded OUTWARD to the grid; every station stays inside the usable run (its
       stops kept); the least `|s|` wins, a tie going UP the world when the run has a vertical component, else toward side A's run
-      start. The pass then re-runs with the shift (a joint is staggered once; skipped if it meets again), and step 8 and the
+      start in its STORED frame (the other end when A is mirrored along the run). The pass then re-runs with the shift (a joint is staggered once; skipped if it meets again), and step 8 and the
       assertion confirm. The earlier joint and every stored mortise never move; a Domino is never shortened. No stagger fits:
       `dominoNoRoomToStagger` (`dominoNoRoomPastStored` for an unpaired stored mortise). A SHOP-MADE later joint is never staggered
       (fu 922/923's paths). **No stagger on a part whose storage another world part shares** (a Shape's users, a definition's copies,
       and `opts.noStagger`, which Add apron passes for the Shape-user legs it plans standing alone): every corner of a four-corner loop
       would have to stagger the SAME face, which "later only" cannot give (the user's ruling 2026-12-02); such a corner skips in
-      `dominoLinkedMeet` words (`dominoLinkedMeetStored`). Every skip clears the shifts with the depths (the rule re-runs from UNSHIFTED
-      stations too). Planned together or one apron at a time, a four-apron Domino table cuts the same mortises (pinned).
+      `dominoLinkedMeet` words (`dominoLinkedMeetStored`). The gate is the part where they MEET (the leg): a linked or copied APRON may
+      be staggered, and step 9 (`oneTargetPerGroup`) keeps its group agreeing or refuses (Claude's call on final review M2: measured
+      benign over 192 orders). Every skip clears the shifts with the depths (the rule re-runs from UNSHIFTED stations too). Planned
+      together, or one apron at a time IN WORLD ORDER, a four-apron Domino table cuts the same mortises (pinned); in another order the
+      apron added later is the one moved.
     - **The assertion:** every live joint's planned pairs are recognised loose pairs between its two parts, each matched by BOTH world
       mouth centres within `TOUCH` (never a count alone), each recognised pair used once; else the planner throws.
     - **A paired mortise** (Properties, `RectTenons.tsx`): its row reads `for a loose tenon into <partner>` and its fields are
