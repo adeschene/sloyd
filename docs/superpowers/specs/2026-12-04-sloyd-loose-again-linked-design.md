@@ -102,6 +102,10 @@ fu 942 I2 (typed double rows).
   (mutation-checked: with B-1 off it refuses instead of splitting).
 - **B-4. Measured outcome on the symmetric test tables:** a typed partial Again over legs + ONE rail keeps both its joints (every
   leg mortise serves a twin joint); over legs + both twin rails (0 and 1) it re-plans 4 on turn 0 and 180-turned, keeps 4 on the
-  quarter-turned table (whose mortises serve the side rails too). On Auto nothing is kept.
+  quarter-turned table (whose mortises serve the side rails too). On Auto nothing is kept on the quarter-turned table or in a full
+  selection; **corrected by the final review (I1):** on turn-0 and 180-turned tables a partial Auto Again over legs + one rail KEEPS
+  both joints, shop-made: re-planned alone, the rail's leg mortise is shortened only against the stored side mortises (fu 922) and
+  comes out deeper (0.6875") than the shared one the first pass shortened evenly (0.5625"), so it is not an exact twin. Safe (a keep,
+  named, and the advice works: legs + both twin rails re-plans 4); pinned by a test.
 - **B-5.** The definition-placed-twice test is not written: Loose tenon the joints refuses that table first, and C9 refuses a partial
   Again over copies; `storageGroupOf` covers copies by construction.

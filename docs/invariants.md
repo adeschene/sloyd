@@ -4331,7 +4331,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       pair not being re-planned, each mortise a cut tenon claims) must keep an EXACT twin (every field but `id`, numbers to 1e-9) on its
       own world part, else every joint sharing it is kept (`looseAgainSharesJoint`, `looseAgainSharesTenon`) and the pass re-runs (a
       broken guard no joint shares THROWS); (3) the link post-condition on the ORIGINAL document; (4) `extra` only for pairs not
-      recognised before Again (the planner judges the stripped trial). Auto's exact rebuild keeps nothing. Add apron is unchanged
+      recognised before Again (the planner judges the stripped trial). Auto keeps nothing only where the re-plan rebuilds the shared
+      mortise EXACTLY (quarter-turned tables; any full selection); on turn-0 and 180-turned linked tables a rail re-planned alone is
+      shortened only against the stored side mortises (fu 922), comes out deeper than the evenly shortened shared one, and is KEPT
+      (final review I1; selecting its twin rail too re-plans both). Add apron is unchanged
       (its trial `plainOf`s its legs). Pinned: turn-0, 180-turned, quarter-turned and mixed-mirrored linked tables, shop-made and
       5x30, 8 joints in any selection order; Dominos equal four Add aprons'. A union mortise that lands on an UNSELECTED part's unpaired
       mortise completes a joint nobody planned: it is kept and REPORTED (fu 942 M3, the user's option A): `LoosePlan.extra` names

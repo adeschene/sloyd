@@ -575,6 +575,24 @@ describe('Loose tenon again over linked parts (fu 941)', () => {
     });
   }
 
+  it('turn 0, legs + Rail 0 on AUTO, shop-made: still kept (final review I1): re-planned alone, Rail 0\'s leg mortise is shortened only against the stored side mortises (fu 922), so it comes out deeper than the shared one the first pass shortened evenly — not an exact twin', () => {
+    const d = applied(withRails(linkedTableDocument(true)), null).after;
+    const sel = legsAnd(d, 'Rail 0');
+    const r = looseAgainPlan(d, sel, FIELDS(null));
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.joints).toBe(0);
+    expect(r.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)).toMatchInlineSnapshot(`
+      [
+        "Rail 0 – Front left: its mortise in Back left also serves Back left – Rail 1 through the shared part; select that joint too, or make the part unique — its old loose tenons are kept",
+        "Rail 0 – Front right: its mortise in Back right also serves Back right – Rail 1 through the shared part; select that joint too, or make the part unique — its old loose tenons are kept",
+      ]
+    `);
+    // The advice works: with Rail 1 selected too, both pairs re-plan and nothing is kept.
+    const both = looseAgainPlan(d, worldParts(d).filter((b) => LEGS.includes(b.name) || b.name === 'Rail 0' || b.name === 'Rail 1').map((b) => b.id), FIELDS(null));
+    if (typeof both === 'string') throw new Error(both);
+    expect({ joints: both.joints, kept: both.skipped.length }).toEqual({ joints: 4, kept: 0 });
+  });
+
   for (const [label, f, domino] of [
     ['typed Width and Thickness, shop-made', { width: 1, thickness: 0.25 }, null],
     ['a picked material, shop-made', { material: 'maple' }, null],
