@@ -4328,8 +4328,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       5x30, 8 joints in any selection order; Dominos equal four Add aprons'. A union mortise that lands on an UNSELECTED part's unpaired
       mortise completes a joint nobody planned: it is kept and REPORTED (fu 942 M3, the user's option A): `LoosePlan.extra` names
       every pair recognised after the write that was neither planned nor recognised before, nor a definition COPY of a planned joint (its two
-      parts' storage a planned joint's; final review I1), and the note says `, and N more through the
-      linked legs: A – B, …` (absent: no key).
+      parts' storage a planned joint's; final review I1), and the note says `, and N more through
+      linked parts: A – B, …` (absent: no key), each pair a SELECTED part first, then an unlinked one, else the recogniser's order
+      (copy review fu 943).
       **A SPARE union mortise is RE-USED** (fu 940, spec `2026-12-04-sloyd-loose-mix-linked-design.md`, the user's option A with the
       depth taken from the existing mortise): on a side whose world part is a Shape user (not `noUnion`), the candidates are
       `looseOldMortises`' at the contact less every mortise PAIRED ON THAT WORLD PART (by world id + mortise id: a Shape mortise paired on

@@ -12352,6 +12352,7 @@ or needs two parts overlapping one contact). M2 (Review Focus 3 was not "asserte
 re-use off). Not merged.
 **Status:** browser check 3 PASS (`docs/browser-verification-loose-mix-linked.md`). Not merged.
 **Status:** MERGED `94356b81` and DEPLOYED 2026-12-04 as `index-CpbMzRyJ.js` (no schema; rollback to `1632a444` free). Closed; copy review fu 944 open.
+**Status:** closed; its copy review fu 944 DONE and DEPLOYED 2026-12-04 (`8746c3a1`, `index-D24KhB-k.js`).
 
 **941. Loose tenon again over LINKED parts (fu 938).** Again passes `noUnion`, so it refuses on a linked table as before: it strips old
 mortises by contact only (`stripPerGroup`), and a Shape's union mortise on a face with no joint would survive its re-plan. Stripping a

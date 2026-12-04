@@ -8671,3 +8671,28 @@ the store locks (now `apronLooseInUse`, naming the apron). Deployed `73fa454d`; 
 dowel bug (one stored row serving both ends of a dowelled apron, Fit writing one end only) was fixed the same way as the mortise case and
 deployed `4f4f9bf9`. Suite at the close: 545 files, 17054 tests, 2 todo. Owed to the user: the by-eye rows of fu 674 and 931.
 
+## 2026-12-04 (extra joints reported, fu 942 M3; Add apron then Loose tenon the joints on linked legs, fu 940; the copy review fu 943, 944; three deploys, no schema change)
+
+Between this section and the last, three rounds shipped without a narrative here: the Domino corner stagger (fu 932 M3), the face rule
+on linked legs (fu 936) and Loose tenon the joints over linked legs (fu 938). Their records are in `docs/rounds.md` and
+`docs/follow-ups.md`.
+
+The session opened on the branch `loose-linked-extra` (fu 942 M3): a Shape's union mortise landing on an unselected part's unpaired
+mortise completes a joint nobody planned, and the user's option A was to keep it and say so. The review found a definition placed twice
+reporting its other copy's joint as extra (a copy shares storage, so the joint IS the planned one); fixed by comparing storage keys.
+Merged and deployed `1632a444`.
+
+The user then picked fu 940: on linked legs, Add apron the front and then Loose tenon the joints on the rest reached only 2 to 6 of 8.
+Two causes, measured before designing: the union's spare mortise blocked the contact (`already joined`), and on turn-0 legs a side rail's
+mortise met TWO stored mortises where fu 922 cleared only one. The measurement also showed an exact re-use rarely happens for shop-made
+joints (Add apron's linked search goes shallower than Auto), so the user refined option A to "depth from the existing mortise": a spare
+is re-used on a one-to-one box match, its stored depth adopted when the joint is on Auto and the stored one is no deeper, a typed depth
+matched exactly. fu 922 now clears several mortises. That changed Add apron itself (its linked side aprons now plan at Auto, deeper end
+mortises); the final review flagged it (I1) and the user accepted it, pinned. I2 found a re-using Domino joint could be staggered off the
+stored mortise it re-uses, with a skip naming the wrong cause; fixed with its own sentence. Order A now matches order B, 8/8, leg
+mortises identical. Browser check 3 PASS in the user's Chrome; deployed `94356b81`.
+
+Last, the copy review: `through linked parts` for the extra tail, with a selected part, then an unlinked one, first (a test case where
+the rail was neither selected showed "selected first" alone could not give the user's "rail first"); the different-mortise skip names
+its link and the two fixes; the re-used Domino skips tightened. Deployed `8746c3a1`. Suite at the close: 548 files, 17138 tests, 2 todo.
+Owed to the user: the by-eye rows listed in CLAUDE.md's NEXT line.

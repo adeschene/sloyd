@@ -691,12 +691,12 @@ src/
 │   │                     named by feature and kind, LT-R7), until none faults; oneTargetPerGroup / outsideDefinition / writePlanned / linkSplit from
 │   │                     splines.ts; the looseTenonJoints ASSERTION by both world mouth centres within TOUCH), applyLooseTenons (writePlanned: ONE
 │   │                     document); looseTenons.plan / looseTenonPlan.assert tests, store.looseTenons.test.ts
-│   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674, review fu 906; the Domino words, fu 899, reviewed fu 915, 919, 920: dominoName, dominoTypeName, the skips dominoTooThin / dominoAcrossTooThin / dominoTooShort / dominoTooShortFor / dominoWouldMeet / looseMeetsDomino, the readers' DOMINO_JOINTS_HOLDER, DOMINO_TYPE_NOTE, dominoKeyText, the Properties rows, DOMINO_MORTISE_LOCKED, the Tenon select's labels and DF 500 / DF 700 groups): the cut list's Loose tenons block heading
+│   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674, review fu 906; the Domino words, fu 899, reviewed fu 915, 919, 920: dominoName, dominoTypeName, the skips dominoTooThin / dominoAcrossTooThin / dominoTooShort / dominoTooShortFor / dominoWouldMeet / dominoReusedMeet / dominoReusedMeetStored (fu 940, reviewed fu 944) / looseMeetsDomino, the readers' DOMINO_JOINTS_HOLDER, DOMINO_TYPE_NOTE, dominoKeyText, the Properties rows, DOMINO_MORTISE_LOCKED, the Tenon select's labels and DF 500 / DF 700 groups): the cut list's Loose tenons block heading
 │   │                     (LOOSE_TENONS_HEADING) and row (looseTenonRowLine, `N × <length> × <width> × <thickness>, <material>, loose tenons`,
 │   │                     the length printed UP at the display tick), Buying's looseTenonPieceName / looseTenonStockLabel (a loose tenon is long
 │   │                     grain, so its planing note is the parts' plain one); the planner's whole-action refusals (LOOSE_NO_JOINT, LOOSE_COUNT,
 │   │                     looseLeaning, looseOutsideDefinition, looseLinkedDisagree, looseLinkSplit), its skip reasons (looseTooThin, looseTooShallow,
-│   │                     looseTooShort, looseAlreadyJoined, looseWouldMeet, looseInTheWay, looseFaultReason by kind, looseFeatureFaultReason by
+│   │                     looseTooShort, looseAlreadyJoined, looseDifferentMortise (fu 940, reviewed fu 944), looseWouldMeet, looseInTheWay, looseFaultReason by kind, looseFeatureFaultReason by
 │   │                     LooseFeature and kind) and success note (looseTenonedNote); the panel's heading, button, field labels, LOOSE_PARSE_LENGTH and
 │   │                     looseJointsCount; Properties' paired row (looseMortiseRow, `for a loose tenon into <partner>`) and the store's
 │   │                     LOOSE_MORTISE_LOCKED; the Plans key's joint line (looseTenonKeyText, `Loose tenon, <n> mortise(s) <T> × <W>, <depth> deep`,

@@ -32,7 +32,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 ## Status
 
 - **Production: `8746c3a1` (master; copy review fu 943, 944), bundle `index-D24KhB-k.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-04; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `94356b81`, `index-CpbMzRyJ.js`); nothing stored differs, but a build before `8746c3a1` prints the fu 943/944 drafts, one before `94356b81` skips a spare linked mortise as `already joined` and plans linked side aprons shallower, one before `1632a444` does not report joints a linked union completes, one before `9c3f6699` refuses Loose tenon the joints over linked legs, one before `05977e99` refuses Domino aprons at linked legs' corners, one before `7beebc2d` refuses the second Domino apron at a corner leg, one before `73fa454d` refuses a loose apron on linked legs and one before `d74275f2` reads a loose apron as a plain part. SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `94356b81`, `index-CpbMzRyJ.js`); nothing stored differs, but a build before `8746c3a1` prints the fu 943/944 drafts, one before `94356b81` skips a spare linked mortise as `already joined` and plans linked side aprons shallower; older builds lose later loose-tenon and apron behaviour, build by build (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** nothing undeployed. Owed to the user, by eye: loose aprons (fu 674 row 7), loose aprons on linked legs (fu 931 row 5), round-ended mortises (fu 898) and round-edged cut tenons (fu 926), screen and print; staggered Domino corners (fu 932 M3 row 3) and on linked legs (fu 936 row 3); Loose tenon the joints over linked legs (fu 938 row 3). Ask first: jest-dom 8 (fu 890) from 2026-12-03; Generate and joinery authoring loose tenons (905); the shoulder-centre snap (929 M2); loose aprons in an assembly placed twice (931); Loose tenon again over linked legs (941); typed double rows on linked legs (942 I2). Record-only: 927, 929, 932, 934, 937, 939, 942.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -514,7 +514,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17137 tests (2 todo) across 548 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17138 tests (2 todo) across 548 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
