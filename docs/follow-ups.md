@@ -12411,3 +12411,8 @@ existing mortise (try a shorter size, or move the other mortise)` (and the joint
 reads oddly beside the kept tail); `its mortise in Right stile also holds Rail's tenon through the shared part`
 (`looseAgainSharesTenon`). Also Again's note now carries `, and N more through linked parts: …` when the union completes a joint
 that did not exist before. **Status:** open (copy review; ask first).
+**Status:** DONE 2026-12-04 (Claude's calls under the user's "go ahead with the copy review"): `it shares a mortise with Front right –
+Apron (3) through linked parts; select that joint too, or unlink Front right`; `it shares a mortise with Top rail – Left stile, which
+stays as it is` (no second "kept"); `it shares a mortise with Rail's tenon in Right stile through linked parts; unlink Right stile to
+change it`. "through linked parts" as fu 943's tail; "unlink <part>" as fu 944's; the extra tail unchanged. Pinned
+(`looseTenonText.test.ts`); browser: the new words on the dev table. Not merged.

@@ -282,15 +282,16 @@ export const LOOSE_AGAIN_KEPT = ' — its old loose tenons are kept';
 /** One old mortise in two joints (spec §4 step 2a, C8): parts `a` and `b` both meet one mortise in `part` (fu 913 E: biscuits' pattern). */
 export const looseAgainShared = (a: string, b: string, part: string) =>
   `${a} and ${b} both meet the same mortise in ${part}. Remove it, then loose-tenon again.`;
-/** Fu 941 (drafts; copy review fu 945): a joint Again KEEPS because its old mortise in `part` is one stored mortise with another
- *  joint's (a linked part or a definition's copies), and the re-plan would change it. `LOOSE_AGAIN_KEPT` follows. */
+/** Fu 941 (copy reviewed, fu 945): a joint Again KEEPS because its old mortise is one stored mortise with another joint's (linked
+ *  parts, or a definition's copies) and the re-plan would change it; `part` is where that other joint uses it. `LOOSE_AGAIN_KEPT`
+ *  follows. */
 export const looseAgainSharesJoint = (part: string, a: string, b: string) =>
-  `its mortise in ${part} also serves ${a} – ${b} through the shared part; select that joint too, or make the part unique`;
+  `it shares a mortise with ${a} – ${b} through linked parts; select that joint too, or unlink ${part}`;
 /** …the other joint is itself kept (so this one's mortise, which IS that joint's, stays too). */
-export const looseAgainSharesKept = (part: string, a: string, b: string) => `its mortise in ${part} also serves ${a} – ${b}, which is kept`;
-/** …the shared mortise seats a cut tenon. */
+export const looseAgainSharesKept = (a: string, b: string) => `it shares a mortise with ${a} – ${b}, which stays as it is`;
+/** …the shared mortise seats a cut tenon in `part`. */
 export const looseAgainSharesTenon = (part: string, tenonPart: string) =>
-  `its mortise in ${part} also holds ${tenonPart}'s tenon through the shared part`;
+  `it shares a mortise with ${tenonPart}'s tenon in ${part} through linked parts; unlink ${part} to change it`;
 /** A written part sharing its mortises with an unselected part (spec §4 step 2, C9), both actions. */
 export const looseAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
 export function looseAgainNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0,

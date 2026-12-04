@@ -141,7 +141,7 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       for (const job of J.values()) {
         const hit = job.old.flatMap((o) => o.mortises.map((m) => ({ o, x: held.get(gid(o.id, m.id)) }))).find((h) => h.x);
         if (!hit) continue;
-        keep(job, looseAgainSharesKept(nameOf(hit.o.id), hit.x!.a, hit.x!.b));
+        keep(job, looseAgainSharesKept(hit.x!.a, hit.x!.b));
         moved = true;
         break;
       }

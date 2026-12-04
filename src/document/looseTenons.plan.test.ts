@@ -498,9 +498,9 @@ describe('linked copies must agree on ends (fu 898: agreeMortises compares ends)
     expect(r.joints).toBe(0);
     expect(r.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)).toMatchInlineSnapshot(`
       [
-        "Bottom rail – Left stile: its mortise in Bottom rail also serves Top rail – Left stile, which is kept — its old loose tenons are kept",
+        "Bottom rail – Left stile: it shares a mortise with Top rail – Left stile, which stays as it is — its old loose tenons are kept",
         "Top rail – Left stile: would meet the Bottom rail – Left stile joint's mortise — its old loose tenons are kept",
-        "Bottom rail – Right stile: its mortise in Bottom rail also serves Top rail – Right stile, which is kept — its old loose tenons are kept",
+        "Bottom rail – Right stile: it shares a mortise with Top rail – Right stile, which stays as it is — its old loose tenons are kept",
         "Top rail – Right stile: would meet the Bottom rail – Right stile joint's mortise — its old loose tenons are kept",
       ]
     `);

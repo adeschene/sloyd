@@ -115,7 +115,7 @@ describe('Loose tenon again keeps or replaces the material (fu 900, spec §5, C7
       {
         "joints": 2,
         "kept": [
-          "Bottom rail – Left stile: its mortise in Bottom rail also serves Top rail – Left stile, which is kept — its old loose tenons are kept",
+          "Bottom rail – Left stile: it shares a mortise with Top rail – Left stile, which stays as it is — its old loose tenons are kept",
           "Top rail – Left stile: would meet the Bottom rail – Left stile joint's mortise — its old loose tenons are kept",
         ],
       }

@@ -551,8 +551,8 @@ describe('Loose tenon again over linked parts (fu 941)', () => {
     expect(r.joints).toBe(0);
     expect(r.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)).toMatchInlineSnapshot(`
       [
-        "Rail 0 – Front left: its mortise in Back left also serves Back left – Rail 1 through the shared part; select that joint too, or make the part unique — its old loose tenons are kept",
-        "Rail 0 – Front right: its mortise in Back right also serves Back right – Rail 1 through the shared part; select that joint too, or make the part unique — its old loose tenons are kept",
+        "Rail 0 – Front left: it shares a mortise with Back left – Rail 1 through linked parts; select that joint too, or unlink Back left — its old loose tenons are kept",
+        "Rail 0 – Front right: it shares a mortise with Back right – Rail 1 through linked parts; select that joint too, or unlink Back right — its old loose tenons are kept",
       ]
     `);
     expect(twinned(d, applyLooseTenons(d, r), protectedHalves(d, sel))).toEqual([]);
@@ -583,8 +583,8 @@ describe('Loose tenon again over linked parts (fu 941)', () => {
     expect(r.joints).toBe(0);
     expect(r.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)).toMatchInlineSnapshot(`
       [
-        "Rail 0 – Front left: its mortise in Back left also serves Back left – Rail 1 through the shared part; select that joint too, or make the part unique — its old loose tenons are kept",
-        "Rail 0 – Front right: its mortise in Back right also serves Back right – Rail 1 through the shared part; select that joint too, or make the part unique — its old loose tenons are kept",
+        "Rail 0 – Front left: it shares a mortise with Back left – Rail 1 through linked parts; select that joint too, or unlink Back left — its old loose tenons are kept",
+        "Rail 0 – Front right: it shares a mortise with Back right – Rail 1 through linked parts; select that joint too, or unlink Back right — its old loose tenons are kept",
       ]
     `);
     // The advice works: with Rail 1 selected too, both pairs re-plan and nothing is kept.
@@ -606,8 +606,8 @@ describe('Loose tenon again over linked parts (fu 941)', () => {
       expect(r.skipped.length).toBeGreaterThan(0);
       expect(r.skipped.map((x) => x.reason)).toMatchInlineSnapshot(`
         [
-          "its mortise in Front right also serves Front right – Rail 3 through the shared part; select that joint too, or make the part unique — its old loose tenons are kept",
-          "its mortise in Front left also serves Front left – Rail 2 through the shared part; select that joint too, or make the part unique — its old loose tenons are kept",
+          "it shares a mortise with Front right – Rail 3 through linked parts; select that joint too, or unlink Front right — its old loose tenons are kept",
+          "it shares a mortise with Front left – Rail 2 through linked parts; select that joint too, or unlink Front left — its old loose tenons are kept",
         ]
       `);
       const after = applyLooseTenons(d, r);
