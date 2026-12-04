@@ -66,7 +66,8 @@ export interface LoosePlan {
   /** The live joints planned with TWO rows (fu 902, spec §5.7); 0 when none. */
   doubled: number;
   /** Fu 942 M3: the joints the written plan COMPLETES that were neither planned nor recognised before (a Shape's union mortise landing
-   *  on an unselected part's unpaired mortise, fu 938), as their two parts' names in the recogniser's order. Absent when none. */
+   *  on an unselected part's unpaired mortise, fu 938), as their two parts' names: a SELECTED part first (as the skip lines put the
+   *  part the user picked first), then an unlinked one, else the recogniser's order (copy review fu 943). Absent when none. */
   extra?: [string, string][];
 }
 
@@ -856,13 +857,18 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   // write lands in the definition, so every placement gains it, inv 46). A Shape's users each keep their own storage, so a joint the
   // union completes is never a copy.
   const stored = (id: string) => storageKey(doc, id) ?? id;
+  const picked = new Set(ids);
   const livePlanned = taken.filter((_, k) => live.has(k));
   const plannedKeys = new Set(livePlanned.map((j) => pairKey(j.a, j.b)));
   const plannedStorage = new Set(livePlanned.map((j) => pairKey(stored(j.a), stored(j.b))));
   const extra = recognised.map((lj) => [afterFlat.boards[lj.a]!, afterFlat.boards[lj.b]!] as const)
     .filter(([x, y]) => !plannedKeys.has(pairKey(x.id, y.id)) && !already.has(pairKey(x.id, y.id))
       && !plannedStorage.has(pairKey(stored(x.id), stored(y.id))))
-    .map(([x, y]) => [x.name, y.name] as [string, string]);
+    .map(([x, y]) => {
+      // Copy review fu 943: a selected part first, then an UNLINKED one (the joint is completed through the linked part), else as found.
+      const rank = (b: Board) => (picked.has(b.id) ? 0 : 2) + (b.shape === undefined ? 0 : 1);
+      return (rank(y) < rank(x) ? [y.name, x.name] : [x.name, y.name]) as [string, string];
+    });
   return { parts, joints: live.size, skipped, skippedIds, newTypes, doubled, ...(extra.length > 0 ? { extra } : {}) };
 }
 

@@ -65,8 +65,10 @@ export const looseTooShortFor = (n: number) => `too short for ${n} loose ${n ===
 /** A recognised loose pair already at the contact (fu 906 D, as `buttAlreadyBiscuited`). */
 export const looseAlreadyJoined = 'already loose-tenoned (remove the mortises there first)';
 /** Fu 940: a side on a linked part carries a spare mortise at the contact (the link's copy of a mate's joint) that the planned one is
- *  not (another place or size, or deeper than Auto's, or not a typed depth). Draft; a copy review is owed (fu 944). */
-export const looseDifferentMortise = (part: string) => `${part} already has a different mortise there`;
+ *  not (another place or size, or deeper than Auto's, or not a typed depth). The spare is usually a link-mate's working mortise, so
+ *  the remedies are matching it or unlinking, never removing it. Copy reviewed (fu 944). */
+export const looseDifferentMortise = (part: string) =>
+  `${part} already has a different mortise there through its link — match its size and depth, or unlink ${part}`;
 /** Two joints' mortises in one part that would meet and that the corner rule cannot clear (spec §7.2 Corners): `other` is the
  *  EARLIER joint, `A – B`. */
 export const looseWouldMeet = (other: string) => `would meet the ${other} joint's mortise`;
@@ -115,11 +117,11 @@ export const dominoNoRoomPastStored = (part: string) =>
 export const dominoLinkedMeetStored = (part: string) =>
   `its Dominos would meet a mortise already in ${part}, and they can't be offset there because ${part} shares its mortises with other parts (unlink it or make it unique first, or try a shorter size)`;
 /** Fu 940 (final review I2): a Domino joint that RE-USES `leg`'s stored mortise would meet the `other` joint's mortises (or, `Stored`,
- *  a mortise already) inside `part`; it is never offset, since that would move it off the stored mortise. Draft; copy review fu 944. */
+ *  a mortise already) inside `part`; it is never offset, since that would move it off the stored mortise. Copy reviewed (fu 944). */
 export const dominoReusedMeet = (other: string, part: string, leg: string) =>
-  `its Dominos would meet the ${other} joint's mortises inside ${part}, and they can't be offset there because they use ${leg}'s existing mortise (try a shorter size, or move the other mortise)`;
+  `its Dominos would meet the ${other} joint's mortises inside ${part} and can't be offset, since they use ${leg}'s existing mortise (try a shorter size, or move the other mortise)`;
 export const dominoReusedMeetStored = (part: string, leg: string) =>
-  `its Dominos would meet a mortise already in ${part}, and they can't be offset there because they use ${leg}'s existing mortise (try a shorter size, or move the other mortise)`;
+  `its Dominos would meet a mortise already in ${part} and can't be offset, since they use ${leg}'s existing mortise (try a shorter size, or move the other mortise)`;
 /** A SHOP-MADE joint whose mortises would meet the EARLIER joint's Dominos inside one part (C12, DA-R3: the later joint is skipped,
  *  never the Domino shortened); it has no Dominos of its own, so `dominoWouldMeet`'s "its Dominos … pick a shorter size" would be
  *  wrong. `other` is the earlier joint, `A – B`. Kept by the copy review (fu 915 A). */
@@ -183,10 +185,10 @@ const rowsTail = (joints: number, doubled: number) => (doubled > 0 && doubled ==
 
 /** The action's note (spec §7.3): `Loose-tenoned N joints.` (`Nothing loose-tenoned.` when every joint was skipped), with
  *  `rowsTail` for the `doubled` joints (fu 902) and, for joints the plan completed through linked parts (`extra`, fu 942 M3; draft,
- *  copy review owed), `, and N more through the linked legs: A – B, …`; then one `looseSkipped` sentence per skip, in plan order. */
+ *  copy reviewed, fu 943), `, and N more through linked parts: A – B, …`; then one `looseSkipped` sentence per skip, in plan order. */
 export function looseTenonedNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0,
   extra: readonly (readonly [string, string])[] = []): string {
-  const more = extra.length > 0 ? `, and ${extra.length} more through the linked legs: ${extra.map(([a, b]) => `${a} – ${b}`).join(', ')}` : '';
+  const more = extra.length > 0 ? `, and ${extra.length} more through linked parts: ${extra.map(([a, b]) => `${a} – ${b}`).join(', ')}` : '';
   const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}${rowsTail(joints, doubled)}${more}.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
 }

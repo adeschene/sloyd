@@ -4338,7 +4338,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       a typed depth EXACTLY, an Auto one at most `h0` (the stored depth is adopted); a matched entry takes the stored id and depth and
       IS a stored mortise: never appended, never shortened (fu 922's pass, the corner pairs, a doubled side's least), never staggered
       (its joint skips instead, naming the part whose mortise it uses: `dominoReusedMeet`, `dominoReusedMeetStored`; final review I2). Any other outcome skips the joint, `looseDifferentMortise` (`<part>
-      already has a different mortise there`; draft, copy review fu 944). A stored mortise is never moved, resized or re-minted.
+      already has a different mortise there through its link — match its size and depth, or unlink <part>`; copy reviewed, fu 944). A stored mortise is never moved, resized or re-minted.
       Unlinked parts and definition copies keep `faceBlocked`'s `already joined`, byte for byte. Pinned: Add apron then Loose tenon the
       joints joins 8/8 on turn-0, 180-turned, quarter-turned and mixed-mirrored linked tables, shop-made and 5x30, with the SAME leg
       mortises as the other order (`legSig`).

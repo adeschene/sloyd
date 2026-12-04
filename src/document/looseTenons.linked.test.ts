@@ -174,16 +174,23 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
     };
     const frontIds = (d: SloydDocument) => worldParts(d).filter((b) => ['Front rail', 'Front left', 'Front right'].includes(b.name)).map((b) => b.id);
     for (const [name, make] of ARRANGEMENTS) {
-      it(`${name}: 2 planned, 2 more through the linked legs, named; the note says so`, () => {
+      it(`${name}: 2 planned, 2 more through linked parts, named, the unlinked rail first; the note says so`, () => {
         const doc = halfDone(make);
         const { lp, after } = applied(doc, null, frontIds(doc));
         expect(lp.joints).toBe(2);
-        expect(lp.extra).toEqual([['Back left', 'Back rail'], ['Back right', 'Back rail']]);
+        expect(lp.extra).toEqual([['Back rail', 'Back left'], ['Back rail', 'Back right']]);
         expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
         expect(looseTenonedNote(lp.joints, lp.skipped, lp.doubled, lp.extra))
-          .toBe('Loose-tenoned 2 joints, and 2 more through the linked legs: Back left – Back rail, Back right – Back rail.');
+          .toBe('Loose-tenoned 2 joints, and 2 more through linked parts: Back rail – Back left, Back rail – Back right.');
       });
     }
+    it('a SELECTED part comes first, before the unlinked rule (copy review fu 943): Back left picked, the back rail not', () => {
+      const doc = halfDone(ARRANGEMENTS[0]![1]);
+      const ids = [...frontIds(doc), ...worldParts(doc).filter((b) => b.name === 'Back left').map((b) => b.id)];
+      const { lp } = applied(doc, null, ids);
+      expect(lp.joints).toBe(2);
+      expect(lp.extra).toEqual([['Back left', 'Back rail'], ['Back rail', 'Back right']]);
+    });
     it('no extras: no `extra` key (every other plan as before)', () => {
       const lp = plan(withRails(quarterTurnedLinkedTableDocument()), null);
       if (typeof lp === 'string') throw new Error(lp);
@@ -215,7 +222,7 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       expect(looseTenonJoints(flatDocument(after))).toHaveLength(2);
     });
     it('the note: one extra, and none', () => {
-      expect(looseTenonedNote(1, [], 0, [['A', 'B']])).toBe('Loose-tenoned 1 joint, and 1 more through the linked legs: A – B.');
+      expect(looseTenonedNote(1, [], 0, [['A', 'B']])).toBe('Loose-tenoned 1 joint, and 1 more through linked parts: A – B.');
       expect(looseTenonedNote(4, [], 0, [])).toBe('Loose-tenoned 4 joints.');
     });
   });
@@ -384,7 +391,7 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       if (typeof deeper === 'string') throw new Error(deeper);
       // Both of the back rail's joints (one per back leg): each leg's spare is not the typed depth.
       expect(backRailSkip(deeper).map((x) => [x.b, x.reason])).toEqual([
-        ['Back left', 'Back left already has a different mortise there'], ['Back right', 'Back right already has a different mortise there']]);
+        ['Back left', 'Back left already has a different mortise there through its link — match its size and depth, or unlink Back left'], ['Back right', 'Back right already has a different mortise there through its link — match its size and depth, or unlink Back right']]);
     });
 
     it('on Auto, a spare DEEPER than Auto\'s depth is not re-used: the back rail is skipped, named', () => {
@@ -396,7 +403,7 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       // Back left's spare is deeper than Auto: not re-used. The deepened mortise is the Shape's, so on Back right it now reaches
       // across from the outer face into the contact's spare: that joint meets it (named as a meet, honestly).
       expect(backRailSkip(lp).map((x) => [x.b, x.reason])).toEqual([
-        ['Back left', 'Back left already has a different mortise there'],
+        ['Back left', 'Back left already has a different mortise there through its link — match its size and depth, or unlink Back left'],
         ['Back right', "its mortise in Back right's width min edge would meet another mortise, slot, hole or tenon in Back right"]]);
     });
 
@@ -405,7 +412,7 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       const lp = looseTenonPlan(doc, railsAndLegs(doc), { ...FIELDS(null), count: 2 });
       if (typeof lp === 'string') throw new Error(lp);
       expect(backRailSkip(lp).map((x) => [x.b, x.reason])).toEqual([
-        ['Back left', 'Back left already has a different mortise there'], ['Back right', 'Back right already has a different mortise there']]);
+        ['Back left', 'Back left already has a different mortise there through its link — match its size and depth, or unlink Back left'], ['Back right', 'Back right already has a different mortise there through its link — match its size and depth, or unlink Back right']]);
       const after = applyLooseTenons(doc, lp);
       for (const n of ['Back left', 'Back right']) expect(mortisesOf(named(after, n)).filter((m) => m.face === 'width')).toHaveLength(2);
     });
@@ -436,7 +443,7 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       const lp = looseTenonPlan(d, ['Rail 0', 'Back left', 'Back right'].map((n) => named(d, n).id), FIELDS('5x30'));
       if (typeof lp === 'string') throw new Error(lp);
       const left = lp.skipped.find((x) => x.b === 'Back left');
-      expect(left?.reason).toBe('its Dominos would meet a mortise already in Rail 0, and they can\'t be offset there because they use Back left\'s existing mortise (try a shorter size, or move the other mortise)');
+      expect(left?.reason).toBe('its Dominos would meet a mortise already in Rail 0 and can\'t be offset, since they use Back left\'s existing mortise (try a shorter size, or move the other mortise)');
       expect(() => applyLooseTenons(d, lp)).not.toThrow();
     });
 
