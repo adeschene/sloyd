@@ -3352,7 +3352,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       way that is not an exact match — `apronLooseInUse` (naming the apron) when another apron uses it through a link-mate (it is locked,
       `looseLockedMortises`), else `apronLooseDifferentMortise` (judged by the candidate's id on any link-mate, named on the leg that
       offered it) — else `apronLooseLinkedMeet` (named on the apron's own leg of that Shape). "Exact" is the SAME BOX (`sameBox`:
-      `mortisesAgree` after writing both from their `'min'` sides), so a mirrored link-mate's flipped flags reuse. Unlinked legs are byte for byte as before.
+      `mortisesAgree` after writing both from their `'min'` sides; `sameMortiseBox` in `mortises.ts` since fu 940, shared with Loose
+      tenon the joints), so a mirrored link-mate's flipped flags reuse. Unlinked legs are byte for byte as before.
       The link note names each link-mate. Loose tenon the joints keeps step 9's refusal.
       **Found** (`apronOf(world, apron, bandTypes, doc)`): an end's kind is a built rect tenon, else dowel rows, else blind step-free
       mortises on its `length` face from that end (`'loose'`); both ends one kind. Its pairs are read ONLY from `looseTenonJoints` (inv 71)
@@ -4274,8 +4275,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       equal: one part, one axis), through the same `short` map and checks. **A Domino is never shortened:** with ONE Domino in a head-on
       pair the shop-made side takes the rest, `floorGrid(D − 2c − TOUCH − h_Domino)` (fu 923), and under `3/8"` the later joint is
       skipped in Domino words; two Dominos skip the later joint. **An EXISTING mortise is fixed** (fu 922, spec
-      `2026-12-02-sloyd-head-on-existing-domino-design.md`): a planned shop-made mortise that meets exactly one existing, blind,
-      untilted mortise head-on and nothing else is shortened alone to `min(h0, floorGrid(D − existing depth − c − TOUCH))`, or SQUARE
+      `2026-12-02-sloyd-head-on-existing-domino-design.md`; fu 940, several): a planned shop-made mortise that meets one or more existing
+      mortises, each blind, untilted and head-on or square, and nothing else, is shortened alone to clear EVERY one (the least of the
+      clearances below; fu 940, spec `2026-12-04-sloyd-loose-mix-linked-design.md`: before it, exactly one, so a turn-0 linked leg's two
+      stored width-face mortises skipped a side rail; unlinked legs carrying two such mortises now join too, pinned). Each is cleared to `min(h0, floorGrid(D − existing depth − c − TOUCH))`, or SQUARE
       to it (axes perpendicular, fu 674's apron round, Ruling T1-a: a second apron at a corner leg) to `min(h0, floorGrid(near − c −
       TOUCH))`, `near` the least distance along its own axis from its mouth to the existing prism's corners (a planned square corner's
       measure), only when that leaves `3/8"` (else step 8 judges it); the existing mortise never changes (Loose tenon again on one joint
@@ -4326,6 +4329,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       every pair recognised after the write that was neither planned nor recognised before, nor a definition COPY of a planned joint (its two
       parts' storage a planned joint's; final review I1), and the note says `, and N more through the
       linked legs: A – B, …` (absent: no key).
+      **A SPARE union mortise is RE-USED** (fu 940, spec `2026-12-04-sloyd-loose-mix-linked-design.md`, the user's option A with the
+      depth taken from the existing mortise): on a side whose world part is a Shape user (not `noUnion`), the candidates are
+      `looseOldMortises`' at the contact less every mortise PAIRED ON THAT WORLD PART (by world id + mortise id: a Shape mortise paired on
+      one user is spare on another); `faceBlocked` (never widened) judges the side WITHOUT them. After the face rule, before step 7, the
+      side's planned entries must match its candidates ONE TO ONE, each by `sameMortiseBox` with depth set aside and then a Domino's or
+      a typed depth EXACTLY, an Auto one at most `h0` (the stored depth is adopted); a matched entry takes the stored id and depth and
+      IS a stored mortise: never appended, never shortened (fu 922's pass, the corner pairs, a doubled side's least), never staggered
+      (its joint skips in `dominoLinkedMeet` words instead). Any other outcome skips the joint, `looseDifferentMortise` (`<part>
+      already has a different mortise there`; draft, copy review fu 944). A stored mortise is never moved, resized or re-minted.
+      Unlinked parts and definition copies keep `faceBlocked`'s `already joined`, byte for byte. Pinned: Add apron then Loose tenon the
+      joints joins 8/8 on turn-0, 180-turned, quarter-turned and mixed-mirrored linked tables, shop-made and 5x30, with the SAME leg
+      mortises as the other order (`legSig`).
     - **The assertion:** every live joint's planned pairs are recognised loose pairs between its two parts, each matched by BOTH world
       mouth centres within `TOUCH` (never a count alone), each recognised pair used once; else the planner throws.
     - **A paired mortise** (Properties, `RectTenons.tsx`): its row reads `for a loose tenon into <partner>` and its fields are

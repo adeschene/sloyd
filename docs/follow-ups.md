@@ -12326,6 +12326,18 @@ an unpaired one at a contact skips the joint (`faceBlocked`), and on turn-0 link
 leg, so a later side rail's planned mortise meets two stored ones and fu 922's shortening (exactly one) does not apply: each side joint is
 skipped, named (pinned). Reuse (Add apron's `looseOldMortises` candidates) or a two-mortise shortening would make mixing work.
 **Status:** open (feature-sized; ask first).
+**Status:** BUILT 2026-12-04 on branch `loose-mix-linked` (the user picked option A, "re-use only on a match, as Add apron does",
+then, after the measurement that shop-made spares are shallower than Auto (Add apron's linked search), "A, depth from the existing
+mortise"; spec `2026-12-04-sloyd-loose-mix-linked-design.md`, plan beside it; no schema): fu 922 clears SEVERAL existing mortises
+(everywhere: unlinked legs with two such mortises now join too, Claude's call, pinned); on a Shape user a spare union mortise at the
+contact is RE-USED on a one-to-one box match, depth a Domino's or typed exactly or at most Auto's (adopted); otherwise the joint skips,
+`looseDifferentMortise` (copy fu 944). Measured: Add apron then Loose tenon the joints joins 8/8 on every linked arrangement,
+shop-made and 5x30, with the SAME leg mortises as the other order (asserted). `sameBox`/`mortisesAgree` moved to `mortises.ts`
+(`sameMortiseBox`). Mutation: dropping the Auto depth bound, appending re-used entries and matching before the face rule's shift each
+fail tests; three guards survive as EQUIVALENT on sound documents: the per-part `paired` filter (a mortise paired on THIS part at the
+contact is the same pair, caught by `looseAlreadyJoined` first, or needs two parts overlapping one contact), and skipping re-used
+entries in fu 922's pass and the corner pairs (a re-used entry judged with its own stored copy present meets nothing new, and a new
+one meeting it already meets a stored mortise). Kept as stated guards. Not merged.
 
 **941. Loose tenon again over LINKED parts (fu 938).** Again passes `noUnion`, so it refuses on a linked table as before: it strips old
 mortises by contact only (`stripPerGroup`), and a Shape's union mortise on a face with no joint would survive its re-plan. Stripping a
@@ -12354,3 +12366,9 @@ the copy case today). Not merged.
 **943. Copy review: the extra-joints tail (fu 942 M3).** Draft: `Loose-tenoned 2 joints, and 2 more through the linked legs: Back left –
 Back rail, Back right – Back rail.` ("linked legs" even when the linked parts are not legs; the pair order is the recogniser's, part
 before rail). **Status:** open (copy review; ask first).
+
+**944. Copy review: the different-mortise skip (fu 940).** Draft: `Back left already has a different mortise there` (a skip line's
+reason, after `Rail 0 – Back left:`), when a linked leg's spare mortise at the contact is not the planned one (another place or size,
+deeper than Auto's, or not the typed depth). Follows Add apron's `apronLooseDifferentMortise` without its `— remove it first.`:
+here the spare is usually a link-mate's working mortise, which removing would break (consider naming that, as `apronLooseInUse`
+does). **Status:** open (copy review; ask first).
