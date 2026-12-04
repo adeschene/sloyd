@@ -218,12 +218,26 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  * in the same document).
  */
 export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts?: LooseOpts): LoosePlan | string {
-  // C10 (fu 902): an AUTO-doubled joint that steps 7–8 skip is planned again as one row, the whole plan re-run (each pass forces at
-  // least one more joint single, so this ends).
+  const first = planRetried(doc, ids, f, opts, false);
+  // Fu 942 I2 (spec `2026-12-04-sloyd-loose-linked-double-rows-design.md`): on a Shape's union, step 7 may skip a joint that only
+  // FAILS the depth check, while a square corner with a third joint pushed its mortise too shallow. When a Shape user is selected
+  // and the plan skipped anything, step 7 is run again blaming the pair that SET the depth (`blameSetter`); the plan that joins MORE
+  // is kept, a tie keeps the first. Neither greedy rule is best everywhere (measured: the second wins on turn-0 linked legs, the
+  // first on some mixed-row quarter-turned subsets), so this never joins fewer than the first alone, and a plan with no Shape user
+  // is byte for byte as before.
+  if (typeof first === 'string' || first.skipped.length === 0) return first;
+  if (!worldParts(doc).some((b) => b.shape !== undefined && ids.includes(b.id))) return first;
+  const second = planRetried(doc, ids, f, opts, true);
+  return typeof second !== 'string' && second.joints > first.joints ? second : first;
+}
+
+/** `planOnce` until settled: C10 (fu 902), an AUTO-doubled joint that steps 7–8 skip is planned again as one row, the whole plan
+ *  re-run (each pass forces at least one more joint single, so this ends). */
+function planRetried(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, blameSetter: boolean): LoosePlan | string {
   const single = new Set<string>();
   for (;;) {
     const retry: string[] = [];
-    const p = planOnce(doc, ids, f, opts, single, retry);
+    const p = planOnce(doc, ids, f, opts, single, retry, blameSetter);
     if (typeof p === 'string' || retry.length === 0) return p;
     for (const k of retry) single.add(k);
   }
@@ -249,7 +263,7 @@ type LooseOpts = {
 
 /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
  *  key pushed on `retry` (C10). */
-function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, single: ReadonlySet<string>, retry: string[]): LoosePlan | string {
+function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, single: ReadonlySet<string>, retry: string[], blameSetter: boolean): LoosePlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= LOOSE_COUNT_MAX)) return LOOSE_COUNT;
   const flat = flatDocument(doc);
   const found = buttJoints(flat, ids);
@@ -564,6 +578,16 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; }
     const short = new Map<Entry, number>();
     const pairs: [Entry, Entry][] = [];
+    // Fu 942 I2: the pair that SET each entry's least depth (`short` is a minimum over every pair; absent when the fu 922 pass, a
+    // stored mortise, set it). With `blameSetter`, a pair whose depth is too short blames that pair, not merely the first pair
+    // reached: on a Shape's union a head-on pair can be pushed under `hMin` by a square corner with a third joint, which is the
+    // joint to skip. Without it, the first failing pair is blamed, as before.
+    const setBy = new Map<Entry, readonly [Entry, Entry]>();
+    const lower = (x: Entry, h: number, by?: readonly [Entry, Entry]) => {
+      if (h >= (short.get(x) ?? Infinity)) return;
+      short.set(x, h);
+      if (by) setBy.set(x, by); else setBy.delete(x);
+    };
     // fu 922 (spec `2026-12-02-sloyd-head-on-existing-domino-design.md`): an EXISTING mortise is fixed. A planned shop-made entry that
     // meets one or more existing mortises (fu 940: several, each cleared; before it, exactly one) and nothing else, each blind and
     // untilted, is shortened alone to clear EVERY one by TOUCH,
@@ -605,7 +629,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         const h = Math.min(e.h0, floorGrid(Math.min(...(nears as number[])) - c - TOUCH));
         if (h < r.hMin - EPS) continue;
         e.h = h;
-        short.set(e, Math.min(short.get(e) ?? Infinity, h));
+        lower(e, h);
       }
     }
     for (const [id, es] of onPart()) {
@@ -631,12 +655,12 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
               const [dom, shop] = p.domino !== undefined ? [p, q] : [q, p];
               const hs = Math.min(shop.h0, floorGrid(D - 2 * c - TOUCH - dom.h0));
               if (hs < r.hMin - EPS) return dominoSkip(later, earlier, b, (p.joint === later ? p : q).domino === undefined, undefined, laterName);
-              short.set(shop, Math.min(short.get(shop) ?? Infinity, hs));
+              lower(shop, hs, [p, q]);
               pairs.push([p, q]);
               continue;
             }
             const h = floorGrid((D - 2 * c - TOUCH) / 2);
-            for (const x of [p, q]) short.set(x, Math.min(short.get(x) ?? Infinity, h));
+            for (const x of [p, q]) lower(x, h, [p, q]);
             pairs.push([p, q]);
             continue;
           }
@@ -651,7 +675,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
               if (near - c - TOUCH < x.h0 - EPS) return dominoSkip(later, earlier, b, (p.joint === later ? p : q).domino === undefined, undefined, laterName);
               continue;
             }
-            short.set(x, Math.min(short.get(x) ?? Infinity, floorGrid(near - c - TOUCH)));
+            lower(x, floorGrid(near - c - TOUCH), [p, q]);
           }
           pairs.push([p, q]);
         }
@@ -661,14 +685,23 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     // C9 (fu 902): a DOUBLED joint's side keeps ONE depth, the least either row was shortened to (a single row is per mortise, as
     // before). The checks below read it.
     const least = new Map<string, number>();
+    const leastAt = new Map<string, Entry>(); // fu 942 I2: the entry whose own depth is the side's least (first on a tie)
     const sideKey = (e: Entry) => `${e.joint}|${e.w}`;
     const doubledJoints = new Set(entries.filter((e) => e.row === 1).map((e) => e.joint));
-    for (const [e, h] of short) if (doubledJoints.has(e.joint)) least.set(sideKey(e), Math.min(least.get(sideKey(e)) ?? Infinity, h));
+    for (const [e, h] of short) {
+      if (!doubledJoints.has(e.joint) || h >= (least.get(sideKey(e)) ?? Infinity)) continue;
+      least.set(sideKey(e), h); leastAt.set(sideKey(e), e);
+    }
     for (const e of entries) { const h = least.get(sideKey(e)); if (h !== undefined && live.has(e.joint) && !e.reuse) e.h = Math.min(e.h, h); }
+    /** The pair that set `x`'s depth: its own, or (C9) its side's least row's; undefined when a stored mortise set it. */
+    const blamed = (x: Entry): readonly [Entry, Entry] | undefined => {
+      const at = leastAt.get(sideKey(x));
+      return setBy.get(at !== undefined && least.get(sideKey(x))! < (short.get(x) ?? Infinity) ? at : x);
+    };
     for (const [p, q] of pairs) {
-      const later = Math.max(p.joint, q.joint);
-      const earlier = Math.min(p.joint, q.joint);
-      if (p.h < r.hMin - EPS || q.h < r.hMin - EPS || meets(withNew(targetBoard(targetOf(p.s.b.id)), [p, q]), p)) return { later, earlier };
+      const too = p.h < r.hMin - EPS ? p : q.h < r.hMin - EPS ? q : undefined;
+      const [bp, bq] = (blameSetter && too ? blamed(too) : undefined) ?? [p, q];
+      if (too || meets(withNew(targetBoard(targetOf(p.s.b.id)), [p, q]), p)) return { later: Math.max(bp.joint, bq.joint), earlier: Math.min(bp.joint, bq.joint) };
     }
     return null;
   };

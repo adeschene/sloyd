@@ -163,6 +163,74 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
     }
   });
 
+  describe('fu 942 I2: Rows TYPED 2, shop-made: the corner rule blames the pair that SET the depth', () => {
+    /** Thick rails (8" × 1-1/2") at the given PAIRS indices, named `Rail <i>`. */
+    const railsAt = (doc: SloydDocument, idx: readonly number[]): SloydDocument => {
+      const base = linkedTableDocument(false);
+      const rails: Board[] = idx.map((i) => {
+        const [a, b] = PAIRS[i]!;
+        const p = apronPlan(base, pairNamed(base, a, b), { ...LOOSE_TABLE, width: 8, thickness: 1.5 });
+        if (typeof p === 'string') throw new Error(p);
+        const x: Board = { ...p.apron, name: `Rail ${i}` };
+        delete (x as Partial<Board>).mortises;
+        return x;
+      });
+      return insertItems(doc, null, { boards: rails });
+    };
+    const rows2 = { ...FIELDS(null), thickness: 0.25, rows: 2 as const };
+    const planOf = (d: SloydDocument) => {
+      const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), rows2);
+      if (typeof lp === 'string') throw new Error(lp);
+      return lp;
+    };
+    const MAKERS = [['unlinked', () => linkedTableDocument(false)], ...ARRANGEMENTS.map(([n, m]) => [n, m] as const)] as const;
+
+    it('all four rails: every arrangement joins the unlinked table\'s 4, fault-free, one list per Shape', () => {
+      for (const [name, make] of MAKERS) {
+        const d = railsAt(make(), [0, 1, 2, 3]);
+        const lp = planOf(d);
+        expect([name, lp.joints, lp.doubled]).toEqual([name, 4, 4]);
+        const after = applyLooseTenons(d, lp);
+        expect(faultFree(after)).toBe(true);
+        if (name !== 'unlinked') expect(new Set(LEGS.map((n) => localSig(named(after, n)).join(';'))).size).toBe(1);
+      }
+    });
+
+    it('turn 0: the side rails are skipped, as unlinked (never a front or back rail a side rail\'s corner pushed too shallow)', () => {
+      const lp = planOf(railsAt(linkedTableDocument(true), [0, 1, 2, 3]));
+      expect(lp.skipped.map((s) => `${s.a} – ${s.b}`).sort()).toEqual(['Rail 2 – Back left', 'Rail 2 – Front left', 'Rail 3 – Back right', 'Rail 3 – Front right']);
+    });
+
+    it('rail subsets: linked may join FEWER than unlinked (every face\'s mortises are on every leg), never fewer than before the fix', () => {
+      // Rails → joints, per arrangement. Before the fix (master 2026-12-04) turn 0 joined 1, 3, 1, 1 on the first four; every other
+      // number is unchanged by it.
+      const want: Record<string, Record<string, number>> = {
+        'unlinked': { '0,2': 3, '0,1,2': 4, '0,2,3': 4, '0,3': 3, '0,1': 4 },
+        'turn 0': { '0,2': 2, '0,1,2': 4, '0,2,3': 2, '0,3': 2, '0,1': 4 },
+        'right pair turned 180': { '0,3': 2, '0,1': 4 },
+        'quarter-turned': { '0,1': 2, '0,3': 2 },
+      };
+      for (const [name, make] of MAKERS) {
+        for (const [idx, n] of Object.entries(want[name]!)) {
+          const d = railsAt(make(), idx.split(',').map(Number));
+          const lp = planOf(d);
+          expect([name, idx, lp.joints]).toEqual([name, idx, n]);
+          expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
+        }
+      }
+    });
+
+    it('best of both: where blaming the first failing pair joins more (quarter-turned, rails 0, 2, 3, front single, sides doubled), that plan is kept', () => {
+      // Measured 2026-12-04: today's rule joins 3, the depth-setter rule alone 2; the planner keeps the 3.
+      const d = railsAt(quarterTurnedLinkedTableDocument(), [0, 2, 3]);
+      const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), rows2,
+        { rowsFor: (j) => (j.sides.some((s) => s.b.name === 'Rail 0') ? 1 : 2) });
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(lp.joints).toBe(3);
+      expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
+    });
+  });
+
   describe('fu 942 M3: joints the union completes on unselected parts are REPORTED (`extra`)', () => {
     /** The front rail (plain) and the back rail carrying its two Add-apron end mortises, UNPAIRED (the back legs have none). */
     const halfDone = (make: () => SloydDocument) => {
