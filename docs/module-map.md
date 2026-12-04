@@ -703,7 +703,8 @@ src/
 │   │                     LooseFeature and kind) and success note (looseTenonedNote); the panel's heading, button, field labels, LOOSE_PARSE_LENGTH and
 │   │                     looseJointsCount; Properties' paired row (looseMortiseRow, `for a loose tenon into <partner>`) and the store's
 │   │                     LOOSE_MORTISE_LOCKED; the Plans key's joint line (looseTenonKeyText, `Loose tenon, <n> mortise(s) <T> × <W>, <depth> deep`,
-│   │                     fu 904, copy reviewed fu 912)
+│   │                     fu 904, copy reviewed fu 912); Again and Remove's words (looseAgainNote with the extra tail, LOOSE_AGAIN_KEPT, looseAgainShared,
+│   │                     looseAgainLinked, the fu 941 keeps looseAgainSharesJoint / looseAgainSharesKept / looseAgainSharesTenon, reviewed fu 945)
 │   ├── looseTenonFixtures.ts TEST-ONLY (never import it from a module): doorFrame / plainDoorFrame (the loose-tenoned and the plain door
 │   │                     frame), rawPair, withMortisePatch / withBoardPatch, looseCarcase (with or without the 1/2" divider), gluedTop, plumbTable
 │   │                     (plain aprons, flush or centred)

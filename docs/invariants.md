@@ -4453,7 +4453,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       Domino too.
     - **Round ends** (fu 898, schema 48; inv 67's round-ends clause). `LooseFields.ends` (`'round'` or absent/`null` square, byte for
       byte as before) writes `ends: 'round'` on both halves of every SHOP-MADE joint planned (a Domino never stores it: round by its
-      size); `agreeMortises` compares it, so linked copies left with different ends refuse (`looseLinkedDisagree`). **A pair's tenon is
+      size); `agreeMortises` compares it, so a definition's copies left with different ends refuse (`looseLinkedDisagree`); on a SHAPE, since fu 941, Again keeps those joints instead (the union holds one mortise; the closure keeps its sharer). **A pair's tenon is
       round when EITHER half is round-ended** (`looseTenonOf.round`, C6: a round tenon fits a square mortise; never a joint condition):
       drawn as the stadium built from each side's OWN rectangle (`looseTenonHalves`, flush in a round side's drawn air), weighed as the
       stadium (inv 63), listed as its rectangular blank with `, edges rounded` (round and square tenons of one size are two rows; Buying

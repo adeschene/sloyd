@@ -8696,3 +8696,26 @@ Last, the copy review: `through linked parts` for the extra tail, with a selecte
 the rail was neither selected showed "selected first" alone could not give the user's "rail first"); the different-mortise skip names
 its link and the two fixes; the re-used Domino skips tightened. Deployed `8746c3a1`. Suite at the close: 548 files, 17138 tests, 2 todo.
 Owed to the user: the by-eye rows listed in CLAUDE.md's NEXT line.
+
+## 2026-12-04, afternoon (Loose tenon again over linked parts, fu 941, and its copy review, fu 945; one deploy, no schema change)
+
+Nothing was queued, so the session opened on the ask-first list; the user picked fu 941 (Again refused on every table joined over
+linked legs). A spike before the design showed the follow-up's stated worry did not occur (a Shape's mortise ids strip from every
+user) and found the real one: on linked legs ONE stored mortise can serve two joints, so a partial or typed Again silently broke or
+re-marked another joint (quarter-turned, 8 joints became 6; a picked material changed two mortises with all 8 still recognised). The
+user picked "keep and name" over a whole-action refusal, then "use your best judgement". The advisor's push to judge by EXACT twins
+(the recogniser cannot see a material, depth or ends change) and to measure Add apron tables before pinning shaped the rule.
+
+The build found a second silent bug: Again stripped only the parts at its joints' contacts, and `writeBackParts` regroups a Shape's
+users by their lists, so a partial strip SPLIT the link (turn 0, typed: 1 Shape became 2); spike 2's "nothing broken on turn 0" had
+been an artefact of that split. Again now strips every user of a touched Shape, keeps a joint whose stored mortise is a kept joint's
+(the closure: the mixed-ends and mixed-material linked rails needed it), keeps one whose re-plan would leave a guarded mortise (an
+outside loose half, a cut tenon's) without an exact twin, checks the link on the original, and judges `extra` against the pairs
+before. `noUnion` went. Every guard but the unreachable link post-condition was mutation-tested.
+
+The final review (1583 matrix runs, 2422 unlinked parity runs: no difference from master) found one Important: my claim that Auto
+keeps nothing was false on turn-0/180-turned tables, where a rail re-planned alone comes out deeper than the evenly shortened shared
+mortise and is kept; pinned and documented. The copy review (Claude's calls): `it shares a mortise with A – B through linked parts;
+select that joint too, or unlink <part>`. Browser check 4 PASS in the user's Chrome. Merged `56916e03`, deployed `index-BIZ_MasI.js`.
+Suite at the close: 548 files, 17164 tests, 2 todo. Nothing owed for this round.
+
