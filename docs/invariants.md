@@ -4323,7 +4323,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (its trial `plainOf`s its legs). Pinned: turn-0, 180-turned, quarter-turned and mixed-mirrored linked tables, shop-made and
       5x30, 8 joints in any selection order; Dominos equal four Add aprons'. A union mortise that lands on an UNSELECTED part's unpaired
       mortise completes a joint nobody planned: it is kept and REPORTED (fu 942 M3, the user's option A): `LoosePlan.extra` names
-      every pair recognised after the write that was neither planned nor recognised before, and the note says `, and N more through the
+      every pair recognised after the write that was neither planned nor recognised before, nor a definition COPY of a planned joint (its two
+      parts' storage a planned joint's; final review I1), and the note says `, and N more through the
       linked legs: A – B, …` (absent: no key).
     - **The assertion:** every live joint's planned pairs are recognised loose pairs between its two parts, each matched by BOTH world
       mouth centres within `TOUCH` (never a count alone), each recognised pair used once; else the planner throws.

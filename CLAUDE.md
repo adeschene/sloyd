@@ -505,7 +505,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
     is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
     **An EXISTING mortise is fixed** (fu 922): a new one meeting it head-on, or SQUARE (fu 674, a corner leg), is shortened alone.
-    **A later DOMINO joint that would meet is STAGGERED** (fu 932 M3): moved along its run by ONE closed-form grid shift (up on a tie), the earlier and stored mortises never moved; never on a part whose storage another shares (skipped, `dominoLinkedMeet`). **On Add apron's LINKED legs the FACE RULE** (fu 936): a Domino into a `thickness` face is offset by `ceilGrid(W + TOUCH)` (a fixed shift; centred when that does not fit the run), `width` faces centred, so any add order agrees. **On LINKED parts Loose tenon the joints plans the UNION** (fu 938): a Shape's users are ONE target judged on one representative, exact twins once, written to every user; Again keeps today's refusal (`noUnion`).
+    **A later DOMINO joint that would meet is STAGGERED** (fu 932 M3): moved along its run by ONE closed-form grid shift (up on a tie), the earlier and stored mortises never moved; never on a part whose storage another shares (skipped, `dominoLinkedMeet`). **On Add apron's LINKED legs the FACE RULE** (fu 936): a Domino into a `thickness` face is offset by `ceilGrid(W + TOUCH)` (a fixed shift; centred when that does not fit the run), `width` faces centred, so any add order agrees. **On LINKED parts Loose tenon the joints plans the UNION** (fu 938): a Shape's users are ONE target judged on one representative, exact twins once, written to every user; a joint the union completes on an unselected part is kept and REPORTED (`LoosePlan.extra`, fu 942 M3; never a definition copy of a planned joint); Again keeps today's refusal (`noUnion`).
     **Doubled rows** (fu 902): symmetric about the contact (one `c` from each across edge, on the grid, nearest equal wall and web), one run, one set of stations, one size and depth per side; Auto doubles only THICK joints where two SOUND rows fit, and never skips for doubling (falls back to one row); the single row is byte for byte as before.
     **Round ends** (fu 898): `LooseFields.ends` writes `ends: 'round'` on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`), drawn, weighed and listed rounded; Again keeps each joint's ends.
 
@@ -514,7 +514,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17114 tests (2 todo) across 547 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17115 tests (2 todo) across 547 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

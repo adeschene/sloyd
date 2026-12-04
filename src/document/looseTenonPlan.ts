@@ -798,10 +798,17 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     newTypes.push({ id: nextId(), name: uniqueName(dominoTypeName(z), [...doc.hardwareTypes, ...newTypes]), packSize: DOMINO_PACK, pricePerPack: null, domino: z });
   }
   const doubled = new Set(entries.filter((e) => e.row === 1 && live.has(e.joint)).map((e) => e.joint)).size;
-  // Fu 942 M3: every pair recognised on the written document that is neither a live planned joint nor one recognised before.
-  const plannedKeys = new Set(taken.filter((_, k) => live.has(k)).map((j) => pairKey(j.a, j.b)));
+  // Fu 942 M3: every pair recognised on the written document that is neither a live planned joint nor one recognised before, nor
+  // (final review I1) a definition COPY of a planned joint: a pair whose two parts' STORAGE is a planned joint's two parts' (the
+  // write lands in the definition, so every placement gains it, inv 46). A Shape's users each keep their own storage, so a joint the
+  // union completes is never a copy.
+  const stored = (id: string) => storageKey(doc, id) ?? id;
+  const livePlanned = taken.filter((_, k) => live.has(k));
+  const plannedKeys = new Set(livePlanned.map((j) => pairKey(j.a, j.b)));
+  const plannedStorage = new Set(livePlanned.map((j) => pairKey(stored(j.a), stored(j.b))));
   const extra = recognised.map((lj) => [afterFlat.boards[lj.a]!, afterFlat.boards[lj.b]!] as const)
-    .filter(([x, y]) => !plannedKeys.has(pairKey(x.id, y.id)) && !already.has(pairKey(x.id, y.id)))
+    .filter(([x, y]) => !plannedKeys.has(pairKey(x.id, y.id)) && !already.has(pairKey(x.id, y.id))
+      && !plannedStorage.has(pairKey(stored(x.id), stored(y.id))))
     .map(([x, y]) => [x.name, y.name] as [string, string]);
   return { parts, joints: live.size, skipped, skippedIds, newTypes, doubled, ...(extra.length > 0 ? { extra } : {}) };
 }

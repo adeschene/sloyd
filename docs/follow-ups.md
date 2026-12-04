@@ -12344,6 +12344,11 @@ M7's stale `offsetFaces` comment. **Status:** open (record-only; I2 and M3 ask f
 **Status:** M3 BUILT 2026-12-02 on branch `loose-linked-extra` (the user picked option A, "count them and say so", then "use your best
 judgement"; design `2026-12-02-sloyd-loose-linked-extra-joints-design.md`): `LoosePlan.extra` and the note's `, and N more through the
 linked legs: …` (draft; copy review fu 943). I2 still open (ask first); the rest record-only.
+**Status:** final review (2026-12-04): no Critical; I1 (a definition placed twice, one copy selected: the other copy's joint was
+reported as `1 more through the linked legs`, where the note used to read `Loose-tenoned 1 joint.`) FIXED and pinned (a pair whose
+two parts' storage is a planned joint's is a copy, never extra; mutation: dropping the clause fails the new test); M2 (CLAUDE.md's
+condensed inv 71 lacked the report) fixed; record-only: M3, `looseAgainPlan` carries an unread `extra` key on its plan (Again refuses
+the copy case today). Not merged.
 
 **943. Copy review: the extra-joints tail (fu 942 M3).** Draft: `Loose-tenoned 2 joints, and 2 more through the linked legs: Back left –
 Back rail, Back right – Back rail.` ("linked legs" even when the linked parts are not legs; the pair order is the recogniser's, part

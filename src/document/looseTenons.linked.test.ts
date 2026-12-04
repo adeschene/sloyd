@@ -1,7 +1,7 @@
 // Loose tenon the joints over LINKED legs (fu 938, spec `2026-12-02-sloyd-loose-linked-legs-design.md`): the planner judges the UNION
 // of every link-mate's planned mortises on one representative and writes it once into the Shape.
 import { describe, expect, it } from 'vitest';
-import type { Board, SloydDocument } from './types';
+import type { Board, Definition, SloydDocument } from './types';
 import { flatDocument, worldParts } from './tree';
 import { insertItems } from './treeOps';
 import { mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
@@ -14,6 +14,7 @@ import { looseTenonedNote } from './looseTenonText';
 import { apronPlan } from './aprons';
 import { linkByRole } from './roleLinks';
 import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
+import { looseCarcase } from './looseTenonFixtures';
 import { addLooseApron, LOOSE_TABLE, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
 import type { DominoSize } from './types';
 
@@ -201,6 +202,17 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       expect(lp.skipped).toHaveLength(2);
       expect('extra' in lp).toBe(false);
       expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
+    });
+    it('a definition placed twice, one copy selected: the other copy\'s joint is a COPY of the planned one, never extra', () => {
+      // Final review I1: the write lands in the definition, so every placement gains the joint (inv 46); that is not a joint a
+      // union completed. Two parts of one carcase, placed as i1 and i2; only i1's pair selected.
+      const d: Definition = { id: 'd', boards: looseCarcase(), instances: [], hardware: [] };
+      const inst = (id: string, x: number) => ({ id, name: `Box ${id}`, definition: 'd', position: [x, 0, 0] as [number, number, number], rotation: 0 as const });
+      const doc: SloydDocument = { ...linkedTableDocument(false), boards: [], definitions: [d], instances: [inst('i1', 0), inst('i2', 100)] };
+      const { lp, after } = applied(doc, null, ['i1/B', 'i1/L']);
+      expect(lp.joints).toBe(1);
+      expect('extra' in lp).toBe(false);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(2);
     });
     it('the note: one extra, and none', () => {
       expect(looseTenonedNote(1, [], 0, [['A', 'B']])).toBe('Loose-tenoned 1 joint, and 1 more through the linked legs: A – B.');
