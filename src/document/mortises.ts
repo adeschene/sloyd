@@ -888,3 +888,28 @@ function stockPlanes(b: Board): Plane[] {
   return [...box, ...stockChecks(b).planes.map((q) => ({ n: q.n, d: q.d }))];
 }
 
+/** Whether two mortises agree: every flag exactly, every number to 1e-9 (`MORTISE_FIELDS`; an absent tilt or twist reads 0,
+ *  as `mortiseFor` omits a zero). Never exact equality: independently computed mortises differ by ulps (Task 8 review). */
+export function mortisesAgree(a: Omit<Mortise, 'id'>, b: Omit<Mortise, 'id'>): boolean {
+  return (Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[]).every((k) => {
+    const x = a[k];
+    const y = b[k];
+    if (typeof x === 'string' || typeof y === 'string') return x === y;
+    if (typeof x === 'boolean' || typeof y === 'boolean') return x === y;
+    return Math.abs((x ?? 0) - (y ?? 0)) <= 1e-9;
+  });
+}
+
+/** Two mortises of part `b` the SAME BOX (fu 931, final review I1; shared since fu 940): `mortisesAgree` once each is written from its `'min'` side along
+ *  and across (a mirror flips a flag and writes `extent − station`; the box is the same), so a mirrored link-mate's mortise reuses. */
+export function sameMortiseBox(b: Board, x: Mortise, y: Mortise): boolean {
+  const canon = (m: Mortise): Mortise => {
+    const across = DIMENSION_ORDER.find((d) => d !== m.face && d !== m.along)!;
+    return {
+      ...m,
+      ...(m.alongFrom === 'max' ? { alongFrom: 'min' as const, station: b[m.along] - m.station } : {}),
+      ...(m.acrossFrom === 'max' ? { acrossFrom: 'min' as const, inset: b[across] - m.inset } : {}),
+    };
+  };
+  return mortisesAgree(canon(x), canon(y));
+}
