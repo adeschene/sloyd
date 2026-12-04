@@ -457,6 +457,19 @@ describe('Add apron, Loose tenon, on LINKED legs (fu 931)', () => {
     for (const u of legUse(d)) { expect(u.all).toBe(3); expect(u.unpaired).toBe(1); }
   });
 
+  it('fu 940 (final review I1, the user\'s ruling to accept): a side apron meeting TWO stored leg mortises plans at Auto; legs unchanged', () => {
+    // Before fu 940 fu 922 cleared exactly one stored mortise, so the side aprons' first attempt refused and the linked search went
+    // shallower on BOTH sides (turn 0: 9/16"; right pair turned: the last apron 7/8"). Now the leg side is shortened clear of both
+    // and the apron keeps Auto's depth (1-1/16", as on unlinked legs); every leg mortise is as it was.
+    const depths = (d: SloydDocument) => worldParts(d).map((b) => `${b.name}: ${mortisesOf(b).map((m) => m.depth).join(',')}`);
+    expect(depths(four(linkedTableDocument(true)))).toEqual([
+      'Front left: 0.6875,0.6875,0.5625,0.5625', 'Front right: 0.6875,0.6875,0.5625,0.5625', 'Back left: 0.6875,0.6875,0.5625,0.5625',
+      'Back right: 0.6875,0.6875,0.5625,0.5625', 'Apron: 0.6875,0.6875', 'Apron (1): 0.6875,0.6875', 'Apron (2): 1.0625,1.0625', 'Apron (3): 1.0625,1.0625']);
+    expect(depths(four(turnedLinkedTableDocument()))).toEqual([
+      'Front left: 1.0625,0.5625,0.5625', 'Front right: 1.0625,0.5625,0.5625', 'Back left: 1.0625,0.5625,0.5625', 'Back right: 1.0625,0.5625,0.5625',
+      'Apron: 1.0625,1.0625', 'Apron (1): 1.0625,1.0625', 'Apron (2): 1.0625,1.0625', 'Apron (3): 1.0625,1.0625']);
+  });
+
   it('two legs linked only to each other', () => {
     const d = addLooseApron(pairLinkedTableDocument(), 'Front left', 'Front right');
     expect(jointsOf(d)).toHaveLength(2);

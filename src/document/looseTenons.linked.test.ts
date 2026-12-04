@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Board, Definition, SloydDocument } from './types';
 import { flatDocument, worldParts } from './tree';
 import { insertItems } from './treeOps';
-import { mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { mortiseClearance, mortiseFaults, mortiseFrame, mortisesAgree, mortisesOf } from './mortises';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { looseTenonJoints } from './looseTenons';
@@ -272,9 +272,9 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
     }
   });
 
-  it('STORED aprons on the Shape (Add apron, front): the side rails meet BOTH stored width-face mortises, so each is skipped, named, nothing faulted written', () => {
-    // Fu 922 shortens a new mortise against exactly ONE stored mortise; on turn-0 linked legs Add apron's union leaves both width
-    // faces on every leg, so a side mortise meets two (a known limit, fu 940).
+  it('STORED aprons on the Shape (Add apron, front): the side rails meet BOTH stored width-face mortises and are shortened clear of both (fu 940)', () => {
+    // Before fu 940, fu 922 shortened a new mortise against exactly ONE stored mortise; on turn-0 linked legs Add apron's union leaves
+    // both width faces on every leg, so each side joint was skipped (`would meet`). Now every one is cleared.
     for (const set of [[], ['Back left']]) {
       const d0 = linkedTableDocument(false);
       const m = { ...d0, boards: d0.boards.map((b) => (set.includes(b.name) ? { ...b, mirrored: true as const } : b)) };
@@ -283,11 +283,206 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       const doc = withRails(d, [PAIRS[2]!, PAIRS[3]!]);
       const ids = ['Rail 0', 'Rail 1', ...LEGS].map((n) => named(doc, n).id);
       const { lp, after } = applied(doc, null, ids);
-      expect(lp.joints).toBe(0);
-      expect(lp.skipped.map((x) => `${x.a}/${x.b}`).sort()).toEqual(['Rail 0/Back left', 'Rail 0/Front left', 'Rail 1/Back right', 'Rail 1/Front right']);
-      for (const x of lp.skipped) expect(x.reason).toMatch(new RegExp(`^its mortise in ${x.b}'s thickness (min|max) face would meet`));
-      expect(after).toBe(doc);
+      expect(lp.skipped).toEqual([]);
+      expect(lp.joints).toBe(4);
+      expect(faultFree(after)).toBe(true);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(6);
+      for (const n of LEGS) expect(localSig(named(after, n))).toEqual(localSig(named(after, 'Front left')));
     }
+  });
+
+  describe('fu 940: fu 922 clears SEVERAL existing mortises', () => {
+    /** Turn-0 legs after Add apron front, UNLINKED: every leg carries both width-face mortises as its own; the two side rails added. */
+    const unlinkedTwoFaces = () => {
+      const d = addLooseApron(linkedTableDocument(true), 'Front left', 'Front right');
+      const un: SloydDocument = { ...d, shapes: [], boards: worldParts(d).map((b) => { const x = { ...b } as Partial<Board>; delete x.shape; return x as Board; }) };
+      return withRails(un, [PAIRS[2]!, PAIRS[3]!]);
+    };
+    const sideIds = (d: SloydDocument) => ['Rail 0', 'Rail 1', ...LEGS].map((n) => named(d, n).id);
+    it('unlinked legs with two stored width-face mortises: each side mortise is shortened clear of BOTH, every joint joins', () => {
+      const doc = unlinkedTwoFaces();
+      for (const n of LEGS) expect(mortisesOf(named(doc, n))).toHaveLength(2);
+      const { lp, after } = applied(doc, null, sideIds(doc));
+      expect(lp.skipped).toEqual([]);
+      expect(lp.joints).toBe(4);
+      expect(faultFree(after)).toBe(true);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(6);
+    });
+    it('one of the two TILTED: step 8 judges as before (the side joint at that leg is skipped, would meet)', () => {
+      const doc0 = unlinkedTwoFaces();
+      const fl = named(doc0, 'Front left');
+      const doc = { ...doc0, boards: (doc0.boards as Board[]).map((b) => (b.id === fl.id
+        ? { ...b, mortises: mortisesOf(b).map((m, i) => (i === 0 ? { ...m, tiltAlong: 0.1 } : m)) } : b)) };
+      const lp = plan(doc, null, sideIds(doc));
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(lp.skipped.map((x) => `${x.a}/${x.b}`)).toEqual(['Rail 0/Front left']);
+      expect(lp.skipped[0]!.reason).toMatch(/would meet another mortise/);
+    });
+  });
+
+  describe('fu 940: Add apron then Loose tenon the joints on linked legs (a spare union mortise is RE-USED)', () => {
+    const MIRROR_BACK_LEFT = () => {
+      const d0 = linkedTableDocument(false);
+      const m = { ...d0, boards: d0.boards.map((b) => (b.name === 'Back left' ? { ...b, mirrored: true as const } : b)) };
+      return linkByRole(m, new Map(m.boards.map((b) => [b.id, 'leg'])));
+    };
+    const CASES = [...ARRANGEMENTS.map(([n, mk]) => [n, mk] as const), ['mixed mirrored (Back left)', MIRROR_BACK_LEFT] as const];
+    /** Add apron the front (Ruling: the user's order A), then plain rails at the other three. */
+    const orderA = (make: () => SloydDocument, domino: DominoSize | null) =>
+      withRails(addLooseApron(make(), 'Front left', 'Front right', domino ? { domino } : {}), PAIRS.slice(1));
+    /** Loose tenon the front first, then Add apron the other three (already worked before fu 940). */
+    const orderB = (make: () => SloydDocument, domino: DominoSize | null) => {
+      let d = applied(withRails(make(), [PAIRS[0]!]), domino).after;
+      for (const [a, b] of PAIRS.slice(1)) d = addLooseApron(d, a, b, domino ? { domino } : {});
+      return d;
+    };
+    /** The three plain rails and the four legs (the front apron is already joined: selecting it only adds its two skips). */
+    const railsAndLegs = (d: SloydDocument) => worldParts(d).filter((b) => b.name.startsWith('Rail') || LEGS.includes(b.name)).map((b) => b.id);
+    const storedSig = (d: SloydDocument) => worldParts(d).flatMap((b) => mortisesOf(b).map((m) => ({ part: b.id, m })));
+
+    for (const [name, make] of CASES) {
+      for (const domino of [null, '5x30'] as const) {
+        it(`${name}, ${domino ?? 'shop-made'}: order A joins 6 more (8 in all), fault-free; every stored mortise kept, id and numbers`, () => {
+          const doc = orderA(make, domino);
+          const before = storedSig(doc);
+          const { lp, after } = applied(doc, domino, railsAndLegs(doc));
+          expect(lp.skipped).toEqual([]);
+          expect(lp.joints).toBe(6);
+          expect('extra' in lp).toBe(false);
+          expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+          expect(faultFree(after)).toBe(true);
+          const now = worldParts(after);
+          for (const { part, m } of before) {
+            const kept = mortisesOf(now.find((b) => b.id === part)!).find((x) => x.id === m.id);
+            expect(kept && mortisesAgree(kept, m)).toBe(true);
+          }
+          // Order B already gave 8; measured 2026-12-04, the two orders cut the SAME leg mortises (world place, depth, size).
+          const b = orderB(make, domino);
+          expect(looseTenonJoints(flatDocument(b))).toHaveLength(8);
+          expect(legSig(after)).toEqual(legSig(b));
+        });
+      }
+    }
+
+    /** Turn 0 shop-made, order A: the back legs' spare (the union's copy of the front apron's mortise) on the back rail's contact. */
+    const spare = (d: SloydDocument) => {
+      const bl = named(d, 'Back left');
+      const flat = flatDocument(d);
+      const paired = new Set(looseTenonJoints(flat).flatMap((j) => j.pairs.flatMap((p) => [`${flat.boards[j.a]!.id}|${p.ma}`, `${flat.boards[j.b]!.id}|${p.mb}`])));
+      return mortisesOf(bl).find((m) => m.face === 'width' && m.from === 'max' && !paired.has(`${bl.id}|${m.id}`))!;
+    };
+    const backRailSkip = (lp: { skipped: { a: string; b: string; reason: string }[] }) => lp.skipped.filter((x) => x.a === 'Rail 0' || x.b === 'Rail 0');
+
+    it('a TYPED depth equal to the spare\'s re-uses it; a sixteenth deeper skips both back-rail joints, named', () => {
+      const doc = orderA(() => linkedTableDocument(true), null);
+      const c = mortiseClearance(doc.units);
+      const h = spare(doc).depth! - c;
+      const same = looseTenonPlan(doc, railsAndLegs(doc), { ...FIELDS(null), depth: h });
+      if (typeof same === 'string') throw new Error(same);
+      expect(backRailSkip(same)).toEqual([]);
+      const deeper = looseTenonPlan(doc, railsAndLegs(doc), { ...FIELDS(null), depth: h + 1 / 16 });
+      if (typeof deeper === 'string') throw new Error(deeper);
+      // Both of the back rail's joints (one per back leg): each leg's spare is not the typed depth.
+      expect(backRailSkip(deeper).map((x) => [x.b, x.reason])).toEqual([
+        ['Back left', 'Back left already has a different mortise there'], ['Back right', 'Back right already has a different mortise there']]);
+    });
+
+    it('on Auto, a spare DEEPER than Auto\'s depth is not re-used: the back rail is skipped, named', () => {
+      const doc0 = orderA(() => linkedTableDocument(true), null);
+      const id = spare(doc0).id;
+      const doc: SloydDocument = { ...doc0, shapes: doc0.shapes.map((s) => ({ ...s, mortises: s.mortises?.map((m) => (m.id === id ? { ...m, depth: 1.5 - 0.25 } : m)) })) };
+      const lp = plan(doc, null, railsAndLegs(doc));
+      if (typeof lp === 'string') throw new Error(lp);
+      // Back left's spare is deeper than Auto: not re-used. The deepened mortise is the Shape's, so on Back right it now reaches
+      // across from the outer face into the contact's spare: that joint meets it (named as a meet, honestly).
+      expect(backRailSkip(lp).map((x) => [x.b, x.reason])).toEqual([
+        ['Back left', 'Back left already has a different mortise there'],
+        ['Back right', "its mortise in Back right's width min edge would meet another mortise, slot, hole or tenon in Back right"]]);
+    });
+
+    it('ONE TO ONE: a typed Count of 2 against each leg\'s one spare re-uses nothing (never one re-used and one appended)', () => {
+      const doc = orderA(() => linkedTableDocument(true), null);
+      const lp = looseTenonPlan(doc, railsAndLegs(doc), { ...FIELDS(null), count: 2 });
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(backRailSkip(lp).map((x) => [x.b, x.reason])).toEqual([
+        ['Back left', 'Back left already has a different mortise there'], ['Back right', 'Back right already has a different mortise there']]);
+      const after = applyLooseTenons(doc, lp);
+      for (const n of ['Back left', 'Back right']) expect(mortisesOf(named(after, n)).filter((m) => m.face === 'width')).toHaveLength(2);
+    });
+
+    it('only the back rail and Back left selected: that joint re-uses Back left\'s spare; nothing else is joined or reported', () => {
+      const doc = orderA(() => linkedTableDocument(true), null);
+      const before = mortisesOf(named(doc, 'Back left')).length;
+      const { lp, after } = applied(doc, null, ['Rail 0', 'Back left'].map((n) => named(doc, n).id));
+      expect(lp.skipped).toEqual([]);
+      expect(lp.joints).toBe(1);
+      expect('extra' in lp).toBe(false);
+      expect(mortisesOf(named(after, 'Back left'))).toHaveLength(before);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(3);
+      expect(faultFree(after)).toBe(true);
+    });
+
+    it('a re-using Domino joint that meets a mortise in the RAIL is never staggered (it would leave the stored leg mortise): skipped, named honestly', () => {
+      // Final review I2: without the guard the rail-side Domino was staggered, the re-used leg entry moved off its stored mortise and
+      // step 10 threw.
+      const wide = { ...LOOSE_TABLE, width: 5 };
+      let d = addLooseApron(linkedTableDocument(true), 'Front left', 'Front right', { domino: '5x30', width: 5 });
+      const base = linkedTableDocument(false);
+      const p = apronPlan(base, pairNamed(base, 'Back left', 'Back right'), wide);
+      if (typeof p === 'string') throw new Error(p);
+      const rail: Board = { ...p.apron, name: 'Rail 0', mortises: [
+        { id: 'top', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 0.45, acrossFrom: 'min', inset: 0.375, long: 0.5, short: 0.25, depth: 2.2 }] };
+      d = insertItems(d, null, { boards: [rail] });
+      const lp = looseTenonPlan(d, ['Rail 0', 'Back left', 'Back right'].map((n) => named(d, n).id), FIELDS('5x30'));
+      if (typeof lp === 'string') throw new Error(lp);
+      const left = lp.skipped.find((x) => x.b === 'Back left');
+      expect(left?.reason).toBe('its Dominos would meet a mortise already in Rail 0, and they can\'t be offset there because they use Back left\'s existing mortise (try a shorter size, or move the other mortise)');
+      expect(() => applyLooseTenons(d, lp)).not.toThrow();
+    });
+
+    it('DOUBLED rows: Loose tenon the front with Rows 2, then the other three: each side re-uses BOTH spare rows (final review M3)', () => {
+      const thick = (doc: SloydDocument, pairs: readonly Pair[], from: number) => {
+        const base = linkedTableDocument(false);
+        return insertItems(doc, null, { boards: pairs.map(([a, b], i) => {
+          const p = apronPlan(base, pairNamed(base, a, b), { ...LOOSE_TABLE, thickness: 1.25 });
+          if (typeof p === 'string') throw new Error(p);
+          const x: Board = { ...p.apron, name: `Rail ${from + i}` };
+          delete (x as Partial<Board>).mortises;
+          return x;
+        }) });
+      };
+      const rows2 = { ...FIELDS('5x30'), rows: 2 as const };
+      const d0 = thick(linkedTableDocument(true), [PAIRS[0]!], 0);
+      const first = looseTenonPlan(d0, worldParts(d0).map((b) => b.id), rows2);
+      if (typeof first === 'string') throw new Error(first);
+      expect(first.doubled).toBe(2);
+      const d1 = thick(applyLooseTenons(d0, first), PAIRS.slice(1), 1);
+      const before = mortisesOf(named(d1, 'Back left')).length;
+      const ids = worldParts(d1).filter((b) => b.name !== 'Rail 0').map((b) => b.id);
+      const lp = looseTenonPlan(d1, ids, rows2);
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(lp.skipped).toEqual([]);
+      expect(lp.joints).toBe(6);
+      const after = applyLooseTenons(d1, lp);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+      expect(faultFree(after)).toBe(true);
+      // The back rail's two rows on each back leg are the spare rows re-used: the back legs gained only the side rails' rows.
+      expect(mortisesOf(named(after, 'Back left')).length - before).toBe(mortisesOf(named(after, 'Front left')).length - mortisesOf(named(d1, 'Front left')).length);
+    });
+
+    it('unchanged: UNLINKED legs with a spare mortise on the contact still skip `already joined`', () => {
+      const d = addLooseApron(linkedTableDocument(true), 'Front left', 'Front right');
+      const un: SloydDocument = { ...d, shapes: [], boards: worldParts(d).map((b) => { const x = { ...b } as Partial<Board>; delete x.shape; return x as Board; }) };
+      const lp = plan(withRails(un, PAIRS.slice(1)), null);
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(backRailSkip(lp).map((x) => x.reason)).toEqual(["Back left's width max edge is already joined", "Back right's width min edge is already joined"]);
+    });
+
+    it('unchanged: Loose tenon again (noUnion) on order A refuses as today', () => {
+      const doc = orderA(() => linkedTableDocument(true), null);
+      const r = looseAgainPlan(doc, worldParts(doc).map((b) => b.id), FIELDS(null));
+      expect(typeof r === 'string' ? r : { joints: r.joints, skipped: r.skipped }).toMatchInlineSnapshot(`"Front left, Front right, Back left, Back right are linked, but their joints would give them different mortises — unlink them first."`);
+    });
   });
 
   it('unchanged: a definition placed twice still refuses as today', () => {

@@ -21,7 +21,7 @@ import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
-import { MORTISE_FIELDS, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesAgree, mortisesOf, sameMortiseBox, withMortises } from './mortises';
 import { claimedMortises, dominoOf, looseOldMortises, looseTenonJoints, looseTenonOf } from './looseTenons';
 import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sectionOf, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
@@ -507,19 +507,6 @@ function planAt(doc: SloydDocument, world: readonly Board[], legs: readonly [Boa
  * apron joined at one end reads as a plain part). The plan's `legs` carry each leg storage target's FULL new mortise list, so the
  * store's own pre-edit checks and write run unchanged; `newTypes` carries a new Domino type.
  */
-/** Two mortises of part `b` the SAME BOX (fu 931, final review I1): `mortisesAgree` once each is written from its `'min'` side along
- *  and across (a mirror flips a flag and writes `extent − station`; the box is the same), so a mirrored link-mate's mortise reuses. */
-function sameBox(b: Board, x: Mortise, y: Mortise): boolean {
-  const canon = (m: Mortise): Mortise => {
-    const across = DIMS.find((d) => d !== m.face && d !== m.along)!;
-    return {
-      ...m,
-      ...(m.alongFrom === 'max' ? { alongFrom: 'min' as const, station: b[m.along] - m.station } : {}),
-      ...(m.acrossFrom === 'max' ? { acrossFrom: 'min' as const, inset: b[across] - m.inset } : {}),
-    };
-  };
-  return mortisesAgree(canon(x), canon(y));
-}
 
 function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOptions): ApronPlan | string {
   if (![o.top, o.width, o.thickness].every((v) => Number.isFinite(v) && v > 0)) return APRON_SIZE_POSITIVE;
@@ -621,7 +608,7 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     for (const l of legs) {
       const planned = mortisesOf(done.find((b) => b.id === l.id)!).filter((m) => !trialLegIds.get(l.id)!.has(m.id));
       const cur = worldParts(real).find((b) => b.id === l.id)!;
-      const add = planned.filter((m) => !mortisesOf(cur).some((x) => sameBox(cur, x, m)));
+      const add = planned.filter((m) => !mortisesOf(cur).some((x) => sameMortiseBox(cur, x, m)));
       if (add.length === 0) continue;
       written.add(holesKey(doc, l));
       real = mapWorld(real, (ws) => ws.map((b) => (b.id === l.id ? withMortises(b, [...mortisesOf(b), ...add]) : b)));
@@ -682,8 +669,9 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   const first = attempt(null);
   if ('apron' in first) return first;
   // Unlinked legs are byte for byte as fu 674: the planner's refusal stands. On linked legs (Ruling T1-a of fu 931) a planner skip
-  // at Auto is searched too: the union's other mortises can leave a joint meeting TWO existing ones, which only a shallower depth
-  // clears; with nothing clearing, the Auto refusal stands.
+  // at Auto is searched too: the union's other mortises can leave a joint the planner cannot clear at Auto (since fu 940 the planner
+  // itself clears SEVERAL existing mortises, which used to need this search: a side apron now plans at Auto, the user's ruling on
+  // the fu 940 final review I1); with nothing clearing, the Auto refusal stands.
   if ('refusal' in first && !linked) return first.refusal;
   // Fu 931 §4 step 3: on linked legs a union that faults is searched SHALLOWER, over the planner's typed half-depth only, from the
   // Auto one down by grid steps to `3/8"` (9 mm); a Domino is never shortened (C12).
@@ -1860,17 +1848,6 @@ function sharedPlansAgree(a: Shape, b: Shape): boolean {
     && a.holes.length === b.holes.length && a.holes.every((r, i) => r === b.holes[i] || rowsAgree(r, b.holes[i]!));
 }
 
-/** Whether two mortises agree: every flag exactly, every number to 1e-9 (`MORTISE_FIELDS`; an absent tilt or twist reads 0,
- *  as `mortiseFor` omits a zero). Never exact equality: independently computed mortises differ by ulps (Task 8 review). */
-function mortisesAgree(a: Omit<Mortise, 'id'>, b: Omit<Mortise, 'id'>): boolean {
-  return (Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[]).every((k) => {
-    const x = a[k];
-    const y = b[k];
-    if (typeof x === 'string' || typeof y === 'string') return x === y;
-    if (typeof x === 'boolean' || typeof y === 'boolean') return x === y;
-    return Math.abs((x ?? 0) - (y ?? 0)) <= EPS;
-  });
-}
 
 /**
  * Fit the apron again (spec §6.3, §6.4; apron tenons spec §4.3): the CLOSURE of the world apron `apronId` (which must be an
