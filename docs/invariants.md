@@ -4322,8 +4322,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       a Domino never shortened) and step 8 judge the target's whole union as one part's planned entries; a skip names the entry's OWN
       part. Step 9 writes the deduped union to EVERY world user (planned or not, raised into its own flags), so `oneTargetPerGroup`
       sees one list and the link post-condition holds; a definition-copy group is judged as before. A union mortise on a user with no
-      joint there pairs nothing (an empty mortise, as Add apron leaves on turn-0 legs). Loose tenon again passes `noUnion` (today's
-      step 9: it strips old mortises by contact only, so a union mortise would survive its re-plan; fu 941). Add apron is unchanged
+      joint there pairs nothing (an empty mortise, as Add apron leaves on turn-0 legs). **Loose tenon AGAIN plans the union too** (fu 941,
+      spec `2026-12-04-sloyd-loose-again-linked-design.md`; `noUnion` removed): its strip covers EVERY world user of a Shape any dropped
+      part uses (`writeBackParts` regroups users by their lists, so a partial strip SPLITS the link), and a mortise id names one STORED
+      mortise across its storage group (`storageGroupOf`: a Shape, or every placement of one stored part), which two joints may share.
+      In its fixed point: (1) the CLOSURE: a joint whose old mortise IS a kept joint's stored mortise is kept too
+      (`looseAgainSharesKept`); (2) the OUTCOME: after a pass that skips nothing, every GUARDED mortise (each half of a recognised loose
+      pair not being re-planned, each mortise a cut tenon claims) must keep an EXACT twin (every field but `id`, numbers to 1e-9) on its
+      own world part, else every joint sharing it is kept (`looseAgainSharesJoint`, `looseAgainSharesTenon`) and the pass re-runs (a
+      broken guard no joint shares THROWS); (3) the link post-condition on the ORIGINAL document; (4) `extra` only for pairs not
+      recognised before Again (the planner judges the stripped trial). Auto's exact rebuild keeps nothing. Add apron is unchanged
       (its trial `plainOf`s its legs). Pinned: turn-0, 180-turned, quarter-turned and mixed-mirrored linked tables, shop-made and
       5x30, 8 joints in any selection order; Dominos equal four Add aprons'. A union mortise that lands on an UNSELECTED part's unpaired
       mortise completes a joint nobody planned: it is kept and REPORTED (fu 942 M3, the user's option A): `LoosePlan.extra` names
@@ -4332,7 +4340,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       linked parts: A – B, …` (absent: no key), each pair a SELECTED part first, then an unlinked one, else the recogniser's order
       (copy review fu 943).
       **A SPARE union mortise is RE-USED** (fu 940, spec `2026-12-04-sloyd-loose-mix-linked-design.md`, the user's option A with the
-      depth taken from the existing mortise): on a side whose world part is a Shape user (not `noUnion`), the candidates are
+      depth taken from the existing mortise): on a side whose world part is a Shape user, the candidates are
       `looseOldMortises`' at the contact less every mortise PAIRED ON THAT WORLD PART (by world id + mortise id: a Shape mortise paired on
       one user is spare on another); `faceBlocked` (never widened) judges the side WITHOUT them. After the face rule, before step 7, the
       side's planned entries must match its candidates ONE TO ONE, each by `sameMortiseBox` with depth set aside and then a Domino's or

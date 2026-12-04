@@ -673,12 +673,15 @@ src/
 │   ├── dominos.ts        THE Domino catalogue (fu 899, schema 45; DF 700 rows fu 916, schema 46; inv 71; NO → units edge: it prints nothing, and divides by a literal 25.4 as `holes.ts`' `mm` does): DOMINOS (the fourteen sizes, DF 500 then DF 700, in mm, thickness × width × length, each with its `machine`, private), dominoMachine (the Tenon select's group), DOMINO_SIZES (the loader's gate, DERIVED from DOMINOS' keys in table order, so a new size cannot miss it), dominoDims (inches); `looseTenons.ts` dominoOf is THE decision which pairs are Dominos; dominos.test, dominoLoad.test
 │   ├── looseAgain.ts     Loose tenon the joints again + Remove loose tenons (fu 901, inv 71; its own module so looseTenons.ts stays a leaf), numbers
 │   │                     only: looseAgainPlan (biscuits' fixed point over looseTenonPlan's only/thicknessFor; refusals before planning:
-│   │                     nothing, one mortise in two joints, shared storage), removeLoosePlan / applyRemoveLoose (recognised pairs touching the
+│   │                     nothing, one mortise in two joints, shared storage; fu 941: the union over linked parts, every user of a touched
+│   │                     Shape stripped (withoutMortises), the CLOSURE over kept joints' stored mortises, the OUTCOME guard (outside loose
+│   │                     halves and cut-tenon claims keep an exact twin, sameMortise), linkSplit on the original, extra vs the pairs before),
+│   │                     removeLoosePlan / applyRemoveLoose (recognised pairs touching the
 │   │                     selection + contact candidates; no refusing finder), looseJointsInSelection (the panel's visibility count); looseAgain tests
 │   ├── looseTenonPlan.ts Loose tenon the joints (loose tenons §7, inv 71; its OWN module, LT-R3, Ruling 6, so looseTenons.ts stays a leaf; the
 │   │                     corner rule's Domino STAGGER, fu 932 M3: staggerOf / dominoSkip in step 7, LooseOpts.noStagger; fu 938: steps 7–9 by
 │   │                     STORAGE TARGET, a Shape's users one target on a representative — targetOf / targetBoard / mOn / uniq — the union
-│   │                     written to every user; LooseOpts.noUnion, Again's), numbers
+│   │                     written to every user, Again's too since fu 941), numbers
 │   │                     only (its sentences looseTenonText.ts'): LooseFields (null = Auto), LOOSE_COUNT_MAX (24, read by the panel), looseTenonPlan (THE
 │   │                     planner, pure: LOOSE_COUNT / LOOSE_NO_JOINT; biscuits.ts buttJoints unchanged, its lean refusal re-said as looseLeaning and any
 │   │                     other refusal THROWN (fu 908); per joint already loose-tenoned (before faceBlocked, imported from biscuits.ts), faceBlocked, too
@@ -756,7 +759,7 @@ src/
 │   │                     (a written world part's Shape users or storageKey copies not selected, by flatDocument names: C9); biscuits.restrict.test.ts
 │   │                     BISCUIT AGAIN (fu 836/852, Task 2): biscuitAgainPlan / buttAgainPlan (pure; the finder, the BISCUITED joints (a biscuit miter
 │   │                     slot at either end; faceSlotsInContact on either side), BISCUIT_AGAIN_NOTHING, the C9 refusal (biscuitAgainLinked), the trial
-│   │                     without the old slots (withoutSlots: the ONE writers per STORAGE GROUP, writePlanned), the planner restricted to them, sizeFor
+│   │                     without the old slots (withoutSlots: the ONE writers per STORAGE GROUP, writePlanned; storageGroupOf the ONE group key, fu 941), the planner restricted to them, sizeFor
 │   │                     ONLY on Auto (each joint's kept size, the LARGEST of its old slots, C1); butt: the FIXED POINT (a skipped joint's old slots
 │   │                     put back, re-planned until nothing more skips; BISCUIT_AGAIN_KEPT on each kept joint's reason); parts are full boards relative
 │   │                     to the ORIGINAL (asserted), so applyBiscuits / applyButtBiscuits write removal and plan in one document); biscuits.again.test.ts

@@ -89,3 +89,19 @@ inv 71 (full and condensed: "Again keeps today's refusal (`noUnion`)" becomes th
 
 Remove loose tenons over linked parts (works); Again stripping orphans (mortises no joint and no contact uses stay, as unlinked);
 fu 942 I2 (typed double rows).
+
+## Amended (build), Claude's calls under "use your best judgement"
+
+- **B-1. The strip covers every user of a touched Shape.** Measured: Again stripped and wrote only the parts at its joints'
+  contacts, so a Shape user outside them kept the old list and `writeBackParts` regrouped the users: the link SPLIT, silently
+  (turn 0, legs + Rail 0, typed: 1 Shape became 2). Spike 2's "nothing broken on turn 0" was an artefact of that split.
+- **B-2. The closure.** A joint whose old mortise IS a kept joint's stored mortise (same storage group and id) is kept too, before
+  planning (`looseAgainSharesKept`): dropping it changes the kept joint whatever the re-plan builds (the mixed-ends and mixed-material
+  linked rails: the bottom joint keeps with the top).
+- **B-3. The link post-condition** (`linkSplit` on the ORIGINAL document, `looseLinkSplit`) is kept as a guard; unreachable with B-1
+  (mutation-checked: with B-1 off it refuses instead of splitting).
+- **B-4. Measured outcome on the symmetric test tables:** a typed partial Again over legs + ONE rail keeps both its joints (every
+  leg mortise serves a twin joint); over legs + both twin rails (0 and 1) it re-plans 4 on turn 0 and 180-turned, keeps 4 on the
+  quarter-turned table (whose mortises serve the side rails too). On Auto nothing is kept.
+- **B-5.** The definition-placed-twice test is not written: Loose tenon the joints refuses that table first, and C9 refuses a partial
+  Again over copies; `storageGroupOf` covers copies by construction.

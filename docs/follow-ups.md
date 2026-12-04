@@ -12358,6 +12358,15 @@ re-use off). Not merged.
 mortises by contact only (`stripPerGroup`), and a Shape's union mortise on a face with no joint would survive its re-plan. Stripping a
 Shape's whole union (or the orphans) would let Again take the union. Note (final review M8): Again therefore refuses on ANY result of
 Loose tenon the joints over linked legs. **Status:** open (ask first).
+**Status:** BUILT 2026-12-04 on branch `loose-again-linked` (the user picked it, approach A "keep and name", then "use your best
+judgement"; spec `2026-12-04-sloyd-loose-again-linked-design.md`, plan beside it; no schema). Measured: the stated worry did not
+occur (`stripPerGroup` strips a Shape's ids from every user); the real hazards were (a) one STORED mortise serving two joints, so a
+partial or typed Again silently broke or changed another joint (quarter-turned, legs + Rail 0, typed: 8 joints became 6; a picked
+material: still 8, two mortises silently re-marked), and (b) a partial strip SPLITTING the link (turn 0, typed: 1 Shape became 2).
+Again now plans the union, strips every user of a touched Shape, keeps a joint sharing a kept joint's stored mortise (closure) or
+whose re-plan would leave a guarded mortise (an outside loose half, a cut tenon's) without an exact twin, checks the link on the
+original, and judges `extra` against the pairs before (closing fu 942's record-only "unread `extra`"). `noUnion` removed. Copy
+review fu 945. Not merged.
 
 **942. Loose tenon the joints over linked legs: the final review's residue (fu 938).** (I2) Rows TYPED 2: a linked table joins fewer than
 the same table unlinked (2 vs 4 on 1-1/2" × 8" rails), four faces of double rows per leg in one union; (M3) an unselected mate's union
@@ -12395,3 +12404,10 @@ review; ask first).
 **Status:** DONE 2026-12-04 (the user's picks): `Back left already has a different mortise there through its link — match its size and
 depth, or unlink Back left`; `its Dominos would meet a mortise already in Rail 0 and can't be offset, since they use Back left's
 existing mortise (try a shorter size, or move the other mortise)` (and the joint form). Pinned. DEPLOYED 2026-12-04 as `index-D24KhB-k.js` (`8746c3a1`).
+
+**945. Copy review: Loose tenon again's kept-joint reasons (fu 941).** Drafts (each followed by ` — its old loose tenons are kept`):
+`its mortise in Back left also serves Back left – Rail 1 through the shared part; select that joint too, or make the part unique`
+(`looseAgainSharesJoint`); `its mortise in Bottom rail also serves Top rail – Left stile, which is kept` (`looseAgainSharesKept`; it
+reads oddly beside the kept tail); `its mortise in Right stile also holds Rail's tenon through the shared part`
+(`looseAgainSharesTenon`). Also Again's note now carries `, and N more through linked parts: …` when the union completes a joint
+that did not exist before. **Status:** open (copy review; ask first).
