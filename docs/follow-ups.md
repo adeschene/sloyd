@@ -12349,6 +12349,7 @@ reported as `1 more through the linked legs`, where the note used to read `Loose
 two parts' storage is a planned joint's is a copy, never extra; mutation: dropping the clause fails the new test); M2 (CLAUDE.md's
 condensed inv 71 lacked the report) fixed; record-only: M3, `looseAgainPlan` carries an unread `extra` key on its plan (Again refuses
 the copy case today). Not merged.
+**Status:** M3 MERGED `1632a444` and DEPLOYED 2026-12-04 as `index-DcoO15L9.js` (no schema; rollback to `9c3f6699` free). I2 still open (ask first); the rest record-only.
 
 **943. Copy review: the extra-joints tail (fu 942 M3).** Draft: `Loose-tenoned 2 joints, and 2 more through the linked legs: Back left –
 Back rail, Back right – Back rail.` ("linked legs" even when the linked parts are not legs; the pair order is the recogniser's, part
