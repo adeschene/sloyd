@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `56916e03` (master, merge of `loose-again-linked`: Loose tenon again over linked parts, fu 941 + copy review 945), bundle `index-BIZ_MasI.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-04; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `8746c3a1`, `index-D24KhB-k.js`); nothing stored differs, but each older build loses later loose-tenon and apron behaviour, build by build (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** nothing undeployed. Owed to the user, by eye: loose aprons (fu 674 row 7), loose aprons on linked legs (fu 931 row 5), round-ended mortises (fu 898) and round-edged cut tenons (fu 926), screen and print; staggered Domino corners (fu 932 M3 row 3) and on linked legs (fu 936 row 3); Loose tenon the joints over linked legs (fu 938 row 3). Ask first: jest-dom 8 (fu 890) from 2026-12-03; Generate and joinery authoring loose tenons (905); the shoulder-centre snap (929 M2); loose aprons in an assembly placed twice (931); typed double rows on linked legs (942 I2). Record-only: 927, 929, 932, 934, 937, 939, 941, 942.
+- **NEXT:** nothing undeployed. Owed to the user, by eye: loose aprons (fu 674 row 7), loose aprons on linked legs (fu 931 row 5), round-ended mortises (fu 898) and round-edged cut tenons (fu 926), screen and print; staggered Domino corners (fu 932 M3 row 3) and on linked legs (fu 936 row 3); Loose tenon the joints over linked legs (fu 938 row 3). Ask first: Generate and joinery authoring loose tenons (905); the shoulder-centre snap (929 M2); loose aprons in an assembly placed twice (931); typed double rows on linked legs (942 I2). Record-only: 927, 929, 932, 934, 937, 939, 941, 942.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -514,7 +514,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17164 tests (2 todo) across 548 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17165 tests (2 todo) across 548 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -528,6 +528,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 When an entry's status changes, change it here too; read an entry whole.
 
 - **Indexes in `docs/follow-ups.md`:** "Feature-sized set (moved from CLAUDE.md)" (every round's residue; ask first where marked); "Owed to the user (index)" (by eye, a real print, paid runs; cosmetic 33); "Open, per round (index)" (ask-first and by-eye marks).
+- **Dependencies:** `cross-spawn` 7.1.2 (fu 946) from 2026-12-13 (D18).
 - **Open by decision:** ask first: 349, 389, 413, 417, 429, 433; do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
 - **Read before touching:** 26a before the viewport (software GL hides shader behaviour); invs 38, 41 and fu 180–206
   before `generate/joints/`; 322 before any `DESIGN_SCHEMA` change (one live compile); 76 (hatch vs cross-hatch: the
