@@ -7,8 +7,8 @@ import {
   autoStopNeed, boxEnd, cutStops, linkSplit, oneTargetPerGroup, outsideDefinition, runBox, symmetricRound, writePlanned,
   type FoundCorner, type Side,
 } from './splines';
-import { isThrough, mirrorMortise, mortiseAcrossPlace, mortiseClearance, mortiseFaults, mortiseFrame, mortisePieceCorners, mortisesOf, withMortises } from './mortises';
-import { looseTenonJoints } from './looseTenons';
+import { isThrough, mirrorMortise, mortiseAcrossPlace, mortiseClearance, mortiseFaults, mortiseFrame, mortisePieceCorners, mortisesOf, sameMortiseBox, withMortises } from './mortises';
+import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
 import { addedMiterSlotFaults } from './miterSlotFaults';
 import { addedMiterKeyFaults } from './miterKeyFaults';
 import { addedBiscuitSlotFaults } from './biscuitSlotFaults';
@@ -28,7 +28,7 @@ import { dot } from './vec';
 import { EPS } from './tolerance';
 import { rowConsts, rowDistance, twoRowNeed, webBound, type RowsField } from './biscuitRows';
 import {
-  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
+  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseDifferentMortise, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
   dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet, dominoNoRoomPastStored, dominoLinkedMeetStored,
 } from './looseTenonText';
@@ -147,8 +147,10 @@ const worldCentre = (b: Board, m: Mortise): V3 => {
 
 /** One planned mortise: its joint (index into `taken`), its side (0 = A, 1 = B), its pair index `k`, the face side, its centre
  *  on the face, its UNSHORTENED half-depth `h0` and its current `h` (the corner rule's), and its id (minted once); `domino` its
- *  bought size (fu 899), absent for shop-made; `material` its picked tenon material (fu 900), absent for `Same as the part`. */
-interface Entry { joint: number; w: 0 | 1; k: number; row: 0 | 1; s: FaceSide; x: number; x0: number; y: number; h0: number; h: number; id: string; long: number; short: number; domino?: DominoSize; ends?: 'round'; material?: string }
+ *  bought size (fu 899), absent for shop-made; `material` its picked tenon material (fu 900), absent for `Same as the part`;
+ *  `reuse` (fu 940) the id of the STORED spare mortise it re-uses (then `id` is that id and `h0` its depth less the clearance): a
+ *  stored mortise, never appended, shortened or staggered. */
+interface Entry { joint: number; w: 0 | 1; k: number; row: 0 | 1; s: FaceSide; x: number; x0: number; y: number; h0: number; h: number; id: string; long: number; short: number; domino?: DominoSize; ends?: 'round'; material?: string; reuse?: string }
 
 /** An entry's world mortise at its current half-depth; a Domino entry's carries its mark and a picked entry its material (in
  *  `Mortise`'s declared order, the material last); a shop-made, unpicked one has NEITHER key (never `undefined`). */
@@ -285,10 +287,22 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   /** The taken joints planned with two rows on Auto (C10). */
   const autoDoubled = new Set<number>();
   const skipJoint = (j: ButtJoint, reason: string) => { skipped.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason }); skippedIds.push([j.a, j.b]); };
+  // Fu 940 (spec `2026-12-04-sloyd-loose-mix-linked-design.md`): a side on a union Shape user may carry SPARE mortises at its contact
+  // (the union's copy of a mate's joint): `looseOldMortises`' candidates there, less every one PAIRED ON THAT WORLD PART (a Shape
+  // mortise paired on one user is still spare on another). `faceBlocked` (never widened) judges the side without them; the match is
+  // decided after the face rule (below).
+  const claimed = claimedMortises(flat);
+  const paired = new Set(storedPairs.flatMap((lj) => lj.pairs.flatMap((p) => [`${flat.boards[lj.a]!.id}\u0000${p.ma}`, `${flat.boards[lj.b]!.id}\u0000${p.mb}`])));
+  const candsOf = new Map<number, [Mortise[], Mortise[]]>();
   for (const j of joints) {
     const [A, B] = j.sides;
     if (already.has(pairKey(j.a, j.b))) { skipJoint(j, looseAlreadyJoined); continue; }
-    const blocked = faceBlocked(A, r.wall, doc.bandTypes) ?? faceBlocked(B, r.wall, doc.bandTypes);
+    const spares = j.sides.some((s) => !opts?.noUnion && s.b.shape !== undefined) ? looseOldMortises(j, claimed) : null;
+    const cands = j.sides.map((s, w) => (spares && !opts?.noUnion && s.b.shape !== undefined
+      ? spares[w]!.filter((m) => !paired.has(`${s.b.id}\u0000${m.id}`)) : [])) as [Mortise[], Mortise[]];
+    const without = (s: FaceSide, ms: readonly Mortise[]): FaceSide => (ms.length === 0 ? s
+      : { ...s, b: withMortises(s.b, mortisesOf(s.b).filter((m) => !ms.some((x) => x.id === m.id))) });
+    const blocked = faceBlocked(without(A, cands[0]), r.wall, doc.bandTypes) ?? faceBlocked(without(B, cands[1]), r.wall, doc.bandTypes);
     if (blocked) { skipJoint(j, blocked); continue; }
     // The joint's Domino size, or null (shop-made): `dominoFor`'s answer unless it is `undefined`, then the field's.
     const asked = opts?.dominoFor?.(j);
@@ -381,6 +395,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const { T, centres, hs, stops, usable, N, W } = lay;
     // 6. Starts from the usable run's start, rounded in A's STORED frame (a mirrored A along the run reads it from the other end).
     const joint = taken.push(j) - 1;
+    if (cands[0].length > 0 || cands[1].length > 0) candsOf.set(joint, cands);
     if (typed === null && centres.length === 2) autoDoubled.add(joint);
     const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;
     const exact = Array.from({ length: N }, (_, i) => (usable * (2 * i + 1)) / (2 * N) - W / 2);
@@ -437,7 +452,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     for (const e of es) if (!out.some((x) => twins(mOn(b, x), mOn(b, e)))) out.push(e);
     return out;
   };
-  const withNew = (b: Board, es: readonly Entry[]) => withMortises(b, [...mortisesOf(b), ...uniq(b, es).map((e) => mOn(b, e))]);
+  // A re-used entry (fu 940) IS a stored mortise: never appended.
+  const withNew = (b: Board, es: readonly Entry[]) => withMortises(b, [...mortisesOf(b), ...uniq(b, es.filter((e) => !e.reuse)).map((e) => mOn(b, e))]);
   const meets = (b: Board, e: Entry) => mortiseFaults(b, mOn(b, e), doc.bandTypes).includes('meets');
 
   // The parts no stagger is tried on (the spec's linked-legs ruling): any world part whose storage another world part shares (a
@@ -527,7 +543,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     if (shopMade) return { later, earlier, part, shopMade, ...o };
     // A shared part is never staggered, and says so (fu 936: tested BEFORE "already shifted", so a face-offset joint that still meets
     // something there reads `dominoLinkedMeet`).
-    if (unstaggered(b)) return { later, earlier, part, shopMade, linked: true, ...o };
+    if (unstaggered(b) || entries.some((e) => e.joint === later && e.reuse)) return { later, earlier, part, shopMade, linked: true, ...o };
     if (shift.has(later) || fixedShift.has(later)) return { later, earlier, part, shopMade, ...o };
     const s = staggerOf(later, b);
     if (s === null || Math.abs(s) <= 1e-9) return { later, earlier, part, shopMade, noRoom: true, ...o };
@@ -557,6 +573,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       const b = targetBoard(id);
       const olds = mortisesOf(b);
       for (const e of es) {
+        if (e.reuse) continue; // a re-used entry IS a stored mortise (fu 940): never shortened or staggered
         // Clause (b) of the Domino corner stagger (fu 932 M3): a planned DOMINO that meets the part's STORED mortises (and nothing
         // else: not without them) is staggered past them, as a later joint is past an earlier one; the stored ones never move. A
         // tilted, through or depthless one among those it meets leaves it to step 8, as before.
@@ -594,7 +611,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       for (let i = 0; i < es.length; i += 1) {
         for (let k = i + 1; k < es.length; k += 1) {
           const [p, q] = [es[i]!, es[k]!];
-          if (p.joint === q.joint) continue;
+          if (p.joint === q.joint || p.reuse || q.reuse) continue; // a re-used one is stored: the pass above cleared against it
           // A corner: the two meet each other, and neither meets anything on the part alone (any other meet is step 8's).
           if (!meets(withNew(b, [p, q]), p) || meets(withNew(b, [p]), p) || meets(withNew(b, [q]), q)) continue;
           const [later, earlier] = p.joint > q.joint ? [p.joint, q.joint] : [q.joint, p.joint];
@@ -645,7 +662,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const sideKey = (e: Entry) => `${e.joint}|${e.w}`;
     const doubledJoints = new Set(entries.filter((e) => e.row === 1).map((e) => e.joint));
     for (const [e, h] of short) if (doubledJoints.has(e.joint)) least.set(sideKey(e), Math.min(least.get(sideKey(e)) ?? Infinity, h));
-    for (const e of entries) { const h = least.get(sideKey(e)); if (h !== undefined && live.has(e.joint)) e.h = Math.min(e.h, h); }
+    for (const e of entries) { const h = least.get(sideKey(e)); if (h !== undefined && live.has(e.joint) && !e.reuse) e.h = Math.min(e.h, h); }
     for (const [p, q] of pairs) {
       const later = Math.max(p.joint, q.joint);
       const earlier = Math.min(p.joint, q.joint);
@@ -666,6 +683,29 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const s0 = run ? run.prefer * ceilGrid(e.long + TOUCH) : NaN;
     if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) continue;
     fixedShift.set(e.joint, s0);
+  }
+
+  // Fu 940: the MATCH, once, before step 7, at the face rule's place: a side with spare mortises re-uses them when every one of its
+  // planned entries is one of them, one to one (`sameMortiseBox`, depth set aside; then a Domino's or a typed depth EXACTLY, an Auto
+  // one at most `h0`: the stored depth is adopted). A re-used entry takes the stored id and depth. Anything else skips the joint.
+  for (const [joint, cands] of candsOf) {
+    for (const w of [0, 1] as const) {
+      if (!live.has(joint) || cands[w].length === 0) continue;
+      const es = entries.filter((e) => e.joint === joint && e.w === w);
+      const picks = new Map<Entry, Mortise>();
+      for (const e of es) {
+        e.x = e.x0 + (fixedShift.get(joint) ?? 0) * e.s.dir;
+        const pm = mortiseOf(doc, e, c);
+        const exact = e.domino !== undefined || f.depth !== null;
+        const m = cands[w].find((x) => ![...picks.values()].includes(x) && x.depth !== undefined
+          && (exact ? Math.abs(x.depth - c - e.h0) <= EPS : x.depth - c <= e.h0 + EPS)
+          && sameMortiseBox(e.s.b, { ...pm, depth: x.depth }, x));
+        if (!m) break;
+        picks.set(e, m);
+      }
+      if (picks.size !== es.length || picks.size !== cands[w].length) { skipTaken(joint, looseDifferentMortise(taken[joint]!.sides[w].b.name)); continue; }
+      for (const [e, m] of picks) { e.reuse = m.id; e.id = m.id; e.h0 = m.depth! - c; e.h = e.h0; }
+    }
   }
 
   // Steps 7 and 8, until settled: a skip re-runs the corner rule from the unshortened depths (a corner whose partner went keeps
@@ -738,7 +778,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   // post-condition holds.
   const fresh = new Map([...kept].flatMap(([key, es]) => {
     const b = targetBoard(key);
-    const keyed = uniq(b, es).map((e) => {
+    const keyed = uniq(b, es.filter((e) => !e.reuse)).map((e) => {
       const m = mOn(b, e);
       return { e, m, at: mortiseAcrossPlace(b, storedMortiseForm(doc, b, [m])[0]!) };
     });

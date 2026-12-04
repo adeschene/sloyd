@@ -64,6 +64,9 @@ export const looseTooShort = (run: number, need: number, units: Units) =>
 export const looseTooShortFor = (n: number) => `too short for ${n} loose ${n === 1 ? 'tenon' : 'tenons'}`;
 /** A recognised loose pair already at the contact (fu 906 D, as `buttAlreadyBiscuited`). */
 export const looseAlreadyJoined = 'already loose-tenoned (remove the mortises there first)';
+/** Fu 940: a side on a linked part carries a spare mortise at the contact (the link's copy of a mate's joint) that the planned one is
+ *  not (another place or size, or deeper than Auto's, or not a typed depth). Draft; a copy review is owed (fu 944). */
+export const looseDifferentMortise = (part: string) => `${part} already has a different mortise there`;
 /** Two joints' mortises in one part that would meet and that the corner rule cannot clear (spec §7.2 Corners): `other` is the
  *  EARLIER joint, `A – B`. */
 export const looseWouldMeet = (other: string) => `would meet the ${other} joint's mortise`;
