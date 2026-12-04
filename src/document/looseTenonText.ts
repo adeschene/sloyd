@@ -114,6 +114,12 @@ export const dominoNoRoomPastStored = (part: string) =>
 /** The same inside a part whose mortises are shared (no stagger tried). Copy review fu 935, as `dominoLinkedMeet`. */
 export const dominoLinkedMeetStored = (part: string) =>
   `its Dominos would meet a mortise already in ${part}, and they can't be offset there because ${part} shares its mortises with other parts (unlink it or make it unique first, or try a shorter size)`;
+/** Fu 940 (final review I2): a Domino joint that RE-USES `leg`'s stored mortise would meet the `other` joint's mortises (or, `Stored`,
+ *  a mortise already) inside `part`; it is never offset, since that would move it off the stored mortise. Draft; copy review fu 944. */
+export const dominoReusedMeet = (other: string, part: string, leg: string) =>
+  `its Dominos would meet the ${other} joint's mortises inside ${part}, and they can't be offset there because they use ${leg}'s existing mortise (try a shorter size, or move the other mortise)`;
+export const dominoReusedMeetStored = (part: string, leg: string) =>
+  `its Dominos would meet a mortise already in ${part}, and they can't be offset there because they use ${leg}'s existing mortise (try a shorter size, or move the other mortise)`;
 /** A SHOP-MADE joint whose mortises would meet the EARLIER joint's Dominos inside one part (C12, DA-R3: the later joint is skipped,
  *  never the Domino shortened); it has no Dominos of its own, so `dominoWouldMeet`'s "its Dominos … pick a shorter size" would be
  *  wrong. `other` is the earlier joint, `A – B`. Kept by the copy review (fu 915 A). */

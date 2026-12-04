@@ -28,7 +28,7 @@ import { dot } from './vec';
 import { EPS } from './tolerance';
 import { rowConsts, rowDistance, twoRowNeed, webBound, type RowsField } from './biscuitRows';
 import {
-  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseDifferentMortise, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
+  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseDifferentMortise, dominoReusedMeet, dominoReusedMeetStored, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
   dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet, dominoNoRoomPastStored, dominoLinkedMeetStored,
 } from './looseTenonText';
@@ -543,7 +543,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     if (shopMade) return { later, earlier, part, shopMade, ...o };
     // A shared part is never staggered, and says so (fu 936: tested BEFORE "already shifted", so a face-offset joint that still meets
     // something there reads `dominoLinkedMeet`).
-    if (unstaggered(b) || entries.some((e) => e.joint === later && e.reuse)) return { later, earlier, part, shopMade, linked: true, ...o };
+    if (unstaggered(b)) return { later, earlier, part, shopMade, linked: true, ...o };
+    // Fu 940 (final review I2): a joint RE-USING a stored mortise is never staggered (its re-used entry would leave that mortise);
+    // named by the part whose mortise it uses, never as a shared part.
+    const reused = entries.find((e) => e.joint === later && e.reuse);
+    if (reused) return { later, earlier, part, shopMade, reusedFrom: reused.s.b.name, ...o };
     if (shift.has(later) || fixedShift.has(later)) return { later, earlier, part, shopMade, ...o };
     const s = staggerOf(later, b);
     if (s === null || Math.abs(s) <= 1e-9) return { later, earlier, part, shopMade, noRoom: true, ...o };
@@ -557,7 +561,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  skipped LATER joint has no Dominos of its own (the earlier joint's Domino is the one that cannot clear). A later Domino
    *  joint is STAGGERED instead where it can be (fu 932 M3, `dominoSkip`): `'restart'` re-runs the pass with its shift set. `other`
    *  names what it meets when that is no planned joint (a stored mortise, clause (b)). */
-  type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string } | 'restart' | null;
+  type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string; reusedFrom?: string } | 'restart' | null;
   const corners = (): Corner => {
     for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; }
     const short = new Map<Entry, number>();
@@ -729,13 +733,16 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       // Clause (b): a STORED mortise met, named by its joint when it is half of a recognised pair (`other`), else as a mortise.
       if (stored) {
         const part = bad.part!;
-        skipTaken(bad.later, bad.other !== undefined
-          ? (bad.linked ? dominoLinkedMeet(bad.other, part) : dominoNoRoomToStagger(bad.other, part))
-          : (bad.linked ? dominoLinkedMeetStored(part) : dominoNoRoomPastStored(part)));
+        skipTaken(bad.later, bad.reusedFrom !== undefined
+          ? (bad.other !== undefined ? dominoReusedMeet(bad.other, part, bad.reusedFrom) : dominoReusedMeetStored(part, bad.reusedFrom))
+          : bad.other !== undefined
+            ? (bad.linked ? dominoLinkedMeet(bad.other, part) : dominoNoRoomToStagger(bad.other, part))
+            : (bad.linked ? dominoLinkedMeetStored(part) : dominoNoRoomPastStored(part)));
         continue;
       }
       const other = nameOfJoint(bad.earlier);
       skipTaken(bad.later, bad.part === undefined ? looseWouldMeet(other) : bad.shopMade ? looseMeetsDomino(other, bad.part)
+        : bad.reusedFrom !== undefined ? dominoReusedMeet(other, bad.part, bad.reusedFrom)
         : bad.linked ? dominoLinkedMeet(other, bad.part) : bad.noRoom ? dominoNoRoomToStagger(other, bad.part) : dominoWouldMeet(other, bad.part));
       continue;
     }
