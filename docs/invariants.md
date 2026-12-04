@@ -4278,7 +4278,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `2026-12-02-sloyd-head-on-existing-domino-design.md`; fu 940, several): a planned shop-made mortise that meets one or more existing
       mortises, each blind, untilted and head-on or square, and nothing else, is shortened alone to clear EVERY one (the least of the
       clearances below; fu 940, spec `2026-12-04-sloyd-loose-mix-linked-design.md`: before it, exactly one, so a turn-0 linked leg's two
-      stored width-face mortises skipped a side rail; unlinked legs carrying two such mortises now join too, pinned). Each is cleared to `min(h0, floorGrid(D − existing depth − c − TOUCH))`, or SQUARE
+      stored width-face mortises skipped a side rail; unlinked legs carrying two such mortises now join too, pinned; Add apron's trials too, so on linked shop-made tables a side apron now
+      plans at Auto, its end mortises deeper, the user's ruling on final review I1, pinned). Each is cleared to `min(h0, floorGrid(D − existing depth − c − TOUCH))`, or SQUARE
       to it (axes perpendicular, fu 674's apron round, Ruling T1-a: a second apron at a corner leg) to `min(h0, floorGrid(near − c −
       TOUCH))`, `near` the least distance along its own axis from its mouth to the existing prism's corners (a planned square corner's
       measure), only when that leaves `3/8"` (else step 8 judges it); the existing mortise never changes (Loose tenon again on one joint
@@ -4336,7 +4337,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       side's planned entries must match its candidates ONE TO ONE, each by `sameMortiseBox` with depth set aside and then a Domino's or
       a typed depth EXACTLY, an Auto one at most `h0` (the stored depth is adopted); a matched entry takes the stored id and depth and
       IS a stored mortise: never appended, never shortened (fu 922's pass, the corner pairs, a doubled side's least), never staggered
-      (its joint skips in `dominoLinkedMeet` words instead). Any other outcome skips the joint, `looseDifferentMortise` (`<part>
+      (its joint skips instead, naming the part whose mortise it uses: `dominoReusedMeet`, `dominoReusedMeetStored`; final review I2). Any other outcome skips the joint, `looseDifferentMortise` (`<part>
       already has a different mortise there`; draft, copy review fu 944). A stored mortise is never moved, resized or re-minted.
       Unlinked parts and definition copies keep `faceBlocked`'s `already joined`, byte for byte. Pinned: Add apron then Loose tenon the
       joints joins 8/8 on turn-0, 180-turned, quarter-turned and mixed-mirrored linked tables, shop-made and 5x30, with the SAME leg

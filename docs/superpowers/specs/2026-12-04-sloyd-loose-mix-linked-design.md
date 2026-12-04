@@ -29,7 +29,10 @@ Dominos match (their depth is the size's).
 - **Goal:** on Shape-linked legs, Add apron then Loose tenon the joints reaches 8/8, fault-free, on turn-0, right-pair-turned and
   quarter-turned tables, shop-made and 5x30. The order already working stays working.
 - **Non-goals:** unlinked parts and definition copies with a stored unpaired mortise at a contact (still `already joined`, byte for
-  byte); Loose tenon again (still `noUnion`, fu 941); Add apron (unchanged).
+  byte); Loose tenon again (still `noUnion`, fu 941); Add apron (unchanged, but for §6: AMENDED by the final review I1, the user's
+  ruling to accept: on linked shop-made tables a side apron meeting two stored leg mortises now plans at Auto instead of the linked
+  search's shallower depth, so its own end mortises are deeper, 9/16" → 1-1/16" on turn-0 legs; leg mortises unchanged; pinned in
+  `apronLoose.test.ts`).
 - **Anti-goals:**
   - a typed field silently overridden;
   - a stored mortise moved, resized or re-minted;

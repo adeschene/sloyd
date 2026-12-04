@@ -669,8 +669,9 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   const first = attempt(null);
   if ('apron' in first) return first;
   // Unlinked legs are byte for byte as fu 674: the planner's refusal stands. On linked legs (Ruling T1-a of fu 931) a planner skip
-  // at Auto is searched too: the union's other mortises can leave a joint meeting TWO existing ones, which only a shallower depth
-  // clears; with nothing clearing, the Auto refusal stands.
+  // at Auto is searched too: the union's other mortises can leave a joint the planner cannot clear at Auto (since fu 940 the planner
+  // itself clears SEVERAL existing mortises, which used to need this search: a side apron now plans at Auto, the user's ruling on
+  // the fu 940 final review I1); with nothing clearing, the Auto refusal stands.
   if ('refusal' in first && !linked) return first.refusal;
   // Fu 931 §4 step 3: on linked legs a union that faults is searched SHALLOWER, over the planner's typed half-depth only, from the
   // Auto one down by grid steps to `3/8"` (9 mm); a Domino is never shortened (C12).

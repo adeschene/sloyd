@@ -12338,6 +12338,18 @@ fail tests; three guards survive as EQUIVALENT on sound documents: the per-part 
 contact is the same pair, caught by `looseAlreadyJoined` first, or needs two parts overlapping one contact), and skipping re-used
 entries in fu 922's pass and the corner pairs (a re-used entry judged with its own stored copy present meets nothing new, and a new
 one meeting it already meets a stored mortise). Kept as stated guards. Not merged.
+**Status:** final review (2026-12-04): no Critical. I1 (Add apron no longer byte for byte: the several-mortise rule runs inside its
+trial plans, so on LINKED shop-made tables a side apron meeting two stored leg mortises plans at Auto instead of searching shallower,
+its own end mortises 9/16" → 1-1/16" on turn 0, 7/8" → 1-1/16" for the last apron on the half-turned table; legs unchanged; Dominos
+and unlinked unchanged; no refusal added) ACCEPTED by the user and pinned (`apronLoose.test.ts`; mutation: the old exactly-one rule
+fails it); the spec's non-goal and the `aprons.ts` comment amended. I2 (a re-using Domino joint meeting a mortise in an unshared rail
+skipped in `dominoLinkedMeetStored` words, "Rail 0 shares its mortises", false; the guard was unpinned: without it the joint is
+staggered off the stored leg mortise and step 10 throws) FIXED: `dominoReusedMeet`/`dominoReusedMeetStored` name the leg whose mortise
+it uses (draft, fu 944), pinned, the mutation throws. M1 (the `paired` filter survives mutation; the spec asked for a failing test)
+ACCEPTED by the user as an equivalence argument (a mortise paired on that part at the contact is the same pair, `looseAlreadyJoined`,
+or needs two parts overlapping one contact). M2 (Review Focus 3 was not "asserted by the 5x30 runs") corrected by I2's test. M3
+(doubled-row re-use untested) pinned: two Loose tenon passes with Rows 2, 5x30, on 1-1/4" rails re-use both spare rows (fails with
+re-use off). Not merged.
 
 **941. Loose tenon again over LINKED parts (fu 938).** Again passes `noUnion`, so it refuses on a linked table as before: it strips old
 mortises by contact only (`stripPerGroup`), and a Shape's union mortise on a face with no joint would survive its re-plan. Stripping a
@@ -12371,4 +12383,6 @@ before rail). **Status:** open (copy review; ask first).
 reason, after `Rail 0 – Back left:`), when a linked leg's spare mortise at the contact is not the planned one (another place or size,
 deeper than Auto's, or not the typed depth). Follows Add apron's `apronLooseDifferentMortise` without its `— remove it first.`:
 here the spare is usually a link-mate's working mortise, which removing would break (consider naming that, as `apronLooseInUse`
-does). **Status:** open (copy review; ask first).
+does). Also (final review I2): `its Dominos would meet a mortise already in Rail 0, and they can't be offset there because they use
+Back left's existing mortise (try a shorter size, or move the other mortise)` (`dominoReusedMeet`, `…Stored`). **Status:** open (copy
+review; ask first).
