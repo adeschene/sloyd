@@ -12350,6 +12350,7 @@ ACCEPTED by the user as an equivalence argument (a mortise paired on that part a
 or needs two parts overlapping one contact). M2 (Review Focus 3 was not "asserted by the 5x30 runs") corrected by I2's test. M3
 (doubled-row re-use untested) pinned: two Loose tenon passes with Rows 2, 5x30, on 1-1/4" rails re-use both spare rows (fails with
 re-use off). Not merged.
+**Status:** browser check 3 PASS (`docs/browser-verification-loose-mix-linked.md`). Not merged.
 
 **941. Loose tenon again over LINKED parts (fu 938).** Again passes `noUnion`, so it refuses on a linked table as before: it strips old
 mortises by contact only (`stripPerGroup`), and a Shape's union mortise on a face with no joint would survive its re-plan. Stripping a
