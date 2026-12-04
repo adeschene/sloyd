@@ -12367,6 +12367,7 @@ Again now plans the union, strips every user of a touched Shape, keeps a joint s
 whose re-plan would leave a guarded mortise (an outside loose half, a cut tenon's) without an exact twin, checks the link on the
 original, and judges `extra` against the pairs before (closing fu 942's record-only "unread `extra`"). `noUnion` removed. Copy
 review fu 945. Not merged.
+**Status:** MERGED `56916e03` and DEPLOYED 2026-12-04 as `index-BIZ_MasI.js` (no schema; rollback to `8746c3a1` free).
 
 **942. Loose tenon the joints over linked legs: the final review's residue (fu 938).** (I2) Rows TYPED 2: a linked table joins fewer than
 the same table unlinked (2 vs 4 on 1-1/2" × 8" rails), four faces of double rows per leg in one union; (M3) an unselected mate's union
@@ -12416,3 +12417,4 @@ Apron (3) through linked parts; select that joint too, or unlink Front right`; `
 stays as it is` (no second "kept"); `it shares a mortise with Rail's tenon in Right stile through linked parts; unlink Right stile to
 change it`. "through linked parts" as fu 943's tail; "unlink <part>" as fu 944's; the extra tail unchanged. Pinned
 (`looseTenonText.test.ts`); browser: the new words on the dev table. Not merged.
+**Status:** MERGED `56916e03` and DEPLOYED 2026-12-04 as `index-BIZ_MasI.js` (no schema; rollback to `8746c3a1` free).
