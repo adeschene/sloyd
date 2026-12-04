@@ -4320,7 +4320,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the representative's frame through the stored form (`storedMortiseForm`, its own inverse); exact twins (one stored mortise planned
       by two joints: flags, numbers to 1e-9, Domino, material, ends) count ONCE in steps 7, 8 and 9. The corner rule (square, head-on,
       a Domino never shortened) and step 8 judge the target's whole union as one part's planned entries; a skip names the entry's OWN
-      part. Step 9 writes the deduped union to EVERY world user (planned or not, raised into its own flags), so `oneTargetPerGroup`
+      part. **Which joint a too-shallow corner skips** (fu 942 I2, spec `2026-12-04-sloyd-loose-linked-double-rows-design.md`, the
+      user's "best of both"): step 7 records, per entry, the pair that SET its least depth (through C9's one depth per doubled side);
+      when a SHAPE user is selected and the plan skipped anything, the plan is run again blaming that pair (`blameSetter`) instead of
+      the first failing pair reached, and the plan that joins MORE is kept, a tie keeping the first. Neither greedy rule is best
+      everywhere (the setter's wins on turn-0 linked legs with typed double rows, 2 → 4 joints; the first's on some mixed-row
+      quarter-turned subsets), so the result never joins fewer than the first rule alone, and a plan with no Shape user selected is
+      byte for byte as before. Step 9 writes the deduped union to EVERY world user (planned or not, raised into its own flags), so `oneTargetPerGroup`
       sees one list and the link post-condition holds; a definition-copy group is judged as before. A union mortise on a user with no
       joint there pairs nothing (an empty mortise, as Add apron leaves on turn-0 legs). **Loose tenon AGAIN plans the union too** (fu 941,
       spec `2026-12-04-sloyd-loose-again-linked-design.md`; `noUnion` removed): its strip covers EVERY world user of a Shape any dropped
