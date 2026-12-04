@@ -1,14 +1,15 @@
 import type { Board, DominoSize, Mortise, SloydDocument } from './types';
-import { flatDocument } from './tree';
-import { assertCovers, buttJoints, jointKey, sharedOutsideSelection, stripPerGroup, type ButtJoint } from './biscuits';
+import { flatDocument, worldParts } from './tree';
+import { assertCovers, buttJoints, jointKey, sharedOutsideSelection, storageGroupOf, stripPerGroup, type ButtJoint } from './biscuits';
 import { mortiseAcrossPlace, withMortises, mortisesOf } from './mortises';
 import { rowsKept } from './biscuitRows';
 import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
-import { looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
+import { applyLooseTenons, looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
+import { mortiseJoints } from './mortiseJoints';
 import { leans } from './lean';
 import { buttLeaning } from './biscuitText';
-import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared, looseLeaning } from './looseTenonText';
-import { writePlanned } from './splines';
+import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesTenon, looseLeaning, looseLinkSplit } from './looseTenonText';
+import { linkSplit, writePlanned } from './splines';
 
 /*
  * LOOSE TENON THE JOINTS AGAIN, and REMOVE LOOSE TENONS (fu 901, loose tenon again spec `2026-12-01-sloyd-loose-tenon-again-design.md`).
@@ -32,9 +33,16 @@ function linkedOutside(doc: SloydDocument, written: Iterable<string>, ids: reado
   return x ? looseAgainLinked(x.part, x.other) : null;
 }
 
-/** `stripPerGroup` for mortise lists. */
-const withoutMortises = (doc: SloydDocument, drop: ReadonlyMap<string, ReadonlySet<string>>) =>
-  stripPerGroup(doc, drop, (b: Board, off) => withMortises(b, mortisesOf(b).filter((m) => !off.has(m.id))));
+/** `stripPerGroup` for mortise lists, over EVERY world user of a Shape any dropped part uses (fu 941): `writeBackParts` regroups a
+ *  Shape's users by their lists, so stripping (or writing) only some of them would SPLIT the link. A definition's placements need no
+ *  widening: writing one edits the definition. */
+const withoutMortises = (doc: SloydDocument, drop: ReadonlyMap<string, ReadonlySet<string>>) => {
+  const world = worldParts(doc);
+  const shapes = new Set(world.filter((b) => drop.has(b.id) && b.shape !== undefined).map((b) => b.shape!));
+  const all = new Map(drop);
+  for (const b of world) if (b.shape !== undefined && shapes.has(b.shape) && !all.has(b.id)) all.set(b.id, new Set());
+  return stripPerGroup(doc, all, (b: Board, off) => withMortises(b, mortisesOf(b).filter((m) => !off.has(m.id))));
+};
 
 /**
  * Loose tenon the joints AGAIN (spec §4) among world parts `ids`: the plan (applied with `applyLooseTenons`), or a whole-action
@@ -50,7 +58,11 @@ const withoutMortises = (doc: SloydDocument, drop: ReadonlyMap<string, ReadonlyS
 export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields): LoosePlan | string {
   const all = finder(doc, ids);
   if (typeof all === 'string') return all;
-  const claimed = claimedMortises(flatDocument(doc));
+  const flat0 = flatDocument(doc);
+  const claimed = claimedMortises(flat0);
+  // Fu 941: the recognised loose joints BEFORE Again, by their two parts' (flat path) names, to judge the planner's `extra`.
+  const pairOfNames = (a: string, b: string) => [a, b].sort().join('\u0000');
+  const before = new Set(looseTenonJoints(flat0).map((lj) => pairOfNames(flat0.boards[lj.a]!.name, flat0.boards[lj.b]!.name)));
   type Job = { k: number; key: string; old: { id: string; mortises: Mortise[] }[]; thickness: number; domino: DominoSize | undefined; material: string | null; rows: 1 | 2; ends: 'round' | null };
   const jobs: Job[] = [];
   all.forEach((j, k) => {
@@ -91,7 +103,49 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     const ks = [...kept].sort((x, y) => x.k - y.k);
     return { skipped: ks.map(({ a, b, reason }) => ({ a, b, reason })), skippedIds: ks.map((x) => x.ids) };
   };
+  // Fu 941 (spec `2026-12-04-sloyd-loose-again-linked-design.md`): a mortise id names ONE stored mortise across its STORAGE GROUP (a
+  // Shape's users, a definition's placements), so two joints on two world parts can share it. `gid` is that stored mortise.
+  const world = new Map(worldParts(doc).map((b) => [b.id, b]));
+  const nameOf = (id: string) => flat0.boards.find((b) => b.id === id)?.name ?? world.get(id)!.name;
+  const gid = (part: string, m: string) => `${storageGroupOf(doc, world.get(part)!)}\u0000${m}`;
+  const gidsOf = (job: Job) => new Set(job.old.flatMap((o) => o.mortises.map((m) => gid(o.id, m.id))));
+  const keep = (job: Job, reason: string) => {
+    J.delete(job.key);
+    const j = all[job.k]!;
+    kept.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason: reason + LOOSE_AGAIN_KEPT, k: job.k, ids: [j.a, j.b] });
+  };
+  // What a re-plan must not CHANGE (spec §2): every half of a recognised loose pair that is not a job's, and every mortise a cut
+  // tenon claims, each judged after a pass by an EXACT twin on its own world part (a kept job's mortises are never dropped: below).
+  const jobKeys = new Set(jobs.map((j) => j.key));
+  type Guard = { part: string; m: Mortise; joint?: [string, string]; tenon?: string };
+  const guards: Guard[] = [
+    ...looseTenonJoints(flat0).flatMap((lj) => {
+      const [A, B] = [flat0.boards[lj.a]!, flat0.boards[lj.b]!];
+      if (jobKeys.has(jointKey([A.id, B.id]))) return [];
+      return lj.pairs.flatMap((p) => [
+        { part: A.id, m: mortisesOf(A).find((m) => m.id === p.ma)!, joint: [A.name, B.name] as [string, string] },
+        { part: B.id, m: mortisesOf(B).find((m) => m.id === p.mb)!, joint: [A.name, B.name] as [string, string] },
+      ]);
+    }),
+    ...(claimed.size === 0 ? [] : mortiseJoints(flat0).map((mj) => {
+      const P = flat0.boards[mj.mortisePart]!;
+      return { part: P.id, m: mortisesOf(P).find((m) => m.id === mj.mortise)!, tenon: flat0.boards[mj.tenonPart]!.name };
+    })),
+  ];
   for (;;) {
+    // The CLOSURE (spec §2, build ruling): a joint whose old mortise IS a kept joint's stored mortise is kept too (dropping it would
+    // change the kept joint, whatever the re-plan builds).
+    for (let moved = true; moved;) {
+      moved = false;
+      const held = new Map(kept.flatMap((x) => [...gidsOf(jobs.find((j) => j.k === x.k)!)].map((g) => [g, x] as const)));
+      for (const job of J.values()) {
+        const hit = job.old.flatMap((o) => o.mortises.map((m) => ({ o, x: held.get(gid(o.id, m.id)) }))).find((h) => h.x);
+        if (!hit) continue;
+        keep(job, looseAgainSharesKept(nameOf(hit.o.id), hit.x!.a, hit.x!.b));
+        moved = true;
+        break;
+      }
+    }
     if (J.size === 0) return { parts: new Map(), joints: 0, ...named(), newTypes: [], doubled: 0 };
     const drop = new Map<string, Set<string>>();
     for (const j of J.values()) for (const o of j.old) for (const m of o.mortises) drop.set(o.id, (drop.get(o.id) ?? new Set()).add(m.id));
@@ -106,22 +160,53 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       ...(f.rows == null ? { rowsFor: (j: ButtJoint) => J.get(jointKey([j.a, j.b]))?.rows ?? null } : {}),
       // Ends are KEPT always (fu 898, C5): the panel's Ends never reaches a re-planned joint.
       endsFor: (j) => J.get(jointKey([j.a, j.b]))?.ends ?? null,
-      // Fu 938: Again strips old mortises by contact only, so a Shape's union mortise on a face with no joint would survive its
-      // re-plan: linked parts keep today's step 9 (they refuse when their lists differ).
-      noUnion: true,
     });
     if (typeof plan === 'string') return plan;
-    if (plan.skipped.length === 0) {
-      assertCovers(stripped, plan.parts, 'looseAgainPlan');
-      return { ...plan, ...named() };
+    if (plan.skipped.length > 0) {
+      for (const [i, s] of plan.skipped.entries()) {
+        const job = J.get(jointKey(plan.skippedIds[i]!));
+        if (!job) throw new Error(`looseAgainPlan: skipped ${s.a} – ${s.b} is not a joint being loose-tenoned again`);
+        J.delete(job.key);
+        kept.push({ ...s, reason: s.reason + LOOSE_AGAIN_KEPT, k: job.k, ids: plan.skippedIds[i]! });
+      }
+      continue;
     }
-    for (const [i, s] of plan.skipped.entries()) {
-      const job = J.get(jointKey(plan.skippedIds[i]!));
-      if (!job) throw new Error(`looseAgainPlan: skipped ${s.a} – ${s.b} is not a joint being loose-tenoned again`);
-      J.delete(job.key);
-      kept.push({ ...s, reason: s.reason + LOOSE_AGAIN_KEPT, k: job.k, ids: plan.skippedIds[i]! });
+    // The OUTCOME (spec §2): a guarded mortise left without an exact twin on its world part keeps every joint sharing it.
+    const after = new Map(worldParts(applyLooseTenons(trial, plan)).map((b) => [b.id, b]));
+    const broken = guards.filter((g) => !mortisesOf(after.get(g.part)!).some((m) => sameMortise(m, g.m)));
+    if (broken.length > 0) {
+      // Judged against J as the pass planned it: one stored mortise is broken on every world part of its group at once.
+      const live = [...J.values()];
+      for (const g of broken) {
+        const sharers = live.filter((job) => gidsOf(job).has(gid(g.part, g.m.id)));
+        if (sharers.length === 0) {
+          throw new Error(`looseAgainPlan: ${nameOf(g.part)}'s mortise ${g.m.id} changed with no joint sharing it`);
+        }
+        for (const job of sharers.filter((x) => J.has(x.key))) {
+          keep(job, g.tenon !== undefined ? looseAgainSharesTenon(nameOf(g.part), g.tenon) : looseAgainSharesJoint(nameOf(g.part), g.joint![0], g.joint![1]));
+        }
+      }
+      continue;
     }
+    assertCovers(stripped, plan.parts, 'looseAgainPlan');
+    // The link post-condition on the ORIGINAL document (fu 941): the plan is written there, so every Shape must stay whole.
+    const split = linkSplit(doc, writePlanned(doc, plan.parts), worldParts(doc), nameOf, looseLinkSplit);
+    if (split) return split;
+    // Fu 941: the planner's `extra` is judged on the TRIAL, where a shared mortise Again stripped is gone, so a joint the union
+    // rewrote as its exact twin reads as new: only a pair that was NOT a recognised loose joint in `doc` is extra.
+    const extra = plan.extra?.filter(([a, b]) => !before.has(pairOfNames(a, b)));
+    const { extra: _, ...rest } = plan;
+    return { ...rest, ...(extra && extra.length > 0 ? { extra } : {}), ...named() };
   }
+}
+
+/** Two mortises the same in every field but `id` (numbers within 1e-9): Again's "unchanged" (fu 941). */
+function sameMortise(x: Mortise, y: Mortise): boolean {
+  const keys = new Set([...Object.keys(x), ...Object.keys(y)].filter((k) => k !== 'id'));
+  return [...keys].every((k) => {
+    const [u, v] = [(x as unknown as Record<string, unknown>)[k], (y as unknown as Record<string, unknown>)[k]];
+    return typeof u === 'number' && typeof v === 'number' ? Math.abs(u - v) <= 1e-9 : u === v;
+  });
 }
 
 /*

@@ -19,6 +19,7 @@ describe('the notes name doubled joints (fu 902, spec §5.7, biscuits\' tail)', 
     expect(looseAgainNote(4, [], 4)).toBe('Loose-tenoned 4 joints again in 2 rows.');
     expect(looseAgainNote(4, [], 2)).toBe('Loose-tenoned 4 joints again, 2 in 2 rows.');
     expect(looseAgainNote(4, [])).toBe('Loose-tenoned 4 joints again.');
+    expect(looseAgainNote(2, [], 0, [['Front left', 'Rail 2']])).toBe('Loose-tenoned 2 joints again, and 1 more through linked parts: Front left – Rail 2.');
   });
 });
 

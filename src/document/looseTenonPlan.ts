@@ -242,12 +242,9 @@ type LooseOpts = {
   /** World part ids on which the FACE RULE applies (fu 936, Domino linked faces spec): a planned Domino entering one of the part's
    *  `thickness` faces is offset along its run by `ceilGrid(W + TOUCH)` whenever that fits the usable run (a FIXED shift, set before
    *  step 7 and kept through every skip; else centred), so every link-mate's faces agree whatever the order. Add apron passes its
-   *  Shape-user legs (which it plans standing alone); every Shape user the planner itself unions (fu 938, unless `noUnion`) takes the
-   *  rule too, without being named here. */
+   *  Shape-user legs (which it plans standing alone); every Shape user the planner itself unions (fu 938) takes the rule too,
+   *  without being named here. */
   offsetFaces?: ReadonlySet<string>;
-  /** Fu 938: true keeps today's step 9 on parts linked as a Shape (a group planning different lists refuses, `looseLinkedDisagree`)
-   *  instead of the UNION. Loose tenon again passes it (it strips old mortises by contact only, so a union mortise would survive). */
-  noUnion?: true;
 };
 
 /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
@@ -298,8 +295,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const j of joints) {
     const [A, B] = j.sides;
     if (already.has(pairKey(j.a, j.b))) { skipJoint(j, looseAlreadyJoined); continue; }
-    const spares = j.sides.some((s) => !opts?.noUnion && s.b.shape !== undefined) ? looseOldMortises(j, claimed) : null;
-    const cands = j.sides.map((s, w) => (spares && !opts?.noUnion && s.b.shape !== undefined
+    const spares = j.sides.some((s) => s.b.shape !== undefined) ? looseOldMortises(j, claimed) : null;
+    const cands = j.sides.map((s, w) => (spares && s.b.shape !== undefined
       ? spares[w]!.filter((m) => !paired.has(`${s.b.id}\u0000${m.id}`)) : [])) as [Mortise[], Mortise[]];
     const without = (s: FaceSide, ms: readonly Mortise[]): FaceSide => (ms.length === 0 ? s
       : { ...s, b: withMortises(s.b, mortisesOf(s.b).filter((m) => !ms.some((x) => x.id === m.id))) });
@@ -432,11 +429,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     return m;
   };
   // Fu 938 (spec `2026-12-02-sloyd-loose-linked-legs-design.md`): the planned entries are judged per STORAGE TARGET. A world part
-  // linked as a SHAPE (unless `noUnion`) is one target with every other user of its Shape, judged on ONE representative (the Shape's
+  // linked as a SHAPE is one target with every other user of its Shape, judged on ONE representative (the Shape's
   // first world user): every geometric field of a linked part is shared (inv 45), so what holds on the representative holds on every
   // user. Each entry's mortise is carried into the representative's frame through the stored form (`mOn`); exact twins (one stored
   // mortise planned by two joints) count once. Any other part is its own target, as before.
-  const unionShape = (b: Board): string | undefined => (opts?.noUnion ? undefined : b.shape);
+  const unionShape = (b: Board): string | undefined => b.shape;
   const targetOf = (id: string): string => { const sh = unionShape(byId.get(id)!); return sh === undefined ? id : `shape:${sh}`; };
   const targetBoard = (key: string): Board => byId.get(key) ?? world0.find((w) => `shape:${w.shape}` === key)!;
   const shared = (b: Board) => unionShape(b) !== undefined;
