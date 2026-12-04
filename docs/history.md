@@ -8719,3 +8719,23 @@ mortise and is kept; pinned and documented. The copy review (Claude's calls): `i
 select that joint too, or unlink <part>`. Browser check 4 PASS in the user's Chrome. Merged `56916e03`, deployed `index-BIZ_MasI.js`.
 Suite at the close: 548 files, 17164 tests, 2 todo. Nothing owed for this round.
 
+## 2026-12-04, evening (jest-dom 8, fu 890; typed double rows on linked legs, fu 942 I2; one merge without a deploy, one deploy, no schema change)
+
+Nothing was queued; the user picked jest-dom 8 from the ask-first list, now two weeks old (D18). Its own Vitest 5 entry
+(`@testing-library/jest-dom/vitest`) replaced the local `src/vitest-jest-dom.d.ts`; dropping the new entry without the shim broke the
+typecheck with 1156 errors, so the entry carries the matchers. The bundle did not change, so it was merged (`87f337dd`) without a
+deploy. `npm audit` was no longer 0: a new Windows-only advisory on the already-locked `cross-spawn` 7.0.6 (eslint, drei's
+`cross-env`), fix 7.1.2 eligible 2026-12-13, recorded as fu 946.
+
+The user then picked fu 942 I2 (Rows typed 2 on linked legs joined fewer than unlinked). A probe matrix narrowed it: only turn-0 linked
+legs, shop-made, lost joints (2 vs 4), and it showed something broader, that typed double shop-made rows lose every side rail at a
+corner leg even UNLINKED (fu 947). The first idea, pre-skipping what the unlinked plan skips, came from the spec's own "standing alone"
+principle; the advisor predicted, and a measurement confirmed, that it breaks quarter-turned legs (4 → 2: the survivors land on adjacent
+local faces). The real cause was in step 7: `short` is a minimum over every pair, but the check blamed the first failing pair, so a
+side rail's corner made the head-on FRONT pair fail and the front joint was skipped. Blaming the pair that SET the depth fixed turn 0
+but, on a 1280-case matrix, lost 4 cases (quarter-turned, mixed per-joint rows, reachable only through Again). The user picked "best of
+both": with a Shape user selected and anything skipped, plan again with the new blame and keep whichever joins more (a tie the first):
+100 cases up, none down, unlinked byte for byte. Three mutations survive (the C9 link, the tie, the Shape gate), each a guard no
+measured case separates; the fresh final review agreed and found nothing Critical or Important. Browser check 1 PASS in the user's
+Chrome (after a tunnel drop); merged `e0b24e46` and deployed `index-BoIboB9H.js`. Suite at the close: 548 files, 17169 tests, 2 todo.
+Owed to the user: fu 942 I2 row 2 by eye, with the rest of CLAUDE.md's NEXT line.

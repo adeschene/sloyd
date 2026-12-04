@@ -2,7 +2,7 @@
 
 Date 2026-12-04. **No schema change** (rollback free). Follows Loose tenon the joints over linked legs (fu 938, spec
 `2026-12-02-sloyd-loose-linked-legs-design.md`, whose final review recorded I2). The user picked fu 942 I2, then "best of both"
-among three approaches (below). Status: approved (the approach) and built.
+among three approaches (below). Status: approved (the approach), built, MERGED `e0b24e46` and DEPLOYED 2026-12-04 (`index-BoIboB9H.js`).
 
 ## Why
 
