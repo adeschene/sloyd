@@ -547,7 +547,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const short = new Map<Entry, number>();
     const pairs: [Entry, Entry][] = [];
     // fu 922 (spec `2026-12-02-sloyd-head-on-existing-domino-design.md`): an EXISTING mortise is fixed. A planned shop-made entry that
-    // meets exactly one existing mortise and nothing else, that mortise blind and untilted, is shortened alone to clear it by TOUCH,
+    // meets one or more existing mortises (fu 940: several, each cleared; before it, exactly one) and nothing else, each blind and
+    // untilted, is shortened alone to clear EVERY one by TOUCH,
     // never past its `h0`, and only when that leaves `hMin` (else step 8 judges it as before), when the two are HEAD-ON (axes opposed,
     // mouths facing, `D` apart) or, since fu 674's apron round (apron loose tenon spec, Ruling T1-a), SQUARE (axes perpendicular: a
     // second apron at a corner leg), cleared as a planned square corner is, from the existing prism's corners (`near`). The existing
@@ -567,17 +568,22 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           return dominoSkip(e.joint, -1, b, false, storedJointName(byId.get(e.s.b.id)!, hit[0]), e.s.b.name);
         }
         if (olds.length === 0 || !meets(withNew(b, [e]), e)) continue;
-        const cause = olds.filter((m) => !meets(withNew(withMortises(b, olds.filter((x) => x !== m)), [e]), e));
-        if (cause.length !== 1) continue;
-        const m = cause[0]!;
-        if (m.depth === undefined || isThrough(m) || (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0) continue;
-        const [fe, fm] = [mortiseFrame(b, mOn(b, e)), mortiseFrame(b, m)];
-        const D = dot([fm.centre[0] - fe.centre[0], fm.centre[1] - fe.centre[1], fm.centre[2] - fe.centre[2]], fe.axis);
-        const headOn = dot(fe.axis, fm.axis) <= -1 + 1e-9 && D > 0;
-        if (!headOn && Math.abs(dot(fe.axis, fm.axis)) >= 1e-9) continue;
-        const near = headOn ? D - m.depth
-          : Math.min(...[...fm.mouth, ...fm.bottom].map((pt) => dot([pt[0] - fe.centre[0], pt[1] - fe.centre[1], pt[2] - fe.centre[2]], fe.axis)));
-        const h = Math.min(e.h0, floorGrid(near - c - TOUCH));
+        // Fu 940: every existing mortise it meets (each judged alone), and nothing else (not without them); each must be cleared.
+        if (meets(withNew(withMortises(b, []), [e]), e)) continue;
+        const hit = olds.filter((m) => meets(withNew(withMortises(b, [m]), [e]), e));
+        if (hit.length === 0) continue;
+        const fe = mortiseFrame(b, mOn(b, e));
+        const nears = hit.map((m) => {
+          if (m.depth === undefined || isThrough(m) || (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0) return null;
+          const fm = mortiseFrame(b, m);
+          const D = dot([fm.centre[0] - fe.centre[0], fm.centre[1] - fe.centre[1], fm.centre[2] - fe.centre[2]], fe.axis);
+          const headOn = dot(fe.axis, fm.axis) <= -1 + 1e-9 && D > 0;
+          if (!headOn && Math.abs(dot(fe.axis, fm.axis)) >= 1e-9) return null;
+          return headOn ? D - m.depth
+            : Math.min(...[...fm.mouth, ...fm.bottom].map((pt) => dot([pt[0] - fe.centre[0], pt[1] - fe.centre[1], pt[2] - fe.centre[2]], fe.axis)));
+        });
+        if (nears.some((x) => x === null)) continue;
+        const h = Math.min(e.h0, floorGrid(Math.min(...(nears as number[])) - c - TOUCH));
         if (h < r.hMin - EPS) continue;
         e.h = h;
         short.set(e, Math.min(short.get(e) ?? Infinity, h));
