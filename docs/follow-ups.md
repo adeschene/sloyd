@@ -12382,7 +12382,7 @@ Back rail, Back right – Back rail.` ("linked legs" even when the linked parts 
 before rail). **Status:** open (copy review; ask first).
 **Status:** DONE 2026-12-04 (the user's picks): `…, and 2 more through linked parts: Back rail – Back left, Back rail – Back right.`
 "linked parts" for any Shape; each pair puts a SELECTED part first, then an UNLINKED one (the joint is completed through the linked
-part), else the recogniser's order. Both rules pinned and mutation-tested. On `master`, undeployed.
+part), else the recogniser's order. Both rules pinned and mutation-tested. DEPLOYED 2026-12-04 as `index-D24KhB-k.js` (`8746c3a1`).
 
 **944. Copy review: the different-mortise skip (fu 940).** Draft: `Back left already has a different mortise there` (a skip line's
 reason, after `Rail 0 – Back left:`), when a linked leg's spare mortise at the contact is not the planned one (another place or size,
@@ -12393,4 +12393,4 @@ Back left's existing mortise (try a shorter size, or move the other mortise)` (`
 review; ask first).
 **Status:** DONE 2026-12-04 (the user's picks): `Back left already has a different mortise there through its link — match its size and
 depth, or unlink Back left`; `its Dominos would meet a mortise already in Rail 0 and can't be offset, since they use Back left's
-existing mortise (try a shorter size, or move the other mortise)` (and the joint form). Pinned. On `master`, undeployed.
+existing mortise (try a shorter size, or move the other mortise)` (and the joint form). Pinned. DEPLOYED 2026-12-04 as `index-D24KhB-k.js` (`8746c3a1`).
