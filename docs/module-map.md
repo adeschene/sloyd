@@ -1659,7 +1659,6 @@ src/
 ├── layers.test.ts    CLAUDE.md's layer order over every production module's runtime imports (cleanup round, fu 889)
 ├── exports.test.ts   no new export without a production importer; today's set is `exports.allow.json`, which only
 │                     shrinks (`UPDATE_EXPORTS_ALLOW=1` regenerates it, on purpose only)
-├── vitest-jest-dom.d.ts  jest-dom's matchers on Vitest 5's `Matchers<R, T>` (fu 890); goes when jest-dom 8 is two weeks old
 ├── textEntry.ts      `isTextEntry` (the ONE text-entry test, fu 9: typed-into inputs, textareas, editable content; R13 P4); `keepsKey` (THE window-shortcut guard: text entry keeps every key, a focused select unmodified printable keys and arrows, D13); `blurBeforeCanvasPress` (review V1: App's capture-phase pointerdown on `.viewport-stack` blurs a focused field before any tool or the gizmo reads the document; a canvas target only)
 └── App.tsx           layout, autosave/restore, the ONE keydown effect (inv 27), `pending`, `committed`, `writeFailed`,
                       the pagehide/visibility flush and `watchProject` (inv 29), switchToken and `adoptProject` (inv 32), `.app-shell` inert behind any modal; `FEATURE_CHECK_FAILED` (the joinery
