@@ -484,12 +484,6 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       if (typeof lp === 'string') throw new Error(lp);
       expect(backRailSkip(lp).map((x) => x.reason)).toEqual(["Back left's width max edge is already joined", "Back right's width min edge is already joined"]);
     });
-
-    it('unchanged: Loose tenon again (noUnion) on order A refuses as today', () => {
-      const doc = orderA(() => linkedTableDocument(true), null);
-      const r = looseAgainPlan(doc, worldParts(doc).map((b) => b.id), FIELDS(null));
-      expect(typeof r === 'string' ? r : { joints: r.joints, skipped: r.skipped }).toMatchInlineSnapshot(`"Front left, Front right, Back left, Back right are linked, but their joints would give them different mortises — unlink them first."`);
-    });
   });
 
   it('unchanged: a definition placed twice still refuses as today', () => {
@@ -497,11 +491,161 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
     const lp = plan(withRails(doc), null);
     expect(lp).toMatchInlineSnapshot(`"Legs › Front left's partner is outside Legs, so Legs's other copies would get a mortise with no tenon — loose tenon the copies together or make this one unique."`);
   });
+});
 
-  it('unchanged: Loose tenon again on a linked table behaves as today (noUnion)', () => {
-    let d = quarterTurnedLinkedTableDocument();
-    for (const [a, b] of PAIRS) d = addLooseApron(d, a, b);
-    const r = looseAgainPlan(d, worldParts(d).map((b) => b.id), FIELDS(null));
-    expect(typeof r === 'string' ? r : { joints: r.joints, skipped: r.skipped }).toMatchInlineSnapshot(`"Front left, Front right, Back left, Back right are linked, but their joints would give them different mortises — unlink them first."`);
+// Loose tenon AGAIN over linked parts (fu 941, spec `2026-12-04-sloyd-loose-again-linked-design.md`): Again plans the union too.
+describe('Loose tenon again over linked parts (fu 941)', () => {
+  const ALL = (d: SloydDocument) => worldParts(d).map((b) => b.id);
+  const legsAnd = (d: SloydDocument, part: string) => worldParts(d).filter((b) => LEGS.includes(b.name) || b.name === part).map((b) => b.id);
+  const opt = (domino: DominoSize | null) => (domino ? { domino } : {});
+  const TABLES = [
+    ['rails', (make: () => SloydDocument, domino: DominoSize | null) => applied(withRails(make()), domino).after],
+    ['Add apron x4', (make: () => SloydDocument, domino: DominoSize | null) => {
+      let d = make();
+      for (const [a, b] of PAIRS) d = addLooseApron(d, a, b, opt(domino));
+      return d;
+    }],
+    ['fu 940 mix', (make: () => SloydDocument, domino: DominoSize | null) =>
+      applied(withRails(addLooseApron(make(), 'Front left', 'Front right', opt(domino)), PAIRS.slice(1)), domino).after],
+  ] as const;
+  for (const [table, build] of TABLES) {
+    for (const [name, make] of ARRANGEMENTS) {
+      for (const domino of [null, '5x30'] as const) {
+        it(`${table}, ${name}, ${domino ?? 'shop-made'}: Again over everything re-plans all 8, every leg alike, fault-free`, () => {
+          const d = build(make, domino);
+          const r = looseAgainPlan(d, ALL(d), FIELDS(domino));
+          if (typeof r === 'string') throw new Error(r);
+          expect(r.joints).toBe(8);
+          expect(r.skipped).toEqual([]);
+          expect(r.extra).toBeUndefined();
+          const after = applyLooseTenons(d, r);
+          expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+          const legs = LEGS.map((n) => named(after, n));
+          for (const l of legs) expect(localSig(l)).toEqual(localSig(legs[0]!));
+          expect(faultFree(after)).toBe(true);
+        });
+      }
+    }
+  }
+
+  it('quarter-turned, legs + Rail 0 on Auto: 2 re-planned; the joints the union rewrote as exact twins are NOT reported as extra', () => {
+    const d = applied(withRails(quarterTurnedLinkedTableDocument()), null).after;
+    const r = looseAgainPlan(d, legsAnd(d, 'Rail 0'), FIELDS(null));
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.joints).toBe(2);
+    expect(r.skipped).toEqual([]);
+    expect(r.extra).toBeUndefined();
+    const after = applyLooseTenons(d, r);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+    // The link is kept whole: one Shape, every leg alike (a strip or write of SOME users would regroup them into two).
+    expect(after.shapes).toHaveLength(d.shapes.length);
+    const legs = LEGS.map((n) => named(after, n));
+    for (const l of legs) expect(l.shape).toBe(legs[0]!.shape);
+  });
+
+  it('turn 0, legs + Rail 0, typed Width and Thickness: Rail 0\'s leg mortises ARE Rail 1\'s (one stored mortise each), so both joints are kept and named', () => {
+    const d = applied(withRails(linkedTableDocument(true)), null).after;
+    const sel = legsAnd(d, 'Rail 0');
+    const r = looseAgainPlan(d, sel, { ...FIELDS(null), width: 1, thickness: 0.25 });
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.joints).toBe(0);
+    expect(r.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)).toMatchInlineSnapshot(`
+      [
+        "Rail 0 – Front left: it shares a mortise with Back left – Rail 1 through linked parts; select that joint too, or unlink Back left — its old loose tenons are kept",
+        "Rail 0 – Front right: it shares a mortise with Back right – Rail 1 through linked parts; select that joint too, or unlink Back right — its old loose tenons are kept",
+      ]
+    `);
+    expect(twinned(d, applyLooseTenons(d, r), protectedHalves(d, sel))).toEqual([]);
+  });
+
+  for (const [name, make] of ARRANGEMENTS) {
+    it(`${name}, legs + Rails 0 and 1, typed Width and Thickness: what the selection's re-plan changes is the selection's own; the link stays ONE Shape`, () => {
+      const d = applied(withRails(make()), null).after;
+      const sel = worldParts(d).filter((b) => LEGS.includes(b.name) || b.name === 'Rail 0' || b.name === 'Rail 1').map((b) => b.id);
+      const r = looseAgainPlan(d, sel, { ...FIELDS(null), width: 1, thickness: 0.25 });
+      if (typeof r === 'string') throw new Error(r);
+      expect({ joints: r.joints, kept: r.skipped.length }).toEqual(name === 'quarter-turned' ? { joints: 0, kept: 4 } : { joints: 4, kept: 0 });
+      const after = applyLooseTenons(d, r);
+      expect(after.shapes).toHaveLength(1);
+      const legs = LEGS.map((n) => named(after, n));
+      for (const l of legs) expect(localSig(l)).toEqual(localSig(legs[0]!));
+      expect(twinned(d, after, protectedHalves(d, sel))).toEqual([]);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+      expect(faultFree(after)).toBe(true);
+    });
+  }
+
+  it('turn 0, legs + Rail 0 on AUTO, shop-made: still kept (final review I1): re-planned alone, Rail 0\'s leg mortise is shortened only against the stored side mortises (fu 922), so it comes out deeper than the shared one the first pass shortened evenly — not an exact twin', () => {
+    const d = applied(withRails(linkedTableDocument(true)), null).after;
+    const sel = legsAnd(d, 'Rail 0');
+    const r = looseAgainPlan(d, sel, FIELDS(null));
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.joints).toBe(0);
+    expect(r.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)).toMatchInlineSnapshot(`
+      [
+        "Rail 0 – Front left: it shares a mortise with Back left – Rail 1 through linked parts; select that joint too, or unlink Back left — its old loose tenons are kept",
+        "Rail 0 – Front right: it shares a mortise with Back right – Rail 1 through linked parts; select that joint too, or unlink Back right — its old loose tenons are kept",
+      ]
+    `);
+    // The advice works: with Rail 1 selected too, both pairs re-plan and nothing is kept.
+    const both = looseAgainPlan(d, worldParts(d).filter((b) => LEGS.includes(b.name) || b.name === 'Rail 0' || b.name === 'Rail 1').map((b) => b.id), FIELDS(null));
+    if (typeof both === 'string') throw new Error(both);
+    expect({ joints: both.joints, kept: both.skipped.length }).toEqual({ joints: 4, kept: 0 });
+  });
+
+  for (const [label, f, domino] of [
+    ['typed Width and Thickness, shop-made', { width: 1, thickness: 0.25 }, null],
+    ['a picked material, shop-made', { material: 'maple' }, null],
+    ['a picked material, 5x30', { material: 'maple' }, '5x30'],
+  ] as const) {
+    it(`quarter-turned, legs + Rail 0, ${label}: a joint whose re-plan would change a shared mortise is KEPT and named; every other joint's mortises untouched`, () => {
+      const d = applied(withRails(quarterTurnedLinkedTableDocument()), domino).after;
+      const sel = legsAnd(d, 'Rail 0');
+      const r = looseAgainPlan(d, sel, { ...FIELDS(domino), ...f });
+      if (typeof r === 'string') throw new Error(r);
+      expect(r.skipped.length).toBeGreaterThan(0);
+      expect(r.skipped.map((x) => x.reason)).toMatchInlineSnapshot(`
+        [
+          "it shares a mortise with Front right – Rail 3 through linked parts; select that joint too, or unlink Front right — its old loose tenons are kept",
+          "it shares a mortise with Front left – Rail 2 through linked parts; select that joint too, or unlink Front left — its old loose tenons are kept",
+        ]
+      `);
+      const after = applyLooseTenons(d, r);
+      expect(after.shapes).toHaveLength(1);
+      expect(twinned(d, after, protectedHalves(d, sel))).toEqual([]);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+      expect(faultFree(after)).toBe(true);
+    });
+  }
+
+  it('quarter-turned, legs + Rail 0, 5x30, typed Width and Thickness: a Domino keeps its size, so nothing shared changes and nothing is kept', () => {
+    const d = applied(withRails(quarterTurnedLinkedTableDocument()), '5x30').after;
+    const r = looseAgainPlan(d, legsAnd(d, 'Rail 0'), { ...FIELDS('5x30'), width: 1, thickness: 0.25 });
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.skipped).toEqual([]);
+    expect(r.joints).toBe(2);
   });
 });
+
+/** Every half of a recognised loose pair NOT between two parts of `sel`, as (world part id, mortise): what Again must not change. */
+function protectedHalves(d: SloydDocument, sel: readonly string[]): { part: string; m: import('./types').Mortise }[] {
+  const flat = flatDocument(d);
+  const picked = new Set(sel);
+  return looseTenonJoints(flat).flatMap((j) => {
+    const [a, b] = [flat.boards[j.a]!, flat.boards[j.b]!];
+    if (picked.has(a.id) && picked.has(b.id)) return [];
+    return j.pairs.flatMap((p) => [{ part: a.id, m: mortisesOf(a).find((m) => m.id === p.ma)! }, { part: b.id, m: mortisesOf(b).find((m) => m.id === p.mb)! }]);
+  });
+}
+/** The protected halves with no exact twin (every field but `id`, numbers to 1e-9) on their own world part in `after`. */
+function twinned(_d: SloydDocument, after: SloydDocument, halves: readonly { part: string; m: import('./types').Mortise }[]): string[] {
+  const same = (x: import('./types').Mortise, y: import('./types').Mortise) => {
+    const keys = new Set([...Object.keys(x), ...Object.keys(y)].filter((k) => k !== 'id'));
+    return [...keys].every((k) => {
+      const [u, v] = [(x as unknown as Record<string, unknown>)[k], (y as unknown as Record<string, unknown>)[k]];
+      return typeof u === 'number' && typeof v === 'number' ? Math.abs(u - v) <= 1e-9 : u === v;
+    });
+  };
+  const world = new Map(worldParts(after).map((b) => [b.id, b]));
+  return halves.filter((h) => !mortisesOf(world.get(h.part)!).some((m) => same(m, h.m))).map((h) => `${world.get(h.part)!.name} ${h.m.id}`);
+}

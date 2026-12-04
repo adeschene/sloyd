@@ -9,6 +9,8 @@ import { buttJoints, type ButtJoint } from './biscuits';
 import { mortiseClearance, mortisesOf } from './mortises';
 import { rectTenonsOf } from './rectTenons';
 import { worldParts } from './tree';
+import { linksToShapes } from './linksToShapes';
+import { looseAgainSharesTenon, LOOSE_AGAIN_KEPT } from './looseTenonText';
 import { useStore } from '../store/store';
 
 /*
@@ -192,5 +194,36 @@ describe('Loose tenon again keeps a Domino joint\'s size (fu 899, Dominos spec Â
     expect(marks(after, 'AF', 'min')).toEqual(['6x40']);
     expect(marks(after, 'FR')).toEqual(['6x40']);
     expect(marks(after, 'AF', 'max')).toEqual(['6x40']);
+  });
+});
+
+describe('Loose tenon again over linked parts: a cut tenon in a shared mortise (fu 941)', () => {
+  it('two LINKED stiles: the outer rail\'s loose mortise in Left stile IS the mortise Rail\'s cut tenon sits in on Right stile; a typed Again keeps the joint', () => {
+    const boards = [
+      createBoard({ id: 'L', name: 'Left stile', posture: 'upright', length: 30, width: 3, thickness: 0.75, position: [0, 0, 0] }),
+      createBoard({ id: 'R', name: 'Right stile', posture: 'upright', length: 30, width: 3, thickness: 0.75, position: [17, 0, 0] }),
+      createBoard({ id: 'r', name: 'Rail', posture: 'on-edge', length: 14, width: 3, thickness: 0.75, position: [3, 10, 0] }),
+      createBoard({ id: 'q', name: 'Outer rail', posture: 'on-edge', length: 10, width: 3, thickness: 0.75, position: [-10, 10, 0] }),
+    ];
+    let doc = migrateDocument(linksToShapes({ ...createDocument('Door'), boards }, new Map([[boards[0]!, 'X'], [boards[1]!, 'X']])));
+    const p = looseTenonPlan(doc, ['q', 'L'], AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    doc = applyLooseTenons(doc, p);
+    const M = mortisesOf(worldParts(doc).find((b) => b.id === 'R')!)[0]!;
+    useStore.setState({ doc, selectedIds: [], hiddenIds: [], past: [], future: [], explode: 0, gesturing: false, gestureSnapshotTaken: false });
+    expect(s().addRectTenon('r', 'max', { length: 1, width: M.long, thickness: M.short, widthOffset: 0, thicknessOffset: 0 })).toBeNull();
+    doc = s().doc;
+    expect([...claimedMortises(flatDocument(doc))]).toEqual([`R\u0000${M.id}`]);
+    expect(looseTenonJoints(flatDocument(doc))).toHaveLength(1);
+
+    const r = looseAgainPlan(doc, ['q', 'L', 'R'], { ...AUTO, width: 1.5 });
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.joints).toBe(0);
+    expect(r.skipped).toEqual([{ a: 'Outer rail', b: 'Left stile', reason: looseAgainSharesTenon('Right stile', 'Rail') + LOOSE_AGAIN_KEPT }]);
+    // On Auto the re-plan rebuilds the mortise exactly: nothing kept, the cut tenon still seated.
+    const auto = looseAgainPlan(doc, ['q', 'L', 'R'], AUTO);
+    if (typeof auto === 'string') throw new Error(auto);
+    expect({ joints: auto.joints, kept: auto.skipped.length }).toEqual({ joints: 1, kept: 0 });
+    expect(claimedMortises(flatDocument(applyLooseTenons(doc, auto))).size).toBe(1);
   });
 });

@@ -186,10 +186,13 @@ const rowsTail = (joints: number, doubled: number) => (doubled > 0 && doubled ==
 /** The action's note (spec §7.3): `Loose-tenoned N joints.` (`Nothing loose-tenoned.` when every joint was skipped), with
  *  `rowsTail` for the `doubled` joints (fu 902) and, for joints the plan completed through linked parts (`extra`, fu 942 M3; draft,
  *  copy reviewed, fu 943), `, and N more through linked parts: A – B, …`; then one `looseSkipped` sentence per skip, in plan order. */
+/** The joints a linked union completes (fu 942 M3; Again too, fu 941): `, and N more through linked parts: A – B, …`; '' when none. */
+const moreTail = (extra: readonly (readonly [string, string])[]) =>
+  (extra.length > 0 ? `, and ${extra.length} more through linked parts: ${extra.map(([a, b]) => `${a} – ${b}`).join(', ')}` : '');
+
 export function looseTenonedNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0,
   extra: readonly (readonly [string, string])[] = []): string {
-  const more = extra.length > 0 ? `, and ${extra.length} more through linked parts: ${extra.map(([a, b]) => `${a} – ${b}`).join(', ')}` : '';
-  const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}${rowsTail(joints, doubled)}${more}.`;
+  const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}${rowsTail(joints, doubled)}${moreTail(extra)}.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
 }
 
@@ -279,10 +282,21 @@ export const LOOSE_AGAIN_KEPT = ' — its old loose tenons are kept';
 /** One old mortise in two joints (spec §4 step 2a, C8): parts `a` and `b` both meet one mortise in `part` (fu 913 E: biscuits' pattern). */
 export const looseAgainShared = (a: string, b: string, part: string) =>
   `${a} and ${b} both meet the same mortise in ${part}. Remove it, then loose-tenon again.`;
+/** Fu 941 (copy reviewed, fu 945): a joint Again KEEPS because its old mortise is one stored mortise with another joint's (linked
+ *  parts, or a definition's copies) and the re-plan would change it; `part` is where that other joint uses it. `LOOSE_AGAIN_KEPT`
+ *  follows. */
+export const looseAgainSharesJoint = (part: string, a: string, b: string) =>
+  `it shares a mortise with ${a} – ${b} through linked parts; select that joint too, or unlink ${part}`;
+/** …the other joint is itself kept (so this one's mortise, which IS that joint's, stays too). */
+export const looseAgainSharesKept = (a: string, b: string) => `it shares a mortise with ${a} – ${b}, which stays as it is`;
+/** …the shared mortise seats a cut tenon in `part`. */
+export const looseAgainSharesTenon = (part: string, tenonPart: string) =>
+  `it shares a mortise with ${tenonPart}'s tenon in ${part} through linked parts; unlink ${part} to change it`;
 /** A written part sharing its mortises with an unselected part (spec §4 step 2, C9), both actions. */
 export const looseAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
-export function looseAgainNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0): string {
-  const head = joints === 0 ? 'Nothing loose-tenoned again.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'} again${rowsTail(joints, doubled)}.`;
+export function looseAgainNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0,
+  extra: readonly (readonly [string, string])[] = []): string {
+  const head = joints === 0 ? 'Nothing loose-tenoned again.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'} again${rowsTail(joints, doubled)}${moreTail(extra)}.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
 }
 export const looseRemovedNote = (mortises: number, joints: number) =>

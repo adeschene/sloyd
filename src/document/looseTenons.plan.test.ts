@@ -13,7 +13,7 @@ import { linksToShapes } from './linksToShapes';
 import { flatDocument, worldParts } from './tree';
 import { gluedTop, looseCarcase, plainDoorFrame, plumbTable } from './looseTenonFixtures';
 import {
-  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit, looseOutsideDefinition, looseTenonedNote,
+  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseOutsideDefinition, looseTenonedNote,
   looseWouldMeet,
 } from './looseTenonText';
 import { mm } from './holes';
@@ -326,15 +326,6 @@ describe('linked rails (inv 45)', () => {
     expect(mortisesOf(after.shapes[0]!)).toHaveLength(2);
     expect(looseTenonJoints(flatDocument(after))).toHaveLength(2);
   });
-
-  it('noUnion (Loose tenon again\'s): today\'s step 9 — two linked STILES refuse, a proud linked rail splits the link', () => {
-    for (const [ids, offset, want] of [[[0, 1], 0, looseLinkedDisagree(['Left stile', 'Right stile'])], [[2, 3], 0.25, looseLinkSplit(['Bottom rail', 'Top rail'])]] as const) {
-      const doc = linked([...ids] as [number, number], offset);
-      const before = structuredClone(doc);
-      expect(looseTenonPlan(doc, ALL(doc), AUTO, { noUnion: true })).toBe(want);
-      expect(doc).toEqual(before);
-    }
-  });
 });
 
 describe('metric (spec §7.2)', () => {
@@ -488,7 +479,7 @@ describe('Ends: Round (fu 898)', () => {
 });
 
 describe('linked copies must agree on ends (fu 898: agreeMortises compares ends)', () => {
-  it('Again on two linked rails whose joints were left with different ends (a hand edit) refuses: the Shape cannot hold both', () => {
+  it('Again on two linked rails whose joints were left with different ends (a hand edit) keeps all four: the Shape cannot hold both', () => {
     const before = linked([2, 3]);
     const doc = applyLooseTenons(before, plan(before, { ends: 'round' }));
     // Hand edit: the stiles' halves of the BOTTOM rail's joints made square; the Shape's (both rails') and the top rail's stay round.
@@ -500,6 +491,18 @@ describe('linked copies must agree on ends (fu 898: agreeMortises compares ends)
     }));
     expect(square.size).toBe(2);
     const edited: SloydDocument = { ...doc, boards: (doc.boards as Board[]).map((b) => (b.id.startsWith('stile') ? { ...b, mortises: mortisesOf(b).map((m) => { if (!square.has(m.id)) return m; const { ends: _e, ...rest } = m; return rest; }) } : b)) };
-    expect(looseAgainPlan(edited, ALL(edited), AUTO)).toBe(looseLinkedDisagree(['Bottom rail', 'Top rail']));
+    // Fu 941: Again plans the union now. The two joints at each rail end share ONE stored mortise in the Shape; the top rail's
+    // (round) cannot join the bottom's (square) there, so it is kept, and the bottom's, whose mortise IS the kept joint's, with it.
+    const r = looseAgainPlan(edited, ALL(edited), AUTO);
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.joints).toBe(0);
+    expect(r.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)).toMatchInlineSnapshot(`
+      [
+        "Bottom rail – Left stile: it shares a mortise with Top rail – Left stile, which stays as it is — its old loose tenons are kept",
+        "Top rail – Left stile: would meet the Bottom rail – Left stile joint's mortise — its old loose tenons are kept",
+        "Bottom rail – Right stile: it shares a mortise with Top rail – Right stile, which stays as it is — its old loose tenons are kept",
+        "Top rail – Right stile: would meet the Bottom rail – Right stile joint's mortise — its old loose tenons are kept",
+      ]
+    `);
   });
 });

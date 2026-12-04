@@ -8,7 +8,7 @@ import { looseAgainPlan } from './looseAgain';
 import { mortisesOf } from './mortises';
 import { linksToShapes } from './linksToShapes';
 import { flatDocument, worldParts } from './tree';
-import { LOOSE_AGAIN_KEPT, looseLinkedDisagree } from './looseTenonText';
+import { LOOSE_AGAIN_KEPT } from './looseTenonText';
 
 /*
  * A picked loose-tenon material (fu 900, spec §5): the planner writes `material` on BOTH halves of every pair it plans, never a key
@@ -102,13 +102,26 @@ describe('Loose tenon again keeps or replaces the material (fu 900, spec §5, C7
     for (const [id, mid] of fat) expect(mortisesOf(worldParts(after).find((b) => b.id === id)!).find((m) => m.id === mid)!.material).toBe('maple');
     expect(tenonMaterials(after).sort()).toEqual(['ash', 'ash', 'ash', 'maple']);
   });
-  it('linked rails whose joints would re-plan with different materials refuse as disagreeing (C9)', () => {
+  it('linked rails whose joints would re-plan with different materials: Again plans the union (fu 941) and keeps what the Shape cannot hold twice', () => {
     const base = plainDoorFrame();
     const doc0 = migrateDocument(linksToShapes(base, new Map([[base.boards[2]!, 'X'], [base.boards[3]!, 'X']])));
     const tenoned = tenon(doc0, { material: 'maple' });
     // The left stile's bottom half re-marked ash: the bottom-left joint re-plans with none, the top-left keeps maple; both write the
     // one Shape's min-end mortise, so the two placements disagree only in material.
     const doc = patchPart(tenoned, 'Left stile', (m) => (m.station < 10 ? { ...m, material: 'ash' } : m));
-    expect(looseAgainPlan(doc, ALL(doc), AUTO)).toBe(looseLinkedDisagree(['Bottom rail', 'Top rail']));
+    const r = looseAgainPlan(doc, ALL(doc), AUTO);
+    if (typeof r === 'string') throw new Error(r);
+    expect({ joints: r.joints, kept: r.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`) }).toMatchInlineSnapshot(`
+      {
+        "joints": 2,
+        "kept": [
+          "Bottom rail – Left stile: it shares a mortise with Top rail – Left stile, which stays as it is — its old loose tenons are kept",
+          "Top rail – Left stile: would meet the Bottom rail – Left stile joint's mortise — its old loose tenons are kept",
+        ],
+      }
+    `);
+    const after = applyLooseTenons(doc, r);
+    expect(after.shapes).toHaveLength(1);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
   });
 });

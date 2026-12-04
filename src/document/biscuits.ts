@@ -893,10 +893,7 @@ function withoutSlots(doc: SloydDocument, drop: ReadonlyMap<string, ReadonlySet<
 export function stripPerGroup(doc: SloydDocument, drop: ReadonlyMap<string, ReadonlySet<string>>,
   strip: (b: Board, off: ReadonlySet<string>) => Board): { trial: SloydDocument; parts: Map<string, Board> } {
   const world = new Map(worldParts(doc).map((b) => [b.id, b]));
-  const groupOf = (id: string) => {
-    const w = world.get(id)!;
-    return w.shape !== undefined ? `shape:${w.shape}` : `part:${storageKey(doc, id) ?? id}`;
-  };
+  const groupOf = (id: string) => storageGroupOf(doc, world.get(id)!);
   const byGroup = new Map<string, Set<string>>();
   for (const [id, ss] of drop) {
     const g = byGroup.get(groupOf(id)) ?? new Set<string>();
@@ -906,6 +903,12 @@ export function stripPerGroup(doc: SloydDocument, drop: ReadonlyMap<string, Read
   const parts = new Map<string, Board>();
   for (const id of drop.keys()) parts.set(id, strip(world.get(id)!, byGroup.get(groupOf(id))!));
   return { trial: writePlanned(doc, parts), parts };
+}
+
+/** World part `b`'s STORAGE GROUP: its Shape (inv 45), else its storage target (`storageKey`: every placement of one stored part).
+ *  Two world parts in one group store ONE feature list, so a feature id names one stored feature across the group. */
+export function storageGroupOf(doc: SloydDocument, b: Board): string {
+  return b.shape !== undefined ? `shape:${b.shape}` : `part:${storageKey(doc, b.id) ?? b.id}`;
 }
 
 /** Every part the trial stripped is written by the plan, or the planner throws (else the apply would leave the old slots on it). */

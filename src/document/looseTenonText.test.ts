@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looseAgainNote, looseTenonedNote, looseTenonKeyText } from './looseTenonText';
+import { looseAgainNote, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesTenon, looseTenonedNote, looseTenonKeyText } from './looseTenonText';
 import { mortiseText } from './rectTenonText';
 import type { Mortise } from './types';
 import { IMPERIAL } from '../units/length';
@@ -19,6 +19,7 @@ describe('the notes name doubled joints (fu 902, spec §5.7, biscuits\' tail)', 
     expect(looseAgainNote(4, [], 4)).toBe('Loose-tenoned 4 joints again in 2 rows.');
     expect(looseAgainNote(4, [], 2)).toBe('Loose-tenoned 4 joints again, 2 in 2 rows.');
     expect(looseAgainNote(4, [])).toBe('Loose-tenoned 4 joints again.');
+    expect(looseAgainNote(2, [], 0, [['Front left', 'Rail 2']])).toBe('Loose-tenoned 2 joints again, and 1 more through linked parts: Front left – Rail 2.');
   });
 });
 
@@ -37,5 +38,15 @@ describe('round-ended words (fu 898)', () => {
     expect(mortiseText(r, IMPERIAL)).toBe(mortiseText(m, IMPERIAL).replace(/^Mortise /, 'Round-ended mortise '));
     expect(mortiseText(m, IMPERIAL).startsWith('Mortise ')).toBe(true);
     expect(mortiseText({ ...m, domino: '5x30', short: 5 / 25.4, long: 19 / 25.4 }, IMPERIAL).startsWith('Mortise for a Domino')).toBe(true);
+  });
+});
+
+describe('Loose tenon again\'s kept-joint reasons (fu 941, copy review fu 945)', () => {
+  it('name the other joint or tenon and the remedy, through linked parts', () => {
+    expect(looseAgainSharesJoint('Front right', 'Front right', 'Apron (3)'))
+      .toBe('it shares a mortise with Front right – Apron (3) through linked parts; select that joint too, or unlink Front right');
+    expect(looseAgainSharesKept('Top rail', 'Left stile')).toBe('it shares a mortise with Top rail – Left stile, which stays as it is');
+    expect(looseAgainSharesTenon('Right stile', 'Rail'))
+      .toBe('it shares a mortise with Rail\'s tenon in Right stile through linked parts; unlink Right stile to change it');
   });
 });
