@@ -166,7 +166,7 @@ the winner's `width` and `shift`, return `'restart'`. Neither → `shopNoRoom`.
 
 - [ ] **Step 1: Failing tests**: (i) an 8" table where Rail 0 – Front left is already loose-tenoned with 2 rows (stored), then
 `looseTenonPlan` on Rail 2 – Front left only, Rows 2 typed: joined, its leg mortises 2-1/16" up, fault-free, the stored mortises
-unchanged byte for byte; (ii) the same on 4" rails: tier 2 only (E stored at 2"): L at 5/8", shift per the closed form; (iii) the
+unchanged byte for byte; (ii) the same on 4" rails: tier 2 only (E stored at 2"): L at 5/8", shifted 1-3/8" up; (iii) the
 same on 1-1/2" rails: skipped as `looseNoRoomToStagger('Rail 0 – Front left', 'Front left')`; an unpaired stored mortise instead:
 `looseNoRoomPastStored('Front left')`; (iv) Loose tenon again (`looseAgainPlan`) on the 8" table's staggered Rail 2 – Front
 left after the full plan: re-made (not kept, not skipped), fault-free.
