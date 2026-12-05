@@ -929,7 +929,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * (i) each shift lies in the member's usable run (`boundsOf` at its width);
    * (ii) on each Shape target, each shifted member's entries clear the set's UNSHIFTED entries and the target's STORED mortises (fix
    *      round 3: an earlier action's) that are SQUARE to them by TOUCH (`staggerProbe`'s intervals at shift 0, read on the
-   *      representative; a head-on pair is fu 907's even split, not a blocker);
+   *      representative). A head-on blocker is not one: a PLANNED head-on pair takes fu 907's even split in step 7, and a STORED
+   *      head-on mortise is cleared by fu 922's shortening of the planned entry (the stored one never changes). A TILTED stored
+   *      mortise overlapping across fails the test whatever its axis (fix round 4: fu 947's tilted blocker; the set stays centred);
    * (iii) at each square corner a member's entry meets (within TOUCH) another planned shop-made entry inside a part that is NOT
    *      shared, fu 947's tier 1 finds a non-zero stagger for the corner's LATER joint (the joint tier 1 moves) at `W'`, its gates held,
    *      and that stagger keeps the later joint's entries on every Shape target clear of every other joint's entries there by TOUCH
@@ -972,9 +974,13 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         for (const key of new Set(ofJ(L).filter((e) => shared(e.s.b)).map((e) => targetOf(e.s.b.id)))) {
           const b = targetBoard(key);
           // Fix round 3 (review): a mortise already STORED on the target blocks as a planned one does (a later action's set is judged
-          // against the earlier action's mortises), when square.
-          const s = staggerProbe(L, b, (m, om, by) => (by === undefined || (js.includes(by.joint) && !shifts.has(by.joint)))
-            && Math.abs(dot(mortiseFrame(b, mOn(b, m)).axis, mortiseFrame(b, om).axis)) < 1e-9);
+          // against the earlier action's mortises), when square. Fix round 4 (review): a TILTED stored one is passed through BEFORE the
+          // square test (a tilt turns its axis off square), so `staggerProbe` reaches it and answers `'tilted'` wherever it overlaps
+          // across: fu 947 treats a tilted blocker as unavailable, and the set fails (centred). Planned entries are never tilted.
+          const tilted = (om: Mortise) => (om.tiltAlong ?? 0) !== 0 || (om.tiltAcross ?? 0) !== 0;
+          const s = staggerProbe(L, b, (m, om, by) => (by === undefined && tilted(om))
+            || ((by === undefined || (js.includes(by.joint) && !shifts.has(by.joint)))
+              && Math.abs(dot(mortiseFrame(b, mOn(b, m)).axis, mortiseFrame(b, om).axis)) < 1e-9));
           if (typeof s !== 'number' || Math.abs(s) > 1e-9) return false;
         }
       }

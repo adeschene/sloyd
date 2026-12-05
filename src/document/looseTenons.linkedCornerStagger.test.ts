@@ -451,4 +451,52 @@ describe('B (fu 951): one width per linked set', () => {
     expect(strays(after)).toBe(0);
     expect(startsOnGrid(after)).toBe(true);
   });
+
+  // Fix round 4 (review finding 1): the same two actions, with every stored mortise on the legs' Shape TILTED across (fault-free).
+  // Test (ii)'s square filter ran before `staggerProbe` could see the tilt (a tilted axis is not square), so the tilted mortises were
+  // no blockers: the sides set passed at full width, was offset into them, and step 8 skipped all four (0 against master's 4). A
+  // tilted stored mortise overlapping across now fails the set (fu 947: a tilted blocker is unavailable), which stays centred. The
+  // tilt breaks the first action's recognised pairs (their halves no longer agree), so strays are counted from the tilted document:
+  // the second action adds none.
+  it('front and back first, their stored mortises then TILTED across: the sides set stays centred, master\'s 4', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) for (const tilt of [0.05, -0.05]) {
+      const label = `${legs} 2.3125|5|7 x${t} T ${T} tiltAcross ${tilt}`;
+      const d = mixedTable(2.3125, 7, t, legs, 5);
+      const p1 = looseTenonPlan(d, ids(d, frontBack), rows2(T));
+      if (typeof p1 === 'string') throw new Error(`${label}: ${p1}`);
+      const stored = applyLooseTenons(d, p1);
+      const d1: SloydDocument = { ...stored, shapes: stored.shapes.map((s) => (s.mortises ? { ...s, mortises: s.mortises.map((m) => ({ ...m, tiltAcross: tilt })) } : s)) };
+      expect(faultFree(d1), label).toBe(true);
+      const p2 = looseTenonPlan(d1, ids(d1, (n) => !frontBack(n)), rows2(T));
+      if (typeof p2 === 'string') throw new Error(`${label}: ${p2}`);
+      expect([label, p1.joints, p2.joints, p2.skipped]).toEqual([label, 2, 4, []]);
+      const after = applyLooseTenons(d1, p2);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(strays(d1));
+      expect(startsOnGrid(after), label).toBe(true);
+    }
+  });
+
+  // Fix round 4 (review finding 2), OPEN, the user's call: the SIDES first, then front and back, where a front or back rail is
+  // narrower than the sides. "Always offset" moves the first action's side joints up by ceilGrid(2 + 1/32) = 33/16 (nothing else is
+  // there to judge them against), to 25-9/16"–27-9/16" on every leg; the 2-5/16" front rail's centred mortise needs 25-15/16"–27-3/4".
+  // Its centre lies inside that band (no narrowing clears it), its run has no room to shift, fu 922 cannot shorten it past `hMin`,
+  // and a Shape user takes no tier-1 stagger: the second action skips all four. Master (sides centred) joins 4 + 2. Pinned as it is,
+  // KNOWN FEWER than master, until the user rules.
+  it('KNOWN FEWER than master (open): sides FIRST, front 2-5/16", back 2-1/2", sides 7": 4 + 0 against master\'s 4 + 2', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} 2.3125|2.5|7 x${t} T ${T}`;
+      const d = mixedTable(2.3125, 7, t, legs, 2.5);
+      const p1 = looseTenonPlan(d, ids(d, (n) => !frontBack(n)), rows2(T));
+      if (typeof p1 === 'string') throw new Error(`${label}: ${p1}`);
+      const d1 = applyLooseTenons(d, p1);
+      const p2 = looseTenonPlan(d1, ids(d1, frontBack), rows2(T));
+      if (typeof p2 === 'string') throw new Error(`${label}: ${p2}`);
+      expect([label, p1.joints, p2.joints, p2.skipped.length]).toEqual([label, 4, 0, 4]);
+      const after = applyLooseTenons(d1, p2);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect(startsOnGrid(after), label).toBe(true);
+    }
+  });
 });
