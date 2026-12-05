@@ -264,7 +264,7 @@ type LooseOpts = {
   offsetFaces?: ReadonlySet<string>;
   /** Again's per-joint FACE PLACEMENT (fu 957), read beside `rowsFor` (Rows Auto only). Signature `(j, centred)`: `centred[w]` is
    *  joint `j`'s mortises on `j.sides[w].b` at step 6's CENTRED station (`x0`, full width `long0`), built on the document planned (Again's
-   *  stripped trial). ASKING SCOPE: asked ONCE, only for a SHOP-MADE joint with an entry on a `thickness` face of a Shape user (the only
+   *  stripped trial). ASKING SCOPE: asked once per pass, only for a SHOP-MADE joint with an entry on a `thickness` face of a Shape user (the only
    *  joints the face rule can move); never for a Domino, nor for a joint with no such entry (a width-face joint's narrowing comes from
    *  its linked set, not its own placement: it stays a set candidate). `false` (the answer calls it CENTRED) plans the joint as before
    *  fu 951: never face-ruled, never in a linked set; `true` or `undefined` as the planner otherwise would. Again answers with
@@ -280,6 +280,8 @@ type LooseOpts = {
  * station by one amount, so it moves the mean; a symmetric layout of ANY count has its mean at the centre, so a stored layout of
  * another count (a typed Count, re-planned at Auto) still reads centred. The joint is offset when ANY side is. A side with no stored
  * mortises is never offset; one with stored mortises and no centred one is offset (nothing to compare: the planner's own rule stands).
+ * Again hands it the joint's OWN recognised halves (`looseTenonJoints`' pairs), all of the contact's old mortises when none is recognised:
+ * a Shape user carries every corner's mortises, and another joint's half inside this contact would move the mean (fu 957 final review).
  * Read from stored geometry only: never `mortiseFaults`, never a second plan.
  */
 export function faceOffset(j: ButtJoint, stored: readonly (readonly Mortise[])[], centred: readonly (readonly Mortise[])[]): boolean {
@@ -519,7 +521,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const b of world0) keyCount.set(sharedKey(b), (keyCount.get(sharedKey(b)) ?? 0) + 1);
   /** Whether another world part shares `b`'s storage (a Shape's users, a definition's copies). */
   const storageShared = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1;
-  // Fu 957: the joints Again's answer (`faceRuleFor`) calls CENTRED, asked ONCE each with its centred mortises (step 6's `x0`, before
+  // Fu 957: the joints Again's answer (`faceRuleFor`) calls CENTRED, asked once per pass each with its centred mortises (step 6's `x0`, before
   // any shift), only within the option's asking scope (shop-made, an entry on a Shape user's `thickness` face): planned as before
   // fu 951, never face-ruled (`faceRuled`) and never in a linked set (`linkedSets`).
   const asStored = new Set<number>();

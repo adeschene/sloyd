@@ -8813,4 +8813,6 @@ re-laid linked-leg mortises because the stored rows read as typed 2 and fu 951's
 shop-made joints entering a Shape user's `thickness` face; Again answers with `faceOffset`, which compares the mean stored station along the
 run with the mean centred station. A joint stored centred is re-planned centred and joins no linked set. The plan's any-side station measure
 broke the reverse flow (width-face joints sit centred but are narrowed by their set), hence the asking scope; the per-station measure read a
-typed-Count plan as offset, hence the mean. The Auto-then-Again scan (5,184 layouts per flow): 3,040 and 4,032 identical to master, 0 fewer, 0 faults, 0 strays.
+typed-Count plan as offset, hence the mean. The Auto-then-Again scan (5,184 layouts per flow): 3,040 (Auto flow) and 4,032 (reverse flow) left as stored by Again (Auto flow: the same set as master), 0 fewer, 0 faults, 0 strays.
+The final review found a second Again moving mortises with no user change (another corner's union mortise inside a contact skewed the
+mean); `faceOffset` is now handed the joint's own recognised halves (all of the contact's when none is recognised), and Again run twice is a no-op.

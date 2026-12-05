@@ -4394,10 +4394,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       entry on a Shape user's `thickness` face (every other joint, and every Domino, gets `undefined`: today's behaviour), and Again
       passes it only when Rows is Auto (typed Rows 2 in Again keeps the face rule). **`faceOffset` is the ONE measure** (`looseTenonPlan.ts`):
       per side it compares the MEAN stored station along the run (the face rule's axis) with the MEAN centred station (`x0`), within
-      1e-9; a side with no stored mortises never counts as offset; the joint is offset when any side is. A joint the answer calls
+      1e-9; a side with no stored mortises never counts as offset; a side with stored mortises and no centred one counts as offset
+      (nothing to compare: the planner's own rule stands); the joint is offset when any side is. The stored mortises Again hands it
+      are the joint's OWN recognised halves (`looseTenonJoints`' pairs), all of the contact's old mortises when none is recognised (a
+      lone half's offset still reads): a linked leg's Shape carries every corner's mortises, so another joint's half can sit inside
+      this contact, and measured with it a centred joint read as offset and a second Again moved it (fu 957 final review; pinned:
+      Again run twice is a no-op). A joint the answer calls
       CENTRED is not face-ruled and joins no linked set (it re-plans at the centre, as master); an offset one stays face-ruled and in
       its set. The mean, not each station: a typed-Count plan followed by Again on Auto read as offset per station. Measured by the
-      Auto-then-Again scan (5,184 layouts per flow): 3,040 (Auto flow) and 4,032 (reverse flow) identical to master, 0 fewer joints than master,
+      Auto-then-Again scan (5,184 layouts per flow): 3,040 (Auto flow) and 4,032 (reverse flow) left as stored by Again (Auto flow: the same set as master), 0 fewer joints than master,
       0 faults, 0 strays; 17 quarter-turned-leg reverse-flow layouts keep the stored table, as master does, where fu 951 had joined
       more. Pinned in `looseTenons.linkedCornerStagger.test.ts`. Definition copies at a typed-2 corner: fu 952.
       **LINKED parts: the UNION** (fu 938, spec `2026-12-02-sloyd-loose-linked-legs-design.md`): steps 7–9 group planned entries by
