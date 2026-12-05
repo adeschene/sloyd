@@ -1,0 +1,53 @@
+diff --git a/src/document/looseTenonPlan.ts b/src/document/looseTenonPlan.ts
+index e99b664c..00ddad3e 100644
+--- a/src/document/looseTenonPlan.ts
++++ b/src/document/looseTenonPlan.ts
+@@ -261,6 +261,7 @@ type LooseOpts = {
+    *  Shape-user legs (which it plans standing alone); every Shape user the planner itself unions (fu 938) takes the rule too,
+    *  without being named here. */
+   offsetFaces?: ReadonlySet<string>;
++  spikeW?: number;
+ };
+ 
+ /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
+@@ -441,6 +442,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
+   const world0 = worldParts(doc);
+   const byId = new Map(world0.map((b) => [b.id, b]));
+   const live = new Set(taken.map((_, k) => k));
++  const fixedWidth = new Map<number, number>();
++  if (opts?.spikeW !== undefined) for (const e of entries) if (typed2.has(e.joint) && autoWidth.has(e.joint) && e.domino === undefined && e.s.b.shape !== undefined) fixedWidth.set(e.joint, Math.min(opts.spikeW, e.long0));
+   const nameOfJoint = (k: number) => `${taken[k]!.sides[0].b.name} – ${taken[k]!.sides[1].b.name}`;
+   const skipTaken = (k: number, reason: string) => {
+     if (autoDoubled.has(k)) retry.push(pairKey(taken[k]!.a, taken[k]!.b));
+@@ -522,7 +525,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
+    *  its centre, so its start moves in by `d` and may move `d` further either way). */
+   const boundsOf = (L: number): { lo: number; hi: number; flip: boolean } => {
+     const rb = runBounds.get(L)!;
+-    const w = width.get(L);
++    const w = width.get(L) ?? fixedWidth.get(L);
+     if (w === undefined) return rb;
+     const d = (entries.find((e) => e.joint === L)!.long0 - w) / 2;
+     return { ...rb, lo: rb.lo - d, hi: rb.hi + d };
+@@ -688,7 +691,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
+    *  names what it meets when that is no planned joint (a stored mortise, clause (b)). */
+   type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string; reusedFrom?: string; shopNoRoom?: LooseNoRoom } | 'restart' | null;
+   const corners = (): Corner => {
+-    for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; e.long = width.get(e.joint) ?? e.long0; }
++    for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; e.long = width.get(e.joint) ?? fixedWidth.get(e.joint) ?? e.long0; }
+     const short = new Map<Entry, number>();
+     const pairs: [Entry, Entry][] = [];
+     // Fu 942 I2: the pair that SET each entry's least depth (`short` is a minimum over every pair; absent when the fu 922 pass, a
+@@ -840,10 +843,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
+   // run it stays CENTRED (final review I1: never worse than before the rule; step 7 then refuses only what really meets, in
+   // `dominoLinkedMeet` words). Set once; kept through every skip.
+   for (const e of entries) {
+-    if (e.domino === undefined || !live.has(e.joint) || fixedShift.has(e.joint) || !((opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)) || e.s.face !== 'thickness') continue;
++    if ((e.domino === undefined && !(opts?.spikeW !== undefined && typed2.has(e.joint))) || !live.has(e.joint) || fixedShift.has(e.joint) || !((opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)) || e.s.face !== 'thickness') continue;
+     const b = byId.get(e.s.b.id)!;
++    e.long = fixedWidth.get(e.joint) ?? e.long0;
+     const run = runOn(e, b);
+-    const { lo, hi } = runBounds.get(e.joint)!;
++    const { lo, hi } = boundsOf(e.joint);
+     const s0 = run ? run.prefer * ceilGrid(e.long + TOUCH) : NaN;
+     if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) continue;
+     fixedShift.set(e.joint, s0);

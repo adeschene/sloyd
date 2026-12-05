@@ -1,0 +1,68 @@
+import { appendFileSync } from 'node:fs';
+const OUT = '/tmp/claude-1000/s/259953356305/scratchpad/p951.txt';
+import { it } from 'vitest';
+import type { Board, SloydDocument } from './types';
+import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
+import { mortiseFaults, mortisesOf } from './mortises';
+import { flatDocument, worldParts } from './tree';
+import { looseTenonJoints } from './looseTenons';
+import { insertItems } from './treeOps';
+import { apronPlan } from './aprons';
+import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
+import { LOOSE_TABLE, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
+import { linkByRole } from './roleLinks';
+
+const PAIRS = [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']] as const;
+const FIELDS: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
+function railTable(width: number, thickness: number, linked: boolean | 'q' | 't'): SloydDocument {
+  const base = linkedTableDocument(false);
+  const rails: Board[] = PAIRS.map(([a, b], i) => {
+    const p = apronPlan(base, pairNamed(base, a, b), { ...LOOSE_TABLE, width, thickness });
+    if (typeof p === 'string') throw new Error(p);
+    const x: Board = { ...p.apron, name: `Rail ${i}` };
+    delete (x as Partial<Board>).mortises;
+    return x;
+  });
+  return insertItems(linked === 'q' ? quarterTurnedLinkedTableDocument() : linked === 't' ? turnedLinkedTableDocument() : linkedTableDocument(linked), null, { boards: rails });
+}
+const linkRails = (d: SloydDocument) => {
+  const roles = new Map<string, string>();
+  for (const b of d.boards) if (b.name === 'Rail 0' || b.name === 'Rail 1') roles.set(b.id, 'r0'); else if (b.name.startsWith('Rail')) roles.set(b.id, 'r1');
+  return linkByRole(d, roles);
+};
+function strays(d: SloydDocument): number {
+  const flat = flatDocument(d);
+  const used = new Map<string, Set<string>>();
+  const key = (i: number) => { const b = flat.boards[i]!; return b.shape !== undefined ? 'shape:' + b.shape : 'b:' + i; };
+  const mark = (i: number, id: string) => { const k = key(i); (used.get(k) ?? used.set(k, new Set()).get(k)!).add(id); };
+  for (const j of looseTenonJoints(flat)) for (const q of j.pairs) { mark(j.a, q.ma); mark(j.b, q.mb); }
+  const seen = new Set<string>(); let n = 0;
+  flat.boards.forEach((b, i) => { const k = key(i); if (seen.has(k)) return; seen.add(k); n += mortisesOf(b).filter((m) => !used.get(k)?.has(m.id)).length; });
+  return n;
+}
+function run(label: string, d: SloydDocument, f: LooseFields, o?: { spikeW?: number }) {
+  const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), f, o as never);
+  if (typeof lp === 'string') return appendFileSync(OUT, label + ' REFUSED ' + lp + '\n');
+  const after = applyLooseTenons(d, lp);
+  const ff = worldParts(after).every((b) => mortisesOf(b).every((m) => mortiseFaults(b, m, after.bandTypes).length === 0));
+  const longs = worldParts(after).filter((b) => b.name.startsWith('Rail')).map((b) => b.name.slice(5) + ':' + mortisesOf(b).map((m) => m.long).join(',')).join(' ');
+  const reasons = [...new Set(lp.skipped.map((s) => s.reason.slice(0, 110)))];
+  appendFileSync(OUT, `${label} joints=${lp.joints} skipped=${lp.skipped.length} faultFree=${ff} strays=${strays(after)} ${longs} ` + reasons.join(' | ') + '\n');
+}
+function best(label: string, d: SloydDocument, f: LooseFields) {
+  for (let w = 2; w >= 0.5 - 1e-9; w -= 0.125) {
+    const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), f, { spikeW: w } as never);
+    if (typeof lp === 'string') continue;
+    const after = applyLooseTenons(d, lp);
+    const ff = worldParts(after).every((b) => mortisesOf(b).every((m) => mortiseFaults(b, m, after.bandTypes).length === 0));
+    if (lp.joints === 8 && ff && strays(after) === 0) { run(label + ' W=' + w, d, f, { spikeW: w }); return; }
+  }
+  run(label + ' NONE(at 2)', d, f, { spikeW: 2 });
+}
+it('probe', () => {
+  for (const mode of ['q', 't'] as const) for (const t of [1, 1.5]) for (const T of [0.25, null]) for (let w = 3; w <= 12; w += 1) {
+    const d = railTable(w, t, mode);
+    run(`${mode} w${w} t${t} T${T} MASTER`, d, { ...FIELDS, thickness: T, rows: 2 });
+    best(`${mode} w${w} t${t} T${T}`, d, { ...FIELDS, thickness: T, rows: 2 });
+  }
+}, 600000);
