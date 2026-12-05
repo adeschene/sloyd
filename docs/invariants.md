@@ -4320,12 +4320,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`storageShared`, the storage half of `unstaggered`; final review C1): a narrowed mouth on a Shape user leaves its mate's, the union keeps
       both, they meet there and nothing pairs them (measured: joints master made skipped, a rail with 4 of 4 mortises unpaired); such a corner
       has tier 1, then the skip. The winner's `width` and `shift` are set and the pass re-runs. The earlier and every stored mortise never move, and a stored mortise is never narrowed. No fit: the skip, in its own words,
-      `looseNoRoomToStagger(other, part)` (`looseNoRoomPastStored(part)` for clause (b)). Rows 1 and Auto joints keep today's shortening and
+      `looseNoRoomToStagger(other, part, why)` (`looseNoRoomPastStored(part, why)` for clause (b)), `why` the cause (copy review fu 948):
+      `'rows'` (narrowing tried), `'width'` (Width typed, nothing narrowed), `{ shared }` (a part sharing its storage, never narrowed).
+      Where the offset was not the obstacle (tier 1 meets a TILTED mortise, or finds nothing to clear at full depth: `staggerProbe`
+      `'tilted'` or `0`) no tier is tried and the corner keeps today's path and words (defensive: 0 hits in a 792-case matrix, untested).
+      A stored joint is NAMED as a planned one, the end part first (`storedJointName`, fu 948 (b); the Domino words too). Rows 1 and Auto joints keep today's shortening and
       skips (fu 949). Loose tenon again re-makes a staggered corner (rows kept, width Auto; it may come back at a different width). Fu 942 I2's
       unlinked Rows-2 table now joins 8 of 8 (its pins changed by ruling). On linked or copied parts: nothing is ever NARROWED; tier 1 may
       stagger a linked RAIL's joint (as the Domino stagger may a linked apron), so a linked table whose corners have room at full width (8"
-      rails) now joins 8 of 8 where master joined 4; with no such room it is master's plan (4 of 8, the skips in `looseNoRoomToStagger`
-      words); linked LEGS are never staggered.
+      rails) now joins 8 of 8 where master joined 4; with no such room it is master's plan (4 of 8, the skips in `looseNoRoomToStagger`'s
+      shared-part words); linked LEGS are never staggered.
       **The FACE RULE on linked legs** (fu 936, spec `2026-12-02-sloyd-domino-linked-faces-design.md`): on a part in `opts.offsetFaces`
       (Add apron's Shape-user legs, which it plans standing alone; NOTHING else passes it), a planned Domino entering a `thickness` face
       is offset along its run by `ceilGrid(W + TOUCH)` whenever that fits the usable run, toward the tie's side (up a leg), as a FIXED per-joint shift set before

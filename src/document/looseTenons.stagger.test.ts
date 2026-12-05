@@ -188,6 +188,16 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
       .toBe('its Dominos would meet a mortise already in Front left leg, and the joint isn\'t long enough to offset them clear (try a shorter size)');
   });
 
+  it('copy review fu 948 (b): a STORED paired joint is named as a planned one, the end part first ("Front apron – Front left leg")', () => {
+    const base = corner(1.75);
+    const doc = applyLooseTenons(base, plan(base, { domino: '8x50' }, ['FL', 'AF']));
+    // Recogniser order would read the leg first: the leg (FL) comes before the apron in the document.
+    expect(worldParts(doc).map((b) => b.id).indexOf('FL')).toBeLessThan(worldParts(doc).map((b) => b.id).indexOf('AF'));
+    const p = plan(doc, { domino: '8x50' }, ['FL', 'AL']);
+    expect(p.joints).toBe(0);
+    expect(p.skipped[0]!.reason).toBe(dominoNoRoomToStagger('Front apron – Front left leg', 'Front left leg'));
+  });
+
   it('LINKED legs (one Shape), all four rails at once: the union joins all eight (fu 938)', () => {
     const t = turnedLinkedTableDocument();
     const rails: Board[] = ([['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']] as const)

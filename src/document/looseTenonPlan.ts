@@ -31,7 +31,7 @@ import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseDifferentMortise, dominoReusedMeet, dominoReusedMeetStored, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
   dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet, dominoNoRoomPastStored, dominoLinkedMeetStored,
-  looseNoRoomToStagger, looseNoRoomPastStored,
+  looseNoRoomToStagger, looseNoRoomPastStored, type LooseNoRoom,
 } from './looseTenonText';
 import { storageKey } from './treeEdit';
 
@@ -527,7 +527,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const d = (entries.find((e) => e.joint === L)!.long0 - w) / 2;
     return { ...rb, lo: rb.lo - d, hi: rb.hi + d };
   };
-  const staggerOf = (L: number, b: Board): number | null => {
+  /** `staggerOf`, telling a TILTED blocker (no offset is computed past one) from no room (`null`): fu 948 words the two apart. */
+  const staggerProbe = (L: number, b: Board): number | null | 'tilted' => {
     const mine = (onPart().get(b.id) ?? []).filter((e) => e.joint === L);
     if (mine.length === 0) return null;
     const others = [
@@ -546,7 +547,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       for (const o of others) {
         const across = [0, 1, 2].filter((k) => k !== i).every((k) => eb.max[k]! > o.box.min[k]! - TOUCH + 1e-9 && eb.min[k]! < o.box.max[k]! + TOUCH - 1e-9);
         if (!across) continue;
-        if (o.tilted) return null;
+        if (o.tilted) return 'tilted';
         const lo = (o.box.min[i]! - TOUCH - half - centre) * sign;
         const hi = (o.box.max[i]! + TOUCH + half - centre) * sign;
         forbidden.push([Math.min(lo, hi), Math.max(lo, hi)]);
@@ -560,12 +561,19 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     cands.sort((x, y) => (Math.abs(Math.abs(x) - Math.abs(y)) > 1e-9 ? Math.abs(x) - Math.abs(y) : rank(x) - rank(y)));
     return cands[0]!;
   };
+  const staggerOf = (L: number, b: Board): number | null => { const x = staggerProbe(L, b); return x === 'tilted' ? null : x; };
   // A stored mortise's joint, `A – B`, from the recognised loose pairs; else undefined (an unpaired mortise).
   const storedJointName = (b: Board, m: Mortise | undefined): string | undefined => {
     if (!m) return undefined;
     for (const j of storedPairs) {
       const [pa, pb] = [flat.boards[j.a]!, flat.boards[j.b]!];
-      if ((pa.id === b.id && j.pairs.some((x) => x.ma === m.id)) || (pb.id === b.id && j.pairs.some((x) => x.mb === m.id))) return `${pa.name} – ${pb.name}`;
+      if ((pa.id === b.id && j.pairs.some((x) => x.ma === m.id)) || (pb.id === b.id && j.pairs.some((x) => x.mb === m.id))) {
+        // Copy review fu 948 (b): named as a planned joint is (`nameOfJoint`, the END part first, `buttJoints`' A): pb first when its
+        // half is in its end (`length` face) and pa's is not; else recogniser order.
+        const faceOf = (x: Board, id: string) => mortisesOf(x).find((y) => y.id === id)?.face;
+        const endB = faceOf(pb, j.pairs[0]!.mb) === 'length' && faceOf(pa, j.pairs[0]!.ma) !== 'length';
+        return endB ? `${pb.name} – ${pa.name}` : `${pa.name} – ${pb.name}`;
+      }
     }
     return undefined;
   };
@@ -619,8 +627,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     if (shift.has(later) || fixedShift.has(later) || width.has(later)) return today;
     // Tier 1: at its width, every entry at its unshortened depth.
     for (const e of entries) e.h = e.h0;
-    const s = staggerOf(later, b);
-    if (s !== null && Math.abs(s) > 1e-9) { shift.set(later, s); return 'restart'; }
+    const s = staggerProbe(later, b);
+    if (typeof s === 'number' && Math.abs(s) > 1e-9) { shift.set(later, s); return 'restart'; }
+    // Copy review fu 948 (a): where the offset was not the obstacle (a tilted mortise in the way, or nothing met at full depth: a
+    // narrower tenon meets no more) no narrowing can help either: today's path and words.
+    if (s === 'tilted' || s === 0) return today;
     // Tiers 2 and 3 (Auto width only): the largest `W' = W − 2k / r.per` (an even number of grid steps, so a start kept about its
     // centre stays on the grid) down to `2T` at which `staggerOf` finds a non-zero shift. Each trial is undone exactly (`width` and
     // every entry's `long`) before the next; only the winner is set.
@@ -663,7 +674,10 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       shift.set(later, pick.s);
       return 'restart';
     }
-    return { later, earlier, part: part ?? b.name, shopNoRoom: true, ...(other === undefined ? {} : { other }) };
+    // Copy review fu 948 (a): the skip says why nothing narrower was tried (a typed Width, a shared part) or that it was.
+    const sharedOn = ofJoint(later).find((e) => storageShared(byId.get(e.s.b.id)!));
+    const why: LooseNoRoom = !autoWidth.has(later) ? 'width' : sharedOn ? { shared: sharedOn.s.b.name } : 'rows';
+    return { later, earlier, part: part ?? b.name, shopNoRoom: why, ...(other === undefined ? {} : { other }) };
   };
 
   /** Step 7 (spec §7.2 Corners, C9), from the unshortened depths: one pass; the later joint of the first pair it cannot clear, or
@@ -672,7 +686,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  skipped LATER joint has no Dominos of its own (the earlier joint's Domino is the one that cannot clear). A later Domino
    *  joint is STAGGERED instead where it can be (fu 932 M3, `dominoSkip`): `'restart'` re-runs the pass with its shift set. `other`
    *  names what it meets when that is no planned joint (a stored mortise, clause (b)). */
-  type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string; reusedFrom?: string; shopNoRoom?: true } | 'restart' | null;
+  type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string; reusedFrom?: string; shopNoRoom?: LooseNoRoom } | 'restart' | null;
   const corners = (): Corner => {
     for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; e.long = width.get(e.joint) ?? e.long0; }
     const short = new Map<Entry, number>();
@@ -879,7 +893,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       // Clause (b): a STORED mortise met, named by its joint when it is half of a recognised pair (`other`), else as a mortise.
       if (stored) {
         const part = bad.part!;
-        skipTaken(bad.later, bad.shopNoRoom ? (bad.other !== undefined ? looseNoRoomToStagger(bad.other, part) : looseNoRoomPastStored(part))
+        skipTaken(bad.later, bad.shopNoRoom ? (bad.other !== undefined ? looseNoRoomToStagger(bad.other, part, bad.shopNoRoom) : looseNoRoomPastStored(part, bad.shopNoRoom))
           : bad.reusedFrom !== undefined
           ? (bad.other !== undefined ? dominoReusedMeet(bad.other, part, bad.reusedFrom) : dominoReusedMeetStored(part, bad.reusedFrom))
           : bad.other !== undefined
@@ -888,7 +902,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         continue;
       }
       const other = nameOfJoint(bad.earlier);
-      skipTaken(bad.later, bad.part === undefined ? looseWouldMeet(other) : bad.shopNoRoom ? looseNoRoomToStagger(other, bad.part) : bad.shopMade ? looseMeetsDomino(other, bad.part)
+      skipTaken(bad.later, bad.part === undefined ? looseWouldMeet(other) : bad.shopNoRoom ? looseNoRoomToStagger(other, bad.part, bad.shopNoRoom) : bad.shopMade ? looseMeetsDomino(other, bad.part)
         : bad.reusedFrom !== undefined ? dominoReusedMeet(other, bad.part, bad.reusedFrom)
         : bad.linked ? dominoLinkedMeet(other, bad.part) : bad.noRoom ? dominoNoRoomToStagger(other, bad.part) : dominoWouldMeet(other, bad.part));
       continue;
