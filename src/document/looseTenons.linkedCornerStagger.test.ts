@@ -5,6 +5,8 @@ import { mortisesOf } from './mortises';
 import { flatDocument, worldParts } from './tree';
 import { looseTenonJoints } from './looseTenons';
 import { insertItems } from './treeOps';
+import { storageKey } from './treeEdit';
+import { migrateDocument } from './document';
 import { apronPlan } from './aprons';
 import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
 import { LOOSE_TABLE, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
@@ -51,7 +53,7 @@ function linkRails(d: SloydDocument): SloydDocument {
 function strays(d: SloydDocument): number {
   const flat = flatDocument(d);
   const used = new Map<string, Set<string>>();
-  const key = (i: number) => { const b = flat.boards[i]!; return b.shape !== undefined ? 'shape:' + b.shape : 'b:' + i; };
+  const key = (i: number) => { const b = flat.boards[i]!; return b.shape !== undefined ? 'shape:' + b.shape : 'k:' + (storageKey(d, b.id) ?? b.id); };
   const mark = (i: number, id: string) => { const k = key(i); (used.get(k) ?? used.set(k, new Set()).get(k)!).add(id); };
   for (const j of looseTenonJoints(flat)) for (const q of j.pairs) { mark(j.a, q.ma); mark(j.b, q.mb); }
   const seen = new Set<string>(); let n = 0;
@@ -96,7 +98,22 @@ describe('byte for byte (fu 951): linked plans outside the change, master\'s sna
     });
   }
 
-  it('a definition-copies table (four legs placed twice, rails 4x1.5): master\'s plan', () => {
+  /** The WHOLE table (four legs and four rails, 4x1.5) as ONE definition placed twice: every partner is inside the definition. */
+  function definitionTable(): SloydDocument {
+    const d = insertItems(linkedTableDocument(false), null, { boards: railsFor(4, 1.5) });
+    return migrateDocument({ ...d, boards: [], definitions: [{ id: 'd', boards: d.boards, instances: [], hardware: [] }], instances: [
+      { id: 'i1', name: 'Table', definition: 'd', position: [0, 0, 0], rotation: 0 },
+      { id: 'i2', name: 'Table', definition: 'd', position: [60, 0, 0], rotation: 0 },
+    ] });
+  }
+  for (const [label, f] of [['rows 2 T 0.25', rows2(0.25)], ['rows Auto', { ...FIELDS, rows: null }], ['domino 5x30 rows 2', { ...FIELDS, domino: '5x30', rows: 2 }]] as const) {
+    it(`a definition table (legs and rails in one definition, placed twice), ${label}: master's plan`, () => {
+      expect(written(definitionTable(), f)).toMatchSnapshot(`definition table 4x1.5 ${label}`);
+    });
+  }
+
+  // Pins the REFUSAL only (legs in the definition, rails outside it); the definition-table snapshots above pin a plan master makes.
+  it('a definition-copies table (four legs placed twice, rails 4x1.5): master\'s refusal', () => {
     const d = insertItems(placedTwiceTableDocument(), null, { boards: railsFor(4, 1.5) });
     expect(written(d, rows2(0.25))).toMatchSnapshot('definition copies 4x1.5 rows 2 T 0.25');
   });
