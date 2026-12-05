@@ -483,7 +483,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const sharedKey = (b: Board) => (b.shape !== undefined ? `shape:${b.shape}` : `key:${storageKey(doc, b.id) ?? b.id}`);
   const keyCount = new Map<string, number>();
   for (const b of world0) keyCount.set(sharedKey(b), (keyCount.get(sharedKey(b)) ?? 0) + 1);
-  const unstaggered = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1 || (opts?.noStagger?.has(b.id) ?? false);
+  /** Whether another world part shares `b`'s storage (a Shape's users, a definition's copies). */
+  const storageShared = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1;
+  const unstaggered = (b: Board) => storageShared(b) || (opts?.noStagger?.has(b.id) ?? false);
 
   /** An axis-aligned box (the part's own frame) of a mortise's mouth and bottom corners. */
   type Box = { min: V3; max: V3 };
@@ -596,7 +598,10 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * joint the moved one meets is judged by the rule again). Failing that, NARROW TO FIT (Auto width only, never a Domino or a stored
    * mortise): the better of (2) `later` narrowed alone and (3) both joints narrowed to one width (`earlier` planned now, Auto width,
    * not yet narrowed, the two widths an even number of grid steps apart), each the largest width at which tier 1's stagger is non-zero, by the larger SMALLER tenon width, a tie to (2);
-   * the winner's `width` and `shift` are set and the pass re-runs. Else the skip, flagged `shopNoRoom` (`looseNoRoomToStagger`).
+   * the winner's `width` and `shift` are set and the pass re-runs; a tier is not tried when any entry of a joint it would narrow is on a part
+   * whose storage another world part shares (`storageShared`; final review C1). Else the skip, flagged `shopNoRoom`
+   * (`looseNoRoomToStagger`). Once tier 1 runs it leaves every entry at its `h0`: a caller must not read `h` after it returns
+   * (`corners()` resets it each pass).
    */
   const shopStagger = (later: number, earlier: number, b: Board, other?: string, part?: string): Exclude<Corner, null> => {
     const today: Corner = { later, earlier };
@@ -638,14 +643,18 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       }
     };
     const W = (k: number) => ofJoint(k)[0]!.long0;
+    // Final review C1: a joint is never narrowed when ANY of its entries sits on a part whose storage another world part shares (a
+    // Shape user, a definition's copy): the narrowed mouth would leave its mate's, the union would keep both, and they would meet
+    // there with nothing pairing them. Tier 1 alone, then the no-room skip.
+    const narrowable = (k: number) => ofJoint(k).every((e) => !storageShared(byId.get(e.s.b.id)!));
     // Tier 2: narrow the later joint alone; its smaller width is against the earlier joint's (or a stored mortise's: only tier).
-    const t2 = autoWidth.has(later) ? search([later], W(later)) : null;
+    const t2 = autoWidth.has(later) && narrowable(later) ? search([later], W(later)) : null;
     // Tier 3: narrow both to one width, from the smaller of the two; only an earlier joint planned now, Auto width, not yet narrowed,
     // and only when the two widths differ by an EVEN number of grid steps (fix round 1: else one of them would narrow by an odd
     // number, its centre kept, and its mouth's start would leave the grid; tier 2 or the skip decides).
     const evenApart = (j: number, k: number) => Math.abs(Math.round((W(j) - W(k)) * r.per)) % 2 === 0;
     const t3 = earlier >= 0 && autoWidth.has(later) && autoWidth.has(earlier) && !width.has(earlier) && evenApart(later, earlier)
-      ? search([later, earlier], Math.min(W(later), W(earlier))) : null;
+      && narrowable(later) && narrowable(earlier) ? search([later, earlier], Math.min(W(later), W(earlier))) : null;
     // The larger SMALLER tenon width wins, a tie to tier 2 (it changes one joint).
     const small2 = t2 && earlier >= 0 ? Math.min(t2.w, ofJoint(earlier)[0]!.long) : t2?.w;
     const pick = t2 && (!t3 || small2! >= t3.w - EPS) ? { ...t2, js: [later] } : t3 ? { ...t3, js: [later, earlier] } : null;

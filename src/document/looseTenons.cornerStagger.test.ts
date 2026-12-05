@@ -13,6 +13,7 @@ import { apronPlan } from './aprons';
 import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
 import { LOOSE_TABLE } from './apronLooseFixture';
 import type { Mortise } from './types';
+import { linkByRole } from './roleLinks';
 
 /*
  * Shop-made loose tenons at a corner (fu 947, spec `2026-12-04-sloyd-shop-made-corner-stagger-design.md`): where a SQUARE corner of
@@ -88,6 +89,21 @@ function planOf(d: SloydDocument, f: LooseFields): Plan {
   return lp;
 }
 const faultFree = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf(b).every((m) => mortiseFaults(b, m, d.bandTypes).length === 0));
+/** Every mortise no recognised loose pair uses, as `part n/total` (empty: none). Fu 947 final review C1: a narrowed mouth on a
+ *  linked rail stopped matching its Shape-mate's and left both rails' copies unpaired. No cut tenons in these fixtures. */
+function unpairedMortises(d: SloydDocument): string[] {
+  const flat = flatDocument(d);
+  const used = new Map<number, Set<string>>();
+  const mark = (i: number, id: string) => { const s = used.get(i) ?? new Set<string>(); s.add(id); used.set(i, s); };
+  for (const j of looseTenonJoints(flat)) for (const q of j.pairs) { mark(j.a, q.ma); mark(j.b, q.mb); }
+  const out: string[] = [];
+  flat.boards.forEach((b, i) => {
+    const ms = mortisesOf(b);
+    const n = ms.filter((m) => !used.get(i)?.has(m.id)).length;
+    if (n > 0) out.push(`${b.name} ${n}/${ms.length}`);
+  });
+  return out;
+}
 /** The mortises in part `part` of the recognised loose joint between `rail` and `part`. */
 function jointMortises(d: SloydDocument, rail: string, part: string): { b: Board; ms: Mortise[] } {
   const flat = flatDocument(d);
@@ -119,6 +135,7 @@ describe('tier 1: a typed-2 shop-made square corner staggers its later joint at 
       expect(lp.joints).toBe(8);
       const after = applyLooseTenons(d, lp);
       expect(faultFree(after)).toBe(true);
+      expect(unpairedMortises(after)).toEqual([]);
       for (const leg of ['Front left', 'Front right', 'Back left', 'Back right']) {
         const b = worldParts(after).find((x) => x.name === leg)!;
         for (const m of mortisesOf(b)) expect(m.depth).toBe(1 + c);
@@ -140,7 +157,9 @@ describe('tier 1: a typed-2 shop-made square corner staggers its later joint at 
     expect(lp.joints).toBe(4);
     expect(lp.skipped).toHaveLength(4);
     for (const sk of lp.skipped) expect(sk.reason).toBe(looseNoRoomToStagger(`${sk.b.startsWith('Front') ? 'Rail 0' : 'Rail 1'} – ${sk.b}`, sk.b));
-    expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
+    const done = applyLooseTenons(d, lp);
+    expect(faultFree(done)).toBe(true);
+    expect(unpairedMortises(done)).toEqual([]);
   });
 
   /** The 8" table made a T-leg at Front left: `ys` 3"-wide rails, each a copy of the front rail on the far side of the leg (its -X
@@ -161,6 +180,7 @@ describe('tier 1: a typed-2 shop-made square corner staggers its later joint at 
     expect(lp.joints).toBe(9);
     const after = applyLooseTenons(d, lp);
     expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
     const front = jointMortises(after, 'Rail 0', 'Front left');
     const side = jointMortises(after, 'Rail 2', 'Front left');
     for (const m of side.ms) expect(worldY(side.b, m) - worldY(front.b, front.ms[0]!)).toBeCloseTo(-2.0625, 9);
@@ -173,7 +193,9 @@ describe('tier 1: a typed-2 shop-made square corner staggers its later joint at 
     const lp = planOf(d, { ...rows2(0.25), width: 2 });
     expect(lp.skipped).toEqual([{ a: 'Rail 2', b: 'Front left', reason: looseNoRoomToStagger('Rail 0 – Front left', 'Front left') }]);
     expect(lp.joints).toBe(9);
-    expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
+    const done = applyLooseTenons(d, lp);
+    expect(faultFree(done)).toBe(true);
+    expect(unpairedMortises(done)).toEqual([]);
   });
 
   it('the same T-leg at Auto width: tier 3 narrows the corner to fit between the third and fourth rails (10 of 10)', () => {
@@ -186,6 +208,7 @@ describe('tier 1: a typed-2 shop-made square corner staggers its later joint at 
     expect(lp.joints).toBe(10);
     const after = applyLooseTenons(d, lp);
     expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
     const front = jointMortises(after, 'Rail 0', 'Front left');
     const side = jointMortises(after, 'Rail 2', 'Front left');
     for (const m of [...front.ms, ...side.ms]) expect(m.long).toBe(0.875);
@@ -214,6 +237,7 @@ describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 
         expect(lp.joints).toBe(8);
         const after = applyLooseTenons(d, lp);
         expect(faultFree(after)).toBe(true);
+        expect(unpairedMortises(after)).toEqual([]);
         const front = jointMortises(after, 'Rail 0', 'Front left');
         const side = jointMortises(after, 'Rail 2', 'Front left');
         expect(front.ms).toHaveLength(2);
@@ -235,6 +259,7 @@ describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 
     }
     const after = applyLooseTenons(d, lp);
     expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
     for (const b of worldParts(after)) for (const m of mortisesOf(b)) expect(m.long).toBe(2);
   });
 
@@ -242,6 +267,7 @@ describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 
     for (const rail of [3, 4, 5, 6]) {
       const d = railTable(rail, 1.5);
       const after = applyLooseTenons(d, planOf(d, rows2(0.25)));
+      expect([rail, unpairedMortises(after)]).toEqual([rail, []]);
       let narrowed = 0;
       // Legs AND rails (each rail's mortises run along its width, world Y, as the leg's do).
       for (const b of worldParts(after)) {
@@ -267,6 +293,7 @@ describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 
     expect(lp.joints).toBe(8);
     const after = applyLooseTenons(d, lp);
     expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
     for (const b of worldParts(after)) for (const m of mortisesOf(b)) expect([b.name, onGrid(b, m)]).toEqual([b.name, true]);
     const front = jointMortises(after, 'Rail 0', 'Front left');
     const side = jointMortises(after, 'Rail 2', 'Front left');
@@ -303,6 +330,7 @@ describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 
     expect(lp.joints).toBe(8);
     const after = applyLooseTenons(d, lp);
     expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
     const front = jointMortises(after, 'Rail 0', 'Front left');
     const side = jointMortises(after, 'Rail 2', 'Front left');
     for (const m of front.ms) expect(m.long).toBe(1);
@@ -323,6 +351,67 @@ describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 
     expect(lp.joints).toBe(alone.joints + 8 - lp.skipped.length);
     const mine = (d: SloydDocument) => worldParts(d).filter((b) => !b.id.startsWith('S-')).map((b) => [b.name, mortisesOf(b).map(({ id: _id, ...m }) => m)]);
     expect(mine(applyLooseTenons(both, lp))).toEqual(mine(applyLooseTenons(big, alone)));
+    expect(unpairedMortises(applyLooseTenons(both, lp))).toEqual([]);
+  });
+});
+
+describe('narrowing is never tried on a joint with an entry on a LINKED or copied part (fu 947 final review C1)', () => {
+  /** `railTable(rail, 1.5)` with the rails in `groups` linked by role (`linkByRole`: each group one Shape). */
+  const linkedRails = (rail: number, groups: readonly (readonly string[])[]): SloydDocument => {
+    const d = railTable(rail, 1.5);
+    const roles = new Map<string, string>();
+    groups.forEach((g, i) => { for (const n of g) roles.set(d.boards.find((b) => b.name === n)!.id, `rails ${i}`); });
+    const out = linkByRole(d, roles);
+    expect(out.boards.filter((b) => b.name.startsWith('Rail') && b.shape !== undefined).length).toBe(groups.flat().length);
+    return out;
+  };
+  const IN_PAIRS = [['Rail 0', 'Rail 1'], ['Rail 2', 'Rail 3']] as const;
+  // MASTER's plan (fe36345e, captured in a throwaway worktree on this fixture, at Auto and at Width 2, rails 1" or 1-1/2" thick): 4
+  // joints, the four side-rail joints skipped, no unpaired mortise, for rails linked in pairs at 3", 4", 5", 6" and for Rail 2+3 alone
+  // at 4". The branch narrowed a linked rail's joint (tier 2/3), its mouth left its Shape-mate's: 5 or 6 joints, a joint master made
+  // skipped and up to 4 of 4 mortises on a rail unpaired. Tier 1 is unavailable here (no room at full width), so the skip is the no-
+  // room one (master's words were step 7's `would meet the … joint's mortise`).
+  const MASTER_SKIPS = [['Rail 2', 'Front left'], ['Rail 3', 'Front right'], ['Rail 2', 'Back left'], ['Rail 3', 'Back right']];
+  const pinMaster = (d: SloydDocument) => {
+    const lp = planOf(d, rows2(0.25));
+    expect(lp.joints).toBe(4);
+    expect(lp.skipped.map((s) => [s.a, s.b])).toEqual(MASTER_SKIPS);
+    for (const s of lp.skipped) expect(s.reason).toBe(looseNoRoomToStagger(`${s.b.startsWith('Front') ? 'Rail 0' : 'Rail 1'} – ${s.b}`, s.b));
+    const after = applyLooseTenons(d, lp);
+    expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
+    // The same as Width typed 2" (tier 1 only), which was already master's.
+    expect(written(d, rows2(0.25))).toEqual(written(d, { ...rows2(0.25), width: 2 }));
+  };
+  for (const rail of [3, 4, 5, 6]) {
+    it(`${rail}" rails linked in pairs, Rows 2 typed, T 1/4": master's plan, no unpaired mortise`, () => pinMaster(linkedRails(rail, IN_PAIRS)));
+  }
+  it('4" rails, only Rail 2+3 linked: master\'s plan, no unpaired mortise', () => pinMaster(linkedRails(4, [['Rail 2', 'Rail 3']])));
+
+  it('4" rails, only Rail 0+1 (the EARLIER joints\' rails) linked: tier 2 still narrows the unlinked side rail alone; tier 3 is not tried', () => {
+    // Unlinked, tier 3 wins here (both 1-1/8"); with Rail 0's entries on a Shape user, only tier 2 (Rail 2 alone) is open: the
+    // clause-(b) case (ii)'s numbers, E kept at 2", L 5/8" shifted 1-3/8" up.
+    const d = linkedRails(4, [['Rail 0', 'Rail 1']]);
+    const lp = planOf(d, rows2(0.25));
+    expect([lp.joints, lp.skipped]).toEqual([8, []]);
+    const after = applyLooseTenons(d, lp);
+    expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
+    const front = jointMortises(after, 'Rail 0', 'Front left');
+    const side = jointMortises(after, 'Rail 2', 'Front left');
+    for (const m of front.ms) expect(m.long).toBe(2);
+    for (const m of side.ms) expect(m.long).toBeCloseTo(0.625, 9);
+    for (const m of side.ms) expect(worldY(side.b, m) - worldY(front.b, front.ms[0]!)).toBeCloseTo(1.375, 9);
+  });
+
+  it('8" rails linked in pairs: tier 1 (a stagger, nothing narrowed) still joins all 8, no unpaired mortise', () => {
+    const d = linkedRails(8, IN_PAIRS);
+    const lp = planOf(d, rows2(0.25));
+    expect([lp.joints, lp.skipped]).toEqual([8, []]);
+    const after = applyLooseTenons(d, lp);
+    expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
+    for (const b of worldParts(after)) for (const m of mortisesOf(b)) expect(m.long).toBe(2);
   });
 });
 
@@ -353,6 +442,7 @@ describe('clause (b): a planned typed-2 shop-made joint staggered past a STORED 
       expect([t, lp.joints, lp.skipped]).toEqual([t, 1, []]);
       const after = applyLooseTenons(d, lp);
       expect(faultFree(after)).toBe(true);
+      expect(unpairedMortises(after)).toEqual([]);
       for (const m of stored) expect(legMortises(after).find((x) => x.id === m.id)).toEqual(m);
       const front = jointMortises(after, 'Rail 0', 'Front left');
       const sideMs = jointMortises(after, 'Rail 2', 'Front left');
@@ -371,6 +461,7 @@ describe('clause (b): a planned typed-2 shop-made joint staggered past a STORED 
       expect([t, lp.joints, lp.skipped]).toEqual([t, 1, []]);
       const after = applyLooseTenons(d, lp);
       expect(faultFree(after)).toBe(true);
+      expect(unpairedMortises(after)).toEqual([]);
       for (const m of stored) expect(legMortises(after).find((x) => x.id === m.id)).toEqual(m);
       const front = jointMortises(after, 'Rail 0', 'Front left');
       const sideMs = jointMortises(after, 'Rail 2', 'Front left');
@@ -442,6 +533,7 @@ describe('clause (b): a planned typed-2 shop-made joint staggered past a STORED 
       expect([f.rows, lp.joints, lp.skipped]).toEqual([f.rows, 1, []]);
       const again = applyLooseTenons(after, lp);
       expect(faultFree(again)).toBe(true);
+      expect(unpairedMortises(again)).toEqual([]);
       expect(jointMortises(again, 'Rail 2', 'Front left').ms.map(({ id: _id, ...m }) => m)).toEqual(before);
     }
   });
