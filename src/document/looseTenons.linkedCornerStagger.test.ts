@@ -19,7 +19,7 @@ import { linkByRole } from './roleLinks';
  * Linked tables, shop-made loose tenons (fu 951): the snapshots below were taken on
  * MASTER's code, before the change. Every one except the typed-Width one must stay green through the round; the stray counter
  * (`strays`) is what later tasks assert reads 0. The `rows 2 width 1` snapshots were re-taken at fu 951 A (the face rule for
- * typed-2 shop-made joints on Shape users): every linked leg's thickness-face joints moved 17/16" up.
+ * typed-2 shop-made joints on Shape users): every linked leg's thickness-face joints moved 17/16" (up then; DOWN since fix round 5, re-taken).
  */
 
 type Pair = readonly [string, string];
@@ -171,7 +171,8 @@ const ys = (b: Board, face: 'width' | 'thickness') => [...new Set(mortisesOf(b).
   const c = mortiseFrame(b, m).centre;
   return Math.round(toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1] * 1e6) / 1e6;
 }))].sort((x, y) => x - y);
-/** Every leg: its thickness-face stations are its width-face ones moved `by` up the world (the joints' layouts are alike). */
+/** Every leg: its thickness-face stations are its width-face ones moved `by` along world Y (negative: DOWN; the joints' layouts are
+ *  alike). */
 const offsetBy = (d: SloydDocument, by: number, label: string) => {
   for (const b of worldParts(d).filter((x) => LEG_NAMES.includes(x.name))) {
     const wy = ys(b, 'width'); const ty = ys(b, 'thickness');
@@ -191,8 +192,9 @@ describe('A (fu 951): the face rule for typed-2 shop-made joints on Shape users'
       const after = applyLooseTenons(d, lp);
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
-      // Auto W = 2": ceilGrid(2 + 1/32) = 33/16, up the world (the run is vertical).
-      offsetBy(after, 33 / 16, label);
+      // Auto W = 2": ceilGrid(2 + 1/32) = 33/16, DOWN the world (the run is vertical; fu 951 fix round 5: a shop-made joint's
+      // face rule goes down, away from the legs' tops where a narrower rail's mortises sit).
+      offsetBy(after, -33 / 16, label);
     }
   });
 
@@ -205,8 +207,8 @@ describe('A (fu 951): the face rule for typed-2 shop-made joints on Shape users'
       const after = applyLooseTenons(d, lp);
       expect(worldParts(after).flatMap((b) => mortisesOf(b).map((m) => m.long)).every((x) => x === 1), label).toBe(true);
       expect(faultFree(after), label).toBe(true);
-      // ceilGrid(1 + 1/32) = 17/16, well inside a 7" or 8" rail's run.
-      offsetBy(after, 17 / 16, label);
+      // ceilGrid(1 + 1/32) = 17/16 down, well inside a 7" or 8" rail's run.
+      offsetBy(after, -17 / 16, label);
     }
 
     // Where the offset does NOT fit (a 3" rail's usable run is too short for 17/16"), the joint stays CENTRED (offset 0). With all four
@@ -272,8 +274,8 @@ describe('B (fu 951): one width per linked set', () => {
   }, 300_000);
 
   it('shifts: 4" rails offset by ceilGrid(1.125 + 1/32) = 19/16; 9" by 23/16', () => {
-    // By hand: 1.125 + 1/32 = 18.5/16, up to the grid 19/16; 1.375 + 1/32 = 22.5/16, up to 23/16 (the run is vertical: up).
-    for (const [w, by] of [[4, 19 / 16], [9, 23 / 16]] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+    // By hand: 1.125 + 1/32 = 18.5/16, up to the grid 19/16; 1.375 + 1/32 = 22.5/16, up to 23/16 (the run is vertical: DOWN, fix round 5).
+    for (const [w, by] of [[4, -19 / 16], [9, -23 / 16]] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `linked ${w}x${t} T ${T}`;
       const d = railTable(w, t, 'linked');
       const lp = planOf(d, rows2(T));
@@ -324,7 +326,9 @@ describe('B (fu 951): one width per linked set', () => {
   // joints' thickness-face mortises 33/16" up into the front joints' (centred, square): the four side joints skipped (4 of 8; master,
   // with no offset, 8 at 1-13/16" / 2"). Now each member narrows on its OWN parity under one nominal W'.
   it('mixed widths an odd number of steps apart (2-5/16" front/back, 7" and 8" sides): never fewer than master\'s 8', () => {
-    const WANT: Record<number, [number, number]> = { 7: [1.0625, 1.125], 8: [1.3125, 1.375] };
+    // Fix round 5 (offset DOWN): the set narrows only one step for the sides (was 1-1/16" / 1-1/8" at 7", 1-5/16" / 1-3/8" at 8"
+    // offset up); the fronts keep master's 1-13/16".
+    const WANT: Record<number, [number, number]> = { 7: [1.8125, 1.75], 8: [1.8125, 1.75] };
     for (const legs of ['linked', 'turned'] as const) for (const side of [7, 8]) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125/${side}x${t} T ${T}`;
       const d = mixedTable(2.3125, side, t, legs);
@@ -340,8 +344,8 @@ describe('B (fu 951): one width per linked set', () => {
   });
 
   // Fix round 1 (review Important 2): the parity rule. 2-5/16" front/back (W 29/16") and 5" sides (W 32/16") both narrow: the
-  // fronts to 9/16" (20 steps below their W), the sides to 10/16" (22 steps below theirs). One shared width would put one of them an
-  // odd number of steps below its W, its start (centre kept) off the grid.
+  // fronts to 23/16" (6 steps below their W), the sides to 22/16" (10 steps below theirs); offset up (before fix round 5) they took
+  // 9/16" and 10/16". One shared width would put one of them an odd number of steps below its W, its start (centre kept) off the grid.
   it('a set whose Auto widths differ by an odd number of steps: each narrows on its own parity, every start on the grid', () => {
     for (const legs of ['linked', 'turned'] as const) for (const [t, T] of [[1, 0.25], [1, null], [1.5, 0.25]] as const) {
       const label = `${legs} 2.3125/5x${t} T ${T}`;
@@ -353,7 +357,7 @@ describe('B (fu 951): one width per linked set', () => {
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
       expect(startsOnGrid(after), label).toBe(true);
-      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [0.5625], [0.625]]);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [1.4375], [1.375]]);
     }
   });
 
@@ -372,11 +376,11 @@ describe('B (fu 951): one width per linked set', () => {
     expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
   });
 
-  // Fix round 2 (review): front 2-5/16", back 5", sides 7", linked legs. Every offset side station lands in the union's front or back
-  // width-face mortises, so no width passes B's test; before the fix the sides were still offset (always) and step 7 skipped them
-  // with the back joints: 2 joints against master's 6. A set no width passes now stays CENTRED (as an offset off the run does), and
-  // the plan is master's: the back joints meet the front ones on the union's width face and are skipped, as on master.
-  it('front 2-5/16", back 5", sides 7", linked legs: master\'s 6 (a set no width passes stays centred)', () => {
+  // Fix round 2 (review): front 2-5/16", back 5", sides 7", linked legs. Offset UP, every side station landed in the union's front or
+  // back width-face mortises, no width passed B's test, and the set stayed CENTRED (master's plan, 1-13/16" / 2"). Offset DOWN (fix
+  // round 5) the set passes one step narrower, 1-3/4" for the sides: still master's 6 (the back joints meet the front ones on the
+  // union's width face and are skipped, as on master).
+  it('front 2-5/16", back 5", sides 7", linked legs: master\'s 6', () => {
     for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125|5|7 x${t} T ${T}`;
       const d = mixedTable(2.3125, 7, t, legs, 5);
@@ -388,7 +392,23 @@ describe('B (fu 951): one width per linked set', () => {
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
       expect(startsOnGrid(after), label).toBe(true);
-      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [1.8125], [2]]);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [1.8125], [1.75]]);
+    }
+  });
+  // Fix round 2's ruling, re-pinned on a layout where it still fires with the offset DOWN: front 3", back 8", sides 7", linked legs.
+  // No width passes the sides' set, so it stays CENTRED (never offset) and the plan is master's, 4: the side joints meet the front and
+  // back ones and are skipped, as on master.
+  it('front 3", back 8", sides 7", linked legs: a set no width passes stays centred (master\'s 4)', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} 3|8|7 x${t} T ${T}`;
+      const d = mixedTable(3, 7, t, legs, 8);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints, lp.skipped.map((s) => s.a).sort()]).toEqual([label, 4, ['Rail 2', 'Rail 2', 'Rail 3', 'Rail 3']]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect(startsOnGrid(after), label).toBe(true);
     }
   });
 
@@ -477,13 +497,13 @@ describe('B (fu 951): one width per linked set', () => {
     }
   });
 
-  // Fix round 4 (review finding 2), OPEN, the user's call: the SIDES first, then front and back, where a front or back rail is
-  // narrower than the sides. "Always offset" moves the first action's side joints up by ceilGrid(2 + 1/32) = 33/16 (nothing else is
-  // there to judge them against), to 25-9/16"–27-9/16" on every leg; the 2-5/16" front rail's centred mortise needs 25-15/16"–27-3/4".
-  // Its centre lies inside that band (no narrowing clears it), its run has no room to shift, fu 922 cannot shorten it past `hMin`,
-  // and a Shape user takes no tier-1 stagger: the second action skips all four. Master (sides centred) joins 4 + 2. Pinned as it is,
-  // KNOWN FEWER than master, until the user rules.
-  it('KNOWN FEWER than master (open): sides FIRST, front 2-5/16", back 2-1/2", sides 7": 4 + 0 against master\'s 4 + 2', () => {
+  // Fix round 4 (review finding 2) and fix round 5 (the controller's ruling on the DIRECTION): the SIDES first, then front and back,
+  // where a front or back rail is narrower than the sides. Offset UP (fu 936's Domino tie rule), the first action's side joints went
+  // to 25-9/16"–27-9/16" on every leg (ceilGrid(2 + 1/32) = 33/16 over the centre, 24-1/2"), exactly where the 2-5/16" front rail's
+  // centred mortise must go (25-15/16"–27-3/4", the rail flush with the legs' tops): no lever cleared it, and the second action
+  // skipped all four (4 + 0 against master's 4 + 2). A shop-made joint's face rule now offsets DOWN (`faceDir`), clear of the high,
+  // narrow rails: master's 4 + 2 (the back joints still meet the front ones on the union's width face, as on master).
+  it('sides FIRST, front 2-5/16", back 2-1/2", sides 7": never fewer than master\'s 4 + 2 (the face rule offsets DOWN)', () => {
     for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125|2.5|7 x${t} T ${T}`;
       const d = mixedTable(2.3125, 7, t, legs, 2.5);
@@ -492,7 +512,7 @@ describe('B (fu 951): one width per linked set', () => {
       const d1 = applyLooseTenons(d, p1);
       const p2 = looseTenonPlan(d1, ids(d1, frontBack), rows2(T));
       if (typeof p2 === 'string') throw new Error(`${label}: ${p2}`);
-      expect([label, p1.joints, p2.joints, p2.skipped.length]).toEqual([label, 4, 0, 4]);
+      expect([label, p1.joints, p2.joints >= 2, p1.joints + p2.joints >= 6]).toEqual([label, 4, true, true]);
       const after = applyLooseTenons(d1, p2);
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);

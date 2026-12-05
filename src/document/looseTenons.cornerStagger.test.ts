@@ -70,8 +70,8 @@ describe('byte for byte: every plan master joins or skips outside the gates is u
   });
 
   // Fu 951 A (linked corner stagger spec, always offset): re-baselined 2026-12-05. A shared part is still never staggered, but the
-  // face rule now offsets the side rails' thickness-face leg mortises by 33/16" up, so all 8 join (master's plan skipped the four
-  // side-rail joints). The title (and so the snapshot key) is kept.
+  // face rule now offsets the side rails' thickness-face leg mortises by 33/16" (down since fu 951 fix round 5, re-taken), so all 8
+  // join (master's plan skipped the four side-rail joints). The title (and so the snapshot key) is kept.
   it('a LINKED turn-0 Rows-2 table at 8": master\'s plan (no stagger on a shared part)', () => {
     for (const thickness of [0.25, null]) {
       expect(written(railTable(8, 1.5, true), { ...FIELDS, thickness, rows: 2 })).toMatchSnapshot(`linked 8x1.5 rows 2 T ${thickness}`);

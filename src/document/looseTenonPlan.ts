@@ -514,7 +514,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   /** Entry `e`'s run on part `b` (in `b`'s frame): `i` the axis it runs along, `sign` its direction per unit of `s`, and `prefer` the
    *  tie's sign of `s` — up the world when the run climbs or falls, else toward A's run start IN ITS STORED FRAME (a negative `s`; a
    *  positive one when A is mirrored along the run, step 6's `flip`; fu 932 M3 final review M5). Null off `b`'s axes. */
-  const runOn = (e: Entry, b: Board): { i: number; sign: number; prefer: number } | null => {
+  const runOn = (e: Entry, b: Board): { i: number; sign: number; prefer: number; vertical: boolean } | null => {
     // Through `mOn` (fu 951 D): on a Shape target `b` is the representative, in whose frame another user's entry is read. On the
     // entry's own part `mOn` is `mortiseOf`.
     const c0 = mortiseFrame(b, mOn(b, e)).centre;
@@ -524,7 +524,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     if (Math.abs(Math.abs(u[i]!) - 1) > 1e-9) return null;
     const up = toWorld(b, { length: c0[0] + u[0]!, width: c0[1] + u[1]!, thickness: c0[2] + u[2]! })[1]! - toWorld(b, { length: c0[0], width: c0[1], thickness: c0[2] })[1]!;
     const prefer = Math.abs(up) > 1e-9 ? Math.sign(up) : runBounds.get(e.joint)!.flip ? 1 : -1;
-    return { i, sign: Math.sign(u[i]!), prefer };
+    return { i, sign: Math.sign(u[i]!), prefer, vertical: Math.abs(up) > 1e-9 };
   };
   /** Joint `L`'s stagger bounds: `runBounds`', widened by `d = (W − W') / 2` each way when it is NARROWED (fu 947: each station keeps
    *  its centre, so its start moves in by `d` and may move `d` further either way), by fu 947's tiers or its linked set (fu 951 B). */
@@ -854,6 +854,14 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   // Shape user, and (fu 951 A, linked corner stagger spec; the user's ruling: always offset) a SHOP-MADE entry of a joint typed Rows 2
   // entering a `thickness` face of a Shape user (never on `offsetFaces` alone: Add apron's rows are Auto). Read by fu 951 B's set
   // width and by the rule itself (below).
+  /** The FACE RULE's DIRECTION (the sign of its shift `s`), the ONE home. A Domino keeps fu 936's tie rule, `run.prefer` (up the
+   *  world when the run has a vertical component). A typed-2 SHOP-MADE entry (fu 951 fix round 5, the controller's ruling; the user
+   *  ruled "always offset", the direction was the spec's detail) goes the OTHER way on a run with a vertical component: DOWN the world.
+   *  An apron is usually flush with the leg's top, so a narrower front or back rail's mortises sit HIGH on the leg; offsetting the
+   *  other face's joints downward keeps them clear in any action order (measured: up, the sides joined FIRST were offset into a
+   *  narrower front rail's place and the later front and back joints were skipped). A run with no vertical component keeps
+   *  `run.prefer`'s rule (toward A's run start in its stored frame). */
+  const faceDir = (e: Entry, run: { prefer: number; vertical: boolean }) => (e.domino === undefined && run.vertical ? -run.prefer : run.prefer);
   const faceRuled = (e: Entry) => e.s.face === 'thickness' && (e.domino !== undefined
     ? (opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)
     : typed2.has(e.joint) && shared(e.s.b));
@@ -925,7 +933,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * member at its width; the sets decided before at theirs; every member of a set NOT YET decided (`pending`) at its own `at` (fu
    * 947's tier 3, both joints of a corner at one width: two sets that meet only in unshared parts, linked rails on unlinked legs, are
    * each decided as if the other will narrow with it; the later set then decides its own); every face-ruled member shifted by
-   * `prefer · ceilGrid(w + TOUCH)`, `w` its width (the face rule's number); every entry at `h0`. It passes when:
+   * `faceDir · ceilGrid(w + TOUCH)`, `w` its width (the face rule's number); every entry at `h0`. It passes when:
    * (i) each shift lies in the member's usable run (`boundsOf` at its width);
    * (ii) on each Shape target, each shifted member's entries clear the set's UNSHIFTED entries and the target's STORED mortises (fix
    *      round 3: an earlier action's) that are SQUARE to them by TOUCH (`staggerProbe`'s intervals at shift 0, read on the
@@ -964,7 +972,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         if (!js.includes(e.joint) || shifts.has(e.joint) || !faceRuled(e)) continue;
         const run = runOn(e, byId.get(e.s.b.id)!);
         const { lo, hi } = boundsOf(e.joint);
-        const s0 = run ? run.prefer * ceilGrid(at(e.joint, w) + TOUCH) : NaN;
+        const s0 = run ? faceDir(e, run) * ceilGrid(at(e.joint, w) + TOUCH) : NaN;
         if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) return false;
         shifts.set(e.joint, s0);
       }
@@ -977,6 +985,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           // against the earlier action's mortises), when square. Fix round 4 (review): a TILTED stored one is passed through BEFORE the
           // square test (a tilt turns its axis off square), so `staggerProbe` reaches it and answers `'tilted'` wherever it overlaps
           // across: fu 947 treats a tilted blocker as unavailable, and the set fails (centred). Planned entries are never tilted.
+          // CONSERVATIVE, consistent with fu 947. Under the down offset no measured layout needs it to stay >= master (fu 951 fix
+          // round 5: dropping it joins more on the layouts probed, never fewer); it is kept as a defensive rule, not a pinned count.
           const tilted = (om: Mortise) => (om.tiltAlong ?? 0) !== 0 || (om.tiltAcross ?? 0) !== 0;
           const s = staggerProbe(L, b, (m, om, by) => (by === undefined && tilted(om))
             || ((by === undefined || (js.includes(by.joint) && !shifts.has(by.joint)))
@@ -1044,7 +1054,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   }
 
   // The FACE RULE itself: each face-ruled entry's joint is offset along its run by ceilGrid(Wj + TOUCH), Wj the joint's width (its
-  // own width under its set's nominal `W'`, `at`, else its layout's `W`), toward the tie's side; the whole joint moves (both sides,
+  // own width under its set's nominal `W'`, `at`, else its layout's `W`), in the face rule's direction (`faceDir`); the whole joint moves (both sides,
   // every station and row). Off the usable run (`boundsOf`), or in a set no width passes (`centred`), it stays CENTRED (final review
   // I1: never worse than before the rule; step 7 then refuses only what really meets, in today's words). Set once; kept through
   // every skip.
@@ -1056,7 +1066,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const { lo, hi } = boundsOf(e.joint);
     // The joint's width: its own width in its linked set (fu 951 B, `at`), else its layout's `W` (a Domino's size), the ONE read site.
     const Wj = fixedWidth.get(e.joint) ?? e.long0;
-    const s0 = run ? run.prefer * ceilGrid(Wj + TOUCH) : NaN;
+    const s0 = run ? faceDir(e, run) * ceilGrid(Wj + TOUCH) : NaN;
     if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) continue;
     fixedShift.set(e.joint, s0);
   }
