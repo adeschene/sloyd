@@ -236,10 +236,11 @@ const startsOnGrid = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf
   const start = (toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1] - m.long / 2) * 16;
   return Math.abs(start - Math.round(start)) < 1e-6;
 }));
-/** `railTable` with the front and back rails (Rail 0, 1) `front` wide and the side rails (Rail 2, 3) `side` wide. */
-function mixedTable(front: number, side: number, thickness: number, legs: Legs): SloydDocument {
-  const f = railsFor(front, thickness); const s = railsFor(side, thickness);
-  return insertItems(legBase(legs), null, { boards: [f[0]!, f[1]!, s[2]!, s[3]!] });
+/** `railTable` with the front rail (Rail 0) `front` wide, the back rail (Rail 1) `back` wide (default `front`) and the side rails
+ *  (Rail 2, 3) `side` wide. */
+function mixedTable(front: number, side: number, thickness: number, legs: Legs, back = front): SloydDocument {
+  const f = railsFor(front, thickness); const k = railsFor(back, thickness); const s = railsFor(side, thickness);
+  return insertItems(legBase(legs), null, { boards: [f[0]!, k[1]!, s[2]!, s[3]!] });
 }
 /** The distinct `long`s of a part's mortises. */
 const longsOf = (d: SloydDocument, name: string) => [...new Set(mortisesOf(worldParts(d).find((b) => b.name === name)!).map((m) => m.long))];
@@ -350,8 +351,8 @@ describe('B (fu 951): one width per linked set', () => {
       const after = applyLooseTenons(d, lp);
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
-      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [0.5625], [0.625]]);
       expect(startsOnGrid(after), label).toBe(true);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [0.5625], [0.625]]);
     }
   });
 
@@ -368,5 +369,25 @@ describe('B (fu 951): one width per linked set', () => {
       expect(s.reason).toBe(looseNoRoomToStagger(`${s.b.startsWith('Front') ? 'Rail 0' : 'Rail 1'} – ${s.b}`, s.b, { shared: s.a }));
     }
     expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
+  });
+
+  // Fix round 2 (review): front 2-5/16", back 5", sides 7", linked legs. Every offset side station lands in the union's front or back
+  // width-face mortises, so no width passes B's test; before the fix the sides were still offset (always) and step 7 skipped them
+  // with the back joints: 2 joints against master's 6. A set no width passes now stays CENTRED (as an offset off the run does), and
+  // the plan is master's: the back joints meet the front ones on the union's width face and are skipped, as on master.
+  it('front 2-5/16", back 5", sides 7", linked legs: master\'s 6 (a set no width passes stays centred)', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} 2.3125|5|7 x${t} T ${T}`;
+      const d = mixedTable(2.3125, 7, t, legs, 5);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints]).toEqual([label, 6]);
+      expect(lp.skipped.map((s) => [s.a, s.b])).toEqual([['Rail 1', 'Back left'], ['Rail 1', 'Back right']]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect(startsOnGrid(after), label).toBe(true);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [1.8125], [2]]);
+    }
   });
 });

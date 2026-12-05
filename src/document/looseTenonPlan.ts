@@ -993,10 +993,14 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       if (ok) return new Map(js.map((j) => [j, at(j, w)]));
     }
   };
+  // Fix round 2 (review): a set no width passes (`setWidth` null) is NOT offset: its members stay CENTRED, as a joint whose offset
+  // leaves the usable run does (final review I1: never worse than before the rule). Measured: front 2-5/16", back 5", sides 7" on
+  // linked legs, where every offset station lands in the union's front or back mortises and step 7 skipped the side joints too.
+  const centred = new Set<number>();
   const sets = linkedSets();
   for (const [n, js] of sets.entries()) {
     const ws = setWidth(js, sets.slice(n + 1).flat());
-    if (ws === null) continue;
+    if (ws === null) { for (const j of js) centred.add(j); continue; }
     for (const e of entries) {
       const w = ws.get(e.joint);
       if (w === undefined || w >= e.long0 - EPS) continue;
@@ -1006,15 +1010,16 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   }
 
   // The FACE RULE itself: each face-ruled entry's joint is offset along its run by ceilGrid(Wj + TOUCH), Wj the joint's width (its
-  // set's `W'`, else its layout's `W`), toward the tie's side; the whole joint moves (both sides, every station and row). Off the
-  // usable run (`boundsOf`) it stays CENTRED (final review I1: never worse than before the rule; step 7 then refuses only what really
-  // meets, in today's words). Set once; kept through every skip.
+  // own width under its set's nominal `W'`, `at`, else its layout's `W`), toward the tie's side; the whole joint moves (both sides,
+  // every station and row). Off the usable run (`boundsOf`), or in a set no width passes (`centred`), it stays CENTRED (final review
+  // I1: never worse than before the rule; step 7 then refuses only what really meets, in today's words). Set once; kept through
+  // every skip.
   for (const e of entries) {
-    if (!live.has(e.joint) || fixedShift.has(e.joint) || !faceRuled(e)) continue;
+    if (!live.has(e.joint) || fixedShift.has(e.joint) || !faceRuled(e) || centred.has(e.joint)) continue;
     const b = byId.get(e.s.b.id)!;
     const run = runOn(e, b);
     const { lo, hi } = boundsOf(e.joint);
-    // The joint's width: its linked set's `W'` (fu 951 B), else its layout's `W` (a Domino's size), the ONE read site.
+    // The joint's width: its own width in its linked set (fu 951 B, `at`), else its layout's `W` (a Domino's size), the ONE read site.
     const Wj = fixedWidth.get(e.joint) ?? e.long0;
     const s0 = run ? run.prefer * ceilGrid(Wj + TOUCH) : NaN;
     if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) continue;
