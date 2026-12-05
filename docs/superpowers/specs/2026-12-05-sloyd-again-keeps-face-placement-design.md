@@ -52,3 +52,10 @@ Again with Rows **typed** (1 or 2) is unchanged: the field governs, and a typed 
 - Keep the six fu 951 scans' Again scan at 0 fewer than master.
 - Mutation-test: drop the gate and the pin goes red; invert it and the reverse flow goes red.
 - Browser: one check on the dev server. Run Again over `fu 951 check 8in rails`, a typed-2 plan, with Rows Auto: no mortise moves. Then do the same on a new Rows Auto linked table.
+
+## Amendments during execution (2026-12-05; the controller's rulings, recorded in the SDD ledger)
+1. **The asking scope.** `faceRuleFor` is asked only of shop-made joints with an entry on a Shape user's `thickness` face; every other joint (and every Domino) gets `undefined`. Why: the any-side measure broke the reverse flow. Width-face joints sit centred, but were narrowed by their linked set, so they read as centred, left the set and re-planned at 2", where they met the offset side joints (0 of 8 re-planned).
+2. **"A centred joint joins no linked set" now reads "a joint the answer calls centred".** Why: the answer is only given for the joints asked about (item 1).
+3. **The measure is "exact on the MEAN along the run", not per station.** `faceOffset` compares, per side, the mean stored station with the mean centred station (`x0`) within 1e-9. Why: a typed-Count plan followed by Again, all on Auto, read as offset under a per-station measure and moved 33/16" down against master's [24]. The mean is a closed form, exact under a uniform shift, and symmetric layouts of any count centre on it.
+4. **17 quarter-turned-leg reverse-flow layouts keep the stored table, as master does,** where fu 951 had joined more. Why: leaving the table as stored is this change's goal; the cost is no extra joints from a no-op Again. Pinned.
+5. **The Step 9 evidence is the Auto-then-Again scan:** 5,184 layouts per flow; 3,040 (Auto flow) and 4,032 (reverse flow) identical to master, 0 fewer than master, 0 faults, 0 strays. Why: the briefed scan passes typed rows and cannot exercise this change.
