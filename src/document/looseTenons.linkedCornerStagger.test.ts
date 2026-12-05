@@ -134,7 +134,7 @@ describe('the stray counter (fu 951)', () => {
   });
 });
 
-describe('Q6 (fu 951 C): definition copies plan master\'s plan', () => {
+describe('Q6 (fu 951 C): definition copies plan at least master\'s plan', () => {
   /*
    * Fu 951 C (the controller's ruling): the Q6 gate (no tier-1 shift into a definition's storage, 9610863e) is GONE. Its premise, that
    * Q6 could not be reached on master, was wrong: a definition of side rails alone, placed twice with every partner a world leg, is
@@ -165,12 +165,12 @@ describe('Q6 (fu 951 C): definition copies plan master\'s plan', () => {
     }
   });
 
-  /** Unlinked legs, Rail 0 and Rail 1 plain, the side rails ONE definition (`Side rail`) placed as `Rail 2` and `Rail 3`: the second
-   *  copy a translate of the first (`turn` 0) or turned 180 (`turn` 180), at Rail 3's place either way. */
-  function sideRailDefinition(w: number, t: number, turn: 0 | 180): SloydDocument {
+  /** `legs` (unlinked unless named), Rail 0 and Rail 1 plain, the side rails ONE definition (`Side rail`) placed as `Rail 2` and
+   *  `Rail 3`: the second copy a translate of the first (`turn` 0) or turned 180 (`turn` 180), at Rail 3's place either way. */
+  function sideRailDefinition(w: number, t: number, turn: 0 | 180, legs: Legs = 'unlinked'): SloydDocument {
     const rails = railsFor(w, t);
     const [r2, r3] = [rails[2]!, rails[3]!];
-    const base = insertItems(linkedTableDocument(false), null, { boards: [rails[0]!, rails[1]!] });
+    const base = insertItems(legBase(legs), null, { boards: [rails[0]!, rails[1]!] });
     const make = (p3: [number, number, number]) => migrateDocument({ ...base, definitions: [{ id: 'sr', boards: [{ ...r2, name: 'Side rail', position: [0, 0, 0] }], instances: [], hardware: [] }], instances: [
       { id: 'i2', name: 'Rail 2', definition: 'sr', position: r2.position, rotation: 0 },
       { id: 'i3', name: 'Rail 3', definition: 'sr', position: p3, rotation: turn },
@@ -212,6 +212,38 @@ describe('Q6 (fu 951 C): definition copies plan master\'s plan', () => {
         ['Rail 3 › Side rail', 'Back right', looseNoRoomToStagger('Rail 1 – Back right', 'Back right', { shared: 'Rail 3 › Side rail' })],
       ]);
       const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+  // Fu 951 final review (Critical): the same definition on LINKED, 180-turned and quarter-turned legs, Rows 2 typed. Two fixes:
+  // (a) a typed-2 shop-made joint with an entry on a definition's copy is not face-ruled (as `linkedSets` and test (iii) already
+  // exclude it); (b) test (ii)'s blockers are every UNSHIFTED planned entry (a definition copy's, a typed-width or a Rows-1 joint's
+  // stay centred outside any set), not only the set's own. Measured, every t and T alike:
+  //   linked, turned, every turn and width: master 4 (these skips); before the fixes 8" turn 180 REFUSED the whole action
+  //     ("…linked, but their joints would give them different mortises…").
+  //   quarter, turn 0: master's refusal.
+  //   quarter, 4" turn 180: master 4 (these skips); before the fixes 2.
+  //   quarter, 8" turn 180: 6, fault-free (master 4; before the fixes the refusal): a gain past master, accepted by the controller.
+  // HEAD before the fixes also gave MORE than master on two rows (linked/turned 8" turn 0: 8; quarter 4" turn 0: 2), each through a
+  // face offset into a definition's copy, which (a) withdraws: master's plan there. Mutated (the fix report): reverting (a) fails
+  // first at linked 8" turn 0 (8 joints); reverting (b) at quarter 4" turn 0 (2 joints, not master's refusal).
+  it('linked legs, side rails one definition at turn 0 and 180 (fu 951 final review): never fewer than master', () => {
+    const lt = [['Rail 2 › Side rail', 'Front left'], ['Rail 3 › Side rail', 'Front right'], ['Rail 2 › Side rail', 'Back left'], ['Rail 3 › Side rail', 'Back right']];
+    const quarter4 = [['Rail 2 › Side rail', 'Front left'], ['Rail 0', 'Front right'], ['Rail 1', 'Back left'], ['Rail 3 › Side rail', 'Back right']];
+    const quarter8 = [['Rail 2 › Side rail', 'Front left'], ['Rail 3 › Side rail', 'Back right']];
+    const refusal = 'Rail 3 › Side rail, Rail 2 › Side rail are linked, but their joints would give them different mortises — unlink them first.';
+    for (const legs of LEGS) for (const w of [4, 8]) for (const turn of [0, 180] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} ${w}x${t} T ${T} turn ${turn}`;
+      const d = sideRailDefinition(w, t, turn, legs);
+      const lp = planOf(d, rows2(T));
+      if (legs === 'quarter' && turn === 0) { expect(lp, label).toBe(refusal); continue; }
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const skips = legs !== 'quarter' ? lt : w === 4 ? quarter4 : quarter8;
+      expect([label, lp.joints, lp.skipped.map((x) => [x.a, x.b, x.reason])])
+        .toEqual([label, skips === quarter8 ? 6 : 4, skips.map(([a, b]) => [a, b, looseWouldMeet('Rail 0 – Front left')])]);
+      const after = applyLooseTenons(d, lp);
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(lp.joints);
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
     }
@@ -674,6 +706,35 @@ describe('two actions, Again, definition copies (fu 951)', () => {
       const after = applyLooseTenons(all, ag);
       expect(stripped(after), label).toEqual(stripped(all));
       expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(8);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+  // Fu 957 (fu 951 final review, Important, ACCEPTED by the controller; pinned, not fixed): Again after a Rows AUTO plan is not
+  // idempotent on linked or 180-turned legs. Only the side rails (Rail 2, Rail 3), 1-1/2" thick, Rows Auto doubles them. Again passes
+  // the STORED rows through `rowsFor` (`looseAgain.ts`), so the re-plan reads as typed 2 and fu 951 A's face rule fires: every
+  // mortise moves DOWN 19/16" (4", narrowed 2" -> 1-1/8" as a set) or 33/16" (8", at 2"). Same counts (4 and 4), fault-free, no stray.
+  // MASTER: every mortise identical after Again (26 and 24, 2" wide). A gate is hard: the stored document cannot tell Auto-doubled
+  // rows from typed ones (fu 957).
+  it('KNOWN (fu 957): Again after a Rows Auto plan re-lays linked-leg mortises (master leaves them identical)', () => {
+    const autoRows = (T: number | null): LooseFields => ({ ...FIELDS, thickness: T });
+    const AT: Record<number, [number, number, number, number]> = { 4: [26, 2, 24.8125, 1.125], 8: [24, 2, 21.9375, 2] };
+    for (const legs of ['linked', 'turned'] as const) for (const w of [4, 8]) for (const T of [0.25, null]) {
+      const label = `${legs} ${w} T ${T}`;
+      const rails = railsFor(w, 1.5);
+      const d = insertItems(legBase(legs), null, { boards: [rails[2]!, rails[3]!] });
+      const lp = planOf(d, autoRows(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      const ag = looseAgainPlan(all, ALL(all), autoRows(T));
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, lp.joints, ag.joints, ag.skipped]).toEqual([label, 4, 4, []]);
+      const after = applyLooseTenons(all, ag);
+      const at = (x: SloydDocument) => worldParts(x).filter((b) => LEG_NAMES.includes(b.name)).map((b) =>
+        [b.name, ys(b, 'width'), ys(b, 'thickness'), [...new Set(mortisesOf(b).map((m) => m.long))]]);
+      const [y0, l0, y1, l1] = AT[w]!;
+      expect(at(all), label).toEqual(LEG_NAMES.map((n) => [n, [], [y0], [l0]]));
+      expect(at(after), label).toEqual(LEG_NAMES.map((n) => [n, [], [y1], [l1]]));
+      expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
     }
   });

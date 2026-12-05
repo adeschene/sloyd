@@ -489,7 +489,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const b of world0) keyCount.set(sharedKey(b), (keyCount.get(sharedKey(b)) ?? 0) + 1);
   /** Whether another world part shares `b`'s storage (a Shape's users, a definition's copies). */
   const storageShared = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1;
-  /** A definition's copy (shared storage, no Shape): fu 951 B's linked sets leave a joint on one alone (a non-goal, as before fu 951).
+  /** A definition's copy (shared storage, no Shape): fu 951 B's linked sets and the face rule leave a joint on one alone (a non-goal;
+   *  at least master's plan, fu 951 final review).
    *  Fu 947's tier 1 may shift a later joint into a definition's storage, as on master: every copy then gets the same mortises, and
    *  where the copies would disagree the whole action is refused by the link post-condition (fu 951 C: the Q6 gate is gone). */
   const definitionShared = (b: Board) => storageShared(b) && b.shape === undefined;
@@ -853,8 +854,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
 
   // The FACE RULE's predicate (fu 936, Domino linked faces spec): a Domino entering a `thickness` face of an `offsetFaces` part or a
   // Shape user, and (fu 951 A, linked corner stagger spec; the user's ruling: always offset) a SHOP-MADE entry of a joint typed Rows 2
-  // entering a `thickness` face of a Shape user (never on `offsetFaces` alone: Add apron's rows are Auto). Read by fu 951 B's set
-  // width and by the rule itself (below).
+  // entering a `thickness` face of a Shape user (never on `offsetFaces` alone: Add apron's rows are Auto), unless the joint has an entry
+  // on a definition's copy (fu 951 final review, fix (a): `linkedSets` and test (iii) already left one alone; offset, a TURNED copy's
+  // mortises disagreed and the whole action was refused where master planned 4). Read by fu 951 B's set width and by the rule itself.
   /** The FACE RULE's DIRECTION (the sign of its shift `s`), the ONE home. A Domino keeps fu 936's tie rule, `run.prefer` (up the
    *  world when the run has a vertical component). A typed-2 SHOP-MADE entry (fu 951 fix round 5, the controller's ruling; the user
    *  ruled "always offset", the direction was the spec's detail) goes the OTHER way on a run with a vertical component: DOWN the world.
@@ -865,7 +867,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const faceDir = (e: Entry, run: { prefer: number; vertical: boolean }) => (e.domino === undefined && run.vertical ? -run.prefer : run.prefer);
   const faceRuled = (e: Entry) => e.s.face === 'thickness' && (e.domino !== undefined
     ? (opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)
-    : typed2.has(e.joint) && shared(e.s.b));
+    : typed2.has(e.joint) && shared(e.s.b) && !entries.some((x) => x.joint === e.joint && definitionShared(byId.get(x.s.b.id)!)));
 
   /** Fu 940's MATCH for joint `joint`'s side `w` (its spare mortises `candsOf`) at the entries' CURRENT places and widths: each
    *  planned entry paired one to one with a spare (`sameMortiseBox`, depth set aside; then a Domino's or a typed depth EXACTLY, an
@@ -936,9 +938,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * each decided as if the other will narrow with it; the later set then decides its own); every face-ruled member shifted by
    * `faceDir · ceilGrid(w + TOUCH)`, `w` its width (the face rule's number); every entry at `h0`. It passes when:
    * (i) each shift lies in the member's usable run (`boundsOf` at its width);
-   * (ii) on each Shape target, each shifted member's entries clear the set's UNSHIFTED entries and the target's STORED mortises (fix
-   *      round 3: an earlier action's) that are SQUARE to them by TOUCH (`staggerProbe`'s intervals at shift 0, read on the
-   *      representative). A head-on blocker is not one: a PLANNED head-on pair takes fu 907's even split in step 7, and a STORED
+   * (ii) on each Shape target, each shifted member's entries clear every UNSHIFTED planned entry (the set's own and, since the final
+   *      review's fix (b), any other) and the target's STORED mortises (fix round 3: an earlier action's) that are SQUARE to them by
+   *      TOUCH (`staggerProbe`'s intervals at shift 0, read on the representative). A head-on blocker is not one: a PLANNED head-on pair takes fu 907's even split in step 7, and a STORED
    *      head-on mortise is cleared by fu 922's shortening of the planned entry (the stored one never changes). A TILTED stored
    *      mortise overlapping across fails the test whatever its axis (fix round 4: fu 947's tilted blocker; the set stays centred);
    * (iii) at each square corner a member's entry meets (within TOUCH) another planned shop-made entry inside a part that is NOT
@@ -988,9 +990,12 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           // across: fu 947 treats a tilted blocker as unavailable, and the set fails (centred). Planned entries are never tilted.
           // CONSERVATIVE, consistent with fu 947. Under the down offset no measured layout needs it to stay >= master (fu 951 fix
           // round 5: dropping it joins more on the layouts probed, never fewer); it is kept as a defensive rule, not a pinned count.
+          // Fu 951 final review, fix (b): EVERY unshifted planned entry blocks (square), not only the set's own: a definition copy's,
+          // a typed-width or a Rows-1 joint's stay centred outside every set (quarter-turned legs, side rails one definition placed
+          // twice: the set was offset into them, 2 joints against master's 4).
           const tilted = (om: Mortise) => (om.tiltAlong ?? 0) !== 0 || (om.tiltAcross ?? 0) !== 0;
           const s = staggerProbe(L, b, (m, om, by) => (by === undefined && tilted(om))
-            || ((by === undefined || (js.includes(by.joint) && !shifts.has(by.joint)))
+            || ((by === undefined || !shifts.has(by.joint))
               && Math.abs(dot(mortiseFrame(b, mOn(b, m)).axis, mortiseFrame(b, om).axis)) < 1e-9));
           if (typeof s !== 'number' || Math.abs(s) > 1e-9) return false;
         }
