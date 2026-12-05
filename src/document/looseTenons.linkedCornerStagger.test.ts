@@ -5,6 +5,7 @@ import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { toWorld } from './snapPoints';
 import { flatDocument, worldParts } from './tree';
 import { looseTenonJoints } from './looseTenons';
+import { looseNoRoomToStagger } from './looseTenonText';
 import { insertItems } from './treeOps';
 import { storageKey } from './treeEdit';
 import { migrateDocument } from './document';
@@ -229,15 +230,23 @@ describe('A (fu 951): the face rule for typed-2 shop-made joints on Shape users'
   });
 });
 
+/** Whether every mortise's start along its run (world Y less half its `long`: every run here is vertical) is on the 1/16" grid. */
+const startsOnGrid = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf(b).every((m) => {
+  const c = mortiseFrame(b, m).centre;
+  const start = (toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1] - m.long / 2) * 16;
+  return Math.abs(start - Math.round(start)) < 1e-6;
+}));
+/** `railTable` with the front and back rails (Rail 0, 1) `front` wide and the side rails (Rail 2, 3) `side` wide. */
+function mixedTable(front: number, side: number, thickness: number, legs: Legs): SloydDocument {
+  const f = railsFor(front, thickness); const s = railsFor(side, thickness);
+  return insertItems(legBase(legs), null, { boards: [f[0]!, f[1]!, s[2]!, s[3]!] });
+}
+/** The distinct `long`s of a part's mortises. */
+const longsOf = (d: SloydDocument, name: string) => [...new Set(mortisesOf(worldParts(d).find((b) => b.name === name)!).map((m) => m.long))];
+
 describe('B (fu 951): one width per linked set', () => {
   /** The spike's widths (the unlinked plan's), per rail width: every linked arrangement, both thicknesses, T 1/4" and Auto. */
   const WANT: Record<number, number> = { 3: 0.75, 4: 1.125, 5: 1.375, 6: 1.75, 7: 2, 8: 2, 9: 1.375, 10: 1.5, 11: 1.625, 12: 1.875 };
-  /** Whether every mortise's start along its run (world Y less half its `long`: every run here is vertical) is on the 1/16" grid. */
-  const startsOnGrid = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf(b).every((m) => {
-    const c = mortiseFrame(b, m).centre;
-    const start = (toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1] - m.long / 2) * 16;
-    return Math.abs(start - Math.round(start)) < 1e-6;
-  }));
   const ARRANGEMENTS: readonly { legs: Legs; rails: boolean }[] = [
     ...LEGS.flatMap((legs) => [{ legs, rails: false }, { legs, rails: true }]),
     { legs: 'unlinked', rails: true },
@@ -306,5 +315,58 @@ describe('B (fu 951): one width per linked set', () => {
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
     }
+  });
+
+  // Fix round 1 (review Important 1): Rail 0/1 2-5/16" (Auto W 1-13/16") and Rail 2/3 7" or 8" (W 2"), an ODD number of grid steps
+  // apart. Before the fix no W' was an even number of steps below both, the set was not narrowed, and the face rule moved the side
+  // joints' thickness-face mortises 33/16" up into the front joints' (centred, square): the four side joints skipped (4 of 8; master,
+  // with no offset, 8 at 1-13/16" / 2"). Now each member narrows on its OWN parity under one nominal W'.
+  it('mixed widths an odd number of steps apart (2-5/16" front/back, 7" and 8" sides): never fewer than master\'s 8', () => {
+    const WANT: Record<number, [number, number]> = { 7: [1.0625, 1.125], 8: [1.3125, 1.375] };
+    for (const legs of ['linked', 'turned'] as const) for (const side of [7, 8]) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} 2.3125/${side}x${t} T ${T}`;
+      const d = mixedTable(2.3125, side, t, legs);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints, lp.skipped]).toEqual([label, 8, []]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect(startsOnGrid(after), label).toBe(true);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [WANT[side]![0]], [WANT[side]![1]]]);
+    }
+  });
+
+  // Fix round 1 (review Important 2): the parity rule. 2-5/16" front/back (W 29/16") and 5" sides (W 32/16") both narrow: the
+  // fronts to 9/16" (20 steps below their W), the sides to 10/16" (22 steps below theirs). One shared width would put one of them an
+  // odd number of steps below its W, its start (centre kept) off the grid.
+  it('a set whose Auto widths differ by an odd number of steps: each narrows on its own parity, every start on the grid', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const [t, T] of [[1, 0.25], [1, null], [1.5, 0.25]] as const) {
+      const label = `${legs} 2.3125/5x${t} T ${T}`;
+      const d = mixedTable(2.3125, 5, t, legs);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints]).toEqual([label, 8]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [0.5625], [0.625]]);
+      expect(startsOnGrid(after), label).toBe(true);
+    }
+  });
+
+  // Review minor: the `{ shared }` skip words. Unlinked legs, only the side rails linked, 3" x 1-1/2", T Auto: the side set finds no
+  // width (the unlinked front and back rails stay 2"), tiers 2 and 3 never narrow a Shape user's joint: 4 joints, as master.
+  it('only the side rails linked, 3" x 1-1/2", T Auto: 4 (master\'s 4), the side joints skipped naming the shared rail', () => {
+    const d0 = railTable(3, 1.5, 'unlinked');
+    const d = linkByRole(d0, new Map(d0.boards.filter((b) => b.name === 'Rail 2' || b.name === 'Rail 3').map((b) => [b.id, 'sides'])));
+    const lp = planOf(d, rows2(null));
+    if (typeof lp === 'string') throw new Error(lp);
+    expect(lp.joints).toBe(4);
+    expect(lp.skipped.map((s) => [s.a, s.b])).toEqual([['Rail 2', 'Front left'], ['Rail 3', 'Front right'], ['Rail 2', 'Back left'], ['Rail 3', 'Back right']]);
+    for (const s of lp.skipped) {
+      expect(s.reason).toBe(looseNoRoomToStagger(`${s.b.startsWith('Front') ? 'Rail 0' : 'Rail 1'} – ${s.b}`, s.b, { shared: s.a }));
+    }
+    expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
   });
 });

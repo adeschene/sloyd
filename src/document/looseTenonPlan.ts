@@ -891,14 +891,18 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     return [0, 1, 2].every((k) => p.max[k]! > q.min[k]! - TOUCH + 1e-9 && p.min[k]! < q.max[k]! + TOUCH - 1e-9);
   };
   /**
-   * Set `js`'s width: the LARGEST `W'` passing a CLOSED-FORM test (never `mortiseFaults`; step 8 confirms), or null (not narrowed).
-   * Candidates: the set's smallest Auto `W` less `2k / r.per`, k = 0, 1, …, down to `2T`, only those an EVEN number of grid steps below
-   * every member's own `W` (fu 947 fix round 1: a start kept about its centre stays on the grid). The trial: every member at `W'`; the
-   * sets decided before at their own `W'`; every member of a set NOT YET decided (`pending`) at the smaller of its `W` and `W'` (fu
+   * Set `js`'s widths: per member, its width at the LARGEST nominal `W'` passing a CLOSED-FORM test (never `mortiseFaults`; step 8
+   * confirms), or null (not narrowed). The nominal `W'` runs from the set's smallest Auto `W` down by `1 / r.per`; each member takes
+   * the largest width at most both its own `W` and `W'` that is an EVEN number of grid steps below its own `W` (`at`; fu 947 fix
+   * round 1: a start kept about its centre stays on the grid), so members whose `W`s differ by an odd number of steps narrow one step
+   * apart (fix round 1, review Important 1: a single shared width had no candidate there, the set was not narrowed, and the face rule
+   * moved the side joints into the front ones). Twins on a Shape come from one layout, so they share `W`, parity and width. A nominal
+   * giving the same widths as the one before is skipped; the search ends when any member would fall under `2T`. The trial: every
+   * member at its width; the sets decided before at theirs; every member of a set NOT YET decided (`pending`) at its own `at` (fu
    * 947's tier 3, both joints of a corner at one width: two sets that meet only in unshared parts, linked rails on unlinked legs, are
    * each decided as if the other will narrow with it; the later set then decides its own); every face-ruled member shifted by
-   * `prefer · ceilGrid(W' + TOUCH)` (the face rule's number); every entry at `h0`. It passes when:
-   * (i) each shift lies in the member's usable run (`boundsOf` at `W'`);
+   * `prefer · ceilGrid(w + TOUCH)`, `w` its width (the face rule's number); every entry at `h0`. It passes when:
+   * (i) each shift lies in the member's usable run (`boundsOf` at its width);
    * (ii) on each Shape target, each shifted member's entries clear the set's UNSHIFTED entries that are SQUARE to them by TOUCH
    *      (`staggerProbe`'s intervals at shift 0, read on the representative; a head-on pair is fu 907's even split, not a blocker);
    * (iii) at each square corner a member's entry meets (within TOUCH) another planned shop-made entry inside a part that is NOT
@@ -907,10 +911,15 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *      (else the union carries two mortises that meet, one user's moved and its mate's not yet, and step 7 skips the mate).
    * Every trial is undone exactly (`fixedWidth` and each entry's `long`, `x`, `h`).
    */
-  const setWidth = (js: readonly number[], pending: readonly number[]): number | null => {
+  const setWidth = (js: readonly number[], pending: readonly number[]): Map<number, number> | null => {
     const ofJ = (j: number) => entries.filter((e) => e.joint === j);
     const own = js.map((j) => ofJ(j)[0]!.long0);
-    const floor = Math.max(...js.flatMap((j) => ofJ(j).map((e) => 2 * e.short)));
+    /** Joint `j`'s width at the set's `w`: the largest at most both its own `W` and `w` an EVEN number of grid steps below `W`. */
+    const at = (j: number, w: number) => {
+      const W = ofJ(j)[0]!.long0;
+      const x = Math.min(W, w);
+      return Math.abs(Math.round((W - x) * r.per)) % 2 === 0 ? x : x - 1 / r.per;
+    };
     const savedFw = new Map(fixedWidth);
     const saved = entries.map((e) => [e.long, e.x, e.h] as const);
     const restore = () => {
@@ -919,16 +928,16 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       entries.forEach((e, i) => { [e.long, e.x, e.h] = saved[i]!; });
     };
     const passes = (w: number): boolean => {
-      for (const j of js) fixedWidth.set(j, w);
-      for (const j of pending) if (w < ofJ(j)[0]!.long0) fixedWidth.set(j, w);
-      for (const e of entries) { e.h = e.h0; if (js.includes(e.joint) || (pending.includes(e.joint) && w < e.long0)) e.long = w; }
+      for (const j of js) fixedWidth.set(j, at(j, w));
+      for (const j of pending) if (at(j, w) < ofJ(j)[0]!.long0) fixedWidth.set(j, at(j, w));
+      for (const e of entries) { e.h = e.h0; if (js.includes(e.joint) || (pending.includes(e.joint) && at(e.joint, w) < e.long0)) e.long = at(e.joint, w); }
       // (i): the face rule's shift, per member, from its first face-ruled entry (the rule's own order).
       const shifts = new Map<number, number>();
       for (const e of entries) {
         if (!js.includes(e.joint) || shifts.has(e.joint) || !faceRuled(e)) continue;
         const run = runOn(e, byId.get(e.s.b.id)!);
         const { lo, hi } = boundsOf(e.joint);
-        const s0 = run ? run.prefer * ceilGrid(w + TOUCH) : NaN;
+        const s0 = run ? run.prefer * ceilGrid(at(e.joint, w) + TOUCH) : NaN;
         if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) return false;
         shifts.set(e.joint, s0);
       }
@@ -972,21 +981,25 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       return true;
     };
     const W0 = Math.min(...own);
+    let last = '';
     for (let k = 0; ; k += 1) {
-      const w = W0 - (2 * k) / r.per;
-      if (w < floor - EPS) return null;
-      if (!own.every((x) => Math.abs(Math.round((x - w) * r.per)) % 2 === 0)) continue;
+      const w = W0 - k / r.per;
+      if (js.some((j) => ofJ(j).some((e) => at(j, w) < 2 * e.short - EPS))) return null;
+      const key = js.map((j) => at(j, w)).join();
+      if (key === last) continue;
+      last = key;
       const ok = passes(w);
       restore();
-      if (ok) return w;
+      if (ok) return new Map(js.map((j) => [j, at(j, w)]));
     }
   };
   const sets = linkedSets();
   for (const [n, js] of sets.entries()) {
-    const w = setWidth(js, sets.slice(n + 1).flat());
-    if (w === null) continue;
+    const ws = setWidth(js, sets.slice(n + 1).flat());
+    if (ws === null) continue;
     for (const e of entries) {
-      if (!js.includes(e.joint) || w >= e.long0 - EPS) continue;
+      const w = ws.get(e.joint);
+      if (w === undefined || w >= e.long0 - EPS) continue;
       fixedWidth.set(e.joint, w);
       e.long = w;
     }
