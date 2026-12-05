@@ -299,6 +299,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const shift = new Map<number, number>();
   /** The FACE RULE's shifts (fu 936): per joint, set once before step 7, never cleared by a skip (they depend on no other joint). */
   const fixedShift = new Map<number, number>();
+  /** Fu 951 B (linked corner stagger spec): a linked SET's one narrowed width (joint → W'), set once before the face rule, never
+   *  cleared by a skip (it depends only on the set's own runs). Absent = not narrowed by its set. */
+  const fixedWidth = new Map<number, number>();
   /** The taken joints planned with two rows on Auto (C10). */
   const autoDoubled = new Set<number>();
   /** Fu 947 (shop-made corner stagger spec): the taken joints whose Rows are TYPED 2 (the shop-made stagger's gate), and those whose
@@ -512,8 +515,10 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  tie's sign of `s` — up the world when the run climbs or falls, else toward A's run start IN ITS STORED FRAME (a negative `s`; a
    *  positive one when A is mirrored along the run, step 6's `flip`; fu 932 M3 final review M5). Null off `b`'s axes. */
   const runOn = (e: Entry, b: Board): { i: number; sign: number; prefer: number } | null => {
-    const c0 = mortiseFrame(b, mortiseOf(doc, e, c)).centre;
-    const c1 = mortiseFrame(b, mortiseOf(doc, { ...e, x: e.x + e.s.dir }, c)).centre;
+    // Through `mOn` (fu 951 D): on a Shape target `b` is the representative, in whose frame another user's entry is read. On the
+    // entry's own part `mOn` is `mortiseOf`.
+    const c0 = mortiseFrame(b, mOn(b, e)).centre;
+    const c1 = mortiseFrame(b, mOn(b, { ...e, x: e.x + e.s.dir })).centre;
     const u = [c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]];
     const i = [0, 1, 2].reduce((a, k) => (Math.abs(u[k]!) > Math.abs(u[a]!) ? k : a), 0);
     if (Math.abs(Math.abs(u[i]!) - 1) > 1e-9) return null;
@@ -522,32 +527,37 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     return { i, sign: Math.sign(u[i]!), prefer };
   };
   /** Joint `L`'s stagger bounds: `runBounds`', widened by `d = (W − W') / 2` each way when it is NARROWED (fu 947: each station keeps
-   *  its centre, so its start moves in by `d` and may move `d` further either way). */
+   *  its centre, so its start moves in by `d` and may move `d` further either way), by fu 947's tiers or its linked set (fu 951 B). */
   const boundsOf = (L: number): { lo: number; hi: number; flip: boolean } => {
     const rb = runBounds.get(L)!;
-    const w = width.get(L);
+    const w = width.get(L) ?? fixedWidth.get(L);
     if (w === undefined) return rb;
     const d = (entries.find((e) => e.joint === L)!.long0 - w) / 2;
     return { ...rb, lo: rb.lo - d, hi: rb.hi + d };
   };
-  /** `staggerOf`, telling a TILTED blocker (no offset is computed past one) from no room (`null`): fu 948 words the two apart. */
-  const staggerProbe = (L: number, b: Board): number | null | 'tilted' => {
-    const mine = (onPart().get(b.id) ?? []).filter((e) => e.joint === L);
+  /** `staggerOf`, telling a TILTED blocker (no offset is computed past one) from no room (`null`): fu 948 words the two apart.
+   *  Fu 951 D: `b` may be a Shape target's representative; its entries are found by TARGET (`targetOf`) and every box is read in its
+   *  frame through `mOn` (on a part that is its own target both are as before). `blocks` (fu 951 B's test (ii)), when given, keeps
+   *  only the planned entries it accepts as blockers of each of `L`'s entries, and no stored mortise. */
+  const staggerProbe = (L: number, b: Board, blocks?: (mine: Entry, other: Entry) => boolean): number | null | 'tilted' => {
+    const on = onPart().get(targetOf(b.id)) ?? [];
+    const mine = on.filter((e) => e.joint === L);
     if (mine.length === 0) return null;
     const others = [
-      ...mortisesOf(b).map((m) => ({ m, tilted: (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 })),
-      ...(onPart().get(b.id) ?? []).filter((e) => e.joint !== L).map((e) => ({ m: mortiseOf(doc, e, c), tilted: false })),
+      ...(blocks ? [] : mortisesOf(b)).map((m) => ({ m, tilted: (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0, by: undefined as Entry | undefined })),
+      ...on.filter((e) => e.joint !== L).map((e) => ({ m: mOn(b, e), tilted: false, by: e as Entry | undefined })),
     // Every PIECE `meets` judges (final review I1): a stepped mortise's step piece blocks too.
-    ].flatMap(({ m, tilted }) => mortisePieceCorners(b, m).map((pts) => ({ box: boxOfPoints(pts), tilted })));
+    ].flatMap(({ m, tilted, by }) => mortisePieceCorners(b, m).map((pts) => ({ box: boxOfPoints(pts), tilted, by })));
     const run = runOn(mine[0]!, b);
     if (!run) return null;
     const { i, sign, prefer } = run;
     const forbidden: [number, number][] = [];
     for (const e of mine) {
-      const eb = boxOf(b, mortiseOf(doc, e, c));
+      const eb = boxOf(b, mOn(b, e));
       const half = (eb.max[i]! - eb.min[i]!) / 2;
       const centre = (eb.max[i]! + eb.min[i]!) / 2;
       for (const o of others) {
+        if (blocks && !(o.by !== undefined && blocks(e, o.by))) continue;
         const across = [0, 1, 2].filter((k) => k !== i).every((k) => eb.max[k]! > o.box.min[k]! - TOUCH + 1e-9 && eb.min[k]! < o.box.max[k]! + TOUCH - 1e-9);
         if (!across) continue;
         if (o.tilted) return 'tilted';
@@ -658,9 +668,10 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       }
     };
     const W = (k: number) => ofJoint(k)[0]!.long0;
-    // Final review C1: a joint is never narrowed when ANY of its entries sits on a part whose storage another world part shares (a
-    // Shape user, a definition's copy): the narrowed mouth would leave its mate's, the union would keep both, and they would meet
-    // there with nothing pairing them. Tier 1 alone, then the no-room skip.
+    // Final review C1, fu 951 B: tiers 2 and 3 never narrow a joint with ANY entry on a part whose storage another world part shares.
+    // On a Shape user its linked SET has already narrowed it, once, to one width every mate shares (`fixedWidth`; a narrowing here
+    // would leave its mate's mouth and the union would keep both, unpaired). A definition's copy is never narrowed (no union: a
+    // non-goal). Tier 1 alone, then the no-room skip.
     const narrowable = (k: number) => ofJoint(k).every((e) => !storageShared(byId.get(e.s.b.id)!));
     // Tier 2: narrow the later joint alone; its smaller width is against the earlier joint's (or a stored mortise's: only tier).
     const t2 = autoWidth.has(later) && narrowable(later) ? search([later], W(later)) : null;
@@ -692,7 +703,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  names what it meets when that is no planned joint (a stored mortise, clause (b)). */
   type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string; reusedFrom?: string; shopNoRoom?: LooseNoRoom } | 'restart' | null;
   const corners = (): Corner => {
-    for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; e.long = width.get(e.joint) ?? e.long0; }
+    for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; e.long = width.get(e.joint) ?? fixedWidth.get(e.joint) ?? e.long0; }
     const short = new Map<Entry, number>();
     const pairs: [Entry, Entry][] = [];
     // Fu 942 I2: the pair that SET each entry's least depth (`short` is a minimum over every pair; absent when the fu 922 pass, a
@@ -839,22 +850,159 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     return null;
   };
 
-  // The FACE RULE (fu 936, Domino linked faces spec): a Domino entering a `thickness` face of an `offsetFaces` part or a Shape user,
-  // and (fu 951 A, linked corner stagger spec; the user's ruling: always offset) a SHOP-MADE entry of a joint typed Rows 2 entering
-  // a `thickness` face of a Shape user (never on `offsetFaces` alone: Add apron's rows are Auto), is offset along its run by
-  // ceilGrid(Wj + TOUCH), Wj the joint's width, toward the tie's side; the whole joint moves (both sides, every station and row).
-  // Off the usable run (`boundsOf`) it stays CENTRED (final review I1: never worse than before the rule; step 7 then refuses only
-  // what really meets, in today's words). Set once; kept through every skip.
+  // The FACE RULE's predicate (fu 936, Domino linked faces spec): a Domino entering a `thickness` face of an `offsetFaces` part or a
+  // Shape user, and (fu 951 A, linked corner stagger spec; the user's ruling: always offset) a SHOP-MADE entry of a joint typed Rows 2
+  // entering a `thickness` face of a Shape user (never on `offsetFaces` alone: Add apron's rows are Auto). Read by fu 951 B's set
+  // width and by the rule itself (below).
   const faceRuled = (e: Entry) => e.s.face === 'thickness' && (e.domino !== undefined
     ? (opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)
     : typed2.has(e.joint) && shared(e.s.b));
+
+  /**
+   * Fu 951 B (linked corner stagger spec, the user's pick): ONE WIDTH PER LINKED SET, before the face rule. A SET is a connected
+   * component of the live joints that are typed Rows 2, shop-made and Auto width with an entry on a Shape user (none on a
+   * definition's copy: a non-goal, as today), two joined when they have entries on users of one Shape. Sets are decided in order of
+   * their first joint (`setWidth`).
+   */
+  const linkedSets = (): number[][] => {
+    const cand = [...live].filter((j) => typed2.has(j) && autoWidth.has(j)
+      && entries.some((e) => e.joint === j && shared(e.s.b))
+      && !entries.some((e) => e.joint === j && definitionShared(byId.get(e.s.b.id)!))).sort((x, y) => x - y);
+    const root = new Map(cand.map((j) => [j, j]));
+    const find = (j: number): number => { let k = j; while (root.get(k)! !== k) k = root.get(k)!; return k; };
+    const owner = new Map<string, number>();
+    for (const e of entries) {
+      if (!root.has(e.joint) || !shared(e.s.b)) continue;
+      const t = targetOf(e.s.b.id);
+      const o = owner.get(t);
+      if (o === undefined) { owner.set(t, e.joint); continue; }
+      const [a, z] = [find(o), find(e.joint)];
+      if (a !== z) root.set(Math.max(a, z), Math.min(a, z));
+    }
+    const sets = new Map<number, number[]>();
+    for (const j of cand) { const k = find(j); sets.set(k, [...(sets.get(k) ?? []), j]); }
+    return [...sets.values()];
+  };
+  /** Whether `x` and `y` (entries on target board `b`) are SQUARE (axes perpendicular). */
+  const square = (b: Board, x: Entry, y: Entry) => Math.abs(dot(mortiseFrame(b, mOn(b, x)).axis, mortiseFrame(b, mOn(b, y)).axis)) < 1e-9;
+  /** Whether `x`'s and `y`'s boxes on `b` come within TOUCH of each other on all three axes (`staggerProbe`'s test at shift 0). */
+  const clash = (b: Board, x: Entry, y: Entry) => {
+    const [p, q] = [boxOf(b, mOn(b, x)), boxOf(b, mOn(b, y))];
+    return [0, 1, 2].every((k) => p.max[k]! > q.min[k]! - TOUCH + 1e-9 && p.min[k]! < q.max[k]! + TOUCH - 1e-9);
+  };
+  /**
+   * Set `js`'s width: the LARGEST `W'` passing a CLOSED-FORM test (never `mortiseFaults`; step 8 confirms), or null (not narrowed).
+   * Candidates: the set's smallest Auto `W` less `2k / r.per`, k = 0, 1, …, down to `2T`, only those an EVEN number of grid steps below
+   * every member's own `W` (fu 947 fix round 1: a start kept about its centre stays on the grid). The trial: every member at `W'`; the
+   * sets decided before at their own `W'`; every member of a set NOT YET decided (`pending`) at the smaller of its `W` and `W'` (fu
+   * 947's tier 3, both joints of a corner at one width: two sets that meet only in unshared parts, linked rails on unlinked legs, are
+   * each decided as if the other will narrow with it; the later set then decides its own); every face-ruled member shifted by
+   * `prefer · ceilGrid(W' + TOUCH)` (the face rule's number); every entry at `h0`. It passes when:
+   * (i) each shift lies in the member's usable run (`boundsOf` at `W'`);
+   * (ii) on each Shape target, each shifted member's entries clear the set's UNSHIFTED entries that are SQUARE to them by TOUCH
+   *      (`staggerProbe`'s intervals at shift 0, read on the representative; a head-on pair is fu 907's even split, not a blocker);
+   * (iii) at each square corner a member's entry meets (within TOUCH) another planned shop-made entry inside a part that is NOT
+   *      shared, fu 947's tier 1 finds a non-zero stagger for the corner's LATER joint (the joint tier 1 moves) at `W'`, its gates held,
+   *      and that stagger keeps the later joint's entries on every Shape target clear of every other joint's entries there by TOUCH
+   *      (else the union carries two mortises that meet, one user's moved and its mate's not yet, and step 7 skips the mate).
+   * Every trial is undone exactly (`fixedWidth` and each entry's `long`, `x`, `h`).
+   */
+  const setWidth = (js: readonly number[], pending: readonly number[]): number | null => {
+    const ofJ = (j: number) => entries.filter((e) => e.joint === j);
+    const own = js.map((j) => ofJ(j)[0]!.long0);
+    const floor = Math.max(...js.flatMap((j) => ofJ(j).map((e) => 2 * e.short)));
+    const savedFw = new Map(fixedWidth);
+    const saved = entries.map((e) => [e.long, e.x, e.h] as const);
+    const restore = () => {
+      fixedWidth.clear();
+      for (const [j, w] of savedFw) fixedWidth.set(j, w);
+      entries.forEach((e, i) => { [e.long, e.x, e.h] = saved[i]!; });
+    };
+    const passes = (w: number): boolean => {
+      for (const j of js) fixedWidth.set(j, w);
+      for (const j of pending) if (w < ofJ(j)[0]!.long0) fixedWidth.set(j, w);
+      for (const e of entries) { e.h = e.h0; if (js.includes(e.joint) || (pending.includes(e.joint) && w < e.long0)) e.long = w; }
+      // (i): the face rule's shift, per member, from its first face-ruled entry (the rule's own order).
+      const shifts = new Map<number, number>();
+      for (const e of entries) {
+        if (!js.includes(e.joint) || shifts.has(e.joint) || !faceRuled(e)) continue;
+        const run = runOn(e, byId.get(e.s.b.id)!);
+        const { lo, hi } = boundsOf(e.joint);
+        const s0 = run ? run.prefer * ceilGrid(w + TOUCH) : NaN;
+        if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) return false;
+        shifts.set(e.joint, s0);
+      }
+      for (const e of entries) if (shifts.has(e.joint)) e.x = e.x0 + shifts.get(e.joint)! * e.s.dir;
+      // (ii)
+      for (const L of shifts.keys()) {
+        for (const key of new Set(ofJ(L).filter((e) => shared(e.s.b)).map((e) => targetOf(e.s.b.id)))) {
+          const b = targetBoard(key);
+          const s = staggerProbe(L, b, (m, o) => js.includes(o.joint) && !shifts.has(o.joint) && square(b, m, o));
+          if (typeof s !== 'number' || Math.abs(s) > 1e-9) return false;
+        }
+      }
+      // (iii)
+      for (const j of js) {
+        for (const id of new Set(ofJ(j).filter((e) => !shared(e.s.b)).map((e) => e.s.b.id))) {
+          const b = byId.get(id)!;
+          const here = onPart().get(id) ?? [];
+          for (const m of here.filter((e) => e.joint === j)) {
+            for (const o of here) {
+              if (o.joint === j || o.domino !== undefined || !square(b, m, o) || !clash(b, m, o)) continue;
+              const later = Math.max(j, o.joint);
+              if (!typed2.has(later) || unstaggered(b) || shifts.has(later)
+                || entries.some((e) => e.joint === later && definitionShared(byId.get(e.s.b.id)!))) return false;
+              const s = staggerProbe(later, b);
+              if (typeof s !== 'number' || Math.abs(s) <= 1e-9) return false;
+              // The stagger moves the later joint's entries on its OTHER parts too: on a Shape target they must still clear every
+              // other joint's entry there by TOUCH (else the union carries two mortises that meet, and step 7 skips a mate).
+              const moved = ofJ(later).filter((e) => shared(e.s.b));
+              const xs = moved.map((e) => e.x);
+              for (const e of moved) e.x += s * e.s.dir;
+              const hit = moved.some((e) => {
+                const t = targetBoard(targetOf(e.s.b.id));
+                return (onPart().get(targetOf(e.s.b.id)) ?? []).some((x) => x.joint !== later && clash(t, e, x));
+              });
+              moved.forEach((e, i) => { e.x = xs[i]!; });
+              if (hit) return false;
+            }
+          }
+        }
+      }
+      return true;
+    };
+    const W0 = Math.min(...own);
+    for (let k = 0; ; k += 1) {
+      const w = W0 - (2 * k) / r.per;
+      if (w < floor - EPS) return null;
+      if (!own.every((x) => Math.abs(Math.round((x - w) * r.per)) % 2 === 0)) continue;
+      const ok = passes(w);
+      restore();
+      if (ok) return w;
+    }
+  };
+  const sets = linkedSets();
+  for (const [n, js] of sets.entries()) {
+    const w = setWidth(js, sets.slice(n + 1).flat());
+    if (w === null) continue;
+    for (const e of entries) {
+      if (!js.includes(e.joint) || w >= e.long0 - EPS) continue;
+      fixedWidth.set(e.joint, w);
+      e.long = w;
+    }
+  }
+
+  // The FACE RULE itself: each face-ruled entry's joint is offset along its run by ceilGrid(Wj + TOUCH), Wj the joint's width (its
+  // set's `W'`, else its layout's `W`), toward the tie's side; the whole joint moves (both sides, every station and row). Off the
+  // usable run (`boundsOf`) it stays CENTRED (final review I1: never worse than before the rule; step 7 then refuses only what really
+  // meets, in today's words). Set once; kept through every skip.
   for (const e of entries) {
     if (!live.has(e.joint) || fixedShift.has(e.joint) || !faceRuled(e)) continue;
     const b = byId.get(e.s.b.id)!;
     const run = runOn(e, b);
     const { lo, hi } = boundsOf(e.joint);
-    // The joint's width: its layout's `W` (a Domino's size), the ONE read site.
-    const Wj = e.long0;
+    // The joint's width: its linked set's `W'` (fu 951 B), else its layout's `W` (a Domino's size), the ONE read site.
+    const Wj = fixedWidth.get(e.joint) ?? e.long0;
     const s0 = run ? run.prefer * ceilGrid(Wj + TOUCH) : NaN;
     if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) continue;
     fixedShift.set(e.joint, s0);

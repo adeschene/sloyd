@@ -163,22 +163,22 @@ describe('Q6 (fu 951): no tier-1 shift into a definition\'s storage', () => {
   });
 });
 
-describe('A (fu 951): the face rule for typed-2 shop-made joints on Shape users', () => {
-  const LEG_NAMES = ['Front left', 'Front right', 'Back left', 'Back right'];
-  /** A leg's distinct world mouth-centre heights (1e-6) of its mortises entering `face`, sorted. */
-  const ys = (b: Board, face: 'width' | 'thickness') => [...new Set(mortisesOf(b).filter((m) => m.face === face).map((m) => {
-    const c = mortiseFrame(b, m).centre;
-    return Math.round(toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1] * 1e6) / 1e6;
-  }))].sort((x, y) => x - y);
-  /** Every leg: its thickness-face stations are its width-face ones moved `by` up the world (the joints' layouts are alike). */
-  const offsetBy = (d: SloydDocument, by: number, label: string) => {
-    for (const b of worldParts(d).filter((x) => LEG_NAMES.includes(x.name))) {
-      const wy = ys(b, 'width'); const ty = ys(b, 'thickness');
-      expect(wy.length, `${label} ${b.name}`).toBeGreaterThan(0);
-      expect(ty.map((y) => y - by).map((y) => y.toFixed(6)), `${label} ${b.name}`).toEqual(wy.map((y) => y.toFixed(6)));
-    }
-  };
+const LEG_NAMES = ['Front left', 'Front right', 'Back left', 'Back right'];
+/** A leg's distinct world mouth-centre heights (1e-6) of its mortises entering `face`, sorted. */
+const ys = (b: Board, face: 'width' | 'thickness') => [...new Set(mortisesOf(b).filter((m) => m.face === face).map((m) => {
+  const c = mortiseFrame(b, m).centre;
+  return Math.round(toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1] * 1e6) / 1e6;
+}))].sort((x, y) => x - y);
+/** Every leg: its thickness-face stations are its width-face ones moved `by` up the world (the joints' layouts are alike). */
+const offsetBy = (d: SloydDocument, by: number, label: string) => {
+  for (const b of worldParts(d).filter((x) => LEG_NAMES.includes(x.name))) {
+    const wy = ys(b, 'width'); const ty = ys(b, 'thickness');
+    expect(wy.length, `${label} ${b.name}`).toBeGreaterThan(0);
+    expect(ty.map((y) => y - by).map((y) => y.toFixed(6)), `${label} ${b.name}`).toEqual(wy.map((y) => y.toFixed(6)));
+  }
+};
 
+describe('A (fu 951): the face rule for typed-2 shop-made joints on Shape users', () => {
   it('linked legs, 7" and 8" rails, Rows 2: 8 of 8, fault-free, no stray', () => {
     for (const legs of LEGS) for (const w of [7, 8]) for (const t of [1, 1.5]) for (const T of [0.25, null]) {
       const label = `${legs} ${w}x${t} T ${T}`;
@@ -226,5 +226,85 @@ describe('A (fu 951): the face rule for typed-2 shop-made joints on Shape users'
       }
     }
     expect(checked).toBeGreaterThan(0);
+  });
+});
+
+describe('B (fu 951): one width per linked set', () => {
+  /** The spike's widths (the unlinked plan's), per rail width: every linked arrangement, both thicknesses, T 1/4" and Auto. */
+  const WANT: Record<number, number> = { 3: 0.75, 4: 1.125, 5: 1.375, 6: 1.75, 7: 2, 8: 2, 9: 1.375, 10: 1.5, 11: 1.625, 12: 1.875 };
+  /** Whether every mortise's start along its run (world Y less half its `long`: every run here is vertical) is on the 1/16" grid. */
+  const startsOnGrid = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf(b).every((m) => {
+    const c = mortiseFrame(b, m).centre;
+    const start = (toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1] - m.long / 2) * 16;
+    return Math.abs(start - Math.round(start)) < 1e-6;
+  }));
+  const ARRANGEMENTS: readonly { legs: Legs; rails: boolean }[] = [
+    ...LEGS.flatMap((legs) => [{ legs, rails: false }, { legs, rails: true }]),
+    { legs: 'unlinked', rails: true },
+  ];
+
+  it('the matrix: every linked arrangement, rails 3"–12", 8 of 8, fault-free, no stray, the spike\'s widths', () => {
+    for (const { legs, rails } of ARRANGEMENTS) for (let w = 3; w <= 12; w += 1) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} ${rails ? 'linked rails' : 'plain rails'} ${w}x${t} T ${T}`;
+      const d0 = railTable(w, t, legs);
+      const d = rails ? linkRails(d0) : d0;
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints, lp.skipped]).toEqual([label, 8, []]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      const longs = [...new Set(worldParts(after).filter((b) => b.name.startsWith('Rail')).flatMap((b) => mortisesOf(b).map((m) => m.long)))];
+      expect([label, longs]).toEqual([label, [WANT[w]]]);
+      expect(startsOnGrid(after), label).toBe(true);
+    }
+  }, 300_000);
+
+  it('shifts: 4" rails offset by ceilGrid(1.125 + 1/32) = 19/16; 9" by 23/16', () => {
+    // By hand: 1.125 + 1/32 = 18.5/16, up to the grid 19/16; 1.375 + 1/32 = 22.5/16, up to 23/16 (the run is vertical: up).
+    for (const [w, by] of [[4, 19 / 16], [9, 23 / 16]] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `linked ${w}x${t} T ${T}`;
+      const d = railTable(w, t, 'linked');
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const after = applyLooseTenons(d, lp);
+      offsetBy(after, by, label);
+    }
+  });
+
+  it('a mirrored Shape user, Rows 2, 4" rails: 8 of 8, no stray', () => {
+    // `looseTenons.linked.test.ts`' "a mirrored link-mate": the right legs mirrored, all four legs one Shape.
+    const d0 = linkedTableDocument(false);
+    const mirrored = { ...d0, boards: d0.boards.map((b) => (b.name.endsWith('right') ? { ...b, mirrored: true as const } : b)) };
+    const linked = linkByRole(mirrored, new Map(mirrored.boards.map((b) => [b.id, 'leg'])));
+    expect(linked.shapes).toHaveLength(1);
+    for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `mirrored 4x${t} T ${T}`;
+      const d = insertItems(linked, null, { boards: railsFor(4, t) });
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints, lp.skipped]).toEqual([label, 8, []]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+
+  // Master's joints (1d418a6c, measured in a side worktree 2026-12-05) on turn-0 linked legs, 4" x 1-1/2" rails, Rows 2, T 1/4" and
+  // Auto alike: fu 942 I2's subsets.
+  const MASTER_SUBSETS: Record<string, number> = { '0,2': 2, '0,1,2': 4, '0,2,3': 2 };
+  it('subsets: a linked set forms from LIVE joints; extras leave no stray', () => {
+    // Only some rails present (and so selected) on turn-0 linked legs at 4".
+    for (const [idx, least] of Object.entries(MASTER_SUBSETS)) for (const T of [0.25, null]) {
+      const label = `subset ${idx} T ${T}`;
+      const all = railsFor(4, 1.5);
+      const d = insertItems(linkedTableDocument(true), null, { boards: idx.split(',').map((i) => all[Number(i)]!) });
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect(lp.joints, label).toBeGreaterThanOrEqual(least);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
   });
 });

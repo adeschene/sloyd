@@ -358,7 +358,7 @@ describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 
   });
 });
 
-describe('narrowing is never tried on a joint with an entry on a LINKED or copied part (fu 947 final review C1)', () => {
+describe('narrowing a joint with an entry on a LINKED part: one width per linked set (fu 951 B; was fu 947 final review C1)', () => {
   /** `railTable(rail, 1.5)` with the rails in `groups` linked by role (`linkByRole`: each group one Shape). */
   const linkedRails = (rail: number, groups: readonly (readonly string[])[]): SloydDocument => {
     const d = railTable(rail, 1.5);
@@ -369,34 +369,47 @@ describe('narrowing is never tried on a joint with an entry on a LINKED or copie
     return out;
   };
   const IN_PAIRS = [['Rail 0', 'Rail 1'], ['Rail 2', 'Rail 3']] as const;
-  // MASTER's plan (fe36345e, captured in a throwaway worktree on this fixture, at Auto and at Width 2, rails 1" or 1-1/2" thick): 4
-  // joints, the four side-rail joints skipped, no unpaired mortise, for rails linked in pairs at 3", 4", 5", 6" and for Rail 2+3 alone
-  // at 4". The branch narrowed a linked rail's joint (tier 2/3), its mouth left its Shape-mate's: 5 or 6 joints, a joint master made
-  // skipped and up to 4 of 4 mortises on a rail unpaired. Tier 1 is unavailable here (no room at full width), so the skip is the no-
-  // room one (master's words were step 7's `would meet the … joint's mortise`).
-  const MASTER_SKIPS = [['Rail 2', 'Front left'], ['Rail 3', 'Front right'], ['Rail 2', 'Back left'], ['Rail 3', 'Back right']];
-  const pinMaster = (d: SloydDocument) => {
+  // Re-baselined at fu 951 B (linked corner stagger spec, 2026-12-05), by hand. Before it, MASTER's plan (fe36345e, at Auto and at
+  // Width 2, rails 1" or 1-1/2" thick) was pinned here: 4 joints, the four side-rail joints ('Rail 2 – Front left', 'Rail 3 – Front
+  // right', 'Rail 2 – Back left', 'Rail 3 – Back right') skipped in `looseNoRoomToStagger(…, { shared: <rail> })` words, no unpaired
+  // mortise, for rails linked in pairs at 3", 4", 5", 6" and for Rail 2+3 alone at 4" (fu 947 final review C1: a linked rail's joint
+  // narrowed ALONE left its mouth off its Shape-mate's, 5 or 6 joints and up to 4 of 4 mortises unpaired). Now each linked SET
+  // narrows ONCE, to one width every mate shares, and tier 1 staggers the side rails at the legs: 8 of 8, no unpaired mortise, at the
+  // unlinked plan's width (fu 947's tier 3).
+  const SET_WIDTH: Record<number, number> = { 3: 0.75, 4: 1.125, 5: 1.375, 6: 1.75 };
+  for (const rail of [3, 4, 5, 6]) {
+    it(`${rail}" rails linked in pairs, Rows 2 typed, T 1/4": 8 of 8, one width per set, no unpaired mortise`, () => {
+      const d = linkedRails(rail, IN_PAIRS);
+      const lp = planOf(d, rows2(0.25));
+      expect([lp.joints, lp.skipped]).toEqual([8, []]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after)).toBe(true);
+      expect(unpairedMortises(after)).toEqual([]);
+      for (const b of worldParts(after)) for (const m of mortisesOf(b)) expect(m.long).toBe(SET_WIDTH[rail]);
+    });
+  }
+
+  it('4" rails, only Rail 2+3 linked: the side rails\' set narrows alone to 5/8" (the front rails stay 2"), 8 of 8, no unpaired mortise', () => {
+    // Fu 951 B, re-baselined by hand: before it, master's plan (4 joints, the four side-rail joints skipped; see above). Now Rail 2+3's
+    // set is judged with the unlinked front and back rails at their 2" (no set of theirs to narrow with it): the largest width at which
+    // tier 1 staggers the side joint past them is 5/8", shifted 1-3/8" up (the clause-(b) case (ii)'s numbers).
+    const d = linkedRails(4, [['Rail 2', 'Rail 3']]);
     const lp = planOf(d, rows2(0.25));
-    expect(lp.joints).toBe(4);
-    expect(lp.skipped.map((s) => [s.a, s.b])).toEqual(MASTER_SKIPS);
-    // Copy review fu 948 (a): the skip names the shared part whose tenons were not narrowed.
-    for (const s of lp.skipped) expect(s.reason).toBe(looseNoRoomToStagger(`${s.b.startsWith('Front') ? 'Rail 0' : 'Rail 1'} – ${s.b}`, s.b, { shared: s.a }));
+    expect([lp.joints, lp.skipped]).toEqual([8, []]);
     const after = applyLooseTenons(d, lp);
     expect(faultFree(after)).toBe(true);
     expect(unpairedMortises(after)).toEqual([]);
-    // The same as Width typed 2" (tier 1 only), which was already master's.
-    // (Its skip words differ by fu 948: the joints and mortises are compared.)
-    const plain = (x: ReturnType<typeof written>) => (typeof x === 'string' ? x : { joints: x.joints, skipped: x.skipped.map((k) => [k.a, k.b]), mortises: x.mortises });
-    expect(plain(written(d, rows2(0.25)))).toEqual(plain(written(d, { ...rows2(0.25), width: 2 })));
-  };
-  for (const rail of [3, 4, 5, 6]) {
-    it(`${rail}" rails linked in pairs, Rows 2 typed, T 1/4": master's plan, no unpaired mortise`, () => pinMaster(linkedRails(rail, IN_PAIRS)));
-  }
-  it('4" rails, only Rail 2+3 linked: master\'s plan, no unpaired mortise', () => pinMaster(linkedRails(4, [['Rail 2', 'Rail 3']])));
+    const front = jointMortises(after, 'Rail 0', 'Front left');
+    const side = jointMortises(after, 'Rail 2', 'Front left');
+    for (const m of front.ms) expect(m.long).toBe(2);
+    for (const m of side.ms) expect(m.long).toBeCloseTo(0.625, 9);
+    for (const m of side.ms) expect(worldY(side.b, m) - worldY(front.b, front.ms[0]!)).toBeCloseTo(1.375, 9);
+  });
 
   it('4" rails, only Rail 0+1 (the EARLIER joints\' rails) linked: tier 2 still narrows the unlinked side rail alone; tier 3 is not tried', () => {
     // Unlinked, tier 3 wins here (both 1-1/8"); with Rail 0's entries on a Shape user, only tier 2 (Rail 2 alone) is open: the
-    // clause-(b) case (ii)'s numbers, E kept at 2", L 5/8" shifted 1-3/8" up.
+    // clause-(b) case (ii)'s numbers, E kept at 2", L 5/8" shifted 1-3/8" up. Fu 951 B: unchanged (Rail 0+1's set is judged with the
+    // unlinked side rails at 2": tier 1 finds no stagger at any width, so the set is not narrowed and tier 2 decides as before).
     const d = linkedRails(4, [['Rail 0', 'Rail 1']]);
     const lp = planOf(d, rows2(0.25));
     expect([lp.joints, lp.skipped]).toEqual([8, []]);
