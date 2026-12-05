@@ -113,6 +113,14 @@ export const dominoLinkedMeet = (other: string, part: string) =>
  *  fits. Copy review fu 935, as `dominoNoRoomToStagger`. */
 export const dominoNoRoomPastStored = (part: string) =>
   `its Dominos would meet a mortise already in ${part}, and the joint isn't long enough to offset them clear (try a shorter size)`;
+/** A later SHOP-MADE joint with Rows typed 2 whose loose tenons would meet the `other` joint's (`A – B`) inside `part`, a square corner,
+ *  where no offset along its run fits (fu 947, shop-made corner stagger spec; draft, copy review owed). `dominoNoRoomToStagger`'s
+ *  shape; the remedy is Rows 1 (the joint is always typed 2 here). */
+export const looseNoRoomToStagger = (other: string, part: string) =>
+  `its loose tenons would meet the ${other} joint's mortises inside ${part}, and the joint isn't long enough to offset them clear (try Rows 1)`;
+/** The same against a mortise already in `part` that is half of no loose pair (fu 947, clause (b); draft, copy review owed). */
+export const looseNoRoomPastStored = (part: string) =>
+  `its loose tenons would meet a mortise already in ${part}, and the joint isn't long enough to offset them clear (try Rows 1)`;
 /** The same inside a part whose mortises are shared (no stagger tried). Copy review fu 935, as `dominoLinkedMeet`. */
 export const dominoLinkedMeetStored = (part: string) =>
   `its Dominos would meet a mortise already in ${part}, and they can't be offset there because ${part} shares its mortises with other parts (unlink it or make it unique first, or try a shorter size)`;

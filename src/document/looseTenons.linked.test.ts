@@ -185,27 +185,32 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
     };
     const MAKERS = [['unlinked', () => linkedTableDocument(false)], ...ARRANGEMENTS.map(([n, m]) => [n, m] as const)] as const;
 
-    it('all four rails: every arrangement joins the unlinked table\'s 4, fault-free, one list per Shape', () => {
+    it('all four rails: unlinked joins 8 (fu 947\'s stagger), every linked arrangement 4 (shared parts are never staggered), fault-free, one list per Shape', () => {
+      // Fu 947 (shop-made corner stagger spec): the unlinked table's side rails are staggered past the front and back rails' mortises,
+      // so it joins all 8 (before fu 947, 4). A Shape's users are `unstaggered` (the spec's non-goal), so every linked arrangement
+      // keeps fu 942 I2's 4.
       for (const [name, make] of MAKERS) {
         const d = railsAt(make(), [0, 1, 2, 3]);
         const lp = planOf(d);
-        expect([name, lp.joints, lp.doubled]).toEqual([name, 4, 4]);
+        const n = name === 'unlinked' ? 8 : 4;
+        expect([name, lp.joints, lp.doubled]).toEqual([name, n, n]);
         const after = applyLooseTenons(d, lp);
         expect(faultFree(after)).toBe(true);
         if (name !== 'unlinked') expect(new Set(LEGS.map((n) => localSig(named(after, n)).join(';'))).size).toBe(1);
       }
     });
 
-    it('turn 0: the side rails are skipped, as unlinked (never a front or back rail a side rail\'s corner pushed too shallow)', () => {
+    it('turn 0: the side rails are skipped, as unlinked was before fu 947\'s stagger (never a front or back rail a side rail\'s corner pushed too shallow)', () => {
       const lp = planOf(railsAt(linkedTableDocument(true), [0, 1, 2, 3]));
       expect(lp.skipped.map((s) => `${s.a} – ${s.b}`).sort()).toEqual(['Rail 2 – Back left', 'Rail 2 – Front left', 'Rail 3 – Back right', 'Rail 3 – Front right']);
     });
 
     it('rail subsets: linked may join FEWER than unlinked (every face\'s mortises are on every leg), never fewer than before the fix', () => {
       // Rails → joints, per arrangement. Before the fix (master 2026-12-04) turn 0 joined 1, 3, 1, 1 on the first four; every other
-      // number is unchanged by it.
+      // number is unchanged by it. Fu 947: the unlinked row follows the shop-made stagger (before it: 3, 4, 4, 3, 4); the linked rows
+      // are unchanged (a Shape's users are never staggered).
       const want: Record<string, Record<string, number>> = {
-        'unlinked': { '0,2': 3, '0,1,2': 4, '0,2,3': 4, '0,3': 3, '0,1': 4 },
+        'unlinked': { '0,2': 4, '0,1,2': 6, '0,2,3': 6, '0,3': 4, '0,1': 4 },
         'turn 0': { '0,2': 2, '0,1,2': 4, '0,2,3': 2, '0,3': 2, '0,1': 4 },
         'right pair turned 180': { '0,3': 2, '0,1': 4 },
         'quarter-turned': { '0,1': 2, '0,3': 2 },
