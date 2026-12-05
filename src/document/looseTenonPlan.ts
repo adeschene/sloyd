@@ -274,11 +274,13 @@ type LooseOpts = {
 
 /**
  * Fu 957 (Again keeps each joint's face placement): whether joint `j`'s STORED mortises (`stored[w]` on `j.sides[w].b`) are
- * FACE-OFFSET against the planner's CENTRED ones (`centred[w]`, as `faceRuleFor` is handed them): the ONE measure. A side is offset
- * when one of its stored mortises' mouth centres, read ALONG the run (the centred mortise's `long` axis, the face rule's axis; never
- * across, so two rows compare by station alone), is at no centred station within 1e-9 (both on the same part, exact: no tolerance
- * past that); the joint is offset when ANY side is. A side with stored mortises and no centred one is offset (nothing to compare: the
- * planner's own rule stands). Read from stored geometry only: never `mortiseFaults`, never a second plan.
+ * FACE-OFFSET against the planner's CENTRED ones (`centred[w]`, as `faceRuleFor` is handed them): the ONE measure. Per side, the MEAN
+ * of the stored mouth centres read ALONG the run (the centred mortise's `long` axis, the face rule's axis; never across, so rows do not
+ * count) against the MEAN of the centred ones, equal within 1e-9: CLOSED FORM and exact (fix round 1). A face-rule shift moves every
+ * station by one amount, so it moves the mean; a symmetric layout of ANY count has its mean at the centre, so a stored layout of
+ * another count (a typed Count, re-planned at Auto) still reads centred. The joint is offset when ANY side is. A side with no stored
+ * mortises is never offset; one with stored mortises and no centred one is offset (nothing to compare: the planner's own rule stands).
+ * Read from stored geometry only: never `mortiseFaults`, never a second plan.
  */
 export function faceOffset(j: ButtJoint, stored: readonly (readonly Mortise[])[], centred: readonly (readonly Mortise[])[]): boolean {
   return j.sides.some((s, w) => {
@@ -287,9 +289,8 @@ export function faceOffset(j: ButtJoint, stored: readonly (readonly Mortise[])[]
     const cs = centred[w] ?? [];
     if (cs.length === 0) return true;
     const axis = mortiseFrame(s.b, cs[0]!).long;
-    const along = (m: Mortise) => dot(mortiseFrame(s.b, m).centre, axis);
-    const stations = cs.map(along);
-    return ms.some((m) => { const x = along(m); return !stations.some((y) => Math.abs(x - y) <= 1e-9); });
+    const mean = (xs: readonly Mortise[]) => xs.reduce((n, m) => n + dot(mortiseFrame(s.b, m).centre, axis), 0) / xs.length;
+    return Math.abs(mean(ms) - mean(cs)) > 1e-9;
   });
 }
 

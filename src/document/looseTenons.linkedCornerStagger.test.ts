@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Board, SloydDocument } from './types';
-import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
+import type { Board, Mortise, SloydDocument } from './types';
+import type { ButtJoint } from './biscuits';
+import { applyLooseTenons, faceOffset, looseTenonPlan, type LooseFields } from './looseTenonPlan';
 import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { toWorld } from './snapPoints';
 import { flatDocument, worldParts } from './tree';
@@ -883,6 +884,37 @@ describe('two actions, Again, definition copies (fu 951)', () => {
       expect(legAt(d2), label).toEqual(LEG_NAMES.map((n) => [n, [y0], [w === 8 ? y1 : y0], [2]]));
       expect(looseTenonJoints(flatDocument(d2)), label).toHaveLength(8);
     }
+    // Quarter-turned legs, the same selection (fix round 1, minor 1): step 1 re-plans 4; step 2 is CLOSURE-kept, 0 of 4, in fu 941's words
+    // (each side joint shares a stored leg mortise, through the quarter-turned link, with a front or back joint left unselected).
+    for (const w of [4, 8]) for (const T of [0.25, null]) {
+      const label = `quarter ${w} T ${T}`;
+      const { lp, a1, a2 } = steps('quarter', w, T, ['Rail 0', 'Rail 1'], ['Rail 2', 'Rail 3']);
+      expect([label, lp.joints, said(a1), said(a2)]).toEqual([label, 8, [4, []], [0, [
+        kept('Rail 2', 'Front left', 'Front right', 'Rail 0'), kept('Rail 3', 'Front right', 'Front left', 'Rail 0'),
+        kept('Rail 2', 'Back left', 'Front left', 'Rail 0'), kept('Rail 3', 'Back right', 'Front right', 'Rail 0'),
+      ]]]);
+    }
+  });
+
+  // Fix round 1 (review, Important): a CENTRED Rows Auto plan made with a typed Count 2, then Again with everything Auto (Count 1).
+  // The stored stations are the Count-2 layout's, symmetric about the centre: their MEAN is the centred one, so the joint reads
+  // centred and stays at [24] (a fresh Auto plan and master: [24]). Per-station, neither matched Count 1's station: face-ruled, 33/16" DOWN.
+  it('fu 957: a typed-Count centred plan, then Again all Auto, stays centred', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const T of [0.25, null]) {
+      const label = `${legs} 8 T ${T}`;
+      const d = sideTable(legs, 8);
+      const lp = planOf(d, { ...AUTO(T), count: 2 });
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      expect(legAt(all), label).toEqual(LEG_NAMES.map((n) => [n, [], [22.125, 25.875], [2]]));
+      const ag = looseAgainPlan(all, ALL(all), AUTO(T));
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, lp.joints, ag.joints, ag.skipped]).toEqual([label, 4, 4, []]);
+      const after = applyLooseTenons(all, ag);
+      expect(legAt(after), label).toEqual(LEG_NAMES.map((n) => [n, [], [24], [2]]));
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
   });
   // Definition copies (the brief's step 4): the legs as a definition placed twice with 4" rails refuse on master and HEAD alike
   // (every t and T measured); pinned by `a definition-copies table (four legs placed twice, rails 4x1.5): master's refusal` above.
@@ -983,5 +1015,34 @@ describe('two actions, Again, definition copies (fu 951)', () => {
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
     }
+  });
+});
+
+describe('faceOffset (fu 957, fix round 1): the ONE face-placement measure, the MEAN station along the run', () => {
+  // Two 2"-wide parts; every mortise enters `thickness` along `length` (`station` is its centre along the run), `inset` across.
+  const A = createBoard({ length: 30, width: 2, thickness: 2 });
+  const B = createBoard({ length: 30, width: 2, thickness: 2 });
+  const j = { sides: [{ b: A }, { b: B }] } as unknown as ButtJoint;
+  const m = (station: number, inset = 1): Mortise => ({ id: `m${station}-${inset}`, face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', station, acrossFrom: 'min', inset, long: 2, short: 0.25, depth: 1 });
+  const C1: [Mortise[], Mortise[]] = [[m(15)], [m(15)]]; // the centred plan, Count 1, at 15 on both sides
+
+  it('a side with no stored mortises is never offset; one with stored mortises and no centred one is offset', () => {
+    expect(faceOffset(j, [[], []], C1)).toBe(false);
+    expect(faceOffset(j, [[m(15)], []], [[], [m(15)]])).toBe(true);
+  });
+  it('ANY side offset makes the joint offset; both centred is centred', () => {
+    expect(faceOffset(j, [[m(15)], [m(15)]], C1)).toBe(false);
+    expect(faceOffset(j, [[m(15)], [m(12.9375)]], C1)).toBe(true);
+    expect(faceOffset(j, [[m(12.9375)], [m(15)]], C1)).toBe(true);
+  });
+  it('a stored layout of another count is centred when its mean is the centred one, offset when not', () => {
+    expect(faceOffset(j, [[m(13.125), m(16.875)], [m(13.125), m(16.875)]], C1)).toBe(false);
+    expect(faceOffset(j, [[m(11.0625), m(14.8125)], [m(11.0625), m(14.8125)]], C1)).toBe(true);
+  });
+  it('compares ALONG the run, never across', () => {
+    // Across only (one row at another inset; two rows): centred. Along at one inset: offset.
+    expect(faceOffset(j, [[m(15, 0.5)], [m(15, 0.5)]], C1)).toBe(false);
+    expect(faceOffset(j, [[m(15, 0.6), m(15, 1.4)], [m(15, 0.6), m(15, 1.4)]], C1)).toBe(false);
+    expect(faceOffset(j, [[m(15.0625)], [m(15)]], C1)).toBe(true);
   });
 });

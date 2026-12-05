@@ -157,7 +157,7 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       // A panel pick re-marks every joint (`undefined`: the field's); `Same as the part` keeps each joint's stored material (C7).
       materialFor: (j) => (f.material !== null ? undefined : J.get(jointKey([j.a, j.b]))?.material ?? null),
       // Rows Auto keeps each joint's rows (C4) and its FACE PLACEMENT (fu 957: a stored 2 reads as typed, so a joint whose stored
-      // mortises sit at the centred stations, `faceOffset`, is planned as before fu 951's face rule); a typed Rows goes through the
+      // mortises sit centred, `faceOffset` (the mean station along the run), is planned as before fu 951's face rule); a typed Rows goes through the
       // field (BA-R1's precedence) and is face-ruled as a fresh plan.
       ...(f.rows == null ? {
         rowsFor: (j: ButtJoint) => J.get(jointKey([j.a, j.b]))?.rows ?? null,
