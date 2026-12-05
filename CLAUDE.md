@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `50a368e5` (master, merge of `copy-review-948`, fu 948), bundle `index-BKya8SbR.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-05; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `2aa5fa0b`, `index-nS1m9yVk.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** nothing deployed is pending; BUILT, not merged: `linked-corner-stagger` (fu 951, no schema). Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 949, 950, 952–955, 957. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956.
+- **Production: `ef0931af` (master, merge of `linked-corner-stagger`, fu 951), bundle `index-CYxD3O61.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-05; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `50a368e5`, `index-BKya8SbR.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** nothing deployed is pending. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 949, 950, 952–955, 957. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
