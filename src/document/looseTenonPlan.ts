@@ -595,7 +595,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * depths nothing meets and it returns 0: measured). A non-zero shift is set and the pass re-runs (`'restart'`, from `h0`, so a third
    * joint the moved one meets is judged by the rule again). Failing that, NARROW TO FIT (Auto width only, never a Domino or a stored
    * mortise): the better of (2) `later` narrowed alone and (3) both joints narrowed to one width (`earlier` planned now, Auto width,
-   * not yet narrowed), each the largest width at which tier 1's stagger is non-zero, by the larger SMALLER tenon width, a tie to (2);
+   * not yet narrowed, the two widths an even number of grid steps apart), each the largest width at which tier 1's stagger is non-zero, by the larger SMALLER tenon width, a tie to (2);
    * the winner's `width` and `shift` are set and the pass re-runs. Else the skip, flagged `shopNoRoom` (`looseNoRoomToStagger`).
    */
   const shopStagger = (later: number, earlier: number, b: Board, other?: string, part?: string): Corner => {
@@ -640,8 +640,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const W = (k: number) => ofJoint(k)[0]!.long0;
     // Tier 2: narrow the later joint alone; its smaller width is against the earlier joint's (or a stored mortise's: only tier).
     const t2 = autoWidth.has(later) ? search([later], W(later)) : null;
-    // Tier 3: narrow both to one width, from the smaller of the two; only an earlier joint planned now, Auto width, not yet narrowed.
-    const t3 = earlier >= 0 && autoWidth.has(later) && autoWidth.has(earlier) && !width.has(earlier)
+    // Tier 3: narrow both to one width, from the smaller of the two; only an earlier joint planned now, Auto width, not yet narrowed,
+    // and only when the two widths differ by an EVEN number of grid steps (fix round 1: else one of them would narrow by an odd
+    // number, its centre kept, and its mouth's start would leave the grid; tier 2 or the skip decides).
+    const evenApart = (j: number, k: number) => Math.abs(Math.round((W(j) - W(k)) * r.per)) % 2 === 0;
+    const t3 = earlier >= 0 && autoWidth.has(later) && autoWidth.has(earlier) && !width.has(earlier) && evenApart(later, earlier)
       ? search([later, earlier], Math.min(W(later), W(earlier))) : null;
     // The larger SMALLER tenon width wins, a tie to tier 2 (it changes one joint).
     const small2 = t2 && earlier >= 0 ? Math.min(t2.w, ofJoint(earlier)[0]!.long) : t2?.w;

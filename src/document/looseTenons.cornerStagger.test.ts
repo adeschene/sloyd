@@ -97,6 +97,8 @@ function jointMortises(d: SloydDocument, rail: string, part: string): { b: Board
   const ids = lj.pairs.map((q) => (lj.a === ip ? q.ma : q.mb));
   return { b, ms: mortisesOf(b).filter((m) => ids.includes(m.id)) };
 }
+/** Whether a mortise's start along a vertical run (its world-Y centre less half its `long`) is on the 1/16" grid. */
+const onGrid = (b: Board, m: Mortise) => { const y = worldY(b, m) - m.long / 2; return Math.abs(y * 16 - Math.round(y * 16)) < 1e-9; };
 /** World Y of a mortise's mouth centre. */
 const worldY = (b: Board, m: Mortise) => {
   const c = mortiseFrame(b, m).centre;
@@ -240,16 +242,51 @@ describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 
       const d = railTable(rail, 1.5);
       const after = applyLooseTenons(d, planOf(d, rows2(0.25)));
       let narrowed = 0;
+      // Legs AND rails (each rail's mortises run along its width, world Y, as the leg's do).
       for (const b of worldParts(after)) {
-        if (!b.name.startsWith('Front') && !b.name.startsWith('Back')) continue;
         for (const m of mortisesOf(b)) {
           if (m.long < 2) narrowed += 1;
-          const start = worldY(b, m) - m.long / 2;
-          expect([rail, b.name, Math.abs(start * 16 - Math.round(start * 16)) < 1e-9]).toEqual([rail, b.name, true]);
+          expect([rail, b.name, onGrid(b, m)]).toEqual([rail, b.name, true]);
         }
       }
       expect(narrowed).toBeGreaterThan(0);
     }
+  });
+
+  /** The 3" table with its front and back rails (Rail 0, Rail 1) cut to `re` wide, kept flush with the rails' tops (on the grid). */
+  const mixed = (re: number): SloydDocument => {
+    const base = railTable(3, 1.5);
+    return { ...base, boards: base.boards.map((b) => (b.name === 'Rail 0' || b.name === 'Rail 1'
+      ? { ...b, width: re, position: [b.position[0], b.position[1] + 3 - re, b.position[2]] as Board['position'] } : b)) };
+  };
+  const pinMixed = (re: number, we: number, wl: number, dy: number) => {
+    const d = mixed(re);
+    const lp = planOf(d, rows2(0.25));
+    expect(lp.skipped).toEqual([]);
+    expect(lp.joints).toBe(8);
+    const after = applyLooseTenons(d, lp);
+    expect(faultFree(after)).toBe(true);
+    for (const b of worldParts(after)) for (const m of mortisesOf(b)) expect([b.name, onGrid(b, m)]).toEqual([b.name, true]);
+    const front = jointMortises(after, 'Rail 0', 'Front left');
+    const side = jointMortises(after, 'Rail 2', 'Front left');
+    for (const m of front.ms) expect(m.long).toBe(we);
+    for (const m of side.ms) expect(m.long).toBe(wl);
+    for (const m of side.ms) expect(worldY(side.b, m) - worldY(front.b, front.ms[0]!)).toBeCloseTo(dy, 9);
+  };
+
+  it('unequal Auto widths an ODD number of grid steps apart: tier 3 is not taken (it would leave the grid); tier 2 decides', () => {
+    // Front/back rails 2-1/16" (usable 1-9/16", W_E = 1-9/16" = 25 steps), side rails 3" (W_L = 2" = 32 steps): 7 apart. Relative
+    // to the rails' top: E spans −1-13/16..−1/4; L's usable −2-3/4..−1/4, centre −1-1/2. Up is impossible; down, L's top ≤
+    // −1-13/16 − 1/32 and its bottom ≥ −2-3/4 hold at W' ≤ 29/32: tier 2 takes 7/8" at s = −13/16 (centre −2-5/16), E kept at
+    // 1-9/16" (centre −1-1/32): L's centre sits −1-9/32 from E's.
+    pinMixed(2.0625, 1.5625, 0.875, -1.28125);
+  });
+
+  it('unequal Auto widths an EVEN number of grid steps apart: tier 3 still runs', () => {
+    // Front/back rails 2-1/8" (W_E = 1-5/8", 26 steps), side 3" (W_L = 2", 32): 6 apart. Tier 3 from 1-5/8": E centred at −1-1/16,
+    // L's top ≤ −1-1/16 − W'/2 − 1/32 and bottom ≥ −2-3/4 hold at W' = 1" (1-1/8" needs 1-11/16" > 1-21/32"), s = −5/8 (centre −2-1/8).
+    // Tier 2 (E kept at 1-5/8", spanning down to −1-7/8) gets only 3/4". Tier 3 wins: both 1", L's centre −1-1/16 from E's.
+    pinMixed(2.125, 1, 1, -1.0625);
   });
 
   it('tier 2 wins where the earlier joint is already narrower: only the later joint narrows (the tier-3 trial undone)', () => {
