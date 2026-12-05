@@ -593,13 +593,16 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * even split); `b` not `unstaggered`; no re-used entry (fu 940) in `later`; `later` not yet shifted or narrowed this settle. Then the
    * tiers, in order: (1) stagger `later` at its width, `staggerOf` judged with EVERY entry at its unshortened `h0` (at shortened
    * depths nothing meets and it returns 0: measured). A non-zero shift is set and the pass re-runs (`'restart'`, from `h0`, so a third
-   * joint the moved one meets is judged by the rule again); else the skip, flagged `shopNoRoom` (`looseNoRoomToStagger`).
+   * joint the moved one meets is judged by the rule again). Failing that, NARROW TO FIT (Auto width only, never a Domino or a stored
+   * mortise): the better of (2) `later` narrowed alone and (3) both joints narrowed to one width (`earlier` planned now, Auto width,
+   * not yet narrowed), each the largest width at which tier 1's stagger is non-zero, by the larger SMALLER tenon width, a tie to (2);
+   * the winner's `width` and `shift` are set and the pass re-runs. Else the skip, flagged `shopNoRoom` (`looseNoRoomToStagger`).
    */
   const shopStagger = (later: number, earlier: number, b: Board, other?: string, part?: string): Corner => {
     const today: Corner = { later, earlier };
     if (!typed2.has(later)) return today;
     if (entries.some((e) => (e.joint === later || e.joint === earlier) && e.domino !== undefined)) return today;
-    const key = b.shape !== undefined ? `shape:${b.shape}` : b.id;
+    const key = targetOf(b.id);
     const on = (k: number) => entries.find((e) => e.joint === k && live.has(k) && targetOf(e.s.b.id) === key);
     const le = on(later);
     if (!le) return today;
@@ -613,6 +616,41 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     for (const e of entries) e.h = e.h0;
     const s = staggerOf(later, b);
     if (s !== null && Math.abs(s) > 1e-9) { shift.set(later, s); return 'restart'; }
+    // Tiers 2 and 3 (Auto width only): the largest `W' = W − 2k / r.per` (an even number of grid steps, so a start kept about its
+    // centre stays on the grid) down to `2T` at which `staggerOf` finds a non-zero shift. Each trial is undone exactly (`width` and
+    // every entry's `long`) before the next; only the winner is set.
+    const ofJoint = (k: number) => entries.filter((e) => e.joint === k);
+    const narrowest = (js: readonly number[]) => Math.max(...js.flatMap((k) => ofJoint(k).map((e) => 2 * e.short)));
+    const search = (js: readonly number[], W: number): { w: number; s: number } | null => {
+      const savedWidth = new Map(width);
+      const savedLong = entries.map((e) => e.long);
+      const floor = narrowest(js);
+      for (let k = 1; ; k += 1) {
+        const w = W - (2 * k) / r.per;
+        if (w < floor - EPS) return null;
+        for (const j of js) width.set(j, w);
+        for (const e of entries) if (js.includes(e.joint)) e.long = w;
+        const sw = staggerOf(later, b);
+        width.clear();
+        for (const [j, x] of savedWidth) width.set(j, x);
+        entries.forEach((e, i) => { e.long = savedLong[i]!; });
+        if (sw !== null && Math.abs(sw) > 1e-9) return { w, s: sw };
+      }
+    };
+    const W = (k: number) => ofJoint(k)[0]!.long0;
+    // Tier 2: narrow the later joint alone; its smaller width is against the earlier joint's (or a stored mortise's: only tier).
+    const t2 = autoWidth.has(later) ? search([later], W(later)) : null;
+    // Tier 3: narrow both to one width, from the smaller of the two; only an earlier joint planned now, Auto width, not yet narrowed.
+    const t3 = earlier >= 0 && autoWidth.has(later) && autoWidth.has(earlier) && !width.has(earlier)
+      ? search([later, earlier], Math.min(W(later), W(earlier))) : null;
+    // The larger SMALLER tenon width wins, a tie to tier 2 (it changes one joint).
+    const small2 = t2 && earlier >= 0 ? Math.min(t2.w, ofJoint(earlier)[0]!.long) : t2?.w;
+    const pick = t2 && (!t3 || small2! >= t3.w - EPS) ? { ...t2, js: [later] } : t3 ? { ...t3, js: [later, earlier] } : null;
+    if (pick) {
+      for (const j of pick.js) width.set(j, pick.w);
+      shift.set(later, pick.s);
+      return 'restart';
+    }
     return { later, earlier, part: part ?? b.name, shopNoRoom: true, ...(other === undefined ? {} : { other }) };
   };
 

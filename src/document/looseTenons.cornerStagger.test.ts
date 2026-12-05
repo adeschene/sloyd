@@ -129,8 +129,15 @@ describe('tier 1: a typed-2 shop-made square corner staggers its later joint at 
   });
 
   it('1-1/2" rails, Rows 2 typed: no room, the later joint skipped in the new words', () => {
-    const lp = planOf(railTable(1.5, 1.5), rows2(0.25));
+    // Usable 1", W 1": tier 1 needs 1-1/16" of slack (has 0); tiers 2 and 3 cannot clear even at 2T = 1/2" (tier 3 needs s = 9/16",
+    // has 1/4"). Each side rail's two corner joints are skipped; the four front and back joints are made, fault-free.
+    const d = railTable(1.5, 1.5);
+    const lp = planOf(d, rows2(0.25));
     expect(lp.skipped.find((s) => s.a === 'Rail 2' && s.b === 'Front left')?.reason).toBe(looseNoRoomToStagger('Rail 0 – Front left', 'Front left'));
+    expect(lp.joints).toBe(4);
+    expect(lp.skipped).toHaveLength(4);
+    for (const sk of lp.skipped) expect(sk.reason).toBe(looseNoRoomToStagger(`${sk.b.startsWith('Front') ? 'Rail 0' : 'Rail 1'} – ${sk.b}`, sk.b));
+    expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
   });
 
   /** The 8" table made a T-leg at Front left: `ys` 3"-wide rails, each a copy of the front rail on the far side of the leg (its -X
@@ -156,12 +163,127 @@ describe('tier 1: a typed-2 shop-made square corner staggers its later joint at 
     for (const m of side.ms) expect(worldY(side.b, m) - worldY(front.b, front.ms[0]!)).toBeCloseTo(-2.0625, 9);
   });
 
-  it('third and fourth rails above and below the moved joint\'s two places: no room, skipped in the new words, never written over', () => {
-    // Rail 5 at y 20 (mortises 20-1/2..22-1/2) blocks the down shift too; within ∓2-3/4 nothing clears both: Rail 2 is skipped.
+  it('third and fourth rails above and below the moved joint\'s two places, Width typed 2": no room, skipped in the new words, never written over', () => {
+    // Rail 5 at y 20 (mortises 20-1/2..22-1/2) blocks the down shift too; within ∓2-3/4 nothing clears both, and a typed Width is
+    // never narrowed (tiers 2 and 3 are Auto only): Rail 2 is skipped.
     const d = tLeg([25, 20]);
-    const lp = planOf(d, rows2(0.25));
+    const lp = planOf(d, { ...rows2(0.25), width: 2 });
     expect(lp.skipped).toEqual([{ a: 'Rail 2', b: 'Front left', reason: looseNoRoomToStagger('Rail 0 – Front left', 'Front left') }]);
     expect(lp.joints).toBe(9);
     expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
+  });
+
+  it('the same T-leg at Auto width: tier 3 narrows the corner to fit between the third and fourth rails (10 of 10)', () => {
+    // Tier 2 (Rail 2 alone beside Rail 0's 2" at 23..25) cannot clear Rail 4's 25-1/2 by TOUCH even at 1/2". Tier 3: both at W',
+    // Rail 0 centred at 24, Rail 2 up s = ceil16(W' + 1/32), its top 24 + s + W'/2 ≤ 25-1/2 − 1/32: W' = 7/8" (s 15/16", top
+    // 25-3/8); 1" gives s 1-1/16" and a top of 25-9/16".
+    const d = tLeg([25, 20]);
+    const lp = planOf(d, rows2(0.25));
+    expect(lp.skipped).toEqual([]);
+    expect(lp.joints).toBe(10);
+    const after = applyLooseTenons(d, lp);
+    expect(faultFree(after)).toBe(true);
+    const front = jointMortises(after, 'Rail 0', 'Front left');
+    const side = jointMortises(after, 'Rail 2', 'Front left');
+    for (const m of [...front.ms, ...side.ms]) expect(m.long).toBe(0.875);
+    for (const m of side.ms) expect(worldY(side.b, m) - worldY(front.b, front.ms[0]!)).toBeCloseTo(0.9375, 9);
+  });
+});
+
+describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 947)', () => {
+  // Derived by hand from the closed form: one station centred in usable = rail − 1/2" (two 1/4" stops), W = 2" (wMax), T = 1/4"; the
+  // side rail's (L) start moves by a grid shift s ≥ (W_E + W_L) / 2 + TOUCH (1/32"), rounded up to 1/16", inside ±(usable − W_L) / 2.
+  // Candidates W − k/8" (k = 1, 2, …) down to 2T. Tier 2 narrows L alone; tier 3 narrows both to one W'; the larger smaller-width wins.
+  const PINNED: readonly (readonly [number, number, number, number])[] = [
+    // rail, E width, L width, L shift (up)
+    [3, 0.75, 0.75, 0.8125], // tier 3
+    [4, 1.125, 1.125, 1.1875], // tier 3 (beats tier 2's 2" + 5/8")
+    [5, 1.375, 1.375, 1.4375], // tier 3 (beats 2" + 1-1/8")
+    [6, 1.75, 1.75, 1.8125], // tier 3 (beats 2" + 1-5/8")
+    [8, 2, 2, 2.0625], // tier 1
+  ];
+  for (const [rail, we, wl, s] of PINNED) {
+    it(`${rail}" rails, Rows 2 typed, T 1/4": 8 of 8, fault-free; E ${we}", L ${wl}", L shifted ${s}" up`, () => {
+      for (const t of [1, 1.5]) {
+        const d = railTable(rail, t);
+        const lp = planOf(d, rows2(0.25));
+        expect([t, lp.skipped]).toEqual([t, []]);
+        expect(lp.joints).toBe(8);
+        const after = applyLooseTenons(d, lp);
+        expect(faultFree(after)).toBe(true);
+        const front = jointMortises(after, 'Rail 0', 'Front left');
+        const side = jointMortises(after, 'Rail 2', 'Front left');
+        expect(front.ms).toHaveLength(2);
+        expect(side.ms).toHaveLength(2);
+        for (const m of front.ms) expect(m.long).toBeCloseTo(we, 9);
+        for (const m of side.ms) expect(m.long).toBeCloseTo(wl, 9);
+        for (const m of side.ms) expect(worldY(side.b, m) - worldY(front.b, front.ms[0]!)).toBeCloseTo(s, 9);
+      }
+    });
+  }
+
+  it('typed Width 2": 4" rails skip the side rails in looseNoRoomToStagger words, nothing narrowed', () => {
+    const d = railTable(4, 1.5);
+    const lp = planOf(d, { ...rows2(0.25), width: 2 });
+    expect(lp.skipped.length).toBeGreaterThan(0);
+    for (const sk of lp.skipped) {
+      expect(sk.a === 'Rail 2' || sk.a === 'Rail 3').toBe(true);
+      expect(sk.reason).toBe(looseNoRoomToStagger(sk.b.startsWith('Front') ? `Rail 0 – ${sk.b}` : `Rail 1 – ${sk.b}`, sk.b));
+    }
+    const after = applyLooseTenons(d, lp);
+    expect(faultFree(after)).toBe(true);
+    for (const b of worldParts(after)) for (const m of mortisesOf(b)) expect(m.long).toBe(2);
+  });
+
+  it('every narrowed mouth\'s start along the run is a multiple of 1/16"', () => {
+    for (const rail of [3, 4, 5, 6]) {
+      const d = railTable(rail, 1.5);
+      const after = applyLooseTenons(d, planOf(d, rows2(0.25)));
+      let narrowed = 0;
+      for (const b of worldParts(after)) {
+        if (!b.name.startsWith('Front') && !b.name.startsWith('Back')) continue;
+        for (const m of mortisesOf(b)) {
+          if (m.long < 2) narrowed += 1;
+          const start = worldY(b, m) - m.long / 2;
+          expect([rail, b.name, Math.abs(start * 16 - Math.round(start * 16)) < 1e-9]).toEqual([rail, b.name, true]);
+        }
+      }
+      expect(narrowed).toBeGreaterThan(0);
+    }
+  });
+
+  it('tier 2 wins where the earlier joint is already narrower: only the later joint narrows (the tier-3 trial undone)', () => {
+    // The 4" table with its front and back rails cut to 1-1/2" wide about the same centre: E's W is 1" (usable 1"), L's 2" (usable
+    // 3-1/2", ±1-1/4" either way about the shared centre). Tier 1: s = ceil16(1/2 + 1 + 1/32) = 1-9/16" > 3/4". Tier 2 (L alone):
+    // 1-1/4" needs 1-3/16" > 1-1/8"; 1-1/8" needs ceil16(1/2 + 9/16 + 1/32) = 1-1/8" ≤ (3-1/2 − 1-1/8) / 2 = 1-3/16": W' = 1-1/8",
+    // smaller width min(1, 1-1/8) = 1". Tier 3 starts below the smaller W (7/8" and down), so tier 2 wins and E keeps its full 1".
+    const base = railTable(4, 1.5);
+    const d: SloydDocument = { ...base, boards: base.boards.map((b) => (b.name === 'Rail 0' || b.name === 'Rail 1'
+      ? { ...b, width: 1.5, position: [b.position[0], b.position[1] + 1.25, b.position[2]] as Board['position'] } : b)) };
+    const lp = planOf(d, rows2(0.25));
+    expect(lp.skipped).toEqual([]);
+    expect(lp.joints).toBe(8);
+    const after = applyLooseTenons(d, lp);
+    expect(faultFree(after)).toBe(true);
+    const front = jointMortises(after, 'Rail 0', 'Front left');
+    const side = jointMortises(after, 'Rail 2', 'Front left');
+    for (const m of front.ms) expect(m.long).toBe(1);
+    for (const m of side.ms) expect(m.long).toBe(1.125);
+    for (const m of side.ms) expect(worldY(side.b, m) - worldY(front.b, front.ms[0]!)).toBeCloseTo(1.125, 9);
+  });
+
+  it('a skip after narrowing leaves no narrowed width on the replanned joints', () => {
+    // The 3" table (its corners narrowed, tier 3) and, far off, a 1-1/2" table whose side rails are skipped (no room) AFTER the 3"
+    // corners are narrowed: every skip re-derives the 3" corners from full widths, so they come out as planning the 3" table alone.
+    const small = worldParts(railTable(1.5, 1.5)).map((b) => ({ ...b, id: `S-${b.id}`, name: `${b.name} S`, position: [b.position[0] + 200, b.position[1], b.position[2]] as Board['position'] }));
+    const big = railTable(3, 1.5);
+    const both = insertItems(big, null, { boards: small });
+    const lp = planOf(both, rows2(0.25));
+    const alone = planOf(big, rows2(0.25));
+    expect(lp.skipped.length).toBeGreaterThan(0);
+    expect(lp.skipped.every((s) => s.a.endsWith(' S'))).toBe(true);
+    expect(lp.joints).toBe(alone.joints + 8 - lp.skipped.length);
+    const mine = (d: SloydDocument) => worldParts(d).filter((b) => !b.id.startsWith('S-')).map((b) => [b.name, mortisesOf(b).map(({ id: _id, ...m }) => m)]);
+    expect(mine(applyLooseTenons(both, lp))).toEqual(mine(applyLooseTenons(big, alone)));
   });
 });
