@@ -538,16 +538,16 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   /** `staggerOf`, telling a TILTED blocker (no offset is computed past one) from no room (`null`): fu 948 words the two apart.
    *  Fu 951 D: `b` may be a Shape target's representative; its entries are found by TARGET (`targetOf`) and every box is read in its
    *  frame through `mOn` (on a part that is its own target both are as before). `blocks` (fu 951 B's test (ii)), when given, keeps
-   *  only the planned entries it accepts as blockers of each of `L`'s entries, and no stored mortise. */
-  const staggerProbe = (L: number, b: Board, blocks?: (mine: Entry, other: Entry) => boolean): number | null | 'tilted' => {
+   *  only the blockers it accepts for each of `L`'s entries: a stored mortise (`by` absent) or another entry's planned one (`by`). */
+  const staggerProbe = (L: number, b: Board, blocks?: (mine: Entry, other: Mortise, by?: Entry) => boolean): number | null | 'tilted' => {
     const on = onPart().get(targetOf(b.id)) ?? [];
     const mine = on.filter((e) => e.joint === L);
     if (mine.length === 0) return null;
     const others = [
-      ...(blocks ? [] : mortisesOf(b)).map((m) => ({ m, tilted: (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0, by: undefined as Entry | undefined })),
+      ...mortisesOf(b).map((m) => ({ m, tilted: (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0, by: undefined as Entry | undefined })),
       ...on.filter((e) => e.joint !== L).map((e) => ({ m: mOn(b, e), tilted: false, by: e as Entry | undefined })),
     // Every PIECE `meets` judges (final review I1): a stepped mortise's step piece blocks too.
-    ].flatMap(({ m, tilted, by }) => mortisePieceCorners(b, m).map((pts) => ({ box: boxOfPoints(pts), tilted, by })));
+    ].flatMap(({ m, tilted, by }) => mortisePieceCorners(b, m).map((pts) => ({ box: boxOfPoints(pts), tilted, by, m })));
     const run = runOn(mine[0]!, b);
     if (!run) return null;
     const { i, sign, prefer } = run;
@@ -557,7 +557,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       const half = (eb.max[i]! - eb.min[i]!) / 2;
       const centre = (eb.max[i]! + eb.min[i]!) / 2;
       for (const o of others) {
-        if (blocks && !(o.by !== undefined && blocks(e, o.by))) continue;
+        if (blocks && !blocks(e, o.m, o.by)) continue;
         const across = [0, 1, 2].filter((k) => k !== i).every((k) => eb.max[k]! > o.box.min[k]! - TOUCH + 1e-9 && eb.min[k]! < o.box.max[k]! + TOUCH - 1e-9);
         if (!across) continue;
         if (o.tilted) return 'tilted';
@@ -858,6 +858,30 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     ? (opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)
     : typed2.has(e.joint) && shared(e.s.b));
 
+  /** Fu 940's MATCH for joint `joint`'s side `w` (its spare mortises `candsOf`) at the entries' CURRENT places and widths: each
+   *  planned entry paired one to one with a spare (`sameMortiseBox`, depth set aside; then a Domino's or a typed depth EXACTLY, an
+   *  Auto one at most `h0`), every spare used; else null. */
+  const sparePicks = (joint: number, w: 0 | 1): Map<Entry, Mortise> | null => {
+    const cands = candsOf.get(joint)![w];
+    const es = entries.filter((e) => e.joint === joint && e.w === w);
+    const picks = new Map<Entry, Mortise>();
+    for (const e of es) {
+      const pm = mortiseOf(doc, e, c);
+      const exact = e.domino !== undefined || f.depth !== null;
+      const m = cands.find((x) => ![...picks.values()].includes(x) && x.depth !== undefined
+        && (exact ? Math.abs(x.depth - c - e.h0) <= EPS : x.depth - c <= e.h0 + EPS)
+        && sameMortiseBox(e.s.b, { ...pm, depth: x.depth }, x));
+      if (!m) return null;
+      picks.set(e, m);
+    }
+    return picks.size === es.length && picks.size === cands.length ? picks : null;
+  };
+  /** Fix round 3 (review): a shop-made joint whose CENTRED, full-width entries already re-use the spare mortises on every side that has
+   *  them (an earlier action's union copy of a mate's joint, fu 940). Neither narrowed nor offset (it would no longer match them):
+   *  it is planned as before fu 951. */
+  const keepsSpare = new Set([...candsOf.keys()].filter((j) => live.has(j) && entries.some((e) => e.joint === j && e.domino === undefined)
+    && ([0, 1] as const).every((w) => candsOf.get(j)![w].length === 0 || sparePicks(j, w) !== null)));
+
   /**
    * Fu 951 B (linked corner stagger spec, the user's pick): ONE WIDTH PER LINKED SET, before the face rule. A SET is a connected
    * component of the live joints that are typed Rows 2, shop-made and Auto width with an entry on a Shape user (none on a
@@ -865,7 +889,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * their first joint (`setWidth`).
    */
   const linkedSets = (): number[][] => {
-    const cand = [...live].filter((j) => typed2.has(j) && autoWidth.has(j)
+    const cand = [...live].filter((j) => typed2.has(j) && autoWidth.has(j) && !keepsSpare.has(j)
       && entries.some((e) => e.joint === j && shared(e.s.b))
       && !entries.some((e) => e.joint === j && definitionShared(byId.get(e.s.b.id)!))).sort((x, y) => x - y);
     const root = new Map(cand.map((j) => [j, j]));
@@ -903,8 +927,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * each decided as if the other will narrow with it; the later set then decides its own); every face-ruled member shifted by
    * `prefer · ceilGrid(w + TOUCH)`, `w` its width (the face rule's number); every entry at `h0`. It passes when:
    * (i) each shift lies in the member's usable run (`boundsOf` at its width);
-   * (ii) on each Shape target, each shifted member's entries clear the set's UNSHIFTED entries that are SQUARE to them by TOUCH
-   *      (`staggerProbe`'s intervals at shift 0, read on the representative; a head-on pair is fu 907's even split, not a blocker);
+   * (ii) on each Shape target, each shifted member's entries clear the set's UNSHIFTED entries and the target's STORED mortises (fix
+   *      round 3: an earlier action's) that are SQUARE to them by TOUCH (`staggerProbe`'s intervals at shift 0, read on the
+   *      representative; a head-on pair is fu 907's even split, not a blocker);
    * (iii) at each square corner a member's entry meets (within TOUCH) another planned shop-made entry inside a part that is NOT
    *      shared, fu 947's tier 1 finds a non-zero stagger for the corner's LATER joint (the joint tier 1 moves) at `W'`, its gates held,
    *      and that stagger keeps the later joint's entries on every Shape target clear of every other joint's entries there by TOUCH
@@ -946,7 +971,10 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       for (const L of shifts.keys()) {
         for (const key of new Set(ofJ(L).filter((e) => shared(e.s.b)).map((e) => targetOf(e.s.b.id)))) {
           const b = targetBoard(key);
-          const s = staggerProbe(L, b, (m, o) => js.includes(o.joint) && !shifts.has(o.joint) && square(b, m, o));
+          // Fix round 3 (review): a mortise already STORED on the target blocks as a planned one does (a later action's set is judged
+          // against the earlier action's mortises), when square.
+          const s = staggerProbe(L, b, (m, om, by) => (by === undefined || (js.includes(by.joint) && !shifts.has(by.joint)))
+            && Math.abs(dot(mortiseFrame(b, mOn(b, m)).axis, mortiseFrame(b, om).axis)) < 1e-9);
           if (typeof s !== 'number' || Math.abs(s) > 1e-9) return false;
         }
       }
@@ -1015,7 +1043,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   // I1: never worse than before the rule; step 7 then refuses only what really meets, in today's words). Set once; kept through
   // every skip.
   for (const e of entries) {
-    if (!live.has(e.joint) || fixedShift.has(e.joint) || !faceRuled(e) || centred.has(e.joint)) continue;
+    if (!live.has(e.joint) || fixedShift.has(e.joint) || !faceRuled(e) || centred.has(e.joint)
+      || (e.domino === undefined && keepsSpare.has(e.joint))) continue;
     const b = byId.get(e.s.b.id)!;
     const run = runOn(e, b);
     const { lo, hi } = boundsOf(e.joint);
@@ -1032,19 +1061,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const [joint, cands] of candsOf) {
     for (const w of [0, 1] as const) {
       if (!live.has(joint) || cands[w].length === 0) continue;
-      const es = entries.filter((e) => e.joint === joint && e.w === w);
-      const picks = new Map<Entry, Mortise>();
-      for (const e of es) {
-        e.x = e.x0 + (fixedShift.get(joint) ?? 0) * e.s.dir;
-        const pm = mortiseOf(doc, e, c);
-        const exact = e.domino !== undefined || f.depth !== null;
-        const m = cands[w].find((x) => ![...picks.values()].includes(x) && x.depth !== undefined
-          && (exact ? Math.abs(x.depth - c - e.h0) <= EPS : x.depth - c <= e.h0 + EPS)
-          && sameMortiseBox(e.s.b, { ...pm, depth: x.depth }, x));
-        if (!m) break;
-        picks.set(e, m);
-      }
-      if (picks.size !== es.length || picks.size !== cands[w].length) { skipTaken(joint, looseDifferentMortise(taken[joint]!.sides[w].b.name)); continue; }
+      for (const e of entries) if (e.joint === joint) e.x = e.x0 + (fixedShift.get(joint) ?? 0) * e.s.dir;
+      const picks = sparePicks(joint, w);
+      if (!picks) { skipTaken(joint, looseDifferentMortise(taken[joint]!.sides[w].b.name)); continue; }
       for (const [e, m] of picks) { e.reuse = m.id; e.id = m.id; e.h0 = m.depth! - c; e.h = e.h0; }
     }
   }

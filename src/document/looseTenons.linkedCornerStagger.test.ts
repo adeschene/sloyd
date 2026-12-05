@@ -6,6 +6,7 @@ import { toWorld } from './snapPoints';
 import { flatDocument, worldParts } from './tree';
 import { looseTenonJoints } from './looseTenons';
 import { looseNoRoomToStagger } from './looseTenonText';
+import { looseAgainPlan } from './looseAgain';
 import { insertItems } from './treeOps';
 import { storageKey } from './treeEdit';
 import { migrateDocument } from './document';
@@ -389,5 +390,65 @@ describe('B (fu 951): one width per linked set', () => {
       expect(startsOnGrid(after), label).toBe(true);
       expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [1.8125], [2]]);
     }
+  });
+
+  // Fix round 3 (review): the same table in TWO actions, front and back rails first, then the sides. The second action's sides set
+  // was judged against PLANNED entries only, so it "passed" at full width and was offset into the stored front and back mortises:
+  // 2 + 0 against master's 2 + 4. Test (ii) now counts the target's stored square mortises too; the set finds no width and stays
+  // centred, as on master. And Loose tenon again over the all-at-once result re-plans master's 4 (it kept all 6 before).
+  const ids = (d: SloydDocument, keep: (n: string) => boolean) => worldParts(d).filter((b) => !b.name.startsWith('Rail') || keep(b.name)).map((b) => b.id);
+  const frontBack = (n: string) => n === 'Rail 0' || n === 'Rail 1';
+  it('front 2-5/16", back 5", sides 7", linked legs, front and back FIRST then the sides: master\'s 2 + 4', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} 2.3125|5|7 x${t} T ${T}`;
+      const d = mixedTable(2.3125, 7, t, legs, 5);
+      const p1 = looseTenonPlan(d, ids(d, frontBack), rows2(T));
+      if (typeof p1 === 'string') throw new Error(`${label}: ${p1}`);
+      const d1 = applyLooseTenons(d, p1);
+      const p2 = looseTenonPlan(d1, ids(d1, (n) => !frontBack(n)), rows2(T));
+      if (typeof p2 === 'string') throw new Error(`${label}: ${p2}`);
+      expect([label, p1.joints, p2.joints, p2.skipped]).toEqual([label, 2, 4, []]);
+      const after = applyLooseTenons(d1, p2);
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(6);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect(startsOnGrid(after), label).toBe(true);
+    }
+  });
+  it('front 2-5/16", back 5", sides 7", linked legs: Loose tenon again over all six re-plans master\'s 4', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} 2.3125|5|7 x${t} T ${T}`;
+      const d = mixedTable(2.3125, 7, t, legs, 5);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      const ag = looseAgainPlan(all, ALL(all), rows2(T));
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, ag.joints]).toEqual([label, 4]);
+      const after = applyLooseTenons(all, ag);
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(6);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect(startsOnGrid(after), label).toBe(true);
+    }
+  });
+  // Fix round 3: quarter-turned legs, front 2-5/16", back and sides 7", 1-1/2" rails, T Auto, front and back first. The first action
+  // leaves on the Shape the union's copies of the front and back joints (centred, full width) on faces the side joints enter: two
+  // side joints RE-USE them (fu 940). Narrowing or offsetting those (B's set, the face rule) left no match: all four side joints were
+  // skipped ("a different mortise there"), 2 + 0 against master's 2 + 2. A joint whose centred full-width entries already match the
+  // spares is now planned as before fu 951.
+  it('quarter-turned legs, front and back first: a side joint that re-uses the union\'s spare mortises is neither narrowed nor offset', () => {
+    const d = mixedTable(2.3125, 7, 1.5, 'quarter', 7);
+    const p1 = looseTenonPlan(d, ids(d, frontBack), rows2(null));
+    if (typeof p1 === 'string') throw new Error(p1);
+    const d1 = applyLooseTenons(d, p1);
+    const p2 = looseTenonPlan(d1, ids(d1, (n) => !frontBack(n)), rows2(null));
+    if (typeof p2 === 'string') throw new Error(p2);
+    expect([p1.joints, p2.joints]).toEqual([2, 2]);
+    expect(p2.skipped.map((s) => [s.a, s.b])).toEqual([['Rail 3', 'Front right'], ['Rail 2', 'Back left']]);
+    const after = applyLooseTenons(d1, p2);
+    expect(faultFree(after)).toBe(true);
+    expect(strays(after)).toBe(0);
+    expect(startsOnGrid(after)).toBe(true);
   });
 });
