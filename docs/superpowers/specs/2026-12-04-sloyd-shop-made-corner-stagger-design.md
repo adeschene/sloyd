@@ -2,7 +2,7 @@
 
 Date 2026-12-04. **No schema change** (rollback free). Follows the Domino corner stagger (fu 932 M3,
 `2026-12-02-sloyd-domino-corner-stagger-design.md`) and doubled loose tenons (fu 902, `2026-12-01-sloyd-doubled-loose-tenons-design.md`).
-Approach picked by the user 2026-12-04 ("option 1": stagger shop-made rows as Dominos are, and narrow Auto-width tenons when the run
+Design APPROVED by the user 2026-12-05 ("Looks right, go ahead"). Approach picked by the user 2026-12-04 ("option 1": stagger shop-made rows as Dominos are, and narrow Auto-width tenons when the run
 is too short for the stagger), then "use your best judgement": every call below marked *Claude's call* is that.
 
 ## Why
