@@ -679,7 +679,7 @@ src/
 │   │                     removeLoosePlan / applyRemoveLoose (recognised pairs touching the
 │   │                     selection + contact candidates; no refusing finder), looseJointsInSelection (the panel's visibility count); looseAgain tests
 │   ├── looseTenonPlan.ts Loose tenon the joints (loose tenons §7, inv 71; its OWN module, LT-R3, Ruling 6, so looseTenons.ts stays a leaf; the
-│   │                     corner rule's Domino STAGGER, fu 932 M3: staggerOf / dominoSkip in step 7, LooseOpts.noStagger; fu 938: steps 7–9 by
+│   │                     corner rule's Domino STAGGER, fu 932 M3: staggerOf / dominoSkip in step 7, LooseOpts.noStagger; fu 947: shopStagger, the ONE gate and tier search (stagger, or narrow later / both joints) for a typed-2 shop-made square corner, in step 7's pairs judgement and clause (b) past a stored mortise; fu 938: steps 7–9 by
 │   │                     STORAGE TARGET, a Shape's users one target on a representative — targetOf / targetBoard / mOn / uniq — the union
 │   │                     written to every user, Again's too since fu 941; fu 942 I2: step 7's setBy / blamed, and looseTenonPlan keeps the better of
 │   │                     planRetried(…, false) and (…, true) when a Shape user is selected and anything skipped), numbers
@@ -695,7 +695,7 @@ src/
 │   │                     named by feature and kind, LT-R7), until none faults; oneTargetPerGroup / outsideDefinition / writePlanned / linkSplit from
 │   │                     splines.ts; the looseTenonJoints ASSERTION by both world mouth centres within TOUCH), applyLooseTenons (writePlanned: ONE
 │   │                     document); looseTenons.plan / looseTenonPlan.assert tests, store.looseTenons.test.ts
-│   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674, review fu 906; the Domino words, fu 899, reviewed fu 915, 919, 920: dominoName, dominoTypeName, the skips dominoTooThin / dominoAcrossTooThin / dominoTooShort / dominoTooShortFor / dominoWouldMeet / dominoReusedMeet / dominoReusedMeetStored (fu 940, reviewed fu 944) / looseMeetsDomino, the readers' DOMINO_JOINTS_HOLDER, DOMINO_TYPE_NOTE, dominoKeyText, the Properties rows, DOMINO_MORTISE_LOCKED, the Tenon select's labels and DF 500 / DF 700 groups): the cut list's Loose tenons block heading
+│   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674, review fu 906; the Domino words, fu 899, reviewed fu 915, 919, 920: dominoName, dominoTypeName, the skips dominoTooThin / dominoAcrossTooThin / dominoTooShort / dominoTooShortFor / dominoWouldMeet / dominoReusedMeet / dominoReusedMeetStored (fu 940, reviewed fu 944) / looseMeetsDomino, looseNoRoomToStagger / looseNoRoomPastStored (fu 947, copy review fu 948), the readers' DOMINO_JOINTS_HOLDER, DOMINO_TYPE_NOTE, dominoKeyText, the Properties rows, DOMINO_MORTISE_LOCKED, the Tenon select's labels and DF 500 / DF 700 groups): the cut list's Loose tenons block heading
 │   │                     (LOOSE_TENONS_HEADING) and row (looseTenonRowLine, `N × <length> × <width> × <thickness>, <material>, loose tenons`,
 │   │                     the length printed UP at the display tick), Buying's looseTenonPieceName / looseTenonStockLabel (a loose tenon is long
 │   │                     grain, so its planing note is the parts' plain one); the planner's whole-action refusals (LOOSE_NO_JOINT, LOOSE_COUNT,

@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `e0b24e46` (master, merge of `loose-linked-double-rows`: typed double rows on linked legs, fu 942 I2), bundle `index-BoIboB9H.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-04; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `56916e03`, `index-BIZ_MasI.js`); nothing stored differs, but each older build loses later loose-tenon and apron behaviour, build by build (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** nothing undeployed. Owed to the user, by eye: loose aprons (fu 674 row 7), loose aprons on linked legs (fu 931 row 5), round-ended mortises (fu 898) and round-edged cut tenons (fu 926), screen and print; staggered Domino corners (fu 932 M3 row 3) and on linked legs (fu 936 row 3); Loose tenon the joints over linked legs (fu 938 row 3); typed double rows on linked legs (fu 942 I2 row 2). Ask first: Generate and joinery authoring loose tenons (905); loose aprons in an assembly placed twice (931); typed double shop-made rows at corner legs (947). Record-only: 927, 929, 932, 934, 937, 939, 941, 942.
+- **NEXT:** nothing deployed is pending; BUILT, not merged: `shop-corner-stagger` (fu 947, no schema). Owed to the user, by eye: loose aprons (fu 674 row 7), loose aprons on linked legs (fu 931 row 5), round-ended mortises (fu 898) and round-edged cut tenons (fu 926), screen and print; staggered Domino corners (fu 932 M3 row 3) and on linked legs (fu 936 row 3); Loose tenon the joints over linked legs (fu 938 row 3); typed double rows on linked legs (fu 942 I2 row 2). Ask first: Generate and joinery authoring loose tenons (905); loose aprons in an assembly placed twice (931); typed double shop-made rows at corner legs (947, BUILT on `shop-corner-stagger`, not merged; its residue 948–951). Record-only: 927, 929, 932, 934, 937, 939, 941, 942.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -505,6 +505,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
     is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
     **An EXISTING mortise is fixed** (fu 922): a new one meeting one or more (fu 940), each head-on or SQUARE (fu 674, a corner leg), is shortened alone to clear every one (Add apron's trials too: a linked side apron plans at Auto).
+    **A later TYPED-2 SHOP-MADE joint at a square corner that would skip** (fu 947) is staggered the same way at full depth, or narrowed (Auto width only, both joints of a corner to one width when both are planned) and staggered; else skipped in its own words.
     **A later DOMINO joint that would meet is STAGGERED** (fu 932 M3): moved along its run by ONE closed-form grid shift (up on a tie), the earlier and stored mortises never moved; never on a part whose storage another shares (skipped, `dominoLinkedMeet`). **On Add apron's LINKED legs the FACE RULE** (fu 936): a Domino into a `thickness` face is offset by `ceilGrid(W + TOUCH)` (a fixed shift; centred when that does not fit the run), `width` faces centred, so any add order agrees. **On LINKED parts Loose tenon the joints plans the UNION** (fu 938): a Shape's users are ONE target judged on one representative, exact twins once, written to every user; a too-shallow corner there keeps the better of two blames, the first failing pair or the pair that SET the depth (fu 942 I2: more joints wins, a tie the first); a joint the union completes on an unselected part is kept and REPORTED (`LoosePlan.extra`, fu 942 M3; never a definition copy of a planned joint); a SPARE union mortise at a contact (unpaired on THAT part) is RE-USED when the planned one is its box, depth a Domino's or typed exactly, Auto's at most (the stored depth adopted), never moved, shortened or staggered; else the joint is skipped (fu 940); Again plans the union too (fu 941) and KEEPS (named) a joint sharing a kept joint's stored mortise or whose re-plan would change a mortise another joint or a cut tenon shares.
     **Doubled rows** (fu 902): symmetric about the contact (one `c` from each across edge, on the grid, nearest equal wall and web), one run, one set of stations, one size and depth per side; Auto doubles only THICK joints where two SOUND rows fit, and never skips for doubling (falls back to one row); the single row is byte for byte as before.
     **Round ends** (fu 898): `LooseFields.ends` writes `ends: 'round'` on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`), drawn, weighed and listed rounded; Again keeps each joint's ends.
@@ -514,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17169 tests (2 todo) across 548 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17194 tests (2 todo) across 549 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -523,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–947). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–951). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

@@ -4296,8 +4296,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       stops kept); the least `|s|` wins, a tie going UP the world when the run has a vertical component, else toward side A's run
       start in its STORED frame (the other end when A is mirrored along the run). The pass then re-runs with the shift (a joint is staggered once; skipped if it meets again), and step 8 and the
       assertion confirm. The earlier joint and every stored mortise never move; a Domino is never shortened. No stagger fits:
-      `dominoNoRoomToStagger` (`dominoNoRoomPastStored` for an unpaired stored mortise). A SHOP-MADE later joint is never staggered
-      (fu 922/923's paths). **No stagger on a part whose storage another world part shares** (a Shape's users, a definition's copies,
+      `dominoNoRoomToStagger` (`dominoNoRoomPastStored` for an unpaired stored mortise). A SHOP-MADE later joint is staggered only under fu 947's gates (below),
+      else it takes fu 922/923's paths. **No stagger on a part whose storage another world part shares** (a Shape's users, a definition's copies,
       and `opts.noStagger`, which Add apron passes for the Shape-user legs it plans standing alone): every corner of a four-corner loop
       would have to stagger the SAME face, which "later only" cannot give (the user's ruling 2026-12-02); such a corner skips in
       `dominoLinkedMeet` words (`dominoLinkedMeetStored`). The gate is the part where they MEET (the leg): a linked or copied APRON may
@@ -4305,6 +4305,20 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       benign over 192 orders). Every skip clears the shifts with the depths (the rule re-runs from UNSHIFTED stations too). Planned
       together, or one apron at a time IN WORLD ORDER, a four-apron Domino table cuts the same mortises (pinned); in another order the
       apron added later is the one moved.
+      **A later TYPED-2 SHOP-MADE joint is staggered or narrowed too** (fu 947, spec `2026-12-04-sloyd-shop-made-corner-stagger-design.md`; no
+      schema): `shopStagger` is the ONE gate, tried only where today's path would skip the later joint (the pairs judgement in step 7; and
+      clause (b), where fu 922/940's shortening past a STORED mortise falls under `hMin`). Gates: the LATER joint's Rows TYPED 2; the pair
+      SQUARE (a head-on one keeps today's path, fu 950); no Domino on either planned entry and, for clause (b), no stored Domino among the
+      mortises hit; the part not `unstaggered` (a Shape's users and a definition's copies are never staggered, fu 951); no re-used entry; the joint
+      not already shifted or narrowed this settle. **Tier 1:** the Domino stagger's closed form (`staggerOf`) at the joint's own width, judged at
+      UNSHORTENED depths. Else, Auto width only: **tier 2** narrows the later joint alone, **tier 3** narrows both joints of the corner to ONE width
+      (the earlier planned now, Auto width, the two Auto widths an EVEN number of grid steps apart); each candidate steps down by two grid
+      steps (station centres kept, so starts stay on the grid) to a floor of 2T and keeps the first width at which the stagger is non-zero; the
+      LARGER smaller-width wins, a tie going to tier 2 (unpinned: no fixture produces a tie). The winner's `width` and `shift` are set and the pass
+      re-runs. The earlier and every stored mortise never move, and a stored mortise is never narrowed. No fit: the skip, in its own words,
+      `looseNoRoomToStagger(other, part)` (`looseNoRoomPastStored(part)` for clause (b)). Rows 1 and Auto joints keep today's shortening and
+      skips (fu 949). Loose tenon again re-makes a staggered corner (rows kept, width Auto; it may come back at a different width). Fu 942 I2's
+      unlinked Rows-2 table now joins 8 of 8 (its pins changed by ruling); the linked arrangements are unchanged.
       **The FACE RULE on linked legs** (fu 936, spec `2026-12-02-sloyd-domino-linked-faces-design.md`): on a part in `opts.offsetFaces`
       (Add apron's Shape-user legs, which it plans standing alone; NOTHING else passes it), a planned Domino entering a `thickness` face
       is offset along its run by `ceilGrid(W + TOUCH)` whenever that fits the usable run, toward the tie's side (up a leg), as a FIXED per-joint shift set before
