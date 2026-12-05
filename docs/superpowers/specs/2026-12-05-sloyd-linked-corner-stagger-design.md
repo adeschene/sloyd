@@ -171,16 +171,13 @@ full width. By eye owed to the user.
 **Docs:** inv 71's fu 936 clause gains "and typed-2 shop-made joints on Shape users, one narrowed width per linked set" (full in
 `docs/invariants.md`, condensed in CLAUDE.md); fu 951 closes; a new follow-up for definition copies.
 
-## The user's question (from the builder check)
+## The user's ruling (from the builder check)
 
-**Always offset, or only when needed?** fu 936's rule offsets the thickness-face joints whether or not anything meets them. For
-Dominos that was chosen so every link-mate agrees whatever order the joints are made in.
-- **Always (recommended):** a linked table whose side rails are joined in a later action still fits. The first action already left the
-  thickness faces offset, so the second action's centred mortises clear them. Cost: a linked Rows-2 table that joins everything today
-  (e.g. only two rails, no corner) gets its thickness-face tenons moved off-centre, and those existing tests are re-baselined.
-- **Only when needed:** plan as today, and apply A and B only when a Rows-2 shop-made joint on a Shape user would be skipped. Today's
-  plans stay byte for byte. Cost: joining the front and back rails first, then the sides, can still skip the sides, because the stored
-  centred mortises cannot move.
+**Always offset** (the user, 2026-12-05). The thickness-face joints of typed-2 shop-made joints on Shape users are offset whether or not
+anything meets them, as fu 936 does for Dominos, so every link-mate agrees whatever the order of actions (side rails joined in a later
+action still fit past the front rails). Accepted cost: a linked Rows-2 table that joins everything today has those tenons moved
+off-centre; the tests that pin such plans are re-baselined, each named in the plan. The alternative (only when a joint would be skipped)
+was declined: it leaves the later-action case skipping.
 
 ## Left to the builder
 
