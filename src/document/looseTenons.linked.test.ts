@@ -185,14 +185,15 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
     };
     const MAKERS = [['unlinked', () => linkedTableDocument(false)], ...ARRANGEMENTS.map(([n, m]) => [n, m] as const)] as const;
 
-    it('all four rails: unlinked joins 8 (fu 947\'s stagger), every linked arrangement 4 (shared parts are never staggered), fault-free, one list per Shape', () => {
+    it('all four rails: unlinked joins 8 (fu 947\'s stagger), every linked arrangement 8 (fu 951\'s face rule), fault-free, one list per Shape', () => {
       // Fu 947 (shop-made corner stagger spec): the unlinked table's side rails are staggered past the front and back rails' mortises,
-      // so it joins all 8 (before fu 947, 4). A Shape's users are `unstaggered` (the spec's non-goal), so every linked arrangement
-      // keeps fu 942 I2's 4.
+      // so it joins all 8 (before fu 947, 4). A Shape's users are `unstaggered` (the spec's non-goal); fu 951 A (linked corner
+      // stagger spec, always offset) offsets their thickness-face joints instead, so every linked arrangement joins 8 too (before
+      // fu 951: 4, fu 942 I2's).
       for (const [name, make] of MAKERS) {
         const d = railsAt(make(), [0, 1, 2, 3]);
         const lp = planOf(d);
-        const n = name === 'unlinked' ? 8 : 4;
+        const n = 8;
         expect([name, lp.joints, lp.doubled]).toEqual([name, n, n]);
         const after = applyLooseTenons(d, lp);
         expect(faultFree(after)).toBe(true);
@@ -200,20 +201,23 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       }
     });
 
-    it('turn 0: the side rails are skipped, as unlinked was before fu 947\'s stagger (never a front or back rail a side rail\'s corner pushed too shallow)', () => {
+    it('turn 0: nothing is skipped (fu 951\'s face rule offsets the side rails\' leg mortises past the front and back rails\')', () => {
+      // Before fu 951: the side rails were skipped, as unlinked was before fu 947's stagger ('Rail 2 – Back left', 'Rail 2 – Front
+      // left', 'Rail 3 – Back right', 'Rail 3 – Front right'; never a front or back rail a side rail's corner pushed too shallow).
       const lp = planOf(railsAt(linkedTableDocument(true), [0, 1, 2, 3]));
-      expect(lp.skipped.map((s) => `${s.a} – ${s.b}`).sort()).toEqual(['Rail 2 – Back left', 'Rail 2 – Front left', 'Rail 3 – Back right', 'Rail 3 – Front right']);
+      expect(lp.skipped).toEqual([]);
     });
 
-    it('rail subsets: linked may join FEWER than unlinked (every face\'s mortises are on every leg), never fewer than before the fix', () => {
+    it('rail subsets: linked joins as many as unlinked (fu 951\'s face rule), never fewer than before the fix', () => {
       // Rails → joints, per arrangement. Before the fix (master 2026-12-04) turn 0 joined 1, 3, 1, 1 on the first four; every other
-      // number is unchanged by it. Fu 947: the unlinked row follows the shop-made stagger (before it: 3, 4, 4, 3, 4); the linked rows
-      // are unchanged (a Shape's users are never staggered).
+      // number is unchanged by it. Fu 947: the unlinked row follows the shop-made stagger (before it: 3, 4, 4, 3, 4). Fu 951 A
+      // (always offset): the linked rows now join every joint, as unlinked does (before fu 951: turn 0 2, 4, 2, 2, 4; right pair
+      // turned 180 2, 4; quarter-turned 2, 2; a Shape's users are never staggered, so linked could join fewer).
       const want: Record<string, Record<string, number>> = {
         'unlinked': { '0,2': 4, '0,1,2': 6, '0,2,3': 6, '0,3': 4, '0,1': 4 },
-        'turn 0': { '0,2': 2, '0,1,2': 4, '0,2,3': 2, '0,3': 2, '0,1': 4 },
-        'right pair turned 180': { '0,3': 2, '0,1': 4 },
-        'quarter-turned': { '0,1': 2, '0,3': 2 },
+        'turn 0': { '0,2': 4, '0,1,2': 6, '0,2,3': 6, '0,3': 4, '0,1': 4 },
+        'right pair turned 180': { '0,3': 4, '0,1': 4 },
+        'quarter-turned': { '0,1': 4, '0,3': 4 },
       };
       for (const [name, make] of MAKERS) {
         for (const [idx, n] of Object.entries(want[name]!)) {
@@ -225,13 +229,29 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       }
     });
 
+    it('the depth-setter rule still wins where the face rule does not apply (turn 0, all four rails, only the back rail doubled): 6, not 4', () => {
+      // Fu 951 A review (2026-12-05): the face rule joins every typed-Rows-2 linked case on the first rule, so this pins a case where
+      // `blameSetter` joins MORE. The single-row joints (Rows 1, not in `typed2`) are not offset, and the doubled back rail enters the
+      // legs' WIDTH faces, so no joint is offset. Measured: the first rule alone joins 4, the depth-setter rule 6; the planner keeps
+      // the 6. Only the back rail's two joints are skipped (would meet the Rail 2 – Front left joint's mortise).
+      const d = railsAt(linkedTableDocument(true), [0, 1, 2, 3]);
+      const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), rows2,
+        { rowsFor: (j) => (j.sides.some((s) => s.b.name === 'Rail 1') ? 2 : 1) });
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(lp.joints).toBe(6);
+      expect(lp.skipped.map((s) => `${s.a} – ${s.b}`).sort()).toEqual(['Rail 1 – Back left', 'Rail 1 – Back right']);
+      expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
+    });
+
     it('best of both: where blaming the first failing pair joins more (quarter-turned, rails 0, 2, 3, front single, sides doubled), that plan is kept', () => {
-      // Measured 2026-12-04: today's rule joins 3, the depth-setter rule alone 2; the planner keeps the 3.
+      // Measured 2026-12-04: today's rule joins 3, the depth-setter rule alone 2; the planner keeps the 3. Fu 951 A (2026-12-05):
+      // the doubled side joints (typed 2) take the face rule, so it joins 5 (was 3); only Rail 0 – Front right is skipped (would meet
+      // the Rail 0 – Front left joint's mortise: a single-row joint is not offset).
       const d = railsAt(quarterTurnedLinkedTableDocument(), [0, 2, 3]);
       const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), rows2,
         { rowsFor: (j) => (j.sides.some((s) => s.b.name === 'Rail 0') ? 1 : 2) });
       if (typeof lp === 'string') throw new Error(lp);
-      expect(lp.joints).toBe(3);
+      expect(lp.joints).toBe(5);
       expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
     });
   });

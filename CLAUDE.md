@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `50a368e5` (master, merge of `copy-review-948`: the corner stagger skips' copy, fu 948), bundle `index-BKya8SbR.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-05; `docs/rounds.md`).
+- **Production: `50a368e5` (master, merge of `copy-review-948`, fu 948), bundle `index-BKya8SbR.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-05; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `2aa5fa0b`, `index-nS1m9yVk.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** nothing deployed is pending. Owed to the user by eye (fu 674, 898, 926, 931, 932 M3, 936, 938, 942 I2, 947): `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 949–951. Record-only: 927, 929, 932, 934, 937, 939, 941, 942.
+- **NEXT:** nothing deployed is pending; BUILT, not merged: `linked-corner-stagger` (fu 951, no schema). Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 949, 950, 952–955, 957. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -505,8 +505,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
     is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
     **An EXISTING mortise is fixed** (fu 922): a new one meeting one or more (fu 940), each head-on or SQUARE (fu 674, a corner leg), is shortened alone to clear every one (Add apron's trials too: a linked side apron plans at Auto).
-    **A later TYPED-2 SHOP-MADE joint at a square corner that would skip** (fu 947) is staggered the same way at full depth, or narrowed (Auto width, never on a linked or copied part; both joints to one width when both are planned) and staggered; else skipped in its own words.
-    **A later DOMINO joint that would meet is STAGGERED** (fu 932 M3): ONE closed-form grid shift along its run (up on a tie); the earlier and stored mortises never move; never on a part whose storage another shares (skipped, `dominoLinkedMeet`). **Add apron's LINKED legs, the FACE RULE** (fu 936): a Domino into a `thickness` face is offset by `ceilGrid(W + TOUCH)` (centred when that does not fit the run), `width` faces centred, so any add order agrees. **On LINKED parts Loose tenon the joints plans the UNION** (fu 938): a Shape's users are ONE target judged on one representative, written to every user; a too-shallow corner keeps the better of two blames (fu 942 I2); a joint the union completes on an unselected part is kept and REPORTED (`LoosePlan.extra`, never a definition copy); a SPARE union mortise at a contact is RE-USED when the planned one is its box (depths: the full text), never moved, shortened or staggered, else the joint is skipped (fu 940); Again plans the union too and KEEPS (named) a joint whose re-plan would change a shared or kept mortise (fu 941).
+    **A later TYPED-2 SHOP-MADE joint at a square corner that would skip** (fu 947) is staggered the same way at full depth, or narrowed (Auto width, by these tiers never on a linked or copied part; both joints to one width when both are planned) and staggered; else skipped in its own words.
+    **A later DOMINO joint that would meet is STAGGERED** (fu 932 M3): ONE closed-form grid shift along its run (up on a tie); the earlier and stored mortises never move; never on a part whose storage another shares (skipped, `dominoLinkedMeet`). **Add apron's LINKED legs, the FACE RULE** (fu 936): a Domino into a `thickness` face is offset by `ceilGrid(W + TOUCH)` (centred when that does not fit the run), `width` faces centred, so any add order agrees. So is a typed-2 SHOP-MADE joint on a Shape user, none on a definition copy (fu 951), DOWN a vertical run (`faceDir`), at ONE width per linked set (closed form, own parity; centred if no width passes; fu 940 spares win). **On LINKED parts Loose tenon the joints plans the UNION** (fu 938): a Shape's users are ONE target judged on one representative, written to every user; a too-shallow corner keeps the better of two blames (fu 942 I2); a joint the union completes on an unselected part is kept and REPORTED (`LoosePlan.extra`, never a definition copy); a SPARE union mortise at a contact is RE-USED when the planned one is its box (depths: the full text), never moved, shortened or staggered, else the joint is skipped (fu 940); Again plans the union too and KEEPS (named) a joint whose re-plan would change a shared or kept mortise (fu 941).
     **Doubled rows** (fu 902): symmetric about the contact (one `c` from each across edge, on the grid, nearest equal wall and web), one run, one set of stations, one size and depth per side; Auto doubles only THICK joints where two SOUND rows fit, and never skips for doubling (falls back to one row); the single row is byte for byte as before.
     **Round ends** (fu 898): `LooseFields.ends` writes `ends: 'round'` on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`), drawn, weighed and listed rounded; Again keeps each joint's ends.
 
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17202 tests (2 todo) across 549 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17241 tests (2 todo) across 550 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -524,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–951). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–957). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
