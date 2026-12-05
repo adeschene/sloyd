@@ -4,7 +4,7 @@ import { assertCovers, buttJoints, jointKey, sharedOutsideSelection, storageGrou
 import { mortiseAcrossPlace, withMortises, mortisesOf } from './mortises';
 import { rowsKept } from './biscuitRows';
 import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
-import { applyLooseTenons, looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
+import { applyLooseTenons, faceOffset, looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
 import { mortiseJoints } from './mortiseJoints';
 import { leans } from './lean';
 import { buttLeaning } from './biscuitText';
@@ -156,8 +156,16 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       dominoFor: (j) => J.get(jointKey([j.a, j.b]))?.domino,
       // A panel pick re-marks every joint (`undefined`: the field's); `Same as the part` keeps each joint's stored material (C7).
       materialFor: (j) => (f.material !== null ? undefined : J.get(jointKey([j.a, j.b]))?.material ?? null),
-      // Rows Auto keeps each joint's rows (C4); a typed Rows goes through the field (BA-R1's precedence).
-      ...(f.rows == null ? { rowsFor: (j: ButtJoint) => J.get(jointKey([j.a, j.b]))?.rows ?? null } : {}),
+      // Rows Auto keeps each joint's rows (C4) and its FACE PLACEMENT (fu 957: a stored 2 reads as typed, so a joint whose stored
+      // mortises sit at the centred stations, `faceOffset`, is planned as before fu 951's face rule); a typed Rows goes through the
+      // field (BA-R1's precedence) and is face-ruled as a fresh plan.
+      ...(f.rows == null ? {
+        rowsFor: (j: ButtJoint) => J.get(jointKey([j.a, j.b]))?.rows ?? null,
+        faceRuleFor: (j: ButtJoint, centred: readonly [readonly Mortise[], readonly Mortise[]]) => {
+          const job = J.get(jointKey([j.a, j.b]));
+          return job && faceOffset(j, j.sides.map((s) => job.old.find((o) => o.id === s.b.id)?.mortises ?? []), centred);
+        },
+      } : {}),
       // Ends are KEPT always (fu 898, C5): the panel's Ends never reaches a re-planned joint.
       endsFor: (j) => J.get(jointKey([j.a, j.b]))?.ends ?? null,
     });

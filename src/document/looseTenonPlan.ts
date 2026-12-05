@@ -262,7 +262,36 @@ type LooseOpts = {
    *  without being named here. A SHOP-MADE joint typed Rows 2 takes it on a Shape user only (fu 951 A), never on a part named
    *  here alone. */
   offsetFaces?: ReadonlySet<string>;
+  /** Again's per-joint FACE PLACEMENT (fu 957), read beside `rowsFor` (Rows Auto only). Signature `(j, centred)`: `centred[w]` is
+   *  joint `j`'s mortises on `j.sides[w].b` at step 6's CENTRED station (`x0`, full width `long0`), built on the document planned (Again's
+   *  stripped trial). ASKING SCOPE: asked ONCE, only for a SHOP-MADE joint with an entry on a `thickness` face of a Shape user (the only
+   *  joints the face rule can move); never for a Domino, nor for a joint with no such entry (a width-face joint's narrowing comes from
+   *  its linked set, not its own placement: it stays a set candidate). `false` (the answer calls it CENTRED) plans the joint as before
+   *  fu 951: never face-ruled, never in a linked set; `true` or `undefined` as the planner otherwise would. Again answers with
+   *  `faceOffset`, the ONE measure. */
+  faceRuleFor?: (j: ButtJoint, centred: readonly [readonly Mortise[], readonly Mortise[]]) => boolean | undefined;
 };
+
+/**
+ * Fu 957 (Again keeps each joint's face placement): whether joint `j`'s STORED mortises (`stored[w]` on `j.sides[w].b`) are
+ * FACE-OFFSET against the planner's CENTRED ones (`centred[w]`, as `faceRuleFor` is handed them): the ONE measure. A side is offset
+ * when one of its stored mortises' mouth centres, read ALONG the run (the centred mortise's `long` axis, the face rule's axis; never
+ * across, so two rows compare by station alone), is at no centred station within 1e-9 (both on the same part, exact: no tolerance
+ * past that); the joint is offset when ANY side is. A side with stored mortises and no centred one is offset (nothing to compare: the
+ * planner's own rule stands). Read from stored geometry only: never `mortiseFaults`, never a second plan.
+ */
+export function faceOffset(j: ButtJoint, stored: readonly (readonly Mortise[])[], centred: readonly (readonly Mortise[])[]): boolean {
+  return j.sides.some((s, w) => {
+    const ms = stored[w] ?? [];
+    if (ms.length === 0) return false;
+    const cs = centred[w] ?? [];
+    if (cs.length === 0) return true;
+    const axis = mortiseFrame(s.b, cs[0]!).long;
+    const along = (m: Mortise) => dot(mortiseFrame(s.b, m).centre, axis);
+    const stations = cs.map(along);
+    return ms.some((m) => { const x = along(m); return !stations.some((y) => Math.abs(x - y) <= 1e-9); });
+  });
+}
 
 /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
  *  key pushed on `retry` (C10). */
@@ -489,6 +518,19 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const b of world0) keyCount.set(sharedKey(b), (keyCount.get(sharedKey(b)) ?? 0) + 1);
   /** Whether another world part shares `b`'s storage (a Shape's users, a definition's copies). */
   const storageShared = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1;
+  // Fu 957: the joints Again's answer (`faceRuleFor`) calls CENTRED, asked ONCE each with its centred mortises (step 6's `x0`, before
+  // any shift), only within the option's asking scope (shop-made, an entry on a Shape user's `thickness` face): planned as before
+  // fu 951, never face-ruled (`faceRuled`) and never in a linked set (`linkedSets`).
+  const asStored = new Set<number>();
+  if (opts?.faceRuleFor) {
+    for (const [k, j] of taken.entries()) {
+      const es = entries.filter((e) => e.joint === k);
+      if (es.some((e) => e.domino !== undefined) || !es.some((e) => e.s.face === 'thickness' && e.s.b.shape !== undefined)) continue;
+      const centred = ([0, 1] as const).map((w) => es.filter((e) => e.w === w).map((e) => mortiseOf(doc, { ...e, x: e.x0, long: e.long0 }, c))) as [Mortise[], Mortise[]];
+      if (opts.faceRuleFor(j, centred) === false) asStored.add(k);
+    }
+  }
+
   /** A definition's copy (shared storage, no Shape): fu 951 B's linked sets and the face rule leave a joint on one alone (a non-goal;
    *  at least master's plan, fu 951 final review).
    *  Fu 947's tier 1 may shift a later joint into a definition's storage, as on master: every copy then gets the same mortises, and
@@ -867,7 +909,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const faceDir = (e: Entry, run: { prefer: number; vertical: boolean }) => (e.domino === undefined && run.vertical ? -run.prefer : run.prefer);
   const faceRuled = (e: Entry) => e.s.face === 'thickness' && (e.domino !== undefined
     ? (opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)
-    : typed2.has(e.joint) && shared(e.s.b) && !entries.some((x) => x.joint === e.joint && definitionShared(byId.get(x.s.b.id)!)));
+    : typed2.has(e.joint) && !asStored.has(e.joint) && shared(e.s.b) && !entries.some((x) => x.joint === e.joint && definitionShared(byId.get(x.s.b.id)!)));
 
   /** Fu 940's MATCH for joint `joint`'s side `w` (its spare mortises `candsOf`) at the entries' CURRENT places and widths: each
    *  planned entry paired one to one with a spare (`sameMortiseBox`, depth set aside; then a Domino's or a typed depth EXACTLY, an
@@ -900,7 +942,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * their first joint (`setWidth`).
    */
   const linkedSets = (): number[][] => {
-    const cand = [...live].filter((j) => typed2.has(j) && autoWidth.has(j) && !keepsSpare.has(j)
+    const cand = [...live].filter((j) => typed2.has(j) && !asStored.has(j) && autoWidth.has(j) && !keepsSpare.has(j)
       && entries.some((e) => e.joint === j && shared(e.s.b))
       && !entries.some((e) => e.joint === j && definitionShared(byId.get(e.s.b.id)!))).sort((x, y) => x - y);
     const root = new Map(cand.map((j) => [j, j]));

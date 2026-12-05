@@ -709,33 +709,179 @@ describe('two actions, Again, definition copies (fu 951)', () => {
       expect(strays(after), label).toBe(0);
     }
   });
-  // Fu 957 (fu 951 final review, Important, ACCEPTED by the controller; pinned, not fixed): Again after a Rows AUTO plan is not
-  // idempotent on linked or 180-turned legs. Only the side rails (Rail 2, Rail 3), 1-1/2" thick, Rows Auto doubles them. Again passes
-  // the STORED rows through `rowsFor` (`looseAgain.ts`), so the re-plan reads as typed 2 and fu 951 A's face rule fires: every
-  // mortise moves DOWN 19/16" (4", narrowed 2" -> 1-1/8" as a set) or 33/16" (8", at 2"). Same counts (4 and 4), fault-free, no stray.
-  // MASTER: every mortise identical after Again (26 and 24, 2" wide). A gate is hard: the stored document cannot tell Auto-doubled
-  // rows from typed ones (fu 957).
-  it('KNOWN (fu 957): Again after a Rows Auto plan re-lays linked-leg mortises (master leaves them identical)', () => {
-    const autoRows = (T: number | null): LooseFields => ({ ...FIELDS, thickness: T });
-    const AT: Record<number, [number, number, number, number]> = { 4: [26, 2, 24.8125, 1.125], 8: [24, 2, 21.9375, 2] };
+  // Fu 957 (fu 951 final review, Important; fixed): Again after a Rows AUTO plan leaves every linked-leg mortise as stored. Only the
+  // side rails (Rail 2, Rail 3), 1-1/2" thick, so Rows Auto doubles them, CENTRED, 2" wide. Again passes the STORED rows through
+  // `rowsFor` (a stored 2 reads as typed), and with it each joint's stored face placement (`faceRuleFor`, measured by `faceOffset`):
+  // centred, so fu 951's face rule and linked-set width leave it alone. Before the fix every mortise moved DOWN 19/16" (4", narrowed
+  // 2" -> 1-1/8") or 33/16" (8", at 2"). MASTER: every mortise identical after Again.
+  const AUTO = (T: number | null): LooseFields => ({ ...FIELDS, thickness: T });
+  /** Every world part's stored mortises, ids aside (Again re-mints them), per world part. */
+  const asStored = (d: SloydDocument) => worldParts(d).map((b) => [b.name, mortisesOf(b).map(({ id: _id, ...m }) => m)]);
+  /** The legs' six placement fields, per world part. */
+  const legPlaces = (d: SloydDocument) => worldParts(d).filter((b) => LEG_NAMES.includes(b.name)).map((b) =>
+    [b.name, mortisesOf(b).map(({ station, inset, long, short, depth, face }) => ({ station, inset, long, short, depth, face }))]);
+  /** The legs' world heights per face and their distinct widths. */
+  const legAt = (x: SloydDocument) => worldParts(x).filter((b) => LEG_NAMES.includes(b.name)).map((b) =>
+    [b.name, ys(b, 'width'), ys(b, 'thickness'), [...new Set(mortisesOf(b).map((m) => m.long))]]);
+  /** The side rails alone (Rail 2, Rail 3) at `w` x 1-1/2" on `legs`. */
+  const sideTable = (legs: Legs, w: number) => { const rails = railsFor(w, 1.5); return insertItems(legBase(legs), null, { boards: [rails[2]!, rails[3]!] }); };
+  /** Centred heights `[y0, l0]` and the typed-2 face rule's `[y1, l1]` (DOWN 19/16" at 4", narrowed; 33/16" at 8"). */
+  const AT: Record<number, [number, number, number, number]> = { 4: [26, 2, 24.8125, 1.125], 8: [24, 2, 21.9375, 2] };
+
+  it('fu 957: Again after a Rows Auto plan leaves every linked-leg mortise as stored', () => {
     for (const legs of ['linked', 'turned'] as const) for (const w of [4, 8]) for (const T of [0.25, null]) {
       const label = `${legs} ${w} T ${T}`;
-      const rails = railsFor(w, 1.5);
-      const d = insertItems(legBase(legs), null, { boards: [rails[2]!, rails[3]!] });
-      const lp = planOf(d, autoRows(T));
+      const d = sideTable(legs, w);
+      const lp = planOf(d, AUTO(T));
       if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
       const all = applyLooseTenons(d, lp);
-      const ag = looseAgainPlan(all, ALL(all), autoRows(T));
+      const ag = looseAgainPlan(all, ALL(all), AUTO(T));
       if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
       expect([label, lp.joints, ag.joints, ag.skipped]).toEqual([label, 4, 4, []]);
       const after = applyLooseTenons(all, ag);
-      const at = (x: SloydDocument) => worldParts(x).filter((b) => LEG_NAMES.includes(b.name)).map((b) =>
-        [b.name, ys(b, 'width'), ys(b, 'thickness'), [...new Set(mortisesOf(b).map((m) => m.long))]]);
-      const [y0, l0, y1, l1] = AT[w]!;
-      expect(at(all), label).toEqual(LEG_NAMES.map((n) => [n, [], [y0], [l0]]));
-      expect(at(after), label).toEqual(LEG_NAMES.map((n) => [n, [], [y1], [l1]]));
+      const [y0, l0] = AT[w]!;
+      expect(legAt(all), label).toEqual(LEG_NAMES.map((n) => [n, [], [y0], [l0]]));
+      expect(legAt(after), label).toEqual(legAt(all));
+      expect(legPlaces(after), label).toEqual(legPlaces(all));
+      expect(asStored(after), label).toEqual(asStored(all));
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
+    }
+    // The linked-set gate (fu 957's `linkedSets` half): front and back 2-5/16", sides 7" or 8", all 1-1/2" (every joint Auto-doubled,
+    // centred). Without the gate the centred side joints form a set with the front and back and are narrowed in Again (measured: 32
+    // Auto layouts of the scan lose identity, these among them).
+    for (const legs of ['linked', 'turned'] as const) for (const side of [7, 8]) for (const T of [0.25, null]) {
+      const label = `${legs} 2.3125|${side} T ${T}`;
+      const [fb, sd] = [railsFor(2.3125, 1.5), railsFor(side, 1.5)];
+      const d = insertItems(legBase(legs), null, { boards: [fb[0]!, fb[1]!, sd[2]!, sd[3]!] });
+      const lp = planOf(d, AUTO(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      const ag = looseAgainPlan(all, ALL(all), AUTO(T));
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, lp.joints, ag.joints, ag.skipped]).toEqual([label, 8, 8, []]);
+      const after = applyLooseTenons(all, ag);
+      expect(asStored(after), label).toEqual(asStored(all));
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+
+  // The reverse flow (fu 957): a typed-2 plan's face-offset (and, at 4", narrowed) layout, then Again with Rows Auto: each joint's
+  // stored placement is OFFSET, so it is planned as fu 951 plans it (a gate on `f.rows` alone would have re-centred it).
+  it('fu 957 reverse flow: a typed-2 plan, then Again with Rows Auto, leaves every mortise as stored', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const w of [4, 8]) for (const T of [0.25, null]) {
+      const label = `${legs} ${w} T ${T}`;
+      const d = railTable(w, 1.5, legs);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      const ag = looseAgainPlan(all, ALL(all), AUTO(T));
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, lp.joints, lp.skipped, ag.joints, ag.skipped]).toEqual([label, 8, [], 8, []]);
+      const after = applyLooseTenons(all, ag);
+      expect(asStored(after), label).toEqual(asStored(all));
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(8);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+
+  // The controller's ruling (fu 957, accepted): on 17 quarter-turned layouts of the scan, HEAD before fu 957 (fu 951) re-planned MORE in
+  // a reverse-flow Again (here 6, the table re-laid, through jobs at contacts the union's copies reach); Again now leaves the stored
+  // table as it is, as master does. MASTER (pre-fu 951, measured 2026-12-05): plan 3, Again 2 re-planned and 4 kept, 3 joints, every
+  // mortise as stored; fu 951's HEAD: Again 6, none kept, 6 joints, re-laid.
+  it('fu 957: a quarter-turned reverse flow keeps the stored table, as master', () => {
+    const [r0, r1, r8] = [railsFor(3, 1.5), railsFor(2.3125, 1.5), railsFor(8, 1.5)];
+    const d = insertItems(legBase('quarter'), null, { boards: [r0[0]!, r1[1]!, r8[2]!, r8[3]!] });
+    const lp = planOf(d, rows2(0.25));
+    if (typeof lp === 'string') throw new Error(lp);
+    const all = applyLooseTenons(d, lp);
+    const ag = looseAgainPlan(all, ALL(all), AUTO(0.25));
+    if (typeof ag === 'string') throw new Error(ag);
+    const said = (p: { joints: number; skipped: { a: string; b: string; reason: string }[] }) => [p.joints, p.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)];
+    const meets = (k: string) => `would meet the ${k} joint's mortise`;
+    const K = ' — its old loose tenons are kept';
+    expect([said(lp), said(ag)]).toEqual([
+      [3, [`Rail 1 – Back right: ${meets('Rail 0 – Front left')}`, `Rail 1 – Back left: ${meets('Rail 0 – Front right')}`,
+        `Rail 0 – Front right: ${meets('Rail 0 – Front left')}`, `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`,
+        `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`]],
+      [2, [`Rail 0 – Front left: it shares a mortise with Rail 2 – Back left, which stays as it is${K}`,
+        `Rail 3 – Front right: ${meets('Rail 2 – Front left')}${K}`, `Rail 2 – Back left: ${meets('Rail 2 – Front left')}${K}`,
+        `Rail 1 – Back right: it shares a mortise with Rail 0 – Front left, which stays as it is${K}`]],
+    ]);
+    const after = applyLooseTenons(all, ag);
+    expect(asStored(after)).toEqual(asStored(all));
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(3);
+    expect(faultFree(after)).toBe(true);
+    expect(strays(after)).toBe(0);
+  });
+
+  // A TYPED Rows in Again passes no answer: the field governs, and a typed 2 is face-ruled as a fresh typed-2 plan is.
+  it('fu 957: Again with Rows typed 2 over an Auto plan face-rules as a fresh typed-2 plan', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const w of [4, 8]) for (const T of [0.25, null]) {
+      const label = `${legs} ${w} T ${T}`;
+      const d = sideTable(legs, w);
+      const lp = planOf(d, AUTO(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      const ag = looseAgainPlan(all, ALL(all), rows2(T));
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, ag.joints, ag.skipped]).toEqual([label, 4, []]);
+      const after = applyLooseTenons(all, ag);
+      const fresh = planOf(d, rows2(T));
+      if (typeof fresh === 'string') throw new Error(`${label}: ${fresh}`);
+      const [, , y1, l1] = AT[w]!;
+      expect(legAt(after), label).toEqual(LEG_NAMES.map((n) => [n, [], [y1], [l1]]));
+      expect(legPlaces(after), label).toEqual(legPlaces(applyLooseTenons(d, fresh)));
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+
+  // Review Focus 1 (fu 957): Again over PART of a linked table. The brief's selection (legs + Rail 0, then legs + Rail 2) never
+  // reaches the planner: fu 941's closure keeps every joint first (each shares a stored mortise with an unselected joint through the
+  // linked legs). Legs + Rail 0 + Rail 1 (Auto: kept centred), then legs + Rail 2 + Rail 3 typed 2 does: at 8" a centred and an
+  // offset joint then share each leg's Shape. Fault-free and no stray after each step.
+  it('fu 957: Again over part of a table keeps a mixed Shape face clean', () => {
+    const sel = (x: SloydDocument, rails: readonly string[]) => worldParts(x).filter((b) => LEG_NAMES.includes(b.name) || rails.includes(b.name)).map((b) => b.id);
+    const said = (p: { joints: number; skipped: { a: string; b: string; reason: string }[] }) => [p.joints, p.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)];
+    const kept = (a: string, b: string, c: string, e: string) => `${a} – ${b}: it shares a mortise with ${c} – ${e} through linked parts; select that joint too, or unlink ${c} — its old loose tenons are kept`;
+    const steps = (legs: Legs, w: number, T: number | null, first: readonly string[], then: readonly string[]) => {
+      const d = railTable(w, 1.5, legs);
+      const lp = planOf(d, AUTO(T));
+      if (typeof lp === 'string') throw new Error(lp);
+      const all = applyLooseTenons(d, lp);
+      const a1 = looseAgainPlan(all, sel(all, first), AUTO(T));
+      if (typeof a1 === 'string') throw new Error(a1);
+      const d1 = applyLooseTenons(all, a1);
+      const a2 = looseAgainPlan(d1, sel(d1, then), rows2(T));
+      if (typeof a2 === 'string') throw new Error(a2);
+      const d2 = applyLooseTenons(d1, a2);
+      for (const x of [all, d1, d2]) { expect(faultFree(x)).toBe(true); expect(strays(x)).toBe(0); }
+      return { lp, a1, a2, all, d1, d2 };
+    };
+    // The brief's selection: closure-kept, both steps, in fu 941's words.
+    {
+      const { lp, a1, a2, all, d2 } = steps('linked', 4, null, ['Rail 0'], ['Rail 2']);
+      expect([lp.joints, said(a1), said(a2)]).toEqual([8,
+        [0, [kept('Rail 0', 'Front left', 'Back left', 'Rail 1'), kept('Rail 0', 'Front right', 'Back right', 'Rail 1')]],
+        [0, [kept('Rail 2', 'Front left', 'Front right', 'Rail 3'), kept('Rail 2', 'Back left', 'Back right', 'Rail 3')]]]);
+      expect(asStored(d2)).toEqual(asStored(all));
+    }
+    // Pairs: the front and back kept centred, then the sides offset DOWN beside them on each leg's Shape.
+    for (const legs of ['linked', 'turned'] as const) for (const w of [4, 8]) for (const T of [0.25, null]) {
+      const label = `${legs} ${w} T ${T}`;
+      const { lp, a1, a2, d1, d2 } = steps(legs, w, T, ['Rail 0', 'Rail 1'], ['Rail 2', 'Rail 3']);
+      expect([label, lp.joints, said(a1), said(a2)]).toEqual([label, 8, [4, []], [4, []]]);
+      const [y0, , y1] = AT[w]!;
+      // After step 1 every leg is still centred (a partial Again re-orders and may re-depth mortises: fu 922, not this change).
+      expect(worldParts(d1).filter((b) => LEG_NAMES.includes(b.name)).map((b) => [b.name, ys(b, 'width'), ys(b, 'thickness')]), label)
+        .toEqual(LEG_NAMES.map((n) => [n, [y0], [y0]]));
+      // Step 2, measured: at 8" the sides are offset DOWN 33/16" at 2" beside the centred front and back; at 4" no width passes fu 951
+      // B's set test against the stored centred front and back, so the sides stay CENTRED at 2" (fu 951 fix round 2's rule).
+      expect(legAt(d2), label).toEqual(LEG_NAMES.map((n) => [n, [y0], [w === 8 ? y1 : y0], [2]]));
+      expect(looseTenonJoints(flatDocument(d2)), label).toHaveLength(8);
     }
   });
   // Definition copies (the brief's step 4): the legs as a definition placed twice with 4" rails refuse on master and HEAD alike
