@@ -485,6 +485,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const b of world0) keyCount.set(sharedKey(b), (keyCount.get(sharedKey(b)) ?? 0) + 1);
   /** Whether another world part shares `b`'s storage (a Shape's users, a definition's copies). */
   const storageShared = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1;
+  /** A definition's copy (shared storage, no Shape): a later joint's tier-1 shift is never written into it (fu 951 Q6). */
+  const definitionShared = (b: Board) => storageShared(b) && b.shape === undefined;
   const unstaggered = (b: Board) => storageShared(b) || (opts?.noStagger?.has(b.id) ?? false);
 
   /** An axis-aligned box (the part's own frame) of a mortise's mouth and bottom corners. */
@@ -623,7 +625,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       const ee = on(earlier);
       if (!ee || Math.abs(dot(mortiseFrame(b, mOn(b, le)).axis, mortiseFrame(b, mOn(b, ee)).axis)) >= 1e-9) return today;
     }
-    if (unstaggered(b) || entries.some((e) => e.joint === later && e.reuse)) return today;
+    if (unstaggered(b) || entries.some((e) => e.joint === later && e.reuse)
+      || entries.some((e) => e.joint === later && definitionShared(byId.get(e.s.b.id)!))) return today;
     if (shift.has(later) || fixedShift.has(later) || width.has(later)) return today;
     // Tier 1: at its width, every entry at its unshortened depth.
     for (const e of entries) e.h = e.h0;

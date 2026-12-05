@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
-import { mortisesOf } from './mortises';
+import { mortiseFaults, mortisesOf } from './mortises';
 import { flatDocument, worldParts } from './tree';
 import { looseTenonJoints } from './looseTenons';
 import { insertItems } from './treeOps';
@@ -61,6 +61,7 @@ function strays(d: SloydDocument): number {
   return n;
 }
 
+const faultFree = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf(b).every((m) => mortiseFaults(b, m, d.bandTypes).length === 0));
 const rows2 = (T: number | null): LooseFields => ({ ...FIELDS, thickness: T, rows: 2 });
 const planOf = (d: SloydDocument, f: LooseFields, opts?: Record<string, unknown>) => looseTenonPlan(d, ALL(d), f, opts as never);
 
@@ -125,6 +126,37 @@ describe('the stray counter (fu 951)', () => {
       const lp = planOf(d, rows2(0.25));
       if (typeof lp === 'string') throw new Error(`${name}: ${lp}`);
       expect(strays(applyLooseTenons(d, lp)), name).toBe(0);
+    }
+  });
+});
+
+describe('Q6 (fu 951): no tier-1 shift into a definition\'s storage', () => {
+  /*
+   * A pin, not a red test: Q6 is UNREACHABLE on master. A joint touching a definition copy needs its partner inside the same
+   * definition (master refuses a definition of rails alone, "partner is outside"), so the corner part is itself a copy, which
+   * `unstaggered(b)` already refuses. The `definitionShared` gate in `shopStagger` is a latent guard (the spec rules it in).
+   * Here: with Rows 2 on the whole-table definition, the plan is fault-free, strays nothing, and every definition copy shares one
+   * set of mortises (the same storage), none shifted off its unstaggered station (the snapshots above pin the stations).
+   */
+  it('Q6: a later joint whose FAR side is a definition copy is never tier-1 shifted', () => {
+    const d = (() => {
+      const base = insertItems(linkedTableDocument(false), null, { boards: railsFor(4, 1.5) });
+      return migrateDocument({ ...base, boards: [], definitions: [{ id: 'd', boards: base.boards, instances: [], hardware: [] }], instances: [
+        { id: 'i1', name: 'Table', definition: 'd', position: [0, 0, 0], rotation: 0 },
+        { id: 'i2', name: 'Table', definition: 'd', position: [60, 0, 0], rotation: 0 },
+      ] });
+    })();
+    const lp = planOf(d, rows2(0.25));
+    if (typeof lp === 'string') throw new Error(lp);
+    const after = applyLooseTenons(d, lp);
+    expect(faultFree(after)).toBe(true);
+    expect(strays(after)).toBe(0);
+    const parts = worldParts(after);
+    const byName = new Map<string, string>();
+    for (const b of parts) {
+      const sig = JSON.stringify(mortisesOf(b).map(({ id: _id, ...m }) => m));
+      const first = byName.get(b.name);
+      if (first === undefined) byName.set(b.name, sig); else expect(sig, b.name).toBe(first);
     }
   });
 });
