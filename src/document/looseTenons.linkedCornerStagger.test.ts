@@ -788,6 +788,63 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     }
   });
 
+  // Fu 957 final review (Important; fixed): a linked leg's Shape carries the union of every corner's mortises, so after a first Again
+  // adds Rail 1's joint at Back left, its mortise (24-1/2" up) also sits on Front left's thickness face INSIDE the Front left – Rail 2
+  // contact. Measured over every old mortise of the contact, the mean read (24 + 24 + 24.5) / 3, the centred joint read as OFFSET, and
+  // the second Again moved Rail 2 and Rail 3 DOWN 33/16" to 21-15/16". `faceOffset` is now handed the joint's OWN recognised halves.
+  // MASTER: idempotent here.
+  it('fu 957: Again with Rows Auto run twice after a typed-2 plan changes nothing (another corner\'s union mortise is not this joint\'s)', () => {
+    const places = (d: SloydDocument) => worldParts(d).map((b) =>
+      [b.name, mortisesOf(b).map(({ station, inset, long, short, depth, face }) => ({ station, inset, long, short, depth, face }))]);
+    for (const ws of [[2.3125, 7, 8, 8], [2.3125, 8, 7, 7]]) {
+      const label = `quarter ${ws.join('|')}`;
+      const d = insertItems(legBase('quarter'), null, { boards: ws.map((w, i) => railsFor(w, 1.5)[i]!) });
+      const lp = planOf(d, rows2(0.25));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      const ag1 = looseAgainPlan(all, ALL(all), AUTO(0.25));
+      if (typeof ag1 === 'string') throw new Error(`${label}: ${ag1}`);
+      const first = applyLooseTenons(all, ag1);
+      const ag2 = looseAgainPlan(first, ALL(first), AUTO(0.25));
+      if (typeof ag2 === 'string') throw new Error(`${label}: ${ag2}`);
+      const second = applyLooseTenons(first, ag2);
+      expect(places(second), label).toEqual(places(first));
+      expect(faultFree(second), label).toBe(true);
+      expect(strays(second), label).toBe(0);
+    }
+  });
+
+  // The fallback of the fix above: a joint with NO recognised pair (here Front left's half of Rail 2's joint taken off the legs' Shape,
+  // so every corner it served is a LONE rail half, 33/16" below centre) is measured on all of its contact's old mortises, so the lone
+  // half reads OFFSET and Again re-completes each joint where it stands. Measured with the fallback emptied: those joints read centred,
+  // re-plan at 24", and two are kept (6 re-planned, 2 kept).
+  it('fu 957: Again with Rows Auto measures a joint with no recognised pair on its lone half', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const T of [0.25, null]) {
+      const label = `${legs} T ${T}`;
+      const d = railTable(8, 1.5, legs);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      const flat = flatDocument(all);
+      const lj = looseTenonJoints(flat).find((x) => [flat.boards[x.a]!.name, flat.boards[x.b]!.name].sort().join('|') === 'Front left|Rail 2')!;
+      const legIsA = flat.boards[lj.a]!.name === 'Front left';
+      const gone = new Set(lj.pairs.map((p) => (legIsA ? p.ma : p.mb)));
+      const shape = (all.boards.find((b) => b.name === 'Front left') as { shape?: string }).shape;
+      expect(shape, label).toBeDefined();
+      const lone: SloydDocument = { ...all, shapes: all.shapes.map((x) => (x.id === shape ? { ...x, mortises: x.mortises!.filter((m) => !gone.has(m.id)) } : x)) };
+      const ag = looseAgainPlan(lone, ALL(lone), AUTO(T));
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, ag.joints, ag.skipped]).toEqual([label, 8, []]);
+      const after = applyLooseTenons(lone, ag);
+      const rail2 = worldParts(after).find((b) => b.name === 'Rail 2')!;
+      const heights = [...new Set(mortisesOf(rail2).map((m) => { const c = mortiseFrame(rail2, m).centre; return toWorld(rail2, { length: c[0], width: c[1], thickness: c[2] })[1]; }))];
+      expect(heights, label).toEqual([21.9375]);
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(8);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+
   // The controller's ruling (fu 957, accepted): on 17 quarter-turned layouts of the scan, HEAD before fu 957 (fu 951) re-planned MORE in
   // a reverse-flow Again (here 6, the table re-laid, through jobs at contacts the union's copies reach); Again now leaves the stored
   // table as it is, as master does. MASTER (pre-fu 951, measured 2026-12-05): plan 3, Again 2 re-planned and 4 kept, 3 joints, every
