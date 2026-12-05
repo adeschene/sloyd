@@ -5,11 +5,11 @@ import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { toWorld } from './snapPoints';
 import { flatDocument, worldParts } from './tree';
 import { looseTenonJoints } from './looseTenons';
-import { looseNoRoomToStagger } from './looseTenonText';
+import { looseDifferentMortise, looseNoRoomToStagger, looseWouldMeet } from './looseTenonText';
 import { looseAgainPlan } from './looseAgain';
 import { insertItems } from './treeOps';
 import { storageKey } from './treeEdit';
-import { migrateDocument } from './document';
+import { createBoard, createDocument, migrateDocument } from './document';
 import { apronPlan } from './aprons';
 import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
 import { LOOSE_TABLE, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
@@ -379,8 +379,8 @@ describe('B (fu 951): one width per linked set', () => {
   // joints' thickness-face mortises 33/16" up into the front joints' (centred, square): the four side joints skipped (4 of 8; master,
   // with no offset, 8 at 1-13/16" / 2"). Now each member narrows on its OWN parity under one nominal W'.
   it('mixed widths an odd number of steps apart (2-5/16" front/back, 7" and 8" sides): never fewer than master\'s 8', () => {
-    // Fix round 5 (offset DOWN): the set narrows only one step for the sides (was 1-1/16" / 1-1/8" at 7", 1-5/16" / 1-3/8" at 8"
-    // offset up); the fronts keep master's 1-13/16".
+    // Fix round 5 (offset DOWN): the sides narrow 4/16", from 2" to 1-3/4" (offset up they narrowed to 1-1/16" / 1-1/8" at 7" and
+    // 1-5/16" / 1-3/8" at 8"); the fronts keep master's 1-13/16".
     const WANT: Record<number, [number, number]> = { 7: [1.8125, 1.75], 8: [1.8125, 1.75] };
     for (const legs of ['linked', 'turned'] as const) for (const side of [7, 8]) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125/${side}x${t} T ${T}`;
@@ -556,7 +556,7 @@ describe('B (fu 951): one width per linked set', () => {
   // centred mortise must go (25-15/16"–27-3/4", the rail flush with the legs' tops): no lever cleared it, and the second action
   // skipped all four (4 + 0 against master's 4 + 2). A shop-made joint's face rule now offsets DOWN (`faceDir`), clear of the high,
   // narrow rails: master's 4 + 2 (the back joints still meet the front ones on the union's width face, as on master).
-  it('sides FIRST, front 2-5/16", back 2-1/2", sides 7": never fewer than master\'s 4 + 2 (the face rule offsets DOWN)', () => {
+  it('sides FIRST, front 2-5/16", back 2-1/2", sides 7": master\'s 4 + 2 exactly (the face rule offsets DOWN)', () => {
     for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125|2.5|7 x${t} T ${T}`;
       const d = mixedTable(2.3125, 7, t, legs, 2.5);
@@ -565,11 +565,215 @@ describe('B (fu 951): one width per linked set', () => {
       const d1 = applyLooseTenons(d, p1);
       const p2 = looseTenonPlan(d1, ids(d1, frontBack), rows2(T));
       if (typeof p2 === 'string') throw new Error(`${label}: ${p2}`);
-      expect([label, p1.joints, p2.joints >= 2, p1.joints + p2.joints >= 6]).toEqual([label, 4, true, true]);
+      // Master's 4 + 2 exactly (measured, 2026-12-05): the back joints are skipped, meeting the front ones on the union's width face.
+      expect([label, p1.joints, p2.joints, p2.skipped.map((x) => [x.a, x.b])]).toEqual([label, 4, 2, [['Rail 1', 'Back left'], ['Rail 1', 'Back right']]]);
       const after = applyLooseTenons(d1, p2);
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
       expect(startsOnGrid(after), label).toBe(true);
+    }
+  });
+});
+
+// Task 5 (fu 951): two actions, Again, definition copies, fu 940's spares, the face rule off the vertical, and a known order gap.
+// Master's numbers below were measured on the scratch master tree (1d418a6c's `looseTenonPlan.ts`), 2026-12-05.
+describe('two actions, Again, definition copies (fu 951)', () => {
+  const idsOf = (d: SloydDocument, keep: (n: string) => boolean) => worldParts(d).filter((b) => !b.name.startsWith('Rail') || keep(b.name)).map((b) => b.id);
+  const fb = (n: string) => n === 'Rail 0' || n === 'Rail 1';
+  const sides = (n: string) => !fb(n);
+  /** Two actions on `d`: the rails `first` keeps, then the others (legs always selected). */
+  const twoActions = (d: SloydDocument, first: (n: string) => boolean, T: number | null, label: string) => {
+    const p1 = looseTenonPlan(d, idsOf(d, first), rows2(T));
+    if (typeof p1 === 'string') throw new Error(`${label}: ${p1}`);
+    const d1 = applyLooseTenons(d, p1);
+    const p2 = looseTenonPlan(d1, idsOf(d1, (n) => !first(n)), rows2(T));
+    if (typeof p2 === 'string') throw new Error(`${label}: ${p2}`);
+    return { p1, d1, p2, after: applyLooseTenons(d1, p2) };
+  };
+  const railLongs = (d: SloydDocument) => [...new Set(worldParts(d).filter((b) => b.name.startsWith('Rail')).flatMap((b) => mortisesOf(b).map((m) => m.long)))];
+  /** Every world part's mortises with ids stripped, for an unchanged-check across a re-plan (ids are re-minted). */
+  const stripped = (d: SloydDocument) => worldParts(d).map((b) => [b.name, mortisesOf(b).map(({ id: _id, ...m }) => m)]);
+  /** `its mortise in <leg>'s <face> <side> … would meet …`: step 8's words for a planned mortise meeting another on the leg. */
+  const meetsIn = (leg: string, where: string) => `its mortise in ${leg}'s ${where} would meet another mortise, slot, hole or tenon in ${leg}`;
+
+  // Master: 4 + 0 on linked and turned legs (the sides skipped, "its mortise in <leg>'s thickness … face would meet …"), 2 + 0 on
+  // quarter-turned legs.
+  it('two actions, 8" rails: front and back first, then the sides: 8 joints in all, fault-free, no stray', () => {
+    for (const legs of LEGS) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} 8x${t} T ${T}`;
+      const { p1, p2, after } = twoActions(railTable(8, t, legs), fb, T, label);
+      expect([label, p1.joints, p1.skipped, p2.joints, p2.skipped]).toEqual([label, 4, [], 4, []]);
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(8);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect([label, railLongs(after)]).toEqual([label, [2]]);
+    }
+  });
+
+  // Linked and turned legs: master's 4 + 0 exactly, in master's words (the first action's centred 2" mortises cannot move).
+  // Quarter-turned legs: 4 + 4 at 1-1/8" (master 2 + 0).
+  it('two actions, 4" rails: pinned', () => {
+    const SKIPS: Record<'linked' | 'turned', string[][]> = {
+      linked: [['Rail 2', 'Front left', meetsIn('Front left', 'thickness min face')], ['Rail 3', 'Front right', meetsIn('Front right', 'thickness min face')],
+        ['Rail 2', 'Back left', meetsIn('Back left', 'thickness max face')], ['Rail 3', 'Back right', meetsIn('Back right', 'thickness max face')]],
+      turned: [['Rail 2', 'Front left', meetsIn('Front left', 'thickness min face')], ['Rail 3', 'Front right', meetsIn('Front right', 'thickness max face')],
+        ['Rail 2', 'Back left', meetsIn('Back left', 'thickness max face')], ['Rail 3', 'Back right', meetsIn('Back right', 'thickness min face')]],
+    };
+    for (const legs of LEGS) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} 4x${t} T ${T}`;
+      const { p1, p2, after } = twoActions(railTable(4, t, legs), fb, T, label);
+      if (legs === 'quarter') {
+        expect([label, p1.joints, p2.joints, p2.skipped]).toEqual([label, 4, 4, []]);
+        expect([label, railLongs(after)]).toEqual([label, [1.125]]);
+      } else {
+        expect([label, p1.joints, p2.joints]).toEqual([label, 4, 0]);
+        expect([label, p2.skipped.map((x) => [x.a, x.b, x.reason])]).toEqual([label, SKIPS[legs as 'linked' | 'turned']]);
+      }
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(legs === 'quarter' ? 8 : 4);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+
+  it('Again over a whole narrowed set re-makes it at the same width', () => {
+    // Master: 4 of its 4, at 2".
+    for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `4x${t} T ${T}`;
+      const d = railTable(4, t, 'linked');
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      expect([label, lp.joints, railLongs(all)]).toEqual([label, 8, [1.125]]);
+      const ag = looseAgainPlan(all, ALL(all), rows2(T));
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, ag.joints, ag.skipped]).toEqual([label, 8, []]);
+      const after = applyLooseTenons(all, ag);
+      expect(stripped(after), label).toEqual(stripped(all));
+      expect(strays(after), label).toBe(0);
+      expect(faultFree(after), label).toBe(true);
+    }
+  });
+
+  // The fu 941 call shape (`looseTenons.linked.test.ts`: every leg and the one rail). HEAD keeps both of Rail 0's joints: re-planned
+  // alone, Rail 0's joint at its own Auto width meets the stored narrowed side mortises (step 8's words, fu 941's keep). Master
+  // re-plans 2 of 2 on its own 4-joint plan (2" centred). HEAD keeps 2: never fewer than master's 2.
+  it('Again over ONE joint of a narrowed set: kept and named (fu 941), every other mortise untouched', () => {
+    for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `4x${t} T ${T}`;
+      const d = railTable(4, t, 'linked');
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      const sel = worldParts(all).filter((b) => LEG_NAMES.includes(b.name) || b.name === 'Rail 0').map((b) => b.id);
+      const ag = looseAgainPlan(all, sel, rows2(T));
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, ag.joints, ag.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)]).toEqual([label, 0, [
+        `Rail 0 – Front left: ${meetsIn('Front left', 'width max edge')} — its old loose tenons are kept`,
+        `Rail 0 – Front right: ${meetsIn('Front right', 'width min edge')} — its old loose tenons are kept`,
+      ]]);
+      const after = applyLooseTenons(all, ag);
+      expect(stripped(after), label).toEqual(stripped(all));
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(8);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+  // Definition copies (the brief's step 4): the legs as a definition placed twice with 4" rails refuse on master and HEAD alike
+  // (every t and T measured); pinned by `a definition-copies table (four legs placed twice, rails 4x1.5): master's refusal` above.
+
+  // Fu 940's spares under fu 951 B's widths: quarter-turned legs, front and back FIRST, T Auto, 1-1/2" rails.
+  it('fu 940 spares: a narrowed set re-uses spares of its own width; a set facing full-width spares claims none', () => {
+    // 4" all round: the first action's union copies (1-1/8", narrowed) are exactly where the side joints go: all four RE-USE them
+    // (their stored ids), at 1-1/8". Master: 2 + 0.
+    {
+      const { p1, d1, p2, after } = twoActions(mixedTable(4, 4, 1.5, 'quarter', 4), fb, null, '4|4|4');
+      expect([p1.joints, p2.joints, p2.skipped]).toEqual([4, 4, []]);
+      const before = new Set(worldParts(d1).flatMap((b) => mortisesOf(b).map((m) => m.id)));
+      const flat = flatDocument(after);
+      // A side rail's joint whose LEG halves are all stored ids from before the second action.
+      const reused = looseTenonJoints(flat).filter((j) => {
+        const railIsA = flat.boards[j.a]!.name.startsWith('Rail');
+        const rail = flat.boards[railIsA ? j.a : j.b]!.name;
+        return rail.startsWith('Rail') && sides(rail) && j.pairs.every((q) => before.has(railIsA ? q.mb : q.ma));
+      });
+      expect(reused).toHaveLength(4);
+      expect(railLongs(after)).toEqual([1.125]);
+      expect(faultFree(after)).toBe(true);
+      expect(strays(after)).toBe(0);
+    }
+    // Front 2-5/16" (its set at 1-13/16"), back 7" (2"): the spares are those widths, at those rails' heights. 4" side rails do not
+    // match them: every side joint is skipped in fu 940's words and none claims a spare (master the same, 2 + 0).
+    for (const side of [4, 5]) {
+      const { p1, p2, after } = twoActions(mixedTable(2.3125, side, 1.5, 'quarter', 7), fb, null, `2.3125|7|${side}`);
+      expect([side, p1.joints, p2.joints]).toEqual([side, 2, 0]);
+      expect(p2.skipped.map((x) => [x.a, x.b, x.reason])).toEqual([
+        ['Rail 2', 'Front left', looseDifferentMortise('Front left')], ['Rail 3', 'Front right', looseDifferentMortise('Front right')],
+        ['Rail 2', 'Back left', looseDifferentMortise('Back left')], ['Rail 3', 'Back right', looseDifferentMortise('Back right')],
+      ]);
+      expect(faultFree(after)).toBe(true);
+      expect(strays(after)).toBe(0);
+    }
+  });
+
+  // The face rule OFF the vertical (`faceDir`'s other branch, `run.prefer`): a frame lying flat. Two on-edge 1-1/2" stiles along X,
+  // linked; two flat rails along Z (`rotation` 90, their width along X) entering the stiles' THICKNESS faces, so each joint's run is
+  // along world X. Every joint moves ceilGrid(2 + 1/32) = 33/16 toward −X (A's run start in its stored frame); unlinked, centred.
+  // Master: centred always (no face rule for shop-made); with Stile B turned and linked, 7" rails, it plans 2.
+  it('a frame lying flat, linked stiles, Rows 2: the face rule offsets along the horizontal run by −33/16"', () => {
+    for (const turnB of [false, true]) for (const link of [false, true]) for (const rw of [7, 8]) for (const T of [0.25, null]) {
+      const label = `turnB ${turnB} link ${link} ${rw} T ${T}`;
+      const stile = (name: string, z: number, rotation: 0 | 180) => createBoard({ name, posture: 'on-edge', length: 30, width: 1.5, thickness: 1.5, position: [0, 0, z], rotation });
+      const rail = (name: string, x: number) => createBoard({ name, posture: 'flat', length: 16.5, width: rw, thickness: 1, position: [x, 0.25, 1.5], rotation: 90 });
+      const d0 = migrateDocument({ ...createDocument('Frame'), boards: [stile('Stile A', 0, 0), stile('Stile B', 18, turnB ? 180 : 0), rail('Rail 0', 3), rail('Rail 1', 19)] });
+      const d = link ? linkByRole(d0, new Map(d0.boards.filter((b) => b.name.startsWith('Stile')).map((b) => [b.id, 's']))) : d0;
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints, lp.skipped]).toEqual([label, 4, []]);
+      const after = applyLooseTenons(d, lp);
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(4);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      const by = link ? -33 / 16 : 0;
+      for (const r of worldParts(after).filter((b) => b.name.startsWith('Rail'))) {
+        const centre = r.position[0] + rw / 2;
+        const xs = mortisesOf(r).map((m) => { const c = mortiseFrame(r, m).centre; return toWorld(r, { length: c[0], width: c[1], thickness: c[2] })[0]; });
+        expect(xs.length, label).toBe(4);
+        for (const x of xs) expect(x - centre, `${label} ${r.name}`).toBeCloseTo(by, 9);
+      }
+    }
+  });
+
+  // KNOWN GAP (fu 951 order-dependence follow-up; the controller's ruling, Task 5): the SIDES first, then a WIDE front (9") with a
+  // NARROW back. The sides' face rule offsets DOWN by 33/16 (fix round 5); the 9" front's centred mortise sits low, and the second
+  // action skips the back joints (meeting the front's planned ones in the union) and then the front ones: 4 + 0. MASTER: 4 + 2 (the
+  // back rail joined, the 9" front skipped). Any fixed direction loses some order (up lost 320 sides-first layouts; down these).
+  // Present at ab491f67, before fu 951 C (measured: identical on 72 layouts).
+  const GAP: readonly [number, number, number][] = [[9, 2.3125, 7], [9, 2.5, 8], [9, 3, 8]];
+  it('KNOWN GAP (fu 951 order-dependence follow-up): sides first, then a 9" front and a narrow back: 4 + 0 (master 4 + 2)', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const [front, back, side] of GAP) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} ${front}|${back}|${side} x${t} T ${T}`;
+      const { p1, p2, after } = twoActions(mixedTable(front, side, t, legs, back), sides, T, label);
+      expect([label, p1.joints, p2.joints]).toEqual([label, 4, 0]);
+      expect([label, p2.skipped.map((x) => [x.a, x.b, x.reason])]).toEqual([label, [
+        ['Rail 1', 'Back left', looseWouldMeet('Rail 0 – Front left')],
+        ['Rail 1', 'Back right', looseWouldMeet(legs === 'linked' ? 'Rail 0 – Front right' : 'Rail 0 – Front left')],
+        ['Rail 0', 'Front left', meetsIn('Front left', 'width max edge')],
+        ['Rail 0', 'Front right', meetsIn('Front right', legs === 'linked' ? 'width min edge' : 'width max edge')],
+      ]]);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
+  // The same layouts in ONE action: 6 (master 2).
+  it('the gap\'s layouts in one action: 6 (master 2)', () => {
+    for (const legs of ['linked', 'turned'] as const) for (const [front, back, side] of GAP) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `${legs} ${front}|${back}|${side} x${t} T ${T}`;
+      const d = mixedTable(front, side, t, legs, back);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints]).toEqual([label, 6]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
     }
   });
 });
