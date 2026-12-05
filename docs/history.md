@@ -8739,3 +8739,27 @@ both": with a Shape user selected and anything skipped, plan again with the new 
 measured case separates; the fresh final review agreed and found nothing Critical or Important. Browser check 1 PASS in the user's
 Chrome (after a tunnel drop); merged `e0b24e46` and deployed `index-BoIboB9H.js`. Suite at the close: 548 files, 17169 tests, 2 todo.
 Owed to the user: fu 942 I2 row 2 by eye, with the rest of CLAUDE.md's NEXT line.
+
+## 2026-12-05 (typed double shop-made rows at corner legs, fu 947; its copy review, fu 948; two deploys, no schema change)
+
+The user picked fu 947 (Rows typed 2, shop-made: a four-rail table joined 4 of 8 even unlinked) and option 1, "stagger shop-made rows
+as Dominos are, and narrow Auto-width tenons when needed", and decided fu 929 M2 ("keep it"). Spec and plan, then subagent-driven
+execution. `shopStagger` tries three tiers at a square corner whose later joint is typed 2: stagger at full width (judged at the
+UNSHORTENED depths: at shortened ones nothing meets and the first scratch attempt found no shift), then narrow the later joint, or both
+joints to one width, by even grid steps, the larger smaller width winning. Task reviews caught mouths off the grid when two widths sat
+an odd number of steps apart (tier 3 gated `evenApart`) and a stored Domino slipping past the shop-made rule. The final whole-branch
+review found the one Critical: narrowing a LINKED rail's joint left its mouth off its Shape-mate's, and the union kept both (joints
+master made skipped, unpaired mortises). Narrowing is now never applied on a part whose storage is shared; tier 1 stays on linked rails,
+measured orphan-free in 132 cases, and the user confirmed it ("keep linked rails moving without narrowing"). Unlinked tables join 8 of
+8 from 3" to 12" rails; Auto, Rows 1, Dominos, head-on and linked legs are byte for byte as master (snapshots taken before the change).
+Two fu 942 I2 pins that recorded the unlinked 4 of 8 were changed by ruling. Browser check 3 PASS in the user's Chrome (after a tunnel
+drop); merged `2aa5fa0b`, deployed `index-nS1m9yVk.js`.
+
+The user then picked the copy review, fu 948, and a CLAUDE.md trim. They chose "split by cause": the skip now says whether narrowing
+was tried, the Width was typed, or a shared part blocked narrowing; a tilted blocker or nothing to clear keeps the pre-947 words (a
+defensive branch: 0 hits in a 792-case matrix, untested). And "rail-first everywhere": a stored joint is named end part first, as a
+planned one is, in the Domino words too (pinned, mutation-checked). CLAUDE.md went from 60.5KB to 59.8KB by pointing at the owed index
+and condensing one linked-legs sentence of inv 71 (its full text unchanged). Merged `50a368e5`, deployed `index-BKya8SbR.js`. Both
+deploys' suites had one failure, the curvesPerf timing guard, 34/34 alone. Suite at the close: 549 files, 17202 tests, 2 todo.
+Owed to the user: fu 947 rows 4–5 by eye (the dev projects `Shop corner stagger 8in/4in (fu 947)`), with the rest of the owed index.
+Ask first next: 949 (Rows 1 and Auto), 950 (head-on), 951 (linked legs).
