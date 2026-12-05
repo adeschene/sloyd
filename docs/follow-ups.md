@@ -12447,3 +12447,5 @@ change it`. "through linked parts" as fu 943's tail; "unlink <part>" as fu 944's
 **950. Head-on pairs are not staggered (fu 947).** A head-on pair keeps fu 907's even split; the stagger is for square corners only. **Status:** open (feature-sized; ask first).
 
 **951. Linked legs with typed 2 (fu 947).** A Shape's users and a definition's copies are never staggered (as fu 932 M3's Domino rule): a linked turn-0 Rows-2 table stays 4 of 8. **Status:** open (feature-sized; ask first).
+
+**Status:** note 2026-12-05 (the final fix wave's re-review, measured): on LINKED rails (Shape users) tier 1 joins 8 of 8 at 7"–8" rails, but at 3"–6-1/2" and 9"–10" linked side rails get master's 4 of 8 (no narrowing on a linked part; cause at 9"–10" not measured); the same tables UNLINKED join 8 of 8 from 3" to 12". Fault-free, no unpaired mortise in all 132 probed cases. Still open (ask first).
