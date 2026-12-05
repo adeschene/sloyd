@@ -113,14 +113,23 @@ export const dominoLinkedMeet = (other: string, part: string) =>
  *  fits. Copy review fu 935, as `dominoNoRoomToStagger`. */
 export const dominoNoRoomPastStored = (part: string) =>
   `its Dominos would meet a mortise already in ${part}, and the joint isn't long enough to offset them clear (try a shorter size)`;
+/** Why a later SHOP-MADE joint with Rows typed 2 could not be offset clear at a square corner (fu 947; copy review fu 948): `rows`, every
+ *  narrower Auto width was tried too (the remedy Rows 1); `width`, the Width was TYPED, so nothing was narrowed (a narrower Width may
+ *  clear); `{ shared }`, the joint has a mortise on a part whose storage other parts share (a Shape user, a definition's copy), where
+ *  it is never narrowed (fu 947 final review C1): named, with fu 933's two remedies, as `dominoLinkedMeet`. */
+export type LooseNoRoom = 'rows' | 'width' | { shared: string };
+const noRoomTail = (why: LooseNoRoom) => typeof why === 'object'
+  ? `, and the joint isn't long enough to offset them clear, and ${why.shared}'s tenons can't be made narrower because it shares its mortises with other parts (unlink it or make it unique first, or try Rows 1)`
+  : `, and the joint isn't long enough to offset them clear (try Rows 1${why === 'width' ? ' or a narrower Width' : ''})`;
 /** A later SHOP-MADE joint with Rows typed 2 whose loose tenons would meet the `other` joint's (`A – B`) inside `part`, a square corner,
- *  where no offset along its run fits (fu 947, shop-made corner stagger spec; draft, copy review owed). `dominoNoRoomToStagger`'s
- *  shape; the remedy is Rows 1 (the joint is always typed 2 here). */
-export const looseNoRoomToStagger = (other: string, part: string) =>
-  `its loose tenons would meet the ${other} joint's mortises inside ${part}, and the joint isn't long enough to offset them clear (try Rows 1)`;
-/** The same against a mortise already in `part` that is half of no loose pair (fu 947, clause (b); draft, copy review owed). */
-export const looseNoRoomPastStored = (part: string) =>
-  `its loose tenons would meet a mortise already in ${part}, and the joint isn't long enough to offset them clear (try Rows 1)`;
+ *  where no offset along its run fits (fu 947, shop-made corner stagger spec; copy review fu 948: the cause by `why`).
+ *  `dominoNoRoomToStagger`'s shape. A corner where the offset was not the obstacle (a tilted mortise in the way, or nothing met at
+ *  full depth) keeps the words before fu 947 (`looseWouldMeet`). */
+export const looseNoRoomToStagger = (other: string, part: string, why: LooseNoRoom = 'rows') =>
+  `its loose tenons would meet the ${other} joint's mortises inside ${part}${noRoomTail(why)}`;
+/** The same against a mortise already in `part` that is half of no loose pair (fu 947, clause (b); copy review fu 948). */
+export const looseNoRoomPastStored = (part: string, why: LooseNoRoom = 'rows') =>
+  `its loose tenons would meet a mortise already in ${part}${noRoomTail(why)}`;
 /** The same inside a part whose mortises are shared (no stagger tried). Copy review fu 935, as `dominoLinkedMeet`. */
 export const dominoLinkedMeetStored = (part: string) =>
   `its Dominos would meet a mortise already in ${part}, and they can't be offset there because ${part} shares its mortises with other parts (unlink it or make it unique first, or try a shorter size)`;

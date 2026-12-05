@@ -191,7 +191,7 @@ describe('tier 1: a typed-2 shop-made square corner staggers its later joint at 
     // never narrowed (tiers 2 and 3 are Auto only): Rail 2 is skipped.
     const d = tLeg([25, 20]);
     const lp = planOf(d, { ...rows2(0.25), width: 2 });
-    expect(lp.skipped).toEqual([{ a: 'Rail 2', b: 'Front left', reason: looseNoRoomToStagger('Rail 0 – Front left', 'Front left') }]);
+    expect(lp.skipped).toEqual([{ a: 'Rail 2', b: 'Front left', reason: looseNoRoomToStagger('Rail 0 – Front left', 'Front left', 'width') }]);
     expect(lp.joints).toBe(9);
     const done = applyLooseTenons(d, lp);
     expect(faultFree(done)).toBe(true);
@@ -255,7 +255,7 @@ describe('tiers 2 and 3: narrow to fit at a typed-2 shop-made square corner (fu 
     expect(lp.skipped.length).toBeGreaterThan(0);
     for (const sk of lp.skipped) {
       expect(sk.a === 'Rail 2' || sk.a === 'Rail 3').toBe(true);
-      expect(sk.reason).toBe(looseNoRoomToStagger(sk.b.startsWith('Front') ? `Rail 0 – ${sk.b}` : `Rail 1 – ${sk.b}`, sk.b));
+      expect(sk.reason).toBe(looseNoRoomToStagger(sk.b.startsWith('Front') ? `Rail 0 – ${sk.b}` : `Rail 1 – ${sk.b}`, sk.b, 'width'));
     }
     const after = applyLooseTenons(d, lp);
     expect(faultFree(after)).toBe(true);
@@ -376,12 +376,15 @@ describe('narrowing is never tried on a joint with an entry on a LINKED or copie
     const lp = planOf(d, rows2(0.25));
     expect(lp.joints).toBe(4);
     expect(lp.skipped.map((s) => [s.a, s.b])).toEqual(MASTER_SKIPS);
-    for (const s of lp.skipped) expect(s.reason).toBe(looseNoRoomToStagger(`${s.b.startsWith('Front') ? 'Rail 0' : 'Rail 1'} – ${s.b}`, s.b));
+    // Copy review fu 948 (a): the skip names the shared part whose tenons were not narrowed.
+    for (const s of lp.skipped) expect(s.reason).toBe(looseNoRoomToStagger(`${s.b.startsWith('Front') ? 'Rail 0' : 'Rail 1'} – ${s.b}`, s.b, { shared: s.a }));
     const after = applyLooseTenons(d, lp);
     expect(faultFree(after)).toBe(true);
     expect(unpairedMortises(after)).toEqual([]);
     // The same as Width typed 2" (tier 1 only), which was already master's.
-    expect(written(d, rows2(0.25))).toEqual(written(d, { ...rows2(0.25), width: 2 }));
+    // (Its skip words differ by fu 948: the joints and mortises are compared.)
+    const plain = (x: ReturnType<typeof written>) => (typeof x === 'string' ? x : { joints: x.joints, skipped: x.skipped.map((k) => [k.a, k.b]), mortises: x.mortises });
+    expect(plain(written(d, rows2(0.25)))).toEqual(plain(written(d, { ...rows2(0.25), width: 2 })));
   };
   for (const rail of [3, 4, 5, 6]) {
     it(`${rail}" rails linked in pairs, Rows 2 typed, T 1/4": master's plan, no unpaired mortise`, () => pinMaster(linkedRails(rail, IN_PAIRS)));
@@ -479,7 +482,7 @@ describe('clause (b): a planned typed-2 shop-made joint staggered past a STORED 
     expect(lp.joints).toBe(0);
     // The stored joint is named as `storedJointName` names it for Dominos (the recogniser's order: the leg is earlier in the flat
     // tree than the rails inserted after it), not as a planned joint's `Rail 0 – Front left`.
-    expect(lp.skipped).toEqual([{ a: 'Rail 2', b: 'Front left', reason: looseNoRoomToStagger('Front left – Rail 0', 'Front left') }]);
+    expect(lp.skipped).toEqual([{ a: 'Rail 2', b: 'Front left', reason: looseNoRoomToStagger('Rail 0 – Front left', 'Front left') }]);
     // Rail 0's halves removed: the leg's mortises are no recognised pair.
     const bare: SloydDocument = { ...d, boards: d.boards.map((b) => { if (b.name !== 'Rail 0') return b; const x = { ...b }; delete (x as Partial<Board>).mortises; return x; }) };
     const lb = side(bare);
