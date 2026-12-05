@@ -4347,7 +4347,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **And a TYPED-2 SHOP-MADE joint on a Shape user, with ONE width per linked set** (fu 951, spec
       `2026-12-05-sloyd-linked-corner-stagger-design.md` and its *Amendments during execution*; no schema; the user's pick, approach 1,
       and ruling "always offset"). `faceRuled` widens to a SHOP-MADE entry of a joint with Rows TYPED 2 entering a `thickness` face of a
-      Shape user (never on `offsetFaces` alone: Add apron's rows are Auto). **Direction:** `faceDir` is the ONE home; a shop-made
+      Shape user (never on `offsetFaces` alone: Add apron's rows are Auto), unless the joint has an entry on a definition's copy
+      (`definitionShared`; fu 951 final review, fix (a): offset there, a turned copy's mortises disagreed and the whole action was
+      refused where master planned 4). **Direction:** `faceDir` is the ONE home; a shop-made
       face-ruled entry on a run with a vertical component goes DOWN the world (fix round 5, the controller's ruling: up, the sides
       joined first sat where a narrower front rail's centred mortise goes, 320 two-action layouts fewer than master; down, none), the
       magnitude unchanged, `ceilGrid(Wj + TOUCH)`, `Wj` the joint's width after the set step (`fixedWidth`, else its layout's `W`); a run
@@ -4355,7 +4357,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       run it stays centred (I1). **The set** (`linkedSets`, `setWidth`, before the face rule; closed form, NEVER a search over
       `mortiseFaults`, step 8 and the assertion confirm): a SET is a connected component of the live joints that are typed 2,
       shop-made and Auto width with an entry on a Shape user, two joined when they have entries on users of one Shape; a joint with an
-      entry on a definition's copy (`definitionShared`) joins none (definition copies are a non-goal: they plan exactly master's plan),
+      entry on a definition's copy (`definitionShared`) joins none (definition copies are a non-goal: they plan AT LEAST master's plan;
+      linked-leg tables with definition-copy rails are handled, fu 951 final review),
       and neither does a `keepsSpare` joint (below). Sets are decided in order of their first joint. Each takes ONE NOMINAL width `W'`,
       stepping down from its smallest Auto `W` by one grid step; each member takes `at(j, W')`, the largest width at most both its own
       `W` and `W'` an EVEN number of grid steps below its own `W` (starts stay on the grid), so members whose `W`s differ by an odd number
@@ -4365,8 +4368,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       947's tier 3, both joints of a corner at one width), every face-ruled member shifted by `faceDir · ceilGrid(at + TOUCH)` and every
       entry at `h0` (FULL depth): (i) each shift lies in the member's usable run (`boundsOf` at its width); (ii) on each Shape target
       (read on its representative through `mOn`: `staggerProbe` and `runOn` look entries up by `targetOf`, so a non-Shape target is
-      byte for byte as before) each shifted member's entries clear by `TOUCH` every SQUARE blocker that is the set's UNSHIFTED entry or
-      a STORED mortise (an earlier action's), and a TILTED stored mortise overlapping across fails the test whatever its axis
+      byte for byte as before) each shifted member's entries clear by `TOUCH` every SQUARE blocker that is an UNSHIFTED planned entry
+      (the set's own, and since the final review's fix (b) any other: a pending set's, a definition copy's, a typed-width or Rows-1
+      joint's, which stay centred outside every set) or a STORED mortise (an earlier action's), and a TILTED stored mortise overlapping across fails the test whatever its axis
       (defensive: no probed layout needs it under the down offset; unpinned); head-on blockers are not judged (a planned pair takes fu
       907's even split, a stored one fu 922's shortening); (iii) at each square corner where a member's entry meets another planned
       shop-made entry inside a part that is NOT shared (linked rails on unlinked legs), fu 947's tier 1 finds a non-zero stagger for the
@@ -4378,12 +4382,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       round 2, extending I1: offsetting it skipped more than master); the face rule leaves its members. **fu 940's spares win:** a
       shop-made joint whose CENTRED, full-width entries already match the spare mortises on every side that has them (`keepsSpare`,
       through `sparePicks`, the ONE match, which the match loop calls too) joins no set and is not offset: planned as before fu 951.
-      Measured against master (six scans, one and two actions, Again, mixed widths, partial links): never fewer joints, 0 faults, 0
-      strays, 0 off-grid, except ONE accepted order gap, pinned as `KNOWN GAP (fu 951 order-dependence follow-up): …` (sides first, then
+      Measured against master (six scans, one and two actions, Again, mixed widths, partial links, and the final review's
+      definition-copy probe on linked, turned and quarter-turned legs): never fewer joints, 0 faults, 0 strays, 0 off-grid, except ONE
+      accepted order gap, pinned as `KNOWN GAP (fu 951 order-dependence follow-up): …` (sides first, then
       a 9" front with a narrow back: 4 + 0 against master's 4 + 2; the same layouts in one action 6 against 2; fu 953). At equal joint
       counts some mixed-width linked tables get narrower tenons than master, because (ii) judges at full depth (fu 954). Loose tenon
       AGAIN plans its own subset's set, so a re-planned joint of a narrowed set may come back at another width; fu 941 then keeps it and
-      names it (pinned both ways). Definition copies at a typed-2 corner: fu 952.
+      names it (pinned both ways). AGAIN after a Rows AUTO plan is not idempotent on Shape-user legs: it passes the STORED rows through
+      `rowsFor`, so they read as typed 2 and the face rule re-lays the mortises (same counts, fault-free; master leaves them; ACCEPTED,
+      pinned `KNOWN (fu 957): …`; the stored document cannot tell Auto-doubled rows from typed ones). Definition copies at a typed-2
+      corner: fu 952.
       **LINKED parts: the UNION** (fu 938, spec `2026-12-02-sloyd-loose-linked-legs-design.md`): steps 7–9 group planned entries by
       STORAGE TARGET. Every world user of one Shape is ONE target, judged on ONE representative (the Shape's first world user): every
       geometric field of a linked part is shared (inv 45), so what holds there holds on every user. Each entry's mortise is carried into

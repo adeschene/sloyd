@@ -121,7 +121,8 @@ only.
   tier-1 shift into a definition's copies is either CONSISTENT (every copy takes the same mortises: side rails one definition placed
   twice, 8" rails, 8 joints, fault-free, no stray) or the whole action REFUSES (a turned copy: `… are linked, but their joints would give
   them different mortises — unlink them first.`). The gate only cost joints (that 8" table: 4 against master's 8). Definition copies
-  now plan exactly master's plan (84 layouts measured equal, skip words included). Test (iii) still refuses a later joint on a
+  now plan at least master's plan (84 layouts measured equal, skip words included; linked-leg tables with definition-copy rails are
+  handled by the final review's fix wave, Amendments item 10). Test (iii) still refuses a later joint on a
   definition copy (a set judged against one stays centred); that and the turned copy's refusal go to fu 952.
 - The skip's `{ shared }` cause (fu 948 (a)) is unchanged in words. It now fires only where B's test failed, or on a definition copy.
 - **Recording C1's case:** linked rails are now narrowed, as ONE set, and step 8 confirms. A Shape whose two users' tier-1 shifts differed
@@ -162,7 +163,8 @@ Unit (a new `looseTenons.linkedCornerStagger.test.ts`):
   - "4" rails, only Rail 0+1 linked": pin what the new rule gives;
   - any `looseTenons.linked.test.ts` / fu 942 I2 Rows-2 shop-made test whose offsets change under the face rule (see the user's question
     below). Each named in the plan before it is touched.
-- **Definition copies:** a table whose legs are a definition's copies plans exactly master's plan. ~~Q6: a joint whose far side is a
+- **Definition copies:** a table whose legs are a definition's copies plans exactly master's plan (*amended:* AT LEAST master's plan,
+  Amendments items 1 and 10). ~~Q6: a joint whose far side is a
   definition copy is never tier-1 shifted (build the case; it must fail on master or in the mutation).~~ *Amended:* Q6 withdrawn; the
   cross-boundary cases (side rails one definition placed twice, 8" and 4" rails) pin master's plan, and re-adding the gate turns them
   RED.
@@ -205,7 +207,9 @@ The code on branch `linked-corner-stagger` (`1d418a6c..623646df`) is the referen
 
 1. **Q6 withdrawn** (Task 5). *Why:* its premise ("unreachable on master", a latent gap) was measured false: master stays consistent
    across a definition's copies or refuses the whole action; the gate made a definition-copies table join 4 where master joins 8. The
-   spec's own test line ("plans exactly master's plan") and the never-fewer goal outrank it. *Cost:* the turned-copy case is master's
+   spec's own test line ("plans exactly master's plan") and the never-fewer goal outrank it. *Corrected at the final review:* the 84
+   layouts did not cover linked legs with definition-copy rails, where definition copies planned fewer than master until item 10, and since item 10 they plan AT
+   LEAST master's plan (one layout more), not exactly it. *Cost:* the turned-copy case is master's
    whole-action refusal again (the gate's HEAD gave 4); test (iii) still refuses a later joint on a definition copy, which leaves 6"
    mixed layouts at 4 where 8 is possible. Both go to fu 952.
 2. **One NOMINAL width per set, each member on its own parity** (Task 4, fix round 1). The nominal `W'` steps down by ONE grid step;
@@ -240,6 +244,16 @@ The code on branch `linked-corner-stagger` (`1d418a6c..623646df`) is the referen
    Judging at shortened depths is fu 907 territory and risks the matrix; fu 954.
 9. **A face-offset joint takes no tier 1 on its unshared side** (Task 3 review): its `fixedShift` stops fu 947's tier 1 there, as a
    Domino's does.
+10. **Definition-copy rails on linked legs** (final review, Critical; the controller's ruling). Side rails one definition placed twice
+   (turn 0 and 180) on linked, 180-turned or quarter-turned legs planned fewer than master (8" turn 180 refused the whole action where
+   master plans 4; quarter-turned 3"–9" turn 180 planned 2 against 4). Two causes, two fixes: (a) `faceRuled` had no `definitionShared`
+   exclusion (`linkedSets` and test (iii) had one): a typed-2 shop-made joint with an entry on a definition's copy is no longer
+   face-ruled; (b) test (ii)'s blockers were only the set's own unshifted entries and stored mortises, blind to planned joints that stay
+   centred OUTSIDE the set (a definition copy's, a typed-width or a Rows-1 joint's): every unshifted planned entry now blocks. *Cost:*
+   definition copies plan AT LEAST master's plan, not exactly it (quarter-turned 8" turn 180: 6 against 4, fault-free, accepted); two
+   layouts where the branch had planned MORE than master before the fix now plan master's plan (linked or turned 8" turn 0: 4, was 8;
+   quarter-turned 4" turn 0: master's refusal, was 2). Not fixed, accepted and pinned: Again after a Rows Auto plan re-lays linked-leg
+   mortises (fu 957).
 
 Not changed: "always offset" (the user's ruling) and the matrix goal (8 of 8, fault-free, no stray, at the spike's widths). Measured
 at the end (six scans against master: four-rail one action, front/back first, sides first, Again, mixed widths, partial links): 0

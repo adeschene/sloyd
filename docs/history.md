@@ -8790,11 +8790,21 @@ carried an accepted deviation (sets not yet decided are coupled at their own wid
 
 Task 5 reversed Q6. Pinning a cross-boundary layout (side rails one definition placed twice, 8") showed the gate cost joints (4
 against master's 8): master either kept a definition's copies consistent or refused the whole action, so the "latent gap" premise was
-false. The controller removed the gate; definition copies plan exactly master's plan (84 layouts equal). The same task found the
+false. The controller removed the gate; definition copies planned master's plan on the 84 layouts measured then, which did not cover the linked-leg layouts the final review found (below). The same task found the
 known gap: the sides joined first, then a 9" front with a narrow back, joins 4 + 0 against master's 4 + 2 on 10 layouts (6 against 2 in
 one action), the mirror of round 4's case. Any fixed direction loses some order (up lost 320, down loses 10); it is pinned as a KNOWN
 GAP and recorded as fu 953. Recorded too: definition copies (952), tenons narrower than master at equal counts because test (ii)
 judges at full depth (954), the centred fallback kept although dropping it joins more (955), odd-sixteenth widths off the grid on
 master too (956). Docs: inv 71 gains the fu 951 clause; the spec gains *Amendments during execution*. The browser check is written,
 not run; the merge, the browser check and the deploy each wait for the user's yes.
+
+The final whole-branch review found one Critical and one Important. Critical: the same definition (side rails placed twice, turn 0
+and 180) on LINKED legs planned fewer than master: on linked or 180-turned legs the 8" turn-180 table refused the whole action where
+master plans 4, and on quarter-turned legs 3"–9" turn 180 planned 2 against 4. "Exactly master's plan" had not been measured on
+these layouts. Two causes: the face rule's predicate had no definition-copy exclusion (the set step and test (iii) did), and test (ii)
+saw only the set's own unshifted entries, not planned joints left centred outside every set. The fix wave applied both of the
+reviewer's fixes; the six scans and the reviewer's probe then showed 0 fewer than master (except fu 953's known gap, unchanged),
+with one layout past master (quarter-turned 8" turn 180: 6 against 4, accepted), and definition copies are documented as AT LEAST
+master's plan. Important: after a Rows Auto plan, Loose tenon again re-lays the linked-leg mortises (stored rows read as typed 2);
+accepted, pinned and recorded as fu 957, because the stored document cannot tell Auto-doubled rows from typed ones.
 
