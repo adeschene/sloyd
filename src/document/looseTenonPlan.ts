@@ -717,7 +717,15 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         });
         if (nears.some((x) => x === null)) continue;
         const h = Math.min(e.h0, floorGrid(Math.min(...(nears as number[])) - c - TOUCH));
-        if (h < r.hMin - EPS) continue;
+        if (h < r.hMin - EPS) {
+          // Fu 947 clause (b): a shop-made entry that cannot shorten past the stored mortises it meets, EVERY one SQUARE to it (a
+          // head-on one keeps today's path: step 8's fault), is staggered past them where `shopStagger`'s gates hold (tiers 1 and 2;
+          // a stored mortise never moves or narrows); its plain `{ later, earlier }` (a gate failed) leaves today's path too.
+          if (hit.some((m) => Math.abs(dot(fe.axis, mortiseFrame(b, m).axis)) >= 1e-9)) continue;
+          const st = shopStagger(e.joint, -1, b, storedJointName(byId.get(e.s.b.id)!, hit[0]), e.s.b.name);
+          if (st !== 'restart' && st !== null && st.part === undefined) continue;
+          return st;
+        }
         e.h = h;
         lower(e, h);
       }
