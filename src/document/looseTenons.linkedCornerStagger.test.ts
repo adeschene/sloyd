@@ -206,5 +206,25 @@ describe('A (fu 951): the face rule for typed-2 shop-made joints on Shape users'
       // ceilGrid(1 + 1/32) = 17/16, well inside a 7" or 8" rail's run.
       offsetBy(after, 17 / 16, label);
     }
+
+    // Where the offset does NOT fit (a 3" rail's usable run is too short for 17/16"), the joint stays CENTRED (offset 0). With all four
+    // rails those joints are then skipped (they meet, as on master: the unchanged 3" snapshots above), so each rail is planned here
+    // alone with the legs: every thickness-face leg mortise sits at the rail's own centre height.
+    let checked = 0;
+    for (const legs of LEGS) for (const t of [1, 1.5]) for (const r of [0, 1, 2, 3]) {
+      const label = `${legs} 3x${t} Rail ${r}`;
+      const d = railTable(3, t, legs);
+      const rail = worldParts(d).find((b) => b.name === `Rail ${r}`)!;
+      const lp = looseTenonPlan(d, worldParts(d).filter((b) => !b.name.startsWith('Rail') || b === rail).map((b) => b.id), { ...rows2(0.25), width: 1 });
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const after = applyLooseTenons(d, lp);
+      expect(lp.joints, label).toBeGreaterThan(0);
+      // The rails are on edge: their world height runs along `width`.
+      const centre = rail.position[1] + rail.width / 2;
+      for (const b of worldParts(after).filter((x) => LEG_NAMES.includes(x.name))) {
+        for (const y of ys(b, 'thickness')) { expect(y, `${label} ${b.name}`).toBeCloseTo(centre, 9); checked++; }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });

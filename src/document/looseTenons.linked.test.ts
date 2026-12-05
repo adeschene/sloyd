@@ -229,6 +229,20 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       }
     });
 
+    it('the depth-setter rule still wins where the face rule does not apply (turn 0, all four rails, only the back rail doubled): 6, not 4', () => {
+      // Fu 951 A review (2026-12-05): the face rule joins every typed-Rows-2 linked case on the first rule, so this pins a case where
+      // `blameSetter` joins MORE. The single-row joints (Rows 1, not in `typed2`) are not offset, and the doubled back rail enters the
+      // legs' WIDTH faces, so no joint is offset. Measured: the first rule alone joins 4, the depth-setter rule 6; the planner keeps
+      // the 6. Only the back rail's two joints are skipped (would meet the Rail 2 – Front left joint's mortise).
+      const d = railsAt(linkedTableDocument(true), [0, 1, 2, 3]);
+      const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), rows2,
+        { rowsFor: (j) => (j.sides.some((s) => s.b.name === 'Rail 1') ? 2 : 1) });
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(lp.joints).toBe(6);
+      expect(lp.skipped.map((s) => `${s.a} – ${s.b}`).sort()).toEqual(['Rail 1 – Back left', 'Rail 1 – Back right']);
+      expect(faultFree(applyLooseTenons(d, lp))).toBe(true);
+    });
+
     it('best of both: where blaming the first failing pair joins more (quarter-turned, rails 0, 2, 3, front single, sides doubled), that plan is kept', () => {
       // Measured 2026-12-04: today's rule joins 3, the depth-setter rule alone 2; the planner keeps the 3. Fu 951 A (2026-12-05):
       // the doubled side joints (typed 2) take the face rule, so it joins 5 (was 3); only Rail 0 – Front right is skipped (would meet
