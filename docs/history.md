@@ -8808,7 +8808,6 @@ with one layout past master (quarter-turned 8" turn 180: 6 against 4, accepted),
 master's plan. Important: after a Rows Auto plan, Loose tenon again re-lays the linked-leg mortises (stored rows read as typed 2);
 accepted, pinned and recorded as fu 957, because the stored document cannot tell Auto-doubled rows from typed ones.
 
-
 **fu 957, Again keeps each joint's face placement (2026-12-05, branch `again-face-placement`, no schema).** Loose tenon again with Rows Auto
 re-laid linked-leg mortises because the stored rows read as typed 2 and fu 951's face rule fired. The planner now asks `faceRuleFor`, only of
 shop-made joints entering a Shape user's `thickness` face; Again answers with `faceOffset`, which compares the mean stored station along the
