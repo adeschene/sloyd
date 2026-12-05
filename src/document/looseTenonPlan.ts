@@ -489,7 +489,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const b of world0) keyCount.set(sharedKey(b), (keyCount.get(sharedKey(b)) ?? 0) + 1);
   /** Whether another world part shares `b`'s storage (a Shape's users, a definition's copies). */
   const storageShared = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1;
-  /** A definition's copy (shared storage, no Shape): a later joint's tier-1 shift is never written into it (fu 951 Q6). */
+  /** A definition's copy (shared storage, no Shape): fu 951 B's linked sets leave a joint on one alone (a non-goal, as before fu 951).
+   *  Fu 947's tier 1 may shift a later joint into a definition's storage, as on master: every copy then gets the same mortises, and
+   *  where the copies would disagree the whole action is refused by the link post-condition (fu 951 C: the Q6 gate is gone). */
   const definitionShared = (b: Board) => storageShared(b) && b.shape === undefined;
   const unstaggered = (b: Board) => storageShared(b) || (opts?.noStagger?.has(b.id) ?? false);
 
@@ -636,8 +638,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       const ee = on(earlier);
       if (!ee || Math.abs(dot(mortiseFrame(b, mOn(b, le)).axis, mortiseFrame(b, mOn(b, ee)).axis)) >= 1e-9) return today;
     }
-    if (unstaggered(b) || entries.some((e) => e.joint === later && e.reuse)
-      || entries.some((e) => e.joint === later && definitionShared(byId.get(e.s.b.id)!))) return today;
+    if (unstaggered(b) || entries.some((e) => e.joint === later && e.reuse)) return today;
     if (shift.has(later) || fixedShift.has(later) || width.has(later)) return today;
     // Tier 1: at its width, every entry at its unshortened depth.
     for (const e of entries) e.h = e.h0;
@@ -1003,6 +1004,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
             for (const o of here) {
               if (o.joint === j || o.domino !== undefined || !square(b, m, o) || !clash(b, m, o)) continue;
               const later = Math.max(j, o.joint);
+              // A later joint on a definition's copy fails the set (CONSERVATIVE: it stays centred). Tier 1 itself may shift one since
+              // fu 951 C; measured on 84 layouts, dropping this clause too joins MORE on some (6" rails, a definition and a Shape on one table)
+              // and never fewer, but that is a change past master's plan, left for a ruling.
               if (!typed2.has(later) || unstaggered(b) || shifts.has(later)
                 || entries.some((e) => e.joint === later && definitionShared(byId.get(e.s.b.id)!))) return false;
               const s = staggerProbe(later, b);

@@ -134,15 +134,16 @@ describe('the stray counter (fu 951)', () => {
   });
 });
 
-describe('Q6 (fu 951): no tier-1 shift into a definition\'s storage', () => {
+describe('Q6 (fu 951 C): definition copies plan master\'s plan', () => {
   /*
-   * A pin, not a red test: Q6 is UNREACHABLE on master. A joint touching a definition copy needs its partner inside the same
-   * definition (master refuses a definition of rails alone, "partner is outside"), so the corner part is itself a copy, which
-   * `unstaggered(b)` already refuses. The `definitionShared` gate in `shopStagger` is a latent guard (the spec rules it in).
-   * Here: with Rows 2 on the whole-table definition, the plan is fault-free, strays nothing, and every definition copy shares one
-   * set of mortises (the same storage), none shifted off its unstaggered station (the snapshots above pin the stations).
+   * Fu 951 C (the controller's ruling): the Q6 gate (no tier-1 shift into a definition's storage, 9610863e) is GONE. Its premise, that
+   * Q6 could not be reached on master, was wrong: a definition of side rails alone, placed twice with every partner a world leg, is
+   * planned by master, and fu 947's tier 1 staggers into the definition consistently (every copy gets the same mortises). Where the
+   * copies would disagree, master's link post-condition refuses the whole action. The gate turned the first into 4 joints of 8 and the
+   * second into 4 joints; both are master's again.
+   * The whole-table definition (every partner inside it): fault-free, no stray, every copy one set of mortises.
    */
-  it('Q6: a later joint whose FAR side is a definition copy is never tier-1 shifted', () => {
+  it('a whole-table definition placed twice, Rows 2: fault-free, no stray, every copy alike', () => {
     const d = (() => {
       const base = insertItems(linkedTableDocument(false), null, { boards: railsFor(4, 1.5) });
       return migrateDocument({ ...base, boards: [], definitions: [{ id: 'd', boards: base.boards, instances: [], hardware: [] }], instances: [
@@ -161,6 +162,58 @@ describe('Q6 (fu 951): no tier-1 shift into a definition\'s storage', () => {
       const sig = JSON.stringify(mortisesOf(b).map(({ id: _id, ...m }) => m));
       const first = byName.get(b.name);
       if (first === undefined) byName.set(b.name, sig); else expect(sig, b.name).toBe(first);
+    }
+  });
+
+  /** Unlinked legs, Rail 0 and Rail 1 plain, the side rails ONE definition (`Side rail`) placed as `Rail 2` and `Rail 3`: the second
+   *  copy a translate of the first (`turn` 0) or turned 180 (`turn` 180), at Rail 3's place either way. */
+  function sideRailDefinition(w: number, t: number, turn: 0 | 180): SloydDocument {
+    const rails = railsFor(w, t);
+    const [r2, r3] = [rails[2]!, rails[3]!];
+    const base = insertItems(linkedTableDocument(false), null, { boards: [rails[0]!, rails[1]!] });
+    const make = (p3: [number, number, number]) => migrateDocument({ ...base, definitions: [{ id: 'sr', boards: [{ ...r2, name: 'Side rail', position: [0, 0, 0] }], instances: [], hardware: [] }], instances: [
+      { id: 'i2', name: 'Rail 2', definition: 'sr', position: r2.position, rotation: 0 },
+      { id: 'i3', name: 'Rail 3', definition: 'sr', position: p3, rotation: turn },
+    ] });
+    const second = (d: SloydDocument) => worldParts(d).filter((b) => b.name === 'Side rail')[1]!.position;
+    const got = second(make([...r3.position]));
+    const d = make(r3.position.map((v, k) => v + r3.position[k]! - got[k]!) as [number, number, number]);
+    expect(second(d)).toEqual(r3.position);
+    return d;
+  }
+  // Measured on master (1d418a6c, the scratch master tree, 2026-12-05) and on HEAD: equal. With the gate (9610863e..ab491f67) the
+  // translate was 4 (the side joints skipped "would meet the Rail 0 – … joint's mortise") and the turned copy 4.
+  it('cross-boundary: side rails one definition placed twice, 8" rails: the translate plans master\'s 8; the turned copy master\'s refusal', () => {
+    for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `8x${t} T ${T}`;
+      const d = sideRailDefinition(8, t, 0);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints, lp.skipped]).toEqual([label, 8, []]);
+      const after = applyLooseTenons(d, lp);
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(8);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect(planOf(sideRailDefinition(8, t, 180), rows2(T)), label)
+        .toBe('Rail 2 › Side rail, Rail 3 › Side rail are linked, but their joints would give them different mortises — unlink them first.');
+    }
+  });
+  it('cross-boundary, 4" rails: master\'s 4, the side joints skipped in master\'s words (they share their mortises)', () => {
+    for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `4x${t} T ${T}`;
+      const d = sideRailDefinition(4, t, 0);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints]).toEqual([label, 4]);
+      expect(lp.skipped.map((s) => [s.a, s.b, s.reason]), label).toEqual([
+        ['Rail 2 › Side rail', 'Front left', looseNoRoomToStagger('Rail 0 – Front left', 'Front left', { shared: 'Rail 2 › Side rail' })],
+        ['Rail 3 › Side rail', 'Front right', looseNoRoomToStagger('Rail 0 – Front right', 'Front right', { shared: 'Rail 3 › Side rail' })],
+        ['Rail 2 › Side rail', 'Back left', looseNoRoomToStagger('Rail 1 – Back left', 'Back left', { shared: 'Rail 2 › Side rail' })],
+        ['Rail 3 › Side rail', 'Back right', looseNoRoomToStagger('Rail 1 – Back right', 'Back right', { shared: 'Rail 3 › Side rail' })],
+      ]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
     }
   });
 });
