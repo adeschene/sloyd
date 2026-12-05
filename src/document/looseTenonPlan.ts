@@ -259,7 +259,8 @@ type LooseOpts = {
    *  `thickness` faces is offset along its run by `ceilGrid(W + TOUCH)` whenever that fits the usable run (a FIXED shift, set before
    *  step 7 and kept through every skip; else centred), so every link-mate's faces agree whatever the order. Add apron passes its
    *  Shape-user legs (which it plans standing alone); every Shape user the planner itself unions (fu 938) takes the rule too,
-   *  without being named here. */
+   *  without being named here. A SHOP-MADE joint typed Rows 2 takes it on a Shape user only (fu 951 A), never on a part named
+   *  here alone. */
   offsetFaces?: ReadonlySet<string>;
 };
 
@@ -838,16 +839,23 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     return null;
   };
 
-  // The FACE RULE (fu 936, Domino linked faces spec): on an `offsetFaces` part, a Domino entering a `thickness` face is offset along
-  // its run by ceilGrid(W + TOUCH), toward the tie's side; the whole joint moves (both sides, every station and row). Off the usable
-  // run it stays CENTRED (final review I1: never worse than before the rule; step 7 then refuses only what really meets, in
-  // `dominoLinkedMeet` words). Set once; kept through every skip.
+  // The FACE RULE (fu 936, Domino linked faces spec): a Domino entering a `thickness` face of an `offsetFaces` part or a Shape user,
+  // and (fu 951 A, linked corner stagger spec; the user's ruling: always offset) a SHOP-MADE entry of a joint typed Rows 2 entering
+  // a `thickness` face of a Shape user (never on `offsetFaces` alone: Add apron's rows are Auto), is offset along its run by
+  // ceilGrid(Wj + TOUCH), Wj the joint's width, toward the tie's side; the whole joint moves (both sides, every station and row).
+  // Off the usable run (`boundsOf`) it stays CENTRED (final review I1: never worse than before the rule; step 7 then refuses only
+  // what really meets, in today's words). Set once; kept through every skip.
+  const faceRuled = (e: Entry) => e.s.face === 'thickness' && (e.domino !== undefined
+    ? (opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)
+    : typed2.has(e.joint) && shared(e.s.b));
   for (const e of entries) {
-    if (e.domino === undefined || !live.has(e.joint) || fixedShift.has(e.joint) || !((opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)) || e.s.face !== 'thickness') continue;
+    if (!live.has(e.joint) || fixedShift.has(e.joint) || !faceRuled(e)) continue;
     const b = byId.get(e.s.b.id)!;
     const run = runOn(e, b);
-    const { lo, hi } = runBounds.get(e.joint)!;
-    const s0 = run ? run.prefer * ceilGrid(e.long + TOUCH) : NaN;
+    const { lo, hi } = boundsOf(e.joint);
+    // The joint's width: its layout's `W` (a Domino's size), the ONE read site.
+    const Wj = e.long0;
+    const s0 = run ? run.prefer * ceilGrid(Wj + TOUCH) : NaN;
     if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) continue;
     fixedShift.set(e.joint, s0);
   }

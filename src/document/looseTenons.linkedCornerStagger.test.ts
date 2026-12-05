@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
-import { mortiseFaults, mortisesOf } from './mortises';
+import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { toWorld } from './snapPoints';
 import { flatDocument, worldParts } from './tree';
 import { looseTenonJoints } from './looseTenons';
 import { insertItems } from './treeOps';
@@ -15,7 +16,8 @@ import { linkByRole } from './roleLinks';
 /*
  * Linked tables, shop-made loose tenons (fu 951): the snapshots below were taken on
  * MASTER's code, before the change. Every one except the typed-Width one must stay green through the round; the stray counter
- * (`strays`) is what later tasks assert reads 0.
+ * (`strays`) is what later tasks assert reads 0. The `rows 2 width 1` snapshots were re-taken at fu 951 A (the face rule for
+ * typed-2 shop-made joints on Shape users): every linked leg's thickness-face joints moved 17/16" up.
  */
 
 type Pair = readonly [string, string];
@@ -157,6 +159,52 @@ describe('Q6 (fu 951): no tier-1 shift into a definition\'s storage', () => {
       const sig = JSON.stringify(mortisesOf(b).map(({ id: _id, ...m }) => m));
       const first = byName.get(b.name);
       if (first === undefined) byName.set(b.name, sig); else expect(sig, b.name).toBe(first);
+    }
+  });
+});
+
+describe('A (fu 951): the face rule for typed-2 shop-made joints on Shape users', () => {
+  const LEG_NAMES = ['Front left', 'Front right', 'Back left', 'Back right'];
+  /** A leg's distinct world mouth-centre heights (1e-6) of its mortises entering `face`, sorted. */
+  const ys = (b: Board, face: 'width' | 'thickness') => [...new Set(mortisesOf(b).filter((m) => m.face === face).map((m) => {
+    const c = mortiseFrame(b, m).centre;
+    return Math.round(toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1] * 1e6) / 1e6;
+  }))].sort((x, y) => x - y);
+  /** Every leg: its thickness-face stations are its width-face ones moved `by` up the world (the joints' layouts are alike). */
+  const offsetBy = (d: SloydDocument, by: number, label: string) => {
+    for (const b of worldParts(d).filter((x) => LEG_NAMES.includes(x.name))) {
+      const wy = ys(b, 'width'); const ty = ys(b, 'thickness');
+      expect(wy.length, `${label} ${b.name}`).toBeGreaterThan(0);
+      expect(ty.map((y) => y - by).map((y) => y.toFixed(6)), `${label} ${b.name}`).toEqual(wy.map((y) => y.toFixed(6)));
+    }
+  };
+
+  it('linked legs, 7" and 8" rails, Rows 2: 8 of 8, fault-free, no stray', () => {
+    for (const legs of LEGS) for (const w of [7, 8]) for (const t of [1, 1.5]) for (const T of [0.25, null]) {
+      const label = `${legs} ${w}x${t} T ${T}`;
+      const d = railTable(w, t, legs);
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints, lp.skipped]).toEqual([label, 8, []]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      // Auto W = 2": ceilGrid(2 + 1/32) = 33/16, up the world (the run is vertical).
+      offsetBy(after, 33 / 16, label);
+    }
+  });
+
+  it('linked legs, a typed Width 1": offset, never narrowed', () => {
+    for (const legs of LEGS) for (const w of [7, 8]) for (const t of [1, 1.5]) {
+      const label = `${legs} ${w}x${t}`;
+      const d = railTable(w, t, legs);
+      const lp = planOf(d, { ...rows2(0.25), width: 1 });
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const after = applyLooseTenons(d, lp);
+      expect(worldParts(after).flatMap((b) => mortisesOf(b).map((m) => m.long)).every((x) => x === 1), label).toBe(true);
+      expect(faultFree(after), label).toBe(true);
+      // ceilGrid(1 + 1/32) = 17/16, well inside a 7" or 8" rail's run.
+      offsetBy(after, 17 / 16, label);
     }
   });
 });
