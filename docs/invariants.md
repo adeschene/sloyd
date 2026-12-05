@@ -4311,7 +4311,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       SQUARE (a head-on one keeps today's path, fu 950); no Domino on either planned entry and, for clause (b), EVERY stored mortise hit
       SQUARE to the entry and none a Domino; the part where they meet not `unstaggered` (a Shape's users and a definition's copies are never
       staggered, fu 951); no re-used entry in the LATER joint (the earlier one's are not judged); the joint not already shifted, narrowed or
-      face-offset (`fixedShift`, fu 936) this settle. **Tier 1:** the Domino stagger's closed form (`staggerOf`) at the joint's own width, judged at
+      face-offset (`fixedShift`, fu 936; since fu 951 a face-offset SHOP-MADE joint too, so it takes no tier 1 on its unshared side,
+      as a Domino) this settle. **Tier 1:** the Domino stagger's closed form (`staggerOf`) at the joint's own width, judged at
       UNSHORTENED depths. Else, Auto width only: **tier 2** narrows the later joint alone, **tier 3** narrows both joints of the corner to ONE width
       (the earlier planned now, Auto width, the two Auto widths an EVEN number of grid steps apart); each candidate steps down by two grid
       steps (station centres kept, so starts stay on the grid) to a floor of 2T and keeps the first width at which the stagger is non-zero; the
@@ -4319,26 +4320,70 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       mortise, never narrowed). **Neither tier narrows a joint any of whose entries is on a part whose storage another world part shares**
       (`storageShared`, the storage half of `unstaggered`; final review C1): a narrowed mouth on a Shape user leaves its mate's, the union keeps
       both, they meet there and nothing pairs them (measured: joints master made skipped, a rail with 4 of 4 mortises unpaired); such a corner
-      has tier 1, then the skip. The winner's `width` and `shift` are set and the pass re-runs. The earlier and every stored mortise never move, and a stored mortise is never narrowed. No fit: the skip, in its own words,
+      has tier 1, then the skip (since fu 951 a Shape user's joint is narrowed instead by its LINKED SET, once, before step 7: below; tiers
+      2 and 3 still never narrow it). The winner's `width` and `shift` are set and the pass re-runs. The earlier and every stored mortise never move, and a stored mortise is never narrowed. No fit: the skip, in its own words,
       `looseNoRoomToStagger(other, part, why)` (`looseNoRoomPastStored(part, why)` for clause (b)), `why` the cause (copy review fu 948):
-      `'rows'` (narrowing tried), `'width'` (Width typed, nothing narrowed), `{ shared }` (a part sharing its storage, never narrowed).
+      `'rows'` (narrowing tried), `'width'` (Width typed, nothing narrowed), `{ shared }` (a part sharing its storage, never narrowed;
+      since fu 951 it fires only where a linked set's test failed, or on a definition's copy).
       Where the offset was not the obstacle (tier 1 meets a TILTED mortise, or finds nothing to clear at full depth: `staggerProbe`
       `'tilted'` or `0`) no tier is tried and the corner keeps today's path and words (defensive: 0 hits in a 792-case matrix, untested).
       A stored joint is NAMED as a planned one, the end part first (`storedJointName`, fu 948 (b); the Domino words too). Rows 1 and Auto joints keep today's shortening and
       skips (fu 949). Loose tenon again re-makes a staggered corner (rows kept, width Auto; it may come back at a different width). Fu 942 I2's
-      unlinked Rows-2 table now joins 8 of 8 (its pins changed by ruling). On linked or copied parts: nothing is ever NARROWED; tier 1 may
+      unlinked Rows-2 table now joins 8 of 8 (its pins changed by ruling). On linked or copied parts fu 947's tiers never NARROW; tier 1 may
       stagger a linked RAIL's joint (as the Domino stagger may a linked apron), so a linked table whose corners have room at full width (8"
-      rails) now joins 8 of 8 where master joined 4; with no such room it is master's plan (4 of 8, the skips in `looseNoRoomToStagger`'s
-      shared-part words); linked LEGS are never staggered.
+      rails) joins 8 of 8 where master joined 4; linked LEGS are never staggered. Fu 947 alone left the rest at 4 of 8 (the skips in
+      `looseNoRoomToStagger`'s shared-part words); since fu 951 a Shape user's typed-2 joints take the face rule and one width per linked
+      set instead (below), and a definition's copies are as fu 947 left them.
       **The FACE RULE on linked legs** (fu 936, spec `2026-12-02-sloyd-domino-linked-faces-design.md`): on a part in `opts.offsetFaces`
       (Add apron's Shape-user legs, which it plans standing alone; NOTHING else passes it), a planned Domino entering a `thickness` face
-      is offset along its run by `ceilGrid(W + TOUCH)` whenever that fits the usable run, toward the tie's side (up a leg), as a FIXED per-joint shift set before
+      is offset along its run by `ceilGrid(W + TOUCH)` whenever that fits the usable run, toward the tie's side (up a leg; a fu 951
+      shop-made joint goes DOWN, below), as a FIXED per-joint shift set before
       step 7 and never cleared by a skip; Dominos entering its `width` (or `length`) faces stay centred. Two adjacent sides of an upright
       leg are one of each, so every corner pairs a centred Domino with an offset one, and every Shape face is consistent: any add order
       gives the same mortises (pinned: all 24 orders, turn-0 and quarter-turned linked legs). Off the usable run it stays CENTRED
       (final review I1: never worse than before the rule; step 7 refuses only what really meets). A face-offset joint is never also staggered; one that still meets on the shared leg reads `dominoLinkedMeet`
       (the `linked` test precedes the "already shifted" one in `dominoSkip`). Every Shape user Loose tenon the joints plans takes the
       face rule too (fu 938, below).
+      **And a TYPED-2 SHOP-MADE joint on a Shape user, with ONE width per linked set** (fu 951, spec
+      `2026-12-05-sloyd-linked-corner-stagger-design.md` and its *Amendments during execution*; no schema; the user's pick, approach 1,
+      and ruling "always offset"). `faceRuled` widens to a SHOP-MADE entry of a joint with Rows TYPED 2 entering a `thickness` face of a
+      Shape user (never on `offsetFaces` alone: Add apron's rows are Auto). **Direction:** `faceDir` is the ONE home; a shop-made
+      face-ruled entry on a run with a vertical component goes DOWN the world (fix round 5, the controller's ruling: up, the sides
+      joined first sat where a narrower front rail's centred mortise goes, 320 two-action layouts fewer than master; down, none), the
+      magnitude unchanged, `ceilGrid(Wj + TOUCH)`, `Wj` the joint's width after the set step (`fixedWidth`, else its layout's `W`); a run
+      with no vertical component keeps `run.prefer`'s rule; a Domino keeps fu 936's. Kept through every skip, as fu 936's; off the usable
+      run it stays centred (I1). **The set** (`linkedSets`, `setWidth`, before the face rule; closed form, NEVER a search over
+      `mortiseFaults`, step 8 and the assertion confirm): a SET is a connected component of the live joints that are typed 2,
+      shop-made and Auto width with an entry on a Shape user, two joined when they have entries on users of one Shape; a joint with an
+      entry on a definition's copy (`definitionShared`) joins none (definition copies are a non-goal: they plan exactly master's plan),
+      and neither does a `keepsSpare` joint (below). Sets are decided in order of their first joint. Each takes ONE NOMINAL width `W'`,
+      stepping down from its smallest Auto `W` by one grid step; each member takes `at(j, W')`, the largest width at most both its own
+      `W` and `W'` an EVEN number of grid steps below its own `W` (starts stay on the grid), so members whose `W`s differ by an odd number
+      of steps narrow ONE step apart (twins on a Shape come from one layout, so they share `W`, parity and width); the search ends when a
+      member would fall under `2T`. The first nominal is the unnarrowed width, so nothing narrows where nothing needs to. A nominal
+      passes when, with the sets decided before at theirs, the members of sets NOT yet decided at their own `at(j, W')` (coupling: fu
+      947's tier 3, both joints of a corner at one width), every face-ruled member shifted by `faceDir · ceilGrid(at + TOUCH)` and every
+      entry at `h0` (FULL depth): (i) each shift lies in the member's usable run (`boundsOf` at its width); (ii) on each Shape target
+      (read on its representative through `mOn`: `staggerProbe` and `runOn` look entries up by `targetOf`, so a non-Shape target is
+      byte for byte as before) each shifted member's entries clear by `TOUCH` every SQUARE blocker that is the set's UNSHIFTED entry or
+      a STORED mortise (an earlier action's), and a TILTED stored mortise overlapping across fails the test whatever its axis
+      (defensive: no probed layout needs it under the down offset; unpinned); head-on blockers are not judged (a planned pair takes fu
+      907's even split, a stored one fu 922's shortening); (iii) at each square corner where a member's entry meets another planned
+      shop-made entry inside a part that is NOT shared (linked rails on unlinked legs), fu 947's tier 1 finds a non-zero stagger for the
+      corner's LATER joint at `W'`, its gates held (typed 2, not `unstaggered`, not shifted, NO entry on a definition's copy), and that
+      stagger keeps the later joint's entries on every Shape target clear by `TOUCH` of every other joint's entries there. Every trial
+      is undone exactly. A member narrower than its `W` is recorded in `fixedWidth` (joint → width), set once, never cleared by
+      `skipTaken`, read wherever `width` is (the reset at the top of `corners()`, `boundsOf`, the face rule); fu 947's tiers 2 and 3 never
+      narrow it further, and its corners in unshared parts still take tier 1. **A set no width passes stays CENTRED** (`centred`; fix
+      round 2, extending I1: offsetting it skipped more than master); the face rule leaves its members. **fu 940's spares win:** a
+      shop-made joint whose CENTRED, full-width entries already match the spare mortises on every side that has them (`keepsSpare`,
+      through `sparePicks`, the ONE match, which the match loop calls too) joins no set and is not offset: planned as before fu 951.
+      Measured against master (six scans, one and two actions, Again, mixed widths, partial links): never fewer joints, 0 faults, 0
+      strays, 0 off-grid, except ONE accepted order gap, pinned as `KNOWN GAP (fu 951 order-dependence follow-up): …` (sides first, then
+      a 9" front with a narrow back: 4 + 0 against master's 4 + 2; the same layouts in one action 6 against 2; fu 953). At equal joint
+      counts some mixed-width linked tables get narrower tenons than master, because (ii) judges at full depth (fu 954). Loose tenon
+      AGAIN plans its own subset's set, so a re-planned joint of a narrowed set may come back at another width; fu 941 then keeps it and
+      names it (pinned both ways). Definition copies at a typed-2 corner: fu 952.
       **LINKED parts: the UNION** (fu 938, spec `2026-12-02-sloyd-loose-linked-legs-design.md`): steps 7–9 group planned entries by
       STORAGE TARGET. Every world user of one Shape is ONE target, judged on ONE representative (the Shape's first world user): every
       geometric field of a linked part is shared (inv 45), so what holds there holds on every user. Each entry's mortise is carried into

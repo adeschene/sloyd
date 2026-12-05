@@ -8763,3 +8763,38 @@ and condensing one linked-legs sentence of inv 71 (its full text unchanged). Mer
 deploys' suites had one failure, the curvesPerf timing guard, 34/34 alone. Suite at the close: 549 files, 17202 tests, 2 todo.
 Owed to the user: fu 947 rows 4–5 by eye (the dev projects `Shop corner stagger 8in/4in (fu 947)`), with the rest of the owed index.
 Ask first next: 949 (Rows 1 and Auto), 950 (head-on), 951 (linked legs).
+
+## 2026-12-05, later (linked parts at a typed-2 shop-made corner, fu 951; BUILT on `linked-corner-stagger`, not merged, no schema change)
+
+The user picked fu 951 (a linked framed table with Rows typed 2 and shop-made loose tenons joined 4 of 8 where the same table
+unlinked joined 8) and approach 1: fu 936's face rule for shop-made typed-2 joints on Shape users, and one narrowed width per linked
+set where the offset does not fit. A reverted spike (`docs/superpowers/plans/951-spike/`) first measured the cause at 9"–12" rails
+(Auto's two tenons per row fill the run, so the unlinked plan joins only by narrowing, which a shared part refused) and then searched
+widths over plan outcomes: every linked arrangement 8 of 8, fault-free, no stray mortise, at the unlinked plan's widths. The product
+rule is closed form; the spike was a measurement only. At the builder check the user ruled "always offset": the thickness-face joints
+move whether or not anything meets them, so every link-mate agrees whatever the order of actions.
+
+Five tasks, subagent-driven. Task 1 snapshotted master's linked Rows-Auto, Rows-1, Domino and definition plans (the definition-copies
+table turned out to be master's refusal). Task 2 added a gate, Q6, against a tier-1 shift into a definition's copy. Task 3 widened
+the face rule (linked 8" × 1-1/2" rails: 4 → 8). Task 4 built the set width, and took five fix rounds, each found by a reviewer's
+layout scans against master: (1) a 2-5/16" front with 7"–8" sides put the side joints into the front mortises, because the two Auto
+widths sat an odd number of grid steps apart and no single width kept every start on the grid: one nominal width, each member on its
+own parity; (2) a front and back of different widths gave a set no width passes, and offsetting it anyway skipped more than master
+(2 against 6): such a set stays centred, fu 936 I1's fallback extended; (3) a second action was judged against planned entries only
+and offset into the first action's stored mortises (2 + 0 against 2 + 4; Again 0 against 4): stored square mortises block, and a
+joint whose centred entries already match fu 940's spares (`keepsSpare`) is planned as before; (4) a tilted stored mortise slipped
+past the square filter, now fails the set; and the sides joined FIRST were offset UP into a narrower front rail's place, 320 layouts
+fewer than master, with no lever inside the spec; (5) the controller ruled the shop-made offset DOWN a vertical run (`faceDir`; the
+user's ruling was "always offset", the direction was the spec's detail), and every scan went to 0 fewer than master. Task 4 also
+carried an accepted deviation (sets not yet decided are coupled at their own width, and test (iii) checks the Shape-mate clearance).
+
+Task 5 reversed Q6. Pinning a cross-boundary layout (side rails one definition placed twice, 8") showed the gate cost joints (4
+against master's 8): master either kept a definition's copies consistent or refused the whole action, so the "latent gap" premise was
+false. The controller removed the gate; definition copies plan exactly master's plan (84 layouts equal). The same task found the
+known gap: the sides joined first, then a 9" front with a narrow back, joins 4 + 0 against master's 4 + 2 on 10 layouts (6 against 2 in
+one action), the mirror of round 4's case. Any fixed direction loses some order (up lost 320, down loses 10); it is pinned as a KNOWN
+GAP and recorded as fu 953. Recorded too: definition copies (952), tenons narrower than master at equal counts because test (ii)
+judges at full depth (954), the centred fallback kept although dropping it joins more (955), odd-sixteenth widths off the grid on
+master too (956). Docs: inv 71 gains the fu 951 clause; the spec gains *Amendments during execution*. The browser check is written,
+not run; the merge, the browser check and the deploy each wait for the user's yes.
+

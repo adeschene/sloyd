@@ -62,7 +62,8 @@ same table unlinked gets them. Each tenon matches its mortises on every link-mat
 - **Anti-goals:**
   - a stray mortise on any Shape;
   - a width or shift found by searching over `mortiseFaults` (inv 71: the numbers are closed form; step 8 only confirms);
-  - a joint shifted into a definition's storage (Q6 below).
+  - ~~a joint shifted into a definition's storage (Q6 below).~~ *Withdrawn during execution (Amendments, item 1): master never
+    shifted into a definition's copy inconsistently; the gate only cost joints.*
 
 ## Approaches
 
@@ -84,7 +85,8 @@ a Shape user (`shared`) entering a `thickness` face. It now also offsets a SHOP-
 only.
 - *Claude's call:* not on `offsetFaces` parts. Those come from Add apron, whose rows are Auto, so the case cannot arise; it is left
   unwidened on purpose.
-- The shift is `run.prefer * ceilGrid(Wj + TOUCH)`, where `Wj` is the joint's width after B (its `long0`, or the set's `W'`). It goes
+- The shift is `run.prefer * ceilGrid(Wj + TOUCH)` (*amended: DOWN a vertical run for shop-made joints, `faceDir`; Amendments,
+  item 4*), where `Wj` is the joint's width after B (its `long0`, or the set's `W'`). It goes
   into `fixedShift` and is kept through every skip, as fu 936's.
 - Off the usable run (`boundsOf`, which widens for a narrowed joint) the joint stays centred, as fu 936 final review I1. Step 7 and step 8
   then refuse only what really meets, in today's words.
@@ -96,7 +98,8 @@ only.
   - the set's smallest Auto `W`, then that less `2k / r.per` for k = 1, 2, …, down to `2T`;
   - for a joint whose own `W` differs from the smallest by an ODD number of grid steps, only `W'` values an even number of steps below
     its own `W`, so its mouth's start stays on the grid about its centre (fu 947 fix round 1). If no `W'` suits every member, the set is
-    not narrowed (today's path).
+    not narrowed (today's path). *Amended (Amendments, items 2 and 3): one NOMINAL `W'`, each member on its own parity; a set no
+    width passes stays CENTRED.*
 - **The test.** `W'` must pass a CLOSED-FORM test (the builder writes it from `staggerProbe`'s interval arithmetic; never `mortiseFaults`):
   - (i) every member the face rule offsets keeps its offset stations inside the run (`boundsOf` at `W'`);
   - (ii) on every Shape target, every offset station clears every centred SQUARE station of the set by `TOUCH`. Head-on (opposite-face)
@@ -112,8 +115,14 @@ only.
 
 **C. Gates.**
 - `unstaggered(b)` stays as it is: a Shape user's corner is handled by the face rule, never by fu 947's tier 1.
-- **Q6:** fu 947's tier 1 now ALSO refuses when ANY entry of the later joint (either side) is on a part shared WITHOUT a Shape (a
-  definition's copy), because a shift moves both sides of a joint (`x = x0 + shift·dir`). This closes a latent gap in fu 947.
+- ~~**Q6:** fu 947's tier 1 now ALSO refuses when ANY entry of the later joint (either side) is on a part shared WITHOUT a Shape (a
+  definition's copy), because a shift moves both sides of a joint (`x = x0 + shift·dir`). This closes a latent gap in fu 947.~~
+  **WITHDRAWN during execution** (Task 5, the controller's ruling; Amendments, item 1). Measured: the gap was not latent. On master a
+  tier-1 shift into a definition's copies is either CONSISTENT (every copy takes the same mortises: side rails one definition placed
+  twice, 8" rails, 8 joints, fault-free, no stray) or the whole action REFUSES (a turned copy: `… are linked, but their joints would give
+  them different mortises — unlink them first.`). The gate only cost joints (that 8" table: 4 against master's 8). Definition copies
+  now plan exactly master's plan (84 layouts measured equal, skip words included). Test (iii) still refuses a later joint on a
+  definition copy (a set judged against one stays centred); that and the turned copy's refusal go to fu 952.
 - The skip's `{ shared }` cause (fu 948 (a)) is unchanged in words. It now fires only where B's test failed, or on a definition copy.
 - **Recording C1's case:** linked rails are now narrowed, as ONE set, and step 8 confirms. A Shape whose two users' tier-1 shifts differed
   would carry two mortises: overlapping ones fault in step 8 (the later joint is skipped, as today), and non-overlapping ones are a spare
@@ -153,15 +162,17 @@ Unit (a new `looseTenons.linkedCornerStagger.test.ts`):
   - "4" rails, only Rail 0+1 linked": pin what the new rule gives;
   - any `looseTenons.linked.test.ts` / fu 942 I2 Rows-2 shop-made test whose offsets change under the face rule (see the user's question
     below). Each named in the plan before it is touched.
-- **Definition copies:** a table whose legs are a definition's copies plans exactly master's plan. Q6: a joint whose far side is a
-  definition copy is never tier-1 shifted (build the case; it must fail on master or in the mutation).
+- **Definition copies:** a table whose legs are a definition's copies plans exactly master's plan. ~~Q6: a joint whose far side is a
+  definition copy is never tier-1 shifted (build the case; it must fail on master or in the mutation).~~ *Amended:* Q6 withdrawn; the
+  cross-boundary cases (side rails one definition placed twice, 8" and 4" rails) pin master's plan, and re-adding the gate turns them
+  RED.
 - **Again:** the two cases above.
 - **Mutations:**
   - drop the face-rule widening (linked legs → 4 of 8);
   - drop B (3", 4" and 9" linked → 4 of 8);
   - narrow each joint separately instead of one per set (find the stray or fault it makes; if none can be found, say so and drop it);
   - drop the even-step rule (a start off the grid);
-  - drop Q6's gate (the definition case);
+  - ~~drop Q6's gate (the definition case);~~ *amended:* RE-ADD Q6's gate (both cross-boundary pins go RED);
   - make test (ii) count head-on stations (the widths drop below the spike's).
 
 **Browser** (dev, the user's Chrome): duplicate `Linked loose table (unturned)`, rails 4" wide, Rows 2. Loose tenon the joints → 8
@@ -169,7 +180,8 @@ joints. X-ray two corner legs (the thickness-face tenons sit off-centre and narr
 full width. By eye owed to the user.
 
 **Docs:** inv 71's fu 936 clause gains "and typed-2 shop-made joints on Shape users, one narrowed width per linked set" (full in
-`docs/invariants.md`, condensed in CLAUDE.md); fu 951 closes; a new follow-up for definition copies.
+`docs/invariants.md`, condensed in CLAUDE.md); fu 951 closes; a new follow-up for definition copies. *Amended:* fu 951 is marked
+BUILT (not merged, not deployed); new follow-ups 952–956 (Amendments).
 
 ## The user's ruling (from the builder check)
 
@@ -179,7 +191,57 @@ action still fit past the front rails). Accepted cost: a linked Rows-2 table tha
 off-centre; the tests that pin such plans are re-baselined, each named in the plan. The alternative (only when a joint would be skipped)
 was declined: it leaves the later-action case skipping.
 
+*Note (execution, not a change to the ruling):* the offset is still always applied, but for SHOP-MADE joints it now goes DOWN a
+vertical run (`faceDir`; Amendments, item 4). The direction was this spec's detail (`run.prefer`), not the user's ruling.
+
 ## Left to the builder
 
 The closed form of B's test (from `staggerProbe`'s intervals); where the set computation lives; the D fix's shape; the pinned shifts;
 helper names.
+
+## Amendments during execution (2026-12-05; the controller's rulings, recorded in the SDD ledger)
+
+The code on branch `linked-corner-stagger` (`1d418a6c..623646df`) is the reference; these amend A–D above. Each: what, why, cost.
+
+1. **Q6 withdrawn** (Task 5). *Why:* its premise ("unreachable on master", a latent gap) was measured false: master stays consistent
+   across a definition's copies or refuses the whole action; the gate made a definition-copies table join 4 where master joins 8. The
+   spec's own test line ("plans exactly master's plan") and the never-fewer goal outrank it. *Cost:* the turned-copy case is master's
+   whole-action refusal again (the gate's HEAD gave 4); test (iii) still refuses a later joint on a definition copy, which leaves 6"
+   mixed layouts at 4 where 8 is possible. Both go to fu 952.
+2. **One NOMINAL width per set, each member on its own parity** (Task 4, fix round 1). The nominal `W'` steps down by ONE grid step;
+   each member takes `at(j, W')`, the largest width at most its own `W` and `W'` an even number of steps below its own `W`, so members
+   whose `W`s differ by an odd number of steps narrow one step apart and every start stays on the grid. *Why:* "if no `W'` suits every
+   member, not narrowed" let the face rule offset the side joints into a 2-5/16" front rail's mortises (8 → 4 against master).
+   *Cost:* two tenon sizes in one set (the cut list shows both).
+3. **A set no width passes stays CENTRED** (Task 4, fix round 2; extends fu 936 final review I1). *Why:* offsetting a failed set
+   skipped more (front 2-5/16", back 5", sides 7": 2 against master's 6). *Cost:* that set loses order-independence; dropping the
+   fallback would join MORE on 808 one-action four-rail layouts and 128 mixed ones, but rounds 2 and 4 rely on it, so it is kept (fu 955).
+4. **The offset goes DOWN for shop-made joints** (Task 4, fix rounds 4–5): `faceDir`, the ONE home of the direction. A typed-2
+   SHOP-MADE face-ruled entry on a run with a vertical component goes DOWN the world; magnitude unchanged, `ceilGrid(W + TOUCH)`. A run
+   with no vertical component keeps `run.prefer`; Dominos keep fu 936's (up). *Why:* up, the sides joined FIRST sat where a narrower
+   front rail's centred mortise goes (aprons flush at the leg tops put narrow rails' mortises high): 320 two-action layouts fewer than
+   master; down, 0 on every scan. *Cost:* Dominos and shop-made joints offset opposite ways; any fixed direction loses some order: down
+   loses 10 layouts (sides first, then a 9" front with a narrow back), pinned as a KNOWN GAP (fu 953).
+5. **Test (ii) counts STORED mortises** (Task 4, fix rounds 3–4): square ones as blockers like the set's centred entries, and a TILTED
+   one (`tiltAlong` or `tiltAcross`) wherever it overlaps across, whatever its axis (the set then stays centred). *Why:* a later action
+   was judged against planned entries only and offset into the earlier action's mortises (front and back first, then the sides: 2 + 0
+   against master's 2 + 4; Again 0 against 4). *Cost:* the tilt clause is defensive under the down offset (no probed layout needs it;
+   dropping it joins more on 156), kept as consistent with fu 947 and unpinned.
+6. **fu 940's spares win** (`keepsSpare`, Task 4 fix round 3; the match factored as `sparePicks`). A shop-made joint whose CENTRED,
+   full-width entries already match the spare mortises on every side that has them joins no set and is not offset: planned as before
+   fu 951. *Why:* quarter-turned legs, front and back first: master re-used the union's spares, the narrowed and offset set matched none
+   (2 + 0 against 2 + 2). *Cost:* such a joint stays centred, losing order-independence on that face.
+7. **Coupling and the Shape-mate clearance** (Task 4, accepted deviation). A set's trial puts the members of sets NOT YET decided at
+   their own `at(j, W')` (fu 947's tier 3, both joints of a corner at one width), and test (iii) also requires the later joint's
+   stagger to keep its entries on every Shape target clear of every other joint's entries there. *Why:* without them linked rails on
+   unlinked legs (two sets meeting only in the legs) skipped at 3" and 5"/11". *Cost:* order-dependent skips on exotic layouts.
+8. **Test (ii) judges at FULL depth** (`h0`), never step 7's shortened depths. *Cost:* at equal joint counts some layouts end with
+   narrower tenons than master (426 mixed, 154 partial-link, 224 front≠back; e.g. 2-5/16"|5"|7" sides at 1-3/4" against master's 2").
+   Judging at shortened depths is fu 907 territory and risks the matrix; fu 954.
+9. **A face-offset joint takes no tier 1 on its unshared side** (Task 3 review): its `fixedShift` stops fu 947's tier 1 there, as a
+   Domino's does.
+
+Not changed: "always offset" (the user's ruling) and the matrix goal (8 of 8, fault-free, no stray, at the spike's widths). Measured
+at the end (six scans against master: four-rail one action, front/back first, sides first, Again, mixed widths, partial links): 0
+fewer except the fu 953 gap, 0 faults, 0 strays, 0 off-grid. Odd-sixteenth rail widths (2-15/16") start off the grid on master too
+(fu 956, record-only).

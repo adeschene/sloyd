@@ -702,6 +702,7 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     }
     // Front 2-5/16" (its set at 1-13/16"), back 7" (2"): the spares are those widths, at those rails' heights. 4" side rails do not
     // match them: every side joint is skipped in fu 940's words and none claims a spare (master the same, 2 + 0).
+    // (This half is guarded only by an over-permissive match mutation, M6: a spare match that ignores the box.)
     for (const side of [4, 5]) {
       const { p1, p2, after } = twoActions(mixedTable(2.3125, side, 1.5, 'quarter', 7), fb, null, `2.3125|7|${side}`);
       expect([side, p1.joints, p2.joints]).toEqual([side, 2, 0]);

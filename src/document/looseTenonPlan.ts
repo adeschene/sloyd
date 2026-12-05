@@ -1006,7 +1006,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
               const later = Math.max(j, o.joint);
               // A later joint on a definition's copy fails the set (CONSERVATIVE: it stays centred). Tier 1 itself may shift one since
               // fu 951 C; measured on 84 layouts, dropping this clause too joins MORE on some (6" rails, a definition and a Shape on one table)
-              // and never fewer, but that is a change past master's plan, left for a ruling.
+              // and never fewer, but that is a change past master's plan: deferred to fu 952 (definition copies at a typed-2 corner).
               if (!typed2.has(later) || unstaggered(b) || shifts.has(later)
                 || entries.some((e) => e.joint === later && definitionShared(byId.get(e.s.b.id)!))) return false;
               const s = staggerProbe(later, b);
