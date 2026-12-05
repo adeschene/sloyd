@@ -598,7 +598,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * not yet narrowed, the two widths an even number of grid steps apart), each the largest width at which tier 1's stagger is non-zero, by the larger SMALLER tenon width, a tie to (2);
    * the winner's `width` and `shift` are set and the pass re-runs. Else the skip, flagged `shopNoRoom` (`looseNoRoomToStagger`).
    */
-  const shopStagger = (later: number, earlier: number, b: Board, other?: string, part?: string): Corner => {
+  const shopStagger = (later: number, earlier: number, b: Board, other?: string, part?: string): Exclude<Corner, null> => {
     const today: Corner = { later, earlier };
     if (!typed2.has(later)) return today;
     if (entries.some((e) => (e.joint === later || e.joint === earlier) && e.domino !== undefined)) return today;
@@ -721,9 +721,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           // Fu 947 clause (b): a shop-made entry that cannot shorten past the stored mortises it meets, EVERY one SQUARE to it (a
           // head-on one keeps today's path: step 8's fault), is staggered past them where `shopStagger`'s gates hold (tiers 1 and 2;
           // a stored mortise never moves or narrows); its plain `{ later, earlier }` (a gate failed) leaves today's path too.
-          if (hit.some((m) => Math.abs(dot(fe.axis, mortiseFrame(b, m).axis)) >= 1e-9)) continue;
+          // A stored DOMINO among them keeps today's path too (fix round 1: the stagger is for two SHOP-MADE entries; a corner with
+          // any Domino keeps its current branches).
+          if (hit.some((m) => m.domino !== undefined || Math.abs(dot(fe.axis, mortiseFrame(b, m).axis)) >= 1e-9)) continue;
           const st = shopStagger(e.joint, -1, b, storedJointName(byId.get(e.s.b.id)!, hit[0]), e.s.b.name);
-          if (st !== 'restart' && st !== null && st.part === undefined) continue;
+          if (st !== 'restart' && st.part === undefined) continue;
           return st;
         }
         e.h = h;

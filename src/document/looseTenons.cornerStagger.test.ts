@@ -387,8 +387,6 @@ describe('clause (b): a planned typed-2 shop-made joint staggered past a STORED 
     const lp = side(d);
     expect(lp.joints).toBe(0);
     // The stored joint is named as `storedJointName` names it for Dominos (the recogniser's order: the leg is earlier in the flat
-    // tree than the rails inserted after it), not as the planned joint's `Rail 0 – Front left`.
-    // The stored joint is named as `storedJointName` names it for Dominos (the recogniser's order: the leg is earlier in the flat
     // tree than the rails inserted after it), not as a planned joint's `Rail 0 – Front left`.
     expect(lp.skipped).toEqual([{ a: 'Rail 2', b: 'Front left', reason: looseNoRoomToStagger('Front left – Rail 0', 'Front left') }]);
     // Rail 0's halves removed: the leg's mortises are no recognised pair.
@@ -405,6 +403,20 @@ describe('clause (b): a planned typed-2 shop-made joint staggered past a STORED 
       const d = storedFront(8, 1.5);
       const lp = planOf(d, [idOf(d, 'Rail 2'), idOf(d, 'Front left')], { ...rows2(0.25), rows });
       expect([rows, lp.joints, lp.skipped]).toEqual([rows, 0, [{ a: 'Rail 2', b: 'Front left', reason: 'its mortise in Front left\'s thickness min face would meet another mortise, slot, hole or tenon in Front left' }]]);
+    }
+  });
+
+  it('a stored DOMINO mortise keeps today\'s path: Rail 2 typed Rows 2 against Rail 0 – Front left\'s stored Dominos skips as on master', () => {
+    // Fix round 1: the stagger is for two SHOP-MADE entries; a stored Domino it cannot shorten past leaves step 8's fault skip (the
+    // reason captured with the guard dropped and the clause-(b) call dropped, i.e. master's path).
+    for (const size of ['5x30', '8x40'] as const) {
+      const d0 = railTable(8, 1.5);
+      const a = planOf(d0, [idOf(d0, 'Rail 0'), idOf(d0, 'Front left')], { ...FIELDS, domino: size, rows: 2 });
+      expect([size, a.joints, a.skipped]).toEqual([size, 1, []]);
+      const d = applyLooseTenons(d0, a);
+      expect(legMortises(d).every((m) => m.domino === size)).toBe(true);
+      const lp = side(d);
+      expect([size, lp.joints, lp.skipped]).toEqual([size, 0, [{ a: 'Rail 2', b: 'Front left', reason: 'its mortise in Front left\'s thickness min face would meet another mortise, slot, hole or tenon in Front left' }]]);
     }
   });
 
