@@ -35,7 +35,7 @@ at an earlier fix round).
 961 traced: every set whose typed-2 gate the variant opens then fails (iii)'s Shape-mate clearance (`mate-hit`), so the set
 fails as before.
 
-## Branch tip (`linked-set-width`, `40a588a0`'s code, 2026-12-06)
+## Branch tip (`linked-set-width` archived at `d107ccf6`, 2026-12-06; no source changed after it through the merge `ba550313`)
 
 Every one of the 15 runs (51,744 layouts, probes with the per-rail `rc` field) is BYTE-IDENTICAL to the spike's `t-combo` (954
 found + 955). Against production with `rc`: 0 `same j, DIFFERENT RAILS` anywhere, so every widened layout joins the same joints on

@@ -84,3 +84,18 @@ Mixed-rows Again (the 21 rows item 2 changes): mortise geometry dumped, producti
 ## Left to the builder
 
 Exact JSDoc wording; whether the fallback map is built lazily; where the new pins sit in `looseTenons.linkedCornerStagger.test.ts`.
+
+## Amendments during execution (2026-12-06)
+
+- **The user's rulings:** the rule A call approved ("the rule A call is fine, go ahead"); fu 955 kept with its narrower-but-more
+  trade ("keep 955").
+- **Tests as built:** the fu 955 pin covers four layouts (front|side 2-5/16"|3", 3"|4", 4"|5", 5"|6"; 7 joints each, one skip
+  `Rail 3 – Back right`). The 954 example is pinned by rewriting fu 951's two existing width pins (sides 1-3/4" → 2"), not by a new
+  test. Mutations: `Math.min` → those two red; `return null` → the 955 pin red; fallback on any failure → six red, including rounds
+  2/4's `stays centred (master's 4)`.
+- **Claude's calls:** no fixture isolates a set failing test (i) alone (the any-failure mutation covers (i) and (ii) together; a
+  regression to (i) alone is caught only by the scans; fu 964 (b)). fu 961's sentence went into `setWidth`'s JSDoc in the fu 955
+  commit (the same block).
+- **Verification:** the scans were re-run with a per-rail joint count (`rc`): 0 rail swaps against production. Branch tip
+  byte-identical to the spike. Final review: no Critical or Important; three minors recorded as fu 964. Merged and deployed
+  `ba550313` (`index-BWanZSPt.js`) on the user's "merge and deploy".
