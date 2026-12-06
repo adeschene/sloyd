@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `bf82e732` (master, merge of `corner-skip-readmit`, fu 953; 952 kept), bundle `index-Tma0n203.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-06; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `cc8f1208`, `index-DU6wH24Z.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 949, 950, 954, 955, 958. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956.
+- **NEXT:** branch `turned-copy-agree` (fu 958; 952 closed with it) BUILT, not merged. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 949, 950, 954, 955, 959. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17254 tests (2 todo) across 550 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17260 tests (2 todo) across 551 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

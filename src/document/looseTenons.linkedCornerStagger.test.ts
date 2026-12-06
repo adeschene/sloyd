@@ -182,27 +182,28 @@ describe('Q6 (fu 951 C): definition copies plan at least master\'s plan', () => 
     expect(second(d)).toEqual(r3.position);
     return d;
   }
-  // Fu 952 (measured and KEPT, 2026-12-06): test (iii)'s definition clause in `setWidth` stays. Dropping it plans MORE on a TRANSLATED
-  // copy (front and back one Shape, the side rails one definition, 6" rails: 4 -> 8) but REFUSES the whole action on a TURNED copy
-  // (turn 180: master and HEAD plan 4; without the clause the set passes, tier 1 shifts the later joint into the definition, and the
-  // copies' mortises disagree). 16 layouts each way on unlinked legs, 4"-8" rails (the fu 952 scan). Pinned here: the turned copy
-  // keeps its 4.
-  it('fu 952: a TURNED definition copy at a typed-2 corner keeps master\'s 4 (test (iii)\'s definition clause stays)', () => {
+  // Fu 952 (CLOSED with fu 958, 2026-12-06): test (iii)'s definition clause in `setWidth` is DROPPED. It was kept because, without it,
+  // a TURNED copy refused the whole action ("copies' mortises disagree"); that was step 9's order bug (fu 958: the same mortises,
+  // listed end-reversed). With it fixed the turned 6" copy joins all 8 (master and the clause: 4), fault-free, no stray.
+  it('fu 952: a TURNED definition copy at a typed-2 corner joins all 8 (test (iii)\'s definition clause dropped)', () => {
     for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `6x${t} T ${T}`;
       const d0 = sideRailDefinition(6, t, 180);
       const d = linkByRole(d0, new Map(d0.boards.filter((b) => b.name === 'Rail 0' || b.name === 'Rail 1').map((b) => [b.id, 'fb'])));
       const lp = planOf(d, rows2(T));
       if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
-      expect([label, lp.joints]).toEqual([label, 4]);
+      expect([label, lp.joints, lp.skipped]).toEqual([label, 8, []]);
       const after = applyLooseTenons(d, lp);
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(8);
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
     }
   });
   // Measured on master (1d418a6c, the scratch master tree, 2026-12-05) and on HEAD: equal. With the gate (9610863e..ab491f67) the
   // translate was 4 (the side joints skipped "would meet the Rail 0 – … joint's mortise") and the turned copy 4.
-  it('cross-boundary: side rails one definition placed twice, 8" rails: the translate plans master\'s 8; the turned copy master\'s refusal', () => {
+  // Fu 958 (ruling, 2026-12-06): the turned copy's refusal was the order bug (its copies planned the same mortises, listed end-reversed);
+  // it now plans all 8 too, fault-free, no stray: a gain past master.
+  it('cross-boundary: side rails one definition placed twice, 8" rails: the translate plans master\'s 8; the turned copy 8 too (fu 958)', () => {
     for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `8x${t} T ${T}`;
       const d = sideRailDefinition(8, t, 0);
@@ -213,8 +214,14 @@ describe('Q6 (fu 951 C): definition copies plan at least master\'s plan', () => 
       expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(8);
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
-      expect(planOf(sideRailDefinition(8, t, 180), rows2(T)), label)
-        .toBe('Rail 2 › Side rail, Rail 3 › Side rail are linked, but their joints would give them different mortises — unlink them first.');
+      const turned = sideRailDefinition(8, t, 180);
+      const tp = planOf(turned, rows2(T));
+      if (typeof tp === 'string') throw new Error(`${label} turned: ${tp}`);
+      expect([label, tp.joints, tp.skipped]).toEqual([label, 8, []]);
+      const tafter = applyLooseTenons(turned, tp);
+      expect(looseTenonJoints(flatDocument(tafter)), label).toHaveLength(8);
+      expect(faultFree(tafter), label).toBe(true);
+      expect(strays(tafter), label).toBe(0);
     }
   });
   it('cross-boundary, 4" rails: master\'s 4, the side joints skipped in master\'s words (they share their mortises)', () => {

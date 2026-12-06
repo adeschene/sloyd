@@ -1094,12 +1094,10 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
             for (const o of here) {
               if (o.joint === j || o.domino !== undefined || !square(b, m, o) || !clash(b, m, o)) continue;
               const later = Math.max(j, o.joint);
-              // A later joint on a definition's copy fails the set (CONSERVATIVE: it stays centred). Tier 1 itself may shift one since
-              // fu 951 C. Fu 952 measured dropping this clause (2026-12-06): MORE on a translated copy (6" rails, front and back one
-              // Shape, the sides one definition: 4 -> 8) but the WHOLE action refused on a TURNED copy (turn 180: master's 4 -> 0, the
-              // copies' mortises disagree). It STAYS (pinned: `fu 952: a TURNED definition copy … keeps master's 4`).
-              if (!typed2.has(later) || unstaggered(b) || shifts.has(later)
-                || entries.some((e) => e.joint === later && definitionShared(byId.get(e.s.b.id)!))) return false;
+              // Fu 952 (closed with fu 958, 2026-12-06): a later joint on a definition's copy no longer fails the set. The clause was
+              // kept while a TURNED copy's mortises "disagreed"; that was step 9's order bug (fu 958), and with it fixed dropping the
+              // clause plans MORE (the turned 6" copy 4 -> 8, 80 `defs` layouts) and never fewer, fault-free, no stray.
+              if (!typed2.has(later) || unstaggered(b) || shifts.has(later)) return false;
               const s = staggerProbe(later, b);
               if (typeof s !== 'number' || Math.abs(s) <= 1e-9) return false;
               // The stagger moves the later joint's entries on its OTHER parts too: on a Shape target they must still clear every

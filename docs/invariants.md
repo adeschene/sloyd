@@ -4423,9 +4423,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       its set. The mean, not each station: a typed-Count plan followed by Again on Auto read as offset per station. Measured by the
       Auto-then-Again scan (5,184 layouts per flow): 3,040 (Auto flow) and 4,032 (reverse flow) left as stored by Again (Auto flow: the same set as master), 0 fewer joints than master,
       0 faults, 0 strays; 17 quarter-turned-leg reverse-flow layouts keep the stored table, as master does, where fu 951 had joined
-      more. Pinned in `looseTenons.linkedCornerStagger.test.ts`. Definition copies at a typed-2 corner: fu 952, MEASURED AND KEPT (2026-12-06):
-      test (iii)'s definition clause STAYS: dropping it plans more on a translated copy (6" rails: 4 → 8) but refuses the whole action
-      on a TURNED copy (master's 4 → 0); pinned `fu 952: a TURNED definition copy at a typed-2 corner keeps master's 4`.
+      more. Pinned in `looseTenons.linkedCornerStagger.test.ts`. Definition copies at a typed-2 corner: fu 952, CLOSED with fu 958 (2026-12-06):
+      test (iii)'s definition clause is DROPPED. It was first kept because, without it, a TURNED copy refused the whole action; that
+      refusal was step 9's order bug (below). With that fixed, dropping the clause plans more (the turned 6" copy 4 → 8; 80 `defs`
+      layouts) and never fewer, fault-free, no stray; pinned `fu 952: a TURNED definition copy at a typed-2 corner joins all 8`.
+      **Step 9's copies agree IN ANY ORDER** (fu 958, spec `2026-12-06-sloyd-turned-copy-agree-design.md`): `oneTargetPerGroup`
+      (shared by invs 68–71's planners) matches each member's stored list against the representative's as a MULTISET: in order first,
+      then item by item through the planner's own `same` on single items, each used once. Every member is still written the
+      representative's list (its order and ids). A turned copy meets its joints end-reversed, and mortises are stored UNSORTED
+      (`withMortises`; slots, kerfs and face slots are sorted by their writers, dowel rows by `canonical`), so its list came out
+      reversed and the action was refused as "different mortises" (master at Rows 1; at Rows 2 once fu 951 made those joints
+      plannable). A REAL disagreement still refuses: quarter-turned legs with a turn-0 copy keep different ENDS (each copy loses a
+      different joint to the corner rule; fu 959, a known gap, pinned in `looseTenons.turnedCopy.test.ts`).
       **LINKED parts: the UNION** (fu 938, spec `2026-12-02-sloyd-loose-linked-legs-design.md`): steps 7–9 group planned entries by
       STORAGE TARGET. Every world user of one Shape is ONE target, judged on ONE representative (the Shape's first world user): every
       geometric field of a linked part is shared (inv 45), so what holds there holds on every user. Each entry's mortise is carried into
