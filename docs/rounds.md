@@ -372,6 +372,7 @@ part, box-jointed ends unprotected). No refusing boundary is added; `babc4b36` s
 | Again keeps each joint's face placement (fu 957) | 12-06 | — (merge `cc8f1208` of `again-face-placement`; DEPLOYED 2026-12-06, `index-DU6wH24Z.js`; the user's "merge and deploy") |
 | Re-admitting a joint whose blamer was skipped (fu 953; fu 952 measured and kept, later closed with fu 958) | 12-06 | — (merge `bf82e732` of `corner-skip-readmit`; DEPLOYED 2026-12-06, `index-Tma0n203.js`; the user's "merge and deploy"; no schema) |
 | A turned definition copy's mortises agree in any order (fu 958; fu 952 closed with it) | 12-06 | — (merge `af1e4e25` of `turned-copy-agree`; DEPLOYED 2026-12-06, `index-hxQXke9U.js`; the user's "merge and deploy"; no schema) |
+| Corner tiers for single-row joints and head-on pairs (fu 949, 950) | 12-06 | — (branch `single-row-corner-tiers`, `4ea262ba..938db9bc` plus docs; BUILT, NOT merged, NOT deployed; no schema, rollback free) |
 | The linked-legs copy review (fu 933) | 12-02 | — (merge `41282373` of `linked-copy`; DEPLOYED 2026-12-02, `index-UxPYbS6i.js`; the user's "deploy") |
 | Loose aprons on linked legs (fu 931) | 12-02 | — (merge `73fa454d` of `apron-loose-linked`; DEPLOYED 2026-12-02, `index-D6uZN3og.js`; the user's "merge and deploy") |
 | The apron loose tenon copy review (fu 930) | 12-02 | — (merge `142b8c1a` of `apron-loose-copy`; DEPLOYED 2026-12-02, `index-CNLtstJ3.js`; the user's "deploy") |

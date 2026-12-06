@@ -4284,7 +4284,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       TOUCH))`, `near` the least distance along its own axis from its mouth to the existing prism's corners (a planned square corner's
       measure), only when that leaves `3/8"` (else step 8 judges it); the existing mortise never changes (Loose tenon again on one joint
       of a pair, or the second joint added later). Under `3/8"` (9 mm), still meeting, or neither square nor head-on (oblique, or parallel) SKIPS the later
-      joint in world order (`looseWouldMeet`). After any skip the rule re-runs
+      joint in world order (`looseWouldMeet`), unless a SHOP-MADE square or head-on corner is staggered first (fu 947, 949, 950, below). After any skip the rule re-runs
       from the UNSHORTENED depths, so a corner whose partner went keeps its full depth.
       **A later Domino is STAGGERED** (fu 932 M3, spec `2026-12-02-sloyd-domino-corner-stagger-design.md`): where a Domino would make
       the rule skip the LATER joint and that joint is a Domino joint, (a) against a planned joint (square or head-on) or (b) against the
@@ -4305,11 +4305,22 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       benign over 192 orders). Every skip clears the shifts with the depths (the rule re-runs from UNSHIFTED stations too). Planned
       together, or one apron at a time IN WORLD ORDER, a four-apron Domino table cuts the same mortises (pinned); in another order the
       apron added later is the one moved.
-      **A later TYPED-2 SHOP-MADE joint is staggered or narrowed too** (fu 947, spec `2026-12-04-sloyd-shop-made-corner-stagger-design.md`; no
-      schema): `shopStagger` is the ONE gate, tried only where today's path would skip the later joint (the pairs judgement in step 7; and
-      clause (b), where fu 922/940's shortening past a STORED mortise falls under `hMin`). Gates: the LATER joint's Rows TYPED 2; the pair
-      SQUARE (a head-on one keeps today's path, fu 950); no Domino on either planned entry and, for clause (b), EVERY stored mortise hit
-      SQUARE to the entry and none a Domino; the part where they meet not `unstaggered` (a Shape's users and a definition's copies are never
+      **A later SINGLE-ROW or TYPED-2 SHOP-MADE joint at a SQUARE or HEAD-ON corner is staggered or narrowed too** (fu 947, spec
+      `2026-12-04-sloyd-shop-made-corner-stagger-design.md`; widened to single rows by fu 949 and to head-on pairs by fu 950, spec
+      `2026-12-06-sloyd-single-row-corner-tiers-design.md`; no schema): `shopStagger` is the ONE gate, tried only where today's path
+      would skip the later joint (the pairs judgement in step 7; and clause (b), where fu 922/940's shortening past a STORED mortise
+      falls under `hMin`). **Rule A** (the user's ruling 2026-12-06): every layout that joins every joint today plans byte for byte as
+      before; a corner that today joins by shortening is never re-planned to a full-depth stagger. Gates: **gate 1** (fu 949) the LATER
+      joint not Auto-DOUBLED in this pass (`autoDoubled`, per pass `planOnce`: typed Rows 2, typed Rows 1, Auto planned as one row and
+      Auto retried single by C10 all pass; a doubled attempt keeps today's skip, so C10 retries it single exactly as before and only
+      that retry may be staggered: tiering the doubled attempt would replace a single row that joins today); **gate 1b** (fu 949), for
+      a later joint NOT typed 2 only (typed 2 byte for byte as before), C10 retries no joint because of this skip: `c10RetryJoints` is
+      the ONE retry set (the EARLIER joint when it is Auto-doubled, then every Auto-doubled live joint with an entry on a Shape target
+      the later joint touches, fu 938 I1), read by the step 7–8 loop's retry pushes and by `c10Retries` (the builder check measured 42
+      plumb tables, a thick front apron doubled on Auto and thin sides, that join 8 of 8 today by C10's retry and that the tiers
+      re-planned without it; its Shape half has no separating fixture, fu 963); **gate 2** (fu 950) the pair SQUARE or HEAD-ON
+      (`squareOrHeadOn`, the ONE test: `|dot| < 1e-9` or `dot ≤ −1 + 1e-9`; any Rows, typed 2 included); no Domino on either planned
+      entry and, for clause (b), EVERY stored mortise hit square or head-on to the entry (`squareOrHeadOn`) and none a Domino; the part where they meet not `unstaggered` (a Shape's users and a definition's copies are never
       staggered, fu 951); no re-used entry in the LATER joint (the earlier one's are not judged); the joint not already shifted, narrowed or
       face-offset (`fixedShift`, fu 936; since fu 951 a face-offset SHOP-MADE joint too, so it takes no tier 1 on its unshared side,
       as a Domino) this settle. **Tier 1:** the Domino stagger's closed form (`staggerOf`) at the joint's own width, judged at
@@ -4324,11 +4335,27 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       2 and 3 still never narrow it). The winner's `width` and `shift` are set and the pass re-runs. The earlier and every stored mortise never move, and a stored mortise is never narrowed. No fit: the skip, in its own words,
       `looseNoRoomToStagger(other, part, why)` (`looseNoRoomPastStored(part, why)` for clause (b)), `why` the cause (copy review fu 948):
       `'rows'` (narrowing tried), `'width'` (Width typed, nothing narrowed), `{ shared }` (a part sharing its storage, never narrowed;
-      since fu 951 it fires only where a linked set's test failed, or on a definition's copy).
+      since fu 951 it fires only where a linked set's test failed, or on a definition's copy); for a later joint NOT typed 2 (fu 949;
+      their remedy is never Rows 1; copy review owed, fu 960) `'single'` (`… offset them clear (try a thinner tenon)`), `'single-width'`
+      (`… (try a narrower Width)`) and `{ shared, single: true }` (the shared tail without `, or try Rows 1`); typed 2's words are
+      unchanged.
       Where the offset was not the obstacle (tier 1 meets a TILTED mortise, or finds nothing to clear at full depth: `staggerProbe`
       `'tilted'` or `0`) no tier is tried and the corner keeps today's path and words (defensive: 0 hits in a 792-case matrix, untested).
-      A stored joint is NAMED as a planned one, the end part first (`storedJointName`, fu 948 (b); the Domino words too). Rows 1 and Auto joints keep today's shortening and
-      skips (fu 949). Loose tenon again re-makes a staggered corner (rows kept, width Auto; it may come back at a different width). Fu 942 I2's
+      A stored joint is NAMED as a planned one, the end part first (`storedJointName`, fu 948 (b); the Domino words too). A HEAD-ON pair (fu 950) is staggered only
+      where fu 907's even split (or fu 922's shortening past a stored head-on mortise) falls under `hMin`: no uneven split helps (the two
+      depths share one fixed sum); tier 1 judges at `h0`, where the two overlap, and the staggered pair re-runs at full depth (a 3/4"
+      divider with 3/4" × 11-1/4" shelves both sides: 2 joints, both 1-3/4" by tier 3, 5/8" deep in the divider, the later shifted
+      1-13/16"; a 1" leg with 3/4" × 4" centred aprons, Rows 1 or Auto: 8 of 8, every mortise 1-1/8" by tier 3). Tier 3 may narrow a
+      PLANNED EARLIER joint on a layout that skipped on master: within rule A, which protects only a layout that joins every joint
+      today (the controller's ruling 2026-12-06; fu 947's tier 3). A later joint NOT typed 2 keeps fu 953's re-admission wherever
+      master gave it (master returned `today` at the old typed-2 gate): its no-room skip, its Domino return and its tilted-or-nothing-
+      met return carry `today`'s `readmit` (the READMIT CARRY; no fixture reaches it, fu 963). Measured
+      (`docs/superpowers/plans/949-scan/`, production `af1e4e25` against the branch): the 1,260-layout matrix 236 more (skip → join),
+      64 skip-word only, the 4,008-layout table-diff 84 more, 46 skip-word only, the 953 harness equal on every run; 0 fewer, 0
+      planned → refused, 0 faults, 0 strays, 0 throws. Loose tenon again re-makes a staggered corner (rows kept, width Auto; it may
+      come back at a different width), EXCEPT Again on ONE side of a staggered head-on pair in a thin post (3/4"): the other side's
+      full-depth mortise lies inside the face's 1/8" `faceBlocked` probe, so that joint is KEPT in words (`… is already joined — its old
+      loose tenons are kept`), fault-free; `faceBlocked` is never widened; Again on both sides re-makes both (fu 962, record-only). Fu 942 I2's
       unlinked Rows-2 table now joins 8 of 8 (its pins changed by ruling). On linked or copied parts fu 947's tiers never NARROW; tier 1 may
       stagger a linked RAIL's joint (as the Domino stagger may a linked apron), so a linked table whose corners have room at full width (8"
       rails) joins 8 of 8 where master joined 4; linked LEGS are never staggered. Fu 947 alone left the rest at 4 of 8 (the skips in
@@ -4372,9 +4399,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (the set's own, and since the final review's fix (b) any other: a pending set's, a definition copy's, a typed-width or Rows-1
       joint's, which stay centred outside every set) or a STORED mortise (an earlier action's), and a TILTED stored mortise overlapping across fails the test whatever its axis
       (defensive: no probed layout needs it under the down offset; unpinned); head-on blockers are not judged (a planned pair takes fu
-      907's even split, a stored one fu 922's shortening); (iii) at each square corner where a member's entry meets another planned
+      907's even split, a stored one fu 922's shortening; under `hMin` either takes fu 950's tiers at step 7); (iii) at each square corner where a member's entry meets another planned
       shop-made entry inside a part that is NOT shared (linked rails on unlinked legs), fu 947's tier 1 finds a non-zero stagger for the
-      corner's LATER joint at `W'`, its gates held (typed 2, not `unstaggered`, not shifted; a later joint on a definition's copy no longer fails it, fu 952 closed with fu 958), and that
+      corner's LATER joint at `W'`, its gates held (typed 2, kept since fu 949: a single-row later joint is predicted "no" though step 7 may stagger it at tier 1, conservative, fu 961; not `unstaggered`, not shifted; a later joint on a definition's copy no longer fails it, fu 952 closed with fu 958), and that
       stagger keeps the later joint's entries on every Shape target clear by `TOUCH` of every other joint's entries there. Every trial
       is undone exactly. A member narrower than its `W` is recorded in `fixedWidth` (joint → width), set once, never cleared by
       `skipTaken`, read wherever `width` is (the reset at the top of `corners()`, `boundsOf`, the face rule); fu 947's tiers 2 and 3 never
@@ -4390,7 +4417,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (fu 958: production refuses 272 such layouts master planned; open).
       **RE-ADMISSION** (fu 953, spec `2026-12-06-sloyd-corner-skip-readmit-design.md`): a joint skipped at step 7 ONLY for meeting
       another PLANNED joint (`Corner.readmit`: the planned branch, `earlier >= 0`, no part named; NOT the too-shallow branch, whose
-      depth a third pair may have set; NOT `shopStagger`'s tilted-or-nothing-met return; NOT a pair with a Domino, final review I1)
+      depth a third pair may have set; NOT `shopStagger`'s tilted-or-nothing-met return; NOT a pair with a Domino, final review I1;
+      EXCEPT fu 949's readmit carry: a later joint NOT typed 2 keeps master's flag through `shopStagger`'s no-room skip, which names a
+      part, and its Domino and tilted-or-nothing-met returns, unfixtured, fu 963)
       records that joint as its blamer (`blamedBy`); when the blamer is itself skipped, for any reason at step 7 or 8, every joint it
       blamed returns to `live`, its `skipped` entry withdrawn, and steps 7–8 go on from the unshortened depths, as after any skip. A
       re-admitted joint skipped again reports its NEW reason. A blamer is always EARLIER (`blamer < k`, asserted), so `live`, read with
@@ -4403,7 +4432,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       re-plans the first table to 4 joints and keeps the swapped one at 2). So one action never joins fewer than without
       re-admission and differs from it only by joining more. A re-admitted Auto-doubled joint keeps the retry keys its withdrawn
       skip pushed (its own measured: no plan differs; the blamer's and the Shape-target keys not measured, record-only). Never a
-      named-part, stored-mortise, depth or fault skip; Rows 1 re-admission is reasoned, not observed (no scanned Rows-1 layout
+      named-part (but fu 949's readmit carry), stored-mortise, depth or fault skip; Rows 1 re-admission is reasoned, not observed (no scanned Rows-1 layout
       re-admits). Measured: `docs/superpowers/plans/953-scan/`. At equal joint
       counts some mixed-width linked tables get narrower tenons than master, because (ii) judges at full depth (fu 954). Loose tenon
       AGAIN plans its own subset's set, so a re-planned joint of a narrowed set may come back at another width; fu 941 then keeps it and
