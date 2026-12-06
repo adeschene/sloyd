@@ -691,7 +691,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const shopStagger = (later: number, earlier: number, b: Board, other?: string, part?: string, readmit = false): Exclude<Corner, null> => {
     const today: Corner = readmit && earlier >= 0 ? { later, earlier, readmit: true } : { later, earlier };
     if (!typed2.has(later)) return today;
-    if (entries.some((e) => (e.joint === later || e.joint === earlier) && e.domino !== undefined)) return today;
+    // Fu 953 final review I1: a Domino corner is never re-admittable (it takes the same path as before re-admission).
+    if (entries.some((e) => (e.joint === later || e.joint === earlier) && e.domino !== undefined)) return { later, earlier };
     const key = targetOf(b.id);
     const on = (k: number) => entries.find((e) => e.joint === k && live.has(k) && targetOf(e.s.b.id) === key);
     const le = on(later);
@@ -766,7 +767,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  joint is STAGGERED instead where it can be (fu 932 M3, `dominoSkip`): `'restart'` re-runs the pass with its shift set. `other`
    *  names what it meets when that is no planned joint (a stored mortise, clause (b)). */
   /** `readmit` (fu 953): the skip's ONLY cause is the earlier PLANNED joint (`earlier >= 0`, no part named, not too shallow, not
-   *  `shopStagger`'s tilted-or-nothing-met return): the later joint is re-admitted when `earlier` is itself skipped (`skipTaken`). */
+   *  `shopStagger`'s tilted-or-nothing-met return, no Domino in the pair): the later joint is re-admitted when `earlier` is itself
+   *  skipped (`skipTaken`). */
   type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string; reusedFrom?: string; shopNoRoom?: LooseNoRoom; readmit?: true } | 'restart' | null;
   const corners = (): Corner => {
     for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; e.long = width.get(e.joint) ?? fixedWidth.get(e.joint) ?? e.long0; }
@@ -868,7 +870,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
             pairs.push([p, q]);
             continue;
           }
-          if (Math.abs(dot(fp.axis, fq.axis)) >= 1e-9) return { later, earlier, readmit: true };
+          // Fu 953: re-admittable (the met joint alone), unless either is a Domino (final review I1: Domino corners as before).
+          if (Math.abs(dot(fp.axis, fq.axis)) >= 1e-9) return p.domino === undefined && q.domino === undefined ? { later, earlier, readmit: true } : { later, earlier };
           // Each shortened to clear the OTHER's original prism by TOUCH: `near` the least distance along its own axis from its
           // mouth to the other's corners.
           for (const [x, fx, fy] of [[p, fp, fq], [q, fq, fp]] as const) {
