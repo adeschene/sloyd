@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
 import type { Board, Mortise, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
-import { mortiseFaults, mortisesOf, withMortises } from './mortises';
+import { mortiseFaults, mortisesOf } from './mortises';
 import { flatDocument, worldParts } from './tree';
-import { storageKey } from './treeEdit';
+import { mapWorld, storageKey } from './treeEdit';
 import { looseTenonJoints } from './looseTenons';
 import { looseMeetsDomino, looseNoRoomToStagger } from './looseTenonText';
 import { IMPERIAL, type Units } from '../units/length';
@@ -15,7 +15,6 @@ import { looseAgainPlan } from './looseAgain';
 import { apronPlan, apronRefitPlan } from './aprons';
 import { addLooseApron, LOOSE_TABLE } from './apronLooseFixture';
 import { applyApronPlan, pairNamed } from './apronTenonsFixture';
-import { mapWorld } from './treeEdit';
 
 /*
  * Fu 949 (spec `2026-12-06-sloyd-single-row-corner-tiers-design.md`): a later SINGLE-ROW shop-made joint at a square corner (typed
@@ -352,7 +351,7 @@ describe('readers', () => {
   const legsOnly = (): SloydDocument => ({ ...createDocument('Legs'), boards: plumb(4).boards.filter((b) => !b.id.startsWith('A')) });
   const OPTS = { ...LOOSE_TABLE, width: 4 };
 
-  it('Add apron: a second apron at a 1" unlinked leg is planned (master refuses), then Fit keeps or refuses in words, never a meet', () => {
+  it('Add apron: a second apron at a 1" unlinked leg is planned (master refuses), then Fit after widening it 1/2" refuses in words', () => {
     // Front apron first, then the Left apron (square at the Front left leg). Master (the typed2 gate restored): "Can't loose-tenon Apron (1) – Front left leg: its mortise in Front left leg's thickness max face would meet another mortise, slot, hole or tenon in Front left leg."
     const front = addLooseApron(legsOnly(), 'Front left leg', 'Front right leg', OPTS);
     const ids = pairNamed(front, 'Front left leg', 'Back left leg');
@@ -368,22 +367,9 @@ describe('readers', () => {
     const side = worldParts(both).find((b) => b.id === p.apron.id)!;
     const wide = mapWorld(both, (w) => w.map((b) => (b.id === side.id ? { ...b, width: b.width + 0.5, position: [b.position[0], b.position[1] - 0.5, b.position[2]] as typeof b.position } : b)));
     const fit = apronRefitPlan(wide, side.id);
-    if (typeof fit === 'string') {
-      expect(fit).toBe("Front left leg's mortise would meet another mortise — choose a different height, or a smaller tenon.");
-      return;
-    }
-    const patch = new Map(fit.aprons.map((a) => [a.id, a.patch]));
-    const legs = new Map(fit.legs.map((l) => [l.id, l]));
-    const after = mapWorld(wide, (w) => w.map((b) => {
-      const q = patch.get(b.id);
-      const l = legs.get(b.id);
-      let x = q ? { ...b, ...q } : b;
-      if (l) x = l.mortises ? withMortises({ ...x, holes: l.holes }, l.mortises) : { ...x, holes: l.holes };
-      return x;
-    }));
-    const fl = flatDocument(after);
-    for (const b of fl.boards) for (const m of mortisesOf(b)) expect(mortiseFaults(b, m, after.bandTypes)).toEqual([]);
-    expect(looseTenonJoints(fl)).toHaveLength(4);
-    expect(strays(after)).toBe(0);
+    // The widened apron's leg mortise cannot be re-placed clear of the first apron's: Fit refuses in words and writes nothing, so
+    // no mortise meets another.
+    expect(typeof fit).toBe('string');
+    expect(fit).toBe("Front left leg's mortise would meet another mortise — choose a different height, or a smaller tenon.");
   });
 });
