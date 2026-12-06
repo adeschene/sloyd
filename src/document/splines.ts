@@ -1001,8 +1001,10 @@ export function finishSlotPlan(
  * One storage target per group (spec §7.3, C13): a Shape's users, or a stored part's placements (`storageKey`). `fresh` maps a
  * planned world part to its NEW features in world form; `stored` turns a world part's features into its storage target's
  * form (its own inverse: the same call raises a stored form back); `same` compares two stored forms to 1e-9 (planned values,
- * inv 61's rule). Every member must plan the same features in stored form, else `refuse(names)`; every member after the first
- * is then written the FIRST's (ids too), raised into its own flags, in `fresh` (mutated). Null when every group agrees.
+ * inv 61's rule). Every member must plan the same features in stored form, IN ANY ORDER (fu 958: a turned copy meets its joints
+ * end-reversed, so its list comes out in another order), matched as a MULTISET, item by item through `same` on single items;
+ * else `refuse(names)`. Every member after the first is then written the FIRST's (ids too, in the first's order), raised into its
+ * own flags, in `fresh` (mutated). Null when every group agrees.
  */
 /**
  * D8, narrowed (code review R5): items `w` long laid along a run `[0, L]` at their EXACT starts (from the run's start,
@@ -1015,6 +1017,19 @@ export function finishSlotPlan(
 export function symmetricRound(L: number, starts: readonly number[], w: number, round: (x: number) => number): number[] {
   const N = starts.length;
   return starts.map((x, i) => (i < N - 1 - i ? round(x) : i > N - 1 - i ? L - round(L - x - w) - w : x));
+}
+
+/** Fu 958: `x` and `y` hold the same items as a multiset, by `same` on single items (each of `y` used once). In order first. */
+function sameInAnyOrder<K>(x: readonly K[], y: readonly K[], same: (x: readonly K[], y: readonly K[]) => boolean): boolean {
+  if (same(x, y)) return true;
+  if (x.length !== y.length) return false;
+  const used = new Array<boolean>(y.length).fill(false);
+  return x.every((a) => {
+    const j = y.findIndex((b, i) => !used[i] && same([a], [b]));
+    if (j < 0) return false;
+    used[j] = true;
+    return true;
+  });
 }
 
 export function oneTargetPerGroup<K extends object>(
@@ -1031,7 +1046,7 @@ export function oneTargetPerGroup<K extends object>(
     const rep = members[0]!;
     const repStored = stored(byId.get(rep)!, fresh.get(rep)!);
     for (const m of members.slice(1)) {
-      if (!same(stored(byId.get(m)!, fresh.get(m)!), repStored)) return refuse(members.map(nameOf));
+      if (!sameInAnyOrder(stored(byId.get(m)!, fresh.get(m)!), repStored, same)) return refuse(members.map(nameOf));
       fresh.set(m, stored(byId.get(m)!, repStored.map((s) => ({ ...s }))));
     }
   }
