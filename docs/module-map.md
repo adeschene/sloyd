@@ -609,7 +609,7 @@ src/
 │   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt); THROUGH: whole equal faces
 │   │                     (splineThroughLengths), one slot per side, no stops, a `meets` named by kind (splineThroughMeets); `material` on both slots or
 │   │                     neither, a catalog id (SPLINE_MATERIAL_UNKNOWN); storage-target agreement
-│   │                     at 1e-9, C14, the link post-condition, then the recogniser ASSERTION; those three and the write are the shared oneTargetPerGroup,
+│   │                     at 1e-9 in ANY order (a multiset, fu 958: sameInAnyOrder), C14, the link post-condition, then the recogniser ASSERTION; those three and the write are the shared oneTargetPerGroup,
 │   │                     outsideDefinition, linkSplit, writePlanned, which keyPlan reuses), applySplines (writePlanned: writeBackParts, keepWorld). The steps
 │   │                     Biscuit the miters shares are FACTORED, never copied (biscuits §8.3): findCorners (with the planner's SlotCornerWords), depthLimit,
 │   │                     stopNeed / regionNeed over a list of SlotPoints from the slot's end (a spline's prism corners, `boxEnd`; a biscuit's judged lens),
@@ -695,7 +695,7 @@ src/
 │   │                     named by feature and kind, LT-R7), until none faults; oneTargetPerGroup / outsideDefinition / writePlanned / linkSplit from
 │   │                     splines.ts; the looseTenonJoints ASSERTION by both world mouth centres within TOUCH), applyLooseTenons (writePlanned: ONE
 │   │                     document); looseTenons.plan / looseTenonPlan.assert tests, looseTenons.cornerStagger / looseTenons.linkedCornerStagger (fu 951: the matrix, master's
-│   │                     snapshots, two actions, Again, definition copies, the KNOWN GAP) tests, store.looseTenons.test.ts
+│   │                     snapshots, two actions, Again, definition copies, the KNOWN GAP), looseTenons.turnedCopy (fu 958: a turned definition copy, step 9 in any order; fu 959's KNOWN GAP) tests, store.looseTenons.test.ts
 │   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674, review fu 906; the Domino words, fu 899, reviewed fu 915, 919, 920: dominoName, dominoTypeName, the skips dominoTooThin / dominoAcrossTooThin / dominoTooShort / dominoTooShortFor / dominoWouldMeet / dominoReusedMeet / dominoReusedMeetStored (fu 940, reviewed fu 944) / looseMeetsDomino, looseNoRoomToStagger / looseNoRoomPastStored (fu 947, copy review fu 948: the cause by `LooseNoRoom`), the readers' DOMINO_JOINTS_HOLDER, DOMINO_TYPE_NOTE, dominoKeyText, the Properties rows, DOMINO_MORTISE_LOCKED, the Tenon select's labels and DF 500 / DF 700 groups): the cut list's Loose tenons block heading
 │   │                     (LOOSE_TENONS_HEADING) and row (looseTenonRowLine, `N × <length> × <width> × <thickness>, <material>, loose tenons`,
 │   │                     the length printed UP at the display tick), Buying's looseTenonPieceName / looseTenonStockLabel (a loose tenon is long

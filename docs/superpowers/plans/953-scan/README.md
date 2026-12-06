@@ -47,6 +47,8 @@ Every branch row has 0 faults and 0 strays. Against production, 0 rows plan fewe
 
 **fu 952's clause** (6" defs scan, production vs the clause dropped): 16 rows more (translated copy, 4 → 8) and 16 rows planned → refused (turned copy, 4 → 0). The clause stays.
 
+**Superseded (fu 958, 2026-12-06):** those 16 planned → refused rows were step 9's order bug: a turned copy's identical mortises, listed end-reversed. With `oneTargetPerGroup` matching in any order, dropping the clause plans more (80 `defs` layouts) and never fewer, so it was dropped (merge `af1e4e25`).
+
 **Rows Auto, four** (the `dbl` probe, 4,320 rows, 944 of which re-admit an Auto-doubled joint): production, the branch, and the branch withdrawing ONLY the re-admitted joint's OWN retry key are byte-equal (joints and doubled). The blamer's keys and the Shape-target keys that the withdrawn skip pushed were not measured.
 
 **Probe additions after the final review:** `PROBE_DOMINO=<size>` (every joint a Domino) and `PROBE_AGAIN_ROWS` (Again's Rows, for the reverse flow). A Domino run with a throw on any re-admission involving a Domino (40,320 layouts) never fired.

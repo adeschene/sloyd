@@ -4374,7 +4374,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (defensive: no probed layout needs it under the down offset; unpinned); head-on blockers are not judged (a planned pair takes fu
       907's even split, a stored one fu 922's shortening); (iii) at each square corner where a member's entry meets another planned
       shop-made entry inside a part that is NOT shared (linked rails on unlinked legs), fu 947's tier 1 finds a non-zero stagger for the
-      corner's LATER joint at `W'`, its gates held (typed 2, not `unstaggered`, not shifted, NO entry on a definition's copy), and that
+      corner's LATER joint at `W'`, its gates held (typed 2, not `unstaggered`, not shifted; a later joint on a definition's copy no longer fails it, fu 952 closed with fu 958), and that
       stagger keeps the later joint's entries on every Shape target clear by `TOUCH` of every other joint's entries there. Every trial
       is undone exactly. A member narrower than its `W` is recorded in `fixedWidth` (joint → width), set once, never cleared by
       `skipTaken`, read wherever `width` is (the reset at the top of `corners()`, `boundsOf`, the face rule); fu 947's tiers 2 and 3 never
