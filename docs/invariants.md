@@ -4384,8 +4384,20 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       through `sparePicks`, the ONE match, which the match loop calls too) joins no set and is not offset: planned as before fu 951.
       Measured against master (six scans, one and two actions, Again, mixed widths, partial links, and the final review's
       definition-copy probe on linked, turned and quarter-turned legs): never fewer joints, 0 faults, 0 strays, 0 off-grid, except ONE
-      accepted order gap, pinned as `KNOWN GAP (fu 951 order-dependence follow-up): …` (sides first, then
-      a 9" front with a narrow back: 4 + 0 against master's 4 + 2; the same layouts in one action 6 against 2; fu 953). At equal joint
+      order gap (sides first, then a 9" front with a narrow back: 4 + 0 against master's 4 + 2), CLOSED by fu 953's re-admission
+      (below): 4 + 2 now, pinned as `sides first, then a 9" front and a narrow back: 4 + 2, master's plan (fu 953)`; the same layouts
+      in one action 6 against master's 2. NOT reached by those probes: the FRONT and BACK rails one definition with a TURNED copy
+      (fu 958: production refuses 272 such layouts master planned; open).
+      **RE-ADMISSION** (fu 953, spec `2026-12-06-sloyd-corner-skip-readmit-design.md`): a joint skipped at step 7 ONLY for meeting
+      another PLANNED joint (`Corner.readmit`: the planned branch, `earlier >= 0`, no part named; NOT the too-shallow branch, whose
+      depth a third pair may have set, and NOT `shopStagger`'s tilted-or-nothing-met return) records that joint as its blamer
+      (`blamedBy`); when the blamer is itself skipped, for any reason at step 7 or 8, every joint it blamed returns to `live`, its
+      `skipped` entry withdrawn, and steps 7–8 go on from the unshortened depths, as after any skip. A re-admitted joint skipped again
+      reports its NEW reason. A blamer is always EARLIER (`blamer < k`, asserted), so `live`, read with lower joints more significant,
+      only decreases: the loop ends. Per pass (`planOnce`): fu 942 I2's second pass and C10's retries start clean; a re-admitted
+      Auto-doubled joint's retry key is kept (measured: no plan differs, 4,320 Rows Auto layouts, 944 re-admitting one). Never a
+      named-part, stored-mortise, depth or fault skip. Measured (`docs/superpowers/plans/953-scan/`): against production, 0 fewer
+      joints, 0 faults, 0 strays, 0 planned → refused on 43,904 layouts; widening it to the excluded causes changes no scanned layout. At equal joint
       counts some mixed-width linked tables get narrower tenons than master, because (ii) judges at full depth (fu 954). Loose tenon
       AGAIN plans its own subset's set, so a re-planned joint of a narrowed set may come back at another width; fu 941 then keeps it and
       names it (pinned both ways). AGAIN with Rows AUTO keeps each joint's stored face placement (fu 957; `faceRuleFor`):
@@ -4404,7 +4416,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       its set. The mean, not each station: a typed-Count plan followed by Again on Auto read as offset per station. Measured by the
       Auto-then-Again scan (5,184 layouts per flow): 3,040 (Auto flow) and 4,032 (reverse flow) left as stored by Again (Auto flow: the same set as master), 0 fewer joints than master,
       0 faults, 0 strays; 17 quarter-turned-leg reverse-flow layouts keep the stored table, as master does, where fu 951 had joined
-      more. Pinned in `looseTenons.linkedCornerStagger.test.ts`. Definition copies at a typed-2 corner: fu 952.
+      more. Pinned in `looseTenons.linkedCornerStagger.test.ts`. Definition copies at a typed-2 corner: fu 952, MEASURED AND KEPT (2026-12-06):
+      test (iii)'s definition clause STAYS: dropping it plans more on a translated copy (6" rails: 4 → 8) but refuses the whole action
+      on a TURNED copy (master's 4 → 0); pinned `fu 952: a TURNED definition copy at a typed-2 corner keeps master's 4`.
       **LINKED parts: the UNION** (fu 938, spec `2026-12-02-sloyd-loose-linked-legs-design.md`): steps 7–9 group planned entries by
       STORAGE TARGET. Every world user of one Shape is ONE target, judged on ONE representative (the Shape's first world user): every
       geometric field of a linked part is shared (inv 45), so what holds there holds on every user. Each entry's mortise is carried into
