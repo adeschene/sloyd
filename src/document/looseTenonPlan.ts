@@ -1051,7 +1051,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   };
   /**
    * Set `js`'s widths: per member, its width at the LARGEST nominal `W'` passing a CLOSED-FORM test (never `mortiseFaults`; step 8
-   * confirms), or null (not narrowed). The nominal `W'` runs from the set's smallest Auto `W` down by `1 / r.per`; each member takes
+   * confirms), or null (not narrowed). The nominal `W'` runs from the set's LARGEST Auto `W` down by `1 / r.per` (fu 954: from the
+   * smallest, `at`'s parity put a wider member a step under a narrower member's `W` though nothing met it); each member takes
    * the largest width at most both its own `W` and `W'` that is an EVEN number of grid steps below its own `W` (`at`; fu 947 fix
    * round 1: a start kept about its centre stays on the grid), so members whose `W`s differ by an odd number of steps narrow one step
    * apart (fix round 1, review Important 1: a single shared width had no candidate there, the set was not narrowed, and the face rule
@@ -1156,7 +1157,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       }
       return true;
     };
-    const W0 = Math.min(...own);
+    const W0 = Math.max(...own);
     let last = '';
     for (let k = 0; ; k += 1) {
       const w = W0 - k / r.per;

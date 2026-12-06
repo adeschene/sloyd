@@ -439,9 +439,11 @@ describe('B (fu 951): one width per linked set', () => {
   // joints' thickness-face mortises 33/16" up into the front joints' (centred, square): the four side joints skipped (4 of 8; master,
   // with no offset, 8 at 1-13/16" / 2"). Now each member narrows on its OWN parity under one nominal W'.
   it('mixed widths an odd number of steps apart (2-5/16" front/back, 7" and 8" sides): never fewer than master\'s 8', () => {
-    // Fix round 5 (offset DOWN): the sides narrow 4/16", from 2" to 1-3/4" (offset up they narrowed to 1-1/16" / 1-1/8" at 7" and
-    // 1-5/16" / 1-3/8" at 8"); the fronts keep master's 1-13/16".
-    const WANT: Record<number, [number, number]> = { 7: [1.8125, 1.75], 8: [1.8125, 1.75] };
+    // Fix round 5 (offset DOWN): the sides narrowed 4/16", from 2" to 1-3/4" (offset up they narrowed to 1-1/16" / 1-1/8" at 7" and
+    // 1-5/16" / 1-3/8" at 8"); the fronts keep master's 1-13/16". Fu 954: the width search starts at the set's WIDEST Auto `W` (2"),
+    // so its first trial is "nobody narrows", and it passes: the sides keep master's 2" (from the fronts' 1-13/16", `at`'s parity put
+    // them a step under it though nothing met them).
+    const WANT: Record<number, [number, number]> = { 7: [1.8125, 2], 8: [1.8125, 2] };
     for (const legs of ['linked', 'turned'] as const) for (const side of [7, 8]) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125/${side}x${t} T ${T}`;
       const d = mixedTable(2.3125, side, t, legs);
@@ -491,8 +493,8 @@ describe('B (fu 951): one width per linked set', () => {
 
   // Fix round 2 (review): front 2-5/16", back 5", sides 7", linked legs. Offset UP, every side station landed in the union's front or
   // back width-face mortises, no width passed B's test, and the set stayed CENTRED (master's plan, 1-13/16" / 2"). Offset DOWN (fix
-  // round 5) the set passes one step narrower, 1-3/4" for the sides: still master's 6 (the back joints meet the front ones on the
-  // union's width face and are skipped, as on master).
+  // round 5) the set passed one step narrower, 1-3/4" for the sides: still master's 6 (the back joints meet the front ones on the
+  // union's width face and are skipped, as on master). Fu 954: the search starts at the set's widest `W`, and the sides keep master's 2".
   it('front 2-5/16", back 5", sides 7", linked legs: master\'s 6', () => {
     for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125|5|7 x${t} T ${T}`;
@@ -505,7 +507,7 @@ describe('B (fu 951): one width per linked set', () => {
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
       expect(startsOnGrid(after), label).toBe(true);
-      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [1.8125], [1.75]]);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [1.8125], [2]]);
     }
   });
   // Fix round 2's ruling, re-pinned on a layout where it still fires with the offset DOWN: front 3", back 8", sides 7", linked legs.
