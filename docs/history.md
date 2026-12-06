@@ -8816,3 +8816,7 @@ broke the reverse flow (width-face joints sit centred but are narrowed by their 
 typed-Count plan as offset, hence the mean. The Auto-then-Again scan (5,184 layouts per flow): 3,040 (Auto flow) and 4,032 (reverse flow) left as stored by Again (Auto flow: the same set as master), 0 fewer, 0 faults, 0 strays.
 The final review found a second Again moving mortises with no user change (another corner's union mortise inside a contact skewed the
 mean); `faceOffset` is now handed the joint's own recognised halves (all of the contact's when none is recognised), and Again run twice is a no-op.
+
+## 2026-12-06 (fu 957 merged and deployed, no schema change)
+
+fu 951 had been merged and deployed on 2026-12-05 (`ef0931af`, `index-CYxD3O61.js`), with browser rows 1–5 PASS and rows 6–7 (X-ray) owed by eye. The section above was written before that merge. fu 957's browser check ran in the user's Chrome on duplicates of `fu 951 check 8in rails` and `fu 951 check 4in rails`: 2 PASS, plus an extra row (the typed-2 4" table, Again on Auto: unchanged). On the user's "merge and deploy", master merged `again-face-placement` as `cc8f1208` and deployed it as `index-DU6wH24Z.js`, CSS unchanged. It was verified by loading only: `200` on `/` and a deep route in-network and at the edge, the bundle hash at both, and the edge CSP.
