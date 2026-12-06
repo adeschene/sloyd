@@ -1,0 +1,38 @@
+import { writeFileSync } from 'fs';
+import { it } from 'vitest';
+import { createBoard, createDocument } from './document';
+import type { Board, SloydDocument } from './types';
+import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
+import { looseTenonPlan as plan0, applyLooseTenons as apply0 } from './looseTenonPlan0';
+import { mortisesOf } from './mortises';
+import { worldParts } from './tree';
+
+const FIELDS: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
+function tbl(legW: number, tx: number, tz: number, A: number, centred: boolean): SloydDocument {
+  const [X, Z, H] = [30, 20, 28];
+  const ix = centred ? (legW - tx) / 2 : 0, iz = centred ? (legW - tz) / 2 : 0;
+  const leg = (id: string, name: string, x: number, z: number) => createBoard({ id, name, length: H, width: legW, thickness: legW, posture: 'upright', position: [x, 0, z] });
+  const alongX = (id: string, name: string, z: number) => createBoard({ id, name, length: X - 2 * legW, width: A, thickness: tx, posture: 'on-edge', position: [legW, H - A, z] });
+  const alongZ = (id: string, name: string, x: number) => createBoard({ id, name, length: Z - 2 * legW, width: A, thickness: tz, posture: 'on-edge', rotation: 90, position: [x, H - A, legW] });
+  return { ...createDocument('T'), boards: [
+    leg('FL', 'FL', 0, 0), leg('FR', 'FR', X - legW, 0), leg('BL', 'BL', 0, Z - legW), leg('BR', 'BR', X - legW, Z - legW),
+    alongX('AF', 'Front', ix), alongX('AB', 'Back', Z - ix - tx), alongZ('AL', 'Left', iz), alongZ('AR', 'Right', X - iz - tz)] };
+}
+const sig = (d: SloydDocument, lp: any, ap: any) => typeof lp === 'string' ? lp : JSON.stringify({ j: lp.joints, s: lp.skipped, m: worldParts(ap(d, lp)).map((b) => [b.name, mortisesOf(b).map(({ id: _i, ...m }) => m)]) });
+it('scan', () => {
+  const out: string[] = []; let n = 0;
+  for (const legW of [1, 1.25, 1.5, 1.75, 2, 2.5, 3]) for (const tx of [0.5, 0.75, 1, 1.5, 1.75, 2]) for (const tz of [0.5, 0.75, 1, 1.5, 1.75, 2]) for (const A of [2, 3, 4, 6]) for (const centred of [true, false]) for (const rows of [null, 1, 2] as const) {
+    if (tx > legW || tz > legW) continue;
+    const d = tbl(legW, tx, tz, A, centred); n++;
+    const ids = worldParts(d).map((b) => b.id); const f = { ...FIELDS, rows };
+    let a: any, b: any;
+    try { a = plan0(d, ids, f); } catch (e) { a = 'THROW0 ' + e; }
+    try { b = looseTenonPlan(d, ids, f); } catch (e) { b = 'THROW ' + e; }
+    const ja = typeof a === 'string' ? -1 : a.joints, jb = typeof b === 'string' ? -1 : b.joints;
+    if (sig(d, a, apply0) !== sig(d, b, applyLooseTenons)) {
+      const mskip = typeof a === 'string' ? a : a.skipped.length;
+      out.push(`leg ${legW} tx ${tx} tz ${tz} A ${A} ${centred ? 'c' : 'f'} rows ${rows}: ${ja}->${jb} masterSkips=${mskip}${ja === jb && ja === 8 ? ' JOINED-ALL-TODAY-CHANGED' : ''}${jb < ja ? ' FEWER' : ''}`);
+    }
+  }
+  writeFileSync(process.env.OUT!, 'layouts ' + n + '\n' + out.join('\n'));
+}, 900000);

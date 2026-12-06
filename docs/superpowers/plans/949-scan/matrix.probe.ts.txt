@@ -1,0 +1,51 @@
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import type { SloydDocument } from './types';
+import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
+import { mortiseFaults, mortisesOf } from './mortises';
+import { flatDocument, worldParts } from './tree';
+import { looseTenonJoints } from './looseTenons';
+import { looseAgainPlan } from './looseAgain';
+import { plumbTable } from './looseTenonFixtures';
+import { createBoard, createDocument } from './document';
+
+const F: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
+function evalDoc(d: SloydDocument, f: LooseFields) {
+  const lp = looseTenonPlan(d, worldParts(d).map((x) => x.id), f);
+  if (typeof lp === 'string') return { err: lp.slice(0, 80) };
+  const after = applyLooseTenons(d, lp);
+  const flat = flatDocument(after);
+  const ff = worldParts(after).every((b) => mortisesOf(b).every((m) => mortiseFaults(b, m, after.bandTypes).length === 0));
+  const rec = looseTenonJoints(flat).length;
+  const n = worldParts(after).reduce((s, b) => s + mortisesOf(b).length, 0);
+  const paired = looseTenonJoints(flat).reduce((s, j) => s + 2 * j.pairs.length, 0);
+  let ag: number | string = 'n/a';
+  if (process.env.AGAIN) { const a = looseAgainPlan(after, worldParts(after).map((x) => x.id), f); ag = typeof a === 'string' ? 'R' : a.joints; }
+  return { j: lp.joints, dbl: lp.doubled, sk: lp.skipped.map((s) => s.reason.slice(0, 60)), ff, rec, stray: n - paired, ag,
+    longs: [...new Set(worldParts(after).flatMap((b) => mortisesOf(b).map((m) => m.long)))].sort(), depths: [...new Set(worldParts(after).flatMap((b) => mortisesOf(b).map((m) => m.depth)))].sort() };
+}
+function table(leg: number, apron: number, w: number, centred: boolean): SloydDocument {
+  const bs = plumbTable(centred, { leg, apron }).map((b) => b.id.startsWith('A') ? { ...b, width: w, position: [b.position[0], 28 - w, b.position[2]] as [number, number, number] } : b);
+  return { ...createDocument('t'), boards: bs };
+}
+function post(d: number, t: number, w: number): SloydDocument {
+  const p = createBoard({ id: 'M', name: 'Post', length: 30, width: w, thickness: d, posture: 'upright', rotation: 90, position: [18, 0, 0] });
+  const shelf = (id: string, name: string, x: number) => createBoard({ id, name, length: 12, width: w, thickness: t, position: [x, 15, 0] });
+  return { ...createDocument('h'), boards: [p, shelf('A', 'Left shelf', 6), shelf('B', 'Right shelf', 18 + d)] };
+}
+it('probe', () => {
+  const out: string[] = [];
+  for (const rows of [1, null] as const) for (const T of [0.25, null]) {
+    const f = { ...F, rows, thickness: T };
+    for (const leg of [1, 1.25, 1.5, 1.75, 2]) for (const apron of [0.5, 0.625, 0.75, 1, 1.25]) for (const w of [2, 2.5, 3, 4, 6]) for (const c of [true, false]) {
+      if (apron > leg) continue;
+      let r: unknown; try { r = evalDoc(table(leg, apron, w, c), f); } catch (e) { r = { throw: String(e).slice(0, 150) }; }
+      out.push(JSON.stringify({ k: `table r${rows} T${T} leg${leg} ap${apron} w${w} ${c ? 'c' : 'f'}`, ...(r as object) }));
+    }
+    for (const d of [0.625, 0.75, 0.875, 1, 1.25]) for (const t of [0.5, 0.625, 0.75]) for (const w of [2, 3, 4, 6, 11.25]) {
+      let r: unknown; try { r = evalDoc(post(d, t, w), f); } catch (e) { r = { throw: String(e).slice(0, 150) }; }
+      out.push(JSON.stringify({ k: `post r${rows} T${T} d${d} t${t} w${w}`, ...(r as object) }));
+    }
+  }
+  writeFileSync(process.env.OUT!, out.join('\n') + '\n');
+}, 3_600_000);
