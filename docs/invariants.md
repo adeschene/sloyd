@@ -4390,14 +4390,21 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (fu 958: production refuses 272 such layouts master planned; open).
       **RE-ADMISSION** (fu 953, spec `2026-12-06-sloyd-corner-skip-readmit-design.md`): a joint skipped at step 7 ONLY for meeting
       another PLANNED joint (`Corner.readmit`: the planned branch, `earlier >= 0`, no part named; NOT the too-shallow branch, whose
-      depth a third pair may have set, and NOT `shopStagger`'s tilted-or-nothing-met return) records that joint as its blamer
-      (`blamedBy`); when the blamer is itself skipped, for any reason at step 7 or 8, every joint it blamed returns to `live`, its
-      `skipped` entry withdrawn, and steps 7–8 go on from the unshortened depths, as after any skip. A re-admitted joint skipped again
-      reports its NEW reason. A blamer is always EARLIER (`blamer < k`, asserted), so `live`, read with lower joints more significant,
-      only decreases: the loop ends. Per pass (`planOnce`): fu 942 I2's second pass and C10's retries start clean; a re-admitted
-      Auto-doubled joint's retry key is kept (measured: no plan differs, 4,320 Rows Auto layouts, 944 re-admitting one). Never a
-      named-part, stored-mortise, depth or fault skip. Measured (`docs/superpowers/plans/953-scan/`): against production, 0 fewer
-      joints, 0 faults, 0 strays, 0 planned → refused on 43,904 layouts; widening it to the excluded causes changes no scanned layout. At equal joint
+      depth a third pair may have set; NOT `shopStagger`'s tilted-or-nothing-met return; NOT a pair with a Domino, final review I1)
+      records that joint as its blamer (`blamedBy`); when the blamer is itself skipped, for any reason at step 7 or 8, every joint it
+      blamed returns to `live`, its `skipped` entry withdrawn, and steps 7–8 go on from the unshortened depths, as after any skip. A
+      re-admitted joint skipped again reports its NEW reason. A blamer is always EARLIER (`blamer < k`, asserted), so `live`, read with
+      lower joints more significant, only decreases: the loop ends. Per pass (`planOnce`).
+      **KEPT ONLY WHEN IT JOINS MORE** (final review, the Rows Auto reverse-flow scan): `looseTenonPlan` plans WITHOUT re-admission
+      first (byte for byte as before fu 953, fu 942 I2's two passes and C10's retries included); only when that plan would have
+      re-admitted a joint (`would`) does it plan WITH it (`planPasses(…, readmit: true)`), keeping that plan only when it joins MORE; a
+      tie or a refusal keeps the first. At an equal count re-admission only SWAPS which joints survive (a re-admitted earlier joint
+      wins a corner the first plan gave a later one), and a swapped table can do worse later (quarter-turned legs: Again on Auto
+      re-plans the first table to 4 joints and keeps the swapped one at 2). So one action never joins fewer than without
+      re-admission and differs from it only by joining more. A re-admitted Auto-doubled joint keeps the retry keys its withdrawn
+      skip pushed (its own measured: no plan differs; the blamer's and the Shape-target keys not measured, record-only). Never a
+      named-part, stored-mortise, depth or fault skip; Rows 1 re-admission is reasoned, not observed (no scanned Rows-1 layout
+      re-admits). Measured: `docs/superpowers/plans/953-scan/`. At equal joint
       counts some mixed-width linked tables get narrower tenons than master, because (ii) judges at full depth (fu 954). Loose tenon
       AGAIN plans its own subset's set, so a re-planned joint of a narrowed set may come back at another width; fu 941 then keeps it and
       names it (pinned both ways). AGAIN with Rows AUTO keeps each joint's stored face placement (fu 957; `faceRuleFor`):

@@ -69,12 +69,13 @@ function run(legs: Legs, a: number, b: number, t: number, T: number | null, g: s
   return evalDoc(d, T, extra);
 }
 function evalDoc(d: SloydDocument, T: number | null, extra: Partial<LooseFields> = {}) {
-  const f = { ...FIELDS, thickness: T, rows: (process.env.PROBE_ROWS === '1' ? 1 : process.env.PROBE_ROWS === 'auto' ? null : 2) as 1 | 2 | null, ...extra };
+  const f = { ...FIELDS, thickness: T, rows: (process.env.PROBE_ROWS === '1' ? 1 : process.env.PROBE_ROWS === 'auto' ? null : 2) as 1 | 2 | null, ...(process.env.PROBE_DOMINO ? { domino: process.env.PROBE_DOMINO as never } : {}), ...extra };
   if (process.env.PROBE_AGAIN) {
     const lp0 = looseTenonPlan(d, worldParts(d).map((x) => x.id), f);
     if (typeof lp0 === 'string') return { err: lp0 };
     const all = applyLooseTenons(d, lp0);
-    const ag = looseAgainPlan(all, worldParts(all).map((x) => x.id), f);
+    const fa = process.env.PROBE_AGAIN_ROWS ? { ...f, rows: (process.env.PROBE_AGAIN_ROWS === 'auto' ? null : Number(process.env.PROBE_AGAIN_ROWS)) as 1 | 2 | null } : f;
+    const ag = looseAgainPlan(all, worldParts(all).map((x) => x.id), fa);
     const after3 = typeof ag === 'string' ? all : applyLooseTenons(all, ag);
     return { j: looseTenonJoints(flatDocument(after3)).length, re: typeof ag === 'string' ? -1 : ag.joints, sk: 0, ff: faultFree(after3), st: strays(after3), grid: onGrid(after3) };
   }

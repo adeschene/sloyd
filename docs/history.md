@@ -8838,3 +8838,11 @@ The user picked 953 + 952 from the ask-first set and left the method to Claude (
 **fu 952.** Dropping test (iii)'s definition clause planned 4 → 8 on translated copies, but turned 16 turned-copy layouts from production's 4 into a refusal of the whole action. By the spec's rule the clause stays, and a guard test pins it.
 
 **fu 958 (new).** The definition-copy mode found that production already refuses 272 layouts master planned. They are mostly the front and back rails as one definition with a turned copy, on linked or turned legs. fu 951's probes had only made the SIDE rails a definition. A bisect places the cause in fu 951 B (`ffe441ab` onward, with the sample layout flipping at `ab491f67`). It is recorded as fu 958, ask first. The branch leaves it exactly as production.
+
+**The final review** (a fresh reviewer, 2026-12-06) found no Critical issues and two Important ones.
+
+- **I1, Domino corners.** A Domino pair could carry the re-admit flag. Dominos are now excluded: a Domino probe of 40,320 layouts never reaches the case.
+- **I2, the Rows Auto Again flows were never scanned.** Scanning them turned up a real regression in the reverse flow (a typed-2 plan, then Loose tenon again on Auto): 24 quarter-turned layouts ended with 2 joints where production has 4.
+  - **The cause.** The first plan joined the same count but a different pair. A re-admitted earlier joint won a corner that production gave to a later one. Running production's Again on the branch's table, and the branch's Again on production's, showed Again was not at fault.
+  - **The fix** (the user chose to diagnose and fix it) reuses fu 942 I2's rule. Plan without re-admission first; try it only when it would fire; keep it only when it joins more. A tie keeps the first plan.
+  - **The result.** The final scans (57,344 layouts) are equal to production everywhere except the 176 sides-first rows that now plan more.
