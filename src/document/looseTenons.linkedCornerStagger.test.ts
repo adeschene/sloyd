@@ -533,6 +533,31 @@ describe('B (fu 951): one width per linked set', () => {
   // centred, as on master. And Loose tenon again over the all-at-once result re-plans master's 4 (it kept all 6 before).
   const ids = (d: SloydDocument, keep: (n: string) => boolean) => worldParts(d).filter((b) => !b.name.startsWith('Rail') || keep(b.name)).map((b) => b.id);
   const frontBack = (n: string) => n === 'Rail 0' || n === 'Rail 1';
+  // Fu 955: front legs linked (one Shape), the front/back rails one Shape, the side rails another; the back legs plain. The sets fail
+  // test (iii) alone (its tier-1 prediction inside the unshared back legs) at every width, so before fu 955 they stayed CENTRED and
+  // the side joints were skipped (production 4, or 5 at 5"|6"). Offset at the widest width passing (i) and (ii), step 7 joins all but
+  // one: 7, fault-free, no stray, on the grid. The tenons are narrower than the centred plan's (the offset needs it): fewer joints at
+  // a wider width was the trade, and the joint count wins (the spec's pass bar refuses narrower only at an EQUAL count).
+  const frontLegsPairs = (d: SloydDocument) => linkByRole(d, new Map(d.boards.flatMap((b): [string, string][] => {
+    const role = b.name === 'Front left' || b.name === 'Front right' ? 'fl' : b.name === 'Rail 0' || b.name === 'Rail 1' ? 'fb'
+      : b.name === 'Rail 2' || b.name === 'Rail 3' ? 'sd' : null;
+    return role ? [[b.id, role]] : [];
+  })));
+  it('fu 955: front legs and rail pairs linked, a set failing only test (iii) is offset: 7 (production 4 or 5)', () => {
+    const WANT: Record<number, [number, number]> = { 2.3125: [0.8125, 0.75], 3: [1.125, 1.125], 4: [1.375, 1.375], 5: [1.75, 1.75] };
+    for (const [front, side] of [[2.3125, 3], [3, 4], [4, 5], [5, 6]] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `frontLegsPairs ${front}|${side} x${t} T ${T}`;
+      const d = frontLegsPairs(mixedTable(front, side, t, 'unlinked'));
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints, lp.skipped.map((s) => [s.a, s.b])]).toEqual([label, 7, [['Rail 3', 'Back right']]]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect(startsOnGrid(after), label).toBe(true);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [WANT[front]![0]], [WANT[front]![1]]]);
+    }
+  });
   it('front 2-5/16", back 5", sides 7", linked legs, front and back FIRST then the sides: master\'s 2 + 4', () => {
     for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125|5|7 x${t} T ${T}`;
