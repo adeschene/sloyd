@@ -8862,3 +8862,15 @@ fu 951's down offset only made the Rows 2 joints reach that check. The other fou
 **Results.** Against production, 1,748 layouts go from refused to planned and 80 gain joints. Everything else in 56,852 scanned planned layouts is equal, with no faults or strays.
 
 **What's left.** Quarter-turned legs with a turn-0 copy still refuse, correctly: the corner rule leaves each copy a different end. That is recorded as fu 959.
+
+## 2026-12-06 — corner tiers for single-row joints and head-on pairs (fu 949, 950; merged `e702b135`, deployed `7e92982b`)
+
+The user picked fu 949 and 950 together and ruled **A**: the tiers run only where a joint would be skipped today, so every plan that joins today is byte for byte unchanged.
+
+**What changed.** fu 947's tiers (stagger the later joint at its width; narrow the later joint at Auto width, then stagger; narrow both to one width, then stagger) now also run for Rows 1 and Auto corners and for head-on pairs. A table on 1" legs with 3/4" × 4" aprons goes from 4 joints to 8 (1-1/8" tenons at full depth); a 3/4" divider with shelves both sides goes from 1 joint to 2 (1-3/4" tenons offset 1-13/16").
+
+**The gates that keep rule A.** Never an Auto-doubled attempt (gate 1), never a single row C10 would retry (gate 1b, reading `c10RetryJoints`, the one home of that set), and `squareOrHeadOn` as the one corner test in `shopStagger` and clause (b). A single-row joint skipped for no room keeps its readmit flag (fu 953's carry). New skip words for single rows and shared parts (`looseTenonText.ts`).
+
+**Evidence.** Scans against production: the 953 harness (13 runs), the matrix (1,260 layouts), the table diff (4,008) and the widened head-on scan (4,500): 0 fewer, 0 planned→refused, 0 faults, 0 strays. The final review found no Critical; its fix wave recorded the head-on scan and pinned Fit's refusal. Browser check rows 1–3 PASS in the user's Chrome.
+
+**What's left.** Again on one side of a staggered head-on pair in a thin post keeps the old joint: the other mortise's floor sits inside `faceBlocked`'s 1/8" probe, which is never widened (fu 962, record-only). Copy review 960, test (iii) 961 (ask first), untestable guards 963. X-rays by eye owed.
