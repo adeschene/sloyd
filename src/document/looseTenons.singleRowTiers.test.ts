@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
 import type { Board, Mortise, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
-import { mortiseFaults, mortisesOf } from './mortises';
+import { mortiseFaults, mortisesOf, withMortises } from './mortises';
 import { flatDocument, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import { looseTenonJoints } from './looseTenons';
@@ -11,6 +11,11 @@ import { IMPERIAL, type Units } from '../units/length';
 import { mm } from './holes';
 import { linkByRole } from './roleLinks';
 import { plumbTable } from './looseTenonFixtures';
+import { looseAgainPlan } from './looseAgain';
+import { apronPlan, apronRefitPlan } from './aprons';
+import { addLooseApron, LOOSE_TABLE } from './apronLooseFixture';
+import { applyApronPlan, pairNamed } from './apronTenonsFixture';
+import { mapWorld } from './treeEdit';
 
 /*
  * Fu 949 (spec `2026-12-06-sloyd-single-row-corner-tiers-design.md`): a later SINGLE-ROW shop-made joint at a square corner (typed
@@ -303,5 +308,82 @@ describe('gate 2: a head-on pair takes the corner tiers (fu 950)', () => {
     for (const s of stored) expect(ms.find((x) => x.id === s.id)).toEqual(s);
     // The post's stations run against world z (as (a)): 8-5/16 + 1-7/8 and 2-15/16 + 1-7/8, world z 1-1/16" and 6-7/16".
     expect(ms.filter((x) => x.from === 'max').map((x) => [x.station, x.long, x.depth])).toEqual([[163 / 16, 13 / 8, 17 / 16], [77 / 16, 13 / 8, 17 / 16]]);
+  });
+});
+
+describe('readers', () => {
+  it('Again, single row: (a)\'s table at Rows 1, applied; Again on one leg and its two aprons re-makes both joints, no skip', () => {
+    const d0 = plumb(4);
+    const p0 = planOf(d0, { rows: 1 });
+    expect(p0.joints).toBe(8);
+    const d = sound(d0, p0);
+    const ids = ['FL', 'AF', 'AL'];
+    const p = looseAgainPlan(d, ids, { ...FIELDS, rows: 1 });
+    if (typeof p === 'string') throw new Error(`refused: ${p}`);
+    expect([p.joints, p.skipped]).toEqual([2, []]);
+    // `sound`'s joint count is the plan's; here the written document holds all eight (as (f) below).
+    const after = applyLooseTenons(d, p);
+    for (const b of flatDocument(after).boards) for (const m of mortisesOf(b)) expect(mortiseFaults(b, m, after.bandTypes)).toEqual([]);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+    expect(strays(after)).toBe(0);
+  });
+
+  it('Again, head-on: (a)\'s post applied; Again on the Right shelf alone keeps its joint in words, on all three parts it re-makes 2', () => {
+    // The staggered pair keeps both mortises at full depth h0 = 3/4 − 1/8 − 1/16 = 9/16" (stored 5/8"), so the Left mortise's floor sits
+    // inside the right face's 1/8" `faceBlocked` probe, which is never widened (`looseTenons.headOn.test.ts`' "ends inside the right
+    // face's 1/8" probe" documents the same probe): re-planning one side alone keeps it. Follow-up recorded (Task 6).
+    const d0 = post(0.75, 0.75, 11.25);
+    const d = sound(d0, planOf(d0, { rows: 1 }));
+    const one = looseAgainPlan(d, ['M', 'B'], { ...FIELDS, rows: 1 });
+    if (typeof one === 'string') throw new Error(`refused: ${one}`);
+    expect([one.joints, one.skipped]).toEqual([0, [{ a: 'Right shelf', b: 'Post', reason: "Post's thickness max face is already joined — its old loose tenons are kept" }]]);
+    const same = applyLooseTenons(d, one);
+    expect(worldParts(same).map((b) => [b.name, mortisesOf(b)])).toEqual(worldParts(d).map((b) => [b.name, mortisesOf(b)]));
+    for (const b of flatDocument(same).boards) for (const m of mortisesOf(b)) expect(mortiseFaults(b, m, same.bandTypes)).toEqual([]);
+    expect(looseTenonJoints(flatDocument(same))).toHaveLength(2);
+    // Both shelves and the Post: both joints re-made, none skipped.
+    const both = looseAgainPlan(d, ['M', 'A', 'B'], { ...FIELDS, rows: 1 });
+    if (typeof both === 'string') throw new Error(`refused: ${both}`);
+    expect([both.joints, both.skipped]).toEqual([2, []]);
+    sound(d, both);
+  });
+
+  /** `plumb(4)`'s four 1" legs alone (no aprons), unlinked. */
+  const legsOnly = (): SloydDocument => ({ ...createDocument('Legs'), boards: plumb(4).boards.filter((b) => !b.id.startsWith('A')) });
+  const OPTS = { ...LOOSE_TABLE, width: 4 };
+
+  it('Add apron: a second apron at a 1" unlinked leg is planned (master refuses), then Fit keeps or refuses in words, never a meet', () => {
+    // Front apron first, then the Left apron (square at the Front left leg). Master (the typed2 gate restored): "Can't loose-tenon Apron (1) – Front left leg: its mortise in Front left leg's thickness max face would meet another mortise, slot, hole or tenon in Front left leg."
+    const front = addLooseApron(legsOnly(), 'Front left leg', 'Front right leg', OPTS);
+    const ids = pairNamed(front, 'Front left leg', 'Back left leg');
+    const p = apronPlan(front, ids, OPTS);
+    if (typeof p === 'string') throw new Error(`refused: ${p}`);
+    const both = applyApronPlan(front, p);
+    const flat = flatDocument(both);
+    for (const b of flat.boards) for (const m of mortisesOf(b)) expect(mortiseFaults(b, m, both.bandTypes)).toEqual([]);
+    expect(looseTenonJoints(flat)).toHaveLength(4);
+    expect(strays(both)).toBe(0);
+
+    // Fit: the second apron 1/2" wider (its top kept, the bottom 1/2" lower), then Fit it.
+    const side = worldParts(both).find((b) => b.id === p.apron.id)!;
+    const wide = mapWorld(both, (w) => w.map((b) => (b.id === side.id ? { ...b, width: b.width + 0.5, position: [b.position[0], b.position[1] - 0.5, b.position[2]] as typeof b.position } : b)));
+    const fit = apronRefitPlan(wide, side.id);
+    if (typeof fit === 'string') {
+      expect(fit).toBe("Front left leg's mortise would meet another mortise — choose a different height, or a smaller tenon.");
+      return;
+    }
+    const patch = new Map(fit.aprons.map((a) => [a.id, a.patch]));
+    const legs = new Map(fit.legs.map((l) => [l.id, l]));
+    const after = mapWorld(wide, (w) => w.map((b) => {
+      const q = patch.get(b.id);
+      const l = legs.get(b.id);
+      let x = q ? { ...b, ...q } : b;
+      if (l) x = l.mortises ? withMortises({ ...x, holes: l.holes }, l.mortises) : { ...x, holes: l.holes };
+      return x;
+    }));
+    const fl = flatDocument(after);
+    for (const b of fl.boards) for (const m of mortisesOf(b)) expect(mortiseFaults(b, m, after.bandTypes)).toEqual([]);
+    expect(looseTenonJoints(fl)).toHaveLength(4);
+    expect(strays(after)).toBe(0);
   });
 });
