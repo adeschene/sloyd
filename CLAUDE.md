@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `af1e4e25` (master, merge of `turned-copy-agree`, fu 958; 952 closed), bundle `index-hxQXke9U.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-06; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `bf82e732`, `index-Tma0n203.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **Production: `7e92982b` (master, merge `e702b135` of `single-row-corner-tiers`, fu 949, 950), bundle `index-Dw-9Nkf0.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-06; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `af1e4e25`, `index-hxQXke9U.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 954, 955, 959, 961. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
