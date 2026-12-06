@@ -182,6 +182,24 @@ describe('Q6 (fu 951 C): definition copies plan at least master\'s plan', () => 
     expect(second(d)).toEqual(r3.position);
     return d;
   }
+  // Fu 952 (measured and KEPT, 2026-12-06): test (iii)'s definition clause in `setWidth` stays. Dropping it plans MORE on a TRANSLATED
+  // copy (front and back one Shape, the side rails one definition, 6" rails: 4 -> 8) but REFUSES the whole action on a TURNED copy
+  // (turn 180: master and HEAD plan 4; without the clause the set passes, tier 1 shifts the later joint into the definition, and the
+  // copies' mortises disagree). 16 layouts each way on unlinked legs, 4"-8" rails (the fu 952 scan). Pinned here: the turned copy
+  // keeps its 4.
+  it('fu 952: a TURNED definition copy at a typed-2 corner keeps master\'s 4 (test (iii)\'s definition clause stays)', () => {
+    for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `6x${t} T ${T}`;
+      const d0 = sideRailDefinition(6, t, 180);
+      const d = linkByRole(d0, new Map(d0.boards.filter((b) => b.name === 'Rail 0' || b.name === 'Rail 1').map((b) => [b.id, 'fb'])));
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints]).toEqual([label, 4]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
   // Measured on master (1d418a6c, the scratch master tree, 2026-12-05) and on HEAD: equal. With the gate (9610863e..ab491f67) the
   // translate was 4 (the side joints skipped "would meet the Rail 0 – … joint's mortise") and the turned copy 4.
   it('cross-boundary: side rails one definition placed twice, 8" rails: the translate plans master\'s 8; the turned copy master\'s refusal', () => {
