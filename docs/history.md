@@ -8846,3 +8846,19 @@ The user picked 953 + 952 from the ask-first set and left the method to Claude (
   - **The cause.** The first plan joined the same count but a different pair. A re-admitted earlier joint won a corner that production gave to a later one. Running production's Again on the branch's table, and the branch's Again on production's, showed Again was not at fault.
   - **The fix** (the user chose to diagnose and fix it) reuses fu 942 I2's rule. Plan without re-admission first; try it only when it would fire; keep it only when it joins more. A tie keeps the first plan.
   - **The result.** The final scans (57,344 layouts) are equal to production everywhere except the 176 sides-first rows that now plan more.
+
+## 2026-12-06 — a turned definition copy's mortises agree in any order (fu 958; fu 952 closed)
+
+fu 958 began as a regression fu 953's scans found: since fu 951, production refused 272 layouts master had planned. In those layouts the front and back rails are one definition, and the back copy is turned.
+
+**Tracing it** across the bisect commits and master showed two things.
+- **Master's "plan" at Rows 2 was partial.** It skipped every definition joint before step 9 and joined the other rails alone.
+- **The refusal itself was older than fu 951.** Master refused the same layouts at Rows 1. Dumping step 9's lists found the cause: both copies planned the SAME mortises, listed in opposite order. `oneTargetPerGroup` compared them position by position, and mortises are stored unsorted. A turned copy meets its joints end-reversed, so its list came out reversed.
+
+fu 951's down offset only made the Rows 2 joints reach that check. The other four planners write sorted lists, so the bug was loose tenons' alone.
+
+**The fix** matches copies as a multiset. With it in place, fu 952's clause turned out to have been kept only for the same false refusal. Re-measured, dropping it planned more and never fewer, so it was dropped by fu 952's own spec rule.
+
+**Results.** Against production, 1,748 layouts go from refused to planned and 80 gain joints. Everything else in 56,852 scanned planned layouts is equal, with no faults or strays.
+
+**What's left.** Quarter-turned legs with a turn-0 copy still refuse, correctly: the corner rule leaves each copy a different end. That is recorded as fu 959.
