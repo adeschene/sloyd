@@ -141,6 +141,10 @@ function agreeMortises(x: readonly Mortise[], y: readonly Mortise[]): boolean {
   });
 }
 
+/** Fu 950 (single-row corner tiers spec, gate 2): two mortise axes in one part are SQUARE (perpendicular) or HEAD-ON (exactly
+ *  opposed): the corners fu 947's tiers stagger. The ONE test, at `shopStagger`'s planned pair and clause (b)'s stored mortises. */
+const squareOrHeadOn = (u: V3, v: V3): boolean => { const k = dot(u, v); return Math.abs(k) < 1e-9 || k <= -1 + 1e-9; };
+
 /** A mortise's mouth centre in the world (its frame's `centre`, on the entry face, through `toWorld`: inv 44). */
 const worldCentre = (b: Board, m: Mortise): V3 => {
   const c = mortiseFrame(b, m).centre;
@@ -714,7 +718,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * layout that joins today plans byte for byte as before"); for a later joint NOT typed 2, C10 would retry nothing because of this
    * skip (`c10Retries`, gate 1b: the builder check measured 42 plumb tables, a thick front apron doubled on Auto and thin sides, that
    * join 8 of 8 today by C10's single retry of the EARLIER joint and that the tiers re-planned instead); no Domino on either joint;
-   * the two joints' mortises on `b` SQUARE (axes perpendicular; a head-on pair keeps fu 907's even split); `b` not `unstaggered`;
+   * the two joints' mortises on `b` SQUARE or HEAD-ON (`squareOrHeadOn`, fu 950: a head-on pair the even split leaves under `hMin`
+   * is staggered as a square one is; tier 1 judges at `h0`, where the two overlap); `b` not `unstaggered`;
    * no re-used entry (fu 940) in `later`; `later` not yet shifted or narrowed this settle. Then the tiers, in order: (1) stagger `later` at its width, `staggerOf` judged with EVERY entry at its unshortened `h0` (at shortened
    * depths nothing meets and it returns 0: measured). A non-zero shift is set and the pass re-runs (`'restart'`, from `h0`, so a third
    * joint the moved one meets is judged by the rule again). Failing that, NARROW TO FIT (Auto width only, never a Domino or a stored
@@ -744,7 +749,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     if (!le) return today;
     if (earlier >= 0) {
       const ee = on(earlier);
-      if (!ee || Math.abs(dot(mortiseFrame(b, mOn(b, le)).axis, mortiseFrame(b, mOn(b, ee)).axis)) >= 1e-9) return today;
+      if (!ee || !squareOrHeadOn(mortiseFrame(b, mOn(b, le)).axis, mortiseFrame(b, mOn(b, ee)).axis)) return today;
     }
     if (unstaggered(b) || entries.some((e) => e.joint === later && e.reuse)) return today;
     if (shift.has(later) || fixedShift.has(later) || width.has(later)) return today;
@@ -874,12 +879,13 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         if (nears.some((x) => x === null)) continue;
         const h = Math.min(e.h0, floorGrid(Math.min(...(nears as number[])) - c - TOUCH));
         if (h < r.hMin - EPS) {
-          // Fu 947 clause (b): a shop-made entry that cannot shorten past the stored mortises it meets, EVERY one SQUARE to it (a
-          // head-on one keeps today's path: step 8's fault), is staggered past them where `shopStagger`'s gates hold (tiers 1 and 2;
-          // a stored mortise never moves or narrows); its plain `{ later, earlier }` (a gate failed) leaves today's path too.
+          // Fu 947 clause (b): a shop-made entry that cannot shorten past the stored mortises it meets, EVERY one SQUARE or (fu 950)
+          // HEAD-ON to it (`squareOrHeadOn`; before fu 950 a head-on one kept step 8's fault), is staggered past them where
+          // `shopStagger`'s gates hold (tiers 1 and 2; a stored mortise never moves or narrows); its plain `{ later, earlier }` (a
+          // gate failed) leaves today's path too.
           // A stored DOMINO among them keeps today's path too (fix round 1: the stagger is for two SHOP-MADE entries; a corner with
           // any Domino keeps its current branches).
-          if (hit.some((m) => m.domino !== undefined || Math.abs(dot(fe.axis, mortiseFrame(b, m).axis)) >= 1e-9)) continue;
+          if (hit.some((m) => m.domino !== undefined || !squareOrHeadOn(fe.axis, mortiseFrame(b, m).axis))) continue;
           const st = shopStagger(e.joint, -1, b, storedJointName(byId.get(e.s.b.id)!, hit[0]), e.s.b.name);
           if (st !== 'restart' && st.part === undefined) continue;
           return st;
@@ -959,8 +965,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       const too = p.h < r.hMin - EPS ? p : q.h < r.hMin - EPS ? q : undefined;
       const [bp, bq] = (blameSetter && too ? blamed(too) : undefined) ?? [p, q];
       if (too || meets(withNew(targetBoard(targetOf(p.s.b.id)), [p, q]), p)) {
-        // Fu 947: a shop-made square corner whose later joint is typed Rows 2 is staggered where it can be (`shopStagger`'s gates;
-        // else today's skip), judged on the BLAMED pair's part.
+        // Fu 947: a shop-made square (or, fu 950, head-on) corner whose later joint is not Auto-doubled (fu 949) is staggered where
+        // it can be (`shopStagger`'s gates; else today's skip), judged on the BLAMED pair's part.
         const [later, earlier] = [Math.max(bp.joint, bq.joint), Math.min(bp.joint, bq.joint)];
         const lat = bp.joint === later ? bp : bq;
         // Fu 953: re-admittable only when the pair MEETS at depths no third pair set (`too`: a depth cause, not the met joint alone).

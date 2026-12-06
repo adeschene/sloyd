@@ -6,7 +6,9 @@ import { mortiseFaults, mortisesOf } from './mortises';
 import { flatDocument, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import { looseTenonJoints } from './looseTenons';
-import { looseNoRoomToStagger } from './looseTenonText';
+import { looseMeetsDomino, looseNoRoomToStagger } from './looseTenonText';
+import { IMPERIAL, type Units } from '../units/length';
+import { mm } from './holes';
 import { linkByRole } from './roleLinks';
 import { plumbTable } from './looseTenonFixtures';
 
@@ -14,6 +16,8 @@ import { plumbTable } from './looseTenonFixtures';
  * Fu 949 (spec `2026-12-06-sloyd-single-row-corner-tiers-design.md`): a later SINGLE-ROW shop-made joint at a square corner (typed
  * Rows 1, Auto that planned one row, Auto retried single by C10) takes fu 947's corner tiers where today's step 7 would skip it (rule
  * A: only where it would skip). An Auto-DOUBLED joint never does (gate 1), and a skip C10 would retry is left to C10 (gate 1b).
+ * Fu 950 (gate 2): a HEAD-ON pair (axes exactly opposed) takes them as a square one does, planned (a pair the even split leaves
+ * under 3/8") or against a stored mortise (clause (b)).
  */
 
 const FIELDS: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
@@ -189,4 +193,115 @@ describe('readmit carry (fu 953, builder check Q3)', () => {
   // shortened prisms never meet; a pair meeting anything else alone is not a corner. The spec's builder check found no layout in
   // 4,008, and none was found here: the carry is pinned by reading, not by a fixture.
   it.todo('fu 953 readmit on a single-row no-room skip: no fixture found');
+});
+
+/** `docs/superpowers/plans/949-scan/matrix.probe.ts.txt`'s `post`: an upright post `d` thick (its thickness along X, from x = 18) and
+ *  two flat shelves `t` thick and `w` wide butted to its two faces at y 15 (`looseTenons.headOn.test.ts`' fixture, any width). */
+function post(d: number, t: number, w: number, units: Units = IMPERIAL): SloydDocument {
+  const p = createBoard({ id: 'M', name: 'Post', length: 30, width: w, thickness: d, posture: 'upright', rotation: 90, position: [18, 0, 0] });
+  const shelf = (id: string, name: string, x: number) => createBoard({ id, name, length: 12, width: w, thickness: t, position: [x, 15, 0] });
+  return { ...createDocument('h'), units, boards: [p, shelf('A', 'Left shelf', 6), shelf('B', 'Right shelf', 18 + d)] };
+}
+/** Part `name`'s mortises after writing, as `[from, station, long, depth]`, in stored order. */
+const rowsOf = (d: SloydDocument, p: Plan, name: string) => partMortises(d, p, name).map((x) => [x.from, x.station, x.long, x.depth]);
+
+describe('gate 2: a head-on pair takes the corner tiers (fu 950)', () => {
+  it('(a) a 3/4" post, 3/4" × 11-1/4" shelves, Rows 1 and Auto: 2 joints (master 1), both narrowed to 1-3/4", the later 1-13/16" along, full depth', () => {
+    // Master: the even split floorGrid((3/4 − 1/8 − 1/32) / 2) = 1/4" < 3/8", the later joint skipped (`looseWouldMeet`). By hand:
+    // T 1/4"; h0 = 3/4 − 1/8 − 1/16 = 9/16" in the post (stored 5/8"), 1" in each shelf's end (stored 1-1/16"). The run is 11-1/4"
+    // less two 1/4" stops (10-3/4"); N = round(11.25 / 6) = 2, W = 2", centres 2-15/16" and 8-5/16" (starts 1-15/16, 7-5/16), so a
+    // joint may move ±1-11/16" (`runBounds`). Tier 1 needs ceilGrid(2 + 1/32) = 2-1/16": no. Tier 2 (the later alone at w, the
+    // bounds widened by (2 − w)/2): (2 + w)/2 + 1/32 ≤ 1-11/16 + (2 − w)/2 first holds at w = 1-5/8". Tier 3 (both at w):
+    // ceilGrid(w + 1/32) ≤ 1-11/16 + (2 − w)/2 first holds at w = 1-3/4" (1-13/16 ≤ 1-13/16; at 1-7/8: 1-15/16 > 1-3/4). Tier 3's
+    // smaller width 1-3/4" beats tier 2's 1-5/8": both joints 1-3/4", the later shifted 1-13/16" (the tie toward the run's start).
+    for (const rows of [1, null] as const) {
+      const d = post(0.75, 0.75, 11.25);
+      const p = planOf(d, { rows });
+      expect([rows, p.joints, p.doubled, p.skipped]).toEqual([rows, 2, 0, []]);
+      sound(d, p);
+      const L = 7 / 4;
+      expect([rows, rowsOf(d, p, 'Post')]).toEqual([rows, [
+        ['min', 133 / 16, L, 5 / 8], ['min', 47 / 16, L, 5 / 8], ['max', 133 / 16 + 29 / 16, L, 5 / 8], ['max', 47 / 16 + 29 / 16, L, 5 / 8],
+      ]]);
+      expect([rows, rowsOf(d, p, 'Left shelf').map((x) => [x[1], x[2], x[3]])]).toEqual([rows, [[47 / 16, L, 17 / 16], [133 / 16, L, 17 / 16]]]);
+      // The post's width runs against world z (its stations are 11-1/4" − z): the later joint's post stations are its shelf's
+      // mirrored, each 1-13/16" toward the shelves' run start (z = 0).
+      expect([rows, rowsOf(d, p, 'Right shelf').map((x) => [x[1], x[2], x[3]])]).toEqual([rows, [[18 / 16, L, 17 / 16], [104 / 16, L, 17 / 16]]]);
+    }
+  });
+
+  it('(b) a 3/4" post, 3/4" × 2" shelves: 1 joint, the skip in the single-row no-room words', () => {
+    // Run 2" − 2 × 1/4" = 1-1/2", one 1-1/2" tenon, no room either way; tier 3 at the floor 2T = 1/2" needs ceilGrid(1/2 + 1/32) =
+    // 9/16" against (1-1/2 − 1/2)/2 = 1/2": no. Master: `looseWouldMeet('Left shelf – Post')`.
+    for (const rows of [1, null] as const) {
+      const d = post(0.75, 0.75, 2);
+      const p = planOf(d, { rows });
+      expect([rows, p.joints, p.skipped]).toEqual([rows, 1, [{ a: 'Right shelf', b: 'Post', reason: looseNoRoomToStagger('Left shelf – Post', 'Post', 'single') }]]);
+      sound(d, p);
+    }
+  });
+
+  it('(c) typed Rows 2, a 3/4" post, 1-1/2" × 11-1/4" shelves: 2 joints (master 1) at 1-3/4"', () => {
+    // As (a) along the run (the same run, stops and 2" width; the two rows of 3/8" share every station): tier 3 at 1-3/4", the later
+    // joint 1-13/16" along. Master (`looseTenons.cornerStagger.test.ts`' 'head-on 0.75 shelves 1.5 rows 2'): 1 joint.
+    const d = post(0.75, 1.5, 11.25);
+    const p = planOf(d, { rows: 2 });
+    expect([p.joints, p.doubled, p.skipped]).toEqual([2, 2, []]);
+    sound(d, p);
+    const posts = rowsOf(d, p, 'Post');
+    expect(posts).toHaveLength(8);
+    expect(new Set(posts.map((x) => x[2]))).toEqual(new Set([7 / 4]));
+    expect(new Set(posts.map((x) => x[3]))).toEqual(new Set([5 / 8]));
+    expect(new Set(posts.filter((x) => x[0] === 'min').map((x) => x[1]))).toEqual(new Set([47 / 16, 133 / 16]));
+    expect(new Set(posts.filter((x) => x[0] === 'max').map((x) => x[1]))).toEqual(new Set([162 / 16, 76 / 16]));
+  });
+
+  it('(d) a 1" post, Domino left, shop right (fu 923\'s fixture): the later joint skipped in Domino words, as on master', () => {
+    const d = post(1, 0.75, 11.25);
+    const p = looseTenonPlan(d, ALL(d), FIELDS, { dominoFor: (j) => ([j.a, j.b].includes('A') ? '8x40' : null) });
+    if (typeof p === 'string') throw new Error(p);
+    expect([p.joints, p.skipped]).toEqual([1, [{ a: 'Right shelf', b: 'Post', reason: looseMeetsDomino('Left shelf – Post', 'Post') }]]);
+  });
+
+  it('(e) metric: a 19 mm post, 19 mm × 286 mm shelves: 2 joints, both 44 mm, every mouth start on the whole-mm grid', () => {
+    // Run 286 − 2 × 6 = 274 mm, N = 2, W = 50 mm, starts 43.5 → the grid (a joint may move about ±43 mm). Tier 1: 51 mm, no. Tier 3
+    // (both at w = 50 − 2k): ceil(w + 0.79375) ≤ 43 + (50 − w)/2 first holds at 44 mm (45 ≤ 46; at 46: 47 > 45), beating tier 2's 42.
+    const d = post(mm(19), mm(19), mm(286), { display: 'metric-mm', precision: 16 });
+    const p = planOf(d);
+    expect([p.joints, p.skipped]).toEqual([2, []]);
+    sound(d, p);
+    for (const name of ['Post', 'Left shelf', 'Right shelf']) {
+      const ms = partMortises(d, p, name);
+      expect(ms).toHaveLength(4 / (name === 'Post' ? 1 : 2));
+      for (const x of ms) {
+        expect(x.long * 25.4).toBeCloseTo(44, 9);
+        const start = (x.station - x.long / 2) * 25.4;
+        expect(Math.abs(start - Math.round(start))).toBeLessThan(1e-6);
+      }
+    }
+  });
+
+  it('(f) clause (b): Left shelf alone on a 1-1/2" post, then the Right shelf alone: staggered past the stored head-on mortises (master: step 8\'s skip)', () => {
+    // The stored left mortises are 17/16" deep; the right's room is floorGrid(1-1/2 − 17/16 − 1/16 − 1/32) = 5/16" < 3/8" (master
+    // left it to step 8: `its mortise in Post's thickness max face would meet …`). Tier 1 needs 2-1/16" past ±1-11/16": no. Tier 2
+    // only (a stored mortise never narrows): (2 + w)/2 + 1/32 ≤ 1-11/16 + (2 − w)/2 first holds at w = 1-5/8", shift 1-7/8".
+    const d0 = post(1.5, 0.75, 11.25);
+    const a = looseTenonPlan(d0, ['M', 'A'], FIELDS);
+    if (typeof a === 'string') throw new Error(a);
+    expect([a.joints, a.skipped]).toEqual([1, []]);
+    const d = applyLooseTenons(d0, a);
+    const stored = mortisesOf(worldParts(d).find((b) => b.id === 'M')!);
+    const p = looseTenonPlan(d, ['M', 'B'], FIELDS);
+    if (typeof p === 'string') throw new Error(p);
+    expect([p.joints, p.skipped]).toEqual([1, []]);
+    // `sound`'s count is the plan's (1); here the written document holds both joints.
+    const after = applyLooseTenons(d, p);
+    for (const b of flatDocument(after).boards) for (const x of mortisesOf(b)) expect(mortiseFaults(b, x, after.bandTypes)).toEqual([]);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(2);
+    expect(strays(after)).toBe(0);
+    const ms = mortisesOf(worldParts(after).find((b) => b.id === 'M')!);
+    for (const s of stored) expect(ms.find((x) => x.id === s.id)).toEqual(s);
+    // The post's stations run against world z (as (a)): 8-5/16 + 1-7/8 and 2-15/16 + 1-7/8, world z 1-1/16" and 6-7/16".
+    expect(ms.filter((x) => x.from === 'max').map((x) => [x.station, x.long, x.depth])).toEqual([[163 / 16, 13 / 8, 17 / 16], [77 / 16, 13 / 8, 17 / 16]]);
+  });
 });
