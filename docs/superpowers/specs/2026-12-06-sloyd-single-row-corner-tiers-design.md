@@ -71,7 +71,7 @@ so with a remedy that fits a single-row joint.
 `autoDoubled` is per pass (`planOnce`): a joint C10 retries single is not in it on the retry. Typed 2 joints are not in it either, so
 typed 2 keeps its path. (A typed Rows 1 joint, an Auto single, and an Auto retried-single joint now pass.)
 
-**Gate 1b (an Auto-doubled EARLIER joint; builder check Q1, rule A).** `shopStagger` also returns today's skip when C10 would retry
+**Gate 1b (an Auto-doubled EARLIER joint; builder check Q1, rule A).** For a later joint NOT typed 2 (typed 2 keeps fu 947's path byte for byte; *amended during execution*, the code restricts it so), `shopStagger` also returns today's skip when C10 would retry
 another joint because of this skip: the EARLIER joint is in `autoDoubled`, or (fu 938 I1's set) an Auto-doubled live joint has an
 entry on a Shape target the later joint touches. C10 then retries it single exactly as now; on the retry, if the corner still skips,
 the tiers run. *Measured by the builder check:* without 1b, 42 plumb-table layouts with a thick (1-1/2", doubled on Auto) front apron

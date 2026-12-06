@@ -625,22 +625,22 @@ exports[`byte for byte: every plan master joins or skips outside the gates is un
     {
       "a": "Rail 2",
       "b": "Front left",
-      "reason": "would meet the Rail 0 – Front left joint's mortise",
+      "reason": "its loose tenons would meet the Rail 0 – Front left joint's mortises inside Front left, and the joint isn't long enough to offset them clear (try a thinner tenon)",
     },
     {
       "a": "Rail 3",
       "b": "Front right",
-      "reason": "would meet the Rail 0 – Front right joint's mortise",
+      "reason": "its loose tenons would meet the Rail 0 – Front right joint's mortises inside Front right, and the joint isn't long enough to offset them clear (try a thinner tenon)",
     },
     {
       "a": "Rail 2",
       "b": "Back left",
-      "reason": "would meet the Rail 1 – Back left joint's mortise",
+      "reason": "its loose tenons would meet the Rail 1 – Back left joint's mortises inside Back left, and the joint isn't long enough to offset them clear (try a thinner tenon)",
     },
     {
       "a": "Rail 3",
       "b": "Back right",
-      "reason": "would meet the Rail 1 – Back right joint's mortise",
+      "reason": "its loose tenons would meet the Rail 1 – Back right joint's mortises inside Back right, and the joint isn't long enough to offset them clear (try a thinner tenon)",
     },
   ],
 }
@@ -789,22 +789,22 @@ exports[`byte for byte: every plan master joins or skips outside the gates is un
     {
       "a": "Rail 2",
       "b": "Front left",
-      "reason": "would meet the Rail 0 – Front left joint's mortise",
+      "reason": "its loose tenons would meet the Rail 0 – Front left joint's mortises inside Front left, and the joint isn't long enough to offset them clear (try a thinner tenon)",
     },
     {
       "a": "Rail 3",
       "b": "Front right",
-      "reason": "would meet the Rail 0 – Front right joint's mortise",
+      "reason": "its loose tenons would meet the Rail 0 – Front right joint's mortises inside Front right, and the joint isn't long enough to offset them clear (try a thinner tenon)",
     },
     {
       "a": "Rail 2",
       "b": "Back left",
-      "reason": "would meet the Rail 1 – Back left joint's mortise",
+      "reason": "its loose tenons would meet the Rail 1 – Back left joint's mortises inside Back left, and the joint isn't long enough to offset them clear (try a thinner tenon)",
     },
     {
       "a": "Rail 3",
       "b": "Back right",
-      "reason": "would meet the Rail 1 – Back right joint's mortise",
+      "reason": "its loose tenons would meet the Rail 1 – Back right joint's mortises inside Back right, and the joint isn't long enough to offset them clear (try a thinner tenon)",
     },
   ],
 }
@@ -7345,7 +7345,7 @@ exports[`byte for byte: every plan master joins or skips outside the gates is un
 }
 `;
 
-exports[`byte for byte: every plan master joins or skips outside the gates is unchanged (fu 947) > head-on (a 3/4" middle side, fu 907) with Rows 2 typed: master's plan > head-on 0.75 rows 2 1`] = `
+exports[`byte for byte: every plan master joins or skips outside the gates is unchanged (fu 947) > head-on (a 3/4" middle side, fu 907) with Rows 2 typed: 3/4" shelves master's plan, 1-1/2" shelves staggered (fu 950) > head-on 0.75 rows 2 1`] = `
 {
   "joints": 0,
   "mortises": [
@@ -7372,131 +7372,6 @@ exports[`byte for byte: every plan master joins or skips outside the gates is un
       "a": "Right shelf",
       "b": "Post",
       "reason": "the joint is too thin for 2 rows of 1/4" loose tenons (needs 7/8")",
-    },
-  ],
-}
-`;
-
-exports[`byte for byte: every plan master joins or skips outside the gates is unchanged (fu 947) > head-on (a 3/4" middle side, fu 907) with Rows 2 typed: master's plan > head-on 0.75 shelves 1.5 rows 2 1`] = `
-{
-  "joints": 1,
-  "mortises": [
-    [
-      "Post",
-      [
-        {
-          "acrossFrom": "min",
-          "along": "width",
-          "alongFrom": "min",
-          "depth": 0.625,
-          "face": "thickness",
-          "from": "min",
-          "inset": 15.4375,
-          "long": 2,
-          "short": 0.375,
-          "station": 8.3125,
-        },
-        {
-          "acrossFrom": "min",
-          "along": "width",
-          "alongFrom": "min",
-          "depth": 0.625,
-          "face": "thickness",
-          "from": "min",
-          "inset": 16.0625,
-          "long": 2,
-          "short": 0.375,
-          "station": 8.3125,
-        },
-        {
-          "acrossFrom": "min",
-          "along": "width",
-          "alongFrom": "min",
-          "depth": 0.625,
-          "face": "thickness",
-          "from": "min",
-          "inset": 15.4375,
-          "long": 2,
-          "short": 0.375,
-          "station": 2.9375,
-        },
-        {
-          "acrossFrom": "min",
-          "along": "width",
-          "alongFrom": "min",
-          "depth": 0.625,
-          "face": "thickness",
-          "from": "min",
-          "inset": 16.0625,
-          "long": 2,
-          "short": 0.375,
-          "station": 2.9375,
-        },
-      ],
-    ],
-    [
-      "Left shelf",
-      [
-        {
-          "acrossFrom": "min",
-          "along": "width",
-          "alongFrom": "min",
-          "depth": 1.0625,
-          "face": "length",
-          "from": "max",
-          "inset": 0.4375,
-          "long": 2,
-          "short": 0.375,
-          "station": 2.9375,
-        },
-        {
-          "acrossFrom": "min",
-          "along": "width",
-          "alongFrom": "min",
-          "depth": 1.0625,
-          "face": "length",
-          "from": "max",
-          "inset": 1.0625,
-          "long": 2,
-          "short": 0.375,
-          "station": 2.9375,
-        },
-        {
-          "acrossFrom": "min",
-          "along": "width",
-          "alongFrom": "min",
-          "depth": 1.0625,
-          "face": "length",
-          "from": "max",
-          "inset": 0.4375,
-          "long": 2,
-          "short": 0.375,
-          "station": 8.3125,
-        },
-        {
-          "acrossFrom": "min",
-          "along": "width",
-          "alongFrom": "min",
-          "depth": 1.0625,
-          "face": "length",
-          "from": "max",
-          "inset": 1.0625,
-          "long": 2,
-          "short": 0.375,
-          "station": 8.3125,
-        },
-      ],
-    ],
-    [
-      "Right shelf",
-      [],
-    ],
-  ],
-  "skipped": [
-    {
-      "a": "Right shelf",
-      "b": "Post",
-      "reason": "would meet the Left shelf – Post joint's mortise",
     },
   ],
 }

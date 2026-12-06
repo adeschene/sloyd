@@ -19,7 +19,8 @@ import { linkByRole } from './roleLinks';
  * Shop-made loose tenons at a corner (fu 947, spec `2026-12-04-sloyd-shop-made-corner-stagger-design.md`): where a SQUARE corner of
  * two shop-made joints, the later one TYPED Rows 2, would skip the later one, the later joint is staggered along its run (tier 1).
  * Everything else (Rows Auto, Rows 1, Dominos, linked legs, head-on pairs) is byte for byte as master (the snapshots, taken on
- * master before the change).
+ * master before the change). Fu 949 widened the tiers to single-row later joints (Rows 1, Auto single or retried single): the pins
+ * that changed say "by ruling (fu 949)" with the old value.
  */
 
 type Pair = readonly [string, string];
@@ -60,6 +61,10 @@ function written(d: SloydDocument, f: LooseFields) {
 
 describe('byte for byte: every plan master joins or skips outside the gates is unchanged (fu 947)', () => {
   it('Rows Auto and Rows 1 at every matrix size: exactly master\'s plan (snapshot taken before the change)', () => {
+    // By ruling (fu 949, single rows take the tiers; the title is the snapshot key, kept): every plan is still master's but the
+    // 1-1/2"-wide rails' (`1.5x1.5 rows null`, `1.5x1.5 rows 1`): the same 4 skips, now in the single-row no-room words (`…, and the
+    // joint isn't long enough to offset them clear (try a thinner tenon)`); old value `would meet the Rail 0 – Front left joint's
+    // mortise` (and kin). Checked by diffing every entry against the old literal: only those 8 reasons changed.
     for (const w of [1.5, 3, 4, 5, 6, 8]) for (const t of [1, 1.5]) for (const rows of [null, 1] as const) {
       expect(written(railTable(w, t), { ...FIELDS, rows })).toMatchSnapshot(`${w}x${t} rows ${rows}`);
     }
@@ -78,9 +83,25 @@ describe('byte for byte: every plan master joins or skips outside the gates is u
     }
   });
 
-  it('head-on (a 3/4" middle side, fu 907) with Rows 2 typed: master\'s plan', () => {
+  it('head-on (a 3/4" middle side, fu 907) with Rows 2 typed: 3/4" shelves master\'s plan, 1-1/2" shelves staggered (fu 950)', () => {
+    // 3/4" shelves are too thin for 2 rows: master's plan (snapshot, its key renamed with the title, content unchanged).
     expect(written(post(0.75, 0.75), { ...FIELDS, rows: 2 })).toMatchSnapshot('head-on 0.75 rows 2');
-    expect(written(post(0.75, 1.5), { ...FIELDS, rows: 2 })).toMatchSnapshot('head-on 0.75 shelves 1.5 rows 2');
+    // By ruling (fu 950, head-on pairs take the corner tiers at any Rows). Old value (master, snapshot 'head-on 0.75 shelves 1.5 rows
+    // 2'): 1 joint, the Right shelf's skipped `would meet the Left shelf – Post joint's mortise`, the post's two 2" rows per station
+    // at 2-15/16" and 8-5/16", 5/8" deep. Now tier 3 as on a single row (`looseTenons.singleRowTiers.test.ts` gate 2 (a), (c)): both
+    // joints 1-3/4", the later 1-13/16" along, every post mortise at full depth 5/8".
+    const d = post(0.75, 1.5);
+    const lp = planOf(d, { ...FIELDS, rows: 2 });
+    expect([lp.joints, lp.doubled, lp.skipped]).toEqual([2, 2, []]);
+    const after = applyLooseTenons(d, lp);
+    expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(2);
+    const ms = mortisesOf(worldParts(after).find((b) => b.id === 'M')!);
+    expect(ms.map((m) => [m.from, m.station, m.long, m.depth])).toEqual([
+      ...[133 / 16, 47 / 16].flatMap((st) => [['min', st, 7 / 4, 5 / 8], ['min', st, 7 / 4, 5 / 8]]),
+      ...[162 / 16, 76 / 16].flatMap((st) => [['max', st, 7 / 4, 5 / 8], ['max', st, 7 / 4, 5 / 8]]),
+    ]);
   });
 });
 
@@ -506,13 +527,25 @@ describe('clause (b): a planned typed-2 shop-made joint staggered past a STORED 
     expect(lb.skipped).toEqual([{ a: 'Rail 2', b: 'Front left', reason: looseNoRoomPastStored('Front left') }]);
   });
 
-  it('a gate that fails (Rows 1 or Auto) keeps today\'s path against the stored joint: step 8\'s fault skip, as on master', () => {
-    // The 8" table with Rail 0 – Front left stored (2 rows): Rail 2 planned Rows 1 or Auto cannot shorten past it and is not typed 2,
-    // so clause (b) leaves it to step 8 (the reason captured from master's path).
+  it('a SINGLE-ROW later joint (Rows 1 or Auto) staggers past the stored joint too: one row, 2" wide, 2-1/16" up, full depth (fu 949)', () => {
+    // The 8" table with Rail 0 – Front left stored (2 rows): Rail 2 planned Rows 1 or Auto cannot shorten past it. By ruling (fu 949)
+    // a single-row later joint takes the tiers (Auto: its doubled attempt keeps today's path, step 8 faults it, C10 retries it single,
+    // and the single retry staggers). Old value (fu 947, master): 0 joints, skipped `its mortise in Front left's thickness min face
+    // would meet another mortise, slot, hole or tenon in Front left` (step 8). Tier 1 as (i): the stored 2" mortise centred at y 24,
+    // Rail 2's at its width moved by ceilGrid(2 + 1/32) = 2-1/16" up.
     for (const rows of [1, null] as const) {
       const d = storedFront(8, 1.5);
+      const stored = legMortises(d);
       const lp = planOf(d, [idOf(d, 'Rail 2'), idOf(d, 'Front left')], { ...rows2(0.25), rows });
-      expect([rows, lp.joints, lp.skipped]).toEqual([rows, 0, [{ a: 'Rail 2', b: 'Front left', reason: 'its mortise in Front left\'s thickness min face would meet another mortise, slot, hole or tenon in Front left' }]]);
+      expect([rows, lp.joints, lp.doubled, lp.skipped]).toEqual([rows, 1, 0, []]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after)).toBe(true);
+      expect(unpairedMortises(after)).toEqual([]);
+      for (const m of stored) expect(legMortises(after).find((x) => x.id === m.id)).toEqual(m);
+      const front = jointMortises(after, 'Rail 0', 'Front left');
+      const sideMs = jointMortises(after, 'Rail 2', 'Front left');
+      expect(sideMs.ms.map((m) => [m.long, m.depth])).toEqual([[2, 17 / 16]]);
+      for (const m of sideMs.ms) expect(worldY(sideMs.b, m) - worldY(front.b, front.ms[0]!)).toBeCloseTo(2.0625, 9);
     }
   });
 
@@ -530,15 +563,28 @@ describe('clause (b): a planned typed-2 shop-made joint staggered past a STORED 
     }
   });
 
-  it('a HEAD-ON stored mortise keeps today\'s path: a 1-1/2" post, Left shelf stored, Right shelf typed Rows 2 skips in step 8\'s words', () => {
-    // Clause (b) staggers only past stored mortises SQUARE to the entry (Task 1 review M3); a head-on one (fu 907/922) keeps the
-    // fault skip master gives (captured before the change).
+  it('a HEAD-ON stored mortise staggers too (fu 950): a 1-1/2" post, Left shelf stored, Right shelf typed Rows 2 staggered past it', () => {
+    // By ruling (fu 950: clause (b) accepts a stored mortise SQUARE or HEAD-ON to the entry, `squareOrHeadOn`). Old value (master,
+    // captured before fu 947): 0 joints, skipped `its mortise in Post's thickness max face would meet another mortise, slot, hole or
+    // tenon in Post` (step 8). Now: the stored 17/16"-deep left mortises leave the right floorGrid(1-1/2 − 17/16 − 1/16 − 1/32) =
+    // 5/16" < 3/8"; tier 1 needs 2-1/16" past ±1-11/16": no; tier 2 (a stored mortise never narrows) at 1-5/8", 1-7/8" along, full
+    // depth (`looseTenons.singleRowTiers.test.ts` gate 2 (f), the same arithmetic on a single row).
     const d0 = post(1.5, 1.5);
     const a = planOf(d0, ['M', 'A'], rows2(0.25));
     expect([a.joints, a.skipped]).toEqual([1, []]);
     const d = applyLooseTenons(d0, a);
+    const stored = mortisesOf(worldParts(d).find((x) => x.id === 'M')!);
     const b = planOf(d, ['M', 'B'], rows2(0.25));
-    expect([b.joints, b.skipped]).toEqual([0, [{ a: 'Right shelf', b: 'Post', reason: 'its mortise in Post\'s thickness max face would meet another mortise, slot, hole or tenon in Post' }]]);
+    expect([b.joints, b.doubled, b.skipped]).toEqual([1, 1, []]);
+    const after = applyLooseTenons(d, b);
+    expect(faultFree(after)).toBe(true);
+    expect(unpairedMortises(after)).toEqual([]);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(2);
+    const ms = mortisesOf(worldParts(after).find((x) => x.id === 'M')!);
+    for (const m of stored) expect(ms.find((x) => x.id === m.id)).toEqual(m);
+    expect(ms.filter((m) => m.from === 'max').map((m) => [m.station, m.long, m.depth])).toEqual(
+      [163 / 16, 77 / 16].flatMap((st) => [[st, 13 / 8, 17 / 16], [st, 13 / 8, 17 / 16]]),
+    );
   });
 
   it('(iv) Loose tenon again on the 8" table\'s staggered Rail 2 – Front left: re-made, not kept or skipped, fault-free', () => {

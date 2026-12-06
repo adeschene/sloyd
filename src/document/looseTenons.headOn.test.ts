@@ -5,7 +5,7 @@ import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenon
 import { looseTenonJoints } from './looseTenons';
 import { mortiseFaults, mortisesOf } from './mortises';
 import { flatDocument, worldParts } from './tree';
-import { looseMeetsDomino, looseWouldMeet, dominoWouldMeet } from './looseTenonText';
+import { looseMeetsDomino, dominoWouldMeet } from './looseTenonText';
 import { looseAgainPlan } from './looseAgain';
 import { IMPERIAL, type Units } from '../units/length';
 import { mm } from './holes';
@@ -110,12 +110,18 @@ describe('head-on mortises shorten evenly (fu 907)', () => {
     sound(doc, p);
   });
 
-  it('a 3/4" middle side: the even split falls to 1/4" (< 3/8"), so the later joint is skipped, as before', () => {
-    // h0 = 3/4 − 1/8 − 1/16 = 9/16; (0.75 − 1/8 − 1/32) / 2 = 0.297 → 1/4 < 3/8.
+  it('a 3/4" middle side: the even split falls to 1/4" (< 3/8"), so the later joint is staggered (fu 950), both at full depth', () => {
+    // h0 = 3/4 − 1/8 − 1/16 = 9/16; (0.75 − 1/8 − 1/32) / 2 = 0.297 → 1/4 < 3/8. By ruling (fu 950, head-on pairs take fu 947's
+    // corner tiers). Old value (master): 1 joint, skipped `looseWouldMeet('Left shelf – Post')`. Now tier 3: both joints 1-3/4", the
+    // later 1-13/16" along the run, each 9/16" + 1/16" deep in the post (`looseTenons.singleRowTiers.test.ts` gate 2 (a)).
     const doc = post(0.75, 0.75);
     const p = plan(doc);
-    expect(p.joints).toBe(1);
-    expect(p.skipped.map((s) => s.reason)).toEqual([looseWouldMeet('Left shelf – Post')]);
+    expect(p.joints).toBe(2);
+    expect(p.skipped).toEqual([]);
+    expect(onPost(p).map((m) => [m.from, m.station, m.long, m.depth])).toEqual([
+      ['min', 133 / 16, 7 / 4, 5 / 8], ['min', 47 / 16, 7 / 4, 5 / 8], ['max', 162 / 16, 7 / 4, 5 / 8], ['max', 76 / 16, 7 / 4, 5 / 8],
+    ]);
+    sound(doc, p);
   });
 });
 
@@ -170,13 +176,19 @@ describe('an EXISTING head-on mortise is fixed; the new one takes the room (fu 9
     expect(p.skipped[0]!.reason).toMatch(/already joined/);
   });
 
-  it('the second joint later on a 1 1/2" post: floorGrid(1.5 − 17/16 − 1/16 − 1/32 = 0.344) = 5/16 < 3/8, so it is not shortened and step 8 skips it', () => {
+  it('the second joint later on a 1 1/2" post: floorGrid(1.5 − 17/16 − 1/16 − 1/32 = 0.344) = 5/16 < 3/8, so it is not shortened; clause (b) staggers it (fu 950)', () => {
     // 1.5 − 17/16 = 7/16 > 1/8: faceBlocked does not see the left mortise; the existing pass alone guards the 3/8" floor here.
+    // By ruling (fu 950, a HEAD-ON stored mortise passes clause (b)'s filter). Old value (master): 0 joints, step 8's skip `its
+    // mortise in Post's thickness max face would meet …`. Now tier 2 (a stored mortise never narrows): the right joint at 1-5/8",
+    // 1-7/8" along, full depth 17/16" (`looseTenons.singleRowTiers.test.ts` gate 2 (f) derives it); the stored ones unchanged.
     const { after } = apply(post(1.5, 0.75), ['M', 'A']);
-    const p = looseTenonPlan(after, ['M', 'B'], AUTO);
-    if (typeof p === 'string') throw new Error(p);
-    expect(p.joints).toBe(0);
-    expect(p.skipped[0]!.reason).toMatch(/^its mortise in .* would meet/);
+    const stored = depthsFrom(after, 'min');
+    const { p, after: both } = apply(after, ['M', 'B']);
+    expect([p.joints, p.skipped]).toEqual([1, []]);
+    expect(depthsFrom(both, 'min')).toEqual(stored);
+    const right = mortisesOf(worldParts(both).find((b) => b.id === 'M')!).filter((m) => m.from === 'max');
+    expect(right.map((m) => [m.station, m.long, m.depth])).toEqual([[163 / 16, 13 / 8, 17 / 16], [77 / 16, 13 / 8, 17 / 16]]);
+    twoJointsSound(both);
   });
 
   it('metric 45 mm post, second joint later: floorGrid(45 − 27 − 2 − 0.79375 = 15.2) = 15 mm, stored 17 mm', () => {
