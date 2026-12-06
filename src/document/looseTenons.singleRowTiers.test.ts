@@ -253,11 +253,11 @@ describe('gate 2: a head-on pair takes the corner tiers (fu 950)', () => {
     expect([p.joints, p.doubled, p.skipped]).toEqual([2, 2, []]);
     sound(d, p);
     const posts = rowsOf(d, p, 'Post');
-    expect(posts).toHaveLength(8);
-    expect(new Set(posts.map((x) => x[2]))).toEqual(new Set([7 / 4]));
-    expect(new Set(posts.map((x) => x[3]))).toEqual(new Set([5 / 8]));
-    expect(new Set(posts.filter((x) => x[0] === 'min').map((x) => x[1]))).toEqual(new Set([47 / 16, 133 / 16]));
-    expect(new Set(posts.filter((x) => x[0] === 'max').map((x) => x[1]))).toEqual(new Set([162 / 16, 76 / 16]));
+    // Stored order, as cornerStagger's re-pin: the later joint (1-13/16" further along) first, two rows of 3/8" at each station.
+    expect(posts).toEqual([
+      ...[133 / 16, 47 / 16].flatMap((st) => [['min', st, 7 / 4, 5 / 8], ['min', st, 7 / 4, 5 / 8]]),
+      ...[162 / 16, 76 / 16].flatMap((st) => [['max', st, 7 / 4, 5 / 8], ['max', st, 7 / 4, 5 / 8]]),
+    ]);
   });
 
   it('(d) a 1" post, Domino left, shop right (fu 923\'s fixture): the later joint skipped in Domino words, as on master', () => {
@@ -370,6 +370,8 @@ describe('readers', () => {
     // The widened apron's leg mortise cannot be re-placed clear of the first apron's: Fit refuses in words and writes nothing, so
     // no mortise meets another.
     expect(typeof fit).toBe('string');
+    // The Front apron's mortise (2" at station 26") and the second apron's, which tier 2 narrowed to 5/8" at 27-3/8" beside it.
+    expect(mortisesOf(worldParts(both).find((b) => b.name === 'Front left leg')!).map((m) => [m.from, m.station, m.long, m.depth])).toEqual([['max', 26, 2, 7 / 8], ['max', 27.375, 5 / 8, 7 / 8]]);
     expect(fit).toBe("Front left leg's mortise would meet another mortise — choose a different height, or a smaller tenon.");
   });
 });

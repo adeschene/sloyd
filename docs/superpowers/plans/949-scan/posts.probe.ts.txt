@@ -1,0 +1,36 @@
+import { writeFileSync } from 'fs';
+import { it } from 'vitest';
+import { createBoard, createDocument } from './document';
+import type { SloydDocument } from './types';
+import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
+import { looseTenonPlan as plan0, applyLooseTenons as apply0 } from './looseTenonPlan0';
+import { mortisesOf, mortiseFaults } from './mortises';
+import { worldParts, flatDocument } from './tree';
+import { looseTenonJoints } from './looseTenons';
+const FIELDS: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
+function post(d: number, tl: number, tr: number, w: number): SloydDocument {
+  const p = createBoard({ id: 'M', name: 'Post', length: 30, width: w, thickness: d, posture: 'upright', rotation: 90, position: [18, 0, 0] });
+  const shelf = (id: string, name: string, x: number, t: number) => createBoard({ id, name, length: 12, width: w, thickness: t, position: [x, 15, 0] });
+  return { ...createDocument('h'), boards: [p, shelf('A', 'Left shelf', 6, tl), shelf('B', 'Right shelf', 18 + d, tr)] };
+}
+const sig = (d: SloydDocument, lp: any, ap: any) => typeof lp === 'string' ? lp : JSON.stringify({ j: lp.joints, m: worldParts(ap(d, lp)).map((b) => [b.name, mortisesOf(b).map(({ id: _i, ...m }) => m)]) });
+const bad = (d: SloydDocument, lp: any, ap: any) => { if (typeof lp === 'string') return 0; const a = ap(d, lp); const f = flatDocument(a); let n = 0; for (const b of f.boards) for (const m of mortisesOf(b)) n += mortiseFaults(b, m, a.bandTypes).length; return n; };
+it('scan', () => {
+  const out: string[] = []; let n = 0, more = 0, eq = 0, diff = 0;
+  for (const d of [0.625, 0.75, 1, 1.25, 1.5, 2]) for (const tl of [0.5, 0.75, 1, 1.5, 2]) for (const tr of [0.5, 0.75, 1, 1.5, 2]) for (const w of [2, 3, 4, 6, 11.25]) for (const rows of [null, 1, 2] as const) for (const seq of [false, true]) {
+    let doc = post(d, tl, tr, w); n++;
+    const f = { ...FIELDS, rows };
+    let ids = ['M', 'A', 'B'];
+    if (seq) { const a = plan0(doc, ['M', 'A'], f); if (typeof a === 'string') continue; doc = apply0(doc, a); ids = ['M', 'B']; }
+    let a: any, b: any;
+    try { a = plan0(doc, ids, f); } catch (e) { a = 'THROW0 ' + e; }
+    try { b = looseTenonPlan(doc, ids, f); } catch (e) { b = 'THROW ' + e; }
+    const ja = typeof a === 'string' ? -1 : a.joints, jb = typeof b === 'string' ? -1 : b.joints;
+    const fb = bad(doc, b, applyLooseTenons);
+    if (sig(doc, a, apply0) === sig(doc, b, applyLooseTenons)) { eq++; continue; }
+    diff++; if (jb > ja) more++;
+    const allToday = typeof a !== 'string' && a.skipped.length === 0;
+    out.push(`d ${d} tl ${tl} tr ${tr} w ${w} rows ${rows} seq ${seq}: ${ja}->${jb} dbl ${typeof a==='string'?'-':a.doubled}->${typeof b==='string'?'-':b.doubled} faults ${fb}${allToday ? ' JOINED-ALL-TODAY-CHANGED' : ''}${jb < ja ? ' FEWER' : ''}${String(b).startsWith('THROW') ? ' THROW' : ''}`);
+  }
+  writeFileSync(process.env.OUT!, `layouts ${n} eq ${eq} diff ${diff} more ${more}\n` + out.join('\n'));
+}, 900000);

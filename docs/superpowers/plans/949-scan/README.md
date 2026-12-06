@@ -51,3 +51,9 @@ These layouts are typed-2-row or mixed-thickness tables whose single-row corners
 - 84 are 4 → 8 (skip → join).
 - 46 are 4 → 4. A variant of the probe compared the mortises alone: all 46 are identical, so they are a skip-word change (production "would meet the Front – FL joint's mortise"; branch "its loose tenons would meet ... and the joint isn't long enough to offset them clear (try a thinner tenon)").
 - A second check on the 84 "more" rows: the mortise sets differ in all 84 (4 skipped joints now planned).
+
+### Head-on, widened (final review)
+
+`posts.probe.ts.txt` (a vitest file; production's planner as `looseTenonPlan0.ts` beside `looseTenonPlan.ts`; run with `OUT=<path> npx vitest run <the probe>`). Posts 5/8"–2", the left and right shelves independently 1/2"–2", widths 2"–11-1/4", Rows Auto, 1 and 2, each as one action and in sequence (clause (b)): 4,500 layouts against production's planner. 0 FEWER, 0 JOINED-ALL-TODAY-CHANGED, 0 throws, 0 faults.
+- 942 layouts differ in the full record (`OUT` of the probe as written); 3,558 are equal. 572 gain joints by the mortise-only signature (the second run, which ignores skip text): 216 are 0 → 1, 42 are 0 → 1 with doubling, 252 are 1 → 2, 62 are 1 → 2 with doubling. The other 370 differing layouts (230 0 → 0, 112 1 → 1, 28 1 → 1 with doubling) are skip-word only.
+- The counts were re-derived from the two saved outputs (942 and 572 rows) by a script and agree with the reviewer's.
