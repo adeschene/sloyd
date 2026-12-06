@@ -270,6 +270,8 @@ describe('Q6 (fu 951 C): definition copies plan at least master\'s plan', () => 
 });
 
 const LEG_NAMES = ['Front left', 'Front right', 'Back left', 'Back right'];
+/** Every rail–leg joint of the four-rail table, rail first (the skip lists' order of names). */
+const PAIRS_ALL: [string, string][] = PAIRS.flatMap(([l, r], i) => [[`Rail ${i}`, l], [`Rail ${i}`, r]] as [string, string][]);
 /** A leg's distinct world mouth-centre heights (1e-6) of its mortises entering `face`, sorted. */
 const ys = (b: Board, face: 'width' | 'thickness') => [...new Set(mortisesOf(b).filter((m) => m.face === face).map((m) => {
   const c = mortiseFrame(b, m).centre;
@@ -878,11 +880,9 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     const said = (p: { joints: number; skipped: { a: string; b: string; reason: string }[] }) => [p.joints, p.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)];
     const meets = (k: string) => `would meet the ${k} joint's mortise`;
     const K = ' — its old loose tenons are kept';
-    // Fu 953, re-pinned by ruling (the count unchanged): `Rail 1 – Back left` was skipped for `Rail 0 – Front right`, which is skipped
-    // next; it is RE-ADMITTED, then skipped again for `Rail 0 – Front left` (was `meets('Rail 0 – Front right')`, listed second).
     expect([said(lp), said(ag)]).toEqual([
-      [3, [`Rail 1 – Back right: ${meets('Rail 0 – Front left')}`, `Rail 0 – Front right: ${meets('Rail 0 – Front left')}`,
-        `Rail 1 – Back left: ${meets('Rail 0 – Front left')}`, `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`,
+      [3, [`Rail 1 – Back right: ${meets('Rail 0 – Front left')}`, `Rail 1 – Back left: ${meets('Rail 0 – Front right')}`,
+        `Rail 0 – Front right: ${meets('Rail 0 – Front left')}`, `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`,
         `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`]],
       [2, [`Rail 0 – Front left: it shares a mortise with Rail 2 – Back left, which stays as it is${K}`,
         `Rail 3 – Front right: ${meets('Rail 2 – Front left')}${K}`, `Rail 2 – Back left: ${meets('Rail 2 – Front left')}${K}`,
@@ -891,6 +891,27 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     const after = applyLooseTenons(all, ag);
     expect(asStored(after)).toEqual(asStored(all));
     expect(looseTenonJoints(flatDocument(after))).toHaveLength(3);
+    expect(faultFree(after)).toBe(true);
+    expect(strays(after)).toBe(0);
+  });
+
+  // Fu 953 final review (the Rows Auto reverse flow scan): re-admission must never SWAP joints at an equal count. Quarter-turned legs,
+  // front 2-5/16", back 7", sides 3" x 1-1/2", T 1/4": the typed-2 plan joins 2 either way, but re-admitting `Rail 1 – Back left`
+  // (blamed on the later-skipped `Rail 2 – Front left`) made it win its corner against `Rail 1 – Back right`, which production keeps;
+  // Again on Auto then re-plans production's table to 4 joints and keeps the swapped one at 2. A re-admitting plan is kept only
+  // when it joins MORE (fu 942 I2's rule): a tie keeps the plan without re-admission, byte for byte production's.
+  it('fu 953: re-admission never swaps joints at an equal count (quarter-turned reverse flow keeps production\'s 4)', () => {
+    const rails = [railsFor(2.3125, 1.5)[0]!, railsFor(7, 1.5)[1]!, ...railsFor(3, 1.5).slice(2)];
+    const d = insertItems(legBase('quarter'), null, { boards: rails });
+    const lp = planOf(d, rows2(0.25));
+    if (typeof lp === 'string') throw new Error(lp);
+    const joined = (x: { skipped: { a: string; b: string }[] }) => PAIRS_ALL.filter(([a, b]) => !x.skipped.some((k) => k.a === a && k.b === b));
+    expect([lp.joints, joined(lp)]).toEqual([2, [['Rail 0', 'Front left'], ['Rail 1', 'Back right']]]);
+    const all = applyLooseTenons(d, lp);
+    const ag = looseAgainPlan(all, ALL(all), AUTO(0.25));
+    if (typeof ag === 'string') throw new Error(ag);
+    const after = applyLooseTenons(all, ag);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
     expect(faultFree(after)).toBe(true);
     expect(strays(after)).toBe(0);
   });

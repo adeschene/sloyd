@@ -220,7 +220,22 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  * in the same document).
  */
 export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts?: LooseOpts): LoosePlan | string {
-  const first = planRetried(doc, ids, f, opts, false);
+  // Fu 953 (spec `2026-12-06-sloyd-corner-skip-readmit-design.md`; final review, the reverse-flow scan): the plan WITHOUT re-admission
+  // is planned first (byte for byte as before fu 953); only when it skipped a joint whose blamer it later skipped (`would`) is the plan
+  // WITH re-admission tried, and it is kept only when it joins MORE. A tie keeps the first: at an equal count re-admission only SWAPS
+  // which joints survive (a re-admitted earlier joint winning a corner the first plan gave a later one), and a swapped table can do
+  // worse later (Again on Auto: 2 joints where the first plan's table re-plans to 4). A refusal keeps the first. So one action never
+  // joins fewer than the plan without re-admission, and differs from it only by joining more.
+  const would = { readmit: false };
+  const base = planPasses(doc, ids, f, opts, false, would);
+  if (typeof base === 'string' || !would.readmit) return base;
+  const more = planPasses(doc, ids, f, opts, true);
+  return typeof more !== 'string' && more.joints > base.joints ? more : base;
+}
+
+/** `looseTenonPlan`'s passes (fu 942 I2) with re-admission on or off (fu 953); `would.readmit` is set when a plan without it would have re-admitted. */
+function planPasses(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, readmit: boolean, would?: { readmit: boolean }): LoosePlan | string {
+  const first = planRetried(doc, ids, f, opts, false, readmit, would);
   // Fu 942 I2 (spec `2026-12-04-sloyd-loose-linked-double-rows-design.md`): on a Shape's union, step 7 may skip a joint that only
   // FAILS the depth check, while a square corner with a third joint pushed its mortise too shallow. When a Shape user is selected
   // and the plan skipped anything, step 7 is run again blaming the pair that SET the depth (`blameSetter`); the plan that joins MORE
@@ -229,17 +244,17 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   // is byte for byte as before.
   if (typeof first === 'string' || first.skipped.length === 0) return first;
   if (!worldParts(doc).some((b) => b.shape !== undefined && ids.includes(b.id))) return first;
-  const second = planRetried(doc, ids, f, opts, true);
+  const second = planRetried(doc, ids, f, opts, true, readmit, would);
   return typeof second !== 'string' && second.joints > first.joints ? second : first;
 }
 
 /** `planOnce` until settled: C10 (fu 902), an AUTO-doubled joint that steps 7–8 skip is planned again as one row, the whole plan
  *  re-run (each pass forces at least one more joint single, so this ends). */
-function planRetried(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, blameSetter: boolean): LoosePlan | string {
+function planRetried(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, blameSetter: boolean, readmit: boolean, would?: { readmit: boolean }): LoosePlan | string {
   const single = new Set<string>();
   for (;;) {
     const retry: string[] = [];
-    const p = planOnce(doc, ids, f, opts, single, retry, blameSetter);
+    const p = planOnce(doc, ids, f, opts, single, retry, blameSetter, readmit, would);
     if (typeof p === 'string' || retry.length === 0) return p;
     for (const k of retry) single.add(k);
   }
@@ -298,7 +313,7 @@ export function faceOffset(j: ButtJoint, stored: readonly (readonly Mortise[])[]
 
 /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
  *  key pushed on `retry` (C10). */
-function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, single: ReadonlySet<string>, retry: string[], blameSetter: boolean): LoosePlan | string {
+function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, single: ReadonlySet<string>, retry: string[], blameSetter: boolean, readmit: boolean, would?: { readmit: boolean }): LoosePlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= LOOSE_COUNT_MAX)) return LOOSE_COUNT;
   const flat = flatDocument(doc);
   const found = buttJoints(flat, ids);
@@ -491,6 +506,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     for (const [j, by] of [...blamedBy]) {
       if (by !== k) continue;
       blamedBy.delete(j);
+      // Off (the first plan, `looseTenonPlan`): only record that re-admission would have fired.
+      if (!readmit) { if (would) would.readmit = true; continue; }
       live.add(j);
       let i = skippedIds.length - 1;
       while (i >= 0 && !(skippedIds[i]![0] === taken[j]!.a && skippedIds[i]![1] === taken[j]!.b)) i -= 1;
