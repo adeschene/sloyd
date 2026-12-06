@@ -1,0 +1,158 @@
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import type { Board, SloydDocument } from './types';
+import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
+import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { toWorld } from './snapPoints';
+import { flatDocument, worldParts } from './tree';
+import { looseTenonJoints } from './looseTenons';
+import { looseAgainPlan } from './looseAgain';
+import { insertItems } from './treeOps';
+import { storageKey } from './treeEdit';
+import { apronPlan } from './aprons';
+import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
+import { LOOSE_TABLE, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
+import { linkByRole } from './roleLinks';
+import { migrateDocument } from './document';
+
+type Pair = readonly [string, string];
+const PAIRS: readonly Pair[] = [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']];
+const FIELDS: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
+type Legs = 'unlinked' | 'linked' | 'turned' | 'quarter';
+const base = linkedTableDocument(false);
+const railCache = new Map<string, Board>();
+function rail(i: number, width: number, thickness: number): Board {
+  const k = `${i} ${width} ${thickness}`;
+  if (!railCache.has(k)) {
+    const [a, b] = PAIRS[i]!;
+    const p = apronPlan(base, pairNamed(base, a, b), { ...LOOSE_TABLE, width, thickness });
+    if (typeof p === 'string') throw new Error(p);
+    const x: Board = { ...p.apron, name: `Rail ${i}` };
+    delete (x as Partial<Board>).mortises;
+    railCache.set(k, x);
+  }
+  return railCache.get(k)!;
+}
+const legBase = (legs: Legs): SloydDocument =>
+  legs === 'quarter' ? quarterTurnedLinkedTableDocument() : legs === 'turned' ? turnedLinkedTableDocument() : linkedTableDocument(legs === 'linked');
+function link(d: SloydDocument, groups: string[][]): SloydDocument {
+  if (groups.length === 0) return d;
+  const roles = new Map<string, string>();
+  groups.forEach((g, i) => { for (const b of d.boards) if (g.includes(b.name)) roles.set(b.id, `g${i}`); });
+  return linkByRole(d, roles);
+}
+function strays(d: SloydDocument): number {
+  const flat = flatDocument(d);
+  const used = new Map<string, Set<string>>();
+  const key = (i: number) => { const b = flat.boards[i]!; return b.shape !== undefined ? 'shape:' + b.shape : 'k:' + (storageKey(d, b.id) ?? b.id); };
+  const mark = (i: number, id: string) => { const k = key(i); (used.get(k) ?? used.set(k, new Set()).get(k)!).add(id); };
+  for (const j of looseTenonJoints(flat)) for (const q of j.pairs) { mark(j.a, q.ma); mark(j.b, q.mb); }
+  const seen = new Set<string>(); let n = 0;
+  flat.boards.forEach((b, i) => { const k = key(i); if (seen.has(k)) return; seen.add(k); n += mortisesOf(b).filter((m) => !used.get(k)?.has(m.id)).length; });
+  return n;
+}
+const faultFree = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf(b).every((m) => mortiseFaults(b, m, d.bandTypes).length === 0));
+const onGrid = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf(b).every((m) => {
+  const c = mortiseFrame(b, m).centre;
+  const start = (toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1] - m.long / 2) * 16;
+  return Math.abs(start - Math.round(start)) < 1e-6;
+}));
+const GROUPS: Record<string, string[][]> = {
+  frontLegs: [['Front left', 'Front right']], sideLegs: [['Front left', 'Back left']], diagLegs: [['Front left', 'Back right']],
+  threeLegs: [['Front left', 'Front right', 'Back left']], frontLegsPairs: [['Front left', 'Front right'], ['Rail 0', 'Rail 1'], ['Rail 2', 'Rail 3']],
+  twoLegShapes: [['Front left', 'Front right'], ['Back left', 'Back right']], twoLegShapesX: [['Front left', 'Back right'], ['Front right', 'Back left']],
+  none: [], pairs: [['Rail 0', 'Rail 1'], ['Rail 2', 'Rail 3']], fb: [['Rail 0', 'Rail 1']], sides: [['Rail 2', 'Rail 3']],
+};
+function run(legs: Legs, a: number, b: number, t: number, T: number | null, g: string, idx = [0, 1, 2, 3], extra: Partial<LooseFields> = {}, a1?: number) {
+  const rails = idx.map((i) => rail(i, i === 1 && a1 !== undefined ? a1 : i < 2 ? a : b, t));
+  const d = link(insertItems(legBase(legs), null, { boards: rails }), GROUPS[g]!);
+  return evalDoc(d, T, extra);
+}
+function evalDoc(d: SloydDocument, T: number | null, extra: Partial<LooseFields> = {}) {
+  const f = { ...FIELDS, thickness: T, rows: (process.env.PROBE_ROWS === '1' ? 1 : process.env.PROBE_ROWS === 'auto' ? null : 2) as 1 | 2 | null, ...extra };
+  if (process.env.PROBE_AGAIN) {
+    const lp0 = looseTenonPlan(d, worldParts(d).map((x) => x.id), f);
+    if (typeof lp0 === 'string') return { err: lp0 };
+    const all = applyLooseTenons(d, lp0);
+    const ag = looseAgainPlan(all, worldParts(all).map((x) => x.id), f);
+    const after3 = typeof ag === 'string' ? all : applyLooseTenons(all, ag);
+    return { j: looseTenonJoints(flatDocument(after3)).length, re: typeof ag === 'string' ? -1 : ag.joints, sk: 0, ff: faultFree(after3), st: strays(after3), grid: onGrid(after3) };
+  }
+  if (process.env.PROBE_TWO) {
+    const first = process.env.PROBE_TWO === 'sides' ? (n: string) => n === 'Rail 2' || n === 'Rail 3' : (n: string) => n === 'Rail 0' || n === 'Rail 1';
+    const p1 = looseTenonPlan(d, worldParts(d).filter((x) => !x.name.startsWith('Rail') || first(x.name)).map((x) => x.id), f);
+    if (typeof p1 === 'string') return { err: p1 };
+    const d1 = applyLooseTenons(d, p1);
+    const p2 = looseTenonPlan(d1, worldParts(d1).filter((x) => !x.name.startsWith('Rail') || !first(x.name)).map((x) => x.id), f);
+    const after2 = typeof p2 === 'string' ? d1 : applyLooseTenons(d1, p2);
+    const longs2 = (n: number[]) => [...new Set(worldParts(after2).filter((x) => n.some((i) => x.name === `Rail ${i}`)).flatMap((x) => mortisesOf(x).map((m) => m.long)))].sort();
+    return { j: p1.joints + (typeof p2 === 'string' ? 0 : p2.joints), dbl: p1.doubled + (typeof p2 === 'string' ? 0 : p2.doubled), sk: 0, ff: faultFree(after2), st: strays(after2), grid: onGrid(after2), fbL: longs2([0, 1]), sdL: longs2([2, 3]) };
+  }
+  const lp = looseTenonPlan(d, worldParts(d).map((x) => x.id), f);
+  if (typeof lp === 'string') return { err: lp };
+  const after = applyLooseTenons(d, lp);
+  const longs = (n: number[]) => [...new Set(worldParts(after).filter((x) => n.some((i) => x.name === `Rail ${i}`)).flatMap((x) => mortisesOf(x).map((m) => m.long)))].sort();
+  return { j: lp.joints, dbl: lp.doubled, sk: lp.skipped.length, ff: faultFree(after), st: strays(after), grid: onGrid(after), fbL: longs([0, 1]), sdL: longs([2, 3]) };
+}
+/** Rails `w` (front/back) and `ws` (sides) by `t`; pair `dp` ('sides' or 'fb') ONE definition placed twice (the second copy a
+ *  translate, turn 0, or turned 180, at its rail's place either way); the other pair `other`: plain or one Shape. */
+function defsDoc(legs: Legs, dp: 'sides' | 'fb', other: 'plain' | 'linked', turn: 0 | 180, w: number, ws: number, t: number): SloydDocument {
+  const rails = [0, 1, 2, 3].map((i) => rail(i, i < 2 ? w : ws, t));
+  const [i0, i1] = dp === 'sides' ? [2, 3] : [0, 1];
+  const plain = rails.filter((_, i) => i !== i0 && i !== i1);
+  let base = insertItems(legBase(legs), null, { boards: plain });
+  if (other === 'linked') base = link(base, [plain.map((x) => x.name)]);
+  const [ra, rb] = [rails[i0]!, rails[i1]!];
+  const make = (pb: [number, number, number]) => migrateDocument({ ...base, definitions: [...(base.definitions ?? []), { id: 'dd', boards: [{ ...ra, name: 'Def rail', position: [0, 0, 0] }], instances: [], hardware: [] }], instances: [...(base.instances ?? []),
+    { id: 'ia', name: `Rail ${i0}`, definition: 'dd', position: ra.position, rotation: 0 },
+    { id: 'ib', name: `Rail ${i1}`, definition: 'dd', position: pb, rotation: turn },
+  ] });
+  const second = (d: SloydDocument) => worldParts(d).filter((b) => b.name === 'Def rail')[1]!.position;
+  const got = second(make([...rb.position]));
+  return make(rb.position.map((v, k) => v + rb.position[k]! - got[k]!) as [number, number, number]);
+}
+const OUT = process.env.PROBE_OUT!;
+const MODE = process.env.PROBE_MODE ?? 'mixed';
+it('probe', () => {
+  const lines: string[] = [];
+  if (MODE === 'W') {
+    for (const w of [2.25, 2.5, 2.5625, 2.625, 2.75, 2.875, 2.9375, 3, 3.0625, 3.125, 3.25, 3.5, 4, 8, 8.5, 8.75, 9, 9.25, 9.5, 10, 11]) {
+      lines.push(JSON.stringify({ w, ...run('unlinked', w, w, 1.5, 0.25, 'none', [0]) }));
+    }
+  } else if (MODE === 'mixed') {
+    const WS = (process.env.PROBE_WS ?? '2.5,2.75,2.9375,3,3.5,4,5,6,7,9,10,12').split(',').map(Number);
+    const LEGS = (process.env.PROBE_LEGS ?? 'unlinked,linked,turned,quarter').split(',') as Legs[];
+    const GS = (process.env.PROBE_GS ?? 'none,pairs,fb,sides').split(',');
+    for (const legs of LEGS) for (const g of GS) for (const a of WS) for (const b of WS) for (const t of [1, 1.5]) for (const T of [0.25, null]) {
+      if (legs === 'unlinked' && g === 'none') continue;
+      let r: unknown;
+      try { r = run(legs, a, b, t, T, g); } catch (e) { r = { throw: String(e).slice(0, 200) }; }
+      lines.push(JSON.stringify({ legs, g, a, b, t, T, ...(r as object) }));
+    }
+  } else if (MODE === 'four') {
+    const WS = (process.env.PROBE_WS ?? '2.3125,2.5,3,5,7,8').split(',').map(Number);
+    for (const legs of ['linked', 'turned', 'quarter'] as Legs[]) for (const g of ['none', 'pairs']) for (const a of WS) for (const a1 of WS) for (const b of WS) for (const t of [1, 1.5]) for (const T of [0.25, null]) {
+      if (a === a1) continue;
+      let r: unknown;
+      try { r = run(legs, a, b, t, T, g, [0, 1, 2, 3], {}, a1); } catch (e) { r = { throw: String(e).slice(0, 200) }; }
+      lines.push(JSON.stringify({ legs, g, a, b, t, T, idx: String(a1), ...(r as object) }));
+    }
+  } else if (MODE === 'defs') {
+    const WS = (process.env.PROBE_WS ?? '3,4,6,8,9').split(',').map(Number);
+    for (const legs of ['unlinked', 'linked', 'turned', 'quarter'] as Legs[]) for (const dp of ['sides', 'fb'] as const) for (const other of ['plain', 'linked'] as const)
+      for (const turn of [0, 180] as const) for (const a of WS) for (const b of WS) for (const t of [1, 1.5]) for (const T of [0.25, null]) {
+        let r: unknown;
+        try { r = evalDoc(defsDoc(legs, dp, other, turn, a, b, t), T); } catch (e) { r = { throw: String(e).slice(0, 200) }; }
+        lines.push(JSON.stringify({ legs, g: `${dp}-${other}`, a, b, t, T, idx: String(turn), ...(r as object) }));
+      }
+  } else if (MODE === 'subsets') {
+    const SUBS = [[0, 2], [0, 1, 2], [0, 2, 3], [1, 3], [0, 3], [2, 3], [0, 1], [0], [2], [0, 1, 2, 3]];
+    for (const legs of ['linked', 'turned', 'quarter', 'unlinked'] as Legs[]) for (const g of ['none', 'pairs']) for (const idx of SUBS) for (const w of [3, 4, 5, 6, 9, 10, 11, 12]) for (const t of [1, 1.5]) for (const T of [0.25, null]) {
+      if (legs === 'unlinked' && g === 'none') continue;
+      let r: unknown;
+      try { r = run(legs, w, w, t, T, g, idx); } catch (e) { r = { throw: String(e).slice(0, 200) }; }
+      lines.push(JSON.stringify({ legs, g, idx: idx.join(''), w, t, T, ...(r as object) }));
+    }
+  }
+  writeFileSync(OUT, lines.join('\n') + '\n');
+}, 3_600_000);
