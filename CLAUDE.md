@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `7e92982b` (master, merge `e702b135` of `single-row-corner-tiers`, fu 949, 950), bundle `index-Dw-9Nkf0.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-06; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `af1e4e25`, `index-hxQXke9U.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 959. Built on branch `linked-set-width`: 954, 955 (961 closed, measured). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963.
+- **Production: `ba550313` (master, merge of `linked-set-width`, fu 954, 955, 961), bundle `index-BWanZSPt.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-06; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `7e92982b`, `index-Dw-9Nkf0.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 959. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -524,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–963). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–964). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
