@@ -439,9 +439,11 @@ describe('B (fu 951): one width per linked set', () => {
   // joints' thickness-face mortises 33/16" up into the front joints' (centred, square): the four side joints skipped (4 of 8; master,
   // with no offset, 8 at 1-13/16" / 2"). Now each member narrows on its OWN parity under one nominal W'.
   it('mixed widths an odd number of steps apart (2-5/16" front/back, 7" and 8" sides): never fewer than master\'s 8', () => {
-    // Fix round 5 (offset DOWN): the sides narrow 4/16", from 2" to 1-3/4" (offset up they narrowed to 1-1/16" / 1-1/8" at 7" and
-    // 1-5/16" / 1-3/8" at 8"); the fronts keep master's 1-13/16".
-    const WANT: Record<number, [number, number]> = { 7: [1.8125, 1.75], 8: [1.8125, 1.75] };
+    // Fix round 5 (offset DOWN): the sides narrowed 4/16", from 2" to 1-3/4" (offset up they narrowed to 1-1/16" / 1-1/8" at 7" and
+    // 1-5/16" / 1-3/8" at 8"); the fronts keep master's 1-13/16". Fu 954: the width search starts at the set's WIDEST Auto `W` (2"),
+    // so its first trial is "nobody narrows", and it passes: the sides keep master's 2" (from the fronts' 1-13/16", `at`'s parity put
+    // them a step under it though nothing met them).
+    const WANT: Record<number, [number, number]> = { 7: [1.8125, 2], 8: [1.8125, 2] };
     for (const legs of ['linked', 'turned'] as const) for (const side of [7, 8]) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125/${side}x${t} T ${T}`;
       const d = mixedTable(2.3125, side, t, legs);
@@ -491,8 +493,8 @@ describe('B (fu 951): one width per linked set', () => {
 
   // Fix round 2 (review): front 2-5/16", back 5", sides 7", linked legs. Offset UP, every side station landed in the union's front or
   // back width-face mortises, no width passed B's test, and the set stayed CENTRED (master's plan, 1-13/16" / 2"). Offset DOWN (fix
-  // round 5) the set passes one step narrower, 1-3/4" for the sides: still master's 6 (the back joints meet the front ones on the
-  // union's width face and are skipped, as on master).
+  // round 5) the set passed one step narrower, 1-3/4" for the sides: still master's 6 (the back joints meet the front ones on the
+  // union's width face and are skipped, as on master). Fu 954: the search starts at the set's widest `W`, and the sides keep master's 2".
   it('front 2-5/16", back 5", sides 7", linked legs: master\'s 6', () => {
     for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125|5|7 x${t} T ${T}`;
@@ -505,7 +507,7 @@ describe('B (fu 951): one width per linked set', () => {
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
       expect(startsOnGrid(after), label).toBe(true);
-      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [1.8125], [1.75]]);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [1.8125], [2]]);
     }
   });
   // Fix round 2's ruling, re-pinned on a layout where it still fires with the offset DOWN: front 3", back 8", sides 7", linked legs.
@@ -531,6 +533,31 @@ describe('B (fu 951): one width per linked set', () => {
   // centred, as on master. And Loose tenon again over the all-at-once result re-plans master's 4 (it kept all 6 before).
   const ids = (d: SloydDocument, keep: (n: string) => boolean) => worldParts(d).filter((b) => !b.name.startsWith('Rail') || keep(b.name)).map((b) => b.id);
   const frontBack = (n: string) => n === 'Rail 0' || n === 'Rail 1';
+  // Fu 955: front legs linked (one Shape), the front/back rails one Shape, the side rails another; the back legs plain. The sets fail
+  // test (iii) alone (its tier-1 prediction inside the unshared back legs) at every width, so before fu 955 they stayed CENTRED and
+  // the side joints were skipped (production 4, or 5 at 5"|6"). Offset at the widest width passing (i) and (ii), step 7 joins all but
+  // one: 7, fault-free, no stray, on the grid. The tenons are narrower than the centred plan's (the offset needs it): fewer joints at
+  // a wider width was the trade, and the joint count wins (the spec's pass bar refuses narrower only at an EQUAL count).
+  const frontLegsPairs = (d: SloydDocument) => linkByRole(d, new Map(d.boards.flatMap((b): [string, string][] => {
+    const role = b.name === 'Front left' || b.name === 'Front right' ? 'fl' : b.name === 'Rail 0' || b.name === 'Rail 1' ? 'fb'
+      : b.name === 'Rail 2' || b.name === 'Rail 3' ? 'sd' : null;
+    return role ? [[b.id, role]] : [];
+  })));
+  it('fu 955: front legs and rail pairs linked, a set failing only test (iii) is offset: 7 (production 4 or 5)', () => {
+    const WANT: Record<number, [number, number]> = { 2.3125: [0.8125, 0.75], 3: [1.125, 1.125], 4: [1.375, 1.375], 5: [1.75, 1.75] };
+    for (const [front, side] of [[2.3125, 3], [3, 4], [4, 5], [5, 6]] as const) for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `frontLegsPairs ${front}|${side} x${t} T ${T}`;
+      const d = frontLegsPairs(mixedTable(front, side, t, 'unlinked'));
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints, lp.skipped.map((s) => [s.a, s.b])]).toEqual([label, 7, [['Rail 3', 'Back right']]]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+      expect(startsOnGrid(after), label).toBe(true);
+      expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [WANT[front]![0]], [WANT[front]![1]]]);
+    }
+  });
   it('front 2-5/16", back 5", sides 7", linked legs, front and back FIRST then the sides: master\'s 2 + 4', () => {
     for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125|5|7 x${t} T ${T}`;

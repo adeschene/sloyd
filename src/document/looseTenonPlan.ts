@@ -1051,7 +1051,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   };
   /**
    * Set `js`'s widths: per member, its width at the LARGEST nominal `W'` passing a CLOSED-FORM test (never `mortiseFaults`; step 8
-   * confirms), or null (not narrowed). The nominal `W'` runs from the set's smallest Auto `W` down by `1 / r.per`; each member takes
+   * confirms), or null (not narrowed). The nominal `W'` runs from the set's LARGEST Auto `W` down by `1 / r.per` (fu 954: from the
+   * smallest, `at`'s parity put a wider member a step under a narrower member's `W` though nothing met it); each member takes
    * the largest width at most both its own `W` and `W'` that is an EVEN number of grid steps below its own `W` (`at`; fu 947 fix
    * round 1: a start kept about its centre stays on the grid), so members whose `W`s differ by an odd number of steps narrow one step
    * apart (fix round 1, review Important 1: a single shared width had no candidate there, the set was not narrowed, and the face rule
@@ -1071,7 +1072,12 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *      shared, fu 947's tier 1 finds a non-zero stagger for the corner's LATER joint (the joint tier 1 moves) at `W'`, its gates held,
    *      and that stagger keeps the later joint's entries on every Shape target clear of every other joint's entries there by TOUCH
    *      (else the union carries two mortises that meet, one user's moved and its mate's not yet, and step 7 skips the mate).
+   * When no nominal passes all three (fu 955), the widths of the widest nominal that passed (i) and (ii) and failed only (iii): (iii)
+   * only predicts fu 947's tier 1 inside unshared parts, and step 7 still decides there (measured: 31 layouts more, 0 fewer). Null
+   * only when no nominal passes (i) and (ii): the set stays centred (fix round 2; rounds 2 and 4 rely on it).
    * Every trial is undone exactly (`fixedWidth` and each entry's `long`, `x`, `h`).
+   * Fu 961 (measured): (iii)'s typed-2 gate is not binding. Opened to fu 949's gates (not Auto-doubled; a single row C10 would not
+   * retry), it changed no scanned layout: every set it reached then failed (iii)'s Shape-mate clearance.
    */
   const setWidth = (js: readonly number[], pending: readonly number[]): Map<number, number> | null => {
     const ofJ = (j: number) => entries.filter((e) => e.joint === j);
@@ -1089,7 +1095,12 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       for (const [j, w] of savedFw) fixedWidth.set(j, w);
       entries.forEach((e, i) => { [e.long, e.x, e.h] = saved[i]!; });
     };
+    // Fu 955: whether the last trial passed (i) and (ii) (set before (iii)); the widths of the FIRST (widest) nominal that did but
+    // failed (iii), the fallback when no nominal passes all three.
+    let passedII = false;
+    let fallback: Map<number, number> | null = null;
     const passes = (w: number): boolean => {
+      passedII = false;
       for (const j of js) fixedWidth.set(j, at(j, w));
       for (const j of pending) if (at(j, w) < ofJ(j)[0]!.long0) fixedWidth.set(j, at(j, w));
       for (const e of entries) { e.h = e.h0; if (js.includes(e.joint) || (pending.includes(e.joint) && at(e.joint, w) < e.long0)) e.long = at(e.joint, w); }
@@ -1124,6 +1135,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           if (typeof s !== 'number' || Math.abs(s) > 1e-9) return false;
         }
       }
+      passedII = true;
       // (iii)
       for (const j of js) {
         for (const id of new Set(ofJ(j).filter((e) => !shared(e.s.b)).map((e) => e.s.b.id))) {
@@ -1156,20 +1168,22 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       }
       return true;
     };
-    const W0 = Math.min(...own);
+    const W0 = Math.max(...own);
     let last = '';
     for (let k = 0; ; k += 1) {
       const w = W0 - k / r.per;
-      if (js.some((j) => ofJ(j).some((e) => at(j, w) < 2 * e.short - EPS))) return null;
+      if (js.some((j) => ofJ(j).some((e) => at(j, w) < 2 * e.short - EPS))) return fallback;
       const key = js.map((j) => at(j, w)).join();
       if (key === last) continue;
       last = key;
       const ok = passes(w);
       restore();
       if (ok) return new Map(js.map((j) => [j, at(j, w)]));
+      if (passedII && !fallback) fallback = new Map(js.map((j) => [j, at(j, w)]));
     }
   };
-  // Fix round 2 (review): a set no width passes (`setWidth` null) is NOT offset: its members stay CENTRED, as a joint whose offset
+  // Fix round 2 (review): a set no width passes (i) and (ii) (`setWidth` null; fu 955: one failing only (iii) is offset at its
+  // fallback widths) is NOT offset: its members stay CENTRED, as a joint whose offset
   // leaves the usable run does (final review I1: never worse than before the rule). Measured: front 2-5/16", back 5", sides 7" on
   // linked legs, where every offset station lands in the union's front or back mortises and step 7 skipped the side joints too.
   const centred = new Set<number>();
@@ -1187,7 +1201,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
 
   // The FACE RULE itself: each face-ruled entry's joint is offset along its run by ceilGrid(Wj + TOUCH), Wj the joint's width (its
   // own width under its set's nominal `W'`, `at`, else its layout's `W`), in the face rule's direction (`faceDir`); the whole joint moves (both sides,
-  // every station and row). Off the usable run (`boundsOf`), or in a set no width passes (`centred`), it stays CENTRED (final review
+  // every station and row). Off the usable run (`boundsOf`), or in a set no width passes (i) and (ii) (`centred`), it stays CENTRED (final review
   // I1: never worse than before the rule; step 7 then refuses only what really meets, in today's words). Set once; kept through
   // every skip.
   for (const e of entries) {

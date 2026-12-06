@@ -4387,10 +4387,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       entry on a definition's copy (`definitionShared`) joins none (definition copies are a non-goal: they plan AT LEAST master's plan;
       linked-leg tables with definition-copy rails are handled, fu 951 final review),
       and neither does a `keepsSpare` joint (below). Sets are decided in order of their first joint. Each takes ONE NOMINAL width `W'`,
-      stepping down from its smallest Auto `W` by one grid step; each member takes `at(j, W')`, the largest width at most both its own
+      stepping down from its LARGEST Auto `W` by one grid step (fu 954: from the smallest, as built, `at`'s parity put a wider member a
+      step under a narrower member's `W` though nothing met it); each member takes `at(j, W')`, the largest width at most both its own
       `W` and `W'` an EVEN number of grid steps below its own `W` (starts stay on the grid), so members whose `W`s differ by an odd number
       of steps narrow ONE step apart (twins on a Shape come from one layout, so they share `W`, parity and width); the search ends when a
-      member would fall under `2T`. The first nominal is the unnarrowed width, so nothing narrows where nothing needs to. A nominal
+      member would fall under `2T`. The first nominal is the unnarrowed width, so nothing narrows where nothing needs to (true since fu 954).
+      If no nominal passes all three tests below, the set takes the widths of the WIDEST nominal that passed (i) and (ii) and failed
+      only (iii) (fu 955: (iii) only predicts tier 1 inside unshared parts, and step 7 still decides there). A nominal
       passes when, with the sets decided before at theirs, the members of sets NOT yet decided at their own `at(j, W')` (coupling: fu
       947's tier 3, both joints of a corner at one width), every face-ruled member shifted by `faceDir · ceilGrid(at + TOUCH)` and every
       entry at `h0` (FULL depth): (i) each shift lies in the member's usable run (`boundsOf` at its width); (ii) on each Shape target
@@ -4401,12 +4404,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (defensive: no probed layout needs it under the down offset; unpinned); head-on blockers are not judged (a planned pair takes fu
       907's even split, a stored one fu 922's shortening; under `hMin` either takes fu 950's tiers at step 7); (iii) at each square corner where a member's entry meets another planned
       shop-made entry inside a part that is NOT shared (linked rails on unlinked legs), fu 947's tier 1 finds a non-zero stagger for the
-      corner's LATER joint at `W'`, its gates held (typed 2, kept since fu 949: a single-row later joint is predicted "no" though step 7 may stagger it at tier 1, conservative, fu 961; not `unstaggered`, not shifted; a later joint on a definition's copy no longer fails it, fu 952 closed with fu 958), and that
+      corner's LATER joint at `W'`, its gates held (typed 2, kept since fu 949: a single-row later joint is predicted "no" though step 7 may stagger it at tier 1; fu 961 MEASURED it
+      not binding: opened to fu 949's gates it changed no scanned layout, every set it reached then failing the Shape-mate clearance below; not `unstaggered`, not shifted; a later joint on a definition's copy no longer fails it, fu 952 closed with fu 958), and that
       stagger keeps the later joint's entries on every Shape target clear by `TOUCH` of every other joint's entries there. Every trial
       is undone exactly. A member narrower than its `W` is recorded in `fixedWidth` (joint → width), set once, never cleared by
       `skipTaken`, read wherever `width` is (the reset at the top of `corners()`, `boundsOf`, the face rule); fu 947's tiers 2 and 3 never
-      narrow it further, and its corners in unshared parts still take tier 1. **A set no width passes stays CENTRED** (`centred`; fix
-      round 2, extending I1: offsetting it skipped more than master); the face rule leaves its members. **fu 940's spares win:** a
+      narrow it further, and its corners in unshared parts still take tier 1. **A set no width passes (i) and (ii) stays CENTRED** (`centred`; fix
+      round 2, extending I1: offsetting it skipped more than master; fu 955 narrowed it from "no width passes" to this); the face rule leaves its members. **fu 940's spares win:** a
       shop-made joint whose CENTRED, full-width entries already match the spare mortises on every side that has them (`keepsSpare`,
       through `sparePicks`, the ONE match, which the match loop calls too) joins no set and is not offset: planned as before fu 951.
       Measured against master (six scans, one and two actions, Again, mixed widths, partial links, and the final review's
