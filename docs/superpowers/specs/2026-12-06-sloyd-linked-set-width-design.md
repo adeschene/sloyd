@@ -63,7 +63,9 @@ Mixed-rows Again (the 21 rows item 2 changes): mortise geometry dumped, producti
    fails; when no nominal passes all three, return those widths (the face rule then offsets the set) instead of null. A set that
    never passes (ii) or (i) stays CENTRED as today. *Why:* (ii) is the clause guarding the union's other mortises, the failure
    rounds 2 and 4 pinned; (iii) only predicts tier 1 inside unshared parts, and step 7 still decides there. *Cost:* the set's
-   (iii) prediction is ignored in those 31 layouts (measured 0 fewer).
+   (iii) prediction is ignored in those 31 layouts (measured 0 fewer). The joints it gains are NARROWER (front legs and rail pairs linked, legs
+   otherwise plain: 4 joints at 1-13/16" or 2" become 7 at 13/16"–1-3/4", the width the offset needs); a narrower tenon at a
+   HIGHER joint count is within the pass bar (only narrower at an EQUAL count is refused).
 3. **961: closed as measured, no code** (Claude's call: a change that alters no measured outcome adds code without value). Its
    JSDoc in `setWidth` (iii) gets one sentence saying the typed-2 gate is not binding and why.
 4. **954's named remedy is recorded as not the cause** (no code).
