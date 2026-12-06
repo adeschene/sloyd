@@ -12491,10 +12491,12 @@ change it`. "through linked parts" as fu 943's tail; "unlink <part>" as fu 944's
 - **Scans** against the code now in production (`bf82e732`): 436 Rows-2 and 1,312 Rows-1 `defs` layouts go from refused to planned, plus 80 more from fu 952's clause, dropped with this. Every other run is equal in joints (four, fb, sides, again, sidesr1, part, mixed, both Auto Again flows, Dominos 5×30 and 10×50). 0 fewer, 0 planned → refused, 0 faults, 0 strays on 56,852 planned layouts.
 - **Residue.** 92 quarter-turned layouts with a turn-0 copy still refuse where master joined part of the table: fu 959.
 - An existing pin changed by ruling: the cross-boundary turned 8" side-rail copy, master's refusal, now plans all 8.
+- **Browser check** (`docs/browser-verification-turned-copy-agree.md`): 2 PASS through the store's action `looseTenonButts`. **Not user-reachable today:** a selection holds only one container's direct children, and a whole definition copy in it hides the joinery sections (`allParts`), so no user action gives the planner two copies of one definition with their partners. fu 958, 952 and 959 are latent (planner-level) until a selection can span containers.
 
 **959. Quarter-turned legs, a definition copy at turn 0: the copies keep different ends (found by fu 958, 2026-12-06).** On quarter-turned linked legs with the front/back (or side) rails one definition placed twice at TURN 0, the corner rule skips the front copy's Front-right joint and the back copy's Back-left joint (meeting the planned Front-left joints in the leg union). Each copy keeps a different END, a REAL disagreement, so step 9 refuses the whole action.
 - **Scale.** 204 `defs` layouts (Rows 2) and 288 `defsr1` layouts (Rows 1) refuse. 92 of the Rows-2 ones were PARTLY joined by master (its definition joints all skipped): those are fewer than master.
 - **Possible remedy, not measured.** Make skips symmetric across a definition's copies: a joint skipped on one copy skips its stored counterpart on every copy, then the 7–8 loop goes on, so fu 953's re-admission can free what the skip blamed. This changes the planner loop.
 - Pinned as a KNOWN GAP in `looseTenons.turnedCopy.test.ts`.
+- Latent like fu 958: not reachable from today's selection UI.
 
 **Status:** open (ask first).
