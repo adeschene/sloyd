@@ -117,10 +117,19 @@ export const dominoNoRoomPastStored = (part: string) =>
  *  narrower Auto width was tried too (the remedy Rows 1); `width`, the Width was TYPED, so nothing was narrowed (a narrower Width may
  *  clear); `{ shared }`, the joint has a mortise on a part whose storage other parts share (a Shape user, a definition's copy), where
  *  it is never narrowed (fu 947 final review C1): named, with fu 933's two remedies, as `dominoLinkedMeet`. */
-export type LooseNoRoom = 'rows' | 'width' | { shared: string };
-const noRoomTail = (why: LooseNoRoom) => typeof why === 'object'
-  ? `, and the joint isn't long enough to offset them clear, and ${why.shared}'s tenons can't be made narrower because it shares its mortises with other parts (unlink it or make it unique first, or try Rows 1)`
-  : `, and the joint isn't long enough to offset them clear (try Rows 1${why === 'width' ? ' or a narrower Width' : ''})`;
+export type LooseNoRoom = 'rows' | 'width' | 'single' | 'single-width' | { shared: string; single?: true };
+/** Fu 949 adds the single-row (Rows 1 or Auto-single) causes: `single`, Auto width, nothing offsets clear (a thinner tenon may);
+ *  `single-width`, the Width was TYPED (a narrower Width may); `{ shared, single: true }`, a shared part, the remedies of
+ *  fu 933 without Rows 1 (already single). Copy review owed (fu 960). */
+const noRoomTail = (why: LooseNoRoom) => {
+  const base = `, and the joint isn't long enough to offset them clear`;
+  if (typeof why === 'object') {
+    return `${base}, and ${why.shared}'s tenons can't be made narrower because it shares its mortises with other parts (unlink it or make it unique first${why.single ? '' : ', or try Rows 1'})`;
+  }
+  if (why === 'single') return `${base} (try a thinner tenon)`;
+  if (why === 'single-width') return `${base} (try a narrower Width)`;
+  return `${base} (try Rows 1${why === 'width' ? ' or a narrower Width' : ''})`;
+};
 /** A later SHOP-MADE joint with Rows typed 2 whose loose tenons would meet the `other` joint's (`A – B`) inside `part`, a square corner,
  *  where no offset along its run fits (fu 947, shop-made corner stagger spec; copy review fu 948: the cause by `why`).
  *  `dominoNoRoomToStagger`'s shape. A corner where the offset was not the obstacle (a tilted mortise in the way, or nothing met at

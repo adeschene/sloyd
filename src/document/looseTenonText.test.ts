@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looseAgainNote, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesTenon, looseTenonedNote, looseTenonKeyText } from './looseTenonText';
+import { looseAgainNote, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesTenon, looseNoRoomPastStored, looseNoRoomToStagger, looseTenonedNote, looseTenonKeyText } from './looseTenonText';
 import { mortiseText } from './rectTenonText';
 import type { Mortise } from './types';
 import { IMPERIAL } from '../units/length';
@@ -48,5 +48,28 @@ describe('Loose tenon again\'s kept-joint reasons (fu 941, copy review fu 945)',
     expect(looseAgainSharesKept('Top rail', 'Left stile')).toBe('it shares a mortise with Top rail – Left stile, which stays as it is');
     expect(looseAgainSharesTenon('Right stile', 'Rail'))
       .toBe('it shares a mortise with Rail\'s tenon in Right stile through linked parts; unlink Right stile to change it');
+  });
+});
+
+describe('fu 949 single-row no-room words', () => {
+  const other = 'Front apron – Front left leg';
+  const head = `its loose tenons would meet the ${other} joint's mortises inside Front left leg`;
+  it('names the single-row causes', () => {
+    expect(looseNoRoomToStagger(other, 'Front left leg', 'single')).toBe(
+      `${head}, and the joint isn't long enough to offset them clear (try a thinner tenon)`);
+    expect(looseNoRoomToStagger(other, 'Front left leg', 'single-width')).toBe(
+      `${head}, and the joint isn't long enough to offset them clear (try a narrower Width)`);
+    expect(looseNoRoomToStagger(other, 'Front left leg', { shared: 'Rail 2', single: true })).toBe(
+      `${head}, and the joint isn't long enough to offset them clear, and Rail 2's tenons can't be made narrower because it shares its mortises with other parts (unlink it or make it unique first)`);
+    expect(looseNoRoomPastStored('Post', 'single')).toBe(
+      `its loose tenons would meet a mortise already in Post, and the joint isn't long enough to offset them clear (try a thinner tenon)`);
+  });
+  it('keeps the typed-2 words byte for byte', () => {
+    expect(looseNoRoomToStagger(other, 'Front left leg', 'rows')).toBe(
+      `${head}, and the joint isn't long enough to offset them clear (try Rows 1)`);
+    expect(looseNoRoomToStagger(other, 'Front left leg', 'width')).toBe(
+      `${head}, and the joint isn't long enough to offset them clear (try Rows 1 or a narrower Width)`);
+    expect(looseNoRoomToStagger(other, 'Front left leg', { shared: 'Rail 2' })).toBe(
+      `${head}, and the joint isn't long enough to offset them clear, and Rail 2's tenons can't be made narrower because it shares its mortises with other parts (unlink it or make it unique first, or try Rows 1)`);
   });
 });
