@@ -179,14 +179,18 @@ describe('per-joint skips, each named', () => {
     sound(doc, p);
   });
 
-  it('would meet (square, too shallow once cleared): 1" legs, centred 1/2" aprons — h falls to 1/4"; each leg\'s later joint skipped', () => {
+  it('would meet (square, too shallow once cleared): 1" legs, centred 1/2" aprons — h falls to 1/4"; the corner tiers join all 8', () => {
+    // By ruling (fu 949, single rows take fu 947's corner tiers). Old value (master): 4 joints, each leg's later joint skipped
+    // `would meet the … joint's mortise`, each leg keeping ONE mortise at full depth (13/16" + 1/16"). Now tier 3 narrows both joints
+    // to 1-1/8" and moves the side one 1-3/16" up (`looseTenons.singleRowTiers.test.ts` (a) derives it; T is 1/4" here too), both
+    // at full depth.
     const doc = docOf(plumbTable(true, { leg: 1, apron: 0.5 }));
     const p = plan(doc);
-    expect(p.joints).toBe(4);
-    expect(p.skipped).toHaveLength(4);
-    for (const s of p.skipped) expect(s.reason).toMatch(/^would meet the .* joint's mortise$/);
-    // Every leg keeps ONE mortise at its full depth (13/16" + 1/16"): the corner's partner went, so nothing was shortened.
-    for (const leg of ['FL', 'FR', 'BL', 'BR']) expect(fresh(doc, p, leg).map((m) => m.depth)).toEqual([14 / 16]);
+    expect(p.joints).toBe(8);
+    expect(p.skipped).toEqual([]);
+    for (const leg of ['FL', 'FR', 'BL', 'BR']) {
+      expect(fresh(doc, p, leg).map((m) => [m.face, m.station, m.long, m.depth])).toEqual([['width', 26, 9 / 8, 14 / 16], ['thickness', 26 + 19 / 16, 9 / 8, 14 / 16]]);
+    }
     sound(doc, p);
   });
 

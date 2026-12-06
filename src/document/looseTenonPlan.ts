@@ -690,26 +690,54 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     return 'restart';
   };
 
+  /** C10's retry set for a step 7 skip of joint `later` against `earlier` (−1: a stored mortise), in push order: `earlier` when it is
+   *  Auto-doubled, then (fu 938 final review I1) every Auto-doubled live joint with an entry on a Shape target `later` touches. The ONE
+   *  home: the step 7–8 loop pushes exactly these, and `shopStagger`'s gate 1b reads them (`c10Retries`). */
+  const c10RetryJoints = (later: number, earlier: number): number[] => {
+    const out = earlier >= 0 && autoDoubled.has(earlier) ? [earlier] : [];
+    const laterTargets = new Set(entries.filter((e) => e.joint === later).map((e) => targetOf(e.s.b.id)));
+    for (const e of entries) {
+      if (e.joint === later || !autoDoubled.has(e.joint) || !live.has(e.joint) || !shared(byId.get(e.s.b.id)!)) continue;
+      if (laterTargets.has(targetOf(e.s.b.id))) out.push(e.joint);
+    }
+    return out;
+  };
+  /** Gate 1b (fu 949): whether C10 would retry any joint because of this skip (the step 7–8 loop's retry pushes, `c10RetryJoints`). */
+  const c10Retries = (later: number, earlier: number): boolean => c10RetryJoints(later, earlier).length > 0;
+
   /**
    * Fu 947 (shop-made corner stagger spec): a SHOP-MADE corner where the later joint `later` would be skipped inside target board `b`
-   * (`earlier` the other joint, or −1 for a stored mortise). The gates (all must hold, else today's `{ later, earlier }`): `later`'s
-   * Rows TYPED 2; no Domino on either joint; the two joints' mortises on `b` SQUARE (axes perpendicular; a head-on pair keeps fu 907's
-   * even split); `b` not `unstaggered`; no re-used entry (fu 940) in `later`; `later` not yet shifted or narrowed this settle. Then the
-   * tiers, in order: (1) stagger `later` at its width, `staggerOf` judged with EVERY entry at its unshortened `h0` (at shortened
+   * (`earlier` the other joint, or −1 for a stored mortise). The gates (all must hold, else today's `{ later, earlier }`): `later`
+   * not Auto-DOUBLED in this pass (fu 949, single-row corner tiers spec: typed Rows 2, typed Rows 1, Auto planned one row and Auto
+   * retried single by C10 all pass; a doubled attempt keeps today's skip, so C10 retries it single exactly as before, and only that
+   * retry may be staggered: tiering the doubled attempt would replace a single row that joins today, which rule A forbids — "every
+   * layout that joins today plans byte for byte as before"); for a later joint NOT typed 2, C10 would retry nothing because of this
+   * skip (`c10Retries`, gate 1b: the builder check measured 42 plumb tables, a thick front apron doubled on Auto and thin sides, that
+   * join 8 of 8 today by C10's single retry of the EARLIER joint and that the tiers re-planned instead); no Domino on either joint;
+   * the two joints' mortises on `b` SQUARE (axes perpendicular; a head-on pair keeps fu 907's even split); `b` not `unstaggered`;
+   * no re-used entry (fu 940) in `later`; `later` not yet shifted or narrowed this settle. Then the tiers, in order: (1) stagger `later` at its width, `staggerOf` judged with EVERY entry at its unshortened `h0` (at shortened
    * depths nothing meets and it returns 0: measured). A non-zero shift is set and the pass re-runs (`'restart'`, from `h0`, so a third
    * joint the moved one meets is judged by the rule again). Failing that, NARROW TO FIT (Auto width only, never a Domino or a stored
    * mortise): the better of (2) `later` narrowed alone and (3) both joints narrowed to one width (`earlier` planned now, Auto width,
    * not yet narrowed, the two widths an even number of grid steps apart), each the largest width at which tier 1's stagger is non-zero, by the larger SMALLER tenon width, a tie to (2);
    * the winner's `width` and `shift` are set and the pass re-runs; a tier is not tried when any entry of a joint it would narrow is on a part
    * whose storage another world part shares (`storageShared`; final review C1). Else the skip, flagged `shopNoRoom`
-   * (`looseNoRoomToStagger`). Once tier 1 runs it leaves every entry at its `h0`: a caller must not read `h` after it returns
-   * (`corners()` resets it each pass).
+   * (`looseNoRoomToStagger`; a single-row joint in the single-row words, fu 949). A later joint NOT typed 2 keeps fu 953's re-admission
+   * wherever master gave it (master returned `today` at the first gate): its no-room skip, its Domino return and its tilted-or-nothing-
+   * met return each carry `today`'s `readmit`; typed 2 keeps fu 953's rule byte for byte. Once tier 1 runs it leaves every entry at
+   * its `h0`: a caller must not read `h` after it returns (`corners()` resets it each pass).
    */
   const shopStagger = (later: number, earlier: number, b: Board, other?: string, part?: string, readmit = false): Exclude<Corner, null> => {
     const today: Corner = readmit && earlier >= 0 ? { later, earlier, readmit: true } : { later, earlier };
-    if (!typed2.has(later)) return today;
-    // Fu 953 final review I1: a Domino corner is never re-admittable (it takes the same path as before re-admission).
-    if (entries.some((e) => (e.joint === later || e.joint === earlier) && e.domino !== undefined)) return { later, earlier };
+    // Gate 1 (fu 949): every later joint but an Auto-doubled one.
+    if (autoDoubled.has(later)) return today;
+    // A single-row later joint (typed Rows 1, Auto single or retried single): master took `today` at the old typed-2 gate.
+    const one = !typed2.has(later);
+    // Gate 1b (fu 949): C10 retries a joint because of this skip, so it does as on master (the retry re-plans; on it the tiers run).
+    if (one && c10Retries(later, earlier)) return today;
+    // Fu 953 final review I1: a Domino corner is never re-admittable (it takes the same path as before re-admission); a single-row
+    // joint keeps master's `today` (fu 949, readmit carry).
+    if (entries.some((e) => (e.joint === later || e.joint === earlier) && e.domino !== undefined)) return one ? today : { later, earlier };
     const key = targetOf(b.id);
     const on = (k: number) => entries.find((e) => e.joint === k && live.has(k) && targetOf(e.s.b.id) === key);
     const le = on(later);
@@ -727,7 +755,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     // Copy review fu 948 (a): where the offset was not the obstacle (a tilted mortise in the way, or nothing met at full depth: a
     // narrower tenon meets no more) no narrowing can help either: today's path and words.
     // Fu 953: not re-admittable (the met joint is not the only cause).
-    if (s === 'tilted' || s === 0) return { later, earlier };
+    // A single-row joint keeps master's `today` (fu 949, readmit carry).
+    if (s === 'tilted' || s === 0) return one ? today : { later, earlier };
     // Tiers 2 and 3 (Auto width only): the largest `W' = W − 2k / r.per` (an even number of grid steps, so a start kept about its
     // centre stays on the grid) down to `2T` at which `staggerOf` finds a non-zero shift. Each trial is undone exactly (`width` and
     // every entry's `long`) before the next; only the winner is set.
@@ -773,8 +802,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     }
     // Copy review fu 948 (a): the skip says why nothing narrower was tried (a typed Width, a shared part) or that it was.
     const sharedOn = ofJoint(later).find((e) => storageShared(byId.get(e.s.b.id)!));
-    const why: LooseNoRoom = !autoWidth.has(later) ? 'width' : sharedOn ? { shared: sharedOn.s.b.name } : 'rows';
-    return { later, earlier, part: part ?? b.name, shopNoRoom: why, ...(other === undefined ? {} : { other }) };
+    // Fu 949: a single-row joint's remedy is never "Rows 1" (`looseTenonText.ts`' single-row tails).
+    const why: LooseNoRoom = !autoWidth.has(later) ? (one ? 'single-width' : 'width')
+      : sharedOn ? { shared: sharedOn.s.b.name, ...(one ? { single: true as const } : {}) } : one ? 'single' : 'rows';
+    // Fu 949 readmit carry (builder check Q3): a single-row joint's no-room skip is re-admittable exactly where master's `today` was.
+    return { later, earlier, part: part ?? b.name, shopNoRoom: why, ...(other === undefined ? {} : { other }), ...(one && readmit && earlier >= 0 ? { readmit: true as const } : {}) };
   };
 
   /** Step 7 (spec §7.2 Corners, C9), from the unshortened depths: one pass; the later joint of the first pair it cannot clear, or
@@ -785,7 +817,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  names what it meets when that is no planned joint (a stored mortise, clause (b)). */
   /** `readmit` (fu 953): the skip's ONLY cause is the earlier PLANNED joint (`earlier >= 0`, no part named, not too shallow, not
    *  `shopStagger`'s tilted-or-nothing-met return, no Domino in the pair): the later joint is re-admitted when `earlier` is itself
-   *  skipped (`skipTaken`). */
+   *  skipped (`skipTaken`). Fu 949: a later joint NOT typed 2 carries it wherever master did (`shopStagger`'s readmit carry, its
+   *  no-room skip included, which then names a part). */
   type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string; reusedFrom?: string; shopNoRoom?: LooseNoRoom; readmit?: true } | 'restart' | null;
   const corners = (): Corner => {
     for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; e.long = width.get(e.joint) ?? fixedWidth.get(e.joint) ?? e.long0; }
@@ -1186,15 +1219,12 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       const stored = bad.earlier < 0;
       // C10 (final review): the EARLIER joint's second row may be what the later one meets; an Auto-doubled earlier joint is retried
       // single too, so Auto never loses a joint one row would cut.
-      if (bad.earlier >= 0 && autoDoubled.has(bad.earlier)) retry.push(pairKey(taken[bad.earlier]!.a, taken[bad.earlier]!.b));
       // Fu 938 final review I1: on a SHAPE target every user's joints meet in one union, so the pair that trips may have been
       // shortened by a THIRD, still-doubled joint (`short` is a minimum over every pair): every Auto-doubled joint with entries on a
       // Shape target the later joint touches is retried single too (step 8's fault path already does this for its part).
-      const laterTargets = new Set(entries.filter((e) => e.joint === bad.later).map((e) => targetOf(e.s.b.id)));
-      for (const e of entries) {
-        if (e.joint === bad.later || !autoDoubled.has(e.joint) || !live.has(e.joint) || !shared(byId.get(e.s.b.id)!)) continue;
-        if (laterTargets.has(targetOf(e.s.b.id))) retry.push(pairKey(taken[e.joint]!.a, taken[e.joint]!.b));
-      }
+      // `c10RetryJoints` is the ONE set: `shopStagger`'s gate 1b (`c10Retries`, fu 949) reads the same, so a skip it leaves to C10 is
+      // retried here.
+      for (const k of c10RetryJoints(bad.later, bad.earlier)) retry.push(pairKey(taken[k]!.a, taken[k]!.b));
       // Clause (b): a STORED mortise met, named by its joint when it is half of a recognised pair (`other`), else as a mortise.
       if (stored) {
         const part = bad.part!;
