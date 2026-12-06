@@ -4,7 +4,7 @@ import { assertCovers, buttJoints, jointKey, sharedOutsideSelection, storageGrou
 import { mortiseAcrossPlace, withMortises, mortisesOf } from './mortises';
 import { rowsKept } from './biscuitRows';
 import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
-import { applyLooseTenons, looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
+import { applyLooseTenons, faceOffset, looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
 import { mortiseJoints } from './mortiseJoints';
 import { leans } from './lean';
 import { buttLeaning } from './biscuitText';
@@ -63,6 +63,23 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   // Fu 941: the recognised loose joints BEFORE Again, by their two parts' (flat path) names, to judge the planner's `extra`.
   const pairOfNames = (a: string, b: string) => [a, b].sort().join('\u0000');
   const before = new Set(looseTenonJoints(flat0).map((lj) => pairOfNames(flat0.boards[lj.a]!.name, flat0.boards[lj.b]!.name)));
+  // Fu 957 (final review): each recognised loose joint's OWN halves, `${part}\u0000${mortise}` keyed by `jointKey`. A Shape user carries
+  // the union of every corner's mortises, so a contact's old mortises (`looseOldMortises`) may hold another joint's half; the face
+  // placement is measured on this joint's halves alone (else a second Again reads a centred joint as offset and moves it).
+  const ownPairs = new Map<string, Set<string>>();
+  for (const lj of looseTenonJoints(flat0)) {
+    const [A, B] = [flat0.boards[lj.a]!, flat0.boards[lj.b]!];
+    const key = jointKey([A.id, B.id]);
+    const set = ownPairs.get(key) ?? new Set<string>();
+    for (const p of lj.pairs) set.add(`${A.id}\u0000${p.ma}`).add(`${B.id}\u0000${p.mb}`);
+    ownPairs.set(key, set);
+  }
+  /** Per side, the old mortises that are the joint's own recognised halves; a joint with NO recognised pair (a lone half, a pair
+   *  `looseTenonJoints` does not recognise) keeps every old mortise of the contact, so a lone half's offset still reads. */
+  const ownHalves = (key: string, sides: readonly { id: string; mortises: readonly Mortise[] }[]): Mortise[][] => {
+    const own = ownPairs.get(key);
+    return sides.map((o) => (own ? o.mortises.filter((m) => own.has(`${o.id}\u0000${m.id}`)) : [...o.mortises]));
+  };
   type Job = { k: number; key: string; old: { id: string; mortises: Mortise[] }[]; thickness: number; domino: DominoSize | undefined; material: string | null; rows: 1 | 2; ends: 'round' | null };
   const jobs: Job[] = [];
   all.forEach((j, k) => {
@@ -156,8 +173,17 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       dominoFor: (j) => J.get(jointKey([j.a, j.b]))?.domino,
       // A panel pick re-marks every joint (`undefined`: the field's); `Same as the part` keeps each joint's stored material (C7).
       materialFor: (j) => (f.material !== null ? undefined : J.get(jointKey([j.a, j.b]))?.material ?? null),
-      // Rows Auto keeps each joint's rows (C4); a typed Rows goes through the field (BA-R1's precedence).
-      ...(f.rows == null ? { rowsFor: (j: ButtJoint) => J.get(jointKey([j.a, j.b]))?.rows ?? null } : {}),
+      // Rows Auto keeps each joint's rows (C4) and its FACE PLACEMENT (fu 957: a stored 2 reads as typed, so a joint whose stored
+      // mortises sit centred, `faceOffset` (the mean station along the run), is planned as before fu 951's face rule); a typed Rows goes through the
+      // field (BA-R1's precedence) and is face-ruled as a fresh plan. `faceOffset` is handed the joint's OWN recognised halves (`ownHalves`),
+      // never another joint's mortise in the contact (a Shape's union), and all of the contact's old mortises when none is recognised.
+      ...(f.rows == null ? {
+        rowsFor: (j: ButtJoint) => J.get(jointKey([j.a, j.b]))?.rows ?? null,
+        faceRuleFor: (j: ButtJoint, centred: readonly [readonly Mortise[], readonly Mortise[]]) => {
+          const job = J.get(jointKey([j.a, j.b]));
+          return job && faceOffset(j, ownHalves(job.key, j.sides.map((s) => ({ id: s.b.id, mortises: job.old.find((o) => o.id === s.b.id)?.mortises ?? [] }))), centred);
+        },
+      } : {}),
       // Ends are KEPT always (fu 898, C5): the panel's Ends never reaches a re-planned joint.
       endsFor: (j) => J.get(jointKey([j.a, j.b]))?.ends ?? null,
     });
