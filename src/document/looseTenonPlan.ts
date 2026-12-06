@@ -220,7 +220,22 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  * in the same document).
  */
 export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts?: LooseOpts): LoosePlan | string {
-  const first = planRetried(doc, ids, f, opts, false);
+  // Fu 953 (spec `2026-12-06-sloyd-corner-skip-readmit-design.md`; final review, the reverse-flow scan): the plan WITHOUT re-admission
+  // is planned first (byte for byte as before fu 953); only when it skipped a joint whose blamer it later skipped (`would`) is the plan
+  // WITH re-admission tried, and it is kept only when it joins MORE. A tie keeps the first: at an equal count re-admission only SWAPS
+  // which joints survive (a re-admitted earlier joint winning a corner the first plan gave a later one), and a swapped table can do
+  // worse later (Again on Auto: 2 joints where the first plan's table re-plans to 4). A refusal keeps the first. So one action never
+  // joins fewer than the plan without re-admission, and differs from it only by joining more.
+  const would = { readmit: false };
+  const base = planPasses(doc, ids, f, opts, false, would);
+  if (typeof base === 'string' || !would.readmit) return base;
+  const more = planPasses(doc, ids, f, opts, true);
+  return typeof more !== 'string' && more.joints > base.joints ? more : base;
+}
+
+/** `looseTenonPlan`'s passes (fu 942 I2) with re-admission on or off (fu 953); `would.readmit` is set when a plan without it would have re-admitted. */
+function planPasses(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, readmit: boolean, would?: { readmit: boolean }): LoosePlan | string {
+  const first = planRetried(doc, ids, f, opts, false, readmit, would);
   // Fu 942 I2 (spec `2026-12-04-sloyd-loose-linked-double-rows-design.md`): on a Shape's union, step 7 may skip a joint that only
   // FAILS the depth check, while a square corner with a third joint pushed its mortise too shallow. When a Shape user is selected
   // and the plan skipped anything, step 7 is run again blaming the pair that SET the depth (`blameSetter`); the plan that joins MORE
@@ -229,17 +244,17 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   // is byte for byte as before.
   if (typeof first === 'string' || first.skipped.length === 0) return first;
   if (!worldParts(doc).some((b) => b.shape !== undefined && ids.includes(b.id))) return first;
-  const second = planRetried(doc, ids, f, opts, true);
+  const second = planRetried(doc, ids, f, opts, true, readmit, would);
   return typeof second !== 'string' && second.joints > first.joints ? second : first;
 }
 
 /** `planOnce` until settled: C10 (fu 902), an AUTO-doubled joint that steps 7–8 skip is planned again as one row, the whole plan
  *  re-run (each pass forces at least one more joint single, so this ends). */
-function planRetried(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, blameSetter: boolean): LoosePlan | string {
+function planRetried(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, blameSetter: boolean, readmit: boolean, would?: { readmit: boolean }): LoosePlan | string {
   const single = new Set<string>();
   for (;;) {
     const retry: string[] = [];
-    const p = planOnce(doc, ids, f, opts, single, retry, blameSetter);
+    const p = planOnce(doc, ids, f, opts, single, retry, blameSetter, readmit, would);
     if (typeof p === 'string' || retry.length === 0) return p;
     for (const k of retry) single.add(k);
   }
@@ -298,7 +313,7 @@ export function faceOffset(j: ButtJoint, stored: readonly (readonly Mortise[])[]
 
 /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
  *  key pushed on `retry` (C10). */
-function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, single: ReadonlySet<string>, retry: string[], blameSetter: boolean): LoosePlan | string {
+function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, single: ReadonlySet<string>, retry: string[], blameSetter: boolean, readmit: boolean, would?: { readmit: boolean }): LoosePlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= LOOSE_COUNT_MAX)) return LOOSE_COUNT;
   const flat = flatDocument(doc);
   const found = buttJoints(flat, ids);
@@ -478,9 +493,27 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const byId = new Map(world0.map((b) => [b.id, b]));
   const live = new Set(taken.map((_, k) => k));
   const nameOfJoint = (k: number) => `${taken[k]!.sides[0].b.name} – ${taken[k]!.sides[1].b.name}`;
-  const skipTaken = (k: number, reason: string) => {
+  /** Fu 953: per joint skipped for a re-admittable cause (`Corner.readmit`), the earlier joint it was skipped for. One pass only. */
+  const blamedBy = new Map<number, number>();
+  /** Skip joint `k`. `blamer` (fu 953): the earlier PLANNED joint that was `k`'s only cause; `k` is re-admitted when it is skipped.
+   *  Every skip that re-admits does so for joints LATER than the one it drops (`blamer < k`), so `live`, read with lower joints more
+   *  significant, only decreases: the step 7–8 loop ends. */
+  const skipTaken = (k: number, reason: string, blamer?: number) => {
+    if (blamer !== undefined && blamer >= k) throw new Error(`fu 953: a re-admittable skip of joint ${k} blames ${blamer}, not an earlier joint`);
     if (autoDoubled.has(k)) retry.push(pairKey(taken[k]!.a, taken[k]!.b));
     live.delete(k); skipJoint(taken[k]!, reason);
+    if (blamer !== undefined) blamedBy.set(k, blamer);
+    for (const [j, by] of [...blamedBy]) {
+      if (by !== k) continue;
+      blamedBy.delete(j);
+      // Off (the first plan, `looseTenonPlan`): only record that re-admission would have fired.
+      if (!readmit) { if (would) would.readmit = true; continue; }
+      live.add(j);
+      let i = skippedIds.length - 1;
+      while (i >= 0 && !(skippedIds[i]![0] === taken[j]!.a && skippedIds[i]![1] === taken[j]!.b)) i -= 1;
+      if (i < 0) throw new Error(`fu 953: re-admitted joint ${j} has no skip to withdraw`);
+      skippedIds.splice(i, 1); skipped.splice(i, 1);
+    }
     shift.clear(); width.clear();
   };
   const onPart = () => {
@@ -672,10 +705,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * (`looseNoRoomToStagger`). Once tier 1 runs it leaves every entry at its `h0`: a caller must not read `h` after it returns
    * (`corners()` resets it each pass).
    */
-  const shopStagger = (later: number, earlier: number, b: Board, other?: string, part?: string): Exclude<Corner, null> => {
-    const today: Corner = { later, earlier };
+  const shopStagger = (later: number, earlier: number, b: Board, other?: string, part?: string, readmit = false): Exclude<Corner, null> => {
+    const today: Corner = readmit && earlier >= 0 ? { later, earlier, readmit: true } : { later, earlier };
     if (!typed2.has(later)) return today;
-    if (entries.some((e) => (e.joint === later || e.joint === earlier) && e.domino !== undefined)) return today;
+    // Fu 953 final review I1: a Domino corner is never re-admittable (it takes the same path as before re-admission).
+    if (entries.some((e) => (e.joint === later || e.joint === earlier) && e.domino !== undefined)) return { later, earlier };
     const key = targetOf(b.id);
     const on = (k: number) => entries.find((e) => e.joint === k && live.has(k) && targetOf(e.s.b.id) === key);
     const le = on(later);
@@ -692,7 +726,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     if (typeof s === 'number' && Math.abs(s) > 1e-9) { shift.set(later, s); return 'restart'; }
     // Copy review fu 948 (a): where the offset was not the obstacle (a tilted mortise in the way, or nothing met at full depth: a
     // narrower tenon meets no more) no narrowing can help either: today's path and words.
-    if (s === 'tilted' || s === 0) return today;
+    // Fu 953: not re-admittable (the met joint is not the only cause).
+    if (s === 'tilted' || s === 0) return { later, earlier };
     // Tiers 2 and 3 (Auto width only): the largest `W' = W − 2k / r.per` (an even number of grid steps, so a start kept about its
     // centre stays on the grid) down to `2T` at which `staggerOf` finds a non-zero shift. Each trial is undone exactly (`width` and
     // every entry's `long`) before the next; only the winner is set.
@@ -748,7 +783,10 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  skipped LATER joint has no Dominos of its own (the earlier joint's Domino is the one that cannot clear). A later Domino
    *  joint is STAGGERED instead where it can be (fu 932 M3, `dominoSkip`): `'restart'` re-runs the pass with its shift set. `other`
    *  names what it meets when that is no planned joint (a stored mortise, clause (b)). */
-  type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string; reusedFrom?: string; shopNoRoom?: LooseNoRoom } | 'restart' | null;
+  /** `readmit` (fu 953): the skip's ONLY cause is the earlier PLANNED joint (`earlier >= 0`, no part named, not too shallow, not
+   *  `shopStagger`'s tilted-or-nothing-met return, no Domino in the pair): the later joint is re-admitted when `earlier` is itself
+   *  skipped (`skipTaken`). */
+  type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string; reusedFrom?: string; shopNoRoom?: LooseNoRoom; readmit?: true } | 'restart' | null;
   const corners = (): Corner => {
     for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; e.long = width.get(e.joint) ?? fixedWidth.get(e.joint) ?? e.long0; }
     const short = new Map<Entry, number>();
@@ -849,7 +887,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
             pairs.push([p, q]);
             continue;
           }
-          if (Math.abs(dot(fp.axis, fq.axis)) >= 1e-9) return { later, earlier };
+          // Fu 953: re-admittable (the met joint alone), unless either is a Domino (final review I1: Domino corners as before).
+          if (Math.abs(dot(fp.axis, fq.axis)) >= 1e-9) return p.domino === undefined && q.domino === undefined ? { later, earlier, readmit: true } : { later, earlier };
           // Each shortened to clear the OTHER's original prism by TOUCH: `near` the least distance along its own axis from its
           // mouth to the other's corners.
           for (const [x, fx, fy] of [[p, fp, fq], [q, fq, fp]] as const) {
@@ -891,7 +930,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         // else today's skip), judged on the BLAMED pair's part.
         const [later, earlier] = [Math.max(bp.joint, bq.joint), Math.min(bp.joint, bq.joint)];
         const lat = bp.joint === later ? bp : bq;
-        return shopStagger(later, earlier, targetBoard(targetOf(lat.s.b.id)), undefined, lat.s.b.name);
+        // Fu 953: re-admittable only when the pair MEETS at depths no third pair set (`too`: a depth cause, not the met joint alone).
+        return shopStagger(later, earlier, targetBoard(targetOf(lat.s.b.id)), undefined, lat.s.b.name, !too);
       }
     }
     return null;
@@ -1055,8 +1095,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
               if (o.joint === j || o.domino !== undefined || !square(b, m, o) || !clash(b, m, o)) continue;
               const later = Math.max(j, o.joint);
               // A later joint on a definition's copy fails the set (CONSERVATIVE: it stays centred). Tier 1 itself may shift one since
-              // fu 951 C; measured on 84 layouts, dropping this clause too joins MORE on some (6" rails, a definition and a Shape on one table)
-              // and never fewer, but that is a change past master's plan: deferred to fu 952 (definition copies at a typed-2 corner).
+              // fu 951 C. Fu 952 measured dropping this clause (2026-12-06): MORE on a translated copy (6" rails, front and back one
+              // Shape, the sides one definition: 4 -> 8) but the WHOLE action refused on a TURNED copy (turn 180: master's 4 -> 0, the
+              // copies' mortises disagree). It STAYS (pinned: `fu 952: a TURNED definition copy … keeps master's 4`).
               if (!typed2.has(later) || unstaggered(b) || shifts.has(later)
                 || entries.some((e) => e.joint === later && definitionShared(byId.get(e.s.b.id)!))) return false;
               const s = staggerProbe(later, b);
@@ -1170,7 +1211,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       const other = nameOfJoint(bad.earlier);
       skipTaken(bad.later, bad.part === undefined ? looseWouldMeet(other) : bad.shopNoRoom ? looseNoRoomToStagger(other, bad.part, bad.shopNoRoom) : bad.shopMade ? looseMeetsDomino(other, bad.part)
         : bad.reusedFrom !== undefined ? dominoReusedMeet(other, bad.part, bad.reusedFrom)
-        : bad.linked ? dominoLinkedMeet(other, bad.part) : bad.noRoom ? dominoNoRoomToStagger(other, bad.part) : dominoWouldMeet(other, bad.part));
+        : bad.linked ? dominoLinkedMeet(other, bad.part) : bad.noRoom ? dominoNoRoomToStagger(other, bad.part) : dominoWouldMeet(other, bad.part), bad.readmit ? bad.earlier : undefined);
       continue;
     }
     let fault: { joint: number; part: string; reason: string } | null = null;

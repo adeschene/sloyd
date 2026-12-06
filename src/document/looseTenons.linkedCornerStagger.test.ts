@@ -182,6 +182,24 @@ describe('Q6 (fu 951 C): definition copies plan at least master\'s plan', () => 
     expect(second(d)).toEqual(r3.position);
     return d;
   }
+  // Fu 952 (measured and KEPT, 2026-12-06): test (iii)'s definition clause in `setWidth` stays. Dropping it plans MORE on a TRANSLATED
+  // copy (front and back one Shape, the side rails one definition, 6" rails: 4 -> 8) but REFUSES the whole action on a TURNED copy
+  // (turn 180: master and HEAD plan 4; without the clause the set passes, tier 1 shifts the later joint into the definition, and the
+  // copies' mortises disagree). 16 layouts each way on unlinked legs, 4"-8" rails (the fu 952 scan). Pinned here: the turned copy
+  // keeps its 4.
+  it('fu 952: a TURNED definition copy at a typed-2 corner keeps master\'s 4 (test (iii)\'s definition clause stays)', () => {
+    for (const t of THICKS) for (const T of [0.25, null]) {
+      const label = `6x${t} T ${T}`;
+      const d0 = sideRailDefinition(6, t, 180);
+      const d = linkByRole(d0, new Map(d0.boards.filter((b) => b.name === 'Rail 0' || b.name === 'Rail 1').map((b) => [b.id, 'fb'])));
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      expect([label, lp.joints]).toEqual([label, 4]);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
   // Measured on master (1d418a6c, the scratch master tree, 2026-12-05) and on HEAD: equal. With the gate (9610863e..ab491f67) the
   // translate was 4 (the side joints skipped "would meet the Rail 0 – … joint's mortise") and the turned copy 4.
   it('cross-boundary: side rails one definition placed twice, 8" rails: the translate plans master\'s 8; the turned copy master\'s refusal', () => {
@@ -252,6 +270,8 @@ describe('Q6 (fu 951 C): definition copies plan at least master\'s plan', () => 
 });
 
 const LEG_NAMES = ['Front left', 'Front right', 'Back left', 'Back right'];
+/** Every rail–leg joint of the four-rail table, rail first (the skip lists' order of names). */
+const PAIRS_ALL: [string, string][] = PAIRS.flatMap(([l, r], i) => [[`Rail ${i}`, l], [`Rail ${i}`, r]] as [string, string][]);
 /** A leg's distinct world mouth-centre heights (1e-6) of its mortises entering `face`, sorted. */
 const ys = (b: Board, face: 'width' | 'thickness') => [...new Set(mortisesOf(b).filter((m) => m.face === face).map((m) => {
   const c = mortiseFrame(b, m).centre;
@@ -875,6 +895,27 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     expect(strays(after)).toBe(0);
   });
 
+  // Fu 953 final review (the Rows Auto reverse flow scan): re-admission must never SWAP joints at an equal count. Quarter-turned legs,
+  // front 2-5/16", back 7", sides 3" x 1-1/2", T 1/4": the typed-2 plan joins 2 either way, but re-admitting `Rail 1 – Back left`
+  // (blamed on the later-skipped `Rail 2 – Front left`) made it win its corner against `Rail 1 – Back right`, which production keeps;
+  // Again on Auto then re-plans production's table to 4 joints and keeps the swapped one at 2. A re-admitting plan is kept only
+  // when it joins MORE (fu 942 I2's rule): a tie keeps the plan without re-admission, byte for byte production's.
+  it('fu 953: re-admission never swaps joints at an equal count (quarter-turned reverse flow keeps production\'s 4)', () => {
+    const rails = [railsFor(2.3125, 1.5)[0]!, railsFor(7, 1.5)[1]!, ...railsFor(3, 1.5).slice(2)];
+    const d = insertItems(legBase('quarter'), null, { boards: rails });
+    const lp = planOf(d, rows2(0.25));
+    if (typeof lp === 'string') throw new Error(lp);
+    const joined = (x: { skipped: { a: string; b: string }[] }) => PAIRS_ALL.filter(([a, b]) => !x.skipped.some((k) => k.a === a && k.b === b));
+    expect([lp.joints, joined(lp)]).toEqual([2, [['Rail 0', 'Front left'], ['Rail 1', 'Back right']]]);
+    const all = applyLooseTenons(d, lp);
+    const ag = looseAgainPlan(all, ALL(all), AUTO(0.25));
+    if (typeof ag === 'string') throw new Error(ag);
+    const after = applyLooseTenons(all, ag);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
+    expect(faultFree(after)).toBe(true);
+    expect(strays(after)).toBe(0);
+  });
+
   // A TYPED Rows in Again passes no answer: the field governs, and a typed 2 is face-ruled as a fresh typed-2 plan is.
   it('fu 957: Again with Rows typed 2 over an Auto plan face-rules as a fresh typed-2 plan', () => {
     for (const legs of ['linked', 'turned'] as const) for (const w of [4, 8]) for (const T of [0.25, null]) {
@@ -1039,20 +1080,18 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     }
   });
 
-  // KNOWN GAP (fu 951 order-dependence follow-up; the controller's ruling, Task 5): the SIDES first, then a WIDE front (9") with a
-  // NARROW back. The sides' face rule offsets DOWN by 33/16 (fix round 5); the 9" front's centred mortise sits low, and the second
-  // action skips the back joints (meeting the front's planned ones in the union) and then the front ones: 4 + 0. MASTER: 4 + 2 (the
-  // back rail joined, the 9" front skipped). Any fixed direction loses some order (up lost 320 sides-first layouts; down these).
-  // Present at ab491f67, before fu 951 C (measured: identical on 72 layouts).
+  // Fu 953 (was the KNOWN GAP of fu 951's order-dependence follow-up; re-pinned by ruling, old value 4 + 0): the SIDES first, then a
+  // WIDE front (9") with a NARROW back. The sides' face rule offsets DOWN by 33/16 (fu 951 fix round 5); in the second action step 7
+  // skips the back joints (they meet the front's PLANNED mortises in the union), then step 8 skips the front ones (they meet the
+  // sides' STORED mortises). Fu 953 RE-ADMITS the back joints when the front, their only blamer, is skipped: 4 + 2, master's plan
+  // (the back rail joined, the 9" front skipped).
   const GAP: readonly [number, number, number][] = [[9, 2.3125, 7], [9, 2.5, 8], [9, 3, 8]];
-  it('KNOWN GAP (fu 951 order-dependence follow-up): sides first, then a 9" front and a narrow back: 4 + 0 (master 4 + 2)', () => {
+  it('sides first, then a 9" front and a narrow back: 4 + 2, master\'s plan (fu 953)', () => {
     for (const legs of ['linked', 'turned'] as const) for (const [front, back, side] of GAP) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} ${front}|${back}|${side} x${t} T ${T}`;
       const { p1, p2, after } = twoActions(mixedTable(front, side, t, legs, back), sides, T, label);
-      expect([label, p1.joints, p2.joints]).toEqual([label, 4, 0]);
+      expect([label, p1.joints, p2.joints]).toEqual([label, 4, 2]);
       expect([label, p2.skipped.map((x) => [x.a, x.b, x.reason])]).toEqual([label, [
-        ['Rail 1', 'Back left', looseWouldMeet('Rail 0 – Front left')],
-        ['Rail 1', 'Back right', looseWouldMeet(legs === 'linked' ? 'Rail 0 – Front right' : 'Rail 0 – Front left')],
         ['Rail 0', 'Front left', meetsIn('Front left', 'width max edge')],
         ['Rail 0', 'Front right', meetsIn('Front right', legs === 'linked' ? 'width min edge' : 'width max edge')],
       ]]);

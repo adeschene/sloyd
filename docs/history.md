@@ -8820,3 +8820,29 @@ mean); `faceOffset` is now handed the joint's own recognised halves (all of the 
 ## 2026-12-06 (fu 957 merged and deployed, no schema change)
 
 fu 951 had been merged and deployed on 2026-12-05 (`ef0931af`, `index-CYxD3O61.js`), with browser rows 1–5 PASS and rows 6–7 (X-ray) owed by eye. The section above was written before that merge. fu 957's browser check ran in the user's Chrome on duplicates of `fu 951 check 8in rails` and `fu 951 check 4in rails`: 2 PASS, plus an extra row (the typed-2 4" table, Again on Auto: unchanged). On the user's "merge and deploy", master merged `again-face-placement` as `cc8f1208` and deployed it as `index-DU6wH24Z.js`, CSS unchanged. It was verified by loading only: `200` on `/` and a deep route in-network and at the edge, the bundle hash at both, and the edge CSP.
+
+## 2026-12-06 (fu 952 and 953, branch `corner-skip-readmit`, no schema change)
+
+The user picked 953 + 952 from the ask-first set and left the method to Claude ("use your best judgement").
+
+**fu 953.** A trace of the sides-first gap showed that step 7 skipped the back rail's joints for meeting the front's PLANNED mortises in the leg union. Step 8 then skipped the front's joints for meeting the sides' STORED, offset-down mortises, so the back joints were lost for a joint that did not survive.
+- **The rule.** A joint skipped at step 7 only for meeting a planned joint now records that joint, and is re-admitted when that joint is skipped. A blamer is always earlier, so the loop still ends.
+- **Rejected.** The other remedy fu 953 named (choosing the face rule's direction per face) cannot see a front rail that has not been joined yet.
+- **Spike, before the spec.** About ten lines, reverted: the 24 gap rows became master's 4 + 2.
+
+**The scans.** fu 951's probe was extended with a Rows option and a definition-copy mode, then run on master `50a368e5`, production `cc8f1208` and the branch.
+- **Against production:** 43,904 layouts, 0 fewer, 0 faults, 0 strays, 176 more where the gap was, 6 more under Again.
+- **The narrow restriction is unobservable.** Re-admitting also after too-shallow or tilted skips gave identical results everywhere. It is kept on the spec's reasoning.
+- **The retry key is kept.** 944 Rows Auto layouts re-admit an Auto-doubled joint whose retry key stays. Withdrawing it changed nothing measured.
+
+**fu 952.** Dropping test (iii)'s definition clause planned 4 → 8 on translated copies, but turned 16 turned-copy layouts from production's 4 into a refusal of the whole action. By the spec's rule the clause stays, and a guard test pins it.
+
+**fu 958 (new).** The definition-copy mode found that production already refuses 272 layouts master planned. They are mostly the front and back rails as one definition with a turned copy, on linked or turned legs. fu 951's probes had only made the SIDE rails a definition. A bisect places the cause in fu 951 B (`ffe441ab` onward, with the sample layout flipping at `ab491f67`). It is recorded as fu 958, ask first. The branch leaves it exactly as production.
+
+**The final review** (a fresh reviewer, 2026-12-06) found no Critical issues and two Important ones.
+
+- **I1, Domino corners.** A Domino pair could carry the re-admit flag. Dominos are now excluded: a Domino probe of 40,320 layouts never reaches the case.
+- **I2, the Rows Auto Again flows were never scanned.** Scanning them turned up a real regression in the reverse flow (a typed-2 plan, then Loose tenon again on Auto): 24 quarter-turned layouts ended with 2 joints where production has 4.
+  - **The cause.** The first plan joined the same count but a different pair. A re-admitted earlier joint won a corner that production gave to a later one. Running production's Again on the branch's table, and the branch's Again on production's, showed Again was not at fault.
+  - **The fix** (the user chose to diagnose and fix it) reuses fu 942 I2's rule. Plan without re-admission first; try it only when it would fire; keep it only when it joins more. A tie keeps the first plan.
+  - **The result.** The final scans (57,344 layouts) are equal to production everywhere except the 176 sides-first rows that now plan more.
