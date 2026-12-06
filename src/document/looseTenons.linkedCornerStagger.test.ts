@@ -860,9 +860,11 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     const said = (p: { joints: number; skipped: { a: string; b: string; reason: string }[] }) => [p.joints, p.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)];
     const meets = (k: string) => `would meet the ${k} joint's mortise`;
     const K = ' — its old loose tenons are kept';
+    // Fu 953, re-pinned by ruling (the count unchanged): `Rail 1 – Back left` was skipped for `Rail 0 – Front right`, which is skipped
+    // next; it is RE-ADMITTED, then skipped again for `Rail 0 – Front left` (was `meets('Rail 0 – Front right')`, listed second).
     expect([said(lp), said(ag)]).toEqual([
-      [3, [`Rail 1 – Back right: ${meets('Rail 0 – Front left')}`, `Rail 1 – Back left: ${meets('Rail 0 – Front right')}`,
-        `Rail 0 – Front right: ${meets('Rail 0 – Front left')}`, `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`,
+      [3, [`Rail 1 – Back right: ${meets('Rail 0 – Front left')}`, `Rail 0 – Front right: ${meets('Rail 0 – Front left')}`,
+        `Rail 1 – Back left: ${meets('Rail 0 – Front left')}`, `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`,
         `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`]],
       [2, [`Rail 0 – Front left: it shares a mortise with Rail 2 – Back left, which stays as it is${K}`,
         `Rail 3 – Front right: ${meets('Rail 2 – Front left')}${K}`, `Rail 2 – Back left: ${meets('Rail 2 – Front left')}${K}`,
@@ -1039,20 +1041,18 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     }
   });
 
-  // KNOWN GAP (fu 951 order-dependence follow-up; the controller's ruling, Task 5): the SIDES first, then a WIDE front (9") with a
-  // NARROW back. The sides' face rule offsets DOWN by 33/16 (fix round 5); the 9" front's centred mortise sits low, and the second
-  // action skips the back joints (meeting the front's planned ones in the union) and then the front ones: 4 + 0. MASTER: 4 + 2 (the
-  // back rail joined, the 9" front skipped). Any fixed direction loses some order (up lost 320 sides-first layouts; down these).
-  // Present at ab491f67, before fu 951 C (measured: identical on 72 layouts).
+  // Fu 953 (was the KNOWN GAP of fu 951's order-dependence follow-up; re-pinned by ruling, old value 4 + 0): the SIDES first, then a
+  // WIDE front (9") with a NARROW back. The sides' face rule offsets DOWN by 33/16 (fu 951 fix round 5); in the second action step 7
+  // skips the back joints (they meet the front's PLANNED mortises in the union), then step 8 skips the front ones (they meet the
+  // sides' STORED mortises). Fu 953 RE-ADMITS the back joints when the front, their only blamer, is skipped: 4 + 2, master's plan
+  // (the back rail joined, the 9" front skipped).
   const GAP: readonly [number, number, number][] = [[9, 2.3125, 7], [9, 2.5, 8], [9, 3, 8]];
-  it('KNOWN GAP (fu 951 order-dependence follow-up): sides first, then a 9" front and a narrow back: 4 + 0 (master 4 + 2)', () => {
+  it('sides first, then a 9" front and a narrow back: 4 + 2, master\'s plan (fu 953)', () => {
     for (const legs of ['linked', 'turned'] as const) for (const [front, back, side] of GAP) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} ${front}|${back}|${side} x${t} T ${T}`;
       const { p1, p2, after } = twoActions(mixedTable(front, side, t, legs, back), sides, T, label);
-      expect([label, p1.joints, p2.joints]).toEqual([label, 4, 0]);
+      expect([label, p1.joints, p2.joints]).toEqual([label, 4, 2]);
       expect([label, p2.skipped.map((x) => [x.a, x.b, x.reason])]).toEqual([label, [
-        ['Rail 1', 'Back left', looseWouldMeet('Rail 0 – Front left')],
-        ['Rail 1', 'Back right', looseWouldMeet(legs === 'linked' ? 'Rail 0 – Front right' : 'Rail 0 – Front left')],
         ['Rail 0', 'Front left', meetsIn('Front left', 'width max edge')],
         ['Rail 0', 'Front right', meetsIn('Front right', legs === 'linked' ? 'width min edge' : 'width max edge')],
       ]]);
