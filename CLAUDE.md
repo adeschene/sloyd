@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `ef0931af` (master, merge of `linked-corner-stagger`, fu 951), bundle `index-CYxD3O61.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-05; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `50a368e5`, `index-BKya8SbR.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **Production: `cc8f1208` (master, merge of `again-face-placement`, fu 957), bundle `index-DU6wH24Z.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-06; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `ef0931af`, `index-CYxD3O61.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** nothing deployed is pending. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931, 949, 950, 952–955. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
