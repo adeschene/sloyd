@@ -132,7 +132,7 @@ describe('featureAllowed', () => {
     const local = (a: number) => fromWorldOffset(b, a, at[a] - b.position[a]);
     return { id, face: dims[k], from: endFacing(b, k, fromSide), diameter, depth, along: dims[p], alongFrom: 'min', station: local(p), count: 1, pitch: 0, acrossFrom: 'min', inset: local(q) };
   };
-  it('keeps loose-tenon where a hole in the receiver costs mortise-tenon, and never runs the box trial for it', () => {
+  it('featureAllowed keeps loose-tenon where a hole in the receiver costs mortise-tenon, and never rules it out', () => {
     const doc = frame();
     const pa = named(doc, 'Post A');
     // A hole into Post A's +X face at the rail's height: the rail's tenon zone.

@@ -656,7 +656,7 @@ describe('runJoinery with curves and profiles (joinery-features spec §3)', () =
     // The one site's exact kind list, as sent: the roundover rules the plain dado out, nothing else.
     const site = msg.split('\n').find((l) => l.startsWith('1. '))!;
     const kinds = site.split('Allowed: ')[1]!.replace(/\s*\([^)]*\)/g, '').replace(/\.$/, '').split(', ');
-    expect(kinds).toEqual(['mortise-tenon', 'stopped-dado', 'loose-tenon', 'butt']);
+    expect(kinds).toEqual(['mortise-tenon', 'stopped-dado', 'butt']);
     expect(out.notes[0]).toBe("Rail → Leg: dado ruled out — Leg's roundover profile is in the way.");
     expect(out.result.applied.map((a) => a.joint)).toEqual(['mortise-tenon']);
   });
@@ -669,10 +669,9 @@ describe('runJoinery with curves and profiles (joinery-features spec §3)', () =
     const c = client({ joints: [] });
     const out = await run(c, doc);
     if ('noSites' in out || 'refused' in out) throw new Error('expected a run');
-    // fu 905 r2 Task 1: the site still offers loose-tenon until Task 2's pre-call trial, so the call is made.
-    expect(c.complete).toHaveBeenCalledTimes(1);
+    expect(c.complete).toHaveBeenCalledTimes(0);
     expect(out.result.applied.map((a) => a.joint)).toEqual(['butt']);
-    expect(out.notes[0]).toBe("Rail → Leg: mortise and tenon, dado and stopped dado ruled out — Rail's curve is in the way.");
+    expect(out.notes[0]).toBe("Rail → Leg: left as a butt — Rail's curve is in the way of every joint.");
   });
 });
 
@@ -728,17 +727,15 @@ describe('runJoinery with holes (joinery-holes spec §3.5)', () => {
     const c = client({ joints: [] });
     const out = await run(c, ALL_OUT());
     if ('noSites' in out || 'refused' in out) throw new Error('expected a run');
-    // fu 905 r2 Task 1: loose-tenon is still offered (Task 2's trial narrows it), so the call is made.
-    expect(c.complete).toHaveBeenCalledTimes(1);
-    expect(out.chosen).toBe(1);
+    expect(c.complete).toHaveBeenCalledTimes(0);
+    expect(out.chosen).toBe(0);
     expect(out.result.applied.map((a) => a.joint)).toEqual(['butt']);
-    expect(out.notes).toEqual(["Rail → Leg: mortise and tenon, dado and stopped dado ruled out — Rail's holes are in the way."]);
+    expect(out.notes).toEqual(["Rail → Leg: left as a butt — Rail's holes are in the way of every joint."]);
   });
 
   it('the estimate with no sites given narrows through the real decider: every site ruled out to butt prices nothing', () => {
     const doc = ALL_OUT();
-    // fu 905 r2 Task 1: loose-tenon is still offered at the site (Task 2's trial narrows it), so the run is priced.
-    expect(joineryEstimateUsd(client({ joints: [] }), doc)).not.toBeNull();
+    expect(joineryEstimateUsd(client({ joints: [] }), doc)).toBeNull();
     // The same project without its holes is priced, so the null is the holes' doing.
     expect(joineryEstimateUsd(client({ joints: [] }), { ...doc, boards: doc.boards.map((b) => ({ ...b, holes: [] })) })).not.toBeNull();
   });
@@ -762,12 +759,13 @@ describe('runJoinery with holes (joinery-holes spec §3.5)', () => {
       [{ name: 'Panel', at: [0, 0, 0], size: [0.2, 10, 10] }, { name: 'Rail', at: [0.2, 4, 2], size: [10, 1, 0.75] }], {},
     );
     const sites = findSites(flatDocument(thin));
+    // The finder offers loose-tenon too (fu 905 r2); the pre-call trial withholds it (the planner: `Panel is too thin to take a loose tenon`), so butt alone is sent.
     expect(sites.map((s) => s.allowed)).toEqual([['loose-tenon', 'butt']]);
     const c = client({ joints: [{ site: 1, joint: 'butt' }] });
     const out = await run(c, thin);
     if ('noSites' in out || 'refused' in out) throw new Error('expected a run');
     expect(c.complete).toHaveBeenCalledTimes(1);
-    expect(sent(c)).toContain('Allowed: loose-tenon, butt.');
+    expect(sent(c)).toContain('Allowed: butt.');
     expect(out.chosen).toBe(1);
     expect(joineryEstimateUsd(client(), thin)).not.toBeNull();
   });
@@ -808,11 +806,10 @@ describe('runJoinery with bands (joinery-features chunk 3)', () => {
     const c = client({ joints: [] });
     const out = await run(c, doc as unknown as SloydDocument);
     if ('noSites' in out || 'refused' in out) throw new Error('expected a run');
-    // fu 905 r2 Task 1: loose-tenon is still offered (Task 2's trial narrows it), so the call is made.
-    expect(c.complete).toHaveBeenCalledTimes(1);
-    expect(out.chosen).toBe(1);
+    expect(c.complete).toHaveBeenCalledTimes(0);
+    expect(out.chosen).toBe(0);
     expect(out.result.applied.map((a) => a.joint)).toEqual(['butt']);
-    expect(out.notes).toEqual(["Shelf → Side: mortise and tenon, dado and stopped dado ruled out — Shelf's edge band is in the way."]);
+    expect(out.notes).toEqual(["Shelf → Side: left as a butt — Shelf's edge band is in the way of every joint."]);
   });
 });
 

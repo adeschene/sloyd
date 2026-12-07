@@ -39,7 +39,9 @@ type ShapeCache = (part: number) => Shapes | null;
 /** One part's bands with their regions (P9, P10), read once per `featureAllowed` call off the part BEFORE any trial. */
 type Bands = { band: Band; region: Region | null }[];
 type BandCache = (part: number) => Bands | null;
-/** The joint kind a trial joins (every choice of one trial is one kind); only the band clause reads it (P11). */
+/** The joint kind a trial joins (every choice of one trial is one kind); only the band clause reads it (P11). `loose-tenon` is
+ *  deliberately not a TrialKind: no box trial or feature rule here judges it; the loose tenon planner's own faults and stops decide
+ *  (fu 905 r2 D2, the pre-call trial in `alreadyJoined.ts`). */
 type TrialKind = Exclude<JointKind, 'butt' | 'loose-tenon'>;
 /** Whether a kind GROWS (mortise-tenon, dado, stopped dado) or MOVES (rabbet, half-lap) a site's ENTERING part (`site.enter`):
  *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon or

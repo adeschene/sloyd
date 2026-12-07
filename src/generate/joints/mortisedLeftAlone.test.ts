@@ -380,10 +380,13 @@ describe('the left-alone words, by kind and count (copy review fu 972)', () => {
 });
 
 describe('the pre-call\'s note is THE left-alone sentence (copy review fu 972; fu 971 (a))', () => {
-  /** A client whose answer leaves every site to the defaults (all butt here). Since fu 905 r2 Task 1 the left-alone rail's site
-   *  still offers loose-tenon, so the call is made until Task 2's trial rules it out. */
-  const never = () => ({ userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0,
+  /** A client whose answer leaves every site to the defaults (all butt here): the mortised rail's site still offers loose-tenon,
+   *  since the planner's trial joins it there (fu 905 r2 D1, D2: the left-alone rule never removes loose-tenon), so it is sent. */
+  const answersNothing = () => ({ userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0,
     complete: vi.fn(async () => ({ json: { joints: [] }, assistantTurn: {}, usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 } })) }) as unknown as LlmClient;
+  /** A client that must never be called: the site is left butt before the call (the trial withholds loose-tenon too). */
+  const never = () => ({ userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0,
+    complete: vi.fn(async () => { throw new Error('called'); }) }) as unknown as LlmClient;
   const leg = () => designToDocument({ name: 'T', parts: [
     { name: 'Leg', material: 'oak', at: { x: 0, y: 0, z: 0 }, size: { x: 1.75, y: 28, z: 1.75 } },
     { name: 'Rail', material: 'oak', at: { x: 1.75, y: 23.5, z: 0.5 }, size: { x: 18, y: 3.5, z: 0.75 } },
@@ -392,8 +395,10 @@ describe('the pre-call\'s note is THE left-alone sentence (copy review fu 972; f
   it('a rail with mortises: `Rail has mortises, …`, never `… in the way`', async () => {
     const doc = leg();
     (doc.boards.find((b) => b.name === 'Rail') as Board).mortises = [broadMortise('m1', 9), broadMortise('m2', 12)];
-    const out = await runJoinery(never(), doc, new AbortController().signal, () => {});
+    const client = answersNothing();
+    const out = await runJoinery(client, doc, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(client.complete).toHaveBeenCalledTimes(1);
     expect(out.notes).toEqual(['Rail → Leg: mortise and tenon and dado ruled out — Rail has mortises, so joinery leaves its size and place alone.']);
   });
 
@@ -406,6 +411,6 @@ describe('the pre-call\'s note is THE left-alone sentence (copy review fu 972; f
     rail.mortises = [broadMortise('m1', 9)];
     const out = await runJoinery(never(), doc, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
-    expect(out.notes).toEqual(['Rail → Leg: mortise and tenon and dado ruled out — Rail has box joints, so joinery leaves its size and place alone.']);
+    expect(out.notes).toEqual(['Rail → Leg: left as a butt — Rail has box joints, so joinery leaves its size and place alone.']);
   });
 });

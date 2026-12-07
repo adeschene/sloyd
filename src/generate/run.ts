@@ -497,7 +497,7 @@ export async function runJoinery(
   // Features rule out only the joint kinds they would be cut by (joinery-holes spec §3.5), decided before any call or
   // mutation (inv 41). Everything below reads the narrowed list, and a site left with only butt is never sent. A site already
   // joined with a loose tenon is fixed as butt, never sent, and noted in its own words (fu 905 D4).
-  const { sites, ruledOut, loose } = narrowSites(flat, found);
+  const { sites, ruledOut, loose, usesLoose } = narrowSites(doc, flat, found);
   const summary = ruledOutLines(flat, sites, ruledOut, loose);
   const keyOf = (s: Site) => jointKey(flat.boards[s.enter]!.name, flat.boards[s.receive]!.name, s.axis, s.side);
   const fixed = new Map<number, JointChoice>();
@@ -546,7 +546,7 @@ export async function runJoinery(
     return await runRepairLoop(client, {
       system: JOINERY_PROMPT,
       schema: JOINT_SCHEMA,
-      first: siteMessage(flat, open),
+      first: siteMessage(flat, open, usesLoose),
       evaluate: (res) => {
         if (res.json === null) return { value: null, feedback: jointsUnusableMessage(res.unusable ?? 'unparseable') };
         const { choices, notes } = parseChoices(res.json, open, flat);
@@ -568,9 +568,14 @@ const buttOnly = (s: Site) => s.allowed.length === 1 && s.allowed[0] === 'butt';
 
 /**
  * A site FEATURES narrowed to butt alone (not one `allowedFor` already offered only butt: that site is still sent, as
- * before). `raw` is the un-narrowed list; ids agree between the two.
+ * before). `raw` is the un-narrowed list; ids agree between the two. The raw site's `loose-tenon` is not counted (fu 905 r2):
+ * `allowedFor` offers it at every end-into-face site and the trial alone decides it, so a site the finder offered only butt
+ * and `loose-tenon` that the trial leaves butt is still sent, as before round 2.
  */
-const leftButt = (s: Site, raw: readonly Site[]) => buttOnly(s) && !buttOnly(raw.find((r) => r.id === s.id) ?? s);
+const leftButt = (s: Site, raw: readonly Site[]) => {
+  const r = raw.find((x) => x.id === s.id) ?? s;
+  return buttOnly(s) && !buttOnly({ ...r, allowed: r.allowed.filter((k) => k !== 'loose-tenon') });
+};
 
 /** Whether a narrowed site is sent to the chooser: not left butt by features, and not already joined with a loose tenon
  *  (fu 905 D4; `loose` from `narrowSites`). The second clause is not redundant: a site the finder itself offered only butt
@@ -598,22 +603,22 @@ function ruledOutLines(flat: FlatDocument, sites: readonly Site[], ruledOut: rea
 
 /** One joinery call over the sites still sent (`sites` with its `loose` ids, both from `narrowSites`; else every site of
  *  `doc`, narrowed here); null when none is left. */
-function joineryShape(doc: SloydDocument, sites?: readonly Site[], loose: readonly number[] = []): CallShape | null {
+function joineryShape(doc: SloydDocument, sites?: readonly Site[], loose: readonly number[] = [], usesLoose = false): CallShape | null {
   const flat = flatDocument(doc);
   const raw = findSites(flat);
-  const narrowed = sites ? { sites, loose } : narrowSites(flat, raw);
+  const narrowed = sites ? { sites, loose, usesLoose } : narrowSites(doc, flat, raw);
   const open = narrowed.sites.filter((s) => sent(s, raw, narrowed.loose));
   if (open.length === 0) return null;
   return {
     prefixChars: JOINERY_PROMPT.length + JSON.stringify(JOINT_SCHEMA).length,
-    messageChars: siteMessage(flat, open).length,
+    messageChars: siteMessage(flat, open, narrowed.usesLoose).length,
     outputTokens: open.length * JOINERY_OUTPUT_PER_SITE,
   };
 }
 
 /** Before-you-run range (fu 236): one call low, every repair round high; null with no sites. A caller with its own narrowing
- *  (the dialog) passes `narrowSites`' `sites` and `loose`. */
-export function joineryEstimateUsd(client: LlmClient, doc: SloydDocument, sites?: readonly Site[], loose?: readonly number[]): CostRange | null {
-  const shape = joineryShape(doc, sites, loose);
+ *  (the dialog) passes `narrowSites`' `sites`, `loose` and `usesLoose`. */
+export function joineryEstimateUsd(client: LlmClient, doc: SloydDocument, sites?: readonly Site[], loose?: readonly number[], usesLoose?: boolean): CostRange | null {
+  const shape = joineryShape(doc, sites, loose, usesLoose);
   return shape ? costRange(client, shape, 1 + MAX_REPAIRS) : null;
 }

@@ -1063,13 +1063,19 @@ export function outsideDefinition(
     if (parentPath(A.id) === parentPath(B.id)) continue;
     for (const x of [A, B]) {
       const path = parentPath(x.id);
-      if (path === null) continue;
-      const key = storageKey(doc, x.id);
-      const unplanned = world0.some((w) => w.id !== x.id && storageKey(doc, w.id) === key && !planned.has(w.id));
-      if (unplanned) return refuse(x.name, instanceAt(doc, path)?.name ?? path);
+      if (path !== null && definitionCopy(doc, world0, x, planned)) return refuse(x.name, instanceAt(doc, path)?.name ?? path);
     }
   }
   return null;
+}
+
+/** THE definition-copy test (`outsideDefinition`'s, also read by joinery's loose-tenon trial, fu 905 r2 D1): world part `x` lies
+ *  inside an assembly and ANOTHER world part not in `planned` is stored with it (`storageKey`), so a feature written to `x`'s
+ *  storage reaches that other placement too. A part at the root, or in a definition placed once, is no copy. */
+export function definitionCopy(doc: SloydDocument, world0: readonly Board[], x: Board, planned: { has(id: string): boolean } = new Set<string>()): boolean {
+  if (parentPath(x.id) === null) return false;
+  const key = storageKey(doc, x.id);
+  return world0.some((w) => w.id !== x.id && storageKey(doc, w.id) === key && !planned.has(w.id));
 }
 
 /** The link post-condition (inv 61's, reused) on the written trial `after`: every Shape with two or more stored users keeps them
