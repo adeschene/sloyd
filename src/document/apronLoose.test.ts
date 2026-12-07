@@ -2,23 +2,23 @@ import { describe, expect, it } from 'vitest';
 import type { Board, Mortise, SloydDocument } from './types';
 import { BUILT_IN_MATERIAL_IDS, createBoard } from './document';
 import { chooseFace } from './lean';
-import { flatDocument, worldParts } from './tree';
+import { displayNames, flatDocument, worldParts } from './tree';
 import { insertItems } from './treeOps';
-import { mortiseFrame, mortisesOf } from './mortises';
+import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { dominoOf, looseTenonJoints, looseTenonOf } from './looseTenons';
 import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
 import { looseLeaning } from './looseTenonText';
 import { apronOf, apronPlan, apronRefitPlan, type ApronPlan, type ApronRefitPlan, type FoundApron } from './aprons';
-import { mapWorld } from './treeEdit';
+import { mapWorld, storageKey } from './treeEdit';
 import { linkByRole } from './roleLinks';
 import { withMortises } from './mortises';
-import { apronClosureDisagrees, apronLooseInUse, apronLooseDifferentMortise, apronLooseLinkedMeet, apronMortiseLinkNote, APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
+import { apronClosureDisagrees, apronLooseInUse, apronLooseDifferentMortise, apronLooseLinkedMeet, apronMortiseLinkNote, APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseNoJoint, apronMirrored, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
 import { formatLength } from '../units/length';
 import { dominoName } from './looseTenonText';
 import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
-import { addLooseApron, handLooseTableDocument, LOOSE_TABLE, pairLinkedTableDocument, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
+import { addLooseApron, handLooseTableDocument, LOOSE_TABLE, pairLinkedTableDocument, placedOnceTableDocument, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
 
 const table = () => linkedTableDocument(false);
 const named = (doc: SloydDocument, name: string) => worldParts(doc).find((b) => b.name === name)!;
@@ -131,9 +131,6 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5)', () => {
     expect(jointsOf(d)).toHaveLength(8);
   });
 
-  it('a leg placed twice through a definition refuses in the apron\'s words (fu 931: Shape links now plan)', () => {
-    expect(plan(placedTwiceTableDocument(), 'Front left', 'Front right')).toBe(apronLooseLinked('Legs › Front left'));
-  });
 
   describe('refusals, in order (spec §5.2)', () => {
     it('a non-positive size', () => {
@@ -577,7 +574,6 @@ describe('final review fixes (fu 931)', () => {
 
 describe('copy review (fu 933): the linked-legs sentences, verbatim', () => {
   it('reads each sentence as reviewed', () => {
-    expect(apronLooseLinked('Front left')).toBe('Front left is in an assembly placed more than once, so every copy of it would get the same mortises — make that copy unique first.');
     expect(apronLooseDifferentMortise('Back left')).toBe('Back left already has a different mortise there — remove it first.');
     expect(apronLooseLinkedMeet('Back left')).toBe('Back left would get mortises through its link that meet inside it — turn the linked legs so their inside faces match, or unlink Back left.');
     expect(apronLooseInUse('Front left', 'Apron')).toBe('Front left already has a different mortise there through its link, used by Apron — give the two aprons the same size and height, or unlink Front left.');
@@ -759,3 +755,83 @@ describe('Domino corners on LINKED legs: the face rule (fu 936)', () => {
   });
 });
 
+
+// Fu 931, definition copies (spec `2026-12-07-sloyd-apron-loose-copies-design.md`): a loose apron between two legs of an assembly
+// placed more than once goes INTO the assembly, as a dowel apron does, so every placement gets the apron and its joints. An assembly
+// placed off the origin plans too (the apron was inserted at its WORLD position as a local one: `wouldn't sit flat`).
+describe('fu 931: a loose apron in an assembly placed more than once', () => {
+  const idIn = (d: SloydDocument, inst: string, name: string) => worldParts(d).find((b) => b.id.startsWith(`${inst}/`) && b.name === name)!.id;
+  const PAIRS: [string, string][] = [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']];
+  const addAll = (d0: SloydDocument, inst: string) => {
+    let d = d0;
+    for (const [a, b] of PAIRS) {
+      const p = apronPlan(d, [idIn(d, inst, a), idIn(d, inst, b)], LOOSE_TABLE);
+      if (typeof p === 'string') throw new Error(p);
+      d = applyApronPlan(d, p);
+    }
+    return d;
+  };
+  /** Mortises in no recognised pair, once per storage target (a Shape's users share one list). */
+  const strays = (d: SloydDocument) => {
+    const flat = flatDocument(d);
+    const key = (i: number) => { const b = flat.boards[i]!; return b.shape !== undefined ? `shape:${b.shape}` : `k:${storageKey(d, b.id) ?? b.id}`; };
+    const used = new Map<string, Set<string>>();
+    const mark = (i: number, id: string) => { const k = key(i); (used.get(k) ?? used.set(k, new Set()).get(k)!).add(id); };
+    for (const j of looseTenonJoints(flat)) for (const q of j.pairs) { mark(j.a, q.ma); mark(j.b, q.mb); }
+    const seen = new Set<string>();
+    let n = 0;
+    flat.boards.forEach((b, i) => { const k = key(i); if (seen.has(k)) return; seen.add(k); n += mortisesOf(b).filter((m) => !used.get(k)?.has(m.id)).length; });
+    return n;
+  };
+  const faultFree = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf(b).every((m) => mortiseFaults(b, m, d.bandTypes).length === 0));
+
+  for (const rot of [0, 90, 180, 270] as const) for (const mirrored of [false, true]) for (const linked of [false, true]) {
+    it(`through the first placement, the second turned ${rot}${mirrored ? ', mirrored' : ''}${linked ? ', the legs linked' : ''}: 16 joints, Fit keeps all`, () => {
+      const d = addAll(placedTwiceTableDocument(rot, mirrored, linked), 'i1');
+      expect(looseTenonJoints(flatDocument(d))).toHaveLength(16);
+      expect(faultFree(d)).toBe(true);
+      expect(strays(d)).toBe(0);
+      // The aprons live in the definition: four stored, eight placed.
+      expect(d.definitions[0]!.boards.filter((b) => b.name.startsWith('Apron'))).toHaveLength(4);
+      for (const a of worldParts(d).filter((b) => b.id.startsWith('i1/') && b.name.startsWith('Apron'))) {
+        const f = apronRefitPlan(d, a.id);
+        if (typeof f === 'string') throw new Error(f);
+        expect(applyRefit(d, f)).toEqual(d);
+      }
+    });
+  }
+
+  it('through the second placement (x 60): the same 16 joints; through a mirrored one, the mirrored-copy sentence', () => {
+    const d = addAll(placedTwiceTableDocument(90), 'i2');
+    expect(looseTenonJoints(flatDocument(d))).toHaveLength(16);
+    expect(faultFree(d)).toBe(true);
+    expect(strays(d)).toBe(0);
+    const linked = addAll(placedTwiceTableDocument(0, false, true), 'i2');
+    expect(looseTenonJoints(flatDocument(linked))).toHaveLength(16);
+    expect(faultFree(linked)).toBe(true);
+    expect(strays(linked)).toBe(0);
+    const m = placedTwiceTableDocument(0, true);
+    expect(apronPlan(m, [idIn(m, 'i2', 'Front left'), idIn(m, 'i2', 'Front right')], LOOSE_TABLE))
+      .toBe(apronMirrored(displayNames(m).get(idIn(m, 'i2', 'Front left'))!));
+  });
+
+  it('an assembly placed ONCE off the origin plans, the apron where it plans at the origin moved by the offset', () => {
+    const at = (x: number) => {
+      const d = placedOnceTableDocument(x);
+      const p = apronPlan(d, [idIn(d, 'i1', 'Front left'), idIn(d, 'i1', 'Front right')], LOOSE_TABLE);
+      if (typeof p === 'string') throw new Error(p);
+      return worldParts(applyApronPlan(d, p)).find((b) => b.name.startsWith('Apron'))!;
+    };
+    const [o, x] = [at(0), at(60)];
+    expect(x.position).toEqual([o.position[0] + 60, o.position[1], o.position[2]]);
+    expect(looseTenonJoints(flatDocument(addAll(placedOnceTableDocument(60), 'i1')))).toHaveLength(8);
+  });
+
+  it('the other placement\'s legs are named in the link note', () => {
+    const d = placedTwiceTableDocument();
+    const p = apronPlan(d, [idIn(d, 'i1', 'Front left'), idIn(d, 'i1', 'Front right')], LOOSE_TABLE);
+    if (typeof p === 'string') throw new Error(p);
+    const names = displayNames(d);
+    expect(p.notes).toEqual([apronMortiseLinkNote(names.get(idIn(d, 'i2', 'Front left'))!), apronMortiseLinkNote(names.get(idIn(d, 'i2', 'Front right'))!)]);
+  });
+});

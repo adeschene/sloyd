@@ -76,12 +76,21 @@ export function pairLinkedTableDocument(): SloydDocument {
   return linkByRole(d, new Map(d.boards.filter((b) => b.name.startsWith('Front')).map((b) => [b.id, 'leg'])));
 }
 
-/** The plain table's four (unlinked) legs as a DEFINITION placed twice (fu 931 §4 step 1: a copy still refuses). */
-export function placedTwiceTableDocument(): SloydDocument {
-  const doc = linkedTableDocument(false);
+/** The plain table's four legs as a DEFINITION placed twice: `i1` at the origin, `i2` at x 60 (turned `rot2`, mirrored when asked);
+ *  the legs one Shape when `linked` (fu 931, definition copies: Add apron's loose branch plans inside either placement). */
+export function placedTwiceTableDocument(rot2: 0 | 90 | 180 | 270 = 0, mirrored = false, linked = false): SloydDocument {
+  let doc = linkedTableDocument(false);
+  if (linked) doc = linkByRole(doc, new Map(doc.boards.map((b) => [b.id, 'leg'])));
   const def: Definition = { id: 'd', boards: doc.boards, instances: [], hardware: [] };
   return migrateDocument({ ...doc, boards: [], definitions: [def], instances: [
     { id: 'i1', name: 'Legs', definition: 'd', position: [0, 0, 0], rotation: 0 },
-    { id: 'i2', name: 'Legs', definition: 'd', position: [60, 0, 0], rotation: 0 },
+    { id: 'i2', name: 'Legs', definition: 'd', position: [60, 0, 0], rotation: rot2, ...(mirrored ? { mirrored: true } : {}) },
   ] });
+}
+
+/** The plain table's four legs as a definition placed ONCE, at x `x` (an assembly off the origin). */
+export function placedOnceTableDocument(x: number): SloydDocument {
+  const doc = linkedTableDocument(false);
+  const def: Definition = { id: 'd', boards: doc.boards, instances: [], hardware: [] };
+  return migrateDocument({ ...doc, boards: [], definitions: [def], instances: [{ id: 'i1', name: 'Legs', definition: 'd', position: [x, 0, 0], rotation: 0 }] });
 }

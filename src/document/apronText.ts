@@ -161,9 +161,6 @@ export const apronHaunchAngle = (leg: string) =>
 /** Add apron, Loose tenon (apron loose tenon spec §5.2): a leg whose face the apron's end does not sit square against, so the
  *  loose planner finds no joint there. Copy reviewed (fu 930). */
 export const apronLooseNoJoint = (leg: string) => `The apron's end wouldn't sit flat against ${leg}, so it can't take a loose tenon there.`;
-/** Add apron, Loose tenon: a leg linked to (or a copy of) another part, Ruling T1-b. New copy, copy review. */
-export const apronLooseLinked = (leg: string) =>
-  `${leg} is in an assembly placed more than once, so every copy of it would get the same mortises — make that copy unique first.`;
 /** Add apron, Loose tenon on LINKED legs (fu 931 §4): an unpaired mortise in the way that is not an exact match. Copy reviewed (fu 933). */
 export const apronLooseDifferentMortise = (leg: string) => `${leg} already has a different mortise there — remove it first.`;
 /** Add apron, Loose tenon on LINKED legs (fu 931, final review I2): the different mortise in the way is one ANOTHER apron uses through a

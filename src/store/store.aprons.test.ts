@@ -394,10 +394,19 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5.3)', () => {
     s().undo();
     expect(s().doc).toBe(before);
   });
-  it('a refusal writes nothing (a leg placed twice through a definition)', () => {
+  it('a leg placed twice through a definition (fu 931, copies): one undo entry; the apron lands in the definition', () => {
     setup(placedTwiceTableDocument());
     const before = s().doc;
-    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toMatch(/make that copy unique first/);
+    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toBeNull();
+    expect(s().doc.definitions[0]!.boards.filter((b) => b.name.startsWith('Apron'))).toHaveLength(1);
+    s().undo();
+    expect(s().doc).toBe(before);
+  });
+  it('a refusal writes nothing (legs through a mirrored placement)', () => {
+    setup(placedTwiceTableDocument(0, true));
+    const before = s().doc;
+    const ids = worldParts(s().doc).filter((b) => b.id.startsWith('i2/') && (b.name === 'Front left' || b.name === 'Front right')).map((b) => b.id);
+    expect(s().addApron([ids[0]!, ids[1]!], LOOSE_TABLE)).toMatch(/mirrored copy/);
     expect(s().doc).toBe(before);
   });
   it('linked legs (fu 931): one undo entry; the union lands in the Shape', () => {
