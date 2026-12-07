@@ -4469,14 +4469,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       plannable). A REAL disagreement (quarter-turned legs with a turn-0 copy keep different ENDS, each copy losing a different joint
       to the corner rule) refused until fu 959 (below).
       **A SKIP ON ONE COPY SKIPS EVERY COPY** (fu 959, spec `2026-12-07-sloyd-copy-symmetric-skips-design.md`): TWINS are the taken
-      joints at one stored contact (storage key, face, `from`, and the contact's `r`/`q` in that face's own coordinates, to 1e-6) of a
-      stored part several world copies share; a Shape's users are EXCLUDED (step 9 groups them by Shape and the union writes them one
+      joints at one stored contact of a stored part several world copies share, compared in the STORED frame: the contact's rectangle
+      (`r` along u, `q` along v) as a depthless mortise through `worldMortise0` and `storedMortiseForm` (flags exact, numbers within
+      1e-6), so a MIRRORED copy's reflected face coordinates read as the stored ones (final review C1: keyed on world coordinates, a
+      mirrored carcase's Left–Top and Right–Top merged and a plan the parent accepted lost 2 joints; pinned); a Shape's users are EXCLUDED (step 9 groups them by Shape and the union writes them one
       list, so a partly-live class there is not refused and must not start skipping). Classes by union-find (`classOf`, rooted at the
       least joint). The step 7–8 loop runs EXACTLY as before; only when it SETTLES (no corner, no fault) does `partTwin` find the first
       live joint, in joint order, with a skipped twin, skip it through `skipTaken` in the copies' words (`looseCopySkip`, naming the
       skipped twin), and the loop goes on. A twin skip blames nothing, so fu 953's termination argument holds unchanged (it drops `k`
       and re-admits only joints `k` blamed, each later). A plan whose classes are whole when the loop settles never reaches the step:
-      byte for byte as before, skip order and words included. An EAGER class skip (twins dropped inside every `skipTaken`, a class
+      byte for byte as before in THAT pass, skip order and words included. Across passes (final review M1): an alternative pass
+      (fu 953's re-admission, fu 942 I2's `blameSetter`) that refused at step 9 before may now plan, and `looseTenonPlan` keeps it only
+      when it joins MORE, so an action's output changes only by joining more (no scanned layout shows it). An EAGER class skip (twins dropped inside every `skipTaken`, a class
       re-admitted whole) was measured and REJECTED: it re-orders and re-words plans that work today (fu 951's definition-table
       snapshots) and needs a class-level gate on re-admission. Measured (`docs/superpowers/plans/959-scan/`): against production,
       every run equal except `defs` 204, `defsr1` 288, Rows Auto `defs` 344 and Domino `defs` 176 refused → planned; Again over `defs`
