@@ -73,3 +73,15 @@ fails is recorded), drop `pairHalves` (lone halves stop holding).
 ## Left to the builder
 
 Fixture for a lone half that must still hold, if one is reachable; otherwise recorded.
+
+## Amended (build), 2026-12-07
+
+- **B1 (Claude's ruling, the evidence over the spec's own text):** the lone-half clause is DROPPED: only a kept joint with a
+  recognised loose pair of its own holds (`ownPairs.has(job.key)`); `pairHalves` is gone. The mutation dropping it survived every
+  suite; a lone-half search (7,168 layouts) found the spec's rule equal to production everywhere and the simpler rule better in 24
+  (quarter-turned linked legs, linked rails, Rows Auto: deleting Front left's half leaves every half lone; production and the spec's
+  rule re-make nothing and leave 4 strays, the simpler rule re-makes both joints, no stray), worse in none. On the 23,460-layout
+  scan the two are byte-identical. Pinned (`fu 968: lone halves through linked legs`).
+- **B2:** fu 964 (a)'s `looseAgainSharesSkipped` words (a joint kept through a pairless blamer) are unreachable once a pairless job
+  holds nothing, and are REMOVED; every closure keep says `looseAgainSharesKept`, true now by construction.
+

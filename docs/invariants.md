@@ -4513,7 +4513,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       part uses (`writeBackParts` regroups users by their lists, so a partial strip SPLITS the link), and a mortise id names one STORED
       mortise across its storage group (`storageGroupOf`: a Shape, or every placement of one stored part), which two joints may share.
       In its fixed point: (1) the CLOSURE: a joint whose old mortise IS a kept joint's stored mortise is kept too
-      (`looseAgainSharesKept`); (2) the OUTCOME: after a pass that skips nothing, every GUARDED mortise (each half of a recognised loose
+      (`looseAgainSharesKept`), but only a kept joint with a recognised loose pair of its OWN holds (fu 968): a kept job with none has
+      no tenon to keep, its old mortise BORROWED (another joint's half, seen through a Shape's union or a definition's copies) or LONE
+      (its partner deleted), so the joint owning or sharing it is not kept THROUGH it (it may still skip, or be kept by a guard or another closure); (2) the OUTCOME: after a pass that skips nothing, every GUARDED mortise (each half of a recognised loose
       pair not being re-planned, each mortise a cut tenon claims) must keep an EXACT twin (every field but `id`, numbers to 1e-9) on its
       own world part, else every joint sharing it is kept (`looseAgainSharesJoint`, `looseAgainSharesTenon`) and the pass re-runs (a
       broken guard no joint shares THROWS); (3) the link post-condition on the ORIGINAL document; (4) `extra` only for pairs not

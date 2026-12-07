@@ -8,7 +8,7 @@ import { applyLooseTenons, faceOffset, looseTenonPlan, type LooseFields, type Lo
 import { mortiseJoints } from './mortiseJoints';
 import { leans } from './lean';
 import { buttLeaning } from './biscuitText';
-import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesSkipped, looseAgainSharesTenon, looseLeaning, looseLinkSplit } from './looseTenonText';
+import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesTenon, looseLeaning, looseLinkSplit } from './looseTenonText';
 import { linkSplit, writePlanned } from './splines';
 
 /*
@@ -135,7 +135,8 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     kept.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason: reason + keptTail(job.key), k: job.k, ids: [j.a, j.b] });
   };
   // What a re-plan must not CHANGE (spec §2): every half of a recognised loose pair that is not a job's, and every mortise a cut
-  // tenon claims, each judged after a pass by an EXACT twin on its own world part (a kept job's mortises are never dropped: below).
+  // tenon claims, each judged after a pass by an EXACT twin on its own world part (a kept job WITH a loose pair of its own never has its mortises dropped: the closure below; since fu 968 a pairless kept job's
+  // borrowed or lone mortise may be dropped when a job still planned shares it).
   const jobKeys = new Set(jobs.map((j) => j.key));
   type Guard = { part: string; m: Mortise; joint?: [string, string]; tenon?: string };
   const guards: Guard[] = [
@@ -154,19 +155,22 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   ];
   for (;;) {
     // The CLOSURE (spec §2, build ruling): a joint whose old mortise IS a kept joint's stored mortise is kept too (dropping it would
-    // change the kept joint, whatever the re-plan builds).
+    // change the kept joint, whatever the re-plan builds). Fu 968: only a kept joint with a recognised loose pair of its OWN holds.
+    // A kept job with none holds no tenon: its old mortise is BORROWED (another joint's half, seen through a Shape's union or a
+    // definition's copies), so the joint owning it is re-made, not kept with it; or it is a LONE half (its partner deleted), and a
+    // sharer's re-plan may rewrite it (measured: 24 of 7,168 lone-half layouts then re-make the pair, none worse).
     for (let moved = true; moved;) {
       moved = false;
-      const held = new Map(kept.flatMap((x) => [...gidsOf(jobs.find((j) => j.k === x.k)!)].map((g) => [g, x] as const)));
+      const held = new Map(kept.flatMap((x) => {
+        const xj = jobs.find((j) => j.k === x.k)!;
+        return ownPairs.has(xj.key) ? [...gidsOf(xj)].map((g) => [g, x] as const) : [];
+      }));
       for (const job of J.values()) {
-        const hit = job.old.flatMap((o) => o.mortises.map((m) => ({ o, g: gid(o.id, m.id), x: held.get(gid(o.id, m.id)) }))).find((h) => h.x);
+        // Fu 968: `held` holds only joints with a loose pair of their own, so the blamed joint really "stays as it is" (fu 964 (a)'s
+        // through-linked-parts words for a pairless blamer are unreachable since, and gone).
+        const hit = job.old.flatMap((o) => o.mortises.map((m) => held.get(gid(o.id, m.id)))).find((x) => x);
         if (!hit) continue;
-        // Fu 964 (a): a kept joint with no loose pair of its own does not "stay as it is"; name the part it shares the mortise through.
-        const xJob = jobs.find((j) => j.k === hit.x!.k)!;
-        const through = xJob.old.find((o) => o.id !== hit.o.id && o.mortises.some((m) => gid(o.id, m.id) === hit.g));
-        keep(job, !ownPairs.has(xJob.key) && through
-          ? looseAgainSharesSkipped(nameOf(through.id), hit.x!.a, hit.x!.b)
-          : looseAgainSharesKept(hit.x!.a, hit.x!.b));
+        keep(job, looseAgainSharesKept(hit.a, hit.b));
         moved = true;
         break;
       }

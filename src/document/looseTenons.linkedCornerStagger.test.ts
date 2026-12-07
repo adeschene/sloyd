@@ -47,6 +47,8 @@ function railsFor(width: number, thickness: number): Board[] {
 const legBase = (legs: Legs): SloydDocument =>
   legs === 'quarter' ? quarterTurnedLinkedTableDocument() : legs === 'turned' ? turnedLinkedTableDocument() : linkedTableDocument(legs === 'linked');
 
+/** Every world part's mortises, ids dropped: the stored table as Again compares it. */
+const asStoredAll = (d: SloydDocument) => worldParts(d).map((b) => [b.name, mortisesOf(b).map(({ id: _id, ...m }) => m)]);
 /** Rail 0 + Rail 1 one Shape, Rail 2 + Rail 3 another. */
 function linkRails(d: SloydDocument): SloydDocument {
   const roles = new Map<string, string>();
@@ -561,12 +563,11 @@ describe('B (fu 951): one width per linked set', () => {
       expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [WANT[front]![0]], [WANT[front]![1]]]);
     }
   });
-  // Fu 964 (a): Loose tenon again over fu 955's 7 keeps every mortise as stored and re-makes 6. Rail 3 – Back right, which the plan
-  // skipped, has no loose tenons: its contact's only old mortise is Rail 2 – Back left's, through the side rails' Shape. Its line
-  // carries no "old loose tenons are kept", and Rail 2 – Back left names the part it shares the mortise through (master said "Rail 3
-  // – Back right, which stays as it is" and "its old loose tenons are kept" on both). Whether Again should take such a contact at all
-  // is fu 968 (ask first).
-  it('fu 964 (a): Again over fu 955\'s 7 never says a joint with no loose pair keeps its old loose tenons', () => {
+  // Fu 968 (and fu 964 (a) before it): Rail 3 – Back right, which the plan skipped, has no loose tenons: its contact's only old
+  // mortise is Rail 2 – Back left's, BORROWED through the side rails' Shape. Its re-plan still skips, but a borrowing job holds
+  // nothing, so Rail 2 – Back left is re-made too: Again over the fresh plan re-makes all 7 and leaves the table exactly as stored
+  // (production re-made 6, kept Rail 2 – Back left through the borrowed mortise, and moved mortises).
+  it('fu 968: Again over fu 955\'s 7 re-makes all 7, the table unchanged', () => {
     for (const [front, side] of [[2.3125, 3], [3, 4], [4, 5], [5, 6]] as const) for (const t of THICKS) for (const T of [0.25, null]) for (const rows of [2, null] as const) {
       const label = `frontLegsPairs ${front}|${side} x${t} T ${T} rows ${rows}`;
       const d = frontLegsPairs(mixedTable(front, side, t, 'unlinked'));
@@ -575,13 +576,36 @@ describe('B (fu 951): one width per linked set', () => {
       const all = applyLooseTenons(d, lp);
       const ag = looseAgainPlan(all, ALL(all), { ...FIELDS, thickness: T, rows });
       if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
-      expect([label, looseAgainNote(ag.joints, ag.skipped, ag.doubled)]).toEqual([label, 'Loose-tenoned 6 joints again in 2 rows. '
-        + 'Skipped Rail 2 – Back left: it shares a mortise with Rail 3 through linked parts, and Rail 3 – Back right was skipped — its old loose tenons are kept. '
+      expect([label, looseAgainNote(ag.joints, ag.skipped, ag.doubled)]).toEqual([label, 'Loose-tenoned 7 joints again in 2 rows. '
         + 'Skipped Rail 3 – Back right: would meet the Rail 2 – Back left joint\'s mortise.']);
       const after = applyLooseTenons(all, ag);
+      expect([label, asStoredAll(after)]).toEqual([label, asStoredAll(all)]);
       expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(7);
       expect(faultFree(after), label).toBe(true);
       expect(strays(after), label).toBe(0);
+    }
+  });
+  // Fu 968: a LONE half holds nothing either. Quarter-turned linked legs, linked rail pairs, 2-5/16" front/back and 3" sides: the plan
+  // joins Front left – Rail 0 and Back right – Rail 1; deleting Front left's half (the legs' Shape) leaves every half lone. Production
+  // kept them all (Nothing loose-tenoned again, 4 strays); now Again re-makes both joints, no stray.
+  it('fu 968: lone halves through linked legs: Again re-makes both joints (production none, 4 strays)', () => {
+    for (const t of THICKS) {
+      const d = linkRails(mixedTable(2.3125, 3, t, 'quarter'));
+      const lp = planOf(d, rows2(0.25));
+      if (typeof lp === 'string') throw new Error(lp);
+      const all = applyLooseTenons(d, lp);
+      const flat = flatDocument(all);
+      const lj = looseTenonJoints(flat).find((x) => [flat.boards[x.a]!.name, flat.boards[x.b]!.name].sort().join('|') === 'Front left|Rail 0')!;
+      const legIsA = flat.boards[lj.a]!.name === 'Front left';
+      const gone = new Set(lj.pairs.map((p) => (legIsA ? p.ma : p.mb)));
+      const shape = (all.boards.find((b) => b.name === 'Front left') as { shape?: string }).shape;
+      expect(shape).toBeDefined();
+      const lone: SloydDocument = { ...all, shapes: all.shapes.map((x) => (x.id === shape ? { ...x, mortises: x.mortises!.filter((m) => !gone.has(m.id)) } : x)) };
+      expect(looseTenonJoints(flatDocument(lone)), `x${t}`).toHaveLength(0);
+      const ag = looseAgainPlan(lone, ALL(lone), { ...FIELDS, thickness: 0.25 });
+      if (typeof ag === 'string') throw new Error(ag);
+      const after = applyLooseTenons(lone, ag);
+      expect([t, ag.joints, looseTenonJoints(flatDocument(after)).length, strays(after), faultFree(after)]).toEqual([t, 2, 2, 0, true]);
     }
   });
   it('front 2-5/16", back 5", sides 7", linked legs, front and back FIRST then the sides: master\'s 2 + 4', () => {
@@ -601,7 +625,8 @@ describe('B (fu 951): one width per linked set', () => {
       expect(startsOnGrid(after), label).toBe(true);
     }
   });
-  it('front 2-5/16", back 5", sides 7", linked legs: Loose tenon again over all six re-plans master\'s 4', () => {
+  // Fu 968: re-makes all 6 (master and production re-planned 4, keeping two through contacts that only borrow a mortise).
+  it('front 2-5/16", back 5", sides 7", linked legs: Loose tenon again over all six re-plans all 6', () => {
     for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125|5|7 x${t} T ${T}`;
       const d = mixedTable(2.3125, 7, t, legs, 5);
@@ -610,7 +635,7 @@ describe('B (fu 951): one width per linked set', () => {
       const all = applyLooseTenons(d, lp);
       const ag = looseAgainPlan(all, ALL(all), rows2(T));
       if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
-      expect([label, ag.joints]).toEqual([label, 4]);
+      expect([label, ag.joints]).toEqual([label, 6]);
       const after = applyLooseTenons(all, ag);
       expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(6);
       expect(faultFree(after), label).toBe(true);
@@ -925,11 +950,13 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     }
   });
 
-  // The controller's ruling (fu 957, accepted): on 17 quarter-turned layouts of the scan, HEAD before fu 957 (fu 951) re-planned MORE in
-  // a reverse-flow Again (here 6, the table re-laid, through jobs at contacts the union's copies reach); Again now leaves the stored
-  // table as it is, as master does. MASTER (pre-fu 951, measured 2026-12-05): plan 3, Again 2 re-planned and 4 kept, 3 joints, every
+  // The controller's ruling (fu 957, accepted 2026-12-06; SUPERSEDED by fu 968 below): on 17 quarter-turned layouts of the scan, HEAD
+  // before fu 957 (fu 951) re-planned MORE in a reverse-flow Again (here 6, the table re-laid, through jobs at contacts the union's
+  // copies reach); fu 957 then left the stored table as it is, as master does. MASTER (pre-fu 951, measured 2026-12-05): plan 3, Again 2 re-planned and 4 kept, 3 joints, every
   // mortise as stored; fu 951's HEAD: Again 6, none kept, 6 joints, re-laid.
-  it('fu 957: a quarter-turned reverse flow keeps the stored table, as master', () => {
+  // AMENDED by the user (fu 968, 2026-12-07: "join the extra one"): the three jobs kept above held the table only through contacts
+  // that BORROW a mortise; a borrowing job now holds nothing, so Again re-makes the table and joins 4 (production 3, kept as stored).
+  it('fu 957, amended by fu 968: a quarter-turned reverse flow re-lays the table and joins 4', () => {
     const [r0, r1, r8] = [railsFor(3, 1.5), railsFor(2.3125, 1.5), railsFor(8, 1.5)];
     const d = insertItems(legBase('quarter'), null, { boards: [r0[0]!, r1[1]!, r8[2]!, r8[3]!] });
     const lp = planOf(d, rows2(0.25));
@@ -939,20 +966,16 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     if (typeof ag === 'string') throw new Error(ag);
     const said = (p: { joints: number; skipped: { a: string; b: string; reason: string }[] }) => [p.joints, p.skipped.map((x) => `${x.a} – ${x.b}: ${x.reason}`)];
     const meets = (k: string) => `would meet the ${k} joint's mortise`;
-    const K = ' — its old loose tenons are kept';
     expect([said(lp), said(ag)]).toEqual([
       [3, [`Rail 1 – Back right: ${meets('Rail 0 – Front left')}`, `Rail 1 – Back left: ${meets('Rail 0 – Front right')}`,
         `Rail 0 – Front right: ${meets('Rail 0 – Front left')}`, `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`,
         `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`]],
-      // Fu 964 (a): only Rail 0 – Front left has loose tenons to keep (the plan skipped the other three); its mortise is in Back
-      // left through the quarter-turned legs' Shape, where Rail 2 – Back left (no pair of its own) was skipped.
-      [2, [`Rail 0 – Front left: it shares a mortise with Back left through linked parts, and Rail 2 – Back left was skipped${K}`,
-        `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`, `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`,
-        `Rail 1 – Back right: it shares a mortise with Rail 0 – Front left, which stays as it is`]],
+      // Fu 968: the two joints named here have no loose pair of their own (the plan skipped them): they skip again and hold
+      // nothing, so the plan's 3 joints re-make and one more joins (4).
+      [4, [`Rail 3 – Front right: ${meets('Rail 2 – Front left')}`, `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`]],
     ]);
     const after = applyLooseTenons(all, ag);
-    expect(asStored(after)).toEqual(asStored(all));
-    expect(looseTenonJoints(flatDocument(after))).toHaveLength(3);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
     expect(faultFree(after)).toBe(true);
     expect(strays(after)).toBe(0);
   });

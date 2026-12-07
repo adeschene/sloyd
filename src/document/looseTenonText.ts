@@ -322,13 +322,9 @@ export const looseAgainShared = (a: string, b: string, part: string) =>
  *  follows. */
 export const looseAgainSharesJoint = (part: string, a: string, b: string) =>
   `it shares a mortise with ${a} – ${b} through linked parts; select that joint too, or unlink ${part}`;
-/** …the other joint is itself kept (so this one's mortise, which IS that joint's, stays too). */
+/** …the other joint is itself kept (so this one's mortise, which IS that joint's, stays too). Since fu 968 only a joint with a
+ *  loose pair of its own is ever named here (a pairless kept job holds nothing). */
 export const looseAgainSharesKept = (a: string, b: string) => `it shares a mortise with ${a} – ${b}, which stays as it is`;
-/** …the other joint, `a – b`, was skipped and has NO loose pair of its own: its contact's only old mortise is this joint's, reached
- *  through `part`'s shared storage (a Shape's union, fu 938; a definition's copies), so "stays as it is" would name a joint that
- *  does not exist (fu 964 (a), copy review 2026-12-07). */
-export const looseAgainSharesSkipped = (part: string, a: string, b: string) =>
-  `it shares a mortise with ${part} through linked parts, and ${a} – ${b} was skipped`;
 /** …the shared mortise seats a cut tenon in `part`. */
 export const looseAgainSharesTenon = (part: string, tenonPart: string) =>
   `it shares a mortise with ${tenonPart}'s tenon in ${part} through linked parts; unlink ${part} to change it`;
