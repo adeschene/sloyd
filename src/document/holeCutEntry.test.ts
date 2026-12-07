@@ -272,6 +272,13 @@ describe('the cut-face mouth: drawings, rims, snap points, Plans key (aprons spe
       // the mouth corners are ON the plane, the far corners a full depth along
       const onPlane = q.filter(([hh, vv]) => { const x = [h.centre[0], h.centre[1], h.centre[2]]; x[hi] = hh; x[vi] = vv; return Math.abs(plane(x)) < 1e-9; });
       expect(onPlane.length).toBe(2);
+      // fu 691: the two far corners lie at the bottom, `s0 + dir·depth` along the bore's own face axis (the stock end's
+      // coordinate plus the STORED depth, not the in-wood one), whichever of h and v that axis is in this view.
+      const a = DIMENSION_ORDER.indexOf(r0.face);
+      const bottom = h.centre[a]! + h.dir * h.depth;
+      const far = q.filter((p) => !onPlane.includes(p));
+      expect(far).toHaveLength(2);
+      for (const [hh, vv] of far) expect(a === hi ? hh : a === vi ? vv : NaN).toBeCloseTo(bottom, 9);
     }
     expect(checked).toBeGreaterThan(0);
   });
