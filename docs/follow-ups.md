@@ -9855,6 +9855,9 @@ four `rectTenons` copies and both `mortises` copies dropped fails it. (`groupSig
 world check's `tiltAcross`: the Task 7 test this named could not be identified; `levelEnds.test.ts` already exercises end-face
 mortises with both tilts (its lines 294, 339). Open, test hygiene: the leaning-part seat and mouth-snap tests, "taken" through a
 link mate, the raked-leg stale-finder measure.
+**Status:** NARROWED 2026-12-07 (same branch): "taken" through a link mate is already pinned by later tests (`aprons.test.ts` "a
+mortise seated through a mate whose link AGREES …: taken" and "… a link MATE's apron is seated in …"): restricting `metMortise`'s
+users to the leg itself fails both. Open, test hygiene: the leaning-part seat and mouth-snap tests, the raked-leg stale-finder measure.
 
 **729. Hygiene (task reviews).** Duplicated local `positive`/`side` predicates in `validateRectTenons` and `validateMortises` (Task 1);
 `mortises.ts` `boxMeets` copies `pieceOffFlat`'s contact rule, which differs from `tiltedOffFlat`'s closed rule (Task 2); a
