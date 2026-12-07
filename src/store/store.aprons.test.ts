@@ -152,6 +152,27 @@ describe('addApron', () => {
     expect(s().tapeAnchor).toBe(top);
     expect(s().tapeHover).toBe(top);
   });
+
+  it('a held tape point a new leg bore swallows is dropped (inv 24: judgeHeld after the edit; fu 703, as the stretchers\' test)', () => {
+    // A snap point of Front right present now and absent once the plan's leg rows are bored: found as one, not assumed.
+    const leg = part('Front right');
+    const ids = legs('Front right', 'Front left');
+    const goneAt = (top: number) => {
+      const p = planOf(s().doc, ids, { ...D, top });
+      const e = p.legs.find((x) => x.id === leg.id)!;
+      const after = snapPointsFor({ ...leg, holes: e.holes });
+      return snapPointsFor(leg).find((q) => !after.some((r) => r.kind === q.kind && r.at.every((v, i) => Math.abs(v - q.at[i]!) <= 1e-9)));
+    };
+    // At the default top 16 no bore covers a snap point; at top 8 5/8 the upper dowel's leg bore (its axis at 7 7/8) covers the
+    // inner face's centre (y ≈ 7.85) without being centred on it, so that point goes.
+    expect(goneAt(16)).toBeUndefined();
+    const gone = goneAt(8.625);
+    expect(gone?.kind).toBe('face-center');
+    useStore.setState({ tapeAnchor: gone!, tapeHover: gone! });
+    expect(s().addApron(ids, { ...D, top: 8.625 })).toBeNull();
+    expect(s().tapeAnchor).toBeNull();
+    expect(s().tapeHover).toBeNull();
+  });
 });
 
 describe('addApron, the tenon branch (apron tenons spec §4.1)', () => {

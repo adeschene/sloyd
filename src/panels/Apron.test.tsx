@@ -125,6 +125,14 @@ describe('the Apron section (aprons spec §4)', () => {
     await user.type(input('Dowels'), '9{Enter}');
     expect(input('Dowels')).toHaveAttribute('aria-invalid', 'true');
     expect(addButton()).toBeDisabled();
+    // 1.5 too (fu 703: the title claimed it, only 9 was typed).
+    await user.clear(input('Dowels'));
+    await user.type(input('Dowels'), '2{Enter}');
+    expect(input('Dowels')).not.toHaveAttribute('aria-invalid', 'true');
+    await user.clear(input('Dowels'));
+    await user.type(input('Dowels'), '1.5{Enter}');
+    expect(input('Dowels')).toHaveAttribute('aria-invalid', 'true');
+    expect(addButton()).toBeDisabled();
   });
 });
 
