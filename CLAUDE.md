@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `7f874c76` (master, merge of `again-borrowed-mortise`, fu 968), bundle `index-DmWi5_i5.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-07; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `f8845666`, `index-C0DfepgA.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905 round 2 (round 1 BUILT, NOT merged; owed: 972 and its browser check). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 970, 971.
+- **Production: `19076c3b` (master, merge of `joinery-tolerates-mortises`, fu 905 round 1), bundle `index-DjIEcNqp.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-07; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `7f874c76`, `index-DmWi5_i5.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905 round 2; 970 (d). Owed for round 1 (deployed): the copy review 972 and its browser check. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 970, 971.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
