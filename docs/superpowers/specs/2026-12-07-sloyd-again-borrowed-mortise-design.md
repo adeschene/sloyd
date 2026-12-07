@@ -35,15 +35,15 @@ re-make it.
 All fault-free, no stray, on the grid.
 
 **The scan** (`968scan`, 2026-12-07; production `f8845666` against the rule; 13 runs of fu 959's probe with a `same` flag (the
-stored table unchanged by Again), 23,980 layouts: four, partial links, linked/turned/quarter legs at Rows 2, Auto and 1, definition
+stored table unchanged by Again), 23,460 layouts: four, partial links, linked/turned/quarter legs at Rows 2, Auto and 1, definition
 copies at Rows 2 and Auto, Domino 5×30, and fu 961's four two-action mixed-rows runs):
 
 | class | layouts |
 |---|---|
-| equal | 19,256 |
+| equal | 18,298 |
 | Again re-makes joints it kept, the table unchanged | 3,691 |
 | the table production re-laid is now KEPT (Again over a fresh plan re-makes it exactly; fu 955's kind) | 678 |
-| MORE joints after Again (fu 957's kind, the user's ruling) | 355 (+2 to +3; 74 + 82 + 52 + 15 of them re-lay the table) |
+| MORE joints after Again (fu 957's kind, the user's ruling) | 355 (223 of them also re-lay the table) |
 | the same joints, a table production KEPT now re-laid | 438 (four 150, definitions 134, two-action mixed rows 153, quarter 1) |
 | fewer joints, planned → refused, throws, faults, strays | **0** |
 
