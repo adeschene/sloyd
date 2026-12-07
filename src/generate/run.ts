@@ -18,9 +18,10 @@ import { JOINERY_PROMPT, JOINT_SCHEMA, defaultChoice, jointsRepairMessage, joint
 import { applyJoints } from './joints/recipes';
 import type { JoinResult, JointChoice } from './joints/recipes';
 import { findSites, jointKey } from './joints/sites';
-import { FEATURE_CHECK_FAILED, featureAllowed } from './joints/featureZones';
+import { FEATURE_CHECK_FAILED } from './joints/featureZones';
+import { narrowSites } from './joints/alreadyJoined';
 import type { RuledOut } from './joints/featureZones';
-import { ruledOutLine } from '../document/ruledOutText';
+import { alreadyLooseLine, ruledOutLine } from '../document/ruledOutText';
 import { joineryRefusal, jointFaults } from './joints/tapers';
 import { angleRatiosOf } from '../document/angleWorld';
 import type { ExactAngles } from '../document/angleWorld';
@@ -486,9 +487,10 @@ export async function runJoinery(
   if (refusal) return { refused: refusal };
   if (found.length === 0) return { noSites: true };
   // Features rule out only the joint kinds they would be cut by (joinery-holes spec §3.5), decided before any call or
-  // mutation (inv 41). Everything below reads the narrowed list, and a site left with only butt is never sent.
-  const { sites, ruledOut } = featureAllowed(flat, found);
-  const summary = ruledOutLines(flat, sites, ruledOut);
+  // mutation (inv 41). Everything below reads the narrowed list, and a site left with only butt is never sent. A site already
+  // joined with a loose tenon is fixed as butt, never sent, and noted in its own words (fu 905 D4).
+  const { sites, ruledOut, loose } = narrowSites(flat, found);
+  const summary = ruledOutLines(flat, sites, ruledOut, loose);
   const keyOf = (s: Site) => jointKey(flat.boards[s.enter]!.name, flat.boards[s.receive]!.name, s.axis, s.side);
   const fixed = new Map<number, JointChoice>();
   for (const s of sites) {
@@ -519,7 +521,7 @@ export async function runJoinery(
       }
     }
   }
-  const open = sites.filter((s) => !fixed.has(s.id) && !leftButt(s, found));
+  const open = sites.filter((s) => !fixed.has(s.id) && sent(s, found, loose));
   const merge = (chosen: JointChoice[]) => sites.map((s) => fixed.get(s.id) ?? chosen.find((c) => c.site === s.id) ?? { site: s.id, joint: 'butt' as const });
   const build = (choices: JointChoice[], notes: string[]) => {
     const joined = applyJoints(flat, sites, choices);
@@ -562,10 +564,17 @@ const buttOnly = (s: Site) => s.allowed.length === 1 && s.allowed[0] === 'butt';
  */
 const leftButt = (s: Site, raw: readonly Site[]) => buttOnly(s) && !buttOnly(raw.find((r) => r.id === s.id) ?? s);
 
-/** One summary line per site that lost kinds (spec §3.5), naming the part of its first ruled-out kind (P3). */
-function ruledOutLines(flat: FlatDocument, sites: readonly Site[], ruledOut: readonly RuledOut[]): string[] {
+/** Whether a narrowed site is sent to the chooser: not left butt by features, and not already joined with a loose tenon
+ *  (fu 905 D4; `loose` from `narrowSites`). The second clause is not redundant: a site the finder itself offered only butt
+ *  (a receiver under 1/4" deep) is not `leftButt`, yet may carry a sound loose pair. */
+const sent = (s: Site, raw: readonly Site[], loose: readonly number[]) => !leftButt(s, raw) && !loose.includes(s.id);
+
+/** One summary line per site that lost kinds (spec §3.5), naming the part of its first ruled-out kind (P3); a site already
+ *  joined with a loose tenon gets its own line at the same place (fu 905 D4). */
+function ruledOutLines(flat: FlatDocument, sites: readonly Site[], ruledOut: readonly RuledOut[], loose: readonly number[]): string[] {
   const lines: string[] = [];
   for (const s of sites) {
+    if (loose.includes(s.id)) { lines.push(alreadyLooseLine(flat.boards[s.enter]!.name, flat.boards[s.receive]!.name)); continue; }
     const mine = ruledOut.filter((r) => r.site === s.id);
     if (mine.length === 0) continue;
     lines.push(ruledOutLine({
@@ -576,11 +585,13 @@ function ruledOutLines(flat: FlatDocument, sites: readonly Site[], ruledOut: rea
   return lines;
 }
 
-/** One joinery call over the sites still sent (`sites`, else every site of `doc`, narrowed); null when none is left. */
-function joineryShape(doc: SloydDocument, sites?: readonly Site[]): CallShape | null {
+/** One joinery call over the sites still sent (`sites` with its `loose` ids, both from `narrowSites`; else every site of
+ *  `doc`, narrowed here); null when none is left. */
+function joineryShape(doc: SloydDocument, sites?: readonly Site[], loose: readonly number[] = []): CallShape | null {
   const flat = flatDocument(doc);
   const raw = findSites(flat);
-  const open = (sites ?? featureAllowed(flat, raw).sites).filter((s) => !leftButt(s, raw));
+  const narrowed = sites ? { sites, loose } : narrowSites(flat, raw);
+  const open = narrowed.sites.filter((s) => sent(s, raw, narrowed.loose));
   if (open.length === 0) return null;
   return {
     prefixChars: JOINERY_PROMPT.length + JSON.stringify(JOINT_SCHEMA).length,
@@ -589,8 +600,9 @@ function joineryShape(doc: SloydDocument, sites?: readonly Site[]): CallShape | 
   };
 }
 
-/** Before-you-run range (fu 236): one call low, every repair round high; null with no sites. */
-export function joineryEstimateUsd(client: LlmClient, doc: SloydDocument, sites?: readonly Site[]): CostRange | null {
-  const shape = joineryShape(doc, sites);
+/** Before-you-run range (fu 236): one call low, every repair round high; null with no sites. A caller with its own narrowing
+ *  (the dialog) passes `narrowSites`' `sites` and `loose`. */
+export function joineryEstimateUsd(client: LlmClient, doc: SloydDocument, sites?: readonly Site[], loose?: readonly number[]): CostRange | null {
+  const shape = joineryShape(doc, sites, loose);
   return shape ? costRange(client, shape, 1 + MAX_REPAIRS) : null;
 }

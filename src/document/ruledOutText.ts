@@ -42,3 +42,9 @@ export function ruledOutLine(l: RuledOutLine): string {
     ? `${head}left as a butt — ${l.part}'s ${l.feature} ${verb} in the way of every joint.`
     : `${head}${joined(l.kinds.map(word))} ruled out — ${l.part}'s ${l.feature} ${verb} in the way.`;
 }
+
+/** The summary line for a site already joined with a loose tenon (fu 905 D4): fixed as butt, never sent, and named here in
+ *  place of its ruled-out line. */
+export function alreadyLooseLine(enter: string, receive: string): string {
+  return `${enter} → ${receive}: left as it is — already joined with a loose tenon.`;
+}

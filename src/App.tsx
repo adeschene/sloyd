@@ -42,7 +42,8 @@ import type { SloydDocument } from './document/document';
 import { MATERIALS, isSheetGood, type CustomMaterial, type MaterialKind } from './document/types';
 import { worldParts } from './document/tree';
 import { joineryRefusal as decideJoineryRefusal } from './generate/joints/tapers';
-import { FEATURE_CHECK_FAILED, featureAllowed } from './generate/joints/featureZones';
+import { FEATURE_CHECK_FAILED } from './generate/joints/featureZones';
+import { narrowSites } from './generate/joints/alreadyJoined';
 import { storage } from './storage';
 import { keepTapeDimension, useStore } from './store/store';
 
@@ -114,14 +115,16 @@ export default function App() {
     // The refusal is decided FIRST, from the un-narrowed sites, in runJoinery's own order: a refused project never pays
     // for (or risks) the trials.
     const refusal = decideJoineryRefusal('joinery', doc, flat, found);
-    if (refusal) return { flat, found, sites: found, refusal };
+    if (refusal) return { flat, found, sites: found, loose: [], refusal };
     try {
-      return { flat, found, sites: featureAllowed(flat, found).sites, refusal: null };
+      // THE narrowing runJoinery uses (fu 905 D4): a contact already joined with a loose tenon is fixed as butt and not priced.
+      const { sites, loose } = narrowSites(flat, found);
+      return { flat, found, sites, loose, refusal: null };
     } catch (e) {
       // A latent recipe throw must not blank the app (fu 244). The dialog is REFUSED: it must never run with
       // un-narrowed sites, which would cut into a feature.
       console.error('Sloyd: checking features against joints threw', e);
-      return { flat, found, sites: found, refusal: FEATURE_CHECK_FAILED };
+      return { flat, found, sites: found, loose: [], refusal: FEATURE_CHECK_FAILED };
     }
   }, [dialog, doc]);
   const joinerySites = useMemo(() => (joineryFlat ? joineryFlat.sites.map((s) => siteLabel(s, joineryFlat.flat)) : []), [joineryFlat]);
@@ -142,7 +145,7 @@ export default function App() {
   // Over the NARROWED sites, so only the sites still sent to Claude are counted; null when every one is left butt.
   const joineryEstimate = useMemo(
     () => (llmReady && joineryFlat && !joineryRefusal
-      ? joineryEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, joineryFlat.sites) : null),
+      ? joineryEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, joineryFlat.sites, joineryFlat.loose) : null),
     [llmReady, joineryFlat, joineryRefusal, doc],
   );
   // The browser-level lumber and price settings (lumber yield and cost spec §2): read once, replaced on a
