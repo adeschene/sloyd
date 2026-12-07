@@ -4,6 +4,7 @@ import { HOLE_EPS, holeInstances, holeRegion } from '../../document/holes';
 import { bandRegions, crossSectionOverlaps, featureMeetsBox, featureTouchesEnd, runsOutThrough, shapedFeatures } from '../../document/featureRegions';
 import { runDim } from '../../document/profiles';
 import { hasMortises, mortiseRegion, mortisesOf } from '../../document/mortises';
+import { hasRectTenons } from '../../document/rectTenons';
 import type { ShapedFeature } from '../../document/featureRegions';
 import type { FeatureWord } from '../../document/ruledOutText';
 import { applyJoints, tenonSection } from './recipes';
@@ -226,6 +227,8 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
  * THE one decider of which joint kinds features rule out, per site (joinery-holes spec §3.5; P1: zones by trial). Each
  * (site, kind) is joined alone in a watched trial at the size that reaches furthest, and the kind is ruled out when the
  * trial would cut, grow or trim into a hole, a mortise, a curve, a profile (P4–P7) or an edge band (P9–P11). Pure, and decided before any call or mutation (inv 41).
+ * - Pre-call (fu 905 D2): at a site whose ENTERING part has a rect tenon or a mortise, every non-butt kind, before any
+ *   trial, naming that part (`mortises` when it has a mortise, else `tenons`): `applyJoints` leaves that part alone.
  * - mortise-tenon at `tenonLength[1]`, dado at `dadoDepth[1]`.
  * - half-lap once per UNIT (the entering part's half-lap sites on one axis and side, as `applyJoints` drops it into all
  *   its partners together); a conflict rules half-lap out at every member.
@@ -243,7 +246,7 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
  * (site, kind) in site order then `allowed` order, which `allowedFor` builds in JOINTS order, naming the first part met.
  */
 export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { sites: Site[]; ruledOut: RuledOut[] } {
-  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasShaped(b) || b.bands.length > 0)) return { sites: sites as Site[], ruledOut: [] };
+  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || hasShaped(b) || b.bands.length > 0)) return { sites: sites as Site[], ruledOut: [] };
   // Each part's curves and profiles, read once off the part as flatDocument gave it (P5; applyJoints clones, so it is
   // never mutated). A part with none is never read (a holes-only project takes chunk 1's path alone).
   const cache = new Map<number, Shapes | null>();
@@ -302,14 +305,26 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     return s.stopEnds.map((e) => firstHit(flat, sites, [[{ site: s.id, joint: 'stopped-dado', depth: r.dadoDepth[1], stopAt: e, inset: r.inset(e)[0] }]], 'stopped-dado', shapes, bands, mortises));
   };
 
+  // Pre-call (fu 905 D2): every non-butt kind grows (mortise-tenon, dado, stopped dado) or moves (rabbet, half-lap) the
+  // ENTERING part, and `applyJoints` leaves a part with a rect tenon or a mortise alone, so its trial would skip and rule
+  // nothing out. Each such kind is ruled out here, before any trial, naming that part. Box-jointed and dovetailed parts are
+  // not (they keep the post-call skip); a carried rider or a trimmed third part stays a post-call refusal.
+  const leftAlone = (s: Site): Hit | null => {
+    const b = flat.boards[s.enter]!;
+    return hasMortises(b) ? { part: s.enter, word: 'mortises' } : hasRectTenons(b) ? { part: s.enter, word: 'tenons' } : null;
+  };
+
   const ruledOut: RuledOut[] = [];
   const out = sites.map((s) => {
     const gone = new Set<JointKind>();
     let stopEnds = s.stopEnds;
+    const alone = leftAlone(s);
     for (const kind of s.allowed) {
       if (kind === 'butt') continue;
       let hit: Hit | null;
-      if (kind === 'stopped-dado') {
+      if (alone) {
+        hit = alone;
+      } else if (kind === 'stopped-dado') {
         const hits = endHits(s);
         const clear = s.stopEnds.filter((_, i) => hits[i] === null);
         // Some end clears: keep the kind at those ends only. None does: rule it out, naming the first end's hit.

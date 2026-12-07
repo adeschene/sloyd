@@ -6,8 +6,9 @@
 import type { ProfileKind } from './types';
 
 /** The feature that rules a kind out, as the line names it (joinery features P8): `<kind> profile` for an edge profile,
- *  `edge band` for a band (chunk 3), `mortises` for a mortise (apron tenons spec §6). */
-export type FeatureWord = 'holes' | 'mortises' | 'curve' | 'edge band' | 'roundover profile' | 'cove profile' | 'Roman ogee profile' | 'bead profile' | 'thumbnail profile' | 'chamfer profile';
+ *  `edge band` for a band (chunk 3), `mortises` for a mortise (apron tenons spec §6), `tenons` for a part with rect tenons
+ *  and no mortise that joinery leaves alone (fu 905 D2, pre-call). */
+export type FeatureWord = 'holes' | 'mortises' | 'tenons' | 'curve' | 'edge band' | 'roundover profile' | 'cove profile' | 'Roman ogee profile' | 'bead profile' | 'thumbnail profile' | 'chamfer profile';
 /** An edge profile's word (`profileWord`'s values). */
 export type ProfileWord = Extract<FeatureWord, `${string} profile`>;
 const PROFILE_WORDS: Record<ProfileKind, ProfileWord> = {
@@ -33,10 +34,10 @@ function joined(words: string[]): string {
   return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
-/** The verb agrees with the feature word: `are` after `holes` and `mortises`, `is` otherwise (P8). */
+/** The verb agrees with the feature word: `are` after `holes`, `mortises` and `tenons`, `is` otherwise (P8). */
 export function ruledOutLine(l: RuledOutLine): string {
   const head = `${l.enter} → ${l.receive}: `;
-  const verb = l.feature === 'holes' || l.feature === 'mortises' ? 'are' : 'is';
+  const verb = l.feature === 'holes' || l.feature === 'mortises' || l.feature === 'tenons' ? 'are' : 'is';
   return l.butt
     ? `${head}left as a butt — ${l.part}'s ${l.feature} ${verb} in the way of every joint.`
     : `${head}${joined(l.kinds.map(word))} ruled out — ${l.part}'s ${l.feature} ${verb} in the way.`;

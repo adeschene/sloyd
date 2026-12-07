@@ -11,6 +11,9 @@ import { cornerJointed } from '../../document/leanKeep';
 import { hasDovetails } from '../../document/dovetailModel';
 import { dovetailCutRefusal } from '../../document/dovetails';
 import { dovetailedLeftAlone } from '../../document/dovetailText';
+import { hasRectTenons } from '../../document/rectTenons';
+import { hasMortises } from '../../document/mortises';
+import { rectJointedLeftAlone } from '../../document/rectTenonText';
 import { boxOf, pocketFor } from './pocket';
 import type { V3, WorldBox } from './pocket';
 import type { JointKind, Site, StopEnd } from './sites';
@@ -88,16 +91,24 @@ const cutIntoEnd = (b: Board, k: number, end: 'min' | 'max') => {
 };
 
 /**
- * A part with any recognised finger set (box-joints spec §7) or a stored dovetail (dovetails spec §7): `cornerJointed`,
- * the ONE predicate. Joinery never resizes, trims or moves one (a tenon or dado growing it, a rabbet trimming or carrying
- * it, a panel or a half-lap moving it), at whatever end or axis: a grow or trim along its fingers re-proportions them, one
- * through its thickness leaves its mate's notches the wrong depth, and a move takes it off its corner. A pocket cut INTO
- * one as a receiver stays allowed, unless it reaches a dovetailed end (`intoDovetails`). Asked before anything changes (inv 41).
+ * A part joinery never resizes, trims or moves (a tenon or dado growing it, a rabbet trimming or carrying it, a panel or a
+ * half-lap moving it), at whatever end or axis. Two kinds, one local predicate:
+ * - A recognised finger set (box-joints spec §7) or a stored dovetail (dovetails spec §7): `cornerJointed`, the ONE
+ *   predicate, unchanged. A grow or trim along its fingers re-proportions them, one through its thickness leaves its mate's
+ *   notches the wrong depth, and a move takes it off its corner.
+ * - A stored rect tenon or mortise (fu 905, spec D2), joinery-LOCAL: `cornerJointed` is never widened (inv 56). A resize
+ *   moves the part's mortise stations, which `resizeEnd` does not rebase, and changes a tenoned part's length; a move takes
+ *   a tenon or mortise off its partner. Faulted ones count too (stored is what the user has); a Shape's resolve onto every
+ *   user through `flatDocument`.
+ * A pocket cut INTO one as a receiver stays allowed, unless it reaches a dovetailed end (`intoDovetails`). Asked before
+ * anything changes (inv 41).
  */
-const jointed = cornerJointed;
+const jointed = (b: Board) => cornerJointed(b) || hasRectTenons(b) || hasMortises(b);
 
-/** Why joinery leaves `b` alone: the box-joint sentence when it has box joints, else the dovetail sentence (dovetails spec §7). */
-const leftAlone = (b: Board) => (fingerSets(b).length > 0 ? boxJointedLeftAlone(b.name) : dovetailedLeftAlone(b.name));
+/** Why joinery leaves `b` alone: the box-joint sentence when it has box joints, else the dovetail sentence when it has
+ *  dovetails (dovetails spec §7), else the tenon-or-mortise sentence (fu 905 D2). */
+const leftAlone = (b: Board) => (fingerSets(b).length > 0 ? boxJointedLeftAlone(b.name)
+  : hasDovetails(b) ? dovetailedLeftAlone(b.name) : rectJointedLeftAlone(b.name));
 
 /**
  * A pocket about to be cut into `b` (the world `box`, as the recipe will cut it) that reaches a dovetailed end's zone

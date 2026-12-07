@@ -89,6 +89,14 @@ first (as today), then the new one:
 
 A pocket cut INTO a tenoned or mortised receiver stays allowed (as for box joints), subject to D3.
 
+**Pre-call (ruling during Task 1, 2026-12-07):** `featureAllowed` decides by trial runs through `applyJoints`, and a trial
+that D2 skips rules nothing out, so a grow site on a left-alone part would be sent and only skipped after the call. So
+`featureAllowed` rules out, BEFORE any trial, every grow kind (mortise-tenon, dado, stopped dado) whose ENTERING part has a
+rect tenon or mortise, and a rabbet or half-lap whose moved part does: part = that part, word `mortises` when it has a
+mortise, else `tenons` (a new `FeatureWord`, verb `are`). Its early-return gate adds `hasRectTenons`. Box-jointed and
+dovetailed parts are unchanged (they keep today's post-call skip; recorded for the follow-up). A carried rider or a
+trimmed third part stays a post-call refusal (rare; recorded).
+
 Resolution: `flatDocument` resolves a Shape's mortises onto every user, so a linked part counts. A FAULTED tenon or
 mortise counts (as the old refusal did): stored is what the user has, faulted or not.
 
