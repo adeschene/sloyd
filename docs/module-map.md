@@ -674,7 +674,7 @@ src/
 │   ├── looseAgain.ts     Loose tenon the joints again + Remove loose tenons (fu 901, inv 71; its own module so looseTenons.ts stays a leaf), numbers
 │   │                     only: fu 957: with Rows Auto, Again passes `faceRuleFor` (its answer is `faceOffset` of the joint's OWN recognised stored halves, all of the contact's old mortises when none is recognised, against the planner's centred ones), so a joint stored centred is re-planned centred, as master; looseAgainPlan (biscuits' fixed point over looseTenonPlan's only/thicknessFor; refusals before planning:
 │   │                     nothing, one mortise in two joints, shared storage; fu 941: the union over linked parts, every user of a touched
-│   │                     Shape stripped (withoutMortises), the CLOSURE over kept joints' stored mortises, the OUTCOME guard (outside loose
+│   │                     Shape stripped (withoutMortises), the CLOSURE over kept joints' stored mortises (only a kept joint with a recognised pair of its own holds, fu 968; `LOOSE_AGAIN_KEPT` only on one, fu 964 (a)), the OUTCOME guard (outside loose
 │   │                     halves and cut-tenon claims keep an exact twin, sameMortise), linkSplit on the original, extra vs the pairs before),
 │   │                     removeLoosePlan / applyRemoveLoose (recognised pairs touching the
 │   │                     selection + contact candidates; no refusing finder), looseJointsInSelection (the panel's visibility count); looseAgain tests

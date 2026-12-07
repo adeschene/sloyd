@@ -4342,9 +4342,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `looseNoRoomToStagger(other, part, why)` (`looseNoRoomPastStored(part, why)` for clause (b)), `why` the cause (copy review fu 948):
       `'rows'` (narrowing tried), `'width'` (Width typed, nothing narrowed), `{ shared }` (a part sharing its storage, never narrowed;
       since fu 951 it fires only where a linked set's test failed, or on a definition's copy); for a later joint NOT typed 2 (fu 949;
-      their remedy is never Rows 1; copy review owed, fu 960) `'single'` (`… offset them clear (try a thinner tenon)`), `'single-width'`
-      (`… (try a narrower Width)`) and `{ shared, single: true }` (the shared tail without `, or try Rows 1`); typed 2's words are
-      unchanged.
+      their remedy is never Rows 1; copy reviewed, fu 960) `'single'` (`… offset them clear (type a thinner Thickness)`), `'single-width'`
+      (`… (set Width to Auto, or type a narrower one)`) and `{ shared, single: true }` (the shared tail without `, or try Rows 1`); the
+      shared tail follows a SEMICOLON in both (`…offset them clear; P's tenons can't be made narrower, since …`); each remedy is pinned
+      to join (`looseTenons.singleRowTiers.test.ts`).
       Where the offset was not the obstacle (tier 1 meets a TILTED mortise, or finds nothing to clear at full depth: `staggerProbe`
       `'tilted'` or `0`) no tier is tried and the corner keeps today's path and words (defensive: 0 hits in a 792-case matrix, untested).
       A stored joint is NAMED as a planned one, the end part first (`storedJointName`, fu 948 (b); the Domino words too). A HEAD-ON pair (fu 950) is staggered only
@@ -4578,7 +4579,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       touched, built, faulted or seated alike (C6).** Again (`looseAgainPlan`): every refusal before any planning (nothing loose; one old
       mortise in two joints, `looseAgainShared`; shared storage outside the selection, `looseAgainLinked`); then biscuits' FIXED POINT:
       `looseTenonPlan(trial, ids, f, { only, thicknessFor })` on the document without the old mortises of joint set J; a skipped joint
-      leaves J and KEEPS its old mortises (named, `LOOSE_AGAIN_KEPT`); Thickness Auto KEEPS the old, Width, Count and Depth Auto
+      leaves J and KEEPS its old mortises (named; `LOOSE_AGAIN_KEPT` only when it has a recognised loose pair of its own, fu 964 (a)); Thickness Auto KEEPS the old, Width, Count and Depth Auto
       re-derive. Remove (`removeLoosePlan`): no refusing finder (Remove biscuits' rule): the recognised pairs touching the selection,
       both halves, plus the contact candidates when `buttJoints` does not refuse. Both strip per STORAGE group (`stripPerGroup`) and are
       ONE `edit()`. Accepted limit (C7): a half whose pair is broken and whose mouth left every contact is found by neither (it is then
