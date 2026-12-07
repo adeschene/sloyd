@@ -167,7 +167,7 @@ describe('buildLoose (fu 905 r2 D4)', () => {
       const { out } = built(table(), (e) => (e === 'fa' ? loose : undefined));
       expect(out.joined).toHaveLength(2);
       // ONE note for the unlink (spec A13), the unlinked parts' flat names in flat order; never a skip.
-      expect(out.notes).toEqual(['Front left leg and Front right leg unlinked: joinery gave them loose tenons their linked parts do not have.']);
+      expect(out.notes).toEqual(['Unlinked Front left leg and Front right leg, so each keeps its own joints.']);
       expect(out.skipped).toEqual([]);
       expect(mortised(out.doc)).toEqual(['fa', 'fl', 'fr']);
       expect(pairsOf(out.doc).map((p) => p.parts).sort()).toEqual(['fa|fl', 'fa|fr']);
@@ -183,7 +183,7 @@ describe('buildLoose (fu 905 r2 D4)', () => {
       // leg's +z mortise on the back left leg too, where the left apron butts (unchosen).
       const { out, flat, sites } = built(table(), (e, r) => (e === 'fa' || e === 'ba' || (e === 'la' && r === 'fl') ? loose : undefined));
       expect(out.joined).toHaveLength(5);
-      expect(out.notes).toEqual(['Front left leg, Front right leg, Back left leg and Back right leg unlinked: joinery gave them loose tenons their linked parts do not have.']);
+      expect(out.notes).toEqual(['Unlinked Front left leg, Front right leg, Back left leg and Back right leg, so each keeps its own joints.']);
       expect(pairsOf(out.doc).map((p) => p.parts).sort()).toEqual(['ba|bl', 'ba|br', 'fa|fl', 'fa|fr', 'fl|la']);
       const paired = new Set(pairsOf(out.doc).flatMap((p) => p.halves));
       expect(halvesIn(out.doc).filter((h) => !paired.has(h))).toEqual([]);
@@ -198,7 +198,7 @@ describe('buildLoose (fu 905 r2 D4)', () => {
       expect(shapeUsers(doc)).toEqual(['bl,br,fl,fr']);
       const { out } = built(doc, (e) => (e === 'fa' ? loose : undefined));
       expect(out.joined).toHaveLength(2);
-      expect(out.notes).toEqual(['Front left leg and Front right leg unlinked: joinery gave them loose tenons their linked parts do not have.']);
+      expect(out.notes).toEqual(['Unlinked Front left leg and Front right leg, so each keeps its own joints.']);
       expect(mortised(out.doc)).toEqual(['fa', 'fl', 'fr']);
       expect(shapeUsers(out.doc)).toEqual(['bl,br']);
     });

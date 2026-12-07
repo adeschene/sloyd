@@ -191,9 +191,9 @@ export const looseLinkSplit = (names: readonly string[]) =>
 /** `a`, `a and b`, `a, b and c`. */
 const listed = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 /** Joinery's loose build unlinked chosen Shape users (fu 905 r2 fix wave, spec A13): ONE note per build, the parts' flat display names
- *  in flat order. Copy review fu 973. */
+ *  in flat order. Copy review fu 973 (the user's pick: true when every user of the Shape is unlinked). */
 export const looseUnlinked = (names: readonly string[]) =>
-  `${listed(names)} unlinked: joinery gave them loose tenons their linked parts do not have.`;
+  `Unlinked ${listed(names)}, so each keeps its own joints.`;
 
 /** A leaning part in an offered joint (spec §7.1, a whole-action refusal; Ruling 9: this action's own words). */
 export const looseLeaning = (name: string) => `${name} leans — clear the lean before loose-tenoning its joints.`;
