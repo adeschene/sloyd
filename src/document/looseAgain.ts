@@ -8,7 +8,7 @@ import { applyLooseTenons, faceOffset, looseTenonPlan, type LooseFields, type Lo
 import { mortiseJoints } from './mortiseJoints';
 import { leans } from './lean';
 import { buttLeaning } from './biscuitText';
-import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesTenon, looseLeaning, looseLinkSplit } from './looseTenonText';
+import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesSkipped, looseAgainSharesTenon, looseLeaning, looseLinkSplit } from './looseTenonText';
 import { linkSplit, writePlanned } from './splines';
 
 /*
@@ -51,7 +51,7 @@ const withoutMortises = (doc: SloydDocument, drop: ReadonlyMap<string, ReadonlyS
  * the shared-storage refusal over every loose-tenoned joint's parts (C9); then the FIXED POINT (C3, `buttAgainPlan`'s): plan on the
  * trial without the old mortises of joint set J, restricted to J, Thickness Auto KEPT (the old `min(long, short)`, the largest when
  * mixed, C1); a skipped set K leaves J and keeps its old mortises; repeat until nothing more is skipped. Each kept joint is named, its
- * reason carrying `LOOSE_AGAIN_KEPT`, in the finder's order. Width, Count and Depth Auto re-derive (C2). A DOMINO joint (old
+ * reason carrying `LOOSE_AGAIN_KEPT` (only with a loose pair of its own, fu 964 (a)), in the finder's order. Width, Count and Depth Auto re-derive (C2). A DOMINO joint (old
  * mortises on BOTH sides, every one marked with one size, Dominos spec §6, C9) re-plans AT THAT SIZE, whatever the panel's pick; any other joint
  * re-plans as the panel says (`dominoFor`'s `undefined`).
  */
@@ -126,10 +126,13 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   const nameOf = (id: string) => flat0.boards.find((b) => b.id === id)?.name ?? world.get(id)!.name;
   const gid = (part: string, m: string) => `${storageGroupOf(doc, world.get(part)!)}\u0000${m}`;
   const gidsOf = (job: Job) => new Set(job.old.flatMap((o) => o.mortises.map((m) => gid(o.id, m.id))));
+  /** `LOOSE_AGAIN_KEPT` only on a joint with a recognised loose pair of its own (fu 964 (a)): a contact whose old mortises are
+   *  another joint's, seen through shared storage, or a lone half, has no loose tenons to keep. */
+  const keptTail = (key: string) => (ownPairs.has(key) ? LOOSE_AGAIN_KEPT : '');
   const keep = (job: Job, reason: string) => {
     J.delete(job.key);
     const j = all[job.k]!;
-    kept.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason: reason + LOOSE_AGAIN_KEPT, k: job.k, ids: [j.a, j.b] });
+    kept.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason: reason + keptTail(job.key), k: job.k, ids: [j.a, j.b] });
   };
   // What a re-plan must not CHANGE (spec §2): every half of a recognised loose pair that is not a job's, and every mortise a cut
   // tenon claims, each judged after a pass by an EXACT twin on its own world part (a kept job's mortises are never dropped: below).
@@ -156,9 +159,14 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       moved = false;
       const held = new Map(kept.flatMap((x) => [...gidsOf(jobs.find((j) => j.k === x.k)!)].map((g) => [g, x] as const)));
       for (const job of J.values()) {
-        const hit = job.old.flatMap((o) => o.mortises.map((m) => ({ o, x: held.get(gid(o.id, m.id)) }))).find((h) => h.x);
+        const hit = job.old.flatMap((o) => o.mortises.map((m) => ({ o, g: gid(o.id, m.id), x: held.get(gid(o.id, m.id)) }))).find((h) => h.x);
         if (!hit) continue;
-        keep(job, looseAgainSharesKept(hit.x!.a, hit.x!.b));
+        // Fu 964 (a): a kept joint with no loose pair of its own does not "stay as it is"; name the part it shares the mortise through.
+        const xJob = jobs.find((j) => j.k === hit.x!.k)!;
+        const through = xJob.old.find((o) => o.id !== hit.o.id && o.mortises.some((m) => gid(o.id, m.id) === hit.g));
+        keep(job, !ownPairs.has(xJob.key) && through
+          ? looseAgainSharesSkipped(nameOf(through.id), hit.x!.a, hit.x!.b)
+          : looseAgainSharesKept(hit.x!.a, hit.x!.b));
         moved = true;
         break;
       }
@@ -193,7 +201,7 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
         const job = J.get(jointKey(plan.skippedIds[i]!));
         if (!job) throw new Error(`looseAgainPlan: skipped ${s.a} – ${s.b} is not a joint being loose-tenoned again`);
         J.delete(job.key);
-        kept.push({ ...s, reason: s.reason + LOOSE_AGAIN_KEPT, k: job.k, ids: plan.skippedIds[i]! });
+        kept.push({ ...s, reason: s.reason + keptTail(job.key), k: job.k, ids: plan.skippedIds[i]! });
       }
       continue;
     }

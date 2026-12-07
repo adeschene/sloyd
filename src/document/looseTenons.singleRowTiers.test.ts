@@ -143,6 +143,18 @@ describe('gate 1: a single-row later joint takes the corner tiers (fu 949)', () 
       sound(d, p);
     }
   });
+
+  // Copy review fu 960: each skip's remedy is a claim; these keep it true. (b)'s `type a thinner Thickness` (Auto's floor is the
+  // table's 1/4"): a typed 3/16" joins all 8. (c)'s `set Width to Auto, or type a narrower one`: Auto joins all 8 (as (a)); a typed
+  // 1-1/8" does, 1-1/4" does not.
+  it('fu 960: the named remedies join', () => {
+    for (const rows of [1, null] as const) {
+      expect([rows, planOf(plumb(2), { rows, thickness: 3 / 16 }).joints]).toEqual([rows, 8]);
+      expect([rows, planOf(plumb(4), { rows, width: null }).joints]).toEqual([rows, 8]);
+      expect([rows, planOf(plumb(4), { rows, width: 9 / 8 }).joints]).toEqual([rows, 8]);
+      expect([rows, planOf(plumb(4), { rows, width: 5 / 4 }).joints]).toEqual([rows, 4]);
+    }
+  });
 });
 
 /** A mortise as master stored it: `along` the part's length for a leg (a side face), its width for an apron (its end). */
@@ -242,6 +254,10 @@ describe('gate 2: a head-on pair takes the corner tiers (fu 950)', () => {
       const p = planOf(d, { rows });
       expect([rows, p.joints, p.skipped]).toEqual([rows, 1, [{ a: 'Right shelf', b: 'Post', reason: looseNoRoomToStagger('Left shelf – Post', 'Post', 'single') }]]);
       sound(d, p);
+      // Copy review fu 960: the skip's remedy, a typed thinner Thickness, joins both.
+      const thin = planOf(d, { rows, thickness: 3 / 16 });
+      expect([rows, thin.joints, thin.skipped]).toEqual([rows, 2, []]);
+      sound(d, thin);
     }
   });
 

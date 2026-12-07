@@ -63,8 +63,9 @@ describe('byte for byte: every plan master joins or skips outside the gates is u
   it('Rows Auto and Rows 1 at every matrix size: exactly master\'s plan (snapshot taken before the change)', () => {
     // By ruling (fu 949, single rows take the tiers; the title is the snapshot key, kept): every plan is still master's but the
     // 1-1/2"-wide rails' (`1.5x1.5 rows null`, `1.5x1.5 rows 1`): the same 4 skips, now in the single-row no-room words (`…, and the
-    // joint isn't long enough to offset them clear (try a thinner tenon)`); old value `would meet the Rail 0 – Front left joint's
-    // mortise` (and kin). Checked by diffing every entry against the old literal: only those 8 reasons changed.
+    // joint isn't long enough to offset them clear (type a thinner Thickness)`, re-worded by fu 960's copy review, the snapshot
+    // re-taken for those 8 strings alone); old value `would meet the Rail 0 – Front left joint's mortise` (and kin). Checked by
+    // diffing every entry against the old literal: only those 8 reasons changed.
     for (const w of [1.5, 3, 4, 5, 6, 8]) for (const t of [1, 1.5]) for (const rows of [null, 1] as const) {
       expect(written(railTable(w, t), { ...FIELDS, rows })).toMatchSnapshot(`${w}x${t} rows ${rows}`);
     }
