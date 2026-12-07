@@ -583,7 +583,10 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   const trialLegIds = new Map(legs.map((l) => [l.id, new Set(mortisesOf(worldParts(trial).find((b) => b.id === l.id)!).map((m) => m.id))]));
   const before = new Map(world.map((b) => [b.id, b]));
 
-  const sharedLegs: ReadonlySet<string> = new Set(legs.filter((l) => l.shape !== undefined).map((l) => l.id));
+  // A leg whose storage another world part shares: a Shape user, or (fu 931, copies) a leg of an assembly placed more than once.
+  const storedAs = (b: Board) => storageKey(doc, b.id) ?? b.id;
+  const sharedLegs: ReadonlySet<string> = new Set(legs.filter((l) => l.shape !== undefined
+    || world.some((b) => b.id !== l.id && storedAs(b) === storedAs(l))).map((l) => l.id));
   type Attempt = ApronPlan | { refusal: string } | { fault: 'different' | 'meet'; part: string; inUse?: string };
   const attempt = (depth: number | null): Attempt => {
     const plan = looseTenonPlan(trial, ids,

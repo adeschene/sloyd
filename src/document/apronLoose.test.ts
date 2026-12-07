@@ -827,6 +827,24 @@ describe('fu 931: a loose apron in an assembly placed more than once', () => {
     expect(looseTenonJoints(flatDocument(addAll(placedOnceTableDocument(60), 'i1')))).toHaveLength(8);
   });
 
+  // Final review I1: a Domino on copied legs is never staggered (the planner's `storageShared`), so the copies take linked legs' FACE
+  // RULE (fu 936): without it the second pair of aprons refused (8 joints), in either add order.
+  for (const sidesFirst of [false, true]) for (const rot of [0, 90] as const) {
+    it(`Dominos 5 × 30 on unlinked copies (the second turned ${rot}), ${sidesFirst ? 'sides' : 'front and back'} first: 16 joints`, () => {
+      const order = sidesFirst ? [PAIRS[2]!, PAIRS[3]!, PAIRS[0]!, PAIRS[1]!] : PAIRS;
+      let d = placedTwiceTableDocument(rot);
+      for (const [a, b] of order) {
+        const p = apronPlan(d, [idIn(d, 'i1', a), idIn(d, 'i1', b)], { ...LOOSE_TABLE, domino: '5x30' as const });
+        if (typeof p === 'string') throw new Error(p);
+        d = applyApronPlan(d, p);
+        if (p.newTypes) d = { ...d, hardwareTypes: [...d.hardwareTypes, ...p.newTypes] };
+      }
+      expect(looseTenonJoints(flatDocument(d))).toHaveLength(16);
+      expect(faultFree(d)).toBe(true);
+      expect(strays(d)).toBe(0);
+    });
+  }
+
   it('the other placement\'s legs are named in the link note', () => {
     const d = placedTwiceTableDocument();
     const p = apronPlan(d, [idIn(d, 'i1', 'Front left'), idIn(d, 'i1', 'Front right')], LOOSE_TABLE);

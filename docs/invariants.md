@@ -3344,7 +3344,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **An assembly placed more than once** (fu 931, definition copies, spec `2026-12-07-sloyd-apron-loose-copies-design.md`): the legs'
       checks keep both legs in ONE container reached through no mirror, so the apron goes INTO the assembly, as a dowel apron does, and
       every placement gets the apron and its joints (the planner sees one placement; the others are outside the plan); the other
-      placements' legs get `apronMortiseLinkNote`. The apron is built at its WORLD placement and added to its container through
+      placements' legs get `apronMortiseLinkNote`. A copied leg takes the Shape users' Domino FACE RULE and no stagger (`offsetFaces`,
+      `noStagger`; final review I1). The apron is built at its WORLD placement and added to its container through
       `mapWorld` (`insertAtWorld`), in the trial and in the union write: `insertItems` reads a position as LOCAL (an assembly off the
       origin refused, `apronLooseNoJoint`, before 2026-12-07).
       **LINKED legs** (fu 931, spec `2026-12-02-sloyd-apron-loose-linked-legs-design.md`): a Shape-user leg is planned STANDING ALONE
