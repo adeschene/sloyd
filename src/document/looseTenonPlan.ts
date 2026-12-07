@@ -31,7 +31,7 @@ import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseDifferentMortise, dominoReusedMeet, dominoReusedMeetStored, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
   dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet, dominoNoRoomPastStored, dominoLinkedMeetStored,
-  looseNoRoomToStagger, looseNoRoomPastStored, type LooseNoRoom,
+  looseNoRoomToStagger, looseNoRoomPastStored, type LooseNoRoom, looseCopySkip,
 } from './looseTenonText';
 import { storageKey } from './treeEdit';
 
@@ -558,6 +558,31 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const b of world0) keyCount.set(sharedKey(b), (keyCount.get(sharedKey(b)) ?? 0) + 1);
   /** Whether another world part shares `b`'s storage (a Shape's users, a definition's copies). */
   const storageShared = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1;
+  // Fu 959: TWINS, the joints at one stored contact (face, end and the contact in that face's own coordinates) of one stored part
+  // that several world copies of a definition share (a Shape's users go through the union instead). Classes by union-find, each
+  // rooted at its least joint.
+  const twinRoot = taken.map((_, k) => k);
+  const classOf = (k: number): number => (twinRoot[k] === k ? k : (twinRoot[k] = classOf(twinRoot[k]!)));
+  {
+    const at = new Map<string, number>();
+    const fix = (x: number) => x.toFixed(6);
+    taken.forEach((j, k) => j.sides.forEach((s) => {
+      if (s.b.shape !== undefined || !storageShared(s.b)) return;
+      const key = [storageKey(doc, s.b.id) ?? s.b.id, s.face, s.from, ...s.r.map(fix), ...s.q.map(fix)].join('|');
+      const o = at.get(key);
+      if (o === undefined) { at.set(key, k); return; }
+      const [x, y] = [classOf(o), classOf(k)];
+      if (x !== y) twinRoot[Math.max(x, y)] = Math.min(x, y);
+    }));
+  }
+  /** Fu 959: the first live joint (in joint order) one of whose twins is skipped, with that twin; null when every class is whole. */
+  const partTwin = (): { k: number; gone: number } | null => {
+    for (const k of [...live].sort((x, y) => x - y)) {
+      const gone = taken.findIndex((_, j) => j !== k && !live.has(j) && classOf(j) === classOf(k));
+      if (gone >= 0) return { k, gone };
+    }
+    return null;
+  };
   // Fu 957: the joints Again's answer (`faceRuleFor`) calls CENTRED, asked once per pass each with its centred mortises (step 6's `x0`, before
   // any shift), only within the option's asking scope (shop-made, an entry on a Shape user's `thickness` face): planned as before
   // fu 951, never face-ruled (`faceRuled`) and never in a linked set (`linkedSets`).
@@ -1282,7 +1307,16 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       fault = { joint: culprit, part: id, reason: looseFeatureFaultReason(e.s.b.name, e.s.face, e.s.from, hit.feature, hit.fault) };
       break;
     }
-    if (!fault) break;
+    if (!fault) {
+      // Fu 959: copies share one stored part, so a joint skipped on one copy is skipped on every copy (its TWINS), else step 9
+      // refuses the whole action. Only once the loop settles, so a plan whose copies agree is byte for byte as before; the skip
+      // re-admits what the twin alone blamed (fu 953), and the loop goes on. A twin skip blames nothing: the live joints, read
+      // with lower joints more significant, still only decrease.
+      const part = partTwin();
+      if (!part) break;
+      skipTaken(part.k, looseCopySkip(nameOfJoint(part.gone)));
+      continue;
+    }
     // C10 (final review): any OTHER Auto-doubled joint on the faulted part may be the cause; it is retried single too.
     for (const e of onPart().get(fault.part) ?? []) {
       if (e.joint !== fault.joint && autoDoubled.has(e.joint)) retry.push(pairKey(taken[e.joint]!.a, taken[e.joint]!.b));

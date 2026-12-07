@@ -11,7 +11,7 @@ import { apronPlan } from './aprons';
 import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
 import { LOOSE_TABLE, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
 import { oneTargetPerGroup } from './splines';
-import { looseLinkedDisagree } from './looseTenonText';
+import { looseCopySkip } from './looseTenonText';
 
 /*
  * Fu 958: a definition placed twice, the second copy TURNED, at a loose-tenon action. Both copies plan the same mortises, but each
@@ -98,16 +98,27 @@ describe('fu 958: a TURNED definition copy at a loose-tenon action', () => {
   });
 });
 
-// KNOWN GAP (fu 959): quarter-turned legs with a TURN-0 copy. The linked legs' corner rule skips the front copy's Front right joint and
-// the back copy's Back left joint, so each copy keeps a different END: a REAL disagreement, not an order, and the action is refused.
-// Master joined part of the table at Rows 2 (its definition joints skipped); production and this round refuse. Pinned so a fix is seen.
-describe('fu 959 (known gap): quarter-turned legs, a turn-0 copy', () => {
-  it('refuses: the copies keep different ends', () => {
-    for (const rows of [1, 2] as const) {
+// Fu 959: quarter-turned linked legs with a TURN-0 copy. The legs' corner rule skips the front copy's Front right joint and the back
+// copy's Back left joint, so each copy kept a different END and step 9 refused the whole action (master: refused at Rows 1, 2 joints
+// at Rows 2). A joint skipped on one copy is now skipped on every copy (its twins), once the step 7–8 loop settles; the skip re-admits
+// what the twin alone blamed (fu 953), so the side rails join at both ends.
+describe('fu 959: quarter-turned legs, a turn-0 copy: a skip on one copy skips every copy', () => {
+  for (const rows of [1, 2] as const) {
+    it(`Rows ${rows}: the side rails join at both ends; every definition joint skipped, one twin in the copies' words`, () => {
       const d = frontBackDefinition('quarter', 0, 4, 8, 1);
-      expect(looseTenonPlan(d, worldParts(d).map((b) => b.id), { ...FIELDS, thickness: 0.25, rows })).toBe(looseLinkedDisagree(['Rail 0 › Def rail', 'Rail 1 › Def rail']));
-    }
-  });
+      const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), { ...FIELDS, thickness: 0.25, rows });
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(lp.joints).toBe(4);
+      const skips = lp.skipped.map((x) => `${x.a} – ${x.b}`).sort();
+      expect(skips).toEqual(['Rail 0 › Def rail – Front left', 'Rail 0 › Def rail – Front right', 'Rail 1 › Def rail – Back left', 'Rail 1 › Def rail – Back right']);
+      expect(lp.skipped.find((x) => x.a === 'Rail 0 › Def rail' && x.b === 'Front left')!.reason).toBe(looseCopySkip('Rail 1 › Def rail – Back left'));
+      const after = applyLooseTenons(d, lp);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
+      expect(faultFree(after)).toBe(true);
+      expect(strays(after)).toBe(0);
+      expect((after.definitions![0]!.boards[0]! as Board).mortises ?? []).toHaveLength(0);
+    });
+  }
 });
 
 describe('fu 958: oneTargetPerGroup matches a group\'s lists regardless of order', () => {

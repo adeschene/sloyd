@@ -177,6 +177,10 @@ export const looseOutsideDefinition = (name: string, definition: string) =>
   `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get a mortise with no tenon — loose tenon the copies together or make this one unique.`;
 export const looseLinkedDisagree = (names: readonly string[]) =>
   `${names.join(', ')} are linked, but their joints would give them different mortises — unlink them first.`;
+/** Fu 959 (draft, copy review owed): a joint skipped because the SAME stored contact on another copy of its definition was skipped
+ *  (`joint`, display words). Copies share their mortises, so one copy's joint there skips every copy's. */
+export const looseCopySkip = (joint: string) =>
+  `skipped with ${joint}: the copies of a part share their mortises`;
 export const looseLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same mortises — select every one's joints or unlink first.`;
 
