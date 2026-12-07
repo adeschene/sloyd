@@ -3815,9 +3815,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `MITER_SLOT_FIELDS` (every field but `id`, `satisfies`; inv 40), exact (`miterSlotValues`: `-0` told apart from 0).
     - **ONE canonical form and order (C13).** The four flag choices express the same slot, so the planner writes every slot with
       `stationFrom: 'min'` and `insetFrom: 'min'`, and a part's list is in ONE order: `end` (`min` first), then `station`, a stable sort
-      (`withMiterSlots`, which also REMOVES the key on an empty list). **Slots are written ONLY through `withMiterSlots`** (the loader,
-      the planner, Remove, the mirror re-sort): `groupSignature` and `lowerMiterSlots` compare lists IN ORDER (no sort of their own), so
-      a list stored out of canonical order would read two equal Shapes as different.
+      (`withMiterSlots`, which also REMOVES the key on an empty list). **Every path that writes a list keeps it canonical** (fu 815; inv
+      69's wording): the loader, the planners and Remove write through `withMiterSlots`; the mirror (`mirrorMiterSlots`, hence
+      `lowerMiterSlots`) re-sorts through `canonical` directly; every copy (Duplicate, a new Shape, the tree's and the write-back's copies)
+      maps a stored list slot by slot (`copyMiterSlot`; Duplicate with a fresh id), so it stays canonical, order kept. Why it matters:
+      `groupSignature` and `lowerMiterSlots` compare lists IN ORDER (no sort of their own), so a list stored out of canonical order would
+      read two equal Shapes as different.
     - **The face frame** (`slotFace(b, end)`; `slotMiter(b, end)` the usable miter): the end's ONE end miter by `endCutOf`'s rule (now in
       `angleCuts.ts`, re-exported by `roundTenons.ts`), single-slope (`across` absent), `face 'length'`, `from === end`, `miterFields`
       non-null (not an offset line); else no face. `n` is the kept half-space's normal (into the wood); `u` (the long axis) is square
@@ -4220,8 +4223,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       REQUIRED. No `through`, no `material`. Hole-like, never in the bodies (inv 48). `BISCUIT_SLOT_FIELDS` (every field but `id`,
       `satisfies`; inv 40), `biscuitSlotValues` / `sameBiscuitSlot` / `copyBiscuitSlot` (built in the declared order).
     - **ONE canonical order, SIZE-INDEPENDENT** (BB-R3): `face` rank, `from`, `along` rank, `alongFrom`, `station`, then the remaining
-      fields in declared order, stable. **Write a list ONLY through `withBiscuitSlots`**, which keeps the slot OBJECTS (BB-R4) and REMOVES
-      the key on an empty list; the loader, the planner, Remove and `mirrorBiscuitSlots` all do. **Mirrors are flag flips** (inv 44;
+      fields in declared order, stable. **Every path that writes a list keeps it canonical** (fu 815, as inv 68): the loader, the
+      planner, Remove and the end rebase write through `withBiscuitSlots`, which keeps the slot OBJECTS (BB-R4) and REMOVES the key on an
+      empty list; the mirror (`mirrorBiscuitSlots`, hence `lowerBiscuitSlots`) re-sorts through `canonical` directly; every copy
+      (Duplicate, a new Shape, the tree's and the write-back's copies) maps a stored list slot by slot (`copyBiscuitSlot`), order kept. **Mirrors are flag flips** (inv 44;
       `mirrorBiscuitSlot(s)`, `lowerBiscuitSlots` the write-back's exact inverse; `chiralPart` tests): along `d`, `from` flips when
       `face === d`, `alongFrom` when `along === d`, `acrossFrom` when the third dimension is `d`; a mirror never flips `biscuit`.
     - **The face frame** (`stockFace(b, face, from, along)`, a `SlotFace`): `u` the unit axis of `along`, `v` of the third dimension,

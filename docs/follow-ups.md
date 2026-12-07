@@ -10465,6 +10465,11 @@ half meshes on each pointer move (the deployed through-spline code does the same
 **815. Inv 68's full text over-claims `withMiterSlots` (final review, keyed miters).** It says slots are written ONLY through
 `withMiterSlots`; the mirror re-sort and Duplicate's copy write them otherwise, as inv 69's text did before its fix (`576d1056`). Docs only.
 **Status:** open (docs).
+**Status:** DONE 2026-12-07 on branch `followups-2026-12-07` (not merged; docs only): inv 68's full text reworded as inv 69's was
+(every path keeps the list canonical: the loader, planners and Remove through `withMiterSlots`, the mirror through `canonical`, the
+copies slot by slot), checked against the code (`mirrorMiterSlots`, `copyMiterSlot` in `treeOps`, `treeEdit`, `links`, Duplicate).
+Inv 70 made the SAME over-claim (`mirrorBiscuitSlots` sorts through `canonical` directly, copies map by `copyBiscuitSlot`) and is
+reworded alike; both condensed lines in `CLAUDE.md` with them.
 
 **816. The Plans sheet's `Not keyed (no room)` note (browser check, keyed miters).** The callout note uses "keyed" for balloon letters,
 which now reads ambiguously beside keyed miters (`Miter key` rows on the same sheet). Joins the copy review, fu 801.
