@@ -1,8 +1,11 @@
 import { flatDocument, unlinkParts, worldParts } from '../../document/document';
 import type { FlatDocument, SloydDocument } from '../../document/document';
-import { buttJoints, faceBlocked, type ButtJoint } from '../../document/biscuits';
+import { buttJoints, type ButtJoint } from '../../document/biscuits';
+import { mortiseFrame, mortisesOf } from '../../document/mortises';
+import { EPS } from '../../document/tolerance';
+import { dot, sub } from '../../document/vec';
 import { leans } from '../../document/lean';
-import { applyLooseTenons, looseTenonPlan, looseWall, type LoosePlan } from '../../document/looseTenonPlan';
+import { applyLooseTenons, looseTenonPlan, type LoosePlan } from '../../document/looseTenonPlan';
 import { looseLinkSplit, looseLinkedDisagree } from '../../document/looseTenonText';
 import { looseTenonJoints } from '../../document/looseTenons';
 import { LOOSE_AUTO, chosenContact } from './alreadyJoined';
@@ -21,7 +24,7 @@ interface Chosen { site: Site; match: (j: Pick<ButtJoint, 'a' | 'b'>) => boolean
 type Attempt =
   | { kind: 'ok'; doc: SloydDocument; plan: LoosePlan }
   | { kind: 'refused'; reason: string; link: boolean }
-  | { kind: 'stray'; parts: ReadonlySet<string> };
+  | { kind: 'stray'; parts: ReadonlySet<string>; union: boolean };
 
 /** The skip note's reason: a planner skip reason as it is, a refusal sentence without its trailing period (Global Constraints). */
 const clause = (s: string) => s.replace(/\.$/, '');
@@ -30,6 +33,8 @@ const isLinkRefusal = (s: string) => s.endsWith(looseLinkedDisagree([''])) || s.
 /** D4's ambiguity rule at build: the site's two parts no longer meet at exactly ONE contact (unreachable today: the trial already
  *  required one on the original, and the box joints change no contact). Copy review fu 973. */
 const NO_SINGLE_CONTACT = 'they do not meet at one face';
+/** A stray no unlink cured (a Shape's union still lands where no loose tenon was chosen): the site is left butt. Copy review fu 973. */
+const LINKED_STRAY = 'a linked part would get a mortise where no loose tenon was chosen';
 
 /**
  * Joinery's loose build (fu 905 r2 D4): the sites `choices` names `loose-tenon` are joined through THE planner (`looseTenonPlan` +
@@ -40,7 +45,7 @@ const NO_SINGLE_CONTACT = 'they do not meet at one face';
  * Shape, fu 938). The plan never writes a mortise to a part, or at a contact, that no chosen site names (`strays`): when it would,
  * or the planner refuses for a link reason, the chosen parts that share a Shape with the evidence are unlinked (`unlinkParts`,
  * inv 45: each keeps its resolved fields; a Shape left one user dissolves) and the plan is made again; then every chosen Shape user;
- * past that a stray is OUR bug and throws. A whole-action refusal of the together plan: each site is planned ALONE, in site order, on
+ * a stray still there is a refusal (`LINKED_STRAY`), and only a stray with no Shape user written (the planner broke `only`) throws. A whole-action refusal of the together plan: each site is planned ALONE, in site order, on
  * the running result. Every refusal or skip leaves its site butt with a note (`<enter> → <receive>: left as a butt — <reason>.`).
  *
  * ASSERTED (inv 71): every joined site's two parts share a pair `looseTenonJoints` recognises. With no loose choice, or nothing
@@ -101,7 +106,8 @@ export function buildLoose(tree: SloydDocument, flat: FlatDocument, sites: reado
 }
 
 /** One set planned with links as they stand, then (on a stray or a link refusal) with the evidence's chosen Shape users unlinked, then
- *  with every chosen Shape user unlinked; the first written or non-link-refused outcome wins. A stray past both throws. */
+ *  with every chosen Shape user unlinked; the first written or non-link-refused outcome wins. A stray past both is a refusal
+ *  (`LINKED_STRAY`) when a Shape's union wrote it; one with no Shape user written is the planner breaking `only`, and throws. */
 function planSet(doc: SloydDocument, set: readonly Chosen[]): Exclude<Attempt, { kind: 'stray' }> {
   let d = doc;
   let r = attempt(d, set);
@@ -112,7 +118,10 @@ function planSet(doc: SloydDocument, set: readonly Chosen[]): Exclude<Attempt, {
     d = next;
     r = attempt(d, set);
   }
-  if (r.kind === 'stray') throw new Error('buildLoose: the loose plan would write a mortise to a part or at a contact no chosen site names');
+  if (r.kind === 'stray') {
+    if (!r.union) throw new Error('buildLoose: the loose plan wrote a mortise to a part or at a contact no chosen site names, with no link to explain it');
+    return { kind: 'refused', reason: LINKED_STRAY, link: false };
+  }
   return r;
 }
 
@@ -137,33 +146,42 @@ function attempt(doc: SloydDocument, set: readonly Chosen[]): Attempt {
   const after = applyLooseTenons(doc, plan);
   const parts = strays(doc, after, plan, set);
   // A joint completed through a link (`extra`) is a mortise at a contact no chosen site names, whatever `strays` saw.
-  if (parts.size > 0 || plan.extra) return { kind: 'stray', parts };
+  if (parts.size > 0 || plan.extra) {
+    const world = worldParts(doc);
+    return { kind: 'stray', parts, union: world.some((b) => plan.parts.has(b.id) && b.shape !== undefined) };
+  }
   return { kind: 'ok', doc: after, plan };
 }
 
 /**
- * The parts a plan writes a mortise to that no chosen site of `set` names, and the written parts on a contact no chosen site names
- * that the plan newly BLOCKS (`faceBlocked`, the planner's own probe, one `looseWall` deep: null before, a reason after). A mortise a
- * Shape's union puts on a named part at NO contact (an outside face of a linked leg) is the union's accepted cost (fu 938), not a stray.
+ * The parts a plan writes a mortise to that no chosen site of `set` names, and the parts given a NEW mortise whose MOUTH lies on the
+ * face of a contact no chosen site names, inside its contact rectangle (`faceSlotsInContact`'s rule: a positive overlap on both face
+ * axes): a mortise written AT that contact (D4). A mortise entering another face whose floor comes near this one is not at it (the
+ * planner allows `depth + wall` up to the part). A union mortise on a named part at NO contact (an outside face of a linked leg) is
+ * the union's accepted cost (fu 938), not a stray.
  */
 function strays(before: SloydDocument, after: SloydDocument, plan: LoosePlan, set: readonly Chosen[]): Set<string> {
   const named = new Set(set.flatMap((c) => c.ids));
   const out = new Set([...plan.parts.keys()].filter((id) => !named.has(id)));
-  const written = new Set(plan.parts.keys());
-  const [fb, fa] = [flatDocument(before), flatDocument(after)];
+  const fb = flatDocument(before);
   const ids = fb.boards.filter((b) => !leans(b)).map((b) => b.id);
-  const [jb, ja] = [buttJoints(fb, ids), buttJoints(fa, ids)];
-  if (typeof jb === 'string' || typeof ja === 'string' || jb.length !== ja.length) throw new Error('buildLoose: the contacts changed under a loose plan');
-  const wall = looseWall(before);
-  jb.forEach((j, k) => {
-    const a = ja[k]!;
-    if (a.a !== j.a || a.b !== j.b) throw new Error('buildLoose: the contacts changed under a loose plan');
-    if (set.some((c) => c.match(j))) return;
-    for (const w of [0, 1] as const) {
-      if (!written.has(j.sides[w].b.id)) continue;
-      if (faceBlocked(j.sides[w], wall, before.bandTypes) === null && faceBlocked(a.sides[w], wall, after.bandTypes) !== null) out.add(j.sides[w].b.id);
+  const joints = buttJoints(flatDocument(after), ids);
+  if (typeof joints === 'string') throw new Error('buildLoose: the contacts changed under a loose plan');
+  const old = new Map(fb.boards.map((b) => [b.id, new Set(mortisesOf(b).map((m) => m.id))] as const));
+  const inRect = (xs: number[], r: readonly [number, number]) => Math.min(Math.max(...xs), r[1]) - Math.max(Math.min(...xs), r[0]) > EPS;
+  for (const j of joints) {
+    if (set.some((c) => c.match(j))) continue;
+    for (const side of j.sides) {
+      const b = side.b;
+      if (!plan.parts.has(b.id)) continue;
+      const at = mortisesOf(b).some((m) => {
+        if (old.get(b.id)?.has(m.id) || m.face !== side.face || m.from !== side.from) return false;
+        const mouth = mortiseFrame(b, m).mouth;
+        return inRect(mouth.map((p) => dot(sub(p, side.f.o), side.f.u)), side.r) && inRect(mouth.map((p) => dot(sub(p, side.f.o), side.f.v)), side.q);
+      });
+      if (at) out.add(b.id);
     }
-  });
+  }
   return out;
 }
 

@@ -18,13 +18,18 @@ import { findSites } from './sites';
 import type { Site } from './sites';
 
 // The planner passes through unless a test sets `refuse` (a whole-action refusal for the ids it names).
-const state = vi.hoisted(() => ({ refuse: null as null | ((ids: readonly string[]) => string | LoosePlan | null) }));
+const state = vi.hoisted(() => ({ refuse: null as null | ((ids: readonly string[]) => string | LoosePlan | null), widen: null as null | ((doc: SloydDocument, plan: LoosePlan) => LoosePlan) }));
 vi.mock('../../document/looseTenonPlan', async (orig) => {
   const real = await orig<typeof import('../../document/looseTenonPlan')>();
-  return { ...real, looseTenonPlan: vi.fn((...a: Parameters<typeof real.looseTenonPlan>) => state.refuse?.(a[1]) ?? real.looseTenonPlan(...a)) };
+  return { ...real, looseTenonPlan: vi.fn((...a: Parameters<typeof real.looseTenonPlan>) => {
+    const fake = state.refuse?.(a[1]);
+    if (fake) return fake;
+    const plan = real.looseTenonPlan(...a);
+    return state.widen && typeof plan !== 'string' ? state.widen(a[0], plan) : plan;
+  }) };
 });
 const planner = vi.mocked(looseTenonPlan);
-beforeEach(() => { planner.mockClear(); state.refuse = null; });
+beforeEach(() => { planner.mockClear(); state.refuse = null; state.widen = null; });
 
 const post = (id: string, name: string, x: number, z = 0) =>
   createBoard({ id, name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, z - 0.75] });
@@ -111,6 +116,28 @@ describe('buildLoose (fu 905 r2 D4)', () => {
     }
   });
 
+  it('a mortise whose floor nears an unchosen contact\'s face is not AT it: a thin middle post, west loose, east butt (review C1)', () => {
+    for (const size of [1, 0.75]) {
+      const h = size / 2;
+      const p = (id: string, name: string, x: number, sz: number) =>
+        createBoard({ id, name, posture: 'upright', length: 30, width: sz, thickness: sz, position: [x - sz / 2, 0, -sz / 2] });
+      const r = (id: string, name: string, x0: number) =>
+        createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 10 - h, width: 3, thickness: 0.75, position: [x0, 10, -0.375] });
+      const doc = docOf([p('L', 'Left post', -10 - h, 1.5), p('M', 'Middle post', 0, size), p('R', 'Right post', 10 + h, 1.5), r('W', 'West rail', -10), r('E', 'East rail', h)]);
+      const { out, flat, sites } = built(doc, (e, rc) => (e === 'W' && rc === 'M' ? loose : undefined));
+      const east = sites.find((s) => flat.boards[s.enter]!.id === 'E' && flat.boards[s.receive]!.id === 'M')!;
+      expect(east.allowed, `${size}`).toContain('loose-tenon');
+      expect(out.joined, `${size}`).toEqual([siteOf(flat, sites, 'W', 'M')]);
+      expect(out.notes).toEqual([]);
+      expect(pairsOf(out.doc).map((x) => x.parts)).toEqual(['M|W']);
+      // Nothing at the East contact: the east rail has no mortise, and the middle post's only mortise is the West pair's half.
+      const paired = new Set(pairsOf(out.doc).flatMap((x) => x.halves));
+      expect(halvesIn(out.doc).filter((x) => !paired.has(x))).toEqual([]);
+      expect(halvesIn(out.doc)).toHaveLength(2);
+      expect(faultsOf(out.doc)).toEqual([]);
+    }
+  });
+
   describe('linked legs (Generate links legs by role)', () => {
     const shapeUsers = (doc: SloydDocument) => {
       const by = new Map<string, string[]>();
@@ -171,6 +198,17 @@ describe('buildLoose (fu 905 r2 D4)', () => {
       expect(out.joined).toHaveLength(2);
       expect(mortised(out.doc)).toEqual(['fa', 'fl', 'fr']);
       expect(shapeUsers(out.doc)).toEqual(['bl,br']);
+    });
+
+    it('a stray no unlink cures is a skip note per site, never a throw (review C1)', () => {
+      // A mocked plan that also "writes" the back left leg (unnamed, still linked to the back right one after every unlink).
+      state.widen = (doc, plan) => ({ ...plan, parts: new Map([...plan.parts, ['bl', worldParts(doc).find((b) => b.id === 'bl')!]]) });
+      const { out, tree, flat, sites } = built(table(), (e) => (e === 'fa' ? loose : undefined));
+      expect(out.joined).toEqual([]);
+      expect(out.doc).toBe(tree);
+      const ids = [siteOf(flat, sites, 'fa', 'fl'), siteOf(flat, sites, 'fa', 'fr')].sort((x, y) => x - y);
+      expect(out.skipped).toEqual(ids.map((site) => ({ site, reason: 'a linked part would get a mortise where no loose tenon was chosen' })));
+      expect(out.notes).toEqual(ids.map((id) => `Front apron → ${id === siteOf(flat, sites, 'fa', 'fl') ? 'Front left leg' : 'Front right leg'}: left as a butt — a linked part would get a mortise where no loose tenon was chosen.`));
     });
 
     it('all four linked legs loose: the legs stay ONE Shape, every apron joined', () => {
