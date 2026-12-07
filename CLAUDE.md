@@ -457,7 +457,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the
     CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction (its twin, `halfTurnInPlace`; R5b): only an axis swing refuses.
     **A LOOSE apron** (fu 674): Add's `Loose tenon` joint frames the apron, then joins BOTH contacts through `looseTenonPlan` (never a
-    second layout), ALL OR NOTHING; legs in an assembly placed more than once get the apron IN the assembly, every placement (fu 931, copies). LINKED legs (fu 931): planned standing alone, written into the Shape as a
+    second layout), ALL OR NOTHING; legs in a copied assembly get it IN the assembly (fu 931). LINKED legs (fu 931): planned standing alone, written into the Shape as a
     UNION, an exact match REUSED (the rest: the full text). `apronOf` reads loose pairs ONLY from `looseTenonJoints` and
     throws on a loose end without `doc`. Fit keeps the apron's mortises EXACTLY and moves each used leg mortise IN PLACE (flags, id kept);
     never another apron's pair, never a cut tenon's claim; the recogniser ASSERTED.
