@@ -185,6 +185,42 @@ describe('updateRectTenon (spec §3.2)', () => {
   });
 });
 
+describe('removeRectTenon (fu 728: untested at the store)', () => {
+  beforeEach(() => setup(docOf(rail({ length: 21, rectTenons: [T('max'), T('min')] }))));
+
+  it('removes that tenon only, the part keeping its size (the tenon\'s wood stays stock); one undo entry, undo restores', () => {
+    const before = structuredClone(s().doc);
+    s().removeRectTenon('r', 't-max');
+    expect(rectTenonsOf(part()).map((t) => t.id)).toEqual(['t-min']);
+    expect(part().length).toBe(21);
+    expect(s().past.length).toBe(1);
+    s().undo();
+    expect(s().doc).toEqual(before);
+  });
+
+  it('the last one removed leaves NO key (never `[]`, inv 67)', () => {
+    s().removeRectTenon('r', 't-max');
+    s().removeRectTenon('r', 't-min');
+    expect('rectTenons' in part()).toBe(false);
+  });
+
+  it('a stale part or tenon id does nothing', () => {
+    s().removeRectTenon('r', 'gone');
+    s().removeRectTenon('gone', 't-max');
+    expect(s().past.length).toBe(0);
+  });
+
+  it('refused while exploded and while gesturing', () => {
+    useStore.setState({ explode: 0.5 });
+    s().removeRectTenon('r', 't-max');
+    useStore.setState({ explode: 0, gesturing: true });
+    s().removeRectTenon('r', 't-max');
+    useStore.setState({ gesturing: false });
+    expect(rectTenonsOf(part())).toHaveLength(2);
+    expect(s().past.length).toBe(0);
+  });
+});
+
 describe('addRectTenonCheck (fu 749): the decision the click runs, for the readout', () => {
   const cases: [string, () => void, RectTenon['end'], typeof F][] = [
     ['fits', () => setup(docOf(rail())), 'max', F],
