@@ -55,8 +55,9 @@ export function narrowSites(doc: SloydDocument, flat: FlatDocument, found: reado
   return { sites: looseTrial(doc, flat, sites), ruledOut, loose, usesLoose };
 }
 
-/** The loose tenon planner's fields for joinery (fu 905 r2, Global Constraints): every one Auto; the model supplies no size. */
-const LOOSE_AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
+/** The loose tenon planner's fields for joinery (fu 905 r2, Global Constraints): every one Auto; the model supplies no size. The
+ *  trial's and the build's (`looseBuild.ts`). */
+export const LOOSE_AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
 
 /** The ONE `ButtJoint` between site `s`'s two parts (`buttJoints` over just those two, unordered by world id), or null when there is
  *  none, when there is MORE than one (spec D4's ambiguity rule: never guess which contact the site is), or when `buttJoints`
@@ -66,10 +67,15 @@ function contactOf(flat: FlatDocument, s: Site): ButtJoint | null {
   return typeof found !== 'string' && found.length === 1 ? found[0]! : null;
 }
 
-/** Whether joint (or skipped pair) `j` is contact `c`, by its two world ids in either order: the trial's `only` and skip match. Task 3's
- *  `chosenContact(flat, site)` is `contactOf` with this (not exported here: nothing in production would import it yet, and the
- *  exports allow-list only shrinks). */
+/** Whether joint (or skipped pair) `j` is contact `c`, by its two world ids in either order: the trial's `only` and skip match. */
 const samePair = (j: { a: string; b: string }, c: ButtJoint) => (j.a === c.a && j.b === c.b) || (j.a === c.b && j.b === c.a);
+
+/** The build's match for a chosen site (fu 905 r2 D4): true exactly for a joint (or skipped pair, `{ a, b }`) that is site `s`'s ONE
+ *  contact (`contactOf`, by its two world ids, unordered); never true when the site has no single contact (D4's ambiguity rule). */
+export function chosenContact(flat: FlatDocument, s: Site): (j: Pick<ButtJoint, 'a' | 'b'>) => boolean {
+  const c = contactOf(flat, s);
+  return (j) => c !== null && samePair(j, c);
+}
 
 /**
  * The pre-call TRIAL (fu 905 r2 D1): `loose-tenon` stays offered only where THE planner (`looseTenonPlan`, inv 71) joins the site's
@@ -98,6 +104,9 @@ function looseTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[]): Site
     const plan = looseTenonPlan(doc, parts, LOOSE_AUTO, { only: (j) => set.some((s) => samePair(j, contacts.get(s.id)!)) });
     if (typeof plan === 'string') return null;
     const skipped = (s: Site) => plan.skippedIds.some(([a, b]) => samePair({ a, b }, contacts.get(s.id)!));
+    // Fail safe (Task 2 review): a plan whose joints and skips at these contacts do not account for every site is read as a
+    // whole-action refusal, never as "joined".
+    if (plan.joints + set.filter(skipped).length !== set.length) return null;
     return new Set(set.filter((s) => !skipped(s)).map((s) => s.id));
   };
   const keep = (ids: readonly number[], out: Set<number> | null) => { for (const id of ids) if (!out?.has(id)) lose.add(id); };

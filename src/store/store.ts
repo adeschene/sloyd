@@ -3,10 +3,10 @@ import { alignDeltas, distributeDeltas, itemExtents, type AlignItem } from '../d
 import { stretchPlan } from '../document/stretch';
 import {
   partsBounds, cleanName, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
-  linkPlan, sharedOf, sharedPatch, isShaped, plainOf, pruneShapes, dissolveShapes,
+  linkPlan, sharedOf, sharedPatch, isShaped, pruneShapes,
   childrenOf, instanceAt, isCovered, itemPaths, parentPath, worldParts, mapWorld,
   translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
-  toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment,
+  toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment, unlinkParts,
 } from '../document/document';
 import { capEditSentence, capFault } from '../document/caps';
 import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, RectTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
@@ -3778,22 +3778,11 @@ export const useStore = create<StoreState>((set, get) => {
     },
 
     unlinkBoards: (ids) => {
+      // THE document function (`unlinkParts`, inv 45): each selected shaped part becomes plain carrying a copy of its shape's
+      // fields, cut ids kept; a shape left with one user dissolves; one left with no user is pruned. Nothing moves.
       const doc0 = get().doc;
-      const drop = [...new Set(ids)].filter((id) => { const p = partAt(doc0, id); return p !== null && isShaped(p); });
-      if (drop.length === 0) return; // invariant 4
-      edit((doc) => {
-        // Each selected shaped part becomes a plain part carrying a copy of
-        // its shape's fields, cut ids kept; a shape left with one user
-        // dissolves the same way (components spec §3.2). Nothing moves. A shape left with NO user (every user unlinked at
-        // once) is pruned, as every other caller of dissolveShapes does: dissolveShapes prunes only when it dissolves
-        // one, and a zero-user Shape would keep its custom material in the project until the loader drops both (S2).
-        let out = doc;
-        for (const occ of drop) {
-          const p = resolvedPartAt(out, occ);
-          if (p) out = setStored(out, occ, plainOf(p));
-        }
-        return pruneShapes(dissolveShapes(out));
-      });
+      if (unlinkParts(doc0, ids) === doc0) return; // invariant 4
+      edit((doc) => unlinkParts(doc, ids));
     },
 
     // Through selectionPatch, which drops hidden ids and carries invariant

@@ -20,6 +20,7 @@ import type { JoinResult, JointChoice } from './joints/recipes';
 import { findSites, jointKey } from './joints/sites';
 import { FEATURE_CHECK_FAILED } from './joints/featureZones';
 import { narrowSites } from './joints/alreadyJoined';
+import { buildLoose } from './joints/looseBuild';
 import type { RuledOut } from './joints/featureZones';
 import { alreadyLooseLine, ruledOutLine } from '../document/ruledOutText';
 import { joineryRefusal, jointFaults } from './joints/tapers';
@@ -533,13 +534,19 @@ export async function runJoinery(
   const merge = (chosen: JointChoice[]) => sites.map((s) => fixed.get(s.id) ?? chosen.find((c) => c.site === s.id) ?? { site: s.id, joint: 'butt' as const });
   const build = (choices: JointChoice[], notes: string[]) => {
     const joined = applyJoints(flat, sites, choices);
-    const raw = checkDesign(flatDocument(joined.doc), limits);
-    const violations = introduced(raw);
     // The tree-shaped document is what useJoinery saves (out.result.doc).
     const tree = migrateDocument(writeBackFlat(doc, flat.boards, worldParts(joined.doc)));
-    const result = { ...joined, doc: tree };
+    // The chosen loose tenons (fu 905 r2 D4), through THE planner on the written tree, after the box joints. The checks read the
+    // result WITH them; a run that joins none keeps today's flat check, byte for byte.
+    const loose = buildLoose(tree, flat, sites, choices);
+    const raw = checkDesign(loose.doc === tree ? flatDocument(joined.doc) : flatDocument(loose.doc), limits);
+    const violations = introduced(raw);
+    const looseApplied = [...loose.joined.map((site) => ({ site, joint: 'loose-tenon' as const })), ...loose.skipped.map(({ site }) => ({ site, joint: 'butt' as const }))]
+      .sort((x, y) => x.site - y.site);
+    const result = { ...joined, doc: loose.doc, applied: [...joined.applied, ...looseApplied] };
     const kept = joined.applied.filter((a) => a.joint !== 'butt' && fixed.has(a.site)).length;
-    return { doc: tree, violations, result, notes: [...summary, ...notes], preexisting: [...preexisting, ...raw.filter(also)], kept, chosen: open.length };
+    // A skipped loose tenon is a note and repair feedback (`skippedLoose`), never a violation (inv 41: never counted toward "fewest").
+    return { doc: loose.doc, violations, result, notes: [...summary, ...notes, ...loose.notes], preexisting: [...preexisting, ...raw.filter(also)], kept, chosen: open.length, skippedLoose: loose.skipped };
   };
   if (open.length === 0) return { ...build(merge([]), []), usage: ZERO_USAGE };
   try {
@@ -551,7 +558,7 @@ export async function runJoinery(
         if (res.json === null) return { value: null, feedback: jointsUnusableMessage(res.unusable ?? 'unparseable') };
         const { choices, notes } = parseChoices(res.json, open, flat);
         const value = build(merge(choices), notes);
-        return { value, feedback: jointsRepairMessage(value.violations) };
+        return { value, feedback: jointsRepairMessage(value.violations, value.skippedLoose) };
       },
     }, signal, onProgress, { keepBestOnError: true });
   } catch (e) {

@@ -5,18 +5,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoard, createDocument, flatDocument, migrateDocument } from '../../document/document';
 import type { Board, Definition, FlatDocument, Mortise, SloydDocument } from '../../document/document';
 import { designToDocument } from '../../document/generated';
-import { applyLooseTenons, looseTenonPlan, type LooseFields } from '../../document/looseTenonPlan';
+import { applyLooseTenons, looseTenonPlan, type LoosePlan } from '../../document/looseTenonPlan';
 import * as loose from '../../document/looseTenons';
 import type { LlmClient } from '../../llm/types';
 import { runJoinery } from '../run';
-import { narrowSites } from './alreadyJoined';
+import { LOOSE_AUTO as AUTO, narrowSites } from './alreadyJoined';
 import { featureAllowed } from './featureZones';
 import { findSites } from './sites';
 import type { Site } from './sites';
 
 // The planner passes through unless a test sets `refuse` (a whole-action refusal for the ids it names); the recogniser is counted
 // only OUTSIDE the planner (`own`: `narrowSites`' own call; the planner calls it itself).
-const state = vi.hoisted(() => ({ planning: 0, own: 0, refuse: null as null | ((ids: readonly string[]) => string | null) }));
+const state = vi.hoisted(() => ({ planning: 0, own: 0, refuse: null as null | ((ids: readonly string[]) => string | LoosePlan | null) }));
 vi.mock('../../document/looseTenons', async (orig) => {
   const real = await orig<typeof import('../../document/looseTenons')>();
   return { ...real, looseTenonJoints: vi.fn((f: Parameters<typeof real.looseTenonJoints>[0]) => { if (state.planning === 0) state.own += 1; return real.looseTenonJoints(f); }) };
@@ -33,7 +33,6 @@ vi.mock('../../document/looseTenonPlan', async (orig) => {
 const planner = vi.mocked(looseTenonPlan);
 beforeEach(() => { planner.mockClear(); vi.mocked(loose.looseTenonJoints).mockClear(); state.own = 0; state.refuse = null; });
 
-const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
 const post = (id: string, name: string, x: number, z = 0, size = 1.5) =>
   createBoard({ id, name, posture: 'upright', length: 30, width: size, thickness: size, position: [x - size / 2, 0, z - size / 2] });
 const rail = (id: string, name: string, y: number, z = 0, thickness = 0.75) =>
@@ -121,6 +120,19 @@ describe('the pre-call trial (fu 905 r2 D1)', () => {
   it('a second refusal, of the survivors together, withdraws it from every one of them', () => {
     const doc = docOf([post('pa', 'Post A', -6), post('pb', 'Post B', 6), rail('ra', 'Rail', 10)]);
     state.refuse = (ids) => (ids.length > 2 ? 'Refused together.' : null);
+    const { out, offers } = narrowed(doc);
+    expect(offers('Rail', 'Post A')).toBe(false);
+    expect(offers('Rail', 'Post B')).toBe(false);
+    expect(planner).toHaveBeenCalledTimes(4);
+    noLooseRuledOut(out);
+  });
+
+  it('a plan whose joints and skips do not account for every site is read as a refusal (fail safe), never as joined', () => {
+    // A planner that returns a plan joining nothing and skipping nothing for the two sites together (a mocked lie: no real plan
+    // reproduces it); each site alone is planned for real, then the survivors together lie again.
+    const doc = docOf([post('pa', 'Post A', -6), post('pb', 'Post B', 6), rail('ra', 'Rail', 10)]);
+    const lie: LoosePlan = { parts: new Map(), joints: 0, skipped: [], skippedIds: [], newTypes: [], doubled: 0 };
+    state.refuse = (ids) => (ids.length > 2 ? lie : null);
     const { out, offers } = narrowed(doc);
     expect(offers('Rail', 'Post A')).toBe(false);
     expect(offers('Rail', 'Post B')).toBe(false);

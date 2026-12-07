@@ -91,6 +91,9 @@ const METRIC_RULES: Rules = {
   thicknesses: [5, 6, 8, 10].map(mm),
 };
 const rulesOf = (doc: SloydDocument): Rules => (doc.units.display === 'metric-mm' ? METRIC_RULES : IMPERIAL_RULES);
+/** The planner's wall (`faceBlocked`'s probe depth, step 1) for `doc`'s units: joinery's loose build (fu 905 r2 D4) probes a contact
+ *  with it, so "a mortise at that contact" means what it means to the planner. */
+export const looseWall = (doc: SloydDocument): number => rulesOf(doc).wall;
 
 /** Auto thickness for TWO rows (fu 902, spec §4, C3): the largest of the list that is SOUND (`T ≤ 2w/7`: the equal wall and web
  *  each at least half the tenon); else the smallest. */

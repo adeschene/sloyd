@@ -5,7 +5,7 @@ import type { Board, FlatDocument, SloydDocument } from '../../document/document
 import { flatDocument, groupItems, migrateDocument, sharedOf } from '../../document/document';
 import { LlmError } from '../../llm/types';
 import type { LlmClient, LlmResult } from '../../llm/types';
-import { joineryEstimateUsd, problemKey, runJoinery } from '../run';
+import { MAX_REPAIRS, joineryEstimateUsd, problemKey, runJoinery } from '../run';
 import { JOINERY_PROMPT, JOINT_SCHEMA } from './choose';
 import { createHash } from 'node:crypto';
 import type { HoleRow } from '../../document/types';
@@ -16,7 +16,15 @@ import { checkDesign } from '../../document/designCheck';
 import { taperCut } from '../../document/angleCuts';
 import { axisDimensions, axisFrame, endFacing, fromWorldOffset } from '../../document/geometry';
 import type { AngleCut, CurveCut, ProfileCut, ProfileSide } from '../../document/types';
+import { applyLooseTenons, looseTenonPlan } from '../../document/looseTenonPlan';
+import { looseTenonJoints } from '../../document/looseTenons';
+import { LOOSE_AUTO } from './alreadyJoined';
 
+// Pass-through (fu 905 r2 D4): a test reads which document the checks were run on.
+vi.mock('../../document/designCheck', async (orig) => {
+  const a = await orig<typeof import('../../document/designCheck')>();
+  return { ...a, checkDesign: vi.fn(a.checkDesign) };
+});
 vi.mock('./recipes', async (orig) => {
   const a = await orig<typeof import('./recipes')>();
   return { ...a, applyJoints: vi.fn(a.applyJoints) };
@@ -834,5 +842,91 @@ describe('runJoinery keeps saved views (saved views spec §7)', () => {
     const out = await run(client(short), { ...CORNER, views: [view] });
     if ('noSites' in out || 'refused' in out) throw new Error('expected a join');
     expect(out.result.doc.views).toEqual([view]);
+  });
+});
+
+describe('runJoinery builds chosen loose tenons (fu 905 r2 D4)', () => {
+  /** A client answering by site label (`enter → receive`) through `pick`; butt elsewhere. */
+  const answering = (doc: SloydDocument, pick: (enter: string, receive: string) => object | undefined) => {
+    const flat = flatDocument(doc);
+    const joints = findSites(flat).map((s) => ({ site: s.id, joint: 'butt', ...pick(flat.boards[s.enter]!.name, flat.boards[s.receive]!.name) }));
+    return client({ joints });
+  };
+  const messagesOf = (c: LlmClient, call: number) => (vi.mocked(c.complete).mock.calls[call]![0] as { messages: string[] }).messages;
+
+  it('round 1\'s table: loose at the stretchers — 4 loose tenons applied, the 8 apron lines unchanged, the message says the design uses them', async () => {
+    const parts: P[] = [
+      { name: 'Front left leg', at: [0, 0, 0], size: [1.5, 28, 1.5] }, { name: 'Front right leg', at: [18.5, 0, 0], size: [1.5, 28, 1.5] },
+      { name: 'Back left leg', at: [0, 0, 15.5], size: [1.5, 28, 1.5] }, { name: 'Back right leg', at: [18.5, 0, 15.5], size: [1.5, 28, 1.5] },
+      { name: 'Front apron', at: [1.5, 24, 0.375], size: [17, 3, 0.75] }, { name: 'Back apron', at: [1.5, 24, 15.875], size: [17, 3, 0.75] },
+      { name: 'Left apron', at: [0.375, 24, 1.5], size: [0.75, 3, 14] }, { name: 'Right apron', at: [18.875, 24, 1.5], size: [0.75, 3, 14] },
+    ];
+    const base = design(...parts);
+    const plan = looseTenonPlan(base, base.boards.map((b) => b.id), LOOSE_AUTO);
+    if (typeof plan === 'string') throw new Error(plan);
+    expect([plan.joints, plan.skipped]).toEqual([8, []]);
+    const loosened = applyLooseTenons(base, plan);
+    const stretchers = design({ name: 'Front stretcher', at: [1.5, 6, 0.375], size: [17, 2, 0.75] }, { name: 'Back stretcher', at: [1.5, 6, 15.875], size: [17, 2, 0.75] });
+    const doc = migrateDocument({ ...loosened, boards: [...loosened.boards, ...stretchers.boards] });
+    const c = answering(doc, (e) => (/stretcher/.test(e) ? { joint: 'loose-tenon' } : undefined));
+    vi.mocked(checkDesign).mockClear();
+    const out = await run(c, doc);
+    // The checks read the result WITH the loose tenons (the stretchers' mortises are in the checked document).
+    const mortisedStretchers = (f: FlatDocument) => f.boards.filter((b) => /stretcher/.test(b.name) && (b.mortises ?? []).length > 0).length;
+    expect(vi.mocked(checkDesign).mock.calls.map(([f]) => mortisedStretchers(f))).toEqual([0, 2]);
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(c.complete).toHaveBeenCalledTimes(1);
+    expect(messagesOf(c, 0)[0]).toContain('The design already uses loose tenons.');
+    expect(out.result.applied.filter((a) => a.joint === 'loose-tenon')).toHaveLength(4);
+    expect(out.notes.filter((n) => n.endsWith('left as it is — already loose-tenoned.'))).toHaveLength(8);
+    expect(out.notes).toHaveLength(8);
+    expect(out.violations).toEqual([]);
+    expect(looseTenonJoints(flatDocument(out.result.doc))).toHaveLength(12);
+    const aprons = (d: SloydDocument) => flatDocument(d).boards.filter((b) => /apron/.test(b.name)).map((b) => JSON.stringify(b));
+    expect(aprons(out.result.doc)).toEqual(aprons(doc));
+  });
+
+  /** A middle post with a rail on each side at one height: the west rail's long cut tenon (built first) leaves the east rail's loose
+   *  tenon, offered by the trial on the original, too short a joint at build (the planner's own skip). */
+  const crossed = design(
+    { name: 'Left post', at: [-11.25, 0, -0.75], size: [1.5, 30, 1.5] }, { name: 'Middle post', at: [-0.75, 0, -0.75], size: [1.5, 30, 1.5] },
+    { name: 'Right post', at: [9.75, 0, -0.75], size: [1.5, 30, 1.5] },
+    { name: 'West rail', at: [-9.75, 10, -0.375], size: [9, 3, 0.75] }, { name: 'East rail', at: [0.75, 10, -0.375], size: [9, 3, 0.75] },
+  );
+  const crossedPick = (e: string, r: string) => (e === 'West rail' && r === 'Middle post' ? { joint: 'mortise-tenon', tenonLength: 1.25 } : e === 'East rail' && r === 'Middle post' ? { joint: 'loose-tenon' } : undefined);
+  const SKIP = 'East rail → Middle post: left as a butt — the joint is 3" long, and a loose tenon needs 3-9/16".';
+
+  it('a build skip is a note and a butt, never a violation (inv 41): no repair round is spent on it', async () => {
+    const c = answering(crossed, crossedPick);
+    const out = await run(c, crossed);
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(out.notes).toEqual([SKIP]);
+    expect(out.violations).toEqual([]);
+    expect(c.complete).toHaveBeenCalledTimes(1);
+    const east = findSites(flatDocument(crossed)).find((s) => flatDocument(crossed).boards[s.enter]!.name === 'East rail' && flatDocument(crossed).boards[s.receive]!.name === 'Middle post')!.id;
+    expect(out.result.applied).toContainEqual({ site: east, joint: 'butt' });
+    expect(out.result.applied.some((a) => a.joint === 'loose-tenon')).toBe(false);
+    expect(flatDocument(out.result.doc).boards.some((b) => (b.mortises ?? []).length > 0)).toBe(false);
+  });
+
+  it('with a problem beside it, the skip joins the repair feedback (Site N: …), never the count', async () => {
+    // CORNER's long tenons meet (a problem the joints introduced), set apart from the crossed frame.
+    const corner = design(
+      { name: 'Leg', at: [0, 0, 40], size: [1.75, 28, 1.75] },
+      { name: 'Rail X', at: [1.75, 23.5, 40.5], size: [18, 3, 0.75] },
+      { name: 'Rail Z', at: [0.5, 23.5, 41.75], size: [0.75, 3, 18] },
+    );
+    const doc = migrateDocument({ ...crossed, boards: [...crossed.boards, ...corner.boards] });
+    const c = answering(doc, (e, r) => crossedPick(e, r) ?? (/^Rail [XZ]$/.test(e) ? { joint: 'mortise-tenon', tenonLength: 1.25 } : undefined));
+    const out = await run(c, doc);
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(out.violations.length).toBeGreaterThan(0);
+    expect(out.violations.every((v) => !v.parts.includes('East rail'))).toBe(true);
+    expect(c.complete).toHaveBeenCalledTimes(1 + MAX_REPAIRS);
+    const flat = flatDocument(doc);
+    const east = findSites(flat).find((s) => flat.boards[s.enter]!.name === 'East rail' && flat.boards[s.receive]!.name === 'Middle post')!.id;
+    const feedback = messagesOf(c, 1).at(-1)!;
+    expect(feedback).toContain(`Site ${east}: the loose tenon could not be made (the joint is 3" long, and a loose tenon needs 3-9/16"); choose another joint.`);
+    expect(feedback).toContain(`The joints you chose cause ${out.violations.length} new problem`);
   });
 });

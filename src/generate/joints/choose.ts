@@ -295,8 +295,12 @@ export function validChoice(c: JointChoice, s: Site, doc: FlatDocument): boolean
   }
 }
 
-export function jointsRepairMessage(v: Violation[]): string {
-  return `The joints you chose cause ${v.length} new problem${v.length === 1 ? '' : 's'}:\n${v.map((x) => `- ${x.message}`).join('\n')}\n\nReturn the whole joint list again, changed to avoid them (for example, shorter tenons where two meet).`;
+/** The repair turn: the problems the joints introduced, then (fu 905 r2 D4) one line per chosen loose tenon the build left butt
+ *  (`skippedLoose`, site ids with the planner's reason), so the retry can choose another joint there. A skip is never a problem: it
+ *  is not counted, and with none the message is as before, byte for byte. */
+export function jointsRepairMessage(v: Violation[], skippedLoose: readonly { site: number; reason: string }[] = []): string {
+  const loose = skippedLoose.map((s) => `\nSite ${s.site}: the loose tenon could not be made (${s.reason}); choose another joint.`).join('');
+  return `The joints you chose cause ${v.length} new problem${v.length === 1 ? '' : 's'}:\n${v.map((x) => `- ${x.message}`).join('\n')}${loose}\n\nReturn the whole joint list again, changed to avoid them (for example, shorter tenons where two meet).`;
 }
 
 export function jointsUnusableMessage(reason: 'truncated' | 'unparseable'): string {

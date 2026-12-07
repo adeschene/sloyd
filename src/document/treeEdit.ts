@@ -10,7 +10,7 @@ import { copyHoleRow, holeRowValues, mirrorHoleRow, sameHoleRow } from './holes'
 import { nextId } from './ids';
 import { LINK_FIELDS, SHARED_KEYS, sharedOf } from './links';
 import type { SharedField } from './links';
-import { isShaped, resolveBoard, shapeMap } from './shapes';
+import { dissolveShapes, isShaped, plainOf, pruneShapes, resolveBoard, shapeMap } from './shapes';
 import { addTurns, cornerShift, inverseTurn, mirrorDim, mirrorPart, placeBoard, rotateVec, toLocal } from './frames';
 import type { Frame } from './frames';
 import { mirrorCut } from './mirrorCut';
@@ -24,8 +24,25 @@ import { copyMiterSlot, hasMiterSlots, lowerMiterSlots, miterSlotValues } from '
 import { copyMiterKey, hasMiterKeys, lowerMiterKeys, miterKeyValues } from './miterKeys';
 import { biscuitSlotValues, copyBiscuitSlot, hasBiscuitSlots, lowerBiscuitSlots } from './biscuitSlots';
 import type { Container } from './tree';
-import { PATH_SEPARATOR, containerLinear, definitionAt, instanceAt, instancesOn, isCovered, itemPaths, lastSegment, parentPath, partAt, sideAt, worldParts } from './tree';
+import { PATH_SEPARATOR, containerLinear, definitionAt, instanceAt, instancesOn, isCovered, itemPaths, lastSegment, parentPath, partAt, resolvedPartAt, sideAt, worldParts } from './tree';
 import { sub } from './vec';
+
+/**
+ * Unlink (components spec §3.2, inv 45): THE document function, the store's Unlink and joinery's loose build (fu 905 r2 D4).
+ * Each named occurrence that is a Shape user becomes a plain part carrying a copy of its Shape's fields (`resolvedPartAt`, its
+ * own `mirrored` read in), cut ids kept; a Shape left with one user dissolves the same way; a Shape left with NO user is pruned
+ * (S2: `dissolveShapes` prunes only when it dissolves one). Nothing moves. With no named Shape user, `doc` itself.
+ */
+export function unlinkParts(doc: SloydDocument, ids: readonly string[]): SloydDocument {
+  const drop = [...new Set(ids)].filter((id) => { const p = partAt(doc, id); return p !== null && isShaped(p); });
+  if (drop.length === 0) return doc;
+  let out = doc;
+  for (const occ of drop) {
+    const p = resolvedPartAt(out, occ);
+    if (p) out = updateContainer(out, parentPath(occ), (c) => ({ ...c, boards: c.boards.map((b) => (b.id === lastSegment(occ) ? plainOf(p) : b)) }));
+  }
+  return pruneShapes(dissolveShapes(out));
+}
 
 /** Replace one container's contents: the root's, or a definition's. */
 export function updateContainer(doc: SloydDocument, path: string | null, fn: (c: Container) => Container): SloydDocument {
