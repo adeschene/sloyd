@@ -40,7 +40,7 @@ type ShapeCache = (part: number) => Shapes | null;
 type Bands = { band: Band; region: Region | null }[];
 type BandCache = (part: number) => Bands | null;
 /** The joint kind a trial joins (every choice of one trial is one kind); only the band clause reads it (P11). */
-type TrialKind = Exclude<JointKind, 'butt'>;
+type TrialKind = Exclude<JointKind, 'butt' | 'loose-tenon'>;
 /** Whether a kind GROWS (mortise-tenon, dado, stopped dado) or MOVES (rabbet, half-lap) a site's ENTERING part (`site.enter`):
  *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon or
  *  a mortise, since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
@@ -301,7 +301,7 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     }
     return laps.get(key)!;
   };
-  const conflict = (s: Site, kind: Exclude<JointKind, 'butt'>): Hit | null => {
+  const conflict = (s: Site, kind: TrialKind): Hit | null => {
     const r = rangesOf(s, flat);
     switch (kind) {
       case 'mortise-tenon': return firstHit(flat, sites, [[{ site: s.id, joint: kind, tenonLength: r.tenonLength[1] }]], kind, shapes, bands, mortises);
@@ -333,7 +333,7 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     let stopEnds = s.stopEnds;
     const alone = leftAlone(s);
     for (const kind of s.allowed) {
-      if (kind === 'butt') continue;
+      if (kind === 'butt' || kind === 'loose-tenon') continue;
       if (alone && GROWS_OR_MOVES_E[kind]) {
         gone.add(kind);
         ruledOut.push({ site: s.id, kind, part: s.enter, leftAlone: true });

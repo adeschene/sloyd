@@ -135,7 +135,7 @@ describe('Refine keeps a tenoned apron and its mortised legs exactly, and their 
     // The base's three parts are byte-identical (`keptWhole`, its assembly kept whole).
     expect(JSON.stringify(out.doc.definitions)).toBe(JSON.stringify(doc.definitions));
     // The recorded joint is re-applied: kept 1, nothing chosen, the posts' butts noted as before.
-    expect(out.joints).toEqual({ kept: 1, chosen: 0, dropped: 0, skipped: [], notes: j.notes });
+    expect(out.joints).toEqual({ kept: 1, chosen: 0, dropped: 0, skipped: [], notes: j.notes.filter((x) => !x.includes('no answer; used butt')) });
     const by = (d: SloydDocument, n: string) => flatDocument(d).boards.find((b) => b.name === n)!;
     const shape = (b: Board) => ({ length: b.length, position: b.position, cuts: b.cuts.map(({ id: _id, ...c }) => c) });
     expect(shape(by(out.doc, 'Back'))).toEqual(shape(by(doc, 'Back')));

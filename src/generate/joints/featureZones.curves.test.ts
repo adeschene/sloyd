@@ -92,7 +92,7 @@ describe('spec §3.5 examples', () => {
     }
     const sites = findSites(doc);
     expect(summary(doc, sites)).toEqual([
-      ['Rail', 'Leg A', ['mortise-tenon', 'dado', 'butt']], ['Rail', 'Leg B', ['mortise-tenon', 'dado', 'butt']],
+      ['Rail', 'Leg A', ['mortise-tenon', 'dado', 'loose-tenon', 'butt']], ['Rail', 'Leg B', ['mortise-tenon', 'dado', 'loose-tenon', 'butt']],
     ]);
     const out = featureAllowed(doc, sites);
     expect(out.ruledOut).toEqual([]);
@@ -103,12 +103,12 @@ describe('spec §3.5 examples', () => {
     // The leg's arris where its inner face (+X, the apron's end) meets the face the apron is flush with (-Z).
     const doc = shaped(FLUSH(), { Leg: (b) => ({ profiles: [arris(b, [0, 1], [2, -1])] }) });
     const sites = findSites(doc);
-    expect(summary(doc, sites)).toEqual([['Rail', 'Leg', ['mortise-tenon', 'dado', 'stopped-dado', 'butt']]]);
+    expect(summary(doc, sites)).toEqual([['Rail', 'Leg', ['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt']]]);
     const out = featureAllowed(doc, sites);
     const leg = indexOf(doc, 'Leg');
     // The dado's groove runs out through the flush face, over the roundover; the stopped dado's only stop end is that
     // face, its groove stopped 1/4 short of it: it only touches the roundover's tangent line, so it is kept.
-    expect(out.sites[0]!.allowed).toEqual(['mortise-tenon', 'stopped-dado', 'butt']);
+    expect(out.sites[0]!.allowed).toEqual(['mortise-tenon', 'stopped-dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([{ site: 1, kind: 'dado', part: leg, feature: 'roundover profile' }]);
   });
 
@@ -125,7 +125,7 @@ describe('the growing end (P6, P7)', () => {
   it('a rounded corner at the rail\'s tenoned end rules out the growing kinds', () => {
     const doc = shaped(FLUSH(), { Rail: (b) => ({ curves: [{ id: 'k', ...cornerCurve({ through: 'thickness', uFrom: localEnd(b, 'length', -1), vFrom: bottom(b), radius: 1 }) }] }) });
     const out = featureAllowed(doc, findSites(doc));
-    expect(out.sites[0]!.allowed).toEqual(['butt']);
+    expect(out.sites[0]!.allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual(GROWING.map((kind) => ({ site: 1, kind, part: indexOf(doc, 'Rail'), feature: 'curve' })));
   });
 
@@ -146,7 +146,7 @@ describe('the growing end (P6, P7)', () => {
   it('a bow deeper than the shoulder (rise 3/4) rules out the growing kinds (fu 415)', () => {
     const doc = bowed(0.75);
     const out = featureAllowed(doc, findSites(doc));
-    expect(out.sites[0]!.allowed).toEqual(['butt']);
+    expect(out.sites[0]!.allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual(GROWING.map((kind) => ({ site: 1, kind, part: indexOf(doc, 'Rail'), feature: 'curve' })));
   });
 
@@ -172,7 +172,7 @@ describe('the growing end (P6, P7)', () => {
     expect(shapedFeatures(rail).features.map((f) => f.word)).toEqual(['cove profile']);
     expect(overlapsTenon(rail, 0)).toBe(true);
     const out = featureAllowed(doc, findSites(doc));
-    expect(out.sites[0]!.allowed).toEqual(['butt']);
+    expect(out.sites[0]!.allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual(GROWING.map((kind) => ({ site: 1, kind, part: indexOf(doc, 'Rail'), feature: 'cove profile' })));
   });
 
@@ -229,7 +229,7 @@ describe('the growing end (P6, P7)', () => {
       expect(runsOutThrough(shapedFeatures(rail).view, shapedFeatures(rail).features[0]!, 'length', 'min')).toBe(true);
       expect(overlapsTenon(rail, 0)).toBe(true);
       const out = featureAllowed(doc, findSites(doc));
-      expect(out.sites[0]!.allowed).toEqual(['butt']);
+      expect(out.sites[0]!.allowed).toEqual(['loose-tenon', 'butt']);
       expect(out.ruledOut).toEqual(GROWING.map((kind) => ({ site: 1, kind, part: indexOf(doc, 'Rail'), feature: 'cove profile' })));
     });
   });
@@ -284,7 +284,7 @@ describe('Review Focus', () => {
     expect(localEnd(rail, 'length', -1)).toBe('min');
     expect(axisFrame(rail)[0].reversed).toBe(false);
     const sites = findSites(doc);
-    expect(sites[0]!.allowed).toEqual(['mortise-tenon', 'dado', 'butt']);
+    expect(sites[0]!.allowed).toEqual(['mortise-tenon', 'dado', 'loose-tenon', 'butt']);
     expect(rangesOf(sites[0]!, doc).tenonLength[1]).toBe(1.5);
     const out = featureAllowed(doc, sites);
     expect(out.ruledOut).toEqual([]);
@@ -306,7 +306,7 @@ describe('Review Focus', () => {
       const doc = TOP();
       expect(shapedFeatures(named(doc, 'Top')).features.map((x) => [x.word, x.swept !== undefined])).toEqual([['roundover profile', true]]);
       const sites = findSites(doc);
-      expect(summary(doc, sites)).toEqual(['Touching', 'Clear', 'Inside'].map((n) => [n, 'Top', ['mortise-tenon', 'dado', 'butt']]));
+      expect(summary(doc, sites)).toEqual(['Touching', 'Clear', 'Inside'].map((n) => [n, 'Top', ['mortise-tenon', 'dado', 'loose-tenon', 'butt']]));
       const mortiseX = (s: Site) => {
         const out = applyJoints(doc, sites, [{ site: s.id, joint: 'mortise-tenon', tenonLength: rangesOf(s, doc).tenonLength[1] }]).doc;
         const top = named(out, 'Top');
@@ -326,7 +326,7 @@ describe('Review Focus', () => {
         { site: 1, kind: 'dado', part: top, feature: 'roundover profile' },
         { site: 2, kind: 'dado', part: top, feature: 'roundover profile' },
       ]);
-      expect(out.sites.map((s) => s.allowed)).toEqual([['butt'], ['mortise-tenon', 'butt'], ['mortise-tenon', 'dado', 'butt']]);
+      expect(out.sites.map((s) => s.allowed)).toEqual([['loose-tenon', 'butt'], ['mortise-tenon', 'loose-tenon', 'butt'], ['mortise-tenon', 'dado', 'loose-tenon', 'butt']]);
       expect(out.sites[2]).toBe(sites[2]);
     });
   });

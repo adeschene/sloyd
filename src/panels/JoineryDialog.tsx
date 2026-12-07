@@ -34,6 +34,7 @@ const WORDS: [JointKind, string, string][] = [
   ['stopped-dado', 'stopped dado', 'stopped dados'],
   ['rabbet', 'rabbet', 'rabbets'],
   ['half-lap', 'half-lap', 'half-laps'],
+  ['loose-tenon', 'loose tenon', 'loose tenons'],
 ];
 
 function summary(applied: { joint: JointKind }[]): string {

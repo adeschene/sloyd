@@ -713,11 +713,13 @@ describe('rect tenons and mortises (fu 905 D1): joinery, Repair and a joined Ref
     const out = await runJoinery(client, doc, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
     expect(complete).toHaveBeenCalledTimes(1);
-    // Only Rail → Leg is sent; Apron → Post is left butt before the call (the apron's tenon: fu 905 D2's pre-call, fu 972's words).
+    // Apron → Post's growing kinds are ruled out before the call (the apron's tenon: fu 905 D2's pre-call, fu 972's words);
+    // fu 905 r2 Task 1: loose-tenon stays offered there until Task 2's trial, so the site is sent with it alone.
     const sent = (complete.mock.calls[0] as unknown as [{ messages: { text: string }[] }])[0].messages[0]!.text;
     expect(sent).toContain('Rail → Leg — end into face');
-    expect(sent).not.toContain('Apron → Post');
-    expect(out.notes).toEqual(['Apron → Post: left as a butt — Apron has a tenon, so joinery leaves its size and place alone.']);
+    expect(sent).toContain('Apron → Post — end into face');
+    expect(sent).toContain('Allowed: loose-tenon, butt.');
+    expect(out.notes).toEqual(['Apron → Post: mortise and tenon, dado and stopped dado ruled out — Apron has a tenon, so joinery leaves its size and place alone.', 'Site 1 (Apron → Post: end into face): no answer; used butt.']);
     expect(out.result.applied.filter((a) => a.joint !== 'butt')).toHaveLength(1);
     expect(out.result.skipped).toEqual([]);
     for (const n of ['Top', 'Apron', 'Post']) expect(stored(out.result.doc, n), n).toBe(stored(doc, n));
@@ -749,7 +751,7 @@ describe('rect tenons and mortises (fu 905 D1): joinery, Repair and a joined Ref
     const { client } = railTenons(linked);
     const out = await runJoinery(client, linked, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
-    expect(out.notes).toEqual(['Left → Post: left as a butt — Left has a tenon, so joinery leaves its size and place alone.']);
+    expect(out.notes).toEqual(['Left → Post: mortise and tenon, dado and stopped dado ruled out — Left has a tenon, so joinery leaves its size and place alone.', 'Site 2 (Left → Post: end into face): no answer; used butt.']);
     expect(out.result.doc.shapes).toEqual(linked.shapes);
     for (const n of ['Left', 'Right']) expect(stored(out.result.doc, n), n).toBe(stored(linked, n));
   });

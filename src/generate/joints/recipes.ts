@@ -306,6 +306,8 @@ export function applyJoints(doc: FlatDocument, sites: Site[], choices: JointChoi
     const c = byId.get(site.id);
     const joint: JointKind = c?.joint ?? 'butt';
     if (joint === 'butt') { applied.push({ site: site.id, joint }); continue; }
+    // fu 905 r2: a loose tenon is built later, through the Loose tenon planner; here it is a butt that reports nothing.
+    if (joint === 'loose-tenon') continue;
     const E = boards[site.enter];
     const R = boards[site.receive];
     const k = site.axis;

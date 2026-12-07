@@ -65,7 +65,7 @@ describe('narrowSites (fu 905 D4)', () => {
     expect(out.ruledOut.filter((r) => rails.includes(r.site))).toEqual([]);
     const lower = out.sites.filter((s) => flat.boards[s.enter]!.name === 'Lower');
     expect(lower).toHaveLength(2);
-    for (const s of lower) expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'butt']);
+    for (const s of lower) expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([]);
   });
 
@@ -102,7 +102,7 @@ describe('narrowSites (fu 905 D4)', () => {
     const mine = out.ruledOut.filter((r) => r.site === toA);
     const r = flat.boards.findIndex((b) => b.name === 'Rail');
     expect(mine).toEqual([{ site: toA, kind: 'mortise-tenon', part: r, leftAlone: true }, { site: toA, kind: 'dado', part: r, leftAlone: true }]);
-    expect(out.sites.find((s) => s.id === toA)!.allowed).toEqual(['butt']);
+    expect(out.sites.find((s) => s.id === toA)!.allowed).toEqual(['loose-tenon', 'butt']);
   });
 
   it('a Domino pair is already joined', () => {
@@ -135,7 +135,7 @@ describe('narrowSites (fu 905 D4)', () => {
     expect(out.loose.map((id) => label(flat, found.find((s) => s.id === id)!))).toEqual([
       'Near › Rail → Near › Post A', 'Near › Rail → Near › Post B', 'Far › Rail → Far › Post A', 'Far › Rail → Far › Post B',
     ]);
-    for (const s of out.sites.filter((x) => /Lower/.test(flat.boards[x.enter]!.name))) expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'butt']);
+    for (const s of out.sites.filter((x) => /Lower/.test(flat.boards[x.enter]!.name))) expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([]);
   });
 
@@ -202,11 +202,11 @@ describe('the estimate counts only the open sites (fu 905 D4)', () => {
     const d = { ...doc, boards: doc.boards.map((b) => (b.id === 'pb' ? thin : b)) } as SloydDocument;
     const { flat, found, out } = narrowed(d);
     const toB = found.find((s) => label(flat, s) === 'Rail → Post B')!;
-    expect(toB.allowed).toEqual(['butt']);
+    expect(toB.allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.loose).toContain(toB.id);
     // Lower → Post B is butt-only from the finder too, and is still sent, as before: only the loose site leaves.
     const lower = out.sites.filter((s) => flat.boards[s.enter]!.name === 'Lower');
-    expect(lower.map((s) => s.allowed)).toEqual([['mortise-tenon', 'dado', 'butt'], ['butt']]);
+    expect(lower.map((s) => s.allowed)).toEqual([['mortise-tenon', 'dado', 'loose-tenon', 'butt'], ['loose-tenon', 'butt']]);
     const passed = shapeOf(d, out.sites, out.loose)!;
     expect(passed.inputTokens).toBe(Math.ceil(siteMessage(flat, lower).length / CHARS_PER_TOKEN));
     expect(passed.outputTokens).toBe(2 * JOINERY_OUTPUT_PER_SITE);
@@ -254,7 +254,7 @@ describe('runJoinery over a loose-tenoned frame (fu 905 D1, D4)', () => {
     const thin: Board = { ...pb, width: 0.1875, mortises: [{ ...pb.mortises![0]!, depth: 0.1 }] };
     const d = { ...doc, boards: doc.boards.map((b) => (b.id === 'pb' ? thin : b)) } as SloydDocument;
     const flat = flatDocument(d);
-    expect(findSites(flat).find((s) => label(flat, s) === 'Rail → Post B')!.allowed).toEqual(['butt']);
+    expect(findSites(flat).find((s) => label(flat, s) === 'Rail → Post B')!.allowed).toEqual(['loose-tenon', 'butt']);
     const { client, complete } = lowerTenons(d);
     const out = await runJoinery(client, d, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
@@ -279,9 +279,11 @@ describe('runJoinery over a loose-tenoned frame (fu 905 D1, D4)', () => {
     const out = await runJoinery(client, d, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
     expect(out.notes).toEqual([
-      'Rail → Post A: left as a butt — Rail has mortises, so joinery leaves its size and place alone.',
+      'Rail → Post A: mortise and tenon and dado ruled out — Rail has mortises, so joinery leaves its size and place alone.',
       'Rail → Post B: left as it is — already loose-tenoned.',
-      "Side → Post A: left as a butt — Post A's mortises are in the way of every joint.",
+      "Side → Post A: mortise and tenon and dado ruled out — Post A's mortises are in the way.",
+      'Site 1 (Rail → Post A: end into face): no answer; used butt.',
+      'Site 5 (Side → Post A: end into face): no answer; used butt.',
     ]);
   });
 });

@@ -69,9 +69,9 @@ describe('spec §3.5 examples', () => {
     // Shelf pins from the side's inner face, 3/8 deep, centred on the shelf's mid-thickness.
     const doc = withHoles(SIDE_SHELF(), { Side: (b) => [2, 9].map((z, i) => holeAt(b, 0, 1, [0, 12.375, z], 0.25, 0.375, `p${i}`)) });
     const sites = findSites(doc);
-    expect(sites[0].allowed).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'butt']);
+    expect(sites[0].allowed).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt']);
     const out = featureAllowed(doc, sites);
-    expect(out.sites[0].allowed).toEqual(['butt']);
+    expect(out.sites[0].allowed).toEqual(['loose-tenon', 'butt']);
     const side = indexOf(doc, 'Side');
     expect(out.ruledOut).toEqual([
       { site: 1, kind: 'mortise-tenon', part: side, feature: 'holes' },
@@ -85,9 +85,9 @@ describe('spec §3.5 examples', () => {
     const plain = design({ name: 'Leg', at: [0, 0, 0], size: [1.75, 28, 1.75] }, { name: 'Rail', at: [1.75, 23.5, 0], size: [18, 3.5, 0.75] });
     const doc = withHoles(plain, { Rail: (b) => [24.5, 26].map((y, i) => holeAt(b, 0, -1, [0, y, 0.375], 0.375, 1, `d${i}`)) });
     const sites = findSites(doc);
-    expect(sites[0].allowed).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'butt']);
+    expect(sites[0].allowed).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt']);
     const out = featureAllowed(doc, sites);
-    expect(out.sites[0].allowed).toEqual(['butt']);
+    expect(out.sites[0].allowed).toEqual(['loose-tenon', 'butt']);
     const rail = indexOf(doc, 'Rail');
     expect(out.ruledOut.map((r) => [r.kind, r.part])).toEqual([['mortise-tenon', rail], ['dado', rail], ['stopped-dado', rail]]);
   });
@@ -113,25 +113,25 @@ describe('spec §3.5 examples', () => {
     // From the outer face (x 0), inside the tenon's section (y [12.125, 12.375], z [0.5, 10.75]).
     const doc = withHoles(plain, { Side: (b) => [holeAt(b, 0, -1, [0, 12.25, 5], 0.25, 0.375)] });
     const out = featureAllowed(doc, findSites(doc));
-    expect(out.sites[0].allowed).toEqual(['dado', 'stopped-dado', 'butt']);
+    expect(out.sites[0].allowed).toEqual(['dado', 'stopped-dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([{ site: 1, kind: 'mortise-tenon', part: indexOf(doc, 'Side'), feature: 'holes' }]);
   });
 
   it('a hole touching the mortise zone passes; a 1e-6 overlap is ruled out', () => {
     const plain = LEG_RAIL();
     const site = findSites(plain)[0];
-    expect(site.allowed).toEqual(['mortise-tenon', 'dado', 'butt']);
+    expect(site.allowed).toEqual(['mortise-tenon', 'dado', 'loose-tenon', 'butt']);
     // The mortise reaches x 0.25 (1.5 into the 1.75 leg); the dado only x 0.875.
     expect(pocketWorld(plain, { site: site.id, joint: 'mortise-tenon', tenonLength: rangesOf(site, plain).tenonLength[1] }, 'Leg').min[0]).toBe(0.25);
     // From the leg's outer face, inside the tenon's section (y [24, 26.5], z [0.75, 1]).
     const holed = (depth: number) => withHoles(plain, { Leg: (b) => [holeAt(b, 0, -1, [0, 25.25, 0.875], 0.25, depth)] });
     const touching = holed(0.25);
     const kept = featureAllowed(touching, findSites(touching));
-    expect(kept.sites[0].allowed).toEqual(['mortise-tenon', 'dado', 'butt']);
+    expect(kept.sites[0].allowed).toEqual(['mortise-tenon', 'dado', 'loose-tenon', 'butt']);
     expect(kept.ruledOut).toEqual([]);
     const over = holed(0.25 + 1e-6);
     const out = featureAllowed(over, findSites(over));
-    expect(out.sites[0].allowed).toEqual(['dado', 'butt']);
+    expect(out.sites[0].allowed).toEqual(['dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([{ site: 1, kind: 'mortise-tenon', part: indexOf(over, 'Leg'), feature: 'holes' }]);
   });
 
@@ -153,7 +153,7 @@ describe('spec §3.5 examples', () => {
     // In the shoulder, clear of the tenon's section: 'through' takes no exception (spec §3.4).
     const doc = withHoles(LEG_RAIL(), { Rail: (b) => [holeAt(b, 0, -1, [0, 23.75, 0.875], 0.25, 'through')] });
     const out = featureAllowed(doc, findSites(doc));
-    expect(out.sites[0].allowed).toEqual(['butt']);
+    expect(out.sites[0].allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut.map((r) => [r.kind, r.part])).toEqual([['mortise-tenon', 1], ['dado', 1]]);
   });
 });
@@ -184,7 +184,7 @@ describe('the growing end under a turn that reverses the axis (Review Focus #2)'
   it('holes drilled into the growing end rule out every growing kind', () => {
     const doc = turned((b) => [holeAt(b, 0, 1, [0, 23.875, 2.25], 0.25, 1)]);
     const out = featureAllowed(doc, findSites(doc));
-    expect(out.sites[0].allowed).toEqual(['butt']);
+    expect(out.sites[0].allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut.map((r) => [r.kind, r.part])).toEqual([['mortise-tenon', 1], ['dado', 1]]);
   });
   it('holes drilled into the far end rule nothing out', () => {
@@ -347,9 +347,9 @@ describe('Review Focus', () => {
     expect(low.allowed).toContain('mortise-tenon');
     const out = featureAllowed(doc, sites);
     expect(out.sites[sites.indexOf(high)]).toBe(high);
-    expect(out.sites[sites.indexOf(low)].allowed).toEqual(['butt']);
+    expect(out.sites[sites.indexOf(low)].allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut.every((r) => r.site === low.id && r.part === sides[0][1])).toBe(true);
-    expect(out.ruledOut.map((r) => r.kind)).toEqual(low.allowed.filter((k) => k !== 'butt'));
+    expect(out.ruledOut.map((r) => r.kind)).toEqual(low.allowed.filter((k) => k !== 'butt' && k !== 'loose-tenon'));
   });
 });
 
@@ -379,7 +379,7 @@ describe('angled holes (angled holes spec §9)', () => {
     expect(joineryRefusal('joinery', doc as unknown as SloydDocument, doc)).toBeNull();
     const sites = findSites(doc);
     const out = featureAllowed(doc, sites);
-    expect(out.sites[0].allowed).toEqual(['butt']);
+    expect(out.sites[0].allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut.every((r) => r.feature === 'holes' && r.part === indexOf(doc, 'Side'))).toBe(true);
     expect(out.ruledOut.length).toBeGreaterThan(0);
   });
@@ -399,9 +399,9 @@ describe('mortises are judged as bores (apron tenons spec §6)', () => {
     const side = named(doc, 'Side');
     expect(mortiseFaults(side, side.mortises![0]!)).toEqual([]);
     const sites = findSites(doc);
-    expect(sites[0].allowed).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'butt']);
+    expect(sites[0].allowed).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt']);
     const out = featureAllowed(doc, sites);
-    expect(out.sites[0].allowed).toEqual(['butt']);
+    expect(out.sites[0].allowed).toEqual(['loose-tenon', 'butt']);
     const at = indexOf(doc, 'Side');
     expect(out.ruledOut).toEqual([
       { site: 1, kind: 'mortise-tenon', part: at, feature: 'mortises' },
@@ -427,9 +427,9 @@ describe('mortises are judged as bores (apron tenons spec §6)', () => {
       const sites = findSites(doc);
       expect(sites).toHaveLength(1);
       expect(sites[0].allowed).toContain('mortise-tenon');
-      const kinds = sites[0].allowed.filter((k) => k !== 'butt');
+      const kinds = sites[0].allowed.filter((k) => k !== 'butt' && k !== 'loose-tenon');
       const out = featureAllowed(doc, sites);
-      expect(out.sites[0].allowed, `station ${station}`).toEqual(['butt']);
+      expect(out.sites[0].allowed, `station ${station}`).toEqual(['loose-tenon', 'butt']);
       expect(out.ruledOut, `station ${station}`).toEqual(kinds.map((kind) => ({ site: sites[0].id, kind, part: indexOf(doc, 'Rail'), leftAlone: true })));
     }
   });

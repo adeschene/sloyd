@@ -268,11 +268,11 @@ describe('pre-call (fu 905 D2): featureAllowed rules out every kind that would g
     flat(doc, 'Rail').rectTenons = [{ ...RT }];
     const sites = findSites(doc);
     expect(sites).toHaveLength(1);
-    const kinds = sites[0]!.allowed.filter((k) => k !== 'butt');
+    const kinds = sites[0]!.allowed.filter((k) => k !== 'butt' && k !== 'loose-tenon');
     expect(kinds.length).toBeGreaterThan(0);
     const rail = doc.boards.findIndex((b) => b.name === 'Rail');
     const out = featureAllowed(doc, sites);
-    expect(out.sites[0]!.allowed).toEqual(['butt']);
+    expect(out.sites[0]!.allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual(kinds.map((kind) => ({ site: sites[0]!.id, kind, part: rail, leftAlone: true })));
     expect(ruledOutLine({ enter: 'Rail', receive: 'Post A', kinds: [], butt: true, leftAlone: rectJointedLeftAlone('Rail', flat(doc, 'Rail')) }))
       .toBe('Rail → Post A: left as a butt — Rail has a tenon, so joinery leaves its size and place alone.');
@@ -380,9 +380,10 @@ describe('the left-alone words, by kind and count (copy review fu 972)', () => {
 });
 
 describe('the pre-call\'s note is THE left-alone sentence (copy review fu 972; fu 971 (a))', () => {
-  /** A client that must never be called: every site below is left butt before the call. */
+  /** A client whose answer leaves every site to the defaults (all butt here). Since fu 905 r2 Task 1 the left-alone rail's site
+   *  still offers loose-tenon, so the call is made until Task 2's trial rules it out. */
   const never = () => ({ userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0,
-    complete: vi.fn(async () => { throw new Error('called'); }) }) as unknown as LlmClient;
+    complete: vi.fn(async () => ({ json: { joints: [] }, assistantTurn: {}, usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 } })) }) as unknown as LlmClient;
   const leg = () => designToDocument({ name: 'T', parts: [
     { name: 'Leg', material: 'oak', at: { x: 0, y: 0, z: 0 }, size: { x: 1.75, y: 28, z: 1.75 } },
     { name: 'Rail', material: 'oak', at: { x: 1.75, y: 23.5, z: 0.5 }, size: { x: 18, y: 3.5, z: 0.75 } },
@@ -393,7 +394,7 @@ describe('the pre-call\'s note is THE left-alone sentence (copy review fu 972; f
     (doc.boards.find((b) => b.name === 'Rail') as Board).mortises = [broadMortise('m1', 9), broadMortise('m2', 12)];
     const out = await runJoinery(never(), doc, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
-    expect(out.notes).toEqual(['Rail → Leg: left as a butt — Rail has mortises, so joinery leaves its size and place alone.']);
+    expect(out.notes).toEqual(['Rail → Leg: mortise and tenon and dado ruled out — Rail has mortises, so joinery leaves its size and place alone.']);
   });
 
   it('a box-jointed AND mortised entering rail reads the box-joint sentence before and after the call alike', async () => {
@@ -405,6 +406,6 @@ describe('the pre-call\'s note is THE left-alone sentence (copy review fu 972; f
     rail.mortises = [broadMortise('m1', 9)];
     const out = await runJoinery(never(), doc, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
-    expect(out.notes).toEqual(['Rail → Leg: left as a butt — Rail has box joints, so joinery leaves its size and place alone.']);
+    expect(out.notes).toEqual(['Rail → Leg: mortise and tenon and dado ruled out — Rail has box joints, so joinery leaves its size and place alone.']);
   });
 });
