@@ -97,7 +97,8 @@ const cutIntoEnd = (b: Board, k: number, end: 'min' | 'max') => {
  *   predicate, unchanged. A grow or trim along its fingers re-proportions them, one through its thickness leaves its mate's
  *   notches the wrong depth, and a move takes it off its corner.
  * - A stored rect tenon or mortise (fu 905, spec D2), joinery-LOCAL: `cornerJointed` is never widened (inv 56). A resize
- *   moves the part's mortise stations, which `resizeEnd` does not rebase, and changes a tenoned part's length; a move takes
+ *   changes the part around the mortises and tenons laid out on it (`resizeEnd` keeps a mortise in the wood, fu 721, but its
+ *   joint was planned on the old size) and changes a tenoned part's length; a move takes
  *   a tenon or mortise off its partner. Faulted ones count too (stored is what the user has); a Shape's resolve onto every
  *   user through `flatDocument`.
  * A pocket cut INTO one as a receiver stays allowed, unless it reaches a dovetailed end (`intoDovetails`). Asked before

@@ -23,8 +23,8 @@ const overlaps = (a: Region, b: Region) => DIMS.every((d) => Math.min(a[d][1], b
 const END_FACE = 1e-6;
 const holeRegions = (b: Board) => b.holes.flatMap((r) => holeInstances(b, r)).map(holeRegion);
 /** One part's mortise boxes (`mortiseRegion`, exact for each prism), read once per `featureAllowed` call off the part as
- *  `flatDocument` gave it (apron tenons spec §6): `resizeEnd` does not rebase mortises, so a mid-trial board's own would be
- *  misplaced by any min-end growth; the trial moves them into its frame by the running shift instead. */
+ *  `flatDocument` gave it (apron tenons spec §6), and moved into the trial's frame by the running shift. (`resizeEnd` has
+ *  re-anchored mortises since fu 721, so the mid-trial board's own would agree; reading the original once keeps the cache.) */
 type MortiseCache = (part: number) => Region[] | null;
 const hasShaped = (b: Board) => b.curves.length > 0 || b.profiles.length > 0;
 
@@ -67,7 +67,7 @@ const original = (box: Region, shift: Record<Dimension, number>): Region => {
  * - A TRIM conflicts when any bore overlaps the slab it removes (spec §3.4, trimmed ends).
  * MORTISES (apron tenons spec §6) are judged as bores, by their prism's box (`mortiseRegion`), after the holes, word
  * `mortises` — but on the part as `flatDocument` gave it, moved into the trial's frame by the running min-end shift
- * (`resizeEnd` rebases holes, never mortises), as curves and bands are. Reached from the dialog and `runJoinery` (and so the
+ * (read once per call off the original; `resizeEnd` re-anchors mortises too, fu 721), as curves and bands are. Reached from the dialog and `runJoinery` (and so the
  * estimate) since joinery stopped refusing a mortised part (fu 905 D1, D3). What it rules out there: a POCKET meeting a
  * RECEIVER's mortise, and a TRIM whose slab meets the trimmed part's. Its growing-end check is a backstop: an ENTERING part with a
  * mortise never reaches a trial, because the pre-call rule below (`leftAlone`) rules out every kind that would grow or move it

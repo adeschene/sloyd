@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { designToDocument } from '../../document/generated';
 import { flatDocument, migrateDocument } from '../../document/document';
-import type { Board, FlatDocument, Mortise, SloydDocument } from '../../document/document';
+import type { BiscuitSlot, Board, FlatDocument, Mortise, SloydDocument } from '../../document/document';
 import { axisFrame, toWorldOffset } from '../../document/geometry';
 import { mortiseRegion, mortisesOf } from '../../document/mortises';
 import { plainForRefine } from '../refine';
 import { applyJoints } from './recipes';
 import { findSites } from './sites';
-import { GATE_REFUSAL } from './unjoin';
+import { GATE_REFUSAL, readJoints } from './unjoin';
 import { REPAIR_REFUSAL, repairDocument } from './repair';
 import f1 from './fixtures/1-frames-duplicates.json?raw';
 
 /**
- * fu 905 round 1, spec D5: a part joinery GREW and a mortise was later added to. Reading its joint back shrinks it and
- * moves the mortise in the world: the read-back's own resize (`readJoints`' `resizeAt`, unjoin.ts) re-anchors angle cuts,
- * holes, curves and profiles but NOT mortises (MEASURED, Task 4; the spec's "`resizeEnd` does not rebase them" is stale:
- * `resizeEnd` has rebased mortises since fu 721). The re-join leaves the part alone (D2). No new guard: these pin that the
- * existing proofs refuse it (Refine's gate, Repair's re-join and closing gate), and that a RECEIVER's mortise does not.
+ * fu 905 round 1, spec D5: a part joinery GREW and a mortise was later added to. Reading its joint back shrinks it; the
+ * read-back's own resize (`readJoints`' `resizeAt`) keeps the mortise in the wood, as `resizeEnd` does (fixed in Task 4: it
+ * did not, and the plain part carried the mortise 1" off; pinned at the end of this file). The re-join leaves the part alone
+ * (D2), so the gate's proof fails. No new guard: these pin that the existing proofs refuse it (Refine's gate, Repair's
+ * re-join and closing gate), and that a RECEIVER's mortise does not.
  */
 type P = { name: string; at: [number, number, number]; size: [number, number, number] };
 const design = (...parts: P[]) => flatDocument(designToDocument({
@@ -77,12 +77,12 @@ describe('a grown-then-mortised part is refused by the existing proofs (fu 905 D
   it('Refine refuses a grown-then-mortised part through its gate', () => {
     // MEASURED (Task 4 step 3), with recipes.ts' `jointed` reverted to `cornerJointed` (D2's widening removed):
     // (a) Refine does NOT refuse: `plainForRefine` returns the plain design and both joints — the gate's re-join grows the
-    //     rail back and `sameJoined` never compares mortises. So this pin IS about D2 (the re-join leaving the rail alone).
-    // (b) The round trip is NOT exact: the mortise (world x −1.5 to −0.5 on the grown rail, station 9) is carried 1" along
-    //     +X by the read-back (the plain rail at x −9, station still 9: x −0.5 to 0.5), and the gate's re-join keeps it there
-    //     (`resizeEnd` rebases it to station 10: still x −0.5 to 0.5), 1" off the original, unseen by `sameJoined`. An echoed
-    //     `runRefine` came back UNJOINED (the (c) guard, in its box-joint words) with the mortise 1" off.
-    // So D5's refusal is PROTECTIVE, not merely conservative.
+    //     rail back. So this pin IS about D2 (the re-join leaving the rail alone).
+    // (b) Before the `resizeAt` fix the round trip was NOT exact: the read-back carried the mortise 1" along +X and the
+    //     re-join kept it there, unseen by `sameJoined`. After the fix it IS exact: the mortise stays at world x −1.5 to
+    //     −0.5 on the grown rail (station 9), the plain rail (x −9, L 18, station 8) and the re-joined rail (station 9).
+    //     An echoed `runRefine` still comes back UNJOINED (the (c) guard: Refine keeps the mortised rail, so its re-join
+    //     would change it), the mortise in place. So D5's refusal is now CONSERVATIVE, not protective.
     const doc = mortised(joinedFrame(), 'Rail', broadMortise('m1', 9));
     expect(mortisesOf(part(flatDocument(doc), 'Rail'))).toHaveLength(1);
     expect(plainForRefine(doc)).toEqual({ refused: { reason: 'joints', message: GATE_REFUSAL } });
@@ -133,5 +133,39 @@ describe('Repair refuses a grown-then-mortised part (fu 905 D5)', () => {
     const r = repairDocument(doc);
     if (r === null || 'refused' in r) throw new Error(`expected a repair, got ${JSON.stringify(r)}`);
     for (const b of flatDocument(r.doc).boards.filter((x) => x.name.endsWith('Leg'))) expect(b.mortises).toEqual([m]);
+  });
+});
+
+describe('the read-back keeps a grown part\'s mortise and face biscuit slot in the wood (fu 905 Task 4 fix)', () => {
+  // `readJoints`' `resizeAt` is `resizeEnd`'s inverse: it re-anchors mortises (fu 721) and face biscuit slots (fu 857) as
+  // `resizeEnd` does. Before the fix it did neither, and the plain rail carried the mortise 1" along +X in the world.
+  /** A face biscuit slot on the rail's broad face, `station` from its min end along its length. */
+  const slot = (station: number): BiscuitSlot =>
+    ({ id: 's1', face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station, long: 2, acrossFrom: 'min', inset: 1, short: 0.15625, depth: 0.5, biscuit: '20' });
+  /** World x of a point `u` along a part's length (through the ONE turn table, inv 44). */
+  const worldX = (b: Board, u: number) => b.position[0]! + toWorldOffset(b, 0, u, axisFrame(b));
+  const read = (flat: FlatDocument) => {
+    const r = readJoints(flat);
+    if ('refused' in r) throw new Error(r.refused);
+    expect(r.joints.map((j) => `${j.enter}->${j.receive}`).sort()).toEqual(['Rail->Post A', 'Rail->Post B']);
+    return part({ ...flat, boards: r.plain }, 'Rail');
+  };
+
+  it('a mortise: the plain rail\'s mortise has the joined rail\'s world box (shrunk 1" at its min end, station 9 → 8)', () => {
+    const flat = flatDocument(mortised(joinedFrame(), 'Rail', broadMortise('m1', 9)));
+    const joined = part(flat, 'Rail');
+    const plain = read(flat);
+    expect(plain.length).toBe(18);
+    expect(plain.mortises!.map((m) => m.station)).toEqual([8]);
+    expect(mortiseWorld(plain, plain.mortises![0]!)).toEqual(mortiseWorld(joined, joined.mortises![0]!));
+  });
+
+  it('a face biscuit slot: its near end keeps its world x (station 9 → 8)', () => {
+    const flat = flatDocument(joinedFrame());
+    const rail = part(flat, 'Rail');
+    rail.biscuitSlots = [slot(9)];
+    const plain = read(flat);
+    expect(plain.biscuitSlots!.map((x) => x.station)).toEqual([8]);
+    expect(worldX(plain, plain.biscuitSlots![0]!.station)).toBe(worldX(rail, 9));
   });
 });

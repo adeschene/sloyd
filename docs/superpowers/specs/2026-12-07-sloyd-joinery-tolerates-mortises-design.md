@@ -143,8 +143,17 @@ test pins that the stool's tenoned contacts make no site, so a future site finde
 
 ### D5. Read-back (Repair and a joined Refine): no new guard (Claude's call, builder check Q1–Q3)
 
-The worry: a part joinery GREW, later given a tenon or mortise. Reading its joint back would shrink it and move its
-mortises (`resizeEnd` does not rebase them), and the re-join leaves it alone (D2).
+The worry: a part joinery GREW, later given a tenon or mortise. Reading its joint back shrinks it, and the re-join
+leaves it alone (D2).
+
+**Amended during Task 4 (2026-12-07, measured; coordinator's ruling):** the original premise here, "`resizeEnd` does not
+rebase mortises", was stale: `resizeEnd` has re-anchored mortises since fu 721 (and face biscuit slots since fu 857). The
+real cause of a moved mortise was the read-back's own resize, `readJoints`' `resizeAt` (`unjoin.ts`), documented as
+`resize`'s exact inverse but re-anchoring neither; `sameJoined` compares neither, so with D2's widening removed the gate
+passed with the mortise 1" off. Fixed in Task 4: `resizeAt` now re-anchors both as `resizeEnd` does, and the read-back
+keeps them in the wood (pinned). The refusals below stand because D2 leaves the part alone in the re-join; measured with
+the widening removed, Refine's round trip is now exact, so its refusal is conservative rather than protective (Repair's
+was always conservative: it never changes a size or a position).
 
 Both paths already refuse that case through their own proofs, before any check this spec could add:
 - **Refine**: `gateUnjoin` proves a read-back by re-joining it (`unjoin.ts` `proved` → `rejoin` → `applyJoints`). Under D2

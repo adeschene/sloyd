@@ -11,7 +11,8 @@ import { findSites, jointKey, THIN_PANEL } from './sites';
 import type { Site } from './sites';
 import { applyJoints } from './recipes';
 import { rebaseAngleCuts, rebaseCurves, rebaseProfiles } from '../../document/resizeEnd';
-import { rebaseHoles } from '../../document/holeRebase';
+import { rebaseHoles, rebaseMortises } from '../../document/holeRebase';
+import { rebaseBiscuitSlots, withBiscuitSlots } from '../../document/biscuitSlots';
 import type { JointChoice } from './recipes';
 import { boxOf } from './pocket';
 import type { V3, WorldBox } from './pocket';
@@ -134,6 +135,14 @@ function readOnce(flat: FlatDocument, exclude: ReadonlySet<string>): Read | { re
     rebaseAngleCuts(boards[i], d, endFacing(boards[i], k, side), amount);
     // The same for hole rows (joinery-holes spec §4.5): the exact inverse of `resize`'s re-anchoring.
     rebaseHoles(boards[i], d, endFacing(boards[i], k, side), amount);
+    // And mortises (fu 721) and face biscuit slots (fu 857), as `resizeEnd` re-anchors them (fu 905 Task 4: without these the
+    // read-back moved a grown-then-mortised part's mortise in the wood); the stored slot array is kept when nothing moves.
+    const b = boards[i];
+    if (b.mortises) b.mortises = rebaseMortises(b.mortises, d, endFacing(b, k, side), amount);
+    if (b.biscuitSlots) {
+      const ss = rebaseBiscuitSlots(b.biscuitSlots, d, endFacing(b, k, side), amount);
+      if (ss !== b.biscuitSlots) b.biscuitSlots = withBiscuitSlots(b, ss).biscuitSlots;
+    }
     // And curves and profile stations (joinery-curves spec §4.5), the same way.
     rebaseCurves(boards[i], d, endFacing(boards[i], k, side), amount);
     rebaseProfiles(boards[i], d, endFacing(boards[i], k, side), amount);
