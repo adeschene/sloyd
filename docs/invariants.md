@@ -661,7 +661,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A part with a RECTANGULAR TENON or a MORTISE is LEFT ALONE, never refused (fu 905 round 1, spec
     `2026-12-07-sloyd-joinery-tolerates-mortises-design.md`, D1–D5; it replaced apron tenons spec §6's whole-project refusal,
     `rectJointRefusal` and its `RECT_JOINT_TEXT`, deleted).** Add joinery, Repair and a joined Refine run on such a project and join the
-    other contacts; the decider's chain is otherwise unchanged. **(D2) Left alone:** `recipes.ts`' LOCAL `jointed` is
+    other contacts; the decider's other steps keep their order (spline, key, face slot and compound each moved up one, below). **(D2) Left alone:** `recipes.ts`' LOCAL `jointed` is
     `cornerJointed(b) || hasRectTenons(b) || hasMortises(b)` (`cornerJointed` itself is NOT widened, inv 56), so every existing site
     covers such a part with no new branch: a grow of it (mortise-tenon, dado, stopped dado) is skipped; a rabbet unit whose panel or a
     carried rider would move, or whose trimmed part is one, is refused; a half-lap that would move it is refused. `leftAlone` words it
@@ -3337,7 +3337,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       +X right, −X left; unequal ends print `… at one end, … at the other`). Every new string lives in `apronText.ts`.
     - Joinery, Repair and Refine are unchanged for a dowelled apron; the design schema is byte for byte the same. Refine keeps an apron
       with a compound end cut exactly (`hasCompoundCut`, inv 56); a rake-free apron is described to the model like any part (spec §7's
-      check, fu 682). A TENONED apron and its mortised legs are refused by joinery and Repair and kept whole by Refine (inv 41, 56, 67).
+      check, fu 682). A TENONED apron and its mortised legs are left alone by joinery (their size and place kept; Repair and a joined Refine follow, fu 905 round 1) and kept whole by Refine (inv 41, 56, 67).
       Follow-ups 673–706; the tenon branch's 707–734.
     - **Dowelled miters (fu 680; NO schema change; spec `2026-11-04-sloyd-dowelled-miters-design.md`).** **`dowelledMiters.ts` `dowelPlan` is the
       ONE planner of Dowel the miters, and nothing about a dowelled miter is stored beyond ordinary tilted hole rows** (a dowel square to the
