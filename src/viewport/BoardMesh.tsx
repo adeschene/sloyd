@@ -367,7 +367,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   // drawn), inside the part's group so explode, hide, X-ray fade and the section plane follow. Not in the part's bodies (inv 48).
   // Keyed on what the pieces read (fu 814): the halves' CONTENT (`halvesSignature`: materials and part-local vertices), the part
   // (its frame maps them) and the catalog (colours). Viewport rebuilds the halves map per document, so its identity changed every
-  // drag frame and rebuilt every half; a part whose own halves and frame are unchanged now keeps its meshes. Null with no halves:
+  // drag frame and rebuilt every half; now only a part whose halves or own record changed rebuilds (the dragged part does). Null with no halves:
   // no geometry, no material.
   const halvesSig = halvesSignature(splineHalves);
   const splines = useMemo(() => {
