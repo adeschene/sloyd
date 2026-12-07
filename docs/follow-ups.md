@@ -59,7 +59,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Code review copy (2026-11-22/23):** CLOSED 2026-11-30 by the copy review (fu 874, 875, 879, with 882, 887 and 659; the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS; DEPLOYED 2026-11-30 as `852e5327`, `index-Chgpn75y.js`).
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
-- **Follow-ups branch `followups-2026-12-07` (NOT merged; no schema change):** OWED, not yet run (the dev tunnel was down 2026-12-07: `localhost:5199` gave Chrome an error page, so no check was run and none was moved to headless): fu 724 (a mortise near a faulted band flips clean/faulted at once when the band type's thickness is edited), fu 723 (on a Plans sheet's Front view each mortise wall is ONE dashed line), fu 814 (the keyed box's keys still draw; dragging a part off its corner drops them; re-planning a kerf redraws). Two of these (724, 814) are viewport changes with no unit test by design: unverified until run.
+- **Follow-ups branch `followups-2026-12-07` (NOT merged; no schema change):** browser checks RUN 2026-12-07, 3/3 PASS (`docs/browser-verification-followups-2026-12-07.md`): fu 724, fu 723 and fu 814. Nothing owed by eye. The merge awaits the user's "merge and deploy".
 
 ## Feature-sized set (moved from CLAUDE.md)
 
@@ -9786,6 +9786,7 @@ keeps the NEARER whole (a visible line never swapped for a hidden one behind it)
 rule, the edge-on gate, the partial-overlap merge through a faulted mortise run out past a MITERED end): each fails. Residue,
 record-only: miter slot, key kerf and face slot lines are not given the same pass (no report of doubling there). Browser check
 owed (batched): a Plans sheet's Front of a part with a mortise on its top face, the walls one dashed line each.
+**Status:** BROWSER-CHECKED 2026-12-07 (PASS, `docs/browser-verification-followups-2026-12-07.md` row 2): on the Plans sheet's Front of a panel with a mortise, each wall is one hidden segment and no segment is doubled. Still not merged or deployed. The Side view's coincident curve and end-edge duplicates found there are pre-existing (the same with the mortise removed): fu 975.
 
 **724. BoardMesh's memo deps miss mortise cleanness under a faulted band's type edit (Task 4 review; inv 15).** A band-type edit that
 leaves `bandSig` unchanged can leave a mortise's clean/faulted reading stale until the next geometry change; the curvedPart memo checks
@@ -9799,6 +9800,7 @@ through `bandRegions`), and BoardMesh's lines memo (slots, kerfs, face slots) mi
 for a part with any of the four; a featureless part's deps are as before. OWED: the browser check (viewport, no unit tests by design):
 a mortise near a FAULTED band's side (a band on an arched side), the band type's thickness edited across the mortise, the mortise's
 drawing flips at once (clipped ↔ whole) with no other edit.
+**Status:** BROWSER-CHECKED 2026-12-07 (PASS, `docs/browser-verification-followups-2026-12-07.md` row 1): a thickness edit in Materials & prices flips the mortise and the panel's mesh at once (200 ↔ 227 triangles). Mutated in the browser: without the `bandRead` mesh dep the mesh stays stale. Still not merged or deployed.
 
 **725. `seatedInMortise` runs `mortiseFaults` and `builtRectTenons` before its cheap geometric rejects (Task 5 review).** Reorder for
 Generate-style loops; `mortiseJoints` already returns `[]` with no mortise.
@@ -10513,6 +10515,7 @@ about 0.25 ms for the whole box) with the part and catalog, so every part but th
 still rebuilds its own halves, about a quarter of the cost on the box; keying on its extents and frame instead was not taken). Mutated:
 vertices dropped from the signature, its test fails. Owed by eye: the keyed box's keys still draw; dragging a part off its corner
 drops them; re-planning a kerf redraws.
+**Status:** BROWSER-CHECKED 2026-12-07 (PASS, `docs/browser-verification-followups-2026-12-07.md` row 3): the keys draw; a nudge rebuilds only the moved part's 16 halves and keeps the other 48; lifting Front drops its corners' halves (64 → 32); re-keying at Count 4 redraws (32 halves). Still not merged or deployed.
 
 **815. Inv 68's full text over-claims `withMiterSlots` (final review, keyed miters).** It says slots are written ONLY through
 `withMiterSlots`; the mirror re-sort and Duplicate's copy write them otherwise, as inv 69's text did before its fix (`576d1056`). Docs only.
@@ -12746,3 +12749,6 @@ Fix wave (spec A12, A13), two more drafts, verbatim:
 **974. The joinery chooses loose tenons round's residue (fu 905 round 2).** Record-only, each Claude's call recorded in the spec's *Amended (implementation)* block or the review ledger. (a) The pre-call trial plans links as they stand, so a link-only refusal (`looseLinkedDisagree`, `looseLinkSplit`) withholds the kind though the build's unlink might have made it (A3; none reproduced). (b) The build's stray clause (b) is MOUTH-only: a chosen mortise whose floor comes near an unchosen contact's face is not a stray (fix round 1; the pocket's reach is governed by the planner's own depth and wall rule). (c) The whole-action fallbacks (the trial's alone-then-together, the build's per-site) are proved only against a MOCKED planner string: no real whole-action refusal reproduced at a trial or build (four linked layouts probed). (d) The store's `unlinkBoards` runs `unlinkParts` twice (once to test, once to write): harmless, performance only. (e) `NO_SINGLE_CONTACT` is unreachable and untested (fu 973 (g)). (f) `strays`' `flatDocument` and `buttJoints` are recomputed per attempt; measured, not owed: `buildLoose` 23–101 ms on 32 parts, at most four times per run (accepted). (g) A loose skip alone earns no retry (A4): a rare skipped site stays butt where a retry might have picked mortise and tenon. (h) A spare union mortise may land on a linked leg's face no apron meets, on asymmetric linked tables (A5). **Status:** record-only.
 **Status:** record-only, (a)–(i); (i) added by the final review 2026-12-07: CLAUDE.md's condensed inv 33 says "A guide with no id is dropped; a construction line (axis or oblique) shares `guides`' scope." and `docs/invariants.md`' full text of inv 33 lacks it (a pre-existing mismatch; CLAUDE.md's precedence rule calls it a bug: add the rule to the full text).
 **Status:** record-only, (a)–(h). (i) WITHDRAWN by the docs audit 2026-12-07: no gap. `docs/invariants.md`' inv 33 already reads "A guide with no id is dropped. A construction line (schema 31) is a guide, so a line and a point share the one `guides` scope" and covers oblique lines too (the reviewer, and Claude after it, did not read the whole entry).
+
+**975. Coincident duplicate hidden lines in a curved part's Side view (fu 723's browser check).** On the Plans sheet's Side view of an arched panel (44" × 11 1/4" × 3/4", one arch `a1` on a long side), `drawView(SIDE)`'s hidden segments include every arch segment twice, at both faces (y 0 and 0.75), and the end edge at z −11.25 three times. The same with the mortise removed, so not fu 723's. Invisible on paper (one dashed stroke over itself), but the dash phase of doubled strokes can differ, and it is the edge-on case fu 723 fixed for mortises (cf. the profiles round's "a (+,0,+) edge-on facet draws two coincident silhouettes"). Measure where the copies come from (the curve's outline vs the stock's run-outs) before changing anything.
+**Status:** open (drawings; small; record-only until measured).
