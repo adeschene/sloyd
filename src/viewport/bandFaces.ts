@@ -53,6 +53,17 @@ export function bandViewSignature(board: Board, types: readonly BandType[]): str
   return `${words.join(';')}${glueLines(board, types).length > 0 ? `/${board.cornerRule}` : ''}`;
 }
 
+/** What a mortise's, miter slot's, key kerf's and face slot's in-stock reading reads of the bands (`bandsMeet`, `bandsMeetSide`:
+ *  every band's side, whether its type exists, and its type's thickness through `bandRegions`), a FAULTED band included, so
+ *  neither `boardUVSignature` (no bands, inv 15) nor `bandViewSignature` (unfaulted bands only) covers it (fu 724). By value,
+ *  so a fresh array of equal bands rebuilds nothing; '' on a band-free part. */
+export function bandReadSignature(board: Board, types: readonly BandType[]): string {
+  return board.bands.map((band) => {
+    const t = types.find((x) => x.id === band.type);
+    return `${band.side.across}:${band.side.from}:${t ? t.thickness : '-'}`;
+  }).join(';');
+}
+
 /** A look's stretch, as its chords with the stretch distance at each chord's start (straight chord lengths: the triangles lie
  *  on the model chords, so u runs continuously across a join). */
 interface Run { chords: { a: readonly number[]; b: readonly number[]; s0: number; len: number }[] }

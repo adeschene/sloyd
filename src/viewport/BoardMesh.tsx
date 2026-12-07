@@ -12,10 +12,10 @@ import type { Board, Section, V3 } from '../document/document';
 import { glueLines } from '../document/banding';
 import type { BandType } from '../document/types';
 import type { MaterialCatalog } from '../document/materials';
-import { bandedMesh, bandLooks, bandViewSignature } from './bandFaces';
+import { bandedMesh, bandLooks, bandReadSignature, bandViewSignature } from './bandFaces';
 import type { ThreeEvent } from '@react-three/fiber';
 import { faceGrainKinds, grainFamily } from './grainFaces';
-import { mortiseInStock, mortiseLines } from '../document/mortises';
+import { mortiseInStock, mortiseLines, mortisesOf } from '../document/mortises';
 import { isThroughSlot, miterSlotLines, miterSlotsOf, miterSlotSignature } from '../document/miterSlots';
 import type { ConvexPiece } from '../document/hulls';
 import { miterSlotInStock } from '../document/miterSlotFaults';
@@ -169,6 +169,11 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   // Miter slots (splined miters spec §5) are lines only, never in the meshes, so they are not in boardUVSignature (inv 15); the
   // edge and cap memos take them as their own dep, '' on a slot-free part.
   const slotSig = miterSlotSignature(board) + miterKeySignature(board) + biscuitSlotSignature(board);
+  // A mortise's, slot's or kerf's clean/faulted reading reads the bands, a FAULTED band included (`bandReadSignature`), which
+  // neither boardUVSignature nor bandSig covers (fu 724): a part with a mortise keys its meshes on it, a part with any of them
+  // its lines. '' on a part with none, or with no band.
+  const mortised = mortisesOf(board).length > 0;
+  const bandRead = mortised || slotSig !== '' ? bandReadSignature(board, bandTypes) : '';
   const looks = bandLooks(board, bandTypes);
   const fadedEdgeColor = useMemo(
     () => fadedColor.clone().multiplyScalar(EDGE_DARKEN),
@@ -268,6 +273,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     extents[0], extents[1], extents[2],
     boardUVSignature(board),
     bandSig,
+    mortised ? bandRead : '',
   ]);
 
   // Every geometry, not just the first — disposing one of N leaks the rest
@@ -351,7 +357,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
       featureLines.setAttribute('position', new THREE.Float32BufferAttribute(rims, 3));
     }
     return { edges, featureLines };
-  }, [extents[0], extents[1], extents[2], boardUVSignature(board), geometries, bandSig, slotSig]);
+  }, [extents[0], extents[1], extents[2], boardUVSignature(board), geometries, bandSig, slotSig, bandRead]);
 
   useEffect(() => () => { lines.edges.dispose(); lines.featureLines?.dispose(); }, [lines]);
 
