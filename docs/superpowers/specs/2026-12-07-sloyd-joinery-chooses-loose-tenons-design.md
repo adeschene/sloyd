@@ -203,7 +203,7 @@ cost in the SDD ledger; where this block and the text above disagree, this block
   plan that neither joins nor skips a chosen contact is the refusal `the loose tenon plan did not account for this joint`, so the
   per-site fallback and its skip notes take over, never a throw in the ASSERT) is likewise proved on a mocked plan.
 - **A13 (D4, linked parts) An unlink is said once.** A build that unlinked any chosen Shape user (an unlink that LANDED in the
-  returned document) adds ONE note: `<names> unlinked: joinery gave them loose tenons their linked parts do not have.`, `<names>` the
+  returned document) adds ONE note: `<names> unlinked: joinery gave them loose tenons their linked parts do not have.` (copy review fu 973, the user's pick: `Unlinked <names>, so each keeps its own joints.`), `<names>` the
   unlinked chosen parts' flat display names in flat order, joined `A`, `A and B`, `A, B and C` (`looseTenonText.ts` `looseUnlinked`).
   It goes in `notes` (the dialog), never in `skipped` (the model's repair turn). A partner in no chosen site whose Shape dissolved
   under it got no loose tenon and is not named. Copy review fu 973.
