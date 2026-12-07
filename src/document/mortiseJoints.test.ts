@@ -634,7 +634,7 @@ describe('a rect tenon ON a leaning part (fu 728, Task 5): the seat composes the
     const [post, rail] = doc.boards as [Board, Board];
     expect(leans(post)).toBe(true);
     expect(builtRectTenons(post)).toHaveLength(1);
-    expect(rectTenonFaults(post, post.rectTenons![0]!, doc.bandTypes)).toEqual([]);
+    expect(rectTenonFaults(post, post.rectTenons![0]!)).toEqual([]);
     const m = rail.mortises![0]!;
     expect(m.tiltAlong ?? m.tiltAcross).toBeDefined();
     expect(mortiseFaults(rail, m, doc.bandTypes)).toEqual([]);

@@ -59,6 +59,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Code review copy (2026-11-22/23):** CLOSED 2026-11-30 by the copy review (fu 874, 875, 879, with 882, 887 and 659; the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS; DEPLOYED 2026-11-30 as `852e5327`, `index-Chgpn75y.js`).
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
+- **Follow-ups branch `followups-2026-12-07` (NOT merged; no schema change):** OWED, not yet run (the dev tunnel was down 2026-12-07: `localhost:5199` gave Chrome an error page, so no check was run and none was moved to headless): fu 724 (a mortise near a faulted band flips clean/faulted at once when the band type's thickness is edited), fu 723 (on a Plans sheet's Front view each mortise wall is ONE dashed line), fu 814 (the keyed box's keys still draw; dragging a part off its corner drops them; re-planning a kerf redraws). Two of these (724, 814) are viewport changes with no unit test by design: unverified until run.
 
 ## Feature-sized set (moved from CLAUDE.md)
 
@@ -9852,8 +9853,7 @@ SHARED (and, in Duplicate, under the old ids). `treeEdit.rectTenonsMortises.test
 a split definition) owns both keys (equal values, never the array or objects) and that Duplicate re-mints their ids; each of the
 four `rectTenons` copies and both `mortises` copies dropped fails it. (`groupSignature` and `sameShared` were already covered:
 `treeEdit.test.ts` "four shaped legs with identical mortises", `links.test.ts` "sameShared: rectTenons and mortises".) The end-face
-world check's `tiltAcross`: the Task 7 test this named could not be identified; `levelEnds.test.ts` already exercises end-face
-mortises with both tilts (its lines 294, 339). Open, test hygiene: the leaning-part seat and mouth-snap tests, "taken" through a
+world check's `tiltAcross`: see the CORRECTION below. Open, test hygiene: the leaning-part seat and mouth-snap tests, "taken" through a
 link mate, the raked-leg stale-finder measure.
 **Status:** NARROWED 2026-12-07 (same branch): "taken" through a link mate is already pinned by later tests (`aprons.test.ts` "a
 mortise seated through a mate whose link AGREES …: taken" and "… a link MATE's apron is seated in …"): restricting `metMortise`'s
@@ -9873,6 +9873,11 @@ axis-line distance passes every apron test, so nothing pins it. On the stool, th
 move past about 1.25" ("Front left doesn't reach that height"). An overlapping decoy is refused under both measures with the same
 sentence (`… already has a different mortise there — remove it first.`). The ruling (the shoulder, against in-line aprons tying on
 the axis) stands in the code's comment; reopen if a fixture that reaches the difference turns up.
+**Status:** CORRECTION 2026-12-07 (same branch): the end-face world check's `tiltAcross` was first closed by READING
+(`levelEnds.test.ts`' end-face mortises with both tilts); mutated, it was not pinned: `frameVectors` dropping `tiltAcross` for a
+`face: 'length'` mortise passed all 763 mortise, level-ends, loose-tenon and rect-tenon tests. `mortises.endFace.test.ts` now checks
+a compound tilt in the world by hand (the axis `(-1, a, c)` normalised, every wall along it, the mouth on the end plane; `acrossFrom`
+max reverses the side); the same mutation fails all four cases. With this, 728 is closed as above.
 
 **729. Hygiene (task reviews).** Duplicated local `positive`/`side` predicates in `validateRectTenons` and `validateMortises` (Task 1);
 `mortises.ts` `boxMeets` copies `pieceOffFlat`'s contact rule, which differs from `tiltedOffFlat`'s closed rule (Task 2); a
@@ -10504,7 +10509,8 @@ half meshes on each pointer move (the deployed through-spline code does the same
 (64 key pieces): rebuilding every half's `ConvexGeometry` per move cost 3.5–5.5 ms a frame (minimum and median of 9); the halves
 are part-local, so a move that keeps the joints (1e-6 to 0.01") left ALL FOUR parts' halves byte-identical, the moved part's
 included. `BoardMesh`'s memo now keys on `halvesSignature` (new, `viewport/halvesSignature.ts`: materials and vertices, exact;
-about 0.25 ms for the whole box) with the part and catalog, so only a part whose frame or halves changed rebuilds. Mutated:
+about 0.25 ms for the whole box) with the part and catalog, so every part but the moved one keeps its meshes (the moved part's `board` object changes, so it
+still rebuilds its own halves, about a quarter of the cost on the box; keying on its extents and frame instead was not taken). Mutated:
 vertices dropped from the signature, its test fails. Owed by eye: the keyed box's keys still draw; dragging a part off its corner
 drops them; re-planning a kerf redraws.
 
