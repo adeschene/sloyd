@@ -153,16 +153,19 @@ describe('rect tenons: the bodies (apron tenons spec §3.2)', () => {
       const inSection = (p: V3) => sides.every((h) => h.n[0] * p[0] + h.n[1] * p[1] + h.n[2] * p[2] + h.d >= -1e-9);
       const ten = bodies.filter((body) => bodyVerts(body).every(inSection) && bodyVerts(body).some((v) => (t.end === 'max' ? v[0] > 5 : v[0] < 5)));
       expect(ten).toHaveLength(1);
-      let tipSide = 0, shoulderSide = 0;
+      let tipSide = 0;
+      const shoulderVerts: V3[] = [];
       for (const v of bodyVerts(ten[0]!)) {
         if (Math.abs(g(v)) < 1e-9) { tipSide += 1; continue; }
-        shoulderSide += 1;
+        shoulderVerts.push(v);
         expect(Math.abs(g([v[0] + toward * t.length, v[1], v[2]]))).toBeLessThan(1e-12);
       }
-      expect([tipSide, shoulderSide]).toEqual([4, 4]);
-      // The shoulder face of the stock and the tip face: equal outward normals.
+      expect([tipSide, shoulderVerts.length]).toEqual([4, 4]);
+      // `shoulderPlane` passes through the BUILT shoulder (its offset, read off the bodies; its normal is the tip's by
+      // construction, fu 729: asserting that alone was a tautology).
       const sh = shoulderPlane(b, t)!;
-      expect(sh.n).toEqual(tip.n);
+      for (const v of shoulderVerts) expect(Math.abs(sh.n[0] * v[0] + sh.n[1] * v[1] + sh.n[2] * v[2] + sh.d)).toBeLessThan(1e-9);
+      // The shoulder face of the stock and the tip face: equal outward normals.
       const shoulderFace = bodies.flatMap((x) => x.faces).find((f) => f.rtenon === t.id && f.n.every((c, k) => c === -tip.n[k]!));
       const tipFace = bodies.flatMap((x) => x.faces).find((f) => f.cut === cut.id);
       expect(shoulderFace).toBeDefined();

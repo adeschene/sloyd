@@ -705,6 +705,10 @@ function validateHoleRows(raw: unknown): HoleRow[] {
   return out;
 }
 
+/** The loaders' two field predicates (fu 729: one pair, not a local copy per validator). */
+const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
+
 /**
  * A part's round tenons (round tenons spec §3.1, §3.2), or undefined (no key: a tenon-free part keeps its bytes). Dropped,
  * never clamped: not an object, an `end` other than min | max, a non-finite or non-positive diameter or length, and a
@@ -715,7 +719,6 @@ function validateTenons(raw: unknown, seen: Set<string>): RoundTenon[] | undefin
   if (!Array.isArray(raw)) return undefined;
   const ends = new Set<string>();
   const out: RoundTenon[] = [];
-  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const t = item as Record<string, unknown>;
@@ -740,9 +743,7 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
   const seen = new Set<string>();
   const ends = new Set<string>();
   const out: Dovetail[] = [];
-  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
   const margin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 1e-9;
-  const side = (v: unknown): v is 'min' | 'max' => v === 'min' || v === 'max';
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const d = item as Record<string, unknown>;
@@ -784,9 +785,7 @@ function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | unde
   if (!Array.isArray(raw)) return undefined;
   const ends = new Set<string>();
   const out: RectTenon[] = [];
-  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
   const inset = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-  const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const t = item as Record<string, unknown>;
@@ -825,10 +824,8 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
   if (!Array.isArray(raw)) return undefined;
   const seen = new Set<string>();
   const out: Mortise[] = [];
-  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
   const nonNeg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   const slope = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v !== 0;
-  const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const m = item as Record<string, unknown>;
@@ -876,9 +873,7 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
 function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS, seen: Set<string> = new Set<string>()): MiterSlot[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: MiterSlot[] = [];
-  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
   const nonNeg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-  const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const s = item as Record<string, unknown>;
@@ -915,9 +910,7 @@ function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_
 function validateBiscuitSlots(raw: unknown, seen: Set<string>): BiscuitSlot[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: BiscuitSlot[] = [];
-  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
   const nonNeg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-  const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const s = item as Record<string, unknown>;
@@ -946,9 +939,7 @@ function validateMiterKeys(raw: unknown, known: ReadonlySet<string> = BUILT_IN_M
   if (!Array.isArray(raw)) return undefined;
   const seen = new Set<string>();
   const out: MiterKey[] = [];
-  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
   const nonNeg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-  const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const k = item as Record<string, unknown>;
