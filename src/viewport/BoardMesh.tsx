@@ -13,6 +13,7 @@ import { glueLines } from '../document/banding';
 import type { BandType } from '../document/types';
 import type { MaterialCatalog } from '../document/materials';
 import { bandedMesh, bandLooks, bandReadSignature, bandViewSignature } from './bandFaces';
+import { halvesSignature } from './halvesSignature';
 import type { ThreeEvent } from '@react-three/fiber';
 import { faceGrainKinds, grainFamily } from './grainFaces';
 import { mortiseInStock, mortiseLines, mortisesOf } from '../document/mortises';
@@ -364,8 +365,11 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   // The through spline halves (through splines spec §5.2, C4): each convex piece a hull of its vertices, mapped into the group's
   // frame by `pointToLocalXYZ` FIRST (so a turn's or mirror's reflection never flips the winding: the hull is built where it is
   // drawn), inside the part's group so explode, hide, X-ray fade and the section plane follow. Not in the part's bodies (inv 48).
-  // Keyed on the halves' identity: Viewport rebuilds the map per document, from the same document `board` comes from, so
-  // nothing a piece reads can change without it. Null with no halves: no geometry, no material.
+  // Keyed on what the pieces read (fu 814): the halves' CONTENT (`halvesSignature`: materials and part-local vertices), the part
+  // (its frame maps them) and the catalog (colours). Viewport rebuilds the halves map per document, so its identity changed every
+  // drag frame and rebuilt every half; a part whose own halves and frame are unchanged now keeps its meshes. Null with no halves:
+  // no geometry, no material.
+  const halvesSig = halvesSignature(splineHalves);
   const splines = useMemo(() => {
     if (!splineHalves || splineHalves.length === 0) return null;
     return splineHalves.flatMap((h) => {
@@ -376,7 +380,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
         return { geo: new ConvexGeometry(pts), color: splineColor, faded };
       });
     });
-  }, [splineHalves, board, catalog]);
+  }, [halvesSig, board, catalog]); // eslint-disable-line react-hooks/exhaustive-deps -- splineHalves: what the memo reads of it is halvesSig
   useEffect(() => () => splines?.forEach(({ geo }) => geo.dispose()), [splines]);
 
   // One pair of handlers for the part's meshes AND its section cap, so a cap click selects exactly as a face does.

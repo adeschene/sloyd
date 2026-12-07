@@ -10461,6 +10461,13 @@ kerfs are present, its merge is untested (viewport), and `keyHalves` may push `p
 half meshes on each pointer move (the deployed through-spline code does the same). `keyJoints` itself is cached and guarded
 (`viewport/keysPerf.test.ts`); the mesh rebuild is not. Measure on a large keyed project before changing anything (fu 140, 160).
 **Status:** open (perf; measure first).
+**Status:** DONE 2026-12-07 on branch `followups-2026-12-07` (not merged; browser check owed): measured on `splineFixtures`' keyed box
+(64 key pieces): rebuilding every half's `ConvexGeometry` per move cost 3.5–5.5 ms a frame (minimum and median of 9); the halves
+are part-local, so a move that keeps the joints (1e-6 to 0.01") left ALL FOUR parts' halves byte-identical, the moved part's
+included. `BoardMesh`'s memo now keys on `halvesSignature` (new, `viewport/halvesSignature.ts`: materials and vertices, exact;
+about 0.25 ms for the whole box) with the part and catalog, so only a part whose frame or halves changed rebuilds. Mutated:
+vertices dropped from the signature, its test fails. Owed by eye: the keyed box's keys still draw; dragging a part off its corner
+drops them; re-planning a kerf redraws.
 
 **815. Inv 68's full text over-claims `withMiterSlots` (final review, keyed miters).** It says slots are written ONLY through
 `withMiterSlots`; the mirror re-sort and Duplicate's copy write them otherwise, as inv 69's text did before its fix (`576d1056`). Docs only.
