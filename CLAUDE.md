@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `b93e5fba` (master, merge of `copy-review-972`, fu 972 copy review of fu 905 round 1), bundle `index-B6hM40Vu.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-07; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `19076c3b`, `index-DjIEcNqp.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **Production: `b93e5fba` (master, merge of `copy-review-972`), bundle `index-B6hM40Vu.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-07; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `19076c3b`, `index-DjIEcNqp.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". 905 round 2 BUILT (`joinery-chooses-loose-tenons`), NOT merged; owed: 973, its browser check. Ask first: 970 (d). From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 970, 971, 974.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -61,8 +61,7 @@ user's own key, stored only in `sloyd.llm.v1`; the CSP's
 `connect-src` allows only that origin.
 
 **The plain-JSON document is the source of truth; the Three.js scene is derived from it
-and is never authoritative.** A document is
-`{ version, name, units, stock, guides, boards, instances, definitions, shapes, materials, bandTypes, hardwareTypes, hardware, views, dimensions }`.
+and is never authoritative.** Its top-level fields: `docs/module-map.md`.
 Dragging computes a number, writes it to the document, and the scene re-renders — never
 the reverse. That keeps undo, save/load and export simple. **A board's `position` is its
 min corner**, not its centre (inv 2).
@@ -86,23 +85,22 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 `document` imports `formatLength`". A TYPE-only import of `Units` is not an edge, nor is `gridDensity.ts`' `isMetric`.
 
 **Storage seam:** all persistence — autosave, export, import — goes through
-`StorageAdapter`, imported only from `storage/index.ts` (fu 8; `storage/seam.test.ts` guards it). Nothing else touches
+`StorageAdapter`, imported only from `storage/index.ts` (`storage/seam.test.ts` guards it). Nothing else touches
 `localStorage` or the filesystem; a desktop build would be a second implementation.
 
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **49** (each step and its harm: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **49**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
-The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
-update it with every bump.
+The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
 - **A bump exists for the refusal gate, not for upgrading** — absent fields default
   regardless. Argue *your* field's harm; don't inherit another bump's argument. A content-keyed
   refusal (an unknown kind or segment type) needs no bump.
 - **v8's and v12's steps are NOT idempotent** (they mirror): the `d.version < 8` and `d.version < 12` guards stop a re-mirror on every load.
 - **v10→v11 runs after validation**, guarded by `d.version < 11`, before `repairTree` (`docs/versioning.md`); `link` is read only below v11. `validateShapes`' drops and `repairTree` run on every load (inv 46).
-- **Size limits** (R7, D3; cuts and curves since fu 878): `caps.ts` `capFault` refuses a file past them before `repairTree`; the store refuses an edit that would cross one and `createProject` a project past one (never save what cannot open). Values: `docs/versioning.md`.
+- **Size limits** (R7, D3): `caps.ts` `capFault` refuses a file past them before `repairTree`; the store refuses an edit that would cross one and `createProject` a project past one (never save what cannot open). Values: `docs/versioning.md`.
 - A malformed entry is DROPPED; a faulted but well-formed one is KEPT (holes, curves, profiles, bands, rectangular cuts alike).
 
 ## Where things live
@@ -233,7 +231,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     index writes stay synchronous with its read. A switch blocked by a failed flush is not a decline (token first).
 33. **Duplicate ids are repaired on LOAD by `takeId`; the FIRST keeps its id**, the later
     is re-minted (never all of them), and `seen.add` lives inside `takeId`. Scopes per id kind:
-    `docs/invariants.md`. `/` in an id is re-minted, except a band or hardware type's (`takeRefId`: uses reference it; L8). A guide with no id is dropped; a construction line (axis or oblique) shares `guides`' scope. Face biscuit slots share ONE scope per part with `miterSlots` (inv 70).
+    `docs/invariants.md`. `/` in an id is re-minted, except a band or hardware type's (`takeRefId`: uses reference it; L8). A guide with no id is dropped; a construction line (axis or oblique) shares `guides`' scope.
     References (`Instance.definition`, `ShapedBoard.shape`) are resolved by DROPPING the
     duplicate or the dangling part, never by re-minting. A future field pointing at a board by id
     breaks the single-pass repair — except `views[].hidden`, a hint never repaired, and so is a placed dimension's `part` (inv 65).
@@ -260,13 +258,12 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     both faces of X or Z) or lapped (a broad face; a top contact only under the stated
     one-level conditions), and the piece must not tip.** **PROHIBITION: do not drop (c),
     the coverage threshold, or either half of the top-face clause.** One fault, one report.
-    `groundedSet` is the ONE grounding walk. **Held WITHOUT me (D6):** in the outer test, (a)'s part below counts only if it reaches the floor
-    without the part, and (c)'s SIDE lap only under the top-face guard; the inner one-level test stays unguarded, but for (c)'s side lap and (d) it counts a top contact whose part above reaches the floor without both parts and is held without the partner (`innerTop`); the top-face clause's own inner test is as before. A LEANING part is supported only by RESTING on
+    `groundedSet` is the ONE grounding walk. **Held WITHOUT me (D6):** what holds a part must be held without it ((a)'s part below, (c)'s side lap; the
+    inner test and `innerTop`: the full text). A LEANING part is supported only by RESTING on
     its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED: a recognised joint (invs 58, 66–71) holds either of its two
     parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold; in the outer test NOT by a partner held only THROUGH the part (a partner that hangs anyway still holds).
-    **SLIVER:** a part held only by HORIZONTAL (a)/(c) contacts (a vertical lap is never a sliver) hangs when the centre of it and what it alone carries lies past
-    its horizontal footprint AND it runs more than `SLIVER_RATIO` (3) × the footprint past it; not when the piece tips; never a leaning
-    part. **LOOPS:** unreached parts that hold each other up (SCCs of the holds graph) are one report per loop, unless
+    **SLIVER:** a part held only by HORIZONTAL (a)/(c) contacts (a vertical lap never) hangs when the centre of it and what it
+    alone carries lies past its footprint AND it overhangs more than `SLIVER_RATIO` (3) × it; not when the piece tips; never a leaning part. **LOOPS:** unreached parts that hold each other up (SCCs of the holds graph) are one report per loop, unless
     another loop explains them (its loads).
 40. **Anything deciding "same cut" derives from a field table checked by `satisfies`** —
     `CUT_GEOMETRY_FIELDS`, `ANGLE_CUT_FIELDS`, `HOLE_FIELDS`, `CURVE_FIELDS`, `PROFILE_FIELDS`, `BAND_FIELDS`, `TENON_FIELDS`, `DOVETAIL_FIELDS`, `RECT_TENON_FIELDS`, `MORTISE_FIELDS`, `MITER_SLOT_FIELDS`, `MITER_KEY_FIELDS`, `BISCUIT_SLOT_FIELDS` —
@@ -282,8 +279,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     parts BEFORE `runJoinery` (inv 56); a conflicting joined Refine comes back UNJOINED, never joined over it. **A rect-tenoned or
     mortised part is LEFT ALONE** (recipes' local `jointed`, `cornerJointed` unchanged; kinds ruled out pre-call); no pocket meets a
     mortise; a loose-tenoned contact is never sent (`narrowSites`). **Joinery writes a loose tenon ONLY through
-    `looseTenonPlan`/`applyLooseTenons`**, after the box recipes, at chosen contacts only (offered where the
-    pre-call trial joins); a skip is a note and repair feedback, never an introduced problem.
+    `looseTenonPlan`/`applyLooseTenons`** (inv 71), at chosen contacts only; a skip is a note and repair feedback, never an introduced problem.
 42. **A group move rounds the GROUP's min corner once and adds one delta
     (`moveGroupTo` → `translateBoards`); one selected part keeps the separate single-part
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
@@ -306,8 +302,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     is the same flips along `mirrorDim`.
 45. **A link is a SHAPE its users point to; shared fields are stored once.** `LINK_FIELDS` is the ONE shared/own
     table; `resolveBoard` the ONE place a shape is read into a part; `linksToShapes` the ONE label→shape builder, judging
-    equality by `sameShared` only — never loosen it; `linkPlan` the ONE Link decider. Only when no candidate matches exactly, a twin's hole rows whose `station` and
-    `inset` are within `EPS` of the representative's (all else equal) are SETTLED onto them first (`settledOnto`, fu 877 F1; `sameShared` still judges). Shared-field edits are written to the
+    equality by `sameShared` only — never loosen it; `linkPlan` the ONE Link decider. Only when no candidate matches exactly, a twin's hole rows within `EPS`
+    are SETTLED onto the representative's first (`settledOnto`, the full text; `sameShared` still judges). Shared-field edits are written to the
     Shape. A one-user shape dissolves. **`Board.link`, `repairLinks`, `dissolveSingletons` and `mates` propagation must not
     come back.** `mirrored` is OWN; `lean`, `tenons`, `dovetails`, `rectTenons`, `mortises`, `miterSlots`, `miterKeys` and `biscuitSlots` are SHARED (an empty list is a removal, never stored),
     and a shape-mate's patch never carries any of them.
@@ -344,7 +340,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     convex. `holeFaults` is the ONE strict-rule decider.** An add is refused on any fault, an edit only
     when it ADDS one; a fault a later edit causes is KEPT, noted, never clamped. **`holeTilt.ts` is the ONE home of
     tilt math**; square rows keep their paths byte for byte. **A tilted row's faults are EXACT or CONSERVATIVE, never
-    under-reported.** ONE homes: `legSockets.ts`, `boreRow`, `cutEntry` (a bore entering through an end cut's face; a TILTED one judged on its wood piece, never the stored mouth),
+    under-reported.** ONE homes: `legSockets.ts`, `boreRow`, `cutEntry` (a bore entering through an end cut's face, square or TILTED: the full text),
     `drawsAsBox`. **Generate and Refine AUTHOR holes through `holeWorld.ts`, the ONE converter.**
     **A curved part's mesh is WATERTIGHT**; a shaped part is ONE geometry (`partMesh`), never memoised on the shared bodies.
     **Rebuild performance breaks silently**; perf guards are the MINIMUM of 9, lowered only, never raised. **A HEAD:**
@@ -459,9 +455,9 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     `cutEntry` the ONE recogniser of a bore entering through an end cut's face** (inv 50); **`dowelledMiters.ts` `dowelPlan` is
     the ONE planner of Dowel the miters** (pairs ASSERTED against `dowelJoints`). Dowel-free is byte for byte as before, but for
     inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the
-    CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction (its twin, `halfTurnInPlace`; R5b): only an axis swing refuses.
-    **A LOOSE apron** (fu 674): Add's `Loose tenon` joint frames the apron, then joins BOTH contacts through `looseTenonPlan` (never a
-    second layout), ALL OR NOTHING; legs in a copied assembly get it IN the assembly (fu 931). LINKED legs (fu 931): planned standing alone, written into the Shape as a
+    CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction (its twin, `halfTurnInPlace`): only an axis swing refuses.
+    **A LOOSE apron**: Add's `Loose tenon` joint frames the apron, then joins BOTH contacts through `looseTenonPlan` (never a
+    second layout), ALL OR NOTHING; legs in a copied assembly get it IN the assembly. LINKED legs: planned standing alone, written into the Shape as a
     UNION, an exact match REUSED (the rest: the full text). `apronOf` reads loose pairs ONLY from `looseTenonJoints` and
     throws on a loose end without `doc`. Fit keeps the apron's mortises EXACTLY and moves each used leg mortise IN PLACE (flags, id kept);
     never another apron's pair, never a cut tenon's claim; the recogniser ASSERTED.
@@ -470,8 +466,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     fault decider; `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser.** Joinery leaves both alone (inv 41; it may loose-tenon them, inv 71). A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
     tenon is BUILT inside the stock and a faulted one builds NOTHING; the mortise is hole-like (NOT in the bodies), faults
     CONSERVATIVE; a through mortise stores NO `depth`. `mortiseFit.ts` the ONE fitting planner, `stepUsable` the ONE haunch-step test. One joint per mortise across kinds. **ONE exemption: the step piece may break out through the receiver's END and nowhere else.** **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
-    **ROUND ENDS** (fu 898, schema 48): `ends: 'round'` (shop-made only) or any Domino; `roundEnded` the ONE predicate (never tilted), `stadiumRings` the ONE stadium home. Faults, pairs and overlaps JUDGE the rectangle; everything drawn or cut away reads the stadium (`mortisePrism` is the DRAWN prism); **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
-    **ROUND CUT TENONS** (fu 926, schema 49): `RectTenon.ends: 'round'`; `tenonHalfSpaces` the ONE section home (the stadium at the round mortise's chords; the haunch reads the rectangle); tenon faults judge the rectangle, `round-haunch` a fault. Seating: a Domino mortise seats no cut tenon, else ends both or neither. A round mortise that is stepped, tilted or twisted is the `round-shape` fault; Properties, Mortise to fit and apron Fit write `Mortise.ends`. **PROHIBITION: never let a round tenon seat in a square mortise or a square tenon in a round one, and never judge a tenon fault on the stadium.**
+    **ROUND ENDS**: `ends: 'round'` (shop-made only) or any Domino; `roundEnded` the ONE predicate (never tilted), `stadiumRings` the ONE stadium home. Faults, pairs and overlaps JUDGE the rectangle; everything drawn or cut away reads the stadium (`mortisePrism` is the DRAWN prism); **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
+    **ROUND CUT TENONS**: `RectTenon.ends: 'round'`; `tenonHalfSpaces` the ONE section home (the stadium at the round mortise's chords; the haunch reads the rectangle); tenon faults judge the rectangle, `round-haunch` a fault. Seating: a Domino mortise seats no cut tenon, else ends both or neither. A round mortise that is stepped, tilted or twisted is the `round-shape` fault; Properties, Mortise to fit and apron Fit write `Mortise.ends`. **PROHIBITION: never let a round tenon seat in a square mortise or a square tenon in a round one, and never judge a tenon fault on the stadium.**
 
 68. **A miter slot is a STORED feature of a part's mitered end; `miterSlots.ts` is its ONE home, `miterSlotFaults` its ONE fault
     decider (CONSERVATIVE), `splines.ts` `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.** Slot-free is byte
@@ -508,11 +504,11 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
     is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
-    **An EXISTING mortise is fixed** (fu 922): a new one meeting one or more (fu 940), each head-on or SQUARE (fu 674, a corner leg), is shortened alone to clear every one.
-    **A later SINGLE-ROW or TYPED-2 SHOP-MADE joint at a SQUARE or HEAD-ON corner that would skip** (fu 947, 949, 950) is staggered the same way at full depth, or narrowed (Auto width, by these tiers never on a linked or copied part; both joints to one width when both are planned) and staggered; else skipped in its own words. Never an Auto-DOUBLED attempt, nor a single row C10 would retry (gate 1b): a layout joining every joint today is unchanged (rule A). A joint skipped ONLY for meeting a planned joint that is itself skipped later is RE-ADMITTED (fu 953, `Corner.readmit`, one pass; never a part-named (but fu 949's single-row carry), stored, depth, fault or Domino skip), and that plan is KEPT only when it joins MORE than the plan without (a tie keeps the plan without). A joint skipped on one DEFINITION COPY is skipped on every copy (its twins: one stored contact, compared in the STORED frame; never a Shape's users), only once the step 7–8 loop SETTLES, so a plan whose copies agree is byte for byte as before (fu 959).
-    **A later DOMINO joint that would meet is STAGGERED** (fu 932 M3): ONE closed-form grid shift along its run; the earlier and stored mortises never move; never on a part whose storage another shares (skipped, `dominoLinkedMeet`). **Add apron's LINKED legs, the FACE RULE** (fu 936): a Domino into a `thickness` face is offset (centred when that does not fit the run), `width` faces centred, so any add order agrees. So is a typed-2 SHOP-MADE joint on a Shape user, none on a definition copy (fu 951), DOWN a vertical run (`faceDir`), at ONE width per linked set (closed form from the widest member, own parity; one failing only (iii) offset at its widest (i)+(ii) width, centred if none passes (i) and (ii), fu 954/955; fu 940 spares win). **Again with Rows Auto keeps each joint's stored face placement** (`faceRuleFor`, measured by `faceOffset`; fu 957). **On LINKED parts Loose tenon the joints plans the UNION** (fu 938): a Shape's users are ONE target judged on one representative, written to every user; a too-shallow corner keeps the better of two blames (fu 942 I2); a joint the union completes on an unselected part is kept and REPORTED (`LoosePlan.extra`, never a definition copy); a SPARE union mortise at a contact is RE-USED when the planned one is its box (depths: the full text), never moved, shortened or staggered, else the joint is skipped (fu 940); Again plans the union too and KEEPS (named) a joint whose re-plan would change a shared or kept mortise (fu 941; only a kept joint with a loose pair of its own holds, fu 968).
-    **Doubled rows** (fu 902): symmetric about the contact, one run, one set of stations, one size and depth per side; Auto doubles only THICK joints where two SOUND rows fit, and never skips for doubling (falls back to one row); the single row is byte for byte as before.
-    **Round ends** (fu 898): `LooseFields.ends` writes `ends: 'round'` on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`), drawn, weighed and listed rounded; Again keeps each joint's ends.
+    **An EXISTING mortise is fixed**: a new one meeting one or more, each head-on or SQUARE (a corner leg), is shortened alone to clear every one.
+    **A later SINGLE-ROW or TYPED-2 SHOP-MADE joint at a SQUARE or HEAD-ON corner that would skip** is staggered the same way at full depth, or narrowed (Auto width; never on a linked or copied part) and staggered; else skipped in its own words. Never an Auto-DOUBLED attempt, nor a single row C10 would retry: a layout joining every joint today is unchanged. A joint skipped ONLY for meeting a planned joint that is itself skipped later is RE-ADMITTED (`Corner.readmit`, one pass; which skips never are: the full text), KEPT only when it joins MORE than the plan without (a tie keeps the plan without). A joint skipped on one DEFINITION COPY is skipped on every copy (its twins: the full text; never a Shape's users), only once the step 7–8 loop SETTLES, so a plan whose copies agree is byte for byte as before.
+    **A later DOMINO joint that would meet is STAGGERED**: ONE closed-form grid shift along its run; the earlier and stored mortises never move; never on a part whose storage another shares (skipped, `dominoLinkedMeet`). **Add apron's LINKED legs, the FACE RULE**: a Domino into a `thickness` face is offset, `width` faces centred, so any add order agrees; so is a typed-2 SHOP-MADE joint on a Shape user (never a definition copy), at ONE width per linked set (placement and width: the full text). **Again with Rows Auto keeps each joint's stored face placement** (`faceRuleFor`, measured by `faceOffset`). **On LINKED parts Loose tenon the joints plans the UNION**: a Shape's users are ONE target judged on one representative, written to every user; a too-shallow corner keeps the better of two blames (the full text); a joint the union completes on an unselected part is kept and REPORTED (`LoosePlan.extra`, never a definition copy); a SPARE union mortise at a contact is RE-USED when the planned one is its box (depths: the full text), never moved, shortened or staggered, else the joint is skipped; Again plans the union too and KEEPS (named) a joint whose re-plan would change a shared or kept mortise (only a kept joint with a loose pair of its own holds).
+    **Doubled rows**: symmetric about the contact, one run, one set of stations, one size and depth per side; Auto doubles only where two SOUND rows fit, and never skips for doubling; the single row is byte for byte as before.
+    **Round ends**: `LooseFields.ends` writes `ends: 'round'` on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`), drawn, weighed and listed rounded; Again keeps each joint's ends.
 
 ## Commands
 
@@ -532,11 +528,10 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
-- **Indexes in `docs/follow-ups.md`:** "Feature-sized set"; "Owed to the user (index)" (by eye, a real print, paid runs; cosmetic 33); "Open, per round (index)" (ask-first and by-eye marks).
+- **Indexes in `docs/follow-ups.md`:** "Feature-sized set"; "Owed to the user (index)"; "Open, per round (index)".
 - **Open by decision:** ask first: 349, 389, 413, 417, 429, 433; do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
-- **Read before touching:** 26a before the viewport (software GL hides shader behaviour); invs 38, 41 and fu 180–206
-  before `generate/joints/`; 322 before any `DESIGN_SCHEMA` change (one live compile); 76 (hatch vs cross-hatch: the
-  legend carries it).
+- **Read before touching:** 26a before the viewport; invs 38, 41 and fu 180–206 before `generate/joints/`; 322 before any
+  `DESIGN_SCHEMA` change; 76 (hatch vs cross-hatch: the legend carries it).
 
 ## Deployment
 
@@ -562,7 +557,7 @@ before deploying.** Verify per the deployment rule above.
   under test, constants whose justification doesn't reproduce). Fix the code, not the
   expectation; escalate when an expectation itself looks wrong.
 - **Mutate the test, don't just run it**, for anything justified by an ordering, a refusal
-  or a "cannot exceed" property (six plan-supplied tests in one round could not fail, fu 155).
+  or a "cannot exceed" property (fu 155).
 - **A remedy a follow-up NAMES is a hypothesis.** Ask: is it possible, is the problem
   reachable, does it address the actual cause? Measure before adopting (fu 140, 160).
 - **This file is the rules; `docs/history.md` is the record.** When a round ships: update the

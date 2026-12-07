@@ -6,6 +6,12 @@
 > source of truth, read it there. Rules are in `docs/invariants.md` (`inv N`).
 
 
+## The document's top-level fields
+
+(Moved from `CLAUDE.md` 2026-12-07.) A document is
+`{ version, name, units, stock, guides, boards, instances, definitions, shapes, materials, bandTypes, hardwareTypes, hardware, views, dimensions }`
+(`document/types.ts`).
+
 ## The ONE homes
 
 (Moved from `CLAUDE.md` 2026-11-29, unchanged; keep it current with the tree below.)
@@ -1454,6 +1460,8 @@ src/
 │                     `unlinkSet` (treeEdit.ts `unlinkParts`: the evidence's Shape users, then every chosen one; an uncured stray is the
 │                     `LINKED_STRAY` refusal, a throw only with no Shape user written), a whole-action refusal → per site in site order on
 │                     the running doc; notes `<enter> → <receive>: left as a butt — <reason>.`; `NO_SINGLE_CONTACT` (unreachable today);
+│                     `UNACCOUNTED` (a plan that neither joins nor skips a chosen contact is a refusal, never a throw); ONE
+│                     `looseUnlinked` note when an unlink landed;
 │                     ASSERTED by looseTenonJoints; no loose choice → `tree` itself, no planner call; run.ts `build` runs it after
 │                     applyJoints + writeBackFlat, checkDesign reads its doc when it changed, `applied` gains `loose-tenon` / `butt`
 │                     entries, `skippedLoose` is feedback, never a violation; tests chooseLoose, looseOffered, looseBuild, runJoinery; unjoin.ts readJoints' `resizeAt` re-anchors mortises and face biscuit slots (rebaseMortises, rebaseBiscuitSlots),

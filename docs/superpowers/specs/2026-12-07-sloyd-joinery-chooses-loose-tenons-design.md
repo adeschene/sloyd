@@ -193,5 +193,19 @@ cost in the SDD ledger; where this block and the text above disagree, this block
   a Shape user. Clause (b) is a MOUTH test (fix round 1: a floor merely near an unchosen contact's face is no stray).
 - **A10 (D4 ambiguity)** A chosen site whose two parts no longer meet at exactly one contact on the post-box tree is skipped with
   `they do not meet at one face` (unreachable today: the trial required one contact, and the box joints add none; copy review fu 973).
+- **A11 (D2) `TrialKind = Exclude<JointKind, 'butt' | 'loose-tenon'>` (`featureZones.ts`): `loose-tenon` is never box-judged.**
+  No box trial or feature rule in `featureZones.ts` judges the loose kind; the loose tenon planner's own faults and stops decide,
+  through D1's pre-call trial (`alreadyJoined.ts`). This is D2's intent written into the type, so a box rule can never withhold or
+  admit a loose tenon, and `GROWS_OR_MOVES_E` (a table over every `TrialKind`) need not decide it.
+- **A12 (D1, D4) The whole-action fallbacks are tested with a MOCKED planner string.** The trial's alone-then-together and the build's
+  per-site fallback are proved only against a mocked `looseTenonPlan` refusal (`Rail 2 is not joinable today.`); no real whole-action
+  refusal was reproduced at a trial or build (four linked layouts probed; fu 974 (c)). The build's accounting fail safe (fix wave: a
+  plan that neither joins nor skips a chosen contact is the refusal `the loose tenon plan did not account for this joint`, so the
+  per-site fallback and its skip notes take over, never a throw in the ASSERT) is likewise proved on a mocked plan.
+- **A13 (D4, linked parts) An unlink is said once.** A build that unlinked any chosen Shape user (an unlink that LANDED in the
+  returned document) adds ONE note: `<names> unlinked: joinery gave them loose tenons their linked parts do not have.`, `<names>` the
+  unlinked chosen parts' flat display names in flat order, joined `A`, `A and B`, `A, B and C` (`looseTenonText.ts` `looseUnlinked`).
+  It goes in `notes` (the dialog), never in `skipped` (the model's repair turn). A partner in no chosen site whose Shape dissolved
+  under it got no loose tenon and is not named. Copy review fu 973.
 
 Owed to the user: the copy review fu 973 and the browser check (`docs/browser-verification-joinery-chooses-loose-tenons.md`).

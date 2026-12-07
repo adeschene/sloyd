@@ -747,7 +747,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       link refusal (`looseLinkedDisagree`, `looseLinkSplit`) the chosen Shape users that share a Shape with the evidence are unlinked
       (`treeEdit.ts` `unlinkParts`, inv 45: each keeps its resolved fields) and the plan is made again, then every chosen Shape user;
       a stray still there is a refusal (`a linked part would get a mortise where no loose tenon was chosen`), and ONLY a stray with
-      no Shape user written THROWS (the planner broke `only`). A whole-action refusal of the together plan plans each site ALONE, in
+      no Shape user written THROWS (the planner broke `only`). A plan whose joints plus its skips at the set's chosen contacts do
+      not account for every site is a refusal too (`the loose tenon plan did not account for this joint`, the trial's fail safe), so
+      the fallback and its skip notes take over and `assertRecognised` never throws inside a paid run. A build that UNLINKED any
+      chosen Shape user (one that landed in the returned doc) adds ONE note, `<names> unlinked: joinery gave them loose tenons their
+      linked parts do not have.` (`looseTenonText.ts` `looseUnlinked`; the chosen parts' flat names in flat order, `A, B and C`;
+      in `notes` only, never in `skipped`). A whole-action refusal of the together plan plans each site ALONE, in
       site order, on the running result (only a joined site advances it, so an unlink made for a skipped site is not kept). Every
       refusal or skip leaves its site butt (in `applied` as `butt`) with the note `<enter> → <receive>: left as a butt — <reason>.`
       (the planner's skip reason, or its refusal sentence without the period; `they do not meet at one face` when the post-box
