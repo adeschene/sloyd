@@ -122,7 +122,7 @@ export type LooseNoRoom = 'rows' | 'width' | 'single' | 'single-width' | { share
  *  TYPED one, Auto's floor is the table's thinnest); `single-width`, the Width was TYPED (Auto may narrow it to fit, or a narrower
  *  typed one); `{ shared, single: true }`, a shared part, the remedies of fu 933 without Rows 1 (already single). Copy reviewed
  *  (fu 960, the user's picks 2026-12-07): the fields named as the panel labels them, and the shared clause after a semicolon (one
- *  shape with fu 948's typed-2 variant). Each remedy was measured to join on the fixtures (`looseTenons.singleRowTiers.test.ts`). */
+ *  shape with fu 948's typed-2 variant). Each remedy is pinned to join (`looseTenons.singleRowTiers.test.ts`, 'fu 960: the named remedies join' and gate (b) of the post). */
 const noRoomTail = (why: LooseNoRoom) => {
   const base = `, and the joint isn't long enough to offset them clear`;
   if (typeof why === 'object') {
