@@ -25,6 +25,7 @@ import { useJoinery } from './useJoinery';
 import { JoineryDialog } from './panels/JoineryDialog';
 import { joineryEstimateUsd, refineEstimateUsd } from './generate/run';
 import { refineDialogInfo } from './generate/refine';
+import type { RefineSettings } from './generate/refine';
 import { useRefine } from './useRefine';
 import { useRepair } from './useRepair';
 import { repairDocument } from './generate/joints/repair';
@@ -206,6 +207,11 @@ export default function App() {
     // ONE plainForRefine (one joint-gate run) per document; its base goes back to the estimate.
     () => (dialog === 'refine' ? refineDialogInfo(doc) : null),
     [dialog, doc],
+  );
+  // Stable across renders that change none of its inputs, so the dialog's memo holds (fix wave).
+  const refineEstimate = useCallback(
+    (s: RefineSettings) => (llmReady && refineInfo ? refineEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, s, refineInfo.base) : null),
+    [llmReady, doc, refineInfo],
   );
   const repairNotice = (check: RepairCheck, context: 'refine' | 'joinery') => check && (
     <RepairNotice check={check} context={context} libraryAvailable={libraryAvailable} run={repair.run}
@@ -1283,7 +1289,7 @@ export default function App() {
           joined={refineInfo.joined}
           initialDetail={refineInfo.detail}
           model={llmReady?.model ?? null}
-          estimate={(s) => (llmReady ? refineEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, s, refineInfo.base) : null)}
+          estimate={refineEstimate}
           run={refine.run}
           live={refine.live}
           onRun={(s) => {

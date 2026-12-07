@@ -133,6 +133,18 @@ describe('RefineDialog', () => {
     expect(screen.getByText('≈ $0.05–$0.40')).toBeTruthy();
   });
 
+  it('the estimate is memoised on its inputs: a render changing none of them does not re-run it (fix wave)', () => {
+    const estimate = vi.fn((): CostRange | null => ({ low: 0.05, high: 0.4 }));
+    const { rerender } = render(<RefineDialog {...base} estimate={estimate} />);
+    fireEvent.change(screen.getByLabelText('Instruction'), { target: { value: 'taller' } });
+    const calls = estimate.mock.calls.length;
+    rerender(<RefineDialog {...base} estimate={estimate} live />);
+    expect(estimate).toHaveBeenCalledTimes(calls);
+    fireEvent.change(screen.getByLabelText('Instruction'), { target: { value: 'taller still' } });
+    expect(estimate).toHaveBeenCalledTimes(calls + 1);
+    expect(estimate.mock.calls.at(-1)![0]).toMatchObject({ instruction: 'taller still' });
+  });
+
   it('shows the joinery-call note in the estimate for a joined design', () => {
     render(<RefineDialog {...base} joined />);
     expect(screen.getByText('plus a joinery call if new meetings appear')).toBeTruthy();

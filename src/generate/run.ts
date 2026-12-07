@@ -449,8 +449,16 @@ export function refineEstimateUsd(client: LlmClient, doc: SloydDocument, setting
     messageChars: refineMessage(from.design, settings, catalogOf(doc), base.plain).length,
     outputTokens: Math.ceil(JSON.stringify(toWireDesign(from.design)).length * REFINE_OUTPUT_PER_CHAR),
   }, 1 + MAX_REPAIRS);
-  const join = base.joints === null ? null : joineryShape(base.plain);
+  const join = base.joints === null ? null : refineJoinShape(base.plain);
   return join ? withOptional(refine, costRange(client, join, 1 + MAX_REPAIRS)) : refine;
+}
+
+/** The joinery call's shape for a refine estimate, ONCE per plain document (fix wave): `narrowSites` runs the loose planner (10–25 ms)
+ *  and does not read the settings, so a keystroke in the Refine form must not re-run it. Documents are immutable, so the cache is exact. */
+const joinShapes = new WeakMap<SloydDocument, CallShape | null>();
+function refineJoinShape(plain: SloydDocument): CallShape | null {
+  if (!joinShapes.has(plain)) joinShapes.set(plain, joineryShape(plain));
+  return joinShapes.get(plain)!;
 }
 
 
