@@ -697,6 +697,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (the re-join leaves it alone, so `sameJoined` fails: `GATE_REFUSAL`) and Repair's (`REPAIR_REFUSAL`); measured with D2's widening
     removed, both round trips are now exact, so both refusals are CONSERVATIVE (pinned, `mortisedReadBack.test.ts`). A MORTISED
     RECEIVER reads back (`unjoin.property.test.ts`).
+    **Joined Refine's (c) note (fu 905 final review):** a tenoned or mortised part is `keptWhole` (inv 56), so a joined Refine whose
+    re-join would change it comes back UNJOINED (inv 61 (c)); `run.ts` `joinChangedText` words it by the part's own kind (box joints,
+    dovetails, heads, then tenons or mortises) or, for a plain part of a kept assembly, the assembly's first kind in the same order:
+    `leanKeep.ts` `tenonJoinChanged`, `Joinery would have changed <part>, which Refine keeps as it is for its tenons or mortises, so the
+    design comes back unjoined.` (before the fix the box-joint sentence, false for it; pinned, `rectTenonsRefine.test.ts`).
     **A part with a MITER SLOT is refused, never joined (splined miters spec §9, C8, inv 68), by the decider's THIRD step**
     (after `tenonRefusal`): `splineRefusal(entry, flat)` — the first part in flat order carrying `miterSlots` (a faulted
     one counts; a Shape's slots count for every user), one sentence per caller (`SPLINE_TEXT`: `Add joinery can't join a part with a
@@ -2433,7 +2438,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **Headed parts widen the joined-Refine allowance (counterbores, schema 30):** a joined Refine is allowed when only corner-jointed and/or
     headed parts are kept, under the same guards: a NEW site touching a kept part is fixed as BUTT, a RECORDED joint stays as recorded, and
     **(c)** the design comes back UNJOINED when the re-join would change a kept part, with `headJoinChanged` as the sentence when the kept part is
-    headed (the box-joint sentence would be false for it). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded
+    headed (the box-joint sentence would be false for it), and `tenonJoinChanged` when it has rect tenons or mortises (fu 905; inv 41). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded
     joint into a kept part butt, and do not drop the (c) guard.** A plain part in a mixed assembly takes the assembly's first kind's sentence.
 
     **Rectangular tenons and mortises (inv 67):** `featureOf` returns `'tenon'` for a rect tenon and `'mortises'` for a mortise, so Box

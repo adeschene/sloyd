@@ -34,10 +34,12 @@ import { designValues, documentToDesign } from '../document/refineDesign';
 import { carriedAmong, carriedFeatures, carriedInResult, carryFromOriginal, featureTurned, type CarriedFeatures } from '../document/featureCarry';
 import type { RefineRefusal } from '../document/refineDesign';
 import { carriedSummary } from '../document/carryText';
-import { assemblyKind, hasHeads, headJoinChanged, keptParts, keptWhole, keptWhy, kindHasBoxJoints, kindHasDovetails, kindHasHeads } from '../document/leanKeep';
+import { assemblyKind, hasHeads, headJoinChanged, keptParts, keptWhole, keptWhy, kindHasBoxJoints, kindHasDovetails, kindHasHeads, kindHasMortises, kindHasTenons, tenonJoinChanged } from '../document/leanKeep';
 import { hasDovetails } from '../document/dovetailModel';
 import { dovetailJoinChanged } from '../document/dovetailText';
 import { fingerSets } from '../document/boxJoints';
+import { hasRectTenons } from '../document/rectTenons';
+import { hasMortises } from '../document/mortises';
 import { boxJointJoinChanged } from '../document/boxJointText';
 import { changedBoxJointed } from './joints/fingerClaim';
 import type { KeptParts } from '../document/leanKeep';
@@ -275,17 +277,20 @@ export type RefineProgress = RunProgress & { stage?: 'join' };
 
 /**
  * The (c) sentence for the kept part `name` (a flat name of `doc`) the re-join would change (dovetails spec §7; counterbores
- * spec §9): by the part's own kept kind, box joints first, then dovetails, then heads; a kept assembly's part with none (a
- * drawer's bottom) by its assembly's first kind (`assemblyKind`). Box joints otherwise, as before.
+ * spec §9): by the part's own kept kind, box joints first, then dovetails, then heads, then tenons or mortises (fu 905); a
+ * kept assembly's part with none (a drawer's bottom) by its assembly's first kind (`assemblyKind`). Box joints otherwise, as before.
  */
 function joinChangedText(doc: SloydDocument, kept: KeptParts, name: string): string {
   const b = flatDocument(doc).boards.find((x) => x.name === name);
   const at = b ? parentPath(b.id) : null;
   const inst = at === null ? undefined : kept.instances.find((i) => i.id === at);
   const asm = inst === undefined ? null : assemblyKind(doc, inst);
-  const own = b === undefined ? null : fingerSets(b).length > 0 ? 'box' : hasDovetails(b) ? 'dovetails' : hasHeads(b) ? 'heads' : null;
-  const kind = own ?? (asm === null || kindHasBoxJoints(asm) ? 'box' : kindHasDovetails(asm) ? 'dovetails' : kindHasHeads(asm) ? 'heads' : 'box');
-  return kind === 'dovetails' ? dovetailJoinChanged(name) : kind === 'heads' ? headJoinChanged(name) : boxJointJoinChanged(name);
+  const own = b === undefined ? null : fingerSets(b).length > 0 ? 'box' : hasDovetails(b) ? 'dovetails' : hasHeads(b) ? 'heads'
+    : hasRectTenons(b) || hasMortises(b) ? 'tenons' : null;
+  const kind = own ?? (asm === null || kindHasBoxJoints(asm) ? 'box' : kindHasDovetails(asm) ? 'dovetails' : kindHasHeads(asm) ? 'heads'
+    : kindHasTenons(asm) || kindHasMortises(asm) ? 'tenons' : 'box');
+  return kind === 'dovetails' ? dovetailJoinChanged(name) : kind === 'heads' ? headJoinChanged(name)
+    : kind === 'tenons' ? tenonJoinChanged(name) : boxJointJoinChanged(name);
 }
 
 /**

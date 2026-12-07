@@ -127,6 +127,11 @@ const keptAssemblyLinked = (kind: CornerKind, part: string) =>
 export const headJoinChanged = (part: string) =>
   `Joinery would have changed ${part}, which Refine keeps as it is for its counterbores or countersinks, so the design comes back unjoined.`;
 
+/** The (c) sentence for a kept part the re-join would change, kept for its rectangular tenons or mortises (fu 905 round 1's
+ *  final review: a tenoned or mortised part had read `boxJointJoinChanged`, naming box joints it does not have); the same form. */
+export const tenonJoinChanged = (part: string) =>
+  `Joinery would have changed ${part}, which Refine keeps as it is for its tenons or mortises, so the design comes back unjoined.`;
+
 /**
  * The refusal when a kept assembly's part shares a Shape with a placed part outside the kept set, or null (box-joints spec
  * §7, Amended; R3). The kept Shape goes back as stored, so its users must all be kept: a model-rebuilt user would leave it
