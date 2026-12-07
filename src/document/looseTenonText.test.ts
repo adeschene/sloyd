@@ -51,26 +51,26 @@ describe('Loose tenon again\'s kept-joint reasons (fu 941, copy review fu 945)',
   });
 });
 
-describe('fu 949 single-row no-room words', () => {
+describe('fu 949 single-row no-room words (copy review fu 960: the user\'s picks)', () => {
   const other = 'Front apron – Front left leg';
   const head = `its loose tenons would meet the ${other} joint's mortises inside Front left leg`;
-  it('names the single-row causes', () => {
+  it('names the single-row causes, the fields as the panel labels them', () => {
     expect(looseNoRoomToStagger(other, 'Front left leg', 'single')).toBe(
-      `${head}, and the joint isn't long enough to offset them clear (try a thinner tenon)`);
+      `${head}, and the joint isn't long enough to offset them clear (type a thinner Thickness)`);
     expect(looseNoRoomToStagger(other, 'Front left leg', 'single-width')).toBe(
-      `${head}, and the joint isn't long enough to offset them clear (try a narrower Width)`);
+      `${head}, and the joint isn't long enough to offset them clear (set Width to Auto, or type a narrower one)`);
     expect(looseNoRoomToStagger(other, 'Front left leg', { shared: 'Rail 2', single: true })).toBe(
-      `${head}, and the joint isn't long enough to offset them clear, and Rail 2's tenons can't be made narrower because it shares its mortises with other parts (unlink it or make it unique first)`);
+      `${head}, and the joint isn't long enough to offset them clear; Rail 2's tenons can't be made narrower, since it shares its mortises with other parts (unlink it or make it unique first)`);
     expect(looseNoRoomPastStored('Post', 'single')).toBe(
-      `its loose tenons would meet a mortise already in Post, and the joint isn't long enough to offset them clear (try a thinner tenon)`);
+      `its loose tenons would meet a mortise already in Post, and the joint isn't long enough to offset them clear (type a thinner Thickness)`);
   });
-  it('keeps the typed-2 words byte for byte', () => {
+  it('keeps the typed-2 words byte for byte, but for the shared clause\'s semicolon (one shape with the single-row one)', () => {
     expect(looseNoRoomToStagger(other, 'Front left leg', 'rows')).toBe(
       `${head}, and the joint isn't long enough to offset them clear (try Rows 1)`);
     expect(looseNoRoomToStagger(other, 'Front left leg', 'width')).toBe(
       `${head}, and the joint isn't long enough to offset them clear (try Rows 1 or a narrower Width)`);
     expect(looseNoRoomToStagger(other, 'Front left leg', { shared: 'Rail 2' })).toBe(
-      `${head}, and the joint isn't long enough to offset them clear, and Rail 2's tenons can't be made narrower because it shares its mortises with other parts (unlink it or make it unique first, or try Rows 1)`);
+      `${head}, and the joint isn't long enough to offset them clear; Rail 2's tenons can't be made narrower, since it shares its mortises with other parts (unlink it or make it unique first, or try Rows 1)`);
   });
 });
 

@@ -6,7 +6,7 @@ import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { toWorld } from './snapPoints';
 import { flatDocument, worldParts } from './tree';
 import { looseTenonJoints } from './looseTenons';
-import { looseCopySkip, looseDifferentMortise, looseNoRoomToStagger, looseWouldMeet } from './looseTenonText';
+import { looseAgainNote, looseCopySkip, looseDifferentMortise, looseNoRoomToStagger, looseWouldMeet } from './looseTenonText';
 import { looseAgainPlan } from './looseAgain';
 import { insertItems } from './treeOps';
 import { storageKey } from './treeEdit';
@@ -561,6 +561,29 @@ describe('B (fu 951): one width per linked set', () => {
       expect([label, longsOf(after, 'Rail 0'), longsOf(after, 'Rail 2')]).toEqual([label, [WANT[front]![0]], [WANT[front]![1]]]);
     }
   });
+  // Fu 964 (a): Loose tenon again over fu 955's 7 keeps every mortise as stored and re-makes 6. Rail 3 – Back right, which the plan
+  // skipped, has no loose tenons: its contact's only old mortise is Rail 2 – Back left's, through the side rails' Shape. Its line
+  // carries no "old loose tenons are kept", and Rail 2 – Back left names the part it shares the mortise through (master said "Rail 3
+  // – Back right, which stays as it is" and "its old loose tenons are kept" on both). Whether Again should take such a contact at all
+  // is fu 968 (ask first).
+  it('fu 964 (a): Again over fu 955\'s 7 never says a joint with no loose pair keeps its old loose tenons', () => {
+    for (const [front, side] of [[2.3125, 3], [3, 4], [4, 5], [5, 6]] as const) for (const t of THICKS) for (const T of [0.25, null]) for (const rows of [2, null] as const) {
+      const label = `frontLegsPairs ${front}|${side} x${t} T ${T} rows ${rows}`;
+      const d = frontLegsPairs(mixedTable(front, side, t, 'unlinked'));
+      const lp = planOf(d, rows2(T));
+      if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
+      const all = applyLooseTenons(d, lp);
+      const ag = looseAgainPlan(all, ALL(all), { ...FIELDS, thickness: T, rows });
+      if (typeof ag === 'string') throw new Error(`${label}: ${ag}`);
+      expect([label, looseAgainNote(ag.joints, ag.skipped, ag.doubled)]).toEqual([label, 'Loose-tenoned 6 joints again in 2 rows. '
+        + 'Skipped Rail 2 – Back left: it shares a mortise with Rail 3 through linked parts, and Rail 3 – Back right was skipped — its old loose tenons are kept. '
+        + 'Skipped Rail 3 – Back right: would meet the Rail 2 – Back left joint\'s mortise.']);
+      const after = applyLooseTenons(all, ag);
+      expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(7);
+      expect(faultFree(after), label).toBe(true);
+      expect(strays(after), label).toBe(0);
+    }
+  });
   it('front 2-5/16", back 5", sides 7", linked legs, front and back FIRST then the sides: master\'s 2 + 4', () => {
     for (const legs of ['linked', 'turned'] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} 2.3125|5|7 x${t} T ${T}`;
@@ -921,9 +944,11 @@ describe('two actions, Again, definition copies (fu 951)', () => {
       [3, [`Rail 1 – Back right: ${meets('Rail 0 – Front left')}`, `Rail 1 – Back left: ${meets('Rail 0 – Front right')}`,
         `Rail 0 – Front right: ${meets('Rail 0 – Front left')}`, `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`,
         `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`]],
-      [2, [`Rail 0 – Front left: it shares a mortise with Rail 2 – Back left, which stays as it is${K}`,
-        `Rail 3 – Front right: ${meets('Rail 2 – Front left')}${K}`, `Rail 2 – Back left: ${meets('Rail 2 – Front left')}${K}`,
-        `Rail 1 – Back right: it shares a mortise with Rail 0 – Front left, which stays as it is${K}`]],
+      // Fu 964 (a): only Rail 0 – Front left has loose tenons to keep (the plan skipped the other three); its mortise is in Back
+      // left through the quarter-turned legs' Shape, where Rail 2 – Back left (no pair of its own) was skipped.
+      [2, [`Rail 0 – Front left: it shares a mortise with Back left through linked parts, and Rail 2 – Back left was skipped${K}`,
+        `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`, `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`,
+        `Rail 1 – Back right: it shares a mortise with Rail 0 – Front left, which stays as it is`]],
     ]);
     const after = applyLooseTenons(all, ag);
     expect(asStored(after)).toEqual(asStored(all));

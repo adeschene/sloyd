@@ -118,16 +118,18 @@ export const dominoNoRoomPastStored = (part: string) =>
  *  clear); `{ shared }`, the joint has a mortise on a part whose storage other parts share (a Shape user, a definition's copy), where
  *  it is never narrowed (fu 947 final review C1): named, with fu 933's two remedies, as `dominoLinkedMeet`. */
 export type LooseNoRoom = 'rows' | 'width' | 'single' | 'single-width' | { shared: string; single?: true };
-/** Fu 949 adds the single-row (Rows 1 or Auto-single) causes: `single`, Auto width, nothing offsets clear (a thinner tenon may);
- *  `single-width`, the Width was TYPED (a narrower Width may); `{ shared, single: true }`, a shared part, the remedies of
- *  fu 933 without Rows 1 (already single). Copy review owed (fu 960). */
+/** Fu 949 adds the single-row (Rows 1 or Auto-single) causes: `single`, Auto width, nothing offsets clear (a thinner tenon may: a
+ *  TYPED one, Auto's floor is the table's thinnest); `single-width`, the Width was TYPED (Auto may narrow it to fit, or a narrower
+ *  typed one); `{ shared, single: true }`, a shared part, the remedies of fu 933 without Rows 1 (already single). Copy reviewed
+ *  (fu 960, the user's picks 2026-12-07): the fields named as the panel labels them, and the shared clause after a semicolon (one
+ *  shape with fu 948's typed-2 variant). Each remedy was measured to join on the fixtures (`looseTenons.singleRowTiers.test.ts`). */
 const noRoomTail = (why: LooseNoRoom) => {
   const base = `, and the joint isn't long enough to offset them clear`;
   if (typeof why === 'object') {
-    return `${base}, and ${why.shared}'s tenons can't be made narrower because it shares its mortises with other parts (unlink it or make it unique first${why.single ? '' : ', or try Rows 1'})`;
+    return `${base}; ${why.shared}'s tenons can't be made narrower, since it shares its mortises with other parts (unlink it or make it unique first${why.single ? '' : ', or try Rows 1'})`;
   }
-  if (why === 'single') return `${base} (try a thinner tenon)`;
-  if (why === 'single-width') return `${base} (try a narrower Width)`;
+  if (why === 'single') return `${base} (type a thinner ${LOOSE_FIELD_THICKNESS})`;
+  if (why === 'single-width') return `${base} (set ${LOOSE_FIELD_WIDTH} to Auto, or type a narrower one)`;
   return `${base} (try Rows 1${why === 'width' ? ' or a narrower Width' : ''})`;
 };
 /** A later SHOP-MADE joint (Rows typed 2, a single-row one since fu 949, a head-on pair since fu 950) whose loose tenons would meet the `other` joint's (`A – B`) inside `part`, a square corner,
@@ -309,7 +311,8 @@ export const LOOSE_AGAIN_BUTTON = 'Loose tenon again';
 export const LOOSE_REMOVE_BUTTON = 'Remove loose tenons';
 export const LOOSE_AGAIN_NOTHING = 'Nothing to loose-tenon again: none of these joints has loose-tenon mortises.';
 export const LOOSE_REMOVE_NOTHING = 'Nothing to remove: none of these parts has loose-tenon mortises.';
-/** Appended to a kept joint's skip reason (spec §4 step 3, C3). */
+/** Appended to a kept joint's skip reason (spec §4 step 3, C3), only when the joint HAS a recognised loose pair: a contact Again
+ *  reached through another joint's mortise in shared storage has no loose tenons to keep (fu 964 (a)). */
 export const LOOSE_AGAIN_KEPT = ' — its old loose tenons are kept';
 /** One old mortise in two joints (spec §4 step 2a, C8): parts `a` and `b` both meet one mortise in `part` (fu 913 E: biscuits' pattern). */
 export const looseAgainShared = (a: string, b: string, part: string) =>
@@ -321,6 +324,11 @@ export const looseAgainSharesJoint = (part: string, a: string, b: string) =>
   `it shares a mortise with ${a} – ${b} through linked parts; select that joint too, or unlink ${part}`;
 /** …the other joint is itself kept (so this one's mortise, which IS that joint's, stays too). */
 export const looseAgainSharesKept = (a: string, b: string) => `it shares a mortise with ${a} – ${b}, which stays as it is`;
+/** …the other joint, `a – b`, was skipped and has NO loose pair of its own: its contact's only old mortise is this joint's, reached
+ *  through `part`'s shared storage (a Shape's union, fu 938; a definition's copies), so "stays as it is" would name a joint that
+ *  does not exist (fu 964 (a), copy review 2026-12-07). */
+export const looseAgainSharesSkipped = (part: string, a: string, b: string) =>
+  `it shares a mortise with ${part} through linked parts, and ${a} – ${b} was skipped`;
 /** …the shared mortise seats a cut tenon in `part`. */
 export const looseAgainSharesTenon = (part: string, tenonPart: string) =>
   `it shares a mortise with ${tenonPart}'s tenon in ${part} through linked parts; unlink ${part} to change it`;

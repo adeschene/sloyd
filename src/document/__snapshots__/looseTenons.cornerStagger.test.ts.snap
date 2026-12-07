@@ -625,22 +625,22 @@ exports[`byte for byte: every plan master joins or skips outside the gates is un
     {
       "a": "Rail 2",
       "b": "Front left",
-      "reason": "its loose tenons would meet the Rail 0 – Front left joint's mortises inside Front left, and the joint isn't long enough to offset them clear (try a thinner tenon)",
+      "reason": "its loose tenons would meet the Rail 0 – Front left joint's mortises inside Front left, and the joint isn't long enough to offset them clear (type a thinner Thickness)",
     },
     {
       "a": "Rail 3",
       "b": "Front right",
-      "reason": "its loose tenons would meet the Rail 0 – Front right joint's mortises inside Front right, and the joint isn't long enough to offset them clear (try a thinner tenon)",
+      "reason": "its loose tenons would meet the Rail 0 – Front right joint's mortises inside Front right, and the joint isn't long enough to offset them clear (type a thinner Thickness)",
     },
     {
       "a": "Rail 2",
       "b": "Back left",
-      "reason": "its loose tenons would meet the Rail 1 – Back left joint's mortises inside Back left, and the joint isn't long enough to offset them clear (try a thinner tenon)",
+      "reason": "its loose tenons would meet the Rail 1 – Back left joint's mortises inside Back left, and the joint isn't long enough to offset them clear (type a thinner Thickness)",
     },
     {
       "a": "Rail 3",
       "b": "Back right",
-      "reason": "its loose tenons would meet the Rail 1 – Back right joint's mortises inside Back right, and the joint isn't long enough to offset them clear (try a thinner tenon)",
+      "reason": "its loose tenons would meet the Rail 1 – Back right joint's mortises inside Back right, and the joint isn't long enough to offset them clear (type a thinner Thickness)",
     },
   ],
 }
@@ -789,22 +789,22 @@ exports[`byte for byte: every plan master joins or skips outside the gates is un
     {
       "a": "Rail 2",
       "b": "Front left",
-      "reason": "its loose tenons would meet the Rail 0 – Front left joint's mortises inside Front left, and the joint isn't long enough to offset them clear (try a thinner tenon)",
+      "reason": "its loose tenons would meet the Rail 0 – Front left joint's mortises inside Front left, and the joint isn't long enough to offset them clear (type a thinner Thickness)",
     },
     {
       "a": "Rail 3",
       "b": "Front right",
-      "reason": "its loose tenons would meet the Rail 0 – Front right joint's mortises inside Front right, and the joint isn't long enough to offset them clear (try a thinner tenon)",
+      "reason": "its loose tenons would meet the Rail 0 – Front right joint's mortises inside Front right, and the joint isn't long enough to offset them clear (type a thinner Thickness)",
     },
     {
       "a": "Rail 2",
       "b": "Back left",
-      "reason": "its loose tenons would meet the Rail 1 – Back left joint's mortises inside Back left, and the joint isn't long enough to offset them clear (try a thinner tenon)",
+      "reason": "its loose tenons would meet the Rail 1 – Back left joint's mortises inside Back left, and the joint isn't long enough to offset them clear (type a thinner Thickness)",
     },
     {
       "a": "Rail 3",
       "b": "Back right",
-      "reason": "its loose tenons would meet the Rail 1 – Back right joint's mortises inside Back right, and the joint isn't long enough to offset them clear (try a thinner tenon)",
+      "reason": "its loose tenons would meet the Rail 1 – Back right joint's mortises inside Back right, and the joint isn't long enough to offset them clear (type a thinner Thickness)",
     },
   ],
 }
