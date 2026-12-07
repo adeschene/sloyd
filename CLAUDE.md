@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `7f874c76` (master, merge of `again-borrowed-mortise`, fu 968), bundle `index-DmWi5_i5.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-07; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `f8845666`, `index-C0DfepgA.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969.
+- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905 round 2 (round 1 BUILT, NOT merged; owed: 972 and its browser check). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 970, 971.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -279,7 +279,9 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     refusal is decided before ANY mutation, and every `resize` is pre-checked by
     `cutIntoEnd`. **ONE decider, `joineryRefusal(entry, …)`** (also called by Repair and a joined Refine). **A curve,
     profile or band is judged in the ORIGINAL frame, never on a mid-trial board.** Refine carries features onto its plain
-    parts BEFORE `runJoinery` (inv 56); a conflicting joined Refine comes back UNJOINED, never joined over it.
+    parts BEFORE `runJoinery` (inv 56); a conflicting joined Refine comes back UNJOINED, never joined over it. **A rect-tenoned or
+    mortised part is LEFT ALONE** (recipes' local `jointed`, `cornerJointed` unchanged; kinds ruled out pre-call); no pocket meets a
+    mortise; a loose-tenoned contact is never sent (`narrowSites`).
 42. **A group move rounds the GROUP's min corner once and adds one delta
     (`moveGroupTo` → `translateBoards`); one selected part keeps the separate single-part
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
@@ -463,7 +465,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     never another apron's pair, never a cut tenon's claim; the recogniser ASSERTED.
 
 67. **A rect tenon and a mortise are STORED features; `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
-    fault decider; `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser.** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
+    fault decider; `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser.** Joinery leaves both alone (inv 41). A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
     tenon is BUILT inside the stock and a faulted one builds NOTHING; the mortise is hole-like (NOT in the bodies), faults
     CONSERVATIVE; a through mortise stores NO `depth`. `mortiseFit.ts` the ONE fitting planner, `stepUsable` the ONE haunch-step test. One joint per mortise across kinds. **ONE exemption: the step piece may break out through the receiver's END and nowhere else.** **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
     **ROUND ENDS** (fu 898, schema 48): `ends: 'round'` (shop-made only) or any Domino; `roundEnded` the ONE predicate (never tilted), `stadiumRings` the ONE stadium home. Faults, pairs and overlaps JUDGE the rectangle; everything drawn or cut away reads the stadium (`mortisePrism` is the DRAWN prism); **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
@@ -499,7 +501,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 71. **A loose tenon is two ordinary blind MORTISES (inv 67) on two parts, mouths coinciding across a contact; nothing about it is stored
     but them. `looseTenons.ts` is its ONE home (`looseTenonJoints` THE recogniser, after `mortiseJoints`; `hasLooseCandidates` THE gate;
     the tenon DERIVED, `looseTenonOf`); `looseTenonPlan.ts` `looseTenonPlan` the ONE planner.** Loose-free is byte for byte as before (no key, never `[]` or `undefined`).
-    Never paired by proximity. Planner: refusals before `edit()`, per-joint skips named, ONE undo entry, output ASSERTED. A paired mortise is
+    Never paired by proximity; joinery never sends a paired contact (inv 41). Planner: refusals before `edit()`, per-joint skips named, ONE undo entry, output ASSERTED. A paired mortise is
     read-only on ANY part sharing its storage (`looseLockedMortises`). Plans and drawings read pairs ONLY from `looseTenonJoints`. Again/Remove never touch a stored rect tenon on the end.
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
@@ -515,7 +517,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17311 tests (3 todo) across 552 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17356 tests (3 todo) across 555 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -524,7 +526,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–969). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–972). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

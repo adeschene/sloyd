@@ -381,6 +381,7 @@ part, box-jointed ends unprotected). No refusing boundary is added; `babc4b36` s
 | A turned definition copy's mortises agree in any order (fu 958; fu 952 closed with it) | 12-06 | — (merge `af1e4e25` of `turned-copy-agree`; DEPLOYED 2026-12-06, `index-hxQXke9U.js`; the user's "merge and deploy"; no schema) |
 | Corner tiers for single-row joints and head-on pairs (fu 949, 950) | 12-06 | `7e92982b` (merge `e702b135`; `index-Dw-9Nkf0.js`; no schema, rollback to `af1e4e25` free) |
 | Again never keeps a joint through a borrowed or lone mortise (fu 968) | 12-07 | `7f874c76` (merge of `again-borrowed-mortise`; `index-DmWi5_i5.js`; no schema, rollback to `f8845666` free; the user's "merge and deploy") |
+| Joinery tolerates tenons and mortises (fu 905 round 1; fu 722) | 12-07 | — (branch `joinery-tolerates-mortises`, `683050ee..24b3b169` plus docs; BUILT, NOT merged, NOT deployed; no schema, rollback free) |
 | The single-row no-room words and Again's false kept tail (fu 960, 964 (a), copy review) | 12-07 | `f8845666` (merge of `copy-review-960`; `index-C0DfepgA.js`; no schema, rollback to `f81a405e` free; the user's "merge and deploy") |
 | Loose aprons in an assembly placed more than once (fu 931, copies) | 12-07 | `f81a405e` (merge of `apron-loose-copies`; `index-CS7P3xVr.js`; no schema, rollback to `53d5ab54` free; the user's "merge and deploy") |
 | The copies' skip words (fu 965, copy review) | 12-07 | `53d5ab54` (merge of `copy-skip-words`; `index-BFdbxlwc.js`; no schema, rollback to `e96c8701` free; the user's "merge and deploy") |

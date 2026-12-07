@@ -414,7 +414,7 @@ describe('mortises are judged as bores (apron tenons spec §6)', () => {
 
   it('a rect-jointed entering part: grow kinds ruled out pre-call, D2 — a mortise clear of the growing end rules them out too', () => {
     // Before fu 905 D2 a mortise on the entering rail ruled a grow kind out only when it touched the growing end (judged in
-    // the wood, never left behind by `resizeEnd`, which does not rebase mortises). Now `applyJoints` leaves a mortised part
+    // the wood, as `resizeEnd` keeps it since fu 721). Now `applyJoints` leaves a mortised part
     // alone at ANY end, so `featureAllowed` rules out every non-butt kind at its sites before any trial, naming the rail:
     // the clear mortise (0.5–1.0 up the rail from its min end) and the touching one alike.
     const onRail = (station: number) => (doc: FlatDocument) => ({ ...doc, boards: doc.boards.map((b) => (b.name === 'Rail'
