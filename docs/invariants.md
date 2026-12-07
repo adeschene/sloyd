@@ -665,16 +665,21 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `cornerJointed(b) || hasRectTenons(b) || hasMortises(b)` (`cornerJointed` itself is NOT widened, inv 56), so every existing site
     covers such a part with no new branch: a grow of it (mortise-tenon, dado, stopped dado) is skipped; a rabbet unit whose panel or a
     carried rider would move, or whose trimmed part is one, is refused; a half-lap that would move it is refused. `leftAlone` words it
-    by kind, the box-joint and dovetail sentences first, then `rectTenonText.ts` `rectJointedLeftAlone`: `<part> has a tenon or mortise,
-    so joinery leaves its size and place alone`. A faulted tenon or mortise counts; a Shape's count for every user (`flatDocument`
+    by kind, the box-joint and dovetail sentences first, then `rectTenonText.ts` `rectJointedLeftAlone`: `<part> has <what>,
+    so joinery leaves its size and place alone`, `<what>` by the part's STORED count (copy review fu 972; `rectTenonText.ts`'
+    `rectJointWords` the ONE home of these words): `a mortise` / `mortises` / `a tenon` / `tenons`, both kinds `tenons and mortises`.
+    `recipes.ts` `leftAloneReason` (exported) is THE left-alone sentence: the skip reason and the pre-call's note alike. A faulted tenon or mortise counts; a Shape's count for every user (`flatDocument`
     resolves them). A pocket cut INTO such a receiver stays allowed (D3 decides where). Why: a resize changes the part around the tenons and
     mortises laid out on it (`resizeEnd` keeps a mortise in the wood, fu 721, but its joint was planned on the old size) and changes a
     tenoned part's length; a move takes a tenon or mortise off its partner.
     **Pre-call (D2):** `featureAllowed` decides by trial, and a trial D2 skips rules nothing out, so a grow site on a left-alone part
     would be sent and skipped only after the call. So, BEFORE any trial, at a site whose ENTERING part has a rect tenon or a mortise,
     every kind in `GROWS_OR_MOVES_E` is ruled out (`featureZones.ts`, unexported, `satisfies Record<TrialKind, boolean>`: every
-    non-butt kind today, so a new kind does not compile until it is decided there): part = that part, word `mortises` when it has a
-    mortise, else `tenons` (a `FeatureWord`, verb `are`: `Rail's tenons are in the way …`). Its early-return gate reads
+    non-butt kind today, so a new kind does not compile until it is decided there): part = that part, the entry MARKED `leftAlone`
+    (`RuledOut`'s and `RuledOutLine`'s own form, never a `FeatureWord`; copy review fu 972), its line THE left-alone sentence:
+    `<enter> → <receive>: left as a butt — <part> has <what>, so joinery leaves its size and place alone.` (a box-jointed or dovetailed
+    one that also has a tenon or mortise reads its own sentence first, as after the call: fu 971 (a) closed). A pocket or trim
+    meeting a mortise is a COLLISION and keeps `<part>'s mortises are in the way …`. Its early-return gate reads
     `hasRectTenons` too. A box-jointed or dovetailed ENTERING part has no pre-call rule (it is still sent and skipped after the call);
     a carried rider or a trimmed third part stays a post-call refusal (fu 970). **(D3) Pockets:** `featureAllowed`'s mortise rule
     (`boreHit`: holes, then mortises, judged on the part as `flatDocument` gave it and shifted into the trial's frame, as curves and
@@ -683,7 +688,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     pocket meets the mortise first. **(D4) Already loose-tenoned:** a site whose two parts share a recognised LOOSE PAIR across that
     contact (`looseTenonJoints`, inv 71; the pair's `{a, b}` is the site's `{enter, receive}` in either order) is fixed as butt, never
     sent and never priced, and noted in its own words at the ruled-out line's place: `<enter> → <receive>: left as it is — already
-    joined with a loose tenon.` (`ruledOutText.ts` `alreadyLooseLine`). ONE helper, `alreadyJoined.ts` `narrowSites(flat, found)`:
+    loose-tenoned.` (`ruledOutText.ts` `alreadyLooseLine`; copy review fu 972). ONE helper, `alreadyJoined.ts` `narrowSites(flat, found)`:
     `featureAllowed`, then ONE recogniser call only when some part `hasMortises` (otherwise the same `sites` array, nothing called);
     used by `runJoinery`, `joineryShape` (the estimate, `joineryEstimateUsd(…, sites?, loose?)`) and the dialog (`App.tsx`). `run.ts`
     `sent` keeps out of the call and the price a loose site the finder itself offered only butt (a receiver under 1/4" deep), which
@@ -700,8 +705,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **Joined Refine's (c) note (fu 905 final review):** a tenoned or mortised part is `keptWhole` (inv 56), so a joined Refine whose
     re-join would change it comes back UNJOINED (inv 61 (c)); `run.ts` `joinChangedText` words it by the part's own kind (box joints,
     dovetails, heads, then tenons or mortises) or, for a plain part of a kept assembly, the assembly's first kind in the same order:
-    `leanKeep.ts` `tenonJoinChanged`, `Joinery would have changed <part>, which Refine keeps as it is for its tenons or mortises, so the
-    design comes back unjoined.` (before the fix the box-joint sentence, false for it; pinned, `rectTenonsRefine.test.ts`).
+    `leanKeep.ts` `tenonJoinChanged`, `Joinery would have changed <part>, which Refine keeps as it is for its <kinds>, so the
+    design comes back unjoined.`, `<kinds>` (copy review fu 972) the part's own by count, no article (`mortise` / `mortises` / `tenon` /
+    `tenons` / `tenons and mortises`, `rectJointedNoun`), or a plain part's kept assembly's, plural (`tenons` / `mortises` /
+    `tenons and mortises`, `rectJointKindsNoun`) (before the fix the box-joint sentence, false for it; pinned, `rectTenonsRefine.test.ts`).
     **A part with a MITER SLOT is refused, never joined (splined miters spec §9, C8, inv 68), by the decider's THIRD step**
     (after `tenonRefusal`): `splineRefusal(entry, flat)` — the first part in flat order carrying `miterSlots` (a faulted
     one counts; a Shape's slots count for every user), one sentence per caller (`SPLINE_TEXT`: `Add joinery can't join a part with a

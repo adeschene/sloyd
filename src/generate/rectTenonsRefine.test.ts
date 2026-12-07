@@ -9,7 +9,6 @@ import type { GeneratedDesign } from '../document/generated';
 import type { LlmClient, LlmRequest, LlmResult } from '../llm/types';
 import { findSites } from './joints/sites';
 import { GATE_REFUSAL } from './joints/unjoin';
-import { tenonJoinChanged } from '../document/leanKeep';
 
 /**
  * Apron tenons spec §6 (the user's ruling): Refine keeps every part with a rectangular tenon or a mortise exactly, and its
@@ -145,7 +144,7 @@ describe('Refine keeps a tenoned apron and its mortised legs exactly, and their 
   });
 });
 
-describe('a joined Refine whose re-join would change a kept tenoned or mortised part names tenons or mortises (fu 905 final review)', () => {
+describe('a joined Refine whose re-join would change a kept tenoned or mortised part names its kinds (fu 905 final review; fu 972)', () => {
   // Before the fix `joinChangedText` fell back to the box-joint sentence for a kept part with no finger sets, dovetails or
   // heads, so this read `… for its box joints …` of a part that has none. Measured by the final review's probe.
   const lower = (t: number, z: number) => createBoard({ id: 'lo', name: 'Lower', posture: 'on-edge', rotation: 0, length: 10.5, width: t < 0.7 ? 2.5 : 3, thickness: t, position: [-5.25, 3, z - t / 2] });
@@ -173,8 +172,14 @@ describe('a joined Refine whose re-join would change a kept tenoned or mortised 
   it('at the ROOT: a mortised post', async () => {
     const mk = (t: number) => migrateDocument({ ...createDocument('Frame'), boards: [seat(), post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail(), lower(t, 0)] });
     const out = await joinThenThin(mk);
-    expect(out.joints?.notJoined).toBe(tenonJoinChanged('Post A'));
-    expect(out.joints?.notJoined).toBe('Joinery would have changed Post A, which Refine keeps as it is for its tenons or mortises, so the design comes back unjoined.');
+    expect(out.joints?.notJoined).toBe('Joinery would have changed Post A, which Refine keeps as it is for its mortise, so the design comes back unjoined.');
+  });
+
+  it('at the ROOT: a post with two mortises names them plural, by its own count (copy review fu 972)', async () => {
+    const two = (id: string, name: string, x: number, m: Mortise) => ({ ...post(id, name, x, m), mortises: [m, { ...m, id: `${m.id}2`, station: 20 }] });
+    const mk = (t: number) => migrateDocument({ ...createDocument('Frame'), boards: [seat(), two('pa', 'Post A', -6, mA), two('pb', 'Post B', 6, mB), rail(), lower(t, 0)] });
+    const out = await joinThenThin(mk);
+    expect(out.joints?.notJoined).toBe('Joinery would have changed Post A, which Refine keeps as it is for its mortises, so the design comes back unjoined.');
   });
 
   it('in a kept assembly: a plain part of the tenoned base, named by its assembly\'s kind', async () => {
@@ -183,6 +188,16 @@ describe('a joined Refine whose re-join would change a kept tenoned or mortised 
       definitions: [{ id: 'dd', boards: [post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail(), plain('pc', 'Post C', -6), plain('pd', 'Post D', 6)], instances: [], hardware: [] }],
       instances: [{ id: 'i1', name: 'Base', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
     const out = await joinThenThin(mk);
-    expect(out.joints?.notJoined).toBe(tenonJoinChanged('Base › Post C'));
+    expect(out.joints?.notJoined).toBe('Joinery would have changed Base › Post C, which Refine keeps as it is for its tenons and mortises, so the design comes back unjoined.');
+  });
+
+  it('in a kept assembly of mortised posts only: its kind, plural (`mortises`), never the part\'s own count', async () => {
+    const plain = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, 4.25] });
+    const bare = (): Board => { const { rectTenons: _t, ...r } = rail(); return r as Board; };
+    const mk = (t: number) => migrateDocument({ ...createDocument('Stool'), boards: [seat(), lower(t, 5)],
+      definitions: [{ id: 'dd', boards: [post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), bare(), plain('pc', 'Post C', -6), plain('pd', 'Post D', 6)], instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Base', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
+    const out = await joinThenThin(mk);
+    expect(out.joints?.notJoined).toBe('Joinery would have changed Base › Post C, which Refine keeps as it is for its mortises, so the design comes back unjoined.');
   });
 });

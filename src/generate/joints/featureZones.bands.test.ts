@@ -52,7 +52,7 @@ const lineFor = (doc: FlatDocument, sites: readonly Site[], ruledOut: readonly R
   const mine = ruledOut.filter((r) => r.site === id);
   return ruledOutLine({
     enter: doc.boards[s.enter]!.name, receive: doc.boards[s.receive]!.name, kinds: mine.map((r) => r.kind),
-    butt: s.allowed.length === 1 && s.allowed[0] === 'butt', part: doc.boards[mine[0]!.part]!.name, feature: mine[0]!.feature,
+    butt: s.allowed.length === 1 && s.allowed[0] === 'butt', part: doc.boards[mine[0]!.part]!.name, feature: mine[0]!.feature!,
   });
 };
 /** A one-hole row (featureZones.test.ts' helper): drilled along WORLD axis `k` from its `fromSide` face at world `at`. */

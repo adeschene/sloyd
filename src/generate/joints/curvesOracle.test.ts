@@ -691,7 +691,7 @@ describe('the oracle: no joint takes wood from a curve or profile (joinery featu
     expect(seen.meetsOnly, 'a growing end a feature meets outside the tenon section (fu 415)').toBeGreaterThan(0);
     const words = new Set(results.flatMap((r) => r.ruledOut.map((o) => o.feature)));
     expect(words.has('curve')).toBe(true);
-    expect([...words].some((w) => w.endsWith('profile'))).toBe(true);
+    expect([...words].some((w) => w !== undefined && w.endsWith('profile'))).toBe(true);
     // A tenon grown through a run-through roundover at a part's local MIN end: the end P5's shift moves (dropping the
     // exception, or judging in the current frame, rules every one of these out).
     expect(exemptions.filter((e) => e.tenon && e.end === 'min').length).toBeGreaterThan(0);

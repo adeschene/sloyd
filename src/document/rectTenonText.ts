@@ -351,6 +351,28 @@ export const rectTenonKept = (words: readonly string[]) =>
 export const mortiseKept = (faults: readonly MortiseFault[], ctx?: { board: Board; mortise: Mortise }) =>
   `${mortiseFaultText(faults[0]!, ctx?.board, ctx?.mortise)}${more(faults.length)} Kept as stored until it is fixed.`;
 
-/** Why joinery leaves a part with a rect tenon or a mortise alone (fu 905 D2): never grown, trimmed or moved, as a box-jointed
- *  or dovetailed part (`recipes.ts` `leftAlone`, after their own sentences). */
-export const rectJointedLeftAlone = (part: string) => `${part} has a tenon or mortise, so joinery leaves its size and place alone`;
+/**
+ * What a part with rect tenons or mortises HAS, in words (copy review fu 972): THE one home of these words, read by joinery's
+ * left-alone sentence (`rectJointedLeftAlone`) and the joined Refine's unjoined note (`leanKeep.ts` `tenonJoinChanged`, through
+ * `rectJointedNoun` and `rectJointKindsNoun`). By count: one kind alone is `a tenon` / `tenons` / `a mortise` / `mortises` (no
+ * article when `article` is false), both kinds `tenons and mortises`. A part with neither never reaches a caller.
+ */
+function rectJointWords(tenons: number, mortises: number, article: boolean): string {
+  if (tenons === 0 && mortises === 0) throw new Error('rectJointWords: a part with no rect tenon and no mortise');
+  const kind = (n: number, noun: string) => (n === 1 ? (article ? `a ${noun}` : noun) : `${noun}s`);
+  return tenons > 0 && mortises > 0 ? 'tenons and mortises' : tenons > 0 ? kind(tenons, 'tenon') : kind(mortises, 'mortise');
+}
+/** The STORED count of each kind (faulted ones count, as `hasRectTenons` and `hasMortises` read them). */
+const rectJointWordsOf = (b: Pick<Board, 'rectTenons' | 'mortises'>, article: boolean) =>
+  rectJointWords(rectTenonsOf(b).length, mortisesOf(b).length, article);
+
+/** Why joinery leaves a part with a rect tenon or a mortise alone (fu 905 D2; copy review fu 972): never grown, trimmed or
+ *  moved, as a box-jointed or dovetailed part (`recipes.ts` `leftAloneReason`, after their own sentences). `b` is the part as
+ *  `flatDocument` resolved it. The skip reason and, at the ruled-out line's place, the pre-call's note. */
+export const rectJointedLeftAlone = (part: string, b: Pick<Board, 'rectTenons' | 'mortises'>) =>
+  `${part} has ${rectJointWordsOf(b, true)}, so joinery leaves its size and place alone`;
+/** The kinds a kept part is kept for, as the joined Refine's unjoined note names them (fu 972): `tenon`, `mortises`, … */
+export const rectJointedNoun = (b: Pick<Board, 'rectTenons' | 'mortises'>) => rectJointWordsOf(b, false);
+/** A kept ASSEMBLY's kinds (its definition holds tenons, mortises or both), always plural (fu 972). */
+export const rectJointKindsNoun = (tenons: boolean, mortises: boolean) =>
+  rectJointWords(tenons ? 2 : 0, mortises ? 2 : 0, false);

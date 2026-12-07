@@ -6,9 +6,9 @@
 import type { ProfileKind } from './types';
 
 /** The feature that rules a kind out, as the line names it (joinery features P8): `<kind> profile` for an edge profile,
- *  `edge band` for a band (chunk 3), `mortises` for a mortise (apron tenons spec §6), `tenons` for a part with rect tenons
- *  and no mortise that joinery leaves alone (fu 905 D2, pre-call). */
-export type FeatureWord = 'holes' | 'mortises' | 'tenons' | 'curve' | 'edge band' | 'roundover profile' | 'cove profile' | 'Roman ogee profile' | 'bead profile' | 'thumbnail profile' | 'chamfer profile';
+ *  `edge band` for a band (chunk 3), `mortises` for a mortise a pocket or a trim meets (apron tenons spec §6). A part joinery
+ *  leaves ALONE is not a feature in the way: its line is `RuledOutLine`'s `leftAlone` form (copy review fu 972). */
+export type FeatureWord = 'holes' | 'mortises' | 'curve' | 'edge band' | 'roundover profile' | 'cove profile' | 'Roman ogee profile' | 'bead profile' | 'thumbnail profile' | 'chamfer profile';
 /** An edge profile's word (`profileWord`'s values). */
 export type ProfileWord = Extract<FeatureWord, `${string} profile`>;
 const PROFILE_WORDS: Record<ProfileKind, ProfileWord> = {
@@ -16,15 +16,16 @@ const PROFILE_WORDS: Record<ProfileKind, ProfileWord> = {
 };
 export function profileWord(kind: ProfileKind): ProfileWord { return PROFILE_WORDS[kind]; }
 
-export interface RuledOutLine {
+interface LineHead {
   enter: string;
   receive: string;
   kinds: readonly string[];
   /** True when the site is left butt: `kinds` is then ignored. */
   butt: boolean;
-  part: string;
-  feature: FeatureWord;
 }
+/** A feature of `part` in the way, or (fu 905 D2's pre-call; copy review fu 972) the ENTERING part left alone, `leftAlone`
+ *  its left-alone sentence (`recipes.ts` `leftAloneReason`, `<part> has <what>, so joinery leaves its size and place alone`). */
+export type RuledOutLine = LineHead & ({ part: string; feature: FeatureWord } | { leftAlone: string });
 
 const WORDS: Record<string, string> = { 'mortise-tenon': 'mortise and tenon', 'stopped-dado': 'stopped dado' };
 const word = (k: string) => WORDS[k] ?? k;
@@ -34,17 +35,19 @@ function joined(words: string[]): string {
   return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
-/** The verb agrees with the feature word: `are` after `holes`, `mortises` and `tenons`, `is` otherwise (P8). */
+/** The verb agrees with the feature word: `are` after `holes` and `mortises`, `is` otherwise (P8). A left-alone line names
+ *  the part's own sentence in the feature's place (the pre-call rules out every kind, so it is always the butt form today). */
 export function ruledOutLine(l: RuledOutLine): string {
   const head = `${l.enter} → ${l.receive}: `;
-  const verb = l.feature === 'holes' || l.feature === 'mortises' || l.feature === 'tenons' ? 'are' : 'is';
+  if ('leftAlone' in l) return l.butt ? `${head}left as a butt — ${l.leftAlone}.` : `${head}${joined(l.kinds.map(word))} ruled out — ${l.leftAlone}.`;
+  const verb = l.feature === 'holes' || l.feature === 'mortises' ? 'are' : 'is';
   return l.butt
     ? `${head}left as a butt — ${l.part}'s ${l.feature} ${verb} in the way of every joint.`
     : `${head}${joined(l.kinds.map(word))} ruled out — ${l.part}'s ${l.feature} ${verb} in the way.`;
 }
 
-/** The summary line for a site already joined with a loose tenon (fu 905 D4): fixed as butt, never sent, and named here in
- *  place of its ruled-out line. */
+/** The summary line for a site already joined with a loose tenon (fu 905 D4; copy review fu 972): fixed as butt, never
+ *  sent, and named here in place of its ruled-out line. */
 export function alreadyLooseLine(enter: string, receive: string): string {
-  return `${enter} → ${receive}: left as it is — already joined with a loose tenon.`;
+  return `${enter} → ${receive}: left as it is — already loose-tenoned.`;
 }

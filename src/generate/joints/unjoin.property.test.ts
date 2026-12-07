@@ -268,7 +268,7 @@ describe('an echoed Refine of a joined design comes back as it was (code review 
 // fu 905 round 1 (spec Testing, D5; Task 4 step 4): a mortised RECEIVER. The table with a Mortise added after
 // `designToDocument` to Leg FL, which the front and left aprons enter. The file's own property — any Add joinery output over a
 // valid choice set reads back through `plainForRefine` — and the mortise byte-identical in the joined output and in the plain.
-// Leg FL also ENTERS the Top, so D2's pre-call rules out its own grow kinds there (word `mortises`), measured below.
+// Leg FL also ENTERS the Top, so D2's pre-call rules out its own grow kinds there (marked left alone, fu 972), measured below.
 describe('a mortised receiver still reads back (fu 905)', () => {
   type M = Mortise;
   const base: Omit<M, 'face' | 'from' | 'station' | 'inset'> = { id: 'm1', along: 'length', alongFrom: 'min', acrossFrom: 'min', long: 1, short: 0.25, depth: 0.5 };
@@ -297,7 +297,11 @@ describe('a mortised receiver still reads back (fu 905)', () => {
       const { sites, ruledOut } = featureAllowed(flat, all);
       const label = (id: number) => { const s = all.find((x) => x.id === id)!; return `${flat.boards[s.enter]!.name}->${flat.boards[s.receive]!.name}`; };
       expect(ruledOut.map((r) => `${label(r.site)} ${r.kind}`).sort()).toEqual(ruled);
-      for (const r of ruledOut) expect(r.feature).toBe('mortises');
+      // Leg FL's own sites are the pre-call's (left alone, fu 972); the apron's pocket meeting the mortise is a collision.
+      for (const r of ruledOut) {
+        if (label(r.site).startsWith('Leg FL->')) expect([r.leftAlone, r.feature]).toEqual([true, undefined]);
+        else expect([r.leftAlone, r.feature]).toEqual([undefined, 'mortises']);
+      }
       const old = new Set(checkDesign(flat, { width: null, depth: null, height: null, maxParts: flat.boards.length }).map(problemKey));
       expect([...old]).toEqual([]);
       const sets: JointChoice[][] = [sites.map((s) => defaultChoice(s, flat, sites))];

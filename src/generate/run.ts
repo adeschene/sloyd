@@ -15,7 +15,7 @@ import type { Violation } from '../document/designCheck';
 import { LlmError, ZERO_USAGE, addUsage, isSettingsError, spentAny } from '../llm/types';
 import type { LlmClient, LlmMessage, LlmResult, LlmUsage } from '../llm/types';
 import { JOINERY_PROMPT, JOINT_SCHEMA, defaultChoice, jointsRepairMessage, jointsUnusableMessage, parseChoices, siteMessage, validChoice } from './joints/choose';
-import { applyJoints } from './joints/recipes';
+import { applyJoints, leftAloneReason } from './joints/recipes';
 import type { JoinResult, JointChoice } from './joints/recipes';
 import { findSites, jointKey } from './joints/sites';
 import { FEATURE_CHECK_FAILED } from './joints/featureZones';
@@ -39,6 +39,7 @@ import { hasDovetails } from '../document/dovetailModel';
 import { dovetailJoinChanged } from '../document/dovetailText';
 import { fingerSets } from '../document/boxJoints';
 import { hasRectTenons } from '../document/rectTenons';
+import { rectJointKindsNoun, rectJointedNoun } from '../document/rectTenonText';
 import { hasMortises } from '../document/mortises';
 import { boxJointJoinChanged } from '../document/boxJointText';
 import { changedBoxJointed } from './joints/fingerClaim';
@@ -289,8 +290,10 @@ function joinChangedText(doc: SloydDocument, kept: KeptParts, name: string): str
     : hasRectTenons(b) || hasMortises(b) ? 'tenons' : null;
   const kind = own ?? (asm === null || kindHasBoxJoints(asm) ? 'box' : kindHasDovetails(asm) ? 'dovetails' : kindHasHeads(asm) ? 'heads'
     : kindHasTenons(asm) || kindHasMortises(asm) ? 'tenons' : 'box');
+  // The tenon sentence names the kinds kept for (copy review fu 972): the part's own, by count, else its assembly's, plural.
   return kind === 'dovetails' ? dovetailJoinChanged(name) : kind === 'heads' ? headJoinChanged(name)
-    : kind === 'tenons' ? tenonJoinChanged(name) : boxJointJoinChanged(name);
+    : kind === 'tenons' ? tenonJoinChanged(name, own === 'tenons' ? rectJointedNoun(b!) : rectJointKindsNoun(kindHasTenons(asm!), kindHasMortises(asm!)))
+      : boxJointJoinChanged(name);
 }
 
 /**
@@ -574,7 +577,8 @@ const leftButt = (s: Site, raw: readonly Site[]) => buttOnly(s) && !buttOnly(raw
  *  (a receiver under 1/4" deep) is not `leftButt`, yet may carry a sound loose pair. */
 const sent = (s: Site, raw: readonly Site[], loose: readonly number[]) => !leftButt(s, raw) && !loose.includes(s.id);
 
-/** One summary line per site that lost kinds (spec §3.5), naming the part of its first ruled-out kind (P3); a site already
+/** One summary line per site that lost kinds (spec §3.5), naming the part of its first ruled-out kind (P3): a feature in the
+ *  way, or the pre-call's left-alone part by THE left-alone sentence (`leftAloneReason`, copy review fu 972); a site already
  *  joined with a loose tenon gets its own line at the same place (fu 905 D4). */
 function ruledOutLines(flat: FlatDocument, sites: readonly Site[], ruledOut: readonly RuledOut[], loose: readonly number[]): string[] {
   const lines: string[] = [];
@@ -582,9 +586,11 @@ function ruledOutLines(flat: FlatDocument, sites: readonly Site[], ruledOut: rea
     if (loose.includes(s.id)) { lines.push(alreadyLooseLine(flat.boards[s.enter]!.name, flat.boards[s.receive]!.name)); continue; }
     const mine = ruledOut.filter((r) => r.site === s.id);
     if (mine.length === 0) continue;
+    const first = mine[0]!;
+    const part = flat.boards[first.part]!;
     lines.push(ruledOutLine({
-      enter: flat.boards[s.enter]!.name, receive: flat.boards[s.receive]!.name,
-      kinds: mine.map((r) => r.kind), butt: buttOnly(s), part: flat.boards[mine[0]!.part]!.name, feature: mine[0]!.feature,
+      enter: flat.boards[s.enter]!.name, receive: flat.boards[s.receive]!.name, kinds: mine.map((r) => r.kind), butt: buttOnly(s),
+      ...('leftAlone' in first ? { leftAlone: leftAloneReason(part) } : { part: part.name, feature: first.feature }),
     }));
   }
   return lines;

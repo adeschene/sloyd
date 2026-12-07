@@ -900,7 +900,9 @@ src/
 │   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), throughRelationText (the relation words: Properties tenon line and Plans key only), the fault copy (the `'haunch'` sentence), the haunch / step words in `rectTenonLine` (top / bottom edge from the world frame), `mortiseText`, `mortiseFitText` (ONE `stepWords`: the slot clause, top / bottom end from `stepDirection`; `mortiseFaultText`'s step-alone `size` sentence; `mortiseFitHaunchAcross`), `MORTISE_FIT_STEP_CHANGED`, the Haunch select's `HAUNCH_NONE` / `haunchOption`; `verticalWordsOf` (a cut-list row says top / bottom only when every member gives the same words, fu 756);
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40). A Domino mortise whose section matches its size is named by it (`Mortise for a Domino 5 × 30 in …`; fu 915 C), a disagreeing mark prints the numbers.
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
-│   │                     `rectJointedLeftAlone(part)` (fu 905 D2: joinery's left-alone sentence for a tenoned or mortised part, recipes' `leftAlone`).
+│   │                     `rectJointedLeftAlone(part, b)` (fu 905 D2: joinery's left-alone sentence for a tenoned or mortised part, recipes' `leftAloneReason`), `rectJointedNoun(b)`
+│   │                     and `rectJointKindsNoun(tenons, mortises)` (the joined Refine's unjoined note, run.ts `joinChangedText`): all three over the private
+│   │                     `rectJointWords`, THE one home of `a mortise` / `mortises` / `a tenon` / `tenons` / `tenons and mortises` (copy review fu 972).
 │   ├── holeDrawing.ts    miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
 │   │                     headedLines/squareLines tag a head's inner ring (each piece's mouth past the head) with `into`, and keep it under visibleOnly when seen into the head (R9)
 │   │                     BISCUIT slots (biscuits spec §5): after the mouth, the two DRAWN arcs (`miterSlotLines`' walls) through `arcOutline` (a chain whose plane is edge-on to the view is ONE
@@ -1426,10 +1428,10 @@ src/
 │                     joineryRefusal's step after keyRefusal, also in Repair's chain and a joined Refine (FACE_SLOT_REFUSAL's words, inv 41); sites.ts
 │                     imports THIN_PANEL from document/geometry.ts and re-exports it, so unjoin.ts is untouched) (tapers.ts: splineRefusal (joineryRefusal's third step) and keyRefusal (KEY_REFUSAL, inv 69: its fourth step);
 │                     rect tenons and mortises, fu 905 round 1, inv 41, 67, 71: no refusal (rectJointRefusal / RECT_JOINT_TEXT deleted) — recipes.ts'
-│                     LOCAL `jointed` = cornerJointed || hasRectTenons || hasMortises leaves such a part's size and place alone (`leftAlone`'s third
+│                     LOCAL `jointed` = cornerJointed || hasRectTenons || hasMortises leaves such a part's size and place alone (`leftAloneReason`'s third
 │                     sentence, rectTenonText.ts `rectJointedLeftAlone`; cornerJointed unchanged); featureZones.ts rules out BEFORE any trial every
-│                     `GROWS_OR_MOVES_E` kind (a `satisfies Record<TrialKind, boolean>` table) at a site whose ENTERING part has one (word
-│                     `mortises`, else `tenons`), and its boreHit mortise rule (pockets and trim slabs meeting a mortise) is now reached;
+│                     `GROWS_OR_MOVES_E` kind (a `satisfies Record<TrialKind, boolean>` table) at a site whose ENTERING part has one (the `RuledOut`
+│                     entry marked `leftAlone`, its line run.ts' `leftAloneReason`, fu 972), and its boreHit mortise rule (pockets and trim slabs meeting a mortise) is now reached;
 │                     alreadyJoined.ts `narrowSites(flat, found)`: featureAllowed, then ONE looseTenonJoints call (only when some part hasMortises)
 │                     fixing a site already joined by a recognised loose pair across that contact as butt (`loose`, its note
 │                     ruledOutText.ts `alreadyLooseLine`), THE narrowing of runJoinery, joineryShape and App's dialog; run.ts `sent` (not
