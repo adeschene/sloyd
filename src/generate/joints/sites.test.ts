@@ -24,7 +24,7 @@ describe('findSites', () => {
     expect(named(doc)(s.receive)).toBe('Leg');
     expect(s.axis).toBe(0);
     expect(s.side).toBe(-1);
-    expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'butt']);
+    expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'loose-tenon', 'butt']);
     expect(s.stopEnds).toEqual([]);
     expect(siteLabel(s, doc)).toBe('Rail → Leg: end into face');
     expect(rangesOf(s, doc).tenonLength).toEqual([0.5, 1.5]);
@@ -38,7 +38,7 @@ describe('findSites', () => {
     const [s] = findSites(doc);
     expect(s.kind).toBe('end-into-face');
     expect(named(doc)(s.enter)).toBe('Shelf');
-    expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'butt']);
+    expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt']);
     expect(s.stopEnds.map(stopLabel)).toEqual(['-Z', '+Z']);
     expect(rangesOf(s, doc).dadoDepth).toEqual([0.125, 0.375]);
     expect(rangesOf(s, doc).inset(s.stopEnds[0])).toEqual([0.25, 5.625]);

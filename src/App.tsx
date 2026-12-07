@@ -25,6 +25,7 @@ import { useJoinery } from './useJoinery';
 import { JoineryDialog } from './panels/JoineryDialog';
 import { joineryEstimateUsd, refineEstimateUsd } from './generate/run';
 import { refineDialogInfo } from './generate/refine';
+import type { RefineSettings } from './generate/refine';
 import { useRefine } from './useRefine';
 import { useRepair } from './useRepair';
 import { repairDocument } from './generate/joints/repair';
@@ -115,16 +116,16 @@ export default function App() {
     // The refusal is decided FIRST, from the un-narrowed sites, in runJoinery's own order: a refused project never pays
     // for (or risks) the trials.
     const refusal = decideJoineryRefusal('joinery', doc, flat, found);
-    if (refusal) return { flat, found, sites: found, loose: [], refusal };
+    if (refusal) return { flat, found, sites: found, loose: [], usesLoose: false, refusal };
     try {
       // THE narrowing runJoinery uses (fu 905 D4): a contact already joined with a loose tenon is fixed as butt and not priced.
-      const { sites, loose } = narrowSites(flat, found);
-      return { flat, found, sites, loose, refusal: null };
+      const { sites, loose, usesLoose } = narrowSites(doc, flat, found);
+      return { flat, found, sites, loose, usesLoose, refusal: null };
     } catch (e) {
       // A latent recipe throw must not blank the app (fu 244). The dialog is REFUSED: it must never run with
       // un-narrowed sites, which would cut into a feature.
       console.error('Sloyd: checking features against joints threw', e);
-      return { flat, found, sites: found, loose: [], refusal: FEATURE_CHECK_FAILED };
+      return { flat, found, sites: found, loose: [], usesLoose: false, refusal: FEATURE_CHECK_FAILED };
     }
   }, [dialog, doc]);
   const joinerySites = useMemo(() => (joineryFlat ? joineryFlat.sites.map((s) => siteLabel(s, joineryFlat.flat)) : []), [joineryFlat]);
@@ -145,7 +146,7 @@ export default function App() {
   // Over the NARROWED sites, so only the sites still sent to Claude are counted; null when every one is left butt.
   const joineryEstimate = useMemo(
     () => (llmReady && joineryFlat && !joineryRefusal
-      ? joineryEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, joineryFlat.sites, joineryFlat.loose) : null),
+      ? joineryEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, joineryFlat.sites, joineryFlat.loose, joineryFlat.usesLoose) : null),
     [llmReady, joineryFlat, joineryRefusal, doc],
   );
   // The browser-level lumber and price settings (lumber yield and cost spec §2): read once, replaced on a
@@ -206,6 +207,11 @@ export default function App() {
     // ONE plainForRefine (one joint-gate run) per document; its base goes back to the estimate.
     () => (dialog === 'refine' ? refineDialogInfo(doc) : null),
     [dialog, doc],
+  );
+  // Stable across renders that change none of its inputs, so the dialog's memo holds (fix wave).
+  const refineEstimate = useCallback(
+    (s: RefineSettings) => (llmReady && refineInfo ? refineEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, s, refineInfo.base) : null),
+    [llmReady, doc, refineInfo],
   );
   const repairNotice = (check: RepairCheck, context: 'refine' | 'joinery') => check && (
     <RepairNotice check={check} context={context} libraryAvailable={libraryAvailable} run={repair.run}
@@ -1283,7 +1289,7 @@ export default function App() {
           joined={refineInfo.joined}
           initialDetail={refineInfo.detail}
           model={llmReady?.model ?? null}
-          estimate={(s) => (llmReady ? refineEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, s, refineInfo.base) : null)}
+          estimate={refineEstimate}
           run={refine.run}
           live={refine.live}
           onRun={(s) => {

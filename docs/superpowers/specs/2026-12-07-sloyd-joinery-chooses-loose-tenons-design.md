@@ -157,3 +157,55 @@ hand-made ones).
 Exact thresholds (read off the planner), file placement of the trial (`alreadyJoined.ts` beside `narrowSites` is the
 natural home), the `only` matching (D4's ambiguity rule), the exports allow-list, and the test fixtures (round 1's frame
 and table fixtures are the starting point).
+
+## Amended (implementation) — 2026-12-07
+
+Claude's calls during the build (branch `joinery-chooses-loose-tenons`, `d9d27b2c..2d4b6843`), each recorded with its reason and
+cost in the SDD ledger; where this block and the text above disagree, this block governs.
+
+- **A1 (D1) No static threshold in `allowedFor`; the trial is the gate.** `allowedFor` offers `loose-tenon` at every
+  `end-into-face` site; the pre-call trial alone decides. The planner's skips ARE its minimums (`looseTooThin`, `looseTooShallow`,
+  too short), so a copied threshold could only disagree with them. Cost: one planner call (more on a refusal) per narrowing; `narrowSites` measured 10–25 ms in all on 12–20-site tables.
+- **A2 (D1) The copy exclusion also covers both parts in ONE definition.** The trial withholds the kind when either part is a
+  definition copy by `outsideDefinition`'s own per-part test, now exported as `splines.ts` `definitionCopy` (one predicate), so a
+  frame wholly inside a definition placed twice is not offered it either; a definition placed once is no copy and is trialled.
+- **A3 (D1) The trial plans links as they stand.** A link-only refusal (`looseLinkedDisagree`, `looseLinkSplit`) withholds the kind,
+  though the build's unlink might have made it (conservative: not offered is never silently skipped). None reproduced; record-only
+  (fu 974). A plan that does not account for every trialled site is read as a whole-action refusal (the guard).
+- **A4 (D4 Q3) A loose skip ALONE earns no retry.** The shared `runRepairLoop` stops at 0 violations and is unchanged; the skip
+  stays a note, and its `Site N: …` feedback line is sent only when a retry happens anyway (another violation). The trial
+  pre-filters, so a build skip is rare. Cost: a rare skipped site stays butt where a retry might have picked mortise and tenon
+  (the user can re-run).
+- **A5 (D4, linked parts) A linked leg's union mortise on a CHOSEN part away from any contact is accepted** (the Loose tenon panel's
+  fu 938 union behaviour; four linked legs all loose stay one Shape). Only a mortise written AT an unchosen contact (its mouth on
+  that contact's face rectangle) or to a part no chosen site names forces the unlink. Cost: a spare mortise on a leg face no apron
+  meets, on asymmetric linked tables only.
+- **A6 (D4) `LoosePlan.extra` triggers the unlink instead of a note.** `extra` is a mortise at an unchosen contact, which A5's rule
+  forbids; after the unlink the chosen parts are plain and `extra` cannot occur.
+- **A7 (D4) A skipped loose site appears in `applied` as `butt`** ("the site counts as butt"), beside `loose-tenon` entries for the
+  joined ones, in site order after the box entries. The dialog's summary words are `loose tenon` / `loose tenons` (D4's example
+  `2 loose tenon` reads `2 loose tenons` as built).
+- **A8 (D4) `unlinkParts` lives in `treeEdit.ts`, not `shapes.ts`** (`tree.ts` imports `shapes.ts`; the function needs `partAt`,
+  `resolvedPartAt` and `updateContainer`). The store's Unlink now calls it: one home.
+- **A9 (D4) An uncured linked stray is a per-site skip; a throw only when the planner provably broke `only`.** A stray still there
+  after both unlink levels (the evidence's Shape users, then every chosen one) is the refusal `a linked part would get a mortise
+  where no loose tenon was chosen`: per site, a skip note; together, the per-site fallback. It throws only when no written part is
+  a Shape user. Clause (b) is a MOUTH test (fix round 1: a floor merely near an unchosen contact's face is no stray).
+- **A10 (D4 ambiguity)** A chosen site whose two parts no longer meet at exactly one contact on the post-box tree is skipped with
+  `they do not meet at one face` (unreachable today: the trial required one contact, and the box joints add none; copy review fu 973).
+- **A11 (D2) `TrialKind = Exclude<JointKind, 'butt' | 'loose-tenon'>` (`featureZones.ts`): `loose-tenon` is never box-judged.**
+  No box trial or feature rule in `featureZones.ts` judges the loose kind; the loose tenon planner's own faults and stops decide,
+  through D1's pre-call trial (`alreadyJoined.ts`). This is D2's intent written into the type, so a box rule can never withhold or
+  admit a loose tenon, and `GROWS_OR_MOVES_E` (a table over every `TrialKind`) need not decide it.
+- **A12 (D1, D4) The whole-action fallbacks are tested with a MOCKED planner string.** The trial's alone-then-together and the build's
+  per-site fallback are proved only against a mocked `looseTenonPlan` refusal (`Rail 2 is not joinable today.`); no real whole-action
+  refusal was reproduced at a trial or build (four linked layouts probed; fu 974 (c)). The build's accounting fail safe (fix wave: a
+  plan that neither joins nor skips a chosen contact is the refusal `the loose tenon plan did not account for this joint`, so the
+  per-site fallback and its skip notes take over, never a throw in the ASSERT) is likewise proved on a mocked plan.
+- **A13 (D4, linked parts) An unlink is said once.** A build that unlinked any chosen Shape user (an unlink that LANDED in the
+  returned document) adds ONE note: `<names> unlinked: joinery gave them loose tenons their linked parts do not have.`, `<names>` the
+  unlinked chosen parts' flat display names in flat order, joined `A`, `A and B`, `A, B and C` (`looseTenonText.ts` `looseUnlinked`).
+  It goes in `notes` (the dialog), never in `skipped` (the model's repair turn). A partner in no chosen site whose Shape dissolved
+  under it got no loose tenon and is not named. Copy review fu 973.
+
+Owed to the user: the copy review fu 973 and the browser check (`docs/browser-verification-joinery-chooses-loose-tenons.md`).

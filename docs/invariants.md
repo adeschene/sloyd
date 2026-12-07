@@ -688,9 +688,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     pocket meets the mortise first. **(D4) Already loose-tenoned:** a site whose two parts share a recognised LOOSE PAIR across that
     contact (`looseTenonJoints`, inv 71; the pair's `{a, b}` is the site's `{enter, receive}` in either order) is fixed as butt, never
     sent and never priced, and noted in its own words at the ruled-out line's place: `<enter> → <receive>: left as it is — already
-    loose-tenoned.` (`ruledOutText.ts` `alreadyLooseLine`; copy review fu 972). ONE helper, `alreadyJoined.ts` `narrowSites(flat, found)`:
+    loose-tenoned.` (`ruledOutText.ts` `alreadyLooseLine`; copy review fu 972). ONE helper, `alreadyJoined.ts` `narrowSites(doc, flat, found)`
+    (`doc` and the result's `usesLoose` since fu 905 round 2, below):
     `featureAllowed`, then ONE recogniser call only when some part `hasMortises` (otherwise the same `sites` array, nothing called);
-    used by `runJoinery`, `joineryShape` (the estimate, `joineryEstimateUsd(…, sites?, loose?)`) and the dialog (`App.tsx`). `run.ts`
+    used by `runJoinery`, `joineryShape` (the estimate, `joineryEstimateUsd(…, sites?, loose?, usesLoose?)`) and the dialog (`App.tsx`). `run.ts`
     `sent` keeps out of the call and the price a loose site the finder itself offered only butt (a receiver under 1/4" deep), which
     `leftButt` alone would send. The dialog's site LIST keeps loose sites, as it keeps feature-left-butt ones. A faulted half, or a cut
     tenon's claimed mortise, fixes nothing; a seated CUT tenon makes no site at all (its stock overlaps its partner; pinned, so a site
@@ -709,6 +710,63 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     design comes back unjoined.`, `<kinds>` (copy review fu 972) the part's own by count, no article (`mortise` / `mortises` / `tenon` /
     `tenons` / `tenons and mortises`, `rectJointedNoun`), or a plain part's kept assembly's, plural (`tenons` / `mortises` /
     `tenons and mortises`, `rectJointKindsNoun`) (before the fix the box-joint sentence, false for it; pinned, `rectTenonsRefine.test.ts`).
+    **Joinery CHOOSES a loose tenon (fu 905 round 2; spec `2026-12-07-sloyd-joinery-chooses-loose-tenons-design.md` and its *Amended
+    (implementation)* block; no schema change).** `loose-tenon` is a seventh `JointKind` (`JOINTS` order `mortise-tenon, dado,
+    stopped-dado, rabbet, half-lap, loose-tenon, butt`), offered only at an `end-into-face` site. **Joinery writes a `Mortise` ONLY
+    through `looseTenonPlan` + `applyLooseTenons` (inv 71's ONE planner), AFTER the box recipes, at CHOSEN contacts only; a skip is a
+    note and repair feedback, never an introduced problem.** It never writes a mortise itself, and `pocketFor` never makes a loose one.
+    - **Offered (D1):** `allowedFor` adds the kind at every `end-into-face` site with NO static threshold; the pre-call TRIAL is the gate
+      (the planner's skips are exactly its minimums). `narrowSites(doc, flat, found)` returns `{ sites, ruledOut, loose, usesLoose }`:
+      after `featureAllowed` and the already-loose fix (round 1's D4, above), `alreadyJoined.ts` `looseTrial` withholds `loose-tenon`, with NO
+      ruled-out line (a kind not offered is not news), at a site whose entering or receiving part is a DEFINITION COPY (`splines.ts`
+      `definitionCopy`, `outsideDefinition`'s own per-part test, one predicate; both parts inside one copied definition included; a
+      definition placed once is no copy), or whose two parts do not meet at exactly ONE `ButtJoint` (`contactOf`: none, two or more,
+      or a lean refusal). Every other offering site goes into ONE `looseTenonPlan(doc, ids, LOOSE_AUTO, { only })` on the ORIGINAL
+      document, links as they stand, `only` those sites' contacts (`samePair`, by the two world ids in either order); a site whose
+      contact the plan skips loses the kind. A whole-action string, or a plan that does not account for every site (the guard:
+      joined + skipped ≠ the set, read as a refusal), trials each site ALONE, then the survivors together once; any string or skip
+      withholds it. A link-only refusal therefore withholds the kind, though the build could unlink (fu 974). `usesLoose` is the
+      existing recogniser call's pair count > 0, never a second call (`looseTenonJoints` runs at most once per narrowing outside
+      the planner). featureZones never judges `loose-tenon`: it is NOT a `TrialKind`, `GROWS_OR_MOVES_E` is unchanged, the box-trial
+      loop skips it as it skips butt; so the kind SURVIVES at a left-alone part's sites, and the left-alone PARTIAL form
+      `<enter> → <receive>: <kinds> ruled out — <part> has <what>, so joinery leaves its size and place alone.` is now reachable.
+      `run.ts` `leftButt` ignores the raw site's `loose-tenon`, so a site the finder offered only butt and the trial leaves butt is
+      still sent, as before.
+    - **The call (D3):** `choose.ts`' prompt gains one joint line and one rule of thumb (verbatim in fu 973); `siteMessage(doc, sites,
+      usesLoose)` opens with `The design already uses loose tenons.` once when the document has ANY recognised loose pair; the model
+      gives no size (`parseChoices` ignores one); `defaultChoice` / `defaultJoint` never return it. Generate's `DESIGN_SCHEMA` is
+      byte-identical; the joinery prompt and `JOINT_SCHEMA` change for every run (the estimate reads them).
+    - **The build (D4, `generate/joints/looseBuild.ts` `buildLoose(tree, flat, sites, choices)`):** `applyJoints` treats a
+      `loose-tenon` choice as butt (no `applied` entry); after `writeBackFlat` + `migrateDocument`, the chosen sites are planned
+      TOGETHER first on the POST-BOX tree (contacts read from its own flat, its part ids ASSERTED to line up with the sites'; `only` the
+      union of `alreadyJoined.ts` `chosenContact`; `LOOSE_AUTO`), links as they stand: four linked legs all loose plan as ONE union and
+      stay one Shape (fu 938). **No mortise is written to a part no chosen site names, nor AT a contact no chosen site names**
+      (`strays`: (a) a written part no chosen site names; (b) a NEW mortise whose face is an unchosen contact's side face and whose
+      MOUTH overlaps that contact's rectangle; `LoosePlan.extra` counts as a stray, never a note). A union mortise on a CHOSEN part
+      away from every contact (a linked leg's outside face) is accepted: the Loose tenon panel's fu 938 behaviour. On a stray or a
+      link refusal (`looseLinkedDisagree`, `looseLinkSplit`) the chosen Shape users that share a Shape with the evidence are unlinked
+      (`treeEdit.ts` `unlinkParts`, inv 45: each keeps its resolved fields) and the plan is made again, then every chosen Shape user;
+      a stray still there is a refusal (`a linked part would get a mortise where no loose tenon was chosen`), and ONLY a stray with
+      no Shape user written THROWS (the planner broke `only`). A plan whose joints plus its skips at the set's chosen contacts do
+      not account for every site is a refusal too (`the loose tenon plan did not account for this joint`, the trial's fail safe), so
+      the fallback and its skip notes take over and `assertRecognised` never throws inside a paid run. A build that UNLINKED any
+      chosen Shape user (one that landed in the returned doc) adds ONE note, `<names> unlinked: joinery gave them loose tenons their
+      linked parts do not have.` (`looseTenonText.ts` `looseUnlinked`; the chosen parts' flat names in flat order, `A, B and C`;
+      in `notes` only, never in `skipped`). A whole-action refusal of the together plan plans each site ALONE, in
+      site order, on the running result (only a joined site advances it, so an unlink made for a skipped site is not kept). Every
+      refusal or skip leaves its site butt (in `applied` as `butt`) with the note `<enter> → <receive>: left as a butt — <reason>.`
+      (the planner's skip reason, or its refusal sentence without the period; `they do not meet at one face` when the post-box
+      contact is not one, unreachable today) and the repair line `Site <N>: the loose tenon could not be made (<reason>); choose
+      another joint.` (`jointsRepairMessage(v, skippedLoose)`; with none, byte for byte as before). A skip never joins `violations`
+      and never counts toward "fewest"; a skip ALONE earns no retry (`runRepairLoop` stops at 0 violations; the trial makes a build
+      skip rare). Joined sites enter `applied` as `loose-tenon` (the dialog's summary: `loose tenon` / `loose tenons`). The checks
+      (`checkDesign`, introduced problems) read the result WITH the loose tenons (the flat of the loose doc when it changed, else
+      today's flat check, byte for byte). ASSERTED (inv 71): `looseTenonJoints` recognises a pair between every joined site's two
+      parts. **A run whose choices contain no `loose-tenon` writes the same document as before, byte for byte** (`buildLoose` returns
+      `tree` itself and never calls the planner).
+    - **Read-back, Refine, Repair (D5):** nothing new. `readJoints` reads cuts, so a joinery-made pair is never recorded; it travels as
+      a hand-made one (round 1's D2 leaves its parts alone, its D4 fixes the contact as butt on the next run). Rollback is free (an older build
+      reads the pairs as hand-made).
     **A part with a MITER SLOT is refused, never joined (splined miters spec §9, C8, inv 68), by the decider's THIRD step**
     (after `tenonRefusal`): `splineRefusal(entry, flat)` — the first part in flat order carrying `miterSlots` (a faulted
     one counts; a Shape's slots count for every user), one sentence per caller (`SPLINE_TEXT`: `Add joinery can't join a part with a
@@ -861,6 +919,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     plain path strip it; `withoutFlag` gives a shaped record without it. `resolveBoard` applies it (`mirrorFeatures`, inv 44) and
     keeps `mirrored: true` on the resolved part so a writer lowers through it; everything downstream reads an ordinary Board.
     Unlink and every dissolve store the RESOLVED board, so a mirrored user becomes a plain part in its own hand, nothing moved.
+    Unlink's ONE document function is `treeEdit.ts` `unlinkParts(doc, ids)` (fu 905 round 2): the store's Unlink calls it, and so
+    does joinery's loose build (inv 41); a Shape left one user dissolves, one left none is pruned (S2).
     `linkByRole` tries, per representative, the part itself, then its turn candidates, then its MIRROR candidates
     (`mirrorCandidates`: the part and each turn candidate with `mirrorFeatures` applied, turn KEPT, flagged — so the candidate
     resolves to the part's own world; none when its rectangular cuts do not survive two mirrors exactly), each put in the
@@ -3491,7 +3551,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`panels/RectTenons.tsx`, after Round tenons: read-only lists, each line the bench line, with Remove — `removeRectTenon` /
       `removeMortise`, one undo entry, never refused, nothing while exploded or gesturing); weight (inv 63). **Refusals and keeps:**
       joinery leaves such a part's size and place alone and Repair and a joined Refine follow (fu 905 round 1, inv 41; the old
-      whole-project refusal `rectJointRefusal` is gone); an unjoined Refine keeps every such part exactly and its assembly whole (`keptWhole`, inv 56); a lean on a rect-tenoned part refuses, a mortised
+      whole-project refusal `rectJointRefusal` is gone); since fu 905 round 2 joinery may LOOSE-TENON such a part, only through inv 71's
+      planner, which changes neither its size nor its place; an unjoined Refine keeps every such part exactly and its assembly whole (`keptWhole`, inv 56); a lean on a rect-tenoned part refuses, a mortised
       leg leans; Level the ends and Tenon the legs CARRY mortises and refuse a rect-tenoned part (inv 57); stretch refuses a spanning part
       with either (inv 64); box joints, dovetails and the cam joint refuse (invs 61, 62); a round tenon's add or edit is refused when it
       ADDS an `end` or `clear` fault to a rect tenon on the part (judged by `rectTenonFaults` itself; a fault already there is not
@@ -4608,7 +4669,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Every other reader** reads the two mortises as any mortise today (spec §8): drawings, section caps, X-ray, snaps, explode and
       Plans DRAWINGS draw them as mortises (no new line); joinery leaves a mortised part's size and place alone, never
       pockets into a mortise, and fixes a contact already joined by a recognised pair as butt, never sent (`narrowSites`, inv 41; fu 905
-      round 1 removed the whole-project refusal); Refine keeps it whole (`keptWhole`); Stretch, Level the ends, box joints, dovetails and resizes treat it as a
+      round 1 removed the whole-project refusal), and since round 2 may CHOOSE a loose tenon, made by this planner (below); Refine keeps it whole (`keptWhole`); Stretch, Level the ends, box joints, dovetails and resizes treat it as a
       mortised part (a resize that separates a pair leaves two ordinary mortises; the check reports what then hangs). Generate is
       unchanged and its schema byte-identical (fu 322). A rolled-back build keeps both mortises and loses only what is derived.
     - **Loose tenon the joints again, and Remove loose tenons** (fu 901; spec `2026-12-01-sloyd-loose-tenon-again-design.md`; `looseAgain.ts`,
@@ -4688,4 +4749,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       says `round over both edges to a half-round`, after the planing note or alone). **Again keeps each joint's ends** (both old halves all round →
       round; else square), whatever the panel says (`endsFor`, C5). The Plans key names `round-ended mortise(s)`. The panel's `Mortise ends`
       select (`Square`, `Round`) shows Round, disabled, under a Domino.
+    - **Joinery is a second CALLER of the ONE planner, never a second planner** (fu 905 round 2, inv 41). Add joinery's pre-call trial
+      (`alreadyJoined.ts` `looseTrial`) and its build (`looseBuild.ts` `buildLoose`) call `looseTenonPlan(doc, ids, LOOSE_AUTO,
+      { only })` and `applyLooseTenons`, every field Auto (`LOOSE_AUTO`: shop-made, square ends, Rows Auto; no Domino, material or
+      typed size), `only` exactly the chosen contacts (`chosenContact`). Joinery writes no `Mortise` itself and adds no layout,
+      converter, recogniser or fault rule; the planner is unchanged. What it writes is an ordinary recognised pair (Again / Remove,
+      the cut list, Plans, weight and the checks read it as a hand-made one), ASSERTED against `looseTenonJoints`. A linked part is
+      unlinked (`treeEdit.ts` `unlinkParts`) only where the plan would write a mortise at a contact no chosen site names or to a part
+      none names, or refuses for a link reason; a union mortise on a chosen part away from every contact is kept (fu 938).
     - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.

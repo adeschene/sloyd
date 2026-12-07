@@ -7,7 +7,7 @@ import { boxOf } from './pocket';
 import type { WorldBox } from './pocket';
 
 export type SiteKind = 'end-into-face' | 'face-against-edge' | 'crossing';
-export type JointKind = 'mortise-tenon' | 'dado' | 'stopped-dado' | 'rabbet' | 'half-lap' | 'butt';
+export type JointKind = 'mortise-tenon' | 'dado' | 'stopped-dado' | 'rabbet' | 'half-lap' | 'loose-tenon' | 'butt';
 export interface StopEnd { axis: 0 | 1 | 2; end: 'min' | 'max' }
 export interface Site {
   id: number; kind: SiteKind;
@@ -103,6 +103,8 @@ function allowedFor(kind: SiteKind, s: Omit<Site, 'id' | 'allowed'>, doc: FlatDo
     if (E.thickness >= 0.5 && rDepth >= 0.75) out.push('mortise-tenon');
     if (rDepth >= 0.25) out.push('dado');
     if (rDepth >= 0.25 && s.stopEnds.length > 0) out.push('stopped-dado');
+    // fu 905 r2: offered everywhere here; the pre-call trial (D1) narrows it.
+    out.push('loose-tenon');
   } else if (kind === 'face-against-edge') {
     if (R.thickness >= 0.25) out.push('rabbet');
   } else {

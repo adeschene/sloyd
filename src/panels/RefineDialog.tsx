@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DETAIL_CAPS } from '../generate/prompt';
 import type { Detail } from '../generate/prompt';
@@ -63,12 +63,16 @@ export function RefineDialog(p: Props) {
 
   const limits = { width: parseLimit(width), depth: parseLimit(depth), height: parseLimit(height) };
   const badLimit = Object.values(limits).some((v) => v === 'bad');
-  const settings: RefineSettings | null = badLimit ? null : {
-    instruction: instruction.trim(), width: limits.width as number | null, depth: limits.depth as number | null,
+  // Memoised on their real inputs (fix wave): the estimate reaches the loose planner through `narrowSites`, so a render that changes
+  // none of them (a run's status) must not re-run it.
+  const trimmed = instruction.trim();
+  const settings: RefineSettings | null = useMemo(() => (badLimit ? null : {
+    instruction: trimmed, width: limits.width as number | null, depth: limits.depth as number | null,
     height: limits.height as number | null, detail,
-  };
+  }), [badLimit, trimmed, limits.width, limits.depth, limits.height, detail]);
   const canRun = p.refusal === null && settings !== null && settings.instruction !== '' && !p.live && p.libraryAvailable;
-  const estimate = p.hasKey && settings ? p.estimate(settings) : null;
+  const { estimate: estimateOf, hasKey } = p;
+  const estimate = useMemo(() => (hasKey && settings ? estimateOf(settings) : null), [hasKey, settings, estimateOf]);
   // One status region, so a screen reader gets one live announcement however many of these hold.
   const notices = [
     ...(p.refusal !== null && !p.repairNotice ? [p.refusal] : []),

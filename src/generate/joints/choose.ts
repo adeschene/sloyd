@@ -9,7 +9,7 @@ import { rangesOf, siteLabel, stopLabel } from './sites';
 import { GATE_TOLERANCE } from './unjoin';
 import type { JointKind, Site, StopEnd } from './sites';
 
-const JOINTS: JointKind[] = ['mortise-tenon', 'dado', 'stopped-dado', 'rabbet', 'half-lap', 'butt'];
+const JOINTS: JointKind[] = ['mortise-tenon', 'dado', 'stopped-dado', 'rabbet', 'half-lap', 'loose-tenon', 'butt'];
 const n = (v: number) => `${+v.toFixed(4)}`;
 const snap = (v: number) => Math.round(v / SNAP_INCHES) * SNAP_INCHES;
 const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v));
@@ -25,9 +25,10 @@ Joints:
 - stopped-dado: a dado that stops short of one edge so it does not show there; the entering part is notched to match. Sizes: depth, stopAt (one of the site's named ends, e.g. "+Z"), inset (how far short it stops).
 - rabbet: a thin panel (a back or bottom) sits in a rabbet along the receiving part's edge. Size: depth, how far the rabbet reaches into the receiving part's thickness — half its thickness is typical. The panel moves into the rabbet; parts butting it are shortened to make room.
 - half-lap: two crossing parts of equal thickness are each cut halfway so they lie in one plane. No sizes.
+- loose-tenon: a separate tenon glued into a mortise in EACH part; neither part changes length. No sizes: the program sizes it.
 - butt: leave the site as it is. Choose it where a joint adds nothing.
 
-Rules of thumb: rails and aprons into legs take mortise and tenon; shelves and dividers into case sides take dados, stopped at the edge that shows (usually the front); backs take rabbets; crossing stretchers take half-laps. Two tenons entering one leg from adjacent faces at the same height will collide unless both are short. A top resting on legs or aprons is fastened, not housed — choose butt unless it is a workbench with tenons.
+Rules of thumb: rails and aprons into legs take mortise and tenon; shelves and dividers into case sides take dados, stopped at the edge that shows (usually the front); backs take rabbets; crossing stretchers take half-laps. Two tenons entering one leg from adjacent faces at the same height will collide unless both are short. A top resting on legs or aprons is fastened, not housed — choose butt unless it is a workbench with tenons. Choose loose-tenon only where mortise-tenon is not offered, or where the design already uses loose tenons (the message says so).
 
 Answer for every site, using its number. All sizes are decimal inches.`;
 
@@ -57,7 +58,7 @@ export const JOINT_SCHEMA: Record<string, unknown> = {
 
 const SIDE = (s: Site) => `${s.side === 1 ? '+' : '-'}${AXES[s.axis]}`;
 
-export function siteMessage(doc: FlatDocument, sites: Site[]): string {
+export function siteMessage(doc: FlatDocument, sites: Site[], usesLoose = false): string {
   const catalog = catalogOf(doc);
   const parts = doc.boards.map((b) => {
     const x = boxOf(b);
@@ -77,7 +78,7 @@ export function siteMessage(doc: FlatDocument, sites: Site[]): string {
     });
     return `${s.id}. ${siteLabel(s, doc).replace(': ', ' — ')}, meeting on ${AXES[s.axis]} (${doc.boards[s.enter].name}'s ${SIDE(s)} face). Allowed: ${opts.join(', ')}.`;
   });
-  return `Parts:\n${parts.join('\n')}\n\nSites:\n${lines.join('\n')}`;
+  return `${usesLoose ? 'The design already uses loose tenons.\n\n' : ''}Parts:\n${parts.join('\n')}\n\nSites:\n${lines.join('\n')}`;
 }
 
 /** Depth of the receiving part along the site's axis. */
@@ -294,8 +295,12 @@ export function validChoice(c: JointChoice, s: Site, doc: FlatDocument): boolean
   }
 }
 
-export function jointsRepairMessage(v: Violation[]): string {
-  return `The joints you chose cause ${v.length} new problem${v.length === 1 ? '' : 's'}:\n${v.map((x) => `- ${x.message}`).join('\n')}\n\nReturn the whole joint list again, changed to avoid them (for example, shorter tenons where two meet).`;
+/** The repair turn: the problems the joints introduced, then (fu 905 r2 D4) one line per chosen loose tenon the build left butt
+ *  (`skippedLoose`, site ids with the planner's reason), so the retry can choose another joint there. A skip is never a problem: it
+ *  is not counted, and with none the message is as before, byte for byte. */
+export function jointsRepairMessage(v: Violation[], skippedLoose: readonly { site: number; reason: string }[] = []): string {
+  const loose = skippedLoose.map((s) => `\nSite ${s.site}: the loose tenon could not be made (${s.reason}); choose another joint.`).join('');
+  return `The joints you chose cause ${v.length} new problem${v.length === 1 ? '' : 's'}:\n${v.map((x) => `- ${x.message}`).join('\n')}${loose}\n\nReturn the whole joint list again, changed to avoid them (for example, shorter tenons where two meet).`;
 }
 
 export function jointsUnusableMessage(reason: 'truncated' | 'unparseable'): string {

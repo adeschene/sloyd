@@ -1,12 +1,16 @@
-import type { FlatDocument } from '../../document/document';
+import type { FlatDocument, SloydDocument } from '../../document/document';
+import { buttJoints, type ButtJoint } from '../../document/biscuits';
+import { looseTenonPlan, type LooseFields } from '../../document/looseTenonPlan';
 import { looseTenonJoints } from '../../document/looseTenons';
 import { hasMortises } from '../../document/mortises';
+import { definitionCopy } from '../../document/splines';
 import { featureAllowed } from './featureZones';
 import type { RuledOut } from './featureZones';
 import type { Site } from './sites';
 
-/** `featureAllowed`'s result, and the sites already joined with a loose tenon (ids, in site order). */
-interface NarrowedSites { sites: Site[]; ruledOut: RuledOut[]; loose: number[] }
+/** `featureAllowed`'s result after the loose-tenon trial, the sites already joined with a loose tenon (ids, in site order), and
+ *  whether the document has ANY recognised loose pair (the site message says so, fu 905 r2 D3). */
+interface NarrowedSites { sites: Site[]; ruledOut: RuledOut[]; loose: number[]; usesLoose: boolean }
 
 /**
  * The sites joinery may still offer kinds at (fu 905 D4): THE narrowing, shared by `runJoinery` and the dialog's site step
@@ -19,23 +23,103 @@ interface NarrowedSites { sites: Site[]; ruledOut: RuledOut[]; loose: number[] }
  * the recogniser does not return (a FAULTED half, a seated cut tenon's mortise) fixes nothing: the site keeps whatever
  * `featureAllowed` decided, with today's ruled-out line.
  *
- * Fixing the kinds is a backstop: both halves of a pair are mortised, so `featureAllowed`'s pre-call (fu 905 D2) has already
- * narrowed every such site to butt; what this step adds is the ruled-out entries' removal and the `loose` report.
+ * Fixing the kinds: both halves of a pair are mortised, so `featureAllowed`'s pre-call (fu 905 D2) has already narrowed every
+ * such site to butt and `loose-tenon` (which it never judges, D2); this step removes `loose-tenon` too, the ruled-out entries, and
+ * reports `loose`. `usesLoose` is whether that one recogniser call returned any pair (false, with no call, when no part has a
+ * mortise). Then `looseTrial` (fu 905 r2 D1) keeps `loose-tenon` only where the planner joins the site.
  *
- * With no mortise on any part the recogniser is not called and the result is `featureAllowed`'s, `loose: []` (byte for byte).
+ * With no mortise on any part the recogniser is not called here; with no site left offering `loose-tenon` the planner is not called
+ * either, and the result is `featureAllowed`'s, `loose: []`, `usesLoose: false` (byte for byte).
  */
-export function narrowSites(flat: FlatDocument, found: readonly Site[]): NarrowedSites {
+export function narrowSites(doc: SloydDocument, flat: FlatDocument, found: readonly Site[]): NarrowedSites {
   const allowed = featureAllowed(flat, found);
-  if (!flat.boards.some(hasMortises)) return { ...allowed, loose: [] };
-  const pairs = new Set(looseTenonJoints(flat).map((j) => `${Math.min(j.a, j.b)}|${Math.max(j.a, j.b)}`));
-  if (pairs.size === 0) return { ...allowed, loose: [] };
+  let { sites, ruledOut } = allowed;
   const loose: number[] = [];
-  const sites = allowed.sites.map((s) => {
-    if (!pairs.has(`${Math.min(s.enter, s.receive)}|${Math.max(s.enter, s.receive)}`)) return s;
-    loose.push(s.id);
-    return s.allowed.length === 1 && s.allowed[0] === 'butt' ? s : { ...s, allowed: ['butt' as const] };
-  });
-  if (loose.length === 0) return { ...allowed, loose };
-  const fixed = new Set(loose);
-  return { sites, ruledOut: allowed.ruledOut.filter((r) => !fixed.has(r.site)), loose };
+  let usesLoose = false;
+  if (flat.boards.some(hasMortises)) {
+    const pairs = new Set(looseTenonJoints(flat).map((j) => `${Math.min(j.a, j.b)}|${Math.max(j.a, j.b)}`));
+    usesLoose = pairs.size > 0;
+    if (usesLoose) {
+      const fixed = sites.map((s) => {
+        if (!pairs.has(`${Math.min(s.enter, s.receive)}|${Math.max(s.enter, s.receive)}`)) return s;
+        loose.push(s.id);
+        return s.allowed.length === 1 && s.allowed[0] === 'butt' ? s : { ...s, allowed: ['butt' as const] };
+      });
+      if (loose.length > 0) {
+        const done = new Set(loose);
+        sites = fixed;
+        ruledOut = ruledOut.filter((r) => !done.has(r.site));
+      }
+    }
+  }
+  return { sites: looseTrial(doc, flat, sites), ruledOut, loose, usesLoose };
+}
+
+/** The loose tenon planner's fields for joinery (fu 905 r2, Global Constraints): every one Auto; the model supplies no size. The
+ *  trial's and the build's (`looseBuild.ts`). */
+export const LOOSE_AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null };
+
+/** The ONE `ButtJoint` between site `s`'s two parts (`buttJoints` over just those two, unordered by world id), or null when there is
+ *  none, when there is MORE than one (spec D4's ambiguity rule: never guess which contact the site is), or when `buttJoints`
+ *  refuses (a leaning part). */
+function contactOf(flat: FlatDocument, s: Site): ButtJoint | null {
+  const found = buttJoints(flat, [flat.boards[s.enter]!.id, flat.boards[s.receive]!.id]);
+  return typeof found !== 'string' && found.length === 1 ? found[0]! : null;
+}
+
+/** Whether joint (or skipped pair) `j` is contact `c`, by its two world ids in either order: the trial's `only` and skip match. */
+const samePair = (j: { a: string; b: string }, c: ButtJoint) => (j.a === c.a && j.b === c.b) || (j.a === c.b && j.b === c.a);
+
+/** The build's match for a chosen site (fu 905 r2 D4): true exactly for a joint (or skipped pair, `{ a, b }`) that is site `s`'s ONE
+ *  contact (`contactOf`, by its two world ids, unordered); never true when the site has no single contact (D4's ambiguity rule). */
+export function chosenContact(flat: FlatDocument, s: Site): (j: Pick<ButtJoint, 'a' | 'b'>) => boolean {
+  const c = contactOf(flat, s);
+  return (j) => c !== null && samePair(j, c);
+}
+
+/**
+ * The pre-call TRIAL (fu 905 r2 D1): `loose-tenon` stays offered only where THE planner (`looseTenonPlan`, inv 71) joins the site's
+ * contact on the ORIGINAL document, Auto fields (`LOOSE_AUTO`). A site whose entering or receiving part is a DEFINITION COPY
+ * (`definitionCopy`, the planner's own test) loses the kind first, as does one with no single contact (`contactOf`). The rest are
+ * planned TOGETHER, `only` their contacts, so a skip for meeting another planned loose joint is seen; a skipped contact loses the
+ * kind. A whole-action refusal (a string): each site is trialled ALONE (a refusal or a skip loses it), then the survivors together
+ * once more (a string loses it at all of them; a skip at that one). Never a ruled-out entry: a kind not offered is not news.
+ * With no site offering the kind, the planner is not called and `sites` is returned as it is; likewise when nothing is withdrawn.
+ */
+function looseTrial(doc: SloydDocument, flat: FlatDocument, sites: Site[]): Site[] {
+  const offering = sites.filter((s) => s.allowed.includes('loose-tenon'));
+  if (offering.length === 0) return sites;
+  const lose = new Set<number>();
+  const contacts = new Map<number, ButtJoint>();
+  for (const s of offering) {
+    const copy = [s.enter, s.receive].some((i) => definitionCopy(doc, flat.boards, flat.boards[i]!));
+    const c = copy ? null : contactOf(flat, s);
+    if (c) contacts.set(s.id, c);
+    else lose.add(s.id);
+  }
+  /** The sites of `ids` the planner joins together, or null on a whole-action refusal. */
+  const joined = (ids: readonly number[]): Set<number> | null => {
+    const set = offering.filter((s) => ids.includes(s.id));
+    const parts = [...new Set(set.flatMap((s) => [flat.boards[s.enter]!.id, flat.boards[s.receive]!.id]))];
+    const plan = looseTenonPlan(doc, parts, LOOSE_AUTO, { only: (j) => set.some((s) => samePair(j, contacts.get(s.id)!)) });
+    if (typeof plan === 'string') return null;
+    const skipped = (s: Site) => plan.skippedIds.some(([a, b]) => samePair({ a, b }, contacts.get(s.id)!));
+    // Fail safe (Task 2 review): a plan whose joints and skips at these contacts do not account for every site is read as a
+    // whole-action refusal, never as "joined".
+    if (plan.joints + set.filter(skipped).length !== set.length) return null;
+    return new Set(set.filter((s) => !skipped(s)).map((s) => s.id));
+  };
+  const keep = (ids: readonly number[], out: Set<number> | null) => { for (const id of ids) if (!out?.has(id)) lose.add(id); };
+  const trial = [...contacts.keys()];
+  if (trial.length > 0) {
+    const together = joined(trial);
+    if (together) keep(trial, together);
+    else {
+      for (const id of trial) keep([id], joined([id]));
+      const survivors = trial.filter((id) => !lose.has(id));
+      if (survivors.length > 0) keep(survivors, joined(survivors));
+    }
+  }
+  if (lose.size === 0) return sites;
+  return sites.map((s) => (lose.has(s.id) ? { ...s, allowed: s.allowed.filter((k) => k !== 'loose-tenon') } : s));
 }

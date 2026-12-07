@@ -6,6 +6,12 @@
 > source of truth, read it there. Rules are in `docs/invariants.md` (`inv N`).
 
 
+## The document's top-level fields
+
+(Moved from `CLAUDE.md` 2026-12-07.) A document is
+`{ version, name, units, stock, guides, boards, instances, definitions, shapes, materials, bandTypes, hardwareTypes, hardware, views, dimensions }`
+(`document/types.ts`).
+
 ## The ONE homes
 
 (Moved from `CLAUDE.md` 2026-11-29, unchanged; keep it current with the tree below.)
@@ -36,7 +42,7 @@
 | biscuits | sizes `biscuitModel.ts`; joint `splines.ts` `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68; lens, allowance, rows, text, keys: `docs/module-map.md`) |
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
-| loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the three picks `panels/LooseTenonPicks.tsx` (shared with the Apron section); the clearance `mortises.ts` `mortiseClearance` (inv 71) |
+| loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the three picks `panels/LooseTenonPicks.tsx` (shared with the Apron section); the clearance `mortises.ts` `mortiseClearance`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `looseTrial`, build `generate/joints/looseBuild.ts` `buildLoose`, fu 905 r2) (inv 71) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
@@ -443,7 +449,8 @@ src/
 │   ├── tree.ts           occurrence paths, isCovered, worldParts (THE walk), flatDocument; mirroredAt (assembly parity),
 │   │                     sideAt (assembly parity XOR the part's own `mirrored` flag, inv 46); treeRows carries a part's flag; storedGroup (where a world part id is STORED: `<container id>/<part id>`, or `shape:<id>` for a shaped part; moved from mortiseJoints.ts, slot joint callouts §3: the Plans lookups `planRelations` and `planSlotJoints` both key on it)
 │   ├── treeEdit.ts       every write-back: applyWorldEdits (storageKey), lowerEdit,
-│   │                     translateItems, writeBackFlat (inv 46), writeBackParts (box joints, inv 61: full after-states, keepWorld, one edit per
+│   │                     translateItems, writeBackFlat (inv 46), unlinkParts (THE Unlink document function, inv 45: the store's Unlink and
+│   │                     joinery's loose build, fu 905 r2; resolved fields kept, a one-user Shape dissolved, a no-user one pruned), writeBackParts (box joints, inv 61: full after-states, keepWorld, one edit per
 │   │                     storage key, regroupShapes); lower/lowerCuts are the exact inverse
 │   │                     of a mirrored placement; postureRefusal (flat<->upright across a mirror), sameSideFirst (both by sideAt);
 │   │                     lowerOwnMirror (a mirrored user's features into its Shape's hand against withShapeFeatures, inv 44);
@@ -610,7 +617,8 @@ src/
 │   │                     (splineThroughLengths), one slot per side, no stops, a `meets` named by kind (splineThroughMeets); `material` on both slots or
 │   │                     neither, a catalog id (SPLINE_MATERIAL_UNKNOWN); storage-target agreement
 │   │                     at 1e-9 in ANY order (a multiset, fu 958: sameInAnyOrder), C14, the link post-condition, then the recogniser ASSERTION; those three and the write are the shared oneTargetPerGroup,
-│   │                     outsideDefinition, linkSplit, writePlanned, which keyPlan reuses), applySplines (writePlanned: writeBackParts, keepWorld). The steps
+│   │                     outsideDefinition, linkSplit, writePlanned, which keyPlan reuses), applySplines (writePlanned: writeBackParts, keepWorld); `definitionCopy` is outsideDefinition's per-part
+│   │                     test, exported (THE definition-copy test; joinery's loose-tenon trial reads it, fu 905 r2). The steps
 │   │                     Biscuit the miters shares are FACTORED, never copied (biscuits §8.3): findCorners (with the planner's SlotCornerWords), depthLimit,
 │   │                     stopNeed / regionNeed over a list of SlotPoints from the slot's end (a spline's prism corners, `boxEnd`; a biscuit's judged lens),
 │   │                     cutStops / autoStopNeed (step 4's stops), confirmSlots (step 5: the decider, the planner's fault words) and finishSlotPlan (steps
@@ -1424,7 +1432,7 @@ src/
 │                     chars/token, cached prefix, every repair round high; fu 236), refine.ts (refineMessage — names the project's band types
 │                     (`Edging types in this design`), KEEP_LINE names curves, edging and edge profiles, the design sent through toWireDesign —, detailFor), run.ts (runRepairLoop, evaluateDesign — THE design evaluation
 │                     shared by Generate and Refine, hole, band, profile and curve design faults included — the carried set, carriedInResult per attempt (the kept parts' from carriedAmong, `EvaluateOpts.keptCarried`) —, runRefine — the result's own band types, plain and joined —, runJoinery; dovetails, inv 62: `RefineOutcome.leaning.why` (each kept name's reasons, `keptWhy`; copy review 2026-10-27, replacing the `boxJoints`/`dovetails` flags), the (c) sentence by kind (joinChangedText), `guardedKept` through cornerJointed),
-│                     joints/{pocket,sites,recipes,choose,unjoin,repair,tapers,featureZones,alreadyJoined,fingerClaim}.ts (butt biscuits: tapers.ts faceSlotRefusal,
+│                     joints/{pocket,sites,recipes,choose,unjoin,repair,tapers,featureZones,alreadyJoined,looseBuild,fingerClaim}.ts (butt biscuits: tapers.ts faceSlotRefusal,
 │                     joineryRefusal's step after keyRefusal, also in Repair's chain and a joined Refine (FACE_SLOT_REFUSAL's words, inv 41); sites.ts
 │                     imports THIN_PANEL from document/geometry.ts and re-exports it, so unjoin.ts is untouched) (tapers.ts: splineRefusal (joineryRefusal's third step) and keyRefusal (KEY_REFUSAL, inv 69: its fourth step);
 │                     rect tenons and mortises, fu 905 round 1, inv 41, 67, 71: no refusal (rectJointRefusal / RECT_JOINT_TEXT deleted) — recipes.ts'
@@ -1432,11 +1440,31 @@ src/
 │                     sentence, rectTenonText.ts `rectJointedLeftAlone`; cornerJointed unchanged); featureZones.ts rules out BEFORE any trial every
 │                     `GROWS_OR_MOVES_E` kind (a `satisfies Record<TrialKind, boolean>` table) at a site whose ENTERING part has one (the `RuledOut`
 │                     entry marked `leftAlone`, its line run.ts' `leftAloneReason`, fu 972), and its boreHit mortise rule (pockets and trim slabs meeting a mortise) is now reached;
-│                     alreadyJoined.ts `narrowSites(flat, found)`: featureAllowed, then ONE looseTenonJoints call (only when some part hasMortises)
+│                     alreadyJoined.ts `narrowSites(doc, flat, found)` → `{ sites, ruledOut, loose, usesLoose }`: featureAllowed, then ONE looseTenonJoints call (only when some part hasMortises)
 │                     fixing a site already joined by a recognised loose pair across that contact as butt (`loose`, its note
-│                     ruledOutText.ts `alreadyLooseLine`), THE narrowing of runJoinery, joineryShape and App's dialog; run.ts `sent` (not
-│                     leftButt and not loose: a loose site the finder offered only butt is neither sent nor priced; joineryEstimateUsd's optional
-│                     `loose`); unjoin.ts readJoints' `resizeAt` re-anchors mortises and face biscuit slots (rebaseMortises, rebaseBiscuitSlots),
+│                     ruledOutText.ts `alreadyLooseLine`; `usesLoose` = that call found a pair), then `looseTrial` (fu 905 r2 D1: the
+│                     loose-tenon kind withheld, no line, at a definition copy (splines.ts `definitionCopy`) or a site without ONE contact
+│                     (`contactOf`), else kept only where ONE `looseTenonPlan(doc, ids, LOOSE_AUTO, { only })` joins it; a string or an
+│                     unaccounted plan → each site alone, then the survivors together once), THE narrowing of runJoinery, joineryShape and
+│                     App's dialog; it also exports `LOOSE_AUTO` (every planner field Auto) and `chosenContact` (the build's `only` match,
+│                     `contactOf` + `samePair`); run.ts `sent` (not leftButt and not loose: a loose site the finder offered only butt is
+│                     neither sent nor priced; joineryEstimateUsd's optional `loose`, `usesLoose`); `leftButt` ignores the raw site's
+│                     `loose-tenon` (allowedFor offers it at every end-into-face site, no threshold; the trial decides); choose.ts:
+│                     `loose-tenon` in JOINTS before butt, its prompt line and rule of thumb, `siteMessage(doc, sites, usesLoose)` (the
+│                     `The design already uses loose tenons.` line), `jointsRepairMessage(v, skippedLoose)` (one `Site N: the loose tenon
+│                     could not be made (…)` line per build skip; none → byte for byte as before); featureZones.ts: loose-tenon is NOT a
+│                     TrialKind (the box-trial loop skips it); recipes.ts applyJoints builds nothing for it (butt, no `applied` entry);
+│                     looseBuild.ts `buildLoose(tree, flat, sites, choices)` (fu 905 r2 D4, inv 41, 71): after the box write-back, the
+│                     chosen sites planned TOGETHER through looseTenonPlan + applyLooseTenons (links as they stand), `strays` (a part no
+│                     chosen site names; a NEW mortise whose mouth lies on an unchosen contact's face; `extra`) escalated by `planSet` /
+│                     `unlinkSet` (treeEdit.ts `unlinkParts`: the evidence's Shape users, then every chosen one; an uncured stray is the
+│                     `LINKED_STRAY` refusal, a throw only with no Shape user written), a whole-action refusal → per site in site order on
+│                     the running doc; notes `<enter> → <receive>: left as a butt — <reason>.`; `NO_SINGLE_CONTACT` (unreachable today);
+│                     `UNACCOUNTED` (a plan that neither joins nor skips a chosen contact is a refusal, never a throw); ONE
+│                     `looseUnlinked` note when an unlink landed;
+│                     ASSERTED by looseTenonJoints; no loose choice → `tree` itself, no planner call; run.ts `build` runs it after
+│                     applyJoints + writeBackFlat, checkDesign reads its doc when it changed, `applied` gains `loose-tenon` / `butt`
+│                     entries, `skippedLoose` is feedback, never a violation; tests chooseLoose, looseOffered, looseBuild, runJoinery; unjoin.ts readJoints' `resizeAt` re-anchors mortises and face biscuit slots (rebaseMortises, rebaseBiscuitSlots),
 │                     resizeEnd's exact inverse; tests mortisedLeftAlone, alreadyJoined, mortisedReadBack, tapers (joinery runs around them),
 │                     rectTenonsRefine.test.ts (a real joined Refine keeps them)) (fingerClaim.ts: claimFingerSets / restoreFingerSets, the finger sets taken off before readJoints and put back after, and `claimThenDecide`, the ONE claim-then-decide step (`joined` judged on the CLAIMED flat) shared by Refine's gate and Repair, inv 61; recipes.ts skips or refuses a site that would resize, trim or move a box-jointed or dovetailed part (`cornerJointed`; `leftAlone` words it by kind), and — dovetails, inv 62 — a pocket, rabbet or half-lap notch reaching a dovetailed end's zone (`intoDovetails`: a PROBE pocket judged by the store's `dovetailCutRefusal`, a through groove exempt; the tenon, dado and lap boxes read BEFORE the grow, `tenonBoxes` / `dadoBoxes` / `lapNotches`); fingerClaim.ts' `changedBoxJointed` (the (c) guard) compares a kept part's dovetails too, and its Y less the re-ground's uniform drop (`JoinResult.drop`, signed, the exact drop applied to every part; fu 494); repair.ts' `changedDovetailed` refuses a repair that would change a dovetailed part; pocket.ts: `pocketFor` stores its own numbers on the grid, `onGrid`, because a box arrives through world differences and reflections and the cut list compares stored cuts exactly (an optional `id` for a probe that mints none); featureZones.ts: `featureAllowed` + `RuledOut`, per-site ruling-out of joint kinds by watched trials (inv 41; rabbet and half-lap units; a stopped dado per stop end, `endHits`, narrowing `stopEnds` to the ends that clear — "Offer clear ends", chunk 3; bands judged in the original frame, P9–P11, word `edge band`); recipes' `JoinWatch` (observer of cuts and resizes during a trial) and `rebaseHoles` (from `document/holeRebase.ts`) / `rebaseCurves` / `rebaseProfiles` (re-anchored on resize, undone by `resizeAt`; `sameCurves` / `sameProfiles` in the gate; featureZones judges curves and profiles in the original frame, P5, and exempts a curve or straight profile that only meets a growing end when its waste on an `END_FACE` (1e-6) slab stays out of the tenon section, `meetsOnly`, fu 415; `rebaseCurves` re-stores an arc at the half-circle bound at its new chord's bound, C1; tests: holesOracle / curvesOracle / bandsOracle (the backstops), holesRebase / curvesRebase, featureZones(.curves, .bands), joinWatch); sites.ts `rangesOf`' inset clearance (`bandClearance`, chunk 3 F2: a stop end beside a receiver band raises the smallest inset to clear its strip); `document/ruledOutText.ts` (`FeatureWord`, `profileWord` (`<kind> profile`), `ruledOutLine`: the run-summary notes, one line per ruled-out site, shown in the run's outcome notes; spec §3.5; the word `tenons`, verb `are`, and `alreadyLooseLine`, fu 905); holes.ts `holeRegion`; tapers.ts: taperConflicts, angleConflicts + clearsTenon, jointFaults (model-facing `angle-joint`, for evaluateDesign), joineryRefusal(entry, …) — the ONE joinery refusal decider, `leaningRefusal` first (JoineryEntry 'joinery' | 'repair' | 'refine', one sentence each; Repair and a joined Refine call it directly, inv 41, 57), then `tenonRefusal` (round tenons §9: a part with any stored tenon, one sentence each; Repair and a joined Refine call it too, after the lean), then `compoundRefusal` (square-set legs §4, inv 59: a part with a compound end cut, `hasCompoundCut`, one sentence each; Repair and a joined Refine call it too, after the tenon); inv 41; recipes' `refaceFromEnd` re-stores an end cut from another face, fu 205, and `rebaseAngleCuts` keeps angle cuts on their wood, fu 307); unjoin + gateUnjoin
 │                     read joints back, proved by an exact (1e-9in) re-join (readJoints = the lenient
@@ -1677,8 +1705,9 @@ src/
 ├── textEntry.ts      `isTextEntry` (the ONE text-entry test, fu 9: typed-into inputs, textareas, editable content; R13 P4); `keepsKey` (THE window-shortcut guard: text entry keeps every key, a focused select unmodified printable keys and arrows, D13); `blurBeforeCanvasPress` (review V1: App's capture-phase pointerdown on `.viewport-stack` blurs a focused field before any tool or the gizmo reads the document; a canvas target only)
 └── App.tsx           layout, autosave/restore, the ONE keydown effect (inv 27), `pending`, `committed`, `writeFailed`,
                       the pagehide/visibility flush and `watchProject` (inv 29), switchToken and `adoptProject` (inv 32), `.app-shell` inert behind any modal; `FEATURE_CHECK_FAILED` (the joinery
-                      dialog REFUSED when checking features against joints throws, fu 244, P8); the dialog's site step calls `narrowSites` (fu 905 D4:
-                      its `loose` passed to joineryEstimateUsd, so an already loose-tenoned site is not priced; the site list keeps it)
+                      dialog REFUSED when checking features against joints throws, fu 244, P8); the dialog's site step calls `narrowSites(doc, …)` (fu 905 D4:
+                      its `loose` passed to joineryEstimateUsd, so an already loose-tenoned site is not priced; the site list keeps it;
+                      round 2: its `usesLoose` too, so the estimate prices the message's loose-tenons line)
 ```
 
 ## The `→ units` edge, file by file
@@ -1794,7 +1823,8 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   `setKerf` refuses a kerf outside [0, 1) (fu 98; why: the tree).
   `edit()` refuses a document holding a non-finite number (`allFinite`, code review R4): JSON stores it as `null` and the loader
   then refuses the project. Typed text cannot produce one (`parseLength` reads non-finite text as unparseable); this is the backstop.
-  `unlinkBoards` prunes a Shape left with no user (S2), as every other `dissolveShapes` caller does.
+  `unlinkBoards` prunes a Shape left with no user (S2), as every other `dissolveShapes` caller does; since fu 905 round 2 it calls
+  `treeEdit.ts` `unlinkParts`, THE document function joinery's loose build shares.
   `tapeAxis` is NOT a held point (an enum cannot go stale; do not give it clearing rules).
 - **`snapPoints.ts` (round 2):** `lineDir` and `lineSpan(line, extent)` are the parameter home for every line: an AXIS line's parameter is the WORLD coordinate along it (range `[-extent, extent]`), an oblique line's is the distance from `at` along `lineDir` (clipped against the box, `null` when it misses). `heldRoot(p)` (`p.base ?? p`) and `heldBoard(p)` are what every held-point judgement reads (inv 24): **never read `p.owner` or `p` directly in a held-point clause**, or a stepped anchor or a face hit is judged by the wrong thing. `SnapKind` gains `'line-face'` and `'offset'`; `SnapOwner.board`, `SnapPoint.base`, `sameSnapPoint` compares both; `CROSS_TOLERANCE`; `lineCrossings` keeps axis × axis on its exact path.
 - **`snapPick.ts`**: `pickSnapPoint` stays screen-space nearest, on purpose; `pickOnLine` (THREE-free) slides along a construction line (closest approach to the cursor ray, the along-line coordinate rounded by `snapToGrid`; a ray parallel to the line offers nothing; the slide point is clamped to the drawn end `±SCENE_EXTENT`, so a cursor within the pick radius of the end gets a point AT the end and one farther past it gets none); `pickGuided` composes them: a discrete candidate within the radius always wins, the slide only when none does. **`closestOnLine`** is the ONE closest-approach of the cursor ray to a line (axis or oblique, `t` clamped to the drawn extent, `at` UNROUNDED), shared by `pickOnLine` (which then rounds `t`, inv 25) and **`pickGuide`** (fu 591; never rounds: selection is not placement). `pickGuide` returns the id of the guide under the cursor within `PICK_RADIUS_PX`: a guide POINT in reach beats EVERY line whatever the screen distances (a point on a line is otherwise unclickable; `pickGuided`'s rule; browser check 2026-10-30), by its projected position, never occluded (its marker draws `depthTest: false`), nearest wins, a tie to the nearer depth; only with no point in reach, a line by its projected `closestOnLine` point, dropped when deeper than the caller's occluder depth + `DEPTH_EPS` (NDC, from the same `projectorFor`), nearest wins, a tie to the nearer depth.

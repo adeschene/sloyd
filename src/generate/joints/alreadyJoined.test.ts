@@ -18,12 +18,23 @@ import { featureAllowed } from './featureZones';
 import { findSites } from './sites';
 import type { Site } from './sites';
 
+// The recogniser is counted only OUTSIDE the planner (fu 905 r2): `narrowSites`' own call. The pre-call trial's `looseTenonPlan`
+// calls the recogniser itself; those calls are the planner's, not the narrowing's ("at most once per narrowing").
+const state = vi.hoisted(() => ({ planning: 0, own: 0 }));
 vi.mock('../../document/looseTenons', async (orig) => {
   const real = await orig<typeof import('../../document/looseTenons')>();
-  return { ...real, looseTenonJoints: vi.fn(real.looseTenonJoints) };
+  return { ...real, looseTenonJoints: vi.fn((f: Parameters<typeof real.looseTenonJoints>[0]) => { if (state.planning === 0) state.own += 1; return real.looseTenonJoints(f); }) };
+});
+vi.mock('../../document/looseTenonPlan', async (orig) => {
+  const real = await orig<typeof import('../../document/looseTenonPlan')>();
+  return { ...real, looseTenonPlan: vi.fn((...a: Parameters<typeof real.looseTenonPlan>) => {
+    state.planning += 1;
+    try { return real.looseTenonPlan(...a); } finally { state.planning -= 1; }
+  }) };
 });
 const recogniser = vi.mocked(loose.looseTenonJoints);
-beforeEach(() => { recogniser.mockClear(); });
+const planner = vi.mocked(looseTenonPlan);
+beforeEach(() => { recogniser.mockClear(); planner.mockClear(); state.own = 0; });
 
 const FIELDS = (domino: DominoSize | null = null): LooseFields =>
   ({ thickness: null, width: null, depth: null, count: null, domino, material: null, rows: null, ends: null });
@@ -50,8 +61,8 @@ const idsOf = (flat: FlatDocument, sites: readonly Site[], enter: RegExp) => sit
 function narrowed(doc: SloydDocument) {
   const flat = flatDocument(doc);
   const found = findSites(flat);
-  recogniser.mockClear();
-  return { flat, found, out: narrowSites(flat, found) };
+  recogniser.mockClear(); planner.mockClear(); state.own = 0;
+  return { flat, found, out: narrowSites(doc, flat, found) };
 }
 
 describe('narrowSites (fu 905 D4)', () => {
@@ -65,13 +76,15 @@ describe('narrowSites (fu 905 D4)', () => {
     expect(out.ruledOut.filter((r) => rails.includes(r.site))).toEqual([]);
     const lower = out.sites.filter((s) => flat.boards[s.enter]!.name === 'Lower');
     expect(lower).toHaveLength(2);
-    for (const s of lower) expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'butt']);
+    for (const s of lower) expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([]);
   });
 
-  it('calls the recogniser once', () => {
+  it('calls the recogniser once itself (the trial\'s planner calls are its own)', () => {
     narrowed(frame());
-    expect(recogniser).toHaveBeenCalledTimes(1);
+    expect(state.own).toBe(1);
+    // The lower rail's two sites offer loose-tenon, so the trial ran: one together-plan.
+    expect(planner).toHaveBeenCalledTimes(1);
   });
 
   it('matches a pair in either order: the rail stored before the posts', () => {
@@ -102,6 +115,8 @@ describe('narrowSites (fu 905 D4)', () => {
     const mine = out.ruledOut.filter((r) => r.site === toA);
     const r = flat.boards.findIndex((b) => b.name === 'Rail');
     expect(mine).toEqual([{ site: toA, kind: 'mortise-tenon', part: r, leftAlone: true }, { site: toA, kind: 'dado', part: r, leftAlone: true }]);
+    // The trial withholds loose-tenon too: the planner skips Rail → Post A (`Rail's length min end is already joined`: the rail's own
+    // half of the pair is at that end).
     expect(out.sites.find((s) => s.id === toA)!.allowed).toEqual(['butt']);
   });
 
@@ -135,7 +150,9 @@ describe('narrowSites (fu 905 D4)', () => {
     expect(out.loose.map((id) => label(flat, found.find((s) => s.id === id)!))).toEqual([
       'Near › Rail → Near › Post A', 'Near › Rail → Near › Post B', 'Far › Rail → Far › Post A', 'Far › Rail → Far › Post B',
     ]);
+    // Every part is a definition copy (two placements): the trial withdraws loose-tenon without asking the planner (fu 905 r2 D1).
     for (const s of out.sites.filter((x) => /Lower/.test(flat.boards[x.enter]!.name))) expect(s.allowed).toEqual(['mortise-tenon', 'dado', 'butt']);
+    expect(planner).not.toHaveBeenCalled();
     expect(out.ruledOut).toEqual([]);
   });
 
@@ -166,21 +183,22 @@ describe('narrowSites (fu 905 D4)', () => {
     expect(findSites(flat).filter((s) => s.enter === r || s.receive === r)).toEqual([]);
   });
 
-  it('no mortise, no change: exactly featureAllowed\'s result, the recogniser never called', () => {
+  it('no mortise, no change: exactly featureAllowed\'s result (the trial joins every site), the recogniser never called by the narrowing', () => {
     const doc = migrateDocument({ ...createDocument('Plain'), boards: [post('pa', 'Post A', -6), post('pb', 'Post B', 6), rail('ra', 'Rail', 10), rail('lo', 'Lower', 3)] }) as SloydDocument;
     const { flat, found, out } = narrowed(doc);
     expect(found.length).toBe(4);
-    expect(out).toEqual({ ...featureAllowed(flat, found), loose: [] });
+    expect(out).toEqual({ ...featureAllowed(flat, found), loose: [], usesLoose: false });
     expect(out.sites).toBe(found);
-    expect(recogniser).not.toHaveBeenCalled();
+    expect(state.own).toBe(0);
+    expect(planner).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('the estimate counts only the open sites (fu 905 D4)', () => {
   const client: LlmClient = { userTurn: (text) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete: vi.fn() };
-  const shapeOf = (doc: SloydDocument, sites?: readonly Site[], looseIds?: readonly number[]) => {
+  const shapeOf = (doc: SloydDocument, sites?: readonly Site[], looseIds?: readonly number[], usesLoose?: boolean) => {
     const spy = vi.fn((u: LlmUsage) => u.inputTokens);
-    joineryEstimateUsd({ ...client, estimateCostUsd: spy }, doc, sites, looseIds);
+    joineryEstimateUsd({ ...client, estimateCostUsd: spy }, doc, sites, looseIds, usesLoose);
     return spy.mock.calls[0]?.[0];
   };
 
@@ -188,9 +206,10 @@ describe('the estimate counts only the open sites (fu 905 D4)', () => {
     const doc = frame();
     const { flat, out } = narrowed(doc);
     const lower = out.sites.filter((s) => flat.boards[s.enter]!.name === 'Lower');
-    const passed = shapeOf(doc, out.sites, out.loose)!;
+    expect(out.usesLoose).toBe(true);
+    const passed = shapeOf(doc, out.sites, out.loose, out.usesLoose)!;
     expect(passed.outputTokens).toBe(2 * JOINERY_OUTPUT_PER_SITE);
-    expect(passed.inputTokens).toBe(Math.ceil(siteMessage(flat, lower).length / CHARS_PER_TOKEN));
+    expect(passed.inputTokens).toBe(Math.ceil(siteMessage(flat, lower, true).length / CHARS_PER_TOKEN));
     expect(shapeOf(doc)).toEqual(passed);
   });
 
@@ -202,13 +221,14 @@ describe('the estimate counts only the open sites (fu 905 D4)', () => {
     const d = { ...doc, boards: doc.boards.map((b) => (b.id === 'pb' ? thin : b)) } as SloydDocument;
     const { flat, found, out } = narrowed(d);
     const toB = found.find((s) => label(flat, s) === 'Rail → Post B')!;
-    expect(toB.allowed).toEqual(['butt']);
+    expect(toB.allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.loose).toContain(toB.id);
     // Lower → Post B is butt-only from the finder too, and is still sent, as before: only the loose site leaves.
     const lower = out.sites.filter((s) => flat.boards[s.enter]!.name === 'Lower');
-    expect(lower.map((s) => s.allowed)).toEqual([['mortise-tenon', 'dado', 'butt'], ['butt']]);
-    const passed = shapeOf(d, out.sites, out.loose)!;
-    expect(passed.inputTokens).toBe(Math.ceil(siteMessage(flat, lower).length / CHARS_PER_TOKEN));
+    // The trial withholds loose-tenon at Lower → Post B (the post is too thin to mortise), so it is butt alone, as before round 2.
+    expect(lower.map((s) => s.allowed)).toEqual([['mortise-tenon', 'dado', 'loose-tenon', 'butt'], ['butt']]);
+    const passed = shapeOf(d, out.sites, out.loose, out.usesLoose)!;
+    expect(passed.inputTokens).toBe(Math.ceil(siteMessage(flat, lower, true).length / CHARS_PER_TOKEN));
     expect(passed.outputTokens).toBe(2 * JOINERY_OUTPUT_PER_SITE);
     expect(shapeOf(d)).toEqual(passed);
   });
@@ -238,6 +258,8 @@ describe('runJoinery over a loose-tenoned frame (fu 905 D1, D4)', () => {
     expect(sites).toContain('Lower → Post A — end into face');
     expect(sites).toContain('Lower → Post B — end into face');
     expect(sites).not.toMatch(/\bRail → /);
+    // The document already has a recognised loose pair: the message says so, once (fu 905 r2 D3).
+    expect(firstMessage(complete).split('The design already uses loose tenons.')).toHaveLength(2);
     expect(out.notes).toEqual([
       'Rail → Post A: left as it is — already loose-tenoned.',
       'Rail → Post B: left as it is — already loose-tenoned.',
@@ -254,7 +276,7 @@ describe('runJoinery over a loose-tenoned frame (fu 905 D1, D4)', () => {
     const thin: Board = { ...pb, width: 0.1875, mortises: [{ ...pb.mortises![0]!, depth: 0.1 }] };
     const d = { ...doc, boards: doc.boards.map((b) => (b.id === 'pb' ? thin : b)) } as SloydDocument;
     const flat = flatDocument(d);
-    expect(findSites(flat).find((s) => label(flat, s) === 'Rail → Post B')!.allowed).toEqual(['butt']);
+    expect(findSites(flat).find((s) => label(flat, s) === 'Rail → Post B')!.allowed).toEqual(['loose-tenon', 'butt']);
     const { client, complete } = lowerTenons(d);
     const out = await runJoinery(client, d, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
@@ -279,9 +301,12 @@ describe('runJoinery over a loose-tenoned frame (fu 905 D1, D4)', () => {
     const out = await runJoinery(client, d, new AbortController().signal, () => {});
     if (!('result' in out)) throw new Error(JSON.stringify(out));
     expect(out.notes).toEqual([
+      // The trial withholds loose-tenon at Rail → Post A (the planner: the rail's end is already joined; left butt, not sent) and
+      // keeps it at Side → Post A (the planner joins it, no skip), so Side is sent, and this client answers only the lower rail.
       'Rail → Post A: left as a butt — Rail has mortises, so joinery leaves its size and place alone.',
       'Rail → Post B: left as it is — already loose-tenoned.',
-      "Side → Post A: left as a butt — Post A's mortises are in the way of every joint.",
+      "Side → Post A: mortise and tenon and dado ruled out — Post A's mortises are in the way.",
+      'Site 5 (Side → Post A: end into face): no answer; used butt.',
     ]);
   });
 });

@@ -104,8 +104,9 @@ describe('Refine keeps a tenoned apron and its mortised legs exactly, and their 
 
   it('a joined Refine (a back slat tenoned into the seat by joinery) keeps the base whole and re-joins the recorded joint', async () => {
     // The seat's joint is a REAL one: a plain back slat standing on the seat, joined by `runJoinery` (mortise-tenon 1/2").
-    // The posts' tops meet the seat too; those sites are left butt before the call (the posts are mortised: fu 905 D2's
-    // pre-call), so the only joint is Back → Seat.
+    // The posts' tops meet the seat too; their growing kinds are ruled out before the call (the posts are mortised: fu 905 D2's
+    // pre-call), and the planner's trial keeps loose-tenon there (fu 905 r2 D1), so they are sent; this client answers only
+    // Back → Seat, so the only joint is Back → Seat and the posts' sites are noted `no answer; used butt`.
     const back = createBoard({ id: 'bk', name: 'Back', posture: 'upright', length: 10, width: 3, thickness: 0.75, position: [-1.5, 30.75, -0.375] });
     const d0 = migrateDocument({ ...stool(), boards: [...stool().boards, back] });
     const f0 = flatDocument(d0);
@@ -135,7 +136,7 @@ describe('Refine keeps a tenoned apron and its mortised legs exactly, and their 
     // The base's three parts are byte-identical (`keptWhole`, its assembly kept whole).
     expect(JSON.stringify(out.doc.definitions)).toBe(JSON.stringify(doc.definitions));
     // The recorded joint is re-applied: kept 1, nothing chosen, the posts' butts noted as before.
-    expect(out.joints).toEqual({ kept: 1, chosen: 0, dropped: 0, skipped: [], notes: j.notes });
+    expect(out.joints).toEqual({ kept: 1, chosen: 0, dropped: 0, skipped: [], notes: j.notes.filter((x) => !x.includes('no answer; used butt')) });
     const by = (d: SloydDocument, n: string) => flatDocument(d).boards.find((b) => b.name === n)!;
     const shape = (b: Board) => ({ length: b.length, position: b.position, cuts: b.cuts.map(({ id: _id, ...c }) => c) });
     expect(shape(by(out.doc, 'Back'))).toEqual(shape(by(doc, 'Back')));

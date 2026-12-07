@@ -102,7 +102,7 @@ describe('spec §3.5 examples', () => {
     const doc = banded(SHELF(), [], { Shelf: { bands: (b) => [[front(b), BUILT_IN_BAND_ID]] } });
     const sites = findSites(doc);
     expect(summary(doc, sites)).toEqual([
-      ['Shelf', 'Left', ['mortise-tenon', 'dado', 'stopped-dado', 'butt']], ['Shelf', 'Right', ['mortise-tenon', 'dado', 'stopped-dado', 'butt']],
+      ['Shelf', 'Left', ['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt']], ['Shelf', 'Right', ['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt']],
     ]);
     const out = featureAllowed(doc, sites);
     expect(out.ruledOut).toEqual([]);
@@ -112,12 +112,12 @@ describe('spec §3.5 examples', () => {
   it('a band on a shelf\'s end that enters a dado: left as a butt', () => {
     const doc = banded(SIDE(), [], { Shelf: { bands: (b) => [[sideAt(b, 'length', -1), BUILT_IN_BAND_ID]] } });
     const sites = findSites(doc);
-    expect(summary(doc, sites)).toEqual([['Shelf', 'Side', ['mortise-tenon', 'dado', 'stopped-dado', 'butt']]]);
+    expect(summary(doc, sites)).toEqual([['Shelf', 'Side', ['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt']]]);
     const out = featureAllowed(doc, sites);
     const shelf = indexOf(doc, 'Shelf');
-    expect(out.sites[0]!.allowed).toEqual(['butt']);
+    expect(out.sites[0]!.allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual(['mortise-tenon', 'dado', 'stopped-dado'].map((kind) => ({ site: 1, kind, part: shelf, feature: 'edge band' })));
-    expect(lineFor(doc, out.sites, out.ruledOut, 1)).toBe("Shelf → Side: left as a butt — Shelf's edge band is in the way of every joint.");
+    expect(lineFor(doc, out.sites, out.ruledOut, 1)).toBe("Shelf → Side: mortise and tenon, dado and stopped dado ruled out — Shelf's edge band is in the way.");
   });
 });
 
@@ -128,7 +128,7 @@ describe('the growing end (P9, P11)', () => {
     const rail = named(doc, 'Rail');
     expect(localEnd(rail, 'length', -1)).toBe('min');
     expect(tenonSection(rail.thickness, rail.width).shoulder).toBe(0.5);
-    expect(summary(doc, findSites(doc))).toEqual([['Rail', 'Leg', ['mortise-tenon', 'dado', 'butt']]]);
+    expect(summary(doc, findSites(doc))).toEqual([['Rail', 'Leg', ['mortise-tenon', 'dado', 'loose-tenon', 'butt']]]);
   });
   // P9: the 1/4 case IS "a tenon's new-wood waste never meets a long-edge band": the shoulder waste on that edge (width
   // [0, 1/2], in the new wood) would meet the strip if judged on the mid-trial board.
@@ -142,7 +142,7 @@ describe('the growing end (P9, P11)', () => {
   it('solid edging at 5/8 (deeper than the shoulder) rules the tenon out; the dado is kept (Review Focus 1)', () => {
     const doc = edged(solid(0.625));
     const out = featureAllowed(doc, findSites(doc));
-    expect(out.sites[0]!.allowed).toEqual(['dado', 'butt']);
+    expect(out.sites[0]!.allowed).toEqual(['dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([{ site: 1, kind: 'mortise-tenon', part: indexOf(doc, 'Rail'), feature: 'edge band' }]);
   });
   it('tape along the edge keeps every kind; a thick tape takes the tenon-section rule as solid edging does', () => {
@@ -158,7 +158,7 @@ describe('the growing end (P9, P11)', () => {
   it.each([['tape of thickness 0', tape(0)], ['a thick tape', tape(0.0625)], ['solid edging', solid(0.25)]])('%s on the tenoned end rules the growing kinds out', (_n, type) => {
     const doc = banded(LEG_RAIL(), [type], { Rail: { bands: (b) => [[sideAt(b, 'length', -1), type.id]] } });
     const out = featureAllowed(doc, findSites(doc));
-    expect(out.sites[0]!.allowed).toEqual(['butt']);
+    expect(out.sites[0]!.allowed).toEqual(['loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual(['mortise-tenon', 'dado'].map((kind) => ({ site: 1, kind, part: indexOf(doc, 'Rail'), feature: 'edge band' })));
   });
   it('a band on the far end leaves the growing end alone', () => {
@@ -197,9 +197,9 @@ describe('the user\'s dado ruling (P11): an edged shelf is housed whole', () => 
   it('a shelf with 3/4" solid edging on its front, entering a dado: dado and stopped-dado kept, the tenon ruled out', () => {
     const d = doc();
     const sites = findSites(d);
-    expect(summary(d, sites)).toEqual([['Shelf', 'Side', ['mortise-tenon', 'dado', 'stopped-dado', 'butt']]]);
+    expect(summary(d, sites)).toEqual([['Shelf', 'Side', ['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt']]]);
     const out = featureAllowed(d, sites);
-    expect(out.sites[0]!.allowed).toEqual(['dado', 'stopped-dado', 'butt']);
+    expect(out.sites[0]!.allowed).toEqual(['dado', 'stopped-dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([{ site: 1, kind: 'mortise-tenon', part: indexOf(d, 'Shelf'), feature: 'edge band' }]);
     expect(lineFor(d, out.sites, out.ruledOut, 1)).toBe("Shelf → Side: mortise and tenon ruled out — Shelf's edge band is in the way.");
   });
@@ -238,7 +238,7 @@ describe('pockets (P9)', () => {
   it('edging at 1/4 (touching the stopped groove): dado ruled out; stopped-dado and the tenon kept', () => {
     const doc = edgedSide(solid(0.25));
     const out = featureAllowed(doc, findSites(doc));
-    expect(out.sites[0]!.allowed).toEqual(['mortise-tenon', 'stopped-dado', 'butt']);
+    expect(out.sites[0]!.allowed).toEqual(['mortise-tenon', 'stopped-dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([{ site: 1, kind: 'dado', part: indexOf(doc, 'Side'), feature: 'edge band' }]);
   });
   it('edging a sliver deeper than 1/4 (1/4 + 1e-6): the stop\'s smallest inset rises to the next 1/16 (5/16), stopped-dado kept (F2)', () => {
@@ -246,14 +246,14 @@ describe('pockets (P9)', () => {
     const sites = findSites(doc);
     expect(rangesOf(sites[0]!, doc).inset({ axis: 2, end: 'min' })).toEqual([0.3125, 5.625]);
     const out = featureAllowed(doc, sites);
-    expect(out.sites[0]!.allowed).toEqual(['mortise-tenon', 'stopped-dado', 'butt']);
+    expect(out.sites[0]!.allowed).toEqual(['mortise-tenon', 'stopped-dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut.map((r) => [r.kind, r.feature])).toEqual([['dado', 'edge band']]);
   });
   it('a mortise landing inside a receiver\'s 3/4 edging strip: mortise-tenon ruled out (Review Focus 3); the stopped dado clears it (F2)', () => {
     const doc = edgedSide(solid(0.75));
     const out = featureAllowed(doc, findSites(doc));
     const side = indexOf(doc, 'Side');
-    expect(out.sites[0]!.allowed).toEqual(['stopped-dado', 'butt']);
+    expect(out.sites[0]!.allowed).toEqual(['stopped-dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual(['mortise-tenon', 'dado'].map((kind) => ({ site: 1, kind, part: side, feature: 'edge band' })));
   });
   it('tape on the receiver\'s front edge has no region: a through dado across it is accepted (§3.3)', () => {
@@ -340,9 +340,9 @@ describe('the receiver\'s edging raises a stopped dado\'s smallest inset (final 
   });
   it('a band-free project\'s ranges and site message are byte for byte as before', () => {
     const side = SIDE();
-    expect(siteMessage(side, findSites(side))).toBe("Parts:\n- Side (oak): 0.75 x 30 x 12 in, x 0–0.75, y 0–30, z 0–12\n- Shelf (oak): 20 x 0.75 x 11.25 in, x 0.75–20.75, y 12–12.75, z 0–11.25\n\nSites:\n1. Shelf → Side — end into face, meeting on X (Shelf's -X face). Allowed: mortise-tenon (tenonLength 0.5–0.5), dado (depth 0.125–0.375), stopped-dado (depth 0.125–0.375; stopAt -Z with inset 0.25–5.625), butt.");
+    expect(siteMessage(side, findSites(side))).toBe("Parts:\n- Side (oak): 0.75 x 30 x 12 in, x 0–0.75, y 0–30, z 0–12\n- Shelf (oak): 20 x 0.75 x 11.25 in, x 0.75–20.75, y 12–12.75, z 0–11.25\n\nSites:\n1. Shelf → Side — end into face, meeting on X (Shelf's -X face). Allowed: mortise-tenon (tenonLength 0.5–0.5), dado (depth 0.125–0.375), stopped-dado (depth 0.125–0.375; stopAt -Z with inset 0.25–5.625), loose-tenon, butt.");
     const book = BOOKCASE();
-    expect(siteMessage(book, findSites(book))).toBe("Parts:\n- Left (oak): 0.75 x 30 x 11.25 in, x 0–0.75, y 0–30, z 0–11.25\n- Right (oak): 0.75 x 30 x 11.25 in, x 20.75–21.5, y 0–30, z 0–11.25\n- Shelf (oak): 20 x 0.75 x 11.25 in, x 0.75–20.75, y 12–12.75, z 0–11.25\n- Back (oak): 21.5 x 30 x 0.25 in, x 0–21.5, y 0–30, z 11.25–11.5\n\nSites:\n1. Shelf → Left — end into face, meeting on X (Shelf's -X face). Allowed: mortise-tenon (tenonLength 0.5–0.5), dado (depth 0.125–0.375), stopped-dado (depth 0.125–0.375; stopAt -Z with inset 0.25–5.625 or +Z with inset 0.25–5.625), butt.\n2. Shelf → Right — end into face, meeting on X (Shelf's +X face). Allowed: mortise-tenon (tenonLength 0.5–0.5), dado (depth 0.125–0.375), stopped-dado (depth 0.125–0.375; stopAt -Z with inset 0.25–5.625 or +Z with inset 0.25–5.625), butt.\n3. Back → Left — face against edge, meeting on Z (Back's -Z face). Allowed: rabbet (depth 0.125–0.375), butt.\n4. Back → Right — face against edge, meeting on Z (Back's -Z face). Allowed: rabbet (depth 0.125–0.375), butt.");
+    expect(siteMessage(book, findSites(book))).toBe("Parts:\n- Left (oak): 0.75 x 30 x 11.25 in, x 0–0.75, y 0–30, z 0–11.25\n- Right (oak): 0.75 x 30 x 11.25 in, x 20.75–21.5, y 0–30, z 0–11.25\n- Shelf (oak): 20 x 0.75 x 11.25 in, x 0.75–20.75, y 12–12.75, z 0–11.25\n- Back (oak): 21.5 x 30 x 0.25 in, x 0–21.5, y 0–30, z 11.25–11.5\n\nSites:\n1. Shelf → Left — end into face, meeting on X (Shelf's -X face). Allowed: mortise-tenon (tenonLength 0.5–0.5), dado (depth 0.125–0.375), stopped-dado (depth 0.125–0.375; stopAt -Z with inset 0.25–5.625 or +Z with inset 0.25–5.625), loose-tenon, butt.\n2. Shelf → Right — end into face, meeting on X (Shelf's +X face). Allowed: mortise-tenon (tenonLength 0.5–0.5), dado (depth 0.125–0.375), stopped-dado (depth 0.125–0.375; stopAt -Z with inset 0.25–5.625 or +Z with inset 0.25–5.625), loose-tenon, butt.\n3. Back → Left — face against edge, meeting on Z (Back's -Z face). Allowed: rabbet (depth 0.125–0.375), butt.\n4. Back → Right — face against edge, meeting on Z (Back's -Z face). Allowed: rabbet (depth 0.125–0.375), butt.");
   });
 });
 
@@ -360,13 +360,13 @@ describe('"Offer clear ends" (the user\'s ruling, 2026-10-22): an end whose tria
     expect(found.map((s) => s.stopEnds)).toEqual([[FRONT, BACK], [FRONT, BACK]]);
     const out = featureAllowed(doc, found);
     for (const s of out.sites) {
-      expect(s.allowed).toEqual(['stopped-dado', 'butt']);
+      expect(s.allowed).toEqual(['stopped-dado', 'loose-tenon', 'butt']);
       expect(s.stopEnds).toEqual([FRONT]);
     }
     // ruled out: the tenon and the dado only; the dropped end writes no summary entry
     expect(out.ruledOut.map((r) => [r.site, r.kind])).toEqual([[1, 'mortise-tenon'], [1, 'dado'], [2, 'mortise-tenon'], [2, 'dado']]);
     const m = siteMessage(doc, out.sites);
-    expect(m).toContain('stopped-dado (depth 0.125–0.375; stopAt -Z with inset 0.75–5.625), butt.');
+    expect(m).toContain('stopped-dado (depth 0.125–0.375; stopAt -Z with inset 0.75–5.625), loose-tenon, butt.');
     expect(m).not.toContain('+Z with inset');
     // joined at the front end, both grooves clear the edging
     const choices = out.sites.map((s) => ({ site: s.id, joint: 'stopped-dado' as const, depth: 0.375, stopAt: FRONT, inset: 0.75 }));
@@ -397,7 +397,7 @@ describe('"Offer clear ends" (the user\'s ruling, 2026-10-22): an end whose tria
     expect(left.stopEnds).toEqual([FRONT, BACK]);
     const out = featureAllowed(doc, found);
     const s = out.sites.find((x) => x.id === left.id)!;
-    expect(s.allowed).toEqual(['mortise-tenon', 'stopped-dado', 'butt']);
+    expect(s.allowed).toEqual(['mortise-tenon', 'stopped-dado', 'loose-tenon', 'butt']);
     expect(s.stopEnds).toEqual([FRONT]);
     expect(out.ruledOut).toEqual([{ site: left.id, kind: 'dado', part: indexOf(doc, 'Left'), feature: 'holes' }]);
     // the other site is untouched: the same object
@@ -409,7 +409,7 @@ describe('"Offer clear ends" (the user\'s ruling, 2026-10-22): an end whose tria
     const found = findSites(doc);
     const out = featureAllowed(doc, found);
     for (const [i, s] of out.sites.entries()) {
-      expect(s.allowed).toEqual(['butt']);
+      expect(s.allowed).toEqual(['loose-tenon', 'butt']);
       expect(s.stopEnds).toEqual(found[i]!.stopEnds);
     }
     expect(out.ruledOut.filter((r) => r.kind === 'stopped-dado')).toEqual([
@@ -445,7 +445,7 @@ describe('trims (P11)', () => {
     for (const s of rabbets) expect(out.sites[sites.indexOf(s)]).toBe(s);
     // It is on the shelf's end into Left: that site's growing kinds go.
     const intoLeft = sites.find((s) => s.enter === indexOf(doc, 'Shelf') && doc.boards[s.receive]!.name === 'Left')!;
-    expect(out.sites[sites.indexOf(intoLeft)]!.allowed).toEqual(['butt']);
+    expect(out.sites[sites.indexOf(intoLeft)]!.allowed).toEqual(['loose-tenon', 'butt']);
   });
 });
 
@@ -463,7 +463,7 @@ describe('Review Focus 4', () => {
     expect(rangesOf(sites[0]!, doc).inset({ axis: 2, end: 'min' })[0]).toBe(0.625);
     const out = featureAllowed(doc, sites);
     const side = indexOf(doc, 'Side');
-    expect(out.sites[0]!.allowed).toEqual(['stopped-dado', 'butt']);
+    expect(out.sites[0]!.allowed).toEqual(['stopped-dado', 'loose-tenon', 'butt']);
     expect(out.ruledOut).toEqual([
       { site: 1, kind: 'mortise-tenon', part: side, feature: 'edge band' },
       { site: 1, kind: 'dado', part: side, feature: 'curve' },
