@@ -4466,8 +4466,24 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       representative's list (its order and ids). A turned copy meets its joints end-reversed, and mortises are stored UNSORTED
       (`withMortises`; slots, kerfs and face slots are sorted by their writers, dowel rows by `canonical`), so its list came out
       reversed and the action was refused as "different mortises" (master at Rows 1; at Rows 2 once fu 951 made those joints
-      plannable). A REAL disagreement still refuses: quarter-turned legs with a turn-0 copy keep different ENDS (each copy loses a
-      different joint to the corner rule; fu 959, a known gap, pinned in `looseTenons.turnedCopy.test.ts`).
+      plannable). A REAL disagreement (quarter-turned legs with a turn-0 copy keep different ENDS, each copy losing a different joint
+      to the corner rule) refused until fu 959 (below).
+      **A SKIP ON ONE COPY SKIPS EVERY COPY** (fu 959, spec `2026-12-07-sloyd-copy-symmetric-skips-design.md`): TWINS are the taken
+      joints at one stored contact (storage key, face, `from`, and the contact's `r`/`q` in that face's own coordinates, to 1e-6) of a
+      stored part several world copies share; a Shape's users are EXCLUDED (step 9 groups them by Shape and the union writes them one
+      list, so a partly-live class there is not refused and must not start skipping). Classes by union-find (`classOf`, rooted at the
+      least joint). The step 7–8 loop runs EXACTLY as before; only when it SETTLES (no corner, no fault) does `partTwin` find the first
+      live joint, in joint order, with a skipped twin, skip it through `skipTaken` in the copies' words (`looseCopySkip`, naming the
+      skipped twin), and the loop goes on. A twin skip blames nothing, so fu 953's termination argument holds unchanged (it drops `k`
+      and re-admits only joints `k` blamed, each later). A plan whose classes are whole when the loop settles never reaches the step:
+      byte for byte as before, skip order and words included. An EAGER class skip (twins dropped inside every `skipTaken`, a class
+      re-admitted whole) was measured and REJECTED: it re-orders and re-words plans that work today (fu 951's definition-table
+      snapshots) and needs a class-level gate on re-admission. Measured (`docs/superpowers/plans/959-scan/`): against production,
+      every run equal except `defs` 204, `defsr1` 288, Rows Auto `defs` 344 and Domino `defs` 176 refused → planned; Again over `defs`
+      204 refused → planned, and 7 quarter-turned rows whose Again refused now return a plan of 0 joints (the document unchanged,
+      the skips named); against master 0 fewer, 0 planned → refused; 0 faults, 0 strays. Pinned in `looseTenons.turnedCopy.test.ts`
+      and Q6 of `looseTenons.linkedCornerStagger.test.ts`. A joint skipped BEFORE step 7 on one copy only (a pre-taken skip) is not a
+      twin and still refuses at step 9.
       **LINKED parts: the UNION** (fu 938, spec `2026-12-02-sloyd-loose-linked-legs-design.md`): steps 7–9 group planned entries by
       STORAGE TARGET. Every world user of one Shape is ONE target, judged on ONE representative (the Shape's first world user): every
       geometric field of a linked part is shared (inv 45), so what holds there holds on every user. Each entry's mortise is carried into
