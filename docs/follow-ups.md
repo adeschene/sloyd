@@ -9858,6 +9858,12 @@ link mate, the raked-leg stale-finder measure.
 **Status:** NARROWED 2026-12-07 (same branch): "taken" through a link mate is already pinned by later tests (`aprons.test.ts` "a
 mortise seated through a mate whose link AGREES …: taken" and "… a link MATE's apron is seated in …"): restricting `metMortise`'s
 users to the leg itself fails both. Open, test hygiene: the leaning-part seat and mouth-snap tests, the raked-leg stale-finder measure.
+**Status:** NARROWED 2026-12-07 (same branch): the two leaning-part tests added to `mortiseJoints.test.ts`. (1) A rect tenon ON a
+leaning part: a raked, levelled post tenoned on its level top, a flat rail mortised from the tenon's world prism; seated (one
+joint), and the same mortise seats nothing once the post's lean is removed; mutated: `seatedInMortise` reading the tenon's axis
+lean-free fails it (no earlier test did: every tenon was on an unleaned part). (2) The raked posts' mouth corners and centre are
+snap points where the leaning part puts them, never where the unleaned part would; the lean is applied once to the whole lattice
+(`boardSnapPoints`), so the mutation is dropping that mapping, which fails it. Open, test hygiene: the raked-leg stale-finder measure.
 
 **729. Hygiene (task reviews).** Duplicated local `positive`/`side` predicates in `validateRectTenons` and `validateMortises` (Task 1);
 `mortises.ts` `boxMeets` copies `pieceOffFlat`'s contact rule, which differs from `tiltedOffFlat`'s closed rule (Task 2); a

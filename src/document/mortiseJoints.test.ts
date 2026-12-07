@@ -8,7 +8,7 @@ import { checkDesign, contactRegions, TOUCH, type DesignLimits } from './designC
 import { chooseFace, leans, slopeOf } from './lean';
 import { levelPlan } from './levelEnds';
 import { mirrorPart } from './frames';
-import { fromWorld, toWorld } from './snapPoints';
+import { boardSnapPoints, fromWorld, toWorld } from './snapPoints';
 import { apronFrame } from './aprons';
 import { builtRectTenons, rectTenonCorners, rectTenonFaults, shoulderPlane } from './rectTenons';
 import { mortiseFaults, mortiseFrame, stepCentre } from './mortises';
@@ -611,5 +611,57 @@ describe('a through mortise (through-tenons spec §5, §7.3)', () => {
   it('mortiseText of a through mortise has no depth; a blind one is unchanged', () => {
     expect(mortiseText(tA, IN)).toBe('Mortise 1/2" × 1/2", through, in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side');
     expect(mortiseText(mA, IN)).toBe('Mortise 1/2" × 1/2" × 1-1/16" deep in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side');
+  });
+});
+
+describe('a rect tenon ON a leaning part (fu 728, Task 5): the seat composes the TENON part\'s lean', () => {
+  // A raked, levelled post (`rakedPosts`' Post B) carries a 1/2" square tenon on its level TOP end; a flat rail lies on that
+  // level top, its mortise built from the tenon's WORLD prism (`mortiseFor`), so it is tilted by the rake.
+  function tenonedPost(leanKept = true) {
+    const post0 = rakedPosts()[1];
+    const post: Board = { ...post0, rectTenons: [sqTenon('tp', 'max', { width: 0.5, widthInset: 0.5, thickness: 0.5, thicknessInset: 0.5 })] };
+    const topY = Math.max(...rectTenonCorners(post, post.rectTenons![0]!).slice(0, 4).map((p) => W(post, p)[1]!));
+    const shoulderX = rectTenonCorners(post, post.rectTenons![0]!).slice(0, 4).map((p) => W(post, p)[0]!);
+    const x0 = Math.min(...shoulderX) - 3;
+    const rail0 = createBoard({ name: 'Rail', posture: 'flat', length: 8, width: 3, thickness: 1.5, position: [x0, topY, -1.5] });
+    const rail: Board = { ...rail0, mortises: [mortiseFor(rail0, post, post.rectTenons![0]!, TL + CLEAR, 'm')] };
+    const shown = leanKept ? post : (({ lean: _l, ...rest }) => rest as Board)(post);
+    return flatOf(shown, rail);
+  }
+
+  it('is what it claims: the post leans, its tenon builds fault-free, the rail\'s mortise is tilted and fault-free', () => {
+    const doc = tenonedPost();
+    const [post, rail] = doc.boards as [Board, Board];
+    expect(leans(post)).toBe(true);
+    expect(builtRectTenons(post)).toHaveLength(1);
+    expect(rectTenonFaults(post, post.rectTenons![0]!, doc.bandTypes)).toEqual([]);
+    const m = rail.mortises![0]!;
+    expect(m.tiltAlong ?? m.tiltAcross).toBeDefined();
+    expect(mortiseFaults(rail, m, doc.bandTypes)).toEqual([]);
+  });
+
+  it('seated: one joint, tenon part the leaning post', () => {
+    expect(mortiseJoints(tenonedPost()).map((j) => [j.tenonPart, j.tenon, j.mortisePart, j.mortise])).toEqual([[0, 'tp', 1, 'm']]);
+  });
+
+  it('the same mortise with the post\'s lean removed seats nothing (the lean is composed, not ignored)', () => {
+    expect(mortiseJoints(tenonedPost(false))).toEqual([]);
+  });
+});
+
+describe('a leaning part\'s mortise mouth snap points (fu 728, Task 4)', () => {
+  it('each raked post offers its mouth\'s four corners and centre where the LEANING part puts them in the world', () => {
+    const doc = raked().doc;
+    for (const post of (doc.boards as Board[]).slice(0, 2)) {
+      expect(leans(post)).toBe(true);
+      const pts = boardSnapPoints(post);
+      const has = (at: P, kind: string) => pts.some((p) => p.kind === kind && Math.hypot(...sub(p.at, at)) < 1e-9);
+      const f = mortiseFrame(post, post.mortises![0]!);
+      for (const c of f.mouth) expect(has(W(post, c), 'corner')).toBe(true);
+      expect(has(W(post, scale(f.mouth.reduce((s, p) => add(s, p), [0, 0, 0] as V3), 1 / 4)), 'face-center')).toBe(true);
+      // Not where the same part would put them unleaned (the rake moves the top of a 24" post well past 1e-9).
+      const plain = (({ lean: _l, ...r }) => r as Board)(post);
+      expect(f.mouth.some((c) => has(W(plain, c), 'corner'))).toBe(false);
+    }
   });
 });
