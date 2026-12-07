@@ -19,7 +19,7 @@ import { compoundRefusal, faceSlotRefusal, joineryRefusal, keyRefusal, leaningRe
 import { findSites } from './joints/sites';
 import { carryFromOriginal } from '../document/featureCarry';
 import { featuredNote } from '../document/carryText';
-import { keptNote } from '../document/leanKeep';
+import { keptNote, keptUse } from '../document/leanKeep';
 import { isTilted } from '../document/holeTilt';
 import { claimThenDecide, firstBrokenSet, restoreFingerSets } from './joints/fingerClaim';
 import { boxJointsThroughJoints } from '../document/boxJointText';
@@ -51,7 +51,7 @@ export function refineMessage(design: GeneratedDesign, s: RefineSettings, catalo
     ...(kept ? [kept, ''] : []),
     ...(customs.length > 0 ? [`Custom materials in this design: ${customs.map((id) => `"${id}" is ${catalog!.label(id)}`).join('; ')}.`, ''] : []),
     ...(edgings.length > 0 ? [`Edging types in this design: ${edgings.join('; ')}.`, ''] : []),
-    `Change it as follows: ${s.instruction.trim()}`, '', KEEP_LINE, '', 'Hard limits:', ...limitLines(s),
+    `Change it as follows: ${s.instruction.trim()}`, '', KEEP_LINE, '', 'Hard limits:', ...limitLines(s, kept ? keptUse(original!) : undefined),
   ].join('\n');
 }
 

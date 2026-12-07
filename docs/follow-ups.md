@@ -7374,6 +7374,13 @@ placed ceiling, but `limitLines` does not tell the model that they use part of "
 cap gets a `too-many-parts` fault it cannot explain. Candidate: subtract the kept parts in `limitLines`' numbers, or exclude them from
 the cap.
 **Status:** open.
+**Status:** BUILT 2026-12-07 on branch `kept-part-caps-442` (Claude's call under the user's "use your best judgement"; not merged, not
+deployed; no schema change). The first candidate: `limitLines(s, kept?)` gives what is LEFT of both caps, `- At most 26 different parts
+(an assembly's parts count once) and 116 placed parts (moderate detail), besides the parts kept as is.`; `keptUse` (`leanKeep.ts`)
+counts the kept set with the run's own two counters (`distinctParts`, `worldParts`), so a kept assembly counts its parts once toward
+distinct and once per placement toward placed. Excluding them from the cap was not taken: the placed ceiling is a real size limit
+and the kept parts are in the result. Nothing kept: the line is byte for byte as before (pinned). Tests mutated (no `kept` argument;
+`placed` counted as distinct): both fail. No browser check: prompt text only, pinned by unit test.
 
 **443. A model ASSEMBLY placement named like a kept part is silently renamed (Task 12 review minor).** `designToDocument`'s `kept`
 drop (spec §8(e)) catches a LOOSE model part whose cleaned name equals a kept flat name and reports it on the done view's `Replaced by

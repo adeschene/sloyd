@@ -136,13 +136,18 @@ export function limitsOf(s: LimitSettings): DesignLimits {
   return { width: s.width, depth: s.depth, height: s.height, maxParts: placedCeiling(s.detail) };
 }
 
-/** The hard-limit lines Generate and Refine both send — one source. */
-export function limitLines(s: LimitSettings): string[] {
+/** The hard-limit lines Generate and Refine both send — one source. `kept` (Refine): what the parts kept as is already use of
+ *  the two part caps, which the run's checks count (fu 442); the line then gives what is LEFT. None, or nothing kept: the line
+ *  is byte for byte as before. */
+export function limitLines(s: LimitSettings, kept?: { distinct: number; placed: number }): string[] {
   const lines: string[] = [];
   if (s.width !== null) lines.push(`- Overall width (X) at most ${s.width}in.`);
   if (s.depth !== null) lines.push(`- Overall depth (Z) at most ${s.depth}in.`);
   if (s.height !== null) lines.push(`- Overall height (Y) at most ${s.height}in.`);
-  lines.push(`- At most ${DETAIL_CAPS[s.detail]} different parts (an assembly's parts count once) and ${placedCeiling(s.detail)} placed parts (${s.detail} detail).`);
+  const some = kept !== undefined && (kept.distinct > 0 || kept.placed > 0);
+  const distinct = Math.max(0, DETAIL_CAPS[s.detail] - (some ? kept.distinct : 0));
+  const placed = Math.max(0, placedCeiling(s.detail) - (some ? kept.placed : 0));
+  lines.push(`- At most ${distinct} different parts (an assembly's parts count once) and ${placed} placed parts (${s.detail} detail)${some ? ', besides the parts kept as is' : ''}.`);
   return lines;
 }
 
