@@ -166,7 +166,9 @@ describe('buildLoose (fu 905 r2 D4)', () => {
       expect(shapeUsers(table())).toEqual(['bl,br,fl,fr']);
       const { out } = built(table(), (e) => (e === 'fa' ? loose : undefined));
       expect(out.joined).toHaveLength(2);
-      expect(out.notes).toEqual([]);
+      // ONE note for the unlink (spec A13), the unlinked parts' flat names in flat order; never a skip.
+      expect(out.notes).toEqual(['Front left leg and Front right leg unlinked: joinery gave them loose tenons their linked parts do not have.']);
+      expect(out.skipped).toEqual([]);
       expect(mortised(out.doc)).toEqual(['fa', 'fl', 'fr']);
       expect(pairsOf(out.doc).map((p) => p.parts).sort()).toEqual(['fa|fl', 'fa|fr']);
       expect(shapeUsers(out.doc)).toEqual(['bl,br']);
@@ -181,7 +183,7 @@ describe('buildLoose (fu 905 r2 D4)', () => {
       // leg's +z mortise on the back left leg too, where the left apron butts (unchosen).
       const { out, flat, sites } = built(table(), (e, r) => (e === 'fa' || e === 'ba' || (e === 'la' && r === 'fl') ? loose : undefined));
       expect(out.joined).toHaveLength(5);
-      expect(out.notes).toEqual([]);
+      expect(out.notes).toEqual(['Front left leg, Front right leg, Back left leg and Back right leg unlinked: joinery gave them loose tenons their linked parts do not have.']);
       expect(pairsOf(out.doc).map((p) => p.parts).sort()).toEqual(['ba|bl', 'ba|br', 'fa|fl', 'fa|fr', 'fl|la']);
       const paired = new Set(pairsOf(out.doc).flatMap((p) => p.halves));
       expect(halvesIn(out.doc).filter((h) => !paired.has(h))).toEqual([]);
@@ -196,6 +198,7 @@ describe('buildLoose (fu 905 r2 D4)', () => {
       expect(shapeUsers(doc)).toEqual(['bl,br,fl,fr']);
       const { out } = built(doc, (e) => (e === 'fa' ? loose : undefined));
       expect(out.joined).toHaveLength(2);
+      expect(out.notes).toEqual(['Front left leg and Front right leg unlinked: joinery gave them loose tenons their linked parts do not have.']);
       expect(mortised(out.doc)).toEqual(['fa', 'fl', 'fr']);
       expect(shapeUsers(out.doc)).toEqual(['bl,br']);
     });
@@ -250,6 +253,23 @@ describe('buildLoose (fu 905 r2 D4)', () => {
     const msg = jointsRepairMessage([], out.skipped);
     expect(msg).toContain(`Site ${a}: the loose tenon could not be made (${s.reason}); choose another joint.`);
     expect(jointsRepairMessage([])).toBe('The joints you chose cause 0 new problems:\n\n\nReturn the whole joint list again, changed to avoid them (for example, shorter tenons where two meet).');
+  });
+
+  it('a plan that neither joins nor skips a chosen contact is a refusal: per-site skip notes, never a throw (fix wave)', () => {
+    // A mocked plan accounting for nothing (0 joints, no skips): no real plan reproduces it. Without the accounting guard every
+    // site would count as joined and `assertRecognised` would throw inside the paid run's evaluate.
+    state.refuse = () => ({ parts: new Map(), joints: 0, skipped: [], skippedIds: [], newTypes: [], doubled: 0 });
+    const { out, tree, flat, sites } = built(frame(), (e) => (e === 'ra' || e === 'lo' ? loose : undefined));
+    // The together call, then one per site.
+    expect(planner).toHaveBeenCalledTimes(5);
+    expect(out.joined).toEqual([]);
+    expect(out.doc).toBe(tree);
+    const why = 'the loose tenon plan did not account for this joint';
+    const ids = (['ra', 'lo'] as const).flatMap((e) => (['pa', 'pb'] as const).map((r) => ({ e, r, site: siteOf(flat, sites, e, r) })))
+      .sort((x, y) => x.site - y.site);
+    expect(out.skipped).toEqual(ids.map(({ site }) => ({ site, reason: why })));
+    const names: Record<string, string> = { ra: 'Rail', lo: 'Lower', pa: 'Post A', pb: 'Post B' };
+    expect(out.notes).toEqual(ids.map(({ e, r }) => `${names[e]} → ${names[r]}: left as a butt — ${why}.`));
   });
 
   it('ASSERTED (inv 71): a joined site with no recognised pair throws', () => {

@@ -6,7 +6,7 @@ import { EPS } from '../../document/tolerance';
 import { dot, sub } from '../../document/vec';
 import { leans } from '../../document/lean';
 import { applyLooseTenons, looseTenonPlan, type LoosePlan } from '../../document/looseTenonPlan';
-import { looseLinkSplit, looseLinkedDisagree } from '../../document/looseTenonText';
+import { looseLinkSplit, looseLinkedDisagree, looseUnlinked } from '../../document/looseTenonText';
 import { looseTenonJoints } from '../../document/looseTenons';
 import { LOOSE_AUTO, chosenContact } from './alreadyJoined';
 import type { JointChoice } from './recipes';
@@ -35,6 +35,10 @@ const isLinkRefusal = (s: string) => s.endsWith(looseLinkedDisagree([''])) || s.
 const NO_SINGLE_CONTACT = 'they do not meet at one face';
 /** A stray no unlink cured (a Shape's union still lands where no loose tenon was chosen): the site is left butt. Copy review fu 973. */
 const LINKED_STRAY = 'a linked part would get a mortise where no loose tenon was chosen';
+/** A plan whose joints and skips at the set's contacts do not account for every site (the trial's fail safe, `narrowSites`): read
+ *  as a refusal, so the per-site fallback and its skip notes take over, never a throw in `assertRecognised` (fix wave). Copy review
+ *  fu 973. */
+const UNACCOUNTED = 'the loose tenon plan did not account for this joint';
 
 /**
  * Joinery's loose build (fu 905 r2 D4): the sites `choices` names `loose-tenon` are joined through THE planner (`looseTenonPlan` +
@@ -46,7 +50,9 @@ const LINKED_STRAY = 'a linked part would get a mortise where no loose tenon was
  * or the planner refuses for a link reason, the chosen parts that share a Shape with the evidence are unlinked (`unlinkParts`,
  * inv 45: each keeps its resolved fields; a Shape left one user dissolves) and the plan is made again; then every chosen Shape user;
  * a stray still there is a refusal (`LINKED_STRAY`), and only a stray with no Shape user written (the planner broke `only`) throws. A whole-action refusal of the together plan: each site is planned ALONE, in site order, on
- * the running result. Every refusal or skip leaves its site butt with a note (`<enter> → <receive>: left as a butt — <reason>.`).
+ * the running result. Every refusal or skip leaves its site butt with a note (`<enter> → <receive>: left as a butt — <reason>.`); a
+ * plan that neither joins nor skips a chosen contact is a refusal (`UNACCOUNTED`). A build that unlinked chosen parts says so in ONE
+ * note (`looseUnlinked`).
  *
  * ASSERTED (inv 71): every joined site's two parts share a pair `looseTenonJoints` recognises. With no loose choice, or nothing
  * joined, `doc` is `tree` itself and the planner is not called in the first case.
@@ -102,6 +108,16 @@ export function buildLoose(tree: SloydDocument, flat: FlatDocument, sites: reado
     const [enter, receive] = c ? [c.enter, c.receive] : [cur.boards[site.enter]!.name, cur.boards[site.receive]!.name];
     return `${enter} → ${receive}: left as a butt — ${s.reason}.`;
   });
+  // ONE note when the build unlinked anything (spec A13): a chosen site's part that was a Shape user in `tree` and is none in `doc`
+  // (an unlink that landed; a discarded attempt's is not), named in flat order. A partner that is in no chosen site, whose Shape
+  // dissolved under it, got no loose tenon and is not named.
+  if (doc !== tree) {
+    const shapeOf = (d: SloydDocument) => new Map(worldParts(d).map((b) => [b.id, b.shape] as const));
+    const [was, now] = [shapeOf(tree), shapeOf(doc)];
+    const named = new Set(all.flatMap((c) => c.ids));
+    const unlinked = cur.boards.filter((b) => named.has(b.id) && was.get(b.id) !== undefined && now.get(b.id) === undefined).map((b) => b.name);
+    if (unlinked.length > 0) notes.push(looseUnlinked(unlinked));
+  }
   return { doc, joined, skipped, notes };
 }
 
@@ -150,6 +166,9 @@ function attempt(doc: SloydDocument, set: readonly Chosen[]): Attempt {
     const world = worldParts(doc);
     return { kind: 'stray', parts, union: world.some((b) => plan.parts.has(b.id) && b.shape !== undefined) };
   }
+  // Accounting (the trial's fail safe): every site joined or skipped, or the plan is a refusal (never a link one).
+  const skips = set.filter((c) => plan.skippedIds.some(([a, b]) => c.match({ a, b }))).length;
+  if (plan.joints + skips !== set.length) return { kind: 'refused', reason: UNACCOUNTED, link: false };
   return { kind: 'ok', doc: after, plan };
 }
 

@@ -188,6 +188,13 @@ export const looseCopySkip = (joint: string) =>
 export const looseLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same mortises — select every one's joints or unlink first.`;
 
+/** `a`, `a and b`, `a, b and c`. */
+const listed = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+/** Joinery's loose build unlinked chosen Shape users (fu 905 r2 fix wave, spec A13): ONE note per build, the parts' flat display names
+ *  in flat order. Copy review fu 973. */
+export const looseUnlinked = (names: readonly string[]) =>
+  `${listed(names)} unlinked: joinery gave them loose tenons their linked parts do not have.`;
+
 /** A leaning part in an offered joint (spec §7.1, a whole-action refusal; Ruling 9: this action's own words). */
 export const looseLeaning = (name: string) => `${name} leans — clear the lean before loose-tenoning its joints.`;
 
