@@ -1,3 +1,4 @@
+import type { RefineSettings } from '../generate/refine';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CHANGES_SHOWN, RefineDialog } from './RefineDialog';
@@ -134,7 +135,7 @@ describe('RefineDialog', () => {
   });
 
   it('the estimate is memoised on its inputs: a render changing none of them does not re-run it (fix wave)', () => {
-    const estimate = vi.fn((): CostRange | null => ({ low: 0.05, high: 0.4 }));
+    const estimate = vi.fn((_s: RefineSettings): CostRange | null => ({ low: 0.05, high: 0.4 }));
     const { rerender } = render(<RefineDialog {...base} estimate={estimate} />);
     fireEvent.change(screen.getByLabelText('Instruction'), { target: { value: 'taller' } });
     const calls = estimate.mock.calls.length;
