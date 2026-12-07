@@ -86,10 +86,10 @@ describe('narrowSites (fu 905 D4)', () => {
   });
 
   it('the line', () => {
-    expect(alreadyLooseLine('Rail', 'Post A')).toBe('Rail → Post A: left as it is — already joined with a loose tenon.');
+    expect(alreadyLooseLine('Rail', 'Post A')).toBe('Rail → Post A: left as it is — already loose-tenoned.');
   });
 
-  it('a faulted half is not already joined: that site keeps today\'s ruled-out line', () => {
+  it('a faulted half is not already joined: that site keeps its pre-call line (the rail, mortised, is left alone)', () => {
     // Post A's mortise made deeper than the post: it breaks out through the back, so the recogniser drops it.
     const doc = frame();
     const pa = doc.boards.find((b) => b.id === 'pa') as Board;
@@ -100,7 +100,8 @@ describe('narrowSites (fu 905 D4)', () => {
     const [toA, toB] = idsOf(flat, found, /^Rail$/);
     expect(out.loose).toEqual([toB]);
     const mine = out.ruledOut.filter((r) => r.site === toA);
-    expect(mine.map((r) => [r.kind, flat.boards[r.part]!.name, r.feature])).toEqual([['mortise-tenon', 'Rail', 'mortises'], ['dado', 'Rail', 'mortises']]);
+    const r = flat.boards.findIndex((b) => b.name === 'Rail');
+    expect(mine).toEqual([{ site: toA, kind: 'mortise-tenon', part: r, leftAlone: true }, { site: toA, kind: 'dado', part: r, leftAlone: true }]);
     expect(out.sites.find((s) => s.id === toA)!.allowed).toEqual(['butt']);
   });
 
@@ -238,8 +239,8 @@ describe('runJoinery over a loose-tenoned frame (fu 905 D1, D4)', () => {
     expect(sites).toContain('Lower → Post B — end into face');
     expect(sites).not.toMatch(/\bRail → /);
     expect(out.notes).toEqual([
-      'Rail → Post A: left as it is — already joined with a loose tenon.',
-      'Rail → Post B: left as it is — already joined with a loose tenon.',
+      'Rail → Post A: left as it is — already loose-tenoned.',
+      'Rail → Post B: left as it is — already loose-tenoned.',
     ]);
     expect(out.result.applied.filter((a) => a.joint === 'mortise-tenon')).toHaveLength(2);
     expect(mortisesOf(out.result.doc)).toEqual(mortisesOf(doc));
@@ -262,9 +263,25 @@ describe('runJoinery over a loose-tenoned frame (fu 905 D1, D4)', () => {
     expect(sites).toContain('Lower → Post B — end into face');
     expect(sites).not.toMatch(/\bRail → /);
     expect(out.notes).toEqual([
-      'Rail → Post A: left as it is — already joined with a loose tenon.',
-      'Rail → Post B: left as it is — already joined with a loose tenon.',
+      'Rail → Post A: left as it is — already loose-tenoned.',
+      'Rail → Post B: left as it is — already loose-tenoned.',
     ]);
     expect(mortisesOf(out.result.doc)).toEqual(mortisesOf(d));
+  });
+  it('the notes, end to end: a faulted half\'s site reads the left-alone sentence, a real mortise collision keeps `… in the way`', async () => {
+    // Post A's mortise made deeper than the post (the faulted-half case above): Rail → Post A is left butt by the pre-call
+    // (the rail has two mortises), Rail → Post B is already loose-tenoned. A plain Side entering Post A at the rail's height
+    // (the precedence case above) meets Post A's mortise: a COLLISION, worded as before.
+    const doc = frame(null, [createBoard({ id: 'sd', name: 'Side', posture: 'on-edge', rotation: 90, length: 10, width: 3, thickness: 0.75, position: [-6.375, 10, 0.75] })]);
+    const pa = doc.boards.find((b) => b.id === 'pa') as Board;
+    const d = { ...doc, boards: doc.boards.map((b) => (b.id === 'pa' ? { ...pa, mortises: [{ ...pa.mortises![0]!, depth: 2 }] } : b)) } as SloydDocument;
+    const { client } = lowerTenons(d);
+    const out = await runJoinery(client, d, new AbortController().signal, () => {});
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(out.notes).toEqual([
+      'Rail → Post A: left as a butt — Rail has mortises, so joinery leaves its size and place alone.',
+      'Rail → Post B: left as it is — already loose-tenoned.',
+      "Side → Post A: left as a butt — Post A's mortises are in the way of every joint.",
+    ]);
   });
 });

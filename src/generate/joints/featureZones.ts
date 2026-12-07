@@ -14,7 +14,10 @@ import type { JointKind, Site } from './sites';
 
 /** What ruled a kind out, as the summary names it (spec §3.5; P8's words, `ruledOutText.ts`). */
 export type { FeatureWord };
-export interface RuledOut { site: number; kind: Exclude<JointKind, 'butt'>; part: number; feature: FeatureWord }
+/** A kind ruled out at a site: by a FEATURE of `part` in the way (`feature`), or, before any trial, because the site's ENTERING
+ *  part `part` is one joinery leaves alone (`leftAlone`; fu 905 D2's pre-call, copy review fu 972: its line is the part's
+ *  left-alone sentence, never a feature `in the way`). */
+export type RuledOut = { site: number; kind: Exclude<JointKind, 'butt'>; part: number } & ({ feature: FeatureWord; leftAlone?: never } | { leftAlone: true; feature?: never });
 
 const DIMS: readonly Dimension[] = ['length', 'width', 'thickness'];
 /** Touching is allowed: a conflict is an overlap above float noise on all three dimensions (spec §3.3, amended). */
@@ -317,11 +320,11 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
 
   // Pre-call (fu 905 D2): a kind that grows or moves the ENTERING part (`GROWS_OR_MOVES_E`: every non-butt kind today) would
   // be skipped by `applyJoints` on a part with a rect tenon or a mortise, so its trial would rule nothing out. Each such kind
-  // is ruled out here, before any trial, naming that part. Box-jointed and dovetailed parts are
-  // not (they keep the post-call skip); a carried rider or a trimmed third part stays a post-call refusal.
-  const leftAlone = (s: Site): Hit | null => {
+  // is ruled out here, before any trial, marked `leftAlone` (its line is the part's left-alone sentence, fu 972). Box-jointed
+  // and dovetailed parts are not (they keep the post-call skip); a carried rider or a trimmed third part stays a post-call refusal.
+  const leftAlone = (s: Site): boolean => {
     const b = flat.boards[s.enter]!;
-    return hasMortises(b) ? { part: s.enter, word: 'mortises' } : hasRectTenons(b) ? { part: s.enter, word: 'tenons' } : null;
+    return hasMortises(b) || hasRectTenons(b);
   };
 
   const ruledOut: RuledOut[] = [];
@@ -331,10 +334,13 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     const alone = leftAlone(s);
     for (const kind of s.allowed) {
       if (kind === 'butt') continue;
-      let hit: Hit | null;
       if (alone && GROWS_OR_MOVES_E[kind]) {
-        hit = alone;
-      } else if (kind === 'stopped-dado') {
+        gone.add(kind);
+        ruledOut.push({ site: s.id, kind, part: s.enter, leftAlone: true });
+        continue;
+      }
+      let hit: Hit | null;
+      if (kind === 'stopped-dado') {
         const hits = endHits(s);
         const clear = s.stopEnds.filter((_, i) => hits[i] === null);
         // Some end clears: keep the kind at those ends only. None does: rule it out, naming the first end's hit.

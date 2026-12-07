@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { designToDocument } from '../../document/generated';
 import { createBoard, createDocument, flatDocument, migrateDocument, worldParts } from '../../document/document';
 import type { Board, FlatDocument, Mortise, RectTenon } from '../../document/document';
@@ -7,13 +7,16 @@ import { fingerLayout, fingerSets, notchCuts } from '../../document/boxJoints';
 import { applyDovetails, dovetailPlan } from '../../document/dovetails';
 import { dovetailsOf } from '../../document/dovetailModel';
 import { linkByRole } from '../../document/roleLinks';
-import { rectJointedLeftAlone } from '../../document/rectTenonText';
+import { mortiseFaults } from '../../document/mortises';
+import { rectJointKindsNoun, rectJointedLeftAlone, rectJointedNoun } from '../../document/rectTenonText';
 import { findSites } from './sites';
 import type { Site } from './sites';
 import { applyJoints } from './recipes';
 import { featureAllowed } from './featureZones';
 import { ruledOutLine } from '../../document/ruledOutText';
 import type { JointChoice } from './recipes';
+import { runJoinery } from '../run';
+import type { LlmClient } from '../../llm/types';
 
 /**
  * fu 905 round 1, spec D2: joinery leaves a part with a rect tenon or a mortise alone, as it does a box-jointed or dovetailed
@@ -36,6 +39,8 @@ const rabbetPick = (depth: number) => (s: Site): JointChoice => (s.kind === 'fac
 /** A mortise on a part's broad (thickness) face, `station` along its length: hole-like, never in the bodies. */
 const broadMortise = (id: string, station: number): Mortise =>
   ({ id, face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station, acrossFrom: 'min', inset: 1, long: 1, short: 0.25, depth: 0.5 });
+/** THE left-alone sentence, spelled out here (copy review fu 972), so a change to the helper's words fails these tests. */
+const alone = (part: string, what: string) => `${part} has ${what}, so joinery leaves its size and place alone`;
 const RT: RectTenon = { id: 'rt', end: 'max', length: 1, width: 2, widthFrom: 'min', widthInset: 0.75, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
 
 /** Two 1-3/4" posts, an 18" rail between them, butting both. */
@@ -54,8 +59,8 @@ describe('joinery leaves a tenoned or mortised part\'s size and place alone (fu 
     const b = siteOf(doc, sites, 'Rail', 'Post B')!;
     expect([a, b].every(Boolean)).toBe(true);
     const out = applyJoints(doc, sites, sites.map((s) => (s === a || s === b ? { site: s.id, joint: 'mortise-tenon' as const, tenonLength: 1 } : butt(s))));
-    expect(out.skipped).toEqual([a, b].map((s) => ({ site: s.id, reason: rectJointedLeftAlone('Rail') })));
-    expect(rectJointedLeftAlone('Rail')).toBe('Rail has a tenon or mortise, so joinery leaves its size and place alone');
+    expect(out.skipped).toEqual([a, b].map((s) => ({ site: s.id, reason: alone('Rail', 'a mortise') })));
+    expect(out.skipped[0]!.reason).toBe('Rail has a mortise, so joinery leaves its size and place alone');
     for (const n of ['Rail', 'Post A', 'Post B']) expect(stored(out.doc, n), n).toBe(stored(doc, n));
     expect(flat(out.doc, 'Post A').cuts).toEqual([]);
     expect(flat(out.doc, 'Post B').cuts).toEqual([]);
@@ -75,7 +80,7 @@ describe('joinery leaves a tenoned or mortised part\'s size and place alone (fu 
     const a = siteOf(doc, sites, 'Rail', 'Post A')!;
     expect(a).toBeDefined();
     const out = applyJoints(doc, sites, sites.map((s) => (s === a ? { site: s.id, joint: 'dado' as const, depth: 0.25 } : butt(s))));
-    expect(out.skipped).toEqual([{ site: a.id, reason: rectJointedLeftAlone('Rail') }]);
+    expect(out.skipped).toEqual([{ site: a.id, reason: alone('Rail', 'a tenon') }]);
     expect(stored(out.doc, 'Rail')).toBe(stored(doc, 'Rail'));
     expect(flat(out.doc, 'Post A').cuts).toEqual([]);
   });
@@ -106,7 +111,7 @@ describe('joinery leaves a tenoned or mortised part\'s size and place alone (fu 
       const backSites = sites.filter((s) => s.kind === 'face-against-edge' && doc.boards[s.enter]!.name === 'Back');
       expect(backSites).toHaveLength(2);
       const out = applyJoints(doc, sites, sites.map(rabbetPick(0.375)));
-      expect(out.skipped).toEqual(backSites.map((s) => ({ site: s.id, reason: rectJointedLeftAlone('Back') })));
+      expect(out.skipped).toEqual(backSites.map((s) => ({ site: s.id, reason: alone('Back', 'a mortise') })));
       expect(out.moved).toEqual([]);
       expect(out.trimmed).toEqual([]);
       for (const n of ['Left', 'Right', 'Shelf', 'Back']) expect(stored(out.doc, n), n).toBe(stored(doc, n));
@@ -120,7 +125,7 @@ describe('joinery leaves a tenoned or mortised part\'s size and place alone (fu 
       const backSites = sites.filter((s) => s.kind === 'face-against-edge' && doc.boards[s.enter]!.name === 'Back');
       expect(backSites).toHaveLength(2);
       const out = applyJoints(doc, sites, sites.map(rabbetPick(0.375)));
-      expect(out.skipped).toEqual(backSites.map((s) => ({ site: s.id, reason: rectJointedLeftAlone('Shelf') })));
+      expect(out.skipped).toEqual(backSites.map((s) => ({ site: s.id, reason: alone('Shelf', 'a mortise') })));
       expect(out.moved).toEqual([]);
       expect(out.trimmed).toEqual([]);
       for (const n of ['Left', 'Right', 'Shelf', 'Back']) expect(stored(out.doc, n), n).toBe(stored(doc, n));
@@ -142,7 +147,7 @@ describe('joinery leaves a tenoned or mortised part\'s size and place alone (fu 
       const backSites = sites.filter((s) => s.kind === 'face-against-edge' && doc.boards[s.enter]!.name === 'Back');
       expect(backSites).toHaveLength(2);
       const out = applyJoints(doc, sites, sites.map(rabbetPick(0.375)));
-      expect(out.skipped).toEqual(backSites.map((s) => ({ site: s.id, reason: rectJointedLeftAlone('Cleat') })));
+      expect(out.skipped).toEqual(backSites.map((s) => ({ site: s.id, reason: alone('Cleat', 'a mortise') })));
       expect(out.moved).toEqual([]);
       for (const n of ['Left', 'Right', 'Back', 'Cleat']) expect(stored(out.doc, n), n).toBe(stored(doc, n));
     });
@@ -161,7 +166,7 @@ describe('joinery leaves a tenoned or mortised part\'s size and place alone (fu 
     const e = flat(doc, 'E');
     e.mortises = [{ ...broadMortise('m1', 3), inset: 0.5, long: 0.5 }];
     const out = applyJoints(doc, [site], [{ site: 1, joint: 'half-lap' }]);
-    expect(out.skipped).toEqual([{ site: 1, reason: rectJointedLeftAlone('E') }]);
+    expect(out.skipped).toEqual([{ site: 1, reason: alone('E', 'a mortise') }]);
     expect(out.moved).toEqual([]);
     for (const n of ['R', 'E']) expect(stored(out.doc, n), n).toBe(stored(doc, n));
   });
@@ -204,7 +209,7 @@ describe('joinery leaves a tenoned or mortised part\'s size and place alone (fu 
     const picks = ['Left rail', 'Right rail'].flatMap((r) => sites.filter((s) => doc.boards[s.enter]!.name === r));
     expect(picks).toHaveLength(4);
     const out = applyJoints(doc, sites, sites.map((s) => (picks.includes(s) ? { site: s.id, joint: 'mortise-tenon' as const, tenonLength: 1 } : butt(s))));
-    expect(out.skipped).toEqual(picks.map((s) => ({ site: s.id, reason: rectJointedLeftAlone(doc.boards[s.enter]!.name) })));
+    expect(out.skipped).toEqual(picks.map((s) => ({ site: s.id, reason: alone(doc.boards[s.enter]!.name, 'a mortise') })));
     expect(new Set(out.skipped.map((s) => s.reason)).size).toBe(2);
     // `applyJoints` hands back a re-migrated flat document, which drops the `shape` key (and orders keys its own way): every
     // other field, the mortise included, is exactly as it was.
@@ -258,7 +263,7 @@ describe('pre-call (fu 905 D2): featureAllowed rules out every kind that would g
     { name: 'Rail', at: [1.75, 23.5, 0.5], size: [18, 3.5, 0.75] },
   );
 
-  it('a rect-tenon-only entering rail: every non-butt kind ruled out, the word `tenons`, the line says so', () => {
+  it('a rect-tenon-only entering rail: every non-butt kind ruled out, marked left alone (never a feature), the line says so', () => {
     const doc = railPost();
     flat(doc, 'Rail').rectTenons = [{ ...RT }];
     const sites = findSites(doc);
@@ -268,19 +273,17 @@ describe('pre-call (fu 905 D2): featureAllowed rules out every kind that would g
     const rail = doc.boards.findIndex((b) => b.name === 'Rail');
     const out = featureAllowed(doc, sites);
     expect(out.sites[0]!.allowed).toEqual(['butt']);
-    expect(out.ruledOut).toEqual(kinds.map((kind) => ({ site: sites[0]!.id, kind, part: rail, feature: 'tenons' })));
-    expect(ruledOutLine({ enter: 'Rail', receive: 'Post A', kinds: [], butt: true, part: 'Rail', feature: 'tenons' }))
-      .toBe("Rail → Post A: left as a butt — Rail's tenons are in the way of every joint.");
-    expect(ruledOutLine({ enter: 'Rail', receive: 'Post A', kinds: ['dado'], butt: false, part: 'Rail', feature: 'tenons' }))
-      .toBe("Rail → Post A: dado ruled out — Rail's tenons are in the way.");
+    expect(out.ruledOut).toEqual(kinds.map((kind) => ({ site: sites[0]!.id, kind, part: rail, leftAlone: true })));
+    expect(ruledOutLine({ enter: 'Rail', receive: 'Post A', kinds: [], butt: true, leftAlone: rectJointedLeftAlone('Rail', flat(doc, 'Rail')) }))
+      .toBe('Rail → Post A: left as a butt — Rail has a tenon, so joinery leaves its size and place alone.');
   });
 
-  it('a rail with both: the word `mortises`', () => {
+  it('a rail with both: marked left alone too', () => {
     const doc = railPost();
     Object.assign(flat(doc, 'Rail'), { rectTenons: [{ ...RT }], mortises: [broadMortise('m1', 9)] });
     const out = featureAllowed(doc, findSites(doc));
     expect(out.ruledOut.length).toBeGreaterThan(0);
-    expect(out.ruledOut.every((r) => r.feature === 'mortises')).toBe(true);
+    expect(out.ruledOut.every((r) => r.leftAlone === true && r.feature === undefined)).toBe(true);
   });
 
   it('the MOVE kinds too: a mortised panel\'s rabbet and a mortised crossing part\'s half-lap (no trial would see either)', () => {
@@ -299,7 +302,7 @@ describe('pre-call (fu 905 D2): featureAllowed rules out every kind that would g
     const out = featureAllowed(doc, sites);
     for (const s of rabbets) {
       expect(out.sites.find((x) => x.id === s.id)!.allowed).toEqual(['butt']);
-      expect(out.ruledOut.filter((r) => r.site === s.id)).toContainEqual({ site: s.id, kind: 'rabbet', part: back, feature: 'mortises' });
+      expect(out.ruledOut.filter((r) => r.site === s.id)).toContainEqual({ site: s.id, kind: 'rabbet', part: back, leftAlone: true });
     }
     const lap = design(
       { name: 'R', at: [0, 0, 9], size: [20, 0.5, 3] },
@@ -309,7 +312,7 @@ describe('pre-call (fu 905 D2): featureAllowed rules out every kind that would g
     const site: Site = { id: 1, kind: 'crossing', enter: 1, receive: 0, axis: 1, side: -1, allowed: ['half-lap', 'butt'], stopEnds: [] };
     const lapOut = featureAllowed(lap, [site]);
     expect(lapOut.sites[0]!.allowed).toEqual(['butt']);
-    expect(lapOut.ruledOut).toEqual([{ site: 1, kind: 'half-lap', part: 1, feature: 'mortises' }]);
+    expect(lapOut.ruledOut).toEqual([{ site: 1, kind: 'half-lap', part: 1, leftAlone: true }]);
   });
 
   it('a mortised RECEIVER is not pre-ruled: a post mortise away from the joint rules nothing out (the same sites back)', () => {
@@ -327,5 +330,81 @@ describe('pre-call (fu 905 D2): featureAllowed rules out every kind that would g
     const out = featureAllowed(doc, sites);
     expect(out.sites).toBe(sites);
     expect(out.ruledOut).toEqual([]);
+  });
+});
+
+describe('the left-alone words, by kind and count (copy review fu 972)', () => {
+  const M = (id: string): Mortise => broadMortise(id, 9);
+  const T = (id: string): RectTenon => ({ ...RT, id });
+  const cases: { name: string; b: Pick<Board, 'rectTenons' | 'mortises'>; what: string; noun: string }[] = [
+    { name: 'one mortise', b: { mortises: [M('m1')] }, what: 'a mortise', noun: 'mortise' },
+    { name: 'two mortises', b: { mortises: [M('m1'), M('m2')] }, what: 'mortises', noun: 'mortises' },
+    { name: 'one tenon', b: { rectTenons: [T('t1')] }, what: 'a tenon', noun: 'tenon' },
+    { name: 'two tenons', b: { rectTenons: [T('t1'), { ...T('t2'), end: 'min' }] }, what: 'tenons', noun: 'tenons' },
+    { name: 'one of each', b: { rectTenons: [T('t1')], mortises: [M('m1')] }, what: 'tenons and mortises', noun: 'tenons and mortises' },
+    { name: 'two tenons and one mortise', b: { rectTenons: [T('t1'), { ...T('t2'), end: 'min' }], mortises: [M('m1')] }, what: 'tenons and mortises', noun: 'tenons and mortises' },
+  ];
+  for (const c of cases) {
+    it(`${c.name}: \`${c.what}\``, () => {
+      expect(rectJointedLeftAlone('Rail', c.b)).toBe(alone('Rail', c.what));
+      expect(rectJointedNoun(c.b)).toBe(c.noun);
+    });
+  }
+
+  it('a kept assembly\'s kinds are always plural', () => {
+    expect(rectJointKindsNoun(true, false)).toBe('tenons');
+    expect(rectJointKindsNoun(false, true)).toBe('mortises');
+    expect(rectJointKindsNoun(true, true)).toBe('tenons and mortises');
+  });
+
+  it('a FAULTED tenon or mortise counts (stored is what the user has)', () => {
+    // A mortise deeper than the rail is thick breaks out; it is stored, so it is counted.
+    const doc = frame();
+    const rail = flat(doc, 'Rail');
+    rail.mortises = [{ ...broadMortise('m1', 9), depth: 2 }, broadMortise('m2', 12)];
+    expect(mortiseFaults(rail, rail.mortises[0]!).length).toBeGreaterThan(0);
+    expect(rectJointedLeftAlone('Rail', rail)).toBe('Rail has mortises, so joinery leaves its size and place alone');
+  });
+
+  it('through applyJoints: a rail with two mortises and one with a tenon and a mortise', () => {
+    for (const [extra, what] of [[{ mortises: [broadMortise('m1', 9), broadMortise('m2', 12)] }, 'mortises'],
+      [{ rectTenons: [{ ...RT }], mortises: [broadMortise('m1', 9)] }, 'tenons and mortises']] as const) {
+      const doc = frame();
+      Object.assign(flat(doc, 'Rail'), extra);
+      const sites = findSites(doc);
+      const a = siteOf(doc, sites, 'Rail', 'Post A')!;
+      const out = applyJoints(doc, sites, sites.map((s) => (s === a ? { site: s.id, joint: 'mortise-tenon' as const, tenonLength: 1 } : butt(s))));
+      expect(out.skipped).toEqual([{ site: a.id, reason: alone('Rail', what) }]);
+    }
+  });
+});
+
+describe('the pre-call\'s note is THE left-alone sentence (copy review fu 972; fu 971 (a))', () => {
+  /** A client that must never be called: every site below is left butt before the call. */
+  const never = () => ({ userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0,
+    complete: vi.fn(async () => { throw new Error('called'); }) }) as unknown as LlmClient;
+  const leg = () => designToDocument({ name: 'T', parts: [
+    { name: 'Leg', material: 'oak', at: { x: 0, y: 0, z: 0 }, size: { x: 1.75, y: 28, z: 1.75 } },
+    { name: 'Rail', material: 'oak', at: { x: 1.75, y: 23.5, z: 0.5 }, size: { x: 18, y: 3.5, z: 0.75 } },
+  ] }).doc;
+
+  it('a rail with mortises: `Rail has mortises, …`, never `… in the way`', async () => {
+    const doc = leg();
+    (doc.boards.find((b) => b.name === 'Rail') as Board).mortises = [broadMortise('m1', 9), broadMortise('m2', 12)];
+    const out = await runJoinery(never(), doc, new AbortController().signal, () => {});
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(out.notes).toEqual(['Rail → Leg: left as a butt — Rail has mortises, so joinery leaves its size and place alone.']);
+  });
+
+  it('a box-jointed AND mortised entering rail reads the box-joint sentence before and after the call alike', async () => {
+    const doc = leg();
+    const rail = doc.boards.find((b) => b.name === 'Rail') as Board;
+    const l = fingerLayout(rail.length, 0.75)!;
+    rail.cuts.push(...notchCuts(l, true, 'max', 'width', endFacing(rail, 1, 1), 'length', 0.75, Array.from({ length: l.count }, (_, i) => `n${i}`)));
+    expect(fingerSets(rail)).toHaveLength(1);
+    rail.mortises = [broadMortise('m1', 9)];
+    const out = await runJoinery(never(), doc, new AbortController().signal, () => {});
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(out.notes).toEqual(['Rail → Leg: left as a butt — Rail has box joints, so joinery leaves its size and place alone.']);
   });
 });

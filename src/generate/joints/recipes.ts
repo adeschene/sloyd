@@ -107,9 +107,11 @@ const cutIntoEnd = (b: Board, k: number, end: 'min' | 'max') => {
 const jointed = (b: Board) => cornerJointed(b) || hasRectTenons(b) || hasMortises(b);
 
 /** Why joinery leaves `b` alone: the box-joint sentence when it has box joints, else the dovetail sentence when it has
- *  dovetails (dovetails spec §7), else the tenon-or-mortise sentence (fu 905 D2). */
-const leftAlone = (b: Board) => (fingerSets(b).length > 0 ? boxJointedLeftAlone(b.name)
-  : hasDovetails(b) ? dovetailedLeftAlone(b.name) : rectJointedLeftAlone(b.name));
+ *  dovetails (dovetails spec §7), else the tenon-and-mortise sentence by kind (fu 905 D2; copy review fu 972). THE one
+ *  left-alone sentence: the skip reason here, and the pre-call's ruled-out note (`run.ts` `ruledOutLines`), so a part is
+ *  worded the same way in both places (fu 971 (a)). */
+export const leftAloneReason = (b: Board) => (fingerSets(b).length > 0 ? boxJointedLeftAlone(b.name)
+  : hasDovetails(b) ? dovetailedLeftAlone(b.name) : rectJointedLeftAlone(b.name, b));
 
 /**
  * A pocket about to be cut into `b` (the world `box`, as the recipe will cut it) that reaches a dovetailed end's zone
@@ -328,7 +330,7 @@ export function applyJoints(doc: FlatDocument, sites: Site[], choices: JointChoi
     // throw inside rebaseCuts, so the site is skipped first.
     const grows = joint === 'mortise-tenon' || joint === 'dado' || joint === 'stopped-dado';
     if (grows && jointed(E)) {
-      skipped.push({ site: site.id, reason: leftAlone(E) });
+      skipped.push({ site: site.id, reason: leftAloneReason(E) });
       continue;
     }
     // Its pocket into a dovetailed receiver reaching a dovetailed end (dovetails spec §7), probed before E grows.
@@ -468,7 +470,7 @@ function rabbet(unit: { site: Site; r: number }[], boards: Board[], state: State
   });
 
   // A box-jointed panel or rider would move, and the panel may be trimmed (box-joints spec §7).
-  for (const i of [e, ...carried]) if (jointed(boards[i]!)) return refuse(leftAlone(boards[i]!));
+  for (const i of [e, ...carried]) if (jointed(boards[i]!)) return refuse(leftAloneReason(boards[i]!));
   // A receiver's rabbet reaching a dovetailed end (dovetails spec §7).
   for (const { R, box } of pockets) { const into = intoDovetails(R, box); if (into) return refuse(into); }
   // The panel where it will be: its solids moved, then clipped to the final box.
@@ -497,7 +499,7 @@ function rabbet(unit: { site: Site; r: number }[], boards: Board[], state: State
     const depth = Math.max(...meeting.map((p) => (side === 1 ? p.max[k] - b.min[k] : b.max[k] - p.min[k])));
     if (depth >= b.max[k] - b.min[k] - 1e-9) return refuse(`moving ${E.name} would pass through ${boards[j].name}`);
     // A box-jointed part is never trimmed (box-joints spec §7).
-    if (jointed(boards[j]!)) return refuse(leftAlone(boards[j]!));
+    if (jointed(boards[j]!)) return refuse(leftAloneReason(boards[j]!));
     // rebaseCuts' throwing condition, asked first: a cut INTO the end being
     // trimmed has no defined answer, and a throw would fail the whole run.
     if (cutIntoEnd(boards[j], k, side === 1 ? 'min' : 'max')) {
@@ -564,7 +566,7 @@ function halfLap(site: Site, boards: Board[], state: State): string | null {
   const rNow = boxOf(R);
   const delta = alreadyIn ? 0 : side === -1 ? rNow.min[k] - eNow.min[k] : rNow.max[k] - eNow.max[k];
   // A box-jointed E would move off its corner (box-joints spec §7); its notch alone, already in plane, is a pocket.
-  if (!alreadyIn && Math.abs(delta) > 1e-9 && jointed(E)) return leftAlone(E);
+  if (!alreadyIn && Math.abs(delta) > 1e-9 && jointed(E)) return leftAloneReason(E);
   if (!alreadyIn) {
     // Dropping E must not drive it into anything but its own lap partners
     // ANYWHERE along the drop, which can be longer than t: the volume each of

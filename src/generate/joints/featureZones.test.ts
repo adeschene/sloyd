@@ -430,7 +430,7 @@ describe('mortises are judged as bores (apron tenons spec §6)', () => {
       const kinds = sites[0].allowed.filter((k) => k !== 'butt');
       const out = featureAllowed(doc, sites);
       expect(out.sites[0].allowed, `station ${station}`).toEqual(['butt']);
-      expect(out.ruledOut, `station ${station}`).toEqual(kinds.map((kind) => ({ site: sites[0].id, kind, part: indexOf(doc, 'Rail'), feature: 'mortises' })));
+      expect(out.ruledOut, `station ${station}`).toEqual(kinds.map((kind) => ({ site: sites[0].id, kind, part: indexOf(doc, 'Rail'), leftAlone: true })));
     }
   });
 
