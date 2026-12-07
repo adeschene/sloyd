@@ -27,4 +27,4 @@ No console errors.
 
 **After the final review's C1 fix (`31233ada`), re-run in the page (planner only, nothing written):** the table above at Rows 1 and 2 plans 4 joints and 4 skips, unchanged. The back copy MIRRORED and turned 180 plans the same 4 and 4, where the parent refused. PASS.
 
-**Copy note (fu 965):** in the note the twin's line reads `Skipped <joint>: skipped with <joint>: …`, a stutter.
+**Copy note (fu 965):** in the note the twin's line reads `Skipped <joint>: skipped with <joint>: …`, a stutter. Reworded by the copy review (fu 965, 2026-12-07); the full sentence is pinned in `looseTenonText.test.ts`.

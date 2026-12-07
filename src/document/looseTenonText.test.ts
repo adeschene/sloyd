@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looseAgainNote, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesTenon, looseNoRoomPastStored, looseNoRoomToStagger, looseTenonedNote, looseTenonKeyText } from './looseTenonText';
+import { looseAgainNote, looseCopySkip, looseAgainSharesJoint, looseAgainSharesKept, looseAgainSharesTenon, looseNoRoomPastStored, looseNoRoomToStagger, looseTenonedNote, looseTenonKeyText } from './looseTenonText';
 import { mortiseText } from './rectTenonText';
 import type { Mortise } from './types';
 import { IMPERIAL } from '../units/length';
@@ -71,5 +71,15 @@ describe('fu 949 single-row no-room words', () => {
       `${head}, and the joint isn't long enough to offset them clear (try Rows 1 or a narrower Width)`);
     expect(looseNoRoomToStagger(other, 'Front left leg', { shared: 'Rail 2' })).toBe(
       `${head}, and the joint isn't long enough to offset them clear, and Rail 2's tenons can't be made narrower because it shares its mortises with other parts (unlink it or make it unique first, or try Rows 1)`);
+  });
+});
+
+describe('the copies\' skip words (fu 959, copy review fu 965: the user\'s pick)', () => {
+  it('one sentence in the note: the matching joint named, no second "skipped", the Make unique remedy', () => {
+    const reason = looseCopySkip('Rail 1 › Def rail – Back left');
+    expect(looseTenonedNote(4, [{ a: 'Rail 0 › Def rail', b: 'Front left', reason }])).toBe(
+      'Loose-tenoned 4 joints. Skipped Rail 0 › Def rail – Front left: the matching joint on another copy, Rail 1 › Def rail – Back left, '
+      + 'was skipped, and a part\'s copies share their mortises (make this copy unique to join it).');
+    expect(reason.match(/skipped/g)).toHaveLength(1);
   });
 });

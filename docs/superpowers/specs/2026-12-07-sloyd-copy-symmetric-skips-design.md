@@ -51,9 +51,10 @@ plan, and `looseTenonPlan` keeps it only when it joins MORE. So an action change
   no stray. The suite's only changes are the two pins of this very gap.
 - **C (not tried): re-plan the copies' joints jointly**, choosing which END every copy keeps. Larger, for the same layouts.
 
-## Words (draft, copy review owed)
+## Words (copy reviewed, fu 965)
 
-`looseCopySkip(joint)`: `skipped with <joint>: the copies of a part share their mortises`.
+`looseCopySkip(joint)`, the draft: `skipped with <joint>: the copies of a part share their mortises` (it stuttered after the note's
+`Skipped A:`). The user's pick (2026-12-07): `the matching joint on another copy, <joint>, was skipped, and a part's copies share their mortises (make this copy unique to join it)`.
 
 ## Verification
 
