@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `53d5ab54` (master, merge of `copy-skip-words`, fu 965), bundle `index-BFdbxlwc.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-07; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `e96c8701`, `index-DXSjso75.js`); nothing stored differs; each older build loses later loose-tenon and apron behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905, 931. Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966.
+- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Ask first: 905. Built, not merged: 931's copies (branch `apron-loose-copies`). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -457,7 +457,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the
     CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction (its twin, `halfTurnInPlace`; R5b): only an axis swing refuses.
     **A LOOSE apron** (fu 674): Add's `Loose tenon` joint frames the apron, then joins BOTH contacts through `looseTenonPlan` (never a
-    second layout), ALL OR NOTHING; a definition copy refuses. LINKED legs (fu 931): planned standing alone, written into the Shape as a
+    second layout), ALL OR NOTHING; legs in an assembly placed more than once get the apron IN the assembly, every placement (fu 931, copies). LINKED legs (fu 931): planned standing alone, written into the Shape as a
     UNION, an exact match REUSED (the rest: the full text). `apronOf` reads loose pairs ONLY from `looseTenonJoints` and
     throws on a loose end without `doc`. Fit keeps the apron's mortises EXACTLY and moves each used leg mortise IN PLACE (flags, id kept);
     never another apron's pair, never a cut tenon's claim; the recogniser ASSERTED.
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17285 tests (3 todo) across 552 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17308 tests (3 todo) across 552 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -524,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–966). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–967). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

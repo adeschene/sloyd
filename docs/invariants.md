@@ -3338,10 +3338,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       dowel branch does, then joins BOTH contacts through THE planner (`looseTenonPlan`, `only` the two apron↔leg joints) on a trial
       document holding it — never a second layout. Its picks are the planner's Tenon (shop-made or a Domino), Tenon material and Mortise
       ends; Thickness, Width, Depth, Count and Rows are Auto (Loose tenon again takes typed ones afterwards). Refusals before any write,
-      in order: a size (`APRON_SIZE_POSITIVE`); the legs' checks; a leaning leg (`looseLeaning`); a leg PLACED more than once through a
-      definition (`apronLooseLinked`: its storage is shared by placement); the frame; a leg the apron's end does not sit square against
+      in order: a size (`APRON_SIZE_POSITIVE`); the legs' checks; a leaning leg (`looseLeaning`); the frame; a leg the apron's end does not sit square against
       (`apronLooseNoJoint`); the planner's refusal; then **ALL OR NOTHING**: either joint skipped refuses (`apronLooseSkipped`, both parts
       named) — an apron joined at one end reads as a plain part. ONE `edit()`, a new Domino hardware type in it (inv 55).
+      **An assembly placed more than once** (fu 931, definition copies, spec `2026-12-07-sloyd-apron-loose-copies-design.md`): the legs'
+      checks keep both legs in ONE container reached through no mirror, so the apron goes INTO the assembly, as a dowel apron does, and
+      every placement gets the apron and its joints (the planner sees one placement; the others are outside the plan); the other
+      placements' legs get `apronMortiseLinkNote`. A copied leg takes the Shape users' Domino FACE RULE and no stagger (`offsetFaces`,
+      `noStagger`; final review I1). The apron is built at its WORLD placement and added to its container through
+      `mapWorld` (`insertAtWorld`), in the trial and in the union write: `insertItems` reads a position as LOCAL (an assembly off the
+      origin refused, `apronLooseNoJoint`, before 2026-12-07).
       **LINKED legs** (fu 931, spec `2026-12-02-sloyd-apron-loose-linked-legs-design.md`): a Shape-user leg is planned STANDING ALONE
       (`plainOf`, placement unchanged) with its contact's unpaired, unclaimed mortises set aside as REUSE candidates; its new mortises
       are written into the Shape as a UNION, leg by leg (the second read after the first's write), an exact match (`mortisesAgree`:

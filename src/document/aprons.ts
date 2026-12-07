@@ -39,7 +39,7 @@ import {
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
-  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseLinked, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet, apronLooseInUse,
+  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet, apronLooseInUse,
 } from './apronText';
 import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
 import { dot } from './vec';
@@ -508,6 +508,13 @@ function planAt(doc: SloydDocument, world: readonly Board[], legs: readonly [Boa
  * store's own pre-edit checks and write run unchanged; `newTypes` carries a new Domino type.
  */
 
+/** `board`, built at its WORLD placement, added to `container` and set there through `mapWorld` (the store's `addApron` writes it so):
+ *  `insertItems` reads a position as LOCAL, which misplaced the apron in any assembly off the origin (fu 931, copies). */
+function insertAtWorld(doc: SloydDocument, container: string | null, board: Board): SloydDocument {
+  const at = joinPath(container, board.id);
+  return mapWorld(insertItems(doc, container, { boards: [board] }), (w) => w.map((b) => (b.id === at ? { ...board, id: at } : b)));
+}
+
 function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOptions): ApronPlan | string {
   if (![o.top, o.width, o.thickness].every((v) => Number.isFinite(v) && v > 0)) return APRON_SIZE_POSITIVE;
   const world = worldParts(doc);
@@ -522,11 +529,9 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   if (legsRefuse) return legsRefuse;
   const leaning = legs.find((l) => leans(l));
   if (leaning) return looseLeaning(nameOf(leaning));
-  // Fu 931 §4 step 1: a leg PLACED more than once through a definition (its storage shared by placement) still refuses; a Shape
-  // user passes on to the union below.
-  const keyOf = (b: Board) => storageKey(doc, b.id) ?? b.id;
-  const copied = legs.find((l) => world.some((b) => b.id !== l.id && keyOf(b) === keyOf(l)));
-  if (copied) return apronLooseLinked(nameOf(copied));
+  // Fu 931, definition copies (spec `2026-12-07-sloyd-apron-loose-copies-design.md`): `legRefusal` keeps both legs in ONE container
+  // reached through no mirror, so legs in an assembly placed more than once plan as a dowel apron does: the apron goes INTO the
+  // assembly and every placement gets it and its joints (the planner sees one placement; its other copies are outside the plan).
   const container = parentPath(legs[0].id);
   const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 },
     doc.units, [nameOf(legs[0]), nameOf(legs[1])]);
@@ -539,8 +544,8 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
     angleCuts: f.angleCuts,
   });
-  let trial = insertItems(doc, container, { boards: [base] });
   const at = joinPath(container, base.id);
+  let trial = insertAtWorld(doc, container, base);
   const ids = [at, legIds[0], legIds[1]];
   const ours = (j: { a: string; b: string }) => {
     const pair = [j.a, j.b];
@@ -578,7 +583,10 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   const trialLegIds = new Map(legs.map((l) => [l.id, new Set(mortisesOf(worldParts(trial).find((b) => b.id === l.id)!).map((m) => m.id))]));
   const before = new Map(world.map((b) => [b.id, b]));
 
-  const sharedLegs: ReadonlySet<string> = new Set(legs.filter((l) => l.shape !== undefined).map((l) => l.id));
+  // A leg whose storage another world part shares: a Shape user, or (fu 931, copies) a leg of an assembly placed more than once.
+  const storedAs = (b: Board) => storageKey(doc, b.id) ?? b.id;
+  const sharedLegs: ReadonlySet<string> = new Set(legs.filter((l) => l.shape !== undefined
+    || world.some((b) => b.id !== l.id && storedAs(b) === storedAs(l))).map((l) => l.id));
   type Attempt = ApronPlan | { refusal: string } | { fault: 'different' | 'meet'; part: string; inUse?: string };
   const attempt = (depth: number | null): Attempt => {
     const plan = looseTenonPlan(trial, ids,
@@ -594,7 +602,7 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     if (!linked) {
       const written = new Set(legs.map((l) => holesKey(doc, l)));
       const notes = done.filter((b) => b.id !== at && !legIds.includes(b.id)
-        && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id)!)))
+        && before.has(b.id) && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id)!)))
         .map((b) => apronMortiseLinkNote(nameOf(b)));
       return {
         apron, container, legs: legsByTarget(doc, legs, new Set(), done, written), notes, stagger: 0,
@@ -603,7 +611,7 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     }
     // Fu 931 §4 steps 4–5: the UNION, leg by leg on the real document (the second leg read after the first's write); an exact match
     // (`mortisesAgree`: flags, numbers to 1e-9, Domino, material, ends) is REUSED, anything else appended through `mapWorld`.
-    let real = insertItems(doc, container, { boards: [apron] });
+    let real = insertAtWorld(doc, container, apron);
     const written = new Set<string>();
     for (const l of legs) {
       const planned = mortisesOf(done.find((b) => b.id === l.id)!).filter((m) => !trialLegIds.get(l.id)!.has(m.id));
@@ -615,7 +623,8 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     }
     const after = worldParts(real);
     for (const b of after) {
-      if (b.id === at) continue;
+      // Another placement's copy of the apron is new here (fu 931, copies): its mortises are the apron's own, stored once.
+      if (b.id === at || !before.has(b.id)) continue;
       const was = new Set(mortisesOf(before.get(b.id)!).map((m) => m.id));
       for (const m of mortisesOf(b)) {
         if (was.has(m.id) || mortiseFaults(b, m, doc.bandTypes).length === 0) continue;
@@ -642,7 +651,7 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     const partners = new Set(looseTenonJoints(flat).filter((j) => j.a === ai || j.b === ai).map((j) => flat.boards[j.a === ai ? j.b : j.a]!.id));
     if (!legs.every((l) => partners.has(l.id))) return { fault: 'meet', part: nameOf(legs.find((l) => !partners.has(l.id))!) };
     const notes = after.filter((b) => b.id !== at && !legIds.includes(b.id)
-      && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id)!)))
+      && before.has(b.id) && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id)!)))
       .map((b) => apronMortiseLinkNote(nameOf(b)));
     return {
       apron, container, legs: legsByTarget(doc, legs, new Set(), after, written), notes, stagger: 0,
