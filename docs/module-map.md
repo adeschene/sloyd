@@ -429,7 +429,8 @@ src/
 │   │                     keptParts (THE decision: ROOT stored parts whose resolved form keepsExactly + their
 │   │                     Shapes + flat names; box joints, inv 61: also `definitions`, `instances`, `placements` of a kept ASSEMBLY),
 │   │                     leaningInAssembly ('lean-assembly'; keptForMoreThanFingers, so box joints alone never refuse), keptAssemblyLinkRefusal,
-│   │                     keptNote (the USER-turn note, real bounds, why kept; one line per kept placement); dovetails (inv 62):
+│   │                     keptNote (the USER-turn note, real bounds, why kept; one line per kept placement), keptUse (the kept set's
+│   │                     share of Refine's two part caps, by the run's own counters; `limitLines` subtracts it, fu 442); dovetails (inv 62):
 │   │                     cornerJointed (THE corner-joint predicate — a recognised finger set OR a stored dovetail — read at every keep and
 │   │                     leave-alone site; keepsExactly = keptForMoreThanFingers || cornerJointed), CornerKind / definitionKind /
 │   │                     assemblyKind / kindHasBoxJoints / kindHasDovetails (a kept assembly's words, both kinds when both), whyKept's
@@ -915,7 +916,9 @@ src/
 │   │                     headedLines/squareLines tag a head's inner ring (each piece's mouth past the head) with `into`, and keep it under visibleOnly when seen into the head (R9)
 │   │                     BISCUIT slots (biscuits spec §5): after the mouth, the two DRAWN arcs (`miterSlotLines`' walls) through `arcOutline` (a chain whose plane is edge-on to the view is ONE
 │   │                     segment; a faulted biscuit draws its edge-on segments as other faulted lines do); drawing.ts tags the segments `biscuit`
-│   │                     a faulted one clipped to the stock; drawView's only source of slot lines: holeDrawingSegments stays the holes' alone); miterKeyDrawingSegments (inv 69: per kerf its miterKeyLineSet, tagged by kerf id; visibleOnly the edges on the outside face; drawView keys them `featureTag(id, 'key', …)`); mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
+│   │                     a faulted one clipped to the stock; drawView's only source of slot lines: holeDrawingSegments stays the holes' alone); miterKeyDrawingSegments (inv 69: per kerf its miterKeyLineSet, tagged by kerf id; visibleOnly the edges on the outside face; drawView keys them `featureTag(id, 'key', …)`); mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment; when the mouth is
+│   │                     seen edge-on every mortise's lines are drawn ONCE on the sheet (`onceOnSheet`: collinear overlapping runs merged, the NEARER
+│   │                     whole kept, fu 723; other views byte for byte as before);
 │   │                     visibleOnly a clean mortise's mouth only; the band types passed; a stepped mortise's step lines, a run-out step drawn to its trim via `mortiseDrawState`) and
 │   │                     holeDrawingSegments: one part's hole lines for the Plans sheet (inv 50), world space — every rim as a
 │   │                     an entering bore's mouth rim on the cut plane (cutMouthLines: the slid ellipse, one segment edge-on; aprons inv 50)
@@ -1512,7 +1515,8 @@ src/
 │                     mortises (inv 50, 67): grainTiling's mortisedFace (rings and mouths cut as holes, else the convex split), mortisesMesh
 │                     (four walls and the bottom, flat explicit normals), mergeHoledPlanes admitting CLEAN mouths (judged exactly), MeshOpts
 │                     { twins?, bandTypes? }; BoardMesh's mouth rims; mortiseWatertight.test.ts (every directed edge matched)
-│                     bandFaces.ts (edge banding chunk 2): bandLooks, bandViewSignature (BoardMesh's memo key), bandedMesh (THE band paint:
+│                     bandFaces.ts (edge banding chunk 2): bandLooks, bandViewSignature (BoardMesh's memo key), bandReadSignature (every band, faulted included: the in-stock reading's
+│                     memo key for mortises, slots, kerfs and face slots, fu 724, inv 15), bandedMesh (THE band paint:
 │                     a post-pass moving on-side triangles into groups 6+, UVs along the stretch); bandFaces.test.ts
 │                     halvesSignature.ts (fu 814): halvesSignature, the key of BoardMesh's spline/key/loose half meshes (materials and
 │                     part-local vertices, exact; Viewport's halves map is rebuilt per document); halvesSignature.test.ts

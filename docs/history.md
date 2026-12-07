@@ -8947,3 +8947,17 @@ Round 1 let Add joinery run around tenoned and mortised parts but could only lea
 **Browser check (fu 905 round 2).** Run 2026-12-07 on the dev server in the user's Chrome, two paid runs (about $0.02 together), PASS on all three rows (`docs/browser-verification-joinery-chooses-loose-tenons.md`). On round 1's loose-tenoned table the model chose loose tenons at all four stretcher sites (12 recognised pairs, 0 faults, nothing moved, no stray mortise). On a plain frame it chose cut mortise and tenon at all four. fu 905 closed.
 
 **Docs audit (session close, 2026-12-07).** Two fu 973 Status lines appended to the file's end had landed under fu 974, making fu 974 read CLOSED; moved back. fu 971's last Status still said `not merged`; superseded. fu 974 (i), the final review's "inv 33 full-text gap", withdrawn: the full text already states the rule. Lesson: append a Status line by locating the entry, never at the file's end.
+
+## 2026-12-07 — follow-ups worked autonomously (merged and deployed `61030d85`)
+
+The user asked for follow-ups "using your best judgement, until I interrupt you"; every decision below is Claude's call, recorded in its entry. Branch `followups-2026-12-07`, no schema change.
+
+**Code.** Refine's part-cap line now subtracts what the kept parts already use (fu 442, `keptUse`). Lean's shared-slope test compares magnitudes, so a mirrored pair reads as one (445, narrowed). BoardMesh now keys a mortised part's meshes, and any slotted part's lines, on `bandReadSignature`: a faulted band's type edit had left the clean/faulted reading stale, wider than the entry said (724). The key and spline halves are keyed on `halvesSignature` rather than the halves map's identity; measured at 3.5–5.5 ms a frame on the keyed box before the change (814). On a Plans sheet, an edge-on mortise's lines are drawn once (723).
+
+**Tests and docs only.** 691, 697, 702, 703, 706, 728, 729, 815. **Closed without code:** 688, 692, 725, 727 (measured), 694 (found done), 726 (pinned by later tests), 734 (working as ruled). fu 728's first closing by reading was wrong: its mutation passed 763 tests. A hand-checked world test now pins it. A test-arity error passed vitest and was caught only by `tsc -b`.
+
+**Browser check.** The first attempt found the tunnel down; the checks were recorded as owed, not moved to headless. Run later in the user's Chrome, 3/3 PASS (`docs/browser-verification-followups-2026-12-07.md`). The live scene was read through `@react-three/fiber`'s exported `_roots` map, imported from the page's own pre-bundled dep URL. For fu 724 the dep was reverted in the browser to prove the check could fail. The Plans parse found the Side view's coincident duplicates, which predate the branch (fu 975).
+
+**Deploy.** On the user's "merge and deploy". Merged tree: build clean; 17443 + 3 todo pass; one `curvesPerf` timing guard was red under load and green alone, and the branch touches nothing it measures. Deployed `index-C7n6BwJs.js`: 200 in-network and at the edge, sha256 matching `dist/`, old bundle 404, edge CSP unchanged. Curl only.
+
+**Docs audit (session close).** The per-round index still read "BUILT … not merged" for 703, 706, 723, 724, 729, 814 and 815, and fu 728 had no merged mark. Inv 15 (full and condensed) and the module map lacked the two new memo keys, `onceOnSheet` and `keptUse`. All fixed.

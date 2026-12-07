@@ -77,6 +77,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `geometryKey` and the cut list's, only when the view holds one. Bands are NOT in `boardUVSignature`: BoardMesh's geometry and
     edge memos add `bandViewSignature(board, bandTypes)` (`viewport/bandFaces.ts`: each unfaulted band's side, kind, thickness and
     solid material, plus the corner rule once a glue line exists; `''` with none), because a band type edit keeps the board object.
+    A mortise's, miter slot's, key kerf's or face slot's clean/faulted reading reads EVERY band, a faulted one included, which
+    neither signature covers: BoardMesh adds `bandReadSignature(board, bandTypes)` (`bandFaces.ts`, by value, `''` with no band)
+    to the meshes of a mortised part and to the lines of a part with any of the four, `''` otherwise (fu 724). The spline, key and
+    loose-tenon half meshes key on `halvesSignature` (`viewport/halvesSignature.ts`: materials and part-local vertices, exact),
+    never on the halves map's identity, which Viewport rebuilds per document (fu 814).
     Rectangular tenons and mortises (inv 67): the signature appends an `rt:` term for a BUILT rect tenon only (a faulted one is the
     plain part's) and an `mt:` term for every stored mortise (faulted ones are drawn too), each only when present, so a part with
     neither keeps its signature byte for byte.

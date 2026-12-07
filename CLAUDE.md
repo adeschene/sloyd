@@ -159,7 +159,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     hand-written field list.** The signature is the same for every solid of a board, so
     don't cache per solid on it alone. A dep entry over a value nothing subscribes to is
     the same failure. It includes every hole row and curve. Bands are NOT in it: BoardMesh's memos add
-    `bandViewSignature`, because a band type edit keeps the board object.
+    `bandViewSignature`, because a band type edit keeps the board object; a mortised or slotted part adds `bandReadSignature` (a faulted band too, fu 724); key and spline halves key on `halvesSignature`, never the map's identity (fu 814).
 16. **Edge lines come from `edgesOf`'s three-way choice (read as `partGeometry(b).edges`; `boardEdges` is its uncached test seam), not from the solids. A marker or line must sit on a feature that is actually drawn.** No facet lines: a
     hole draws rims, never wall facets; a curve its outline, a through line only at a SHARP vertex; a stopped profile's run-out, a swept profile,
     a round tenon's round side and a ROUND rect tenon's arc (`rectTenonSmoothPair`, both paths; silhouettes from its stadium) draw none. **A run-out joins only faces of its own path end**. **The fast swept edge path skips

@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-07` (fu 723, 724, 814)
 
-**Status: RUN 2026-12-07 on the dev server (`localhost:5199`, branch `followups-2026-12-07`) in the user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. 3/3 PASS.** No paid run. The dev profile was not cleared. The test projects are LEFT in place: `fu 723/724 check: banded arched panel` and `fu 814 check: keyed box`. The keyed box now holds 4 keys a corner, not 16 (check 3c).
+**Status: RUN 2026-12-07 on the dev server (`localhost:5199`, branch `followups-2026-12-07`) in the user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. 3/3 PASS.** MERGED `61030d85` and DEPLOYED 2026-12-07 as `index-C7n6BwJs.js`. No paid run. The dev profile was not cleared. The test projects are LEFT in place: `fu 723/724 check: banded arched panel` and `fu 814 check: keyed box`. The keyed box now holds 4 keys a corner, not 16 (check 3c).
 
 Every number below was read from the page's own modules (`/src/store/store.ts?t=…`) and from the live three.js scene. The scene was reached through `@react-three/fiber`'s exported `_roots` map, imported from the same pre-bundled dep URL the page loaded, keyed by the `<canvas>`.
 
