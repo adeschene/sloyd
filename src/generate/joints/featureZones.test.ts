@@ -412,25 +412,26 @@ describe('mortises are judged as bores (apron tenons spec §6)', () => {
       .toBe("Shelf → Side: left as a butt — Side's mortises are in the way of every joint.");
   });
 
-  it('a min-end growth: the entering rail\'s mortise is judged where it is in the wood, never left behind by the growth', () => {
-    // The rail enters the leg at its MIN end (x 1.75) and grows a 1" tenon there; `resizeEnd` rebases holes, not mortises.
-    // A mortise 0.5–1.0 up the rail from that end, in its +Z face: clear of the tenon's waste (in the grown rail's frame it
-    // sits 1.5–2.0 from the new end). Judged on the mid-trial board instead, it would sit in the waste and rule the tenon out.
+  it('a rect-jointed entering part: grow kinds ruled out pre-call, D2 — a mortise clear of the growing end rules them out too', () => {
+    // Before fu 905 D2 a mortise on the entering rail ruled a grow kind out only when it touched the growing end (judged in
+    // the wood, as `resizeEnd` keeps it since fu 721). Now `applyJoints` leaves a mortised part
+    // alone at ANY end, so `featureAllowed` rules out every non-butt kind at its sites before any trial, naming the rail:
+    // the clear mortise (0.5–1.0 up the rail from its min end) and the touching one alike.
     const onRail = (station: number) => (doc: FlatDocument) => ({ ...doc, boards: doc.boards.map((b) => (b.name === 'Rail'
       ? { ...b, mortises: [mortiseAt(b, 2, 1, [1.75 + station, 25.25, 0], 0.5, 0.25, 0.25)] } : b)) });
-    const clear = onRail(0.75)(LEG_RAIL());
-    const rail = named(clear, 'Rail');
-    expect(rail.mortises![0]!.along).toBe('length');
-    expect(rail.mortises![0]!.alongFrom).toBe('min');
-    const sites = findSites(clear);
-    expect(sites[0].allowed).toContain('mortise-tenon');
-    const out = featureAllowed(clear, sites);
-    expect(out.ruledOut).toEqual([]);
-    // One touching the growing end is in the way of every kind that grows the rail.
-    const touching = onRail(0.25)(LEG_RAIL());
-    const hits = featureAllowed(touching, findSites(touching)).ruledOut;
-    expect(hits.length).toBeGreaterThan(0);
-    expect(hits.every((h) => h.feature === 'mortises' && h.part === indexOf(touching, 'Rail'))).toBe(true);
+    for (const station of [0.75, 0.25]) {
+      const doc = onRail(station)(LEG_RAIL());
+      const rail = named(doc, 'Rail');
+      expect(rail.mortises![0]!.along).toBe('length');
+      expect(rail.mortises![0]!.alongFrom).toBe('min');
+      const sites = findSites(doc);
+      expect(sites).toHaveLength(1);
+      expect(sites[0].allowed).toContain('mortise-tenon');
+      const kinds = sites[0].allowed.filter((k) => k !== 'butt');
+      const out = featureAllowed(doc, sites);
+      expect(out.sites[0].allowed, `station ${station}`).toEqual(['butt']);
+      expect(out.ruledOut, `station ${station}`).toEqual(kinds.map((kind) => ({ site: sites[0].id, kind, part: indexOf(doc, 'Rail'), feature: 'mortises' })));
+    }
   });
 
   it('a mortise clear of the joint rules nothing out (the same sites come back)', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { designToDocument } from '../../document/generated';
 import type { GeneratedPart } from '../../document/generated';
 import { flatDocument, migrateDocument, worldParts, writeBackFlat } from '../../document/document';
-import type { FlatDocument, SloydDocument } from '../../document/document';
+import type { FlatDocument, Mortise, SloydDocument } from '../../document/document';
 import { checkDesign } from '../../document/designCheck';
 import { problemKey } from '../run';
 import { plainForRefine } from '../refine';
@@ -261,6 +261,63 @@ describe('an echoed Refine of a joined design comes back as it was (code review 
         if (!sameJoined(byName(out.doc), byName(tree))) failures.push(`${i}: came back different${out.joints?.notJoined ? ` (${out.joints.notJoined})` : ''}`);
       }
       expect(failures).toEqual([]);
+    });
+  }
+});
+
+// fu 905 round 1 (spec Testing, D5; Task 4 step 4): a mortised RECEIVER. The table with a Mortise added after
+// `designToDocument` to Leg FL, which the front and left aprons enter. The file's own property — any Add joinery output over a
+// valid choice set reads back through `plainForRefine` — and the mortise byte-identical in the joined output and in the plain.
+// Leg FL also ENTERS the Top, so D2's pre-call rules out its own grow kinds there (word `mortises`), measured below.
+describe('a mortised receiver still reads back (fu 905)', () => {
+  type M = Mortise;
+  const base: Omit<M, 'face' | 'from' | 'station' | 'inset'> = { id: 'm1', along: 'length', alongFrom: 'min', acrossFrom: 'min', long: 1, short: 0.25, depth: 0.5 };
+  /** Low on the leg's OUTER (-X) face, world y 4.5–5.5: away from every contact (the aprons and the Top meet it at y ≥ 24). */
+  const AWAY: M = { ...base, face: 'width', from: 'min', station: 5, inset: 0.5 };
+  /** MUTATION: on its +X face at y 25.5–26.5, x 1.25–1.75, z 0.125–0.375 — inside the front apron's default mortise pocket
+   *  (x 0.5625–1.75, y 24.5–27.5, z 0.25–0.5), so `featureAllowed` must rule that site's kinds out instead. */
+  const IN_POCKET: M = { ...base, face: 'width', from: 'max', station: 26, inset: 0.25 };
+  const mortisedTable = (m: M): SloydDocument => {
+    const doc = FIXTURES.find(([k]) => k === 'table')![1]();
+    return migrateDocument({ ...doc, boards: doc.boards.map((b) => (b.name === 'Leg FL' ? { ...b, mortises: [m] } : b)) });
+  };
+  const legMortises = (d: SloydDocument | FlatDocument) => JSON.stringify(flatDocument(d as SloydDocument).boards.find((b) => b.name === 'Leg FL')!.mortises);
+  const cases: [string, M, string[]][] = [
+    ['away from every contact', AWAY, ['Leg FL->Top dado', 'Leg FL->Top mortise-tenon']],
+    ['MUTATED: inside the front apron\'s default pocket (ruled out instead)', IN_POCKET,
+      ['Front apron->Leg FL dado', 'Front apron->Leg FL mortise-tenon', 'Front apron->Leg FL stopped-dado', 'Leg FL->Top dado', 'Leg FL->Top mortise-tenon']],
+  ];
+  for (const [name, m, ruled] of cases) {
+    it(name, () => {
+      const doc = mortisedTable(m);
+      const flat = flatDocument(doc);
+      expect(flat.boards.find((b) => b.name === 'Leg FL')!.mortises).toEqual([m]);
+      const stored = legMortises(doc);
+      const all = findSites(flat);
+      const { sites, ruledOut } = featureAllowed(flat, all);
+      const label = (id: number) => { const s = all.find((x) => x.id === id)!; return `${flat.boards[s.enter]!.name}->${flat.boards[s.receive]!.name}`; };
+      expect(ruledOut.map((r) => `${label(r.site)} ${r.kind}`).sort()).toEqual(ruled);
+      for (const r of ruledOut) expect(r.feature).toBe('mortises');
+      const old = new Set(checkDesign(flat, { width: null, depth: null, height: null, maxParts: flat.boards.length }).map(problemKey));
+      expect([...old]).toEqual([]);
+      const sets: JointChoice[][] = [sites.map((s) => defaultChoice(s, flat, sites))];
+      for (let n = 0; n < RUNS; n++) sets.push(sites.map((s) => { const c = randomChoice(s, flat); return validChoice(c, s, flat) ? c : { site: s.id, joint: 'butt' as const }; }));
+      const failures: string[] = [];
+      let joinedRuns = 0;
+      for (const [i, choices] of sets.entries()) {
+        const joined = applyJoints(flat, sites, choices);
+        const tree = migrateDocument(writeBackFlat(doc, flat.boards, worldParts(joined.doc)));
+        if (flatDocument(tree).boards.find((b) => b.name === 'Leg FL')!.cuts.length > 0) joinedRuns++;
+        if (legMortises(tree) !== stored) failures.push(`${i}: the joined output moved the mortise ${legMortises(tree)}`);
+        const r = plainForRefine(tree);
+        if ('refused' in r) { failures.push(`${i}: ${r.refused.message}`); continue; }
+        if (legMortises(r.plain) !== stored) failures.push(`${i}: the plain moved the mortise ${legMortises(r.plain)}`);
+      }
+      // The defaults must be clean (the file's own guard), and the leg actually cut (a pocket INTO the mortised receiver)
+      // in most runs, or the property is not about it.
+      expect(trial(doc, flat, sites, sets[0]!, old).clean).toBe(true);
+      expect(joinedRuns).toBeGreaterThan(RUNS / 4);
+      expect(failures.slice(0, 5)).toEqual([]);
     });
   }
 });

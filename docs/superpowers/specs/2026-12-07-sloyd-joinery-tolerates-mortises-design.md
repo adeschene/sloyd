@@ -89,6 +89,14 @@ first (as today), then the new one:
 
 A pocket cut INTO a tenoned or mortised receiver stays allowed (as for box joints), subject to D3.
 
+**Pre-call (ruling during Task 1, 2026-12-07):** `featureAllowed` decides by trial runs through `applyJoints`, and a trial
+that D2 skips rules nothing out, so a grow site on a left-alone part would be sent and only skipped after the call. So
+`featureAllowed` rules out, BEFORE any trial, every grow kind (mortise-tenon, dado, stopped dado) whose ENTERING part has a
+rect tenon or mortise, and a rabbet or half-lap whose moved part does: part = that part, word `mortises` when it has a
+mortise, else `tenons` (a new `FeatureWord`, verb `are`). Its early-return gate adds `hasRectTenons`. Box-jointed and
+dovetailed parts are unchanged (they keep today's post-call skip; recorded for the follow-up). A carried rider or a
+trimmed third part stays a post-call refusal (rare; recorded).
+
 Resolution: `flatDocument` resolves a Shape's mortises onto every user, so a linked part counts. A FAULTED tenon or
 mortise counts (as the old refusal did): stored is what the user has, faulted or not.
 
@@ -96,8 +104,13 @@ mortise counts (as the old refusal did): stored is what the user has, faulted or
 
 `featureZones.ts`' mortise rule (bores' rules, by `mortiseRegion`, in the original frame by the running shift) becomes
 reachable. Its code is unchanged; its doc comment's "Unreachable from the dialog and `runJoinery`" is replaced by what
-now reaches it. It rules a kind out BEFORE the call where a mortise meets a pocket or touches a growing end; D2 is the
-backstop after the call for what featureZones does not watch (moves, growth at a mortise-free end).
+now reaches it. It rules a kind out BEFORE the call where a POCKET meets a mortise (on a receiver) or a trim's slab meets
+one. Its growing-end check is a backstop: since D2's pre-call (amended during Task 3, 2026-12-07, Task 1 review m1) an
+ENTERING part with a rect tenon or a mortise has every kind that grows or moves it ruled out before any trial, so "a
+mortise touches a growing end" can no longer fire for one. D2's `applyJoints` skip is the backstop after the call for what
+featureZones does not watch (a carried rider, a trimmed third part's own move). The pre-call rule reads a table of the
+kinds that grow or move the entering part (`GROWS_OR_MOVES_E`, every non-butt kind today, checked over every kind at
+compile time), so a future kind that only pockets the receiver is decided there, not ruled out silently (Task 1 review m2).
 
 A cut rect tenon's wood lies inside its partner's mortise (`seatedInMortise`), so a pocket that would meet the tenon
 meets the mortise first. A tenon whose mortise is missing or faulted is not seated, and its wood overlaps the other
@@ -130,8 +143,17 @@ test pins that the stool's tenoned contacts make no site, so a future site finde
 
 ### D5. Read-back (Repair and a joined Refine): no new guard (Claude's call, builder check Q1–Q3)
 
-The worry: a part joinery GREW, later given a tenon or mortise. Reading its joint back would shrink it and move its
-mortises (`resizeEnd` does not rebase them), and the re-join leaves it alone (D2).
+The worry: a part joinery GREW, later given a tenon or mortise. Reading its joint back shrinks it, and the re-join
+leaves it alone (D2).
+
+**Amended during Task 4 (2026-12-07, measured; coordinator's ruling):** the original premise here, "`resizeEnd` does not
+rebase mortises", was stale: `resizeEnd` has re-anchored mortises since fu 721 (and face biscuit slots since fu 857). The
+real cause of a moved mortise was the read-back's own resize, `readJoints`' `resizeAt` (`unjoin.ts`), documented as
+`resize`'s exact inverse but re-anchoring neither; `sameJoined` compares neither, so with D2's widening removed the gate
+passed with the mortise 1" off. Fixed in Task 4: `resizeAt` now re-anchors both as `resizeEnd` does, and the read-back
+keeps them in the wood (pinned). The refusals below stand because D2 leaves the part alone in the re-join; measured with
+the widening removed, Refine's round trip is now exact, so its refusal is conservative rather than protective (Repair's
+was always conservative: it never changes a size or a position).
 
 Both paths already refuse that case through their own proofs, before any check this spec could add:
 - **Refine**: `gateUnjoin` proves a read-back by re-joining it (`unjoin.ts` `proved` → `rejoin` → `applyJoints`). Under D2

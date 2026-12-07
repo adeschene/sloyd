@@ -4,6 +4,7 @@ import { HOLE_EPS, holeInstances, holeRegion } from '../../document/holes';
 import { bandRegions, crossSectionOverlaps, featureMeetsBox, featureTouchesEnd, runsOutThrough, shapedFeatures } from '../../document/featureRegions';
 import { runDim } from '../../document/profiles';
 import { hasMortises, mortiseRegion, mortisesOf } from '../../document/mortises';
+import { hasRectTenons } from '../../document/rectTenons';
 import type { ShapedFeature } from '../../document/featureRegions';
 import type { FeatureWord } from '../../document/ruledOutText';
 import { applyJoints, tenonSection } from './recipes';
@@ -22,8 +23,8 @@ const overlaps = (a: Region, b: Region) => DIMS.every((d) => Math.min(a[d][1], b
 const END_FACE = 1e-6;
 const holeRegions = (b: Board) => b.holes.flatMap((r) => holeInstances(b, r)).map(holeRegion);
 /** One part's mortise boxes (`mortiseRegion`, exact for each prism), read once per `featureAllowed` call off the part as
- *  `flatDocument` gave it (apron tenons spec §6): `resizeEnd` does not rebase mortises, so a mid-trial board's own would be
- *  misplaced by any min-end growth; the trial moves them into its frame by the running shift instead. */
+ *  `flatDocument` gave it (apron tenons spec §6), and moved into the trial's frame by the running shift. (`resizeEnd` has
+ *  re-anchored mortises since fu 721, so the mid-trial board's own would agree; reading the original once keeps the cache.) */
 type MortiseCache = (part: number) => Region[] | null;
 const hasShaped = (b: Board) => b.curves.length > 0 || b.profiles.length > 0;
 
@@ -37,6 +38,12 @@ type Bands = { band: Band; region: Region | null }[];
 type BandCache = (part: number) => Bands | null;
 /** The joint kind a trial joins (every choice of one trial is one kind); only the band clause reads it (P11). */
 type TrialKind = Exclude<JointKind, 'butt'>;
+/** Whether a kind GROWS (mortise-tenon, dado, stopped dado) or MOVES (rabbet, half-lap) a site's ENTERING part (`site.enter`):
+ *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon or
+ *  a mortise, since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
+ *  `TrialKind`, so a new kind does not compile until it is decided here: one that only pockets the receiver would be `false`,
+ *  and stay open to the trials. */
+const GROWS_OR_MOVES_E = { 'mortise-tenon': true, dado: true, 'stopped-dado': true, rabbet: true, 'half-lap': true } satisfies Record<TrialKind, boolean>;
 /** A band ON the `end` face of `d` (P11): tape included, whatever its thickness. */
 const onEnd = (b: Band, d: Dimension, end: 'min' | 'max') => b.side.across === d && b.side.from === end;
 
@@ -60,8 +67,12 @@ const original = (box: Region, shift: Record<Dimension, number>): Region => {
  * - A TRIM conflicts when any bore overlaps the slab it removes (spec §3.4, trimmed ends).
  * MORTISES (apron tenons spec §6) are judged as bores, by their prism's box (`mortiseRegion`), after the holes, word
  * `mortises` — but on the part as `flatDocument` gave it, moved into the trial's frame by the running min-end shift
- * (`resizeEnd` rebases holes, never mortises), as curves and bands are. Unreachable from the dialog and `runJoinery` (`joineryRefusal` refuses a mortised part first); kept so the
- * estimate's narrowing and any future caller never cut into one.
+ * (read once per call off the original; `resizeEnd` re-anchors mortises too, fu 721), as curves and bands are. Reached from the dialog and `runJoinery` (and so the
+ * estimate) since joinery stopped refusing a mortised part (fu 905 D1, D3). What it rules out there: a POCKET meeting a
+ * RECEIVER's mortise, and a TRIM whose slab meets the trimmed part's. Its growing-end check is a backstop: an ENTERING part with a
+ * mortise never reaches a trial, because the pre-call rule below (`leftAlone`) rules out every kind that would grow or move it
+ * first; and what this watch does not see (a move, growth at a mortise-free end) is left to `applyJoints`' own skip after
+ * the call (D2).
  *
  * CURVES AND PROFILES (joinery features P4–P7): judged on the part as `flatDocument` gave it (`shapes`, never a view of a
  * mid-trial board: `geometryBoard` is memoised per object). A pocket's box or a trim's slab is moved into that frame by
@@ -226,6 +237,8 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
  * THE one decider of which joint kinds features rule out, per site (joinery-holes spec §3.5; P1: zones by trial). Each
  * (site, kind) is joined alone in a watched trial at the size that reaches furthest, and the kind is ruled out when the
  * trial would cut, grow or trim into a hole, a mortise, a curve, a profile (P4–P7) or an edge band (P9–P11). Pure, and decided before any call or mutation (inv 41).
+ * - Pre-call (fu 905 D2): at a site whose ENTERING part has a rect tenon or a mortise, every non-butt kind, before any
+ *   trial, naming that part (`mortises` when it has a mortise, else `tenons`): `applyJoints` leaves that part alone.
  * - mortise-tenon at `tenonLength[1]`, dado at `dadoDepth[1]`.
  * - half-lap once per UNIT (the entering part's half-lap sites on one axis and side, as `applyJoints` drops it into all
  *   its partners together); a conflict rules half-lap out at every member.
@@ -243,7 +256,7 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
  * (site, kind) in site order then `allowed` order, which `allowedFor` builds in JOINTS order, naming the first part met.
  */
 export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { sites: Site[]; ruledOut: RuledOut[] } {
-  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasShaped(b) || b.bands.length > 0)) return { sites: sites as Site[], ruledOut: [] };
+  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || hasShaped(b) || b.bands.length > 0)) return { sites: sites as Site[], ruledOut: [] };
   // Each part's curves and profiles, read once off the part as flatDocument gave it (P5; applyJoints clones, so it is
   // never mutated). A part with none is never read (a holes-only project takes chunk 1's path alone).
   const cache = new Map<number, Shapes | null>();
@@ -302,14 +315,26 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     return s.stopEnds.map((e) => firstHit(flat, sites, [[{ site: s.id, joint: 'stopped-dado', depth: r.dadoDepth[1], stopAt: e, inset: r.inset(e)[0] }]], 'stopped-dado', shapes, bands, mortises));
   };
 
+  // Pre-call (fu 905 D2): a kind that grows or moves the ENTERING part (`GROWS_OR_MOVES_E`: every non-butt kind today) would
+  // be skipped by `applyJoints` on a part with a rect tenon or a mortise, so its trial would rule nothing out. Each such kind
+  // is ruled out here, before any trial, naming that part. Box-jointed and dovetailed parts are
+  // not (they keep the post-call skip); a carried rider or a trimmed third part stays a post-call refusal.
+  const leftAlone = (s: Site): Hit | null => {
+    const b = flat.boards[s.enter]!;
+    return hasMortises(b) ? { part: s.enter, word: 'mortises' } : hasRectTenons(b) ? { part: s.enter, word: 'tenons' } : null;
+  };
+
   const ruledOut: RuledOut[] = [];
   const out = sites.map((s) => {
     const gone = new Set<JointKind>();
     let stopEnds = s.stopEnds;
+    const alone = leftAlone(s);
     for (const kind of s.allowed) {
       if (kind === 'butt') continue;
       let hit: Hit | null;
-      if (kind === 'stopped-dado') {
+      if (alone && GROWS_OR_MOVES_E[kind]) {
+        hit = alone;
+      } else if (kind === 'stopped-dado') {
         const hits = endHits(s);
         const clear = s.stopEnds.filter((_, i) => hits[i] === null);
         // Some end clears: keep the kind at those ends only. None does: rule it out, naming the first end's hit.

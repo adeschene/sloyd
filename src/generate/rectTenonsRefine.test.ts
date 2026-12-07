@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runRefine } from './run';
+import { runJoinery, runRefine } from './run';
 import { REFINE_MAX, plainForRefine } from './refine';
 import { documentToDesign } from '../document/refineDesign';
 import { createBoard, createDocument, flatDocument, migrateDocument } from '../document/document';
@@ -7,11 +7,15 @@ import type { Board, Mortise, RectTenon, SloydDocument } from '../document/docum
 import { toWireDesign } from '../document/generated';
 import type { GeneratedDesign } from '../document/generated';
 import type { LlmClient, LlmRequest, LlmResult } from '../llm/types';
+import { findSites } from './joints/sites';
+import { GATE_REFUSAL } from './joints/unjoin';
+import { tenonJoinChanged } from '../document/leanKeep';
 
 /**
  * Apron tenons spec §6 (the user's ruling): Refine keeps every part with a rectangular tenon or a mortise exactly, and its
- * assembly whole, so a tenoned apron's joint survives a Refine. A joined Refine (some other part cut) refuses up front: its
- * re-join would refuse the tenoned parts (`rectJointRefusal`). The fixture is hand-built (Task 8 builds the real stool).
+ * assembly whole, so a tenoned apron's joint survives a Refine. A joined Refine (some other part cut) is no longer refused up
+ * front (fu 905 D1): the re-join leaves the tenoned and mortised parts' size and place alone (D2). The fixture is hand-built
+ * (Task 8 builds the real stool).
  */
 const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 };
 function fakeClient(steps: unknown[]) {
@@ -87,12 +91,98 @@ describe('Refine keeps a tenoned apron and its mortised legs exactly, and their 
     expect(sent).toContain('\\"Post A\\" has mortises and is kept as is:');
   });
 
-  it('a joined Refine (the seat dadoed) refuses before any call, in Refine\'s words', async () => {
+  it('a joined Refine is no longer refused up front: a lone hand-cut dado nothing enters is the GATE\'s refusal, before any call', async () => {
+    // Measured (fu 905 D1): with the tenon-or-mortise step gone, this fixture's lone seat dado reaches `gateUnjoin`, which
+    // cannot read it as a joint (no part enters it) and refuses in its own words, reason `joints`. Not a D2 refusal: the
+    // tenoned and mortised parts play no part in it. The real joined case is the next test.
     const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
     const doc = stool({ cuts: [CUT] });
     const { client } = fakeClient([]);
     const out = await go(client, doc);
-    expect(out).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with a tenon or mortise yet: Base › Post A." } });
+    expect(out).toEqual({ refused: { reason: 'joints', message: GATE_REFUSAL } });
     expect(client.complete).not.toHaveBeenCalled();
+  });
+
+  it('a joined Refine (a back slat tenoned into the seat by joinery) keeps the base whole and re-joins the recorded joint', async () => {
+    // The seat's joint is a REAL one: a plain back slat standing on the seat, joined by `runJoinery` (mortise-tenon 1/2").
+    // The posts' tops meet the seat too; those sites are left butt before the call (the posts are mortised: fu 905 D2's
+    // pre-call), so the only joint is Back → Seat.
+    const back = createBoard({ id: 'bk', name: 'Back', posture: 'upright', length: 10, width: 3, thickness: 0.75, position: [-1.5, 30.75, -0.375] });
+    const d0 = migrateDocument({ ...stool(), boards: [...stool().boards, back] });
+    const f0 = flatDocument(d0);
+    const sites = findSites(f0);
+    const backSites = sites.filter((s) => f0.boards[s.enter]!.name === 'Back');
+    expect(backSites.map((s) => f0.boards[s.receive]!.name)).toEqual(['Seat']);
+    const joiner = {
+      userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0,
+      complete: vi.fn(async () => ({ json: { joints: backSites.map((s) => ({ site: s.id, joint: 'mortise-tenon', tenonLength: 0.5 })) }, assistantTurn: {}, usage })),
+    } as unknown as LlmClient;
+    const j = await runJoinery(joiner, d0, new AbortController().signal, () => {});
+    if (!('result' in j)) throw new Error(JSON.stringify(j));
+    expect(j.result.applied.filter((a) => a.joint !== 'butt')).toHaveLength(1);
+    const doc = j.result.doc;
+    expect(JSON.stringify(doc.definitions)).toBe(JSON.stringify(stool().definitions));
+    const p = plainForRefine(doc);
+    if ('refused' in p) throw new Error(p.refused.message);
+    expect(p.joints).toEqual([{ enter: 'Back', receive: 'Seat', axis: 1, side: -1, choice: { joint: 'mortise-tenon', tenonLength: 0.5 } }]);
+
+    const { client } = fakeClient([plainEcho(doc)]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    // ONE call: the refine. The re-join's every site is fixed (the recorded joint, and butts at the kept base), so joinery
+    // asks nothing.
+    expect(client.complete).toHaveBeenCalledTimes(1);
+    expect(out.leaning).toEqual({ kept: ['Base'], why: ['tenons and mortises'], replaced: [] });
+    // The base's three parts are byte-identical (`keptWhole`, its assembly kept whole).
+    expect(JSON.stringify(out.doc.definitions)).toBe(JSON.stringify(doc.definitions));
+    // The recorded joint is re-applied: kept 1, nothing chosen, the posts' butts noted as before.
+    expect(out.joints).toEqual({ kept: 1, chosen: 0, dropped: 0, skipped: [], notes: j.notes });
+    const by = (d: SloydDocument, n: string) => flatDocument(d).boards.find((b) => b.name === n)!;
+    const shape = (b: Board) => ({ length: b.length, position: b.position, cuts: b.cuts.map(({ id: _id, ...c }) => c) });
+    expect(shape(by(out.doc, 'Back'))).toEqual(shape(by(doc, 'Back')));
+    expect(shape(by(out.doc, 'Seat'))).toEqual(shape(by(doc, 'Seat')));
+    expect(by(out.doc, 'Seat').cuts).toHaveLength(1);
+  });
+});
+
+describe('a joined Refine whose re-join would change a kept tenoned or mortised part names tenons or mortises (fu 905 final review)', () => {
+  // Before the fix `joinChangedText` fell back to the box-joint sentence for a kept part with no finger sets, dovetails or
+  // heads, so this read `… for its box joints …` of a part that has none. Measured by the final review's probe.
+  const lower = (t: number, z: number) => createBoard({ id: 'lo', name: 'Lower', posture: 'on-edge', rotation: 0, length: 10.5, width: t < 0.7 ? 2.5 : 3, thickness: t, position: [-5.25, 3, z - t / 2] });
+  /** Joins `Lower` into what it meets by Add joinery (mortise-tenon 1/2"), then Refines with a model that thins it. */
+  async function joinThenThin(mk: (t: number) => SloydDocument) {
+    const d0 = mk(0.75);
+    const f0 = flatDocument(d0);
+    const sites = findSites(f0).filter((s) => f0.boards[s.enter]!.name === 'Lower');
+    expect(sites.length).toBeGreaterThan(0);
+    const joiner = {
+      userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0,
+      complete: vi.fn(async () => ({ json: { joints: sites.map((s) => ({ site: s.id, joint: 'mortise-tenon', tenonLength: 0.5 })) }, assistantTurn: {}, usage })),
+    } as unknown as LlmClient;
+    const j = await runJoinery(joiner, d0, new AbortController().signal, () => {});
+    if (!('result' in j)) throw new Error(JSON.stringify(j));
+    expect(j.result.applied.filter((a) => a.joint !== 'butt').length).toBeGreaterThan(0);
+    const r = documentToDesign(mk(0.625), REFINE_MAX);
+    if ('refused' in r) throw new Error(r.refused.message);
+    const { client } = fakeClient([r.design]);
+    const out = await go(client, j.result.doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    return out;
+  }
+
+  it('at the ROOT: a mortised post', async () => {
+    const mk = (t: number) => migrateDocument({ ...createDocument('Frame'), boards: [seat(), post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail(), lower(t, 0)] });
+    const out = await joinThenThin(mk);
+    expect(out.joints?.notJoined).toBe(tenonJoinChanged('Post A'));
+    expect(out.joints?.notJoined).toBe('Joinery would have changed Post A, which Refine keeps as it is for its tenons or mortises, so the design comes back unjoined.');
+  });
+
+  it('in a kept assembly: a plain part of the tenoned base, named by its assembly\'s kind', async () => {
+    const plain = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, 4.25] });
+    const mk = (t: number) => migrateDocument({ ...createDocument('Stool'), boards: [seat(), lower(t, 5)],
+      definitions: [{ id: 'dd', boards: [post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail(), plain('pc', 'Post C', -6), plain('pd', 'Post D', 6)], instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Base', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
+    const out = await joinThenThin(mk);
+    expect(out.joints?.notJoined).toBe(tenonJoinChanged('Base › Post C'));
   });
 });

@@ -350,3 +350,7 @@ export const rectTenonKept = (words: readonly string[]) =>
 /** The note under a stored mortise with a KEPT fault (spec §4.2). */
 export const mortiseKept = (faults: readonly MortiseFault[], ctx?: { board: Board; mortise: Mortise }) =>
   `${mortiseFaultText(faults[0]!, ctx?.board, ctx?.mortise)}${more(faults.length)} Kept as stored until it is fixed.`;
+
+/** Why joinery leaves a part with a rect tenon or a mortise alone (fu 905 D2): never grown, trimmed or moved, as a box-jointed
+ *  or dovetailed part (`recipes.ts` `leftAlone`, after their own sentences). */
+export const rectJointedLeftAlone = (part: string) => `${part} has a tenon or mortise, so joinery leaves its size and place alone`;

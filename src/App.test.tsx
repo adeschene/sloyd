@@ -5,12 +5,14 @@ import App from './App';
 import { useStore } from './store/store';
 import { createDocument, createBoard } from './document/document';
 import { boardSnapPoints } from './document/snapPoints';
-import type { SloydDocument } from './document/document';
+import type { Mortise, SloydDocument } from './document/document';
 import type { ProjectEntry } from './storage/types';
 import { storage } from './storage';
 import { assemblyDoc } from './document/treeFixtures';
 import { designToDocument } from './document/generated';
-import { groupItems } from './document/document';
+import { groupItems, migrateDocument } from './document/document';
+import { applyLooseTenons, looseTenonPlan } from './document/looseTenonPlan';
+import { JOINERY_OUTPUT_PER_SITE } from './generate/run';
 import * as featureZones from './generate/joints/featureZones';
 
 // Wrapped, not replaced: the real trials still run unless a test overrides the spy.
@@ -297,6 +299,8 @@ vi.mock('./storage', () => ({
 // `completeImpl`. The rest of the module (CLAUDE_MODELS, DEFAULT_MODEL) is
 // the real one, because SettingsDialog reads it.
 const completeImpl = vi.hoisted(() => ({ current: null as null | ((...a: unknown[]) => Promise<unknown>) }));
+// Every usage the client is asked to price, in order (the Add joinery estimate's sites are read off it, fu 905 D4).
+const priced = vi.hoisted(() => ({ calls: [] as unknown[] }));
 vi.mock('./llm/anthropic', async (orig) => {
   const real = await orig<typeof import('./llm/anthropic')>();
   return {
@@ -305,7 +309,7 @@ vi.mock('./llm/anthropic', async (orig) => {
     checkAnthropicKey: async () => ({ status: 'valid' as const }),
     AnthropicClient: class {
       userTurn(t: string) { return t; }
-      estimateCostUsd() { return 0.01; }
+      estimateCostUsd(u: unknown) { priced.calls.push(u); return 0.01; }
       complete(...a: unknown[]) { return completeImpl.current!(...a); }
     },
   };
@@ -2386,6 +2390,49 @@ describe('Add joinery with holes (joinery-holes final review)', () => {
       const real = await vi.importActual<typeof import('./generate/joints/featureZones')>('./generate/joints/featureZones');
       vi.mocked(featureZones.featureAllowed).mockImplementation(real.featureAllowed);
     }
+  });
+});
+
+describe('Add joinery over a loose-tenoned frame (fu 905 D1, D4)', () => {
+  /** Two posts, a rail loose-tenoned between them (Auto, 2 joints), a plain lower rail; `thin` makes Post B 3/16" across the
+   *  joint with a 0.1" mortise, so its raw site offers only butt (alreadyJoined.test's thin receiver). */
+  const frame = (thin = false) => {
+    const post = (id: string, name: string, x: number) =>
+      createBoard({ id, name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, -0.75] });
+    const rail = (id: string, name: string, y: number) =>
+      createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 10.5, width: 3, thickness: 0.75, position: [-5.25, y, -0.375] });
+    const base = migrateDocument({ ...createDocument('Frame'), boards: [post('pa', 'Post A', -6), post('pb', 'Post B', 6), rail('ra', 'Rail', 10), rail('lo', 'Lower', 3)] });
+    const plan = looseTenonPlan(base, ['pa', 'pb', 'ra'], { thickness: null, width: null, depth: null, count: null, domino: null, material: null, rows: null, ends: null });
+    if (typeof plan === 'string') throw new Error(plan);
+    expect(plan.joints).toBe(2);
+    const doc = applyLooseTenons(base, plan);
+    if (!thin) return doc;
+    return { ...doc, boards: doc.boards.map((b) => (b.id === 'pb' ? { ...b, width: 0.1875, mortises: [{ ...(b as { mortises: Mortise[] }).mortises[0]!, depth: 0.1 }] } : b)) } as SloydDocument;
+  };
+  /** The dialog over `doc`: its site rows and the output tokens of the estimate's LOW price (`costRange`'s first call: one
+   *  attempt at the shape's own output). */
+  const open = async (doc: SloydDocument) => {
+    llmSettings = { provider: 'anthropic', apiKey: 'k', model: 'claude-opus-5-5' };
+    render(<App />);
+    await act(async () => { await Promise.resolve(); });
+    act(() => { useStore.getState().replaceDocument(doc); });
+    priced.calls.length = 0;
+    const user = userEvent.setup();
+    await claudeItem(user, 'Add joinery…');
+    const dialog = await screen.findByRole('dialog', { name: 'Add joinery' });
+    expect(within(dialog).queryByRole('status')).toBeNull();
+    expect(priced.calls.length).toBeGreaterThan(0);
+    return { rows: dialog.querySelectorAll('li').length, output: (priced.calls[0] as { outputTokens: number }).outputTokens };
+  };
+
+  it('is not refused; the estimate prices only the lower rail\'s two sites, and the list still shows all four', async () => {
+    // The list keeps the loose sites (as it keeps a site features left butt); only the estimate drops them.
+    expect(await open(frame())).toEqual({ rows: 4, output: 2 * JOINERY_OUTPUT_PER_SITE });
+  });
+
+  it('the thin receiver: the loose site the finder offered only butt is not priced either (the dialog passes `loose`)', async () => {
+    // Lower → Post B (butt-only from the finder, no loose pair) is still priced, as before; Rail → Post B is not.
+    expect(await open(frame(true))).toEqual({ rows: 4, output: 2 * JOINERY_OUTPUT_PER_SITE });
   });
 });
 

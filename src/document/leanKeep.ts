@@ -77,8 +77,8 @@ export const hasHeads = (b: Board): boolean => b.holes.some(hasHead);
  *  sites (`keepsExactly`, `keptParts`' definitions, the joined-Refine re-join guard in `run.ts`). `cornerJointed` itself
  *  does NOT take the head, tenon or mortise clauses: its other readers (joinery's size-and-place rule, Repair's
  *  `changedDovetailed`, the finger claim sites) keep their meaning, so joinery may still resize a headed part, its rows
- *  keeping their stations, as for any holed part (spec §9's boundary); a tenoned or mortised part never reaches joinery
- *  (`rectJointRefusal`). A face biscuit slot (butt biscuits spec §9) likewise: the design format has no word for one. */
+ *  keeping their stations, as for any holed part (spec §9's boundary); joinery leaves a tenoned or mortised part's size and
+ *  place alone by its own widened `jointed` (`recipes.ts`, fu 905 D2), not through this predicate. A face biscuit slot (butt biscuits spec §9) likewise: the design format has no word for one. */
 export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
 
 /** `keepsExactly` without its box-joint clause: the kinds that, inside an assembly, still refuse (`leaningInAssembly`; box-joints
@@ -126,6 +126,11 @@ const keptAssemblyLinked = (kind: CornerKind, part: string) =>
  *  §9; the box-joint and dovetail sentences are `boxJointJoinChanged` and `dovetailJoinChanged`, in the same form). */
 export const headJoinChanged = (part: string) =>
   `Joinery would have changed ${part}, which Refine keeps as it is for its counterbores or countersinks, so the design comes back unjoined.`;
+
+/** The (c) sentence for a kept part the re-join would change, kept for its rectangular tenons or mortises (fu 905 round 1's
+ *  final review: a tenoned or mortised part had read `boxJointJoinChanged`, naming box joints it does not have); the same form. */
+export const tenonJoinChanged = (part: string) =>
+  `Joinery would have changed ${part}, which Refine keeps as it is for its tenons or mortises, so the design comes back unjoined.`;
 
 /**
  * The refusal when a kept assembly's part shares a Shape with a placed part outside the kept set, or null (box-joints spec
