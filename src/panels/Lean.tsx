@@ -57,8 +57,10 @@ export function Lean({ boards }: { boards: Board[] }) {
   // Spec §5 staleness: the part leans, carries a recognised level cut, and is not level for the lean it has.
   const stale = single !== null && leans(single) && single.angleCuts.some((c) => levelCutOf(c) !== null) && !isLevelled(single, units);
   const [wx, wz] = worldSlopes(boards[0]!);
-  // The readout is the bench pair for ONE lean: shown when the selected parts share both world numbers.
-  const sharedSlopes = boards.every((b) => { const [x, z] = worldSlopes(b); return Math.abs(x - wx) <= 1e-9 && Math.abs(z - wz) <= 1e-9; });
+  // The readout is the bench pair for ONE lean: shown when the selected parts share both numbers. Both are sign-free (`hypot`,
+  // `atan2` of magnitudes), so they are shared when the world slopes' MAGNITUDES agree: a symmetric pair (±12°) reads one pair
+  // (fu 445 (3)).
+  const sharedSlopes = boards.every((b) => { const [x, z] = worldSlopes(b); return Math.abs(Math.abs(x) - Math.abs(wx)) <= 1e-9 && Math.abs(Math.abs(z) - Math.abs(wz)) <= 1e-9; });
   const readout = leaning && sharedSlopes
     ? `Resultant ${resultantDeg({ x: wx, z: wz }).toFixed(1)}° · sightline ${sightlineDeg(wx, wz).toFixed(1)}° from the front edge`
     : null;
