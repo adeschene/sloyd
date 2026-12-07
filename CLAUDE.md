@@ -471,7 +471,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 
 68. **A miter slot is a STORED feature of a part's mitered end; `miterSlots.ts` is its ONE home, `miterSlotFaults` its ONE fault
     decider (CONSERVATIVE), `splines.ts` `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.** Slot-free is byte
-    for byte as before (no key, never `[]` or `undefined`). Hole-like; **written only through `withMiterSlots`**. Authoring refuses
+    for byte as before (no key, never `[]` or `undefined`). Hole-like; **every list kept canonical** (`withMiterSlots`; the mirror and the copies keep order themselves). Authoring refuses
     ANY fault, an edit one it ADDS; a later fault is KEPT and noted; a faulted slot joins nothing; never joined by
     proximity. The spline is DERIVED, never stored; its blank ROUNDED UP. `material?`: on both slots of a pair or neither. **THROUGH:** `isThroughSlot` the ONE predicate, `slotPrism` the ONE reader; its rule is gated on the flag. **PROHIBITION: do not widen inv 67's haunch exemption, or any existing fault rule, to let a through slot pass: the through rule
     is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and the region waiver is for rectangular cuts only.**
@@ -492,7 +492,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 70. **A face biscuit slot is a STORED feature on one of a part's six stock faces (`Board.biscuitSlots?`); `biscuitSlots.ts` its ONE
     home (`stockFace` the ONE face frame), `biscuitSlotFaults` its ONE decider (CONSERVATIVE, every judged vertex a floor vertex), `lensOn` the ONE
     lens core, `biscuitJoints` THE recogniser, `buttBiscuitPlan` the ONE planner.** Face-slot-free is
-    byte for byte as before (no key, never `[]` or `undefined`). Hole-like; written only through `withBiscuitSlots`; mirrors are flag flips; SHARED (inv 45); ids in ONE scope with `miterSlots` (inv 33). **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** `meets` through ONE `slotMeets`. Face pairs: the same size,
+    byte for byte as before (no key, never `[]` or `undefined`). Hole-like; every list kept canonical (`withBiscuitSlots`; the mirror and the copies keep order themselves); mirrors are flag flips; SHARED (inv 45); ids in ONE scope with `miterSlots` (inv 33). **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** `meets` through ONE `slotMeets`. Face pairs: the same size,
     opposed normals, mouths within `TOUCH`. **PROHIBITION: never pair a face slot with a miter slot or with a slot of another size, and never widen a fault rule to let a face slot pass.**
     Planner: whole-action refusals before `edit()`, per-joint skips named, ONE undo entry, output ASSERTED. Again/Remove: `buttAgainPlan`, `removeBiscuitsPlan(…, 'face')`. Doubled rows: inv 68.
 
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17412 tests (3 todo) across 558 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17444 tests (3 todo) across 561 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -524,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–974). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–975). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

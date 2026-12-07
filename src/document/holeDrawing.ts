@@ -368,8 +368,11 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
   const shapes = partGeometry(b).mortises;
   if (shapes.length === 0) return [];
   const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
-  const out: { A: Vec3; E: Vec3; id: string }[] = [];
+  const all: { A: Vec3; E: Vec3; id: string }[] = [];
   for (const m of shapes) {
+    // Each mortise's lines, then drawn once on the sheet when its mouth is seen edge-on (fu 723).
+    const out: { A: Vec3; E: Vec3; id: string }[] = [];
+    const flush = () => all.push(...(edgeOn(m.mouth.map(P), toward) ? onceOnSheet(out, toward) : out));
     const clean = mortiseInStock(b, m.id, bandTypes);
     const push = (segs: [V3, V3][]) => out.push(...segs.map(([A, E]) => ({ A: P(A), E: P(E), id: m.id })));
     if (!clean) {
@@ -380,6 +383,7 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       push(l.walls);
       push(l.bottom);
       push(l.exit);   // a through mortise's exit outline (its bottom list is empty); a blind one's is empty
+      flush();
       continue;
     }
     if (m.round) {
@@ -393,7 +397,8 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       out.push(...outline(mouth, toward).map(([A, E]) => ({ A, E, id: m.id })));
       if (visibleOnly) {
         if (m.through) out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
-        continue;
+        flush();
+      continue;
       }
       const n = mouth.length;
       const minus = (p: readonly number[], q: readonly number[]): Vec3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
@@ -411,6 +416,7 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
         if ((before !== 0 && after !== 0 && before !== after) || (before !== 0 && after === 0)) out.push({ A: mouth[i]!, E: bottom[i]!, id: m.id });
       }
       out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
+      flush();
       continue;
     }
     // A stepped mortise's mouth is its whole opening (`mouthRing`: main and step as one outline, the shared edge not drawn).
@@ -418,6 +424,7 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
     // A clean THROUGH mortise's exit is a drawn mouth too (through-tenons spec §7.2): seen from the far face it is visible.
     if (visibleOnly) {
       if (m.through) out.push(...outline(m.bottom.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+      flush();
       continue;
     }
     if (m.haunch) {
@@ -427,13 +434,15 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       out.push(...l.walls.map(([A, E]) => ({ A: P(A), E: P(E), id: m.id })));
       out.push(...outline(m.bottom.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
       out.push(...outline(m.haunch.bottom.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+      flush();
       continue;
     }
     const bottom = m.bottom.map(P);
     for (let i = 0; i < 4; i += 1) out.push({ A: P(m.mouth[i]!), E: bottom[i]!, id: m.id });
     out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
+    flush();
   }
-  return out;
+  return all;
 }
 
 /**
@@ -557,6 +566,60 @@ function arcOutline(q: Vec3[], toward: readonly number[]): [Vec3, Vec3][] {
 
 /** A planar quadrilateral's edges, or — its plane edge-on to the view — the ONE segment between its extremes along the
  *  in-plane direction square to the view (ruling R2: no edges folded back along one line). */
+/** A planar quad (a mortise's mouth) seen edge-on: its normal square to the view (`outline()`'s test). */
+function edgeOn(q: Vec3[], toward: readonly number[]): boolean {
+  const n = cross([q[1]![0] - q[0]![0], q[1]![1] - q[0]![1], q[1]![2] - q[0]![2]], [q[3]![0] - q[0]![0], q[3]![1] - q[0]![1], q[3]![2] - q[0]![2]]);
+  return Math.abs(dot(n, toward)) <= 1e-9 * Math.hypot(n[0], n[1], n[2]);
+}
+
+/**
+ * One mortise's lines drawn ONCE on the sheet (fu 723), for a mortise seen edge-on, where its wall edges come in coincident
+ * pairs and a faulted one's clipped outlines overlap: segments collinear in projection whose runs overlap merge into one, its
+ * ends the run's extreme points (`outline()`'s rule for a quad), and of pieces that coincide END TO END the NEARER to the viewer
+ * is kept whole, so a visible line is never replaced by a hidden one behind it. A segment seen end-on (a point) is left as is.
+ */
+function onceOnSheet<T extends { A: Vec3; E: Vec3 }>(segs: readonly T[], toward: readonly number[]): T[] {
+  const tn = Math.hypot(toward[0]!, toward[1]!, toward[2]!);
+  const t = [toward[0]! / tn, toward[1]! / tn, toward[2]! / tn];
+  const flat = (p: Vec3): Vec3 => { const d = dot(p, t); return [p[0] - d * t[0]!, p[1] - d * t[1]!, p[2] - d * t[2]!]; };
+  const EPS = 1e-9;
+  const out: T[] = [];
+  const merged = new Set<number>();
+  for (let i = 0; i < segs.length; i += 1) {
+    if (merged.has(i)) continue;
+    let cur = segs[i]!;
+    const a = flat(cur.A), e = flat(cur.E);
+    const u: Vec3 = [e[0] - a[0], e[1] - a[1], e[2] - a[2]];
+    const len = Math.hypot(...u);
+    if (len <= EPS) { out.push(cur); continue; }
+    const dir: Vec3 = [u[0] / len, u[1] / len, u[2] / len];
+    const along = (p: Vec3) => { const f = flat(p); return dot([f[0] - a[0], f[1] - a[1], f[2] - a[2]], dir); };
+    const off = (p: Vec3) => { const f = flat(p); const w: Vec3 = [f[0] - a[0], f[1] - a[1], f[2] - a[2]]; const d = dot(w, dir); return Math.hypot(w[0] - d * dir[0], w[1] - d * dir[1], w[2] - d * dir[2]); };
+    let lo = Math.min(along(cur.A), along(cur.E)), hi = Math.max(along(cur.A), along(cur.E));
+    for (let j = i + 1; j < segs.length; j += 1) {
+      if (merged.has(j)) continue;
+      const o = segs[j]!;
+      if (off(o.A) > EPS || off(o.E) > EPS) continue;
+      const olo = Math.min(along(o.A), along(o.E)), ohi = Math.max(along(o.A), along(o.E));
+      if (Math.min(hi, ohi) - Math.max(lo, olo) <= EPS) continue;
+      merged.add(j);
+      if (Math.abs(olo - lo) <= EPS && Math.abs(ohi - hi) <= EPS) {
+        // End to end: the nearer whole (toward points from the model TO the viewer).
+        if (dot(o.A, t) + dot(o.E, t) > dot(cur.A, t) + dot(cur.E, t)) cur = o;
+        continue;
+      }
+      // A partial overlap: one segment over the union, between its extreme points.
+      const pts = [cur.A, cur.E, o.A, o.E];
+      const at = pts.map(along);
+      const nlo = pts[at.indexOf(Math.min(...at))]!, nhi = pts[at.indexOf(Math.max(...at))]!;
+      cur = { ...cur, A: nlo, E: nhi };
+      lo = Math.min(lo, olo); hi = Math.max(hi, ohi);
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
 function outline(q: Vec3[], toward: readonly number[]): [Vec3, Vec3][] {
   const e1 = [q[1]![0] - q[0]![0], q[1]![1] - q[0]![1], q[1]![2] - q[0]![2]];
   const e3 = [q[3]![0] - q[0]![0], q[3]![1] - q[0]![1], q[3]![2] - q[0]![2]];

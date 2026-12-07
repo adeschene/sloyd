@@ -78,6 +78,28 @@ describe('end-face mortises: faults, each clause reached by one mutation', () =>
   });
 });
 
+describe('end-face mortises: a compound tilt in the world (fu 728: `tiltAcross` as well as `tiltAlong`)', () => {
+  // By hand: from the max end the axis runs -length; `tiltAlong` leans it toward +width (alongFrom min), `tiltAcross` toward
+  // +thickness (acrossFrom min), per unit of depth: the axis is (-1, a, c) normalised, in (length, width, thickness).
+  const tilt = (a: number, c: number, over: Partial<Mortise> = {}) => mortiseFrame(rail(), { ...M, tiltAlong: a, tiltAcross: c, ...over });
+  const unitOf = (v: readonly number[]) => { const n = Math.hypot(...v); return v.map((x) => x / n); };
+  it.each([[0.125, -0.0625], [0, 0.1], [-0.05, 0.2]])('tiltAlong %s, tiltAcross %s: the axis is (-1, a, c) normalised; every wall runs along it', (a, c) => {
+    const f = tilt(a, c);
+    unitOf([-1, a, c]).forEach((x, i) => expect(f.axis[i]!).toBeCloseTo(x, 12));
+    for (let k = 0; k < 4; k += 1) {
+      const d = [0, 1, 2].map((i) => f.bottom[k]![i]! - f.mouth[k]![i]!);
+      const n = Math.hypot(...d);
+      d.forEach((x, i) => expect(x / n).toBeCloseTo(f.axis[i]!, 12));
+    }
+    // The mouth stays ON the end plane whatever the tilt.
+    f.mouth.forEach((p) => expect(p[0]).toBeCloseTo(30, 12));
+  });
+  it('acrossFrom max reverses `tiltAcross`\'s side', () => {
+    const f = tilt(0, 0.1, { acrossFrom: 'max', inset: 0.375 });
+    unitOf([-1, 0, -0.1]).forEach((x, i) => expect(f.axis[i]!).toBeCloseTo(x, 12));
+  });
+});
+
 describe('end-face mortises: mirrors (inv 44)', () => {
   const T: Mortise = { ...M, tiltAlong: 0.125, tiltAcross: -0.0625, twist: 0.25, station: 1.1875, inset: 0.4375 };
   it('mirror along length flips `from` only, and lower is the exact inverse', () => {

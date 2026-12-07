@@ -15,7 +15,8 @@ import { hasMiterKeys } from './miterKeys';
 import { DOVETAIL_KEPT_WHY, dovetailedAssemblyLinked, mixedAssemblyLinked } from './dovetailText';
 import { partBounds } from './worldBounds';
 import { isShaped, resolveBoard, shapeMap } from './shapes';
-import { flatDocument, instancesOn, lastSegment, parentPath } from './tree';
+import { flatDocument, instancesOn, lastSegment, parentPath, worldParts } from './tree';
+import { distinctParts } from './assemblyChecks';
 
 /**
  * What Refine keeps exactly as stored (splayed legs spec §8; angled holes spec §9; round tenons spec §9): every ROOT part
@@ -103,6 +104,15 @@ export function keptParts(doc: SloydDocument): KeptParts {
   const used = new Set([...boards, ...definitions.flatMap((d) => d.boards)].filter(isShaped).map((b) => b.shape));
   return { boards, shapes: doc.shapes.filter((s) => used.has(s.id)), names: boards.map((b) => b.name),
     definitions, instances, placements: instances.map((i) => i.name) };
+}
+
+/** How much of Refine's part caps the kept parts use (fu 442): `distinct` as `distinctParts` counts it (a kept assembly's
+ *  parts once), `placed` as the placed ceiling does (once per placement). The kept set's own sub-document, counted by the
+ *  same two counters the run's checks use, so the prompt's numbers cannot drift from the faults. */
+export function keptUse(doc: SloydDocument): { distinct: number; placed: number } {
+  const k = keptParts(doc);
+  const sub: SloydDocument = { ...doc, boards: k.boards, instances: k.instances };
+  return { distinct: distinctParts(sub), placed: worldParts(sub).length };
 }
 
 /** The flat name of the first part placed inside an assembly that is kept for more than box joints (it leans, has a tilted

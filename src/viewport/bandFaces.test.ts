@@ -5,7 +5,7 @@ import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from '../document/banding';
 import type { BandType, ProfileSide } from '../document/types';
 import { faceOutline, sideStretch } from '../document/profilePath';
 import { bodyMesh, boardUVOffset, boardUVs } from './grainTiling';
-import { bandedMesh, bandLooks, bandViewSignature, type MeshData } from './bandFaces';
+import { bandedMesh, bandLooks, bandReadSignature, bandViewSignature, type MeshData } from './bandFaces';
 
 const W1: ProfileSide = { across: 'width', from: 'max' };
 const W0: ProfileSide = { across: 'width', from: 'min' };
@@ -264,5 +264,20 @@ describe('bandFaces (edge banding chunk 2, Q2/Q3)', () => {
     expect(bandViewSignature(b, types(maple()))).toBe(base);
     // the corner rule rides along once a glue line exists
     expect(bandViewSignature({ ...b, cornerRule: 'mitre' }, types(maple()))).not.toBe(base);
+  });
+
+  it('bandReadSignature: what a mortise, slot or kerf reads of the bands, a FAULTED band included (fu 724)', () => {
+    expect(bandReadSignature(panel(), types(maple()))).toBe('');
+    // A faulted band (an arch on its side): bandViewSignature cannot see its type's thickness change; this does.
+    const arch = { id: 'a1', ...defaultArch(panel())!, vFrom: 'max' as const };
+    const b = panel({ curves: [arch], bands: [{ side: W1, type: 'm' }] });
+    expect(bandViewSignature(b, types(maple()))).toBe(bandViewSignature(b, types(maple(0.5))));
+    const base = bandReadSignature(b, types(maple()));
+    expect(bandReadSignature(b, types(maple(0.5)))).not.toBe(base);
+    // The side read, and a band naming a missing type (the readers' conservative rule).
+    expect(bandReadSignature({ ...b, bands: [{ side: W0, type: 'm' }] }, types(maple()))).not.toBe(base);
+    expect(bandReadSignature(b, types())).not.toBe(base);
+    // Equal values, a fresh array: the same signature (no rebuild on identity alone).
+    expect(bandReadSignature({ ...b, bands: [...b.bands] }, types(maple()))).toBe(base);
   });
 });

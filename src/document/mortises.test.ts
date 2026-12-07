@@ -4,6 +4,8 @@ import { holeFaults } from './holeFaults';
 import { holeFaultText, socketFaultWords } from './holeText';
 import type { V3 } from './angleCuts';
 import { chiralPart } from './turnFixtures';
+import { mirrorPart } from './frames';
+import { toWorld } from './snapPoints';
 import { tenonFaults } from './roundTenons';
 import { resizeEnd } from './resizeEnd';
 import { squareStoolLegs } from './stoolFixture';
@@ -60,6 +62,28 @@ describe('mortises: mirrors (apron tenons spec §3.3, inv 44)', () => {
     expect(mirrorMortise(m2, 'width')).toEqual({ ...m2, from: 'max' });
     expect(mirrorMortise(m2, 'length')).toEqual({ ...m2, alongFrom: 'min' });
     expect(mirrorMortise(m2, 'thickness')).toEqual({ ...m2, acrossFrom: 'max' });
+  });
+  it('every face × along pairing: the mirrored part\'s mortise is the world reflection of the original\'s (fu 728; was width/length only)', () => {
+    // mirrorPart reflects the world about x = 0 (frames.test); a mortise's prism must follow, corner for corner, whatever role
+    // each dimension plays. Off-centre on both axes, so a wrong flag moves it. Tilted and twisted too (the flags' signs).
+    const corners = (b: Board) => {
+      const s0 = partGeometry(b).mortises[0]!;
+      return [...s0.mouth, ...s0.bottom].map((p) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! }));
+    };
+    let n = 0;
+    for (const face of DIMS) for (const along of DIMS.filter((d) => d !== face)) {
+      for (const tilt of [{}, { tiltAlong: 0.125, tiltAcross: -0.25, twist: 0.1 }]) {
+        const m: Mortise = { id: 'm', face, from: 'max', along, alongFrom: 'min', station: 1.5, acrossFrom: 'min', inset: 1.25, long: 1, short: 0.5, depth: 0.75, ...tilt };
+        for (const posture of POSTURES) for (const rotation of [0, 90] as const) {
+          const b: Board = { ...createBoard({ id: 'p', length: 20, width: 6, thickness: 4, posture, position: [2, 1, 3] }), rotation, mortises: [m] };
+          expect(mortiseFaults(b, m), `${face}/${along} ${posture} ${rotation}`).toEqual([]);
+          const want = corners(b).map(([x, y, z]) => [-x, y, z]);
+          expect(sameSetTo(corners(mirrorPart(b)), want, 1e-9), `${face}/${along} ${posture} ${rotation} ${'twist' in tilt ? 'tilted' : 'square'}`).toBe(true);
+          n += 1;
+        }
+      }
+    }
+    expect(n).toBe(6 * 2 * 3 * 2);
   });
   it('an empty list comes back as the same array', () => {
     const e: Mortise[] = [];

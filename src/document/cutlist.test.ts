@@ -1187,6 +1187,8 @@ describe('rectangular tenons and mortises on the cut list (apron tenons spec §5
     expect(rows([{ mortises: [mo] }, {}])).toHaveLength(2);
   });
   it('the keys are self-identifying and appended only when present', () => {
+    // The trailing `undefined:undefined:undefined` is the mortise's positional `tiltAlong`, `tiltAcross` and `twist`, absent
+    // (`mortiseValues`' schema-37 form: BASE_KEYS positional, the optional keys appended by name only when present; fu 729).
     expect(rows([{ rectTenons: [rt], mortises: [mo] }])[0]!.key).toBe('oak|3/4"|20"|3"|length|||||rectTenons:min:0.5:2:min:0.5:0.25:min:0.25|mortises:width:min:length:max:3:min:0.5:1:0.25:0.625:undefined:undefined:undefined');
   });
   it('a part with neither key keeps its rowKey byte for byte', () => {

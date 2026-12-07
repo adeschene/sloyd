@@ -1639,7 +1639,8 @@ function looseApronOf(world: readonly Board[], apron: Board, k: 0 | 2, top: numb
  * are; otherwise it is stale (the panel's note and Fit again).
  * - Dowels: both ends carry the same number (at least one) of dowel rows of one diameter, each end's leg `legAtEnd`; the
  *   dowel fields are read back from its rows (§6.4): the leg depth from the leg row the `min` end's top dowel uses
- *   (`usedRows`; on a tie the first; none, null), the depth in apron from that dowel's own row.
+ *   (`usedRows`; on a tie the first), the depth in apron from that dowel's own row. When `usedRows` finds that dowel NO free
+ *   leg row, the whole apron is null, so it reads as a plain part (fu 702).
  * - Tenons: each end's leg `tenonLegAtEnd`; the tenon fields from the stored tenons (the `min` end's), the offset toward the
  *   outside from its thickness inset, the side from its `thicknessFrom` face's world direction; each end's clearance off the
  *   mortise it uses (`usedMortise`, excepting only the apron; on a tie the first), an end with none taking the other's —

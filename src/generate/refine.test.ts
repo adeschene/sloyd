@@ -310,6 +310,20 @@ describe('Refine and leaning parts (splayed legs spec §8)', () => {
     expect(refineMessage(r.design, S, undefined, { ...doc, boards: doc.boards.filter((b) => b.name === 'Seat'), shapes: [] })).not.toContain('kept as is');
   });
 
+  it('the limit line counts what the kept parts already use, so a model filling it does not cross the cap (fu 442)', () => {
+    const doc = stoolDocument();
+    const r = documentToDesign(doc, REFINE_MAX);
+    if ('refused' in r) throw new Error(r.refused.message);
+    // Moderate: 30 different parts and 120 placed; the four kept legs use 4 of each.
+    expect(refineMessage(r.design, S, undefined, doc)).toContain(
+      "- At most 26 different parts (an assembly's parts count once) and 116 placed parts (moderate detail), besides the parts kept as is.");
+    expect(refineMessage(r.design, S, undefined, doc)).not.toContain('At most 30 different parts');
+    // Nothing kept: the line is Generate's, byte for byte.
+    const seatOnly = { ...doc, boards: doc.boards.filter((b) => b.name === 'Seat'), shapes: [] };
+    expect(refineMessage(r.design, S, undefined, seatOnly).split('\n').slice(-limitLines(S).length)).toEqual(limitLines(S));
+    expect(limitLines(S, { distinct: 0, placed: 0 })).toEqual(limitLines(S));
+  });
+
     const [leg] = stoolLegs();
   it('refuses a leaning part inside an assembly (its definition would be rebuilt from the model\'s)', () => {
     const doc = migrateDocument({ ...createDocument('Base'), boards: [stoolSeat()],

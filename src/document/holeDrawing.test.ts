@@ -5,11 +5,13 @@ import { partGeometry } from './bodies';
 import { camLoop } from './holes';
 import { fromWorld, toWorld } from './snapPoints';
 import { camPart } from './camBoltFixtures';
-import { drawView, FRONT, ISO, TOP } from './drawing';
+import { drawView, FRONT, ISO, SIDE, TOP } from './drawing';
 import { sectionViewOf } from './sectionView';
 import { chiralHoled, sameSet } from './turnFixtures';
 import { mirrorPart } from './frames';
 import type { HoleRow } from './types';
+import { miterCut } from './angleCuts';
+import { mortiseInStock } from './mortises';
 
 // Flat at turn 0: length on X, thickness on Y (up), width on Z (drawing.test.ts' convention).
 const pin: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 2 };
@@ -354,6 +356,70 @@ describe('mortiseDrawingSegments: a through mortise (through-tenons spec §7.2)'
     const exits = partGeometry(bad).mortises[0]!.bottom;
     const exitT = exits[0]![2];
     expect(segs.some((s) => [s.A, s.E].every((p) => Math.abs(fromWorld(bad, p).thickness - exitT) < 1e-9))).toBe(true);
+  });
+});
+
+describe('mortiseDrawingSegments: edge-on, every line drawn once (fu 723)', () => {
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 3, long: 2, short: 0.5, depth: 1 };
+  const blind = createBoard({ id: 'mb', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [MT] });
+  // Off the end (the main runs past length 20): faulted, every line clipped to the stock.
+  const bad = createBoard({ id: 'mf', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [{ ...MT, station: 19.5 }] });
+  type S = { A: readonly number[]; E: readonly number[] };
+  const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  // The view's 2D projection: (right, up).
+  const proj = (v: typeof FRONT, p: readonly number[]) => [dot(p, v.right), dot(p, v.up)];
+  /** Pairs of segments that overlap on the sheet by more than a point: collinear in projection with a shared run. */
+  const overlaps = (v: typeof FRONT, segs: S[]) => {
+    const bad: [number, number][] = [];
+    for (let i = 0; i < segs.length; i += 1) for (let j = i + 1; j < segs.length; j += 1) {
+      const [a, b] = [proj(v, segs[i]!.A), proj(v, segs[i]!.E)];
+      const [c, d] = [proj(v, segs[j]!.A), proj(v, segs[j]!.E)];
+      const u = [b[0]! - a[0]!, b[1]! - a[1]!];
+      const len = Math.hypot(u[0]!, u[1]!);
+      if (len < 1e-9) continue;
+      const crossOf = (p: number[]) => (u[0]! * (p[1]! - a[1]!) - u[1]! * (p[0]! - a[0]!)) / len;
+      if (Math.abs(crossOf(c)) > 1e-9 || Math.abs(crossOf(d)) > 1e-9) continue;
+      const t = (p: number[]) => (u[0]! * (p[0]! - a[0]!) + u[1]! * (p[1]! - a[1]!)) / len;
+      const lo = Math.max(0, Math.min(t(c), t(d))), hi = Math.min(len, Math.max(t(c), t(d)));
+      if (hi - lo > 1e-9) bad.push([i, j]);
+    }
+    return bad;
+  };
+  it('a clean mortise seen edge-on draws each wall line once, the nearer of a coincident pair', () => {
+    for (const v of [FRONT, SIDE]) {
+      const segs = mortiseDrawingSegments(blind, v.toward);
+      expect(overlaps(v, segs), v.title).toEqual([]);
+      // Mouth and bottom, one segment each (outline()'s rule), and two wall lines.
+      expect(segs, v.title).toHaveLength(4);
+      const walls = segs.filter((q) => Math.abs(q.A[1]! - q.E[1]!) > 1e-9);
+      expect(walls).toHaveLength(2);
+      const shape = partGeometry(blind).mortises[0]!;
+      const nearest = Math.max(...shape.mouth.map((p) => dot(toWorld(blind, { length: p[0]!, width: p[1]!, thickness: p[2]! }), v.toward)));
+      for (const w of walls) expect(dot(w.A, v.toward), v.title).toBeCloseTo(nearest, 9);
+    }
+  });
+  it('a FAULTED mortise seen edge-on draws each line once too', () => {
+    for (const v of [FRONT, SIDE]) {
+      const segs = mortiseDrawingSegments(bad, v.toward);
+      expect(segs.length, v.title).toBeGreaterThan(0);
+      expect(overlaps(v, segs), v.title).toEqual([]);
+    }
+  });
+  it('a faulted mortise run out through a MITERED end: its sides clipped at different lengths overlap in part, and merge', () => {
+    // The miter across the width at the length-max end: at width 3 the end is at 17, at width 3.5 at 16.5 (45°).
+    const cut = { id: 'c1', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, { length: 20, width: 6, thickness: 1.5 }) };
+    const mitred = createBoard({ id: 'mm', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], angleCuts: [cut], mortises: [{ ...MT, station: 16 }] });
+    expect(mortiseInStock(mitred, 'm')).toBe(false);
+    const segs = mortiseDrawingSegments(mitred, FRONT.toward);
+    expect(overlaps(FRONT, segs)).toEqual([]);
+    // The mouth's two long sides, clipped at 17 and 16.5, are ONE line on the sheet reaching the longer's end.
+    const top = segs.filter((q) => Math.abs(q.A[1]! - 1.5) < 1e-9 && Math.abs(q.E[1]! - 1.5) < 1e-9 && Math.abs(q.A[0]! - q.E[0]!) > 1e-9);
+    expect(top).toHaveLength(1);
+    expect(Math.max(top[0]!.A[0]!, top[0]!.E[0]!)).toBeCloseTo(17, 9);
+  });
+  it('not edge-on: unchanged (TOP, ISO)', () => {
+    expect(mortiseDrawingSegments(blind, TOP.toward)).toHaveLength(12);
+    expect(mortiseDrawingSegments(blind, ISO.toward)).toHaveLength(12);
   });
 });
 

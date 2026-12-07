@@ -1514,6 +1514,8 @@ src/
 │                     { twins?, bandTypes? }; BoardMesh's mouth rims; mortiseWatertight.test.ts (every directed edge matched)
 │                     bandFaces.ts (edge banding chunk 2): bandLooks, bandViewSignature (BoardMesh's memo key), bandedMesh (THE band paint:
 │                     a post-pass moving on-side triangles into groups 6+, UVs along the stretch); bandFaces.test.ts
+│                     halvesSignature.ts (fu 814): halvesSignature, the key of BoardMesh's spline/key/loose half meshes (materials and
+│                     part-local vertices, exact; Viewport's halves map is rebuilt per document); halvesSignature.test.ts
 │                     c2: grainTiling's `partMesh` (a shaped part's ONE geometry, six material groups; no memo on the bodies, A3: they are shared across poses and ids), twinSkip.test.ts
 │                     b1: bodyMesh shades a swept profile's faces by `sweptNormals` (sweptNormals.test.ts; per face, so a ~0.005 rad step at a
 │                     tangent point); `runoutFor` falls back to `runoutOf` for every view-curve id; b2: a `stop` face takes its cutter from the

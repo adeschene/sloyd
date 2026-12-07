@@ -788,7 +788,9 @@ function reachPrism(s: MortiseShape): Plane[] {
 /** "The mouth is air" (holes' `insideHole` rule, spec §5.2): strictly within the section (the walls are wood) and between
  *  the caps, CLOSED (a point on the mouth's plane over the opening is air). The probes' test (`stockProbe`, line-face hits);
  *  `insideMortise` is the strict interior. A stepped one's step is air too, by its UPPER prism (`upperPrism`: the two pieces
- *  over `[0, haunchDepth]`), so the shared face's interior there reads as the air it is. */
+ *  over `[0, haunchDepth]`), so the shared face's interior there reads as the air it is. The caps' tolerance is the prism's
+ *  own: `mortisePrism`'s caps are already pushed OUT by PRISM_EPS (1e-7, so a face ON the mouth's plane is inside), and the
+ *  `>= -EPS` here adds HOLE_EPS on top; the sides take no push and are strict by EPS (fu 729). */
 export function inMortiseAir(s: MortiseShape, p: readonly number[]): boolean {
   const air = (q: Plane[]) => {
     const at = (i: number) => q[i]!.n[0] * p[0]! + q[i]!.n[1] * p[1]! + q[i]!.n[2] * p[2]! + q[i]!.d;

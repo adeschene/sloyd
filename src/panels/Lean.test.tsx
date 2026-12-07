@@ -178,6 +178,19 @@ describe('the Lean section (splayed legs spec §4)', () => {
       expect(screen.getByRole('option', { name: 'mixed' })).toBeInTheDocument();
     });
 
+    it('the readout shows: both numbers are sign-free, so the pair shares them (fu 445 (3))', () => {
+      pair();
+      expect(screen.getByText('Resultant 12.0° · sightline 0.0° from the front edge')).toBeInTheDocument();
+    });
+
+    it('a pair mirrored on BOTH slopes shares the readout (a differing magnitude hides it: "mixed values" above)', () => {
+      open([
+        leg(),   // rake 8 back, splay 12 right
+        leg({ id: 'b', name: 'Leg 2', position: [5, 2, 0], lean: { x: -leg().lean!.x, z: -leg().lean!.z, face: 'width' } }),
+      ], ['a', 'b']);
+      expect(screen.getByText('Resultant 14.3° · sightline 33.5° from the front edge')).toBeInTheDocument();
+    });
+
     it('typing 10 gives -10 and +10, one undo entry', async () => {
       pair();
       const before = useStore.getState().past.length;

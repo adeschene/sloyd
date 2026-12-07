@@ -871,11 +871,13 @@ describe('mortises in drawings (apron tenons spec §5.2, Task 4)', () => {
     expect(total(horizontalAt(hid, 1.5))).toBeCloseTo(2, 9);
     expect(horizontalAt(hid, 0.5)).toHaveLength(1);
     expect(total(horizontalAt(hid, 0.5))).toBeCloseTo(2, 9);
-    // Two wall edges at each end (the near and far corners project onto one line), each 1 long.
-    expect(total(verticalAt(hid, 9))).toBeCloseTo(2, 9);
-    expect(total(verticalAt(hid, 11))).toBeCloseTo(2, 9);
+    // One wall edge at each end, 1 long: the near and far corners project onto one line, drawn ONCE (fu 723; it was doubled).
+    expect(verticalAt(hid, 9)).toHaveLength(1);
+    expect(total(verticalAt(hid, 9))).toBeCloseTo(1, 9);
+    expect(verticalAt(hid, 11)).toHaveLength(1);
+    expect(total(verticalAt(hid, 11))).toBeCloseTo(1, 9);
     // Nothing else of the mortise is drawn.
-    expect(total(hid)).toBeCloseTo(2 + 2 + 2 * 2, 9);
+    expect(total(hid)).toBeCloseTo(2 + 2 + 2 * 1, 9);
   });
   it('without hidden lines (the exploded isometric) a clean mortise draws only its mouth', () => {
     const all = (d: ReturnType<typeof drawView>) => [...d.visible, ...d.hidden].filter((s) => s.feature === tag);

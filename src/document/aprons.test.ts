@@ -408,6 +408,10 @@ describe('apronPlan on the square stool', () => {
     const o = { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8 };
     expect(defaultLegDepth(doc, front, o)).toBe(5 / 16);
     expect(defaultLegDepth(doc, pairOf(doc, 'Front right', 'Back right'), o)).toBe(5 / 16);
+    // All four sides (fu 697): each adjacent face governs on some side by the stool's symmetry, so trying only one of the two
+    // (`defaultLegDepth`'s `s` loop cut to 1 or to −1) fails here; the front and right pairs alone pinned only one.
+    expect(defaultLegDepth(doc, pairOf(doc, 'Back left', 'Back right'), o)).toBe(5 / 16);
+    expect(defaultLegDepth(doc, pairOf(doc, 'Front left', 'Back left'), o)).toBe(5 / 16);
     // The next step down from 3/8" is where the trial clears: at 3/8" (and the old rule's 1/2") a bore from the adjacent
     // face at the same depth meets one of these (the lean carries the world-level bores off the leg's centre line).
   });

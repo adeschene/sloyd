@@ -5,7 +5,7 @@ import { createBoard, createDocument, flatDocument, migrateDocument } from './do
 import type { Board, Mortise, RectTenon, SloydDocument, StoredBoard } from './types';
 import { applyBoxJoints, boxJointPlan, fingerSets } from './boxJoints';
 import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
-import { cornerJointed, definitionKind, hasHeads, keepsExactly, keptAssemblyLinkRefusal, keptNote, keptParts, keptWhole, keptWhy, leaningInAssembly } from './leanKeep';
+import { cornerJointed, definitionKind, hasHeads, keepsExactly, keptAssemblyLinkRefusal, keptNote, keptParts, keptUse, keptWhole, keptWhy, leaningInAssembly } from './leanKeep';
 import { builtRectTenons } from './rectTenons';
 import { mortiseFaults } from './mortises';
 import { documentToDesign } from './refineDesign';
@@ -192,6 +192,15 @@ describe('Refine keeps a box-jointed ASSEMBLY whole (box-joints spec §7, Amende
     const out = designToDocument({ name: 'Chest', parts: [part('Lid', [0, 2, 0], [40, 0.75, 20])], assemblies: [] }, { centre: false, kept });
     expect(out.doc.boards.find((b) => b.name === 'Lid')!.position[1]).toBe(2);
     expect(out.doc.instances).toEqual(doc.instances);
+  });
+
+  it('keptUse: a kept assembly counts its parts once toward distinct and once per placement toward placed (fu 442)', () => {
+    // Two placements of a five-part drawer (four jointed sides and the bottom); the plain root table top is not kept.
+    expect(keptUse(chest())).toEqual({ distinct: 5, placed: 10 });
+    // Four kept leaning legs at the root: four of each; the seat is not kept.
+    expect(keptUse(stoolDocument())).toEqual({ distinct: 4, placed: 4 });
+    // Nothing kept: nothing used.
+    expect(keptUse(migrateDocument({ ...createDocument('Plain'), boards: [tableTop()] }))).toEqual({ distinct: 0, placed: 0 });
   });
 
   it('keptNote: one line per kept placement with its world bounds, box joints in the header', () => {
