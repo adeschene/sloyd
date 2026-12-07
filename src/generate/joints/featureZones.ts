@@ -38,6 +38,12 @@ type Bands = { band: Band; region: Region | null }[];
 type BandCache = (part: number) => Bands | null;
 /** The joint kind a trial joins (every choice of one trial is one kind); only the band clause reads it (P11). */
 type TrialKind = Exclude<JointKind, 'butt'>;
+/** Whether a kind GROWS (mortise-tenon, dado, stopped dado) or MOVES (rabbet, half-lap) a site's ENTERING part (`site.enter`):
+ *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon or
+ *  a mortise, since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
+ *  `TrialKind`, so a new kind does not compile until it is decided here: one that only pockets the receiver would be `false`,
+ *  and stay open to the trials. */
+const GROWS_OR_MOVES_E = { 'mortise-tenon': true, dado: true, 'stopped-dado': true, rabbet: true, 'half-lap': true } satisfies Record<TrialKind, boolean>;
 /** A band ON the `end` face of `d` (P11): tape included, whatever its thickness. */
 const onEnd = (b: Band, d: Dimension, end: 'min' | 'max') => b.side.across === d && b.side.from === end;
 
@@ -61,8 +67,12 @@ const original = (box: Region, shift: Record<Dimension, number>): Region => {
  * - A TRIM conflicts when any bore overlaps the slab it removes (spec §3.4, trimmed ends).
  * MORTISES (apron tenons spec §6) are judged as bores, by their prism's box (`mortiseRegion`), after the holes, word
  * `mortises` — but on the part as `flatDocument` gave it, moved into the trial's frame by the running min-end shift
- * (`resizeEnd` rebases holes, never mortises), as curves and bands are. Unreachable from the dialog and `runJoinery` (`joineryRefusal` refuses a mortised part first); kept so the
- * estimate's narrowing and any future caller never cut into one.
+ * (`resizeEnd` rebases holes, never mortises), as curves and bands are. Reached from the dialog and `runJoinery` (and so the
+ * estimate) since joinery stopped refusing a mortised part (fu 905 D1, D3). What it rules out there: a POCKET meeting a
+ * RECEIVER's mortise, and a TRIM whose slab meets the trimmed part's. Its growing-end check is a backstop: an ENTERING part with a
+ * mortise never reaches a trial, because the pre-call rule below (`leftAlone`) rules out every kind that would grow or move it
+ * first; and what this watch does not see (a move, growth at a mortise-free end) is left to `applyJoints`' own skip after
+ * the call (D2).
  *
  * CURVES AND PROFILES (joinery features P4–P7): judged on the part as `flatDocument` gave it (`shapes`, never a view of a
  * mid-trial board: `geometryBoard` is memoised per object). A pocket's box or a trim's slab is moved into that frame by
@@ -305,9 +315,9 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     return s.stopEnds.map((e) => firstHit(flat, sites, [[{ site: s.id, joint: 'stopped-dado', depth: r.dadoDepth[1], stopAt: e, inset: r.inset(e)[0] }]], 'stopped-dado', shapes, bands, mortises));
   };
 
-  // Pre-call (fu 905 D2): every non-butt kind grows (mortise-tenon, dado, stopped dado) or moves (rabbet, half-lap) the
-  // ENTERING part, and `applyJoints` leaves a part with a rect tenon or a mortise alone, so its trial would skip and rule
-  // nothing out. Each such kind is ruled out here, before any trial, naming that part. Box-jointed and dovetailed parts are
+  // Pre-call (fu 905 D2): a kind that grows or moves the ENTERING part (`GROWS_OR_MOVES_E`: every non-butt kind today) would
+  // be skipped by `applyJoints` on a part with a rect tenon or a mortise, so its trial would rule nothing out. Each such kind
+  // is ruled out here, before any trial, naming that part. Box-jointed and dovetailed parts are
   // not (they keep the post-call skip); a carried rider or a trimmed third part stays a post-call refusal.
   const leftAlone = (s: Site): Hit | null => {
     const b = flat.boards[s.enter]!;
@@ -322,7 +332,7 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     for (const kind of s.allowed) {
       if (kind === 'butt') continue;
       let hit: Hit | null;
-      if (alone) {
+      if (alone && GROWS_OR_MOVES_E[kind]) {
         hit = alone;
       } else if (kind === 'stopped-dado') {
         const hits = endHits(s);

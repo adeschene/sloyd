@@ -14,13 +14,13 @@ import { worldTapers } from '../../document/taperWorld';
 import { formatLength, imperialAt } from '../../units/length';
 import { findSites } from './sites';
 import { linkByRole } from '../../document/roleLinks';
-import { angleConflicts, compoundRefusal, joineryRefusal, keyRefusal, rectJointRefusal, splineRefusal, taperConflicts, jointFaults } from './tapers';
+import { angleConflicts, compoundRefusal, joineryRefusal, keyRefusal, splineRefusal, taperConflicts, jointFaults } from './tapers';
 import { plainForRefine } from '../refine';
 import type { Mortise, RectTenon } from '../../document/document';
 import { taperJointRefusal } from '../../document/angledRefusal';
 import { checkDesign } from '../../document/designCheck';
 import { applyJoints, rebaseAngleCuts } from './recipes';
-import { gateUnjoin } from './unjoin';
+import { GATE_REFUSAL, gateUnjoin } from './unjoin';
 import { defaultChoice } from './choose';
 
 type P = { name: string; at: [number, number, number]; size: [number, number, number] };
@@ -679,34 +679,55 @@ describe('compound end cuts (square-set legs spec §4): joinery, Repair and a jo
   });
 });
 
-describe('rect tenons and mortises (apron tenons spec §6): joinery, Repair and a joined Refine refuse, one decider', () => {
+describe('rect tenons and mortises (fu 905 D1): joinery, Repair and a joined Refine no longer refuse them', () => {
   const RT: RectTenon = { id: 'r1', end: 'max', length: 1, width: 0.5, widthFrom: 'min', widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.125 };
   const M: Mortise = { id: 'm1', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 11.5, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.5, depth: 1.0625 };
   const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
   const top = (): Board => createBoard({ id: 'P', name: 'Top', length: 20, width: 10, thickness: 0.75, posture: 'flat', position: [0, 0, 20] });
   const apron = (name = 'Apron', x = 0): Board => ({ ...createBoard({ name, posture: 'on-edge', length: 12, width: 3, thickness: 0.75, position: [x, 0, 0] }), rectTenons: [{ ...RT }] });
   const leg = (name = 'Leg', x = 30): Board => ({ ...createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x, 0, 0] }), mortises: [{ ...M }] });
+  // The top, apron and leg above touch nothing, so on their own they make no site (`noSites`) and a run would prove nothing.
+  // Two plain parts give joinery something to do around them: a POST the tenoned apron's end butts (x 12), and a RAIL
+  // entering the mortised leg's -X face at y 20–23, clear of its mortise (y 11.5–12).
+  const post = (name = 'Post', x = 12): Board => createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x, 0, -0.375] });
+  const rail = (): Board => createBoard({ name: 'Rail', posture: 'on-edge', length: 10, width: 3, thickness: 0.75, position: [20, 20, 0.375] });
   const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('T'), boards });
+  const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  /** A joinery client answering mortise-tenon (1/2") at every site the RAIL enters. */
+  const railTenons = (doc: SloydDocument) => {
+    const flat = flatDocument(doc);
+    const ids = findSites(flat).filter((s) => flat.boards[s.enter]!.name === 'Rail').map((s) => s.id);
+    expect(ids).toHaveLength(1);
+    const complete = vi.fn(async () => ({ json: { joints: ids.map((site) => ({ site, joint: 'mortise-tenon', tenonLength: 0.5 })) }, assistantTurn: {}, usage }));
+    return { complete, client: { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient };
+  };
+  const stored = (doc: SloydDocument, name: string) => JSON.stringify(flatDocument(doc).boards.find((b) => b.name === name)!);
 
-  it('joinery refuses a tenoned part, naming it: the verbatim text, decided before any call or mutation', async () => {
-    const doc = docOf(top(), apron());
-    const before = JSON.stringify(doc);
-    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a tenon or mortise yet: Apron.");
-    const complete = vi.fn();
-    const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
+  it('joinery joins around a tenoned and a mortised part: no refusal, the rail joined, the apron and the leg\'s mortise untouched', async () => {
+    expect(joineryRefusal('joinery', docOf(top(), apron()))).toBeNull();
+    expect(joineryRefusal('repair', docOf(top(), apron()))).toBeNull();
+    expect(joineryRefusal('refine', docOf(top(), apron()))).toBeNull();
+    const doc = docOf(top(), apron(), post(), leg(), rail());
+    expect(joineryRefusal('joinery', doc)).toBeNull();
+    const { client, complete } = railTenons(doc);
     const out = await runJoinery(client, doc, new AbortController().signal, () => {});
-    expect(out).toEqual({ refused: "Add joinery can't join a part with a tenon or mortise yet: Apron." });
-    expect(complete).not.toHaveBeenCalled();
-    expect(JSON.stringify(doc)).toBe(before);
-  });
-
-  it('a mortised part alone refuses too; each entry speaks its own words; the FIRST such part in flat order is named', () => {
-    const doc = docOf(top(), leg('Leg 1'), apron('Apron 1', 40));
-    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a tenon or mortise yet: Leg 1.");
-    expect(joineryRefusal('repair', doc)).toBe("Repair can't join a part with a tenon or mortise yet: Leg 1.");
-    expect(joineryRefusal('refine', doc)).toBe("Refine can't keep joints with a part with a tenon or mortise yet: Leg 1.");
-    expect(rectJointRefusal('joinery', flatDocument({ ...doc, boards: [...doc.boards].reverse() }))).toBe("Add joinery can't join a part with a tenon or mortise yet: Apron 1.");
-    expect(joineryRefusal('joinery', docOf(top()))).toBeNull();
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(complete).toHaveBeenCalledTimes(1);
+    // Only Rail → Leg is sent; Apron → Post is left butt before the call (the apron's tenon: fu 905 D2's pre-call).
+    const sent = (complete.mock.calls[0] as unknown as [{ messages: { text: string }[] }])[0].messages[0]!.text;
+    expect(sent).toContain('Rail → Leg — end into face');
+    expect(sent).not.toContain('Apron → Post');
+    expect(out.notes).toEqual(["Apron → Post: left as a butt — Apron's tenons are in the way of every joint."]);
+    expect(out.result.applied.filter((a) => a.joint !== 'butt')).toHaveLength(1);
+    expect(out.result.skipped).toEqual([]);
+    for (const n of ['Top', 'Apron', 'Post']) expect(stored(out.result.doc, n), n).toBe(stored(doc, n));
+    const before = flatDocument(doc).boards.find((b) => b.name === 'Leg')!;
+    const after = flatDocument(out.result.doc).boards.find((b) => b.name === 'Leg')!;
+    // The leg (the receiver) is pocketed, its mortise, size and place untouched; the rail grows its tenon.
+    expect(after.mortises).toEqual(before.mortises);
+    expect([after.length, after.width, after.thickness, ...after.position]).toEqual([before.length, before.width, before.thickness, ...before.position]);
+    expect(after.cuts).toHaveLength(1);
+    expect(flatDocument(out.result.doc).boards.find((b) => b.name === 'Rail')!.length).toBe(10.5);
   });
 
   it('runs after the round-tenon refusal: a document with both speaks the round tenon\'s sentence', () => {
@@ -714,21 +735,39 @@ describe('rect tenons and mortises (apron tenons spec §6): joinery, Repair and 
     expect(joineryRefusal('joinery', docOf(top(), apron(), rung))).toBe("Add joinery can't join a part with a round tenon yet: Rung.");
   });
 
-  it('a LINKED tenoned pair (the tenons on the Shape) is refused by name, through the resolved part', () => {
-    const linked = linkByRole(docOf(top(), { ...apron('Left'), id: 'L' }, { ...apron('Right', 30), id: 'R' }), new Map([['L', 'apron'], ['R', 'apron']]));
-    expect(linked.shapes).toHaveLength(1);
-    expect(linked.boards.some((b) => 'rectTenons' in b)).toBe(false);
-    expect(joineryRefusal('joinery', linked)).toBe("Add joinery can't join a part with a tenon or mortise yet: Left.");
+  it('a mortised part alone is not refused either, in any entry or flat order', () => {
+    const doc = docOf(top(), leg('Leg 1'), apron('Apron 1', 40));
+    for (const e of ['joinery', 'repair', 'refine'] as const) expect(joineryRefusal(e, doc), e).toBeNull();
+    expect(joineryRefusal('joinery', { ...doc, boards: [...doc.boards].reverse() })).toBeNull();
   });
 
-  it('Repair refuses a joined project with a tenoned or mortised part in its own words; one with no cuts has nothing to repair', () => {
-    expect(repairDocument(docOf({ ...top(), cuts: [CUT] }, apron()))).toEqual({ refused: "Repair can't join a part with a tenon or mortise yet: Apron." });
-    expect(repairDocument(docOf({ ...top(), cuts: [CUT] }, leg()))).toEqual({ refused: "Repair can't join a part with a tenon or mortise yet: Leg." });
+  it('a LINKED tenoned pair (the tenons on the Shape): not refused; the Shape\'s tenons come back unchanged', async () => {
+    const linked = linkByRole(docOf(top(), leg(), rail(), { ...apron('Left'), id: 'L' }, post(), { ...apron('Right', 40), id: 'R' }), new Map([['L', 'apron'], ['R', 'apron']]));
+    expect(linked.shapes).toHaveLength(1);
+    expect(linked.boards.some((b) => 'rectTenons' in b)).toBe(false);
+    expect(joineryRefusal('joinery', linked)).toBeNull();
+    const { client } = railTenons(linked);
+    const out = await runJoinery(client, linked, new AbortController().signal, () => {});
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(out.notes).toEqual(["Left → Post: left as a butt — Left's tenons are in the way of every joint."]);
+    expect(out.result.doc.shapes).toEqual(linked.shapes);
+    for (const n of ['Left', 'Right']) expect(stored(out.result.doc, n), n).toBe(stored(linked, n));
+  });
+
+  it('Repair: a project whose lone cut is a hand-cut dado has nothing to repair; one with no cuts neither', () => {
+    // Measured (fu 905 D1): with the tenon-or-mortise step gone, Repair runs its own steps. Its pre-check looks only for a
+    // cut on a part that has a TWIN (the same stored part under another placement, the bug it repairs); none here has one,
+    // so it returns null (nothing to repair), not REPAIR_REFUSAL. The top's dado is unexplained, but that is Refine's gate's
+    // business, not Repair's.
+    expect(repairDocument(docOf({ ...top(), cuts: [CUT] }, apron()))).toBeNull();
+    expect(repairDocument(docOf({ ...top(), cuts: [CUT] }, leg()))).toBeNull();
     expect(repairDocument(docOf(top(), apron(), leg()))).toBeNull();
   });
 
-  it('a joined Refine refuses up front (before the gate), in Refine\'s words; an unjoined one is not refused by it', () => {
-    expect(plainForRefine(docOf({ ...top(), cuts: [CUT] }, leg()))).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with a tenon or mortise yet: Leg." } });
+  it('a joined Refine is not refused up front for them: a lone hand-cut dado reaches the gate, which refuses it in its own words', () => {
+    // Measured: the top's dado is the only cut and nothing enters it, so `gateUnjoin` cannot read it as a joint and refuses
+    // (reason `joints`, GATE_REFUSAL). The leg's mortise plays no part (a joined Refine that does re-join: rectTenonsRefine.test).
+    expect(plainForRefine(docOf({ ...top(), cuts: [CUT] }, leg()))).toEqual({ refused: { reason: 'joints', message: GATE_REFUSAL } });
     const plain = docOf(top(), apron(), leg());
     expect(plainForRefine(plain)).toEqual({ plain, joints: null });
   });

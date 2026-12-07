@@ -15,7 +15,7 @@ import { DETAIL_CAPS, limitLines, placedCeiling } from './prompt';
 import type { Detail } from './prompt';
 import { GATE_REFUSAL, gateUnjoin } from './joints/unjoin';
 import type { RecordedJoint } from './joints/unjoin';
-import { compoundRefusal, faceSlotRefusal, joineryRefusal, keyRefusal, leaningRefusal, rectJointRefusal, splineRefusal, tenonRefusal } from './joints/tapers';
+import { compoundRefusal, faceSlotRefusal, joineryRefusal, keyRefusal, leaningRefusal, splineRefusal, tenonRefusal } from './joints/tapers';
 import { findSites } from './joints/sites';
 import { carryFromOriginal } from '../document/featureCarry';
 import { featuredNote } from '../document/carryText';
@@ -92,13 +92,10 @@ export function plainForRefine(doc: SloydDocument): RefineBase {
     // Likewise a kept part with a round tenon (round tenons spec §9), by the same decider's second step, as for a tilted row below.
     const tenoned = tenonRefusal('refine', flat);
     if (tenoned) return { refused: { reason: 'lean-joint', message: tenoned } };
-    // Likewise a kept part with a rectangular tenon or a mortise (apron tenons spec §6), the decider's third step: the re-join
-    // (`runJoinery`) refuses any document holding one, so a joined Refine could only come back unjoined after a paid call;
-    // and the gate's read-back and write-back are never run over a mortised or tenoned part.
-    const rectJointed = rectJointRefusal('refine', flat);
-    if (rectJointed) return { refused: { reason: 'lean-joint', message: rectJointed } };
-    // Likewise a kept part with a miter slot (splined miters spec §9, C8), the decider's fourth step: the re-join refuses
-    // any document holding one, as it does a mortised part.
+    // Likewise a kept part with a miter slot (splined miters spec §9, C8), the decider's third step: the re-join refuses
+    // any document holding one. (A kept part with a rectangular tenon or a mortise is NOT refused here, fu 905 D1: the
+    // re-join leaves its size and place alone, and a part joinery grew and then tenoned or mortised is refused by the gate's
+    // own proof, D5.)
     const splined = splineRefusal('refine', flat);
     if (splined) return { refused: { reason: 'lean-joint', message: splined } };
     // Likewise a kept part with a key kerf (keyed miters spec §9), the decider's step after the slot's.
@@ -107,7 +104,7 @@ export function plainForRefine(doc: SloydDocument): RefineBase {
     // Likewise a kept part with a face biscuit slot (butt biscuits spec §9), the decider's step after the kerf's.
     const faceSlotted = faceSlotRefusal('refine', flat);
     if (faceSlotted) return { refused: { reason: 'lean-joint', message: faceSlotted } };
-    // Likewise a kept part with a compound end cut (square-set legs spec §4), the decider's fifth step: the gate's
+    // Likewise a kept part with a compound end cut (square-set legs spec §4), the decider's sixth step: the gate's
     // read-back would re-anchor its cuts field by field (`rebaseAngleCuts`) and a re-join could not keep it exactly.
     const compound = compoundRefusal('refine', flat);
     if (compound) return { refused: { reason: 'lean-joint', message: compound } };

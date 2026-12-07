@@ -11,7 +11,7 @@ import { alreadyLooseLine, ruledOutLine } from '../../document/ruledOutText';
 import type { DominoSize } from '../../document/types';
 import type { LlmClient, LlmUsage } from '../../llm/types';
 import { CHARS_PER_TOKEN } from '../estimate';
-import { JOINERY_OUTPUT_PER_SITE, joineryEstimateUsd } from '../run';
+import { JOINERY_OUTPUT_PER_SITE, joineryEstimateUsd, runJoinery } from '../run';
 import { narrowSites } from './alreadyJoined';
 import { siteMessage } from './choose';
 import { featureAllowed } from './featureZones';
@@ -210,5 +210,61 @@ describe('the estimate counts only the open sites (fu 905 D4)', () => {
     expect(passed.inputTokens).toBe(Math.ceil(siteMessage(flat, lower).length / CHARS_PER_TOKEN));
     expect(passed.outputTokens).toBe(2 * JOINERY_OUTPUT_PER_SITE);
     expect(shapeOf(d)).toEqual(passed);
+  });
+});
+
+describe('runJoinery over a loose-tenoned frame (fu 905 D1, D4)', () => {
+  const usage: LlmUsage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  /** A joinery client answering mortise-tenon (1/2") at every site the LOWER rail enters that offers it, butt elsewhere. */
+  const lowerTenons = (doc: SloydDocument) => {
+    const flat = flatDocument(doc);
+    const joints = findSites(flat).filter((s) => flat.boards[s.enter]!.name === 'Lower')
+      .map((s) => (s.allowed.includes('mortise-tenon') ? { site: s.id, joint: 'mortise-tenon', tenonLength: 0.5 } : { site: s.id, joint: 'butt' }));
+    const complete = vi.fn(async () => ({ json: { joints }, assistantTurn: {}, usage }));
+    return { complete, client: { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient };
+  };
+  const firstMessage = (complete: ReturnType<typeof vi.fn>) => (complete.mock.calls[0] as unknown as [{ messages: { text: string }[] }])[0].messages[0]!.text;
+  const sitesOf = (text: string) => text.slice(text.indexOf('Sites:'));
+  const mortisesOf = (doc: SloydDocument) => flatDocument(doc).boards.map((b) => JSON.stringify(b.mortises));
+
+  it('the loose rail\'s sites are not sent and get the loose line; the lower rail is joined; every mortise is unchanged', async () => {
+    const doc = frame();
+    const { client, complete } = lowerTenons(doc);
+    const out = await runJoinery(client, doc, new AbortController().signal, () => {});
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    expect(complete).toHaveBeenCalledTimes(1);
+    const sites = sitesOf(firstMessage(complete));
+    expect(sites).toContain('Lower → Post A — end into face');
+    expect(sites).toContain('Lower → Post B — end into face');
+    expect(sites).not.toMatch(/\bRail → /);
+    expect(out.notes).toEqual([
+      'Rail → Post A: left as it is — already joined with a loose tenon.',
+      'Rail → Post B: left as it is — already joined with a loose tenon.',
+    ]);
+    expect(out.result.applied.filter((a) => a.joint === 'mortise-tenon')).toHaveLength(2);
+    expect(mortisesOf(out.result.doc)).toEqual(mortisesOf(doc));
+    const rail = (d: SloydDocument) => JSON.stringify(flatDocument(d).boards.find((b) => b.name === 'Rail'));
+    expect(rail(out.result.doc)).toBe(rail(doc));
+  });
+
+  it('the thin receiver: a loose site the finder offered only butt is not sent either (the `sent` predicate\'s second clause), and gets the loose line', async () => {
+    const doc = frame();
+    const pb = doc.boards.find((b) => b.id === 'pb') as Board;
+    const thin: Board = { ...pb, width: 0.1875, mortises: [{ ...pb.mortises![0]!, depth: 0.1 }] };
+    const d = { ...doc, boards: doc.boards.map((b) => (b.id === 'pb' ? thin : b)) } as SloydDocument;
+    const flat = flatDocument(d);
+    expect(findSites(flat).find((s) => label(flat, s) === 'Rail → Post B')!.allowed).toEqual(['butt']);
+    const { client, complete } = lowerTenons(d);
+    const out = await runJoinery(client, d, new AbortController().signal, () => {});
+    if (!('result' in out)) throw new Error(JSON.stringify(out));
+    const sites = sitesOf(firstMessage(complete));
+    // Lower → Post B (butt-only from the finder, no loose pair) is still sent, as before; Rail → Post B is not.
+    expect(sites).toContain('Lower → Post B — end into face');
+    expect(sites).not.toMatch(/\bRail → /);
+    expect(out.notes).toEqual([
+      'Rail → Post A: left as it is — already joined with a loose tenon.',
+      'Rail → Post B: left as it is — already joined with a loose tenon.',
+    ]);
+    expect(mortisesOf(out.result.doc)).toEqual(mortisesOf(d));
   });
 });

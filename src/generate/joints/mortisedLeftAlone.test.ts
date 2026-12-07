@@ -283,6 +283,35 @@ describe('pre-call (fu 905 D2): featureAllowed rules out every kind that would g
     expect(out.ruledOut.every((r) => r.feature === 'mortises')).toBe(true);
   });
 
+  it('the MOVE kinds too: a mortised panel\'s rabbet and a mortised crossing part\'s half-lap (no trial would see either)', () => {
+    // Each kind of `featureZones.ts`' GROWS_OR_MOVES_E is reached here or above: a move is not watched by any trial, so
+    // without the pre-call these two would stay offered and only be skipped after the call.
+    const doc = design(
+      { name: 'Left', at: [0, 0, 0], size: [0.75, 30, 11.25] },
+      { name: 'Right', at: [20.75, 0, 0], size: [0.75, 30, 11.25] },
+      { name: 'Back', at: [0, 0, 11.25], size: [21.5, 30, 0.25] },
+    );
+    flat(doc, 'Back').mortises = [broadMortise('m1', 10)];
+    const sites = findSites(doc);
+    const back = doc.boards.findIndex((b) => b.name === 'Back');
+    const rabbets = sites.filter((s) => s.enter === back && s.allowed.includes('rabbet'));
+    expect(rabbets).toHaveLength(2);
+    const out = featureAllowed(doc, sites);
+    for (const s of rabbets) {
+      expect(out.sites.find((x) => x.id === s.id)!.allowed).toEqual(['butt']);
+      expect(out.ruledOut.filter((r) => r.site === s.id)).toContainEqual({ site: s.id, kind: 'rabbet', part: back, feature: 'mortises' });
+    }
+    const lap = design(
+      { name: 'R', at: [0, 0, 9], size: [20, 0.5, 3] },
+      { name: 'E', at: [9, 0.5, 0], size: [2, 0.5, 20] },
+    );
+    flat(lap, 'E').mortises = [{ ...broadMortise('m1', 3), inset: 0.5, long: 0.5 }];
+    const site: Site = { id: 1, kind: 'crossing', enter: 1, receive: 0, axis: 1, side: -1, allowed: ['half-lap', 'butt'], stopEnds: [] };
+    const lapOut = featureAllowed(lap, [site]);
+    expect(lapOut.sites[0]!.allowed).toEqual(['butt']);
+    expect(lapOut.ruledOut).toEqual([{ site: 1, kind: 'half-lap', part: 1, feature: 'mortises' }]);
+  });
+
   it('a mortised RECEIVER is not pre-ruled: a post mortise away from the joint rules nothing out (the same sites back)', () => {
     const doc = railPost();
     flat(doc, 'Post A').mortises = [{ id: 'm1', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 12.5, acrossFrom: 'min', inset: 0.625, long: 1, short: 0.5, depth: 1 }];

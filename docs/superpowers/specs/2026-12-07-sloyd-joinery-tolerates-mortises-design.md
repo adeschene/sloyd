@@ -104,8 +104,13 @@ mortise counts (as the old refusal did): stored is what the user has, faulted or
 
 `featureZones.ts`' mortise rule (bores' rules, by `mortiseRegion`, in the original frame by the running shift) becomes
 reachable. Its code is unchanged; its doc comment's "Unreachable from the dialog and `runJoinery`" is replaced by what
-now reaches it. It rules a kind out BEFORE the call where a mortise meets a pocket or touches a growing end; D2 is the
-backstop after the call for what featureZones does not watch (moves, growth at a mortise-free end).
+now reaches it. It rules a kind out BEFORE the call where a POCKET meets a mortise (on a receiver) or a trim's slab meets
+one. Its growing-end check is a backstop: since D2's pre-call (amended during Task 3, 2026-12-07, Task 1 review m1) an
+ENTERING part with a rect tenon or a mortise has every kind that grows or moves it ruled out before any trial, so "a
+mortise touches a growing end" can no longer fire for one. D2's `applyJoints` skip is the backstop after the call for what
+featureZones does not watch (a carried rider, a trimmed third part's own move). The pre-call rule reads a table of the
+kinds that grow or move the entering part (`GROWS_OR_MOVES_E`, every non-butt kind today, checked over every kind at
+compile time), so a future kind that only pockets the receiver is decided there, not ruled out silently (Task 1 review m2).
 
 A cut rect tenon's wood lies inside its partner's mortise (`seatedInMortise`), so a pocket that would meet the tenon
 meets the mortise first. A tenon whose mortise is missing or faulted is not seated, and its wood overlaps the other

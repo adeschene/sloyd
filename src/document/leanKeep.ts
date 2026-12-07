@@ -77,8 +77,8 @@ export const hasHeads = (b: Board): boolean => b.holes.some(hasHead);
  *  sites (`keepsExactly`, `keptParts`' definitions, the joined-Refine re-join guard in `run.ts`). `cornerJointed` itself
  *  does NOT take the head, tenon or mortise clauses: its other readers (joinery's size-and-place rule, Repair's
  *  `changedDovetailed`, the finger claim sites) keep their meaning, so joinery may still resize a headed part, its rows
- *  keeping their stations, as for any holed part (spec §9's boundary); a tenoned or mortised part never reaches joinery
- *  (`rectJointRefusal`). A face biscuit slot (butt biscuits spec §9) likewise: the design format has no word for one. */
+ *  keeping their stations, as for any holed part (spec §9's boundary); joinery leaves a tenoned or mortised part's size and
+ *  place alone by its own widened `jointed` (`recipes.ts`, fu 905 D2), not through this predicate. A face biscuit slot (butt biscuits spec §9) likewise: the design format has no word for one. */
 export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
 
 /** `keepsExactly` without its box-joint clause: the kinds that, inside an assembly, still refuse (`leaningInAssembly`; box-joints
