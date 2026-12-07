@@ -135,7 +135,8 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     kept.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason: reason + keptTail(job.key), k: job.k, ids: [j.a, j.b] });
   };
   // What a re-plan must not CHANGE (spec §2): every half of a recognised loose pair that is not a job's, and every mortise a cut
-  // tenon claims, each judged after a pass by an EXACT twin on its own world part (a kept job's mortises are never dropped: below).
+  // tenon claims, each judged after a pass by an EXACT twin on its own world part (a kept job WITH a loose pair of its own never has its mortises dropped: the closure below; since fu 968 a pairless kept job's
+  // borrowed or lone mortise may be dropped when a job still planned shares it).
   const jobKeys = new Set(jobs.map((j) => j.key));
   type Guard = { part: string; m: Mortise; joint?: [string, string]; tenon?: string };
   const guards: Guard[] = [

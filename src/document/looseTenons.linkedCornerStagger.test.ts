@@ -950,9 +950,9 @@ describe('two actions, Again, definition copies (fu 951)', () => {
     }
   });
 
-  // The controller's ruling (fu 957, accepted): on 17 quarter-turned layouts of the scan, HEAD before fu 957 (fu 951) re-planned MORE in
-  // a reverse-flow Again (here 6, the table re-laid, through jobs at contacts the union's copies reach); Again now leaves the stored
-  // table as it is, as master does. MASTER (pre-fu 951, measured 2026-12-05): plan 3, Again 2 re-planned and 4 kept, 3 joints, every
+  // The controller's ruling (fu 957, accepted 2026-12-06; SUPERSEDED by fu 968 below): on 17 quarter-turned layouts of the scan, HEAD
+  // before fu 957 (fu 951) re-planned MORE in a reverse-flow Again (here 6, the table re-laid, through jobs at contacts the union's
+  // copies reach); fu 957 then left the stored table as it is, as master does. MASTER (pre-fu 951, measured 2026-12-05): plan 3, Again 2 re-planned and 4 kept, 3 joints, every
   // mortise as stored; fu 951's HEAD: Again 6, none kept, 6 joints, re-laid.
   // AMENDED by the user (fu 968, 2026-12-07: "join the extra one"): the three jobs kept above held the table only through contacts
   // that BORROW a mortise; a borrowing job now holds nothing, so Again re-makes the table and joins 4 (production 3, kept as stored).
@@ -970,8 +970,8 @@ describe('two actions, Again, definition copies (fu 951)', () => {
       [3, [`Rail 1 – Back right: ${meets('Rail 0 – Front left')}`, `Rail 1 – Back left: ${meets('Rail 0 – Front right')}`,
         `Rail 0 – Front right: ${meets('Rail 0 – Front left')}`, `Rail 3 – Front right: ${meets('Rail 2 – Front left')}`,
         `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`]],
-      // Fu 964 (a): only Rail 0 – Front left has loose tenons to keep (the plan skipped the other three); its mortise is in Back
-      // left through the quarter-turned legs' Shape, where Rail 2 – Back left (no pair of its own) was skipped.
+      // Fu 968: the two joints named here have no loose pair of their own (the plan skipped them): they skip again and hold
+      // nothing, so the plan's 3 joints re-make and one more joins (4).
       [4, [`Rail 3 – Front right: ${meets('Rail 2 – Front left')}`, `Rail 2 – Back left: ${meets('Rail 2 – Front left')}`]],
     ]);
     const after = applyLooseTenons(all, ag);

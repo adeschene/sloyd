@@ -12,6 +12,8 @@
 
 ## Global Constraints
 
+> **Superseded in part by the spec's *Amended (build)* B1 and B2:** the filter is `ownPairs.has(job.key)` alone (no `pairHalves`; a lone half holds nothing), and `looseAgainSharesSkipped` is removed. The lines below naming `pairHalves` or "a lone half still holds" are the plan as written.
+
 - No schema change; no new stored field; inv 71's Again text amended in `docs/invariants.md` and condensed in `CLAUDE.md` if it names the closure.
 - `pairHalves` keyed by `gid` (storage group + mortise id), built from `looseTenonJoints(flat0)`.
 - Filter: keep `g` in `held` iff `ownPairs.has(job.key) || !pairHalves.has(g)`.

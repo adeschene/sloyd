@@ -1,7 +1,7 @@
 # fu 968 scans (2026-12-07)
 
-Trees: `git archive` copies of production `f8845666` (`prod`), the spec's throwaway rule (`rule`: a kept job holds only its own pair's
-halves or non-pair mortises), the rule without the lone-half clause (`m3`) and the branch tip (`tip`), `node_modules` symlinked,
+Trees: `git archive` copies of production `f8845666` (`prod`), the spec's throwaway rule (`rule`: a kept job's mortise holds when the job
+has a recognised pair of its own, or the mortise is no recognised pair's half: `ownPairs.has(key) || !pairHalves.has(g)`), the rule without the lone-half clause (`m3`) and the branch tip (`tip`), `node_modules` symlinked,
 `probe968.test.ts.txt` at `src/document/zzprobe968.test.ts` (fu 954's `probe961` plus `same`: the stored table unchanged by Again;
 the `rule`/`m3`/`tip` copies also record `stable` (a second Again changes nothing) and `dif` (which mortise fields moved)).
 `scan968.sh` runs 13 runs on two trees side by side (edit its `for T in …`); `cmp968.py A.jsonl B.jsonl [n]` classes each layout.
