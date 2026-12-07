@@ -151,7 +151,7 @@ describe('fu 959: a mirrored, turned copy on quarter-turned legs', () => {
       const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), { ...FIELDS, thickness: 0.25, rows });
       if (typeof lp === 'string') throw new Error(lp);
       expect(lp.joints).toBe(4);
-      expect(lp.skipped.filter((x) => x.reason.startsWith('skipped with '))).toHaveLength(1);
+      expect(lp.skipped.filter((x) => x.reason.startsWith('the matching joint on another copy, '))).toHaveLength(1);
       const after = applyLooseTenons(d, lp);
       expect(faultFree(after)).toBe(true);
       expect(strays(after)).toBe(0);
