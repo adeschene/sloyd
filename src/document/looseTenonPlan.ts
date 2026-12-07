@@ -558,21 +558,24 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   for (const b of world0) keyCount.set(sharedKey(b), (keyCount.get(sharedKey(b)) ?? 0) + 1);
   /** Whether another world part shares `b`'s storage (a Shape's users, a definition's copies). */
   const storageShared = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1;
-  // Fu 959: TWINS, the joints at one stored contact (face, end and the contact in that face's own coordinates) of one stored part
-  // that several world copies of a definition share (a Shape's users go through the union instead). Classes by union-find, each
-  // rooted at its least joint.
+  // Fu 959: TWINS, the joints at one stored contact of one stored part that several world copies of a definition share (a Shape's
+  // users go through the union instead). The contact is compared in the STORED frame: its rectangle (`r` along u, `q` along v) as a
+  // depthless mortise through `worldMortise0` and `storedMortiseForm`, so a MIRRORED copy's reflected face coordinates read as the
+  // stored ones (final review C1); flags exact, numbers within 1e-6. Classes by union-find, each rooted at its least joint.
   const twinRoot = taken.map((_, k) => k);
   const classOf = (k: number): number => (twinRoot[k] === k ? k : (twinRoot[k] = classOf(twinRoot[k]!)));
   {
-    const at = new Map<string, number>();
-    const fix = (x: number) => x.toFixed(6);
+    const seen: { key: string; m: Mortise; k: number }[] = [];
+    const near = (x: number, y: number) => Math.abs(x - y) <= 1e-6;
     taken.forEach((j, k) => j.sides.forEach((s) => {
       if (s.b.shape !== undefined || !storageShared(s.b)) return;
-      const key = [storageKey(doc, s.b.id) ?? s.b.id, s.face, s.from, ...s.r.map(fix), ...s.q.map(fix)].join('|');
-      const o = at.get(key);
-      if (o === undefined) { at.set(key, k); return; }
-      const [x, y] = [classOf(o), classOf(k)];
-      if (x !== y) twinRoot[Math.max(x, y)] = Math.min(x, y);
+      const m = storedMortiseForm(doc, s.b, [worldMortise0(doc, s, { x: (s.r[0] + s.r[1]) / 2, y: (s.q[0] + s.q[1]) / 2 }, { long: s.r[1] - s.r[0], short: s.q[1] - s.q[0], depth: 0 }, 'twin')])[0]!;
+      const key = storageKey(doc, s.b.id) ?? s.b.id;
+      const o = seen.find((x) => x.key === key && x.m.face === m.face && x.m.from === m.from && x.m.along === m.along && x.m.alongFrom === m.alongFrom
+        && x.m.acrossFrom === m.acrossFrom && near(x.m.station, m.station) && near(x.m.inset, m.inset) && near(x.m.long, m.long) && near(x.m.short, m.short));
+      if (!o) { seen.push({ key, m, k }); return; }
+      const [a, b] = [classOf(o.k), classOf(k)];
+      if (a !== b) twinRoot[Math.max(a, b)] = Math.min(a, b);
     }));
   }
   /** Fu 959: the first live joint (in joint order) one of whose twins is skipped, with that twin; null when every class is whole. */
