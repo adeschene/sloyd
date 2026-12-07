@@ -6,7 +6,7 @@ import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { toWorld } from './snapPoints';
 import { flatDocument, worldParts } from './tree';
 import { looseTenonJoints } from './looseTenons';
-import { looseDifferentMortise, looseNoRoomToStagger, looseWouldMeet } from './looseTenonText';
+import { looseCopySkip, looseDifferentMortise, looseNoRoomToStagger, looseWouldMeet } from './looseTenonText';
 import { looseAgainPlan } from './looseAgain';
 import { insertItems } from './treeOps';
 import { storageKey } from './treeEdit';
@@ -258,16 +258,19 @@ describe('Q6 (fu 951 C): definition copies plan at least master\'s plan', () => 
     const lt = [['Rail 2 › Side rail', 'Front left'], ['Rail 3 › Side rail', 'Front right'], ['Rail 2 › Side rail', 'Back left'], ['Rail 3 › Side rail', 'Back right']];
     const quarter4 = [['Rail 2 › Side rail', 'Front left'], ['Rail 0', 'Front right'], ['Rail 1', 'Back left'], ['Rail 3 › Side rail', 'Back right']];
     const quarter8 = [['Rail 2 › Side rail', 'Front left'], ['Rail 3 › Side rail', 'Back right']];
-    const refusal = 'Rail 3 › Side rail, Rail 2 › Side rail are linked, but their joints would give them different mortises — unlink them first.';
+    // Fu 959: quarter-turned legs at turn 0 refused here (each copy kept a different end); a skip on one copy now skips its twin on
+    // the other (the last two skips, in the copies' words): 4" rails join 2, 8" rails 4, where master refused.
+    const twinSkips = [['Rail 3 › Side rail', 'Front right', looseCopySkip('Rail 2 › Side rail – Front left')], ['Rail 2 › Side rail', 'Back left', looseCopySkip('Rail 3 › Side rail – Back right')]];
     for (const legs of LEGS) for (const w of [4, 8]) for (const turn of [0, 180] as const) for (const t of THICKS) for (const T of [0.25, null]) {
       const label = `${legs} ${w}x${t} T ${T} turn ${turn}`;
       const d = sideRailDefinition(w, t, turn, legs);
       const lp = planOf(d, rows2(T));
-      if (legs === 'quarter' && turn === 0) { expect(lp, label).toBe(refusal); continue; }
       if (typeof lp === 'string') throw new Error(`${label}: ${lp}`);
       const skips = legs !== 'quarter' ? lt : w === 4 ? quarter4 : quarter8;
+      const q0 = legs === 'quarter' && turn === 0;
+      const met = skips.map(([a, b]) => [a, b, looseWouldMeet('Rail 0 – Front left')]);
       expect([label, lp.joints, lp.skipped.map((x) => [x.a, x.b, x.reason])])
-        .toEqual([label, skips === quarter8 ? 6 : 4, skips.map(([a, b]) => [a, b, looseWouldMeet('Rail 0 – Front left')])]);
+        .toEqual([label, q0 ? (w === 4 ? 2 : 4) : skips === quarter8 ? 6 : 4, q0 ? [...met, ...twinSkips] : met]);
       const after = applyLooseTenons(d, lp);
       expect(looseTenonJoints(flatDocument(after)), label).toHaveLength(lp.joints);
       expect(faultFree(after), label).toBe(true);

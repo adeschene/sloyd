@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { Board, SloydDocument } from './types';
+import type { Board, Definition, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
 import { mortiseFaults, mortisesOf } from './mortises';
 import { flatDocument, worldParts } from './tree';
 import { looseTenonJoints } from './looseTenons';
 import { insertItems } from './treeOps';
 import { storageKey } from './treeEdit';
-import { migrateDocument } from './document';
+import { createDocument, migrateDocument } from './document';
 import { apronPlan } from './aprons';
 import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
 import { LOOSE_TABLE, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
 import { oneTargetPerGroup } from './splines';
-import { looseLinkedDisagree } from './looseTenonText';
+import { looseCopySkip } from './looseTenonText';
+import { looseCarcase } from './looseTenonFixtures';
 
 /*
  * Fu 958: a definition placed twice, the second copy TURNED, at a loose-tenon action. Both copies plan the same mortises, but each
@@ -38,13 +39,13 @@ const legBase = (legs: Legs): SloydDocument =>
   legs === 'quarter' ? quarterTurnedLinkedTableDocument() : legs === 'turned' ? turnedLinkedTableDocument() : linkedTableDocument(legs === 'linked');
 
 /** The front and back rails ONE definition placed twice, the back copy turned `turn`, at the back rail's place; the side rails plain. */
-function frontBackDefinition(legs: Legs, turn: 0 | 180, fb: number, sides: number, t: number): SloydDocument {
+function frontBackDefinition(legs: Legs, turn: 0 | 180, fb: number, sides: number, t: number, mirrored = false): SloydDocument {
   const rails = railsFor(fb, sides, t);
   const [r0, r1] = [rails[0]!, rails[1]!];
   const base = insertItems(legBase(legs), null, { boards: [rails[2]!, rails[3]!] });
   const make = (p1: [number, number, number]) => migrateDocument({ ...base, definitions: [{ id: 'fb', boards: [{ ...r0, name: 'Def rail', position: [0, 0, 0] }], instances: [], hardware: [] }], instances: [
     { id: 'i0', name: 'Rail 0', definition: 'fb', position: r0.position, rotation: 0 },
-    { id: 'i1', name: 'Rail 1', definition: 'fb', position: p1, rotation: turn },
+    { id: 'i1', name: 'Rail 1', definition: 'fb', position: p1, rotation: turn, ...(mirrored ? { mirrored: true as const } : {}) },
   ] });
   const second = (d: SloydDocument) => worldParts(d).filter((b) => b.name === 'Def rail')[1]!.position;
   const got = second(make([...r1.position]));
@@ -98,16 +99,64 @@ describe('fu 958: a TURNED definition copy at a loose-tenon action', () => {
   });
 });
 
-// KNOWN GAP (fu 959): quarter-turned legs with a TURN-0 copy. The linked legs' corner rule skips the front copy's Front right joint and
-// the back copy's Back left joint, so each copy keeps a different END: a REAL disagreement, not an order, and the action is refused.
-// Master joined part of the table at Rows 2 (its definition joints skipped); production and this round refuse. Pinned so a fix is seen.
-describe('fu 959 (known gap): quarter-turned legs, a turn-0 copy', () => {
-  it('refuses: the copies keep different ends', () => {
-    for (const rows of [1, 2] as const) {
+// Fu 959: quarter-turned linked legs with a TURN-0 copy. The legs' corner rule skips the front copy's Front right joint and the back
+// copy's Back left joint, so each copy kept a different END and step 9 refused the whole action (master: refused at Rows 1, 2 joints
+// at Rows 2). A joint skipped on one copy is now skipped on every copy (its twins), once the step 7–8 loop settles; the skip re-admits
+// what the twin alone blamed (fu 953), so the side rails join at both ends.
+describe('fu 959: quarter-turned legs, a turn-0 copy: a skip on one copy skips every copy', () => {
+  for (const rows of [1, 2] as const) {
+    it(`Rows ${rows}: the side rails join at both ends; every definition joint skipped, one twin in the copies' words`, () => {
       const d = frontBackDefinition('quarter', 0, 4, 8, 1);
-      expect(looseTenonPlan(d, worldParts(d).map((b) => b.id), { ...FIELDS, thickness: 0.25, rows })).toBe(looseLinkedDisagree(['Rail 0 › Def rail', 'Rail 1 › Def rail']));
-    }
+      const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), { ...FIELDS, thickness: 0.25, rows });
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(lp.joints).toBe(4);
+      const skips = lp.skipped.map((x) => `${x.a} – ${x.b}`).sort();
+      expect(skips).toEqual(['Rail 0 › Def rail – Front left', 'Rail 0 › Def rail – Front right', 'Rail 1 › Def rail – Back left', 'Rail 1 › Def rail – Back right']);
+      expect(lp.skipped.find((x) => x.a === 'Rail 0 › Def rail' && x.b === 'Front left')!.reason).toBe(looseCopySkip('Rail 1 › Def rail – Back left'));
+      const after = applyLooseTenons(d, lp);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
+      expect(faultFree(after)).toBe(true);
+      expect(strays(after)).toBe(0);
+      expect((after.definitions![0]!.boards[0]! as Board).mortises ?? []).toHaveLength(0);
+    });
+  }
+});
+
+// Fu 959 final review C1: twins are matched in the STORED frame. A carcase placed MIRRORED and plain, a bore in Top faulting both
+// copies' Right–Top joints alike: the copies agree, so the plan is the parent's (6 joints, the two Right–Top faults, no copy skip).
+// Keyed on the world face coordinates, a mirrored copy's reflected contacts merged Left–Top with Right–Top: 4 joints.
+describe('fu 959: a MIRRORED copy\'s twins are matched in the stored frame', () => {
+  it('a mirrored and a plain carcase, a bore faulting both Right–Top joints: 6 joints, no copy skip', () => {
+    const T = 0.75;
+    const bore = { id: 'h', face: 'thickness' as const, from: 'max' as const, diameter: 0.5, depth: 0.6, along: 'width' as const, alongFrom: 'min' as const, station: 133 / 16, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 36 - T / 2 };
+    const d: Definition = { id: 'd', boards: looseCarcase({ T: { holes: [bore] } as Partial<Board> }), instances: [], hardware: [] };
+    const inst = (id: string, x: number, mirrored: boolean) => ({ id, name: `Case ${id}`, definition: 'd', position: [x, 0, 0] as [number, number, number], rotation: 0 as const, ...(mirrored ? { mirrored: true as const } : {}) });
+    const doc = { ...createDocument('P'), boards: [], definitions: [d], instances: [inst('i1', 100, true), inst('i2', 0, false)] } as SloydDocument;
+    const lp = looseTenonPlan(doc, worldParts(doc).map((b) => b.id), FIELDS);
+    if (typeof lp === 'string') throw new Error(lp);
+    expect(lp.joints).toBe(6);
+    expect(lp.skipped.map((x) => [x.a, x.b])).toEqual([['Case i1 › Right', 'Case i1 › Top'], ['Case i2 › Right', 'Case i2 › Top']]);
+    const after = applyLooseTenons(doc, lp);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(6);
+    expect(strays(after)).toBe(0);
   });
+});
+
+// The same gap through a MIRROR: the back copy mirrored and turned 180 on quarter-turned legs keeps the other END too (the parent
+// refused); its twin is found in the stored frame, so 4 joints. Every other leg arrangement with the mirrored copy is the parent's.
+describe('fu 959: a mirrored, turned copy on quarter-turned legs', () => {
+  for (const rows of [1, 2] as const) {
+    it(`Rows ${rows}: 4 joints, one copy skip, fault-free, no stray`, () => {
+      const d = frontBackDefinition('quarter', 180, 4, 8, 1, true);
+      const lp = looseTenonPlan(d, worldParts(d).map((b) => b.id), { ...FIELDS, thickness: 0.25, rows });
+      if (typeof lp === 'string') throw new Error(lp);
+      expect(lp.joints).toBe(4);
+      expect(lp.skipped.filter((x) => x.reason.startsWith('skipped with '))).toHaveLength(1);
+      const after = applyLooseTenons(d, lp);
+      expect(faultFree(after)).toBe(true);
+      expect(strays(after)).toBe(0);
+    });
+  }
 });
 
 describe('fu 958: oneTargetPerGroup matches a group\'s lists regardless of order', () => {
