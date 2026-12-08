@@ -2432,11 +2432,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       butt would drop the pocket the read-back took off the part); **(c) the guard**: after the re-join, a kept part (or any part of a kept
       assembly) whose finger sets, size or position differ from the original comes back UNJOINED with a `notJoined` reason
       (`boxJointJoinChanged`, inv 41's precedent), never joined over it; the gate changing a box-jointed part's sets refuses in words
-      (`boxJointsThroughJoints`). **The guard splits by part (fu 970 D6, the user's option 2; `fingerClaim.ts` `changedKept(original,
+      (`boxJointsThroughJoints`). **A groove run out by the corners (fu 493):** when the strict read-back does not prove,
+      `gateUnjoin` reads once more letting a dado's groove run out to the receiver's face along its LENGTH axis (`unjoin.ts` `runOutEnds`:
+      EXACT on every other axis, each end meeting the overlap or reaching the face); the recorded choice carries `JointChoice.runOut`
+      (never from the model or `defaultChoice`), recipes.ts' `runOutGroove` re-cuts it, and `runJoinery` keeps it only while
+      `runOutClear` (featureZones.ts) finds no feature in the run-out stretch, else the site is re-chosen. A stopped dado or tenon
+      that runs out is still refused (fu 986). **The guard splits by part (fu 970 D6, the user's option 2; `fingerClaim.ts` `changedKept(original,
       refinedPlain, joined, names, drop)`, was `changedBoxJointed`):** a BOX-JOINTED or DOVETAILED kept part (`cornerJointed`) is judged
       exactly as before (finger sets, dovetails, size, world position less the drop, cuts as a multiset, `sameCutSet`); EVERY OTHER guarded kept part (a
       kept assembly's parts; a part kept for a tenon, mortise, slot, kerf or head) keeps its size, world position (less the drop) and its
-      stored `mortises`, `rectTenons`, `miterSlots`, `miterKeys`, `biscuitSlots`, dovetails and holes EXACTLY (stored order included),
+      stored `mortises`, `rectTenons`, `miterSlots`, `miterKeys`, `biscuitSlots`, dovetails and holes EXACTLY (stored LIST order included; the field order inside one entry is not a change — every
+      key compares by VALUE, `stableJson`, fu 493's browser check: the dovetail planner and the loader write a dovetail's fields in different
+      orders, and a string compare sent a Refine straight after Dovetail back unjoined),
       and every cut of its form in the REFINED PLAIN design (what the re-join started from) is still present (a multiset, ids ignored,
       `sameCut`); an extra cut is one the re-join added, so only its joinery POCKETS may be re-cut. A guarded name missing from the
       refined plain design is named (conservative). The guard is not loosened for a corner-jointed part. **PROHIBITION: do not claim

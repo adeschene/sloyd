@@ -86,3 +86,7 @@ Stopped dados and tenons whose pockets run out (residue if ever seen); changing 
 - **B3. Not test-pinned, by construction:** the fallback order (the run-out path runs only where no strict pocket exists, and
   no known design reads differently) and the length-axis rule (the recipe runs out only along the length, so any other axis
   never re-joins and the gate refuses it).
+- **B4. The browser check's find (pre-existing, fixed in the round).** A Refine straight after Dovetail, with no reload, came
+  back unjoined: `changedKept` compared stored dovetails as JSON strings, and the dovetail planner writes their fields in another
+  order than the loader. The keys now compare by value (`fingerClaim.ts` `stableJson`, list order still counted); pinned in
+  `runOutRefine.test.ts` and `changedKept.order.test.ts`, both mutation-red. Re-run PASS.
