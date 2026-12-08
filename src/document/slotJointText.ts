@@ -11,15 +11,19 @@ import { hasBiscuitSlots } from './biscuitSlots';
  * length, so it imports nothing from `units`.
  */
 
-/** The FIRST kind `b` stores, in this order: a spline miter slot, a biscuit miter slot, a key kerf, a face biscuit slot. Stored
- *  is what counts (faulted ones too, as `hasMiterSlots` and kin read them). A part with none never reaches a caller. */
+/** Every kind `b` stores, in this order, each by its STORED count (faulted ones too, as `hasMiterSlots` and kin read them): spline
+ *  slots, biscuit slots (a biscuit miter slot and a face biscuit slot are ONE kind), key kerfs. One takes `a`, two or more the
+ *  plural; the kinds join as `a, b and c` (copy review fu 970, as fu 972's `rectJointWords`). A part with none never reaches a caller. */
 function slotJointWords(b: Pick<Board, 'miterSlots' | 'miterKeys' | 'biscuitSlots'>): string {
   const slots = miterSlotsOf(b);
-  if (slots.some((s) => !isBiscuitSlot(s))) return 'spline slots';
-  if (slots.length > 0) return 'biscuit slots';
-  if (hasMiterKeys(b)) return 'key kerfs';
-  if (hasBiscuitSlots(b)) return 'biscuit slots';
-  throw new Error('slotJointWords: a part with no miter slot, key kerf or face biscuit slot');
+  const splines = slots.filter((s) => !isBiscuitSlot(s)).length;
+  const biscuits = slots.length - splines + (hasBiscuitSlots(b) ? b.biscuitSlots!.length : 0);
+  const kerfs = hasMiterKeys(b) ? b.miterKeys!.length : 0;
+  const kind = (n: number, noun: string) => (n === 1 ? `a ${noun}` : `${noun}s`);
+  const words = ([[splines, 'spline slot'], [biscuits, 'biscuit slot'], [kerfs, 'key kerf']] as const)
+    .filter(([n]) => n > 0).map(([n, noun]) => kind(n, noun));
+  if (words.length === 0) throw new Error('slotJointWords: a part with no miter slot, key kerf or face biscuit slot');
+  return words.length === 1 ? words[0]! : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
 /** `<part> has <what>, so joinery leaves its size and place alone`; `b` is the part as `flatDocument` resolved it. */

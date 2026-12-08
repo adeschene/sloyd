@@ -93,7 +93,8 @@ refused, a half-lap that would move it is refused. `leftAloneReason` gains one s
 `<part> has <slots | key kerfs | biscuit slots>, so joinery leaves its size and place alone` (Claude's call: the round-1
 frame; the word names the first kind the part has, in the order miter slots ("spline slots", or "biscuit slots" for a
 biscuit-in-miter slot), key kerfs, face biscuit slots; the plan fixes the exact words in the family's text module; copy
-review at the merge).
+review at the merge). **Amended (copy review fu 970, 2026-12-08, the user's picks):** by count (`a spline slot` for one) and
+EVERY kind named (`a spline slot, biscuit slots and a key kerf`), miter and face biscuit slots one kind, as fu 972.
 
 **Pre-call** (as round 1's): `featureAllowed`'s `leftAlone(s)` widens to the same three, so every kind in
 `GROWS_OR_MOVES_E` is ruled out BEFORE any trial for an entering part with any of them (marked `leftAlone`). Its early

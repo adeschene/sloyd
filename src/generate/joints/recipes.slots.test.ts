@@ -55,17 +55,26 @@ describe('slotJointedLeftAlone (fu 970 D2)', () => {
     expect(isBiscuitSlot(biscuit)).toBe(true);
   });
 
-  it('names each kind', () => {
-    expect(slotJointedLeftAlone('P', { miterSlots: [spline] })).toBe('P has spline slots, so joinery leaves its size and place alone');
-    expect(slotJointedLeftAlone('P', { miterSlots: [biscuit] })).toBe(alone('P', 'biscuit slots'));
-    expect(slotJointedLeftAlone('P', { miterKeys: [kerf] })).toBe(alone('P', 'key kerfs'));
-    expect(slotJointedLeftAlone('P', { biscuitSlots: [face] })).toBe(alone('P', 'biscuit slots'));
+  it('names each kind by count: one takes `a`, two or more the plural (copy review fu 970, as fu 972)', () => {
+    expect(slotJointedLeftAlone('P', { miterSlots: [spline] })).toBe('P has a spline slot, so joinery leaves its size and place alone');
+    expect(slotJointedLeftAlone('P', { miterSlots: [spline, spline] })).toBe(alone('P', 'spline slots'));
+    expect(slotJointedLeftAlone('P', { miterSlots: [biscuit] })).toBe(alone('P', 'a biscuit slot'));
+    expect(slotJointedLeftAlone('P', { miterSlots: [biscuit, biscuit] })).toBe(alone('P', 'biscuit slots'));
+    expect(slotJointedLeftAlone('P', { miterKeys: [kerf] })).toBe(alone('P', 'a key kerf'));
+    expect(slotJointedLeftAlone('P', { miterKeys: [kerf, kerf] })).toBe(alone('P', 'key kerfs'));
+    expect(slotJointedLeftAlone('P', { biscuitSlots: [face] })).toBe(alone('P', 'a biscuit slot'));
+    expect(slotJointedLeftAlone('P', { biscuitSlots: [face, face] })).toBe(alone('P', 'biscuit slots'));
   });
 
-  it('names the FIRST kind the part has: spline slot, biscuit miter slot, kerf, face slot', () => {
-    expect(slotJointedLeftAlone('P', { miterSlots: [biscuit, spline], miterKeys: [kerf], biscuitSlots: [face] })).toBe(alone('P', 'spline slots'));
-    expect(slotJointedLeftAlone('P', { miterSlots: [biscuit], miterKeys: [kerf], biscuitSlots: [face] })).toBe(alone('P', 'biscuit slots'));
-    expect(slotJointedLeftAlone('P', { miterKeys: [kerf], biscuitSlots: [face] })).toBe(alone('P', 'key kerfs'));
+  it('a biscuit miter slot and a face biscuit slot count as ONE kind, `biscuit slots`', () => {
+    expect(slotJointedLeftAlone('P', { miterSlots: [biscuit], biscuitSlots: [face] })).toBe(alone('P', 'biscuit slots'));
+  });
+
+  it('names EVERY kind the part has, in order spline slots, biscuit slots, key kerfs, each by its own count', () => {
+    expect(slotJointedLeftAlone('P', { miterSlots: [biscuit, spline], miterKeys: [kerf], biscuitSlots: [face] }))
+      .toBe(alone('P', 'a spline slot, biscuit slots and a key kerf'));
+    expect(slotJointedLeftAlone('P', { miterSlots: [spline, spline], miterKeys: [kerf, kerf] })).toBe(alone('P', 'spline slots and key kerfs'));
+    expect(slotJointedLeftAlone('P', { miterKeys: [kerf], biscuitSlots: [face] })).toBe(alone('P', 'a biscuit slot and a key kerf'));
   });
 
   it('throws on a part with none', () => {
