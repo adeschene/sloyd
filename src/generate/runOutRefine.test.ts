@@ -183,3 +183,20 @@ describe('the run-out reading is a fallback only (fu 493)', () => {
     expect(g.joints.every((j) => j.choice.runOut === undefined)).toBe(true);
   });
 });
+
+describe('a recorded run-out is judged against features (fu 493 final review)', () => {
+  it('the model drills a hole in the run-out stretch: the run-out is not kept, so the groove never cuts the hole', async () => {
+    const doc = joinedFirst(11, ['max']); // the groove runs out from x 12 (the bottom's edge) to 12.5 (the Front's end)
+    const design = plainEcho(doc);
+    const front = design.parts.find((p) => p.name === 'Drawer front')!;
+    // Through the Front's thickness at x 12.25 (0.25 past the bottom), at the groove's height.
+    front.holes = [{ face: '-z', diameter: 0.125, depth: 0, through: true, offset: { x: 12.25 - front.at.x, y: 0.625 - front.at.y, z: 0 }, toward: '+x', count: 1, pitch: 0 }];
+    const { client } = fakeClient([design, { nonsense: true }]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    const f = board(flatDocument(out.doc), 'Drawer front');
+    expect(f.holes).toHaveLength(1);
+    const g = cutBox(f, f.cuts[0]!);
+    expect(g.max[0]).toBeLessThanOrEqual(12 + 1e-9);
+  });
+});

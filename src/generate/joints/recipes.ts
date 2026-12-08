@@ -239,9 +239,11 @@ function dadoBoxes(E: Board, k: number, side: -1 | 1, d: number, stop?: { at: St
 }
 
 /** The groove run out to R's own face at each `runOut` end of R's length axis (fu 493); the groove itself when none. */
-function runOutGroove(groove: WorldBox, R: Board, runOut: readonly RunOutEnd[] | undefined): WorldBox {
+function runOutGroove(groove: WorldBox, R: Board, k: number, runOut: readonly RunOutEnd[] | undefined): WorldBox {
   if (!runOut || runOut.length === 0) return groove;
   const a = axisDimensions(R).indexOf('length');
+  // The read-back never records a run-out along the entering axis; a later design that turned R so cannot be one either.
+  if (a === k) return groove;
   const r = boxOf(R);
   const [lo, hi] = span(groove, a);
   return withSpans(groove, { [a]: [runOut.includes('min') ? r.min[a] : lo, runOut.includes('max') ? r.max[a] : hi] });
@@ -249,7 +251,7 @@ function runOutGroove(groove: WorldBox, R: Board, runOut: readonly RunOutEnd[] |
 
 function dado(E: Board, R: Board, k: number, side: -1 | 1, d: number, stop?: { at: StopEnd; inset: number }, tap?: Tap, runOut?: readonly RunOutEnd[]) {
   const raw = dadoBoxes(E, k, side, d, stop);
-  const boxes = { ...raw, groove: runOutGroove(raw.groove, R, runOut) };
+  const boxes = { ...raw, groove: runOutGroove(raw.groove, R, k, runOut) };
   resize(E, k, side, d, tap);
   if (boxes.notch) {
     const notch = pocketFor(E, boxes.notch);
@@ -360,7 +362,7 @@ export function applyJoints(doc: FlatDocument, sites: Site[], choices: JointChoi
     // Its pocket into a dovetailed receiver reaching a dovetailed end (dovetails spec §7), probed before E grows.
     if (grows && hasDovetails(R)) {
       const stop = joint === 'stopped-dado' ? { at: c!.stopAt!, inset: c!.inset! } : undefined;
-      const into = intoDovetails(R, joint === 'mortise-tenon' ? tenonBoxes(E, k, side, c!.tenonLength!).mortise : runOutGroove(dadoBoxes(E, k, side, c!.depth!, stop).groove, R, joint === 'dado' ? c!.runOut : undefined));
+      const into = intoDovetails(R, joint === 'mortise-tenon' ? tenonBoxes(E, k, side, c!.tenonLength!).mortise : runOutGroove(dadoBoxes(E, k, side, c!.depth!, stop).groove, R, k, joint === 'dado' ? c!.runOut : undefined));
       if (into) { skipped.push({ site: site.id, reason: into }); continue; }
     }
     if (grows && cutIntoEnd(E, k, side === 1 ? 'max' : 'min')) {
