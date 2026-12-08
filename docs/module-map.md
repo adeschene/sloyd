@@ -1502,8 +1502,9 @@ src/
 │                     clashes with the panel's own rabbet unit is read again as a rabbet; fu 493: ONLY when the strict reading does not prove,
 │                     `gateUnjoin` reads again letting a dado's groove run out to the receiver's face along its length axis
 │                     (`runOutEnds`, recorded as `JointChoice.runOut`, re-cut by recipes.ts' `runOutGroove`; never from the
-│                     model or `defaultChoice`); unjoin.property.test.ts is the
-│                     property: any Add joinery output over a valid choice set reads back, 18 fixture families, a mortised receiver (fu 905) and four slotted, keyed or face-biscuited families with every recognised spline, key and biscuit joint kept (fu 970)); runJoinery's `fixed` keeps recorded joints passing validChoice, `alsoPresent`
+│                     model or `defaultChoice`; fu 986: a stopped dado's too, the groove less its notch's strip, never at its stop end);
+│                     unjoin.property.test.ts is the
+│                     property: any Add joinery output over a valid choice set reads back, 18 fixture families, a mortised receiver (fu 905) and four slotted, keyed or face-biscuited families with every recognised spline, key and biscuit joint kept (fu 970)); runJoinery's `fixed` keeps recorded joints passing validChoice (a kept stopped dado's no-longer-flush stop end through choose.ts' `keptStopSite`, fu 986), `alsoPresent`
 │                     = original's problems; repair.ts = fu 240's prune-and-prove (a stray must be empty
 │                     and its twin the same stored part; evidence rule); joints/fixtures/ = damaged docs made by the buggy 4a340f7
 ├── useGenerations.ts, useJoinery.ts, useRefine.ts, useRepair.ts   write only via createProject(…, {activate:false}) (inv 36); they sit beside App.tsx, not in

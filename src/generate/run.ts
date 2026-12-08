@@ -14,7 +14,7 @@ import { curveDesignFaults } from '../document/curveDesignFaults';
 import type { Violation } from '../document/designCheck';
 import { LlmError, ZERO_USAGE, addUsage, isSettingsError, spentAny } from '../llm/types';
 import type { LlmClient, LlmMessage, LlmResult, LlmUsage } from '../llm/types';
-import { JOINERY_PROMPT, JOINT_SCHEMA, defaultChoice, jointsRepairMessage, jointsUnusableMessage, parseChoices, siteMessage, validChoice } from './joints/choose';
+import { JOINERY_PROMPT, JOINT_SCHEMA, defaultChoice, jointsRepairMessage, jointsUnusableMessage, keptStopSite, parseChoices, siteMessage, validChoice } from './joints/choose';
 import { applyJoints, leftAloneReason } from './joints/recipes';
 import type { JoinResult, JointChoice } from './joints/recipes';
 import { findSites, jointKey } from './joints/sites';
@@ -517,8 +517,10 @@ export async function runJoinery(
     const f = opts.fixed?.get(keyOf(s));
     const c = f && { site: s.id, ...f };
     // A recorded run-out (fu 493) is judged against features as a fresh dado is (`featureAllowed` judged only the plain groove):
-    // one that now meets a feature is not kept, and the site is chosen again.
-    if (c && validChoice(c, s, flat) && (!c.runOut || runOutClear(flat, sites, c))) fixed.set(s.id, c);
+    // one that now meets a feature is not kept, and the site is chosen again. So is a kept stopped dado whose stop end the site
+    // no longer offers (fu 986, `keptStopSite`: a corner lengthened the receiver past it), judged on the site with that end.
+    const kept = c ? keptStopSite(c, s, flat) : null;
+    if (c && validChoice(c, kept ?? s, flat) && (!(c.runOut || kept) || runOutClear(flat, sites, c))) fixed.set(s.id, c);
   }
   const limits = { width: null, depth: null, height: null, maxParts: flat.boards.length };
   const preexisting = checkDesign(flat, limits);

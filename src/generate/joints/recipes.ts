@@ -22,7 +22,7 @@ import { boxOf, pocketFor } from './pocket';
 import type { V3, WorldBox } from './pocket';
 import type { JointKind, Site, StopEnd } from './sites';
 
-/** `runOut` (fu 493): a `dado` whose groove runs past the entering part to the RECEIVER's own face at these WORLD ends of the
+/** `runOut` (fu 493; a `stopped-dado` too, fu 986, never at its stop end): a `dado` whose groove runs past the entering part to the RECEIVER's own face at these WORLD ends of the
  *  receiver's length axis. Produced ONLY by the read-back (`unjoin.ts`), never by the model or `defaultChoice`. */
 export type RunOutEnd = 'min' | 'max';
 export interface JointChoice { site: number; joint: JointKind; tenonLength?: number; depth?: number; stopAt?: StopEnd; inset?: number; runOut?: readonly RunOutEnd[] }
@@ -238,20 +238,23 @@ function dadoBoxes(E: Board, k: number, side: -1 | 1, d: number, stop?: { at: St
   return { groove: withSpans(pocket, { [p]: keep }), notch: withSpans(before, { [k]: ext, [p]: strip }) };
 }
 
-/** The groove run out to R's own face at each `runOut` end of R's length axis (fu 493); the groove itself when none. */
-function runOutGroove(groove: WorldBox, R: Board, k: number, runOut: readonly RunOutEnd[] | undefined): WorldBox {
+/** The groove run out to R's own face at each `runOut` end of R's length axis (fu 493); the groove itself when none. A
+ *  stopped dado's groove (fu 986) never runs out at its own `stop` end: the read-back never records one, and a recorded one
+ *  is ignored there, so the notch and the groove still meet. */
+function runOutGroove(groove: WorldBox, R: Board, k: number, runOut: readonly RunOutEnd[] | undefined, stop?: StopEnd): WorldBox {
   if (!runOut || runOut.length === 0) return groove;
   const a = axisDimensions(R).indexOf('length');
   // The read-back never records a run-out along the entering axis; a later design that turned R so cannot be one either.
   if (a === k) return groove;
   const r = boxOf(R);
   const [lo, hi] = span(groove, a);
-  return withSpans(groove, { [a]: [runOut.includes('min') ? r.min[a] : lo, runOut.includes('max') ? r.max[a] : hi] });
+  const out = (e: RunOutEnd) => runOut.includes(e) && !(stop && stop.axis === a && stop.end === e);
+  return withSpans(groove, { [a]: [out('min') ? r.min[a] : lo, out('max') ? r.max[a] : hi] });
 }
 
 function dado(E: Board, R: Board, k: number, side: -1 | 1, d: number, stop?: { at: StopEnd; inset: number }, tap?: Tap, runOut?: readonly RunOutEnd[]) {
   const raw = dadoBoxes(E, k, side, d, stop);
-  const boxes = { ...raw, groove: runOutGroove(raw.groove, R, k, runOut) };
+  const boxes = { ...raw, groove: runOutGroove(raw.groove, R, k, runOut, stop?.at) };
   resize(E, k, side, d, tap);
   if (boxes.notch) {
     const notch = pocketFor(E, boxes.notch);
@@ -362,7 +365,7 @@ export function applyJoints(doc: FlatDocument, sites: Site[], choices: JointChoi
     // Its pocket into a dovetailed receiver reaching a dovetailed end (dovetails spec §7), probed before E grows.
     if (grows && hasDovetails(R)) {
       const stop = joint === 'stopped-dado' ? { at: c!.stopAt!, inset: c!.inset! } : undefined;
-      const into = intoDovetails(R, joint === 'mortise-tenon' ? tenonBoxes(E, k, side, c!.tenonLength!).mortise : runOutGroove(dadoBoxes(E, k, side, c!.depth!, stop).groove, R, k, joint === 'dado' ? c!.runOut : undefined));
+      const into = intoDovetails(R, joint === 'mortise-tenon' ? tenonBoxes(E, k, side, c!.tenonLength!).mortise : runOutGroove(dadoBoxes(E, k, side, c!.depth!, stop).groove, R, k, c!.runOut, stop?.at));
       if (into) { skipped.push({ site: site.id, reason: into }); continue; }
     }
     if (grows && cutIntoEnd(E, k, side === 1 ? 'max' : 'min')) {
@@ -372,7 +375,7 @@ export function applyJoints(doc: FlatDocument, sites: Site[], choices: JointChoi
     switch (joint) {
       case 'mortise-tenon': mortiseTenon(E, R, k, side, c!.tenonLength!, tap); break;
       case 'dado': dado(E, R, k, side, c!.depth!, undefined, tap, c!.runOut); break;
-      case 'stopped-dado': dado(E, R, k, side, c!.depth!, { at: c!.stopAt!, inset: c!.inset! }, tap); break;
+      case 'stopped-dado': dado(E, R, k, side, c!.depth!, { at: c!.stopAt!, inset: c!.inset! }, tap, c!.runOut); break;
       case 'rabbet': {
         const unit = sites.filter((s) => s.id === site.id || (!done.has(s.id) && byId.get(s.id)?.joint === 'rabbet' &&
           s.enter === site.enter && s.axis === k && s.side === side));

@@ -2436,8 +2436,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `gateUnjoin` reads once more letting a dado's groove run out to the receiver's face along its LENGTH axis (`unjoin.ts` `runOutEnds`:
       EXACT on every other axis, each end meeting the overlap or reaching the face); the recorded choice carries `JointChoice.runOut`
       (never from the model or `defaultChoice`), recipes.ts' `runOutGroove` re-cuts it, and `runJoinery` keeps it only while
-      `runOutClear` (featureZones.ts) finds no feature in the run-out stretch, else the site is re-chosen. A stopped dado or tenon
-      that runs out is still refused (fu 986). **The guard splits by part (fu 970 D6, the user's option 2; `fingerClaim.ts` `changedKept(original,
+      `runOutClear` (featureZones.ts) finds no feature in the run-out stretch, else the site is re-chosen. **A stopped dado (fu 986)**
+      reads the same way with its ONE notch: its groove is the overlap less the notch's strip (`stopOf`, `withoutStrip`), and it never
+      runs out at its own stop end (the read-back never records one; `runOutGroove` ignores one there). A KEPT stopped dado whose stop
+      end the Refine-side site no longer offers (a corner lengthened the receiver past the panel, so not flush) is judged by
+      `choose.ts` `keptStopSite` (the stop end inside the receiver's span, the part at least 1/2" along it, a plain dado still
+      allowed) and `runOutClear`; `validChoice` and `findSites` are unchanged, so the model's offer and fresh choices are as before.
+      A tenon that runs out is still refused (not reached by a corner planner). **The guard splits by part (fu 970 D6, the user's option 2; `fingerClaim.ts` `changedKept(original,
       refinedPlain, joined, names, drop)`, was `changedBoxJointed`):** a BOX-JOINTED or DOVETAILED kept part (`cornerJointed`) is judged
       exactly as before (finger sets, dovetails, size, world position less the drop, cuts as a multiset, `sameCutSet`); EVERY OTHER guarded kept part (a
       kept assembly's parts; a part kept for a tenon, mortise, slot, kerf or head) keeps its size, world position (less the drop) and its

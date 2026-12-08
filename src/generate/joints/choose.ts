@@ -1,5 +1,6 @@
 import type { FlatDocument } from '../../document/document';
 import { catalogOf } from '../../document/materials';
+import { TOUCH } from '../../document/designCheck';
 import type { Violation } from '../../document/designCheck';
 import { SNAP_INCHES, axisDimensions } from '../../document/geometry';
 import { boxOf } from './pocket';
@@ -273,6 +274,28 @@ export function parseChoices(json: unknown, sites: Site[], doc: FlatDocument): {
  * out-of-range one is re-chosen instead (refine-joined spec §4). Bounds hold
  * within GATE_TOLERANCE. An empty range (lo > hi, where nothing fits) admits no value.
  */
+/**
+ * A KEPT stopped dado's stop end that the site no longer offers (fu 986): Refine's recorded joints only, never the model's
+ * answers or a fresh choice (`validChoice` and `findSites` are unchanged). A corner planner that lengthened the receiver past
+ * the entering part leaves the recorded stop end no longer flush, so `findSites` offers no stop there, and the kept joint was
+ * re-chosen (changing a kept part). Returns the site with that stop end (and the kind) added when the entering part's edge
+ * at that end lies INSIDE the receiver's span on the stop axis (the groove still stops in the wood), the part is at least
+ * 1/2" along it (as `findSites` asks) and a plain dado is still allowed there (so no feature ruled the groove out); else null.
+ * The caller judges it against features too (`runOutClear`).
+ */
+export function keptStopSite(c: JointChoice, s: Site, doc: FlatDocument): Site | null {
+  const at = c.joint === 'stopped-dado' ? c.stopAt : undefined;
+  if (!at || !s.allowed.includes('dado') || at.axis === s.axis) return null;
+  if (s.stopEnds.some((e) => e.axis === at.axis && e.end === at.end)) return null;
+  const e = boxOf(doc.boards[s.enter]!);
+  const r = boxOf(doc.boards[s.receive]!);
+  const p = at.axis;
+  if (e.max[p] - e.min[p] < 0.5 - 1e-9) return null;
+  const inside = at.end === 'min' ? e.min[p] > r.min[p] + TOUCH && e.min[p] < r.max[p] : e.max[p] < r.max[p] - TOUCH && e.max[p] > r.min[p];
+  if (!inside) return null;
+  return { ...s, allowed: s.allowed.includes('stopped-dado') ? s.allowed : [...s.allowed, 'stopped-dado'], stopEnds: [...s.stopEnds, at] };
+}
+
 export function validChoice(c: JointChoice, s: Site, doc: FlatDocument): boolean {
   if (!s.allowed.includes(c.joint)) return false;
   const r = rangesOf(s, doc);

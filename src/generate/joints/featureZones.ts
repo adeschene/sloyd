@@ -324,13 +324,13 @@ function featureCaches(flat: FlatDocument): { shapes: ShapeCache; bands: BandCac
 }
 
 /**
- * A recorded dado's RUN-OUT (fu 493) judged as `featureAllowed` judges a fresh dado: joined alone in a watched trial, true when
+ * A recorded dado's or stopped dado's (fu 986) RUN-OUT (fu 493) judged as `featureAllowed` judges a fresh dado: joined alone in a watched trial, true when
  * it cuts into no hole, mortise, slot, kerf, curve, profile or band. `featureAllowed` judges only the plain groove (no
  * `runOut`), so a Refine that adds a feature in the run-out stretch is caught here, before the recorded choice is kept.
  */
 export function runOutClear(flat: FlatDocument, sites: readonly Site[], c: JointChoice): boolean {
   const { shapes, bands, mortises, slots } = featureCaches(flat);
-  return trial(flat, sites, [c], shapes, bands, mortises, slots, 'dado') === null;
+  return trial(flat, sites, [c], shapes, bands, mortises, slots, c.joint === 'stopped-dado' ? 'stopped-dado' : 'dado') === null;
 }
 
 /**
