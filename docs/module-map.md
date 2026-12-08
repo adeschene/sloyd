@@ -244,7 +244,7 @@ src/
 │   │                     flushWithFar, now cornerPlan.ts', over CornerEnd.at/far); boxJoints.corners.test.ts (the pairing, touching drawers)
 │   │                     MISFITS (inv 61, fu 980): boxJointMisfits (THE misfit decider, WORLD parts: cornerCandidate + cornerReadings(…, false),
 │   │                     the pairing's reading choice with confirms' depth clauses dropped; restoredFingerCorner, the past-partner retry;
-│   │                     touchingNeighbours; never fingerCorners) and BoxJointMisfit; boxJointMisfits.test.ts (the measured table, the retry, perf)
+│   │                     touchingNeighbours; never fingerCorners) and BoxJointMisfit (`width`: the set's finger width, fu 987); boxJointMisfits.test.ts (the measured table, the retry, perf)
 │   ├── boxJointsUnevenFixtures.ts TEST-ONLY (never import it from a module): the uneven-corners box-joint oracle (plannedWidths,
 │   │                     plannedNotches, branchOf, rebuilt; built from the inputs), shared by boxJoints.uneven.test.ts and boxJoints.test.ts
 │   ├── fingerCornerKeys.ts The Plans sheet's and cut list's PRINTED box-joint set (uneven corners PR-4, fu 869; inv 61): planFingerSets (the lookup
@@ -264,7 +264,7 @@ src/
 │   │                     boxIgnored, boxHeights, boxTwoCorners, boxContainers, boxLinkedMate, boxLengthLine), and BoxFeature gains `dovetails`;
 │   │                     joints on featured parts: boxFeatureInTheWay (CLEAR_WORDS from cornerText.ts), BoxFeature narrowed to lean, round
 │   │                     tenon, dovetails; the store's boxMoveClear and boxRemoveFirst; the kept-overlap note boxOverlapNote; fu 980: the misfit
-│   │                     note boxJointMisfitNote (names its end) and the cut-list warning boxJointMisfitWarning (joinNames from cornerText.ts)
+│   │                     note boxJointMisfitNote (names its partner and the finger width to type, fu 987) and the cut-list warning boxJointMisfitWarning (joinNames from cornerText.ts)
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
 │   │                     (touchingNeighbours exported since fu 514: dovetailMisfits drops flush-neighbour candidates through it)
 │   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd (`at`: where the end is judged on `k`, a stored lip backed off; `far`: the other part's outside face; fu 891) / Corner / EndOp, EndFlips

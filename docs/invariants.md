@@ -2585,8 +2585,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     corner. Only the set whose partner was restored is `pastPartner` (both parts of one corner may be stale). A partner MOVED as well
     as resized is not found (fu 979's twin, a non-goal). `wanted` is the REAL partner's thickness, the depth a re-plan writes (an
     oracle test pins it); a misfit is `|depth − wanted| > 1e-9`, both directions. Its readers are NOTES only, never a check kind
-    (inv 62's reasoning): the single-part Cuts section's note (`BoxJointMisfitNotes`, one per stale set, naming its end, filtered by
-    WORLD part) and the cut list's one sheet warning (`CutList.boxJointMisfits?`, absent when none). Row keys, setup lines and
+    (inv 62's reasoning): the single-part Cuts section's note (`BoxJointMisfitNotes`, one per stale set, naming its partner and
+    the set's finger width, `BoxJointMisfit.width`, fu 987, filtered by WORLD part) and the cut list's one sheet warning (`CutList.boxJointMisfits?`, absent when none). Row keys, setup lines and
     diagram notes keep the STORED depth (inv 18). A document whose box joints all fit is byte for byte as before. **PROHIBITION:
     never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.**
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE

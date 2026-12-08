@@ -112,7 +112,7 @@ describe('the box-joint misfit note in the single-part Cuts section (fu 980)', (
   const thin = (doc: SloydDocument, bid: string, t: number): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === bid ? { ...b, thickness: t } : b)) });
   const AGAIN = /Box joint them again/;
 
-  it('a Front thinned to 3/8": one note on Side left, naming its Front end and Front', () => {
+  it('a Front thinned to 3/8": one note on Side left, naming Front and the 1/2" finger width (fu 987)', () => {
     const doc = thin(boxJointedDrawer(), 'f', 0.375);
     // The end, read independently: Side left runs along Z from z = 0 (the Front), turned 90 degrees, so the end facing world
     // min Z (the Front) is its length MAX end (`endFacing`), the Back's its length min end.
@@ -123,7 +123,7 @@ describe('the box-joint misfit note in the single-part Cuts section (fu 980)', (
     open(doc, 'Side left');
     const notes = screen.getAllByRole('status').filter((n) => AGAIN.test(n.textContent ?? ''));
     expect(notes.map((n) => n.textContent)).toEqual([
-      'The box joint at the length max end is 1/2" deep, but Front is now 3/8" thick — select both parts and Box joint them again.',
+      'The box joint with Front is 1/2" deep, but Front is now 3/8" thick — select both parts and Box joint them again with 1/2" fingers.',
     ]);
   });
 
@@ -150,7 +150,7 @@ describe('the box-joint misfit note in the single-part Cuts section (fu 980)', (
     open(boxJointedDrawer(), 'Side left');
     act(() => { s().updateBoard('b', { thickness: 0.375 }); s().selectBoard('l'); });
     expect(screen.getAllByRole('status').filter((n) => AGAIN.test(n.textContent ?? '')).map((n) => n.textContent)).toEqual([
-      'The box joint at the length min end is 1/2" deep, but Back is now 3/8" thick and this end runs past it — move Back to meet this end, then select both parts and Box joint them again.',
+      'The box joint with Back is 1/2" deep, but Back is now 3/8" thick and this end runs past it — move Back to meet this end, then select both parts and Box joint them again with 1/2" fingers.',
     ]);
   });
 

@@ -60,7 +60,7 @@ describe('boxJointMisfits (fu 980)', () => {
         for (const part of PARTNERS[id]!) {
           const at = setAt(doc, part, id);
           expect(at, `${part}'s set facing ${id}`).toBeTruthy();
-          expect(got).toContainEqual({ part, ...at!, partner: id, stored: 0.5, wanted: t, pastPartner: past });
+          expect(got).toContainEqual({ part, ...at!, partner: id, stored: 0.5, wanted: t, pastPartner: past, width: 0.5 });
         }
       });
     }
@@ -91,6 +91,21 @@ describe('boxJointMisfits (fu 980)', () => {
         expect(fingerSetAt(b, m.dim, m.end)!.depth).toBeCloseTo(m.wanted, 12);
       }
     }
+  });
+
+  it('width (fu 987): the set\'s own finger width, so Box joint again with it keeps the corner\'s layout and clears it', () => {
+    // A 3/4" finger drawer, the Front thinned to 3/8": the section's default would be 3/8" (the thinnest part), not the stored 3/4".
+    const d = boxJointedDrawer();
+    const plain = { ...d, boards: d.boards.map((b) => ({ ...b, cuts: [] })) };
+    const doc = thick(applyBoxJoints(plain, ok(boxJointPlan(plain, IDS, { width: 0.75, swap: false }))), 'f', 0.375);
+    const got = misfits(doc);
+    expect(got).toHaveLength(2);
+    for (const m of got) expect(m.width).toBe(0.75);
+    const m = got[0]!;
+    const again = applyBoxJoints(doc, ok(boxJointPlan(doc, [m.part, m.partner], { width: m.width, swap: false })));
+    expect(misfits(again).filter((x) => x.part === m.part)).toEqual([]);
+    const before = fingerSetAt(worldParts(doc).find((b) => b.id === m.part)!, m.dim, m.end)!.layout;
+    expect(fingerSetAt(worldParts(again).find((b) => b.id === m.part)!, m.dim, m.end)!.layout).toEqual(before);
   });
 
   it('not the same joint: a Front whose fingers are in phase with the sides pairs nothing (the phase clause stays)', () => {
@@ -187,7 +202,7 @@ describe('boxJointMisfits (fu 980)', () => {
       { part: 'f', partner: 'l', stored: 0.5, wanted: 0.625, pastPartner: false },
     ];
     expect(got).toHaveLength(4);
-    for (const w of want) expect(got).toContainEqual({ ...w, ...setAt(doc, w.part, w.partner)! });
+    for (const w of want) expect(got).toContainEqual({ ...w, ...setAt(doc, w.part, w.partner)!, width: 0.5 });
   });
 
   it('the retry restores only the thickness the end was cut for: a Back moved in AND thinned is not found (non-goal, a moved partner)', () => {
