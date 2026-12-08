@@ -1,6 +1,6 @@
 # Browser verification — X-ray hole voids (fu 830), branch `xray-hole-voids`
 
-**Status: RUN 2026-12-08, 9 rows PASS or seen by Claude; rows 7 and 9 OWED to the user's eye.** Dev server (`localhost:5199`, branch
+**Status: RUN 2026-12-08, 10/10: rows 1–6, 8 and 10 by Claude; rows 7, 9 and 10 passed by the user's eye ("Looks good", then "merge and deploy").** Dev server (`localhost:5199`, branch
 `xray-hole-voids`) in the user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. Store and document modules read
 through the page's own `?t=` URLs. Test project LEFT in place: `fu 830 check: X-ray hole voids` (Mitered rail with an entering dowel bore;
 Drilled side: 21 shelf pins, 10 through counterbores, 10 countersinks; Breakout: one too-deep row beside a clean one; Cam panel; Screw
@@ -20,7 +20,7 @@ await animation frames from a CDP evaluate on the user's tab.
 | 4 | X-ray off; X-ray on with another part selected (block faded); nothing selected. | PASS. No voids in all three. |
 | 5 | Breakout: a too-deep row and a clean row, X-ray. | PASS. The too-deep hole has no void and its exit rim draws on top; the clean one shows a short void. |
 | 6 | Click inside a visible bore; tape over it. | PASS. With Breakout and Screw block selected (Breakout's ghost drawn), a click inside its bore narrowed the selection to Breakout: the click reached the part. The tape's hover over the bore is its `face-center` point (`[-7, 0.75, 2]`, owner Breakout): holes snap at centres, never rims. A faded part's bore is clickable too. |
-| 7 | A drilled part resized in X-ray: no visible slowdown. | OWED to the user's eye. Not measurable from the tab (1 Hz frames). Unit timings: voids 3.6–5.5 ms against a 21 ms rebuild (42 shelf pins), 7 ms against 34 ms (41 headed holes); a move never rebuilds them (position is not in the memo key). |
+| 7 | A drilled part resized in X-ray: no visible slowdown. | PASS by the user's eye. Not measurable from the tab: (1 Hz frames). Unit timings: voids 3.6–5.5 ms against a 21 ms rebuild (42 shelf pins), 7 ms against 34 ms (41 headed holes); a move never rebuilds them (position is not in the memo key). |
 | 8 | An axis guide across a hidden bore; a cam pair. | Seen. The guide stays visible, slightly dimmed where it crosses the void (the ghost blends over the opaque line, as the spec expected). The cam's opening is real, the bolt bore a faint void, and the cam's ghost wall shows faintly across the bolt's window (accepted in the spec). |
-| 9 | Tone and opacity (`#2b2b2b`, 0.35). | OWED to the user's eye. |
+| 9 | Tone and opacity (`#2b2b2b`, 0.35). | PASS by the user's eye: kept as is. |
 | 10 | (Final review, Minor 2) Joint rail selected, its dowel bore buried against the faded Joint leg in front. | PASS by Claude's eye: the bore reads as a void through the rail, its mouth seen through the faded leg. The selected-colour rim on top (SM-R16's old cue) is gone, by design. For the user's eye too. |

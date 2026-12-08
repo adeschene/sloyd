@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **X-ray hole voids (fu 830, no schema change):** on branch `xray-hole-voids`, NOT merged; browser check `docs/browser-verification-xray-hole-voids.md` run 2026-12-08, rows 7 (no slowdown resizing a drilled part in X-ray) and 9 (the void's tone and opacity) and row 10 (a bore buried against a faded partner) owed to the user's eye; merge and deploy on the user's word.
+- **X-ray hole voids (fu 830, no schema change):** MERGED `52e13a86`, DEPLOYED 2026-12-08 (`index-DWqntaya.js`); browser check `docs/browser-verification-xray-hole-voids.md`; the user's eye passed the look, the resize and the buried-joint row ("Looks good"); nothing owed.
 - **Face-frame biscuits (fu 848, schema 44):** MERGED `14db11af`, DEPLOYED 2026-11-10 as `366547dd` (`index-BD020cfP.js`); browser check 12/12 PASS; the size by eye (check 5) PASSED by the user 2026-11-13, nothing owed; the copy review (fu 861) closed, DEPLOYED 2026-11-11 (`91ba6f74`, `index-CBJ2xIJR.js`); open: 860 (ask first); fu 834 narrowed to S6, Duplex, P-System.
 - **Biscuit again and Remove biscuits (fu 836 + 852, no schema change):** MERGED `c0914066`, DEPLOYED 2026-11-10 as `eb78d1f9` (`index-BfWuEYWb.js`); browser check 12/12 PASS (`docs/browser-verification-biscuit-again.md`); BA-R1–R5 APPROVED; its copy, folded into fu 861, approved with the doubled-biscuits spec; residue fu 862 (record-only).
 - **Slot joint callouts (fu 778, 807, 837, 853, 865, no schema change):** MERGED 2026-11-13 as `2c926b46`, DEPLOYED 2026-11-13 as `622d94c1` (`index-DpPY3v-B.js`); the Plans key names a paired spline, key or biscuit slot by its joint (`Biscuited miter, 2 rows of 3 #20 biscuits each`); browser check 9/9 PASS (`docs/browser-verification-slot-joint-callouts.md`); `each` the user's ruling; owed: the by-eye crowding item; residue none.
@@ -10622,6 +10622,7 @@ an entering bore is judged by all of `holeFaults` (`drawsVoid`). Cost measured
 (minimum of 9): the 42 shelf-pin holes' voids 3.6–5.5 ms against a 21 ms rebuild; 20 counterbores + 21 countersinks 7 ms against 34 ms;
 guarded in `holesPerf.test.ts` (10 ms, 15 ms). The first build cost 36 ms (per-triangle frame maps, three's computeVertexNormals): fixed
 before commit. Browser check owed.
+**Status:** CLOSED 2026-12-08: MERGED `52e13a86`, DEPLOYED (`index-DWqntaya.js`). Browser check run in the user's Chrome; rows 7 (resize), 9 (tone `#2b2b2b`, opacity 0.35) and 10 (a bore buried against a faded partner) passed by the user's eye ("Looks good"). Final review minors: the 'clean' wording corrected; `cutEntry`'s repeated `stockChecks` per candidate left (negligible).
 
 ## From the biscuits round (fu 769) — 2026-11-05
 
