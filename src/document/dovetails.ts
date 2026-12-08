@@ -19,7 +19,7 @@ import { hasMiterKeys } from './miterKeys';
 import { fingerSets } from './boxJoints';
 import { nextId } from './ids';
 import { displayNames, worldParts } from './tree';
-import { RUN_RANK, cutRunsThrough, planCorners, unevenMargins, writeCorners, type Corner, type CornerCopy, type JointKind } from './cornerPlan';
+import { RUN_RANK, cornerCandidate, cutRunsThrough, planCorners, unevenMargins, writeCorners, type Corner, type CornerCopy, type JointKind } from './cornerPlan';
 import {
   DOVETAIL_COUNT_WHOLE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailContainers, dovetailCutInTheWay, dovetailedLines,
   dovetailFeatureInTheWay, dovetailHeights, dovetailHoleInTheWay, dovetailIgnored, dovetailLengthLine, dovetailHeightLine, dovetailLinkedDisagree, dovetailLinkedMate,
@@ -938,6 +938,52 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
       return { lap: style.lap, outside: pinsOutside(c, style.tails) };
     },
   };
+}
+
+/** One part's dovetail whose stored `depth` no longer matches its partner's thickness (fu 514). `wanted` is what a re-plan
+ *  would write today; `lap` is the pins entry's lap when this is a TAILS end of a half-blind or lipped corner, else null. */
+export interface DovetailMisfit {
+  part: string; dovetail: string; partner: string; stored: number; wanted: number; lap: number | null;
+}
+
+/**
+ * THE dovetail misfit decider (inv 62, fu 514). `boards` are WORLD parts (`worldParts(doc)`, or a `FlatDocument`'s boards).
+ * The oracle is the planner's own corner pairing (`cornerCandidate`), with a kind so a lipped corner pairs: `reach` reads
+ * the kind's `storedLip` hook (a lipped front's pins run past the tails part), and without it a lipped corner pairs as
+ * null. That hook is opts-free, so the placeholder options below never reach the answer. A corner with a faulted
+ * dovetail at either end, or whose two ends are not a stored tails/pins pair, is skipped (one fault, one report). `wanted`
+ * is `reach`'s own depth (the other part's thickness), less the stored PINS lap on the tails end, as `planCorners` insets.
+ * Order: pairs in board order, then the corner's ends.
+ */
+export function dovetailMisfits(boards: readonly Board[]): DovetailMisfit[] {
+  const dovetailed = boards.filter((b) => dovetailsOf(b).length > 0);
+  if (dovetailed.length < 2) return [];
+  const kind = dovetailKind({ slope: 8, count: null, swap: false, joint: 'keep' });
+  const out: DovetailMisfit[] = [];
+  for (let i = 0; i < dovetailed.length; i++) {
+    for (let j = i + 1; j < dovetailed.length; j++) {
+      const c = cornerCandidate(dovetailed[i]!, dovetailed[j]!, kind);
+      if (!c) continue;
+      const ds = c.ends.map((e) => {
+        const dim = axisDimensions(e.part)[e.k]!;
+        const end = endFacing(e.part, e.k, e.side);
+        return dovetailsOf(e.part).find((x) => x.dim === dim && x.end === end);
+      });
+      const [d0, d1] = ds;
+      if (!d0 || !d1 || d0.role === d1.role) continue;
+      if (dovetailFaults(c.ends[0].part, d0).length > 0 || dovetailFaults(c.ends[1].part, d1).length > 0) continue;
+      const pins = d0.role === 'pins' ? d0 : d1;
+      for (let n = 0; n < 2; n++) {
+        const e = c.ends[n]!, d = ds[n]!, other = c.ends[1 - n]!;
+        const tails = d.role === 'tails';
+        const wanted = tails ? e.depth - (pins.lap ?? 0) : e.depth;
+        if (Math.abs(d.depth - wanted) > EPS) {
+          out.push({ part: e.part.id, dovetail: d.id, partner: other.part.id, stored: d.depth, wanted, lap: tails ? pins.lap ?? null : null });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /**
