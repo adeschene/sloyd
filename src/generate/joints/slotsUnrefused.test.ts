@@ -11,7 +11,8 @@ import type { JoineryOutcome } from '../run';
 import { plainForRefine } from '../refine';
 import { repairDocument } from './repair';
 import { joineryRefusal } from './tapers';
-import { biscuitCarcase, keyedBoxBottomUnder, splinedBoxWithDivider } from './slotJoineryFixtures';
+import { biscuitCarcase, keyedBoxBottomUnder, keyedBoxWithDivider, splinedBoxWithDivider } from './slotJoineryFixtures';
+import { keyJoints } from '../../document/keyedMiters';
 
 const usage: LlmUsage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 /** A joinery client answering `joint` at every site it is sent (no paid call). */
@@ -108,5 +109,22 @@ describe('keyedBoxBottomUnder: not refused (fu 970 D1)', () => {
     expect(slotsOf(out.result.doc)).toEqual(slotsOf(doc));
     expect(repairDocument(out.result.doc)).toBeNull();
     expect(plainForRefine(out.result.doc)).not.toHaveProperty('refused');
+  });
+});
+
+describe('keyedBoxWithDivider: joined around its keys (fu 970 D1)', () => {
+  it('runJoinery dadoes the bottom and the divider; four key joints, every kerf as it was; Repair and a joined Refine read it back', async () => {
+    const doc = keyedBoxWithDivider();
+    expect(keyJoints(flatDocument(doc))).toHaveLength(4);
+    const out = await joinedBy(doc, 'dado');
+    expect(out.result.applied.map((a) => a.joint)).toEqual(['dado', 'dado', 'dado', 'dado']);
+    expect(out.violations).toEqual([]);
+    expect(keyJoints(flatDocument(out.result.doc))).toHaveLength(4);
+    expect(slotsOf(out.result.doc)).toEqual(slotsOf(doc));
+    expect(repairDocument(out.result.doc)).toBeNull();
+    const base = plainForRefine(out.result.doc);
+    if (!('plain' in base)) throw new Error(JSON.stringify(base));
+    expect(base.joints!.map((j) => `${j.enter} → ${j.receive}: ${j.choice.joint}`).sort()).toEqual(['Bottom → Side left: dado', 'Bottom → Side right: dado', 'Divider → Back: dado', 'Divider → Front: dado']);
+    expect(slotsOf(base.plain)).toEqual(slotsOf(doc));
   });
 });

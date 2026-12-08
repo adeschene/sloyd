@@ -50,9 +50,17 @@ export function keyedBoxBottomUnder(): SloydDocument {
 /** The splined box with `Bottom`, a plain 3/4" bottom BETWEEN the walls (its ends into Side left and Side right), and
  *  `Divider`, a plain 3/4" divider standing on it from Front to Back (its ends into both): 4 end-into-face sites. */
 export function splinedBoxWithDivider(): SloydDocument {
-  return withParts(splinedBox(),
-    createBoard({ id: 'bt', name: 'Bottom', posture: 'flat', length: 10.5, width: 14.5, thickness: 0.75, position: [0.75, 0, 0.75] }),
-    createBoard({ id: 'dv', name: 'Divider', posture: 'on-edge', rotation: 90, length: 14.5, width: 3.25, thickness: 0.75, position: [5.625, 0.75, 0.75] }));
+  return withParts(splinedBox(), ...dividerParts());
+}
+const dividerParts = () => [
+  createBoard({ id: 'bt', name: 'Bottom', posture: 'flat', length: 10.5, width: 14.5, thickness: 0.75, position: [0.75, 0, 0.75] }),
+  createBoard({ id: 'dv', name: 'Divider', posture: 'on-edge', rotation: 90, length: 14.5, width: 3.25, thickness: 0.75, position: [5.625, 0.75, 0.75] }),
+];
+
+/** The same box keyed (`keyPlan`, Auto) with `splinedBoxWithDivider`'s `Bottom` and `Divider` (4 end-into-face sites). */
+export function keyedBoxWithDivider(): SloydDocument {
+  const d = docOf('Keyed box', boxParts(0.75));
+  return withParts(applyKeys(d, ok(keyPlan(d, BOX, { count: null, kerf: null, depth: null, material: null }))), ...dividerParts());
 }
 
 /** `biscuits.butt.test.ts`' carcase (Bottom, Left, Right, Top; 36" wide, 11 1/4" deep, 3/4" stock, the sides between top and
