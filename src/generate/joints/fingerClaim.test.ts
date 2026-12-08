@@ -3,7 +3,7 @@ import { createBoard, createDocument, flatDocument, migrateDocument } from '../.
 import type { Board, SloydDocument } from '../../document/document';
 import { applyBoxJoints, boxJointPlan, fingerSets } from '../../document/boxJoints';
 import { unevenBoxDrawer } from '../../document/boxJointsUnevenFixtures';
-import { changedBoxJointed, claimFingerSets, firstBrokenSet, restoreFingerSets } from './fingerClaim';
+import { changedKept, claimFingerSets, firstBrokenSet, restoreFingerSets } from './fingerClaim';
 
 /** A drawer, butt corners jointed at 1/2" (as `boxJoints.test.ts` builds it), plus a plain shelf. */
 const drawerDoc = (): SloydDocument => {
@@ -42,10 +42,10 @@ describe('claimFingerSets / restoreFingerSets (box-joints spec §7)', () => {
   });
 });
 
-describe('changedBoxJointed: the joined Refine\'s guard (box-joints spec §7)', () => {
+describe('changedKept: the joined Refine\'s guard (box-joints spec §7)', () => {
   const doc = drawerDoc();
   it('null when every kept part is exactly as it was', () => {
-    expect(changedBoxJointed(doc, structuredClone(doc), NAMES)).toBeNull();
+    expect(changedKept(doc, doc, structuredClone(doc), NAMES)).toBeNull();
   });
   it.each([
     ['a finger set', (b: Board) => ({ ...b, cuts: b.cuts.slice(1) })],
@@ -53,11 +53,11 @@ describe('changedBoxJointed: the joined Refine\'s guard (box-joints spec §7)', 
     ['its position', (b: Board) => ({ ...b, position: [b.position[0], b.position[1] + 0.25, b.position[2]] as [number, number, number] })],
     ['a new pocket', (b: Board) => ({ ...b, cuts: [...b.cuts, { id: 'p', face: 'thickness' as const, from: 'min' as const, across: 'width' as const, offset: 8, width: 0.5, depth: 0.25, stopMin: 0, stopMax: 0 }] })],
   ])('names the part when %s changed', (_, f) => {
-    expect(changedBoxJointed(doc, edit(doc, 'Side left', f), NAMES)).toBe('Side left');
+    expect(changedKept(doc, doc, edit(doc, 'Side left', f), NAMES)).toBe('Side left');
   });
   it('names a kept part that is gone; ignores a part not named', () => {
-    expect(changedBoxJointed(doc, { ...doc, boards: doc.boards.filter((b) => b.name !== 'Back') }, NAMES)).toBe('Back');
-    expect(changedBoxJointed(doc, edit(doc, 'Shelf', (b) => ({ ...b, width: 1 })), NAMES)).toBeNull();
+    expect(changedKept(doc, doc, { ...doc, boards: doc.boards.filter((b) => b.name !== 'Back') }, NAMES)).toBe('Back');
+    expect(changedKept(doc, doc, edit(doc, 'Shelf', (b) => ({ ...b, width: 1 })), NAMES)).toBeNull();
   });
 });
 
@@ -79,8 +79,8 @@ describe('claimFingerSets on an uneven drawer (uneven corners spec §4.4)', () =
   });
   it('the joined Refine\'s guard sees a change to the Front\'s span set', () => {
     const d = doc();
-    expect(changedBoxJointed(d, structuredClone(d), NAMES4)).toBeNull();
+    expect(changedKept(d, d, structuredClone(d), NAMES4)).toBeNull();
     const dropped = { ...d, boards: d.boards.map((b) => (b.name === 'Front' ? { ...(b as Board), cuts: (b as Board).cuts.slice(1) } : b)) } as SloydDocument;
-    expect(changedBoxJointed(d, dropped, NAMES4)).toBe('Front');
+    expect(changedKept(d, d, dropped, NAMES4)).toBe('Front');
   });
 });

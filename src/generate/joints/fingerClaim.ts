@@ -2,7 +2,8 @@ import { fingerSets } from '../../document/boxJoints';
 import { dovetailsOf } from '../../document/dovetailModel';
 import { flatDocument } from '../../document/document';
 import type { Board, Cut, FlatDocument, SloydDocument } from '../../document/document';
-import { sameCutSet } from './unjoin';
+import { cornerJointed } from '../../document/leanKeep';
+import { sameCut, sameCutSet } from './unjoin';
 
 /**
  * Box joints and the joint read-back (box-joints spec §7). A finger set is no joint `readJoints` explains, so Refine's
@@ -47,24 +48,53 @@ export function firstBrokenSet(before: readonly Board[], after: readonly Board[]
   return null;
 }
 
+/** A part's stored joint features and holes, exactly (fu 970 D6): what the re-join must never change on a kept part. */
+const featuresKey = (b: Board) => JSON.stringify([b.mortises, b.rectTenons, b.miterSlots, b.miterKeys, b.biscuitSlots, dovetailsOf(b), b.holes]);
+
+/** Every cut of `need` is one of `have`'s, as a multiset (each matched to a distinct cut by `sameCut`, ids ignored; the free
+ *  list `sameCutSet` uses). Extra cuts in `have` are allowed. */
+function cutsWithin(need: readonly Cut[], have: readonly Cut[]): boolean {
+  const free = [...have];
+  return need.every((c) => {
+    const i = free.findIndex((d) => sameCut(c, d));
+    if (i < 0) return false;
+    free.splice(i, 1);
+    return true;
+  });
+}
+
 /**
- * The first of `names` (flat names of kept box-jointed or dovetailed parts) that `joined` no longer has exactly as
- * `original` had it: its recognised finger sets, its dovetails, its size, its world position or its cuts (as a set, ids
- * ignored) differ, or it is gone.
- * Null when every one is kept. A joined Refine checks its re-join with this (box-joints spec §7, inv 41: a conflicting
- * result comes back UNJOINED). `drop` (fu 494) is the re-ground's uniform Y drop (`JoinResult.drop`): a kept part moved by
- * exactly it (to 1e-9: a computed difference, inv 22) is unchanged; X and Z, and everything else, stay exact.
+ * The joined Refine's re-join guard (box-joints spec §7, inv 61 (c); fu 970 D6): the first of `names` (flat names of the
+ * guarded kept parts) that `joined` changed, or null when every one is kept. `original` is the joined design Refine was
+ * given, `refinedPlain` the joinery-free design the re-join started from (the one `runJoinery` was given), `joined` its
+ * result. Per name, `p` is `original`'s part and `q` is `joined`'s:
+ * - a box-jointed or dovetailed part (`cornerJointed(p)`): its recognised finger sets, its dovetails, its size, its world
+ *   position and its cuts (as a set, ids ignored) exactly as `p`'s — unchanged by D6 (inv 61 (c));
+ * - any other part: its size and world position, and its stored mortises, rect tenons, miter slots, miter keys, face biscuit
+ *   slots, dovetails and holes exactly as `p`'s, and every cut of the refined plain part (`refinedPlain`'s of that name) in
+ *   `q`'s cuts as a multiset (ids ignored). An extra cut in `q` is one the re-join added (`joined` is `applyJoints` over
+ *   `refinedPlain`), so a kept part's joinery pockets may be re-cut. A part missing from `refinedPlain` is named
+ *   (conservative).
+ * A part gone from `joined` is named. A conflicting result comes back UNJOINED (inv 41). `drop` (fu 494) is the re-ground's
+ * uniform Y drop (`JoinResult.drop`): a kept part moved by exactly it (to 1e-9: a computed difference, inv 22) is unchanged;
+ * X and Z, and everything else, stay exact.
  */
-export function changedBoxJointed(original: SloydDocument, joined: SloydDocument, names: readonly string[], drop = 0): string | null {
+export function changedKept(original: SloydDocument, refinedPlain: SloydDocument, joined: SloydDocument, names: readonly string[], drop = 0): string | null {
   const a = new Map(flatDocument(original).boards.map((b) => [b.name, b]));
+  const r = new Map(flatDocument(refinedPlain).boards.map((x) => [x.name, x]));
   const b = new Map(flatDocument(joined).boards.map((x) => [x.name, x]));
   for (const n of names) {
     const p = a.get(n);
     const q = b.get(n);
     if (!p) continue;
-    if (!q || setsKey(p) !== setsKey(q) || dovetailsKey(p) !== dovetailsKey(q) || p.length !== q.length || p.width !== q.width || p.thickness !== q.thickness ||
-      p.position[0] !== q.position[0] || p.position[2] !== q.position[2] || Math.abs(p.position[1] - drop - q.position[1]) > 1e-9
-      || !sameCutSet(p.cuts, q.cuts)) return n;
+    if (!q || p.length !== q.length || p.width !== q.width || p.thickness !== q.thickness ||
+      p.position[0] !== q.position[0] || p.position[2] !== q.position[2] || Math.abs(p.position[1] - drop - q.position[1]) > 1e-9) return n;
+    if (cornerJointed(p)) {
+      if (setsKey(p) !== setsKey(q) || dovetailsKey(p) !== dovetailsKey(q) || !sameCutSet(p.cuts, q.cuts)) return n;
+    } else {
+      const plain = r.get(n);
+      if (!plain || featuresKey(p) !== featuresKey(q) || !cutsWithin(plain.cuts, q.cuts)) return n;
+    }
   }
   return null;
 }

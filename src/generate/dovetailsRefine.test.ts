@@ -25,7 +25,7 @@ import f1 from './joints/fixtures/1-frames-duplicates.json?raw';
 
 vi.mock('./joints/fingerClaim', async (orig) => {
   const a = await orig<typeof import('./joints/fingerClaim')>();
-  return { ...a, changedBoxJointed: vi.fn(a.changedBoxJointed) };
+  return { ...a, changedKept: vi.fn(a.changedKept) };
 });
 
 const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -177,12 +177,12 @@ describe('runRefine keeps dovetailed parts (dovetails spec §7)', () => {
   it('(c) a re-join that would change a kept dovetailed part comes back UNJOINED with the dovetail sentence (the guard, forced)', async () => {
     const doc = migrateDocument({ ...joinedCase, boards: [...joinedCase.boards, ...drawerBoards(100)] });
     const { client } = fakeClient([plainEcho(doc)]);
-    const guard = vi.mocked(fingerClaim.changedBoxJointed);
+    const guard = vi.mocked(fingerClaim.changedKept);
     guard.mockImplementationOnce(() => 'Drawer left');
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
     // The dovetailed root parts are guarded (`cornerJointed`).
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), DRAWER, expect.any(Number));   // the re-ground's drop (fu 494)
+    expect(guard).toHaveBeenCalledWith(doc, out.doc, expect.anything(), DRAWER, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints).toEqual({ kept: 0, chosen: 0, dropped: 0, skipped: [], notes: [],
       notJoined: 'Joinery would have changed Drawer left, which Refine keeps as it is for its dovetails, so the design comes back unjoined.' });
     for (const b of flatDocument(out.doc).boards.filter((x) => !DRAWER.includes(x.name))) expect(b.cuts, b.name).toEqual([]);
@@ -219,11 +219,11 @@ describe('runRefine keeps dovetailed parts (dovetails spec §7)', () => {
   it('the (c) guard covers every part of a kept dovetailed assembly; a plain part of it takes its assembly\'s sentence', async () => {
     const doc = withDrawerAssembly(joinedCase);
     const { client } = fakeClient([plainEcho(doc)]);
-    const guard = vi.mocked(fingerClaim.changedBoxJointed);
+    const guard = vi.mocked(fingerClaim.changedKept);
     guard.mockImplementationOnce(() => 'Drawer 2 › Bottom');
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), ASSEMBLY_FLAT, expect.any(Number));   // the re-ground's drop (fu 494)
+    expect(guard).toHaveBeenCalledWith(doc, out.doc, expect.anything(), ASSEMBLY_FLAT, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints!.notJoined).toBe('Joinery would have changed Drawer 2 › Bottom, which Refine keeps as it is for its dovetails, so the design comes back unjoined.');
     expect(drawerDef(out.doc)).toEqual(drawerDef(doc));
   });
@@ -259,11 +259,11 @@ describe('runRefine keeps an uneven dovetailed drawer (fu 485)', () => {
 
   it('the re-join guard names an uneven kept part whose margin differs', () => {
     const doc = migrateDocument({ ...createDocument('Drawer'), boards: unevenDrawerBoards() });
-    const actual = vi.mocked(fingerClaim.changedBoxJointed);
-    expect(actual(doc, doc, DRAWER)).toBeNull();
+    const actual = vi.mocked(fingerClaim.changedKept);
+    expect(actual(doc, doc, doc, DRAWER)).toBeNull();
     const changed = { ...doc, boards: doc.boards.map((b) => (b.name === 'Drawer front'
       ? { ...b, dovetails: dovetailsOf(b as Board).map((d): Dovetail => ({ ...d, plainMax: 0.5 })) } : b)) };
-    expect(actual(doc, changed, DRAWER)).toBe('Drawer front');
+    expect(actual(doc, doc, changed, DRAWER)).toBe('Drawer front');
   });
 });
 
@@ -313,14 +313,14 @@ describe('the Repair guard (`changedDovetailed`)', () => {
   });
 });
 
-describe('the re-join guard reads dovetails (`changedBoxJointed`)', () => {
+describe('the re-join guard reads dovetails (`changedKept`)', () => {
   it('a kept part whose dovetails differ is named; the same part unchanged is not', () => {
     const doc = migrateDocument({ ...createDocument('Drawer'), boards: drawerBoards() });
-    const actual = vi.mocked(fingerClaim.changedBoxJointed);
-    expect(actual(doc, doc, DRAWER)).toBeNull();
+    const actual = vi.mocked(fingerClaim.changedKept);
+    expect(actual(doc, doc, doc, DRAWER)).toBeNull();
     const changed = { ...doc, boards: doc.boards.map((b) => (b.name === 'Drawer back'
       ? { ...b, dovetails: dovetailsOf(b as Board).map((d): Dovetail => ({ ...d, slope: 6 })) } : b)) };
-    expect(actual(doc, changed, DRAWER)).toBe('Drawer back');
+    expect(actual(doc, doc, changed, DRAWER)).toBe('Drawer back');
   });
 });
 
@@ -330,14 +330,14 @@ describe('the re-join guard and the re-ground drop (fu 494)', () => {
   const doc = () => once;
   const shifted = (d: SloydDocument, dy: number) => ({ ...d, boards: d.boards.map((b) => ({ ...b, position: [b.position[0], b.position[1] - dy, b.position[2]] as [number, number, number] })) });
   it('a kept part moved by exactly the drop is not named; one moved further is; with no drop the shift is a change', () => {
-    const actual = vi.mocked(fingerClaim.changedBoxJointed);
-    expect(actual(doc(), shifted(doc(), 0.25), DRAWER, 0.25)).toBeNull();
-    expect(actual(doc(), shifted(doc(), -0.25), DRAWER, -0.25)).toBeNull();          // a negative drop (a lift) as well
-    expect(actual(doc(), shifted(doc(), 0.5), DRAWER, 0.25)).toBe(DRAWER[0]);
-    expect(actual(doc(), shifted(doc(), 0.25), DRAWER)).toBe(DRAWER[0]);
+    const actual = vi.mocked(fingerClaim.changedKept);
+    expect(actual(doc(), doc(), shifted(doc(), 0.25), DRAWER, 0.25)).toBeNull();
+    expect(actual(doc(), doc(), shifted(doc(), -0.25), DRAWER, -0.25)).toBeNull();          // a negative drop (a lift) as well
+    expect(actual(doc(), doc(), shifted(doc(), 0.5), DRAWER, 0.25)).toBe(DRAWER[0]);
+    expect(actual(doc(), doc(), shifted(doc(), 0.25), DRAWER)).toBe(DRAWER[0]);
     // The drop is on Y only: an X shift by the same amount is still a change.
     const x = { ...doc(), boards: doc().boards.map((b) => ({ ...b, position: [b.position[0] - 0.25, b.position[1] - 0.25, b.position[2]] as [number, number, number] })) };
-    expect(actual(doc(), x, DRAWER, 0.25)).toBe(DRAWER[0]);
+    expect(actual(doc(), doc(), x, DRAWER, 0.25)).toBe(DRAWER[0]);
   });
 });
 
@@ -602,20 +602,20 @@ describe('half-blind drawer: the keep predicate and Refine', () => {
   it('(c) the guard is called with the half-blind parts and forced to fire: unjoined with the dovetail sentence', async () => {
     const doc = migrateDocument({ ...joinedCase, boards: [...joinedCase.boards, ...hbDrawerBoards(100)] });
     const { client } = fakeClient([plainEcho(doc)]);
-    const guard = vi.mocked(fingerClaim.changedBoxJointed);
+    const guard = vi.mocked(fingerClaim.changedKept);
     guard.mockImplementationOnce(() => 'Drawer left');
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), DRAWER, expect.any(Number));   // the re-ground's drop (fu 494)
+    expect(guard).toHaveBeenCalledWith(doc, out.doc, expect.anything(), DRAWER, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints!.notJoined).toBe('Joinery would have changed Drawer left, which Refine keeps as it is for its dovetails, so the design comes back unjoined.');
   });
 
   it('the re-join guard names a part whose lap differs', () => {
     const doc = migrateDocument({ ...createDocument('Drawer'), boards: hbDrawerBoards() });
-    const actual = vi.mocked(fingerClaim.changedBoxJointed);
+    const actual = vi.mocked(fingerClaim.changedKept);
     const changed = { ...doc, boards: doc.boards.map((b) => (lapped(b as Board)
       ? { ...b, dovetails: dovetailsOf(b as Board).map((d): Dovetail => ({ ...d, lap: (d.lap ?? 0.1) + 0.0625 })) } : b)) };
-    expect(actual(doc, changed, DRAWER)).toEqual(expect.any(String));
+    expect(actual(doc, doc, changed, DRAWER)).toEqual(expect.any(String));
   });
 });
 
@@ -723,10 +723,10 @@ describe('lipped drawer: the keep predicate and Refine', () => {
 
   it('the re-join guard names a part whose lip differs', () => {
     const doc = migrateDocument({ ...createDocument('Drawer'), boards: lipDrawerBoards() });
-    const actual = vi.mocked(fingerClaim.changedBoxJointed);
+    const actual = vi.mocked(fingerClaim.changedKept);
     const changed = { ...doc, boards: doc.boards.map((b) => (lipped(b as Board)
       ? { ...b, dovetails: dovetailsOf(b as Board).map((d): Dovetail => ({ ...d, lip: (d.lip ?? 0.25) + 0.0625 })) } : b)) };
-    expect(actual(doc, changed, DRAWER)).toEqual(expect.any(String));
+    expect(actual(doc, doc, changed, DRAWER)).toEqual(expect.any(String));
   });
 });
 

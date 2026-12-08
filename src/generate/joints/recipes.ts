@@ -32,7 +32,7 @@ export interface JoinResult<D extends SloydDocument = FlatDocument> {
   /** How far the re-ground dropped the whole piece; 0 when it did not run or dropped nothing. */
   lowered: number;
   /** The exact Y drop the re-ground applied to EVERY part (signed: negative lifts), 0 when it did not run (fu 494): a joined
-   *  Refine's guard (`changedBoxJointed`) adds it back before comparing a kept part's position. */
+   *  Refine's guard (`changedKept`) adds it back before comparing a kept part's position. */
   drop: number;
   sizeBefore: V3;
   sizeAfter: V3;

@@ -96,8 +96,8 @@ export function repairJoints(flat: FlatDocument, stored: readonly string[]): nul
 
 /**
  * The name of the first dovetailed part of `before` that `after` (index-aligned) does not have exactly as it was, or null
- * (dovetails spec §7: Repair never changes a dovetailed part), judged as the re-join guard judges a kept part
- * (`changedBoxJointed`): its dovetails, size and position exactly, its cuts as a set (ids ignored; only the re-join's
+ * (dovetails spec §7: Repair never changes a dovetailed part), judged as the re-join guard judges a kept corner-jointed part
+ * (`changedKept`'s strict branch): its dovetails, size and position exactly, its cuts as a set (ids ignored; only the re-join's
  * ORDER of its cuts may differ).
  */
 export function changedDovetailed(before: readonly Board[], after: readonly Board[]): string | null {
