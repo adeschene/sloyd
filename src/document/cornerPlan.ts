@@ -242,6 +242,17 @@ function reach<P, F extends string>(p: Board, q: Board, k: number, kind?: JointK
   return { part: p, k, side, at: end, far: side === 1 ? q1 : q0, depth: q.thickness };
 }
 
+/** The misfit deciders' RESTORED twins of `b` at thickness `t` (fu 514 C1, fu 982 (b)): first keeping its WORLD min face (the
+ *  Properties path keeps the STORED min corner, which is the world min on an unturned, unmirrored placement: byte for byte as
+ *  before), then keeping its world MAX face (a copy mirrored or turned across the thickness axis keeps the stored min corner
+ *  there). Both deciders' acceptance tests judge each the same way, so the second never invents a corner. */
+export function restoredTwins(b: Board, t: number): [Board, Board] {
+  const k = axisDimensions(b).indexOf('thickness');
+  const atMax = [...b.position] as [number, number, number];
+  atMax[k] = b.position[k]! + b.thickness - t;
+  return [{ ...b, thickness: t }, { ...b, thickness: t, position: atMax }];
+}
+
 /** A corner end is FLUSH with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `at` (`reach`'s own, never
  *  re-derived) within `TOUCH` of `far`. The ONE predicate: the box-joint corner pairing (`boxJoints.ts` `fingerCorners`)
  *  requires it of both ends; the planner (`planCorners`, `touchingNeighbours`) uses it only to choose between the corners

@@ -16,7 +16,7 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, flushWithFar, meetsRegion, planCorners, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
+  RUN_RANK, cornerCandidate, cutRunsThrough, flushWithFar, meetsRegion, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -404,7 +404,8 @@ export interface BoxJointMisfit {
  * The retry pairing (fu 980, fu 514's C1 for box joints): `updateBoard` keeps a part's min corner, so thinning the part at the
  * MAX position of a corner pulls its far face in and its partner's end now runs past the slab; `cornerCandidate` (and so the
  * planner) finds nothing. For each distinct stored depth `t` of one part's (`keep`'s) sets, the other part's twin is RESTORED to
- * that thickness (min corner kept) and the pairing re-run. A twin corner is accepted only when (1) its readings confirm as the
+ * that thickness (`restoredTwins`: its world min face kept, then its world max face, for a mirrored or turned copy, fu 982 (b))
+ * and the pairing re-run. A twin corner is accepted only when (1) its readings confirm as the
  * same joint (`cornerReadings(…, false)`, exactly the test every other corner passes: layout, world span, opposite phase) and
  * (2) `keep`'s set at the found end was cut for EXACTLY `t` (to `EPS`): the restoration is the thickness that end was cut
  * against, so the retry never invents a corner. The twin's own depth is NOT required to fit `keep` (a corner where both parts
@@ -420,12 +421,13 @@ function restoredFingerCorner(
       const t = set.depth;
       if (tried.has(t) || Math.abs(t - grow.thickness) <= EPS) continue;
       tried.add(t);
-      const twin: Board = { ...grow, thickness: t };
-      const c = keep === a ? cornerCandidate(a, twin) : cornerCandidate(twin, b);
-      if (!c) continue;
-      const sides = cornerReadings(c, 0, 1, false);
-      const twinAt = keep === a ? 1 : 0;
-      if (sides && Math.abs(sides[1 - twinAt]!.set.depth - t) <= EPS) return { c, sides, twin: twinAt };
+      for (const twin of restoredTwins(grow, t)) {
+        const c = keep === a ? cornerCandidate(a, twin) : cornerCandidate(twin, b);
+        if (!c) continue;
+        const sides = cornerReadings(c, 0, 1, false);
+        const twinAt = keep === a ? 1 : 0;
+        if (sides && Math.abs(sides[1 - twinAt]!.set.depth - t) <= EPS) return { c, sides, twin: twinAt };
+      }
     }
   }
   return null;
