@@ -1868,6 +1868,11 @@ describe('runRefine keeps box-jointed parts (box-joints spec §7)', () => {
     // tenons joinery then skips).
     expect(client.complete).toHaveBeenCalledTimes(1);
     expect(out.joints).toMatchObject({ chosen: 0, skipped: [] });
+    // fu 970 residue (a): the kept parts' meetings are ruled out before the call too, each with its left-alone note.
+    expect(out.joints!.notes).toEqual([
+      "Drawer left → Drawer stop: left as a butt — Drawer left has box joints, so joinery leaves its size and place alone.",
+      "Drawer right → Drawer stop: left as a butt — Drawer right has box joints, so joinery leaves its size and place alone.",
+    ]);
     expect(out.joints!.notJoined).toBeUndefined();
     expect(out.joints!.kept).toBeGreaterThan(0);
   });
@@ -1931,6 +1936,11 @@ describe('runRefine keeps box-jointed parts (box-joints spec §7)', () => {
     expect(drawerDef(out.doc)).toEqual(drawerDef(doc));
     expect(client.complete).toHaveBeenCalledTimes(1);
     expect(out.joints).toMatchObject({ chosen: 0, skipped: [] });
+    // fu 970 residue (a): the kept parts' meetings are ruled out before the call too, each with its left-alone note.
+    expect(out.joints!.notes).toEqual([
+      "Drawer 1 › Drawer left → Drawer stop: left as a butt — Drawer 1 › Drawer left has box joints, so joinery leaves its size and place alone.",
+      "Drawer 1 › Drawer right → Drawer stop: left as a butt — Drawer 1 › Drawer right has box joints, so joinery leaves its size and place alone.",
+    ]);
     expect(out.joints!.notJoined).toBeUndefined();
   });
 

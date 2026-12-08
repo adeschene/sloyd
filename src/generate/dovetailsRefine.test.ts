@@ -166,6 +166,11 @@ describe('runRefine keeps dovetailed parts (dovetails spec §7)', () => {
     for (const n of DRAWER) expect(out.doc.boards.filter((b) => b.name === n), n).toEqual(doc.boards.filter((b) => b.name === n));
     expect(client.complete).toHaveBeenCalledTimes(1);
     expect(out.joints).toMatchObject({ chosen: 0, skipped: [] });
+    // fu 970 residue (a): the kept parts' meetings are ruled out before the call too, each with its left-alone note.
+    expect(out.joints!.notes).toEqual([
+      "Drawer left → Drawer stop: left as a butt — Drawer left has dovetails, so joinery leaves its size and place alone.",
+      "Drawer right → Drawer stop: left as a butt — Drawer right has dovetails, so joinery leaves its size and place alone.",
+    ]);
     expect(out.joints!.notJoined).toBeUndefined();
   });
 
