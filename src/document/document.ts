@@ -55,8 +55,8 @@ export { DEFAULT_PROFILE_EDGE, PROFILE_EDGES, PROFILE_KINDS, defaultProfile, pro
 
 export type { ProfileEdge, ProfileFields, ProfileKind } from './profiles';
 
-export { cutHoleRims, holeFaults, holeInStock, stockChecks } from './holeFaults';
-export type { HoleFault, StockChecks } from './holeFaults';
+export { cutHoleRims, holeFaults, holeInStock, holeVoid, stockChecks } from './holeFaults';
+export type { HoleFault, StockChecks, VoidCap, VoidPiece } from './holeFaults';
 export { jointRefusal } from './angledRefusal';
 export type { AngleConflict, TaperConflict } from './angledRefusal';
 export { cleanName, uniqueName } from './names';
