@@ -281,13 +281,18 @@ export const BENCH_TAIL_HEADING = "Dovetails — the tail board's face";
 export const BENCH_PIN_HEADING = "Dovetails — the pin board's end grain";
 
 /** A dovetail cut for a partner that has since changed thickness (fu 514; `dovetailMisfits`): the stored depth, the partner's
- *  name, and what it now wants (its thickness, or for a half-blind or lipped corner the depth it takes, with its lap). Copy
- *  draft, copy review owed. */
+ *  name, and what it now wants (its thickness, or for a half-blind or lipped corner the depth it takes, with its lap); past the
+ *  partner, the end runs past it and they must be brought back together first. Copy draft, copy review owed. */
 export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units: Units): string => {
   const L = (x: number) => formatLength(x, units);
-  return m.lap === null
-    ? `Cut ${L(m.stored)} deep for ${partnerName}, which is now ${L(m.wanted)} thick — select both parts and Dovetail them again.`
-    : `Cut ${L(m.stored)} deep for ${partnerName}, which now takes ${L(m.wanted)} (its lap ${L(m.lap)}) — select both parts and Dovetail them again.`;
+  const head = m.lap === null
+    ? `Cut ${L(m.stored)} deep for ${partnerName}, which is now ${L(m.wanted)} thick`
+    : `Cut ${L(m.stored)} deep for ${partnerName}, which now takes ${L(m.wanted)} (its lap ${L(m.lap)})`;
+  // `pastPartner` (fu 514, final review C1): the end runs past the thinned partner, so Dovetail cannot find the corner
+  // until the two are brought back together.
+  return m.pastPartner
+    ? `${head} — this end now runs past ${partnerName}: bring them back together, then select both parts and Dovetail them again.`
+    : `${head} — select both parts and Dovetail them again.`;
 };
 
 /** `A`, `A and B`, `A, B and C`: the cut-list warning's joiner. The same output as `nameList` in `panels/RepairNotice.tsx`

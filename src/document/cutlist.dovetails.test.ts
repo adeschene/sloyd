@@ -273,6 +273,12 @@ describe('the cut list warns of a dovetail that no longer fits (fu 514)', () => 
     expect(buildCutList(flatDocument(thinFront(dovetailed()))).dovetailMisfits).toBe(WARNING);
   });
 
+  it('Back thinned through Properties (the retry pairing, pastPartner): the warning names both sides at Back, unchanged copy', () => {
+    useStore.getState().replaceDocument(dovetailedDrawer({ joint: 'through' }));
+    useStore.getState().updateBoard('b', { thickness: 0.5 });
+    expect(buildCutList(flatDocument(useStore.getState().doc)).dovetailMisfits).toBe(WARNING.replace('(at Front)', '(at Back)'));
+  });
+
   it('rows, setup lines and benches are unchanged by a misfit', () => {
     const r = rowOf(thinFront(dovetailed()), 'Side left');
     expect(r.setup!.join('\n')).toContain('3/4" deep');

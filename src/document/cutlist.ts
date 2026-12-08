@@ -863,12 +863,6 @@ function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
   return { rows, pieces };
 }
 
-/** Every SHOP-MADE loose tenon of `doc`'s loose joints (a Domino pair, `dominoOf`, is skipped: Dominos spec §7; hidden parts and
- *  every Definition copy count, inv 43), collapsed by
- *  (material, BLANK length, width, thickness) — the blank as `keysOf` keys a key's (Ruling 7), width and thickness exact —
- *  rows numbered from `last + 1`, sorted by material label, then size descending; null
- *  when there is none. A row's `length` is the blank, rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule); a piece's length
- *  is rounded UP again to the display tick (`ceilToTick`, as `looseTenonRowLine` prints it) so Buying never reads it short. */
 /** The stale-dovetail warning of a document ('' when none): misfits grouped by partner in first-seen order, parts by first-seen
  *  order without duplicates, named from the FLAT boards (path names). Keyed on the world part, never the dovetail id. */
 function misfitWarning(doc: FlatDocument): string {
@@ -886,6 +880,12 @@ function misfitWarning(doc: FlatDocument): string {
   return dovetailMisfitWarning([...groups].map(([partner, parts]) => ({ partner, parts })));
 }
 
+/** Every SHOP-MADE loose tenon of `doc`'s loose joints (a Domino pair, `dominoOf`, is skipped: Dominos spec §7; hidden parts and
+ *  every Definition copy count, inv 43), collapsed by
+ *  (material, BLANK length, width, thickness) — the blank as `keysOf` keys a key's (Ruling 7), width and thickness exact —
+ *  rows numbered from `last + 1`, sorted by material label, then size descending; null
+ *  when there is none. A row's `length` is the blank, rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule); a piece's length
+ *  is rounded UP again to the display tick (`ceilToTick`, as `looseTenonRowLine` prints it) so Buying never reads it short. */
 function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: number): CutListLooseTenons | null {
   const catalog = catalogOf(doc);
   const byKey = new Map<string, { t: LooseTenon; pieces: Board[] }>();

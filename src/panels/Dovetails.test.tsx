@@ -368,6 +368,15 @@ describe('the misfit note in the single-part Dovetails section (fu 514)', () => 
     expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
   });
 
+  it('a Back thinned through Properties (its far face pulled in) shows the past-partner note on Side left', () => {
+    open(dovetailedDrawer({ joint: 'through' }), 'Side left');
+    act(() => { s().updateBoard('b', { thickness: 0.5 }); s().selectBoard('l'); });
+    const notes = screen.getAllByRole('status').filter((n) => /Dovetail them again/.test(n.textContent ?? ''));
+    expect(notes.map((n) => n.textContent)).toEqual([
+      'Cut 3/4" deep for Back, which is now 1/2" thick — this end now runs past Back: bring them back together, then select both parts and Dovetail them again.',
+    ]);
+  });
+
   it('the note follows the document: appears when a partner is thinned, clears when restored', () => {
     const fit = dovetailedDrawer({ joint: 'through' });
     open(fit, 'Side left');

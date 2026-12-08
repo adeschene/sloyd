@@ -262,9 +262,10 @@ const endIdentity = (e: CornerEnd): string => `${e.part.id}:${e.k}:${e.side}`;
  * holding that end is dropped (an end flush with one part's outside face is that part's corner; it only touches the other).
  * No other end and no other candidate is judged, so a selection that did not refuse before is byte for byte unchanged
  * (an end in two candidates always refused at step 3). Returns the end left in NO candidate (both ways dropped through its
- * partners' ends): the caller refuses it as two corners, never silently losing that corner.
+ * partners' ends): the caller refuses it as two corners, never silently losing that corner. Also the dovetail misfit decider's
+ * (`dovetails.ts` `dovetailMisfits`, fu 514), which drops every corner holding such an end instead of refusing.
  */
-function touchingNeighbours(corners: readonly Corner[]): Corner[] | CornerEnd {
+export function touchingNeighbours(corners: readonly Corner[]): Corner[] | CornerEnd {
   const holding = new Map<string, { at: number; e: CornerEnd }[]>();
   corners.forEach((c, at) => {
     for (const e of c.ends) holding.set(endIdentity(e), [...(holding.get(endIdentity(e)) ?? []), { at, e }]);
