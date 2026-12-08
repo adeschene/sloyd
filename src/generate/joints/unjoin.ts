@@ -135,9 +135,24 @@ const runOutEnds = (P: WorldBox, O: WorldBox, R: WorldBox, a: number): RunOutEnd
   return ends.length > 0 ? ends : null;
 };
 
+/** A stopped dado's notch `w` on E (k E's length axis): its stop axis and end, as the stopped-dado reading below decides
+ *  them; null when the strip spans E on every axis but k. */
+const stopOf = (w: WorldBox, E: WorldBox, k: number): { axis: number; end: RunOutEnd } | null => {
+  const p = [0, 1, 2].find((i) => i !== k && !sameSpan(w, E, i));
+  return p === undefined ? null : { axis: p, end: near(w.min[p], E.min[p]) ? 'min' : 'max' };
+};
+/** The overlap `O` less the notch's strip on the stop axis: the groove a stopped dado cuts. */
+const withoutStrip = (O: WorldBox, w: WorldBox, stop: { axis: number; end: RunOutEnd }): WorldBox => {
+  const p = stop.axis;
+  const min = [...O.min] as V3; const max = [...O.max] as V3;
+  if (stop.end === 'min') min[p] = w.max[p]; else max[p] = w.min[p];
+  return { min, max };
+};
+
 /** One reading. `runOut` (fu 493, `gateUnjoin`'s fallback only): a grow candidate with no strict pocket and no waste cut may
  *  take ONE groove that runs out past the overlap along the receiver's length axis to its own face, read as a `dado` with
- *  those ends recorded; the dado recipe re-cuts it so. */
+ *  those ends recorded; the dado recipe re-cuts it so. A candidate with ONE waste notch (a stopped dado, fu 986) may too: its
+ *  groove is the overlap less the notch's strip, and only the ends that are not its stop may run out. */
 function readOnce(flat: FlatDocument, exclude: ReadonlySet<string>, runOut = false): Read | { refused: string } {
   // Per board, as in applyJoints: a whole-array clone keeps aliasing, and flat twins of one
   // definition share one `cuts` array (positions are computed per placement).
@@ -217,11 +232,15 @@ function readOnce(flat: FlatDocument, exclude: ReadonlySet<string>, runOut = fal
           (side === 1 ? near(c.box.max[k], E.max[k]) && c.box.min[k] >= O.min[k] - TOUCH : near(c.box.min[k], E.min[k]) && c.box.max[k] <= O.max[k] + TOUCH) && solid(inter(c.box, slab)));
         let pockets = cuts[r].filter((c) => !c.used && inside(c.box, O));
         let ends: RunOutEnd[] | null = null;
-        if (runOut && pockets.length === 0 && waste.length === 0) {
+        if (runOut && pockets.length === 0 && waste.length <= 1) {
           const a = axisDimensions(boards[r]).indexOf('length');
-          const found = a === k ? [] : cuts[r].flatMap((c) => {
-            const e = c.used ? null : runOutEnds(c.box, O, R, a);
-            return e ? [{ c, e }] : [];
+          // A stopped dado (fu 986): its groove is the overlap less the notch's strip on the stop axis, and it never runs
+          // out at its own stop (there the groove ends at the notch, as the recipe cuts it).
+          const stop = waste.length === 1 ? stopOf(waste[0]!.box, E, k) : null;
+          const G = stop ? withoutStrip(O, waste[0]!.box, stop) : O;
+          const found = a === k || (waste.length === 1 && !stop) ? [] : cuts[r].flatMap((c) => {
+            const e = c.used ? null : runOutEnds(c.box, G, R, a);
+            return e && !(stop && stop.axis === a && e.includes(stop.end)) ? [{ c, e }] : [];
           });
           if (found.length === 1) { pockets = [found[0]!.c]; ends = found[0]!.e; }
         }
@@ -233,9 +252,10 @@ function readOnce(flat: FlatDocument, exclude: ReadonlySet<string>, runOut = fal
         } else if (waste.length === 1) {
           const w = waste[0].box;
           L = w.max[k] - w.min[k];
-          const p = [0, 1, 2].find((i) => i !== k && !sameSpan(w, E, i));
-          if (p === undefined) return { refused: `stopped-dado strip on ${boards[e].name} has no stop axis` };
-          choice = { joint: 'stopped-dado', depth: L, stopAt: { axis: p as 0 | 1 | 2, end: near(w.min[p], E.min[p]) ? 'min' : 'max' }, inset: w.max[p] - w.min[p] };
+          const st = stopOf(w, E, k);
+          if (!st) return { refused: `stopped-dado strip on ${boards[e].name} has no stop axis` };
+          const stopped: Omit<JointChoice, 'site'> = { joint: 'stopped-dado', depth: L, stopAt: { axis: st.axis as 0 | 1 | 2, end: st.end }, inset: w.max[st.axis] - w.min[st.axis] };
+          choice = ends ? { ...stopped, runOut: ends } : stopped;
         } else {
           L = Math.max(...waste.map((w) => w.box.max[k] - w.box.min[k]));
           choice = { joint: 'mortise-tenon', tenonLength: L };

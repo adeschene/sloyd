@@ -6,7 +6,7 @@ import { createBoard, createDocument, flatDocument, migrateDocument, writeBackFl
 import type { Board, FlatDocument, SloydDocument } from '../document/document';
 import { applyJoints } from './joints/recipes';
 import type { JointChoice, RunOutEnd } from './joints/recipes';
-import { findSites } from './joints/sites';
+import { findSites, rangesOf } from './joints/sites';
 import { defaultChoice } from './joints/choose';
 import { GATE_REFUSAL, cutBox, gateUnjoin, readJoints } from './joints/unjoin';
 import { pocketFor } from './joints/pocket';
@@ -218,3 +218,94 @@ describe('Refine straight after Dovetail, the document as the planner left it (f
     await refinedUnchanged(doc);
   });
 });
+
+/** fu 986: the bottom joined with a STOPPED dado (stopped at `at` on X, the smallest inset), corners butt; `runOut` as `joinedFirst`. */
+function joinedStopped(at: RunOutEnd, bottomWidth = 12, runOut?: readonly RunOutEnd[]): SloydDocument {
+  const before = migrateDocument({ ...createDocument('Drawer'), boards: parts(bottomWidth) });
+  const flat = flatDocument(before);
+  const sites = findSites(flat);
+  const choices: JointChoice[] = sites.map((s) => {
+    if (flat.boards[s.enter]!.name !== 'Bottom') return { site: s.id, joint: 'butt' };
+    const e = s.stopEnds.find((x) => x.axis === 0 && x.end === at)!;
+    const r = rangesOf(s, flat);
+    const c: JointChoice = { site: s.id, joint: 'stopped-dado', depth: r.dadoDepth[0], stopAt: e, inset: r.inset(e)[0] };
+    return runOut ? { ...c, runOut } : c;
+  });
+  const joined = applyJoints(flat, sites, choices);
+  expect(joined.skipped).toEqual([]);
+  return migrateDocument(writeBackFlat(before, flat.boards, joined.doc.boards));
+}
+const other = (e: RunOutEnd): RunOutEnd => (e === 'min' ? 'max' : 'min');
+
+describe('a STOPPED-dado bottom joined first, then the corners: Refine reads the run-out (fu 986)', () => {
+  for (const at of ['min', 'max'] as const) {
+    it(`stopped at X ${at}: the fixture reads strictly before the corners; after, the groove runs out at the other end only`, () => {
+      const j = joinedStopped(at);
+      expect(refused(j)).toBeNull();
+      const s = gateUnjoin(flatDocument(j));
+      if ('refused' in s) throw new Error(s.refused);
+      expect(s.joints.map((x) => [x.choice.joint, x.choice.runOut])).toEqual([['stopped-dado', undefined], ['stopped-dado', undefined]]);
+      const d = dovetailed(j, IDS);
+      const g = gateUnjoin(flatDocument(d));
+      if ('refused' in g) throw new Error(g.refused);
+      expect(g.joints.map((x) => [x.choice.joint, x.choice.stopAt, x.choice.runOut]))
+        .toEqual([0, 1].map(() => ['stopped-dado', { axis: 0, end: at }, [other(at)]]));
+    });
+    it(`stopped at X ${at}: through, half-blind and lipped dovetails and box joints`, async () => {
+      await refinedUnchanged(dovetailed(joinedStopped(at), IDS));
+      await refinedUnchanged(dovetailed(joinedStopped(at), IDS, { joint: 'half-blind', lap: null }));
+      await refinedUnchanged(dovetailed(joinedStopped(at), IDS, { joint: 'lipped', lap: null }));
+      await refinedUnchanged(boxJointed(joinedStopped(at)));
+    });
+  }
+  it('one corner only, at the stopped end: nothing runs out, and the kept stop end (no longer flush) is kept', async () => {
+    // Front and Left: the Front grows at its min end, where its groove is stopped; the groove's max end is unchanged. The
+    // strict reading proves, but the Refine side's site offers no stop at the Front's min end any more (the Bottom is 1/2" in
+    // from it), so before fu 986 the kept joint was re-chosen and the drawer came back unjoined (master's behaviour too).
+    const d = dovetailed(joinedStopped('min'), ['df', 'dl']);
+    const g = gateUnjoin(flatDocument(d));
+    if ('refused' in g) throw new Error(g.refused);
+    expect(g.joints.map((x) => x.choice.runOut)).toEqual([undefined, undefined]);
+    const { client } = fakeClient([plainEcho(d)]);
+    const out = await go(client, d);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(out.joints!.notJoined).toBeUndefined();
+    expect(out.joints!.kept).toBe(2);
+    for (const n of [...DRAWER, 'Bottom']) expect(sortCuts(board(flatDocument(out.doc), n)), n).toEqual(sortCuts(board(flatDocument(d), n)));
+  });
+  it('one corner only, at the open end: that end alone runs out', async () => {
+    const d = dovetailed(joinedStopped('min'), ['df', 'dr']);
+    const g = gateUnjoin(flatDocument(d));
+    if ('refused' in g) throw new Error(g.refused);
+    expect(g.joints.find((j) => j.receive === 'Drawer front')!.choice.runOut).toEqual(['max']);
+    expect(g.joints.find((j) => j.receive === 'Drawer back')!.choice.runOut).toBeUndefined();
+    const { client } = fakeClient([plainEcho(d)]);
+    const out = await go(client, d);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(out.joints!.notJoined).toBeUndefined();
+    for (const n of ['Drawer front', 'Drawer back']) expect(sortCuts(board(flatDocument(out.doc), n)), n).toEqual(sortCuts(board(flatDocument(d), n)));
+  });
+  it('the recipe never runs a groove out over its own stop', () => {
+    // A recorded run-out at the stopped end (not one the read-back writes) is ignored there: the groove stays stopped.
+    const plain = flatDocument(joinedStopped('min'));
+    const both = flatDocument(joinedStopped('min', 12, ['min', 'max']));
+    const f0 = cutBox(board(plain, 'Drawer front'), board(plain, 'Drawer front').cuts[0]!);
+    const f1 = cutBox(board(both, 'Drawer front'), board(both, 'Drawer front').cuts[0]!);
+    expect(f0.min[0]).toBe(0.75);
+    expect(f1.min[0]).toBe(0.75);
+    expect(f1.max[0]).toBe(12.5);
+  });
+  it('still refused: a stopped groove past the bottom but short of the Front\'s open end', () => {
+    const doc = dovetailed(joinedStopped('min'), IDS);
+    const flat = flatDocument(doc);
+    const f = board(flat, 'Drawer front');
+    const k = f.cuts.findIndex((c) => { const b = cutBox(f, c); return b.max[0] - b.min[0] > 6; });
+    const g = cutBox(f, f.cuts[k]!);
+    expect([g.min[0], g.max[0]]).toEqual([0.75, 13]);
+    const box = { min: [...g.min], max: [...g.max] } as typeof g;
+    box.max[0] = 12.75;
+    const boards = flat.boards.map((b) => (b.name === 'Drawer front' ? { ...b, cuts: b.cuts.map((c, i) => (i === k ? pocketFor(b, box) : c)) } : b));
+    expect(refused(migrateDocument(writeBackFlat(doc, flat.boards, boards)))).toBe(GATE_REFUSAL);
+  });
+});
+
