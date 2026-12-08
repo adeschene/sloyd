@@ -10014,6 +10014,7 @@ Since fu 749 the Add tenon form does the same (a trial grow per document change 
 width reads a negative shoulder, then Add refuses with its sentence.
 **Status:** NARROWED 2026-11-03 (fu 749): the refusal now shows before the click and Add is disabled; the negative shoulder line still
 shows beside it (cosmetic; record-only).
+**Status:** DONE 2026-12-08 on branch `followups-2026-12-08` (Claude's call under the user's "small-fix sweep"; not merged, not deployed; no schema change): `rectTenonShoulders` returns `null` when any shoulder is negative (past 1e-9), and both readers (the Add form and a stored tenon's row) leave the line out, so only the refusal or the kept fault's sentence shows. A zero shoulder still prints `0"`. `RectTenons.test.tsx`' fu 749 case (Width 4 on a 3" rail) now asserts no `Shoulders …` line; mutated (the null rule removed): red. Browser check owed (batched): type Width 4 on a 3" rail's Add tenon form.
 
 **745. `holeRefusal` in `Profiles.tsx` mixes the geometry view (before) with the stored board (after) (Task 7 review).** Pre-existing, not
 investigated; it may under- or over-report a profile-caused hole fault.
