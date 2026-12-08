@@ -395,6 +395,9 @@ const oddAtWorld = (b: Board, J: number, set: FingerSet): -1 | 1 | null =>
  *  at that corner, when it too is stale, is not past. */
 export interface BoxJointMisfit {
   part: string; dim: Dimension; end: CutFrom; partner: string; stored: number; wanted: number; pastPartner: boolean;
+  /** The set's finger width (`layout.width`), what Box joint must be given again to keep this corner's layout (fu 987: the
+   *  section's Finger width otherwise defaults from the thinnest selected part, so a thinned partner would change it). */
+  width: number;
 }
 
 /**
@@ -483,7 +486,10 @@ export function boxJointMisfits(boards: readonly Board[]): BoxJointMisfit[] {
       const { set, dim, end } = sides[n]!;
       const partner = parts[1 - n]!;
       if (Math.abs(set.depth - partner.thickness) > EPS) {
-        out.push({ part: parts[n]!.id, dim, end, partner: partner.id, stored: set.depth, wanted: partner.thickness, pastPartner: twin === 1 - n });
+        out.push({
+          part: parts[n]!.id, dim, end, partner: partner.id, stored: set.depth, wanted: partner.thickness, pastPartner: twin === 1 - n,
+          width: set.layout.width,
+        });
       }
     }
   }

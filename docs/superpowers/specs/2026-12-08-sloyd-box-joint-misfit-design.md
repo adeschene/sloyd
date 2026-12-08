@@ -101,3 +101,7 @@ B7. **Cost:** about 10 ms on 20 fitting box-jointed drawers (80 parts; `fingerCo
     retry on every drawer; perf guard 37 ms (3 × median). The panel computes it only for a part that has a finger set.
 
 Copy (B1, B5) is a draft for the usual copy review.
+
+**Copy review (fu 987, 2026-12-08, the user's picks):** B1's note names its end by its PARTNER and gives the finger width to type
+(`The box joint with Front is 1/2" deep, but Front is now 3/8" thick — select both parts and Box joint them again with 1/2"
+fingers.`), because Box joint's Finger width defaults from the thinnest selected part; B5's warning kept as drafted.

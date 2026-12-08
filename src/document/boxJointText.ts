@@ -111,21 +111,24 @@ export function fingerSetLine(set: FingerSet, units: Units): string {
     + `at the ${set.dim} ${set.end} end${over} this part has a ${finger ? 'finger' : 'notch'} at the ${edge(start)}.`;
 }
 
-/** A finger set cut for a partner that has since changed thickness (fu 980; `boxJointMisfits`): which end, the stored depth, the
- *  partner's name and its thickness now; past the partner, the end runs past it and they must be brought back together first.
- *  Shown above the part's Cuts list, so it names the end as `fingerSetLine` does. Fu 985's dovetail form (the user's picks),
- *  copy draft, copy review owed. */
+/** A finger set cut for a partner that has since changed thickness (fu 980; `boxJointMisfits`): named by its partner, its stored
+ *  depth, the partner's thickness now, and the finger width to give Box joint again (copy review fu 987, the user's picks: the
+ *  partner names the end, since the Cuts list shows the notches only as cut rows; the width, since the section's Finger width
+ *  defaults from the thinnest selected part and would change this corner's layout). Past the partner, the end runs past it and
+ *  they must be brought back together first. Fu 985's dovetail form. */
 export const boxJointMisfitNote = (m: BoxJointMisfit, partnerName: string, units: Units): string => {
   const L = (x: number) => formatLength(x, units);
-  const head = `The box joint at the ${m.dim} ${m.end} end is ${L(m.stored)} deep, but ${partnerName} is now ${L(m.wanted)} thick`;
+  const head = `The box joint with ${partnerName} is ${L(m.stored)} deep, but ${partnerName} is now ${L(m.wanted)} thick`;
+  const again = `select both parts and Box joint them again with ${L(m.width)} fingers.`;
   return m.pastPartner
-    ? `${head} and this end runs past it — move ${partnerName} to meet this end, then select both parts and Box joint them again.`
-    : `${head} — select both parts and Box joint them again.`;
+    ? `${head} and this end runs past it — move ${partnerName} to meet this end, then ${again}`
+    : `${head} — ${again}`;
 };
 
 /** The cut-list warning (fu 980; `dovetailMisfitWarning`'s form, fu 985): the stale parts first, grouped by partner; a group
  *  whose ends now run past its partner (`past`) says to move the partner first, because Box joint cannot find that corner yet.
- *  No lengths. Box joints print their depth in the setup line and the diagram's finger note (no bench drawing). Copy draft. */
+ *  No lengths. Box joints print their depth in the setup line and the diagram's finger note (no bench drawing). Kept as
+ *  drafted by the copy review (fu 987). */
 export const boxJointMisfitWarning = (groups: readonly { partner: string; parts: readonly string[]; past: boolean }[]): string =>
   `Box joints out of date: ${groups.map((g) => `${joinNames(g.parts)} (at ${g.partner}${
     g.past ? ` — move ${g.partner} to meet their ends first` : ''})`).join(', ')

@@ -12935,3 +12935,15 @@ stop-end exclusion and the kept-stop feature trial survive, by construction (the
 run-out is not reachable through joinery (a stop end is offered only where the panel is flush). Not merged.
 **Status:** browser check RUN 2026-12-08, 6/6 PASS (`docs/browser-verification-stopped-runout.md`; 3 paid Refine runs: dovetailed, one corner at the stop, box joints, each `2 joints kept`, `No changes.`). Not merged.
 **Status:** DEPLOYED 2026-12-08: merge `f8e9b82e`, `index-Boaoz817.js` (the user's "merge and deploy"); no schema change, rollback to `686789ea` free; nothing owed.
+
+## From the box joint misfit round (fu 980) — 2026-12-08
+
+**987. Copy review: the box-joint misfit note and cut-list warning (fu 980).** The drafts (the note, its `pastPartner` tail, the
+sheet warning; spec B1, B5) for the user's eye. Found in the review: the note's "select both parts and Box joint them again" led to
+the WRONG finger width, because the section's Finger width defaults from the thinnest selected part (a Front thinned to 3/8" gives
+3/8" fingers at that corner, the others 1/2"). **Status:** BUILT 2026-12-08 on branch `copy-review-987`, the user's picks: the note
+names its end by its PARTNER (the Cuts list shows the notches only as cut rows, so `the length max end` could not be seen there) and
+gives the width (`The box joint with Front is 1/2" deep, but Front is now 3/8" thick — select both parts and Box joint them again
+with 1/2" fingers.`; the past form `… and this end runs past it — move Back to meet this end, then select both parts and Box joint
+them again with 1/2" fingers.`); `BoxJointMisfit.width` (the set's `layout.width`; an oracle test re-plans with it and gets the
+corner's layout back; mutation: the partner's thickness there turns 12 tests red). The cut-list warning KEPT as drafted. Not merged.
