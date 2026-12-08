@@ -37,9 +37,15 @@ export function claimThenDecide(flat: FlatDocument): { unclaimed: FlatDocument; 
 export const restoreFingerSets = (boards: readonly Board[], claimed: ReadonlyMap<number, Cut[]>): Board[] =>
   boards.map((b, i) => (claimed.has(i) ? { ...b, cuts: [...b.cuts, ...claimed.get(i)!] } : b));
 
-const setsKey = (b: Board) => JSON.stringify(fingerSets(b));
-/** A part's stored dovetails, exactly (dovetails spec §7): `[]` for none. */
-const dovetailsKey = (b: Board) => JSON.stringify(dovetailsOf(b));
+/** JSON with every object's keys SORTED (fu 493 browser check): the same stored values written by a planner and by the loader
+ *  can differ in field ORDER (a dovetail's `role`), and plain `JSON.stringify` then called an untouched kept part changed.
+ *  List order still counts (arrays are kept in order); `undefined` fields are dropped as `JSON.stringify` drops them. */
+const stableJson = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Record<string, unknown>)[k]])) : x));
+
+const setsKey = (b: Board) => stableJson(fingerSets(b));
+/** A part's stored dovetails, exactly (dovetails spec §7): `[]` for none. Field order ignored (`stableJson`). */
+const dovetailsKey = (b: Board) => stableJson(dovetailsOf(b));
 
 /** The name of the first claimed part whose recognised finger sets are not what they were (`before`, index-aligned),
  *  or null: the read-back resized a part along its fingers, and putting the claimed cuts back cannot keep them. */
@@ -49,8 +55,9 @@ export function firstBrokenSet(before: readonly Board[], after: readonly Board[]
 }
 
 /** A part's stored joint features and holes, exactly (fu 970 D6): what the re-join must never change on a kept part. Stored
- *  ORDER is compared on purpose: a kept part comes back exactly, so a reordered list is a change. */
-const featuresKey = (b: Board) => JSON.stringify([b.mortises, b.rectTenons, b.miterSlots, b.miterKeys, b.biscuitSlots, dovetailsOf(b), b.holes]);
+ *  ORDER is compared on purpose: a kept part comes back exactly, so a reordered list is a change (field order within an
+ *  entry is not: `stableJson`). */
+const featuresKey = (b: Board) => stableJson([b.mortises, b.rectTenons, b.miterSlots, b.miterKeys, b.biscuitSlots, dovetailsOf(b), b.holes]);
 
 /** Every cut of `need` is one of `have`'s, as a multiset (each matched to a distinct cut by `sameCut`, ids ignored; the free
  *  list `sameCutSet` uses). Extra cuts in `have` are allowed. */

@@ -200,3 +200,21 @@ describe('a recorded run-out is judged against features (fu 493 final review)', 
     expect(g.max[0]).toBeLessThanOrEqual(12 + 1e-9);
   });
 });
+
+describe('Refine straight after Dovetail, the document as the planner left it (fu 493 browser check)', () => {
+  // The browser check's first Refine came back unjoined: the planner writes a dovetail's fields in another ORDER than the
+  // loader does, and the kept-part guard compared dovetails as JSON strings. The fixtures above migrate after cornering,
+  // which hid it; this one does not.
+  it('not migrated after the corners: the joints are kept', async () => {
+    const j = joinedFirst();
+    const plan = dovetailPlan(j, IDS, { slope: 8, count: null, swap: false, joint: 'keep' });
+    if (typeof plan === 'string') throw new Error(plan);
+    const doc = applyDovetails(j, plan);
+    const f = board(flatDocument(doc), 'Drawer front');
+    const g = board(flatDocument(migrateDocument(JSON.parse(JSON.stringify(doc)))), 'Drawer front');
+    // The precondition this test exists for: same dovetails, different field order.
+    expect(dovetailsOf(f)).toEqual(dovetailsOf(g));
+    expect(JSON.stringify(dovetailsOf(f))).not.toBe(JSON.stringify(dovetailsOf(g)));
+    await refinedUnchanged(doc);
+  });
+});
