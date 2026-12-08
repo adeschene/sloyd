@@ -12899,6 +12899,9 @@ pairing feature, a broken contact of any copy); a success line names the move. M
 four corners (two before); 25 behaviour tests and 2 perf guards (`replanPastThinned.test.ts`), 11 mutations (M1, the outward-only
 guard, is defensive and survives; M11's partner exclusion was dropped as a no-op). Residue: fu 988, 989. The browser check is
 owed.
+**Status:** (a) review fix 2026-12-08 (same branch): flush neighbouring drawers (side by side, back to back) refused as a closure
+in all 8 measured layouts; a restored move now counts only when the end's part ENGAGES the thinned part (spec Amended A1). 39 planner
+tests, 2 store tests (one undo entry; a refusal pushes none). Not merged.
 
 **983. A residual false misfit note across flush half-blind or lipped neighbours (fu 514 re-review).** Two half-blind drawers set
 flush side by side with different Back thicknesses: a side's lapped tails end lies in its own Back's corner and in the neighbour's;

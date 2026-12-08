@@ -96,3 +96,21 @@ new behaviour is theirs to decide.
    large project stays inside a perf guard.
 11. Rules at ship time: invs 61 and 62 gain "a part is MOVED by a corner planner only through `kind.restored`, never by proximity",
     full in `docs/invariants.md`, condensed in CLAUDE.md.
+
+## Amended (build), 2026-12-08
+
+- **A1. ENGAGEMENT (review, measured).** A drawer set flush beside or behind the thinned one puts an end on the part's OLD outside
+  face, and the restored retry pairs it: every flush-neighbour layout (both kinds, Back or Side right, side by side or back to back,
+  8 cases) refused as a closure naming the neighbour. A "held flush elsewhere" rule (fu 891's) dropped real partners too (both ends
+  are flush twice there). The rule built: a restored move counts only when the end's part ENGAGES the thinned part, its slab
+  overlapping the thinned part's run by more than `TOUCH` (`engages`, inside `moveFor`, the ONE test the pair loop and the closure
+  share). Pinned by 8 tests; the closure's normal-corner clause keeps `engages` as a conservative guard no fixture reaches.
+- **A2. D4.4 partners.** Judged against every other part, its own corner partners included (they overlap it before and after;
+  excluding them changed no outcome, mutation M11).
+- **A3. The gate.** `jointedDims` is asked once per board (it recognises; per pair it cost 110 ms on an 80-part select-all). Test 10
+  became two perf guards (fitting ≤ 90 ms, every Back thinned ≤ 150 ms) rather than a call spy.
+- **A4. Tests 8–9 as built.** A mirrored copy (Side right thinned across the mirror axis) and a half-blind Back thinned past its lap
+  (moved, lap restored; within the lap nothing moves). One undo entry and the refusal's no-entry are store tests.
+- **A5. Callers.** Only the Box joint and Dovetail panels and their store actions call the planners; Refine, Repair and joinery
+  never do, so no automatic path moves a part.
+
