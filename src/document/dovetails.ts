@@ -31,6 +31,7 @@ import {
   dovetailLipsOnTaller, dovetailStoredLipsUneven, dovetailTailsTaller, dovetailTailsTallerLipped,
   dovetailTopNotUp, dovetailTwoCorners, lipWhere, dovetailStaggered, dovetailPlainLine, type DovetailFeature,
 } from './dovetailText';
+import { MOVE_OUT_COPY } from './cornerText';
 
 /**
  * Through dovetails (dovetails spec §3.2, §3.5): the ONE home of the layout, of the faults (`dovetailFaults`, the ONE
@@ -623,7 +624,7 @@ const DOVETAIL_COPY: CornerCopy<DovetailFeature> = {
   twoCorners: dovetailTwoCorners, threeWay: dovetailThreeWay, plainStock: dovetailPlainStock, cutInTheWay: dovetailCutInTheWay,
   holeInTheWay: dovetailHoleInTheWay, featureInTheWay: dovetailFeatureInTheWay, linkedMate: dovetailLinkedMate, linkedDisagree: dovetailLinkedDisagree,
   linkSplit: dovetailLinkSplit, ignored: dovetailIgnored, length: dovetailLengthLine, height: dovetailHeightLine, lipsDisagree: dovetailLipsDisagree,
-  staggered: dovetailStaggered, plain: dovetailPlainLine,
+  staggered: dovetailStaggered, plain: dovetailPlainLine, moveOut: MOVE_OUT_COPY,
 };
 
 /** What the corner's ORIGINAL parts (`CornerEnd.part`; the planner's working clones lose their old dovetails to `removeAt`)
@@ -940,6 +941,11 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
       if (typeof style === 'string' || side === style.tails || style.lap === null) return null;
       return { lap: style.lap, outside: pinsOutside(c, style.tails) };
     },
+    /** Re-plan past a thinned part (fu 982 (a) D1): the misfit decider's own retry, `restoredCorner`, never proximity. Its
+     *  candidate tests read this kind's stored lips, as `dovetailMisfits`' own kind does. */
+    restored(a, b) {
+      return restoredCorner(a, b, this);
+    },
   };
 }
 
@@ -1116,7 +1122,7 @@ export function dovetailPlan(doc: SloydDocument, ids: readonly string[], opts: D
       corners.map((c) => [nameOf(c.a), nameOf(c.b)] as const), doc.units,
     ),
     dovetailTailsOn([...new Set(corners.map((c) => c.tails))].map(nameOf)),
-    ...planned.plain, ...planned.lengths, ...planned.ignored,
+    ...planned.moved, ...planned.plain, ...planned.lengths, ...planned.ignored,
   ];
   return { parts: planned.parts, corners, notes };
 }

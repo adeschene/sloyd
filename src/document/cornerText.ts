@@ -84,3 +84,24 @@ export function cornerPlainLine(hi: string, lo: string, below: number, above: nu
  *  import it; a panel-side test pins the two together). */
 export const joinNames = (names: readonly string[]): string =>
   names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/**
+ * Re-plan past a thinned part (fu 982 (a), spec 2026-12-08-sloyd-replan-past-thinned-design.md): the corner planners' words when a
+ * part thinned on the MAX side of its corners is moved out onto its partners' ends (D2), and the four refusals (D4), each naming
+ * the part. Shared by box joints and dovetails (`CornerCopy.moveOut`).
+ */
+export const MOVE_OUT_COPY = {
+  /** D5: the success line, after the kind's jointed line(s). */
+  moved: (part: string, delta: number, partners: readonly string[], units: Units) =>
+    `Moved ${part} ${formatLength(delta, units)} out to meet the ends of ${joinNames(partners)}.`,
+  /** D4.1: its corners restore different thicknesses of it (a corner re-cut alone between two thinnings). */
+  disagree: (part: string) => `The ends at ${part}'s corners were cut for different thicknesses of ${part}: move ${part} to meet them first.`,
+  /** D4.2: an unselected part's end runs past it too (or meets it at a corner): moving it would leave that corner wrong. */
+  closure: (part: string, other: string) => `${other}'s end runs past ${part} too: select ${other} as well, so ${part} can move out to meet every end.`,
+  /** D4.3: it carries a joint feature that may pair with another part. */
+  feature: (part: string, delta: number, word: string, units: Units) =>
+    `${part} would move ${formatLength(delta, units)} out to meet the ends, but it has ${word}: move it yourself first.`,
+  /** D4.4: the move would break a contact (`into`: make an overlap; else lose a touch or an engagement). */
+  contact: (part: string, delta: number, other: string, into: boolean, units: Units) =>
+    `${part} would move ${formatLength(delta, units)} out to meet the ends, which would ${into ? 'push it into' : 'pull it away from'} ${other}: move it yourself first.`,
+};

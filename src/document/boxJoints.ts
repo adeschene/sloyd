@@ -24,6 +24,7 @@ import {
   boxLengthLine, boxLinkedDisagree, boxLinkedMate, boxLinkSplit, boxMirrored, boxOddCount, boxOddCountAny, boxPlainLine,
   boxPlainStock, boxStaggered, boxSwapKept, boxThreeWay, boxTooShort, boxTwoCorners, type BoxFeature,
 } from './boxJointText';
+import { MOVE_OUT_COPY } from './cornerText';
 import { EPS } from './tolerance';
 
 /**
@@ -588,7 +589,7 @@ const BOX_COPY: CornerCopy<BoxFeature> = {
   noCorner: BOX_NO_CORNER, mirrored: boxMirrored, containers: boxContainers, heights: boxHeights, twoCorners: boxTwoCorners,
   threeWay: boxThreeWay, plainStock: boxPlainStock, cutInTheWay: boxCutInTheWay, holeInTheWay: boxHoleInTheWay, featureInTheWay: boxFeatureInTheWay,
   linkedMate: boxLinkedMate, linkedDisagree: boxLinkedDisagree, linkSplit: boxLinkSplit, ignored: boxIgnored,
-  length: boxLengthLine, staggered: boxStaggered, plain: boxPlainLine,
+  length: boxLengthLine, staggered: boxStaggered, plain: boxPlainLine, moveOut: MOVE_OUT_COPY,
 };
 
 /** Box joints as a corner joint kind (`JointKind`), for the typed width and Swap fingers. */
@@ -666,7 +667,21 @@ function boxKind(opts: BoxJointOptions): JointKind<FingerCornerPlan, BoxFeature>
     },
     /** Uneven corners (uneven corners spec §4.1, §4.2): the joint over the shared span, Hi notched at both its edges. */
     unevenCorners: true,
+    /** Re-plan past a thinned part (fu 982 (a) D1): the misfit decider's own retry, `restoredFingerCorner`, never proximity. */
+    restored: (a, b) => restoredFingerCorner(a, b, cachedFingerSets)?.c ?? null,
   };
+}
+
+/** `fingerSets` per world board object, for the planner's restored retry (fu 982 (a)): the misfit decider's lesson (fu 980,
+ *  170 ms on 80 parts without its per-board cache). A world board is never mutated after `worldParts` builds it. */
+const fingerSetsCache = new WeakMap<Board, readonly FingerSet[]>();
+function cachedFingerSets(b: Board): readonly FingerSet[] {
+  let sets = fingerSetsCache.get(b);
+  if (sets === undefined) {
+    sets = fingerSets(b);
+    fingerSetsCache.set(b, sets);
+  }
+  return sets;
 }
 
 /**
@@ -703,7 +718,7 @@ export function boxJointPlan(doc: SloydDocument, ids: readonly string[], opts: B
   });
   const notes = [
     ...boxJointedLines(corners.map((c) => c.layout), corners.map((c) => [nameOf(c.a), nameOf(c.b)] as const), doc.units),
-    ...kept, ...planned.plain, ...planned.lengths, ...planned.ignored,
+    ...planned.moved, ...kept, ...planned.plain, ...planned.lengths, ...planned.ignored,
   ];
   return { parts: planned.parts, corners, notes };
 }
