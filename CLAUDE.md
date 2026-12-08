@@ -426,7 +426,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     a later one is KEPT and noted; a faulted dovetail builds NOTHING.** **Every reader is correct or refuses** (`notClear` the
     ONE clear predicate). Joinery leaves its size and place alone, Refine keeps it (and its assembly) whole, Repair never
     changes it. **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the pin part
-    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **`dovetailMisfits` is THE misfit decider** (stored depth vs what a re-plan writes, the planner's pairing with the kind; one restored-thickness retry, fu 514); its readers are NOTES only (the Dovetails section, the cut list's one warning), never a check kind; rows keep the stored depth.
+    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **`dovetailMisfits` is THE misfit decider (fu 514); its readers are notes only, never a check kind.**
 
 63. **`weight.ts` is the ONE place weight is computed**: the wood the MODEL keeps times the catalog's density, holes
     ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's total is exactly the sum

@@ -99,3 +99,28 @@ a lipped corner (it ignores stored lips), so the pairing must be the planner's o
    already does. A button would need its own planner entry (fu-sized).
 6. **Moved or orphaned dovetails are out of scope** (recorded as a follow-up).
 7. The copy above is a draft for the usual copy review.
+
+## Amended (build), 2026-12-08: Claude's calls, for the user's approval
+
+- **MB1. `wanted` is re-derived from the planner's inset, not read from an `EndOp`.** The pins end gets its partner's thickness. The
+  tails end gets that less the stored PINS lap, which is the `L` `planCorners` subtracts (cornerPlan.ts:643) on a keep re-plan. An
+  oracle test pins `wanted` to what `dovetailPlan` writes in all three styles, so a drift goes red. *Cost if wrong:* a future change
+  to `inset` drifts until that test fails.
+- **MB2. A restored-thickness retry (`pastPartner`). This departs from Design 1's "the planner's own pairing".** The final review
+  found that thinning a MAX-position part was never reported. Properties keeps the min corner, so thinning the Back pulls its far
+  face in, the sides' ends now run past it, and `cornerCandidate` finds no corner. In a drawer that is the Back and Side right in
+  every style. When the ordinary pairing finds nothing, one retry pairs a twin of one part restored, min corner kept, to the
+  thickness the other's stored dovetail was cut for. It is accepted only when both ends carry a stored tails/pins pair and the
+  restored thickness reproduces the stored depth exactly. `wanted` always comes from the REAL partner. The note's tail becomes
+  `— this end now runs past <partner>: bring them back together, then select both parts and Dovetail them again.` A re-plan
+  cannot find that corner either; that is the planner's own blind spot, fu 982, not fixed here. *Cost if wrong:* a note on a case
+  the user would rather have fixed in the planner. The re-review probed for false positives: none at any non-overlapping
+  placement, and 60 fitting drawers × 1,920 resizes agree with the first form.
+- **MB3. Flush neighbours are filtered.** The decider applies the planner's `touchingNeighbours` (now exported) to both pairing
+  paths. Without it, two drawers set flush named each other's parts falsely. A `CornerEnd` answer drops every corner holding that
+  end.
+- **MB4. Known exceptions to G1, recorded:** a max-side part thinned inside a MIRRORED instance gets no note (a false negative,
+  never a wrong note; fu 982). Flush half-blind or lipped neighbours with different Back thicknesses can still draw a false note
+  (fu 983).
+- **MB5. The cut-list warning always says "Dovetail those corners again"**, which is the wrong first step in the `pastPartner`
+  case. Left to the copy review (fu 985).

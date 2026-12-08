@@ -12868,4 +12868,6 @@ on a multi-drawer document where the retry runs. **Status:** record-only (small)
 
 **985. Copy review: the dovetail misfit note and cut-list warning (fu 514).** The three drafts (the note, its `pastPartner` tail, the
 sheet warning) and the warning's look (`.sheet-warning`, `--ink-dim` plus weight: the final review thought it reads like the units
-note) for the user's eye. **Status:** open (copy review; before or with the merge).
+note) for the user's eye. Also: the sheet warning always ends `Dovetail those corners again before cutting.`, the wrong first
+step when a misfit is `pastPartner` (the re-plan finds no corner until the parts are brought together, fu 982); the panel note
+already says so. **Status:** open (copy review; before or with the merge).

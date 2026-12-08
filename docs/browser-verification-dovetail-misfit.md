@@ -10,4 +10,5 @@ Test projects are left in place on the dev profile (never clear it). No paid run
 | 3 | Cut list: the warning above the groups names `Side left and Side right (at Front)`; the sides' row still prints `3/4" deep`; print preview shows the warning. (Its look is for the user's eye, fu 985.) | |
 | 4 | Select all four, Dovetail again: the note and the warning clear. | |
 | 5 | Back thickness → 1/2" (a MAX-position part): Side left's Back-end row shows the `this end now runs past Back: bring them back together, …` note; the warning names the sides at Back. | |
+| 5b | Bring the Back and the sides back together (Back moved out to the sides' ends, or the sides shortened), select all four, Dovetail again: the note and the warning clear (the retry path's `wanted` has no planner oracle; this is its check). | |
 | 6 | Half-blind drawer (Joint: Half-blind), Front → 5/8": the note reads `… which now takes 3/8" (its lap 1/4") …`. | |
