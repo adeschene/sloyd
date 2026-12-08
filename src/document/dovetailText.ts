@@ -285,13 +285,16 @@ export const BENCH_PIN_HEADING = "Dovetails — the pin board's end grain";
  *  partner, the end runs past it and they must be brought back together first. Copy draft, copy review owed. */
 export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units: Units): string => {
   const L = (x: number) => formatLength(x, units);
-  const head = m.lap === null
-    ? `Cut ${L(m.stored)} deep for ${partnerName}, which is now ${L(m.wanted)} thick`
-    : `Cut ${L(m.stored)} deep for ${partnerName}, which now takes ${L(m.wanted)} (its lap ${L(m.lap)})`;
+  // Copy review fu 985 (the user's picks): the dovetail's own depth first, as its line above says it; a lap form shows the
+  // partner's thickness so the wanted depth can be checked by hand.
+  const fit = m.lap === null
+    ? `${partnerName} is now ${L(m.wanted)} thick`
+    : `${partnerName} now takes ${L(m.wanted)} (${L(m.wanted + m.lap)} less its ${L(m.lap)} lap)`;
+  const head = `This dovetail is ${L(m.stored)} deep, but ${fit}`;
   // `pastPartner` (fu 514, final review C1): the end runs past the thinned partner, so Dovetail cannot find the corner
-  // until the two are brought back together.
+  // until the partner is moved back to meet it.
   return m.pastPartner
-    ? `${head} — this end now runs past ${partnerName}: bring them back together, then select both parts and Dovetail them again.`
+    ? `${head} and this end runs past it — move ${partnerName} to meet this end, then select both parts and Dovetail them again.`
     : `${head} — select both parts and Dovetail them again.`;
 };
 
@@ -300,8 +303,9 @@ export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units
 const joinNames = (names: readonly string[]): string =>
   names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
-/** The cut-list warning (fu 514; copy draft, copy review owed): one sentence naming each stale dovetail's part, grouped by
- *  its partner. No lengths in it. */
-export const dovetailMisfitWarning = (groups: readonly { partner: string; parts: readonly string[] }[]): string =>
-  `These dovetails no longer fit their partner, so their lines and bench drawings below show the old depth: ${
-    groups.map((g) => `${joinNames(g.parts)} (at ${g.partner})`).join(', ')}. Dovetail those corners again before cutting.`;
+/** The cut-list warning (fu 514; copy review fu 985): the stale parts first, grouped by partner; a group whose ends now run
+ *  past its partner (`past`) says to move the partner first, because Dovetail cannot find that corner yet. No lengths. */
+export const dovetailMisfitWarning = (groups: readonly { partner: string; parts: readonly string[]; past: boolean }[]): string =>
+  `Dovetails out of date: ${groups.map((g) => `${joinNames(g.parts)} (at ${g.partner}${
+    g.past ? ` — move ${g.partner} to meet their ends first` : ''})`).join(', ')
+  }. Their lines and bench drawings below show the old depth — dovetail those corners again before cutting.`;

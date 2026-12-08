@@ -1058,11 +1058,16 @@ select.input { cursor: pointer; }
   color: var(--ink-dim);
 }
 
+/* fu 985 (the user's pick): the same amber box as `.field-note`, so a stale dovetail reads as a warning, not a units note. */
 .sheet-warning {
   margin: 0 0 0.5rem;
+  padding: 4px 6px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius);
+  color: var(--warn-ink);
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--ink-dim);
 }
 
 .cutlist-sheet {
@@ -1688,6 +1693,7 @@ select.input { cursor: pointer; }
   .cutlist-layout-key,
   .sheet-units-note,
   .sheet-warning { color: #000; }
+  .sheet-warning { background: none; border-color: #000; }
   /* fu 357: a metric sheet prints on the named page below, so the note repeats in EVERY page's margin, not only under
      the title on page 1 (spec R8: a long cut list or a multi-section Plans sheet). */
   .sheet-metric { page: metric-sheet; }
