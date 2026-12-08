@@ -15,7 +15,7 @@ import { Holes } from './Holes';
 import { RoundTenons } from './RoundTenons';
 import { RectTenons } from './RectTenons';
 import { Lean } from './Lean';
-import { BoxJointOverlapNotes, BoxJointsSection } from './BoxJoints';
+import { BoxJointMisfitNotes, BoxJointOverlapNotes, BoxJointsSection } from './BoxJoints';
 import { DovetailsPart, DovetailsSection } from './Dovetails';
 import { MiterSlotsPart, SplineMiters } from './SplineMiters';
 import { KeyMiters, MiterKeysPart } from './KeyMiters';
@@ -849,6 +849,7 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
           is derived from the geometry rather than chosen by the user. */}
       <h3>Cuts{board.cuts.length > 0 && <span className="h3-count"> · {board.cuts.length}</span>}</h3>
       <BoxJointOverlapNotes board={board} />
+      <BoxJointMisfitNotes board={board} />
       {board.cuts.map((cut) => (
         <CutRow key={cut.id} board={board} cut={cut} units={units} solids={solids} />
       ))}

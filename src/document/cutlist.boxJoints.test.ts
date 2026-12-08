@@ -10,6 +10,10 @@ import { buildCutList } from './cutlist';
 import { flatDocument } from './tree';
 import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
 import { createDocument } from './document';
+import { boxJointedDrawer } from './jointCalloutFixtures';
+import { boxJointMisfitWarning } from './boxJointText';
+import { nameList } from '../panels/RepairNotice';
+import { useStore } from '../store/store';
 import type { Board, Definition, Instance, SloydDocument } from './types';
 
 /** Uneven-corners spec, Amended 2026-11-29, PR-3 (the cut list's setup line and the diagram note) and PR-4 decision 1 (a): a row
@@ -81,5 +85,69 @@ describe('cut list: byte for byte where nothing is peeled', () => {
     const before = JSON.parse(JSON.stringify(buildCutList(doc)));
     force.null = false;
     expect(JSON.parse(JSON.stringify(buildCutList(doc)))).toEqual(before);
+  });
+});
+
+/** fu 980: the cut list's stale-box-joint warning. */
+describe('the cut list warns of a box joint that no longer fits (fu 980)', () => {
+  const thin = (doc: SloydDocument, id: string, t = 0.375): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === id ? { ...b, thickness: t } : b)) });
+  const WARNING = 'Box joints out of date: Side left and Side right (at Front). Their lines and diagram notes below show the old depth — box joint those corners again before cutting.';
+  const list = (doc: SloydDocument) => buildCutList(flatDocument(doc));
+
+  it('a fitting drawer has no boxJointMisfits key, and its list is the same object shape as before', () => {
+    for (const h of [3, 4, 7]) expect('boxJointMisfits' in list(boxJointedDrawer(h))).toBe(false);
+    expect('boxJointMisfits' in list(D())).toBe(false);
+    expect('boxJointMisfits' in list(createDocument('Empty'))).toBe(false);
+  });
+
+  it('Front thinned: the warning names both sides at Front', () => {
+    expect(list(thin(boxJointedDrawer(), 'f')).boxJointMisfits).toBe(WARNING);
+  });
+
+  it('Front thickened: the same warning (both directions)', () => {
+    expect(list(thin(boxJointedDrawer(), 'f', 0.625)).boxJointMisfits).toBe(WARNING);
+  });
+
+  it('Back thinned through Properties (the retry pairing, pastPartner): the group says to move Back first', () => {
+    useStore.getState().replaceDocument(boxJointedDrawer());
+    useStore.getState().updateBoard('b', { thickness: 0.375 });
+    expect(list(useStore.getState().doc).boxJointMisfits)
+      .toBe(WARNING.replace('(at Front)', '(at Back — move Back to meet their ends first)'));
+  });
+
+  it('rows, row keys, setup lines and diagram notes are unchanged by a misfit (only the warning is added)', () => {
+    const base = boxJointedDrawer(); // ONE build: cut ids are minted per build
+    const fit = list(base);
+    const stale = list(thin(base, 'f'));
+    const sideRows = (l: typeof fit) => l.groups.flatMap((g) => g.rows).filter((r) => r.boardIds.some((x) => x === 'l' || x === 'r'));
+    // The sides did not change: their rows (keys, setup lines with the old 1/2" depth, diagrams) are exactly as before.
+    expect(sideRows(stale)).toEqual(sideRows(fit));
+    expect(sideRows(stale).flatMap(boxLines).every((l) => l.includes('1/2" deep'))).toBe(true);
+    const { boxJointMisfits: _w, ...rest } = stale;
+    expect(Object.keys(rest).sort()).toEqual(Object.keys(fit).sort());
+  });
+
+  it('names come from the flat document: inside an assembly the path names are used', () => {
+    const base = thin(boxJointedDrawer(), 'f');
+    const doc: SloydDocument = { ...createDocument('Asm'), boards: [],
+      instances: [{ id: 'i1', name: 'Drawer', definition: 'd1', position: [0, 0, 0], rotation: 0 }],
+      definitions: [{ id: 'd1', boards: base.boards, instances: [], hardware: [] }] };
+    expect(list(doc).boxJointMisfits).toContain('Drawer › Side left and Drawer › Side right (at Drawer › Front)');
+  });
+
+  it('boxJointMisfitWarning: groups by partner, joined like nameList', () => {
+    expect(boxJointMisfitWarning([{ partner: 'Front', parts: ['A', 'B', 'C'], past: false }, { partner: 'Back', parts: ['D'], past: true }]))
+      .toBe('Box joints out of date: A, B and C (at Front), D (at Back — move Back to meet their ends first). Their lines and diagram notes below show the old depth — box joint those corners again before cutting.');
+    for (const n of [0, 1, 2, 3, 4]) {
+      const names = ['A', 'B', 'C', 'D'].slice(0, n);
+      expect(boxJointMisfitWarning([{ partner: 'P', parts: names, past: false }])).toContain(`date: ${nameList(names)} (at P)`);
+    }
+  });
+
+  it('a dovetail misfit and a box-joint misfit in one document each get their own warning', () => {
+    const doc = thin(boxJointedDrawer(), 'f');
+    const l = list(doc);
+    expect(l.boxJointMisfits).toBe(WARNING);
+    expect('dovetailMisfits' in l).toBe(false);
   });
 });

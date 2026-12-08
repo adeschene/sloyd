@@ -1,6 +1,7 @@
 # Sloyd — a box joint that no longer fits its partner says so (fu 980)
 
-**Status:** short design, 2026-12-08, awaiting the user's approval. fu 980 is ask-first and feature-sized; the user answered
+**Status:** short design, 2026-12-08, APPROVED by the user 2026-12-08 ("Approved, go ahead with fu 980"); built on branch
+`fu-980-box-joint-misfit` (see *Amended (build)* at the end). fu 980 is ask-first and feature-sized; the user answered
 "use your best judgement" to the follow-up menu. Every choice below is **Claude's call**, numbered at the end for checking. No
 schema change. The shape is fu 514's (dovetail misfits), deployed today, applied to box joints.
 
@@ -70,3 +71,33 @@ two that are reported never say the sheet is wrong.
 4. One cut-list block, no per-row mark.
 5. Plans corner tags left as they are (a dropped tag, not a wrong number).
 6. The copy is a draft for the usual copy review.
+
+## Amended (build), 2026-12-08: Claude's calls, for checking
+
+B1. **The note sits above the part's Cuts list, not "under each set in the Box joints section".** That section exists only for a
+    multi-selection; for one part a finger set IS cuts (each notch its own row), so there is no per-set row to sit under. The note
+    is `BoxJointMisfitNotes`, rendered right after `BoxJointOverlapNotes` (the same place the kept-overlap notes already use), and
+    it names its end: `The box joint at the length max end is 1/2" deep, but Front is now 3/8" thick — select both parts and Box
+    joint them again.` (fu 985's dovetail form, the user's picks there.)
+B2. **"A corner" means the same joint, with the depth set aside.** Box joints have no tails/pins roles, so "both ends carry a set"
+    would pair any two fingered parts that touch. The decider requires the pairing's own reading choice and `confirms`
+    (`cornerReadings(…, false)`: the same layout, world span and opposite phase), with only the two depth clauses dropped;
+    `fingerCorners` keeps them, byte for byte. Mutation: dropping the phase clause turns a test red.
+B3. **The retry accepts on that same depth-blind test, plus design item 1's check** (the kept part's set at the found end was cut
+    for exactly the restored thickness). A full-depth acceptance was tried first and missed a corner where BOTH parts were resized
+    (Back thinned and Side left thickened: both sets stale, neither reported); the test for it is red under that mutation. The
+    cut-for check is pinned by a moved-and-thinned Back (a moved partner, the non-goal, stays silent rather than being found
+    through another end's depth).
+B4. **`pastPartner` is per side**: only the set whose partner was restored. Its partner's own set at that corner, when also
+    stale, is not past (the note would otherwise tell the user to move the wrong part).
+B5. **The cut-list warning follows fu 985's dovetail form, and says "diagram notes", not "bench drawings"**: box joints print
+    their depth in the setup line and the diagram's finger note and have no bench drawing. `Box joints out of date: Side left and
+    Side right (at Front). Their lines and diagram notes below show the old depth — box joint those corners again before
+    cutting.`; a past group: `(at Back — move Back to meet their ends first)`. The dovetail and box-joint warnings share ONE
+    grouping (`misfitGroups`) and ONE joiner (`joinNames`, moved unchanged to `cornerText.ts`).
+B6. **The overlap test pins today's TWO overlaps** (one per side) when the Front is thickened, not "exactly one": fu 980's entry
+    quoted the first as its example.
+B7. **Cost:** about 10 ms on 20 fitting box-jointed drawers (80 parts; `fingerCorners` on them about 5.5 ms), 12 ms with the
+    retry on every drawer; perf guard 37 ms (3 × median). The panel computes it only for a part that has a finger set.
+
+Copy (B1, B5) is a draft for the usual copy review.

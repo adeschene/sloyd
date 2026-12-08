@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { NO_NOTES, useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { worldParts } from '../document/document';
+import { displayNames } from '../document/tree';
 import type { Board } from '../document/document';
 import { boxOverlapNotes } from '../document/jointOverlap';
-import { defaultFingerWidth, boxJointPlan } from '../document/boxJoints';
-import { BOX_BUTTON, BOX_FIELD_WIDTH, BOX_HEADING, BOX_SWAP } from '../document/boxJointText';
+import { boxJointMisfits, defaultFingerWidth, boxJointPlan, fingerSets } from '../document/boxJoints';
+import { BOX_BUTTON, BOX_FIELD_WIDTH, BOX_HEADING, BOX_SWAP, boxJointMisfitNote } from '../document/boxJointText';
 import { DimensionField } from './DimensionField';
 
 /**
@@ -64,4 +65,24 @@ export function BoxJointOverlapNotes({ board }: { board: Board }) {
   // Computed here, never in a selector (a fresh array from a selector loops React, inv 55).
   const lines = useMemo(() => boxOverlapNotes(board, bandTypes), [board, bandTypes]);
   return <>{lines.map((line, i) => <p key={i} className="field-note" role="status">{line}</p>)}</>;
+}
+
+/**
+ * The box-joint misfit notes (fu 980), in the single-part Cuts section beside the kept-overlap notes (box joints have no
+ * single-part section; a finger set IS cuts, so each note names its end). A note per finger set of THIS world part whose depth
+ * no longer matches its partner's thickness (`boxJointMisfits`, the ONE decider, over the WORLD parts); nothing when they all
+ * fit, and nothing computed for a part with no finger set.
+ */
+export function BoxJointMisfitNotes({ board }: { board: Board }) {
+  const units = useStore((s) => s.doc.units);
+  // The decider reads the WORLD parts, so the whole document; computed here, never in a selector (inv 43, inv 55).
+  const doc = useStore((s) => s.doc);
+  const misfits = useMemo(
+    () => (fingerSets(board).length === 0 ? [] : boxJointMisfits(worldParts(doc)).filter((m) => m.part === board.id)),
+    [doc, board],
+  );
+  const names = useMemo(() => displayNames(doc), [doc]);
+  return <>{misfits.map((m) => (
+    <p key={`${m.dim}-${m.end}`} className="field-note" role="status">{boxJointMisfitNote(m, names.get(m.partner) ?? m.partner, units)}</p>
+  ))}</>;
 }

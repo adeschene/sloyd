@@ -242,6 +242,9 @@ src/
 │   │                     PLANS ROUND (inv 61, fu 869, 891): peeledSetAt (a part's second reading, PR-1) and fingerCorners (THE corner pairing over
 │   │                     world parts, PR-2: FingerCorner / FingerCorner.key; leaning parts never pair; each end flush with the partner's FAR face,
 │   │                     flushWithFar, now cornerPlan.ts', over CornerEnd.at/far); boxJoints.corners.test.ts (the pairing, touching drawers)
+│   │                     MISFITS (inv 61, fu 980): boxJointMisfits (THE misfit decider, WORLD parts: cornerCandidate + cornerReadings(…, false),
+│   │                     the pairing's reading choice with confirms' depth clauses dropped; restoredFingerCorner, the past-partner retry;
+│   │                     touchingNeighbours; never fingerCorners) and BoxJointMisfit; boxJointMisfits.test.ts (the measured table, the retry, perf)
 │   ├── boxJointsUnevenFixtures.ts TEST-ONLY (never import it from a module): the uneven-corners box-joint oracle (plannedWidths,
 │   │                     plannedNotches, branchOf, rebuilt; built from the inputs), shared by boxJoints.uneven.test.ts and boxJoints.test.ts
 │   ├── fingerCornerKeys.ts The Plans sheet's and cut list's PRINTED box-joint set (uneven corners PR-4, fu 869; inv 61): planFingerSets (the lookup
@@ -260,7 +263,8 @@ src/
 │   │                     dovetails the shared corner sentences are cornerText.ts', re-exported here under their old names (BOX_NO_CORNER,
 │   │                     boxIgnored, boxHeights, boxTwoCorners, boxContainers, boxLinkedMate, boxLengthLine), and BoxFeature gains `dovetails`;
 │   │                     joints on featured parts: boxFeatureInTheWay (CLEAR_WORDS from cornerText.ts), BoxFeature narrowed to lean, round
-│   │                     tenon, dovetails; the store's boxMoveClear and boxRemoveFirst; the kept-overlap note boxOverlapNote
+│   │                     tenon, dovetails; the store's boxMoveClear and boxRemoveFirst; the kept-overlap note boxOverlapNote; fu 980: the misfit
+│   │                     note boxJointMisfitNote (names its end) and the cut-list warning boxJointMisfitWarning (joinNames from cornerText.ts)
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
 │   │                     (touchingNeighbours exported since fu 514: dovetailMisfits drops flush-neighbour candidates through it)
 │   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd (`at`: where the end is judged on `k`, a stored lip backed off; `far`: the other part's outside face; fu 891) / Corner / EndOp, EndFlips
@@ -303,6 +307,7 @@ src/
 │   │                     `wider`/`narrower`; CornerCopy's optional `height(part, delta, units, upright)`); uneven corners: cornerStaggered,
 │   │                     cornerPlainLine (`below`/`above` when J is world Y, else `on one side`); joints on featured parts: CLEAR_WORDS (a
 │   │                     feature's words, jointClear.ts re-exports it; here, a leaf, so the kinds' text modules read it with no cycle)
+│   │                     joinNames (fu 980: moved here unchanged from dovetailText.ts; the dovetail and box-joint misfit warnings' joiner)
 │   ├── dovetailModel.ts  the stored dovetail's model, a LEAF (types only; so dovetails.ts, boxJoints.ts and dovetailText.ts read it with no
 │   │                     cycle): DOVETAIL_FIELDS (inv 40) / dovetailValues / sameDovetail / copyDovetail, byDovetailEnd (canonical order),
 │   │                     dovetailsOf, hasDovetails, dovetailAt, withDovetails (an empty list REMOVES the key; `lap` in DOVETAIL_FIELDS,
@@ -1128,7 +1133,8 @@ src/
 │   │                     `jointViews`), and profileView is the view without them (`jointBases`), so judging a joint never reads its own waste
 │   ├── tenons.ts         findTenons
 │   ├── cutlist.ts        buildCutList (inv 18) — stock, not remainder; `dovetailMisfits?` (fu 514: one sheet warning from
-│   │                     dovetails.ts' decider, absent when none; rows untouched); `number` (THE row number, display order) and `boardIds`;
+│   │                     dovetails.ts' decider, absent when none; rows untouched); `boxJointMisfits?` (fu 980, likewise from boxJointMisfits;
+│   │                     both grouped by partner through ONE misfitGroups); `number` (THE row number, display order) and `boardIds`;
 │   │                     dovetails (inv 62): setupLines prints one dovetailLine per STORED dovetail (after the finger-set lines, before the
 │   │                     square-tenon lines), rowKey appends dovetailSignature only when the part has one, and a row with a fault-free
 │   │                     tails dovetail carries `benches` (dovetailBenches; the key absent otherwise)
@@ -1638,7 +1644,8 @@ src/
 │                     BoxJoints (box joints §4, inv 61): BoxJointsSection (in the multi-selection panel for two or more parts, inside its EditLock:
 │                     Finger width, Swap fingers, `Box joint the corners`, the notes held in section state); BoxJointOverlapNotes (joints on featured
 │                     parts: the kept-overlap lines, `boxOverlapNotes(…)` in a memo, rendered by Properties between the Cuts heading and
-│                     the cut rows; nothing when clear); PartDiagram's fingerNotes;
+│                     the cut rows; nothing when clear); BoxJointMisfitNotes (fu 980: one note per stale finger set of THIS world part,
+│                     `boxJointMisfits` in a memo, gated on the part having a finger set, rendered right after BoxJointOverlapNotes); PartDiagram's fingerNotes;
 │                     Dovetails (dovetails §4, inv 62): DovetailsSection (in the multi-selection panel for two or more parts, after Box joints,
 │                     inside its EditLock: Slope — a DimensionField with the `1 :` prefix, a plain decimal parse, its range the planner's
 │                     refusal —, Tails — TailsField, blank is Auto, inv 5's draft rules —, Swap tails and pins, the Joint select (`As

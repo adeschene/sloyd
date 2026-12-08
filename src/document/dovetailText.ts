@@ -3,7 +3,7 @@ import type { Board, CutFrom, Dimension, Dovetail } from './types';
 import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetailTailWidth, jointLineOf } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
 import type { ClearKind } from './jointClear';
-import { CLEAR_WORDS, overlapSubject, type OverlapKind } from './cornerText';
+import { CLEAR_WORDS, joinNames, overlapSubject, type OverlapKind } from './cornerText';
 
 /**
  * The through dovetails' copy (dovetails spec §3, §4, §6, §7; plan Global Constraints, verbatim): the ONE home of every
@@ -297,11 +297,6 @@ export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units
     ? `${head} and this end runs past it — move ${partnerName} to meet this end, then select both parts and Dovetail them again.`
     : `${head} — select both parts and Dovetail them again.`;
 };
-
-/** `A`, `A and B`, `A, B and C`: the cut-list warning's joiner. The same output as `nameList` in `panels/RepairNotice.tsx`
- *  (a layer below may not import it; a panel-side test pins the two together). */
-const joinNames = (names: readonly string[]): string =>
-  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 /** The cut-list warning (fu 514; copy review fu 985): the stale parts first, grouped by partner; a group whose ends now run
  *  past its partner (`past`) says to move the partner first, because Dovetail cannot find that corner yet. No lengths. */

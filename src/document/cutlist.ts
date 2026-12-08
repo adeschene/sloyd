@@ -12,9 +12,9 @@ import { camPairRows } from './camBolt';
 import { holeRowValues } from './holes';
 import { curveLines } from './curveText';
 import { curveValues } from './curves';
-import { fingerSets, type FingerSet } from './boxJoints';
+import { boxJointMisfits, fingerSets, type FingerSet } from './boxJoints';
 import { printedFingerSets } from './fingerCornerKeys';
-import { fingerSetLine } from './boxJointText';
+import { boxJointMisfitWarning, fingerSetLine } from './boxJointText';
 import { findTenons } from './tenons';
 import type { Tenon } from './tenons';
 import { buildDiagrams, stripDiagrams } from './diagram';
@@ -275,6 +275,9 @@ export interface CutList {
   /** The stale-dovetail warning (fu 514): the whole sentence, naming each part whose dovetail no longer fits its partner. ABSENT
    *  (never '' or undefined) when every dovetail fits; rows, keys, setup lines and benches are untouched by it. */
   dovetailMisfits?: string;
+  /** The stale-box-joint warning (fu 980; `boxJointMisfits`): the whole sentence, naming each part whose finger set no longer fits
+   *  its partner. ABSENT (never '' or undefined) when every box joint fits; rows, row keys, setup lines and diagrams are untouched. */
+  boxJointMisfits?: string;
   /** The piece's weighed pounds: exactly the sum of the groups' non-null `pounds` (weight spec §4.3). */
   pounds: number;
   /** `Weight: about 47 lb`, partial or not known (weight spec §5.1); null when the document has no parts. */
@@ -786,7 +789,8 @@ export function buildCutList(doc: FlatDocument): CutList {
   // The Loose tenons block (loose tenons spec §5): after the Keys block, numbered after its rows; absent with no loose joint.
   const looseTenons = loose ? looseTenonsOf(doc, loose, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0)) : null;
   const misfitText = misfitWarning(doc);
-  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), notes, pounds, weight };
+  const boxMisfitText = boxMisfitWarning(doc);
+  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), notes, pounds, weight };
 }
 
 /** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short,
@@ -863,12 +867,10 @@ function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
   return { rows, pieces };
 }
 
-/** The stale-dovetail warning of a document ('' when none): misfits grouped by partner in first-seen order, parts by first-seen
- *  order without duplicates, named from the FLAT boards (path names). Keyed on the world part, never the dovetail id. A group is
- *  `past` when any of its misfits runs past the partner (fu 985). */
-function misfitWarning(doc: FlatDocument): string {
-  const misfits = dovetailMisfits(doc.boards);
-  if (misfits.length === 0) return '';
+/** Misfits grouped by partner in first-seen order, parts by first-seen order without duplicates, named from the FLAT boards
+ *  (path names). Keyed on the world part, never a feature id. A group is `past` when any of its misfits runs past the partner
+ *  (fu 985). The dovetail (fu 514) and box-joint (fu 980) warnings share it. */
+function misfitGroups(doc: FlatDocument, misfits: readonly { part: string; partner: string; pastPartner: boolean }[]) {
   const nameOf = new Map(doc.boards.map((b) => [b.id, b.name]));
   const groups = new Map<string, { parts: string[]; past: boolean }>();
   for (const m of misfits) {
@@ -879,7 +881,19 @@ function misfitWarning(doc: FlatDocument): string {
     g.past ||= m.pastPartner;
     groups.set(partner, g);
   }
-  return dovetailMisfitWarning([...groups].map(([partner, g]) => ({ partner, ...g })));
+  return [...groups].map(([partner, g]) => ({ partner, ...g }));
+}
+
+/** The stale-dovetail warning of a document ('' when none; `misfitGroups`). */
+function misfitWarning(doc: FlatDocument): string {
+  const misfits = dovetailMisfits(doc.boards);
+  return misfits.length === 0 ? '' : dovetailMisfitWarning(misfitGroups(doc, misfits));
+}
+
+/** The stale-box-joint warning of a document ('' when none; fu 980, `misfitGroups`). */
+function boxMisfitWarning(doc: FlatDocument): string {
+  const misfits = boxJointMisfits(doc.boards);
+  return misfits.length === 0 ? '' : boxJointMisfitWarning(misfitGroups(doc, misfits));
 }
 
 /** Every SHOP-MADE loose tenon of `doc`'s loose joints (a Domino pair, `dominoOf`, is skipped: Dominos spec §7; hidden parts and
