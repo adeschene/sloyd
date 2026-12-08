@@ -10,6 +10,7 @@ import { isBiscuitSlot } from '../../document/biscuitModel';
 import { hasMiterKeys, keyPrism, miterKeysOf } from '../../document/miterKeys';
 import { biscuitSlotsOf, faceBiscuitLens, hasBiscuitSlots } from '../../document/biscuitSlots';
 import { DIMENSION_ORDER } from '../../document/geometry';
+import { cornerJointed } from '../../document/leanKeep';
 import type { V3 } from '../../document/angleCuts';
 import type { ShapedFeature } from '../../document/featureRegions';
 import type { FeatureWord } from '../../document/ruledOutText';
@@ -90,7 +91,7 @@ type BandCache = (part: number) => Bands | null;
 type TrialKind = Exclude<JointKind, 'butt' | 'loose-tenon'>;
 /** Whether a kind GROWS (mortise-tenon, dado, stopped dado) or MOVES (rabbet, half-lap) a site's ENTERING part (`site.enter`):
  *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon,
- *  a mortise, a miter slot, a key kerf or a face biscuit slot (fu 970 D2), since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
+ *  a mortise, a miter slot, a key kerf or a face biscuit slot (fu 970 D2), box joints or dovetails (fu 970 residue a), since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
  *  `TrialKind`, so a new kind does not compile until it is decided here: one that only pockets the receiver would be `false`,
  *  and stay open to the trials. */
 const GROWS_OR_MOVES_E = { 'mortise-tenon': true, dado: true, 'stopped-dado': true, rabbet: true, 'half-lap': true } satisfies Record<TrialKind, boolean>;
@@ -311,11 +312,11 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
  *   conflict rules rabbet out at every member, a trimmed part's included: a unit is resolved as one.
  *
  * `sites` comes back in order with the same ids; a narrowed site (fewer kinds or fewer stop ends) is a new object, every
- * other keeps its identity, and with nothing narrowed the same array comes back (with no hole, mortise, rect tenon, slot, kerf, curve, profile or band anywhere, byte for byte). `ruledOut` lists each
+ * other keeps its identity, and with nothing narrowed the same array comes back (with no hole, mortise, rect tenon, box joint, dovetail, slot, kerf, curve, profile or band anywhere, byte for byte). `ruledOut` lists each
  * (site, kind) in site order then `allowed` order, which `allowedFor` builds in JOINTS order, naming the first part met.
  */
 export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { sites: Site[]; ruledOut: RuledOut[] } {
-  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || hasShaped(b) || b.bands.length > 0 || hasSlots(b))) return { sites: sites as Site[], ruledOut: [] };
+  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || cornerJointed(b) || hasShaped(b) || b.bands.length > 0 || hasSlots(b))) return { sites: sites as Site[], ruledOut: [] };
   // Each part's curves and profiles, read once off the part as flatDocument gave it (P5; applyJoints clones, so it is
   // never mutated). A part with none is never read (a holes-only project takes chunk 1's path alone).
   const cache = new Map<number, Shapes | null>();
@@ -382,12 +383,12 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
 
   // Pre-call (fu 905 D2): a kind that grows or moves the ENTERING part (`GROWS_OR_MOVES_E`: every non-butt kind today) would
   // be skipped by `applyJoints` on a part with a rect tenon or a mortise, or (fu 970 D2) a miter slot, a key kerf or a face
-  // biscuit slot, so its trial would rule nothing out. Each such kind
-  // is ruled out here, before any trial, marked `leftAlone` (its line is the part's left-alone sentence, fu 972). Box-jointed
-  // and dovetailed parts are not (they keep the post-call skip); a carried rider or a trimmed third part stays a post-call refusal.
+  // biscuit slot, or (fu 970 residue a) box joints or dovetails (`cornerJointed`), so its trial would rule nothing out. Each
+  // such kind is ruled out here, before any trial, marked `leftAlone` (its line is the part's left-alone sentence, fu 972),
+  // never sent or priced. A carried rider or a trimmed third part stays a post-call refusal.
   const leftAlone = (s: Site): boolean => {
     const b = flat.boards[s.enter]!;
-    return hasMortises(b) || hasRectTenons(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
+    return cornerJointed(b) || hasMortises(b) || hasRectTenons(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
   };
 
   const ruledOut: RuledOut[] = [];
