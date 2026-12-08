@@ -32,8 +32,8 @@ const ALL: [string, () => SloydDocument][] = [
 ];
 
 describe('fu 970 slot fixtures', () => {
-  it.each(ALL)('%s: the whole-project refusal fires today', (_, make) => {
-    expect(joineryRefusal('joinery', make())).not.toBeNull();
+  it.each(ALL)('%s: no whole-project refusal (fu 970 D1; it fired before)', (_, make) => {
+    for (const e of ['joinery', 'repair', 'refine'] as const) expect(joineryRefusal(e, make()), e).toBeNull();
   });
 
   it.each(ALL)('%s: a fresh document each call', (_, make) => {

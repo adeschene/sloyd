@@ -22,15 +22,6 @@ vi.mock('../../document/splines', async (orig) => {
   const real = await orig<typeof import('../../document/splines')>();
   return { ...real, biscuitJoints: vi.fn(real.biscuitJoints) };
 });
-// Until Task 5 takes the face-slot refusal off (spec D1), `runJoinery` refuses every face-biscuited project at its first step. Only
-// THAT refusal is set aside here (compared with the real `faceSlotRefusal`); every other step of the chain runs as it is.
-vi.mock('./tapers', async (orig) => {
-  const real = await orig<typeof import('./tapers')>();
-  return { ...real, joineryRefusal: vi.fn((...a: Parameters<typeof real.joineryRefusal>) => {
-    const r = real.joineryRefusal(...a);
-    return r !== null && r === real.faceSlotRefusal(a[0], a[2] ?? flatDocument(a[1])) ? null : r;
-  }) };
-});
 const recogniser = vi.mocked(splines.biscuitJoints);
 beforeEach(() => { recogniser.mockClear(); });
 
