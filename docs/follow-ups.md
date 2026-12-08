@@ -12946,4 +12946,5 @@ names its end by its PARTNER (the Cuts list shows the notches only as cut rows, 
 gives the width (`The box joint with Front is 1/2" deep, but Front is now 3/8" thick — select both parts and Box joint them again
 with 1/2" fingers.`; the past form `… and this end runs past it — move Back to meet this end, then select both parts and Box joint
 them again with 1/2" fingers.`); `BoxJointMisfit.width` (the set's `layout.width`; an oracle test re-plans with it and gets the
-corner's layout back; mutation: the partner's thickness there turns 12 tests red). The cut-list warning KEPT as drafted. Not merged.
+corner's layout back; mutation: the partner's thickness there turns 12 tests red). The cut-list warning KEPT as drafted. Full
+suite 17724 + 3 todo, green; build clean; the past form seen on the dev server (`fu 980 check: box-jointed drawer (2026-12-08)`). Not merged.
