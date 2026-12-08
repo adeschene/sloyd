@@ -90,3 +90,18 @@ Stopped dados and tenons whose pockets run out (residue if ever seen); changing 
   back unjoined: `changedKept` compared stored dovetails as JSON strings, and the dovetail planner writes their fields in another
   order than the loader. The keys now compare by value (`fingerClaim.ts` `stableJson`, list order still counted); pinned in
   `runOutRefine.test.ts` and `changedKept.order.test.ts`, both mutation-red. Re-run PASS.
+
+## Amended (fu 986), 2026-12-08
+
+- **Call 4 reversed (Claude's call under the user's "use your best judgement").** A STOPPED-dado drawer bottom joined first,
+  then cornered, refused Refine in every style. Two causes, the second pre-existing on master: (1) the read-back's run-out
+  fallback took no waste notch; it now takes ONE (`stopOf`, the groove = the overlap less the notch's strip, never running out
+  at the stop end), and the recipe passes `runOut` for `stopped-dado` (never at its stop end); (2) a corner at the STOPPED end
+  leaves the panel 1/2" in from the receiver's end, so `findSites` offers no stop there and `validChoice` re-chose the kept
+  joint, which changed a kept part (unjoined). Fixed on the kept path only: `choose.ts` `keptStopSite` adds the recorded stop
+  end when the panel's edge lies inside the receiver's span (and a plain dado is still allowed), judged by `runOutClear` too.
+  What the model is offered (`findSites`) and how fresh choices are judged (`validChoice`) are unchanged.
+- **Not test-pinned, by construction:** the read-back's stop-end exclusion (a groove reaching the receiver's face over the
+  notch is refused by the gate anyway, as B3), and `keptStopSite`'s feature trial (a kept stopped groove lies inside the
+  dado trial's groove, and the rule asks that `dado` is still allowed). The tenon half stays out of scope: a corner planner
+  grows a part at its END, so a mortise runs out only if it already reached the end.
