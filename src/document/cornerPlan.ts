@@ -872,7 +872,8 @@ interface MoveOut { k: number; by: number; partners: string[] }
  * byte for byte as before), or a refusal. A pair `cornerCandidate` rejects, one of whose parts stores a joint of this kind and
  * neither of which leans, is given to `kind.restored`; a corner it returns names the thinned part `P` (its twin, by identity)
  * and the other end, whose `far` is the twin's outside face: `P` moves along that end's axis by `far − P's face on that side`,
- * only OUTWARD (the end's own side) and more than `EPS`. Then, per moved part in selection order: its corners must agree on the
+ * only OUTWARD (the end's own side) and more than `EPS`, and only for an end whose part ENGAGES `P` (`moveFor`, the ONE test, read
+ * by the pair loop and the closure alike). Then, per moved part in selection order: its corners must agree on the
  * move (D4.1, `EPS`); no unselected part may hold a corner with it, recognised or restored (D4.2; another occurrence of a
  * selected part's storage is not unselected: a Definition edit moves every copy); and it carries no joint feature that pairs
  * with another part (D4.3, CONSERVATIVE).
@@ -892,24 +893,40 @@ function moveOutPlan<P, F extends string>(
     }
     return v;
   };
+  // A pair's restored move: the thinned part `P` (the twin, by identity), the other end `e` (running past it) and `by`, P's shift
+  // onto `e.far` (the twin's outside face), only OUTWARD and more than `EPS`; null otherwise. Also null unless `e`'s part ENGAGES P:
+  // its slab (its thickness span) overlaps P's span on that axis by more than `TOUCH`, as at every planned corner (P's run reaches
+  // the other part's outside face). A neighbouring assembly set flush against P's old outside face (a drawer side by side or back
+  // to back) puts an end on that plane, but its slab only touches P's run (measured: without this every flush-neighbour layout
+  // refused as a closure; a flush-elsewhere rule instead dropped real partners, both ends being flush twice, fu 982 (a) review).
+  const engages = (e: CornerEnd, P: Board): boolean => {
+    const kx = thicknessAxis(e.part);
+    const [x0, x1] = spanOn(e.part, kx);
+    const [q0, q1] = spanOn(P, kx);
+    return Math.min(x1, q1) - Math.max(x0, q0) > TOUCH;
+  };
+  const moveFor = (a: Board, b: Board): { P: Board; e: CornerEnd; by: number } | null => {
+    if (!(has(a) || has(b)) || leans(a) || leans(b) || cornerCandidate(a, b, kind)) return null;
+    const r = kind.restored!(a, b);
+    if (r === null) return null;
+    const twin: 0 | 1 = r.ends[0].part === a ? 1 : 0;
+    const P = twin === 0 ? a : b;
+    const e = r.ends[twin === 0 ? 1 : 0];
+    const [p0, p1] = spanOn(P, e.k);
+    const by = e.far - (e.side === 1 ? p1 : p0);
+    // Defensive (unreachable today, fu 982 (a) M1): an INWARD shift needs the end inside P's slab, where `cornerCandidate` passed.
+    if (Math.sign(by) !== e.side || Math.abs(by) <= EPS) return null;
+    return engages(e, P) ? { P, e, by } : null;
+  };
   const found = new Map<string, { P: Board; k: number; by: number[]; partners: string[] }>();
   for (let i = 0; i < sel.length; i += 1) {
     for (let j = i + 1; j < sel.length; j += 1) {
-      const [a, b] = [sel[i]!, sel[j]!];
-      if (!(has(a) || has(b)) || leans(a) || leans(b) || cornerCandidate(a, b, kind)) continue;
-      const r = kind.restored(a, b);
-      if (r === null) continue;
-      const twin: 0 | 1 = r.ends[0].part === a ? 1 : 0;
-      const P = twin === 0 ? a : b;
-      const e = r.ends[twin === 0 ? 1 : 0];
-      const [p0, p1] = spanOn(P, e.k);
-      const by = e.far - (e.side === 1 ? p1 : p0);
-      // Defensive (unreachable today, fu 982 (a) M1): an INWARD shift needs the end inside P's slab, where `cornerCandidate` passed.
-      if (Math.sign(by) !== e.side || Math.abs(by) <= EPS) continue;
-      const seen = found.get(P.id) ?? { P, k: e.k, by: [], partners: [] };
-      seen.by.push(by);
-      seen.partners.push(e.part.id);
-      found.set(P.id, seen);
+      const m = moveFor(sel[i]!, sel[j]!);
+      if (m === null) continue;
+      const seen = found.get(m.P.id) ?? { P: m.P, k: m.e.k, by: [], partners: [] };
+      seen.by.push(m.by);
+      seen.partners.push(m.e.part.id);
+      found.set(m.P.id, seen);
     }
   }
   if (found.size === 0) return null;
@@ -919,7 +936,10 @@ function moveOutPlan<P, F extends string>(
   for (const { P } of order) {
     for (const X of world) {
       if (selected.has(storageKey(doc, X.id)) || leans(X)) continue;
-      if ((has(X) && cornerCandidate(X, P, kind)) || kind.restored(X, P)) return mo.closure(nameOf(P), nameOf(X));
+      // A corner it holds as it stands (X's end in P's slab, engaging it: a mixed corner, e.g. a half-blind end within its lap, that
+      // the move would change; conservative, unreached by today's fixtures), or one past it that would move it.
+      const held = has(X) && cornerCandidate(X, P, kind)?.ends.some((x) => x.part === X && engages(x, P));
+      if (held || moveFor(X, P) !== null) return mo.closure(nameOf(P), nameOf(X));
     }
   }
   for (const { P, by } of order) {

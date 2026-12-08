@@ -190,6 +190,76 @@ describe('the gate (fu 982 (a) D1)', () => {
   });
 });
 
+describe('a flush neighbouring drawer is never a corner of the thinned part (fu 982 (a) review)', () => {
+  // A second drawer set flush beside (+X) or behind (+Z) the first puts an end on the thinned part's OLD outside face; the restored
+  // retry pairs it, but its slab only touches the part's run (`engages`): it is neither a partner nor a closure refusal. Measured
+  // before the fix: all eight cases refused as a closure naming the neighbour's part.
+  for (const k of KINDS) {
+    const base = k.make();
+    const parts = worldParts(base);
+    const W = Math.max(...parts.map((b) => partBounds(b).max[0]!));
+    const D = Math.max(...parts.map((b) => partBounds(b).max[2]!));
+    for (const [layout, off] of [['side by side', [W, 0, 0]], ['back to back', [0, 0, D]]] as const) {
+      for (const id of ['b', 'r'] as const) {
+        it(`${k.name}, ${layout}, ${NAME[id]} thinned: plans, moves it, names only its own partners`, () => {
+          const two = (base.boards as Board[]).flatMap((b) => [b, {
+            ...b, id: `${b.id}2`, name: `${b.name} 2`, position: [b.position[0] + off[0], b.position[1], b.position[2] + off[2]] as Board['position'],
+          }]);
+          const d: SloydDocument = { ...base, boards: two.map((b) => (b.id === id ? { ...b, thickness: k.thin[id] } : b)) };
+          const p = ok(k.plan(d, ['f', 'b', 'l', 'r']));
+          expect(p.corners).toHaveLength(4);
+          const L = id === 'b' && k.name === 'dovetails' ? '1/4"' : '1/8"';
+          expect(p.notes).toContain(`Moved ${NAME[id]} ${L} out to meet the ends of ${PARTNERS[id].map((x) => NAME[x]).join(' and ')}.`);
+          const after = k.apply(d, p as never);
+          expect(k.misfits(worldParts(after))).toEqual([]);
+          for (const x of ['f', 'b', 'l', 'r']) expect(byId(after, `${x}2`)).toEqual(byId(d, `${x}2`));
+        });
+      }
+    }
+  }
+});
+
+describe('a mirrored copy follows the Definition edit (fu 982 (a) review)', () => {
+  const at = (id: string, x: number, mirrored: boolean): Instance => ({ id, name: id, definition: 'd1', position: [x, 0, 0], rotation: 0, ...(mirrored ? { mirrored: true } : {}) });
+  for (const k of KINDS) {
+    it(`${k.name}: Side right thinned (its thickness axis is the mirror axis); planning the plain copy moves both copies outward`, () => {
+      const d0 = thinned(k.make(), 'r', k.thin.r);
+      const d: SloydDocument = { ...d0, boards: [], instances: [at('p', 0, false), at('m', 40, true)], definitions: [{ id: 'd1', boards: d0.boards as Board[], instances: [], hardware: [] }] };
+      const fresh = k.make();
+      const freshPlaced: SloydDocument = { ...fresh, boards: [], instances: d.instances, definitions: [{ id: 'd1', boards: fresh.boards as Board[], instances: [], hardware: [] }] };
+      const after = k.apply(d, ok(k.plan(d, ['p/f', 'p/b', 'p/l', 'p/r'])) as never);
+      expect(k.misfits(worldParts(after))).toEqual([]);
+      // Each copy's outside is what it was before the thinning (the mirrored copy's Side right moved toward world -X).
+      for (const c of ['p', 'm']) {
+        const only = (x: SloydDocument) => ({ ...x, instances: x.instances.filter((i) => i.id === c) });
+        expect(boxOf(only(after))).toEqual(boxOf(only(freshPlaced)));
+      }
+      expect(byId(after, 'm/r').position[0]).toBeLessThan(byId(d, 'm/r').position[0]);
+    });
+  }
+});
+
+describe('half-blind: the pins part thinned past its lap (fu 982 (a) spec test 9)', () => {
+  const plan = (d: SloydDocument, ids: readonly string[]) => dovetailPlan(d, ids, { slope: 8, count: 3, swap: false, joint: 'keep' });
+  it('Back (pins, lap 1/4") thinned by 3/8": the tails ends run past it; Back moves out 3/8" and the lap is 1/4" again', () => {
+    const fresh = dovetailedDrawer({ joint: 'half-blind' });
+    const d = thinned(fresh, 'b', 0.375);
+    const p = ok(plan(d, ['b', 'l', 'r']));
+    expect(p.notes).toContain('Moved Back 3/8" out to meet the ends of Side left and Side right.');
+    const after = applyDovetails(d, p);
+    expect(byId(after, 'b').position[2]).toBe(byId(fresh, 'b').position[2]! + 0.375);
+    expect(dovetailsOf(byId(after, 'b')).map((x) => x.lap)).toEqual([0.25, 0.25]);
+    expect(dovetailMisfits(worldParts(after))).toEqual([]);
+    expect(boxOf(after)).toEqual(boxOf(fresh));
+  });
+  it('Back thinned by 1/4" (no more than its lap): the ends are still in its slab, nothing moves (as before)', () => {
+    const d = thinned(dovetailedDrawer({ joint: 'half-blind' }), 'b', 0.5);
+    const p = ok(plan(d, ['b', 'l', 'r']));
+    expect(p.notes.some((n) => n.startsWith('Moved '))).toBe(false);
+    expect(byId(applyDovetails(d, p), 'b').position).toEqual(byId(d, 'b').position);
+  });
+});
+
 describe('perf: a select-all over 20 drawers (80 parts; fu 982 (a) D1, spec test 10)', () => {
   // Measured 2026-12-08 (min of 9 after 3 warm-ups): fitting 29.6 ms (24.5 with the hook off; 135 before `jointedDims` was asked
   // once per board), every Back thinned 49 ms (twice the corners, plus 20 closure scans), joint-free 5.9 ms (as with it off). Each
