@@ -3059,6 +3059,21 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     faults `meets`. **Face biscuit slots (inv 70):** inv 61's face-slot END rule word for word (`endRefusal` with
     `faceSlotEndRefusal('dovetails')`, the lipped front's moved J faces included), and the trial-part check (`faceSlotJointRefusal`,
     after `dovetailPlan`'s own dovetail fault check, before `edit()`).
+    **A dovetail that no longer fits its partner (fu 514, 2026-12-08; no schema change):** `dovetailMisfits(boards)` (`dovetails.ts`,
+    WORLD parts) is THE misfit decider. A corner is the planner's own pairing (`cornerCandidate` with the dovetail kind, which reads
+    stored lips: a kindless pairing misses a lipped corner), less `touchingNeighbours`' flush-neighbour candidates (a
+    `CornerEnd` answer drops every corner holding that end). When it finds none, ONE retry pairs a twin of one part restored, min
+    corner kept, to the thickness the other's stored dovetail was cut for (pins: `depth`; tails: `depth + lap`), accepted only when
+    both ends carry a stored tails/pins pair and the restored thickness reproduces the stored depth exactly: a Properties thinning of
+    a MAX-position part pulls its far face in past the other end, where the planner finds no corner (`pastPartner: true`; the
+    re-plan cannot find it either, fu 982). Both ends must be fault-free (a faulted dovetail has its own note). `wanted` is the
+    depth a re-plan writes, from the REAL partner's thickness: the pins end its partner's thickness, the tails end that less the
+    stored PINS lap (`dovetailCornerStyle`'s `storedLap`); a misfit is `|depth − wanted| > 1e-9`, both directions. Its readers are
+    NOTES only, never a check kind (`checkDesign` feeds Generate's repair loop and joinery's blame; an overshoot is already
+    overlap): the Dovetails section's per-row note (`dovetailMisfitNote`, filtered by WORLD part: linked parts share dovetail ids)
+    and the cut list's one sheet warning (`CutList.dovetailMisfits?`, absent when none). Row keys, setup lines and benches keep the
+    STORED depth (inv 18). A document whose dovetails all fit is byte for byte as before. An oracle test pins `wanted` to what
+    `dovetailPlan` writes in every style.
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
     any other by `bodyVolume`), memoised on the cached `PartGeometry` object (keyed by `geometryKey`, inv 15/50 — never a

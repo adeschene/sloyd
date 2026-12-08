@@ -262,6 +262,7 @@ src/
 │   │                     joints on featured parts: boxFeatureInTheWay (CLEAR_WORDS from cornerText.ts), BoxFeature narrowed to lean, round
 │   │                     tenon, dovetails; the store's boxMoveClear and boxRemoveFirst; the kept-overlap note boxOverlapNote
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
+│   │                     (touchingNeighbours exported since fu 514: dovetailMisfits drops flush-neighbour candidates through it)
 │   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd (`at`: where the end is judged on `k`, a stored lip backed off; `far`: the other part's outside face; fu 891) / Corner / EndOp, EndFlips
 │   │                     (`dim`, `j`, `thickness`; flipsOf — `thickness` unreachable, no posture's mirrorDim is the thickness), CornerCopy,
 │   │                     JointKind (featureOf, jointedDims — the dims of the kind's STORED joints, step 3's stored three-way refusal, fu 509 —,
@@ -314,7 +315,9 @@ src/
 │   │                     schema 35: an entry's `plainMin`/`plainMax` checked FIRST, `[plainMin ?? 0, b[J] − (plainMax ?? 0)]`; both in DOVETAIL_FIELDS,
 │   │                     dovetailValues appending each only when present, after `lipEdges`) — the
 │   │                     layout, jointLineOf, dovetailJLips and dovetailSpan re-exported from dovetails.ts, their documented home
-│   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): dovetailJointZones (joints on featured parts: one
+│   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): dovetailMisfits
+│   │                     (fu 514: THE misfit decider, world parts in, `DovetailMisfit[]` out; the planner's pairing with the kind, less
+│   │                     touchingNeighbours, one restored-thickness retry, `pastPartner`; inv 62's misfit clause); dovetailJointZones (joints on featured parts: one
 │   │                     JointZone per dovetailZones region, the J strips the first carriesJLips entry's; a lapped pins entry's show-face slab;
 │   │                     `slabOn` from jointClear.ts; the kind's `slab`, from `pinsOutside`, THE pins' outside-face derivation planCorner
 │   │                     stores too), pinWidth (1/4", 6 mm), autoTailCount (1.5",
@@ -354,7 +357,8 @@ src/
 │   │                     BUTT BISCUITS (inv 70): the kind's endRefusal (faceSlotEndRefusal('dovetails'), the lipped front's moved J faces included);
 │   │                     dovetailPlan confirms every face slot on the TRIAL parts after its own dovetail fault check (faceSlotJointRefusal, BB-R24). The import
 │   │                     cycle dovetails → biscuitSlotFaults → miterSlotFaults → dovetails is call-time only (no top-level reads)
-│   ├── dovetailText.ts   THE dovetail words (→ units: it produces strings), verbatim: the planner's refusals, the success lines
+│   ├── dovetailText.ts   THE dovetail words (→ units: it produces strings), verbatim: dovetailMisfitNote and dovetailMisfitWarning
+│   │                     (fu 514; the warning's name joiner is private, pinned to panels' nameList by a test); the planner's refusals, the success lines
 │   │                     (dovetailedLines, dovetailTailsOn), dovetailRemoveFirst / dovetailMoveClear (spec §3.6; since joints on featured parts
 │   │                     dovetailRemoveFirst only for a lean or round tenon and dovetailMoveClear `… keep other features clear of the joint.`),
 │   │                     dovetailFeatureInTheWay (joints on featured parts; DovetailFeature narrowed to lean, round tenon, box joints), the
@@ -1123,7 +1127,8 @@ src/
 │   │                     (each built round tenon's, then each built dovetail's square-span view curves; one memoised view per part,
 │   │                     `jointViews`), and profileView is the view without them (`jointBases`), so judging a joint never reads its own waste
 │   ├── tenons.ts         findTenons
-│   ├── cutlist.ts        buildCutList (inv 18) — stock, not remainder; `number` (THE row number, display order) and `boardIds`;
+│   ├── cutlist.ts        buildCutList (inv 18) — stock, not remainder; `dovetailMisfits?` (fu 514: one sheet warning from
+│   │                     dovetails.ts' decider, absent when none; rows untouched); `number` (THE row number, display order) and `boardIds`;
 │   │                     dovetails (inv 62): setupLines prints one dovetailLine per STORED dovetail (after the finger-set lines, before the
 │   │                     square-tenon lines), rowKey appends dovetailSignature only when the part has one, and a row with a fault-free
 │   │                     tails dovetail carries `benches` (dovetailBenches; the key absent otherwise)

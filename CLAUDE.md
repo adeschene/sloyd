@@ -426,7 +426,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     a later one is KEPT and noted; a faulted dovetail builds NOTHING.** **Every reader is correct or refuses** (`notClear` the
     ONE clear predicate). Joinery leaves its size and place alone, Refine keeps it (and its assembly) whole, Repair never
     changes it. **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the pin part
-    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind.
+    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **`dovetailMisfits` is THE misfit decider** (stored depth vs what a re-plan writes, the planner's pairing with the kind; one restored-thickness retry, fu 514); its readers are NOTES only (the Dovetails section, the cut list's one warning), never a check kind; rows keep the stored depth.
 
 63. **`weight.ts` is the ONE place weight is computed**: the wood the MODEL keeps times the catalog's density, holes
     ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's total is exactly the sum
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17607 tests (3 todo) across 572 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17659 tests (3 todo) across 574 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -524,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–978). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–985). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
