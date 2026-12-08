@@ -12848,6 +12848,14 @@ dovetail no corner reads, and nothing says so (a move into the partner is alread
 **980. Box joints may go stale the same way (spec non-goal 4).** Fingers are ordinary cuts sized to the partner's thickness at
 planning; a later thinning or thickening of the partner may leave them wrong on the shop sheet. Measure first (fu 514's probe shape)
 before any remedy. **Status:** record-only (measure first).
+**Status:** MEASURED 2026-12-08 (branch `followups-2026-12-08b`, no code): on `boxJointedDrawer()` (1/2" stock), each part thinned to
+3/8" or thickened to 5/8" in place (min corner kept, the Properties path), 8 edits. In EVERY one the two corners at the edited part
+stop pairing (`fingerCorners` 4 → 2), and the cut list still prints `Box joint — 8 fingers 1/2" … deep` on all four parts (from
+the stored `fingerSets`). The design check says something in only 2 of 8: thickening a MIN-position part (Front, Side left) is an
+overlap (`Side left passes 0.125in into Front along Z.`). Silent: thinning any part (the partner's notches 1/8" too deep), and
+thickening a MAX-position part (Back, Side right grow outward, 1/8" past the other part's fingers). So it does go stale as fu 514 did.
+The remedy would be fu 514's shape (a `boxJointMisfits` decider with notes on the readers that print the depth, Claude's call there:
+not a check kind), plus the unpaired corner's tag dropping off Plans. **Status:** open (feature-sized; ask first).
 
 **981. The check panel stays silent on a thinned half-blind front (fu 514 spec, Claude's call 1).** A half-blind pins part thinned
 below `depth + lap` leaves the tails cutting through the lap; only the Dovetails section and the cut list say so, never
@@ -12890,3 +12898,13 @@ already says so. **Status:** open (copy review; before or with the merge).
 is `dado` only: a stopped dado's groove (or a mortise) carried past its panel by a corner planner's lengthening, or cut long by
 hand, still refuses Refine. Joinery's default for a drawer bottom is a plain dado, so the common case is covered. **Status:**
 record-only (measure a real case first).
+**Status:** MEASURED 2026-12-08 (branch `followups-2026-12-08b`, no code), on `runOutRefine.test.ts`' drawer (1/2" stock, a 12 × 16
+1/4" bottom). Joinery offers the bottom `dado`, `stopped-dado`, `loose-tenon` or `butt` (never `mortise-tenon`); with a STOPPED
+dado (stop at either X end, the smallest inset, 1/4"), Refine reads it before the corners, and after through dovetails, half-blind
+dovetails or box joints it REFUSES (`Refine cannot account for this design's joints …`), all 6 cases. The groove is fu 493's shape
+plus a stop: stopped at the bottom's notch at one end (x 0.75, the bottom's edge + inset) and run out to the Front's end at the
+other (x 13, 1/2" past the bottom). The tenon half is not reached this way: a corner planner lengthens a part at its END, so a
+mortise runs out only if it already reached the end. **Remedy (a hypothesis):** in `readOnce`'s run-out fallback, also accept a
+stopped dado's one waste notch, the groove ending at the notch on the stop side and running out on the other; pass `runOut` to the
+recipe for `stopped-dado` too (`recipes.ts` 365, 374). Reverses the fu 493 spec's call 4 (approved by the user). **Status:** open
+(ask first; small, inv 41).
