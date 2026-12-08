@@ -35,7 +35,8 @@ import { hasRectTenons, rectTenonsOf, rectTenonValues } from './rectTenons';
 import { hasMortises, mortisesOf, mortiseValues } from './mortises';
 import { rectTenonLine, mortiseLine, verticalWordsOf } from './rectTenonText';
 import { squareSpan } from './curves';
-import { dovetailLine } from './dovetailText';
+import { dovetailLine, dovetailMisfitWarning } from './dovetailText';
+import { dovetailMisfits } from './dovetails';
 import { dovetailsOf, dovetailValues, hasDovetails } from './dovetailModel';
 import { dovetailBenches } from './dovetailBench';
 import type { DovetailBench } from './dovetailBench';
@@ -271,6 +272,9 @@ export interface CutList {
    *  or `undefined` — otherwise (G5); not weighed here (the tenon's weight is its mortises' fills, `jointFills`) nor nested with
    *  the parts. */
   looseTenons?: CutListLooseTenons;
+  /** The stale-dovetail warning (fu 514): the whole sentence, naming each part whose dovetail no longer fits its partner. ABSENT
+   *  (never '' or undefined) when every dovetail fits; rows, keys, setup lines and benches are untouched by it. */
+  dovetailMisfits?: string;
   /** The piece's weighed pounds: exactly the sum of the groups' non-null `pounds` (weight spec §4.3). */
   pounds: number;
   /** `Weight: about 47 lb`, partial or not known (weight spec §5.1); null when the document has no parts. */
@@ -781,7 +785,8 @@ export function buildCutList(doc: FlatDocument): CutList {
   const keys = doc.boards.some(hasMiterKeys) ? keysOf(doc, n + (splines?.rows.length ?? 0)) : null;
   // The Loose tenons block (loose tenons spec §5): after the Keys block, numbered after its rows; absent with no loose joint.
   const looseTenons = loose ? looseTenonsOf(doc, loose, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0)) : null;
-  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), notes, pounds, weight };
+  const misfitText = misfitWarning(doc);
+  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), notes, pounds, weight };
 }
 
 /** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short,
@@ -864,6 +869,23 @@ function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
  *  rows numbered from `last + 1`, sorted by material label, then size descending; null
  *  when there is none. A row's `length` is the blank, rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule); a piece's length
  *  is rounded UP again to the display tick (`ceilToTick`, as `looseTenonRowLine` prints it) so Buying never reads it short. */
+/** The stale-dovetail warning of a document ('' when none): misfits grouped by partner in first-seen order, parts by first-seen
+ *  order without duplicates, named from the FLAT boards (path names). Keyed on the world part, never the dovetail id. */
+function misfitWarning(doc: FlatDocument): string {
+  const misfits = dovetailMisfits(doc.boards);
+  if (misfits.length === 0) return '';
+  const nameOf = new Map(doc.boards.map((b) => [b.id, b.name]));
+  const groups = new Map<string, string[]>();
+  for (const m of misfits) {
+    const partner = nameOf.get(m.partner) ?? m.partner;
+    const part = nameOf.get(m.part) ?? m.part;
+    const parts = groups.get(partner) ?? [];
+    if (!parts.includes(part)) parts.push(part);
+    groups.set(partner, parts);
+  }
+  return dovetailMisfitWarning([...groups].map(([partner, parts]) => ({ partner, parts })));
+}
+
 function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: number): CutListLooseTenons | null {
   const catalog = catalogOf(doc);
   const byKey = new Map<string, { t: LooseTenon; pieces: Board[] }>();

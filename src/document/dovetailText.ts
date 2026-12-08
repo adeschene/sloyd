@@ -289,3 +289,14 @@ export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units
     ? `Cut ${L(m.stored)} deep for ${partnerName}, which is now ${L(m.wanted)} thick — select both parts and Dovetail them again.`
     : `Cut ${L(m.stored)} deep for ${partnerName}, which now takes ${L(m.wanted)} (its lap ${L(m.lap)}) — select both parts and Dovetail them again.`;
 };
+
+/** `A`, `A and B`, `A, B and C`: the cut-list warning's joiner. The same output as `nameList` in `panels/RepairNotice.tsx`
+ *  (a layer below may not import it; a panel-side test pins the two together). */
+const joinNames = (names: readonly string[]): string =>
+  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/** The cut-list warning (fu 514; copy draft, copy review owed): one sentence naming each stale dovetail's part, grouped by
+ *  its partner. No lengths in it. */
+export const dovetailMisfitWarning = (groups: readonly { partner: string; parts: readonly string[] }[]): string =>
+  `These dovetails no longer fit their partner, so their lines and bench drawings below show the old depth: ${
+    groups.map((g) => `${joinNames(g.parts)} (at ${g.partner})`).join(', ')}. Dovetail those corners again before cutting.`;

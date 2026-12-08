@@ -109,6 +109,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
             {isMetric(doc.units) && <p className="sheet-units-note">Dimensions in mm</p>}
             {/* Edge banding spec §4.1: the sheet's notes (empty when nothing is banded), in the header's note style. */}
             {list.notes.map((n, i) => <p className="sheet-units-note" key={`note${i}`}>{n}</p>)}
+            {/* fu 514: stale dovetails (absent unless one no longer fits its partner). */}
+            {list.dovetailMisfits && <p className="sheet-warning" role="status">{list.dovetailMisfits}</p>}
           </div>
           <div className="cutlist-actions">
             <label className="cutlist-diagram-mode">

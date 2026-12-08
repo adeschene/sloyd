@@ -1058,6 +1058,13 @@ select.input { cursor: pointer; }
   color: var(--ink-dim);
 }
 
+.sheet-warning {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+
 .cutlist-sheet {
   width: min(760px, 100%);
   height: max-content;
@@ -1679,7 +1686,8 @@ select.input { cursor: pointer; }
   .cutlist-layout-count,
   .cutlist-layout-head,
   .cutlist-layout-key,
-  .sheet-units-note { color: #000; }
+  .sheet-units-note,
+  .sheet-warning { color: #000; }
   /* fu 357: a metric sheet prints on the named page below, so the note repeats in EVERY page's margin, not only under
      the title on page 1 (spec R8: a long cut list or a multi-section Plans sheet). */
   .sheet-metric { page: metric-sheet; }
