@@ -14,7 +14,7 @@ import { worldTapers } from '../../document/taperWorld';
 import { formatLength, imperialAt } from '../../units/length';
 import { findSites } from './sites';
 import { linkByRole } from '../../document/roleLinks';
-import { angleConflicts, compoundRefusal, joineryRefusal, keyRefusal, splineRefusal, taperConflicts, jointFaults } from './tapers';
+import { angleConflicts, compoundRefusal, joineryRefusal, taperConflicts, jointFaults } from './tapers';
 import { plainForRefine } from '../refine';
 import type { Mortise, RectTenon } from '../../document/document';
 import { taperJointRefusal } from '../../document/angledRefusal';
@@ -773,135 +773,117 @@ describe('rect tenons and mortises (fu 905 D1): joinery, Repair and a joined Ref
   });
 });
 
-describe('splined miters (spec §9, C8): joinery, Repair and a joined Refine refuse, one decider', () => {
+// fu 970 D1: the three whole-project refusals are gone. Each describe below once pinned its refusal; it now pins that the same
+// documents are NOT refused, and that Repair and a joined Refine run their own steps on them (the round-1 pattern, fu 905 D1).
+const NOT_REFUSED_CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
+const noCallClient = () => {
+  const complete = vi.fn();
+  return { complete, client: { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient };
+};
+
+describe('splined miters: no longer refused by joinery, Repair or a joined Refine (fu 970 D1)', () => {
   const SLOT = { id: 's1', end: 'max' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25 };
   const part = (name: string, slotted: boolean): Board => ({ ...createBoard({ name, posture: 'flat', length: 12, width: 3, thickness: 0.75, position: [0, 0, 0] }), ...(slotted ? { miterSlots: [{ ...SLOT }] } : {}) });
   const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('T'), boards });
 
-  it('refuses in each entry\'s words, naming the first slotted part in flat order', () => {
+  it('joineryRefusal is null in every entry for a slotted document', () => {
     const doc = docOf(part('Plain', false), part('Rail', true), part('Rail 2', true));
-    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a splined miter yet: Rail.");
-    expect(joineryRefusal('repair', doc)).toBe("Repair can't join a part with a splined miter yet: Rail.");
-    expect(joineryRefusal('refine', doc)).toBe("Refine can't keep joints with a part with a splined miter yet: Rail.");
-    expect(splineRefusal('joinery', flatDocument(doc))).toBe("Add joinery can't join a part with a splined miter yet: Rail.");
+    expect(doc.boards[1]).toHaveProperty('miterSlots');
+    for (const e of ['joinery', 'repair', 'refine'] as const) expect(joineryRefusal(e, doc), e).toBeNull();
   });
-  it('Repair refuses a joined project with a slotted part in its own words, mutating nothing; one with no cuts has nothing to repair', () => {
-    const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
-    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Rail', true));
+  it('Repair runs its own steps: a lone hand-cut dado beside a slotted part has nothing to repair, mutating nothing', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [NOT_REFUSED_CUT] }, part('Rail', true));
     const before = JSON.stringify(joined);
-    expect(repairDocument(joined)).toEqual({ refused: "Repair can't join a part with a splined miter yet: Rail." });
+    expect(repairDocument(joined)).toBeNull();
     expect(JSON.stringify(joined)).toBe(before);
     expect(repairDocument(docOf(part('Top', false), part('Rail', true)))).toBeNull();
   });
-  it('a joined Refine refuses up front in Refine\'s words; an unjoined one is not refused by it', () => {
-    const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
-    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Rail', true));
+  it('a joined Refine is not refused up front: the lone dado reaches the gate, which refuses it in its own words', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [NOT_REFUSED_CUT] }, part('Rail', true));
     const before = JSON.stringify(joined);
-    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with a splined miter yet: Rail." } });
+    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'joints', message: GATE_REFUSAL } });
     expect(JSON.stringify(joined)).toBe(before);
     const plain = docOf(part('Top', false), part('Rail', true));
     expect(plainForRefine(plain)).toEqual({ plain, joints: null });
   });
-  it('a slot-free document is not refused by it', () => {
-    expect(splineRefusal('joinery', flatDocument(docOf(part('Plain', false))))).toBeNull();
-  });
-  it('runJoinery refuses before any call', async () => {
-    const doc = docOf(part('Rail', true));
-    const complete = vi.fn();
-    const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
-    expect(await runJoinery(client, doc, new AbortController().signal, () => {})).toEqual({ refused: "Add joinery can't join a part with a splined miter yet: Rail." });
+  it('runJoinery is not refused: a lone slotted part has no sites, and no call is made', async () => {
+    const { client, complete } = noCallClient();
+    expect(await runJoinery(client, docOf(part('Rail', true)), new AbortController().signal, () => {})).toEqual({ noSites: true });
     expect(complete).not.toHaveBeenCalled();
   });
 });
 
-describe('keyed miters (spec §9): joinery, Repair and a joined Refine refuse, one decider', () => {
+describe('keyed miters: no longer refused by joinery, Repair or a joined Refine (fu 970 D1)', () => {
   const KERF = { id: 'k1', end: 'max' as const, line: 'thickness' as const, from: 'min' as const, at: 0.3, kerf: 0.125, depth: 0.5 };
   const part = (name: string, keyed: boolean): Board => ({ ...createBoard({ name, posture: 'flat', length: 12, width: 3, thickness: 0.75, position: [0, 0, 0] }), ...(keyed ? { miterKeys: [{ ...KERF }] } : {}) });
   const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('T'), boards });
-  const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
 
-  it('refuses in each entry\'s words, naming the first keyed part in flat order', () => {
+  it('joineryRefusal is null in every entry for a keyed document', () => {
     const doc = docOf(part('Plain', false), part('Rail', true), part('Rail 2', true));
-    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a keyed miter yet: Rail.");
-    expect(joineryRefusal('repair', doc)).toBe("Repair can't join a part with a keyed miter yet: Rail.");
-    expect(joineryRefusal('refine', doc)).toBe("Refine can't keep joints with a part with a keyed miter yet: Rail.");
-    expect(keyRefusal('joinery', flatDocument(doc))).toBe("Add joinery can't join a part with a keyed miter yet: Rail.");
+    expect(doc.boards[1]).toHaveProperty('miterKeys');
+    for (const e of ['joinery', 'repair', 'refine'] as const) expect(joineryRefusal(e, doc), e).toBeNull();
   });
-  it('Repair refuses a joined project with a keyed part in its own words, mutating nothing; one with no cuts has nothing to repair', () => {
-    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Rail', true));
+  it('Repair runs its own steps: a lone hand-cut dado beside a keyed part has nothing to repair, mutating nothing', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [NOT_REFUSED_CUT] }, part('Rail', true));
     const before = JSON.stringify(joined);
-    expect(repairDocument(joined)).toEqual({ refused: "Repair can't join a part with a keyed miter yet: Rail." });
+    expect(repairDocument(joined)).toBeNull();
     expect(JSON.stringify(joined)).toBe(before);
     expect(repairDocument(docOf(part('Top', false), part('Rail', true)))).toBeNull();
   });
-  it('a joined Refine refuses up front in Refine\'s words; an unjoined one is not refused by it', () => {
-    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Rail', true));
+  it('a joined Refine is not refused up front: the lone dado reaches the gate, which refuses it in its own words', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [NOT_REFUSED_CUT] }, part('Rail', true));
     const before = JSON.stringify(joined);
-    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with a keyed miter yet: Rail." } });
+    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'joints', message: GATE_REFUSAL } });
     expect(JSON.stringify(joined)).toBe(before);
     const plain = docOf(part('Top', false), part('Rail', true));
     expect(plainForRefine(plain)).toEqual({ plain, joints: null });
   });
-  it('a key-free document is not refused by it', () => {
-    expect(keyRefusal('joinery', flatDocument(docOf(part('Plain', false))))).toBeNull();
-  });
-  it('runJoinery refuses before any call', async () => {
-    const doc = docOf(part('Rail', true));
-    const complete = vi.fn();
-    const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
-    expect(await runJoinery(client, doc, new AbortController().signal, () => {})).toEqual({ refused: "Add joinery can't join a part with a keyed miter yet: Rail." });
+  it('runJoinery is not refused: a lone keyed part has no sites, and no call is made', async () => {
+    const { client, complete } = noCallClient();
+    expect(await runJoinery(client, docOf(part('Rail', true)), new AbortController().signal, () => {})).toEqual({ noSites: true });
     expect(complete).not.toHaveBeenCalled();
   });
 });
 
-describe('face biscuit slots (butt biscuits spec §9; inv 41): joinery, Repair and a joined Refine refuse, one decider', () => {
+describe('face biscuit slots: no longer refused by joinery, Repair or a joined Refine (fu 970 D1)', () => {
   const FACE = { id: 'f1', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 2, long: 2.5,
     acrossFrom: 'min' as const, inset: 1.4, short: 0.16, depth: 0.5, biscuit: '20' as const };
   const part = (name: string, slotted: boolean): Board => ({ ...createBoard({ name, posture: 'flat', length: 12, width: 3, thickness: 0.75, position: [0, 0, 0] }), ...(slotted ? { biscuitSlots: [{ ...FACE }] } : {}) });
   const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('T'), boards });
-  const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
 
-  it('refuses in each entry\'s words, naming the first face-slotted part in flat order', () => {
+  it('joineryRefusal is null in every entry for a face-slotted document', () => {
     const doc = docOf(part('Plain', false), part('Shelf', true), part('Shelf 2', true));
     expect(doc.boards[1]).toHaveProperty('biscuitSlots');
-    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with biscuit slots yet: Shelf.");
-    expect(joineryRefusal('repair', doc)).toBe("Repair can't join a part with biscuit slots yet: Shelf.");
-    expect(joineryRefusal('refine', doc)).toBe("Refine can't keep joints with a part with biscuit slots yet: Shelf.");
+    for (const e of ['joinery', 'repair', 'refine'] as const) expect(joineryRefusal(e, doc), e).toBeNull();
   });
-  it('a miter slot is named first (the spline step runs before the face step)', () => {
+  it('nor with a miter slot beside it (the chain had named the slot first)', () => {
     const SLOT = { id: 's1', end: 'max' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25 };
-    const doc = docOf(part('Shelf', true), { ...part('Rail', false), miterSlots: [SLOT] });
-    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a splined miter yet: Rail.");
+    expect(joineryRefusal('joinery', docOf(part('Shelf', true), { ...part('Rail', false), miterSlots: [SLOT] }))).toBeNull();
   });
-  it('a LINKED pair (the slots on the Shape) is refused by name, through the resolved part', () => {
+  it('nor a LINKED pair (the slots on the Shape)', () => {
     const linked = linkByRole(docOf(part('Plain', false), { ...part('Left', true), id: 'L' }, { ...part('Right', true), id: 'R' }), new Map([['L', 'side'], ['R', 'side']]));
     expect(linked.shapes).toHaveLength(1);
     expect(linked.boards.some((b) => 'biscuitSlots' in b)).toBe(false);
-    expect(joineryRefusal('joinery', linked)).toBe("Add joinery can't join a part with biscuit slots yet: Left.");
+    expect(joineryRefusal('joinery', linked)).toBeNull();
   });
-  it('Repair refuses a joined project with a face-slotted part in its own words, mutating nothing; one with no cuts has nothing to repair', () => {
-    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Shelf', true));
+  it('Repair runs its own steps: a lone hand-cut dado beside a face-slotted part has nothing to repair, mutating nothing', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [NOT_REFUSED_CUT] }, part('Shelf', true));
     const before = JSON.stringify(joined);
-    expect(repairDocument(joined)).toEqual({ refused: "Repair can't join a part with biscuit slots yet: Shelf." });
+    expect(repairDocument(joined)).toBeNull();
     expect(JSON.stringify(joined)).toBe(before);
     expect(repairDocument(docOf(part('Top', false), part('Shelf', true)))).toBeNull();
   });
-  it('a joined Refine refuses up front in Refine\'s words; an unjoined one is not refused by it', () => {
-    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Shelf', true));
+  it('a joined Refine is not refused up front: the lone dado reaches the gate, which refuses it in its own words', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [NOT_REFUSED_CUT] }, part('Shelf', true));
     const before = JSON.stringify(joined);
-    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with biscuit slots yet: Shelf." } });
+    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'joints', message: GATE_REFUSAL } });
     expect(JSON.stringify(joined)).toBe(before);
     const plain = docOf(part('Top', false), part('Shelf', true));
     expect(plainForRefine(plain)).toEqual({ plain, joints: null });
   });
-  it('a face-slot-free document is not refused by it', () => {
-    expect(joineryRefusal('joinery', docOf(part('Plain', false)))).toBeNull();
-  });
-  it('runJoinery refuses before any call', async () => {
-    const doc = docOf(part('Shelf', true));
-    const complete = vi.fn();
-    const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
-    expect(await runJoinery(client, doc, new AbortController().signal, () => {})).toEqual({ refused: "Add joinery can't join a part with biscuit slots yet: Shelf." });
+  it('runJoinery is not refused: a lone face-slotted part has no sites, and no call is made', async () => {
+    const { client, complete } = noCallClient();
+    expect(await runJoinery(client, docOf(part('Shelf', true)), new AbortController().signal, () => {})).toEqual({ noSites: true });
     expect(complete).not.toHaveBeenCalled();
   });
 });

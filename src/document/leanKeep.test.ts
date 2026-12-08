@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splineRefusal } from '../generate/joints/tapers';
+import { joineryRefusal } from '../generate/joints/tapers';
 import { splinedText } from './stretchText';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import type { Board, Mortise, RectTenon, SloydDocument, StoredBoard } from './types';
@@ -503,12 +503,12 @@ describe('Refine keeps a biscuited part by its own words (biscuits spec §9)', (
     const doc2 = migrateDocument({ ...createDocument('T'), definitions: [def2], instances: [{ id: 'i2', name: 'Frame', definition: 'd2', position: [0, 0, 0] as [number, number, number], rotation: 0 as const }] });
     expect(definitionKind(doc2, def2)).toBe('splined and biscuited miters and keyed miters');
   });
-  it('the joinery refusal and Stretch say biscuited; a splined part\'s words are unchanged', () => {
-    const flat = (d: ReturnType<typeof docOf>) => flatDocument(d);
-    expect(splineRefusal('joinery', flat(docOf(slot('10'))))).toBe("Add joinery can't join a part with a biscuited miter yet: Rail.");
-    expect(splineRefusal('refine', flat(docOf(slot('10'))))).toBe("Refine can't keep joints with a part with a biscuited miter yet: Rail.");
-    expect(splineRefusal('repair', flat(docOf(slot(), { ...slot('10'), id: 's2' })))).toBe("Repair can't join a part with a splined and biscuited miter yet: Rail.");
-    expect(splineRefusal('joinery', flat(docOf(slot())))).toBe("Add joinery can't join a part with a splined miter yet: Rail.");
+  it('Stretch says biscuited, a splined part\'s words are unchanged; joinery no longer refuses either kind (fu 970 D1)', () => {
+    for (const e of ['joinery', 'repair', 'refine'] as const) {
+      expect(joineryRefusal(e, docOf(slot('10'))), e).toBeNull();
+      expect(joineryRefusal(e, docOf(slot(), { ...slot('10'), id: 's2' })), e).toBeNull();
+      expect(joineryRefusal(e, docOf(slot())), e).toBeNull();
+    }
     expect(splinedText('Rail')).toBe("Rail has splined miters, so it can't be stretched — move the line off it.");
     expect(splinedText('Rail', 'biscuited')).toBe("Rail has biscuited miters, so it can't be stretched — move the line off it.");
   });

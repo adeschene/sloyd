@@ -9,6 +9,12 @@ import type { GeneratedDesign } from '../document/generated';
 import type { LlmClient, LlmRequest, LlmResult } from '../llm/types';
 import { findSites } from './joints/sites';
 import { GATE_REFUSAL } from './joints/unjoin';
+import * as fingerClaim from './joints/fingerClaim';
+
+vi.mock('./joints/fingerClaim', async (orig) => {
+  const a = await orig<typeof import('./joints/fingerClaim')>();
+  return { ...a, changedKept: vi.fn(a.changedKept) };
+});
 
 /**
  * Apron tenons spec §6 (the user's ruling): Refine keeps every part with a rectangular tenon or a mortise exactly, and its
@@ -148,9 +154,12 @@ describe('Refine keeps a tenoned apron and its mortised legs exactly, and their 
 describe('a joined Refine whose re-join would change a kept tenoned or mortised part names its kinds (fu 905 final review; fu 972)', () => {
   // Before the fix `joinChangedText` fell back to the box-joint sentence for a kept part with no finger sets, dovetails or
   // heads, so this read `… for its box joints …` of a part that has none. Measured by the final review's probe.
+  // fu 970 residue (d), option 2 (spec D6): thinning `Lower` only re-cuts the kept part's joinery pocket, which the guard now
+  // allows, so each case first comes back JOINED (rewritten from the old unjoined pin); the sentence is then pinned with the
+  // guard FORCED to name the same part (as run.test.ts forces it for box joints).
   const lower = (t: number, z: number) => createBoard({ id: 'lo', name: 'Lower', posture: 'on-edge', rotation: 0, length: 10.5, width: t < 0.7 ? 2.5 : 3, thickness: t, position: [-5.25, 3, z - t / 2] });
   /** Joins `Lower` into what it meets by Add joinery (mortise-tenon 1/2"), then Refines with a model that thins it. */
-  async function joinThenThin(mk: (t: number) => SloydDocument) {
+  async function joinThenThin(mk: (t: number) => SloydDocument, force?: string) {
     const d0 = mk(0.75);
     const f0 = flatDocument(d0);
     const sites = findSites(f0).filter((s) => f0.boards[s.enter]!.name === 'Lower');
@@ -165,21 +174,32 @@ describe('a joined Refine whose re-join would change a kept tenoned or mortised 
     const r = documentToDesign(mk(0.625), REFINE_MAX);
     if ('refused' in r) throw new Error(r.refused.message);
     const { client } = fakeClient([r.design]);
+    if (force !== undefined) vi.mocked(fingerClaim.changedKept).mockImplementationOnce(() => force);
     const out = await go(client, j.result.doc);
     if ('refused' in out) throw new Error(out.refused.message);
-    return out;
+    return { doc: j.result.doc, out };
+  }
+  /** D6: unforced, the run keeps its joints and `name` keeps its size, place and joint features; forced to name it, the sentence. */
+  async function joinedThenForced(mk: (t: number) => SloydDocument, name: string) {
+    const { doc, out } = await joinThenThin(mk);
+    expect(out.joints?.notJoined).toBeUndefined();
+    expect(out.joints!.kept).toBeGreaterThan(0);
+    const by = (d: SloydDocument) => flatDocument(d).boards.find((b) => b.name === name)!;
+    const pick = (b: Board) => ({ length: b.length, width: b.width, thickness: b.thickness, position: b.position, mortises: b.mortises, rectTenons: b.rectTenons });
+    expect(pick(by(out.doc))).toEqual(pick(by(doc)));
+    return (await joinThenThin(mk, name)).out;
   }
 
   it('at the ROOT: a mortised post', async () => {
     const mk = (t: number) => migrateDocument({ ...createDocument('Frame'), boards: [seat(), post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail(), lower(t, 0)] });
-    const out = await joinThenThin(mk);
+    const out = await joinedThenForced(mk, 'Post A');
     expect(out.joints?.notJoined).toBe('Joinery would have changed Post A, which Refine keeps as it is for its mortise, so the design comes back unjoined.');
   });
 
   it('at the ROOT: a post with two mortises names them plural, by its own count (copy review fu 972)', async () => {
     const two = (id: string, name: string, x: number, m: Mortise) => ({ ...post(id, name, x, m), mortises: [m, { ...m, id: `${m.id}2`, station: 20 }] });
     const mk = (t: number) => migrateDocument({ ...createDocument('Frame'), boards: [seat(), two('pa', 'Post A', -6, mA), two('pb', 'Post B', 6, mB), rail(), lower(t, 0)] });
-    const out = await joinThenThin(mk);
+    const out = await joinedThenForced(mk, 'Post A');
     expect(out.joints?.notJoined).toBe('Joinery would have changed Post A, which Refine keeps as it is for its mortises, so the design comes back unjoined.');
   });
 
@@ -188,7 +208,7 @@ describe('a joined Refine whose re-join would change a kept tenoned or mortised 
     const mk = (t: number) => migrateDocument({ ...createDocument('Stool'), boards: [seat(), lower(t, 5)],
       definitions: [{ id: 'dd', boards: [post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail(), plain('pc', 'Post C', -6), plain('pd', 'Post D', 6)], instances: [], hardware: [] }],
       instances: [{ id: 'i1', name: 'Base', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
-    const out = await joinThenThin(mk);
+    const out = await joinedThenForced(mk, 'Base › Post C');
     expect(out.joints?.notJoined).toBe('Joinery would have changed Base › Post C, which Refine keeps as it is for its tenons and mortises, so the design comes back unjoined.');
   });
 
@@ -198,7 +218,7 @@ describe('a joined Refine whose re-join would change a kept tenoned or mortised 
     const mk = (t: number) => migrateDocument({ ...createDocument('Stool'), boards: [seat(), lower(t, 5)],
       definitions: [{ id: 'dd', boards: [post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), bare(), plain('pc', 'Post C', -6), plain('pd', 'Post D', 6)], instances: [], hardware: [] }],
       instances: [{ id: 'i1', name: 'Base', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
-    const out = await joinThenThin(mk);
+    const out = await joinedThenForced(mk, 'Base › Post C');
     expect(out.joints?.notJoined).toBe('Joinery would have changed Base › Post C, which Refine keeps as it is for its mortises, so the design comes back unjoined.');
   });
 });

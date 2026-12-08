@@ -44,7 +44,7 @@ import * as fingerClaim from './joints/fingerClaim';
 
 vi.mock('./joints/fingerClaim', async (orig) => {
   const a = await orig<typeof import('./joints/fingerClaim')>();
-  return { ...a, changedBoxJointed: vi.fn(a.changedBoxJointed) };
+  return { ...a, changedKept: vi.fn(a.changedKept) };
 });
 vi.mock('./joints/featureZones', async (orig) => {
   const a = await orig<typeof import('./joints/featureZones')>();
@@ -1868,6 +1868,11 @@ describe('runRefine keeps box-jointed parts (box-joints spec §7)', () => {
     // tenons joinery then skips).
     expect(client.complete).toHaveBeenCalledTimes(1);
     expect(out.joints).toMatchObject({ chosen: 0, skipped: [] });
+    // fu 970 residue (a): the kept parts' meetings are ruled out before the call too, each with its left-alone note.
+    expect(out.joints!.notes).toEqual([
+      "Drawer left → Drawer stop: left as a butt — Drawer left has box joints, so joinery leaves its size and place alone.",
+      "Drawer right → Drawer stop: left as a butt — Drawer right has box joints, so joinery leaves its size and place alone.",
+    ]);
     expect(out.joints!.notJoined).toBeUndefined();
     expect(out.joints!.kept).toBeGreaterThan(0);
   });
@@ -1875,11 +1880,11 @@ describe('runRefine keeps box-jointed parts (box-joints spec §7)', () => {
   it('a re-join that would change a kept box-jointed part comes back UNJOINED, with the reason (the guard, forced)', async () => {
     const doc = migrateDocument({ ...joinedCase, boards: [...joinedCase.boards, ...drawerBoards(100)] });
     const { client } = fakeClient([plainEcho(doc)]);
-    const guard = vi.mocked(fingerClaim.changedBoxJointed);
+    const guard = vi.mocked(fingerClaim.changedKept);
     guard.mockImplementationOnce(() => 'Drawer left');
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), DRAWER, expect.any(Number));   // the re-ground's drop (fu 494)
+    expect(guard).toHaveBeenCalledWith(doc, out.doc, expect.anything(), DRAWER, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints).toEqual({ kept: 0, chosen: 0, dropped: 0, skipped: [], notes: [],
       notJoined: 'Joinery would have changed Drawer left, which Refine keeps as it is for its box joints, so the design comes back unjoined.' });
     // Unjoined: the case's joints are not re-applied; the drawer keeps its fingers.
@@ -1931,17 +1936,22 @@ describe('runRefine keeps box-jointed parts (box-joints spec §7)', () => {
     expect(drawerDef(out.doc)).toEqual(drawerDef(doc));
     expect(client.complete).toHaveBeenCalledTimes(1);
     expect(out.joints).toMatchObject({ chosen: 0, skipped: [] });
+    // fu 970 residue (a): the kept parts' meetings are ruled out before the call too, each with its left-alone note.
+    expect(out.joints!.notes).toEqual([
+      "Drawer 1 › Drawer left → Drawer stop: left as a butt — Drawer 1 › Drawer left has box joints, so joinery leaves its size and place alone.",
+      "Drawer 1 › Drawer right → Drawer stop: left as a butt — Drawer 1 › Drawer right has box joints, so joinery leaves its size and place alone.",
+    ]);
     expect(out.joints!.notJoined).toBeUndefined();
   });
 
   it('the re-join guard covers every part of a kept assembly, under its flat name', async () => {
     const doc = withDrawerAssembly(joinedCase);
     const { client } = fakeClient([plainEcho(doc)]);
-    const guard = vi.mocked(fingerClaim.changedBoxJointed);
+    const guard = vi.mocked(fingerClaim.changedKept);
     guard.mockImplementationOnce(() => 'Drawer 2 › Bottom');
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), ASSEMBLY_FLAT, expect.any(Number));   // the re-ground's drop (fu 494)
+    expect(guard).toHaveBeenCalledWith(doc, out.doc, expect.anything(), ASSEMBLY_FLAT, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints!.notJoined).toBe('Joinery would have changed Drawer 2 › Bottom, which Refine keeps as it is for its box joints, so the design comes back unjoined.');
     expect(drawerDef(out.doc)).toEqual(drawerDef(doc));
   });

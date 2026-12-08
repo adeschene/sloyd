@@ -136,7 +136,7 @@ export function biscuitSlotCutLine(n: number, size: BiscuitSize, end: CutFrom, f
   return checked(`${n} ${biscuitSlotNoun(size)}${n === 1 ? '' : 's'}${slid} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
 }
 
-/** The kinds of miter slot a part carries, in words for the Refine note, joinery and Stretch (biscuits spec §9): `splined`,
+/** The kinds of miter slot a part carries, in words for the Refine note and Stretch (biscuits spec §9): `splined`,
  *  `biscuited`, or `splined and biscuited` when mixed; `null` for none. */
 export function slotKindWord(slots: readonly { biscuit?: unknown }[] | undefined): 'splined' | 'biscuited' | 'splined and biscuited' | null {
   if (!slots || slots.length === 0) return null;
@@ -397,12 +397,6 @@ export function faceBiscuitCutLine(s: Pick<BiscuitSlot, 'face' | 'from' | 'biscu
 }
 /** Refine's kept-kind word for a part with face slots (`leanKeep.ts`): never containing `biscuited miters`. */
 export const FACE_BISCUITS_KIND = 'biscuited joints';
-/** Joinery, Repair and a joined Refine (inv 41, `joineryRefusal`): a part with face slots, in each entry's words. */
-export const FACE_SLOT_REFUSAL: Record<'joinery' | 'repair' | 'refine', (name: string) => string> = {
-  joinery: (n) => `Add joinery can't join a part with biscuit slots yet: ${n}.`,
-  repair: (n) => `Repair can't join a part with biscuit slots yet: ${n}.`,
-  refine: (n) => `Refine can't keep joints with a part with biscuit slots yet: ${n}.`,
-};
 /** Stretch (inv 64): a spanning part with face slots refuses whole. */
 export const biscuitSlotsAcross = (part: string) => `${part} has biscuit slots, so it can't be stretched — move the line off it.`;
 /** Dovetails and box joints (C10): a face slot ON the end's (or a lipped J edge's) face, where the joint goes:

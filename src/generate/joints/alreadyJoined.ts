@@ -1,16 +1,18 @@
 import type { FlatDocument, SloydDocument } from '../../document/document';
 import { buttJoints, type ButtJoint } from '../../document/biscuits';
+import { hasBiscuitSlots } from '../../document/biscuitSlots';
 import { looseTenonPlan, type LooseFields } from '../../document/looseTenonPlan';
 import { looseTenonJoints } from '../../document/looseTenons';
 import { hasMortises } from '../../document/mortises';
-import { definitionCopy } from '../../document/splines';
+import { biscuitJoints, definitionCopy } from '../../document/splines';
 import { featureAllowed } from './featureZones';
 import type { RuledOut } from './featureZones';
 import type { Site } from './sites';
 
-/** `featureAllowed`'s result after the loose-tenon trial, the sites already joined with a loose tenon (ids, in site order), and
- *  whether the document has ANY recognised loose pair (the site message says so, fu 905 r2 D3). */
-interface NarrowedSites { sites: Site[]; ruledOut: RuledOut[]; loose: number[]; usesLoose: boolean }
+/** `featureAllowed`'s result after the loose-tenon trial, the sites already joined with a loose tenon (ids, in site order),
+ *  whether the document has ANY recognised loose pair (the site message says so, fu 905 r2 D3), and the sites already joined
+ *  with face biscuits (ids, in site order; fu 970 D4). */
+interface NarrowedSites { sites: Site[]; ruledOut: RuledOut[]; loose: number[]; usesLoose: boolean; biscuited: number[] }
 
 /**
  * The sites joinery may still offer kinds at (fu 905 D4): THE narrowing, shared by `runJoinery` and the dialog's site step
@@ -28,8 +30,16 @@ interface NarrowedSites { sites: Site[]; ruledOut: RuledOut[]; loose: number[]; 
  * reports `loose`. `usesLoose` is whether that one recogniser call returned any pair (false, with no call, when no part has a
  * mortise). Then `looseTrial` (fu 905 r2 D1) keeps `loose-tenon` only where the planner joins the site.
  *
- * With no mortise on any part the recogniser is not called here; with no site left offering `loose-tenon` the planner is not called
- * either, and the result is `featureAllowed`'s, `loose: []`, `usesLoose: false` (byte for byte).
+ * Already biscuited (fu 970 D4), the same way: a site whose two parts are the `a`/`b` of a `biscuitJoints` entry (THE recogniser,
+ * inv 70) with at least one FACE pair is fixed as butt, its ruled-out entries removed (its own line replaces the left-alone line
+ * the pre-call gives its slotted entering part, fu 970 D2) and its id reported in `biscuited`. The same "across that contact"
+ * argument holds: face pairs need opposed mouths within `TOUCH`, so a pair between the site's two parts lies on its contact.
+ * A miter pair never matches: mitered corners make no site. Precedence as round 1: a site already in `loose` is not also put
+ * in `biscuited`. A pair the recogniser does not return (a faulted slot, a slot of another size) fixes nothing.
+ *
+ * With no mortise on any part the loose recogniser is not called here, with no face slot on any part the biscuit recogniser is
+ * not either; with no site left offering `loose-tenon` the planner is not called, and the result is `featureAllowed`'s,
+ * `loose: []`, `usesLoose: false`, `biscuited: []` (byte for byte).
  */
 export function narrowSites(doc: SloydDocument, flat: FlatDocument, found: readonly Site[]): NarrowedSites {
   const allowed = featureAllowed(flat, found);
@@ -52,7 +62,24 @@ export function narrowSites(doc: SloydDocument, flat: FlatDocument, found: reado
       }
     }
   }
-  return { sites: looseTrial(doc, flat, sites), ruledOut, loose, usesLoose };
+  const biscuited: number[] = [];
+  if (flat.boards.some(hasBiscuitSlots)) {
+    const key = (a: number, b: number) => `${Math.min(a, b)}|${Math.max(a, b)}`;
+    const pairs = new Set(biscuitJoints(flat).filter((j) => j.pairs.some((p) => p.kind === 'face')).map((j) => key(j.a, j.b)));
+    if (pairs.size > 0) {
+      const fixed = sites.map((s) => {
+        if (loose.includes(s.id) || !pairs.has(key(s.enter, s.receive))) return s;
+        biscuited.push(s.id);
+        return s.allowed.length === 1 && s.allowed[0] === 'butt' ? s : { ...s, allowed: ['butt' as const] };
+      });
+      if (biscuited.length > 0) {
+        const done = new Set(biscuited);
+        sites = fixed;
+        ruledOut = ruledOut.filter((r) => !done.has(r.site));
+      }
+    }
+  }
+  return { sites: looseTrial(doc, flat, sites), ruledOut, loose, usesLoose, biscuited };
 }
 
 /** The loose tenon planner's fields for joinery (fu 905 r2, Global Constraints): every one Auto; the model supplies no size. The

@@ -116,16 +116,17 @@ export default function App() {
     // The refusal is decided FIRST, from the un-narrowed sites, in runJoinery's own order: a refused project never pays
     // for (or risks) the trials.
     const refusal = decideJoineryRefusal('joinery', doc, flat, found);
-    if (refusal) return { flat, found, sites: found, loose: [], usesLoose: false, refusal };
+    if (refusal) return { flat, found, sites: found, loose: [], biscuited: [], usesLoose: false, refusal };
     try {
-      // THE narrowing runJoinery uses (fu 905 D4): a contact already joined with a loose tenon is fixed as butt and not priced.
-      const { sites, loose, usesLoose } = narrowSites(doc, flat, found);
-      return { flat, found, sites, loose, usesLoose, refusal: null };
+      // THE narrowing runJoinery uses (fu 905 D4, fu 970 D4): a contact already joined with a loose tenon or with face biscuits
+      // is fixed as butt and not priced.
+      const { sites, loose, biscuited, usesLoose } = narrowSites(doc, flat, found);
+      return { flat, found, sites, loose, biscuited, usesLoose, refusal: null };
     } catch (e) {
       // A latent recipe throw must not blank the app (fu 244). The dialog is REFUSED: it must never run with
       // un-narrowed sites, which would cut into a feature.
       console.error('Sloyd: checking features against joints threw', e);
-      return { flat, found, sites: found, loose: [], usesLoose: false, refusal: FEATURE_CHECK_FAILED };
+      return { flat, found, sites: found, loose: [], biscuited: [], usesLoose: false, refusal: FEATURE_CHECK_FAILED };
     }
   }, [dialog, doc]);
   const joinerySites = useMemo(() => (joineryFlat ? joineryFlat.sites.map((s) => siteLabel(s, joineryFlat.flat)) : []), [joineryFlat]);
@@ -146,7 +147,7 @@ export default function App() {
   // Over the NARROWED sites, so only the sites still sent to Claude are counted; null when every one is left butt.
   const joineryEstimate = useMemo(
     () => (llmReady && joineryFlat && !joineryRefusal
-      ? joineryEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, joineryFlat.sites, joineryFlat.loose, joineryFlat.usesLoose) : null),
+      ? joineryEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, joineryFlat.sites, [...joineryFlat.loose, ...joineryFlat.biscuited], joineryFlat.usesLoose) : null),
     [llmReady, joineryFlat, joineryRefusal, doc],
   );
   // The browser-level lumber and price settings (lumber yield and cost spec §2): read once, replaced on a

@@ -13,6 +13,10 @@ import type { Site } from './sites';
 import { defaultChoice, validChoice } from './choose';
 import { featureAllowed } from './featureZones';
 import { sameJoined } from './unjoin';
+import { narrowSites } from './alreadyJoined';
+import { biscuitJoints, splineJoints } from '../../document/splines';
+import { keyJoints } from '../../document/keyedMiters';
+import { biscuitCarcase, keyedBoxBottomUnder, keyedBoxWithDivider, splinedBoxWithDivider } from './slotJoineryFixtures';
 import { runRefine } from '../run';
 import { REFINE_MAX } from '../refine';
 import { documentToDesign } from '../../document/refineDesign';
@@ -321,6 +325,62 @@ describe('a mortised receiver still reads back (fu 905)', () => {
       // in most runs, or the property is not about it.
       expect(trial(doc, flat, sites, sets[0]!, old).clean).toBe(true);
       expect(joinedRuns).toBeGreaterThan(RUNS / 4);
+      expect(failures.slice(0, 5)).toEqual([]);
+    });
+  }
+});
+
+// fu 970 (spec Testing, "Property"; Task 8): the slot family. Each project's slots, kerfs and face slots come from the real
+// planners (`slotJoineryFixtures`), with plain parts for joinery to join. The sites are `runJoinery`'s (`narrowSites`: the
+// pre-call rules out a slotted part's grow kinds, D2; pockets meeting a slot, D3; a biscuited contact fixed butt, D4). The
+// file's own property — any Add joinery output over a valid choice set reads back through `plainForRefine` — every
+// stored slot, kerf and face slot byte-identical in the joined output and in the plain, and every recognised spline, key
+// and biscuit joint kept. MUTATED: `hasMiterKeys` dropped from `recipes.ts`' `jointed` → the keyed bottom-under family goes
+// red (a single rabbet trims and lifts the walls, `keyJoints` 4 → fewer); restored, green.
+describe('a slotted, keyed or face-biscuited project still reads back (fu 970)', () => {
+  const stored = (d: SloydDocument) => JSON.stringify(flatDocument(d).boards
+    .map((b) => [b.name, b.miterSlots ?? null, b.miterKeys ?? null, b.biscuitSlots ?? null])
+    .sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+  /** The recognised joints (THE recognisers, invs 68–70): a trimmed or moved slotted part keeps its stored slots LOCALLY, so
+   *  only these see a joint broken in the world (the anti-goal). */
+  const joints = (f: FlatDocument) => [splineJoints(f).length, keyJoints(f).length, biscuitJoints(f).reduce((n, j) => n + j.pairs.length, 0)];
+  const families: [string, () => SloydDocument, number][] = [
+    // [name, fixture, sites left for the model to join (allowed beyond butt) — measured, so a family that silently
+    //  loses every joinable site fails here instead of passing vacuously]
+    ['splined box + bottom between the walls + divider', splinedBoxWithDivider, 4],
+    ['keyed box + bottom between the walls + divider', keyedBoxWithDivider, 4],
+    ['face-biscuited carcase + shelf + divider', biscuitCarcase, 4],
+    // The rabbet sites trim and move the keyed walls unless every rabbet is chosen; D2's guard refuses the subsets post-call.
+    ['keyed box + bottom under the walls', keyedBoxBottomUnder, 4],
+  ];
+  for (const [name, make, joinable] of families) {
+    it(name, () => {
+      const doc = migrateDocument(make());
+      const flat = flatDocument(doc);
+      const { sites } = narrowSites(doc, flat, findSites(flat));
+      expect(sites.filter((s) => s.allowed.some((k) => k !== 'butt')).length).toBe(joinable);
+      const before = stored(doc);
+      const recognised = joints(flat);
+      expect(recognised.some((n) => n > 0)).toBe(true);
+      const old = new Set(checkDesign(flat, { width: null, depth: null, height: null, maxParts: flat.boards.length }).map(problemKey));
+      expect([...old]).toEqual([]);
+      const sets: JointChoice[][] = [sites.map((s) => defaultChoice(s, flat, sites))];
+      for (let n = 0; n < RUNS; n++) sets.push(sites.map((s) => { const c = randomChoice(s, flat); return validChoice(c, s, flat) ? c : { site: s.id, joint: 'butt' as const }; }));
+      const failures: string[] = [];
+      let cleanRuns = 0;
+      for (const [i, choices] of sets.entries()) {
+        const joined = applyJoints(flat, sites, choices);
+        if (JSON.stringify(joints(joined.doc)) !== JSON.stringify(recognised)) failures.push(`${i}: a joint broken ${JSON.stringify(joints(joined.doc))}`);
+        const tree = migrateDocument(writeBackFlat(doc, flat.boards, worldParts(joined.doc)));
+        if (stored(tree) !== before) failures.push(`${i}: the joined output moved a slot ${stored(tree)}`);
+        const r = trial(doc, flat, sites, choices, old);
+        if (r.clean) cleanRuns++;
+        if (r.refused !== null) { failures.push(`${i}${r.clean ? '' : ' (introduces a problem)'}: ${r.refused}`); continue; }
+        const base = plainForRefine(tree);
+        if (!('refused' in base) && stored(base.plain) !== before) failures.push(`${i}: the plain moved a slot ${stored(base.plain)}`);
+      }
+      expect(trial(doc, flat, sites, sets[0]!, old).clean).toBe(true);
+      expect(cleanRuns).toBeGreaterThan(RUNS / 4);
       expect(failures.slice(0, 5)).toEqual([]);
     });
   }

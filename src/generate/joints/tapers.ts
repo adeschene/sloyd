@@ -1,7 +1,5 @@
 import type { AngleConflict, AngleCut, Board, FlatDocument, Region, SloydDocument, TaperConflict } from '../../document/document';
 import { flatDocument, jointRefusal } from '../../document/document';
-import { FACE_SLOT_REFUSAL, slotKindWord } from '../../document/biscuitText';
-import { hasBiscuitSlots } from '../../document/biscuitSlots';
 import { hasCompoundCut, taperFields, throughOf, touchedRegion } from '../../document/angleCuts';
 import { axisDimensions, endFacing, spanFromWorldOffset } from '../../document/geometry';
 import { TOUCH, jointViolations, worldBox } from '../../document/designCheck';
@@ -12,9 +10,6 @@ import { tenonSection } from './recipes';
 import { findSites } from './sites';
 import { leans } from '../../document/lean';
 import { hasTenons } from '../../document/roundTenons';
-import { hasMiterSlots } from '../../document/miterSlots';
-import { hasMiterKeys } from '../../document/miterKeys';
-import { KEY_REFUSAL } from '../../document/keyText';
 import type { Site } from './sites';
 
 /**
@@ -165,45 +160,6 @@ export function tenonRefusal(entry: JoineryEntry, flat: FlatDocument): string | 
   return b ? TENON_TEXT[entry](b.name) : null;
 }
 
-const SPLINE_TEXT: Record<JoineryEntry, (name: string, kind: string) => string> = {
-  joinery: (n, k) => `Add joinery can't join a part with a ${k} miter yet: ${n}.`,
-  repair: (n, k) => `Repair can't join a part with a ${k} miter yet: ${n}.`,
-  refine: (n, k) => `Refine can't keep joints with a part with a ${k} miter yet: ${n}.`,
-};
-
-/**
- * The splined-miter refusal (splined miters spec §9, C8), `joineryRefusal`'s THIRD step, after `tenonRefusal`: a document with a
- * part carrying a miter slot is refused whole, naming its first such part in flat order. A slot is not a cut, and a re-join
- * would move the miter out from under it. A flat part is resolved, so a Shape's slots count for every user. Exported for the
- * same two callers as `tenonRefusal` (Repair and a joined Refine). Pure.
- */
-export function splineRefusal(entry: JoineryEntry, flat: FlatDocument): string | null {
-  const b = flat.boards.find(hasMiterSlots);
-  return b ? SPLINE_TEXT[entry](b.name, slotKindWord(b.miterSlots)!) : null;
-}
-
-/**
- * The keyed-miter refusal (keyed miters spec §9), `joineryRefusal`'s step after `splineRefusal`: a document with a part carrying
- * a key kerf is refused whole, naming its first such part in flat order. A kerf is not a cut, and a re-join would move the miter
- * out from under it. A flat part is resolved, so a Shape's kerfs count for every user. Exported for the same two callers as
- * `splineRefusal` (Repair and a joined Refine). Pure.
- */
-export function keyRefusal(entry: JoineryEntry, flat: FlatDocument): string | null {
-  const b = flat.boards.find(hasMiterKeys);
-  return b ? KEY_REFUSAL[entry](b.name) : null;
-}
-
-/**
- * The face-biscuit-slot refusal (butt biscuits spec §9; inv 41), `joineryRefusal`'s step after `keyRefusal`: a document with a part
- * carrying a face biscuit slot is refused whole, naming its first such part in flat order. A slot is not a cut, and a re-join's
- * resize would move the face out from under it (or the slot with an end measured from it). A flat part is resolved, so a Shape's
- * slots count for every user. Exported for the same two callers as `splineRefusal` (Repair and a joined Refine). Pure.
- */
-export function faceSlotRefusal(entry: JoineryEntry, flat: FlatDocument): string | null {
-  const b = flat.boards.find(hasBiscuitSlots);
-  return b ? FACE_SLOT_REFUSAL[entry](b.name) : null;
-}
-
 const COMPOUND_TEXT: Record<JoineryEntry, (name: string) => string> = {
   joinery: (n) => `Add joinery can't join a part with a compound end cut yet: ${n}.`,
   repair: (n) => `Repair can't join a part with a compound end cut yet: ${n}.`,
@@ -211,7 +167,7 @@ const COMPOUND_TEXT: Record<JoineryEntry, (name: string) => string> = {
 };
 
 /**
- * The compound-cut refusal (square-set legs spec §4), `joineryRefusal`'s SIXTH step, after `faceSlotRefusal`: a document
+ * The compound-cut refusal (square-set legs spec §4), `joineryRefusal`'s THIRD step, after `tenonRefusal`: a document
  * with a part carrying a compound end miter (`hasCompoundCut`) is refused whole, naming its first such part in flat
  * order. Only Level the ends makes one, on a leaning part (refused by the first step), so it fires only after Clear lean;
  * `rebaseAngleCuts` and the box-based read-back are then never reached for one. A flat part is resolved, so a Shape's cut
@@ -225,15 +181,16 @@ export function compoundRefusal(entry: JoineryEntry, flat: FlatDocument): string
 /**
  * THE joinery refusal (AI-tapers spec §4.2; AI-angles spec §3; splayed legs spec §8): a leaning part first
  * (`leaningRefusal`, in `entry`'s words), then a part with a round tenon (`tenonRefusal`, likewise), then a part with a
- * miter slot (`splineRefusal`, likewise), then a part with a key kerf (`keyRefusal`, likewise), then a part with a face biscuit slot (`faceSlotRefusal`, likewise), then a part with a compound end cut (`compoundRefusal`, likewise), then every taper or other angle cut running into a joint, one sentence per part,
+ * compound end cut (`compoundRefusal`, likewise), then every taper or other angle cut running into a joint, one sentence per part,
  * else null. `runJoinery`, the dialog and a joined Refine all call it, so they refuse in the same words. Holes, curves,
  * profiles and bands no longer refuse (joinery-features spec §3): `featureAllowed` narrows the sites. Nor does a rectangular tenon
- * or a mortise (fu 905 D1): joinery leaves such a part's size and place alone (`recipes.ts`' `jointed`), and `featureAllowed`
- * rules out the kinds that would grow or move it, or pocket into a mortise, before the call. Decided before any
+ * or a mortise (fu 905 D1), nor a miter slot, a key kerf or a face biscuit slot (fu 970 D1): joinery leaves such a part's size
+ * and place alone (`recipes.ts`' `jointed`), and `featureAllowed` rules out the kinds that would grow or move it, or pocket into a
+ * mortise or a slot, before the call; a contact already joined with face biscuits is never sent (`narrowSites`). Decided before any
  * call or mutation. `doc` is kept for the callers; only `flat` is read.
  */
 export function joineryRefusal(entry: JoineryEntry, doc: SloydDocument, flat: FlatDocument = flatDocument(doc), sites: readonly Site[] = findSites(flat)): string | null {
-  return leaningRefusal(entry, flat) ?? tenonRefusal(entry, flat) ?? splineRefusal(entry, flat) ?? keyRefusal(entry, flat) ?? faceSlotRefusal(entry, flat) ?? compoundRefusal(entry, flat) ?? jointRefusal(flat, taperConflicts(flat, sites), angleConflicts(flat, sites));
+  return leaningRefusal(entry, flat) ?? tenonRefusal(entry, flat) ?? compoundRefusal(entry, flat) ?? jointRefusal(flat, taperConflicts(flat, sites), angleConflicts(flat, sites));
 }
 
 /** The angle-at-joint rule on a DESIGN (AI-tapers spec 5.3; AI-angles spec §5.4): every conflict as an `angle-joint` fault, for evaluateDesign and Refine's preexisting set. */

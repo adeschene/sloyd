@@ -216,7 +216,7 @@ describe('no end-into-face site', () => {
     const { flat, found, out } = narrowed(doc);
     expect(found.length).toBeGreaterThan(0);
     expect(found.every((s) => s.kind !== 'end-into-face')).toBe(true);
-    expect(out).toEqual({ ...featureAllowed(flat, found), loose: [], usesLoose: false });
+    expect(out).toEqual({ ...featureAllowed(flat, found), loose: [], usesLoose: false, biscuited: [] });
     expect(out.sites).toBe(found);
     expect(planner).not.toHaveBeenCalled();
   });

@@ -6,9 +6,10 @@
 import type { ProfileKind } from './types';
 
 /** The feature that rules a kind out, as the line names it (joinery features P8): `<kind> profile` for an edge profile,
- *  `edge band` for a band (chunk 3), `mortises` for a mortise a pocket or a trim meets (apron tenons spec §6). A part joinery
+ *  `edge band` for a band (chunk 3), `mortises` for a mortise a pocket or a trim meets (apron tenons spec §6), `spline slots`, `biscuit slots` (a miter's or a
+ *  face's) and `key kerfs` for the slots and kerfs a pocket or a trim meets (fu 970 D3). A part joinery
  *  leaves ALONE is not a feature in the way: its line is `RuledOutLine`'s `leftAlone` form (copy review fu 972). */
-export type FeatureWord = 'holes' | 'mortises' | 'curve' | 'edge band' | 'roundover profile' | 'cove profile' | 'Roman ogee profile' | 'bead profile' | 'thumbnail profile' | 'chamfer profile';
+export type FeatureWord = 'holes' | 'mortises' | 'spline slots' | 'biscuit slots' | 'key kerfs' | 'curve' | 'edge band' | 'roundover profile' | 'cove profile' | 'Roman ogee profile' | 'bead profile' | 'thumbnail profile' | 'chamfer profile';
 /** An edge profile's word (`profileWord`'s values). */
 export type ProfileWord = Extract<FeatureWord, `${string} profile`>;
 const PROFILE_WORDS: Record<ProfileKind, ProfileWord> = {
@@ -35,12 +36,15 @@ function joined(words: string[]): string {
   return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
-/** The verb agrees with the feature word: `are` after `holes` and `mortises`, `is` otherwise (P8). A left-alone line names
+/** The plural feature words (`are`); every other takes `is` (P8). */
+const PLURAL: ReadonlySet<FeatureWord> = new Set<FeatureWord>(['holes', 'mortises', 'spline slots', 'biscuit slots', 'key kerfs']);
+
+/** The verb agrees with the feature word: `are` after a `PLURAL` word, `is` otherwise (P8). A left-alone line names
  *  the part's own sentence in the feature's place (the pre-call rules out every kind, so it is always the butt form today). */
 export function ruledOutLine(l: RuledOutLine): string {
   const head = `${l.enter} → ${l.receive}: `;
   if ('leftAlone' in l) return l.butt ? `${head}left as a butt — ${l.leftAlone}.` : `${head}${joined(l.kinds.map(word))} ruled out — ${l.leftAlone}.`;
-  const verb = l.feature === 'holes' || l.feature === 'mortises' ? 'are' : 'is';
+  const verb = PLURAL.has(l.feature) ? 'are' : 'is';
   return l.butt
     ? `${head}left as a butt — ${l.part}'s ${l.feature} ${verb} in the way of every joint.`
     : `${head}${joined(l.kinds.map(word))} ruled out — ${l.part}'s ${l.feature} ${verb} in the way.`;
@@ -50,4 +54,10 @@ export function ruledOutLine(l: RuledOutLine): string {
  *  sent, and named here in place of its ruled-out line. */
 export function alreadyLooseLine(enter: string, receive: string): string {
   return `${enter} → ${receive}: left as it is — already loose-tenoned.`;
+}
+
+/** The summary line for a site already joined with face biscuits (fu 970 D4): fixed as butt, never sent, and named here in
+ *  place of its ruled-out line. Worded as round 1's settled line (fu 972), not the spec's draft. */
+export function alreadyBiscuitedLine(enter: string, receive: string): string {
+  return `${enter} → ${receive}: left as it is — already biscuited.`;
 }

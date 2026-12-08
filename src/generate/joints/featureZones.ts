@@ -5,6 +5,13 @@ import { bandRegions, crossSectionOverlaps, featureMeetsBox, featureTouchesEnd, 
 import { runDim } from '../../document/profiles';
 import { hasMortises, mortiseRegion, mortisesOf } from '../../document/mortises';
 import { hasRectTenons } from '../../document/rectTenons';
+import { biscuitLens, hasMiterSlots, miterSlotsOf, slotPrism } from '../../document/miterSlots';
+import { isBiscuitSlot } from '../../document/biscuitModel';
+import { hasMiterKeys, keyPrism, miterKeysOf } from '../../document/miterKeys';
+import { biscuitSlotsOf, faceBiscuitLens, hasBiscuitSlots } from '../../document/biscuitSlots';
+import { DIMENSION_ORDER } from '../../document/geometry';
+import { cornerJointed } from '../../document/leanKeep';
+import type { V3 } from '../../document/angleCuts';
 import type { ShapedFeature } from '../../document/featureRegions';
 import type { FeatureWord } from '../../document/ruledOutText';
 import { applyJoints, tenonSection } from './recipes';
@@ -29,6 +36,45 @@ const holeRegions = (b: Board) => b.holes.flatMap((r) => holeInstances(b, r)).ma
  *  `flatDocument` gave it (apron tenons spec §6), and moved into the trial's frame by the running shift. (`resizeEnd` has
  *  re-anchored mortises since fu 721, so the mid-trial board's own would agree; reading the original once keeps the cache.) */
 type MortiseCache = (part: number) => Region[] | null;
+/** One part's stored miter slots, key kerfs and face biscuit slots (fu 970 D3), each as its word and its board-local box, read
+ *  once per `featureAllowed` call off the part as `flatDocument` gave it and moved into the trial's frame by the running shift,
+ *  as mortises are. */
+type SlotEntry = { word: FeatureWord; region: Region };
+type SlotCache = (part: number) => SlotEntry[] | null;
+const hasSlots = (b: Board) => hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
+/** The whole stock: the region of a slot, kerf or face slot whose shape cannot be built (spec D3: never ignored, CONSERVATIVE). */
+const stockBox = (b: Board): Region => ({ length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] });
+/** The box of a feature's vertices (DIMENSION_ORDER), or the whole stock when any bound is not finite. */
+const boxOf = (b: Board, ps: readonly V3[]): Region => {
+  const out = {} as Region;
+  DIMENSION_ORDER.forEach((d, i) => { out[d] = [Math.min(...ps.map((p) => p[i]!)), Math.max(...ps.map((p) => p[i]!))]; });
+  return DIMENSION_ORDER.every((d) => Number.isFinite(out[d][0]) && Number.isFinite(out[d][1])) ? out : stockBox(b);
+};
+/** Each slot's, kerf's and face slot's region through its ONE reader: a spline slot's prism (`slotPrism`, mouth and floor), a
+ *  biscuit slot's JUDGED lens (`biscuitLens`, never the drawn one, inv 68), a kerf's prism (`keyPrism`) and a face slot's JUDGED
+ *  lens (`faceBiscuitLens`, inv 70). The box holds every vertex, so it is CONSERVATIVE (it may be larger than the feature, never
+ *  smaller); a reader that returns null (no usable miter, a kerf off its edge) gives the whole stock. */
+function slotRegions(b: Board): SlotEntry[] {
+  const out: SlotEntry[] = [];
+  for (const s of miterSlotsOf(b)) {
+    if (isBiscuitSlot(s)) {
+      const l = biscuitLens(b, s, 'judged');
+      out.push({ word: 'biscuit slots', region: l ? boxOf(b, [...l.near, ...l.far, ...l.mouth]) : stockBox(b) });
+    } else {
+      const p = slotPrism(b, s);
+      out.push({ word: 'spline slots', region: p ? boxOf(b, [...p.mouth, ...p.floor]) : stockBox(b) });
+    }
+  }
+  for (const k of miterKeysOf(b)) {
+    const p = keyPrism(b, k);
+    out.push({ word: 'key kerfs', region: p ? boxOf(b, [...p.near, ...p.far]) : stockBox(b) });
+  }
+  for (const f of biscuitSlotsOf(b)) {
+    const l = faceBiscuitLens(b, f, 'judged');
+    out.push({ word: 'biscuit slots', region: boxOf(b, [...l.near, ...l.far, ...l.mouth]) });
+  }
+  return out;
+}
 const hasShaped = (b: Board) => b.curves.length > 0 || b.profiles.length > 0;
 
 /** A conflict: the part (a flat-document index) and the feature met. */
@@ -44,8 +90,8 @@ type BandCache = (part: number) => Bands | null;
  *  (fu 905 r2 D2, the pre-call trial in `alreadyJoined.ts`). */
 type TrialKind = Exclude<JointKind, 'butt' | 'loose-tenon'>;
 /** Whether a kind GROWS (mortise-tenon, dado, stopped dado) or MOVES (rabbet, half-lap) a site's ENTERING part (`site.enter`):
- *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon or
- *  a mortise, since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
+ *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon,
+ *  a mortise, a miter slot, a key kerf or a face biscuit slot (fu 970 D2), box joints or dovetails (fu 970 residue a), since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
  *  `TrialKind`, so a new kind does not compile until it is decided here: one that only pockets the receiver would be `false`,
  *  and stay open to the trials. */
 const GROWS_OR_MOVES_E = { 'mortise-tenon': true, dado: true, 'stopped-dado': true, rabbet: true, 'half-lap': true } satisfies Record<TrialKind, boolean>;
@@ -79,6 +125,12 @@ const original = (box: Region, shift: Record<Dimension, number>): Region => {
  * first; and what this watch does not see (a move, growth at a mortise-free end) is left to `applyJoints`' own skip after
  * the call (D2).
  *
+ * SLOTS, KERFS AND FACE SLOTS (fu 970 D3) are judged as mortises, after them, each by its region (`slotRegions`: the box of
+ * its prism or JUDGED lens, or the whole stock where its shape cannot be built), word `spline slots`, `biscuit slots` or
+ * `key kerfs`: a POCKET or a trim's slab meeting a receiver's slot rules the kind out before the call. An ENTERING part with
+ * any of them never reaches a trial either (fu 970 D2): the pre-call `leftAlone` rules out every kind that would grow or move
+ * it, as for a mortise, so the growing-end check is a backstop there too.
+ *
  * CURVES AND PROFILES (joinery features P4–P7): judged on the part as `flatDocument` gave it (`shapes`, never a view of a
  * mid-trial board: `geometryBoard` is memoised per object). A pocket's box or a trim's slab is moved into that frame by
  * the part's running min-end growth in this trial (`shift`, from 0).
@@ -109,7 +161,7 @@ const original = (box: Region, shift: Record<Dimension, number>): Region => {
  * trials, and trims only in rabbet units. A new recipe that resizes one end twice in a trial must carry the end's running
  * offset into these tests first.
  */
-function watchFeatures(shapes: ShapeCache, bands: BandCache, mortises: MortiseCache, kind: TrialKind): { watch: JoinWatch; hit: () => Hit | null } {
+function watchFeatures(shapes: ShapeCache, bands: BandCache, mortises: MortiseCache, slots: SlotCache, kind: TrialKind): { watch: JoinWatch; hit: () => Hit | null } {
   let hit: Hit | null = null;
   const shifts = new Map<number, Record<Dimension, number>>();
   const shiftOf = (part: number) => {
@@ -118,18 +170,21 @@ function watchFeatures(shapes: ShapeCache, bands: BandCache, mortises: MortiseCa
     return s;
   };
   /** The bore-like feature a test (in the board's frame as it now stands) meets: its holes (re-anchored by each resize, so
-   *  read off `board`), then its mortises (read off the ORIGINAL part, moved into this frame by the running shift). */
+   *  read off `board`), then its mortises, then its slots, kerfs and face slots (fu 970 D3; the first in `slotRegions`' order
+   *  names the word), both read off the ORIGINAL part and moved into this frame by the running shift. */
   const boreHit = (part: number, board: Board, test: (r: Region) => boolean): FeatureWord | null => {
     if (holeRegions(board).some(test)) return 'holes';
     const ms = mortises(part);
-    if (!ms) return null;
+    const ss = slots(part);
+    if (!ms && !ss) return null;
     const shift = shiftOf(part);
     const now = (r: Region): Region => {
       const out = { ...r };
       for (const d of DIMS) out[d] = [r[d][0] + shift[d], r[d][1] + shift[d]];
       return out;
     };
-    return ms.some((r) => test(now(r))) ? 'mortises' : null;
+    if (ms && ms.some((r) => test(now(r)))) return 'mortises';
+    return ss?.find((e) => test(now(e.region)))?.word ?? null;
   };
   const meets = (part: number, box: Region, skip?: (s: Shapes, f: ShapedFeature) => boolean): Hit | null => {
     const s = shapes(part);
@@ -222,17 +277,17 @@ function watchFeatures(shapes: ShapeCache, bands: BandCache, mortises: MortiseCa
  * trial meets no feature. Every recipe refusal is decided before it resizes or cuts anything (inv 41), so a joint the trial
  * skips reports nothing; its conflicts are dropped all the same (the ruling: a skipped trial rules nothing out).
  */
-function trial(flat: FlatDocument, sites: readonly Site[], choices: JointChoice[], shapes: ShapeCache, bands: BandCache, mortises: MortiseCache, kind: TrialKind): Hit | null {
-  const { watch, hit } = watchFeatures(shapes, bands, mortises, kind);
+function trial(flat: FlatDocument, sites: readonly Site[], choices: JointChoice[], shapes: ShapeCache, bands: BandCache, mortises: MortiseCache, slots: SlotCache, kind: TrialKind): Hit | null {
+  const { watch, hit } = watchFeatures(shapes, bands, mortises, slots, kind);
   const result = applyJoints(flat, sites as Site[], choices, watch);
   if (choices.every((c) => result.skipped.some((s) => s.site === c.site))) return null;
   return hit();
 }
 
 /** The first conflict over a kind's trials, or null. */
-const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoice[][], kind: TrialKind, shapes: ShapeCache, bands: BandCache, mortises: MortiseCache): Hit | null => {
+const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoice[][], kind: TrialKind, shapes: ShapeCache, bands: BandCache, mortises: MortiseCache, slots: SlotCache): Hit | null => {
   for (const choices of trials) {
-    const hit = trial(flat, sites, choices, shapes, bands, mortises, kind);
+    const hit = trial(flat, sites, choices, shapes, bands, mortises, slots, kind);
     if (hit !== null) return hit;
   }
   return null;
@@ -241,7 +296,7 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
 /**
  * THE one decider of which joint kinds features rule out, per site (joinery-holes spec §3.5; P1: zones by trial). Each
  * (site, kind) is joined alone in a watched trial at the size that reaches furthest, and the kind is ruled out when the
- * trial would cut, grow or trim into a hole, a mortise, a curve, a profile (P4–P7) or an edge band (P9–P11). Pure, and decided before any call or mutation (inv 41).
+ * trial would cut, grow or trim into a hole, a mortise, a miter slot, a key kerf, a face biscuit slot (fu 970 D3), a curve, a profile (P4–P7) or an edge band (P9–P11). Pure, and decided before any call or mutation (inv 41).
  * - Pre-call (fu 905 D2): at a site whose ENTERING part has a rect tenon or a mortise, every non-butt kind, before any
  *   trial, naming that part (`mortises` when it has a mortise, else `tenons`): `applyJoints` leaves that part alone.
  * - mortise-tenon at `tenonLength[1]`, dado at `dadoDepth[1]`.
@@ -257,11 +312,11 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
  *   conflict rules rabbet out at every member, a trimmed part's included: a unit is resolved as one.
  *
  * `sites` comes back in order with the same ids; a narrowed site (fewer kinds or fewer stop ends) is a new object, every
- * other keeps its identity, and with nothing narrowed the same array comes back (with no hole, curve, profile or band anywhere, byte for byte). `ruledOut` lists each
+ * other keeps its identity, and with nothing narrowed the same array comes back (with no hole, mortise, rect tenon, box joint, dovetail, slot, kerf, curve, profile or band anywhere, byte for byte). `ruledOut` lists each
  * (site, kind) in site order then `allowed` order, which `allowedFor` builds in JOINTS order, naming the first part met.
  */
 export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { sites: Site[]; ruledOut: RuledOut[] } {
-  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || hasShaped(b) || b.bands.length > 0)) return { sites: sites as Site[], ruledOut: [] };
+  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || cornerJointed(b) || hasShaped(b) || b.bands.length > 0 || hasSlots(b))) return { sites: sites as Site[], ruledOut: [] };
   // Each part's curves and profiles, read once off the part as flatDocument gave it (P5; applyJoints clones, so it is
   // never mutated). A part with none is never read (a holes-only project takes chunk 1's path alone).
   const cache = new Map<number, Shapes | null>();
@@ -281,6 +336,12 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     if (!mortiseCache.has(part)) { const b = flat.boards[part]!; mortiseCache.set(part, hasMortises(b) ? mortisesOf(b).map((m) => mortiseRegion(b, m)) : null); }
     return mortiseCache.get(part)!;
   };
+  // Each part's slot, kerf and face slot regions, likewise read once off the part as flatDocument gave it (fu 970 D3).
+  const slotCache = new Map<number, SlotEntry[] | null>();
+  const slots: SlotCache = (part) => {
+    if (!slotCache.has(part)) { const b = flat.boards[part]!; slotCache.set(part, hasSlots(b) ? slotRegions(b) : null); }
+    return slotCache.get(part)!;
+  };
   const units = new Map<string, Hit | null>();
   const unitKey = (s: Site) => `${s.enter}|${s.axis}|${s.side}`;
   const rabbetUnit = (s: Site): Hit | null => {
@@ -288,7 +349,7 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     if (!units.has(key)) {
       const members = sites.filter((m) => m.allowed.includes('rabbet') && unitKey(m) === key);
       const at = (i: 0 | 1) => members.map((m): JointChoice => ({ site: m.id, joint: 'rabbet', depth: rangesOf(m, flat).rabbetDepth[i] }));
-      units.set(key, firstHit(flat, sites, [at(0), at(1)], 'rabbet', shapes, bands, mortises));
+      units.set(key, firstHit(flat, sites, [at(0), at(1)], 'rabbet', shapes, bands, mortises, slots));
     }
     return units.get(key)!;
   };
@@ -299,15 +360,15 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     const key = unitKey(s);
     if (!laps.has(key)) {
       const members = sites.filter((m) => m.allowed.includes('half-lap') && unitKey(m) === key);
-      laps.set(key, firstHit(flat, sites, [members.map((m): JointChoice => ({ site: m.id, joint: 'half-lap' }))], 'half-lap', shapes, bands, mortises));
+      laps.set(key, firstHit(flat, sites, [members.map((m): JointChoice => ({ site: m.id, joint: 'half-lap' }))], 'half-lap', shapes, bands, mortises, slots));
     }
     return laps.get(key)!;
   };
   const conflict = (s: Site, kind: TrialKind): Hit | null => {
     const r = rangesOf(s, flat);
     switch (kind) {
-      case 'mortise-tenon': return firstHit(flat, sites, [[{ site: s.id, joint: kind, tenonLength: r.tenonLength[1] }]], kind, shapes, bands, mortises);
-      case 'dado': return firstHit(flat, sites, [[{ site: s.id, joint: kind, depth: r.dadoDepth[1] }]], kind, shapes, bands, mortises);
+      case 'mortise-tenon': return firstHit(flat, sites, [[{ site: s.id, joint: kind, tenonLength: r.tenonLength[1] }]], kind, shapes, bands, mortises, slots);
+      case 'dado': return firstHit(flat, sites, [[{ site: s.id, joint: kind, depth: r.dadoDepth[1] }]], kind, shapes, bands, mortises, slots);
       case 'stopped-dado': throw new Error('stopped-dado is judged per end (`endHits`)');
       case 'half-lap': return lapUnit(s);
       case 'rabbet': return rabbetUnit(s);
@@ -317,16 +378,17 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
   /** Each stop end's trial alone (in `stopEnds` order): its first conflict, or null when that end clears. */
   const endHits = (s: Site): (Hit | null)[] => {
     const r = rangesOf(s, flat);
-    return s.stopEnds.map((e) => firstHit(flat, sites, [[{ site: s.id, joint: 'stopped-dado', depth: r.dadoDepth[1], stopAt: e, inset: r.inset(e)[0] }]], 'stopped-dado', shapes, bands, mortises));
+    return s.stopEnds.map((e) => firstHit(flat, sites, [[{ site: s.id, joint: 'stopped-dado', depth: r.dadoDepth[1], stopAt: e, inset: r.inset(e)[0] }]], 'stopped-dado', shapes, bands, mortises, slots));
   };
 
   // Pre-call (fu 905 D2): a kind that grows or moves the ENTERING part (`GROWS_OR_MOVES_E`: every non-butt kind today) would
-  // be skipped by `applyJoints` on a part with a rect tenon or a mortise, so its trial would rule nothing out. Each such kind
-  // is ruled out here, before any trial, marked `leftAlone` (its line is the part's left-alone sentence, fu 972). Box-jointed
-  // and dovetailed parts are not (they keep the post-call skip); a carried rider or a trimmed third part stays a post-call refusal.
+  // be skipped by `applyJoints` on a part with a rect tenon or a mortise, or (fu 970 D2) a miter slot, a key kerf or a face
+  // biscuit slot, or (fu 970 residue a) box joints or dovetails (`cornerJointed`), so its trial would rule nothing out. Each
+  // such kind is ruled out here, before any trial, marked `leftAlone` (its line is the part's left-alone sentence, fu 972),
+  // never sent or priced. A carried rider or a trimmed third part stays a post-call refusal.
   const leftAlone = (s: Site): boolean => {
     const b = flat.boards[s.enter]!;
-    return hasMortises(b) || hasRectTenons(b);
+    return cornerJointed(b) || hasMortises(b) || hasRectTenons(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
   };
 
   const ruledOut: RuledOut[] = [];
