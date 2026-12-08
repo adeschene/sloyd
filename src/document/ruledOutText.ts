@@ -55,3 +55,9 @@ export function ruledOutLine(l: RuledOutLine): string {
 export function alreadyLooseLine(enter: string, receive: string): string {
   return `${enter} → ${receive}: left as it is — already loose-tenoned.`;
 }
+
+/** The summary line for a site already joined with face biscuits (fu 970 D4): fixed as butt, never sent, and named here in
+ *  place of its ruled-out line. Worded as round 1's settled line (fu 972), not the spec's draft. */
+export function alreadyBiscuitedLine(enter: string, receive: string): string {
+  return `${enter} → ${receive}: left as it is — already biscuited.`;
+}

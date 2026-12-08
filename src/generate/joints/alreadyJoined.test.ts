@@ -187,7 +187,7 @@ describe('narrowSites (fu 905 D4)', () => {
     const doc = migrateDocument({ ...createDocument('Plain'), boards: [post('pa', 'Post A', -6), post('pb', 'Post B', 6), rail('ra', 'Rail', 10), rail('lo', 'Lower', 3)] }) as SloydDocument;
     const { flat, found, out } = narrowed(doc);
     expect(found.length).toBe(4);
-    expect(out).toEqual({ ...featureAllowed(flat, found), loose: [], usesLoose: false });
+    expect(out).toEqual({ ...featureAllowed(flat, found), loose: [], usesLoose: false, biscuited: [] });
     expect(out.sites).toBe(found);
     expect(state.own).toBe(0);
     expect(planner).toHaveBeenCalledTimes(1);
