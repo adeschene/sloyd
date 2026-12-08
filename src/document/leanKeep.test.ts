@@ -172,7 +172,7 @@ describe('Refine keeps a box-jointed ASSEMBLY whole (box-joints spec §7, Amende
     expect(out.replaced).toEqual(['Drawer 2']);
   });
 
-  it('lean-only (no box joints): a model placement named like a kept leg survives, renamed by the gate, as before', () => {
+  it('lean-only (no box joints): a model placement named like a kept leg is dropped and listed as replaced (fu 443)', () => {
     const doc = stoolDocument();
     const kept = keptParts(doc);
     expect(kept.names).toContain('Front right');
@@ -180,9 +180,23 @@ describe('Refine keeps a box-jointed ASSEMBLY whole (box-joints spec §7, Amende
     const d = design(doc);
     const out = designToDocument({ ...d, assemblies: [{ name: 'Crate', parts: [part('Slat', [0, 0, 0], [12, 4, 0.5])], placements: [{ name: 'Front right', at: { x: 60, y: 0, z: 0 } }] }] },
       { centre: false, kept });
-    expect(out.doc.instances.map((i) => i.name)).toEqual(['Front right (1)']);
+    // Its only placement echoed the kept leg, so the assembly goes silently, as an emptied echo of a kept placement does.
+    expect(out.doc.instances).toEqual([]);
+    expect(out.doc.definitions).toEqual([]);
     expect(out.doc.boards.filter((b) => b.name === 'Front right')).toEqual(kept.boards.filter((b) => b.name === 'Front right'));
-    expect(out.replaced).toEqual([]);
+    expect(out.replaced).toEqual(['Front right']);
+    expect(out.rejected).toEqual([]);
+  });
+
+  it('fu 443: an echoing placement is dropped and the assembly\'s other placement kept; a placement the gate only trims onto a kept leg is renamed', () => {
+    const doc = stoolDocument();
+    const kept = keptParts(doc);
+    const d = design(doc);
+    const out = designToDocument({ ...d, assemblies: [{ name: 'Crate', parts: [part('Slat', [0, 0, 0], [12, 4, 0.5])],
+      placements: [{ name: 'Front right', at: { x: 60, y: 0, z: 0 } }, { name: 'Crate', at: { x: 80, y: 0, z: 0 } }, { name: 'Front left ', at: { x: 100, y: 0, z: 0 } }] }] },
+    { centre: false, kept });
+    expect(out.doc.instances.map((i) => i.name)).toEqual(['Crate', 'Front left (1)']);
+    expect(out.replaced).toEqual(['Front right']);
     expect(out.rejected).toEqual([]);
   });
 

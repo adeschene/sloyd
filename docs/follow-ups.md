@@ -7389,6 +7389,7 @@ drop (spec §8(e)) catches a LOOSE model part whose cleaned name equals a kept f
 the kept part of the same name: …` line. A model assembly PLACEMENT with that name is not dropped: the load gate's dedupe renames it
 (inv 8), and nothing reports it.
 **Status:** open (minor).
+**Status:** CLOSED 2026-12-08 on branch `followups-2026-12-08` (not merged, not deployed; no schema change), by the user's ruling ("drop it, list as replaced", of three: drop, keep the rename with a new note, leave): `designToDocument` now drops a model placement whose cleaned name EXACTLY equals a kept root part's name, and lists it on the existing `Replaced by the kept part of the same name: …` line, as a loose part and a placement reusing a kept placement's name already are (box-joints spec §7). An assembly left with no placement goes silently, as before for an echo. R1 stands: a placement the gate only TRIMS onto a kept name is renamed (exact compare). `leanKeep.test.ts`' "renamed by the gate, as before" test now pins the drop, and a new test keeps the same assembly's other placement and renames a trimmed one. Mutated (the placement filter, then the replaced list, each back on kept placement names only): 2 red each.
 
 **444. The tip footprint of a leaning part uses its feet's bounding boxes (Task 11 minor; final review should triage).** `designCheck.ts`
 `feet(i)` gives the axis-aligned bounding box of each floor polygon, as the plan said. A splayed foot's cut face is a sloped-section

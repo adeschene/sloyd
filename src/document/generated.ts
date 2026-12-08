@@ -702,7 +702,8 @@ function restoreCurves(board: Board, made: readonly Omit<CurveCut, 'id'>[], orig
  * band types are first widened by `mintBandTypes` over every `edging` the design names, AI-bands spec §3.1; `opts.kept`,
  * Refine: the original's leaning parts and their Shapes, put in as stored, with no floor shift, and a model part reusing
  * one's flat name dropped and listed in `replaced`, splayed legs spec §8; and its box-jointed assemblies, definition and
- * placements, the same way, a model placement or loose part reusing a kept placement's name dropped too, box-joints spec §7) —
+ * placements, the same way, a model placement or loose part reusing a kept placement's name dropped too, box-joints spec §7, and a
+ * model placement reusing a kept root part's name, fu 443) —
  * then migrateDocument, the same gate an imported file passes, which dedupes names (inv 8), checks ids (inv 33) and
  * prunes a custom material no part uses.
  *
@@ -717,8 +718,10 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
   // before anything converts, so the load gate's name dedupe never renames it past the drop. A kept part is a root part,
   // so only a loose part can share its flat name (an assembly part's is `Placement › Part`).
   // A kept ASSEMBLY's placement names join them (box-joints spec §7, Amended, R2): a loose part or a model placement reusing
-  // one is dropped (a placement only against kept PLACEMENT names: one named like a kept root part is renamed by the gate,
-  // as before, R1 keeping the root part's name), and an assembly left with no placement goes silently (it echoed the kept one; never `unplaced`). A loose
+  // one is dropped, and so is a model placement reusing a kept ROOT part's name (fu 443, the user's ruling 2026-12-08: the model
+  // was shown the kept part by that name, so it is an echo, as a loose part is; before, the gate renamed it and nothing said so).
+  // A placement is compared EXACTLY (R1: one the gate only TRIMS onto a kept name is renamed, never the kept one). An assembly
+  // left with no placement goes silently (it echoed the kept one; never `unplaced`). A loose
   // part is compared with a kept placement in the gate's form (trimmed, blank as `Board`: `validateBoard`'s): the root's dedupe runs parts
   // BEFORE assemblies, so prepending (R1) cannot save a kept placement from a part only whitespace sets apart.
   const keptNames = new Set([...(opts.kept?.names ?? []), ...(opts.kept?.placements ?? [])]);
@@ -727,12 +730,12 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
   const looseNames = design.parts.map((p) => clean(p.name));
   const looseParts = design.parts.filter((_, i) => !echoes(looseNames[i]!));
   const assembliesIn = (design.assemblies ?? []).flatMap((a) => {
-    const placements = a.placements.filter((pl) => !keptPlacementNames.has(clean(pl.name)));
+    const placements = a.placements.filter((pl) => !keptNames.has(clean(pl.name)));
     if (placements.length === a.placements.length) return [a];
     return placements.length === 0 ? [] : [{ ...a, placements }];
   });
   const replaced = [...new Set([...looseNames.filter(echoes).map((n) => (keptNames.has(n) ? n : n.trim() || 'Board')),
-    ...(design.assemblies ?? []).flatMap((a) => a.placements.map((pl) => clean(pl.name)).filter((n) => keptPlacementNames.has(n)))])];
+    ...(design.assemblies ?? []).flatMap((a) => a.placements.map((pl) => clean(pl.name)).filter((n) => keptNames.has(n)))])];
   // Every edging key the design names, minted once design-wide BEFORE any part converts (AI-bands spec §3.1, builder check
   // B4), against the catalog parseDesign judged the keys by (controller ruling 1). A part whose bands are carried (its
   // original had curves, AI-curves spec B1) is skipped: its bands are ignored, and an edging it names must not leave an
