@@ -52,12 +52,14 @@ must be selected. Otherwise moving `P` would leave that corner wrong: refuse, na
    face biscuit slots (moving `P` would carry one off its partner; CONSERVATIVE: some of these pair with nothing, the user moves
    `P` by hand then);
 4. a CONTACT the move would change: judged for EVERY world occurrence of `P`'s storage (`storageKey`; in a Definition every copy
-   moves, D2), each moved by the same shift in its own world frame, against every world part `X` other than that occurrence's
-   corner partners in this plan. On world extents (`partBounds`, so a leaning `X` reads its real extent, inv 57), the relation is
+   moves, D2), each moved by the same shift in its own world frame, against every other world part `X` (its own corner partners
+   included: their ends run through its slab, OVERLAPPING before and after, so they never refuse; Amended in build, M11). On world extents (`partBounds`, so a leaning `X` reads its real extent, inv 57), the relation is
    one of three states: APART (some axis's gap more than `TOUCH`), OVERLAPPING (every axis more than `TOUCH` deep) or TOUCHING (the
    rest). Allowed: the same state before and after, or APART → TOUCHING (the move only returns `P` into wood it occupied when the
    joint was cut). Every other transition refuses: a lost touch (a divider butting Back's inside), a lost engagement (a bottom in a
    groove in Back, shifted past the groove: OVERLAPPING → APART, or OVERLAPPING → TOUCHING), a new overlap.
+D4.4 is judged on the WRITTEN plan (`writeCorners`), so it comes after every refusal of the planner's own steps, just before the
+link post-condition (Amended in build: the occurrences' after-places exist only there).
 The words are a new `CornerCopy.moveOut` family (one function per reason), in `cornerText.ts`, shared by both kinds' copy.
 
 **D5. A note says what moved.** A plan that moved a part adds, after the kind's first note: `Moved Back 1/8" out to meet the ends of
