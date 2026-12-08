@@ -1,6 +1,7 @@
 import { createBoard, holeFaults, holeInStock, partGeometry, stockChecks } from '../document/document';
 import type { Board } from '../document/document';
 import { bodyMesh, holesMesh } from './grainTiling';
+import { holeVoidGeometry } from './holeVoids';
 import { BOLT, CAM } from '../document/camBoltFixtures';
 
 /**
@@ -123,5 +124,37 @@ describe('a holed part rebuilds inside a frame (Task 11b)', () => {
       expect(holeInStock(b, h, stockChecks(b))).toBe(true);
     }
     expect(minOf9([], (length) => camLocks(length))).toBeLessThanOrEqual(40);
+  });
+});
+
+/*
+ * X-ray hole voids (fu 830): the selected part's ghost is built on every rebuild of that part while X-ray is on (a resize
+ * drag). Measured 2026-12-08 (minimum of 9): the two shelf-pin rows 3.6–5.5 ms against a 21 ms full rebuild; the headed rows
+ * 7 ms against 34 ms. A build with three's computeVertexNormals and growing number arrays measured about 16 ms on the pins:
+ * these bounds catch that. Minimums, lowered only (inv 50).
+ */
+function voidsMinOf9(make: (length: number) => Board): number {
+  const once = () => {
+    tick += 1;
+    const board = make(30 + tick * 1e-6);
+    const { holes } = partGeometry(board);
+    const start = performance.now();
+    holeVoidGeometry(board, holes)?.dispose();
+    return performance.now() - start;
+  };
+  for (let i = 0; i < 3; i += 1) once();
+  return Math.min(...Array.from({ length: 9 }, once));
+}
+
+describe('a holed part builds its X-ray voids inside a frame (fu 830)', () => {
+  it('two shelf-pin rows (42 holes): minimum of 9 void builds is at most 10 ms', () => {
+    expect(holeVoidGeometry(side(30, []), partGeometry(side(30, [])).holes)).not.toBeNull();
+    expect(voidsMinOf9((length) => side(length, []))).toBeLessThanOrEqual(10);
+  });
+  it('a row of 20 through counterbores and a row of 21 countersinks: minimum of 9 void builds is at most 15 ms', () => {
+    const rows = [{ ...counterbores, id: 'cb' }, { ...countersinks, id: 'cs' }];
+    const make = (length: number) => createBoard({ id: 'side', length, width: 11.25, thickness: 0.75, holes: rows });
+    expect(partGeometry(make(30)).holes.every((h) => holeInStock(make(30), h, stockChecks(make(30))))).toBe(true);
+    expect(voidsMinOf9(make)).toBeLessThanOrEqual(15);
   });
 });

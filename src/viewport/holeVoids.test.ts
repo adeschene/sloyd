@@ -126,7 +126,7 @@ describe('holeVoidGeometry (fu 830)', () => {
       expect(Math.abs(a[i + 1]!)).toBeLessThanOrEqual(ey / 2 + 1e-9);
       expect(Math.abs(a[i + 2]!)).toBeLessThanOrEqual(ez / 2 + 1e-9);
     }
-     // the turn's map may reflect an axis: the winding is judged after it, so the volume stays positive
+    // the turn's map may reflect an axis: the winding is judged after it, so the volume stays positive
     near(volume(geo(b)), prism(0.25, 0.5));
   });
 });

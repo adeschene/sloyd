@@ -10613,6 +10613,12 @@ bore rims, bottoms included, are drawn through its faces as edge lines. The user
 see the holes themselves, but it's fine for now." Wanted: the holes drawn as holes (a void you can see into) rather than rim lines through the
 solid. Viewport only; verify on real hardware (26a).
 **Status:** open (the user's preference; not urgent).
+**Status:** in progress on branch `xray-hole-voids` (2026-12-08; spec `docs/superpowers/specs/2026-12-08-sloyd-xray-hole-voids-design.md`,
+approach A, holes only, the user's picks): in X-ray the selected part's clean holes (and entering bores with no fault) draw as faint voids
+where its wood hides them; their rims leave SM-R16's on-top set; a faulted hole keeps its rims on top and gets no void. Cost measured
+(minimum of 9): the 42 shelf-pin holes' voids 3.6–5.5 ms against a 21 ms rebuild; 20 counterbores + 21 countersinks 7 ms against 34 ms;
+guarded in `holesPerf.test.ts` (10 ms, 15 ms). The first build cost 36 ms (per-triangle frame maps, three's computeVertexNormals): fixed
+before commit. Browser check owed.
 
 ## From the biscuits round (fu 769) — 2026-11-05
 

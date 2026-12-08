@@ -355,7 +355,7 @@ export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
 }
 
 /** A planar cap of a hole's void: a closed ring, or an ANNULUS between `outer` and the index-aligned `inner` (fu 830). */
-export interface VoidCap { outer: readonly V3[]; inner?: readonly V3[] }
+interface VoidCap { outer: readonly V3[]; inner?: readonly V3[] }
 /** One convex piece of a hole's void: its wall between two index-aligned rings, and its caps (fu 830). */
 export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; caps: readonly VoidCap[] }
 
