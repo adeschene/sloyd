@@ -686,7 +686,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     one that also has a tenon or mortise reads its own sentence first, as after the call: fu 971 (a) closed). A pocket or trim
     meeting a mortise is a COLLISION and keeps `<part>'s mortises are in the way …`. Its early-return gate reads
     `hasRectTenons` too (and, since fu 970, `cornerJointed` and the slot family). A box-jointed or dovetailed ENTERING part had no pre-call
-    rule in round 1 (sent and skipped after the call); fu 970 residue (a) added it (below). A carried rider or a trimmed third part stays a post-call refusal (fu 970). **(D3) Pockets:** `featureAllowed`'s mortise rule
+    rule in round 1 (sent and skipped after the call); fu 970 residue (a) added it (below). A carried rider or a trimmed third part stays a post-call refusal (fu 978 (n); was fu 970 (b)). **(D3) Pockets:** `featureAllowed`'s mortise rule
     (`boreHit`: holes, then mortises, judged on the part as `flatDocument` gave it and shifted into the trial's frame, as curves and
     bands are) is now REACHED by the dialog and `runJoinery`: it rules a kind out where a POCKET meets a receiver's mortise or a trim's
     slab meets one; its growing-end check is a backstop behind the pre-call. A seated cut tenon's wood lies inside its mortise, so a
