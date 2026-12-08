@@ -1503,7 +1503,7 @@ src/
 │                     clean = unclipped), holesMesh (every hole of a part, ONE geometry); holesPerf.test.ts (the guard, X-ray voids too);
 │                     holeVoids.ts (fu 830): holeVoidGeometry, the X-ray ghost of a part's holes (holeVoid's pieces, wound outward, flat
 │                     normals, typed arrays sized up front), and drawsVoid, the ONE decision of which holes get one (clean, or an entering
-│                     bore with no fault) — BoardMesh's rim split reads it too;
+│                     bore with no `holeFaults` fault; `holeInStock` does not judge meets-hole or meets-mortise, so such a hole gets a void) — BoardMesh's rim split reads it too;
 │                     a STEPPED mortise (haunched tenons chunk 2): `steppedWalls` / `notchOf` build the pocket with its step watertight over `mouthRing`, `stepRoles` and `stepPrism` (a run-out step trimmed to the end, `mortiseWatertight.test.ts`);
 │                     a tilted bore: elliptical rings on the face planes, ringDisc (its conservative disc for the clearance
 │                     tests, fu 451), the far ring at `reach` or the bottom disc square to the bit (holeBottom); watertight
