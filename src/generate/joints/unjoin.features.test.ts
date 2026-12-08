@@ -11,7 +11,7 @@ import { biscuitCarcase, biscuitMiterFrameWithPanel, keyedBoxBottomUnder, spline
  */
 type Key = 'mortises' | 'rectTenons' | 'miterSlots' | 'miterKeys' | 'biscuitSlots';
 
-/** `flat` with entry 0 of `kind` on the part `name` (the first part carrying one when omitted) moved by 0.25 in `field`. */
+/** `flat` with entry 0 of `kind` on the first part carrying one moved by 0.25 in `field`. */
 function shifted(flat: FlatDocument, kind: Key, field: string): FlatDocument {
   const copy = structuredClone(flat);
   const part = copy.boards.find((b) => (b[kind]?.length ?? 0) > 0);
@@ -59,5 +59,25 @@ describe('sameJoined compares stored joint features', () => {
     const dropped = structuredClone(flat);
     delete dropped.boards[0]!.mortises;
     expect(sameJoined(flat, dropped)).toBe(false);
+  });
+  it('ids are ignored, a longer list, an extra key and a different key set are not the same', () => {
+    const flat = stoolWith({ mortises: [{ ...mortise }] });
+    const fresh = structuredClone(flat);
+    fresh.boards[0]!.mortises![0]!.id = 'minted';
+    expect(sameJoined(flat, fresh)).toBe(true);
+    const longer = structuredClone(flat);
+    longer.boards[0]!.mortises!.push({ ...mortise, id: 'm2' });
+    expect(sameJoined(flat, longer)).toBe(false);
+    expect(sameJoined(longer, flat)).toBe(false);
+    const extra = structuredClone(flat);
+    (extra.boards[0]!.mortises![0] as unknown as Record<string, unknown>).twist = 0.1;
+    expect(sameJoined(flat, extra)).toBe(false);
+    expect(sameJoined(extra, flat)).toBe(false);
+    // Same key COUNT, different key: an undefined-valued key in one list is not the other's present one.
+    const a = structuredClone(flat);
+    const b = structuredClone(flat);
+    (a.boards[0]!.mortises![0] as unknown as Record<string, unknown>).twist = undefined;
+    (b.boards[0]!.mortises![0] as unknown as Record<string, unknown>).through = true;
+    expect(sameJoined(a, b)).toBe(false);
   });
 });
