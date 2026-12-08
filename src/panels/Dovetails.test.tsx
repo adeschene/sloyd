@@ -373,7 +373,8 @@ describe('the misfit note in the single-part Dovetails section (fu 514)', () => 
     act(() => { s().updateBoard('b', { thickness: 0.5 }); s().selectBoard('l'); });
     const notes = screen.getAllByRole('status').filter((n) => /Dovetail them again/.test(n.textContent ?? ''));
     expect(notes.map((n) => n.textContent)).toEqual([
-      'This dovetail is 3/4" deep, but Back is now 1/2" thick and this end runs past it — move Back to meet this end, then select both parts and Dovetail them again.',
+      'This dovetail is 3/4" deep, but Back is now 1/2" thick and this end runs past it — move Back to meet this end, then select both parts and Dovetail them again.'
+        + ' Or select Back with every part at its corners and Dovetail them again, which moves it out.',
     ]);
   });
 

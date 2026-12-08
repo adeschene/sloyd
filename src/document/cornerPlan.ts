@@ -274,6 +274,23 @@ export function flushWithFar(e: CornerEnd): boolean {
   return Math.abs(e.at - e.far) <= TOUCH;
 }
 
+/** An end ENGAGES the part `P` it meets (fu 982 (a) review; fu 983): `e`'s part's slab (its thickness span) overlaps `P`'s span
+ *  on that axis by more than `TOUCH`, as at every CUT corner (a jointed part's run reaches the other part's outside face, a
+ *  lapped run to its lap plane). A neighbouring assembly set flush against `P`'s end face (drawers side by side or back to back)
+ *  puts an end on that plane, but its slab only touches `P`'s run. A BUTT corner fails it for the end that runs past (its slab
+ *  lies beyond the butting part's end), so only readers of cut corners judge both ends (`engagedCorner`); the planner judges
+ *  the move-out's one end (`moveOutPlan`) and never a candidate. */
+export function engages(e: CornerEnd, P: Board): boolean {
+  const k = thicknessAxis(e.part);
+  const [x0, x1] = spanOn(e.part, k);
+  const [q0, q1] = spanOn(P, k);
+  return Math.min(x1, q1) - Math.max(x0, q0) > TOUCH;
+}
+
+/** Both ends of a CUT corner engage their partners (`engages`): the misfit deciders' filter (fu 983), run on the parts the corner
+ *  was found on (a restored twin included) before `touchingNeighbours`. */
+export const engagedCorner = (c: Corner): boolean => engages(c.ends[0], c.ends[1].part) && engages(c.ends[1], c.ends[0].part);
+
 /** A part end's identity across corners (the step-3 "one end in two corners" key, with the part). */
 const endIdentity = (e: CornerEnd): string => `${e.part.id}:${e.k}:${e.side}`;
 
@@ -899,12 +916,6 @@ function moveOutPlan<P, F extends string>(
   // the other part's outside face). A neighbouring assembly set flush against P's old outside face (a drawer side by side or back
   // to back) puts an end on that plane, but its slab only touches P's run (measured: without this every flush-neighbour layout
   // refused as a closure; a flush-elsewhere rule instead dropped real partners, both ends being flush twice, fu 982 (a) review).
-  const engages = (e: CornerEnd, P: Board): boolean => {
-    const kx = thicknessAxis(e.part);
-    const [x0, x1] = spanOn(e.part, kx);
-    const [q0, q1] = spanOn(P, kx);
-    return Math.min(x1, q1) - Math.max(x0, q0) > TOUCH;
-  };
   const moveFor = (a: Board, b: Board): { P: Board; e: CornerEnd; by: number } | null => {
     if (!(has(a) || has(b)) || leans(a) || leans(b) || cornerCandidate(a, b, kind)) return null;
     const r = kind.restored!(a, b);

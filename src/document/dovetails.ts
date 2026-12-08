@@ -20,7 +20,7 @@ import { fingerSets } from './boxJoints';
 import { nextId } from './ids';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd,
+  RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -1027,7 +1027,9 @@ function withoutTouchingNeighbours(corners: readonly Corner[]): Corner[] {
  * the kind's `storedLip` hook (a lipped front's pins run past the tails part), and without it a lipped corner pairs as
  * null. That hook is opts-free, so the placeholder options below never reach the answer. A pair of dovetailed parts the
  * pairing does not find (and whose thickness axes differ) is retried with either part RESTORED (`restoredCorner`; such a
- * misfit is `pastPartner`). The candidates then go through the planner's `touchingNeighbours` (fu 891): an end flush with
+ * misfit is `pastPartner`). A candidate whose ends do not both ENGAGE their partners (`engagedCorner`, fu 983: a neighbouring
+ * assembly's part only touching an end face, whose restored twin could otherwise outvote the real corner) is dropped; the rest
+ * then go through the planner's `touchingNeighbours` (fu 891): an end flush with
  * one partner's outside face only touches a neighbouring assembly's part, which is never its corner. A corner with a faulted
  * dovetail at either end (judged on the REAL parts), or whose two ends are not a stored tails/pins pair, is skipped (one
  * fault, one report). `wanted` is the REAL partner's thickness (never a restored twin's), less the stored PINS lap on the
@@ -1051,7 +1053,7 @@ export function dovetailMisfits(boards: readonly Board[]): DovetailMisfit[] {
     }
   }
   const out: DovetailMisfit[] = [];
-  for (const c of withoutTouchingNeighbours(corners)) {
+  for (const c of withoutTouchingNeighbours(corners.filter(engagedCorner))) {
     const pair = storedPair(c);
     if (!pair) continue;
     const parts = c.ends.map((e) => real.get(e.part.id)!);

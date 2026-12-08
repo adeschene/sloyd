@@ -120,8 +120,11 @@ export const boxJointMisfitNote = (m: BoxJointMisfit, partnerName: string, units
   const L = (x: number) => formatLength(x, units);
   const head = `The box joint with ${partnerName} is ${L(m.stored)} deep, but ${partnerName} is now ${L(m.wanted)} thick`;
   const again = `select both parts and Box joint them again with ${L(m.width)} fingers.`;
+  // The second route (fu 988, as `dovetailMisfitNote`): Box joint moves the partner out itself when it is selected with every part
+  // at its corners (fu 982 (a)), unless it refuses; moving it by hand always works, so it stays first.
   return m.pastPartner
     ? `${head} and this end runs past it — move ${partnerName} to meet this end, then ${again}`
+      + ` Or select ${partnerName} with every part at its corners and Box joint them again with ${L(m.width)} fingers, which moves it out.`
     : `${head} — ${again}`;
 };
 

@@ -150,7 +150,8 @@ describe('the box-joint misfit note in the single-part Cuts section (fu 980)', (
     open(boxJointedDrawer(), 'Side left');
     act(() => { s().updateBoard('b', { thickness: 0.375 }); s().selectBoard('l'); });
     expect(screen.getAllByRole('status').filter((n) => AGAIN.test(n.textContent ?? '')).map((n) => n.textContent)).toEqual([
-      'The box joint with Back is 1/2" deep, but Back is now 3/8" thick and this end runs past it — move Back to meet this end, then select both parts and Box joint them again with 1/2" fingers.',
+      'The box joint with Back is 1/2" deep, but Back is now 3/8" thick and this end runs past it — move Back to meet this end, then select both parts and Box joint them again with 1/2" fingers.'
+        + ' Or select Back with every part at its corners and Box joint them again with 1/2" fingers, which moves it out.',
     ]);
   });
 

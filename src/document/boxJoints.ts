@@ -16,7 +16,7 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, flushWithFar, meetsRegion, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
+  RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, flushWithFar, meetsRegion, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -453,8 +453,8 @@ function withoutTouchingNeighbours<T extends { c: Corner }>(found: readonly T[])
  * stops pairing exactly when a depth goes stale. A corner counts when the two ends' readings CONFIRM with the depth clauses
  * dropped (`cornerReadings(…, false)`: the same layout, world span and opposite phase, so it is the same joint), or, where
  * the candidate test finds nothing and the thickness axes differ, through the restored-thickness retry
- * (`restoredFingerCorner`; the misfit whose partner was restored is `pastPartner`). Leaning parts are skipped (inv 57, as the pairing). The corners
- * then go through the planner's `touchingNeighbours` (fu 891): an end flush with one partner's outside face only touches a
+ * (`restoredFingerCorner`; the misfit whose partner was restored is `pastPartner`). Leaning parts are skipped (inv 57, as the pairing). A corner
+ * whose ends do not both engage their partners (`engagedCorner`, fu 983) is dropped; the rest then go through the planner's `touchingNeighbours` (fu 891): an end flush with one partner's outside face only touches a
  * neighbouring assembly's part. Each side whose set's `depth` differs from the REAL partner's thickness by more than `EPS` is
  * a misfit. Gate: fewer than two parts with a finger set returns `[]` before any pairing. Order: pairs in board order, then
  * the corner's ends.
@@ -483,7 +483,7 @@ export function boxJointMisfits(boards: readonly Board[]): BoxJointMisfit[] {
     }
   }
   const out: BoxJointMisfit[] = [];
-  for (const { c, sides, twin } of withoutTouchingNeighbours(found)) {
+  for (const { c, sides, twin } of withoutTouchingNeighbours(found.filter((f) => engagedCorner(f.c)))) {
     const parts = c.ends.map((e) => real.get(e.part.id)!);
     for (let n = 0; n < 2; n++) {
       const { set, dim, end } = sides[n]!;

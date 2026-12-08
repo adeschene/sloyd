@@ -291,10 +291,12 @@ export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units
     ? `${partnerName} is now ${L(m.wanted)} thick`
     : `${partnerName} now takes ${L(m.wanted)} (${L(m.wanted + m.lap)} less its ${L(m.lap)} lap)`;
   const head = `This dovetail is ${L(m.stored)} deep, but ${fit}`;
-  // `pastPartner` (fu 514, final review C1): the end runs past the thinned partner, so Dovetail cannot find the corner
-  // until the partner is moved back to meet it.
+  // `pastPartner` (fu 514, final review C1): the end runs past the thinned partner. Moving it back by hand always works; Dovetail
+  // moves it out itself when the partner is selected with every part at its corners (fu 982 (a)), unless it refuses, so that
+  // route is offered SECOND (fu 988, the user's pick: panel notes only, the cut-list warning unchanged).
   return m.pastPartner
     ? `${head} and this end runs past it — move ${partnerName} to meet this end, then select both parts and Dovetail them again.`
+      + ` Or select ${partnerName} with every part at its corners and Dovetail them again, which moves it out.`
     : `${head} — select both parts and Dovetail them again.`;
 };
 
