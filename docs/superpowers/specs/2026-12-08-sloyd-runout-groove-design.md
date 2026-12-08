@@ -76,3 +76,13 @@ Stopped dados and tenons whose pockets run out (residue if ever seen); changing 
 3. Run-out only on the receiver's length axis, only to its own face, recorded per end.
 4. Dado only; a stopped dado or tenon that runs out still refuses (the probe shows the default drawer bottom is a dado).
 5. The field is internal: never on the model's wire, never chosen by `defaultChoice`.
+
+## Amended (build), 2026-12-08
+
+- **B1. Exact, not inside.** The run-out pocket must EQUAL the overlap on every axis but the run-out one (spec §2 said
+  "inside the overlap as today"). Inside let a side's dovetailed end, which overlaps the Front, read the bottom's groove as
+  its own pocket; the re-join then threw. A dado's groove is the overlap exactly, so exact loses nothing.
+- **B2. The ambiguity note** lives in `unjoin.ts`' read-back comment (the code home of the refine-joined §3.1 list).
+- **B3. Not test-pinned, by construction:** the fallback order (the run-out path runs only where no strict pocket exists, and
+  no known design reads differently) and the length-axis rule (the recipe runs out only along the length, so any other axis
+  never re-joins and the gate refuses it).
