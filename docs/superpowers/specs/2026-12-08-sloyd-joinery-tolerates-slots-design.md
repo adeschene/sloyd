@@ -134,7 +134,8 @@ A site whose two parts share a recognised FACE biscuit pair across that contact 
 face pairs only; its pair's mouths on the site's contact plane, the parts the site's `enter`/`receive` either way) is
 fixed as butt, never sent, never counted in the estimate, and gets its own line in place of the ruled-out line:
 
-`<Enter> → <Receive>: left as it is — already joined with biscuits.` (Claude's call, round 1's frame.)
+`<Enter> → <Receive>: left as it is — already biscuited.` (Claude's call, round 1's frame. Amended: the draft read "already
+joined with biscuits"; planning settled the words per fu 972's copy-review form, `already loose-tenoned.`.)
 
 It lives in round 1's ONE helper that both `runJoinery` and the dialog's site step use, so the estimate agrees. Precedence
 as round 1: already joined (loose tenon or biscuits) first. Mitered corners make no site, so miter slots and kerfs need
@@ -209,7 +210,17 @@ Each in its family's text module. Removed: the three refusal texts. A copy revie
 - Property: `unjoin.property.test.ts`' families gain a slotted member where the generator allows.
 - Browser (owed, dev server, the user watching): a splined box with a plain bottom and a divider → Add joinery (a paid run,
   within the 10 approved) joins the bottom and divider and leaves the splines alone; a biscuited carcase with a plain shelf →
-  the shelf joins, the biscuited corners read "already joined with biscuits".
+  the shelf joins, the biscuited corners read "already biscuited." (amended from the draft words, D4).
+
+## Amended (implementation)
+
+- D4's words: `already biscuited.` (above).
+- D5 (controller ruling, Task 1): `sameStoredFeatures` compares numbers within `GATE_TOLERANCE`, not bit-exact (`resizeAt`
+  re-anchors mortises and face slots arithmetically), and IGNORES ids (minted, inv 33), where the text above says "exactly
+  (ids included)".
+- D6 (Task 7): the refined plain part's cuts are checked as a MULTISET (stricter than "as a set").
+- The bottom-under fixtures use a 1/2" bottom (`THIN_PANEL`, the thickest a face-against-edge site takes); the measured
+  numbers reproduce exactly.
 
 ## Left to the builder
 

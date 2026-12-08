@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `52e13a86` (master, merge of `xray-hole-voids`, fu 830: X-ray hole voids), bundle `index-DWqntaya.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `54b44527`, `index-DWaH02V5.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". 905 done (both rounds deployed and browser-checked). Ask first: 970 (d). From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 970, 971, 974.
+- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". 970 BUILT on `joinery-tolerates-slots` (not merged; browser check owed). From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 971, 974, 976, 977, 978.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -276,9 +276,9 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     refusal is decided before ANY mutation, and every `resize` is pre-checked by
     `cutIntoEnd`. **ONE decider, `joineryRefusal(entry, …)`** (also called by Repair and a joined Refine). **A curve,
     profile or band is judged in the ORIGINAL frame, never on a mid-trial board.** Refine carries features onto its plain
-    parts BEFORE `runJoinery` (inv 56); a conflicting joined Refine comes back UNJOINED, never joined over it. **A rect-tenoned or
-    mortised part is LEFT ALONE** (recipes' local `jointed`, `cornerJointed` unchanged; kinds ruled out pre-call); no pocket meets a
-    mortise; a loose-tenoned contact is never sent (`narrowSites`). **Joinery writes a loose tenon ONLY through
+    parts BEFORE `runJoinery` (inv 56); a conflicting joined Refine comes back UNJOINED, never joined over it. **A rect-tenoned,
+    mortised, slotted, kerfed or face-slotted part is LEFT ALONE** (recipes' local `jointed`, `cornerJointed` unchanged; kinds ruled out pre-call, a
+    corner-jointed entering part's too); no pocket meets a mortise, slot or kerf; a loose-tenoned or face-biscuited contact is never sent (`narrowSites`). **Joinery writes a loose tenon ONLY through
     `looseTenonPlan`/`applyLooseTenons`** (inv 71), at chosen contacts only; a skip is a note and repair feedback, never an introduced problem.
 42. **A group move rounds the GROUP's min corner once and adds one delta
     (`moveGroupTo` → `translateBoards`); one selected part keeps the separate single-part
@@ -416,7 +416,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     is `writeBackParts` (`keepWorld`), never `mapWorld`; its link post-condition refuses a split link.** Every refusal before `edit()`; ONE undo entry. **Joinery leaves the size and place of any box-jointed part alone; Refine keeps box-jointed parts
     and ASSEMBLIES whole; finger sets are claimed BEFORE the gate** (`fingerClaim.ts`); a joined Refine fixes every
     NEW site touching a kept part as BUTT and **(c)** returns the design UNJOINED when the
-    re-join would change a kept part. **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a
+    re-join would change a kept part (`changedKept`; one not box-jointed or dovetailed may have joinery POCKETS re-cut, fu 970). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a
     kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing (`flushWithFar`, `cornerPlan.ts`); the partner never supplies a number; presence-only readers keep `fingerSets`.**
 
 62. **A dovetail is a STORED parametric feature of a part's end; `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
@@ -473,7 +473,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     decider (CONSERVATIVE), `splines.ts` `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.** Slot-free is byte
     for byte as before (no key, never `[]` or `undefined`). Hole-like; **every list kept canonical** (`withMiterSlots`; the mirror and the copies keep order themselves). Authoring refuses
     ANY fault, an edit one it ADDS; a later fault is KEPT and noted; a faulted slot joins nothing; never joined by
-    proximity. The spline is DERIVED, never stored; its blank ROUNDED UP. `material?`: on both slots of a pair or neither. **THROUGH:** `isThroughSlot` the ONE predicate, `slotPrism` the ONE reader; its rule is gated on the flag. **PROHIBITION: do not widen inv 67's haunch exemption, or any existing fault rule, to let a through slot pass: the through rule
+    proximity. Joinery leaves a slotted part alone; no pocket meets a slot (inv 41). The spline is DERIVED, never stored; its blank ROUNDED UP. `material?`: on both slots of a pair or neither. **THROUGH:** `isThroughSlot` the ONE predicate, `slotPrism` the ONE reader; its rule is gated on the flag. **PROHIBITION: do not widen inv 67's haunch exemption, or any existing fault rule, to let a through slot pass: the through rule
     is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and the region waiver is for rectangular cuts only.**
     **PROHIBITION: never store a through slot's run (`station`, `long`) and never pair a through slot with a stopped one (C3).**
     Planners round from a reference every placement shares: a FRAME run from its LONG POINT, a CASE run each inset from its NEARER end (`symmetricRound`).
@@ -486,13 +486,13 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 69. **A miter key kerf is a STORED feature of a part's mitered end; `miterKeys.ts` its ONE home (`keyPrism` the ONE geometry
     reader), `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment, NO zero-skin rule), `keyedMiters.ts` `keyJoints`
     the ONE recogniser and `keyPlan` the ONE planner.** Key-free is byte for byte as before (no key, never `[]` or `undefined`).
-    Otherwise as inv 68 (hole-like, `withMiterKeys`). A kerf follows the corner's EDGE; never a scarf. The key is DERIVED; its
+    Otherwise as inv 68 (hole-like, `withMiterKeys`, left alone by joinery). A kerf follows the corner's EDGE; never a scarf. The key is DERIVED; its
     blank is listed rounded UP, weighed at its material only when one is stored.
 
 70. **A face biscuit slot is a STORED feature on one of a part's six stock faces (`Board.biscuitSlots?`); `biscuitSlots.ts` its ONE
     home (`stockFace` the ONE face frame), `biscuitSlotFaults` its ONE decider (CONSERVATIVE, every judged vertex a floor vertex), `lensOn` the ONE
     lens core, `biscuitJoints` THE recogniser, `buttBiscuitPlan` the ONE planner.** Face-slot-free is
-    byte for byte as before (no key, never `[]` or `undefined`). Hole-like; every list kept canonical (`withBiscuitSlots`; the mirror and the copies keep order themselves); mirrors are flag flips; SHARED (inv 45); ids in ONE scope with `miterSlots` (inv 33). **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** `meets` through ONE `slotMeets`. Face pairs: the same size,
+    byte for byte as before (no key, never `[]` or `undefined`). Hole-like; left alone by joinery, a biscuited contact never sent (inv 41); every list kept canonical (`withBiscuitSlots`; the mirror and the copies keep order themselves); mirrors are flag flips; SHARED (inv 45); ids in ONE scope with `miterSlots` (inv 33). **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** `meets` through ONE `slotMeets`. Face pairs: the same size,
     opposed normals, mouths within `TOUCH`. **PROHIBITION: never pair a face slot with a miter slot or with a slot of another size, and never widen a fault rule to let a face slot pass.**
     Planner: whole-action refusals before `edit()`, per-joint skips named, ONE undo entry, output ASSERTED. Again/Remove: `buttAgainPlan`, `removeBiscuitsPlan(…, 'face')`. Doubled rows: inv 68.
 
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17477 tests (3 todo) across 564 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17606 tests (3 todo) across 572 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -524,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–975). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–978). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

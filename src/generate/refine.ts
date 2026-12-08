@@ -95,7 +95,7 @@ export function plainForRefine(doc: SloydDocument): RefineBase {
     // A kept part with a rectangular tenon or a mortise is NOT refused here (fu 905 D1), nor one with a miter slot, a key kerf
     // or a face biscuit slot (fu 970 D1): the re-join leaves its size and place alone, and a part joinery grew and then
     // tenoned, mortised or slotted is refused by the gate's own proof (fu 905 D5, fu 970 D5).
-    // Likewise a kept part with a compound end cut (square-set legs spec §4), the decider's third step: the gate's
+    // A kept part with a compound end cut IS refused (square-set legs spec §4), by the decider's third step: the gate's
     // read-back would re-anchor its cuts field by field (`rebaseAngleCuts`) and a re-join could not keep it exactly.
     const compound = compoundRefusal('refine', flat);
     if (compound) return { refused: { reason: 'lean-joint', message: compound } };

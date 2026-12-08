@@ -48,7 +48,8 @@ export function firstBrokenSet(before: readonly Board[], after: readonly Board[]
   return null;
 }
 
-/** A part's stored joint features and holes, exactly (fu 970 D6): what the re-join must never change on a kept part. */
+/** A part's stored joint features and holes, exactly (fu 970 D6): what the re-join must never change on a kept part. Stored
+ *  ORDER is compared on purpose: a kept part comes back exactly, so a reordered list is a change. */
 const featuresKey = (b: Board) => JSON.stringify([b.mortises, b.rectTenons, b.miterSlots, b.miterKeys, b.biscuitSlots, dovetailsOf(b), b.holes]);
 
 /** Every cut of `need` is one of `have`'s, as a multiset (each matched to a distinct cut by `sameCut`, ids ignored; the free

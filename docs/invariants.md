@@ -653,12 +653,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     tenonRefusal` with the same "some part has cuts" gate; `plainForRefine` calls `tenonRefusal` after `leaningRefusal` and BEFORE
     the tilted-row check (ruling T10c, matching `joineryRefusal`'s order), reason `'lean-joint'`. Needed because `shapedFeatures`
     reads `profileView` (a tenon's waste is no shaped feature), so `featureAllowed` would not see a tenon.
-    **A part with a COMPOUND end cut is refused, never joined (square-set legs spec §4, inv 59), by the decider's SIXTH and last step** (its
-    third when written; the steps below were inserted before it): `joineryRefusal` runs `leaningRefusal`, `tenonRefusal`, `splineRefusal`, `keyRefusal`, `faceSlotRefusal`, then `compoundRefusal(entry, flat)` — the first part in flat order
+    **A part with a COMPOUND end cut is refused, never joined (square-set legs spec §4, inv 59), by the decider's THIRD and last step** (its
+    third when written; the spline, key and face slot steps inserted before it were removed by fu 970, below): `joineryRefusal` runs `leaningRefusal`, `tenonRefusal`, then `compoundRefusal(entry, flat)` — the first part in flat order
     for which `hasCompoundCut` holds (a flat part is resolved, so a Shape's cut counts for every user), one verbatim sentence per
     caller (`Add joinery can't join a part with a compound end cut yet: <name>.`, `Repair can't join a part with a compound end cut
     yet: <name>.`, `Refine can't keep joints with a part with a compound end cut yet: <name>.`) — then the taper and angle rules.
-    Repair calls `leaningRefusal ?? tenonRefusal ?? splineRefusal ?? keyRefusal ?? faceSlotRefusal ?? compoundRefusal` under the same "some part has cuts" gate; `plainForRefine` calls
+    Repair calls `leaningRefusal ?? tenonRefusal ?? compoundRefusal` under the same "some part has cuts" gate; `plainForRefine` calls
     it right after `tenonRefusal` and BEFORE the tilted-row check and `gateUnjoin`, reason `'lean-joint'`. Only Level the ends makes a
     compound cut, on a leaning part the first step already refuses, so this step fires only after Clear lean. It is why
     `rebaseAngleCuts` (field by field) and the box-based read-back never see one: every production entry to `applyJoints` and
@@ -666,7 +666,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A part with a RECTANGULAR TENON or a MORTISE is LEFT ALONE, never refused (fu 905 round 1, spec
     `2026-12-07-sloyd-joinery-tolerates-mortises-design.md`, D1–D5; it replaced apron tenons spec §6's whole-project refusal,
     `rectJointRefusal` and its `RECT_JOINT_TEXT`, deleted).** Add joinery, Repair and a joined Refine run on such a project and join the
-    other contacts; the decider's other steps keep their order (spline, key, face slot and compound each moved up one, below). **(D2) Left alone:** `recipes.ts`' LOCAL `jointed` is
+    other contacts; the decider's other steps keep their order (the steps after it each moved up one; fu 970 removed spline, key and face slot, below). **(D2) Left alone:** `recipes.ts`' LOCAL `jointed` is
     `cornerJointed(b) || hasRectTenons(b) || hasMortises(b)` (`cornerJointed` itself is NOT widened, inv 56), so every existing site
     covers such a part with no new branch: a grow of it (mortise-tenon, dado, stopped dado) is skipped; a rabbet unit whose panel or a
     carried rider would move, or whose trimmed part is one, is refused; a half-lap that would move it is refused. `leftAlone` words it
@@ -685,8 +685,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `<enter> → <receive>: left as a butt — <part> has <what>, so joinery leaves its size and place alone.` (a box-jointed or dovetailed
     one that also has a tenon or mortise reads its own sentence first, as after the call: fu 971 (a) closed). A pocket or trim
     meeting a mortise is a COLLISION and keeps `<part>'s mortises are in the way …`. Its early-return gate reads
-    `hasRectTenons` too. A box-jointed or dovetailed ENTERING part has no pre-call rule (it is still sent and skipped after the call);
-    a carried rider or a trimmed third part stays a post-call refusal (fu 970). **(D3) Pockets:** `featureAllowed`'s mortise rule
+    `hasRectTenons` too (and, since fu 970, `cornerJointed` and the slot family). A box-jointed or dovetailed ENTERING part had no pre-call
+    rule in round 1 (sent and skipped after the call); fu 970 residue (a) added it (below). A carried rider or a trimmed third part stays a post-call refusal (fu 970). **(D3) Pockets:** `featureAllowed`'s mortise rule
     (`boreHit`: holes, then mortises, judged on the part as `flatDocument` gave it and shifted into the trial's frame, as curves and
     bands are) is now REACHED by the dialog and `runJoinery`: it rules a kind out where a POCKET meets a receiver's mortise or a trim's
     slab meets one; its growing-end check is a backstop behind the pre-call. A seated cut tenon's wood lies inside its mortise, so a
@@ -696,15 +696,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     loose-tenoned.` (`ruledOutText.ts` `alreadyLooseLine`; copy review fu 972). ONE helper, `alreadyJoined.ts` `narrowSites(doc, flat, found)`
     (`doc` and the result's `usesLoose` since fu 905 round 2, below):
     `featureAllowed`, then ONE recogniser call only when some part `hasMortises` (otherwise the same `sites` array, nothing called);
-    used by `runJoinery`, `joineryShape` (the estimate, `joineryEstimateUsd(…, sites?, loose?, usesLoose?)`) and the dialog (`App.tsx`). `run.ts`
+    used by `runJoinery`, `joineryShape` (the estimate, `joineryEstimateUsd(…, sites?, joinedAlready?, usesLoose?)`, `joinedAlready` = `[...loose, ...biscuited]` since fu 970) and the dialog (`App.tsx`). `run.ts`
     `sent` keeps out of the call and the price a loose site the finder itself offered only butt (a receiver under 1/4" deep), which
     `leftButt` alone would send. The dialog's site LIST keeps loose sites, as it keeps feature-left-butt ones. A faulted half, or a cut
     tenon's claimed mortise, fixes nothing; a seated CUT tenon makes no site at all (its stock overlaps its partner; pinned, so a site
     finder that starts finding one fails loudly). Precedence: already loose-tenoned first; another joint's mortise in the way keeps the
     ruled-out line. **(D5) Read-back:** `readJoints`' `resizeAt` re-anchors mortises (`rebaseMortises`) and face biscuit slots
     (`rebaseBiscuitSlots` through `withBiscuitSlots`) exactly as `resizeEnd` does, its exact inverse (a latent bug closed in this
-    round: before it, a grown-then-mortised part's mortise came back 1" off and `sameJoined`, which compares no mortise, could not see
-    it). A part joinery GREW and a tenon or mortise was later added to is refused by the existing proofs, no new guard: Refine's gate
+    round: before it, a grown-then-mortised part's mortise came back 1" off and `sameJoined`, which then compared no mortise, could not
+    see it; fu 970 D5 made it compare them, below). A part joinery GREW and a tenon or mortise was later added to is refused by the existing proofs, no new guard: Refine's gate
     (the re-join leaves it alone, so `sameJoined` fails: `GATE_REFUSAL`) and Repair's (`REPAIR_REFUSAL`); measured with D2's widening
     removed, both round trips are now exact, so both refusals are CONSERVATIVE (pinned, `mortisedReadBack.test.ts`). A MORTISED
     RECEIVER reads back (`unjoin.property.test.ts`).
@@ -721,7 +721,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     through `looseTenonPlan` + `applyLooseTenons` (inv 71's ONE planner), AFTER the box recipes, at CHOSEN contacts only; a skip is a
     note and repair feedback, never an introduced problem.** It never writes a mortise itself, and `pocketFor` never makes a loose one.
     - **Offered (D1):** `allowedFor` adds the kind at every `end-into-face` site with NO static threshold; the pre-call TRIAL is the gate
-      (the planner's skips are exactly its minimums). `narrowSites(doc, flat, found)` returns `{ sites, ruledOut, loose, usesLoose }`:
+      (the planner's skips are exactly its minimums). `narrowSites(doc, flat, found)` returns `{ sites, ruledOut, loose, usesLoose }` (and `biscuited` since fu 970):
       after `featureAllowed` and the already-loose fix (round 1's D4, above), `alreadyJoined.ts` `looseTrial` withholds `loose-tenon`, with NO
       ruled-out line (a kind not offered is not news), at a site whose entering or receiving part is a DEFINITION COPY (`splines.ts`
       `definitionCopy`, `outsideDefinition`'s own per-part test, one predicate; both parts inside one copied definition included; a
@@ -772,23 +772,41 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Read-back, Refine, Repair (D5):** nothing new. `readJoints` reads cuts, so a joinery-made pair is never recorded; it travels as
       a hand-made one (round 1's D2 leaves its parts alone, its D4 fixes the contact as butt on the next run). Rollback is free (an older build
       reads the pairs as hand-made).
-    **A part with a MITER SLOT is refused, never joined (splined miters spec §9, C8, inv 68), by the decider's THIRD step**
-    (after `tenonRefusal`): `splineRefusal(entry, flat)` — the first part in flat order carrying `miterSlots` (a faulted
-    one counts; a Shape's slots count for every user), one sentence per caller (`SPLINE_TEXT`: `Add joinery can't join a part with a
-    splined miter yet: <name>.`, `Repair can't join a part with a splined miter yet: <name>.`, `Refine can't keep joints with a part
-    with a splined miter yet: <name>.`). Repair's chain and `plainForRefine` call it after `tenonRefusal` (reason `'lean-joint'`,
-    before the gate). Why: a slot is not a cut, and a re-join would move a miter out from under its slots. Exempting mitered ends
-    from joinery is a follow-up if it bites.
-    **A part with a MITER KEY kerf is refused the same way (keyed miters spec §9, inv 69), by the decider's FOURTH step**
-    (after `splineRefusal`): `keyRefusal(entry, flat)` after `splineRefusal` — the first part in flat order carrying
-    `miterKeys` (a faulted one counts), one sentence per caller (`KEY_REFUSAL`: `Add joinery can't join a part with a keyed miter yet:
-    <name>.`, `Repair …`, `Refine can't keep joints with a part with a keyed miter yet: <name>.`); Repair's chain and a joined Refine
-    call it after `splineRefusal`. The same reason: a kerf is not a cut.
-    **A part with a FACE biscuit slot is refused the same way (butt biscuits spec §9, inv 70), by the decider's FIFTH step**
-    (after `keyRefusal`): `faceSlotRefusal(entry, flat)` after `keyRefusal` — the first part in flat order carrying
-    `biscuitSlots` (a faulted one counts), one sentence per caller (`biscuitText.ts` `FACE_SLOT_REFUSAL`: `Add joinery can't join a
-    part with biscuit slots yet: <name>.`, `Repair …`, `Refine can't keep joints with a part with biscuit slots yet: <name>.`); Repair's
-    chain and a joined Refine call it after `keyRefusal`.
+    **A part with a MITER SLOT, a MITER KEY kerf or a FACE biscuit slot is LEFT ALONE, never refused (fu 970, spec
+    `2026-12-08-sloyd-joinery-tolerates-slots-design.md`, D1–D6; it replaced splined miters spec §9 C8's, keyed miters spec §9's and butt
+    biscuits spec §9's whole-project refusals, `splineRefusal`, `keyRefusal`, `faceSlotRefusal` and their `SPLINE_TEXT`, `KEY_REFUSAL`,
+    `FACE_SLOT_REFUSAL`, deleted).** Add joinery, Repair and a joined Refine run on such a project and join the other contacts; the
+    decider's chain is now lean, round tenon, compound, then the taper and angle rules (Repair's and `plainForRefine`'s the same order).
+    Mitered corners make no site (their boxes overlap), with splines, keys or biscuits: pinned, so a site finder that starts finding
+    them fails loudly. **(D2) Left alone:** `recipes.ts`' LOCAL `jointed` is `cornerJointed(b) || hasRectTenons(b) || hasMortises(b) ||
+    hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b)` (`cornerJointed` itself is NOT widened, inv 56), so round 1's sites cover
+    the slot family with no new branch (a grow skipped; a rabbet unit that would move or trim it refused — the measured harm: one rabbet
+    of a bottom under a splined box trims the walls 4 → 3 1/2, lifts them 1/2" and breaks all four splines; a half-lap that would move it
+    refused). `leftAloneReason` words it after the box-joint, dovetail and rect-joint sentences: `slotJointText.ts`
+    `slotJointedLeftAlone`, `<part> has <what>, so joinery leaves its size and place alone`, `<what>` the FIRST kind STORED in the order
+    `spline slots`, `biscuit slots` (a biscuit-in-miter slot), `key kerfs`, `biscuit slots` (a face slot); a faulted one counts; a
+    Shape's for every user. The pre-call `leftAlone` (featureZones) reads the same three (and, residue (a), `cornerJointed`: a
+    box-jointed or dovetailed ENTERING part's `GROWS_OR_MOVES_E` kinds are ruled out before any trial, marked `leftAlone`, never sent or
+    priced; measured: every changed site was skipped after the call before, none joined), and the early-return gate reads all of them.
+    **(D3) Pockets:** `featureAllowed`'s `boreHit` judges a receiver's stored miter slots, key kerfs and face biscuit slots after holes
+    and mortises, each by the box of its ONE reader's shape, CONSERVATIVE: `slotPrism`, a biscuit slot's JUDGED lens (`biscuitLens(…,
+    'judged')`, never the drawn one, inv 68), `keyPrism`, the face slot's judged lens; read once per call off the part as `flatDocument`
+    gave it, moved by the running shift. A reader that returns null (a degenerate shape) gives the WHOLE stock box: every pocket kind
+    into that receiver is ruled out, the feature never ignored. A hit rules the whole KIND out at the site, as every feature rule does
+    (a rabbet unit is trialled at its smallest and largest depth together, so a shallow rabbet that would clear is lost too: a per-site
+    depth cap is a follow-up for every feature, fu 976). Words `spline slots`, `biscuit slots`, `key kerfs` (`ruledOutText.ts`
+    `FeatureWord`, all in `PLURAL`, verb `are`). **No pocket meets a slot, kerf or face slot.** **(D4) Already biscuited:** a site whose
+    two parts are the `a`/`b` of a `biscuitJoints` entry with a FACE pair (inv 70; either order) is fixed as butt, never sent, never
+    priced, its ruled-out entries removed, noted `<enter> → <receive>: left as it is — already biscuited.` (`ruledOutText.ts`
+    `alreadyBiscuitedLine`; copy review per fu 972's form). In `narrowSites` (`biscuited`), the recogniser called only when some part
+    `hasBiscuitSlots` (else `biscuited: []`, nothing called); a site already `loose` is not also biscuited (loose first). `run.ts` keeps
+    `[...loose, ...biscuited]` out of the call and the price (`joinedAlready`); the dialog passes the same to the estimate. **(D5)
+    Read-back:** `unjoin.ts` `sameJoined` also requires `sameStoredFeatures` for each part's `mortises`, `rectTenons`, `miterSlots`,
+    `miterKeys` and `biscuitSlots`: present in both or absent in both, the same length, numbers within `GATE_TOLERANCE` (`resizeAt` re-anchors
+    mortises and face slots arithmetically), ids IGNORED (minted, inv 33). Before it a slot, kerf, face slot, mortise or rect tenon
+    shifted 1/4" passed `gateUnjoin`. `resizeEnd`/`resizeAt` do NOT rebase miter slots or kerfs (D2 forbids the trims that would need
+    it; fu 977); this comparison catches one that slips through. **(D6) A joined Refine's guard** is `fingerClaim.ts`
+    `changedKept(original, refinedPlain, joined, names, drop)` (was `changedBoxJointed`): inv 61 (c).
 42. **A group move rounds the GROUP's min corner once and adds one delta
     (`moveGroupTo` → `translateBoards`); one selected part keeps the separate single-part
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
@@ -1893,12 +1911,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A part with a MITER SLOT (schema 39, inv 68) is KEPT exactly, and its ASSEMBLY whole, the same route:** `keptWhole(b)` =
     `cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b)`, read only at the same
     keep sites. The words: `keptWhy` `splined miters`, `whyKept` `has splined miters`, `keptNote`'s header `have splined miters`,
-    `definitionKind` kind `splined miters`. A joined Refine refuses such a part up front (`splineRefusal`, inv 41). So no slot reaches
-    the model. **A part with a MITER KEY kerf (schema 41, inv 69) is kept the same way** (`hasMiterKeys` in `keptWhole`; the words
-    `keyed miters`, `has keyed miters`, `have keyed miters`; a joined Refine refuses it up front, `keyRefusal`). So no kerf reaches the
+    `definitionKind` kind `splined miters`. A joined Refine keeps it as it keeps a tenoned part (fu 970: no longer refused up front;
+    the re-join leaves it alone, inv 41). So no slot reaches the model. **A part with a MITER KEY kerf (schema 41, inv 69) is kept the same way** (`hasMiterKeys` in `keptWhole`; the words
+    `keyed miters`, `has keyed miters`, `have keyed miters`; a joined Refine keeps it, fu 970). So no kerf reaches the
     model. **A part with a FACE biscuit slot (schema 43, inv 70) is kept the same way** (`hasBiscuitSlots` in `keptWhole`; the kind
     word `biscuited joints` at `keptWhy`, `whyKept`, `definitionKind` and the `keptNote` header, `kindHasFaceBiscuits`, so a
-    face-slot-free header is unchanged; a joined Refine refuses it up front, `faceSlotRefusal`). `cornerJointed` does not read it.
+    face-slot-free header is unchanged; a joined Refine keeps it, fu 970). `cornerJointed` does not read it.
 57. **A lean is placement, and `lean.ts` is its ONE home** (splayed legs chunk 1, schema 22; spec
     `2026-10-24-sloyd-splayed-legs-design.md` §3–§8 and its *Amended (build)* block). `Board.lean` (`{ x, z, face, square? }`, a SHARED
     field, `LINK_FIELDS.lean = 'shared'`, so a Shape carries it too) stores two SLOPES — the foot's travel per inch of drop along X
@@ -2413,8 +2431,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       butt would drop the pocket the read-back took off the part); **(c) the guard**: after the re-join, a kept part (or any part of a kept
       assembly) whose finger sets, size or position differ from the original comes back UNJOINED with a `notJoined` reason
       (`boxJointJoinChanged`, inv 41's precedent), never joined over it; the gate changing a box-jointed part's sets refuses in words
-      (`boxJointsThroughJoints`). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a kept part
-      butt, and do not drop the (c) guard.**
+      (`boxJointsThroughJoints`). **The guard splits by part (fu 970 D6, the user's option 2; `fingerClaim.ts` `changedKept(original,
+      refinedPlain, joined, names, drop)`, was `changedBoxJointed`):** a BOX-JOINTED or DOVETAILED kept part (`cornerJointed`) is judged
+      exactly as before (finger sets, dovetails, size, world position less the drop, cuts as a multiset, `sameCutSet`); EVERY OTHER guarded kept part (a
+      kept assembly's parts; a part kept for a tenon, mortise, slot, kerf or head) keeps its size, world position (less the drop) and its
+      stored `mortises`, `rectTenons`, `miterSlots`, `miterKeys`, `biscuitSlots`, dovetails and holes EXACTLY (stored order included),
+      and every cut of its form in the REFINED PLAIN design (what the re-join started from) is still present (a multiset, ids ignored,
+      `sameCut`); an extra cut is one the re-join added, so only its joinery POCKETS may be re-cut. A guarded name missing from the
+      refined plain design is named (conservative). The guard is not loosened for a corner-jointed part. **PROHIBITION: do not claim
+      finger sets after the gate, do not force a recorded joint into a kept part butt, and do not drop the (c) guard.**
     - **The cut list and drawing never call a finger "a tenon" or print one notch per line**: `setupLines` claims each recognised set
       FIRST (one line per set, `fingerSetLine`), and `findTenons` and the per-cut lines run on the board without those cuts; the
       diagram opens the set's view, skips its cuts and notes the set (`fingerNotes`). Copy lives only in `boxJointText.ts`, which imports
@@ -2510,7 +2535,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **Headed parts widen the joined-Refine allowance (counterbores, schema 30):** a joined Refine is allowed when only corner-jointed and/or
     headed parts are kept, under the same guards: a NEW site touching a kept part is fixed as BUTT, a RECORDED joint stays as recorded, and
     **(c)** the design comes back UNJOINED when the re-join would change a kept part, with `headJoinChanged` as the sentence when the kept part is
-    headed (the box-joint sentence would be false for it), and `tenonJoinChanged` when it has rect tenons or mortises (fu 905; inv 41). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded
+    headed (the box-joint sentence would be false for it), and `tenonJoinChanged` when it has rect tenons or mortises (fu 905; inv 41);
+    "change" for a part that is not box-jointed or dovetailed excludes a re-cut joinery pocket (fu 970 D6, above). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded
     joint into a kept part butt, and do not drop the (c) guard.** A plain part in a mixed assembly takes the assembly's first kind's sentence.
 
     **Rectangular tenons and mortises (inv 67):** `featureOf` returns `'tenon'` for a rect tenon and `'mortises'` for a mortise, so Box
@@ -2741,7 +2767,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       so a groove running through the end joins), and a half-lap notch likewise. **Refine keeps dovetailed parts and dovetailed
       ASSEMBLIES whole** exactly as box-jointed ones (`keepsExactly`, `keptParts`, inv 56, 61), the words by kind (`has dovetails`,
       `"<placement>" is an assembly with dovetails …`, both kinds named when both); a joined Refine fixes new sites touching a kept
-      part as butt, keeps a recorded joint as recorded, and the (c) guard (`changedBoxJointed`, `fingerClaim.ts`, which compares the dovetails too)
+      part as butt, keeps a recorded joint as recorded, and the (c) guard (`changedKept`, `fingerClaim.ts`, was `changedBoxJointed`; its corner-jointed rule compares the dovetails too)
       returns the design UNJOINED with `Joinery would have changed <name>, which Refine keeps as it is for its dovetails, so the
       design comes back unjoined.` **Repair never changes a dovetailed part** (`changedDovetailed`: a result that would refuses the
       whole repair). Generate never authors a dovetail; the design schema and `toWireDesign` are byte for byte the same.
@@ -3929,9 +3955,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `inset` 0 load and are KEPT; a faulted well-formed slot KEPT; re-sorted canonically; ids per inv 33, their own per-board, per-Shape
       scope); versioning (38→39, document-level, no step: a 38 build would drop every slot silently); links SHARED, never on a shape-mate's
       patch (inv 45); write-back, a key present as `undefined` REMOVES it (inv 46); Group and Ungroup copy (never share one array);
-      the mirrored-instance step of the composition (`mirrorMiterSlots`, inv 46). **Refusals and keeps:** joinery and Repair refuse a
-      project with a slot, and a joined Refine refuses one up front (`splineRefusal`, `joineryRefusal`'s step after `tenonRefusal`,
-      inv 41, C8); an unjoined Refine keeps every slotted part exactly and its assembly whole (`keptWhole` gains `hasMiterSlots`, inv 56;
+      the mirrored-instance step of the composition (`mirrorMiterSlots`, inv 46). **Refusals and keeps:** joinery, Repair and a joined
+      Refine LEAVE a slotted part's size and place alone and keep every pocket off its slots (fu 970, inv 41; C8's refusal,
+      `splineRefusal`, is deleted); an unjoined Refine keeps every slotted part exactly and its assembly whole (`keptWhole` gains `hasMiterSlots`, inv 56;
       words `splined miters` / `has splined miters` / `have splined miters`); stretch refuses a SPANNING slotted part whole
       (`stretchPart`, `<Part> has splined miters, so it can't be stretched — move the line off it.`; inv 64); Box joint and Dovetail the
       corners refuse a slotted part (`featureOf` → `'miter slots'`, C15: an end move would leave them behind, as mortises; invs 61,
@@ -3983,7 +4009,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       carrying `station`, `long` or `stationFrom`, a `through` that is not `true`, or a stopped entry lacking any of the three is DROPPED
       (`validateMiterSlots`); a through slot sorts first at its end (C13).
     - **Every other reader sees a through slot** (each pinned by a through-slot test where it reads a stopped-only key): joinery, Repair and
-      a joined Refine refuse (C8); Refine keeps the part whole (`hasMiterSlots`); Stretch refuses a spanning part; box joints and dovetails
+      a joined Refine leave the part alone and keep pockets off the slot (fu 970; C8's refusal deleted); Refine keeps the part whole (`hasMiterSlots`); Stretch refuses a spanning part; box joints and dovetails
       refuse the other end (C15); a resize or angle edit keeps the slot with a caused fault KEPT and noted; the cut list's slot line,
       Properties (`miterSlotPropertiesLine`), the Plans key (`Through spline slot …`), the diagram's note, `miterSlotValues`,
       `miterSlotSignature`, `copyMiterSlot`, `mirrorMiterSlot`, `lowerMiterSlots`, the planner's `agree` and `storedForm`, `finiteSlot`;
@@ -4049,8 +4075,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       centred. Key the miters keeps KM-R6 (part `a`'s stored frame): measured, it never disagreed. The plan adds the hardware type `#<size> biscuits` (pack 100, no price, marked) in the SAME `edit()` when no
       type is marked with the size (inv 55). Refusals both ways: an end with slots, kerfs, an entering bore or biscuit slots is refused by
       Biscuit the miters, and Spline, Key and Dowel the miters refuse an end with biscuit slots with the biscuit words (`biscuitText.ts`, the
-      ONE home of the words, inv 19). Every other reader sees a biscuit slot as it sees a slot: joinery, Repair and a joined Refine refuse (with
-      `biscuited miters` when every slot on the part is a biscuit slot), Refine keeps the part whole, Stretch refuses a spanning part, a resize
+      ONE home of the words, inv 19). Every other reader sees a biscuit slot as it sees a slot: joinery, Repair and a joined Refine leave the part's
+      size and place alone and keep pockets off the slot's JUDGED lens (fu 970; their refusal is deleted; the left-alone word is
+      `biscuit slots` when the part's first stored slot is one), Refine keeps the part whole, Stretch refuses a spanning part, a resize
       or angle edit keeps the slot with a caused fault KEPT and noted, and the cut list's slot line, Properties' read-only row (which names
       its end, BI-R15), the Plans key (`'biscuit'` beside `'slot'`; a PAIRED slot keys as its joint, `Biscuited miter, N #S biscuits`, doubled `2 rows of N #S biscuits each` only for two equal rows, `printedRows`; `biscuitJointKeyText`, fu 837/865 closed), the diagram's note and the design checks (`slot-fault`) name it a biscuit
       slot; the row and the note print the slot's place on its miter face, every distance to its CENTRE, along the face's slope from the
@@ -4200,7 +4227,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       40→41 (document-level, no step: a 40 build drops every kerf on load and on save, `docs/versioning.md`); links SHARED, never on a
       shape-mate's patch (inv 45); write-back, a key present as `undefined` REMOVES it (inv 46; a mirrored instance's kerfs lowered through
       `lowerMiterKeys`); Group, Ungroup and Duplicate copy (Duplicate with fresh ids); the mirrored-instance step of the composition.
-      **Refusals and keeps:** joinery, Repair and a joined Refine refuse a keyed project (`keyRefusal`, inv 41); an unjoined Refine keeps a
+      **Refusals and keeps:** joinery, Repair and a joined Refine leave a keyed part's size and place alone and keep every pocket off
+      its kerfs (`keyPrism`; fu 970, inv 41; `keyRefusal` deleted); an unjoined Refine keeps a
       keyed part exactly and its assembly whole (`keptWhole` gains `hasMiterKeys`, inv 56); Stretch refuses a SPANNING keyed part whole
       (`keyedAcross`, inv 64); Box joint and Dovetail the corners refuse a keyed part (`featureOf` → `'miter keys'`, invs 61, 62); the
       planner refuses a leaning part, and a part leaned later keeps its kerfs (judged in the part frame). The part diagram lists the kerfs
@@ -4297,7 +4325,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       one Plans key row per size across kinds; a PAIRED face slot keys as its joint, `Biscuit joint, N #S biscuits`, fu 853 closed); section caps subtract `faceSlotVoid` (`capGeometryKey` appends `biscuitSlotSignature`);
       snaps the mouth corners and centre; the diagram's HTML note (BB-R9). The cut list: one line per group, `station` out of the key and
       every centre printed (BB-R21), the row key exact. Properties: a read-only `Biscuit slots` list with Remove (`faceBiscuitNote`,
-      `faceSlotPlace`, BB-R20). Joinery, Repair and a joined Refine refuse (`faceSlotRefusal`, inv 41); Refine keeps the part whole
+      `faceSlotPlace`, BB-R20). Joinery, Repair and a joined Refine leave the part's size and place alone, keep every pocket off its slots' judged lenses and
+      never send a contact already biscuited (fu 970, inv 41; `faceSlotRefusal` deleted); Refine keeps the part whole
       (`keptWhole`, `biscuited joints`, inv 56); Stretch refuses a spanning part (`biscuitSlotsAcross`, inv 64); dovetails and box joints
       refuse a slot ON the jointed end (`faceSlotsAtEnd`, BB-R22 narrowed by fu 857; the `JointKind.endRefusal` hook, BB-R23), and
       confirm every face slot on the TRIAL parts before `edit()` (`faceSlotJointRefusal`, BB-R24; invs 61, 62). **`resizeEnd` keeps

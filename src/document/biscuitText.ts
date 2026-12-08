@@ -136,7 +136,7 @@ export function biscuitSlotCutLine(n: number, size: BiscuitSize, end: CutFrom, f
   return checked(`${n} ${biscuitSlotNoun(size)}${n === 1 ? '' : 's'}${slid} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
 }
 
-/** The kinds of miter slot a part carries, in words for the Refine note, joinery and Stretch (biscuits spec §9): `splined`,
+/** The kinds of miter slot a part carries, in words for the Refine note and Stretch (biscuits spec §9): `splined`,
  *  `biscuited`, or `splined and biscuited` when mixed; `null` for none. */
 export function slotKindWord(slots: readonly { biscuit?: unknown }[] | undefined): 'splined' | 'biscuited' | 'splined and biscuited' | null {
   if (!slots || slots.length === 0) return null;

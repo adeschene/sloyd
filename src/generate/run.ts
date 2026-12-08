@@ -403,7 +403,7 @@ export async function runRefine(
     }
     // Reachable (AI-tapers spec §5.4, amended): the repair loop keeps its best attempt even with an angle-joint fault
     // left, and joinery refuses that before any call. The refined design is kept, unjoined; the fault is in `violations`.
-    // A kept box-jointed part, or any part of a kept assembly, the re-join would change (box-joints spec §7). A kept part
+    // A kept box-jointed or dovetailed part, or any part of a kept assembly, the re-join would change (box-joints spec §7). A kept part
     // that is not box-jointed or dovetailed may have its joinery pockets re-cut (fu 970 D6): the guard reads `refined`, the
     // plain design the re-join started from, for the cuts it must still have.
     const changed = 'result' in jo ? changedKept(doc, refined, jo.result.doc, guardedKept, jo.result.drop) : null;
