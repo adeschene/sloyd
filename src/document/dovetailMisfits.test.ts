@@ -156,6 +156,32 @@ describe('dovetailMisfits (fu 514)', () => {
     expect(min).toBeLessThan(0.75);
   });
 
+  it('perf (fu 984): the retry on 20 drawers, each Back thinned, stays under 3× its measured median', () => {
+    // 20 through drawers 30" apart on X, each Back thinned in place to 1/2" (min corner kept), so every side's Back end
+    // is past its Back and found only by the restored-thickness retry (C1).
+    const one = thick(dovetailedDrawer({ joint: 'through' }), 'b', 0.5);
+    const boards = Array.from({ length: 20 }, (_, k) => one.boards.map((b) => ({
+      ...b, id: `${b.id}${k}`, name: `${b.name} ${k}`, position: [b.position[0]! + 30 * k, b.position[1]!, b.position[2]!] as [number, number, number],
+    }))).flat();
+    const world = worldParts({ ...one, boards });
+    const got = dovetailMisfits(world);
+    // The retry really runs: 2 sides × 20 drawers, each past its own Back, never another drawer's.
+    expect(got).toHaveLength(40);
+    for (const m of got) expect(m).toMatchObject({ partner: `b${m.part.slice(1)}`, pastPartner: true });
+    // The MINIMUM of 9 runs after 20 warm-ups (looseHalvesPerf's method: cold runs here measured 30-60 ms, JIT, not the code).
+    for (let i = 0; i < 20; i++) dovetailMisfits(world);
+    const runs: number[] = [];
+    for (let i = 0; i < 9; i++) {
+      const t = performance.now();
+      dovetailMisfits(world);
+      runs.push(performance.now() - t);
+    }
+    const min = Math.min(...runs);
+    // Quiet runs measured 2026-12-08: median about 7.5 ms, minimum about 7 ms (the retry about 2 ms of it); bound 3 x median,
+    // never raised (inv 50). Mutation: the retry made 10x slower turns it red; 5x does not (the pair loop dominates).
+    expect(min).toBeLessThan(22);
+  });
+
   it('linked sides: each world side is named once', () => {
     const doc = thick(dovetailedDrawer({ joint: 'through' }), 'f', 0.5);
     useStore.setState({ doc, selectedIds: [], past: [], future: [], explode: 0, gesturing: false, gestureSnapshotTaken: false });

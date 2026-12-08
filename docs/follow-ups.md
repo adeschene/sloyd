@@ -12869,6 +12869,12 @@ decider's first form; the planner refuses that selection as two corners. **Statu
 **984. No perf guard covers the misfit retry (fu 514 re-review).** The guard times one drawer with the Front thinned, where the retry
 never runs. Measured minimum of 9: 20 drawers (80 parts) 2.8 ms before the retry, 5.0 ms after; one Back thinned 4.6 ms. Add a guard
 on a multi-drawer document where the retry runs. **Status:** record-only (small).
+**Status:** CLOSED 2026-12-08 (branch `followups-2026-12-08b`): `dovetailMisfits.test.ts` "perf (fu 984)" times 20 through drawers
+30" apart, each Back thinned in place to 1/2", and first asserts the retry runs (40 misfits, each `pastPartner` at its own Back;
+red with the retry removed). Measured: the pair loop dominates; with the retry removed the call is about 5 ms, with it about 7 ms.
+The MINIMUM of 9 after 20 warm-ups (cold runs 30–60 ms, JIT); bound 22 ms (3 × the quiet 7.5 ms median). Mutation: the retry made
+10× slower turns it red (about 24 ms); 5× does not, so the guard catches a gross retry regression, not a modest one (the retry is
+private; a tighter guard would time the whole pair loop anyway).
 
 **985. Copy review: the dovetail misfit note and cut-list warning (fu 514).** The three drafts (the note, its `pastPartner` tail, the
 sheet warning) and the warning's look (`.sheet-warning`, `--ink-dim` plus weight: the final review thought it reads like the units
