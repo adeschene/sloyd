@@ -293,30 +293,8 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
   return null;
 };
 
-/**
- * THE one decider of which joint kinds features rule out, per site (joinery-holes spec §3.5; P1: zones by trial). Each
- * (site, kind) is joined alone in a watched trial at the size that reaches furthest, and the kind is ruled out when the
- * trial would cut, grow or trim into a hole, a mortise, a miter slot, a key kerf, a face biscuit slot (fu 970 D3), a curve, a profile (P4–P7) or an edge band (P9–P11). Pure, and decided before any call or mutation (inv 41).
- * - Pre-call (fu 905 D2): at a site whose ENTERING part has a rect tenon or a mortise, every non-butt kind, before any
- *   trial, naming that part (`mortises` when it has a mortise, else `tenons`): `applyJoints` leaves that part alone.
- * - mortise-tenon at `tenonLength[1]`, dado at `dadoDepth[1]`.
- * - half-lap once per UNIT (the entering part's half-lap sites on one axis and side, as `applyJoints` drops it into all
- *   its partners together); a conflict rules half-lap out at every member.
- * - stopped-dado once per stop end, at `dadoDepth[1]` and that end's smallest inset. An end whose trial conflicts is
- *   DROPPED from the site's `stopEnds` (the user's ruling, 2026-10-22: "Offer clear ends", reversing chunk 1's "any
- *   conflicting end rules the kind out"); the kind is ruled out, naming the first end's hit, only when no end clears. With
- *   some end clear the kind is kept and nothing is written to `ruledOut` (no summary line: the coordinator's call). The
- *   site message, `parseChoices` and `validChoice` read the narrowed `stopEnds`, so a dropped end is never offered or kept.
- * - rabbet once per UNIT (the panel's rabbet sites on one face, `applyJoints`' `rabbetUnits`), all members rabbeted
- *   together at their smallest depths (the panel's trims are largest) and again at their largest (the pockets are). A
- *   conflict rules rabbet out at every member, a trimmed part's included: a unit is resolved as one.
- *
- * `sites` comes back in order with the same ids; a narrowed site (fewer kinds or fewer stop ends) is a new object, every
- * other keeps its identity, and with nothing narrowed the same array comes back (with no hole, mortise, rect tenon, box joint, dovetail, slot, kerf, curve, profile or band anywhere, byte for byte). `ruledOut` lists each
- * (site, kind) in site order then `allowed` order, which `allowedFor` builds in JOINTS order, naming the first part met.
- */
-export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { sites: Site[]; ruledOut: RuledOut[] } {
-  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || cornerJointed(b) || hasShaped(b) || b.bands.length > 0 || hasSlots(b))) return { sites: sites as Site[], ruledOut: [] };
+/** The per-part feature caches every trial reads, each part read once off the part as `flatDocument` gave it. */
+function featureCaches(flat: FlatDocument): { shapes: ShapeCache; bands: BandCache; mortises: MortiseCache; slots: SlotCache } {
   // Each part's curves and profiles, read once off the part as flatDocument gave it (P5; applyJoints clones, so it is
   // never mutated). A part with none is never read (a holes-only project takes chunk 1's path alone).
   const cache = new Map<number, Shapes | null>();
@@ -342,6 +320,44 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     if (!slotCache.has(part)) { const b = flat.boards[part]!; slotCache.set(part, hasSlots(b) ? slotRegions(b) : null); }
     return slotCache.get(part)!;
   };
+  return { shapes, bands, mortises, slots };
+}
+
+/**
+ * A recorded dado's RUN-OUT (fu 493) judged as `featureAllowed` judges a fresh dado: joined alone in a watched trial, true when
+ * it cuts into no hole, mortise, slot, kerf, curve, profile or band. `featureAllowed` judges only the plain groove (no
+ * `runOut`), so a Refine that adds a feature in the run-out stretch is caught here, before the recorded choice is kept.
+ */
+export function runOutClear(flat: FlatDocument, sites: readonly Site[], c: JointChoice): boolean {
+  const { shapes, bands, mortises, slots } = featureCaches(flat);
+  return trial(flat, sites, [c], shapes, bands, mortises, slots, 'dado') === null;
+}
+
+/**
+ * THE one decider of which joint kinds features rule out, per site (joinery-holes spec §3.5; P1: zones by trial). Each
+ * (site, kind) is joined alone in a watched trial at the size that reaches furthest, and the kind is ruled out when the
+ * trial would cut, grow or trim into a hole, a mortise, a miter slot, a key kerf, a face biscuit slot (fu 970 D3), a curve, a profile (P4–P7) or an edge band (P9–P11). Pure, and decided before any call or mutation (inv 41).
+ * - Pre-call (fu 905 D2): at a site whose ENTERING part has a rect tenon or a mortise, every non-butt kind, before any
+ *   trial, naming that part (`mortises` when it has a mortise, else `tenons`): `applyJoints` leaves that part alone.
+ * - mortise-tenon at `tenonLength[1]`, dado at `dadoDepth[1]`.
+ * - half-lap once per UNIT (the entering part's half-lap sites on one axis and side, as `applyJoints` drops it into all
+ *   its partners together); a conflict rules half-lap out at every member.
+ * - stopped-dado once per stop end, at `dadoDepth[1]` and that end's smallest inset. An end whose trial conflicts is
+ *   DROPPED from the site's `stopEnds` (the user's ruling, 2026-10-22: "Offer clear ends", reversing chunk 1's "any
+ *   conflicting end rules the kind out"); the kind is ruled out, naming the first end's hit, only when no end clears. With
+ *   some end clear the kind is kept and nothing is written to `ruledOut` (no summary line: the coordinator's call). The
+ *   site message, `parseChoices` and `validChoice` read the narrowed `stopEnds`, so a dropped end is never offered or kept.
+ * - rabbet once per UNIT (the panel's rabbet sites on one face, `applyJoints`' `rabbetUnits`), all members rabbeted
+ *   together at their smallest depths (the panel's trims are largest) and again at their largest (the pockets are). A
+ *   conflict rules rabbet out at every member, a trimmed part's included: a unit is resolved as one.
+ *
+ * `sites` comes back in order with the same ids; a narrowed site (fewer kinds or fewer stop ends) is a new object, every
+ * other keeps its identity, and with nothing narrowed the same array comes back (with no hole, mortise, rect tenon, box joint, dovetail, slot, kerf, curve, profile or band anywhere, byte for byte). `ruledOut` lists each
+ * (site, kind) in site order then `allowed` order, which `allowedFor` builds in JOINTS order, naming the first part met.
+ */
+export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { sites: Site[]; ruledOut: RuledOut[] } {
+  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || cornerJointed(b) || hasShaped(b) || b.bands.length > 0 || hasSlots(b))) return { sites: sites as Site[], ruledOut: [] };
+  const { shapes, bands, mortises, slots } = featureCaches(flat);
   const units = new Map<string, Hit | null>();
   const unitKey = (s: Site) => `${s.enter}|${s.axis}|${s.side}`;
   const rabbetUnit = (s: Site): Hit | null => {

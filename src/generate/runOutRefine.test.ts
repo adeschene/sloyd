@@ -1,0 +1,220 @@
+import { describe, expect, it, vi } from 'vitest';
+import { runRefine } from './run';
+import { REFINE_MAX, plainForRefine } from './refine';
+import { documentToDesign } from '../document/refineDesign';
+import { createBoard, createDocument, flatDocument, migrateDocument, writeBackFlat } from '../document/document';
+import type { Board, FlatDocument, SloydDocument } from '../document/document';
+import { applyJoints } from './joints/recipes';
+import type { JointChoice, RunOutEnd } from './joints/recipes';
+import { findSites } from './joints/sites';
+import { defaultChoice } from './joints/choose';
+import { GATE_REFUSAL, cutBox, gateUnjoin, readJoints } from './joints/unjoin';
+import { pocketFor } from './joints/pocket';
+import { applyDovetails, dovetailPlan } from '../document/dovetails';
+import type { DovetailOptions } from '../document/dovetails';
+import { dovetailsOf } from '../document/dovetailModel';
+import { applyBoxJoints, boxJointPlan } from '../document/boxJoints';
+import { designToDocument, toWireDesign } from '../document/generated';
+import type { GeneratedDesign } from '../document/generated';
+import type { LlmClient, LlmRequest, LlmResult } from '../llm/types';
+
+/** fu 493 Task 2: a drawer whose bottom was joined BEFORE its corners were cut (the groove now runs out past the bottom), and a
+ *  hand-cut run-out groove, are read back and re-joined by Refine; anything else stays as it was. */
+
+const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 };
+function fakeClient(steps: unknown[]) {
+  let i = 0;
+  const client: LlmClient = {
+    userTurn: (text) => ({ role: 'user', text }),
+    estimateCostUsd: () => 0,
+    complete: vi.fn(async (_req: LlmRequest): Promise<LlmResult> => {
+      const step = steps[Math.min(i, steps.length - 1)] as Partial<GeneratedDesign>;
+      const turn = Object.freeze({ role: 'assistant', n: i++ });
+      const json = step && Array.isArray(step.parts) && Array.isArray(step.assemblies) ? toWireDesign(step as GeneratedDesign) : step;
+      return { json, assistantTurn: turn, usage };
+    }),
+  };
+  return { client };
+}
+const RS = { instruction: 'change it', width: null, depth: null, height: null, detail: 'moderate' as const };
+const go = (client: LlmClient, doc: SloydDocument) => runRefine(client, doc, RS, new AbortController().signal, () => {});
+const plainEcho = (d: SloydDocument) => {
+  const p = plainForRefine(d); if ('refused' in p) throw new Error(p.refused.message);
+  const r = documentToDesign(p.plain, REFINE_MAX); if ('refused' in r) throw new Error(r.refused.message);
+  return r.design;
+};
+const refused = (d: SloydDocument) => { const p = plainForRefine(d); return 'refused' in p ? p.refused.message : null; };
+
+const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: 4, thickness: 0.5, position: [0.5, 0, z] });
+const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 17, width: 4, thickness: 0.5, position: [x, 0, 0] });
+const DRAWER = ['Drawer front', 'Drawer back', 'Drawer left', 'Drawer right'];
+const IDS = ['df', 'db', 'dl', 'dr'];
+const parts = (bottomWidth = 12): Board[] => [fb('df', 'Drawer front', 0), fb('db', 'Drawer back', 16.5), side('dl', 'Drawer left', 0), side('dr', 'Drawer right', 12.5),
+  createBoard({ id: 'bt', name: 'Bottom', posture: 'flat', rotation: 90, length: 16, width: bottomWidth, thickness: 0.25, position: [0.5 + (12 - bottomWidth) / 2, 0.5, 0.5] })];
+
+/** The drawer with its bottom joined by joinery's DEFAULT choices (a plain dado into the front and back), corners butt. */
+function joinedFirst(bottomWidth = 12, runOut?: readonly RunOutEnd[]): SloydDocument {
+  const before = migrateDocument({ ...createDocument('Drawer'), boards: parts(bottomWidth) });
+  const flat = flatDocument(before);
+  const sites = findSites(flat);
+  const choices: JointChoice[] = sites.map((s) => {
+    if (flat.boards[s.enter]!.name !== 'Bottom') return { site: s.id, joint: 'butt' };
+    const c = defaultChoice(s, flat, sites);
+    expect(c.joint).toBe('dado');
+    return runOut ? { ...c, runOut } : c;
+  });
+  const joined = applyJoints(flat, sites, choices);
+  expect(joined.skipped).toEqual([]);
+  return migrateDocument(writeBackFlat(before, flat.boards, joined.doc.boards));
+}
+const dovetailed = (doc: SloydDocument, ids: string[], opts: Partial<DovetailOptions> = {}) => {
+  const plan = dovetailPlan(doc, ids, { slope: 8, count: null, swap: false, ...opts });
+  if (typeof plan === 'string') throw new Error(plan);
+  return migrateDocument(applyDovetails(doc, plan));
+};
+const boxJointed = (doc: SloydDocument) => {
+  const plan = boxJointPlan(doc, IDS, { width: 0.5, swap: false });
+  if (typeof plan === 'string') throw new Error(plan);
+  return migrateDocument(applyBoxJoints(doc, plan));
+};
+const board = (d: FlatDocument, n: string) => d.boards.find((b) => b.name === n)!;
+/** Ids ignored: a part's (a plain part comes back from the model's design with a new one) and every cut's. */
+const noCutIds = ({ id: _bid, ...b }: Board) => ({ ...b, cuts: b.cuts.map(({ id: _id, ...c }) => c) });
+const sortCuts = (b: Board) => ({ ...noCutIds(b), cuts: noCutIds(b).cuts.map((c) => JSON.stringify(c)).sort() });
+
+async function refinedUnchanged(doc: SloydDocument) {
+  expect(refused(doc)).toBeNull();
+  const { client } = fakeClient([plainEcho(doc)]);
+  const out = await go(client, doc);
+  if ('refused' in out) throw new Error(out.refused.message);
+  expect(out.joints!.notJoined).toBeUndefined();
+  expect(out.joints!.kept).toBe(2);
+  const [fo, fd] = [flatDocument(out.doc), flatDocument(doc)];
+  for (const n of [...DRAWER, 'Bottom']) {
+    expect(sortCuts(board(fo, n)), n).toEqual(sortCuts(board(fd, n)));
+    expect(dovetailsOf(board(fo, n)), n).toEqual(dovetailsOf(board(fd, n)));
+  }
+}
+
+describe('join the bottom first, then cut the corners: Refine reads the run-out groove (fu 493)', () => {
+  it('the fixture: before the corners the strict reading proves; after, the grooves run past the bottom', () => {
+    const j = joinedFirst();
+    expect(refused(j)).toBeNull();
+    const d = dovetailed(j, IDS);
+    const f = board(flatDocument(d), 'Drawer front');
+    expect([f.position[0], f.length]).toEqual([0, 13]);
+    const g = cutBox(f, f.cuts[0]!);
+    expect([g.min[0], g.max[0]]).toEqual([0, 13]);
+  });
+  it('through dovetails', async () => { await refinedUnchanged(dovetailed(joinedFirst(), IDS)); });
+  it('half-blind dovetails', async () => { await refinedUnchanged(dovetailed(joinedFirst(), IDS, { joint: 'half-blind', lap: null })); });
+  it('lipped dovetails', async () => { await refinedUnchanged(dovetailed(joinedFirst(), IDS, { joint: 'lipped', lap: null })); });
+  it('box joints', async () => { await refinedUnchanged(boxJointed(joinedFirst())); });
+
+  it('one corner only (Front and Left): the Front\'s groove runs out at ONE end, recorded as that end alone', async () => {
+    const d = dovetailed(joinedFirst(), ['df', 'dl']);
+    const g = gateUnjoin(flatDocument(d));
+    if ('refused' in g) throw new Error(g.refused);
+    const front = g.joints.find((j) => j.receive === 'Drawer front')!;
+    expect(front.choice.runOut).toEqual(['min']);
+    expect(g.joints.find((j) => j.receive === 'Drawer back')!.choice.runOut).toBeUndefined();
+    const { client } = fakeClient([plainEcho(d)]);
+    const out = await go(client, d);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(out.joints!.notJoined).toBeUndefined();
+    for (const n of ['Drawer front', 'Drawer back']) expect(sortCuts(board(flatDocument(out.doc), n)), n).toEqual(sortCuts(board(flatDocument(d), n)));
+  });
+});
+
+describe('a hand-cut run-out groove, no corners (fu 493 as first recorded)', () => {
+  // An 11" bottom in a 12" front: the groove is stopped 1/2" short of each end unless it runs out.
+  it('one end and both ends: Refine is not refused and re-cuts the groove exactly', async () => {
+    for (const runOut of [['max'], ['min', 'max']] as RunOutEnd[][]) {
+      const doc = joinedFirst(11, runOut);
+      const g = gateUnjoin(flatDocument(doc));
+      if ('refused' in g) throw new Error(`${runOut}: ${g.refused}`);
+      expect(g.joints.map((j) => j.choice.runOut)).toEqual([runOut, runOut]);
+      await refinedUnchanged(doc);
+    }
+  });
+  it('a stopped groove (no run-out) still reads strictly, with no runOut', () => {
+    const g = gateUnjoin(flatDocument(joinedFirst(11)));
+    if ('refused' in g) throw new Error(g.refused);
+    expect(g.joints.map((j) => j.choice.runOut)).toEqual([undefined, undefined]);
+  });
+});
+
+describe('still refused (fu 493)', () => {
+  /** The 11" drawer with the Front's groove replaced by a pocket over `box` (world), as a hand edit would leave it. */
+  const editedGroove = (edit: (g: { min: number[]; max: number[] }) => void) => {
+    const doc = joinedFirst(11);
+    const flat = flatDocument(doc);
+    const f = board(flat, 'Drawer front');
+    const g = cutBox(f, f.cuts[0]!);
+    const box = { min: [...g.min], max: [...g.max] } as typeof g;
+    edit(box);
+    const boards = flat.boards.map((b) => (b.name === 'Drawer front' ? { ...b, cuts: [pocketFor(b, box)] } : b));
+    return migrateDocument(writeBackFlat(doc, flat.boards, boards));
+  };
+  it('a groove past the bottom but stopping 1/4" short of the Front\'s end', () => {
+    expect(refused(editedGroove((b) => { b.max[0] = 12.25; }))).toBe(GATE_REFUSAL);
+  });
+  it('a groove run out across the Front\'s WIDTH (to its top edge), not its length', () => {
+    expect(refused(editedGroove((b) => { b.max[1] = 4; }))).toBe(GATE_REFUSAL);
+  });
+});
+
+describe('the run-out reading is a fallback only (fu 493)', () => {
+  it('a joined cabinet reads exactly as the strict reading, with no runOut', () => {
+    const bp = (name: string, at: [number, number, number], size: [number, number, number]) =>
+      ({ name, role: '', miters: [], bevels: [], chamfers: [], holes: [], bands: [], tapers: [], material: 'pine', at: { x: at[0], y: at[1], z: at[2] }, size: { x: size[0], y: size[1], z: size[2] } });
+    const flat = flatDocument(designToDocument({ name: 'Case', assemblies: [], parts: [
+      bp('Left side', [0, 0, 0], [0.75, 30, 11.25]), bp('Right side', [20.75, 0, 0], [0.75, 30, 11.25]),
+      bp('Bottom', [0.75, 0, 0], [20, 0.75, 11.25]), bp('Top', [0.75, 29.25, 0], [20, 0.75, 11.25]), bp('Shelf', [0.75, 15, 0], [20, 0.75, 11.25]),
+      bp('Back', [0, 0, 11.25], [21.5, 30, 0.25]),
+    ] } as GeneratedDesign).doc);
+    const sites = findSites(flat);
+    const joined = flatDocument(migrateDocument(applyJoints(flat, sites, sites.map((s) => defaultChoice(s, flat, sites))).doc));
+    const g = gateUnjoin(joined);
+    const strict = readJoints(joined);
+    if ('refused' in g || 'refused' in strict) throw new Error('refused');
+    expect(g.joints.length).toBeGreaterThan(0);
+    expect(g.joints).toEqual(strict.joints);
+    expect(g.joints.every((j) => j.choice.runOut === undefined)).toBe(true);
+  });
+});
+
+describe('a recorded run-out is judged against features (fu 493 final review)', () => {
+  it('the model drills a hole in the run-out stretch: the run-out is not kept, so the groove never cuts the hole', async () => {
+    const doc = joinedFirst(11, ['max']); // the groove runs out from x 12 (the bottom's edge) to 12.5 (the Front's end)
+    const design = plainEcho(doc);
+    const front = design.parts.find((p) => p.name === 'Drawer front')!;
+    // Through the Front's thickness at x 12.25 (0.25 past the bottom), at the groove's height.
+    front.holes = [{ face: '-z', diameter: 0.125, depth: 0, through: true, offset: { x: 12.25 - front.at.x, y: 0.625 - front.at.y, z: 0 }, toward: '+x', count: 1, pitch: 0 }];
+    const { client } = fakeClient([design, { nonsense: true }]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    const f = board(flatDocument(out.doc), 'Drawer front');
+    expect(f.holes).toHaveLength(1);
+    const g = cutBox(f, f.cuts[0]!);
+    expect(g.max[0]).toBeLessThanOrEqual(12 + 1e-9);
+  });
+});
+
+describe('Refine straight after Dovetail, the document as the planner left it (fu 493 browser check)', () => {
+  // The browser check's first Refine came back unjoined: the planner writes a dovetail's fields in another ORDER than the
+  // loader does, and the kept-part guard compared dovetails as JSON strings. The fixtures above migrate after cornering,
+  // which hid it; this one does not.
+  it('not migrated after the corners: the joints are kept', async () => {
+    const j = joinedFirst();
+    const plan = dovetailPlan(j, IDS, { slope: 8, count: null, swap: false, joint: 'keep' });
+    if (typeof plan === 'string') throw new Error(plan);
+    const doc = applyDovetails(j, plan);
+    const f = board(flatDocument(doc), 'Drawer front');
+    const g = board(flatDocument(migrateDocument(JSON.parse(JSON.stringify(doc)))), 'Drawer front');
+    // The precondition this test exists for: same dovetails, different field order.
+    expect(dovetailsOf(f)).toEqual(dovetailsOf(g));
+    expect(JSON.stringify(dovetailsOf(f))).not.toBe(JSON.stringify(dovetailsOf(g)));
+    await refinedUnchanged(doc);
+  });
+});

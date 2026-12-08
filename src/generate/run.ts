@@ -18,7 +18,7 @@ import { JOINERY_PROMPT, JOINT_SCHEMA, defaultChoice, jointsRepairMessage, joint
 import { applyJoints, leftAloneReason } from './joints/recipes';
 import type { JoinResult, JointChoice } from './joints/recipes';
 import { findSites, jointKey } from './joints/sites';
-import { FEATURE_CHECK_FAILED } from './joints/featureZones';
+import { FEATURE_CHECK_FAILED, runOutClear } from './joints/featureZones';
 import { narrowSites } from './joints/alreadyJoined';
 import { buildLoose } from './joints/looseBuild';
 import type { RuledOut } from './joints/featureZones';
@@ -516,7 +516,9 @@ export async function runJoinery(
   for (const s of sites) {
     const f = opts.fixed?.get(keyOf(s));
     const c = f && { site: s.id, ...f };
-    if (c && validChoice(c, s, flat)) fixed.set(s.id, c);
+    // A recorded run-out (fu 493) is judged against features as a fresh dado is (`featureAllowed` judged only the plain groove):
+    // one that now meets a feature is not kept, and the site is chosen again.
+    if (c && validChoice(c, s, flat) && (!c.runOut || runOutClear(flat, sites, c))) fixed.set(s.id, c);
   }
   const limits = { width: null, depth: null, height: null, maxParts: flat.boards.length };
   const preexisting = checkDesign(flat, limits);

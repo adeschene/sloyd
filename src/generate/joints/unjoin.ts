@@ -13,7 +13,7 @@ import { applyJoints } from './recipes';
 import { rebaseAngleCuts, rebaseCurves, rebaseProfiles } from '../../document/resizeEnd';
 import { rebaseHoles, rebaseMortises } from '../../document/holeRebase';
 import { rebaseBiscuitSlots, withBiscuitSlots } from '../../document/biscuitSlots';
-import type { JointChoice } from './recipes';
+import type { JointChoice, RunOutEnd } from './recipes';
 import { boxOf } from './pocket';
 import type { V3, WorldBox } from './pocket';
 import { EPS } from '../../document/tolerance';
@@ -85,7 +85,9 @@ const sameSpan = (a: WorldBox, b: WorldBox, i: number) => near(a.min[i], b.min[i
  * first and reads it again as a rabbet only when the panel's own rabbet unit
  * moves it out on that same face; `gateUnjoin` then offers each such panel face
  * to the rabbet pass and keeps it where the gate proves it (R6b: "assumed
- * flush"). A receiver a panel trimmed before a grow
+ * flush"). A dado's groove that reaches the receiver's end is read as running out there (fu 493: a groove cut long on
+ * purpose and one a later resize carried, as a corner planner's, are the same document), only when no strict reading
+ * proves. A receiver a panel trimmed before a grow
  * joint was cut (fu 201) is read through `trimmedBack`.
  *
  * `readJoints` is this body: it returns the cuts no joint explains (`unexplained`)
@@ -104,10 +106,10 @@ export function readJoints(flat: FlatDocument):
  * receiver, so the mixture never re-joins (code review R6, G1). Such a grow reading is read again as a member of the panel's
  * rabbet unit. Each round excludes at least one more pair, so it ends.
  */
-function readWith(flat: FlatDocument, prefer: ReadonlySet<string>): Read | { refused: string } {
+function readWith(flat: FlatDocument, prefer: ReadonlySet<string>, runOut = false): Read | { refused: string } {
   const exclude = new Set(prefer);
   for (;;) {
-    const r = readOnce(flat, exclude);
+    const r = readOnce(flat, exclude, runOut);
     if ('refused' in r) return r;
     const clash = r.grown.filter((g) => g.flush && r.units.some((u) => u.e === g.e && u.k === g.flush!.k && u.side === g.flush!.side));
     if (clash.length === 0) return r;
@@ -118,7 +120,25 @@ function readWith(flat: FlatDocument, prefer: ReadonlySet<string>): Read | { ref
 type Grown = { e: number; r: number; flush: { k: number; side: -1 | 1 } | null };
 type Read = { plain: Board[]; joints: RecordedJoint[]; unexplained: Unexplained[]; grown: Grown[]; units: { e: number; k: number; side: -1 | 1 }[] };
 
-function readOnce(flat: FlatDocument, exclude: ReadonlySet<string>): Read | { refused: string } {
+/**
+ * A dado's groove that runs out (fu 493): `P` is EXACTLY the overlap `O` on every axis but `a` (the receiver's length axis), as
+ * the dado recipe cuts it, and on `a` each end either meets `O`'s or runs past it to the receiver's own face (`R`). Returns the
+ * ends that run out, or null when `P` is not such a groove (or none of its ends runs out). Exact, not inside: a groove that
+ * merely passes through an overlap (a side's dovetailed end meeting the front) is not that overlap's pocket.
+ */
+const runOutEnds = (P: WorldBox, O: WorldBox, R: WorldBox, a: number): RunOutEnd[] | null => {
+  if (![0, 1, 2].every((i) => i === a || sameSpan(P, O, i))) return null;
+  const lo = near(P.min[a], O.min[a]) ? null : near(P.min[a], R.min[a]) && P.min[a] < O.min[a] ? 'min' : undefined;
+  const hi = near(P.max[a], O.max[a]) ? null : near(P.max[a], R.max[a]) && P.max[a] > O.max[a] ? 'max' : undefined;
+  if (lo === undefined || hi === undefined) return null;
+  const ends = [lo, hi].filter((x): x is RunOutEnd => x !== null);
+  return ends.length > 0 ? ends : null;
+};
+
+/** One reading. `runOut` (fu 493, `gateUnjoin`'s fallback only): a grow candidate with no strict pocket and no waste cut may
+ *  take ONE groove that runs out past the overlap along the receiver's length axis to its own face, read as a `dado` with
+ *  those ends recorded; the dado recipe re-cuts it so. */
+function readOnce(flat: FlatDocument, exclude: ReadonlySet<string>, runOut = false): Read | { refused: string } {
   // Per board, as in applyJoints: a whole-array clone keeps aliasing, and flat twins of one
   // definition share one `cuts` array (positions are computed per placement).
   const boards: Board[] = flat.boards.map((b) => structuredClone(b));
@@ -195,12 +215,21 @@ function readOnce(flat: FlatDocument, exclude: ReadonlySet<string>): Read | { re
         const slab: WorldBox = { min: E.min.map((v, i) => (i === k ? O.min[k] : v)) as V3, max: E.max.map((v, i) => (i === k ? O.max[k] : v)) as V3 };
         const waste = cuts[e].filter((c) => !c.used && inside(c.box, E) && [0, 1, 2].filter((i) => i !== k).every((i) => c.box.min[i] >= E.min[i] - EPS && c.box.max[i] <= E.max[i] + EPS) &&
           (side === 1 ? near(c.box.max[k], E.max[k]) && c.box.min[k] >= O.min[k] - TOUCH : near(c.box.min[k], E.min[k]) && c.box.max[k] <= O.max[k] + TOUCH) && solid(inter(c.box, slab)));
-        const pockets = cuts[r].filter((c) => !c.used && inside(c.box, O));
+        let pockets = cuts[r].filter((c) => !c.used && inside(c.box, O));
+        let ends: RunOutEnd[] | null = null;
+        if (runOut && pockets.length === 0 && waste.length === 0) {
+          const a = axisDimensions(boards[r]).indexOf('length');
+          const found = a === k ? [] : cuts[r].flatMap((c) => {
+            const e = c.used ? null : runOutEnds(c.box, O, R, a);
+            return e ? [{ c, e }] : [];
+          });
+          if (found.length === 1) { pockets = [found[0]!.c]; ends = found[0]!.e; }
+        }
         if (pockets.length !== 1) continue;
         let choice: Omit<JointChoice, 'site'>; let L: number;
         if (waste.length === 0) {
           L = O.max[k] - O.min[k];
-          choice = { joint: 'dado', depth: L };
+          choice = ends ? { joint: 'dado', depth: L, runOut: ends } : { joint: 'dado', depth: L };
         } else if (waste.length === 1) {
           const w = waste[0].box;
           L = w.max[k] - w.min[k];
@@ -460,8 +489,15 @@ export function gateUnjoin(flat: FlatDocument): { plain: Board[]; joints: Record
     const again = rejoin({ ...flat, boards: r.plain }, r.joints);
     return again !== null && sameJoined(again, flat);
   };
+  // fu 493: the strict reading first; only when it does not prove, the reading that lets a dado's groove run out to the
+  // receiver's face, kept only when the gate proves it. A design that proves today reads and re-joins byte for byte as before.
+  let runOut = false;
   let best = readWith(flat, new Set());
-  if (!proved(best)) return { refused: GATE_REFUSAL };
+  if (!proved(best)) {
+    runOut = true;
+    best = readWith(flat, new Set(), true);
+    if (!proved(best)) return { refused: GATE_REFUSAL };
+  }
   // Spec §3.1 assumes a rabbeted panel FLUSH (code review R6b, fu 877 F4): a panel's rabbet at its END is a dado at the
   // receiver's edge, so the grow reading takes a back rabbeted into its sides alone as SET IN, and the parts it trimmed stay
   // short in the plain. Each panel face read that way is offered to the rabbet pass, ONE face at a time in a fixed order,
@@ -474,7 +510,7 @@ export function gateUnjoin(flat: FlatDocument): { plain: Board[]; joints: Record
     const key = `${face.e}|${face.flush!.k}|${face.flush!.side}`;
     tried.add(key);
     const pairs = best.grown.filter((g) => g.flush && `${g.e}|${g.flush.k}|${g.flush.side}` === key).map((g) => `${g.e}->${g.r}`);
-    const trial = readWith(flat, new Set([...prefer, ...pairs]));
+    const trial = readWith(flat, new Set([...prefer, ...pairs]), runOut);
     if (proved(trial)) { for (const x of pairs) prefer.add(x); best = trial; }
   }
   return { plain: best.plain, joints: best.joints };
