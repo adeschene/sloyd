@@ -260,7 +260,7 @@ describe('uneven corners on the cut list (uneven corners spec §5.1, Global Cons
 /** fu 514 Task 3: the cut list's stale-dovetail warning. */
 describe('the cut list warns of a dovetail that no longer fits (fu 514)', () => {
   const thinFront = (doc: SloydDocument): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === 'f' ? { ...b, thickness: 0.5 } : b)) });
-  const WARNING = 'These dovetails no longer fit their partner, so their lines and bench drawings below show the old depth: Side left and Side right (at Front). Dovetail those corners again before cutting.';
+  const WARNING = 'Dovetails out of date: Side left and Side right (at Front). Their lines and bench drawings below show the old depth — dovetail those corners again before cutting.';
 
   it('a fitting drawer has no dovetailMisfits key', () => {
     for (const joint of ['through', 'half-blind', 'lipped'] as const) {
@@ -273,10 +273,11 @@ describe('the cut list warns of a dovetail that no longer fits (fu 514)', () => 
     expect(buildCutList(flatDocument(thinFront(dovetailed()))).dovetailMisfits).toBe(WARNING);
   });
 
-  it('Back thinned through Properties (the retry pairing, pastPartner): the warning names both sides at Back, unchanged copy', () => {
+  it('Back thinned through Properties (the retry pairing, pastPartner): the group says to move Back first (fu 985)', () => {
     useStore.getState().replaceDocument(dovetailedDrawer({ joint: 'through' }));
     useStore.getState().updateBoard('b', { thickness: 0.5 });
-    expect(buildCutList(flatDocument(useStore.getState().doc)).dovetailMisfits).toBe(WARNING.replace('(at Front)', '(at Back)'));
+    expect(buildCutList(flatDocument(useStore.getState().doc)).dovetailMisfits)
+      .toBe(WARNING.replace('(at Front)', '(at Back — move Back to meet their ends first)'));
   });
 
   it('rows, setup lines and benches are unchanged by a misfit', () => {
@@ -297,14 +298,14 @@ describe('the cut list warns of a dovetail that no longer fits (fu 514)', () => 
   });
 
   it('dovetailMisfitWarning: groups by partner, joined like nameList', () => {
-    expect(dovetailMisfitWarning([{ partner: 'Front', parts: ['A', 'B', 'C'] }, { partner: 'Back', parts: ['D'] }]))
-      .toBe('These dovetails no longer fit their partner, so their lines and bench drawings below show the old depth: A, B and C (at Front), D (at Back). Dovetail those corners again before cutting.');
+    expect(dovetailMisfitWarning([{ partner: 'Front', parts: ['A', 'B', 'C'], past: false }, { partner: 'Back', parts: ['D'], past: true }]))
+      .toBe('Dovetails out of date: A, B and C (at Front), D (at Back — move Back to meet their ends first). Their lines and bench drawings below show the old depth — dovetail those corners again before cutting.');
   });
 
   it('the private joiner agrees with nameList for 0 to 4 names', () => {
     for (const n of [0, 1, 2, 3, 4]) {
       const names = ['A', 'B', 'C', 'D'].slice(0, n);
-      expect(dovetailMisfitWarning([{ partner: 'P', parts: names }])).toContain(`depth: ${nameList(names)} (at P)`);
+      expect(dovetailMisfitWarning([{ partner: 'P', parts: names, past: false }])).toContain(`date: ${nameList(names)} (at P)`);
     }
   });
 });

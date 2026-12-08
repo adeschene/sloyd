@@ -619,7 +619,7 @@ describe('the stale-dovetail warning (fu 514)', () => {
     render(<CutList onClose={() => {}} />);
     const el = screen.getAllByRole('status');
     expect(el).toHaveLength(1);
-    expect(el[0]!.textContent).toBe('These dovetails no longer fit their partner, so their lines and bench drawings below show the old depth: Side left and Side right (at Front). Dovetail those corners again before cutting.');
+    expect(el[0]!.textContent).toBe('Dovetails out of date: Side left and Side right (at Front). Their lines and bench drawings below show the old depth — dovetail those corners again before cutting.');
   });
 
   it('the fitting drawer: none', () => {

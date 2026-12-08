@@ -864,20 +864,22 @@ function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
 }
 
 /** The stale-dovetail warning of a document ('' when none): misfits grouped by partner in first-seen order, parts by first-seen
- *  order without duplicates, named from the FLAT boards (path names). Keyed on the world part, never the dovetail id. */
+ *  order without duplicates, named from the FLAT boards (path names). Keyed on the world part, never the dovetail id. A group is
+ *  `past` when any of its misfits runs past the partner (fu 985). */
 function misfitWarning(doc: FlatDocument): string {
   const misfits = dovetailMisfits(doc.boards);
   if (misfits.length === 0) return '';
   const nameOf = new Map(doc.boards.map((b) => [b.id, b.name]));
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, { parts: string[]; past: boolean }>();
   for (const m of misfits) {
     const partner = nameOf.get(m.partner) ?? m.partner;
     const part = nameOf.get(m.part) ?? m.part;
-    const parts = groups.get(partner) ?? [];
-    if (!parts.includes(part)) parts.push(part);
-    groups.set(partner, parts);
+    const g = groups.get(partner) ?? { parts: [], past: false };
+    if (!g.parts.includes(part)) g.parts.push(part);
+    g.past ||= m.pastPartner;
+    groups.set(partner, g);
   }
-  return dovetailMisfitWarning([...groups].map(([partner, parts]) => ({ partner, parts })));
+  return dovetailMisfitWarning([...groups].map(([partner, g]) => ({ partner, ...g })));
 }
 
 /** Every SHOP-MADE loose tenon of `doc`'s loose joints (a Domino pair, `dominoOf`, is skipped: Dominos spec §7; hidden parts and

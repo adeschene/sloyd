@@ -9,20 +9,20 @@ const TAIL = 'select both parts and Dovetail them again.';
 
 describe('dovetailMisfitNote (fu 514)', () => {
   it('through: stored, partner, wanted thickness', () => {
-    expect(dovetailMisfitNote(m, 'Front', IMPERIAL)).toBe(`Cut 3/4" deep for Front, which is now 1/2" thick — ${TAIL}`);
+    expect(dovetailMisfitNote(m, 'Front', IMPERIAL)).toBe(`This dovetail is 3/4" deep, but Front is now 1/2" thick — ${TAIL}`);
   });
   it('half-blind or lipped: names the lap', () => {
     expect(dovetailMisfitNote({ ...m, stored: 0.5, wanted: 0.375, lap: 0.25 }, 'Front', IMPERIAL))
-      .toBe(`Cut 1/2" deep for Front, which now takes 3/8" (its lap 1/4") — ${TAIL}`);
+      .toBe(`This dovetail is 1/2" deep, but Front now takes 3/8" (5/8" less its 1/4" lap) — ${TAIL}`);
   });
   it('metric: whole mm', () => {
-    expect(dovetailMisfitNote(m, 'Front', METRIC)).toBe(`Cut 19 mm deep for Front, which is now 13 mm thick — ${TAIL}`);
+    expect(dovetailMisfitNote(m, 'Front', METRIC)).toBe(`This dovetail is 19 mm deep, but Front is now 13 mm thick — ${TAIL}`);
   });
   it('past the partner (a thinned max-position part): says the end runs past it, both lap forms', () => {
-    const PAST = 'this end now runs past Back: bring them back together, then select both parts and Dovetail them again.';
+    const PAST = 'move Back to meet this end, then select both parts and Dovetail them again.';
     expect(dovetailMisfitNote({ ...m, partner: 'b', pastPartner: true }, 'Back', IMPERIAL))
-      .toBe(`Cut 3/4" deep for Back, which is now 1/2" thick — ${PAST}`);
+      .toBe(`This dovetail is 3/4" deep, but Back is now 1/2" thick and this end runs past it — ${PAST}`);
     expect(dovetailMisfitNote({ ...m, partner: 'b', stored: 0.5, wanted: 0.125, lap: 0.25, pastPartner: true }, 'Back', IMPERIAL))
-      .toBe(`Cut 1/2" deep for Back, which now takes 1/8" (its lap 1/4") — ${PAST}`);
+      .toBe(`This dovetail is 1/2" deep, but Back now takes 1/8" (3/8" less its 1/4" lap) and this end runs past it — ${PAST}`);
   });
 });

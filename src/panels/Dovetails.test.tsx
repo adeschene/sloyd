@@ -325,7 +325,7 @@ describe('the Tails field bound (final review, 2026-10-27)', () => {
 });
 
 describe('the misfit note in the single-part Dovetails section (fu 514)', () => {
-  const NOTE = 'Cut 3/4" deep for Front, which is now 1/2" thick — select both parts and Dovetail them again.';
+  const NOTE = 'This dovetail is 3/4" deep, but Front is now 1/2" thick — select both parts and Dovetail them again.';
   const thin = (doc: SloydDocument, bid: string, t: number): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === bid ? { ...b, thickness: t } : b)) });
 
   it('a Front thinned to 1/2" shows one note on Side left, naming Front', () => {
@@ -373,7 +373,7 @@ describe('the misfit note in the single-part Dovetails section (fu 514)', () => 
     act(() => { s().updateBoard('b', { thickness: 0.5 }); s().selectBoard('l'); });
     const notes = screen.getAllByRole('status').filter((n) => /Dovetail them again/.test(n.textContent ?? ''));
     expect(notes.map((n) => n.textContent)).toEqual([
-      'Cut 3/4" deep for Back, which is now 1/2" thick — this end now runs past Back: bring them back together, then select both parts and Dovetail them again.',
+      'This dovetail is 3/4" deep, but Back is now 1/2" thick and this end runs past it — move Back to meet this end, then select both parts and Dovetail them again.',
     ]);
   });
 
