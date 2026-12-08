@@ -8961,3 +8961,15 @@ The user asked for follow-ups "using your best judgement, until I interrupt you"
 **Deploy.** On the user's "merge and deploy". Merged tree: build clean; 17443 + 3 todo pass; one `curvesPerf` timing guard was red under load and green alone, and the branch touches nothing it measures. Deployed `index-C7n6BwJs.js`: 200 in-network and at the edge, sha256 matching `dist/`, old bundle 404, edge CSP unchanged. Curl only.
 
 **Docs audit (session close).** The per-round index still read "BUILT … not merged" for 703, 706, 723, 724, 729, 814 and 815, and fu 728 had no merged mark. Inv 15 (full and condensed) and the module map lacked the two new memo keys, `onceOnSheet` and `keptUse`. All fixed.
+
+## 2026-12-08 — follow-ups sweep (merged and deployed `54b44527`)
+
+The user picked the small-fix sweep from four options (the others: joinery tolerating more features, fu 970; X-ray holes as holes, fu 830; a ruling on fu 970 (d)). Branch `followups-2026-12-08`, no schema change.
+
+**Code.** fu 910, measured first: the loose recogniser ran up to three times per drag frame on one document (the Viewport's halves, Properties' locked mortises, the selection weight). `looseJointsOf` caches it per STORED document object; planners stay uncached. A tree document flattens in 0.03 ms, so the stored-document key serves linked legs too. fu 443, by the user's ruling: a model placement named like a kept root part is dropped and listed as replaced (it was renamed, unreported). fu 744: no negative shoulders line beside a size refusal or a kept fault.
+
+**Tests and docs.** fu 911 (c), (d), (f): a loose-tenoned block under a screwed cleat reaches N1-d's inner-top path (mutated: red, with the dowelled twin); the store's skip notes pinned whole; the gesturing gate. fu 975 closed by measurement: the coincident hidden lines are distinct edges projecting onto one line, as in every drawing (an assembled stool has 81 doubled pairs in Side view); the evidence it does not show on paper is the user's real print (fu 345), not an argument about dash phase. The first closing wording was corrected after the advisor's review (it claimed the hidden-over-hidden case was unseen; it is common).
+
+**Browser check.** The first attempt found the tunnel down; recorded as owed. Run later in the user's Chrome, 3/3 PASS. Lesson: an `import('/src/store/store.ts')` from the console gets a SEPARATE store instance under Vite's HMR (`?t=` query); import the exact URL the page loaded (`performance.getEntriesByType('resource')`). The selection weight sentence rounds too coarsely to show the fills, so it was compared as raw `selectionWeight` numbers.
+
+**Deploy.** On the user's "merge and deploy". Merged tree: build clean; 17450 + 3 todo pass, the one red the `curvesPerf` timing guard under load (34/34 alone, twice; the branch touches nothing it measures). Deployed `index-DWaH02V5.js`: 200 in-network and at the edge (`/` and a deep route), sha256 matching `dist/` (2d6aee987d2e68d8…), the old `index-C7n6BwJs.js` 404 in-network, edge CSP unchanged. Curl only.
