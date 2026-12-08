@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `52e13a86` (master, merge of `xray-hole-voids`, fu 830: X-ray hole voids), bundle `index-DWqntaya.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `54b44527`, `index-DWaH02V5.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". 970 BUILT on `joinery-tolerates-slots` (not merged; browser check owed). From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 971, 974, 976, 977, 978.
+- **Production: `f3376465` (master, merge of `joinery-tolerates-slots`, fu 970: joinery tolerates slots), bundle `index-CDaSRFow.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `52e13a86`, `index-DWqntaya.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". 970 DEPLOYED (copy review of its new words owed). From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 971, 974, 976, 977, 978.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
