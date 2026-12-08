@@ -8181,6 +8181,7 @@ check reports nothing, and the tails part's cut-list line and bench drawing keep
 user's approval as §5.3 did), or a partner-thickness note on the tails part's Dovetails section and cut-list line (find the partner as the
 re-plan does, compare its thickness with `depth`). Escalated to the user.
 **Status:** open (ask first: which remedy).
+**Status:** remedy DECIDED 2026-12-08, Claude's call under the user's "use your best judgement": notes on the readers that print the stale depth (the Dovetails section and a cut-list block), from ONE decider `dovetailMisfits` whose oracle is the planner's own corner code; NOT a design-check kind (it would reach Generate's repair loop and joinery's blame). Measured wider than recorded: thinning EITHER part is silent in every style, and a thinned half-blind front's tails cut through the lap unreported. Short design `docs/superpowers/specs/2026-12-08-sloyd-dovetail-misfit-design.md`, awaiting the user's approval.
 
 **515. Dovetails: metric bench chain values may not sum to `H` after rounding (final review, 2026-10-27).** The metric bench chain prints
 each span (half pin, tail, pin) as bare whole mm (Task 7 ruling, inv 52); each value is rounded on its own, so the printed spans can add up
