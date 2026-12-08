@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { createBoard, createDocument, worldParts } from '../document/document';
 import type { Board, Dovetail, SloydDocument } from '../document/document';
-import { applyDovetails, dovetailPlan } from '../document/dovetails';
+import { applyDovetails, dovetailMisfits, dovetailPlan } from '../document/dovetails';
 import {
   DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailMoveClear,
 } from '../document/dovetailText';
@@ -12,6 +12,7 @@ import { BUILT_IN_BAND } from '../document/bandModel';
 import { withDovetails } from '../document/dovetailModel';
 import { ARCH } from '../document/curveFixtures';
 import type { BandType } from '../document/types';
+import { dovetailedDrawer } from '../document/jointCalloutFixtures';
 
 /** Dovetails Task 5 (spec §4): the Dovetails section in the multi-selection panel, the single-part section, and the other
  *  sections' alerts on a dovetailed part (spec §3.6). */
@@ -320,5 +321,69 @@ describe('the Tails field bound (final review, 2026-10-27)', () => {
     await user.clear(tails); await user.type(tails, '100{Enter}');
     expect(screen.queryByRole('alert')).toBeNull();
     expect((button() as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('the misfit note in the single-part Dovetails section (fu 514)', () => {
+  const NOTE = 'Cut 3/4" deep for Front, which is now 1/2" thick — select both parts and Dovetail them again.';
+  const thin = (doc: SloydDocument, bid: string, t: number): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === bid ? { ...b, thickness: t } : b)) });
+
+  it('a Front thinned to 1/2" shows one note on Side left, naming Front', () => {
+    open(thin(dovetailedDrawer({ joint: 'through' }), 'f', 0.5), 'Side left');
+    const notes = screen.getAllByRole('status').filter((n) => /select both parts and Dovetail them again/.test(n.textContent ?? ''));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toBe(NOTE);
+  });
+
+  it('a part whose own dovetails fit shows none (the Back, beside the thinned Front)', () => {
+    open(thin(dovetailedDrawer({ joint: 'through' }), 'f', 0.5), 'Back');
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
+  });
+
+  it('the fitting drawer shows none', () => {
+    open(dovetailedDrawer({ joint: 'through' }), 'Side left');
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
+  });
+
+  it('linked sides: only the stale side shows the note (the part filter is load-bearing)', () => {
+    const a = thin(dovetailedDrawer({ joint: 'through' }), 'f', 0.5);
+    const b0 = dovetailedDrawer({ joint: 'through' });
+    const rename = (x: string) => `${x}2`;
+    const b = b0.boards.map((x) => ({ ...x, id: rename(x.id), name: `${x.name} 2`, position: [x.position[0]! + 40, x.position[1]!, x.position[2]!] as [number, number, number] }));
+    // Each part's dovetail ids must differ across drawers at first; linking then makes the sides share one Shape.
+    s().replaceDocument({ ...a, boards: [...a.boards, ...b] });
+    act(() => { s().linkBoards(['l', 'l2']); });
+    const world = worldParts(s().doc);
+    const dl = world.find((x) => x.id === 'l')!.dovetails!.map((d) => d.id);
+    expect(dl.length).toBe(2);
+    expect(world.find((x) => x.id === 'l2')!.dovetails!.map((d) => d.id)).toEqual(dl);
+    const got = dovetailMisfits(world);
+    expect(got.map((m) => m.part).sort()).toEqual(['l', 'r']);
+    s().selectBoard('l');
+    const { unmount } = render(<Properties />);
+    expect(screen.getAllByText(/select both parts and Dovetail them again/)).toHaveLength(1);
+    unmount();
+    act(() => { s().selectBoard('l2'); });
+    render(<Properties />);
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
+  });
+
+  it('a Back thinned through Properties (its far face pulled in) shows the past-partner note on Side left', () => {
+    open(dovetailedDrawer({ joint: 'through' }), 'Side left');
+    act(() => { s().updateBoard('b', { thickness: 0.5 }); s().selectBoard('l'); });
+    const notes = screen.getAllByRole('status').filter((n) => /Dovetail them again/.test(n.textContent ?? ''));
+    expect(notes.map((n) => n.textContent)).toEqual([
+      'Cut 3/4" deep for Back, which is now 1/2" thick — this end now runs past Back: bring them back together, then select both parts and Dovetail them again.',
+    ]);
+  });
+
+  it('the note follows the document: appears when a partner is thinned, clears when restored', () => {
+    const fit = dovetailedDrawer({ joint: 'through' });
+    open(fit, 'Side left');
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
+    act(() => { s().replaceDocument(thin(fit, 'f', 0.5)); s().selectBoard('l'); });
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    act(() => { s().replaceDocument(fit); s().selectBoard('l'); });
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
   });
 });

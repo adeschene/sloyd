@@ -1,5 +1,8 @@
 // The copy home FIRST (Task 5): it must load without an import cycle through `dovetails.ts`' copy table.
-import { dovetailLine } from './dovetailText';
+import { dovetailLine, dovetailMisfitWarning } from './dovetailText';
+import { dovetailedDrawer } from './jointCalloutFixtures';
+import { nameList } from '../panels/RepairNotice';
+import { useStore } from '../store/store';
 import { describe, expect, it } from 'vitest';
 import { buildCutList, createBoard, createDocument, flatDocument } from './document';
 import { applyDovetails, dovetailPlan, type DovetailOptions } from './dovetails';
@@ -251,5 +254,69 @@ describe('uneven corners on the cut list (uneven corners spec §5.1, Global Cons
     const both = unevenDrawer(units, mm(140), mm(18), mm(10), mm(10));
     for (const l of rowOf(both, 'Front').setup) expect(l.endsWith('; 10 mm plain at its width min edge and 10 mm at its width max edge.'), l).toBe(true);
     for (const l of rowOf(both, 'Side left').setup) expect(l).not.toContain('plain');
+  });
+});
+
+/** fu 514 Task 3: the cut list's stale-dovetail warning. */
+describe('the cut list warns of a dovetail that no longer fits (fu 514)', () => {
+  const thinFront = (doc: SloydDocument): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === 'f' ? { ...b, thickness: 0.5 } : b)) });
+  const WARNING = 'These dovetails no longer fit their partner, so their lines and bench drawings below show the old depth: Side left and Side right (at Front). Dovetail those corners again before cutting.';
+
+  it('a fitting drawer has no dovetailMisfits key', () => {
+    for (const joint of ['through', 'half-blind', 'lipped'] as const) {
+      expect('dovetailMisfits' in buildCutList(flatDocument(dovetailedDrawer({ joint })))).toBe(false);
+    }
+    expect('dovetailMisfits' in buildCutList(flatDocument(drawer()))).toBe(false);
+  });
+
+  it('Front thinned: the warning names both sides at Front', () => {
+    expect(buildCutList(flatDocument(thinFront(dovetailed()))).dovetailMisfits).toBe(WARNING);
+  });
+
+  it('Back thinned through Properties (the retry pairing, pastPartner): the warning names both sides at Back, unchanged copy', () => {
+    useStore.getState().replaceDocument(dovetailedDrawer({ joint: 'through' }));
+    useStore.getState().updateBoard('b', { thickness: 0.5 });
+    expect(buildCutList(flatDocument(useStore.getState().doc)).dovetailMisfits).toBe(WARNING.replace('(at Front)', '(at Back)'));
+  });
+
+  it('rows, setup lines and benches are unchanged by a misfit', () => {
+    const r = rowOf(thinFront(dovetailed()), 'Side left');
+    expect(r.setup!.join('\n')).toContain('3/4" deep');
+    expect(r.benches!.length).toBe(rowOf(dovetailed(), 'Side left').benches!.length);
+  });
+
+  it('names come from the flat document: inside an assembly the path names are used', () => {
+    const base = thinFront(dovetailed());
+    const doc: SloydDocument = { ...createDocument('Asm'), boards: [],
+      instances: [{ id: 'i1', name: 'Drawer', definition: 'd1', position: [0, 0, 0], rotation: 0 }],
+      definitions: [{ id: 'd1', boards: base.boards, instances: [], hardware: [] }] };
+    const text = buildCutList(flatDocument(doc)).dovetailMisfits!;
+    const names = flatDocument(doc).boards.map((b) => b.name);
+    expect(names).toContain('Drawer › Side left');
+    expect(text).toContain('Drawer › Side left and Drawer › Side right (at Drawer › Front)');
+  });
+
+  it('dovetailMisfitWarning: groups by partner, joined like nameList', () => {
+    expect(dovetailMisfitWarning([{ partner: 'Front', parts: ['A', 'B', 'C'] }, { partner: 'Back', parts: ['D'] }]))
+      .toBe('These dovetails no longer fit their partner, so their lines and bench drawings below show the old depth: A, B and C (at Front), D (at Back). Dovetail those corners again before cutting.');
+  });
+
+  it('the private joiner agrees with nameList for 0 to 4 names', () => {
+    for (const n of [0, 1, 2, 3, 4]) {
+      const names = ['A', 'B', 'C', 'D'].slice(0, n);
+      expect(dovetailMisfitWarning([{ partner: 'P', parts: names }])).toContain(`depth: ${nameList(names)} (at P)`);
+    }
+  });
+});
+
+describe('the warning keys on the world part (fu 514, linked parts)', () => {
+  it('two drawers with linked sides: only the stale drawer\'s sides are named, each once', () => {
+    const a = { ...dovetailedDrawer({ joint: 'through' }), boards: dovetailedDrawer({ joint: 'through' }).boards.map((b) => (b.id === 'f' ? { ...b, thickness: 0.5 } : b)) };
+    const b = dovetailedDrawer({ joint: 'through' }).boards.map((x) => ({ ...x, id: `${x.id}2`, name: `${x.name} 2`, position: [x.position[0]! + 40, x.position[1]!, x.position[2]!] as [number, number, number] }));
+    useStore.getState().replaceDocument({ ...a, boards: [...a.boards, ...b] });
+    useStore.getState().linkBoards(['l', 'l2']);
+    const text = buildCutList(flatDocument(useStore.getState().doc)).dovetailMisfits!;
+    expect(text).toContain('Side left and Side right (at Front)');
+    expect(text).not.toContain('Side left 2');
   });
 });

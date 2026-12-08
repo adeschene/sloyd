@@ -1,4 +1,4 @@
-import type { DovetailFault } from './dovetails';
+import type { DovetailFault, DovetailMisfit } from './dovetails';
 import type { Board, CutFrom, Dimension, Dovetail } from './types';
 import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetailTailWidth, jointLineOf } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
@@ -279,3 +279,29 @@ export const benchLap = (lap: string) => `lap ${lap}`;
 /** The two figures' captions (HTML, not measured). Copy review owed with fu 491's. */
 export const BENCH_TAIL_HEADING = "Dovetails — the tail board's face";
 export const BENCH_PIN_HEADING = "Dovetails — the pin board's end grain";
+
+/** A dovetail cut for a partner that has since changed thickness (fu 514; `dovetailMisfits`): the stored depth, the partner's
+ *  name, and what it now wants (its thickness, or for a half-blind or lipped corner the depth it takes, with its lap); past the
+ *  partner, the end runs past it and they must be brought back together first. Copy draft, copy review owed. */
+export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units: Units): string => {
+  const L = (x: number) => formatLength(x, units);
+  const head = m.lap === null
+    ? `Cut ${L(m.stored)} deep for ${partnerName}, which is now ${L(m.wanted)} thick`
+    : `Cut ${L(m.stored)} deep for ${partnerName}, which now takes ${L(m.wanted)} (its lap ${L(m.lap)})`;
+  // `pastPartner` (fu 514, final review C1): the end runs past the thinned partner, so Dovetail cannot find the corner
+  // until the two are brought back together.
+  return m.pastPartner
+    ? `${head} — this end now runs past ${partnerName}: bring them back together, then select both parts and Dovetail them again.`
+    : `${head} — select both parts and Dovetail them again.`;
+};
+
+/** `A`, `A and B`, `A, B and C`: the cut-list warning's joiner. The same output as `nameList` in `panels/RepairNotice.tsx`
+ *  (a layer below may not import it; a panel-side test pins the two together). */
+const joinNames = (names: readonly string[]): string =>
+  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/** The cut-list warning (fu 514; copy draft, copy review owed): one sentence naming each stale dovetail's part, grouped by
+ *  its partner. No lengths in it. */
+export const dovetailMisfitWarning = (groups: readonly { partner: string; parts: readonly string[] }[]): string =>
+  `These dovetails no longer fit their partner, so their lines and bench drawings below show the old depth: ${
+    groups.map((g) => `${joinNames(g.parts)} (at ${g.partner})`).join(', ')}. Dovetail those corners again before cutting.`;

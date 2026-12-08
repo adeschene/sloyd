@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { buildCutList, createBoard, createDocument, flatDocument } from '../document/document';
-import type { Board } from '../document/document';
+import type { Board, SloydDocument } from '../document/document';
+import { dovetailedDrawer } from '../document/jointCalloutFixtures';
 import { assemblyDoc } from '../document/treeFixtures';
 import { CutList } from './CutList';
 import { anchorsFor, layoutBalloons } from './planBalloons';
@@ -607,5 +608,23 @@ describe('Loose tenons (loose tenons spec §5)', () => {
     useStore.getState().replaceDocument({ ...f, boards: f.boards.map((b) => ({ ...b, mortises: undefined })) });
     render(<CutList onClose={() => {}} />);
     expect(screen.queryByRole('region', { name: 'Loose tenons' })).toBeNull();
+  });
+});
+
+describe('the stale-dovetail warning (fu 514)', () => {
+  const thinFront = (doc: SloydDocument): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === 'f' ? { ...b, thickness: 0.5 } : b)) });
+
+  it('a thinned Front: one role=status element with the warning', () => {
+    useStore.getState().replaceDocument(thinFront(dovetailedDrawer({ joint: 'through' })));
+    render(<CutList onClose={() => {}} />);
+    const el = screen.getAllByRole('status');
+    expect(el).toHaveLength(1);
+    expect(el[0]!.textContent).toBe('These dovetails no longer fit their partner, so their lines and bench drawings below show the old depth: Side left and Side right (at Front). Dovetail those corners again before cutting.');
+  });
+
+  it('the fitting drawer: none', () => {
+    useStore.getState().replaceDocument(dovetailedDrawer({ joint: 'through' }));
+    render(<CutList onClose={() => {}} />);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
