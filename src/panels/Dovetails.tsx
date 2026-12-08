@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { NO_NOTES, useDocBound } from './docBound';
 import { useStore } from '../store/store';
-import type { Board } from '../document/document';
+import { worldParts, type Board } from '../document/document';
 import { dovetailFaults, dovetailMisfits, dovetailPlan } from '../document/dovetails';
 import { DOVETAIL_COUNT_MAX, dovetailsOf } from '../document/dovetailModel';
 import { dovetailOverlapNotes } from '../document/jointOverlap';
@@ -12,7 +12,6 @@ import {
 import { IMPERIAL, formatLength, parseLength } from '../units/length';
 import type { Units } from '../units/length';
 import { displayNames } from '../document/tree';
-import { worldParts } from '../document/document';
 import { DimensionField } from './DimensionField';
 
 /** The default slope (spec §4, Global Constraints): 1:8. */
@@ -251,7 +250,7 @@ export function DovetailsPart({ board }: { board: Board }) {
           <p className="field-note">{line}</p>
           {dovetailFaults(board, d).map((f) => <p key={f} className="field-note" role="status">{dovetailFaultText(f)}</p>)}
           {misfits.filter((m) => m.dovetail === d.id).map((m) => (
-            <p key={m.partner} className="field-note" role="status">{dovetailMisfitNote(m, names.get(m.partner) ?? m.partner, doc.units)}</p>
+            <p key={m.partner} className="field-note" role="status">{dovetailMisfitNote(m, names.get(m.partner) ?? m.partner, units)}</p>
           ))}
           <div className="row">
             <button onClick={() => removeDovetail(board.id, d.id)}>{DOVETAIL_REMOVE}</button>

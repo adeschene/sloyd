@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { dovetailMisfitNote } from './dovetailText';
 import { IMPERIAL, type Units } from '../units/length';
-const METRIC: Units = { display: 'metric-mm', precision: 1 };
 import type { DovetailMisfit } from './dovetails';
 
+const METRIC: Units = { display: 'metric-mm', precision: 1 };
 const m: DovetailMisfit = { part: 'l', dovetail: 'd1', partner: 'f', stored: 0.75, wanted: 0.5, lap: null };
 const TAIL = 'select both parts and Dovetail them again.';
 

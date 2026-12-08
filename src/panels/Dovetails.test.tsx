@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { createBoard, createDocument, worldParts } from '../document/document';
 import type { Board, Dovetail, SloydDocument } from '../document/document';
-import { applyDovetails, dovetailPlan } from '../document/dovetails';
+import { applyDovetails, dovetailMisfits, dovetailPlan } from '../document/dovetails';
 import {
   DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailMoveClear,
 } from '../document/dovetailText';
@@ -342,6 +342,39 @@ describe('the misfit note in the single-part Dovetails section (fu 514)', () => 
 
   it('the fitting drawer shows none', () => {
     open(dovetailedDrawer({ joint: 'through' }), 'Side left');
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
+  });
+
+  it('linked sides: only the stale side shows the note (the part filter is load-bearing)', () => {
+    const a = thin(dovetailedDrawer({ joint: 'through' }), 'f', 0.5);
+    const b0 = dovetailedDrawer({ joint: 'through' });
+    const rename = (x: string) => `${x}2`;
+    const b = b0.boards.map((x) => ({ ...x, id: rename(x.id), name: `${x.name} 2`, position: [x.position[0]! + 40, x.position[1]!, x.position[2]!] as [number, number, number] }));
+    // Each part's dovetail ids must differ across drawers at first; linking then makes the sides share one Shape.
+    s().replaceDocument({ ...a, boards: [...a.boards, ...b] });
+    act(() => { s().linkBoards(['l', 'l2']); });
+    const world = worldParts(s().doc);
+    const dl = world.find((x) => x.id === 'l')!.dovetails!.map((d) => d.id);
+    expect(dl.length).toBe(2);
+    expect(world.find((x) => x.id === 'l2')!.dovetails!.map((d) => d.id)).toEqual(dl);
+    const got = dovetailMisfits(world);
+    expect(got.map((m) => m.part).sort()).toEqual(['l', 'r']);
+    s().selectBoard('l');
+    const { unmount } = render(<Properties />);
+    expect(screen.getAllByText(/select both parts and Dovetail them again/)).toHaveLength(1);
+    unmount();
+    act(() => { s().selectBoard('l2'); });
+    render(<Properties />);
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
+  });
+
+  it('the note follows the document: appears when a partner is thinned, clears when restored', () => {
+    const fit = dovetailedDrawer({ joint: 'through' });
+    open(fit, 'Side left');
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
+    act(() => { s().replaceDocument(thin(fit, 'f', 0.5)); s().selectBoard('l'); });
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    act(() => { s().replaceDocument(fit); s().selectBoard('l'); });
     expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
   });
 });
