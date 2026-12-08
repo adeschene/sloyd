@@ -408,6 +408,21 @@ export function sameCutSet(a: Board['cuts'], b: Board['cuts']): boolean {
 }
 
 /**
+ * A stored joint-feature list (fu 970 D5): absent equals absent (an empty list is never stored, so absent vs empty is a
+ * difference worth refusing), the same length and order, per entry the same key set with ids ignored (they are minted),
+ * strings and booleans exact, numbers within GATE_TOLERANCE (`resizeAt` re-anchors mortises and face slots arithmetically).
+ */
+function sameStoredFeatures(a: readonly object[] | undefined, b: readonly object[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  const keys = (e: object) => Object.keys(e).filter((k) => k !== 'id');
+  return a.length === b.length && a.every((e, i) => {
+    const f = b[i]!;
+    const ka = keys(e);
+    return ka.length === keys(f).length && ka.every((k) => k in f && same((e as Record<string, unknown>)[k], (f as Record<string, unknown>)[k]));
+  });
+}
+
+/**
  * Ids ignored (refine-joined spec §3.2). Names, posture, rotation, material and grain compare
  * EXACTLY; cuts are matched as a MULTISET (order is not geometry, sameCutSet); every number (position, length/width/thickness, each numeric cut field) within
  * GATE_TOLERANCE; non-numeric cut fields (face, from, across) exactly; angle cuts exactly (sameAngleCut); hole rows by sameHoles; bands and cornerRule exactly. The gate is
@@ -426,7 +441,11 @@ export function sameJoined(a: FlatDocument, b: FlatDocument): boolean {
       p.angleCuts.length === q.angleCuts.length && p.angleCuts.every((c, k) => sameAngleCut(c, q.angleCuts[k]!)) &&
       sameHoles(p.holes, q.holes) && sameCurves(p.curves, q.curves) && sameProfiles(p.profiles, q.profiles) &&
       // Bands store no number, so exact: joinery never touches them (joinery-features spec §4.5).
-      sameBands(p.bands, q.bands) && p.cornerRule === q.cornerRule;
+      sameBands(p.bands, q.bands) && p.cornerRule === q.cornerRule &&
+      // Stored joint features (fu 970 D5): a read-back that moves a mortise, tenon, slot or kerf is not the joined design.
+      sameStoredFeatures(p.mortises, q.mortises) && sameStoredFeatures(p.rectTenons, q.rectTenons) &&
+      sameStoredFeatures(p.miterSlots, q.miterSlots) && sameStoredFeatures(p.miterKeys, q.miterKeys) &&
+      sameStoredFeatures(p.biscuitSlots, q.biscuitSlots);
   });
 }
 
