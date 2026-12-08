@@ -56,9 +56,10 @@ into is the real opening it already is (the part's mesh has its holes cut, inv 5
   never a hand-written field list). Board-local, inside the part's group, so explode, lean, mirror and the section plane follow
   (the material takes `clippingPlanes`, inv 51).
 - **The depth rule.** Material: `depthFunc: THREE.GreaterDepth`, `depthWrite: false`, `transparent`, `renderOrder` after the
-  selected part's mesh and before `FADED_RENDER_ORDER`, so the depth buffer holds only opaque wood when it draws. *Claude's call:*
-  the solid is SHRUNK a hair inside the bore (radius and caps pulled in by a small fixed epsilon) so, looking into a visible
-  bore, every ghost surface lies in front of the real wall or bottom and fails the test: no z-fighting, no tint.
+  selected part's mesh and before `FADED_RENDER_ORDER`, so the depth buffer holds only opaque wood when it draws. *Claude's call,
+  amended at planning (below):* the ghost is built from the SAME rings as the real bore walls (`holeRing` at `HOLE_SEGMENTS`) and
+  pulled toward the camera by a polygon offset (the spline halves' `-1/-4`), so, looking into a visible bore, every ghost surface
+  coincides with the real wall or bottom, lies in front of it in depth, and fails the test: no z-fighting, no tint.
 - **The look.** *Claude's call, tuned by the user's eye (memory: visual changes are judged by eye):* `side: BackSide` (the
   void's inside far wall, lit, so it reads as a hole rather than a flat disc), a neutral dark tone, opacity about 0.35. The
   values are a starting point; the browser check shows them to the user.
@@ -70,8 +71,7 @@ into is the real opening it already is (the part's mesh has its holes cut, inv 5
 - Inv 16 (a line sits on a feature actually drawn), 43/47 (view only), 50 (hole geometry's one home; rebuild perf guards are
   minimums, lowered only), 51 (the section clips), 15 (memo keys), 26a (read before the viewport: no r3f unit tests; verify in a
   real browser, on the user's hardware).
-- A hole that breaks out of the stock (a KEPT fault): its void may run into air; the depth rule draws nothing where no wood is in
-  front, so the air part is invisible by construction.
+- A hole that breaks out of the stock (a KEPT fault): see the amendment; it draws no void and keeps its rims on top.
 
 ## Left to the builder
 
@@ -87,3 +87,23 @@ into is the real opening it already is (the part's mesh has its holes cut, inv 5
 3. A counterbored screw row and a blind shelf-pin row: the stepped void and the bottoms read; a section plane clips the voids.
 4. Leave X-ray / select another part: no voids; the lines as before.
 5. By the user's eye: the tone and opacity.
+
+## Amended at planning (2026-12-08, Claude's calls, before any code)
+
+- **Polygon offset, not a shrink.** A fixed shrink fights depth precision: with the perspective camera's near plane at 0.1, a
+  24-bit depth buffer resolves about 0.006" at 100" away, so a 1e-3" shrink would z-fight. The real bore walls are built from
+  `holeRing` at `HOLE_SEGMENTS` and the part's material carries a `+1/+1` polygon offset; the ghost uses the SAME rings with a
+  `-1/-4` offset (the spline halves' precedent), which is resolution-aware. A finer ghost than the real walls would sit outside
+  them and tint a visible hole, so the ring count is pinned to the real mesh's.
+- **Caps.** Each convex piece is CLOSED: the mouth cap, the far cap (a through bore's exit too), a counterbore's step as an
+  ANNULUS (head ring to bore ring; no disc across the bore), no cap where a countersink's cone meets its bore. A cam BOLT's far
+  end opens into the cam's bore: no far cap there. A cam's own bore is drawn whole, so its wall crosses the bolt's window
+  faintly (accepted; noted for the browser check).
+- **A faulted hole (`holeInStock` false) draws no void and keeps its rim lines on top**, as today. Its real walls are clipped to
+  the stock while a ghost would not be, and the part of the void in air would show wherever the part's wood is in front of it
+  (the original sentence here, "invisible by construction", was wrong).
+- **Inert.** The ghost is never picked or snapped (`raycast` null, not tagged a part mesh), casts and receives no shadow.
+- **What else the depth test sees.** Anything OPAQUE drawn before it counts as "in front": other selected parts (intended:
+  their wood hides the hole too), guide and axis lines. A guide line crossing a hidden bore gets the faint tint over its own
+  pixels; a browser row looks at it.
+- **SM-R16 is amended by fu 830:** hole rims leave the on-top set (a faulted hole's stay); the other features keep it.
