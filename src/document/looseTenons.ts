@@ -196,6 +196,27 @@ export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): Loos
   return { thickness: Math.min(ma.long, ma.short), width: Math.max(ma.long, ma.short), length: (ma.depth as number) + (mb.depth as number) - 2 * c, ...m, round };
 }
 
+/** `looseJointsOf`'s results, per STORED document object (fu 910). A document is never edited in place (every edit makes a new one),
+ *  so a hit is that document's joints; a dropped document drops its entry. */
+const jointsCache = new WeakMap<SloydDocument, readonly LooseJoint[]>();
+
+/**
+ * The loose joints of the STORED document `doc`, recognised once per document object (fu 910): `looseTenonJoints(flatDocument(doc))`,
+ * indexed into `flatDocument(doc)`'s boards (the flatten is deterministic, so every caller's own flatten lines up). For the read-only
+ * readers that run on EVERY drag frame (the Viewport's loose halves, Properties' locked mortises and selection weight), which before
+ * each ran the recogniser on one document: measured 2026-12-08 on a loose-tenoned carcase with a divider, 1.2–1.3 ms per run, and on
+ * sixteen of them (80 parts, 96 pairs) about 18 ms per run; a linked-leg table (a Shape, a TREE document) 1.2 ms per run against a
+ * 0.03 ms flatten, so a cache on the stored document serves tree projects too. Planners keep `looseTenonJoints` on their own working
+ * documents. The array is SHARED: never mutate it.
+ */
+export function looseJointsOf(doc: SloydDocument): readonly LooseJoint[] {
+  const hit = jointsCache.get(doc);
+  if (hit) return hit;
+  const out = looseTenonJoints(flatDocument(doc));
+  jointsCache.set(doc, out);
+  return out;
+}
+
 /**
  * Every part's LOOSE TENON FILLS (spec §5, inv 63, C10), by flat board id, `splineFills`' shape: an EQUAL-VOLUME swap. Each
  * joined mortise's engaged wood `T × W × h` (`h` its depth less the clearance `c`, a Domino pair's `l / 2`, Dominos spec §5; the
@@ -243,7 +264,7 @@ export interface LooseLock { partner: string; via?: string; domino?: DominoSize;
  * part sharing that storage — a Shape's users (`shape`), else every placement of one stored part (`storageKey`, as `levelEnds`
  * groups them). So a mortise is locked when it is paired on ANY member of the group, not only on `partId` itself; the part's OWN
  * partner names it first, a group-mate's otherwise; `domino` is the pair's size by `dominoOf` (never the mortise's own mark).
- * ONE recogniser scan; empty when the part is not in the document. The store's
+ * ONE recogniser scan per document (`looseJointsOf`, fu 910); empty when the part is not in the document. The store's
  * gate (`updateMortise`) and the Mortises panel both read this, so a row is read-only exactly when the store would refuse it.
  */
 export function looseLockedMortises(doc: SloydDocument, partId: string): Map<string, LooseLock> {
@@ -263,7 +284,7 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
     if (k === i) out.set(id, { partner: flat.boards[other]!.name, ...extra });
     else if (!mates.has(id)) mates.set(id, { partner: flat.boards[other]!.name, via: flat.boards[k]!.name, ...extra });
   };
-  for (const j of looseTenonJoints(flat)) {
+  for (const j of looseJointsOf(doc)) {
     for (let k = 0; k < j.pairs.length; k += 1) {
       const p = j.pairs[k]!;
       if (!group.has(j.a) && !group.has(j.b)) continue;
@@ -284,9 +305,10 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
  * `h = l / 2`, the table's, Dominos spec §5; the same `h` `looseFills` weighs), board-local, as ONE exact convex piece (`prismPlanes(…, 0)` → `convexPiece`). Both halves of a pair take the
  * tenon's material (`looseTenonOf`: a pick both halves store alike, else part A's; inv 71, fu 900). Drawn by BoardMesh inside the part's group, as a key half is, so explode,
  * hide, X-ray and the section plane follow. Empty WITHOUT a scan unless `hasLooseCandidates`. A missing or degenerate shape gives
- * that half no piece, never a throw.
+ * that half no piece, never a throw. `joints` is `flat`'s loose joints when the caller has them (the Viewport's `looseJointsOf`, fu 910);
+ * omitted, they are recognised here.
  */
-export function looseTenonHalves(flat: FlatDocument): Map<string, { pieces: ConvexPiece[]; material: string }[]> {
+export function looseTenonHalves(flat: FlatDocument, joints?: readonly LooseJoint[]): Map<string, { pieces: ConvexPiece[]; material: string }[]> {
   const out = new Map<string, { pieces: ConvexPiece[]; material: string }[]>();
   if (!hasLooseCandidates(flat)) return out;
   const c = mortiseClearance(flat.units);
@@ -306,7 +328,7 @@ export function looseTenonHalves(flat: FlatDocument): Map<string, { pieces: Conv
     const p = convexPiece(prismPlanes(r.mouth, inner, 0));
     return p ? [p] : [];
   };
-  for (const j of looseTenonJoints(flat)) {
+  for (const j of joints ?? looseTenonJoints(flat)) {
     const a = flat.boards[j.a]!, b = flat.boards[j.b]!;
     for (let k = 0; k < j.pairs.length; k += 1) {
       const { material, length, round } = looseTenonOf(flat, j, k);

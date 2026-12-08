@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import { isSheetGood, pocketCells, cutShape, storedAsShape, cutRemovesNothing, findTenons, positionAxisOf, linkPlan, postureRefusal, storageKey, mirroredAt, worldParts, catalogOf, pickerLibrary, materialKind, instanceAt, parentPath, placementsOf, instanceRefs, containerAt, partAt, isShaped, flatDocument, selectionWeight } from '../document/document';
+import { looseJointsOf } from '../document/looseTenons';
 import { weightSentence } from '../document/cutlist';
 import { DimensionField } from './DimensionField';
 import { NameField } from './NameField';
@@ -448,7 +449,8 @@ function SelectionWeight() {
   const text = useMemo(() => {
     const flat = flatDocument(doc);
     const ids = new Set(flat.boards.filter((b) => selectedIds.some((id) => b.id === id || b.id.startsWith(`${id}/`))).map((b) => b.id));
-    return weightSentence(selectionWeight(flat, ids), catalogOf(doc), doc.units);
+    // The loose joints from `looseJointsOf`, recognised once per document and shared with the Viewport's halves (fu 910).
+    return weightSentence(selectionWeight(flat, ids, looseJointsOf(doc)), catalogOf(doc), doc.units);
   }, [doc, selectedIds]);
   return <p className="props-weight">Weight <span aria-label="Weight">{text}</span></p>;
 }
