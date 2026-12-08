@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { createBoard, createDocument, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
-import { fingerLayout } from '../document/boxJoints';
+import { boxJointMisfits, fingerLayout, fingerSetAt } from '../document/boxJoints';
+import { boxJointedDrawer } from '../document/jointCalloutFixtures';
+import { endFacing } from '../document/geometry';
 import { BOX_NO_CORNER } from '../document/boxJointText';
 import { Properties } from './Properties';
 import { featuredCases } from '../document/featuredJointFixtures';
@@ -102,5 +104,78 @@ describe('the single-part Cuts section: a kept overlap with the box joints (join
     const firstCut = screen.getAllByRole('button', { name: /^Remove cut/ })[0]!;
     expect(heading.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(shown.compareDocumentPosition(firstCut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+/** fu 980: the misfit note above the Cuts list of ONE selected part. */
+describe('the box-joint misfit note in the single-part Cuts section (fu 980)', () => {
+  const thin = (doc: SloydDocument, bid: string, t: number): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === bid ? { ...b, thickness: t } : b)) });
+  const AGAIN = /Box joint them again/;
+
+  it('a Front thinned to 3/8": one note on Side left, naming its Front end and Front', () => {
+    const doc = thin(boxJointedDrawer(), 'f', 0.375);
+    // The end, read independently: Side left runs along Z from z = 0 (the Front), turned 90 degrees, so the end facing world
+    // min Z (the Front) is its length MAX end (`endFacing`), the Back's its length min end.
+    const l = worldParts(doc).find((b) => b.id === 'l')!;
+    expect(l.position[2]).toBe(0);
+    expect(endFacing(l, 2, -1)).toBe('max');
+    expect(fingerSetAt(l, 'length', 'max')!.depth).toBe(0.5);
+    open(doc, 'Side left');
+    const notes = screen.getAllByRole('status').filter((n) => AGAIN.test(n.textContent ?? ''));
+    expect(notes.map((n) => n.textContent)).toEqual([
+      'The box joint at the length max end is 1/2" deep, but Front is now 3/8" thick — select both parts and Box joint them again.',
+    ]);
+  });
+
+  it('sits above the Cuts list, under its heading', () => {
+    open(thin(boxJointedDrawer(), 'f', 0.375), 'Side left');
+    const heading = screen.getByRole('heading', { name: /^Cuts/ });
+    const note = screen.getByText(AGAIN);
+    const firstCut = screen.getAllByRole('button', { name: /^Remove cut/ })[0]!;
+    expect(heading.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note.compareDocumentPosition(firstCut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('none on the thinned part itself', () => {
+    open(thin(boxJointedDrawer(), 'f', 0.375), 'Front');
+    expect(screen.queryByText(AGAIN)).toBeNull();
+  });
+
+  it('none on a fitting drawer', () => {
+    open(boxJointedDrawer(), 'Side left');
+    expect(screen.queryByText(AGAIN)).toBeNull();
+  });
+
+  it('a Back thinned through Properties: the past-partner note on Side left', () => {
+    open(boxJointedDrawer(), 'Side left');
+    act(() => { s().updateBoard('b', { thickness: 0.375 }); s().selectBoard('l'); });
+    expect(screen.getAllByRole('status').filter((n) => AGAIN.test(n.textContent ?? '')).map((n) => n.textContent)).toEqual([
+      'The box joint at the length min end is 1/2" deep, but Back is now 3/8" thick and this end runs past it — move Back to meet this end, then select both parts and Box joint them again.',
+    ]);
+  });
+
+  it('the note follows the document: Box joint again clears it (one undo entry, and undo brings it back)', () => {
+    open(thin(boxJointedDrawer(), 'f', 0.375), 'Side left');
+    expect(screen.getAllByText(AGAIN)).toHaveLength(1);
+    act(() => { expect(s().boxJointCorners(['f', 'b', 'l', 'r'], 0.5, false)).toBeNull(); s().selectBoard('l'); });
+    expect(boxJointMisfits(worldParts(s().doc))).toEqual([]);
+    expect(screen.queryByText(AGAIN)).toBeNull();
+    act(() => { s().undo(); s().selectBoard('l'); });
+    expect(screen.getAllByText(AGAIN)).toHaveLength(1);
+  });
+
+  it('linked sides of two drawers: only the stale drawer\'s side shows the note (the part filter is load-bearing)', () => {
+    const a = thin(boxJointedDrawer(), 'f', 0.375);
+    const b = boxJointedDrawer().boards.map((x) => ({ ...x, id: `${x.id}2`, name: `${x.name} 2`, position: [x.position[0]! + 40, x.position[1]!, x.position[2]!] as [number, number, number] }));
+    s().replaceDocument({ ...a, boards: [...a.boards, ...b] });
+    act(() => { s().linkBoards(['l', 'l2']); });
+    expect(boxJointMisfits(worldParts(s().doc)).map((m) => m.part).sort()).toEqual(['l', 'r']);
+    s().selectBoard('l');
+    const { unmount } = render(<Properties />);
+    expect(screen.getAllByText(AGAIN)).toHaveLength(1);
+    unmount();
+    act(() => { s().selectBoard('l2'); });
+    render(<Properties />);
+    expect(screen.queryByText(AGAIN)).toBeNull();
   });
 });

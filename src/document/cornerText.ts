@@ -78,3 +78,9 @@ export function cornerPlainLine(hi: string, lo: string, below: number, above: nu
   if (!vertical) return `${hi} runs ${f(a)} past ${lo} on one side of the joint; ${tail}`;
   return `${hi} runs ${f(a)} past ${lo} ${below > 0 ? 'below' : 'above'} the joint; ${tail}`;
 }
+
+/** `A`, `A and B`, `A, B and C`: the misfit warnings' joiner (`dovetailMisfitWarning`, `boxJointMisfitWarning`; moved here from
+ *  `dovetailText.ts` for fu 980, unchanged). The same output as `nameList` in `panels/RepairNotice.tsx` (a layer below may not
+ *  import it; a panel-side test pins the two together). */
+export const joinNames = (names: readonly string[]): string =>
+  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;

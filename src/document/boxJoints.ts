@@ -16,7 +16,7 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, flushWithFar, meetsRegion, planCorners, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
+  RUN_RANK, cornerCandidate, cutRunsThrough, flushWithFar, meetsRegion, planCorners, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -306,24 +306,8 @@ export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
       if (leans(boards[i]!) || leans(boards[j]!)) continue;
       const c = cornerCandidate(boards[i]!, boards[j]!);
       if (!c || !c.ends.every(flushWithFar)) continue;
-      const [a, b] = [readingsAt(c.ends[0]), readingsAt(c.ends[1])];
-      if (!a.pass1 || !b.pass1) continue;
-      type Pick = [FingerSet, FingerSet, boolean, boolean];
-      let pick: Pick | undefined;
-      if (confirms(c, a.pass1, b.pass1)) pick = [a.pass1, b.pass1, false, false];
-      else {
-        const one: Pick[] = [];
-        if (a.peeled && confirms(c, a.peeled, b.pass1)) one.push([a.peeled, b.pass1, true, false]);
-        if (b.peeled && confirms(c, a.pass1, b.peeled)) one.push([a.pass1, b.peeled, false, true]);
-        // The two cannot both confirm (a peeled set has fewer segments than its own pass 1, so equal counts both ways would
-        // give peeled A < pass-1 A = peeled B < pass-1 B = peeled A); the guard is the spec's rule, kept for safety.
-        if (one.length === 1) pick = one[0];
-      }
-      if (!pick) continue;
-      const sides: [FingerCornerSide, FingerCornerSide] = [
-        { part: i, dim: a.dim, end: a.end, set: pick[0], peeled: pick[2] },
-        { part: j, dim: b.dim, end: b.end, set: pick[1], peeled: pick[3] },
-      ];
+      const sides = cornerReadings(c, i, j, true);
+      if (!sides) continue;
       found.push({ ends: sides, key: sides.map(endKey).join('|') });
     }
   }
@@ -333,6 +317,33 @@ export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
 }
 
 const endKey = (e: Pick<FingerCornerSide, 'part' | 'dim' | 'end'>): string => `${e.part}:${e.dim}-${e.end}`;
+
+/**
+ * The pairing's reading choice at ONE candidate corner (`fingerCorners`' step (b), PR-2), as the two sides, or null. Pass 1 on
+ * both when that confirms; else the ONE choice with exactly one part peeled that confirms; two such choices, or none, null.
+ * `depth` false (fu 980, `boxJointMisfits` only) drops `confirms`' two depth clauses and nothing else: the layout, the world
+ * span and the opposite phase still have to agree, so a stale depth is still the SAME joint.
+ */
+function cornerReadings(c: Corner, i: number, j: number, depth: boolean): [FingerCornerSide, FingerCornerSide] | null {
+  const [a, b] = [readingsAt(c.ends[0]), readingsAt(c.ends[1])];
+  if (!a.pass1 || !b.pass1) return null;
+  type Pick = [FingerSet, FingerSet, boolean, boolean];
+  let pick: Pick | undefined;
+  if (confirms(c, a.pass1, b.pass1, depth)) pick = [a.pass1, b.pass1, false, false];
+  else {
+    const one: Pick[] = [];
+    if (a.peeled && confirms(c, a.peeled, b.pass1, depth)) one.push([a.peeled, b.pass1, true, false]);
+    if (b.peeled && confirms(c, a.pass1, b.peeled, depth)) one.push([a.pass1, b.peeled, false, true]);
+    // The two cannot both confirm (a peeled set has fewer segments than its own pass 1, so equal counts both ways would
+    // give peeled A < pass-1 A = peeled B < pass-1 B = peeled A); the guard is the spec's rule, kept for safety.
+    if (one.length === 1) pick = one[0];
+  }
+  if (!pick) return null;
+  return [
+    { part: i, dim: a.dim, end: a.end, set: pick[0], peeled: pick[2] },
+    { part: j, dim: b.dim, end: b.end, set: pick[1], peeled: pick[3] },
+  ];
+}
 
 /** A corner end's part dimension and end (the world axis it runs along into the corner, the world side it faces, read
  *  through `endFacing`), and the part's two readings there: pass 1 (`fingerSetAt`) and, only where that read no `span`,
@@ -351,12 +362,12 @@ function readingsAt(e: CornerEnd): { dim: Dimension; end: CutFrom; pass1: Finger
  * notch, and the odd finger (when there is one) sits at the same world end of the span, each read in the part's OWN J
  * terms through `endFacing`, never by comparing world positions segment by segment.
  */
-function confirms(c: Corner, sa: FingerSet, sb: FingerSet): boolean {
+function confirms(c: Corner, sa: FingerSet, sb: FingerSet, depth = true): boolean {
   const [ea, eb] = c.ends;
   const { J } = c;
   const [la, lb] = [sa.layout, sb.layout];
   if (la.count !== lb.count || Math.abs(la.width - lb.width) > EPS || Math.abs(la.odd - lb.odd) > EPS) return false;
-  if (Math.abs(sa.depth - ea.depth) > EPS || Math.abs(sb.depth - eb.depth) > EPS) return false;
+  if (depth && (Math.abs(sa.depth - ea.depth) > EPS || Math.abs(sb.depth - eb.depth) > EPS)) return false;
   const [wa, wb] = [worldJSpan(ea.part, J, sa), worldJSpan(eb.part, J, sb)];
   if (Math.abs(wa[0] - wb[0]) > EPS || Math.abs(wa[1] - wb[1]) > EPS) return false;
   if (fingerAtWorldMin(ea.part, J, sa) === fingerAtWorldMin(eb.part, J, sb)) return false;
@@ -376,6 +387,108 @@ const fingerAtWorldMin = (b: Board, J: number, set: FingerSet): boolean =>
 /** The world side (-1 min, +1 max) of J the set's odd finger sits at, or null with none. */
 const oddAtWorld = (b: Board, J: number, set: FingerSet): -1 | 1 | null =>
   set.oddEnd === null ? null : set.oddEnd === endFacing(b, J, -1) ? -1 : 1;
+
+/** One part's finger set whose stored `depth` no longer matches its partner's thickness (fu 980). `dim`/`end` name the set on
+ *  `part` (part-local, as `fingerSetLine` prints them); `wanted` is the partner's REAL thickness, what a re-plan writes.
+ *  `pastPartner`: the corner was found only with THIS set's partner RESTORED to the thickness the set was cut for (the end now
+ *  runs past the thinned partner's far face, so neither the pairing nor the planner finds the corner); the partner's own set
+ *  at that corner, when it too is stale, is not past. */
+export interface BoxJointMisfit {
+  part: string; dim: Dimension; end: CutFrom; partner: string; stored: number; wanted: number; pastPartner: boolean;
+}
+
+/**
+ * The retry pairing (fu 980, fu 514's C1 for box joints): `updateBoard` keeps a part's min corner, so thinning the part at the
+ * MAX position of a corner pulls its far face in and its partner's end now runs past the slab; `cornerCandidate` (and so the
+ * planner) finds nothing. For each distinct stored depth `t` of one part's (`keep`'s) sets, the other part's twin is RESTORED to
+ * that thickness (min corner kept) and the pairing re-run. A twin corner is accepted only when (1) its readings confirm as the
+ * same joint (`cornerReadings(…, false)`, exactly the test every other corner passes: layout, world span, opposite phase) and
+ * (2) `keep`'s set at the found end was cut for EXACTLY `t` (to `EPS`): the restoration is the thickness that end was cut
+ * against, so the retry never invents a corner. The twin's own depth is NOT required to fit `keep` (a corner where both parts
+ * were resized is still found, and both sets reported). The first accepted twin wins. `twin` is the corner end index holding
+ * the TWIN board (its id is the real part's: the caller maps ids back).
+ */
+function restoredFingerCorner(
+  a: Board, b: Board, setsOf: (x: Board) => readonly FingerSet[],
+): { c: Corner; sides: [FingerCornerSide, FingerCornerSide]; twin: 0 | 1 } | null {
+  for (const [keep, grow] of [[a, b], [b, a]] as const) {
+    const tried = new Set<number>();
+    for (const set of setsOf(keep)) {
+      const t = set.depth;
+      if (tried.has(t) || Math.abs(t - grow.thickness) <= EPS) continue;
+      tried.add(t);
+      const twin: Board = { ...grow, thickness: t };
+      const c = keep === a ? cornerCandidate(a, twin) : cornerCandidate(twin, b);
+      if (!c) continue;
+      const sides = cornerReadings(c, 0, 1, false);
+      const twinAt = keep === a ? 1 : 0;
+      if (sides && Math.abs(sides[1 - twinAt]!.set.depth - t) <= EPS) return { c, sides, twin: twinAt };
+    }
+  }
+  return null;
+}
+
+/** Drop every corner holding an end two corners hold ambiguously (`touchingNeighbours` returns such an end; the planner
+ *  refuses it, the decider pairs neither), until none is left (as `dovetails.ts`' own). */
+function withoutTouchingNeighbours<T extends { c: Corner }>(found: readonly T[]): T[] {
+  let left = [...found];
+  for (;;) {
+    const kept = touchingNeighbours(left.map((f) => f.c));
+    if (Array.isArray(kept)) return left.filter((f) => kept.includes(f.c));
+    const same = (e: CornerEnd) => e.part.id === kept.part.id && e.k === kept.k && e.side === kept.side;
+    left = left.filter((f) => !f.c.ends.some(same));
+  }
+}
+
+/**
+ * THE box-joint misfit decider (inv 61, fu 980): notes only, never a check kind. `boards` are WORLD parts (`worldParts(doc)`,
+ * or a `FlatDocument`'s boards). The oracle is the PLANNER's corner test (`cornerCandidate`), never `fingerCorners`: that
+ * pairing requires each set's depth to be the partner's thickness and each end flush with the partner's outside face, so it
+ * stops pairing exactly when a depth goes stale. A corner counts when the two ends' readings CONFIRM with the depth clauses
+ * dropped (`cornerReadings(…, false)`: the same layout, world span and opposite phase, so it is the same joint), or, where
+ * the candidate test finds nothing and the thickness axes differ, through the restored-thickness retry
+ * (`restoredFingerCorner`; the misfit whose partner was restored is `pastPartner`). Leaning parts are skipped (inv 57, as the pairing). The corners
+ * then go through the planner's `touchingNeighbours` (fu 891): an end flush with one partner's outside face only touches a
+ * neighbouring assembly's part. Each side whose set's `depth` differs from the REAL partner's thickness by more than `EPS` is
+ * a misfit. Gate: fewer than two parts with a finger set returns `[]` before any pairing. Order: pairs in board order, then
+ * the corner's ends.
+ */
+export function boxJointMisfits(boards: readonly Board[]): BoxJointMisfit[] {
+  // Each part's sets read ONCE (the retry asks for them per pair).
+  const sets = new Map<string, FingerSet[]>();
+  for (const b of boards) if (b.cuts.length > 0 && !leans(b)) sets.set(b.id, fingerSets(b));
+  const fingered = boards.filter((b) => (sets.get(b.id)?.length ?? 0) > 0);
+  if (fingered.length < 2) return [];
+  const real = new Map(fingered.map((b) => [b.id, b]));
+  // `twin`: the end index holding a RESTORED twin (its partner's misfit is `pastPartner`), or null for an ordinary corner.
+  const found: { c: Corner; sides: [FingerCornerSide, FingerCornerSide]; twin: 0 | 1 | null }[] = [];
+  for (let i = 0; i < fingered.length; i++) {
+    for (let j = i + 1; j < fingered.length; j++) {
+      const [a, b] = [fingered[i]!, fingered[j]!];
+      const c = cornerCandidate(a, b);
+      if (c) {
+        const sides = cornerReadings(c, 0, 1, false);
+        if (sides) found.push({ c, sides, twin: null });
+        continue;
+      }
+      if (axisDimensions(a).indexOf('thickness') === axisDimensions(b).indexOf('thickness')) continue;
+      const r = restoredFingerCorner(a, b, (x) => sets.get(x.id)!);
+      if (r) found.push(r);
+    }
+  }
+  const out: BoxJointMisfit[] = [];
+  for (const { c, sides, twin } of withoutTouchingNeighbours(found)) {
+    const parts = c.ends.map((e) => real.get(e.part.id)!);
+    for (let n = 0; n < 2; n++) {
+      const { set, dim, end } = sides[n]!;
+      const partner = parts[1 - n]!;
+      if (Math.abs(set.depth - partner.thickness) > EPS) {
+        out.push({ part: parts[n]!.id, dim, end, partner: partner.id, stored: set.depth, wanted: partner.thickness, pastPartner: twin === 1 - n });
+      }
+    }
+  }
+  return out;
+}
 
 /**
  * Spec §3.3: the thinner part's thickness rounded DOWN to the drag grid (`snapStep`; metric, whole mm, stored as

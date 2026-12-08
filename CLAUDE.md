@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `f8e9b82e` (master, merge of `followups-2026-12-08b`, fu 986's stopped-dado run-out, fu 984), bundle `index-Boaoz817.js`, CSS `index-BW1AkiON.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `686789ea`, `index-BkQ5DFGn.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** fu 980's short design awaits the user's approval (`docs/superpowers/specs/2026-12-08-sloyd-box-joint-misfit-design.md`); else pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Owed: a real print of fu 985's warning. From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: `docs/follow-ups.md`, "Open, per round (index)".
+- **NEXT:** fu 980 BUILT on branch `fu-980-box-joint-misfit` (browser check 6/6 PASS; merge and deploy await the user's yes; copy review owed); else pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Owed: a real print of fu 985's warning. From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: `docs/follow-ups.md`, "Open, per round (index)".
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -417,7 +417,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     and ASSEMBLIES whole; finger sets are claimed BEFORE the gate** (`fingerClaim.ts`); a joined Refine fixes every
     NEW site touching a kept part as BUTT and **(c)** returns the design UNJOINED when the
     re-join would change a kept part (`changedKept`; one not box-jointed or dovetailed may have joinery POCKETS re-cut, fu 970). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a
-    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing (`flushWithFar`, `cornerPlan.ts`); the partner never supplies a number; presence-only readers keep `fingerSets`.**
+    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing (`flushWithFar`, `cornerPlan.ts`); the partner never supplies a number; presence-only readers keep `fingerSets`.** **`boxJointMisfits` is THE misfit decider (fu 980), on the PLANNER's candidate test with a depth-blind confirm, notes only. PROHIBITION: never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.**
 
 62. **A dovetail is a STORED parametric feature of a part's end; `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (via `cornerPlan.ts`); the ONE layout is `dovetailLayout` (`dovetailModel.ts`),
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17689 tests (3 todo) across 577 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17726 tests (3 todo) across 578 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

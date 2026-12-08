@@ -1,10 +1,10 @@
 import { formatLength, type Units } from '../units/length';
-import type { FingerLayout, FingerSet } from './boxJoints';
+import type { BoxJointMisfit, FingerLayout, FingerSet } from './boxJoints';
 import { positionAxisOf } from './geometry';
 import { fingerAtMaxOf } from './fingerParity';
 import type { CutFrom, Dimension } from './types';
 import type { ClearKind } from './jointClear';
-import { CLEAR_WORDS, overlapSubject, type OverlapKind } from './cornerText';
+import { CLEAR_WORDS, joinNames, overlapSubject, type OverlapKind } from './cornerText';
 
 /**
  * The box joints' copy (box-joints spec §3, §4, §5.2, §6; plan Global Constraints, verbatim): the ONE home of every
@@ -110,6 +110,26 @@ export function fingerSetLine(set: FingerSet, units: Units): string {
   return `Box joint — ${count} fingers ${formatLength(width, units)} wide${oddWords}, ${formatLength(set.depth, units)} deep, `
     + `at the ${set.dim} ${set.end} end${over} this part has a ${finger ? 'finger' : 'notch'} at the ${edge(start)}.`;
 }
+
+/** A finger set cut for a partner that has since changed thickness (fu 980; `boxJointMisfits`): which end, the stored depth, the
+ *  partner's name and its thickness now; past the partner, the end runs past it and they must be brought back together first.
+ *  Shown above the part's Cuts list, so it names the end as `fingerSetLine` does. Fu 985's dovetail form (the user's picks),
+ *  copy draft, copy review owed. */
+export const boxJointMisfitNote = (m: BoxJointMisfit, partnerName: string, units: Units): string => {
+  const L = (x: number) => formatLength(x, units);
+  const head = `The box joint at the ${m.dim} ${m.end} end is ${L(m.stored)} deep, but ${partnerName} is now ${L(m.wanted)} thick`;
+  return m.pastPartner
+    ? `${head} and this end runs past it — move ${partnerName} to meet this end, then select both parts and Box joint them again.`
+    : `${head} — select both parts and Box joint them again.`;
+};
+
+/** The cut-list warning (fu 980; `dovetailMisfitWarning`'s form, fu 985): the stale parts first, grouped by partner; a group
+ *  whose ends now run past its partner (`past`) says to move the partner first, because Box joint cannot find that corner yet.
+ *  No lengths. Box joints print their depth in the setup line and the diagram's finger note (no bench drawing). Copy draft. */
+export const boxJointMisfitWarning = (groups: readonly { partner: string; parts: readonly string[]; past: boolean }[]): string =>
+  `Box joints out of date: ${groups.map((g) => `${joinNames(g.parts)} (at ${g.partner}${
+    g.past ? ` — move ${g.partner} to meet their ends first` : ''})`).join(', ')
+  }. Their lines and diagram notes below show the old depth — box joint those corners again before cutting.`;
 
 /** Add joinery's skip (or refusal) reason for a site whose recipe would resize, trim or move a part with any
  *  recognised finger set, at whatever end or axis (spec §7; a pocket INTO one stays allowed). */
