@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `5a02d120` (master, merge of `dovetail-misfit`, fu 514's dovetail misfit notes), bundle `index-Bq6-Cl-u.js`, CSS `index-Aadeb1N7.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `42c56db6`, `index-B34_G1_4.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". 514 DEPLOYED (owed: the warning's print and look by eye, and its copy review, fu 985). From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 971, 974, 976, 977, 978, 979–984.
+- **Production: `292934bf` (master, merge of `copy-review-985`, fu 985's copy review), bundle `index-t6dnClq-.js`, CSS `index-BW1AkiON.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `5a02d120`, `index-Bq6-Cl-u.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". 514 and its copy review (985) DEPLOYED (owed: a real print of the warning). From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 971, 974, 976, 977, 978, 979–984.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
