@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `61030d85` (master, merge of `followups-2026-12-07`, follow-ups 442–815), bundle `index-C7n6BwJs.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-07; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `161c8962`, `index-B8HVx-S2.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". 905 done (both rounds deployed and browser-checked). Ask first: 970 (d). From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 970, 971, 974, 975.
+- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". 905 done (both rounds deployed and browser-checked). Ask first: 970 (d). From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: 927, 929, 932, 934, 937, 939, 941, 942, 956, 962, 963, 964, 966, 967, 969, 970, 971, 974. Branch `followups-2026-12-08` (fu 910 narrowed, 443, 744, 911 narrowed; 975 closed by measurement): NOT merged; browser check 3/3 PASS (`docs/browser-verification-followups-2026-12-08.md`).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17444 tests (3 todo) across 561 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17451 tests (3 todo) across 562 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

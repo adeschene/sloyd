@@ -39,8 +39,11 @@ describe('looseTenonButts', () => {
     const doc = s().doc;
     const past = s().past.length;
     const r = s().looseTenonButts(ALL, AUTO);
-    expect(r).toMatchObject({ joints: 0 });
-    expect(typeof r === 'object' && r !== null && r.note).toContain('Nothing loose-tenoned.');
+    expect(r).toMatchObject({ joints: 0, skipped: 4 });
+    // Every joint skipped for its own reason (fu 911 (f)): the pairs are already there.
+    const again = (a: string, b: string) => `Skipped ${a} – ${b}: already loose-tenoned (remove the mortises there first).`;
+    expect(typeof r === 'object' && r !== null && r.note).toBe(['Nothing loose-tenoned.', again('Bottom rail', 'Left stile'), again('Top rail', 'Left stile'),
+      again('Bottom rail', 'Right stile'), again('Top rail', 'Right stile')].join(' '));
     expect(s().doc).toBe(doc);
     expect(s().past.length).toBe(past);
   });
@@ -50,6 +53,18 @@ describe('looseTenonButts', () => {
     const before = s().doc;
     const r = s().looseTenonButts(ALL, { ...AUTO, count: 24 });
     expect(r).toMatchObject({ joints: 0, skipped: 4 });
+    // The note names every skip and its reason (fu 911 (f)).
+    const short = (a: string, b: string) => `Skipped ${a} – ${b}: too short for 24 loose tenons.`;
+    expect(typeof r === 'object' && r !== null && r.note).toBe(['Nothing loose-tenoned.', short('Bottom rail', 'Left stile'), short('Top rail', 'Left stile'),
+      short('Bottom rail', 'Right stile'), short('Top rail', 'Right stile')].join(' '));
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(0);
+  });
+
+  it('mid-gesture is a silent no-op (fu 911 (f): the gesturing gate)', () => {
+    useStore.setState({ gesturing: true });
+    const before = s().doc;
+    expect(s().looseTenonButts(ALL, AUTO)).toBeNull();
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(0);
   });

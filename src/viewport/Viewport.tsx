@@ -8,7 +8,7 @@ import { visibleBoards } from '../store/visibility';
 import { catalogOf, flatDocument, isCovered, worldParts } from '../document/document';
 import { throughSplineHalves } from '../document/splines';
 import { keyHalves } from '../document/keyedMiters';
-import { hasBlindMortise, looseTenonHalves } from '../document/looseTenons';
+import { hasBlindMortise, looseJointsOf, looseTenonHalves } from '../document/looseTenons';
 import { hasMiterKeys } from '../document/miterKeys';
 import { isThroughSlot, miterSlotsOf } from '../document/miterSlots';
 import { fadedFor } from './xray';
@@ -529,7 +529,8 @@ export function Viewport({
   // The document is flattened ONCE here (final review I1), and a keyed part's fault-free kerfs come from `cleanKerfIds`' cache,
   // so a drag frame re-judges no kerf (viewport/keysPerf.test.ts).
   // A loose tenon's two halves (fu 909, loose tenon callouts spec §5) join the same map: each joined mortise's engaged tenon wood,
-  // drawn as a key half is. A document with no blind, step-free mortise adds nothing (viewport/looseHalvesPerf.test.ts).
+  // drawn as a key half is. A document with no blind, step-free mortise adds nothing (viewport/looseHalvesPerf.test.ts). Its joints
+  // come from `looseJointsOf`, recognised once per document and shared with Properties' readers (fu 910).
   const splineHalves = useMemo(() => {
     const slotted = boards.some((b) => miterSlotsOf(b).some(isThroughSlot));
     const keyed = boards.some(hasMiterKeys);
@@ -540,7 +541,7 @@ export function Viewport({
     if (!keyed && !loose) return through;
     const merged = new Map(through);
     if (keyed) for (const [id, hs] of keyHalves(flat)) merged.set(id, [...(merged.get(id) ?? []), ...hs]);
-    if (loose) for (const [id, hs] of looseTenonHalves(flat)) merged.set(id, [...(merged.get(id) ?? []), ...hs]);
+    if (loose) for (const [id, hs] of looseTenonHalves(flat, looseJointsOf(doc))) merged.set(id, [...(merged.get(id) ?? []), ...hs]);
     return merged.size === 0 && !slotted ? NO_SPLINE_HALVES : merged;
   }, [boards, doc]);
   const selectedIds = useStore((s) => s.selectedIds);

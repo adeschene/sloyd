@@ -326,9 +326,11 @@ export const HAUNCH_ROUND = "A round-edged tenon can't have a haunch: square its
 export const MORTISE_ENDS_LOCKED = "A stepped or tilted mortise can't have round ends.";
 
 /** The four shoulders a tenon leaves (spec §3.1), each side by its stored flag and inset: the `min` side's shoulder is the inset
- *  when the flag is `min`, else what the section and the inset leave of the dimension. */
+ *  when the flag is `min`, else what the section and the inset leave of the dimension. `null` when any shoulder is NEGATIVE (past
+ *  1e-9): the tenon is wider or thicker than the part there, and its fault sentence says so; a negative shoulder is never printed
+ *  beside it (fu 744). */
 export function rectTenonShoulders(b: Pick<Board, 'width' | 'thickness'>,
-  t: Pick<RectTenon, 'width' | 'widthFrom' | 'widthInset' | 'thickness' | 'thicknessFrom' | 'thicknessInset'>, units: Units): string {
+  t: Pick<RectTenon, 'width' | 'widthFrom' | 'widthInset' | 'thickness' | 'thicknessFrom' | 'thicknessInset'>, units: Units): string | null {
   const f = (n: number) => formatLength(n, units);
   const pair = (dim: number, size: number, from: RectTenon['widthFrom'], inset: number) => {
     const far = dim - size - inset;
@@ -336,6 +338,7 @@ export function rectTenonShoulders(b: Pick<Board, 'width' | 'thickness'>,
   };
   const [w0, w1] = pair(b.width, t.width, t.widthFrom, t.widthInset);
   const [t0, t1] = pair(b.thickness, t.thickness, t.thicknessFrom, t.thicknessInset);
+  if ([w0!, w1!, t0!, t1!].some((x) => x < -1e-9)) return null;
   return `Shoulders ${f(w0!)} and ${f(w1!)} on the width min and max sides, ${f(t0!)} and ${f(t1!)} on the thickness min and max sides`;
 }
 

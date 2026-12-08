@@ -144,7 +144,8 @@ export function weightOf(flat: FlatDocument): WeightSummary {
   return summarise(flat.boards, flat.bandTypes, catalogOf(flat), jointFills(flat));
 }
 
-/** The parts `partIds` names (flat ids), each core plus its own strips. */
-export function selectionWeight(flat: FlatDocument, partIds: ReadonlySet<string>): WeightSummary {
-  return summarise(flat.boards.filter((b) => partIds.has(b.id)), flat.bandTypes, catalogOf(flat), jointFills(flat));
+/** The parts `partIds` names (flat ids), each core plus its own strips. `loose`: `flat`'s loose joints when the caller has them
+ *  (Properties' `looseJointsOf`, fu 910); omitted, `jointFills` recognises them. */
+export function selectionWeight(flat: FlatDocument, partIds: ReadonlySet<string>, loose?: readonly LooseJoint[]): WeightSummary {
+  return summarise(flat.boards.filter((b) => partIds.has(b.id)), flat.bandTypes, catalogOf(flat), jointFills(flat, loose));
 }

@@ -105,7 +105,7 @@ describe('Add tenon and tenon edits (hand-placed tenons spec §3)', () => {
     expect(within(form).getByLabelText('Offset toward the thickness max side')).toHaveValue('0"');
     // The shoulders it would leave: 1/4" each width side, 1/4" each thickness side.
     const draft: RectTenon = { id: 'x', end: 'min', length: 1, width: 2.5, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
-    expect(within(form).getByText(rectTenonShoulders(rail(), draft, IMPERIAL))).toBeInTheDocument();
+    expect(within(form).getByText(rectTenonShoulders(rail(), draft, IMPERIAL)!)).toBeInTheDocument();
     await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
     const ts = rectTenonsOf(stored());
     expect(ts).toEqual([{ ...draft, id: expect.any(String) }]);
@@ -123,6 +123,8 @@ describe('Add tenon and tenon edits (hand-placed tenons spec §3)', () => {
     await type(user, within(form).getByLabelText('Tenon width'), '4');
     expect(within(form).getByText(rectTenonFaultText('size'))).toBeInTheDocument();
     expect(within(form).queryByText(rectTenonGrows(1, IMPERIAL))).toBeNull();
+    // No negative shoulder printed beside the refusal (fu 744): the line is gone, not `Shoulders -1/2" …`.
+    expect(within(form).queryByText(/^Shoulders /)).toBeNull();
     expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeDisabled();
     expect('rectTenons' in stored()).toBe(false);
     expect(stored().length).toBe(20);

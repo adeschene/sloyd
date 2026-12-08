@@ -189,6 +189,8 @@ function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; teno
   const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, withHaunchDefaults(withWedgeDefaults({ ...draft, ...patch }, units), units)) ?? undefined;
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
   const kept = useMemo(() => rectTenonFaultWords(board, tenon), [board, tenon]);
+  // A negative shoulder is never printed (fu 744): the kept fault's sentence says what is wrong.
+  const shoulders = rectTenonShoulders(board, tenon, units);
   // Mortise to fit's readout and the button's state come from the ONE decision the click runs (`mortiseToFitCheck`, controller
   // ruling), recomputed per document in a memo (never a selector returning a fresh object, inv 43's rule).
   const fit = useMemo(() => {
@@ -209,7 +211,7 @@ function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; teno
       <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
       <p className="field-note">{rectTenonLine(board, tenon, units)}{relation ? `, ${throughRelationText(relation, units)}` : ''}</p>
       <TenonFields board={board} draft={draft} units={units} onCommit={attempt} onRefused={onRefused} />
-      <p className="field-note">{rectTenonShoulders(board, tenon, units)}</p>
+      {shoulders !== null && <p className="field-note">{shoulders}</p>}
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}
       {fit && <p className="field-note">{fit.text}</p>}
       <div className="row">
@@ -241,6 +243,8 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
   // Recomputed per document and per draft value (never a selector returning a fresh object, inv 43's rule).
   const check = useMemo(() => addRectTenonCheck(board.id, at, { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength, ends }),
     [doc, board.id, at, length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength, ends, addRectTenonCheck]);
+  // A draft wider or thicker than the part leaves no shoulders line (fu 744): the refusal below says so.
+  const shoulders = rectTenonShoulders(board, placed(board, draft), units);
   const flag = (k: keyof TenonDraft) => (r: boolean) => setRefused((f) => (!!f[k] === r ? f : { ...f, [k]: r }));
   return (
     <div className="cut" role="group" aria-label={ADD_TENON}>
@@ -252,7 +256,7 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
       </div>
       <TenonFields board={board} draft={draft} units={units} commitUnchanged onErrorChange={flag}
         onCommit={(patch) => { setTyped((t) => ({ ...t, ...patch })); onRefused(null); return undefined; }} />
-      <p className="field-note">{rectTenonShoulders(board, placed(board, draft), units)}</p>
+      {shoulders !== null && <p className="field-note">{shoulders}</p>}
       <p className="field-note">{check ?? rectTenonGrows(draft.length, units)}</p>
       <button className="add-cut" disabled={check !== null || Object.entries(refused).some(([k, r]) => r && !(draft.wedges === undefined && (k === 'wedgeDepth' || k === 'wedgeKerf')) && !(draft.haunchFrom === undefined && (k === 'haunchInset' || k === 'haunchLength')))}
         onClick={() => { const r = addRectTenon(board.id, at, draft); onRefused(r); if (r === null) setTyped({}); }}>{ADD_TENON}</button>
