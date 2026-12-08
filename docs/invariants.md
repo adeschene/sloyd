@@ -4077,7 +4077,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       Biscuit the miters, and Spline, Key and Dowel the miters refuse an end with biscuit slots with the biscuit words (`biscuitText.ts`, the
       ONE home of the words, inv 19). Every other reader sees a biscuit slot as it sees a slot: joinery, Repair and a joined Refine leave the part's
       size and place alone and keep pockets off the slot's JUDGED lens (fu 970; their refusal is deleted; the left-alone word is
-      `biscuit slots` when the part's first stored slot is one), Refine keeps the part whole, Stretch refuses a spanning part, a resize
+      `biscuit slots` when every miter slot on the part is a biscuit slot, `spline slots` if any is not), Refine keeps the part whole, Stretch refuses a spanning part, a resize
       or angle edit keeps the slot with a caused fault KEPT and noted, and the cut list's slot line, Properties' read-only row (which names
       its end, BI-R15), the Plans key (`'biscuit'` beside `'slot'`; a PAIRED slot keys as its joint, `Biscuited miter, N #S biscuits`, doubled `2 rows of N #S biscuits each` only for two equal rows, `printedRows`; `biscuitJointKeyText`, fu 837/865 closed), the diagram's note and the design checks (`slot-fault`) name it a biscuit
       slot; the row and the note print the slot's place on its miter face, every distance to its CENTRE, along the face's slope from the
