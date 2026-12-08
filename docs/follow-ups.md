@@ -12839,6 +12839,12 @@ or dovetail now runs `featureAllowed`'s trials (residue (a)): performance only, 
 a carried rider or a trimmed third part with a tenon, mortise, miter slot, key kerf or face biscuit slot stays a POST-call refusal of
 the rabbet unit (featureZones does not watch them; the pre-call reads only the entering part); rare, measured nowhere, no new rider
 rule. **Status:** record-only.
+**Status:** (a) and (k) DONE 2026-12-08 on branch `followups-2026-12-08c` (`4b225faa`): (a) planner-made fixtures that reach each branch
+(`keyedLowBoxBottomUnder`: a 2" box, two keys a corner; `biscuitBoxBottomUnder`: a 3" box, a #10 a corner; a miter FRAME cannot reach
+the biscuit branch, its lens lies inside the miter face's span), each ruling the rabbet out by its own word; (k) loose first, pinned
+on `looseAndBiscuitedContact`, MERGED from two real plans because neither planner makes that contact (each skips a contact the other
+joined; a loaded file can hold it). Mutations: dropping or misrouting either branch, or the precedence, fails. (k)'s fix-as-butt and
+face-only filter stay unreachable (defensive). The rest record-only. Not merged.
 
 ## From the dovetail misfit round (fu 514) — 2026-12-08
 
@@ -12879,6 +12885,12 @@ min corner, so thinning the Back (or Side right) pulls its far face in and the s
 finds no corner, so Dovetail refuses with no corner. The misfit note (`pastPartner`) tells the user to bring the parts back together
 first. Also: in a MIRRORED instance the retry grows the twin from the world min corner, so a thinned max-side part there gets no note
 (a false negative, never a wrong note; the unmirrored placement still notes it). **Status:** record-only.
+**Status:** (b) DONE 2026-12-08 on branch `followups-2026-12-08c` (`e9e51021`, `1f043da5`): wider than recorded, a copy TURNED 180 (or
+a quarter turn, for the pair whose thickness axis it reverses) missed its note too, not only a mirrored one (measured: box Back
+thinned, the turned copy 0 of 2; Side right, the mirrored and turned 0 of 2 each; dovetails alike). `cornerPlan.ts` `restoredTwins`
+gives both deciders' retries a second twin keeping the part's world MAX face; the same acceptance test judges it. Pinned on six
+placements per kind (`misfitPlacements.test.ts`). (a) IN PROGRESS: the user chose "move the part out" (spec
+`2026-12-08-sloyd-replan-past-thinned-design.md`). Not merged.
 
 **983. A residual false misfit note across flush half-blind or lipped neighbours (fu 514 re-review).** Two half-blind drawers set
 flush side by side with different Back thicknesses: a side's lapped tails end lies in its own Back's corner and in the neighbour's;
