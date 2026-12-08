@@ -783,9 +783,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the slot family with no new branch (a grow skipped; a rabbet unit that would move or trim it refused — the measured harm: one rabbet
     of a bottom under a splined box trims the walls 4 → 3 1/2, lifts them 1/2" and breaks all four splines; a half-lap that would move it
     refused). `leftAloneReason` words it after the box-joint, dovetail and rect-joint sentences: `slotJointText.ts`
-    `slotJointedLeftAlone`, `<part> has <what>, so joinery leaves its size and place alone`, `<what>` the FIRST kind STORED in the order
-    `spline slots`, `biscuit slots` (a biscuit-in-miter slot), `key kerfs`, `biscuit slots` (a face slot); a faulted one counts; a
-    Shape's for every user. The pre-call `leftAlone` (featureZones) reads the same three (and, residue (a), `cornerJointed`: a
+    `slotJointedLeftAlone`, `<part> has <what>, so joinery leaves its size and place alone`, `<what>` EVERY kind STORED, in the order
+    spline slots, biscuit slots (a biscuit-in-miter slot and a face slot are one kind), key kerfs, each by its stored count (`a spline
+    slot` for one, `spline slots` for more), joined `a, b and c` (copy review fu 970, the user's picks, as fu 972's `rectJointWords`);
+    a faulted one counts; a Shape's for every user. The pre-call `leftAlone` (featureZones) reads the same three (and, residue (a), `cornerJointed`: a
     box-jointed or dovetailed ENTERING part's `GROWS_OR_MOVES_E` kinds are ruled out before any trial, marked `leftAlone`, never sent or
     priced; measured: every changed site was skipped after the call before, none joined), and the early-return gate reads all of them.
     **(D3) Pockets:** `featureAllowed`'s `boreHit` judges a receiver's stored miter slots, key kerfs and face biscuit slots after holes
