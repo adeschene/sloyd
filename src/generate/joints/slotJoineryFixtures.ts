@@ -5,7 +5,8 @@ import { biscuitFrame } from '../../document/biscuitFixtures';
 import { applySplines, splinePlan } from '../../document/splines';
 import type { SplineFields } from '../../document/splines';
 import { applyKeys, keyPlan } from '../../document/keyedMiters';
-import { applyButtBiscuits, buttBiscuitPlan } from '../../document/biscuits';
+import { applyBiscuits, applyButtBiscuits, biscuitPlan, buttBiscuitPlan } from '../../document/biscuits';
+import { applyLooseTenons, looseTenonPlan } from '../../document/looseTenonPlan';
 
 // TEST-ONLY (never import it from a module): fu 970's slotted projects, each slot, kerf and face slot made by the real planner
 // and applied through its apply function, each with plain parts added for joinery to join (spec "What was measured").
@@ -85,4 +86,36 @@ export function biscuitCarcase(): SloydDocument {
 export function biscuitMiterFrameWithPanel(): SloydDocument {
   return withParts(docOf('Biscuit frame', biscuitFrame()),
     createBoard({ id: 'P', name: 'Panel', posture: 'upright', length: 8, width: 8, thickness: 0.25, position: [2, 2, 0.25] }));
+}
+
+/** fu 978 (a): `boxParts(0.75, 2)`, a 2" tall box, keyed with TWO keys per corner (`keyPlan`, count 2, other fields Auto), plus
+ *  `bottomUnder()`: the lower kerf reaches the bottom rabbet's region, so the rabbet is ruled out by `key kerfs` (measured
+ *  2026-12-08; the 4" `keyedBoxBottomUnder`'s kerfs, and this box's single key, stay clear of it). */
+export function keyedLowBoxBottomUnder(): SloydDocument {
+  const d = docOf('Low keyed box', boxParts(0.75, 2));
+  return withParts(applyKeys(d, ok(keyPlan(d, BOX, { count: 2, kerf: null, depth: null, material: null }))), bottomUnder());
+}
+
+/** fu 978 (a): `boxParts(0.75, 3)`, a 3" tall box, one #10 biscuit per corner (`biscuitPlan`, a CASE run), plus `bottomUnder()`:
+ *  the slot's judged lens reaches the bottom rabbet's region, so the rabbet is ruled out by `biscuit slots` (measured 2026-12-08). A
+ *  miter FRAME cannot show this: its lens lies inside the miter face's span, never under the opening a panel's dado runs in. */
+export function biscuitBoxBottomUnder(): SloydDocument {
+  const d = docOf('Biscuit box', boxParts(0.75, 3));
+  return withParts(applyBiscuits(d, ok(biscuitPlan(d, BOX, { size: '10', count: 1 }))), bottomUnder());
+}
+
+/** fu 978 (k): `Left` standing on `Bottom` (the carcase's corner, 3/4" stock), the ONE contact carrying BOTH a loose tenon pair and
+ *  a face biscuit pair. Neither planner makes this (each skips a contact the other joined, measured 2026-12-08), but a loaded file
+ *  can hold it; so it is built from two real plans on the same plain pair, merged: the loose plan's mortises (one, 1" wide, centred)
+ *  and the biscuit plan's face slots (two #0), clear of each other along the joint. */
+export function looseAndBiscuitedContact(): SloydDocument {
+  const T = 0.75;
+  const plain = docOf('Both', [
+    createBoard({ id: 'B', name: 'Bottom', length: 36, width: 11.25, thickness: T, position: [0, 0, 0] }),
+    createBoard({ id: 'L', name: 'Left', length: 30, width: 11.25, thickness: T, posture: 'upright', rotation: 90, position: [0, T, 0] }),
+  ]);
+  const loose = applyLooseTenons(plain, ok(looseTenonPlan(plain, ['L', 'B'],
+    { thickness: null, width: 1, depth: null, count: 1, domino: null, material: null, rows: null, ends: null })));
+  const biscuited = applyButtBiscuits(plain, ok(buttBiscuitPlan(plain, ['L', 'B'], { size: '0', count: 2 })));
+  return { ...loose, hardware: biscuited.hardware, boards: loose.boards.map((b) => ({ ...b, biscuitSlots: (biscuited.boards.find((x) => x.id === b.id) as Board).biscuitSlots! })) };
 }

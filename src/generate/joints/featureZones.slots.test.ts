@@ -11,7 +11,7 @@ import { featureAllowed } from './featureZones';
 import { findSites, rangesOf } from './sites';
 import type { Site } from './sites';
 import {
-  biscuitCarcase, biscuitMiterFrameWithPanel, keyedBoxBottomUnder, splinedBoxBottomUnder, splinedBoxWithDivider, splinedFrameWithPanel,
+  biscuitBoxBottomUnder, biscuitCarcase, biscuitMiterFrameWithPanel, keyedBoxBottomUnder, keyedLowBoxBottomUnder, splinedBoxBottomUnder, splinedBoxWithDivider, splinedFrameWithPanel,
 } from './slotJoineryFixtures';
 
 /*
@@ -63,6 +63,22 @@ describe('pockets kept off miter slots, key kerfs and face biscuit slots (fu 970
     expect(out.ruledOut.map((r) => [r.site, r.kind, r.feature])).toEqual(sites.map((s) => [s.id, 'rabbet', 'spline slots']));
     // Each rabbet unit names a part with slots (the first part its trials meet).
     for (const r of out.ruledOut) expect(flat.boards[r.part]!.miterSlots?.length, nameOf(flat, r.part)).toBeGreaterThan(0);
+  });
+
+  // fu 978 (a): the key-kerf and biscuit MITER-slot branches, each with a positive case of its own (a dropped or misrouted branch
+  // fails here: the slot-free baseline is clean, so the ruling comes only from that branch, and its word names which).
+  it.each([
+    ['keyedLowBoxBottomUnder', keyedLowBoxBottomUnder, 'key kerfs', 'miterKeys'],
+    ['biscuitBoxBottomUnder', biscuitBoxBottomUnder, 'biscuit slots', 'miterSlots'],
+  ] as const)('%s: rabbet ruled out at all four sites, word `%s`', (_, make, word, field) => {
+    const { flat, sites, out, base } = run(make());
+    expect(sites).toHaveLength(4);
+    expect(base.ruledOut).toEqual([]);
+    expect(base.sites.map((s) => s.allowed)).toEqual(sites.map(() => ['rabbet', 'butt']));
+    expect(out.sites.map((s) => s.allowed)).toEqual(sites.map(() => ['butt']));
+    expect(out.ruledOut.map((r) => [r.site, r.kind, r.feature])).toEqual(sites.map((s) => [s.id, 'rabbet', word]));
+    for (const r of out.ruledOut) expect(flat.boards[r.part]![field]?.length, nameOf(flat, r.part)).toBeGreaterThan(0);
+    if (field === 'miterSlots') for (const r of out.ruledOut) expect(flat.boards[r.part]!.miterSlots!.every((m) => m.biscuit === '10')).toBe(true);
   });
 
   it.each([

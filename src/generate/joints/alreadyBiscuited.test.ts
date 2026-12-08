@@ -15,7 +15,8 @@ import { siteMessage } from './choose';
 import { featureAllowed } from './featureZones';
 import { findSites } from './sites';
 import type { Site } from './sites';
-import { biscuitCarcase } from './slotJoineryFixtures';
+import { biscuitCarcase, looseAndBiscuitedContact } from './slotJoineryFixtures';
+import { looseTenonJoints } from '../../document/looseTenons';
 
 // The recogniser counted, so a biscuit-free narrowing can be shown never to call it.
 vi.mock('../../document/splines', async (orig) => {
@@ -96,6 +97,23 @@ describe('narrowSites: already biscuited (fu 970 D4)', () => {
     expect(featureAllowed(flat, found).ruledOut).toEqual([]);
     const { out } = narrowed(doc);
     expect(out.biscuited).toEqual([found[0]!.id]);
+    expect(out.ruledOut).toEqual([]);
+  });
+});
+
+describe('narrowSites: loose first (fu 978 (k))', () => {
+  it('one contact with a loose pair AND a face biscuit pair is reported loose, never also biscuited', () => {
+    const doc = looseAndBiscuitedContact();
+    const { flat, found, out } = narrowed(doc);
+    // The fixture really is both: each recogniser returns the one pair, between the site's two parts.
+    const names = (j: { a: number; b: number }) => [flat.boards[j.a]!.name, flat.boards[j.b]!.name].sort();
+    expect(looseTenonJoints(flat).map(names)).toEqual([['Bottom', 'Left']]);
+    expect(splines.biscuitJoints(flat).filter((j) => j.pairs.some((p) => p.kind === 'face')).map(names)).toEqual([['Bottom', 'Left']]);
+    expect(found.map((s) => label(flat, s))).toEqual(['Left → Bottom']);
+    expect(out.loose).toEqual([found[0]!.id]);
+    expect(out.usesLoose).toBe(true);
+    expect(out.biscuited).toEqual([]);
+    expect(out.sites.map((s) => s.allowed)).toEqual([['butt']]);
     expect(out.ruledOut).toEqual([]);
   });
 });

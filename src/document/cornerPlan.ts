@@ -14,6 +14,9 @@ import { storageKey, writeBackParts } from './treeEdit';
 import { notClear, slabOn, type ClearKind, type JointZone } from './jointClear';
 import { storableMortise, storableRow } from './holeRebase';
 import { EPS } from './tolerance';
+import type { MOVE_OUT_COPY } from './cornerText';
+import { partBounds } from './worldBounds';
+import type { Bounds } from './geometry';
 
 /**
  * The corner planner (box-joints spec §3, §6; dovetails spec §3.1, §6): the ONE home of corner finding, the exact run-out
@@ -129,6 +132,8 @@ export interface CornerCopy<F extends string> {
   /** A part whose corners would give it two different J moves (lipped fronts spec §3.5): optional, for a kind with `jLips`
    *  (the kind's `agree` refuses those cases first, so it is a backstop). */
   lipsDisagree?(part: string): string;
+  /** Re-plan past a thinned part (fu 982 (a)): optional, for a kind with `restored` (`cornerText.ts` `MOVE_OUT_COPY`). */
+  moveOut?: typeof MOVE_OUT_COPY;
 }
 
 /**
@@ -181,6 +186,10 @@ export interface CornerCopy<F extends string> {
  *   its `lap` and the part-local thickness face it sits on (`outside`, on the end's part's WORLD board), or null. From the
  *   PLAN (nothing is stored yet): dovetails give it for the pins end of a half-blind or lipped corner; every other end, and
  *   every box joint, none. Read in step 4 on the corner's ORIGINAL parts (a moved clone turns as its original).
+ * - `restored` (optional; fu 982 (a) D1): the kind's misfit decider's restored-thickness retry for a pair `cornerCandidate`
+ *   rejects: the corner with one part replaced by its restored TWIN (the same id, a new object; the planner finds it by
+ *   identity), or null. Asked only when one of the two parts stores a joint of this kind (`jointedDims`). A corner it
+ *   returns is never planned as it stands: the thinned part is MOVED onto the other end (step 3b) and the pair re-tested.
  */
 export interface JointKind<P, F extends string = string> {
   copy: CornerCopy<F>;
@@ -199,6 +208,7 @@ export interface JointKind<P, F extends string = string> {
   jLips?(c: Corner, doc: SloydDocument, nameOf: (b: Board) => string): { side: 0 | 1; below: number; above: number } | null | string;
   unevenCorners?: true;
   slab?(c: Corner, side: 0 | 1, doc: SloydDocument, nameOf: (b: Board) => string): { lap: number; outside: CutFrom } | null;
+  restored?(a: Board, b: Board): Corner | null;
 }
 
 /** The planned corners. `parts` maps every jointed WORLD part (its occurrence id) to its full new world board; another
@@ -212,6 +222,8 @@ export interface CornerPlan<P> {
   ignored: string[];
   lengths: string[];
   plain: string[];
+  /** One `copy.moveOut.moved` line per part moved out onto its partners' ends (fu 982 (a) D5), in selection order. */
+  moved: string[];
 }
 
 /** The phase order (box-joints spec, Amended 2026-10-27): the part whose run axis comes first in Z, X, Y takes the
@@ -240,6 +252,17 @@ function reach<P, F extends string>(p: Board, q: Board, k: number, kind?: JointK
   const end = (side === 1 ? p1 : p0) - (lip > 0 ? side * lip : 0);
   if (end < q0 - TOUCH || end > q1 + TOUCH) return null;
   return { part: p, k, side, at: end, far: side === 1 ? q1 : q0, depth: q.thickness };
+}
+
+/** The misfit deciders' RESTORED twins of `b` at thickness `t` (fu 514 C1, fu 982 (b)): first keeping its WORLD min face (the
+ *  Properties path keeps the STORED min corner, which is the world min on an unturned, unmirrored placement: byte for byte as
+ *  before), then keeping its world MAX face (a copy mirrored or turned across the thickness axis keeps the stored min corner
+ *  there). Both deciders' acceptance tests judge each the same way, so the second never invents a corner. */
+export function restoredTwins(b: Board, t: number): [Board, Board] {
+  const k = axisDimensions(b).indexOf('thickness');
+  const atMax = [...b.position] as [number, number, number];
+  atMax[k] = b.position[k]! + b.thickness - t;
+  return [{ ...b, thickness: t }, { ...b, thickness: t, position: atMax }];
 }
 
 /** A corner end is FLUSH with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `at` (`reach`'s own, never
@@ -492,15 +515,21 @@ export function planCorners<P, F extends string>(
   const { copy } = kind;
   const world = worldParts(doc);
   const byId = new Map(world.map((b) => [b.id, b]));
-  const sel = [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
+  const picked = [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
   const names = displayNames(doc);
   const nameOf = (b: Board) => names.get(b.id) ?? b.name;
 
   // 2. A part inside a mirrored copy (as stretchers: any mirrored instance on the chain).
-  for (const b of sel) {
+  for (const b of picked) {
     const c = parentPath(b.id);
     if (c !== null && (instancesOn(doc, c) ?? []).some((i) => i.mirrored === true)) return copy.mirrored(nameOf(b));
   }
+
+  // 3b (fu 982 (a)). A part thinned on the MAX side of its corners, recognised ONLY through `kind.restored`, moves out onto its
+  // partners' ends (D2) after the move's own refusals (D4.1–D4.3); the corners are then found on the moved part as on any other.
+  const moving = moveOutPlan(doc, world, picked, kind, nameOf);
+  if (typeof moving === 'string') return moving;
+  const sel = moving === null ? picked : picked.map((b) => moving.boards.get(b.id) ?? b);
 
   // 3. The corners.
   const corners: Corner[] = [];
@@ -813,6 +842,11 @@ export function planCorners<P, F extends string>(
 
   // The link post-condition (box joints Spec difference 3 revised): every Shape with two or more users keeps them all.
   const after = writeCorners(doc, parts);
+  // fu 982 (a) D4.4: no contact of any moved occurrence broken by the move, judged on the written document.
+  if (moving !== null) {
+    const broken = moveOutContact(doc, world, worldParts(after), moving, kind, nameOf);
+    if (broken !== null) return broken;
+  }
   for (const s of doc.shapes) {
     const users = world.filter((w) => w.shape === s.id);
     const keys = [...new Set(users.map((u) => storageKey(doc, u.id)))];
@@ -823,7 +857,153 @@ export function planCorners<P, F extends string>(
     }));
     if (now.size > 1) return copy.linkSplit(users.map(nameOf));
   }
-  return { parts, corners: out, ignored, lengths, plain };
+  const moved = moving === null ? [] : picked.filter((b) => moving.moves.has(b.id)).map((b) => {
+    const m = moving.moves.get(b.id)!;
+    return kind.copy.moveOut!.moved(nameOf(b), m.by, m.partners.map((id) => nameOf(byId.get(id)!)).sort(), doc.units);
+  });
+  return { parts, corners: out, ignored, lengths, plain, moved };
+}
+
+/** One part's move out (fu 982 (a) D2): along world axis `k` by `by` (signed), onto the ends of `partners` (world ids). */
+interface MoveOut { k: number; by: number; partners: string[] }
+
+/**
+ * Step 3b (fu 982 (a), spec D1–D4.3): the parts of the selection to move out, as moved world boards, or null (none: the plan is
+ * byte for byte as before), or a refusal. A pair `cornerCandidate` rejects, one of whose parts stores a joint of this kind and
+ * neither of which leans, is given to `kind.restored`; a corner it returns names the thinned part `P` (its twin, by identity)
+ * and the other end, whose `far` is the twin's outside face: `P` moves along that end's axis by `far − P's face on that side`,
+ * only OUTWARD (the end's own side) and more than `EPS`, and only for an end whose part ENGAGES `P` (`moveFor`, the ONE test, read
+ * by the pair loop and the closure alike). Then, per moved part in selection order: its corners must agree on the
+ * move (D4.1, `EPS`); no unselected part may hold a corner with it, recognised or restored (D4.2; another occurrence of a
+ * selected part's storage is not unselected: a Definition edit moves every copy); and it carries no joint feature that pairs
+ * with another part (D4.3, CONSERVATIVE).
+ */
+function moveOutPlan<P, F extends string>(
+  doc: SloydDocument, world: readonly Board[], sel: readonly Board[], kind: JointKind<P, F>, nameOf: (b: Board) => string,
+): { boards: Map<string, Board>; moves: Map<string, MoveOut> } | string | null {
+  const mo = kind.copy.moveOut;
+  if (!kind.restored || !mo) return null;
+  // Once per board (`jointedDims` recognises a kind's stored joints, not a cheap read): a pair is asked about only when one part has any.
+  const hasJoint = new Map<Board, boolean>();
+  const has = (b: Board) => {
+    let v = hasJoint.get(b);
+    if (v === undefined) {
+      v = kind.jointedDims(b).length > 0;
+      hasJoint.set(b, v);
+    }
+    return v;
+  };
+  // A pair's restored move: the thinned part `P` (the twin, by identity), the other end `e` (running past it) and `by`, P's shift
+  // onto `e.far` (the twin's outside face), only OUTWARD and more than `EPS`; null otherwise. Also null unless `e`'s part ENGAGES P:
+  // its slab (its thickness span) overlaps P's span on that axis by more than `TOUCH`, as at every planned corner (P's run reaches
+  // the other part's outside face). A neighbouring assembly set flush against P's old outside face (a drawer side by side or back
+  // to back) puts an end on that plane, but its slab only touches P's run (measured: without this every flush-neighbour layout
+  // refused as a closure; a flush-elsewhere rule instead dropped real partners, both ends being flush twice, fu 982 (a) review).
+  const engages = (e: CornerEnd, P: Board): boolean => {
+    const kx = thicknessAxis(e.part);
+    const [x0, x1] = spanOn(e.part, kx);
+    const [q0, q1] = spanOn(P, kx);
+    return Math.min(x1, q1) - Math.max(x0, q0) > TOUCH;
+  };
+  const moveFor = (a: Board, b: Board): { P: Board; e: CornerEnd; by: number } | null => {
+    if (!(has(a) || has(b)) || leans(a) || leans(b) || cornerCandidate(a, b, kind)) return null;
+    const r = kind.restored!(a, b);
+    if (r === null) return null;
+    const twin: 0 | 1 = r.ends[0].part === a ? 1 : 0;
+    const P = twin === 0 ? a : b;
+    const e = r.ends[twin === 0 ? 1 : 0];
+    const [p0, p1] = spanOn(P, e.k);
+    const by = e.far - (e.side === 1 ? p1 : p0);
+    // Defensive (unreachable today, fu 982 (a) M1): an INWARD shift needs the end inside P's slab, where `cornerCandidate` passed.
+    if (Math.sign(by) !== e.side || Math.abs(by) <= EPS) return null;
+    return engages(e, P) ? { P, e, by } : null;
+  };
+  const found = new Map<string, { P: Board; k: number; by: number[]; partners: string[] }>();
+  for (let i = 0; i < sel.length; i += 1) {
+    for (let j = i + 1; j < sel.length; j += 1) {
+      const m = moveFor(sel[i]!, sel[j]!);
+      if (m === null) continue;
+      const seen = found.get(m.P.id) ?? { P: m.P, k: m.e.k, by: [], partners: [] };
+      seen.by.push(m.by);
+      seen.partners.push(m.e.part.id);
+      found.set(m.P.id, seen);
+    }
+  }
+  if (found.size === 0) return null;
+  const order = sel.filter((b) => found.has(b.id)).map((b) => found.get(b.id)!);
+  for (const { P, by } of order) if (by.some((x) => Math.abs(x - by[0]!) > EPS)) return mo.disagree(nameOf(P));
+  const selected = new Set(sel.map((b) => storageKey(doc, b.id)));
+  for (const { P } of order) {
+    for (const X of world) {
+      if (selected.has(storageKey(doc, X.id)) || leans(X)) continue;
+      // A corner it holds as it stands (X's end in P's slab, engaging it: a mixed corner, e.g. a half-blind end within its lap, that
+      // the move would change; conservative, unreached by today's fixtures), or one past it that would move it.
+      const held = has(X) && cornerCandidate(X, P, kind)?.ends.some((x) => x.part === X && engages(x, P));
+      if (held || moveFor(X, P) !== null) return mo.closure(nameOf(P), nameOf(X));
+    }
+  }
+  for (const { P, by } of order) {
+    const word = pairingFeature(P);
+    if (word !== null) return mo.feature(nameOf(P), Math.abs(by[0]!), word, doc.units);
+  }
+  const boards = new Map<string, Board>();
+  const moves = new Map<string, MoveOut>();
+  for (const { P, k, by, partners } of order) {
+    const position = [...P.position] as Board['position'];
+    position[k] = P.position[k]! + by[0]!;
+    boards.set(P.id, { ...P, position });
+    moves.set(P.id, { k, by: Math.abs(by[0]!), partners });
+  }
+  return { boards, moves };
+}
+
+/** D4.3's words: the first joint feature `b` carries that may pair it with another part (a move would carry it off), or null. */
+function pairingFeature(b: Board): string | null {
+  if (b.holes.length > 0) return 'holes';
+  if ((b.mortises ?? []).length > 0) return 'mortises';
+  if ((b.rectTenons ?? []).length > 0 || (b.tenons ?? []).length > 0) return 'tenons';
+  if ((b.miterSlots ?? []).length > 0) return 'slots';
+  if ((b.miterKeys ?? []).length > 0) return 'key kerfs';
+  if ((b.biscuitSlots ?? []).length > 0) return 'biscuit slots';
+  return null;
+}
+
+/** Two world boxes: APART (some axis's gap more than `TOUCH`), OVERLAPPING (every axis more than `TOUCH` deep) or TOUCHING. */
+function contactOf(a: Bounds, b: Bounds): 'apart' | 'touching' | 'overlapping' {
+  const gaps = [0, 1, 2].map((k) => Math.max(a.min[k]! - b.max[k]!, b.min[k]! - a.max[k]!));
+  if (gaps.some((g) => g > TOUCH)) return 'apart';
+  return gaps.every((g) => g < -TOUCH) ? 'overlapping' : 'touching';
+}
+
+/**
+ * D4.4 (fu 982 (a)): for EVERY world occurrence of a moved part's storage (a Definition edit moves every copy), against every
+ * other world part, the contact (`contactOf`, on `partBounds`, so a leaning part reads its real extent) before the plan and after
+ * it (`after`, the written world): the same, or APART → TOUCHING; anything else refuses, `into` when it is now OVERLAPPING. Null
+ * when every contact holds. Its own corner partners are judged too: their ends run through its slab before and after (their
+ * boxes OVERLAP both times), so they never refuse it (measured: excluding them changed no outcome, fu 982 (a) M11).
+ */
+function moveOutContact<P, F extends string>(
+  doc: SloydDocument, world: readonly Board[], after: readonly Board[], moving: { moves: Map<string, MoveOut> }, kind: JointKind<P, F>,
+  nameOf: (b: Board) => string,
+): string | null {
+  const mo = kind.copy.moveOut!;
+  const before = new Map(world.map((b) => [b.id, partBounds(b)]));
+  const now = new Map(after.map((b) => [b.id, partBounds(b)]));
+  const keyOf = new Map(world.map((b) => [b.id, storageKey(doc, b.id)]));
+  for (const [pid, m] of moving.moves) {
+    const P = world.find((b) => b.id === pid)!;
+    for (const O of world) {
+      if (keyOf.get(O.id) !== keyOf.get(pid)) continue;
+      for (const X of world) {
+        if (X.id === O.id) continue;
+        const was = contactOf(before.get(O.id)!, before.get(X.id)!);
+        const is = contactOf(now.get(O.id)!, now.get(X.id)!);
+        if (was === is || (was === 'apart' && is === 'touching')) continue;
+        return mo.contact(nameOf(P), m.by, nameOf(X), is === 'overlapping', doc.units);
+      }
+    }
+  }
+  return null;
 }
 
 /** Write planned corners (box joints Spec difference 3 revised): `writeBackParts`, one `{ before, after }` per planned

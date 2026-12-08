@@ -20,7 +20,7 @@ import { fingerSets } from './boxJoints';
 import { nextId } from './ids';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, planCorners, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd,
+  RUN_RANK, cornerCandidate, cutRunsThrough, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -31,6 +31,7 @@ import {
   dovetailLipsOnTaller, dovetailStoredLipsUneven, dovetailTailsTaller, dovetailTailsTallerLipped,
   dovetailTopNotUp, dovetailTwoCorners, lipWhere, dovetailStaggered, dovetailPlainLine, type DovetailFeature,
 } from './dovetailText';
+import { MOVE_OUT_COPY } from './cornerText';
 
 /**
  * Through dovetails (dovetails spec §3.2, §3.5): the ONE home of the layout, of the faults (`dovetailFaults`, the ONE
@@ -623,7 +624,7 @@ const DOVETAIL_COPY: CornerCopy<DovetailFeature> = {
   twoCorners: dovetailTwoCorners, threeWay: dovetailThreeWay, plainStock: dovetailPlainStock, cutInTheWay: dovetailCutInTheWay,
   holeInTheWay: dovetailHoleInTheWay, featureInTheWay: dovetailFeatureInTheWay, linkedMate: dovetailLinkedMate, linkedDisagree: dovetailLinkedDisagree,
   linkSplit: dovetailLinkSplit, ignored: dovetailIgnored, length: dovetailLengthLine, height: dovetailHeightLine, lipsDisagree: dovetailLipsDisagree,
-  staggered: dovetailStaggered, plain: dovetailPlainLine,
+  staggered: dovetailStaggered, plain: dovetailPlainLine, moveOut: MOVE_OUT_COPY,
 };
 
 /** What the corner's ORIGINAL parts (`CornerEnd.part`; the planner's working clones lose their old dovetails to `removeAt`)
@@ -940,6 +941,11 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
       if (typeof style === 'string' || side === style.tails || style.lap === null) return null;
       return { lap: style.lap, outside: pinsOutside(c, style.tails) };
     },
+    /** Re-plan past a thinned part (fu 982 (a) D1): the misfit decider's own retry, `restoredCorner`, never proximity. Its
+     *  candidate tests read this kind's stored lips, as `dovetailMisfits`' own kind does. */
+    restored(a, b) {
+      return restoredCorner(a, b, this);
+    },
   };
 }
 
@@ -974,7 +980,8 @@ function storedPair(c: Corner): [Dovetail, Dovetail] | null {
  * The retry pairing (fu 514, final review C1, the controller's ruling): `updateBoard` keeps a part's min corner, so thinning
  * the part at the MAX position of a corner pulls its far face in and its partner's end now runs past the slab; `reach`
  * (and so `cornerCandidate`, and the planner) finds nothing. For each stored dovetail `d` of one part, the other part's
- * twin is RESTORED to the thickness it had when `d` was cut (`cutForThickness`; min corner kept, as Properties keeps it),
+ * twin is RESTORED to the thickness it had when `d` was cut (`cutForThickness`; `restoredTwins`: its world min face kept, then
+ * its world max face, since a mirrored or turned copy keeps the stored min corner there, fu 982 (b)),
  * and the pairing re-run. A twin corner is accepted only when its ends carry a stored tails/pins pair AND the restored part's
  * partner's dovetail at the found end is one cut for EXACTLY the restored thickness (to `EPS`, with the found pins entry's
  * lap): the end really was cut against that thickness, so the retry never invents a corner. The first accepted twin wins
@@ -987,15 +994,16 @@ function restoredCorner<P, F extends string>(a: Board, b: Board, kind: JointKind
       const t = cutForThickness(d, d.lap);
       if (tried.has(t) || Math.abs(t - grow.thickness) <= EPS) continue;
       tried.add(t);
-      const twin: Board = { ...grow, thickness: t };
-      const c = keep === a ? cornerCandidate(a, twin, kind) : cornerCandidate(twin, b, kind);
-      if (!c) continue;
-      const pair = storedPair(c);
-      if (!pair) continue;
-      const kept = pair[keep === a ? 0 : 1];
-      const pins = pair[0].role === 'pins' ? pair[0] : pair[1];
-      if (Math.abs(cutForThickness(kept, pins.lap) - t) > EPS) continue;
-      return c;
+      for (const twin of restoredTwins(grow, t)) {
+        const c = keep === a ? cornerCandidate(a, twin, kind) : cornerCandidate(twin, b, kind);
+        if (!c) continue;
+        const pair = storedPair(c);
+        if (!pair) continue;
+        const kept = pair[keep === a ? 0 : 1];
+        const pins = pair[0].role === 'pins' ? pair[0] : pair[1];
+        if (Math.abs(cutForThickness(kept, pins.lap) - t) > EPS) continue;
+        return c;
+      }
     }
   }
   return null;
@@ -1114,7 +1122,7 @@ export function dovetailPlan(doc: SloydDocument, ids: readonly string[], opts: D
       corners.map((c) => [nameOf(c.a), nameOf(c.b)] as const), doc.units,
     ),
     dovetailTailsOn([...new Set(corners.map((c) => c.tails))].map(nameOf)),
-    ...planned.plain, ...planned.lengths, ...planned.ignored,
+    ...planned.moved, ...planned.plain, ...planned.lengths, ...planned.ignored,
   ];
   return { parts: planned.parts, corners, notes };
 }

@@ -2579,7 +2579,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     with the depth clauses dropped (`cornerReadings(…, false)`: the pairing's own reading choice and `confirms`, the same layout,
     world span and opposite phase, so a stale depth is still the SAME joint; `fingerCorners` keeps the depth clauses, byte for byte),
     leaning parts skipped (inv 57), less `touchingNeighbours`' flush-neighbour candidates. When the candidate test finds none and the
-    thickness axes differ, ONE retry pairs a twin of one part restored, min corner kept, to each distinct depth of the other's sets,
+    thickness axes differ, ONE retry pairs a twin of one part restored (`restoredTwins`: its world min face kept, then its world max
+    face, for a copy mirrored or turned across that axis, fu 982 (b)) to each distinct depth of the other's sets,
     accepted only when the readings confirm (depth-blind) AND the kept part's set at the found end was cut for EXACTLY the restored
     thickness: a Properties thinning of a MAX-position part pulls its far face in past the other end, where the planner finds no
     corner. Only the set whose partner was restored is `pastPartner` (both parts of one corner may be stale). A partner MOVED as well
@@ -2589,6 +2590,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the set's finger width, `BoxJointMisfit.width`, fu 987, filtered by WORLD part) and the cut list's one sheet warning (`CutList.boxJointMisfits?`, absent when none). Row keys, setup lines and
     diagram notes keep the STORED depth (inv 18). A document whose box joints all fit is byte for byte as before. **PROHIBITION:
     never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.**
+    **A corner past a thinned part is re-planned by MOVING the part (fu 982 (a), 2026-12-08; no schema change; spec
+    `2026-12-08-sloyd-replan-past-thinned-design.md`):** `planCorners` step 3b (`moveOutPlan`) gives a selected pair
+    `cornerCandidate` rejects (one part storing a joint of the kind, neither leaning) to `JointKind.restored`, the kind's misfit
+    retry (box joints `restoredFingerCorner`, dovetails `restoredCorner`); a corner it returns names the thinned part, which moves
+    along its thickness axis exactly onto the other end's `far` (the restored twin's outside face; outward only), and the corners are
+    found on the moved part as on any other. Refusals, before any mutation: its corners disagree on the move; an UNSELECTED part
+    (another occurrence of a selected part's storage is not one) holds a corner with it, recognised or restored; it carries a joint
+    feature that may pair with another part (holes, mortises, tenons, slots, key kerfs, face biscuit slots; CONSERVATIVE); and, on
+    the written plan, a contact of ANY occurrence of its storage with any other part changes other than APART → TOUCHING (three
+    states on `partBounds`). The success note names it (`MOVE_OUT_COPY.moved`). A selection with no restored corner plans byte for
+    byte as before; the misfit notes are unchanged (their "move … first" stays true). **A corner planner MOVES a part only through
+    `kind.restored`, never by proximity** (a back set in from the ends on purpose carries no joint cut for a thicker back).
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE
     view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`, laid over the ONE J span `dovetailSpan`** (dovetails chunk 2,
     through dovetails; spec `2026-10-27-sloyd-dovetails-design.md` and its *Amended (build)* block; half-blind dovetails, chunk 3, spec
@@ -3091,11 +3104,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A dovetail that no longer fits its partner (fu 514, 2026-12-08; no schema change):** `dovetailMisfits(boards)` (`dovetails.ts`,
     WORLD parts) is THE misfit decider. A corner is the planner's own pairing (`cornerCandidate` with the dovetail kind, which reads
     stored lips: a kindless pairing misses a lipped corner), less `touchingNeighbours`' flush-neighbour candidates (a
-    `CornerEnd` answer drops every corner holding that end). When it finds none, ONE retry pairs a twin of one part restored, min
-    corner kept, to the thickness the other's stored dovetail was cut for (pins: `depth`; tails: `depth + lap`), accepted only when
+    `CornerEnd` answer drops every corner holding that end). When it finds none, ONE retry pairs a twin of one part restored
+    (`restoredTwins`: its world min face kept, then its world max face, fu 982 (b)) to the thickness the other's stored dovetail was
+    cut for (pins: `depth`; tails: `depth + lap`), accepted only when
     both ends carry a stored tails/pins pair and the restored thickness reproduces the stored depth exactly: a Properties thinning of
-    a MAX-position part pulls its far face in past the other end, where the planner finds no corner (`pastPartner: true`; the
-    re-plan cannot find it either, fu 982). Both ends must be fault-free (a faulted dovetail has its own note). `wanted` is the
+    a MAX-position part pulls its far face in past the other end, where the candidate test finds no corner (`pastPartner: true`;
+    the planner re-plans it by MOVING the part out through this same retry, inv 61's fu 982 (a) clause, which holds for dovetails
+    word for word). Both ends must be fault-free (a faulted dovetail has its own note). `wanted` is the
     depth a re-plan writes, from the REAL partner's thickness: the pins end its partner's thickness, the tails end that less the
     stored PINS lap (`dovetailCornerStyle`'s `storedLap`); a misfit is `|depth − wanted| > 1e-9`, both directions. Its readers are
     NOTES only, never a check kind (`checkDesign` feeds Generate's repair loop and joinery's blame; an overshoot is already

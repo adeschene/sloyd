@@ -267,6 +267,11 @@ src/
 │   │                     note boxJointMisfitNote (names its partner and the finger width to type, fu 987) and the cut-list warning boxJointMisfitWarning (joinNames from cornerText.ts)
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
 │   │                     (touchingNeighbours exported since fu 514: dovetailMisfits drops flush-neighbour candidates through it)
+│   │                     (fu 982: `restoredTwins`, the misfit retries' two twins, world min face then world max face; step 3b `moveOutPlan`:
+│   │                     the optional `JointKind.restored` hook — both kinds implement it, their misfit retry — recognises a corner past a
+│   │                     part thinned on the max side, the part moves out onto the ends; refusals disagree, closure, pairing feature; and
+│   │                     `moveOutContact` on the written plan, three contact states on `partBounds` for every occurrence; CornerCopy's optional
+│   │                     `moveOut`, CornerPlan's `moved` lines; imports `partBounds`, a cycle already present through bodies.ts)
 │   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd (`at`: where the end is judged on `k`, a stored lip backed off; `far`: the other part's outside face; fu 891) / Corner / EndOp, EndFlips
 │   │                     (`dim`, `j`, `thickness`; flipsOf — `thickness` unreachable, no posture's mirrorDim is the thickness), CornerCopy,
 │   │                     JointKind (featureOf, jointedDims — the dims of the kind's STORED joints, step 3's stored three-way refusal, fu 509 —,
@@ -308,6 +313,8 @@ src/
 │   │                     cornerPlainLine (`below`/`above` when J is world Y, else `on one side`); joints on featured parts: CLEAR_WORDS (a
 │   │                     feature's words, jointClear.ts re-exports it; here, a leaf, so the kinds' text modules read it with no cycle)
 │   │                     joinNames (fu 980: moved here unchanged from dovetailText.ts; the dovetail and box-joint misfit warnings' joiner)
+│   │                     MOVE_OUT_COPY (fu 982 (a): `moved`, the success line; `disagree`, `closure`, `feature`, `contact`, the move-out
+│   │                     refusals; both kinds' CornerCopy `moveOut`)
 │   ├── dovetailModel.ts  the stored dovetail's model, a LEAF (types only; so dovetails.ts, boxJoints.ts and dovetailText.ts read it with no
 │   │                     cycle): DOVETAIL_FIELDS (inv 40) / dovetailValues / sameDovetail / copyDovetail, byDovetailEnd (canonical order),
 │   │                     dovetailsOf, hasDovetails, dovetailAt, withDovetails (an empty list REMOVES the key; `lap` in DOVETAIL_FIELDS,

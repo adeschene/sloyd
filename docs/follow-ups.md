@@ -65,6 +65,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Follow-ups branch `followups-2026-12-08b` (MERGED and DEPLOYED 2026-12-08 as `f8e9b82e`, `index-Boaoz817.js`; no schema change):** fu 984 closed (a perf guard where the misfit retry runs); fu 986 built (a stopped-dado bottom run out by the corners, and a kept stop end a corner un-flushed; browser check 6/6 PASS, `docs/browser-verification-stopped-runout.md`, 3 paid runs); fu 980 measured, its short design awaits the user's approval. Nothing owed but that approval.
 - **Follow-ups branch `followups-2026-12-08` (MERGED `54b44527`, DEPLOYED 2026-12-08 as `index-DWaH02V5.js`; no schema change):** fu 910 narrowed (`looseJointsOf`), 443 (the user's ruling: drop and list as replaced), 744, 911 narrowed (tests), 975 closed by measurement. Browser check RUN 2026-12-08, 3/3 PASS (`docs/browser-verification-followups-2026-12-08.md`); nothing owed.
 - **Follow-ups branch `followups-2026-12-07` (MERGED `61030d85`, DEPLOYED 2026-12-07 as `index-C7n6BwJs.js`; no schema change):** browser checks 3/3 PASS (`docs/browser-verification-followups-2026-12-07.md`): fu 724, 723 and 814. Nothing owed.
+- **Re-plan a corner past a thinned part (fu 982 (a), no schema change):** BUILT 2026-12-08 on branch `followups-2026-12-08c`, not merged; browser check 4/4 PASS; fu 988 (whether the misfit notes should mention the move) is the user's to decide.
 
 ## Feature-sized set (moved from CLAUDE.md)
 
@@ -12839,6 +12840,12 @@ or dovetail now runs `featureAllowed`'s trials (residue (a)): performance only, 
 a carried rider or a trimmed third part with a tenon, mortise, miter slot, key kerf or face biscuit slot stays a POST-call refusal of
 the rabbet unit (featureZones does not watch them; the pre-call reads only the entering part); rare, measured nowhere, no new rider
 rule. **Status:** record-only.
+**Status:** (a) and (k) DONE 2026-12-08 on branch `followups-2026-12-08c` (`4b225faa`): (a) planner-made fixtures that reach each branch
+(`keyedLowBoxBottomUnder`: a 2" box, two keys a corner; `biscuitBoxBottomUnder`: a 3" box, a #10 a corner; a miter FRAME cannot reach
+the biscuit branch, its lens lies inside the miter face's span), each ruling the rabbet out by its own word; (k) loose first, pinned
+on `looseAndBiscuitedContact`, MERGED from two real plans because neither planner makes that contact (each skips a contact the other
+joined; a loaded file can hold it). Mutations: dropping or misrouting either branch, or the precedence, fails. (k)'s fix-as-butt and
+face-only filter stay unreachable (defensive). The rest record-only. Not merged.
 
 ## From the dovetail misfit round (fu 514) — 2026-12-08
 
@@ -12879,6 +12886,23 @@ min corner, so thinning the Back (or Side right) pulls its far face in and the s
 finds no corner, so Dovetail refuses with no corner. The misfit note (`pastPartner`) tells the user to bring the parts back together
 first. Also: in a MIRRORED instance the retry grows the twin from the world min corner, so a thinned max-side part there gets no note
 (a false negative, never a wrong note; the unmirrored placement still notes it). **Status:** record-only.
+**Status:** (b) DONE 2026-12-08 on branch `followups-2026-12-08c` (`e9e51021`, `1f043da5`): wider than recorded, a copy TURNED 180 (or
+a quarter turn, for the pair whose thickness axis it reverses) missed its note too, not only a mirrored one (measured: box Back
+thinned, the turned copy 0 of 2; Side right, the mirrored and turned 0 of 2 each; dovetails alike). `cornerPlan.ts` `restoredTwins`
+gives both deciders' retries a second twin keeping the part's world MAX face; the same acceptance test judges it. Pinned on six
+placements per kind (`misfitPlacements.test.ts`). (a) IN PROGRESS: the user chose "move the part out" (spec
+`2026-12-08-sloyd-replan-past-thinned-design.md`). Not merged.
+**Status:** (a) BUILT 2026-12-08 on branch `followups-2026-12-08c`, not merged: Dovetail and Box joint MOVE a part thinned on the
+max side out onto its partners' ends (the user's pick over trimming the ends or refusing), recognised only through the kind's
+misfit retry (`JointKind.restored`), with four refusals before any mutation (disagreeing corners, an unselected corner part, a
+pairing feature, a broken contact of any copy); a success line names the move. Measured: all four of a thinned drawer now plan
+four corners (two before); 25 behaviour tests and 2 perf guards (`replanPastThinned.test.ts`), 11 mutations (M1, the outward-only
+guard, is defensive and survives; M11's partner exclusion was dropped as a no-op). Residue: fu 988, 989. The browser check is
+owed.
+**Status:** (a) review fix 2026-12-08 (same branch): flush neighbouring drawers (side by side, back to back) refused as a closure
+in all 8 measured layouts; a restored move now counts only when the end's part ENGAGES the thinned part (spec Amended A1). 39 planner
+tests, 2 store tests (one undo entry; a refusal pushes none). Not merged.
+**Status:** (a) browser check 4/4 PASS 2026-12-08 (`docs/browser-verification-replan-past-thinned.md`). Not merged.
 
 **983. A residual false misfit note across flush half-blind or lipped neighbours (fu 514 re-review).** Two half-blind drawers set
 flush side by side with different Back thicknesses: a side's lapped tails end lies in its own Back's corner and in the neighbour's;
@@ -12950,3 +12974,17 @@ corner's layout back; mutation: the partner's thickness there turns 12 tests red
 suite 17724 + 3 todo, green; build clean; the past form seen on the dev server (`fu 980 check: box-jointed drawer (2026-12-08)`). Not merged.
 **Status:** DEPLOYED 2026-12-08: merge `7bda82a7`, `index-w7yfIgZB.js` (the user's "merge and deploy"); no schema change, rollback
 to `a7b2cfec` free. Owed: a real print of the warning (with fu 985's).
+
+## From the followups sweep (fu 982, 978) — 2026-12-08
+
+**988. Should the misfit notes mention that Dovetail and Box joint now move a thinned part out (fu 982 (a) spec D6)?** The past
+form of both notes, and both cut-list warnings, still tell the user to move the part to meet the ends by hand first. That stays
+true in every case, including each of the move's refusals, so the build left it unchanged; a wording that says the planner moves
+the part would be false exactly when it refuses. The copy was the user's pick (fu 987). **Status:** open, the user's to decide
+(owed to the user).
+
+**989. The move-out's pairing-feature refusal is conservative (fu 982 (a) D4.3).** A part to be moved that carries any hole row,
+mortise, tenon, miter slot, key kerf or face biscuit slot refuses, even one that pairs with nothing (a pull's bore on a drawer
+front a turned copy puts on the max side). Judging real pairs (the recognisers, each kind's) would let those move; measured nowhere
+in a shipped project. **Status:** record-only.
+
