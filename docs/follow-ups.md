@@ -61,7 +61,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Code review copy (2026-11-22/23):** CLOSED 2026-11-30 by the copy review (fu 874, 875, 879, with 882, 887 and 659; the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS; DEPLOYED 2026-11-30 as `852e5327`, `index-Chgpn75y.js`).
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
-- **Dovetail misfit notes (fu 514, MERGED and DEPLOYED 2026-12-08 `5a02d120`, `index-Bq6-Cl-u.js`; no schema change):** browser check 7/7 PASS (`docs/browser-verification-dovetail-misfit.md`); copy review fu 985 DEPLOYED (`292934bf`, `index-t6dnClq-.js`); OWED: a real print of the warning. Residue fu 979–984 (record-only; 984 CLOSED 2026-12-08, a perf guard, branch `followups-2026-12-08b`; 980 MEASURED 2026-12-08, stale fingers confirmed; design `docs/superpowers/specs/2026-12-08-sloyd-box-joint-misfit-design.md` APPROVED, BUILT and DEPLOYED 2026-12-08 as `a7b2cfec`, `index-Z8ZOHqO5.js`, browser check 6/6 PASS; OWED: copy review and a print).
+- **Dovetail misfit notes (fu 514, MERGED and DEPLOYED 2026-12-08 `5a02d120`, `index-Bq6-Cl-u.js`; no schema change):** browser check 7/7 PASS (`docs/browser-verification-dovetail-misfit.md`); copy review fu 985 DEPLOYED (`292934bf`, `index-t6dnClq-.js`); OWED: a real print of the warning. Residue fu 979–984 (record-only; 984 CLOSED 2026-12-08, a perf guard, branch `followups-2026-12-08b`; 980 MEASURED 2026-12-08, stale fingers confirmed; design `docs/superpowers/specs/2026-12-08-sloyd-box-joint-misfit-design.md` APPROVED, BUILT and DEPLOYED 2026-12-08 as `a7b2cfec`, `index-Z8ZOHqO5.js`, browser check 6/6 PASS; copy review fu 987 DEPLOYED `7bda82a7`; OWED: a print).
 - **Follow-ups branch `followups-2026-12-08b` (MERGED and DEPLOYED 2026-12-08 as `f8e9b82e`, `index-Boaoz817.js`; no schema change):** fu 984 closed (a perf guard where the misfit retry runs); fu 986 built (a stopped-dado bottom run out by the corners, and a kept stop end a corner un-flushed; browser check 6/6 PASS, `docs/browser-verification-stopped-runout.md`, 3 paid runs); fu 980 measured, its short design awaits the user's approval. Nothing owed but that approval.
 - **Follow-ups branch `followups-2026-12-08` (MERGED `54b44527`, DEPLOYED 2026-12-08 as `index-DWaH02V5.js`; no schema change):** fu 910 narrowed (`looseJointsOf`), 443 (the user's ruling: drop and list as replaced), 744, 911 narrowed (tests), 975 closed by measurement. Browser check RUN 2026-12-08, 3/3 PASS (`docs/browser-verification-followups-2026-12-08.md`); nothing owed.
 - **Follow-ups branch `followups-2026-12-07` (MERGED `61030d85`, DEPLOYED 2026-12-07 as `index-C7n6BwJs.js`; no schema change):** browser checks 3/3 PASS (`docs/browser-verification-followups-2026-12-07.md`): fu 724, 723 and 814. Nothing owed.
@@ -12867,7 +12867,7 @@ fu 514's shape (`boxJointMisfits`, notes on the Box joints section and the cut l
 (`CutList.boxJointMisfits?`); the spec's *Amended (build)* B1–B7 are Claude's calls. Browser check 6/6 PASS 2026-12-08
 (`docs/browser-verification-box-joint-misfit.md`, no paid runs); OWED: the copy review and a real print of the warning.
 **Status:** MERGED `a7b2cfec` and DEPLOYED 2026-12-08 (`index-Z8ZOHqO5.js`; no schema change, rollback free) on the user's "merge and deploy".
-OWED: the copy review (both drafts) and a real print of the warning.
+OWED: a real print of the warning (the copy review done as fu 987, DEPLOYED `7bda82a7`).
 
 **981. The check panel stays silent on a thinned half-blind front (fu 514 spec, Claude's call 1).** A half-blind pins part thinned
 below `depth + lap` leaves the tails cutting through the lap; only the Dovetails section and the cut list say so, never
@@ -12948,3 +12948,5 @@ with 1/2" fingers.`; the past form `… and this end runs past it — move Back 
 them again with 1/2" fingers.`); `BoxJointMisfit.width` (the set's `layout.width`; an oracle test re-plans with it and gets the
 corner's layout back; mutation: the partner's thickness there turns 12 tests red). The cut-list warning KEPT as drafted. Full
 suite 17724 + 3 todo, green; build clean; the past form seen on the dev server (`fu 980 check: box-jointed drawer (2026-12-08)`). Not merged.
+**Status:** DEPLOYED 2026-12-08: merge `7bda82a7`, `index-w7yfIgZB.js` (the user's "merge and deploy"); no schema change, rollback
+to `a7b2cfec` free. Owed: a real print of the warning (with fu 985's).

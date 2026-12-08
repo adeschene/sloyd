@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `a7b2cfec` (master, merge of `fu-980-box-joint-misfit`, fu 980's box joint misfit notes), bundle `index-Z8ZOHqO5.js`, CSS `index-BW1AkiON.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `f8e9b82e`, `index-Boaoz817.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** fu 987 (fu 980's copy review) BUILT on branch `copy-review-987`; merge and deploy await the user's yes; else pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Owed: a real print of fu 985's and fu 980's warnings. From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: `docs/follow-ups.md`, "Open, per round (index)".
+- **Production: `7bda82a7` (master, merge of `copy-review-987`, fu 980's copy review), bundle `index-w7yfIgZB.js`, CSS `index-BW1AkiON.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `a7b2cfec`, `index-Z8ZOHqO5.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Owed: a real print of fu 985's and fu 980's warnings. From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: `docs/follow-ups.md`, "Open, per round (index)".
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
