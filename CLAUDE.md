@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `686789ea` (master, merge of `runout-groove`, fu 493's run-out groove read-back), bundle `index-BkQ5DFGn.js`, CSS `index-BW1AkiON.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `292934bf`, `index-t6dnClq-.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Owed: a real print of fu 985's warning. From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: `docs/follow-ups.md`, "Open, per round (index)".
+- **Production: `f8e9b82e` (master, merge of `followups-2026-12-08b`, fu 986's stopped-dado run-out, fu 984), bundle `index-Boaoz817.js`, CSS `index-BW1AkiON.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `686789ea`, `index-BkQ5DFGn.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** fu 980's short design awaits the user's approval (`docs/superpowers/specs/2026-12-08-sloyd-box-joint-misfit-design.md`); else pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Owed: a real print of fu 985's warning. From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: `docs/follow-ups.md`, "Open, per round (index)".
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
