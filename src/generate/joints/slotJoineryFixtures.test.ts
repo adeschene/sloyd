@@ -96,26 +96,26 @@ describe('fu 970 slot fixtures', () => {
     });
   });
 
-  it('splinedBoxBottomUnder: one rabbet with the others butt trims the walls 4 → 3 1/2, moves them up 1/2", splines 4 → 0', () => {
+  it('splinedBoxBottomUnder: one rabbet with the others butt is refused, naming the first wall it would trim; splines 4 → 4', () => {
+    // The measurement (spec "What was measured"): before fu 970 D2 this rabbet trimmed Back, Side left and Side right 4 → 3 1/2,
+    // moved them up 1/2", faulted every slot (`off-face`, `breaks-out`; the Front's pocket `meets` both of its own) and left
+    // 0 of 4 spline joints. D2 leaves a slotted part alone: the trim is refused before anything changes.
     const flat = flatDocument(splinedBoxBottomUnder());
     const sites = findSites(flat);
     const s = sites[0]!;
     const depth = rangesOf(s, flat).rabbetDepth[1];
     expect(depth).toBe(0.375);
     const out = applyJoints(flat, sites, sites.map((x) => (x === s ? { site: x.id, joint: 'rabbet', depth } : butt(x))));
-    expect(out.skipped).toEqual([]);
-    expect(out.moved).toEqual(['Bottom']);
-    expect([...out.trimmed].sort()).toEqual(['Back', 'Bottom', 'Side left', 'Side right']);
-    for (const n of ['Back', 'Side left', 'Side right']) {
+    expect(out.skipped).toEqual([{ site: s.id, reason: 'Back has spline slots, so joinery leaves its size and place alone' }]);
+    expect(out.moved).toEqual([]);
+    expect(out.trimmed).toEqual([]);
+    for (const n of ['Front', 'Back', 'Side left', 'Side right']) {
       const b = board(out.doc, n);
-      expect([b.width, b.position[1]], n).toEqual([3.5, 0.5]);
-      expect(miterSlotsOf(b).map((x) => miterSlotFaults(b, x)), n).toEqual([['off-face', 'breaks-out'], ['off-face', 'breaks-out']]);
+      expect(b.width, n).toBe(4);
+      expect(miterSlotsOf(b).map((x) => miterSlotFaults(b, x)), n).toEqual([[], []]);
     }
-    // At 3/8" the pocket in the Front also meets both of its slots.
-    const front = board(out.doc, 'Front');
-    expect(miterSlotsOf(front).map((x) => miterSlotFaults(front, x))).toEqual([['meets'], ['meets']]);
     expect(splineJoints(flat)).toHaveLength(4);
-    expect(splineJoints(out.doc)).toHaveLength(0);
+    expect(splineJoints(out.doc)).toHaveLength(4);
   });
 
   it('splinedBoxWithDivider: 4 end-into-face sites, Bottom into the sides, Divider into Front and Back', () => {

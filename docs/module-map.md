@@ -649,6 +649,10 @@ src/
 │   │                     decider, oneTargetPerGroup, outsideDefinition, linkSplit, then the keyJoints ASSERTION; KeyPlan.perCorner null when the corners'
 │   │                     counts differ, KM-R8), applyKeys (splines.ts writePlanned: writeBackParts, keepWorld); keys.joints / .plan / .halves / .cache tests,
 │   │                     cutlist.keys.test.ts, store.keys.test.ts, store.miterKeys.test.ts
+│   ├── slotJointText.ts  The slotted part's left-alone sentence (fu 970 D2; NO → units edge: it prints no length): slotJointedLeftAlone(part, b),
+│   │                     `<part> has <what>, so joinery leaves its size and place alone`, `what` the FIRST kind stored (spline slots, a biscuit
+│   │                     miter slot's `biscuit slots`, `key kerfs`, a face slot's `biscuit slots`); throws on a part with none. Read only by
+│   │                     recipes.ts' leftAloneReason, after the box-joint, dovetail and rect-joint sentences
 │   ├── slotJointKeys.ts  THE Plans sheet's slot joint lookup (slot joint callouts spec §3), numbers only (no → units edge): planSlotJoints(doc, container)
 │   │                     → (partId, slotId, family: 'slot' | 'key' | 'mortise') => SlotJoint | undefined (`{ kind: spline | miter-biscuit | face-biscuit | key | loose-tenon, slots }`:
 │   │                     one part's STORED slot ids of one joint, in the first world copy's order: read as a set). Reads the ONE recognisers (splineJoints, biscuitJoints, keyJoints) on

@@ -89,8 +89,8 @@ type BandCache = (part: number) => Bands | null;
  *  (fu 905 r2 D2, the pre-call trial in `alreadyJoined.ts`). */
 type TrialKind = Exclude<JointKind, 'butt' | 'loose-tenon'>;
 /** Whether a kind GROWS (mortise-tenon, dado, stopped dado) or MOVES (rabbet, half-lap) a site's ENTERING part (`site.enter`):
- *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon or
- *  a mortise, since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
+ *  the pre-call rule (fu 905 D2, `leftAlone`) rules out exactly these kinds at a site whose entering part has a rect tenon,
+ *  a mortise, a miter slot, a key kerf or a face biscuit slot (fu 970 D2), since `applyJoints` would skip them after the call. Every non-butt kind does today. A table over every
  *  `TrialKind`, so a new kind does not compile until it is decided here: one that only pockets the receiver would be `false`,
  *  and stay open to the trials. */
 const GROWS_OR_MOVES_E = { 'mortise-tenon': true, dado: true, 'stopped-dado': true, rabbet: true, 'half-lap': true } satisfies Record<TrialKind, boolean>;
@@ -126,7 +126,9 @@ const original = (box: Region, shift: Record<Dimension, number>): Region => {
  *
  * SLOTS, KERFS AND FACE SLOTS (fu 970 D3) are judged as mortises, after them, each by its region (`slotRegions`: the box of
  * its prism or JUDGED lens, or the whole stock where its shape cannot be built), word `spline slots`, `biscuit slots` or
- * `key kerfs`: a POCKET or a trim's slab meeting a receiver's slot rules the kind out before the call.
+ * `key kerfs`: a POCKET or a trim's slab meeting a receiver's slot rules the kind out before the call. An ENTERING part with
+ * any of them never reaches a trial either (fu 970 D2): the pre-call `leftAlone` rules out every kind that would grow or move
+ * it, as for a mortise, so the growing-end check is a backstop there too.
  *
  * CURVES AND PROFILES (joinery features P4–P7): judged on the part as `flatDocument` gave it (`shapes`, never a view of a
  * mid-trial board: `geometryBoard` is memoised per object). A pocket's box or a trim's slab is moved into that frame by
@@ -379,12 +381,13 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
   };
 
   // Pre-call (fu 905 D2): a kind that grows or moves the ENTERING part (`GROWS_OR_MOVES_E`: every non-butt kind today) would
-  // be skipped by `applyJoints` on a part with a rect tenon or a mortise, so its trial would rule nothing out. Each such kind
+  // be skipped by `applyJoints` on a part with a rect tenon or a mortise, or (fu 970 D2) a miter slot, a key kerf or a face
+  // biscuit slot, so its trial would rule nothing out. Each such kind
   // is ruled out here, before any trial, marked `leftAlone` (its line is the part's left-alone sentence, fu 972). Box-jointed
   // and dovetailed parts are not (they keep the post-call skip); a carried rider or a trimmed third part stays a post-call refusal.
   const leftAlone = (s: Site): boolean => {
     const b = flat.boards[s.enter]!;
-    return hasMortises(b) || hasRectTenons(b);
+    return hasMortises(b) || hasRectTenons(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
   };
 
   const ruledOut: RuledOut[] = [];

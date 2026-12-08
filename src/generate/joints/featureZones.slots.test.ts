@@ -75,7 +75,7 @@ describe('pockets kept off miter slots, key kerfs and face biscuit slots (fu 970
     expect(out.ruledOut).toEqual(base.ruledOut);
   });
 
-  it('biscuit carcase, sites 5–8: no pocket meets a face slot, every kind kept; sites 1–4 grow into the sides\' slotted ends', () => {
+  it('biscuit carcase, sites 5–8: no pocket meets a face slot, every kind kept; sites 1–4 are left alone (the sides have face slots)', () => {
     const { flat, sites, out, base } = run(biscuitCarcase());
     const later = sites.slice(4);
     const ALL_KINDS = ['mortise-tenon', 'dado', 'stopped-dado', 'loose-tenon', 'butt'];
@@ -99,10 +99,10 @@ describe('pockets kept off miter slots, key kerfs and face biscuit slots (fu 970
         expect(faulted(boards!), `${s.id} ${k} faults no slot`).toBe(false);
       }
     }
-    // Sites 1–4 (the biscuited joints; D2 and D4 decide them first in later tasks): today every growing kind meets the face slots
-    // in the ENTERING side's end, so the word is `biscuit slots` on that side.
-    expect(out.ruledOut.map((r) => [r.site, r.kind, nameOf(flat, r.part), r.feature])).toEqual(sites.slice(0, 4).flatMap((s) =>
-      (['mortise-tenon', 'dado', 'stopped-dado'] as const).map((k) => [s.id, k, nameOf(flat, s.enter), 'biscuit slots'])));
+    // Sites 1–4 (the biscuited joints): the ENTERING side has face slots, so D2's pre-call rules every growing kind out first,
+    // LEFT ALONE (fu 970 D2), before any trial; the growth backstop (`biscuit slots` on that side) is no longer reached.
+    expect(out.ruledOut.map((r) => [r.site, r.kind, nameOf(flat, r.part), r.feature, r.leftAlone])).toEqual(sites.slice(0, 4).flatMap((s) =>
+      (['mortise-tenon', 'dado', 'stopped-dado'] as const).map((k) => [s.id, k, nameOf(flat, s.enter), undefined, true])));
   });
 
   it('a degenerate kerf (no prism) rules every pocket kind into its wall out', () => {
