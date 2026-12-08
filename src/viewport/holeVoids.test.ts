@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import type * as THREE from 'three';
+import { boardExtents, createBoard, partGeometry } from '../document/document';
+import { HOLE_SEGMENTS, defaultCounterboredScrew, defaultCountersunkScrew, holePieces, type Hole } from '../document/holes';
+import { camPart } from '../document/camBoltFixtures';
+import type { AngleCut, Board, HoleRow } from '../document/types';
+import { holeVoidGeometry } from './holeVoids';
+
+/*
+ * fu 830: the X-ray ghost of a part's holes. Bounds come from outside the code under test: an edge count (a closed surface
+ * uses every edge twice) and the n-gon prism's / frustum's own volume formula.
+ */
+const ROW: HoleRow = {
+  id: 'r', face: 'thickness', from: 'max', diameter: 0.5, depth: 0.5, along: 'length', alongFrom: 'min',
+  station: 4, count: 1, pitch: 0, acrossFrom: 'min', inset: 2,
+};
+const withRows = (rows: HoleRow[], over: Partial<Board> = {}): Board =>
+  ({ ...createBoard({ id: 'p', length: 12, width: 4, thickness: 1.75 }), ...over, holes: rows });
+const T12 = Math.tan((12 * Math.PI) / 180);
+const MITER: AngleCut = { id: 'm', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [3, 3 * T12]] };
+const entering = (): Board => ({
+  ...createBoard({ id: 'e', length: 20, width: 3, thickness: 0.75, posture: 'on-edge', angleCuts: [MITER] }),
+  holes: [{ id: 'h', face: 'length', from: 'max', diameter: 0.375, depth: 1.5, along: 'width', alongFrom: 'min', station: 1.5, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.375 }],
+});
+const headed = (head: 'counterbore' | 'countersink'): Board => {
+  const b = withRows([]);
+  const r = head === 'counterbore' ? defaultCounterboredScrew(b, false) : defaultCountersunkScrew(b, false);
+  return withRows([{ ...r, id: 'r', depth: 1.25 }]);
+};
+const geo = (b: Board): THREE.BufferGeometry => {
+  const g = holeVoidGeometry(b, partGeometry(b).holes);
+  expect(g).not.toBeNull();
+  return g!;
+};
+const tris = (g: THREE.BufferGeometry): number[][] => {
+  const a = g.getAttribute('position').array as ArrayLike<number>;
+  const out: number[][] = [];
+  for (let i = 0; i < a.length; i += 9) out.push(Array.from({ length: 9 }, (_, k) => a[i + k]!));
+  return out;
+};
+/** How many triangles use each undirected edge (positions quantised to 1e-6). */
+function edgeUses(g: THREE.BufferGeometry): number[] {
+  const key = (t: number[], i: number) => [t[3 * i]!, t[3 * i + 1]!, t[3 * i + 2]!].map((x) => Math.round(x * 1e6)).join(',');
+  const uses = new Map<string, number>();
+  for (const t of tris(g)) {
+    for (let i = 0; i < 3; i += 1) {
+      const [p, q] = [key(t, i), key(t, (i + 1) % 3)];
+      const k = p < q ? `${p}|${q}` : `${q}|${p}`;
+      uses.set(k, (uses.get(k) ?? 0) + 1);
+    }
+  }
+  return [...uses.values()];
+}
+const volume = (g: THREE.BufferGeometry): number => tris(g).reduce((s, t) => {
+  const [ax, ay, az, bx, by, bz, cx, cy, cz] = t as [number, number, number, number, number, number, number, number, number];
+  return s + (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+}, 0);
+const N = HOLE_SEGMENTS;
+/** Positions are Float32: relative agreement to 1e-6 (a flipped winding is negative; a missing piece is far off). */
+const near = (v: number, want: number) => expect(Math.abs(v - want) / want).toBeLessThan(1e-6);
+const prism = (r: number, d: number) => (N / 2) * r * r * Math.sin((2 * Math.PI) / N) * d;
+
+describe('holeVoidGeometry (fu 830)', () => {
+  it.each<[string, () => Board]>([
+    ['blind square', () => withRows([ROW])],
+    ['through', () => withRows([{ ...ROW, depth: 'through' }])],
+    ['tilted blind', () => withRows([{ ...ROW, tiltAlong: 0.2 }])],
+    ['counterbore', () => headed('counterbore')],
+    ['countersink', () => headed('countersink')],
+    ['entering', entering],
+  ])('watertight: %s', (_, make) => {
+    const uses = edgeUses(geo(make()));
+    expect(uses.length).toBeGreaterThan(0);
+    expect(uses.every((n) => n === 2)).toBe(true);
+  });
+
+  it('a cam bolt is the one open void: its far loop is used once', () => {
+    const b = camPart({ holes: [camPart().holes[1]!, camPart().holes[0]!] });
+    const holes = partGeometry(b).holes;
+    const bolt = holes.filter((h) => h.mate?.role === 'cam')[0]!;
+    const uses = edgeUses(holeVoidGeometry(b, [bolt])!);
+    expect(uses.filter((n) => n === 1).length).toBe(N);
+    expect(uses.filter((n) => n !== 1).every((n) => n === 2)).toBe(true);
+  });
+
+  it("signed volume is the n-gon prism's: blind square bore", () => {
+    near(volume(geo(withRows([ROW]))), prism(0.25, 0.5));
+  });
+
+  it("signed volume: a counterbore is its head prism plus the rest of its bore", () => {
+    const b = headed('counterbore');
+    const h = partGeometry(b).holes[0]!;
+    const [head, bore] = holePieces(h) as [Hole, Hole];
+    near(volume(geo(b)), prism(head.radius, head.depth) + prism(bore.radius, bore.depth));
+  });
+
+  it('signed volume: a countersink is its n-gon frustum plus the rest of its bore', () => {
+    const b = headed('countersink');
+    const h = partGeometry(b).holes[0]!;
+    const [head, bore] = holePieces(h) as [Hole, Hole];
+    const R = head.radius, r = head.tip!;
+    const frustum = (N / 2) * Math.sin((2 * Math.PI) / N) * (head.depth / 3) * (R * R + R * r + r * r);
+    near(volume(geo(b)), frustum + prism(bore.radius, bore.depth));
+  });
+
+  it('a faulted hole draws no void', () => {
+    const deep: HoleRow = { ...ROW, id: 'd', depth: 2.5 }; // deeper than the 1.75 stock: breaks out, a kept fault
+    expect(holeVoidGeometry(withRows([deep]), partGeometry(withRows([deep])).holes)).toBeNull();
+    const both = withRows([ROW, { ...deep, station: 8 }]);
+    near(volume(geo(both)), prism(0.25, 0.5));
+  });
+
+  it('an entering bore draws a void only when it has no fault of its own', () => {
+    expect(holeVoidGeometry(entering(), partGeometry(entering()).holes)).not.toBeNull();
+    const deep = entering();
+    deep.holes = [{ ...deep.holes[0]!, depth: 25 }]; // past the far end of the 20" part: breaks out, a kept fault
+    expect(holeVoidGeometry(deep, partGeometry(deep).holes)).toBeNull();
+  });
+
+  it("in the board's own frame: every vertex within the centred extents", () => {
+    const b = withRows([ROW], { position: [30, 5, -12], rotation: 90, posture: 'on-edge' } as Partial<Board>);
+    const [ex, ey, ez] = boardExtents(b);
+    const a = geo(b).getAttribute('position').array as ArrayLike<number>;
+    for (let i = 0; i < a.length; i += 3) {
+      expect(Math.abs(a[i]!)).toBeLessThanOrEqual(ex / 2 + 1e-9);
+      expect(Math.abs(a[i + 1]!)).toBeLessThanOrEqual(ey / 2 + 1e-9);
+      expect(Math.abs(a[i + 2]!)).toBeLessThanOrEqual(ez / 2 + 1e-9);
+    }
+     // the turn's map may reflect an axis: the winding is judged after it, so the volume stays positive
+    near(volume(geo(b)), prism(0.25, 0.5));
+  });
+});
