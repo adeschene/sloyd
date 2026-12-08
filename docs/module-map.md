@@ -886,7 +886,9 @@ src/
 │   │                     CONSERVATIVE, never under — the unclipped mesh trusts it), tooShallow, stockChecks (each plane carries its cut), holeInStock (clean;
 │   │                     false for an entering bore); cutEntry (THE recogniser of a bore entering through an end cut's face, aprons inv 50/66: square,
 │   │                     headless, blind, `length` face, a single-hole row, exactly one reached cut, an end miter at its own end, every generator
-│   │                     crossing inside the depth), cutMouthT, slideToCut, cutHoleRims; offFlat's `skip` (the entered cut's run is air);
+│   │                     crossing inside the depth), cutMouthT, slideToCut, cutHoleRims, holeVoid (fu 830: a hole's void as convex pieces of the rims' OWN
+│   │                     rings and caps — an annulus at a counterbore's step, none where a countersink meets its bore or a cam bolt meets its
+│   │                     cam; X-ray's ghost reads it); offFlat's `skip` (the entered cut's run is air);
 │   │                     intoCurve: a hole meeting a curve's waste is a breaks-out carrying `curve` (not `edge`); a round
 │   │                     tenon's square-span view curves are skipped (its own meets-feature judges a hole in its zone)
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,
@@ -1498,7 +1500,10 @@ src/
 │                     (invs 12, 14, 15, 17, 35), pointer.ts, gridDensity, screenScale, extent;
 │                     grainTiling.ts' hole path (inv 50): bodyMesh (holed faces; seam faces subtracted only in holed
 │                     bodies), faceTriangles (rings as holes, clip-split fallback), holeMesh (one hole's wall + bottom;
-│                     clean = unclipped), holesMesh (every hole of a part, ONE geometry); holesPerf.test.ts (the guard);
+│                     clean = unclipped), holesMesh (every hole of a part, ONE geometry); holesPerf.test.ts (the guard, X-ray voids too);
+│                     holeVoids.ts (fu 830): holeVoidGeometry, the X-ray ghost of a part's holes (holeVoid's pieces, wound outward, flat
+│                     normals, typed arrays sized up front), and drawsVoid, the ONE decision of which holes get one (clean, or an entering
+│                     bore with no `holeFaults` fault; `holeInStock` does not judge meets-hole or meets-mortise, so such a hole gets a void) — BoardMesh's rim split reads it too;
 │                     a STEPPED mortise (haunched tenons chunk 2): `steppedWalls` / `notchOf` build the pocket with its step watertight over `mouthRing`, `stepRoles` and `stepPrism` (a run-out step trimmed to the end, `mortiseWatertight.test.ts`);
 │                     a tilted bore: elliptical rings on the face planes, ringDisc (its conservative disc for the clearance
 │                     tests, fu 451), the far ring at `reach` or the bottom disc square to the bit (holeBottom); watertight
@@ -1849,7 +1854,10 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   included, inv 15): `edges` (body edges and glue lines) and `featureLines` (hole rims, mortise mouth/step/exit, miter slot
   mouth/walls/floor; null on a part with none). In X-ray (the `xray` prop, from Viewport) the SELECTED, unfaded part's feature lines draw
   ON TOP (`depthTest={false}`, `XRAY_FEATURE_RENDER_ORDER` above `FADED_RENDER_ORDER`, still section-clipped); its body edges and glue
-  lines stay depth-tested, and outside X-ray `featureLines` takes exactly the edges' material (SM-R16). A selected part's LINE colour
+  lines stay depth-tested, and outside X-ray `featureLines` takes exactly the edges' material (SM-R16). Amended by fu 830: a hole that
+  `drawsVoid` has its rims in a third set, `holeLines`, always depth-tested; in X-ray the selected, unfaded part draws those holes as
+  faint voids (`holeVoidGeometry`; `GreaterDepth`, no depth write, a -1/-4 polygon offset, `BackSide`, `XRAY_VOID_RENDER_ORDER` -2
+  before the faded parts; never picked, no shadow, section-clipped). A faulted hole's rims stay in `featureLines`. A selected part's LINE colour
   (edges, feature lines, cap outline) is `edgeContrast.ts` `selectedEdgeColor(color)`, dark or light by WCAG contrast with the wood;
   `SELECTED` stays the emissive glow only (SM-R15).
 - **`Viewport.tsx`**: the projection swap re-frames only once `controls.object === camera`,

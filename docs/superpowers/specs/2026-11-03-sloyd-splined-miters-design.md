@@ -426,7 +426,8 @@ user's approval.** Each line says what was decided, why, and what it costs if wr
   line colour; its body edges and glue lines stay depth-tested (a live preview with every line on top also showed the hidden back
   edges). BoardMesh splits its one edge geometry into `edges` and `featureLines` (one build; the same segments, inv 16); outside X-ray
   the feature lines take exactly the edges' material. View state only (invs 43, 47); a section still clips them (inv 51). *Cost if
-  wrong:* a selected part's hidden feature lines (a far rim, a buried slot) show through in X-ray, which is the point.
+  wrong:* a selected part's hidden feature lines (a far rim, a buried slot) show through in X-ray, which is the point. *Amended by
+  fu 830 (2026-12-08, the user's pick):* hole rims leave the on-top set (a faulted hole's stay); X-ray shows those holes as faint voids.
 - **SM-R17 (copy review fu 777; the user's approval 2026-11-04, items A–I): the wording.** An end is named `the miter at <Part>'s length
   <end> end` everywhere (the bench line, the refusals, the checks' note); Buying's spline note reads `resaw or plane … stock to …, then cut
   the splines across its grain`; the success note counts `splines`; the frame-against-case refusal names each part's across dimension; the

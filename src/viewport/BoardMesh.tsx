@@ -13,6 +13,7 @@ import { glueLines } from '../document/banding';
 import type { BandType } from '../document/types';
 import type { MaterialCatalog } from '../document/materials';
 import { bandedMesh, bandLooks, bandReadSignature, bandViewSignature } from './bandFaces';
+import { drawsVoid, holeVoidGeometry } from './holeVoids';
 import { halvesSignature } from './halvesSignature';
 import type { ThreeEvent } from '@react-three/fiber';
 import { faceGrainKinds, grainFamily } from './grainFaces';
@@ -98,10 +99,22 @@ const FADED_SATURATION = 0.15;
 const FADED_RENDER_ORDER = -1;
 /**
  * X-ray's "feature lines on top" (SM-R16, the user's ruling 2026-11-04): the SELECTED part's feature lines draw with no depth test,
- * after everything faded (FADED_RENDER_ORDER) and the grid (0), so a slot, rim or mortise buried in a joint shows. Below the shadow
- * receiver (2), guides and axes (3) and the markers, which keep drawing over them.
+ * after everything faded (FADED_RENDER_ORDER) and the grid (0), so a slot or mortise buried in a joint shows. Below the shadow
+ * receiver (2), guides and axes (3) and the markers, which keep drawing over them. Amended by fu 830: a CLEAN hole's rims left the
+ * set (`holeLines`, depth-tested; its void shows it instead), a faulted hole's stay.
  */
 const XRAY_FEATURE_RENDER_ORDER = 1;
+/**
+ * X-ray hole voids (fu 830): the SELECTED part's clean holes as faint ghosts, drawn only where something opaque is NEARER
+ * (`GreaterDepth`, no depth write): its own wood in front of the void. Before the faded parts (-1), so the depth buffer holds only
+ * opaque wood when they draw. Built from the SAME rings as the real bore walls and pulled toward the camera by a polygon offset
+ * (the spline halves' -1/-4, against the part's +1/+1), so where the real wall or bottom IS the nearest surface the ghost lies in
+ * front of it and fails the test: a bore seen straight into gets no tint. `BackSide`: the void's inside, lit.
+ */
+const XRAY_VOID_RENDER_ORDER = -2;
+const XRAY_VOID_COLOR = '#2b2b2b';
+const XRAY_VOID_OPACITY = 0.35;
+const NO_RAYCAST = (): void => {};
 
 interface Props {
   /** View-only exploded translation (plans-sheet spec §4.3); never written back (invariant 1). */
@@ -300,7 +313,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   // edges stay depth-tested. The same segments as before, only split (inv 16); null when the part has no feature lines.
   const lines = useMemo(() => {
     if (geometries.placeholder) {
-      return { edges: new THREE.EdgesGeometry(geometries.items[0].geo), featureLines: null };
+      return { edges: new THREE.EdgesGeometry(geometries.items[0].geo), holeLines: null, featureLines: null };
     }
     const points = partGeometry(board).edges.flatMap(([a, b]) => [
       ...pointToLocalXYZ(board, a),
@@ -308,9 +321,15 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     ]);
     // Each hole's rims (holes spec §3.3, amended): the entry ring and the far ring.
     const toPt = (p: V3) => ({ length: p[0], width: p[1], thickness: p[2] });
-    const rims = partGeometry(board).holes.flatMap((h) => cutHoleRims(board, h).flatMap(([a, b]) => [
-      ...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)),
-    ]));
+    // A CLEAN hole's rims (fu 830, `drawsVoid`: the hole X-ray draws as a void) go to `holeLines`, always depth-tested; a
+    // faulted hole's stay with the other features, on top in X-ray (SM-R16).
+    const checks = stockChecks(board);
+    const holeRims: number[] = [];
+    const rims: number[] = [];
+    for (const h of partGeometry(board).holes) {
+      const out = drawsVoid(board, h, checks) ? holeRims : rims;
+      for (const [a, b] of cutHoleRims(board, h)) out.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
+    }
     // Each mortise's MOUTH outline (apron tenons spec §5.2, inv 16: the mouth, no wall facets), beside the holes' rims; a
     // faulted one's clipped to the stock (`mortiseLines`), so no rim sits in air.
     for (const m of partGeometry(board).mortises) {
@@ -357,10 +376,25 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
       featureLines = new THREE.BufferGeometry();
       featureLines.setAttribute('position', new THREE.Float32BufferAttribute(rims, 3));
     }
-    return { edges, featureLines };
+    let holeLines: THREE.BufferGeometry | null = null;
+    if (holeRims.length > 0) {
+      holeLines = new THREE.BufferGeometry();
+      holeLines.setAttribute('position', new THREE.Float32BufferAttribute(holeRims, 3));
+    }
+    return { edges, holeLines, featureLines };
   }, [extents[0], extents[1], extents[2], boardUVSignature(board), geometries, bandSig, slotSig, bandRead]);
 
-  useEffect(() => () => { lines.edges.dispose(); lines.featureLines?.dispose(); }, [lines]);
+  useEffect(() => () => { lines.edges.dispose(); lines.holeLines?.dispose(); lines.featureLines?.dispose(); }, [lines]);
+
+  // X-ray hole voids (fu 830): only for the selected, unfaded part in X-ray; keyed as the lines are on what the holes read
+  // (inv 15: boardUVSignature carries every hole row and cut).
+  const showVoids = xray && selected && !faded && !geometries.placeholder;
+  const voids = useMemo(
+    () => (showVoids ? holeVoidGeometry(board, partGeometry(board).holes) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- board: what the memo reads of it is its extents and boardUVSignature
+    [showVoids, extents[0], extents[1], extents[2], boardUVSignature(board)],
+  );
+  useEffect(() => () => { voids?.dispose(); }, [voids]);
 
   // The through spline halves (through splines spec §5.2, C4): each convex piece a hull of its vertices, mapped into the group's
   // frame by `pointToLocalXYZ` FIRST (so a turn's or mirror's reflection never flips the winding: the hull is built where it is
@@ -641,6 +675,28 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
 
       {/* The feature lines (SM-R16): in X-ray, the SELECTED part's draw on top (no depth test, after everything faded), so a
           slot buried in a joint shows; still clipped by a section (inv 51). Otherwise exactly the edges' material. */}
+      {/* A clean hole's rims (fu 830): always depth-tested, exactly the edges' material; X-ray shows the hole as a void. */}
+      {lines.holeLines && (
+        <lineSegments geometry={lines.holeLines}>
+          <lineBasicMaterial
+            color={selected ? selectedEdge : faded ? fadedEdgeColor : edgeColor}
+            transparent
+            opacity={faded ? FADED_EDGE_OPACITY : selected ? 1 : 0.8}
+            clippingPlanes={clip}
+          />
+        </lineSegments>
+      )}
+
+      {/* The X-ray hole voids (fu 830, XRAY_VOID_RENDER_ORDER): never picked or snapped, no shadow; clipped by a section (inv 51). */}
+      {voids && (
+        <mesh key="xray-voids" geometry={voids} renderOrder={XRAY_VOID_RENDER_ORDER} raycast={NO_RAYCAST}
+          castShadow={false} receiveShadow={false} userData={NOT_PART_DATA}>
+          <meshStandardMaterial color={XRAY_VOID_COLOR} roughness={1} metalness={0} side={THREE.BackSide}
+            transparent opacity={XRAY_VOID_OPACITY} depthWrite={false} depthFunc={THREE.GreaterDepth}
+            polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-4} clippingPlanes={clip} />
+        </mesh>
+      )}
+
       {lines.featureLines && (xray && selected && !faded ? (
         // Keyed, so leaving X-ray remounts the plain line and no depthTest/renderOrder lingers on a reused object.
         <lineSegments key="feature-top" geometry={lines.featureLines} renderOrder={XRAY_FEATURE_RENDER_ORDER}>

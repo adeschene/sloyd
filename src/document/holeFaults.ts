@@ -5,7 +5,7 @@ import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camPartners } from './camBolt';
-import { HOLE_EPS, holeBottom, holeEnvelope, holeInstances, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
+import { HOLE_EPS, camLoop, holeBottom, holeEnvelope, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -352,6 +352,42 @@ export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
   if (!e) return holeRims(h);
   const loop = (r: V3[]) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]);
   return [...loop(holeRing(h, 0).map((p) => slideToCut(e, h, p))), ...loop(tiltedHole(h) ? holeBottom(h) : holeRing(h, h.depth))];
+}
+
+/** A planar cap of a hole's void: a closed ring, or an ANNULUS between `outer` and the index-aligned `inner` (fu 830). */
+interface VoidCap { outer: readonly V3[]; inner?: readonly V3[] }
+/** One convex piece of a hole's void: its wall between two index-aligned rings, and its caps (fu 830). */
+export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; caps: readonly VoidCap[] }
+
+/**
+ * A hole's VOID as convex pieces (X-ray hole voids, fu 830), from the SAME ring helpers the rims (`cutHoleRims`) and the real
+ * bore walls (`holeMesh`) use, never re-derived: every rim loop is one of its rings. Each piece is CLOSED but where it opens
+ * into another void: a counterbore's step is an ANNULUS (head ring to bore ring, no disc across the bore) and its bore piece
+ * has no mouth cap; a countersink's cone meets its bore with no cap; a cam BOLT's far end opens into the cam (no far cap).
+ * An entering bore's mouth is slid onto the cut face, as its rim is.
+ */
+export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
+  const e = cutEntry(board, h);
+  if (e) {
+    const mouth = holeRing(h, 0).map((p) => slideToCut(e, h, p));
+    const far = tiltedHole(h) ? holeBottom(h) : holeRing(h, h.depth);
+    return [{ walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] }];
+  }
+  if (h.head) {
+    const [head, bore] = holePieces(h) as [Hole, Hole];
+    const mouth = holeRing(head, 0);
+    const step = holeRing(head, head.depth);
+    const bored = bore.depth > HOLE_EPS;
+    if (!bored) return [{ walls: [mouth, step], caps: [{ outer: mouth }, { outer: step }] }];
+    const boreMouth = holeRing(bore, 0);
+    const boreFar = holeRing(bore, bore.depth);
+    const headCaps: VoidCap[] = head.tip !== undefined ? [{ outer: mouth }] : [{ outer: mouth }, { outer: step, inner: boreMouth }];
+    return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [{ outer: boreFar }] }];
+  }
+  const mouth = holeRing(h, 0);
+  if (h.mate?.role === 'cam') return [{ walls: [mouth, camLoop(h)], caps: [{ outer: mouth }] }];
+  const far = !tiltedHole(h) ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
+  return [{ walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] }];
 }
 
 /**
