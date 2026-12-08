@@ -65,7 +65,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Follow-ups branch `followups-2026-12-08b` (MERGED and DEPLOYED 2026-12-08 as `f8e9b82e`, `index-Boaoz817.js`; no schema change):** fu 984 closed (a perf guard where the misfit retry runs); fu 986 built (a stopped-dado bottom run out by the corners, and a kept stop end a corner un-flushed; browser check 6/6 PASS, `docs/browser-verification-stopped-runout.md`, 3 paid runs); fu 980 measured, its short design awaits the user's approval. Nothing owed but that approval.
 - **Follow-ups branch `followups-2026-12-08` (MERGED `54b44527`, DEPLOYED 2026-12-08 as `index-DWaH02V5.js`; no schema change):** fu 910 narrowed (`looseJointsOf`), 443 (the user's ruling: drop and list as replaced), 744, 911 narrowed (tests), 975 closed by measurement. Browser check RUN 2026-12-08, 3/3 PASS (`docs/browser-verification-followups-2026-12-08.md`); nothing owed.
 - **Follow-ups branch `followups-2026-12-07` (MERGED `61030d85`, DEPLOYED 2026-12-07 as `index-C7n6BwJs.js`; no schema change):** browser checks 3/3 PASS (`docs/browser-verification-followups-2026-12-07.md`): fu 724, 723 and 814. Nothing owed.
-- **Re-plan a corner past a thinned part (fu 982 (a), no schema change):** BUILT 2026-12-08 on branch `followups-2026-12-08c`, not merged; browser check 4/4 PASS; fu 988 (whether the misfit notes should mention the move) is the user's to decide.
+- **Re-plan a corner past a thinned part (fu 982 (a), no schema change):** MERGED `24bed17e`, DEPLOYED 2026-12-08 (`index-BAAYeTU2.js`); browser check 4/4 PASS (`docs/browser-verification-replan-past-thinned.md`); fu 988 (whether the misfit notes should mention the move) is the user's to decide.
 
 ## Feature-sized set (moved from CLAUDE.md)
 
@@ -12846,6 +12846,7 @@ the biscuit branch, its lens lies inside the miter face's span), each ruling the
 on `looseAndBiscuitedContact`, MERGED from two real plans because neither planner makes that contact (each skips a contact the other
 joined; a loaded file can hold it). Mutations: dropping or misrouting either branch, or the precedence, fails. (k)'s fix-as-butt and
 face-only filter stay unreachable (defensive). The rest record-only. Not merged.
+**Status:** (a), (k) DEPLOYED 2026-12-08 with fu 982 (merge `24bed17e`, `index-BAAYeTU2.js`); the rest record-only.
 
 ## From the dovetail misfit round (fu 514) — 2026-12-08
 
@@ -12903,6 +12904,7 @@ owed.
 in all 8 measured layouts; a restored move now counts only when the end's part ENGAGES the thinned part (spec Amended A1). 39 planner
 tests, 2 store tests (one undo entry; a refusal pushes none). Not merged.
 **Status:** (a) browser check 4/4 PASS 2026-12-08 (`docs/browser-verification-replan-past-thinned.md`). Not merged.
+**Status:** (a) and (b) DEPLOYED 2026-12-08: merge `24bed17e`, `index-BAAYeTU2.js` (the user's "merge and deploy"); no schema change, rollback to `7bda82a7` free. Residue fu 988 (the user's), 989.
 
 **983. A residual false misfit note across flush half-blind or lipped neighbours (fu 514 re-review).** Two half-blind drawers set
 flush side by side with different Back thicknesses: a side's lapped tails end lies in its own Back's corner and in the neighbour's;
