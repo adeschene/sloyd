@@ -2,15 +2,17 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { NO_NOTES, useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
-import { dovetailFaults, dovetailPlan } from '../document/dovetails';
+import { dovetailFaults, dovetailMisfits, dovetailPlan } from '../document/dovetails';
 import { DOVETAIL_COUNT_MAX, dovetailsOf } from '../document/dovetailModel';
 import { dovetailOverlapNotes } from '../document/jointOverlap';
 import {
   DOVETAIL_BUTTON, DOVETAIL_COUNT_WHOLE, DOVETAIL_FIELD_JOINT, DOVETAIL_FIELD_LAP, DOVETAIL_FIELD_LIP, DOVETAIL_FIELD_LIP_EDGES, DOVETAIL_LIP_EDGES_ALL, DOVETAIL_LIP_EDGES_ENDS, DOVETAIL_LIP_EDGES_TOP, DOVETAIL_JOINT_LIPPED, DOVETAIL_LIP_PARSE, DOVETAIL_FIELD_SLOPE, DOVETAIL_FIELD_TAILS, DOVETAIL_HEADING, DOVETAIL_JOINT_HALF_BLIND, DOVETAIL_JOINT_KEEP, DOVETAIL_JOINT_THROUGH, DOVETAIL_LAP_PARSE, DOVETAIL_REMOVE,
-  DOVETAIL_SLOPE_PREFIX, DOVETAIL_SLOPE_RANGE, DOVETAIL_SWAP, DOVETAIL_TAILS_PLACEHOLDER, dovetailFaultText, dovetailLine,
+  DOVETAIL_SLOPE_PREFIX, DOVETAIL_SLOPE_RANGE, DOVETAIL_SWAP, DOVETAIL_TAILS_PLACEHOLDER, dovetailFaultText, dovetailLine, dovetailMisfitNote,
 } from '../document/dovetailText';
 import { IMPERIAL, formatLength, parseLength } from '../units/length';
 import type { Units } from '../units/length';
+import { displayNames } from '../document/tree';
+import { worldParts } from '../document/document';
 import { DimensionField } from './DimensionField';
 
 /** The default slope (spec §4, Global Constraints): 1:8. */
@@ -232,6 +234,10 @@ export function DovetailsPart({ board }: { board: Board }) {
   const removeDovetail = useStore((s) => s.removeDovetail);
   // Computed here, never in a selector (a fresh array from a selector loops React, inv 55); before the early return (hooks).
   const overlaps = useMemo(() => dovetailOverlapNotes(board, bandTypes), [board, bandTypes]);
+  // A dovetail cut for a partner that has since changed thickness (fu 514): the decider reads the WORLD parts, so the whole document.
+  const doc = useStore((s) => s.doc);
+  const misfits = useMemo(() => dovetailMisfits(worldParts(doc)).filter((m) => m.part === board.id), [doc, board.id]);
+  const names = useMemo(() => displayNames(doc), [doc]);
   const list = dovetailsOf(board);
   if (list.length === 0) return null;
   return (
@@ -244,6 +250,9 @@ export function DovetailsPart({ board }: { board: Board }) {
         <div key={d.id} className="cut" role="group" aria-label={line}>
           <p className="field-note">{line}</p>
           {dovetailFaults(board, d).map((f) => <p key={f} className="field-note" role="status">{dovetailFaultText(f)}</p>)}
+          {misfits.filter((m) => m.dovetail === d.id).map((m) => (
+            <p key={m.partner} className="field-note" role="status">{dovetailMisfitNote(m, names.get(m.partner) ?? m.partner, doc.units)}</p>
+          ))}
           <div className="row">
             <button onClick={() => removeDovetail(board.id, d.id)}>{DOVETAIL_REMOVE}</button>
           </div>

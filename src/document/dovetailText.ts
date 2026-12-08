@@ -1,4 +1,4 @@
-import type { DovetailFault } from './dovetails';
+import type { DovetailFault, DovetailMisfit } from './dovetails';
 import type { Board, CutFrom, Dimension, Dovetail } from './types';
 import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetailTailWidth, jointLineOf } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
@@ -279,3 +279,13 @@ export const benchLap = (lap: string) => `lap ${lap}`;
 /** The two figures' captions (HTML, not measured). Copy review owed with fu 491's. */
 export const BENCH_TAIL_HEADING = "Dovetails — the tail board's face";
 export const BENCH_PIN_HEADING = "Dovetails — the pin board's end grain";
+
+/** A dovetail cut for a partner that has since changed thickness (fu 514; `dovetailMisfits`): the stored depth, the partner's
+ *  name, and what it now wants (its thickness, or for a half-blind or lipped corner the depth it takes, with its lap). Copy
+ *  draft, copy review owed. */
+export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units: Units): string => {
+  const L = (x: number) => formatLength(x, units);
+  return m.lap === null
+    ? `Cut ${L(m.stored)} deep for ${partnerName}, which is now ${L(m.wanted)} thick — select both parts and Dovetail them again.`
+    : `Cut ${L(m.stored)} deep for ${partnerName}, which now takes ${L(m.wanted)} (its lap ${L(m.lap)}) — select both parts and Dovetail them again.`;
+};

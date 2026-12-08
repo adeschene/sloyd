@@ -12,6 +12,7 @@ import { BUILT_IN_BAND } from '../document/bandModel';
 import { withDovetails } from '../document/dovetailModel';
 import { ARCH } from '../document/curveFixtures';
 import type { BandType } from '../document/types';
+import { dovetailedDrawer } from '../document/jointCalloutFixtures';
 
 /** Dovetails Task 5 (spec §4): the Dovetails section in the multi-selection panel, the single-part section, and the other
  *  sections' alerts on a dovetailed part (spec §3.6). */
@@ -320,5 +321,27 @@ describe('the Tails field bound (final review, 2026-10-27)', () => {
     await user.clear(tails); await user.type(tails, '100{Enter}');
     expect(screen.queryByRole('alert')).toBeNull();
     expect((button() as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('the misfit note in the single-part Dovetails section (fu 514)', () => {
+  const NOTE = 'Cut 3/4" deep for Front, which is now 1/2" thick — select both parts and Dovetail them again.';
+  const thin = (doc: SloydDocument, bid: string, t: number): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === bid ? { ...b, thickness: t } : b)) });
+
+  it('a Front thinned to 1/2" shows one note on Side left, naming Front', () => {
+    open(thin(dovetailedDrawer({ joint: 'through' }), 'f', 0.5), 'Side left');
+    const notes = screen.getAllByRole('status').filter((n) => /select both parts and Dovetail them again/.test(n.textContent ?? ''));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.textContent).toBe(NOTE);
+  });
+
+  it('a part whose own dovetails fit shows none (the Back, beside the thinned Front)', () => {
+    open(thin(dovetailedDrawer({ joint: 'through' }), 'f', 0.5), 'Back');
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
+  });
+
+  it('the fitting drawer shows none', () => {
+    open(dovetailedDrawer({ joint: 'through' }), 'Side left');
+    expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
   });
 });
