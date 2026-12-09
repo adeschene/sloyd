@@ -977,7 +977,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     present — inv 46's removal convention); `resolveBoard` gives each user a FRESH `{ ...lean }`, flipped for a mirrored user;
     `groupSignature` carries its value form. A shape-mate's patch never carries `lean`, `tenons` or `dovetails` (mates exist only to
     re-pivot posture; each would lower the target's world value through its own flip and the edits would disagree; `tenons` and
-    `dovetails` joined `lean` 2026-11-02, fu 505 — the other flip-carrying feature keys are fu 672). `setLean` and `levelEnds` write a Shape's
+    `dovetails` joined `lean` 2026-11-02, fu 505). **Since fu 672 (2026-12-09) the rule is a POSITIVE list: a shape-mate's patch carries
+    ONLY `MATE_KEYS` (`posture`, `length`, `width`, `thickness`), what moves its min corner** (the reorient pivot, inv 2, and a leaning
+    mate's kept pivot, inv 57); every feature list and every other shared field reaches a mate through the target's ONE write into
+    the Shape. A probe had found `holes`, `cuts`, `angleCuts`, `curves`, `profiles` and `bands` each throwing a disagreeing edit across a
+    mirror through `updateBoard` (latent: no production caller sent one). A new shared field is never a mate key unless it moves a min corner. `setLean` and `levelEnds` write a Shape's
     lean, length and angle cuts ONCE, through the first selected (or the clicked) user.
     **`tenons` is SHARED** (round tenons spec §3.1, inv 58; an optional list, so excluded from `_sharedPrimitives`' primitive check):
     four linked legs share one tenon list, stored once on the Shape, a FRESH copy per user (`copyTenon`). Never stored empty:
