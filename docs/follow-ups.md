@@ -13030,3 +13030,11 @@ the panel and cut-list tests pin the exact strings (red on the drafts, green now
 **991. A hand-cut notch set reads as an orphaned box joint (fu 979 review).** `fingerSets` recognises finger sets by SHAPE, so notches cut
 by hand to a box-joint pattern on a part never box-jointed get `the part it was cut for has been moved away or deleted` when nothing
 meets that end. The misfit decider shares the recognition. **Status:** record-only.
+**Status:** CLOSED 2026-12-09 by measurement, no code (branch `followups-2026-12-09`, the user's pick to look at it). `fingerSetAt`
+reads a set only from at least FIVE alternating segments of one width (one end segment may differ), every notch through the whole
+thickness at one depth. Probed on a 20 × 4 × 1/2" part: one end notch, one centred notch (a rail's slot), two edge notches (a tenon
+cut by notching), two notches with unequal wood between, and four segments all read NO set; only an equal five-segment pattern
+reads. So a hand cut that reads IS a box joint's pattern, and nothing stored says whether a planner or a person cut it (inv 61:
+the recogniser reads SHAPE, on purpose, so a resized notch still reads). Telling them apart would mean storing provenance, a
+schema change against inv 61's design, for a note that is then true in substance: those notches were cut for a part that is not
+there. Reopen only on a real project where a hand-cut pattern draws the note.
