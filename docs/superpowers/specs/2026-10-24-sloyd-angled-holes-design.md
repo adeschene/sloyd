@@ -339,3 +339,12 @@ Also as built (no ruling; the text above reads loosely): §3.1's "per inch of de
 normal: `bitVector`'s face-axis component is exactly ±1), while a blind row's stored `depth` is measured along the bit (§3.2), so
 the bore's axial reach is `depth / |bit|`. In the section (§6.2), a tilted bore the plane meets never takes fu 348's rings fast
 outline: its outline is the union of the bored pieces.
+
+## Amended (follow-ups 2026-12-09c, fu 453)
+
+- **§5: a matched socket of ANOTHER diameter is re-bored.** `socketPlan` leaves a leg whose socket matches AND has the pressed
+  diameter (1e-9) alone; one of another diameter is re-bored at it in place (`{ ...row, diameter }`: id, flags and every other field
+  kept), judged as a new socket is (`socketTooWide`, `holeFaults`); a re-bore that faults is named in the note and keeps the old
+  socket (Tenon the legs fits that one, round tenons T9c). The Holes section's `Socket diameter` starts at the found legs' sockets'
+  shared diameter (`boredDiameter`), else 1", so a field reset on remount does not quietly re-bore. Cost: with Tenon the legs off,
+  re-boring under tenoned legs leaves each tenon stale (noted), as re-boring a stale socket already did.

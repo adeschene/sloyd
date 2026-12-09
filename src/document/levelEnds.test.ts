@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { isLevelled, levelCutOf, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, levelCutsStep, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
+import { isLevelled, levelCutOf, levelForLean, levelledOnFloor, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, levelCutsStep, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
 import { levelEndHoles, levelEndMortises, rebaseMortises, storableMortise, storableRow } from './holeRebase';
 import { mortiseFrame, stepCentre } from './mortises';
 import { holeInstances } from './holes';
@@ -239,6 +239,55 @@ describe('levelPlan (splayed legs spec §5)', () => {
 
 // Angled holes spec §7 (Task 9): Level the ends keeps every hole row where it was in the wood. The foot grows by eF (the
 // length MIN end), the top by eT (the MAX end); the old wood occupies length ∈ [eF, eF + L] of the new part.
+describe('levelForLean (fu 463): level for the lean it has, units-free', () => {
+  const tilted = (b: Board) => ({ ...b, lean: { ...b.lean!, z: slopeOf(5) } });
+  it('a levelled leg is level; a rake edit is not; a leaning part with no level cut is not; nor an unleaned one', () => {
+    const b = levelled(leg());
+    expect(levelForLean(b)).toBe(true);
+    expect(levelForLean(tilted(b))).toBe(false);
+    expect(levelForLean(leg())).toBe(false);
+    expect(levelForLean({ ...b, lean: undefined })).toBe(false);
+  });
+  it('each end is judged on its own: the foot cut alone, or the top cut alone, tilted is not level', () => {
+    const b = levelled(leg());
+    const t = tilted(b);
+    // One end's cut as levelled for THIS lean, the other's left from the old lean: the stale end alone decides.
+    const footOnly = levelled(t);
+    const mixedTop = { ...footOnly, angleCuts: [cutOn(footOnly, 'foot'), cutOn(b, 'top')] };
+    const mixedFoot = { ...footOnly, angleCuts: [cutOn(b, 'foot'), cutOn(footOnly, 'top')] };
+    expect(levelForLean(footOnly)).toBe(true);
+    expect(levelForLean(mixedTop)).toBe(false);
+    expect(levelForLean(mixedFoot)).toBe(false);
+    // A part with ONE recognised cut is judged on it alone.
+    expect(levelForLean({ ...footOnly, angleCuts: [cutOn(footOnly, 'top')] })).toBe(true);
+    expect(levelForLean({ ...footOnly, angleCuts: [cutOn(b, 'top')] })).toBe(false);
+    expect(levelForLean({ ...footOnly, angleCuts: [cutOn(b, 'foot')] })).toBe(false);
+  });
+  it('a units switch is not a different lean: levelled on either grid, level in both (isLevelled is grid-bound)', () => {
+    // 28.2" at y 2: the imperial-levelled length overshoots the 1 mm grid, so isLevelled reads it unlevelled in metric.
+    const b = levelled(leg({ length: 28.2, position: [0, 2, 0] }), IN);
+    expect(isLevelled(b, MM)).toBe(false);
+    expect(levelForLean(b)).toBe(true);
+    expect(levelForLean(levelled(leg({ length: 28.2, position: [0, 2, 0] }), MM))).toBe(true);
+  });
+});
+
+describe('levelledOnFloor (fu 463): isLevelled without the grid', () => {
+  it('both cuts, level, the foot on the floor; not with either cut alone, a lifted foot, or a rake edit; either units', () => {
+    const b = levelled(leg({ length: 28.2, position: [0, 2, 0] }), IN);
+    expect(isLevelled(b, MM)).toBe(false);
+    expect(levelledOnFloor(b)).toBe(true);
+    expect(levelledOnFloor({ ...b, angleCuts: [cutOn(b, 'foot')] })).toBe(false);
+    expect(levelledOnFloor({ ...b, angleCuts: [cutOn(b, 'top')] })).toBe(false);
+    expect(levelledOnFloor({ ...b, position: [b.position[0], b.position[1] + 0.25, b.position[2]] })).toBe(false);
+    expect(levelledOnFloor({ ...b, lean: { ...b.lean!, z: slopeOf(5) } })).toBe(false);
+    // The foot re-levelled for a new rake and on the floor, the top left from the old one: not levelled.
+    const t = levelled({ ...b, lean: { ...b.lean!, z: slopeOf(5) } }, IN);
+    expect(levelledOnFloor(t)).toBe(true);
+    expect(levelledOnFloor({ ...t, angleCuts: [cutOn(t, 'foot'), cutOn(b, 'top')] })).toBe(false);
+  });
+});
+
 describe('levelEndHoles: the rows after the ends grow (angled holes §7)', () => {
   const base = (over: Partial<HoleRow>): HoleRow => ({
     id: 'h', face: 'width', from: 'min', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min', station: 3, count: 1,

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useStore } from '../store/store';
 import type { LeanWorld } from '../store/store';
 import { leans, resultantDeg, sightlineDeg, worldSlopes, degreesOf } from '../document/lean';
-import { isLevelled, levelCutOf } from '../document/levelEnds';
+import { levelCutOf, levelledOnFloor } from '../document/levelEnds';
 import type { Board } from '../document/document';
 import { AngleField } from './AngleField';
 
@@ -37,7 +37,6 @@ function sharedSign(values: number[]): 1 | -1 | null {
 export function Lean({ boards }: { boards: Board[] }) {
   const setLean = useStore((s) => s.setLean);
   const levelEnds = useStore((s) => s.levelEnds);
-  const units = useStore((s) => s.doc.units);
   const [error, setError] = useState<string | null>(null);
   if (boards.length === 0 || !boards.every((b) => b.posture === 'upright')) return null;
 
@@ -54,8 +53,8 @@ export function Lean({ boards }: { boards: Board[] }) {
   const sets = boards.filter(leans).map((b) => (b.lean?.square === true ? 'square' : 'turned'));
   const setValue = sets.every((x) => x === sets[0]) ? (sets[0] ?? 'turned') : '';
   const single = boards.length === 1 ? boards[0]! : null;
-  // Spec §5 staleness: the part leans, carries a recognised level cut, and is not level for the lean it has.
-  const stale = single !== null && leans(single) && single.angleCuts.some((c) => levelCutOf(c) !== null) && !isLevelled(single, units);
+  // Spec §5 staleness: the part leans, carries a recognised level cut, and is not level for the lean it has, or its foot is off the floor (units-free, fu 463).
+  const stale = single !== null && leans(single) && single.angleCuts.some((c) => levelCutOf(c) !== null) && !levelledOnFloor(single);
   const [wx, wz] = worldSlopes(boards[0]!);
   // The readout is the bench pair for ONE lean: shown when the selected parts share both numbers. Both are sign-free (`hypot`,
   // `atan2` of magnitudes), so they are shared when the world slopes' MAGNITUDES agree: a symmetric pair (±12°) reads one pair

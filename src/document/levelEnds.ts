@@ -10,6 +10,7 @@ import type { Vec3 } from './frames';
 import { hasMortises, mortisesOf, stepInStock, stepLengthRange, stepToward } from './mortises';
 import { edgeName } from './holeText';
 import { hasRectTenons, withRectTenons } from './rectTenons';
+import { levelFaces } from './leanContacts';
 
 /**
  * Level the ends (splayed legs spec §5): a leaning leg's foot cut to stand on the world floor (`y = 0`, the design
@@ -248,6 +249,33 @@ export function sameLevelLine(a: AngleCut, b: AngleCut, alongSize: number): bool
     && (a.across === undefined ? b.across === undefined
       : b.across !== undefined && a.across.from === b.across.from && Math.abs(a.across.rise - b.across.rise) <= EPS)
     && [0, alongSize].every((s) => Math.abs(depthFromMin(a, alongSize, s) - depthFromMin(b, alongSize, s)) <= EPS);
+}
+
+/**
+ * Whether a leaning part's ends are level for the lean it HAS (fu 463): it carries a recognised level cut, and each one's
+ * face is level in the world (`levelFaces`, to LEVEL_EPS = 1e-9: a foot cut's faces down, a top cut's up; on a leaning
+ * part only an end cut can be level, and a top tenon's tip IS the top cut). Units-free, so a units switch (inv 52) never
+ * reads as a different lean, as `isLevelled`'s grid-bound plan did; a lean or Set edit tilts the faces and it is false.
+ * Not "Level the ends would change nothing" (a length off the project's grid): that is `isLevelled`, the store's no-op guard.
+ */
+export function levelForLean(world: Board): boolean {
+  if (!world.lean || !leanMap(world)) return false;
+  const ends = world.angleCuts.map(levelCutOf);
+  if (!ends.some((e) => e !== null)) return false;
+  const faces = levelFaces(world);
+  return (!ends.includes('foot') || faces.some((f) => !f.up)) && (!ends.includes('top') || faces.some((f) => f.up));
+}
+
+/**
+ * `isLevelled` without the grid (fu 463), the Lean section's stale-note test: the part carries BOTH recognised level cuts, each
+ * level for the lean it has (`levelForLean`), and the foot's level face lies on the floor (world y 0 within 1e-9: `levelPlan`
+ * always cuts the foot through y 0). So a lean or Set edit, a missing end cut, or a resize or move that lifts or sinks the foot
+ * (a leaning part's resize keeps its pivot, the top) all read as not levelled; a units switch does not.
+ */
+export function levelledOnFloor(world: Board): boolean {
+  // A level down face on a leaning part is the foot cut's, so the floor test also asks for the foot cut.
+  if (!world.angleCuts.some((c) => levelCutOf(c) === 'top') || !levelForLean(world)) return false;
+  return levelFaces(world).some((f) => !f.up && Math.abs(f.y) <= EPS);
 }
 
 /**

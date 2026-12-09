@@ -17,7 +17,7 @@ import { displayNames, partAt, worldParts } from './tree';
 import { mapWorld, storageKey } from './treeEdit';
 import { isShaped, shapeMap } from './shapes';
 import { nextId } from './ids';
-import { isLevelled, levelPlan, roundUp, sameLevelLine } from './levelEnds';
+import { levelForLean, levelPlan, roundUp, sameLevelLine } from './levelEnds';
 import { shoulderAt, tenonAt, tenonFaults, tenonsOf, tenonStep } from './roundTenons';
 import { legTenonFaulted } from './tenonText';
 import { dot, sub } from './vec';
@@ -99,11 +99,13 @@ function legAxis(leg: Board): WorldAxis | null {
  * different assemblies. World order.
  *
  * OR, a TENONED leg (round tenons spec §6.3, amended T9a): its top tenon in the seat (`tenonInSeat`, the ONE predicate
- * `staleSocketOf` shares) and its top levelled (`isLevelled`, here only: `staleSocketOf`'s callers have already found the
- * leg through this function). Structural: being found grants no support (support is the joint's, `tenonJoints`). `units`
- * is the project's: `isLevelled` rounds as Level the ends does.
+ * `staleSocketOf` shares) and its ends level for the lean it has (`levelForLean`, here only: `staleSocketOf`'s callers have
+ * already found the leg through this function). Units-free (fu 463, amending T9d: `isLevelled` rounds in the project's
+ * units, so an imperial-levelled leg was lost after a switch to metric, against inv 52); a rake, splay or Set edit not yet
+ * re-levelled tilts the ends and the leg is not found, as an untenoned leg is not. Being found grants no support (support
+ * is the joint's, `tenonJoints`).
  */
-export function legsUnder(world: readonly Board[], seat: Board, units: Units): Board[] {
+export function legsUnder(world: readonly Board[], seat: Board): Board[] {
   if (leans(seat)) return [];
   const faces = levelFaces(seat);
   const downs = faces.filter((f) => !f.up);
@@ -111,7 +113,7 @@ export function legsUnder(world: readonly Board[], seat: Board, units: Units): B
   const ups = faces.filter((f) => f.up);
   return world.filter((w) => w.id !== seat.id && leans(w) && (levelFaces(w).some((u) => u.up
     && downs.some((d) => Math.abs(u.y - d.y) <= TOUCH && overlapArea(u.poly, d.poly) > REST_AREA))
-    || (tenonInSeat(w, downs, ups) && isLevelled(w, units))));
+    || (tenonInSeat(w, downs, ups) && levelForLean(w))));
 }
 
 type Face = ReturnType<typeof levelFaces>[number];
@@ -135,8 +137,8 @@ function centreAt(b: Board, t: Pick<RoundTenon, 'end' | 'length'>): V3 {
  * whose axis meets that down face's plane inside its outline. Not the tip alone: a seat lowered under fitted legs leaves
  * the tips above its top, and the leg must still be found, its sockets replaced in place and the leg shortened (shared
  * with `staleSocketOf`, or the re-fit would bore a second socket beside each old one and refuse). Known limit: a seat
- * RAISED clear of the tips (a gap above them) is not found, as an untenoned leg's is not. `isLevelled` is not part of
- * it (it needs the units); `legsUnder` adds it.
+ * RAISED clear of the tips (a gap above them) is not found, as an untenoned leg's is not. `levelForLean` is not part of
+ * it; `legsUnder` adds it (fu 463).
  */
 function tenonInSeat(w: Board, downs: readonly Face[], ups: readonly Face[]): boolean {
   const t = tenonAt(w, 'max');
@@ -301,6 +303,14 @@ export function isSocketOf(seat: Board, row: HoleRow, leg: Board): boolean {
   return boreAlongAxis(seat, row, ax);
 }
 
+/** The diameter of the sockets `seat` already has for `legs` (`isSocketOf`), when every one is the same (1e-9); null
+ *  when none is bored or they differ. The Holes section's Socket diameter starts from it (fu 453): a press re-bores every
+ *  matched socket at the field's diameter, so a field reset to 1" must not quietly re-bore 3/4" sockets. */
+export function boredDiameter(seat: Board, legs: readonly Board[]): number | null {
+  const ds = legs.flatMap((leg) => seat.holes.filter((r) => isSocketOf(seat, r, leg)).map((r) => r.diameter));
+  return ds.length > 0 && ds.every((d) => Math.abs(d - ds[0]!) <= EPS) ? ds[0]! : null;
+}
+
 /** Whether plan point `q` is inside (or on) convex polygon `poly`, either winding. */
 function inConvex(poly: readonly [number, number][], q: readonly [number, number]): boolean {
   let pos = false;
@@ -368,7 +378,7 @@ const trialId = (k: number) => `__socket${k}`;
  * otherwise its socket replaces the leg's stale socket IN PLACE (the id kept) or is appended. Each socket is judged by
  * `holeFaults` on the seat holding every row accepted so far; a faulted one is not added, and named (one sentence each).
  */
-function copyPlan(world: readonly Board[], seat: Board, diameter: number, names: ReadonlyMap<string, string>, units: Units): CopyPlan {
+function copyPlan(world: readonly Board[], seat: Board, diameter: number, names: ReadonlyMap<string, string>): CopyPlan {
   let rows = seat.holes;
   const claimed = new Set<string>();
   const bored: Board[] = [];
@@ -376,12 +386,16 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
   let tooWide: Board | null = null;
   const faulted: string[] = [];
   let k = 0;
-  for (const leg of legsUnder(world, seat, units)) {
+  for (const leg of legsUnder(world, seat)) {
     const mine = seat.holes.find((r) => !claimed.has(r.id) && isSocketOf(seat, r, leg));
-    if (mine) { claimed.add(mine.id); socketed.push({ leg, row: mine }); continue; }
+    // A matched socket of THIS diameter (1e-9) is left alone; one of another is re-bored at it in place (fu 453): every
+    // other field and the id kept, judged as a new socket is (too wide, its faults). A re-bore that faults leaves the old
+    // socket, which the leg still has (Tenon the legs fits that, T9c).
+    if (mine && Math.abs(mine.diameter - diameter) <= EPS) { claimed.add(mine.id); socketed.push({ leg, row: mine }); continue; }
+    if (mine) claimed.add(mine.id);
     if (diameter >= Math.min(leg.width, leg.thickness)) { tooWide ??= leg; continue; }
-    const stale = staleSocketOf(seat, leg, claimed);
-    const row: HoleRow = { ...socketRow(seat, leg, diameter), id: stale ? stale.id : trialId(k++) };
+    const stale = mine ?? staleSocketOf(seat, leg, claimed);
+    const row: HoleRow = mine ? { ...mine, diameter } : { ...socketRow(seat, leg, diameter), id: stale ? stale.id : trialId(k++) };
     // Past the ONE tilt bound the loader would drop the row (final review F1): a faulted socket, named, nothing written.
     if (!withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0)) {
       faulted.push(socketTooSteep(names.get(leg.id) ?? leg.name));
@@ -391,6 +405,7 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
     const faults = holeFaults({ ...seat, holes: trial }, row, { camPairs: false });
     if (faults.length > 0) {
       faulted.push(socketFaulted(names.get(leg.id) ?? leg.name, socketFaultWords(faults[0]!)));
+      if (mine) socketed.push({ leg, row: mine });
       continue;
     }
     if (stale) claimed.add(stale.id);
@@ -582,7 +597,7 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
       let p = fits.get(u.id);
       if (!p) {
         // Not under any copy of this seat: judged against the seat it stands under, with this tenon's diameter.
-        const own = world.find((s) => s.id !== u.id && !leans(s) && legsUnder(world, s, units).some((x) => x.id === u.id));
+        const own = world.find((s) => s.id !== u.id && !leans(s) && legsUnder(world, s).some((x) => x.id === u.id));
         const q = own ? fitTop(own, u, tenonAt({ tenons: repFit.tenons }, 'max')!.diameter, units, name(u)) : null;
         if (typeof q === 'string') return q;
         if (!q) { off.push(u); continue; }
@@ -648,7 +663,7 @@ export function socketPlan(doc: SloydDocument, seatId: string, diameter: number,
   const names = displayNames(doc);
   const key = storageKey(doc, seatId);
   const copies = world.filter((w) => (seat.shape !== undefined ? w.shape === seat.shape : storageKey(doc, w.id) === key));
-  const plans = copies.map((c) => copyPlan(world, c, diameter, names, doc.units));
+  const plans = copies.map((c) => copyPlan(world, c, diameter, names));
   const wide = plans.find((p) => p.tooWide)?.tooWide;
   if (wide) return socketTooWide(names.get(wide.id) ?? wide.name);
   const own = plans[copies.indexOf(seat)]!;

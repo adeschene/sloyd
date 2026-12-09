@@ -436,3 +436,20 @@ new, invariants 2, 38, 39, 40, 41, 44, 45, 48, 50, 56 and 57 extended (`docs/inv
   never refused as running into "a curve cut" the part does not have. Before, a hole tangent to the shoulder was refused in curve
   words while one 0.0025" further in was accepted. Cost: a hole touching the shoulder is now accepted (a tangent bore leaves T-junction
   cracks on the shoulder plane, fu 469, the same class as any tangent hole).
+
+## Amended (follow-ups 2026-12-09c, fu 463 and 467)
+
+- **Ruling T9d is OVERTURNED (fu 463).** `legsUnder`'s tenoned branch no longer asks `isLevelled(leg, units)` but `levelForLean(leg)`
+  (`levelEnds.ts`): every recognised level cut's face is level in the world (`levelFaces`, LEVEL_EPS = 1e-9). Units-free, so a units
+  switch never loses a leg (inv 52); a rake, splay or Set edit not yet re-levelled tilts the ends, and the leg is not found, as
+  before. `legsUnder` drops its `units` parameter. The Lean section's stale note (§5 of the splayed legs spec) reads
+  `levelledOnFloor`: `isLevelled` without the grid (the top cut present, `levelForLean`, the foot's level face at world y 0), so it
+  still shows for a resize or move that lifts the foot. `isLevelled` keeps its meaning ("Level the ends would change nothing",
+  grid-bound) as the store's no-op guard. Cost: a leaning leg resized in Properties (its foot off the floor, the ends still level)
+  is now FOUND by Bore leg sockets (the re-fit re-levels it; fu 993 (a)).
+- **§3.2's `meets-feature` (profile) EXEMPTS a straight profile clear of the disc (fu 467).** `tenonFaults` passes the tenon's
+  diameter to `featuresMeeting`; a profile that is a view curve through `length` (never swept, never an end-edge profile, never a
+  plain curve) whose waste misses the section's centred disc of that diameter (`profileClearOfDisc`, `circleMeetsWaste`: touching
+  still meets) is not a fault: turning the tenon removes it, and the finished wood is the same. Measured before the change: bodies
+  convex, mesh watertight, volume exact, no edge past the shoulder outside the disc. The rect tenon's `clear` passes no disc
+  (unchanged). Bands are not exempted. Cost: none known; the rule stays CONSERVATIVE (the built tenon is inscribed in the disc).

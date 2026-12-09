@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../store/store';
 import { formatLength, isMetric } from '../units/length';
-import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, headReach, holeFaults, isTilted, legsUnder, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
+import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
@@ -327,13 +327,14 @@ export function Holes({ board }: { board: Board }) {
   // over the document, never a selector returning an array (inv 43's lesson).
   const doc = useStore((s) => s.doc);
   const boreLegSockets = useStore((s) => s.boreLegSockets);
-  const [socketDiameter, setSocketDiameter] = useState(1);
   // Round tenons spec §6.1: Tenon the legs, on by default; the same action then fits each leg's top tenon.
   const [tenonLegs, setTenonLegs] = useState(true);
   // The field refuses 0 and below itself (DimensionField's default "> 0" rule); while it shows a refusal the button does
   // not act on the stored value behind it (copy in a row's precedent, fu 218).
   const [diameterRefused, setDiameterRefused] = useState(false);
-  const legs = useMemo(() => (isLeaning ? [] : legsUnder(worldParts(doc), board, units)), [doc, board, isLeaning, units]);
+  const legs = useMemo(() => (isLeaning ? [] : legsUnder(worldParts(doc), board)), [doc, board, isLeaning]);
+  // The field starts at the sockets already bored, when they agree (fu 453: a press re-bores every socket at it), else 1".
+  const [socketDiameter, setSocketDiameter] = useState(() => boredDiameter(board, legs) ?? 1);
   const stale = useMemo(() => {
     if (legs.length === 0) return [];
     const names = displayNames(doc);

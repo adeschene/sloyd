@@ -4559,11 +4559,11 @@ describe('Bore leg sockets tenons the legs through the store (round tenons §6)'
     const tenon = fr.tenons![0]!;
     expect(s().setLean([fr.id], { rake: 10 }, { keepSign: true })).toBeNull();
     // Straight after the lean edit the tip is not level: the leg is not found (spec §6.3's order).
-    expect(legsUnder(w(), seat(), IN).map((b) => b.name)).not.toContain('Front right');
+    expect(legsUnder(w(), seat()).map((b) => b.name)).not.toContain('Front right');
     expect(s().levelEnds(fr.id)).toBeNull();
     // Level the ends kept the tenon as it was (spec §6.3).
     expect(leg('Front right').tenons).toEqual([tenon]);
-    expect(legsUnder(w(), seat(), IN).map((b) => b.name)).toContain('Front right');
+    expect(legsUnder(w(), seat()).map((b) => b.name)).toContain('Front right');
     expect(staleTenonOf(seat(), leg('Front right'))).not.toBeNull();
     const n = s().past.length;
     expect(s().boreLegSockets(seat().id, 1, true)).toBeNull();
@@ -4585,7 +4585,7 @@ describe('Bore leg sockets tenons the legs through the store (round tenons §6)'
     const lengthOf = new Map(legs().map((b) => [b.id, b.length]));
     s().updateBoard(seat().id, { position: [-7, 15.5, -7] });
     for (const b of legs()) expect(tipY(b) - 17, b.name).toBeGreaterThan(1 / 32);
-    expect(legsUnder(w(), seat(), IN)).toHaveLength(4);
+    expect(legsUnder(w(), seat())).toHaveLength(4);
     const n = s().past.length;
     expect(s().boreLegSockets(seat().id, 1, true)).toBeNull();
     expect(s().past.length).toBe(n + 1);
@@ -4607,7 +4607,7 @@ describe('Bore leg sockets tenons the legs through the store (round tenons §6)'
     const chamfer: AngleCut = { id: 'ch', kind: 'chamfer', face: 'length', from: 'max', along: 'width', alongFrom: 'max', points: [[0, 0.125], [0.125, 0]] };
     s().replaceDocument(migrateDocument({ ...createDocument('Chamfer'), boards: [{ ...legs0[0]!, angleCuts: [...legs0[0]!.angleCuts, chamfer] },
       ...legs0.slice(1), stoolSeat()] }));
-    expect(legsUnder(w(), seat(), IN)).toHaveLength(4);
+    expect(legsUnder(w(), seat())).toHaveLength(4);
     const doc = s().doc;
     expect(s().boreLegSockets(seat().id, 1, true)).toBe(LEVEL_TOP_CUT);
     expect(s().doc).toBe(doc);
