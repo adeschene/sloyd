@@ -1,15 +1,16 @@
 import type { Board, Cut, CutFrom, Dimension, Region, Shape, SloydDocument, StoredBoard } from './types';
 import type { Units } from '../units/length';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
-import { axisDimensions, boardExtents, endFacing, positionAxisOf } from './geometry';
+import { axisDimensions, axisFrame, boardExtents, endFacing, positionAxisOf, spanToWorldOffset } from './geometry';
 import { EndCutIntoError, resizeEnd } from './resizeEnd';
 import { leans } from './lean';
-import { boardHoles, holeTouchesBox } from './holes';
+import { boardHoles, holeRegion, holeTouchesBox } from './holes';
 import { TOUCH } from './checkTolerances';
 import { mirrorDim } from './frames';
 import { SHARED_KEYS, sharedOf } from './links';
 import { resolveBoard } from './shapes';
-import { displayNames, instancesOn, parentPath, partAt, worldParts } from './tree';
+import { displayNames, flatDocument, instancesOn, parentPath, partAt, worldParts } from './tree';
+import { biscuitJoints } from './splines';
 import { storageKey, writeBackParts } from './treeEdit';
 import { notClear, slabOn, type ClearKind, type JointZone } from './jointClear';
 import { storableMortise, storableRow } from './holeRebase';
@@ -909,6 +910,9 @@ export function planCorners<P, F extends string>(
   const after = writeCorners(doc, parts);
   // fu 982 (a) D4.4: no contact of any moved occurrence broken by the move, judged on the written document.
   if (moving !== null) {
+    // fu 989: D4.3's joints, judged on the written document (before D4.4, the spec's order): a biscuit joint the move breaks refuses.
+    const lost = lostJoint(doc, after, world, moving.moves);
+    if (lost !== null) return kind.copy.moveOut!.feature(nameOf(lost.P), lost.by, 'biscuit slots', nameOf(lost.X), doc.units);
     const broken = moveOutContact(doc, world, worldParts(after), moving, kind, nameOf);
     if (broken !== null) return broken;
   }
@@ -1002,8 +1006,8 @@ function moveOutPlan<P, F extends string>(
     }
   }
   for (const { P, by } of order) {
-    const word = pairingFeature(P);
-    if (word !== null) return mo.feature(nameOf(P), Math.abs(by[0]!), word, doc.units);
+    const X = holeAgainst(P, world, doc);
+    if (X !== null) return mo.feature(nameOf(P), Math.abs(by[0]!), 'holes', nameOf(X), doc.units);
   }
   const boards = new Map<string, Board>();
   const moves = new Map<string, MoveOut>();
@@ -1016,14 +1020,58 @@ function moveOutPlan<P, F extends string>(
   return { boards, moves };
 }
 
-/** D4.3's words: the first joint feature `b` carries that may pair it with another part (a move would carry it off), or null. */
-function pairingFeature(b: Board): string | null {
-  if (b.holes.length > 0) return 'holes';
-  if ((b.mortises ?? []).length > 0) return 'mortises';
-  if ((b.rectTenons ?? []).length > 0 || (b.tenons ?? []).length > 0) return 'tenons';
-  if ((b.miterSlots ?? []).length > 0) return 'slots';
-  if ((b.miterKeys ?? []).length > 0) return 'key kerfs';
-  if ((b.biscuitSlots ?? []).length > 0) return 'biscuit slots';
+/**
+ * D4.3, holes (fu 989, CONSERVATIVE): the first other world part a hole of `P` reaches (its bore's world box within `TOUCH` of the
+ * part's `partBounds`), or null. A hole there may pair with something on that part no recogniser reads (a cam's bolt into its
+ * face, a screw pilot into an edge), which the move would carry off; a hole reaching no other part (a pull's bore, a slide's screw
+ * holes on an outside face, shelf-pin rows) pairs with nothing and moves with `P`. Only `P`'s own storage is skipped: a corner
+ * partner counts (its end runs into `P`'s slab, so a hole in the joint reaches it and refuses).
+ */
+function holeAgainst(P: Board, world: readonly Board[], doc: SloydDocument): Board | null {
+  if (P.holes.length === 0) return null;
+  const frame = axisFrame(P);
+  const boxes = boardHoles(P).map((h) => {
+    const r = holeRegion(h);
+    return [0, 1, 2].map((k) => {
+      const [lo, hi] = spanToWorldOffset(P, k, r[frame[k]!.dim]);
+      return [P.position[k]! + lo, P.position[k]! + hi] as const;
+    });
+  });
+  const key = storageKey(doc, P.id);
+  for (const X of world) {
+    if (storageKey(doc, X.id) === key) continue;
+    const xb = partBounds(X);
+    if (boxes.some((hb) => hb.every(([lo, hi], k) => lo <= xb.max[k]! + TOUCH && hi >= xb.min[k]! - TOUCH))) return X;
+  }
+  return null;
+}
+
+/**
+ * D4.3, joints (fu 989): the first biscuit joint with an occurrence of a moved part's storage that the written plan (`after`) no
+ * longer recognises, as the moved part and the other part; null when every one holds. Judged on the written document as D4.4 is
+ * (every copy moves). Why biscuits alone: a moved part is a corner part, so the kind's plain-stock rule (`featureOf`) has already
+ * refused any round or rect tenon, mortise, miter slot or key kerf on it, and a bore that pairs (a dowel, a seated tenon's socket)
+ * has its mouth on the partner, which `holeAgainst` refuses first; a face biscuit slot is the one joint feature left. A slot that
+ * pairs with nothing moves with its part.
+ */
+function lostJoint(
+  doc: SloydDocument, after: SloydDocument, world: readonly Board[], moves: ReadonlyMap<string, MoveOut>,
+): { P: Board; X: Board; by: number } | null {
+  const movedKey = new Map([...moves].map(([id, m]) => [storageKey(doc, id), { P: world.find((b) => b.id === id)!, by: m.by }]));
+  if (![...movedKey.values()].some(({ P }) => (P.biscuitSlots ?? []).length > 0)) return null;
+  const pairs = (d: SloydDocument) => {
+    const f = flatDocument(d);
+    return biscuitJoints(f).map((j) => ({ a: f.boards[j.a]!.id, b: f.boards[j.b]!.id, key: JSON.stringify(j.pairs) }));
+  };
+  const now = new Set(pairs(after).map((l) => `${l.a}|${l.b}|${l.key}`));
+  const byId = new Map(world.map((b) => [b.id, b]));
+  for (const l of pairs(doc)) {
+    if (now.has(`${l.a}|${l.b}|${l.key}`)) continue;
+    for (const [mine, other] of [[l.a, l.b], [l.b, l.a]] as const) {
+      const m = movedKey.get(storageKey(doc, mine));
+      if (m) return { P: m.P, X: byId.get(other)!, by: m.by };
+    }
+  }
   return null;
 }
 

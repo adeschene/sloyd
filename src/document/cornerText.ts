@@ -98,9 +98,10 @@ export const MOVE_OUT_COPY = {
   disagree: (part: string) => `The ends at ${part}'s corners were cut for different thicknesses of ${part}: move ${part} to meet them first.`,
   /** D4.2: an unselected part's end runs past it too (or meets it at a corner): moving it would leave that corner wrong. */
   closure: (part: string, other: string) => `${other}'s end runs past ${part} too: select ${other} as well, so ${part} can move out to meet every end.`,
-  /** D4.3: it carries a joint feature that may pair with another part. */
-  feature: (part: string, delta: number, word: string, units: Units) =>
-    `${part} would move ${formatLength(delta, units)} out to meet the ends, but it has ${word}: move it yourself first.`,
+  /** D4.3 (fu 989): a feature of it that pairs with `other` (a recognised joint the move would break), or a hole reaching `other`
+   *  (which may pair with something there no recogniser reads). Worded as D4.4. */
+  feature: (part: string, delta: number, word: string, other: string, units: Units) =>
+    `${part} would move ${formatLength(delta, units)} out to meet the ends, which would pull its ${word} away from ${other}: move it yourself first.`,
   /** D4.4: the move would break a contact (`into`: make an overlap; else lose a touch or an engagement). */
   contact: (part: string, delta: number, other: string, into: boolean, units: Units) =>
     `${part} would move ${formatLength(delta, units)} out to meet the ends, which would ${into ? 'push it into' : 'pull it away from'} ${other}: move it yourself first.`,

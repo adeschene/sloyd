@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { worldParts } from './tree';
+import { flatDocument, worldParts } from './tree';
 import { partBounds } from './worldBounds';
 import { applyBoxJoints, boxJointMisfits, boxJointPlan, fingerSets } from './boxJoints';
 import { applyDovetails, dovetailMisfits, dovetailPlan } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { boxJointedDrawer, dovetailedDrawer } from './jointCalloutFixtures';
 import { NO_CORNER, cornerIgnored } from './cornerText';
+import { applyButtBiscuits, buttBiscuitPlan } from './biscuits';
+import { biscuitJoints } from './splines';
 import type { Board, Instance, Rotation, SloydDocument } from './types';
 
 /*
@@ -125,11 +127,57 @@ describe('refusals before any mutation (fu 982 (a) D4)', () => {
     expect(k.plan(d0(), ['b', 'l'])).toBe('Side right\'s end runs past Back too: select Side right as well, so Back can move out to meet every end.');
   });
 
-  it('D4.3: Back has holes', () => {
-    const row = { id: 'h1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 0.25, along: 'length' as const, alongFrom: 'min' as const, station: 6, count: 1, pitch: 1, acrossFrom: 'min' as const, inset: 2 };
-    const d1 = d0();
-    const d: SloydDocument = { ...d1, boards: d1.boards.map((b) => ('length' in b && b.id === 'b' ? { ...b, holes: [row] } : b)) };
-    expect(k.plan(d, ['b', 'l', 'r'])).toBe('Back would move 1/8" out to meet the ends, but it has holes: move it yourself first.');
+  // D4.3 (fu 989): a feature refuses only when the move would carry it off a partner: a hole reaching another part, or a recognised
+  // joint the written plan no longer recognises. A feature that pairs with nothing moves with its part.
+  const row = (face: 'thickness' | 'width', from: 'min' | 'max', inset: number) => ({ id: 'h1', face, from, diameter: 0.125, depth: 0.25,
+    along: 'length' as const, alongFrom: 'min' as const, station: 6, count: 1, pitch: 1, acrossFrom: 'min' as const, inset });
+  const withBack = (d: SloydDocument, patch: Partial<Board>): SloydDocument =>
+    ({ ...d, boards: d.boards.map((b) => ('length' in b && b.id === 'b' ? { ...b, ...patch } : b)) });
+  /** A drawer bottom under the walls (13 × 17, 1/2" thick), touching every wall's bottom edge. */
+  const withBottom = (d: SloydDocument): SloydDocument => ({ ...d, boards: [...d.boards,
+    createBoard({ id: 'bt', name: 'Bottom', posture: 'flat', rotation: 0, length: 13, width: 17, thickness: 0.5, position: [0, -0.5, 0] })] });
+
+  it('D4.3: a hole on Back\'s outside face reaching nothing (a pull) moves with Back', () => {
+    const d = withBack(d0(), { holes: [row('thickness', 'max', 2)] });
+    const after = k.apply(d, ok(k.plan(d, ['b', 'l', 'r'])) as never);
+    const moved = byId(after, 'b');
+    expect(moved.position[2]).toBe(byId(d, 'b').position[2]! + 0.125);
+    expect(moved.holes).toEqual(byId(d, 'b').holes);
+  });
+
+  it('D4.3: a mortise no longer refuses as D4.3; the kind\'s own plain-stock rule still does (as for any mortised part)', () => {
+    const d = withBack(d0(), {
+      mortises: [{ id: 'm1', face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', station: 5, long: 1, short: 0.25, acrossFrom: 'min', inset: 1.5, depth: 0.25 }],
+    } as Partial<Board>);
+    expect(k.plan(d, ['b', 'l', 'r'])).toBe('Back has mortises — box joints work on plain stock for now.');
+  });
+
+  it('D4.3: a hole in Back\'s bottom edge reaching the Bottom refuses, naming it; with no Bottom it moves', () => {
+    const d = withBack(d0(), { holes: [row('width', 'min', 0.1875)] });
+    expect(k.plan(withBottom(d), ['b', 'l', 'r'])).toBe('Back would move 1/8" out to meet the ends, which would pull its holes away from Bottom: move it yourself first.');
+    expect(typeof k.plan(d, ['b', 'l', 'r'])).not.toBe('string');
+  });
+
+  it('D4.3: Back face-biscuited to the Bottom (a recognised joint the move breaks) refuses, naming it', () => {
+    // dovetailedDrawer's butt drawer (Back 3/4") on a 3/4" Bottom (an edge-to-face butt biscuit needs both parts over 1/2", BB-R25):
+    // Back biscuited to the Bottom, then the corners dovetailed (a dovetailed Back's edge reads as already joined, so this order).
+    // The planner measures Back's slot from its OUTSIDE face (on-edge thickness runs reversed), which a Properties thinning moves;
+    // the same slot re-stored from the inside face (`acrossFrom: 'max'`, the same world place) stays put, so the joint survives the
+    // thinning to 5/8" and only the move would pull the slots apart.
+    const dk = KINDS[1]!;
+    const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: 6, thickness: 0.75, position: [0.5, 0, z] });
+    const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [x, 0, 0] });
+    const bottom = createBoard({ id: 'bt', name: 'Bottom', posture: 'flat', rotation: 0, length: 13, width: 17.5, thickness: 0.75, position: [0, -0.75, 0] });
+    const plain: SloydDocument = { ...dk.make(), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16.75), side('l', 'Side left', 0), side('r', 'Side right', 12.5), bottom] };
+    const biscuited = applyButtBiscuits(plain, ok(buttBiscuitPlan(plain, ['b', 'bt'], { size: null, count: null })));
+    const jointed = dk.apply(biscuited, ok(dk.plan(biscuited, ['f', 'b', 'l', 'r'])) as never);
+    const inside = { ...jointed, boards: jointed.boards.map((b) => ('length' in b && b.id === 'b'
+      ? { ...b, biscuitSlots: b.biscuitSlots!.map((x) => ({ ...x, acrossFrom: 'max' as const, inset: b.thickness - x.inset - x.short })) } : b)) };
+    const joined = (x: SloydDocument) => biscuitJoints(flatDocument(x)).map((j) => [x.boards[j.a]!.id, x.boards[j.b]!.id].sort());
+    expect(joined(inside)).toEqual([['b', 'bt']]);
+    const d = thinned(inside, 'b', 0.625);
+    expect(joined(d)).toEqual([['b', 'bt']]);
+    expect(dk.plan(d, ['b', 'l', 'r'])).toBe('Back would move 1/8" out to meet the ends, which would pull its biscuit slots away from Bottom: move it yourself first.');
   });
 
   /** A part standing on nothing in particular, touching or engaging Back from inside (z < 16.5, Back's inside face). */

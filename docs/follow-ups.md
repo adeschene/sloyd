@@ -12997,6 +12997,12 @@ the part would be false exactly when it refuses. The copy was the user's pick (f
 mortise, tenon, miter slot, key kerf or face biscuit slot refuses, even one that pairs with nothing (a pull's bore on a drawer
 front a turned copy puts on the max side). Judging real pairs (the recognisers, each kind's) would let those move; measured nowhere
 in a shipped project. **Status:** record-only.
+**Status:** DONE 2026-12-09 (branch `followups-2026-12-09`, the user's pick), spec D4.3 amended: a hole refuses only when its bore
+reaches another part (`holeAgainst`, conservative: an unrecognised partner there), and a face biscuit joint only when the written plan
+no longer recognises it (`lostJoint`); the words name the other part. Measured on the way: only holes and face biscuit slots can reach
+the step (the kinds' plain-stock rule refuses the rest on any corner part first), so a shared all-kinds recogniser list was tried and
+dropped (it put `looseTenons` into `cornerPlan`'s import cycle and broke a module mock). Tests in `replanPastThinned.test.ts`, each
+mutation-pinned (no joint check, no reach check, any hole refuses, reach needing overlap: each red).
 
 ## From the followups sweep (fu 983, 988, 979) — 2026-12-09
 
