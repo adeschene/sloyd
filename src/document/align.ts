@@ -1,4 +1,4 @@
-import type { SloydDocument } from './types';
+import type { Guide, SloydDocument } from './types';
 import { worldParts, isCovered, partAt, instanceAt } from './tree';
 import { partsBounds } from './worldBounds';
 import { noRoomText, overlapText } from './alignText';
@@ -27,6 +27,32 @@ const along = (axis: Axis, v: number): V3 => {
 };
 const at = (it: AlignItem, axis: Axis, edge: Edge) =>
   edge === 'min' ? it.min[axis]! : edge === 'max' ? it.max[axis]! : (it.min[axis]! + it.max[axis]!) / 2;
+
+/** Align's target (fu 534): the item selected first (today's), the floor (Y only), a typed coordinate, or a guide by id. */
+export type AlignTarget = { kind: 'first' } | { kind: 'floor' } | { kind: 'value'; at: number } | { kind: 'guide'; id: string };
+
+/** A guide's coordinate on `axis`, or null: a point has all three, an AXIS line its two fixed ones, an oblique line none. */
+export function guideCoordinate(g: Guide, axis: Axis): number | null {
+  if (g.to !== undefined) return null;
+  if (g.axis !== undefined && g.axis === (['x', 'y', 'z'] as const)[axis]) return null;
+  return g.at[axis]!;
+}
+
+/** The target's coordinate on `axis` (null: the target has none there, or the guide is not among `guides`); `first` is not one. */
+export function targetCoordinate(to: Exclude<AlignTarget, { kind: 'first' }>, axis: Axis, guides: readonly Guide[]): number | null {
+  if (to.kind === 'floor') return axis === 1 ? 0 : null;
+  if (to.kind === 'value') return to.at;
+  const g = guides.find((x) => x.id === to.id);
+  return g ? guideCoordinate(g, axis) : null;
+}
+
+/**
+ * Align to a fixed COORDINATE (fu 534: the floor, a guide or a typed value): EVERY item moves so its `edge` on `axis` lands on
+ * `target`. Exact (inv 25); a move within `ALIGN_EPS` is no move.
+ */
+export function alignToDeltas(items: readonly AlignItem[], axis: Axis, edge: Edge, target: number): V3[] {
+  return items.map((it) => along(axis, target - at(it, axis, edge)));
+}
 
 /** Align to the ANCHOR, `items[0]` (the item selected first), which never moves (spec §3). */
 export function alignDeltas(items: readonly AlignItem[], axis: Axis, edge: Edge): V3[] {

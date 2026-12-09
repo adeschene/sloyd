@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { alignDeltas, distributeDeltas, itemExtents, pitchDeltas, type AlignItem } from './align';
+import { alignDeltas, alignToDeltas, distributeDeltas, guideCoordinate, itemExtents, pitchDeltas, targetCoordinate, type AlignItem } from './align';
+import type { Guide } from './types';
 import { createBoard, createDocument, partBounds } from './document';
 import type { Definition, Instance, SloydDocument } from './types';
 
@@ -55,6 +56,37 @@ describe('distributeDeltas (align spec §4)', () => {
     expect(distributeDeltas([bottom, big, top], 1)).toEqual({ refused: "These parts don't fit between Bottom and Top along Y." });
     const exact = item('e', [0, 5, 0], [1, 5 + 29.25, 1]);
     expect(distributeDeltas([bottom, exact, top], 1)).toEqual([Z, [0, -4.25, 0], Z]);
+  });
+});
+
+describe('alignToDeltas / targetCoordinate (fu 534: align to the floor, a guide or a value)', () => {
+  it('EVERY item moves, the first too: bottoms to Y 0; tops to Y 10; centres to 4.5', () => {
+    const a = item('a', [0, 2, 0], [1, 3, 1]), b = item('b', [0, -1, 0], [1, 5, 1]);
+    expect(alignToDeltas([a, b], 1, 'min', 0)).toEqual([[0, -2, 0], [0, 1, 0]]);
+    expect(alignToDeltas([a, b], 1, 'max', 10)).toEqual([[0, 7, 0], [0, 5, 0]]);
+    // a's centre 2.5 → 4.5: +2; b's 2 → 4.5: +2.5.
+    expect(alignToDeltas([a, b], 1, 'centre', 4.5)).toEqual([[0, 2, 0], [0, 2.5, 0]]);
+  });
+
+  it('already there: every delta 0', () => {
+    expect(alignToDeltas([item('a', [0, 0, 0], [1, 1, 1]), item('b', [3, 0, 0], [4, 2, 1])], 1, 'min', 0)).toEqual([Z, Z]);
+  });
+
+  it('a point has all three coordinates; an axis line its two fixed ones; an oblique line none', () => {
+    const point: Guide = { id: 'p', at: [12, 0, 3] };
+    const line: Guide = { id: 'l', at: [0, 4, 7], axis: 'x' };
+    const ray: Guide = { id: 'r', at: [0, 0, 0], to: [1, 2, 3] };
+    expect([0, 1, 2].map((a) => guideCoordinate(point, a as 0 | 1 | 2))).toEqual([12, 0, 3]);
+    expect([0, 1, 2].map((a) => guideCoordinate(line, a as 0 | 1 | 2))).toEqual([null, 4, 7]);
+    expect([0, 1, 2].map((a) => guideCoordinate(ray, a as 0 | 1 | 2))).toEqual([null, null, null]);
+  });
+
+  it('the floor is Y 0 and nothing on X or Z; a value is itself on every axis; a guide not among the given ones is none', () => {
+    expect([0, 1, 2].map((a) => targetCoordinate({ kind: 'floor' }, a as 0 | 1 | 2, []))).toEqual([null, 0, null]);
+    expect([0, 1, 2].map((a) => targetCoordinate({ kind: 'value', at: -2.5 }, a as 0 | 1 | 2, []))).toEqual([-2.5, -2.5, -2.5]);
+    const g: Guide = { id: 'p', at: [12, 0, 3] };
+    expect(targetCoordinate({ kind: 'guide', id: 'p' }, 2, [g])).toBe(3);
+    expect(targetCoordinate({ kind: 'guide', id: 'p' }, 2, [])).toBeNull();
   });
 });
 

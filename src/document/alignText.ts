@@ -1,4 +1,6 @@
 import type { Axis, Edge } from './align';
+import type { Guide } from './types';
+import { formatLength, type Units } from '../units/length';
 
 /** Align and space evenly's copy (align spec §6): every string the Align section shows. No lengths, so no `units`. */
 export const AXIS_WORDS: Record<Axis, { min: string; centre: string; max: string; letter: 'X' | 'Y' | 'Z' }> = {
@@ -17,6 +19,22 @@ export const SPACE_EVENLY = 'Space evenly';
 export const alongWord = (axis: Axis) => `Along ${AXIS_WORDS[axis].letter}`;
 /** `to Left side (selected first)`. */
 export const anchorNote = (name: string) => `to ${name} (selected first)`;
+/** Align's target (fu 534): the select's accessible name, its fixed choices and a guide's option text. */
+export const ALIGN_TO = 'Align to';
+export const TO_FIRST = 'Selected first';
+export const TO_FLOOR = 'Floor';
+export const TO_VALUE = 'A value';
+/** The typed value's field label, and the note under the head when every selected item moves. */
+export const VALUE_LABEL = 'Coordinate';
+export const MOVES_ALL = 'every selected part moves';
+/** `Point at 12", 0, 3"`, or `Line along X at Y 3", Z 0` (the guides list's own coordinates, X, Y, Z order). */
+export function guideTargetText(g: Guide, units: Units): string {
+  if (g.axis === undefined) return `Point at ${g.at.map((n) => formatLength(n, units)).join(', ')}`;
+  const fixed = (['x', 'y', 'z'] as const).map((a, i) => ({ a, i })).filter(({ a }) => a !== g.axis)
+    .map(({ a, i }) => `${a.toUpperCase()} ${formatLength(g.at[i]!, units)}`);
+  return `Line along ${g.axis.toUpperCase()} at ${fixed.join(', ')}`;
+}
+
 /** Equal centres (fu 535): the row's label, its buttons' accessible names, and its refusal. */
 export const EQUAL_CENTRES = 'Equal centres';
 export const pitchLabel = (axis: Axis) => `Space centres evenly along ${AXIS_WORDS[axis].letter}`;
