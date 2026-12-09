@@ -989,6 +989,14 @@ export const plansWeightLine = (flat: FlatDocument): string => projectWeightLine
 export const buyingWeightNote = (pounds: number | null, units: Units): string =>
   pounds === null ? 'In the finished piece: weight not known (no density).' : `In the finished piece: ${approxWeight(pounds, units)}.`;
 
+/**
+ * A Buying entry's stock weight (fu 995): what its lines BUY weighs, offcuts and allowances included (`stockWeight`). A part Buying
+ * could not place is not in it, and the note says so (never a silent undercount, inv 63). Shown only when the material has a
+ * density and something is bought (the finished-piece note already says `not known`).
+ */
+export const boughtWeightNote = (pounds: number, unplaced: number, units: Units): string =>
+  `As bought: ${approxWeight(pounds, units)}${unplaced === 0 ? '' : `, not counting ${unplaced === 1 ? '1 part' : `${unplaced} parts`} not placed`}.`;
+
 /** Properties' Weight value (weight spec §5.2): `about 6.2 lb`, `about 6.2 lb, not counting Ash`, or `not known`. */
 export function weightSentence(s: WeightSummary, catalog: MaterialCatalog, units: Units): string {
   if (nothingWeighed(s)) return 'not known';

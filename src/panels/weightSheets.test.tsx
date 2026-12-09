@@ -17,10 +17,10 @@ const table = (o: { metric?: boolean; ash?: boolean } = {}): SloydDocument => ({
     ...(o.ash ? [createBoard({ id: 'l', name: 'Leg', material: ash.id, length: 12, width: 2, thickness: 2, position: [0, -12, 0] })] : []),
   ],
 });
-const buyingNote = (label: string) => {
-  const entry = within(screen.getByRole('region', { name: 'Buying' })).getByRole('heading', { name: label }).parentElement!;
-  return entry.querySelector('.cutlist-buying-weight')?.textContent ?? null;
-};
+const entryOf = (label: string) => within(screen.getByRole('region', { name: 'Buying' })).getByRole('heading', { name: label }).parentElement!;
+const buyingNote = (label: string) => entryOf(label).querySelector('.cutlist-buying-weight')?.textContent ?? null;
+/** fu 995: the entry's stock weight, or null when none is shown. */
+const boughtNote = (label: string) => entryOf(label).querySelector('.cutlist-buying-bought')?.textContent ?? null;
 
 describe('weight on the Plans sheet and in Buying (fu 524)', () => {
   it('imperial: Plans prints the cut list\'s own line; the entry says what its wood weighs in the piece', () => {
@@ -56,5 +56,41 @@ describe('weight on the Plans sheet and in Buying (fu 524)', () => {
     act(() => useStore.getState().replaceDocument(createDocument('Empty')));
     const { container } = render(<PlansSheet onClose={() => {}} />);
     expect(container.querySelector('.plans-weight')).toBeNull();
+  });
+
+  // fu 995. The oak top buys 24 × 12 × 1 × 1.3 = 374.4 in³ at 44 lb/ft³ = 9.53 lb.
+  it('As bought: what the lines buy, beside the finished piece', () => {
+    act(() => useStore.getState().replaceDocument(table()));
+    render(<CutList onClose={() => {}} />);
+    expect(boughtNote('Oak')).toBe('As bought: about 9.5 lb.');
+  });
+
+  it('metric: As bought in kg', () => {
+    act(() => useStore.getState().replaceDocument(table({ metric: true })));
+    render(<CutList onClose={() => {}} />);
+    expect(boughtNote('Oak')).toBe('As bought: about 4.3 kg.');
+  });
+
+  it('no density: no As bought note (the finished-piece note says not known)', () => {
+    act(() => useStore.getState().replaceDocument(table({ ash: true })));
+    render(<CutList onClose={() => {}} />);
+    expect(boughtNote('Ash')).toBeNull();
+    expect(buyingNote('Ash')).toBe('In the finished piece: weight not known (no density).');
+  });
+
+  it('a part Buying could not place: the note says it is not counted', () => {
+    // One 4 × 8 sheet of 3/4" plywood for the small panel (3456 in³ at 36 lb/ft³ = 72 lb); the 100" panel fits no sheet.
+    act(() => useStore.getState().replaceDocument({ ...createDocument('Ply'), boards: [
+      createBoard({ id: 'a', name: 'Small', material: 'plywood', length: 20, width: 10, thickness: 0.75 }),
+      createBoard({ id: 'b', name: 'Huge', material: 'plywood', length: 100, width: 50, thickness: 0.75, position: [0, 1, 0] })] }));
+    render(<CutList onClose={() => {}} />);
+    expect(boughtNote('Plywood')).toBe('As bought: about 72 lb, not counting 1 part not placed.');
+  });
+
+  it('nothing bought (the only panel fits no sheet): no As bought note', () => {
+    act(() => useStore.getState().replaceDocument({ ...createDocument('Ply'), boards: [
+      createBoard({ id: 'b', name: 'Huge', material: 'plywood', length: 100, width: 50, thickness: 0.75 })] }));
+    render(<CutList onClose={() => {}} />);
+    expect(boughtNote('Plywood')).toBeNull();
   });
 });

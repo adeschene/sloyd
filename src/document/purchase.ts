@@ -244,7 +244,7 @@ export function glueStripPart(id: string): string | null {
  *  once per row, never glued up. */
 const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id) || isLooseTenonPiece(id);
 
-function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], kerf: number, units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set()): PurchaseEntry {
+function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], kerf: number, units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set()): { entry: PurchaseEntry; bought: number } {
   const notes: string[] = [];
   // A spline, key or loose tenon piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`,
   // `keyPieceName`, `looseTenonPieceName`; a loose tenon has its own, `looseTenonPlaneNote`, fu 906 F), so it is
@@ -380,8 +380,10 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       nesting: { sheets: chosen.filter((c) => c.size === s).map((c) => ({ parts: c.parts })), unplaceable: [], label: '', sheet: sizeDims(s, units, false) },
     };
   });
+  // The stock its line buys (fu 995): every board counted, at its stored (ACTUAL) size; glue-up strips are inside these boards.
+  const bought = used.reduce((n, s) => n + count.get(s.id)! * s.thickness * s.width * s.length, 0);
   // Nothing bought is not "priced at $0" (final review): null, and with no buy line it is not counted as unpriced.
-  return { material, label, mode: 'piece', lines, notes, layouts, cost: used.length > 0 ? cost : null, unplaceable };
+  return { entry: { material, label, mode: 'piece', lines, notes, layouts, cost: used.length > 0 ? cost : null, unplaceable }, bought };
 }
 
 /** Tape to buy (edge banding spec §4.4): per tape type, the runs' total rounded UP to whole feet (what is bought is rounded,
@@ -444,7 +446,13 @@ function hardwareToBuy(hardware: readonly HardwareTotal[]): { hardware: Purchase
   return { hardware: { lines, cost: priced ? cost : null }, unpriced };
 }
 
-export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettings, hardwareList: readonly HardwareTotal[] = []): Purchase {
+/**
+ * What to buy. `bought` (fu 995), when given, is filled with the stock bought: cubic inches per material, exactly what its lines
+ * buy (board feet: each line's `net × wasteFactor`; sheets: each line's sheets × the sheet's area × that line's thickness; by the
+ * piece: each board bought at its actual size). A volume, never a weight: `weight.ts` weighs it (inv 63). Kept beside the purchase,
+ * never in it, so every purchase is byte for byte as before.
+ */
+export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettings, hardwareList: readonly HardwareTotal[] = [], bought = new Map<string, number>()): Purchase {
   const catalog = catalogOf(doc);
   const stock = cutStock(doc);
   // Edging strips follow the parts in `cutStock`; they are never glued up (glue-ups spec §3).
@@ -482,13 +490,16 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     if (buying.mode === 'piece' && !isSheetGood(m)) {
       const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m), ...keyPieces.filter((b) => b.material === m),
         ...loosePieces.filter((b) => b.material === m)];
-      return byThePiece(m, label, parts, buying.stock, doc.stock.kerf, doc.units, nominal, edging, rounded);
+      const { entry, bought: v } = byThePiece(m, label, parts, buying.stock, doc.stock.kerf, doc.units, nominal, edging, rounded);
+      bought.set(m, v);
+      return entry;
     }
     if (buying.mode === 'board-foot' && !isSheetGood(m)) {
       const price = buying.pricePerBoardFoot;
       let sum = 0;
       const line = (what: string, net: number) => {
         const buy = net * buying.wasteFactor;
+        bought.set(m, (bought.get(m) ?? 0) + buy);
         const cost = price === null ? null : (buy / INCHES_PER_BOARD_FOOT) * price;
         sum += cost ?? 0;
         return `${what}: buy ${formatBoardFeet(buy)} (${formatBoardFeet(net)} net × ${buying.wasteFactor}) · ${priceText(cost)}`;
@@ -511,14 +522,16 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     const price = buying.mode === 'sheet' ? buying.pricePerSheet : null;
     let sum = 0;
     let unplaceable = 0;
-    const line = (what: string, nesting: Nesting | undefined) => {
+    const sheetOf = catalog.get(m)?.sheet;
+    const line = (what: string, nesting: Nesting | undefined, thickness: number) => {
       const n = nesting?.sheets.length ?? 0;
+      if (sheetOf) bought.set(m, (bought.get(m) ?? 0) + n * sheetOf.length * sheetOf.width * thickness);
       unplaceable += nesting?.unplaceable.length ?? 0;
       const cost = price === null ? null : n * price;
       sum += cost ?? 0;
       return `${what}: buy ${n} sheet${n === 1 ? '' : 's'} · ${priceText(cost)}`;
     };
-    const lines = groups.map((g) => line(g.label, g.nesting));
+    const lines = groups.map((g) => line(g.label, g.nesting, g.thickness));
     // Splines, then keys, then loose tenons: their own nesting per thickness on the material's sheet, drawn in Buying (a
     // cut-list group draws its own).
     const notes: string[] = [];
@@ -533,7 +546,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     ] : [];
     for (const { ps, kind, what } of thin) {
       const nesting = buildNesting(ps, sheet!, doc.stock.kerf, doc.units);
-      lines.push(line(what, nesting));
+      lines.push(line(what, nesting, ps[0]!.thickness));
       // Said once per Splines, Keys or Loose tenons row: its pieces share one name (`splinePieceName`, `keyPieceName`,
       // `looseTenonPieceName`).
       for (const p of nesting.unplaceable) {
