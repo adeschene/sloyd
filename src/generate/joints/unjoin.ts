@@ -460,10 +460,11 @@ export function sameCutSet(a: Board['cuts'], b: Board['cuts']): boolean {
  * A stored joint-feature list (fu 970 D5): absent equals absent (an empty list is never stored, so absent vs empty is a
  * difference worth refusing), the same length and order, per entry the same key set with ids ignored (they are minted),
  * strings and booleans exact, numbers within GATE_TOLERANCE (`resizeAt` re-anchors mortises and face slots arithmetically).
+ * A key holding `undefined` is no key (fu 978 (l)): stored entries never hold one, but a spread patch may.
  */
 function sameStoredFeatures(a: readonly object[] | undefined, b: readonly object[] | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
-  const keys = (e: object) => Object.keys(e).filter((k) => k !== 'id');
+  const keys = (e: object) => Object.keys(e).filter((k) => k !== 'id' && (e as Record<string, unknown>)[k] !== undefined);
   return a.length === b.length && a.every((e, i) => {
     const f = b[i]!;
     const ka = keys(e);

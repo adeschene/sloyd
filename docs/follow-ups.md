@@ -12848,6 +12848,15 @@ on `looseAndBiscuitedContact`, MERGED from two real plans because neither planne
 joined; a loaded file can hold it). Mutations: dropping or misrouting either branch, or the precedence, fails. (k)'s fix-as-butt and
 face-only filter stay unreachable (defensive). The rest record-only. Not merged.
 **Status:** (a), (k) DEPLOYED 2026-12-08 with fu 982 (merge `24bed17e`, `index-BAAYeTU2.js`); the rest record-only.
+**Status:** (d), (g), (l), (m) DONE 2026-12-09 (branch `followups-2026-12-09`, the user's pick). (m) MEASURED first: one box-jointed
+or dovetailed drawer anywhere made `featureAllowed` trial every site of a plain 16-site bookcase, ~40 ms (box) / ~33 ms (dovetail)
+against 0.03 ms without it, and every trial met nothing (the trials watch holes, mortises, slots, curves, profiles and bands, never a
+corner joint, which counts only for the pre-call); now a project whose only features are corner joints runs the pre-call and no
+trial, ~0.4 ms, the same result (`featureZonesPerf.test.ts`: equality and a MINIMUM-of-9 guard under 4 ms, red with the skip removed).
+(l) `sameStoredFeatures` reads a key holding `undefined` as absent (test red before the fix). (g) `rectTenonsRefine.test.ts` resets
+the `changedKept` spy after each test (`mockReset` restores the real implementation, checked). (d) the rabbet test takes a `clear`
+column instead of branching on the fixture's name (flipping it fails), and the Review Focus 1 test restores the global store.
+(b), (c), (e), (f), (h), (i), (j), (n) stay record-only (test-shape preferences and a defensive duplicate; no behaviour at stake).
 
 ## From the dovetail misfit round (fu 514) — 2026-12-08
 

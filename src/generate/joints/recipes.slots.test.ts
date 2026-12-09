@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { createBoard, flatDocument } from '../../document/document';
 import type { Board, FlatDocument, Mortise, SloydDocument } from '../../document/types';
 import { isBiscuitSlot } from '../../document/biscuitModel';
@@ -124,10 +124,11 @@ describe('joinery leaves a slotted part alone (fu 970 D2)', () => {
   });
 
   describe('trimmed by a rabbet unit (the post-call refusal)', () => {
+    // `clear`: whether Task 2's pocket rule leaves the rabbet allowed (fu 978 (d): a column, not a branch on the fixture's name).
     it.each([
-      ['keyedBoxBottomUnder', keyedBoxBottomUnder, 'key kerfs'],
-      ['splinedBoxBottomUnder', splinedBoxBottomUnder, 'spline slots'],
-    ] as const)('%s: one rabbet (Bottom into Front), the others butt, refused naming the first trimmed wall', (fixture, make, what) => {
+      ['keyedBoxBottomUnder', keyedBoxBottomUnder, 'key kerfs', true],
+      ['splinedBoxBottomUnder', splinedBoxBottomUnder, 'spline slots', false],
+    ] as const)('%s: one rabbet (Bottom into Front), the others butt, refused naming the first trimmed wall', (_, make, what, clear) => {
       const flat = flatDocument(grounded(make()));
       const sites = findSites(flat);
       expect(sites.map((s) => [nameOf(flat, s.enter), nameOf(flat, s.receive)]))
@@ -135,10 +136,8 @@ describe('joinery leaves a slotted part alone (fu 970 D2)', () => {
       // Task 2's pocket rule leaves the rabbet allowed on the keyed box (the kerfs are clear of its pocket); the splined box's
       // is ruled out there, so this calls `applyJoints` directly, as a stale or hand-sent choice would.
       const pre = featureAllowed(flat, sites);
-      if (fixture === 'keyedBoxBottomUnder') {
-        expect(pre.ruledOut).toEqual([]);
-        expect(pre.sites.map((s) => s.allowed)).toEqual(sites.map(() => ['rabbet', 'butt']));
-      }
+      expect(pre.ruledOut.length === 0).toBe(clear);
+      if (clear) expect(pre.sites.map((s) => s.allowed)).toEqual(sites.map(() => ['rabbet', 'butt']));
       const one = sites[0]!;
       const out = applyJoints(flat, sites, sites.map((s) => (s === one ? { site: s.id, joint: 'rabbet' as const, depth: 0.375 } : butt(s))));
       expect(out.skipped).toEqual([{ site: one.id, reason: alone('Back', what) }]);
@@ -170,6 +169,9 @@ describe('joinery leaves a slotted part alone (fu 970 D2)', () => {
   });
 
   it('Review Focus 1: linked (Shape) biscuited sides, linked by the Link action, are left alone through every user', () => {
+    // The global store (fu 978 (d)): `replaceDocument` resets the document and its undo; the store is put back afterwards.
+    const saved = useStore.getState().doc;
+    onTestFinished(() => useStore.getState().replaceDocument(saved));
     useStore.getState().replaceDocument(biscuitCarcase());
     useStore.getState().linkBoards(['L', 'R']);
     const linked = useStore.getState().doc;

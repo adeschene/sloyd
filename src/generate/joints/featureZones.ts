@@ -356,7 +356,11 @@ export function runOutClear(flat: FlatDocument, sites: readonly Site[], c: Joint
  * (site, kind) in site order then `allowed` order, which `allowedFor` builds in JOINTS order, naming the first part met.
  */
 export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { sites: Site[]; ruledOut: RuledOut[] } {
-  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || cornerJointed(b) || hasShaped(b) || b.bands.length > 0 || hasSlots(b))) return { sites: sites as Site[], ruledOut: [] };
+  // A feature a trial can meet (`watchFeatures` reads holes, mortises, slots, kerfs, face slots, curves, profiles and bands; rect
+  // tenons kept as before). Box joints and dovetails are no such feature: they count only for the pre-call below, so a project
+  // whose only features are corner joints runs no trial (fu 978 (m): every trial there met nothing, at ~40 ms a 16-site carcase).
+  const trials = flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasRectTenons(b) || hasShaped(b) || b.bands.length > 0 || hasSlots(b));
+  if (!trials && !flat.boards.some(cornerJointed)) return { sites: sites as Site[], ruledOut: [] };
   const { shapes, bands, mortises, slots } = featureCaches(flat);
   const units = new Map<string, Hit | null>();
   const unitKey = (s: Site) => `${s.enter}|${s.axis}|${s.side}`;
@@ -419,6 +423,7 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
         ruledOut.push({ site: s.id, kind, part: s.enter, leftAlone: true });
         continue;
       }
+      if (!trials) continue;
       let hit: Hit | null;
       if (kind === 'stopped-dado') {
         const hits = endHits(s);
