@@ -18,9 +18,23 @@ describe('the stock (part labels spec §3)', () => {
       expect(Math.abs((2 * s.top + (s.rows - 1) * s.rowPitch + s.height) * k - H)).toBeLessThanOrEqual(0.01);
     });
   }
-  it('the four presets, by id, and the default by units', () => {
-    expect(LABEL_STOCKS.map((s) => s.id)).toEqual(['avery-5160', 'avery-5163', 'l7160', 'l7163']);
-    expect(LABEL_STOCKS.map(stockCells)).toEqual([30, 10, 21, 14]);
+  // Avery's published count and label size for each sheet (avery.com template pages; the L-codes' sizes as listed by label
+  // suppliers): outside facts, never numbers the table computes (fu 528).
+  const PUBLISHED: Record<string, [number, number, number]> = {
+    'avery-5160': [30, 2.625, 1], 'avery-5161': [20, 4, 1], 'avery-5162': [14, 4, 4 / 3], 'avery-5163': [10, 4, 2], 'avery-5164': [6, 4, 10 / 3],
+    l7159: [24, 63.5, 33.9], l7160: [21, 63.5, 38.1], l7161: [18, 63.5, 46.6], l7162: [16, 99.1, 33.9], l7163: [14, 99.1, 38.1], l7165: [8, 99.1, 67.7],
+  };
+  for (const s of LABEL_STOCKS) {
+    it(`${s.id}: the published count and size; pitches no smaller than the label; margins not negative`, () => {
+      expect([stockCells(s), s.width, s.height]).toEqual(PUBLISHED[s.id]);
+      expect(s.colPitch).toBeGreaterThanOrEqual(s.width);
+      expect(s.rowPitch).toBeGreaterThanOrEqual(s.height);
+      expect(Math.min(s.top, s.left)).toBeGreaterThanOrEqual(0);
+    });
+  }
+  it('the presets, by id, Letter then A4, and the default by units (by id, not position)', () => {
+    expect(LABEL_STOCKS.map((s) => s.id)).toEqual(['avery-5160', 'avery-5161', 'avery-5162', 'avery-5163', 'avery-5164', 'l7159', 'l7160', 'l7161', 'l7162', 'l7163', 'l7165']);
+    expect(LABEL_STOCKS.map((s) => s.page)).toEqual(['letter', 'letter', 'letter', 'letter', 'letter', 'a4', 'a4', 'a4', 'a4', 'a4', 'a4']);
     expect(defaultStock(IMPERIAL).id).toBe('avery-5160');
     expect(defaultStock(METRIC).id).toBe('l7160');
   });

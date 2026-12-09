@@ -26,15 +26,29 @@ export interface LabelStock {
   unit: 'in' | 'mm';
 }
 
+/**
+ * The presets, Letter then A4, most labels first. The four of v1 are unchanged. Fu 528's seven: the COUNT and LABEL SIZE are Avery's
+ * published ones (in each name); their margins and pitches are DERIVED, no published source being reachable (fu 528's status): each
+ * margin centres the grid on the page, and each pitch is the v1 stock's of the same label width, column count and paper (4" × 2 on
+ * Letter: 4.1875"; 63.5 mm × 3 on A4: 66.04 mm, left 7.25 as L7160; 99.1 mm × 2: 101.6 mm, left 4.65 as L7163), rows butted (row
+ * pitch = height). A real print on each is owed.
+ */
 export const LABEL_STOCKS: readonly LabelStock[] = [
   { id: 'avery-5160', name: 'Avery 5160 / 8160 — 30 per sheet, 2-5/8" × 1"', page: 'letter', cols: 3, rows: 10, width: 2.625, height: 1, top: 0.5, left: 0.1875, colPitch: 2.75, rowPitch: 1, unit: 'in' },
+  { id: 'avery-5161', name: 'Avery 5161 / 8161 — 20 per sheet, 4" × 1"', page: 'letter', cols: 2, rows: 10, width: 4, height: 1, top: 0.5, left: 0.15625, colPitch: 4.1875, rowPitch: 1, unit: 'in' },
+  { id: 'avery-5162', name: 'Avery 5162 / 8162 — 14 per sheet, 4" × 1-1/3"', page: 'letter', cols: 2, rows: 7, width: 4, height: 4 / 3, top: 5 / 6, left: 0.15625, colPitch: 4.1875, rowPitch: 4 / 3, unit: 'in' },
   { id: 'avery-5163', name: 'Avery 5163 / 8163 — 10 per sheet, 4" × 2"', page: 'letter', cols: 2, rows: 5, width: 4, height: 2, top: 0.5, left: 0.15625, colPitch: 4.1875, rowPitch: 2, unit: 'in' },
+  { id: 'avery-5164', name: 'Avery 5164 / 8164 — 6 per sheet, 4" × 3-1/3"', page: 'letter', cols: 2, rows: 3, width: 4, height: 10 / 3, top: 0.5, left: 0.15625, colPitch: 4.1875, rowPitch: 10 / 3, unit: 'in' },
+  { id: 'l7159', name: 'Avery L7159 — 24 per sheet, 63.5 × 33.9 mm', page: 'a4', cols: 3, rows: 8, width: 63.5, height: 33.9, top: 12.9, left: 7.25, colPitch: 66.04, rowPitch: 33.9, unit: 'mm' },
   { id: 'l7160', name: 'Avery L7160 — 21 per sheet, 63.5 × 38.1 mm', page: 'a4', cols: 3, rows: 7, width: 63.5, height: 38.1, top: 15.15, left: 7.25, colPitch: 66.04, rowPitch: 38.1, unit: 'mm' },
+  { id: 'l7161', name: 'Avery L7161 — 18 per sheet, 63.5 × 46.6 mm', page: 'a4', cols: 3, rows: 6, width: 63.5, height: 46.6, top: 8.7, left: 7.25, colPitch: 66.04, rowPitch: 46.6, unit: 'mm' },
+  { id: 'l7162', name: 'Avery L7162 — 16 per sheet, 99.1 × 33.9 mm', page: 'a4', cols: 2, rows: 8, width: 99.1, height: 33.9, top: 12.9, left: 4.65, colPitch: 101.6, rowPitch: 33.9, unit: 'mm' },
   { id: 'l7163', name: 'Avery L7163 — 14 per sheet, 99.1 × 38.1 mm', page: 'a4', cols: 2, rows: 7, width: 99.1, height: 38.1, top: 15.15, left: 4.65, colPitch: 101.6, rowPitch: 38.1, unit: 'mm' },
+  { id: 'l7165', name: 'Avery L7165 — 8 per sheet, 99.1 × 67.7 mm', page: 'a4', cols: 2, rows: 4, width: 99.1, height: 67.7, top: 13.1, left: 4.65, colPitch: 101.6, rowPitch: 67.7, unit: 'mm' },
 ];
 
-/** Letter stock for an imperial project, A4 for a metric one: the likely paper (spec §3). */
-export const defaultStock = (units: Units): LabelStock => LABEL_STOCKS[isMetric(units) ? 2 : 0]!;
+/** Letter stock for an imperial project, A4 for a metric one: the likely paper (spec §3). By id, never by position (fu 528). */
+export const defaultStock = (units: Units): LabelStock => LABEL_STOCKS.find((s) => s.id === (isMetric(units) ? 'l7160' : 'avery-5160'))!;
 
 export const stockCells = (s: LabelStock): number => s.cols * s.rows;
 
