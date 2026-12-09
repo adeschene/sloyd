@@ -333,8 +333,8 @@ describe('the cut list warns of a dovetail nothing meets (fu 979)', () => {
     const fit = dovetailedDrawer({ joint: 'through' });
     const gone = { ...fit, boards: fit.boards.filter((b) => b.id !== 'b') };
     const l = buildCutList(flatDocument(gone));
-    expect(l.dovetailOrphans).toBe('Dovetails with nothing to meet: Side left and Side right. The part each was cut for has been moved away or deleted; '
-      + 'their lines and bench drawings below still show the joint — move that part back or remove the dovetail before cutting.');
+    expect(l.dovetailOrphans).toBe('Dovetails with nothing to meet: Side left and Side right. The part each was cut to meet has been deleted, or one of the two has been moved; '
+      + 'their lines and bench drawings below still show the joint — move them back together or remove the dovetail before cutting.');
     expect('dovetailMisfits' in l).toBe(false);
   });
 });

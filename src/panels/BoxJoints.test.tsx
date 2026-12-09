@@ -192,7 +192,7 @@ describe('the orphaned box-joint note (fu 979)', () => {
     const l = worldParts(s().doc).find((b) => b.id === 'l')!;
     const end = endFacing(l, 2, 1);
     expect(orphanNotes()).toEqual([
-      `Nothing meets the box joint at the length ${end} end now: the part it was cut for has been moved away or deleted. Move that part back to meet it, or delete its notches below.`,
+      `Nothing meets the box joint at the length ${end} end now: the part it was cut to meet has been deleted, or one of the two has been moved. Move them back together, or delete its notches below.`,
     ]);
     act(() => { s().undo(); s().selectBoard('l'); });
     expect(screen.queryByText(ORPHAN)).toBeNull();
@@ -206,6 +206,6 @@ describe('the orphaned box-joint note (fu 979)', () => {
     s().selectBoard('l');
     render(<Properties />);
     expect(orphanNotes()).toHaveLength(1);
-    expect(orphanNotes()[0]).toMatch(/; its notches are shared with other parts \(copies or linked parts\), so deleting them would take them off those too\.$/);
+    expect(orphanNotes()[0]).toMatch(/ Move them back together, or delete its notches below: they are shared with other parts \(copies or linked parts\), so deleting them takes them off those too\.$/);
   });
 });

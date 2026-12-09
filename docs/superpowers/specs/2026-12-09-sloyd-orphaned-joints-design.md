@@ -38,19 +38,24 @@ and bench drawings showing a joint nobody can assemble are the worse harm). The 
 (Dovetails section) under its misfit notes; the box-joint note in the Cuts section beside the box-joint misfit notes, naming its
 end. The cut-list warning is one `.sheet-warning` per kind after the misfit warning.
 
-**D4. Copy (drafts; copy review owed, fu 990).**
-- Dovetail note: `Nothing meets this dovetail now: the part it was cut for has been moved away or deleted. Move that part back to
-  meet it, or Remove the dovetail.`
-- Box note: `Nothing meets the box joint at the <dim> <end> end now: the part it was cut for has been moved away or deleted. Move
-  that part back to meet it, or delete its notches below.`
-- **Shared storage** (a linked Shape's users, or another placement of a stored part: `sharedOutsideSelection`): Remove (or
-  deleting notches) would take the joint off the copies that still pair, so the remedy names only moving the part back, and says
-  why: `… Move that part back to meet it; this part's copies share the dovetail, so Remove would take it off them too.` (box:
-  `… share these notches, so deleting them would …`).
-- Cut-list warnings: `Dovetails with nothing to meet: <parts>. The part each was cut for has been moved away or deleted; their
-  lines and bench drawings below still show the joint — move that part back or remove the dovetail before cutting.` Box:
-  `Box joints with nothing to meet: <parts>. … their lines and diagram notes below still show the joint — move that part back or
-  delete the notches before cutting.`
+**D4. Copy (settled by the fu 990 copy review, 2026-12-09, Claude's call on the user's delegation; the drafts it replaced are in
+git history).**
+- Dovetail note: `Nothing meets this dovetail now: the part it was cut to meet has been deleted, or one of the two has been moved.
+  Move them back together, or Remove the dovetail.`
+- Box note: `Nothing meets the box joint at the <dim> <end> end now: the part it was cut to meet has been deleted, or one of the two
+  has been moved. Move them back together, or delete its notches below.`
+- The cause is worded for EITHER part (one string, `cornerText.ts` `ORPHAN_CAUSE`): the note shows on the part that was moved as
+  well as on the ones left behind (the browser check's finding), and the draft's "move that part back" was wrong on the moved part.
+- **Shared storage** (a linked Shape's users, or another placement of a stored part: `sharedOutsideSelection`): Remove (or deleting
+  notches) is STILL offered, with what it reaches: `… Move them back together, or Remove the dovetail: it is shared with other parts
+  (copies or linked parts), so Remove takes it off them too.` (box: `… or delete its notches below: they are shared with other
+  parts (copies or linked parts), so deleting them takes them off those too.`). Why not steer away from it (the draft): when every
+  part sharing the joint is orphaned (two linked sides, their drawer's Back deleted) removing is the right fix; when not, the note
+  says the cost. Telling which case holds would need the orphan scan per sharer; the plain statement is right in both.
+- Cut-list warnings: `Dovetails with nothing to meet: <parts>. The part each was cut to meet has been deleted, or one of the two has
+  been moved; their lines and bench drawings below still show the joint — move them back together or remove the dovetail before
+  cutting.` Box: `Box joints with nothing to meet: <parts>. … their lines and diagram notes below still show the joint — move them
+  back together or delete the notches before cutting.` ("bench drawings" and "diagram notes" match each kind's misfit warning.)
 
 **D5. Perf.** The scan is jointed ends × all parts × up to three candidates; a world-box prefilter (the part padded by the largest
 cut-for thickness plus `TOUCH`) skips parts nowhere near the end. Guard: the fu 984 shape (20 drawers), MINIMUM of 9, with a

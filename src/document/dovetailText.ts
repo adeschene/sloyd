@@ -3,7 +3,7 @@ import type { Board, CutFrom, Dimension, Dovetail } from './types';
 import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetailTailWidth, jointLineOf } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
 import type { ClearKind } from './jointClear';
-import { CLEAR_WORDS, joinNames, overlapSubject, type OverlapKind } from './cornerText';
+import { CLEAR_WORDS, joinNames, ORPHAN_CAUSE, overlapSubject, type OverlapKind } from './cornerText';
 
 /**
  * The through dovetails' copy (dovetails spec §3, §4, §6, §7; plan Global Constraints, verbatim): the ONE home of every
@@ -300,19 +300,20 @@ export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units
     : `${head} — select both parts and Dovetail them again.`;
 };
 
-/** A dovetail nothing meets (fu 979; `dovetailOrphans`): its partner was moved away or deleted. Remove is offered only when the
- *  dovetail is this part's alone: on a copy or a linked part (`shared`) Remove would take it off the others too, which may still
- *  pair. No lengths. Copy draft, copy review owed (fu 990). */
+/** A dovetail nothing meets (fu 979; `dovetailOrphans`): its partner was deleted, or one of the two moved. The cause is worded
+ *  for either part (fu 990: the note shows on the part that moved as well as on the one left behind). Remove is always offered; on
+ *  a copy or a linked part (`shared`) the note says Remove takes it off the others too (fu 990: right when every sharer is
+ *  orphaned, a cost to weigh when not). No lengths. Copy review fu 990 (Claude's call, delegated). */
 export const dovetailOrphanNote = (shared: boolean): string =>
-  'Nothing meets this dovetail now: the part it was cut for has been moved away or deleted. '
+  `Nothing meets this dovetail now: ${ORPHAN_CAUSE} Move them back together, or ${DOVETAIL_REMOVE} the dovetail`
   + (shared
-    ? 'Move that part back to meet it; this dovetail is shared with other parts (copies or linked parts), so Remove would take it off them too.'
-    : `Move that part back to meet it, or ${DOVETAIL_REMOVE} the dovetail.`);
+    ? `: it is shared with other parts (copies or linked parts), so ${DOVETAIL_REMOVE} takes it off them too.`
+    : '.');
 
-/** The cut-list warning for orphaned dovetails (fu 979): the parts, by path name, first-seen order. Copy draft (fu 990). */
+/** The cut-list warning for orphaned dovetails (fu 979): the parts, by path name, first-seen order. Copy review fu 990. */
 export const dovetailOrphanWarning = (parts: readonly string[]): string =>
-  `Dovetails with nothing to meet: ${joinNames(parts)}. The part each was cut for has been moved away or deleted; their lines and `
-  + 'bench drawings below still show the joint — move that part back or remove the dovetail before cutting.';
+  `Dovetails with nothing to meet: ${joinNames(parts)}. The part each was cut to meet has been deleted, or one of the two has been `
+  + 'moved; their lines and bench drawings below still show the joint — move them back together or remove the dovetail before cutting.';
 
 /** The cut-list warning (fu 514; copy review fu 985): the stale parts first, grouped by partner; a group whose ends now run
  *  past its partner (`past`) says to move the partner first, because Dovetail cannot find that corner yet. No lengths. */

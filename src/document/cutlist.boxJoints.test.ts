@@ -158,8 +158,8 @@ describe('the cut list warns of a box joint nothing meets (fu 979)', () => {
     const fit = boxJointedDrawer();
     expect('boxJointOrphans' in buildCutList(flatDocument(fit))).toBe(false);
     const l = buildCutList(flatDocument({ ...fit, boards: fit.boards.filter((b) => b.id !== 'l') }));
-    expect(l.boxJointOrphans).toBe('Box joints with nothing to meet: Front and Back. The part each was cut for has been moved away or deleted; '
-      + 'their lines and diagram notes below still show the joint — move that part back or delete the notches before cutting.');
+    expect(l.boxJointOrphans).toBe('Box joints with nothing to meet: Front and Back. The part each was cut to meet has been deleted, or one of the two has been moved; '
+      + 'their lines and diagram notes below still show the joint — move them back together or delete the notches before cutting.');
     expect('boxJointMisfits' in l).toBe(false);
   });
 });

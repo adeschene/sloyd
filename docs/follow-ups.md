@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** BUILT 2026-12-09 on branch `followups-2026-12-08d`, not merged; owed: the copy review (fu 990). Browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`).
+- **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** BUILT 2026-12-09 on branch `followups-2026-12-08d`, not merged; copy review fu 990 DONE. Browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`).
 - **X-ray hole voids (fu 830, no schema change):** MERGED `52e13a86`, DEPLOYED 2026-12-08 (`index-DWqntaya.js`); browser check `docs/browser-verification-xray-hole-voids.md`; the user's eye passed the look, the resize and the buried-joint row ("Looks good"); nothing owed.
 - **Face-frame biscuits (fu 848, schema 44):** MERGED `14db11af`, DEPLOYED 2026-11-10 as `366547dd` (`index-BD020cfP.js`); browser check 12/12 PASS; the size by eye (check 5) PASSED by the user 2026-11-13, nothing owed; the copy review (fu 861) closed, DEPLOYED 2026-11-11 (`91ba6f74`, `index-CBJ2xIJR.js`); open: 860 (ask first); fu 834 narrowed to S6, Duplex, P-System.
 - **Biscuit again and Remove biscuits (fu 836 + 852, no schema change):** MERGED `c0914066`, DEPLOYED 2026-11-10 as `eb78d1f9` (`index-BfWuEYWb.js`); browser check 12/12 PASS (`docs/browser-verification-biscuit-again.md`); BA-R1–R5 APPROVED; its copy, folded into fu 861, approved with the doubled-biscuits spec; residue fu 862 (record-only).
@@ -13002,6 +13002,11 @@ both forms; `dovetailOrphanWarning`, `boxJointOrphanWarning`) for the user's eye
 a dovetail's storage is orphaned at it (two linked sides, their drawer's Back deleted), Remove is right on all of them, yet the shared
 form steers away from it. Also (the browser check, 2026-12-09): on the part that was MOVED, its own note says `the part it was cut for has
 been moved away or deleted. Move that part back` — true from its side, but it was this part the user moved. **Status:** open (copy review; before or with the merge).
+**Status:** DONE 2026-12-09 (branch `followups-2026-12-08d`; the user: "use your best judgement", so Claude's call, recorded in the
+spec's D4): the cause worded for either part (`ORPHAN_CAUSE`, `cornerText.ts`: `the part it was cut to meet has been deleted, or one
+of the two has been moved.`), the remedy `Move them back together`; the shared form OFFERS Remove (or deleting the notches) and says
+it takes the joint off the parts sharing it (right when every sharer is orphaned, a stated cost when not); the warnings follow. Check:
+the panel and cut-list tests pin the exact strings (red on the drafts, green now).
 
 **991. A hand-cut notch set reads as an orphaned box joint (fu 979 review).** `fingerSets` recognises finger sets by SHAPE, so notches cut
 by hand to a box-joint pattern on a part never box-jointed get `the part it was cut for has been moved away or deleted` when nothing

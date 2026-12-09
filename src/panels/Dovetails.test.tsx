@@ -397,7 +397,7 @@ describe('the orphaned-dovetail note (fu 979)', () => {
   it('the Back deleted: Side left\'s Back-end row says so, offering Remove; the Front-end row does not', () => {
     open(without(dovetailedDrawer({ joint: 'through' }), 'b'), 'Side left');
     expect(orphanNotes()).toEqual([
-      'Nothing meets this dovetail now: the part it was cut for has been moved away or deleted. Move that part back to meet it, or Remove the dovetail.',
+      'Nothing meets this dovetail now: the part it was cut to meet has been deleted, or one of the two has been moved. Move them back together, or Remove the dovetail.',
     ]);
     // The note sits in the row of the dovetail nothing meets: one of the two dovetail rows holds it.
     const rows = screen.getAllByRole('group').filter((g) => within(g).queryAllByRole('button', { name: 'Remove' }).length === 1);
@@ -415,7 +415,7 @@ describe('the orphaned-dovetail note (fu 979)', () => {
     expect(screen.queryByText(ORPHAN)).toBeNull();
   });
 
-  it('a side linked with another drawer\'s side: the shared form, never offering Remove', () => {
+  it('a side linked with another drawer\'s side: the shared form, offering Remove with what it reaches', () => {
     const a = without(dovetailedDrawer({ joint: 'through' }), 'b');
     const b = dovetailedDrawer({ joint: 'through' }).boards.map((x) => ({ ...x, id: `${x.id}2`, name: `${x.name} 2`, position: [x.position[0]! + 40, x.position[1]!, x.position[2]!] as [number, number, number] }));
     s().replaceDocument({ ...a, boards: [...a.boards, ...b] });
@@ -423,7 +423,7 @@ describe('the orphaned-dovetail note (fu 979)', () => {
     s().selectBoard('l');
     render(<Properties />);
     expect(orphanNotes()).toEqual([
-      'Nothing meets this dovetail now: the part it was cut for has been moved away or deleted. Move that part back to meet it; this dovetail is shared with other parts (copies or linked parts), so Remove would take it off them too.',
+      'Nothing meets this dovetail now: the part it was cut to meet has been deleted, or one of the two has been moved. Move them back together, or Remove the dovetail: it is shared with other parts (copies or linked parts), so Remove takes it off them too.',
     ]);
   });
 });
