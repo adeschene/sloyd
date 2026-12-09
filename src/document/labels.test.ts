@@ -4,6 +4,7 @@ import { buildCutList } from './cutlist';
 import { createBoard, createDocument, flatDocument } from './document';
 import type { BandType, Board, Definition, FlatDocument, Instance, SloydDocument } from './types';
 import { IMPERIAL, type Units } from '../units/length';
+import { biscuitFrame } from './biscuitFixtures';
 
 const METRIC: Units = { display: 'metric-mm', precision: 16 };
 const flat = (boards: Board[], extra: Partial<SloydDocument> = {}): FlatDocument => ({ ...createDocument('Bookcase'), boards, ...extra } as FlatDocument);
@@ -178,6 +179,11 @@ describe('hardware labels (fu 531)', () => {
     const parts = labelsOf(flatDocument(doc), buildCutList(flatDocument(doc)));
     expect(parts.some(isHardwareLabel)).toBe(false);
     expect(hardwareLabelsOf({ ...doc, boards: [createBoard({ id: 'x', name: 'X', material: 'oak', length: 1, width: 1, thickness: 1 })] })).toEqual([]);
+  });
+  it('a marked biscuit type counts the biscuit joints, as the cut list does: one label, `Biscuit joints: 4`', () => {
+    const doc: SloydDocument = { ...createDocument('Frame'), boards: biscuitFrame('10'),
+      hardwareTypes: [{ id: 'b10', name: '#10 biscuit', packSize: 100, pricePerPack: 12, biscuit: '10' }] };
+    expect(hardwareLabelsOf(doc)).toEqual([{ kind: 'hardware', key: 'hw:b10', name: '#10 biscuit', total: '4 in all', uses: 'Biscuit joints: 4', project: 'Frame' }]);
   });
 });
 
