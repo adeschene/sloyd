@@ -1,5 +1,6 @@
 import { useStore } from './store';
 import { createDocument } from '../document/document';
+import type { Section } from '../document/document';
 
 const s = () => useStore.getState();
 beforeEach(() => s().replaceDocument(createDocument('Test')));
@@ -17,6 +18,18 @@ describe('section', () => {
     s().setSection({ axis: 'top', at: Number.NaN, flip: true });
     s().setSection({ axis: 'top', at: Infinity, flip: true });
     expect(s().section).toEqual({ axis: 'top', at: 1, flip: true });
+  });
+  it('refuses a section that is not one (fu 993 (f)): an unknown axis, a non-boolean flip, keeping the stored section', () => {
+    s().setSection({ axis: 'top', at: 1, flip: true });
+    // A script (or a future caller) passing a world-axis letter reached the caps' AXIS_INDEX and threw in the viewport.
+    s().setSection({ axis: 'y', at: 2, flip: false } as unknown as Section);
+    s().setSection({ axis: 'toString', at: 2, flip: false } as unknown as Section);
+    s().setSection({ axis: 'front', at: 2, flip: 'no' } as unknown as Section);
+    expect(s().section).toEqual({ axis: 'top', at: 1, flip: true });
+    for (const axis of ['front', 'side', 'top'] as const) {
+      s().setSection({ axis, at: 2, flip: false });
+      expect(s().section).toEqual({ axis, at: 2, flip: false });
+    }
   });
   it('is view state: no undo entry, no document change', () => {
     const doc = s().doc;

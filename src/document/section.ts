@@ -26,6 +26,19 @@ export { SECTION_EPS, unionOutline };
 
 const AXIS_INDEX: Readonly<Record<SectionAxis, 0 | 1 | 2>> = { side: 0, top: 1, front: 2 };
 
+/**
+ * A section as stored or set, or null when it is not one: an axis of `front | side | top`, a finite `at` and a boolean `flip`
+ * (fu 993 (f)). The ONE judge: the loader drops a saved view whose section fails it (`validateViews`) and the store's
+ * `setSection` refuses one, so an unknown axis never reaches `AXIS_INDEX` (which would throw in the caps).
+ */
+export function validSection(raw: unknown): Section | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const s = raw as Record<string, unknown>;
+  if (typeof s.axis !== 'string' || !Object.hasOwn(AXIS_INDEX, s.axis)) return null;
+  if (typeof s.at !== 'number' || !Number.isFinite(s.at) || typeof s.flip !== 'boolean') return null;
+  return { axis: s.axis as SectionAxis, at: s.at, flip: s.flip };
+}
+
 export function sectionAxisIndex(axis: SectionAxis): 0 | 1 | 2 {
   return AXIS_INDEX[axis];
 }
