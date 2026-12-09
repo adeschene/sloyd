@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09n` (fu 672, a shape-mate's patch)
 
-**Status: RUN 2026-12-09, 2/2 PASS; NOT merged.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09n`) in the
+**Status: RUN 2026-12-09, 2/2 PASS; MERGED `7ea61c3e`, DEPLOYED 2026-12-09.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09n`) in the
 user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. No paid run. fu 672 is latent (no UI path sends a feature
 list through `updateBoard`; `store.mateFeatures.test.ts` covers it), so this check covers what the change could break: the shared
 edits a mate still takes, and those it now gets through the Shape alone. One new project, `fu 672 check: a mirrored linked pair
