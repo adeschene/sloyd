@@ -2,8 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
-import { LABEL_STOCKS, cellBox, defaultStock, labelsOf, pagesOf, stockCells, type LabelStock, type PartLabel } from '../document/labels';
+import {
+  CUSTOM_STOCK_ID, CUSTOM_STOCK_NAME, LABEL_STOCKS, cellBox, customFault, customFontPt, customStock, defaultStock, labelsOf, pagesOf,
+  stockCells, toCustom, type CustomGeometry, type LabelStock, type PartLabel,
+} from '../document/labels';
 import { CountField } from './CountField';
+import { DimensionField } from './DimensionField';
 import { storage } from '../storage';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -26,16 +30,34 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
   const [startAt, setStartAt] = useState(1);
   // The user chose a stock in this opening: a late read of the remembered one must not undo it.
   const chosen = useRef(false);
+  // The typed stock (fu 528), as stored: what Custom starts from when chosen; null until read or when none is stored.
+  const [custom, setCustom] = useState<CustomGeometry | null>(null);
+  const [pageRefused, setPageRefused] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void storage.getLabelStock().then((id) => {
-      const known = LABEL_STOCKS.find((x) => x.id === id);
-      if (!live || chosen.current || !known) return;
+    void Promise.all([storage.getLabelStock(), storage.getCustomLabelStock()]).then(([id, typed]) => {
+      if (!live) return;
+      // A stored typed stock that no longer fits is ignored (the ONE decider, `customFault`), never drawn off the page.
+      const sound = typed && customFault(typed, doc.units) === null ? typed : null;
+      setCustom(sound);
+      const known = id === CUSTOM_STOCK_ID ? (sound ? customStock(sound) : undefined) : LABEL_STOCKS.find((x) => x.id === id);
+      if (chosen.current || !known) return;
       setStock(known);
       setStartAt((n) => (n > stockCells(known) ? 1 : n));
     });
     return () => { live = false; };
+    // The units are read once, for a stored stock's sentence-free fit test (no sentence is shown from it).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Apply a typed stock: refused (its sentence returned) when it does not fit; else shown, stored, and the start kept on the sheet.
+  const applyCustom = (g: CustomGeometry): string | void => {
+    const fault = customFault(g, doc.units);
+    if (fault) return fault;
+    setCustom(g);
+    setStock(customStock(g));
+    void storage.setCustomLabelStock(g);
+    if (startAt > stockCells(customStock(g))) setStartAt(1);
+  };
   const pages = pagesOf(labels, stock, startAt);
   const cells = stockCells(stock);
   const sheet = useRef<HTMLDivElement>(null);
@@ -63,14 +85,20 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
               Stock
               <select className="input" aria-label="Stock" value={stock.id}
                 onChange={(e) => {
-                  const next = LABEL_STOCKS.find((s) => s.id === e.target.value)!;
+                  // Custom starts from the stored typed stock, or else from the stock showing (fu 528).
+                  const next = e.target.value === CUSTOM_STOCK_ID
+                    ? customStock(custom ?? toCustom(stock))
+                    : LABEL_STOCKS.find((s) => s.id === e.target.value)!;
                   chosen.current = true;
+                  setPageRefused(null);
+                  if (next.id === CUSTOM_STOCK_ID && !custom) { setCustom(toCustom(stock)); void storage.setCustomLabelStock(toCustom(stock)); }
                   setStock(next);
                   void storage.setLabelStock(next.id);
                   // A start past the new sheet's cells starts the sheet again (a stock change, not a typed value).
                   if (startAt > stockCells(next)) setStartAt(1);
                 }}>
                 {LABEL_STOCKS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                <option value={CUSTOM_STOCK_ID}>{CUSTOM_STOCK_NAME}</option>
               </select>
             </label>
             <div className="labels-start">
@@ -82,11 +110,20 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
             <button onClick={onClose} aria-label="Close labels">✕</button>
           </div>
         </header>
+        {stock.id === CUSTOM_STOCK_ID && (
+          <CustomFields g={stock} units={doc.units} pageRefused={pageRefused}
+            onPage={(page) => setPageRefused(applyCustom({ ...stock, page }) ?? null)}
+            onField={(patch) => { setPageRefused(null); return applyCustom({ ...stock, ...patch }); }} />
+        )}
         {pages.map((page, p) => (
           <div className={`labels-page labels-page-${stock.page}`} key={p}>
             {page.map((label, i) => {
               const box = cellBox(stock, i);
-              const style = { left: `${box.left}${u}`, top: `${box.top}${u}`, width: `${box.width}${u}`, height: `${box.height}${u}` };
+              const style = {
+                left: `${box.left}${u}`, top: `${box.top}${u}`, width: `${box.width}${u}`, height: `${box.height}${u}`,
+                // A typed stock has no stock class: its type size follows its height (fu 528).
+                ...(stock.id === CUSTOM_STOCK_ID ? { fontSize: `${customFontPt(stock.height)}pt` } : {}),
+              };
               const kind = label ? '' : p === 0 && i < startAt - 1 ? ' labels-skip' : ' labels-empty';
               return (
                 <div className={`labels-cell${kind}`} style={style} key={i}>
@@ -98,6 +135,37 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/** The typed stock's fields (fu 528): each a length in the project's units (stored in inches) or a count; an edit that leaves the
+ *  sheet faulted is refused in the field, with `customFault`'s sentence (inv 5). */
+function CustomFields({ g, units, pageRefused, onPage, onField }: {
+  g: LabelStock; units: Parameters<typeof customFault>[1]; pageRefused: string | null;
+  onPage: (page: 'letter' | 'a4') => void; onField: (patch: Partial<CustomGeometry>) => string | void;
+}) {
+  const len = (label: string, key: 'width' | 'height' | 'top' | 'left' | 'colPitch' | 'rowPitch', margin = false) => (
+    <DimensionField label={label} value={g[key]} units={units} {...(margin ? { min: 0 } : {})} onCommit={(v) => onField({ [key]: v })} />
+  );
+  return (
+    <fieldset className="labels-custom">
+      <label className="labels-stock">
+        Page
+        <select className="input" aria-label="Page" value={g.page} onChange={(e) => onPage(e.target.value as 'letter' | 'a4')}>
+          <option value="letter">Letter</option>
+          <option value="a4">A4</option>
+        </select>
+      </label>
+      <CountField label="Columns" value={g.cols} max={1000} invalid="Enter a whole number of columns" onCommit={(n) => onField({ cols: n })} />
+      <CountField label="Rows" value={g.rows} max={1000} invalid="Enter a whole number of rows" onCommit={(n) => onField({ rows: n })} />
+      {len('Label width', 'width')}
+      {len('Label height', 'height')}
+      {len('Top margin', 'top', true)}
+      {len('Left margin', 'left', true)}
+      {len('Across pitch', 'colPitch')}
+      {len('Down pitch', 'rowPitch')}
+      {pageRefused && <p className="field-error" role="status">{pageRefused}</p>}
+    </fieldset>
   );
 }
 

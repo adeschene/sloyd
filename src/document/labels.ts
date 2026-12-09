@@ -2,7 +2,7 @@ import type { FlatDocument } from './types';
 import { materialKind } from './types';
 import { catalogOf } from './materials';
 import type { CutList } from './cutlist';
-import { formatSize, isMetric, type Units } from '../units/length';
+import { formatLength, formatSize, isMetric, type Units } from '../units/length';
 
 /**
  * Printable part labels (part labels spec): the ONE home of label strings and sticker-sheet geometry. A label's number is
@@ -51,6 +51,41 @@ export const LABEL_STOCKS: readonly LabelStock[] = [
 export const defaultStock = (units: Units): LabelStock => LABEL_STOCKS.find((s) => s.id === (isMetric(units) ? 'l7160' : 'avery-5160'))!;
 
 export const stockCells = (s: LabelStock): number => s.cols * s.rows;
+
+/**
+ * A TYPED stock (fu 528): the user's own sheet, every length in INCHES (the fields read the project's units; the page is drawn in
+ * inches whichever paper). Stored browser-level beside the chosen id (`StorageAdapter.getCustomLabelStock`), never in a document.
+ */
+export type CustomGeometry = Omit<LabelStock, 'id' | 'name' | 'unit'>;
+export const CUSTOM_STOCK_ID = 'custom';
+export const CUSTOM_STOCK_NAME = "Custom — your sheet's sizes";
+export const customStock = (g: CustomGeometry): LabelStock => ({ ...g, id: CUSTOM_STOCK_ID, name: CUSTOM_STOCK_NAME, unit: 'in' });
+const PAGE_INCHES = { letter: [8.5, 11], a4: [210 / 25.4, 297 / 25.4] } as const;
+
+/** A stock's geometry in inches: the starting point of a custom stock (the stock showing when Custom is chosen). */
+export function toCustom(s: LabelStock): CustomGeometry {
+  const k = s.unit === 'mm' ? 1 / 25.4 : 1;
+  return { page: s.page, cols: s.cols, rows: s.rows, width: s.width * k, height: s.height * k, top: s.top * k, left: s.left * k,
+    colPitch: s.colPitch * k, rowPitch: s.rowPitch * k };
+}
+
+/**
+ * The ONE custom-stock fault decider (fu 528), or null when the sheet is sound: labels overlapping (a pitch under the label's size),
+ * or the grid running off the page. The fields refuse an edit that leaves a fault (inv 5); the sheet ignores a stored stock with one.
+ */
+export function customFault(g: CustomGeometry, units: Units): string | null {
+  if (g.colPitch < g.width - 1e-9) return 'Labels would overlap across: the across pitch is less than the label width.';
+  if (g.rowPitch < g.height - 1e-9) return 'Labels would overlap down: the down pitch is less than the label height.';
+  const [W, H] = PAGE_INCHES[g.page];
+  const right = g.left + (g.cols - 1) * g.colPitch + g.width - W;
+  if (right > 1e-9) return `The labels run ${formatLength(right, units)} past the right edge of the page.`;
+  const bottom = g.top + (g.rows - 1) * g.rowPitch + g.height - H;
+  if (bottom > 1e-9) return `The labels run ${formatLength(bottom, units)} past the bottom edge of the page.`;
+  return null;
+}
+
+/** A custom label's type size from its height (Claude's call, fu 528; the presets' own sizes follow the same steps). */
+export const customFontPt = (heightInches: number): number => (heightInches < 1.2 ? 7 : heightInches < 1.6 ? 8 : heightInches < 2.5 ? 10 : 12);
 
 /** Cell `i` (row-major) of a page, in the stock's unit. */
 export function cellBox(s: LabelStock, i: number): { left: number; top: number; width: number; height: number } {

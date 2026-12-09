@@ -1,3 +1,4 @@
+import type { CustomGeometry } from '../document/labels';
 import { DocumentError, createDocument, migrateDocument, nextId } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { derivedName } from '../document/names';
@@ -761,14 +762,51 @@ export class BrowserStorageAdapter implements StorageAdapter {
     }
   }
 
-  async setLabelStock(id: string): Promise<boolean> {
+  /** The stored labels record when it is this layout's object, else null (a malformed or newer one is rewritten from scratch). */
+  private labelsRecord(): Record<string, unknown> | null {
+    const raw = this.store ? readRaw(this.store, LABELS_KEY) : null;
+    if (raw === null) return null;
+    try {
+      const v = JSON.parse(raw) as unknown;
+      return typeof v === 'object' && v !== null && !Array.isArray(v) && (v as Record<string, unknown>).layout === LABELS_LAYOUT
+        ? v as Record<string, unknown> : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeLabels(patch: Record<string, unknown>): boolean {
     if (!this.store) return false;
     try {
-      this.store.setItem(LABELS_KEY, JSON.stringify({ layout: LABELS_LAYOUT, stock: id }));
+      // Each write keeps the other field (the chosen id beside the typed stock, fu 528). An older build writes `{ layout, stock }`
+      // only, dropping a typed stock: browser-level settings, never a document.
+      const { stock, custom } = this.labelsRecord() ?? {};
+      this.store.setItem(LABELS_KEY, JSON.stringify({ layout: LABELS_LAYOUT, stock, custom, ...patch }));
       return true;
     } catch {
       return false;
     }
+  }
+
+  async setLabelStock(id: string): Promise<boolean> {
+    return this.writeLabels({ stock: id });
+  }
+
+  async getCustomLabelStock(): Promise<CustomGeometry | null> {
+    const c = this.labelsRecord()?.custom;
+    if (typeof c !== 'object' || c === null || Array.isArray(c)) return null;
+    const g = c as Record<string, unknown>;
+    const whole = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 1000;
+    const len = (v: unknown, floor: number) => typeof v === 'number' && Number.isFinite(v) && v >= floor && v <= 100;
+    if (g.page !== 'letter' && g.page !== 'a4') return null;
+    if (!whole(g.cols) || !whole(g.rows)) return null;
+    if (![g.width, g.height, g.colPitch, g.rowPitch].every((v) => len(v, Number.MIN_VALUE)) || !len(g.top, 0) || !len(g.left, 0)) return null;
+    return { page: g.page, cols: g.cols as number, rows: g.rows as number, width: g.width as number, height: g.height as number,
+      top: g.top as number, left: g.left as number, colPitch: g.colPitch as number, rowPitch: g.rowPitch as number };
+  }
+
+  async setCustomLabelStock(g: CustomGeometry): Promise<boolean> {
+    return this.writeLabels({ custom: { ...g } });
   }
 
   async clearLlmSettings(): Promise<void> {

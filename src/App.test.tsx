@@ -289,6 +289,8 @@ vi.mock('./storage', () => ({
     setMaterialLibrary: (m: import('./document/types').CustomMaterial[]) => setMaterialLibrary(m),
     // fu 529: no remembered label stock; a choice is accepted.
     getLabelStock: async () => null,
+    getCustomLabelStock: async () => null,
+    setCustomLabelStock: async () => true,
     setLabelStock: async () => true,
     exportProject: (...args: unknown[]) => exportProject(...args),
     exportImage: (...args: unknown[]) => exportImage(...args),

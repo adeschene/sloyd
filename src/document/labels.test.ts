@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LABEL_STOCKS, cellBox, defaultStock, labelsOf, pagesOf, stockCells, type PartLabel } from './labels';
+import { LABEL_STOCKS, cellBox, customFault, customFontPt, defaultStock, labelsOf, pagesOf, stockCells, toCustom, type CustomGeometry, type PartLabel } from './labels';
 import { buildCutList } from './cutlist';
 import { createBoard, createDocument, flatDocument } from './document';
 import type { BandType, Board, Definition, FlatDocument, Instance, SloydDocument } from './types';
@@ -110,3 +110,31 @@ describe('pagesOf (part labels spec §3)', () => {
   });
   it('no labels: no pages', () => expect(pagesOf([], s, 5)).toEqual([]));
 });
+
+describe('a typed stock (fu 528)', () => {
+  // 5160's grid in inches: 3 × 10 of 2.625 × 1, left 0.1875, pitch 2.75: right edge 0.1875 + 5.5 + 2.625 = 8.3125 on 8.5.
+  const g: CustomGeometry = { page: 'letter', cols: 3, rows: 10, width: 2.625, height: 1, top: 0.5, left: 0.1875, colPitch: 2.75, rowPitch: 1 };
+  it('a sound sheet has no fault; every preset converted to inches is sound', () => {
+    expect(customFault(g, IMPERIAL)).toBeNull();
+    for (const s of LABEL_STOCKS) expect(customFault(toCustom(s), IMPERIAL)).toBeNull();
+  });
+  it('toCustom: mm to inches exactly (L7160: 63.5 mm = 2.5")', () => {
+    expect(toCustom(LABEL_STOCKS.find((s) => s.id === 'l7160')!)).toMatchObject({ page: 'a4', cols: 3, rows: 7, width: 2.5, height: 1.5 });
+  });
+  it('a pitch under the label size: overlap, each way', () => {
+    expect(customFault({ ...g, colPitch: 2.5 }, IMPERIAL)).toBe('Labels would overlap across: the across pitch is less than the label width.');
+    expect(customFault({ ...g, rowPitch: 0.9 }, IMPERIAL)).toBe('Labels would overlap down: the down pitch is less than the label height.');
+  });
+  it('off the page, by how much: a 4th column runs 8.3125 + 2.75 − 8.5 = 2.5625" past the right; an 11th row 0.5" past the bottom', () => {
+    expect(customFault({ ...g, cols: 4 }, IMPERIAL)).toBe('The labels run 2-9/16" past the right edge of the page.');
+    expect(customFault({ ...g, rows: 11 }, IMPERIAL)).toBe('The labels run 1/2" past the bottom edge of the page.');
+    // Exactly to the edge is allowed: left 0.375 puts the right edge at 8.5.
+    expect(customFault({ ...g, left: 0.375 }, IMPERIAL)).toBeNull();
+    // A4 is narrower than... no: A4 is 8.27" wide, so 5160's grid (8.3125) runs 0.04" past it.
+    expect(customFault({ ...g, page: 'a4' }, METRIC)).toBe('The labels run 1 mm past the right edge of the page.');
+  });
+  it('the type size steps with the height: 1" 7pt, 1.33" 8pt, 2" 10pt, 3.33" 12pt', () => {
+    expect([1, 4 / 3, 2, 10 / 3].map(customFontPt)).toEqual([7, 8, 10, 12]);
+  });
+});
+
