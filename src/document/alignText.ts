@@ -39,6 +39,14 @@ export function guideTargetText(g: Guide, units: Units): string {
 export const EQUAL_CENTRES = 'Equal centres';
 export const pitchLabel = (axis: Axis) => `Space centres evenly along ${AXIS_WORDS[axis].letter}`;
 export const overlapText = (axis: Axis) => `These parts would overlap with equal centres along ${AXIS_WORDS[axis].letter}.`;
+/** A typed spacing (fu 536): the row's label, the kind select's name and choices, the field's label, a button's accessible name, the note. */
+export const SPACE_AT = 'Space at';
+export const SPACING_KIND = 'Spacing kind';
+export const GAP = 'Gap';
+export const PITCH = 'Pitch';
+export const SPACING = 'Spacing';
+export const spaceAtLabel = (axis: Axis, mode: 'gap' | 'pitch') => `Space at the typed ${mode} along ${AXIS_WORDS[axis].letter}`;
+export const LOWEST_STAYS = 'the lowest part along the axis stays';
 /** The refusal: the inner items do not fit between the outer two. */
 export const noRoomText = (first: string, last: string, axis: Axis) =>
   `These parts don't fit between ${first} and ${last} along ${AXIS_WORDS[axis].letter}.`;

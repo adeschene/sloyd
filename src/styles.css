@@ -1890,3 +1890,5 @@ select.input { cursor: pointer; }
 /* Align's target (fu 534): the note under the head, and the select kept to the panel's width. */
 .align-section > .align-anchor { display: block; margin: 2px 0 6px; }
 .align-head select { min-width: 0; max-width: 60%; }
+/* Align's typed spacing (fu 536): the kind select, the field and the note on one wrapping line. */
+.align-spacing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignDeltas, alignToDeltas, distributeDeltas, guideCoordinate, itemExtents, pitchDeltas, targetCoordinate, type AlignItem } from './align';
+import { alignDeltas, alignToDeltas, distributeDeltas, guideCoordinate, itemExtents, pitchDeltas, spacedDeltas, targetCoordinate, type AlignItem } from './align';
 import type { Guide } from './types';
 import { createBoard, createDocument, partBounds } from './document';
 import type { Definition, Instance, SloydDocument } from './types';
@@ -87,6 +87,48 @@ describe('alignToDeltas / targetCoordinate (fu 534: align to the floor, a guide 
     const g: Guide = { id: 'p', at: [12, 0, 3] };
     expect(targetCoordinate({ kind: 'guide', id: 'p' }, 2, [g])).toBe(3);
     expect(targetCoordinate({ kind: 'guide', id: 'p' }, 2, [])).toBeNull();
+  });
+});
+
+describe('spacedDeltas (fu 536: a typed gap or pitch)', () => {
+  // By min: A [0,2], C [3,4], B [5,9]. Gap 0.5 from A's max: C's min to 2.5 (−0.5); B's to 2 + 2·0.5 + C's 1 = 4 (−1).
+  it('a gap, by hand: each placed from the lowest, in min order; whatever the selection order', () => {
+    const a = item('a', [0, 0, 0], [2, 1, 1]), b = item('b', [5, 0, 0], [9, 1, 1]), c = item('c', [3, 0, 0], [4, 1, 1]);
+    expect(spacedDeltas([a, b, c], 0, 'gap', 0.5)).toEqual([Z, [-1, 0, 0], [-0.5, 0, 0]]);
+    expect(spacedDeltas([b, c, a], 0, 'gap', 0.5)).toEqual([[-1, 0, 0], [-0.5, 0, 0], Z]);
+  });
+
+  it('a gap of 0 butts them; the LOWEST stays, not the item selected first', () => {
+    // B [0,1] is lowest; A [10,12] to min 1 + 3 = 4: −6.
+    expect(spacedDeltas([item('a', [10, 0, 0], [12, 1, 1]), item('b', [0, 0, 0], [1, 1, 1])], 0, 'gap', 3)).toEqual([[-6, 0, 0], Z]);
+    expect(spacedDeltas([item('a', [0, 0, 0], [2, 1, 1]), item('b', [7, 0, 0], [8, 1, 1])], 0, 'gap', 0)).toEqual([Z, [-5, 0, 0]]);
+  });
+
+  // Centres 1 (A [0,2]), 6 (B [3,9]), 22 (C [20,24]). Pitch 8: B to centre 9 (+3, [6,12]); C to 17 (−5, [15,19]).
+  it('a pitch, by hand: centres at the lowest\'s + j·p', () => {
+    const its = [item('a', [0, 0, 0], [2, 1, 1]), item('b', [3, 0, 0], [9, 1, 1]), item('c', [20, 0, 0], [24, 1, 1])];
+    expect(spacedDeltas(its, 0, 'pitch', 8)).toEqual([Z, [3, 0, 0], [-5, 0, 0]]);
+  });
+
+  it('a gap orders by MIN, a pitch by CENTRE: a wide W [0,10] and a narrow N [1,2] (centre 1.5) differ', () => {
+    const w = item('w', [0, 0, 0], [10, 1, 1]), n = item('n', [1, 0, 0], [2, 1, 1]);
+    // Gap 1: W lowest by min; N's min to 11 (+10).
+    expect(spacedDeltas([w, n], 0, 'gap', 1)).toEqual([Z, [10, 0, 0]]);
+    // Pitch 6: N lowest by centre; W's centre to 7.5 (+2.5, [2.5,12.5], clear of N's 2).
+    expect(spacedDeltas([w, n], 0, 'pitch', 6)).toEqual([[2.5, 0, 0], Z]);
+  });
+
+  it('the overlap test reads each neighbour where it is PLACED, not where it was', () => {
+    // A [0,2] c1, B [10,14] c12, C [15,17] c16; pitch 5: B to c6 [4,8] (−6), C to c11 [10,12] (−5): clear of B's NEW max 8.
+    expect(spacedDeltas([item('a', [0, 0, 0], [2, 1, 1]), item('b', [10, 0, 0], [14, 1, 1]), item('c', [15, 0, 0], [17, 1, 1])], 0, 'pitch', 5))
+      .toEqual([Z, [-6, 0, 0], [-5, 0, 0]]);
+  });
+
+  it('a pitch that would overlap neighbours is refused (pitch 4: B [2,8], C [7,11]); touching is allowed', () => {
+    const its = [item('a', [0, 0, 0], [2, 1, 1]), item('b', [3, 0, 0], [9, 1, 1]), item('c', [20, 0, 0], [24, 1, 1])];
+    expect(spacedDeltas(its, 0, 'pitch', 4)).toEqual({ refused: 'These parts would overlap with equal centres along X.' });
+    // Pitch 4 with B 4 wide [3,7]: B to [3,7] (c 5), C to c 9 [7,11]: touching B, allowed.
+    expect(spacedDeltas([its[0]!, item('b', [3, 0, 0], [7, 1, 1]), its[2]!], 0, 'pitch', 4)).toEqual([Z, Z, [-13, 0, 0]]);
   });
 });
 
