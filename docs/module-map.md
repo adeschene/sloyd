@@ -271,7 +271,7 @@ src/
 │   │                     (fu 983: `engages`/`engagedCorner`, the misfit deciders' engagement filter; fu 979: `meetsEnd`, THE orphan meeting test)
 │   │                     (fu 982: `restoredToward`, the misfit retries' twin, keeping its face toward the other part (fu 979 review); step 3b `moveOutPlan`:
 │   │                     the optional `JointKind.restored` hook — both kinds implement it, their misfit retry — recognises a corner past a
-│   │                     part thinned on the max side, the part moves out onto the ends; refusals disagree, closure, pairing feature; and
+│   │                     part thinned on the max side, the part moves out onto the ends; refusals disagree, closure, the kind's plain-stock rule, a hole reaching another part from or into ANY occurrence (`holeAgainst`, fu 989), a face biscuit joint the plan breaks (`lostJoint`, `biscuitJoints`, fu 989); and
 │   │                     `moveOutContact` on the written plan, three contact states on `partBounds` for every occurrence; CornerCopy's optional
 │   │                     `moveOut`, CornerPlan's `moved` lines; imports `partBounds`, a cycle already present through bodies.ts)
 │   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd (`at`: where the end is judged on `k`, a stored lip backed off; `far`: the other part's outside face; fu 891) / Corner / EndOp, EndFlips
@@ -1480,7 +1480,9 @@ src/
 │                     `[...loose, ...biscuited]` out of the call and the price (joineryEstimateUsd's `joinedAlready`); unjoin.ts' `sameJoined`
 │                     adds `sameStoredFeatures` (mortises, rectTenons, miterSlots, miterKeys, biscuitSlots within GATE_TOLERANCE, ids
 │                     ignored); fingerClaim.ts `changedKept` (below); tests slotJoineryFixtures, featureZones.slots, featureZones.cornerJointed,
-│                     recipes.slots, alreadyBiscuited, slotsUnrefused, unjoin.features, changedKept, the slot families in unjoin.property);
+│                     recipes.slots, alreadyBiscuited, slotsUnrefused, unjoin.features, changedKept, the slot families in unjoin.property;
+│                     featureZonesPerf: fu 978 (m), featureAllowed runs no trial when corner joints are the only features, the trials
+│                     never reading them, equality and a MINIMUM-of-9 guard);
 │                     rect tenons and mortises, fu 905 round 1, inv 41, 67, 71: no refusal (rectJointRefusal / RECT_JOINT_TEXT deleted) — recipes.ts'
 │                     LOCAL `jointed` = cornerJointed || hasRectTenons || hasMortises leaves such a part's size and place alone (`leftAloneReason`'s third
 │                     sentence, rectTenonText.ts `rectJointedLeftAlone`; cornerJointed unchanged); featureZones.ts rules out BEFORE any trial every

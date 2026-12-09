@@ -2609,8 +2609,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     retry (box joints `restoredFingerCorner`, dovetails `restoredCorner`); a corner it returns names the thinned part, which moves
     along its thickness axis exactly onto the other end's `far` (the restored twin's outside face; outward only), and the corners are
     found on the moved part as on any other. Refusals, before any mutation: its corners disagree on the move; an UNSELECTED part
-    (another occurrence of a selected part's storage is not one) holds a corner with it, recognised or restored; it carries a joint
-    feature that may pair with another part (holes, mortises, tenons, slots, key kerfs, face biscuit slots; CONSERVATIVE); and, on
+    (another occurrence of a selected part's storage is not one) holds a corner with it, recognised or restored; it carries a feature
+    the kind refuses on plain stock (`featureOf`, judged first, so a part refused anyway is never told to move itself); a hole
+    between ANY occurrence of its storage and another part, either way round (`holeAgainst`: a bore's world box within `TOUCH` of
+    the other part; CONSERVATIVE, it may pair with something no recogniser reads; fu 989, 2026-12-09); a face biscuit joint the
+    written plan no longer recognises (`lostJoint`, fu 989); and, on
     the written plan, a contact of ANY occurrence of its storage with any other part changes other than APART → TOUCHING (three
     states on `partBounds`). The success note names it (`MOVE_OUT_COPY.moved`). A selection with no restored corner plans byte for
     byte as before; the misfit notes are unchanged (their "move … first" stays true). **A corner planner MOVES a part only through
