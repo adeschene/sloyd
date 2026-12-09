@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { alignDeltas, distributeDeltas, itemExtents, type AlignItem } from '../document/align';
+import { visibleGuides } from './visibility';
+import { alignDeltas, alignToDeltas, distributeDeltas, itemExtents, pitchDeltas, targetCoordinate, type AlignItem, type AlignTarget } from '../document/align';
 import { stretchPlan } from '../document/stretch';
 import {
   partsBounds, cleanName, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
@@ -515,9 +516,12 @@ interface StoreState {
    * Align the selection along a world axis to the item selected FIRST, which never moves (align spec §3, §5): exact, one
    * undo entry, held points re-judged. Returns null (applied, a no-op, or refused at entry: exploded, gesturing, under 2).
    */
-  alignItems: (axis: 0 | 1 | 2, edge: 'min' | 'centre' | 'max') => string | null;
+  /** Align (align spec §3); `to` (fu 534) a fixed target every item moves to: the floor, a typed value or a VISIBLE guide. */
+  alignItems: (axis: 0 | 1 | 2, edge: 'min' | 'centre' | 'max', to?: AlignTarget) => string | null;
   /** Equal gaps along a world axis, the two outermost items fixed (align spec §4, §5): its refusal sentence, else null. */
   distributeItems: (axis: 0 | 1 | 2) => string | null;
+  /** Equal centres along `axis` (fu 535): three or more items; the refusal's sentence, or null. One undo entry. */
+  pitchItems: (axis: 0 | 1 | 2) => string | null;
   /**
    * Stretch the selection to `size` on a world axis at the world line `line` (parametric-resize spec §7): its refusal
    * sentence, else null (applied, a no-op, or refused at entry: exploded, gesturing, nothing selected). One undo entry.
@@ -1991,11 +1995,15 @@ export const useStore = create<StoreState>((set, get) => {
       translateBoards(new Set([...wanted].filter((id) => paths.has(id))), delta);
     },
 
-    alignItems: (axis, edge) => {
+    alignItems: (axis, edge, to = { kind: 'first' }) => {
       if (readOnly() || get().gesturing) return null; // exploded (inv 47) or mid-gesture: refused at entry
       const items = itemExtents(get().doc, get().selectedIds);
       if (items.length < 2) return null;
-      return applyDeltas(items, alignDeltas(items, axis, edge));
+      if (to.kind === 'first') return applyDeltas(items, alignDeltas(items, axis, edge));
+      // A hidden guide is no target (inv 43: ONE `visibleGuides`); a target with no coordinate on this axis moves nothing.
+      const target = targetCoordinate(to, axis, visibleGuides(get().doc.guides, get().hiddenGuideIds));
+      if (target === null) return null;
+      return applyDeltas(items, alignToDeltas(items, axis, edge, target));
     },
 
     distributeItems: (axis) => {
@@ -2003,6 +2011,15 @@ export const useStore = create<StoreState>((set, get) => {
       const items = itemExtents(get().doc, get().selectedIds);
       if (items.length < 3) return null;
       const deltas = distributeDeltas(items, axis);
+      if ('refused' in deltas) return deltas.refused;
+      return applyDeltas(items, deltas);
+    },
+
+    pitchItems: (axis) => {
+      if (readOnly() || get().gesturing) return null; // exploded (inv 47) or mid-gesture: refused at entry
+      const items = itemExtents(get().doc, get().selectedIds);
+      if (items.length < 3) return null;
+      const deltas = pitchDeltas(items, axis);
       if ('refused' in deltas) return deltas.refused;
       return applyDeltas(items, deltas);
     },

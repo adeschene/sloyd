@@ -33,6 +33,8 @@ import { hasMiterKeys, miterKeysOf } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
 import { keyFaultNote } from './keyText';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
+import { tipDensities } from './weight';
+import { catalogOf } from './materials';
 
 /**
  * The checks a generated design is held to (spec §4.3). Pure, against the
@@ -182,7 +184,7 @@ function hull(points: P2[]): P2[] {
  * on-the-floor parts' plan corners. Floating parts are left out — they are
  * already `unsupported`, and one fault gets one report.
  */
-function tipsMessage(boxes: Box[], grounded: Set<number>, onFloor: (i: number) => boolean, footprint: (i: number) => Box[], mass: (i: number) => { v: number; c: number[] } | null): ((len: Len) => string) | null {
+function tipsMessage(boxes: Box[], grounded: Set<number>, onFloor: (i: number) => boolean, footprint: (i: number) => Box[], mass: (i: number) => { v: number; c: number[] } | null, density: ReadonlyMap<number, number> | null = null): ((len: Len) => string) | null {
   const floor = boxes.flatMap((_, i) => (onFloor(i) ? footprint(i) : []));
   if (floor.length === 0) return null;
   let vol = 0, cx = 0, cz = 0;
@@ -192,14 +194,17 @@ function tipsMessage(boxes: Box[], grounded: Set<number>, onFloor: (i: number) =
     if (real) {
       // A part its cuts consumed has no wood and no weight (its centre would be NaN and poison the sum).
       if (real.v > 0) {
-        vol += real.v;
-        cx += real.v * real.c[0]!;
-        cz += real.v * real.c[2]!;
+        // Mixed densities (fu 525): the part's wood times its density; otherwise its volume, as before.
+        const w = density ? real.v * density.get(i)! : real.v;
+        vol += w;
+        cx += w * real.c[0]!;
+        cz += w * real.c[2]!;
       }
       continue;
     }
     const b = boxes[i];
-    const v = (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) * (b.max[2] - b.min[2]);
+    const box = (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) * (b.max[2] - b.min[2]);
+    const v = density ? box * density.get(i)! : box;
     vol += v;
     cx += v * (b.min[0] + b.max[0]) / 2;
     cz += v * (b.min[2] + b.max[2]) / 2;
@@ -1231,7 +1236,8 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   // S1): when the whole piece tips, a sliver is that fault, not reported again; pushed after it, as ever.
   const tip = tipsMessage(boxes, grounded, onFloor,
     (i) => (lean?.leaning[i] ? lean.feet(i) : tapered[i] ? touching[i].filter((s) => s.min[1] <= TOUCH) : [boxes[i]]),
-    (i) => (tapered[i] || leanAt(i) ? partMass(doc.boards[i]!) : null));
+    (i) => (tapered[i] || leanAt(i) ? partMass(doc.boards[i]!) : null),
+    tipDensities(doc.boards, grounded, catalogOf(doc)));
   const hung = new Set<number>();
   boxes.forEach((_, i) => {
     if (onFloor(i) || !grounded.has(i) || overlapping.has(i)) return;

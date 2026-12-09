@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { alignDeltas, distributeDeltas, itemExtents, type AlignItem } from './align';
+import { alignDeltas, alignToDeltas, distributeDeltas, guideCoordinate, itemExtents, pitchDeltas, targetCoordinate, type AlignItem } from './align';
+import type { Guide } from './types';
 import { createBoard, createDocument, partBounds } from './document';
 import type { Definition, Instance, SloydDocument } from './types';
 
@@ -55,6 +56,73 @@ describe('distributeDeltas (align spec §4)', () => {
     expect(distributeDeltas([bottom, big, top], 1)).toEqual({ refused: "These parts don't fit between Bottom and Top along Y." });
     const exact = item('e', [0, 5, 0], [1, 5 + 29.25, 1]);
     expect(distributeDeltas([bottom, exact, top], 1)).toEqual([Z, [0, -4.25, 0], Z]);
+  });
+});
+
+describe('alignToDeltas / targetCoordinate (fu 534: align to the floor, a guide or a value)', () => {
+  it('EVERY item moves, the first too: bottoms to Y 0; tops to Y 10; centres to 4.5', () => {
+    const a = item('a', [0, 2, 0], [1, 3, 1]), b = item('b', [0, -1, 0], [1, 5, 1]);
+    expect(alignToDeltas([a, b], 1, 'min', 0)).toEqual([[0, -2, 0], [0, 1, 0]]);
+    expect(alignToDeltas([a, b], 1, 'max', 10)).toEqual([[0, 7, 0], [0, 5, 0]]);
+    // a's centre 2.5 → 4.5: +2; b's 2 → 4.5: +2.5.
+    expect(alignToDeltas([a, b], 1, 'centre', 4.5)).toEqual([[0, 2, 0], [0, 2.5, 0]]);
+  });
+
+  it('already there: every delta 0', () => {
+    expect(alignToDeltas([item('a', [0, 0, 0], [1, 1, 1]), item('b', [3, 0, 0], [4, 2, 1])], 1, 'min', 0)).toEqual([Z, Z]);
+  });
+
+  it('a point has all three coordinates; an axis line its two fixed ones; an oblique line none', () => {
+    const point: Guide = { id: 'p', at: [12, 0, 3] };
+    const line: Guide = { id: 'l', at: [0, 4, 7], axis: 'x' };
+    const ray: Guide = { id: 'r', at: [0, 0, 0], to: [1, 2, 3] };
+    expect([0, 1, 2].map((a) => guideCoordinate(point, a as 0 | 1 | 2))).toEqual([12, 0, 3]);
+    expect([0, 1, 2].map((a) => guideCoordinate(line, a as 0 | 1 | 2))).toEqual([null, 4, 7]);
+    expect([0, 1, 2].map((a) => guideCoordinate(ray, a as 0 | 1 | 2))).toEqual([null, null, null]);
+  });
+
+  it('the floor is Y 0 and nothing on X or Z; a value is itself on every axis; a guide not among the given ones is none', () => {
+    expect([0, 1, 2].map((a) => targetCoordinate({ kind: 'floor' }, a as 0 | 1 | 2, []))).toEqual([null, 0, null]);
+    expect([0, 1, 2].map((a) => targetCoordinate({ kind: 'value', at: -2.5 }, a as 0 | 1 | 2, []))).toEqual([-2.5, -2.5, -2.5]);
+    const g: Guide = { id: 'p', at: [12, 0, 3] };
+    expect(targetCoordinate({ kind: 'guide', id: 'p' }, 2, [g])).toBe(3);
+    expect(targetCoordinate({ kind: 'guide', id: 'p' }, 2, [])).toBeNull();
+  });
+});
+
+describe('pitchDeltas (fu 535: equal centres)', () => {
+  // A [0,2] (c 1), B [3,9] (c 6), C [20,24] (c 22): pitch (22 − 1)/2 = 10.5, so B's centre goes to 11.5: +5.5.
+  it('three of different sizes, by hand: the middle centre to 11.5; the outer two stay', () => {
+    expect(pitchDeltas([item('a', [0, 0, 0], [2, 1, 1]), item('b', [3, 0, 0], [9, 1, 1]), item('c', [20, 0, 0], [24, 1, 1])], 0))
+      .toEqual([Z, [5.5, 0, 0], Z]);
+  });
+
+  it('the same deltas whatever the selection order; ordered by centre, not by min', () => {
+    // W [0,10] (c 5, min 0); N [1,2] (c 1.5, min 1): by min W is first, by centre N is.
+    const w = item('w', [0, 0, 0], [10, 1, 1]), n = item('n', [1, 0, 0], [2, 1, 1]), e = item('e', [30, 0, 0], [31, 1, 1]);
+    // Centres 1.5 (N), 5 (W), 30.5 (E): pitch 14.5, W's centre to 16: +11. W [11,21] clears N's 2 and E's 30.
+    expect(pitchDeltas([w, n, e], 0)).toEqual([[11, 0, 0], Z, Z]);
+    expect(pitchDeltas([e, w, n], 0)).toEqual([Z, [11, 0, 0], Z]);
+  });
+
+  it('ten parts: each centre placed from the first, exactly c0 + j × pitch, never by a running sum', () => {
+    const its = Array.from({ length: 10 }, (_, j) => item(`p${j}`, [j * 0.37 + (j % 3) * 0.01, 0, 0], [j * 0.37 + (j % 3) * 0.01 + 0.1 + 0.01 * j, 1, 1]));
+    const d = pitchDeltas(its, 0) as number[][];
+    const c = (k: number) => (its[k]!.min[0]! + its[k]!.max[0]!) / 2;
+    const pitch = (c(9) - c(0)) / 9;
+    for (let j = 1; j < 9; j += 1) expect(c(j) + d[j]![0]!).toBeCloseTo(c(0) + j * pitch, 12);
+  });
+
+  it('refuses when two neighbours would overlap; a zero gap is allowed', () => {
+    // A [0,2] (c 1), C [12,14] (c 13): pitch 6. B [1.5,14.5] (c 8) to centre 7: [0.5,13.5], over A: refused.
+    const a = item('a', [0, 0, 0], [2, 1, 1]), c = item('c', [12, 0, 0], [14, 1, 1]);
+    expect(pitchDeltas([a, item('b', [1.5, 0, 0], [14.5, 1, 1]), c], 0)).toEqual({ refused: 'These parts would overlap with equal centres along X.' });
+    // B [3,13] (c 8) to centre 7: [2,12], touching both: allowed.
+    expect(pitchDeltas([a, item('b', [3, 0, 0], [13, 1, 1]), c], 0)).toEqual([Z, [-1, 0, 0], Z]);
+  });
+
+  it('already at equal centres: every delta 0 (no undo entry upstream)', () => {
+    expect(pitchDeltas([item('a', [0, 0, 0], [2, 1, 1]), item('b', [4.5, 0, 0], [8.5, 1, 1]), item('c', [11, 0, 0], [13, 1, 1])], 0)).toEqual([Z, Z, Z]); // centres 1, 6.5, 12
   });
 });
 

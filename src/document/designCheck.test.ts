@@ -852,6 +852,66 @@ describe('leaning parts (splayed legs §7): extended, never weakened', () => {
     const load = box('Load', [2, 17.5, -4], [8, 6, 8]);
     expect(report(docOf(...inward, seatAt(16), load))).toEqual(['tips:']);
   });
+
+  it("a leaning (real-bodied) part's wood is weighed (fu 525) at its density too: heavier walnut legs pull the centre in", () => {
+    const inward = fourLegs(-0.25, -0.25, 1).map(level);
+    const load = box('Load', [2, 17.5, -4], [8, 6, 8]);
+    const beyond = (doc: FlatDocument) => Number(/centre of mass is ([\d.]+)in beyond/.exec(tips(doc)[0]!.message)![1]);
+    const pine = beyond(docOf(...inward.map((b) => ({ ...b, material: 'pine' })), { ...seatAt(16), material: 'pine' }, { ...load, material: 'pine' }));
+    const walnut = beyond(docOf(...inward.map((b) => ({ ...b, material: 'walnut' })), { ...seatAt(16), material: 'pine' }, { ...load, material: 'pine' }));
+    expect(walnut).toBeLessThan(pine);
+  });
+});
+
+describe('tips by density (fu 525)', () => {
+  const as = (b: Board, material: string): Board => ({ ...b, material });
+
+  // Base 10x1x10 (100 in³, centre x 5) under a 21in beam (210 in³, centre x 10.5); the footprint's +X edge is x 10.
+  // By volume: (500 + 2205) / 310 = 8.7258, 1.274 inside: stands. Pine base (28), oak beam (44):
+  // (100·28·5 + 210·44·10.5) / (2800 + 9240) = 111020 / 12040 = 9.2209, 0.779 inside: tips.
+  it('a heavy oak beam on a light pine base tips where volume says it stands', () => {
+    expect(tips(docOf(span('Base', [0, 0, 0], [10, 1, 10]), span('Beam', [0, 1, 0], [21, 2, 10])))).toEqual([]);
+    const v = tips(docOf(as(span('Base', [0, 0, 0], [10, 1, 10]), 'pine'), as(span('Beam', [0, 1, 0], [21, 2, 10]), 'oak')));
+    expect(v).toHaveLength(1);
+    expect(v[0]!.message.startsWith('The piece would tip toward +X: its centre of mass is 0.779in inside the edge')).toBe(true);
+  });
+
+  // L = 21.8 tips by volume (0.955 inside). Oak base, pine beam: (100·44·5 + 218·28·10.9) / (4400 + 6104) = 88533.6 / 10504
+  // = 8.4286, 1.571 inside: stands.
+  it('a light pine beam on a heavy oak base stands where volume says it tips', () => {
+    expect(tips(cantilever(21.8))).toHaveLength(1);
+    expect(tips(docOf(as(span('Base', [0, 0, 0], [10, 1, 10]), 'oak'), as(span('Beam', [0, 1, 0], [21.8, 2, 10]), 'pine')))).toEqual([]);
+  });
+
+  it('one material throughout weighs by volume, byte for byte: the same message as today', () => {
+    const today = tips(cantilever(21.8));
+    expect(tips(docOf(as(span('Base', [0, 0, 0], [10, 1, 10]), 'oak'), as(span('Beam', [0, 1, 0], [21.8, 2, 10]), 'oak')))).toEqual(today);
+    expect(tips(docOf(as(span('Base', [0, 0, 0], [10, 1, 10]), 'oak'), as(span('Beam', [0, 1, 0], [21.8, 2, 10]), 'maple')))).toEqual(today); // both 44
+  });
+
+  it('a material with no density: the WHOLE piece by volume (never a guess for one part)', () => {
+    const doc: FlatDocument = {
+      ...docOf(as(span('Base', [0, 0, 0], [10, 1, 10]), 'm-s-reclaimed'), as(span('Beam', [0, 1, 0], [21, 2, 10]), 'oak')),
+      materials: [{ id: 'm-s-reclaimed', label: 'Reclaimed', color: '#888888', kind: 'solid' }],
+    };
+    expect(tips(doc)).toEqual([]);
+  });
+
+  it('a floating part of UNKNOWN density does not turn a mixed piece back to volume (only grounded parts count)', () => {
+    const doc: FlatDocument = {
+      ...docOf(as(span('Base', [0, 0, 0], [10, 1, 10]), 'pine'), as(span('Beam', [0, 1, 0], [21, 2, 10]), 'oak'),
+        as(box('Far', [60, 5, 0], [1, 1, 1]), 'm-s-reclaimed')),
+      materials: [{ id: 'm-s-reclaimed', label: 'Reclaimed', color: '#888888', kind: 'solid' }],
+    };
+    expect(tips(doc)[0]!.message).toContain('0.779in inside');
+  });
+
+  it('a floating part is not grounded, so its material does not make the piece mixed', () => {
+    const doc = docOf(as(span('Base', [0, 0, 0], [10, 1, 10]), 'oak'), as(span('Beam', [0, 1, 0], [21.8, 2, 10]), 'oak'),
+      as(box('Far', [60, 5, 0], [1, 1, 1]), 'pine'));
+    expect(tips(doc)).toEqual(tips(cantilever(21.8)));
+  });
+
 });
 
 // Round tenons Task 7 (Review Focus 5): tenon-free LEANING documents take every path as before. The shas were captured on

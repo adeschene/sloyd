@@ -186,3 +186,13 @@ Production: bundle hash, CSP and storage cleared. No paid runs.
    - equal centres;
    - spacing by a typed gap;
    - a viewport gesture.
+
+## Amended 2026-12-09 — equal centres and align targets (fu 535, fu 534)
+
+Design: `2026-12-09-sloyd-followups-525-534-535-540-design.md` §1, §2. **Equal centres** (`pitchDeltas`, store `pitchItems`): a third row,
+`Equal centres`, with three or more items; ordered by centre, the outer two fixed, each inner centre at `c_first + j × pitch` (exact, inv
+25); refused before any edit when neighbours would overlap: `These parts would overlap with equal centres along X.` **Align to**
+(`alignToDeltas`, `targetCoordinate`, store `alignItems(axis, edge, to)`): a select in the head, `Selected first` (as before), `Floor`
+(Y only; X and Z disabled), `A value` (a `Coordinate` length field, the document's units), and each VISIBLE guide with a coordinate on an
+axis (`Point at 20", 2", 3"`, `Line along X at Y 5", Z 10"`; an oblique line is never offered; an axis line's own axis disabled). Any
+target but the first moves EVERY item (the note reads `every selected part moves`); exact; one undo entry; a no-op writes nothing.

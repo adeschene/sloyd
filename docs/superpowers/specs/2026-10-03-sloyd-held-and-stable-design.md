@@ -252,3 +252,7 @@ watches.
 - Racking and lateral stability.
 - Load on a span (a long shelf sagging).
 - Any change to the existing `unsupported` rule.
+
+## Amended 2026-12-09 — density per material (fu 525)
+
+§8's "density per material" is now in scope for STABLE only: see the weight spec's "Amended 2026-12-09 — density in the tip check".

@@ -43,6 +43,42 @@ describe('alignItems / distributeItems (align spec §5)', () => {
     expect(pos('b')[1]).toBe(1 + (9 - 1 - 1) / 2); // a flat part's Y extent is its thickness, 1
   });
 
+  it('equal centres along Y (fu 535): ONE undo entry; the middle centre to the middle; refused while exploded', () => {
+    // Y extents (thickness 1): a [0,1] c 0.5, b [5,6] c 5.5, c [9,10] c 9.5: b's centre to 5, so b's y to 4.5.
+    expect(s().pitchItems(1)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    expect(pos('b')[1]).toBe(4.5);
+    const after = s().doc;
+    s().pitchItems(1);
+    expect(s().doc).toBe(after);
+    setup(three(), ['a', 'b', 'c']);
+    s().setExplode(0.5);
+    const before = s().doc;
+    expect(s().pitchItems(1)).toBeNull();
+    expect(s().doc).toBe(before);
+  });
+
+  it('fu 534: to the floor, every part moves (the first too); ONE undo entry; X has no floor', () => {
+    expect(s().alignItems(1, 'min', { kind: 'floor' })).toBeNull();
+    expect(s().past).toHaveLength(1);
+    expect([pos('a')[1], pos('b')[1], pos('c')[1]]).toEqual([0, 0, 0]);
+    const after = s().doc;
+    s().alignItems(0, 'min', { kind: 'floor' });
+    expect(s().doc).toBe(after);
+  });
+
+  it('fu 534: to a typed value, exact; to a guide point; a HIDDEN guide moves nothing', () => {
+    s().alignItems(0, 'max', { kind: 'value', at: 1 / 3 });
+    expect(pos('a')[0]).toBe(1 / 3 - 10);
+    useStore.setState({ doc: { ...s().doc, guides: [{ id: 'g', at: [0, 7.125, 0] }] } });
+    s().alignItems(1, 'min', { kind: 'guide', id: 'g' });
+    expect([pos('a')[1], pos('b')[1], pos('c')[1]]).toEqual([7.125, 7.125, 7.125]);
+    useStore.setState({ hiddenGuideIds: ['g'] });
+    const before = s().doc;
+    s().alignItems(1, 'max', { kind: 'guide', id: 'g' });
+    expect(s().doc).toBe(before);
+  });
+
   it('refused while exploded, and while gesturing', () => {
     s().setExplode(0.5);
     const before = s().doc;
