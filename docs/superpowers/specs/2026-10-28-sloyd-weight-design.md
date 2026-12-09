@@ -277,3 +277,16 @@ No paid runs needed.
   to the total (float order) and the nulls are exactly its `unweighed`. It is the wood the MODEL keeps, never the stock bought: the
   words "in the finished piece" say so. Weighing the stock bought (offcuts and allowances) is residue, fu 995, ask first.
 - **Cost if wrong.** Display only; nothing stored; no schema change, rollback free.
+
+## Amended 2026-12-09 — the stock bought (fu 995 (a); the user's pick 2026-12-09, "let's do 995 next")
+
+- **Replaces the 2026-12-09 block's "Weighing the stock bought … is residue".** Each Buying entry adds, after its finished-piece note,
+  "As bought: about 9.5 lb." — what its lines BUY, offcuts and allowances included — or "As bought: about 72 lb, not counting 1 part
+  not placed." when Buying could not place a part (end grain, fits no stock or no sheet). No note when the material has no density
+  (the finished-piece note already says not known) or when nothing is bought.
+- **The volume** comes from `buildPurchase`'s optional `bought` map, in the same visit as each line: board feet `net × wasteFactor`
+  (splines, keys and loose tenons included); sheets × the sheet's area × the line's thickness; by the piece, each board bought at its
+  ACTUAL size (nominal sizes are stored actual; glue-up strips are inside the boards). The purchase object is byte for byte as before.
+  **The weight** is `stockWeight` (`weight.ts`, inv 63), the only reader. Edge tape and hardware are not weighed (no weights).
+- **Cost if wrong.** Display only; nothing stored; no schema change, rollback free.
+
