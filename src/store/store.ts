@@ -24,7 +24,7 @@ import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type LooseApronO
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
-import { applyDovetails, dovetailCutRefusal, dovetailPlan } from '../document/dovetails';
+import { applyDovetails, dovetailCutRefusal, dovetailPartners, dovetailPlan } from '../document/dovetails';
 import { addedJointHit, jointZones, mortiseZoneHit } from '../document/jointOverlap';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
@@ -2823,14 +2823,18 @@ export const useStore = create<StoreState>((set, get) => {
         b.id === boardId ? withTenons(b, tenonsOf(b).filter((t) => t.id !== tenonId)) : b)));
       judgeHeld();
     },
-    // Dovetails (spec §4): as removeTenon, through mapWorld (a Shape's dovetails are SHARED, written once, inv 45);
-    // `withDovetails` keeps canonical order and drops the key when the list empties. Held points re-judged (inv 24).
+    // Dovetails (spec §4, Amended fu 504): Remove takes the JOINT: the end's corner partner's dovetail too, followed to a fixed
+    // point (`dovetailPartners`: a Shape's dovetails are SHARED, inv 45, so a linked twin's own partner goes as well); an end
+    // with no stored partner takes only itself. Through mapWorld, one edit, one undo entry; `withDovetails` keeps canonical order
+    // and drops the key when the list empties. Held points re-judged (inv 24).
     removeDovetail: (boardId, dovetailId) => {
       if (readOnly() || get().gesturing) return;
-      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      const world = worldParts(get().doc);
+      const board = world.find((b) => b.id === boardId);
       if (!board || !dovetailsOf(board).some((d) => d.id === dovetailId)) return;
+      const gone = dovetailPartners(world, dovetailId);
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
-        b.id === boardId ? withDovetails(b, dovetailsOf(b).filter((d) => d.id !== dovetailId)) : b)));
+        dovetailsOf(b).some((d) => gone.has(d.id)) ? withDovetails(b, dovetailsOf(b).filter((d) => !gone.has(d.id))) : b)));
       judgeHeld();
     },
 

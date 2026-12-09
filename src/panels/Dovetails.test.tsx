@@ -217,15 +217,28 @@ describe('the Dovetails section (spec §4)', () => {
 });
 
 describe('the single-part Dovetails section (spec §4)', () => {
-  it('a dovetailed side lists each end\'s cut-list line and Remove; Remove takes that end only', async () => {
+  it('a dovetailed side lists each end\'s cut-list line and Remove, with the part it reaches; Remove takes the joint (fu 504)', async () => {
     open(dovetailed(), 'Side left');
     expect(screen.getByRole('heading', { name: /^Dovetails\s*·\s*2$/ })).toBeTruthy();
     const rows = screen.getAllByRole('group', { name: /^Through dovetails/ });
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByText(/at the length min end; this part has the tails, each 1-3\/16" wide at the end\.$/)).toBeTruthy();
+    // Each end names its own partner, before the click.
+    const reach = rows.map((r) => within(r).getByText(/^Remove takes the whole joint: the dovetail on (Front|Back) goes too\.$/).textContent);
+    expect(new Set(reach).size).toBe(2);
+    const partner = reach[0]!.includes('Front') ? 'f' : 'b';
+    const before = worldParts(s().doc).find((b) => b.id === partner)!.dovetails!.length;
     await userEvent.click(within(rows[0]!).getByRole('button', { name: 'Remove' }));
     expect(worldParts(s().doc).find((b) => b.id === 'l')!.dovetails!.map((d) => d.end)).toEqual(['max']);
+    expect(worldParts(s().doc).find((b) => b.id === partner)!.dovetails!.length).toBe(before - 1);
     expect(s().past.length).toBe(1);
+  });
+
+  it('an end with nothing to meet shows no reach note (fu 504: Remove takes only itself)', () => {
+    const doc = dovetailed();
+    open({ ...doc, boards: doc.boards.filter((b) => b.id !== 'f' && b.id !== 'b') }, 'Side left');
+    expect(screen.getAllByRole('group', { name: /^Through dovetails/ })).toHaveLength(2);
+    expect(screen.queryByText(/^Remove takes the whole joint/)).toBeNull();
   });
 
   it('a part resized so its dovetail faults shows the fault note', () => {
@@ -423,7 +436,7 @@ describe('the orphaned-dovetail note (fu 979)', () => {
     s().selectBoard('l');
     render(<Properties />);
     expect(orphanNotes()).toEqual([
-      'Nothing meets this dovetail now: the part it was cut to meet has been deleted, or one of the two has been moved. Move them back together, or Remove the dovetail: it is shared with other parts (copies or linked parts), so Remove takes it off them too.',
+      'Nothing meets this dovetail now: the part it was cut to meet has been deleted, or one of the two has been moved. Move them back together, or Remove the dovetail: it is shared with other parts (copies or linked parts), so Remove takes it off them too, and off any part they meet.',
     ]);
   });
 });
