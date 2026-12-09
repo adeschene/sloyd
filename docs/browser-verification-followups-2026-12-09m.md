@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09m` (fu 436 + 448, the leg follow)
 
-**Status: RUN 2026-12-09, 3/3 PASS; NOT merged.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09m`) in the
+**Status: RUN 2026-12-09, 3/3 PASS; MERGED `6e4fe938`, DEPLOYED 2026-12-09.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09m`) in the
 user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. No paid run. One new project, `fu 436 + 448 check:
 levelled splayed stool, sockets to be bored (2026-12-09)` (the `stoolDocument` fixture: four levelled legs at rake 8°, splay 12°,
 linked by role, a 14 × 1-1/2 × 14 seat), made with `storage.createProject(…, { activate: false })`, opened by `setActiveProject`

@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `9489361b` (master, merge of `followups-2026-12-09k-479`: fu 531, 479), bundle `index-DT2qDGLi.js`, CSS `index-DtMjK94d.css`, SCHEMA 51** (2026-12-09; `docs/rounds.md`).
-- **Rollback:** SCHEMA 51: every earlier build (nearest `44bea8e0`, `index-D-XHUY3F.js`, schema 50) REFUSES every project saved since: export first (`docs/rounds.md`). The fu 531 commits (`b9a5e145`, schema 50) were never deployed alone. Runbook: `DEPLOYMENT.local.md`.
+- **Production: `6e4fe938` (master, merge of `followups-2026-12-09lm-check`: fu 550, 436 + 448), bundle `index-DvLHC_2t.js`, CSS `index-DtMjK94d.css`, SCHEMA 51** (2026-12-09; `docs/rounds.md`).
+- **Rollback:** to `9489361b` (`index-DT2qDGLi.js`) free; past it (nearest `44bea8e0`, schema 50) REFUSES every project saved at 51: export first (`docs/rounds.md`). Runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)" (and a real print of fu 985's and 980's warnings, and of fu 528's seven new label sheets). From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).

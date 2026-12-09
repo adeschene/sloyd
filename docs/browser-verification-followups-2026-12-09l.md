@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09l` (fu 550)
 
-**Status: RUN 2026-12-09, 4/4 PASS; NOT merged.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09l`) in the
+**Status: RUN 2026-12-09, 4/4 PASS; MERGED `6e4fe938`, DEPLOYED 2026-12-09.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09l`) in the
 user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. No paid run. One new project, `fu 550 check: rounded
 top with an All round roundover (2026-12-09)`: a 30 × 18 × 3/4 Top with four 2" rounded corners, grouped as `Assembly 1` (the
 Overall size section shows for an assembly), a 1/4" roundover added through the Profiles panel (a scripted one was dropped by the
