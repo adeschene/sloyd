@@ -390,7 +390,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     only on an UPRIGHT part. **A lean-free document is byte for byte as before.** `position` stays the PRE-lean min corner;
     the lean turns about the PIVOT (the top's centre), which a resize keeps. **Mirrors flip it by `leanFlip` only.** Every
     part→world crossing composes it; extents come from `partBounds` (**a leaning part's pre-lean box is never presented as its
-    extent**; no box fast path). Drags round the DELTA. Level the ends is never automatic. Checks extended, never weakened;
+    extent**; no box fast path). Drags round the DELTA. Level the ends is automatic ONLY as the leg follow (a lean or section edit on a leg levelled before it; skipped, never refused; fu 436 + 448). Checks extended, never weakened;
     joinery and Repair refuse, Refine keeps; the cut list ignores it.
 
 58. **A round tenon is a STORED feature of a part's end, and `roundTenons.ts` is its ONE home**.
@@ -524,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1000). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1001). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

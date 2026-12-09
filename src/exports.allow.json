@@ -205,7 +205,6 @@
  "document/leanKeep.ts:kindHasSplines",
  "document/legSockets.ts:LegPatch",
  "document/legSockets.ts:LegTenonPlan",
- "document/legSockets.ts:isSocketOf",
  "document/legSockets.ts:legTenonPlan",
  "document/legSockets.ts:socketFaulted",
  "document/legSockets.ts:socketRow",

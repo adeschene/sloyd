@@ -261,6 +261,8 @@ A button in the Lean section. My calls throughout.
     sightline dimension. The builder defines the test structurally.
   - Re-levelling is never automatic in v1. That is narrower and avoids a hidden derived cut. Record a follow-up for
     automatic re-levelling.
+    *(Amended, fu 436 + 448, 2026-12-09:* automatic as the leg follow after a lean or section edit on a levelled leg; see
+    `2026-12-09-sloyd-leg-follow-design.md` and inv 57.*)*
 
 ## 6. Where the lean is applied
 
