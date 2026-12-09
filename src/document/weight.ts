@@ -176,6 +176,16 @@ export function weightByMaterial(flat: FlatDocument, loose?: readonly LooseJoint
   return new Map([...acc].sort(([a], [b]) => rank(order, a) - rank(order, b) || a.localeCompare(b)));
 }
 
+/**
+ * Pounds of STOCK BOUGHT (fu 995): `cubicInches` of `material` (`buildPurchase`'s `bought` volume, what Buying's lines buy, offcuts
+ * and allowances included) at the catalog's density; null when the material has none. The one weight that is not the wood the
+ * model keeps: Buying's "As bought" note reads it, and nothing else (never the cut list, `weightOf` or any check).
+ */
+export function stockWeight(material: string, cubicInches: number, catalog: MaterialCatalog): number | null {
+  const density = catalog.get(material)?.density;
+  return density === undefined ? null : pounds(cubicInches, density);
+}
+
 /** The parts `partIds` names (flat ids), each core plus its own strips. `loose`: `flat`'s loose joints when the caller has them
  *  (Properties' `looseJointsOf`, fu 910); omitted, `jointFills` recognises them. */
 export function selectionWeight(flat: FlatDocument, partIds: ReadonlySet<string>, loose?: readonly LooseJoint[]): WeightSummary {

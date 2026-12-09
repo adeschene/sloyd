@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
-import { buyingWeightNote } from '../document/cutlist';
-import { weightByMaterial } from '../document/weight';
+import { boughtWeightNote, buyingWeightNote } from '../document/cutlist';
+import { stockWeight, weightByMaterial } from '../document/weight';
+import { catalogOf } from '../document/materials';
 import { isMetric } from '../units/length';
 import { PartDiagram } from './PartDiagram';
 import { DovetailBench } from './DovetailBench';
@@ -61,7 +62,10 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   const rowNumbers = new Map(list.groups.flatMap((g) => g.rows).flatMap((r) => [...r.boardIds, ...r.stripIds].map((id) => [id, r.number] as const)));
   // Hardware (spec §4): totals read the STORED doc (flat has no definitions); not part of the numbered series or the balloons.
   const hardware = hardwareTotals(doc);
-  const purchase = buildPurchase(flat, list, shop, hardware);
+  // The stock each material's lines buy (fu 995), filled by buildPurchase.
+  const bought = new Map<string, number>();
+  const purchase = buildPurchase(flat, list, shop, hardware, bought);
+  const catalog = catalogOf(flat);
   // Each Buying entry's weight in the finished piece (fu 524): `weightOf` split by material (inv 63).
   const byMaterial = weightByMaterial(flat);
   // Buying's layouts also number each glue strip with its PART's row (glue-ups spec §5), as two parts of one row share one.
@@ -307,6 +311,12 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
                 {e.lines.map((line, i) => <p className="cutlist-buying-line" key={`l${i}`}>{line}</p>)}
                 {e.notes.map((note, i) => <p className="cutlist-buying-note" key={`n${i}`}>{note}</p>)}
                 {byMaterial.has(e.material) && <p className="cutlist-buying-note cutlist-buying-weight">{buyingWeightNote(byMaterial.get(e.material)!, flat.units)}</p>}
+                {(() => {
+                  // fu 995: what the lines buy weighs; nothing when nothing is bought or the material has no density.
+                  const v = bought.get(e.material) ?? 0;
+                  const lb = v > 0 ? stockWeight(e.material, v, catalog) : null;
+                  return lb !== null && <p className="cutlist-buying-note cutlist-buying-bought">{boughtWeightNote(lb, e.unplaceable, flat.units)}</p>;
+                })()}
                 {layouts && e.layouts.map((l) => <SheetLayout key={l.key} nesting={l.nesting} stock={l.stock} noun={l.title} numbers={boardNumbers} />)}
               </div>
             ))}
