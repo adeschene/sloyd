@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-09g (fu 996 (a); no schema change):** MERGED `d69f24c7`, DEPLOYED 2026-12-09 (`index-iWizuJTS.js`, CSS `index-pHFhcAz1.css`; rollback to `d6929444` free) on the user's "merge and deploy". Browser check 4/4 PASS. OWED: the user's read of "Stock to buy: about 8.1 lb" and its tails (", not counting Ash (no density)", ", not counting 1 part not placed", joined by "and"; "Stock to buy: weight not known (Ash has no density)").
+- **Follow-ups 2026-12-09g (fu 996 (a); no schema change):** MERGED `d69f24c7`, DEPLOYED 2026-12-09 (`index-iWizuJTS.js`, CSS `index-pHFhcAz1.css`; rollback to `d6929444` free) on the user's "merge and deploy". Browser check 4/4 PASS. The Stock to buy wording APPROVED by the user 2026-12-09; nothing owed.
 - **Follow-ups 2026-12-09f (fu 995 (a); no schema change):** MERGED `d6929444`, DEPLOYED 2026-12-09 (`index-ByaTAm2W.js`; rollback to `8dae8307` free) on the user's "merge and deploy". Browser check 4/4 PASS. The As bought wording APPROVED by the user 2026-12-09; nothing owed. Residue fu 996 ((a) picked by the user 2026-12-09).
 - **Follow-ups 2026-12-09e (fu 504, 524, 529; no schema change):** MERGED `8dae8307`, DEPLOYED 2026-12-09 (`index-qW0chs27.js`; rollback to `2d198741` free) on the user's "merge and deploy". Browser check 7/7 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09e.md`). The new wordings (fu 504's reach note and orphan-note clause, fu 524's Buying sentence) APPROVED by the user 2026-12-09; nothing owed. Residue fu 995 ((a) ask first).
 - **Follow-ups 2026-12-09b (fu 451, 452, 515, 606; no schema change):** MERGED `7a7c389d`, DEPLOYED 2026-12-09 (`index-DsRiTfxr.js`; rollback to `c3352248` free) on the user's "merge and deploy". Browser check RUN 2026-12-09, rows 1–4 PASS, row 5 PASS for the build (it found a mark wrapping at its hyphen, fixed `8ef6852d`) (`docs/browser-verification-followups-2026-12-09b.md`). OWED: fu 515's stations line by the user's eye on screen and in print.
@@ -13195,5 +13195,5 @@ DEPLOYED 2026-12-09 (`d69f24c7`, `index-iWizuJTS.js`).
 Under the money total: "Stock to buy: about 8.1 lb", naming what it leaves out (", not counting Ash (no density)", ", not counting 1
 part not placed", both joined by "and"); "Stock to buy: weight not known (Ash has no density)" when nothing is weighed; no line when
 nothing is bought. `stockWeights` (`weight.ts`, inv 63), `boughtTotalLine` (`cutlist.ts`). Spec amended (weight, "Amended 2026-12-09 —
-the total stock bought"). Browser check 4/4 PASS (`docs/browser-verification-followups-2026-12-09g.md`). OWED: the user's read of the
-line. No new residue. (b), (c) record-only.
+the total stock bought"). Browser check 4/4 PASS (`docs/browser-verification-followups-2026-12-09g.md`). The line APPROVED by the user
+2026-12-09. No new residue. (b), (c) record-only.
