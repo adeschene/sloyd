@@ -267,6 +267,18 @@ export function levelForLean(world: Board): boolean {
 }
 
 /**
+ * `isLevelled` without the grid (fu 463), the Lean section's stale-note test: the part carries BOTH recognised level cuts, each
+ * level for the lean it has (`levelForLean`), and the foot's level face lies on the floor (world y 0 within 1e-9: `levelPlan`
+ * always cuts the foot through y 0). So a lean or Set edit, a missing end cut, or a resize or move that lifts or sinks the foot
+ * (a leaning part's resize keeps its pivot, the top) all read as not levelled; a units switch does not.
+ */
+export function levelledOnFloor(world: Board): boolean {
+  // A level down face on a leaning part is the foot cut's, so the floor test also asks for the foot cut.
+  if (!world.angleCuts.some((c) => levelCutOf(c) === 'top') || !levelForLean(world)) return false;
+  return levelFaces(world).some((f) => !f.up && Math.abs(f.y) <= EPS);
+}
+
+/**
  * Whether `levelPlan` would change nothing (1e-9): the length, the position and both level cuts as planned. False for a
  * part that does not lean (there is nothing levelled to keep) and for a refused plan. Task 8's stale note reads it.
  */

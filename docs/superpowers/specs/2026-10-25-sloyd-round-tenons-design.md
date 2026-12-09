@@ -442,10 +442,11 @@ new, invariants 2, 38, 39, 40, 41, 44, 45, 48, 50, 56 and 57 extended (`docs/inv
 - **Ruling T9d is OVERTURNED (fu 463).** `legsUnder`'s tenoned branch no longer asks `isLevelled(leg, units)` but `levelForLean(leg)`
   (`levelEnds.ts`): every recognised level cut's face is level in the world (`levelFaces`, LEVEL_EPS = 1e-9). Units-free, so a units
   switch never loses a leg (inv 52); a rake, splay or Set edit not yet re-levelled tilts the ends, and the leg is not found, as
-  before. `legsUnder` drops its `units` parameter. The Lean section's stale note (§5 of the splayed legs spec) reads the same
-  predicate. `isLevelled` keeps its meaning ("Level the ends would change nothing", grid-bound) as the store's no-op guard. Cost: a
-  leaning leg resized in Properties (its foot cut moved off the floor, the ends still level) is now found and shows no stale note
-  (fu 993 (a)).
+  before. `legsUnder` drops its `units` parameter. The Lean section's stale note (§5 of the splayed legs spec) reads
+  `levelledOnFloor`: `isLevelled` without the grid (the top cut present, `levelForLean`, the foot's level face at world y 0), so it
+  still shows for a resize or move that lifts the foot. `isLevelled` keeps its meaning ("Level the ends would change nothing",
+  grid-bound) as the store's no-op guard. Cost: a leaning leg resized in Properties (its foot off the floor, the ends still level)
+  is now FOUND by Bore leg sockets (the re-fit re-levels it; fu 993 (a)).
 - **§3.2's `meets-feature` (profile) EXEMPTS a straight profile clear of the disc (fu 467).** `tenonFaults` passes the tenon's
   diameter to `featuresMeeting`; a profile that is a view curve through `length` (never swept, never an end-edge profile, never a
   plain curve) whose waste misses the section's centred disc of that diameter (`profileClearOfDisc`, `circleMeetsWaste`: touching

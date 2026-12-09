@@ -286,6 +286,20 @@ describe('the Set select (square-set legs spec §3.2)', () => {
     }
   });
 
+  it('fu 463: a levelled leg whose foot leaves the floor (a resize keeps the top) still shows the note; units-free', async () => {
+    open([leg({ length: 28.2 })]);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Level the ends' }));
+    expect(screen.queryByText(STALE)).toBeNull();
+    // A Properties resize of a leaning part keeps its pivot (the top), so the levelled foot rises off the floor.
+    act(() => { useStore.getState().updateBoard('a', { length: part('a').length - 0.5 }); });
+    expect(screen.getByText(STALE)).toBeInTheDocument();
+    // Back to the floor: no note, in either units.
+    act(() => { useStore.getState().updateBoard('a', { length: part('a').length + 0.5 }); });
+    expect(screen.queryByText(STALE)).toBeNull();
+    act(() => useStore.getState().setUnitsDisplay('metric-mm'));
+    expect(screen.queryByText(STALE)).toBeNull();
+  });
+
   it('the stale note appears after a Set change on a levelled leg', async () => {
     open([leg()]);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Level the ends' }));

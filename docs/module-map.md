@@ -433,7 +433,8 @@ src/
 │   │                     through the through centre; dirOf: a dimension's world direction signed by `reversed` —, each end's
 │   │                     length change rounded UP to the grid, top through R — the recognised top cut on the axis, else the pivot),
 │   │                     isLevelled (the store's no-op guard; grid-bound), levelForLean (fu 463: every recognised level cut's face level, LEVEL_EPS,
-│   │                     units-free; legsUnder's tenoned branch and the Lean section's stale note), levelCutOf (ANY end miter is a level cut), sameLevelLine (compares `across` too)/depthFromMin; the refusals, verbatim;
+│   │                     units-free; legsUnder's tenoned branch), levelledOnFloor (isLevelled without the grid: the top cut, levelForLean, the
+│   │                     foot's level face at y 0; the Lean section's stale note), levelCutOf (ANY end miter is a level cut), sameLevelLine (compares `across` too)/depthFromMin; the refusals, verbatim;
 │   │                     round tenons: levelPlan's `opts.topAt` (a given top height, Tenon the legs) and roundUp exported (THE rounding rule);
 │   │                     apron tenons (inv 57, 67): `mortises` carried (levelEndMortises; LEVEL_CUTS_MORTISE for one the loader would drop), a
 │   │                     rect-tenoned part refused first (levelRemoveTenons, `opts.name` the caller's display name), isLevelled planned without the

@@ -7641,8 +7641,10 @@ through `isLevelled` too) but against inv 52's spirit (a units switch moves no n
 stool fitted in imperial lost all four legs after a switch to metric; metric → imperial kept them): levelling rounds UP, leaving up to
 one 1/16" step of overshoot, which the finer 1 mm grid re-rounds to a non-zero shortening. The named remedy was widened to ONE
 units-free predicate, `levelForLean` (`levelEnds.ts`: every recognised level cut's face level in the world, `levelFaces`, LEVEL_EPS =
-1e-9), read by `legsUnder`'s tenoned branch (which drops its `units` parameter) AND by the Lean section's stale note, which had the
-same bug in a worse form (`Ends were levelled for a different lean` on a leg whose lean had not changed; fixture 28.2" at y 2).
+1e-9), read by `legsUnder`'s tenoned branch (which drops its `units` parameter). The Lean section's stale note had the same bug in a
+worse form (`Ends were levelled for a different lean` on a leg whose lean had not changed; fixture 28.2" at y 2); it reads
+`levelledOnFloor`, `isLevelled` without the grid (the top cut, `levelForLean`, the foot's level face at world y 0 within 1e-9), so a
+resize or move that lifts a levelled foot still shows it (the final advisor review: `levelForLean` alone had dropped that prompt).
 `isLevelled` is unchanged and stays the store's no-op guard (Level the ends would change nothing), so pressing Level the ends after
 a switch still re-rounds to the new grid. Ruling T9d is overturned (the round tenons spec's *Amended* block). Browser check owed.
 Residue: fu 993.
@@ -13124,8 +13126,7 @@ constructed; the selection UI cannot select definition copies with partners toda
 **993. Residue of follow-ups 2026-12-09c (fu 453, 463, 467).** Record-only, each Claude's call. (a) fu 463: `legsUnder`'s tenoned
 branch now finds a leaning leg whose ends are level but whose length is off the grid (a leaning part resized in Properties keeps its
 pivot, so its level foot cut rises or sinks); before, `isLevelled` refused it. A re-fit re-levels it through `levelPlan`'s `topAt`;
-being found grants no support. The Lean note no longer shows on such a leg either (the lean is unchanged; the support check reports a
-foot off the floor). (b) fu 463: Level the ends pressed after a units switch re-rounds to the new grid (up to 1 mm shorter):
+being found grants no support. The Lean note still shows on it (`levelledOnFloor`). (b) fu 463: Level the ends pressed after a units switch re-rounds to the new grid (up to 1 mm shorter):
 `isLevelled` is grid-bound on purpose, as the store's no-op guard. (c) fu 453: a re-bore across seat copies (Shape users, mirrored
 placements) runs through the existing agreement check (`sameRowSet`, diameter included); not separately pinned. (d) fu 467: a plain
 CURVE through the length with a profile-free shape is not exempted though its wood would be the same (the follow-up named profiles; a

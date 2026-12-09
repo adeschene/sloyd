@@ -1408,7 +1408,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     leg's is not. Being found grants no support (support is the joint's, inv 39 (d)). A units switch never loses a leg (fu 463,
     overturning ruling T9d: the test was `isLevelled`, which re-plans on the project's grid, so an imperial-levelled leg read
     unlevelled in metric; inv 52). `isLevelled` ("Level the ends would change nothing") stays the store's no-op guard only; the
-    Lean section's stale note reads `levelForLean` too. **Tenon the legs** (`socketPlan(doc, seatId, diameter,
+    Lean section's stale note reads `levelledOnFloor` (`isLevelled` without the grid: the top cut present, `levelForLean`, and the
+    foot's level face at world y 0 within 1e-9), so a resize or move that lifts the foot still shows it. **Tenon the legs** (`socketPlan(doc, seatId, diameter,
     tenonLegs)`, the store's `boreLegSockets(seatId, diameter, tenonLegs?)`, the Holes panel's checkbox `Tenon the legs (replaces
     their top tenons)`, on by default): every leg that HAS its socket after the plan (bored now, or already bored) gets its TOP tenon
     fitted in the same `mapWorld` edit and undo entry (`fitTop` / `legTenonPlan`): the top through `levelPlan(leg, units, { topAt:
@@ -1998,7 +1999,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       gives `start + snap(raw − start)`, and `moveGroupTo` with any moving part leaning gives `delta = snap(minCorner − bounds.min)`
       over `partsBounds`. The pre-lean corner is off-grid after Level the ends, so rounding it would lift a levelled foot off the floor.
       A lean-free drag is unchanged.
-    - **Level the ends is ordinary angle cuts** (`levelEnds.ts`: `levelPlan`, `isLevelled`, `levelForLean`, `levelCutOf`; the store's `levelEnds(id)`).
+    - **Level the ends is ordinary angle cuts** (`levelEnds.ts`: `levelPlan`, `isLevelled`, `levelForLean`, `levelledOnFloor`, `levelCutOf`; the store's `levelEnds(id)`).
       Both cuts are end miters (`kind 'miter'`, `face 'length'`) along `seamFree(lean).face` on a TURNED lean; on a SQUARE-SET
       lean each is ONE compound miter along the larger slope (ties within 1e-9: width), `across` the rest, none stored for a zero
       slope (inv 59); each end's length change is rounded UP to

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { isLevelled, levelCutOf, levelForLean, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, levelCutsStep, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
+import { isLevelled, levelCutOf, levelForLean, levelledOnFloor, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, levelCutsStep, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
 import { levelEndHoles, levelEndMortises, rebaseMortises, storableMortise, storableRow } from './holeRebase';
 import { mortiseFrame, stepCentre } from './mortises';
 import { holeInstances } from './holes';
@@ -269,6 +269,22 @@ describe('levelForLean (fu 463): level for the lean it has, units-free', () => {
     expect(isLevelled(b, MM)).toBe(false);
     expect(levelForLean(b)).toBe(true);
     expect(levelForLean(levelled(leg({ length: 28.2, position: [0, 2, 0] }), MM))).toBe(true);
+  });
+});
+
+describe('levelledOnFloor (fu 463): isLevelled without the grid', () => {
+  it('both cuts, level, the foot on the floor; not with either cut alone, a lifted foot, or a rake edit; either units', () => {
+    const b = levelled(leg({ length: 28.2, position: [0, 2, 0] }), IN);
+    expect(isLevelled(b, MM)).toBe(false);
+    expect(levelledOnFloor(b)).toBe(true);
+    expect(levelledOnFloor({ ...b, angleCuts: [cutOn(b, 'foot')] })).toBe(false);
+    expect(levelledOnFloor({ ...b, angleCuts: [cutOn(b, 'top')] })).toBe(false);
+    expect(levelledOnFloor({ ...b, position: [b.position[0], b.position[1] + 0.25, b.position[2]] })).toBe(false);
+    expect(levelledOnFloor({ ...b, lean: { ...b.lean!, z: slopeOf(5) } })).toBe(false);
+    // The foot re-levelled for a new rake and on the floor, the top left from the old one: not levelled.
+    const t = levelled({ ...b, lean: { ...b.lean!, z: slopeOf(5) } }, IN);
+    expect(levelledOnFloor(t)).toBe(true);
+    expect(levelledOnFloor({ ...t, angleCuts: [cutOn(t, 'foot'), cutOn(b, 'top')] })).toBe(false);
   });
 });
 
