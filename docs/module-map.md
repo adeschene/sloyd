@@ -1632,7 +1632,8 @@ src/
 │                     Holes (the Holes section: "+ Add hole ▾" — Hole, Shelf-pin row, Hinge cup —, one row type; an edit refused
 │                     when it ADDS a fault; Count 1→more seeds a pitch, chunk 1 R5; Tilt toward end / side with the Tilt end /
 │                     Tilt side selects and the `off square · sightline` readout, retilt on a face/flag/along change only;
-│                     Socket diameter + Bore leg sockets on an unleaned part with legs under it, the stale-socket note; round tenons:
+│                     Socket diameter + Bore leg sockets on an unleaned part with legs under it (a refusal in the red alert slot, a partial bore's
+│                     note in a `link-note` `role="status"` slot below it, fu 452; each action sets both), the stale-socket note; round tenons:
 │                     the checkbox `Tenon the legs (replaces their top tenons)`, on by default, and the stale tenon note per found leg);
 │                     RoundTenons (the Round tenons section, after Holes, round tenons §4: one row per end — Top/Bottom upright, else
 │                     Length min/max end —; `Add round tenon` with defaultTenon, withheld with its fault when the store would refuse it;
@@ -1673,7 +1674,9 @@ src/
 │                     on one row or two tiers, else SINGLE-VALUE mode — each distinct value once at its first span, ticks at every bound,
 │                     the overall H on both figures; measured with labelWidth/packRow, never re-derived; the pair never wraps; a
 │                     half-blind figure B draws a `.cutlist-bench-lap` band over [0, lap], its ticks run to the lap plane and its `lap`
-│                     label sits on the outside face's row);
+│                     label sits on the outside face's row); fu 515: figure A carries the `stations` line as a `.cutlist-bench-note` under its
+│                     svg (HTML, never measured, inv 19), each mark one `nowrap` `.cutlist-bench-mark` span (stationSpans) so the line
+│                     wraps only after a comma, never at a mark's own hyphen);
 │                     CutList renders a row's `benches` after its diagrams, under the same condition (a row without them renders as
 │                     before); PartDiagram exports VIEW_W (the bench sizes its figures from it); DimensionField's optional `prefix`
 │                     (text before the input, `.input-prefixed`; absent, the markup is exactly as before); the void store actions'
