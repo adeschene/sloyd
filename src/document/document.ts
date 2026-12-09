@@ -5,7 +5,7 @@ import type {
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
 } from './types';
 import type { SharedField } from './links';
-import type { Section } from './section';
+import { validSection, type Section } from './section';
 import type { LengthDisplay } from '../units/length';
 import { dissolveShapes, pruneShapes, isShaped } from './shapes';
 import { linksToShapes } from './linksToShapes';
@@ -80,7 +80,7 @@ export type { BoardSnapPoint, NewLine, SnapKind, SnapPoint } from './snapPoints'
 export { keepsCandidate, lineFaceCandidates } from './lineFaces';
 export { partBounds, partsBounds } from './worldBounds';
 export { leanMap } from './lean';
-export { keptBySection, sectionPlaneOf, sectionSpan, sectionCaps } from './section';
+export { keptBySection, sectionPlaneOf, sectionSpan, sectionCaps, validSection } from './section';
 export { unionLoops } from './outline';
 export type { Section, SectionAxis } from './section';
 
@@ -1279,7 +1279,6 @@ export function validateGuides(raw: unknown): Guide[] {
   return guides;
 }
 
-const SECTION_AXES = ['front', 'side', 'top'];
 const finite3 = (v: unknown): [number, number, number] | null => validPosition(v);
 
 /**
@@ -1305,9 +1304,8 @@ export function validateViews(raw: unknown): SavedView[] {
     if (typeof v.explode !== 'number' || !Number.isFinite(v.explode)) continue;
     let section: Section | null = null;
     if (v.section !== null && v.section !== undefined) {
-      const s = v.section as Record<string, unknown>;
-      if (typeof s !== 'object' || !SECTION_AXES.includes(s.axis as string) || typeof s.at !== 'number' || !Number.isFinite(s.at) || typeof s.flip !== 'boolean') continue;
-      section = { axis: s.axis as Section['axis'], at: s.at, flip: s.flip };
+      section = validSection(v.section);
+      if (!section) continue;
     } else if (v.section === undefined) continue;
     const hidden = Array.isArray(v.hidden) ? [...new Set(v.hidden.filter((h): h is string => typeof h === 'string'))] : [];
     const camera: SavedViewCamera = c.ortho

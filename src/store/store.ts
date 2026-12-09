@@ -9,6 +9,7 @@ import {
   toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment, unlinkParts,
 } from '../document/document';
 import { capEditSentence, capFault } from '../document/caps';
+import { validSection } from '../document/document';
 import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, RectTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
 import type { LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
@@ -1784,7 +1785,8 @@ export const useStore = create<StoreState>((set, get) => {
       set({ stretchGuide: g });
     },
     setSection: (next) => {
-      if (next !== null && !Number.isFinite(next.at)) return;
+      // The ONE section judge (fu 993 (f)): a finite `at`, a boolean `flip` and an axis the caps know, or nothing is set.
+      if (next !== null && !validSection(next)) return;
       set({ section: next });
     },
     setExplode: (amount) => {

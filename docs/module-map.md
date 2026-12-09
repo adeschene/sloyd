@@ -1370,7 +1370,8 @@ src/
 │   ├── sectionView.ts    section views on the Plans sheet (fu 256): sectionViewOf (flipped = the proper opposite view), markedView,
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
 │   │                     caps differ; boxes first)
-│   ├── section.ts        THE section cut (inv 51): Section, keptBySection (THE side test), sectionPlaneOf, sectionSpan,
+│   ├── section.ts        THE section cut (inv 51): Section, validSection (THE judge of a section: the loader's saved views and
+│   │                     the store's setSection, fu 993 (f)), keptBySection (THE side test), sectionPlaneOf, sectionSpan,
 │   │                     caps subtract a headed bore's stepped profile (head radius within its span, bore past it)
 │   │                     sectionCaps (board-local caps minus bores, a per-part local cache; a leaning part's caps clipped in the
 │   │                     pivot frame, its bores subtracted board-local first, and returned in leaned WORLD coordinates,
