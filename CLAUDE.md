@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `24bed17e` (master, merge of `followups-2026-12-08c`: fu 982, 978), bundle `index-BAAYeTU2.js`, CSS `index-BW1AkiON.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
-- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `7bda82a7`, `index-w7yfIgZB.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** branch `followups-2026-12-08d` (fu 983, 988, 979): browser check 8/8 PASS, copy fu 990 done: ready to merge; else the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)" (and a real print of fu 985's and 980's warnings). From 2026-12-13: 946 (D18).
+- **Production: `e95ed720` (master, merge of `followups-2026-12-08d`: fu 979, 983, 988, 990), bundle `index-BeGBrgYT.js`, CSS `index-BW1AkiON.css`, SCHEMA 49** (2026-12-09; `docs/rounds.md`).
+- **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `24bed17e`, `index-BAAYeTU2.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)" (and a real print of fu 985's and 980's warnings). From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
