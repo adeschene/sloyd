@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09e` (fu 504, 524, 529)
 
-**Status: RUN 2026-12-09, 7/7 PASS.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09e`) in the user's own Chrome
+**Status: RUN 2026-12-09, 7/7 PASS; MERGED `8dae8307` and DEPLOYED 2026-12-09 (`index-qW0chs27.js`).** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09e`) in the user's own Chrome
 over the MobaXterm tunnel, Claude driving claude-in-chrome. No paid run. Dovetail rows on copies made with `storage.createProject(…,
 { activate: false })` and opened from the Project menu: `fu 504 check: through drawer (2026-12-09)` (of `fu 514 check: through drawer
 (2026-12-08)`; restored by the Undo) and `fu 504 check: touching drawers (2026-12-09)` (of `fu 891 touching drawers check`; left with
