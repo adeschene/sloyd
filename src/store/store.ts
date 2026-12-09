@@ -1228,13 +1228,22 @@ function socketDoc(doc0: SloydDocument, seatId: string, diameter: number, tenonL
  * (never refuses the edit; the panels' stale notes say it). Pure; the caller writes the result in the edit's own `edit()`.
  */
 function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<string>): SloydDocument {
+  // Inv 4: an edit that changed nothing follows nothing (the store pushes no entry for the SAME document).
+  if (after === before) return after;
   const world0 = worldParts(before);
   const byId = new Map(world0.map((b) => [b.id, b]));
+  const now = new Map(worldParts(after).map((b) => [b.id, b]));
+  /** The edit changed what the follow reads: the lean, or the section (a re-picked equal value changes nothing). */
+  const changed = (b: Board) => {
+    const a = now.get(b.id);
+    return !!a && (a.width !== b.width || a.thickness !== b.thickness || JSON.stringify(a.lean) !== JSON.stringify(b.lean));
+  };
   const edited = new Map<string, Board>();
   for (const id of ids) {
     const b = byId.get(id);
-    if (b) for (const w of storageMates(before, world0, b)) edited.set(w.id, w);
+    if (b && changed(b)) for (const w of storageMates(before, world0, b)) edited.set(w.id, w);
   }
+  if (edited.size === 0) return after;
   let doc = after;
   // Level: one call per storage target, every user at its own old top (its highest level up face, the top cut's).
   const levelled = [...edited.values()].filter(levelledOnFloor);

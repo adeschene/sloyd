@@ -7320,6 +7320,7 @@ linked tops at different heights) deciding whether the edit itself is refused.
 **Status:** BUILT 2026-12-09 with fu 448 on `followups-2026-12-09m` (the user's pick, every call Claude's under "use your best
 judgement"; no schema change), not merged: the LEG FOLLOW, `docs/superpowers/specs/2026-12-09-sloyd-leg-follow-design.md`, inv 57
 amended. Residue fu 1001.
+**Status:** browser check 3/3 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09m.md`), with fu 448. Not merged.
 
 **437. Leaning parts with holes (splayed legs chunk 2, angled holes).** In chunk 1 a part with hole rows cannot take a lean (`A part
 with holes can't lean yet — that comes with angled holes.`) and a leaning part cannot take a hole row (`A leaning part can't take holes
@@ -13297,6 +13298,8 @@ ends under the follow (at most a grid step of length; the wood between floor and
 `world === null` guard (Clear does not follow) is belt and braces: the mutation that removes it survives, because a cleared leg
 has no lean to level and is not found under its seat. (h) record-only: seven existing tests reached a stale state through a
 lean or Set edit, which now follows; each keeps its intent through a path that does not (a length edit, a 1/4" move) or asserts
-the follow (`store.test.ts` levelEnds and fitted-leg cases, `Holes.test.tsx` two stale notes, `Lean.test.tsx` three). (g) record-only: a follow that is skipped says nothing beyond the panels'
+the follow (`store.test.ts` levelEnds and fitted-leg cases, `Holes.test.tsx` two stale notes, `Lean.test.tsx` three). (i) record-only: inv 4 on a section edit that changes nothing (a re-picked equal width) was BROKEN by the first build (a
+follow re-levelled anyway, one empty entry; found by the pre-done review); fixed by two guards in `followLegs`, each sufficient
+alone (mutated: the SAME document returns at once; only a leg whose lean or section changed follows), both removed fails. (g) record-only: a follow that is skipped says nothing beyond the panels'
 existing stale notes (no new copy).
 **Status:** record-only, (a)–(g).

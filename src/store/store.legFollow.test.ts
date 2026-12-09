@@ -102,6 +102,27 @@ describe('the leg follow on a section edit', () => {
     expect(socketed('Front right')).toBe(true);
   });
 
+  it('a section edit that changes nothing writes nothing (inv 4): the same width, or the same section re-picked', () => {
+    const before = s().doc;
+    s().updateBoards([part('Front right').id], { width: part('Front right').width });
+    expect(s().past).toHaveLength(0);
+    expect(s().doc).toBe(before);
+    s().updateBoards([part('Front right').id], { width: 1.5, thickness: 1.5 });
+    expect(s().past).toHaveLength(0);
+    expect(s().doc).toBe(before);
+    // The same section with another field: the edit lands, the follow touches nothing (the leg's length, cuts and the
+    // seat's rows exactly as they were).
+    const fr = part('Front right');
+    const holes = part('Seat').holes;
+    s().updateBoards([fr.id], { width: 1.5, material: 'oak' });
+    expect(s().past).toHaveLength(1);
+    expect(part('Front right').material).toBe('oak');
+    expect(part('Front right').length).toBe(fr.length);
+    expect(part('Front right').position).toEqual(fr.position);
+    expect(part('Front right').angleCuts).toEqual(fr.angleCuts);
+    expect(part('Seat').holes).toEqual(holes);
+  });
+
   it('a length edit does not follow (a re-level would put the old length back): the leg reads stale, as today', () => {
     s().updateBoards([part('Front right').id], { length: 18 });
     expect(part('Front right').length).toBe(18);
