@@ -6,6 +6,7 @@ import { DEFAULT_MATERIAL } from './types';
 import { depthAtCross, keptHalfSpace } from './angleCuts';
 import { axisFrame, boardExtents, snapStep, snapToGrid } from './geometry';
 import { createBoard } from './document';
+import { checkDesign } from './designCheck';
 import { nextId } from './ids';
 import { uniqueName } from './names';
 import { leanMap, leans } from './lean';
@@ -35,7 +36,7 @@ import { looseLeaning } from './looseTenonText';
 import { mapWorld, storageKey, updateContainer } from './treeEdit';
 import {
   APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
-  apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
+  apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronOverlapNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
@@ -704,6 +705,22 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   }
   // The SHALLOWEST fault names what no depth clears (a different mortise in the way, or a meeting); with none, the Auto refusal.
   return refuse(last ?? first);
+}
+
+/**
+ * Add apron's overlap notes (fu 704, the user's ruling: note, never refuse): after the add, every `overlap` the design check
+ * reports between the new apron (world id `apronId`) and another part, one `apronOverlapNote` each, in the check's order. The ONE
+ * overlap decider is the check (`checkDesign`, solids per inv 38), so a seated joint never reads as an overlap here and a
+ * box test never decides one. Empty when the apron is clear. Run once per Add, on the document as added (a cost of one
+ * whole-project check, at a click).
+ */
+export function apronOverlapNotes(doc: SloydDocument, apronId: string): string[] {
+  const flat = flatDocument(doc);
+  const name = flat.boards.find((b) => b.id === apronId)?.name;
+  if (name === undefined) return [];
+  const limits = { width: null, depth: null, height: null, maxParts: Infinity };
+  return checkDesign(flat, limits).filter((v) => v.kind === 'overlap' && v.parts.includes(name))
+    .map((v) => apronOverlapNote(name, v.parts.find((x) => x !== name) ?? name));
 }
 
 /** The panel's default Top (Global Constraints, spec §4): the lower of the two legs' highest world Y (`partBounds`, the

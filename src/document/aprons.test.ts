@@ -28,7 +28,7 @@ import { mortiseDrawState, mortiseFaults, mortiseShapes } from './mortises';
 import { rungLine, stretcherPlan } from './stretchers';
 import { STRETCHER_NOT_SQUARE } from './stretcherText';
 import {
-  apronFrame, apronOf, apronPlan, apronRefitPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan,
+  apronFrame, apronOf, apronOverlapNotes, apronPlan, apronRefitPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan,
   type ApronRefitPlan, type FoundDowelApron, apronTenonOffset, defaultTenon, defaultTenonLength, mortiseFor, outsideSign, type TenonApronOptions,
   defaultTenonOffset,
 } from './aprons';
@@ -39,7 +39,7 @@ import { mortiseJoints, seatedInMortise } from './mortiseJoints';
 import { mm } from './holes';
 import {
   APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronLinkedDisagree,
-  apronBoreFaulted, apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
+  apronBoreFaulted, apronEndTooSteep, apronOverlapNote, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   apronTurnedLeg, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronHaunchUnkept, apronMortiseFaulted, apronMortiseTooSteep, apronMortiseLinkNote,
   apronTenonFaulted, apronAmbiguousMortise, apronLinkedTenons, apronReadout, apronLinkedOutsides, apronLinkedSeated, apronMortiseWords,
 } from './apronText';
@@ -569,6 +569,24 @@ describe('apronPlan between unleaned posts (Review Focus 3)', () => {
   it('legs that do not share a material: the project default', () => {
     const doc = migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -6, { material: 'walnut' }), post('b', 'Post B', 6)] });
     expect(planOf(doc, ['a', 'b'], { ...D, top: 20 }).apron.material).toBe(createBoard().material);
+  });
+
+  it('fu 704: an apron that passes into another part notes it (the design check decides); a clear one notes nothing', () => {
+    // The apron (top 20, width 3: world Y 17 to 20; X between the posts' inner faces, -5.25 to 5.25; 3/4" thick about Z 0)
+    // and a flat Stretcher 6 × 1 × 3/4 at Y 18 to 18.75, X -3 to 3, Z -1/2 to 1/2: they share 6" along X, 3/4" along Y
+    // (the stretcher's thickness) and 3/4" along Z (the apron's): an overlap by every axis.
+    const stretcher = createBoard({ id: 's', name: 'Stretcher', posture: 'flat', length: 6, width: 1, thickness: 0.75, position: [-3, 18, -0.5] });
+    const doc = migrateDocument({ ...postsDoc(), boards: [...postsDoc().boards, stretcher] });
+    const p = planOf(doc, ['a', 'b'], { ...D, top: 20 });
+    expect(apronOverlapNotes(applyPlan(doc, p), p.apron.id)).toEqual([apronOverlapNote('Apron', 'Stretcher')]);
+    expect(apronOverlapNote('Apron', 'Stretcher')).toBe('Apron overlaps Stretcher — move one of them, or add the apron at a different Top.');
+    const clear = postsDoc();
+    const q = planOf(clear, ['a', 'b'], { ...D, top: 20 });
+    expect(apronOverlapNotes(applyPlan(clear, q), q.apron.id)).toEqual([]);
+    // Moved clear of the apron (below it), the stretcher notes nothing either.
+    const below = migrateDocument({ ...postsDoc(), boards: [...postsDoc().boards, { ...stretcher, position: [-3, 10, -0.5] as V3 }] });
+    const r = planOf(below, ['a', 'b'], { ...D, top: 20 });
+    expect(apronOverlapNotes(applyPlan(below, r), r.apron.id)).toEqual([]);
   });
 
   it('the name is unique among the legs\' container\'s siblings (inv 8)', () => {
