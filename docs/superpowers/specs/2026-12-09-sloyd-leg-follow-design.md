@@ -57,7 +57,8 @@ re-level and the re-bore, in the same undo entry, so a leg that was levelled and
   hole ids and count are unchanged by every follow (asserted, and tested). *(Amended in the build:* a top tenon that was
   FITTED before the edit (`fittedTop`: Tenon the legs would change nothing) is RE-FITTED with its socket (`tenonLegs` on for
   that seat when every followed leg's was fitted): measured, a 10° rake left a fitted tenon 1/64" short of a fresh fit
-  (1.75 → 1.765625"), so the button would have written a second entry. A hand-typed tenon, or a mix, is left alone.*)*
+  (1.75 → 1.765625"), so the button would have written a second entry. A hand-typed tenon, or a mix, is left alone.*)* *(Amended after the pre-done review: an edit that changes nothing follows nothing
+  (inv 4): `followLegs` returns at once for the SAME document, and follows only a leg whose lean or section changed; fu 1001 (i).)*
 - Order: level first (the length and top change), then the sockets on the levelled leg.
 - **The top stays where it was (measured, the reason for `topAt`).** Without a height, `levelPlan` takes the top's reference
   from the OLD top cut's centre depth read along the NEW lean (`ry = pivot_y − depth · u_y`), so a lean change moves it. Measured

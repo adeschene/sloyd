@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09k` (fu 531)
 
-**Status: RUN 2026-12-09, 3/3 PASS; NOT merged.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09k`) in the
+**Status: RUN 2026-12-09, 3/3 PASS; MERGED and DEPLOYED 2026-12-09 (`9489361b`).** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09k`) in the
 user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. No paid run. One new project, `fu 531 check: finished
 sizes and hardware labels, a long project name (2026-12-09)` (Adjustable shelf for the upper carcase 29-1/4 × 10-1/2, one long edge
 banded; Top 32 × 12, banded on one edge and both ends; Left side 30 × 11-1/4, unbanded; a 1/4" maple edging; two hardware types, a

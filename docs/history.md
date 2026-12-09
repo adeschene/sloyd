@@ -9036,3 +9036,19 @@ The user picked fu 989, 978 and 991. fu 989: Box joint and Dovetail's move-out h
 ## Follow-ups 2026-12-09b (fu 451, 452, 515, 606; deployed `7a7c389d`, `index-DsRiTfxr.js`)
 
 The user picked all four small open items and the recommended design for each. fu 515 was measured first and was wider than recorded: the bench's span chain rounds each span alone, so the ticks drift from where a woodworker marks them in imperial too (292 of 353 layouts off, up to 1/2"; metric up to 8 mm); a `Marks from the left edge` line under figure A now lists each tick rounded once, the chain kept. fu 451 was reachable (close raked bores took the clip-split fallback, 292 distinct vertices on a flat face and 1187 unmatched edges on an arch): a tilted ring whose disc meets another is now judged on its drawn ring (`convexApart`), at all three triangulation sites. fu 452: Bore leg sockets' partial-bore note moved out of the red alert slot into a status note. fu 606: cam-and-bolt ends read in world words (left/right, bottom/top, back/front), so a half-turned shelf's end reads where it is. The browser check in the user's Chrome passed all five rows and found the stations line wrapping `8-5/8"` at its hyphen; each mark is now unbreakable. Merged and deployed on "merge and deploy", verified by curl. Owed: the stations line by the user's eye and a real print.
+
+
+## Follow-ups 2026-12-09l, 09m and 09n (fu 550, 436 + 448, 672; deployed `6e4fe938` and `7ea61c3e`)
+
+The user picked fu 550 and fu 436 + 448, then fu 672. fu 550: a curved top may now be stretched when every profile on it runs All
+round or End to end (station-free), which is a rounded top's usual roundover; a Stopped profile on a curved part still refuses, in a new
+sentence the user approved. The exact collapse (a shrink that removes the straight run between two corners) was measured safe before it
+was allowed. fu 436 + 448 (built on "use your best judgement"): a lean or section edit on a leg that was levelled re-levels it in the same
+edit and re-bores each socket it had into the same row; a follow that would refuse is skipped, never the edit. Two calls came from
+measurement: re-levelling at the old top alone let the axis walk across the floor over a few splay changes, so the follow also keeps
+where the axis meets the seat (`meet`); and a fitted top tenon came out 1/64" short of a fresh fit, so a fitted tenon is re-fitted with its
+socket (a hand-typed one is left alone). The pre-done review found an empty undo entry when a section was re-picked unchanged; two guards
+fixed it. Seven older tests that reached a stale note through a lean edit now reach it by a length edit or a move. The two branches were
+merged together and checked as one tree. fu 672: a shape-mate's patch became a positive list (posture and the three sizes), closing a
+latent disagreeing-edit throw across a mirror; the same throw on the two-target path is recorded as fu 1002. All three deployed on the
+user's "merge and deploy", verified by curl. Owed: the user's review of the leg follow's calls (fu 1001).

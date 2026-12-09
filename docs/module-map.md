@@ -137,7 +137,7 @@ src/
 │   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), dowelLegRow (a dowel's
 │   │                     BLIND row along its world line, depth EXACT, aprons inv 66; rungSocketRow and it share lineEntry, the ONE entry and mouth), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;
 │   │                     the axis line through a leg top in the TOUCH band; none for a matched leg), boredDiameter (the found legs' sockets'
-│   │                     shared diameter, else null: the Holes section's Socket diameter starts at it, fu 453), socketPlan (fu 436 + 448: `follow`, leg id → row id paired BEFORE the edit, re-bores each named leg into its own row, never adds one — `followPlan`; every copy plans its own legs;
+│   │                     shared diameter, else null: the Holes section's Socket diameter starts at it, fu 453), socketPlan (fu 436 + 448: `follow`, leg id → row id paired BEFORE the edit, re-bores each named leg into its own row, never adds one — `followPlan`; `tenonLegs` with it re-fits only a top tenon `fittedTop` reports FITTED before the edit; every copy plans its own legs;
 │   │                     a matched socket of another diameter re-bored in place, fu 453; lowered
 │   │                     STORED row sets compared as a multiset, flag-free, 1e-9; a faulted socket left out as `note`); its five sentences, verbatim;
 │   │                     round tenons §6: socketPlan's `tenonLegs` → `legs` (world patches, one per storage target), fitTop (levelPlan with
@@ -1456,7 +1456,7 @@ src/
 │                     a tenon fitted to a dovetailed leg refused too; finger zones too, boxMoveClear) — addCut, updateCut, addAngleCuts, addCurves, addProfiles and setBands
 │                     (and since joints on featured parts updateAngleCut, updateCurve and updateProfile)
 │                     now return `string | null` (Spec difference 2; callers that ignore it compile unchanged); store.dovetailCorners.test.ts,
-│                     store.dovetails.test.ts; stretch (inv 64): stretchItems(axis, size, line) (refused at entry exploded, gesturing or
+│                     store.dovetails.test.ts; store.legFollow.test.ts (the leg follow, fu 436 + 448); store.mateFeatures.test.ts (a mate's patch, fu 672); stretch (inv 64): stretchItems(axis, size, line) (refused at entry exploded, gesturing or
 │                     nothing selected; stretchPlan, then ONE edit, judgeHeld, the guide cleared; store.stretch.test.ts) and stretchGuide /
 │                     setStretchGuide (view state, ONE writer; cleared by a stretch, by selectionPatch when the selection CHANGES —
 │                     an undo or redo included, Ruling 5 —, by setExplode above 0 and by replaceDocument); selectable guides (fu 591,
