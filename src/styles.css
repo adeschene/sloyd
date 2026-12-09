@@ -1293,6 +1293,11 @@ select.input { cursor: pointer; }
   margin: 10px 0 0;
 }
 
+/* fu 515: one station mark never breaks at its own hyphen (8-5/8"); the line wraps after a comma. */
+.cutlist-bench-mark {
+  white-space: nowrap;
+}
+
 .cutlist-bench-figure {
   flex: none;
   min-width: 0;

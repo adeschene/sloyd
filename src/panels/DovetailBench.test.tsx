@@ -98,6 +98,11 @@ describe('DovetailBench (spec §5.2)', () => {
     expect(note!.previousElementSibling!.tagName.toLowerCase()).toBe('svg');
     expect(b!.querySelector('.cutlist-bench-note')).toBeNull();
     expect(texts(svgs(container)[0]!)).not.toContain(bench.stations);
+    // The browser check: a line wrapped at a mark's hyphen (`8-` / `5/8"`). Each mark is one unbreakable span (`nowrap`), the
+    // line wrapping only after a comma; the text is the model's string exactly (inv 19).
+    const marks = [...note!.querySelectorAll('span.cutlist-bench-mark')].map((s) => s.textContent);
+    expect(marks).toEqual(bench.stations.slice(bench.stations.indexOf(': ') + 2).split(', '));
+    expect(marks).toContain('8-5/8"');
   });
 
   const CHAIN6 = ['1/4"', '1-3/16"', '1/4"', '1-3/16"', '1/4"', '1-3/16"', '1/4"', '1-3/16"', '1/4"'];
