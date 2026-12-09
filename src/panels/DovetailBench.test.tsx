@@ -88,6 +88,18 @@ describe('DovetailBench (spec §5.2)', () => {
     expect(b!.querySelectorAll('.cutlist-bench-baseline')).toHaveLength(0);
   });
 
+  it('fu 515: the stations line is an HTML note under figure A (CSS wraps it), never on figure B nor in the SVG', () => {
+    const bench = benchOf(10, { count: 7 });
+    const { container } = render(<DovetailBench bench={bench} />);
+    const [a, b] = [...container.querySelectorAll<HTMLElement>('.cutlist-bench-figure')];
+    const note = a!.querySelector('p.cutlist-bench-note');
+    expect(note).not.toBeNull();
+    expect(note!.textContent).toBe(bench.stations);
+    expect(note!.previousElementSibling!.tagName.toLowerCase()).toBe('svg');
+    expect(b!.querySelector('.cutlist-bench-note')).toBeNull();
+    expect(texts(svgs(container)[0]!)).not.toContain(bench.stations);
+  });
+
   const CHAIN6 = ['1/4"', '1-3/16"', '1/4"', '1-3/16"', '1/4"', '1-3/16"', '1/4"', '1-3/16"', '1/4"'];
   const texts = (s: SVGSVGElement) => [...s.querySelectorAll('text')].map((t) => t.textContent);
 

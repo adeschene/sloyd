@@ -279,3 +279,38 @@ describe('uneven corners on the bench (uneven corners spec §5.2; fu 485)', () =
     expect(benches[0]!.tail.chain.map((c) => c.text)).toEqual(CHAIN);
   });
 });
+
+describe("the stations line (fu 515): each tick's distance from the board's left edge, rounded once", () => {
+  const overall = (f: { labels: { kind: string; text: string }[] }) => f.labels.find((l) => l.kind === 'overall')!.text;
+
+  it('the 6"/4/1:8 corner: every bound but 0, by hand; the last is the overall H, character for character', () => {
+    const [b] = dovetailBenches(side([tails()]), IMPERIAL);
+    expect(b!.stations).toBe('Marks from the left edge: 1/4", 1-7/16", 1-11/16", 2-7/8", 3-1/8", 4-5/16", 4-9/16", 5-3/4", 6"');
+    expect(b!.stations.endsWith(`, ${overall(b!.tail)}`)).toBe(true);
+  });
+
+  it('a 10" joint at 7 tails: the spans (1/4", 1-1/8") sum to 9-7/8", the stations still end at 10"', () => {
+    const [b] = dovetailBenches(side([tails({ count: 7 })], { width: 10 }), IMPERIAL);
+    expect(b!.tail.chain.map((c) => c.text)).toEqual(['1/4"', '1-1/8"', '1/4"', '1-1/8"', '1/4"', '1-1/8"', '1/4"', '1-1/8"', '1/4"', '1-1/8"', '1/4"', '1-1/8"', '1/4"', '1-1/8"', '1/4"']);
+    expect(b!.stations).toBe('Marks from the left edge: 1/4", 1-3/8", 1-5/8", 2-13/16", 3-1/16", 4-3/16", 4-7/16", 5-9/16", 5-13/16", 6-15/16", 7-3/16", 8-3/8", 8-5/8", 9-3/4", 10"');
+  });
+
+  it('metric, bare mm: a 100 mm joint at 3 tails (spans 6 and 25 sum to 99), the stations end at 100', () => {
+    const [b] = dovetailBenches(side([tails({ count: 3, pin: 6 / 25.4 })], { width: 100 / 25.4 }), METRIC);
+    expect(b!.tail.chain.map((c) => c.text)).toEqual(['6', '25', '6', '25', '6', '25', '6']);
+    expect(b!.stations).toBe('Marks from the left edge: 6, 31, 37, 63, 69, 94, 100');
+    expect(overall(b!.tail)).toBe('100');
+  });
+
+  it("an uneven end's plain wood at J's min: the marks are from the BOARD's edge, the joint's start first", () => {
+    // 7" wide, 1/2" of plain wood at the min edge: the figure spans 6-1/2" from 1/2"; Te = (6.5 - 1.25) / 4 = 1-5/16".
+    const [b] = dovetailBenches(side([tails({ plainMin: 0.5 })], { width: 7 }), IMPERIAL);
+    expect(b!.tail.width).toBe(6.5);
+    expect(b!.stations).toBe('Marks from the left edge: 1/2", 3/4", 2-1/16", 2-5/16", 3-5/8", 3-7/8", 5-3/16", 5-7/16", 6-3/4", 7"');
+  });
+
+  it("plain wood at J's max only: the marks start at the edge as an even end's do", () => {
+    const [b] = dovetailBenches(side([tails({ plainMax: 1 })], { width: 7 }), IMPERIAL);
+    expect(b!.stations).toBe('Marks from the left edge: 1/4", 1-7/16", 1-11/16", 2-7/8", 3-1/8", 4-5/16", 4-9/16", 5-3/4", 6"');
+  });
+});

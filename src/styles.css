@@ -1386,7 +1386,8 @@ select.input { cursor: pointer; }
 .cutlist-diagram-angle-note,
 .cutlist-diagram-hole-note,
 .cutlist-diagram-curve-note,
-.cutlist-diagram-band-note {
+.cutlist-diagram-band-note,
+.cutlist-bench-note {
   margin: 2px 0 0;
   font-size: 0.78em;
   color: var(--ink-faint);
@@ -1687,6 +1688,7 @@ select.input { cursor: pointer; }
   .cutlist-diagram-hole-note,
   .cutlist-diagram-curve-note,
   .cutlist-diagram-band-note,
+  .cutlist-bench-note,
   .cutlist-setup,
   .cutlist-layout-count,
   .cutlist-layout-head,
