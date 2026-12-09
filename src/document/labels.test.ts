@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LABEL_STOCKS, cellBox, customFault, customFontPt, defaultStock, labelsOf, pagesOf, stockCells, toCustom, type CustomGeometry, type PartLabel } from './labels';
+import { LABEL_STOCKS, cellBox, hardwareLabelsOf, isHardwareLabel, customFault, customFontPt, defaultStock, labelsOf, pagesOf, stockCells, toCustom, type CustomGeometry, type PartLabel } from './labels';
 import { buildCutList } from './cutlist';
 import { createBoard, createDocument, flatDocument } from './document';
 import type { BandType, Board, Definition, FlatDocument, Instance, SloydDocument } from './types';
@@ -76,6 +76,29 @@ describe('labelsOf (part labels spec §2)', () => {
     const strip = labels.find((l) => l.material === 'Maple')!;
     expect(strip.name).toBe(rows.find((r) => r.stripIds.length > 0)!.names[0]);
   });
+  it('a banded part also prints its FINISHED size; nothing else has the key (fu 531)', () => {
+    // The shelf is 30 × 12 finished, its 1/4" band on one long edge: cut 30 × 11-3/4, finished 30 × 12.
+    expect(find('Shelf').finished).toBe('Finished 30" × 12"');
+    for (const l of labels.filter((x) => x.name !== 'Shelf')) expect('finished' in l).toBe(false);
+    // Bands on both ends and one edge: each piece its own board's size, in the project's units.
+    const ends = createBoard({ id: 'e', name: 'Lid', material: 'plywood', length: 24, width: 16, thickness: 0.75, bands: [
+      { side: { across: 'length', from: 'min' }, type: 'm' }, { side: { across: 'length', from: 'max' }, type: 'm' }, { side: { across: 'width', from: 'min' }, type: 'm' }] });
+    const m = flat([ends], { bandTypes: [maple], units: METRIC });
+    const lid = labelsOf(m, buildCutList(m)).find((l) => l.name === 'Lid')!;
+    expect(lid.size).toBe('597 × 400 × 19 mm');
+    expect(lid.finished).toBe('Finished 610 × 406 mm');
+  });
+  it("each piece prints its OWN finished size: one row (cores 23.82 and 23.84 both print 23-13/16), finished 24.02 and 24.04 don't", () => {
+    const thin: BandType = { ...maple, id: 't', thickness: 0.1 };
+    const ends = [{ side: { across: 'length', from: 'min' }, type: 't' }, { side: { across: 'length', from: 'max' }, type: 't' }] as Board['bands'];
+    const a = createBoard({ id: 'a', name: 'A', material: 'plywood', length: 24.02, width: 10, thickness: 0.75, bands: ends });
+    const b = createBoard({ id: 'b', name: 'B', material: 'plywood', length: 24.04, width: 10, thickness: 0.75, bands: ends });
+    const d = flat([a, b], { bandTypes: [thin] });
+    const ls = labelsOf(d, buildCutList(d)).filter((l) => l.name === 'A' || l.name === 'B');
+    expect(ls[0]!.number).toBe(ls[1]!.number);
+    expect(ls.map((l) => [l.name, l.size, l.finished])).toEqual([
+      ['A', '23-13/16" × 10" × 3/4"', 'Finished 24" × 10"'], ['B', '23-13/16" × 10" × 3/4"', 'Finished 24-1/16" × 10"']]);
+  });
   it('a metric project prints mm', () => {
     const m = flat([cleat], { units: METRIC });
     expect(labelsOf(m, buildCutList(m))[0]!.size).toBe('508 × 89 × 19 mm (1×4)');
@@ -140,6 +163,21 @@ describe('a typed stock (fu 528)', () => {
   });
   it('the type size steps with the height: 1" 7pt, 1.33" 8pt, 2" 10pt, 3.33" 12pt', () => {
     expect([1, 4 / 3, 2, 10 / 3].map(customFontPt)).toEqual([7, 8, 10, 12]);
+  });
+});
+
+describe('hardware labels (fu 531)', () => {
+  it('one per type in use, from the one counter: the name, the total, the where-used line, the project', () => {
+    const leg = createBoard({ id: 'l', name: 'Leg', material: 'oak', length: 28, width: 1.5, thickness: 1.5, hardware: [{ type: 'hw-s', count: 4 }] });
+    const top = createBoard({ id: 't', name: 'Top', material: 'oak', length: 30, width: 12, thickness: 0.75, hardware: [{ type: 'hw-s', count: 2 }] });
+    const doc: SloydDocument = { ...createDocument('Stool'), boards: [leg, top],
+      hardwareTypes: [{ id: 'hw-s', name: 'Screw #8 × 1-1/4"', packSize: 100, pricePerPack: null }, { id: 'hw-u', name: 'Unused', packSize: 1, pricePerPack: null }] };
+    const hw = hardwareLabelsOf(doc);
+    expect(hw).toEqual([{ kind: 'hardware', key: 'hw:hw-s', name: 'Screw #8 × 1-1/4"', total: '6 in all', uses: 'Leg: 4; Top: 2', project: 'Stool' }]);
+    expect(isHardwareLabel(hw[0]!)).toBe(true);
+    const parts = labelsOf(flatDocument(doc), buildCutList(flatDocument(doc)));
+    expect(parts.some(isHardwareLabel)).toBe(false);
+    expect(hardwareLabelsOf({ ...doc, boards: [createBoard({ id: 'x', name: 'X', material: 'oak', length: 1, width: 1, thickness: 1 })] })).toEqual([]);
   });
 });
 

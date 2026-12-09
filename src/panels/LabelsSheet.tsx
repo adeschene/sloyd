@@ -4,7 +4,8 @@ import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
 import {
   CUSTOM_MIN_SIZE, CUSTOM_STOCK_ID, CUSTOM_STOCK_NAME, LABEL_STOCKS, cellBox, customFault, customFontPt, customStock, defaultStock, labelsOf, pagesOf,
-  geometryOf, stockCells, toCustom, type CustomGeometry, type LabelStock, type PartLabel,
+  geometryOf, hardwareLabelsOf, isHardwareLabel, stockCells, toCustom, type CustomGeometry, type HardwareLabel, type LabelStock,
+  type PartLabel, type SheetLabel,
 } from '../document/labels';
 import { CountField } from './CountField';
 import { DimensionField } from './DimensionField';
@@ -22,10 +23,14 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  */
 export function LabelsSheet({ onClose }: { onClose: () => void }) {
   const doc = useStore((s) => s.doc);
-  const labels = useMemo(() => {
+  // Hardware labels (fu 531) follow the parts' when asked for; view state, never stored, off on each opening.
+  const [withHardware, setWithHardware] = useState(false);
+  const labels = useMemo((): SheetLabel[] => {
     const flat = flatDocument(doc);
-    return labelsOf(flat, buildCutList(flat));
-  }, [doc]);
+    const parts = labelsOf(flat, buildCutList(flat));
+    return withHardware ? [...parts, ...hardwareLabelsOf(doc)] : parts;
+  }, [doc, withHardware]);
+  const hasHardware = useMemo(() => hardwareLabelsOf(doc).length > 0, [doc]);
   const [stock, setStock] = useState<LabelStock>(() => defaultStock(doc.units));
   const [startAt, setStartAt] = useState(1);
   // The user chose a stock in this opening: a late read of the remembered one must not undo it.
@@ -102,6 +107,12 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
                 <option value={CUSTOM_STOCK_ID}>{CUSTOM_STOCK_NAME}</option>
               </select>
             </label>
+            {hasHardware && (
+              <label className="labels-hardware">
+                <input type="checkbox" checked={withHardware} onChange={(e) => setWithHardware(e.target.checked)} />
+                Hardware labels
+              </label>
+            )}
             <div className="labels-start">
               <CountField key={stock.id} label="Start at" value={startAt} max={Number.MAX_SAFE_INTEGER}
                 invalid={`Enter a label number from 1 to ${cells}`}
@@ -128,7 +139,7 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
               const kind = label ? '' : p === 0 && i < startAt - 1 ? ' labels-skip' : ' labels-empty';
               return (
                 <div className={`labels-cell${kind}`} style={style} key={i}>
-                  {label && <LabelBody label={label} />}
+                  {label && (isHardwareLabel(label) ? <HardwareBody label={label} /> : <LabelBody label={label} />)}
                 </div>
               );
             })}
@@ -178,6 +189,7 @@ function LabelBody({ label }: { label: PartLabel }) {
         <span className="labels-name">{label.name}</span>
       </div>
       <div className="labels-size">{label.size}</div>
+      {label.finished && <div className="labels-size labels-finished">{label.finished}</div>}
       {/* The grain is its own non-shrinking span: a long material name truncates, the grain never does (final review). */}
       <div className="labels-material">
         <span className="labels-matname">{label.material}</span>
@@ -187,6 +199,18 @@ function LabelBody({ label }: { label: PartLabel }) {
         <span className="labels-project">{label.project}</span>
         {label.copy && <span className="labels-copy">{label.copy}</span>}
       </div>
+    </>
+  );
+}
+
+/** A hardware type's sticker (fu 531): the name, the total, where it goes, the project. */
+function HardwareBody({ label }: { label: HardwareLabel }) {
+  return (
+    <>
+      <div className="labels-top"><span className="labels-name">{label.name}</span></div>
+      <div className="labels-size">{label.total}</div>
+      <div className="labels-uses">{label.uses}</div>
+      <div className="labels-foot"><span className="labels-project">{label.project}</span></div>
     </>
   );
 }

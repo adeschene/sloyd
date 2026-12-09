@@ -198,5 +198,36 @@ describe('LabelsSheet remembers the chosen stock (fu 529)', () => {
       expect((screen.getByRole('combobox', { name: 'Page' }) as HTMLSelectElement).value).toBe('letter');
     });
   });
+
+  describe('hardware labels and the finished line (fu 531)', () => {
+    const withHw = () => ({ ...four(), hardwareTypes: [{ id: 'hw-s', name: 'Shelf pin', packSize: 20, pricePerPack: null }],
+      boards: four().boards.map((b) => (b.id === 't' ? { ...b, hardware: [{ type: 'hw-s', count: 4 }] } : b)) });
+
+    it('no hardware: no toggle', () => {
+      render(<LabelsSheet onClose={() => {}} />);
+      expect(screen.queryByRole('checkbox', { name: 'Hardware labels' })).toBeNull();
+    });
+
+    it('off by default; ticked, one label per type after the parts, counted', () => {
+      act(() => useStore.getState().replaceDocument(withHw()));
+      const { container } = render(<LabelsSheet onClose={() => {}} />);
+      expect(count()).toBe('4 labels on 1 sheet');
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Hardware labels' }));
+      expect(count()).toBe('5 labels on 1 sheet');
+      const filled = [...cells(container)].filter((c) => c.textContent !== '');
+      expect(filled[4]!.textContent).toBe('Shelf pin4 in allTop: 4Bookcase');
+      expect(filled[4]!.querySelector('.labels-num')).toBeNull();
+    });
+
+    it('a banded part prints Finished under its cut size', () => {
+      act(() => useStore.getState().replaceDocument({ ...four(),
+        bandTypes: [{ id: 'm', name: 'Maple edging', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 }],
+        boards: four().boards.map((b) => (b.id === 't' ? { ...b, bands: [{ side: { across: 'width', from: 'max' }, type: 'm' }] } : b)) }));
+      const { container } = render(<LabelsSheet onClose={() => {}} />);
+      const top = [...cells(container)].find((c) => c.querySelector('.labels-name')?.textContent === 'Top')!;
+      expect(top.querySelector('.labels-finished')!.textContent).toBe('Finished 32" × 12"');
+      expect([...cells(container)].filter((c) => c.querySelector('.labels-finished'))).toHaveLength(1);
+    });
+  });
 });
 
