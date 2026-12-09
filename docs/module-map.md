@@ -1414,7 +1414,7 @@ src/
 │                         shelf between two sides);
 ├── store/
 │   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, the leg follow (fu 436 + 448: followLegs over the
-│   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), setKerf (refuses a kerf outside [0, 1):
+│   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), setKerf (refuses a kerf outside [0, 1):
 │   │                     headRefusal (the head's legality and added-fault sentences, one each, before any mutation), the Head select's edits, the two screw presets
 │   │                     the loader DEFAULTS one there, so storing it would be silently replaced, fu 98),
 │   │                     hiddenIds, copyInRow, group/link/unique actions (invs 4, 24, 34, 42–46); mirrorLinkedPart (the

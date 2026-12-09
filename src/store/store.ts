@@ -1221,6 +1221,14 @@ function socketDoc(doc0: SloydDocument, seatId: string, diameter: number, tenonL
   return plan.note ? { doc, note: plan.note } : { doc };
 }
 
+/** What a shape-mate's patch may carry (fu 672, inv 45): only the fields that move its min corner. */
+const MATE_KEYS = ['posture', 'length', 'width', 'thickness'] as const satisfies readonly (keyof Board)[];
+function mateOnly(shared: Partial<Board>): Partial<Board> {
+  const out: Partial<Board> = {};
+  for (const k of MATE_KEYS) if (shared[k] !== undefined) (out as Record<string, unknown>)[k] = shared[k];
+  return out;
+}
+
 /**
  * The LEG FOLLOW (fu 436 + 448, `docs/superpowers/specs/2026-12-09-sloyd-leg-follow-design.md`): `after` (a lean or section
  * edit of the world parts `ids`, applied to `before`) with every edited leg that was LEVELLED ON THE FLOOR before re-levelled
@@ -2367,9 +2375,12 @@ export const useStore = create<StoreState>((set, get) => {
       // would lower the target's world lean through its flip and write a different one to the same Shape (a
       // disagreeing edit); and a lean moves no min corner, so a mate has nothing to re-pivot. The target's own write
       // into the Shape reaches every user, a removal (`lean: undefined`, sharedPatch) included. `tenons` and `dovetails`
-      // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner. So are
-      // `rectTenons`, `mortises` and `miterSlots` (splined miters spec §3, fu 672's list), and `miterKeys` (keyed miters spec §3), and `biscuitSlots` (butt biscuits spec §3.1).
-      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, miterSlots: _miterSlots, miterKeys: _miterKeys, biscuitSlots: _biscuitSlots, ...shared } = sharedPatch(patch);
+      // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner. fu 672 made it a
+      // POSITIVE list: a mate gets only `MATE_KEYS`, what moves its min corner (`posture` through the reorient pivot, the
+      // three sizes through it and a leaning mate's kept pivot). Every feature list (`cuts`, `angleCuts`, `holes`,
+      // `curves`, `profiles`, `bands`, and the joinery lists) is in its part's own hand, and so is everything else
+      // shared (`material`, `grain`, `cornerRule`, `hardware`) as far as the mate is concerned: the target's write reaches it.
+      const shared = mateOnly(sharedPatch(patch));
       const others = Object.keys(shared).length === 0 ? new Set<string>() : shapeMates(world, targets);
       // Through mapWorld (assemblies spec §5.1): patchBoard runs on WORLD parts,
       // and only what it changed is written back, position as a delta.
