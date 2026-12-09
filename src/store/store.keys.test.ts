@@ -4,10 +4,11 @@ import { createDocument, flatDocument, worldParts } from '../document/document';
 import type { AngleCut, Board, Definition, SloydDocument } from '../document/document';
 import { BOX, boxParts, FRAME, frameParts, rail, scarf, stile } from '../document/splineFixtures';
 import type { KeyFields } from '../document/keyedMiters';
+import { IMPERIAL } from '../units/length';
 import type { SplineFields } from '../document/splines';
 import {
   KEY_MATERIAL_UNKNOWN, keyAlready, keyAlreadySplined, keyCompound, keyFault, keyLeaning, keyLinkedDisagree, keyOffset,
-  keyOutsideDefinition, keyRatios, keyScarf, keyTooShort,
+  keyOutsideDefinition, keyKerfsCrowded, keyRatios, keyScarf, keyTooShort,
 } from '../document/keyText';
 
 /**
@@ -103,6 +104,27 @@ describe('keyMiters (spec §7.3)', () => {
       refuses(FRAME, { ...AUTO, count: 4 }, keyTooShort('Left', 'Top'));
       refuses(FRAME, { ...AUTO, count: 2, kerf: 0.25 }, keyTooShort('Left', 'Top'));
       expect(s().keyMiters(FRAME, { ...AUTO, count: 3 })).toEqual({ corners: 4, perCorner: 3 });
+    });
+
+    it('fu 812: kerfs under one grid step that round onto one step refuse in their own words, not as `meets`', () => {
+      // A 3/8" frame: the corner's run L = 3/8". Count 8 at 1/64" passes C13 (2N·kerf = 1/4" ≤ 3/8"), but the near faces
+      // are L/8 = 3/64" apart before rounding, under the 1/16" step, so two round onto the same step and overlap.
+      const thin = { thickness: 0.375 };
+      const parts = () => [stile('L', 'Left', 0, -1, thin), stile('R', 'Right', 10.5, 1, thin), rail('T', 'Top', true, thin), rail('B', 'Bottom', false, thin)];
+      setup(docOf(parts()));
+      refuses(FRAME, { ...AUTO, count: 8, kerf: 1 / 64 }, keyKerfsCrowded('Left', 'Top', IMPERIAL));
+      expect(keyKerfsCrowded('Left', 'Top', IMPERIAL)).toBe(
+        'The keys at the corner between Left and Top would overlap once each is placed on the 1/16" grid — use a kerf of at least 1/16" or fewer keys.');
+      // Metric: the step is 1 mm (a 10 mm frame, Count 8 at 0.5 mm: 2N·kerf = 8 mm ≤ 10 mm; L/8 = 1.25 mm, and the faces
+      // 1.25·i + 0.375 mm round 0, 2, 3, 4, 5, 7, 8, 9: no two share a step, so it plans; Count 8 on 6 mm crowds).
+      const mm = (t: number) => ({ thickness: t / 25.4 });
+      const metric = (t: number) => docOf([stile('L', 'Left', 0, -1, mm(t)), stile('R', 'Right', 10.5, 1, mm(t)), rail('T', 'Top', true, mm(t)), rail('B', 'Bottom', false, mm(t))],
+        { units: { display: 'metric-mm', precision: 1 } });
+      setup(metric(6));
+      refuses(FRAME, { ...AUTO, count: 8, kerf: 0.25 / 25.4, depth: 2 / 25.4 }, keyKerfsCrowded('Left', 'Top', { display: 'metric-mm', precision: 1 }));
+      // One step of kerf never crowds (faces a whole step apart are at least one kerf apart): the same thin frame plans.
+      setup(docOf(parts()));
+      expect(s().keyMiters(FRAME, { ...AUTO, count: 3, kerf: 1 / 16 })).toEqual({ corners: 4, perCorner: 3 });
     });
 
     it('a kerf fault, named by kind (a typed depth past the face on a 1/2" box: off-face)', () => {
