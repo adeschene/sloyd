@@ -7,6 +7,8 @@ import { holeInstances, holeRegion } from './holes';
 import { touchedRegion } from './angleCuts';
 import { archCurve, cornerCurve } from './curves';
 import { fingerSets } from './boxJoints';
+import { builtPath } from './profilePath';
+import { profileFaults } from './profiles';
 import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
 import { flatDocument } from './tree';
 import { spanToWorldOffset } from './geometry';
@@ -237,10 +239,90 @@ describe('stretchPart: profiles', () => {
     const inside = profile({ run: { start: at('min', 2), end: at('min', 12) } });
     expect(refused(run(rail({ profiles: [inside] }), 0, 10, -4))).toBe("Rail's profile crosses the stretch line — move the line.");
   });
-  it('a part with curves and profiles', () => {
+  it('a part with curves and a Stopped profile refuses whole (fu 550: only station-free runs pass)', () => {
     const c = { id: 'cv', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 2, span: 4, rise: 1 }) };
     expect(refused(run(rail({ curves: [c], profiles: [profile({})] }), 0, 10, 6)))
-      .toBe("Rail has curves and profiles, so it can't be stretched — move the line off it.");
+      .toBe("Rail has curves and a Stopped profile, so it can't be stretched — move the line off it.");
+    // One End to end end and one station is still a station run.
+    const half = profile({ run: { start: { side: SIDE, through: 'min' }, end: at('min', 6) } });
+    expect(refused(run(rail({ curves: [c], profiles: [half] }), 0, 10, 6)))
+      .toBe("Rail has curves and a Stopped profile, so it can't be stretched — move the line off it.");
+  });
+});
+
+describe('stretchPart: a curved part with a station-free profile (fu 550)', () => {
+  // A 10 × 6 top, flat at turn 0 at the origin: X is its length (u), Z its width (v). Four 2" corner arcs, and an All
+  // round roundover on the top face. Expectations are computed HERE from the original path: every vertex past the line
+  // on d moves by δ, every other vertex stays (a stretch is a rigid move of the far side plus a longer straight run).
+  const corners = (r: number) => (['min', 'max'] as const).flatMap((u) => (['min', 'max'] as const).map((v) =>
+    ({ id: `c${u}${v}`, ...cornerCurve({ through: 'thickness', uFrom: u, vFrom: v, radius: r }) })));
+  const loop = profile({ id: 'l', run: { loop: true } });
+  const top = (o: Partial<Board> = {}): Board =>
+    createBoard({ name: 'Top', length: 10, width: 6, thickness: 0.75, position: [0, 0, 0], curves: corners(2), profiles: [loop], ...o });
+  type V = readonly [number, number];
+  const verts = (b: Board, p: ProfileCut): V[] => builtPath(b, p)!.chords.flatMap((c) => [c.a as V, c.b as V]);
+  /** The original path's vertices with the far side moved: index `i` (0 = u, 1 = v), line `x`, a grow by `delta`; on a
+   *  shrink the removed band is [x, x − δ], and a vertex past it moves back by |δ|. */
+  const moved = (vs: V[], i: 0 | 1, x: number, delta: number): V[] =>
+    vs.map((v) => (v[i]! > x + Math.max(0, -delta) - 1e-9 && v[i]! > x + 1e-9
+      ? (i === 0 ? [v[0] + delta, v[1]] : [v[0], v[1] + delta]) : v) as V);
+  const close = (a: V[], b: V[]) => {
+    expect(a.length).toBe(b.length);
+    a.forEach((v, j) => { expect(v[0]).toBeCloseTo(b[j]![0], 9); expect(v[1]).toBeCloseTo(b[j]![1], 9); });
+  };
+
+  it('grow along the length: the curves follow their side, the profile is the same object, the path is the original moved', () => {
+    const b = top();
+    const r = ok(run(b, 0, 5, 2));
+    expect(r.length).toBe(12);
+    expect(r.profiles).toBe(b.profiles);
+    close(verts(r, loop), moved(verts(b, loop), 0, 5, 2));
+  });
+  it('grow along the width', () => {
+    const b = top();
+    const r = ok(run(b, 2, 3, 1.5));
+    expect(r.width).toBe(7.5);
+    close(verts(r, loop), moved(verts(b, loop), 1, 3, 1.5));
+  });
+  it('shrink along the length and along the width, inside the straight run', () => {
+    const b = top();
+    const r = ok(run(b, 0, 3, -2)); // band [3, 5]: the arcs sit in [0, 2] and [8, 10]
+    expect(r.length).toBe(8);
+    close(verts(r, loop), moved(verts(b, loop), 0, 3, -2));
+    const w = ok(run(b, 2, 2.5, -1)); // band [2.5, 3.5]
+    expect(w.width).toBe(5);
+    close(verts(w, loop), moved(verts(b, loop), 1, 2.5, -1));
+  });
+  it('a shrink removing the whole straight run between two arcs: the arcs meet, the zero chord drops, no fault', () => {
+    const b = top();
+    const r = ok(run(b, 2, 2, -2)); // band [2, 4] on the width: the 2" arcs at each width end now meet
+    expect(r.width).toBe(4);
+    /** The moved vertices without the chords the shrink collapsed to a point (vertices come in chord pairs). */
+    const dropZero = (v: V[]): V[] => v.flatMap((a, j) =>
+      j % 2 === 0 && Math.hypot(a[0] - v[j + 1]![0], a[1] - v[j + 1]![1]) > 1e-9 ? [a, v[j + 1]!] : []);
+    const want = dropZero(moved(verts(b, loop), 1, 2, -2));
+    expect(want.length).toBeLessThan(verts(b, loop).length); // the case really collapses a chord
+    close(verts(r, loop), want);
+    expect(profileFaults(r, loop)).toEqual([]);
+  });
+  it('an arch stored from the fixed end, past the line, is shifted, and the path follows it', () => {
+    // u [5, 7.5] on the width-min side, stored from min: its numbers must gain δ (corner arcs, stored from their own end,
+    // need nothing; this one is what exercises the curves' rebase under a profile).
+    const arch = { id: 'cv', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 5, span: 2.5, rise: 0.5 }) };
+    const b = top({ curves: [...corners(2), arch] });
+    const r = ok(run(b, 0, 3, 2));
+    expect(r.curves[4]!.start).toEqual([7, 0]);
+    close(verts(r, loop), moved(verts(b, loop), 0, 3, 2));
+  });
+  it('an End to end run on a curved part passes as the same object', () => {
+    const thru = profile({ id: 't', run: { start: { side: SIDE, through: 'min' }, end: { side: SIDE, through: 'max' } } });
+    const b = top({ profiles: [thru] });
+    const r = ok(run(b, 0, 5, 2));
+    expect(r.profiles[0]).toBe(thru);
+    close(verts(r, thru), moved(verts(b, thru), 0, 5, 2));
+  });
+  it('a curve crossing the line still refuses first, with its own sentence', () => {
+    expect(refused(run(top(), 0, 1, 2))).toBe("Top's curve crosses the stretch line — move the line.");
   });
 });
 
