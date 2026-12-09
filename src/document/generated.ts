@@ -20,7 +20,7 @@ import { PROFILE_KINDS, copyProfile } from './profiles';
 import { profilesFor, sameWorldProfile, sortProfiles } from './profileWorld';
 import { bandsCarriedBy, curvesCarriedBy, profilesCarriedBy } from './featureCarry';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, copyBand } from './bandModel';
-import { bandsFor, mintBandTypes } from './bandWorld';
+import { bandsFor, edgingKeyOf, mintBandTypes } from './bandWorld';
 import { copyHardwareUse } from './hardwareModel';
 import type { KeptParts } from './leanKeep';
 import type { Band, BandType, Board, CornerRule, CurveCut, CustomMaterial, Definition, Dimension, Grain, HardwareType, HardwareUse, HoleRow, Instance, Posture, ProfileCut, ProfileKind, Rotation } from './types';
@@ -178,12 +178,12 @@ const bandSchemaFor = (edgings: readonly string[]) => ({
 
 /**
  * The edging choices (AI-bands spec §3.1), built per call as the material enum is: `veneer` (the built-in Iron-on),
- * the project's other band types by id (stored order), then `solid <id>` for every solid material in the catalog.
+ * the project's other band types by id (stored order; `edgingKeyOf`, fu 433), then `solid <id>` for every solid material in the catalog.
  */
 export function edgingKeys(catalog: MaterialCatalog, bandTypes: readonly BandType[]): string[] {
   return [
     'veneer',
-    ...bandTypes.filter((t) => t.id !== BUILT_IN_BAND_ID).map((t) => t.id),
+    ...bandTypes.filter((t) => t.id !== BUILT_IN_BAND_ID).map((t) => edgingKeyOf(t.id)),
     ...catalog.ids.filter((id) => catalog.get(id)?.kind === 'solid').map((id) => `solid ${id}`),
   ];
 }
@@ -602,7 +602,8 @@ const profilesCarried = (p: GeneratedPart) => profilesCarriedBy(p.carry);
  * features are holes, authored curves, and authored profiles and bands (all authored in world words), only while (1) EVERY
  * world extent keeps its rank against the original's — no pair of world axes strictly ordered one way in the original and strictly the other way in the result
  * (a tie on either side may stay or swap) — and (2) the world axis carrying `thickness` is still a smallest extent of the
- * result (ties ok), or the original's thickness was not a smallest extent of the original. Otherwise the model turned it (onto another face, or about its thickness
+ * result (ties ok), or the original's thickness was not a smallest extent of the original, and (3) that axis is still a smallest
+ * extent among the axes the ORIGINAL tied with it (fu 429). Otherwise the model turned it (onto another face, or about its thickness
  * axis in plan), and its holes, curves, bands and profiles, written in world words, convert in the frame `orient` gives
  * (the exact-row and exact-entry swaps skipped, their stored fields meaning nothing there). Undefined: `orient`.
  */
@@ -616,6 +617,10 @@ function keptFrame(carry: PartCarry | undefined, size: [number, number, number])
   // thickness's world axis must still be a smallest extent of the result (ties ok) — unless the original's thickness was
   // not a smallest extent of the original (an oddly encoded original stays as it was on an echo, fu 428 (9)).
   const k = axisDimensions({ posture: frame.posture, rotation: frame.rotation } as Board).indexOf('thickness');
+  // (3) fu 429: the thickness's world axis stays a smallest extent WITHIN its tie group in the original (every axis the
+  // original tied with it), so the waiver above never keeps a thickness the model grew past the axis it was tied with.
+  // Implied by (2)'s first branch; it bites only under the waiver.
+  if ([0, 1, 2].some((j) => e[j] === e[k] && size[k]! > size[j]!)) return undefined;
   return size[k] === Math.min(...size) || e[k] !== Math.min(...e) ? frame : undefined;
 }
 

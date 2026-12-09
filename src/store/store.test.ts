@@ -4161,6 +4161,39 @@ describe('levelEnds (splayed legs spec §5): every user and placement in one edi
     expect(s().past.length).toBe(before);
   });
 
+  it('a second press changes nothing on a square-set Shape either (inv 4)', () => {
+    const d0 = idiom();
+    s().replaceDocument({ ...d0, shapes: d0.shapes.map((sh) => ({ ...sh, lean: { ...LEAN, square: true } })) });
+    s().levelEnds('a');
+    const doc = s().doc;
+    const before = s().past.length;
+    for (const id of ['a', 'b', 'c', 'd']) expect(s().levelEnds(id), id).toBeNull();
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(before);
+  });
+
+  // fu 1001 (a): the button after a lean edit the follow did not take (the lean written straight to the Shape here; in the app,
+  // a levelled leg moved off the floor). The top's reference is the old cut's centre read along the lean the cut was level
+  // for, so cycling the lean and pressing Level keeps the top at 16 to 1e-9; before, it sank about 0.002" a cycle.
+  for (const square of [false, true]) {
+    it(`cycling the lean and pressing Level each time does not sink the top (fu 1001 (a)${square ? ', square-set' : ''})`, () => {
+      const at = (deg: number): Lean => ({ ...LEAN, x: slopeOf(deg), ...(square ? { square: true as const } : {}) });
+      const withLean = (doc: SloydDocument, lean: Lean): SloydDocument => ({ ...doc, shapes: doc.shapes.map((sh) => ({ ...sh, lean })) });
+      s().replaceDocument(withLean(idiom(), at(12)));
+      expect(s().levelEnds('a')).toBeNull();
+      const L0 = occ('a').length;
+      for (let i = 0; i < 7; i++) {
+        for (const deg of [20, 12]) {
+          s().replaceDocument(withLean(s().doc, at(deg)));
+          expect(s().levelEnds('a')).toBeNull();
+          expectLevelled(['a', 'b', 'c', 'd']);
+        }
+        // The round-up slack may move between the ends: never more than one grid step of length.
+        expect(Math.abs(occ('a').length - L0), `cycle ${i}`).toBeLessThanOrEqual(1 / 16 + 1e-9);
+      }
+    });
+  }
+
   it('every placement of a definition levels: an assembly placed twice, once mirrored, shares one stored part', () => {
     const part = leg({ id: 'p', position: [0, 0, 0] });
     s().replaceDocument({

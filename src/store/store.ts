@@ -4,7 +4,7 @@ import { alignDeltas, alignToDeltas, distributeDeltas, itemExtents, pitchDeltas,
 import { stretchPlan } from '../document/stretch';
 import {
   partsBounds, cleanName, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
-  linkPlan, sharedOf, sharedPatch, isShaped, pruneShapes,
+  linkPlan, sharedOf, sharedPatch, LINK_FIELDS, isShaped, pruneShapes,
   childrenOf, instanceAt, isCovered, itemPaths, parentPath, worldParts, mapWorld,
   translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
   toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment, unlinkParts,
@@ -1223,6 +1223,12 @@ function socketDoc(doc0: SloydDocument, seatId: string, diameter: number, tenonL
 
 /** What a shape-mate's patch may carry (fu 672, inv 45): only the fields that move its min corner. */
 const MATE_KEYS = ['posture', 'length', 'width', 'thickness'] as const satisfies readonly (keyof Board)[];
+/** fu 1002: a patch's OWN fields (`LINK_FIELDS`), for a later target of a Shape another target already writes. */
+function ownPatch(patch: Partial<Board>): Partial<Board> {
+  const out: Partial<Board> = {};
+  for (const k of Object.keys(patch) as (keyof Board)[]) if (LINK_FIELDS[k] === 'own') (out as Record<string, unknown>)[k] = patch[k];
+  return out;
+}
 function mateOnly(shared: Partial<Board>): Partial<Board> {
   const out: Partial<Board> = {};
   for (const k of MATE_KEYS) if (shared[k] !== undefined) (out as Record<string, unknown>)[k] = shared[k];
@@ -2392,11 +2398,23 @@ export const useStore = create<StoreState>((set, get) => {
       const shapeOf = new Map(world.map((b) => [b.id, b.shape]));
       const mates = sameSideFirst(get().doc, others, (id) => { const sh = shapeOf.get(id); return sh === undefined ? undefined : sideOfShape.get(sh); });
       const o = new Set([...oneEditPerTarget(get().doc, [...t, ...mates])].filter((id) => !t.has(id)));
+      // fu 1002: ONE target per Shape carries the shared keys (the first in the ids' order). A later target of the same Shape
+      // gets its OWN fields and `MATE_KEYS` only, exactly as a mate: across a mirror its own lowering of a feature list would
+      // write a different list to the same Shape (a disagreeing edit); the first target's write reaches it.
+      const shapeTaken = new Set<string>();
+      const secondary = new Set<string>();
+      for (const id of t) {
+        const sh = shapeOf.get(id);
+        if (sh === undefined) continue;
+        if (shapeTaken.has(sh)) secondary.add(id);
+        else shapeTaken.add(sh);
+      }
+      const secondPatch = { ...ownPatch(patch), ...shared };
       // fu 436 + 448: a SECTION edit (width or thickness) outside a gesture carries the leg follow in the same edit.
       const follows = ('width' in patch || 'thickness' in patch) && !get().gesturing;
       edit((doc) => {
         const patched = mapWorld(withHardwareTypes(withBandTypes(adopt ? upsertMaterials(doc, adopt) : doc, bandTypes), hardwareTypes), (w) => w.map((b) =>
-          t.has(b.id) ? patchBoard(b, patch) : o.has(b.id) ? patchBoard(b, shared) : b));
+          secondary.has(b.id) ? patchBoard(b, secondPatch) : t.has(b.id) ? patchBoard(b, patch) : o.has(b.id) ? patchBoard(b, shared) : b));
         return follows ? followLegs(doc, patched, t) : patched;
       });
 
@@ -2703,7 +2721,9 @@ export const useStore = create<StoreState>((set, get) => {
 
     openAssembly: (path) => {
       if (!instanceAt(get().doc, path)) return;
-      set({ openPath: path, ...selectionPatch([], get().hiddenIds, path) });
+      // fu 596 (the user's ruling): entering starts with nothing selected, guides included, as leaving selects only the
+      // assembly it leaves. Written only when there is a guide selection to clear (no fresh array on a re-assertion).
+      set({ openPath: path, ...selectionPatch([], get().hiddenIds, path), ...(get().selectedGuideIds.length > 0 ? guideSelectionPatch([]) : {}) });
     },
 
     closeAssembly: () => {

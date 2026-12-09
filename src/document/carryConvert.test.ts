@@ -510,6 +510,52 @@ describe('a holes-only part the model turned (final review C1) and the stored ro
     expect([r.posture, r.rotation, r.length, r.width, r.thickness]).toEqual([o.posture, o.rotation, 20, 1, 3]);
     expect(r.holes).toEqual(o.holes);
   });
+  // fu 433: a custom band type whose id IS an edging key form (`veneer`, `solid <m>`, or the escape form `type <id>`) comes back
+  // on an untouched echo as itself, never as the built-in or a minted solid type.
+  it('fu 433: band types with ids `veneer`, `solid oak` and `type x` survive an echo exactly', () => {
+    const tape = (id: string, name: string) => ({ id, name, kind: 'tape', thickness: 0.02, lengthAllowance: 1, tapeWidth: 0.875, pricePerFoot: null });
+    const bands = [
+      { side: { across: 'width', from: 'min' }, type: 'veneer' },
+      { side: { across: 'width', from: 'max' }, type: 'solid oak' },
+      { side: { across: 'length', from: 'min' }, type: 'type x' },
+      { side: { across: 'length', from: 'max' }, type: BUILT_IN_BAND.id },
+    ] as Board['bands'];
+    const shelf = createBoard({ name: 'Shelf', length: 30, width: 12, thickness: 0.75, material: 'plywood', bands });
+    const original = project([shelf], { bandTypes: [BUILT_IN_BAND, tape('veneer', 'Odd A'), tape('solid oak', 'Odd B'), tape('type x', 'Odd C')] as SloydDocument['bandTypes'] });
+    const o = byName(original).get('Shelf')!;
+    expect(o.bands.map((b) => b.type).sort()).toEqual([BUILT_IN_BAND.id, 'solid oak', 'type x', 'veneer'].sort());
+    const out = refineThrough(original);
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Shelf')!;
+    expect(r.bands).toEqual(o.bands);
+    expect(out.doc.bandTypes.map((t) => t.id)).toEqual(original.bandTypes.map((t) => t.id));
+  });
+  /** fu 429: flat L3 W1 T3 — world [3, 3, 1], its thickness (y, 3) TIED with its length (x, 3) and not its smallest extent. */
+  const tied = () => createBoard({ name: 'Tied', length: 3, width: 1, thickness: 3, holes: [{ id: 'q2', face: 'width', from: 'max', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min', station: 1, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5 }] });
+  it('fu 429: a tied thickness the model GREW past its tie partner (3 x 20 x 1) is encoded like its plain twin, not as 20" stock', () => {
+    const twin = createBoard({ name: 'Twin', length: 3, width: 1, thickness: 3, position: [0, 0, 40] });
+    const original = project([tied(), twin]);
+    expect(boardExtents(byName(original).get('Tied')!)).toEqual([3, 3, 1]);
+    const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, size: { x: 3, y: 20, z: 1 }, holes: [] })) }));
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Tied')!;
+    const t = byName(out.doc).get('Twin')!;
+    const pick = (b: Board) => [b.posture, b.rotation, b.length, b.width, b.thickness];
+    expect(boardExtents(r)).toEqual([3, 20, 1]);
+    expect(pick(r)).toEqual(pick(t));
+    expect(r.thickness).toBe(1);
+  });
+  it('fu 429: the same tied part echoed, or grown on its tie PARTNER (20 x 3 x 1), keeps its encoding and its row exactly', () => {
+    for (const after of [[3, 3, 1], [20, 3, 1]] as const) {
+      const original = project([tied()]);
+      const o = byName(original).get('Tied')!;
+      const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, size: { x: after[0], y: after[1], z: after[2] } })) }));
+      expect(out.rejected).toEqual([]);
+      const r = byName(out.doc).get('Tied')!;
+      expect([r.posture, r.rotation, r.width, r.thickness], `${after}`).toEqual([o.posture, o.rotation, 1, 3]);
+      expect(r.holes, `${after}`).toEqual(o.holes);
+    }
+  });
   it('(9): the same part really turned (3 x 20 x 1) is not kept in the frame', () => {
     const original = project([odd()]);
     const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, size: { x: 3, y: 20, z: 1 },

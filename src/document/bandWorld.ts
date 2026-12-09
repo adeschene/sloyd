@@ -13,10 +13,28 @@ import type { WorldBand } from './generated';
 /** The thickness a minted solid type takes, and the only thickness a `"solid <m>"` key reuses (spec §3.2). */
 const SOLID_THICKNESS = 0.25;
 const SOLID_PREFIX = 'solid ';
+const TYPE_PREFIX = 'type ';
+
+/**
+ * fu 433: the ONE type id → edging key encoding (the design form's `edging`, and `edgingKeys`' enum). The built-in is
+ * `veneer`; any other type is its id, unless that id would READ as another key (`veneer`, `solid <m>`) or as this escape
+ * (`type <id>`): then `type <id>`. Injective, so an untouched band comes back as itself; an id from `ids.ts` never needs it, so
+ * Generate's schema is byte for byte as before (inv 49). `bandTypeOfKey` is its inverse on every key but `solid <m>`, which
+ * names a material, not a type (`mintBandTypes`).
+ */
+export function edgingKeyOf(typeId: string): string {
+  if (typeId === BUILT_IN_BAND_ID) return 'veneer';
+  return typeId === 'veneer' || typeId.startsWith(SOLID_PREFIX) || typeId.startsWith(TYPE_PREFIX) ? `${TYPE_PREFIX}${typeId}` : typeId;
+}
+export function bandTypeOfKey(key: string): string {
+  if (key === 'veneer') return BUILT_IN_BAND_ID;
+  return key.startsWith(TYPE_PREFIX) ? key.slice(TYPE_PREFIX.length) : key;
+}
 
 /**
  * The design-wide pass (spec §3.2): `keys` are every `edging` in the design. Returns the types (the input first, then
- * any minted) and the key → type id map. `"veneer"` is the built-in type; a type id is itself; `"solid <m>"` reuses the
+ * any minted) and the key → type id map. `"veneer"` is the built-in type; `"type <id>"` and any other key a type id, through
+ * `bandTypeOfKey`; `"solid <m>"` reuses the
  * project's first solid type of material `m` at 1/4in, else mints ONE (however many keys name it) called
  * `<label> edging`, unique by `freeName`. `idOf` throws on a key it was never given.
  */
@@ -27,7 +45,7 @@ export function mintBandTypes(
   const ids = new Map<string, string>();
   for (const key of keys) {
     if (ids.has(key)) continue;
-    if (key === 'veneer') { ids.set(key, BUILT_IN_BAND_ID); continue; }
+    if (key === 'veneer' || key.startsWith(TYPE_PREFIX)) { ids.set(key, bandTypeOfKey(key)); continue; }
     if (key.startsWith(SOLID_PREFIX)) {
       const material = key.slice(SOLID_PREFIX.length);
       let found = all.find((t) => t.kind === 'solid' && t.material === material && t.thickness === SOLID_THICKNESS);
@@ -75,6 +93,6 @@ export function bandsFor(b: Board, entries: readonly WorldBand[], idOf: (key: st
 export function worldBands(b: Board): WorldBand[] {
   return canonicalBands(b.bands).map((x) => ({
     edge: localToDir(b, x.side.across, x.side.from),
-    edging: x.type === BUILT_IN_BAND_ID ? 'veneer' : x.type,
+    edging: edgingKeyOf(x.type),
   }));
 }

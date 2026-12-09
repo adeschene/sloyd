@@ -3,7 +3,7 @@ import type { Band, BandType, Board, Posture, Rotation } from './types';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, sameBands } from './bandModel';
 import { builtInCatalog, catalogOf } from './materials';
 import { chiralPart } from './turnFixtures';
-import { bandsFor, mintBandTypes, worldBands } from './bandWorld';
+import { bandTypeOfKey, bandsFor, edgingKeyOf, mintBandTypes, worldBands } from './bandWorld';
 import { localToDir } from './taperWorld';
 
 const POSTURES: Posture[] = ['flat', 'on-edge', 'upright'];
@@ -80,5 +80,21 @@ describe('mintBandTypes', () => {
   });
   it('idOf throws on a key it was never given', () => {
     expect(() => mintBandTypes([], base, cat).idOf('veneer')).toThrow();
+  });
+});
+
+describe('fu 433: edgingKeyOf / bandTypeOfKey', () => {
+  it('an id from ids.ts is its own key (the schema is byte for byte as before); the built-in is veneer', () => {
+    expect(edgingKeyOf(BUILT_IN_BAND_ID)).toBe('veneer');
+    expect(edgingKeyOf('id_abc123_4')).toBe('id_abc123_4');
+    expect(bandTypeOfKey('id_abc123_4')).toBe('id_abc123_4');
+  });
+  it('an id that would read as another key is escaped, and every id comes back as itself', () => {
+    for (const id of ['veneer', 'solid oak', 'solid ', 'type x', 'type ', 'type type x', BUILT_IN_BAND_ID, 'plain']) {
+      expect(bandTypeOfKey(edgingKeyOf(id)), id).toBe(id);
+      expect(mintBandTypes([edgingKeyOf(id)], [], cat).idOf(edgingKeyOf(id)), id).toBe(id);
+    }
+    expect(edgingKeyOf('veneer')).toBe('type veneer');
+    expect(edgingKeyOf('solid oak')).toBe('type solid oak');
   });
 });

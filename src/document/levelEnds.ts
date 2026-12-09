@@ -108,8 +108,8 @@ function heightAt(b: Board, face: Dimension, through: Dimension, l: number, f: n
  *
  * - `u` is the leaned axis's up direction (`m` applied to world up; length runs up an upright part).
  * - Foot: `e_f = max over the 4 foot corners of y / u_y`, negative when the foot runs past the floor (shortened).
- * - Top: through the reference R (or `opts.topAt`, a given world height: round tenons spec §6.1) — where an existing RECOGNISED top cut's plane meets the leaned axis (its centre
- *   station), else the pivot P — so the seat-joint height is kept across re-levels and a levelled part plans no change
+ * - Top: through the reference R (or `opts.topAt`, a given world height: round tenons spec §6.1) — where an existing RECOGNISED top cut's plane met the leaned axis (its centre
+ *   station) under the lean the cut was level for (its own plane's slope, fu 1001 (a)), else the pivot P — so the seat-joint height is kept across re-levels and a levelled part plans no change
  *   (idempotent; controller ruling, Task 6). `e_t = (R.y − min over the 4 top corners of y) / u_y`: from an uncut top it
  *   is always positive (the top is always extended, §5); on a re-level it may be negative, and it is 0 on a levelled
  *   part after the round-up.
@@ -160,7 +160,16 @@ export function levelPlan(world: Board, units: Units, opts?: { topAt?: number; n
   // is the same from either side, so `alongFrom` does not matter, and the axis runs through every cross centre.
   // `topAt` (round tenons spec §6.1, Bore leg sockets' tenoning): the top's reference height given, the seat's top face,
   // instead of R. Absent, R as always.
-  const ry = opts?.topAt ?? lm.pivot[1] - (topCut ? depthAt(topCut, world[topCut.along] / 2) : 0) * uy;
+  // fu 1001 (a): the cut's centre depth is read along the lean it was LEVEL for, which its own plane records (a level cut's
+  // normal is world up under that lean: its length component is 1 / hypot(1, slope along, rise across)), never along the
+  // part's current lean: after a lean edit the button has no "before", and the new lean's factor sank the top a little on
+  // every re-level. The lean turns about the pivot, so the pivot is where it was; on a part whose lean is unchanged the two
+  // factors agree to the last bits.
+  const cutUy = (c: AngleCut) => {
+    const a = world[c.along];
+    return 1 / Math.hypot(1, (depthAt(c, a) - depthAt(c, 0)) / a, c.across?.rise ?? 0);
+  };
+  const ry = opts?.topAt ?? lm.pivot[1] - (topCut ? depthAt(topCut, world[topCut.along] / 2) * cutUy(topCut) : 0);
   if (ry <= EPS) return LEVEL_BELOW_FLOOR;
 
   const step = snapStep(units);

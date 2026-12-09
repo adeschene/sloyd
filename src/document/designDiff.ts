@@ -13,7 +13,7 @@ import { PROFILE_KIND_WORD } from './profiles';
 import { carriedFeatures } from './featureCarry';
 import { worldCurves } from './curveWorld';
 import { archFields } from './curves';
-import { worldBands } from './bandWorld';
+import { bandTypeOfKey, worldBands } from './bandWorld';
 import { BUILT_IN_BAND } from './bandModel';
 import { definitionCorner } from './refineDesign';
 import { centreOf, endWord, faceWord, facesText } from './shopWords';
@@ -152,7 +152,7 @@ export function diffDesigns(before: SloydDocument, after: SloydDocument): Change
 
 /** A band type's name from a document's `bandTypes`; the built-in key `veneer` is the built-in type; an unknown id reads as itself. */
 const typeName = (doc: SloydDocument) => (key: string): string =>
-  (key === 'veneer' ? BUILT_IN_BAND : doc.bandTypes.find((t) => t.id === key))?.name ?? key;
+  (key === 'veneer' ? BUILT_IN_BAND : doc.bandTypes.find((t) => t.id === bandTypeOfKey(key)))?.name ?? key;
 
 /**
  * One part's edging lines (AI-bands spec §4.1), on design forms (`worldBands`). A band is matched by its edge on raw

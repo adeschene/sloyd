@@ -202,3 +202,35 @@ describe('removeGuides', () => {
     expect(s().selectedGuideIds).toEqual([]);
   });
 });
+
+describe('fu 596: opening an assembly clears a guide selection (the user\'s ruling)', () => {
+  const withAssembly = (): SloydDocument => ({
+    ...fixture(),
+    definitions: [{ id: 'd1', boards: [createBoard({ id: 'p', name: 'P' })], instances: [], hardware: [] }],
+    instances: [{ id: 'i1', name: 'Box', definition: 'd1', position: [20, 0, 0], rotation: 0 }],
+  });
+  it('entering starts with nothing selected, guides included; leaving selects the assembly it leaves', () => {
+    s().replaceDocument(withAssembly());
+    s().selectGuides(['g1', 'g2']);
+    expect(s().selectedGuideIds).toEqual(['g1', 'g2']);
+    s().openAssembly('i1');
+    expect(s().openPath).toBe('i1');
+    expect(s().selectedGuideIds).toEqual([]);
+    expect(s().selectedIds).toEqual([]);
+    s().closeAssembly();
+    expect(s().selectedIds).toEqual(['i1']);
+  });
+  it('with no guide selected, entering writes no fresh guide array', () => {
+    s().replaceDocument(withAssembly());
+    const before = s().selectedGuideIds;
+    s().openAssembly('i1');
+    expect(s().selectedGuideIds).toBe(before);
+  });
+  it('a stale path opens nothing and keeps the guides', () => {
+    s().replaceDocument(withAssembly());
+    s().selectGuides(['g1']);
+    s().openAssembly('nope');
+    expect(s().openPath).toBeNull();
+    expect(s().selectedGuideIds).toEqual(['g1']);
+  });
+});

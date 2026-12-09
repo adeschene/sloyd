@@ -195,11 +195,13 @@ describe('levelPlan (splayed legs spec §5)', () => {
       expect(isLevelled({ ...once, lean: { ...LEAN, z: slopeOf(9) } }, IN)).toBe(false);
       expect(isLevelled({ ...once, length: once.length + 1, position: [once.position[0], once.position[1] - 1, once.position[2]] }, IN)).toBe(false);
       expect(isLevelled({ ...once, width: 1.75, position: [once.position[0] - 0.125, once.position[1], once.position[2]] }, IN)).toBe(false);
-      // A re-level after a lean edit: the same ids, the top plane through where the old top cut met the axis.
+      // A re-level after a lean edit: the same ids, the top plane at the seat height it had BEFORE the edit (fu 1001 (a):
+      // read off the old cut's own plane; the new lean's factor used to sink it a little).
       const edited: Board = { ...once, lean: { ...LEAN, z: slopeOf(9) } };
-      const top = cutOn(edited, 'top');
+      const seat = cutFaces(once, cutOn(once, 'top'))[0]!.verts[0]![1];
       const lm = leanMap(edited)!;
-      const seat = lm.pivot[1] - (top.points[0][1] + top.points[1][1]) / 2 * axisUp(edited)[1];
+      const top = cutOn(edited, 'top');
+      expect(Math.abs(seat - (lm.pivot[1] - (top.points[0][1] + top.points[1][1]) / 2 * axisUp(edited)[1]))).toBeGreaterThan(1e-4);
       const again = levelled(edited);
       expect(again.angleCuts.map((c) => c.id)).toEqual(once.angleCuts.map((c) => c.id));
       for (const f of cutFaces(again, cutOn(again, 'top'))) for (const v of f.verts) expect(Math.abs(v[1] - seat)).toBeLessThanOrEqual(1e-9);
@@ -218,8 +220,8 @@ describe('levelPlan (splayed legs spec §5)', () => {
         const before = start.face;
         expect(once.angleCuts.every((c) => c.along === before)).toBe(true);
         const edited: Board = { ...once, lean: edit(start) };
-        const top = cutOn(edited, 'top');
-        const seat = leanMap(edited)!.pivot[1] - (top.points[0][1] + top.points[1][1]) / 2 * axisUp(edited)[1];
+        // The top stays at the seat height it had before the edit (fu 1001 (a)), the old cut read along its OLD face.
+        const seat = cutFaces(once, cutOn(once, 'top'))[0]!.verts[0]![1];
         const again = levelled(edited);
         expect(again.angleCuts).toHaveLength(2);
         expect(again.angleCuts.every((c) => c.along === edited.lean!.face && c.along !== before)).toBe(true);
@@ -584,14 +586,15 @@ describe('Level the ends on a square-set leg (square-set legs §3.3)', () => {
     twice.angleCuts.forEach((c, i) => expect(sameLevelLine(c, once.angleCuts[i]!, once[c.along])).toBe(true));
     const edited: Board = { ...once, lean: { ...SQ, z: slopeOf(9) } };
     expect(isLevelled(edited, IN)).toBe(false);
-    // The top through R: where the old (compound) top cut meets the axis, its centre-line depth (spec §3.1's anchor).
+    // The top through R: where the old (compound) top cut met the axis under the lean it was level for (fu 1001 (a)), so the
+    // seat height, 16, is kept; the new lean's factor (the old anchor) read it more than 1e-4 low.
     const top = cutOn(edited, 'top');
-    const seat = leanMap(edited)!.pivot[1] - depthAt(top, edited[top.along] / 2) * axisUp(edited)[1];
-    expect(Math.abs(seat - 16)).toBeGreaterThan(1e-4);
+    const old = leanMap(edited)!.pivot[1] - depthAt(top, edited[top.along] / 2) * axisUp(edited)[1];
+    expect(Math.abs(old - 16)).toBeGreaterThan(1e-4);
     const again = levelled(edited);
     expect(again.angleCuts.map((c) => c.id)).toEqual(once.angleCuts.map((c) => c.id));
     expect(isLevelled(again, IN)).toBe(true);
-    standsLevel(again, seat, 'again');
+    standsLevel(again, 16, 'again');
   });
 
   it('sameLevelLine compares across: rise within 1e-9, the same from, or both absent', () => {

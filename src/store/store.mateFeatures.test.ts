@@ -65,3 +65,43 @@ describe('fu 672: a feature list through updateBoard on a mirrored link', () => 
     }
   }
 });
+
+/**
+ * fu 1002: the TARGET path. A feature list sent to BOTH users of a mirrored link at once (`updateBoards(['a', 'b'], …)`) made each a
+ * target with the full world patch; each lowered it through its own flip and the write-back threw `disagreeing edits`. One target
+ * per Shape carries the shared keys (the FIRST in the ids' order); a later one gets its own fields and `MATE_KEYS` only, as a mate.
+ */
+describe('fu 1002: a feature list sent to both users of a mirrored link', () => {
+  const edits: [string, (b: Board) => Partial<Board>][] = [
+    ['holes', (b) => ({ holes: b.holes.map((r) => ({ ...r, diameter: 0.375 })) })],
+    ['cuts', (b) => ({ cuts: b.cuts.map((c) => (c.id === 'c1' ? { ...c, depth: 0.25 } : c)) })],
+    ['angleCuts', (b) => ({ angleCuts: b.angleCuts.filter((c) => c.id !== 'a2') })],
+    ['profiles', (b) => ({ profiles: b.profiles.map((p) => ({ ...p, size: 0.375 })) })],
+  ];
+  for (const [key, make] of edits) {
+    for (const order of [['a', 'b'], ['b', 'a']]) {
+      it(`${key}, ids ${order.join(', ')}: one entry, the FIRST id reads what was sent, the other agrees through its flip`, () => {
+        s().replaceDocument(mirroredDoc());
+        const [first, second] = order;
+        const patch = make(occ(first));
+        const pos = [occ('a').position, occ('b').position];
+        const n = s().past.length;
+        expect(() => s().updateBoards(order, patch)).not.toThrow();
+        expect(s().past.length).toBe(n + 1);
+        expect((occ(first) as unknown as Record<string, unknown>)[key]).toEqual((patch as Record<string, unknown>)[key]);
+        // Still one Shape: the second user reads the same stored list through its own flip.
+        expect(s().doc.shapes).toHaveLength(1);
+        expect((occ(second) as unknown as Record<string, unknown>)[key]).not.toEqual((patch as Record<string, unknown>)[key]);
+        expect([occ('a').position, occ('b').position]).toEqual(pos);
+      });
+    }
+  }
+  it('a shared field with a feature list: lands once, both users read it', () => {
+    s().replaceDocument(mirroredDoc());
+    const patch = { material: 'oak', holes: occ('a').holes.map((r) => ({ ...r, diameter: 0.375 })) };
+    expect(() => s().updateBoards(['a', 'b'], patch)).not.toThrow();
+    expect(occ('a').material).toBe('oak');
+    expect(occ('b').material).toBe('oak');
+    expect(occ('a').holes).toEqual(patch.holes);
+  });
+});

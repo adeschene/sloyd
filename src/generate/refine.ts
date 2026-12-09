@@ -6,6 +6,7 @@ import type { GeneratedDesign } from '../document/generated';
 import { documentToDesign } from '../document/refineDesign';
 import type { RefineMax, RefineRefusal } from '../document/refineDesign';
 import { flatDocument, migrateDocument, writeBackFlat } from '../document/document';
+import { edgingKeyOf } from '../document/bandWorld';
 import { worldParts } from '../document/tree';
 import type { SloydDocument } from '../document/types';
 import { BUILT_IN_BAND_ID } from '../document/bandModel';
@@ -41,10 +42,10 @@ export function refineMessage(design: GeneratedDesign, s: RefineSettings, catalo
   // The parts kept as is because they lean (splayed legs spec §8): context only, absent from the design JSON.
   const kept = original ? keptNote(original) : null;
   const customs = catalog ? catalog.ids.filter((id) => !catalog.get(id)!.builtIn) : [];
-  // Band types the schema's `edging` enum names by id (AI-bands spec §3.1); the built-in is the key `veneer`, not listed.
+  // Band types the schema's `edging` enum names by id (AI-bands spec §3.1; `edgingKeyOf`, fu 433); the built-in is the key `veneer`, not listed.
   const labels = catalog ?? (original ? catalogOf(original) : undefined);
   const edgings = (original?.bandTypes ?? []).filter((t) => t.id !== BUILT_IN_BAND_ID).map((t) =>
-    `"${t.id}" is ${t.name} (${t.kind === 'solid' ? `solid ${labels?.label(t.material) ?? t.material}, ${t.thickness}in` : 'tape'})`);
+    `"${edgingKeyOf(t.id)}" is ${t.name} (${t.kind === 'solid' ? `solid ${labels?.label(t.material) ?? t.material}, ${t.thickness}in` : 'tape'})`);
   return [
     'Here is the current design, in the same format you return:', JSON.stringify(toWireDesign(design)), '',
     ...(note ? [note, ''] : []),
