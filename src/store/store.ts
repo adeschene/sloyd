@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { alignDeltas, distributeDeltas, itemExtents, type AlignItem } from '../document/align';
+import { alignDeltas, distributeDeltas, itemExtents, pitchDeltas, type AlignItem } from '../document/align';
 import { stretchPlan } from '../document/stretch';
 import {
   partsBounds, cleanName, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
@@ -518,6 +518,8 @@ interface StoreState {
   alignItems: (axis: 0 | 1 | 2, edge: 'min' | 'centre' | 'max') => string | null;
   /** Equal gaps along a world axis, the two outermost items fixed (align spec §4, §5): its refusal sentence, else null. */
   distributeItems: (axis: 0 | 1 | 2) => string | null;
+  /** Equal centres along `axis` (fu 535): three or more items; the refusal's sentence, or null. One undo entry. */
+  pitchItems: (axis: 0 | 1 | 2) => string | null;
   /**
    * Stretch the selection to `size` on a world axis at the world line `line` (parametric-resize spec §7): its refusal
    * sentence, else null (applied, a no-op, or refused at entry: exploded, gesturing, nothing selected). One undo entry.
@@ -2003,6 +2005,15 @@ export const useStore = create<StoreState>((set, get) => {
       const items = itemExtents(get().doc, get().selectedIds);
       if (items.length < 3) return null;
       const deltas = distributeDeltas(items, axis);
+      if ('refused' in deltas) return deltas.refused;
+      return applyDeltas(items, deltas);
+    },
+
+    pitchItems: (axis) => {
+      if (readOnly() || get().gesturing) return null; // exploded (inv 47) or mid-gesture: refused at entry
+      const items = itemExtents(get().doc, get().selectedIds);
+      if (items.length < 3) return null;
+      const deltas = pitchDeltas(items, axis);
       if ('refused' in deltas) return deltas.refused;
       return applyDeltas(items, deltas);
     },

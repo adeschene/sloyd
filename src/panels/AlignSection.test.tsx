@@ -52,4 +52,28 @@ describe('AlignSection', () => {
     expect(screen.getByRole('button', { name: 'Align left (X)' })).toBeDisabled();
     act(() => useStore.getState().setExplode(0));
   });
+
+  it('fu 535: Equal centres with three or more; a click spaces the centres; a refusal shows its sentence', () => {
+    load([B('a', 'A', 0, 0), B('b', 'B', 0, 5), B('c', 'C', 0, 9)], ['a', 'b', 'c']);
+    view();
+    expect(screen.getByText('Equal centres')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Space centres evenly along Y' }));
+    // Y centres 0.5, 5.5, 9.5: B's centre to 5, its y to 4.5.
+    expect(pos('b')[1]).toBe(4.5);
+  });
+
+  it('fu 535: no Equal centres row with two selected', () => {
+    load([B('a', 'A', 0, 0), B('b', 'B', 0, 5)], ['a', 'b']);
+    view();
+    expect(screen.queryByRole('button', { name: 'Space centres evenly along X' })).toBeNull();
+  });
+
+  it('fu 535: the overlap refusal is shown', () => {
+    const W = (id: string, x: number, length: number) => createBoard({ id, name: id.toUpperCase(), length, width: 2, thickness: 1, position: [x, 0, 0] });
+    load([W('a', 0, 2), W('b', 1.5, 13), W('c', 12, 2)], ['a', 'b', 'c']);
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Space centres evenly along X' }));
+    expect(screen.getByRole('status')).toHaveTextContent('These parts would overlap with equal centres along X.');
+  });
 });
+

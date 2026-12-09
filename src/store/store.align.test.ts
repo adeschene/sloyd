@@ -43,6 +43,21 @@ describe('alignItems / distributeItems (align spec §5)', () => {
     expect(pos('b')[1]).toBe(1 + (9 - 1 - 1) / 2); // a flat part's Y extent is its thickness, 1
   });
 
+  it('equal centres along Y (fu 535): ONE undo entry; the middle centre to the middle; refused while exploded', () => {
+    // Y extents (thickness 1): a [0,1] c 0.5, b [5,6] c 5.5, c [9,10] c 9.5: b's centre to 5, so b's y to 4.5.
+    expect(s().pitchItems(1)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    expect(pos('b')[1]).toBe(4.5);
+    const after = s().doc;
+    s().pitchItems(1);
+    expect(s().doc).toBe(after);
+    setup(three(), ['a', 'b', 'c']);
+    s().setExplode(0.5);
+    const before = s().doc;
+    expect(s().pitchItems(1)).toBeNull();
+    expect(s().doc).toBe(before);
+  });
+
   it('refused while exploded, and while gesturing', () => {
     s().setExplode(0.5);
     const before = s().doc;

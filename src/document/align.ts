@@ -1,7 +1,7 @@
 import type { SloydDocument } from './types';
 import { worldParts, isCovered, partAt, instanceAt } from './tree';
 import { partsBounds } from './worldBounds';
-import { noRoomText } from './alignText';
+import { noRoomText, overlapText } from './alignText';
 
 /**
  * Align and space evenly (align spec): the pure decisions. Each returns one WORLD delta per item, index for index; nothing
@@ -54,6 +54,29 @@ export function distributeDeltas(items: readonly AlignItem[], axis: Axis): V3[] 
     out[p.i] = along(axis, newMin - p.it.min[axis]!);
     before += size(p.it);
   });
+  return out;
+}
+
+/**
+ * Equal CENTRES along `axis` (fu 535): the two OUTERMOST items fixed, ordered by centre, then min, then selection order. Each inner
+ * item's centre is placed directly at `c_first + j × pitch` — never from a running position — so no drift accumulates (inv 25).
+ * Refused, with its sentence, when two neighbours would overlap at the result.
+ */
+export function pitchDeltas(items: readonly AlignItem[], axis: Axis): V3[] | { refused: string } {
+  const centre = (it: AlignItem) => (it.min[axis]! + it.max[axis]!) / 2;
+  const order = items.map((it, i) => ({ it, i }))
+    .sort((p, q) => centre(p.it) - centre(q.it) || p.it.min[axis]! - q.it.min[axis]! || p.i - q.i);
+  const c0 = centre(order[0]!.it);
+  const pitch = (centre(order[order.length - 1]!.it) - c0) / (order.length - 1);
+  const out: V3[] = items.map(() => [0, 0, 0]);
+  const placed = order.map((p, j) => {
+    const d = j === 0 || j === order.length - 1 ? 0 : c0 + j * pitch - centre(p.it);
+    return { p, min: p.it.min[axis]! + d, max: p.it.max[axis]! + d, d };
+  });
+  for (let j = 1; j < placed.length; j += 1) {
+    if (placed[j]!.min < placed[j - 1]!.max - ALIGN_EPS) return { refused: overlapText(axis) };
+  }
+  for (const { p, d } of placed) out[p.i] = along(axis, d);
   return out;
 }
 

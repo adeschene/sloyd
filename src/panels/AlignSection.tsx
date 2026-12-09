@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { itemExtents, type Axis, type Edge } from '../document/align';
-import { ALIGN_HEADING, AXIS_WORDS, SPACE_EVENLY, alignLabel, alongWord, anchorNote, spaceLabel } from '../document/alignText';
+import { ALIGN_HEADING, AXIS_WORDS, EQUAL_CENTRES, SPACE_EVENLY, alignLabel, alongWord, anchorNote, pitchLabel, spaceLabel } from '../document/alignText';
 
 const AXES: Axis[] = [0, 1, 2];
 const EDGES: Edge[] = ['min', 'centre', 'max'];
@@ -16,6 +16,7 @@ export function AlignSection() {
   const selectedIds = useStore((s) => s.selectedIds);
   const alignItems = useStore((s) => s.alignItems);
   const distributeItems = useStore((s) => s.distributeItems);
+  const pitchItems = useStore((s) => s.pitchItems);
   const [refused, setRefused] = useState<string | null>(null);
   useEffect(() => setRefused(null), [doc, selectedIds]);
   // The anchor's name, in a memo (inv 43: a selector never returns an array built from the document).
@@ -44,6 +45,16 @@ export function AlignSection() {
             <span className="align-axis">{SPACE_EVENLY}</span>
             {AXES.map((axis) => (
               <button key={axis} aria-label={spaceLabel(axis)} onClick={() => setRefused(distributeItems(axis))}>
+                {alongWord(axis)}
+              </button>
+            ))}
+          </div>
+        )}
+        {selectedIds.length >= 3 && (
+          <div className="align-row">
+            <span className="align-axis">{EQUAL_CENTRES}</span>
+            {AXES.map((axis) => (
+              <button key={axis} aria-label={pitchLabel(axis)} onClick={() => setRefused(pitchItems(axis))}>
                 {alongWord(axis)}
               </button>
             ))}
