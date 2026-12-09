@@ -1386,22 +1386,29 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     rest bored, refused only when none can be;
     a TILTED count-1 THROUGH row entering from the seat's top (`isSocketOf`'s entry: only a row `socketRow` could have written;
     final review M4) whose axis line passes through a leg top in the `TOUCH` band is that leg's stale socket
-    (`staleSocketOf`, noted `socketStale` and replaced on the next press; a square row is never one); a matched leg is left alone.
+    (`staleSocketOf`, noted `socketStale` and replaced on the next press; a square row is never one); a matched leg whose socket
+    has the pressed diameter (1e-9) is left alone, and one of ANOTHER diameter is re-bored at it IN PLACE (fu 453: `{ ...row,
+    diameter }`, the id, flags and every other field kept), judged as a new socket is (`socketTooWide`, its faults); a re-bore that
+    faults is named and keeps the old socket, which the leg still has. The Holes section's `Socket diameter` starts at the bored
+    sockets' shared diameter (`boredDiameter`, else 1"), so a field reset on remount re-bores nothing.
     **Round tenons (schema 24, inv 58) extend Bore leg sockets.** `partAxis(b)` (`legSockets.ts`) is ANY part's world axis — the
     length's centre line through its placement and lean, `min` → `max`; a leaning part's is exactly the numbers `legAxis` always used,
     so socket rows are unchanged — and `legAxis` is `partAxis` pointing up, for a leaning part only. **`boreAlongAxis(holder, row,
     axis)` is the ONE coaxial test** (the bore's mouth centre on the line and its bit parallel to it, either way, both to 1e-9;
     through or blind, any face): `isSocketOf` adds its own narrower rule on it (a count-1 through bore from the seat's top) and the
     tenon joint's `seatedIn` adds its own (inv 58), so the two cannot drift. `boreEnds` is exported for the joint. **A tenoned leg
-    also stands under the seat** (spec §6.3 as amended by ruling T9a): `legsUnder(world, seat, units)` finds a leaning part whose
+    also stands under the seat** (spec §6.3 as amended by ruling T9a): `legsUnder(world, seat)` finds a leaning part whose
     levelled top rests on a down face as before, OR whose top (`max`) end carries a tenon whose CENTRE SEGMENT — shoulder centre to tip
     centre, in the world — meets the seat's stock over one of its down-facing level faces (between that face and an up face above it,
-    inclusive to `TOUCH`) with its axis meeting that down face's plane inside its outline (`tenonInSeat`), AND whose top is levelled
-    (`isLevelled(w, units)`, in `legsUnder` only). **`tenonInSeat` is the ONE predicate `legsUnder` and `staleSocketOf` share**
-    (`staleSocketOf`'s callers have already found the leg, so it adds no `isLevelled`; without the shared predicate a lowered seat's
+    inclusive to `TOUCH`) with its axis meeting that down face's plane inside its outline (`tenonInSeat`), AND whose ends are level
+    for the lean it has (`levelForLean(w)`, in `legsUnder` only: each recognised level cut's face level in the world to LEVEL_EPS;
+    UNITS-FREE, fu 463). **`tenonInSeat` is the ONE predicate `legsUnder` and `staleSocketOf` share**
+    (`staleSocketOf`'s callers have already found the leg, so it adds no level test; without the shared predicate a lowered seat's
     re-fit bored a second socket beside each old one and refused). A seat RAISED clear of the tips is not found, as an untenoned
-    leg's is not. Being found grants no support (support is the joint's, inv 39 (d)). A units switch can make `isLevelled` false, so
-    tenoned legs are not found until re-levelled (ruling T9d, fu 463). **Tenon the legs** (`socketPlan(doc, seatId, diameter,
+    leg's is not. Being found grants no support (support is the joint's, inv 39 (d)). A units switch never loses a leg (fu 463,
+    overturning ruling T9d: the test was `isLevelled`, which re-plans on the project's grid, so an imperial-levelled leg read
+    unlevelled in metric; inv 52). `isLevelled` ("Level the ends would change nothing") stays the store's no-op guard only; the
+    Lean section's stale note reads `levelForLean` too. **Tenon the legs** (`socketPlan(doc, seatId, diameter,
     tenonLegs)`, the store's `boreLegSockets(seatId, diameter, tenonLegs?)`, the Holes panel's checkbox `Tenon the legs (replaces
     their top tenons)`, on by default): every leg that HAS its socket after the plan (bored now, or already bored) gets its TOP tenon
     fitted in the same `mapWorld` edit and undo entry (`fitTop` / `legTenonPlan`): the top through `levelPlan(leg, units, { topAt:
@@ -1991,7 +1998,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       gives `start + snap(raw − start)`, and `moveGroupTo` with any moving part leaning gives `delta = snap(minCorner − bounds.min)`
       over `partsBounds`. The pre-lean corner is off-grid after Level the ends, so rounding it would lift a levelled foot off the floor.
       A lean-free drag is unchanged.
-    - **Level the ends is ordinary angle cuts** (`levelEnds.ts`: `levelPlan`, `isLevelled`, `levelCutOf`; the store's `levelEnds(id)`).
+    - **Level the ends is ordinary angle cuts** (`levelEnds.ts`: `levelPlan`, `isLevelled`, `levelForLean`, `levelCutOf`; the store's `levelEnds(id)`).
       Both cuts are end miters (`kind 'miter'`, `face 'length'`) along `seamFree(lean).face` on a TURNED lean; on a SQUARE-SET
       lean each is ONE compound miter along the larger slope (ties within 1e-9: width), `across` the rest, none stored for a zero
       slope (inv 59); each end's length change is rounded UP to
@@ -2076,8 +2083,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       dimension): a rectangular cut (`clippedRegion`), an angle cut other than the end's own miter (`touchedRegion`), any other cut on
       that end (`endCutOf` 'other'), a hole row (`holeRegion`), a curve or a profile (through `shapedFeatures` over `profileView`, the
       ONE geometry view: true arcs, run-outs, swept profiles; `featureMeetsBox`), a band (a long-edge band always; an end-edge band
-      only on the tenon's own end — its thickness is in the band type, which the part does not carry). **CONSERVATIVE**: boxes that
-      may refuse a feature that just clears, never the reverse. **The end's own cut** (`endCutOf`, spec §3.3): a tenoned end is
+      only on the tenon's own end — its thickness is in the band type, which the part does not carry). EXCEPT (fu 467) a STRAIGHT
+      profile along the length (a view curve through `length`; never swept, never a plain curve, never an end-edge profile) whose
+      waste lies wholly outside the section's centred disc of the tenon's diameter (`profileClearOfDisc`, `featureRegions.ts`:
+      `circleMeetsWaste` false, so touching within CURVE_EPS still meets): the tenon turns that waste away and the finished wood is
+      the same. Only `tenonFaults` passes the disc to `featuresMeeting`; a rect tenon's `clear` passes none and is unchanged. Bands
+      are not exempted (their thickness is not on the part). **CONSERVATIVE**: boxes that
+      may refuse a feature that just clears, never the reverse (the disc is exact, and the built tenon is inscribed in it). **The end's own cut** (`endCutOf`, spec §3.3): a tenoned end is
       square, or carries exactly ONE end miter (`kind 'miter'`, `face 'length'`, on that end — what Level the ends writes), which is
       the tenon's TIP; anything else on that end is a `meets-feature` (angle cut) fault. Copy has ONE home, `tenonText.ts`
       (`tenonFaultText`, verbatim: `A round tenon must be narrower than the part's section.` / `The tenons would meet — shorten one.` /

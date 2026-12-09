@@ -121,11 +121,11 @@ src/
 │   │                     (Level the ends' end-face rule: rows follow the wood, a tilted row's mouth slides along its bit;
 │   │                     angled holes §7), storableRow (the loader's keep test for a re-anchored row); mortises the same way (apron tenons
 │   │                     spec §6, inv 57): rebaseMortises (no production caller yet), levelEndMortises, storableMortise
-│   ├── legSockets.ts     Bore leg sockets (angled holes §5), the ONE decider, pure: legsUnder(world, seat, units) (leaning parts whose
+│   ├── legSockets.ts     Bore leg sockets (angled holes §5), the ONE decider, pure: legsUnder(world, seat) (leaning parts whose
 │   │                     level top is within TOUCH of a down face, overlap > REST_AREA — from checkTolerances.ts —, OR a TENONED leg:
 │   │                     tenonInSeat — its top tenon's centre segment, shoulder centre → tip centre, in the seat's stock over a down face,
 │   │                     the axis meeting that face inside its outline; the ONE predicate staleSocketOf shares, ruling T9a — and
-│   │                     isLevelled, round tenons §6.3), partAxis (ANY part's world axis, min → max; WorldAxis), legAxis (partAxis
+│   │                     levelForLean, units-free: fu 463), partAxis (ANY part's world axis, min → max; WorldAxis), legAxis (partAxis
 │   │                     pointing up, leaning parts only), boreEnds, boreAlongAxis (THE coaxial test, 1e-9: isSocketOf and the tenon
 │   │                     joint's seatedIn each add their own rule on it), boreRow (THE bore core, stretchers §3.4: a world mouth
 │   │                     and bit direction into a single-hole row — fromWorld of two points, flag-relative slopes, a zero slope
@@ -136,7 +136,9 @@ src/
 │   │                     rungSocketRow (a rung's BLIND row along its world axis, the depth to the tip rounded UP to the step;
 │   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), dowelLegRow (a dowel's
 │   │                     BLIND row along its world line, depth EXACT, aprons inv 66; rungSocketRow and it share lineEntry, the ONE entry and mouth), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;
-│   │                     the axis line through a leg top in the TOUCH band; none for a matched leg), socketPlan (every copy plans its own legs; lowered
+│   │                     the axis line through a leg top in the TOUCH band; none for a matched leg), boredDiameter (the found legs' sockets'
+│   │                     shared diameter, else null: the Holes section's Socket diameter starts at it, fu 453), socketPlan (every copy plans its own legs;
+│   │                     a matched socket of another diameter re-bored in place, fu 453; lowered
 │   │                     STORED row sets compared as a multiset, flag-free, 1e-9; a faulted socket left out as `note`); its five sentences, verbatim;
 │   │                     round tenons §6: socketPlan's `tenonLegs` → `legs` (world patches, one per storage target), fitTop (levelPlan with
 │   │                     `topAt` the seat's top, the shoulder clearing the underside, the length rounded UP to tenonStep), legTenonPlan
@@ -430,7 +432,8 @@ src/
 │   │                     lean, inv 59, one compound miter per end along the larger slope, ties width, `across` the rest, its line
 │   │                     through the through centre; dirOf: a dimension's world direction signed by `reversed` —, each end's
 │   │                     length change rounded UP to the grid, top through R — the recognised top cut on the axis, else the pivot),
-│   │                     isLevelled, levelCutOf (ANY end miter is a level cut), sameLevelLine (compares `across` too)/depthFromMin; the refusals, verbatim;
+│   │                     isLevelled (the store's no-op guard; grid-bound), levelForLean (fu 463: every recognised level cut's face level, LEVEL_EPS,
+│   │                     units-free; legsUnder's tenoned branch and the Lean section's stale note), levelCutOf (ANY end miter is a level cut), sameLevelLine (compares `across` too)/depthFromMin; the refusals, verbatim;
 │   │                     round tenons: levelPlan's `opts.topAt` (a given top height, Tenon the legs) and roundUp exported (THE rounding rule);
 │   │                     apron tenons (inv 57, 67): `mortises` carried (levelEndMortises; LEVEL_CUTS_MORTISE for one the loader would drop), a
 │   │                     rect-tenoned part refused first (levelRemoveTenons, `opts.name` the caller's display name), isLevelled planned without the
@@ -515,7 +518,8 @@ src/
 │   │                     (inv 44: the ends swap along the length), TENON_STEP / tenonStep (1/64", 0.1 mm; a TYPE-only Units import, no
 │   │                     → units edge), endCutOf (RE-EXPORTED from angleCuts.ts since splined miters, so miterSlots.ts reads it without a cycle), shoulderAt,
 │   │                     tenonZone, tenonFaults (THE fault decider: too-wide, too-long, cut-reaches-shoulder, meets-feature —
-│   │                     conservative boxes, curves and profiles through featureRegions' shapedFeatures over profileView),
+│   │                     conservative boxes, curves and profiles through featureRegions' shapedFeatures over profileView; its disc
+│   │                     to featuresMeeting exempts a straight profile clear of it, fu 467),
 │   │                     addedTenonFaults (the edit rule), defaultTenon (spec §4; a `metric` boolean, not Units), builtTenons (THE list
 │   │                     of tenons that build: fault-free, memoised per board object, frozen), onTenonSurface (snapPoints: no sloped-face
 │   │                     corners on the round side), tenonViewCurves (the waste as two overlapping square-span view curves, ids
@@ -1035,7 +1039,7 @@ src/
 │   │                     Curves.tsx and Profiles.tsx; panels/jointedPresets.test.tsx). Its own leaf so jointClear.ts imports
 │   │                     neither zone home; read by Dovetails.tsx (DovetailsPart, dovetailOverlapNotes) and BoxJoints.tsx (BoxJointOverlapNotes, boxOverlapNotes, in Properties'
 │   │                     Cuts section); no → units edge (no length text); jointOverlap.test.ts
-│   ├── featureRegions.ts joinery's shaped-feature tests (inv 41, chunk 2): shapedFeatures, featureMeetsBox, featureTouchesEnd, runsOutThrough, crossSectionOverlaps; curves.ts `rectOverlapsWaste` (open) / `wasteOnSegment`, sweep.ts `sweptWasteMeetsBox` (conservative box form), profiles.ts `PROFILE_KEYS`; bandRegions (chunk 3, P9/P10: each band's strip, the TYPE's thickness in from its side × the full run × the thickness, as stored; thickness-0 tape null; a missing type skipped — also `sites.ts`' inset clearance); featureRegions.test.ts
+│   ├── featureRegions.ts joinery's shaped-feature tests (inv 41, chunk 2): shapedFeatures, featureMeetsBox, profileClearOfDisc (fu 467: a straight profile along the length whose waste misses a centred disc; round tenons only), featureTouchesEnd, runsOutThrough, crossSectionOverlaps; curves.ts `rectOverlapsWaste` (open) / `wasteOnSegment`, sweep.ts `sweptWasteMeetsBox` (conservative box form), profiles.ts `PROFILE_KEYS`; bandRegions (chunk 3, P9/P10: each band's strip, the TYPE's thickness in from its side × the full run × the thickness, as stored; thickness-0 tape null; a missing type skipped — also `sites.ts`' inset clearance); featureRegions.test.ts
 │   ├── sweep.ts          THE place a swept profile becomes geometry (b1, Q3, inv 48): sweptPlan/sweptPieces (skeleton faces × the kept
 │   │                     section's convex pieces, plus the rest of the outline), keptSection (WALL_MARGIN 1/64": a wall at the reach held
 │   │                     inside the band), builtSwept (the unfaulted swept profiles), sweptRunouts (a B1 station's a2 run-out),
