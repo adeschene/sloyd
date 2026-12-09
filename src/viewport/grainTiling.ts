@@ -785,9 +785,11 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
       const c = ringCentroid(q);
       return [c, Math.max(...q.map((p) => Math.hypot(p[u]! - c[u]!, p[v]! - c[v]!)))];
     })];
-    const disjoint = discs.every(([hc, hr], i) => discs.slice(i + 1).every(([gc, gr]) =>
-      Math.hypot(hc[u]! - gc[u]!, hc[v]! - gc[v]!) > hr + gr + HOLE_EPS));
-    if (!disjoint) continue;
+    const rings: V3[][] = [...pl.holes.map((h, i) => holeRing(h, ts[i]!)), ...pl.mouths.map((m) => drawnMouth(m) as V3[])];
+    const nHoles = pl.holes.length;
+    // fu 451: a tilted bore's ring is judged exactly where its disc meets another's.
+    const tiltedAt = (k: number) => k < nHoles && tiltedHole(pl.holes[k]!);
+    if (!ringsClear(discs, rings, tiltedAt, u, v)) continue;
     // Pieces wound counter-clockwise in (u, v), as unionLoops wants.
     const area2 = (poly: readonly V3[]) => poly.reduce((s, p, i) => { const q = poly[(i + 1) % poly.length]!; return s + p[u]! * q[v]! - q[u]! * p[v]!; }, 0);
     const pieces = members.map(({ f }) => (area2(f.verts) < 0 ? [...f.verts].reverse() : f.verts));
@@ -807,7 +809,6 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
       const hits = outer.filter((l) => inside(p, l));
       return hits.length === 1 ? hits[0]! : null;   // nested islands: left to the per-face path
     };
-    const rings: V3[][] = [...pl.holes.map((h, i) => holeRing(h, ts[i]!)), ...pl.mouths.map((m) => drawnMouth(m) as V3[])];
     // A ring is clear of every loop when its centre is inside its outer loop, outside every inner one, and farther than
     // its radius (+ HOLE_EPS) from every loop edge: the ring's vertices lie on (a tilted bore's: within) that circle.
     const clear = (c: V3, r: number, loop: readonly V3[]) => loop.every((a, i) => {
@@ -816,12 +817,11 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
       const t = Math.max(0, Math.min(1, ((c[u]! - a[u]!) * du + (c[v]! - a[v]!) * dv) / (du * du + dv * dv)));
       return Math.hypot(c[u]! - a[u]! - t * du, c[v]! - a[v]! - t * dv) > r + HOLE_EPS;
     });
-    const nHoles = pl.holes.length;
     // A mouth (a convex quadrilateral) is judged EXACTLY, not by its disc (a long, narrow mouth's disc reaches far past it): its
     // corners strictly inside one outer loop, outside every inner one, each more than HOLE_EPS from every loop edge, and no loop
-    // vertex inside or on it. A straight loop edge cannot then cross it (it would leave a corner on the far side).
-    const mouthHome = (m: MortiseShape) => {
-      const q = drawnMouth(m);
+    // vertex inside or on it. A straight loop edge cannot then cross it (it would leave a corner on the far side). Any CONVEX
+    // ring is judged so: a tilted bore's drawn ring too, where its disc is not clear (fu 451).
+    const convexHome = (q: readonly V3[]) => {
       const l = home(q[0]!);
       if (!l || q.some((p) => home(p) !== l || inner.some((i) => inside(p, i)))) return null;
       const far = (p: V3, loop: readonly V3[]) => clear(p, 0, loop);
@@ -839,9 +839,10 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
       return [l, ...inner].some((loop) => loop.some(inQuad)) ? null : l;
     };
     const ringHome = discs.map(([c, r], k) => {
-      if (k >= nHoles) return mouthHome(pl.mouths[k - nHoles]!);
+      if (k >= nHoles) return convexHome(drawnMouth(pl.mouths[k - nHoles]!));
       const l = home(c);
-      return l && !inner.some((i) => inside(c, i)) && clear(c, r, l) && inner.every((i) => clear(c, r, i)) ? l : null;
+      const byDisc = l && !inner.some((i) => inside(c, i)) && clear(c, r, l) && inner.every((i) => clear(c, r, i)) ? l : null;
+      return byDisc ?? (tiltedAt(k) ? convexHome(rings[k]!) : null);
     });
     if (ringHome.some((l) => l === null)) continue;
     const tris: V3[][] = [];
@@ -980,6 +981,43 @@ function ringDisc(h: Hole, t: number): [V3, number] {
 }
 
 /**
+ * Whether two CONVEX rings on one face plane, in (u, v), lie more than HOLE_EPS apart (fu 451): the separating-axis test over
+ * every edge normal of both. Exact for the drawn rings — the vertices earcut and the wall share — and conservative by the
+ * margin alone (a pair whose nearest features are two vertices may be gapped wider than every edge axis shows).
+ */
+function convexApart(p: readonly V3[], q: readonly V3[], u: number, v: number): boolean {
+  for (const poly of [p, q]) {
+    for (let i = 0; i < poly.length; i += 1) {
+      const a = poly[i]!, b = poly[(i + 1) % poly.length]!;
+      const nu = b[v]! - a[v]!, nv = a[u]! - b[u]!;
+      const len = Math.hypot(nu, nv);
+      if (len === 0) continue;
+      const proj = (x: V3) => (x[u]! * nu + x[v]! * nv) / len;
+      let pLo = Infinity, pHi = -Infinity, qLo = Infinity, qHi = -Infinity;
+      for (const x of p) { const d = proj(x); pLo = Math.min(pLo, d); pHi = Math.max(pHi, d); }
+      for (const x of q) { const d = proj(x); qLo = Math.min(qLo, d); qHi = Math.max(qHi, d); }
+      if (pHi + HOLE_EPS < qLo || qHi + HOLE_EPS < pLo) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether every pair of rings on one face plane is clear (ruling R4): their discs (`ringDisc`, or a mouth's) more than
+ * r1 + r2 + HOLE_EPS apart — or, fu 451, when the discs meet and either ring is a TILTED bore's (its disc only holds its
+ * ellipse, conservative), the drawn convex rings themselves apart (`convexApart`). A pair of square holes and mouths is
+ * judged on its discs alone, exactly as before; a null ring (no axial offset) is never cleared that way.
+ */
+function ringsClear(discs: readonly [V3, number][], rings: readonly (readonly V3[] | null)[], tilted: (k: number) => boolean, u: number, v: number): boolean {
+  return discs.every(([hc, hr], i) => discs.slice(i + 1).every(([gc, gr], d) => {
+    if (Math.hypot(hc[u]! - gc[u]!, hc[v]! - gc[v]!) > hr + gr + HOLE_EPS) return true;
+    const j = i + 1 + d;
+    const p = rings[i], q = rings[j];
+    return (tilted(i) || tilted(j)) && p !== null && p !== undefined && q !== null && q !== undefined && convexApart(p, q, u, v);
+  }));
+}
+
+/**
  * The convex pieces that cut a part's faces (counterbores spec §6.1): every hole's holePieces — a headless hole itself,
  * a headed one its head then its bore — so the entry face meets only the head (ring radius R), the bore's mouth lies
  * inside the wood (at the step), and a through exit meets the bore. A piece with no length is dropped: a through head
@@ -1015,8 +1053,7 @@ export function faceTriangles(f: BodyFace, holes: readonly Hole[], mortises: rea
   // Holes on a perpendicular face share its axis, so their in-plane discs' centre distance decides overlap (ringDisc: a
   // square hole's centre and radius; a tilted bore's ellipse centre on this face and a radius holding it).
   const discs = reaching.map((h, i) => ringDisc(h, ts[i] ?? 0));
-  const disjoint = discs.every(([hc, hr], i) => discs.slice(i + 1).every(([gc, gr]) =>
-    Math.hypot(hc[u] - gc[u], hc[v] - gc[v]) > hr + gr + HOLE_EPS));
+  const disjoint = ringsClear(discs, rings, (k) => tiltedHole(reaching[k]!), u, v);
   if (disjoint && rings.every((r): r is V3[] => r !== null && ringInside(f.verts, f.n, r))) {
     const flat = (p: V3) => new Vector2(p[u], p[v]);
     const contour = f.verts.map(flat);
@@ -1071,9 +1108,8 @@ function mortisedFace(f: BodyFace, reaching: readonly Hole[], mortises: readonly
       return [c, Math.max(...q.map((p) => Math.hypot(p[u] - c[u], p[v] - c[v])))];
     }),
   ];
-  const disjoint = discs.every(([hc, hr], i) => discs.slice(i + 1).every(([gc, gr]) =>
-    Math.hypot(hc[u] - gc[u], hc[v] - gc[v]) > hr + gr + HOLE_EPS));
   const all = [...rings, ...mouths];
+  const disjoint = ringsClear(discs, all, (k) => k < reaching.length && tiltedHole(reaching[k]!), u, v);
   const flat = (p: V3) => new Vector2(p[u], p[v]);
   const closed = (c: Vector2[]) => c.length > 2 && c[c.length - 1]!.equals(c[0]!);
   if (disjoint && all.every((r): r is V3[] => r !== null && ringInside(f.verts, f.n, r))) {

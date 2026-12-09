@@ -73,6 +73,12 @@ const archMortise: Mortise = { id: 'am', face: pinRow.face, from: pinRow.from, a
 const arched = createBoard({ id: 'AR', ...apron, curves: [{ id: 'a', ...defaultArch(apron)! }], holes: [pinRow], mortises: [archMortise] });
 const archedAlone = createBoard({ id: 'AM', ...apron, curves: [{ id: 'a', ...defaultArch(apron)! }], mortises: [archMortise] });
 
+// fu 451: a flat panel's top with a mortise and a row raked 0.3 ACROSS at pitch 0.64 (5/8" rings 0.015 apart, their discs
+// overlapping): the face goes through mortisedFace, which judges the tilted pair on its drawn rings.
+const rakedRow: HoleRow = { id: 'k', face: 'thickness', from: 'max', diameter: 0.625, depth: 'through', along: 'length', alongFrom: 'min', station: 5, count: 3, pitch: 0.64, acrossFrom: 'min', inset: 3, tiltAcross: 0.3 };
+const panelMortise: Mortise = { id: 'pm', face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station: 15, acrossFrom: 'min', inset: 3, long: 2, short: 0.375, depth: 0.75 };
+const rakedMortised = createBoard({ id: 'RM', length: 20, width: 10, thickness: 1.5, holes: [rakedRow], mortises: [panelMortise] });
+
 const cases: [string, Board][] = [
   ['a square mortise on a post', post],
   ['two mortises and a pin row on one post', busy],
@@ -81,6 +87,7 @@ const cases: [string, Board][] = [
   ['a mortise and a pin on one face of a round-tenoned leg (review fix 1)', tenonedPinned],
   ['a mortise and a seam-straddling bore on a split arch\'s broad face', arched],
   ['a mortise alone straddling a split arch\'s strips', archedAlone],
+  ['a mortise and a raked row whose discs overlap and rings do not, on one flat face (fu 451)', rakedMortised],
 ];
 
 describe('a mortised part\'s mesh is watertight (every directed edge matched, exact at Float32)', () => {

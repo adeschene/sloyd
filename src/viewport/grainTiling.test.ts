@@ -963,6 +963,35 @@ describe('faceTriangles: a tilted bore\'s disc on the EXIT face sits where the b
   });
 });
 
+describe('faceTriangles: a tilted ring is judged on its drawn ring where its disc meets another (fu 451)', () => {
+  // A row raked 0.3 ACROSS, spaced 0.64 along: 5/8" rings 0.015 apart on their minor axes; each disc (radius r·|bit| ≈
+  // 0.3263) holds its ellipse, so the discs overlap (0.64 < 0.6526) where the rings do not.
+  const raked = (pitch: number) => createBoard({ id: 'rk', length: 20, width: 10, thickness: 1.5, holes: [{ id: 'r', face: 'thickness',
+    from: 'max', diameter: 0.625, depth: 'through', along: 'length', alongFrom: 'min', station: 5, count: 3, pitch, acrossFrom: 'min',
+    inset: 3, tiltAcross: 0.3 }] });
+  const top = (b: ReturnType<typeof raked>) => boardBodies(b)[0]!.faces.find((f) => f.n[2] === 1)!;
+  const distinct = (tris: number[][][]) => new Set(tris.flat().map((p) => p.join(','))).size;
+  it('the fixture is what it claims: clean, discs overlapping', () => {
+    const b = raked(0.64);
+    const hs = boardHoles(b);
+    for (const h of hs) expect(holeInStock(b, h, stockChecks(b))).toBe(true);
+    const r = hs[0]!.radius * Math.hypot(...hs[0]!.bit);
+    expect(Math.hypot(hs[1]!.centre[0] - hs[0]!.centre[0], hs[1]!.centre[1] - hs[0]!.centre[1])).toBeLessThan(2 * r);
+  });
+  it('clear rings: earcut with every ring as a hole — the face\'s 4 corners and 3 × 48 ring vertices, no others', () => {
+    const b = raked(0.64);
+    const holes = boardHoles(b);
+    const tris = faceTriangles(top(b), holes);
+    expect(tris).toHaveLength(4 + 3 * HOLE_SEGMENTS + 2 * 3 - 2);
+    expect(distinct(tris)).toBe(4 + 3 * HOLE_SEGMENTS);
+    for (const h of holes) for (const p of holeRing(h, 0)) expect(tris.flat().some((q) => q.every((x, i) => x === p[i]))).toBe(true);
+  });
+  it('rings that truly overlap (pitch 0.6 < 2r) still take the fallback split', () => {
+    const b = raked(0.6);
+    expect(distinct(faceTriangles(top(b), boardHoles(b)))).toBeGreaterThan(4 + 3 * HOLE_SEGMENTS);
+  });
+});
+
 describe('seams inside a holed part are not drawn (ruling R11)', () => {
   // cabinetSide: three pins (to 4.65in) and a dado 10..10.75in, 1/4 deep. Bodies: the slab under the dado's floor
   // (thickness 0..0.5, full length) and the stock either side of the dado above it — so the plane thickness = 0.5 is a
