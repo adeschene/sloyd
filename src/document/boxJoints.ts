@@ -16,7 +16,7 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, flushWithFar, meetsRegion, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
+  RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, flushWithFar, meetsEnd, meetsRegion, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -494,6 +494,35 @@ export function boxJointMisfits(boards: readonly Board[]): BoxJointMisfit[] {
           width: set.layout.width,
         });
       }
+    }
+  }
+  return out;
+}
+
+/** A finger set no part meets (fu 979): its partner was moved away or deleted. Named by its end (a finger set IS cuts). */
+export interface BoxJointOrphan { part: string; dim: Dimension; end: CutFrom }
+
+/**
+ * THE box-joint orphan decider (fu 979, orphaned joints spec D1; notes only, never a check kind, inv 61). `boards` are WORLD
+ * parts. A finger set is orphaned when no other part meets its end (`meetsEnd`, the ONE meeting test: the planner's candidate
+ * corner, engaged, as they are or with one side restored: the other part to the set's `depth`, or this part to the other's
+ * finger-set depths), so an end the misfit decider reads, or drops as
+ * ambiguous, is never orphaned. A leaning part is skipped (inv 57). `of`: only that world part's (the panel). Order: board order,
+ * then `fingerSets`' order.
+ */
+export function boxJointOrphans(boards: readonly Board[], of?: string): BoxJointOrphan[] {
+  // Each part's finger-set depths (what they were cut for; `meetsEnd` restores `x` to these), read once.
+  const depths = new Map<string, number[]>();
+  const cutForOf = (y: Board): number[] => {
+    let v = depths.get(y.id);
+    if (v === undefined) depths.set(y.id, v = y.cuts.length === 0 || leans(y) ? [] : [...new Set(fingerSets(y).map((f) => f.depth))]);
+    return v;
+  };
+  const out: BoxJointOrphan[] = [];
+  for (const x of boards) {
+    if ((of !== undefined && x.id !== of) || x.cuts.length === 0 || leans(x)) continue;
+    for (const set of fingerSets(x)) {
+      if (!meetsEnd(x, set.dim, set.end, [set.depth], boards, cutForOf)) out.push({ part: x.id, dim: set.dim, end: set.end });
     }
   }
   return out;

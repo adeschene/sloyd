@@ -388,3 +388,42 @@ describe('the misfit note in the single-part Dovetails section (fu 514)', () => 
     expect(screen.queryByText(/select both parts and Dovetail them again/)).toBeNull();
   });
 });
+
+describe('the orphaned-dovetail note (fu 979)', () => {
+  const ORPHAN = /^Nothing meets this dovetail now/;
+  const without = (doc: SloydDocument, bid: string): SloydDocument => ({ ...doc, boards: doc.boards.filter((b) => b.id !== bid) });
+  const orphanNotes = () => screen.getAllByRole('status').filter((n) => ORPHAN.test(n.textContent ?? '')).map((n) => n.textContent);
+
+  it('the Back deleted: Side left\'s Back-end row says so, offering Remove; the Front-end row does not', () => {
+    open(without(dovetailedDrawer({ joint: 'through' }), 'b'), 'Side left');
+    expect(orphanNotes()).toEqual([
+      'Nothing meets this dovetail now: the part it was cut for has been moved away or deleted. Move that part back to meet it, or Remove the dovetail.',
+    ]);
+    // The note sits in the row of the dovetail nothing meets: one of the two dovetail rows holds it.
+    const rows = screen.getAllByRole('group').filter((g) => within(g).queryAllByRole('button', { name: 'Remove' }).length === 1);
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((g) => within(g).queryByText(ORPHAN))).toHaveLength(1);
+  });
+
+  it('none on a fitting drawer, and none when the partner is back (undo)', () => {
+    const fit = dovetailedDrawer({ joint: 'through' });
+    open(fit, 'Side left');
+    expect(screen.queryByText(ORPHAN)).toBeNull();
+    act(() => { s().deleteBoards(['b']); s().selectBoard('l'); });
+    expect(screen.getAllByText(ORPHAN)).toHaveLength(1);
+    act(() => { s().undo(); s().selectBoard('l'); });
+    expect(screen.queryByText(ORPHAN)).toBeNull();
+  });
+
+  it('a side linked with another drawer\'s side: the shared form, never offering Remove', () => {
+    const a = without(dovetailedDrawer({ joint: 'through' }), 'b');
+    const b = dovetailedDrawer({ joint: 'through' }).boards.map((x) => ({ ...x, id: `${x.id}2`, name: `${x.name} 2`, position: [x.position[0]! + 40, x.position[1]!, x.position[2]!] as [number, number, number] }));
+    s().replaceDocument({ ...a, boards: [...a.boards, ...b] });
+    act(() => { s().linkBoards(['l', 'l2']); });
+    s().selectBoard('l');
+    render(<Properties />);
+    expect(orphanNotes()).toEqual([
+      'Nothing meets this dovetail now: the part it was cut for has been moved away or deleted. Move that part back to meet it; this dovetail is shared with other parts (copies or linked parts), so Remove would take it off them too.',
+    ]);
+  });
+});

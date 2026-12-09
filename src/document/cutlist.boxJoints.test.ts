@@ -151,3 +151,15 @@ describe('the cut list warns of a box joint that no longer fits (fu 980)', () =>
     expect('dovetailMisfits' in l).toBe(false);
   });
 });
+
+/** fu 979: the cut list's orphaned-box-joint warning. */
+describe('the cut list warns of a box joint nothing meets (fu 979)', () => {
+  it('fitting: no key; Side left deleted: names Front and Back', () => {
+    const fit = boxJointedDrawer();
+    expect('boxJointOrphans' in buildCutList(flatDocument(fit))).toBe(false);
+    const l = buildCutList(flatDocument({ ...fit, boards: fit.boards.filter((b) => b.id !== 'l') }));
+    expect(l.boxJointOrphans).toBe('Box joints with nothing to meet: Front and Back. The part each was cut for has been moved away or deleted; '
+      + 'their lines and diagram notes below still show the joint — move that part back or delete the notches before cutting.');
+    expect('boxJointMisfits' in l).toBe(false);
+  });
+});

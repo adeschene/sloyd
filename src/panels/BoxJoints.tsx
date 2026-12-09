@@ -5,8 +5,9 @@ import { worldParts } from '../document/document';
 import { displayNames } from '../document/tree';
 import type { Board } from '../document/document';
 import { boxOverlapNotes } from '../document/jointOverlap';
-import { boxJointMisfits, defaultFingerWidth, boxJointPlan, fingerSets } from '../document/boxJoints';
-import { BOX_BUTTON, BOX_FIELD_WIDTH, BOX_HEADING, BOX_SWAP, boxJointMisfitNote } from '../document/boxJointText';
+import { sharedOutsideSelection } from '../document/biscuits';
+import { boxJointMisfits, boxJointOrphans, defaultFingerWidth, boxJointPlan, fingerSets } from '../document/boxJoints';
+import { BOX_BUTTON, BOX_FIELD_WIDTH, BOX_HEADING, BOX_SWAP, boxJointMisfitNote, boxJointOrphanNote } from '../document/boxJointText';
 import { DimensionField } from './DimensionField';
 
 /**
@@ -71,7 +72,8 @@ export function BoxJointOverlapNotes({ board }: { board: Board }) {
  * The box-joint misfit notes (fu 980), in the single-part Cuts section beside the kept-overlap notes (box joints have no
  * single-part section; a finger set IS cuts, so each note names its end). A note per finger set of THIS world part whose depth
  * no longer matches its partner's thickness (`boxJointMisfits`, the ONE decider, over the WORLD parts); nothing when they all
- * fit, and nothing computed for a part with no finger set.
+ * fit, and nothing computed for a part with no finger set. After them, a note per finger set nothing meets (fu 979,
+ * `boxJointOrphans`), naming its end.
  */
 export function BoxJointMisfitNotes({ board }: { board: Board }) {
   const units = useStore((s) => s.doc.units);
@@ -81,8 +83,15 @@ export function BoxJointMisfitNotes({ board }: { board: Board }) {
     () => (fingerSets(board).length === 0 ? [] : boxJointMisfits(worldParts(doc)).filter((m) => m.part === board.id)),
     [doc, board],
   );
+  // A finger set nothing meets (fu 979); whether deleting its notches would reach other parts, only when there is one.
+  const orphans = useMemo(() => {
+    const list = fingerSets(board).length === 0 ? [] : boxJointOrphans(worldParts(doc), board.id);
+    return { list, shared: list.length > 0 && sharedOutsideSelection(doc, [board.id], [board.id]) !== null };
+  }, [doc, board]);
   const names = useMemo(() => displayNames(doc), [doc]);
   return <>{misfits.map((m) => (
     <p key={`${m.dim}-${m.end}`} className="field-note" role="status">{boxJointMisfitNote(m, names.get(m.partner) ?? m.partner, units)}</p>
+  ))}{orphans.list.map((o) => (
+    <p key={`orphan-${o.dim}-${o.end}`} className="field-note" role="status">{boxJointOrphanNote(o, orphans.shared)}</p>
   ))}</>;
 }

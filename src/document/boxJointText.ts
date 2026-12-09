@@ -1,5 +1,5 @@
 import { formatLength, type Units } from '../units/length';
-import type { BoxJointMisfit, FingerLayout, FingerSet } from './boxJoints';
+import type { BoxJointMisfit, BoxJointOrphan, FingerLayout, FingerSet } from './boxJoints';
 import { positionAxisOf } from './geometry';
 import { fingerAtMaxOf } from './fingerParity';
 import type { CutFrom, Dimension } from './types';
@@ -127,6 +127,20 @@ export const boxJointMisfitNote = (m: BoxJointMisfit, partnerName: string, units
       + ` Or select ${partnerName} with every part at its corners and Box joint them again with ${L(m.width)} fingers, which moves it out.`
     : `${head} — ${again}`;
 };
+
+/** A finger set nothing meets (fu 979; `boxJointOrphans`), named by its end (the Cuts list shows its notches only as cut rows).
+ *  Deleting the notches is offered only when they are this part's alone (`shared`: a copy or a linked part shares them). No
+ *  lengths. Copy draft, copy review owed (fu 990). */
+export const boxJointOrphanNote = (o: BoxJointOrphan, shared: boolean): string =>
+  `Nothing meets the box joint at the ${o.dim} ${o.end} end now: the part it was cut for has been moved away or deleted. `
+  + (shared
+    ? 'Move that part back to meet it; its notches are shared with other parts (copies or linked parts), so deleting them would take them off those too.'
+    : 'Move that part back to meet it, or delete its notches below.');
+
+/** The cut-list warning for orphaned box joints (fu 979), as `dovetailOrphanWarning`. Copy draft (fu 990). */
+export const boxJointOrphanWarning = (parts: readonly string[]): string =>
+  `Box joints with nothing to meet: ${joinNames(parts)}. The part each was cut for has been moved away or deleted; their lines and `
+  + 'diagram notes below still show the joint — move that part back or delete the notches before cutting.';
 
 /** The cut-list warning (fu 980; `dovetailMisfitWarning`'s form, fu 985): the stale parts first, grouped by partner; a group
  *  whose ends now run past its partner (`past`) says to move the partner first, because Box joint cannot find that corner yet.

@@ -20,7 +20,7 @@ import { fingerSets } from './boxJoints';
 import { nextId } from './ids';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd,
+  RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, meetsEnd, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -1069,6 +1069,38 @@ export function dovetailMisfits(boards: readonly Board[]): DovetailMisfit[] {
           pastPartner: restored.has(c),
         });
       }
+    }
+  }
+  return out;
+}
+
+/** A stored dovetail no part meets (fu 979): its partner was moved away or deleted. */
+export interface DovetailOrphan { part: string; dovetail: string }
+
+/**
+ * THE dovetail orphan decider (fu 979, orphaned joints spec D1; notes only, never a check kind, as the misfit decider). `boards`
+ * are WORLD parts. A stored dovetail is orphaned when no other part meets its end (`meetsEnd`, the ONE meeting test: the
+ * candidate corner with the dovetail kind, engaged, as they are or with one side restored: the other part to the thickness the end
+ * was cut for, or this part to what the other's dovetails were cut for),
+ * so an end the misfit decider reads, or drops as ambiguous or faulted, is never orphaned. A faulted dovetail (its fault note
+ * says it builds nothing) and a leaning part are never reported. `of`: only that world part's (the panel). Order: board order,
+ * then the part's stored order.
+ */
+export function dovetailOrphans(boards: readonly Board[], of?: string): DovetailOrphan[] {
+  const kind = dovetailKind({ slope: 8, count: null, swap: false, joint: 'keep' });
+  // What each part's stored dovetails were cut for (`meetsEnd` restores `x` to these, a thinned `x`'s own corner), read once.
+  const cut = new Map<string, number[]>();
+  const cutForOf = (y: Board): number[] => {
+    let v = cut.get(y.id);
+    if (v === undefined) cut.set(y.id, v = [...new Set(dovetailsOf(y).map((d) => cutForThickness(d, d.lap)))]);
+    return v;
+  };
+  const out: DovetailOrphan[] = [];
+  for (const x of boards) {
+    if ((of !== undefined && x.id !== of) || leans(x)) continue;
+    for (const d of dovetailsOf(x)) {
+      if (dovetailFaults(x, d).length > 0) continue;
+      if (!meetsEnd(x, d.dim, d.end, [cutForThickness(d, d.lap)], boards, cutForOf, kind)) out.push({ part: x.id, dovetail: d.id });
     }
   }
   return out;

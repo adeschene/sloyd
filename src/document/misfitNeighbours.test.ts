@@ -3,8 +3,8 @@
 // restored twin found across the shared plane could outvote the real corner and drop its note (a missing note).
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
-import { applyDovetails, dovetailMisfits, dovetailPlan } from './dovetails';
-import { applyBoxJoints, boxJointMisfits, boxJointPlan } from './boxJoints';
+import { applyDovetails, dovetailMisfits, dovetailOrphans, dovetailPlan } from './dovetails';
+import { applyBoxJoints, boxJointMisfits, boxJointOrphans, boxJointPlan } from './boxJoints';
 import { worldParts } from './tree';
 import type { Board } from './types';
 
@@ -45,7 +45,12 @@ function pair(joint: Joint, lay: 'side' | 'back', ta: number, tb: number): Board
   return [...A.map((b) => (b.id === 'b' ? { ...b, thickness: ta } : b)), ...B.map((b) => (b.id === 'b2' ? { ...b, thickness: tb } : b))];
 }
 
-const notes = (joint: Joint, boards: Board[]): string[] => (joint === 'box'
+/** The misfit notes, after asserting no ORPHAN (fu 979: every end here is met, by its partner or a restored twin of it). */
+const notes = (joint: Joint, boards: Board[]): string[] => {
+  expect(joint === 'box' ? boxJointOrphans(boards) : dovetailOrphans(boards)).toEqual([]);
+  return misfitNotes(joint, boards);
+};
+const misfitNotes = (joint: Joint, boards: Board[]): string[] => (joint === 'box'
   ? boxJointMisfits(boards).map((m) => `${m.part}@${m.partner}${m.pastPartner ? ' past' : ''}`)
   : dovetailMisfits(boards).map((m) => `${m.part}@${m.partner}${m.pastPartner ? ' past' : ''}`)).sort();
 

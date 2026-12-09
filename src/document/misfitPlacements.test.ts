@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { worldParts } from './tree';
-import { boxJointMisfits } from './boxJoints';
-import { dovetailMisfits } from './dovetails';
+import { boxJointMisfits, boxJointOrphans } from './boxJoints';
+import { dovetailMisfits, dovetailOrphans } from './dovetails';
 import { boxJointedDrawer, dovetailedDrawer } from './jointCalloutFixtures';
 import type { Instance, Rotation, SloydDocument } from './types';
 
@@ -12,10 +12,11 @@ import type { Instance, Rotation, SloydDocument } from './types';
  * before the fix (2026-12-08): box Back thinned, the turned copy 0 of 2; Side right thinned, the mirrored and turned copies
  * 0 of 2 each; dovetails the same.
  */
-type Kind = { name: string; make: () => SloydDocument; decide: (w: ReturnType<typeof worldParts>) => { part: string; partner: string; pastPartner: boolean }[]; thin: Record<string, number> };
+type Kind = { name: string; make: () => SloydDocument; decide: (w: ReturnType<typeof worldParts>) => { part: string; partner: string; pastPartner: boolean }[]; thin: Record<string, number>;
+  orphans: (w: ReturnType<typeof worldParts>) => unknown[] };
 const KINDS: Kind[] = [
-  { name: 'box joints', make: () => boxJointedDrawer(), decide: boxJointMisfits, thin: { b: 0.375, r: 0.375, f: 0.375, l: 0.375 } },
-  { name: 'dovetails', make: () => dovetailedDrawer({ joint: 'through' }), decide: dovetailMisfits, thin: { b: 0.5, r: 0.375, f: 0.5, l: 0.375 } },
+  { name: 'box joints', make: () => boxJointedDrawer(), decide: boxJointMisfits, thin: { b: 0.375, r: 0.375, f: 0.375, l: 0.375 }, orphans: (w) => boxJointOrphans(w) },
+  { name: 'dovetails', make: () => dovetailedDrawer({ joint: 'through' }), decide: dovetailMisfits, thin: { b: 0.5, r: 0.375, f: 0.5, l: 0.375 }, orphans: (w) => dovetailOrphans(w) },
 ];
 const PARTNERS: Record<string, string[]> = { f: ['l', 'r'], b: ['l', 'r'], l: ['b', 'f'], r: ['b', 'f'] };
 const PLACEMENTS = ['plain', 'mir', 'turn', 'q90', 'q270', 'mq90'] as const;
@@ -46,6 +47,7 @@ describe('the misfit retry on mirrored and turned copies (fu 982 (b))', () => {
           }
         }
         expect(got).toHaveLength(2 * PLACEMENTS.length);
+        expect(k.orphans(world)).toEqual([]); // fu 979: a misfit is never an orphan (the restored retry meets it)
       });
     }
 
@@ -54,6 +56,7 @@ describe('the misfit retry on mirrored and turned copies (fu 982 (b))', () => {
       // Width 13" on X: the second and third copies touch the first's sides (the second twin may face a neighbour there).
       const doc: SloydDocument = { ...d, boards: [], instances: [at('a', 0, 0), at('m', 26, 0, true), at('t', 26, 180), at('q', 60, 90), at('w', 100, 270, true)], definitions: [{ id: 'd1', boards: d.boards, instances: [], hardware: [] }] };
       expect(k.decide(worldParts(doc))).toEqual([]);
+      expect(k.orphans(worldParts(doc))).toEqual([]); // fu 979
     });
   }
 });

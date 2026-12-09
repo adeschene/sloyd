@@ -321,3 +321,20 @@ describe('the warning keys on the world part (fu 514, linked parts)', () => {
     expect(text).not.toContain('Side left 2');
   });
 });
+
+/** fu 979: the cut list's orphaned-dovetail warning. */
+describe('the cut list warns of a dovetail nothing meets (fu 979)', () => {
+  it('a fitting drawer has no dovetailOrphans key', () => {
+    for (const joint of ['through', 'half-blind', 'lipped'] as const) {
+      expect('dovetailOrphans' in buildCutList(flatDocument(dovetailedDrawer({ joint })))).toBe(false);
+    }
+  });
+  it('the Back deleted: names both sides, once each; rows and benches unchanged', () => {
+    const fit = dovetailedDrawer({ joint: 'through' });
+    const gone = { ...fit, boards: fit.boards.filter((b) => b.id !== 'b') };
+    const l = buildCutList(flatDocument(gone));
+    expect(l.dovetailOrphans).toBe('Dovetails with nothing to meet: Side left and Side right. The part each was cut for has been moved away or deleted; '
+      + 'their lines and bench drawings below still show the joint — move that part back or remove the dovetail before cutting.');
+    expect('dovetailMisfits' in l).toBe(false);
+  });
+});

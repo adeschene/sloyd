@@ -291,6 +291,44 @@ export function engages(e: CornerEnd, P: Board): boolean {
  *  was found on (a restored twin included) before `touchingNeighbours`. */
 export const engagedCorner = (c: Corner): boolean => engages(c.ends[0], c.ends[1].part) && engages(c.ends[1], c.ends[0].part);
 
+/**
+ * Does any part MEET `x`'s jointed end (`dim`, `end`)? THE orphan meeting test (fu 979, orphaned joints spec D1): some other
+ * part `y` in `boards` (WORLD parts; leaning parts on either side never meet, inv 57) whose corner with `x` (`cornerCandidate`,
+ * with `kind` when given so a lipped corner pairs) holds THAT end and ENGAGES (`engagedCorner`, fu 983: a flush neighbour that
+ * only touches the end is no partner): as they are, or with ONE side restored (`restoredTwins`, both world faces), as the misfit
+ * deciders' retries restore either part: `y` to a thickness in `cutFor` (what this end was cut for: `y` thinned on its max
+ * side, or a turned copy's), or `x` to one of `cutForOf(y)` (what `y`'s stored joints were cut for: `x` itself thinned). So an
+ * end a misfit note reads is always met. A world-box prefilter (padded by `TOUCH` and the twins' growth) skips parts nowhere
+ * near; it never decides.
+ */
+export function meetsEnd<P, F extends string>(
+  x: Board, dim: Dimension, end: CutFrom, cutFor: readonly number[], boards: readonly Board[],
+  cutForOf: (y: Board) => readonly number[], kind?: JointKind<P, F>,
+): boolean {
+  if (leans(x)) return false;
+  const xs = [0, 1, 2].map((k) => spanOn(x, k));
+  const holds = (xc: Board, c: Corner | null): boolean => {
+    if (c === null || !engagedCorner(c)) return false;
+    const e = c.ends.find((v) => v.part === xc);
+    return e !== undefined && axisDimensions(x)[e.k] === dim && endFacing(xc, e.k, e.side) === end;
+  };
+  const grows = (b: Board, ts: readonly number[]) => ts.filter((t) => Math.abs(t - b.thickness) > EPS);
+  for (const y of boards) {
+    if (y.id === x.id || leans(y) || thicknessAxis(y) === thicknessAxis(x)) continue;
+    const ty = grows(y, cutFor);
+    const tx = grows(x, cutForOf(y));
+    const pad = 2 * TOUCH + Math.max(0, ...ty.map((t) => t - y.thickness), ...tx.map((t) => t - x.thickness));
+    if (!xs.every(([a0, a1], k) => {
+      const [b0, b1] = spanOn(y, k);
+      return b0 - pad <= a1 && a0 <= b1 + pad;
+    })) continue;
+    if (holds(x, cornerCandidate(x, y, kind))) return true;
+    for (const t of ty) for (const twin of restoredTwins(y, t)) if (holds(x, cornerCandidate(x, twin, kind))) return true;
+    for (const t of tx) for (const twin of restoredTwins(x, t)) if (holds(twin, cornerCandidate(twin, y, kind))) return true;
+  }
+  return false;
+}
+
 /** A part end's identity across corners (the step-3 "one end in two corners" key, with the part). */
 const endIdentity = (e: CornerEnd): string => `${e.part.id}:${e.k}:${e.side}`;
 

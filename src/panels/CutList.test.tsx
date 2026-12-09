@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { buildCutList, createBoard, createDocument, flatDocument } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
-import { dovetailedDrawer } from '../document/jointCalloutFixtures';
+import { boxJointedDrawer, dovetailedDrawer } from '../document/jointCalloutFixtures';
 import { assemblyDoc } from '../document/treeFixtures';
 import { CutList } from './CutList';
 import { anchorsFor, layoutBalloons } from './planBalloons';
@@ -626,5 +626,24 @@ describe('the stale-dovetail warning (fu 514)', () => {
     useStore.getState().replaceDocument(dovetailedDrawer({ joint: 'through' }));
     render(<CutList onClose={() => {}} />);
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('the orphaned-joint warnings (fu 979)', () => {
+  it('a drawer whose Back was deleted: one role=status warning per kind, after nothing else', () => {
+    const d = dovetailedDrawer({ joint: 'through' });
+    useStore.getState().replaceDocument({ ...d, boards: d.boards.filter((b) => b.id !== 'b') });
+    render(<CutList onClose={() => {}} />);
+    const el = screen.getAllByRole('status');
+    expect(el).toHaveLength(1);
+    expect(el[0]!.textContent).toMatch(/^Dovetails with nothing to meet: Side left and Side right\. /);
+    expect(el[0]!.className).toBe('sheet-warning');
+  });
+  it('box joints: Box joints with nothing to meet', () => {
+    const d = boxJointedDrawer();
+    useStore.getState().replaceDocument({ ...d, boards: d.boards.filter((b) => b.id !== 'b') });
+    render(<CutList onClose={() => {}} />);
+    const el = screen.getAllByRole('status');
+    expect(el.map((e) => e.textContent?.split('.')[0])).toEqual(['Box joints with nothing to meet: Side left and Side right']);
   });
 });
