@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09j` (fu 528)
 
-**Status: RUN 2026-12-09, 5/5 PASS (row 5 after two fixes it found); NOT merged.** Run on the dev server (`localhost:5199`, branch
+**Status: RUN 2026-12-09, 5/5 PASS (row 5 after two fixes it found); MERGED `44bea8e0` and DEPLOYED 2026-12-09 (`index-D-XHUY3F.js`).** Run on the dev server (`localhost:5199`, branch
 `followups-2026-12-09j`) in the user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. No paid run. One new
 project, `fu 528 check: label stocks, a long project name for the foot (2026-12-09)` (four parts, one named `Left side panel of the upper
 carcase`), made with `storage.createProject(…, { activate: false })`, opened by `setActiveProject` and a reload; LEFT in place. The

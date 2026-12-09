@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `d70b2aa8` (master, merge of `followups-2026-12-09i`: fu 536), bundle `index-CzdRjnEz.js`, CSS `index-Z3Lr4T8p.css`, SCHEMA 50** (2026-12-09; `docs/rounds.md`).
-- **Rollback:** free to `89b5456a` (`index-B8FOuLqD.js`, schema 50; an older build has no Space at row). SCHEMA 50: every build before `89b5456a` (nearest `d69f24c7`, `index-iWizuJTS.js`, schema 49) REFUSES every project saved since: export first (`docs/rounds.md`). `f592c51b` (fu 525, 534, 535 at schema 49) was never deployed. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)" (and a real print of fu 985's and 980's warnings). From 2026-12-13: 946 (D18).
+- **Production: `44bea8e0` (master, merge of `followups-2026-12-09j`: fu 528), bundle `index-D-XHUY3F.js`, CSS `index-DH8OD-Ek.css`, SCHEMA 50** (2026-12-09; `docs/rounds.md`).
+- **Rollback:** free to `d70b2aa8` (`index-CzdRjnEz.js`, schema 50; an older build lists four label sheets and reads a typed stock as unknown) or `89b5456a` (`index-B8FOuLqD.js`). SCHEMA 50: every build before `89b5456a` (nearest `d69f24c7`, `index-iWizuJTS.js`, schema 49) REFUSES every project saved since: export first (`docs/rounds.md`). `f592c51b` (fu 525, 534, 535 at schema 49) was never deployed. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)" (and a real print of fu 985's and 980's warnings, and of fu 528's seven new label sheets). From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
