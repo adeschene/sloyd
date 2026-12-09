@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** BUILT 2026-12-09 on branch `followups-2026-12-08d`, not merged; owed: the copy review (fu 990) and a browser check.
+- **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** BUILT 2026-12-09 on branch `followups-2026-12-08d`, not merged; owed: the copy review (fu 990). Browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`).
 - **X-ray hole voids (fu 830, no schema change):** MERGED `52e13a86`, DEPLOYED 2026-12-08 (`index-DWqntaya.js`); browser check `docs/browser-verification-xray-hole-voids.md`; the user's eye passed the look, the resize and the buried-joint row ("Looks good"); nothing owed.
 - **Face-frame biscuits (fu 848, schema 44):** MERGED `14db11af`, DEPLOYED 2026-11-10 as `366547dd` (`index-BD020cfP.js`); browser check 12/12 PASS; the size by eye (check 5) PASSED by the user 2026-11-13, nothing owed; the copy review (fu 861) closed, DEPLOYED 2026-11-11 (`91ba6f74`, `index-CBJ2xIJR.js`); open: 860 (ask first); fu 834 narrowed to S6, Duplex, P-System.
 - **Biscuit again and Remove biscuits (fu 836 + 852, no schema change):** MERGED `c0914066`, DEPLOYED 2026-11-10 as `eb78d1f9` (`index-BfWuEYWb.js`); browser check 12/12 PASS (`docs/browser-verification-biscuit-again.md`); BA-R1–R5 APPROVED; its copy, folded into fu 861, approved with the doubled-biscuits spec; residue fu 862 (record-only).
@@ -12855,6 +12855,7 @@ face-only filter stay unreachable (defensive). The rest record-only. Not merged.
 pair (or the one restored-thickness retry); a dovetailed part whose partner was moved off the corner or deleted carries a stored
 dovetail no corner reads, and nothing says so (a move into the partner is already an overlap). **Status:** record-only.
 **Status:** BUILT 2026-12-09 on branch `followups-2026-12-08d` (spec `docs/superpowers/specs/2026-12-09-sloyd-orphaned-joints-design.md`): `dovetailOrphans` and `boxJointOrphans` over `meetsEnd` (THE meeting test: a candidate corner holding the end, engaged, as they are or with one side restored toward the other), a panel note per orphaned joint and a cut-list warning per kind; mutually exclusive with the misfit notes (asserted on every misfit placement and neighbour fixture); a half-removed corner is silent by decision. Review: the both-faces twin hid orphans beside flush neighbours of other stock, fixed by `restoredToward`. Copy review owed (fu 990); browser check owed.
+**Status:** BUILT, browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`: orphan notes and cut-list warnings for both kinds, after a delete and after a move; fu 983 and fu 988 checked in the same run). Copy review owed (fu 990).
 
 **980. Box joints may go stale the same way (spec non-goal 4).** Fingers are ordinary cuts sized to the partner's thickness at
 planning; a later thinning or thickening of the partner may leave them wrong on the shop sheet. Measure first (fu 514's probe shape)
@@ -12999,7 +13000,8 @@ in a shipped project. **Status:** record-only.
 **990. Copy review: the orphaned-joint notes and cut-list warnings (fu 979).** The drafts (`dovetailOrphanNote`, `boxJointOrphanNote`,
 both forms; `dovetailOrphanWarning`, `boxJointOrphanWarning`) for the user's eye. Also (the fu 979 review's nit): when EVERY part sharing
 a dovetail's storage is orphaned at it (two linked sides, their drawer's Back deleted), Remove is right on all of them, yet the shared
-form steers away from it. **Status:** open (copy review; before or with the merge).
+form steers away from it. Also (the browser check, 2026-12-09): on the part that was MOVED, its own note says `the part it was cut for has
+been moved away or deleted. Move that part back` — true from its side, but it was this part the user moved. **Status:** open (copy review; before or with the merge).
 
 **991. A hand-cut notch set reads as an orphaned box joint (fu 979 review).** `fingerSets` recognises finger sets by SHAPE, so notches cut
 by hand to a box-joint pattern on a part never box-jointed get `the part it was cut for has been moved away or deleted` when nothing
