@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09i` (fu 536)
 
-**Status: RUN 2026-12-09, 3/3 PASS.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09i`, schema 50) in the user's own
+**Status: RUN 2026-12-09, 3/3 PASS; MERGED `d70b2aa8` and DEPLOYED 2026-12-09 (`index-CzdRjnEz.js`).** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09i`, schema 50) in the user's own
 Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. No paid run. One new project, `fu 536 check: typed gap and pitch
 (2026-12-09)` (Short 4", Long 12", Mid 6", 4 × 1 flat, at x 0, 7, 30), made with `storage.createProject(…, { activate: false })`, opened by
 `setActiveProject` and a reload; LEFT in place. All three selected; positions read back from the stored project after each click.
