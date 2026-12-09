@@ -2,13 +2,13 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { NO_NOTES, useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { worldParts, type Board } from '../document/document';
-import { dovetailFaults, dovetailMisfits, dovetailOrphans, dovetailPlan } from '../document/dovetails';
+import { dovetailFaults, dovetailMisfits, dovetailOrphans, dovetailPartners, dovetailPlan } from '../document/dovetails';
 import { DOVETAIL_COUNT_MAX, dovetailsOf, hasDovetails } from '../document/dovetailModel';
 import { sharedOutsideSelection } from '../document/biscuits';
 import { dovetailOverlapNotes } from '../document/jointOverlap';
 import {
   DOVETAIL_BUTTON, DOVETAIL_COUNT_WHOLE, DOVETAIL_FIELD_JOINT, DOVETAIL_FIELD_LAP, DOVETAIL_FIELD_LIP, DOVETAIL_FIELD_LIP_EDGES, DOVETAIL_LIP_EDGES_ALL, DOVETAIL_LIP_EDGES_ENDS, DOVETAIL_LIP_EDGES_TOP, DOVETAIL_JOINT_LIPPED, DOVETAIL_LIP_PARSE, DOVETAIL_FIELD_SLOPE, DOVETAIL_FIELD_TAILS, DOVETAIL_HEADING, DOVETAIL_JOINT_HALF_BLIND, DOVETAIL_JOINT_KEEP, DOVETAIL_JOINT_THROUGH, DOVETAIL_LAP_PARSE, DOVETAIL_REMOVE,
-  DOVETAIL_SLOPE_PREFIX, DOVETAIL_SLOPE_RANGE, DOVETAIL_SWAP, DOVETAIL_TAILS_PLACEHOLDER, dovetailFaultText, dovetailLine, dovetailMisfitNote, dovetailOrphanNote,
+  DOVETAIL_SLOPE_PREFIX, DOVETAIL_SLOPE_RANGE, DOVETAIL_SWAP, DOVETAIL_TAILS_PLACEHOLDER, dovetailFaultText, dovetailLine, dovetailMisfitNote, dovetailOrphanNote, dovetailRemoveReach,
 } from '../document/dovetailText';
 import { IMPERIAL, formatLength, parseLength } from '../units/length';
 import type { Units } from '../units/length';
@@ -224,7 +224,8 @@ export function DovetailsSection({ ids }: { ids: string[] }) {
 /**
  * The single-part Dovetails section (dovetails spec §4), after Round tenons: one row per stored dovetail, its cut-list line
  * (`dovetailLine`), a note per fault (`dovetailFaults`, the ONE decider: a dovetail a later resize faulted is KEPT, builds
- * nothing, and this note says so), and Remove (that end only: the partner keeps its own). Not shown on a dovetail-free part
+ * nothing, and this note says so), and Remove (the JOINT, fu 504: the partner's end goes too, followed through shared storage,
+ * and a note under it names the parts it reaches). Not shown on a dovetail-free part
  * (dovetails are made from the multi-selection, never added here). Under the heading, a note per feature a later edit
  * brought into a jointed end (`dovetailOverlapNotes`, joints on featured parts spec §4.2): KEPT, and said so; none when clear.
  */
@@ -245,6 +246,15 @@ export function DovetailsPart({ board }: { board: Board }) {
     return { ids, shared: ids.size > 0 && sharedOutsideSelection(doc, [board.id], [board.id]) !== null };
   }, [doc, board]);
   const names = useMemo(() => displayNames(doc), [doc]);
+  // What Remove reaches besides this part (fu 504: the joint, `dovetailPartners`), per dovetail: the OTHER world parts carrying a
+  // dovetail that goes with it, by display name, in board order; shown under Remove so the reach is seen before the click.
+  const reach = useMemo(() => {
+    const world = worldParts(doc);
+    return new Map(dovetailsOf(board).map((d) => {
+      const gone = dovetailPartners(world, d.id);
+      return [d.id, world.filter((w) => w.id !== board.id && dovetailsOf(w).some((x) => gone.has(x.id))).map((w) => names.get(w.id) ?? w.name)];
+    }));
+  }, [doc, board, names]);
   const list = dovetailsOf(board);
   if (list.length === 0) return null;
   return (
@@ -264,6 +274,7 @@ export function DovetailsPart({ board }: { board: Board }) {
           <div className="row">
             <button onClick={() => removeDovetail(board.id, d.id)}>{DOVETAIL_REMOVE}</button>
           </div>
+          {(reach.get(d.id)?.length ?? 0) > 0 && <p className="field-note">{dovetailRemoveReach(reach.get(d.id)!)}</p>}
         </div>
         );
       })}

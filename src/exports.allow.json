@@ -346,7 +346,6 @@
  "document/weight.ts:SplineFill",
  "document/weight.ts:SplineFills",
  "document/weight.ts:stripVolume",
- "document/weight.ts:weightOf",
  "document/weight.ts:woodVolume",
  "generate/concepts.ts:BRIEF_MAX",
  "generate/concepts.ts:CONCEPTS_SCHEMA",

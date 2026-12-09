@@ -21,6 +21,10 @@ it('identity: a dovetail-free sheet (a dado row drawn, a plain row) renders byte
   const added = [...container.querySelectorAll('.cutlist-weight, .cutlist-weight-total')];
   expect(added.map((e) => e.textContent)).toEqual(['8.2 lb', 'Weight: about 8.2 lb']);
   for (const e of added) e.remove();
+  // fu 524's Buying weight notes: asserted, then removed.
+  const buying = [...container.querySelectorAll('.cutlist-buying-weight')];
+  expect(buying.map((e) => e.textContent)).toEqual(['In the finished piece: about 8.2 lb.']);
+  for (const e of buying) e.remove();
   expect(createHash('sha256').update(container.innerHTML).digest('hex'))
     .toBe('598619b2961648386209394de9e4fda275986969270a5d57be52eb84e8a1a88c'); // R13 (P3): the kerf field's EditLock fieldset; the markup without it hashes to the old d836a552…
 });

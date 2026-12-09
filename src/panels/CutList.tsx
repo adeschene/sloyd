@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
+import { buyingWeightNote } from '../document/cutlist';
+import { weightByMaterial } from '../document/weight';
 import { isMetric } from '../units/length';
 import { PartDiagram } from './PartDiagram';
 import { DovetailBench } from './DovetailBench';
@@ -60,6 +62,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   // Hardware (spec §4): totals read the STORED doc (flat has no definitions); not part of the numbered series or the balloons.
   const hardware = hardwareTotals(doc);
   const purchase = buildPurchase(flat, list, shop, hardware);
+  // Each Buying entry's weight in the finished piece (fu 524): `weightOf` split by material (inv 63).
+  const byMaterial = weightByMaterial(flat);
   // Buying's layouts also number each glue strip with its PART's row (glue-ups spec §5), as two parts of one row share one.
   const boardNumbers = new Map(rowNumbers);
   // A spline piece (splined miters spec §6) is labelled with its Splines row's number, the series' tail.
@@ -302,6 +306,7 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
                 <h4>{e.label}</h4>
                 {e.lines.map((line, i) => <p className="cutlist-buying-line" key={`l${i}`}>{line}</p>)}
                 {e.notes.map((note, i) => <p className="cutlist-buying-note" key={`n${i}`}>{note}</p>)}
+                {byMaterial.has(e.material) && <p className="cutlist-buying-note cutlist-buying-weight">{buyingWeightNote(byMaterial.get(e.material)!, flat.units)}</p>}
                 {layouts && e.layouts.map((l) => <SheetLayout key={l.key} nesting={l.nesting} stock={l.stock} noun={l.title} numbers={boardNumbers} />)}
               </div>
             ))}

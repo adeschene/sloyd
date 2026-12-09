@@ -223,6 +223,10 @@ export const DOVETAIL_LIP_EDGES_ENDS = 'Ends only';
 export const DOVETAIL_LIP_PARSE = 'A lip must be a length more than 0.';
 export const DOVETAIL_BUTTON = 'Dovetail the corners';
 export const DOVETAIL_REMOVE = 'Remove';
+/** Under a dovetail's Remove when it reaches other parts (fu 504: Remove takes the JOINT, `dovetailPartners`): the parts whose
+ *  dovetail goes with it, by display name, in board order. Never shown when it reaches none (an orphan, or no stored partner). */
+export const dovetailRemoveReach = (parts: readonly string[]): string =>
+  `${DOVETAIL_REMOVE} takes the whole joint: the ${parts.length === 1 ? 'dovetail' : 'dovetails'} on ${joinNames(parts)} ${parts.length === 1 ? 'goes' : 'go'} too.`;
 
 /**
  * A stored dovetail's cut-list line (spec §5.1, Global Constraints, verbatim): the count, the slope `1:<s>`, the pin at the
@@ -311,7 +315,7 @@ export const dovetailMisfitNote = (m: DovetailMisfit, partnerName: string, units
 export const dovetailOrphanNote = (shared: boolean): string =>
   `Nothing meets this dovetail now: ${ORPHAN_CAUSE} Move them back together, or ${DOVETAIL_REMOVE} the dovetail`
   + (shared
-    ? `: it is shared with other parts (copies or linked parts), so ${DOVETAIL_REMOVE} takes it off them too.`
+    ? `: it is shared with other parts (copies or linked parts), so ${DOVETAIL_REMOVE} takes it off them too, and off any part they meet.`
     : '.');
 
 /** The cut-list warning for orphaned dovetails (fu 979): the parts, by path name, first-seen order. Copy review fu 990. */

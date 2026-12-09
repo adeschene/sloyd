@@ -4,13 +4,17 @@ import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
 import { LABEL_STOCKS, cellBox, defaultStock, labelsOf, pagesOf, stockCells, type LabelStock, type PartLabel } from '../document/labels';
 import { CountField } from './CountField';
+import { storage } from '../storage';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The Labels sheet (part labels spec §4): one sticker per piece the cut list asks for, laid onto a chosen sticker sheet at
  * true size. Built exactly like PlansSheet — a direct child of `.app` wearing `cutlist-overlay`, so the print rule applies —
- * and it formats nothing itself: every string is `labels.ts`'. The stock and the start are local view state (spec §4.3).
+ * and it formats nothing itself: every string is `labels.ts`'. The stock and the start are local view state (spec §4.3); the
+ * stock CHOSEN is remembered across openings (fu 529, `storage.getLabelStock`): the sheet opens on the units' default and adopts
+ * the remembered one when the read resolves, unless the user chose a stock first. Only the user's choice writes (a load is not a
+ * save); an id this build does not know keeps the default.
  */
 export function LabelsSheet({ onClose }: { onClose: () => void }) {
   const doc = useStore((s) => s.doc);
@@ -20,6 +24,18 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
   }, [doc]);
   const [stock, setStock] = useState<LabelStock>(() => defaultStock(doc.units));
   const [startAt, setStartAt] = useState(1);
+  // The user chose a stock in this opening: a late read of the remembered one must not undo it.
+  const chosen = useRef(false);
+  useEffect(() => {
+    let live = true;
+    void storage.getLabelStock().then((id) => {
+      const known = LABEL_STOCKS.find((x) => x.id === id);
+      if (!live || chosen.current || !known) return;
+      setStock(known);
+      setStartAt((n) => (n > stockCells(known) ? 1 : n));
+    });
+    return () => { live = false; };
+  }, []);
   const pages = pagesOf(labels, stock, startAt);
   const cells = stockCells(stock);
   const sheet = useRef<HTMLDivElement>(null);
@@ -48,7 +64,9 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
               <select className="input" aria-label="Stock" value={stock.id}
                 onChange={(e) => {
                   const next = LABEL_STOCKS.find((s) => s.id === e.target.value)!;
+                  chosen.current = true;
                   setStock(next);
+                  void storage.setLabelStock(next.id);
                   // A start past the new sheet's cells starts the sheet again (a stock change, not a typed value).
                   if (startAt > stockCells(next)) setStartAt(1);
                 }}>

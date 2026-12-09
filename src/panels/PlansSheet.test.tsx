@@ -637,6 +637,10 @@ describe('PlansSheet Hardware table (hardware-from-holes §5, fu 406)', () => {
     const { container } = render(<PlansSheet onClose={() => {}} />);
     expect(container.querySelector('.plans-hardware')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Hardware' })).toBeNull();
+    // fu 524's weight line: asserted, then removed, so the rest is the same bytes as before.
+    const weight = container.querySelector('.plans-weight')!;
+    expect(weight.textContent).toBe('Weight: about 14 lb');
+    weight.remove();
     expect(createHash('sha256').update(container.innerHTML).digest('hex')).toBe('ed7e03c1d56070da8c5a1fb5b1d5bb53ac0c44d6f0d8379b1c58fdb1bd55f528');
   });
 });

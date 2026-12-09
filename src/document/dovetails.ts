@@ -1035,6 +1035,34 @@ function withoutTouchingNeighbours(corners: readonly Corner[]): Corner[] {
  * tails end, as `planCorners` insets. Order: pairs in board order, then the corner's ends.
  */
 export function dovetailMisfits(boards: readonly Board[]): DovetailMisfit[] {
+  const out: DovetailMisfit[] = [];
+  for (const { pair, parts, restored } of storedCorners(boards)) {
+    if (dovetailFaults(parts[0]!, pair[0]).length > 0 || dovetailFaults(parts[1]!, pair[1]).length > 0) continue;
+    const pins = pair[0].role === 'pins' ? pair[0] : pair[1];
+    for (let n = 0; n < 2; n++) {
+      const d = pair[n]!, partner = parts[1 - n]!;
+      const tails = d.role === 'tails';
+      const wanted = tails ? partner.thickness - (pins.lap ?? 0) : partner.thickness;
+      if (Math.abs(d.depth - wanted) > EPS) {
+        out.push({
+          part: parts[n]!.id, dovetail: d.id, partner: partner.id, stored: d.depth, wanted, lap: tails ? pins.lap ?? null : null,
+          pastPartner: restored,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * THE stored dovetail corners among WORLD parts `boards` (fu 504; lifted out of `dovetailMisfits`, which reads them unchanged): the
+ * planner's own pairing (`cornerCandidate` with the dovetail kind, so a lipped corner pairs), the restored retry (`restoredCorner`,
+ * `restored` true), engaged ends only (`engagedCorner`, fu 983), an end two corners hold ambiguously dropped
+ * (`withoutTouchingNeighbours`, fu 891: never a neighbouring assembly's part), and a stored tails/pins pair at both ends
+ * (`storedPair`). `parts` are the REAL parts (a restored end's twin mapped back). Faults are NOT filtered: the misfit decider skips
+ * a faulted corner (one fault, one report), Remove follows one (`dovetailPartners`).
+ */
+function storedCorners(boards: readonly Board[]): { pair: [Dovetail, Dovetail]; parts: [Board, Board]; restored: boolean }[] {
   const dovetailed = boards.filter((b) => dovetailsOf(b).length > 0);
   if (dovetailed.length < 2) return [];
   const kind = dovetailKind({ slope: 8, count: null, swap: false, joint: 'keep' });
@@ -1051,24 +1079,30 @@ export function dovetailMisfits(boards: readonly Board[]): DovetailMisfit[] {
       if (r) { corners.push(r); restored.add(r); }
     }
   }
-  const out: DovetailMisfit[] = [];
+  const out: { pair: [Dovetail, Dovetail]; parts: [Board, Board]; restored: boolean }[] = [];
   for (const c of withoutTouchingNeighbours(corners.filter(engagedCorner))) {
     const pair = storedPair(c);
     if (!pair) continue;
-    const parts = c.ends.map((e) => real.get(e.part.id)!);
-    if (dovetailFaults(parts[0]!, pair[0]).length > 0 || dovetailFaults(parts[1]!, pair[1]).length > 0) continue;
-    const pins = pair[0].role === 'pins' ? pair[0] : pair[1];
-    for (let n = 0; n < 2; n++) {
-      const d = pair[n]!, partner = parts[1 - n]!;
-      const tails = d.role === 'tails';
-      const wanted = tails ? partner.thickness - (pins.lap ?? 0) : partner.thickness;
-      if (Math.abs(d.depth - wanted) > EPS) {
-        out.push({
-          part: parts[n]!.id, dovetail: d.id, partner: partner.id, stored: d.depth, wanted, lap: tails ? pins.lap ?? null : null,
-          pastPartner: restored.has(c),
-        });
-      }
-    }
+    out.push({ pair, parts: [real.get(c.ends[0].part.id)!, real.get(c.ends[1].part.id)!], restored: restored.has(c) });
+  }
+  return out;
+}
+
+/**
+ * The stored dovetails Remove takes off with `dovetail` (fu 504: the joint, not one end): its corner partner's, followed to a
+ * fixed point, because a Shape's or definition's dovetails are SHARED (inv 45, 46): a linked side's pins removed are its twin's
+ * too, whose own partner would be left over a plain end. Ids only (a stored dovetail's id is unique in the document, inv 33, and
+ * every world user of one storage reads the same ids). Paired by `storedCorners` on the parts AS THEY ARE (before any removal),
+ * faulted or not; an end with no stored partner (an orphan, an ambiguous end) takes only itself, as before. Includes `dovetail`.
+ */
+export function dovetailPartners(boards: readonly Board[], dovetail: string): Set<string> {
+  const partners = new Map<string, string[]>();
+  const link = (x: string, y: string) => { const l = partners.get(x); if (l) l.push(y); else partners.set(x, [y]); };
+  for (const { pair: [d0, d1] } of storedCorners(boards)) { link(d0.id, d1.id); link(d1.id, d0.id); }
+  const out = new Set([dovetail]);
+  const queue = [dovetail];
+  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+    for (const p of partners.get(id) ?? []) if (!out.has(p)) { out.add(p); queue.push(p); }
   }
   return out;
 }

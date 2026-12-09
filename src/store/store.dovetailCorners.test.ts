@@ -170,19 +170,26 @@ describe('dovetailCorners, lipped (lipped fronts spec §4)', () => {
   });
 });
 
-describe('removeDovetail (as removeTenon)', () => {
+describe('removeDovetail (as removeTenon; fu 504: the JOINT, both ends)', () => {
   beforeEach(() => setup(dovetailed()));
 
-  it('removes that end only, one entry; the last one leaves no dovetails key (never [])', () => {
+  it('takes that end AND its partner\'s, one entry, one undo; the last ones leave no dovetails key (never [])', () => {
     const [a, b] = part('l').dovetails!;
+    const before = s().doc;
+    const fBefore = part('f').dovetails!.length + part('b').dovetails!.length;
     s().removeDovetail('l', a!.id);
     expect(part('l').dovetails).toEqual([b]);
     expect(s().past.length).toBe(1);
-    expect(part('f').dovetails).toHaveLength(2);   // the partner keeps its own (spec §4)
+    // Exactly one of the Front's or the Back's ends went with it: the partner of `a`.
+    expect(part('f').dovetails!.length + part('b').dovetails!.length).toBe(fBefore - 1);
+    expect(part('r').dovetails).toHaveLength(2);   // the other side is not reached
     s().removeDovetail('l', b!.id);
     expect('dovetails' in part('l')).toBe(false);
     expect('dovetails' in (s().doc.boards.find((x) => x.id === 'l') as Board)).toBe(false);
+    expect(part('f').dovetails!.length + part('b').dovetails!.length).toBe(fBefore - 2);
     expect(s().past.length).toBe(2);
+    s().undo(); s().undo();
+    expect(s().doc).toEqual(before);
   });
 
   it('a stale id, exploded or gesturing: nothing done', () => {

@@ -333,7 +333,9 @@ src/
 │   │                     layout, jointLineOf, dovetailJLips and dovetailSpan re-exported from dovetails.ts, their documented home
 │   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): dovetailMisfits
 │   │                     (fu 514: THE misfit decider, world parts in, `DovetailMisfit[]` out; the planner's pairing with the kind, less
-│   │                     touchingNeighbours, one restored-thickness retry, `pastPartner`; inv 62's misfit clause); dovetailOrphans (fu 979: THE orphan decider,
+│   │                     touchingNeighbours, one restored-thickness retry, `pastPartner`; inv 62's misfit clause; its corner walk is the
+│   │                     private `storedCorners`, shared with dovetailPartners); dovetailPartners (fu 504: the set Remove takes, the
+│   │                     joint and every sharer's, to a fixed point; faulted partners followed); dovetailOrphans (fu 979: THE orphan decider,
 │   │                     over meetsEnd) and DovetailOrphan; dovetailJointZones (joints on featured parts: one
 │   │                     JointZone per dovetailZones region, the J strips the first carriesJLips entry's; a lapped pins entry's show-face slab;
 │   │                     `slabOn` from jointClear.ts; the kind's `slab`, from `pinsOutside`, THE pins' outside-face derivation planCorner
@@ -1229,7 +1231,7 @@ src/
 │   ├── labels.ts         THE part-label home (part labels): LABEL_STOCKS (Avery 5160/5163, L7160/L7163, exact geometry), defaultStock,
 │   │                     stockCells, cellBox, labelsOf (one PartLabel per piece, from buildCutList), pagesOf (startAt) (→ units)
 │   ├── weight.ts         THE weight home (inv 63): woodVolume (boardBodies volumes, memoised on PartGeometry), stripVolume, coreWeight,
-│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills, then keyedMiters' keyFills, then looseTenons' looseFills (gated on hasLooseCandidates; inv 71's equal-volume swap), JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); numbers only (no → units)
+│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills, then keyedMiters' keyFills, then looseTenons' looseFills (gated on hasLooseCandidates; inv 71's equal-volume swap), JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); weightByMaterial (fu 524, Buying: weightOf split by material, the same terms, null where no density; the known values sum to weightOf and the nulls are its unweighed); numbers only (no → units)
 │   ├── purchase.ts       (by the piece: the cheapest of a plan per preferred opener when priced, fu 269) ShopSettings + defaultShop/validateShop (browser-level prices; built-in AND custom-shaped ids
 │   │                     validated by kind; a top-level `extra` folded back on read); buildPurchase: the cut
 │                         list's Buying section (bd ft × waste, packed boards swapped down to the cheapest size
@@ -1466,6 +1468,8 @@ src/
 │                     (`sloyd.shop.v1`: reading never writes, so a newer build's value survives a rollback; a write
 │                     folds `extra` into `materials`); get/setMaterialLibrary (`sloyd.materials.v1`, layout 1; an
 │                     unusable or newer value reads empty with `readFailed`, and the dialog never saves over it);
+│                     get/setLabelStock (fu 529, `sloyd.labels.v1`, layout 1: the Labels sheet's chosen stock id, per browser;
+│                     neither throws, an unusable value reads null, only the user's choice writes);
 │                     exportProject/exportImage share ONE anchor download helper
 ├── llm/              types.ts (LlmClient, opaque LlmMessage, inv 37; LlmUsage `elsewhere` for tokens a fallback billed on another model, R16), anthropic.ts (the ONE price table, `usageOf` over `usage.iterations`, `isOfferedModel`, App's one model gate)
 ├── generate/         prompt.ts (limitLines; SYSTEM_PROMPT teaches the wire `angles` item and the `profiles` array, AI-profiles, and the `arch`/`bow`/`corner` curves, AI-curves), concepts.ts (batch planning), estimate.ts (cost ranges: measured
@@ -1833,7 +1837,9 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
 - **`labels.ts` / `LabelsSheet.tsx`** (part labels spec §6): `labels.ts` is the ONE home of label strings and sticker-sheet
   geometry. A label's number is `CutListRow.number`, never recounted; its size is ONE `formatSize` over the row's cut length and
   width and the group's thickness (never `row.dims` plus a thickness: a metric `row.dims` already carries ` mm`). The sheet formats
-  nothing; each paper is a named `@page` at margin 0, and the cells carry the stock's own geometry in its own unit.
+  nothing; each paper is a named `@page` at margin 0, and the cells carry the stock's own geometry in its own unit. The chosen stock
+  is remembered (fu 529, `storage.getLabelStock`): the sheet adopts it when the read resolves unless the user chose first (the
+  `chosen` ref; a late read never undoes a choice), an unknown id keeps the default, and only the user's change writes.
 - **`snapPoints.ts`**: construction lines live here too: `lineCrossings(guides, extent)` (exact `===` crossings, `SnapOwner.cross`), `guideCandidates` (the ONE guide-owned list both tools offer: points plus crossings; `guideSnapPoints` is points only), `canonicalLine`/`sameLine`, `tapeLineFor` (the ONE decider both Enter sites call), `ownedByGuide`. Local→world is `position[axis] + toWorldOffset(board, axis,
   local[axisFrame(board)[axis].dim])`, then `leanMap(board).apply` for a leaning part (`fromWorld` inverts it — exactly only for an unleaned part). `pointToLocalXYZ` and `solidWorldBox` are
   CENTRE-relative and both look like they do this — using either puts every point off by
