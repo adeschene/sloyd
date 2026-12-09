@@ -375,8 +375,14 @@ export type { Section, SectionAxis } from './section';
  * tenon field by field and drops `ends`, so the tenon turns square while its round mortise stays round, the tenon is no longer
  * seated and the joint reads as unheld (a support fault on a frame that was fine); the next autosave erases it. So a v49 file must
  * be refused by a v48 build.
+ * v50 (fu 540): a saved view's `selection` (item ids, the order selected) and `xray`, kept as a PAIR: both present on a view saved
+ * by a 50 build, both absent on an older view (which leaves the selection and X-ray alone when gone to); document-level, no step.
+ * A non-array `selection` drops both keys, the view kept; non-strings are filtered out; `xray` is `true` only when stored `true`.
+ * `selection` is a hint never repaired on load (inv 33, as `hidden`). Harm a v49 build would do: it rebuilds each view field by
+ * field and drops both, and its next autosave erases them: every view silently forgets its selection and X-ray. So a v50 file must
+ * be refused by a v49 build.
  */
-export const CURRENT_VERSION = 49;
+export const CURRENT_VERSION = 50;
 
 export class DocumentError extends Error {
   /**
@@ -1318,6 +1324,10 @@ export function validateViews(raw: unknown): SavedView[] {
       section,
       explode: Math.min(1, Math.max(0, v.explode)),
       hidden,
+      // Schema 50 (fu 540): the selection and X-ray, a pair, present only when `selection` is an array (never repaired, inv 33).
+      ...(Array.isArray(v.selection)
+        ? { selection: [...new Set(v.selection.filter((h): h is string => typeof h === 'string'))], xray: v.xray === true }
+        : {}),
     });
   }
   return views;

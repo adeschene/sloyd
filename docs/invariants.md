@@ -292,7 +292,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (`Instance.definition`, `ShapedBoard.shape`) are resolved by DROPPING the duplicate or
     the dangling part, never by re-minting, so nothing is rewritten. A future field pointing
     at a board by id breaks the single-pass repair. **`views[].hidden` is exempt: it is a hint, never a reference** — load never
-    repairs it, a missing id is skipped on restore, and Group/Ungroup re-key it in the same edit (saved views spec §2). **A placed dimension's anchor `part` (schema 33, inv 65) is exempt the same way:** a hint resolved at read time, never repaired or dropped
+    repairs it, a missing id is skipped on restore, and Group/Ungroup re-key it in the same edit (saved views spec §2). **`views[].selection`
+    (schema 50, fu 540) is exempt the same way:** a hint, never repaired on load; an id naming no item is dropped on going to the view, and
+    Group/Ungroup re-key it in the same edit by `hidden`'s rule. **A placed dimension's anchor `part` (schema 33, inv 65) is exempt the same way:** a hint resolved at read time, never repaired or dropped
     on load (a missing part detaches the dimension), re-keyed by Group/Ungroup in the same edit; dimension ids go through `takeId` in their own scope.
 34. **`gesturing`/`gestureSnapshotTaken` are store state so `replaceDocument` can reset
     them — the only reset.** **PROHIBITION: they must not join `restore`'s clear list, and
@@ -842,7 +844,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     any edit, gesture snapshot, undo or redo ends it; a run back at its start leaves no entry).
     A saved view STORES a copy of the hidden set in `doc.views`; the live hidden set stays view state.
     **Going to a saved view (`goToView`) also goes through `applyHidden`; it ends any hide run first, so it is its own undo entry** (none when the
-    hidden set already matches).
+    hidden set already matches). A view saved at schema 50 (fu 540) then writes its selection through `selectionPatch` (AFTER the hide, so a
+    part the view hides is never selected; an id naming no item dropped first) and sets X-ray only over a selection that survived; a view
+    saved before 50 carries neither and leaves both alone.
     **Guides (fu 591, spec §3.4–3.5): `applyHidden(next, nextGuides)` is the ONE writer of BOTH `hiddenIds` and `hiddenGuideIds`.**
     The three guide actions are `hideSelectedGuides`, `hideOtherGuides` and `setGuideHidden`; `showAll` shows both sets as one entry; `HistoryEntry` carries `hiddenGuideIds` beside `hiddenIds`, still the SAME `doc`. Part and guide toggles share ONE
     run (back at its start only when BOTH sets are); a guide hide is refused while `gesturing`. The PROHIBITION above covers a

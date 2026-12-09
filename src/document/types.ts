@@ -599,6 +599,13 @@ export interface SavedView {
   section: Section | null;
   explode: number;
   hidden: string[];
+  /**
+   * Schema 50 (fu 540): the selection (item ids at the level it was saved, the order selected; a HINT never repaired on load, inv
+   * 33) and X-ray, a PAIR: both written by Save and Update, both absent on a view saved before 50, which then leaves the selection
+   * and X-ray alone.
+   */
+  selection?: string[];
+  xray?: boolean;
 }
 
 /**
