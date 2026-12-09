@@ -196,3 +196,11 @@ Design: `2026-12-09-sloyd-followups-525-534-535-540-design.md` §1, §2. **Equal
 (Y only; X and Z disabled), `A value` (a `Coordinate` length field, the document's units), and each VISIBLE guide with a coordinate on an
 axis (`Point at 20", 2", 3"`, `Line along X at Y 5", Z 10"`; an oblique line is never offered; an axis line's own axis disabled). Any
 target but the first moves EVERY item (the note reads `every selected part moves`); exact; one undo entry; a no-op writes nothing.
+
+## Amended 2026-12-09 — a typed gap or pitch (fu 536)
+
+A `Space at` row (two or more items): a `Spacing kind` select (`Gap`, `Pitch`), a `Spacing` length field (default 0, never negative),
+and `Along X/Y/Z` (accessible names `Space at the typed gap along X`, `… pitch …`; disabled for a pitch of 0). The part LOWEST along the
+axis stays (note: `the lowest part along the axis stays`; Claude's call, as Copy in a row keeps the original); every other is placed from
+it exactly (`spacedDeltas`): a gap in min order, a pitch in centre order; a pitch that would overlap neighbours is refused with equal
+centres' sentence. One undo entry; a no-op writes nothing.
