@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `7ea61c3e` (master, merge of `followups-2026-12-09n`: fu 672), bundle `index-CSDWTFzM.js`, CSS `index-DtMjK94d.css`, SCHEMA 51** (2026-12-09; `docs/rounds.md`).
-- **Rollback:** to `6e4fe938` (`index-DvLHC_2t.js`) or `9489361b` (`index-DT2qDGLi.js`) free; past it (nearest `44bea8e0`, schema 50) REFUSES every project saved at 51: export first (`docs/rounds.md`). Runbook: `DEPLOYMENT.local.md`.
+- **Production: `1ff81a0b` (master, merge of `followups-2026-12-09o`: fu 1002, 429, 433, 413, 1001 (a), 596), bundle `index-DUTtVE3P.js`, CSS `index-DtMjK94d.css`, SCHEMA 51** (2026-12-09; `docs/rounds.md`).
+- **Rollback:** to `7ea61c3e` (`index-CSDWTFzM.js`), `6e4fe938` or `9489361b` free; past it (nearest `44bea8e0`, schema 50) REFUSES every project saved at 51: export first (`docs/rounds.md`). Runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)" (and a real print of fu 985's and 980's warnings, and of fu 528's seven new label sheets). From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -529,7 +529,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 When an entry's status changes, change it here too; read an entry whole.
 
 - **Indexes in `docs/follow-ups.md`:** "Feature-sized set"; "Owed to the user (index)"; "Open, per round (index)".
-- **Open by decision:** ask first: 349, 389, 417 (413, 429, 433 fixed 2026-12-09, branch `followups-2026-12-09o`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
+- **Open by decision:** ask first: 349, 389, 417 (413, 429, 433 fixed, DEPLOYED 2026-12-09 `1ff81a0b`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
 - **Read before touching:** 26a before the viewport; invs 38, 41 and fu 180–206 before `generate/joints/`; 322 before any
   `DESIGN_SCHEMA` change; 76 (hatch vs cross-hatch: the legend carries it).
 

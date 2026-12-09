@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09o` (fu 1002, 429, 433, 413, 1001 (a), 596)
 
-**Status: RUN 2026-12-09, 3/3 PASS.** Dev server (`localhost:5199`, branch `followups-2026-12-09o`) in the user's own Chrome over the
+**Status: RUN 2026-12-09, 3/3 PASS; MERGED `1ff81a0b`, DEPLOYED 2026-12-09.** Dev server (`localhost:5199`, branch `followups-2026-12-09o`) in the user's own Chrome over the
 MobaXterm tunnel, Claude driving claude-in-chrome. One new project, `fu 596/1001a/1002 check: assembly + guides, a raised levelled
 leg, a mirrored linked pair (2026-12-09)` (Rail A and B grouped into Assembly 1; two guide points; a 16" leg, Splay 12° square-set,
 levelled to a seat of 16 then raised 1/2"; Left and Right on one Shape, Right mirrored), made with
