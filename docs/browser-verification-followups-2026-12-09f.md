@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09f` (fu 995 (a))
 
-**Status: RUN 2026-12-09, 4/4 PASS.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09f`) in the user's own Chrome
+**Status: RUN 2026-12-09, 4/4 PASS; MERGED `d6929444` and DEPLOYED 2026-12-09 (`index-ByaTAm2W.js`).** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09f`) in the user's own Chrome
 over the MobaXterm tunnel, Claude driving claude-in-chrome. No paid run. One new project, `fu 995 check: plywood, one panel too big
 (2026-12-09)` (made with `storage.createProject(…, { activate: false })`, opened from the Project menu); the others are this session's
 earlier test projects. All LEFT in place; the units switch in row 3 was switched back. Every expected weight below is derived by hand
