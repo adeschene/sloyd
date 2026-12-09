@@ -5,6 +5,7 @@ import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, default
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
+import { camLockEndWord } from '../document/camJoint';
 import { leans, slopeOf } from '../document/lean';
 import { staleTenonOf } from '../document/tenonJoints';
 import { tenonStale } from '../document/tenonText';
@@ -385,8 +386,8 @@ export function Holes({ board }: { board: Board }) {
     // The fitting is metric hardware in both unit systems (cam-and-bolt spec §4.1), so its sizes are named in mm, as the
     // Hinge cup's 35 mm is (browser check 1: an imperial project read "9/16" cam").
     ...camLocks.flatMap(({ e, pair }) => (fitsAll(pair)
-      ? [{ label: `Cam lock, ${e} ${end('length')}`, run: () => add(pair),
-        detail: `15 mm cam and 8 mm bolt bore, 24 mm in from the ${e} ${end('length')}` }]
+      ? [{ label: `Cam lock, ${camLockEndWord(board, e)} ${end('length')}`, run: () => add(pair),
+        detail: `15 mm cam and 8 mm bolt bore, 24 mm in from the ${camLockEndWord(board, e)} ${end('length')}` }]
       : [])),
     ...(fits(camBore) ? [{ label: 'Cam bolt bore', detail: '5 mm bore, 12 mm deep, centred on the broad face', run: () => add([camBore]) }] : []),
   ];

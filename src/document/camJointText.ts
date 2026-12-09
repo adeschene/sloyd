@@ -1,4 +1,5 @@
 import type { ProfileWord } from './ruledOutText';
+import { AXIS_WORDS } from './alignText';
 
 /**
  * The cam-and-bolt joint's copy (cam-and-bolt joint spec §3.4, §4; fu 568 chunk 2): the ONE home of every sentence the
@@ -69,8 +70,12 @@ export const ADD_CAM_JOINT = 'Add joint';
 export const FIT_CAM_JOINT = 'Fit the joint again';
 export const CAM_FACE_LABEL = 'Cam face';
 export const FITTINGS_LABEL = 'Fittings';
-/** The joint found: A's end (the panel's end word) into B. */
+/** The joint found: A's end (its world word, `camEndWord`) into B — `Shelf's left end into Left side`. */
 export const camJointLine = (a: string, endWord: string, b: string) => `${a}'s ${endWord} end into ${b}`;
+/** An end named by the world direction it faces (fu 606, the user's pick), as the `Cam face` select names a face: the Align
+ *  words (`AXIS_WORDS`) lower-cased, `left`/`right` on X, `bottom`/`top` on Y, `back`/`front` on Z. The joint line and the
+ *  Add hole `Cam lock` presets read it; a part's own `min`/`max` reads wrong on a turned part. */
+export const camEndWord = (axis: 0 | 1 | 2, side: -1 | 1) => AXIS_WORDS[axis][side === -1 ? 'min' : 'max'].toLowerCase();
 /** A's end already carries a whole cam pair: its fittings are used, the typed count ignored. */
 export const camJointReused = (n: number) => `Uses the cam lock already at this end (${n} ${n === 1 ? 'fitting' : 'fittings'}).`;
 /** The `Cam face` select's two words (ruling R2): each of A's broad faces named by the world direction it points, on the

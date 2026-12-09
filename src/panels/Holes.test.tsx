@@ -141,9 +141,9 @@ describe('the Holes section', () => {
     const user = userEvent.setup();
     open(side());
     await user.click(screen.getByRole('button', { name: '+ Add hole' }));
-    expect(screen.getByRole('button', { name: 'Cam lock, max end' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cam lock, right end' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cam bolt bore' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cam lock, min end' }));
+    await user.click(screen.getByRole('button', { name: 'Cam lock, left end' }));
     expect(rows()).toHaveLength(2);
     act(() => useStore.getState().undo());
     expect(rows()).toHaveLength(0);
@@ -152,32 +152,51 @@ describe('the Holes section', () => {
     const user = userEvent.setup();
     open(side());
     await user.click(screen.getByRole('button', { name: '+ Add hole' }));
-    expect(screen.getByText('15 mm cam and 8 mm bolt bore, 24 mm in from the min end')).toBeInTheDocument();
+    expect(screen.getByText('15 mm cam and 8 mm bolt bore, 24 mm in from the left end')).toBeInTheDocument();
     expect(screen.getByText('5 mm bore, 12 mm deep, centred on the broad face')).toBeInTheDocument();
   });
   const dado = (over: Partial<Cut>) => ({
     id: 'd', face: 'thickness', across: 'width', stopMin: 0, stopMax: 0, ...over,
   }) as Board['cuts'][number];
-  it('withholds the min-end Cam lock when only its bolt row would fault (a dado the bolt runs through)', async () => {
+  it('withholds the min-end (left) Cam lock when only its bolt row would fault (a dado the bolt runs through)', async () => {
     const user = userEvent.setup();
     open(side({ cuts: [dado({ from: 'min', offset: 0.3, width: 0.2, depth: 0.3 })] }));
     await user.click(screen.getByRole('button', { name: '+ Add hole' }));
-    expect(screen.queryByRole('button', { name: 'Cam lock, min end' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Cam lock, max end' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cam lock, left end' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cam lock, right end' })).toBeInTheDocument();
   });
-  it('withholds the min-end Cam lock when only its cam row would fault (a dado under the cam)', async () => {
+  it('withholds the min-end (left) Cam lock when only its cam row would fault (a dado under the cam)', async () => {
     const user = userEvent.setup();
     open(side({ cuts: [dado({ from: 'max', offset: 0.9, width: 0.2, depth: 0.1 })] }));
     await user.click(screen.getByRole('button', { name: '+ Add hole' }));
-    expect(screen.queryByRole('button', { name: 'Cam lock, min end' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cam lock, left end' })).toBeNull();
   });
-  it('the max-end Cam lock enters both rows from the max end', async () => {
+  it('the max-end (right) Cam lock enters both rows from the max end', async () => {
     const user = userEvent.setup();
     open(side());
-    await add(user, 'Cam lock, max end');
+    await add(user, 'Cam lock, right end');
     expect(rows()).toHaveLength(2);
     expect(rows()[0]).toMatchObject({ acrossFrom: 'max' });
     expect(rows()[1]).toMatchObject({ from: 'max' });
+  });
+  it('fu 606: a Cam lock names its end by the world direction it faces — half-turned, the left end is the MAX end', async () => {
+    const user = userEvent.setup();
+    open(side({ rotation: 180 }));
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    expect(screen.getByText('15 mm cam and 8 mm bolt bore, 24 mm in from the left end')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cam lock, left end' }));
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]).toMatchObject({ acrossFrom: 'max' });
+    expect(rows()[1]).toMatchObject({ from: 'max' });
+  });
+  it('fu 606: on an upright part the Cam locks are the bottom and top ends', async () => {
+    const user = userEvent.setup();
+    open(side({ posture: 'upright' }));
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    expect(screen.getByRole('button', { name: 'Cam lock, bottom end' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cam lock, top end' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cam lock, bottom end' }));
+    expect(rows()[1]).toMatchObject({ from: 'min' });
   });
   it('adds a Cam bolt bore', async () => {
     const user = userEvent.setup();

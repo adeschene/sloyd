@@ -48,11 +48,25 @@ describe('the Cam-and-bolt joint section (spec §4)', () => {
     open(c.doc, c.shelf, c.left);
     expect(heading()).toBeInTheDocument();
     const names = displayNames(c.doc);
-    expect(screen.getByText(camJointLine(names.get(c.shelf)!, 'min', names.get(c.left)!))).toBeInTheDocument();
+    expect(screen.getByText(camJointLine(names.get(c.shelf)!, 'left', names.get(c.left)!))).toBeInTheDocument();
+    expect(screen.getByText("Shelf's left end into Left side")).toBeInTheDocument();
     expect(face().selectedOptions[0]!.textContent).toBe('Underside');
     expect(Array.from(face().options).map((o) => o.textContent)).toEqual(['Underside', 'Top']);
     expect(fittings().value).toBe('2');
     expect(addButton()).toBeEnabled();
+  });
+
+  it("fu 606: the joint line names A's end by the world direction it faces — a half-turned shelf's left end is its MAX end", () => {
+    const c = carcass();
+    const doc = { ...c.doc, boards: c.doc.boards.map((b) => (b.id === c.shelf ? { ...b, rotation: 180 as const } : b)) };
+    open(doc, c.shelf, c.left);
+    expect(screen.getByText("Shelf's left end into Left side")).toBeInTheDocument();
+  });
+
+  it('fu 606: the shelf into the RIGHT side is its right end', () => {
+    const c = carcass();
+    open(c.doc, c.shelf, c.right);
+    expect(screen.getByText("Shelf's right end into Right side")).toBeInTheDocument();
   });
 
   it('Add joint writes the bores, with no error', async () => {

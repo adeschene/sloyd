@@ -24,7 +24,7 @@ import {
   CAM_JOINT_ALREADY, CAM_JOINT_BARE_FACE, CAM_JOINT_CONTAINERS, CAM_JOINT_COUNT, CAM_JOINT_END_FEATURE, CAM_JOINT_LEAN,
   CAM_JOINT_MIRRORED, CAM_JOINT_NARROW, CAM_JOINT_NONE, CAM_JOINT_ON_EDGE, CAM_JOINT_PARTIAL, CAM_JOINT_SAME_PART,
   CAM_JOINT_THIN, CAM_JOINT_TWO_FITS, CAM_JOINT_TWO_LOCKS,
-  camFaceWord, camJointFaulted, camJointLinkNote, camJointMovedNote, type CamEndFeature,
+  camEndWord, camFaceWord, camJointFaulted, camJointLinkNote, camJointMovedNote, type CamEndFeature,
 } from './camJointText';
 import { EPS } from './tolerance';
 
@@ -443,6 +443,14 @@ export function camFaceOptions(doc: SloydDocument, ids: [string, string]): { fro
   const first = defaultFrom(a);
   return [first, first === 'min' ? 'max' : 'min'].map((from) => (
     { from: from as CutFrom, label: camFaceWord(j as 0 | 1 | 2, endFacing(a, j, -1) === from ? -1 : 1) }));
+}
+
+/** A part's LENGTH end `e` named by the world direction it faces (fu 606): `camEndWord` on the world axis carrying the
+ *  length, the side read through `endFacing` (inv 44: never a branch on the turn), as `camFaceOptions` names a face. The
+ *  Add hole `Cam lock` presets read it. */
+export function camLockEndWord(b: Board, e: CutFrom): string {
+  const j = axisDimensions(b).indexOf('length') as 0 | 1 | 2;
+  return camEndWord(j, endFacing(b, j, -1) === e ? -1 : 1);
 }
 
 /** §3.2's default cam face for the joint between `ids`; null when there is no joint. */
