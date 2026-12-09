@@ -25,7 +25,6 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-09 (fu 989, 978 (d)(g)(l)(m); 991 closed by measurement; no schema change):** BUILT on branch `followups-2026-12-09`, not merged; full suite green (17849 + 3 todo); browser check of fu 989 PASSED 2026-12-09 (2/2, `docs/browser-verification-move-out-holes.md`); owed: the merge and deploy.
 - **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** MERGED `e95ed720`, DEPLOYED 2026-12-09 (`index-BeGBrgYT.js`); copy review fu 990 DONE. Browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`).
 - **X-ray hole voids (fu 830, no schema change):** MERGED `52e13a86`, DEPLOYED 2026-12-08 (`index-DWqntaya.js`); browser check `docs/browser-verification-xray-hole-voids.md`; the user's eye passed the look, the resize and the buried-joint row ("Looks good"); nothing owed.
 - **Face-frame biscuits (fu 848, schema 44):** MERGED `14db11af`, DEPLOYED 2026-11-10 as `366547dd` (`index-BD020cfP.js`); browser check 12/12 PASS; the size by eye (check 5) PASSED by the user 2026-11-13, nothing owed; the copy review (fu 861) closed, DEPLOYED 2026-11-11 (`91ba6f74`, `index-CBJ2xIJR.js`); open: 860 (ask first); fu 834 narrowed to S6, Duplex, P-System.
@@ -12849,7 +12848,7 @@ on `looseAndBiscuitedContact`, MERGED from two real plans because neither planne
 joined; a loaded file can hold it). Mutations: dropping or misrouting either branch, or the precedence, fails. (k)'s fix-as-butt and
 face-only filter stay unreachable (defensive). The rest record-only. Not merged.
 **Status:** (a), (k) DEPLOYED 2026-12-08 with fu 982 (merge `24bed17e`, `index-BAAYeTU2.js`); the rest record-only.
-**Status:** (d), (g), (l), (m) DONE 2026-12-09 (branch `followups-2026-12-09`, the user's pick). (m) MEASURED first: one box-jointed
+**Status:** (d), (g), (l), (m) DONE 2026-12-09, DEPLOYED the same day (merge `c3352248`, `index-BEGk1HsC.js`) (branch `followups-2026-12-09`, the user's pick). (m) MEASURED first: one box-jointed
 or dovetailed drawer anywhere made `featureAllowed` trial every site of a plain 16-site bookcase, ~40 ms (box) / ~33 ms (dovetail)
 against 0.03 ms without it, and every trial met nothing (the trials watch holes, mortises, slots, curves, profiles and bands, never a
 corner joint, which counts only for the pre-call); now a project whose only features are corner joints runs the pre-call and no
@@ -13019,7 +13018,7 @@ rule read stored features, alike in every copy). Now every occurrence, in its ow
 the occurrence: a pilot drilled up into Back's edge, which no check read before). Also from the review: the kind's plain-stock rule
 runs first, so a mortised part is not told to move itself by hand. Each pinned and mutation-checked (P only; one direction; the
 order: each red). Residue fu 992.
-**Status:** browser check PASSED 2026-12-09 (2/2: an outside-face hole moves with the Back; a bottom-edge hole on a Bottom refuses, naming it), `docs/browser-verification-move-out-holes.md`.
+**Status:** browser check PASSED 2026-12-09 (2/2: an outside-face hole moves with the Back; a bottom-edge hole on a Bottom refuses, naming it), `docs/browser-verification-move-out-holes.md`. DEPLOYED 2026-12-09 (merge `c3352248`, `index-BEGk1HsC.js`).
 
 ## From the followups sweep (fu 983, 988, 979) — 2026-12-09
 
