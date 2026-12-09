@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-09e (fu 504, 524, 529; no schema change):** MERGED `8dae8307`, DEPLOYED 2026-12-09 (`index-qW0chs27.js`; rollback to `2d198741` free) on the user's "merge and deploy". Browser check 7/7 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09e.md`). OWED: the user's read of fu 504's two sentences ("Remove takes the whole joint: the dovetail on Front goes too." and the orphan note's ", and off any part they meet") and fu 524's Buying sentence ("In the finished piece: about 7.3 lb." / "In the finished piece: weight not known (no density)."). Residue fu 995 ((a) ask first).
+- **Follow-ups 2026-12-09e (fu 504, 524, 529; no schema change):** MERGED `8dae8307`, DEPLOYED 2026-12-09 (`index-qW0chs27.js`; rollback to `2d198741` free) on the user's "merge and deploy". Browser check 7/7 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09e.md`). The new wordings (fu 504's reach note and orphan-note clause, fu 524's Buying sentence) APPROVED by the user 2026-12-09; nothing owed. Residue fu 995 ((a) ask first).
 - **Follow-ups 2026-12-09b (fu 451, 452, 515, 606; no schema change):** MERGED `7a7c389d`, DEPLOYED 2026-12-09 (`index-DsRiTfxr.js`; rollback to `c3352248` free) on the user's "merge and deploy". Browser check RUN 2026-12-09, rows 1–4 PASS, row 5 PASS for the build (it found a mark wrapping at its hyphen, fixed `8ef6852d`) (`docs/browser-verification-followups-2026-12-09b.md`). OWED: fu 515's stations line by the user's eye on screen and in print.
 - **Follow-ups 2026-12-09 (fu 989, 978 (d)(g)(l)(m); no schema change):** MERGED `c3352248`, DEPLOYED 2026-12-09 (`index-BEGk1HsC.js`); browser check 2/2 PASS (`docs/browser-verification-move-out-holes.md`); nothing owed. 991 closed; 992 record-only.
 - **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** MERGED `e95ed720`, DEPLOYED 2026-12-09 (`index-BeGBrgYT.js`); copy review fu 990 DONE. Browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`).
@@ -8131,7 +8131,7 @@ MERGED and DEPLOYED 2026-12-09 (`8dae8307`, `index-qW0chs27.js`). Remove takes t
 lifted out unchanged: the dovetail kind, the restored retry, engaged corners, no neighbour reached) and follows shared storage to a
 fixed point; one edit, one undo entry. The row names what it reaches before the click ("Remove takes the whole joint: the dovetail on
 Front goes too."); the orphan note's shared case adds "and off any part they meet". Spec amended (dovetails, "Amended 2026-12-09").
-OWED: the user's read of both sentences. Residue fu 995.
+The user's read of both sentences: APPROVED 2026-12-09 ("The new wordings are approved"). Residue fu 995.
 
 **505. `updateBoard` on a mirrored linked part throws when its patch carries `tenons` or `dovetails` (pre-existing for tenons; found in
 Task 2 of the dovetails round).** A shape-mate's patch with a `tenons` (now also `dovetails`) key reaches the write-back once through each
@@ -8378,8 +8378,8 @@ Properties only (spec §1 non-goals).
 **Status:** BUILT 2026-12-09 on branch `followups-2026-12-09e` (`821ba44d`; the user picked it); MERGED and DEPLOYED 2026-12-09 (`8dae8307`, `index-qW0chs27.js`). Plans prints the cut
 list's own line (`plansWeightLine`) after its last section; each Buying entry adds "In the finished piece: about 7.3 lb." or "In the
 finished piece: weight not known (no density)." from `weightByMaterial` (`weight.ts`, inv 63: `weightOf` split by material, the same
-terms, summing to the total). Display only. Spec amended (weight, "Amended 2026-12-09"). OWED: the user's read of the Buying sentence.
-Weighing the stock BOUGHT: fu 995 (ask first).
+terms, summing to the total). Display only. Spec amended (weight, "Amended 2026-12-09"). The Buying sentence APPROVED by the user 2026-12-09.
+Weighing the stock BOUGHT: fu 995 (a), picked by the user 2026-12-09.
 
 **525. Density in the tip check (weight, 2026-10-28).** `partMass` (fu 303) weighs every part at one density, so an oak top on a pine base
 puts the centre of mass lower than the check reckons. Using the catalog's density would change check results and Generate's repair loop;
