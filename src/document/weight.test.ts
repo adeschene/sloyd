@@ -5,7 +5,7 @@ import { clipConvex, partGeometry, type Body, type BodyFace } from './bodies';
 import { bodyVolume } from './bodies';
 import { arcChords, arcOf, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE } from './curves';
 import { strips } from './banding';
-import { coreWeight, selectionWeight, stripWeight, weightOf, woodVolume } from './weight';
+import { coreWeight, selectionWeight, stripWeight, tipDensities, weightOf, woodVolume } from './weight';
 import { catalogOf } from './materials';
 import { ARCH } from './curveFixtures';
 import { halfBlindCorner } from './dovetailFixtures';
@@ -291,3 +291,22 @@ describe('keys weighed as their own material (keyed miters spec §6, inv 63, C7)
     expect(selectionWeight(f, new Set(['L'])).unweighed).toEqual([nd.id]);
   });
 });
+
+describe('tipDensities (fu 525: the tip check reads density only here)', () => {
+  const part = (material: string) => createBoard({ material });
+  const catalog = catalogOf({ materials: [{ id: 'm-s-reclaimed', label: 'Reclaimed', color: '#888888', kind: 'solid' as const }] });
+
+  it('two distinct densities among the grounded parts: each part by index', () => {
+    expect([...tipDensities([part('pine'), part('oak')], [0, 1], catalog)!]).toEqual([[0, 28], [1, 44]]);
+  });
+  it('one density throughout, even across materials (oak and maple, both 44): null, weighed by volume as before', () => {
+    expect(tipDensities([part('oak'), part('maple')], [0, 1], catalog)).toBeNull();
+  });
+  it('ANY grounded part without a density: null for the whole piece, however many others differ', () => {
+    expect(tipDensities([part('pine'), part('oak'), part('m-s-reclaimed')], [0, 1, 2], catalog)).toBeNull();
+  });
+  it('only the GROUNDED parts count: an ungrounded pine part does not make two oak parts mixed', () => {
+    expect(tipDensities([part('oak'), part('oak'), part('pine')], [0, 1], catalog)).toBeNull();
+  });
+});
+

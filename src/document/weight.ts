@@ -18,7 +18,7 @@ import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
  * - Solid edging is weighed at its BAND's density (inv 54: the model is the finished size, bodies untouched by bands): the
  *   core is the finished part's wood less each solid strip's FINISHED box (allowances trimmed off), so core + strips is the finished wood exactly. Tape is
  *   weighed as core.
- * - `partMass` (the tip check) never reads density and is untouched: the checks are byte for byte as before.
+ * - `partMass` never reads density. The tip check reads it ONLY through `tipDensities` (fu 525), below; every other check never.
  * - Joint fills (inv 63): a JOINED miter slot's spline and a JOINED key kerf's key, each only when its pair stores a `material`,
  *   take their wood off the part and are weighed at their own material (`fillDelta`). `jointFills` is the ONE fills source
  *   (`splineFills`, `keyedMiters.ts` `keyFills`, then `looseTenons.ts` `looseFills`, each gated on its feature), so a slot-free,
@@ -208,3 +208,21 @@ export function stockWeights(bought: ReadonlyMap<string, number>, catalog: Mater
 export function selectionWeight(flat: FlatDocument, partIds: ReadonlySet<string>, loose?: readonly LooseJoint[]): WeightSummary {
   return summarise(flat.boards.filter((b) => partIds.has(b.id)), flat.bandTypes, catalogOf(flat), jointFills(flat, loose));
 }
+
+/**
+ * The tip check's densities (fu 525): each GROUNDED part's material density by part index, ONLY when those parts carry two or
+ * more DISTINCT densities and every one of them has a density; otherwise null, and the check weighs by volume exactly as before
+ * (a single-material piece, or one with a material of unknown density, is byte for byte as before: never a guessed density for
+ * one part, so every verdict is explainable). The density multiplies the part's wood as the check measures it (its box or real
+ * body); edging and joint fills are not weighed by the check.
+ */
+export function tipDensities(parts: readonly Board[], grounded: Iterable<number>, catalog: MaterialCatalog): ReadonlyMap<number, number> | null {
+  const out = new Map<number, number>();
+  for (const i of grounded) {
+    const d = catalog.get(parts[i]!.material)?.density;
+    if (d === undefined) return null;
+    out.set(i, d);
+  }
+  return new Set(out.values()).size >= 2 ? out : null;
+}
+
