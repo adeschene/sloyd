@@ -536,6 +536,40 @@ describe('Bore leg sockets (angled holes §5)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('fu 452: a partial bore shows its note as a status (not the alert slot); a refusal after it replaces it with an alert', async () => {
+    const user = userEvent.setup();
+    // The seat's max end overhangs the right legs too little: their sockets fault, the left two are bored.
+    openPart(migrateDocument({ ...createDocument('Edge'), boards: [...stoolLegs(),
+      createBoard({ name: 'Seat', length: 12.2, width: 14, thickness: 1.5, posture: 'flat', position: [-7, 16, -7] })] }), 'Seat');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    expect(seat().holes).toHaveLength(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+    const note = screen.getByText(/^Front right's socket would run past the length max end/);
+    expect(note).toHaveAttribute('role', 'status');
+    expect(note).toHaveClass('link-note');
+    const d = screen.getByLabelText('Socket diameter');
+    await user.clear(d); await user.type(d, '1-1/2{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('The socket must be narrower than');
+    expect(screen.queryByText(/socket would run past/)).toBeNull();
+  });
+
+  it('fu 452: a part with every socket faulted is still a refusal, in the alert slot', async () => {
+    const user = userEvent.setup();
+    openPart(migrateDocument({ ...createDocument('Edge'), boards: [...stoolLegs(),
+      createBoard({ name: 'Seat', length: 12.2, width: 14, thickness: 1.5, posture: 'flat', position: [-7, 16, -7] })] }), 'Seat');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    // The left two now hold their sockets; with the right two faulted, a second press bores nothing new and says so as before.
+    cleanup();
+    const doc = useStore.getState().doc;
+    const leftless = migrateDocument({ ...doc, boards: worldParts(doc).filter((b) => b.name !== 'Front left' && b.name !== 'Back left')
+      .map((b) => (b.name === 'Seat' ? { ...b, holes: [] } : b)) });
+    openPart(leftless, 'Seat');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Front right's socket would run past the length max end/);
+    expect(seat().holes).toHaveLength(0);
+  });
+
   it('a socket diameter of 0 is refused by the field, and the button does not act while it is', async () => {
     const user = userEvent.setup();
     openPart(stoolDocument(), 'Seat');

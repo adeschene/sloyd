@@ -756,15 +756,16 @@ interface StoreState {
   /**
    * Bore leg sockets (angled holes spec §5) on the world part `seatId`: `socketPlan` decides every refusal for every copy
    * of the seat before `edit()`, then ONE write of the seat's rows through `mapWorld` (lowered through its turn, posture
-   * and mirrors, and into its Shape once), one undo entry. Returns the plan's refusal, or its note when a faulted socket
-   * was left out and the others bored, or null. Null and nothing done while gesturing or exploded (inv 47), for a part
-   * that leans, and when every leg already has its socket (inv 4: no entry).
+   * and mirrors, and into its Shape once), one undo entry. Returns the plan's refusal (a string), or `{ note }` when a faulted socket
+   * was left out and the others bored (fu 452: an outcome, shown as a note, never in the alert slot), or null. Null and
+   * nothing done while gesturing or exploded (inv 47) and for a part that leans; nothing done when every leg already has
+   * its socket (inv 4: no entry), with the faulted legs' `{ note }` if any.
    *
    * `tenonLegs` (round tenons spec §6, the checkbox `Tenon the legs`): the same entry also fits each socketed leg's top
    * tenon — the seat's rows and every leg's patch (`socketPlan`'s `legs`: a linked leg's shared fields once, on its Shape,
    * each other user its own position) in ONE `edit` through `mapWorld`. Off (the default), no leg is touched.
    */
-  boreLegSockets: (seatId: string, diameter: number, tenonLegs?: boolean) => string | null;
+  boreLegSockets: (seatId: string, diameter: number, tenonLegs?: boolean) => { note: string } | string | null;
   /**
    * Add stretcher (stretchers spec §6.1) between world legs `legIds` at world height `height`, a `size` square rung with
    * `diameter` round tenons: `stretcherPlan` decides every refusal before `edit()` (its sentence returned), then ONE
@@ -3263,7 +3264,7 @@ export const useStore = create<StoreState>((set, get) => {
         if (slot) return slot;
       }
       // inv 4: every leg already has its socket (and, tenoning, its fitted tenon)
-      if (!seat || (plan.holes === seat.holes && legs.size === 0)) return plan.note ?? null;
+      if (!seat || (plan.holes === seat.holes && legs.size === 0)) return plan.note ? { note: plan.note } : null;
       // ONE write through this copy (levelEnds' ruling 1): the rows are shared by every copy, and socketPlan has judged
       // that every copy would store the same ones; each leg patch is one per storage target, a Shape's shared fields once.
       const holes = plan.holes;
@@ -3271,7 +3272,8 @@ export const useStore = create<StoreState>((set, get) => {
         : legs.has(b.id) ? { ...b, ...legs.get(b.id)! } : b))));
       // Inv 24: a bore swallows the lattice points in its mouth, and a fitted leg's length and ends move its points.
       judgeHeld();
-      return plan.note ?? null;
+      // fu 452: the faulted legs left out are an OUTCOME, not a refusal: `{ note }`, which the panel shows as a note.
+      return plan.note ? { note: plan.note } : null;
     },
 
     addStretcher: (legIds, height, size, diameter) => {
