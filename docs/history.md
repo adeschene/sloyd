@@ -9052,3 +9052,18 @@ fixed it. Seven older tests that reached a stale note through a lean edit now re
 merged together and checked as one tree. fu 672: a shape-mate's patch became a positive list (posture and the three sizes), closing a
 latent disagreeing-edit throw across a mirror; the same throw on the two-target path is recorded as fu 1002. All three deployed on the
 user's "merge and deploy", verified by curl. Owed: the user's review of the leg follow's calls (fu 1001).
+
+## Follow-ups 2026-12-09o (fu 1002, 429, 433, 413, 1001 (a), 596; 507, 510 ruled; deployed `1ff81a0b`)
+
+The user picked the latent set (1002, 429, 433, 413), the Level the ends creep (1001 (a)) and three rulings (596 clear on entering; 507
+and 510 leave as is). fu 1002: when one edit reaches both users of a Shape, only the first carries the shared keys and the later one gets
+its own keys plus the mate's (`ownPatch`), so a mirrored pair no longer throws a disagreeing write-back. fu 429: Refine's `keptFrame`
+keeps a thickness that TIED with another side on its axis (inv 56's prohibition amended in both files). fu 433: a band type whose id
+looks like an edging key (`veneer`, `solid …`) is written `type <id>` toward the model and read back exactly, Claude's call over the
+entry's two named remedies. fu 413 was measured before it was fixed: only metric tenon lengths the model picks round off in the re-join
+gate (231 of 2,886 tapered rails), so the gate compares angle cuts within its tolerance, as it already did holes. fu 1001 (a): Level the
+ends read the old top cut along the NEW lean, sinking the top about 0.002" a press after a lean edit; it now reads it along the lean the
+cut was level for, which reverses the splayed-legs spec's Ruling 7 anchor (amended; five tests re-pinned to the kept height). The
+browser check (3/3) showed the residue is mostly along the leg (the pivot sinks about 0.005" a cycle, the cuts absorb it), recorded as
+fu 1003 (a). A browser gotcha: after a reload the page's store was `/src/store/store.ts?t=…`, so a bare import read a second, empty store.
+Deployed on the user's "merge and deploy", verified by curl.

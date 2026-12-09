@@ -440,7 +440,7 @@ src/
 │   │                     isLevelled (the store's no-op guard; grid-bound), levelForLean (fu 463: every recognised level cut's face level, LEVEL_EPS,
 │   │                     units-free; legsUnder's tenoned branch), levelledOnFloor (isLevelled without the grid: the top cut, levelForLean, the
 │   │                     foot's level face at y 0; the Lean section's stale note), levelCutOf (ANY end miter is a level cut), sameLevelLine (compares `across` too)/depthFromMin; the refusals, verbatim;
-│   │                     round tenons: levelPlan's `opts.topAt` (a given top height, Tenon the legs) and roundUp exported (THE rounding rule);
+│   │                     round tenons: levelPlan's `opts.topAt` (a given top height, Tenon the legs) and roundUp exported (THE rounding rule); without `topAt`, R's height reads the old top cut along the lean it was level for (fu 1001 (a));
 │   │                     apron tenons (inv 57, 67): `mortises` carried (levelEndMortises; LEVEL_CUTS_MORTISE for one the loader would drop), a
 │   │                     rect-tenoned part refused first (levelRemoveTenons, `opts.name` the caller's display name), isLevelled planned without the
 │   │                     rect-tenon key
@@ -1285,7 +1285,8 @@ src/
 │   │                     refineMessage and the estimate: angles merged, TS-only fields dropped); WorldProfile, profiles converted via profileWorld
 │   │                     (RejectedPart reason `'profile'`) unless carried (profilesCarried: PartCarry.hadCurves or a two-side run, AI-curves B1); restoreProfiles (the exact-entry
 │   │                     swap, only in a kept frame; also matches an echo on the ORIGINAL part, Ruling 10; original order when all restored);
-│   │                     keptFrame keeps unconditionally only for carried curves, carried profiles or carried bands (AI-curves B2);
+│   │                     keptFrame keeps unconditionally only for carried curves, carried profiles or carried bands (AI-curves B2; a thickness TIED
+│   │                     with another side stays smallest on that axis, fu 429, inv 56);
 │   │                     AI-curves (fu 363): WorldCurve (`arch`/`bow`/`corner` kinds of `angles`, ANGLE_COUNTS; a wrong count → isCurveFault, reason
 │   │                     `'curve'`, after a taper fault, before `'angle'`), GeneratedPart.curves (TS-only), toWireDesign writes them after the
 │   │                     chamfers; convertPart converts them through curveWorld (after holes, before bands; carried ones copied, the model's
@@ -1416,7 +1417,8 @@ src/
 │                         shelf between two sides);
 ├── store/
 │   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, the leg follow (fu 436 + 448: followLegs over the
-│   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), setKerf (refuses a kerf outside [0, 1):
+│   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), `ownPatch` (updateBoards' LATER
+│   │                     target of a Shape: own keys plus the mate's, fu 1002), setKerf (refuses a kerf outside [0, 1):
 │   │                     headRefusal (the head's legality and added-fault sentences, one each, before any mutation), the Head select's edits, the two screw presets
 │   │                     the loader DEFAULTS one there, so storing it would be silently replaced, fu 98),
 │   │                     hiddenIds, copyInRow, group/link/unique actions (invs 4, 24, 34, 42–46); mirrorLinkedPart (the
@@ -1463,7 +1465,7 @@ src/
 │                     setStretchGuide (view state, ONE writer; cleared by a stretch, by selectionPatch when the selection CHANGES —
 │                     an undo or redo included, Ruling 5 —, by setExplode above 0 and by replaceDocument); selectable guides (fu 591,
 │                     invs 42, 43, 47): selectedGuideIds / hiddenGuideIds (view state), guideSelectionPatch (with selectionPatch the
-│                     ONE selection writer: parts OR guides), selectGuide / selectGuides, removeGuides (ONE undo entry, refused
+│                     ONE selection writer: parts OR guides; openAssembly clears guides too, fu 596), selectGuide / selectGuides, removeGuides (ONE undo entry, refused
 │                     exploded, dropHeldOwnedBy per id), hideSelectedGuides / hideOtherGuides / setGuideHidden through applyHidden
 │                     (both hidden sets); store.guideSelection.test.ts, store.guideHiding.test.ts
 │   │                     (source's Shape users keep theirs, others take the source's); store.mirrorLinks.test.ts
@@ -1498,7 +1500,7 @@ src/
 │                     `alreadyBiscuitedLine`, recogniser called only when some part hasBiscuitSlots; loose first); run.ts and App.tsx keep
 │                     `[...loose, ...biscuited]` out of the call and the price (joineryEstimateUsd's `joinedAlready`); unjoin.ts' `sameJoined`
 │                     adds `sameStoredFeatures` (mortises, rectTenons, miterSlots, miterKeys, biscuitSlots within GATE_TOLERANCE, ids
-│                     ignored); fingerClaim.ts `changedKept` (below); tests slotJoineryFixtures, featureZones.slots, featureZones.cornerJointed,
+│                     ignored) and compares angle cuts within GATE_TOLERANCE too (module-private `sameAngleCuts`, fu 413); fingerClaim.ts `changedKept` (below); tests slotJoineryFixtures, featureZones.slots, featureZones.cornerJointed,
 │                     recipes.slots, alreadyBiscuited, slotsUnrefused, unjoin.features, changedKept, the slot families in unjoin.property;
 │                     featureZonesPerf: fu 978 (m), featureAllowed runs no trial when corner joints are the only features, the trials
 │                     never reading them, equality and a MINIMUM-of-9 guard);

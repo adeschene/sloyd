@@ -509,7 +509,10 @@ govern; where one differs from the text above, this block wins. Records: invaria
   first levelling extends the top and moves the pivot up the axis, as §5 says; a re-level keeps the seat-joint height, so after a lean
   edit the top change can be negative, `levelPlan` is idempotent and a second press pushes no undo entry. The floor refusal reads R
   (`R.y ≤ 1e-9`), which is the pivot on a first levelling. (The brief's algorithm grew the leg on every press and `isLevelled` could never
-  be true.) Cost: after a lean edit the top re-levels at the old joint height (intended).
+  be true.) Cost: after a lean edit the top re-levels at the old joint height (intended). *(Amended, fu 1001 (a), 2026-12-09:* R's
+  height is the old top cut's centre depth read along the lean that cut was level FOR (its own plane's slope), never the current axis:
+  read along the new axis, each lean edit and press sank the top about 0.002" (measured: −0.047" over 20 cycles). Only when no `topAt`
+  is passed; five tests re-pinned to the kept height. Residue: fu 1003 (a).*)*
 - **Ruling 8 — which end cuts Level replaces or refuses (§5's "if an existing angle cut is on an end: refused", narrowed).** On a leaning
   part ANY end miter (`kind 'miter'`, `face 'length'`), along width OR thickness, is a recognised level cut and is replaced in place (ids
   kept): a lean edit can flip the seam-free face (Ruling 1), and cuts levelled along the old face must never be stranded. Any other kind on
