@@ -4,7 +4,7 @@ import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
 import {
   CUSTOM_STOCK_ID, CUSTOM_STOCK_NAME, LABEL_STOCKS, cellBox, customFault, customFontPt, customStock, defaultStock, labelsOf, pagesOf,
-  stockCells, toCustom, type CustomGeometry, type LabelStock, type PartLabel,
+  geometryOf, stockCells, toCustom, type CustomGeometry, type LabelStock, type PartLabel,
 } from '../document/labels';
 import { CountField } from './CountField';
 import { DimensionField } from './DimensionField';
@@ -50,7 +50,8 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Apply a typed stock: refused (its sentence returned) when it does not fit; else shown, stored, and the start kept on the sheet.
-  const applyCustom = (g: CustomGeometry): string | void => {
+  const applyCustom = (typed: CustomGeometry): string | void => {
+    const g = geometryOf(typed);
     const fault = customFault(g, doc.units);
     if (fault) return fault;
     setCustom(g);
@@ -148,7 +149,7 @@ function CustomFields({ g, units, pageRefused, onPage, onField }: {
     <DimensionField label={label} value={g[key]} units={units} {...(margin ? { min: 0 } : {})} onCommit={(v) => onField({ [key]: v })} />
   );
   return (
-    <fieldset className="labels-custom">
+    <fieldset className="labels-custom-fields">
       <label className="labels-stock">
         Page
         <select className="input" aria-label="Page" value={g.page} onChange={(e) => onPage(e.target.value as 'letter' | 'a4')}>

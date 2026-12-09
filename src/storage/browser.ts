@@ -806,7 +806,9 @@ export class BrowserStorageAdapter implements StorageAdapter {
   }
 
   async setCustomLabelStock(g: CustomGeometry): Promise<boolean> {
-    return this.writeLabels({ custom: { ...g } });
+    // Exactly the geometry's keys, whatever object is passed (fu 528's browser check: a whole LabelStock once leaked id and name).
+    const { page, cols, rows, width, height, top, left, colPitch, rowPitch } = g;
+    return this.writeLabels({ custom: { page, cols, rows, width, height, top, left, colPitch, rowPitch } });
   }
 
   async clearLlmSettings(): Promise<void> {

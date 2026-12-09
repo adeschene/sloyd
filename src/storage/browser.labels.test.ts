@@ -88,6 +88,11 @@ describe('the typed label stock (fu 528)', () => {
     store.setItem(LABELS_KEY, JSON.stringify({ layout: 1, stock: 'custom', custom: c }));
     expect(await new BrowserStorageAdapter(store).getCustomLabelStock()).toBeNull();
   });
+  it('stores exactly the geometry, even when handed a whole stock (id, name and unit never leak)', async () => {
+    const store = new MemoryStorage();
+    await new BrowserStorageAdapter(store).setCustomLabelStock({ ...g, id: 'custom', name: 'x', unit: 'in' } as typeof g);
+    expect(JSON.parse(store.getItem(LABELS_KEY)!).custom).toEqual(g);
+  });
   it('a margin of 0 is kept', async () => {
     const store = new MemoryStorage();
     store.setItem(LABELS_KEY, JSON.stringify({ layout: 1, custom: { ...g, left: 0 } }));

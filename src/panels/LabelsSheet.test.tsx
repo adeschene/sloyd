@@ -163,7 +163,11 @@ describe('LabelsSheet remembers the chosen stock (fu 529)', () => {
       typeIn('Columns', '4');
       expect(screen.getByText('The labels run 2-9/16" past the right edge of the page.')).toBeInTheDocument();
       expect(cells(container)).toHaveLength(20);
-      expect(JSON.parse(localStorage.getItem(LABELS_KEY)!).custom.cols).toBe(2);
+      expect(JSON.parse(localStorage.getItem(LABELS_KEY)!).custom).toEqual({ page: 'letter', cols: 2, rows: 10, width: 2.625, height: 1,
+        top: 0.5, left: 0.1875, colPitch: 2.75, rowPitch: 1 });
+      // The fields' own class is not the sheet's stock class (the sheet wears `labels-custom`): never the same element rule.
+      expect(container.querySelector('.labels-sheet')!.classList.contains('labels-custom-fields')).toBe(false);
+      expect(container.querySelector('fieldset')!.classList.contains('labels-custom')).toBe(false);
     });
 
     it('a remembered typed stock opens as Custom; one that no longer fits keeps the default', async () => {

@@ -59,7 +59,10 @@ export const stockCells = (s: LabelStock): number => s.cols * s.rows;
 export type CustomGeometry = Omit<LabelStock, 'id' | 'name' | 'unit'>;
 export const CUSTOM_STOCK_ID = 'custom';
 export const CUSTOM_STOCK_NAME = "Custom — your sheet's sizes";
-export const customStock = (g: CustomGeometry): LabelStock => ({ ...g, id: CUSTOM_STOCK_ID, name: CUSTOM_STOCK_NAME, unit: 'in' });
+/** The geometry alone, whatever it is read from (a `LabelStock` carries id, name and unit too): what is judged and stored. */
+export const geometryOf = (g: CustomGeometry): CustomGeometry => ({ page: g.page, cols: g.cols, rows: g.rows, width: g.width, height: g.height,
+  top: g.top, left: g.left, colPitch: g.colPitch, rowPitch: g.rowPitch });
+export const customStock = (g: CustomGeometry): LabelStock => ({ ...geometryOf(g), id: CUSTOM_STOCK_ID, name: CUSTOM_STOCK_NAME, unit: 'in' });
 const PAGE_INCHES = { letter: [8.5, 11], a4: [210 / 25.4, 297 / 25.4] } as const;
 
 /** A stock's geometry in inches: the starting point of a custom stock (the stock showing when Custom is chosen). */
