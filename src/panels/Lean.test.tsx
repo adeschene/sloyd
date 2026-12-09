@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { useStore, LEAN_NOT_UPRIGHT, LEAN_PAST_BOUND, LEAN_TURNS_HOLES, LEAN_SET_TURNS_HOLES } from '../store/store';
@@ -268,6 +268,22 @@ describe('the Set select (square-set legs spec §3.2)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(LEAN_SET_TURNS_HOLES);
     expect(set().value).toBe('turned');
     expect(part('a').lean).toEqual(LEAN);
+  });
+
+  it('fu 463: a units switch is not a different lean — no stale note on a leg levelled in the other units, either way', async () => {
+    for (const [from, to] of [['imperial-fractional', 'metric-mm'], ['metric-mm', 'imperial-fractional']] as const) {
+      // 28.2" at y 2: levelled on the 1/16" grid, its length overshoots the 1 mm grid's (the old test read it stale).
+      open([leg({ length: 28.2 })]);
+      act(() => useStore.getState().setUnitsDisplay(from));
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Level the ends' }));
+      expect(screen.queryByText(STALE)).toBeNull();
+      act(() => useStore.getState().setUnitsDisplay(to));
+      expect(screen.queryByText(STALE), `${from} → ${to}`).toBeNull();
+      // Still exact: a lean edit after the switch shows it.
+      act(() => { useStore.getState().setLean(['a'], { rake: -5 }); });
+      expect(screen.getByText(STALE)).toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it('the stale note appears after a Set change on a levelled leg', async () => {

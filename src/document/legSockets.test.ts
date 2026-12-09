@@ -83,15 +83,15 @@ const relevel = (b: Board): Board => {
 describe('legsUnder', () => {
   it('finds the four legs under the seat, in world order', () => {
     const doc = stoolDocument();
-    expect(legsUnder(world(doc), seatOf(doc), IN).map((b) => b.name)).toEqual(['Front right', 'Front left', 'Back left', 'Back right']);
+    expect(legsUnder(world(doc), seatOf(doc)).map((b) => b.name)).toEqual(['Front right', 'Front left', 'Back left', 'Back right']);
   });
   it('finds none under a part beside them, nor under a seat lifted off the tops, nor under a leg', () => {
     const doc = migrateDocument({ ...createDocument('S'), boards: [...stoolLegs(),
       createBoard({ name: 'Shelf', length: 10, width: 10, thickness: 1.5, posture: 'flat', position: [20, 16, -5] }),
       stoolSeat(16.5)] });
-    expect(legsUnder(world(doc), named(doc, 'Shelf')[0]!, IN)).toEqual([]);
-    expect(legsUnder(world(doc), seatOf(doc), IN)).toEqual([]);
-    expect(legsUnder(world(doc), named(doc, 'Front right')[0]!, IN)).toEqual([]);
+    expect(legsUnder(world(doc), named(doc, 'Shelf')[0]!)).toEqual([]);
+    expect(legsUnder(world(doc), seatOf(doc))).toEqual([]);
+    expect(legsUnder(world(doc), named(doc, 'Front right')[0]!)).toEqual([]);
   });
 });
 
@@ -141,7 +141,7 @@ describe('socketRow / socketPlan', () => {
       instances: [{ id: 'i', name: 'Top', definition: 'd', position: [0, 0, 0], rotation: 90, mirrored: true }] });
     const s0 = seatOf(doc);
     expect(s0.rotation).not.toBe(0);
-    expect(legsUnder(world(doc), s0, IN)).toHaveLength(4);
+    expect(legsUnder(world(doc), s0)).toHaveLength(4);
     const after = bore(doc, s0.id);
     const seat = seatOf(after);
     expectSockets(seat, legsOf(after));
@@ -273,7 +273,7 @@ describe('socketRow / socketPlan', () => {
     // The seat's right edge at x = 5.2: the right legs' 1" sockets run past the length max end.
     const doc = migrateDocument({ ...createDocument('Edge'), boards: [...stoolLegs(),
       createBoard({ name: 'Seat', length: 12.2, width: 14, thickness: 1.5, posture: 'flat', position: [-7, 16, -7] })] });
-    expect(legsUnder(world(doc), seatOf(doc), IN)).toHaveLength(4);
+    expect(legsUnder(world(doc), seatOf(doc))).toHaveLength(4);
     const p = socketPlan(doc, seatOf(doc).id, 1);
     expect(p).toMatchObject({ note: "Front right's socket would run past the length max end — move the leg, or choose a smaller diameter. Back right's socket would run past the length max end — move the leg, or choose a smaller diameter." });
     const after = bore(doc, seatOf(doc).id);
@@ -285,7 +285,7 @@ describe('socketRow / socketPlan', () => {
   it('when every socket would fault, the action refuses naming every leg, in world order', () => {
     const doc = migrateDocument({ ...createDocument('Edge'), boards: [...stoolLegs(),
       createBoard({ name: 'Seat', length: 10.4, width: 14, thickness: 1.5, posture: 'flat', position: [-5.2, 16, -7] })] });
-    expect(legsUnder(world(doc), seatOf(doc), IN)).toHaveLength(4);
+    expect(legsUnder(world(doc), seatOf(doc))).toHaveLength(4);
     expect(socketPlan(doc, seatOf(doc).id, 1)).toBe("Front right's socket would run past the length max end — move the leg, or choose a smaller diameter. Front left's socket would run past the length min end — move the leg, or choose a smaller diameter. Back left's socket would run past the length min end — move the leg, or choose a smaller diameter. Back right's socket would run past the length max end — move the leg, or choose a smaller diameter.");
   });
 
@@ -311,7 +311,7 @@ describe('socketRow / socketPlan', () => {
     const fr = named(doc2, 'Front right')[0]!;
     const gap = levelFaces(fr).find((f) => f.up)!.y - 16;
     expect(gap).toBeGreaterThan(1e-4);
-    expect(legsUnder(world(doc2), seatOf(doc2), IN).map((b) => b.name)).toContain('Front right');
+    expect(legsUnder(world(doc2), seatOf(doc2)).map((b) => b.name)).toContain('Front right');
     const seat2 = seatOf(doc2);
     expect(isSocketOf(seat2, old, fr)).toBe(false);
     expect(staleSocketOf(seat2, fr)).toBe(seat2.holes.find((r) => r.id === old.id));
@@ -340,7 +340,7 @@ describe('socketRow / socketPlan', () => {
       const doc2 = mapWorld(doc1, (w) => w.map((b) => (b.id === fr0.id ? { ...b, position: [b.position[0], b.position[1] + dy, b.position[2]] as [number, number, number] } : b)));
       const fr = named(doc2, 'Front right')[0]!;
       const seat2 = seatOf(doc2);
-      expect(legsUnder(world(doc2), seat2, IN), `dy ${dy}`).toContainEqual(fr);
+      expect(legsUnder(world(doc2), seat2), `dy ${dy}`).toContainEqual(fr);
       expect(staleSocketOf(seat2, fr), `dy ${dy}`).toBe(seat2.holes.find((r) => r.id === old.id));
       const seat3 = seatOf(bore(doc2, seat2.id));
       expect(seat3.holes).toHaveLength(4);
@@ -355,7 +355,7 @@ describe('socketRow / socketPlan', () => {
     const seat = seatOf(doc);
     const fr = named(doc, 'Front right')[0]!;
     const low = { ...fr, position: [fr.position[0], fr.position[1] - 3, fr.position[2]] as [number, number, number] };
-    expect(legsUnder([...world(doc), low], seat, IN)).not.toContainEqual(low);
+    expect(legsUnder([...world(doc), low], seat)).not.toContainEqual(low);
     expect(staleSocketOf(seat, low)).toBeNull();
   });
 
@@ -430,7 +430,7 @@ describe('a 45° leg (final review F1)', () => {
   for (const [x, z] of [[T45, 0], [0, T45], [Math.SQRT1_2, Math.SQRT1_2]] as const) {
     it(`lean (${x}, ${z}): the socket is bored, written, and KEPT through JSON and migrateDocument`, () => {
       const doc = docOver(legAt(x, z));
-      expect(legsUnder(world(doc), seatOf(doc), IN)).toHaveLength(1);
+      expect(legsUnder(world(doc), seatOf(doc))).toHaveLength(1);
       const after = bore(doc, seatOf(doc).id);
       const row = seatOf(after).holes[0]!;
       expect(seatOf(after).holes).toHaveLength(1);
@@ -444,7 +444,7 @@ describe('a 45° leg (final review F1)', () => {
     // A lean past the bound never loads (withinBound), so the leg is built directly: 50° along X.
     const leg = legAt(slopeOf(50), 0);
     const doc = docOver(leg);
-    expect(legsUnder(world(doc), seatOf(doc), IN)).toHaveLength(1);
+    expect(legsUnder(world(doc), seatOf(doc))).toHaveLength(1);
     expect(socketPlan(doc, seatOf(doc).id, 1)).toBe("Leg's socket would tilt past 45° — reduce the leg's lean.");
     expect(socketTooSteep('Front right')).toBe("Front right's socket would tilt past 45° — reduce the leg's lean.");
   });
@@ -457,7 +457,7 @@ describe('a 45° leg (final review F1)', () => {
     const moved = { ...ok, position: [ok.position[0], ok.position[1], ok.position[2] + 10] as [number, number, number] };
     const doc: SloydDocument = { ...createDocument('Two'), boards: [steep, moved,
       createBoard({ name: 'Seat', length: 40, width: 40, thickness: 1.5, posture: 'flat', position: [p[0] - 20, top, p[2] - 20] })] };
-    expect(legsUnder(world(doc), seatOf(doc), IN)).toHaveLength(2);
+    expect(legsUnder(world(doc), seatOf(doc))).toHaveLength(2);
     const plan = socketPlan(doc, seatOf(doc).id, 1);
     expect(plan).toMatchObject({ note: "Steep's socket would tilt past 45° — reduce the leg's lean." });
     expect(typeof plan !== 'string' && plan.holes).toHaveLength(1);
@@ -544,7 +544,7 @@ function expectFitted(doc: SloydDocument, seat: Board, legs: readonly Board[], d
     expect(isLevelled(leg, units), leg.id).toBe(true);
     expect(seat.holes.some((r) => isSocketOf(seat, r, leg)), `${leg.id} socket`).toBe(true);
   }
-  expect(legsUnder(world(doc), seat, units).map((b) => b.id).sort()).toEqual(legs.map((b) => b.id).sort());
+  expect(legsUnder(world(doc), seat).map((b) => b.id).sort()).toEqual(legs.map((b) => b.id).sort());
 }
 const MM: Units = { display: 'metric-mm', precision: 16 };
 /** `doc` with the part named `name` moved `dy` in world Y (a plain part). */
@@ -635,7 +635,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     // Level the ends kept the tenon (spec §6.3), and the leg is found again by the tenoned rule, its old socket stale.
     expect(tenonAt(fr2, 'max')).toEqual(tenon);
     expect(Math.abs(tipOf(fr2)[1] - 17.5)).toBeGreaterThan(1e-6);
-    expect(legsUnder(world(doc2), seatOf(doc2), IN).map((b) => b.name)).toContain('Front right');
+    expect(legsUnder(world(doc2), seatOf(doc2)).map((b) => b.name)).toContain('Front right');
     expect(staleSocketOf(seatOf(doc2), fr2)).toBe(socket);
     expect(staleTenonOf(seatOf(doc2), fr2)).toBe(tenonAt(fr2, 'max'));
     const doc3 = fit(doc2, seatOf(doc2).id);
@@ -657,7 +657,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     const low = { ...seatOf(doc1), position: [-7, 15.5, -7] as [number, number, number] };
     // Its tip stands 1/2" above the lowered top, past TOUCH, but its tenon's centre segment still meets the stock: found
     // (T9a; the action itself is the next test).
-    expect(legsUnder([...world(doc1).filter((b) => b.name !== 'Seat'), low], low, IN)).toHaveLength(4);
+    expect(legsUnder([...world(doc1).filter((b) => b.name !== 'Seat'), low], low)).toHaveLength(4);
     const p = legTenonPlan(low, fr, 1, IN);
     if (typeof p === 'string') throw new Error(p);
     const exact = (17 - Math.min(...cornerYs(fr, fr.length))) / upY(fr);
@@ -685,7 +685,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
       // … and the stale socket the re-fit replaces is the leg's old one, by id (not a second socket beside it).
       expect(staleSocketOf(seat2, leg)?.id, leg.name).toBe(socketOf.get(leg.id));
     }
-    expect(legsUnder(world(doc2), seat2, IN)).toHaveLength(4);
+    expect(legsUnder(world(doc2), seat2)).toHaveLength(4);
     const doc3 = fit(doc2, seat2.id);
     const seat3 = seatOf(doc3);
     expect(seat3.holes.map((r) => r.id)).toEqual(seat2.holes.map((r) => r.id));
@@ -709,7 +709,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     const doc2 = moveSeat(doc1, 2);
     const seat2 = seatOf(doc2);
     for (const leg of legsOf(doc2)) expect(seat2.position[1] - tipOf(leg)[1], leg.name).toBeGreaterThan(TOUCH);
-    expect(legsUnder(world(doc2), seat2, IN)).toEqual([]);
+    expect(legsUnder(world(doc2), seat2)).toEqual([]);
     const p = socketPlan(doc2, seat2.id, 1, true);
     expect(typeof p === 'object' && (p.legs ?? [])).toEqual([]);
     expect(typeof p === 'object' && p.holes).toBe(seat2.holes);
@@ -725,7 +725,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
       const t = tenonAt(leg, 'max')!;
       expect(onAxisAt(leg, shoulderAt(leg, t))[1] - top, leg.name).toBeGreaterThan(TOUCH);
     }
-    expect(legsUnder(world(doc2), seat2, IN)).toEqual([]);
+    expect(legsUnder(world(doc2), seat2)).toEqual([]);
   });
 
   it('Level the ends refusing for ONE leg refuses the whole action, verbatim; checkbox off, the sockets are bored', () => {
@@ -736,7 +736,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     const fr = named(doc, 'Front right')[0]!;
     expect(fr.angleCuts.map((c) => c.id)).toContain('ch');
     expect(levelPlan(fr, IN)).toBe(LEVEL_TOP_CUT);
-    expect(legsUnder(world(doc), seatOf(doc), IN)).toHaveLength(4);
+    expect(legsUnder(world(doc), seatOf(doc))).toHaveLength(4);
     expect(socketPlan(doc, seatOf(doc).id, 1, true)).toBe(LEVEL_TOP_CUT);
     const off = socketPlan(doc, seatOf(doc).id, 1, false);
     expect(typeof off === 'object' && off.holes).toHaveLength(4);
@@ -757,7 +757,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
       station: 0.25, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
     const doc2 = moveSeat({ ...doc1, shapes: doc1.shapes.map((sh) => ({ ...sh, holes: [hole] })) }, -0.5, 'Seat 2');
     const mate = world(doc2).find((b) => b.id === legs2[0]!.id)!;
-    expect(legsUnder(world(doc2), named(doc2, 'Seat 2')[0]!, IN).map((b) => b.id)).toContain(mate.id);
+    expect(legsUnder(world(doc2), named(doc2, 'Seat 2')[0]!).map((b) => b.id)).toContain(mate.id);
     expect(levelPlan(mate, IN, { topAt: 17 })).toBe(LEVEL_CUTS_HOLE);
     expect(socketPlan(doc2, seatOf(doc2).id, 1, true)).toBe(LEVEL_CUTS_HOLE);
   });
@@ -781,6 +781,35 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     expect(kindsOf(doc)).toEqual([]);
     const again = socketPlan(doc, seat.id, 1, true);
     expect(typeof again === 'object' && (again.legs ?? [])).toEqual([]);
+  });
+
+  it('fu 463: a units switch moves no leg out from under its seat; the tenoned legs are still found, either way', () => {
+    for (const [from, to] of [[IN, MM], [MM, IN]] as const) {
+      const doc0 = { ...stoolDocument(), units: from };
+      const doc = { ...fit(doc0, seatOf(doc0).id), units: to };
+      const seat = seatOf(doc);
+      // The fixture: imperial's levelled length overshoots metric's grid, so the old units-bound test lost every leg.
+      if (to === MM) for (const leg of legsOf(doc)) expect(isLevelled(leg, to), leg.name).toBe(false);
+      expect(legsUnder(world(doc), seat).map((b) => b.id).sort(), `${from.display} → ${to.display}`)
+        .toEqual(legsOf(doc).map((b) => b.id).sort());
+      // Found, so the stale notes and Again read the legs: each has its socket and its tenon, nothing stale.
+      for (const leg of legsOf(doc)) {
+        expect(seat.holes.some((r) => isSocketOf(seat, r, leg)), leg.name).toBe(true);
+        expect(staleTenonOf(seat, leg), leg.name).toBeNull();
+      }
+    }
+  });
+
+  it('fu 463: a tenoned leg whose rake is edited, NOT re-levelled, is not found (its tip is no longer level)', () => {
+    const doc0 = migrateDocument({ ...createDocument('Raked'), boards: [...stoolLegs(), stoolSeat()] });
+    const doc1 = fit(doc0, seatOf(doc0).id);
+    const fr1 = named(doc1, 'Front right')[0]!;
+    const doc2 = mapWorld(doc1, (w) => w.map((b) => (b.id === fr1.id ? { ...b, lean: { ...b.lean!, z: slopeOf(10) } } : b)));
+    const fr2 = named(doc2, 'Front right')[0]!;
+    // Its tenon still meets the seat's stock: only the level test keeps it out.
+    expect(tenonAt(fr2, 'max')).toBeDefined();
+    expect(legsUnder(world(doc2), seatOf(doc2)).map((b) => b.name)).not.toContain('Front right');
+    expect(legsUnder(world(doc2), seatOf(doc2))).toHaveLength(3);
   });
 
   it('a leg\'s bottom tenon is untouched; its existing top tenon is replaced, keeping its id', () => {
@@ -822,8 +851,8 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
         stoolSeat(), { ...stoolSeat(), name: 'Seat 2', thickness: 2.5, position: [23, 16, -7] }] as Board[] });
     const names = displayNames(doc);
     const s1 = seatOf(doc);
-    expect(legsUnder(world(doc), s1, IN)).toHaveLength(4);
-    expect(legsUnder(world(doc), named(doc, 'Seat 2')[0]!, IN)).toHaveLength(4);
+    expect(legsUnder(world(doc), s1)).toHaveLength(4);
+    expect(legsUnder(world(doc), named(doc, 'Seat 2')[0]!)).toHaveLength(4);
     expect(socketPlan(doc, s1.id, 1, true)).toBe(socketsDisagree([names.get(fr1.id)!, names.get(fr2.id)!]));
     // Checkbox off, the sockets alone are bored as today (the legs are not written).
     expect(typeof socketPlan(doc, s1.id, 1, false)).toBe('object');
@@ -883,7 +912,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
       expect(r.lean, b.name).toEqual(plain.lean);
       expect(r.position, b.name).toEqual(plain.position);
     }
-    expect(legsUnder(world(doc0), seatOf(doc0), IN)).toHaveLength(4);
+    expect(legsUnder(world(doc0), seatOf(doc0))).toHaveLength(4);
     const doc = fit(doc0, seatOf(doc0).id);
     expect(doc.shapes).toHaveLength(1);
     expect(doc.shapes[0]!.tenons).toHaveLength(1);
@@ -915,8 +944,8 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     const s1 = seatOf(doc);
     const s2 = named(doc, 'Seat 2')[0]!;
     expect(doc.shapes).toHaveLength(1);
-    expect(legsUnder(world(doc), s1, IN).map((b) => b.id).sort()).toEqual([bl.id, one.id].sort());
-    expect(legsUnder(world(doc), s2, IN).map((b) => b.id)).toEqual([two.id]);
+    expect(legsUnder(world(doc), s1).map((b) => b.id).sort()).toEqual([bl.id, one.id].sort());
+    expect(legsUnder(world(doc), s2).map((b) => b.id)).toEqual([two.id]);
     const p1 = legTenonPlan(s1, one, 1, IN);
     const p2 = legTenonPlan(s2, two, 1, IN);
     if (typeof p1 === 'string' || typeof p2 === 'string') throw new Error('fit');

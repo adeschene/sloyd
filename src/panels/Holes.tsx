@@ -333,7 +333,7 @@ export function Holes({ board }: { board: Board }) {
   // The field refuses 0 and below itself (DimensionField's default "> 0" rule); while it shows a refusal the button does
   // not act on the stored value behind it (copy in a row's precedent, fu 218).
   const [diameterRefused, setDiameterRefused] = useState(false);
-  const legs = useMemo(() => (isLeaning ? [] : legsUnder(worldParts(doc), board, units)), [doc, board, isLeaning, units]);
+  const legs = useMemo(() => (isLeaning ? [] : legsUnder(worldParts(doc), board)), [doc, board, isLeaning]);
   const stale = useMemo(() => {
     if (legs.length === 0) return [];
     const names = displayNames(doc);
