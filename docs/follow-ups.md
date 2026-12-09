@@ -9587,6 +9587,7 @@ flip. No production caller passes any of them to `updateBoard` or `updateBoards`
 from Banding is a scalar and is unaffected), so it is latent. Candidate: send a mate only the posture-moving part of the patch (what the
 mate exists for), or exclude every feature key; a decision on which, since it widens inv 45's rule. **Status:** open (latent; ask first).
 **Status:** BUILT 2026-12-09 on `followups-2026-12-09n`, not merged (the user's pick). Claude's call between the two candidates: the POSITIVE list, `MATE_KEYS` = `posture` and the three sizes (what a mate exists for; byte-identical positions for every existing caller), not a longer exclusion list a new field could slip past. `store.mateFeatures.test.ts`: holes, cuts, angle cuts and curves from either side of a mirrored link, 8 tests, all failing before; mutations caught (no posture: 3 store tests fail; no sizes: 1). inv 45 amended.
+**Status:** browser check 2/2 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09n.md`). Not merged.
 
 ## From the aprons round (fu 480) — 2026-11-02
 
