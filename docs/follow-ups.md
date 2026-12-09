@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-09n (fu 672; no schema change):** BUILT on `followups-2026-12-09n`, not merged. Browser check 2/2 PASS (`docs/browser-verification-followups-2026-12-09n.md`). OWED: the user's ruling on inv 45's change (a shape-mate's patch is now a POSITIVE list, `posture` and the three sizes; Claude's call between fu 672's two candidates).
 - **Follow-ups 2026-12-09m (fu 436 + 448, the leg follow; no schema change):** MERGED `6e4fe938` (with 09l), DEPLOYED 2026-12-09 (`index-DvLHC_2t.js`, CSS unchanged; rollback to `9489361b` free) on the user's "merge and deploy". Browser check 3/3 PASS (`docs/browser-verification-followups-2026-12-09m.md`). OWED: the user's review of Claude's calls (only lean and section edits follow; a follow never refuses; the seat crossing kept by a sideways shift, `meet`; a FITTED top tenon re-fitted, a hand-typed one left alone) and fu 1001's residue.
 - **Follow-ups 2026-12-09l (fu 550; no schema change):** MERGED `6e4fe938` (with 09m), DEPLOYED 2026-12-09 on the user's "merge and deploy". Browser check 4/4 PASS (`docs/browser-verification-followups-2026-12-09l.md`). The new wording APPROVED by the user 2026-12-09. Nothing owed.
 - **Follow-ups 2026-12-09k-479 (fu 479; SCHEMA 51):** MERGED `9489361b` (with 09k), DEPLOYED 2026-12-09 (`index-DT2qDGLi.js`, CSS `index-DtMjK94d.css`) on the user's "merge and deploy"; rollback past it refuses projects saved at 51. Browser check 5/5 PASS (`docs/browser-verification-followups-2026-12-09k-479.md`). The new wording APPROVED by the user 2026-12-09, and fu 1000 (e) ruled: keep plain Fit's new closure. Nothing owed. Rolling back past it refuses projects saved at 51.
@@ -9587,7 +9588,7 @@ flip. No production caller passes any of them to `updateBoard` or `updateBoards`
 from Banding is a scalar and is unaffected), so it is latent. Candidate: send a mate only the posture-moving part of the patch (what the
 mate exists for), or exclude every feature key; a decision on which, since it widens inv 45's rule. **Status:** open (latent; ask first).
 **Status:** BUILT 2026-12-09 on `followups-2026-12-09n`, not merged (the user's pick). Claude's call between the two candidates: the POSITIVE list, `MATE_KEYS` = `posture` and the three sizes (what a mate exists for; byte-identical positions for every existing caller), not a longer exclusion list a new field could slip past. `store.mateFeatures.test.ts`: holes, cuts, angle cuts and curves from either side of a mirrored link, 8 tests, all failing before; mutations caught (no posture: 3 store tests fail; no sizes: 1). inv 45 amended.
-**Status:** browser check 2/2 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09n.md`). Not merged.
+**Status:** browser check 2/2 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09n.md`). `profiles` and `bands` rows added (12 tests); adding `bands`, `profiles` or `holes` to `MATE_KEYS` fails 2–3 of them. Residue fu 1002 (record-only). Not merged.
 
 ## From the aprons round (fu 480) — 2026-11-02
 
@@ -13323,3 +13324,10 @@ follow re-levelled anyway, one empty entry; found by the pre-done review); fixed
 alone (mutated: the SAME document returns at once; only a leg whose lean or section changed follows), both removed fails. (g) record-only: a follow that is skipped says nothing beyond the panels'
 existing stale notes (no new copy).
 **Status:** record-only, (a)–(g).
+
+**1002. A feature list sent to BOTH users of a mirrored link at once still disagrees (found closing fu 672, 2026-12-09).** fu 672 fixed
+the MATE path; the TARGET path is outside it. `updateBoards(['a', 'b'], { holes })` with `a` and `b` one Shape's users on either side
+of a mirror makes each a target with the full world patch, each lowers it through its own flip, and the write-back throws
+`applyWorldEdits: disagreeing edits to shape s1` (measured, both orders, a chiral rail). Latent: every feature list has its own store
+action, which writes a Shape once through one user; Properties never sends a feature list through `updateBoards`. A fix would keep
+one target per Shape for shared feature keys (the leg follow's `onePerTarget` shape). **Status:** open (record-only; latent).

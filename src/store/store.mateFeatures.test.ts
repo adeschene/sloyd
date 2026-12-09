@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createDocument, worldParts } from '../document/document';
-import type { Board, HoleRow, ShapedBoard, SloydDocument } from '../document/document';
+import type { Board, HoleRow, ProfileCut, ShapedBoard, SloydDocument } from '../document/document';
+import { BUILT_IN_BAND_ID } from '../document/bandModel';
 import { sharedOf } from '../document/links';
 import { chiralAngled } from '../document/turnFixtures';
 import { cornerCurve } from '../document/curves';
@@ -15,7 +16,12 @@ import { cornerCurve } from '../document/curves';
 const s = () => useStore.getState();
 const HOLE: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min',
   station: 3, count: 2, pitch: 4, acrossFrom: 'min', inset: 1.5 };
-const part = (): Board => ({ ...chiralAngled('flat'), holes: [HOLE], curves: [{ id: 'k1', ...cornerCurve({ through: 'thickness', uFrom: 'max', vFrom: 'max', radius: 1 }) }] });
+// A stopped roundover on the width-min side, 2" to 8" from the length min end, and a band on the length max end: both have a
+// hand along the length (the mirror's axis for a flat rail).
+const PROFILE: ProfileCut = { id: 'p1', face: 'max', kind: 'roundover', size: 0.25, fillet: 0, facing: 'face',
+  run: { start: { side: { across: 'width', from: 'min' }, from: 'min', at: 2 }, end: { side: { across: 'width', from: 'min' }, from: 'min', at: 8 } } };
+const part = (): Board => ({ ...chiralAngled('flat'), holes: [HOLE], curves: [{ id: 'k1', ...cornerCurve({ through: 'thickness', uFrom: 'max', vFrom: 'max', radius: 1 }) }],
+  profiles: [PROFILE], bands: [{ side: { across: 'length', from: 'max' }, type: BUILT_IN_BAND_ID }] });
 const mirroredDoc = (): SloydDocument => ({
   ...createDocument('Mirrored'),
   shapes: [{ id: 's1', ...sharedOf(part()) }],
@@ -33,6 +39,8 @@ describe('fu 672: a feature list through updateBoard on a mirrored link', () => 
     ['angleCuts', (b) => ({ angleCuts: b.angleCuts.filter((c) => c.id !== 'a2') })],
     // The corner's radius 1 → 1-1/4 (a new corner, so the outline changes with it).
     ['curves', (b) => ({ curves: b.curves.map((c) => ({ ...c, ...cornerCurve({ through: c.through, uFrom: c.uFrom, vFrom: c.vFrom, radius: 1.25 }) })) })],
+    ['profiles', (b) => ({ profiles: b.profiles.map((p) => ({ ...p, size: 0.375 })) })],
+    ['bands', (b) => ({ bands: [...b.bands, { side: { across: 'width', from: 'max' }, type: BUILT_IN_BAND_ID }] })],
   ];
   for (const [key, make] of edits) {
     for (const who of ['a', 'b']) {
@@ -45,7 +53,11 @@ describe('fu 672: a feature list through updateBoard on a mirrored link', () => 
         const n = s().past.length;
         expect(() => s().updateBoard(who, patch)).not.toThrow();
         expect(s().past.length).toBe(n + 1);
-        expect((occ(who) as unknown as Record<string, unknown>)[key]).toEqual((patch as Record<string, unknown>)[key]);
+        const read = (occ(who) as unknown as Record<string, unknown[]>)[key]!;
+        const sent = (patch as Record<string, unknown[]>)[key]!;
+        // Bands are stored in a canonical side order, so they are compared as a set.
+        if (key === 'bands') expect(read).toEqual(expect.arrayContaining(sent)), expect(read).toHaveLength(sent.length);
+        else expect(read).toEqual(sent);
         // One Shape, so the mate reads the edit through its own flip; it moved nothing.
         expect((occ(mate) as unknown as Record<string, unknown>)[key]).not.toEqual(mateBefore);
         expect(occ(mate).position).toEqual(matePos);
