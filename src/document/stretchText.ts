@@ -26,9 +26,10 @@ export const dovetailsAcross = (part: string) => `${part} has dovetails across t
 /** A tenoned part spanning across its section (`d` is the width): the tenon is centred on it. */
 export const tenonCentred = (part: string) =>
   `${part}'s round tenon is centred on its section, so it can't be stretched across it — move the line off it.`;
-/** A spanning part with both curves and profiles (a profile on a curved part follows the outline). */
-export const curvesAndProfiles = (part: string) =>
-  `${part} has curves and profiles, so it can't be stretched — move the line off it.`;
+/** A spanning part with curves and a Stopped profile (its stations sit on the curved outline; fu 550: All round and End to
+ *  end runs pass). */
+export const curvesAndStopped = (part: string) =>
+  `${part} has curves and a Stopped profile, so it can't be stretched — move the line off it.`;
 /** A spanning part with a rectangular tenon, or with mortises (apron tenons spec §6, the planning call: refused unless it
  *  moves wholly as a placement; a per-feature rebase is a follow-up). New copy, to the copy-review follow-up. */
 export const rectTenonsText = (part: string) => `${part} has tenons, so it can't be stretched — move the line off it.`;

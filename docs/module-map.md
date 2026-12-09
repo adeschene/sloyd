@@ -137,7 +137,7 @@ src/
 │   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), dowelLegRow (a dowel's
 │   │                     BLIND row along its world line, depth EXACT, aprons inv 66; rungSocketRow and it share lineEntry, the ONE entry and mouth), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;
 │   │                     the axis line through a leg top in the TOUCH band; none for a matched leg), boredDiameter (the found legs' sockets'
-│   │                     shared diameter, else null: the Holes section's Socket diameter starts at it, fu 453), socketPlan (every copy plans its own legs;
+│   │                     shared diameter, else null: the Holes section's Socket diameter starts at it, fu 453), socketPlan (fu 436 + 448: `follow`, leg id → row id paired BEFORE the edit, re-bores each named leg into its own row, never adds one — `followPlan`; every copy plans its own legs;
 │   │                     a matched socket of another diameter re-bored in place, fu 453; lowered
 │   │                     STORED row sets compared as a multiset, flag-free, 1e-9; a faulted socket left out as `note`); its five sentences, verbatim;
 │   │                     round tenons §6: socketPlan's `tenonLegs` → `legs` (world patches, one per storage target), fitTop (levelPlan with
@@ -1213,12 +1213,12 @@ src/
 │   ├── stretchPart.ts    THE spanning-part stretch (inv 64): stretchPart(b, k, s, δ, units) → Board | { refused } — `d` from axisDimensions,
 │   │                     the far end endFacing(b, k, 1), the band [u, u] (grow) or the removed wood (shrink); refusals in order: thickness,
 │   │                     lean, compound, too short, finger sets, dovetails (Ruling 1: corner joints first), cuts (stretchCut), angle cuts,
-│   │                     holes, curves, curves-and-profiles, profiles (per station), round tenons; prisms along `d` (throughOf === d,
+│   │                     holes, curves, curves-and-stopped-profiles (fu 550), profiles (per station), round tenons; prisms along `d` (throughOf === d,
 │   │                     curve through === d) pass unchanged (Ruling 2); near / far features through rebaseAngleCuts / rebaseHoles /
 │   │                     rebaseCurves / rebaseProfiles, one feature at a time. A TYPE-only `Units` (no → units edge)
 │   │                     a SPANNING part with face biscuit slots refuses whole (biscuitSlotsAcross, inv 70); a part wholly on one side moves with them
 │   ├── stretchText.ts    THE stretch words (→ units: it prints lengths): the refusals (STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
-│   │                     leansText, compoundText, crosses, boxJointsAcross, dovetailsAcross, tenonCentred, curvesAndProfiles, tooShort,
+│   │                     leansText, compoundText, crosses, boxJointsAcross, dovetailsAcross, tenonCentred, curvesAndStopped, tooShort,
 │   │                     copiesDiffer, linkDiffers, inRemovedBand), the panel's words (STRETCH_HEADING, STRETCH_AT, AXIS_LABEL, FROM_WORD, STRETCH_MIDDLE,
 │   │                     STRETCH_GO, STRETCH_CANCEL) and previewText (`<from> → <to>: grows <names> · moves <n> · <m> stay`)
 │   ├── stretchFixtures.ts TEST-ONLY (never import it from a module): the 48 × 30 × 24 apron table (mortises stored from either end, tenon
@@ -1413,7 +1413,8 @@ src/
 │                         camJointFixtures.ts (TEST-ONLY cam-and-bolt joint: carcass(units?) → { doc, left, right, shelf } — a
 │                         shelf between two sides);
 ├── store/
-│   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, setKerf (refuses a kerf outside [0, 1):
+│   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, the leg follow (fu 436 + 448: followLegs over the
+│   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), setKerf (refuses a kerf outside [0, 1):
 │   │                     headRefusal (the head's legality and added-fault sentences, one each, before any mutation), the Head select's edits, the two screw presets
 │   │                     the loader DEFAULTS one there, so storing it would be silently replaced, fu 98),
 │   │                     hiddenIds, copyInRow, group/link/unique actions (invs 4, 24, 34, 42–46); mirrorLinkedPart (the

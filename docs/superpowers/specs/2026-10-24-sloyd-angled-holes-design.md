@@ -37,7 +37,8 @@ a canted shelf pin, a pocket into a rail).
 - Stretchers between legs: chunk 3 (fu 438), built on 2b.
 - Tapered (reamed) sockets and tapered tenons.
 - Generate or Refine authoring a tilt (the design form is unchanged).
-- A socket that follows its leg automatically when the lean changes (§5's note instead).
+- A socket that follows its leg automatically when the lean changes (§5's note instead). *(Amended, fu 436 + 448, 2026-12-09:*
+  it follows after a lean or section edit; `2026-12-09-sloyd-leg-follow-design.md`.*)*
 
 **Anti-goals** (failure even if it "works")
 - **A document with no tilted hole is byte for byte as before**: meshes, rims, drawings, diagrams, caps, faults, the cut
@@ -136,7 +137,8 @@ throughout.
 - **Stale sockets:** the socket copies the leg's axis; a later lean edit, resize or move leaves it pointing the old way.
   The seat's Holes section notes it: `Front right's socket no longer follows its leg — Bore leg sockets again`. Boring
   again **replaces** that leg's stale socket: a count-1 row whose axis segment passes through the leg's up-facing level
-  face (the builder defines the test structurally), in the same undo entry. Never automatic in this chunk.
+  face (the builder defines the test structurally), in the same undo entry. Never automatic in this chunk. *(Amended, fu 436 +
+448: the leg follow re-bores it in its own row after a lean or section edit.)*
 - **One undo entry; refused while read-only** (inv 47).
 - **Bench note:** each socket's row prints its bench line (§8), so the cut list and Plans carry the boring numbers.
 

@@ -4257,12 +4257,12 @@ describe('levelEnds (splayed legs spec §5): every user and placement in one edi
     for (const y of cutFaceYs(b, 'top')) expect(Math.abs(y - seat)).toBeLessThanOrEqual(1e-9);
   });
 
-  it('isLevelled goes false after a lean edit or a resize through the store', () => {
+  it('isLevelled stays true after a lean edit (the leg follow, fu 436) and goes false after a length edit', () => {
     s().replaceDocument({ ...createDocument('Level'), boards: [leg()] });
     s().levelEnds('L');
     expect(isLevelled(occ('L'), s().doc.units)).toBe(true);
     s().setLean(['L'], { rake: 9 });
-    expect(isLevelled(occ('L'), s().doc.units)).toBe(false);
+    expect(isLevelled(occ('L'), s().doc.units)).toBe(true); // re-levelled in the lean edit's own entry
     s().levelEnds('L');
     expect(isLevelled(occ('L'), s().doc.units)).toBe(true);
     s().updateBoard('L', { length: occ('L').length + 1 });
@@ -4551,28 +4551,25 @@ describe('Bore leg sockets tenons the legs through the store (round tenons §6)'
     expectFitted();
   });
 
-  it('a rake edit, Level the ends, then again: one entry replaces the socket and the tenon (ids kept), clean', () => {
+  it('a rake edit on a fitted leg follows (fu 436 + 448): one entry re-levels it and re-bores its socket (ids kept), clean', () => {
     s().replaceDocument(stoolDocument());
     s().boreLegSockets(seat().id, 1, true);
     const fr = leg('Front right');
     const socket = seat().holes.find((r) => isSocketOf(seat(), r, fr))!;
     const tenon = fr.tenons![0]!;
-    expect(s().setLean([fr.id], { rake: 10 }, { keepSign: true })).toBeNull();
-    // Straight after the lean edit the tip is not level: the leg is not found (spec §6.3's order).
-    expect(legsUnder(w(), seat()).map((b) => b.name)).not.toContain('Front right');
-    expect(s().levelEnds(fr.id)).toBeNull();
-    // Level the ends kept the tenon as it was (spec §6.3).
-    expect(leg('Front right').tenons).toEqual([tenon]);
-    expect(legsUnder(w(), seat()).map((b) => b.name)).toContain('Front right');
-    expect(staleTenonOf(seat(), leg('Front right'))).not.toBeNull();
     const n = s().past.length;
-    expect(s().boreLegSockets(seat().id, 1, true)).toBeNull();
+    expect(s().setLean([fr.id], { rake: 10 }, { keepSign: true })).toBeNull();
     expect(s().past.length).toBe(n + 1);
+    // The follow: the leg still found (its tip level at the seat), its socket in the SAME row, its tenon untouched and fitting.
     const fr2 = leg('Front right');
+    expect(legsUnder(w(), seat()).map((b) => b.name)).toContain('Front right');
     expect(isSocketOf(seat(), seat().holes.find((r) => r.id === socket.id)!, fr2)).toBe(true);
     expect(seat().holes).toHaveLength(4);
-    expect(fr2.tenons!.map((t) => t.id)).toEqual([tenon.id]);
+    expect(fr2.tenons!.map((t) => t.id)).toEqual([tenon.id]); // re-fitted (it was fitted before), its id kept
     expect(staleTenonOf(seat(), fr2)).toBeNull();
+    // Boring again changes nothing (inv 4): the follow's socket and fit are exactly the button's.
+    expect(s().boreLegSockets(seat().id, 1, true)).toBeNull();
+    expect(s().past.length).toBe(n + 1);
     expectFitted();
     expect(clean()).toEqual([]);
   });

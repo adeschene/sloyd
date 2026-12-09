@@ -380,7 +380,9 @@ const trialId = (k: number) => `__socket${k}`;
  * otherwise its socket replaces the leg's stale socket IN PLACE (the id kept) or is appended. Each socket is judged by
  * `holeFaults` on the seat holding every row accepted so far; a faulted one is not added, and named (one sentence each).
  */
-function copyPlan(world: readonly Board[], seat: Board, diameter: number, names: ReadonlyMap<string, string>): CopyPlan {
+function copyPlan(world: readonly Board[], seat: Board, diameter: number, names: ReadonlyMap<string, string>,
+  follow?: ReadonlyMap<string, string>): CopyPlan {
+  if (follow) return followPlan(world, seat, diameter, follow);
   let rows = seat.holes;
   const claimed = new Set<string>();
   const bored: Board[] = [];
@@ -416,6 +418,37 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
     socketed.push({ leg, row });
   }
   return { rows, bored, tooWide, faults: faulted, socketed };
+}
+
+/**
+ * The FOLLOW plan (fu 436 + 448, spec "What follows"): one copy's sockets re-bored for the legs `follow` names, each into
+ * the row it names (world leg id → row id, paired BEFORE the edit, never by proximity after it). A named leg no longer under
+ * the seat, a named row gone, a re-bore that faults or is too steep or too wide: that leg is SKIPPED, its row kept as it is
+ * (no sentence: a follow never refuses, the Holes panel's stale note says it). A leg `follow` does not name is not planned.
+ * It NEVER adds a row: the copy's row ids and count are the seat's (asserted).
+ */
+function followPlan(world: readonly Board[], seat: Board, diameter: number, follow: ReadonlyMap<string, string>): CopyPlan {
+  let rows = seat.holes;
+  const bored: Board[] = [];
+  const socketed: { leg: Board; row: HoleRow }[] = [];
+  for (const leg of legsUnder(world, seat)) {
+    const id = follow.get(leg.id);
+    const old = id === undefined ? undefined : rows.find((r) => r.id === id);
+    if (!old) continue;
+    if (isSocketOf({ ...seat, holes: rows }, old, leg) && Math.abs(old.diameter - diameter) <= EPS) { socketed.push({ leg, row: old }); continue; }
+    if (diameter >= Math.min(leg.width, leg.thickness)) continue;
+    const row: HoleRow = { ...socketRow(seat, leg, diameter), id: old.id };
+    if (!withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0)) continue;
+    const trial = rows.map((r) => (r.id === old.id ? row : r));
+    if (holeFaults({ ...seat, holes: trial }, row, { camPairs: false }).length > 0) continue;
+    rows = trial;
+    bored.push(leg);
+    socketed.push({ leg, row });
+  }
+  if (rows.length !== seat.holes.length || rows.some((r, i) => r.id !== seat.holes[i]!.id)) {
+    throw new Error('followPlan: a follow changed the seat\'s row ids');
+  }
+  return { rows, bored, tooWide: null, faults: [], socketed };
 }
 
 /** The STORED rows a copy's world rows would write (`mapWorld`, so lowered through every turn and mirror on its path and
@@ -508,6 +541,14 @@ export function legTenonPlan(seat: Board, leg: Board, diameter: number, units: U
   if (typeof plan === 'string') return plan;
   const faults = fitFaults(leg, plan);
   return faults.length > 0 ? legTenonFaulted(name, faults[0]!) : plan;
+}
+
+/** Whether `leg`'s top tenon is exactly what Tenon the legs would fit under `seat` at `diameter` (`fitTop` would change
+ *  nothing, 1e-9): the leg follow (fu 436 + 448) re-fits such a tenon, and leaves a hand-typed one alone. */
+export function fittedTop(seat: Board, leg: Board, diameter: number, units: Units): boolean {
+  if (!tenonAt(leg, 'max')) return false;
+  const p = fitTop(seat, leg, diameter, units, leg.name);
+  return typeof p !== 'string' && changesNothing(leg, p);
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) <= EPS;
@@ -656,8 +697,13 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
  * on Level the ends' refusal for a leg, or when a leg's copies (Shape users, placements) would store different tenons or
  * lengths (`socketsDisagree`, naming them). A leg whose tenon would fault is named in `note` (`<leg>'s tenon: …`) and not
  * patched; its socket is still bored. Off, no leg is touched and `legs` is absent: today's plan.
+ *
+ * `follow` (fu 436 + 448): the leg follow's plan, `followPlan` per copy (world leg id → the row id it had BEFORE the edit, every
+ * copy's legs); `tenonLegs` then re-fits the followed legs (the caller passes it only when each had a FITTED top before,
+ * `fittedTop`). The copies must still agree; a refusal here is the follow's SKIP, never shown.
  */
-export function socketPlan(doc: SloydDocument, seatId: string, diameter: number, tenonLegs = false):
+export function socketPlan(doc: SloydDocument, seatId: string, diameter: number, tenonLegs = false,
+  follow?: ReadonlyMap<string, string>):
   { holes: HoleRow[]; legs?: { id: string; patch: LegPatch }[]; note?: string } | string {
   const world = worldParts(doc);
   const seat = world.find((b) => b.id === seatId);
@@ -665,7 +711,7 @@ export function socketPlan(doc: SloydDocument, seatId: string, diameter: number,
   const names = displayNames(doc);
   const key = storageKey(doc, seatId);
   const copies = world.filter((w) => (seat.shape !== undefined ? w.shape === seat.shape : storageKey(doc, w.id) === key));
-  const plans = copies.map((c) => copyPlan(world, c, diameter, names));
+  const plans = copies.map((c) => copyPlan(world, c, diameter, names, follow));
   const wide = plans.find((p) => p.tooWide)?.tooWide;
   if (wide) return socketTooWide(names.get(wide.id) ?? wide.name);
   const own = plans[copies.indexOf(seat)]!;

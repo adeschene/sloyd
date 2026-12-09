@@ -2020,8 +2020,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       or below the floor.`). A shared leg (a Shape's users, or a definition's placements) is levelled in ONE edit: length and angle
       cuts written once through the clicked part, each storage target's own position from its own plan; users whose pivots differ
       in world Y by more than 1e-9 refuse (`These linked parts' tops are at different heights, so one length can't level them all:
-      <names>.`). Re-levelling is never automatic: a lean edit or resize leaves the ends stale, and the Lean section notes `Ends were
-      levelled for a different lean — Level the ends again`.
+      <names>.`). Re-levelling is automatic ONLY as the LEG FOLLOW (fu 436 + 448; `docs/superpowers/specs/2026-12-09-sloyd-leg-follow-design.md`):
+      a LEAN edit (`setLean`, never Clear) or a SECTION edit (`width`/`thickness` through `updateBoards`, never inside a gesture) on a
+      leg that is `levelledOnFloor` BEFORE it is re-levelled in the edit's own `edit()` (ONE undo entry) by the button's own planner
+      (`levelDoc` in the store), at its OLD top height (`levelPlan`'s `topAt`) and moved across (x, z) so its axis meets that height
+      where it did before (`meet`): a lean turns about the stock's top, above the cut, and without both the top and the joint with
+      the seat would walk on every edit (measured). The round-up slack may move between the two ends (at most one grid step of
+      length; the wood between the floor and the top is the same). Each socket the leg HAD (`isSocketOf` before the edit) is re-bored
+      INTO THE SAME ROW by `socketPlan`'s `follow` (paired before the edit, never by proximity after it; never adds a row), and a top
+      tenon FITTED before the edit (`fittedTop`) is re-fitted with it; a hand-typed one is left alone. A follow
+      that would refuse is SKIPPED, never the edit. Anything else — a length edit (levelling sets the length: it would undo the
+      edit), any move, a seat edit, a leg already stale — leaves the ends stale, and the Lean section notes `Ends were levelled for a
+      different lean — Level the ends again`.
       **Level the ends keeps holes where they are in the wood** (angled holes §7): `levelPlan` writes the rows re-anchored by
       `levelEndHoles` (`holeRebase.ts`) with the length and angle cuts (written once, through the clicked part). A station or inset measured
       from a moving end shifts by that end's change; a row ENTERING an end moves its mouth out with the face — a blind one deepens
@@ -3286,7 +3296,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       otherwise grow silently, or refuse with the generic `cut` sentence): thickness (`<part> would get thicker — …`), lean (inv 57:
       a lean's resize keeps a pivot a crossing line can't honour; a leaning part that MOVES whole is fine), compound end cut (inv
       59, `hasCompoundCut`), too short (a shrink removing past the far end: `<part> is too short to shrink by <δ> at this line.`),
-      finger sets (`fingerSets`), dovetails, rectangular cuts, angle cuts, hole rows, curves, curves-and-profiles, profiles, round
+      finger sets (`fingerSets`), dovetails, rectangular cuts, angle cuts, hole rows, curves, curves-and-stopped-profiles, profiles, round
       tenons.
     - **Features follow their side by the per-side rule, through each kind's own rebase helper, or refuse.** Every feature is judged
       in part terms on `d` against the BAND (`[u, u]` on a grow; the removed wood on a shrink, `[u, u + |δ|]` toward a max far end,
@@ -3310,7 +3320,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         bore's box; a row bored into an end face that moves is far and keeps its numbers.
       - **Profiles are judged per STATION**: each station on a side running along `d` is judged by its position and rebased alone
         (a one-station probe through `rebaseProfiles`), so a run along `d` across the line grows by `δ`; `through` ends and `loop`
-        runs need nothing. A part with BOTH curves and profiles refuses whole (a profile on a curved part follows the outline).
+        runs need nothing. A part with curves and a STOPPED profile (any station: not `loop`, not `through` at both ends) refuses
+        whole (a profile on a curved part follows the outline, whose stations the stretch does not re-trace); a curved part whose
+        every profile is station-free passes, its path re-derived from the grown outline once no curve crosses (fu 550).
       - Round tenons: a tenoned part spanning across its section (`d !== 'length'`) refuses (`… round tenon is centred on its
         section …`); along the length the line must clear each `tenonZone`. A tenon is stored end-relative, so it follows its end.
       - **Corner joints** (box joints, inv 61; dovetails, inv 62) refuse when `d` is the corner's J (the layout is a function of
