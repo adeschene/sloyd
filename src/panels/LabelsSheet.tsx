@@ -3,7 +3,7 @@ import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
 import {
-  CUSTOM_STOCK_ID, CUSTOM_STOCK_NAME, LABEL_STOCKS, cellBox, customFault, customFontPt, customStock, defaultStock, labelsOf, pagesOf,
+  CUSTOM_MIN_SIZE, CUSTOM_STOCK_ID, CUSTOM_STOCK_NAME, LABEL_STOCKS, cellBox, customFault, customFontPt, customStock, defaultStock, labelsOf, pagesOf,
   geometryOf, stockCells, toCustom, type CustomGeometry, type LabelStock, type PartLabel,
 } from '../document/labels';
 import { CountField } from './CountField';
@@ -146,7 +146,7 @@ function CustomFields({ g, units, pageRefused, onPage, onField }: {
   onPage: (page: 'letter' | 'a4') => void; onField: (patch: Partial<CustomGeometry>) => string | void;
 }) {
   const len = (label: string, key: 'width' | 'height' | 'top' | 'left' | 'colPitch' | 'rowPitch', margin = false) => (
-    <DimensionField label={label} value={g[key]} units={units} {...(margin ? { min: 0 } : {})} onCommit={(v) => onField({ [key]: v })} />
+    <DimensionField label={label} value={g[key]} units={units} min={margin ? 0 : CUSTOM_MIN_SIZE} onCommit={(v) => onField({ [key]: v })} />
   );
   return (
     <fieldset className="labels-custom-fields">

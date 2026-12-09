@@ -160,6 +160,11 @@ describe('LabelsSheet remembers the chosen stock (fu 529)', () => {
       typeIn('Columns', '2');
       expect(cells(container)).toHaveLength(20);
       expect((cells(container)[0] as HTMLElement).style.fontSize).toBe('7pt');
+      typeIn('Label width', '0');
+      expect(screen.getByText('Must be at least 1/16"')).toBeInTheDocument();
+      expect(JSON.parse(localStorage.getItem(LABELS_KEY)!).custom.width).toBe(2.625);
+      fireEvent.focus(screen.getByRole('textbox', { name: 'Label width' }));
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Label width' }), { key: 'Escape' });
       typeIn('Columns', '4');
       expect(screen.getByText('The labels run 2-9/16" past the right edge of the page.')).toBeInTheDocument();
       expect(cells(container)).toHaveLength(20);

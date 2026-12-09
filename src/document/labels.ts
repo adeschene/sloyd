@@ -58,6 +58,8 @@ export const stockCells = (s: LabelStock): number => s.cols * s.rows;
  */
 export type CustomGeometry = Omit<LabelStock, 'id' | 'name' | 'unit'>;
 export const CUSTOM_STOCK_ID = 'custom';
+/** The smallest typed label size or pitch (1/16"): a field's floor, and the decider's. */
+export const CUSTOM_MIN_SIZE = 1 / 16;
 export const CUSTOM_STOCK_NAME = "Custom — your sheet's sizes";
 /** The geometry alone, whatever it is read from (a `LabelStock` carries id, name and unit too): what is judged and stored. */
 export const geometryOf = (g: CustomGeometry): CustomGeometry => ({ page: g.page, cols: g.cols, rows: g.rows, width: g.width, height: g.height,
@@ -77,6 +79,8 @@ export function toCustom(s: LabelStock): CustomGeometry {
  * or the grid running off the page. The fields refuse an edit that leaves a fault (inv 5); the sheet ignores a stored stock with one.
  */
 export function customFault(g: CustomGeometry, units: Units): string | null {
+  // The fields floor each size at CUSTOM_MIN_SIZE; this is the decider's own guard (a zero-size label is never drawn or stored).
+  if (Math.min(g.width, g.height, g.colPitch, g.rowPitch) < CUSTOM_MIN_SIZE - 1e-9) return `Label sizes and pitches must be at least ${formatLength(CUSTOM_MIN_SIZE, units)}.`;
   if (g.colPitch < g.width - 1e-9) return 'Labels would overlap across: the across pitch is less than the label width.';
   if (g.rowPitch < g.height - 1e-9) return 'Labels would overlap down: the down pitch is less than the label height.';
   const [W, H] = PAGE_INCHES[g.page];

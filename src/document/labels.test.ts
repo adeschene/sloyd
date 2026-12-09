@@ -133,6 +133,11 @@ describe('a typed stock (fu 528)', () => {
     // A4 is narrower than... no: A4 is 8.27" wide, so 5160's grid (8.3125) runs 0.04" past it.
     expect(customFault({ ...g, page: 'a4' }, METRIC)).toBe('The labels run 1 mm past the right edge of the page.');
   });
+  it('a size or pitch under 1/16": refused, in the project\'s units', () => {
+    expect(customFault({ ...g, width: 0, colPitch: 2.75 }, IMPERIAL)).toBe('Label sizes and pitches must be at least 1/16".');
+    expect(customFault({ ...g, rowPitch: 0.05, height: 0.05, rows: 1 }, METRIC)).toBe('Label sizes and pitches must be at least 2 mm.');
+    expect(customFault({ ...g, height: 1 / 16, rowPitch: 1 / 16 }, IMPERIAL)).toBeNull();
+  });
   it('the type size steps with the height: 1" 7pt, 1.33" 8pt, 2" 10pt, 3.33" 12pt', () => {
     expect([1, 4 / 3, 2, 10 / 3].map(customFontPt)).toEqual([7, 8, 10, 12]);
   });
