@@ -2721,7 +2721,9 @@ export const useStore = create<StoreState>((set, get) => {
 
     openAssembly: (path) => {
       if (!instanceAt(get().doc, path)) return;
-      set({ openPath: path, ...selectionPatch([], get().hiddenIds, path) });
+      // fu 596 (the user's ruling): entering starts with nothing selected, guides included, as leaving selects only the
+      // assembly it leaves. Written only when there is a guide selection to clear (no fresh array on a re-assertion).
+      set({ openPath: path, ...selectionPatch([], get().hiddenIds, path), ...(get().selectedGuideIds.length > 0 ? guideSelectionPatch([]) : {}) });
     },
 
     closeAssembly: () => {

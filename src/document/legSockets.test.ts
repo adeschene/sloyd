@@ -353,12 +353,12 @@ describe('socketRow / socketPlan', () => {
     const same = socketPlan(doc1, seat1.id, 1);
     expect(typeof same === 'object' && same.holes).toBe(seat1.holes);
     expect(staleSocketOf(seat1, fr0)).toBeNull();
-    // A new rake on Front right, re-levelled. A re-level keeps the old top cut's reference, so the top lands a hair above
-    // the seat's bottom; within TOUCH, the leg still stands under it (the design checks' resting rule).
+    // A new rake on Front right, re-levelled. A re-level keeps the old top cut's reference read along the lean it was level
+    // for (fu 1001 (a)), so the top lands exactly at the seat's bottom (it used to land a hair above, within TOUCH).
     const doc2 = mapWorld(doc1, (w) => w.map((b) => (b.id === fr0.id ? relevel({ ...b, lean: { ...b.lean!, z: slopeOf(10) } }) : b)));
     const fr = named(doc2, 'Front right')[0]!;
     const gap = levelFaces(fr).find((f) => f.up)!.y - 16;
-    expect(gap).toBeGreaterThan(1e-4);
+    expect(Math.abs(gap)).toBeLessThanOrEqual(1e-9);
     expect(legsUnder(world(doc2), seatOf(doc2)).map((b) => b.name)).toContain('Front right');
     const seat2 = seatOf(doc2);
     expect(isSocketOf(seat2, old, fr)).toBe(false);
@@ -682,7 +682,8 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     const fr2 = named(doc2, 'Front right')[0]!;
     // Level the ends kept the tenon (spec §6.3), and the leg is found again by the tenoned rule, its old socket stale.
     expect(tenonAt(fr2, 'max')).toEqual(tenon);
-    expect(Math.abs(tipOf(fr2)[1] - 17.5)).toBeGreaterThan(1e-6);
+    // The tip (the top cut) stays at 17.5 (fu 1001 (a)); the socket is stale because the leg's axis swung under it.
+    expect(Math.abs(tipOf(fr2)[1] - 17.5)).toBeLessThanOrEqual(1e-9);
     expect(legsUnder(world(doc2), seatOf(doc2)).map((b) => b.name)).toContain('Front right');
     expect(staleSocketOf(seatOf(doc2), fr2)).toBe(socket);
     expect(staleTenonOf(seatOf(doc2), fr2)).toBe(tenonAt(fr2, 'max'));
