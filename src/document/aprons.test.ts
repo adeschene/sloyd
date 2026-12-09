@@ -2246,3 +2246,27 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
     expect(apronAmbiguousMortise('Front left')).toBe('Front left has two mortises this tenon could be in — remove one.');
   });
 });
+
+describe('a linked dowelled apron that took its mate\'s end cuts is stale (fu 705, the user\'s ruling)', () => {
+  it('the back apron, linked to the front, carries the front\'s across.from: stale, and Fit names the unlink', () => {
+    const d0 = fourAprons();
+    const d = linkedAprons(d0);
+    const [front, back] = apronsOf(d) as [Board, Board];
+    const b0 = (apronsOf(d0) as [Board, Board])[1];
+    // The premise, read off the parts: the back's own end cuts slope across from max, the Shape's (the front's) from min.
+    expect(b0.angleCuts.map((c) => c.across?.from)).toEqual(['max', 'max']);
+    expect(back.angleCuts.map((c) => c.across?.from)).toEqual(['min', 'min']);
+    expect(back.length).toBe(b0.length);
+    expect(dowelFound(d, front)!.seated).toBe(true);
+    expect(dowelFound(d, back)!.seated).toBe(false);
+    expect(apronRefitPlan(d, back.id)).toBe(apronLinkedDisagree([back.name, front.name]));
+  });
+
+  it('a length off its frame is stale too; every apron as added is seated', () => {
+    const d0 = fourAprons();
+    for (const a of apronsOf(d0)) expect(dowelFound(d0, a)!.seated, a.name).toBe(true);
+    const back = (apronsOf(d0) as Board[])[1]!;
+    const d = mapWorld(d0, (w) => w.map((b) => (b.id === back.id ? { ...b, length: b.length + 1 / 64 } : b)));
+    expect(dowelFound(d, apronNamed(d, back.name))!.seated).toBe(false);
+  });
+});
