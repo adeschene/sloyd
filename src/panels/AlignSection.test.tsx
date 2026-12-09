@@ -108,5 +108,27 @@ describe('AlignSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Align left (X)' }));
     expect([pos('a')[0], pos('b')[0]]).toEqual([-2.5, -2.5]);
   });
+
+  it('fu 536: Space at a typed pitch: Along disabled at 0, a typed pitch places the parts; two parts are enough', () => {
+    load([B('a', 'A', 0, 0), B('b', 'B', 0, 5)], ['a', 'b']);
+    view();
+    expect(screen.getByText('the lowest part along the axis stays')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Spacing kind' }), { target: { value: 'pitch' } });
+    expect(screen.getByRole('button', { name: 'Space at the typed pitch along Y' })).toBeDisabled();
+    const field = screen.getByLabelText('Spacing');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '3 1/4' } });
+    fireEvent.blur(field);
+    fireEvent.click(screen.getByRole('button', { name: 'Space at the typed pitch along Y' }));
+    // Y centres 0.5 and 5.5: B's centre to 3.75, its y to 3.25.
+    expect(pos('b')[1]).toBe(3.25);
+  });
+
+  it('fu 536: the default gap 0 butts them', () => {
+    load([B('a', 'A', 0, 0), B('b', 'B', 0, 5)], ['a', 'b']);
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Space at the typed gap along Y' }));
+    expect(pos('b')[1]).toBe(1);
+  });
 });
 

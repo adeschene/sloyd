@@ -106,6 +106,35 @@ export function pitchDeltas(items: readonly AlignItem[], axis: Axis): V3[] | { r
   return out;
 }
 
+/**
+ * A TYPED spacing along `axis` (fu 536): the item lowest along the axis stays; every other item is placed from it — never from a
+ * running position (inv 25). `gap`: ordered by min (then max, then selection order), item j's min at the first's max + j·value + the
+ * sizes of the items before it. `pitch`: ordered by centre (then min, then selection order), item j's centre at the first's + j·value;
+ * refused with equal centres' sentence when two neighbours would overlap. Two or more items; `value` ≥ 0 (a gap) or > 0 (a pitch).
+ */
+export function spacedDeltas(items: readonly AlignItem[], axis: Axis, mode: 'gap' | 'pitch', value: number): V3[] | { refused: string } {
+  const centre = (it: AlignItem) => (it.min[axis]! + it.max[axis]!) / 2;
+  const order = items.map((it, i) => ({ it, i })).sort(mode === 'gap'
+    ? (p, q) => p.it.min[axis]! - q.it.min[axis]! || p.it.max[axis]! - q.it.max[axis]! || p.i - q.i
+    : (p, q) => centre(p.it) - centre(q.it) || p.it.min[axis]! - q.it.min[axis]! || p.i - q.i);
+  const first = order[0]!.it;
+  const out: V3[] = items.map(() => [0, 0, 0]);
+  let before = 0;
+  let lastMax = first.max[axis]!;
+  for (let j = 1; j < order.length; j += 1) {
+    const p = order[j]!;
+    const size = p.it.max[axis]! - p.it.min[axis]!;
+    const d = mode === 'gap'
+      ? first.max[axis]! + j * value + before - p.it.min[axis]!
+      : centre(first) + j * value - centre(p.it);
+    if (mode === 'pitch' && p.it.min[axis]! + d < lastMax - ALIGN_EPS) return { refused: overlapText(axis) };
+    out[p.i] = along(axis, d);
+    before += size;
+    lastMax = p.it.max[axis]! + d;
+  }
+  return out;
+}
+
 /** Each selected item's extent: `partsBounds` over the world parts it covers (a leaning part leaned, an assembly whole). */
 export function itemExtents(doc: SloydDocument, ids: readonly string[]): AlignItem[] {
   const world = worldParts(doc);

@@ -202,7 +202,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     never from the previous copy), and align and space evenly (align spec: each item's own exact world delta, one edit, never
     through `moveGroupTo`; an inner item placed from the FIRST item's max, never a running position; equal centres, fu 535: each inner
     CENTRE placed at the first's centre + j·pitch, never a running position; align to a target, fu 534: every item's edge onto the
-    floor's 0, a typed value or a guide's own coordinate, exact), and stretch (inv 64:
+    floor's 0, a typed value or a guide's own coordinate, exact; a typed gap or pitch, fu 536: every item placed from the LOWEST along
+    the axis, never a running position), and stretch (inv 64:
     `δ` computed once and added to every number past the line, in imperial and metric alike). Round what a free drag
     produced, nothing else.
     **Construction lines (schema 31) add two entries:** a CROSSING OF TWO AXIS LINES is exact (`lineCrossings`: the two lines agree on the third axis by `===`,

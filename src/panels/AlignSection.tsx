@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { guideCoordinate, itemExtents, targetCoordinate, type AlignTarget, type Axis, type Edge } from '../document/align';
 import {
-  ALIGN_HEADING, ALIGN_TO, AXIS_WORDS, EQUAL_CENTRES, MOVES_ALL, SPACE_EVENLY, TO_FIRST, TO_FLOOR, TO_VALUE, VALUE_LABEL,
-  alignLabel, alongWord, anchorNote, guideTargetText, pitchLabel, spaceLabel,
+  ALIGN_HEADING, ALIGN_TO, AXIS_WORDS, EQUAL_CENTRES, GAP, LOWEST_STAYS, MOVES_ALL, PITCH, SPACE_AT, SPACE_EVENLY, SPACING, SPACING_KIND,
+  TO_FIRST, TO_FLOOR, TO_VALUE, VALUE_LABEL, alignLabel, alongWord, anchorNote, guideTargetText, pitchLabel, spaceAtLabel, spaceLabel,
 } from '../document/alignText';
 import { visibleGuides } from '../store/visibility';
 import { DimensionField } from './DimensionField';
@@ -22,6 +22,10 @@ export function AlignSection() {
   const alignItems = useStore((s) => s.alignItems);
   const distributeItems = useStore((s) => s.distributeItems);
   const pitchItems = useStore((s) => s.pitchItems);
+  const spaceItems = useStore((s) => s.spaceItems);
+  // A typed spacing (fu 536): its kind and its value in inches (0, a butt joint, is exact in either units).
+  const [mode, setMode] = useState<'gap' | 'pitch'>('gap');
+  const [spacing, setSpacing] = useState(0);
   const hiddenGuideIds = useStore((s) => s.hiddenGuideIds);
   const [refused, setRefused] = useState<string | null>(null);
   useEffect(() => setRefused(null), [doc, selectedIds]);
@@ -86,6 +90,23 @@ export function AlignSection() {
             ))}
           </div>
         )}
+        <div className="align-row">
+          <span className="align-axis">{SPACE_AT}</span>
+          {AXES.map((axis) => (
+            <button key={axis} aria-label={spaceAtLabel(axis, mode)} onClick={() => setRefused(spaceItems(axis, mode, spacing))}
+              disabled={mode === 'pitch' && !(spacing > 0)}>
+              {alongWord(axis)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="align-spacing">
+        <select aria-label={SPACING_KIND} value={mode} onChange={(e) => setMode(e.target.value as 'gap' | 'pitch')}>
+          <option value="gap">{GAP}</option>
+          <option value="pitch">{PITCH}</option>
+        </select>
+        <DimensionField label={SPACING} value={spacing} units={doc.units} min={0} onCommit={(v) => setSpacing(v)} />
+        <span className="align-anchor">{LOWEST_STAYS}</span>
       </div>
       {refused && <p className="field-error" role="status">{refused}</p>}
     </div>

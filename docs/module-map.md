@@ -47,7 +47,7 @@
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
 | cut list, nesting, Buying | `cutlist.ts`, `nesting.ts`, `purchase.ts` (glue-ups `gluePlan`), `materials.ts` (inv 18, 19, 22, 23, 49) |
-| align / space evenly | `align.ts`, `alignText.ts`; store `alignItems` (its `to`, fu 534), `distributeItems`, `pitchItems` (fu 535); `panels/AlignSection.tsx` (inv 25) |
+| align / space evenly | `align.ts`, `alignText.ts`; store `alignItems` (its `to`, fu 534), `distributeItems`, `pitchItems` (fu 535), `spaceItems` (fu 536); `panels/AlignSection.tsx` (inv 25) |
 | stretch (parametric resize) | `stretch.ts` `stretchPlan`, `stretchPart.ts`, `cuts.ts` `stretchCut`, `stretchText.ts`; `panels/StretchSection.tsx` (inv 64) |
 | part labels | `labels.ts` (strings, sticker geometry), `panels/LabelsSheet.tsx` |
 | construction lines | `lineModel.ts`, `snapPoints.ts`, `lineFaces.ts`, `visibleGuides`, store `moveGuideLine` (invs 24, 25) |
@@ -1198,7 +1198,8 @@ src/
 │   ├── align.ts          align and space evenly (align spec): AlignItem, alignDeltas (to the item selected first), distributeDeltas
 │   │                     (equal gaps, outer two fixed, inner placed from the first), pitchDeltas (fu 535: equal centres, ordered by centre, inner centres from the
 │   │                     first's; refused on an overlap), AlignTarget / guideCoordinate / targetCoordinate / alignToDeltas (fu 534: the floor (Y only), a typed
-│   │                     value or a guide's coordinate; every item moves), itemExtents (partsBounds, leaned); alignText.ts the copy (→ units since fu 534: guide labels)
+│   │                     value or a guide's coordinate; every item moves), spacedDeltas (fu 536: a typed gap by min order or pitch by centre
+│   │                     order, from the LOWEST item; a pitch overlap refused), itemExtents (partsBounds, leaned); alignText.ts the copy (→ units since fu 534: guide labels)
 │   ├── stretch.ts        THE stretch decider (inv 64): stretchPlan(doc, ids, axis, size, line) → StretchPlan | { refused } | null (the
 │   │                     size, the line strictly inside, the no-op; the top-down walk: stays / moves whole / spans, a spanning assembly
 │   │                     descended, a spanning part through stretchPart per occurrence; on a shrink a MOVES node with min < s + |δ| refuses

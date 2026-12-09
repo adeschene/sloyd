@@ -79,6 +79,18 @@ describe('alignItems / distributeItems (align spec §5)', () => {
     expect(s().doc).toBe(before);
   });
 
+  it('fu 536: a typed gap along Y, ONE undo entry; a negative gap or a pitch of 0 writes nothing', () => {
+    // Y extents: a [0,1], b [5,6], c [9,10]; gap 2 from a's max: b's y to 3, c's to 1 + 4 + 1 = 6.
+    expect(s().spaceItems(1, 'gap', 2)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    expect([pos('a')[1], pos('b')[1], pos('c')[1]]).toEqual([0, 3, 6]);
+    const after = s().doc;
+    s().spaceItems(1, 'gap', -1);
+    s().spaceItems(1, 'pitch', 0);
+    expect(s().doc).toBe(after);
+    expect(s().past).toHaveLength(1);
+  });
+
   it('refused while exploded, and while gesturing', () => {
     s().setExplode(0.5);
     const before = s().doc;

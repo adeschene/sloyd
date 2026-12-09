@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { visibleGuides } from './visibility';
-import { alignDeltas, alignToDeltas, distributeDeltas, itemExtents, pitchDeltas, targetCoordinate, type AlignItem, type AlignTarget } from '../document/align';
+import { alignDeltas, alignToDeltas, distributeDeltas, itemExtents, pitchDeltas, spacedDeltas, targetCoordinate, type AlignItem, type AlignTarget } from '../document/align';
 import { stretchPlan } from '../document/stretch';
 import {
   partsBounds, cleanName, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
@@ -522,6 +522,8 @@ interface StoreState {
   distributeItems: (axis: 0 | 1 | 2) => string | null;
   /** Equal centres along `axis` (fu 535): three or more items; the refusal's sentence, or null. One undo entry. */
   pitchItems: (axis: 0 | 1 | 2) => string | null;
+  /** A typed gap or pitch along `axis` (fu 536): two or more items, the lowest stays; the refusal's sentence, or null. One undo entry. */
+  spaceItems: (axis: 0 | 1 | 2, mode: 'gap' | 'pitch', value: number) => string | null;
   /**
    * Stretch the selection to `size` on a world axis at the world line `line` (parametric-resize spec §7): its refusal
    * sentence, else null (applied, a no-op, or refused at entry: exploded, gesturing, nothing selected). One undo entry.
@@ -2020,6 +2022,17 @@ export const useStore = create<StoreState>((set, get) => {
       const items = itemExtents(get().doc, get().selectedIds);
       if (items.length < 3) return null;
       const deltas = pitchDeltas(items, axis);
+      if ('refused' in deltas) return deltas.refused;
+      return applyDeltas(items, deltas);
+    },
+
+    spaceItems: (axis, mode, value) => {
+      if (readOnly() || get().gesturing) return null; // exploded (inv 47) or mid-gesture: refused at entry
+      // A field the panel cannot send; refused here too: a negative gap, a pitch of 0 or less, a non-finite number.
+      if (!Number.isFinite(value) || value < 0 || (mode === 'pitch' && value <= 0)) return null;
+      const items = itemExtents(get().doc, get().selectedIds);
+      if (items.length < 2) return null;
+      const deltas = spacedDeltas(items, axis, mode, value);
       if ('refused' in deltas) return deltas.refused;
       return applyDeltas(items, deltas);
     },
