@@ -7491,6 +7491,7 @@ on purpose (no hidden derived feature, as Level the ends, fu 436). If wanted, it
 in the leg edit's own undo entry, with its refusals (copies that disagree, a faulted socket) deciding whether the edit is refused.
 **Status:** open (feature; ask first).
 **Status:** BUILT 2026-12-09 with fu 436 (the leg follow, above), not merged. Residue fu 1001.
+**Status:** browser check 3/3 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09m.md`), with fu 436. Not merged.
 
 **449. Tapered (reamed) sockets.** Staked furniture often reams the seat socket to a taper and shaves the leg's tenon to match. A
 bore is a cylinder (inv 50); a tapered bore would need a cone in `holes.ts` (geometry, faults, rings, mesh, caps, drawings, bench
