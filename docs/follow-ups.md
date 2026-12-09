@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-09f (fu 995 (a); no schema change):** MERGED `d6929444`, DEPLOYED 2026-12-09 (`index-ByaTAm2W.js`; rollback to `8dae8307` free) on the user's "merge and deploy". Browser check 4/4 PASS. OWED: the user's read of "As bought: about 9.5 lb." and "As bought: about 72 lb, not counting 1 part not placed." Residue fu 996 ((a) ask first).
+- **Follow-ups 2026-12-09f (fu 995 (a); no schema change):** MERGED `d6929444`, DEPLOYED 2026-12-09 (`index-ByaTAm2W.js`; rollback to `8dae8307` free) on the user's "merge and deploy". Browser check 4/4 PASS. The As bought wording APPROVED by the user 2026-12-09; nothing owed. Residue fu 996 ((a) picked by the user 2026-12-09).
 - **Follow-ups 2026-12-09e (fu 504, 524, 529; no schema change):** MERGED `8dae8307`, DEPLOYED 2026-12-09 (`index-qW0chs27.js`; rollback to `2d198741` free) on the user's "merge and deploy". Browser check 7/7 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09e.md`). The new wordings (fu 504's reach note and orphan-note clause, fu 524's Buying sentence) APPROVED by the user 2026-12-09; nothing owed. Residue fu 995 ((a) ask first).
 - **Follow-ups 2026-12-09b (fu 451, 452, 515, 606; no schema change):** MERGED `7a7c389d`, DEPLOYED 2026-12-09 (`index-DsRiTfxr.js`; rollback to `c3352248` free) on the user's "merge and deploy". Browser check RUN 2026-12-09, rows 1–4 PASS, row 5 PASS for the build (it found a mark wrapping at its hyphen, fixed `8ef6852d`) (`docs/browser-verification-followups-2026-12-09b.md`). OWED: fu 515's stations line by the user's eye on screen and in print.
 - **Follow-ups 2026-12-09 (fu 989, 978 (d)(g)(l)(m); no schema change):** MERGED `c3352248`, DEPLOYED 2026-12-09 (`index-BEGk1HsC.js`); browser check 2/2 PASS (`docs/browser-verification-move-out-holes.md`); nothing owed. 991 closed; 992 record-only.
@@ -13182,7 +13182,7 @@ document with loose candidates (`hasLooseCandidates` gates it); exposing the cut
 DEPLOYED 2026-12-09 (`d6929444`, `index-ByaTAm2W.js`).
 Each Buying entry adds "As bought: about 9.5 lb." (", not counting 1 part not placed" when Buying could not place one; none without a
 density or with nothing bought): `buildPurchase`'s optional `bought` volumes weighed by `stockWeight` (inv 63). Spec amended (weight,
-"Amended 2026-12-09 — the stock bought"). OWED: the user's read of the sentence. Residue fu 996. (b)–(f) record-only.
+"Amended 2026-12-09 — the stock bought"). The sentence APPROVED by the user 2026-12-09. Residue fu 996. (b)–(f) record-only.
 
 **996. Residue of follow-ups 2026-12-09f (fu 995 (a)).** Each Claude's call. (a) ASK FIRST: a Buying TOTAL of the stock bought (the
 load to haul), one line beside the money total; v1 is per entry only. (b) record-only: edge tape and hardware are bought but not weighed
