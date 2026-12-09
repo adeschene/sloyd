@@ -48,9 +48,16 @@ must be selected. Otherwise moving `P` would leave that corner wrong: refuse, na
 **D4. Refusals, all before any mutation (invs 61, 62: every refusal before `edit()`), in this order, each naming `P`:**
 1. the shifts of `P`'s corners disagree (an end nudged after thinning): `P`'s corners don't agree on where it should be;
 2. the closure (D3): a part whose end runs past `P` is not selected;
-3. `P` carries a joint feature that pairs with another part: holes, mortises, rect tenons, round tenons, miter slots, key kerfs or
-   face biscuit slots (moving `P` would carry one off its partner; CONSERVATIVE: some of these pair with nothing, the user moves
-   `P` by hand then);
+3. `P` carries a joint feature that pairs with another part. *Amended 2026-12-09 (fu 989, the user's pick; the original rule refused
+   any hole row, mortise, tenon, slot, kerf or face slot, pairing or not):* first the kind's plain-stock rule on `P` (a part it
+   refuses anyway is never told to move itself); then (a) a HOLE between ANY world occurrence of `P`'s storage and another world
+   part, either way round: a bore of the occurrence whose world box comes within `TOUCH` of the part, or a bore of the part reaching
+   the occurrence (a pilot drilled into `P`'s edge from below) (`holeAgainst`; CONSERVATIVE: it may pair with something no
+   recogniser reads, a cam's bolt or a screw pilot), judged before the move; (b) a face BISCUIT joint (`biscuitJoints`) with an occurrence of `P`'s storage that the WRITTEN
+   plan no longer recognises (`lostJoint`, beside D4.4). Words: `<P> would move <d> out to meet the ends, which would pull its <holes |
+   biscuit slots> away from <X>: move it yourself first.` Every other joint feature never reaches this step: a moved part is a corner
+   part, so the kind's plain-stock rule refuses a tenon, mortise, miter slot or key kerf on it; a pairing bore's mouth lies on its
+   partner, so (a) refuses it. A hole or slot that pairs with nothing (a pull's bore, a slide's screw holes) moves with `P`.
 4. a CONTACT the move would change: judged for EVERY world occurrence of `P`'s storage (`storageKey`; in a Definition every copy
    moves, D2), each moved by the same shift in its own world frame, against every other world part `X` (its own corner partners
    included: their ends run through its slab, OVERLAPPING before and after, so they never refuse; Amended in build, M11). On world extents (`partBounds`, so a leaning `X` reads its real extent, inv 57), the relation is
@@ -88,7 +95,8 @@ new behaviour is theirs to decide.
 5. Disagreeing shifts (one side nudged 1/16") → D4.1.
 6. A divider butting Back's inside face → D4.4; a bottom under the walls, a bottom in a groove in Back deeper than the shift → plans;
    a groove shallower than the shift (the bottom would come out of it) → D4.4.
-7. Holes on Back → D4.3.
+7. Holes on Back → D4.3 *(amended, fu 989)*: a pull's hole on the outside face moves with Back; a hole in its bottom edge refuses
+   naming the Bottom under it, and moves with no Bottom; Back face-biscuited to the Bottom refuses; a mortise meets the plain-stock rule.
 8. A Definition placed twice (one copy turned 180), Back thinned: plans, both copies' Backs move. A second copy whose Back touches an
    extra part (a cabinet divider butting it) the first copy lacks → D4.4.
 9. A half-blind dovetail drawer whose pins part is thinned by more than its lap: moves, lap restored.

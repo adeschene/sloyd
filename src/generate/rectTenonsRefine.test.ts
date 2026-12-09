@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runJoinery, runRefine } from './run';
 import { REFINE_MAX, plainForRefine } from './refine';
 import { documentToDesign } from '../document/refineDesign';
@@ -15,6 +15,9 @@ vi.mock('./joints/fingerClaim', async (orig) => {
   const a = await orig<typeof import('./joints/fingerClaim')>();
   return { ...a, changedKept: vi.fn(a.changedKept) };
 });
+// fu 978 (g): a forced `changedKept` the run never reached must not leak into the next test. `mockReset` puts back the
+// implementation `vi.fn` was made with (the real one), dropping any queued `mockImplementationOnce`.
+afterEach(() => { vi.mocked(fingerClaim.changedKept).mockReset(); });
 
 /**
  * Apron tenons spec §6 (the user's ruling): Refine keeps every part with a rectangular tenon or a mortise exactly, and its

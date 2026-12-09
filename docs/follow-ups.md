@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-09 (fu 989, 978 (d)(g)(l)(m); 991 closed by measurement; no schema change):** BUILT on branch `followups-2026-12-09`, not merged; full suite green (17849 + 3 todo); browser check of fu 989 PASSED 2026-12-09 (2/2, `docs/browser-verification-move-out-holes.md`); owed: the merge and deploy.
 - **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** MERGED `e95ed720`, DEPLOYED 2026-12-09 (`index-BeGBrgYT.js`); copy review fu 990 DONE. Browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`).
 - **X-ray hole voids (fu 830, no schema change):** MERGED `52e13a86`, DEPLOYED 2026-12-08 (`index-DWqntaya.js`); browser check `docs/browser-verification-xray-hole-voids.md`; the user's eye passed the look, the resize and the buried-joint row ("Looks good"); nothing owed.
 - **Face-frame biscuits (fu 848, schema 44):** MERGED `14db11af`, DEPLOYED 2026-11-10 as `366547dd` (`index-BD020cfP.js`); browser check 12/12 PASS; the size by eye (check 5) PASSED by the user 2026-11-13, nothing owed; the copy review (fu 861) closed, DEPLOYED 2026-11-11 (`91ba6f74`, `index-CBJ2xIJR.js`); open: 860 (ask first); fu 834 narrowed to S6, Duplex, P-System.
@@ -12848,6 +12849,15 @@ on `looseAndBiscuitedContact`, MERGED from two real plans because neither planne
 joined; a loaded file can hold it). Mutations: dropping or misrouting either branch, or the precedence, fails. (k)'s fix-as-butt and
 face-only filter stay unreachable (defensive). The rest record-only. Not merged.
 **Status:** (a), (k) DEPLOYED 2026-12-08 with fu 982 (merge `24bed17e`, `index-BAAYeTU2.js`); the rest record-only.
+**Status:** (d), (g), (l), (m) DONE 2026-12-09 (branch `followups-2026-12-09`, the user's pick). (m) MEASURED first: one box-jointed
+or dovetailed drawer anywhere made `featureAllowed` trial every site of a plain 16-site bookcase, ~40 ms (box) / ~33 ms (dovetail)
+against 0.03 ms without it, and every trial met nothing (the trials watch holes, mortises, slots, curves, profiles and bands, never a
+corner joint, which counts only for the pre-call); now a project whose only features are corner joints runs the pre-call and no
+trial, ~0.4 ms, the same result (`featureZonesPerf.test.ts`: equality and a MINIMUM-of-9 guard under 2 ms, red with the skip removed).
+(l) `sameStoredFeatures` reads a key holding `undefined` as absent (test red before the fix). (g) `rectTenonsRefine.test.ts` resets
+the `changedKept` spy after each test (`mockReset` restores the real implementation, checked). (d) the rabbet test takes a `clear`
+column instead of branching on the fixture's name (flipping it fails), and the Review Focus 1 test restores the global store.
+(b), (c), (e), (f), (h), (i), (j), (n) stay record-only (test-shape preferences and a defensive duplicate; no behaviour at stake).
 
 ## From the dovetail misfit round (fu 514) — 2026-12-08
 
@@ -12997,6 +13007,19 @@ the part would be false exactly when it refuses. The copy was the user's pick (f
 mortise, tenon, miter slot, key kerf or face biscuit slot refuses, even one that pairs with nothing (a pull's bore on a drawer
 front a turned copy puts on the max side). Judging real pairs (the recognisers, each kind's) would let those move; measured nowhere
 in a shipped project. **Status:** record-only.
+**Status:** DONE 2026-12-09 (branch `followups-2026-12-09`, the user's pick), spec D4.3 amended: a hole refuses only when its bore
+reaches another part (`holeAgainst`, conservative: an unrecognised partner there), and a face biscuit joint only when the written plan
+no longer recognises it (`lostJoint`); the words name the other part. Measured on the way: only holes and face biscuit slots can reach
+the step (the kinds' plain-stock rule refuses the rest on any corner part first), so a shared all-kinds recogniser list was tried and
+dropped (it put `looseTenons` into `cornerPlan`'s import cycle and broke a module mock). Tests in `replanPastThinned.test.ts`, each
+mutation-pinned (no joint check, no reach check, any hole refuses, reach needing overlap: each red).
+**Status:** review fix 2026-12-09 (same branch; a fresh opus review): `holeAgainst` judged only the SELECTED occurrence, but the move
+rewrites every Definition copy, so a hole on the other copy's Back slid off a Bottom under that copy unseen (a regression: the old
+rule read stored features, alike in every copy). Now every occurrence, in its own frame, and either way round (a part's bore reaching
+the occurrence: a pilot drilled up into Back's edge, which no check read before). Also from the review: the kind's plain-stock rule
+runs first, so a mortised part is not told to move itself by hand. Each pinned and mutation-checked (P only; one direction; the
+order: each red). Residue fu 992.
+**Status:** browser check PASSED 2026-12-09 (2/2: an outside-face hole moves with the Back; a bottom-edge hole on a Bottom refuses, naming it), `docs/browser-verification-move-out-holes.md`.
 
 ## From the followups sweep (fu 983, 988, 979) — 2026-12-09
 
@@ -13015,3 +13038,17 @@ the panel and cut-list tests pin the exact strings (red on the drafts, green now
 **991. A hand-cut notch set reads as an orphaned box joint (fu 979 review).** `fingerSets` recognises finger sets by SHAPE, so notches cut
 by hand to a box-joint pattern on a part never box-jointed get `the part it was cut for has been moved away or deleted` when nothing
 meets that end. The misfit decider shares the recognition. **Status:** record-only.
+**Status:** CLOSED 2026-12-09 by measurement, no code (branch `followups-2026-12-09`, the user's pick to look at it). `fingerSetAt`
+reads a set only from at least FIVE alternating segments of one width (one end segment may differ), every notch through the whole
+thickness at one depth. Probed on a 20 × 4 × 1/2" part: one end notch, one centred notch (a rail's slot), two edge notches (a tenon
+cut by notching), two notches with unequal wood between, and four segments all read NO set; only an equal five-segment pattern
+reads. So a hand cut that reads IS a box joint's pattern, and nothing stored says whether a planner or a person cut it (inv 61:
+the recogniser reads SHAPE, on purpose, so a resized notch still reads). Telling them apart would mean storing provenance, a
+schema change against inv 61's design, for a note that is then true in substance: those notches were cut for a part that is not
+there. Reopen only on a real project where a hand-cut pattern draws the note.
+
+**992. The move-out's closure test (D4.2) reads only the selected occurrence (fu 989 review).** `moveOutPlan`'s closure loop asks
+`cornerCandidate(X, P)` and `moveFor(X, P)` of the selected `P` alone, while the move rewrites every Definition copy: a part outside the
+definition meeting ANOTHER copy's moved part at a corner is not looked for. D4.4 still judges every copy's contacts, which catches a
+butting part; a corner whose end runs into the other copy's slab stays OVERLAPPING and passes. Pre-existing (fu 982 (a)); not
+constructed; the selection UI cannot select definition copies with partners today. **Status:** record-only.

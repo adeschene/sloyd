@@ -60,6 +60,16 @@ describe('sameJoined compares stored joint features', () => {
     delete dropped.boards[0]!.mortises;
     expect(sameJoined(flat, dropped)).toBe(false);
   });
+  it('a key present as undefined reads as absent (fu 978 (l)); a defined value against an absent key does not', () => {
+    const flat = stoolWith({ mortises: [{ ...mortise }] });
+    const undef = structuredClone(flat);
+    (undef.boards[0]!.mortises![0] as unknown as Record<string, unknown>).through = undefined;
+    expect(sameJoined(flat, undef)).toBe(true);
+    expect(sameJoined(undef, flat)).toBe(true);
+    const defined = structuredClone(flat);
+    (defined.boards[0]!.mortises![0] as unknown as Record<string, unknown>).through = true;
+    expect(sameJoined(undef, defined)).toBe(false);
+  });
   it('ids are ignored, a longer list, an extra key and a different key set are not the same', () => {
     const flat = stoolWith({ mortises: [{ ...mortise }] });
     const fresh = structuredClone(flat);
