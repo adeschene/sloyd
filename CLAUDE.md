@@ -194,7 +194,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     - The enumeration lives only at `tapeHover`'s declaration in `store.ts`; never restate it.
     - Guide ownership is `ownedByGuide`, never `owner.id` alone; `moveGuideLine` and `removeGuide` drop through ONE helper, `dropHeldOwnedBy`.
 25. **Exact moves are never rounded to the drag grid (`SNAP_INCHES`, or 1 mm in a metric project — `snapToGrid`)**: snap move, click-placed guide, a crossing of two AXIS lines, a typed line edit and an axis line's hit on a square face (the plane's own constant),
-    ray-typed guide, axis-placed guide, copy in a row (k·step from the original), align and space evenly (from the first, never a running position), stretch (`δ` once, inv 64). Round what a free drag produced, nothing else; a free drag of a LEANING part
+    ray-typed guide, axis-placed guide, copy in a row (k·step from the original), align and space evenly (from the first, never a running position; equal centres from the first centre, fu 535; align to the floor, a value or a guide, fu 534), stretch (`δ` once, inv 64). Round what a free drag produced, nothing else; a free drag of a LEANING part
     rounds the DELTA, never a corner (`dragTarget`, inv 57). **A drag rounds only the axes it MOVED; an unmoved axis stays exact, and a still press writes nothing** (D5).
 26. **`grabbed` is a `BoardSnapPoint`**, so a guide-owned grab cannot be constructed. Do
     not add a runtime owner-type guard to `commitSnapMove`; the self-snap guard's
@@ -431,7 +431,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 63. **`weight.ts` is the ONE place weight is computed**: the wood the MODEL keeps times the catalog's density, holes
     ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's total is exactly the sum
     of its groups. **A material with no density makes every total say it is partial and name it; nothing weighed reads
-    `not known` — never a silent undercount.** `partMass` and every check never read density. **A JOINED slot's or kerf's
+    `not known` — never a silent undercount.** `partMass` and every check never read density, except the tip check, ONLY through `tipDensities` (two or more distinct, all-known densities among grounded parts; else by volume, byte for byte; fu 525). **A JOINED slot's or kerf's
     wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); a
     loose tenon swaps EQUAL volumes at the tenon's material (inv 71), a round one its stadium section, exact. Buying's per-material weight is `weightByMaterial`, the SAME terms, summing to `weightOf` (fu 524); the stock BOUGHT is a volume from `buildPurchase`'s `bought`, weighed only by `stockWeight`, read only by Buying's note, which names unplaced parts (fu 995), and summed only by `stockWeights` for Buying's total (fu 996).
 
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17945 tests (3 todo) across 589 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17973 tests (3 todo) across 589 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

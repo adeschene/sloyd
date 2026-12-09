@@ -297,3 +297,9 @@ No paid runs needed.
   or both joined by "and". Nothing weighed reads "Stock to buy: weight not known (Ash has no density)". No line when nothing is
   bought. Edge tape and hardware are not weighed (fu 996 (b)). Display only; no schema change, rollback free.
 
+## Amended 2026-12-09 — density in the tip check (fu 525)
+
+The §1 non-goal is lifted for the tip check only: `tipDensities` (this file's ONE home, inv 63) gives each grounded part's density when
+the grounded parts carry two or more distinct densities and every one is known; the tip check then weighs each part's wood (box or
+real body, `partMass` unchanged) at its density. Otherwise it weighs by volume, byte for byte as before. A mixed-material piece's verdict
+can change (an oak beam on a pine base tips where volume said it stood). The sliver rule, edging and fills stay by volume.

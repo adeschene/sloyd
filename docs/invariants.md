@@ -200,7 +200,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
 25. **Exact moves are never rounded to the drag grid (`SNAP_INCHES`, or 1 mm in a metric project — `snapToGrid`)**: snap move, click-placed guide,
     ray-typed guide, axis-placed guide, copy in a row (copy k = original + k·step·sign,
     never from the previous copy), and align and space evenly (align spec: each item's own exact world delta, one edit, never
-    through `moveGroupTo`; an inner item placed from the FIRST item's max, never a running position), and stretch (inv 64:
+    through `moveGroupTo`; an inner item placed from the FIRST item's max, never a running position; equal centres, fu 535: each inner
+    CENTRE placed at the first's centre + j·pitch, never a running position; align to a target, fu 534: every item's edge onto the
+    floor's 0, a typed value or a guide's own coordinate, exact), and stretch (inv 64:
     `δ` computed once and added to every number past the line, in imperial and metric alike). Round what a free drag
     produced, nothing else.
     **Construction lines (schema 31) add two entries:** a CROSSING OF TWO AXIS LINES is exact (`lineCrossings`: the two lines agree on the third axis by `===`,
@@ -3179,7 +3181,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     never `about 0 lb`. `weight.ts` imports nothing from `units`; the strings are `cutlist.ts`' (`weightSentence`, the project
     line) and `units/quantity.ts`' (`formatWeight`: one decimal while under 10, whole from 10, `under 0.1 lb|kg` for what would print
     `0.0`; `approxWeight` the sentence form; `formatDensity`, `parseDensity`).
-    **`partMass` (the tip check) and every design check never read density**: they are byte for byte as before. Generate's schema
+    **`partMass` and every design check never read density, with ONE exception: the tip check reads it only through `tipDensities`
+    (fu 525)**, and only when the GROUNDED parts carry two or more distinct densities and every one is known; then each part's wood (box
+    or real body) is weighed at its own material's density. Otherwise (one density throughout, or any grounded part without one) the
+    tip check weighs by volume, byte for byte as before: never a guessed density for one part. The sliver rule (`carriedCentre`), edging
+    and joint fills stay by volume in the checks. Generate's schema
     stays byte-identical (pinned by hash in `document.v28.test.ts`).
 
     **Rectangular tenons and mortises (inv 67):** a rect tenon's wood is weighed through the bodies (it is in them); a mortise is
