@@ -3156,6 +3156,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     is never reported (its fault note: one fault, one report). Notes only, never a check kind: the Dovetails row's note
     (`dovetailOrphanNote`; Remove is offered only when no other part shares the storage, `sharedOutsideSelection`) and the cut list's
     `CutList.dovetailOrphans?` sheet warning (absent when none). A document whose dovetails are all met is byte for byte as before.
+    **Remove takes the JOINT (fu 504, 2026-12-09; no schema change):** `dovetailPartners(boards, id)` (`dovetails.ts`, WORLD parts) is
+    THE set a dovetail's Remove takes: the dovetail, every stored dovetail paired with it at a corner, and through shared storage
+    everything those reach, to a fixed point. It pairs through the misfit decider's OWN corner walk (`storedCorners`, never a second
+    pairing), so a lipped corner pairs, a thinned partner is found by the restored retry, and a touching neighbour is never reached; a
+    FAULTED partner is still followed. An end nothing meets takes only itself and its sharers. One `edit()`, one undo entry,
+    written back through `mapWorld`. The row names the other parts it reaches before the click (`dovetailRemoveReach`).
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
     any other by `bodyVolume`), memoised on the cached `PartGeometry` object (keyed by `geometryKey`, inv 15/50 — never a
@@ -3209,6 +3215,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     only when every part is one material AND no mortise stores a `material`, C11), and a loose-free one computes nothing (`jointFills`' third term gated on `hasLooseCandidates`). A tenon material with no density
     comes off at the part's density and the total names it, partial, as a key's (never a silent undercount). The cut list's
     `Loose tenons` block is never weighed itself (its weight is these fills).
+    **By material (fu 524, 2026-12-09):** Buying's per-material weight is `weightByMaterial` (`weight.ts`), `weightOf`'s SAME terms
+    attributed to the material whose wood they are (a fill moved as `fillDelta` nets it); its known values sum to `weightOf` and its
+    nulls are exactly `unweighed`. Never a second weighing. The Plans sheet prints the cut list's own project line over `weightOf`.
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (parametric resize, "stretch"; spec
     `2026-10-28-sloyd-parametric-resize-design.md`), for both the panel's live preview and the store action (`stretchItems`): the two
     call it on the SAME three numbers (axis, size, line), so they cannot disagree. **Nothing is stored and there is no schema

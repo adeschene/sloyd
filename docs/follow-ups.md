@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-09e (fu 504, 524, 529; no schema change):** BUILT on branch `followups-2026-12-09e`, NOT merged. Browser check 7/7 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09e.md`). OWED: the user's read of fu 504's two sentences ("Remove takes the whole joint: the dovetail on Front goes too." and the orphan note's ", and off any part they meet") and fu 524's Buying sentence ("In the finished piece: about 7.3 lb." / "In the finished piece: weight not known (no density)."). Residue fu 995 ((a) ask first).
 - **Follow-ups 2026-12-09b (fu 451, 452, 515, 606; no schema change):** MERGED `7a7c389d`, DEPLOYED 2026-12-09 (`index-DsRiTfxr.js`; rollback to `c3352248` free) on the user's "merge and deploy". Browser check RUN 2026-12-09, rows 1–4 PASS, row 5 PASS for the build (it found a mark wrapping at its hyphen, fixed `8ef6852d`) (`docs/browser-verification-followups-2026-12-09b.md`). OWED: fu 515's stations line by the user's eye on screen and in print.
 - **Follow-ups 2026-12-09 (fu 989, 978 (d)(g)(l)(m); no schema change):** MERGED `c3352248`, DEPLOYED 2026-12-09 (`index-BEGk1HsC.js`); browser check 2/2 PASS (`docs/browser-verification-move-out-holes.md`); nothing owed. 991 closed; 992 record-only.
 - **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** MERGED `e95ed720`, DEPLOYED 2026-12-09 (`index-BeGBrgYT.js`); copy review fu 990 DONE. Browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`).
@@ -13172,5 +13173,7 @@ material reads null only when it has no density, and nothing then adds a number 
 Plans line sums `weightOf`'s terms, the cut list sums its groups; equal to float order (tested to 1e-12), so the two could differ only
 at a print-rounding boundary, never seen. (d) fu 504, record-only: the reach note lists every world part Remove reaches, so a
 Definition placed many times names every copy; it can run long. (e) fu 529, record-only: the stock is per browser, not per project,
-and Start at is not stored (spec amendment).
-**Status:** (a) open (ask first); (b)–(e) record-only.
+and Start at is not stored (spec amendment). (f) fu 524, record-only (perf): CutList calls `weightByMaterial(flat)` without `loose`, so
+`jointFills` recognises the loose joints a second time per render (`buildCutList` already did; it does not hand them out). Only on a
+document with loose candidates (`hasLooseCandidates` gates it); exposing the cut list's joints would fix it.
+**Status:** (a) open (ask first); (b)–(f) record-only.
