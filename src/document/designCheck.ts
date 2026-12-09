@@ -470,7 +470,7 @@ function sliverFault(b: Box, holding: Contact[], carried: { centre: number[] }):
   return null;
 }
 
-function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null): string | null {
+function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null, display: Units): { message: string; shown?: string } | null {
   if (isHeld(i, boxes, contacts, null, true, groundedWithout, lean, partners, stands)) return null;
   const b = boxes[i];
   const cs = contacts[i];
@@ -494,7 +494,20 @@ function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWi
   // A part that failed before had no such partner (it was held by it), so its sentence is as before.
   const joined = partners ? [...new Set(partners[i]!.filter((o) => groundedWithout(i).has(o) && !lapped.includes(o)))] : [];
   const join = joined.length ? ` ${names(joined)}, joined to it, ${joined.length > 1 ? 'are' : 'is'} not held without ${b.name}.` : '';
-  return `${b.name} is not held: ${below}, and its ${AXES[best.axis]} sides are covered ${pct(best.lo)}% and ${pct(best.hi)}%${by}; each needs ${pct(HELD_COVERAGE)}%.${lap}${join} Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.`;
+  // fu 439: a LEANING part is held only by resting on a level face or by a joint (inv 39), so covered sides, "between" and a
+  // broad face never apply to it: say what does. Its foot is not level (it rocks on an edge), or it stops short of the floor
+  // (Level the ends brings a foot down to the floor, `levelPlan`'s `e_f`), or what is under it reaches the floor only through it.
+  if (lean?.leaning[i]) {
+    const foot = lean.footY(i);
+    return worded(display, (len) => {
+      // No level down face is `unlevelled` exactly. The LOWEST face is the gap; every reachable foot has one.
+      const why = foot === null ? 'its foot is not level, so it stands on an edge or a corner'
+        : under.length ? below
+        : `its foot stops ${len(foot)} short of the floor, with nothing under it`;
+      return `${b.name} is not held: it leans, and ${why}. A leaning part is held only by resting on a level face or by a joint.${join} Level the ends to bring its foot flat on the floor, rest it on a part below, or join it to a part that is held.`;
+    });
+  }
+  return { message: `${b.name} is not held: ${below}, and its ${AXES[best.axis]} sides are covered ${pct(best.lo)}% and ${pct(best.hi)}%${by}; each needs ${pct(HELD_COVERAGE)}%.${lap}${join} Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.` };
 }
 
 const boxesOf = (doc: FlatDocument): Box[] => doc.boards.map((b) => {
@@ -826,6 +839,8 @@ interface LeanView {
   floor: boolean[];
   /** Per part: a leaning part with no level down face at all (its foot is not cut level): the `unsupported` hint. */
   unlevelled: boolean[];
+  /** A leaning part's lowest level DOWN face height (its foot), or null with none: the hangs sentence's gap (fu 439). */
+  footY(i: number): number | null;
   /** The plan area by which part i RESTS on part j — a level down face of i within TOUCH in y of a level up face of j —
    *  for a pair with a leaning part; 0 when it does not. */
   rests(i: number, j: number): number;
@@ -912,6 +927,10 @@ function leanView(doc: FlatDocument, boxes: Box[], touching: Box[][], leaning: b
     leaning,
     floor: boxes.map((b, k) => (leaning[k] ? facesOf(k).some(onFloor) : stands ? stands[k]! : b.min[1] <= TOUCH)),
     unlevelled: leaning.map((l, k) => l && !facesOf(k).some((f) => !f.up)),
+    footY: (k) => {
+      const ys = facesOf(k).filter((f) => !f.up).map((f) => f.y);
+      return ys.length > 0 ? Math.min(...ys) : null;
+    },
     rests,
     // One zero-size box per foot VERTEX, so the hull of the boxes' corners is exactly the hull of the feet (final review
     // I1): a levelled foot is a parallelogram skewed along the sightline, and its bounding box reaches out where no wood is.
@@ -1213,8 +1232,8 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   const hung = new Set<number>();
   boxes.forEach((_, i) => {
     if (onFloor(i) || !grounded.has(i) || overlapping.has(i)) return;
-    const message = hangsMessage(i, boxes, contacts, groundedWithout, lean, partners, stands);
-    if (message) { out.push({ kind: 'hangs', message, parts: [boxes[i].name] }); hung.add(i); return; }
+    const words = hangsMessage(i, boxes, contacts, groundedWithout, lean, partners, stands, display);
+    if (words) { out.push({ kind: 'hangs', ...words, parts: [boxes[i].name] }); hung.add(i); return; }
     // The sliver rest (fu 879 S1, ADDED after today's test): held only by contacts whose support is a sliver against its
     // overhang. A leaning part, or one held between or by a joint, is never judged.
     if (lean?.leaning[i]) return;

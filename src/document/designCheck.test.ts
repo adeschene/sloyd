@@ -722,6 +722,53 @@ describe('leaning parts (splayed legs §7): extended, never weakened', () => {
     expect(report(docOf(rocking, ...legs.slice(1), seatAt(16)))).toEqual(['hangs:Front right', 'tips:']);
   });
 
+  describe('fu 439: a hanging leaning part says why in its own words', () => {
+    const shortLeg = () => {
+      const legs = outward();
+      const short = { ...legs[0]!, length: legs[0]!.length - 1, position: [legs[0]!.position[0], legs[0]!.position[1] + 1, legs[0]!.position[2]] as Board['position'] };
+      return [short, ...legs.slice(1), seatAt(16)];
+    };
+    const hang = (doc: FlatDocument) => checkDesign(doc, NO_LIMITS).find((v) => v.kind === 'hangs')!;
+
+    it('a levelled foot that stops short names the gap, never covered sides', () => {
+      const parts = shortLeg();
+      const gap = Math.min(...levelFaces(parts[0]!).filter((f) => !f.up).map((f) => f.y));
+      const v = hang(docOf(...parts));
+      // The checks' own inch wording (3 decimals), computed here from the foot face, never read back off the message.
+      expect(gap).toBeGreaterThan(0.9);
+      expect(v.message).toBe(`Front right is not held: it leans, and its foot stops ${+gap.toFixed(3)}in short of the floor, with nothing under it. A leaning part is held only by resting on a level face or by a joint. Level the ends to bring its foot flat on the floor, rest it on a part below, or join it to a part that is held.`);
+      expect(v.message).not.toMatch(/covered|between two parts|broad face/);
+      expect(v.shown).toBeUndefined();
+    });
+
+    it('in a metric project the gap reads in mm in `shown`', () => {
+      const v = hang({ ...docOf(...shortLeg()), units: { display: 'metric-mm', precision: 16 } });
+      expect(v.shown).toMatch(/its foot stops [\d.]+ mm short of the floor/);
+      expect(v.message).toMatch(/its foot stops \S+in short of the floor/);
+    });
+
+    it('a block under the short foot, held up only through the leg, is named instead of the gap', () => {
+      const parts = shortLeg();
+      const foot = levelFaces(parts[0]!).filter((f) => !f.up);
+      const y = Math.min(...foot.map((f) => f.y));
+      const xs = foot.flatMap((f) => f.poly.map((p) => p[0]!));
+      const zs = foot.flatMap((f) => f.poly.map((p) => p[1]!));
+      const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      // Exactly under the foot's plan, its top at the foot, its bottom still well off the floor.
+      const block = box('Block', [x0, y - 0.5, z0], [x1 - x0, 0.5, z1 - z0]);
+      const v = hang(docOf(...parts, block));
+      expect(v.parts).toEqual(['Front right']);
+      expect(v.message).toMatch(/^Front right is not held: it leans, and Block, under it, reaches the floor only through Front right\. A leaning part is held only by resting on a level face or by a joint\. Level the ends/);
+    });
+
+    it('a foot that is not level says so and names Level the ends', () => {
+      const legs = outward();
+      const rocking = { ...legs[0]!, angleCuts: legs[0]!.angleCuts.filter((c) => levelCutOf(c) !== 'foot') };
+      const v = hang(docOf(rocking, ...legs.slice(1), seatAt(16)));
+      expect(v.message).toBe('Front right is not held: it leans, and its foot is not level, so it stands on an edge or a corner. A leaning part is held only by resting on a level face or by a joint. Level the ends to bring its foot flat on the floor, rest it on a part below, or join it to a part that is held.');
+    });
+  });
+
   it('a short, wide leaning pad glued up under the seat is not held by its top: (c) never applies to a leaning part', () => {
     // Upright, 6 x 6 in plan, splayed 5°, levelled and then cut down to 1.5in long from its foot, pivot kept: thinnest in Y,
     // so an unleaned pad there would be held by its top face (the seat is held without it).
