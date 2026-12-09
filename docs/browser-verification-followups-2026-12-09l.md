@@ -14,4 +14,4 @@ Stopped by row 4.
 | 3 (collapse) | Depth 14 → 4, line 2" from the back (the whole straight run between the arcs). | Full-round ends, the roundover running round them, nothing broken. | PASS. |
 | 4 (refusal) | Undo to 30 × 18; Run → Stopped; Width 30 → 36. | `Top has curves and a Stopped profile, so it can't be stretched — move the line off it.`; Stretch disabled. | PASS. |
 
-Owed to the user: the new sentence's wording.
+The new sentence APPROVED by the user 2026-12-09; nothing owed.

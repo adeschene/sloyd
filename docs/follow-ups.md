@@ -8602,6 +8602,8 @@ mutated: the old whole-part gate (5 fail), no gate (1), one `through` end enough
 Claude's call: a Stopped run on a curved part could pass too (its stations are plan coordinates, `endPos`/`stationPoint`, and every
 curve is near or far, so the per-station rebase looks sufficient), but it was not in the approved pass; ask first. fu 551's chord-span
 caveat applies unchanged.
+**Status:** browser check 4/4 PASS 2026-12-09 (`docs/browser-verification-followups-2026-12-09l.md`); the new sentence APPROVED by the user
+2026-12-09. Nothing owed; not merged.
 
 **551. Stretch: curve spans come from chord vertices (parametric resize, 2026-10-28; Task 2 review).** `stretchPart` reads a curve's span
 on `d` from `curveOutline`'s chord vertices, which lie up to `CURVE_TOLERANCE` (0.005") inside the true arc, so a curve whose arc bulges
