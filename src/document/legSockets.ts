@@ -256,12 +256,14 @@ function lineEntry(leg: Board, line: WorldAxis, towardOther: V3, who: string): {
  * (`TENON_STEP`'s), so the tip always seats (`seatedIn`'s bottom rule). `socketTooSteep` past the ONE tilt bound (the
  * loader would drop the row). A line that never crosses the face, or a tip short of the mouth, is a caller's error: thrown.
  */
-export function rungSocketRow(leg: Board, line: WorldAxis, towardOther: V3, diameter: number, tip: V3, step: number):
+export function rungSocketRow(leg: Board, line: WorldAxis, towardOther: V3, diameter: number, tip: V3, step: number, depth?: number):
   Omit<HoleRow, 'id'> | string {
   const { face, from, mouth, dir } = lineEntry(leg, line, towardOther, 'rungSocketRow');
   const reach = dot(sub(tip, mouth), unit(dir));
   if (reach <= 0) throw new Error(`rungSocketRow: the tip is short of ${leg.id}'s mouth`);
-  const row = boreRow(leg, face, from, mouth, dir, diameter, roundUp(reach, step));
+  // A typed depth (fu 479) is bored EXACT; the caller's tip is never past it (the fit stops it short by at most half a grid step).
+  if (depth !== undefined && reach > depth + 1e-9) throw new Error(`rungSocketRow: the tip is past ${leg.id}'s typed depth`);
+  const row = boreRow(leg, face, from, mouth, dir, diameter, depth ?? roundUp(reach, step));
   return withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0) ? row : socketTooSteep(leg.name);
 }
 

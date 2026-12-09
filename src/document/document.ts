@@ -381,8 +381,12 @@ export type { Section, SectionAxis } from './section';
  * `selection` is a hint never repaired on load (inv 33, as `hidden`). Harm a v49 build would do: it rebuilds each view field by
  * field and drops both, and its next autosave erases them: every view silently forgets its selection and X-ray. So a v50 file must
  * be refused by a v49 build.
+ * v51 (fu 479): a stretcher tenon's typed `depth` (RoundTenon.depth), absent on every older tenon (the default, to the leg's axis);
+ * document-level, no step. Harm a v50 build would do: it rebuilds each tenon field by field and drops `depth`, and its next autosave
+ * erases it; the next Fit then bores the socket to the axis again, silently undoing the typed depth. So a v51 file must be refused
+ * by a v50 build.
  */
-export const CURRENT_VERSION = 50;
+export const CURRENT_VERSION = 51;
 
 export class DocumentError extends Error {
   /**
@@ -730,8 +734,10 @@ function validateTenons(raw: unknown, seen: Set<string>): RoundTenon[] | undefin
     const t = item as Record<string, unknown>;
     if (t.end !== 'min' && t.end !== 'max') continue;
     if (!positive(t.diameter) || !positive(t.length) || ends.has(t.end)) continue;
+    // A present `depth` (fu 479, v51) must be finite and > 0, else the tenon is dropped (as a dovetail's bad `lap`).
+    if (t.depth !== undefined && !positive(t.depth)) continue;
     ends.add(t.end);
-    out.push({ id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length });
+    out.push({ id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length, ...(t.depth !== undefined ? { depth: t.depth as number } : {}) });
   }
   return out.length ? withTenons({} as Pick<Board, 'tenons'>, out).tenons : undefined;
 }

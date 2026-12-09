@@ -380,3 +380,46 @@ describe('the rung\'s readout (stretchers spec §4)', () => {
   });
 });
 
+
+describe('a typed tenon depth on the readout (fu 479)', () => {
+  const pair = () => {
+    const a = createBoard({ id: 'A', name: 'Leg A', length: 16, width: 1.5, thickness: 1.5, posture: 'upright', position: [0, 0, 0] });
+    const b = createBoard({ id: 'B', name: 'Leg B', length: 16, width: 1.5, thickness: 1.5, posture: 'upright', position: [12, 0, 0] });
+    const doc = migrateDocument({ ...createDocument('Pair'), boards: [a, b] });
+    s().replaceDocument(doc);
+    expect(s().addStretcher(['A', 'B'], 6, 1, 0.5)).toBeNull();
+    return s().doc;
+  };
+
+  it("a seated rung shows each end's depth (3/4\" to the axis); typing 1/2\" stores it and re-fits; the button puts the axis back", async () => {
+    open(pair(), 'Stretcher');
+    expect(input('Depth into Leg A').value).toBe('3/4"');
+    expect(input('Depth into Leg B').value).toBe('3/4"');
+    expect(screen.queryByRole('button', { name: "Depth into Leg A: back to the leg's axis" })).toBeNull();
+    const user = userEvent.setup();
+    await user.clear(input('Depth into Leg A'));
+    await user.type(input('Depth into Leg A'), '1/2{Enter}');
+    expect(rungs()[0]!.length).toBe(11.75);
+    expect(input('Depth into Leg A').value).toBe('1/2"');
+    await user.click(screen.getByRole('button', { name: "Depth into Leg A: back to the leg's axis" }));
+    expect(rungs()[0]!.length).toBe(12);
+    expect(input('Depth into Leg A').value).toBe('3/4"');
+  });
+
+  it('a depth past the far side is refused in the field, with the socket sentence; nothing written', async () => {
+    open(pair(), 'Stretcher');
+    const before = s().doc;
+    const user = userEvent.setup();
+    await user.clear(input('Depth into Leg A'));
+    await user.type(input('Depth into Leg A'), '2{Enter}');
+    expect(screen.getByText(/^Leg A's socket would run deeper than the part/)).toBeInTheDocument();
+    expect(s().doc).toBe(before);
+  });
+
+  it('a stale rung shows no depth fields (Fit it first)', () => {
+    const doc = pair();
+    open({ ...doc, boards: doc.boards.map((b) => (b.id === 'B' ? { ...b, position: [12, 0.25, 0] as [number, number, number] } : b)) }, 'Stretcher');
+    expect(screen.getByRole('button', { name: 'Fit the stretcher again' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Depth into Leg A')).toBeNull();
+  });
+});

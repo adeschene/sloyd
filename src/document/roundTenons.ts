@@ -14,14 +14,16 @@ import { EPS } from './tolerance';
  * TYPE (invariant 40's pattern): a new `RoundTenon` field fails `tsc` here until it is listed.
  */
 export const TENON_FIELDS = {
-  end: true, diameter: true, length: true,
+  end: true, diameter: true, length: true, depth: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
 export function tenonValues(t: Omit<RoundTenon, 'id'>): string {
-  return TENON_KEYS.map((k) => {
+  // An ABSENT optional field (a stretcher's `depth`, fu 479) adds nothing, so a depth-free tenon's string is what it was; a present
+  // one is last in the table and so last in the string, never mistaken for another field.
+  return TENON_KEYS.filter((k) => t[k] !== undefined).map((k) => {
     const v = t[k];
     return typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v);
   }).join('|');

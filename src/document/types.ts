@@ -449,6 +449,12 @@ export interface RoundTenon {
   end: 'min' | 'max';
   diameter: number;
   length: number;
+  /**
+   * A STRETCHER tenon's typed depth into its leg (fu 479, schema 51): from the socket's mouth (where the rung's axis enters the
+   * leg's face) to the tip, along the axis. Absent — never `undefined` — means the default, the tip to the leg's axis; so a
+   * depth-free document keeps its bytes. Fit the stretcher again keeps it (`fitOn`); nothing else reads it. Finite and > 0.
+   */
+  depth?: number;
 }
 
 /**

@@ -24,7 +24,7 @@ import { mapWorld, storageKey } from './treeEdit';
 import {
   STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees,
   stretcherDifferentSocket, stretcherLinkedDisagree, stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherSocketFaulted, stretcherTaken,
-  stretcherTurned, stretcherTurnedLeg,
+  stretcherTooDeep, stretcherTurned, stretcherTurnedLeg,
 } from './stretcherText';
 import { dot, sub } from './vec';
 
@@ -292,22 +292,50 @@ export function legRefusal(doc: SloydDocument, legs: readonly [Board, Board], na
 /** The two ends, `line.p0`'s first. */
 const ENDS = [true, false] as const;
 
-/** THE fit on a rung's axis (spec §3.3), Add stretcher's and Fit again's: `L`, each tip `tipAt` short of its leg's axis
- *  point, each end's corner exits and its shoulder's distance from the axis point (`shoulders`, the slack split evenly), and
- *  the axis's middle `mid` (the rung's centre). */
-interface Fit { L: number; tipAt: number; exits: [number[], number[]]; shoulders: [number, number]; mid: V3 }
+/** THE fit on a rung's axis (spec §3.3), Add stretcher's and Fit again's: `L`, each end's tip `tips[i]` short of its leg's
+ *  axis point, each end's corner exits and its shoulder's distance from the axis point (`shoulders`, the slack split evenly),
+ *  the rung's centre `mid`, and each end's socket depth when typed (`depths`, fu 479: bored EXACT). */
+interface Fit { L: number; tips: [number, number]; depths: Depths; exits: [number[], number[]]; shoulders: [number, number]; mid: V3 }
 
-/** The fit between `legs` (end 0 at `line.p0`) for a section `sec`; the refusal is T1a's out-of-reach sentence. */
-function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, units: Units, nameOf: (b: Board) => string): Fit | string {
+/** Each end's typed depth into its leg (`RoundTenon.depth`, fu 479), by tenon order; undefined: to the leg's axis. */
+type Depths = readonly [number | undefined, number | undefined];
+const NO_DEPTHS: Depths = [undefined, undefined];
+
+/** How far end `atStart`'s socket mouth lies from its leg's axis point along the rung's axis: where the centre line crosses the
+ *  leg's entry face (`rungEntryOf`, THE choice), or null where it does not (fu 479: a typed depth is measured from it). */
+function mouthAt(leg: Board, line: Pick<RungLine, 'p0' | 'p1'>, atStart: boolean): number | null {
+  const { p, w } = endOf(line, atStart);
+  const { face, from } = rungEntryOf(leg, w);
+  return faceCrossing(leg, p, w, face, from);
+}
+
+/**
+ * The fit between `legs` (end 0 at `line.p0`) for a section `sec`; the refusal is T1a's out-of-reach sentence. Each end's tip
+ * WANTS to sit at its leg's axis, or, with a typed depth `d` (fu 479), `d` in from its socket's mouth; the stock length is the
+ * span between those rounded DOWN to the grid, the slack split evenly, so each tip stops short of where it wants by the same
+ * amount. With no depth typed both want 0, which is the default arithmetic exactly (`tips` equal, `mid` the axis points' middle).
+ */
+function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, units: Units, nameOf: (b: Board) => string,
+  depths: Depths = NO_DEPTHS): Fit | string {
   const k = line.axis;
   const D = Math.abs(line.p1[k] - line.p0[k]);
-  const L = floorToGrid(D, units);
-  const tipAt = (D - L) / 2;
+  const want: number[] = [];
+  for (const [i, atStart] of ENDS.entries()) {
+    const d = depths[i];
+    if (d === undefined) { want.push(0); continue; }
+    const mouth = mouthAt(legs[i]!, line, atStart);
+    if (mouth === null) return stretcherOutOfReach(nameOf(legs[i]!));
+    want.push(mouth - d);
+  }
+  const span = D - want[0]! - want[1]!;
+  const L = floorToGrid(span, units);
+  if (L <= EPS) return stretcherTooDeep(nameOf(legs[0]), nameOf(legs[1]));
+  const tips: [number, number] = [want[0]! + (span - L) / 2, want[1]! + (span - L) / 2];
   // The rung's section must lie on each leg's entry face, with the tip inside (T1a), before any station is measured.
   const exits: number[][] = [];
   for (const [i, atStart] of ENDS.entries()) {
     const leg = legs[i]!;
-    const e = onEntryFace(leg, line, sec, atStart, tipAt) ? cornerExits(leg, line, sec, atStart) : null;
+    const e = onEntryFace(leg, line, sec, atStart, tips[i]!) ? cornerExits(leg, line, sec, atStart) : null;
     if (!e) return stretcherOutOfReach(nameOf(leg));
     exits.push(e);
   }
@@ -316,11 +344,13 @@ function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, unit
   const S = floorToGrid(D - sA - sB, units);
   const slack = (D - sA - sB) - S;
   // Each shoulder's distance from its leg's axis point, the slack split evenly; each tenon what that placement leaves.
-  const c = (line.p0[k] + line.p1[k]) / 2;
+  // The rung's centre: the axis points' middle, moved toward the end whose tip stops further short (equal tips: exactly the middle).
+  const sign = line.p1[k] >= line.p0[k] ? 1 : -1;
+  const c = (line.p0[k] + line.p1[k]) / 2 + (tips[0] === tips[1] ? 0 : sign * (tips[0] - tips[1]) / 2);
   const cross = line.p0[k === 0 ? 2 : 0];
   const h = line.p0[1];
   return {
-    L, tipAt, exits: [exits[0]!, exits[1]!], shoulders: [sA + slack / 2, sB + slack / 2],
+    L, tips, depths, exits: [exits[0]!, exits[1]!], shoulders: [sA + slack / 2, sB + slack / 2],
     mid: k === 0 ? [c, h, cross] : [cross, h, c],
   };
 }
@@ -336,12 +366,13 @@ function endsFacing(rung: Board, line: RungLine, mid: V3): readonly [RoundTenon[
 }
 
 /** End `atStart`'s socket in `leg` (`rungSocketRow`, spec §3.4): along the rung's exact axis, its depth to the tip (`tipAt`
- *  short of the axis point), or `socketTooSteep`. Leg-local, so the holes already in the leg do not change it. */
-function socketFor(leg: Board, line: RungLine, atStart: boolean, diameter: number, tipAt: number, units: Units, name: string):
-  Omit<HoleRow, 'id'> | string {
+ *  short of the axis point) rounded up, or a typed `depth` EXACT (fu 479; the tip is then at most half a grid step short of
+ *  its bottom), or `socketTooSteep`. Leg-local, so the holes already in the leg do not change it. */
+function socketFor(leg: Board, line: RungLine, atStart: boolean, diameter: number, tipAt: number, units: Units, name: string,
+  depth?: number): Omit<HoleRow, 'id'> | string {
   const { p, w } = endOf(line, atStart);
   const axis: WorldAxis = { p: line.p0, u: line.axis === 0 ? [1, 0, 0] : [0, 0, 1] };
-  const r = rungSocketRow(leg, axis, w, diameter, along(p, w, tipAt), tenonStep(units));
+  const r = rungSocketRow(leg, axis, w, diameter, along(p, w, tipAt), tenonStep(units), depth);
   return typeof r === 'string' ? socketTooSteep(name) : r;
 }
 
@@ -393,7 +424,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   const k = line.axis;
   const fit = fitOn(legs, line, squareSection(o.size), doc.units, nameOf);
   if (typeof fit === 'string') return refuse(fit);
-  const { L, tipAt, exits, shoulders, mid } = fit;
+  const { L, tips, exits, shoulders, mid } = fit;
 
   // The rung: flat, its length along the axis (turn 0 along X, 90 along Z), centred between the axis points.
   const position = centredOn(mid, k === 0 ? [L, o.size, o.size] : [o.size, o.size, L]);
@@ -404,7 +435,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
     grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
   });
   const endAt = endsFacing(base, line, mid);
-  const tenons: RoundTenon[] = ENDS.map((_, i) => ({ id: nextId(), end: endAt[i]!, diameter: o.diameter, length: shoulders[i]! - tipAt }));
+  const tenons: RoundTenon[] = ENDS.map((_, i) => ({ id: nextId(), end: endAt[i]!, diameter: o.diameter, length: shoulders[i]! - tips[i]! }));
   if (tenons.some((t) => t.length <= EPS)) return refuse(stretcherOutOfReach(nameOf(legs[tenons.findIndex((t) => t.length <= EPS)]!)));
   const rung = withTenons(base, tenons);
   for (const t of tenons) {
@@ -436,7 +467,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
     if (leg.holes.some((r) => r.count === 1 && boreAlongAxis(leg, r, axis) && enters(leg, r, shoulder, out, t.length))) {
       return refuse(stretcherDifferentSocket(nameOf(leg)));
     }
-    const r = socketFor(leg, line, atStart, o.diameter, tipAt, doc.units, nameOf(leg));
+    const r = socketFor(leg, line, atStart, o.diameter, tips[i]!, doc.units, nameOf(leg));
     if (typeof r === 'string') return refuse(r);
     const row: HoleRow = { ...r, id: nextId() };
     const faults = holeFaults({ ...leg, holes: [...leg.holes, row] }, row, { camPairs: false });
@@ -537,6 +568,40 @@ export function rungLegAt(world: readonly Board[], rung: Board, t: RoundTenon): 
 }
 
 /** A found stretcher (spec §6.2). */
+/** One end of a seated stretcher, for its depth field (fu 479): the tenon's `end`, its leg, its depth into the leg (the typed one
+ *  when stored, else what the rung shows: mouth to tip along the axis) and whether it is typed. */
+interface StretcherEnd { end: RoundTenon['end']; leg: Board; depth: number; typed: boolean }
+
+/** A SEATED stretcher's two ends in tenon order (fu 479), or null for a part `stretcherOf` does not find seated. Reads only. */
+export function stretcherEnds(world: readonly Board[], rung: Board): [StretcherEnd, StretcherEnd] | null {
+  const found = stretcherOf(world, rung);
+  if (!found || !found.seated) return null;
+  const line = rungLine(found.legs[0], found.legs[1], found.height);
+  if (typeof line === 'string') return null;
+  const pair = tenonPair(rung)!;
+  const out: StretcherEnd[] = [];
+  for (const [i, atStart] of ENDS.entries()) {
+    const t = pair[i]!;
+    const leg = found.legs[i]!;
+    const mouth = mouthAt(leg, line, atStart);
+    if (mouth === null) return null;
+    const { p, w } = endOf(line, atStart);
+    const tip = tenonSegment(rung, t)[1];
+    out.push({ end: t.end, leg, depth: t.depth ?? mouth - dot(sub(tip, p), w), typed: t.depth !== undefined });
+  }
+  return [out[0]!, out[1]!];
+}
+
+/** `rung` with end `end`'s tenon given typed depth `depth` (fu 479), or the depth removed (`null`: to the leg's axis; never
+ *  stored as `undefined`). The same object when nothing changes. */
+export function withTenonDepth(rung: Board, end: RoundTenon['end'], depth: number | null): Board {
+  const ts = tenonsOf(rung);
+  const t = ts.find((x) => x.end === end);
+  if (!t || (t.depth ?? null) === depth) return rung;
+  const { depth: _drop, ...rest } = t;
+  return withTenons(rung, ts.map((x) => (x === t ? (depth === null ? rest : { ...rest, depth }) : x)));
+}
+
 export interface FoundStretcher {
   /** The legs in tenon order: the `min` tenon's leg, then the `max` tenon's. */
   legs: [Board, Board];
@@ -733,7 +798,9 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
     const line = rungLine(legs[0], legs[1], found.height, [nameOf(legs[0]), nameOf(legs[1])]);
     if (typeof line === 'string') return line;
     if (line.axis !== rungAxisOf(rung)) return stretcherTurned(nameOf(rung));
-    const fit = fitOn(legs, line, sectionOf(rung, line.axis), doc.units, nameOf);
+    // Each end's typed depth (fu 479), by tenon order: kept across every re-fit.
+    const pair = tenonPair(rung)!;
+    const fit = fitOn(legs, line, sectionOf(rung, line.axis), doc.units, nameOf, [pair[0].depth, pair[1].depth]);
     if (typeof fit === 'string') return fit;
     const keep = (v: number, stored: number) => (Math.abs(v - stored) <= EPS ? stored : v);
     const length = keep(fit.L, rung.length);
@@ -742,7 +809,7 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
     // The rung's min end must still face its min tenon's leg (line.p0): a rung reversed along its axis runs the other way.
     const moved0 = { ...rung, length, position };
     if (endsFacing(moved0, line, fit.mid)[0] !== 'min') return stretcherTurned(nameOf(rung));
-    const tenons = tenonPair(rung)!.map((t, i) => ({ ...t, length: keep(fit.shoulders[i]! - fit.tipAt, t.length) }));
+    const tenons = pair.map((t, i) => ({ ...t, length: keep(fit.shoulders[i]! - fit.tips[i]!, t.length) }));
     const bad = tenons.findIndex((t) => t.length <= EPS);
     if (bad >= 0) return stretcherOutOfReach(nameOf(legs[bad]!));
     const next = withTenons(moved0, tenonsOf(rung).map((t) => tenons.find((x) => x.id === t.id) ?? t));
@@ -752,7 +819,7 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
     }
     const rows: Omit<HoleRow, 'id'>[] = [];
     for (const [i, atStart] of ENDS.entries()) {
-      const r = socketFor(legs[i]!, line, atStart, tenons[i]!.diameter, fit.tipAt, doc.units, nameOf(legs[i]!));
+      const r = socketFor(legs[i]!, line, atStart, tenons[i]!.diameter, fit.tips[i]!, doc.units, nameOf(legs[i]!), fit.depths[i]);
       if (typeof r === 'string') return r;
       const old = m.rows[i];
       rows.push(old && rowsAgree(old, r) ? old : r);

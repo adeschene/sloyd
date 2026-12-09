@@ -49,6 +49,14 @@ export const stretcherTurned = (rung: string) => `${rung} would now run the othe
 /** A stale tenon with two equally near candidate bores (§6.2). */
 export const stretcherAmbiguous = (leg: string) => `${leg} has two sockets this tenon could be in — remove one.`;
 
+/** Typed depths (fu 479) leaving no rung between the tips (legs all but touching: a deeper depth makes the rung LONGER; a depth
+ *  past a leg's far side is the socket fault). */
+export const stretcherTooDeep = (a: string, b: string) => `${a} and ${b} are too close for a rung with those depths.`;
+/** A tenon's typed depth into its leg (fu 479): the field's label, and the button that puts the default back. */
+export const stretcherDepthLabel = (leg: string) => `Depth into ${leg}`;
+export const STRETCHER_TO_AXIS = "To the leg's axis";
+export const stretcherToAxisLabel = (leg: string) => `Depth into ${leg}: back to the leg's axis`;
+
 /** INTERNAL (the store's `fitStretcher` on a part `stretcherOf` does not find; the button is never shown for one): not
  *  user copy from the spec, so it is short and plain. */
 export const STRETCHER_NOT_A_STRETCHER = 'This part is not a stretcher.';
