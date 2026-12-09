@@ -240,3 +240,32 @@ On production: bundle hash, CSP and storage cleared, as usual. No paid runs.
   one in this opening (a late read never undoes a choice). Only the user's change writes. An id this build does not know keeps the
   default. Adopting a smaller sheet starts it again when Start at is past its cells, as a change does. Start at is still not stored.
 - **Cost if wrong.** One small localStorage key; no project data, no schema change, rollback free (an older build ignores the key).
+
+## Amended 2026-12-09 — more sticker stock and a typed stock (fu 528; the user's pick 2026-12-09)
+
+- **Seven more presets**, Letter then A4, the four of v1 unchanged: Avery 5161 / 8161 (20, 4" × 1"), 5162 / 8162 (14, 4" × 1-1/3"),
+  5164 / 8164 (6, 4" × 3-1/3"), L7159 (24, 63.5 × 33.9 mm), L7161 (18, 63.5 × 46.6 mm), L7162 (16, 99.1 × 33.9 mm), L7165 (8, 99.1 ×
+  67.7 mm). `defaultStock` looks up by id (`avery-5160`, `l7160`), never by position.
+- **Claude's call: the new presets' margins and pitches are DERIVED.** Each count and label size is Avery's published one; no
+  published margins or pitches could be fetched (avery.co.uk refused automated reads). Each grid is centred on its page, and each pitch
+  is the v1 stock's of the same label width, column count and paper (4" × 2 on Letter: 4.1875", left 5/32"; 63.5 mm × 3 on A4: 66.04
+  mm, left 7.25; 99.1 mm × 2: 101.6 mm, left 4.65), rows butted. Check: the tests pin the published count and size, pitches no
+  smaller than the label, margins not negative and the page fit; the browser measured every cell against its geometry (within 0.01
+  px). **Cost if wrong:** a sheet printed a fraction off on real stock. A real print on each is owed (fu 998 (a)).
+- **Claude's call: the type size per preset steps with the label's height** (1" 7pt as v1, ~1.3" 8pt, 1.8" 9pt, 2" 10pt (v1's 5163),
+  2.7" 11pt, 3.3" 12pt). Check: no filled cell overflows with a long part and project name on any stock (browser row 1).
+- **A typed stock**, `Custom — your sheet's sizes`, the Stock select's last option. Its fields (Page: Letter or A4, Columns, Rows,
+  Label width, Label height, Top margin, Left margin, Across pitch, Down pitch) sit above the pages, never printed. Lengths are typed
+  in the project's units and stored in INCHES. Choosing Custom starts from the remembered typed stock, else from the stock showing.
+- **`customFault` is the ONE decider** (inv 5: refuse, never clamp): a size or pitch under 1/16" (`Label sizes and pitches must be at
+  least 1/16".`), an overlap (`Labels would overlap across: the across pitch is less than the label width.` / `… down: the down pitch
+  is less than the label height.`), or the grid off the page (`The labels run <n> past the right edge of the page.` / `… bottom edge
+  …`). A field's edit that would fault is refused in that field with the sentence; the Page select's refusal shows under the fields.
+  The size fields also floor at 1/16" themselves (`Must be at least 1/16"`).
+- **Storage.** `sloyd.labels.v1` gains `custom` beside `stock` (`{ layout: 1, stock, custom }`), layout unchanged:
+  `getCustomLabelStock` / `setCustomLabelStock`; each write keeps the other field; the read checks SHAPE only (page, whole counts
+  1–1000, positive finite sizes, margins ≥ 0) and the sheet judges fit with `customFault`, ignoring a stored stock that no longer fits.
+  Exactly the nine geometry keys are stored. **Cost if wrong:** browser settings only; an older build reads `custom` as an unknown id
+  (the units' default) and, on its next write, drops the typed stock. Rollback free.
+- **Claude's call: a typed stock's type size by height** (`customFontPt`: under 1.2" 7pt, under 1.6" 8pt, under 2.5" 10pt, else
+  12pt), the presets' own steps coarsened.
