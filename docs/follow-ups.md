@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-09i (fu 536; no schema change):** MERGED `d70b2aa8`, DEPLOYED 2026-12-09 (`index-CzdRjnEz.js`, CSS `index-Z3Lr4T8p.css`; rollback to `89b5456a` free) on the user's "merge and deploy". Browser check 3/3 PASS. OWED: the user's read of `Space at`, `Spacing kind`, `Gap`, `Pitch`, `Spacing`, `Space at the typed gap along X` (and pitch) and `the lowest part along the axis stays`.
+- **Follow-ups 2026-12-09i (fu 536; no schema change):** MERGED `d70b2aa8`, DEPLOYED 2026-12-09 (`index-CzdRjnEz.js`, CSS `index-Z3Lr4T8p.css`; rollback to `89b5456a` free) on the user's "merge and deploy". Browser check 3/3 PASS. The Space at wording APPROVED by the user 2026-12-09; nothing owed.
 - **Follow-ups 2026-12-09h (fu 525, 534, 535, 540; SCHEMA 50):** MERGED `f592c51b` and `89b5456a`, DEPLOYED 2026-12-09 (`index-B8FOuLqD.js`, CSS `index-Xt3aynYa.css`; rollback to `d69f24c7` REFUSES every project saved at 50) on the user's "merge and deploy both". Browser check 5/5 PASS. The Align wording APPROVED by the user 2026-12-09; nothing owed.
 - **Follow-ups 2026-12-09g (fu 996 (a); no schema change):** MERGED `d69f24c7`, DEPLOYED 2026-12-09 (`index-iWizuJTS.js`, CSS `index-pHFhcAz1.css`; rollback to `d6929444` free) on the user's "merge and deploy". Browser check 4/4 PASS. The Stock to buy wording APPROVED by the user 2026-12-09; nothing owed.
 - **Follow-ups 2026-12-09f (fu 995 (a); no schema change):** MERGED `d6929444`, DEPLOYED 2026-12-09 (`index-ByaTAm2W.js`; rollback to `8dae8307` free) on the user's "merge and deploy". Browser check 4/4 PASS. The As bought wording APPROVED by the user 2026-12-09; nothing owed. Residue fu 996 ((a) picked by the user 2026-12-09).
@@ -8475,7 +8475,7 @@ follow-up.
 2026-12-09 (`d70b2aa8`, `index-CzdRjnEz.js`). A `Space at` row:
 `Gap`/`Pitch`, a `Spacing` field, `Along X/Y/Z`; the LOWEST part stays (Claude's call), the rest placed from it exactly (inv 25); a pitch
 overlap refused with equal centres' sentence (Claude's call: one sentence for one fault). Browser check 3/3 PASS
-(`docs/browser-verification-followups-2026-12-09i.md`). OWED: the user's read of the new wording. No residue.
+(`docs/browser-verification-followups-2026-12-09i.md`). The wording APPROVED by the user 2026-12-09. No residue.
 
 **537. Align and space evenly: a viewport gesture, and the copy (align, 2026-10-28).** No handle or drag in v1. The copy (`Align`,
 `to <name> (selected first)`, the nine button words, `Space evenly` / `Along X`, the refusal) and the panel by eye are owed to the user
