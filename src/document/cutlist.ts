@@ -997,6 +997,19 @@ export const buyingWeightNote = (pounds: number | null, units: Units): string =>
 export const boughtWeightNote = (pounds: number, unplaced: number, units: Units): string =>
   `As bought: ${approxWeight(pounds, units)}${unplaced === 0 ? '' : `, not counting ${unplaced === 1 ? '1 part' : `${unplaced} parts`} not placed`}.`;
 
+/**
+ * Buying's total stock weight (fu 996), under the money total: `stockWeights`, with what it leaves out NAMED (a material with no
+ * density; parts Buying could not place). Nothing weighed at all reads `not known` (never `about 0 lb`), as the project line does.
+ */
+export function boughtTotalLine(s: WeightSummary, unplaced: number, catalog: MaterialCatalog, units: Units): string {
+  if (nothingWeighed(s)) return `Stock to buy: weight not known (${joinLabels(s.unweighed, catalog)} ${s.unweighed.length === 1 ? 'has' : 'have'} no density)`;
+  const left = [
+    ...(s.unweighed.length > 0 ? [`${joinLabels(s.unweighed, catalog)} (no density)`] : []),
+    ...(unplaced > 0 ? [`${unplaced} part${unplaced === 1 ? '' : 's'} not placed`] : []),
+  ];
+  return `Stock to buy: ${approxWeight(s.pounds, units)}${left.length > 0 ? `, not counting ${left.join(' and ')}` : ''}`;
+}
+
 /** Properties' Weight value (weight spec §5.2): `about 6.2 lb`, `about 6.2 lb, not counting Ash`, or `not known`. */
 export function weightSentence(s: WeightSummary, catalog: MaterialCatalog, units: Units): string {
   if (nothingWeighed(s)) return 'not known';

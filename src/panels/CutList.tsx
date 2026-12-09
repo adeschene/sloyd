@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
-import { boughtWeightNote, buyingWeightNote } from '../document/cutlist';
-import { stockWeight, weightByMaterial } from '../document/weight';
+import { boughtTotalLine, boughtWeightNote, buyingWeightNote } from '../document/cutlist';
+import { stockWeight, stockWeights, weightByMaterial } from '../document/weight';
 import { catalogOf } from '../document/materials';
 import { isMetric } from '../units/length';
 import { PartDiagram } from './PartDiagram';
@@ -333,6 +333,12 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
               </div>
             )}
             <p className="cutlist-buying-total">{purchase.totalLabel}</p>
+            {/* fu 996: the load to haul; only when something is bought. */}
+            {[...bought.values()].some((v) => v > 0) && (
+              <p className="cutlist-buying-total cutlist-buying-weight-total">
+                {boughtTotalLine(stockWeights(bought, catalog), purchase.entries.reduce((n, e) => n + e.unplaceable, 0), catalog, flat.units)}
+              </p>
+            )}
           </section>
         )}
       </div>

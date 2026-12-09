@@ -93,4 +93,52 @@ describe('weight on the Plans sheet and in Buying (fu 524)', () => {
     render(<CutList onClose={() => {}} />);
     expect(boughtNote('Plywood')).toBeNull();
   });
+
+  // fu 996: the total stock weight under the money total.
+  const totalLine = () => document.querySelector('.cutlist-buying-weight-total')?.textContent ?? null;
+  const ply = (o: { small?: boolean; huge?: boolean; oak?: boolean } = {}) => ({ ...createDocument('Ply'), boards: [
+    ...(o.small ? [createBoard({ id: 'a', name: 'Small', material: 'plywood', length: 20, width: 10, thickness: 0.75 })] : []),
+    ...(o.huge ? [createBoard({ id: 'b', name: 'Huge', material: 'plywood', length: 100, width: 50, thickness: 0.75, position: [0, 1, 0] as [number, number, number] })] : []),
+    ...(o.oak ? [createBoard({ id: 't', name: 'Top', material: 'oak', length: 24, width: 12, thickness: 1, position: [0, 2, 0] as [number, number, number] })] : []),
+  ] });
+
+  it('two materials: the sum of the As bought weights (72 lb of plywood + 9.53 lb of oak)', () => {
+    act(() => useStore.getState().replaceDocument(ply({ small: true, oak: true })));
+    render(<CutList onClose={() => {}} />);
+    expect(totalLine()).toBe('Stock to buy: about 82 lb');
+  });
+
+  it('metric: in kg', () => {
+    act(() => useStore.getState().replaceDocument(table({ metric: true })));
+    render(<CutList onClose={() => {}} />);
+    expect(totalLine()).toBe('Stock to buy: about 4.3 kg');
+  });
+
+  it('a material with no density is named; a part not placed is counted; both together', () => {
+    act(() => useStore.getState().replaceDocument(table({ ash: true })));
+    const a = render(<CutList onClose={() => {}} />);
+    expect(totalLine()).toBe('Stock to buy: about 9.5 lb, not counting Ash (no density)');
+    a.unmount();
+    act(() => useStore.getState().replaceDocument(ply({ small: true, huge: true })));
+    const b = render(<CutList onClose={() => {}} />);
+    expect(totalLine()).toBe('Stock to buy: about 72 lb, not counting 1 part not placed');
+    b.unmount();
+    const t = table({ ash: true });
+    act(() => useStore.getState().replaceDocument({ ...t, boards: [...t.boards,
+      createBoard({ id: 'h1', name: 'Huge', material: 'plywood', length: 100, width: 50, thickness: 0.75, position: [0, 5, 0] }),
+      createBoard({ id: 'h2', name: 'Huge 2', material: 'plywood', length: 100, width: 50, thickness: 0.75, position: [0, 6, 0] })] }));
+    render(<CutList onClose={() => {}} />);
+    expect(totalLine()).toBe('Stock to buy: about 9.5 lb, not counting Ash (no density) and 2 parts not placed');
+  });
+
+  it('nothing weighed: not known, naming the material; nothing bought: no line', () => {
+    act(() => useStore.getState().replaceDocument({ ...createDocument('A'), materials: [ash],
+      boards: [createBoard({ id: 'l', name: 'Leg', material: ash.id, length: 12, width: 2, thickness: 2 })] }));
+    const a = render(<CutList onClose={() => {}} />);
+    expect(totalLine()).toBe('Stock to buy: weight not known (Ash has no density)');
+    a.unmount();
+    act(() => useStore.getState().replaceDocument(ply({ huge: true })));
+    render(<CutList onClose={() => {}} />);
+    expect(totalLine()).toBeNull();
+  });
 });

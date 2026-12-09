@@ -186,6 +186,23 @@ export function stockWeight(material: string, cubicInches: number, catalog: Mate
   return density === undefined ? null : pounds(cubicInches, density);
 }
 
+/**
+ * The stock bought IN ALL (fu 996, Buying's total): every material that buys something (`bought` > 0), weighed by `stockWeight`;
+ * a material with no density adds nothing and is named in `unweighed` (catalog order). Never a silent undercount (inv 63).
+ */
+export function stockWeights(bought: ReadonlyMap<string, number>, catalog: MaterialCatalog): WeightSummary {
+  let total = 0;
+  const missing: string[] = [];
+  for (const [material, v] of bought) {
+    if (!(v > 0)) continue;
+    const w = stockWeight(material, v, catalog);
+    if (w === null) missing.push(material);
+    else total += w;
+  }
+  const order = catalog.ids;
+  return { pounds: total, unweighed: missing.sort((a, b) => rank(order, a) - rank(order, b) || a.localeCompare(b)) };
+}
+
 /** The parts `partIds` names (flat ids), each core plus its own strips. `loose`: `flat`'s loose joints when the caller has them
  *  (Properties' `looseJointsOf`, fu 910); omitted, `jointFills` recognises them. */
 export function selectionWeight(flat: FlatDocument, partIds: ReadonlySet<string>, loose?: readonly LooseJoint[]): WeightSummary {
