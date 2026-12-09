@@ -1,7 +1,9 @@
-import type { FlatDocument } from './types';
+import type { Board, FlatDocument, SloydDocument } from './types';
 import { materialKind } from './types';
 import { catalogOf } from './materials';
 import type { CutList } from './cutlist';
+import { coreSize } from './banding';
+import { hardwareTotals, hardwareUseText } from './hardware';
 import { formatLength, formatSize, isMetric, type Units } from '../units/length';
 
 /**
@@ -110,6 +112,37 @@ export interface PartLabel {
   grain: string | null;
   project: string;
   copy: string | null;
+  /** A banded part's FINISHED size (fu 531): `Finished <length> × <width>`, the piece's own board (the model is the finished
+   *  size, inv 54) where its core differs. ABSENT on a band-free part and a strip, so their labels are byte for byte as before. */
+  finished?: string;
+}
+
+/** A hardware type's sticker (fu 531), for the bag it goes in: its name, its total (`hardwareTotals`, the ONE counter, inv 55),
+ *  where it goes (the cut list's own where-used line) and the project. */
+export interface HardwareLabel {
+  kind: 'hardware';
+  key: string;
+  name: string;
+  total: string;
+  uses: string;
+  project: string;
+}
+
+export type SheetLabel = PartLabel | HardwareLabel;
+export const isHardwareLabel = (l: SheetLabel): l is HardwareLabel => 'kind' in l && l.kind === 'hardware';
+
+/** One label per hardware type in use, in `hardwareTotals`' order (fu 531). The biscuit and Domino lines count like any other. */
+export function hardwareLabelsOf(doc: SloydDocument): HardwareLabel[] {
+  return hardwareTotals(doc).map((t) => ({
+    kind: 'hardware', key: `hw:${t.type.id}`, name: t.type.name, total: `${t.total} in all`, uses: hardwareUseText(t), project: doc.name,
+  }));
+}
+
+/** `Finished <length> × <width>` when a banded piece's core is smaller than the piece, else null (fu 531). Thickness never changes. */
+function finishedLine(board: Board | undefined, flat: FlatDocument): string | null {
+  if (!board) return null;
+  const core = coreSize(board, flat.bandTypes);
+  return core.length === board.length && core.width === board.width ? null : `Finished ${formatSize([board.length, board.width], flat.units)}`;
 }
 
 const GRAIN_TEXT = { length: 'grain along length', width: 'grain across', thickness: 'end grain' } as const;
@@ -117,6 +150,7 @@ const GRAIN_TEXT = { length: 'grain along length', width: 'grain across', thickn
 /** One label per PHYSICAL piece the cut list asks for — every row, strip rows included, each copy — in display order. */
 export function labelsOf(flat: FlatDocument, list: CutList): PartLabel[] {
   const catalog = catalogOf(flat);
+  const boards = new Map(flat.boards.map((b) => [b.id, b]));
   const out: PartLabel[] = [];
   for (const group of list.groups) {
     const material = catalog.label(group.material);
@@ -126,6 +160,8 @@ export function labelsOf(flat: FlatDocument, list: CutList): PartLabel[] {
       // metric size carries its unit once (`508 × 89 × 19 mm`), never `row.dims`' own ` mm` mid-string.
       const size = `${formatSize([row.length, row.width, group.thickness], flat.units)}${row.nominal ? ` (${row.nominal})` : ''}`;
       for (let k = 1; k <= row.qty; k += 1) {
+        // A strip row has no boards: no finished line. Each piece reads its OWN board (a row's pieces share a core and bands).
+        const finished = row.boardIds.length > 0 ? finishedLine(boards.get(row.boardIds[k - 1]!), flat) : null;
         out.push({
           key: `${row.key}#${k}`,
           number: row.number,
@@ -135,6 +171,7 @@ export function labelsOf(flat: FlatDocument, list: CutList): PartLabel[] {
           grain: grainless ? null : GRAIN_TEXT[row.grain],
           project: flat.name,
           copy: row.qty === 1 ? null : `${k} of ${row.qty}`,
+          ...(finished === null ? {} : { finished }),
         });
       }
     }
@@ -147,11 +184,11 @@ export function labelsOf(flat: FlatDocument, list: CutList): PartLabel[] {
  * page skipped (a partly used sheet), `null` for a skipped or empty cell. No labels, no pages. `startAt` is a legal 1-based
  * cell number (the field refuses any other, never clamps).
  */
-export function pagesOf(labels: readonly PartLabel[], stock: LabelStock, startAt: number): (PartLabel | null)[][] {
+export function pagesOf<T>(labels: readonly T[], stock: LabelStock, startAt: number): (T | null)[][] {
   if (labels.length === 0) return [];
   const n = stockCells(stock);
-  const cells: (PartLabel | null)[] = [...Array<null>(startAt - 1).fill(null), ...labels];
-  const pages: (PartLabel | null)[][] = [];
+  const cells: (T | null)[] = [...Array<null>(startAt - 1).fill(null), ...labels];
+  const pages: (T | null)[][] = [];
   for (let i = 0; i < cells.length; i += n) {
     const page = cells.slice(i, i + n);
     pages.push([...page, ...Array<null>(n - page.length).fill(null)]);

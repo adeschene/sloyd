@@ -133,7 +133,7 @@ src/
 │   │                     on the leg's axis, entering from the top, through boreRow; pinned by literal), rungEntryOf (a leg's LONG
 │   │                     face whose leaned outward normal is nearest the direction toward the other leg, first in axisFrame order on
 │   │                     a tie), faceCrossing (THE line-meets-a-face test: the t, or null when parallel or off the face, 1e-9),
-│   │                     rungSocketRow (a rung's BLIND row along its world axis, the depth to the tip rounded UP to the step;
+│   │                     rungSocketRow (a rung's BLIND row along its world axis, the depth to the tip rounded UP to the step, or a TYPED depth exact (fu 479; throws if the tip would pass it);
 │   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), dowelLegRow (a dowel's
 │   │                     BLIND row along its world line, depth EXACT, aprons inv 66; rungSocketRow and it share lineEntry, the ONE entry and mouth), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;
 │   │                     the axis line through a leg top in the TOUCH band; none for a matched leg), boredDiameter (the found legs' sockets'
@@ -148,7 +148,7 @@ src/
 │   │                     edge (a TYPE-only `Units`; its sentences come from stretcherText.ts and carry no length): rungLine (the legs' axis points at y = h, exactly one of X/Z apart by > 1e-6,
 │   │                     made exactly axis-aligned; out of reach / not square), shoulderStation (the four corner lines' exits from
 │   │                     the leaned bodies — bodySpans, THE line-vs-body clip, cornerExits —, the largest), gapOf (the shoulder gap,
-│   │                     ruling P1), fitOn (L and S floored to the grid, the slack split, the tips; the entry-face pre-check
+│   │                     ruling P1), fitOn (L and S floored to the grid, the slack split, the tips; a TYPED depth's claim, `mouthAt`, fu 479; the entry-face pre-check
 │   │                     onEntryFace, ruling T1a), stretcherPlan (every refusal in order, the rung as a WORLD part, `container`,
 │   │                     `legs` one per storage target, `notes`, `gap`; reuse by seatedIn unless another part's tenon holds the row —
 │   │                     holderOf, THE held test, shared with usedRow; ruling TFa —, holeFaults on a trial document),
@@ -157,16 +157,19 @@ src/
 │   │                     rungLegAt (THE finder: the first UPRIGHT part in world order a tenon's centre segment meets by > TOUCH),
 │   │                     stretcherOf (an unleaned, level rung whose two tenons find two different legs; `seated`, `height`, `gap`;
 │   │                     legs in tenon order), refitPlan (the closure — every stretcher using a row a member uses, one per stored
-│   │                     rung, rulings T3d/T3e —, each re-planned at its own height; rows moved in place, ids kept; usedRow's stale
+│   │                     rung, rulings T3d/T3e — and every SHAPE-MATE of a member, fu 479 —, each re-planned at its own height; rows moved in place, ids kept; usedRow's stale
 │   │                     rule: the nearest blind bore of the diameter not holding another part's seated tenon; throws for a
 │   │                     non-stretcher); exported for aprons (inv 60): rungLine's `notSquare` and legRefusal's `mirrored` sentence parameters,
-│   │                     bodySpans, floorToGrid, holesKey, rowsAgree, legsByTarget (THE per-storage-target grouping of a plan's `legs`; `mortises` carried only for a target whose mortises the plan wrote); stretchers.test.ts
+│   │                     bodySpans, floorToGrid, holesKey, rowsAgree, legsByTarget (THE per-storage-target grouping of a plan's `legs`; `mortises` carried only for a target whose mortises the plan wrote);
+│   │                     the typed depth (fu 479): stretcherEnds (per seated end: the leg, the typed depth or the one the rung shows, `typed`),
+│   │                     withTenonDepth (the same object when unchanged), STRETCHER_MIN_DEPTH (the floor, TOUCH + the largest half step); stretchers.test.ts, store.stretcherDepth.test.ts
 │   ├── stretcherText.ts  THE stretchers words (→ units: it produces strings), verbatim: the refusals (stretcherTurnedLeg,
 │   │                     STRETCHER_SIZE_POSITIVE, STRETCHER_NOT_SQUARE, stretcherOutOfReach, STRETCHER_CONTAINERS, stretcherMirrored,
 │   │                     stretcherSocketFaulted, stretcherTaken, stretcherDifferentSocket, stretcherClosureDisagrees, stretcherTurned, stretcherAmbiguous), stretcherLinkNote,
 │   │                     stretcherReadout / stretcherStale (the rung's readout, formatLength with the document's units; the gap rounded UP,
 │   │                     ceilToTick, under "up to"), the
-│   │                     section's heading, fields and buttons; STRETCHER_NOT_A_STRETCHER (internal, ruling T4b)
+│   │                     section's heading, fields and buttons; the typed depth's (fu 479): stretcherDepthLabel, STRETCHER_TO_AXIS,
+│   │                     stretcherToAxisLabel, stretcherTooDeep, stretcherTooShallow; STRETCHER_NOT_A_STRETCHER (internal, ruling T4b)
 │   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; the LOOSE joint, fu 674: `loosePlan` frames the apron and joins both contacts through `looseTenonPlan`, all or nothing, and on LINKED legs (fu 931) plans them standing alone, writes a union into the Shape (exact matches reused) and searches the typed half-depth shallower when the union faults; in an assembly placed more than once (fu 931, copies) the apron goes into the assembly, built at its world placement and added through `insertAtWorld`; `apronOf`'s `'loose'` kind reads pairs from `looseTenonJoints` and throws without `doc`; Fit's `usedLooseMortise` / `movedLegMortise` keep the apron's mortises and move the leg's in place, the recogniser asserted; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1; `TenonApronOptions.haunched` gives each tenon a world-UP haunch (inset 0, a third of the length) and each mortise the step via `mortiseFor`'s `haunch`, Fit again re-steps a kept haunch or refuses with `apronHaunchUnkept` / `apronHaunchAngle`, haunched tenons chunk 2; `haunchStrip` reads a stored haunched tenon as `mortiseFor` takes it: `dir` world up or down along the apron's vertical width edge toward `haunchFrom`'s side, `width` from the section's edge out to `haunchInset` from the part's face there, `depth` the haunch's length plus the clearance), the ONE planner, no → units edge (a TYPE-only `Units`;
 │   │                     its sentences come from apronText.ts); deterministic apart from the ids it mints (nextId): apronFrame (the run through
 │   │                     rungLine at y_m, each end cut ON the leg's entry face plane taken into the apron's frame — a single-slope end miter, `across`
@@ -1232,7 +1235,7 @@ src/
 │   │                     per-view lines `{ id, from, to, a, b, label }`, the label assembled HERE, inv 19) and `detachedNote`. → units (`formatLengthBare`,
 │   │                     for the sheet's labels alone). `validateDimensions` is in document.ts (schema 33)
 │   ├── labels.ts         THE part-label home (part labels): LABEL_STOCKS (Avery 5160–5164, L7159–L7165: v1's four exact, fu 528's seven derived), defaultStock (by id), the typed stock (fu 528: CustomGeometry in inches, customStock, toCustom, geometryOf, customFault the ONE decider, customFontPt, CUSTOM_MIN_SIZE),
-│   │                     stockCells, cellBox, labelsOf (one PartLabel per piece, from buildCutList), pagesOf (startAt) (→ units)
+│   │                     stockCells, cellBox, labelsOf (one PartLabel per piece, from buildCutList; a banded piece's `finished` line from its own board, fu 531), hardwareLabelsOf (fu 531: one HardwareLabel per type from hardwareTotals), isHardwareLabel, pagesOf (generic; startAt) (→ units)
 │   ├── weight.ts         THE weight home (inv 63): woodVolume (boardBodies volumes, memoised on PartGeometry), stripVolume, coreWeight,
 │   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills, then keyedMiters' keyFills, then looseTenons' looseFills (gated on hasLooseCandidates; inv 71's equal-volume swap), JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); stockWeights (fu 996: Buying's total, the ONE sum of the stock bought, no-density materials named); stockWeight (fu 995: the stock BOUGHT, `buildPurchase`'s `bought` volume at the catalog density; Buying's As bought note its only reader); weightByMaterial (fu 524, Buying: weightOf split by material, the same terms, null where no density; the known values sum to weightOf and the nulls are its unweighed); tipDensities (fu 525: the tip check's ONE density read; per grounded part, null unless two or more distinct, all-known densities); numbers only (no → units)
 │   ├── purchase.ts       (by the piece: the cheapest of a plan per preferred opener when priced, fu 269) ShopSettings + defaultShop/validateShop (browser-level prices; built-in AND custom-shaped ids

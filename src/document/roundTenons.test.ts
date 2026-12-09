@@ -20,7 +20,14 @@ const max: RoundTenon = { id: 't2', end: 'max', diameter: 1, length: 1.5 };
 
 describe('round tenons: the stored form (round tenons spec §3.1)', () => {
   it('TENON_FIELDS covers every key but id', () => {
-    expect(Object.keys(TENON_FIELDS).sort()).toEqual(Object.keys(min).filter((k) => k !== 'id').sort());
+    // Every optional key too (a stretcher's typed `depth`, fu 479): a tenon carrying all of them.
+    const full: Required<RoundTenon> = { ...min, depth: 0.75 };
+    expect(Object.keys(TENON_FIELDS).sort()).toEqual(Object.keys(full).filter((k) => k !== 'id').sort());
+  });
+  it('a typed depth tells two tenons apart; an absent one leaves the string as it was (fu 479)', () => {
+    expect(sameTenon({ ...min, depth: 0.5 }, min)).toBe(false);
+    expect(sameTenon({ ...min, depth: 0.5 }, { ...min, depth: 0.5 })).toBe(true);
+    expect(tenonValues(min)).toBe('min|1|1.5');
   });
 
   it('sameTenon ignores the id and nothing else; -0 is told apart', () => {

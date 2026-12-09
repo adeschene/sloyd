@@ -20,9 +20,9 @@ import { isLevelled, levelPlan, levelUsersDisagree, type LevelPlan } from '../do
 import { socketPlan } from '../document/legSockets';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
-import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
+import { refitPlan, stretcherOf, stretcherPlan, withTenonDepth } from '../document/stretchers';
 import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type LooseApronOptions, type TenonApronOptions } from '../document/aprons';
-import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
+import { STRETCHER_NOT_A_STRETCHER, STRETCHER_SIZE_POSITIVE } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
 import { applyDovetails, dovetailCutRefusal, dovetailPartners, dovetailPlan } from '../document/dovetails';
@@ -796,6 +796,13 @@ interface StoreState {
    */
   fitStretcher: (rungId: string) => string | null;
   /**
+   * A stretcher tenon's typed depth into its leg (fu 479): `depth` written on world rung `rungId`'s `end` tenon (null removes it:
+   * to the leg's axis), then the rung's closure re-fit (`refitPlan`, which keeps every stored depth) — ONE edit, one undo entry;
+   * a refusal (the plan's sentence, or a depth not > 0) writes nothing. The same depth: nothing, no entry (inv 4). Null on
+   * success; null and nothing while exploded or gesturing, or for a stale id.
+   */
+  setStretcherDepth: (rungId: string, end: 'min' | 'max', depth: number | null) => string | null;
+  /**
    * Add apron (aprons spec §6.1) between world legs `legIds`: `apronPlan` decides every refusal before `edit()` (its sentence
    * returned), then ONE `edit`: the apron inserted into the legs' container and written to its world placement through the
    * write-back (inv 46), each leg storage target's holes through `mapWorld` once (a Shape once, inv 45), and on the tenon
@@ -1550,6 +1557,56 @@ export const useStore = create<StoreState>((set, get) => {
     }
     for (const id of owners) dropHeldIfGone(id);
   };
+
+  /**
+   * Fit the stretcher again's write (fu 479 shares it with `setStretcherDepth`): `refitPlan` on `base` (the current document, or
+   * it with a typed depth written), the zone and slot refusals before `edit()`, then ONE edit writing `base` with the plan.
+   */
+  const writeRefit = (base: SloydDocument, rungId: string): string | null => {
+    const world0 = worldParts(base);
+    const plan = refitPlan(base, rungId);
+    if (typeof plan === 'string') return plan;
+    // Before edit(), as Add stretcher (fu 508, 664): a socket the re-fit MOVES into a dovetail or finger zone refuses; a row it
+    // leaves where it was (one already in a zone: a kept state) is not judged again.
+    for (const l of plan.legs) {
+      const leg = world0.find((b) => b.id === l.id)!;
+      const zone = holesZoneRefusal(base, leg, newRows(leg.holes, l.holes));
+      if (zone) return zone;
+      // Differential (`addedMiterSlotFaults`): a fault the re-fit leaves where it was is KEPT, not judged again.
+      const slot = slotRefusal(base, leg, { ...leg, holes: l.holes }); // splined miters spec §4
+      if (slot) return slot;
+    }
+    const patches = new Map(plan.rungs.map((r) => [r.id, r.patch]));
+    const holes = new Map(plan.legs.map((l) => [l.id, l.holes]));
+    // Inv 4: refitPlan returns a full plan for a fitted rung (every value the stored one, new arrays), so a part whose
+    // planned values are its own is left as the SAME object; when none changes, mapWorld returns the same document and
+    // edit() pushes no entry.
+    // A re-fit patches only `length`, `position` and `tenons` (refitPlan's contract); any other key is an internal error,
+    // never silently compared by reference (a fresh array would make every no-op Fit an undo entry).
+    const samePatched = (b: Board, k: string, v: unknown): boolean => {
+      if (k === 'length') return v === b.length;
+      if (k === 'position') return (v as number[]).every((x, i) => x === b.position[i]);
+      if (k === 'tenons') {
+        const next = (v as RoundTenon[] | undefined) ?? [];
+        const own = tenonsOf(b);
+        return next.length === own.length && next.every((t, i) => t.id === own[i]!.id && sameTenon(t, own[i]!));
+      }
+      throw new Error(`fitStretcher: refitPlan patched ${k}`);
+    };
+    const unchanged = (b: Board, patch: Partial<Board> | undefined, rows: HoleRow[] | undefined) =>
+      (rows === undefined || sameRows(rows, b.holes))
+      && (patch === undefined || Object.entries(patch).every(([k, v]) => samePatched(b, k, v)));
+    edit(() => mapWorld(base, (w) => w.map((b) => {
+      const patch = patches.get(b.id);
+      const rows = holes.get(b.id);
+      if ((!patch && !rows) || unchanged(b, patch, rows)) return b;
+      return { ...b, ...(patch ?? {}), ...(rows ? { holes: rows } : {}) };
+    })));
+    // Inv 24: the rungs' length and ends moved, and so did the sockets.
+    judgeHeld();
+    return null;
+  };
+
 
   const dropHeldIfGone = (boardId: string) => {
     // `heldBoard` is redundant for `grabbed` (its type says board-owned) and
@@ -3385,47 +3442,22 @@ export const useStore = create<StoreState>((set, get) => {
       if (!rung) return null; // a stale id
       // refitPlan throws for a part that is not a stretcher: the button shows only for one.
       if (!stretcherOf(world0, rung)) return STRETCHER_NOT_A_STRETCHER;
-      const plan = refitPlan(doc0, rungId);
-      if (typeof plan === 'string') return plan;
-      // Before edit(), as Add stretcher (fu 508, 664): a socket the re-fit MOVES into a dovetail or finger zone refuses; a row it
-      // leaves where it was (one already in a zone: a kept state) is not judged again.
-      for (const l of plan.legs) {
-        const leg = world0.find((b) => b.id === l.id)!;
-        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
-        if (zone) return zone;
-        // Differential (`addedMiterSlotFaults`): a fault the re-fit leaves where it was is KEPT, not judged again.
-        const slot = slotRefusal(doc0, leg, { ...leg, holes: l.holes }); // splined miters spec §4
-        if (slot) return slot;
-      }
-      const patches = new Map(plan.rungs.map((r) => [r.id, r.patch]));
-      const holes = new Map(plan.legs.map((l) => [l.id, l.holes]));
-      // Inv 4: refitPlan returns a full plan for a fitted rung (every value the stored one, new arrays), so a part whose
-      // planned values are its own is left as the SAME object; when none changes, mapWorld returns the same document and
-      // edit() pushes no entry.
-      // A re-fit patches only `length`, `position` and `tenons` (refitPlan's contract); any other key is an internal error,
-      // never silently compared by reference (a fresh array would make every no-op Fit an undo entry).
-      const samePatched = (b: Board, k: string, v: unknown): boolean => {
-        if (k === 'length') return v === b.length;
-        if (k === 'position') return (v as number[]).every((x, i) => x === b.position[i]);
-        if (k === 'tenons') {
-          const next = (v as RoundTenon[] | undefined) ?? [];
-          const own = tenonsOf(b);
-          return next.length === own.length && next.every((t, i) => t.id === own[i]!.id && sameTenon(t, own[i]!));
-        }
-        throw new Error(`fitStretcher: refitPlan patched ${k}`);
-      };
-      const unchanged = (b: Board, patch: Partial<Board> | undefined, rows: HoleRow[] | undefined) =>
-        (rows === undefined || sameRows(rows, b.holes))
-        && (patch === undefined || Object.entries(patch).every(([k, v]) => samePatched(b, k, v)));
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => {
-        const patch = patches.get(b.id);
-        const rows = holes.get(b.id);
-        if ((!patch && !rows) || unchanged(b, patch, rows)) return b;
-        return { ...b, ...(patch ?? {}), ...(rows ? { holes: rows } : {}) };
-      })));
-      // Inv 24: the rungs' length and ends moved, and so did the sockets.
-      judgeHeld();
-      return null;
+      return writeRefit(doc0, rungId);
+    },
+
+    setStretcherDepth: (rungId, end, depth) => {
+      if (readOnly() || get().gesturing) return null;
+      if (depth !== null && !(Number.isFinite(depth) && depth > 0)) return STRETCHER_SIZE_POSITIVE;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      const rung = world0.find((b) => b.id === rungId);
+      if (!rung) return null; // a stale id
+      if (!stretcherOf(world0, rung)) return STRETCHER_NOT_A_STRETCHER;
+      const typed = withTenonDepth(rung, end, depth);
+      if (typed === rung) return null; // inv 4: the same depth writes nothing
+      // The depth written through the write-back (a linked rung's tenons are SHARED, inv 45: its mates take it too), then the
+      // closure re-fit on that document, in ONE edit; a refusal writes neither.
+      return writeRefit(mapWorld(doc0, (ws) => ws.map((b) => (b.id === rungId ? typed : b))), rungId);
     },
 
     addApron: (legIds, o) => {

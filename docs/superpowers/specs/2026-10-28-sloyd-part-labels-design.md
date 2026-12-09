@@ -269,3 +269,19 @@ On production: bundle hash, CSP and storage cleared, as usual. No paid runs.
   (the units' default) and, on its next write, drops the typed stock. Rollback free.
 - **Claude's call: a typed stock's type size by height** (`customFontPt`: under 1.2" 7pt, under 1.6" 8pt, under 2.5" 10pt, else
   12pt), the presets' own steps coarsened.
+
+## Amended 2026-12-09 — a banded part's finished size, and hardware labels (fu 531; the user's pick 2026-12-09)
+
+- **Replaces §2's non-goals** "labels for hardware" and "a finished-size line on a banded part's label".
+- **Finished size.** A banded part's label adds a line under its cut size, `Finished <length> × <width>` (the two the bands
+  change; thickness never changes), read from the piece's OWN board (the model is the finished size, inv 54), so two pieces sharing
+  a row at display precision each print their own. Only where the core differs from the piece: a band-free part and a strip have
+  no `finished` key and are byte for byte as before.
+- **Hardware labels.** A `Hardware labels` checkbox in the sheet's header, shown only when a hardware type is in use; off on each
+  opening (view state, never stored — Claude's call: a sheet of part labels is the common print, and counts and stock stay as
+  before unless asked). Ticked, one label per type in use follows the parts' labels, in `hardwareTotals`' order (the ONE counter,
+  inv 55; a marked biscuit or Domino type's derived line included): the type's name, `<n> in all`, the cut list's where-used line
+  (`hardwareUseText`, truncated on the label: the cut list carries it whole) and the project. No number (a hardware type has no
+  cut-list row). Counted in `<n> labels on <m> sheets`.
+- **Check.** Unit tests pin both (mutated); the browser measured no overflow on any of the eleven stocks with both lines present.
+- **Cost if wrong.** Display only; no stored data, no schema change, rollback free.

@@ -3,8 +3,11 @@ import { useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
-import { defaultHeight, rungSize, rungTenon, stretcherOf, stretcherPlan } from '../document/stretchers';
-import { ADD_STRETCHER, FIT_STRETCHER, STRETCHER_FIELDS, STRETCHER_HEADING, stretcherReadout, stretcherStale } from '../document/stretcherText';
+import { STRETCHER_MIN_DEPTH, defaultHeight, rungSize, rungTenon, stretcherEnds, stretcherOf, stretcherPlan } from '../document/stretchers';
+import {
+  ADD_STRETCHER, FIT_STRETCHER, STRETCHER_FIELDS, STRETCHER_HEADING, STRETCHER_TO_AXIS, stretcherDepthLabel, stretcherReadout, stretcherStale,
+  stretcherToAxisLabel,
+} from '../document/stretcherText';
 import { holeLengthText } from '../document/holeText';
 import { DimensionField } from './DimensionField';
 
@@ -94,6 +97,7 @@ export function StretcherSection({ legIds, onAdded }: { legIds: [string, string]
 export function StretcherReadout({ board, notes }: { board: Board; notes: readonly string[] }) {
   const doc = useStore((s) => s.doc);
   const fitStretcher = useStore((s) => s.fitStretcher);
+  const setStretcherDepth = useStore((s) => s.setStretcherDepth);
   const [error, setError] = useState<string | null>(null);
   // Any document change retires a refused Fit's alert (a leg edit or an undo can fix it with the rung object unchanged).
   useEffect(() => setError(null), [doc, board]);
@@ -102,7 +106,10 @@ export function StretcherReadout({ board, notes }: { board: Board; notes: readon
     if (!f) return null;
     const names = displayNames(doc);
     const [a, b] = f.legs.map((l) => names.get(l.id) ?? l.name) as [string, string];
-    return { seated: f.seated, text: f.seated ? stretcherReadout(a, b, f.height, f.gap, doc.units) : stretcherStale(a, b) };
+    // Each end's depth into its leg (fu 479), a seated rung only: typed when stored, else what the rung shows now.
+    const ends = f.seated ? stretcherEnds(worldParts(doc), board) : null;
+    return { seated: f.seated, text: f.seated ? stretcherReadout(a, b, f.height, f.gap, doc.units) : stretcherStale(a, b),
+      ends: ends?.map((e) => ({ ...e, legName: names.get(e.leg.id) ?? e.leg.name })) ?? null };
   }, [doc, board]);
   if (!found) return null;
   return (
@@ -111,6 +118,18 @@ export function StretcherReadout({ board, notes }: { board: Board; notes: readon
       <p className="field-note" role={found.seated ? undefined : 'status'}>{found.text}</p>
       {notes.map((n) => <p key={n} className="link-note">{n}</p>)}
       {!found.seated && <button className="add-cut" onClick={() => setError(fitStretcher(board.id))}>{FIT_STRETCHER}</button>}
+      {found.ends?.map((e) => (
+        // A typed depth is written and the rung re-fit at once; a refusal is the field's own (inv 5). The button puts the
+        // default (to the leg's axis) back the same way.
+        <div className="stretcher-depth" key={e.end}>
+          <DimensionField label={stretcherDepthLabel(e.legName)} value={e.depth} units={doc.units} min={STRETCHER_MIN_DEPTH}
+            onCommit={(v) => setStretcherDepth(board.id, e.end, v) ?? undefined} />
+          {e.typed && (
+            <button className="link-button" aria-label={stretcherToAxisLabel(e.legName)}
+              onClick={() => setError(setStretcherDepth(board.id, e.end, null))}>{STRETCHER_TO_AXIS}</button>
+          )}
+        </div>
+      ))}
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
   );

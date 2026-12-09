@@ -1903,3 +1903,6 @@ select.input { cursor: pointer; }
 .labels-custom-fields { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; border: 0; padding: 0 0 12px; margin: 0; }
 .labels-custom-fields > * { width: 9em; }
 @media print { .labels-custom-fields { display: none; } }
+/* Fu 531: a hardware label's where-used line truncates (the cut list carries it whole); the Hardware labels toggle. */
+.labels-uses { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.labels-hardware { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
