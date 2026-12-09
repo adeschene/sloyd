@@ -1074,7 +1074,7 @@ export function dovetailMisfits(boards: readonly Board[]): DovetailMisfit[] {
 }
 
 /** A stored dovetail no part meets (fu 979): its partner was moved away or deleted. */
-export interface DovetailOrphan { part: string; dovetail: string }
+interface DovetailOrphan { part: string; dovetail: string }
 
 /**
  * THE dovetail orphan decider (fu 979, orphaned joints spec D1; notes only, never a check kind, as the misfit decider). `boards`
