@@ -16,8 +16,9 @@ import type { LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
 import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, withinBound, worldSlopes } from '../document/lean';
-import { isLevelled, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
-import { socketPlan } from '../document/legSockets';
+import { isLevelled, levelledOnFloor, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
+import { fittedTop, isSocketOf, socketPlan } from '../document/legSockets';
+import { levelFaces } from '../document/leanContacts';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan, withTenonDepth } from '../document/stretchers';
@@ -1098,6 +1099,190 @@ export type MortiseEdit = Pick<Mortise, 'station' | 'inset' | 'long' | 'short' |
 const newRows = (before: readonly HoleRow[], after: readonly HoleRow[]): HoleRow[] =>
   after.filter((r) => !before.some((o) => o.id === r.id && sameHoleRow(o, r)));
 
+/** The FIRST occurrence per storage target (components spec §4.1): two placements of one stored part must not both send an
+ *  edit. Module level so the pure planners below share it with the store. */
+function onePerTarget(doc: SloydDocument, ids: Iterable<string>): Set<string> {
+  const seen = new Set<string>();
+  const out = new Set<string>();
+  for (const id of ids) {
+    const k = storageKey(doc, id) ?? id;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.add(id);
+  }
+  return out;
+}
+
+/** The world parts sharing `b`'s storage: its Shape's users, or every placement of its stored part (levelEnds' rule). */
+function storageMates(doc: SloydDocument, world: readonly Board[], b: Board): Board[] {
+  const key = storageKey(doc, b.id);
+  return world.filter((w) => (b.shape !== undefined ? w.shape === b.shape : storageKey(doc, w.id) === key));
+}
+
+/**
+ * Level the ends on `doc0`, the world part `id` (splayed legs spec §5): the next document, a refusal sentence, or null (no
+ * lean, or nothing would change). The button's body, extracted unchanged for the leg follow (fu 436 + 448), which passes
+ * `topAt`: each user's top height BEFORE its edit (spec "The top stays where it was"); with it the no-op guard is the
+ * follow's own (a follow runs after an edit that changed the leg).
+ */
+function levelDoc(doc0: SloydDocument, id: string, topAt?: ReadonlyMap<string, number>, meet?: ReadonlyMap<string, readonly [number, number]>):
+  SloydDocument | string | null {
+  const world = worldParts(doc0);
+  const b = world.find((w) => w.id === id);
+  if (!b || !leans(b)) return null; // controller ruling 3: no lean, nothing to level (the button is not shown)
+  // Every user (a Shape's) and every placement (one stored part's): length and angle cuts are shared between them.
+  const users = storageMates(doc0, world, b);
+  const own = levelPlan(b, doc0.units, { name: nameOf(doc0, b), topAt: topAt?.get(b.id) });
+  if (typeof own === 'string') return own;
+  // One shared length levels them all only when their pivots stand at one world height (§5).
+  const ys = users.map((w) => leanMap(w)!.pivot[1]);
+  if (Math.max(...ys) - Math.min(...ys) > 1e-9) {
+    const names = displayNames(doc0);
+    return levelUsersDisagree([...new Set(users.map((w) => names.get(w.id) ?? w.name))]);
+  }
+  const plans = new Map<string, LevelPlan>([[b.id, own]]);
+  for (const w of users) {
+    if (w === b) continue;
+    const p = levelPlan(w, doc0.units, { name: nameOf(doc0, w), topAt: topAt?.get(w.id) });
+    if (typeof p === 'string') return p; // shared cuts and one pivot height: unreachable, but never half-written
+    // The single shared write (ruling 1) relies on every user's own plan agreeing on the length; one that did not
+    // would silently leave its foot off the floor. An internal invariant, not user copy: throw.
+    if (Math.abs(p.length - own.length) > 1e-9) throw new Error(`levelEnds: user ${w.id} plans length ${p.length}, ${b.id} ${own.length}`);
+    plans.set(w.id, p);
+  }
+  // The follow's `meet`: each user moved across (x, z) so its axis crosses its old top height where it did before the edit.
+  if (meet) {
+    for (const [uid, p] of plans) {
+      const at = meet.get(uid);
+      const y = topAt?.get(uid);
+      if (!at || y === undefined) continue;
+      const w = users.find((x) => x.id === uid)!;
+      const now = axisAt({ ...w, length: p.length, position: p.position }, y);
+      plans.set(uid, { ...p, position: [p.position[0] + at[0] - now[0], p.position[1], p.position[2] + at[1] - now[1]] });
+    }
+  }
+  if (!topAt && users.every((w) => isLevelled(w, doc0.units))) return null; // inv 4: nothing would change
+  // Controller ruling 1: the SHARED fields (length, angle cuts, and the holes and mortises re-anchored with them: angled
+  // holes §7, apron tenons spec §6) are written ONCE, through `b` — the Shape carries them to every other user in its own
+  // hand (each user's own world cuts would be disagreeing edits across a mirror) — and each storage target's OWN position
+  // from its own plan (one per target: placements share it).
+  const writes = onePerTarget(doc0, [b.id, ...users.map((w) => w.id)]);
+  return mapWorld(doc0, (w) => w.map((x) => {
+    if (!writes.has(x.id)) return x;
+    const p = plans.get(x.id)!;
+    return x.id === b.id
+      ? { ...x, length: p.length, position: p.position, angleCuts: p.angleCuts, holes: p.holes, ...(p.mortises ? { mortises: p.mortises } : {}) }
+      : { ...x, position: p.position };
+  }));
+}
+
+/** Where a leaning part's axis (`leanMap`'s length direction through its pivot) crosses world height `y`: (x, z). */
+function axisAt(b: Board, y: number): [number, number] {
+  const m = leanMap(b)!;
+  const u = m.applyDir([0, 1, 0]);
+  const t = (y - m.pivot[1]) / u[1];
+  return [m.pivot[0] + t * u[0], m.pivot[2] + t * u[2]];
+}
+
+/**
+ * Bore leg sockets on `doc0`'s world part `seatId` (angled holes spec §5): the next document (with `socketPlan`'s note), a
+ * refusal sentence, or `{ note }` / null when nothing would change. The button's body, extracted unchanged for the leg follow
+ * (fu 436 + 448), which passes `follow` (`socketPlan`'s).
+ */
+function socketDoc(doc0: SloydDocument, seatId: string, diameter: number, tenonLegs: boolean, follow?: ReadonlyMap<string, string>):
+  { doc?: SloydDocument; note?: string } | string | null {
+  // Every refusal (sockets, copies, Level the ends' for a leg, tenons that disagree) is decided here, before edit().
+  const plan = socketPlan(doc0, seatId, diameter, tenonLegs, follow);
+  if (typeof plan === 'string') return plan;
+  const world0 = worldParts(doc0);
+  const seat = world0.find((b) => b.id === seatId);
+  const legs = new Map((plan.legs ?? []).map((l) => [l.id, l.patch]));
+  // Dovetails spec §3.6, before edit(): a new socket in a dovetailed seat's zone, and a tenon fitted to a dovetailed leg.
+  if (seat) {
+    const zone = holesZoneRefusal(doc0, seat, newRows(seat.holes, plan.holes));
+    if (zone) return zone;
+    const slot = slotRefusal(doc0, seat, { ...seat, holes: plan.holes }); // splined miters spec §4
+    if (slot) return slot;
+  }
+  for (const [id, patch] of legs) {
+    const leg = world0.find((b) => b.id === id);
+    if (leg && 'tenons' in patch && hasDovetails(leg)) return dovetailRemoveFirst(nameOf(doc0, leg));
+    if (leg && 'tenons' in patch && fingerSets(leg).length > 0) return boxRemoveFirst(nameOf(doc0, leg));
+    const slot = leg ? slotRefusal(doc0, leg, { ...leg, ...patch }) : null; // splined miters spec §4: a fitted tenon
+    if (slot) return slot;
+  }
+  // inv 4: every leg already has its socket (and, tenoning, its fitted tenon)
+  if (!seat || (plan.holes === seat.holes && legs.size === 0)) return plan.note ? { note: plan.note } : null;
+  // ONE write through this copy (levelEnds' ruling 1): the rows are shared by every copy, and socketPlan has judged
+  // that every copy would store the same ones; each leg patch is one per storage target, a Shape's shared fields once.
+  const holes = plan.holes;
+  const doc = mapWorld(doc0, (w) => w.map((b) => (b.id === seatId ? (holes === b.holes ? b : { ...b, holes })
+    : legs.has(b.id) ? { ...b, ...legs.get(b.id)! } : b)));
+  return plan.note ? { doc, note: plan.note } : { doc };
+}
+
+/**
+ * The LEG FOLLOW (fu 436 + 448, `docs/superpowers/specs/2026-12-09-sloyd-leg-follow-design.md`): `after` (a lean or section
+ * edit of the world parts `ids`, applied to `before`) with every edited leg that was LEVELLED ON THE FLOOR before re-levelled
+ * at its old top height, and every socket it HAD before re-bored into the same row. A follow that would refuse is SKIPPED
+ * (never refuses the edit; the panels' stale notes say it). Pure; the caller writes the result in the edit's own `edit()`.
+ */
+function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<string>): SloydDocument {
+  // Inv 4: an edit that changed nothing follows nothing (the store pushes no entry for the SAME document).
+  if (after === before) return after;
+  const world0 = worldParts(before);
+  const byId = new Map(world0.map((b) => [b.id, b]));
+  const now = new Map(worldParts(after).map((b) => [b.id, b]));
+  /** The edit changed what the follow reads: the lean, or the section (a re-picked equal value changes nothing). */
+  const changed = (b: Board) => {
+    const a = now.get(b.id);
+    return !!a && (a.width !== b.width || a.thickness !== b.thickness || JSON.stringify(a.lean) !== JSON.stringify(b.lean));
+  };
+  const edited = new Map<string, Board>();
+  for (const id of ids) {
+    const b = byId.get(id);
+    if (b && changed(b)) for (const w of storageMates(before, world0, b)) edited.set(w.id, w);
+  }
+  if (edited.size === 0) return after;
+  let doc = after;
+  // Level: one call per storage target, every user at its own old top (its highest level up face, the top cut's).
+  const levelled = [...edited.values()].filter(levelledOnFloor);
+  const topAt = new Map(levelled.map((w) => [w.id, Math.max(...levelFaces(w).filter((f) => f.up).map((f) => f.y))]));
+  // And where its axis met that height (spec "The top stays where it was"): a lean turns about the stock's top, above the cut,
+  // so without this the joint with the seat would walk on every lean edit.
+  const meet = new Map(levelled.map((w) => [w.id, axisAt(w, topAt.get(w.id)!)] as const));
+  const done = new Set<string>();
+  for (const w of levelled) {
+    if (done.has(w.id)) continue;
+    for (const m of storageMates(before, world0, w)) done.add(m.id);
+    const r = levelDoc(doc, w.id, topAt, meet);
+    if (r !== null && typeof r !== 'string') doc = r;
+  }
+  // Sockets: the BEFORE pairing, grouped per seat storage (every copy's legs in one plan, so the copies are compared whole).
+  const groups = new Map<string, { seat: string; follow: Map<string, string>; diameters: number[]; fitted: boolean[] }>();
+  for (const seat of world0) {
+    if (leans(seat) || seat.holes.length === 0) continue;
+    for (const row of seat.holes) {
+      for (const leg of edited.values()) {
+        if (!isSocketOf(seat, row, leg)) continue;
+        const key = seat.shape ?? storageKey(before, seat.id) ?? seat.id;
+        const g = groups.get(key) ?? { seat: seat.id, follow: new Map<string, string>(), diameters: [], fitted: [] };
+        g.follow.set(leg.id, row.id);
+        g.diameters.push(row.diameter);
+        g.fitted.push(fittedTop(seat, leg, row.diameter, before.units));
+        groups.set(key, g);
+      }
+    }
+  }
+  for (const g of groups.values()) {
+    if (g.diameters.some((d) => Math.abs(d - g.diameters[0]!) > 1e-9)) continue; // one diameter per seat (spec)
+    // A FITTED top tenon (Tenon the legs' own) is re-fitted with its socket; a hand-typed one, or a mix, is left alone.
+    const r = socketDoc(doc, g.seat, g.diameters[0]!, g.fitted.every((f) => f), g.follow);
+    if (r !== null && typeof r !== 'string' && r.doc) doc = r.doc;
+  }
+  return doc;
+}
+
 export const useStore = create<StoreState>((set, get) => {
   /**
    * The ONE place a new selection is written. `selectBoard`, `toggleSelected`,
@@ -1534,17 +1719,7 @@ export const useStore = create<StoreState>((set, get) => {
 
   /** The FIRST occurrence per storage target (components spec §4.1): two
    *  placements of one stored part must not both send an edit. */
-  const oneEditPerTarget = (doc: SloydDocument, ids: Iterable<string>): Set<string> => {
-    const seen = new Set<string>();
-    const out = new Set<string>();
-    for (const id of ids) {
-      const k = storageKey(doc, id) ?? id;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      out.add(id);
-    }
-    return out;
-  };
+  const oneEditPerTarget = onePerTarget;
 
   /** Every held point on a part (`heldBoard`), judged point-precisely (components spec §4.2):
    *  an edit inside a definition moves parts in EVERY copy, so judging only the
@@ -2206,8 +2381,13 @@ export const useStore = create<StoreState>((set, get) => {
       const shapeOf = new Map(world.map((b) => [b.id, b.shape]));
       const mates = sameSideFirst(get().doc, others, (id) => { const sh = shapeOf.get(id); return sh === undefined ? undefined : sideOfShape.get(sh); });
       const o = new Set([...oneEditPerTarget(get().doc, [...t, ...mates])].filter((id) => !t.has(id)));
-      edit((doc) => mapWorld(withHardwareTypes(withBandTypes(adopt ? upsertMaterials(doc, adopt) : doc, bandTypes), hardwareTypes), (w) => w.map((b) =>
-        t.has(b.id) ? patchBoard(b, patch) : o.has(b.id) ? patchBoard(b, shared) : b)));
+      // fu 436 + 448: a SECTION edit (width or thickness) outside a gesture carries the leg follow in the same edit.
+      const follows = ('width' in patch || 'thickness' in patch) && !get().gesturing;
+      edit((doc) => {
+        const patched = mapWorld(withHardwareTypes(withBandTypes(adopt ? upsertMaterials(doc, adopt) : doc, bandTypes), hardwareTypes), (w) => w.map((b) =>
+          t.has(b.id) ? patchBoard(b, patch) : o.has(b.id) ? patchBoard(b, shared) : b));
+        return follows ? followLegs(doc, patched, t) : patched;
+      });
 
       // Point-precise, and AFTER the edit for the reason dropHeldIfGone's own
       // comment gives: the question is what the board offers once the edit has
@@ -3280,7 +3460,11 @@ export const useStore = create<StoreState>((set, get) => {
       if (next.size === 0) return null;
       // A world-part edit: `mapWorld` lowers the lean through every turn and mirror on the path, and a shaped part's
       // into its Shape once; `lean: undefined` removes it everywhere (treeEdit's ABSENT).
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => (next.has(b.id) ? { ...b, lean: next.get(b.id) } : b))));
+      // fu 436 + 448: a lean (never Clear) carries the leg follow in the same edit: levelled ends re-levelled, sockets re-bored.
+      edit((doc) => {
+        const leaned = mapWorld(doc, (w) => w.map((b) => (next.has(b.id) ? { ...b, lean: next.get(b.id) } : b)));
+        return world === null ? leaned : followLegs(doc, leaned, next.keys());
+      });
       // Inv 24: a lean moves the part's snap points (they compose the lean), so held points are re-judged.
       judgeHeld();
       return null;
@@ -3288,45 +3472,9 @@ export const useStore = create<StoreState>((set, get) => {
 
     levelEnds: (id) => {
       if (readOnly() || get().gesturing) return null;
-      const doc0 = get().doc;
-      const world = worldParts(doc0);
-      const b = world.find((w) => w.id === id);
-      if (!b || !leans(b)) return null; // controller ruling 3: no lean, nothing to level (the button is not shown)
-      // Every user (a Shape's) and every placement (one stored part's): length and angle cuts are shared between them.
-      const key = storageKey(doc0, id);
-      const users = world.filter((w) => (b.shape !== undefined ? w.shape === b.shape : storageKey(doc0, w.id) === key));
-      const own = levelPlan(b, doc0.units, { name: nameOf(doc0, b) });
-      if (typeof own === 'string') return own;
-      // One shared length levels them all only when their pivots stand at one world height (§5).
-      const ys = users.map((w) => leanMap(w)!.pivot[1]);
-      if (Math.max(...ys) - Math.min(...ys) > 1e-9) {
-        const names = displayNames(doc0);
-        return levelUsersDisagree([...new Set(users.map((w) => names.get(w.id) ?? w.name))]);
-      }
-      const plans = new Map<string, LevelPlan>([[b.id, own]]);
-      for (const w of users) {
-        if (w === b) continue;
-        const p = levelPlan(w, doc0.units, { name: nameOf(doc0, w) });
-        if (typeof p === 'string') return p; // shared cuts and one pivot height: unreachable, but never half-written
-        // The single shared write (ruling 1) relies on every user's own plan agreeing on the length; one that did not
-        // would silently leave its foot off the floor. An internal invariant, not user copy: throw.
-        if (Math.abs(p.length - own.length) > 1e-9) throw new Error(`levelEnds: user ${w.id} plans length ${p.length}, ${b.id} ${own.length}`);
-        plans.set(w.id, p);
-      }
-      if (users.every((w) => isLevelled(w, doc0.units))) return null; // inv 4: nothing would change
-      // Controller ruling 1: the SHARED fields (length, angle cuts, and the holes and mortises re-anchored with them: angled
-      // holes §7, apron tenons spec §6)
-      // are written ONCE, through `b` — the Shape carries
-      // them to every other user in its own hand (each user's own world cuts would be disagreeing edits across a
-      // mirror) — and each storage target's OWN position from its own plan (one per target: placements share it).
-      const writes = oneEditPerTarget(doc0, [b.id, ...users.map((w) => w.id)]);
-      edit((doc) => mapWorld(doc, (w) => w.map((x) => {
-        if (!writes.has(x.id)) return x;
-        const p = plans.get(x.id)!;
-        return x.id === b.id
-          ? { ...x, length: p.length, position: p.position, angleCuts: p.angleCuts, holes: p.holes, ...(p.mortises ? { mortises: p.mortises } : {}) }
-          : { ...x, position: p.position };
-      })));
+      const next = levelDoc(get().doc, id);
+      if (typeof next === 'string' || next === null) return next;
+      edit(() => next);
       // Inv 24: the ends and length moved every user's snap points.
       judgeHeld();
       return null;
@@ -3335,38 +3483,16 @@ export const useStore = create<StoreState>((set, get) => {
     boreLegSockets: (seatId, diameter, tenonLegs = false) => {
       if (readOnly() || get().gesturing) return null;
       if (!(Number.isFinite(diameter) && diameter > 0)) return null;
-      const doc0 = get().doc;
-      // Every refusal (sockets, copies, Level the ends' for a leg, tenons that disagree) is decided here, before edit().
-      const plan = socketPlan(doc0, seatId, diameter, tenonLegs);
-      if (typeof plan === 'string') return plan;
-      const world0 = worldParts(doc0);
-      const seat = world0.find((b) => b.id === seatId);
-      const legs = new Map((plan.legs ?? []).map((l) => [l.id, l.patch]));
-      // Dovetails spec §3.6, before edit(): a new socket in a dovetailed seat's zone, and a tenon fitted to a dovetailed leg.
-      if (seat) {
-        const zone = holesZoneRefusal(doc0, seat, newRows(seat.holes, plan.holes));
-        if (zone) return zone;
-        const slot = slotRefusal(doc0, seat, { ...seat, holes: plan.holes }); // splined miters spec §4
-        if (slot) return slot;
+      const r = socketDoc(get().doc, seatId, diameter, tenonLegs);
+      if (typeof r === 'string' || r === null) return r;
+      if (r.doc) {
+        const next = r.doc;
+        edit(() => next);
+        // Inv 24: a bore swallows the lattice points in its mouth, and a fitted leg's length and ends move its points.
+        judgeHeld();
       }
-      for (const [id, patch] of legs) {
-        const leg = world0.find((b) => b.id === id);
-        if (leg && 'tenons' in patch && hasDovetails(leg)) return dovetailRemoveFirst(nameOf(doc0, leg));
-        if (leg && 'tenons' in patch && fingerSets(leg).length > 0) return boxRemoveFirst(nameOf(doc0, leg));
-        const slot = leg ? slotRefusal(doc0, leg, { ...leg, ...patch }) : null; // splined miters spec §4: a fitted tenon
-        if (slot) return slot;
-      }
-      // inv 4: every leg already has its socket (and, tenoning, its fitted tenon)
-      if (!seat || (plan.holes === seat.holes && legs.size === 0)) return plan.note ? { note: plan.note } : null;
-      // ONE write through this copy (levelEnds' ruling 1): the rows are shared by every copy, and socketPlan has judged
-      // that every copy would store the same ones; each leg patch is one per storage target, a Shape's shared fields once.
-      const holes = plan.holes;
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === seatId ? (holes === b.holes ? b : { ...b, holes })
-        : legs.has(b.id) ? { ...b, ...legs.get(b.id)! } : b))));
-      // Inv 24: a bore swallows the lattice points in its mouth, and a fitted leg's length and ends move its points.
-      judgeHeld();
       // fu 452: the faulted legs left out are an OUTCOME, not a refusal: `{ note }`, which the panel shows as a note.
-      return plan.note ? { note: plan.note } : null;
+      return r.note ? { note: r.note } : null;
     },
 
     addStretcher: (legIds, height, size, diameter) => {

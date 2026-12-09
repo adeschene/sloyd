@@ -1,3 +1,4 @@
+import { levelledOnFloor } from '../document/levelEnds';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
@@ -114,13 +115,15 @@ describe('the Lean section (splayed legs spec §4)', () => {
     expect(screen.getByText(STALE)).toBeInTheDocument();
   });
 
-  it('no stale note without a level cut, nor once levelled', async () => {
+  it('no stale note without a level cut, nor once levelled, nor after a lean edit (the leg follow); a length edit shows it', async () => {
     open([leg()]);
     expect(screen.queryByText(STALE)).toBeNull();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Level the ends' }));
     expect(part('a').angleCuts.length).toBe(2);
     expect(screen.queryByText(STALE)).toBeNull();
     act(() => { useStore.getState().setLean(['a'], { rake: -5 }); });
+    expect(screen.queryByText(STALE)).toBeNull(); // fu 436: re-levelled in the lean edit
+    act(() => { useStore.getState().updateBoard('a', { length: part('a').length + 1 }); });
     expect(screen.getByText(STALE)).toBeInTheDocument();
   });
 
@@ -279,8 +282,8 @@ describe('the Set select (square-set legs spec §3.2)', () => {
       expect(screen.queryByText(STALE)).toBeNull();
       act(() => useStore.getState().setUnitsDisplay(to));
       expect(screen.queryByText(STALE), `${from} → ${to}`).toBeNull();
-      // Still exact: a lean edit after the switch shows it.
-      act(() => { useStore.getState().setLean(['a'], { rake: -5 }); });
+      // Still exact: a 1/16" length edit after the switch shows it (a lean edit now follows, fu 436).
+      act(() => { useStore.getState().updateBoard('a', { length: part('a').length + 1 / 16 }); });
       expect(screen.getByText(STALE)).toBeInTheDocument();
       cleanup();
     }
@@ -300,12 +303,14 @@ describe('the Set select (square-set legs spec §3.2)', () => {
     expect(screen.queryByText(STALE)).toBeNull();
   });
 
-  it('the stale note appears after a Set change on a levelled leg', async () => {
+  it('a Set change on a levelled leg re-levels it (the leg follow, fu 436): no stale note, the ends level for the new Set', async () => {
     open([leg()]);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Level the ends' }));
     expect(screen.queryByText(STALE)).toBeNull();
     await userEvent.setup().selectOptions(set(), 'square');
-    expect(screen.getByText(STALE)).toBeInTheDocument();
+    expect(part('a').lean?.square).toBe(true);
+    expect(levelledOnFloor(part('a'))).toBe(true);
+    expect(screen.queryByText(STALE)).toBeNull();
   });
 
   it('is disabled while exploded (EditLock)', () => {
