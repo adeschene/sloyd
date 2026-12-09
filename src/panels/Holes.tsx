@@ -5,6 +5,7 @@ import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, default
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
+import { camLockEndWord } from '../document/camJoint';
 import { leans, slopeOf } from '../document/lean';
 import { staleTenonOf } from '../document/tenonJoints';
 import { tenonStale } from '../document/tenonText';
@@ -310,10 +311,17 @@ export function Holes({ board }: { board: Board }) {
   // The store's refusal of an add (a tilt past the bound; angled holes §3.1) shows here, as the panel's other refusals do.
   // A leaning part takes holes like any other (angled holes §7).
   const [error, setError] = useState<string | null>(null);
-  // A refusal belongs to the part and lean it was made for: another part (or a lean change) retires it.
+  // Bore leg sockets' note (fu 452): the faulted legs it left out while boring the others, an outcome shown as a note (the
+  // `link-note` of Loose tenon's and Biscuits' results), never in the alert slot. Every action here sets both.
+  const [note, setNote] = useState<string | null>(null);
+  // A refusal (or note) belongs to the part and lean it was made for: another part (or a lean change) retires it.
   const isLeaning = leans(board);
-  useEffect(() => setError(null), [board.id, isLeaning]);
-  const add = (rows: Omit<HoleRow, 'id'>[]) => setError(addHoleRows(board.id, rows));
+  useEffect(() => { setError(null); setNote(null); }, [board.id, isLeaning]);
+  const show = (r: { note: string } | string | null) => {
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? r.note : null);
+  };
+  const add = (rows: Omit<HoleRow, 'id'>[]) => show(addHoleRows(board.id, rows));
   const units = useStore((s) => s.doc.units);
   // Bore leg sockets (angled holes spec §5): on an unleaned part with a leaning part standing under it. Derived in memos
   // over the document, never a selector returning an array (inv 43's lesson).
@@ -378,8 +386,8 @@ export function Holes({ board }: { board: Board }) {
     // The fitting is metric hardware in both unit systems (cam-and-bolt spec §4.1), so its sizes are named in mm, as the
     // Hinge cup's 35 mm is (browser check 1: an imperial project read "9/16" cam").
     ...camLocks.flatMap(({ e, pair }) => (fitsAll(pair)
-      ? [{ label: `Cam lock, ${e} ${end('length')}`, run: () => add(pair),
-        detail: `15 mm cam and 8 mm bolt bore, 24 mm in from the ${e} ${end('length')}` }]
+      ? [{ label: `Cam lock, ${camLockEndWord(board, e)} ${end('length')}`, run: () => add(pair),
+        detail: `15 mm cam and 8 mm bolt bore, 24 mm in from the ${camLockEndWord(board, e)} ${end('length')}` }]
       : [])),
     ...(fits(camBore) ? [{ label: 'Cam bolt bore', detail: '5 mm bore, 12 mm deep, centred on the broad face', run: () => add([camBore]) }] : []),
   ];
@@ -400,10 +408,11 @@ export function Holes({ board }: { board: Board }) {
             <label htmlFor={`tenon-legs-${board.id}`}>Tenon the legs (replaces their top tenons)</label>
             <input id={`tenon-legs-${board.id}`} type="checkbox" checked={tenonLegs} onChange={(e) => setTenonLegs(e.target.checked)} />
           </div>
-          <button className="add-cut" disabled={diameterRefused} onClick={() => setError(boreLegSockets(board.id, socketDiameter, tenonLegs))}>Bore leg sockets</button>
+          <button className="add-cut" disabled={diameterRefused} onClick={() => show(boreLegSockets(board.id, socketDiameter, tenonLegs))}>Bore leg sockets</button>
         </div>
       )}
       {error && <p className="field-error" role="alert">{error}</p>}
+      {note && <p className="link-note" role="status">{note}</p>}
     </>
   );
 }

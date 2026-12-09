@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-09b (fu 451, 452, 515, 606; no schema change):** BUILT on branch `followups-2026-12-09b` (the user's picks), not merged; full suite and build green. Browser check RUN 2026-12-09, rows 1–4 PASS, row 5 PASS for the build (it found a mark wrapping at its hyphen, fixed `8ef6852d`) (`docs/browser-verification-followups-2026-12-09b.md`). OWED: fu 515's stations line by the user's eye on screen and in print.
 - **Follow-ups 2026-12-09 (fu 989, 978 (d)(g)(l)(m); no schema change):** MERGED `c3352248`, DEPLOYED 2026-12-09 (`index-BEGk1HsC.js`); browser check 2/2 PASS (`docs/browser-verification-move-out-holes.md`); nothing owed. 991 closed; 992 record-only.
 - **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** MERGED `e95ed720`, DEPLOYED 2026-12-09 (`index-BeGBrgYT.js`); copy review fu 990 DONE. Browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`).
 - **X-ray hole voids (fu 830, no schema change):** MERGED `52e13a86`, DEPLOYED 2026-12-08 (`index-DWqntaya.js`); browser check `docs/browser-verification-xray-hole-voids.md`; the user's eye passed the look, the resize and the buried-joint row ("Looks good"); nothing owed.
@@ -7489,12 +7490,28 @@ edge but whose disc does not takes the per-face `faceTriangles` path (the residu
 can leave T-junctions, drawn approximately). An exact ellipse–segment and ellipse–ellipse disjointness test would keep it on the
 one-region path. Perf guards apply (inv 50).
 **Status:** open (minor).
+**Status:** BUILT 2026-12-09 (branch `followups-2026-12-09b`, the user's pick), `ed3ed65e`. MEASURED first: on a flat 20 × 10 × 1-1/2" panel, a row of 5/8" through bores raked 0.3 ACROSS
+(a spindle row) at pitch 0.63–0.64 is clean (rings 0.005–0.015" apart) while its discs (radius r·|bit| ≈ 0.3263) overlap: the top
+face took the fallback split (292 distinct vertices against 148 on the earcut path); on the arched apron the mesh had 1187 unmatched
+edges. Fixed on the DRAWN rings, not the ellipse (the vertices earcut and the wall share; no tilt math outside `holeTilt.ts`): where a
+pair's discs meet and either ring is tilted, `ringsClear` asks `convexApart` (separating axes, HOLE_EPS margin) at all three sites
+(the merged plane, `faceTriangles`, `mortisedFace`); the merged plane's `ringHome` falls back to `convexHome` (mouthHome's exact test,
+now for any convex ring) for a tilted ring whose disc reaches a loop edge. Square pairs keep the disc test alone, byte for byte. Tests:
+the raked row and a raked bore 0.32" from the end watertight on the arch, the row on a mortised flat face watertight, `faceTriangles`
+earcut on the row and the fallback kept where rings truly overlap (pitch 0.6); each site's mutation fails a test. Browser check owed
+(`docs/browser-verification-followups-2026-12-09b.md`).
+**Status:** browser check PASSED 2026-12-09 (rows 1–2 of `docs/browser-verification-followups-2026-12-09b.md`: the raked row and the
+bore beside the end draw clean on the arched apron, the section cap closed). Not merged.
 
 **452. Bore leg sockets: a partial bore's note shows in the alert slot (Task 10 review minor).** When some sockets are bored and a
 faulted one is left out, `boreLegSockets` returns the plan's `note` (`<leg>'s socket would … — move the leg, or choose a smaller
 diameter.`), and the Holes panel shows it where refusals go, though the action succeeded. A distinct, non-error note would read
 better.
 **Status:** open (minor; the user's call on presentation).
+**Status:** BUILT 2026-12-09 (branch `followups-2026-12-09b`, the user's pick: "Dim note text"), `40f40931`. `boreLegSockets` returns `{ note }` when faulted legs were left
+out (or nothing new needed boring); a refusal stays a string. The Holes panel shows the note as a `link-note` with `role="status"`
+(Loose tenon's and Biscuits' result style); refusals stay in the alert slot; every action there sets both. Browser check owed.
+**Status:** browser check PASSED 2026-12-09 (row 3). Not merged.
 
 **453. A matched socket keeps its diameter when the diameter changes (Task 10 review minor).** `socketPlan` leaves a leg whose socket
 already matches (`isSocketOf`: a through bore from the top on its axis, 1e-9) alone, and the match does not compare diameters, so
@@ -8198,6 +8215,15 @@ to a millimetre or two more or less than the printed overall `H` (e.g. 4 tails o
 the chain accumulates the error. Remedy: cumulative stations (each boundary from J's min, rounded once) instead of or beside the spans, the
 way `dovetailLayout` computes every bound directly. Not fixed in the round.
 **Status:** open (small; changes the bench drawing's look, so the user judges it with fu 511).
+**Status:** BUILT 2026-12-09 (branch `followups-2026-12-09b`, the user's pick: "Add a stations line"), `7c2d5167`. MEASURED first, and WIDER than recorded: imperial too. On Auto
+layouts (pin 1/4", 1/16" grid H from 2" to 24") the printed spans miss the printed H on 292 of 353 (up to 1/2"); metric (6 mm pin, whole
+mm 50–600) on 454 of 551 (up to 8 mm). The span chain is kept; under figure A an HTML note (inv 19's note precedent, CSS wraps it)
+reads `Marks from the left edge: 1/4", 1-3/8", …, 10"`: each tick's distance from the BOARD's J-min edge, `span[0] + bound`
+formatted once, so the last is the joint's far edge exactly; an uneven end's plain wood at J's min (`plainMin`, the planner makes it)
+puts the joint's start first. `dovetailBench.ts` `stationsOf`, copy `benchStations` (draft). The readers' digests re-captured
+(`834648eb`) after checking every other reader unchanged. OWED: the user's eye on screen and in print (with the browser check).
+**Status:** browser check 2026-12-09 (row 5) found the line wrapping a mark at its hyphen (`8-` / `5/8"`); FIXED `8ef6852d` (each mark a
+`nowrap` span, the text unchanged), re-checked in imperial and metric. OWED: the user's eye on screen and a real print. Not merged.
 
 ## From the half-blind dovetails round (dovetails chunk 3) — 2026-10-28
 
@@ -8832,6 +8858,13 @@ and hold A only toward the floor. Inv 39's prohibition on dropping (c) stands; t
 in A's own frame, as the Holes panel's `Cam lock, min end` labels do; on a turned shelf these words do not match what the user sees. A copy
 review may move both to world words (the Align words) together.
 **Status:** open (a ruling for the copy review; cost if wrong: one wording change in two places).
+**Status:** BUILT 2026-12-09 (branch `followups-2026-12-09b`, the user's pick: "World words"), `c6ccdabc`. `camEndWord` (`camJointText.ts`) is the one home: the Align words
+lower-cased, `left`/`right` (X), `bottom`/`top` (Y), `back`/`front` (Z), as the `Cam face` select names a face. The joint line reads
+`findCamJoint`'s world `k` and `side` (`Shelf's left end into Left side`, also when the shelf is half-turned); the Add hole presets read
+`camLockEndWord` (`camJoint.ts`, the length end's facing through `endFacing`, inv 44): `Cam lock, left end`, `24 mm in from the left
+end`. Residue, record-only: the hole row's own readout (`camPairLine`, `… 24 mm in from the length min end`) and the row's From
+selects stay part-local, as every hole row's do. Browser check owed.
+**Status:** browser check PASSED 2026-12-09 (row 4, the half-turned shelf included). Not merged.
 
 **607. Cam-and-bolt joint: the build's deferred minors (the SDD ledger, by task).**
 - Task 1 (counts): the count-5 test recomputes the pitch with the implementation's formula (mutation-checked); no narrow-board explicit-count case at the

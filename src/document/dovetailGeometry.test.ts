@@ -1035,49 +1035,51 @@ describe('lips on the edges: every through, half-blind and end-lipped output is 
   ];
   // Captured at f6c2752c, before the J span existed; re-captured for fu 870 (dovetails spec, Amended 2026-11-29: the corners and
   // snap points widened), after checking every other reader's digest, the corners and snaps left out, unchanged against 3b2f063e.
+  // Re-captured for fu 515 (2026-12-09: each bench gains its `stations` line), after checking every digest with `stations`
+  // left out unchanged against these.
   const digests: Record<string, string[]> = {
     'through drawer': [
       'b1406d0eac3ea0e7a766dd3dea1ca0440625138c74e45558a16492249168330a',
       '1f9a63a6fedbeba23cfe440af83fdf37ee8b6154929809058511dfd50a65e0b2',
-      '7674dcb1903a0b725d5056376e75450e2dc7e07609dba1e11cef921317f06827',
-      '26dda82ee93ee85f9d6c3a2a4401bd6b7e3f8d662b19cfd5703ca8f3fc9e7d5a',
+      '2b75510cdee247a5e5340de200d884de7b76ef2bbd88b3cb969e3f9f915607e8',
+      'ae6f273d4e8aad5ad0c111ae0fa55307fcd3b70125343600e082ab468a65fc48',
     ],
     'through drawer, swapped': [
-      '940f273cd695bf6aeffefd6d6832de273e3b3d1bdbc9ac2ee0ade35c5f518ce6',
-      '173aabe6fdb3e9616f6f5f33dd4aabccd44ecdcd6518c60672160022d9879ea3',
+      '4fb6c79475660f756c799e970ce74b5889217865be5485f868aef7e67a930a56',
+      'cdaccadb0b2ffa1d8c25619159f354fe0fc156d4f0eb07a717a0215278ad6b63',
       'f410fdea9703b651ac5200f64b3ba49dd676c14fd2439039bcb4ec0bfb3a39ae',
       '36864918bfa926c5615c04991430ec59c8a6caa8272d9994497e7ca1ff40283e',
     ],
     'half-blind drawer': [
       'a2ade60290136de45e5e5641fd369b0be734a7c951055ca514773b224b789142',
       '2f88f73e771aefaacc62ea01baad40c1e2d10818800050361f2ad47060d8a34c',
-      '3d5f32f2bc6f2e8b2995a8e8589bbf8c7db89cf2a3209c5b1c8f83cb8835551e',
-      'b28ca8f61c0d12a7e40c1ea48b5f73f717c4e0bcad45a48648c1bfbd4aa40ae1',
+      '9f8aa63c664f6c4d4d9d07d0a10427ec1df60fe56e44246d61b24eefff1f5d92',
+      '8e91e5e5416f52ecf3cd67c5ed61b301e351d718f1ffa07baa16ead1c73caff4',
     ],
     'half-blind drawer, swapped': [
-      '227026e5128acc1dd9e0ee4e8f15818f43a26139a8c5ad1b9710bef695d9cfdf',
-      '7fe6bb0131808ae497aea9d3e0935693760e6e0ed50acdf2abf690211c3c56cb',
+      '43e1b766b260a5e6c8b923ae24522d436612d77d22551e9218f17838704cb2e2',
+      'f6e91c6f9e8a8a5ec9d3143e770c31d6b528732ebd3fdf42de522eadf86fdd4b',
       '2c8f3e3d0a285af49c7b186f324eb4bddb816372a98b5c02301c57b245058a19',
       '2bef40eac39cd49a0ac7600913bf0ee497f00fc143d54a7d9c68b19ab74ca72d',
     ],
     'lipped drawer': [
       'e4d076def0163643143830ec25a26ab8516e26704baf77140309b01ed25ecd8e',
       'ab4f553e160da29407ada0d050d02dbac1698dce0bf9a5a4366f0275b85b5ec0',
-      'dc4d658ff177d8e276d45d91e86c476c493275f63c72de1eb223f475e46e2522',
-      '36f32c2fb591db679d56362de7925f5c55963391507352421c611b3f5a2e9c15',
+      '0742d546da78f03ba4a8231e319bd6924a1d384b7587b3a8d5d7f452a4a62c60',
+      '48e27893ad7c73b4acff223af79c97cad4adb4c20c39d83013b28cb9537853dd',
     ],
     'lipped drawer, swapped': [
-      'fffd6ebb7bc1071821d8263b57d927df8da1ea799c0df5d4820e4245cd000994',
-      '2369e119e0ae5eedcb97d20287116797fb819424bcfd8de78832d07846e134ae',
+      '01aceee34f22dc8df77cdc678e88c5f86ec6f38e172346c4cfcd2a814b211379',
+      '8ea046cd38342c3e53ed38b4fe01c0fdffed80dc25a48e7126fcdc692854ea64',
       'd036b4992712c55c33addab5c3fee47b36bebe89b17e551abba219eccf0a8585',
       'da63cd1cd8410fc1e7e8e48dade30cb9cce20556eee3a98d8c83dac637aee120',
     ],
     'lipped carcase': [
-      '94669241846d84e3f0c30b00f0c8f67ea66d8e0344529bce3ca1d490af5f51aa',
+      'ecad3ec1c7d39b79806c549545d5ccff087915e99af931d03d0ca3aac7d56a1a',
       'e6df43a2415fb25beee2236ec787b97d1e6ff4d90e2ddb1f7cf609b576083e5d',
     ],
     'lipped width corner': [
-      'ec37cd59478dd11a71e675d3b6f6bbec7db7b4d8aa604bfb8c452069e12d862d',
+      'bb0b68373e301439506a9c53e9dfbdf3f8cf9130ffb130eb67a92eb528b57cb1',
       '57d25926c64012b54c568fe75c9805831fd3c44b74557006fe19b0be158c864f',
     ],
   };

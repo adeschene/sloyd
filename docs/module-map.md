@@ -392,7 +392,7 @@ src/
 │   │                     uneven corners: dovetailTailsTaller, dovetailTailsTallerLipped, dovetailLipsOnTaller, dovetailStoredLipsUneven,
 │   │                     FAULT_REASONS.plain, dovetailLine's plain clause (`; <a> plain at its <J> min edge` …), re-exports dovetailStaggered and
 │   │                     dovetailPlainLine
-│   ├── dovetailBench.ts  the bench drawings' model (spec §5.2, inv 19; → units: formatLengthBare, bare mm in metric): dovetailBenches (one
+│   ├── dovetailBench.ts  the bench drawings' model (spec §5.2, inv 19; → units: formatLengthBare, bare mm in metric; fu 515: each bench's `stations` line, every tick from the board's J-min edge rounded once, an HTML note under figure A): dovetailBenches (one
 │   │                     pair per distinct FAULT-FREE tails layout, two equal ends one pair `both ends`), BenchFigure (outline, waste
 │   │                     polygons, the chain `p, Te, p, …` at each span's middle, labels by BenchLabelKind, the layout's bounds, figure A's
 │   │                     baseline; half-blind: figure B's `lap`, its height `depth + lap`, sockets from the lap plane, the chain at the lap
@@ -884,7 +884,7 @@ src/
 │   │                     place (plan.moved: ids; two equally near sets refuse CAM_JOINT_TWO_FITS); R18 and the notes cover moved rows;
 │   │                     camJointStaleFits(doc, id) the readout's reader (world order, kept when a plan moves rows or ties)
 │   ├── camJointText.ts   THE cam-and-bolt joint's copy: every refusal sentence, the link note, the panel's words (no → units edge:
-│   │                     no length is printed); names come in as given (displayNames); fit-again words: camJointStale / camJointStaleNote (the stale line), FIT_CAM_JOINT (the button), camJointMovedNote, CAM_JOINT_TWO_FITS
+│   │                     no length is printed); names come in as given (displayNames); fit-again words: camJointStale / camJointStaleNote (the stale line), FIT_CAM_JOINT (the button), camJointMovedNote, CAM_JOINT_TWO_FITS; camEndWord (fu 606: an end by the world direction it faces, the Align words lower-cased; the joint line and camJoint.ts' camLockEndWord for the Add hole Cam lock presets)
 │   ├── holes.ts          THE hole geometry (inv 50): HOLE_FIELDS (inv 40; holeRowValues appends each PRESENT tilt key's name
 │   │                     HEAD (counterbores, schema 30, inv 50): HeadKind, HEAD_ANGLES, hasHead, headReach (THE countersink depth formula), headProblem (THE
 │   │                     legality decider: malformed / not-wider / too-deep / tilted; loader and store), Hole.head and .tip, holePieces (the head and the bore, frozen
@@ -1544,7 +1544,7 @@ src/
 │                     inv 10's floor `GIZMO_MIN_CAP_INCHES`)
 │                     (invs 12, 14, 15, 17, 35), pointer.ts, gridDensity, screenScale, extent;
 │                     grainTiling.ts' hole path (inv 50): bodyMesh (holed faces; seam faces subtracted only in holed
-│                     bodies), faceTriangles (rings as holes, clip-split fallback), holeMesh (one hole's wall + bottom;
+│                     bodies), faceTriangles (rings as holes, clip-split fallback; ringsClear judges pairs on their discs, and a TILTED ring whose disc meets another on its drawn ring, convexApart, fu 451), holeMesh (one hole's wall + bottom;
 │                     clean = unclipped), holesMesh (every hole of a part, ONE geometry); holesPerf.test.ts (the guard, X-ray voids too);
 │                     holeVoids.ts (fu 830): holeVoidGeometry, the X-ray ghost of a part's holes (holeVoid's pieces, wound outward, flat
 │                     normals, typed arrays sized up front), and drawsVoid, the ONE decision of which holes get one (clean, or an entering

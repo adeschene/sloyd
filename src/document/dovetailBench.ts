@@ -1,7 +1,7 @@
 import type { Board, Dovetail } from './types';
 import { builtDovetails } from './dovetails';
 import { dovetailLayout, dovetailSpan } from './dovetailModel';
-import { BENCH_BOTH_ENDS, BENCH_INSIDE_FACE, BENCH_OUTSIDE_FACE, benchBaseline, benchEnd, benchLap, slopeText } from './dovetailText';
+import { BENCH_BOTH_ENDS, BENCH_INSIDE_FACE, BENCH_OUTSIDE_FACE, benchBaseline, benchEnd, benchLap, benchStations, slopeText } from './dovetailText';
 import { formatLengthBare, type Units } from '../units/length';
 
 /**
@@ -42,7 +42,10 @@ export interface BenchFigure {
   lap?: number;
 }
 
-export interface DovetailBench { key: string; ends: 'one' | 'both'; tail: BenchFigure; pin: BenchFigure }
+/** `stations` (fu 515): the stations line under figure A, `benchStations`' text — every tick's distance from the BOARD's J-min
+ *  edge, each `span[0] + bound` formatted once (an uneven end's plain wood at J's min, `plainMin`, puts the joint's start first;
+ *  the figure itself is drawn from the span's start). */
+export interface DovetailBench { key: string; ends: 'one' | 'both'; tail: BenchFigure; pin: BenchFigure; stations: string }
 
 /** A tails dovetail's layout identity on its part: everything that shapes the drawing, exact (inv 18), ids ignored. `dim`
  *  is in it (it decides H), `end` is not (two equal ends are one drawing). A half-blind end's `lap` is in it (half-blind
@@ -61,6 +64,15 @@ const benchHeight = (b: Board, d: Dovetail): number => {
   const [j0, j1] = dovetailSpan(b, d);
   return j1 - j0;
 };
+
+/** The stations line (fu 515): the bounds but the figure's 0, each offset by the span's start and formatted ONCE; a span
+ *  starting past the board's edge (`plainMin`) lists its start first. */
+function stationsOf(b: Board, d: Dovetail, units: Units): string {
+  const [j0] = dovetailSpan(b, d);
+  const { bounds } = dovetailLayout(benchHeight(b, d), d.count, d.slope, d.pin);
+  const marks = [...(j0 > 0 ? [j0] : []), ...bounds.slice(1).map((x) => j0 + x)];
+  return benchStations(marks.map((x) => formatLengthBare(x, units)));
+}
 
 function figures(b: Board, d: Dovetail, ends: 'one' | 'both', units: Units): Pick<DovetailBench, 'tail' | 'pin'> {
   const f = (n: number) => formatLengthBare(n, units);
@@ -133,6 +145,6 @@ export function dovetailBenches(b: Board, units: Units): DovetailBench[] {
   return [...groups.values()].map((g) => {
     const d = g[0]!;
     const ends = g.length > 1 ? 'both' : 'one';
-    return { key: `bench:${d.dim}:${d.end}`, ends, ...figures(b, d, ends, units) };
+    return { key: `bench:${d.dim}:${d.end}`, ends, ...figures(b, d, ends, units), stations: stationsOf(b, d, units) };
   });
 }

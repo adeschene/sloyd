@@ -21,7 +21,7 @@ const setup = (doc: SloydDocument) => {
   useStore.setState({ doc, selectedIds: [], openPath: null, hiddenIds: [], past: [], future: [], tool: 'select', grabbed: null, tapeAnchor: null, tapeHover: null, tapeAxis: null, explode: 0, gesturing: false, gestureSnapshotTaken: false });
 };
 const part = (id: string) => worldParts(s().doc).find((b) => b.id === id)!;
-function expectRefused(run: () => string | null, sentence: string) {
+function expectRefused(run: () => unknown, sentence: string) {
   const before = s().doc;
   const n = s().past.length;
   expect(run()).toBe(sentence);

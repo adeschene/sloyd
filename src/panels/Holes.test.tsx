@@ -141,9 +141,9 @@ describe('the Holes section', () => {
     const user = userEvent.setup();
     open(side());
     await user.click(screen.getByRole('button', { name: '+ Add hole' }));
-    expect(screen.getByRole('button', { name: 'Cam lock, max end' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cam lock, right end' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cam bolt bore' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cam lock, min end' }));
+    await user.click(screen.getByRole('button', { name: 'Cam lock, left end' }));
     expect(rows()).toHaveLength(2);
     act(() => useStore.getState().undo());
     expect(rows()).toHaveLength(0);
@@ -152,32 +152,51 @@ describe('the Holes section', () => {
     const user = userEvent.setup();
     open(side());
     await user.click(screen.getByRole('button', { name: '+ Add hole' }));
-    expect(screen.getByText('15 mm cam and 8 mm bolt bore, 24 mm in from the min end')).toBeInTheDocument();
+    expect(screen.getByText('15 mm cam and 8 mm bolt bore, 24 mm in from the left end')).toBeInTheDocument();
     expect(screen.getByText('5 mm bore, 12 mm deep, centred on the broad face')).toBeInTheDocument();
   });
   const dado = (over: Partial<Cut>) => ({
     id: 'd', face: 'thickness', across: 'width', stopMin: 0, stopMax: 0, ...over,
   }) as Board['cuts'][number];
-  it('withholds the min-end Cam lock when only its bolt row would fault (a dado the bolt runs through)', async () => {
+  it('withholds the min-end (left) Cam lock when only its bolt row would fault (a dado the bolt runs through)', async () => {
     const user = userEvent.setup();
     open(side({ cuts: [dado({ from: 'min', offset: 0.3, width: 0.2, depth: 0.3 })] }));
     await user.click(screen.getByRole('button', { name: '+ Add hole' }));
-    expect(screen.queryByRole('button', { name: 'Cam lock, min end' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Cam lock, max end' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cam lock, left end' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cam lock, right end' })).toBeInTheDocument();
   });
-  it('withholds the min-end Cam lock when only its cam row would fault (a dado under the cam)', async () => {
+  it('withholds the min-end (left) Cam lock when only its cam row would fault (a dado under the cam)', async () => {
     const user = userEvent.setup();
     open(side({ cuts: [dado({ from: 'max', offset: 0.9, width: 0.2, depth: 0.1 })] }));
     await user.click(screen.getByRole('button', { name: '+ Add hole' }));
-    expect(screen.queryByRole('button', { name: 'Cam lock, min end' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cam lock, left end' })).toBeNull();
   });
-  it('the max-end Cam lock enters both rows from the max end', async () => {
+  it('the max-end (right) Cam lock enters both rows from the max end', async () => {
     const user = userEvent.setup();
     open(side());
-    await add(user, 'Cam lock, max end');
+    await add(user, 'Cam lock, right end');
     expect(rows()).toHaveLength(2);
     expect(rows()[0]).toMatchObject({ acrossFrom: 'max' });
     expect(rows()[1]).toMatchObject({ from: 'max' });
+  });
+  it('fu 606: a Cam lock names its end by the world direction it faces — half-turned, the left end is the MAX end', async () => {
+    const user = userEvent.setup();
+    open(side({ rotation: 180 }));
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    expect(screen.getByText('15 mm cam and 8 mm bolt bore, 24 mm in from the left end')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cam lock, left end' }));
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]).toMatchObject({ acrossFrom: 'max' });
+    expect(rows()[1]).toMatchObject({ from: 'max' });
+  });
+  it('fu 606: on an upright part the Cam locks are the bottom and top ends', async () => {
+    const user = userEvent.setup();
+    open(side({ posture: 'upright' }));
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    expect(screen.getByRole('button', { name: 'Cam lock, bottom end' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cam lock, top end' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cam lock, bottom end' }));
+    expect(rows()[1]).toMatchObject({ from: 'min' });
   });
   it('adds a Cam bolt bore', async () => {
     const user = userEvent.setup();
@@ -534,6 +553,40 @@ describe('Bore leg sockets (angled holes §5)', () => {
     await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
     expect(seat().holes.map((r) => r.diameter)).toEqual([0.75, 0.75, 0.75, 0.75]);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('fu 452: a partial bore shows its note as a status (not the alert slot); a refusal after it replaces it with an alert', async () => {
+    const user = userEvent.setup();
+    // The seat's max end overhangs the right legs too little: their sockets fault, the left two are bored.
+    openPart(migrateDocument({ ...createDocument('Edge'), boards: [...stoolLegs(),
+      createBoard({ name: 'Seat', length: 12.2, width: 14, thickness: 1.5, posture: 'flat', position: [-7, 16, -7] })] }), 'Seat');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    expect(seat().holes).toHaveLength(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+    const note = screen.getByText(/^Front right's socket would run past the length max end/);
+    expect(note).toHaveAttribute('role', 'status');
+    expect(note).toHaveClass('link-note');
+    const d = screen.getByLabelText('Socket diameter');
+    await user.clear(d); await user.type(d, '1-1/2{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('The socket must be narrower than');
+    expect(screen.queryByText(/socket would run past/)).toBeNull();
+  });
+
+  it('fu 452: a part with every socket faulted is still a refusal, in the alert slot', async () => {
+    const user = userEvent.setup();
+    openPart(migrateDocument({ ...createDocument('Edge'), boards: [...stoolLegs(),
+      createBoard({ name: 'Seat', length: 12.2, width: 14, thickness: 1.5, posture: 'flat', position: [-7, 16, -7] })] }), 'Seat');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    // The left two now hold their sockets; with the right two faulted, a second press bores nothing new and says so as before.
+    cleanup();
+    const doc = useStore.getState().doc;
+    const leftless = migrateDocument({ ...doc, boards: worldParts(doc).filter((b) => b.name !== 'Front left' && b.name !== 'Back left')
+      .map((b) => (b.name === 'Seat' ? { ...b, holes: [] } : b)) });
+    openPart(leftless, 'Seat');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Front right's socket would run past the length max end/);
+    expect(seat().holes).toHaveLength(0);
   });
 
   it('a socket diameter of 0 is refused by the field, and the button does not act while it is', async () => {

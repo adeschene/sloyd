@@ -96,7 +96,7 @@ describe('cam-and-bolt', () => {
     const sh = ids.find((i) => i.endsWith('shelf'))!, le = ids.find((i) => i.endsWith('left'))!;
     act(() => { s().openAssembly(inst.id); s().selectBoard(sh); s().toggleSelected(le); });
     render(<Properties />);
-    const line = () => { const n = displayNames(s().doc); return camJointLine(n.get(sh)!, 'min', n.get(le)!); };
+    const line = () => { const n = displayNames(s().doc); return camJointLine(n.get(sh)!, 'left', n.get(le)!); };
     const before = line();
     expect(screen.queryByText(before)).not.toBeNull();
     act(() => s().undo());

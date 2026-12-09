@@ -276,6 +276,10 @@ export const benchBaseline = (depth: string) => `baseline ${depth}`;
 export const benchEnd = (dim: Dovetail['dim'], end: Dovetail['end']) => `${dim} ${end} end`;
 /** Figure B's lap on a half-blind bench (half-blind spec §5.2, Global Constraints): `lap 1/4"`. */
 export const benchLap = (lap: string) => `lap ${lap}`;
+/** The bench's stations line (fu 515, the user's pick): every tick's distance from the board's left edge (J's min) in order,
+ *  each rounded ONCE, so the last is the joint's far edge exactly — the span chain's values are each rounded on their own and
+ *  may not sum to `H`. An HTML note under figure A (not measured; CSS wraps it). Copy draft. */
+export const benchStations = (marks: readonly string[]) => `Marks from the left edge: ${marks.join(', ')}`;
 /** The two figures' captions (HTML, not measured). Copy review owed with fu 491's. */
 export const BENCH_TAIL_HEADING = "Dovetails — the tail board's face";
 export const BENCH_PIN_HEADING = "Dovetails — the pin board's end grain";

@@ -247,6 +247,7 @@ const pins: HoleRow = { id: 'p', ...defaultShelfPinRow(createBoard(apron))! };
 const one: HoleRow = { ...pins, id: 'o', count: 1, station: 15 };
 // Beside the arch, past the dado: a single bore in a BOX cell's face, coplanar with the slices' faces.
 const inBox: HoleRow = { ...pins, id: 'x', count: 1, station: 29.5, inset: 2.5 };
+const raked: HoleRow = { ...pins, id: 'k', diameter: 0.625, depth: 'through', station: 14, count: 3, pitch: 0.64, inset: 2.5, tiltAcross: 0.3 };
 const stile = { length: 30, width: 5, thickness: 0.75 };
 const stileArch: CurveCut = { id: 'a', ...defaultArch(stile)!, vFrom: 'max' };
 const holedCases: [string, Board][] = [
@@ -255,6 +256,12 @@ const holedCases: [string, Board][] = [
   ['one bore straddling the strips', createBoard({ ...apron, curves: [arch], holes: [one] })],
   ['a bore in a box cell beside the slices', createBoard({ ...apron, curves: [arch], cuts: [dado], holes: [inBox] })],
   ['a 35 mm hinge cup on an arched stile', createBoard({ ...stile, curves: [stileArch], holes: [{ id: 'c', ...defaultHingeCup(createBoard(stile)), station: 10 }] })],
+  // fu 451: a row raked ACROSS (a spindle row), spaced along: the 5/8" rings sit 0.015" apart on their minor axes while their
+  // discs (radius r·|bit|) overlap — before the fix the plane fell to the per-face split (1187 unmatched edges, measured).
+  ['a raked row whose discs overlap and rings do not (fu 451)', createBoard({ ...apron, curves: [arch], holes: [raked] })],
+  // fu 451: one raked bore 0.32" from the length-min end: its disc (radius ≈ 0.3263) reaches the end's loop edge, its ring
+  // (0.3125 on the minor axis, along the length) clears it — the merged plane judges the drawn ring (convexHome).
+  ['a raked bore whose disc reaches the end and ring does not (fu 451)', createBoard({ ...apron, curves: [arch], holes: [{ ...raked, count: 1, station: 0.32 }] })],
 ];
 
 describe('a holed curved part\'s mesh is watertight, walls included (fu 369)', () => {

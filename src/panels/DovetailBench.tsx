@@ -131,7 +131,17 @@ function layout(fig: BenchFigure, mode: Mode, side: number, k: number): Layout {
   return { side, k, y0, height: y + PAD, chainY, texts, ...(dimY === undefined ? {} : { dimY }) };
 }
 
-function Figure({ fig, l, heading }: { fig: BenchFigure; l: Layout; heading: string }) {
+/** The stations line (fu 515) with each mark one unbreakable span (`.cutlist-bench-mark`, `nowrap`), so it wraps only after a
+ *  comma, never at a mark's own hyphen (`8-` / `5/8"`, the browser check). The text is the model's string exactly (inv 19): the
+ *  head up to `: `, then the marks split on `, ` and joined by it again. */
+function stationSpans(note: string) {
+  const at = note.indexOf(': ');
+  if (at < 0) return note;
+  const marks = note.slice(at + 2).split(', ');
+  return <>{note.slice(0, at + 2)}{marks.map((m, i) => <span key={i}>{i > 0 && ', '}<span className="cutlist-bench-mark">{m}</span></span>)}</>;
+}
+
+function Figure({ fig, l, heading, note }: { fig: BenchFigure; l: Layout; heading: string; note?: string }) {
   const X = (x: number) => l.side + x * l.k;
   const Y = (y: number) => l.y0 + y * l.k;
   const pts = (p: [number, number][]) => p.map(([x, y]) => `${X(x)},${Y(y)}`).join(' ');
@@ -168,6 +178,8 @@ function Figure({ fig, l, heading }: { fig: BenchFigure; l: Layout; heading: str
           ))}
         </g>
       </svg>
+      {/* fu 515: the stations line, an HTML note (inv 19's hole and curve notes' precedent): CSS wraps it, nothing measures it. */}
+      {note !== undefined && <p className="cutlist-bench-note">{stationSpans(note)}</p>}
     </figure>
   );
 }
@@ -180,7 +192,7 @@ export function DovetailBench({ bench }: { bench: Bench }) {
   const mode: Mode = fullChain(bench.tail, side, k) ? 'full' : 'single';
   return (
     <div className="cutlist-bench" data-mode={mode}>
-      <Figure fig={bench.tail} l={layout(bench.tail, mode, side, k)} heading={BENCH_TAIL_HEADING} />
+      <Figure fig={bench.tail} l={layout(bench.tail, mode, side, k)} heading={BENCH_TAIL_HEADING} note={bench.stations} />
       <Figure fig={bench.pin} l={layout(bench.pin, mode, side, k)} heading={BENCH_PIN_HEADING} />
     </div>
   );
