@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09g` (fu 996 (a))
 
-**Status: RUN 2026-12-09, 4/4 PASS.** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09g`) in the user's own Chrome
+**Status: RUN 2026-12-09, 4/4 PASS; MERGED `d69f24c7` and DEPLOYED 2026-12-09 (`index-iWizuJTS.js`).** Run on the dev server (`localhost:5199`, branch `followups-2026-12-09g`) in the user's own Chrome
 over the MobaXterm tunnel, Claude driving claude-in-chrome. No paid run. On this session's earlier test projects, left in place; the
 units switch in row 4 was switched back. Each expected total is the sum of the page's own As bought notes.
 
