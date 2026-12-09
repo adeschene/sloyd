@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-09j (fu 528; no schema change):** MERGED `44bea8e0`, DEPLOYED 2026-12-09 (`index-D-XHUY3F.js`, CSS `index-DH8OD-Ek.css`; rollback to `d70b2aa8` free) on the user's "merge and deploy". Browser check 5/5 PASS (`docs/browser-verification-followups-2026-12-09j.md`). OWED: the new wording (the seven stock names, `Custom — your sheet's sizes`, the nine field labels, `Enter a whole number of columns` / `rows`, and `customFault`'s five sentences: spec amendment), and a real print on each new stock (fu 998 (a)).
+- **Follow-ups 2026-12-09j (fu 528; no schema change):** MERGED `44bea8e0`, DEPLOYED 2026-12-09 (`index-D-XHUY3F.js`, CSS `index-DH8OD-Ek.css`; rollback to `d70b2aa8` free) on the user's "merge and deploy". Browser check 5/5 PASS (`docs/browser-verification-followups-2026-12-09j.md`). The new wording APPROVED by the user 2026-12-09. OWED: a real print on each new stock (fu 998 (a)).
 - **Follow-ups 2026-12-09i (fu 536; no schema change):** MERGED `d70b2aa8`, DEPLOYED 2026-12-09 (`index-CzdRjnEz.js`, CSS `index-Z3Lr4T8p.css`; rollback to `89b5456a` free) on the user's "merge and deploy". Browser check 3/3 PASS. The Space at wording APPROVED by the user 2026-12-09; nothing owed.
 - **Follow-ups 2026-12-09h (fu 525, 534, 535, 540; SCHEMA 50):** MERGED `f592c51b` and `89b5456a`, DEPLOYED 2026-12-09 (`index-B8FOuLqD.js`, CSS `index-Xt3aynYa.css`; rollback to `d69f24c7` REFUSES every project saved at 50) on the user's "merge and deploy both". Browser check 5/5 PASS. The Align wording APPROVED by the user 2026-12-09; nothing owed.
 - **Follow-ups 2026-12-09g (fu 996 (a); no schema change):** MERGED `d69f24c7`, DEPLOYED 2026-12-09 (`index-iWizuJTS.js`, CSS `index-pHFhcAz1.css`; rollback to `d6929444` free) on the user's "merge and deploy". Browser check 4/4 PASS. The Stock to buy wording APPROVED by the user 2026-12-09; nothing owed.
@@ -8427,6 +8427,7 @@ L7161, L7162, L7165; margins and pitches DERIVED, Claude's call) and a typed sto
 `customFault` and remembered beside the chosen id in `sloyd.labels.v1`. No schema change. Spec amended (part labels, "Amended
 2026-12-09 — more sticker stock"). Browser check `docs/browser-verification-followups-2026-12-09j.md`. Residue fu 998. NOT merged.
 **Status:** MERGED and DEPLOYED 2026-12-09 (`44bea8e0`, `index-D-XHUY3F.js`, CSS `index-DH8OD-Ek.css`) on the user's "merge and deploy". Owed: the wording's read and a real print (fu 998 (a)).
+**Status:** the wording APPROVED by the user 2026-12-09 ("The wording is approved"). Owed: only a real print (fu 998 (a)).
 
 **529. Part labels: remember the chosen stock (2026-10-28).** The stock and Start at are view state, reset each opening (spec §4.3).
 Remembering the stock needs a `StorageAdapter` key (fu 8: nothing else touches `localStorage`).
