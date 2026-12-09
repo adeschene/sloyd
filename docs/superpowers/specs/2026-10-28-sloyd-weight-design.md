@@ -265,3 +265,15 @@ No paid runs needed.
 7. Density not used by the tip check.
 8. A malformed stored density drops the field, not the material.
 9. Follow-ups to open: hardware weight; holes subtracted; weight on the Plans sheet; density in the tip check.
+
+## Amended 2026-12-09 — weight on the Plans sheet and in Buying (fu 524; the user's pick 2026-12-09)
+
+- **Replaces the non-goal "Weight on the Plans sheet or in Buying (follow-ups)"** and §9's "weight on the Plans sheet".
+- **Plans:** the cut list's own project line (`plansWeightLine`, `cutlist.ts`: `projectWeightLine` over `weightOf`), one HTML `<p>`
+  (`.plans-weight`) after the last section; never inside a figure, so every drawing is byte for byte as before. None on an empty sheet.
+- **Buying:** each entry adds "In the finished piece: about 7.3 lb." or "In the finished piece: weight not known (no density)."
+  (`buyingWeightNote`), from `weightByMaterial` (`weight.ts`, inv 63): `weightOf` split by material with the SAME terms (a core at its
+  part's material, a solid strip at its band's, each spline/key/loose-tenon fill moved as `fillDelta` nets it). The known values sum
+  to the total (float order) and the nulls are exactly its `unweighed`. It is the wood the MODEL keeps, never the stock bought: the
+  words "in the finished piece" say so. Weighing the stock bought (offcuts and allowances) is residue, fu 995, ask first.
+- **Cost if wrong.** Display only; nothing stored; no schema change, rollback free.

@@ -489,3 +489,17 @@ specs gets a one-line pointer here.
     by `w` (the edges test).
   - The browser check: Tape snaps at the pins' shoulders on `Lipped check`'s sides, by your eye.
 - **Cost if wrong.** Snap points only. Nothing is stored, no schema change, rollback free.
+
+## Amended 2026-12-09 — Remove takes the JOINT (fu 504; the user's pick 2026-12-09, "504 Remove both dovetails")
+
+- **Replaces §9's "Remove is per end; the partner is not followed"** and closes §11's "following a Remove to the partner".
+- **What goes:** `dovetailPartners(world, id)` (`dovetails.ts`) is the set Remove takes: the dovetail, every stored dovetail paired with
+  it at a corner, and, through shared storage, everything those reach, to a fixed point. Pairing is the misfit decider's OWN corner
+  walk (`storedCorners`, lifted out of `dovetailMisfits` unchanged): `cornerCandidate` with the dovetail kind, the `restoredCorner`
+  retry for a thinned partner, `engagedCorner`, `withoutTouchingNeighbours`, then `storedPair`. A FAULTED partner is still followed
+  (Remove is how you clear it). An end nothing meets (an orphan, fu 979) takes only itself and its sharers.
+- **One `edit()`, one undo entry**, written back through `mapWorld` (inv 46), so a Shape's or Definition's dovetail goes from every user.
+- **The panel says so before the click:** under Remove, when it reaches another part, `dovetailRemoveReach`: "Remove takes the whole
+  joint: the dovetail on Front goes too." (names in board order; "dovetails … go" for more than one). Nothing shown when it reaches
+  none. The orphan note's shared case now ends "…so Remove takes it off them too, and off any part they meet."
+- **Cost if wrong.** An edit on the user's command, undoable in one step; nothing stored differs; no schema change, rollback free.

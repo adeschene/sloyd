@@ -230,3 +230,13 @@ On production: bundle hash, CSP and storage cleared, as usual. No paid runs.
    - a QR code;
    - labels for hardware;
    - a finished-size line on a banded part's label.
+
+## Amended 2026-12-09 — the chosen stock is remembered (fu 529; the user's pick 2026-12-09)
+
+- **Replaces §4.3's "Nothing is stored"** and §2's non-goal "Remembering the chosen stock between sessions".
+- `StorageAdapter.getLabelStock()` / `setLabelStock(id)` under the key `sloyd.labels.v1` (`{ layout: 1, stock: <id> }`); neither throws;
+  the read never writes; an unusable value reads as none. Per browser, not per project (a sheet of stickers is what is in the drawer).
+- The sheet opens on the units' default and adopts the remembered stock when the read resolves, unless the user has already chosen
+  one in this opening (a late read never undoes a choice). Only the user's change writes. An id this build does not know keeps the
+  default. Adopting a smaller sheet starts it again when Start at is past its cells, as a change does. Start at is still not stored.
+- **Cost if wrong.** One small localStorage key; no project data, no schema change, rollback free (an older build ignores the key).
