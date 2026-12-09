@@ -133,4 +133,70 @@ describe('LabelsSheet remembers the chosen stock (fu 529)', () => {
     expect(select().value).toBe('avery-5163');
     expect((screen.getByRole('textbox', { name: 'Start at' }) as HTMLInputElement).value).toBe('1');
   });
+
+  describe('a typed stock (fu 528)', () => {
+    const settleAll = () => act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    const typeIn = (name: string, text: string) => {
+      const f = screen.getByRole('textbox', { name });
+      fireEvent.focus(f);
+      fireEvent.change(f, { target: { value: text } });
+      fireEvent.blur(f);
+    };
+
+    it('Custom starts from the stock showing (5160) and is remembered, id and sizes', async () => {
+      const { container } = render(<LabelsSheet onClose={() => {}} />);
+      await settleAll();
+      fireEvent.change(select(), { target: { value: 'custom' } });
+      expect((screen.getByRole('textbox', { name: 'Columns' }) as HTMLInputElement).value).toBe('3');
+      expect((screen.getByRole('textbox', { name: 'Label width' }) as HTMLInputElement).value).toBe('2-5/8"');
+      expect(cells(container)).toHaveLength(30);
+      expect(JSON.parse(localStorage.getItem(LABELS_KEY)!)).toMatchObject({ stock: 'custom', custom: { cols: 3, width: 2.625 } });
+    });
+
+    it('an edit that fits is drawn (2 columns: 20 cells, the type size by height); one that runs off the page is refused in its field', async () => {
+      const { container } = render(<LabelsSheet onClose={() => {}} />);
+      await settleAll();
+      fireEvent.change(select(), { target: { value: 'custom' } });
+      typeIn('Columns', '2');
+      expect(cells(container)).toHaveLength(20);
+      expect((cells(container)[0] as HTMLElement).style.fontSize).toBe('7pt');
+      typeIn('Label width', '0');
+      expect(screen.getByText('Must be at least 1/16"')).toBeInTheDocument();
+      expect(JSON.parse(localStorage.getItem(LABELS_KEY)!).custom.width).toBe(2.625);
+      fireEvent.focus(screen.getByRole('textbox', { name: 'Label width' }));
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Label width' }), { key: 'Escape' });
+      typeIn('Columns', '4');
+      expect(screen.getByText('The labels run 2-9/16" past the right edge of the page.')).toBeInTheDocument();
+      expect(cells(container)).toHaveLength(20);
+      expect(JSON.parse(localStorage.getItem(LABELS_KEY)!).custom).toEqual({ page: 'letter', cols: 2, rows: 10, width: 2.625, height: 1,
+        top: 0.5, left: 0.1875, colPitch: 2.75, rowPitch: 1 });
+      // The fields' own class is not the sheet's stock class (the sheet wears `labels-custom`): never the same element rule.
+      expect(container.querySelector('.labels-sheet')!.classList.contains('labels-custom-fields')).toBe(false);
+      expect(container.querySelector('fieldset')!.classList.contains('labels-custom')).toBe(false);
+    });
+
+    it('a remembered typed stock opens as Custom; one that no longer fits keeps the default', async () => {
+      const g = { page: 'letter', cols: 2, rows: 5, width: 4, height: 2, top: 0.5, left: 0.15625, colPitch: 4.1875, rowPitch: 2 };
+      localStorage.setItem(LABELS_KEY, JSON.stringify({ layout: 1, stock: 'custom', custom: g }));
+      const first = render(<LabelsSheet onClose={() => {}} />);
+      await settleAll();
+      expect(select().value).toBe('custom');
+      expect(cells(first.container)).toHaveLength(10);
+      first.unmount();
+      localStorage.setItem(LABELS_KEY, JSON.stringify({ layout: 1, stock: 'custom', custom: { ...g, cols: 3 } }));
+      render(<LabelsSheet onClose={() => {}} />);
+      await settleAll();
+      expect(select().value).toBe('avery-5160');
+    });
+
+    it('the page: A4 refused for a grid wider than A4, with the sentence', async () => {
+      render(<LabelsSheet onClose={() => {}} />);
+      await settleAll();
+      fireEvent.change(select(), { target: { value: 'custom' } });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Page' }), { target: { value: 'a4' } });
+      expect(screen.getByRole('status')).toHaveTextContent('The labels run 1/16" past the right edge of the page.');
+      expect((screen.getByRole('combobox', { name: 'Page' }) as HTMLSelectElement).value).toBe('letter');
+    });
+  });
 });
+

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LABEL_STOCKS, cellBox, defaultStock, labelsOf, pagesOf, stockCells, type PartLabel } from './labels';
+import { LABEL_STOCKS, cellBox, customFault, customFontPt, defaultStock, labelsOf, pagesOf, stockCells, toCustom, type CustomGeometry, type PartLabel } from './labels';
 import { buildCutList } from './cutlist';
 import { createBoard, createDocument, flatDocument } from './document';
 import type { BandType, Board, Definition, FlatDocument, Instance, SloydDocument } from './types';
@@ -18,9 +18,23 @@ describe('the stock (part labels spec §3)', () => {
       expect(Math.abs((2 * s.top + (s.rows - 1) * s.rowPitch + s.height) * k - H)).toBeLessThanOrEqual(0.01);
     });
   }
-  it('the four presets, by id, and the default by units', () => {
-    expect(LABEL_STOCKS.map((s) => s.id)).toEqual(['avery-5160', 'avery-5163', 'l7160', 'l7163']);
-    expect(LABEL_STOCKS.map(stockCells)).toEqual([30, 10, 21, 14]);
+  // Avery's published count and label size for each sheet (avery.com template pages; the L-codes' sizes as listed by label
+  // suppliers): outside facts, never numbers the table computes (fu 528).
+  const PUBLISHED: Record<string, [number, number, number]> = {
+    'avery-5160': [30, 2.625, 1], 'avery-5161': [20, 4, 1], 'avery-5162': [14, 4, 4 / 3], 'avery-5163': [10, 4, 2], 'avery-5164': [6, 4, 10 / 3],
+    l7159: [24, 63.5, 33.9], l7160: [21, 63.5, 38.1], l7161: [18, 63.5, 46.6], l7162: [16, 99.1, 33.9], l7163: [14, 99.1, 38.1], l7165: [8, 99.1, 67.7],
+  };
+  for (const s of LABEL_STOCKS) {
+    it(`${s.id}: the published count and size; pitches no smaller than the label; margins not negative`, () => {
+      expect([stockCells(s), s.width, s.height]).toEqual(PUBLISHED[s.id]);
+      expect(s.colPitch).toBeGreaterThanOrEqual(s.width);
+      expect(s.rowPitch).toBeGreaterThanOrEqual(s.height);
+      expect(Math.min(s.top, s.left)).toBeGreaterThanOrEqual(0);
+    });
+  }
+  it('the presets, by id, Letter then A4, and the default by units (by id, not position)', () => {
+    expect(LABEL_STOCKS.map((s) => s.id)).toEqual(['avery-5160', 'avery-5161', 'avery-5162', 'avery-5163', 'avery-5164', 'l7159', 'l7160', 'l7161', 'l7162', 'l7163', 'l7165']);
+    expect(LABEL_STOCKS.map((s) => s.page)).toEqual(['letter', 'letter', 'letter', 'letter', 'letter', 'a4', 'a4', 'a4', 'a4', 'a4', 'a4']);
     expect(defaultStock(IMPERIAL).id).toBe('avery-5160');
     expect(defaultStock(METRIC).id).toBe('l7160');
   });
@@ -96,3 +110,36 @@ describe('pagesOf (part labels spec §3)', () => {
   });
   it('no labels: no pages', () => expect(pagesOf([], s, 5)).toEqual([]));
 });
+
+describe('a typed stock (fu 528)', () => {
+  // 5160's grid in inches: 3 × 10 of 2.625 × 1, left 0.1875, pitch 2.75: right edge 0.1875 + 5.5 + 2.625 = 8.3125 on 8.5.
+  const g: CustomGeometry = { page: 'letter', cols: 3, rows: 10, width: 2.625, height: 1, top: 0.5, left: 0.1875, colPitch: 2.75, rowPitch: 1 };
+  it('a sound sheet has no fault; every preset converted to inches is sound', () => {
+    expect(customFault(g, IMPERIAL)).toBeNull();
+    for (const s of LABEL_STOCKS) expect(customFault(toCustom(s), IMPERIAL)).toBeNull();
+  });
+  it('toCustom: mm to inches exactly (L7160: 63.5 mm = 2.5")', () => {
+    expect(toCustom(LABEL_STOCKS.find((s) => s.id === 'l7160')!)).toMatchObject({ page: 'a4', cols: 3, rows: 7, width: 2.5, height: 1.5 });
+  });
+  it('a pitch under the label size: overlap, each way', () => {
+    expect(customFault({ ...g, colPitch: 2.5 }, IMPERIAL)).toBe('Labels would overlap across: the across pitch is less than the label width.');
+    expect(customFault({ ...g, rowPitch: 0.9 }, IMPERIAL)).toBe('Labels would overlap down: the down pitch is less than the label height.');
+  });
+  it('off the page, by how much: a 4th column runs 8.3125 + 2.75 − 8.5 = 2.5625" past the right; an 11th row 0.5" past the bottom', () => {
+    expect(customFault({ ...g, cols: 4 }, IMPERIAL)).toBe('The labels run 2-9/16" past the right edge of the page.');
+    expect(customFault({ ...g, rows: 11 }, IMPERIAL)).toBe('The labels run 1/2" past the bottom edge of the page.');
+    // Exactly to the edge is allowed: left 0.375 puts the right edge at 8.5.
+    expect(customFault({ ...g, left: 0.375 }, IMPERIAL)).toBeNull();
+    // A4 is narrower than... no: A4 is 8.27" wide, so 5160's grid (8.3125) runs 0.04" past it.
+    expect(customFault({ ...g, page: 'a4' }, METRIC)).toBe('The labels run 1 mm past the right edge of the page.');
+  });
+  it('a size or pitch under 1/16": refused, in the project\'s units', () => {
+    expect(customFault({ ...g, width: 0, colPitch: 2.75 }, IMPERIAL)).toBe('Label sizes and pitches must be at least 1/16".');
+    expect(customFault({ ...g, rowPitch: 0.05, height: 0.05, rows: 1 }, METRIC)).toBe('Label sizes and pitches must be at least 2 mm.');
+    expect(customFault({ ...g, height: 1 / 16, rowPitch: 1 / 16 }, IMPERIAL)).toBeNull();
+  });
+  it('the type size steps with the height: 1" 7pt, 1.33" 8pt, 2" 10pt, 3.33" 12pt', () => {
+    expect([1, 4 / 3, 2, 10 / 3].map(customFontPt)).toEqual([7, 8, 10, 12]);
+  });
+});
+

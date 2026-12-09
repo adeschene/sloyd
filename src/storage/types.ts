@@ -1,3 +1,4 @@
+import type { CustomGeometry } from '../document/labels';
 import type { SloydDocument } from '../document/document';
 import type { ShopSettings } from '../document/purchase';
 import type { CustomMaterial } from '../document/types';
@@ -146,6 +147,11 @@ export interface StorageAdapter {
   /** The label sheet's last chosen sticker stock, as its id (fu 529), or null when none is stored or the stored value is unusable.
    *  Never throws; reading never writes. The caller judges the id against the stocks it knows (a newer build's reads as none). */
   getLabelStock(): Promise<string | null>;
-  /** Remember the chosen stock's id. False, changing nothing, when storage is unavailable or the write fails. */
+  /** Remember the chosen stock's id. False, changing nothing, when storage is unavailable or the write fails. A typed stock is kept. */
   setLabelStock(id: string): Promise<boolean>;
+  /** The typed label stock (fu 528), in inches, or null when none is stored or it is malformed. Shape only: the caller judges its
+   *  fit (`customFault`). Never throws; reading never writes. */
+  getCustomLabelStock(): Promise<CustomGeometry | null>;
+  /** Remember the typed stock, keeping the chosen id. False, changing nothing, when storage is unavailable or the write fails. */
+  setCustomLabelStock(g: CustomGeometry): Promise<boolean>;
 }

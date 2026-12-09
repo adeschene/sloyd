@@ -2,7 +2,7 @@ import type { FlatDocument } from './types';
 import { materialKind } from './types';
 import { catalogOf } from './materials';
 import type { CutList } from './cutlist';
-import { formatSize, isMetric, type Units } from '../units/length';
+import { formatLength, formatSize, isMetric, type Units } from '../units/length';
 
 /**
  * Printable part labels (part labels spec): the ONE home of label strings and sticker-sheet geometry. A label's number is
@@ -26,17 +26,73 @@ export interface LabelStock {
   unit: 'in' | 'mm';
 }
 
+/**
+ * The presets, Letter then A4, most labels first. The four of v1 are unchanged. Fu 528's seven: the COUNT and LABEL SIZE are Avery's
+ * published ones (in each name); their margins and pitches are DERIVED, no published source being reachable (fu 528's status): each
+ * margin centres the grid on the page, and each pitch is the v1 stock's of the same label width, column count and paper (4" × 2 on
+ * Letter: 4.1875"; 63.5 mm × 3 on A4: 66.04 mm, left 7.25 as L7160; 99.1 mm × 2: 101.6 mm, left 4.65 as L7163), rows butted (row
+ * pitch = height). A real print on each is owed.
+ */
 export const LABEL_STOCKS: readonly LabelStock[] = [
   { id: 'avery-5160', name: 'Avery 5160 / 8160 — 30 per sheet, 2-5/8" × 1"', page: 'letter', cols: 3, rows: 10, width: 2.625, height: 1, top: 0.5, left: 0.1875, colPitch: 2.75, rowPitch: 1, unit: 'in' },
+  { id: 'avery-5161', name: 'Avery 5161 / 8161 — 20 per sheet, 4" × 1"', page: 'letter', cols: 2, rows: 10, width: 4, height: 1, top: 0.5, left: 0.15625, colPitch: 4.1875, rowPitch: 1, unit: 'in' },
+  { id: 'avery-5162', name: 'Avery 5162 / 8162 — 14 per sheet, 4" × 1-1/3"', page: 'letter', cols: 2, rows: 7, width: 4, height: 4 / 3, top: 5 / 6, left: 0.15625, colPitch: 4.1875, rowPitch: 4 / 3, unit: 'in' },
   { id: 'avery-5163', name: 'Avery 5163 / 8163 — 10 per sheet, 4" × 2"', page: 'letter', cols: 2, rows: 5, width: 4, height: 2, top: 0.5, left: 0.15625, colPitch: 4.1875, rowPitch: 2, unit: 'in' },
+  { id: 'avery-5164', name: 'Avery 5164 / 8164 — 6 per sheet, 4" × 3-1/3"', page: 'letter', cols: 2, rows: 3, width: 4, height: 10 / 3, top: 0.5, left: 0.15625, colPitch: 4.1875, rowPitch: 10 / 3, unit: 'in' },
+  { id: 'l7159', name: 'Avery L7159 — 24 per sheet, 63.5 × 33.9 mm', page: 'a4', cols: 3, rows: 8, width: 63.5, height: 33.9, top: 12.9, left: 7.25, colPitch: 66.04, rowPitch: 33.9, unit: 'mm' },
   { id: 'l7160', name: 'Avery L7160 — 21 per sheet, 63.5 × 38.1 mm', page: 'a4', cols: 3, rows: 7, width: 63.5, height: 38.1, top: 15.15, left: 7.25, colPitch: 66.04, rowPitch: 38.1, unit: 'mm' },
+  { id: 'l7161', name: 'Avery L7161 — 18 per sheet, 63.5 × 46.6 mm', page: 'a4', cols: 3, rows: 6, width: 63.5, height: 46.6, top: 8.7, left: 7.25, colPitch: 66.04, rowPitch: 46.6, unit: 'mm' },
+  { id: 'l7162', name: 'Avery L7162 — 16 per sheet, 99.1 × 33.9 mm', page: 'a4', cols: 2, rows: 8, width: 99.1, height: 33.9, top: 12.9, left: 4.65, colPitch: 101.6, rowPitch: 33.9, unit: 'mm' },
   { id: 'l7163', name: 'Avery L7163 — 14 per sheet, 99.1 × 38.1 mm', page: 'a4', cols: 2, rows: 7, width: 99.1, height: 38.1, top: 15.15, left: 4.65, colPitch: 101.6, rowPitch: 38.1, unit: 'mm' },
+  { id: 'l7165', name: 'Avery L7165 — 8 per sheet, 99.1 × 67.7 mm', page: 'a4', cols: 2, rows: 4, width: 99.1, height: 67.7, top: 13.1, left: 4.65, colPitch: 101.6, rowPitch: 67.7, unit: 'mm' },
 ];
 
-/** Letter stock for an imperial project, A4 for a metric one: the likely paper (spec §3). */
-export const defaultStock = (units: Units): LabelStock => LABEL_STOCKS[isMetric(units) ? 2 : 0]!;
+/** Letter stock for an imperial project, A4 for a metric one: the likely paper (spec §3). By id, never by position (fu 528). */
+export const defaultStock = (units: Units): LabelStock => LABEL_STOCKS.find((s) => s.id === (isMetric(units) ? 'l7160' : 'avery-5160'))!;
 
 export const stockCells = (s: LabelStock): number => s.cols * s.rows;
+
+/**
+ * A TYPED stock (fu 528): the user's own sheet, every length in INCHES (the fields read the project's units; the page is drawn in
+ * inches whichever paper). Stored browser-level beside the chosen id (`StorageAdapter.getCustomLabelStock`), never in a document.
+ */
+export type CustomGeometry = Omit<LabelStock, 'id' | 'name' | 'unit'>;
+export const CUSTOM_STOCK_ID = 'custom';
+/** The smallest typed label size or pitch (1/16"): a field's floor, and the decider's. */
+export const CUSTOM_MIN_SIZE = 1 / 16;
+export const CUSTOM_STOCK_NAME = "Custom — your sheet's sizes";
+/** The geometry alone, whatever it is read from (a `LabelStock` carries id, name and unit too): what is judged and stored. */
+export const geometryOf = (g: CustomGeometry): CustomGeometry => ({ page: g.page, cols: g.cols, rows: g.rows, width: g.width, height: g.height,
+  top: g.top, left: g.left, colPitch: g.colPitch, rowPitch: g.rowPitch });
+export const customStock = (g: CustomGeometry): LabelStock => ({ ...geometryOf(g), id: CUSTOM_STOCK_ID, name: CUSTOM_STOCK_NAME, unit: 'in' });
+const PAGE_INCHES = { letter: [8.5, 11], a4: [210 / 25.4, 297 / 25.4] } as const;
+
+/** A stock's geometry in inches: the starting point of a custom stock (the stock showing when Custom is chosen). */
+export function toCustom(s: LabelStock): CustomGeometry {
+  const k = s.unit === 'mm' ? 1 / 25.4 : 1;
+  return { page: s.page, cols: s.cols, rows: s.rows, width: s.width * k, height: s.height * k, top: s.top * k, left: s.left * k,
+    colPitch: s.colPitch * k, rowPitch: s.rowPitch * k };
+}
+
+/**
+ * The ONE custom-stock fault decider (fu 528), or null when the sheet is sound: labels overlapping (a pitch under the label's size),
+ * or the grid running off the page. The fields refuse an edit that leaves a fault (inv 5); the sheet ignores a stored stock with one.
+ */
+export function customFault(g: CustomGeometry, units: Units): string | null {
+  // The fields floor each size at CUSTOM_MIN_SIZE; this is the decider's own guard (a zero-size label is never drawn or stored).
+  if (Math.min(g.width, g.height, g.colPitch, g.rowPitch) < CUSTOM_MIN_SIZE - 1e-9) return `Label sizes and pitches must be at least ${formatLength(CUSTOM_MIN_SIZE, units)}.`;
+  if (g.colPitch < g.width - 1e-9) return 'Labels would overlap across: the across pitch is less than the label width.';
+  if (g.rowPitch < g.height - 1e-9) return 'Labels would overlap down: the down pitch is less than the label height.';
+  const [W, H] = PAGE_INCHES[g.page];
+  const right = g.left + (g.cols - 1) * g.colPitch + g.width - W;
+  if (right > 1e-9) return `The labels run ${formatLength(right, units)} past the right edge of the page.`;
+  const bottom = g.top + (g.rows - 1) * g.rowPitch + g.height - H;
+  if (bottom > 1e-9) return `The labels run ${formatLength(bottom, units)} past the bottom edge of the page.`;
+  return null;
+}
+
+/** A custom label's type size from its height (Claude's call, fu 528; the presets' own sizes follow the same steps). */
+export const customFontPt = (heightInches: number): number => (heightInches < 1.2 ? 7 : heightInches < 1.6 ? 8 : heightInches < 2.5 ? 10 : 12);
 
 /** Cell `i` (row-major) of a page, in the stock's unit. */
 export function cellBox(s: LabelStock, i: number): { left: number; top: number; width: number; height: number } {

@@ -56,3 +56,47 @@ describe('label stock storage (fu 529)', () => {
     expect(await a.getLabelStock()).toBeNull();
   });
 });
+
+describe('the typed label stock (fu 528)', () => {
+  const g = { page: 'letter' as const, cols: 2, rows: 5, width: 4, height: 2, top: 0.5, left: 0.15625, colPitch: 4.1875, rowPitch: 2 };
+  it('round-trips beside the id; each write keeps the other', async () => {
+    const store = new MemoryStorage();
+    const a = new BrowserStorageAdapter(store);
+    expect(await a.setLabelStock('custom')).toBe(true);
+    expect(await a.setCustomLabelStock(g)).toBe(true);
+    expect(await a.setLabelStock('l7160')).toBe(true);
+    expect(JSON.parse(store.getItem(LABELS_KEY)!)).toEqual({ layout: 1, stock: 'l7160', custom: g });
+    expect(await a.getCustomLabelStock()).toEqual(g);
+    expect(await a.getLabelStock()).toBe('l7160');
+  });
+  it('a fu 529 record (no custom) reads none; nothing stored reads none', async () => {
+    const store = new MemoryStorage();
+    expect(await new BrowserStorageAdapter(store).getCustomLabelStock()).toBeNull();
+    store.setItem(LABELS_KEY, JSON.stringify({ layout: 1, stock: 'avery-5160' }));
+    expect(await new BrowserStorageAdapter(store).getCustomLabelStock()).toBeNull();
+  });
+  it.each([
+    ['another page', { ...g, page: 'legal' }],
+    ['a fractional column count', { ...g, cols: 2.5 }],
+    ['no rows', { ...g, rows: 0 }],
+    ['a zero width', { ...g, width: 0 }],
+    ['a negative margin', { ...g, top: -0.1 }],
+    ['a negative left margin', { ...g, left: -0.1 }],
+    ['a non-finite pitch', { ...g, colPitch: null }],
+  ])('a malformed typed stock (%s) reads as none, never throws', async (_n, c) => {
+    const store = new MemoryStorage();
+    store.setItem(LABELS_KEY, JSON.stringify({ layout: 1, stock: 'custom', custom: c }));
+    expect(await new BrowserStorageAdapter(store).getCustomLabelStock()).toBeNull();
+  });
+  it('stores exactly the geometry, even when handed a whole stock (id, name and unit never leak)', async () => {
+    const store = new MemoryStorage();
+    await new BrowserStorageAdapter(store).setCustomLabelStock({ ...g, id: 'custom', name: 'x', unit: 'in' } as typeof g);
+    expect(JSON.parse(store.getItem(LABELS_KEY)!).custom).toEqual(g);
+  });
+  it('a margin of 0 is kept', async () => {
+    const store = new MemoryStorage();
+    store.setItem(LABELS_KEY, JSON.stringify({ layout: 1, custom: { ...g, left: 0 } }));
+    expect(await new BrowserStorageAdapter(store).getCustomLabelStock()).toEqual({ ...g, left: 0 });
+  });
+});
+
