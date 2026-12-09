@@ -388,6 +388,12 @@ describe('diffDesigns — edging (AI-bands spec §4.1)', () => {
     expect(lines(mk('Shelf', [['+z', 'e-oak']]), mk('Shelf', [['+z', 'e-oak']]), [BUILT_IN_BAND, OAK], [BUILT_IN_BAND, { ...OAK, name: 'Red oak edging' }])).toEqual([]);
     expect(lines(mk('Shelf', []), mk('Shelf', [['+z', 'e-oak']]), [BUILT_IN_BAND], [BUILT_IN_BAND, { ...OAK, name: 'Red oak edging' }])).toEqual(['Shelf: edging added on the front edge (Red oak edging)']);
   });
+  it('fu 433: a type whose id is `veneer` is named by its own name, never as the built-in', () => {
+    const ODD: BandType = { ...OAK, id: 'veneer', name: 'Odd edging' };
+    const after: Board = { ...mk('Shelf', []), bands: [{ side: { across: 'width', from: 'max' }, type: 'veneer' }] };
+    expect(lines(mk('Shelf', []), after, [BUILT_IN_BAND, ODD], [BUILT_IN_BAND, ODD]))
+      .toEqual([expect.stringMatching(/^Shelf: edging added on the \w+ edge \(Odd edging\)$/)]);
+  });
   it('an assembly part\'s line merges across placements', () => {
     const def = () => designToDocument({ name: 'T', parts: [], assemblies: [{ name: 'Drawer', parts: [part('Front', [0, 0, 0], [10, 4, 0.75])],
       placements: [0, 1, 2].map((i) => ({ name: `D${i}`, at: v(i * 12, 0, 0) })) }] }, { centre: false }).doc;

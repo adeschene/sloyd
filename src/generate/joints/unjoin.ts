@@ -1,11 +1,11 @@
 import { clippedRegion, CUT_GEOMETRY_KEYS } from '../../document/document';
-import type { Board, CurveCut, Cut, FlatDocument, HoleRow, ProfileCut } from '../../document/document';
+import type { AngleCut, Board, CurveCut, Cut, FlatDocument, HoleRow, ProfileCut } from '../../document/document';
 import { HOLE_KEYS } from '../../document/holes';
 import { CURVE_KEYS } from '../../document/curves';
 import { PROFILE_KEYS } from '../../document/profiles';
 import { TOUCH } from '../../document/designCheck';
 import { sameBands } from '../../document/bandModel';
-import { sameAngleCut } from '../../document/angleCuts';
+import { angleCutValues } from '../../document/angleCuts';
 import { axisDimensions, axisFrame, endFacing, spanToWorldOffset } from '../../document/geometry';
 import { findSites, jointKey, THIN_PANEL } from './sites';
 import type { Site } from './sites';
@@ -418,6 +418,16 @@ export function sameHoles(a: readonly HoleRow[], b: readonly HoleRow[]): boolean
   return a.length === b.length && a.every((r, i) => HOLE_KEYS.every((k) => same(r[k], b[i]![k])));
 }
 
+/** fu 413: angle cuts in stored order, ids ignored, every ANGLE_CUT_FIELDS value (`angleCutValues`, inv 40): strings exactly,
+ *  numbers within GATE_TOLERANCE. The gate's own comparison; `sameAngleCut` (exact) stays the links' and the cut list's. */
+function sameAngleCuts(a: readonly AngleCut[], b: readonly AngleCut[]): boolean {
+  return a.length === b.length && a.every((c, i) => {
+    const x = angleCutValues(c);
+    const y = angleCutValues(b[i]!);
+    return x.length === y.length && x.every((v, k) => same(v, y[k]));
+  });
+}
+
 /**
  * Structural equality for the curve and profile gates: arrays element by element (equal lengths), objects by an equal key
  * set (a `rise` vs a `radius`, a `through` end vs a station end, differ), numbers within GATE_TOLERANCE, all else `===`.
@@ -475,7 +485,7 @@ function sameStoredFeatures(a: readonly object[] | undefined, b: readonly object
 /**
  * Ids ignored (refine-joined spec §3.2). Names, posture, rotation, material and grain compare
  * EXACTLY; cuts are matched as a MULTISET (order is not geometry, sameCutSet); every number (position, length/width/thickness, each numeric cut field) within
- * GATE_TOLERANCE; non-numeric cut fields (face, from, across) exactly; angle cuts exactly (sameAngleCut); hole rows by sameHoles; bands and cornerRule exactly. The gate is
+ * GATE_TOLERANCE; non-numeric cut fields (face, from, across) exactly; angle cuts by sameAngleCuts (fu 413); hole rows by sameHoles; bands and cornerRule exactly. The gate is
  * only as good as this.
  */
 export function sameJoined(a: FlatDocument, b: FlatDocument): boolean {
@@ -486,9 +496,10 @@ export function sameJoined(a: FlatDocument, b: FlatDocument): boolean {
       same(p.length, q.length) && same(p.width, q.width) && same(p.thickness, q.thickness) &&
       p.posture === q.posture && p.rotation === q.rotation && p.material === q.material && p.grain === q.grain &&
       sameCutSet(p.cuts, q.cuts) &&
-      // Exact, by design: joinery re-anchors angle cuts only by `rebaseAngleCuts`, which `readJoints` undoes exactly, so
-      // their round trip is identity (AI-tapers spec §5.4a; AI-angles spec §4).
-      p.angleCuts.length === q.angleCuts.length && p.angleCuts.every((c, k) => sameAngleCut(c, q.angleCuts[k]!)) &&
+      // fu 413: within GATE_TOLERANCE, as hole rows. `rebaseAngleCuts` adds a tenon's length and `readJoints` takes it back
+      // off, which is identity only to the last bit when that length is not a binary fraction (a model-chosen metric tenon:
+      // measured, 262 of 2,924 metric tapered rails refused by the exact clause).
+      sameAngleCuts(p.angleCuts, q.angleCuts) &&
       sameHoles(p.holes, q.holes) && sameCurves(p.curves, q.curves) && sameProfiles(p.profiles, q.profiles) &&
       // Bands store no number, so exact: joinery never touches them (joinery-features spec §4.5).
       sameBands(p.bands, q.bands) && p.cornerRule === q.cornerRule &&

@@ -82,6 +82,12 @@ describe('refine', () => {
     expect(refineMessage(D, S, undefined, base)).toBe(refineMessage(D, S));
     expect(refineMessage(D, S, undefined, base)).not.toContain('Edging types');
   });
+  it('fu 433: a type whose id would read as another key is named by the key the model writes (`type <id>`)', () => {
+    const odd: BandType = { ...BUILT_IN_BAND, id: 'veneer', name: 'Odd tape' };
+    const base = designToDocument(D).doc;
+    const withTypes = { ...base, bandTypes: [BUILT_IN_BAND, odd] };
+    expect(refineMessage(D, S, undefined, withTypes)).toContain('Edging types in this design: "type veneer" is Odd tape (tape).');
+  });
 
   describe('the featured-parts note (refine-features spec §5)', () => {
     const NOTE = "These parts carry curves, edge profiles, edging or hardware that this format does not show; Sloyd keeps them on the part with the same name. Keep each one's name, and keep it the same way round: ";

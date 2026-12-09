@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import workbenchRaw from '../../document/fixtures/simple-workbench.sloyd?raw';
 import { designToDocument } from '../../document/generated';
 import { flatDocument, migrateDocument } from '../../document/document';
-import type { FlatDocument, Cut } from '../../document/document';
+import type { AngleCut, FlatDocument, Cut } from '../../document/document';
 import { SNAP_INCHES } from '../../document/geometry';
 import { GATE_REFUSAL, cutBox, GATE_TOLERANCE, gateUnjoin, readJoints, rejoin, sameCurves, sameHoles, sameJoined, sameProfiles, unjoin } from './unjoin';
 import { applyJoints } from './recipes';
@@ -13,7 +13,7 @@ import { defaultChoice } from './choose';
 import { boxOf } from './pocket';
 import { plainForRefine } from '../refine';
 import { worldSolids } from '../../document/designCheck';
-import { taperCut } from '../../document/angleCuts';
+import { sameAngleCut, taperCut } from '../../document/angleCuts';
 import { SHAKER_TABLE_JSON } from '../../document/shakerTableFixture';
 import type { CurveCut, HoleRow, ProfileCut } from '../../document/document';
 import { archCurve } from '../../document/curves';
@@ -496,7 +496,7 @@ describe('rejoin', () => {
 });
 
 describe('sameJoined — angle cuts', () => {
-  it('sameJoined compares angle cuts exactly (AI-tapers spec §5.4a)', () => {
+  it('sameJoined compares angle cuts (AI-tapers spec §5.4a; within GATE_TOLERANCE since fu 413)', () => {
     const flat = design({ name: 'Leg', at: [0, 0, 0], size: [1.75, 28, 1.75] });
     const t = { id: 'a', ...taperCut({ face: 'width', from: 'min', end: 'min', start: 20, amount: 0.5 }) };
     const a = { ...flat, boards: flat.boards.map((b, i) => (i === 0 ? { ...b, angleCuts: [t] } : b)) };
@@ -707,5 +707,42 @@ describe('the gate compares bands (joinery-features chunk 3)', () => {
   it('sameJoined is false when a band was dropped', () => {
     const { J } = joinedRail();
     expect(sameJoined(J, onRail(J, () => ({ bands: [] })))).toBe(false);
+  });
+});
+
+describe('fu 413: the gate compares angle cuts within GATE_TOLERANCE', () => {
+  // A rail tapered from its leg end, joined with a METRIC tenon length (a model's choice): `rebaseAngleCuts` adds the length
+  // and `readJoints` takes off the length it READS from the geometry, a few ulps from it, so the round trip is identity only
+  // to the last bit. The exact clause refused 231 of 2,886 such rails (measured 2026-12-09); three of them, in mm:
+  const cases = [
+    { start: 442, leg: 51, rail: 431, tl: 28 },
+    { start: 507, leg: 43, rail: 361, tl: 17 },
+    { start: 550, leg: 32, rail: 446, tl: 18 },
+  ].map((c) => ({ leg: c.leg / 25.4, rail: c.rail / 25.4, start: Math.min(c.start / 25.4, c.rail / 25.4 - 0.1), tl: c.tl / 25.4 }));
+  const joinedOf = ({ leg, rail, start, tl }: (typeof cases)[number]) => {
+    const base = design({ name: 'Leg', at: [0, 0, 0], size: [leg, 28, leg] }, { name: 'Rail', at: [leg, 23.5, 0.5], size: [rail, 3, 0.75] });
+    const flat: FlatDocument = { ...base, boards: base.boards.map((b) => (b.name !== 'Rail' ? b
+      : { ...b, angleCuts: [{ id: 't1', ...taperCut({ face: 'width', from: 'min', end: 'min', start, amount: 0.5 }) }] })) };
+    const s = findSites(flat);
+    return applyJoints(flat, s, s.map((x) => ({ ...defaultChoice(x, flat, s), tenonLength: tl }))).doc;
+  };
+  it.each(cases)('a rail whose taper rounds through the read-back still proves (%#)', (c) => {
+    const joined = joinedOf(c);
+    expect(joined.boards.find((b) => b.name === 'Rail')!.cuts.length).toBeGreaterThan(0);
+    const r = readJoints(joined); if ('refused' in r) throw new Error('read');
+    const again = rejoin({ ...joined, boards: r.plain }, r.joints)!;
+    const [p, q] = [joined, again].map((d) => d.boards.find((b) => b.name === 'Rail')!.angleCuts[0]!);
+    // The fixture really rounds: the exact clause would refuse it.
+    expect(sameAngleCut(p!, q!)).toBe(false);
+    expect('refused' in gateUnjoin(joined)).toBe(false);
+  });
+  it('sameJoined: an ulp off still matches; a genuinely moved angle cut (1/16in), another kind or count does not', () => {
+    const flat = design({ name: 'Leg', at: [0, 0, 0], size: [1.75, 28, 1.75] });
+    const t = { id: 'a', ...taperCut({ face: 'width', from: 'min', end: 'min', start: 20, amount: 0.5 }) };
+    const withCuts = (angleCuts: AngleCut[]): FlatDocument => ({ ...flat, boards: flat.boards.map((b) => ({ ...b, angleCuts })) });
+    expect(sameJoined(withCuts([t]), withCuts([{ ...t, id: 'b', points: [[0, 0.5], [20 + 1e-12, 0]] }]))).toBe(true);
+    expect(sameJoined(withCuts([t]), withCuts([{ ...t, points: [[0, 0.5], [20.0625, 0]] }]))).toBe(false);
+    expect(sameJoined(withCuts([t]), withCuts([{ ...t, kind: 'chamfer' }]))).toBe(false);
+    expect(sameJoined(withCuts([t]), withCuts([]))).toBe(false);
   });
 });
