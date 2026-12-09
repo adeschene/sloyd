@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **49**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **50**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -234,7 +234,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     `docs/invariants.md`. `/` in an id is re-minted, except a band or hardware type's (`takeRefId`: uses reference it; L8). A guide with no id is dropped; a construction line (axis or oblique) shares `guides`' scope.
     References (`Instance.definition`, `ShapedBoard.shape`) are resolved by DROPPING the
     duplicate or the dangling part, never by re-minting. A future field pointing at a board by id
-    breaks the single-pass repair — except `views[].hidden`, a hint never repaired, and so is a placed dimension's `part` (inv 65).
+    breaks the single-pass repair — except `views[].hidden` and `views[].selection`, hints never repaired, and so is a placed dimension's `part` (inv 65).
 34. **`gesturing`/`gestureSnapshotTaken` are store state so `replaceDocument` can reset
     them — the only reset.** **PROHIBITION: they must not join `restore`'s clear list, and
     no component may read either.** A test of this asserts an undo entry, never a flag.
@@ -287,7 +287,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     gizmo's gesture and commits nothing. With `guideSelectionPatch` it is a PAIR, the ONE writer: parts OR guides
     (the rest: the full text). A group with a LEANING part rounds the delta instead (inv 57). `moveGroupTo`'s `moved` mask: an unmoved axis moves 0 (D5).
 43. **Hidden-ness is view state with one gate, and a hide moves nothing.** The user's hide
-    actions (parts and guides) go through `applyHidden` (one entry per run, the SAME `doc`, no autosave); `goToView` too, its own undo entry. `selectionPatch`
+    actions (parts and guides) go through `applyHidden` (one entry per run, the SAME `doc`, no autosave); `goToView` too, its own undo entry (its selection after the hide, through `selectionPatch`; fu 540). `selectionPatch`
     drops hidden ids — do not move that to callers. A hide is refused while `gesturing`. **PROHIBITION: no hide or show may clear `tapeAnchor` or
     `tapeHover`.** Never return `visibleBoards`' array (or anything built from it) from a selector; a selector may reduce
     it to a PRIMITIVE. Hidden parts are still in the cut list, joinery, checks, export and autosave. Consecutive hide/show
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17973 tests (3 todo) across 589 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17986 tests (3 todo) across 589 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
