@@ -17,7 +17,7 @@ describe('saved views store actions', () => {
     const id = s().saveView(cam);
     expect(id).toBeTruthy();
     expect(s().doc.views).toEqual([
-      { id, name: 'View 1', camera: cam, section: { axis: 'front', at: 2, flip: false }, explode: 0, hidden: [boardId] },
+      { id, name: 'View 1', camera: cam, section: { axis: 'front', at: 2, flip: false }, explode: 0, hidden: [boardId], selection: [], xray: false },
     ]);
     expect(s().past.length).toBe(past + 1);
   });
@@ -84,7 +84,7 @@ describe('saved views store actions', () => {
     s().updateView(mid.id, cam2);
     const v = s().doc.views;
     expect(v).toHaveLength(3);
-    expect(v[1]).toEqual({ id: mid.id, name: mid.name, camera: cam2, section: { axis: 'top', at: 1, flip: true }, explode: 0.25, hidden: [boardId] });
+    expect(v[1]).toEqual({ id: mid.id, name: mid.name, camera: cam2, section: { axis: 'top', at: 1, flip: true }, explode: 0.25, hidden: [boardId], selection: [], xray: false });
     expect(v[0]).toBe(before[0]);
     expect(v[2]).toBe(before[2]);
     expect(s().past.length).toBe(past + 1);
@@ -267,4 +267,71 @@ describe('saved views store actions', () => {
       expect(s().doc.views.map((v) => v.hidden)).toEqual(before);
     });
   });
+
+  describe('the selection and X-ray (fu 540, schema 50)', () => {
+    const three = () => { s().addBoard(); s().addBoard(); s().addBoard(); return s().doc.boards.map((b) => b.id); };
+    // Select in this order, through the user's own action (a toggle-click adds at the end).
+    const select = (ids: string[]) => { s().selectBoard(null); ids.forEach((id) => s().selectItem(id, true)); };
+
+    it('Save keeps the selection in the order selected, and X-ray; going to it restores both', () => {
+      const [a, b, c] = three();
+      select([c!, a!]);
+      s().setXray(true);
+      const id = s().saveView(cam)!;
+      expect(s().doc.views[0]).toMatchObject({ selection: [c, a], xray: true });
+      select([b!]);
+      s().setXray(false);
+      s().goToView(id);
+      expect(s().selectedIds).toEqual([c, a]);
+      expect(s().xray).toBe(true);
+    });
+
+    it('a view saved with nothing selected and X-ray off clears both when gone to', () => {
+      const [a] = three();
+      select([]);
+      const id = s().saveView(cam)!;
+      select([a!]);
+      s().setXray(true);
+      s().goToView(id);
+      expect(s().selectedIds).toEqual([]);
+      expect(s().xray).toBe(false);
+    });
+
+    it('a part since deleted or hidden by the view is dropped; X-ray stays off when nothing survives', () => {
+      const [a, b] = three();
+      select([a!, b!]);
+      s().setXray(true);
+      const id = s().saveView(cam)!;
+      // The view now names a gone part (a) and hides the other (b).
+      s().replaceDocument({ ...s().doc, boards: s().doc.boards.filter((x) => x.id !== a), views: s().doc.views.map((v) => ({ ...v, hidden: [b!] })) });
+      s().setXray(false);
+      s().goToView(id);
+      expect(s().selectedIds).toEqual([]);
+      expect(s().xray).toBe(false);
+    });
+
+    it('a view saved before schema 50 (no selection) leaves the selection and X-ray alone', () => {
+      const [a] = three();
+      const old = { id: 'v-old', name: 'Old', camera: cam, section: null, explode: 0, hidden: [] };
+      s().replaceDocument({ ...s().doc, views: [old] });
+      select([a!]);
+      s().setXray(true);
+      s().goToView('v-old');
+      expect(s().selectedIds).toEqual([a]);
+      expect(s().xray).toBe(true);
+    });
+
+    it('Update captures the current selection and X-ray; an unchanged Update writes nothing', () => {
+      const [a] = three();
+      const id = s().saveView(cam)!;
+      select([a!]);
+      s().setXray(true);
+      s().updateView(id, cam);
+      expect(s().doc.views[0]).toMatchObject({ selection: [a], xray: true });
+      const past = s().past.length;
+      s().updateView(id, cam);
+      expect(s().past.length).toBe(past);
+    });
+  });
 });
+

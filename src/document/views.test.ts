@@ -16,7 +16,7 @@ const load = (views: unknown) => migrateDocument({ ...createDocument('T'), views
 describe('schema 29: SavedView (saved views spec §2)', () => {
   it('createDocument has no views', () => {
     expect(createDocument().views).toEqual([]);
-    expect(CURRENT_VERSION).toBe(49);
+    expect(CURRENT_VERSION).toBe(50);
   });
 
   it('a 28 file loads with views []', () => {
@@ -25,7 +25,7 @@ describe('schema 29: SavedView (saved views spec §2)', () => {
   });
 
   it('a file newer than the current version is refused', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 50 })).toThrow(/newer version of Sloyd/);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 51 })).toThrow(/newer version of Sloyd/);
   });
 
   it('round trip', () => {
@@ -103,5 +103,54 @@ describe('rekeyViews (saved views spec §2)', () => {
   it('returns the same doc when nothing changes', () => {
     const d = withHidden(['a']);
     expect(rekeyViews(d, (p) => p)).toBe(d);
+  });
+});
+
+describe('schema 50: a view\'s selection and X-ray (fu 540)', () => {
+  it('a 49 view (no selection) loads with neither key: it will leave the selection and X-ray alone', () => {
+    const v = load([good()])[0]!;
+    expect('selection' in v).toBe(false);
+    expect('xray' in v).toBe(false);
+  });
+
+  it('round trip: the selection in its order, X-ray kept', () => {
+    const doc = { ...createDocument('T'), views: [good({ selection: ['b', 'a'], xray: true })] as unknown as SavedView[] };
+    expect(migrateDocument(JSON.parse(JSON.stringify(doc))).views).toEqual(doc.views);
+  });
+
+  it('a selection naming no part is KEPT (a hint, never repaired on load: inv 33)', () => {
+    expect(load([good({ selection: ['gone'], xray: false })])[0]).toMatchObject({ selection: ['gone'], xray: false });
+  });
+
+  it('non-strings filtered and duplicates dropped; xray is true only when stored true', () => {
+    expect(load([good({ selection: ['a', 3, 'a', null, 'b'], xray: 'yes' })])[0]).toMatchObject({ selection: ['a', 'b'], xray: false });
+  });
+
+  it('a non-array selection drops BOTH keys (a pair), the view kept', () => {
+    const v = load([good({ selection: 'a', xray: true })])[0]!;
+    expect(v.name).toBe('Front');
+    expect('selection' in v).toBe(false);
+    expect('xray' in v).toBe(false);
+  });
+
+  it('the version gate: this build writes 50 and refuses 51', () => {
+    expect(() => migrateDocument({ ...createDocument('T'), version: 51 })).toThrow(/newer version of Sloyd/);
+    expect(CURRENT_VERSION).toBe(50);
+  });
+});
+
+describe('rekeyViews: the selection (fu 540)', () => {
+  const withSel = (selection: string[] | undefined) =>
+    ({ ...createDocument('T'), views: [good({ hidden: [], ...(selection ? { selection, xray: true } : {}) }) as unknown as SavedView] });
+  it('maps and lifts the selection as it does hidden, order kept', () => {
+    const out = rekeyViews(withSel(['b', 'g']), (p) => (p === 'b' ? 'h/b' : p), (p) => (p === 'g' ? ['c', 'd'] : null));
+    expect(out.views[0]).toMatchObject({ selection: ['h/b', 'c', 'd'], xray: true });
+  });
+  it('a view with no selection gains none; nothing changed is the same doc', () => {
+    const d = withSel(undefined);
+    const out = rekeyViews(d, (p) => `g/${p}`);
+    expect('selection' in out.views[0]!).toBe(false);
+    const e = withSel(['a']);
+    expect(rekeyViews(e, (p) => p)).toBe(e);
   });
 });

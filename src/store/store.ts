@@ -3867,13 +3867,13 @@ export const useStore = create<StoreState>((set, get) => {
     },
 
     saveView: (camera) => {
-      const { section, explode, hiddenIds } = get();
+      const { section, explode, hiddenIds, selectedIds, xray } = get();
       const id = nextId();
       let saved = false;
       const ok = editViews((views) => {
         saved = true;
         const name = uniqueName(`View ${views.length + 1}`, views);
-        return [...views, { id, name, camera, section: section ? { ...section } : null, explode, hidden: [...hiddenIds] }];
+        return [...views, { id, name, camera, section: section ? { ...section } : null, explode, hidden: [...hiddenIds], selection: [...selectedIds], xray }];
       });
       return ok && saved ? id : null;
     },
@@ -3889,16 +3889,24 @@ export const useStore = create<StoreState>((set, get) => {
       get().setSection(view.section ? { ...view.section } : null);
       hideRunEntry = null;
       applyHidden(view.hidden);
+      // Schema 50 (fu 540): the selection through the ONE writer (`selectionPatch` drops hidden ids and other levels; ids that name
+      // no item are dropped here), and X-ray only over a selection that survived (X-ray without one means nothing). A view saved
+      // before 50 carries neither and leaves both alone.
+      if (view.selection) {
+        const items = itemPaths(get().doc);
+        const patch = selectionPatch(view.selection.filter((s) => items.has(s)));
+        set({ ...patch, xray: view.xray === true && patch.selectedIds.length > 0 });
+      }
       return view;
     },
 
     updateView: (id, camera) => {
-      const { section, explode, hiddenIds } = get();
+      const { section, explode, hiddenIds, selectedIds, xray } = get();
       editViews((views) => {
         const i = views.findIndex((v) => v.id === id);
         if (i < 0) return views;
         const v = views[i]!;
-        const next = { ...v, camera, section: section ? { ...section } : null, explode, hidden: [...hiddenIds] };
+        const next = { ...v, camera, section: section ? { ...section } : null, explode, hidden: [...hiddenIds], selection: [...selectedIds], xray };
         if (JSON.stringify(next) === JSON.stringify(v)) return views;
         return views.map((x, j) => (j === i ? next : x));
       });

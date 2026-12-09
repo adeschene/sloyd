@@ -13,7 +13,7 @@ import { partGeometry } from './document';
 import { boardSnapPoints, toWorld } from './snapPoints';
 
 /*
- * Round-edged cut tenons (fu 926, spec `2026-12-02-sloyd-round-cut-tenons-design.md`): a rect tenon's `ends: 'round'` (schema 49).
+ * Round-edged cut tenons (fu 926, spec `2026-12-02-sloyd-round-cut-tenons-design.md`): a rect tenon's `ends: 'round'` (schema 50).
  */
 const T: RectTenon = { id: 't1', end: 'max', length: 1, width: 2, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
 const R: RectTenon = { ...T, ends: 'round' };
@@ -38,9 +38,9 @@ describe('the stored key (fu 926)', () => {
     expect('ends' in t).toBe(false);
     expect(JSON.stringify(t)).toBe(JSON.stringify({ ...T }));
   });
-  it('the schema is 49 and a newer file is refused', () => {
-    expect(CURRENT_VERSION).toBe(49);
-    expect(() => migrateDocument({ ...createDocument('x'), version: 50 })).toThrow(DocumentError);
+  it('the schema is 50 and a newer file is refused', () => {
+    expect(CURRENT_VERSION).toBe(50);
+    expect(() => migrateDocument({ ...createDocument('x'), version: 51 })).toThrow(DocumentError);
   });
   it('links keep round apart (Review Focus 1)', () => {
     expect(sameRectTenon(R, T)).toBe(false);
