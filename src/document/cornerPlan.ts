@@ -285,7 +285,7 @@ export function flushWithFar(e: CornerEnd): boolean {
  *  puts an end on that plane, but its slab only touches `P`'s run. A BUTT corner fails it for the end that runs past (its slab
  *  lies beyond the butting part's end), so only readers of cut corners judge both ends (`engagedCorner`); the planner judges
  *  the move-out's one end (`moveOutPlan`) and never a candidate. */
-export function engages(e: CornerEnd, P: Board): boolean {
+function engages(e: CornerEnd, P: Board): boolean {
   const k = thicknessAxis(e.part);
   const [x0, x1] = spanOn(e.part, k);
   const [q0, q1] = spanOn(P, k);
