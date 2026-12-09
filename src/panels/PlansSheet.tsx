@@ -1,7 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import { isMetric } from '../units/length';
-import { worldParts } from '../document/tree';
+import { flatDocument, worldParts } from '../document/tree';
+import { plansWeightLine } from '../document/cutlist';
 import { pieceKeyed, planAssemblies } from '../document/plans';
 import { planRelations } from '../document/mortiseJoints';
 import { planSlotJoints } from '../document/slotJointKeys';
@@ -33,6 +34,8 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
   const emptyDetached = parts.length === 0 && doc.dimensions.length > 0 ? placedDimLines(parts, doc.dimensions, doc.units).detached : 0;
   const hardware = hardwareTotals(doc); // memoised per document object by hardwareTotals itself, as CutList reads it
   const assemblies = useMemo(() => planAssemblies(doc), [doc]);
+  // The piece's weight (fu 524), as the cut list prints it; memoised, as the slider re-renders the sheet (fu 263).
+  const weight = useMemo(() => plansWeightLine(flatDocument(doc)), [doc]);
   // Stable across the slider's ticks, so PlanTrio's memo holds (fu 263).
   const pieceRelations = useMemo(() => planRelations(doc, null), [doc]);
   const assemblyRelations = useMemo(() => new Map(assemblies.map((a) => [a.definition, planRelations(doc, doc.definitions.find((d) => d.id === a.definition)!)] as const)), [doc, assemblies]);
@@ -125,6 +128,7 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
                 </table>
               </section>
             )}
+            <p className="cutlist-weight-total plans-weight">{weight}</p>
           </>
         )}
       </div>

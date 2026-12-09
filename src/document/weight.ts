@@ -144,6 +144,38 @@ export function weightOf(flat: FlatDocument): WeightSummary {
   return summarise(flat.boards, flat.bandTypes, catalogOf(flat), jointFills(flat));
 }
 
+/**
+ * The piece's weight BY MATERIAL (fu 524, Buying): pounds per material id, or null for a material with no density. The same terms
+ * as `weightOf`, attributed to the material whose wood they are: a core to its part's material, a solid strip to its band's, and
+ * each fill (`jointFills`: a spline, key or loose tenon) moved from the part's material to the fill's, exactly as `fillDelta` nets
+ * it (no move when the part's own material has no density; a fill with none comes off the part and its material reads null). So
+ * the known values sum to `weightOf(flat).pounds` (to float order) and the nulls are its `unweighed`. Every material that holds
+ * any wood is a key, in catalog order (an unknown id last). `loose`: as `jointFills`.
+ */
+export function weightByMaterial(flat: FlatDocument, loose?: readonly LooseJoint[]): Map<string, number | null> {
+  const catalog = catalogOf(flat);
+  const fills = jointFills(flat, loose);
+  const acc = new Map<string, number | null>();
+  const add = (material: string, w: number | null) => {
+    const cur = acc.get(material);
+    acc.set(material, w === null || cur === null ? null : (cur ?? 0) + w);
+  };
+  for (const part of flat.boards) {
+    add(part.material, coreWeight(part, flat.bandTypes, catalog));
+    for (const x of strips(part, flat.bandTypes)) add(x.type.material, stripWeight(x, catalog));
+    const own = catalog.get(part.material)?.density;
+    for (const f of fills.get(part.id) ?? []) {
+      const d = catalog.get(f.material)?.density;
+      if (d === undefined) add(f.material, null);
+      if (own === undefined) continue;
+      add(part.material, -pounds(f.volume, own));
+      if (d !== undefined) add(f.material, pounds(f.volume, d));
+    }
+  }
+  const order = catalog.ids;
+  return new Map([...acc].sort(([a], [b]) => rank(order, a) - rank(order, b) || a.localeCompare(b)));
+}
+
 /** The parts `partIds` names (flat ids), each core plus its own strips. `loose`: `flat`'s loose joints when the caller has them
  *  (Properties' `looseJointsOf`, fu 910); omitted, `jointFills` recognises them. */
 export function selectionWeight(flat: FlatDocument, partIds: ReadonlySet<string>, loose?: readonly LooseJoint[]): WeightSummary {

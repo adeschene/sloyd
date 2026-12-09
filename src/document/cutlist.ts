@@ -24,7 +24,7 @@ import type { Nesting } from './nesting';
 import { ceilToTick, formatLength, formatSize, type Units } from '../units/length';
 import { nominalName } from '../units/nominal';
 import { approxWeight, formatBoardFeet, formatSquareFeet, formatWeight } from '../units/quantity';
-import { coreWeight, fillDelta, jointFills, stripWeight, type WeightSummary } from './weight';
+import { coreWeight, fillDelta, jointFills, stripWeight, weightOf, type WeightSummary } from './weight';
 import { geometryBoard, profileValues, sweptProfiles } from './profiles';
 import { bandSignature, coreSize, cutStock, stripBoard, strips } from './banding';
 import type { Strip } from './banding';
@@ -978,6 +978,16 @@ function projectWeightLine(s: WeightSummary, catalog: MaterialCatalog, units: Un
   const about = `Weight: ${approxWeight(s.pounds, units)}`;
   return s.unweighed.length === 0 ? about : `${about}, not counting ${joinLabels(s.unweighed, catalog)} (no density)`;
 }
+
+/** The Plans sheet's weight line (fu 524): the cut list's own project line, over `weightOf` (the same terms, inv 63). */
+export const plansWeightLine = (flat: FlatDocument): string => projectWeightLine(weightOf(flat), catalogOf(flat), flat.units);
+
+/**
+ * A Buying entry's weight note (fu 524): what this material's wood weighs IN THE FINISHED PIECE (`weightByMaterial`), never the
+ * stock bought (its offcuts and allowances are not weighed). `null`: the material has no density.
+ */
+export const buyingWeightNote = (pounds: number | null, units: Units): string =>
+  pounds === null ? 'In the finished piece: weight not known (no density).' : `In the finished piece: ${approxWeight(pounds, units)}.`;
 
 /** Properties' Weight value (weight spec §5.2): `about 6.2 lb`, `about 6.2 lb, not counting Ash`, or `not known`. */
 export function weightSentence(s: WeightSummary, catalog: MaterialCatalog, units: Units): string {
