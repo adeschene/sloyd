@@ -416,6 +416,16 @@ describe('a typed tenon depth on the readout (fu 479)', () => {
     expect(s().doc).toBe(before);
   });
 
+  it('under the floor, the field refuses first, with its own sentence; nothing written', async () => {
+    open(pair(), 'Stretcher');
+    const before = s().doc;
+    const user = userEvent.setup();
+    await user.clear(input('Depth into Leg A'));
+    await user.type(input('Depth into Leg A'), '1/32{Enter}');
+    expect(screen.getByText('Must be at least 1/16"')).toBeInTheDocument();
+    expect(s().doc).toBe(before);
+  });
+
   it('a stale rung shows no depth fields (Fit it first)', () => {
     const doc = pair();
     open({ ...doc, boards: doc.boards.map((b) => (b.id === 'B' ? { ...b, position: [12, 0.25, 0] as [number, number, number] } : b)) }, 'Stretcher');

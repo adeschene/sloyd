@@ -3,7 +3,7 @@ import { useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
-import { defaultHeight, rungSize, rungTenon, stretcherEnds, stretcherOf, stretcherPlan } from '../document/stretchers';
+import { STRETCHER_MIN_DEPTH, defaultHeight, rungSize, rungTenon, stretcherEnds, stretcherOf, stretcherPlan } from '../document/stretchers';
 import {
   ADD_STRETCHER, FIT_STRETCHER, STRETCHER_FIELDS, STRETCHER_HEADING, STRETCHER_TO_AXIS, stretcherDepthLabel, stretcherReadout, stretcherStale,
   stretcherToAxisLabel,
@@ -122,7 +122,7 @@ export function StretcherReadout({ board, notes }: { board: Board; notes: readon
         // A typed depth is written and the rung re-fit at once; a refusal is the field's own (inv 5). The button puts the
         // default (to the leg's axis) back the same way.
         <div className="stretcher-depth" key={e.end}>
-          <DimensionField label={stretcherDepthLabel(e.legName)} value={e.depth} units={doc.units} min={1 / 64}
+          <DimensionField label={stretcherDepthLabel(e.legName)} value={e.depth} units={doc.units} min={STRETCHER_MIN_DEPTH}
             onCommit={(v) => setStretcherDepth(board.id, e.end, v) ?? undefined} />
           {e.typed && (
             <button className="link-button" aria-label={stretcherToAxisLabel(e.legName)}

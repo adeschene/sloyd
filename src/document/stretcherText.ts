@@ -52,6 +52,10 @@ export const stretcherAmbiguous = (leg: string) => `${leg} has two sockets this 
 /** Typed depths (fu 479) leaving no rung between the tips (legs all but touching: a deeper depth makes the rung LONGER; a depth
  *  past a leg's far side is the socket fault). */
 export const stretcherTooDeep = (a: string, b: string) => `${a} and ${b} are too close for a rung with those depths.`;
+/** A typed depth under the floor (`STRETCHER_MIN_DEPTH`, fu 479), for a programmatic caller (the field refuses it first, with its
+ *  own `Must be at least …`). */
+export const stretcherTooShallow = (leg: string, min: number, units: Units) =>
+  `The tenon into ${leg} must go at least ${formatLength(min, units)} deep.`;
 /** A tenon's typed depth into its leg (fu 479): the field's label, and the button that puts the default back. */
 export const stretcherDepthLabel = (leg: string) => `Depth into ${leg}`;
 export const STRETCHER_TO_AXIS = "To the leg's axis";

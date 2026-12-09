@@ -25,6 +25,7 @@ import {
   STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees,
   stretcherDifferentSocket, stretcherLinkedDisagree, stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherSocketFaulted, stretcherTaken,
   stretcherTooDeep, stretcherTurned, stretcherTurnedLeg,
+  stretcherTooShallow,
 } from './stretcherText';
 import { dot, sub } from './vec';
 
@@ -297,6 +298,13 @@ const ENDS = [true, false] as const;
  *  the rung's centre `mid`, and each end's socket depth when typed (`depths`, fu 479: bored EXACT). */
 interface Fit { L: number; tips: [number, number]; depths: Depths; exits: [number[], number[]]; shoulders: [number, number]; mid: V3 }
 
+/**
+ * The least typed depth (fu 479): TOUCH plus the LARGEST half grid step (imperial 1/32"; metric's 0.5 mm is less). The slack
+ * split takes under half a step off a typed tip, so at this floor the tip still enters its leg by more than TOUCH, which is what
+ * `rungLegAt` needs to find the rung (below it the rung stops being a stretcher), on this fit and on every later one.
+ */
+export const STRETCHER_MIN_DEPTH = TOUCH + 1 / 32;
+
 /** Each end's typed depth into its leg (`RoundTenon.depth`, fu 479), by tenon order; undefined: to the leg's axis. */
 type Depths = readonly [number | undefined, number | undefined];
 const NO_DEPTHS: Depths = [undefined, undefined];
@@ -323,6 +331,7 @@ function fitOn(legs: readonly [Board, Board], line: RungLine, sec: Section, unit
   for (const [i, atStart] of ENDS.entries()) {
     const d = depths[i];
     if (d === undefined) { want.push(0); continue; }
+    if (d < STRETCHER_MIN_DEPTH - EPS) return stretcherTooShallow(nameOf(legs[i]!), STRETCHER_MIN_DEPTH, units);
     const mouth = mouthAt(legs[i]!, line, atStart);
     if (mouth === null) return stretcherOutOfReach(nameOf(legs[i]!));
     want.push(mouth - d);
@@ -567,7 +576,6 @@ export function rungLegAt(world: readonly Board[], rung: Board, t: RoundTenon): 
   return null;
 }
 
-/** A found stretcher (spec §6.2). */
 /** One end of a seated stretcher, for its depth field (fu 479): the tenon's `end`, its leg, its depth into the leg (the typed one
  *  when stored, else what the rung shows: mouth to tip along the axis) and whether it is typed. */
 interface StretcherEnd { end: RoundTenon['end']; leg: Board; depth: number; typed: boolean }
@@ -602,6 +610,7 @@ export function withTenonDepth(rung: Board, end: RoundTenon['end'], depth: numbe
   return withTenons(rung, ts.map((x) => (x === t ? (depth === null ? rest : { ...rest, depth }) : x)));
 }
 
+/** A found stretcher (spec §6.2). */
 export interface FoundStretcher {
   /** The legs in tenon order: the `min` tenon's leg, then the `max` tenon's. */
   legs: [Board, Board];

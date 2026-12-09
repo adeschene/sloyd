@@ -341,7 +341,11 @@ distance as the intent (no schema) was ruled out: after a leg moves, the stale r
 - **The fit.** Each typed end first claims `mouth − depth` short of its axis; the rung is the rest of the axis span rounded DOWN
   to the grid, the slack split evenly, so a typed tip stops AT its depth or up to half a grid step short of it. A typed socket is
   bored EXACTLY the typed depth (not rounded up to the tenon step). Untyped ends are as before, byte for byte. Nothing left
-  between the tips refuses: `<A> and <B> are too close for a rung with those depths.`
+  between the tips refuses: `<A> and <B> are too close for a rung with those depths.` (reached only by a Fit after the legs were
+  moved into each other). **The floor is 1/16"** (`STRETCHER_MIN_DEPTH`, TOUCH plus the largest half grid step): found in the
+  build, a typed 1/64" left a tip that entered its leg by less than TOUCH, and the rung stopped being found as a stretcher (its
+  section vanished). The field refuses below it (`Must be at least 1/16"`); a programmatic caller gets `The tenon into <Leg> must
+  go at least 1/16" deep.`
 - **The UI.** On a SEATED rung's panel, under the readout: `Depth into <leg>` for each end (the typed depth, else the depth the
   rung shows), and, when typed, a link button `To the leg's axis` that clears it. A stale rung shows no fields (Fit it first).
   Typing writes the depth and re-fits the closure in ONE edit and ONE undo entry; the same value writes nothing.
@@ -356,4 +360,8 @@ Claude's calls (2026-12-09), each with its reason:
    the typed one.
 3. **The rung rounded down, the slack split.** Keeps inv 60's grid rule for `L`; a tip never passes its typed depth.
 4. **Fields only on a seated rung.** A stale rung's tips say nothing reliable; Fit first.
-5. **Linked mates re-fit together** (above): the only way a shared depth stays true on every copy.
+5. **Linked mates re-fit together** (above): the only way a shared depth stays true on every copy. This also changes PLAIN Fit
+   (spec §6.3, rulings T3d/T3e): Fit on a rung whose linked mate is on differently spaced legs now refuses (`unlink them`) where
+   it used to succeed and leave the mate wrong, and a fitted rung with a stale linked mate now re-fits the mate (an undo entry).
+   Flagged to the user for a ruling (fu 1000 (e)).
+6. **The floor 1/16"** (above): the least depth that keeps the rung findable at every spacing, in both units.

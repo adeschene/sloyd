@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-09k-479 (fu 479; SCHEMA 51):** BUILT on branch `followups-2026-12-09k-479` (on top of 09k), NOT merged. Browser check 5/5 PASS (`docs/browser-verification-followups-2026-12-09k-479.md`). OWED: the new wording, `Depth into <leg>`, `To the leg's axis`, `<A> and <B> are too close for a rung with those depths.` (spec amendment). Rolling back past it refuses projects saved at 51.
+- **Follow-ups 2026-12-09k-479 (fu 479; SCHEMA 51):** BUILT on branch `followups-2026-12-09k-479` (on top of 09k), NOT merged. Browser check 5/5 PASS (`docs/browser-verification-followups-2026-12-09k-479.md`). OWED: the new wording, `Depth into <leg>`, `To the leg's axis` (accessible name `Depth into <leg>: back to the leg's axis`), `<A> and <B> are too close for a rung with those depths.`, `The tenon into <Leg> must go at least 1/16" deep.` (spec amendment); a ruling on fu 1000 (e), plain Fit's new closure. Rolling back past it refuses projects saved at 51.
 - **Follow-ups 2026-12-09k (fu 531; no schema change):** BUILT on branch `followups-2026-12-09k`, NOT merged. Browser check 3/3 PASS (`docs/browser-verification-followups-2026-12-09k.md`). OWED: the new wording, `Finished <length> × <width>`, `Hardware labels`, `<n> in all` (spec amendment).
 - **Follow-ups 2026-12-09j (fu 528; no schema change):** MERGED `44bea8e0`, DEPLOYED 2026-12-09 (`index-D-XHUY3F.js`, CSS `index-DH8OD-Ek.css`; rollback to `d70b2aa8` free) on the user's "merge and deploy". Browser check 5/5 PASS (`docs/browser-verification-followups-2026-12-09j.md`). The new wording APPROVED by the user 2026-12-09. OWED: a real print on each new stock (fu 998 (a)).
 - **Follow-ups 2026-12-09i (fu 536; no schema change):** MERGED `d70b2aa8`, DEPLOYED 2026-12-09 (`index-CzdRjnEz.js`, CSS `index-Z3Lr4T8p.css`; rollback to `89b5456a` free) on the user's "merge and deploy". Browser check 3/3 PASS. The Space at wording APPROVED by the user 2026-12-09; nothing owed.
@@ -7844,7 +7844,7 @@ preference (a schema field) or reading the current tip-to-axis distance as the i
 chose "Store the depth": `RoundTenon.depth` (from the socket's mouth; absent = to the axis), kept by every re-fit, a typed socket
 bored exact; `Depth into <leg>` fields and `To the leg's axis` on a seated rung's panel; a re-fit's closure now takes every
 shape-mate (a gap found in the build). Spec *Amended 2026-12-09*; inv 60 amended. Browser check 5/5 PASS
-(`docs/browser-verification-followups-2026-12-09k-479.md`). Owed: the new wording. Residue fu 1000.
+(`docs/browser-verification-followups-2026-12-09k-479.md`). Owed: the new wording, and a ruling on fu 1000 (e). Residue fu 1000.
 
 **480. Aprons between splayed legs (spec §2, §11; fu 438's other half).** A wide rail at a leg's top needs a compound-angle
 RECTANGULAR tenon (or a loose tenon or dowels) into a leaning leg's face; the round-tenon joint (inv 58) does not describe it, and a
@@ -13266,5 +13266,12 @@ record-only: the finished line names length and width only (bands never change t
 fields; Fit it first. (b) record-only: a typed tip stops up to half a grid step SHORT of its typed depth (the rung rounds down);
 the socket is still bored exactly the typed depth. (c) record-only: Add stretcher has no depth field (it always runs to the axis);
 type the depth after the Add. (d) record-only: the depth fields take no metric-specific step beyond the document's units (a typed
-metric depth is bored to the exact mm typed).
-**Status:** (a)–(d) record-only.
+metric depth is bored to the exact mm typed). (e) FOR THE USER'S RULING: the closure's shape-mates change plain Fit too: a rung
+whose LINKED mate is on differently spaced legs now refuses Fit (`These linked stretchers need different lengths or ends: … — unlink
+them, then fit again.`), where before Fit succeeded and silently left the mate with the new length in its old place (its shoulder
+inside a leg, or short of it); and a fitted rung with a stale linked mate now re-fits the mate (one undo entry where there was
+none). Claude's call: keep it (the old result was a broken model); kept in its own commit so it can be reverted alone. (f)
+record-only: a shallow typed tenon is lost sooner when a leg moves AWAY: once a stale tip enters its leg by TOUCH or less, the
+rung is no longer found and cannot be Fit (as any rung whose leg moves more than its depth away); move the leg back, or remove
+and add the rung.
+**Status:** (a)–(d), (f) record-only; (e) owed to the user (a ruling).

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, RoundTenon, SloydDocument } from '../document/document';
-import { stretcherEnds, stretcherOf } from '../document/stretchers';
-import { STRETCHER_SIZE_POSITIVE, stretcherLinkedDisagree } from '../document/stretcherText';
+import { STRETCHER_MIN_DEPTH, stretcherEnds, stretcherOf } from '../document/stretchers';
+import { STRETCHER_SIZE_POSITIVE, stretcherLinkedDisagree, stretcherTooDeep, stretcherTooShallow } from '../document/stretcherText';
 import { tenonsOf } from '../document/roundTenons';
 
 /**
@@ -198,3 +198,60 @@ describe('LINKED rungs on other legs (fu 479: the closure takes every shape-mate
     expect(s().past).toHaveLength(0);
   });
 });
+
+describe('the floor, 1/16" (STRETCHER_MIN_DEPTH: TOUCH plus the largest half grid step)', () => {
+  it('a shallower depth refuses, naming the leg; nothing written', () => {
+    const doc = s().doc;
+    const r = s().setStretcherDepth(rung().id, endAt('A').end, STRETCHER_MIN_DEPTH - 1 / 128);
+    expect(r).toBe(stretcherTooShallow('Leg A', STRETCHER_MIN_DEPTH, s().doc.units));
+    expect(r).toBe('The tenon into Leg A must go at least 1/16" deep.');
+    expect(s().doc).toBe(doc);
+  });
+
+  it('AT the floor, on both ends, at every spacing a grid step wide, in both units: the rung is still found (the slack never takes the tip under TOUCH)', () => {
+    for (const units of [{ display: 'imperial-fractional', precision: 16 }, { display: 'metric-mm', precision: 16 }] as const) {
+      for (let k = 0; k <= 64; k++) {
+        setup(migrateDocument({ ...createDocument('Pair'), units, boards: [legA, { ...legB, position: [12 + k / 1024, 0, 0] as [number, number, number] }] }));
+        expect(s().addStretcher(['A', 'B'], 6, 1, 0.5)).toBeNull();
+        expect(s().setStretcherDepth(rung().id, 'min', STRETCHER_MIN_DEPTH), `${units.display} ${k}`).toBeNull();
+        expect(s().setStretcherDepth(rung().id, 'max', STRETCHER_MIN_DEPTH), `${units.display} ${k}`).toBeNull();
+        expect(stretcherEnds(world(), rung()), `${units.display} ${k}`).not.toBeNull();
+      }
+    }
+  });
+
+  it('legs since moved INTO each other (axes 1.4" apart, 1-1/2" legs), both ends at the floor: Fit refuses, too close; nothing written', () => {
+    setup(migrateDocument({ ...createDocument('Pair'), boards: [legA, { ...legB, position: [2, 0, 0] as [number, number, number] }] }));
+    expect(s().addStretcher(['A', 'B'], 6, 1, 0.5)).toBeNull();
+    expect(s().setStretcherDepth(rung().id, 'min', 1 / 16)).toBeNull();
+    expect(s().setStretcherDepth(rung().id, 'max', 1 / 16)).toBeNull();
+    useStore.setState({ doc: { ...s().doc, boards: s().doc.boards.map((b) => (b.id === 'B' ? { ...b, position: [1.4, 0, 0] as [number, number, number] } : b)) } });
+    const doc = s().doc;
+    expect(s().fitStretcher(rung().id)).toBe(stretcherTooDeep('Leg A', 'Leg B'));
+    expect(s().doc).toBe(doc);
+  });
+});
+
+describe('the same depth writes nothing even when the closure holds a STALE mate (inv 4: no re-fit as a side effect)', () => {
+  it("linked rungs, the mate's Leg D raised 1/4\" (stale): the same typed depth, or null on an untyped end, changes nothing", () => {
+    const post = (name: string, x: number, z: number) =>
+      createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, z - 0.75] });
+    const named = (n: string) => world().find((b) => b.name === n)!;
+    setup(migrateDocument({ ...createDocument('Posts'), boards: [post('A', -6, 0), post('B', 6, 0), post('C', -6, 20), post('D', 6, 20)] }));
+    expect(s().addStretcher([named('A').id, named('B').id], 10, 1, 0.5)).toBeNull();
+    expect(s().addStretcher([named('C').id, named('D').id], 10, 1, 0.5)).toBeNull();
+    s().linkBoards(world().filter((b) => b.name.startsWith('Stretcher')).map((b) => b.id));
+    const r0 = world().find((b) => b.name === 'Stretcher')!;
+    const endA = stretcherEnds(world(), r0)!.find((e) => e.leg.name === 'A')!.end;
+    expect(s().setStretcherDepth(r0.id, endA, 0.5)).toBeNull();
+    const d = named('D');
+    useStore.setState({ doc: { ...s().doc, boards: s().doc.boards.map((b) => (b.id === d.id ? { ...b, position: [d.position[0], 0.25, d.position[2]] as [number, number, number] } : b)) }, past: [] });
+    expect(stretcherOf(world(), world().find((b) => b.name === 'Stretcher (1)')!)!.seated).toBe(false);
+    const doc = s().doc;
+    expect(s().setStretcherDepth(r0.id, endA, 0.5)).toBeNull();
+    expect(s().setStretcherDepth(r0.id, endA === 'min' ? 'max' : 'min', null)).toBeNull();
+    expect(s().doc).toBe(doc);
+    expect(s().past).toHaveLength(0);
+  });
+});
+

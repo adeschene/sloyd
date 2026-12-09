@@ -2354,7 +2354,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       its leg FROM THE SOCKET'S MOUTH (where the rung's centre line crosses the entry face, `mouthAt`) to the tip; ABSENT — never
       `undefined` — means the default, to the leg's axis. It is the ONE stored thing about a stretcher, SHARED (inv 45: on a linked
       rung's Shape), in `TENON_FIELDS` (inv 40; `tenonValues` skips an absent key, so a depth-free tenon's string is as before); the
-      loader DROPS a tenon whose present depth is not finite and > 0. Every re-fit reads it through `fitOn` (an Add makes tenons
+      loader DROPS a tenon whose present depth is not finite and > 0. **The floor** is `STRETCHER_MIN_DEPTH` = TOUCH + the LARGEST half grid
+      step (1/16"): the slack split takes under half a step off a typed tip, so at the floor the tip still enters its leg by more
+      than TOUCH and `rungLegAt` still finds the rung, on that fit and every later one (below it the rung stopped being a stretcher;
+      found in the build). `fitOn` refuses a typed depth under it (`The tenon into <Leg> must go at least 1/16" deep.`, programmatic
+      only: the field's `min` is the same constant and refuses first with `Must be at least 1/16"`). `<A> and <B> are too close for a
+      rung with those depths.` is reached only by a Fit after the legs were moved INTO each other. Every re-fit reads it through `fitOn` (an Add makes tenons
       without one); it never changes a tenon's own `length` rule (inv 58). The readout of a SEATED rung shows one `Depth into <leg>`
       field per end (`stretcherEnds`: the typed depth, else the depth the rung SHOWS, `mouth − (tip·axis)`) and, when typed, the
       button `To the leg's axis` (its accessible name `Depth into <leg>: back to the leg's axis`); the store's `setStretcherDepth(rungId,
