@@ -1533,6 +1533,7 @@ select.input { cursor: pointer; }
 .cutlist-buying-line { margin: 2px 0; font-variant-numeric: tabular-nums; }
 .cutlist-buying-note { margin: 2px 0; color: var(--ink-dim); }
 .cutlist-buying-total { margin: 16px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cutlist-buying-weight-total { margin-top: 4px; }
 
 /* Materials & prices (lumber yield spec §2.3; custom materials spec §4.1): the one dialog that scrolls — fourteen pine sizes do not fit a screen. */
 .lumber-sheet { width: min(720px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; }

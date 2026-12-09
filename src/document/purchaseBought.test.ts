@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCutList, createBoard, createDocument, flatDocument } from './document';
 import { buildPurchase, defaultShop, type ShopSettings } from './purchase';
-import { stockWeight } from './weight';
+import { stockWeight, stockWeights } from './weight';
 import { catalogOf } from './materials';
 import type { Board, FlatDocument, SloydDocument } from './types';
 import { FRAME, frameParts } from './splineFixtures';
@@ -89,6 +89,14 @@ describe('the stock bought (fu 995)', () => {
   it('the purchase itself is unchanged by asking for the stock', () => {
     const f = flat([createBoard({ name: 'Top', material: 'oak', length: 24, width: 12, thickness: 1 })]);
     expect(bought(f).p).toEqual(buildPurchase(f, buildCutList(f), defaultShop()));
+  });
+
+  it('stockWeights (fu 996): the sum of the weighed materials; a material with no density named, in catalog order; nothing bought skipped', () => {
+    const cat = catalogOf(flatDocument({ ...createDocument('X'), materials: [{ id: 'm-s-none0001', label: 'None', color: '#808080', kind: 'solid' }, { id: 'm-s-none0002', label: 'Unbought', color: '#808080', kind: 'solid' }] }));
+    const s = stockWeights(new Map([['plywood', 1728], ['m-s-none0001', 100], ['oak', 1728], ['walnut', 0], ['m-s-none0002', 0]]), cat);
+    expect(s.pounds).toBeCloseTo(36 + 44, 12);
+    expect(s.unweighed).toEqual(['m-s-none0001']);
+    expect(stockWeights(new Map(), cat)).toEqual({ pounds: 0, unweighed: [] });
   });
 
   it('stockWeight: the volume at the catalog density; null with none', () => {

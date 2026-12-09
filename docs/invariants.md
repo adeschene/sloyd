@@ -3222,7 +3222,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     gives the VOLUME each material's lines buy (board feet `net × wasteFactor`, sheets × sheet area × the line's thickness, stock
     boards at their actual size); `stockWeight` (`weight.ts`) is the only place it becomes a weight. Read by Buying's "As bought" note
     alone, never by the cut list, `weightOf` or any check; the purchase is byte for byte as before. A part Buying could not place is
-    not in it, and the note says so (never a silent undercount); no note without a density or with nothing bought.
+    not in it, and the note says so (never a silent undercount); no note without a density or with nothing bought. **Buying's total
+    (fu 996):** `stockWeights` (`weight.ts`) is the ONE sum of the stock bought, every material that buys something, a material with
+    no density adding nothing and NAMED (`unweighed`); `boughtTotalLine` names it and the parts not placed, and reads `not known`
+    when nothing is weighed.
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (parametric resize, "stretch"; spec
     `2026-10-28-sloyd-parametric-resize-design.md`), for both the panel's live preview and the store action (`stretchItems`): the two
     call it on the SAME three numbers (axis, size, line), so they cannot disagree. **Nothing is stored and there is no schema
