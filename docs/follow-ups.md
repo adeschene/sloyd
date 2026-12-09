@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Orphaned joints (fu 979) with fu 983, 988 (no schema change):** BUILT 2026-12-09 on branch `followups-2026-12-08d`, not merged; copy review fu 990 DONE. Browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`).
 - **X-ray hole voids (fu 830, no schema change):** MERGED `52e13a86`, DEPLOYED 2026-12-08 (`index-DWqntaya.js`); browser check `docs/browser-verification-xray-hole-voids.md`; the user's eye passed the look, the resize and the buried-joint row ("Looks good"); nothing owed.
 - **Face-frame biscuits (fu 848, schema 44):** MERGED `14db11af`, DEPLOYED 2026-11-10 as `366547dd` (`index-BD020cfP.js`); browser check 12/12 PASS; the size by eye (check 5) PASSED by the user 2026-11-13, nothing owed; the copy review (fu 861) closed, DEPLOYED 2026-11-11 (`91ba6f74`, `index-CBJ2xIJR.js`); open: 860 (ask first); fu 834 narrowed to S6, Duplex, P-System.
 - **Biscuit again and Remove biscuits (fu 836 + 852, no schema change):** MERGED `c0914066`, DEPLOYED 2026-11-10 as `eb78d1f9` (`index-BfWuEYWb.js`); browser check 12/12 PASS (`docs/browser-verification-biscuit-again.md`); BA-R1–R5 APPROVED; its copy, folded into fu 861, approved with the doubled-biscuits spec; residue fu 862 (record-only).
@@ -12853,6 +12854,8 @@ face-only filter stay unreachable (defensive). The rest record-only. Not merged.
 **979. An orphaned dovetail: its partner moved away or deleted (spec non-goal 3).** `dovetailMisfits` reports only a corner it can
 pair (or the one restored-thickness retry); a dovetailed part whose partner was moved off the corner or deleted carries a stored
 dovetail no corner reads, and nothing says so (a move into the partner is already an overlap). **Status:** record-only.
+**Status:** BUILT 2026-12-09 on branch `followups-2026-12-08d` (spec `docs/superpowers/specs/2026-12-09-sloyd-orphaned-joints-design.md`): `dovetailOrphans` and `boxJointOrphans` over `meetsEnd` (THE meeting test: a candidate corner holding the end, engaged, as they are or with one side restored toward the other), a panel note per orphaned joint and a cut-list warning per kind; mutually exclusive with the misfit notes (asserted on every misfit placement and neighbour fixture); a half-removed corner is silent by decision. Review: the both-faces twin hid orphans beside flush neighbours of other stock, fixed by `restoredToward`. Copy review owed (fu 990); browser check owed.
+**Status:** BUILT, browser check 8/8 PASS 2026-12-09 (`docs/browser-verification-orphaned-joints.md`: orphan notes and cut-list warnings for both kinds, after a delete and after a move; fu 983 and fu 988 checked in the same run). Copy review owed (fu 990).
 
 **980. Box joints may go stale the same way (spec non-goal 4).** Fingers are ordinary cuts sized to the partner's thickness at
 planning; a later thinning or thickening of the partner may leave them wrong on the shop sheet. Measure first (fu 514's probe shape)
@@ -12911,6 +12914,7 @@ flush side by side with different Back thicknesses: a side's lapped tails end li
 neither is `flushWithFar` (a lapped end never is), so `touchingNeighbours` drops neither, and the note can name the neighbour's Back.
 Likewise a half-blind Back thickened into a flush back-to-back neighbour (an overlap the check already reports). Pre-existing in the
 decider's first form; the planner refuses that selection as two corners. **Status:** record-only.
+**Status:** FIXED 2026-12-09 (branch `followups-2026-12-08d`) and found WIDER: besides a false note naming a flush neighbour's part, a restored twin across the shared plane outvoted the real corner and DROPPED a real note (through dovetails and box joints, side by side and back to back, measured on a 4 × 2 × 12 probe). Both misfit deciders now keep only corners whose ends both ENGAGE their partners (`engagedCorner`, `cornerPlan.ts`, fu 982 (a)'s move-out test made the ONE home); `misfitNeighbours.test.ts`, mutation-pinned (no filter: 6 red; a 1/16" half-blind engagement pins the threshold). The fu 979 review then found the twin itself could grow on the face AWAY from the other part into its run: every restore now keeps the face toward the other part (`restoredToward`). Residue: a Back thickened INTO a back-to-back neighbour (here 1/16" into its lapped side) still engages, so its sides may name it; a real overlap, which the checks report. The planner still refuses a selection of two such drawers as two corners (record-only).
 
 **984. No perf guard covers the misfit retry (fu 514 re-review).** The guard times one drawer with the Front thinned, where the retry
 never runs. Measured minimum of 9: 20 drawers (80 parts) 2.8 ms before the retry, 5.0 ms after; one Back thinned 4.6 ms. Add a guard
@@ -12984,9 +12988,26 @@ form of both notes, and both cut-list warnings, still tell the user to move the 
 true in every case, including each of the move's refusals, so the build left it unchanged; a wording that says the planner moves
 the part would be false exactly when it refuses. The copy was the user's pick (fu 987). **Status:** open, the user's to decide
 (owed to the user).
+**Status:** DONE 2026-12-09 (branch `followups-2026-12-08d`), the user's pick "Add a second route": the PANEL notes' past form, both kinds, keep the move-it-yourself step first and add `Or select <part> with every part at its corners and Dovetail them again, which moves it out.` (box: `… Box joint them again with <w> fingers, which moves it out.`); the cut-list warnings are unchanged.
 
 **989. The move-out's pairing-feature refusal is conservative (fu 982 (a) D4.3).** A part to be moved that carries any hole row,
 mortise, tenon, miter slot, key kerf or face biscuit slot refuses, even one that pairs with nothing (a pull's bore on a drawer
 front a turned copy puts on the max side). Judging real pairs (the recognisers, each kind's) would let those move; measured nowhere
 in a shipped project. **Status:** record-only.
 
+## From the followups sweep (fu 983, 988, 979) — 2026-12-09
+
+**990. Copy review: the orphaned-joint notes and cut-list warnings (fu 979).** The drafts (`dovetailOrphanNote`, `boxJointOrphanNote`,
+both forms; `dovetailOrphanWarning`, `boxJointOrphanWarning`) for the user's eye. Also (the fu 979 review's nit): when EVERY part sharing
+a dovetail's storage is orphaned at it (two linked sides, their drawer's Back deleted), Remove is right on all of them, yet the shared
+form steers away from it. Also (the browser check, 2026-12-09): on the part that was MOVED, its own note says `the part it was cut for has
+been moved away or deleted. Move that part back` — true from its side, but it was this part the user moved. **Status:** open (copy review; before or with the merge).
+**Status:** DONE 2026-12-09 (branch `followups-2026-12-08d`; the user: "use your best judgement", so Claude's call, recorded in the
+spec's D4): the cause worded for either part (`ORPHAN_CAUSE`, `cornerText.ts`: `the part it was cut to meet has been deleted, or one
+of the two has been moved.`), the remedy `Move them back together`; the shared form OFFERS Remove (or deleting the notches) and says
+it takes the joint off the parts sharing it (right when every sharer is orphaned, a stated cost when not); the warnings follow. Check:
+the panel and cut-list tests pin the exact strings (red on the drafts, green now).
+
+**991. A hand-cut notch set reads as an orphaned box joint (fu 979 review).** `fingerSets` recognises finger sets by SHAPE, so notches cut
+by hand to a box-joint pattern on a part never box-jointed get `the part it was cut for has been moved away or deleted` when nothing
+meets that end. The misfit decider shares the recognition. **Status:** record-only.

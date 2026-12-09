@@ -150,7 +150,8 @@ describe('the box-joint misfit note in the single-part Cuts section (fu 980)', (
     open(boxJointedDrawer(), 'Side left');
     act(() => { s().updateBoard('b', { thickness: 0.375 }); s().selectBoard('l'); });
     expect(screen.getAllByRole('status').filter((n) => AGAIN.test(n.textContent ?? '')).map((n) => n.textContent)).toEqual([
-      'The box joint with Back is 1/2" deep, but Back is now 3/8" thick and this end runs past it — move Back to meet this end, then select both parts and Box joint them again with 1/2" fingers.',
+      'The box joint with Back is 1/2" deep, but Back is now 3/8" thick and this end runs past it — move Back to meet this end, then select both parts and Box joint them again with 1/2" fingers.'
+        + ' Or select Back with every part at its corners and Box joint them again with 1/2" fingers, which moves it out.',
     ]);
   });
 
@@ -177,5 +178,34 @@ describe('the box-joint misfit note in the single-part Cuts section (fu 980)', (
     act(() => { s().selectBoard('l2'); });
     render(<Properties />);
     expect(screen.queryByText(AGAIN)).toBeNull();
+  });
+});
+
+describe('the orphaned box-joint note (fu 979)', () => {
+  const ORPHAN = /^Nothing meets the box joint at the /;
+  const orphanNotes = () => screen.getAllByRole('status').filter((n) => ORPHAN.test(n.textContent ?? '')).map((n) => n.textContent);
+
+  it('the Back deleted: Side left names its Back end, offering to delete the notches; undo clears it', () => {
+    open(boxJointedDrawer(), 'Side left');
+    expect(screen.queryByText(ORPHAN)).toBeNull();
+    act(() => { s().deleteBoards(['b']); s().selectBoard('l'); });
+    const l = worldParts(s().doc).find((b) => b.id === 'l')!;
+    const end = endFacing(l, 2, 1);
+    expect(orphanNotes()).toEqual([
+      `Nothing meets the box joint at the length ${end} end now: the part it was cut to meet has been deleted, or one of the two has been moved. Move them back together, or delete its notches below.`,
+    ]);
+    act(() => { s().undo(); s().selectBoard('l'); });
+    expect(screen.queryByText(ORPHAN)).toBeNull();
+  });
+
+  it('a side linked with another drawer\'s side: the shared form', () => {
+    const a = { ...boxJointedDrawer(), boards: boxJointedDrawer().boards.filter((b) => b.id !== 'b') };
+    const b = boxJointedDrawer().boards.map((x) => ({ ...x, id: `${x.id}2`, name: `${x.name} 2`, position: [x.position[0]! + 40, x.position[1]!, x.position[2]!] as [number, number, number] }));
+    s().replaceDocument({ ...a, boards: [...a.boards, ...b] });
+    act(() => { s().linkBoards(['l', 'l2']); });
+    s().selectBoard('l');
+    render(<Properties />);
+    expect(orphanNotes()).toHaveLength(1);
+    expect(orphanNotes()[0]).toMatch(/ Move them back together, or delete its notches below: they are shared with other parts \(copies or linked parts\), so deleting them takes them off those too\.$/);
   });
 });

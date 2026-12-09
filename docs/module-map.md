@@ -244,7 +244,8 @@ src/
 │   │                     flushWithFar, now cornerPlan.ts', over CornerEnd.at/far); boxJoints.corners.test.ts (the pairing, touching drawers)
 │   │                     MISFITS (inv 61, fu 980): boxJointMisfits (THE misfit decider, WORLD parts: cornerCandidate + cornerReadings(…, false),
 │   │                     the pairing's reading choice with confirms' depth clauses dropped; restoredFingerCorner, the past-partner retry;
-│   │                     touchingNeighbours; never fingerCorners) and BoxJointMisfit (`width`: the set's finger width, fu 987); boxJointMisfits.test.ts (the measured table, the retry, perf)
+│   │                     touchingNeighbours; never fingerCorners) and BoxJointMisfit (`width`: the set's finger width, fu 987); boxJointMisfits.test.ts (the measured table, the retry, perf);
+│   │                     ORPHANS (fu 979): boxJointOrphans (THE orphan decider, over cornerPlan.ts' meetsEnd) and BoxJointOrphan; orphanedJoints.test.ts
 │   ├── boxJointsUnevenFixtures.ts TEST-ONLY (never import it from a module): the uneven-corners box-joint oracle (plannedWidths,
 │   │                     plannedNotches, branchOf, rebuilt; built from the inputs), shared by boxJoints.uneven.test.ts and boxJoints.test.ts
 │   ├── fingerCornerKeys.ts The Plans sheet's and cut list's PRINTED box-joint set (uneven corners PR-4, fu 869; inv 61): planFingerSets (the lookup
@@ -264,10 +265,11 @@ src/
 │   │                     boxIgnored, boxHeights, boxTwoCorners, boxContainers, boxLinkedMate, boxLengthLine), and BoxFeature gains `dovetails`;
 │   │                     joints on featured parts: boxFeatureInTheWay (CLEAR_WORDS from cornerText.ts), BoxFeature narrowed to lean, round
 │   │                     tenon, dovetails; the store's boxMoveClear and boxRemoveFirst; the kept-overlap note boxOverlapNote; fu 980: the misfit
-│   │                     note boxJointMisfitNote (names its partner and the finger width to type, fu 987) and the cut-list warning boxJointMisfitWarning (joinNames from cornerText.ts)
+│   │                     note boxJointMisfitNote (names its partner and the finger width to type, fu 987) and the cut-list warning boxJointMisfitWarning (joinNames from cornerText.ts); fu 979: boxJointOrphanNote, boxJointOrphanWarning
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
 │   │                     (touchingNeighbours exported since fu 514: dovetailMisfits drops flush-neighbour candidates through it)
-│   │                     (fu 982: `restoredTwins`, the misfit retries' two twins, world min face then world max face; step 3b `moveOutPlan`:
+│   │                     (fu 983: `engages`/`engagedCorner`, the misfit deciders' engagement filter; fu 979: `meetsEnd`, THE orphan meeting test)
+│   │                     (fu 982: `restoredToward`, the misfit retries' twin, keeping its face toward the other part (fu 979 review); step 3b `moveOutPlan`:
 │   │                     the optional `JointKind.restored` hook — both kinds implement it, their misfit retry — recognises a corner past a
 │   │                     part thinned on the max side, the part moves out onto the ends; refusals disagree, closure, pairing feature; and
 │   │                     `moveOutContact` on the written plan, three contact states on `partBounds` for every occurrence; CornerCopy's optional
@@ -329,7 +331,8 @@ src/
 │   │                     layout, jointLineOf, dovetailJLips and dovetailSpan re-exported from dovetails.ts, their documented home
 │   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): dovetailMisfits
 │   │                     (fu 514: THE misfit decider, world parts in, `DovetailMisfit[]` out; the planner's pairing with the kind, less
-│   │                     touchingNeighbours, one restored-thickness retry, `pastPartner`; inv 62's misfit clause); dovetailJointZones (joints on featured parts: one
+│   │                     touchingNeighbours, one restored-thickness retry, `pastPartner`; inv 62's misfit clause); dovetailOrphans (fu 979: THE orphan decider,
+│   │                     over meetsEnd) and DovetailOrphan; dovetailJointZones (joints on featured parts: one
 │   │                     JointZone per dovetailZones region, the J strips the first carriesJLips entry's; a lapped pins entry's show-face slab;
 │   │                     `slabOn` from jointClear.ts; the kind's `slab`, from `pinsOutside`, THE pins' outside-face derivation planCorner
 │   │                     stores too), pinWidth (1/4", 6 mm), autoTailCount (1.5",
@@ -369,7 +372,7 @@ src/
 │   │                     BUTT BISCUITS (inv 70): the kind's endRefusal (faceSlotEndRefusal('dovetails'), the lipped front's moved J faces included);
 │   │                     dovetailPlan confirms every face slot on the TRIAL parts after its own dovetail fault check (faceSlotJointRefusal, BB-R24). The import
 │   │                     cycle dovetails → biscuitSlotFaults → miterSlotFaults → dovetails is call-time only (no top-level reads)
-│   ├── dovetailText.ts   THE dovetail words (→ units: it produces strings), verbatim: dovetailMisfitNote and dovetailMisfitWarning
+│   ├── dovetailText.ts   THE dovetail words (→ units: it produces strings), verbatim: dovetailMisfitNote and dovetailMisfitWarning (fu 979: dovetailOrphanNote, dovetailOrphanWarning)
 │   │                     (fu 514; the warning's name joiner is private, pinned to panels' nameList by a test); the planner's refusals, the success lines
 │   │                     (dovetailedLines, dovetailTailsOn), dovetailRemoveFirst / dovetailMoveClear (spec §3.6; since joints on featured parts
 │   │                     dovetailRemoveFirst only for a lean or round tenon and dovetailMoveClear `… keep other features clear of the joint.`),
@@ -1141,7 +1144,7 @@ src/
 │   ├── tenons.ts         findTenons
 │   ├── cutlist.ts        buildCutList (inv 18) — stock, not remainder; `dovetailMisfits?` (fu 514: one sheet warning from
 │   │                     dovetails.ts' decider, absent when none; rows untouched); `boxJointMisfits?` (fu 980, likewise from boxJointMisfits;
-│   │                     both grouped by partner through ONE misfitGroups); `number` (THE row number, display order) and `boardIds`;
+│   │                     both grouped by partner through ONE misfitGroups); `dovetailOrphans?`, `boxJointOrphans?` (fu 979, one orphanWarning); `number` (THE row number, display order) and `boardIds`;
 │   │                     dovetails (inv 62): setupLines prints one dovetailLine per STORED dovetail (after the finger-set lines, before the
 │   │                     square-tenon lines), rowKey appends dovetailSignature only when the part has one, and a row with a fault-free
 │   │                     tails dovetail carries `benches` (dovetailBenches; the key absent otherwise)

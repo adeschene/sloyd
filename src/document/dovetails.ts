@@ -20,7 +20,7 @@ import { fingerSets } from './boxJoints';
 import { nextId } from './ids';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd,
+  RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, meetsEnd, planCorners, restoredToward, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -980,8 +980,8 @@ function storedPair(c: Corner): [Dovetail, Dovetail] | null {
  * The retry pairing (fu 514, final review C1, the controller's ruling): `updateBoard` keeps a part's min corner, so thinning
  * the part at the MAX position of a corner pulls its far face in and its partner's end now runs past the slab; `reach`
  * (and so `cornerCandidate`, and the planner) finds nothing. For each stored dovetail `d` of one part, the other part's
- * twin is RESTORED to the thickness it had when `d` was cut (`cutForThickness`; `restoredTwins`: its world min face kept, then
- * its world max face, since a mirrored or turned copy keeps the stored min corner there, fu 982 (b)),
+ * twin is RESTORED to the thickness it had when `d` was cut (`cutForThickness`; `restoredToward`: keeping its face toward the other part, the world min or max face as the placement
+ * puts it, fu 982 (b)),
  * and the pairing re-run. A twin corner is accepted only when its ends carry a stored tails/pins pair AND the restored part's
  * partner's dovetail at the found end is one cut for EXACTLY the restored thickness (to `EPS`, with the found pins entry's
  * lap): the end really was cut against that thickness, so the retry never invents a corner. The first accepted twin wins
@@ -994,16 +994,15 @@ function restoredCorner<P, F extends string>(a: Board, b: Board, kind: JointKind
       const t = cutForThickness(d, d.lap);
       if (tried.has(t) || Math.abs(t - grow.thickness) <= EPS) continue;
       tried.add(t);
-      for (const twin of restoredTwins(grow, t)) {
-        const c = keep === a ? cornerCandidate(a, twin, kind) : cornerCandidate(twin, b, kind);
-        if (!c) continue;
-        const pair = storedPair(c);
-        if (!pair) continue;
-        const kept = pair[keep === a ? 0 : 1];
-        const pins = pair[0].role === 'pins' ? pair[0] : pair[1];
-        if (Math.abs(cutForThickness(kept, pins.lap) - t) > EPS) continue;
-        return c;
-      }
+      const twin = restoredToward(grow, t, keep);
+      const c = keep === a ? cornerCandidate(a, twin, kind) : cornerCandidate(twin, b, kind);
+      if (!c) continue;
+      const pair = storedPair(c);
+      if (!pair) continue;
+      const kept = pair[keep === a ? 0 : 1];
+      const pins = pair[0].role === 'pins' ? pair[0] : pair[1];
+      if (Math.abs(cutForThickness(kept, pins.lap) - t) > EPS) continue;
+      return c;
     }
   }
   return null;
@@ -1027,7 +1026,9 @@ function withoutTouchingNeighbours(corners: readonly Corner[]): Corner[] {
  * the kind's `storedLip` hook (a lipped front's pins run past the tails part), and without it a lipped corner pairs as
  * null. That hook is opts-free, so the placeholder options below never reach the answer. A pair of dovetailed parts the
  * pairing does not find (and whose thickness axes differ) is retried with either part RESTORED (`restoredCorner`; such a
- * misfit is `pastPartner`). The candidates then go through the planner's `touchingNeighbours` (fu 891): an end flush with
+ * misfit is `pastPartner`). A candidate whose ends do not both ENGAGE their partners (`engagedCorner`, fu 983: a neighbouring
+ * assembly's part only touching an end face, whose restored twin could otherwise outvote the real corner) is dropped; the rest
+ * then go through the planner's `touchingNeighbours` (fu 891): an end flush with
  * one partner's outside face only touches a neighbouring assembly's part, which is never its corner. A corner with a faulted
  * dovetail at either end (judged on the REAL parts), or whose two ends are not a stored tails/pins pair, is skipped (one
  * fault, one report). `wanted` is the REAL partner's thickness (never a restored twin's), less the stored PINS lap on the
@@ -1051,7 +1052,7 @@ export function dovetailMisfits(boards: readonly Board[]): DovetailMisfit[] {
     }
   }
   const out: DovetailMisfit[] = [];
-  for (const c of withoutTouchingNeighbours(corners)) {
+  for (const c of withoutTouchingNeighbours(corners.filter(engagedCorner))) {
     const pair = storedPair(c);
     if (!pair) continue;
     const parts = c.ends.map((e) => real.get(e.part.id)!);
@@ -1067,6 +1068,38 @@ export function dovetailMisfits(boards: readonly Board[]): DovetailMisfit[] {
           pastPartner: restored.has(c),
         });
       }
+    }
+  }
+  return out;
+}
+
+/** A stored dovetail no part meets (fu 979): its partner was moved away or deleted. */
+interface DovetailOrphan { part: string; dovetail: string }
+
+/**
+ * THE dovetail orphan decider (fu 979, orphaned joints spec D1; notes only, never a check kind, as the misfit decider). `boards`
+ * are WORLD parts. A stored dovetail is orphaned when no other part meets its end (`meetsEnd`, the ONE meeting test: the
+ * candidate corner with the dovetail kind, engaged, as they are or with one side restored: the other part to the thickness the end
+ * was cut for, or this part to what the other's dovetails were cut for),
+ * so an end the misfit decider reads, or drops as ambiguous or faulted, is never orphaned. A faulted dovetail (its fault note
+ * says it builds nothing) and a leaning part are never reported. `of`: only that world part's (the panel). Order: board order,
+ * then the part's stored order.
+ */
+export function dovetailOrphans(boards: readonly Board[], of?: string): DovetailOrphan[] {
+  const kind = dovetailKind({ slope: 8, count: null, swap: false, joint: 'keep' });
+  // What each part's stored dovetails were cut for (`meetsEnd` restores `x` to these, a thinned `x`'s own corner), read once.
+  const cut = new Map<string, number[]>();
+  const cutForOf = (y: Board): number[] => {
+    let v = cut.get(y.id);
+    if (v === undefined) cut.set(y.id, v = [...new Set(dovetailsOf(y).map((d) => cutForThickness(d, d.lap)))]);
+    return v;
+  };
+  const out: DovetailOrphan[] = [];
+  for (const x of boards) {
+    if ((of !== undefined && x.id !== of) || leans(x)) continue;
+    for (const d of dovetailsOf(x)) {
+      if (dovetailFaults(x, d).length > 0) continue;
+      if (!meetsEnd(x, d.dim, d.end, [cutForThickness(d, d.lap)], boards, cutForOf, kind)) out.push({ part: x.id, dovetail: d.id });
     }
   }
   return out;

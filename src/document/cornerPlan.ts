@@ -254,15 +254,20 @@ function reach<P, F extends string>(p: Board, q: Board, k: number, kind?: JointK
   return { part: p, k, side, at: end, far: side === 1 ? q1 : q0, depth: q.thickness };
 }
 
-/** The misfit deciders' RESTORED twins of `b` at thickness `t` (fu 514 C1, fu 982 (b)): first keeping its WORLD min face (the
- *  Properties path keeps the STORED min corner, which is the world min on an unturned, unmirrored placement: byte for byte as
- *  before), then keeping its world MAX face (a copy mirrored or turned across the thickness axis keeps the stored min corner
- *  there). Both deciders' acceptance tests judge each the same way, so the second never invents a corner. */
-export function restoredTwins(b: Board, t: number): [Board, Board] {
-  const k = axisDimensions(b).indexOf('thickness');
+/** The RESTORED twin of `b` at thickness `t` (fu 514 C1, fu 982 (b), fu 979 review): `b` resized keeping the face of its slab
+ *  TOWARD `toward` (the part whose end enters it, or whose end it enters: by `toward`'s centre on `b`'s thickness axis). A part's
+ *  end runs past a thinned part only when the face toward it was kept (Properties keeps the STORED min corner: the world min on
+ *  an unturned, unmirrored placement, byte for byte as before, the world max on a copy mirrored or turned across the thickness
+ *  axis), so the genuine restoration always keeps that face. Keeping the OTHER face would grow `b` into `toward`'s run, a phantom
+ *  that engages: a flush neighbour of different stock then "met" an orphaned end, or hid one (measured by the fu 979 review). */
+export function restoredToward(b: Board, t: number, toward: Board): Board {
+  const k = thicknessAxis(b);
+  const [b0, b1] = spanOn(b, k);
+  const [o0, o1] = spanOn(toward, k);
+  if ((o0 + o1) / 2 <= (b0 + b1) / 2) return { ...b, thickness: t };
   const atMax = [...b.position] as [number, number, number];
   atMax[k] = b.position[k]! + b.thickness - t;
-  return [{ ...b, thickness: t }, { ...b, thickness: t, position: atMax }];
+  return { ...b, thickness: t, position: atMax };
 }
 
 /** A corner end is FLUSH with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `at` (`reach`'s own, never
@@ -272,6 +277,66 @@ export function restoredTwins(b: Board, t: number): [Board, Board] {
  *  into the partner than `TOUCH` (a side nudged after planning) is no longer an assembled corner and pairs nothing. */
 export function flushWithFar(e: CornerEnd): boolean {
   return Math.abs(e.at - e.far) <= TOUCH;
+}
+
+/** An end ENGAGES the part `P` it meets (fu 982 (a) review; fu 983): `e`'s part's slab (its thickness span) overlaps `P`'s span
+ *  on that axis by more than `TOUCH`, as at every CUT corner (a jointed part's run reaches the other part's outside face, a
+ *  lapped run to its lap plane). A neighbouring assembly set flush against `P`'s end face (drawers side by side or back to back)
+ *  puts an end on that plane, but its slab only touches `P`'s run. A BUTT corner fails it for the end that runs past (its slab
+ *  lies beyond the butting part's end), so only readers of cut corners judge both ends (`engagedCorner`); the planner judges
+ *  the move-out's one end (`moveOutPlan`) and never a candidate. */
+function engages(e: CornerEnd, P: Board): boolean {
+  const k = thicknessAxis(e.part);
+  const [x0, x1] = spanOn(e.part, k);
+  const [q0, q1] = spanOn(P, k);
+  return Math.min(x1, q1) - Math.max(x0, q0) > TOUCH;
+}
+
+/** Both ends of a CUT corner engage their partners (`engages`): the misfit deciders' filter (fu 983), run on the parts the corner
+ *  was found on (a restored twin included) before `touchingNeighbours`. */
+export const engagedCorner = (c: Corner): boolean => engages(c.ends[0], c.ends[1].part) && engages(c.ends[1], c.ends[0].part);
+
+/**
+ * Does any part MEET `x`'s jointed end (`dim`, `end`)? THE orphan meeting test (fu 979, orphaned joints spec D1): some other
+ * part `y` in `boards` (WORLD parts; leaning parts on either side never meet, inv 57) whose corner with `x` (`cornerCandidate`,
+ * with `kind` when given so a lipped corner pairs) holds THAT end and ENGAGES (`engagedCorner`, fu 983: a flush neighbour that
+ * only touches the end is no partner): as they are, or with ONE side restored (`restoredToward`, keeping its face toward the other), as the misfit
+ * deciders' retries restore either part: `y` to a thickness in `cutFor` (what this end was cut for: `y` thinned on its max
+ * side, or a turned copy's), or `x` to one of `cutForOf(y)` (what `y`'s stored joints were cut for: `x` itself thinned). So an
+ * end a misfit note reads is always met. A world-box prefilter (padded by `TOUCH` and the twins' growth) skips parts nowhere
+ * near; it never decides.
+ */
+export function meetsEnd<P, F extends string>(
+  x: Board, dim: Dimension, end: CutFrom, cutFor: readonly number[], boards: readonly Board[],
+  cutForOf: (y: Board) => readonly number[], kind?: JointKind<P, F>,
+): boolean {
+  if (leans(x)) return false;
+  const xs = [0, 1, 2].map((k) => spanOn(x, k));
+  const holds = (xc: Board, c: Corner | null): boolean => {
+    if (c === null || !engagedCorner(c)) return false;
+    const e = c.ends.find((v) => v.part === xc);
+    return e !== undefined && axisDimensions(x)[e.k] === dim && endFacing(xc, e.k, e.side) === end;
+  };
+  const grows = (b: Board, ts: readonly number[]) => ts.filter((t) => Math.abs(t - b.thickness) > EPS);
+  for (const y of boards) {
+    if (y.id === x.id || leans(y) || thicknessAxis(y) === thicknessAxis(x)) continue;
+    const ty = grows(y, cutFor);
+    const tx = grows(x, cutForOf(y));
+    const pad = 2 * TOUCH + Math.max(0, ...ty.map((t) => t - y.thickness), ...tx.map((t) => t - x.thickness));
+    if (!xs.every(([a0, a1], k) => {
+      const [b0, b1] = spanOn(y, k);
+      return b0 - pad <= a1 && a0 <= b1 + pad;
+    })) continue;
+    if (holds(x, cornerCandidate(x, y, kind))) return true;
+    for (const t of ty) {
+      if (holds(x, cornerCandidate(x, restoredToward(y, t, x), kind))) return true;
+    }
+    for (const t of tx) {
+      const twin = restoredToward(x, t, y);
+      if (holds(twin, cornerCandidate(twin, y, kind))) return true;
+    }
+  }
+  return false;
 }
 
 /** A part end's identity across corners (the step-3 "one end in two corners" key, with the part). */
@@ -899,12 +964,6 @@ function moveOutPlan<P, F extends string>(
   // the other part's outside face). A neighbouring assembly set flush against P's old outside face (a drawer side by side or back
   // to back) puts an end on that plane, but its slab only touches P's run (measured: without this every flush-neighbour layout
   // refused as a closure; a flush-elsewhere rule instead dropped real partners, both ends being flush twice, fu 982 (a) review).
-  const engages = (e: CornerEnd, P: Board): boolean => {
-    const kx = thicknessAxis(e.part);
-    const [x0, x1] = spanOn(e.part, kx);
-    const [q0, q1] = spanOn(P, kx);
-    return Math.min(x1, q1) - Math.max(x0, q0) > TOUCH;
-  };
   const moveFor = (a: Board, b: Board): { P: Board; e: CornerEnd; by: number } | null => {
     if (!(has(a) || has(b)) || leans(a) || leans(b) || cornerCandidate(a, b, kind)) return null;
     const r = kind.restored!(a, b);

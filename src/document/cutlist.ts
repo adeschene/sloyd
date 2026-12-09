@@ -12,9 +12,9 @@ import { camPairRows } from './camBolt';
 import { holeRowValues } from './holes';
 import { curveLines } from './curveText';
 import { curveValues } from './curves';
-import { boxJointMisfits, fingerSets, type FingerSet } from './boxJoints';
+import { boxJointMisfits, boxJointOrphans, fingerSets, type FingerSet } from './boxJoints';
 import { printedFingerSets } from './fingerCornerKeys';
-import { boxJointMisfitWarning, fingerSetLine } from './boxJointText';
+import { boxJointMisfitWarning, boxJointOrphanWarning, fingerSetLine } from './boxJointText';
 import { findTenons } from './tenons';
 import type { Tenon } from './tenons';
 import { buildDiagrams, stripDiagrams } from './diagram';
@@ -35,8 +35,8 @@ import { hasRectTenons, rectTenonsOf, rectTenonValues } from './rectTenons';
 import { hasMortises, mortisesOf, mortiseValues } from './mortises';
 import { rectTenonLine, mortiseLine, verticalWordsOf } from './rectTenonText';
 import { squareSpan } from './curves';
-import { dovetailLine, dovetailMisfitWarning } from './dovetailText';
-import { dovetailMisfits } from './dovetails';
+import { dovetailLine, dovetailMisfitWarning, dovetailOrphanWarning } from './dovetailText';
+import { dovetailMisfits, dovetailOrphans } from './dovetails';
 import { dovetailsOf, dovetailValues, hasDovetails } from './dovetailModel';
 import { dovetailBenches } from './dovetailBench';
 import type { DovetailBench } from './dovetailBench';
@@ -278,6 +278,10 @@ export interface CutList {
   /** The stale-box-joint warning (fu 980; `boxJointMisfits`): the whole sentence, naming each part whose finger set no longer fits
    *  its partner. ABSENT (never '' or undefined) when every box joint fits; rows, row keys, setup lines and diagrams are untouched. */
   boxJointMisfits?: string;
+  /** The orphaned-joint warnings (fu 979; `dovetailOrphans`, `boxJointOrphans`): the whole sentence, naming each part with a joint
+   *  nothing meets. Each ABSENT (never '' or undefined) when every joint is met; nothing else on the sheet changes. */
+  dovetailOrphans?: string;
+  boxJointOrphans?: string;
   /** The piece's weighed pounds: exactly the sum of the groups' non-null `pounds` (weight spec §4.3). */
   pounds: number;
   /** `Weight: about 47 lb`, partial or not known (weight spec §5.1); null when the document has no parts. */
@@ -790,7 +794,9 @@ export function buildCutList(doc: FlatDocument): CutList {
   const looseTenons = loose ? looseTenonsOf(doc, loose, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0)) : null;
   const misfitText = misfitWarning(doc);
   const boxMisfitText = boxMisfitWarning(doc);
-  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), notes, pounds, weight };
+  const orphanText = orphanWarning(doc, dovetailOrphans(doc.boards), dovetailOrphanWarning);
+  const boxOrphanText = orphanWarning(doc, boxJointOrphans(doc.boards), boxJointOrphanWarning);
+  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), ...(orphanText ? { dovetailOrphans: orphanText } : {}), ...(boxOrphanText ? { boxJointOrphans: boxOrphanText } : {}), notes, pounds, weight };
 }
 
 /** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short,
@@ -894,6 +900,14 @@ function misfitWarning(doc: FlatDocument): string {
 function boxMisfitWarning(doc: FlatDocument): string {
   const misfits = boxJointMisfits(doc.boards);
   return misfits.length === 0 ? '' : boxJointMisfitWarning(misfitGroups(doc, misfits));
+}
+
+/** An orphaned-joint warning of a document ('' when none; fu 979): the orphans' parts by FLAT (path) name, first-seen order,
+ *  without duplicates. */
+function orphanWarning(doc: FlatDocument, orphans: readonly { part: string }[], words: (parts: readonly string[]) => string): string {
+  if (orphans.length === 0) return '';
+  const nameOf = new Map(doc.boards.map((b) => [b.id, b.name]));
+  return words([...new Set(orphans.map((o) => nameOf.get(o.part) ?? o.part))]);
 }
 
 /** Every SHOP-MADE loose tenon of `doc`'s loose joints (a Domino pair, `dominoOf`, is skipped: Dominos spec §7; hidden parts and

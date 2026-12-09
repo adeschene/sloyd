@@ -1,10 +1,10 @@
 import { formatLength, type Units } from '../units/length';
-import type { BoxJointMisfit, FingerLayout, FingerSet } from './boxJoints';
+import type { BoxJointMisfit, BoxJointOrphan, FingerLayout, FingerSet } from './boxJoints';
 import { positionAxisOf } from './geometry';
 import { fingerAtMaxOf } from './fingerParity';
 import type { CutFrom, Dimension } from './types';
 import type { ClearKind } from './jointClear';
-import { CLEAR_WORDS, joinNames, overlapSubject, type OverlapKind } from './cornerText';
+import { CLEAR_WORDS, joinNames, ORPHAN_CAUSE, overlapSubject, type OverlapKind } from './cornerText';
 
 /**
  * The box joints' copy (box-joints spec §3, §4, §5.2, §6; plan Global Constraints, verbatim): the ONE home of every
@@ -120,10 +120,27 @@ export const boxJointMisfitNote = (m: BoxJointMisfit, partnerName: string, units
   const L = (x: number) => formatLength(x, units);
   const head = `The box joint with ${partnerName} is ${L(m.stored)} deep, but ${partnerName} is now ${L(m.wanted)} thick`;
   const again = `select both parts and Box joint them again with ${L(m.width)} fingers.`;
+  // The second route (fu 988, as `dovetailMisfitNote`): Box joint moves the partner out itself when it is selected with every part
+  // at its corners (fu 982 (a)), unless it refuses; moving it by hand always works, so it stays first.
   return m.pastPartner
     ? `${head} and this end runs past it — move ${partnerName} to meet this end, then ${again}`
+      + ` Or select ${partnerName} with every part at its corners and Box joint them again with ${L(m.width)} fingers, which moves it out.`
     : `${head} — ${again}`;
 };
+
+/** A finger set nothing meets (fu 979; `boxJointOrphans`), named by its end (the Cuts list shows its notches only as cut rows).
+ *  Worded as `dovetailOrphanNote` (fu 990): the cause for either part; deleting the notches always offered, and on a copy or a
+ *  linked part (`shared`) what deleting them reaches. No lengths. Copy review fu 990 (Claude's call, delegated). */
+export const boxJointOrphanNote = (o: BoxJointOrphan, shared: boolean): string =>
+  `Nothing meets the box joint at the ${o.dim} ${o.end} end now: ${ORPHAN_CAUSE} Move them back together, or delete its notches below`
+  + (shared
+    ? ': they are shared with other parts (copies or linked parts), so deleting them takes them off those too.'
+    : '.');
+
+/** The cut-list warning for orphaned box joints (fu 979), as `dovetailOrphanWarning`. Copy review fu 990. */
+export const boxJointOrphanWarning = (parts: readonly string[]): string =>
+  `Box joints with nothing to meet: ${joinNames(parts)}. The part each was cut to meet has been deleted, or one of the two has been `
+  + 'moved; their lines and diagram notes below still show the joint — move them back together or delete the notches before cutting.';
 
 /** The cut-list warning (fu 980; `dovetailMisfitWarning`'s form, fu 985): the stale parts first, grouped by partner; a group
  *  whose ends now run past its partner (`past`) says to move the partner first, because Box joint cannot find that corner yet.

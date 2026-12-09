@@ -105,3 +105,7 @@ export const MOVE_OUT_COPY = {
   contact: (part: string, delta: number, other: string, into: boolean, units: Units) =>
     `${part} would move ${formatLength(delta, units)} out to meet the ends, which would ${into ? 'push it into' : 'pull it away from'} ${other}: move it yourself first.`,
 };
+
+/** The orphan notes' cause, dovetails and box joints alike (fu 979; copy review fu 990): worded for either part, because the note
+ *  shows on the part that was moved as well as on the one left behind. */
+export const ORPHAN_CAUSE = 'the part it was cut to meet has been deleted, or one of the two has been moved.';

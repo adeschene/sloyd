@@ -16,7 +16,7 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, flushWithFar, meetsRegion, planCorners, restoredTwins, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
+  RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, flushWithFar, meetsEnd, meetsRegion, planCorners, restoredToward, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -405,7 +405,7 @@ export interface BoxJointMisfit {
  * The retry pairing (fu 980, fu 514's C1 for box joints): `updateBoard` keeps a part's min corner, so thinning the part at the
  * MAX position of a corner pulls its far face in and its partner's end now runs past the slab; `cornerCandidate` (and so the
  * planner) finds nothing. For each distinct stored depth `t` of one part's (`keep`'s) sets, the other part's twin is RESTORED to
- * that thickness (`restoredTwins`: its world min face kept, then its world max face, for a mirrored or turned copy, fu 982 (b))
+ * that thickness (`restoredToward`: keeping its face toward the other part, the world min or max face as the placement puts it, fu 982 (b))
  * and the pairing re-run. A twin corner is accepted only when (1) its readings confirm as the
  * same joint (`cornerReadings(…, false)`, exactly the test every other corner passes: layout, world span, opposite phase) and
  * (2) `keep`'s set at the found end was cut for EXACTLY `t` (to `EPS`): the restoration is the thickness that end was cut
@@ -422,13 +422,12 @@ function restoredFingerCorner(
       const t = set.depth;
       if (tried.has(t) || Math.abs(t - grow.thickness) <= EPS) continue;
       tried.add(t);
-      for (const twin of restoredTwins(grow, t)) {
-        const c = keep === a ? cornerCandidate(a, twin) : cornerCandidate(twin, b);
-        if (!c) continue;
-        const sides = cornerReadings(c, 0, 1, false);
-        const twinAt = keep === a ? 1 : 0;
-        if (sides && Math.abs(sides[1 - twinAt]!.set.depth - t) <= EPS) return { c, sides, twin: twinAt };
-      }
+      const twin = restoredToward(grow, t, keep);
+      const c = keep === a ? cornerCandidate(a, twin) : cornerCandidate(twin, b);
+      if (!c) continue;
+      const sides = cornerReadings(c, 0, 1, false);
+      const twinAt = keep === a ? 1 : 0;
+      if (sides && Math.abs(sides[1 - twinAt]!.set.depth - t) <= EPS) return { c, sides, twin: twinAt };
     }
   }
   return null;
@@ -453,8 +452,8 @@ function withoutTouchingNeighbours<T extends { c: Corner }>(found: readonly T[])
  * stops pairing exactly when a depth goes stale. A corner counts when the two ends' readings CONFIRM with the depth clauses
  * dropped (`cornerReadings(…, false)`: the same layout, world span and opposite phase, so it is the same joint), or, where
  * the candidate test finds nothing and the thickness axes differ, through the restored-thickness retry
- * (`restoredFingerCorner`; the misfit whose partner was restored is `pastPartner`). Leaning parts are skipped (inv 57, as the pairing). The corners
- * then go through the planner's `touchingNeighbours` (fu 891): an end flush with one partner's outside face only touches a
+ * (`restoredFingerCorner`; the misfit whose partner was restored is `pastPartner`). Leaning parts are skipped (inv 57, as the pairing). A corner
+ * whose ends do not both engage their partners (`engagedCorner`, fu 983) is dropped; the rest then go through the planner's `touchingNeighbours` (fu 891): an end flush with one partner's outside face only touches a
  * neighbouring assembly's part. Each side whose set's `depth` differs from the REAL partner's thickness by more than `EPS` is
  * a misfit. Gate: fewer than two parts with a finger set returns `[]` before any pairing. Order: pairs in board order, then
  * the corner's ends.
@@ -483,7 +482,7 @@ export function boxJointMisfits(boards: readonly Board[]): BoxJointMisfit[] {
     }
   }
   const out: BoxJointMisfit[] = [];
-  for (const { c, sides, twin } of withoutTouchingNeighbours(found)) {
+  for (const { c, sides, twin } of withoutTouchingNeighbours(found.filter((f) => engagedCorner(f.c)))) {
     const parts = c.ends.map((e) => real.get(e.part.id)!);
     for (let n = 0; n < 2; n++) {
       const { set, dim, end } = sides[n]!;
@@ -494,6 +493,35 @@ export function boxJointMisfits(boards: readonly Board[]): BoxJointMisfit[] {
           width: set.layout.width,
         });
       }
+    }
+  }
+  return out;
+}
+
+/** A finger set no part meets (fu 979): its partner was moved away or deleted. Named by its end (a finger set IS cuts). */
+export interface BoxJointOrphan { part: string; dim: Dimension; end: CutFrom }
+
+/**
+ * THE box-joint orphan decider (fu 979, orphaned joints spec D1; notes only, never a check kind, inv 61). `boards` are WORLD
+ * parts. A finger set is orphaned when no other part meets its end (`meetsEnd`, the ONE meeting test: the planner's candidate
+ * corner, engaged, as they are or with one side restored: the other part to the set's `depth`, or this part to the other's
+ * finger-set depths), so an end the misfit decider reads, or drops as
+ * ambiguous, is never orphaned. A leaning part is skipped (inv 57). `of`: only that world part's (the panel). Order: board order,
+ * then `fingerSets`' order.
+ */
+export function boxJointOrphans(boards: readonly Board[], of?: string): BoxJointOrphan[] {
+  // Each part's finger-set depths (what they were cut for; `meetsEnd` restores `x` to these), read once.
+  const depths = new Map<string, number[]>();
+  const cutForOf = (y: Board): number[] => {
+    let v = depths.get(y.id);
+    if (v === undefined) depths.set(y.id, v = y.cuts.length === 0 || leans(y) ? [] : [...new Set(fingerSets(y).map((f) => f.depth))]);
+    return v;
+  };
+  const out: BoxJointOrphan[] = [];
+  for (const x of boards) {
+    if ((of !== undefined && x.id !== of) || x.cuts.length === 0 || leans(x)) continue;
+    for (const set of fingerSets(x)) {
+      if (!meetsEnd(x, set.dim, set.end, [set.depth], boards, cutForOf)) out.push({ part: x.id, dim: set.dim, end: set.end });
     }
   }
   return out;

@@ -112,6 +112,9 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
             {/* fu 514, fu 980: stale dovetails and box joints (each absent unless one no longer fits its partner). */}
             {list.dovetailMisfits && <p className="sheet-warning" role="status">{list.dovetailMisfits}</p>}
             {list.boxJointMisfits && <p className="sheet-warning" role="status">{list.boxJointMisfits}</p>}
+            {/* fu 979: joints nothing meets (each absent unless a partner was moved away or deleted). */}
+            {list.dovetailOrphans && <p className="sheet-warning" role="status">{list.dovetailOrphans}</p>}
+            {list.boxJointOrphans && <p className="sheet-warning" role="status">{list.boxJointOrphans}</p>}
           </div>
           <div className="cutlist-actions">
             <label className="cutlist-diagram-mode">

@@ -33,8 +33,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `24bed17e` (master, merge of `followups-2026-12-08c`: fu 982, 978), bundle `index-BAAYeTU2.js`, CSS `index-BW1AkiON.css`, SCHEMA 49** (2026-12-08; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `7bda82a7`, `index-w7yfIgZB.js`); nothing stored differs; each older build loses later behaviour (`docs/rounds.md`). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** fu 988 is the user's (should the misfit notes mention the move-out?); else pick from the ask-first set. Owed by eye: `docs/follow-ups.md` "Owed to the user (index)". Owed: a real print of fu 985's and fu 980's warnings. From 2026-12-13: 946 (`cross-spawn` 7.1.2, D18). Record-only: `docs/follow-ups.md`, "Open, per round (index)".
-- **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
+- **NEXT:** branch `followups-2026-12-08d` (fu 983, 988, 979): browser check 8/8 PASS, copy fu 990 done: ready to merge; else the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)" (and a real print of fu 985's and 980's warnings). From 2026-12-13: 946 (D18).
+- **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
 ### The deployment rule
@@ -417,7 +417,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     and ASSEMBLIES whole; finger sets are claimed BEFORE the gate** (`fingerClaim.ts`); a joined Refine fixes every
     NEW site touching a kept part as BUTT and **(c)** returns the design UNJOINED when the
     re-join would change a kept part (`changedKept`; one not box-jointed or dovetailed may have joinery POCKETS re-cut, fu 970). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a
-    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing (`flushWithFar`, `cornerPlan.ts`); the partner never supplies a number; presence-only readers keep `fingerSets`.** **`boxJointMisfits` is THE misfit decider (fu 980), on the PLANNER's candidate test with a depth-blind confirm, notes only. PROHIBITION: never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.** **A corner planner MOVES a part only through `kind.restored` (the misfit retry: a part thinned past its partners' ends), never by proximity** (fu 982; inv 62 too).
+    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing (`flushWithFar`, `cornerPlan.ts`); the partner never supplies a number; presence-only readers keep `fingerSets`.** **`boxJointMisfits` is THE misfit decider (fu 980), on the PLANNER's candidate test with a depth-blind confirm, notes only. PROHIBITION: never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.** **A corner planner MOVES a part only through `kind.restored` (the misfit retry: a part thinned past its partners' ends), never by proximity** (fu 982; inv 62 too). **`meetsEnd` is THE orphan test (fu 979, notes only); deciders keep ENGAGED corners (fu 983); a restore keeps the face TOWARD the other part (`restoredToward`).**
 
 62. **A dovetail is a STORED parametric feature of a part's end; `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (via `cornerPlan.ts`); the ONE layout is `dovetailLayout` (`dovetailModel.ts`),
@@ -426,7 +426,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     a later one is KEPT and noted; a faulted dovetail builds NOTHING.** **Every reader is correct or refuses** (`notClear` the
     ONE clear predicate). Joinery leaves its size and place alone, Refine keeps it (and its assembly) whole, Repair never
     changes it. **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the pin part
-    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **`dovetailMisfits` is THE misfit decider (fu 514); its readers are notes only, never a check kind.** A part is MOVED only through `kind.restored` (inv 61).
+    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **`dovetailMisfits` is THE misfit decider (fu 514); its readers are notes only, never a check kind.** A part is MOVED only through `kind.restored` (inv 61). Orphans: inv 61's `meetsEnd` (fu 979).
 
 63. **`weight.ts` is the ONE place weight is computed**: the wood the MODEL keeps times the catalog's density, holes
     ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's total is exactly the sum
@@ -524,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–989). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–991). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

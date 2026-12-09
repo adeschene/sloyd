@@ -19,7 +19,8 @@ describe('dovetailMisfitNote (fu 514)', () => {
     expect(dovetailMisfitNote(m, 'Front', METRIC)).toBe(`This dovetail is 19 mm deep, but Front is now 13 mm thick — ${TAIL}`);
   });
   it('past the partner (a thinned max-position part): says the end runs past it, both lap forms', () => {
-    const PAST = 'move Back to meet this end, then select both parts and Dovetail them again.';
+    const PAST = 'move Back to meet this end, then select both parts and Dovetail them again.'
+      + ' Or select Back with every part at its corners and Dovetail them again, which moves it out.';
     expect(dovetailMisfitNote({ ...m, partner: 'b', pastPartner: true }, 'Back', IMPERIAL))
       .toBe(`This dovetail is 3/4" deep, but Back is now 1/2" thick and this end runs past it — ${PAST}`);
     expect(dovetailMisfitNote({ ...m, partner: 'b', stored: 0.5, wanted: 0.125, lap: 0.25, pastPartner: true }, 'Back', IMPERIAL))
