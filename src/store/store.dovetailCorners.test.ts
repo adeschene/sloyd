@@ -39,7 +39,7 @@ function dovetailed(): SloydDocument {
 }
 const part = (id: string) => worldParts(s().doc).find((b) => b.id === id)!;
 /** A refusal: the sentence, the document the SAME object, no undo entry. */
-function expectRefused(run: () => string | null, sentence: string) {
+function expectRefused(run: () => unknown, sentence: string) {
   const before = s().doc;
   const json = JSON.stringify(before);
   expect(run()).toBe(sentence);
@@ -48,7 +48,7 @@ function expectRefused(run: () => string | null, sentence: string) {
   expect(s().past.length).toBe(0);
 }
 /** As expectRefused, after earlier accepted edits in the same test (the undo stack is not empty). */
-function expectRefusedAfter(run: () => string | null, sentence: string) {
+function expectRefusedAfter(run: () => unknown, sentence: string) {
   const before = s().doc;
   const n = s().past.length;
   expect(run()).toBe(sentence);
