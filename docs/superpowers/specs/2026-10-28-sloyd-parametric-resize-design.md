@@ -127,7 +127,7 @@ Each feature is judged in the part's own terms on `d`, at the line's station `t 
 | `angleCuts` | unchanged | shifted (an end cut at the far end stays at that end) | refused (a taper's angle would change): `<part>'s taper crosses the stretch line` |
 | `holes` | unchanged | the row shifted `+δ` on `d` | refused (the pitch can't stretch; S2): `<part>'s hole row crosses the stretch line` |
 | `curves` | unchanged | shifted | refused (an arc can't stretch) |
-| `profiles` | unchanged | shifted (a stopped run's stop follows its side) | a run along `d` grows by `δ`; any other refused |
+| `profiles` | unchanged | shifted (a stopped run's stop follows its side) | a run along `d` grows by `δ`; any other refused. *(Amended, fu 550, 2026-12-09:* on a CURVED part only All round and End to end runs pass, the path re-derived from the grown outline; a Stopped run there refuses whole: `<part> has curves and a Stopped profile, so it can't be stretched — move the line off it.`*)* |
 | `bands` | follow automatically (per side, the whole run) | | |
 | `cornerRule`, `grain`, `material`, `posture`, `rotation`, `hardware` | unchanged | | |
 | `tenons` (round) | a tenon on the min end unchanged | on the max end: unchanged in part terms, so it follows the end | refused (the line passes through a tenon) |

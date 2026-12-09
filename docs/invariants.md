@@ -3286,7 +3286,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       otherwise grow silently, or refuse with the generic `cut` sentence): thickness (`<part> would get thicker — …`), lean (inv 57:
       a lean's resize keeps a pivot a crossing line can't honour; a leaning part that MOVES whole is fine), compound end cut (inv
       59, `hasCompoundCut`), too short (a shrink removing past the far end: `<part> is too short to shrink by <δ> at this line.`),
-      finger sets (`fingerSets`), dovetails, rectangular cuts, angle cuts, hole rows, curves, curves-and-profiles, profiles, round
+      finger sets (`fingerSets`), dovetails, rectangular cuts, angle cuts, hole rows, curves, curves-and-stopped-profiles, profiles, round
       tenons.
     - **Features follow their side by the per-side rule, through each kind's own rebase helper, or refuse.** Every feature is judged
       in part terms on `d` against the BAND (`[u, u]` on a grow; the removed wood on a shrink, `[u, u + |δ|]` toward a max far end,
@@ -3310,7 +3310,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         bore's box; a row bored into an end face that moves is far and keeps its numbers.
       - **Profiles are judged per STATION**: each station on a side running along `d` is judged by its position and rebased alone
         (a one-station probe through `rebaseProfiles`), so a run along `d` across the line grows by `δ`; `through` ends and `loop`
-        runs need nothing. A part with BOTH curves and profiles refuses whole (a profile on a curved part follows the outline).
+        runs need nothing. A part with curves and a STOPPED profile (any station: not `loop`, not `through` at both ends) refuses
+        whole (a profile on a curved part follows the outline, whose stations the stretch does not re-trace); a curved part whose
+        every profile is station-free passes, its path re-derived from the grown outline once no curve crosses (fu 550).
       - Round tenons: a tenoned part spanning across its section (`d !== 'length'`) refuses (`… round tenon is centred on its
         section …`); along the length the line must clear each `tenonZone`. A tenon is stored end-relative, so it follows its end.
       - **Corner joints** (box joints, inv 61; dovetails, inv 62) refuse when `d` is the corner's J (the layout is a function of

@@ -1213,12 +1213,12 @@ src/
 │   ├── stretchPart.ts    THE spanning-part stretch (inv 64): stretchPart(b, k, s, δ, units) → Board | { refused } — `d` from axisDimensions,
 │   │                     the far end endFacing(b, k, 1), the band [u, u] (grow) or the removed wood (shrink); refusals in order: thickness,
 │   │                     lean, compound, too short, finger sets, dovetails (Ruling 1: corner joints first), cuts (stretchCut), angle cuts,
-│   │                     holes, curves, curves-and-profiles, profiles (per station), round tenons; prisms along `d` (throughOf === d,
+│   │                     holes, curves, curves-and-stopped-profiles (fu 550), profiles (per station), round tenons; prisms along `d` (throughOf === d,
 │   │                     curve through === d) pass unchanged (Ruling 2); near / far features through rebaseAngleCuts / rebaseHoles /
 │   │                     rebaseCurves / rebaseProfiles, one feature at a time. A TYPE-only `Units` (no → units edge)
 │   │                     a SPANNING part with face biscuit slots refuses whole (biscuitSlotsAcross, inv 70); a part wholly on one side moves with them
 │   ├── stretchText.ts    THE stretch words (→ units: it prints lengths): the refusals (STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
-│   │                     leansText, compoundText, crosses, boxJointsAcross, dovetailsAcross, tenonCentred, curvesAndProfiles, tooShort,
+│   │                     leansText, compoundText, crosses, boxJointsAcross, dovetailsAcross, tenonCentred, curvesAndStopped, tooShort,
 │   │                     copiesDiffer, linkDiffers, inRemovedBand), the panel's words (STRETCH_HEADING, STRETCH_AT, AXIS_LABEL, FROM_WORD, STRETCH_MIDDLE,
 │   │                     STRETCH_GO, STRETCH_CANCEL) and previewText (`<from> → <to>: grows <names> · moves <n> · <m> stay`)
 │   ├── stretchFixtures.ts TEST-ONLY (never import it from a module): the 48 × 30 × 24 apron table (mortises stored from either end, tenon

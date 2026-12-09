@@ -22,7 +22,7 @@ import { leans } from './lean';
 import { axisDimensions, endFacing, fromWorldOffset } from './geometry';
 import { partBounds } from './worldBounds';
 import {
-  boxJointsAcross, compoundText, crosses, curvesAndProfiles, dovetailsAcross, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
+  boxJointsAcross, compoundText, crosses, curvesAndStopped, dovetailsAcross, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
   thicker, tooShort,
 } from './stretchText';
 
@@ -45,7 +45,7 @@ import {
  * generic `cut` sentence): thickness, lean, compound, rectangular tenons, mortises (apron tenons spec §6: refused whole), miter slots, miter keys,
  * face biscuit slots (butt biscuits spec §9: each refused whole),
  * too short, finger sets, dovetails, cuts, angle cuts, holes, curves,
- * curves-and-profiles, profiles, tenons. Exact: the grown dimension is `was + delta`, every shifted number one addition;
+ * curves-and-stopped-profiles, profiles, tenons. Exact: the grown dimension is `was + delta`, every shifted number one addition;
  * `position` is kept (the min corner is before the line). A list nothing changes is the SAME array, an entry nothing
  * changes the SAME object, and an absent `tenons`/`dovetails` key stays absent (invs 58, 62).
  */
@@ -156,8 +156,12 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
     return side([lo, hi]);
   });
   if (curveSide.includes('crosses')) return refuse(crosses(name, 'curve'));
-  // A profile on a curved part follows the outline (`carriesProfiles`), which a stretch can't re-trace: refused whole.
-  if (b.curves.length > 0 && b.profiles.length > 0) return refuse(curvesAndProfiles(name));
+  // A profile on a curved part follows the outline (`carriesProfiles`). An All round run, or an End to end run (through at
+  // both ends), has no station on the outline: its path is re-derived from the grown outline at read time, and no curve
+  // crosses the line (above), so it passes unchanged (fu 550). A Stopped run's stations on a curved outline are not
+  // re-traced here: refused whole, as before. A shrink that removes a whole straight run between two arcs leaves the arcs
+  // tangent; `faceOutline` drops the zero chord (measured, fu 550).
+  if (b.curves.length > 0 && b.profiles.some((p) => !stationFree(p))) return refuse(curvesAndStopped(name));
   const curves = sameList(b.curves, (c, i) => {
     if (curveSide[i] === 'prism') return c;
     const tmp = { ...b, curves: [c] };
@@ -200,6 +204,9 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   // rest are measured from their end.
   return { ...b, [d]: b[d] + delta, cuts, angleCuts, holes, curves, profiles };
 }
+
+/** A run with no station: All round, or End to end (through at both ends). */
+const stationFree = (p: ProfileCut): boolean => 'loop' in p.run || ('through' in p.run.start && 'through' in p.run.end);
 
 /** A placeholder profile carrying one station through `rebaseProfiles` (only its `run` is read). */
 const PROBE: Omit<ProfileCut, 'run'> = { id: '', face: 'max', kind: 'roundover', size: 0, facing: 'face' };
