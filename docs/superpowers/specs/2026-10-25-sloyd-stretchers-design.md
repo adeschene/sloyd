@@ -363,5 +363,5 @@ Claude's calls (2026-12-09), each with its reason:
 5. **Linked mates re-fit together** (above): the only way a shared depth stays true on every copy. This also changes PLAIN Fit
    (spec §6.3, rulings T3d/T3e): Fit on a rung whose linked mate is on differently spaced legs now refuses (`unlink them`) where
    it used to succeed and leave the mate wrong, and a fitted rung with a stale linked mate now re-fits the mate (an undo entry).
-   Flagged to the user for a ruling (fu 1000 (e)).
+   Flagged to the user for a ruling (fu 1000 (e)); RULED 2026-12-09 by the user: keep it.
 6. **The floor 1/16"** (above): the least depth that keeps the rung findable at every spacing, in both units.

@@ -25,8 +25,8 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-09k-479 (fu 479; SCHEMA 51):** MERGED `9489361b` (with 09k), DEPLOYED 2026-12-09 (`index-DT2qDGLi.js`, CSS `index-DtMjK94d.css`) on the user's "merge and deploy"; rollback past it refuses projects saved at 51. Browser check 5/5 PASS (`docs/browser-verification-followups-2026-12-09k-479.md`). OWED: the new wording, `Depth into <leg>`, `To the leg's axis` (accessible name `Depth into <leg>: back to the leg's axis`), `<A> and <B> are too close for a rung with those depths.`, `The tenon into <Leg> must go at least 1/16" deep.` (spec amendment); a ruling on fu 1000 (e), plain Fit's new closure. Rolling back past it refuses projects saved at 51.
-- **Follow-ups 2026-12-09k (fu 531; no schema change):** MERGED `9489361b` (in the 09k-479 merge), DEPLOYED 2026-12-09 on the user's "merge and deploy". Browser check 3/3 PASS (`docs/browser-verification-followups-2026-12-09k.md`). OWED: the new wording, `Finished <length> × <width>`, `Hardware labels`, `<n> in all` (spec amendment).
+- **Follow-ups 2026-12-09k-479 (fu 479; SCHEMA 51):** MERGED `9489361b` (with 09k), DEPLOYED 2026-12-09 (`index-DT2qDGLi.js`, CSS `index-DtMjK94d.css`) on the user's "merge and deploy"; rollback past it refuses projects saved at 51. Browser check 5/5 PASS (`docs/browser-verification-followups-2026-12-09k-479.md`). The new wording APPROVED by the user 2026-12-09, and fu 1000 (e) ruled: keep plain Fit's new closure. Nothing owed. Rolling back past it refuses projects saved at 51.
+- **Follow-ups 2026-12-09k (fu 531; no schema change):** MERGED `9489361b` (in the 09k-479 merge), DEPLOYED 2026-12-09 on the user's "merge and deploy". Browser check 3/3 PASS (`docs/browser-verification-followups-2026-12-09k.md`). The new wording APPROVED by the user 2026-12-09. Nothing owed.
 - **Follow-ups 2026-12-09j (fu 528; no schema change):** MERGED `44bea8e0`, DEPLOYED 2026-12-09 (`index-D-XHUY3F.js`, CSS `index-DH8OD-Ek.css`; rollback to `d70b2aa8` free) on the user's "merge and deploy". Browser check 5/5 PASS (`docs/browser-verification-followups-2026-12-09j.md`). The new wording APPROVED by the user 2026-12-09. OWED: a real print on each new stock (fu 998 (a)).
 - **Follow-ups 2026-12-09i (fu 536; no schema change):** MERGED `d70b2aa8`, DEPLOYED 2026-12-09 (`index-CzdRjnEz.js`, CSS `index-Z3Lr4T8p.css`; rollback to `89b5456a` free) on the user's "merge and deploy". Browser check 3/3 PASS. The Space at wording APPROVED by the user 2026-12-09; nothing owed.
 - **Follow-ups 2026-12-09h (fu 525, 534, 535, 540; SCHEMA 50):** MERGED `f592c51b` and `89b5456a`, DEPLOYED 2026-12-09 (`index-B8FOuLqD.js`, CSS `index-Xt3aynYa.css`; rollback to `d69f24c7` REFUSES every project saved at 50) on the user's "merge and deploy both". Browser check 5/5 PASS. The Align wording APPROVED by the user 2026-12-09; nothing owed.
@@ -7846,6 +7846,7 @@ bored exact; `Depth into <leg>` fields and `To the leg's axis` on a seated rung'
 shape-mate (a gap found in the build). Spec *Amended 2026-12-09*; inv 60 amended. Browser check 5/5 PASS
 (`docs/browser-verification-followups-2026-12-09k-479.md`). Owed: the new wording, and a ruling on fu 1000 (e). Residue fu 1000.
 **Status:** DEPLOYED 2026-12-09 on the user's "merge and deploy": merge `9489361b`, `index-DT2qDGLi.js`, SCHEMA 51. Owed: the new wording; a ruling on fu 1000 (e).
+**Status:** CLOSED 2026-12-09: the wording APPROVED by the user; fu 1000 (e) ruled (keep).
 
 **480. Aprons between splayed legs (spec §2, §11; fu 438's other half).** A wide rail at a leg's top needs a compound-angle
 RECTANGULAR tenon (or a loose tenon or dowels) into a leaning leg's face; the round-tenon joint (inv 58) does not describe it, and a
@@ -8454,6 +8455,7 @@ list asks you to cut, at their CUT size (a banded part's core).
 type from `hardwareTotals` (`<n> in all`, the where-used line, the project). No schema change. Spec amended (part labels, "Amended
 2026-12-09 — a banded part's finished size"). Browser check `docs/browser-verification-followups-2026-12-09k.md`. Residue fu 999. NOT merged.
 **Status:** DEPLOYED 2026-12-09 on the user's "merge and deploy" (with fu 479): merge `9489361b`, `index-DT2qDGLi.js`. Owed: the new wording.
+**Status:** CLOSED 2026-12-09: the wording APPROVED by the user.
 
 **532. Part labels: a printed sheet against real stock, and the look (for the user, 2026-10-28).** The print geometry was measured
 from the PDF (first and last cells within 0.0001" of each preset); one real sheet of stickers is owed, and the on-screen sheet by eye
@@ -13277,3 +13279,4 @@ record-only: a shallow typed tenon is lost sooner when a leg moves AWAY: once a 
 rung is no longer found and cannot be Fit (as any rung whose leg moves more than its depth away); move the leg back, or remove
 and add the rung.
 **Status:** (a)–(d), (f) record-only; (e) owed to the user (a ruling).
+**Status:** (e) RULED 2026-12-09 by the user: keep the Fit change. (a)–(d), (f) record-only.
