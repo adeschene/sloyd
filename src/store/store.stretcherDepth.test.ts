@@ -3,7 +3,7 @@ import { useStore } from './store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, RoundTenon, SloydDocument } from '../document/document';
 import { stretcherEnds, stretcherOf } from '../document/stretchers';
-import { STRETCHER_SIZE_POSITIVE } from '../document/stretcherText';
+import { STRETCHER_SIZE_POSITIVE, stretcherLinkedDisagree } from '../document/stretcherText';
 import { tenonsOf } from '../document/roundTenons';
 
 /**
@@ -156,5 +156,45 @@ describe('a typed depth on the load gate (schema 51)', () => {
     expect(tenons(at(0.5)).find((t) => t.end === 'min')!.depth).toBe(0.5);
     for (const bad of [0, -1, Number.NaN, Infinity, '1', null]) expect(tenons(at(bad)).map((t) => t.end)).toEqual(['max']);
     expect(tenons(s().doc).every((t) => !('depth' in t))).toBe(true);
+  });
+});
+
+describe('LINKED rungs on other legs (fu 479: the closure takes every shape-mate)', () => {
+  const post = (name: string, x: number, z: number) =>
+    createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, z - 0.75] });
+  const named = (n: string) => world().find((b) => b.name === n)!;
+  const twoPairs = (dX: number) => {
+    setup(migrateDocument({ ...createDocument('Posts'), boards: [post('A', -6, 0), post('B', 6, 0), post('C', -6, 20), post('D', 6 + dX, 20)] }));
+    expect(s().addStretcher([named('A').id, named('B').id], 10, 1, 0.5)).toBeNull();
+    expect(s().addStretcher([named('C').id, named('D').id], 10, 1, 0.5)).toBeNull();
+    s().linkBoards(world().filter((b) => b.name.startsWith('Stretcher')).map((b) => b.id));
+    useStore.setState({ past: [], future: [] });
+  };
+  const both = () => world().filter((b) => b.name.startsWith('Stretcher'));
+
+  it('a depth typed on one re-fits BOTH: each mate moved on its own legs, both min sockets 1/2", both seated, ONE undo entry', () => {
+    twoPairs(0);
+    const [r0] = both();
+    const end = stretcherEnds(world(), r0!)!.find((e) => e.leg.name === 'A')!.end;
+    expect(s().setStretcherDepth(r0!.id, end, 0.5)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    for (const r of both()) {
+      expect(r.length).toBe(11.75);
+      expect(r.position[0]).toBe(-5.75);
+      expect(stretcherOf(world(), r)!.seated).toBe(true);
+    }
+    expect(named('A').holes[0]!.depth).toBe(0.5);
+    expect(named('C').holes[0]!.depth).toBe(0.5);
+    expect(named('D').holes[0]!.depth).toBe(0.75);
+  });
+
+  it('mates that cannot share the result refuse, naming both; nothing written (D 1/4" further out)', () => {
+    twoPairs(0.25);
+    const doc = s().doc;
+    const [r0] = both();
+    const end = stretcherEnds(world(), r0!)!.find((e) => e.leg.name === 'A')!.end;
+    expect(s().setStretcherDepth(r0!.id, end, 0.5)).toBe(stretcherLinkedDisagree(['Stretcher', 'Stretcher (1)']));
+    expect(s().doc).toBe(doc);
+    expect(s().past).toHaveLength(0);
   });
 });

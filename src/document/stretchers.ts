@@ -765,9 +765,14 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
   // One member per STORED rung (ruling T3d): another placement of a definition holding a member is the same rung, its rows
   // the same storage targets; planned once, through the first placement found.
   const stored = new Set<string>();
+  // A member's Shape (inv 45): its length and tenons are SHARED, so a re-fit writes them to every rung on it; each such mate
+  // joins the closure and is re-planned on its own legs (fu 479: before this, a mate on other legs took the new length and
+  // tenons and kept its old place and sockets). Mates that cannot agree refuse (`stretcherLinkedDisagree`).
+  const shapes = new Set<string>();
   const join = (c: NonNullable<ReturnType<typeof memberOf>>): string | null => {
     if ('ambiguous' in c) return stretcherAmbiguous(nameOf(c.ambiguous));
     for (const key of c.keys) moved.add(key);
+    if (c.m.rung.shape) shapes.add(c.m.rung.shape);
     const sk = storageKey(doc, c.m.rung.id) ?? c.m.rung.id;
     if (stored.has(sk)) return null;
     stored.add(sk);
@@ -779,7 +784,7 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
   for (let grew = true; grew;) {
     grew = false;
     for (const [id, c] of candidates) {
-      if (!c || !c.keys.some((key) => moved.has(key))) continue;
+      if (!c || !(c.keys.some((key) => moved.has(key)) || ('m' in c && c.m.rung.shape !== undefined && shapes.has(c.m.rung.shape)))) continue;
       candidates.delete(id);
       const r = join(c);
       if (r) return r;
