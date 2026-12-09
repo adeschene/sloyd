@@ -8,6 +8,7 @@ import { tenonSection } from './recipes';
 import type { JointChoice } from './recipes';
 import { rangesOf, siteLabel, stopLabel } from './sites';
 import { GATE_TOLERANCE } from './unjoin';
+import { KEPT_SIZE_KINDS } from './featureZones';
 import type { JointKind, Site, StopEnd } from './sites';
 
 const JOINTS: JointKind[] = ['mortise-tenon', 'dado', 'stopped-dado', 'rabbet', 'half-lap', 'loose-tenon', 'butt'];
@@ -294,6 +295,26 @@ export function keptStopSite(c: JointChoice, s: Site, doc: FlatDocument): Site |
   const inside = at.end === 'min' ? e.min[p] > r.min[p] + TOUCH && e.min[p] < r.max[p] : e.max[p] < r.max[p] - TOUCH && e.max[p] > r.min[p];
   if (!inside) return null;
   return { ...s, allowed: s.allowed.includes('stopped-dado') ? s.allowed : [...s.allowed, 'stopped-dado'], stopEnds: [...s.stopEnds, at] };
+}
+
+/**
+ * A kept choice's site re-admitted (fu 421): when the feature narrowing (`featureAllowed`) took the choice's kind, or its
+ * stopped dado's end, off site `s` that the un-narrowed site `found` offered, `s` with them back (kind appended, end appended);
+ * null otherwise, and for any kind outside `KEPT_SIZE_KINDS`. Run's `fixed` check then keeps the choice only when it clears
+ * every feature at its own size (`keptClear`). The caller never passes a site joined already (loose or face-biscuited).
+ */
+export function keptFeatureSite(c: JointChoice, s: Site, found: Site): Site | null {
+  if (!KEPT_SIZE_KINDS.includes(c.joint) || !found.allowed.includes(c.joint)) return null;
+  const at = c.joint === 'stopped-dado' ? c.stopAt : undefined;
+  if (c.joint === 'stopped-dado' && !at) return null;
+  const has = (x: Site) => !at || x.stopEnds.some((e) => e.axis === at.axis && e.end === at.end);
+  if (!has(found)) return null;
+  if (s.allowed.includes(c.joint) && has(s)) return null;
+  return {
+    ...s,
+    allowed: s.allowed.includes(c.joint) ? s.allowed : [...s.allowed, c.joint],
+    stopEnds: at && !has(s) ? [...s.stopEnds, at] : s.stopEnds,
+  };
 }
 
 export function validChoice(c: JointChoice, s: Site, doc: FlatDocument): boolean {

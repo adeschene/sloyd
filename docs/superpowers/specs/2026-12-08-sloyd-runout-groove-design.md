@@ -105,3 +105,7 @@ Stopped dados and tenons whose pockets run out (residue if ever seen); changing 
   notch is refused by the gate anyway, as B3), and `keptStopSite`'s feature trial (a kept stopped groove lies inside the
   dado trial's groove, and the rule asks that `dado` is still allowed). The tenon half stays out of scope: a corner planner
   grows a part at its END, so a mortise runs out only if it already reached the end.
+- *(Amended, fu 421, 2026-12-09: a kept stopped dado whose stop end FEATURES dropped (the panel flush, so `keptStopSite`
+  does not apply) is re-admitted by `keptFeatureSite` and judged by `keptClear` at its own size; with it, a kept dado or
+  tenon whose kind the narrowing ruled out at its largest size. `keptClear` is pinned (`runOutRefine.test.ts`, fu 421 block:
+  a hole the kept size also meets is re-chosen).)*

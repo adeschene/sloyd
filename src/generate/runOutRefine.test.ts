@@ -309,3 +309,82 @@ describe('a STOPPED-dado bottom joined first, then the corners: Refine reads the
   });
 });
 
+
+describe('a kept joint is judged at its own size, not the largest (fu 421)', () => {
+  // `featureAllowed` trials each kind at the size that reaches furthest (the deepest dado, the longest tenon, the smallest stop
+  // inset). A hole the model adds where only that size would reach must not re-choose a kept joint that clears it.
+  type Hole = NonNullable<GeneratedDesign['parts'][number]['holes']>[number];
+  const blind = (face: Hole['face'], depth: number, at: { x: number; y: number; z: number }, p: { at: { x: number; y: number; z: number } }): Hole =>
+    ({ face, diameter: 0.125, depth, through: false, offset: { x: at.x - p.at.x, y: at.y - p.at.y, z: at.z - p.at.z }, toward: face === '-x' ? '+y' : '+x', count: 1, pitch: 0 });
+  const cutsOf = (b: Board) => sortCuts(b).cuts;
+  const refineWith = async (doc: SloydDocument, part: string, hole: (p: GeneratedDesign['parts'][number]) => Hole) => {
+    const design = plainEcho(doc);
+    const p = design.parts.find((x) => x.name === part)!;
+    p.holes = [hole(p)];
+    const { client } = fakeClient([design, { nonsense: true }]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    return out;
+  };
+
+  it('a stopped dado whose stop end the largest trial drops: kept, the hole drilled', async () => {
+    // Stopped at the Front's min X end (the groove runs to x 12.5, its floor at z 0.375 for the kept 1/8" depth). A blind hole
+    // 5/16" in from the Front's outside (z 0 to 0.3125) at x 12.4: the trial stopped at min runs to the end at 1/4" deep (floor
+    // z 0.25) and meets it, so that end is dropped; the kept groove clears it by 1/16".
+    const doc = joinedStopped('min');
+    const out = await refineWith(doc, 'Drawer front', (p) => blind('-z', 0.3125, { x: 12.4, y: 0.625, z: 0 }, p));
+    expect(out.joints!.notJoined).toBeUndefined();
+    expect(out.joints!.kept).toBe(2);
+    const [fo, fd] = [flatDocument(out.doc), flatDocument(doc)];
+    expect(board(fo, 'Drawer front').holes).toHaveLength(1);
+    for (const n of [...DRAWER, 'Bottom']) expect(cutsOf(board(fo, n)), n).toEqual(cutsOf(board(fd, n)));
+  });
+
+  it('a plain dado shallower than the deepest: kept', async () => {
+    // The default dado is 3/16" deep (floor z 0.3125); a hole 0.28" in from the outside at mid-length clears it by 1/32", but
+    // the deepest (1/4", floor z 0.25) meets it.
+    const doc = joinedFirst();
+    const out = await refineWith(doc, 'Drawer front', (p) => blind('-z', 0.28, { x: 6, y: 0.625, z: 0 }, p));
+    expect(out.joints!.notJoined).toBeUndefined();
+    expect(out.joints!.kept).toBe(2);
+    const [fo, fd] = [flatDocument(out.doc), flatDocument(doc)];
+    for (const n of [...DRAWER, 'Bottom']) expect(cutsOf(board(fo, n)), n).toEqual(cutsOf(board(fd, n)));
+  });
+
+  it('a tenon shorter than the longest: kept', async () => {
+    // A 10" rail between two 1-1/2" legs: joinery's default tenons are 1" (the mortise from x 0.5 to 1.5 in the left leg), the
+    // longest 1-1/4" (to x 0.25). A hole 3/8" in from the leg's outside (x 0 to 0.375) at the mortise's centre clears the kept
+    // tenon by 1/8" and meets the longest.
+    const before = migrateDocument({ ...createDocument('T'), boards: [
+      createBoard({ id: 'lg', name: 'Leg', posture: 'upright', length: 20, width: 1.5, thickness: 1.5, position: [0, 0, 0] }),
+      createBoard({ id: 'lr', name: 'Leg R', posture: 'upright', length: 20, width: 1.5, thickness: 1.5, position: [11.5, 0, 0] }),
+      createBoard({ id: 'rl', name: 'Rail', posture: 'on-edge', rotation: 0, length: 10, width: 3, thickness: 0.75, position: [1.5, 15, 0.375] })] });
+    const flat = flatDocument(before);
+    const sites = findSites(flat);
+    const choices = sites.map((st) => defaultChoice(st, flat, sites));
+    expect(choices.map((c) => [c.joint, c.tenonLength])).toEqual([['mortise-tenon', 1], ['mortise-tenon', 1]]);
+    expect(sites.map((st) => rangesOf(st, flat).tenonLength[1])).toEqual([1.25, 1.25]);
+    const doc = migrateDocument(writeBackFlat(before, flat.boards, applyJoints(flat, sites, choices).doc.boards));
+    const out = await refineWith(doc, 'Leg', (p) => blind('-x', 0.375, { x: 0, y: 16.5, z: 0.75 }, p));
+    expect(out.joints!.notJoined).toBeUndefined();
+    expect(out.joints!.kept).toBe(2);
+    const [fo, fd] = [flatDocument(out.doc), flatDocument(doc)];
+    expect(board(fo, 'Leg').holes).toHaveLength(1);
+    for (const n of ['Leg', 'Leg R', 'Rail']) expect(cutsOf(board(fo, n)), n).toEqual(cutsOf(board(fd, n)));
+  });
+
+  it('a hole the kept size ALSO meets: the joint is chosen again, and no groove cuts the hole', async () => {
+    // As the first case, the hole 7/16" in (to z 0.4375): past the kept groove's floor (z 0.375), so it is not kept.
+    const doc = joinedStopped('min');
+    const out = await refineWith(doc, 'Drawer front', (p) => blind('-z', 0.4375, { x: 12.4, y: 0.625, z: 0 }, p));
+    expect(out.joints!.kept).toBe(1);
+    const f = board(flatDocument(out.doc), 'Drawer front');
+    expect(f.holes).toHaveLength(1);
+    // No cut of the Front reaches the hole (x 12.3375 to 12.4625, y 0.5625 to 0.6875, z 0 to 0.4375).
+    for (const c of f.cuts) {
+      const g = cutBox(f, c);
+      const meets = g.max[0] > 12.3375 && g.min[0] < 12.4625 && g.max[1] > 0.5625 && g.min[1] < 0.6875 && g.min[2] < 0.4375;
+      expect(meets).toBe(false);
+    }
+  });
+});
