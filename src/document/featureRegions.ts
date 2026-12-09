@@ -6,7 +6,7 @@
  * profile's run-out allowance. Holes are not here: chunk 1's rule judges them.
  */
 import type { Band, BandType, Board, CutFrom, Dimension, ProfileCut, Region } from './types';
-import { localSegments, rectOverlapsWaste, spanOf, uvDims, wasteOnSegment, CURVE_EPS, type P2, type ViewCurve } from './curves';
+import { circleMeetsWaste, localSegments, rectOverlapsWaste, spanOf, uvDims, wasteOnSegment, CURVE_EPS, type P2, type ViewCurve } from './curves';
 import { profileFields, profileView } from './profiles';
 import { runoutReach } from './runout';
 import { builtSwept, sweptWasteMeetsBox } from './sweep';
@@ -59,6 +59,20 @@ export function featureMeetsBox(view: Board, f: ShapedFeature, box: Region): boo
   if (!(Math.min(e1, b1) - Math.max(e0, b0) > OVERLAP)) return false;
   const [lo, hi] = inPlane(c, box);
   return rectOverlapsWaste(localSegments(view, c), lo, hi);
+}
+
+/**
+ * A STRAIGHT profile along the length (a view curve through `length`; never a swept one, never a plain curve) whose waste
+ * lies wholly outside the section's centred disc of `diameter` (round tenons, fu 467): `circleMeetsWaste` false, so
+ * touching (within CURVE_EPS) counts as meeting. The section is the same at every station of the run, a run-out a part
+ * of it, so the waste never reaches the disc anywhere along the length: a round tenon there turns all of it away, and the
+ * finished wood is the same with or without the profile. Exact on the disc; the built tenon is inscribed in it.
+ */
+export function profileClearOfDisc(view: Board, f: ShapedFeature, diameter: number): boolean {
+  const c = f.curve;
+  if (f.swept || f.word === 'curve' || !c || c.through !== 'length') return false;
+  const [u, v] = uvDims(c.through);
+  return !circleMeetsWaste(localSegments(view, c), [view[u] / 2, view[v] / 2], diameter / 2);
 }
 
 /**

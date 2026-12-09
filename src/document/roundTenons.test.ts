@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { cornerCurve, createBoard, createDocument, migrateDocument } from './document';
 import type { Board } from './types';
 import { TENON_FIELDS, copyTenon, hasTenons, lowerTenons, mirrorTenons, sameTenon, tenonAt, tenonValues, tenonsOf, withTenons } from './roundTenons';
-import type { AngleCut, Band, CurveCut, HoleRow, ProfileCut, RoundTenon } from './types';
-import { addedTenonFaults, builtTenons, defaultTenon, endCutOf, shoulderAt, tenonFaults, tenonZone } from './roundTenons';
-import { curveOutline } from './curves';
+import type { AngleCut, Band, CurveCut, HoleRow, ProfileCut, ProfileSide, RoundTenon } from './types';
+import { addedTenonFaults, builtTenons, defaultTenon, endCutOf, featuresMeeting, shoulderAt, tenonFaults, tenonZone } from './roundTenons';
+import { curveFaults, curveOutline } from './curves';
 import { tenonFaultText } from './tenonText';
 import { arcChords, arcOf, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, localSegments, spanOf } from './curves';
 import { geometryBoard, profileView } from './profiles';
@@ -194,7 +194,8 @@ describe('round tenons: tenonFaults', () => {
     const profile: ProfileCut = { id: 'p', face: 'max', kind: 'roundover', size: 0.25, facing: 'face', run: { start: { side: { across: 'width', from: 'min' }, through: 'min' }, end: { side: { across: 'width', from: 'min' }, through: 'max' } } };
     const band: Band = { side: { across: 'width', from: 'min' }, type: 'x' };
     expect(kinds(leg({ curves: [curve] }), tn('max', 3))).toContain('meets-feature:curve');
-    expect(kinds(leg({ profiles: [profile] }), tn('max', 3))).toEqual(['meets-feature:profile']);
+    // fu 467: this roundover's whole section lies outside the 1" disc, so the tenon (which turns it away) is clear of it.
+    expect(kinds(leg({ profiles: [profile] }), tn('max', 3))).toEqual([]);
     expect(kinds(leg({ bands: [band] }), tn('max', 3))).toEqual(['meets-feature:band']);
   });
   it('the fault copy is verbatim', () => {
@@ -217,12 +218,61 @@ describe('round tenons: addedTenonFaults (the edit rule)', () => {
   });
 });
 
+describe('round tenons: a straight profile clear of the disc (fu 467)', () => {
+  const side = { across: 'width' as const, from: 'min' as const };
+  const full = (kind: ProfileCut['kind'], size: number, s: ProfileSide = side): ProfileCut =>
+    ({ id: 'p', face: 'max', kind, size, facing: 'face', run: { start: { side: s, through: 'min' }, end: { side: s, through: 'max' } } });
+  const ofLeg = (patch: Partial<Board> = {}) => createBoard({ name: 'Leg', length: 28, width: 1.75, thickness: 1.75, posture: 'upright', ...patch });
+  const top = tn('max', 1);
+  it("the fu's leg: a 1/8\" roundover end to end on one arris takes the default 1\" x 1\" top tenon, either order", () => {
+    const b = ofLeg({ profiles: [full('roundover', 0.125)] });
+    expect(defaultTenon(b, 'max', false)).toEqual({ end: 'max', diameter: 1, length: 1 });
+    expect(tenonFaults(b, top)).toEqual([]);
+    // Added the other way round: the tenon keeps building.
+    const both = ofLeg({ tenons: [top], profiles: [full('roundover', 0.125)] });
+    expect(builtTenons(both)).toHaveLength(1);
+  });
+  it('a profile whose waste reaches inside the disc still meets it; so does one only touching it (closed, CURVE_EPS)', () => {
+    const sq = (p: ProfileCut) => createBoard({ name: 'Leg', length: 20, width: 1, thickness: 1, profiles: [p] });
+    expect(kinds(sq(full('chamfer', 0.5)), tn('max', 3, 0.875))).toEqual(['meets-feature:profile']);
+    // The chamfer's face at distance (1 - s) / sqrt 2 from the axis: a tenon whose radius is exactly that touches it.
+    const s = 0.5;
+    const touch = 2 * (1 - s) / Math.SQRT2;
+    expect(kinds(sq(full('chamfer', s)), tn('max', 3, touch))).toEqual(['meets-feature:profile']);
+    expect(kinds(sq(full('chamfer', s)), tn('max', 3, touch - 1e-6))).toEqual([]);
+  });
+  it('a plain CURVE along the length is not exempt, though its waste lies outside the disc (profiles only, fu 467)', () => {
+    // Not a profile's shape (a corner triangle would read as a chamfer, `profileFields`): a four-sided corner notch.
+    const corner: CurveCut = { id: 'cv', through: 'length', uFrom: 'min', vFrom: 'min', start: [0, 0],
+      segments: [{ type: 'line', to: [0.2, 0] }, { type: 'line', to: [0.15, 0.1] }, { type: 'line', to: [0, 0.2] }, { type: 'line', to: [0, 0] }] };
+    const b = ofLeg({ curves: [corner] });
+    expect(curveFaults(b, corner)).toEqual([]);
+    expect(kinds(b, top)).toEqual(['meets-feature:curve']);
+  });
+  it('an END-edge profile at the tenoned end is still judged by its box (only a profile along the length is exempt)', () => {
+    const end: ProfileSide = { across: 'length', from: 'max' };
+    expect(kinds(ofLeg({ profiles: [full('roundover', 0.125, end)] }), top)).toEqual(['meets-feature:profile']);
+  });
+  it("a rectangular tenon's clear rule is unchanged: featuresMeeting without the disc still reports the profile", () => {
+    const b = ofLeg({ profiles: [full('roundover', 0.125)] });
+    const zone = tenonZone(b, top);
+    expect(featuresMeeting(b, zone, 'max', null)).toEqual(['profile']);
+    expect(featuresMeeting(b, zone, 'max', null, 1)).toEqual([]);
+  });
+});
+
 describe('round tenons: fix round 1 (review of Task 3)', () => {
   const side = { across: 'width' as const, from: 'min' as const };
   const stopped = (at: number): ProfileCut => ({ id: 'p', face: 'max', kind: 'roundover', size: 0.25, facing: 'face', run: { start: { side, through: 'min' }, end: { side, from: 'min', at } } });
   it('a profile stopped just short of the shoulder whose run-out enters the zone is meets-feature', () => {
-    expect(kinds(leg({ profiles: [stopped(16.9)] }), tn('max', 3))).toEqual(['meets-feature:profile']);
-    expect(kinds(leg({ profiles: [stopped(5)] }), tn('max', 3))).toEqual([]);
+    // fu 467: on a 1 x 1 section a 1/2" chamfer's waste reaches inside a 7/8" tenon's disc (its face's midpoint 0.354" from
+    // the axis), so the exemption does not apply and the run-out is judged as before.
+    const sq = (p: ProfileCut[]) => createBoard({ name: 'Leg', length: 20, width: 1, thickness: 1, profiles: p });
+    const big = (at: number): ProfileCut => ({ ...stopped(at), kind: 'chamfer', size: 0.5 });
+    expect(kinds(sq([big(16.9)]), tn('max', 3, 0.875))).toEqual(['meets-feature:profile']);
+    expect(kinds(sq([big(5)]), tn('max', 3, 0.875))).toEqual([]);
+    // The 1/4" roundover on the 2 x 2 leg lies outside the 1" disc: clear, stopped short or not.
+    expect(kinds(leg({ profiles: [stopped(16.9)] }), tn('max', 3))).toEqual([]);
   });
   it("a curve whose ARC (not its chords) enters the zone is meets-feature", () => {
     // an arc bulging toward +length: its apex is at x0 + 0.3 = 17.004, just past the zone start at 17

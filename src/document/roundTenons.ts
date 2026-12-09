@@ -4,7 +4,7 @@ import { DIMENSION_ORDER } from './geometry';
 import { clippedRegion, cutRemovesNothing } from './cuts';
 import { deepestCorner, depthAt, endCutOf, touchedRegion } from './angleCuts';
 import { boardHoles, holeRegion, mm } from './holes';
-import { featureMeetsBox, shapedFeatures } from './featureRegions';
+import { featureMeetsBox, profileClearOfDisc, shapedFeatures } from './featureRegions';
 import { mortiseRegion, mortisesOf } from './mortises';
 import type { Units } from '../units/length';
 import { EPS } from './tolerance';
@@ -148,8 +148,10 @@ function meets(a: Region, z: Region): boolean {
 
 /** The feature kinds whose region's box meets `zone` (spec §3.2): conservative boxes, never sampled. `endCut` is the
  *  end's own miter, which is the tip and not a feature. Shared with the rectangular tenon's `clear` (apron tenons spec §3.4,
- *  `rectTenonFaults`): imported, never copied. */
-export function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], endCut: AngleCut | null | 'other'): TenonFeature[] {
+ *  `rectTenonFaults`): imported, never copied. `disc` (a round tenon's diameter, passed by `tenonFaults` ONLY; fu 467): a
+ *  straight profile along the length whose waste lies wholly outside that centred disc is not met (`profileClearOfDisc`):
+ *  the tenon turns it away. A rectangular tenon passes none, so its rule is unchanged. */
+export function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], endCut: AngleCut | null | 'other', disc?: number): TenonFeature[] {
   const out: TenonFeature[] = [];
   if (endCut === 'other') out.push('angle-cut');
   if (b.cuts.some((c) => !cutRemovesNothing(b, c) && meets(clippedRegion(b, c), zone))) out.push('cut');
@@ -160,7 +162,7 @@ export function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], 
   if (boardHoles(b).some((h) => meets(holeRegion(h), zone))) out.push('hole');
   // Curves and profiles through the ONE geometry view (inv 53): true arcs, stopped profiles' run-outs, swept profiles.
   const { view, features } = shapedFeatures(b);
-  const hit = features.filter((f) => featureMeetsBox(view, f, zone));
+  const hit = features.filter((f) => featureMeetsBox(view, f, zone) && !(disc !== undefined && profileClearOfDisc(view, f, disc)));
   if (hit.some((f) => f.word === 'curve')) out.push('curve');
   if (hit.some((f) => f.word !== 'curve')) out.push('profile');
   // A band covers its side over the part's whole run: a long edge reaches both ends; an end edge sits at its own end (its
@@ -190,7 +192,7 @@ export function tenonFaults(b: Board, t: RoundTenon): TenonFault[] {
   if (endCut && endCut !== 'other' && deepestDepth(b, t.end) >= centreDepth(b, t.end) + t.length - EPS) {
     out.push({ kind: 'cut-reaches-shoulder' });
   }
-  for (const feature of featuresMeeting(b, tenonZone(b, t), t.end, endCut)) out.push({ kind: 'meets-feature', feature });
+  for (const feature of featuresMeeting(b, tenonZone(b, t), t.end, endCut, t.diameter)) out.push({ kind: 'meets-feature', feature });
   return out;
 }
 
