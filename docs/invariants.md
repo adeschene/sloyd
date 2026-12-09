@@ -2250,8 +2250,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       17.125 in long) and `clearedSquareStoolDocument` (the same after Clear lean). Follow-ups 470–474.
 
 60. **A stretcher is an ordinary part with two round tenons seated in two blind sockets; `stretchers.ts` is the ONE planner of
-    Add stretcher and Fit the stretcher again, and nothing about a stretcher is stored** (splayed legs chunk 3, fu 438; NO schema
-    change; spec `2026-10-25-sloyd-stretchers-design.md` and its *Amended (build)* block). The rung is a `flat` part, its length
+    Add stretcher and Fit the stretcher again, and nothing about a stretcher is stored but a TYPED tenon depth** (splayed legs chunk 3, fu 438; NO schema
+    change then; fu 479, 2026-12-09, schema 51: `RoundTenon.depth`, below; spec `2026-10-25-sloyd-stretchers-design.md` and its *Amended (build)* and
+    *Amended 2026-12-09* blocks). The rung is a `flat` part, its length
     along world X (turn 0) or Z (turn 90), its section the typed rung size (square), grain along the length, one `min` and one `max`
     `RoundTenon` (inv 58); its sockets are ordinary count-1 BLIND `HoleRow`s in the legs (a linked leg's on its Shape, inv 45).
     Which legs a rung joins is FOUND from the geometry every time (`rungLegAt`, `stretcherOf`), never stored. **A project without a
@@ -2267,7 +2268,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       DOWN to the drag grid (`snapStep`: 1/16", 1 mm, `floorToGrid`), centred, so each tip stops `(D − L)/2` short of its leg's
       axis; each end's shoulder station is the largest distance, over the four lines parallel to the axis through the section's
       corners, at which that line leaves the leg's LEANED bodies (`worldBodies`, R1; `bodySpans` the ONE line-vs-body clip,
-      `cornerExits`); `S = D − sA − sB` rounded DOWN to the same grid, the slack split evenly, so the shoulder never enters a leg;
+      `cornerExits`); with a TYPED depth (below) each end first claims `mouth − depth` short of its axis and `L` is the rest of `D`
+      rounded DOWN, the slack split evenly on the claimed tips (`fitOn`'s `want`; an untyped end claims 0, so a depth-free rung is
+      byte for byte as before; no rung left: `<A> and <B> are too close for a rung with those depths.`); `S = D − sA − sB` rounded DOWN to the same grid, the slack split evenly, so the shoulder never enters a leg;
       each tenon the length that placement leaves, stored exact (the two sum to `L − S`). Before any station is measured, the
       section's centre line and four corner lines must cross each leg's entry face inside its rectangle and the tip must stop
       short of the centre line's crossing (`onEntryFace`, ruling T1a, through `faceCrossing`), else out of reach; a tenon whose
@@ -2276,7 +2279,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **The sockets** (`rungSocketRow`, inv 50's bore core): blind, along the exact axis, entering the leg's LONG face whose leaned
       outward normal is nearest the direction toward the other leg (`rungEntryOf`, first in `axisFrame` order on a tie), its mouth
       where the axis crosses that face, its bit along the axis, the tenon's diameter, its depth along the bit from the mouth to the
-      tip ROUNDED UP to `tenonStep` (1/64", 0.1 mm) so the tip always seats. A leg already holding a row the planned tenon is
+      tip ROUNDED UP to `tenonStep` (1/64", 0.1 mm) so the tip always seats — a TYPED depth is bored EXACTLY (the tip, rounded
+      down, stops at or short of it; `rungSocketRow` throws if it would pass it). A leg already holding a row the planned tenon is
       `seatedIn` (inv 58's own test, never a looser tolerance) REUSES it — a linked mate's copy of a socket — unless that row
       already holds ANOTHER part's seated tenon in this leg (`holderOf`, THE held test, shared with Fit's `usedRow`): a second
       rung on the first refuses (`These legs already have a stretcher at that height: <Rung>.`, ruling TFa); a count-1 bore along the axis the tenon would enter by
@@ -2325,7 +2329,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       stretchers need different lengths or ends: <rungs> — unlink them, then fit again.`) — agreeing ones write the Shape ONCE: the
       later keeps its FULL patch (its new extents feed `lower`'s turned-box correction), its shared values the first's exactly as
       it sees them (the first lowering resolved for it, mirror included) (aprons final fix wave); then,
-      on the final rows, a different socket and a socket fault. One `mapWorld` edit, one undo entry, `judgeHeld()`; **a fitted rung's Fit pushes NO
+      on the final rows, a different socket and a socket fault. **The closure also takes every SHAPE-MATE of a member** (another
+      rung on its Shape, inv 45, on other legs; fu 479): their length and tenons are shared, so each is re-planned on its own legs
+      and the linked-disagree refusal decides; before this a mate took the new length and tenons and kept its old place and sockets. One `mapWorld` edit, one undo entry, `judgeHeld()`; **a fitted rung's Fit pushes NO
       entry** (inv 4: the store's own no-change check by name — `length`, `position`, `tenons` — and any other patched key
       throws). `refitPlan` throws for a part that is not a stretcher; the store returns the internal `This part is not a
       stretcher.` first.
@@ -2344,6 +2350,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `stretcherText.ts`, carry no length).
     - Joinery, Repair and Refine are unchanged (a tenoned part refuses or is kept, inv 41, 56); the design schema is byte for byte
       the same. Follow-ups 475–483.
+    - **A typed tenon depth** (fu 479, schema 51; spec *Amended 2026-12-09*): `RoundTenon.depth?`, a stretcher tenon's depth into
+      its leg FROM THE SOCKET'S MOUTH (where the rung's centre line crosses the entry face, `mouthAt`) to the tip; ABSENT — never
+      `undefined` — means the default, to the leg's axis. It is the ONE stored thing about a stretcher, SHARED (inv 45: on a linked
+      rung's Shape), in `TENON_FIELDS` (inv 40; `tenonValues` skips an absent key, so a depth-free tenon's string is as before); the
+      loader DROPS a tenon whose present depth is not finite and > 0. Every re-fit reads it through `fitOn` (an Add makes tenons
+      without one); it never changes a tenon's own `length` rule (inv 58). The readout of a SEATED rung shows one `Depth into <leg>`
+      field per end (`stretcherEnds`: the typed depth, else the depth the rung SHOWS, `mouth − (tip·axis)`) and, when typed, the
+      button `To the leg's axis` (its accessible name `Depth into <leg>: back to the leg's axis`); the store's `setStretcherDepth(rungId,
+      end, depth | null)` writes it (`withTenonDepth`; the same value returns the same object, no entry, inv 4; not finite and > 0
+      refuses with the size sentence) and re-fits the closure in the SAME edit (`writeRefit`, shared with `fitStretcher`): ONE
+      undo entry, every refusal (the fit's, a socket fault past the leg's far side, linked mates disagreeing) before any write.
     - **Shared with Add apron (inv 66):** `rungLine` (the apron passes its own not-square sentence), `legRefusal` (its own mirrored-copy
       sentence), `bodySpans`, `floorToGrid`, `holesKey`, `rowsAgree` and `legsByTarget` (the ONE per-storage-target grouping of a plan's
       `legs`) are exported for it; a stretcher's results are byte for byte as before.

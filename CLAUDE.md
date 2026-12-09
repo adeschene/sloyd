@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **50**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **51**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -405,10 +405,10 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     byte for byte as before. **Every reader is correct or refuses** (`hasCompoundCut` the ONE predicate).
 
 60. **A stretcher is an ordinary part with two round tenons in two BLIND sockets; `stretchers.ts` is the ONE planner (Add, Fit);
-    nothing about one is stored** (a stretcher-free project is byte for
+    nothing about one is stored but a TYPED tenon depth** (`RoundTenon.depth`, from the socket's mouth, absent = to the axis, SHARED; fu 479, schema 51; a stretcher-free project is byte for
     byte as before; inv 39 (d) holds it). Its legs are FOUND every time. Its axis is EXACTLY axis-aligned; `L` and `S` round DOWN to
-    the grid, socket depth UP to `tenonStep`; any socket fault refuses the WHOLE action, judged without the cam-pair exemption. Every refusal before `edit()`; ONE undo
-    entry, none for a fitted rung's Fit. Fit re-fits the CLOSURE.
+    the grid, socket depth UP to `tenonStep` (a typed depth bored EXACT); any socket fault refuses the WHOLE action, judged without the cam-pair exemption. Every refusal before `edit()`; ONE undo
+    entry, none for a fitted rung's Fit. Fit (and a typed depth, in the same edit) re-fits the CLOSURE, which takes every shape-mate.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they
     are each other's inverse** (box-joint-free is byte for byte as before). The recogniser reads SHAPE.
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18037 tests (3 todo) across 589 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18060 tests (3 todo) across 590 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -524,7 +524,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–998). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1000). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

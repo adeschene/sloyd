@@ -327,3 +327,33 @@ Rulings made while building (2026-10-25/26):
   instead" has the sentence `<Rung> would now run the other way — add it again.`, which also covers a rung now reversed along its
   axis; the internal `This part is not a stretcher.` (T4b). New copy is listed in fu 482.
 
+
+## Amended 2026-12-09 — a typed tenon depth, kept across Fit (fu 479, schema 51)
+
+§8 and §11 left a different depth as an after-the-fact edit that Fit the stretcher again undid. The user chose to STORE it
+(2026-12-09, "Store the depth"), amending §2's and inv 60's "nothing about a stretcher is stored". Reading the current tip-to-axis
+distance as the intent (no schema) was ruled out: after a leg moves, the stale rung's tip no longer says what was meant.
+
+- **The field.** `RoundTenon.depth?` (inches): a stretcher tenon's depth into its leg, measured from the socket's MOUTH (where the
+  rung's centre line crosses the leg's entry face) to the tip. Absent — never `undefined` — means the default, to the leg's axis.
+  SHARED with the tenon list (inv 45), in `TENON_FIELDS` (inv 40). Schema 51: a 50 build drops the field, and its next Fit would
+  silently run the tenon back to the axis (`docs/versioning.md`).
+- **The fit.** Each typed end first claims `mouth − depth` short of its axis; the rung is the rest of the axis span rounded DOWN
+  to the grid, the slack split evenly, so a typed tip stops AT its depth or up to half a grid step short of it. A typed socket is
+  bored EXACTLY the typed depth (not rounded up to the tenon step). Untyped ends are as before, byte for byte. Nothing left
+  between the tips refuses: `<A> and <B> are too close for a rung with those depths.`
+- **The UI.** On a SEATED rung's panel, under the readout: `Depth into <leg>` for each end (the typed depth, else the depth the
+  rung shows), and, when typed, a link button `To the leg's axis` that clears it. A stale rung shows no fields (Fit it first).
+  Typing writes the depth and re-fits the closure in ONE edit and ONE undo entry; the same value writes nothing.
+- **Linked rungs.** A re-fit's closure now also takes every rung on a member's Shape (on other legs), each re-planned on its own
+  legs; mates that cannot share the result refuse with the linked-disagree sentence. Found in the build: before, a mate took the
+  shared length and tenons and kept its old place and sockets (plain Fit had the same gap after a leg move).
+
+Claude's calls (2026-12-09), each with its reason:
+1. **Measured from the mouth, not the axis.** A woodworker drills to a depth from the surface; "3/4" into the leg" is what a
+   drill stop is set to.
+2. **The socket bored exact.** The typed number is the drill depth; rounding it up to 1/64" would make the bench number differ from
+   the typed one.
+3. **The rung rounded down, the slack split.** Keeps inv 60's grid rule for `L`; a tip never passes its typed depth.
+4. **Fields only on a seated rung.** A stale rung's tips say nothing reliable; Fit first.
+5. **Linked mates re-fit together** (above): the only way a shared depth stays true on every copy.
