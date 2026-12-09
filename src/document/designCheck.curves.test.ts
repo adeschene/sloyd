@@ -211,8 +211,12 @@ describe('a leaning curved part never rests on an arc chord (AI-curves spec B5)'
   const n = arcChords(arc as Parameters<typeof arcChords>[0], CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
   const s = Math.tan(Math.PI / 4 / n);
   const leaned = { ...plain, lean: { x: s, z: 0, face: chooseFace(plain, s, 0), square: true as const } };
-  // Dropped so the chord sits on the floor.
-  const chordY = levelFaces(leaned).filter((f) => !f.up)[0]?.y ?? NaN;
+  // Dropped so the chord sits on the floor. Read off the raw faces: `levelFaces` skips a chord too (fu 633).
+  const rawDown = worldBodyFaces(leaned).flat().find((f) => {
+    const len = Math.hypot(...f.n);
+    return Math.abs(f.n[0] / len) <= LEVEL_EPS && Math.abs(f.n[2] / len) <= LEVEL_EPS && f.n[1] < 0;
+  });
+  const chordY = rawDown ? rawDown.verts.reduce((a, v) => a + v[1], 0) / rawDown.verts.length : NaN;
   const leg: Board = { ...leaned, position: [0, -chordY, 0] };
 
   it('the premise: the leg\'s only level down face is chord 0 of its arc, on the floor', () => {
@@ -224,6 +228,7 @@ describe('a leaning curved part never rests on an arc chord (AI-curves spec B5)'
     });
     expect(down.length).toBe(1);
     expect(down[0]!.curve).toBe('c1');
+    expect(levelFaces(leg).filter((f) => !f.up)).toEqual([]);   // fu 633: no reader takes the chord
     expect(Math.abs(down[0]!.verts.reduce((a, v) => a + v[1], 0) / down[0]!.verts.length)).toBeLessThanOrEqual(1e-9);
     // Nothing of the leg is below the floor: the chord is its lowest wood.
     expect(Math.min(...worldBodyFaces(leg).flat().flatMap((f) => f.verts.map((v) => v[1])))).toBeGreaterThan(-1e-9);

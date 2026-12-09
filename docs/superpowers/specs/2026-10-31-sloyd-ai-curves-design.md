@@ -407,7 +407,11 @@ ledger's `Ruling:` lines, in order). Each: what was decided — why — the cost
   `levelFaces` is unchanged, because Bore leg sockets also finds legs through it (`legsUnder`, `staleSocketOf`) and this round
   does not own that feature. To make the tag reachable, `worldBodyFaces` now carries a body face's `curve` tag (no other tag;
   a curve-free part's faces are exactly as before). The tag marks every cap a curve's clip makes, an arc chord or a line of a
-  waste outline lying inside the face, so the skip is conservative for a non-preset waste's straight edge.
+  waste outline lying inside the face, so the skip is conservative for a non-preset waste's straight edge. *(Amended, fu 633,
+  2026-12-09: `levelFaces` itself now skips a `curve`-tagged face, so Bore leg sockets (`legsUnder`, `staleSocketOf`), Level the
+  ends (`levelForLean`, `levelledOnFloor`) and the leg follow's top height never take an arc chord for a level face either; a
+  levelled leg with a rounded corner is still found by its flat cut. `checkedLevelFaces` keeps its own skip for its
+  tenon-trimmed bodies.)*
 - **A2 (Task 1; B9).** One existing test was re-pinned early: `run.test.ts` "sends a turned featured part back" lengthened its
   Side from 20" to 30". — The shared test arch (3" to 27") ran off the 20" part, leaving a single 3" foot; once the checks weighed the
   real wood the part tipped, so the repair loop ran 4 calls instead of 2 — the behaviour §2.3 describes, not a regression. The test's

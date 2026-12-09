@@ -51,12 +51,16 @@ export interface LevelFace { y: number; up: boolean; poly: [number, number][] }
 
 /**
  * The faces of `b`'s world bodies (`worldBodyFaces`, lean included) whose unit world normal has |n_x|, |n_z| ≤ LEVEL_EPS
- * (§7.2: the only faces a leaning part touches through), each with its plan polygon in (x, z).
+ * (§7.2: the only faces a leaning part touches through), each with its plan polygon in (x, z). A face tagged with a curve
+ * (`BodyFace.curve`: an arc chord, or a cap of its waste) is never one, even when it comes out level (AI-curves spec B5): it
+ * is a facet of a round, never flat wood, so no reader rests, stands, finds a leg or levels on it (fu 633; the checks'
+ * `checkedLevelFaces` skipped it alone before).
  */
 export function levelFaces(b: Board): LevelFace[] {
   const out: LevelFace[] = [];
   for (const body of worldBodyFaces(b)) {
     for (const f of body) {
+      if (f.curve !== undefined) continue;
       const len = Math.hypot(f.n[0], f.n[1], f.n[2]);
       if (!(len > 0) || f.verts.length < 3) continue;
       if (Math.abs(f.n[0] / len) > LEVEL_EPS || Math.abs(f.n[2] / len) > LEVEL_EPS) continue;

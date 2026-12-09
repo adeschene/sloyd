@@ -9,8 +9,9 @@ import type { Units } from '../units/length';
 import { createBoard, createDocument, migrateDocument } from './document';
 import { axisFrame, snapStep } from './geometry';
 import { chooseFace, leanMap, resultantDeg, slopeOf, sightlineDeg, worldSlopes } from './lean';
-import { LEVEL_CUTS_HOLE, LEVEL_TOP_CUT, levelPlan, sameLevelLine } from './levelEnds';
-import { levelFaces } from './leanContacts';
+import { LEVEL_CUTS_HOLE, LEVEL_TOP_CUT, levelForLean, levelledOnFloor, levelPlan, sameLevelLine } from './levelEnds';
+import { levelFaces, worldBodyFaces } from './leanContacts';
+import { arcChords, cornerCurve, curveFaults, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, localSegments } from './curves';
 import { holeInstances } from './holes';
 import { tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { toWorld } from './snapPoints';
@@ -92,6 +93,58 @@ describe('legsUnder', () => {
     expect(legsUnder(world(doc), named(doc, 'Shelf')[0]!)).toEqual([]);
     expect(legsUnder(world(doc), seatOf(doc))).toEqual([]);
     expect(legsUnder(world(doc), named(doc, 'Front right')[0]!)).toEqual([]);
+  });
+});
+
+describe('legsUnder never finds a leg by an arc chord (fu 633, AI-curves spec B5)', () => {
+  // An upright leg 16 × 1.5 × 1.5 (turn 0: width on X, length on Y, thickness on Z), its TOP's −X corner rounded r = 1
+  // through its thickness. The quarter arc is cut as n equal chords, chord k's outward normal (k + ½)·90°/n from +Y toward
+  // −X (the last chord's nearest +Y); a square-set lean of slope s toward +X turns −Y toward +X (AI-curves B5's fixture), so
+  // +Y toward −X, and a slope −s turns +Y toward +X: s = tan(45°/n) brings the last chord's normal to +Y, the leg's only
+  // level UP face. Bounds from these numbers (inv 23), the faces read raw.
+  const corner = cornerCurve({ through: 'thickness', uFrom: 'max', vFrom: 'min', radius: 1 });
+  const plain = createBoard({ name: 'Leg', length: 16, width: 1.5, thickness: 1.5, posture: 'upright', rotation: 0,
+    position: [0, 0, 0], curves: [{ id: 'c1', ...corner }] });
+  const arc = localSegments(plain, plain.curves[0]!).find((x) => x.kind === 'arc')!;
+  const n = arcChords(arc as Parameters<typeof arcChords>[0], CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
+  const s = Math.tan(Math.PI / 4 / n);
+  const leaned: Board = { ...plain, lean: { x: -s, z: 0, face: chooseFace(plain, -s, 0), square: true } };
+  const isLevel = (f: { n: readonly number[] }) => {
+    const l = Math.hypot(f.n[0]!, f.n[1]!, f.n[2]!);
+    return Math.abs(f.n[0]! / l) <= 1e-9 && Math.abs(f.n[2]! / l) <= 1e-9;
+  };
+  const rawUps = worldBodyFaces(leaned).flat().filter((f) => isLevel(f) && f.n[1]! > 0);
+  const chord = rawUps[0]!;
+  const chordY = chord.verts.reduce((a, v) => a + v[1]!, 0) / chord.verts.length;
+  const xs = chord.verts.map((v) => v[0]!);
+  // A seat whose underside is the chord's height, covering the chord in plan.
+  const seat = createBoard({ name: 'Seat', length: 10, width: 10, thickness: 1.5, posture: 'flat',
+    position: [Math.min(...xs) - 5, chordY, -5] });
+
+  it('the premise: the leg\'s only raw level up face is a chord of its arc, and it lies under the seat', () => {
+    expect(curveFaults(plain, plain.curves[0]!)).toEqual([]);
+    expect(n).toBeGreaterThan(1);
+    expect(rawUps.length).toBe(1);
+    expect(chord.curve).toBe('c1');
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.01);
+  });
+
+  it('a chord is not a level face, so the leg is not found under the seat', () => {
+    expect(levelFaces(leaned).filter((f) => f.up)).toEqual([]);
+    expect(legsUnder([leaned, seat], seat)).toEqual([]);
+  });
+
+  it('a levelled leg with a rounded top corner is still found by its flat top cut', () => {
+    const p = levelPlan(leaned, { display: 'imperial-fractional', precision: 16 });
+    if (typeof p === 'string') throw new Error(p);
+    const levelled: Board = { ...leaned, length: p.length, position: p.position, angleCuts: p.angleCuts };
+    const ups = levelFaces(levelled).filter((f) => f.up);
+    expect(ups.length).toBe(1);
+    expect(levelForLean(levelled)).toBe(true);
+    expect(levelledOnFloor(levelled)).toBe(true);
+    const top = ups[0]!.y;
+    const over = createBoard({ name: 'Seat', length: 10, width: 10, thickness: 1.5, posture: 'flat', position: [-5, top, -5] });
+    expect(legsUnder([levelled, over], over).map((b) => b.name)).toEqual(['Leg']);
   });
 });
 
