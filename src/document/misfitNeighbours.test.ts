@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
 import { applyDovetails, dovetailMisfits, dovetailOrphans, dovetailPlan } from './dovetails';
+import { endFacing } from './geometry';
 import { applyBoxJoints, boxJointMisfits, boxJointOrphans, boxJointPlan } from './boxJoints';
 import { worldParts } from './tree';
 import type { Board } from './types';
@@ -87,6 +88,21 @@ describe('misfit notes across flush neighbouring drawers (fu 983)', () => {
     // Side left thickened (inward): the Front's pins were cut 1/2" deep for it; the Front still meets that side's run by 1/16".
     expect(notes('half-blind', A.map((b) => (b.id === 'l' ? { ...b, thickness: 0.625 } : b)))).toEqual(['b@l', 'f@l'].sort());
   });
+  // fu 979 review: back to back, A's Back deleted, B's Back of other stock: a twin of B's Back grown away from B (into A's sides'
+  // run) met A's sides' ends. Now orphaned, and no misfit either way.
+  for (const joint of ['through', 'box'] as const) {
+    for (const tb of [0.25, 0.5, 0.625]) {
+      it(`${joint}: back to back, A's Back deleted beside B's ${tb}" Back: A's sides orphaned`, () => {
+        const A = drawer('', 0, 0, 0.75, false, joint).filter((b) => b.id !== 'b');
+        const ext = Math.max(...A.map((b) => b.position[2] + (b.rotation === 90 ? b.length : b.thickness)));
+        const all = [...A, ...drawer('2', 0, ext, tb, true, joint)];
+        const got = joint === 'box' ? boxJointOrphans(all).map((o) => `${o.part}@${o.end}`) : dovetailOrphans(all).map((o) => o.part);
+        const back = (s: string) => `${s}@${endFacing(A.find((b) => b.id === s)!, 2, 1)}`;
+        expect(got.sort()).toEqual(joint === 'box' ? [back('l'), back('r')] : ['l', 'r']);
+        expect(misfitNotes(joint, all)).toEqual([]);
+      });
+    }
+  }
   // Residue (recorded in fu 983): A's Back thickened INTO the neighbour (here 1/16" into B's lapped side) is a real overlap, which
   // the checks report; the corner engages, so B's sides may name A's Back too.
 });

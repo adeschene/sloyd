@@ -14,14 +14,14 @@ type Joint = 'through' | 'half-blind' | 'lipped' | 'box';
 const JOINTS: Joint[] = ['through', 'half-blind', 'lipped', 'box'];
 
 /** A planned drawer (sides 1/2", Front and Back 3/4", inside 12 × 16, 6" tall), ids suffixed `tag`, min corner at `x0`. */
-function drawerDoc(joint: Joint, tag = '', x0 = 0): SloydDocument {
+function drawerDoc(joint: Joint, tag = '', x0 = 0, tS = 0.5): SloydDocument {
   const fb = (i: string, name: string, z: number) => createBoard({
-    id: i + tag, name: name + tag, posture: 'on-edge', rotation: 0, length: 12, width: 6, thickness: 0.75, position: [x0 + 0.5, 0, z],
+    id: i + tag, name: name + tag, posture: 'on-edge', rotation: 0, length: 13 - 2 * tS, width: 6, thickness: 0.75, position: [x0 + tS, 0, z],
   });
   const side = (i: string, name: string, x: number) => createBoard({
-    id: i + tag, name: name + tag, posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [x, 0, 0],
+    id: i + tag, name: name + tag, posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: tS, position: [x, 0, 0],
   });
-  const doc = { ...createDocument('D'), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16.75), side('l', 'Side left', x0), side('r', 'Side right', x0 + 12.5)] };
+  const doc = { ...createDocument('D'), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16.75), side('l', 'Side left', x0), side('r', 'Side right', x0 + 13 - tS)] };
   const ids = ['f', 'b', 'l', 'r'].map((i) => i + tag);
   if (joint === 'box') {
     const p = boxJointPlan(doc, ids, { width: 0.5, swap: false });
@@ -32,7 +32,7 @@ function drawerDoc(joint: Joint, tag = '', x0 = 0): SloydDocument {
   if (typeof p === 'string') throw new Error(p);
   return applyDovetails(doc, p);
 }
-const drawer = (joint: Joint, tag = '', x0 = 0) => worldParts(drawerDoc(joint, tag, x0)) as Board[];
+const drawer = (joint: Joint, tag = '', x0 = 0, tS = 0.5) => worldParts(drawerDoc(joint, tag, x0, tS)) as Board[];
 
 /** Orphans as `part@end` (the end a joint is at, world-axis free: `length max`), sorted. */
 function orphans(joint: Joint, boards: readonly Board[]): string[] {
@@ -76,6 +76,22 @@ describe('orphaned joints (fu 979)', () => {
         const B = drawer(joint, '2', W).filter((b) => b.id !== 'b2');
         expect(orphans(joint, [...A, ...B])).toEqual([sideEnd(B, 'l2', true), sideEnd(B, 'r2', true)].sort());
       });
+    });
+  }
+
+  // fu 979 review: a restored twin grown on the face AWAY from the other part (into its run) engaged, so a flush neighbour of
+  // different stock hid a real orphan. `restoredToward` keeps only the face toward the other part.
+  for (const joint of ['through', 'half-blind', 'box'] as const) {
+    it(`${joint}: beside a drawer of 3/8" sides, B's Front deleted: both of B's sides (an A Front twin hid one)`, () => {
+      const A = drawer(joint);
+      const B = drawer(joint, '2', 13, 0.375).filter((b) => b.id !== 'f2');
+      expect(orphans(joint, B).map((g) => g.split('@')[0])).toEqual(['l2', 'r2']);
+      expect(orphans(joint, [...A, ...B]).map((g) => g.split('@')[0])).toEqual(['l2', 'r2']);
+    });
+    it(`${joint}: beside a drawer of 3/8" sides, A's Side right deleted: A's Front and Back right ends`, () => {
+      const A = drawer(joint).filter((b) => b.id !== 'r');
+      const B = drawer(joint, '2', 13, 0.375);
+      expect(orphans(joint, [...A, ...B]).map((g) => g.split('@')[0])).toEqual(['b', 'f']);
     });
   }
 

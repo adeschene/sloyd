@@ -254,15 +254,20 @@ function reach<P, F extends string>(p: Board, q: Board, k: number, kind?: JointK
   return { part: p, k, side, at: end, far: side === 1 ? q1 : q0, depth: q.thickness };
 }
 
-/** The misfit deciders' RESTORED twins of `b` at thickness `t` (fu 514 C1, fu 982 (b)): first keeping its WORLD min face (the
- *  Properties path keeps the STORED min corner, which is the world min on an unturned, unmirrored placement: byte for byte as
- *  before), then keeping its world MAX face (a copy mirrored or turned across the thickness axis keeps the stored min corner
- *  there). Both deciders' acceptance tests judge each the same way, so the second never invents a corner. */
-export function restoredTwins(b: Board, t: number): [Board, Board] {
-  const k = axisDimensions(b).indexOf('thickness');
+/** The RESTORED twin of `b` at thickness `t` (fu 514 C1, fu 982 (b), fu 979 review): `b` resized keeping the face of its slab
+ *  TOWARD `toward` (the part whose end enters it, or whose end it enters: by `toward`'s centre on `b`'s thickness axis). A part's
+ *  end runs past a thinned part only when the face toward it was kept (Properties keeps the STORED min corner: the world min on
+ *  an unturned, unmirrored placement, byte for byte as before, the world max on a copy mirrored or turned across the thickness
+ *  axis), so the genuine restoration always keeps that face. Keeping the OTHER face would grow `b` into `toward`'s run, a phantom
+ *  that engages: a flush neighbour of different stock then "met" an orphaned end, or hid one (measured by the fu 979 review). */
+export function restoredToward(b: Board, t: number, toward: Board): Board {
+  const k = thicknessAxis(b);
+  const [b0, b1] = spanOn(b, k);
+  const [o0, o1] = spanOn(toward, k);
+  if ((o0 + o1) / 2 <= (b0 + b1) / 2) return { ...b, thickness: t };
   const atMax = [...b.position] as [number, number, number];
   atMax[k] = b.position[k]! + b.thickness - t;
-  return [{ ...b, thickness: t }, { ...b, thickness: t, position: atMax }];
+  return { ...b, thickness: t, position: atMax };
 }
 
 /** A corner end is FLUSH with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `at` (`reach`'s own, never
@@ -295,7 +300,7 @@ export const engagedCorner = (c: Corner): boolean => engages(c.ends[0], c.ends[1
  * Does any part MEET `x`'s jointed end (`dim`, `end`)? THE orphan meeting test (fu 979, orphaned joints spec D1): some other
  * part `y` in `boards` (WORLD parts; leaning parts on either side never meet, inv 57) whose corner with `x` (`cornerCandidate`,
  * with `kind` when given so a lipped corner pairs) holds THAT end and ENGAGES (`engagedCorner`, fu 983: a flush neighbour that
- * only touches the end is no partner): as they are, or with ONE side restored (`restoredTwins`, both world faces), as the misfit
+ * only touches the end is no partner): as they are, or with ONE side restored (`restoredToward`, keeping its face toward the other), as the misfit
  * deciders' retries restore either part: `y` to a thickness in `cutFor` (what this end was cut for: `y` thinned on its max
  * side, or a turned copy's), or `x` to one of `cutForOf(y)` (what `y`'s stored joints were cut for: `x` itself thinned). So an
  * end a misfit note reads is always met. A world-box prefilter (padded by `TOUCH` and the twins' growth) skips parts nowhere
@@ -323,8 +328,13 @@ export function meetsEnd<P, F extends string>(
       return b0 - pad <= a1 && a0 <= b1 + pad;
     })) continue;
     if (holds(x, cornerCandidate(x, y, kind))) return true;
-    for (const t of ty) for (const twin of restoredTwins(y, t)) if (holds(x, cornerCandidate(x, twin, kind))) return true;
-    for (const t of tx) for (const twin of restoredTwins(x, t)) if (holds(twin, cornerCandidate(twin, y, kind))) return true;
+    for (const t of ty) {
+      if (holds(x, cornerCandidate(x, restoredToward(y, t, x), kind))) return true;
+    }
+    for (const t of tx) {
+      const twin = restoredToward(x, t, y);
+      if (holds(twin, cornerCandidate(twin, y, kind))) return true;
+    }
   }
   return false;
 }
