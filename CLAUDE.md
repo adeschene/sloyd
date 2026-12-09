@@ -306,7 +306,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     are SETTLED onto the representative's first (`settledOnto`, the full text; `sameShared` still judges). Shared-field edits are written to the
     Shape. A one-user shape dissolves. **`Board.link`, `repairLinks`, `dissolveSingletons` and `mates` propagation must not
     come back.** `mirrored` is OWN; `lean`, `tenons`, `dovetails`, `rectTenons`, `mortises`, `miterSlots`, `miterKeys` and `biscuitSlots` are SHARED (an empty list is a removal, never stored),
-    and a shape-mate's patch carries ONLY what moves its min corner: `posture` and the three sizes (fu 672).
+    and a shape-mate's patch carries ONLY what moves its min corner: `posture` and the three sizes (fu 672); so does a LATER target of the same Shape, one target per Shape carrying the shared keys (fu 1002).
 46. **The tree has ONE composition (`placeBoard`/`placeInstance`), ONE walk
     (`worldParts`), and every edit is written back through `treeEdit.ts`**, changed fields
     only, a moved position lowered as a delta. Path names come only from `flatDocument`.
@@ -381,7 +381,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
     **A DOMINO type (`HardwareType.domino`):** a derived `Domino joints` line of the pairs `dominoOf` calls Dominos. **PROHIBITION: never store a Domino count; it is computed only in `hardware.ts`, and its size is declared on the mortises, never recognised from their shape.**
 
-56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame` (the prohibition below).** The carry (`featureCarry.ts`, by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
+56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame` (the prohibition below).** The carry (`featureCarry.ts`, by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest and that axis is still a smallest among the axes the original tied with it (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A leaning, tilted-row, round-tenoned or compound-cut part is KEPT exactly (`keepsExactly`); one in an assembly refuses
     Refine, as does a joined Refine. A box-jointed, dovetailed, headed, rect-tenoned, mortised, slotted, keyed or face-biscuited part is kept
     exactly with its ASSEMBLY whole (`keptWhole`, read ONLY at Refine's keep sites, never joining `cornerJointed` itself).
@@ -515,7 +515,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18097 tests (3 todo) across 592 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18123 tests (3 todo) across 592 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -529,7 +529,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 When an entry's status changes, change it here too; read an entry whole.
 
 - **Indexes in `docs/follow-ups.md`:** "Feature-sized set"; "Owed to the user (index)"; "Open, per round (index)".
-- **Open by decision:** ask first: 349, 389, 413, 417, 429, 433; do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
+- **Open by decision:** ask first: 349, 389, 417 (413, 429, 433 fixed 2026-12-09, branch `followups-2026-12-09o`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
 - **Read before touching:** 26a before the viewport; invs 38, 41 and fu 180–206 before `generate/joints/`; 322 before any
   `DESIGN_SCHEMA` change; 76 (hatch vs cross-hatch: the legend carries it).
 

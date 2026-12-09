@@ -1091,7 +1091,9 @@ src/
 │   ├── bandWorld.ts      THE world-words band converter (inv 54; AI-bands; model-facing, no → units edge): mintBandTypes (ONE design-wide pass:
 │   │                     `veneer` → the built-in, a type id → itself, `solid <m>` → the project's first 1/4in solid type of m, else ONE minted
 │   │                     `<Label> edging`; idOf throws on a key never given), bandsFor (world bands → stored, canonical; shape faults: a broad face,
-│   │                     two edgings on one edge, a non-direction), worldBands (stored → WorldBand, the built-in as `veneer`)
+│   │                     two edgings on one edge, a non-direction), worldBands (stored → WorldBand, the built-in as `veneer`); edgingKeyOf /
+│   │                     bandTypeOfKey (fu 433): the ONE type id ↔ edging key encoding, a type id that would read as another key (`veneer`,
+│   │                     `solid …`, `type …`) escaped as `type <id>`; read by edgingKeys, worldBands, mintBandTypes, roleLinks, designDiff and refineMessage
 │   ├── bandDesignFaults.ts bandDesignFaults: a band fault on a model-authored band → 'band-fault' violations, one per (part, side, kind)
 │   │                     (`message` the edge in world words, `shown` in bench words via holeText's edgeName); SKIPS a curved part (its
 │   │                     bands are carried: carriedSummary reports them, never the model; final review I1) — since AI-curves, a name in
