@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import { LabelsSheet } from './LabelsSheet';
+import { storage } from '../storage';
+/** The stored key (fu 529), spelled out: a panel test never imports storage/browser (seam.test.ts). */
+const LABELS_KEY = 'sloyd.labels.v1';
 
 /** Part labels spec §4: the Labels sheet. */
 const four = () => ({
@@ -15,7 +18,8 @@ const cells = (c: HTMLElement) => c.querySelectorAll('.labels-cell');
 const count = () => screen.getByText(/labels? on \d+ sheets?/).textContent;
 
 describe('LabelsSheet', () => {
-  beforeEach(() => act(() => useStore.getState().replaceDocument(four())));
+  // jsdom's own storage (never a real profile): each test starts with no remembered stock (fu 529).
+  beforeEach(() => { localStorage.clear(); act(() => useStore.getState().replaceDocument(four())); });
 
   it('draws one page of 5160 with four labels, numbered from the cut list', () => {
     const { container } = render(<LabelsSheet onClose={() => {}} />);
@@ -79,5 +83,54 @@ describe('LabelsSheet', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Close labels' }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('LabelsSheet remembers the chosen stock (fu 529)', () => {
+  beforeEach(() => { localStorage.clear(); vi.restoreAllMocks(); act(() => useStore.getState().replaceDocument(four())); });
+  const select = () => screen.getByRole('combobox', { name: 'Stock' }) as HTMLSelectElement;
+  const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+  it('opening writes nothing; choosing a stock writes it; the next opening adopts it', async () => {
+    const first = render(<LabelsSheet onClose={() => {}} />);
+    await settle();
+    expect(select().value).toBe('avery-5160');
+    expect(localStorage.getItem(LABELS_KEY)).toBeNull();
+    fireEvent.change(select(), { target: { value: 'avery-5163' } });
+    await settle();
+    expect(JSON.parse(localStorage.getItem(LABELS_KEY)!)).toEqual({ layout: 1, stock: 'avery-5163' });
+    first.unmount();
+    render(<LabelsSheet onClose={() => {}} />);
+    await settle();
+    expect(select().value).toBe('avery-5163');
+  });
+
+  it('a remembered id this build does not know keeps the units\' default', async () => {
+    localStorage.setItem(LABELS_KEY, JSON.stringify({ layout: 1, stock: 'avery-99999' }));
+    render(<LabelsSheet onClose={() => {}} />);
+    await settle();
+    expect(select().value).toBe('avery-5160');
+  });
+
+  it('a choice made before the read resolves is kept: the late read never undoes it', async () => {
+    let resolve!: (id: string | null) => void;
+    vi.spyOn(storage, 'getLabelStock').mockReturnValue(new Promise((r) => { resolve = r; }));
+    render(<LabelsSheet onClose={() => {}} />);
+    fireEvent.change(select(), { target: { value: 'l7163' } });
+    await act(async () => { resolve('avery-5163'); await Promise.resolve(); });
+    expect(select().value).toBe('l7163');
+  });
+
+  it('adopting a smaller sheet starts it again when Start at is past its cells', async () => {
+    let resolve!: (id: string | null) => void;
+    vi.spyOn(storage, 'getLabelStock').mockReturnValue(new Promise((r) => { resolve = r; }));
+    render(<LabelsSheet onClose={() => {}} />);
+    const start = screen.getByRole('textbox', { name: 'Start at' }) as HTMLInputElement;
+    fireEvent.change(start, { target: { value: '25' } });
+    fireEvent.blur(start);
+    expect(start.value).toBe('25');
+    await act(async () => { resolve('avery-5163'); await Promise.resolve(); });
+    expect(select().value).toBe('avery-5163');
+    expect((screen.getByRole('textbox', { name: 'Start at' }) as HTMLInputElement).value).toBe('1');
   });
 });

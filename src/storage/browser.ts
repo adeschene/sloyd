@@ -20,6 +20,9 @@ export const UNREADABLE_PROJECT = "Couldn't open — this project can't be read.
 /** The browser's custom-material library (custom materials spec §2.4). Never part of a project. */
 export const MATERIALS_KEY = 'sloyd.materials.v1';
 const MATERIALS_LAYOUT = 1;
+/** The label sheet's chosen stock (fu 529): `{ layout: 1, stock: <id> }`. */
+const LABELS_KEY = 'sloyd.labels.v1';
+const LABELS_LAYOUT = 1;
 
 export class BrowserStorageAdapter implements StorageAdapter {
   private store: Storage | null;
@@ -739,6 +742,29 @@ export class BrowserStorageAdapter implements StorageAdapter {
     if (!this.store) return false;
     try {
       this.store.setItem(MATERIALS_KEY, JSON.stringify({ layout: MATERIALS_LAYOUT, materials }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getLabelStock(): Promise<string | null> {
+    const raw = this.store ? readRaw(this.store, LABELS_KEY) : null;
+    if (raw === null) return null;
+    try {
+      const v = JSON.parse(raw) as unknown;
+      if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+      const r = v as Record<string, unknown>;
+      return r.layout === LABELS_LAYOUT && typeof r.stock === 'string' && r.stock !== '' ? r.stock : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async setLabelStock(id: string): Promise<boolean> {
+    if (!this.store) return false;
+    try {
+      this.store.setItem(LABELS_KEY, JSON.stringify({ layout: LABELS_LAYOUT, stock: id }));
       return true;
     } catch {
       return false;

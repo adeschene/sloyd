@@ -143,4 +143,9 @@ export interface StorageAdapter {
   getMaterialLibrary(): Promise<{ materials: CustomMaterial[]; readFailed: boolean }>;
   /** Resolves false when the write failed. */
   setMaterialLibrary(materials: CustomMaterial[]): Promise<boolean>;
+  /** The label sheet's last chosen sticker stock, as its id (fu 529), or null when none is stored or the stored value is unusable.
+   *  Never throws; reading never writes. The caller judges the id against the stocks it knows (a newer build's reads as none). */
+  getLabelStock(): Promise<string | null>;
+  /** Remember the chosen stock's id. False, changing nothing, when storage is unavailable or the write fails. */
+  setLabelStock(id: string): Promise<boolean>;
 }
