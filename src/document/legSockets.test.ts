@@ -295,6 +295,54 @@ describe('socketRow / socketPlan', () => {
     expect(typeof socketPlan(doc, seatOf(doc).id, 1.49)).toBe('object');
   });
 
+  it('fu 453: a new diameter re-bores every matched socket in place (id, order and every other field kept); again, nothing', () => {
+    const doc0 = migrateDocument({ ...createDocument('Rebore'), boards: [...stoolLegs(), stoolSeat()] });
+    const doc1 = bore(doc0, seatOf(doc0).id);
+    const seat1 = seatOf(doc1);
+    const doc2 = bore(doc1, seat1.id, 0.75);
+    const seat2 = seatOf(doc2);
+    expect(seat2.holes).toEqual(seat1.holes.map((r) => ({ ...r, diameter: 0.75 })));
+    expectSockets(seat2, legsOf(doc2));
+    const again = socketPlan(doc2, seat2.id, 0.75);
+    expect(typeof again === 'object' && again.holes).toBe(seat2.holes);
+    // Within 1e-9 is the same diameter: nothing to do.
+    const near = socketPlan(doc2, seat2.id, 0.75 + 1e-10);
+    expect(typeof near === 'object' && near.holes).toBe(seat2.holes);
+    // The row as STORED is kept, not re-derived: a socket stored from the other end (the same world bore; a mirror writes
+    // such flags) keeps its flags and station through a re-bore.
+    const flipped = seat1.holes.map((r) => (r.along === r.face ? r
+      : { ...r, alongFrom: r.alongFrom === 'min' ? 'max' as const : 'min' as const, station: seat1[r.along] - r.station,
+        ...(r.tiltAlong !== undefined ? { tiltAlong: -r.tiltAlong } : {}) }));
+    const docF = mapWorld(doc1, (w) => w.map((b) => (b.id === seat1.id ? { ...b, holes: flipped } : b)));
+    expect(legsOf(docF).every((leg) => seatOf(docF).holes.some((r) => isSocketOf(seatOf(docF), r, leg)))).toBe(true);
+    expect(seatOf(bore(docF, seat1.id, 0.75)).holes).toEqual(flipped.map((r) => ({ ...r, diameter: 0.75 })));
+  });
+
+  it('fu 453: a re-bore that would fault keeps that leg\'s old socket, naming it; the others are re-bored', () => {
+    // The seat's right edge at x = 5.45: 3/4" sockets fit everywhere, 1" ones run past the length max end on the right.
+    const doc = migrateDocument({ ...createDocument('Edge'), boards: [...stoolLegs(),
+      createBoard({ name: 'Seat', length: 12.45, width: 14, thickness: 1.5, posture: 'flat', position: [-7, 16, -7] })] });
+    const doc1 = bore(doc, seatOf(doc).id, 0.75);
+    const seat1 = seatOf(doc1);
+    expect(seat1.holes).toHaveLength(4);
+    const p = socketPlan(doc1, seat1.id, 1);
+    expect(p).toMatchObject({ note: "Front right's socket would run past the length max end — move the leg, or choose a smaller diameter. Back right's socket would run past the length max end — move the leg, or choose a smaller diameter." });
+    const seat2 = seatOf(bore(doc1, seat1.id, 1));
+    const legs = legsOf(doc1);
+    for (const leg of legs) {
+      const i = seat1.holes.findIndex((r) => isSocketOf(seat1, r, leg));
+      if (leg.name.endsWith('right')) expect(seat2.holes[i], leg.name).toBe(seat1.holes[i]);
+      else expect(seat2.holes[i], leg.name).toEqual({ ...seat1.holes[i]!, diameter: 1 });
+    }
+  });
+
+  it('fu 453: a diameter at a leg\'s section refuses on a seat whose every socket is bored, as on an unbored one', () => {
+    const doc0 = stoolDocument();
+    const doc = bore(doc0, seatOf(doc0).id);
+    expect(seatOf(doc).holes).toHaveLength(4);
+    expect(socketPlan(doc, seatOf(doc).id, 1.5)).toBe('The socket must be narrower than Front right.');
+  });
+
   it('boring again replaces a stale socket in place and skips a matching one', () => {
     const doc0 = migrateDocument({ ...createDocument('Stale'), boards: [...stoolLegs(), stoolSeat()] });
     const doc1 = bore(doc0, seatOf(doc0).id);
@@ -871,15 +919,44 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     expect(typeof socketPlan(doc, seatOf(doc).id, 1)).toBe('object');
   });
 
-  it("the tenon takes its SOCKET's diameter: sockets already bored at 1\" stay, a 3/4\" press fits 1\" tenons to them", () => {
+  it("the tenon takes its SOCKET's diameter: sockets bored at 1\", a 3/4\" press re-bores them (fu 453) and fits 3/4\" tenons", () => {
     const doc0 = stoolDocument();
     const p0 = socketPlan(doc0, seatOf(doc0).id, 1);
     if (typeof p0 === 'string') throw new Error(p0);
     const bored = mapWorld(doc0, (w) => w.map((b) => (b.name === 'Seat' ? { ...b, holes: p0.holes } : b)));
     const doc = fit(bored, seatOf(bored).id, 0.75);
-    expect(seatOf(doc).holes).toBe(seatOf(bored).holes);
-    expectFitted(doc, seatOf(doc), legsOf(doc), 1);
+    expect(seatOf(doc).holes.map((r) => r.id)).toEqual(seatOf(bored).holes.map((r) => r.id));
+    expectFitted(doc, seatOf(doc), legsOf(doc), 0.75);
     expect(kindsOf(doc)).toEqual([]);
+  });
+
+  it('fu 453: a re-bore that faults keeps the old socket, and Tenon the legs fits that leg to the OLD diameter', () => {
+    // fu 453's edge seat: 3/4" sockets fit, 1" ones break out on the right.
+    const doc = migrateDocument({ ...createDocument('Edge'), boards: [...stoolLegs(),
+      createBoard({ name: 'Seat', length: 12.45, width: 14, thickness: 1.5, posture: 'flat', position: [-7, 16, -7] })] });
+    const doc1 = bore(doc, seatOf(doc).id, 0.75);
+    const doc2 = fit(doc1, seatOf(doc1).id, 1);
+    const seat = seatOf(doc2);
+    for (const leg of legsOf(doc2)) {
+      // Left: re-bored at 1", fitted to it. Right: the re-bore broke out, so the old 3/4" socket stays and the tenon fits it.
+      const d = leg.name.endsWith('left') ? 1 : 0.75;
+      expect(seat.holes.find((r) => isSocketOf(seat, r, leg))!.diameter, leg.name).toBe(d);
+      expect(tenonAt(leg, 'max')!.diameter, leg.name).toBe(d);
+      expect(staleTenonOf(seat, leg), leg.name).toBeNull();
+    }
+    expect(tenonJoints(flatDocument(doc2))).toHaveLength(4);
+  });
+
+  it('fu 453: checkbox off, a re-bore leaves the tenons alone; each is then stale (noted), as after a stale socket', () => {
+    const doc0 = stoolDocument();
+    const doc1 = fit(doc0, seatOf(doc0).id);
+    const doc2 = bore(doc1, seatOf(doc1).id, 0.75);
+    const seat = seatOf(doc2);
+    for (const leg of legsOf(doc2)) {
+      expect(leg, leg.name).toEqual(legsOf(doc1).find((b) => b.id === leg.id));
+      expect(staleTenonOf(seat, leg), leg.name).toBe(tenonAt(leg, 'max'));
+    }
+    expect(tenonJoints(flatDocument(doc2))).toHaveLength(0);
   });
 
   it('linked legs over one seat are written ONCE on the Shape: one patch with the shared fields, the twin its position only', () => {

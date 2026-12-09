@@ -303,6 +303,14 @@ export function isSocketOf(seat: Board, row: HoleRow, leg: Board): boolean {
   return boreAlongAxis(seat, row, ax);
 }
 
+/** The diameter of the sockets `seat` already has for `legs` (`isSocketOf`), when every one is the same (1e-9); null
+ *  when none is bored or they differ. The Holes section's Socket diameter starts from it (fu 453): a press re-bores every
+ *  matched socket at the field's diameter, so a field reset to 1" must not quietly re-bore 3/4" sockets. */
+export function boredDiameter(seat: Board, legs: readonly Board[]): number | null {
+  const ds = legs.flatMap((leg) => seat.holes.filter((r) => isSocketOf(seat, r, leg)).map((r) => r.diameter));
+  return ds.length > 0 && ds.every((d) => Math.abs(d - ds[0]!) <= EPS) ? ds[0]! : null;
+}
+
 /** Whether plan point `q` is inside (or on) convex polygon `poly`, either winding. */
 function inConvex(poly: readonly [number, number][], q: readonly [number, number]): boolean {
   let pos = false;
@@ -380,10 +388,14 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
   let k = 0;
   for (const leg of legsUnder(world, seat)) {
     const mine = seat.holes.find((r) => !claimed.has(r.id) && isSocketOf(seat, r, leg));
-    if (mine) { claimed.add(mine.id); socketed.push({ leg, row: mine }); continue; }
+    // A matched socket of THIS diameter (1e-9) is left alone; one of another is re-bored at it in place (fu 453): every
+    // other field and the id kept, judged as a new socket is (too wide, its faults). A re-bore that faults leaves the old
+    // socket, which the leg still has (Tenon the legs fits that, T9c).
+    if (mine && Math.abs(mine.diameter - diameter) <= EPS) { claimed.add(mine.id); socketed.push({ leg, row: mine }); continue; }
+    if (mine) claimed.add(mine.id);
     if (diameter >= Math.min(leg.width, leg.thickness)) { tooWide ??= leg; continue; }
-    const stale = staleSocketOf(seat, leg, claimed);
-    const row: HoleRow = { ...socketRow(seat, leg, diameter), id: stale ? stale.id : trialId(k++) };
+    const stale = mine ?? staleSocketOf(seat, leg, claimed);
+    const row: HoleRow = mine ? { ...mine, diameter } : { ...socketRow(seat, leg, diameter), id: stale ? stale.id : trialId(k++) };
     // Past the ONE tilt bound the loader would drop the row (final review F1): a faulted socket, named, nothing written.
     if (!withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0)) {
       faulted.push(socketTooSteep(names.get(leg.id) ?? leg.name));
@@ -393,6 +405,7 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
     const faults = holeFaults({ ...seat, holes: trial }, row, { camPairs: false });
     if (faults.length > 0) {
       faulted.push(socketFaulted(names.get(leg.id) ?? leg.name, socketFaultWords(faults[0]!)));
+      if (mine) socketed.push({ leg, row: mine });
       continue;
     }
     if (stale) claimed.add(stale.id);

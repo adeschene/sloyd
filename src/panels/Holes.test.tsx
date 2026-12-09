@@ -555,6 +555,31 @@ describe('Bore leg sockets (angled holes §5)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('fu 453: Socket diameter starts at the sockets already bored, so pressing again re-bores nothing; 1" when they differ', async () => {
+    const user = userEvent.setup();
+    openPart(stoolDocument(), 'Seat');
+    const d = screen.getByLabelText('Socket diameter');
+    await user.clear(d); await user.type(d, '3/4{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    const bored = seat().holes;
+    expect(bored.map((r) => r.diameter)).toEqual([0.75, 0.75, 0.75, 0.75]);
+    // Another selection and back: the panel remounts, and the field reads the bored sockets, not 1".
+    cleanup();
+    useStore.getState().selectBoard(worldParts(useStore.getState().doc).find((b) => b.name === 'Front right')!.id);
+    useStore.getState().selectBoard(seat().id);
+    render(<Properties />);
+    expect(screen.getByLabelText('Socket diameter')).toHaveValue('3/4"');
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    expect(seat().holes).toBe(bored);
+    // Sockets that disagree: the field falls back to 1".
+    cleanup();
+    const { id: first, ...row } = bored[0]!;
+    expect(useStore.getState().updateHoleRow(seat().id, first, { ...row, diameter: 0.5 })).toBeNull();
+    render(<Properties />);
+    expect(seat().holes.map((r) => r.diameter).sort()).toEqual([0.5, 0.75, 0.75, 0.75]);
+    expect(screen.getByLabelText('Socket diameter')).toHaveValue('1"');
+  });
+
   it('fu 452: a partial bore shows its note as a status (not the alert slot); a refusal after it replaces it with an alert', async () => {
     const user = userEvent.setup();
     // The seat's max end overhangs the right legs too little: their sockets fault, the left two are bored.
