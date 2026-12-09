@@ -741,6 +741,18 @@ describe('leaning parts (splayed legs §7): extended, never weakened', () => {
       expect(v.shown).toBeUndefined();
     });
 
+    it('a LENGTHENED leg (pivot kept) runs its foot below the floor: the sentence says so, never a negative gap', () => {
+      const legs = outward();
+      const long = { ...legs[0]!, length: legs[0]!.length + 1, position: [legs[0]!.position[0], legs[0]!.position[1] - 1, legs[0]!.position[2]] as Board['position'] };
+      const sunk = Math.min(...levelFaces(long).filter((f) => !f.up).map((f) => f.y));
+      expect(sunk).toBeLessThan(-0.9);
+      const v = hang(docOf(long, ...legs.slice(1), seatAt(16)));
+      expect(v.message).toBe(`Front right is not held: it leans, and its foot runs ${+(-sunk).toFixed(3)}in below the floor. A leaning part is held only by resting on a level face or by a joint. Level the ends to bring its foot flat on the floor, rest it on a part below, or join it to a part that is held.`);
+      expect(v.message).not.toMatch(/-\d/);
+      const mm = hang({ ...docOf(long, ...legs.slice(1), seatAt(16)), units: { display: 'metric-mm', precision: 16 } });
+      expect(mm.shown).toMatch(/its foot runs \d[\d.]* mm below the floor\./);
+    });
+
     it('in a metric project the gap reads in mm in `shown`', () => {
       const v = hang({ ...docOf(...shortLeg()), units: { display: 'metric-mm', precision: 16 } });
       expect(v.shown).toMatch(/its foot stops [\d.]+ mm short of the floor/);

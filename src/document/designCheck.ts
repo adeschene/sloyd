@@ -503,6 +503,9 @@ function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWi
       // No level down face is `unlevelled` exactly. The LOWEST face is the gap; every reachable foot has one.
       const why = foot === null ? 'its foot is not level, so it stands on an edge or a corner'
         : under.length ? below
+        // A LENGTHENED leaning part keeps its pivot (inv 57), so its level foot sinks through the floor: past TOUCH it is not
+        // standing, and the distance is below, never a negative gap. Level the ends raises it back (`levelPlan`'s `e_f` < 0).
+        : foot < 0 ? `its foot runs ${len(-foot)} below the floor`
         : `its foot stops ${len(foot)} short of the floor, with nothing under it`;
       return `${b.name} is not held: it leans, and ${why}. A leaning part is held only by resting on a level face or by a joint.${join} Level the ends to bring its foot flat on the floor, rest it on a part below, or join it to a part that is held.`;
     });
