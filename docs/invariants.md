@@ -2578,9 +2578,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the planner's own candidate test (`cornerCandidate`, kindless: a box joint has no stored lip) whose two ends' readings CONFIRM
     with the depth clauses dropped (`cornerReadings(…, false)`: the pairing's own reading choice and `confirms`, the same layout,
     world span and opposite phase, so a stale depth is still the SAME joint; `fingerCorners` keeps the depth clauses, byte for byte),
-    leaning parts skipped (inv 57), less `touchingNeighbours`' flush-neighbour candidates. When the candidate test finds none and the
-    thickness axes differ, ONE retry pairs a twin of one part restored (`restoredTwins`: its world min face kept, then its world max
-    face, for a copy mirrored or turned across that axis, fu 982 (b)) to each distinct depth of the other's sets,
+    leaning parts skipped (inv 57), less every corner whose ends do not both ENGAGE their partners (`engagedCorner`, fu 983: each
+    part's slab overlaps the other's span on its thickness axis by more than `TOUCH`, as at every cut corner; a flush neighbouring
+    drawer's part only touches an end face, and without it falsely named, or through a restored twin outvoted, a real corner), less
+    `touchingNeighbours`' flush-neighbour candidates. When the candidate test finds none and the
+    thickness axes differ, ONE retry pairs a twin of one part restored (`restoredToward`: keeping its face TOWARD the other part,
+    the world min face or, on a copy mirrored or turned across that axis, the world max face, fu 982 (b); never the face away from
+    it, which grows the twin into the other part's run, a phantom that engages, fu 979 review) to each distinct depth of the other's sets,
     accepted only when the readings confirm (depth-blind) AND the kept part's set at the found end was cut for EXACTLY the restored
     thickness: a Properties thinning of a MAX-position part pulls its far face in past the other end, where the planner finds no
     corner. Only the set whose partner was restored is `pastPartner` (both parts of one corner may be stale). A partner MOVED as well
@@ -2590,6 +2594,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the set's finger width, `BoxJointMisfit.width`, fu 987, filtered by WORLD part) and the cut list's one sheet warning (`CutList.boxJointMisfits?`, absent when none). Row keys, setup lines and
     diagram notes keep the STORED depth (inv 18). A document whose box joints all fit is byte for byte as before. **PROHIBITION:
     never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.**
+    **A finger set NOTHING meets (fu 979, 2026-12-09; no schema change):** `boxJointOrphans(boards, of?)` (`boxJoints.ts`, WORLD
+    parts) is THE orphan decider: a set is orphaned when no other part MEETS its end, through `meetsEnd` (`cornerPlan.ts`, THE
+    meeting test, shared with dovetails): some part whose candidate corner with it holds that end and engages (`engagedCorner`),
+    as they are or with ONE side restored toward the other (`restoredToward`): the other part to the set's depth, or this part to
+    one of the other's set depths. So every end a misfit note reads is MET (orphans and misfits are mutually exclusive), and a
+    corner whose partner is still there with its own joint removed is MET (silent, by decision). Leaning parts skipped. Notes only,
+    never a check kind: the Cuts section's note per orphaned set naming its end (`boxJointOrphanNote`; deleting the notches is
+    offered only when no other part shares the storage, `sharedOutsideSelection`) and the cut list's `CutList.boxJointOrphans?`
+    sheet warning (absent when none). A document whose box joints are all met is byte for byte as before.
     **A corner past a thinned part is re-planned by MOVING the part (fu 982 (a), 2026-12-08; no schema change; spec
     `2026-12-08-sloyd-replan-past-thinned-design.md`):** `planCorners` step 3b (`moveOutPlan`) gives a selected pair
     `cornerCandidate` rejects (one part storing a joint of the kind, neither leaning) to `JointKind.restored`, the kind's misfit
@@ -3103,9 +3116,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     after `dovetailPlan`'s own dovetail fault check, before `edit()`).
     **A dovetail that no longer fits its partner (fu 514, 2026-12-08; no schema change):** `dovetailMisfits(boards)` (`dovetails.ts`,
     WORLD parts) is THE misfit decider. A corner is the planner's own pairing (`cornerCandidate` with the dovetail kind, which reads
-    stored lips: a kindless pairing misses a lipped corner), less `touchingNeighbours`' flush-neighbour candidates (a
+    stored lips: a kindless pairing misses a lipped corner), less every corner whose ends do not both engage (`engagedCorner`, fu 983,
+    as box joints), less `touchingNeighbours`' flush-neighbour candidates (a
     `CornerEnd` answer drops every corner holding that end). When it finds none, ONE retry pairs a twin of one part restored
-    (`restoredTwins`: its world min face kept, then its world max face, fu 982 (b)) to the thickness the other's stored dovetail was
+    (`restoredToward`: keeping its face toward the other part, fu 982 (b), fu 979 review) to the thickness the other's stored dovetail was
     cut for (pins: `depth`; tails: `depth + lap`), accepted only when
     both ends carry a stored tails/pins pair and the restored thickness reproduces the stored depth exactly: a Properties thinning of
     a MAX-position part pulls its far face in past the other end, where the candidate test finds no corner (`pastPartner: true`;
@@ -3118,6 +3132,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     and the cut list's one sheet warning (`CutList.dovetailMisfits?`, absent when none). Row keys, setup lines and benches keep the
     STORED depth (inv 18). A document whose dovetails all fit is byte for byte as before. An oracle test pins `wanted` to what
     `dovetailPlan` writes in every style.
+    **A dovetail NOTHING meets (fu 979, 2026-12-09; no schema change):** `dovetailOrphans(boards, of?)` (`dovetails.ts`, WORLD parts)
+    is THE orphan decider, through inv 61's `meetsEnd` (with the dovetail kind, so a lipped corner pairs): a stored dovetail is
+    orphaned when no other part meets its end, as it is or with one side restored toward the other (the other part to what this end
+    was cut for, `cutForThickness` with its own stored lap; or this part to what the other's dovetails were cut for). Mutually
+    exclusive with the misfit notes; a half-removed corner (the partner there, its own dovetail removed) is silent; a FAULTED dovetail
+    is never reported (its fault note: one fault, one report). Notes only, never a check kind: the Dovetails row's note
+    (`dovetailOrphanNote`; Remove is offered only when no other part shares the storage, `sharedOutsideSelection`) and the cut list's
+    `CutList.dovetailOrphans?` sheet warning (absent when none). A document whose dovetails are all met is byte for byte as before.
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
     any other by `bodyVolume`), memoised on the cached `PartGeometry` object (keyed by `geometryKey`, inv 15/50 — never a
