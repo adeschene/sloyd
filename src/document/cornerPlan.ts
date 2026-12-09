@@ -1006,6 +1006,9 @@ function moveOutPlan<P, F extends string>(
     }
   }
   for (const { P, by } of order) {
+    // The kind's plain-stock rule first (fu 989 review): a part it refuses anyway is never told to move itself by hand.
+    const f = kind.featureOf(P);
+    if (f) return kind.copy.plainStock(nameOf(P), f);
     const X = holeAgainst(P, world, doc);
     if (X !== null) return mo.feature(nameOf(P), Math.abs(by[0]!), 'holes', nameOf(X), doc.units);
   }
@@ -1021,27 +1024,41 @@ function moveOutPlan<P, F extends string>(
 }
 
 /**
- * D4.3, holes (fu 989, CONSERVATIVE): the first other world part a hole of `P` reaches (its bore's world box within `TOUCH` of the
- * part's `partBounds`), or null. A hole there may pair with something on that part no recogniser reads (a cam's bolt into its
- * face, a screw pilot into an edge), which the move would carry off; a hole reaching no other part (a pull's bore, a slide's screw
- * holes on an outside face, shelf-pin rows) pairs with nothing and moves with `P`. Only `P`'s own storage is skipped: a corner
- * partner counts (its end runs into `P`'s slab, so a hole in the joint reaches it and refuses).
+ * D4.3, holes (fu 989, CONSERVATIVE): the first other world part that a hole meets across EVERY world occurrence `O` of `P`'s
+ * storage (a Definition edit moves every copy, as D4.4 judges): a hole of `O` whose bore's world box comes within `TOUCH` of the
+ * part's `partBounds`, or a hole of the part whose bore reaches `O`'s (a pilot drilled into `P`'s edge from the part under it). Null
+ * when none does. Such a hole may pair with something no recogniser reads (a cam's bolt, a screw pilot), which the move would carry
+ * off; a hole of `P` reaching no other part (a pull's bore, a slide's screw holes on an outside face, shelf-pin rows) pairs with
+ * nothing and moves with `P`. Only `P`'s own storage is skipped: a corner partner counts (its end runs into `P`'s slab, so a hole
+ * in the joint reaches it and refuses). A LEANING part's holes are taken as its whole extent (its bores' boxes are not placed here).
  */
 function holeAgainst(P: Board, world: readonly Board[], doc: SloydDocument): Board | null {
-  if (P.holes.length === 0) return null;
-  const frame = axisFrame(P);
-  const boxes = boardHoles(P).map((h) => {
-    const r = holeRegion(h);
-    return [0, 1, 2].map((k) => {
-      const [lo, hi] = spanToWorldOffset(P, k, r[frame[k]!.dim]);
-      return [P.position[k]! + lo, P.position[k]! + hi] as const;
-    });
-  });
   const key = storageKey(doc, P.id);
-  for (const X of world) {
-    if (storageKey(doc, X.id) === key) continue;
-    const xb = partBounds(X);
-    if (boxes.some((hb) => hb.every(([lo, hi], k) => lo <= xb.max[k]! + TOUCH && hi >= xb.min[k]! - TOUCH))) return X;
+  const mine = world.filter((O) => storageKey(doc, O.id) === key);
+  const others = world.filter((X) => storageKey(doc, X.id) !== key);
+  if (!mine.some((O) => O.holes.length > 0) && !others.some((X) => X.holes.length > 0)) return null;
+  const boxes = new Map<Board, readonly Bounds[]>();
+  const holeBoxes = (b: Board): readonly Bounds[] => {
+    let out = boxes.get(b);
+    if (out) return out;
+    if (b.holes.length === 0) out = [];
+    else if (leans(b)) out = [partBounds(b)];
+    else {
+      const frame = axisFrame(b);
+      out = boardHoles(b).map((h) => {
+        const r = holeRegion(h);
+        const spans = [0, 1, 2].map((k) => spanToWorldOffset(b, k, r[frame[k]!.dim]).map((v) => b.position[k]! + v));
+        return { min: spans.map((x) => x[0]!) as Bounds['min'], max: spans.map((x) => x[1]!) as Bounds['max'] };
+      });
+    }
+    boxes.set(b, out);
+    return out;
+  };
+  const reach = (hs: readonly Bounds[], xb: Bounds) =>
+    hs.some((h) => [0, 1, 2].every((k) => h.min[k]! <= xb.max[k]! + TOUCH && h.max[k]! >= xb.min[k]! - TOUCH));
+  for (const O of mine) {
+    const ob = partBounds(O);
+    for (const X of others) if (reach(holeBoxes(O), partBounds(X)) || reach(holeBoxes(X), ob)) return X;
   }
   return null;
 }

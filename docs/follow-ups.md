@@ -12852,7 +12852,7 @@ face-only filter stay unreachable (defensive). The rest record-only. Not merged.
 or dovetailed drawer anywhere made `featureAllowed` trial every site of a plain 16-site bookcase, ~40 ms (box) / ~33 ms (dovetail)
 against 0.03 ms without it, and every trial met nothing (the trials watch holes, mortises, slots, curves, profiles and bands, never a
 corner joint, which counts only for the pre-call); now a project whose only features are corner joints runs the pre-call and no
-trial, ~0.4 ms, the same result (`featureZonesPerf.test.ts`: equality and a MINIMUM-of-9 guard under 4 ms, red with the skip removed).
+trial, ~0.4 ms, the same result (`featureZonesPerf.test.ts`: equality and a MINIMUM-of-9 guard under 2 ms, red with the skip removed).
 (l) `sameStoredFeatures` reads a key holding `undefined` as absent (test red before the fix). (g) `rectTenonsRefine.test.ts` resets
 the `changedKept` spy after each test (`mockReset` restores the real implementation, checked). (d) the rabbet test takes a `clear`
 column instead of branching on the fixture's name (flipping it fails), and the Review Focus 1 test restores the global store.
@@ -13012,6 +13012,12 @@ no longer recognises it (`lostJoint`); the words name the other part. Measured o
 the step (the kinds' plain-stock rule refuses the rest on any corner part first), so a shared all-kinds recogniser list was tried and
 dropped (it put `looseTenons` into `cornerPlan`'s import cycle and broke a module mock). Tests in `replanPastThinned.test.ts`, each
 mutation-pinned (no joint check, no reach check, any hole refuses, reach needing overlap: each red).
+**Status:** review fix 2026-12-09 (same branch; a fresh opus review): `holeAgainst` judged only the SELECTED occurrence, but the move
+rewrites every Definition copy, so a hole on the other copy's Back slid off a Bottom under that copy unseen (a regression: the old
+rule read stored features, alike in every copy). Now every occurrence, in its own frame, and either way round (a part's bore reaching
+the occurrence: a pilot drilled up into Back's edge, which no check read before). Also from the review: the kind's plain-stock rule
+runs first, so a mortised part is not told to move itself by hand. Each pinned and mutation-checked (P only; one direction; the
+order: each red). Residue fu 992.
 
 ## From the followups sweep (fu 983, 988, 979) — 2026-12-09
 
@@ -13038,3 +13044,9 @@ reads. So a hand cut that reads IS a box joint's pattern, and nothing stored say
 the recogniser reads SHAPE, on purpose, so a resized notch still reads). Telling them apart would mean storing provenance, a
 schema change against inv 61's design, for a note that is then true in substance: those notches were cut for a part that is not
 there. Reopen only on a real project where a hand-cut pattern draws the note.
+
+**992. The move-out's closure test (D4.2) reads only the selected occurrence (fu 989 review).** `moveOutPlan`'s closure loop asks
+`cornerCandidate(X, P)` and `moveFor(X, P)` of the selected `P` alone, while the move rewrites every Definition copy: a part outside the
+definition meeting ANOTHER copy's moved part at a corner is not looked for. D4.4 still judges every copy's contacts, which catches a
+butting part; a corner whose end runs into the other copy's slab stays OVERLAPPING and passes. Pre-existing (fu 982 (a)); not
+constructed; the selection UI cannot select definition copies with partners today. **Status:** record-only.

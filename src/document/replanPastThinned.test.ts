@@ -158,6 +158,24 @@ describe('refusals before any mutation (fu 982 (a) D4)', () => {
     expect(typeof k.plan(d, ['b', 'l', 'r'])).not.toBe('string');
   });
 
+  it('D4.3 (fu 989 review): a pilot drilled up into Back\'s bottom edge from the Bottom refuses though Back has no hole', () => {
+    // The Bottom's top face is its thickness max; a bore from there at Back's middle (x 6.5, z 16.6875 in the Bottom's frame).
+    const pilot = { id: 'p1', face: 'thickness' as const, from: 'max' as const, diameter: 0.125, depth: 0.25, along: 'length' as const,
+      alongFrom: 'min' as const, station: 6.5, count: 1, pitch: 1, acrossFrom: 'min' as const, inset: 16.6875 };
+    const d = withBottom(d0());
+    const drilled = { ...d, boards: d.boards.map((b) => ('length' in b && b.id === 'bt' ? { ...b, holes: [pilot] } : b)) };
+    expect(k.plan(drilled, ['b', 'l', 'r'])).toBe('Back would move 1/8" out to meet the ends, which would pull its holes away from Bottom: move it yourself first.');
+    expect(typeof k.plan(d, ['b', 'l', 'r'])).not.toBe('string');
+  });
+
+  it('D4.3 (fu 989 review): a part the kind refuses anyway (a mortise) gets the plain-stock sentence, not "move it yourself"', () => {
+    const d = withBottom(withBack(d0(), {
+      holes: [row('width', 'min', 0.1875)],
+      mortises: [{ id: 'm1', face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', station: 5, long: 1, short: 0.25, acrossFrom: 'min', inset: 1.5, depth: 0.25 }],
+    } as Partial<Board>));
+    expect(k.plan(d, ['b', 'l', 'r'])).toBe('Back has mortises — box joints work on plain stock for now.');
+  });
+
   it('D4.3: Back face-biscuited to the Bottom (a recognised joint the move breaks) refuses, naming it', () => {
     // dovetailedDrawer's butt drawer (Back 3/4") on a 3/4" Bottom (an edge-to-face butt biscuit needs both parts over 1/2", BB-R25):
     // Back biscuited to the Bottom, then the corners dovetailed (a dovetailed Back's edge reads as already joined, so this order).
@@ -173,7 +191,10 @@ describe('refusals before any mutation (fu 982 (a) D4)', () => {
     const jointed = dk.apply(biscuited, ok(dk.plan(biscuited, ['f', 'b', 'l', 'r'])) as never);
     const inside = { ...jointed, boards: jointed.boards.map((b) => ('length' in b && b.id === 'b'
       ? { ...b, biscuitSlots: b.biscuitSlots!.map((x) => ({ ...x, acrossFrom: 'max' as const, inset: b.thickness - x.inset - x.short })) } : b)) };
-    const joined = (x: SloydDocument) => biscuitJoints(flatDocument(x)).map((j) => [x.boards[j.a]!.id, x.boards[j.b]!.id].sort());
+    const joined = (x: SloydDocument) => {
+      const f = flatDocument(x);
+      return biscuitJoints(f).map((j) => [f.boards[j.a]!.id, f.boards[j.b]!.id].sort());
+    };
     expect(joined(inside)).toEqual([['b', 'bt']]);
     const d = thinned(inside, 'b', 0.625);
     expect(joined(d)).toEqual([['b', 'bt']]);
@@ -229,6 +250,25 @@ describe('a Definition placed twice: every copy moves, every copy is judged (fu 
     const inside = t.position[2]! + t.thickness;
     const block = createBoard({ id: 'x', name: 'Spacer', posture: 'on-edge', rotation: 90, length: 4, width: 3, thickness: 0.5, position: [t.position[0]! + 3, 0.5, inside] });
     expect(k.plan(placedTwice([block]), ['p/b', 'p/l', 'p/r'])).toBe('p › Back would move 1/8" out to meet the ends, which would pull it away from Spacer: move it yourself first.');
+  });
+  it('fu 989 review: a hole on the OTHER copy\'s Back reaching a Bottom under that copy refuses, as on the selected copy', () => {
+    const row = { id: 'h1', face: 'width' as const, from: 'min' as const, diameter: 0.125, depth: 0.25, along: 'length' as const,
+      alongFrom: 'min' as const, station: 6, count: 1, pitch: 1, acrossFrom: 'min' as const, inset: 0.1875 };
+    const holed = (extra: Board[]): SloydDocument => {
+      const d = placedTwice(extra);
+      return { ...d, definitions: d.definitions.map((df) => ({ ...df, boards: df.boards.map((b) => ('length' in b && b.id === 'b' ? { ...b, holes: [row] } : b)) })) };
+    };
+    /** A Bottom under copy `c`'s walls (1" past them all round), touching their bottom edges. */
+    const under = (c: string) => {
+      const w = worldParts(holed([])).filter((b) => b.id.startsWith(`${c}/`)).map(partBounds);
+      const mn = [0, 1, 2].map((a) => Math.min(...w.map((b) => b.min[a]!)));
+      const mx = [0, 1, 2].map((a) => Math.max(...w.map((b) => b.max[a]!)));
+      return createBoard({ id: 'bt', name: 'Bottom', posture: 'flat', rotation: 0, length: mx[0]! - mn[0]! + 2, width: mx[2]! - mn[2]! + 2, thickness: 0.5, position: [mn[0]! - 1, mn[1]! - 0.5, mn[2]! - 1] });
+    };
+    const refusal = 'p › Back would move 1/8" out to meet the ends, which would pull its holes away from Bottom: move it yourself first.';
+    expect(k.plan(holed([under('p')]), ['p/b', 'p/l', 'p/r'])).toBe(refusal);
+    expect(k.plan(holed([under('t')]), ['p/b', 'p/l', 'p/r'])).toBe(refusal);
+    expect(typeof k.plan(holed([]), ['p/b', 'p/l', 'p/r'])).not.toBe('string');
   });
 });
 

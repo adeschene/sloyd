@@ -36,10 +36,10 @@ describe('featureAllowed with corner joints only (fu 978 (m))', () => {
       expect(out.ruledOut).toEqual([]);
       expect(out.sites).toBe(sites);
     });
-    it(`perf: a ${name} drawer beside a 16-site carcase, under 4 ms (was ~35–40)`, () => {
+    it(`perf: a ${name} drawer beside a 16-site carcase, under 2 ms (was ~35–40; measured ~0.4 box, ~0.2 dovetail)`, () => {
       const flat = flatDocument(carcaseBeside(drawer));
       const sites = findSites(flat);
-      expect(minOf9(() => featureAllowed(flat, sites))).toBeLessThan(4);
+      expect(minOf9(() => featureAllowed(flat, sites))).toBeLessThan(2);
     });
   }
 });
