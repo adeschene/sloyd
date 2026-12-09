@@ -290,3 +290,10 @@ No paid runs needed.
   **The weight** is `stockWeight` (`weight.ts`, inv 63), the only reader. Edge tape and hardware are not weighed (no weights).
 - **Cost if wrong.** Display only; nothing stored; no schema change, rollback free.
 
+## Amended 2026-12-09 — the total stock bought (fu 996 (a); the user's pick 2026-12-09, "let's do 996 next")
+
+- Under Buying's money total, one more bold line: "Stock to buy: about 89 lb" — the load to haul, the sum of the As bought weights
+  (`stockWeights`, `weight.ts`). What it leaves out is NAMED: ", not counting Ash (no density)", ", not counting 1 part not placed",
+  or both joined by "and". Nothing weighed reads "Stock to buy: weight not known (Ash has no density)". No line when nothing is
+  bought. Edge tape and hardware are not weighed (fu 996 (b)). Display only; no schema change, rollback free.
+
