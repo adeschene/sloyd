@@ -1,7 +1,7 @@
 # Browser verification: follow-ups 2026-12-10c (fu 676, 708, 677, 678)
 
 2026-12-10, on the dev server (`localhost:5199`) in the user's own Chrome over the MobaXterm tunnel, Claude driving via
-claude-in-chrome, branch `followups-2026-12-10c` (fu 677 at `319a7267`, the set-back fix at `ebe192e4`). One NEW project, "fu
+claude-in-chrome, branch `followups-2026-12-10c` (fu 677 at `05f4a7d7`, the set-back fix at `dd6e42cb`). One NEW project, "fu
 676/677/678 check: dowelled table", left in place (dev rule): four 1-1/2" × 28" upright legs (the `linkedTableDocument(false)` layout)
 set up through the store (`replaceDocument`, the app's own `?t=` store URL). The actions were real clicks in the panels and dialogs;
 results were read from the store and the page. Schema 52 confirmed on the page (`CURRENT_VERSION`, the document's `version`).
@@ -9,7 +9,7 @@ results were read from the store and the page. Schema 52 confirmed on the page (
 ## fu 676: Set back (front legs, Dowels)
 
 - Set back `1"`, **Add apron**: first showed `Front left doesn't reach that height.` (the frame's stretcher sentence) — WRONG CAUSE: a 1"
-  set back takes a 3/4" apron past the 1-1/2" leg's inside face. FIXED in `ebe192e4` (`APRON_SET_BACK_OFF_LEGS`, its own test). After
+  set back takes a 3/4" apron past the 1-1/2" leg's inside face. FIXED in `dd6e42cb` (`APRON_SET_BACK_OFF_LEGS`, its own test). After
   the fix the panel shows `That set back takes the apron off the legs — set it back less.` PASS.
 - Set back `3/8"`, **Add apron**: the apron at z **7.5** (centred is 7.875; 3/8" back toward the middle, flush with the legs' inside
   faces). PASS.
