@@ -4,8 +4,9 @@ import { camPairRows } from './camBolt';
 import { describe, expect, it } from 'vitest';
 import { createBoard, defaultProfile } from './document';
 import type { ProfileKind } from './document';
-import { curveWord, distinctFaults, edgeName, endWord, holeFaultText, holeHeadText, holeLengthText, holeLine, camPairLine, holeSizeText } from './holeText';
+import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord, holeFaultText, holeHeadText, holeLengthText, holeLine, camPairLine, holeSizeText } from './holeText';
 import { holeFaults } from './holeFaults';
+import { mm } from './holes';
 import type { HoleRow } from './types';
 import { ARCH } from './curveFixtures';
 
@@ -199,5 +200,31 @@ describe('camPairLine (cam-and-bolt spec §6.3)', () => {
     expect(holeFaults(b, BOLT).length).toBeGreaterThan(0);
     const line = camPairLine(b, CAM, BOLT, METRIC);
     expect(line).toContain(' — check: hole 1 sits where a cut has removed the wood');
+  });
+});
+
+// fu 599: a cam-and-bolt near miss is refused with the shallowest working cam depth on the hole grid.
+describe('camFloorRefusal (fu 599)', () => {
+  const MM: Units = { display: 'metric-mm', precision: 16 };
+  const faultOf = (depth: number) => {
+    const b = camPart({ holes: [{ ...CAM, depth }, { ...BOLT }] });
+    return holeFaults(b, b.holes[0]!).find((f) => f.kind === 'meets-hole')!;
+  };
+  it('13.5 mm: at least 13.6 mm (metric, 0.1 mm), 9/16" (imperial, the document precision)', () => {
+    const f = faultOf(mm(13.5));
+    expect(f.camFloor).toBeDefined();
+    expect(camFloorRefusal(f, MM)).toBe("The bolt bore reaches the cam's floor — make the cam at least 13.6 mm deep.");
+    expect(camFloorRefusal(f, IMPERIAL)).toBe("The bolt bore reaches the cam's floor — make the cam at least 9/16\" deep.");
+  });
+  it('null for an ordinary meets-hole, and when the working depth would not stay blind', () => {
+    expect(camFloorRefusal({ index: 0, kind: 'meets-hole', other: { row: 'x', index: 0 } }, MM)).toBeNull();
+    const f = faultOf(mm(13.5));
+    expect(camFloorRefusal({ ...f, camFloor: { ...f.camFloor!, max: mm(13.55) } }, MM)).toBeNull();
+    expect(camFloorRefusal({ ...f, camFloor: { ...f.camFloor!, max: mm(13.6) } }, MM)).not.toBeNull();
+  });
+  it('a reach ON a tick names the next tick: the cam must be strictly deeper (clause 4)', () => {
+    const f = faultOf(mm(13.5));
+    expect(camFloorRefusal({ ...f, camFloor: { reach: 136 / 254, max: 1 } }, MM)).toContain('at least 13.7 mm deep');
+    expect(camFloorRefusal({ ...f, camFloor: { reach: 9 / 16, max: 1 } }, IMPERIAL)).toContain('at least 5/8" deep');
   });
 });
