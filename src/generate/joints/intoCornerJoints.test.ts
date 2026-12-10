@@ -6,6 +6,7 @@ import { axisDimensions, endFacing } from '../../document/geometry';
 import { fingerCutInZone, fingerLayout, fingerSets, notchCuts } from '../../document/boxJoints';
 import { boxJointedLeftAlone } from '../../document/boxJointText';
 import { findSites, rangesOf } from './sites';
+import type { Site } from './sites';
 import { applyJoints } from './recipes';
 import type { JointChoice } from './recipes';
 
@@ -109,7 +110,7 @@ describe('fu 662: a half-lap notch into a box-jointed receiver', () => {
     notch(r, 0, dims[2]!, dims[0]!, 0.5);
     return doc;
   }
-  const site = () => ({ id: 1, kind: 'crossing' as const, enter: 1, receive: 0, axis: 1, side: -1 as const, allowed: ['half-lap' as const], stopEnds: [] });
+  const site = (): Site => ({ id: 1, kind: 'crossing', enter: 1, receive: 0, axis: 1, side: -1, allowed: ['half-lap'], stopEnds: [] });
   it.each([[19, false], [19.75, true]] as const)('E\'s far side at x %s: the lap skipped with the box-joint sentence when its notch is in the zone (%s)', (x1, inZone) => {
     const doc = crossing(x1);
     expect(fingerSets(named(doc, 'R'))).toHaveLength(1);
