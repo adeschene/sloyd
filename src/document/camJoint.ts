@@ -552,3 +552,29 @@ export function camJointStaleFits(doc: SloydDocument, id: string): { b: string; 
   }
   return out;
 }
+
+/**
+ * B's side of `camJointStaleFits` (fu 609): the joints INTO `bId`'s faces that no longer line up, in world order, one per part
+ * A. Over the world parts that hold a recognised cam pair only (`camRowIds`, memoised), the cheap geometric test FIRST
+ * (`candidatesFrom(a, B)`: A's end butting B's face), then the planner (`camJointPlanFit`) for those; kept when a fit was
+ * attempted (the ONE "stale" reader's rule, `camJointStaleFits`'), with the plan's refusal or null. A candidate whose joint is
+ * the other way round (B's end into A) is not B's to report: `findCamJoint` takes exactly one candidate, so with A's end
+ * butting B the plan's A is `a`. A leaning B returns `[]` before any box test; a leaning A is skipped (inv 57 R2). A throw
+ * from one A is logged and skipped (R14).
+ */
+export function camJointStaleFrom(doc: SloydDocument, bId: string): { a: string; refusal: string | null }[] {
+  const world = worldParts(doc);
+  const b = world.find((x) => x.id === bId);
+  if (!b || leans(b)) return [];
+  const out: { a: string; refusal: string | null }[] = [];
+  for (const a of world) {
+    if (a.id === bId || a.holes.length < 2 || camRowIds(a).size === 0 || leans(a) || candidatesFrom(a, b).length === 0) continue;
+    try {
+      const { plan, fitted } = camJointPlanFit(doc, [a.id, bId], null, null);
+      if (fitted) out.push({ a: a.id, refusal: typeof plan === 'string' ? plan : null });
+    } catch (e) {
+      console.error('camJointStaleFrom: the planner threw', e);
+    }
+  }
+  return out;
+}

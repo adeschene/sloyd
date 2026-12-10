@@ -908,9 +908,10 @@ src/
 │   │                     planned B bore stored, existingBore), read by the ALREADY refusal and by camJoints(doc) → { a, b }[] world ids,
 │   │                     THE recogniser the support check reads (inv 39 (d)): one end-into-face candidate, neither part leaning, joinedAt;
 │   │                     the planner's write refusals (containers, mirror, one holes storage, a featured end) are not part of it; gated on
-│   │                     camRowIds; a bore-core throw reads as not joined (logged)
+│   │                     camRowIds; a bore-core throw reads as not joined (logged); camJointStaleFrom(doc, bId) B's side of the stale reader
+│   │                     (fu 609: over cam-pair holders whose end butts B, candidatesFrom first, then camJointPlanFit; kept when fitted)
 │   ├── camJointText.ts   THE cam-and-bolt joint's copy: every refusal sentence, the link note, the panel's words (no → units edge:
-│   │                     no length is printed); names come in as given (displayNames); fit-again words: camJointStale / camJointStaleNote (the stale line), FIT_CAM_JOINT (the button), camJointMovedNote, CAM_JOINT_TWO_FITS; camEndWord (fu 606: an end by the world direction it faces, the Align words lower-cased; the joint line and camJoint.ts' camLockEndWord for the Add hole Cam lock presets)
+│   │                     no length is printed); names come in as given (displayNames); fit-again words: camJointStale / camJointStaleNote (the stale line), camJointStaleFromNote (B's readout, fu 609), FIT_CAM_JOINT (the button), camJointMovedNote, CAM_JOINT_TWO_FITS; camEndWord (fu 606: an end by the world direction it faces, the Align words lower-cased; the joint line and camJoint.ts' camLockEndWord for the Add hole Cam lock presets)
 │   ├── holes.ts          THE hole geometry (inv 50): HOLE_FIELDS (inv 40; holeRowValues appends each PRESENT tilt key's name
 │   │                     HEAD (counterbores, schema 30, inv 50): HeadKind, HEAD_ANGLES, hasHead, headReach (THE countersink depth formula), headProblem (THE
 │   │                     legality decider: malformed / not-wider / too-deep / tilted; loader and store), Hole.head and .tip, holePieces (the head and the bore, frozen
@@ -1700,7 +1701,7 @@ src/
 │                     CamJoint (cam-and-bolt joint §4, inv 50): CamJointSection (in the multi-selection panel for exactly two parts,
 │                     inside its EditLock: the joint line, the `Cam face` select, Fittings, `Add joint`, the reuse note, the planner's
 │                     refusal, then the store's link notes; the plan memoised on pairSignature; the joint line names A's end as the
-│                     Holes panel does, R15); CamJointReadout (fit again, fu 602: in the single-part panel after StretcherReadout, the stale line from camJointStaleFits, memo on `s.doc`); on a fit or a tie the section's button reads `Fit the joint again` and Cam face and Fittings hide; CamJoint.test.tsx (the link notes stubbed, R16);
+│                     Holes panel does, R15); CamJointReadout (fit again, fu 602: in the single-part panel after StretcherReadout, the stale line from camJointStaleFits, then B's lines from camJointStaleFrom (fu 609), memo on `s.doc`); on a fit or a tie the section's button reads `Fit the joint again` and Cam face and Fittings hide; CamJoint.test.tsx (the link notes stubbed, R16);
 │                     BoxJoints (box joints §4, inv 61): BoxJointsSection (in the multi-selection panel for two or more parts, inside its EditLock:
 │                     Finger width, Swap fingers, `Box joint the corners`, the notes held in section state); BoxJointOverlapNotes (joints on featured
 │                     parts: the kept-overlap lines, `boxOverlapNotes(…)` in a memo, rendered by Properties between the Cuts heading and

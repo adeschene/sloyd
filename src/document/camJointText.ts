@@ -62,6 +62,9 @@ export const camJointMovedNote = (part: string) => `${part}'s bores moved there 
 export const camJointStale = (a: string, b: string) => `${b}'s bores no longer line up with ${a}'s cam locks.`;
 /** A's single-part readout, one per part B whose joint no longer lines up (fit-again spec §4.2). */
 export const camJointStaleNote = (b: string) => `No longer lines up with ${b}'s bores — select both to fit the joint again.`;
+/** B's single-part readout (fu 609), one per part A whose cam locks no longer line up with this part's bores: B's own side of
+ *  `camJointStaleNote`. Draft words (copy review fu 1014). */
+export const camJointStaleFromNote = (a: string) => `${a}'s cam locks no longer line up with this part's bores — select both and fit the joint again.`;
 
 /** The panel's heading, fields and button (spec §4). */
 export const CAM_JOINT_HEADING = 'Cam-and-bolt joint';

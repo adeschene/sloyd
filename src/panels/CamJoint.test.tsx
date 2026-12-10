@@ -6,7 +6,7 @@ import { createBoard, displayNames, worldParts } from '../document/document';
 import { camJointPlan, camJointPlanFit } from '../document/camJoint';
 import {
   camJointFaulted, CAM_JOINT_ALREADY, CAM_JOINT_COUNT, CAM_JOINT_NONE, CAM_JOINT_TWO_FITS, camJointLine, camJointLinkNote, camJointReused,
-  camJointStale, camJointStaleNote,
+  camJointStale, camJointStaleFromNote, camJointStaleNote,
 } from '../document/camJointText';
 import { boreEnds, boreRow } from '../document/legSockets';
 import { mm } from '../document/holes';
@@ -271,5 +271,32 @@ describe('Fit the joint again: A\'s readout (fit-again spec §4.2)', () => {
     act(() => { s().updateBoard(left, { position: [p[0], p[1] + 2, p[2]] }); });
     expect(s().selectedIds).toEqual([shelf]);
     expect(note()).toBeNull();
+  });
+});
+
+describe("Fit the joint again: B's readout (fu 609)", () => {
+  const note = () => screen.queryByText(camJointStaleFromNote('Shelf'));
+
+  it("with the shelf moved and the SIDE alone selected, camJointStaleFromNote(Shelf) shows, under the heading", () => {
+    const { doc, shelf, left } = joined();
+    open(movedY(doc, shelf, 2), left);
+    expect(note()).toHaveClass('field-note');
+    expect(heading()).toBeInTheDocument();
+    // A's own note is the shelf's, not the side's.
+    expect(screen.queryByText(camJointStaleNote('Left side'))).toBeNull();
+  });
+
+  it('with the joint made it does not', () => {
+    const { doc, left } = joined();
+    open(doc, left);
+    expect(note()).toBeNull();
+    expect(heading()).toBeNull();
+  });
+
+  it('for a part no cam joint targets (the other side) it does not', () => {
+    const { doc, shelf, right } = joined();
+    open(movedY(doc, shelf, 2), right);
+    expect(note()).toBeNull();
+    expect(heading()).toBeNull();
   });
 });
