@@ -9166,6 +9166,14 @@ the extension line at the outline, start it at the outline, or leave it is a dra
 part; a shelf-to-side or part-to-guide dimension keeps its world axis when either part turns (no one part owns it; Claude's call, 2026-10-31).
 Turning it with its first end's part is a rule change, cheap (one condition in `turnDimensions`) but a choice the user has not made.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10e` (the user picked it; no schema change). The entry's named remedy (turn
+with the first end's part) was MEASURED first: an X dimension of 12" from one part's corner to another's midpoint, with only the first
+part turned 90°, moved to Z and read 14-3/4" (along no axis anyone measured; kept on X it reads the real 2-3/4"). The user's ruling
+2026-12-10: turn only when BOTH ends agree. `turnDimensions` (`placedDims.ts`) now remaps a two-part dimension when both parts remap
+its axis to the same new one (an assembly turned: it read `X 0"`, now `Z 12"`); one part turned alone, or a world end, keeps the axis.
+Ruling 17 amended in the spec; inv 65's full text amended. Record-only: two parts turned one at a time in two edits never turn the
+dimension (each edit sees one part turning). Tests: `store.placedDims.test.ts` (three "fu 629"); mutated: the first end deciding,
+the old same-part rule, never turning, each goes red.
 
 ## From the AI curves round (fu 363) — 2026-10-31
 

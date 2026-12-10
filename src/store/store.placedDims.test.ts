@@ -378,6 +378,44 @@ describe('a same-part dimension turns with its part (ruling 17)', () => {
     expect(st().doc.dimensions[0]!.axis).toBe('x');
   });
 
+  /** fu 629: an X dimension from the first part's corner to the second's, the two parts then grouped (path) or not. */
+  function across(): { p0: string; p1: string; v: number } {
+    st().addBoard();
+    const [p0, p1] = parts();
+    const a = snapPointsFor(p0!)[0]!;
+    const b = snapPointsFor(p1!).find((q) => q.at[1] === a.at[1] && q.at[2] === a.at[2] && Math.abs(q.at[0] - a.at[0]) > 1)!;
+    st().addDimension(a, b, 'x');
+    return { p0: p0!.id, p1: p1!.id, v: dimensionValue(parts(), st().doc.dimensions[0]!)! };
+  }
+
+  it('fu 629: a dimension between two parts turned TOGETHER (their assembly) turns, and keeps its value', () => {
+    const { p0, p1, v } = across();
+    expect(v).toBeGreaterThan(1);
+    st().selectBoard(p0);
+    st().toggleSelected(p1);
+    st().groupSelected();
+    st().turnAssembly(st().doc.instances[0]!.id, 90);
+    const t = st().doc.dimensions[0]!;
+    expect(t.axis).toBe('z');
+    expect(dimensionValue(parts(), t)).toBeCloseTo(v, 9);   // kept on X it read 0
+  });
+
+  it('fu 629: only the SECOND end\'s part turned keeps the world axis too (the ends disagree)', () => {
+    const { p1 } = across();
+    st().updateBoard(p1, { rotation: 90 });
+    expect(st().doc.dimensions[0]!.axis).toBe('x');
+  });
+
+  it('fu 629: a dimension with a world end keeps its axis when its part turns', () => {
+    const p = parts()[0]!;
+    const a = snapPointsFor(p)[0]!;
+    const off: SnapPoint = { kind: 'offset', at: [a.at[0] + 30, a.at[1], a.at[2]] } as SnapPoint;
+    st().addDimension(a, off, 'x');
+    expect('at' in st().doc.dimensions[0]!.b).toBe(true);
+    st().updateBoard(p.id, { rotation: 90 });
+    expect(st().doc.dimensions[0]!.axis).toBe('x');
+  });
+
   it('an edit that turns nothing keeps the same dimensions array (no rewrite)', () => {
     alongLength();
     const dims = st().doc.dimensions;
