@@ -177,7 +177,7 @@ function boltLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolea
     // A touching or dipping pair (fu 599, spec §5.3): the groove's rims at the drawing's segment count, the SAME set the
     // viewport draws (`camGrooveRims`); a clear pair is as ever (drawingIdentity).
     const groove = camGroove(h, DRAWING_HOLE_SEGMENTS);
-    if (groove) for (const [p, q] of camGrooveRims(h, groove, DRAWING_HOLE_SEGMENTS)) rims.push({ A: P(p), E: P(q), row: h.row });
+    if (groove) rims.splice(0, rims.length, ...grooveRimLines(h, groove, P, toward, rims));
     else {
       const loop = camLoop(h, DRAWING_HOLE_SEGMENTS).map(P);
       for (let i = 0; i < loop.length; i += 1) rims.push({ A: loop[i]!, E: loop[(i + 1) % loop.length]!, row: h.row });
@@ -195,6 +195,88 @@ function boltLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolea
     }
   }
   return { rims, walls };
+}
+
+/**
+ * A touching or dipping BOLT's groove rims (fu 599, spec §5.3): `camGrooveRims` at the drawing's segment count, each projected
+ * line drawn ONCE (the sheet does not merge coincident segments; a hidden rim must read dashed, not near-solid). The bottom
+ * plane's run `Q₁ … Q₂` and chord `Q₁Q₂` lie in one plane square to the bolt's axis: seen edge-on (R2) they are the ONE segment
+ * spanning the run's extent across the view. A line parallel to the view is a point and is dropped (the slot lines looking
+ * down the bolt). What remains, the `mouth` rim included, and coincides EXACTLY in projection (the slot lines, and the loop's two
+ * halves, in the view along the third axis; the loop and the bottom run on the mouth's circle looking down the bolt) keeps the
+ * one nearer the viewer: whatever hides it hides the one behind it.
+ */
+function grooveRimLines(h: Hole, g: CamGroove, P: ToWorld, toward: readonly number[], mouth: readonly Line[]): Line[] {
+  const a = DIMENSION_ORDER.indexOf(h.axis);
+  const bottomA = h.centre[a]! + h.dir * h.depth;   // as ringOf writes the bottom ring's `a`, bit for bit
+  const { C, A, r, edgeOn } = frameLines(h, P, toward);
+  const segs = camGrooveRims(h, g, DRAWING_HOLE_SEGMENTS);
+  const onBottom = (p: readonly number[]) => p[a] === bottomA;
+  const out: Vec3[][] = mouth.map((l) => [l.A, l.E]);
+  const bottom = segs.filter(([p, q]) => onBottom(p) && onBottom(q));
+  for (const [p, q] of segs) if (!(onBottom(p) && onBottom(q)) || !(edgeOn && r)) out.push([P(p), P(q)]);
+  if (edgeOn && r && bottom.length > 0) {
+    const rn = Math.hypot(r[0]!, r[1]!, r[2]!);
+    const fc = [C[0] + A[0]!, C[1] + A[1]!, C[2] + A[2]!];
+    const xs = bottom.flatMap(([p, q]) => [p, q].map((v) => { const w = P(v); return ((w[0] - fc[0]!) * r[0]! + (w[1] - fc[1]!) * r[1]! + (w[2] - fc[2]!) * r[2]!) / rn; }));
+    const at = (x: number): Vec3 => [fc[0]! + (x * r[0]!) / rn, fc[1]! + (x * r[1]!) / rn, fc[2]! + (x * r[2]!) / rn];
+    out.push([at(Math.min(...xs)), at(Math.max(...xs))]);
+  }
+  // Projection basis square to the view.
+  const tn = toward.map((x) => x / Math.hypot(toward[0]!, toward[1]!, toward[2]!));
+  const pick = Math.abs(tn[0]!) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const u1 = cross(tn, pick); const un = Math.hypot(u1[0], u1[1], u1[2]);
+  const e1 = [u1[0] / un, u1[1] / un, u1[2] / un];
+  const e2 = cross(tn, e1);
+  const proj = (v: Vec3): [number, number] => [dot(v, e1), dot(v, e2)];
+  type Seg = { s: Vec3[]; p: [number, number]; q: [number, number] };
+  const mk = (s: Vec3[]): Seg => ({ s, p: proj(s[0]!), q: proj(s[1]!) });
+  const long = (g: Seg) => Math.hypot(g.p[0] - g.q[0], g.p[1] - g.q[1]) > 1e-9;
+  const lerp = (g: Seg, t: number): Vec3 => [0, 1, 2].map((i) => g.s[0]![i]! + t * (g.s[1]![i]! - g.s[0]![i]!)) as Vec3;
+  /** The parameter interval of `o` along `g`, when the two are collinear in projection and overlap by more than 1e-9; else null. */
+  const overlap = (g: Seg, o: Seg): [number, number] | null => {
+    const d = [g.q[0] - g.p[0], g.q[1] - g.p[1]];
+    const L = Math.hypot(d[0]!, d[1]!);
+    const off = (x: [number, number]) => Math.abs((x[0] - g.p[0]) * d[1]! - (x[1] - g.p[1]) * d[0]!) / L;
+    if (off(o.p) > 1e-9 || off(o.q) > 1e-9) return null;
+    const par = (x: [number, number]) => ((x[0] - g.p[0]) * d[0]! + (x[1] - g.p[1]) * d[1]!) / (L * L);
+    const lo = Math.max(0, Math.min(par(o.p), par(o.q)));
+    const hi = Math.min(1, Math.max(par(o.p), par(o.q)));
+    return (hi - lo) * L > 1e-9 ? [lo, hi] : null;
+  };
+  /** `g` without [t0, t1]: up to two pieces. */
+  const without = (g: Seg, t0: number, t1: number): Seg[] => {
+    const L = Math.hypot(g.q[0] - g.p[0], g.q[1] - g.p[1]);
+    const pieces: Seg[] = [];
+    if (t0 * L > 1e-9) pieces.push(mk([g.s[0]!, lerp(g, t0)]));
+    if ((1 - t1) * L > 1e-9) pieces.push(mk([lerp(g, t1), g.s[1]!]));
+    return pieces;
+  };
+  const kept: Seg[] = [];
+  const queue: Seg[] = out.map(mk).filter(long);
+  for (let g = queue.shift(); g !== undefined; g = queue.shift()) {
+    let dropped = false;
+    for (let i = 0; i < kept.length && !dropped; i += 1) {
+      const f = kept[i]!;
+      const t = overlap(g, f);
+      if (!t) continue;
+      // Which lies nearer the viewer over the shared stretch (the middle of it, on each)?
+      const mid = lerp(g, (t[0] + t[1]) / 2);
+      const L = Math.hypot(f.q[0] - f.p[0], f.q[1] - f.p[1]);
+      const tf = ((((proj(mid)[0] - f.p[0]) * (f.q[0] - f.p[0]) + (proj(mid)[1] - f.p[1]) * (f.q[1] - f.p[1])) / (L * L)));
+      if (dot(mid, tn) > dot(lerp(f, tf), tn)) {   // g is nearer: f gives up the stretch
+        const tf0 = overlap(f, g)!;
+        kept.splice(i, 1);
+        kept.push(...without(f, tf0[0], tf0[1]));
+        i = -1;
+      } else {   // f is nearer (or level): g gives it up
+        queue.push(...without(g, t[0], t[1]));
+        dropped = true;
+      }
+    }
+    if (!dropped) kept.push(g);
+  }
+  return kept.map((k) => ({ A: k.s[0]!, E: k.s[1]!, row: h.row }));
 }
 
 /** A cam pair's CAM (spec §6.1): `squareLines`' rims, its two walls but each generator on the bolt's side that runs across the

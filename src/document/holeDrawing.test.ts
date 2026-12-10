@@ -366,18 +366,18 @@ describe('a dipping cam pair in drawings (fu 599)', () => {
       expect(Math.abs(Math.hypot(q[0]! - f.centre[0], q[1]! - f.centre[1]) - f.radius)).toBeLessThan(1e-9);
     }
   });
-  it("the loop rim is camGroove's OPEN polyline, with the slot lines, the bottom run and the chord (view down the cam)", () => {
+  it("the loop rim is camGroove's OPEN polyline, with the slot lines, the bottom run and the chord (oblique view: nothing folds)", () => {
     for (const e of bolts) {
       const g = grooveOf(e);
-      const mine = rowSegs('bolt', CAM_VIEW).filter((s) => [s.A, s.E].every((p) => Math.abs(p[2] - e.centre[1]) < 0.25));
+      const mine = rowSegs('bolt', ISO.toward).filter((s) => [s.A, s.E].every((p) => Math.abs(p[2] - e.centre[1]) < 0.25));
       const have = keys(mine);
       for (const k of boltRimKeys(e)) expect(have.has(k), k).toBe(true);
       // not closed: nothing joins the loop's two ends directly
       expect(have.has(segKey(W(g.loop[0]!), W(g.loop[g.loop.length - 1]!)))).toBe(false);
     }
-    // exact count per bolt: the mouth (edge-on: one segment) + rim lines + two walls
-    const total = rowSegs('bolt', CAM_VIEW).length;
-    expect(total).toBe(bolts.reduce((n, e) => n + 1 + boltRimKeys(e).length + 2, 0));   // the mouth is edge-on here: ONE segment
+    // exact count per bolt: the mouth ring + rim lines + two walls
+    const total = rowSegs('bolt', ISO.toward).length;
+    expect(total).toBe(bolts.reduce((n, e) => n + DRAWING_HOLE_SEGMENTS + boltRimKeys(e).length + 2, 0));
   });
   it('a dipping loop is drawn with segments = loop.length - 1, not a closed ring', () => {
     for (const e of bolts) expect(grooveOf(e).loop.length - 1).toBeLessThan(DRAWING_HOLE_SEGMENTS);
@@ -437,8 +437,70 @@ describe('a dipping cam pair in drawings (fu 599)', () => {
     const g = camGroove(e, DRAWING_HOLE_SEGMENTS)!;
     expect(g.case).toBe('touching');
     const Wt = (p: readonly number[]) => toWorld(t, { length: p[0]!, width: p[1]!, thickness: p[2]! });
-    const have = keys(holeDrawingTagged(t, CAM_VIEW).filter((s) => s.row === 'bolt'));
+    const have = keys(holeDrawingTagged(t, ISO.toward).filter((s) => s.row === 'bolt'));
     for (let i = 0; i < g.loop.length; i += 1) expect(have.has(segKey(Wt(g.loop[i]!), Wt(g.loop[(i + 1) % g.loop.length]!)))).toBe(true);
+  });
+  // Principal views, 2D projection: x = world x, y = world y, z = world z dropped by the view's axis.
+  const proj = (v: number[], p: readonly number[]): [number, number] => {
+    const keep = [0, 1, 2].filter((i) => v[i] === 0);
+    return [p[keep[0]!]!, p[keep[1]!]!];
+  };
+  const mineOf = (e: (typeof bolts)[number], view: number[]) =>
+    rowSegs('bolt', view).filter((s) => [s.A, s.E].every((p) => Math.abs(p[2] - e.centre[1]) <= e.radius + 1e-9));
+  const overlaps = (view: number[], a: { A: readonly number[]; E: readonly number[] }, b: { A: readonly number[]; E: readonly number[] }): boolean => {
+    const [a0, a1, b0, b1] = [proj(view, a.A), proj(view, a.E), proj(view, b.A), proj(view, b.E)];
+    const d = [a1[0] - a0[0], a1[1] - a0[1]];
+    const L = Math.hypot(d[0]!, d[1]!);
+    if (L < 1e-9) return false;
+    const u = [d[0]! / L, d[1]! / L];
+    const off = (q: number[]) => Math.abs((q[0]! - a0[0]) * u[1]! - (q[1]! - a0[1]) * u[0]!);
+    if (off(b0) > 1e-9 || off(b1) > 1e-9) return false;
+    const t = (q: number[]) => (q[0]! - a0[0]) * u[0]! + (q[1]! - a0[1]) * u[1]!;
+    const lo = Math.max(0, Math.min(t(b0), t(b1))); const hi = Math.min(L, Math.max(t(b0), t(b1)));
+    return hi - lo > 1e-9;
+  };
+  it('in every principal view no two of a bolt\'s drawn segments overlap collinearly, and none is a point', () => {
+    for (const view of [CAM_VIEW, WIDTH_VIEW, [1, 0, 0]]) {
+      for (const e of bolts) {
+        const segs = mineOf(e, view);
+        for (const s of segs) {
+          const [p, q] = [proj(view, s.A), proj(view, s.E)];
+          expect(Math.hypot(p[0] - q[0], p[1] - q[1]), `${view} zero-length`).toBeGreaterThan(1e-9);
+        }
+        for (let i = 0; i < segs.length; i += 1) for (let j = i + 1; j < segs.length; j += 1) expect(overlaps(view, segs[i]!, segs[j]!), `${view} ${i}/${j}`).toBe(false);
+      }
+    }
+  });
+  it("seen edge-on, the bolt's bottom run and chord are ONE segment spanning Q1..Q2's extent, and the two slot lines one line", () => {
+    for (const view of [CAM_VIEW, WIDTH_VIEW]) {
+      for (const e of bolts) {
+        const g = grooveOf(e);
+        const bottomX = e.centre[0] + e.dir * e.depth;
+        const onBottom = mineOf(e, view).filter((s) => [s.A, s.E].every((p) => Math.abs(p[0] - bottomX) < 1e-9));
+        expect(onBottom, `${view}`).toHaveLength(1);
+        const bottom = holeRing(e, e.depth, DRAWING_HOLE_SEGMENTS);
+        const pts = [g.Q![0], ...g.below.map((k) => bottom[k]!), g.Q![1]].map(W);
+        const along = view === CAM_VIEW ? 2 : 1;   // the in-plane axis seen: world z (width) or world y (thickness)
+        const ext = [Math.min(...pts.map((p) => p[along]!)), Math.max(...pts.map((p) => p[along]!))];
+        const got = [onBottom[0]!.A[along]!, onBottom[0]!.E[along]!].sort((p, q) => p - q);
+        expect(got[0]).toBeCloseTo(ext[0]!, 9);
+        expect(got[1]).toBeCloseTo(ext[1]!, 9);
+      }
+    }
+    // The slot lines P1Q1 and P2Q2 run on one projected line in the view along c.
+    for (const e of bolts) {
+      const slots = mineOf(e, WIDTH_VIEW).filter((s) => Math.abs(s.A[1] - s.E[1]) < 1e-9 && Math.abs(s.A[0] - s.E[0]) > 1e-3 && Math.abs(s.A[1] - W(grooveOf(e).P[0])[1]) < 1e-9);
+      expect(slots).toHaveLength(1);
+    }
+  });
+  it('looking down the bolt, no slot line is drawn (each is a point) and the run and chord are both drawn', () => {
+    for (const e of bolts) {
+      const g = grooveOf(e);
+      const have = keys(mineOf(e, [1, 0, 0]));
+      expect(have.has(segKey(W(g.Q![0]), W(g.Q![1])))).toBe(true);
+      expect(have.has(segKey(W(g.P[0]), W(g.Q![0])))).toBe(false);
+      expect(have.has(segKey(W(g.P[1]), W(g.Q![1])))).toBe(false);
+    }
   });
   it("visibleOnly draws none of the clean pair's groove lines", () => {
     expect(rowSegs('bolt', ISO.toward, true)).toHaveLength(2 * DRAWING_HOLE_SEGMENTS);
