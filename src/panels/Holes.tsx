@@ -232,7 +232,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
             onChange={(e) => set({ depth: e.target.checked ? 'through' : throughSeed(board[row.face]) })} />
         </div>
         {row.depth !== 'through' && (
-          <DimensionField label="Depth" value={row.depth} units={units} onCommit={(depth) => field({ depth })} />
+          <DimensionField label="Depth" value={row.depth} units={units} format={diameterText} onCommit={(depth) => field({ depth })} />
         )}
         <div className="field">
           <label htmlFor={`hole-along-${row.id}`}>Along</label>
@@ -272,7 +272,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
           <DimensionField label="Head dia" value={row.headDiameter ?? null} units={units} format={diameterText} onCommit={(headDiameter) => field({ headDiameter })} />
         )}
         {row.head === 'counterbore' && (
-          <DimensionField label="Head depth" value={row.headDepth ?? null} units={units} onCommit={(headDepth) => field({ headDepth })} />
+          <DimensionField label="Head depth" value={row.headDepth ?? null} units={units} format={diameterText} onCommit={(headDepth) => field({ headDepth })} />
         )}
         {row.head === 'countersink' && (
           <div className="field">
