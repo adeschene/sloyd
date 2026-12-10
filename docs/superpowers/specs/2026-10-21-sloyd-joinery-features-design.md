@@ -533,7 +533,8 @@ with its cost. Q4 and Q5 (§8) are the user's.
   trials judge the size that reaches furthest, and a kept joint has one size, so when the narrowing took a kept
   `mortise-tenon`'s, `dado`'s or `stopped-dado`'s kind, or its stop end, off a site the un-narrowed site offered, run's
   `fixed` check re-admits them (`keptFeatureSite`) and keeps the choice only when it clears every feature at its own size
-  and is not skipped (`keptClear`); never at a site joined already (loose or face-biscuited). Rabbet and half-lap are judged
+  and is not skipped (`keptClear`); never at a site joined already (loose or face-biscuited). A re-admitted site gets no
+  ruled-out summary line (the summary is built after the loop). Rabbet and half-lap are judged
   as units and are not re-admitted. What the model is offered is unchanged.)*
 - **No summary line for a narrowed stop end** (the coordinator's call). With some end clear the kind is still offered, so
   nothing is written to `ruledOut`. Cost: the person is not told why only one stop end was offered (fu 420, record-only).

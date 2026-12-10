@@ -9080,4 +9080,8 @@ dado, a shallower dado or a shorter tenon was re-chosen when the model drilled a
 is now judged at its own size (`keptClear`), which reverses the joinery-features spec's "a dropped end is never kept" for kept
 joints. fu 705: a dowelled apron cut off its frame (a linked back apron with the front's end cuts) reads stale, and Fit names the
 unlink. fu 1003 (a): a probe of `leanMap` showed a square-set cut fixes its old lean and a turned one does not; the user chose
-square-set only, and the button now keeps the joint where it was, as the follow does. Residue: fu 1004.
+square-set only, and the button now keeps the joint where it was, as the follow does. The final review then caught three
+gaps the round's own tests passed over: fu 705 compared the cuts' stored flags, so a Shape user mirrored back onto its own
+wood (and a mirrored definition copy) read stale (now judged on world wood); fu 421 still printed "left as a butt" for the
+kept dado (the summary now built after the loop); fu 704 was unpinned inside a definition placed twice. Each was fixed and
+mutation-tested before merge. Browser check 4/4; MERGED `5424a64e`, DEPLOYED 2026-12-10. Residue: fu 1004; copy review fu 1005.

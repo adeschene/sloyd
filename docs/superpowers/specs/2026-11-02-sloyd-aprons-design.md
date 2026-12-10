@@ -204,9 +204,10 @@ The apron's own panel (one part selected) shows an **Apron** readout when §6.2 
 `units/length.ts`, inv 52; the legs named min-end first, ruling T5b's rule). When either end's joint is no longer recognised but
 the apron still finds its leg (§6.2): `No longer fits <A> and <B> — Fit the apron again.` and a **Fit the apron again** button.
 *(Amended, fu 704 and 705, 2026-12-09, the user's rulings. 705: a dowelled apron is also no longer seated when its length or
-end cuts are not its frame's (`cutAsFramed`, to 1e-9), so a linked apron that took its mate's end cuts shows the note and the
+end cuts are not its frame's (`cutAsFramed`: its world wood with only its end cuts against the frame's, every body corner
+to 1e-9; in the world, never on the cuts' flags, so a mirrored Shape user is judged by its wood — the final review's catch), so a linked apron that took its mate's end cuts shows the note and the
 button, and Fit names the unlink (`apronLinkedDisagree`). Tenoned and loose aprons are unchanged. 704: after Add apron, each
-part the new apron overlaps, as the design check decides, is noted (`apronOverlapNote`); the add is never refused for it.)*
+part the new apron overlaps, as the design check decides, is noted (`apronOverlapNote`, both parts by their paths, as Checks names them); the add is never refused for it.)*
 Every new string lives in one text module (an `apronText.ts`, as `stretcherText.ts`) and goes to a copy review follow-up.
 
 ## 5. What the checks and readers see
