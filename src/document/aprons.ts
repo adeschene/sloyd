@@ -395,7 +395,9 @@ function shifts(o: ApronOptions, units: Units, keep?: number): number[] {
  *    leg row on the dowel's line the planned leg bore would enter without pairing refuses `apronDifferentHoles`;
  * 7. `holeFaults` (THE decider, inv 50, `{ camPairs: false }`) on each NEW leg row on the legs' final rows, written on a
  *    trial document through `mapWorld` (so a linked leg's Shape carries both legs' rows): a fault refuses
- *    `apronLegBoreFaulted`, except that a `meets-hole` tries the next shift; when no shift clears, shift 0's sentence.
+ *    `apronLegBoreFaulted`, except that a `meets-hole` tries the next shift; when no shift clears, the FIRST try's sentence
+ *    (shift 0 on Add, the kept stagger on Fit). Only the first try's other refusal (steps 5–7, or the apron's own rows) stops
+ *    at once; a LATER shift's refusal of any kind tries the next shift (fu 696, the user's ruling).
  * `except` (Fit again only, ruling C5): world ids never counted as the "other part" of step 6's taken check — the closure's
  * members, whose own rows the re-fit re-plans (without it a fitted member would refuse `apronTaken` naming itself).
  * The apron is `on-edge`, unleaned, its frame's end cuts and one single-hole row per dowel per end (`from` that end); its
@@ -433,6 +435,8 @@ export function apronPlan(doc: SloydDocument, legIds: [string, string], o: Apron
     angleCuts: f.angleCuts,
   });
 
+  // fu 696 (the user's ruling, 2026-12-10: keep searching): only the FIRST try's non-`meets-hole` refusal stops at once; a LATER
+  // shift's refusal of any kind means that shift does not clear, so the next is tried. None clears: the first try's sentence.
   let first: string | null = null;
   for (const s of tries) {
     const r = planAt(doc, world, legs, f, base, o, s, nameOf, except);
@@ -442,8 +446,10 @@ export function apronPlan(doc: SloydDocument, legIds: [string, string], o: Apron
         .map((b) => apronLinkNote(nameOf(b)));
       return { apron: r.apron, container, legs: r.legs, notes, stagger: s };
     }
-    first ??= r.sentence;
-    if (!r.meets) return r.sentence;
+    if (first === null) {
+      first = r.sentence;
+      if (!r.meets) return r.sentence;
+    }
   }
   return first!;
 }
