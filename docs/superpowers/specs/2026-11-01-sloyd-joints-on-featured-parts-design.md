@@ -375,6 +375,10 @@ was built and what it costs if the call is wrong.
   again on a part with a kept overlap goes through the planner, the one decider, and refuses with the feature-in-the-way sentence; a
   re-plan is a deliberate joint action, unlike a resize or a stretch (Task 6 ruling; fu 660). *Cost if wrong:* a user with a kept
   overlap must move the feature before re-planning.
+  **REVERSED 2026-12-10 (fu 660, the user's ruling "re-plan keeps it"):** a re-plan exempts a feature already in the part's STORED
+  zone at the same end (`cornerPlan.ts` `keptAt` over the kind's `storedZones`), the "only ADDED" rule every other edit follows
+  (JF-SD4's kind + id + zone); a first plan, a feature only the re-planned zone reaches and a kept one reaching another end refuse
+  as before.
 - **JF-SD4 — "only ADDED" is keyed on kind + id + ZONE (§4.2 said kind + id).** An edit refuses when the after-state has a feature not
   clear of a zone it was clear of before, judged zone by zone (`jointClearRefusal`); deeper into the SAME zone stays allowed (the
   kept-overlap rule). Keyed by kind + id alone, a kept overlap at one end could be edited to reach the other end's joint unrefused

@@ -17,6 +17,7 @@ import { featuredCases } from '../document/featuredJointFixtures';
 import { builtSwept } from '../document/sweep';
 import { notClear } from '../document/jointClear';
 import { dovetailJointZones } from '../document/dovetails';
+import { boxOverlapNotes, dovetailOverlapNotes } from '../document/jointOverlap';
 
 /**
  * Joints on featured parts, Task 4 (spec §4.2): the store lets a DOVETAILED part take angle cuts, curves, edge profiles and
@@ -577,3 +578,83 @@ describe('a front in a MIRRORED INSTANCE: the mirror runs across its thickness (
   });
 });
 const nameOf = (id: string) => { const b = worldParts(s().doc).find((x) => x.id === id)!; return displayNames(s().doc).get(id) ?? b.name; };
+
+// ---- fu 660 (the user's ruling 2026-12-10, reversing JF-SD3): a RE-PLAN keeps an overlap that was already there --------------
+
+describe('fu 660: Dovetail the corners again over a KEPT overlap plans; only a feature the re-plan NEWLY reaches refuses', () => {
+  /** The corner dovetailed through, then an arch put into the Front's joint zone as a later resize would leave it (KEPT, noted). */
+  const kept = (start: number) => {
+    setup(corner(0.5, FRONT_L));
+    expect(through()).toBeNull();
+    const d = s().doc;
+    setup({ ...d, boards: (d.boards as Board[]).map((b) => (b.id === 'f' ? { ...b, curves: [archAt(start)] } : b)) });
+  };
+
+  it('premise: the arch overlaps the stored joint and is noted; a first plan over it refuses as before', () => {
+    kept(0.1);
+    expect(dovetailOverlapNotes(part('f'), s().doc.bandTypes)).toHaveLength(1);
+    // The same arch where the joint WILL be, on the unjointed corner (the Front already reaching across the Side): refused.
+    setup(corner(0, FRONT_L, { curves: [archAt(0.1)] }));
+    expect(through()).toBe(dovetailFeatureInTheWay('Front', 'curve'));
+  });
+
+  it('the re-plan is taken (one undo entry), and the overlap is still kept and noted', () => {
+    kept(0.1);
+    const n = s().past.length;
+    expect(through()).toBeNull();
+    expect(s().past.length).toBe(n + 1);
+    expect(part('f').curves).toHaveLength(1);
+    expect(dovetailOverlapNotes(part('f'), s().doc.bandTypes)).toHaveLength(1);
+  });
+
+  it('a feature clear of the old zone that the DEEPER re-planned zone reaches still refuses', () => {
+    setup(corner(0.5, FRONT_L));
+    expect(through()).toBeNull();
+    const d = s().doc;
+    const depth = dovetailsOf(part('f'))[0]!.depth;
+    // The Side thickened by 1/4": the re-plan's zone runs 1/4" deeper into the Front. An arch starting between the two depths.
+    setup({ ...d, boards: (d.boards as Board[]).map((b) => (b.id === 'l' ? { ...b, thickness: b.thickness + 0.25 }
+      : b.id === 'f' ? { ...b, curves: [archAt(depth + 0.1)] } : b)) });
+    expect(dovetailOverlapNotes(part('f'), s().doc.bandTypes)).toEqual([]);
+    expectRefused(through, dovetailFeatureInTheWay('Front', 'curve'));
+  });
+});
+
+describe('fu 660: the same for BOX JOINTS, and a kept overlap is exempt only at ITS end', () => {
+  const box: Joint = () => s().boxJointCorners(['f', 'l'], 0.75, false);
+  const withArch = (start: number) => {
+    const d = s().doc;
+    setup({ ...d, boards: (d.boards as Board[]).map((b) => (b.id === 'f' ? { ...b, curves: [archAt(start)] } : b)) });
+  };
+
+  it('Box joint the corners again over an arch kept in the finger zone plans; the overlap is still noted', () => {
+    setup(corner(0.5, FRONT_L));
+    expect(box()).toBeNull();
+    withArch(0.1);
+    expect(boxOverlapNotes(part('f'), s().doc.bandTypes)).toHaveLength(1);
+    const n = s().past.length;
+    expect(box()).toBeNull();
+    expect(s().past.length).toBe(n + 1);
+    expect(boxOverlapNotes(part('f'), s().doc.bandTypes)).toHaveLength(1);
+  });
+
+  it('an arch kept at the jointed min end does not excuse the FREE max end being jointed over another feature', () => {
+    // The Front jointed at its min end; an arch kept there, and a second (clear today) at the far end. A Side at the far end
+    // makes the re-plan joint BOTH ends: the far arch was in no stored zone, so it refuses as on a first plan.
+    setup(corner(0.5, FRONT_L));
+    expect(through()).toBeNull();
+    const d = s().doc;
+    const L = part('f').length;
+    const far: CurveCut = { id: 'y', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'max', start: 0.1, span: 4, rise: 1 }) } as CurveCut;
+    const right = createBoard({ id: 'r', name: 'Side right', posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [L - 0.5, 0, 0] });   // the Front already reaching across it: no growth, its zone at the old end
+    setup({ ...d, boards: [...(d.boards as Board[]).map((b) => (b.id === 'f' ? { ...b, curves: [archAt(0.1), far] } : b)), right] });
+    expectRefused(() => s().dovetailCorners(['f', 'l', 'r'], 8, null, false, 'through'), dovetailFeatureInTheWay('Front', 'curve'));
+    // The SAME arch, kept at the min end, run on into the far end's zone: kept at the min end only, so the far end refuses.
+    const long: CurveCut = { id: 'x', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 0.1, span: L - 0.2, rise: 1 }) } as CurveCut;
+    setup({ ...d, boards: [...(d.boards as Board[]).map((b) => (b.id === 'f' ? { ...b, curves: [long] } : b)), right] });
+    expectRefused(() => s().dovetailCorners(['f', 'l', 'r'], 8, null, false, 'through'), dovetailFeatureInTheWay('Front', 'curve'));
+    // The control: without the far arch, both ends plan (the kept one exempt at the min end).
+    setup({ ...d, boards: [...(d.boards as Board[]).map((b) => (b.id === 'f' ? { ...b, curves: [archAt(0.1)] } : b)), right] });
+    expect(s().dovetailCorners(['f', 'l', 'r'], 8, null, false, 'through')).toBeNull();
+  });
+});

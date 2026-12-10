@@ -275,6 +275,8 @@ src/
 │   │                     note boxJointMisfitNote (names its partner and the finger width to type, fu 987) and the cut-list warning boxJointMisfitWarning (joinNames from cornerText.ts); fu 979: boxJointOrphanNote, boxJointOrphanWarning
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
 │   │                     (touchingNeighbours exported since fu 514: dovetailMisfits drops flush-neighbour candidates through it)
+│   │                     (fu 660: `NotedZone`, `zoneHits` (THE zone reading: notClear's four kinds, hole rows, cuts) and `keptAt`; a kind's optional
+│   │                     `storedZones` (dovetailNotedZones, fingerNotedZones) makes step 4 / 4b exempt a feature already in the STORED zone at that end)
 │   │                     (fu 983: `engages`/`engagedCorner`, the misfit deciders' engagement filter; fu 979: `meetsEnd`, THE orphan meeting test)
 │   │                     (fu 982: `restoredToward`, the misfit retries' twin, keeping its face toward the other part (fu 979 review); step 3b `moveOutPlan`:
 │   │                     the optional `JointKind.restored` hook — both kinds implement it, their misfit retry — recognises a corner past a
@@ -1034,7 +1036,8 @@ src/
 │   │                     from cornerText.ts). Imports neither dovetails.ts nor boxJoints.ts nor cornerPlan.ts (cornerPlan.ts and dovetails.ts
 │   │                     import its values, call-time only); no → units edge (no length text); jointClear.test.ts, jointClear.throws.test.ts
 │   │                     (the two judges mocked to throw: its own file)
-│   ├── jointOverlap.ts   the KEPT-overlap notes (joints on featured parts spec §4.2, Task 6): dovetailOverlapNotes / boxOverlapNotes (each
+│   ├── jointOverlap.ts   the KEPT-overlap notes (joints on featured parts spec §4.2, Task 6; since fu 660 read through cornerPlan.ts' `zoneHits`
+│   │                     over dovetailNotedZones / fingerNotedZones, plus mortises): dovetailOverlapNotes / boxOverlapNotes (each
 │   │                     panel computes only its own half; jointOverlapNotes, both at once, has no production caller) — one line per feature per
 │   │                     jointed end a later edit (a resize, a stretch) brought it into (since fu 506 also a hole row and a stock-removing cut,
 │   │                     `OverlapKind` in cornerText.ts, judged per zone by the store's add-time tests: holeTouchesBox; meetsRegion over

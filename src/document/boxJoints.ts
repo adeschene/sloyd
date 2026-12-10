@@ -17,7 +17,7 @@ import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
   RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, flushWithFar, meetsEnd, meetsRegion, planCorners, restoredToward, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
-  type JointKind,
+  type JointKind, type NotedZone,
 } from './cornerPlan';
 import {
   BOX_NO_CORNER, BOX_WIDTH_POSITIVE, boxContainers, boxCutInTheWay, boxFeatureInTheWay, boxHeights, boxHoleInTheWay, boxIgnored, boxJointedLines,
@@ -123,6 +123,13 @@ export function fingerSetZone(b: Pick<Board, Dimension>, set: Pick<FingerSet, 'd
 
 /** The finger joint zones `jointClear`'s predicate judges (joints on featured parts spec §3.1): one per `fingerSets` set, its
  *  zone over the WHOLE J (`span` dropped: the refusal zone, as inv 62's, never the narrowed tag zone), no slab. */
+/** `b`'s finger zones with their exemptions (fu 660): a set's own notches are never judged, and a cut running through the end by
+ *  the set's depth is exempt (as `fingerCutInZone`). The kept-overlap notes and the planner's re-plan exemption both read it. */
+export function fingerNotedZones(b: Board): NotedZone[] {
+  const sets = fingerSets(b);
+  return fingerJointZones(b).map((z, i) => ({ z, through: sets[i]!.depth, own: sets[i]!.cutIds }));
+}
+
 export function fingerJointZones(b: Board): JointZone[] {
   return fingerSets(b).map((set) => ({ region: fingerSetZone(b, { ...set, span: undefined }), slab: null, dim: set.dim, end: set.end }));
 }
@@ -625,6 +632,7 @@ function boxKind(opts: BoxJointOptions): JointKind<FingerCornerPlan, BoxFeature>
   return {
     copy: BOX_COPY,
     featureOf,
+    storedZones: fingerNotedZones,
     // Butt biscuits spec §12 C10, narrowed by fu 857: a face slot refuses here only at the end it lies ON. One set out from either
     // end keeps its world place through the end move (`resizeEnd` rebases it), and one the joint would cut is refused on the trial
     // parts (`faceSlotJointRefusal`), so a carcase side biscuited on its broad face can be jointed at either end.

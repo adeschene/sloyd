@@ -2632,7 +2632,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         in Properties' Cuts section (`BoxJointOverlapNotes`, `boxOverlapNotes`: `<Feature> reaches the box joints at the <dim> <end>
         end.`; since fu 506, 2026-11-02, a hole row and a stock-removing cut too, `A hole` / `A cut`, judged by the store's own add-time
         tests per zone — `holeTouchesBox`, `meetsRegion` over `clippedRegion` with the set's OWN cuts and `cutRunsThrough` by the set's
-        depth exempt); a re-plan over it refuses (JF-SD3). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
+        depth exempt); a re-plan KEEPS it (fu 660, the user's ruling 2026-12-10, reversing JF-SD3: the planner exempts a feature already in the STORED zone at the same end, `keptAt` over `storedZones`, and judges anything else as a first plan does). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
         a box-jointed part stays allowed (fu 662). Fit the stretcher again refuses a socket it MOVES into a finger zone (fu 664), as Add
         stretcher does; a row it leaves where it was is not judged again. **Three-way, stored (fu 509, the user's ruling 2026-11-02):** step
         3 of `planCorners` also refuses (`copy.threeWay`) a part whose STORED joints of the kind (`JointKind.jointedDims`: finger sets'
@@ -3171,8 +3171,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         curve 1e-6 either side of a moved end's zone), for a LIPPED front (the show-face thumbnail, its inside-face control, a top-edge arch
         the J move rebases, a top-edge cove 1e-6 either side of the J strip's slab) and for box joints (JF-SD13, fu 663, closed). The planner
         judges `notClear` on a FRESH object after each move (`{ ...clone }`): the clone is moved in place and the views `notClear` reads are
-        memoised per part object, so judging the clone itself read the part as before the move (found by those tests). A RE-PLAN over a
-        feature in its zone refuses (JF-SD3). The Add presets on a corner-jointed part (Angles, Curves, Profiles) take the default
+        memoised per part object, so judging the clone itself read the part as before the move (found by those tests). A RE-PLAN keeps an
+        overlap already in its STORED zone at the same end (fu 660, the user's ruling 2026-12-10, reversing JF-SD3): `planCorners` exempts
+        exactly the features `keptAt` reads off the stored part through the kind's `storedZones` (`dovetailNotedZones`,
+        `fingerNotedZones`, the zones the kept-overlap notes read, keyed `kind|id|dim|end`), at that end only; a feature in no stored
+        zone, one only a deeper re-plan reaches, or a kept one reaching ANOTHER end's zone refuses as on a first plan, which is unchanged.
+        `zoneHits` (`cornerPlan.ts`) is the ONE zone reading the notes and the exemption share. The Add presets on a corner-jointed part (Angles, Curves, Profiles) take the default
         placement, else its mirror along a jointed dim (the free end), whichever the store would take first (`jointOverlap.ts`
         `clearPlacement` over the store's own decider `addedJointHit`; JF-SD14); none clear, the default, refused as before.
       - **The store:** `addAngleCuts`, `addCurves`, `addProfiles`, `setBands`, and `updateAngleCut`, `updateCurve`, `updateProfile` (these
