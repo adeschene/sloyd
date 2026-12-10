@@ -9517,6 +9517,7 @@ overlap is KEPT; the build refuses it through the planner (the one decider) with
 overlap must move the feature before Dovetail (or Box joint) the corners again. Keeping it would need the planner to tell a feature it
 brought in from one already there (judge only ADDED, as the store does).
 **Status:** open (ask first; the user may rule the build's behaviour right and close it).
+**Status:** RULED 2026-12-10 by the user ("re-plan keeps it"), reversing JF-SD3: Dovetail (or Box joint) the corners again refuses only for a feature it NEWLY brings into a zone (`addedJointHit`, JF-SD4's kind + id + zone), so an overlap already kept stays kept and noted; a first plan refuses exactly as before. Building on branch `followups-2026-12-10c`.
 
 **661. A stray cut or hole from before this round in a finger zone cannot be tweaked (Task 5).** Cuts and holes on a box-jointed part
 are judged on the AFTER-state (the dovetail precedent), not only-ADDED as the four kinds are: a cut or hole already in a finger zone (a
@@ -9650,14 +9651,17 @@ raked or leaning legs. Residue: fu 930–932.
 **676. A typed apron offset (spec §2, §11).** Add centres the apron on the legs; a set-back reveal today is a move followed by Fit the apron
 again (which keeps the offset, §6.4). A typed Offset field in the Apron section.
 **Status:** open (small feature; ask first).
+**Status:** RULED 2026-12-10 by the user ("set back inward"): a typed set-back, the apron's distance inward from centred on the legs toward the middle of the piece (0 = centred, as today); Fit keeps it. Building on branch `followups-2026-12-10c`.
 
 **677. Dowels as hardware from a dowel joint (spec §2, §11; with fu 665, 666).** The apron's readout names the dowels, but the Hardware
 list and Buying do not count them. A dowel through two parts wants fu 666's fraction (or a link on one side only).
 **Status:** open (feature; ask first).
+**Status:** RULED 2026-12-10 by the user ("mark by diameter"): a hardware type may be marked as a dowel of one diameter, and gets a derived `Dowel joints` line, one dowel per recognised dowel pair of that diameter, never stored (the biscuit and Domino pattern). Building on branch `followups-2026-12-10c`.
 
 **678. A Plans callout for a dowel joint (spec §2, §11; fu 457's kind).** The Plans sheet keys each dowel hole row as a hole (`… deep from
 the end cut` on the apron); a joint callout naming the dowel joint, as round tenons, dovetails and box joints have, is not built.
 **Status:** open (feature; ask first).
+**Status:** taken 2026-12-10 at the user's pick (with fu 677). Building on branch `followups-2026-12-10c`.
 
 **679. Aprons on diagonal pairs and three-legged pieces (spec §2, §11; after fu 475, 481).** Add apron runs along a world axis only, as
 Add stretcher does; a diagonal apron (and so a three-legged stool's) refuses with the not-square sentence.
@@ -9776,6 +9780,7 @@ review)" block, the extreme vertex along the run at each end ON that end's leg's
 returns at once on a non-meets refusal at any shift, so the sentence shown can be a later shift's; no fixture pins which sentence wins
 (C3 asked for one where shifts give different sentences; none was cheap).
 **Status:** open (ask first: which sentence should win).
+**Status:** RULED 2026-12-10 by the user ("keep searching"): a LATER shift's refusal of any kind just means try the next shift; only the FIRST try's non-`meets-hole` refusal still stops at once; when no shift clears, the first try's sentence. Building on branch `followups-2026-12-10c`.
 
 **697. `defaultLegDepth` tries both cross faces, the outer face included (Task 5 review).** Conservative (it can only lower the default);
 which face governs on the stool is untested.
@@ -9865,6 +9870,7 @@ plane on the tenon (a stored tip angle).
 **708. Typed top and bottom shoulders in the Apron section (spec §4.1, §11).** The shoulders are constants (`APRON_TOP_SHOULDER` 1/2"
 (12 mm), `APRON_BOTTOM_SHOULDER` 1/4" (6 mm)); a field for each.
 **Status:** open (small feature; ask first).
+**Status:** taken 2026-12-10 at the user's pick (the round's "apron inputs"). Building on branch `followups-2026-12-10c`.
 
 **709. Haunched tenons (spec §2, §11).** A short stub of tenon filling the groove or the top shoulder, so the leg's top above the mortise
 is not weakened. A second, shorter section on the tenon and a stepped mortise.
