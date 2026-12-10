@@ -2517,7 +2517,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Joinery leaves the size and place of any box-jointed part alone** (`recipes.ts`): a site that would resize, trim, move or
       carry (a rabbet rider) a part with ANY recognised finger set, on whatever axis, is skipped, or its unit refused, with
       `<part> has box joints, so joinery leaves its size and place alone`, decided before any mutation (inv 41); a pocket INTO such
-      a part stays allowed. A skipped site is never a loss of the fingers.
+      a part stays allowed unless it reaches a finger set's zone (fu 662, as a dovetailed part's, inv 62: `intoCornerJoints`, a PROBE
+      pocket judged by the store's own `fingerCutInZone`, so a set's own cuts and a groove running through the end by the set's depth
+      join), skipped or its unit refused with the same sentence; a half-lap notch likewise. A skipped site is never a loss of the fingers.
     - **Refine keeps box-jointed parts and box-jointed ASSEMBLIES whole** (`keepsExactly`, `keptParts`; inv 56): the part (root) or
       the whole assembly, its definition (every part, jointed or not) and every placement, comes back exactly as stored,
       FIRST, before the load gate (so the first-wins repairs, invs 33 and 8, keep the user's names); a model loose part or
@@ -2641,7 +2643,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         end.`; since fu 506, 2026-11-02, a hole row and a stock-removing cut too, `A hole` / `A cut`, judged by the store's own add-time
         tests per zone — `holeTouchesBox`, `meetsRegion` over `clippedRegion` with the set's OWN cuts and `cutRunsThrough` by the set's
         depth exempt); a re-plan KEEPS it (fu 660, the user's ruling 2026-12-10, reversing JF-SD3: the planner exempts a feature already in the STORED zone at the same end, `keptAt` over `storedZones`, and judges anything else as a first plan does). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
-        a box-jointed part stays allowed (fu 662). Fit the stretcher again refuses a socket it MOVES into a finger zone (fu 664), as Add
+        a box-jointed part's finger zone is skipped (fu 662, above), so that note is never joinery's doing. Fit the stretcher again refuses a socket it MOVES into a finger zone (fu 664), as Add
         stretcher does; a row it leaves where it was is not judged again. **Three-way, stored (fu 509, the user's ruling 2026-11-02):** step
         3 of `planCorners` also refuses (`copy.threeWay`) a part whose STORED joints of the kind (`JointKind.jointedDims`: finger sets'
         or dovetails' `dim`) are on a dimension other than this action's corner — before, the check read only the selection's corners,
@@ -2924,9 +2926,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       dovetail, faulted or not), at every KEEP and LEAVE-ALONE site; the finger CLAIM sites (`fingerClaim.ts`, `refineDesign.ts`,
       `cutlist.ts`) stay finger-only — a dovetail is not a cut, so `gateUnjoin` never sees it and there is nothing to claim (pinned,
       `dovetailsRefine.test.ts`). **Joinery leaves a dovetailed part's size and place alone** (`<part> has dovetails, so joinery
-      leaves its size and place alone`, decided before any mutation); **unlike box joints, a pocket INTO a dovetailed part is skipped
-      or refused when it reaches a dovetailed end's zone** (`intoDovetails`, a PROBE pocket judged by the store's `dovetailCutRefusal`,
-      so a groove running through the end joins), and a half-lap notch likewise. **Refine keeps dovetailed parts and dovetailed
+      leaves its size and place alone`, decided before any mutation); **as box joints since fu 662, a pocket INTO a dovetailed part is skipped
+      or refused when it reaches a dovetailed end's zone** (`intoCornerJoints`, was `intoDovetails`: a PROBE pocket judged by the store's
+      `dovetailCutRefusal`, so a groove running through the end joins; since fu 662 a finger set's zone the same way, dovetails first, as
+      the store's `cutZoneRefusal`), and a half-lap notch likewise. **Refine keeps dovetailed parts and dovetailed
       ASSEMBLIES whole** exactly as box-jointed ones (`keepsExactly`, `keptParts`, inv 56, 61), the words by kind (`has dovetails`,
       `"<placement>" is an assembly with dovetails …`, both kinds named when both); a joined Refine fixes new sites touching a kept
       part as butt, keeps a recorded joint as recorded, and the (c) guard (`changedKept`, `fingerClaim.ts`, was `changedBoxJointed`; its corner-jointed rule compares the dovetails too)
