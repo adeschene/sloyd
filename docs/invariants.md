@@ -3496,6 +3496,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the entering shape (`cutEntry` null for every hole) is byte for byte as before everywhere** — the one accepted change: a hand-made bore
     of exactly that shape, once kept with an `off-flat` note, now reads clean, draws its mouth on the cut plane and prints `… deep from the
     end cut` (inv 50); support is never granted by proximity.
+    - **Dowels on the Plans key (fu 678; dowel hardware spec §4).** `dowelPairings` (`dowelJoints.ts`: every pairing of ONE or more
+      pairs, by `dowelJoints`' own walk, which is it filtered to two or more) feeds the slot-joint lookup as kind `dowel`, family
+      `hole`; a joined row keys `Dowel joint, <n> holes <size>` under its existing `hole` tag (no new tag kind); a faulted row never
+      takes joint words; a dowel-free sheet is byte for byte as before.
     - **Add's typed set-back (fu 676, the user's ruling 2026-12-10) and shoulders (fu 708).** A set-back is the apron's distance
       INWARD from centred, toward the middle of the piece (`outsideSign`'s `pieceMiddle`), on every joint; it becomes the frame's signed
       offset ONLY through `addFrame`/`setBackOffset`, after the centred frame's own refusals, and refuses below 0 or on a lone pair whose

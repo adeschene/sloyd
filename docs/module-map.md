@@ -220,6 +220,8 @@ src/
 │   │                     reused ones RE-EXPORTED, never copied (apronOutOfReach, APRON_CONTAINERS, apronTurnedLeg from stretcherText.ts);
 │   │                     the dowel diameter through holeLengthText
 │   ├── dowelJoints.ts    THE dowel joint (aprons spec §5.1, invs 38, 39, 66), in the WORLD: dowelRow (single, blind, headless, in no cam
+│   │                     (fu 677/678: `dowelPairings`, every pairing with ONE or more pairs by the same walk, what Hardware counts and the Plans key
+│   │                     names; `dowelJoints` is it filtered to two or more, byte for byte as before)
 │   │                     pair), dowelMouth (the world mouth — on the cut plane for an entering bore, cutMouthT — and unit bit), isDowelPair (two
 │   │                     parts, one diameter, boreAlongAxis, facing, mouths within TOUCH), dowelJoints (every pair of parts with TWO or more pairs,
 │   │                     world order, each row used once, first match wins; only parts whose partBounds come within TOUCH); dowelJoints.test.ts
@@ -691,6 +693,7 @@ src/
 │   │                     recipes.ts' leftAloneReason, after the box-joint, dovetail and rect-joint sentences (so the skip reason and the
 │   │                     pre-call's left-alone line alike)
 │   ├── slotJointKeys.ts  THE Plans sheet's slot joint lookup (slot joint callouts spec §3), numbers only (no → units edge): planSlotJoints(doc, container)
+│   │                     (fu 678: kind `dowel`, family `hole`, over `dowelPairings`, rows grouped by `face:from`)
 │   │                     → (partId, slotId, family: 'slot' | 'key' | 'mortise') => SlotJoint | undefined (`{ kind: spline | miter-biscuit | face-biscuit | key | loose-tenon, slots }`:
 │   │                     one part's STORED slot ids of one joint, in the first world copy's order: read as a set). Reads the ONE recognisers (splineJoints, biscuitJoints, keyJoints) on
 │   │                     flatDocument, never pairs anything itself; a joint is ONE recogniser entry's slots on one side split by the slot's PLACE (`end`;
@@ -1358,6 +1361,8 @@ src/
 │   │                     butt biscuits (inv 70): `biscuited` built when anySlot || anyFaceSlot (partners reads face pairs); one `slot-fault` per face slot and
 │   │                     fault kind (faceSlotCheckNote), after the miter slot faults and before the kerf faults
 │   ├── featureKeys.ts    THE feature keys (feature callouts spec §3): partFeatures (identity, owned segment tags, key line; an optional 5th argument `slotJointOf(slotId, family)` (the Plans sheet's `planSlotJoints`, slot joint callouts: a JOINED slot is keyed as its joint, one line per joint; absent, today's keys exactly); an optional 4th argument `relationOf(tenonId)` appends a seated through tenon's `, flush | proud x | x short of the far face` to its tenon key line, supplied by the Plans sheet through `planRelations` — a mortise's
+│   │                     (fu 678: hole rows go through `walk`; a row the lookup joins as `dowel` keys `Dowel joint, <n> holes <size>` (`dowelKeyText`),
+│   │                     every other row exactly as before)
 │   │                     a BISCUIT slot keys the kind `'biscuit'` (`Biscuit slot #<size>`, biscuitText's biscuitSlotKeyText) beside `'slot'`, same place in the list, gated on presence
 │   │                     `featureTag(id, 'mortise', m.id)` through mortiseText, judged with the band types (inv 67);
 │   │                     a miter slot keys `featureTag(id, 'slot', s.id)` through splineText's miterSlotKeyText (`Spline slot <long> × <kerf>, <depth>

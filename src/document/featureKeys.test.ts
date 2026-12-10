@@ -1,3 +1,7 @@
+import { rakedStoolDocument } from './stoolFixture';
+import { dowelJoints } from './dowelJoints';
+import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
+import { apronPlan } from './aprons';
 import { describe, expect, it } from 'vitest';
 import { archCurve, bowCurve, chamferCut, createBoard, defaultBevel, defaultHingeCup, defaultHole, defaultShelfPinRow, miterCut, taperCut } from './document';
 import { cornerCurve, defaultCorners } from './curves';
@@ -1096,5 +1100,69 @@ describe('doubled loose tenon callouts (fu 902)', () => {
     const { b, got } = keyOf(applyLooseTenons(doc, p), 'AF');
     const m = b.mortises![0]!;
     expect(got.map((x) => x.text)).toEqual([`Loose tenon, 2 mortises ${f(1 / 2)} × ${f(m.long)}, ${f(m.depth!)} deep`]);
+  });
+});
+
+/**
+ * Dowel callouts (fu 678, dowel hardware spec §4): a hole row `dowelPairings` pairs keys its DOWEL JOINT on the Plans key; an
+ * unpaired or faulted row keeps its line byte for byte (compared with no lookup, which is today's code path exactly).
+ */
+describe('dowel joint callouts (fu 678)', () => {
+  const D = { top: 28, width: 4, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 5 / 8, apronDepth: 1 };
+  const tableWithApron = (o = D) => {
+    const d = linkedTableDocument(false);
+    const p = apronPlan(d, pairNamed(d, 'Front left', 'Front right'), o);
+    if (typeof p === 'string') throw new Error(p);
+    return applyApronPlan(d, p);
+  };
+  const withLook = (doc: SloydDocument, b: Board, look = planSlotJoints(doc, null)) =>
+    partFeatures(b, doc.units, doc.bandTypes, undefined, (id, fam) => look(b.id, id, fam));
+  const part = (doc: SloydDocument, name: string) => worldParts(doc).find((x) => x.name === name)!;
+
+  it('the apron: one feature per end, `Dowel joint, 2 holes 3/8" dia × 1" deep`, both rows\' tags', () => {
+    const doc = tableWithApron();
+    const apron = part(doc, 'Apron');
+    const plain = partFeatures(apron, doc.units, doc.bandTypes);
+    const got = withLook(doc, apron);
+    expect(plain.map((x) => x.text)).toEqual(Array(4).fill('Hole 3/8" dia × 1" deep'));
+    expect(got.map((x) => [x.text, x.tags])).toEqual([
+      ['Dowel joint, 2 holes 3/8" dia × 1" deep', [plain[0]!.key, plain[1]!.key]],
+      ['Dowel joint, 2 holes 3/8" dia × 1" deep', [plain[2]!.key, plain[3]!.key]],
+    ]);
+  });
+
+  it('a leg: its two bores key `Dowel joint, 2 holes 3/8" dia × 5/8" deep`; the true axis is the row\'s', () => {
+    const doc = tableWithApron();
+    const leg = part(doc, 'Front left');
+    const plain = partFeatures(leg, doc.units, doc.bandTypes);
+    const got = withLook(doc, leg);
+    expect(got).toHaveLength(1);
+    expect(got[0]!.text).toBe('Dowel joint, 2 holes 3/8" dia × 5/8" deep');
+    expect(got[0]!.tags).toEqual(plain.map((x) => x.key));
+    expect(got[0]!.trueAxis).toEqual(plain[0]!.trueAxis);
+  });
+
+  it('ONE dowel per end (a pairing, not a joint): still keyed `Dowel joint, 1 hole …`, as Hardware counts it', () => {
+    const doc = tableWithApron({ ...D, dowels: 1 });
+    expect(dowelJoints(flatDocument(doc))).toEqual([]);
+    expect(withLook(doc, part(doc, 'Front left'))[0]!.text).toBe('Dowel joint, 1 hole 3/8" dia × 5/8" deep');
+  });
+
+  it('a RAKED stool\'s apron: the end cut\'s words carry into the joint line (`… deep from the end cut`)', () => {
+    const d = rakedStoolDocument(8);
+    const p = apronPlan(d, pairNamed(d, 'Front right', 'Front left'), { ...D, top: 16, width: 3, legDepth: 5 / 16 });
+    if (typeof p === 'string') throw new Error(p);
+    const doc = applyApronPlan(d, p);
+    const got = withLook(doc, part(doc, 'Apron')).map((x) => x.text).filter((t) => t.startsWith('Dowel'));
+    expect(got).toEqual(Array(2).fill('Dowel joint, 2 holes 3/8" dia × 1" deep from the end cut'));
+  });
+
+  it('a dowel-free part, and a row whose partner is gone, key exactly as with no lookup', () => {
+    const doc = tableWithApron();
+    const leg = part(doc, 'Back left');
+    expect(withLook(doc, leg)).toEqual(partFeatures(leg, doc.units, doc.bandTypes));
+    const lone = { ...doc, boards: (doc.boards as Board[]).filter((b) => b.name !== 'Apron') } as SloydDocument;
+    const fl = part(lone, 'Front left');
+    expect(withLook(lone, fl)).toEqual(partFeatures(fl, lone.units, lone.bandTypes));
   });
 });
