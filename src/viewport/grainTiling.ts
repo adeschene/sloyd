@@ -17,7 +17,7 @@ import { runoutAxis, runoutNormals, sectionFrame, stopAxis, stopRunoutNormals, t
 import { builtPath } from '../document/profilePath';
 import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../document/sweep';
 import { spanOf } from '../document/curves';
-import { camLoop, mateHole } from '../document/holes';
+import { camGroove, camLoop, mateHole, type CamGroove } from '../document/holes';
 import { builtRectTenons, rectTenonValues } from '../document/rectTenons';
 import { drawnBottom, drawnMouth, mortiseDrawState, mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
 import { partGeometry } from '../document/bodies';
@@ -1381,6 +1381,178 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     }
     disc(far, plan);
   };
+  // One planar piece through emit: whole when the hole is clean, else fanned from its first vertex (every caller's piece is
+  // star-shaped from it) and each triangle clipped, as the cam's window triangles are.
+  const piece = (ws: V3[], nOf: (p: V3) => V3, fw: V3, plan: Plane[][]) => {
+    for (const ps of plan) {
+      if (ps.length === 0) { emit(ws.map(offsetOf), ws.map(nOf), fw); continue; }
+      for (let i = 1; i + 1 < ws.length; i += 1) {
+        const tri = clip([ws[0]!, ws[i]!, ws[i + 1]!], ps);
+        if (tri.length) emit(tri.map(offsetOf), tri.map(nOf), fw);
+      }
+    }
+  };
+  const sameP = (p: readonly number[], q: readonly number[]) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2];
+  // A BOLT touching or dipping into its cam's floor (fu 599, spec §4, §5.1), every shared point from camGroove. Touching:
+  // the band to the groove's closed loop. Dipping: the not-below generators' quads run from the mouth ring to the loop
+  // (index-aligned: a generator that IS a crossing, R6, takes its P), the below ones' to the bottom ring, and each facet
+  // crossing the floor is ONE planar piece, [below mouth, below bottom, Q, P, the other's loop vertex (none when it is the
+  // crossing), its mouth]: its mouth edge stays whole (the face around the mouth has no vertex at M), and P sits on its side
+  // from Q, where the cam's floor notch and window meet it. Then the bottom piece: the bottom ring below the floor, closed by
+  // the chord Q₁Q₂ (convex).
+  const boltGroove = (bolt: Hole, top: V3[], g: CamGroove) => {
+    if (g.case === 'touching') { band(top, g.loop as V3[], wallNormal, radialFacet, planFor([...top, ...g.loop])); return; }
+    const n = top.length;
+    const at = (k: number) => ((k % n) + n) % n;
+    const first = g.below[0]!; const last = g.below[g.below.length - 1]!;
+    const below = new Set(g.below);
+    const [M1, M2] = g.M!; const [Q1, Q2] = g.Q!; const [P1, P2] = g.P;
+    const u1 = at(first - 1); const u2 = at(last + 1);
+    const on1 = sameP(M1, top[u1]!); const on2 = sameP(M2, top[u2]!);
+    const far: V3[] = top.slice();   // below generators' entries are never read (their quads are skipped)
+    let i = 1;
+    for (let k = first - 1; at(k) !== last; k -= 1) {
+      const kk = at(k);
+      far[kk] = kk === u1 && on1 ? P1 : kk === u2 && on2 ? P2 : g.loop[i++]!;
+    }
+    if (i !== g.loop.length - 1) throw new Error('boltGroove: the groove\'s loop does not match its generators');
+    const bottom = holeRing(bolt, bolt.depth);
+    const plan = planFor([...top, ...far, ...bottom, Q1, Q2]);
+    band(top, far, wallNormal, radialFacet, plan, (k) => below.has(k) || below.has(at(k + 1)));
+    band(top, bottom, wallNormal, radialFacet, plan, (k) => !(below.has(k) && below.has(at(k + 1))));
+    const cross = (k: number, u: number, d: number, P: V3, Q: V3, on: boolean) => {
+      const k1 = at(k + 1);
+      const mid: V3 = [0, 1, 2].map((x) => (top[k]![x]! + top[k1]![x]!) / 2) as V3;
+      const ws = on ? [top[d]!, bottom[d]!, Q, P, top[u]!] : [top[d]!, bottom[d]!, Q, P, far[u]!, top[u]!];
+      piece(ws, wallNormal, radialFacet(mid), plan);
+    };
+    cross(u1, u1, first, P1, Q1, on1);
+    cross(last, u2, last, P2, Q2, on2);
+    piece([Q1, ...g.below.map((k) => bottom[k]!), Q2], () => backWorld, backWorld, plan);
+  };
+  // A CAM whose bolt touches or dips into its floor (fu 599, spec §4, §4.1, §5.1): the window is ONE contour, open onto the
+  // floor (dipping: the top row, the far row back to the column past the right P, the loop over to the left P, the far row
+  // on to the window's first column; touching: the same through the one P twice, a pinch), triangulated in the unrolled
+  // plane as camWall's. Far-row vertices take a bow too, bounded under the loop by its own clearance there (the loop comes
+  // down to the floor at each P, so camWall's one sag would cross it), and none beside a P (it already breaks the row's
+  // line). A P that IS a far-ring vertex (R2) stands in for it. Then the floor: the far ring with each P in its place
+  // between the far-ring vertices it falls between, and (dipping) the notch P → Q → Q → P, triangulated in the floor plane.
+  const camFloorWall = (cam: Hole, top: V3[], far: V3[], g: CamGroove) => {
+    const n = top.length;
+    const [ca, cu, cv] = [a, ...[0, 1, 2].filter((i) => i !== a)] as [number, number, number];
+    const ref: V3 = [0, 0, 0];
+    ref[dimIndex(cam.mate!.axis)] = -cam.mate!.dir;
+    const phi0 = Math.atan2(ref[cv], ref[cu]);
+    const step = (2 * Math.PI) / n;
+    const loop = g.loop;
+    const isP = (p: V3) => p === g.P[0] || p === g.P[1];
+    const thetaOf = (p: V3) => {
+      let t = Math.atan2(p[cv] - cam.centre[cv], p[cu] - cam.centre[cu]) - phi0;
+      while (t <= -Math.PI) t += 2 * Math.PI;
+      while (t > Math.PI) t -= 2 * Math.PI;
+      return t;
+    };
+    const thetas = loop.map(thetaOf);
+    const k0 = Math.floor((Math.min(...thetas) + phi0) / step) - 1;
+    const k1 = Math.floor((Math.max(...thetas) + phi0) / step) + 1;
+    const span = k1 + 1 - k0;
+    const at = (j: number) => ((j % n) + n) % n;
+    const colX = (j: number) => cam.radius * (j * step - phi0);
+    // The loop in the unrolled plane: camWall's column-line rule for x, and a P's depth the floor's own.
+    const flat = loop.map((p, i): Vector2 => {
+      const j = Math.round((thetas[i]! + phi0) / step);
+      const onLine = sameP(far[at(j)]!, p) || Math.abs(thetas[i]! - (j * step - phi0)) < 1e-9;
+      return new Vector2(onLine ? colX(j) : cam.radius * thetas[i]!, isP(p) ? cam.depth : (p[ca] - cam.centre[ca]) * cam.dir);
+    });
+    const sag = Math.min(...flat.map((q) => q.y)) / 4;
+    const bow = (j: number) => sag * Math.sin((Math.PI * (j - k0)) / span);
+    // Which P is on the right (larger x), and the loop's indices from it to the other.
+    const dip = g.case === 'dipping';
+    const last = loop.length - 1;
+    let order: number[];
+    if (dip) {
+      order = Array.from({ length: loop.length }, (_, i) => i);
+      if (flat[last]!.x > flat[0]!.x) order.reverse();
+    } else {
+      const e = loop.indexOf(g.P[0]);
+      const dirn = flat[(e + 1) % loop.length]!.x > flat[(e - 1 + loop.length) % loop.length]!.x ? 1 : -1;
+      order = Array.from({ length: loop.length + 1 }, (_, i) => (((e + dirn * i) % loop.length) + loop.length) % loop.length);
+    }
+    const xR = flat[order[0]!]!.x; const xL = flat[order[order.length - 1]!]!.x;
+    // The loop's least clearance above the floor over [xa, xb] (its polyline: a P's at 0).
+    const segs: [Vector2, Vector2][] = [];
+    for (let i = 0; i + 1 < order.length; i += 1) segs.push([flat[order[i]!]!, flat[order[i + 1]!]!]);
+    const clearance = (xa: number, xb: number) => {
+      let m = Infinity;
+      for (const [p, q] of segs) {
+        const lo = Math.max(xa, Math.min(p.x, q.x)); const hi = Math.min(xb, Math.max(p.x, q.x));
+        if (lo > hi) continue;
+        const yAt = (x: number) => (p.x === q.x ? Math.max(p.y, q.y) : p.y + ((q.y - p.y) * (x - p.x)) / (q.x - p.x));
+        m = Math.min(m, cam.depth - yAt(lo), cam.depth - yAt(hi));
+      }
+      return m;
+    };
+    const rightCols: number[] = []; const leftCols: number[] = [];
+    for (let j = k1 + 1; j >= k0; j -= 1) {
+      if (colX(j) > xR) rightCols.push(j);
+      else if (colX(j) < xL) leftCols.push(j);
+    }
+    const outer3: V3[] = []; const outer: Vector2[] = [];
+    for (let j = k0; j <= k1 + 1; j += 1) { outer3.push(top[at(j)]!); outer.push(new Vector2(colX(j), bow(j))); }
+    // A far-row vertex: bowed by at most a quarter of the loop's clearance between its neighbours; beside a P, not at all.
+    const farRun = (cols: number[], pAfter: boolean) => {
+      cols.forEach((j, i) => {
+        const besideP = pAfter ? i === cols.length - 1 : i === 0;
+        const xa = colX(j - 1); const xb = colX(j + 1);
+        const b = besideP ? 0 : Math.min(bow(j), clearance(xa, xb) / 4);
+        outer3.push(far[at(j)]!); outer.push(new Vector2(colX(j), cam.depth - b));
+      });
+    };
+    farRun(rightCols, true);
+    for (const i of order) { outer3.push(loop[i]! as V3); outer.push(flat[i]!.clone()); }
+    farRun(leftCols, false);
+    const plan = planFor([...top, ...far, ...loop, ...(g.Q ?? [])]);
+    const tris = span < n ? ShapeUtils.triangulateShape(outer, []) : [];
+    if (tris.length < outer.length - 2) {
+      band(top, far, wallNormal, radialFacet, plan);
+      disc(far, plan);
+      return;
+    }
+    band(top, far, wallNormal, radialFacet, plan, (k) => at(k - k0) < span);
+    const c0 = top[at(k0)]!; const c1 = top[at(k0 + 1)]!;
+    const sense = facing(offsetOf(c0), offsetOf(c1), offsetOf(far[at(k0)]!), radialFacet([0, 1, 2].map((x) => (c0[x]! + c1[x]!) / 2) as V3))!;
+    for (const [i, j, k] of tris) {
+      const [p, q, r] = [outer[i!]!, outer[j!]!, outer[k!]!];
+      const ccw = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) > 0;
+      const tri = ccw === sense > 0 ? [outer3[i!]!, outer3[j!]!, outer3[k!]!] : [outer3[i!]!, outer3[k!]!, outer3[j!]!];
+      const mid: V3 = [0, 1, 2].map((x) => (tri[0]![x]! + tri[1]![x]! + tri[2]![x]!) / 3) as V3;
+      const fw = radialFacet(mid);
+      for (const ps of plan) {
+        const pc = ps.length === 0 ? tri : clip(tri, ps);
+        if (pc.length) emit(pc.map(offsetOf), pc.map(wallNormal), fw, true);
+      }
+    }
+    // The floor: from the right P round the back of the far ring (every column past it) to the left P.
+    const pR = loop[order[0]!]! as V3; const pL = loop[order[order.length - 1]!]! as V3;
+    const jR = rightCols[rightCols.length - 1]!; const jL = leftCols[0]!;
+    const ring: V3[] = [pR];
+    for (let j = jR; j <= jL + n; j += 1) ring.push(far[at(j)]!);
+    ring.push(pL);
+    if (!dip) {
+      // Touching: one P, the far ring's other vertices all on the true circle with it: convex. Fanned from the vertex opposite
+      // P, so no fan triangle has P's short edge to a near far-ring vertex as its only base.
+      ring.pop();
+      const o = Math.floor(ring.length / 2);
+      piece([...ring.slice(o), ...ring.slice(0, o)], () => backWorld, backWorld, plan);
+      return;
+    }
+    const qOf = (p: V3) => (p === g.P[0] ? g.Q![0] : g.Q![1]) as V3;
+    ring.push(qOf(pL), qOf(pR));
+    const flatFloor = ring.map((p) => new Vector2(p[cu], p[cv]));
+    const ftris = ShapeUtils.triangulateShape(flatFloor, []);
+    if (ftris.length < ring.length - 2) { disc(far, plan); return; }
+    for (const [i, j, k] of ftris) piece([ring[i!]!, ring[j!]!, ring[k!]!], () => backWorld, backWorld, plan);
+  };
   if (h.head) {
     // A headed bore (counterbores spec §6.1; never tilted): the head's wall, a counterbore's annulus at its depth, then
     // the bore's wall and bottom. Each piece's quads clipped on their own rings when the hole is faulted.
@@ -1414,12 +1586,18 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     }
   } else if (h.mate?.role === 'cam') {
     // A BOLT (cam-and-bolt spec §5.1): its wall runs from the mouth ring to the intersection loop on the cam's wall, index-
-    // aligned (each quad ruled along the bolt's axis), and it has NO bottom: past the loop is the cam's air.
+    // aligned (each quad ruled along the bolt's axis), and it has NO bottom: past the loop is the cam's air. A bolt touching
+    // or dipping into the cam's floor (fu 599): boltGroove.
     const top = holeRing(h, 0);
-    const loop = camLoop(h);
-    band(top, loop, wallNormal, radialFacet, planFor([...top, ...loop]));
+    const groove = camGroove(h);
+    if (groove === null) {
+      const loop = camLoop(h);
+      band(top, loop, wallNormal, radialFacet, planFor([...top, ...loop]));
+    } else boltGroove(h, top, groove);
   } else if (h.mate?.role === 'bolt') {
-    camWall(h, holeRing(h, 0), holeRing(h, h.depth));
+    const groove = camGroove(h);
+    if (groove === null) camWall(h, holeRing(h, 0), holeRing(h, h.depth));
+    else camFloorWall(h, holeRing(h, 0), holeRing(h, h.depth), groove);
   } else {
     const top = holeRing(h, 0);
     // A tilted bore's far ring: the exit face's (`reach` axially) or the bottom disc square to the bit (holeBottom). Its

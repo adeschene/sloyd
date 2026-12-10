@@ -3,6 +3,7 @@ import type { Board } from '../document/document';
 import { bodyMesh, holesMesh } from './grainTiling';
 import { holeVoidGeometry } from './holeVoids';
 import { BOLT, CAM } from '../document/camBoltFixtures';
+import { camGroove, mm } from '../document/holes';
 
 /**
  * Hole rebuild performance (Task 11b). A resize drag rebuilds a holed part's meshes every frame, so a full rebuild —
@@ -17,7 +18,9 @@ import { BOLT, CAM } from '../document/camBoltFixtures';
  * - a row of 20 counterbores and a countersunk row (counterbores Task 4; bound 40 ms): each headed hole's two pieces —
  *   their prisms and rings memoised per frozen piece, the faces cut by both, the head's wall, the step and the bore.
  * - four cam pairs, the Cam lock twice at each end (cam-and-bolt Task 4; bound 40 ms): the recogniser, each bolt's wall to
- *   its intersection loop and each cam's window, triangulated with the loop as a hole.
+ *   its intersection loop and each cam's window, triangulated with the loop as a hole; and the same four with every bolt
+ *   DIPPING into its cam's floor (fu 599; bound 40 ms, measured 10.7 ms against the clear pairs' 5.9 ms): each bolt's split
+ *   facets, groove and bottom piece, each cam's window open onto the floor and its notched floor, both triangulated.
  * The clean-hole wall path (ruling R15) is pinned deterministically, not here: grainTiling.test.ts' "per hole: one
  * quad per facet (no seam split, nothing doubled)…" counts 96 wall triangles where the clipped path draws 192.
  *
@@ -55,6 +58,10 @@ const headedSide = (row: Board['holes'][number]) => (length: number, cuts: Board
 // Cam-and-bolt Task 4: the Cam lock pair (two stations) at each end of a side.
 const camLocks = (length: number) => createBoard({ id: 'side', length, width: 11.25, thickness: 0.75, holes: [
   { ...CAM }, { ...BOLT }, { ...CAM, id: 'cam2', acrossFrom: 'max' }, { ...BOLT, id: 'bolt2', from: 'max' }] });
+
+// fu 599 (cam floor window): the same four pairs, every cam 10.5 mm deep, so every bolt dips into its cam's floor (a deep dip).
+const camLocksDipping = (length: number) => createBoard({ id: 'side', length, width: 11.25, thickness: 0.75, holes: [
+  { ...CAM, depth: mm(10.5) }, { ...BOLT }, { ...CAM, id: 'cam2', acrossFrom: 'max', depth: mm(10.5) }, { ...BOLT, id: 'bolt2', from: 'max' }] });
 
 const seat = (length: number) => createBoard({ id: 'seat', length, width: 16, thickness: 1.5, holes: sockets });
 
@@ -124,6 +131,18 @@ describe('a holed part rebuilds inside a frame (Task 11b)', () => {
       expect(holeInStock(b, h, stockChecks(b))).toBe(true);
     }
     expect(minOf9([], (length) => camLocks(length))).toBeLessThanOrEqual(40);
+  });
+  it('four cam pairs every one dipping into its cam\'s floor (fu 599), clean: minimum of 9 full rebuilds is at most 40 ms', () => {
+    const b = camLocksDipping(30);
+    for (const r of b.holes) expect(holeFaults(b, r)).toEqual([]);
+    const { holes } = partGeometry(b);
+    expect(holes.length).toBe(8);
+    for (const h of holes) {
+      expect(h.mate).toBeDefined();
+      expect(camGroove(h)?.case).toBe('dipping');
+      expect(holeInStock(b, h, stockChecks(b))).toBe(true);
+    }
+    expect(minOf9([], (length) => camLocksDipping(length))).toBeLessThanOrEqual(40);
   });
 });
 

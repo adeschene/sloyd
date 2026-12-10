@@ -9,8 +9,8 @@ import { runoutReach } from '../document/runout';
 import { capFill } from './capFill';
 import { bodyMesh, drawsAsBox, holeMesh, holesMesh, partMesh } from './grainTiling';
 import { axisFrame, boardExtents, DIMENSION_ORDER, toWorldOffset } from '../document/document';
-import { camLoop, mm } from '../document/holes';
-import { BOLT, CAM, camPart } from '../document/camBoltFixtures';
+import { camFloorCase, camGroove, camLoop, DIP_MIN, mm } from '../document/holes';
+import { BOLT, CAM, camPart, hafele } from '../document/camBoltFixtures';
 import { ARCH } from '../document/curveFixtures';
 import { chamferCut } from '../document/angleCuts';
 import { builtSwept, sweptStops } from '../document/sweep';
@@ -790,4 +790,96 @@ describe('a cam-and-bolt pair\'s mesh is watertight, one void (cam-and-bolt Task
   // unpairs: 820, the untouched headless faulted path). The pair's own seam, the loop, is closed on it (the test above).
   it.todo('a dado crossing a cam: the whole part is watertight (pending ruling: measured 1013 unmatched, faulted path)');
   it.todo('a thinned part unpairs and stays watertight (pending ruling: measured 820 unmatched, faulted headless path)');
+});
+
+// fu 599 (cam floor window), Task 4: a pair whose bolt touches or dips into the cam's floor. The bolt's wall runs to the
+// groove's loop above the floor and full length below it, with the two crossing facets split and a bottom piece below the
+// floor; the cam's wall window opens onto the floor and the floor has its notch. Every shared point from camGroove.
+/** `hafele` on a 3/4" part with the cam `D` deep (the bolt's centre t = 3/8" from the cam's mouth). */
+const dipAt = (D: number) => hafele(0.75, D);
+const T = 0.375; const RB = mm(4);
+const floorCases: [string, Board, 'touching' | 'dipping'][] = [
+  ['Häfele 19 mm: touching, δ = 0', hafele(mm(19)), 'touching'],
+  ['touching at δ = +DIP_MIN (the bolt just under the floor)', dipAt(T + RB - DIP_MIN * (1 - 1e-6)), 'touching'],
+  ['touching at δ = −DIP_MIN (the bolt just over the floor)', dipAt(T + RB + DIP_MIN * (1 - 1e-6)), 'touching'],
+  ['Häfele 3/4": the dip', hafele(0.75), 'dipping'],
+  ['a deep dip (the cam 10.5 mm)', hafele(0.75, mm(10.5)), 'dipping'],
+  ['a dip just past DIP_MIN', dipAt(T + RB - DIP_MIN * 1.01), 'dipping'],
+  ['the deepest dip (the floor 2·DIP_MIN past the bolt\'s centre line)', dipAt(T + 2 * DIP_MIN), 'dipping'],
+  ['Häfele 3/4" with the Arch (split strips)', { ...hafele(0.75), curves: [ARCH] }, 'dipping'],
+  ['Häfele 3/4" mirrored', mirrorPart(hafele(0.75)), 'dipping'],
+  ['Häfele 3/4" beside a counterbored row', { ...hafele(0.75), holes: [...hafele(0.75).holes, camBore] }, 'dipping'],
+  ['Häfele 3/4" with the cam entered from min', camPart({ thickness: 0.75, holes: [{ ...CAM, from: 'min', depth: mm(13.5) }, { ...BOLT, inset: 0.375 }] }), 'dipping'],
+];
+/** Every hole of the part paired and clean, and each bolt's floor case `kind`. */
+function pairsAs(board: Board, kind: 'touching' | 'dipping' | null, name: string): void {
+  const { holes } = partGeometry(board);
+  const paired = holes.filter((h) => h.mate);
+  expect(paired.length, name).toBe(4);
+  for (const h of paired) expect(holeInStock(board, h, stockChecks(board)), name).toBe(true);
+  if (kind) for (const h of paired.filter((x) => x.mate!.role === 'cam')) expect(camFloorCase(h.mate!, h), name).toBe(kind);
+}
+
+describe('a touching or dipping cam pair is watertight (fu 599 floor window)', () => {
+  it('the fixtures are what they claim: 4 paired clean holes, the floor case named, every groove point drawn', () => {
+    for (const [name, b, kind] of floorCases) {
+      pairsAs(b, kind, name);
+      const { bodies, holes } = partGeometry(b);
+      const drawn = vertexKeys(holesMesh(b, holes, bodies, stockChecks(b))!.positions);
+      const w = worldOf(b);
+      for (const h of holes.filter((x) => x.mate?.role === 'cam')) {
+        const g = camGroove(h)!;
+        expect(g.case, name).toBe(kind);
+        for (const p of [...g.loop, ...g.P, ...(g.Q ?? [])]) expect(drawn.has(w(p).join(',')), name).toBe(true);
+      }
+    }
+    expect(partGeometry(floorCases[7]![1]).bodies.length).toBeGreaterThan(1);
+  });
+  it.each(floorCases)('%s', (_name, board) => {
+    const { triangles, unmatched } = unmatchedEdges(board);
+    expect(triangles).toBeGreaterThan(0);
+    expect(unmatched).toBe(0);
+  });
+  it.each(floorCases)('no wall in air: %s', (name, board) => {
+    const { bodies, holes } = partGeometry(board);
+    const checks = stockChecks(board);
+    const centroids = (p: Float32Array) => Array.from({ length: p.length / 9 }, (_, t) => [0, 1, 2].map((i) => (p[9 * t + i]! + p[9 * t + 3 + i]! + p[9 * t + 6 + i]!) / 3));
+    for (const bolt of holes.filter((h) => h.mate?.role === 'cam')) {
+      const cam = holes.find((h) => h.mate?.role === 'bolt' && h.centre.every((x, i) => x === bolt.mate!.centre[i]))!;
+      expect(cam, name).toBeDefined();
+      // No bolt triangle in the cam's air above its floor (centroids: the groove's own corners lie on the floor, inside it).
+      for (const c of centroids(holeMesh(board, bolt, bodies, checks).positions)) {
+        const d = axisDistance(board, cam, cam.depth - 1e-9, c);
+        if (d !== null) expect(d, name).toBeGreaterThanOrEqual(cam.radius - 1e-6);
+      }
+      // No cam triangle (wall or floor) in the bolt's air: the window and the floor's notch are open.
+      for (const c of centroids(holeMesh(board, cam, bodies, checks).positions)) {
+        const d = axisDistance(board, bolt, bolt.depth, c);
+        if (d !== null) expect(d, name).toBeGreaterThanOrEqual(bolt.radius - 1e-6);
+      }
+    }
+  });
+  // The sweep (spec §8): the cam's depth stepped from just under the bolt's centre line to past its lowest point, across
+  // every bolt ring vertex's height (on it and 1e-7 either side: the crossing at or beside a generator) and both touching
+  // edges. Every depth pairs; every one closes.
+  it('the sweep: every cam depth from the centre line to past the bolt closes', () => {
+    const { holes } = partGeometry(hafele(0.75));
+    const bolt = holes.find((h) => h.mate?.role === 'cam')!;
+    const a = DIMENSION_ORDER.indexOf(bolt.mate!.axis);
+    const cam = bolt.mate!;
+    const heights = holeRing(bolt, 0).map((p) => cam.dir * (p[a]! - cam.centre[a]!));
+    const lo = T + 2 * DIP_MIN; const hi = T + RB + 0.01;
+    const depths = Array.from({ length: 121 }, (_, i) => lo + ((hi - lo) * i) / 120);
+    for (const h of heights) if (h > T + 2 * DIP_MIN && h < hi) depths.push(h - 1e-7, h, h + 1e-7);
+    for (const s of [-1, 1]) for (const e of [-1e-12, 1e-12]) depths.push(T + RB + s * DIP_MIN + e);
+    expect(depths.length).toBeGreaterThan(121 + 3 * 10);
+    const failed: string[] = [];
+    for (const D of depths) {
+      const b = dipAt(D);
+      pairsAs(b, null, `D = ${D}`);
+      const { triangles, unmatched } = unmatchedEdges(b);
+      if (triangles === 0 || unmatched !== 0) failed.push(`D = ${D}: ${unmatched} unmatched of ${triangles}`);
+    }
+    expect(failed).toEqual([]);
+  });
 });
