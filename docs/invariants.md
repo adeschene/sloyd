@@ -1962,7 +1962,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     joint; on the square stool the aprons were kept only through a near-zero compound `across`, which a dropped or rounded
     `across` would silently lose. The words (copy, owed to the user): `keptWhy` `dowelled to a kept part` / `linked to a kept
     part`; `whyKept` `is dowelled to a kept part` / `is linked to a kept part` (a joined unit has no reason of its own); the
-    `keptNote` header `are dowelled to a kept part` / `are linked to a kept part`, only when one is so kept; `definitionKind`
+    `keptNote` header is UNCHANGED (fu 1007: dowel holes have words), and such units' lines follow the others under their own
+    sentence (`JOINED_HEADER`), only when one is so kept; `definitionKind`
     `dowel joints` / `linked parts` for an assembly whose own parts name no kind (`kindIsJoined`). A joined Refine's re-join guard
     (inv 61 (c)) covers such a root part as it covers a `keptWhole` one, its sentence `tenonJoinChanged(name, 'dowel joints to a
     kept part' | 'link to a kept part')`, an assembly's by its kind.

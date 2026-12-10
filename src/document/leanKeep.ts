@@ -253,6 +253,9 @@ const DOWELS_KIND = 'dowel joints';
 const LINKED_KIND = 'linked parts';
 /** A root part's or its assembly's fu 682 reason, in the dialog's words (`keptWhy`) and the model's (`whyKept`). */
 const JOINED_WHY = { dowel: 'dowelled to a kept part', link: 'linked to a kept part' } as const;
+/** The note's sentence before the fu 682 block (fu 1007, Claude's call): dowel holes HAVE words in the design format, so these
+ *  are kept to hold their joints to the parts above, not for want of words. */
+const JOINED_HEADER = 'These parts are dowelled to the parts above (or linked to one that is), so Sloyd keeps them exactly where they are too, to keep those joints whole:';
 /** A definition's slot kind: splines, biscuits, or both as the ONE joined form (fu 831 D); false for neither. */
 const slotsKindOf = (splines: boolean, biscuits: boolean): string | false =>
   splines && biscuits ? MIXED_SLOTS_KIND : splines ? SPLINES_KIND : biscuits ? BISCUITS_KIND : false;
@@ -344,17 +347,23 @@ export function keptNote(doc: SloydDocument): string | null {
     `x ${n(min[0]!)} to ${n(max[0]!)}, y ${n(min[1]!)} to ${n(max[1]!)}, z ${n(min[2]!)} to ${n(max[2]!)}`;
   const flat = flatDocument(doc).boards;
   const keptBoards = flat.filter((b) => parentPath(b.id) === null && kept.has(b.name));
-  const lines = keptBoards.map((b) => {
+  // A unit kept only through a dowel joint or a link (fu 682) goes in its OWN block after the others, under its own sentence:
+  // the header's "which the design format cannot describe" is false for dowel holes (fu 1007, Claude's call).
+  const joinedOf = (b: Board) => keptAll.joined.get(`b:${b.id}`);
+  const lines: string[] = [];
+  const joinedLines: string[] = [];
+  for (const b of keptBoards) {
     const { min, max } = partBounds(b);
-    return `"${b.name}" ${whyKept(b, keptAll.joined.get(`b:${b.id}`))} and is kept as is: ${bounds(min, max)}.`;
-  });
+    (joinedOf(b) !== undefined ? joinedLines : lines).push(`"${b.name}" ${whyKept(b, joinedOf(b))} and is kept as is: ${bounds(min, max)}.`);
+  }
   // One line per kept placement (box-joints spec §7, Amended): the world bounds over its parts, in the same number format.
   for (const inst of keptAll.instances) {
     const own = flat.filter((b) => parentPath(b.id) === inst.id).map(partBounds);
     if (own.length === 0) continue;
     const min = [0, 1, 2].map((k) => Math.min(...own.map((o) => o.min[k]!)));
     const max = [0, 1, 2].map((k) => Math.max(...own.map((o) => o.max[k]!)));
-    lines.push(`"${inst.name}" is an assembly with ${assemblyKind(doc, inst)} and is kept as is: ${bounds(min, max)}.`);
+    const kind = assemblyKind(doc, inst);
+    (kindIsJoined(kind) ? joinedLines : lines).push(`"${inst.name}" is an assembly with ${kind} and is kept as is: ${bounds(min, max)}.`);
   }
   // The header names round tenons only when one is kept, and box joints only when a box-jointed part or assembly is kept
   // (box-joints spec §7), so a document with neither has its message byte for byte as before.
@@ -372,13 +381,11 @@ export function keptNote(doc: SloydDocument): string | null {
     ...(keptBoards.some(hasBiscuitSlot) || asmKinds.some(kindHasBiscuits) ? ['have biscuited miters'] : []),
     // Face biscuit slots (butt biscuits spec §9): named only when one is kept, so a face-slot-free header is as before.
     ...(keptBoards.some(hasBiscuitSlots) || asmKinds.some(kindHasFaceBiscuits) ? [`have ${FACE_BISCUITS_KIND}`] : []),
-    ...(keptBoards.some(hasMiterKeys) || asmKinds.some(kindHasKeys) ? ['have keyed miters'] : []),
-    // fu 682: named only when a part or assembly is kept through a dowel joint or a link, so every other header is as before.
-    ...([...keptAll.joined.values()].includes('dowel') ? [`are ${JOINED_WHY.dowel}`] : []),
-    ...([...keptAll.joined.values()].includes('link') ? [`are ${JOINED_WHY.link}`] : [])];
+    ...(keptBoards.some(hasMiterKeys) || asmKinds.some(kindHasKeys) ? ['have keyed miters'] : [])];
   return [
     `These parts ${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}, which the design format cannot describe, so they are not in the design above. Sloyd keeps each exactly where it is; the bounds are world inches:`,
     ...lines,
+    ...(joinedLines.length > 0 ? [JOINED_HEADER, ...joinedLines] : []),
     'Fit the rest of the design to them, and do not return a part with any of these names: one would be dropped.',
   ].join('\n');
 }

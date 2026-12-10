@@ -39,6 +39,13 @@ describe('fu 682: a part dowelled to a kept part is kept', () => {
     expect(why['Front right']).toBe('leaning, angled holes');   // kept for its own reasons: read as before, no new one
     const note = keptNote(doc)!;
     expect(note).toContain('"Apron" is dowelled to a kept part and is kept as is:');
+    // fu 1007: the header is the old one (no dowel clause); the dowelled parts follow under their own sentence.
+    const lines = note.split('\n');
+    expect(lines[0]).toMatch(/^These parts lean, have angled holes, which|^These parts lean or have angled holes, which/);
+    expect(lines[0]).not.toContain('dowel');
+    const at = lines.indexOf('These parts are dowelled to the parts above (or linked to one that is), so Sloyd keeps them exactly where they are too, to keep those joints whole:');
+    expect(at).toBe(5);
+    expect(lines.slice(at + 1, at + 5).every((l) => l.startsWith('"Apron'))).toBe(true);
     const r = documentToDesign(doc, { distinct: 100, placed: 100 });
     if (!('design' in r)) throw new Error(JSON.stringify(r));
     expect(JSON.stringify(r.design)).not.toContain('"Apron');
