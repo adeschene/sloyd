@@ -1051,6 +1051,28 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
     return user;
   };
   const hw = () => (useStore.getState().doc.boards[0] as Board).hardware;
+  it('counted types are never offered; a stored link to one still shows (fu 1015 (a))', async () => {
+    const CAM_T = { id: 'h3', name: 'Cam fittings', packSize: 100, pricePerPack: null, cam: true as const };
+    const user = await openWith([CAM_T] as unknown as typeof TYPES);
+    expect(screen.getByText('Add a hardware type in Hardware first.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add hardware…' })).toBeNull();
+    cleanup();
+    const u2 = await openWith([CAM_T, ...TYPES] as unknown as typeof TYPES);
+    await u2.click(screen.getByRole('button', { name: 'Add hardware…' }));
+    expect(screen.queryByRole('menuitem', { name: /Cam fittings/ }) ?? screen.queryByText('Cam fittings')).toBeNull();
+    expect(screen.getByText('Screw')).toBeInTheDocument();
+    void user;
+    // A link stored before this rule keeps its row and its Remove button.
+    cleanup();
+    useStore.getState().replaceDocument({ ...createDocument('T'), hardwareTypes: [CAM_T], boards: [side()] });
+    useStore.getState().selectBoard('side');
+    render(<Properties />);
+    await add(userEvent.setup(), 'Shelf-pin row');
+    const row = (useStore.getState().doc.boards[0] as Board).holes[0]!;
+    act(() => { useStore.getState().setHoleHardware('side', row.id, 'h3', 1); });
+    expect(screen.getByRole('button', { name: 'Remove Cam fittings from this row' })).toBeInTheDocument();
+    expect(screen.queryByText('Add a hardware type in Hardware first.')).toBeNull();
+  });
   it('with no hardware types, the note shows and no menu', async () => {
     await openWith([]);
     expect(screen.getByText('Add a hardware type in Hardware first.')).toBeInTheDocument();
@@ -1140,6 +1162,23 @@ describe('the Hinge cup link (fu 665)', () => {
     expect(rows()).toHaveLength(1);
     expect(hardware()).toEqual([]);
     expect(useStore.getState().doc.hardwareTypes).toEqual([HINGE]);
+  });
+
+  it('counted types are not offered and do not turn the New Hinge type default off (fu 1015 (a), (d))', () => {
+    const counted = [
+      { id: 'c-cam', name: 'Cam fittings', packSize: 100, pricePerPack: null, cam: true as const },
+      { id: 'c-bis', name: '#20 biscuits', packSize: 100, pricePerPack: null, biscuit: '20' as const },
+      { id: 'c-dom', name: 'Dominos', packSize: 100, pricePerPack: null, domino: '5x30' as const },
+      { id: 'c-dow', name: '3/8 dowels', packSize: 100, pricePerPack: null, dowel: 0.375 },
+    ];
+    for (const t of counted) {
+      openWith([t] as unknown as typeof HINGE[]);
+      expect(choice().selectedOptions[0]!.textContent, t.name).toBe('New Hinge type');
+      expect([...choice().options].map((o) => o.textContent), t.name).toEqual(['New Hinge type', "Don't link"]);
+      cleanup();
+    }
+    openWith([counted[0], HINGE] as unknown as typeof HINGE[]);
+    expect([...choice().options].map((o) => o.textContent)).toEqual(['Link to Hinge', 'New Hinge type', "Don't link"]);
   });
 
   it('a picked type is linked, then remembered for the next cup', async () => {

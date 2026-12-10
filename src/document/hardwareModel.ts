@@ -90,6 +90,13 @@ export const HARDWARE_PRESETS: readonly { name: string; packSize: number }[] = [
   { name: 'Other', packSize: 1 },
 ];
 
+/** Whether a type is COUNTED by the program (a biscuit, Domino, dowel or cam marker; inv 55), never one a user links by hand
+ *  (fu 1015 (a), (d)): the hole pickers (a row's Takes, the Hinge cup link) offer and default over the OTHER types only. A link
+ *  already stored to one is still shown, never dropped. */
+export function isCountedType(t: HardwareType): boolean {
+  return t.biscuit !== undefined || t.domino !== undefined || t.dowel !== undefined || t.cam === true;
+}
+
 export function sameHardwareType(a: HardwareType, b: HardwareType): boolean {
   return a.id === b.id && a.name === b.name && a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && a.biscuit === b.biscuit && a.domino === b.domino && a.dowel === b.dowel && a.cam === b.cam && a.weight === b.weight;
 }

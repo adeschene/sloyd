@@ -12,7 +12,7 @@ import { tenonStale } from '../document/tenonText';
 import { DimensionField } from './DimensionField';
 import { CountField } from './CountField';
 import { Popover } from './Popover';
-import { HARDWARE_COUNT_MAX } from '../document/hardwareModel';
+import { HARDWARE_COUNT_MAX, isCountedType } from '../document/hardwareModel';
 import { linkedCount, takesText } from '../document/hardware';
 import { AngleField } from './AngleField';
 import { cap } from '../document/textCase';
@@ -67,11 +67,13 @@ const toward = (slope: number | undefined, from: CutFrom): CutFrom | null => (!s
 function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; types: readonly HardwareType[]; set: (b: string, r: string, t: string, n: number | null) => void }) {
   const links = useMemo(() => board.hardware.filter((u) => u.row === row.id), [board.hardware, row.id]);
   const total = useMemo(() => takesText(links.flatMap((u) => { const type = types.find((t) => t.id === u.type); return type ? [{ type, total: linkedCount([row], u) }] : []; })), [links, types, row]);
-  const free = types.filter((t) => !links.some((u) => u.type === t.id));
+  // A counted type (biscuit, Domino, dowel, cam) is never offered: its count is derived, a link would count it twice (fu 1015 (a)).
+  const linkable = types.filter((t) => !isCountedType(t));
+  const free = linkable.filter((t) => !links.some((u) => u.type === t.id));
   return (
     <div className="takes">
       <h4>Takes</h4>
-      {types.length === 0 && <p className="field-note">Add a hardware type in Hardware first.</p>}
+      {linkable.length === 0 && links.length === 0 && <p className="field-note">Add a hardware type in Hardware first.</p>}
       {links.map((u) => {
         const name = types.find((t) => t.id === u.type)?.name ?? u.type;
         return (
@@ -82,7 +84,7 @@ function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; ty
         );
       })}
       {total && <p className="field-note">{total}</p>}
-      {types.length > 0 && free.length > 0 && (
+      {free.length > 0 && (
         <Popover className="add-hardware" label="Add hardware…" title="Add hardware" items={() => free.map((t) => ({ label: t.name, run: () => set(board.id, row.id, t.id, 1) }))} />
       )}
     </div>
@@ -336,8 +338,11 @@ export function Holes({ board }: { board: Board }) {
   // The Hinge cup link (fu 665): a choice made here, else New Hinge type in a project with no types, else the last type linked
   // this session while it is still there, else no link.
   const [hingePick, setHingePick] = useState<string | null>(null);
-  const hingeDefault = hardwareTypes.length === 0 ? NEW_HINGE : hardwareTypes.some((t) => t.id === lastHinge) ? lastHinge! : NO_LINK;
-  const hingeChoice = hingePick === null || (hingePick !== NEW_HINGE && hingePick !== NO_LINK && !hardwareTypes.some((t) => t.id === hingePick))
+  // Counted types (biscuit, Domino, dowel, cam) are neither offered nor counted toward "no types" (fu 1015 (a), (d)): a cam joint's
+  // auto-created type must not turn the New Hinge type default off.
+  const hingeTypes = useMemo(() => hardwareTypes.filter((t) => !isCountedType(t)), [hardwareTypes]);
+  const hingeDefault = hingeTypes.length === 0 ? NEW_HINGE : hingeTypes.some((t) => t.id === lastHinge) ? lastHinge! : NO_LINK;
+  const hingeChoice = hingePick === null || (hingePick !== NEW_HINGE && hingePick !== NO_LINK && !hingeTypes.some((t) => t.id === hingePick))
     ? hingeDefault : hingePick;
   const addCup = (row: Omit<HoleRow, 'id'>) => {
     const link = hingeChoice === NO_LINK ? undefined : hingeChoice === NEW_HINGE ? { type: nextId(), create: true } : { type: hingeChoice };
@@ -427,7 +432,7 @@ export function Holes({ board }: { board: Board }) {
         <div className="field">
           <label htmlFor={`hinge-link-${board.id}`}>{HINGE_LINK_LABEL}</label>
           <select id={`hinge-link-${board.id}`} value={hingeChoice} onChange={(e) => setHingePick(e.target.value)}>
-            {hardwareTypes.map((t) => <option key={t.id} value={t.id}>{hingeLinkTo(t.name)}</option>)}
+            {hingeTypes.map((t) => <option key={t.id} value={t.id}>{hingeLinkTo(t.name)}</option>)}
             <option value={NEW_HINGE}>{HINGE_LINK_NEW}</option>
             <option value={NO_LINK}>{HINGE_LINK_NONE}</option>
           </select>
