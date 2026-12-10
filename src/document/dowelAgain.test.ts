@@ -10,7 +10,7 @@ import { applyRemoveBiscuits } from './biscuits';
 import { defaultCamLock } from './holes';
 import { camPairRows } from './camBolt';
 import { entryWoodDepth } from './holeFaults';
-import { DOWEL_AGAIN_NOTHING, DOWEL_REMOVE_NOTHING, dowelAgainLinked } from './dowelText';
+import { DOWEL_AGAIN_NOTHING, DOWEL_AGAIN_NO_CORNER, DOWEL_REMOVE_NOTHING, dowelAgainLinked } from './dowelText';
 import type { Definition, Instance } from './types';
 import { applySplines, splinePlan } from './splines';
 
@@ -75,6 +75,11 @@ describe('dowelAgainPlan (fu 818)', () => {
 
   it('refusals: nothing dowelled', () => {
     expect(dowelAgainPlan(docOf(boxParts(0.75)), BOX, AUTO)).toBe(DOWEL_AGAIN_NOTHING);
+  });
+
+  it('refusals: two dowelled parts that meet at no mitered corner (fu 1016 (e)) say so', () => {
+    // Front and back of a dowelled box hold dowel rows but meet at no corner.
+    expect(dowelAgainPlan(dowelled(docOf(boxParts(0.75))), ['f', 'k'], AUTO)).toBe(DOWEL_AGAIN_NO_CORNER);
   });
 
   it('refusals: two placements with one selected name the linked part', () => {

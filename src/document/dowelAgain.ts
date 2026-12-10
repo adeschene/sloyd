@@ -7,7 +7,8 @@ import { dowelPairings, dowelRow } from './dowelJoints';
 import { entryWoodDepth } from './holeFaults';
 import { dowelCorners, dowelPlan, DOWEL_COUNT_MAX, DOWEL_COUNT_MIN, dowelDepthGrid, type DowelFields, type DowelKept, type DowelPlan } from './dowelledMiters';
 import { EPS } from './tolerance';
-import { DOWEL_AGAIN_NOTHING, DOWEL_REMOVE_NOTHING, dowelAgainLinked, dowelLinkSplit } from './dowelText';
+import { DOWEL_AGAIN_APRON, DOWEL_AGAIN_NOTHING, DOWEL_AGAIN_NO_CORNER, DOWEL_REMOVE_NOTHING, dowelAgainLinked, dowelLinkSplit } from './dowelText';
+import { apronOf } from './aprons';
 
 /*
  * DOWEL AGAIN (fu 818; spec `2026-12-10-sloyd-again-edits-and-dowels-design.md` section B): re-plan the selection's ALREADY-dowelled
@@ -33,7 +34,7 @@ const snapToGrid = (x: number, per: number) => { const g = Math.round(x * per) /
 /**
  * Dowel the miters AGAIN (fu 818) among world parts `ids`: the plan, or the first refusal sentence (before any mutation). The
  * corners (`dowelCorners`: a finder refusal refuses as Dowel the miters does); the DOWELLED ones, where either end holds dowel rows,
- * else `DOWEL_AGAIN_NOTHING`; C9 over every part of those corners; the trial without those ends' dowel rows; `dowelPlan` on it
+ * else `DOWEL_AGAIN_NOTHING` (no corner at all: `DOWEL_AGAIN_NO_CORNER`, or `DOWEL_AGAIN_APRON` when an apron is selected); C9 over every part of those corners; the trial without those ends' dowel rows; `dowelPlan` on it
  * restricted to them. Each corner keeps, from the first side that holds rows and where the field is Auto: the diameter, the depth in
  * the wood and the count (the latter only within 2..8, else Auto). Any planner refusal refuses the WHOLE action; a headed bore
  * stays and is refused by the `holeFaults` decider (it meets the new rows); `dowelAlready` fires only on a leftover entering bore that
@@ -43,6 +44,12 @@ export function dowelAgainPlan(doc: SloydDocument, ids: readonly string[], f: Do
   const flat = flatDocument(doc);
   const all = dowelCorners(flat, ids);
   if (typeof all === 'string') return all;
+  // No mitered corner at all (fu 1016 (e)): say so, and point an apron's dowels to Fit.
+  if (all.length === 0) {
+    const world = worldParts(doc);
+    const picked = new Set(ids);
+    return world.some((b) => picked.has(b.id) && apronOf(world, b, doc.bandTypes, doc) !== null) ? DOWEL_AGAIN_APRON : DOWEL_AGAIN_NO_CORNER;
+  }
   const byId = new Map(flat.boards.map((b) => [b.id, b]));
   const kept = new Map<string, DowelKept>();
   const drop = new Map<string, Set<string>>();

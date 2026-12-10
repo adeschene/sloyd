@@ -21,7 +21,8 @@ import { growForTenon } from './tenonGrow';
 import { holeInstances } from './holes';
 import { cutEntry, holeFaults } from './holeFaults';
 import { dowelJoints } from './dowelJoints';
-import { removableDowelCount, removeDowelsPlan } from './dowelAgain';
+import { dowelAgainPlan, removableDowelCount, removeDowelsPlan } from './dowelAgain';
+import { DOWEL_AGAIN_APRON } from './dowelText';
 import { useStore } from '../store/store';
 import { applyRemoveBiscuits } from './biscuits';
 import { checkDesign, type DesignLimits } from './designCheck';
@@ -821,6 +822,12 @@ describe('Remove dowels on an apron (fu 818)', () => {
     const shapeOf = (doc: SloydDocument) => Object.fromEntries(worldParts(doc).map((b) => [b.name, b.shape]));
     expect(shapeOf(after)).toEqual(shapeOf(d));
     expect(Object.values(shapeOf(d)).filter((x) => x !== undefined).length).toBeGreaterThan(0);
+  });
+
+  it('Dowel again on an apron and its leg (no mitered corner) points to Fit (fu 1016 (e))', () => {
+    const d = add(postsDoc(), 'Post A', 'Post B', { ...D, top: 20 });
+    const ids = [apronNamed(d, 'Apron').id, worldParts(d).find((b) => b.name === 'Post A')!.id];
+    expect(dowelAgainPlan(d, ids, { count: null, diameter: null, depth: null })).toBe(DOWEL_AGAIN_APRON);
   });
 
   it('an apron ALONE succeeds on UNLINKED legs and takes every row of the joint, both halves', () => {

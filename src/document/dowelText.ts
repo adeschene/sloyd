@@ -107,6 +107,10 @@ export const dowelTypeName = (d: number, units: Units) => `${holeLengthText(d, u
 export const DOWEL_AGAIN_BUTTON = 'Dowel again';
 /** Dowel again with no dowelled corner among the selection. */
 export const DOWEL_AGAIN_NOTHING = 'Nothing to dowel again: none of these corners has dowels.';
+/** Dowel again on parts that meet at no mitered corner (fu 1016 (e), the user's pick 2026-12-10). */
+export const DOWEL_AGAIN_NO_CORNER = 'Nothing to dowel again: no mitered corner among these parts.';
+/** The same, when an apron is among them: its dowels are re-fitted by Fit (fu 1016 (e)). */
+export const DOWEL_AGAIN_APRON = 'Nothing to dowel again: no mitered corner among these parts. For an apron, use Fit the apron again.';
 /** Dowel again would write dowel holes shared with a part not selected (C9; `splineAgainLinked`'s wording). */
 export const dowelAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
 
