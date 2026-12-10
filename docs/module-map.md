@@ -74,7 +74,7 @@ src/
 ├── units/            length.ts (Units; parseLength/formatLength(…, units)/canBeginLength; capture set {0-9 . -}; formatMm,
 │                     formatLengthBare, formatSize, floorToTick, ceilToTick; inv 52), nominal.ts
 │                     (NOMINAL_SECTIONS, nominalName — EXACT at 1e-9, either order —, stockLengthText: whole feet `8′`),
-│                     quantity.ts (board/square feet, two decimals fixed; weight and density text: formatWeight, formatDensity, densityText, parseDensity, densityLimitText — weight, inv 63; a hardware type's weight EACH, fu 522: massEachText (oz under 1 lb / g under 1 kg; the ROUNDED value decides the unit; a would-be 0 takes a second decimal, then `under 0.01`), parseMassEach (oz, lb, g, kg; a bare number oz / g; refused ≤ 0 or over 100 lb), massEachLimitText)
+│                     quantity.ts (board/square feet, two decimals fixed; weight and density text: formatWeight, formatDensity, densityText, parseDensity, densityLimitText — weight, inv 63; a hardware type's weight EACH, fu 522: massEachText (oz under 1 lb / g under 1 kg; the ROUNDED value decides the unit; a would-be 0 reads `under 0.1 oz` / `under 0.1 g`, formatWeight's rule), parseMassEach (oz, lb, g, kg; a bare number oz / g; refused ≤ 0 or over 100 lb), massEachLimitText)
 ├── document/
 │   ├── types.ts          Board, Cut, Shape, ShapedBoard, StoredBoard, Instance, Definition,
 │   │                     SloydDocument, FlatDocument, MATERIALS, sheet stock, HoleRow (`Board.holes`, `Shape.holes`);

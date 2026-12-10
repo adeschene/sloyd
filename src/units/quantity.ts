@@ -121,19 +121,18 @@ const trimmed = (v: number, d: number) => {
   return s.includes('.') ? s.replace(/\.?0+$/, '') : s;
 };
 
-/** The small unit's text at one decimal; a value that would print 0 takes a second decimal, under that `under 0.01` (never a
- *  weighed piece as weightless). */
+/** The small unit's text at one decimal; a value that would print 0 reads `under 0.1` instead (`formatWeight`'s rule, the user's
+ *  ruling 2026-10-28: a weighed piece never reads as weightless). */
 function smallMass(v: number, unit: string): string {
-  if (Number(v.toFixed(1)) > 0) return `${trimmed(v, 1)} ${unit}`;
-  return Number(v.toFixed(2)) > 0 ? `${trimmed(v, 2)} ${unit}` : `under 0.01 ${unit}`;
+  return Number(v.toFixed(1)) > 0 ? `${trimmed(v, 1)} ${unit}` : `under 0.1 ${unit}`;
 }
 
 /**
  * A hardware type's weight EACH (hardware weight spec §2, fu 522), printed: takes POUNDS. Imperial: under 1 lb in ounces (`2 oz`,
  * `0.5 oz`: at most one decimal), else pounds (`1.5 lb`, at most two decimals). Metric: under 1 kg in grams (whole; one decimal
  * under 10 g: `3.5 g`), else kg (at most two decimals). Trailing zeros trimmed; the ROUNDED value decides the unit (15.96 oz is
- * `1 lb`, 999.6 g `1 kg`). A piece that would print 0 at that precision takes a second decimal (a #0 biscuit is about `0.04 oz`),
- * and under 0.01 reads `under 0.01 oz` / `under 0.01 g`. Draft words (copy review fu 1013).
+ * `1 lb`, 999.6 g `1 kg`). A piece that would print 0 at that precision reads `under 0.1 oz` / `under 0.1 g` (`formatWeight`'s
+ * rule; a #0, H9 or FF biscuit, about 0.04 oz, reads `under 0.1 oz`). Draft words (copy review fu 1013).
  */
 export function massEachText(pounds: number, units: Units): string {
   if (isMetric(units)) {

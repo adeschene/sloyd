@@ -31,10 +31,10 @@ describe('massEachText (imperial)', () => {
     expect(massEachText(15.94 * OZ, IMPERIAL)).toBe('15.9 oz');
     expect(massEachText(16 * OZ, IMPERIAL)).toBe('1 lb');
   });
-  it('a piece that would print 0 oz takes a second decimal (a #0 biscuit is about 0.04 oz), and under that says so', () => {
-    expect(massEachText(0.04 * OZ, IMPERIAL)).toBe('0.04 oz');
+  it('a piece that would print 0 oz reads `under 0.1 oz` (formatWeight\'s rule; a #0 biscuit is about 0.04 oz), never weightless', () => {
+    expect(massEachText(0.04 * OZ, IMPERIAL)).toBe('under 0.1 oz');
     expect(massEachText(0.05 * OZ, IMPERIAL)).toBe('0.1 oz');
-    expect(massEachText(0.001 * OZ, IMPERIAL)).toBe('under 0.01 oz');
+    expect(massEachText(0.001 * OZ, IMPERIAL)).toBe('under 0.1 oz');
   });
 });
 
@@ -56,9 +56,9 @@ describe('massEachText (metric)', () => {
     expect(massEachText(9.94 * G, METRIC)).toBe('9.9 g');
     expect(massEachText(999.6 * G, METRIC)).toBe('1 kg');
   });
-  it('a piece that would print 0 g takes a second decimal, and under that says so', () => {
-    expect(massEachText(0.04 * G, METRIC)).toBe('0.04 g');
-    expect(massEachText(0.001 * G, METRIC)).toBe('under 0.01 g');
+  it('a piece that would print 0 g reads `under 0.1 g`', () => {
+    expect(massEachText(0.04 * G, METRIC)).toBe('under 0.1 g');
+    expect(massEachText(0.05 * G, METRIC)).toBe('0.1 g');
   });
 });
 
@@ -76,7 +76,7 @@ describe('parseMassEach', () => {
     expect(parseMassEach('2', IMPERIAL)).toBeCloseTo(2 * OZ, 12);
     expect(parseMassEach('2', METRIC)).toBeCloseTo(2 * G, 12);
   });
-  it.each(['', '  ', '0', '0 oz', '-1 oz', 'abc', 'oz', '1e3', 'Infinity', '2 ozs', '2 pounds', '1/2 oz', '2 oz 3', 'under 0.01 oz', 'NaN'])('%j is refused (null)', (t) => {
+  it.each(['', '  ', '0', '0 oz', '-1 oz', 'abc', 'oz', '1e3', 'Infinity', '2 ozs', '2 pounds', '1/2 oz', '2 oz 3', 'under 0.1 oz', 'NaN'])('%j is refused (null)', (t) => {
     expect(parseMassEach(t, IMPERIAL)).toBeNull();
     expect(parseMassEach(t, METRIC)).toBeNull();
   });
@@ -96,7 +96,7 @@ describe('parseMassEach', () => {
 
 describe('round trips', () => {
   const cases: [string, Units][] = [['2 oz', IMPERIAL], ['0.5 oz', IMPERIAL], ['15.9 oz', IMPERIAL], ['1 lb', IMPERIAL], ['1.5 lb', IMPERIAL], ['1.23 lb', IMPERIAL],
-    ['100 lb', IMPERIAL], ['0.04 oz', IMPERIAL], ['3.5 g', METRIC], ['250 g', METRIC], ['1 kg', METRIC], ['1.25 kg', METRIC], ['0.04 g', METRIC], ['45 kg', METRIC]];
+    ['100 lb', IMPERIAL], ['0.1 oz', IMPERIAL], ['3.5 g', METRIC], ['250 g', METRIC], ['1 kg', METRIC], ['1.25 kg', METRIC], ['0.1 g', METRIC], ['45 kg', METRIC]];
   it.each(cases)('%j prints back as itself', (text, units) => {
     expect(massEachText(parseMassEach(text, units)!, units)).toBe(text);
   });
