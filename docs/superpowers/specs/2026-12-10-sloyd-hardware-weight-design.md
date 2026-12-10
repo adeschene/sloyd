@@ -73,3 +73,21 @@ the dowel; adding it would count it twice). The Materials dialog shows no weight
 
 Buying (fu 522: unchanged). A biscuit default weight (no beech density in the catalog to derive one from; inventing a number is
 refused by the rules). Hardware in `tipDensities` (the tip check weighs wood only).
+
+## Amended (build), 2026-12-10
+
+- **§4 vs §5, a contradiction, put to the user as a ruling:** §4 says every Buying note is unchanged, but §5 requires the
+  `weightByMaterial` sums to hold (inv 63: they sum to `weightOf`). Buying's "In the finished piece" note reads `weightByMaterial`,
+  so it drops by the biscuit slots' wood (1.0–3.1 g a joint). Built as §5 has it (keeping the note unchanged would break the sum);
+  Buying still adds no hardware. Pending the user's ruling (fu 835).
+- **§5's "≈ −1 g a joint" was wrong:** it holds only for #0 in pine. Measured: −1.04 (#0), −1.45 (#10), −1.97 (#20) g a joint in pine;
+  −1.64 / −2.28 / −3.10 in oak; no project line moved at display precision. The drawn lens is 0.989–0.992 of the exact segment.
+- **§2's "at most one decimal" printed a #0, H9 or FF biscuit (about 0.04 oz) as `0 oz`**, which §2's own parser refuses. A weight
+  each under 0.1 now reads `under 0.1 oz` / `under 0.1 g` (`formatWeight`'s rule).
+- Implementer's calls, accepted at review: the glue keys are ALWAYS stored in `stock` (as `kerf`), and `GLUE_WIDTH_ALLOWANCE` /
+  `GLUE_LENGTH_ALLOWANCE` are deleted; a selection counts each covered OCCURRENCE once (an assembly nested twice in a selected one
+  counts twice, as `hardwareTotals`); the Weight each field landed with the mass text (the exports guard needs a production importer);
+  Properties' wording is unchanged when no hardware is left out.
+- Mutation-checked at review: `weighsAsHardware` (red), the project line's hardware term dropped (red), hardware folded into the wood
+  sum (red). `unmarkedBiscuitNames`' early gate survives as an equivalent mutant: it only skips work (no slot of an unmarked size
+  means no pair of it).
