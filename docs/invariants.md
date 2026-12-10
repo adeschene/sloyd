@@ -1849,6 +1849,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     every copy, hidden parts too, memoised per document); `hardwareUsedBy` counts a use while any mortise of that size is stored, joined or
     not (`hasDominoMortiseOf`: boards, definitions and Shapes), so the dialog's delete refusal protects it; no marked type, no `flatDocument`
     and no recogniser run (gated). **PROHIBITION: never store a Domino count; it is computed only in `hardware.ts`, and its size is declared on the mortises, never recognised from their shape.**
+    **A DOWEL type (`HardwareType.dowel`, a DIAMETER in inches, ONE marked per diameter to 1e-9, schema 52, fu 677; the user's ruling: mark
+    by diameter; dowel hardware spec §2) is counted, not linked:** `hardwareTotals` adds one derived line, holder `Dowel joints`, ONE dowel
+    per dowel PAIR of that diameter from `dowelPairings` (`dowelJoints.ts`: every pairing of ONE or more pairs, so an apron with one dowel per
+    end is counted although it is no dowel JOINT; every copy, hidden parts too; memoised; gated, no marked type, no `flatDocument` and no
+    recogniser run); `hardwareUsedBy` counts a use while any single, blind, headless hole row of that diameter is stored (`hasDowelRowOf`).
+    The planners that make pairs ADD the marked type (`newDowelType`, `<d> dowels`, pack 100, no price) in their SAME edit: Add apron (never
+    Fit) and Dowel the miters. A type the user ALSO puts on a holder or links to a row is counted twice, as biscuits and Dominos (accepted).
+    **PROHIBITION: never store a dowel count; it is computed only in `hardware.ts`, from `dowelPairings`, and a dowel type's diameter is declared on the type, never recognised from a part's shape.**
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest, and even then still a smallest among the axes the original TIED with it, fu 429). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec

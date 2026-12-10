@@ -10,6 +10,7 @@ import { checkDesign } from './designCheck';
 import { worldBodyFaces } from './leanContacts';
 import { nextId } from './ids';
 import { uniqueName } from './names';
+import { newDowelType } from './hardware';
 import { leanMap, leans } from './lean';
 import { mm } from './holes';
 import { isTilted } from './holeTilt';
@@ -278,8 +279,9 @@ export interface ApronPlan {
   notes: string[];
   /** The stations' shift from the centred bands (world Y, up positive): Add's search result, or the kept one. */
   stagger: number;
-  /** The loose branch only (apron loose tenon spec §5.3, inv 55): the marked Domino hardware types the plan needs that no type is
-   *  marked with yet, appended in the SAME `edit()`; absent when none. */
+  /** The loose branch (apron loose tenon spec §5.3, inv 55): the marked Domino hardware types the plan needs that no type is
+   *  marked with yet; the dowel branch on Add (fu 677): the marked dowel type of its diameter when none is. Appended in the SAME
+   *  `edit()`; absent when none. */
   newTypes?: HardwareType[];
 }
 
@@ -449,7 +451,9 @@ export function apronPlan(doc: SloydDocument, legIds: [string, string], o: Apron
       const before = new Map(world.map((b) => [b.id, b]));
       const notes = r.after.filter((b) => !legIds.includes(b.id) && JSON.stringify(b.holes) !== JSON.stringify(before.get(b.id)?.holes))
         .map((b) => apronLinkNote(nameOf(b)));
-      return { apron: r.apron, container, legs: r.legs, notes, stagger: s };
+      // fu 677: Add (never Fit) brings the marked dowel type of its diameter, in the SAME edit.
+      const type = keep ? null : newDowelType(doc, o.diameter);
+      return { apron: r.apron, container, legs: r.legs, notes, stagger: s, ...(type ? { newTypes: [type] } : {}) };
     }
     if (first === null) {
       first = r.sentence;

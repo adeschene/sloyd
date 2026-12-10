@@ -654,6 +654,9 @@ export interface HardwareType {
   biscuit?: BiscuitSize;
   /** Present only on a project's DOMINO type (schema 45): this type counts the Dominos of that size from the Domino joints. One marked type per size. */
   domino?: DominoSize;
+  /** Present only on a project's DOWEL type (schema 52, fu 677): a DIAMETER in inches; this type counts one dowel per dowel pair of
+   *  that diameter (`dowelPairings`, to 1e-9). One marked type per diameter. */
+  dowel?: number;
 }
 
 /** `count` of hardware type `type` carried by a part, an assembly or the project. With `row`, a LINK: `count` per hole of that

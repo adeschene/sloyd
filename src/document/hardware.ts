@@ -7,6 +7,10 @@ import { BISCUIT_JOINTS_HOLDER } from './biscuitText';
 import type { BiscuitSize, DominoSize } from './types';
 import { dominoOf, looseTenonJoints } from './looseTenons';
 import { DOMINO_JOINTS_HOLDER } from './looseTenonText';
+import { dowelPairings } from './dowelJoints';
+import { DOWEL_JOINTS_HOLDER, dowelTypeName } from './dowelText';
+import { nextId } from './ids';
+import { uniqueName } from './names';
 
 /** What a hardware entry list is read from (hardware spec §3): a part by occurrence path, an assembly by instance path, or the project. */
 export type HardwareTarget = { kind: 'part'; id: string } | { kind: 'assembly'; path: string } | { kind: 'project' };
@@ -119,6 +123,46 @@ function dominoPairs(doc: SloydDocument): ReadonlyMap<DominoSize, number> {
   return out;
 }
 
+const dowelCache = new WeakMap<SloydDocument, readonly { d: number; n: number }[]>();
+
+/** Two dowel diameters are the same to 1e-9 (`isDowelPair`'s own tolerance; fu 677). */
+const sameDiameter = (a: number, b: number) => Math.abs(a - b) <= 1e-9;
+
+/** The dowel pairs per diameter (fu 677, dowel hardware spec §2; inv 55): ONE dowel per PAIR `dowelPairings` returns (never per
+ *  joint: an apron with one dowel per end has pairs but no joint), read now off the flat document (every copy, hidden parts
+ *  included), never stored; the pair's diameter is its `a` row's (the two agree to 1e-9). THE gate: with no marked dowel type this
+ *  returns the empty list WITHOUT building the flat document or calling `dowelPairings`. Memoised per document object. */
+function dowelPairs(doc: SloydDocument): readonly { d: number; n: number }[] {
+  const hit = dowelCache.get(doc);
+  if (hit) return hit;
+  const out: { d: number; n: number }[] = [];
+  if (doc.hardwareTypes.some((t) => t.dowel !== undefined)) {
+    const flat = flatDocument(doc);
+    for (const j of dowelPairings(flat)) {
+      const rows = flat.boards[j.a]!.holes;
+      for (const p of j.pairs) {
+        const d = rows.find((r) => r.id === p.rowA)!.diameter;
+        const at = out.find((x) => sameDiameter(x.d, d));
+        if (at) at.n += 1;
+        else out.push({ d, n: 1 });
+      }
+    }
+  }
+  dowelCache.set(doc, out);
+  return out;
+}
+
+/** A new dowel pack (fu 677: the biscuit precedent, `biscuits.ts`' `PACK`). */
+const DOWEL_PACK = 100;
+
+/** The marked dowel type a planner that makes dowel pairs of diameter `d` must add (fu 677, dowel hardware spec §2: Add apron and
+ *  Dowel the miters, in their SAME edit), or null when a type is already marked with `d` (to 1e-9). Named `<d> dowels` through
+ *  `uniqueName`, pack 100, no price. */
+export function newDowelType(doc: SloydDocument, d: number): HardwareType | null {
+  if (doc.hardwareTypes.some((t) => t.dowel !== undefined && sameDiameter(t.dowel, d))) return null;
+  return { id: nextId(), name: uniqueName(dowelTypeName(d, doc.units), doc.hardwareTypes), packSize: DOWEL_PACK, pricePerPack: null, dowel: d };
+}
+
 /** THE hardware counter (spec §3): per type, the total over placed parts, assemblies (once per placement) and the
  *  project, with one where-used line per stored holder. Memoised per document object, deep-frozen; types with no use
  *  are omitted, `doc.hardwareTypes` order. */
@@ -149,6 +193,9 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
     // A marked Domino type's derived line (Dominos spec §7): one Domino per Domino pair.
     const dominos = type.domino !== undefined ? dominoPairs(doc).get(type.domino) ?? 0 : 0;
     if (dominos > 0) uses.push({ holder: DOMINO_JOINTS_HOLDER, each: dominos, times: 1, fromHoles: 0 });
+    // A marked dowel type's derived line (fu 677): one dowel per dowel pair of its diameter.
+    const dowels = type.dowel !== undefined ? dowelPairs(doc).find((x) => sameDiameter(x.d, type.dowel!))?.n ?? 0 : 0;
+    if (dowels > 0) uses.push({ holder: DOWEL_JOINTS_HOLDER, each: dowels, times: 1, fromHoles: 0 });
     const total = uses.reduce((s, l) => s + l.each * l.times, 0);
     if (total > 0) out.push({ type, total, uses });
   }
@@ -173,16 +220,26 @@ function hasDominoMortiseOf(doc: SloydDocument, size: DominoSize): boolean {
   return doc.boards.some(has) || doc.definitions.some((d) => d.boards.some(has)) || doc.shapes.some(has);
 }
 
+/** Whether any STORED single, blind, headless hole row of diameter `d` (to 1e-9) exists, paired or not (fu 677, as R17 for
+ *  biscuits): on a part of the project or of any definition, or on a Shape (holes are SHARED, inv 45). */
+function hasDowelRowOf(doc: SloydDocument, d: number): boolean {
+  const has = (x: object) => 'holes' in x && ((x as Pick<Board, 'holes'>).holes ?? [])
+    .some((r) => r.count === 1 && r.depth !== 'through' && r.head === undefined && sameDiameter(r.diameter, d));
+  return doc.boards.some(has) || doc.definitions.some((x) => x.boards.some(has)) || doc.shapes.some(has);
+}
+
 /** The number of PLACED holders using a type (a part placed twice counts twice; the project once), plus one for a marked biscuit
  *  type while ANY biscuit slot of its size is stored, joined or not (ruling R17: the delete refusal's gate is the slots, so a pair
  *  moved apart keeps its type and moving it back counts again; `hardwareTotals` still counts only the joined pairs), and likewise
- *  one for a marked Domino type while ANY mortise of its size is stored (Dominos spec §7). */
+ *  one for a marked Domino type while ANY mortise of its size is stored (Dominos spec §7), and one for a marked dowel type while
+ *  any single, blind, headless hole row of its diameter is stored (fu 677). */
 export function hardwareUsedBy(doc: SloydDocument, typeId: string): number {
   const stored = holdersOf(doc).reduce((s, h) => s + (h.hardware.some((u) => u.type === typeId) ? h.times : 0), 0);
   const type = doc.hardwareTypes.find((t) => t.id === typeId);
   const biscuit = type?.biscuit !== undefined && hasBiscuitSlotOf(doc, type.biscuit) ? 1 : 0;
   const domino = type?.domino !== undefined && hasDominoMortiseOf(doc, type.domino) ? 1 : 0;
-  return stored + biscuit + domino;
+  const dowel = type?.dowel !== undefined && hasDowelRowOf(doc, type.dowel) ? 1 : 0;
+  return stored + biscuit + domino + dowel;
 }
 
 /** How many times a target is placed: 1 for the project; a part's container's placements, an assembly's definition's. */

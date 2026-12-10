@@ -86,3 +86,16 @@ export const DOWEL_FIELD_COUNT = 'Count';
 export const DOWEL_FIELD_DIAMETER = 'Diameter';
 export const DOWEL_FIELD_DEPTH = 'Depth';
 export const dowelCornersLine = (n: number) => `${n} mitered ${n === 1 ? 'corner' : 'corners'}`;
+
+/*
+ * ---- Dowels as hardware (fu 677, dowel hardware spec §2, §5). Drafts, every string to the copy review (fu 1008). ----
+ */
+
+/** The Hardware list's derived holder for a marked dowel type's count (inv 55, as `BISCUIT_JOINTS_HOLDER`). */
+export const DOWEL_JOINTS_HOLDER = 'Dowel joints';
+
+/** The Materials dialog's note under a marked dowel type (as `BISCUIT_TYPE_NOTE`): its count is read from the joints, never typed. */
+export const DOWEL_TYPE_NOTE = 'Counted from the dowel joints';
+
+/** A new marked dowel type's name, its diameter at a hole's precision: `3/8" dowels`, `8 mm dowels`. */
+export const dowelTypeName = (d: number, units: Units) => `${holeLengthText(d, units, 'diameter')} dowels`;

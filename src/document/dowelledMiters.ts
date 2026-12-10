@@ -1,4 +1,5 @@
-import type { Board, CutFrom, Dimension, FlatDocument, HoleRow, SloydDocument } from './types';
+import type { Board, CutFrom, Dimension, FlatDocument, HardwareType, HoleRow, SloydDocument } from './types';
+import { newDowelType } from './hardware';
 import type { V3 } from './angleCuts';
 import { miterFields, miterLongSide } from './angleCuts';
 import { keyEdge, miterKeysOf } from './miterKeys';
@@ -323,7 +324,11 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
 /** The plan: every dowelled WORLD part (its occurrence id) with its full new world board; `corners` dowelled; `perCorner`
  *  dowels in each, `d` the diameter and `depth` the depth in the wood (each `null` when the corners' values differ: the
  *  success note then cannot name one). */
-export interface DowelPlan { parts: Map<string, Board>; corners: number; perCorner: number | null; d: number | null; depth: number | null }
+/** `newTypes` (fu 677): the marked dowel type of each diameter the plan bores that no type is marked with yet, appended by
+ *  `applyDowels` in the SAME edit. */
+export interface DowelPlan {
+  parts: Map<string, Board>; corners: number; perCorner: number | null; d: number | null; depth: number | null; newTypes: HardwareType[];
+}
 
 export { hasEnteringBore };
 
@@ -533,9 +538,15 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
   const outside = outsideDefinition(doc, world0, found.map((c) => [boardOf(c.a), boardOf(c.b)] as const), planned, dowelOutsideDefinition);
   if (outside) return outside;
 
+  const newTypes: HardwareType[] = [];
+  for (const l of layouts) {
+    const t = newDowelType({ ...doc, hardwareTypes: [...doc.hardwareTypes, ...newTypes] }, l.d);
+    if (t) newTypes.push(t);
+  }
   const plan: DowelPlan = {
     parts, corners: found.length,
     perCorner: same(layouts.map((l) => l.at.length)), d: same(layouts.map((l) => l.d)), depth: same(layouts.map((l) => l.depth)),
+    newTypes,
   };
   const after = applyDowels(doc, plan);
   const split = linkSplit(doc, after, world0, nameOf, dowelLinkSplit);
@@ -560,5 +571,6 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
 /** Write a dowel plan (spec §7.4): `writePlanned` (`writeBackParts`, keepWorld, inv 46), so every placement of a definition
  *  and every user of a Shape follows. */
 export function applyDowels(doc: SloydDocument, plan: DowelPlan): SloydDocument {
-  return writePlanned(doc, plan.parts);
+  const written = writePlanned(doc, plan.parts);
+  return plan.newTypes.length === 0 ? written : { ...written, hardwareTypes: [...written.hardwareTypes, ...plan.newTypes] };
 }

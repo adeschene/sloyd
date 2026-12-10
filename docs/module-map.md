@@ -776,6 +776,7 @@ src/
 │   │                     then the dowelJoints ASSERTION), applyDowels (splines.ts writePlanned: writeBackParts, keepWorld); dowels.corners / .layout / .plan /
 │   │                     .assert tests, dowels.faceBiscuits.test.ts (fu 858, and the other miter planners pinned), store/dowelMiters.test.ts
 │   ├── dowelText.ts      THE dowel-miter words (→ units; inv 19; copy draft, fu 824): the planner's refusals (dowelLeaning, dowelCompound, dowelOffset,
+│   │                     (fu 677: also DOWEL_JOINTS_HOLDER, DOWEL_TYPE_NOTE and dowelTypeName, the dowel hardware words; drafts, fu 1008)
 │   │                     dowelRatios, dowelScarf, dowelSteep, dowelAlready / Splined / Keyed, dowelTooThin, dowelTooMany, dowelLinkedDisagree, dowelLinkSplit,
 │   │                     dowelOutsideDefinition, dowelFault by kind), the success note (dowelDone), the panel's heading, button and field labels
 │   ├── dowelledMiterFixtures.ts TEST-ONLY (never import it from a module): frameMiterPart / caseMiterPart (a mitered part of either corner kind), squareToMiterRow
@@ -1137,6 +1138,8 @@ src/
 │   │                     (a link: `row` ABSENT on a typed entry), pruneHardwareLinks (`edit()` drops a link whose row is gone), mergeHardware
 │   │                     (Ungroup; typed entries only); schema 36's `row` (inv 55); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
 │   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): hardwareTotals (a part per placement, an assembly per placement of
+│   │                     (fu 677: `dowelPairs` (gated, memoised) and the `Dowel joints` line per marked dowel type, one per pair of its diameter;
+│   │                     `hasDowelRowOf` for the in-use count; `newDowelType`, the type Add apron and Dowel the miters add in their own edit)
 │   │                     its definition, the project once; hidden parts count; where-used lines per STORED holder), hardwareUsedBy, holderHardware
 │   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; `linkedCount` (per hole × the row's `count`, computed
 │   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); `holderEach` (one holder's per-type each-copy total, typed + linked: Properties' per-copy note); memoised and deep-frozen (a WeakMap per document: PlansSheet and CutList call it directly, no `useMemo`); a link whose row is not on the holder adds nothing and prints no line (fu 671; unreachable past load and `edit()`); a type marked `biscuit` adds ONE derived line `Biscuit joints` (`each` = the biscuit joints' PAIRS of its size over `flatDocument`, `times` 1, after its stored lines; hidden parts and every copy count), `hardwareUsedBy` +1 while that count is > 0; with NO marked type neither `flatDocument` nor `biscuitJoints` is called (pinned), and the count is read now, never stored (biscuits spec §7)

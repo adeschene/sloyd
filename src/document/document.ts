@@ -385,8 +385,12 @@ export type { Section, SectionAxis } from './section';
  * document-level, no step. Harm a v50 build would do: it rebuilds each tenon field by field and drops `depth`, and its next autosave
  * erases it; the next Fit then bores the socket to the axis again, silently undoing the typed depth. So a v51 file must be refused
  * by a v50 build.
+ * v52 (fu 677): a hardware type's `dowel` marker (a diameter, inches), absent on every older type; document-level, no step. Harm a
+ * v51 build would do: it rebuilds each type field by field and drops `dowel`, and its next autosave erases it; the type stays as an
+ * ordinary one, so its derived `Dowel joints` line goes and Buying silently buys no dowels. So a v52 file must be refused by a v51
+ * build.
  */
-export const CURRENT_VERSION = 51;
+export const CURRENT_VERSION = 52;
 
 export class DocumentError extends Error {
   /**
@@ -1185,6 +1189,7 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
   const out: HardwareType[] = [];
   const marked = new Set<string>();
   const markedDominos = new Set<string>();
+  const markedDowels: number[] = [];
   const seen = new Set<string>();
   for (const item of Array.isArray(raw) ? raw : []) {
     if (typeof item !== 'object' || item === null) continue;
@@ -1199,7 +1204,11 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
     // The Domino marker (schema 45): one of `DOMINO_SIZES`, once per size, the first type keeps it.
     const dominoMarker = typeof t.domino === 'string' && DOMINO_SIZES.includes(t.domino as DominoSize) && !markedDominos.has(t.domino) ? (t.domino as DominoSize) : undefined;
     if (dominoMarker !== undefined) markedDominos.add(dominoMarker);
-    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}) });
+    // The dowel marker (schema 52, fu 677): a finite diameter > 0 (inches), once per diameter to 1e-9, the first type keeps it.
+    const dowelMarker = typeof t.dowel === 'number' && Number.isFinite(t.dowel) && t.dowel > 0
+      && !markedDowels.some((x) => Math.abs(x - (t.dowel as number)) <= 1e-9) ? t.dowel : undefined;
+    if (dowelMarker !== undefined) markedDowels.push(dowelMarker);
+    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}), ...(dowelMarker !== undefined ? { dowel: dowelMarker } : {}) });
   }
   return dedupeNames(out);
 }
