@@ -1094,3 +1094,51 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
     expect(depth.compareDocumentPosition(takes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
+
+describe('the Hinge cup link (fu 665)', () => {
+  const HINGE = { id: 'h-hinge', name: 'Hinge', packSize: 1, pricePerPack: 2 };
+  const openWith = (types: typeof HINGE[]) => {
+    useStore.getState().replaceDocument({ ...createDocument('T'), hardwareTypes: types, boards: [side({ length: 20, width: 15 })] });
+    useStore.getState().selectBoard('side');
+    render(<Properties />);
+  };
+  const choice = () => screen.getByLabelText('Hinge cup takes') as HTMLSelectElement;
+  const hardware = () => (useStore.getState().doc.boards[0] as Board).hardware;
+
+  it('a project with no types: New Hinge type by default; one press adds the cup, the type and the link in ONE undo entry', async () => {
+    const user = userEvent.setup();
+    openWith([]);
+    expect(choice().selectedOptions[0]!.textContent).toBe('New Hinge type');
+    const past = useStore.getState().past.length;
+    await add(user, 'Hinge cup');
+    const types = useStore.getState().doc.hardwareTypes;
+    expect(types).toEqual([{ id: types[0]!.id, name: 'Hinge', packSize: 1, pricePerPack: null }]);
+    expect(hardware()).toEqual([{ type: types[0]!.id, count: 1, row: rows()[0]!.id }]);
+    expect(useStore.getState().past.length).toBe(past + 1);
+    // The new type is now the session's last pick: another part in a project holding it reads it.
+    cleanup();
+    openWith([{ ...types[0]!, pricePerPack: 2 }]);
+    expect(choice().selectedOptions[0]!.textContent).toBe('Link to Hinge');
+  });
+
+  it('types but no live memory: Don\'t link by default, and the cup is added alone', async () => {
+    const user = userEvent.setup();
+    openWith([HINGE]);
+    expect(choice().selectedOptions[0]!.textContent).toBe("Don't link");
+    await add(user, 'Hinge cup');
+    expect(rows()).toHaveLength(1);
+    expect(hardware()).toEqual([]);
+    expect(useStore.getState().doc.hardwareTypes).toEqual([HINGE]);
+  });
+
+  it('a picked type is linked, then remembered for the next cup', async () => {
+    const user = userEvent.setup();
+    openWith([HINGE]);
+    await user.selectOptions(choice(), 'Link to Hinge');
+    await add(user, 'Hinge cup');
+    expect(hardware()).toEqual([{ type: 'h-hinge', count: 1, row: rows()[0]!.id }]);
+    cleanup();
+    openWith([HINGE]);
+    expect(choice().selectedOptions[0]!.textContent).toBe('Link to Hinge');
+  });
+});

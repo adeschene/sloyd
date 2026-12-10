@@ -37,7 +37,7 @@ import { allFinite } from '../document/finite';
 import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
-import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
+import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
@@ -636,7 +636,10 @@ interface StoreState {
    *  leaning part takes holes like any other (angled holes §7). A zero tilt key is not stored. Refused with
    *  `dovetailMoveClear` when a hole of the new rows touches a dovetailed end's zone (dovetails spec §3.6), or `boxMoveClear`
    *  a finger zone (`holesZoneRefusal`). */
-  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[]) => string | null;
+  /** `link` (the Hinge cup preset, fu 665): the FIRST added row takes `{ type, count: 1, row }` (per hole, inv 55), written with
+   *  the rows in the SAME edit (one undo entry); `create` first adds a new type `type` made from `HARDWARE_PRESETS`' Hinge (its
+   *  name through `uniqueName`). A link to a type not in the project, or a `create` whose id is taken, writes nothing (null). */
+  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[], link?: { type: string; create?: boolean }) => string | null;
   /** As addHoleRows: `HOLE_TILT_PAST_BOUND` past the bound, `dovetailMoveClear` (`boxMoveClear`) for an edited row touching
    *  a dovetailed end's zone (a finger zone), decided before any mutation; null otherwise. */
   updateHoleRow: (boardId: string, rowId: string, next: Omit<HoleRow, 'id'>) => string | null;
@@ -3071,10 +3074,18 @@ export const useStore = create<StoreState>((set, get) => {
     // Hole rows (holes spec §7): through mapWorld like angle cuts, so a shaped part's rows are its shape's and every
     // user sees the edit (invariant 45). Held points are re-judged after (invariant 24): a hole can swallow a grabbed
     // lattice point (the mouth is air).
-    addHoleRows: (boardId, rows) => {
+    addHoleRows: (boardId, rows, link) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || rows.length === 0) return null;
+      // Fu 665: the link's type is the project's, or a NEW Hinge type minted under an id not taken; else nothing is written.
+      const types0 = get().doc.hardwareTypes;
+      const taken = link !== undefined && types0.some((t) => t.id === link.type);
+      if (link !== undefined && taken === (link.create === true)) return null;
+      const hinge = HARDWARE_PRESETS.find((t) => t.name === 'Hinge')!;
+      const newType: HardwareType | null = link?.create
+        ? { id: link.type, name: uniqueName(hinge.name, types0), packSize: hinge.packSize, pricePerPack: null }
+        : null;
       // Angled holes §3.1: the loader's ONE bound, decided before edit(). A leaning part takes holes (§7).
       if (!rows.every(tiltWithin)) return HOLE_TILT_PAST_BOUND;
       for (const r of rows) {
@@ -3086,7 +3097,10 @@ export const useStore = create<StoreState>((set, get) => {
       if (zone) return zone;
       const slot = slotRefusal(get().doc, board, { ...board, holes: [...board.holes, ...added] }); // splined miters spec §4
       if (slot) return slot;
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, holes: [...b.holes, ...added] } : b))));
+      // One edit: the new type (if any), the rows, and the first row's link (shared fields: a Shape user's land on its Shape).
+      edit((doc) => mapWorld(newType ? { ...doc, hardwareTypes: [...doc.hardwareTypes, newType] } : doc, (w) => w.map((b) => (b.id === boardId
+        ? { ...b, holes: [...b.holes, ...added], ...(link ? { hardware: withHardwareLink(b.hardware, link.type, added[0]!.id, 1) } : {}) }
+        : b))));
       judgeHeld();
       return null;
     },

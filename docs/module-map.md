@@ -957,7 +957,7 @@ src/
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,
 │   │                     inv 50); `{ camPairs: false }` for the planners (stretchers, legSockets)
 │   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`),
-│   │                     faceOptionText (THE Face select's option words, Holes and Mortises),
+│   │                     faceOptionText (THE Face select's option words, Holes and Mortises), the Hinge cup link's words (HINGE_LINK_*, hingeLinkTo, fu 665),
 │   │                     holeHeadText (THE head words in the bench line; metric whole mm), holeSizeText carries it; headless lines byte for byte;
 │   │                     holeSizeText's `inWood` (`… deep from the end cut`) and entryInWood (an entering single-hole row's depth from the cut face)
 │   │                     miterFaceWhere (an entering TILTED bore's position ON THE MITER FACE: from the long point, and from a side; DM-R9; a bit square to the face reads `bored square to the miter face`, fu 824 D)
@@ -1687,7 +1687,10 @@ src/
 │                     leaning part — `Square to the sides` / `Turned to the lean (one-cut ends)`, `mixed` when they differ, inv 59 —,
 │                     the resultant/sightline readout, the position note, the stale-ends note, `Level the ends` and the stale
 │                     note single-selection, `Clear lean`; inv 57);
-│                     Holes (the Holes section: "+ Add hole ▾" — Hole, Shelf-pin row, Hinge cup —, one row type; an edit refused
+│                     Holes (the Holes section: "+ Add hole ▾" — Hole, Shelf-pin row, Hinge cup —, one row type; the `Hinge cup takes` select
+│                     (fu 665, shown while the cup fits: `Link to <type>` per project type, `New Hinge type`, `Don't link`; default New Hinge type with
+│                     no types, else the session's last linked type while it is still there (module state `lastHinge`, never the document), else
+│                     Don't link), passed to the store's addHoleRows `link` (row, link, any new type in ONE edit); an edit refused
 │                     when it ADDS a fault; Count 1→more seeds a pitch, chunk 1 R5; Tilt toward end / side with the Tilt end /
 │                     Tilt side selects and the `off square · sightline` readout, retilt on a face/flag/along change only;
 │                     Socket diameter + Bore leg sockets on an unleaned part with legs under it (a refusal in the red alert slot, a partial bore's
