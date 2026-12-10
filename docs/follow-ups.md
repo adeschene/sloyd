@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-10f (fu 614 + 613, 1004 (e), 829, 1011 (a) closed by measurement, 786; 522 + 835 + 557, SCHEMA 53):** BUILT on branch `followups-2026-12-10f`, not merged. OWED: copy review fu 1013; the browser check (`docs/browser-verification-followups-2026-12-10f.md`); the choice of one merge or two (the no-schema commits through `5eff6645` roll back free; the schema 53 commits refuse every project saved at 53 on any earlier build).
 - **Follow-ups 2026-12-10e (fu 794 + 809, 629 ruled, 634, 719; no schema change):** MERGED `809bf7dc`, DEPLOYED 2026-12-10 (`index-DAWopQis.js`, CSS unchanged; rollback to `2024d139` free) on the user's "merge and deploy". Copy review fu 1012 DECIDED (kept as drafted); browser check 1/1 PASS (`docs/browser-verification-followups-2026-12-10e.md`). Nothing owed.
 - **Follow-ups 2026-12-10d (fu 1009, 662, 752, 668; no schema change):** MERGED `2024d139`, DEPLOYED 2026-12-10 (`index-BB9mruQ3.js`, CSS unchanged; rollback to `9dd462b5` free) on the user's "merge and deploy". Copy review fu 1010 DECIDED (the user took Claude's variants); browser check PASS (`docs/browser-verification-followups-2026-12-10d.md`). Residue fu 1011, record-only. Nothing owed. (Line added 2026-12-10 by the 10e close-out audit: it had been missed.)
 - **Follow-ups 2026-12-10c (fu 696, 660 ruled and fixed; 676, 708, 678 fixed; 677 fixed, SCHEMA 52):** MERGED `9dd462b5`, DEPLOYED 2026-12-10 (`index-BcvM-Flm.js`, CSS unchanged; rollback past it refuses projects saved at 52: export first) on the user's "merge and deploy". Copy review fu 1008 DECIDED (Claude's call, delegated); browser check DONE, all PASS after one fix (`docs/browser-verification-followups-2026-12-10c.md`). Residue: fu 1009 (ask first; FIXED and DEPLOYED 2026-12-10 `2024d139`).
@@ -8407,6 +8408,7 @@ refusal — an ordinary visible cut, the user may want it refused when the entry
 piece's weight. A per-type weight (per piece) would join the total and Properties; Buying would not change.
 **Status:** open (feature-sized, small; ask first).
 **Status:** RULED 2026-12-10 (the user picked it with 835, follow-ups 2026-12-10f): a per-piece weight on a hardware type joins the weight totals; a type in use with NO weight makes every total partial and names it (`not counting <type> (no weight)`), exactly as a material with no density (inv 63). Schema 53 (the loader rebuilds a type field by field, so a 52 build would drop the weight silently).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (SCHEMA 53, `d098ae1f`, `dd441234`, `d6cc208c`, `031ff177`): `HardwareType.weight?` (pounds each; the Materials dialog's `Weight each` field, hidden for Domino and dowel types; `massEachText`/`parseMassEach` in `units/quantity.ts`); `hardwareWeight` (inv 63, counts from `hardwareTotals`, inv 55) added to the project line, Plans and Properties' selection weight (`selectionHardware`: the selected holders' own entries); Domino and dowel types never weighed nor named. Tests: `hardwareWeight.test.ts`, `quantity.massEach.test.ts`. A weight each under 0.1 reads `under 0.1 oz|g` (the spec's "one decimal" printed a #0 biscuit as `0 oz`, which its own parser refuses).
 
 **523. Weight: holes subtracted (weight, 2026-10-28).** `woodVolume` ignores holes (`boardBodies` is hole-free, inv 50): four 35 mm hinge
 cups are about 0.06 lb of oak against a ±15% density spread. Subtracting each row analytically (count × π r² × depth, clipped; tilted rows
@@ -8686,6 +8688,7 @@ the user's strips instead of deriving them. Costs schema 30 (a build at 29 drops
 setting or the document's `stock` would make them typed (a metric shop may want 3 mm and 25 mm).
 **Status:** open.
 **Status:** RULED 2026-12-10 by the user (follow-ups 2026-12-10f): typed per project, beside Saw kerf (stored in `doc.stock`, riding the round's schema 53). Measured first: a metric project already compares and prints them at whole mm (≈ 3 mm, 25 mm), so the gain is a shop that wants DIFFERENT allowances.
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (SCHEMA 53, `d098ae1f`, `35462a2b`, `2998065e`): `stock.glueWidth`/`glueLength` always present (defaults 1/8", 1"; loader bounds [0, 1) and [0, 12)); `gluePlan` and the `too long to glue up` note read them; two DimensionFields beside Saw kerf (`Glue-up width allowance`, `Glue-up length allowance`); `GLUE_WIDTH_ALLOWANCE`/`GLUE_LENGTH_ALLOWANCE` deleted. Tests: `glueAllowances.test.ts`.
 
 **558. Glue-ups: choosing N, or gluing in place of planing, by price (spec §9).** N is the fewest strips the widest long-enough size
 at the thinnest thickness allows; a glue-up never replaces a board a part fits today, even where gluing narrow stock would be cheaper.
@@ -10956,6 +10959,7 @@ Widened by fu 848 (FF and H9 for face frames under 2 1/2", butt biscuits).
 biscuit against the wood it replaces); hardware has no weight (fu 522). To land with hardware weight.
 **Status:** open (waits on 522; ask first).
 **Status:** PICKED 2026-12-10 (follow-ups 2026-12-10f, with 522): the biscuit is weighed through its hardware type's per-piece weight (fu 522); each biscuit slot's wood comes off its part (Claude's call, as fu 794's empty slots).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (SCHEMA 53, `214ec927`): every fault-free biscuit slot, miter or face, paired or not, is a `material: null` fill (drawn lens area × kerf off its part); the biscuit is weighed as its marked type's per-piece weight (fu 522); a size paired with no marked type is named (`#10 biscuits (no weight)`). Measured: the spec's "≈ −1 g a joint" was #0 in pine only; the fills are 1.0–3.1 g a joint by size and density; no project line moved at display precision (spec amended in this entry, not the spec). Tests: `biscuitWeight.test.ts`; three old-rule tests amended (`biscuits.joints`, `cutlist.biscuits` C7, `emptyKerfs`). Buying's "In the finished piece" note drops by the slots' wood (through `weightByMaterial`, as the spec routes it).
 
 **836. Biscuit the miters again (spec §2, §10).** An end that already has biscuit slots is refused (`already biscuited`); a re-plan after a
 resize would keep the size and replace the row. Spline and Key have the same follow-up (771, 806).
@@ -13531,3 +13535,14 @@ with the tenons shortened to 7/16", so the mortises clear." (the length in the d
 629, 634: none new.
 **Status:** open (owed: the user's review).
 **Status:** DECIDED 2026-12-10: the draft shown to the user, who answered "merge and deploy" with no change asked; kept as drafted.
+
+
+**1013. Copy review: the words new in follow-ups 2026-12-10f (fu 614, 1004 (e), 786, 522, 557, 835).** Claude's drafts, to show the user before merge.
+(a) fu 614 (`camJointText.ts` `CAM_JOINT_TWO_FITS`, reworded): "<part> has more than one set of bores this joint could fit — remove the ones you don't want first."
+(b) fu 1004 (e) (`stretcherText.ts` `stretcherOverlapNote`, under Add stretcher): "<rung> runs into <other> — move one of them, or undo and add the stretcher at a different height."
+(c) fu 786 (Buying, a board-foot line that also buys resawn pieces): "Oak — 3/4\" with the 1/8\" splines and the 1/4\" loose tenons".
+(d) fu 557 (Stock section labels): "Glue-up width allowance", "Glue-up length allowance".
+(e) fu 522 (Materials dialog): the label "Weight each"; its refusal "Weight each must be above 0 and at most 100 lb, or empty." (metric `45 kg`); the per-piece forms `2 oz`, `1.5 lb`, `3.5 g`, `1.25 kg`, `under 0.1 oz`, `under 0.1 g`.
+(f) fu 522, 835 (cut list project line, Plans, Properties): "…, not counting Hinge (no weight)"; "…, not counting Ash (no density) and Hinge (no weight)"; "Weight: not known (Ash has no density and Hinge has no weight)"; an unmarked biscuit size "#10 biscuits (no weight)". Properties, with no hardware left out, is unchanged (`…, not counting Ash`).
+Open question with it: is `under 0.1 oz` precise enough for a #0, H9 or FF biscuit (about 0.04 oz)?
+**Status:** open (owed: the user's review).

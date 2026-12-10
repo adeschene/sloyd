@@ -1798,7 +1798,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     with `placementsOf`; its agreement with `worldParts` is pinned by the oracle test), an assembly's once per placement of its definition (`placementsOf`: a nested assembly counts once
     per placement of every ancestor), the project's once. **Hidden parts count** (inv 43: hidden-ness is view state) and `explode`
     changes nothing. Every reader — the cut list's Hardware section, Buying's Hardware block, Properties' copy note, the dialog's
-    `Used by` — reads `hardwareTotals`/`hardwareUsedBy`; nothing else counts. **Hardware never groups the cut list** (the row
+    `Used by`, the weight's hardware term (inv 63, fu 522) — reads `hardwareTotals`/`hardwareUsedBy`; a SELECTION's hardware
+    (Properties' weight) is `selectionHardware` (its covered holders' stored entries, each occurrence once, through `holderEach`), and the
+    biscuit sizes paired with no marked type are `unmarkedBiscuitNames`, both in `hardware.ts`; nothing else counts. **Hardware never groups the cut list** (the row
     describes what is cut, inv 18), never touches geometry, bodies, edges, drawings or meshes (a document with no hardware types and
     no entries gives today's cut list, Buying, drawings and meshes byte for byte, `hardwareFreeIdentity.test.ts`), and never enters
     `boardUVSignature` (inv 15). `hardware` is a SHARED field in `LINK_FIELDS` (inv 45): stored once on the Shape, so two parts
@@ -3295,10 +3297,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     still exactly the sum of its groups). A spline material with NO density: the fill comes off at the PART's density, the project line and
     Properties name the material (`not counting <material>`), the part's group prints its number with no partial mark (spline wood belongs to
     the Splines rows, as an edging strip is its own piece), and the project total stays partial — never a silent undercount (TS-R9). An
-    EMPTY slot — fault-free, in no spline pair, never a biscuit slot — takes its wood off its part and adds nothing (fu 794, the user's
+    EMPTY slot — fault-free, in no spline pair — takes its wood off its part and adds nothing (fu 794, the user's
     pick 2026-12-10: `splineFills` lists it with `material: null`; `fillDelta` and `weightByMaterial` subtract it at the part's density,
-    never a key of its own, never `unweighed`). A FAULTED slot is not subtracted (its prism may leave the wood), nor a biscuit slot
-    (fu 835). A part whose own material has no density takes no delta.
+    never a key of its own, never `unweighed`). **Every fault-free BISCUIT slot, miter or face, paired or not** (fu 835, schema 53, spec
+    `2026-12-10-sloyd-hardware-weight-design.md` §5) is such a fill: its DRAWN lens area (inv 68, `biscuitLens`) times its kerf comes off
+    its part, `material: null`, and the biscuit itself is weighed as HARDWARE (below); `jointFills`' slot gate opens for a face slot too.
+    A FAULTED slot is not subtracted (its prism may leave the wood). A part whose own material has no density takes no delta.
 
     **Keys (inv 69, keyed miters):** the same rule. A JOINED kerf whose pair stores a `material` takes its wood off its own part and its
     half of the key is weighed at the key material's density, by the kerf's exact volume (`keyVolume`, `½·depth²·tan θ·kerf`;
@@ -3324,6 +3328,19 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **By material (fu 524, 2026-12-09):** Buying's per-material weight is `weightByMaterial` (`weight.ts`), `weightOf`'s SAME terms
     attributed to the material whose wood they are (a fill moved as `fillDelta` nets it); its known values sum to `weightOf` and its
     nulls are exactly `unweighed`. Never a second weighing. The Plans sheet prints the cut list's own project line over `weightOf`.
+    **Hardware (fu 522, schema 53, the user's ruling 2026-12-10):** a HARDWARE term kept apart from the wood. `HardwareType.weight?`
+    (POUNDS per piece; absent = not known) is weighed by `hardwareWeight(doc)`: Σ `total × weight` over `hardwareTotals` (inv 55, the ONE
+    counter, on the STORED document, never a flat one), the derived biscuit lines included. **Domino- and dowel-marked types are never
+    weighed nor named** (a Domino's wood is already the loose-tenon swap; a dowel's is the unsubtracted bore). **A type in use with no
+    weight makes every total that adds hardware partial and names it** (`…, not counting Hinge (no weight)`; with a material too,
+    `…, not counting Ash (no density) and Hinge (no weight)`; nothing weighed, `Weight: not known (Ash has no density and Hinge has no
+    weight)`), and so does a biscuit size whose pairs have NO marked type (`unmarkedBiscuitNames`, named `#10 biscuits (no weight)`) —
+    never a silent undercount. `WeightSummary.unweighedHardware` carries those names, apart from `unweighed` (materials). The PROJECT line,
+    the Plans line and Properties' selection weight are wood + hardware (`withHardware`); a selection adds only its holders' OWN stored
+    entries (`selectionHardware`, each occurrence once; never the derived joint lines). **The cut list's WOOD total is exactly the sum of
+    its groups**; `weightOf`, `weightByMaterial`, `stockWeight(s)` and Buying stay wood only. `weight.ts` still imports nothing from
+    `units`; the per-piece text is `units/quantity.ts`' `massEachText`/`parseMassEach` (oz/lb, g/kg; a bare number is oz or g; refused
+    at ≤ 0, non-finite or over 100 lb; under 0.1 reads `under 0.1 oz|g`).
     **Stock bought (fu 995, 2026-12-09):** the ONE weight that is not the wood the model keeps. `buildPurchase`'s optional `bought` map
     gives the VOLUME each material's lines buy (board feet `net × wasteFactor`, sheets × sheet area × the line's thickness, stock
     boards at their actual size); `stockWeight` (`weight.ts`) is the only place it becomes a weight. Read by Buying's "As bought" note

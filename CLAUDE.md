@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **52**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **53**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -373,7 +373,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     a band by MOVING triangles, never by recolouring a slot; `glueLines` is the ONE glue-line geometry.
 55. **`hardware.ts` is the ONE place hardware is counted** (`placementsOf`; hidden
     parts count). **Hardware never groups the cut list, never touches geometry, and every Definition copy carries
-    it**; `hardware` is SHARED (inv 45). **`holderHardware` returns STORED arrays, never `resolveBoard`'s copy**. **A hole row's hardware is LINKED, never recognised:** an entry may name one of its part's
+    it**; `hardware` is SHARED (inv 45). A selection's hardware is `selectionHardware`, here too. **`holderHardware` returns STORED arrays, never `resolveBoard`'s copy**. **A hole row's hardware is LINKED, never recognised:** an entry may name one of its part's
     rows (`row`), its `count` then PER HOLE.
     **PROHIBITION: never store a linked count's product. `per hole × row.count` is computed only in `hardware.ts`.** `edit()` prunes a link whose row is
     gone; links exist only on parts. **A BISCUIT type (ONE marked per size) is counted, not linked:** a derived `Biscuit joints` line from `biscuitJoints`, miter and face; a type is in use while any slot of its size is stored.
@@ -430,10 +430,10 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **`dovetailMisfits` is THE misfit decider; its readers are notes only, never a check kind.** A part is MOVED only through `kind.restored` (inv 61). Orphans: inv 61's `meetsEnd`. **`dovetailPartners` is the ONE set Remove takes** (the joint, through the misfit walk and shared storage).
 
 63. **`weight.ts` is the ONE place weight is computed**: the wood the MODEL keeps times the catalog's density, holes
-    ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's total is exactly the sum
-    of its groups. **A material with no density makes every total say it is partial and name it; nothing weighed reads
+    ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's WOOD total is exactly the sum
+    of its groups. **Hardware is a separate term** (`hardwareWeight`, `hardwareTotals`' counts × a type's `weight`; never a Domino or dowel type), added by the project line, Plans and Properties only. **A material with no density, or a hardware type in use with no weight (or an unmarked biscuit size), makes every total say it is partial and name it; nothing weighed reads
     `not known` — never a silent undercount.** `partMass` and every check never read density, except the tip check, ONLY through `tipDensities` (two or more distinct, all-known densities among grounded parts; else by volume, byte for byte). **A JOINED slot's or kerf's
-    wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); an EMPTY one (fault-free, unpaired, never a biscuit) only comes off (fu 794, 809); a
+    wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); an EMPTY one (fault-free, unpaired) only comes off (fu 794, 809), as does every fault-free BISCUIT slot (fu 835), its biscuit weighed as hardware; a
     loose tenon swaps EQUAL volumes at the tenon's material (inv 71), a round one its stadium section, exact. Buying's per-material weight is `weightByMaterial`, the SAME terms, summing to `weightOf`; the stock BOUGHT is a volume from `buildPurchase`'s `bought`, weighed only by `stockWeight`, read only by Buying's note, which names unplaced parts, and summed only by `stockWeights` for Buying's total.
 
 64. **`stretchPlan` is the ONE stretch decider** (preview and action); nothing stored. The min side is fixed;
@@ -513,7 +513,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18260 tests (3 todo) across 599 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18416 tests (3 todo) across 603 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -521,7 +521,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1012). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1013). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
