@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Board, Mortise, SloydDocument } from './types';
 import type { ButtJoint } from './biscuits';
 import { applyLooseTenons, faceOffset, looseTenonPlan, type LooseFields } from './looseTenonPlan';
@@ -15,6 +15,10 @@ import { apronPlan } from './aprons';
 import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
 import { LOOSE_TABLE, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
 import { linkByRole } from './roleLinks';
+
+// Planner runs on linked tables: alone, the slowest case is 3.3 s (fu 968 Again) and several others 1.5-2.1 s, so a loaded run passed Vitest's
+// 5 s default (fu 1015 (b)). It is legitimate work, not a needless rebuild; the matrix case below sets its own longer limit.
+vi.setConfig({ testTimeout: 30_000 });
 
 /*
  * Linked tables, shop-made loose tenons (fu 951): the snapshots below were taken on

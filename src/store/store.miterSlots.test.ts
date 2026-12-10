@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import { sharedOf } from '../document/links';
@@ -16,6 +16,10 @@ import { boxPlainStock } from '../document/boxJointText';
 import { dovetailPlainStock } from '../document/dovetailText';
 import type { BandType, Board, HoleRow, MiterSlot, Mortise, ProfileCut, ShapedBoard, SloydDocument } from '../document/document';
 import { archCurve } from '../document/curves';
+
+// The `addCamJoint` case of the slot-guard block searches every miter variant for a slot to fault: 3.2 s alone, 7.3 s under full-suite load
+// against Vitest's 5 s default (fu 1015 (b)). The search is the test; nothing in it rebuilds needlessly.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** Splined miters Task 2 (spec §3 "Links", inv 45): `miterSlots` is SHARED, never in a shape-mate's patch (fu 505/672), and
  *  copied with fresh ids by Duplicate (inv 33). */
