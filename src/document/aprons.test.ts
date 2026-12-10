@@ -811,12 +811,28 @@ describe('Remove dowels on an apron (fu 818)', () => {
     expect(removableDowelCount(d, [apron.id])).toBeNull();
     const plan = removeDowelsPlan(d, everyId(d));
     if (typeof plan === 'string') throw new Error(plan);
-    expect(plan.slots).toBe(8); // the apron's 2 rows at each end, the two joined legs' 2 rows each
-    expect(removableDowelCount(d, everyId(d))).toBe(8);
+    expect(plan.slots).toBe(12); // the apron's 4 rows, plus 2 rows on each of the four legs (a Shape's mates counted, as Remove splines)
+    expect(removableDowelCount(d, everyId(d))).toBe(12);
     const after = applyRemoveBiscuits(d, plan);
     expect(apronNamed(after, 'Apron').holes).toHaveLength(0);
     expect(dowelJoints(flatDocument(after))).toHaveLength(0);
-    expect(holeCounts(after)).toEqual({ 'Front right': 0, 'Front left': 0, 'Back left': 2, 'Back right': 2 });
+    // The legs are linked in pairs (Front right + Back left, Front left + Back right): each Shape's users all lose the rows (inv 45).
+    expect(holeCounts(after)).toEqual({ 'Front right': 0, 'Front left': 0, 'Back left': 0, 'Back right': 0 });
+    const shapeOf = (doc: SloydDocument) => Object.fromEntries(worldParts(doc).map((b) => [b.name, b.shape]));
+    expect(shapeOf(after)).toEqual(shapeOf(d));
+    expect(Object.values(shapeOf(d)).filter((x) => x !== undefined).length).toBeGreaterThan(0);
+  });
+
+  it('an apron ALONE succeeds on UNLINKED legs and takes every row of the joint, both halves', () => {
+    const d = add(postsDoc(), 'Post A', 'Post B', { ...D, top: 20 });
+    const apron = worldParts(d).find((b) => b.name.startsWith('Apron'))!;
+    const before = worldParts(d).reduce((n, b) => n + b.holes.length, 0);
+    const plan = removeDowelsPlan(d, [apron.id]);
+    if (typeof plan === 'string') throw new Error(plan);
+    expect(plan.slots).toBe(before);
+    const after = applyRemoveBiscuits(d, plan);
+    expect(worldParts(after).reduce((n, b) => n + b.holes.length, 0)).toBe(0);
+    expect(dowelJoints(flatDocument(after))).toHaveLength(0);
   });
 
   it('OBSERVED: after Remove dowels the part is no longer an apron, Fit the apron is a no-op (null, document untouched), the checks report it hanging', () => {

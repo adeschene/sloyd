@@ -1,11 +1,13 @@
 import type { Board, CutFrom, HoleRow, SloydDocument } from './types';
 import { flatDocument } from './tree';
-import { assertCovers, jointKey, sharedOutsideSelection, stripPerGroup, type RemovePlan } from './biscuits';
+import { assertCovers, jointKey, sharedOutsideSelection, storageGroupOf, stripPerGroup, type RemovePlan } from './biscuits';
+import { linkSplit, writePlanned } from './splines';
+import { worldParts } from './tree';
 import { dowelPairings, dowelRow } from './dowelJoints';
 import { entryWoodDepth } from './holeFaults';
 import { dowelCorners, dowelPlan, DOWEL_COUNT_MAX, DOWEL_COUNT_MIN, dowelDepthGrid, type DowelFields, type DowelKept, type DowelPlan } from './dowelledMiters';
 import { EPS } from './tolerance';
-import { DOWEL_AGAIN_NOTHING, DOWEL_REMOVE_NOTHING, dowelAgainLinked } from './dowelText';
+import { DOWEL_AGAIN_NOTHING, DOWEL_REMOVE_NOTHING, dowelAgainLinked, dowelLinkSplit } from './dowelText';
 
 /*
  * DOWEL AGAIN (fu 818; spec `2026-12-10-sloyd-again-edits-and-dowels-design.md` section B): re-plan the selection's ALREADY-dowelled
@@ -102,7 +104,24 @@ function removeDrop(doc: SloydDocument, ids: readonly string[]): Map<string, Set
   }
   if (drop.size === 0) return DOWEL_REMOVE_NOTHING;
   const shared = sharedOutsideSelection(doc, [...drop.keys()], ids);
-  return shared ? dowelAgainLinked(shared.part, shared.other) : drop;
+  if (shared) return dowelAgainLinked(shared.part, shared.other);
+  // Every world part of a taken part's STORAGE GROUP (a Shape's users, every placement of one stored part) stores the SAME rows,
+  // so it is named too, with the group's union: else `writeBackParts` would write only some users and split the Shape (inv 45).
+  // C9 above has already refused an unselected mate, so every part added here is selected. `slots` counts every such copy, as
+  // Remove splines counts every world part's slots.
+  const world = worldParts(doc);
+  const union = new Map<string, Set<string>>();
+  for (const [id, rows] of drop) {
+    const g = storageGroupOf(doc, world.find((b) => b.id === id)!);
+    const u = union.get(g) ?? new Set<string>();
+    for (const r of rows) u.add(r);
+    union.set(g, u);
+  }
+  for (const b of world) {
+    const u = union.get(storageGroupOf(doc, b));
+    if (u && !drop.has(b.id)) drop.set(b.id, new Set([...u].filter((r) => b.holes.some((h) => h.id === r))));
+  }
+  return drop;
 }
 
 /** Remove dowels among world parts `ids`: the plan (`slots` counts every row taken, both halves), or the first refusal sentence
@@ -111,6 +130,11 @@ export function removeDowelsPlan(doc: SloydDocument, ids: readonly string[]): Re
   const drop = removeDrop(doc, ids);
   if (typeof drop === 'string') return drop;
   const { parts } = stripPerGroup(doc, drop, (b: Board, off) => ({ ...b, holes: b.holes.filter((r) => !off.has(r.id)) }));
+  // The link post-condition (inv 61's pattern, as Dowel the miters): no Shape may end up split across its users.
+  const world0 = worldParts(doc);
+  const names = new Map(world0.map((b) => [b.id, b.name]));
+  const split = linkSplit(doc, writePlanned(doc, parts), world0, (id) => names.get(id) ?? id, dowelLinkSplit);
+  if (split) return split;
   return { parts, slots: [...drop.values()].reduce((n, x) => n + x.size, 0) };
 }
 

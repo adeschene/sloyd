@@ -210,3 +210,29 @@ describe('removeDowelsPlan (fu 818)', () => {
     expect(removableDowelCount(d, first)).toBeNull();
   });
 });
+
+describe('Shapes survive Dowel again and Remove dowels (fu 818, review round 1)', () => {
+  const linkedBox = async () => {
+    const { linkByRole } = await import('./roleLinks');
+    const linked = linkByRole(docOf(boxParts(0.75)), new Map([['f', 'fb'], ['k', 'fb'], ['l', 'sd'], ['r', 'sd']]));
+    return dowelled(linked, { ...AUTO, count: 3 });
+  };
+  const shapes = (doc: SloydDocument) => worldParts(doc).map((b) => [b.id, b.shape]);
+
+  it('Dowel again on linked mates keeps every Shape (its planner has the link post-condition)', async () => {
+    const doc = await linkedBox();
+    expect(new Set(shapes(doc).map((x) => x[1])).size).toBe(2);
+    const after = applyDowels(doc, ok(dowelAgainPlan(doc, BOX, AUTO)));
+    expect(shapes(after)).toEqual(shapes(doc));
+  });
+
+  it('Remove dowels on one linked mate takes the other with it (C9 refuses unselected); selected mates keep their Shape', async () => {
+    const doc = await linkedBox();
+    expect(removeDowelsPlan(doc, ['f'])).toMatch(/is linked to .*, which isn't selected/);
+    const plan = ok(removeDowelsPlan(doc, BOX));
+    expect(plan.slots).toBe(24);
+    const after = applyRemoveBiscuits(doc, plan);
+    expect(shapes(after)).toEqual(shapes(doc));
+    expect(worldParts(after).every((b) => b.holes.length === 0)).toBe(true);
+  });
+});
