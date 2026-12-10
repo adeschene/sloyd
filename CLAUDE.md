@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `8a524fd7` (master, merge of `followups-2026-12-10h`: fu 792 + 793 As now, 810 ruled, 818 Dowel again and Remove dowels, 1015 (b), 1016 copy), bundle `index-CZ-HlvO2.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-10; `docs/rounds.md`).
-- **Rollback:** to `51a38488` (`index-Dm7BGzRs.js`, schema 54) costs nothing; any build before it (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`). Runbook: `DEPLOYMENT.local.md`.
+- **Production: `8a524fd7` (master, merge of `followups-2026-12-10h`), bundle `index-CZ-HlvO2.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-10; `docs/rounds.md`).
+- **Rollback:** to `51a38488` (`index-Dm7BGzRs.js`, schema 54) costs nothing; any build before it (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`).
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -55,15 +55,14 @@ export first. A round with no schema change costs nothing to roll back.
 
 ## Architecture
 
-Static single-page app. No server, no database, no backend API, no env vars. **One
+Static single-page app: no server, database, backend API or env vars. **One
 outbound call**: Generate/joinery call `api.anthropic.com` from the browser with the
 user's own key, stored only in `sloyd.llm.v1`; the CSP's
 `connect-src` allows only that origin.
 
 **The plain-JSON document is the source of truth; the Three.js scene is derived from it
 and is never authoritative.** Its top-level fields: `docs/module-map.md`.
-Dragging computes a number, writes it to the document, and the scene re-renders — never
-the reverse. That keeps undo, save/load and export simple. **A board's `position` is its
+Dragging writes a number to the document and the scene re-renders — never the reverse. **A board's `position` is its
 min corner**, not its centre (inv 2).
 
 ### Layer order
@@ -305,7 +304,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     are SETTLED onto the representative's first (`settledOnto`, the full text; `sameShared` still judges). Shared-field edits are written to the
     Shape. A one-user shape dissolves. **`Board.link`, `repairLinks`, `dissolveSingletons` and `mates` propagation must not
     come back.** `mirrored` is OWN; `lean`, `tenons`, `dovetails`, `rectTenons`, `mortises`, `miterSlots`, `miterKeys` and `biscuitSlots` are SHARED (an empty list is a removal, never stored),
-    and a shape-mate's patch carries ONLY what moves its min corner: `posture` and the three sizes; a LATER target of the same Shape gets its OWN fields and those mate keys only, exactly as a mate (one target per Shape carries the shared keys).
+    and a shape-mate's patch carries ONLY what moves its min corner: `posture` and the three sizes; a LATER target of the same Shape is treated as a mate (one target per Shape carries the shared keys).
 46. **The tree has ONE composition (`placeBoard`/`placeInstance`), ONE walk
     (`worldParts`), and every edit is written back through `treeEdit.ts`**, changed fields
     only, a moved position lowered as a delta. Path names come only from `flatDocument`.
@@ -345,7 +344,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **Rebuild performance breaks silently**; perf guards are the MINIMUM of 9 (`curvesPerf` repeats a round over its bound, at most 3), lowered only, never raised. **A HEAD:**
     `headReach`/`headProblem` the ONE homes; **a head and a tilt are refused TOGETHER**; **faults PER PIECE,
     exact for a counterbore, CONSERVATIVE for a countersink, never under-reported**. **Cam pairs: `camPartners` the ONE recogniser (by SHAPE), `holeFaults`' meets-hole search
-    the ONE exemption site, an edit SEPARATING a pair refused; `camJointPlan` the ONE planner, nothing stored; `camJoints` the ONE joined recogniser (the planner's ALREADY predicate), `camJointStaleFrom` B's stale reader.**
+    the ONE exemption site, an edit SEPARATING a pair refused; `camJointPlan` the ONE planner, nothing stored; `camJoints` the ONE joined recogniser, `camJointStaleFrom` B's stale reader.**
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or
     autosave** (a saved view copies it); reset only where `explode` is. One shared `THREE.Plane` clips on the GPU (no geometry
     rebuild). **Caps come only from `sectionCaps`** (board-local; bores subtracted). **Picking and snapping read only `keptBySection`**,
@@ -380,7 +379,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
     **A DOMINO type:** a derived `Domino joints` line of the pairs `dominoOf` calls Dominos. **PROHIBITION: never store a Domino count; it is computed only in `hardware.ts`, and its size is declared on the mortises, never recognised from their shape.**
     **A DOWEL type** (a diameter): a derived `Dowel joints` line, one per PAIR `dowelPairings` returns (one or more). **PROHIBITION: never store a dowel count; it is computed only in `hardware.ts`, from `dowelPairings`, and a dowel type's diameter is declared on the type, never recognised from a part's shape.**
-    **A CAM type** (`cam: true`, ONE per document): a derived `Cam locks` line, one set per drilled fitting of every `camPairRows` pair, joined or not, every placement; added in the same edit by `addCamJoint` and the Cam lock preset, never linked. **PROHIBITION: never store a cam fitting count; it is computed only in `hardware.ts`, from `camPairRows`.** The Hinge cup preset links to a type picked at add time, in ONE edit (fu 665); the hole pickers never offer a counted type (`isCountedType`, fu 1015).
+    **A CAM type** (`cam: true`, ONE per document): a derived `Cam locks` line, one set per drilled fitting of every `camPairRows` pair, joined or not, every placement; added in the same edit by `addCamJoint` and the Cam lock preset, never linked. **PROHIBITION: never store a cam fitting count; it is computed only in `hardware.ts`, from `camPairRows`.** The Hinge cup links its type in ONE edit; no hole picker offers a counted type (`isCountedType`).
 
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame`.** The carry (by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest and that axis is still a smallest among the axes the original tied with it (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A leaning, tilted-row, round-tenoned or compound-cut part is KEPT exactly (`keepsExactly`); one in an assembly refuses
@@ -419,7 +418,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     and ASSEMBLIES whole; finger sets are claimed BEFORE the gate**; a joined Refine fixes every
     NEW site touching a kept part as BUTT and **(c)** returns the design UNJOINED when the
     re-join would change a kept part (`changedKept`; one not box-jointed or dovetailed may have joinery POCKETS re-cut). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a
-    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing; the partner never supplies a number; presence-only readers keep `fingerSets`.** **`boxJointMisfits` is THE misfit decider, on the PLANNER's candidate test with a depth-blind confirm, notes only. PROHIBITION: never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.** **A corner planner MOVES a part only through `kind.restored` (the misfit retry), never by proximity** (inv 62 too). **`meetsEnd` is THE orphan test (notes only); deciders keep ENGAGED corners; a restore keeps the face TOWARD the other part.**
+    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing; the partner never supplies a number; presence-only readers keep `fingerSets`.** **`boxJointMisfits` is THE misfit decider (the full text), notes only. PROHIBITION: never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.** **A corner planner MOVES a part only through `kind.restored` (the misfit retry), never by proximity** (inv 62 too). **`meetsEnd` is THE orphan test (notes only); deciders keep ENGAGED corners; a restore keeps the face TOWARD the other part.**
 
 62. **A dovetail is a STORED parametric feature of a part's end; `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner; the ONE layout is `dovetailLayout`,
@@ -428,14 +427,14 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     a later one is KEPT and noted; a faulted dovetail builds NOTHING.** **Every reader is correct or refuses** (`notClear` the
     ONE clear predicate). Joinery leaves its size and place alone, Refine keeps it (and its assembly) whole, Repair never
     changes it. **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the pin part
-    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **`dovetailMisfits` is THE misfit decider; its readers are notes only, never a check kind.** A part is MOVED only through `kind.restored` (inv 61). Orphans: inv 61's `meetsEnd`. **`dovetailPartners` is the ONE set Remove takes** (the joint, through the misfit walk and shared storage).
+    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **`dovetailMisfits` is THE misfit decider; its readers are notes only, never a check kind.** A part is MOVED only through `kind.restored` (inv 61). Orphans: inv 61's `meetsEnd`. **`dovetailPartners` is the ONE set Remove takes.**
 
 63. **`weight.ts` is the ONE place weight is computed**: the wood the MODEL keeps times the catalog's density, holes
     ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's WOOD total is exactly the sum
     of its groups. **Hardware is a separate term** (`hardwareWeight`, `hardwareTotals`' counts × a type's `weight`; never a Domino or dowel type), added by the project line, Plans and Properties only. **A material with no density, or a hardware type in use with no weight (or an unmarked biscuit size or cam pair), makes every total say it is partial and name it; nothing weighed reads
-    `not known` — never a silent undercount.** `partMass` and every check never read density, except the tip check, ONLY through `tipDensities` (two or more distinct, all-known densities among grounded parts; else by volume, byte for byte). **A JOINED slot's or kerf's
-    wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); an EMPTY one (fault-free, unpaired) only comes off (fu 794, 809), as does every fault-free BISCUIT slot (fu 835), its biscuit weighed as hardware; a
-    loose tenon swaps EQUAL volumes at the tenon's material (inv 71), a round one its stadium section, exact. Buying's per-material weight is `weightByMaterial`, the SAME terms, summing to `weightOf`; the stock BOUGHT is a volume from `buildPurchase`'s `bought`, weighed only by `stockWeight`, read only by Buying's note, which names unplaced parts, and summed only by `stockWeights` for Buying's total.
+    `not known` — never a silent undercount.** `partMass` and every check never read density, except the tip check, ONLY through `tipDensities` (else by volume, byte for byte; the full text). **A JOINED slot's or kerf's
+    wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); an EMPTY one only comes off, as does every fault-free BISCUIT slot (its biscuit is hardware); a
+    loose tenon swaps EQUAL volumes at the tenon's material (inv 71), a round one its stadium section, exact. Buying's weights: `weightByMaterial` (the SAME terms, summing to `weightOf`), the stock BOUGHT only by `stockWeight`/`stockWeights` (the full text).
 
 64. **`stretchPlan` is the ONE stretch decider** (preview and action); nothing stored. The min side is fixed;
     everything past the line moves `+δ` exactly. A spanning part grows on `d`, never on its thickness. Features follow their
@@ -455,13 +454,12 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 66. **An apron is an ordinary `on-edge` part with end miters and single-hole dowel rows; `aprons.ts` is the ONE planner (Add apron, Fit);
     nothing about one is stored.** Its length is EXACT. **`dowelJoints.ts` is THE dowel-joint recogniser;
     `cutEntry` the ONE recogniser of a bore entering through an end cut's face** (inv 50); **`dowelPlan` is
-    the ONE planner of Dowel the miters** (pairs ASSERTED against `dowelJoints`); `dowelAgainPlan`/`removeDowelsPlan` (`dowelAgain.ts`) the Again/Remove homes: Again keeps each corner's diameter, depth and count on Auto; Remove takes pairs whole and a lone end-cut half, never an unpaired face bore, cam or headed row, and every storage-group mate (a Shape is never split). Dowel-free is byte for byte as before, but for
+    the ONE planner of Dowel the miters** (pairs ASSERTED against `dowelJoints`); `dowelAgainPlan`/`removeDowelsPlan` (`dowelAgain.ts`) the Again/Remove homes (Remove takes pairs whole and never splits a Shape; the rest: the full text). Dowel-free is byte for byte as before, but for
     inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the
     CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction: only an axis swing refuses.
     **A LOOSE apron**: Add's `Loose tenon` joint frames the apron, then joins BOTH contacts through `looseTenonPlan` (never a
-    second layout), ALL OR NOTHING; legs in a copied assembly get it IN the assembly. LINKED legs: planned standing alone, written into the Shape as a
-    UNION, an exact match REUSED (the rest: the full text). `apronOf` reads loose pairs ONLY from `looseTenonJoints` and
-    throws on a loose end without `doc`. Fit keeps the apron's mortises EXACTLY and moves each used leg mortise IN PLACE (flags, id kept);
+    second layout), ALL OR NOTHING; legs in a copied assembly get it IN the assembly. LINKED legs: a UNION in the Shape (the full text). `apronOf` reads loose pairs ONLY from `looseTenonJoints` and
+    throws on a loose end without `doc`. Fit keeps the apron's mortises EXACTLY and moves each used leg mortise IN PLACE;
     never another apron's pair, never a cut tenon's claim; the recogniser ASSERTED.
 
 67. **A rect tenon and a mortise are STORED features; `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
@@ -469,7 +467,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     tenon is BUILT inside the stock and a faulted one builds NOTHING; the mortise is hole-like (NOT in the bodies), faults
     CONSERVATIVE; a through mortise stores NO `depth`. `mortiseFit.ts` the ONE fitting planner, `stepUsable` the ONE haunch-step test. One joint per mortise across kinds. **ONE exemption: the step piece may break out through the receiver's END and nowhere else.** **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
     **ROUND ENDS**: `ends: 'round'` (shop-made only) or any Domino; `roundEnded` the ONE predicate (never tilted), `stadiumRings` the ONE stadium home. Faults, pairs and overlaps JUDGE the rectangle; everything drawn or cut away reads the stadium (`mortisePrism` is the DRAWN prism); **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
-    **ROUND CUT TENONS**: `RectTenon.ends: 'round'`; `tenonHalfSpaces` the ONE section home (the stadium at the round mortise's chords; the haunch reads the rectangle); tenon faults judge the rectangle, `round-haunch` a fault. Seating: a Domino mortise seats no cut tenon, else ends both or neither. A round mortise that is stepped, tilted or twisted is the `round-shape` fault; Properties, Mortise to fit and apron Fit write `Mortise.ends`. **PROHIBITION: never let a round tenon seat in a square mortise or a square tenon in a round one, and never judge a tenon fault on the stadium.**
+    **ROUND CUT TENONS**: `RectTenon.ends: 'round'`; `tenonHalfSpaces` the ONE section home (the haunch reads the rectangle); tenon faults judge the rectangle, `round-haunch` a fault. Seating and the `round-shape` fault: the full text. **PROHIBITION: never let a round tenon seat in a square mortise or a square tenon in a round one, and never judge a tenon fault on the stadium.**
 
 68. **A miter slot is a STORED feature of a part's mitered end; `miterSlots.ts` is its ONE home, `miterSlotFaults` its ONE fault
     decider (CONSERVATIVE), `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.** Slot-free is byte
@@ -482,7 +480,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     predicate, `biscuitLens` the ONE reader. **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.** **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
     `biscuitJoints` is THE recogniser. **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
     `biscuitPlan` the ONE planner; Auto NEVER picks FF or H9; `allowanceFor` the ONE stop-allowance rule; `biscuitAgainPlan` and
-    `removeBiscuitsPlan(…, 'miter')` the ONE Again/Remove homes; `splineAgainPlan`/`removeSplinesPlan` the spline ones (`miterAgain.ts`); Spline again converts a corner's kind and material only on an explicit choice, `As now` (`KEEP`) keeps them (fu 792, 793). Across is a planner input written as `inset` (case corners only), never stored. **Doubled rows are symmetric, share one run, one set of stations and one size, keep a web of at least `WEB`, and are confirmed slot by slot by the ONE decider; the single row is byte for byte as before.**
+    `removeBiscuitsPlan(…, 'miter')` the ONE Again/Remove homes; `splineAgainPlan`/`removeSplinesPlan` the spline ones (`miterAgain.ts`); Again changes a corner's kind or material only on an explicit choice; `As now` (`KEEP`) keeps them. Across is a planner input written as `inset` (case corners only), never stored. **Doubled rows are symmetric, share one run, one set of stations and one size, keep a web of at least `WEB`, and are confirmed slot by slot by the ONE decider; the single row is byte for byte as before.**
 
 69. **A miter key kerf is a STORED feature of a part's mitered end; `miterKeys.ts` its ONE home (`keyPrism` the ONE geometry
     reader), `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment, NO zero-skin rule), `keyJoints`
@@ -504,9 +502,9 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     read-only on ANY part sharing its storage (`looseLockedMortises`). Plans and drawings read pairs ONLY from `looseTenonJoints`. Again/Remove never touch a stored rect tenon on the end.
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
-    is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
+    is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader; never a joint condition.
     **An EXISTING mortise is fixed**: a new one meeting one or more, each head-on or SQUARE (a corner leg), is shortened alone to clear every one.
-    **A later shop-made joint that would skip** is staggered, or narrowed and staggered, else skipped in its own words; **a later DOMINO joint that would meet is STAGGERED**; earlier and stored mortises never move (each case: the full text). **LINKED legs: the FACE RULE** (`faceRuleFor`). **On LINKED parts Loose tenon plans the UNION** (one target per Shape; extras REPORTED; a spare union mortise RE-USED, never moved; the full text).
+    **A later joint that would meet is STAGGERED** (a shop-made one narrowed too, else skipped); earlier and stored mortises never move (the full text). **LINKED legs: the FACE RULE** (`faceRuleFor`). **On LINKED parts Loose tenon plans the UNION** (the full text).
     **Doubled rows**: as inv 68's; Auto doubles only where two SOUND rows fit. **Round ends**: on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`).
 
 ## Commands

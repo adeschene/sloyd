@@ -3751,7 +3751,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `removeDowelsPlan` the ONE remover (`removableDowelCount` its count over the SAME walk, `removeDrop`, nothing written: the panel's
       number). An end's DOWEL ROWS are `dowelEndRows(b, end)`: `dowelRow` rows (single, blind, headless, not cam) on the `length` face
       from that end with `entryWoodDepth` defined (entering through the end cut's face). **Dowel again**: `dowelCorners` over the
-      selection (a finder refusal refuses, as Dowel the miters); the DOWELLED corners are those where either end holds dowel rows, else
+      selection (a finder refusal refuses, as Dowel the miters; NO mitered corner at all refuses `DOWEL_AGAIN_NO_CORNER`, or
+      `DOWEL_AGAIN_APRON`, which points to Fit, when a selected part is an apron by `apronOf`: fu 1016 (e)); the DOWELLED corners are those where either end holds dowel rows, else
       `DOWEL_AGAIN_NOTHING`; C9 (`sharedOutsideSelection`) over their parts; a trial with those ends' dowel rows stripped per storage group
       (`stripPerGroup`); then `dowelPlan` on the trial through its scope seam `{ only, kept }` (`DowelScope`, `SplineScope`'s pattern: `only`
       applied right after the finder, BEFORE the already checks; `kept` merged over the fields per corner into `dowelLayout`; no scope:
@@ -4423,6 +4424,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       offered, and RETURNS to `As now` when Again is offered again (a Remove then Undo keeps the kind and wood; the panel stays mounted; both
       adjusted during render, as the stale-material reset, which resets to `As now` while offered). Spline the miters reads
       `As now` as its old defaults (Stopped, Same as the part). Count and the stops stay shown unless Slots is Through.
+      Again's success note is `splinedThroughNote` when Slots is Through, `splinedNote` otherwise (found in the browser check, 2026-12-10).
     - **Biscuit again and Remove biscuits (Biscuit again round, fu 836/852; spec `2026-11-10-sloyd-biscuit-again-design.md`, no schema change):**
       `biscuits.ts` `biscuitAgainPlan` (miters) and `buttAgainPlan` (joints) are the ONE re-planners (the fresh planners over a trial document
       with the old slots of the biscuited joints removed, restricted by `PlanScope`; Size Auto keeps each joint's size), and

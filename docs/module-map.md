@@ -794,7 +794,7 @@ src/
 │   │                     dowelDepthGrid(units) (the grid Auto depths are stored on: 16 per inch, or 25.4 for whole mm)
 │   ├── dowelAgain.ts     Dowel again + Remove dowels (fu 818, inv 66; spec 2026-12-10 again-edits-and-dowels §B; its own module, as miterAgain.ts),
 │   │                     numbers only (no → units edge): dowelEndRows(b, end) (an end's dowel rows: dowelRow, `length` face from that end, entryWoodDepth
-│   │                     defined), dowelAgainPlan(doc, ids, DowelFields) (dowelCorners; the dowelled corners, else DOWEL_AGAIN_NOTHING; C9
+│   │                     defined), dowelAgainPlan(doc, ids, DowelFields) (dowelCorners; no corner at all → DOWEL_AGAIN_NO_CORNER, or DOWEL_AGAIN_APRON when a selected part is an apron (aprons' apronOf, fu 1016 (e)); the dowelled corners, else DOWEL_AGAIN_NOTHING; C9
 │   │                     (sharedOutsideSelection, dowelAgainLinked); stripPerGroup; dowelPlan on the trial through its scope, the KEPT values where a field is
 │   │                     Auto: diameter, depth (entryWoodDepth snapped onto dowelDepthGrid only within EPS), count (only within DOWEL_COUNT_MIN..MAX);
 │   │                     assertCovers), removeDowelsPlan(doc, ids) (one private walk, removeDrop: both rows of every dowelPairings pair touching the
@@ -806,7 +806,7 @@ src/
 │   │                     (fu 677: also DOWEL_JOINTS_HOLDER, DOWEL_TYPE_NOTE and dowelTypeName, the dowel hardware words; drafts, fu 1008)
 │   │                     dowelRatios, dowelScarf, dowelSteep, dowelAlready / Splined / Keyed, dowelTooThin, dowelTooMany, dowelLinkedDisagree, dowelLinkSplit,
 │   │                     dowelOutsideDefinition, dowelFault by kind), the success note (dowelDone), the panel's heading, button and field labels;
-│   │                     fu 818 drafts (copy review fu 1016): DOWEL_AGAIN_BUTTON, DOWEL_AGAIN_NOTHING, dowelAgainLinked, DOWEL_REMOVE_BUTTON,
+│   │                     fu 818 words (copy review fu 1016, decided): DOWEL_AGAIN_BUTTON, DOWEL_AGAIN_NOTHING, DOWEL_AGAIN_NO_CORNER, DOWEL_AGAIN_APRON, dowelAgainLinked, DOWEL_REMOVE_BUTTON,
 │   │                     DOWEL_REMOVE_NOTHING, dowelHolesCount, dowelsRemovedNote
 │   ├── dowelledMiterFixtures.ts TEST-ONLY (never import it from a module): frameMiterPart / caseMiterPart (a mitered part of either corner kind), squareToMiterRow
 │   │                     (the independent oracle of dowelRowAt, DM-R1), and the cases of the square-bore identity snapshot (cutEntrySquare.snapshot.json, G4)
@@ -1773,7 +1773,7 @@ src/
 │                     SplineMiters (splined miters §7.2, inv 68): SplineMiters (in the multi-selection panel for two or more parts, after Dovetails,
 │                     inside its EditLock; renders nothing without a mitered corner (`miterCorners`): `N mitered corners`, Count, Kerf, Depth and the two
 │                     PHYSICAL stops — `Stop at the long point` / `Stop at the other end`, the case-miter meaning under them — and `Across from inside` (fu 772), each blank for Auto; the
-│                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state; `Spline again` (fu 771, store splineMitersAgain) and `Remove splines` with `N spline slots` (removableSplineCount), while a selected part holds a spline slot (then Slots and Spline material lead with `As now`, SPLINE_AS_NOW / KEEP_VALUE, fu 792, 793, the default; reset when Again goes), alone when no corner is offered; mounted for ONE part too, below MiterSlotsPart) and MiterSlotsPart (the single-part `Miter
+│                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state; `Spline again` (fu 771, store splineMitersAgain) and `Remove splines` with `N spline slots` (removableSplineCount), while a selected part holds a spline slot (then Slots and Spline material lead with `As now`, SPLINE_AS_NOW / KEEP_VALUE, fu 792, 793, the default; reset when Again goes, back to As now when it returns; Again's note is splinedThroughNote when Slots is Through), alone when no corner is offered; mounted for ONE part too, below MiterSlotsPart) and MiterSlotsPart (the single-part `Miter
 │                     slots` list after DovetailsPart, only on a slotted part: each slot's bench line, read-only, with Remove — `removeMiterSlot`, C6);
 │                     SplineMiters.test.tsx
                      KeyMiters (keyed miters §7.2, inv 69): KeyMiters (in the multi-selection panel for two or more parts, below SplineMiters,
@@ -1781,7 +1781,7 @@ src/
                      disabled; `N mitered corners`, Count, Kerf, Depth (each blank for Auto) and `Key material` (`Same as the part` stores
                      nothing); the store's `keyMiters` refusal verbatim as the alert, the success note `Keyed N corners, M keys each` from the
                      counts it returns (no `M` when `perCorner` is null); any field change clears the notes; `Key again` (fu 806, store keyMitersAgain)
-                     and `Remove keys` with `N key kerfs` (removableKeyCount), while a selected part holds a kerf (then Key material leads with `As now`, KEY_AS_NOW, fu 793), alone when no corner is offered; mounted for ONE part too, below MiterKeysPart) and MiterKeysPart (the single-part
+                     and `Remove keys` with `N key kerfs` (removableKeyCount), while a selected part holds a kerf (then Key material leads with `As now`, KEY_AS_NOW, fu 792; back to As now when Again returns), alone when no corner is offered; mounted for ONE part too, below MiterKeysPart) and MiterKeysPart (the single-part
                      `Miter keys` list after MiterSlotsPart, only on a keyed part: each kerf's bench line, read-only, with Remove —
                      `removeMiterKey`); KeyMiters.test.tsx
                      DowelMiters (dowelled miters §7, invs 50, 66): DowelMiters (in the multi-selection panel for two or more parts, below KeyMiters, inside
@@ -1789,7 +1789,7 @@ src/
                      Count, Diameter, Depth (each blank for Auto, AutoField from SplineMiters); the store's `dowelMiters` refusal verbatim as the alert, the
                      success note `Dowelled N corners, M dowels each, <d> × <2·depth>`; any field change clears the notes; `Dowel again` (fu 818, store
                      dowelMitersAgain, the same fields and note) and `Remove dowels` (store removeDowels, note `Removed N dowel holes`) with `N dowel holes`
-                     (removableDowelCount), while a selected part holds a dowelEndRows row, alone when no corner is offered); DowelMiters.test.tsx
+                     (removableDowelCount), while a selected part holds a dowelEndRows row, alone when no corner is offered; mounted for ONE part too, in Properties); DowelMiters.test.tsx
                      BiscuitMiters (biscuits §8.1, invs 55, 68): BiscuitMiters (in the multi-selection panel below Dowel the miters, gated on two or more parts, inside its EditLock;
                      renders nothing without a mitered corner; a `biscuitCorners` refusal shows its sentence with the button disabled): Size (Auto, FF, H9, #0, #10, #20; AutoField from
                      SplineMiters) and Count (blank for Auto, 1 to 8); the store's `biscuitMiters` refusal verbatim as the alert; success note `Biscuited N corners, M biscuits each`
