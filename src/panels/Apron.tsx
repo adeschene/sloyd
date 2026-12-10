@@ -58,29 +58,30 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const signature = useStore((s) => pairSignature(worldParts(s.doc), a, b));
   const fallbackTop = useMemo(() => defaultTop(useStore.getState().doc, [a, b]), [signature, units, a, b]);
   const top = typed.top ?? fallbackTop;
-  const fallbackLeg = useMemo(
-    () => defaultLegDepth(useStore.getState().doc, [a, b], { top, width, thickness, dowels, diameter }),
-    [signature, units, a, b, top, width, thickness, dowels, diameter]);
-  const legDepth = typed.legDepth ?? fallbackLeg;
-  const tenon = typed.tenon ?? defaultTenon(thickness, units);
   // fu 676: absent until typed, so Add's options are byte for byte as before; fu 708: the shoulders likewise.
   const setBack = typed.setBack ?? 0;
+  const back = setBack > 0 ? { setBack } : {};
+  // fu 1009: the defaults judge the apron Add plans, so a typed set-back reaches them too.
+  const fallbackLeg = useMemo(
+    () => defaultLegDepth(useStore.getState().doc, [a, b], { top, width, thickness, dowels, diameter, ...back }),
+    [signature, units, a, b, top, width, thickness, dowels, diameter, setBack]);
+  const legDepth = typed.legDepth ?? fallbackLeg;
+  const tenon = typed.tenon ?? defaultTenon(thickness, units);
   const topShoulder = typed.topShoulder ?? apronTopShoulder(units);
   const bottomShoulder = typed.bottomShoulder ?? apronBottomShoulder(units);
   const shoulders = typed.topShoulder !== undefined || typed.bottomShoulder !== undefined ? { shoulders: { top: topShoulder, bottom: bottomShoulder } } : {};
-  const back = setBack > 0 ? { setBack } : {};
   // 0 when a linked mate's apron would need the shared mortise the other way (AT-SD10), memoised as the length.
   const fallbackOffset = useMemo(
     () => (joint === 'tenons'
-      ? defaultTenonOffset(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon, ...shoulders })
+      ? defaultTenonOffset(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon, ...shoulders, ...back })
       : apronTenonOffset(units)),
-    [joint, signature, units, a, b, top, width, thickness, tenon, topShoulder, bottomShoulder]);
+    [joint, signature, units, a, b, top, width, thickness, tenon, topShoulder, bottomShoulder, setBack]);
   const offset = typed.offset ?? fallbackOffset;
   const fallbackLength = useMemo(
     () => (joint === 'tenons'
-      ? defaultTenonLength(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon, offset, ...shoulders })
+      ? defaultTenonLength(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon, offset, ...shoulders, ...back })
       : 0),
-    [joint, signature, units, a, b, top, width, thickness, tenon, offset, topShoulder, bottomShoulder]);
+    [joint, signature, units, a, b, top, width, thickness, tenon, offset, topShoulder, bottomShoulder, setBack]);
   const tenonLength = typed.tenonLength ?? fallbackLength;
   const commit = (k: keyof typeof typed) => (v: number) => { setTyped((t) => ({ ...t, [k]: v })); setError(null); };
   const flag = (k: string) => (r: boolean) => setRefused((f) => (f[k] === r ? f : { ...f, [k]: r }));

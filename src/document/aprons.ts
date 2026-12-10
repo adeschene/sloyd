@@ -755,18 +755,22 @@ export function defaultTop(doc: SloydDocument, legIds: [string, string]): number
  * on the leg with only those rows. Both adjacent faces are tried (the planner does not know which neighbour the leg has); a
  * face whose bores pass the tilt bound is skipped. The smaller over the two legs. When the frame refuses, or Add's own bore
  * is past the tilt bound (Add refuses either way), the cap; when not even one step is clear, one step.
+ * fu 1009: with a set-back, Add's bores are judged on Add's own frame (`addFrame`, its refusals the cap as any refusing frame's),
+ * and the adjacent set is the symmetric neighbour's, its line set back the same way (`setBackAt`; none where it passes the
+ * middle, which Add refuses). Absent or 0: byte for byte as before.
  */
 export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
-  o: Pick<ApronOptions, 'top' | 'width' | 'thickness' | 'dowels' | 'diameter'>): number {
+  o: Pick<ApronOptions, 'top' | 'width' | 'thickness' | 'dowels' | 'diameter' | 'setBack'>): number {
   const units = doc.units;
   const cap = Math.round(pick(APRON_LEG_DEPTH_CAP, units) / snapStep(units));
   const world = worldParts(doc);
   const legs = legIds.map((id) => world.find((b) => b.id === id)!) as [Board, Board];
-  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 }, units);
+  const f = addFrame(doc, legs, legIds, o);
   if (typeof f === 'string' || !Number.isInteger(o.dowels) || o.dowels < 1) return steps(cap, units);
   const k = f.axis;
   const c = k === 0 ? 2 : 0;
   const ys = stationYs(o.top, o.width, o.dowels, 0);
+  const mid = pieceMiddle(world, parentPath(legIds[0]), f.ends[0][1]);
   const along = (axis: 0 | 2, s: 1 | -1): V3 => { const v: V3 = [0, 0, 0]; v[axis] = s; return v; };
   let n = cap;
   for (const i of [0, 1] as const) {
@@ -776,6 +780,8 @@ export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
     const ax = partAxis(leg);
     const t = (o.top - o.width / 2 - ax.p[1]) / ax.u[1];
     const at: V3 = [ax.p[0] + t * ax.u[0], 0, ax.p[2] + t * ax.u[2]];
+    // fu 1009: the neighbour is set back as Add would set it back (none where its plane passes the middle: Add refuses it).
+    at[k] += setBackAt(at[k], mid[k], k, o.setBack) ?? 0;
     // Each candidate depth: null when Add's own bore is too steep, else whether every adjacent face is clear.
     const clear = (depth: number): boolean | null => {
       const mine: HoleRow[] = [];
@@ -853,14 +859,20 @@ const shouldersOf = (o: Pick<TenonApronOptions, 'shoulders'>, units: Units): { t
 
 /** Add's typed set-back as the frame's signed cross offset (fu 676, the user's ruling 2026-12-10: inward from centred, toward the
  *  middle of the piece, `outsideSign`'s middle): 0 for none; null when the set-back is above 0 but the centred apron's plane passes
- *  within 1e-9 of that middle (a lone pair of legs: no inside to set it back toward), which Add refuses. The ONE place a set-back
- *  becomes an offset. */
+ *  within 1e-9 of that middle (a lone pair of legs: no inside to set it back toward), which Add refuses. Through `setBackAt`, the
+ *  ONE place a set-back becomes an offset. */
 function setBackOffset(doc: SloydDocument, legIds: [string, string], f0: ApronFrame, setBack: number | undefined): number | null {
-  if (!setBack) return 0;
   const c = f0.axis === 0 ? 2 : 0;
-  const mid = pieceMiddle(worldParts(doc), parentPath(legIds[0]), f0.ends[0][1]);
-  if (Math.abs(f0.ends[0][c] - mid[c]) <= EPS) return null;
-  return -outsideSign(doc, legIds, f0) * setBack;
+  return setBackAt(f0.ends[0][c], pieceMiddle(worldParts(doc), parentPath(legIds[0]), f0.ends[0][1])[c], c, setBack);
+}
+
+/** A set-back as a signed offset along the cross axis `cross` of a centre plane at `at` (fu 676; fu 1009): 0 for none; null when
+ *  `at` is within 1e-9 of the piece's middle `mid` (no inside); else `setBack` toward `mid` (`awayFrom`'s opposite). Read by
+ *  `setBackOffset` (Add's own apron) and by the defaults' symmetric neighbour (`defaultLegDepth`, `defaultTenonLength`). */
+function setBackAt(at: number, mid: number, cross: 0 | 2, setBack: number | undefined): number | null {
+  if (!setBack) return 0;
+  if (Math.abs(at - mid) <= EPS) return null;
+  return -awayFrom(at, mid, cross) * setBack;
 }
 
 /** The frame Add plans (fu 676): `apronFrame` centred, then, for a set-back, again at its offset (`setBackOffset`). The set-back's
@@ -1082,7 +1094,8 @@ function linkedOutsideClash(doc: SloydDocument, legs: readonly [Board, Board], f
  * The panel's default Offset (spec §4.2 as amended, Amended (build) AT-SD10): `APRON_TENON_OFFSET` (1/8", 3 mm), or 0 when a
  * leg of the pair is linked to a mate whose apron's outside lies the other way (`linkedOutsideClash`, THE decider Add's
  * refusal uses too). When the frame refuses, a size is not positive or the tenon leaves no shoulder, the default (Add refuses
- * either way). Memoised per pair by the panel (as `defaultTenonLength`, which then runs at it).
+ * either way). Memoised per pair by the panel (as `defaultTenonLength`, which then runs at it). fu 1009: judged on Add's own
+ * frame (`addFrame`, as Add's refusal is), so a typed set-back reaches it; a set-back Add refuses gives the default.
  */
 export function defaultTenonOffset(doc: SloydDocument, legIds: [string, string], o: Omit<TenonApronOptions, 'tenonLength' | 'offset'>): number {
   const units = doc.units;
@@ -1093,7 +1106,7 @@ export function defaultTenonOffset(doc: SloydDocument, legIds: [string, string],
   const world = worldParts(doc);
   const legs = legIds.map((id) => world.find((b) => b.id === id)) as [Board | undefined, Board | undefined];
   if (!legs[0] || !legs[1]) return plain;
-  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 }, units);
+  const f = addFrame(doc, legs as [Board, Board], legIds, o);
   if (typeof f === 'string') return plain;
   return linkedOutsideClash(doc, legs as [Board, Board], f, o) ? 0 : plain;
 }
@@ -1322,6 +1335,8 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
  * the frame refuses, a size or the offset is out of Add's range, or Add's own mortise is past the tilt bound (Add refuses
  * either way), the cap;
  * when not even one step is clear, one step. Memoised per pair by the panel (as `defaultLegDepth`).
+ * fu 1009: with a set-back, as `defaultLegDepth`'s: Add's own frame (`addFrame`), and the adjacent mortise's centre line set back
+ * the same way before the offset moves it toward that apron's outside. Absent or 0: byte for byte as before.
  */
 export function defaultTenonLength(doc: SloydDocument, legIds: [string, string], o: Omit<TenonApronOptions, 'tenonLength'>): number {
   const units = doc.units;
@@ -1329,7 +1344,7 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
   const world = worldParts(doc);
   const legs = legIds.map((id) => world.find((b) => b.id === id)!) as [Board, Board];
   const sizes = [o.top, o.width, o.thickness, o.tenon].every((v) => Number.isFinite(v) && v > 0);
-  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 }, units);
+  const f = addFrame(doc, legs, legIds, o);
   if (typeof f === 'string' || !sizes || !(o.offset >= 0) || o.tenon >= o.thickness || o.offset >= (o.thickness - o.tenon) / 2) {
     return steps(cap, units);
   }
@@ -1346,8 +1361,9 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
   for (const i of [0, 1] as const) {
     const leg = legs[f.legOf[i]]!;
     const at = axisPointAt(leg, ym);
-    // The adjacent apron runs along `c`; its outside is along `k`, away from the middle.
-    const theirCross = at[k] + awayFrom(at[k], mid[k], k) * o.offset;
+    // The adjacent apron runs along `c`; its outside is along `k`, away from the middle; fu 1009: its centre plane set back as
+    // Add would set it back (none where it passes the middle: Add refuses it).
+    const theirCross = at[k] + (setBackAt(at[k], mid[k], k, o.setBack) ?? 0) + awayFrom(at[k], mid[k], k) * o.offset;
     const clear = (len: number): boolean | null => {
       const mine = mortiseFor(leg, f.entries[i], worldTenonAt(f, i, sec.y, sec.cross, { width: sec.width, tenon: o.tenon }, len + clr));
       if (mine === null) return null;
