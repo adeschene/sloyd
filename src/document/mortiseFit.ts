@@ -1,7 +1,7 @@
 import type { Board, CutFrom, Dimension, Mortise, RectTenon, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER, snapStep } from './geometry';
-import { mortiseFor, type WorldTenon } from './aprons';
+import { mortiseFor, mortiseNullCause, type WorldTenon } from './aprons';
 import { seatedInMortise } from './mortiseJoints';
 import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf, withMortises } from './mortises';
 import { hasHaunch, rectTenonCorners, rectTenonsOf, sectionOf } from './rectTenons';
@@ -207,7 +207,7 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   if (thru === null) {
     // Copy review fu 756 F: a null with the haunch but not without it is the haunch pairing (the width edge across the face: an
     // infinite twist); the tilt bound does not read the haunch, so a null without it is the real tilt-bound refusal.
-    if (w.haunch && mortiseFor(receiver, entry, { ...w, haunch: undefined, through: true }) !== null) return mortiseFitHaunchAcross(nameOf(part), nameOf(receiver));
+    if (mortiseNullCause(receiver, entry, { ...w, through: true }) === 'haunch') return mortiseFitHaunchAcross(nameOf(part), nameOf(receiver));
     return mortiseFitTooSteep(nameOf(receiver));
   }
   const pairing = useTurned ? turned : w;
