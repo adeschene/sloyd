@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../store/store';
 import { formatLength, isMetric } from '../units/length';
-import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
+import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
@@ -338,7 +338,9 @@ export function Holes({ board }: { board: Board }) {
   const stale = useMemo(() => {
     if (legs.length === 0) return [];
     const names = displayNames(doc);
-    return legs.filter((l) => staleSocketOf(board, l) !== null).map((l) => ({ id: l.id, text: socketStale(names.get(l.id) ?? l.name) }));
+    // A leg moved past its top orphans its socket (fu 456 (2)): `orphanSockets`, the pairing Bore leg sockets again replaces.
+    const orphans = orphanSockets(board, legs);
+    return legs.filter((l) => staleSocketOf(board, l) !== null || orphans.has(l.id)).map((l) => ({ id: l.id, text: socketStale(names.get(l.id) ?? l.name) }));
   }, [doc, board, legs]);
   // The stale socket note's tenon twin (round tenons spec §6.4): a leg found under this seat whose top tenon is not seated
   // in it.

@@ -368,6 +368,45 @@ export function staleSocketOf(seat: Board, leg: Board, skip: ReadonlySet<string>
   return null;
 }
 
+/**
+ * fu 456 (2): the ORPHANED sockets `staleSocketOf`'s line test misses — a leg moved or resized farther than its top's
+ * half-width, so its old socket's axis line no longer meets the top. Each pairing, leg id → row, holds only ONE TO ONE:
+ * - the row is one `socketRow` could have written (a single headless TILTED THROUGH bore from the seat's top, as
+ *   `staleSocketOf` reads), and no leg's socket (`isSocketOf`) or line-stale socket (`staleSocketOf`);
+ * - the leg has neither;
+ * - the row's bore lies along the leg's axis (parallel, 1e-9: a move or resize keeps the lean, so the direction is the
+ *   old socket's); its diameter is not compared (Bore re-bores another diameter in place, fu 453);
+ * - and that row is the ONLY such row for that leg, and that leg the ONLY such leg for that row.
+ * Anything ambiguous pairs nothing (as before fu 456). A hand-bored angled hole along no leg's axis (a spindle's) is never
+ * paired. Read by the Holes panel's stale note and by Bore leg sockets again (`copyPlan`: replaced IN PLACE, the id kept),
+ * so the two cannot disagree. `legs` are `legsUnder`'s.
+ */
+export function orphanSockets(seat: Board, legs: readonly Board[]): Map<string, HoleRow> {
+  const out = new Map<string, HoleRow>();
+  const entry = entryOf(seat);
+  const taken = new Set<string>();
+  const needing: { leg: Board; u: V3 }[] = [];
+  for (const leg of legs) {
+    const ax = legAxis(leg);
+    if (!ax) continue;
+    const own = seat.holes.find((r) => isSocketOf(seat, r, leg)) ?? staleSocketOf(seat, leg);
+    if (own) taken.add(own.id);
+    else needing.push({ leg, u: ax.u });
+  }
+  if (needing.length === 0) return out;
+  const rows = seat.holes.filter((r) => !taken.has(r.id) && r.count === 1 && r.depth === 'through' && r.head === undefined
+    && r.face === entry.face && r.from === entry.from && isTilted(r));
+  const along = (r: HoleRow, u: V3) => { const [m, f] = boreEnds(seat, r); return norm(cross(unit(sub(f, m)), u)) <= EPS; };
+  const fits = new Map(needing.map((n) => [n.leg.id, rows.filter((r) => along(r, n.u))]));
+  for (const n of needing) {
+    const mine = fits.get(n.leg.id)!;
+    if (mine.length !== 1) continue;
+    const row = mine[0]!;
+    if (needing.filter((m) => fits.get(m.leg.id)!.includes(row)).length === 1) out.set(n.leg.id, row);
+  }
+  return out;
+}
+
 /** One copy's outcome: its new world rows (placeholder ids for new sockets), the legs it bores, its first fault, and every
  *  leg that HAS its socket after the plan (bored now, or found already bored) with that row: the legs Tenon the legs fits. */
 interface CopyPlan { rows: HoleRow[]; bored: Board[]; tooWide: Board | null; faults: string[]; socketed: { leg: Board; row: HoleRow }[] }
@@ -390,7 +429,9 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
   let tooWide: Board | null = null;
   const faulted: string[] = [];
   let k = 0;
-  for (const leg of legsUnder(world, seat)) {
+  const legs = legsUnder(world, seat);
+  const orphans = orphanSockets(seat, legs); // fu 456 (2): read on the seat as it stands, as the Holes note reads it
+  for (const leg of legs) {
     const mine = seat.holes.find((r) => !claimed.has(r.id) && isSocketOf(seat, r, leg));
     // A matched socket of THIS diameter (1e-9) is left alone; one of another is re-bored at it in place (fu 453): every
     // other field and the id kept, judged as a new socket is (too wide, its faults). A re-bore that faults leaves the old
@@ -398,7 +439,8 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
     if (mine && Math.abs(mine.diameter - diameter) <= EPS) { claimed.add(mine.id); socketed.push({ leg, row: mine }); continue; }
     if (mine) claimed.add(mine.id);
     if (diameter >= Math.min(leg.width, leg.thickness)) { tooWide ??= leg; continue; }
-    const stale = mine ?? staleSocketOf(seat, leg, claimed);
+    const orphan = orphans.get(leg.id);
+    const stale = mine ?? staleSocketOf(seat, leg, claimed) ?? (orphan && !claimed.has(orphan.id) ? orphan : null);
     const row: HoleRow = mine ? { ...mine, diameter } : { ...socketRow(seat, leg, diameter), id: stale ? stale.id : trialId(k++) };
     // Past the ONE tilt bound the loader would drop the row (final review F1): a faulted socket, named, nothing written.
     if (!withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0)) {
