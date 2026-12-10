@@ -8,7 +8,7 @@ import { miterSlotFaults } from '../document/miterSlotFaults';
 import { biscuitSlotRow } from '../document/biscuitText';
 import {
   MITER_SLOTS_HEADING, MITER_SLOT_REMOVE, SPLINE_BUTTON, SPLINE_COUNT, SPLINE_FIELD_COUNT, SPLINE_FIELD_DEPTH, SPLINE_FIELD_KERF,
-  SPLINE_FIELD_MATERIAL, SPLINE_FIELD_SLOTS, SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_MATERIAL_SAME, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
+  SPLINE_FIELD_ACROSS, SPLINE_FIELD_MATERIAL, SPLINE_FIELD_SLOTS, SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_MATERIAL_SAME, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
   SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote,
 } from '../document/splineText';
 import { catalogOf } from '../document/materials';
@@ -92,8 +92,9 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const [count, setCount] = useState<number | null>(null);
   const [kerf, setKerf] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
+  const [across, setAcross] = useState<number | null>(null);
   const [stops, setStops] = useState<[number | null, number | null]>([null, null]);
-  const [bad, setBad] = useState<[boolean, boolean, boolean, boolean, boolean]>([false, false, false, false, false]);
+  const [bad, setBad] = useState<[boolean, boolean, boolean, boolean, boolean, boolean]>([false, false, false, false, false, false]);
   const [through, setThrough] = useState(false);
   const [material, setMaterial] = useState<string | null>(null);
   // A picked material that has left the catalog (a custom material deleted, or pruned with its last user, inv 49) resets to
@@ -109,14 +110,14 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   // Hidden, the fields unmount and their drafts go, so their parse errors go too (final review; Through's own reset of the fields
   // it hides is the same rule): adjusted during render, as the material above, or a stale flag would keep the button disabled
   // with no error shown once the corners come back.
-  if (hidden && bad.some(Boolean)) setBad([false, false, false, false, false]);
+  if (hidden && bad.some(Boolean)) setBad([false, false, false, false, false, false]);
   if (hidden) return null;
   const refusal = typeof corners === 'string' ? corners : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= COUNT_MAX ? Number(t) : null);
   const showLen = (v: number) => formatLength(v, units);
   const run = () => {
-    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops, through, material });
+    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops, through, material, across });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? (through ? splinedThroughNote(r.corners) : splinedNote(r.corners, r.perCorner)) : null);
   };
@@ -127,7 +128,7 @@ export function SplineMiters({ ids }: { ids: string[] }) {
       <div className="field-grid field-grid-2">
         <div className="field">
           <label htmlFor={slotsId}>{SPLINE_FIELD_SLOTS}</label>
-          <select id={slotsId} className="input" value={through ? 'through' : 'stopped'} onChange={(e) => { setThrough(e.target.value === 'through'); setBad((p) => [false, p[1], p[2], false, false]); clear(); }}>
+          <select id={slotsId} className="input" value={through ? 'through' : 'stopped'} onChange={(e) => { setThrough(e.target.value === 'through'); setBad((p) => [false, p[1], p[2], false, false, p[5]]); clear(); }}>
             <option value="stopped">{SPLINE_SLOTS_STOPPED}</option>
             <option value="through">{SPLINE_SLOTS_THROUGH}</option>
           </select>
@@ -149,6 +150,8 @@ export function SplineMiters({ ids }: { ids: string[] }) {
       <div className="field-grid field-grid-2">
         <AutoField label={SPLINE_FIELD_DEPTH} value={depth} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setDepth(n); clear(); }} onErrorChange={flag(2)} />
+        <AutoField label={SPLINE_FIELD_ACROSS} value={across} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
+          onCommit={(n) => { setAcross(n); clear(); }} onErrorChange={flag(5)} />
       </div>
       {!through && <div className="field-grid field-grid-2">
         <AutoField label={SPLINE_FIELD_STOP_FIRST} value={stops[0]} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}

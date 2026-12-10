@@ -154,6 +154,12 @@ export function splineMeetsAt(name: string, end: 'min' | 'max', stop: 0 | 1): st
   return `The spline slot in ${endMiter(name, end)} would run into another cut, hole or joint — raise the stop at ${stop === 0 ? 'the long point' : 'the other end'}.`;
 }
 /** A cut on the part the slots would meet that no stop can clear with a slot left (SM-R14). */
+/** Fu 772: a typed `Across from inside` on a FRAME corner, whose miter has no inside face across it. Draft words (copy review fu 1014). */
+export const splineAcrossFrame = (a: string, b: string) => `The miter between ${a} and ${b} is a frame miter, with no inside face to measure Across from — leave Across on Auto.`;
+/** Fu 772: a typed Across that runs the slot off the shared miter face. Draft words (copy review fu 1014). */
+export const splineAcrossOut = (a: string, b: string) => `At that Across the slots would run off the miter between ${a} and ${b} — reduce Across.`;
+/** Fu 772: a typed Across that leaves less than the wall beside the slot, or no Auto depth. Draft words (copy review fu 1014). */
+export const splineAcrossWall = (a: string, b: string) => `At that Across the slots in the miter between ${a} and ${b} would leave too thin a wall — move them toward the middle.`;
 export const splineCutInTheWay = (name: string) => `A cut in ${name} sits where the spline slots would go, and no stop clears it — move or remove the cut first.`;
 
 /** Spline the miters, Through (through splines spec §6): the two sides' miter faces are not each whole and equal along u, so a
@@ -209,6 +215,8 @@ export const SPLINE_FIELD_SLOTS = 'Slots';
 export const SPLINE_SLOTS_STOPPED = 'Stopped';
 export const SPLINE_SLOTS_THROUGH = 'Through';
 export const SPLINE_FIELD_MATERIAL = 'Spline material';
+/** Fu 772: the typed place across the miter, from its inside face; blank is Auto (centred). Draft words (copy review fu 1014). */
+export const SPLINE_FIELD_ACROSS = 'Across from inside';
 export const SPLINE_MATERIAL_SAME = 'Same as the part';
 export const SPLINE_PLACEHOLDER = 'Auto';
 export const SPLINE_STOPS_NOTE = 'On a case miter, the first stop is at the lower end.';

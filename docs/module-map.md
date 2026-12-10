@@ -652,7 +652,7 @@ src/
 │   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end; its candidate test is cornerCandidates, shared
 │   │                     with keyedMiters' keyCorners, each planner's words a CornerWords), SplineFields, splinePlan (THE planner, pure:
 │   │                     fields, corners, already-slotted, Auto depth then stops (stock faces, angle cuts and rect cut regions: regionNeed, SM-R14) then `long`
-│   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt); THROUGH: whole equal faces
+│   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt); ACROSS (fu 772: `SplineFields.across`, null/absent centred as before; typed, from the case miter's INSIDE face, side 1 read through world points; acrossPlace refuses a frame corner, a slot off the shared face, a mouth within the wall, or no Auto depth at the place — depthLimit per side); THROUGH: whole equal faces
 │   │                     (splineThroughLengths), one slot per side, no stops, a `meets` named by kind (splineThroughMeets); `material` on both slots or
 │   │                     neither, a catalog id (SPLINE_MATERIAL_UNKNOWN); storage-target agreement
 │   │                     at 1e-9 in ANY order (a multiset, fu 958: sameInAnyOrder), C14, the link post-condition, then the recogniser ASSERTION; those three and the write are the shared oneTargetPerGroup,
@@ -1734,7 +1734,7 @@ src/
 │                     kept line `Kept exactly as is: <name> (<reasons>), …` through keptLine (each name with its own `why`; copy review 2026-10-27);
 │                     SplineMiters (splined miters §7.2, inv 68): SplineMiters (in the multi-selection panel for two or more parts, after Dovetails,
 │                     inside its EditLock; renders nothing without a mitered corner (`miterCorners`): `N mitered corners`, Count, Kerf, Depth and the two
-│                     PHYSICAL stops — `Stop at the long point` / `Stop at the other end`, the case-miter meaning under them — each blank for Auto; the
+│                     PHYSICAL stops — `Stop at the long point` / `Stop at the other end`, the case-miter meaning under them — and `Across from inside` (fu 772), each blank for Auto; the
 │                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state) and MiterSlotsPart (the single-part `Miter
 │                     slots` list after DovetailsPart, only on a slotted part: each slot's bench line, read-only, with Remove — `removeMiterSlot`, C6);
 │                     SplineMiters.test.tsx

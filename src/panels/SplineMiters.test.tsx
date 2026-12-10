@@ -93,6 +93,20 @@ describe('the Spline the miters section', () => {
     expect(s().past.length).toBe(0);
   });
 
+  it('fu 772: a typed Across on the real store places the slots; a parse error disables the button', async () => {
+    const user = userEvent.setup();
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    await user.type(field('Across from inside'), 'abc');
+    await user.tab();
+    expect(button().disabled).toBe(true);
+    await user.clear(field('Across from inside'));
+    await user.type(field('Across from inside'), '1/4');
+    await user.tab();
+    expect(button().disabled).toBe(false);
+    await user.click(button());
+    expect(s().past.length).toBe(1);
+    expect(worldParts(s().doc).every((b) => (b.miterSlots ?? []).length === 2)).toBe(true);
+  });
   it('a case miter box shows the section too', () => {
     open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
     expect(screen.getAllByText('4 mitered corners')[0]!).toBeTruthy();
@@ -214,6 +228,18 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     await user.click(button());
     expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ through: true, material: 'walnut' }));
     expect(screen.getByText('Splined 4 corners with through splines')).toBeTruthy();
+  });
+  it('fu 772: Across from inside is Auto by default (submits null) and a typed length submits in the document units', async () => {
+    const user = userEvent.setup();
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    expect(field('Across from inside').placeholder).toBe('Auto');
+    const fn = spy();
+    await user.click(button());
+    expect(fn).toHaveBeenLastCalledWith(BOX, expect.objectContaining({ across: null }));
+    await user.type(field('Across from inside'), '1/4');
+    await user.tab();
+    await user.click(button());
+    expect(fn).toHaveBeenLastCalledWith(BOX, expect.objectContaining({ across: 0.25 }));
   });
   it('the default submits through: false, material: null; the select lists Same as the part first', async () => {
     const user = userEvent.setup();

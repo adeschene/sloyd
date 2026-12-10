@@ -28,6 +28,7 @@ import {
   SPLINE_COUNT, SPLINE_MATERIAL_UNKNOWN, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE, splineAlready, splineAlreadyDowelled, splineCompound, splineDifferentWays, splineFault,
   splineCutInTheWay, splineLeaning, splineLinkedDisagree, splineLinkSplit, splineMeetsAt, splineOffset, splineOutsideDefinition,
   splineRatios, splineThroughLengths, splineThroughMeets, splineTooShort, splineTwoParts, type ThroughMeetsKind,
+  splineAcrossFrame, splineAcrossOut, splineAcrossWall,
 } from './splineText';
 import { add, dot, scale, sub } from './vec';
 import { EPS } from './tolerance';
@@ -524,6 +525,9 @@ export function miterCorners(flat: FlatDocument, ids: readonly string[]): MiterC
  *  catalog id written on BOTH slots of every pair, stopped or through; `null` is `Same as the part` and writes no key. */
 export interface SplineFields {
   count: number; kerf: number | null; depth: number | null; stops: [number | null, number | null]; through: boolean; material: string | null;
+  /** Fu 772 (ruling R4): the distance from the miter's INSIDE (heel) face to the slot's near face, measured across the miter face
+   *  (its v) on a CASE corner; absent or null is Auto, the slot centred across the shared face (byte for byte as before). */
+  across?: number | null;
 }
 
 /** The plan: every slotted WORLD part (its occurrence id) with its full new world board; `corners` splined, `perCorner` slots
@@ -782,7 +786,7 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  */
 export function splinePlan(doc: SloydDocument, ids: readonly string[], f: SplineFields): SplinePlan | string {
   if (!f.through && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= COUNT_MAX)) return SPLINE_COUNT;
-  if (![f.kerf, f.depth, ...(f.through ? [] : f.stops)].every(positiveOrAuto)) return SPLINE_SIZE_POSITIVE;
+  if (![f.kerf, f.depth, ...(f.through ? [] : f.stops), f.across ?? null].every(positiveOrAuto)) return SPLINE_SIZE_POSITIVE;
   if (f.material !== null && catalogOf(doc).get(f.material) === undefined) return SPLINE_MATERIAL_UNKNOWN;
   const kind: SlotKind = { through: f.through, material: f.material };
   const flat = flatDocument(doc);
@@ -811,7 +815,10 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   for (const c of found) {
     const [A, B] = c.sides;
     const runLen = A.r[1] - A.r[0];
-    const y0 = (s: Side) => (s.q[0] + s.q[1] - kerf) / 2;
+    // Across (fu 772): Auto centres the slot across the shared face (as before); a typed Across places it from the inside face.
+    const placed = acrossPlace(c, f.across ?? null, kerf, rules.wall);
+    if (typeof placed === 'string') return placed;
+    const y0 = placed ?? ((s: Side) => (s.q[0] + s.q[1] - kerf) / 2);
     // THROUGH (spec §6): each side's shared run must be its WHOLE face, and the two faces equally long (within `TOUCH`), or the
     // spline would stop inside one of them.
     if (f.through) {
@@ -820,6 +827,8 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     }
     const depth = f.depth ?? floorTo(Math.min(DEPTH_CAP, Math.min(A.b.thickness, B.b.thickness) / 2,
       ...c.sides.map((s) => depthLimit(s, y0(s), kerf, rules.wall))));
+    // A typed Across whose place leaves Auto no depth inside the wall on either side (`depthLimit`, per side at the place).
+    if (placed !== null && !(depth > 0)) return splineAcrossWall(A.b.name, B.b.name);
     // A through slot has no stops and no planned run (rectangular cut regions are the decider's: §4a waives them); one per side.
     if (f.through) {
       for (const s of c.sides) planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots: [{ x0: 0, long: s.f.U, y0: y0(s), short: kerf, depth }] }]);
@@ -875,6 +884,35 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   const parts = finishSlotPlan(doc, flat, found, planned, confirmed, SPLINE_PLAN_WORDS, splineJoints, 'splinePlan', 'spline joint');
   if (typeof parts === 'string') return parts;
   return { parts, corners: found.length, perCorner: N };
+}
+
+/**
+ * A typed Across's place (fu 772, ruling R4), per side, or null for Auto (centred), or a refusal. The distance `across` runs
+ * from the miter's INSIDE (heel) face to the slot's near face, along the face's v: the inside face is the thickness side
+ * opposite the long point (`miterLongSide`), and v runs toward +thickness, so on side `A` (the corner's side 0) the near face
+ * sits at `across` from v = 0 when the long point is at thickness max, else at `V − across − kerf`. Side `B` takes the SAME
+ * world line, read in its own face coordinates through world points (never a hand reflection, inv 44), so the two mouths
+ * coincide and `splineJoints` pairs them; the stored flags are `worldSlot0`'s. Refusals: a FRAME corner (its miter slopes
+ * across the width, so across its face lies no inside face: `splineAcrossFrame`); a slot running out of the shared face on
+ * either side (`splineAcrossOut`); a mouth edge within `wall` of either edge of the shared face (`splineAcrossWall`).
+ */
+function acrossPlace(c: FoundCorner, across: number | null, kerf: number, wall: number): ((s: Side) => number) | null | string {
+  if (across === null) return null;
+  const [A, B] = c.sides;
+  const ma = slotMiter(A.b, A.end)!;
+  if (ma.along !== 'thickness') return splineAcrossFrame(A.b.name, B.b.name);
+  const ya = miterLongSide(ma, A.b) === 'max' ? across : A.f.V - across - kerf;
+  const yb = Math.min(...[ya, ya + kerf].map((y) => dot(sub(add(A.o, scale(A.v, y)), B.o), B.v)));
+  const at = new Map<Side, number>([[A, ya], [B, yb]]);
+  for (const s of c.sides) {
+    const y = at.get(s)!;
+    if (y < s.q[0] - EPS || y + kerf > s.q[1] + EPS) return splineAcrossOut(A.b.name, B.b.name);
+  }
+  for (const s of c.sides) {
+    const y = at.get(s)!;
+    if (y < s.q[0] + wall - EPS || y + kerf > s.q[1] - wall + EPS) return splineAcrossWall(A.b.name, B.b.name);
+  }
+  return (s) => at.get(s)!;
 }
 
 /** One planned end of a corner: its side, its corner and its slots (part-local, before any mirror flag), in shared order. */
