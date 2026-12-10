@@ -91,7 +91,7 @@ export const HARDWARE_PRESETS: readonly { name: string; packSize: number }[] = [
 ];
 
 export function sameHardwareType(a: HardwareType, b: HardwareType): boolean {
-  return a.id === b.id && a.name === b.name && a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && a.biscuit === b.biscuit && a.domino === b.domino && a.dowel === b.dowel;
+  return a.id === b.id && a.name === b.name && a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && a.biscuit === b.biscuit && a.domino === b.domino && a.dowel === b.dowel && a.weight === b.weight;
 }
 
 /** `doc` with its hardware types replaced by `next`: the SAME object when `next` is undefined or equal type by type

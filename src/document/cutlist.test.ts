@@ -522,8 +522,8 @@ describe('sheet nesting on the cut list', () => {
   it("uses the document's kerf", () => {
     const four = Array.from({ length: 4 }, () => (
       { material: 'plywood', thickness: 0.75, length: 24, width: 12 }));
-    const tight = { ...docWith(...four), stock: { kerf: 0 } };
-    const wide = { ...docWith(...four), stock: { kerf: 0.125 } };
+    const tight = { ...docWith(...four), stock: { ...docWith(...four).stock, kerf: 0 } };
+    const wide = { ...docWith(...four), stock: { ...docWith(...four).stock, kerf: 0.125 } };
     expect(buildCutList(tight).groups[0].nesting!.sheets[0].parts.map((p) => p.x))
       .toEqual([0, 24, 48, 72]);
     expect(buildCutList(wide).groups[0].nesting!.sheets[0].parts.map((p) => p.y))

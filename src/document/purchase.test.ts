@@ -21,7 +21,7 @@ const shopWith = (over: Record<string, MaterialBuying>): ShopSettings => {
   const s = defaultShop();
   return { ...s, materials: { ...s.materials, ...over } };
 };
-const docOf = (boards: Board[], kerf = 0.125): FlatDocument => ({ ...createDocument('T'), stock: { kerf }, boards });
+const docOf = (boards: Board[], kerf = 0.125): FlatDocument => ({ ...createDocument('T'), stock: { ...createDocument('T').stock, kerf }, boards });
 const purchase = (boards: Board[], shop: ShopSettings, kerf?: number) => {
   const doc = docOf(boards, kerf);
   return buildPurchase(doc, buildCutList(doc), shop);
@@ -815,7 +815,7 @@ describe('a through spline\'s blank never reads short in Buying (C9, final revie
     const f = slotFace(b, end)!;
     return { id: `t${end}`, end, through: true as const, insetFrom: 'min' as const, inset: (f.V - 0.125) / 2, short: 0.125, depth: 0.375 };
   }) }));
-  const docAt = (boards: Board[], units: Units): FlatDocument => ({ ...createDocument('Box'), units, stock: { kerf: 0.125 }, boards: boards.map((b) => ({ ...b, material: 'pine' })) });
+  const docAt = (boards: Board[], units: Units): FlatDocument => ({ ...createDocument('Box'), units, stock: { ...createDocument('Box').stock, kerf: 0.125 }, boards: boards.map((b) => ({ ...b, material: 'pine' })) });
   const splinePlaced = (p: ReturnType<typeof buildPurchase>) =>
     p.entries.flatMap((e) => e.layouts.flatMap((l) => l.nesting.sheets.flatMap((s) => s.parts))).filter((q) => q.boardId.startsWith('#spline:'));
 
