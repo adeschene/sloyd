@@ -1,4 +1,5 @@
-import type { BandType, Board, FlatDocument } from './types';
+import type { BandType, Board, FlatDocument, HardwareType, SloydDocument } from './types';
+import { hardwareTotals, selectionHardware, unmarkedBiscuitNames } from './hardware';
 import { bodyVolume, partGeometry, type PartGeometry } from './bodies';
 import { strips, type Strip } from './banding';
 import { catalogOf, type MaterialCatalog } from './materials';
@@ -25,6 +26,9 @@ import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
  *   (`splineFills`, `keyedMiters.ts` `keyFills`, then `looseTenons.ts` `looseFills`, each gated on its feature), so a slot-free,
  *   key-free, loose-free document is as before. A loose tenon is an EQUAL-VOLUME swap (its mortises' engaged wood weighed as
  *   the tenon's material: a pick both halves store alike, else part A's (fu 900); nothing on a side whose material is the tenon's).
+ * - Hardware (fu 522): a SEPARATE term, `hardwareWeight` (counts from `hardware.ts`, inv 55; each type's per-piece `weight`), added to
+ *   the wood by the project line, Plans and Properties (`withHardware`). The WOOD total is the sum of the cut list's groups;
+ *   `weightOf`, `weightByMaterial`, `stockWeight(s)` and Buying are wood only.
  */
 
 const CUBIC_INCHES_PER_FOOT = 1728;
@@ -104,8 +108,10 @@ export function fillDelta(part: Board, fills: SplineFills | undefined, catalog: 
   return { delta, missing };
 }
 
-/** A weight, and the materials it could not weigh: their ids, in catalog order ([] when complete). */
-export interface WeightSummary { pounds: number; unweighed: string[] }
+/** A weight, and the materials it could not weigh: their ids, in catalog order ([] when complete). `unweighedHardware` (fu 522): the
+ *  hardware it could not weigh, by NAME (a type with no `weight`, `doc.hardwareTypes` order, then a biscuit size with no marked type);
+ *  absent or [] when none. The two are kept apart: one is a density, the other a weight each. */
+export interface WeightSummary { pounds: number; unweighed: string[]; unweighedHardware?: string[] }
 
 function summarise(parts: readonly Board[], types: readonly BandType[], catalog: MaterialCatalog, fills: SplineFills): WeightSummary {
   let total = 0;
@@ -219,6 +225,46 @@ export function stockWeights(bought: ReadonlyMap<string, number>, catalog: Mater
  *  (Properties' `looseJointsOf`, fu 910); omitted, `jointFills` recognises them. */
 export function selectionWeight(flat: FlatDocument, partIds: ReadonlySet<string>, loose?: readonly LooseJoint[]): WeightSummary {
   return summarise(flat.boards.filter((b) => partIds.has(b.id)), flat.bandTypes, catalogOf(flat), jointFills(flat, loose));
+}
+
+/**
+ * Whether a type is weighed AS HARDWARE (hardware weight spec §3, Claude's call): never a DOMINO-marked type (inv 63 already swaps
+ * its mortises' volume for the tenon's, `looseFills`) nor a DOWEL-marked one (holes are ignored in weight, so the bored wood stands
+ * in for the dowel). Neither adds a term nor is ever named.
+ */
+const weighsAsHardware = (t: HardwareType) => t.domino === undefined && t.dowel === undefined;
+
+/** Pounds of `counts` (per type, `count × weight`); a type with no weight adds nothing and is NAMED. */
+function weighCounts(counts: readonly { type: HardwareType; count: number }[], extraNames: readonly string[] = []): WeightSummary {
+  let pounds = 0;
+  const names: string[] = [];
+  for (const { type, count } of counts) {
+    if (!weighsAsHardware(type) || count <= 0) continue;
+    if (type.weight === undefined) names.push(type.name);
+    else pounds += count * type.weight;
+  }
+  return { pounds, unweighed: [], unweighedHardware: [...names, ...extraNames] };
+}
+
+/**
+ * The project's HARDWARE term (hardware weight spec §3, fu 522, 835; inv 63): Σ `total × weight` over `hardwareTotals` (inv 55's ONE
+ * counter: every stored holder per placement, the project, and the derived biscuit lines), over the STORED document — never a flat
+ * one (`flatDocument` empties the definitions, and with them every assembly's hardware). A type in use with no `weight` is named; so
+ * is a biscuit size whose pairs have no marked type (`unmarkedBiscuitNames`). Domino- and dowel-marked types are never weighed here.
+ */
+export function hardwareWeight(doc: SloydDocument): WeightSummary {
+  return weighCounts(hardwareTotals(doc).map((t) => ({ type: t.type, count: t.total })), unmarkedBiscuitNames(doc));
+}
+
+/** The hardware a SELECTION carries (`selectionHardware`: its own holders' stored entries, each occurrence once; no derived joint
+ *  lines), weighed as `hardwareWeight` weighs. `selected`: item paths (the store's `selectedIds`). */
+export function selectionHardwareWeight(doc: SloydDocument, selected: ReadonlySet<string>): WeightSummary {
+  return weighCounts(selectionHardware(doc, selected));
+}
+
+/** Wood and hardware together: the pounds summed, the materials and the hardware names kept apart (fu 522). */
+export function withHardware(wood: WeightSummary, hardware: WeightSummary): WeightSummary {
+  return { pounds: wood.pounds + hardware.pounds, unweighed: wood.unweighed, unweighedHardware: [...(wood.unweighedHardware ?? []), ...(hardware.unweighedHardware ?? [])] };
 }
 
 /**

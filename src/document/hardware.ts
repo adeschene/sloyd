@@ -1,9 +1,10 @@
 import type { Board, Definition, HardwareType, HardwareUse, HoleRow, SloydDocument } from './types';
-import { NAME_SEPARATOR, definitionAt, parentPath, partAt, placementsOf } from './tree';
+import { NAME_SEPARATOR, definitionAt, isCovered, joinPath, parentPath, partAt, placementsOf } from './tree';
 import { resolveBoard, shapeMap } from './shapes';
 import { flatDocument } from './tree';
 import { biscuitJoints } from './splines';
-import { BISCUIT_JOINTS_HOLDER } from './biscuitText';
+import { BISCUIT_JOINTS_HOLDER, biscuitTypeName } from './biscuitText';
+import { BISCUIT_SIZES } from './biscuitModel';
 import type { BiscuitSize, DominoSize } from './types';
 import { dominoOf, looseTenonJoints } from './looseTenons';
 import { DOMINO_JOINTS_HOLDER } from './looseTenonText';
@@ -255,6 +256,61 @@ export function holderPlacements(doc: SloydDocument, target: HardwareTarget): nu
   const def = target.kind === 'assembly' ? definitionAt(doc, target.path) : parentPath(target.id) === null ? null : definitionAt(doc, parentPath(target.id)!);
   if (!def) return target.kind === 'part' && parentPath(target.id) === null ? 1 : 0;
   return placementsOf(doc).get(def.id) ?? 0;
+}
+
+/**
+ * The hardware a SELECTION carries (hardware weight spec §4, fu 522; inv 55: counted here only): per type, the stored entries of the
+ * selected holders, each OCCURRENCE once — a part covered by `selected` (its own path or an ancestor assembly's, `isCovered`) adds
+ * its typed and hole-linked counts (`holderEach`, the one product), and a covered assembly occurrence adds its definition's own
+ * entries; an assembly nested twice inside a selected one counts twice, as `hardwareTotals` counts placements. The DERIVED joint
+ * lines (biscuits, Dominos, dowels) belong to the project, never to a selection (a biscuit belongs to a pair, not a part). Types
+ * with no count are left out; `doc.hardwareTypes` order. Read off the STORED document (definitions and Shapes intact).
+ */
+export function selectionHardware(doc: SloydDocument, selected: ReadonlySet<string>): { type: HardwareType; count: number }[] {
+  if (selected.size === 0) return [];
+  const defs = new Map(doc.definitions.map((d) => [d.id, d]));
+  const shapes = shapeMap(doc);
+  const counts = new Map<string, number>();
+  const add = (uses: readonly HardwareUse[], holes: readonly HoleRow[]) => {
+    for (const { type, each } of holderEach(uses, holes)) counts.set(type, (counts.get(type) ?? 0) + each);
+  };
+  const walk = (c: { boards: SloydDocument['boards']; instances: SloydDocument['instances'] }, path: string | null, onPath: Set<string>) => {
+    for (const b of c.boards) {
+      if (!isCovered(joinPath(path, b.id), selected)) continue;
+      const r = resolveBoard(shapes, b);
+      if (r) add(r.hardware, r.holes);
+    }
+    for (const inst of c.instances) {
+      const d = defs.get(inst.definition);
+      if (!d || onPath.has(d.id)) continue;
+      const p = joinPath(path, inst.id);
+      if (isCovered(p, selected)) add(d.hardware, []);
+      walk(d, p, new Set([...onPath, d.id]));
+    }
+  };
+  walk(doc, null, new Set());
+  return doc.hardwareTypes.flatMap((type) => ((counts.get(type.id) ?? 0) > 0 ? [{ type, count: counts.get(type.id)! }] : []));
+}
+
+const unmarkedCache = new WeakMap<SloydDocument, readonly string[]>();
+
+/**
+ * The biscuit sizes that make joint PAIRS with NO marked type (hardware weight spec §5, fu 835): hand-made slots; the planners always
+ * add one. Named as a planner would name the type (`#20 biscuits`), `BISCUIT_SIZES` order, so a weight total names what it could not
+ * weigh: never silent. THE gate: no stored biscuit slot of an unmarked size → [] without building the flat document or calling
+ * `biscuitJoints`. Memoised per document object.
+ */
+export function unmarkedBiscuitNames(doc: SloydDocument): readonly string[] {
+  const hit = unmarkedCache.get(doc);
+  if (hit) return hit;
+  const unmarked = BISCUIT_SIZES.filter((z) => !doc.hardwareTypes.some((t) => t.biscuit === z) && hasBiscuitSlotOf(doc, z));
+  let out: string[] = [];
+  if (unmarked.length > 0) {
+    const sizes = new Set(biscuitJoints(flatDocument(doc)).flatMap((j) => j.pairs.map((p) => p.size)));
+    out = unmarked.filter((z) => sizes.has(z)).map(biscuitTypeName);
+  }
+  unmarkedCache.set(doc, out);
+  return out;
 }
 
 const NO_HARDWARE: readonly HardwareUse[] = Object.freeze([]);

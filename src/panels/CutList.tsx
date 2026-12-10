@@ -3,7 +3,7 @@ import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
 import { boughtTotalLine, boughtWeightNote, buyingWeightNote } from '../document/cutlist';
-import { stockWeight, stockWeights, weightByMaterial } from '../document/weight';
+import { hardwareWeight, stockWeight, stockWeights, weightByMaterial } from '../document/weight';
 import { catalogOf } from '../document/materials';
 import { isMetric } from '../units/length';
 import { PartDiagram } from './PartDiagram';
@@ -59,7 +59,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   const setGlueLength = useStore((s) => s.setGlueLength);
   // The flat document: placed parts named by their display paths (assemblies spec §6).
   const flat = flatDocument(doc);
-  const list = buildCutList(flat);
+  // The project weight line adds the hardware term, read off the STORED doc (fu 522; flat has no definitions).
+  const list = buildCutList(flat, hardwareWeight(doc));
   // Each part's row number, so its layouts label small parts in the cut list's own series (plans balloons).
   const rowNumbers = new Map(list.groups.flatMap((g) => g.rows).flatMap((r) => [...r.boardIds, ...r.stripIds].map((id) => [id, r.number] as const)));
   // Hardware (spec §4): totals read the STORED doc (flat has no definitions); not part of the numbered series or the balloons.
