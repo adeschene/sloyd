@@ -2,7 +2,7 @@ import type { BandType, Board } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
-import { camLoop, HOLE_EPS, holeBottom, holePieces, holeRing, tiltedHole, type Hole } from './holes';
+import { camGroove, camGrooveRims, camLoop, FLOOR_SNAP, HOLE_EPS, holeBottom, holePieces, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
 import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
@@ -165,7 +165,8 @@ function silhouetteOffsets(h: Hole, P: ToWorld, toward: readonly number[]): { u:
 
 /** A cam pair's BOLT (spec §6.1): the mouth rim as `squareLines` draws it, NO bottom rim, the intersection loop `camLoop` as a
  *  closed rim (a clean pair's is inside the stock: left out under visibleOnly), and each wall silhouette run from the mouth to
- *  where it meets the cam's cylinder, local b = F.b − dir·√(R² − o_c²). */
+ *  where it meets the cam's cylinder, local b = F.b − dir·√(R² − o_c²) (a dipping pair's generator past the cam's floor runs
+ *  to the bolt's bottom instead). A touching or dipping pair's loop and groove edges: `camGrooveRims`, spec §5.3. */
 function boltLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean): { rims: Line[]; walls: Line[] } {
   const F = h.mate!;
   const a = DIMENSION_ORDER.indexOf(h.axis);
@@ -173,13 +174,23 @@ function boltLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolea
   const rims = squareLines(h, P, toward, true).rims;   // clean: the mouth rim only (the blind bottom and the walls are left out)
   const walls: Line[] = [];
   if (!clean) {
-    const loop = camLoop(h, DRAWING_HOLE_SEGMENTS).map(P);
-    for (let i = 0; i < loop.length; i += 1) rims.push({ A: loop[i]!, E: loop[(i + 1) % loop.length]!, row: h.row });
+    // A touching or dipping pair (fu 599, spec §5.3): the groove's rims at the drawing's segment count, the SAME set the
+    // viewport draws (`camGrooveRims`); a clear pair is as ever (drawingIdentity).
+    const groove = camGroove(h, DRAWING_HOLE_SEGMENTS);
+    if (groove) for (const [p, q] of camGrooveRims(h, groove, DRAWING_HOLE_SEGMENTS)) rims.push({ A: P(p), E: P(q), row: h.row });
+    else {
+      const loop = camLoop(h, DRAWING_HOLE_SEGMENTS).map(P);
+      for (let i = 0; i < loop.length; i += 1) rims.push({ A: loop[i]!, E: loop[(i + 1) % loop.length]!, row: h.row });
+    }
+    const fa = DIMENSION_ORDER.indexOf(F.axis);
+    const floor = F.centre[fa]! + F.dir * F.depth;
     for (const s of silhouetteOffsets(h, P, toward) ?? []) {
       const p: V3 = [h.centre[0], h.centre[1], h.centre[2]];
       p[s.u] += s.o[0]; p[s.v] += s.o[1];
       const q: V3 = [p[0], p[1], p[2]];
-      q[a] = F.centre[a]! - h.dir * Math.sqrt(Math.max(0, F.radius * F.radius - (p[c]! - F.centre[c]!) ** 2));
+      // A generator past the cam's floor (a dipping pair's groove) runs on to the bolt's bottom; any other stops on the cylinder.
+      if (groove?.case === 'dipping' && F.dir * (p[fa]! - floor) > FLOOR_SNAP) q[a] = h.centre[a]! + h.dir * h.depth;
+      else q[a] = F.centre[a]! - h.dir * Math.sqrt(Math.max(0, F.radius * F.radius - (p[c]! - F.centre[c]!) ** 2));
       walls.push({ A: P(p), E: P(q), row: h.row });
     }
   }
@@ -193,9 +204,14 @@ function camLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean
   const a = DIMENSION_ORDER.indexOf(h.axis);
   const bi = DIMENSION_ORDER.indexOf(E.axis);
   const ci = 3 - a - bi;
-  const { rims } = squareLines(h, P, toward, clean);
+  const groove = clean ? null : camGroove(h, DRAWING_HOLE_SEGMENTS);
+  // A groove pair draws its own floor rim (`farRimLines`): `squareLines` supplies the mouth only (the walls it returns are unused here).
+  // A TOUCHING pair seen edge-on keeps `squareLines`' whole-diameter segment, as before.
+  const own = groove !== null && (groove.case === 'dipping' || !frameLines(h, P, toward).edgeOn);
+  const { rims } = squareLines(h, P, toward, clean || own);
   const walls: Line[] = [];
   if (!clean) {
+    if (groove && own) farRimLines(h, groove, P, toward, rims);
     for (const s of silhouetteOffsets(h, P, toward) ?? []) {
       const p: V3 = [h.centre[0], h.centre[1], h.centre[2]];
       p[s.u] += s.o[0]; p[s.v] += s.o[1];
@@ -213,6 +229,28 @@ function camLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean
     }
   }
   return { rims, walls };
+}
+
+/**
+ * A touching or dipping cam's FLOOR rim (fu 599, spec §5.3), replacing the full far ring `squareLines` pushed: the viewport's
+ * set at the drawing's segment count (`camGrooveRims`; dipping: P₁ … P₂ with the window's run left out, touching: P inserted).
+ * Seen edge-on (R2) a DIPPING rim is the ONE segment spanning the kept points' extent across the view, so the window's end
+ * shows (a touching ring is the whole diameter, as before: `squareLines`' segment stands).
+ */
+function farRimLines(h: Hole, g: CamGroove, P: ToWorld, toward: readonly number[], rims: Line[]): void {
+  const { C, A, r, edgeOn } = frameLines(h, P, toward);
+  const segs = camGrooveRims(h, g, DRAWING_HOLE_SEGMENTS);
+  if (edgeOn && r) {
+    const rn = Math.hypot(r[0]!, r[1]!, r[2]!);
+    const fc = [C[0] + A[0]!, C[1] + A[1]!, C[2] + A[2]!];
+    const along = (p: readonly number[]) => { const w = P(p); return ((w[0] - fc[0]!) * r[0]! + (w[1] - fc[1]!) * r[1]! + (w[2] - fc[2]!) * r[2]!) / rn; };
+    const xs = segs.flatMap(([p, q]) => [along(p), along(q)]);
+    const lo = Math.min(...xs); const hi = Math.max(...xs);
+    const at = (x: number): Vec3 => [fc[0]! + (x * r[0]!) / rn, fc[1]! + (x * r[1]!) / rn, fc[2]! + (x * r[2]!) / rn];
+    rims.push({ A: at(lo), E: at(hi), row: h.row });
+    return;
+  }
+  for (const [p, q] of segs) rims.push({ A: P(p), E: P(q), row: h.row });
 }
 
 /** A headed hole's lines (counterbores spec §8), piece by piece: a cylinder piece through `squareLines` unchanged, a frustum
