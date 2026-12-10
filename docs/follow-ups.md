@@ -13578,3 +13578,12 @@ Open question with it: is `under 0.1 oz` precise enough for a #0, H9 or FF biscu
 (e) fu 665 (Holes, Hinge cup): "Hinge cup takes", "New Hinge type", "Don't link", "Link to <type>".
 (f) fu 600: the holder "Cam locks"; the type "Cam fittings"; the dialog note "Counted from the cam locks"; in the weight "Cam fittings (no weight)".
 **Status:** open (owed: the user's review).
+
+**1015. Residue of follow-ups 2026-12-10g.** (a) The Hinge cup takes picker lists every project type, marked (derived)
+types included (`Link to Cam fittings`), as the row Takes picker always has; inv 55 accepts a hand link to a marked type as counted
+twice. Hiding marked types from both pickers is a behaviour change: ask first. (b) Timing flakes under full-suite load, each passing
+alone: `keysPerf.test.ts`, `curvesPerf.test.ts`, `store.miterSlots.test.ts` (an `addCamJoint` case at 7.3 s against 5 s),
+`looseTenons.linkedCornerStagger.test.ts` (54/54 alone). (c) A Spline again Count left blank keeps each corner's old count
+(splines have no Auto count rule): Claude's call, recorded in fu 771.
+**Status:** open (a: ask first; b: watch).
+
