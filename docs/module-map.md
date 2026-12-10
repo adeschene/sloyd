@@ -652,7 +652,7 @@ src/
 │   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end; its candidate test is cornerCandidates, shared
 │   │                     with keyedMiters' keyCorners, each planner's words a CornerWords), SplineFields, splinePlan (THE planner, pure:
 │   │                     fields, corners, already-slotted, Auto depth then stops (stock faces, angle cuts and rect cut regions: regionNeed, SM-R14) then `long`
-│   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt); ACROSS (fu 772: `SplineFields.across`, null/absent centred as before; typed, from the case miter's INSIDE face, side 1 read through world points; acrossPlace refuses a frame corner, a slot off the shared face, a mouth within the wall, or no Auto depth at the place — depthLimit per side); THROUGH: whole equal faces
+│   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt); splinePlan's optional SplineScope (Spline again, fu 771: only + SplineKept per corner — count, kerf, depth, material, across, through; perCorner null when the corners' counts differ); ACROSS (fu 772: `SplineFields.across`, null/absent centred as before; typed, from the case miter's INSIDE face, side 1 read through world points; acrossPlace refuses a frame corner, a slot off the shared face, a mouth within the wall, or no Auto depth at the place — depthLimit per side); THROUGH: whole equal faces
 │   │                     (splineThroughLengths), one slot per side, no stops, a `meets` named by kind (splineThroughMeets); `material` on both slots or
 │   │                     neither, a catalog id (SPLINE_MATERIAL_UNKNOWN); storage-target agreement
 │   │                     at 1e-9 in ANY order (a multiset, fu 958: sameInAnyOrder), C14, the link post-condition, then the recogniser ASSERTION; those three and the write are the shared oneTargetPerGroup,
@@ -660,7 +660,7 @@ src/
 │   │                     test, exported (THE definition-copy test; joinery's loose-tenon trial reads it, fu 905 r2). The steps
 │   │                     Biscuit the miters shares are FACTORED, never copied (biscuits §8.3): findCorners (with the planner's SlotCornerWords), depthLimit,
 │   │                     stopNeed / regionNeed over a list of SlotPoints from the slot's end (a spline's prism corners, `boxEnd`; a biscuit's judged lens),
-│   │                     cutStops / autoStopNeed (step 4's stops), confirmSlots (step 5: the decider, the planner's fault words) and finishSlotPlan (steps
+│   │                     cutStops / autoStopNeed (step 4's stops), confirmSlots (step 5: the decider, the planner's fault words; a PlannedEnd's own `kind` wins, Spline again's per-corner kind, fu 771) and finishSlotPlan (steps
 │   │                     6–8, the assertion against the planner's recogniser, MITER pairs only, BB-R29); splines.plan / .joints / .refactor (splinePlan's output pinned across the
 │   │                     factoring) tests, store.splines.test.ts
 │   │                     BUTT BISCUITS (inv 70): biscuitJoints keeps its miter pairs as before (`kind: 'miter'` added) and APPENDS face joints as separate
@@ -680,7 +680,7 @@ src/
 │   │                     no kerf; guard viewport/keysPerf.test.ts, the minimum of 9), keyOf (THE derived key:
 │   │                     base ka.depth·tan θa + kb.depth·tan θb (KM-R5) × height ka.depth, each ceilToGrid'd UP, ka.kerf thick, `ka.material ?? part a's`),
 │   │                     keyFills (joined pairs whose ka stores a material only: each kerf's keyVolume, for weight via weight.ts jointFills; then each EMPTY fault-free kerf as `material: null`, fu 809), keyHalves (the
-│   │                     key drawn as wood: each joined part's kerf prism as a ConvexPiece, board-local, by flat id), keyCorners (THE corner finder:
+│   │                     key drawn as wood: each joined part's kerf prism as a ConvexPiece, board-local, by flat id), keyPlan's optional KeyScope (Key again, fu 806: only + kept kerf/depth/material per corner; none: as before), keyCorners (THE corner finder:
 │   │                     splines.ts cornerCandidates WITHOUT the u-parallel refusal, the two corner edges coinciding in the world, the EDGE RUN; a scarf
 │   │                     refused, keyScarf), KeyFields, keyPlan (THE planner, pure: fields, corners, already keyed or splined, per corner Count / kerf / gap
 │   │                     (C13) / `at` rounded once in a's STORED frame from the run's start (KM-R6; the run-relative rule kept by measurement, fu 811), two rounded near faces on one step refused `keyKerfsCrowded` (fu 812) / Auto depth clear of rect regions (regionDepth; keyCutInTheWay, KM-R7), the
@@ -727,6 +727,12 @@ src/
 │   │                     the per-frame READERS only — the Viewport's halves, looseLockedMortises, Properties' selection weight; planners stay
 │   │                     uncached; the array is shared, never mutated); looseTenons.joints / .measure / .halves / .cache tests, viewport/looseHalvesPerf.test.ts
 │   ├── dominos.ts        THE Domino catalogue (fu 899, schema 45; DF 700 rows fu 916, schema 46; inv 71; NO → units edge: it prints nothing, and divides by a literal 25.4 as `holes.ts`' `mm` does): DOMINOS (the fourteen sizes, DF 500 then DF 700, in mm, thickness × width × length, each with its `machine`, private), dominoMachine (the Tenon select's group), DOMINO_SIZES (the loader's gate, DERIVED from DOMINOS' keys in table order, so a new size cannot miss it), dominoDims (inches); `looseTenons.ts` dominoOf is THE decision which pairs are Dominos; dominos.test, dominoLoad.test
+│   ├── miterAgain.ts     Spline again + Key again (fu 771, 806; spec 2026-12-10 cam-support-again-actions §4; its own module: biscuits.ts imports splines.ts),
+│   │                     numbers only: splineAgainPlan(doc, ids, SplineAgainFields: Count null keeps each corner's count) and keyAgainPlan(doc, ids, KeyFields):
+│   │                     the finder (findCorners / keyCorners), the corners whose ends hold the kind, C9 (sharedOutsideSelection, the kind's own
+│   │                     words), stripPerGroup with withMiterSlots / withMiterKeys, the planner on the trial through its scope (SplineScope / KeyScope:
+│   │                     only + kept, the KEPT values where the field is Auto: kerf, depth, material; splines also count, the place across (keptAcross:
+│   │                     null on a frame corner or a centred slot) and ALWAYS the through flag), assertCovers; miterAgain tests
 │   ├── looseAgain.ts     Loose tenon the joints again + Remove loose tenons (fu 901, inv 71; its own module so looseTenons.ts stays a leaf), numbers
 │   │                     only: fu 957: with Rows Auto, Again passes `faceRuleFor` (its answer is `faceOffset` of the joint's OWN recognised stored halves, all of the contact's old mortises when none is recognised, against the planner's centred ones), so a joint stored centred is re-planned centred, as master; looseAgainPlan (biscuits' fixed point over looseTenonPlan's only/thicknessFor; refusals before planning:
 │   │                     nothing, one mortise in two joints, shared storage; fu 941: the union over linked parts, every user of a touched
@@ -1735,14 +1741,15 @@ src/
 │                     SplineMiters (splined miters §7.2, inv 68): SplineMiters (in the multi-selection panel for two or more parts, after Dovetails,
 │                     inside its EditLock; renders nothing without a mitered corner (`miterCorners`): `N mitered corners`, Count, Kerf, Depth and the two
 │                     PHYSICAL stops — `Stop at the long point` / `Stop at the other end`, the case-miter meaning under them — and `Across from inside` (fu 772), each blank for Auto; the
-│                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state) and MiterSlotsPart (the single-part `Miter
+│                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state; `Spline again` (fu 771, store splineMitersAgain) while a selected part holds a spline slot, alone when no corner is offered) and MiterSlotsPart (the single-part `Miter
 │                     slots` list after DovetailsPart, only on a slotted part: each slot's bench line, read-only, with Remove — `removeMiterSlot`, C6);
 │                     SplineMiters.test.tsx
                      KeyMiters (keyed miters §7.2, inv 69): KeyMiters (in the multi-selection panel for two or more parts, below SplineMiters,
                      inside its EditLock; renders nothing without a mitered corner (`keyCorners`), a keyCorners refusal shown with the button
                      disabled; `N mitered corners`, Count, Kerf, Depth (each blank for Auto) and `Key material` (`Same as the part` stores
                      nothing); the store's `keyMiters` refusal verbatim as the alert, the success note `Keyed N corners, M keys each` from the
-                     counts it returns (no `M` when `perCorner` is null); any field change clears the notes) and MiterKeysPart (the single-part
+                     counts it returns (no `M` when `perCorner` is null); any field change clears the notes; `Key again` (fu 806, store keyMitersAgain)
+                     while a selected part holds a kerf, alone when no corner is offered) and MiterKeysPart (the single-part
                      `Miter keys` list after MiterSlotsPart, only on a keyed part: each kerf's bench line, read-only, with Remove —
                      `removeMiterKey`); KeyMiters.test.tsx
                      DowelMiters (dowelled miters §7, invs 50, 66): DowelMiters (in the multi-selection panel for two or more parts, below KeyMiters, inside

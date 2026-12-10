@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
-import { flatDocument } from '../document/tree';
+import { flatDocument, worldParts } from '../document/tree';
+import { isBiscuitSlot } from '../document/biscuitModel';
 import { COUNT_MAX, miterCorners } from '../document/splines';
 import { biscuitPlace, miterSlotsOf } from '../document/miterSlots';
 import { miterSlotFaults } from '../document/miterSlotFaults';
@@ -9,7 +10,7 @@ import { biscuitSlotRow } from '../document/biscuitText';
 import {
   MITER_SLOTS_HEADING, MITER_SLOT_REMOVE, SPLINE_BUTTON, SPLINE_COUNT, SPLINE_FIELD_COUNT, SPLINE_FIELD_DEPTH, SPLINE_FIELD_KERF,
   SPLINE_FIELD_ACROSS, SPLINE_FIELD_MATERIAL, SPLINE_FIELD_SLOTS, SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_MATERIAL_SAME, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
-  SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote,
+  SPLINE_AGAIN_BUTTON, SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote,
 } from '../document/splineText';
 import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
@@ -88,7 +89,10 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const units = doc.units;
   const catalog = catalogOf(doc);
   const splineMiters = useStore((s) => s.splineMiters);
+  const splineMitersAgain = useStore((s) => s.splineMitersAgain);
   const corners = useMemo(() => miterCorners(flatDocument(doc), ids), [doc, ids]);
+  // Spline again (fu 771) is offered while a selected part holds a spline slot (a cheap read of the parts, not the finder).
+  const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? miterSlotsOf(b).filter((x) => !isBiscuitSlot(x)).length : 0), 0), [doc, ids]);
   const [count, setCount] = useState<number | null>(null);
   const [kerf, setKerf] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
@@ -111,7 +115,7 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   // it hides is the same rule): adjusted during render, as the material above, or a stale flag would keep the button disabled
   // with no error shown once the corners come back.
   if (hidden && bad.some(Boolean)) setBad([false, false, false, false, false, false]);
-  if (hidden) return null;
+  if (hidden && held === 0 && !error && !note) return null;
   const refusal = typeof corners === 'string' ? corners : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= COUNT_MAX ? Number(t) : null);
@@ -121,6 +125,24 @@ export function SplineMiters({ ids }: { ids: string[] }) {
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? (through ? splinedThroughNote(r.corners) : splinedNote(r.corners, r.perCorner)) : null);
   };
+  // Spline again: blank Count keeps each corner's count (Spline the miters reads it as 1), every blank field keeps the corner's own.
+  const again = () => {
+    const r = splineMitersAgain(ids, { count, kerf, depth, stops, through, material, across });
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? splinedNote(r.corners, r.perCorner) : null);
+  };
+  const row = held > 0 && (
+    <div className="row">
+      <button className="add-cut" disabled={bad.some(Boolean)} onClick={again}>{SPLINE_AGAIN_BUTTON}</button>
+    </div>
+  );
+  const out = (
+    <>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {note && <p className="link-note">{note}</p>}
+    </>
+  );
+  if (hidden) return <>{row}{out}</>;
   return (
     <>
       <h3>{SPLINE_HEADING}</h3>
@@ -161,8 +183,8 @@ export function SplineMiters({ ids }: { ids: string[] }) {
       </div>}
       {!through && <p className="field-note">{SPLINE_STOPS_NOTE}</p>}
       <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{SPLINE_BUTTON}</button>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      {note && <p className="link-note">{note}</p>}
+      {row}
+      {out}
     </>
   );
 }

@@ -49,6 +49,7 @@ import { biscuitSlotFaultSentence, buttBiscuitedNote } from '../document/biscuit
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
+import { keyAgainPlan, splineAgainPlan, type SplineAgainFields } from '../document/miterAgain';
 import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
@@ -846,7 +847,7 @@ interface StoreState {
    * for through, built from them so the panel never plans twice; `perCorner` is 1 for through); null and nothing done while
    * exploded (inv 47) or gesturing, and for a stale id.
    */
-  splineMiters: (ids: string[], f: SplineFields) => { corners: number; perCorner: number } | string | null;
+  splineMiters: (ids: string[], f: SplineFields) => { corners: number; perCorner: number | null } | string | null;
   /**
    * Key the miters (keyed miters spec §7) among world parts `ids`: as `splineMiters` — `keyPlan` decides every refusal before
    * `edit()` (its sentence returned), ONE `edit` writes the plan (`applyKeys`, through the write-back, inv 46), then held points
@@ -854,6 +855,15 @@ interface StoreState {
    * and nothing done while exploded (inv 47, SM-R8: a silent no-op) or gesturing, and for a stale id.
    */
   keyMiters: (ids: string[], f: KeyFields) => { corners: number; perCorner: number | null } | string | null;
+  /**
+   * Spline again (fu 771): `splineMiters`' gates and return, decided by `splineAgainPlan` (the selection's splined corners
+   * re-planned, their old slots replaced, Auto keeping each corner's values) before `edit()`; ONE `edit` writes the removal and
+   * the plan (`applySplines`), ONE undo entry; held points re-judged (inv 24). Null and nothing done while exploded or gesturing,
+   * and for a stale id.
+   */
+  splineMitersAgain: (ids: string[], f: SplineAgainFields) => { corners: number; perCorner: number | null } | string | null;
+  /** Key again (fu 806): as `splineMitersAgain`, decided by `keyAgainPlan`, written by `applyKeys`. */
+  keyMitersAgain: (ids: string[], f: KeyFields) => { corners: number; perCorner: number | null } | string | null;
   /**
    * Dowel the miters (dowelled miters spec §7.4) among world parts `ids`: as `keyMiters` — `dowelPlan` decides every refusal
    * before `edit()` (its sentence returned), ONE `edit` writes the plan (`applyDowels`, inv 46), then held points are re-judged
@@ -3795,6 +3805,30 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => applyKeys(doc, plan));
       // Inv 24: kerfs were sawn in the corners (their outside vertices are snap points); judged on the written document.
       judgeHeld();
+      return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    splineMitersAgain: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = splineAgainPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applySplines(doc, plan));
+      judgeHeld(); // Inv 24: slots were re-cut in miter faces; judged on the written document.
+      return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    keyMitersAgain: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = keyAgainPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applyKeys(doc, plan));
+      judgeHeld(); // Inv 24: kerfs were re-sawn in the corners; judged on the written document.
       return { corners: plan.corners, perCorner: plan.perCorner };
     },
 

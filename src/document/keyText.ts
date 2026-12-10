@@ -145,6 +145,16 @@ export const keyedNote = (corners: number, perCorner: number | null) =>
 /** The Key the miters section (spec §7.2). Drafts; copy review owed. */
 export const KEY_HEADING = 'Key the miters';
 export const KEY_BUTTON = 'Key the miters';
+
+/*
+ * ---- Key again and Remove keys (fu 806; R3). Draft words (copy review fu 1014). ----
+ */
+/** Key again with no keyed corner among the selection. Draft words (copy review fu 1014). */
+export const KEY_AGAIN_NOTHING = 'Nothing to key again: none of these corners has key kerfs.';
+/** Key again or Remove keys would write kerfs shared with a part not selected (C9). Draft words (copy review fu 1014). */
+export const keyAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
+/** The button beside Key the miters. Draft words (copy review fu 1014). */
+export const KEY_AGAIN_BUTTON = 'Key again';
 export const KEY_FIELD_COUNT = 'Count';
 export const KEY_FIELD_KERF = 'Kerf';
 export const KEY_FIELD_DEPTH = 'Depth';

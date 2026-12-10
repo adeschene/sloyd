@@ -27,6 +27,7 @@ const open = (doc: SloydDocument, ids: string[]) => {
 // Key the miters (below it) has its own Count, Kerf and Depth: Spline the miters' are the first of each.
 const field = (l: string) => screen.getAllByLabelText(l)[0] as HTMLInputElement;
 const button = () => screen.getByRole('button', { name: 'Spline the miters' }) as HTMLButtonElement;
+const realSplineMiters = s().splineMiters;
 afterEach(() => { act(() => s().setExplode(0)); });
 
 describe('the Spline the miters section', () => {
@@ -275,5 +276,23 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     s().selectBoard('L');
     render(<Properties />);
     expect(screen.getByText(/^Through spline slot 1\/8", 3\/8" deep, in the miter at the length (min|max) end, Walnut spline$/)).toBeTruthy();
+  });
+});
+
+describe('Spline again (fu 771)', () => {
+  beforeEach(() => { act(() => useStore.setState({ splineMiters: realSplineMiters })); });
+  const again = () => screen.queryByRole('button', { name: 'Spline again' });
+  it('is absent while no selected part holds a spline slot', () => {
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    expect(again()).toBeNull();
+  });
+  it('shows while a selected part holds one; blank Count keeps each corner\'s count, one undo entry, the note', async () => {
+    const user = userEvent.setup();
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().splineMiters(BOX, { count: 2, kerf: null, depth: null, stops: [null, null], through: false, material: null }); });
+    open(s().doc, BOX);
+    const past = s().past.length;
+    await user.click(again()!);
+    expect(s().past.length).toBe(past + 1);
+    expect(screen.getByText('Splined 4 corners, 2 splines each')).toBeTruthy();
   });
 });

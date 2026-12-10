@@ -193,9 +193,9 @@ export const splineLinkedDisagree = (names: readonly string[]) =>
 export const splineLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same slots — select every one's corners or unlink first.`;
 
-/** The success note (spec §7.3): `Splined N corners, M splines each`. */
-export const splinedNote = (corners: number, perCorner: number) =>
-  `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'}, ${perCorner} ${perCorner === 1 ? 'spline' : 'splines'} each`;
+/** The success note (spec §7.3): `Splined N corners, M splines each`; without `M` when Spline again kept different counts (fu 771). */
+export const splinedNote = (corners: number, perCorner: number | null) =>
+  `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'}${perCorner === null ? '' : `, ${perCorner} ${perCorner === 1 ? 'spline' : 'splines'} each`}`;
 
 /** The success note for through splines (through splines spec §6): `Splined N corners with through splines`. */
 export const splinedThroughNote = (corners: number) => `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'} with through splines`;
@@ -217,6 +217,16 @@ export const SPLINE_SLOTS_THROUGH = 'Through';
 export const SPLINE_FIELD_MATERIAL = 'Spline material';
 /** Fu 772: the typed place across the miter, from its inside face; blank is Auto (centred). Draft words (copy review fu 1014). */
 export const SPLINE_FIELD_ACROSS = 'Across from inside';
+
+/*
+ * ---- Spline again and Remove splines (fu 771; R3). Draft words (copy review fu 1014). ----
+ */
+/** Spline again with no splined corner among the selection. Draft words (copy review fu 1014). */
+export const SPLINE_AGAIN_NOTHING = 'Nothing to spline again: none of these corners has spline slots.';
+/** Spline again or Remove splines would write slots shared with a part not selected (C9). Draft words (copy review fu 1014). */
+export const splineAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
+/** The buttons beside Spline the miters. Draft words (copy review fu 1014). */
+export const SPLINE_AGAIN_BUTTON = 'Spline again';
 export const SPLINE_MATERIAL_SAME = 'Same as the part';
 export const SPLINE_PLACEHOLDER = 'Auto';
 export const SPLINE_STOPS_NOTE = 'On a case miter, the first stop is at the lower end.';
