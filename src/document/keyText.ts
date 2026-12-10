@@ -107,10 +107,10 @@ export const keyAlreadySplined = splineAlready;
 export const keyTooShort = (a: string, b: string) => `The corner between ${a} and ${b} is too short for this many keys.`;
 /** Kerfs typed under one grid step whose near faces round onto the same step, so two would overlap (fu 812): the cause is the
  *  kerf against the grid, not another cut, which the decider's `meets` sentence would name. The grid is the planner's step
- *  (`snapStep`: 1/16", or 1 mm in a metric project), in the document's units (inv 52). New copy (Claude's draft). */
+ *  (`snapStep`: 1/16", or 1 mm in a metric project), in the document's units (inv 52). Copy reviewed (fu 1005, 2026-12-10). */
 export const keyKerfsCrowded = (a: string, b: string, units: Units) => {
   const grid = formatLength(snapStep(units), units);
-  return `The keys at the corner between ${a} and ${b} would overlap once each is placed on the ${grid} grid — use a kerf of at least ${grid} or fewer keys.`;
+  return `The keys at the corner between ${a} and ${b} are too close together for the ${grid} grid and would overlap — use a kerf of at least ${grid}, or fewer keys.`;
 };
 /** A rectangular cut on the part that sits at the corner's edge where a kerf goes, so Auto depth has no room (SM-R14's rule
  *  turned to depth). New copy (not drafted in the spec). */

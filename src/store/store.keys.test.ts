@@ -114,7 +114,7 @@ describe('keyMiters (spec §7.3)', () => {
       setup(docOf(parts()));
       refuses(FRAME, { ...AUTO, count: 8, kerf: 1 / 64 }, keyKerfsCrowded('Left', 'Top', IMPERIAL));
       expect(keyKerfsCrowded('Left', 'Top', IMPERIAL)).toBe(
-        'The keys at the corner between Left and Top would overlap once each is placed on the 1/16" grid — use a kerf of at least 1/16" or fewer keys.');
+        'The keys at the corner between Left and Top are too close together for the 1/16" grid and would overlap — use a kerf of at least 1/16", or fewer keys.');
       // Metric: the step is 1 mm (a 10 mm frame, Count 8 at 0.5 mm: 2N·kerf = 8 mm ≤ 10 mm; L/8 = 1.25 mm, and the faces
       // 1.25·i + 0.375 mm round 0, 2, 3, 4, 5, 7, 8, 9: no two share a step, so it plans; Count 8 on 6 mm crowds).
       const mm = (t: number) => ({ thickness: t / 25.4 });

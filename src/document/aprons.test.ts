@@ -579,7 +579,7 @@ describe('apronPlan between unleaned posts (Review Focus 3)', () => {
     const doc = migrateDocument({ ...postsDoc(), boards: [...postsDoc().boards, stretcher] });
     const p = planOf(doc, ['a', 'b'], { ...D, top: 20 });
     expect(apronOverlapNotes(applyPlan(doc, p), p.apron.id)).toEqual([apronOverlapNote('Apron', 'Stretcher')]);
-    expect(apronOverlapNote('Apron', 'Stretcher')).toBe('Apron overlaps Stretcher — move one of them, or add the apron at a different Top.');
+    expect(apronOverlapNote('Apron', 'Stretcher')).toBe('Apron runs into Stretcher — move one of them, or undo and add the apron at a different height.');
     const clear = postsDoc();
     const q = planOf(clear, ['a', 'b'], { ...D, top: 20 });
     expect(apronOverlapNotes(applyPlan(clear, q), q.apron.id)).toEqual([]);
