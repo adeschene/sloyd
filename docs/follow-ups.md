@@ -10004,13 +10004,15 @@ or a refusal naming the length that would fit) is a decision.
 **Status:** open (ask first).
 **Status:** FIXED 2026-12-10 on branch `followups-2026-12-10e` (the user picked it from the ask-first set): the search, in
 `apronRefitPlan`. On a refusal because a member's new mortise would meet another mortise, Fit caps every closure member's BLIND tenons at
-the deepest grid step below the longest rect tenon that re-fits (never longer; a shorter typed end and a through tenon kept; each mortise
+the deepest grid step, below the closure's longest blind tenon, that re-fits (never longer; a shorter typed end and a through tenon kept; each mortise
 keeps its found clearance), writes the shortened tenons into the patch, and the panel says `Fitted with the tenons shortened to 7/16", so
 the mortises clear.` (copy review fu 1012). The re-raked stool now fits front then sides clean (front and back at 7/16", sides at 1/2").
 Measured, not assumed: capping only the aprons on the leg where the mortise met was tried first and reached the same lengths by
 growing the set; the closure shares its mortises through linked legs, so the whole closure is capped. Residue: the final check's meet
 (two members' new mortises meeting each other) is not searched (no case reaches it; it refuses as before), and `sharedPlansAgree`'s new
-tenon comparison is a guard no test reaches.
+tenon comparison is a guard no test reaches. Review (independent, 2026-12-10): no correctness findings; the search first started below the
+longest tenon in the whole DOCUMENT (an unrelated 3" tenon made Fit ~550–750 ms, ~40 wasted tries), now below the closure's longest blind
+tenon (~80–140 ms on the same probe; a timing, so no pinned test); three stale comments corrected.
 
 **720. A Fit closure holds one joint kind (Amended (build) AT-SD8).** The closure joins aprons through a SHARED row or mortise, so a
 dowelled and a tenoned apron on one leg re-fit as two closures (results identical, clean). Joining by leg would put both in one closure

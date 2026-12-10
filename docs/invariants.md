@@ -3668,8 +3668,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       1e-9); a tenon with no mortise gets the planned one appended; tenons are in a patch ONLY when the length search shortened one.
       **The length search** (fu 719, reversing Amended (build) AT-R11): when the kept tenons' re-fit refuses because a member's new mortise
       would meet another mortise (that refusal only, from a member's own plan), Fit tries again with every member's BLIND tenons capped at
-      the deepest grid step below the longest rect tenon in the document, then one step less, down to one step: a shorter typed end is
-      kept, never lengthened; a through tenon is never shortened; each mortise keeps its found clearance past its tenon. The first cap that
+      the deepest grid step below the closure's longest blind tenon, then one step less, down to one step: a shorter typed end is
+      kept, never lengthened; a through tenon is never shortened; each moved mortise keeps its found clearance past its tenon (a still-seated one is reused, its clearance larger). The first cap that
       re-fits is the plan, its length on the plan (`shortened`) and told by the panel (`apronTenonsShortened`); none: the first refusal.
       Re-raking the stool's front legs 8° → 10° at the default 1/2" now fits the front closure at 7/16" (Add's own default at rake 10), and
       the sides then fit at their kept 1/2". `sharedPlansAgree` compares the tenons too (a guard; no case reaches it). A shared mortise planned differently by two members refuses: on one Shape, `apronLinkedDisagree` when their patches,

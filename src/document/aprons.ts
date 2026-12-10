@@ -1826,7 +1826,7 @@ export interface ApronRefitPlan {
   /** One entry per STORED apron in the closure (another placement of its definition follows through the write-back; ruling
    *  T3d), the selected one first, then in the order found: its WORLD id and the fields it changes (`length`, `position`,
    *  `angleCuts` — its end cuts' ids kept by end — and `holes`, each dowel row moved in place, its index and id kept; a
-   *  tenoned apron's stored tenons are never changed, so never in it). A value within 1e-9 of the stored one is the stored
+   *  tenoned apron's `rectTenons` only when the fu 719 search shortened one, ids kept). A value within 1e-9 of the stored one is the stored
    *  one, so a fitted apron's patch equals its current values. A later member on the SAME Shape as an earlier one (linked
    *  aprons, inv 45) carries the earlier member's shared values exactly (as it sees them), so the Shape is written once. */
   aprons: { id: string; patch: Partial<Board> }[];
@@ -1988,7 +1988,9 @@ function sharedPlansAgree(a: Shape, b: Shape): boolean {
  *   `apronPlan`'s own search);
  * - tenons: `keep` = its found offset, its STORED tenons (kept exactly: thickness, width, insets, length, ids) and each
  *   end's mortise depth as found (the used mortise's own; with none, the tenon's length plus the found clearance), so the
- *   clearance is kept; no search (there is no stagger here): a change that now faults refuses.
+ *   clearance is kept; a change that now faults refuses, except a mortise that would meet another, which `apronRefitPlan`'s
+ *   fu 719 search retries with the blind tenons shortened (a moved mortise's depth shortened with its tenon; a still-seated
+ *   one reused as it is, its clearance then larger).
  * Each plan is made on the document with every row and mortise a member uses STALE removed (about to move; one still paired
  * or seated stays and is reused), so the old position never faults the new one. A re-fit changes only each apron's length,
  * position, end cuts (ids kept by end) and dowel rows (moved in place, ids kept by end and station), and moves each used leg
@@ -2005,7 +2007,7 @@ function sharedPlansAgree(a: Shape, b: Shape): boolean {
  * member's tenons (`apronTenonFaulted`).
  */
 export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitPlan | string {
-  const tell = { meets: false };
+  const tell: RefitTell = { meets: false };
   const first = refitAt(doc, apronId, null, tell);
   if (typeof first !== 'string' || !tell.meets) return first;
   // fu 719 (the user's pick 2026-12-10; Amended (build) AT-R11 reversed): the kept tenons' new mortises would meet another
@@ -2014,12 +2016,9 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
   // its found clearance past its tenon. The WHOLE closure is capped: its members are the aprons that share stored mortises
   // (linked legs carry one set), so one shortened mortise is every member's. Never longer; a through tenon is never shortened.
   // None fits: the first refusal.
-  const world = worldParts(doc);
-  const f = apronOf(world, world.find((b) => b.id === apronId)!, doc.bandTypes, doc);
-  if (!f || f.joint !== 'tenons') return first;
-  // From just below the longest rect tenon in the document (a cap at or above every tenon changes nothing: the first try), so
-  // a member's longer tenon, or the longer end of a part typed shorter at the other, is reached.
-  const longest = Math.max(...world.flatMap((b) => rectTenonsOf(b).map((t) => t.length)));
+  // From just below the closure's longest BLIND tenon (`tell.longest`; a cap at or above it changes nothing: the first try), so a
+  // member's longer tenon, or the longer end of an apron typed shorter at the other, is reached.
+  const longest = tell.longest ?? 0;
   for (let n = Math.ceil(longest / steps(1, doc.units) - 1e-9) - 1; n >= 1; n -= 1) {
     const plan = refitAt(doc, apronId, steps(n, doc.units), { meets: false });
     if (typeof plan !== 'string') return { ...plan, shortened: steps(n, doc.units) };
@@ -2027,11 +2026,15 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
   return first;
 }
 
+/** What one attempt tells the search: whether it refused on a member's meet, and the closure's longest blind tenon (set once the
+ *  closure is walked). */
+interface RefitTell { meets: boolean; longest?: number }
+
 /** `apronRefitPlan`'s one attempt: every member's blind tenons capped at `cap` (null: every tenon kept exactly, as before fu
  *  719). Sets `tell.meets` when it refuses because a mortise would meet another mortise (the one refusal a shorter tenon can
  *  clear), from a member's own plan; the final check's meet (two members' new mortises meeting each other) is not searched
  *  (no case reaches it; it refuses as before). */
-function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: { meets: boolean }): ApronRefitPlan | string {
+function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: RefitTell): ApronRefitPlan | string {
   // R5b (the user's ruling 2026-11-23): an apron that runs the other way along its run — turn 180 along X, 270 along Z, as a
   // turned assembly or a turned copy of its definition places it — is planned as its TWIN at the run's own turn
   // (`halfTurnInPlace`: the same wood, so every geometric test answers alike), and its patch is turned back before it is
@@ -2158,6 +2161,10 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
       grew = true;
     }
   }
+
+  // fu 719: the search starts below the closure's longest BLIND tenon (a cap at or above it changes nothing).
+  tell.longest = Math.max(0, ...members.flatMap((m) => (m.found.joint !== 'tenons' ? []
+    : m.found.tenons.filter((_, i) => !(m.mortises[i] && isThrough(m.mortises[i]!))).map((t) => t.length))));
 
   // Every placement of a member is "the closure" to the taken check (ruling C5).
   const except = new Set(world.filter((b) => stored.has(storedOf(b))).map((b) => b.id));
@@ -2392,7 +2399,8 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
   // once: the later member keeps its FULL patch (its new extents are what the write-back's `lower` corrects a turned box's corner
   // offset by), its shared values replaced by the first member's EXACTLY as the later member sees them (the first lowering,
   // resolved for the later member: its own `mirrored` flag and chain applied), so the two shared edits are bit-identical. A
-  // tenoned apron's tenons (SHARED) are never in a patch, so the Shape keeps them.
+  // tenoned apron's tenons (SHARED) are in a patch only when the fu 719 search shortened them; then the later member takes the
+  // first's too (`sharedPlansAgree` compares them).
   const onShape = new Map<string, { apron: Board; shape: Shape; doc: SloydDocument }>();
   for (const q of patches) {
     const a = world.find((b) => b.id === q.id)!;
