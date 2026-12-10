@@ -79,7 +79,7 @@ refused by the rules). Hardware in `tipDensities` (the tip check weighs wood onl
 - **§4 vs §5, a contradiction, put to the user as a ruling:** §4 says every Buying note is unchanged, but §5 requires the
   `weightByMaterial` sums to hold (inv 63: they sum to `weightOf`). Buying's "In the finished piece" note reads `weightByMaterial`,
   so it drops by the biscuit slots' wood (1.0–3.1 g a joint). Built as §5 has it (keeping the note unchanged would break the sum);
-  Buying still adds no hardware. Pending the user's ruling (fu 835).
+  Buying still adds no hardware. Kept, Claude's call under the user's "use your best judgement" (fu 835, fu 1013).
 - **§5's "≈ −1 g a joint" was wrong:** it holds only for #0 in pine. Measured: −1.04 (#0), −1.45 (#10), −1.97 (#20) g a joint in pine;
   −1.64 / −2.28 / −3.10 in oak; no project line moved at display precision. The drawn lens is 0.989–0.992 of the exact segment.
 - **§2's "at most one decimal" printed a #0, H9 or FF biscuit (about 0.04 oz) as `0 oz`**, which §2's own parser refuses. A weight
