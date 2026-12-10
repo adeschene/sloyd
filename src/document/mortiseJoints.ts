@@ -1,4 +1,4 @@
-import type { BandType, Board, FlatDocument, Mortise, RectTenon, SloydDocument } from './types';
+import { materialKind, type BandType, type Board, type Dimension, type FlatDocument, type Mortise, type RectTenon, type SloydDocument } from './types';
 import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
@@ -187,6 +187,41 @@ export function throughRelations(boards: readonly Board[], bandTypes?: readonly 
     if (!t || !m || !isThrough(m)) continue;
     const by = Math.abs(t.length - mortiseDepth(b, m));
     out.set(relationKey(boards[j.tenonPart]!.id, t.id), by <= TOUCH ? { kind: 'flush' } : { kind: t.length > mortiseDepth(b, m) ? 'proud' : 'short', by });
+  }
+  return out;
+}
+
+/** The unit world direction in which `b`'s local `d` grows, the lean composed (`toWorld`, affine: a difference of two points). */
+function worldDirOf(b: Board, d: Dimension): V3 {
+  const o = toWorld(b, { length: 0, width: 0, thickness: 0 });
+  const p = toWorld(b, { length: 0, width: 0, thickness: 0, [d]: 1 });
+  return unit(sub(p, o));
+}
+
+/**
+ * THE wedge-grain rule (fu 752; through spec §4.2, §11): a wedged tenon's wedges spread along its WIDTH (its part's width
+ * dimension), which on a plumb leg presses the mortise's end-grain walls; spreading nearer ACROSS the receiver's grain than along
+ * it (|cos| below √½: the nearer axis, so a few degrees of splay never fire it) risks a split. Only a SOLID receiver
+ * (`materialKind`): a sheet good's veneer direction is not a splitting grain. Directions are world, the lean composed.
+ */
+function wedgesAcrossGrain(tenonPart: Board, receiver: Board): boolean {
+  if (materialKind(receiver.material) !== 'solid') return false;
+  return Math.abs(dot(worldDirOf(tenonPart, 'width'), worldDirOf(receiver, receiver.grain))) < Math.SQRT1_2 - EPS;
+}
+
+/** Every WEDGED tenon of `boards` seated (`mortiseJointsOf`, THE recogniser; never by proximity) in a THROUGH mortise whose
+ *  wedges spread across the receiver's grain (`wedgesAcrossGrain`): the receiver's board index, keyed `relationKey(board.id,
+ *  tenon id)`. A readout note only (fu 752), never a check kind or a refusal. */
+export function wedgeGrainRisks(boards: readonly Board[], bandTypes?: readonly BandType[]): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!boards.some((b) => b.rectTenons?.some((t) => t.wedges !== undefined))) return out;
+  for (const j of mortiseJointsOf(boards, bandTypes)) {
+    const a = boards[j.tenonPart]!;
+    const t = a.rectTenons?.find((x) => x.id === j.tenon);
+    const b = boards[j.mortisePart]!;
+    const m = mortisesOf(b).find((x) => x.id === j.mortise);
+    if (!t || !m || t.wedges === undefined || !isThrough(m)) continue;
+    if (wedgesAcrossGrain(a, b)) out.set(relationKey(a.id, t.id), j.mortisePart);
   }
   return out;
 }

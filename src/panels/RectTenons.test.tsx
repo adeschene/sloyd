@@ -6,6 +6,7 @@ import { createBoard, createDocument, migrateDocument, worldParts } from '../doc
 import type { Board, Mortise, RectTenon } from '../document/document';
 import {
   MORTISE_FIT_DONE, mortiseFaultText, mortiseLine, rectTenonFaultText, rectTenonGrows, rectTenonLeaning, rectTenonLine, rectTenonShoulders,
+  wedgesAcrossGrainNote,
 } from '../document/rectTenonText';
 import { rectTenonsOf, sameRectTenon } from '../document/rectTenons';
 import { mortisesOf } from '../document/mortises';
@@ -350,6 +351,18 @@ describe('the relation words (through-tenons spec §7.3)', () => {
     openAll(boards, 'r');
     const line = rectTenonLine(world('r'), t, IMPERIAL);
     expect(screen.getByText(`${line}, proud 1/4"`)).toBeInTheDocument();
+  });
+  it('fu 752: a wedged tenon whose wedges spread across the post\'s grain is noted under its line, naming the post; along it, not', () => {
+    const wedge = (grain: Board['grain']) => {
+      const { boards } = trestle(1.75);
+      return [{ ...boards[0]!, grain }, { ...boards[1]!, rectTenons: rectTenonsOf(boards[1]!).map((t) => ({ ...t, wedges: 1 as const, wedgeDepth: 0.5, wedgeKerf: 1 / 16 })) }];
+    };
+    openAll(wedge('width'), 'r');
+    expect(screen.getByText(wedgesAcrossGrainNote('Post A'))).toBeInTheDocument();
+    cleanup();
+    openAll(wedge('length'), 'r');
+    expect(screen.queryByText(wedgesAcrossGrainNote('Post A'))).toBeNull();
+    expect(screen.getByText(/proud 1\/4"/)).toBeInTheDocument();
   });
   it('a tenon seated in no through mortise keeps the plain line', () => {
     const b = part({ rectTenons: [tenon] });
