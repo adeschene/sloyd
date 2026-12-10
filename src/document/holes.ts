@@ -435,6 +435,24 @@ function ringOf(h: Hole, t: number, n: number): V3[] {
   });
 }
 
+/** The cam floor window (fu 599): how far, in inches, the bolt's section may dip below or stop short of the floor and still touch it. */
+export const DIP_MIN = 1e-4;
+export type CamFloorCase = 'clear' | 'touching' | 'dipping' | 'past-centre';
+/**
+ * Where a bolt's section stands against its cam's FLOOR (floor side only: no mouth test, no clause 6). `t` is the bolt's centre
+ * from the cam's mouth along the cam's axis, `δ = t + r − D`: clear `δ < −DIP_MIN`, touching `|δ| ≤ DIP_MIN`, dipping
+ * `δ > DIP_MIN`; any of them with the centre line at or past the floor (`t ≥ D − DIP_MIN`) is `past-centre`.
+ */
+export function camFloorCase(cam: Pick<Hole, 'axis' | 'dir' | 'centre' | 'depth'>, bolt: Pick<Hole, 'centre' | 'radius'>): CamFloorCase {
+  const a = idx(cam.axis);
+  const t = cam.dir * (bolt.centre[a]! - cam.centre[a]!);
+  const D = cam.depth;
+  if (!(t < D - DIP_MIN)) return 'past-centre';
+  const delta = t + bolt.radius - D;
+  if (delta < -DIP_MIN) return 'clear';
+  return delta <= DIP_MIN ? 'touching' : 'dipping';
+}
+
 /**
  * The intersection loop of a BOLT bore with its cam's cylinder (cam-and-bolt spec §3.3): each vertex k of the mouth ring has
  * its `b`-coordinate (the bolt's axis) moved to where the cam's wall is, `F.centre[b] − dir·√(R² − (p[c] − F.centre[c])²)`.

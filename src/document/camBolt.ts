@@ -4,8 +4,8 @@
 // NOT a pair, so it stays a `meets-hole` fault.
 import type { Board, HoleRow } from './types';
 import { DIMENSION_ORDER } from './geometry';
-import { HOLE_EPS, holeInstances, tiltedHole } from './holes';
-import type { Hole } from './holes';
+import { HOLE_EPS, HOLE_SEGMENTS, camFloorCase, holeInstances, tiltedHole } from './holes';
+import type { CamFloorCase, Hole } from './holes';
 
 const idx = (d: Hole['axis']) => DIMENSION_ORDER.indexOf(d);
 
@@ -23,16 +23,18 @@ function meets(f: Hole, e: Hole): boolean {
   const r = e.radius;
   // 3: E's axis passes through F's axis.
   if (Math.abs(e.centre[c]! - f.centre[c]!) > HOLE_EPS) return false;
-  // 4: E's cross-section lies strictly inside F's span (never its floor or mouth plane).
-  const end = f.centre[a]! + f.dir * f.depth;
-  const lo = Math.min(f.centre[a]!, end);
-  const hi = Math.max(f.centre[a]!, end);
-  if (!(e.centre[a]! - r > lo + HOLE_EPS && e.centre[a]! + r < hi - HOLE_EPS)) return false;
+  // 4: E's cross-section lies inside F's span: strictly clear of the mouth plane; the floor side is `camFloorCase` (fu 599): clear,
+  // touching or dipping all pair, a centre line at or past the floor never.
+  const floor: CamFloorCase = camFloorCase(f, e);
+  if (floor === 'past-centre') return false;
+  if (!(f.dir * (e.centre[a]! - f.centre[a]!) - r > HOLE_EPS)) return false;
   // 5: E is narrower.
   if (!(r < R - HOLE_EPS)) return false;
   // 6: E's whole bottom disc is in F's air, and E's mouth is outside F.
   const s = e.centre[b]! + e.dir * e.depth - f.centre[b]!;
-  if (!(s * s + r * r <= R * R - HOLE_EPS)) return false;
+  // A DIPPING pair reads the INSCRIBED radius (the 48-gon's flat is nearer the axis than R).
+  const Rb = floor === 'dipping' ? R * Math.cos(Math.PI / HOLE_SEGMENTS) : R;
+  if (!(s * s + r * r <= Rb * Rb - HOLE_EPS)) return false;
   return e.dir * (f.centre[b]! - e.centre[b]!) > R + HOLE_EPS;
 }
 

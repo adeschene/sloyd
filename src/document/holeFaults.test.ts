@@ -82,7 +82,8 @@ describe('holeFaults (spec §2.4)', () => {
     // a 1/4 pin from the broad face at length 0.875: its cylinder spans thickness 0.375..0.75, the dowel's 0.1875..0.5625.
     const end = one({ id: 'e', face: 'length', from: 'min', diameter: 0.375, depth: 1, along: 'width', station: 2, acrossFrom: 'min', inset: 0.375 });
     const pin = (station: number) => one({ id: 'p', station, inset: 2 });
-    expect(kinds(part({ holes: [end] }), pin(0.875))).toEqual(['0:meets-hole']);
+    // (0.875 is the cam floor window's touching case now, a pair: fu 599; the dowel's floor, length 1, is where a pin meets it)
+    expect(kinds(part({ holes: [end] }), pin(1))).toEqual(['0:meets-hole']);
     expect(kinds(part({ holes: [end] }), pin(1.125 + 1e-6))).toEqual([]);     // just past the dowel's bottom
   });
   it('meets another hole: perpendicular, the half-chord where the pin stops short of the dowel\'s axis', () => {

@@ -70,8 +70,8 @@ describe('the Cam locks line (fu 600, ruling R1)', () => {
     const lone = (r: typeof CAM) => docOf({ hardwareTypes: [CAM_T], boards: [camPart({ id: 'a', holes: [{ ...r }] })] });
     expect(camLine(lone(CAM))).toBeUndefined();
     expect(camLine(lone(BOLT))).toBeUndefined();
-    // A bolt moved off the cam's axis: two plain holes, nothing counted.
-    expect(camLine(docOf({ hardwareTypes: [CAM_T], boards: [camPart({ id: 'a', holes: [{ ...CAM }, { ...BOLT, inset: 0.2 }] })] }))).toBeUndefined();
+    // A bolt whose centre line is past the cam's floor (the window admits a dip, not that): two plain holes, nothing counted.
+    expect(camLine(docOf({ hardwareTypes: [CAM_T], boards: [camPart({ id: 'a', holes: [{ ...CAM }, { ...BOLT, inset: 0.1 }] })] }))).toBeUndefined();
   });
 
   it('every placement counts: a definition placed twice, its part with 2 fittings → 4; an unplaced one → 0', () => {
