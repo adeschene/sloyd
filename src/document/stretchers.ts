@@ -18,13 +18,14 @@ import { builtTenons, shoulderAt, TENON_FIELDS, tenonAt, tenonFaults, tenonsOf, 
 import { tenonFaultText } from './tenonText';
 import { seatedIn } from './tenonJoints';
 import { TOUCH } from './checkTolerances';
-import { containerAt, displayNames, instancesOn, parentPath, worldParts } from './tree';
+import { containerAt, displayNames, flatDocument, instancesOn, parentPath, worldParts } from './tree';
 import { mortisesOf } from './mortises';
 import { mapWorld, storageKey } from './treeEdit';
+import { addedOverlaps } from './designCheck';
 import {
   STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees,
   stretcherDifferentSocket, stretcherLinkedDisagree, stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherSocketFaulted, stretcherTaken,
-  stretcherTooDeep, stretcherTurned, stretcherTurnedLeg,
+  stretcherOverlapNote, stretcherTooDeep, stretcherTurned, stretcherTurnedLeg,
   stretcherTooShallow,
 } from './stretcherText';
 import { dot, sub } from './vec';
@@ -918,4 +919,13 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
 
   const legsOut: StretcherLeg[] = [...firstLeg.values()].map((id) => ({ id, holes: after.find((b) => b.id === id)!.holes }));
   return { rungs: planned.map((p) => ({ id: p.m.rung.id, patch: p.patch })), legs: legsOut };
+}
+
+/**
+ * Add stretcher's overlap notes (fu 1004 (e); fu 704's rule for Add apron: note, never refuse): after the add, one
+ * `stretcherOverlapNote` per part the new rung (world id `rungId`) runs into (`addedOverlaps`, the design check's own
+ * overlaps, so its tenons seated in their sockets never read as one). Empty when the rung is clear. Run once per Add.
+ */
+export function stretcherOverlapNotes(doc: SloydDocument, rungId: string): string[] {
+  return addedOverlaps(flatDocument(doc), rungId).map(([rung, other]) => stretcherOverlapNote(rung, other));
 }

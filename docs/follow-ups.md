@@ -13453,6 +13453,7 @@ fu 812's refusal is the planner's; a single kerf typed narrower in Properties is
 there is a real one, so `meets` is the right sentence).
 **Status:** record-only, (a)–(g).
 **Status:** (e) PICKED 2026-12-10 (follow-ups 2026-12-10f; the user's pick of the small-fix set): Add stretcher gets fu 704's overlap note.
+**Status:** (e) BUILT 2026-12-10 on branch `followups-2026-12-10f` (no schema change): `designCheck.ts` `addedOverlaps` is now the ONE "what does the added part run into" reader (Add apron's body moved there unchanged); `stretcherOverlapNotes` + `stretcherOverlapNote` (draft words, copy review fu 1013) join the panel's notes after Add stretcher. Measured: a clean add on two posts and on the square-set raked stool notes nothing (seated tenons are not overlaps); a block in the rung's way is named once.
 
 **1005. Copy review: two sentences new in follow-ups 2026-12-09p.** Claude's drafts, shown to the user before merge: `keyText.ts`
 `keyKerfsCrowded` ("The keys at the corner between Left and Top would overlap once each is placed on the 1/16\" grid — use a kerf of

@@ -3,7 +3,7 @@ import { useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
-import { STRETCHER_MIN_DEPTH, defaultHeight, rungSize, rungTenon, stretcherEnds, stretcherOf, stretcherPlan } from '../document/stretchers';
+import { STRETCHER_MIN_DEPTH, defaultHeight, rungSize, rungTenon, stretcherEnds, stretcherOf, stretcherOverlapNotes, stretcherPlan } from '../document/stretchers';
 import {
   ADD_STRETCHER, FIT_STRETCHER, STRETCHER_FIELDS, STRETCHER_HEADING, STRETCHER_TO_AXIS, stretcherDepthLabel, stretcherReadout, stretcherStale,
   stretcherToAxisLabel,
@@ -67,7 +67,7 @@ export function StretcherSection({ legIds, onAdded }: { legIds: [string, string]
     setError(r);
     const after = useStore.getState();
     if (r === null && typeof plan !== 'string' && after.doc !== before) {
-      onAdded({ rung: after.selectedIds[0]!, doc: after.doc, notes: plan.notes });
+      onAdded({ rung: after.selectedIds[0]!, doc: after.doc, notes: [...plan.notes, ...stretcherOverlapNotes(after.doc, after.selectedIds[0]!)] });
     }
   };
   return (

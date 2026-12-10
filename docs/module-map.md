@@ -146,7 +146,7 @@ src/
 │   │                     `topAt` the seat's top, the shoulder clearing the underside, the length rounded UP to tenonStep), legTenonPlan
 │   │                     (fitTop judged by tenonFaults), fitLegs (every storage group judged against its own seat; socketsDisagree;
 │   │                     Level the ends' refusal refuses all; a faulted fit named in `note`), changesNothing (inv 4)
-│   ├── stretchers.ts     Add stretcher and Fit the stretcher again (splayed legs chunk 3, inv 60), the ONE planner, pure, no → units
+│   ├── stretchers.ts     Add stretcher and Fit the stretcher again (splayed legs chunk 3, inv 60), the ONE planner, pure, no → units; stretcherOverlapNotes (fu 1004 (e): Add's overlap notes through addedOverlaps)
 │   │                     edge (a TYPE-only `Units`; its sentences come from stretcherText.ts and carry no length): rungLine (the legs' axis points at y = h, exactly one of X/Z apart by > 1e-6,
 │   │                     made exactly axis-aligned; out of reach / not square), shoulderStation (the four corner lines' exits from
 │   │                     the leaned bodies — bodySpans, THE line-vs-body clip, cornerExits —, the largest), gapOf (the shoulder gap,
@@ -181,7 +181,7 @@ src/
 │   │                     overlap refused as different holes, holeFaults on a trial document, then the apron's own rows, ruling C2; `keep` and
 │   │                     `except` for Fit again; `legs` through legsByTarget, `notes`), defaultTop, defaultLegDepth (the same-depth trial from an
 │   │                     adjacent face, ruling C1: 5/16" on the stool, 9 mm metric), apronOf (THE finder: an unleaned level on-edge part whose ends'
-│   │                     dowel rows find two different upright legs, seated or by body reach, a dowelled one seated only when cut as framed, `cutAsFramed`, its world wood against `apronFrame`'s, never stored flags, fu 705; the dowel fields, top, offset and stagger read back), apronOverlapNotes (fu 704: Add's overlap notes, the design check's overlaps with the new apron, `apronOverlapNote`),
+│   │                     dowel rows find two different upright legs, seated or by body reach, a dowelled one seated only when cut as framed, `cutAsFramed`, its world wood against `apronFrame`'s, never stored flags, fu 705; the dowel fields, top, offset and stagger read back), apronOverlapNotes (fu 704: Add's overlap notes through designCheck.ts' addedOverlaps, `apronOverlapNote`),
 │   │                     apronRefitPlan (the closure, one member per stored apron, each through apronPlan with `keep` and `except`; rows moved in
 │   │                     place, ids kept; throws for a non-apron). The TENON branch (apron tenons spec §4.1, §4.2; `joint: 'tenons'`,
 │   │                     TenonApronOptions; `joint` absent is dowels): apronFrame called UNCHANGED, then the stock grown by both tenons and its
@@ -1341,7 +1341,7 @@ src/
 │   ├── shopWords.ts      directions in shop words for a PERSON (no → units): faceWord (top/bottom; inside/outside toward the
 │   │                     frame's centre — a placement's own parts, else the piece; centred → left/right/front/back, +z the
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)
-│   ├── designCheck.ts    checkDesign; worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
+│   ├── designCheck.ts    checkDesign; addedOverlaps (fu 704, 1004 (e): the parts an ADDED part runs into, the check's own overlaps; read by Add apron's and Add stretcher's notes); worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
 │   │                     isHeld: HELD WITHOUT ME (D6, R8a) in (a) and (c)'s side lap, N1-d's joint guard in (d) (R8b, T7g amended), `innerTop` (the cleat under a top); groundedSet takes a second skip; inv 39
 │   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND biscuitJoints AND keyJoints AND looseTenonJoints (inv 39 (d), the seventh kind `loose` gated on hasLooseCandidates, inv 71; built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);

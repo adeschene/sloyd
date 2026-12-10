@@ -21,11 +21,13 @@ import { linkByRole } from './roleLinks';
 import { levelPlan } from './levelEnds';
 import {
   defaultHeight, refitPlan, rungLegAt, rungLine, shoulderStation, stretcherOf, stretcherPlan, type RefitPlan, type StretcherPlan,
+  stretcherOverlapNotes,
 } from './stretchers';
 import {
   STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees, stretcherDifferentSocket, stretcherLinkedDisagree,
   stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherReadout, stretcherSocketFaulted, stretcherTaken, stretcherTurned,
   stretcherTurnedLeg,
+  stretcherOverlapNote,
 } from './stretcherText';
 
 type V3 = [number, number, number];
@@ -1148,3 +1150,29 @@ function deepFreezeS<T>(x: T): T {
   }
   return x;
 }
+
+describe('Add stretcher\'s overlap notes (fu 1004 (e), fu 704\'s rule)', () => {
+  it('a clean add notes nothing: the rung\'s tenons seated in their sockets are never an overlap (posts and the raked stool)', () => {
+    const doc = postsDocument();
+    const p = planOf(doc, ids(doc, 'Post A', 'Post B'), { height: 10, ...O });
+    expect(stretcherOverlapNotes(apply(doc, p), p.rung.id)).toEqual([]);
+    const stool = squareStoolDocument();
+    const q = planOf(stool, ids(stool, 'Front left', 'Front right'), { height: 6, ...O });
+    expect(stretcherOverlapNotes(apply(stool, q), q.rung.id)).toEqual([]);
+  });
+
+  it('a part in the rung\'s way is named, once, in stretcherOverlapNote\'s words', () => {
+    const clear = postsDocument();
+    const at = planOf(clear, ids(clear, 'Post A', 'Post B'), { height: 10, ...O }).rung;
+    const block = createBoard({ id: 'blk', name: 'Block', length: 2, width: 2, thickness: 2,
+      position: [at.position[0] + 4, at.position[1] - 0.5, at.position[2] - 0.5] as V3 });
+    const doc = migrateDocument({ ...clear, boards: [...clear.boards, block] });
+    const p = planOf(doc, ids(doc, 'Post A', 'Post B'), { height: 10, ...O });
+    expect(stretcherOverlapNotes(apply(doc, p), p.rung.id)).toEqual([stretcherOverlapNote(p.rung.name, 'Block')]);
+    expect(stretcherOverlapNote('Stretcher', 'Block')).toBe('Stretcher runs into Block — move one of them, or undo and add the stretcher at a different height.');
+  });
+
+  it('a rung id that is not in the document notes nothing', () => {
+    expect(stretcherOverlapNotes(postsDocument(), 'nope')).toEqual([]);
+  });
+});
