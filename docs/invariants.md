@@ -1849,6 +1849,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     every copy, hidden parts too, memoised per document); `hardwareUsedBy` counts a use while any mortise of that size is stored, joined or
     not (`hasDominoMortiseOf`: boards, definitions and Shapes), so the dialog's delete refusal protects it; no marked type, no `flatDocument`
     and no recogniser run (gated). **PROHIBITION: never store a Domino count; it is computed only in `hardware.ts`, and its size is declared on the mortises, never recognised from their shape.**
+    **A DOWEL type (`HardwareType.dowel`, a DIAMETER in inches, ONE marked per diameter to 1e-9, schema 52, fu 677; the user's ruling: mark
+    by diameter; dowel hardware spec §2) is counted, not linked:** `hardwareTotals` adds one derived line, holder `Dowel joints`, ONE dowel
+    per dowel PAIR of that diameter from `dowelPairings` (`dowelJoints.ts`: every pairing of ONE or more pairs, so an apron with one dowel per
+    end is counted although it is no dowel JOINT; every copy, hidden parts too; memoised; gated, no marked type, no `flatDocument` and no
+    recogniser run); `hardwareUsedBy` counts a use while any single, blind, headless hole row of that diameter is stored (`hasDowelRowOf`).
+    The planners that make pairs ADD the marked type (`newDowelType`, `<d> dowels`, pack 100, no price) in their SAME edit: Add apron (never
+    Fit) and Dowel the miters. A type the user ALSO puts on a holder or links to a row is counted twice, as biscuits and Dominos (accepted).
+    **PROHIBITION: never store a dowel count; it is computed only in `hardware.ts`, from `dowelPairings`, and a dowel type's diameter is declared on the type, never recognised from a part's shape.**
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest, and even then still a smallest among the axes the original TIED with it, fu 429). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec
@@ -2632,7 +2640,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         in Properties' Cuts section (`BoxJointOverlapNotes`, `boxOverlapNotes`: `<Feature> reaches the box joints at the <dim> <end>
         end.`; since fu 506, 2026-11-02, a hole row and a stock-removing cut too, `A hole` / `A cut`, judged by the store's own add-time
         tests per zone — `holeTouchesBox`, `meetsRegion` over `clippedRegion` with the set's OWN cuts and `cutRunsThrough` by the set's
-        depth exempt); a re-plan over it refuses (JF-SD3). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
+        depth exempt); a re-plan KEEPS it (fu 660, the user's ruling 2026-12-10, reversing JF-SD3: the planner exempts a feature already in the STORED zone at the same end, `keptAt` over `storedZones`, and judges anything else as a first plan does). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
         a box-jointed part stays allowed (fu 662). Fit the stretcher again refuses a socket it MOVES into a finger zone (fu 664), as Add
         stretcher does; a row it leaves where it was is not judged again. **Three-way, stored (fu 509, the user's ruling 2026-11-02):** step
         3 of `planCorners` also refuses (`copy.threeWay`) a part whose STORED joints of the kind (`JointKind.jointedDims`: finger sets'
@@ -3171,8 +3179,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         curve 1e-6 either side of a moved end's zone), for a LIPPED front (the show-face thumbnail, its inside-face control, a top-edge arch
         the J move rebases, a top-edge cove 1e-6 either side of the J strip's slab) and for box joints (JF-SD13, fu 663, closed). The planner
         judges `notClear` on a FRESH object after each move (`{ ...clone }`): the clone is moved in place and the views `notClear` reads are
-        memoised per part object, so judging the clone itself read the part as before the move (found by those tests). A RE-PLAN over a
-        feature in its zone refuses (JF-SD3). The Add presets on a corner-jointed part (Angles, Curves, Profiles) take the default
+        memoised per part object, so judging the clone itself read the part as before the move (found by those tests). A RE-PLAN keeps an
+        overlap already in its STORED zone at the same end (fu 660, the user's ruling 2026-12-10, reversing JF-SD3): `planCorners` exempts
+        exactly the features `keptAt` reads off the stored part through the kind's `storedZones` (`dovetailNotedZones`,
+        `fingerNotedZones`, the zones the kept-overlap notes read, keyed `kind|id|dim|end`), at that end only; a feature in no stored
+        zone, one only a deeper re-plan reaches, or a kept one reaching ANOTHER end's zone refuses as on a first plan, which is unchanged.
+        `zoneHits` (`cornerPlan.ts`) is the ONE zone reading the notes and the exemption share. The Add presets on a corner-jointed part (Angles, Curves, Profiles) take the default
         placement, else its mirror along a jointed dim (the free end), whichever the store would take first (`jointOverlap.ts`
         `clearPlacement` over the store's own decider `addedJointHit`; JF-SD14); none clear, the default, refused as before.
       - **The store:** `addAngleCuts`, `addCurves`, `addProfiles`, `setBands`, and `updateAngleCut`, `updateCurve`, `updateProfile` (these
@@ -3492,6 +3504,19 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the entering shape (`cutEntry` null for every hole) is byte for byte as before everywhere** — the one accepted change: a hand-made bore
     of exactly that shape, once kept with an `off-flat` note, now reads clean, draws its mouth on the cut plane and prints `… deep from the
     end cut` (inv 50); support is never granted by proximity.
+    - **Dowels on the Plans key (fu 678; dowel hardware spec §4).** `dowelPairings` (`dowelJoints.ts`: every pairing of ONE or more
+      pairs, by `dowelJoints`' own walk, which is it filtered to two or more) feeds the slot-joint lookup as kind `dowel`, family
+      `hole`; a joined row keys `Dowel joint, <n> holes <size>` under its existing `hole` tag (no new tag kind); a faulted row never
+      takes joint words; a dowel-free sheet is byte for byte as before.
+    - **Add's typed set-back (fu 676, the user's ruling 2026-12-10) and shoulders (fu 708).** A set-back is the apron's distance
+      INWARD from centred, toward the middle of the piece (`outsideSign`'s `pieceMiddle`), on every joint; it becomes the frame's signed
+      offset ONLY through `addFrame`/`setBackOffset`, after the centred frame's own refusals, and refuses below 0 or on a lone pair whose
+      centred apron passes within 1e-9 of that middle (no inside, `APRON_SET_BACK_NO_MIDDLE`), and in its own words when only the set-back frame
+      refuses (past a leg's inside face, `APRON_SET_BACK_OFF_LEGS`, never the frame's height sentence); absent or 0 is byte for byte as before.
+      Nothing about it is stored: Fit finds and keeps the offset as for any moved apron. The tenon branch's shoulders are read ONLY
+      through `shouldersOf` (absent: `APRON_TOP_SHOULDER`, `APRON_BOTTOM_SHOULDER`, as before); below 0 refuses, none left for a tenon
+      is the tenon `size` fault. The panel's defaults (`defaultLegDepth`, `defaultTenonLength`) still judge the CENTRED apron: a
+      set-back's default may then refuse at Add (recorded, fu 1009).
     - **The frame** (`apronFrame`, spec §3.1, §3.3): the run is `rungLine` (inv 60, the ONE run function; the apron passes its own
       not-square sentence) at the mid-height `y_m = top − width`/2, made exactly axis-aligned; the apron is `on-edge`, unleaned, turned 0
       (along world X) or 90 (along Z), its section the typed width (vertical) by thickness (horizontal), centred on a plane `offset` from

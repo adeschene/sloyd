@@ -27,13 +27,15 @@ export const pairNamed = (doc: SloydDocument, a: string, b: string): [string, st
 export function applyApronPlan(doc: SloydDocument, p: ApronPlan): SloydDocument {
   const at = joinPath(p.container, p.apron.id);
   const legs = new Map(p.legs.map((l) => [l.id, l]));
-  return mapWorld(insertItems(doc, p.container, { boards: [p.apron] }), (w) => w.map((b) => {
+  const written = mapWorld(insertItems(doc, p.container, { boards: [p.apron] }), (w) => w.map((b) => {
     if (b.id === at) return { ...p.apron, id: at };
     const l = legs.get(b.id);
     if (!l) return b;
     const holes = { ...b, holes: l.holes };
     return l.mortises ? withMortises(holes, l.mortises) : holes;
   }));
+  // As the store's `addApron`: the plan's new marked types in the same write.
+  return p.newTypes ? { ...written, hardwareTypes: [...written.hardwareTypes, ...p.newTypes] } : written;
 }
 
 /** Add apron between the parts named `a` and `b`; throws on a refusal. */

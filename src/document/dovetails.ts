@@ -21,7 +21,7 @@ import { nextId } from './ids';
 import { displayNames, worldParts } from './tree';
 import {
   RUN_RANK, cornerCandidate, cutRunsThrough, engagedCorner, meetsEnd, planCorners, restoredToward, touchingNeighbours, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd,
-  type JointKind,
+  type JointKind, type NotedZone,
 } from './cornerPlan';
 import {
   DOVETAIL_COUNT_WHOLE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailContainers, dovetailCutInTheWay, dovetailedLines,
@@ -210,6 +210,14 @@ export function dovetailZones(b: Board): Region[] {
  *  by the entry" — then the J strips). The SLAB (the
  *  show-face wood the joint leaves solid) is a lapped pins entry's (half-blind or lipped): `slabOn` its `lap` and `outside`
  *  face, on thickness; every other entry has none (a tails entry's `lap` is a record; a FAULTED lap, `lapInside`, has none either). */
+/** `b`'s dovetail zones with their exemptions (fu 660): an entry's zone exempts a cut running through it by its RUN
+ *  (`dovetailRun`, as `dovetailCutRefusal`); a J strip (after the entries' zones) exempts nothing. The kept-overlap notes and the
+ *  planner's re-plan exemption (`storedZones`) both read it. */
+export function dovetailNotedZones(b: Board): NotedZone[] {
+  const list = dovetailsOf(b);
+  return dovetailJointZones(b).map((z, i) => ({ z, through: i < list.length ? dovetailRun(list[i]!) : null, own: [] }));
+}
+
 export function dovetailJointZones(b: Board): JointZone[] {
   const list = dovetailsOf(b);
   const lipped = list.find(carriesJLips);
@@ -787,6 +795,7 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
   return {
     copy: DOVETAIL_COPY,
     featureOf,
+    storedZones: dovetailNotedZones,
     // Butt biscuits spec §12 C10, narrowed by fu 857: a face slot refuses here only at the end it lies ON. One set out from either
     // end keeps its world place through the end move (`resizeEnd` rebases it), and one the joint would cut is refused on the trial
     // parts (`faceSlotJointRefusal`), so a carcase side biscuited on its broad face can be jointed at either end.

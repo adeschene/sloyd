@@ -492,6 +492,40 @@ describe('apronPlan on the square stool', () => {
       .toBe(apronLegBoreFaulted('Front right', 'meet another hole'));
   });
 
+  it('fu 696 (the user\'s ruling: keep searching): a LATER shift\'s other refusal tries the next shift, so a further shift plans', () => {
+    const d0 = add(doc, 'Front right', 'Front left');
+    const pair = pairOf(d0, 'Front right', 'Back right');
+    const o = { ...D, legDepth: 1 };
+    const up = planOf(d0, pair, o);
+    expect(up.stagger).toBe(1 / 4);
+    // A foreign 1/4" row on Front right on the line the +1/4" bore would take: that shift now meets a DIFFERENT hole.
+    const fr = worldParts(d0).find((b) => b.name === 'Front right')!;
+    const planned = up.legs.flatMap((l) => l.holes ?? []).find((r) => !fr.holes.some((x) => x.id === r.id) && r.face !== undefined)!;
+    const foreign: HoleRow = { ...planned, id: 'foreign', diameter: 1 / 4, depth: 1 / 2 };
+    const d = mapWorld(d0, (ws) => ws.map((b) => (b.id === fr.id ? { ...b, holes: [...b.holes, foreign] } : b)));
+    const r = apronPlan(d, pair, o);
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.stagger).not.toBe(0);
+    expect(r.stagger).not.toBe(1 / 4);
+    expect(allClear(applyPlan(d, r))).toBe(true);
+  });
+
+  it('fu 696: NO shift clears and a later one refuses otherwise: still the first try\'s (meets) sentence', () => {
+    const o = { ...D, legDepth: 1 };
+    const d0 = add(doc, 'Front right', 'Front left', o);
+    const pair = pairOf(d0, 'Front right', 'Back right');
+    // The +1/16" shift's Front right bore, planned on the bare stool, put back as a foreign 1/4" row: that shift now refuses
+    // with different holes, every other still meets.
+    const alone = apronPlan(doc, pairOf(doc, 'Front right', 'Back right'), o, { offset: 0, stagger: 1 / 16 });
+    if (typeof alone === 'string') throw new Error(alone);
+    expect(alone.stagger).toBe(1 / 16);
+    const fr = worldParts(d0).find((b) => b.name === 'Front right')!;
+    const bare = worldParts(doc).find((b) => b.name === 'Front right')!;
+    const planned = alone.legs.flatMap((l) => l.holes ?? []).find((r) => !bare.holes.some((x) => x.id === r.id))!;
+    const d = mapWorld(d0, (ws) => ws.map((b) => (b.id === fr.id ? { ...b, holes: [...b.holes, { ...planned, id: 'foreign', diameter: 1 / 4, depth: 1 / 2 }] } : b)));
+    expect(apronPlan(d, pair, o)).toBe(apronLegBoreFaulted('Front right', 'meet another hole'));
+  });
+
   it('the same pair again at the same top: taken, naming the first apron', () => {
     const d = add(doc, 'Front right', 'Front left');
     expect(apronPlan(d, pairOf(d, 'Front right', 'Front left'), D)).toBe(apronTaken('Apron'));

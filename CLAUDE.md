@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **51**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **52**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -379,6 +379,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     gone; links exist only on parts. **A BISCUIT type (ONE marked per size) is counted, not linked:** a derived `Biscuit joints` line from `biscuitJoints`, miter and face; a type is in use while any slot of its size is stored.
     **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
     **A DOMINO type:** a derived `Domino joints` line of the pairs `dominoOf` calls Dominos. **PROHIBITION: never store a Domino count; it is computed only in `hardware.ts`, and its size is declared on the mortises, never recognised from their shape.**
+    **A DOWEL type** (a diameter): a derived `Dowel joints` line, one per PAIR `dowelPairings` returns (one or more). **PROHIBITION: never store a dowel count; it is computed only in `hardware.ts`, from `dowelPairings`, and a dowel type's diameter is declared on the type, never recognised from a part's shape.**
 
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame`.** The carry (by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest and that axis is still a smallest among the axes the original tied with it (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A leaning, tilted-row, round-tenoned or compound-cut part is KEPT exactly (`keepsExactly`); one in an assembly refuses
@@ -476,7 +477,6 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     proximity. Joinery leaves a slotted part alone; no pocket meets a slot (inv 41). The spline is DERIVED, never stored; its blank ROUNDED UP. `material?`: on both slots of a pair or neither. **THROUGH:** `isThroughSlot` the ONE predicate, `slotPrism` the ONE reader; its rule is gated on the flag. **PROHIBITION: do not widen inv 67's haunch exemption, or any existing fault rule, to let a through slot pass: the through rule
     is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and the region waiver is for rectangular cuts only.**
     **PROHIBITION: never store a through slot's run (`station`, `long`) and never pair a through slot with a stopped one (C3).**
-    Planners round from a reference every placement shares: a FRAME run from its LONG POINT, a CASE run each inset from its NEARER end (`symmetricRound`).
     **BISCUIT slot (`biscuit?`):** a STOPPED slot (never through, no `material`) whose floor is a MINOR circular arc; `isBiscuitSlot` the ONE
     predicate, `biscuitLens` the ONE reader. **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.** **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
     `biscuitJoints` is THE recogniser. **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
@@ -505,17 +505,15 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
     is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
     **An EXISTING mortise is fixed**: a new one meeting one or more, each head-on or SQUARE (a corner leg), is shortened alone to clear every one.
-    **A later SINGLE-ROW or TYPED-2 SHOP-MADE joint at a SQUARE or HEAD-ON corner that would skip** is staggered at full depth, or narrowed (never on a linked or copied part) and staggered, else skipped in its own words; never an Auto-DOUBLED attempt, so a layout joining every joint today is unchanged. Re-admission (`Corner.readmit`, kept only when it joins MORE) and definition-copy skips (every copy, once the loop SETTLES): the full text.
-    **A later DOMINO joint that would meet is STAGGERED** (one grid shift; earlier and stored mortises never move; never on a shared-storage part, `dominoLinkedMeet`). **LINKED legs: the FACE RULE** (`thickness` faces offset, `width` centred; Again with Rows Auto keeps it, `faceRuleFor`). **On LINKED parts Loose tenon plans the UNION** (one target per Shape; extras REPORTED, `LoosePlan.extra`; a spare union mortise RE-USED, never moved; Again KEEPS, named, a joint whose re-plan would change a shared or kept mortise). Each in full: the full text.
-    **Doubled rows**: symmetric about the contact, one run, one set of stations, one size and depth per side; Auto doubles only where two SOUND rows fit, and never skips for doubling; the single row is byte for byte as before.
-    **Round ends**: `LooseFields.ends` writes `ends: 'round'` on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`), drawn, weighed and listed rounded; Again keeps each joint's ends.
+    **A later shop-made joint that would skip** is staggered, or narrowed and staggered, else skipped in its own words; **a later DOMINO joint that would meet is STAGGERED**; earlier and stored mortises never move (each case: the full text). **LINKED legs: the FACE RULE** (`faceRuleFor`). **On LINKED parts Loose tenon plans the UNION** (one target per Shape; extras REPORTED; a spare union mortise RE-USED, never moved; the full text).
+    **Doubled rows**: as inv 68's; Auto doubles only where two SOUND rows fit. **Round ends**: on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`).
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18174 tests (3 todo) across 594 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18216 tests (3 todo) across 596 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -523,7 +521,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1007). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1009). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

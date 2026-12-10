@@ -5,7 +5,7 @@ import { displayNames, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
 import {
   apronDepth, apronDowel, apronOf, apronOverlapNotes, apronPlan, apronTenonOffset, apronThickness, apronWidth, defaultLegDepth, defaultTenon,
-  defaultTenonLength, defaultTenonOffset, defaultTop, APRON_DOWELS,
+  defaultTenonLength, defaultTenonOffset, defaultTop, APRON_DOWELS, apronBottomShoulder, apronTopShoulder,
 } from '../document/aprons';
 import {
   ADD_APRON, APRON_FIELDS, APRON_JOINTS, APRON_TENON_OFFSET_RANGE, APRON_HEADING, FIT_APRON, apronReadout, apronStale,
@@ -38,7 +38,8 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const units = useStore((s) => s.doc.units);
   const addApron = useStore((s) => s.addApron);
   const [typed, setTyped] = useState<{ top?: number; width?: number; thickness?: number; dowels?: number; diameter?: number;
-    legDepth?: number; apronDepth?: number; tenon?: number; offset?: number; tenonLength?: number }>({});
+    legDepth?: number; apronDepth?: number; tenon?: number; offset?: number; tenonLength?: number; setBack?: number;
+    topShoulder?: number; bottomShoulder?: number }>({});
   const [haunched, setHaunched] = useState(false);
   // The Loose tenon joint's three picks (apron loose tenon spec §5.4); everything else of the loose planner is Auto.
   const [picks, setPicks] = useState<LoosePicks>({ domino: null, material: null, ends: null });
@@ -62,18 +63,24 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
     [signature, units, a, b, top, width, thickness, dowels, diameter]);
   const legDepth = typed.legDepth ?? fallbackLeg;
   const tenon = typed.tenon ?? defaultTenon(thickness, units);
+  // fu 676: absent until typed, so Add's options are byte for byte as before; fu 708: the shoulders likewise.
+  const setBack = typed.setBack ?? 0;
+  const topShoulder = typed.topShoulder ?? apronTopShoulder(units);
+  const bottomShoulder = typed.bottomShoulder ?? apronBottomShoulder(units);
+  const shoulders = typed.topShoulder !== undefined || typed.bottomShoulder !== undefined ? { shoulders: { top: topShoulder, bottom: bottomShoulder } } : {};
+  const back = setBack > 0 ? { setBack } : {};
   // 0 when a linked mate's apron would need the shared mortise the other way (AT-SD10), memoised as the length.
   const fallbackOffset = useMemo(
     () => (joint === 'tenons'
-      ? defaultTenonOffset(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon })
+      ? defaultTenonOffset(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon, ...shoulders })
       : apronTenonOffset(units)),
-    [joint, signature, units, a, b, top, width, thickness, tenon]);
+    [joint, signature, units, a, b, top, width, thickness, tenon, topShoulder, bottomShoulder]);
   const offset = typed.offset ?? fallbackOffset;
   const fallbackLength = useMemo(
     () => (joint === 'tenons'
-      ? defaultTenonLength(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon, offset })
+      ? defaultTenonLength(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon, offset, ...shoulders })
       : 0),
-    [joint, signature, units, a, b, top, width, thickness, tenon, offset]);
+    [joint, signature, units, a, b, top, width, thickness, tenon, offset, topShoulder, bottomShoulder]);
   const tenonLength = typed.tenonLength ?? fallbackLength;
   const commit = (k: keyof typeof typed) => (v: number) => { setTyped((t) => ({ ...t, [k]: v })); setError(null); };
   const flag = (k: string) => (r: boolean) => setRefused((f) => (f[k] === r ? f : { ...f, [k]: r }));
@@ -83,9 +90,9 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const add = () => {
     const before = useStore.getState().doc;
     const o = joint === 'tenons'
-      ? { joint: 'tenons' as const, top, width, thickness, tenon, tenonLength, offset, ...(haunched ? { haunched: true as const } : {}) }
-      : joint === 'loose' ? { joint: 'loose' as const, top, width, thickness, domino: picks.domino, material: picks.material, ends: picks.ends ?? null }
-        : { top, width, thickness, dowels, diameter, legDepth, apronDepth: depthInApron };
+      ? { joint: 'tenons' as const, top, width, thickness, tenon, tenonLength, offset, ...(haunched ? { haunched: true as const } : {}), ...back, ...shoulders }
+      : joint === 'loose' ? { joint: 'loose' as const, top, width, thickness, domino: picks.domino, material: picks.material, ends: picks.ends ?? null, ...back }
+        : { top, width, thickness, dowels, diameter, legDepth, apronDepth: depthInApron, ...back };
     const plan = apronPlan(before, [a, b], o);
     const r = addApron([a, b], o);
     setError(r);
@@ -100,6 +107,11 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
     <DimensionField label={APRON_FIELDS[key]} value={value} units={units} commitUnchanged
       onCommit={commit(key)} onErrorChange={flag(key)} />
   );
+  // fu 676, fu 708: at least 0 (a zero set-back is centred; a zero shoulder is flush).
+  const atLeast0 = (key: 'setBack' | 'topShoulder' | 'bottomShoulder', value: number) => (
+    <DimensionField label={APRON_FIELDS[key]} value={value} units={units} commitUnchanged min={0}
+      onCommit={commit(key)} onErrorChange={flag(key)} />
+  );
   return (
     <>
       <h3>{APRON_HEADING}</h3>
@@ -108,9 +120,9 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
           <label htmlFor="apron-joint">{APRON_FIELDS.joint}</label>
           <select id="apron-joint" className="input" aria-label="Apron joint" value={joint}
             onChange={(e) => { setJoint(e.target.value as keyof typeof APRON_JOINTS); setError(null);
-              // Only the fields that unmount lose their refusal; Top, Width and Thickness stay mounted.
+              // Only the fields that unmount lose their refusal; Top, Width, Thickness and Set back stay mounted.
               setRefused((f) => ({ ...(f.top ? { top: true } : {}), ...(f.width ? { width: true } : {}),
-                ...(f.thickness ? { thickness: true } : {}) })); }}>
+                ...(f.thickness ? { thickness: true } : {}), ...(f.setBack ? { setBack: true } : {}) })); }}>
             {(Object.keys(APRON_JOINTS) as (keyof typeof APRON_JOINTS)[]).map((k) => (
               <option key={k} value={k}>{APRON_JOINTS[k]}</option>))}
           </select>
@@ -118,6 +130,7 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
         {dim('top', top)}
         {dim('width', width)}
         {dim('thickness', thickness)}
+        {atLeast0('setBack', setBack)}
         {joint === 'dowels' ? (
           <>
             <CountField label={APRON_FIELDS.dowels} value={dowels} max={8} invalid="Enter a whole number, 1 to 8"
@@ -138,6 +151,8 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
                 commit('offset')(v);
               }} onErrorChange={flag('offset')} />
             {dim('tenonLength', tenonLength)}
+            {atLeast0('topShoulder', topShoulder)}
+            {atLeast0('bottomShoulder', bottomShoulder)}
             <label className="checkbox">
               <input type="checkbox" checked={haunched} onChange={(e) => { setHaunched(e.target.checked); setError(null); }} />
               {APRON_FIELDS.haunched}

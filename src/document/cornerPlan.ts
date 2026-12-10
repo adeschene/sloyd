@@ -1,4 +1,4 @@
-import type { Board, Cut, CutFrom, Dimension, Region, Shape, SloydDocument, StoredBoard } from './types';
+import type { BandType, Board, Cut, CutFrom, Dimension, Region, Shape, SloydDocument, StoredBoard } from './types';
 import type { Units } from '../units/length';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { axisDimensions, axisFrame, boardExtents, endFacing, positionAxisOf, spanToWorldOffset } from './geometry';
@@ -15,7 +15,7 @@ import { storageKey, writeBackParts } from './treeEdit';
 import { notClear, slabOn, type ClearKind, type JointZone } from './jointClear';
 import { storableMortise, storableRow } from './holeRebase';
 import { EPS } from './tolerance';
-import type { MOVE_OUT_COPY } from './cornerText';
+import type { MOVE_OUT_COPY, OverlapKind } from './cornerText';
 import { partBounds } from './worldBounds';
 import type { Bounds } from './geometry';
 
@@ -210,6 +210,36 @@ export interface JointKind<P, F extends string = string> {
   unevenCorners?: true;
   slab?(c: Corner, side: 0 | 1, doc: SloydDocument, nameOf: (b: Board) => string): { lap: number; outside: CutFrom } | null;
   restored?(a: Board, b: Board): Corner | null;
+  /** The part's STORED zones of this kind with their exemptions (fu 660): what its kept-overlap notes judge. A re-plan exempts a
+   *  feature already in the stored zone at the SAME end (`keptAt`), so an overlap a later edit left is kept, never refused. */
+  storedZones?(b: Board): NotedZone[];
+}
+
+/** A joint zone with what its judgement exempts (fu 506): `through`, the run depth a cut running straight through the end along
+ *  `dim` must pass (`cutRunsThrough`), or null for a lipped front's J strip (no exemption); `own`, the ids of the joint's own cuts
+ *  (a finger set's notches). */
+export interface NotedZone { z: JointZone; through: number | null; own: readonly string[] }
+
+/** The features of `b` meeting zone `n` (fu 506, fu 660): the four kinds `notClear` judges, then the hole rows (`holeTouchesBox`)
+ *  and the stock-removing cuts (`meetsRegion` over the cut's `clippedRegion`, less the run-through and own-cut exemptions), in that
+ *  order. Mortises are judged by `jointOverlap.ts` (a mortised part never reaches the corner planner, `featureOf`). The ONE zone
+ *  reading the kept-overlap notes and the planner's `keptAt` share. */
+export function zoneHits(b: Board, n: NotedZone, bandTypes: readonly BandType[]): { kind: OverlapKind; id: string }[] {
+  const holes = boardHoles(b).filter((h) => holeTouchesBox(h, n.z.region)).map((h) => h.row);
+  const cuts = cutsThatRemoveStock(b).filter((c) => !n.own.includes(c.id)
+    && meetsRegion(clippedRegion(b, c), n.z.region)
+    && !(n.through !== null && cutRunsThrough(b, c, n.z.dim, n.z.end, n.through)));
+  return [...notClear(b, [n.z], bandTypes), ...[...new Set(holes)].map((id) => ({ kind: 'hole' as const, id })),
+    ...cuts.map((c) => ({ kind: 'cut' as const, id: c.id }))];
+}
+
+/** The kept overlaps of `b`'s STORED zones (`zones`), keyed `kind|id|dim|end` (fu 660): the planner exempts exactly these at the
+ *  same end, so an overlap already there is kept and anything else (a new feature, one only a deeper re-plan reaches, one at the
+ *  other end) is judged as on a first plan. A part with no stored zone gives the empty set: a first plan is unchanged. */
+function keptAt(b: Board, zones: readonly NotedZone[], bandTypes: readonly BandType[]): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const n of zones) for (const f of zoneHits(b, n, bandTypes)) out.add(`${f.kind}|${f.id}|${n.z.dim}|${n.z.end}`);
+  return out;
 }
 
 /** The planned corners. `parts` maps every jointed WORLD part (its occurrence id) to its full new world board; another
@@ -490,10 +520,10 @@ function cornerRegion(b: Board, op: EndOp): Region {
  * inner face. Anything else meeting the region beyond 1e-9 refuses: a rabbet across the end (any width, any depth; the
  * recogniser ignores a partial-thickness one), a tenon's cheeks, a hand-made notch.
  */
-function cutInTheWay(b: Board, op: EndOp): boolean {
+function cutInTheWay(b: Board, op: EndOp, kept: (kind: OverlapKind, id: string) => boolean = () => false): boolean {
   const R = cornerRegion(b, op);
   return cutsThatRemoveStock(b).some((c) => {
-    if (!meetsRegion(clippedRegion(b, c), R)) return false;
+    if (kept('cut', c.id) || !meetsRegion(clippedRegion(b, c), R)) return false;
     return !cutRunsThrough(b, c, op.d, op.end, regionRun(op));
   });
 }
@@ -721,6 +751,10 @@ export function planCorners<P, F extends string>(
   for (const b of jointed) {
     const f = kind.featureOf(b);
     if (f) return copy.plainStock(nameOf(b), f);
+    // fu 660 (the user's ruling, reversing JF-SD3): a feature already in this kind's STORED zone at an end is a kept overlap there,
+    // exempt at THAT end; read on the stored part, before any move. Empty on a part with no joint of this kind: a first plan is unchanged.
+    const keptKeys = kind.storedZones ? keptAt(b, kind.storedZones(b), doc.bandTypes) : new Set<string>();
+    const keptHere = (d: Dimension, end: CutFrom) => (k: OverlapKind, id: string) => keptKeys.has(`${k}|${id}|${d}|${end}`);
     const clone = structuredClone(b);
     for (const e of endsOf.get(b.id)!) {
       const d = axisDimensions(b)[e.k]!;
@@ -739,13 +773,14 @@ export function planCorners<P, F extends string>(
         k: e.k, side: e.side, d, end, size, depth: L === undefined ? e.depth : e.depth - L, far, ...(O === undefined ? {} : { lip: O }),
       };
       if (!moveEnd(kind, clone, op, end, e.side, true)) return copy.cutInTheWay(nameOf(b));
-      if (cutInTheWay(clone, op)) return copy.cutInTheWay(nameOf(b));
+      const kept = keptHere(d, end);
+      if (cutInTheWay(clone, op, kept)) return copy.cutInTheWay(nameOf(b));
       const R = cornerRegion(clone, op);
-      if (boardHoles(clone).some((h) => holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
+      if (boardHoles(clone).some((h) => !kept('hole', h.row) && holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
       // A FRESH object each time (final review item 1): `clone` is moved in place, and the views `notClear` reads are memoised
       // per part object (`geometryBoard`, `bandRegions`), so a second judgement of the same clone would read the part as it
       // was before this move (a profile or band that follows a moved face judged where it was).
-      const [hit] = notClear({ ...clone }, [{ region: R, slab: slabOf(e, clone), dim: d, end }], doc.bandTypes);
+      const [hit] = notClear({ ...clone }, [{ region: R, slab: slabOf(e, clone), dim: d, end }], doc.bandTypes).filter((x) => !kept(x.kind, x.id));
       if (hit) return copy.featureInTheWay(nameOf(b), hit.kind);
       ops.set(e, op);
     }
@@ -766,16 +801,18 @@ export function planCorners<P, F extends string>(
       // as a corner region is, with no run-through exemption (the controller's ruling): `resizeEnd`'s rebase runs a cut that
       // ran out at the moving face into the lip, and a hole or a cut near the old face can end up under the J rabbet.
       const strips = jStrips(clone, move);
+      // The strips are named by the end whose J move they are (as the kept-overlap notes name them): its kept overlaps are exempt.
+      const from = jFrom.get(b.id)!;
+      const fop = ops.get(from)!;
+      const kept = keptHere(fop.d, fop.end);
       for (const R of strips) {
-        if (cutsThatRemoveStock(clone).some((c) => meetsRegion(clippedRegion(clone, c), R))) return copy.cutInTheWay(nameOf(b));
-        if (boardHoles(clone).some((h) => holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
+        if (cutsThatRemoveStock(clone).some((c) => !kept('cut', c.id) && meetsRegion(clippedRegion(clone, c), R))) return copy.cutInTheWay(nameOf(b));
+        if (boardHoles(clone).some((h) => !kept('hole', h.row) && holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
       }
       // The four feature kinds (joints on featured parts spec §4.1): each strip with the slab of the end whose J move it is
       // (the lipped entry's: a feature inside the slab stays clear, the J rabbet is behind it), named by that end.
-      const from = jFrom.get(b.id)!;
-      const fop = ops.get(from)!;
       const zones: JointZone[] = strips.map((region) => ({ region, slab: slabOf(from, clone), dim: fop.d, end: fop.end }));
-      const [hit] = notClear({ ...clone }, zones, doc.bandTypes);   // a fresh object, as in step 4
+      const [hit] = notClear({ ...clone }, zones, doc.bandTypes).filter((x) => !kept(x.kind, x.id));   // a fresh object, as in step 4
       if (hit) return copy.featureInTheWay(nameOf(b), hit.kind);
       jSteps.set(b.id, steps);
     }

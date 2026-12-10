@@ -146,7 +146,7 @@ describe('setStretcherDepth (fu 479)', () => {
   });
 });
 
-describe('a typed depth on the load gate (schema 51)', () => {
+describe('a typed depth on the load gate (schema 52)', () => {
   // Raw data, as a file holds it: the rung's `min` tenon given `depth`.
   type Raw = Record<string, unknown> & { tenons?: Record<string, unknown>[] };
   const at = (depth: unknown) => migrateDocument({ ...s().doc, boards: (s().doc.boards as unknown as Raw[]).map((b) => (b.tenons

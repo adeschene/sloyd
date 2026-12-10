@@ -78,6 +78,14 @@ function holeText(b: Board, r: HoleRow, units: Units): string {
   return r.count === 1 ? `Hole ${size}` : `Row of ${r.count} holes, ${size}, every ${holePitchText(r, units)}`;
 }
 
+/** A dowel joint's key line for ONE part's side (fu 678, dowel hardware spec §4; a draft for the copy review fu 1008):
+ *  `Dowel joint, <n> holes <size>`, the size as the hole's own key words (so an entering bore still reads `… deep from the end
+ *  cut`), from the first member: a side's members share one line (`partFeatures` splits any whose words differ). */
+function dowelKeyText(b: Board, rows: readonly HoleRow[], units: Units): string {
+  const r = rows[0]!;
+  return `Dowel joint, ${rows.length} ${rows.length === 1 ? 'hole' : 'holes'} ${holeSizeText(r, units, entryInWood(b, r))}`;
+}
+
 /** An angle cut a later resize pushed past its part: its line runs deeper than the dimension it enters (fu 296's note),
  *  at its deepest corner (`deepestCorner`: a compound cut's full depth). */
 export const overruns = (b: Board, c: AngleCut) => deepestCorner(c, b) > b[c.face] + 1e-9;
@@ -257,7 +265,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
    * `dominoKeyText`; its group key also carries each member's size, so two sizes never share a line (the kind already keeps a
    * Domino apart from a shop-made joint).
    */
-  type Member = { miter?: MiterSlot; face?: BiscuitSlot; kerf?: MiterKey; mortise?: Mortise };
+  type Member = { miter?: MiterSlot; face?: BiscuitSlot; kerf?: MiterKey; mortise?: Mortise; hole?: HoleRow };
   type Entry = { feature: PartFeature; joint?: SlotJoint; members: Member[] };
   const walk = (entries: Entry[], groups: Map<string, Entry>, family: SlotFamily, id: string, kind: FeatureKind, text: string,
     faulted: boolean, trueNormal: Vec3 | null, member: Member, trueAxis: Vec3 | null = null, same = text) => {
@@ -285,6 +293,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
       // Two rows (fu 902, spec §5.6) only when `printedRows` allows, over the mortises' across centres.
       case 'loose-tenon': return looseTenonKeyText(m.map((x) => x.mortise!), units, printedRows(m.map((x) => mortiseAcrossPlace(b, x.mortise!))));
       case 'domino': return dominoKeyText(m.map((x) => x.mortise!), printedRows(m.map((x) => mortiseAcrossPlace(b, x.mortise!))));
+      case 'dowel': return dowelKeyText(b, m.map((x) => x.hole!), units);
     }
   };
   const settle = (entries: Entry[]) => entries.map((e) => (e.joint ? { ...e.feature, text: jointText(e) } : e.feature));
@@ -314,7 +323,15 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
     const tags = ids.map((id) => featureTag(b.id, kind, id));
     out.push({ key: tags[0]!, tags, part: b.id, text: faulted ? text + FAULT_SUFFIX : text, trueAxis, trueNormal });
   };
-  for (const r of b.holes) push('hole', [r.id], holeText(b, r, units), holeFaults(b, r).length > 0, isTilted(r) ? null : axisOf(b, r.face), null);
+  // Hole rows through `walk` (fu 678): a row the lookup joins (family `hole`, kind `dowel`) keys its dowel joint; every other row
+  // is `walk`'s unjoined feature, which is exactly today's (`jointFeature` builds what `push` did), in the same order.
+  const holeEntries: Entry[] = [];
+  const holeGroups = new Map<string, Entry>();
+  for (const r of b.holes) {
+    walk(holeEntries, holeGroups, 'hole', r.id, 'hole', holeText(b, r, units), holeFaults(b, r).length > 0, null, { hole: r },
+      isTilted(r) ? null : axisOf(b, r.face), holeSizeText(r, units, entryInWood(b, r)));
+  }
+  out.push(...settle(holeEntries));
   for (const c of b.angleCuts) {
     // A cut that removes nothing at this size is no feature on paper (the cut list ignores it too; final review #2).
     if (angleCutRemovesNothing(b, c)) continue;

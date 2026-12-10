@@ -172,7 +172,7 @@ src/
 │   │                     ceilToTick, under "up to"), the
 │   │                     section's heading, fields and buttons; the typed depth's (fu 479): stretcherDepthLabel, STRETCHER_TO_AXIS,
 │   │                     stretcherToAxisLabel, stretcherTooDeep, stretcherTooShallow; STRETCHER_NOT_A_STRETCHER (internal, ruling T4b)
-│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; the LOOSE joint, fu 674: `loosePlan` frames the apron and joins both contacts through `looseTenonPlan`, all or nothing, and on LINKED legs (fu 931) plans them standing alone, writes a union into the Shape (exact matches reused) and searches the typed half-depth shallower when the union faults; in an assembly placed more than once (fu 931, copies) the apron goes into the assembly, built at its world placement and added through `insertAtWorld`; `apronOf`'s `'loose'` kind reads pairs from `looseTenonJoints` and throws without `doc`; Fit's `usedLooseMortise` / `movedLegMortise` keep the apron's mortises and move the leg's in place, the recogniser asserted; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1; `TenonApronOptions.haunched` gives each tenon a world-UP haunch (inset 0, a third of the length) and each mortise the step via `mortiseFor`'s `haunch`, Fit again re-steps a kept haunch or refuses with `apronHaunchUnkept` / `apronHaunchAngle`, haunched tenons chunk 2; `haunchStrip` reads a stored haunched tenon as `mortiseFor` takes it: `dir` world up or down along the apron's vertical width edge toward `haunchFrom`'s side, `width` from the section's edge out to `haunchInset` from the part's face there, `depth` the haunch's length plus the clearance), the ONE planner, no → units edge (a TYPE-only `Units`;
+│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; the LOOSE joint, fu 674: `loosePlan` frames the apron and joins both contacts through `looseTenonPlan`, all or nothing, and on LINKED legs (fu 931) plans them standing alone, writes a union into the Shape (exact matches reused) and searches the typed half-depth shallower when the union faults; in an assembly placed more than once (fu 931, copies) the apron goes into the assembly, built at its world placement and added through `insertAtWorld`; `apronOf`'s `'loose'` kind reads pairs from `looseTenonJoints` and throws without `doc`; Fit's `usedLooseMortise` / `movedLegMortise` keep the apron's mortises and move the leg's in place, the recogniser asserted; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1; `TenonApronOptions.haunched` gives each tenon a world-UP haunch (inset 0, a third of the length) and each mortise the step via `mortiseFor`'s `haunch`, Fit again re-steps a kept haunch or refuses with `apronHaunchUnkept` / `apronHaunchAngle`, haunched tenons chunk 2; `haunchStrip` reads a stored haunched tenon as `mortiseFor` takes it: `dir` world up or down along the apron's vertical width edge toward `haunchFrom`'s side, `width` from the section's edge out to `haunchInset` from the part's face there, `depth` the haunch's length plus the clearance; fu 676: Add's typed `setBack` on all three joints becomes the frame's offset only through `addFrame`/`setBackOffset`, inward toward `outsideSign`'s middle, refusing on a lone pair with no middle; fu 708: `TenonApronOptions.shoulders`, read only through `shouldersOf`; fu 696: a later stagger shift's refusal tries the next shift), the ONE planner, no → units edge (a TYPE-only `Units`;
 │   │                     its sentences come from apronText.ts); deterministic apart from the ids it mints (nextId): apronFrame (the run through
 │   │                     rungLine at y_m, each end cut ON the leg's entry face plane taken into the apron's frame — a single-slope end miter, `across`
 │   │                     when the leg cants across it, none on a square end —, the long-point length EXACT; out of reach / not square / out of reach
@@ -220,6 +220,8 @@ src/
 │   │                     reused ones RE-EXPORTED, never copied (apronOutOfReach, APRON_CONTAINERS, apronTurnedLeg from stretcherText.ts);
 │   │                     the dowel diameter through holeLengthText
 │   ├── dowelJoints.ts    THE dowel joint (aprons spec §5.1, invs 38, 39, 66), in the WORLD: dowelRow (single, blind, headless, in no cam
+│   │                     (fu 677/678: `dowelPairings`, every pairing with ONE or more pairs by the same walk, what Hardware counts and the Plans key
+│   │                     names; `dowelJoints` is it filtered to two or more, byte for byte as before)
 │   │                     pair), dowelMouth (the world mouth — on the cut plane for an entering bore, cutMouthT — and unit bit), isDowelPair (two
 │   │                     parts, one diameter, boreAlongAxis, facing, mouths within TOUCH), dowelJoints (every pair of parts with TWO or more pairs,
 │   │                     world order, each row used once, first match wins; only parts whose partBounds come within TOUCH); dowelJoints.test.ts
@@ -275,6 +277,8 @@ src/
 │   │                     note boxJointMisfitNote (names its partner and the finger width to type, fu 987) and the cut-list warning boxJointMisfitWarning (joinNames from cornerText.ts); fu 979: boxJointOrphanNote, boxJointOrphanWarning
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
 │   │                     (touchingNeighbours exported since fu 514: dovetailMisfits drops flush-neighbour candidates through it)
+│   │                     (fu 660: `NotedZone`, `zoneHits` (THE zone reading: notClear's four kinds, hole rows, cuts) and `keptAt`; a kind's optional
+│   │                     `storedZones` (dovetailNotedZones, fingerNotedZones) makes step 4 / 4b exempt a feature already in the STORED zone at that end)
 │   │                     (fu 983: `engages`/`engagedCorner`, the misfit deciders' engagement filter; fu 979: `meetsEnd`, THE orphan meeting test)
 │   │                     (fu 982: `restoredToward`, the misfit retries' twin, keeping its face toward the other part (fu 979 review); step 3b `moveOutPlan`:
 │   │                     the optional `JointKind.restored` hook — both kinds implement it, their misfit retry — recognises a corner past a
@@ -689,6 +693,7 @@ src/
 │   │                     recipes.ts' leftAloneReason, after the box-joint, dovetail and rect-joint sentences (so the skip reason and the
 │   │                     pre-call's left-alone line alike)
 │   ├── slotJointKeys.ts  THE Plans sheet's slot joint lookup (slot joint callouts spec §3), numbers only (no → units edge): planSlotJoints(doc, container)
+│   │                     (fu 678: kind `dowel`, family `hole`, over `dowelPairings`, rows grouped by `face:from`)
 │   │                     → (partId, slotId, family: 'slot' | 'key' | 'mortise') => SlotJoint | undefined (`{ kind: spline | miter-biscuit | face-biscuit | key | loose-tenon, slots }`:
 │   │                     one part's STORED slot ids of one joint, in the first world copy's order: read as a set). Reads the ONE recognisers (splineJoints, biscuitJoints, keyJoints) on
 │   │                     flatDocument, never pairs anything itself; a joint is ONE recogniser entry's slots on one side split by the slot's PLACE (`end`;
@@ -771,6 +776,7 @@ src/
 │   │                     then the dowelJoints ASSERTION), applyDowels (splines.ts writePlanned: writeBackParts, keepWorld); dowels.corners / .layout / .plan /
 │   │                     .assert tests, dowels.faceBiscuits.test.ts (fu 858, and the other miter planners pinned), store/dowelMiters.test.ts
 │   ├── dowelText.ts      THE dowel-miter words (→ units; inv 19; copy draft, fu 824): the planner's refusals (dowelLeaning, dowelCompound, dowelOffset,
+│   │                     (fu 677: also DOWEL_JOINTS_HOLDER, DOWEL_TYPE_NOTE and dowelTypeName, the dowel hardware words; drafts, fu 1008)
 │   │                     dowelRatios, dowelScarf, dowelSteep, dowelAlready / Splined / Keyed, dowelTooThin, dowelTooMany, dowelLinkedDisagree, dowelLinkSplit,
 │   │                     dowelOutsideDefinition, dowelFault by kind), the success note (dowelDone), the panel's heading, button and field labels
 │   ├── dowelledMiterFixtures.ts TEST-ONLY (never import it from a module): frameMiterPart / caseMiterPart (a mitered part of either corner kind), squareToMiterRow
@@ -1034,7 +1040,8 @@ src/
 │   │                     from cornerText.ts). Imports neither dovetails.ts nor boxJoints.ts nor cornerPlan.ts (cornerPlan.ts and dovetails.ts
 │   │                     import its values, call-time only); no → units edge (no length text); jointClear.test.ts, jointClear.throws.test.ts
 │   │                     (the two judges mocked to throw: its own file)
-│   ├── jointOverlap.ts   the KEPT-overlap notes (joints on featured parts spec §4.2, Task 6): dovetailOverlapNotes / boxOverlapNotes (each
+│   ├── jointOverlap.ts   the KEPT-overlap notes (joints on featured parts spec §4.2, Task 6; since fu 660 read through cornerPlan.ts' `zoneHits`
+│   │                     over dovetailNotedZones / fingerNotedZones, plus mortises): dovetailOverlapNotes / boxOverlapNotes (each
 │   │                     panel computes only its own half; jointOverlapNotes, both at once, has no production caller) — one line per feature per
 │   │                     jointed end a later edit (a resize, a stretch) brought it into (since fu 506 also a hole row and a stock-removing cut,
 │   │                     `OverlapKind` in cornerText.ts, judged per zone by the store's add-time tests: holeTouchesBox; meetsRegion over
@@ -1131,6 +1138,8 @@ src/
 │   │                     (a link: `row` ABSENT on a typed entry), pruneHardwareLinks (`edit()` drops a link whose row is gone), mergeHardware
 │   │                     (Ungroup; typed entries only); schema 36's `row` (inv 55); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
 │   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): hardwareTotals (a part per placement, an assembly per placement of
+│   │                     (fu 677: `dowelPairs` (gated, memoised) and the `Dowel joints` line per marked dowel type, one per pair of its diameter;
+│   │                     `hasDowelRowOf` for the in-use count; `newDowelType`, the type Add apron and Dowel the miters add in their own edit)
 │   │                     its definition, the project once; hidden parts count; where-used lines per STORED holder), hardwareUsedBy, holderHardware
 │   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; `linkedCount` (per hole × the row's `count`, computed
 │   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); `holderEach` (one holder's per-type each-copy total, typed + linked: Properties' per-copy note); memoised and deep-frozen (a WeakMap per document: PlansSheet and CutList call it directly, no `useMemo`); a link whose row is not on the holder adds nothing and prints no line (fu 671; unreachable past load and `edit()`); a type marked `biscuit` adds ONE derived line `Biscuit joints` (`each` = the biscuit joints' PAIRS of its size over `flatDocument`, `times` 1, after its stored lines; hidden parts and every copy count), `hardwareUsedBy` +1 while that count is > 0; with NO marked type neither `flatDocument` nor `biscuitJoints` is called (pinned), and the count is read now, never stored (biscuits spec §7)
@@ -1355,6 +1364,8 @@ src/
 │   │                     butt biscuits (inv 70): `biscuited` built when anySlot || anyFaceSlot (partners reads face pairs); one `slot-fault` per face slot and
 │   │                     fault kind (faceSlotCheckNote), after the miter slot faults and before the kerf faults
 │   ├── featureKeys.ts    THE feature keys (feature callouts spec §3): partFeatures (identity, owned segment tags, key line; an optional 5th argument `slotJointOf(slotId, family)` (the Plans sheet's `planSlotJoints`, slot joint callouts: a JOINED slot is keyed as its joint, one line per joint; absent, today's keys exactly); an optional 4th argument `relationOf(tenonId)` appends a seated through tenon's `, flush | proud x | x short of the far face` to its tenon key line, supplied by the Plans sheet through `planRelations` — a mortise's
+│   │                     (fu 678: hole rows go through `walk`; a row the lookup joins as `dowel` keys `Dowel joint, <n> holes <size>` (`dowelKeyText`),
+│   │                     every other row exactly as before)
 │   │                     a BISCUIT slot keys the kind `'biscuit'` (`Biscuit slot #<size>`, biscuitText's biscuitSlotKeyText) beside `'slot'`, same place in the list, gated on presence
 │   │                     `featureTag(id, 'mortise', m.id)` through mortiseText, judged with the band types (inv 67);
 │   │                     a miter slot keys `featureTag(id, 'slot', s.id)` through splineText's miterSlotKeyText (`Spline slot <long> × <kerf>, <depth>

@@ -177,6 +177,26 @@ describe('the Joint select (tenons spec §4.2)', () => {
     expect(input('Top').value).toBe('16"');
   });
 
+  it('fu 676, fu 708: Set back (0) under every joint, the shoulders (1/2", 1/4") under Mortise and tenon; typed, Add writes them', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    expect(input('Set back').value).toBe('0"');
+    expect(screen.queryByLabelText('Top shoulder')).toBeNull();
+    await toTenons(user);
+    expect([input('Set back').value, input('Top shoulder').value, input('Bottom shoulder').value]).toEqual(['0"', '1/2"', '1/4"']);
+    for (const [label, v] of [['Set back', '1/8'], ['Top shoulder', '3/4'], ['Bottom shoulder', '1/2']] as const) {
+      await user.clear(input(label));
+      await user.type(input(label), `${v}{Enter}`);
+    }
+    await user.click(addButton());
+    expect(aprons()).toHaveLength(1);
+    const f = apronOf(world(), aprons()[0]!, s().doc.bandTypes, s().doc)!;
+    expect(f.seated).toBe(true);
+    expect(Math.abs(f.offset)).toBeCloseTo(1 / 8, 12);
+    if (f.joint !== 'tenons') throw new Error(f.joint);
+    expect(f.tenonWidth).toBeCloseTo(3 - 0.75 - 0.5, 12);
+  });
+
   it('Add apron with Mortise and tenon adds a tenoned apron in one undo entry', async () => {
     const user = userEvent.setup();
     open(squareStoolDocument(), 'Front right', 'Front left');

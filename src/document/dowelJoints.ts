@@ -27,7 +27,8 @@ export interface DowelJoint {
   /** Board indices into `doc.boards`, `a < b`. */
   a: number;
   b: number;
-  /** The dowel pairs, in `a`'s row order: `rowA` on `a`, `rowB` on `b`. At least two. */
+  /** The dowel pairs, in `a`'s row order: `rowA` on `a`, `rowB` on `b`. At least two from `dowelJoints`; one or more from
+   *  `dowelPairings`. */
   pairs: { rowA: string; rowB: string }[];
 }
 
@@ -68,15 +69,18 @@ export function isDowelPair(a: Board, ra: HoleRow, b: Board, rb: HoleRow): boole
   return Math.hypot(...sub(pa.m, pb.m)) <= TOUCH;
 }
 
+/** Every dowel JOINT in `doc` (spec §5.1): `dowelPairings` with TWO OR MORE pairs (one dowel is a pivot, not a joint). */
+export const dowelJoints = (doc: FlatDocument): DowelJoint[] => dowelPairings(doc).filter((j) => j.pairs.length >= 2);
+
 /**
- * Every dowel JOINT in `doc` (spec §5.1): each pair of parts (in world order, `a < b`) joined by TWO OR MORE dowel pairs
- * (one dowel is a pivot, not a joint). Rows are matched in world order — `a`'s rows in row order, each against the later
+ * Every DOWELLING in `doc` (fu 677, fu 678): each pair of parts (in world order, `a < b`) joined by ONE OR MORE dowel pairs — what
+ * Hardware counts (one dowel per pair) and the Plans key names; `dowelJoints` is it filtered to joints. Rows are matched in world order — `a`'s rows in row order, each against the later
  * parts' rows in world and row order — and each row is used in at most ONE pair, the first match (as `tenonJoints`: first
  * match wins). A row claimed by a pair of parts that ends with a single pair stays claimed: it is still that pair's dowel,
  * not another part's. Only parts whose bounds come within `TOUCH` (`partBounds`, the lean included) are compared, and a part
  * with no candidate row (`dowelRow`) is skipped before any geometry. Empty for a document with no dowel pair.
  */
-export function dowelJoints(doc: FlatDocument): DowelJoint[] {
+export function dowelPairings(doc: FlatDocument): DowelJoint[] {
   const boards = doc.boards;
   const rows = boards.map((b) => b.holes.filter((r) => dowelRow(b, r)));
   const bounds = boards.map((b, k) => (rows[k]!.length > 0 ? partBounds(b) : null));
@@ -100,7 +104,7 @@ export function dowelJoints(doc: FlatDocument): DowelJoint[] {
         used[j]!.add(rb.id);
         pairs.push({ rowA: ra.id, rowB: rb.id });
       }
-      if (pairs.length >= 2) out.push({ a: i, b: j, pairs });
+      if (pairs.length >= 1) out.push({ a: i, b: j, pairs });
     }
   }
   return out;
