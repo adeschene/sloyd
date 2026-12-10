@@ -1165,7 +1165,7 @@ src/
 │   │                     camRowIds is); gated: no marked type, no part walked and no `camPairRows` call (pinned); `hasCamPair` for the in-use +1
 │   │                     (a stored pair on any part, placed or not); `newCamType` (`Cam fittings`, pack 100, no price), which addCamJoint and the
 │   │                     Cam lock preset add in their own edit, never linked; `unmarkedCamNames` names `Cam fittings` in the weight's partial
-│   │                     totals when placed pairs have no marked type)
+│   │                     totals when placed pairs have no marked type; tests camHardware.test.ts, store.camHardware.test.ts)
 │   │                     its definition, the project once; hidden parts count; where-used lines per STORED holder), hardwareUsedBy, hardwareLinkedBy (fu 668: the holders whose use is a hole-row LINK; the delete refusal then adds `HARDWARE_LINK_REMOVAL`; `HARDWARE_LINK_POINTER` is shown under a part's link lines), holderHardware
 │   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; `linkedCount` (per hole × the row's `count`, computed
 │   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); `holderEach` (one holder's per-type each-copy total, typed + linked: Properties' per-copy note); memoised and deep-frozen (a WeakMap per document: PlansSheet and CutList call it directly, no `useMemo`); a link whose row is not on the holder adds nothing and prints no line (fu 671; unreachable past load and `edit()`); a type marked `biscuit` adds ONE derived line `Biscuit joints` (`each` = the biscuit joints' PAIRS of its size over `flatDocument`, `times` 1, after its stored lines; hidden parts and every copy count), `hardwareUsedBy` +1 while that count is > 0; with NO marked type neither `flatDocument` nor `biscuitJoints` is called (pinned), and the count is read now, never stored (biscuits spec §7)
@@ -1695,8 +1695,8 @@ src/
 │                     the resultant/sightline readout, the position note, the stale-ends note, `Level the ends` and the stale
 │                     note single-selection, `Clear lean`; inv 57);
 │                     Holes (the Holes section: "+ Add hole ▾" — Hole, Shelf-pin row, Hinge cup —, one row type; the `Hinge cup takes` select
-│                     (fu 665, shown while the cup fits: `Link to <type>` per project type, `New Hinge type`, `Don't link`; default New Hinge type with
-│                     no types, else the session's last linked type while it is still there (module state `lastHinge`, never the document), else
+│                     (fu 665, shown while the cup fits: `Link to <type>` per UNCOUNTED project type (`isCountedType`, fu 1015; a row's Takes likewise), `New Hinge type`, `Don't link`; default New Hinge type with
+│                     no uncounted types, else the session's last linked type while it is still there (module state `lastHinge`, never the document), else
 │                     Don't link), passed to the store's addHoleRows `link` (row, link, any new type in ONE edit); an edit refused
 │                     when it ADDS a fault; Count 1→more seeds a pitch, chunk 1 R5; Tilt toward end / side with the Tilt end /
 │                     Tilt side selects and the `off square · sightline` readout, retilt on a face/flag/along change only;
