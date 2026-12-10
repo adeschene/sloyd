@@ -8,7 +8,7 @@ import { looseTenonJoints } from './looseTenons';
 import { applyApronPlan, linkedTableDocument, pairNamed, STOOL_TENONS } from './apronTenonsFixture';
 import { LOOSE_TABLE } from './apronLooseFixture';
 import { rectTenonsOf } from './rectTenons';
-import { APRON_SET_BACK_NO_MIDDLE, APRON_SET_BACK_RANGE, APRON_SHOULDER_RANGE, apronTenonFaulted, apronTenonWords } from './apronText';
+import { APRON_SET_BACK_NO_MIDDLE, APRON_SET_BACK_OFF_LEGS, APRON_SET_BACK_RANGE, APRON_SHOULDER_RANGE, apronTenonFaulted, apronTenonWords } from './apronText';
 
 /** fu 676 (typed set-back) and fu 708 (typed shoulders): Add apron's two new inputs. The table's front legs are at +Z, so the
  *  middle of the piece is toward −Z: a set-back moves a front apron toward −Z. */
@@ -46,6 +46,13 @@ describe('fu 676: a typed set-back moves the apron INWARD by exactly that, and i
     const b = ok(apronPlan(d, front(d), { ...DOWELS, setBack: 0 }));
     expect(b.apron.position).toEqual(a.apron.position);
     expect(b.apron.length).toBe(a.apron.length);
+  });
+
+  it('up to flush with the legs\' inside faces it plans; past them it refuses in its own words (found in the browser check)', () => {
+    const d = table();
+    // 1-1/2" legs at z 7.5, a 3/4" apron centred at 7.875: 3/8" back is flush with the inside face; 1/2" is past it.
+    expect(z(ok(apronPlan(d, front(d), { ...DOWELS, setBack: 3 / 8 })).apron)).toBe(7.5);
+    for (const sb of [0.5, 1]) expect(apronPlan(d, front(d), { ...DOWELS, setBack: sb })).toBe(APRON_SET_BACK_OFF_LEGS);
   });
 
   it('below 0 refuses; on a lone pair of legs (no middle to set back toward) refuses', () => {

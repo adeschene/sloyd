@@ -3503,7 +3503,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Add's typed set-back (fu 676, the user's ruling 2026-12-10) and shoulders (fu 708).** A set-back is the apron's distance
       INWARD from centred, toward the middle of the piece (`outsideSign`'s `pieceMiddle`), on every joint; it becomes the frame's signed
       offset ONLY through `addFrame`/`setBackOffset`, after the centred frame's own refusals, and refuses below 0 or on a lone pair whose
-      centred apron passes within 1e-9 of that middle (no inside, `APRON_SET_BACK_NO_MIDDLE`); absent or 0 is byte for byte as before.
+      centred apron passes within 1e-9 of that middle (no inside, `APRON_SET_BACK_NO_MIDDLE`), and in its own words when only the set-back frame
+      refuses (past a leg's inside face, `APRON_SET_BACK_OFF_LEGS`, never the frame's height sentence); absent or 0 is byte for byte as before.
       Nothing about it is stored: Fit finds and keeps the offset as for any moved apron. The tenon branch's shoulders are read ONLY
       through `shouldersOf` (absent: `APRON_TOP_SHOULDER`, `APRON_BOTTOM_SHOULDER`, as before); below 0 refuses, none left for a tenon
       is the tenon `size` fault. The panel's defaults (`defaultLegDepth`, `defaultTenonLength`) still judge the CENTRED apron: a

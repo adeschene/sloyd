@@ -38,7 +38,7 @@ import { mapWorld, storageKey, updateContainer } from './treeEdit';
 import {
   APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
   apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronOverlapNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
-  APRON_SET_BACK_NO_MIDDLE, APRON_SET_BACK_RANGE, APRON_SHOULDER_RANGE, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
+  APRON_SET_BACK_NO_MIDDLE, APRON_SET_BACK_OFF_LEGS, APRON_SET_BACK_RANGE, APRON_SHOULDER_RANGE, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
   apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet, apronLooseInUse,
@@ -860,7 +860,8 @@ function setBackOffset(doc: SloydDocument, legIds: [string, string], f0: ApronFr
 }
 
 /** The frame Add plans (fu 676): `apronFrame` centred, then, for a set-back, again at its offset (`setBackOffset`). The set-back's
- *  two refusals (`APRON_SET_BACK_RANGE`, `APRON_SET_BACK_NO_MIDDLE`) are decided here, after the centred frame's own. */
+ *  three refusals (`APRON_SET_BACK_RANGE`, `APRON_SET_BACK_NO_MIDDLE`, `APRON_SET_BACK_OFF_LEGS`) are decided here, after the centred
+ *  frame's own. */
 function addFrame(doc: SloydDocument, legs: readonly [Board, Board], legIds: [string, string],
   o: { top: number; width: number; thickness: number; setBack?: number }, names?: [string, string]): ApronFrame | string {
   const f0 = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 }, doc.units, names);
@@ -868,7 +869,9 @@ function addFrame(doc: SloydDocument, legs: readonly [Board, Board], legIds: [st
   if (!Number.isFinite(o.setBack) || o.setBack < 0) return APRON_SET_BACK_RANGE;
   const off = setBackOffset(doc, legIds, f0, o.setBack);
   if (off === null) return APRON_SET_BACK_NO_MIDDLE;
-  return apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: off }, doc.units, names);
+  // The centred frame passed, so a refusal now is the set-back's doing (past a leg's inside face): its own sentence.
+  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: off }, doc.units, names);
+  return typeof f === 'string' ? APRON_SET_BACK_OFF_LEGS : f;
 }
 
 /** The panel's default Tenon (spec §4.2): the apron thickness ÷ 3 rounded to the drag grid (`snapToGrid`): 1/4" for 3/4",

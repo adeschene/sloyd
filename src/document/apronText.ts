@@ -134,6 +134,10 @@ export const APRON_SET_BACK_RANGE = "An apron's set back must be at least zero."
 /** fu 676 (draft, copy review fu 1008): a set-back above 0 on a lone pair of legs, whose centred apron passes through the middle
  *  of the piece: there is no inside to set it back toward. */
 export const APRON_SET_BACK_NO_MIDDLE = 'Set back needs the rest of the piece to tell which way is in — add the other legs first, or leave it at 0.';
+
+/** Add apron (fu 676, found in the browser check): the CENTRED apron meets both legs but the set-back one does not (it is set back
+ *  past a leg's inside face). Its own sentence, never the frame's reach refusal, which names a height. Draft (fu 1008). */
+export const APRON_SET_BACK_OFF_LEGS = 'That set back takes the apron off the legs — set it back less.';
 /** fu 708 (draft, copy review fu 1008): a typed shoulder below 0 or not finite. */
 export const APRON_SHOULDER_RANGE = "The tenon's shoulders must be at least zero.";
 /** A top, width, thickness, tenon or tenon length that is not finite and more than zero. Checked first. */
