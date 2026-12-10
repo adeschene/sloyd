@@ -4420,7 +4420,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (a picked wood is taken off); an id writes it on both halves. C3 holds because a conversion re-plans BOTH halves. The panel: the
       Slots and Material selects' first option, `As now` (`SPLINE_AS_NOW`, value `KEEP_VALUE`), shown ONLY while Again is offered (a
       selected part holds a spline slot) and the default then; the draft resets to Stopped / Same as the part when Again stops being
-      offered (adjusted during render, as the stale-material reset, which resets to `As now` while offered). Spline the miters reads
+      offered, and RETURNS to `As now` when Again is offered again (a Remove then Undo keeps the kind and wood; the panel stays mounted; both
+      adjusted during render, as the stale-material reset, which resets to `As now` while offered). Spline the miters reads
       `As now` as its old defaults (Stopped, Same as the part). Count and the stops stay shown unless Slots is Through.
     - **Biscuit again and Remove biscuits (Biscuit again round, fu 836/852; spec `2026-11-10-sloyd-biscuit-again-design.md`, no schema change):**
       `biscuits.ts` `biscuitAgainPlan` (miters) and `buttAgainPlan` (joints) are the ONE re-planners (the fresh planners over a trial document
@@ -4574,7 +4575,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       and depth and re-derives the count), `removeKeysPlan` the ONE remover (every kerf on the selected parts plus each one's
       `keyJoints` partner); C9 refusal before any mutation; ONE undo entry. **Material is As now (fu 792, follow-ups 2026-12-10h):**
       `KeyAgainFields.material` is `string | null | KEEP`, as inv 68's Spline again: `KEEP` (the panel's `As now`, `KEY_AS_NOW`, shown only
-      while Again is offered and the default then) keeps each corner's own, `null` takes a picked wood off, an id writes it on both halves.
+      while Again is offered and the default then, returning to it when Again is offered again) keeps each corner's own, `null` takes a picked wood off, an id writes it on both halves.
       **A kerf edited in place (fu 810, RULED 2026-12-10 by the user, option (a)):** Key again keeps fu 806's Auto count rule, so a typed
       kerf, depth or material with Count on Auto may come back with a different number of keys; typing the Count too edits in place
       (both halves, count unchanged, the joint still recognised; pinned in `miterAgain.test.ts`).
