@@ -5,7 +5,7 @@ import { resizeEnd, refaceFromEnd, rebaseAngleCuts, rebaseCurves, rebaseProfiles
 export { refaceFromEnd, rebaseAngleCuts, rebaseCurves, rebaseProfiles };
 import { TOUCH, worldSolids } from '../../document/designCheck';
 import { SNAP_INCHES, axisDimensions, endFacing } from '../../document/geometry';
-import { fingerSets } from '../../document/boxJoints';
+import { fingerCutInZone, fingerSets } from '../../document/boxJoints';
 import { boxJointedLeftAlone } from '../../document/boxJointText';
 import { cornerJointed } from '../../document/leanKeep';
 import { hasDovetails } from '../../document/dovetailModel';
@@ -110,7 +110,7 @@ const cutIntoEnd = (b: Board, k: number, end: 'min' | 'max') => {
  *   user through `flatDocument`.
  * - A stored miter slot, key kerf or face biscuit slot (fu 970, spec D2), on the same terms: a resize or move takes a slot or
  *   kerf off its partner across the corner or the butt joint (its spline, key or biscuit planned on the old part).
- * A pocket cut INTO one as a receiver stays allowed, unless it reaches a dovetailed end (`intoDovetails`). Asked before
+ * A pocket cut INTO one as a receiver stays allowed, unless it reaches a dovetailed end or a finger set (`intoCornerJoints`). Asked before
  * anything changes (inv 41).
  */
 const jointed = (b: Board) => cornerJointed(b) || hasRectTenons(b) || hasMortises(b)
@@ -127,12 +127,17 @@ export const leftAloneReason = (b: Board) => (fingerSets(b).length > 0 ? boxJoin
 
 /**
  * A pocket about to be cut into `b` (the world `box`, as the recipe will cut it) that reaches a dovetailed end's zone
- * (dovetails spec §7): the joinery sentence, else null. Judged by the store's ONE cut rule (`dovetailCutRefusal`: the
- * zone, a cut running straight through the end exempt, as a drawer bottom's groove), on a PROBE pocket that mints no id.
- * A part with no dovetail is never probed. Asked before anything changes (inv 41).
+ * (dovetails spec §7) or a finger set's (fu 662): that kind's left-alone sentence, else null. Judged by the store's own cut
+ * rules, dovetails first as the store's `cutZoneRefusal` (`dovetailCutRefusal`; `fingerCutInZone`: the zone, a set's own
+ * cuts and a cut running straight through the end exempt, as a drawer bottom's groove), on a PROBE pocket that mints no id.
+ * A part that is not `cornerJointed` is never probed. Asked before anything changes (inv 41).
  */
-const intoDovetails = (b: Board, box: WorldBox): string | null =>
-  hasDovetails(b) && dovetailCutRefusal(b, pocketFor(b, box, 'probe')) !== null ? dovetailedLeftAlone(b.name) : null;
+const intoCornerJoints = (b: Board, box: WorldBox): string | null => {
+  if (!cornerJointed(b)) return null;
+  const probe = pocketFor(b, box, 'probe');
+  if (hasDovetails(b) && dovetailCutRefusal(b, probe) !== null) return dovetailedLeftAlone(b.name);
+  return fingerCutInZone(b, probe) ? boxJointedLeftAlone(b.name) : null;
+};
 
 /** The slab E grows into, on its `side` face along k, `amount` deep. */
 const extension = (before: WorldBox, k: number, side: -1 | 1, amount: number): [number, number] =>
@@ -362,10 +367,11 @@ export function applyJoints(doc: FlatDocument, sites: Site[], choices: JointChoi
       skipped.push({ site: site.id, reason: leftAloneReason(E) });
       continue;
     }
-    // Its pocket into a dovetailed receiver reaching a dovetailed end (dovetails spec §7), probed before E grows.
-    if (grows && hasDovetails(R)) {
+    // Its pocket into a dovetailed or box-jointed receiver reaching a dovetailed end or a finger set (dovetails spec §7;
+    // fu 662), probed before E grows.
+    if (grows && cornerJointed(R)) {
       const stop = joint === 'stopped-dado' ? { at: c!.stopAt!, inset: c!.inset! } : undefined;
-      const into = intoDovetails(R, joint === 'mortise-tenon' ? tenonBoxes(E, k, side, c!.tenonLength!).mortise : runOutGroove(dadoBoxes(E, k, side, c!.depth!, stop).groove, R, k, c!.runOut, stop?.at));
+      const into = intoCornerJoints(R, joint === 'mortise-tenon' ? tenonBoxes(E, k, side, c!.tenonLength!).mortise : runOutGroove(dadoBoxes(E, k, side, c!.depth!, stop).groove, R, k, c!.runOut, stop?.at));
       if (into) { skipped.push({ site: site.id, reason: into }); continue; }
     }
     if (grows && cutIntoEnd(E, k, side === 1 ? 'max' : 'min')) {
@@ -500,8 +506,8 @@ function rabbet(unit: { site: Site; r: number }[], boards: Board[], state: State
 
   // A box-jointed panel or rider would move, and the panel may be trimmed (box-joints spec §7).
   for (const i of [e, ...carried]) if (jointed(boards[i]!)) return refuse(leftAloneReason(boards[i]!));
-  // A receiver's rabbet reaching a dovetailed end (dovetails spec §7).
-  for (const { R, box } of pockets) { const into = intoDovetails(R, box); if (into) return refuse(into); }
+  // A receiver's rabbet reaching a dovetailed end or a finger set (dovetails spec §7; fu 662).
+  for (const { R, box } of pockets) { const into = intoCornerJoints(R, box); if (into) return refuse(into); }
   // The panel where it will be: its solids moved, then clipped to the final box.
   const panel = clipped(shifted(worldSolids(E), k, side * t), fin);
   // The panel's own trims to its rabbet lines, asked before anything moves:
@@ -616,11 +622,11 @@ function halfLap(site: Site, boards: Board[], state: State): string | null {
   if (Math.abs(eNow.min[k] + delta - rNow.min[k]) > TOUCH || Math.abs(eNow.max[k] + delta - rNow.max[k]) > TOUCH) {
     return `${E.name} no longer lies in ${R.name}'s plane after an earlier half-lap`;
   }
-  // A notch reaching a dovetailed end (dovetails spec §7), probed on E where it will be, before it moves.
-  if (hasDovetails(E) || hasDovetails(R)) {
+  // A notch reaching a dovetailed end or a finger set (dovetails spec §7; fu 662), probed on E where it will be, before it moves.
+  if (cornerJointed(E) || cornerJointed(R)) {
     const there = alreadyIn ? E : { ...E, position: E.position.map((v, i) => (i === k ? v + delta : v)) as Board['position'] };
     const n = lapNotches(boxOf(there), rNow, k, side);
-    const into = intoDovetails(there, n.e) ?? intoDovetails(R, n.r);
+    const into = intoCornerJoints(there, n.e) ?? intoCornerJoints(R, n.r);
     if (into) return into;
   }
   if (!alreadyIn) {

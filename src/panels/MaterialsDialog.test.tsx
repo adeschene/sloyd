@@ -13,7 +13,7 @@ import { biscuitFrame } from '../document/biscuitFixtures';
 import { BISCUIT_TYPE_NOTE } from '../document/biscuitText';
 import { DOMINO_TYPE_NOTE } from '../document/looseTenonText';
 import { dominoDoorFrame } from '../document/looseTenonFixtures';
-import { hardwareTotals, hardwareUsedBy } from '../document/hardware';
+import { HARDWARE_LINK_REMOVAL, hardwareTotals, hardwareUsedBy } from '../document/hardware';
 
 type SaveOut = { shop: ShopSettings; plan: SavePlan };
 const fixed = { project: [], library: [], libraryReadFailed: false, locked: false, newFor: null };
@@ -602,6 +602,11 @@ describe('MaterialsDialog — the Hardware section (hardware spec §5.2)', () =>
     fireEvent.click(saveBtn());
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0]![0].plan.hardwareTypes).toEqual([hinge]);
+  });
+  it('fu 668: a type used through a hole-row link says where links are removed', () => {
+    openHw({ hardwareUsedBy: (id: string) => (id === 'h' ? 2 : 0), hardwareLinkedBy: (id: string) => (id === 'h' ? 1 : 0) });
+    fireEvent.click(section().getByRole('button', { name: 'Delete Hinge' }));
+    expect(screen.getByText(`Used by 2 — remove it from them first; ${HARDWARE_LINK_REMOVAL}`)).toBeInTheDocument();
   });
   it('an untouched dialog plans no hardware types', async () => {
     const { onSave } = openHw();

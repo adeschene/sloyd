@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hardwareFieldValid, hardwareRowRefusal, initialHardwareRows, newHardwareRow, planHardwareTypes, rebaseHardwareRows } from './hardwareTypesDraft';
+import { HARDWARE_LINK_REMOVAL } from '../document/hardware';
 import { HARDWARE_PRESETS, sameHardwareType } from '../document/hardwareModel';
 import type { HardwareType } from '../document/types';
 
@@ -78,6 +79,13 @@ describe('the Hardware section (hardware spec §5.2)', () => {
     const only = initialHardwareRows(original).map((r) => (r.id === 's' ? { ...r, deleted: true } : r));
     expect(planHardwareTypes(only, original, ctx)).toEqual([hinge]);
     expect(planHardwareTypes(rows, original, ctx)).toEqual({ refused: 'Used by 3 — remove it from them first.' });
+  });
+  it('fu 668: a type in use through hole-row links says where those are removed', () => {
+    const rows = initialHardwareRows(original).map((r) => ({ ...r, deleted: true }));
+    const ctx = { usedBy: (id: string) => (id === 'h' ? 3 : 0), linkedBy: (id: string) => (id === 'h' ? 1 : 0) };
+    expect(hardwareRowRefusal(rows[0]!, rows, ctx)).toBe(`Used by 3 — remove it from them first; ${HARDWARE_LINK_REMOVAL}`);
+    // No links: the sentence as before.
+    expect(hardwareRowRefusal(rows[0]!, rows, { ...ctx, linkedBy: () => 0 })).toBe('Used by 3 — remove it from them first.');
   });
   it('a new row with the same name as a typed edit is refused', () => {
     const rows = initialHardwareRows(original);

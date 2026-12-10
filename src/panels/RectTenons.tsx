@@ -3,7 +3,7 @@ import type { Board, CutFrom, Dimension, Mortise, RectTenon } from '../document/
 import { acrossOf, displayNames, mm, worldParts } from '../document/document';
 import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
-import { relationKey, throughRelations, type ThroughRelation } from '../document/mortiseJoints';
+import { relationKey, throughRelations, wedgeGrainRisks, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
 import { looseLockedMortises, type LooseLock } from '../document/looseTenons';
 import { catalogOf } from '../document/materials';
@@ -16,6 +16,7 @@ import { endWord, faceOptionText } from '../document/holeText';
 import {
   ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
   rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, haunchOption, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
+  wedgesAcrossGrainNote,
 } from '../document/rectTenonText';
 import { isMetric, type Units } from '../units/length';
 import { DimensionField } from './DimensionField';
@@ -178,7 +179,7 @@ function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorCh
 
 /** One stored tenon (every hook above every branch: AngleCuts' crash class). Edits are the store's `updateRectTenon` (the
  *  part grows or shrinks by a Length change; refused only when the edit ADDS a fault), returned to the field as its error. */
-function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; tenon: RectTenon; relation: ThroughRelation | null; onRefused: (r: string | null) => void }) {
+function StoredTenon({ board, tenon, relation, acrossGrain, onRefused }: { board: Board; tenon: RectTenon; relation: ThroughRelation | null; acrossGrain: string | null; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const doc = useStore((s) => s.doc);
   const updateRectTenon = useStore((s) => s.updateRectTenon);
@@ -210,6 +211,7 @@ function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; teno
     <div className="cut" role="group" aria-label={`Tenon at the length ${tenon.end} end`}>
       <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
       <p className="field-note">{rectTenonLine(board, tenon, units)}{relation ? `, ${throughRelationText(relation, units)}` : ''}</p>
+      {acrossGrain !== null && <p className="field-note">{wedgesAcrossGrainNote(acrossGrain)}</p>}
       <TenonFields board={board} draft={draft} units={units} onCommit={attempt} onRefused={onRefused} />
       {shoulders !== null && <p className="field-note">{shoulders}</p>}
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}
@@ -452,6 +454,15 @@ export function RectTenons({ board }: { board: Board }) {
   // list. Computed ONCE per document here (a part with no tenon computes nothing), not per StoredTenon.
   const doc = useStore((s) => s.doc);
   const relations = useMemo(() => (tenons.length === 0 ? null : throughRelations(flatDocument(doc).boards, doc.bandTypes)), [doc, tenons.length]);
+  // fu 752: a wedged tenon whose wedges spread across its through receiver's grain (`wedgeGrainRisks`, THE rule), the receiver
+  // by display name. Once per document; a part with no wedged tenon computes nothing.
+  const wedged = tenons.some((t) => t.wedges !== undefined);
+  const acrossGrain = useMemo(() => {
+    if (!wedged) return null;
+    const boards = flatDocument(doc).boards;
+    const names = displayNames(doc);
+    return new Map([...wedgeGrainRisks(boards, doc.bandTypes)].map(([k, i]) => [k, names.get(boards[i]!.id) ?? boards[i]!.name]));
+  }, [doc, wedged]);
   // Which mortises are half of a loose tenon (spec §8), on this part or any part sharing its storage (inv 71): the store gate's
   // own reader, so a row is read-only exactly when an edit would be refused. ONE scan per document here, never per row (a part
   // with no mortise scans nothing).
@@ -459,7 +470,8 @@ export function RectTenons({ board }: { board: Board }) {
   return (
     <>
       <h3>Tenons{tenons.length > 0 && <span className="h3-count"> · {tenons.length}</span>}</h3>
-      {tenons.map((t) => <StoredTenon key={t.id} board={board} tenon={t} relation={relations?.get(relationKey(board.id, t.id)) ?? null} onRefused={setTenonError} />)}
+      {tenons.map((t) => <StoredTenon key={t.id} board={board} tenon={t} relation={relations?.get(relationKey(board.id, t.id)) ?? null}
+        acrossGrain={acrossGrain?.get(relationKey(board.id, t.id)) ?? null} onRefused={setTenonError} />)}
       {free && <AddTenon board={board} onRefused={setTenonError} />}
       {tenonError && <p className="field-error" role="alert">{tenonError}</p>}
       <h3>Mortises{mortises.length > 0 && <span className="h3-count"> · {mortises.length}</span>}</h3>

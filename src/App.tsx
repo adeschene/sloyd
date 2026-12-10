@@ -18,7 +18,7 @@ import { TapeReadout } from './panels/TapeReadout';
 import { GenerateDialog } from './panels/GenerateDialog';
 import { SettingsDialog } from './panels/SettingsDialog';
 import { MaterialsDialog } from './panels/MaterialsDialog';
-import { hardwareUsedBy } from './document/hardware';
+import { hardwareLinkedBy, hardwareUsedBy } from './document/hardware';
 import { defaultShop, type ShopSettings } from './document/purchase';
 import { useGenerations } from './useGenerations';
 import { useJoinery } from './useJoinery';
@@ -1203,6 +1203,7 @@ export default function App() {
           newHardware={newHardware}
           hardwareTypes={doc.hardwareTypes}
           hardwareUsedBy={(id) => hardwareUsedBy(doc, id)}
+          hardwareLinkedBy={(id) => hardwareLinkedBy(doc, id)}
           units={doc.units}
           parts={worldParts(doc)}
           // Amended (planning) P4: a solid band type names a built-in solid or a custom solid already in this project.

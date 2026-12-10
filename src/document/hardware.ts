@@ -242,6 +242,13 @@ export function hardwareUsedBy(doc: SloydDocument, typeId: string): number {
   return stored + biscuit + domino + dowel;
 }
 
+/** The number of PLACED holders whose entry for a type is a hole-row LINK (`row`), counted as `hardwareUsedBy` counts holders
+ *  (fu 668): the delete refusal adds where a link is removed (`HARDWARE_LINK_POINTER`). Typed entries and the derived biscuit,
+ *  Domino and dowel uses are not links. */
+export function hardwareLinkedBy(doc: SloydDocument, typeId: string): number {
+  return holdersOf(doc).reduce((s, h) => s + (h.hardware.some((u) => u.type === typeId && u.row !== undefined) ? h.times : 0), 0);
+}
+
 /** How many times a target is placed: 1 for the project; a part's container's placements, an assembly's definition's. */
 export function holderPlacements(doc: SloydDocument, target: HardwareTarget): number {
   if (target.kind === 'project') return 1;
@@ -267,6 +274,13 @@ export function holderHardware(doc: SloydDocument, target: HardwareTarget): read
 export function hardwareUseText(t: HardwareTotal): string {
   return t.uses.map((l) => `${l.holder}: ${l.each}${l.fromHoles > 0 ? ` (${l.fromHoles} from holes)` : ''}${l.times > 1 ? ` × ${l.times}` : ''}`).join('; ');
 }
+
+/** fu 668 (wording settled by the copy review, fu 1010): where a hole-row link is changed, under a part's link lines in its
+ *  Hardware section. */
+export const HARDWARE_LINK_POINTER = "Change linked hardware in its hole row's Takes, under Holes.";
+
+/** fu 668 / fu 1010: the delete refusal's tail for a type used through a hole-row link ("removed": the refusal asks for a removal). */
+export const HARDWARE_LINK_REMOVAL = "a hole row's link is removed in that row's Takes, under Holes.";
 
 /** The Properties link line (hardware-from-holes spec §4.3): `<Type> — <n> per hole × <holes> holes = <total> (row: <holeLine>)`,
  *  `hole` when the row's count is 1. The product comes from `linkedCount` (the ONE product, inv 55), `rowText` from `holeLine`. */

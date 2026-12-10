@@ -7,6 +7,7 @@ import type { Board, Definition, HardwareType, HardwareUse, HoleRow, Instance, S
 import { Properties } from './Properties';
 import { holeLine } from '../document/holeText';
 import { worldParts } from '../document/tree';
+import { HARDWARE_LINK_POINTER } from '../document/hardware';
 
 const TYPES: HardwareType[] = [
   { id: 'h1', name: 'Hinge', packSize: 1, pricePerPack: null },
@@ -197,6 +198,13 @@ describe('link lines (hardware-from-holes spec §4.3)', () => {
     const part = useStore.getState().doc.boards[0] as Board;
     expect(screen.getByText(`Pull — 2 per hole × 4 holes = 8 (row: ${holeLine(part, part.holes[0]!, useStore.getState().doc.units)})`)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(1);
+    // fu 668: where the link is changed.
+    expect(screen.getByText(HARDWARE_LINK_POINTER)).toBeInTheDocument();
+  });
+  it('fu 668: no link, no pointer', () => {
+    open({ boards: [linked()].map((b) => ({ ...b, hardware: (b.hardware ?? []).filter((u: HardwareUse) => u.row === undefined) })) });
+    expect(screen.queryByText(/per hole/)).toBeNull();
+    expect(screen.queryByText(HARDWARE_LINK_POINTER)).toBeNull();
   });
   it('a type with only a link is still offered in Add hardware', async () => {
     const user = userEvent.setup();

@@ -5,13 +5,13 @@ import { useStore } from '../store/store';
 import { createBoard, worldParts } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { squareStoolDocument } from '../document/stoolFixture';
-import { linkedTableDocument } from '../document/apronTenonsFixture';
+import { applyApronPlan, linkedTableDocument, pairNamed, STOOL_TENONS } from '../document/apronTenonsFixture';
 import { rectTenonsOf } from '../document/rectTenons';
 import { mortiseJoints } from '../document/mortiseJoints';
 import { flatDocument } from '../document/document';
-import { apronOf, defaultLegDepth, defaultTenonLength, defaultTop } from '../document/aprons';
+import { apronOf, apronPlan, defaultLegDepth, defaultTenonLength, defaultTop } from '../document/aprons';
 import { apronLinkedOutsides, apronLinkNote, apronOverlapNote, apronStale, APRON_TENON_OFFSET_RANGE, APRON_TOO_FEW } from '../document/apronText';
-import type { Units } from '../units/length';
+import { formatLength, type Units } from '../units/length';
 import { Properties } from './Properties';
 
 /** Aprons Task 8 (spec §4): the Apron section (two upright parts) and the apron's readout. */
@@ -195,6 +195,29 @@ describe('the Joint select (tenons spec §4.2)', () => {
     expect(Math.abs(f.offset)).toBeCloseTo(1 / 8, 12);
     if (f.joint !== 'tenons') throw new Error(f.joint);
     expect(f.tenonWidth).toBeCloseTo(3 - 0.75 - 0.5, 12);
+  });
+
+  it('fu 1009: a typed Set back re-judges Tenon length; the second apron at a corner then adds at it', async () => {
+    const user = userEvent.setup();
+    // The side apron already in, set back 1/16" (as typed in the panel); the front apron's default then meets its mortise
+    // unless the default is judged set back too.
+    const base = squareStoolDocument();
+    const { tenonLength: _l, ...o } = STOOL_TENONS;
+    const sideIds = pairNamed(base, 'Front right', 'Back right');
+    const sideLength = defaultTenonLength(base, sideIds, { ...o, setBack: 1 / 16 });
+    const side = apronPlan(base, sideIds, { ...o, tenonLength: sideLength, setBack: 1 / 16 });
+    if (typeof side === 'string') throw new Error(side);
+    open(applyApronPlan(base, side), 'Front right', 'Front left');
+    await toTenons(user);
+    expect(input('Tenon length').value).toBe('1/2"');
+    await user.clear(input('Set back'));
+    await user.type(input('Set back'), '1/16{Enter}');
+    const expected = defaultTenonLength(s().doc, legs('Front right', 'Front left'), { ...o, setBack: 1 / 16 });
+    expect(expected).toBeLessThan(1 / 2);
+    expect(input('Tenon length').value).toBe(formatLength(expected, s().doc.units));
+    await user.click(addButton());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(aprons()).toHaveLength(2);
   });
 
   it('Add apron with Mortise and tenon adds a tenoned apron in one undo entry', async () => {

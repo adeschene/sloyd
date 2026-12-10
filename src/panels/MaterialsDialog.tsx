@@ -56,6 +56,8 @@ interface Props {
   hardwareTypes?: HardwareType[];
   /** How many placed holders use a type, read off the STORED document: a type in use cannot be deleted. */
   hardwareUsedBy?: (id: string) => number;
+  /** fu 668: how many of those use it through a hole-row link (`hardwareLinkedBy`): the delete refusal then says where links go. */
+  hardwareLinkedBy?: (id: string) => number;
   /** The project's units: densities are shown and typed in lb/ft³ or kg/m³ (weight spec §5.3); sizes stay imperial (ruling P1). */
   units?: Units;
   /** Resolves null on success, else the message to show (the dialog then stays open). */
@@ -129,7 +131,7 @@ function fromDraft(d: Draft): MaterialBuying | undefined {
 export function MaterialsDialog({
   shop, readFailed, project, library, libraryReadFailed, locked, newFor, newBand = null, onSave, onClose,
   bandTypes = DEFAULT_BAND_TYPES, parts = NO_PARTS, solids = BUILT_IN_SOLIDS,
-  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, units = IMPERIAL,
+  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, units = IMPERIAL,
 }: Props) {
   const sheet = useRef<HTMLDivElement>(null);
   const newName = useRef<HTMLInputElement>(null);
@@ -211,7 +213,7 @@ export function MaterialsDialog({
   const bandPlan = locked ? null : planBandTypes(bandRows, bandTypes, bandCtx);
   const bandRefused = bandPlan !== null && 'refused' in bandPlan ? bandPlan.refused : null;
   // Hardware types are project state too: off while exploded. The usage counts come from the STORED document.
-  const hardwareCtx = useMemo(() => ({ usedBy: hardwareUsedBy }), [hardwareUsedBy]);
+  const hardwareCtx = useMemo(() => ({ usedBy: hardwareUsedBy, linkedBy: hardwareLinkedBy }), [hardwareUsedBy, hardwareLinkedBy]);
   const hardwarePlan = locked ? null : planHardwareTypes(hardwareRows, hardwareTypes, hardwareCtx);
   const hardwareRefused = hardwarePlan !== null && 'refused' in hardwarePlan ? hardwarePlan.refused : null;
   const refused = 'refused' in result || bandRefused !== null || hardwareRefused !== null;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from '../store/store';
 import { HARDWARE_COUNT_MAX } from '../document/hardwareModel';
-import { holderEach, holderHardware, holderPlacements, linkLineText } from '../document/hardware';
+import { HARDWARE_LINK_POINTER, holderEach, holderHardware, holderPlacements, linkLineText } from '../document/hardware';
 import type { HardwareTarget } from '../document/hardware';
 import type { HardwareUse } from '../document/types';
 import { holeLine } from '../document/holeText';
@@ -75,6 +75,8 @@ export function Hardware({ target, heading, onNewHardwareType }: { target: Hardw
         const row = board.holes.find((h) => h.id === u.row);
         return type && row ? <p className="field-note" key={`${u.type}\u0000${u.row}`}>{linkLineText(type, u, row, holeLine(board, row, units))}</p> : null;
       })}
+      {/* fu 668: a link line is read-only here; say where it is changed. */}
+      {board && links.length > 0 && <p className="field-note">{HARDWARE_LINK_POINTER}</p>}
       {totals !== '' && places >= 2 && <p className="field-note">Counted once per copy ({places}): {totals} in all.</p>}
       <Popover className="add-hardware" label={<>+ Add hardware<span aria-hidden="true"> ▾</span></>} title="Add hardware" items={menu} />
     </EditLock>

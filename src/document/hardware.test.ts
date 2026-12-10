@@ -3,7 +3,7 @@ import { createBoard, createDocument } from './document';
 import { useStore } from '../store/store';
 import { visibleBoards } from '../store/visibility';
 import { placementsOf, worldParts } from './tree';
-import { hardwareTotals, hardwareUsedBy, hardwareUseText, holderEach, holderHardware, holderPlacements, linkedCount, linkLineText, takesText } from './hardware';
+import { hardwareLinkedBy, hardwareTotals, hardwareUsedBy, hardwareUseText, holderEach, holderHardware, holderPlacements, linkedCount, linkLineText, takesText } from './hardware';
 import { holeFaults } from './holeFaults';
 import type { Board, Definition, HardwareType, HardwareUse, HoleRow, Instance, Shape, SloydDocument, StoredBoard } from './types';
 
@@ -211,6 +211,12 @@ describe('links count per hole (hardware-from-holes spec §4.1)', () => {
   });
   it('hardwareUsedBy counts a link-only holder', () => {
     expect(hardwareUsedBy(docWith({ boards: [side(8, [link(1)])] }), 'h3')).toBe(1);
+  });
+  it('fu 668: hardwareLinkedBy counts only the placed holders that LINK the type to a hole row, never a typed entry', () => {
+    expect(hardwareLinkedBy(docWith({ boards: [side(8, [link(1)])] }), 'h3')).toBe(1);
+    expect(hardwareLinkedBy(docWith({ boards: [side(8, [{ type: 'h3', count: 2 }])] }), 'h3')).toBe(0);
+    expect(hardwareUsedBy(docWith({ boards: [side(8, [{ type: 'h3', count: 2 }])] }), 'h3')).toBe(1);
+    expect(hardwareLinkedBy(docWith({ boards: [side(8, [link(1)])] }), 'h1')).toBe(0);
   });
   it('a hidden part\'s links count (inv 43)', () => {
     // Hidden-ness is store view state, never in the document: hide through the ONE writer, then read the store's document.

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Board, SloydDocument } from './types';
 import { createBoard, createDocument, migrateDocument } from './document';
 import { flatDocument, worldParts } from './tree';
-import { apronOf, apronPlan, type ApronOptions, type ApronPlan, type TenonApronOptions } from './aprons';
+import { apronOf, apronPlan, defaultLegDepth, defaultTenonLength, defaultTenonOffset, type ApronOptions, type ApronPlan, type TenonApronOptions } from './aprons';
+import { squareStoolDocument } from './stoolFixture';
 import { dowelJoints } from './dowelJoints';
 import { looseTenonJoints } from './looseTenons';
 import { applyApronPlan, linkedTableDocument, pairNamed, STOOL_TENONS } from './apronTenonsFixture';
@@ -91,5 +92,78 @@ describe('fu 708: typed shoulders set the tenon\'s width and where it starts', (
     const d = table();
     expect(apronPlan(d, front(d), { ...TENONS, shoulders: { top: -0.1, bottom: 0.25 } })).toBe(APRON_SHOULDER_RANGE);
     expect(apronPlan(d, front(d), { ...TENONS, shoulders: { top: 2.5, bottom: 1.5 } })).toBe(apronTenonFaulted('Apron', apronTenonWords('size')));
+  });
+});
+
+/** fu 1009: the panel's defaults judge the apron Add plans. With a set-back typed, Depth in leg, Tenon length and Offset are
+ *  judged on `addFrame`'s set-back frame, and the adjacent apron they guard against is set back the same way (the symmetric
+ *  neighbour). Measured (mutations): without the neighbour's set-back all four cases below refuse; without the own frame
+ *  (the centred one) the two dowel cases and the refusing set-back fail. */
+describe('fu 1009: the defaults with a set-back typed', () => {
+  type Joint = 'dowels' | 'tenons';
+  /** The options Add sends at the panel's defaults (as `Apron.tsx` computes them), for a set-back `sb`. */
+  const atDefaults = (d: SloydDocument, ids: [string, string], joint: Joint, top: number, sb: number): ApronOptions | TenonApronOptions => {
+    if (joint === 'dowels') {
+      const x = { top, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, setBack: sb };
+      return { ...x, legDepth: defaultLegDepth(d, ids, x), apronDepth: 1 };
+    }
+    const { tenonLength: _l, ...t0 } = STOOL_TENONS;
+    const t = { ...t0, top, setBack: sb };
+    const offset = defaultTenonOffset(d, ids, t);
+    return { ...t, offset, tenonLength: defaultTenonLength(d, ids, { ...t, offset }) };
+  };
+  /** A side apron, then the front one, each at its own defaults: the second meets the first at the shared leg. */
+  const twoAprons = (d0: SloydDocument, joint: Joint, top: number, sb: number, past = 0): string | null => {
+    let d = d0;
+    for (const [a, b] of [['Front right', 'Back right'], ['Front left', 'Front right']] as const) {
+      const ids = pairNamed(d, a, b);
+      const o = atDefaults(d, ids, joint, top, sb);
+      // `past`: BOTH aprons' tenons that much longer than their defaults (the tightness bound, judged by Add itself; the default
+      // guards against a symmetric neighbour of the same length).
+      const p = apronPlan(d, ids, past > 0 && 'tenonLength' in o ? { ...o, tenonLength: o.tenonLength + past } : o);
+      if (typeof p === 'string') return `${a}/${b}: ${p}`;
+      d = applyApronPlan(d, p);
+    }
+    return null;
+  };
+
+  it.each([
+    ['stool, tenons, 1/16"', squareStoolDocument, 'tenons', 16, 1 / 16],
+    ['table, tenons, 1/4"', table, 'tenons', 28, 1 / 4],
+    ['table, dowels, 1/4"', table, 'dowels', 28, 1 / 4],
+    ['table, dowels, 3/8" (flush with the legs\' inside faces)', table, 'dowels', 28, 3 / 8],
+  ] as const)('%s: two aprons at a corner both add at their defaults (each refused before: "would meet another")', (_k, mk, joint, top, sb) => {
+    expect(twoAprons(mk(), joint, top, sb)).toBeNull();
+    // The tenon default is the DEEPEST that clears: one grid step longer on both, Add refuses the second apron (a default shrunk to
+    // anything smaller would pass the line above). Dowel defaults are not tight this way, before this branch too (fu 1011 (g)).
+    if (joint === 'tenons') expect(twoAprons(mk(), joint, top, sb, 1 / 16)).toMatch(/would meet another mortise/);
+  });
+
+  it('0 and absent give the centred defaults exactly (the panel sends no set-back until one is typed)', () => {
+    for (const d of [squareStoolDocument(), table()]) {
+      for (const [a, b] of [['Front left', 'Front right'], ['Front right', 'Back right']] as const) {
+        const ids = pairNamed(d, a, b);
+        const x = { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8 };
+        expect(defaultLegDepth(d, ids, { ...x, setBack: 0 })).toBe(defaultLegDepth(d, ids, x));
+        const { tenonLength: _l, ...t } = STOOL_TENONS;
+        expect(defaultTenonOffset(d, ids, { ...t, setBack: 0 })).toBe(defaultTenonOffset(d, ids, t));
+        expect(defaultTenonLength(d, ids, { ...t, setBack: 0 })).toBe(defaultTenonLength(d, ids, t));
+      }
+    }
+  });
+
+  it('a set-back Add refuses (off the legs, or a lone pair with no middle) gives the caps and the plain offset, as any refusing frame', () => {
+    const d = table();
+    const ids = front(d);
+    expect(apronPlan(d, ids, { ...DOWELS, setBack: 1 / 2 })).toBe(APRON_SET_BACK_OFF_LEGS);
+    expect(defaultLegDepth(d, ids, { top: 28, width: 4, thickness: 0.75, dowels: 2, diameter: 3 / 8, setBack: 1 / 2 })).toBe(1);
+    const { tenonLength: _l, ...t } = TENONS;
+    expect(defaultTenonOffset(d, ids, { ...t, setBack: 1 / 2 })).toBe(1 / 8);
+    expect(defaultTenonLength(d, ids, { ...t, setBack: 1 / 2 })).toBe(1.25);
+    // The LINKED table: centred, its legs' mates need the outside the other way (AT-SD10), so the default Offset is 0; under a
+    // set-back Add refuses, the plain 1/8" as any refusing frame's. The only place the Offset's frame shows (Add refuses either way).
+    const linked = linkedTableDocument(true);
+    expect(defaultTenonOffset(linked, front(linked), t)).toBe(0);
+    expect(defaultTenonOffset(linked, front(linked), { ...t, setBack: 1 / 2 })).toBe(1 / 8);
   });
 });
