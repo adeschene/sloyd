@@ -149,7 +149,8 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const again = () => {
     const r = splineMitersAgain(ids, { count, kerf, depth, stops, through, material, across });
     setError(typeof r === 'string' ? r : null);
-    setNote(r !== null && typeof r === 'object' ? splinedNote(r.corners, r.perCorner) : null);
+    // A Through choice converted every corner to through slots: say so, as Spline the miters does.
+    setNote(r !== null && typeof r === 'object' ? (through === true ? splinedThroughNote(r.corners) : splinedNote(r.corners, r.perCorner)) : null);
   };
   const remove = () => {
     const r = removeSplines(ids);

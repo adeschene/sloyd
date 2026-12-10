@@ -338,6 +338,8 @@ describe('As now on Spline again (fu 792, 793)', () => {
     await user.click(screen.getByRole('button', { name: 'Spline again' }));
     expect(slotsOf().length).toBeGreaterThan(0);
     expect(slotsOf().every((x) => x.through === true)).toBe(true);
+    // The success note names the kind Again converted to (the browser check, 2026-12-10).
+    expect(screen.getByText(/with through splines$/)).toBeTruthy();
   });
   it('Same as the part on walnut splines removes the material on Again', async () => {
     const user = userEvent.setup();
