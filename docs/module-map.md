@@ -903,7 +903,12 @@ src/
 │   │                     three caller-bug throws stay (R14: the panel and the store catch them);
 │   │                     FIT AGAIN (fu 602): when A's pair is reused and B bores are missing, the nearest shifted set of B's loose bores is moved in
 │   │                     place (plan.moved: ids; two equally near sets refuse CAM_JOINT_TWO_FITS); R18 and the notes cover moved rows;
-│   │                     camJointStaleFits(doc, id) the readout's reader (world order, kept when a plan moves rows or ties)
+│   │                     camJointStaleFits(doc, id) the readout's reader (world order, kept when a plan moves rows or ties);
+│   │                     JOINED (fu 605): joinedAt (private) is the ONE "already joined" decision (A's whole pair at the end AND every
+│   │                     planned B bore stored, existingBore), read by the ALREADY refusal and by camJoints(doc) → { a, b }[] world ids,
+│   │                     THE recogniser the support check reads (inv 39 (d)): one end-into-face candidate, neither part leaning, joinedAt;
+│   │                     the planner's write refusals (containers, mirror, one holes storage, a featured end) are not part of it; gated on
+│   │                     camRowIds; a bore-core throw reads as not joined (logged)
 │   ├── camJointText.ts   THE cam-and-bolt joint's copy: every refusal sentence, the link note, the panel's words (no → units edge:
 │   │                     no length is printed); names come in as given (displayNames); fit-again words: camJointStale / camJointStaleNote (the stale line), FIT_CAM_JOINT (the button), camJointMovedNote, CAM_JOINT_TWO_FITS; camEndWord (fu 606: an end by the world direction it faces, the Align words lower-cased; the joint line and camJoint.ts' camLockEndWord for the Add hole Cam lock presets)
 │   ├── holes.ts          THE hole geometry (inv 50): HOLE_FIELDS (inv 40; holeRowValues appends each PRESENT tilt key's name
@@ -1346,7 +1351,7 @@ src/
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)
 │   ├── designCheck.ts    checkDesign; addedOverlaps (fu 704, 1004 (e): the parts an ADDED part runs into, the check's own overlaps; read by Add apron's and Add stretcher's notes); worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
 │   │                     isHeld: HELD WITHOUT ME (D6, R8a) in (a) and (c)'s side lap, N1-d's joint guard in (d) (R8b, T7g amended), `innerTop` (the cleat under a top); groundedSet takes a second skip; inv 39
-│   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND biscuitJoints AND keyJoints AND looseTenonJoints (inv 39 (d), the seventh kind `loose` gated on hasLooseCandidates, inv 71; built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
+│   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND biscuitJoints AND keyJoints AND looseTenonJoints AND camJoint.ts' camJoints (inv 39 (d), the seventh kind `loose` gated on hasLooseCandidates, inv 71; the eighth, the cam joint, fu 605, world ids mapped to indices by id, gated on a stored cam pair; built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);
 │   │                     contactRegions / contactSolids / isAngled: the checks' flat-wood-only reader (invs 38, 48); leaning parts
 │   │                     (inv 39, 57): LeanView (floor / rests / unlevelled / feet), the `Level the ends` hint; TOUCH and REST_AREA
