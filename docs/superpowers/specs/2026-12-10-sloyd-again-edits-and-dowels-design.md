@@ -14,9 +14,9 @@ a single action that re-plans both halves in one edit, never a per-slot Properti
 - **fu 810 (edit a kerf) is covered only with a typed Count.** Key again with a typed kerf, depth or material re-saws both
   halves of every keyed corner in the selection in ONE edit (`keyAgainPlan`: kept values apply only where the field is
   Auto). But on Auto, Key again RE-DERIVES the count (fu 806's shipped rule), so a kerf-only change can come back with a
-  different number of keys at new stations: a re-plan, not an edit in place. The user's call (open question Q1): keep
-  fu 806's rule and narrow fu 810 to "type the Count too" (a test pins a typed kerf and count, count unchanged), or make
-  Auto keep the old count as Spline again does.
+  different number of keys at new stations: a re-plan, not an edit in place. RULED 2026-12-10 by the user (option (a)):
+  keep fu 806's rule; fu 810 closes as "type the Count too", with a test pinning a typed kerf, depth and count on Key
+  again (both halves, count unchanged, the joint still recognised).
 - **fu 792 (a spline's material) is half covered.** Spline again with a picked wood re-cuts both halves in that
   wood. In Again, though, the Material select's empty option (`Same as the part`, `null`) is read as Auto, meaning
   keep what's there. So a picked material can't be taken off. Key again has the same gap.
@@ -111,7 +111,7 @@ guards were (warm-ups, the minimum of 9, a median bound) and never by a bigger n
 functional test is not a perf guard, so a measured, stated timeout is allowed there. Record what each fix measured
 in fu 1015.
 
-## Claude's calls, for the user to check
+## Claude's calls (the design APPROVED by the user 2026-12-10 with these in it)
 
 1. Remove dowels also takes a lone half that enters through an end cut (an orphan left by a deleted part).
 2. Remove dowels takes an apron's dowels when the apron or its leg is selected.
