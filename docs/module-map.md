@@ -179,7 +179,7 @@ src/
 │   │                     overlap refused as different holes, holeFaults on a trial document, then the apron's own rows, ruling C2; `keep` and
 │   │                     `except` for Fit again; `legs` through legsByTarget, `notes`), defaultTop, defaultLegDepth (the same-depth trial from an
 │   │                     adjacent face, ruling C1: 5/16" on the stool, 9 mm metric), apronOf (THE finder: an unleaned level on-edge part whose ends'
-│   │                     dowel rows find two different upright legs, seated or by body reach; the dowel fields, top, offset and stagger read back),
+│   │                     dowel rows find two different upright legs, seated or by body reach, a dowelled one seated only when cut as framed, `cutAsFramed`, its world wood against `apronFrame`'s, never stored flags, fu 705; the dowel fields, top, offset and stagger read back), apronOverlapNotes (fu 704: Add's overlap notes, the design check's overlaps with the new apron, `apronOverlapNote`),
 │   │                     apronRefitPlan (the closure, one member per stored apron, each through apronPlan with `keep` and `except`; rows moved in
 │   │                     place, ids kept; throws for a non-apron). The TENON branch (apron tenons spec §4.1, §4.2; `joint: 'tenons'`,
 │   │                     TenonApronOptions; `joint` absent is dowels): apronFrame called UNCHANGED, then the stock grown by both tenons and its
@@ -439,14 +439,14 @@ src/
 │   │                     length change rounded UP to the grid, top through R — the recognised top cut on the axis, else the pivot),
 │   │                     isLevelled (the store's no-op guard; grid-bound), levelForLean (fu 463: every recognised level cut's face level, LEVEL_EPS,
 │   │                     units-free; legsUnder's tenoned branch), levelledOnFloor (isLevelled without the grid: the top cut, levelForLean, the
-│   │                     foot's level face at y 0; the Lean section's stale note), levelCutOf (ANY end miter is a level cut), sameLevelLine (compares `across` too)/depthFromMin; the refusals, verbatim;
+│   │                     foot's level face at y 0; the Lean section's stale note), levelCutOf (ANY end miter is a level cut), sameLevelLine (compares `across` too)/depthFromMin; cutLean (fu 1003 (a): the SQUARE-SET lean the top cut was level for, read off its plane, checked by levelForLean; the button's `topAt`/`meet` in store.ts levelDoc; never a turned lean); the refusals, verbatim;
 │   │                     round tenons: levelPlan's `opts.topAt` (a given top height, Tenon the legs) and roundUp exported (THE rounding rule); without `topAt`, R's height reads the old top cut along the lean it was level for (fu 1001 (a));
 │   │                     apron tenons (inv 57, 67): `mortises` carried (levelEndMortises; LEVEL_CUTS_MORTISE for one the loader would drop), a
 │   │                     rect-tenoned part refused first (levelRemoveTenons, `opts.name` the caller's display name), isLevelled planned without the
 │   │                     rect-tenon key
 │   ├── leanContacts.ts   the checks' lean crossing (inv 38, 39, 57): worldBodyFaces (moved here from designCheck.ts, re-exported
 │   │                     there; the lean composed; a body face's `curve` tag carried, no other tag — AI-curves B5, spec Amended (build) A1), levelFaces (±Y within
-│   │                     LEVEL_EPS 1e-9; still sees arc chords, fu 633), overlapArea (plan polygons)
+│   │                     LEVEL_EPS 1e-9; skips a `curve`-tagged face, an arc chord is never level wood, fu 633), overlapArea (plan polygons)
 │   ├── leanKeep.ts       Refine's keep (inv 56, 57): keepsExactly (THE predicate: leans, a tilted hole row — angled holes §9 —, a
 │   │                     hasHeads / keptWhole (cornerJointed || hasHeads || hasRectTenons || hasMortises || hasMiterSlots || hasMiterKeys, invs 67, 68, 69; read ONLY at Refine's keep sites: keepsExactly, keptParts' definitions filter,
 │   │                     run.ts' guardedKept; inv 56), CornerKind is a string (definitionKind lists box joints, dovetails, counterbores or countersinks, tenons, mortises, splined miters, biscuited miters — both as the ONE joined form `splined and biscuited miters`, fu 831 D —, keyed miters; kindHasTenons / kindHasMortises / kindHasSplines (the mixed form too) / kindHasBiscuits / kindHasKeys), headJoinChanged, tenonJoinChanged (fu 905)
@@ -674,7 +674,7 @@ src/
 │   │                     key drawn as wood: each joined part's kerf prism as a ConvexPiece, board-local, by flat id), keyCorners (THE corner finder:
 │   │                     splines.ts cornerCandidates WITHOUT the u-parallel refusal, the two corner edges coinciding in the world, the EDGE RUN; a scarf
 │   │                     refused, keyScarf), KeyFields, keyPlan (THE planner, pure: fields, corners, already keyed or splined, per corner Count / kerf / gap
-│   │                     (C13) / `at` rounded once in a's STORED frame (KM-R6) / Auto depth clear of rect regions (regionDepth; keyCutInTheWay, KM-R7), the
+│   │                     (C13) / `at` rounded once in a's STORED frame (KM-R6), two rounded near faces on one step refused `keyKerfsCrowded` (fu 812) / Auto depth clear of rect regions (regionDepth; keyCutInTheWay, KM-R7), the
 │   │                     decider, oneTargetPerGroup, outsideDefinition, linkSplit, then the keyJoints ASSERTION; KeyPlan.perCorner null when the corners'
 │   │                     counts differ, KM-R8), applyKeys (splines.ts writePlanned: writeBackParts, keepWorld); keys.joints / .plan / .halves / .cache tests,
 │   │                     cutlist.keys.test.ts, store.keys.test.ts, store.miterKeys.test.ts
@@ -1543,7 +1543,7 @@ src/
 │                     (`runOutEnds`, recorded as `JointChoice.runOut`, re-cut by recipes.ts' `runOutGroove`; never from the
 │                     model or `defaultChoice`; fu 986: a stopped dado's too, the groove less its notch's strip, never at its stop end);
 │                     unjoin.property.test.ts is the
-│                     property: any Add joinery output over a valid choice set reads back, 18 fixture families, a mortised receiver (fu 905) and four slotted, keyed or face-biscuited families with every recognised spline, key and biscuit joint kept (fu 970)); runJoinery's `fixed` keeps recorded joints passing validChoice (a kept stopped dado's no-longer-flush stop end through choose.ts' `keptStopSite`, fu 986), `alsoPresent`
+│                     property: any Add joinery output over a valid choice set reads back, 18 fixture families, a mortised receiver (fu 905) and four slotted, keyed or face-biscuited families with every recognised spline, key and biscuit joint kept (fu 970)); runJoinery's `fixed` keeps recorded joints passing validChoice (a kept stopped dado's no-longer-flush stop end through choose.ts' `keptStopSite`, fu 986; a kept mortise-tenon, dado or stopped dado whose kind or stop end the feature narrowing dropped through choose.ts' `keptFeatureSite`, kept only when featureZones.ts' `keptClear` clears it at its OWN size and it is not skipped, fu 421; the ruled-out summary is built after the loop and skips re-admitted sites), `alsoPresent`
 │                     = original's problems; repair.ts = fu 240's prune-and-prove (a stray must be empty
 │                     and its twin the same stored part; evidence rule); joints/fixtures/ = damaged docs made by the buggy 4a340f7
 ├── useGenerations.ts, useJoinery.ts, useRefine.ts, useRepair.ts   write only via createProject(…, {activate:false}) (inv 36); they sit beside App.tsx, not in

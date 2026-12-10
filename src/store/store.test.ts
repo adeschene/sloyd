@@ -10,6 +10,7 @@ import { BUILT_IN_BAND, newBandType } from '../document/bandModel';
 import type { ProfileSide } from '../document/types';
 import { taperCut } from '../document/document';
 import { leanMap, slopeOf, worldSlopes } from '../document/lean';
+import { levelFaces } from '../document/leanContacts';
 import { isLevelled, LEVEL_TOP_CUT, levelCutOf, levelPlan, sameLevelLine, type LevelPlan } from '../document/levelEnds';
 import { partGeometry } from '../document/bodies';
 import { toWorld } from '../document/snapPoints';
@@ -4193,6 +4194,46 @@ describe('levelEnds (splayed legs spec §5): every user and placement in one edi
       }
     });
   }
+
+  // fu 1003 (a): the same cycle, square-set, keeps the JOINT where it was, not only the top's height: Level reads the lean the
+  // cuts were level for off the top cut (`cutLean`) and keeps where the axis met the top there, as the follow does (`meet`).
+  // Before, that crossing walked about 0.009" a cycle across the seat. The round-up slack still moves along the leg (the
+  // wood slides through its two cuts, at most a grid step of length, fu 1001 (e), as under the follow). A turned lean is not
+  // read (its cut does not record its sightline): it keeps fu 1001 (a)'s height only, above.
+  it('cycling a square-set lean and pressing Level each time keeps the top and where the axis meets it (fu 1003 (a))', () => {
+    const at = (deg: number): Lean => ({ ...LEAN, x: slopeOf(deg), square: true });
+    const withLean = (doc: SloydDocument, lean: Lean): SloydDocument => ({ ...doc, shapes: doc.shapes.map((sh) => ({ ...sh, lean })) });
+    // The top's height (its level up face) and where the leaned axis crosses it, computed here off `leanMap` (inv 23).
+    const joint = (id: string): number[] => {
+      const b = occ(id);
+      const y = Math.max(...levelFaces(b).filter((f) => f.up).map((f) => f.y));
+      const m = leanMap(b)!;
+      const u = m.applyDir([0, 1, 0]);
+      const t = (y - m.pivot[1]) / u[1];
+      return [y, m.pivot[0] + t * u[0], m.pivot[2] + t * u[2]];
+    };
+    const near = (p: number[], q: number[]) => p.every((v, k) => Math.abs(v - q[k]!) <= 1e-9);
+    const IDS = ['a', 'b', 'c', 'd'];
+    s().replaceDocument(withLean(idiom(), at(12)));
+    expect(s().levelEnds('a')).toBeNull();
+    const j12 = IDS.map(joint);
+    const L0 = occ('a').length;
+    let j20: number[][] | null = null;
+    for (let i = 0; i < 7; i++) {
+      s().replaceDocument(withLean(s().doc, at(20)));
+      expect(s().levelEnds('a')).toBeNull();
+      expectLevelled(IDS);
+      j20 ??= IDS.map(joint);
+      IDS.forEach((id, k) => expect(near(joint(id), j20![k]!), `cycle ${i} at 20°, ${id}`).toBe(true));
+      s().replaceDocument(withLean(s().doc, at(12)));
+      expect(s().levelEnds('a')).toBeNull();
+      expectLevelled(IDS);
+      IDS.forEach((id, k) => expect(near(joint(id), j12[k]!), `cycle ${i} at 12°, ${id}`).toBe(true));
+      expect(Math.abs(occ('a').length - L0), `cycle ${i}`).toBeLessThanOrEqual(1 / 16 + 1e-9);
+    }
+    // The 20° joint is the 12° one's top height (the lean turns about the pivot; the top cut keeps its height).
+    IDS.forEach((id, k) => expect(Math.abs(j20![k]![0]! - j12[k]![0]!), id).toBeLessThanOrEqual(1e-9));
+  });
 
   it('every placement of a definition levels: an assembly placed twice, once mirrored, shares one stored part', () => {
     const part = leg({ id: 'p', position: [0, 0, 0] });

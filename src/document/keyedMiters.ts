@@ -20,7 +20,7 @@ import { flatDocument, sideAt, worldParts } from './tree';
 import { catalogOf } from './materials';
 import {
   KEY_COUNT, KEY_MATERIAL_UNKNOWN, KEY_NO_CORNER, KEY_SIZE_POSITIVE, keyAlready, keyAlreadyDowelled, keyAlreadySplined, keyCompound, keyCutInTheWay, keyFault,
-  keyLeaning, keyLinkedDisagree, keyLinkSplit, keyOffset, keyOutsideDefinition, keyRatios, keyScarf, keyTooShort, keyTwoParts,
+  keyKerfsCrowded, keyLeaning, keyLinkedDisagree, keyLinkSplit, keyOffset, keyOutsideDefinition, keyRatios, keyScarf, keyTooShort, keyTwoParts,
 } from './keyText';
 import { add, dot, scale, sub } from './vec';
 import { EPS } from './tolerance';
@@ -421,6 +421,11 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
     // edge.
     const flipA = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.g.line;
     const off = (i: number) => roundTo((L * (2 * i + 1)) / (2 * N) - kerf / 2);
+    // fu 812: rounded near faces differ by whole steps, so neighbours overlap only when a kerf under one step has two faces
+    // round onto the same step. Said in its own words here, before the decider would call it `meets` (another cut).
+    for (let i = 1; i < N; i += 1) {
+      if (off(i) - off(i - 1) < kerf - EPS) return keyKerfsCrowded(A.b.name, B.b.name, doc.units);
+    }
     const t0s = Array.from({ length: N }, (_, i) => (flipA ? run[1] - off(i) - kerf : run[0] + off(i)));
     const a0sOf = (s: KeySide) => t0s.map((t0) => {
       const ws = [t0, t0 + kerf].map((t) => world(A.b, add(A.g.p0, scale(A.g.l, t))));

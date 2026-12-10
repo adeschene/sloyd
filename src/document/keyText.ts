@@ -4,6 +4,7 @@ import { miterKeyFaults } from './miterKeyFaults';
 import { checked } from './rectTenonText';
 import { ceilToTick, formatLength, type Units } from '../units/length';
 import { endWord } from './holeText';
+import { snapStep } from './geometry';
 import { cap, endMiter, splineAlready, splineAlreadyDowelled } from './splineText';
 
 /**
@@ -104,6 +105,13 @@ export const keyScarf = (a: string, b: string) => `${a} and ${b} don't share an 
 export const keyAlreadySplined = splineAlready;
 /** `N` keys not fitting the corner's edge run: `L < 2N·kerf` (C13, draft verbatim). */
 export const keyTooShort = (a: string, b: string) => `The corner between ${a} and ${b} is too short for this many keys.`;
+/** Kerfs typed under one grid step whose near faces round onto the same step, so two would overlap (fu 812): the cause is the
+ *  kerf against the grid, not another cut, which the decider's `meets` sentence would name. The grid is the planner's step
+ *  (`snapStep`: 1/16", or 1 mm in a metric project), in the document's units (inv 52). New copy (Claude's draft). */
+export const keyKerfsCrowded = (a: string, b: string, units: Units) => {
+  const grid = formatLength(snapStep(units), units);
+  return `The keys at the corner between ${a} and ${b} would overlap once each is placed on the ${grid} grid — use a kerf of at least ${grid} or fewer keys.`;
+};
 /** A rectangular cut on the part that sits at the corner's edge where a kerf goes, so Auto depth has no room (SM-R14's rule
  *  turned to depth). New copy (not drafted in the spec). */
 export const keyCutInTheWay = (name: string) => `A cut in ${name} sits at the corner where the key kerfs would go — move or remove the cut first.`;

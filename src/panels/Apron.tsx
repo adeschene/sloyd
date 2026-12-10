@@ -4,7 +4,7 @@ import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
 import {
-  apronDepth, apronDowel, apronOf, apronPlan, apronTenonOffset, apronThickness, apronWidth, defaultLegDepth, defaultTenon,
+  apronDepth, apronDowel, apronOf, apronOverlapNotes, apronPlan, apronTenonOffset, apronThickness, apronWidth, defaultLegDepth, defaultTenon,
   defaultTenonLength, defaultTenonOffset, defaultTop, APRON_DOWELS,
 } from '../document/aprons';
 import {
@@ -91,7 +91,9 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
     setError(r);
     const after = useStore.getState();
     if (r === null && typeof plan !== 'string' && after.doc !== before) {
-      onAdded({ apron: after.selectedIds[0]!, doc: after.doc, notes: plan.notes });
+      const apron = after.selectedIds[0]!;
+      // fu 704: an overlap with another part is noted after the add, never refused (the design check decides it).
+      onAdded({ apron, doc: after.doc, notes: [...plan.notes, ...apronOverlapNotes(after.doc, apron)] });
     }
   };
   const dim = (key: 'top' | 'width' | 'thickness' | 'legDepth' | 'apronDepth' | 'tenon' | 'tenonLength', value: number) => (

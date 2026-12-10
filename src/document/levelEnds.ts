@@ -6,7 +6,7 @@ import { leanMap, seamFree } from './lean';
 import { toWorld } from './snapPoints';
 import { nextId } from './ids';
 import { levelEndHoles, levelEndMortises, storableMortise, storableRow } from './holeRebase';
-import type { Vec3 } from './frames';
+import { inverseTurn, rotateVec, type Vec3 } from './frames';
 import { hasMortises, mortisesOf, stepInStock, stepLengthRange, stepToward } from './mortises';
 import { edgeName } from './holeText';
 import { hasRectTenons, withRectTenons } from './rectTenons';
@@ -273,6 +273,36 @@ export function levelForLean(world: Board): boolean {
   if (!ends.some((e) => e !== null)) return false;
   const faces = levelFaces(world);
   return (!ends.includes('foot') || faces.some((f) => !f.up)) && (!ends.includes('top') || faces.some((f) => f.up));
+}
+
+/**
+ * The SQUARE-SET lean `world`'s recognised top cut was level for, read off the cut's own plane (fu 1003 (a)), or null: not a
+ * square-set lean, no recognised top cut, ends already level for the lean it has, or a reading that fails its check. Under a
+ * square-set map (`m = T`, never twisted) a level face's unleaned world normal is ∝ (wx, 1, wz), so the plane fixes both world
+ * slopes; a TURNED lean's twist turns the facing dimension onto the sightline, so its cut records the tilt but not the
+ * sightline, and it is never read (the user's ruling: square-set only). The cut's local normal is ∇(ℓ + depth) = (1, ∂depth/∂a,
+ * ∂depth/∂t) over length, `along` and the through dimension (`depthAtCross`: station from `alongFrom`, cross position from
+ * `across.from`), turned into the world by `dirOf`, the slopes turned back to the stored (turn-0) ones by the part's own turn.
+ * The CHECK: the part under that lean has both ends level (`levelForLean`); otherwise null, and the button plans as before.
+ */
+export function cutLean(world: Board): Lean | null {
+  const lean = world.lean;
+  if (!lean || lean.square !== true || !leanMap(world) || levelForLean(world)) return null;
+  const top = world.angleCuts.find((c) => levelCutOf(c) === 'top');
+  if (!top) return null;
+  const A = world[top.along];
+  const dA = ((depthAt(top, A) - depthAt(top, 0)) / A) * (top.alongFrom === 'max' ? -1 : 1);
+  const through: Dimension = (['width', 'thickness'] as const).find((d) => d !== top.along)!;
+  const dT = top.across ? top.across.rise * (top.across.from === 'max' ? -1 : 1) : 0;
+  const parts: [Dimension, number][] = [['length', 1], [top.along, dA], [through, dT]];
+  const n = parts.reduce<Vec3>((acc, [d, k]) => {
+    const v = dirOf(world, d);
+    return [acc[0] + k * v[0], acc[1] + k * v[1], acc[2] + k * v[2]];
+  }, [0, 0, 0]);
+  if (!(n[1] > EPS)) return null;
+  const stored = rotateVec(inverseTurn(world.rotation), [n[0] / n[1], 0, n[2] / n[1]]);
+  const old: Lean = { ...lean, x: stored[0] + 0, z: stored[2] + 0 };
+  return levelForLean({ ...world, lean: old }) ? old : null;
 }
 
 /**

@@ -1,0 +1,18 @@
+# Browser verification — follow-ups branch `followups-2026-12-09p` (fu 633, 812, 704, 421, 705, 1003 (a))
+
+**Status: RUN 2026-12-10, 4/4 PASS; not merged.** Dev server (`localhost:5199`, branch `followups-2026-12-09p`, the working tree
+with the final review's fixes) in the user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. Four new
+projects, LEFT in place: three made with `storage.createProject(…, { activate: false })` from the test fixtures (the keys test's
+3/8" frame, `splineFixtures.ts`; the aprons test's two posts plus a flat Stretcher; `squareStoolDocument` with the front and back
+aprons added at the store test's dowel defaults), and one a copy of the 2026-12-09 check's project (`fu 596/1001a/1002 check: …`),
+renamed `fu 1003a check: …`; each opened by `setActiveProject` and a reload. Store reads through the app's own module instance
+(`/src/store/store.ts?t=…`, found in `performance.getEntriesByType('resource')`). No paid run: fu 421 is a Refine conversion
+(`runOutRefine.test.ts`, a fake client); fu 633 is covered by `legSockets.test.ts` and `designCheck.curves.test.ts` (a leaning
+leg with a rounded corner is not something the UI makes in one step). No console error in any check.
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 1 (fu 812) | `fu 812 check: 3/8" mitered frame`: select all four parts (parts list), Key the miters with Count 8, Kerf 1/64. | Refused under the button in the new sentence; no keys written; no undo entry. | PASS. `The keys at the corner between Left and Top would overlap once each is placed on the 1/16" grid — use a kerf of at least 1/16" or fewer keys.` No part has `miterKeys`; `past` 0; the four parts still selected. The settled Kerf field shows `0"` (1/64" at 1/16" display precision; inv 5, the stored value exact). |
+| 2 (fu 704) | `fu 704 check: two posts and a stretcher`: select Post A and Post B, Add apron at Top 20 (dowels). | The apron is ADDED (never refused); under its readout, the overlap note naming the Stretcher. | PASS. Added (one undo entry, the apron selected, readout `Between Post A and Post B, top at 20" · 2 dowels 3/8" × 1-1/2" at each end`), and below it `Apron overlaps Stretcher — move one of them, or add the apron at a different Top.` |
+| 3 (fu 705) | `fu 705 check: stool, front and back aprons`: select Apron and Apron (1), Link; select Apron (1) (the back, now carrying the front's end cuts). Then Fit the apron again. | The back apron shows the stale line; Fit refuses naming the unlink and writes nothing; the front still reads seated. | PASS. `No longer fits Back left and Back right — Fit the apron again.`; Fit: `These linked aprons need different lengths or end cuts: Apron (1), Apron. Unlink them, then fit again.`; `past` stays 1 (the Link); `apronOf` reads the front seated, the back not, both on one Shape. |
+| 4 (fu 1003 (a)) | `fu 1003a check: …` (the levelled square-set Leg, Splay 12°): raise it (Y −9/16 → 0), Splay 20, Level the ends; raise it again (Y −1-7/16 → −15/16), Splay 12, Level the ends. Each raise lifts the foot off the floor, so the follow skips and the BUTTON does the work. | After each Level the leg's top (its highest level up face) and the point where its leaned axis crosses that height are where they were before the Splay edit, to 1e-9; the foot is on the floor. | PASS, exact both times: before 17.0810179423 / x 30.7777696726 / z 0.625, after Splay 20 and Level the same to the last digit (differences 0), foot 8.9e-16, length 18-13/16; raised to top 17.5885563647, after Splay 12 and Level the same (differences 0), foot −2.7e-15, length 18-5/16. Under fu 1001 (a) alone the axis crossing moved about 0.001" a press (2026-12-09 check, row 2). |

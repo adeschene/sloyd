@@ -333,6 +333,26 @@ export function runOutClear(flat: FlatDocument, sites: readonly Site[], c: Joint
   return trial(flat, sites, [c], shapes, bands, mortises, slots, c.joint === 'stopped-dado' ? 'stopped-dado' : 'dado') === null;
 }
 
+/** The kinds a KEPT choice may be re-admitted for at its own size (fu 421): each judged per site. Rabbet and half-lap are
+ *  judged as UNITS (`featureAllowed`), so one kept member's trial is not the real apply: never re-admitted. */
+export const KEPT_SIZE_KINDS: readonly JointKind[] = ['mortise-tenon', 'dado', 'stopped-dado'];
+
+/**
+ * A KEPT joint (Refine's recorded choice) judged at its OWN size (fu 421): `featureAllowed` rules a kind, or a stopped dado's
+ * end, out at the size that reaches furthest (`tenonLength[1]`, `dadoDepth[1]`, the smallest inset), but a kept joint has one
+ * size, so a feature only the largest would meet must not re-choose it. Joined alone in a watched trial of `c.joint`, its
+ * recorded run-out included: true only when it cuts into no hole, mortise, slot, kerf, curve, profile or band AND the trial
+ * did not skip it (`trial` reads a skipped choice as clear: a left-alone part would pass and the real apply drop the joint).
+ * Only for `KEPT_SIZE_KINDS`; false for any other.
+ */
+export function keptClear(flat: FlatDocument, sites: readonly Site[], c: JointChoice): boolean {
+  if (!KEPT_SIZE_KINDS.includes(c.joint)) return false;
+  const { shapes, bands, mortises, slots } = featureCaches(flat);
+  const { watch, hit } = watchFeatures(shapes, bands, mortises, slots, c.joint as TrialKind);
+  const result = applyJoints(flat, sites as Site[], [c], watch);
+  return !result.skipped.some((x) => x.site === c.site) && hit() === null;
+}
+
 /**
  * THE one decider of which joint kinds features rule out, per site (joinery-holes spec §3.5; P1: zones by trial). Each
  * (site, kind) is joined alone in a watched trial at the size that reaches furthest, and the kind is ruled out when the
@@ -346,7 +366,8 @@ export function runOutClear(flat: FlatDocument, sites: readonly Site[], c: Joint
  *   DROPPED from the site's `stopEnds` (the user's ruling, 2026-10-22: "Offer clear ends", reversing chunk 1's "any
  *   conflicting end rules the kind out"); the kind is ruled out, naming the first end's hit, only when no end clears. With
  *   some end clear the kind is kept and nothing is written to `ruledOut` (no summary line: the coordinator's call). The
- *   site message, `parseChoices` and `validChoice` read the narrowed `stopEnds`, so a dropped end is never offered or kept.
+ *   site message, `parseChoices` and `validChoice` read the narrowed `stopEnds`, so a dropped end is never offered. A KEPT
+ *   joint (Refine) whose kind or end this narrowing dropped is judged again at its own size (`keptClear`, fu 421).
  * - rabbet once per UNIT (the panel's rabbet sites on one face, `applyJoints`' `rabbetUnits`), all members rabbeted
  *   together at their smallest depths (the panel's trims are largest) and again at their largest (the pockets are). A
  *   conflict rules rabbet out at every member, a trimmed part's included: a unit is resolved as one.

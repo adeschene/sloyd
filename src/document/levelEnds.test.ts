@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { isLevelled, levelCutOf, levelForLean, levelledOnFloor, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, levelCutsStep, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
+import { cutLean, isLevelled, levelCutOf, levelForLean, levelledOnFloor, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, levelCutsStep, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
 import { levelEndHoles, levelEndMortises, rebaseMortises, storableMortise, storableRow } from './holeRebase';
 import { mortiseFrame, stepCentre } from './mortises';
 import { holeInstances } from './holes';
@@ -815,5 +815,29 @@ describe('mortises are carried as hole rows are (apron tenons spec §6, the cont
     expect(isLevelled(lv, IN)).toBe(true);
     expect(isLevelled({ ...lv, rectTenons: [RT] }, IN)).toBe(true);
     expect(isLevelled({ ...lv, mortises: MS }, IN)).toBe(true);
+  });
+});
+
+describe('cutLean: the square-set lean a top cut was level for (fu 1003 (a))', () => {
+  // Read off the cut's plane alone; the bound is the lean the cut was planned for (inv 23), never the code's own output.
+  for (const rotation of [0, 90, 180, 270] as const) {
+    it(`turn ${rotation}: a leg levelled at 12° × 8°, then leaned to 20° × −5°, gives back 12° × 8°`, () => {
+      const first: Lean = { x: T12, z: T8, face: 'width', square: true };
+      const cut = levelled(leg({ rotation, lean: first }));
+      const now: Board = { ...cut, lean: { ...first, x: slopeOf(20), z: slopeOf(-5) } };
+      const got = cutLean(now)!;
+      expect(got).not.toBeNull();
+      expect(Math.abs(got.x - T12)).toBeLessThanOrEqual(1e-9);
+      expect(Math.abs(got.z - T8)).toBeLessThanOrEqual(1e-9);
+      expect(got.square).toBe(true);
+    });
+  }
+  it('null for a turned lean, for ends already level, and for a part with no top cut', () => {
+    const turned = levelled(leg({ lean: { x: T12, z: T8, face: 'width' } }));
+    expect(cutLean({ ...turned, lean: { ...turned.lean!, x: slopeOf(20) } })).toBeNull();
+    const square = levelled(leg({ lean: { x: T12, z: T8, face: 'width', square: true } }));
+    expect(cutLean(square)).toBeNull();
+    const bare = leg({ lean: { x: T12, z: T8, face: 'width', square: true } });
+    expect(cutLean(bare)).toBeNull();
   });
 });

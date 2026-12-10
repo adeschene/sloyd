@@ -28,7 +28,7 @@ import { mortiseDrawState, mortiseFaults, mortiseShapes } from './mortises';
 import { rungLine, stretcherPlan } from './stretchers';
 import { STRETCHER_NOT_SQUARE } from './stretcherText';
 import {
-  apronFrame, apronOf, apronPlan, apronRefitPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan,
+  apronFrame, apronOf, apronOverlapNotes, apronPlan, apronRefitPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan,
   type ApronRefitPlan, type FoundDowelApron, apronTenonOffset, defaultTenon, defaultTenonLength, mortiseFor, outsideSign, type TenonApronOptions,
   defaultTenonOffset,
 } from './aprons';
@@ -39,7 +39,7 @@ import { mortiseJoints, seatedInMortise } from './mortiseJoints';
 import { mm } from './holes';
 import {
   APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronLinkedDisagree,
-  apronBoreFaulted, apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
+  apronBoreFaulted, apronEndTooSteep, apronOverlapNote, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   apronTurnedLeg, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronHaunchUnkept, apronMortiseFaulted, apronMortiseTooSteep, apronMortiseLinkNote,
   apronTenonFaulted, apronAmbiguousMortise, apronLinkedTenons, apronReadout, apronLinkedOutsides, apronLinkedSeated, apronMortiseWords,
 } from './apronText';
@@ -569,6 +569,24 @@ describe('apronPlan between unleaned posts (Review Focus 3)', () => {
   it('legs that do not share a material: the project default', () => {
     const doc = migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -6, { material: 'walnut' }), post('b', 'Post B', 6)] });
     expect(planOf(doc, ['a', 'b'], { ...D, top: 20 }).apron.material).toBe(createBoard().material);
+  });
+
+  it('fu 704: an apron that passes into another part notes it (the design check decides); a clear one notes nothing', () => {
+    // The apron (top 20, width 3: world Y 17 to 20; X between the posts' inner faces, -5.25 to 5.25; 3/4" thick about Z 0)
+    // and a flat Stretcher 6 × 1 × 3/4 at Y 18 to 18.75, X -3 to 3, Z -1/2 to 1/2: they share 6" along X, 3/4" along Y
+    // (the stretcher's thickness) and 3/4" along Z (the apron's): an overlap by every axis.
+    const stretcher = createBoard({ id: 's', name: 'Stretcher', posture: 'flat', length: 6, width: 1, thickness: 0.75, position: [-3, 18, -0.5] });
+    const doc = migrateDocument({ ...postsDoc(), boards: [...postsDoc().boards, stretcher] });
+    const p = planOf(doc, ['a', 'b'], { ...D, top: 20 });
+    expect(apronOverlapNotes(applyPlan(doc, p), p.apron.id)).toEqual([apronOverlapNote('Apron', 'Stretcher')]);
+    expect(apronOverlapNote('Apron', 'Stretcher')).toBe('Apron overlaps Stretcher — move one of them, or add the apron at a different Top.');
+    const clear = postsDoc();
+    const q = planOf(clear, ['a', 'b'], { ...D, top: 20 });
+    expect(apronOverlapNotes(applyPlan(clear, q), q.apron.id)).toEqual([]);
+    // Moved clear of the apron (below it), the stretcher notes nothing either.
+    const below = migrateDocument({ ...postsDoc(), boards: [...postsDoc().boards, { ...stretcher, position: [-3, 10, -0.5] as V3 }] });
+    const r = planOf(below, ['a', 'b'], { ...D, top: 20 });
+    expect(apronOverlapNotes(applyPlan(below, r), r.apron.id)).toEqual([]);
   });
 
   it('the name is unique among the legs\' container\'s siblings (inv 8)', () => {
@@ -2226,5 +2244,47 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
     const g = found(dw, apronNamed(dw, 'Apron'))!;
     expect(apronReadout('Front left', 'Front right', g, IN)).toBe('Between Front left and Front right, top at 16" · 2 dowels 3/8" × 1-5/16" at each end');
     expect(apronAmbiguousMortise('Front left')).toBe('Front left has two mortises this tenon could be in — remove one.');
+  });
+});
+
+describe('a linked dowelled apron that took its mate\'s end cuts is stale (fu 705, the user\'s ruling)', () => {
+  it('the back apron, linked to the front, carries the front\'s across.from: stale, and Fit names the unlink', () => {
+    const d0 = fourAprons();
+    const d = linkedAprons(d0);
+    const [front, back] = apronsOf(d) as [Board, Board];
+    const b0 = (apronsOf(d0) as [Board, Board])[1];
+    // The premise, read off the parts: the back's own end cuts slope across from max, the Shape's (the front's) from min.
+    expect(b0.angleCuts.map((c) => c.across?.from)).toEqual(['max', 'max']);
+    expect(back.angleCuts.map((c) => c.across?.from)).toEqual(['min', 'min']);
+    expect(back.length).toBe(b0.length);
+    expect(dowelFound(d, front)!.seated).toBe(true);
+    expect(dowelFound(d, back)!.seated).toBe(false);
+    expect(apronRefitPlan(d, back.id)).toBe(apronLinkedDisagree([back.name, front.name]));
+  });
+
+  it('a dowelled apron in a definition placed twice, once turned and mirrored: both copies seated (cut as framed in the world)', () => {
+    for (const doc0 of [postsDoc(), squareStoolDocument()]) {
+      const legs = doc0.boards.some((b) => b.name === 'Post A') ? ['Post A', 'Post B'] : ['Front right', 'Front left'];
+      const d0 = add(doc0, legs[0]!, legs[1]!, legs[0] === 'Post A' ? { ...D, top: 20 } : D);
+      const doc: SloydDocument = {
+        ...d0, boards: [],
+        definitions: [{ id: 'def', boards: d0.boards, instances: d0.instances, hardware: [] }],
+        instances: [
+          { id: 'i1', name: 'One', definition: 'def', position: [0, 0, 0], rotation: 0 },
+          { id: 'i2', name: 'Two', definition: 'def', position: [40, 0, 0], rotation: 90, mirrored: true },
+        ],
+      };
+      const aprons = worldParts(doc).filter((b) => b.name === 'Apron');
+      expect(aprons).toHaveLength(2);
+      for (const a of aprons) expect(dowelFound(doc, a)?.seated, `${legs[0]} ${a.id}`).toBe(true);
+    }
+  });
+
+  it('a length off its frame is stale too; every apron as added is seated', () => {
+    const d0 = fourAprons();
+    for (const a of apronsOf(d0)) expect(dowelFound(d0, a)!.seated, a.name).toBe(true);
+    const back = (apronsOf(d0) as Board[])[1]!;
+    const d = mapWorld(d0, (w) => w.map((b) => (b.id === back.id ? { ...b, length: b.length + 1 / 64 } : b)));
+    expect(dowelFound(d, apronNamed(d, back.name))!.seated).toBe(false);
   });
 });

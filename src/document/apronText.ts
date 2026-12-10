@@ -44,6 +44,9 @@ export const apronTaken = (apron: string) => `These legs already have an apron a
 export const apronDifferentHoles = (leg: string) => `${leg} already has different holes there — remove them first.`;
 /** One line per part that received the holes through its link (a Shape's other user, a definition's other placement). */
 export const apronLinkNote = (part: string) => `${part} got these holes too, through its link.`;
+/** Add apron's overlap note (fu 704: noted, never refused): the new apron's wood runs into `other`'s, as the design check
+ *  decides it. Names only (the check's own sentence carries a model-facing length). New copy (Claude's draft). */
+export const apronOverlapNote = (apron: string, other: string) => `${apron} overlaps ${other} — move one of them, or add the apron at a different Top.`;
 /** Which way a tenoned apron's tenons are offset (its OUTSIDE face, apron tenons spec §4.2), named by the world direction:
  *  +Z front, −Z back, +X right, −X left (the stool's own names: Front right stands at +X, +Z). */
 export type ApronSide = 'front' | 'back' | 'left' | 'right';

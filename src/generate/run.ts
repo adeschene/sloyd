@@ -14,11 +14,11 @@ import { curveDesignFaults } from '../document/curveDesignFaults';
 import type { Violation } from '../document/designCheck';
 import { LlmError, ZERO_USAGE, addUsage, isSettingsError, spentAny } from '../llm/types';
 import type { LlmClient, LlmMessage, LlmResult, LlmUsage } from '../llm/types';
-import { JOINERY_PROMPT, JOINT_SCHEMA, defaultChoice, jointsRepairMessage, jointsUnusableMessage, keptStopSite, parseChoices, siteMessage, validChoice } from './joints/choose';
+import { JOINERY_PROMPT, JOINT_SCHEMA, defaultChoice, jointsRepairMessage, jointsUnusableMessage, keptFeatureSite, keptStopSite, parseChoices, siteMessage, validChoice } from './joints/choose';
 import { applyJoints, leftAloneReason } from './joints/recipes';
 import type { JoinResult, JointChoice } from './joints/recipes';
 import { findSites, jointKey } from './joints/sites';
-import { FEATURE_CHECK_FAILED, runOutClear } from './joints/featureZones';
+import { FEATURE_CHECK_FAILED, keptClear, runOutClear } from './joints/featureZones';
 import { narrowSites } from './joints/alreadyJoined';
 import { buildLoose } from './joints/looseBuild';
 import type { RuledOut } from './joints/featureZones';
@@ -509,10 +509,11 @@ export async function runJoinery(
   // mutation (inv 41). Everything below reads the narrowed list, and a site left with only butt is never sent. A site already
   // joined with a loose tenon (fu 905 D4) or with face biscuits (fu 970 D4) is fixed as butt, never sent, and noted in its own words.
   const { sites, ruledOut, loose, usesLoose, biscuited } = narrowSites(doc, flat, found);
-  const summary = ruledOutLines(flat, sites, ruledOut, loose, biscuited);
   const joinedAlready = [...loose, ...biscuited];
   const keyOf = (s: Site) => jointKey(flat.boards[s.enter]!.name, flat.boards[s.receive]!.name, s.axis, s.side);
   const fixed = new Map<number, JointChoice>();
+  const foundById = new Map(found.map((x) => [x.id, x]));
+  const readmitted = new Set<number>();
   for (const s of sites) {
     const f = opts.fixed?.get(keyOf(s));
     const c = f && { site: s.id, ...f };
@@ -520,8 +521,18 @@ export async function runJoinery(
     // one that now meets a feature is not kept, and the site is chosen again. So is a kept stopped dado whose stop end the site
     // no longer offers (fu 986, `keptStopSite`: a corner lengthened the receiver past it), judged on the site with that end.
     const kept = c ? keptStopSite(c, s, flat) : null;
-    if (c && validChoice(c, kept ?? s, flat) && (!(c.runOut || kept) || runOutClear(flat, sites, c))) fixed.set(s.id, c);
+    // A kept joint whose kind or stop end the feature narrowing took off (it judges the size that reaches furthest) is judged
+    // again at its OWN size (fu 421, `keptClear`), never at a site joined already (loose or face-biscuited, fixed butt).
+    const readmit = c && !kept && !joinedAlready.includes(s.id) ? keptFeatureSite(c, s, foundById.get(s.id)!) : null;
+    if (c && validChoice(c, kept ?? readmit ?? s, flat)
+      && (readmit ? keptClear(flat, sites, c) : (!(c.runOut || kept) || runOutClear(flat, sites, c)))) {
+      fixed.set(s.id, c);
+      if (readmit) readmitted.add(s.id);
+    }
   }
+  // The summary says what features ruled out, for the sites the model chooses at. A kept joint re-admitted at its own size
+  // (fu 421) was ruled out only at the largest: its lines would contradict the kept joint ("left as a butt"), so none.
+  const summary = ruledOutLines(flat, sites, ruledOut.filter((r) => !readmitted.has(r.site)), loose, biscuited);
   const limits = { width: null, depth: null, height: null, maxParts: flat.boards.length };
   const preexisting = checkDesign(flat, limits);
   const old = new Set(preexisting.map(problemKey));

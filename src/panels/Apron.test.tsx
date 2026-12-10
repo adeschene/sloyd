@@ -10,7 +10,7 @@ import { rectTenonsOf } from '../document/rectTenons';
 import { mortiseJoints } from '../document/mortiseJoints';
 import { flatDocument } from '../document/document';
 import { apronOf, defaultLegDepth, defaultTenonLength, defaultTop } from '../document/aprons';
-import { apronLinkedOutsides, apronLinkNote, apronStale, APRON_TENON_OFFSET_RANGE, APRON_TOO_FEW } from '../document/apronText';
+import { apronLinkedOutsides, apronLinkNote, apronOverlapNote, apronStale, APRON_TENON_OFFSET_RANGE, APRON_TOO_FEW } from '../document/apronText';
 import type { Units } from '../units/length';
 import { Properties } from './Properties';
 
@@ -99,6 +99,18 @@ describe('the Apron section (aprons spec §4)', () => {
     expect(screen.getByText(/^Between .* and .*, top at 16" · 2 dowels 3\/8" × 1-5\/16" at each end$/)).toBeInTheDocument();
     expect(screen.getByText(apronLinkNote('Back left'))).toBeInTheDocument();
     expect(screen.getByText(apronLinkNote('Back right'))).toBeInTheDocument();
+    expect(screen.queryByText(/ overlaps /)).toBeNull();   // fu 704: the leaning legs' apron is clear of every part
+  });
+
+  it('fu 704: an apron added through another part is added, and the overlap shows as a note', async () => {
+    // A flat Shelf 20 × 20 × 3/4 at world Y 14 (under the apron's 13-to-16 band, Top 16, Width 3), across the whole stool.
+    const doc = squareStoolDocument();
+    const shelf = createBoard({ name: 'Shelf', posture: 'flat', length: 20, width: 20, thickness: 0.75, position: [-10, 14, -10] });
+    const user = userEvent.setup();
+    open({ ...doc, boards: [...doc.boards, shelf] }, 'Front right', 'Front left');
+    await user.click(addButton());
+    expect(aprons()).toHaveLength(1);
+    expect(screen.getByText(apronOverlapNote('Apron', 'Shelf'))).toBeInTheDocument();
   });
 
   it('a refusal shows verbatim, changes nothing, and clears on a field change', async () => {
