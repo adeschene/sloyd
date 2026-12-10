@@ -12,8 +12,9 @@ import { flatDocument } from './tree';
 import type { Dimension, HoleRow, ProfileCut, ProfileEnd, ProfileKind } from './types';
 import { canonicalRun, geometryBoard, profileCurve, PROFILE_KINDS } from './profiles';
 import { curveLineEntries } from './curveText';
-import { holeInstances, holeRing, mm } from './holes';
-import { camPart } from './camBoltFixtures';
+import { camGroove, holeInstances, holeRing, mm } from './holes';
+import { camPart, hafele } from './camBoltFixtures';
+import { partGeometry } from './bodies';
 
 /** The canonical cut from the joinery work: 3/4" wide, 3/8" deep, 6" along. */
 const dado = (over: Partial<Cut> = {}): Cut => ({
@@ -954,6 +955,65 @@ describe('a cam pair in the part diagrams (cam-and-bolt spec §6.2)', () => {
     expect(c.gap!.from).toBeCloseTo(bz - r, 9);
     expect(c.gap!.to).toBeCloseTo(bz + r, 9);
     expect(c.bottomAt).toBe('vmin');
+  });
+
+  describe('a dipping pair (fu 599, spec §5.4)', () => {
+    const cut: AngleCut[] = [{ id: 'm', kind: 'taper', face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', points: [[29, 0], [30, 0.1]] }];
+    const open = (b: Board): Board => ({ ...b, angleCuts: cut });
+    const boltSides = (b: Board, key: string) => buildDiagrams(open(b), IMPERIAL).find((x) => x.key === key)!.holeSides.filter((x) => x.row === 'bolt' && x.index === 0);
+    const grooveOf = (b: Board) => camGroove(partGeometry(b).holes.find((g) => g.row === 'bolt' && g.index === 0)!)!;
+    const bottom = mm(24);   // the bolt's mouth is at length 0, running +
+
+    for (const [name, make] of [['Häfele', () => hafele(0.75)], ['deep', () => hafele(0.75, mm(10.5))]] as const) {
+      it(`${name}: the cam entry view has a groove band c1..c2 to the bolt's bottom`, () => {
+        const b = make();
+        const g = grooveOf(b);
+        expect(g.case).toBe('dipping');
+        const [main, groove, ...rest] = boltSides(b, 'thickness|max');
+        expect(rest).toEqual([]);
+        // the first band is as before: it ends on the cam circle, no bottom
+        expect(main!.bottomAt).toBeNull();
+        expect(main!.h[1]).toBeCloseTo(cx - Math.sqrt(R * R - r * r), 9);
+        // the groove: c1..c2 wide (the view's v), from the circle to the bottom, with its end line
+        expect(groove!.axis).toBe('h');
+        expect(groove!.bottomAt).toBe('hmax');
+        const [c1, c2] = [g.P[0][1], g.P[1][1]].sort((p, q) => p - q);
+        expect(groove!.v[0]).toBeCloseTo(c1!, 12);
+        expect(groove!.v[1]).toBeCloseTo(c2!, 12);
+        expect(groove!.v[1] - groove!.v[0]).toBeLessThan(2 * r);
+        expect(groove!.h[1]).toBeCloseTo(bottom, 12);
+        // it starts on the cam's circle, at the crossing point further along the bolt (the bolt runs +, so the larger)
+        expect(groove!.h[0]).toBeCloseTo(Math.max(g.P[0][0], g.P[1][0]), 12);
+        expect(groove!.h[0]).toBeLessThan(groove!.h[1]);
+      });
+
+      it(`${name}: the width view's bolt runs on below the floor line to its bottom`, () => {
+        const b = make();
+        const [main, below, ...rest] = boltSides(b, 'width|min');
+        expect(rest).toEqual([]);
+        expect(main!.bottomAt).toBeNull();
+        expect(main!.h[1]).toBeCloseTo(cx - R, 9);
+        // below the cam's floor (the cam opens on the thickness max face, so the floor is its depth in from there)
+        const floor = 0.75 - (b.holes[0]!.depth as number);
+        expect(below!.bottomAt).toBe('hmax');
+        expect(below!.h[0]).toBeCloseTo(cx - R, 9);
+        expect(below!.h[1]).toBeCloseTo(bottom, 12);
+        expect(below!.v[0]).toBeCloseTo(0.375 - r, 12);
+        expect(below!.v[1]).toBeCloseTo(floor, 12);
+      });
+    }
+
+    it('touching and clear: byte for byte as before (one band per view, no bottom)', () => {
+      for (const b of [hafele(mm(19)), camPart(), hafele(0.75, mm(14.5))]) {
+        for (const key of ['thickness|max', 'width|min']) {
+          const sides = boltSides(b, key);
+          expect(sides).toHaveLength(1);
+          expect(sides[0]!.bottomAt).toBeNull();
+        }
+      }
+      // the touching bolt's band still ends on the cam circle
+      expect(boltSides(hafele(mm(19)), 'thickness|max')[0]!.h[1]).toBeCloseTo(cx - Math.sqrt(R * R - r * r), 9);
+    });
   });
 
   it('leaves a pair-free part unchanged (no gap key, bolt-only band keeps its bottom)', () => {

@@ -1,5 +1,5 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
-import { holeInstances, holeRing, tiltedHole, type Hole } from './holes';
+import { camGroove, holeInstances, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
 import { cutEntry, slideToCut, type CutEntry } from './holeFaults';
@@ -571,7 +571,14 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   // A recognised cam pair (cam-and-bolt spec §6.2): the mates come from the cached part geometry, matched by row and index.
   // Only a part with two rows can hold a pair; every other part never touches partGeometry (diagramIdentity).
   const mates = new Map<string, NonNullable<Hole['mate']>>();
-  if (board.holes.length > 1) for (const g of partGeometry(board).holes) if (g.mate) mates.set(`${g.row}:${g.index}`, g.mate);
+  const grooves = new Map<string, CamGroove>();   // a DIPPING pair's, by its bolt (fu 599, spec §5.4)
+  if (board.holes.length > 1) {
+    for (const g of partGeometry(board).holes) {
+      if (!g.mate) continue;
+      mates.set(`${g.row}:${g.index}`, g.mate);
+      if (g.mate.role === 'cam') { const gr = camGroove(g); if (gr?.case === 'dipping') grooves.set(`${g.row}:${g.index}`, gr); }
+    }
+  }
   for (const r of board.holes) for (const h of holeInstances(board, r)) {
     const mate = mates.get(`${r.id}:${h.index}`);
     for (const view of views.values()) {
@@ -588,6 +595,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       const axisIsH = view.horizontal === r.face;
       let gap: DiagramHoleSide['gap'];
       let paired = false;
+      let groove: DiagramHoleSide | undefined;   // a dipping bolt's second band: the part that runs past the cam's floor
       if (mate && !h.head && !tiltedHole(h)) {
         const lateral = axisIsH ? view.vertical : view.horizontal;
         const ai = DIMENSION_ORDER.indexOf(mate.axis);
@@ -601,6 +609,28 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
             const e = mate.centre[DIMENSION_ORDER.indexOf(r.face)]! - h.dir * w;
             axial = [Math.min(s0, e), Math.max(s0, e)];
             paired = true;
+            const gr = grooves.get(`${r.id}:${h.index}`);
+            if (gr) {
+              // Dipping (fu 599, spec §5.4): past the circle the bolt runs on to its bottom where it dips below the floor, drawn
+              // as a second band with its bottom line; the first band is as before. Every number is `camGroove`'s.
+              const far = s0 + h.dir * h.depth;
+              const bottom: NonNullable<DiagramHoleSide['bottomAt']> = axisIsH ? (h.dir > 0 ? 'hmax' : 'hmin') : (h.dir > 0 ? 'vmax' : 'vmin');
+              let lat: Span | undefined;
+              let from = e;
+              if (lateral === mate.axis) {
+                // Across the cam's axis: the bolt's lateral part beyond the floor, from where the first band ends.
+                const floor = mate.centre[ai]! + mate.dir * mate.depth;
+                const lo = h.centre[ai]! - h.radius; const hi = h.centre[ai]! + h.radius;
+                lat = mate.dir > 0 ? [floor, hi] : [lo, floor];
+              } else {
+                // Down the cam's axis: the slot c₁..c₂ in the floor, from the circle at the crossing further along the bolt.
+                const [p1, p2] = gr.P;
+                lat = [Math.min(p1[ci]!, p2[ci]!), Math.max(p1[ci]!, p2[ci]!)];
+                from = h.dir > 0 ? Math.max(p1[a]!, p2[a]!) : Math.min(p1[a]!, p2[a]!);
+              }
+              const run: Span = [Math.min(from, far), Math.max(from, far)];
+              groove = { row: r.id, index: h.index, h: axisIsH ? run : lat, v: axisIsH ? lat : run, axis: axisIsH ? 'h' : 'v', bottomAt: bottom };
+            }
           }
         } else if (lateral === mate.axis) {
           // The cam's wall on the bolt's side is open across the bolt's window along the cam's axis.
@@ -652,6 +682,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         head = { h: headSpan(view.horizontal), v: headSpan(view.vertical), cone: h.head.kind === 'countersink', mouth };
       }
       view.holeSides.push({ row: r.id, index: h.index, h: spanOf(view.horizontal), v: spanOf(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(head ? { head } : {}), ...(gap ? { gap } : {}) });
+      if (groove) view.holeSides.push(groove);
       mark(view, r);
     }
   }
