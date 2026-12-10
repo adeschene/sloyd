@@ -4,7 +4,7 @@ import { clippedRegion } from './cuts';
 import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
-import { camFloorReach, camPartners } from './camBolt';
+import { camFloorPast, camPartners } from './camBolt';
 import { HOLE_EPS, camLoop, holeBottom, holeEnvelope, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
@@ -22,9 +22,9 @@ export interface HoleFault {
   curve?: FaultCurve;
   /** meets-hole: the hole it meets. */
   other?: { row: string; index: number };
-  /** meets-hole, a cam-and-bolt NEAR MISS (fu 599, `camFloorReach`): the bolt reaches the cam's floor. `reach` the depth the cam
-   *  must exceed (inches), `max` the deepest it can be and stay blind (too-deep's bound). Only for the refusal's words. */
-  camFloor?: { reach: number; max: number };
+  /** meets-hole, a cam-and-bolt NEAR MISS (fu 599, `camFloorPast`): the bolt's centre line is at or past the cam's floor. `past` the depth the cam
+   *  must strictly exceed (inches; every depth in `(past, max]` pairs), `max` the deepest it can be and stay blind (too-deep's bound). Only for the refusal's words. */
+  camFloor?: { past: number; max: number };
 }
 
 const idx = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
@@ -661,9 +661,9 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     if (offFlat(checks, h, e?.cut, e)) out.push({ index: h.index, kind: 'off-flat' });
     const hit = [...mine.filter((o) => o.index !== h.index), ...others].find((o) => partners?.get(h) !== o && meets(h, o, e, entries.get(o)));
     if (hit) {
-      const near = camFloorReach(h, hit);
+      const near = camFloorPast(h, hit);
       out.push({ index: h.index, kind: 'meets-hole', other: { row: hit.row, index: hit.index },
-        ...(near ? { camFloor: { reach: near.reach, max: board[near.cam.axis] - HOLE_EPS } } : {}) });
+        ...(near ? { camFloor: { past: near.past, max: board[near.cam.axis] - HOLE_EPS } } : {}) });
     }
     // Apron tenons spec §6: a bore meeting one of the part's mortises (`boreMeetsMortise`, `mortiseFaults`' own `meets` test).
     if (boreMeetsMortise(board, h)) out.push({ index: h.index, kind: 'meets-mortise' });

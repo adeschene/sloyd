@@ -183,7 +183,6 @@
  "document/holeFaults.ts:tooShallow",
  "document/holeText.ts:holeHeadText",
  "document/holeText.ts:miterFaceWhere",
- "document/holes.ts:DIP_MIN",
  "document/holes.ts:HEAD_ANGLES",
  "document/holes.ts:HOLE_FIELDS",
  "document/jointClear.ts:NotClear",

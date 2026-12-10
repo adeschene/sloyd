@@ -2,7 +2,7 @@ import type { Board, CutFrom, Dimension, HoleRow } from './types';
 import { MM_PER_INCH, formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
 import { endWord } from './checkedText';
 import { faceName } from './angleText';
-import { HOLE_EPS, acrossOf } from './holes';
+import { acrossOf } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
 import { entryWoodDepth, holeFaults, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
@@ -40,12 +40,12 @@ export function holeFaultText(f: HoleFault, r: HoleRow): string {
 
 /**
  * fu 599: the refusal for a cam-and-bolt near miss (`HoleFault.camFloor`): the shallowest cam depth on the hole display grid
- * (0.1 mm, or the document's fraction) strictly past the bolt's reach, or null when that depth would not stay blind.
+ * (0.1 mm, or the document's fraction) strictly past `camFloor.past`, or null when that depth would not stay blind.
  */
 export function camFloorRefusal(f: HoleFault, units: Units): string | null {
   if (!f.camFloor) return null;
   const k = isMetric(units) ? MM_PER_INCH * 10 : units.precision;
-  const depth = (Math.floor((f.camFloor.reach + HOLE_EPS) * k + 1e-9) + 1) / k;
+  const depth = (Math.floor(f.camFloor.past * k + 1e-9) + 1) / k;
   if (depth > f.camFloor.max) return null;
   return `The bolt bore reaches the cam's floor — make the cam at least ${holeLengthText(depth, units, 'diameter')} deep.`;
 }
