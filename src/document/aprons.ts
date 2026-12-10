@@ -982,6 +982,17 @@ export function mortiseFor(leg: Board, entry: { face: Dimension; from: CutFrom }
   };
 }
 
+/**
+ * Why `mortiseFor(leg, entry, w)` returned null — the ONE reading, for Add apron / Fit and Mortise to fit (fu 763): `'haunch'`
+ * when `w` carries a haunch and the same tenon without it plans (the haunch's width edge across the face's `long` axis, an
+ * infinite twist; the tilt bound does not read the haunch), else `'tilt'` (the tilt bound). Read only after a null.
+ */
+export function mortiseNullCause(leg: Board, entry: { face: Dimension; from: CutFrom }, w: WorldTenon): 'haunch' | 'tilt' {
+  if (!w.haunch) return 'tilt';
+  const { haunch: _h, ...plain } = w;
+  return mortiseFor(leg, entry, plain) !== null ? 'haunch' : 'tilt';
+}
+
 /** The tenon's section in the world at one apron (spec §4.1): its centre's world Y (the bottom shoulder up from the apron's
  *  bottom, then half the tenon's width) and its cross coordinate (the centre plane moved `offset` toward the outside). */
 function tenonCentre(o: Omit<TenonApronOptions, 'tenonLength'>, units: Units, cc: number, out: 1 | -1): { y: number; cross: number; width: number } {
@@ -1265,13 +1276,13 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const depth = typeof kept_ === 'number' ? kept_ : L + mortiseClearance(units);
     const at = kept ? keptCentre(apron, tenon, c) : sec;
     const strip = haunchStrip(apron, tenon, depth);
-    const m = mortiseFor(leg, f.entries[i], { ...worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth),
-      ...(through ? { through: true } : {}), ...(strip ? { haunch: strip } : {}) });
+    const wt: WorldTenon = { ...worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth),
+      ...(through ? { through: true } : {}), ...(strip ? { haunch: strip } : {}) };
+    const m = mortiseFor(leg, f.entries[i], wt);
     if (m === null) {
-      // Null for two reasons: the tilt bound (today's sentence), or only the step (the same mortise without it plans): an
-      // infinite twist, the haunch's width edge across the face's `long` axis.
-      const plainTry = strip ? mortiseFor(leg, f.entries[i], worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth)) : null;
-      return plainTry !== null ? apronHaunchAngle(nameOf(leg)) : apronMortiseTooSteep(nameOf(leg));
+      // Null for two reasons (`mortiseNullCause`): the tilt bound (today's sentence), or only the step (fu 763: no accepted leg
+      // posture is known to reach it; the shared reading is pinned with a forged tenon).
+      return mortiseNullCause(leg, f.entries[i], wt) === 'haunch' ? apronHaunchAngle(nameOf(leg)) : apronMortiseTooSteep(nameOf(leg));
     }
     // Round ends (fu 926, spec §6): the leg mortise takes its tenon's; a round mortise never tilts (a raked leg refuses).
     if (tenon.ends === 'round' && ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0)) return MORTISE_FIT_ROUND_TILTED;

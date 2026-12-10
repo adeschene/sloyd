@@ -13,6 +13,7 @@ import { holeLengthText } from '../document/holeText';
 import { slopeOf } from '../document/lean';
 import { CAM, BOLT, camPart } from '../document/camBoltFixtures';
 import { mm } from '../document/holes';
+import { formatLength, IMPERIAL } from '../units/length';
 import { camPairRows } from '../document/camBolt';
 import { holeFaults } from '../document/holeFaults';
 import { CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED } from '../document/holeText';
@@ -346,6 +347,17 @@ describe('the Holes section', () => {
     await add(user, 'Shelf-pin row');
     expect(screen.getByLabelText('Every')).toHaveValue('32 mm');
     expect(screen.getByLabelText('Diameter')).toHaveValue('6.4 mm');
+  });
+  // fu 1019: Depth and Head depth read to 0.1 mm in metric, as Diameter does (they read whole mm: 14.5 showed `15 mm`).
+  it('a metric project shows Depth and Head depth to 0.1 mm; imperial reads as before (fu 1019)', () => {
+    const row = { id: 'h', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 2, count: 1, pitch: 0,
+      acrossFrom: 'min' as const, inset: 1, diameter: mm(8), depth: mm(14.5), head: 'counterbore' as const, headDiameter: mm(15), headDepth: mm(6.5) };
+    open(side({ holes: [row] }));
+    const imperial = [screen.getByLabelText('Depth'), screen.getByLabelText('Head depth')].map((i) => (i as HTMLInputElement).value);
+    expect(imperial).toEqual([formatLength(mm(14.5), IMPERIAL), formatLength(mm(6.5), IMPERIAL)]);
+    act(() => useStore.getState().setUnitsDisplay('metric-mm'));
+    expect(screen.getByLabelText('Depth')).toHaveValue('14.5 mm');
+    expect(screen.getByLabelText('Head depth')).toHaveValue('6.5 mm');
   });
   it('Every and Diameter are the bench line\'s own strings, in either units (one formatter, inv 19)', async () => {
     const user = userEvent.setup();
@@ -1025,6 +1037,13 @@ describe('counterbores and countersinks in the Holes section (counterbores §4, 
       await field(user, 'Count', 0, '1');
       expect(rows().map((r) => r.count)).toEqual([1, 1]);
       expect(faultsOf()).toEqual([]);
+    });
+    it('the catalogue cam depth (13.5 mm) is refused with the depth that pairs (fu 599)', async () => {
+      const user = userEvent.setup();
+      open(pair());
+      await field(user, 'Depth', 0, '13.5mm');
+      expect(screen.getAllByRole('alert').map((a) => a.textContent).join()).toContain("The bolt bore reaches the cam's floor — make the cam at least 9/16\" deep.");
+      expect(rows()[0]).toEqual(CAM);
     });
     it('a depth that unpairs the rows is refused as meets-hole', async () => {
       const user = userEvent.setup();

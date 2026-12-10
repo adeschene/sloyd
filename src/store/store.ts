@@ -16,7 +16,7 @@ import type { LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
 import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, withinBound, worldSlopes } from '../document/lean';
-import { cutLean, isLevelled, levelledOnFloor, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
+import { cutLean, isLevelled, levelledOnFloor, levelManyRefusal, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
 import { fittedTop, isSocketOf, socketPlan } from '../document/legSockets';
 import { levelFaces } from '../document/leanContacts';
 import { lineFaceHits } from '../document/lineFaces';
@@ -775,8 +775,13 @@ interface StoreState {
    * Returns a refusal sentence — an end already cut, the top at or below the floor, users' tops at different heights —
    * decided before `edit()`, or null. Null and nothing done for a part that does not lean, while gesturing or exploded,
    * and when every user is already levelled (inv 4: a second press pushes no entry).
+   *
+   * Given several ids (fu 445 (1), the multi-selection button), each leaning part is levelled in turn on the document the
+   * previous one left (a part sharing storage with an earlier one is already levelled with it and skipped; a part that
+   * does not lean is skipped), ALL OR NOTHING: the first refusal refuses the whole action before `edit()`, prefixed with
+   * that part's display name when more than one part leans (`levelManyRefusal`), and the rest is ONE undo entry.
    */
-  levelEnds: (id: string) => string | null;
+  levelEnds: (id: string | readonly string[]) => string | null;
   /**
    * Bore leg sockets (angled holes spec §5) on the world part `seatId`: `socketPlan` decides every refusal for every copy
    * of the seat before `edit()`, then ONE write of the seat's rows through `mapWorld` (lowered through its turn, posture
@@ -1233,6 +1238,30 @@ function levelDoc(doc0: SloydDocument, id: string, topAt?: ReadonlyMap<string, n
       ? { ...x, length: p.length, position: p.position, angleCuts: p.angleCuts, holes: p.holes, ...(p.mortises ? { mortises: p.mortises } : {}) }
       : { ...x, position: p.position };
   }));
+}
+
+/**
+ * Level the ends on every part of `ids` (fu 445 (1)): `levelDoc` for each in turn, on the document the previous one left.
+ * A part sharing storage with an earlier one (`storageMates`) was levelled with it and is skipped; so is a stale id. The
+ * first refusal refuses the whole action (nothing written), named by its part when more than one part leans. Null when
+ * nothing would change (inv 4).
+ */
+function levelMany(doc0: SloydDocument, ids: readonly string[]): SloydDocument | string | null {
+  const world0 = worldParts(doc0);
+  const leaning = ids.flatMap((id) => world0.filter((w) => w.id === id && leans(w)));
+  let doc = doc0;
+  let changed = false;
+  const done = new Set<string>();
+  for (const b of leaning) {
+    if (done.has(b.id)) continue;
+    for (const m of storageMates(doc0, world0, b)) done.add(m.id);
+    const next = levelDoc(doc, b.id);
+    if (typeof next === 'string') return leaning.length > 1 ? levelManyRefusal(nameOf(doc0, b), next) : next;
+    if (next === null) continue;
+    doc = next;
+    changed = true;
+  }
+  return changed ? doc : null;
 }
 
 /** Where a leaning part's axis (`leanMap`'s length direction through its pivot) crosses world height `y`: (x, z). */
@@ -3597,7 +3626,7 @@ export const useStore = create<StoreState>((set, get) => {
 
     levelEnds: (id) => {
       if (readOnly() || get().gesturing) return null;
-      const next = levelDoc(get().doc, id);
+      const next = levelMany(get().doc, typeof id === 'string' ? [id] : id);
       if (typeof next === 'string' || next === null) return next;
       edit(() => next);
       // Inv 24: the ends and length moved every user's snap points.

@@ -33,7 +33,7 @@ import { rungLine, stretcherPlan } from './stretchers';
 import { STRETCHER_NOT_SQUARE } from './stretcherText';
 import {
   apronFrame, apronOf, apronOverlapNotes, apronPlan, apronRefitPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan,
-  type ApronRefitPlan, type FoundDowelApron, apronTenonOffset, defaultTenon, defaultTenonLength, mortiseFor, outsideSign, type TenonApronOptions,
+  type ApronRefitPlan, type FoundDowelApron, apronTenonOffset, defaultTenon, defaultTenonLength, mortiseFor, mortiseNullCause, outsideSign, type TenonApronOptions,
   defaultTenonOffset,
 } from './aprons';
 import { applyApronPlan, linkedTableDocument, pairNamed, STOOL_TENONS, tenonStoolDocument } from './apronTenonsFixture';
@@ -1276,6 +1276,25 @@ describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
     // The width edge across the face (world Z, the post's thickness): no finite twist, so no `width ↔ long` mortise.
     expect(mortiseFor(a, entry, { ...base, up: [0, 0, 1], haunch: { dir: [0, 0, 1], width: 0.5, depth: 5 / 16 } })).toBeNull();
     expect(mortiseFor(a, entry, { ...base, up: [0, 0, 1] })).not.toBeNull();
+  });
+
+  // fu 763: the sentence Add apron / Fit picks on a null (`apronHaunchAngle` vs the tilt bound's), which no accepted leg posture
+  // is known to reach, read through the ONE `mortiseNullCause` that Mortise to fit shares, on forged world tenons.
+  it('mortiseNullCause: a haunch across the face is the haunch; a tilt past the bound is the tilt, haunch or not', () => {
+    const a = worldParts(postsDoc()).find((b) => b.id === 'a')!;
+    const entry = { face: rungEntryOf(a, [1, 0, 0]).face, from: rungEntryOf(a, [1, 0, 0]).from };
+    const base = { centre: [0, 18, 0.125] as [number, number, number], into: [-1, 0, 0] as [number, number, number], up: [0, 0, 1] as [number, number, number], long: 2.25, short: 0.25, depth: 9 / 16 };
+    const across = { ...base, haunch: { dir: [0, 0, 1] as [number, number, number], width: 0.5, depth: 5 / 16 } };
+    expect(mortiseFor(a, entry, across)).toBeNull();
+    expect(mortiseNullCause(a, entry, across)).toBe('haunch');
+    expect(mortiseNullCause(a, entry, { ...across, through: true })).toBe('haunch');
+    // Past the tilt bound (into the post at 60° off its face normal): null with or without the haunch, so the tilt.
+    const steep: [number, number, number] = [-Math.cos(Math.PI / 3), -Math.sin(Math.PI / 3), 0];
+    const tilted = { ...base, into: steep, up: [0, 0, 1] as [number, number, number] };
+    expect(mortiseFor(a, entry, tilted)).toBeNull();
+    expect(mortiseNullCause(a, entry, tilted)).toBe('tilt');
+    expect(mortiseFor(a, entry, { ...tilted, haunch: across.haunch })).toBeNull();
+    expect(mortiseNullCause(a, entry, { ...tilted, haunch: across.haunch })).toBe('tilt');
   });
 
   it('each mortise is deeper than its tenon by the clearance: depth === tenonLength + 1/16, exactly', () => {

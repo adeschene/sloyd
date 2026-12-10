@@ -27,7 +27,7 @@ function sharedSign(values: number[]): 1 | -1 | null {
 
 /**
  * The Lean section (splayed legs spec §4): Rake and Splay in WORLD degrees for the selected placement, each a magnitude
- * field plus a direction select, the bench readout, Level the ends and Clear lean. Shown only when every selected part
+ * field plus a direction select, the bench readout, Level the ends (every selected leaning part, fu 445 (1)) and Clear lean. Shown only when every selected part
  * is upright (a lean needs one; spec §3.5), inside the caller's `EditLock` (inv 47). All the maths and every refusal
  * are the store's (`setLean`, `levelEnds`); this component only shows them. A typed field owns its refusal
  * (DimensionField, R7); a select and the buttons show theirs in the section, as the other feature sections do.
@@ -52,9 +52,9 @@ export function Lean({ boards }: { boards: Board[] }) {
   // Set (square-set legs §3.2): the shared setting of the leaning parts, '' when they differ.
   const sets = boards.filter(leans).map((b) => (b.lean?.square === true ? 'square' : 'turned'));
   const setValue = sets.every((x) => x === sets[0]) ? (sets[0] ?? 'turned') : '';
-  const single = boards.length === 1 ? boards[0]! : null;
-  // Spec §5 staleness: the part leans, carries a recognised level cut, and is not level for the lean it has, or its foot is off the floor (units-free, fu 463).
-  const stale = single !== null && leans(single) && single.angleCuts.some((c) => levelCutOf(c) !== null) && !levelledOnFloor(single);
+  // Spec §5 staleness: a part leans, carries a recognised level cut, and is not level for the lean it has, or its foot is off the floor (units-free, fu 463).
+  // Any selected part (fu 445 (1): Level the ends takes them all).
+  const stale = boards.some((b) => leans(b) && b.angleCuts.some((c) => levelCutOf(c) !== null) && !levelledOnFloor(b));
   const [wx, wz] = worldSlopes(boards[0]!);
   // The readout is the bench pair for ONE lean: shown when the selected parts share both numbers. Both are sign-free (`hypot`,
   // `atan2` of magnitudes), so they are shared when the world slopes' MAGNITUDES agree: a symmetric pair (±12°) reads one pair
@@ -115,7 +115,7 @@ export function Lean({ boards }: { boards: Board[] }) {
       {stale && <p className="field-note" role="status">Ends were levelled for a different lean — Level the ends again</p>}
       {leaning && (
         <div className="row">
-          {single && <button onClick={() => setError(levelEnds(single.id))}>Level the ends</button>}
+          <button onClick={() => setError(levelEnds(ids))}>Level the ends</button>
           <button onClick={() => run(null)}>Clear lean</button>
         </div>
       )}

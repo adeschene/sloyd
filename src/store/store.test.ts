@@ -4342,6 +4342,68 @@ describe('levelEnds (splayed legs spec §5): every user and placement in one edi
     s().updateBoard('L', { length: occ('L').length + 1 });
     expect(isLevelled(occ('L'), s().doc.units)).toBe(false);
   });
+
+  // fu 445 (1): Level the ends on a multi-selection — every leaning part, in turn, ALL OR NOTHING, ONE undo entry.
+  describe('several ids (fu 445 (1))', () => {
+    const four = (over: (id: string) => Partial<Board> = () => ({})): SloydDocument => ({
+      ...createDocument('Level'),
+      boards: [['a', 'Front left', 0, 0], ['b', 'Front right', 12, 0], ['c', 'Back right', 12, 12], ['d', 'Back left', 0, 12]]
+        .map(([id, name, x, z]) => leg({ id: id as string, name: name as string, position: [x as number, 0, z as number], ...over(id as string) })),
+    });
+
+    it('four unlinked legs level in ONE undo entry, each as it levels alone', () => {
+      s().replaceDocument(four());
+      const alone = new Map(['a', 'b', 'c', 'd'].map((id) => [id, levelPlan(occ(id), s().doc.units) as LevelPlan]));
+      const before = s().past.length;
+      expect(s().levelEnds(['a', 'b', 'c', 'd'])).toBeNull();
+      expect(s().past.length).toBe(before + 1);
+      expectLevelled(['a', 'b', 'c', 'd']);
+      for (const [id, p] of alone) {
+        expect(occ(id).length, id).toBe(p.length);
+        expect(occ(id).position, id).toEqual(p.position);
+      }
+      s().undo();
+      for (const id of ['a', 'b', 'c', 'd']) expect(occ(id).angleCuts, id).toHaveLength(0);
+    });
+
+    it('a part that does not lean is skipped; linked users and placements are levelled once, with their first', () => {
+      const { lean: _l, ...plain } = leg({ id: 'p', name: 'Seat', posture: 'flat' });
+      s().replaceDocument({ ...idiom(), boards: [...idiom().boards, plain as Board] });
+      const before = s().past.length;
+      expect(s().levelEnds(['p', 'a', 'c', 'b'])).toBeNull();
+      expect(s().past.length).toBe(before + 1);
+      expectLevelled(['a', 'b', 'c', 'd']);
+      expect(occ('p').angleCuts).toHaveLength(0);
+    });
+
+    it('one refusal refuses the whole action before any mutation, named by its part', () => {
+      const across: AngleCut = { id: 'x', kind: 'chamfer', face: 'length', from: 'min', along: 'thickness', alongFrom: 'min', points: [[0, 0.25], [0.25, 0]] };
+      s().replaceDocument(four((id) => (id === 'c' ? { angleCuts: [across] } : {})));
+      const doc = s().doc;
+      const before = s().past.length;
+      expect(s().levelEnds(['a', 'b', 'c', 'd'])).toBe('Back right: Remove the angle cut on the foot first.');
+      expect(s().doc).toBe(doc);
+      expect(s().past.length).toBe(before);
+      // One part alone keeps the bare sentence (byte for byte as before).
+      expect(s().levelEnds(['c'])).toBe('Remove the angle cut on the foot first.');
+    });
+
+    it('a refusal that already names its parts is not prefixed again', () => {
+      s().replaceDocument({ ...idiom((id) => (id === 'c' ? 17 : 16)), boards: [...idiom((id) => (id === 'c' ? 17 : 16)).boards, leg({ id: 'e', name: 'Stool leg', position: [30, 0, 0] })] });
+      expect(s().levelEnds(['e', 'a'])).toBe("These linked parts' tops are at different heights, so one length can't level them all: Front left, Front right, Back right, Back left.");
+      expect(occ('e').angleCuts).toHaveLength(0);
+    });
+
+    it('every part already levelled: null and no undo entry (inv 4)', () => {
+      s().replaceDocument(four());
+      s().levelEnds(['a', 'b', 'c', 'd']);
+      const doc = s().doc;
+      const before = s().past.length;
+      expect(s().levelEnds(['a', 'b', 'c', 'd'])).toBeNull();
+      expect(s().doc).toBe(doc);
+      expect(s().past.length).toBe(before);
+    });
+  });
 });
 
 describe('tilted rows and holes on leaning parts (angled holes §4, §7)', () => {

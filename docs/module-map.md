@@ -189,7 +189,8 @@ src/
 │   │                     the tip moves out with the stock and the shoulder lands on the leg face); a RectTenon per end (width less both shoulders
 │   │                     from the world-low side, thickness from the OUTSIDE face, outsideSign: away from the middle of the container's
 │   │                     uprights, tie −Z along X / +X along Z); mortiseFor (the world prism into the leg's frame through boreRow, the ONE bore
-│   │                     core, its twist solved through mortiseFrame's own e0/e1/σ; null past the tilt bound); reuse of a leg mortise the planned
+│   │                     core, its twist solved through mortiseFrame's own e0/e1/σ; null past the tilt bound); mortiseNullCause (fu 763: why mortiseFor
+│   │                     was null, `'haunch'` or `'tilt'`, the ONE reading for Add apron / Fit's `apronHaunchAngle` and Mortise to fit's `mortiseFitHaunchAcross`); reuse of a leg mortise the planned
 │   │                     tenon would be SEATED in (seatedInMortise, inv 67 — never exact equality, Amended (build) AT-SD3) unless another part's tenon
 │   │                     is seated in it — apronTaken —, one meeting a same-face mortise refused as a different mortise (metMortise: taken,
 │   │                     or apronLinkedOutsides, when a tenon is seated in it through any user of its Shape; AT-SD10), mortiseFaults on a
@@ -439,7 +440,7 @@ src/
 │   │                     biscuitSlots.ts' `rebaseBiscuitSlots`, written through `withBiscuitSlots`, the stored array kept when nothing moves) and refuses with a
 │   │                     typed `EndCutIntoError` (growForTenon catches it by type, never by sentence); stretchPart calls the last three ONE FEATURE AT A TIME on a one-feature
 │   │                     copy (near → the far end, far → the fixed end, inv 64) — never `resizeEnd` itself (inv 64's prohibition)
-│   ├── levelEnds.ts      Level the ends (splayed legs §5, inv 57; haunched tenons chunk 2: a stepped mortise whose step reaches an end or lies within the deepest level cut of an end, measured from the NEW end face, refuses with `levelCutsStep` (the end, `the top` / `the bottom`; fu 756 D), via `stepInStock` / `stepLengthRange`; fu 764): levelPlan (two end miters along seamFree's face — on a SQUARE-SET
+│   ├── levelEnds.ts      Level the ends (splayed legs §5, inv 57; haunched tenons chunk 2: a stepped mortise whose step reaches an end or lies within the deepest level cut of an end, measured from the NEW end face, refuses with `levelCutsStep` (the end, `the top` / `the bottom`; fu 756 D), via `stepInStock` / `stepLengthRange`, the `stepInStock` clause a backstop; fu 764: a step entering through an END face refuses outright, at that end, never by `eF`'s round-up): levelPlan (two end miters along seamFree's face — on a SQUARE-SET
 │   │                     lean, inv 59, one compound miter per end along the larger slope, ties width, `across` the rest, its line
 │   │                     through the through centre; dirOf: a dimension's world direction signed by `reversed` —, each end's
 │   │                     length change rounded UP to the grid, top through R — the recognised top cut on the axis, else the pivot),
@@ -546,7 +547,7 @@ src/
 │   │                     its ONE end miter's kept half-space — moved `length` back; null with no tip), tenonHalfSpaces, rectTenonFaults (THE
 │   │                     decider: size — strict both sides —, end, length, clear through roundTenons' featuresMeeting), builtRectTenons (THE list
 │   │                     that builds, judged on profileView, memoised per board object, frozen), onRectTenonSurface (the drawing tag, by geometry,
-│   │                     ruling R2), rectTenonWaste (stockProbe's air: the waste and a built tenon's kerfs, a haunch strip as wood), rectTenonCorners (snap points; the strip's corners are not, fu 762); bodies.ts' last step builds it (inv 48);
+│   │                     ruling R2), rectTenonWaste (stockProbe's air: the waste and a built tenon's kerfs, a haunch strip as wood), rectTenonCorners (snap points), haunchCorners (a haunch strip's eight corners, snap points too, fu 762; its edges draw as plain body edges); bodies.ts' last step builds it (inv 48);
 │   │                     haunched tenons chunk 2 (inv 67, schema 38): `hasHaunch` (the group is all-or-none, `haunchFrom` tells), `sectionOf` (EXPORTED: the tenon's `[lo, hi]` across width and thickness, each placed by side flag and inset), `haunchHalfSpaces` (the strip: six half-spaces — shoulder, haunch end, the tenon's width face and the outer face `haunchInset` in from the PART's face on `haunchFrom`'s side, the two thickness faces; null without a haunch or a tip), the `'haunch'` fault (`haunchFault`, after `wedges`, before `clear`), `mirrorRectTenons` flipping `haunchFrom` with `widthFrom`;
 │   │                     rectTenons.test.ts; hand authoring (spec §3): tenonOffset / tenonPlace (a SIGNED offset toward the max face ↔ a side flag
 │   │                     plus inset, exact round trip on dyadic values), addedRectTenonFaults (an add refuses any fault, an edit only an ADDED
@@ -919,7 +920,8 @@ src/
 │   │                     import it): camPartners (spec §3.1's seven clauses on Hole instances, conservative; one to one), camRole,
 │   │                     camPairRows (WHOLE pairs of rows), camRowIds (rows with any paired hole; memo keyed on the holes array AND the
 │   │                     board's three dimensions), withMates (partGeometry's: a paired hole copied with `mate`, every other hole the same object), separatesPair (R11: a paired
-│   │                     hole still there but unpaired — the Holes panel refuses such an edit)
+│   │                     hole still there but unpaired — the Holes panel refuses such an edit), camFloorReach (fu 599: a NEAR MISS, never a pair — the
+│   │                     bolt reaches the cam's floor and nothing else fails; the cam and the depth it must exceed, confirmed by `meets` a hair deeper)
 │   ├── camJoint.ts       THE two-part cam-and-bolt planner (cam-and-bolt chunk 2, inv 50; no schema change; imports camBolt, holes,
 │   │                     holeFaults, legSockets, treeEdit): findCamJoint (A's end butting B's face, both selection orders; refusals
 │   │                     2–6 of spec §3.4; R4/R5: only what changes the END refuses; R8: many candidates refuse as none),
@@ -960,7 +962,7 @@ src/
 │   │                     sortHoleRows
 │   ├── holeDesignFaults.ts holeDesignFaults: a strict fault in a model-authored row → 'hole-fault' violations (message names the row's first centre; `shown`
 │   │                     copy through holeText, so this module takes the → units edge, not holeWorld)
-│   ├── holeFaults.ts     holeFaults (THE strict rule: breaks-out, off-flat, meets-hole, meets-mortise (inv 67, mortises.ts boreMeetsMortise), too-deep, too-shallow; a tilted bore exact or
+│   ├── holeFaults.ts     holeFaults (THE strict rule: breaks-out, off-flat, meets-hole (with `camFloor` on a cam-and-bolt near miss, fu 599: words only), meets-mortise (inv 67, mortises.ts boreMeetsMortise), too-deep, too-shallow; a tilted bore exact or
 │   │                     Headed rows (inv 50): faults judged per piece over holeEnvelope; a through row's head reaching the far face is too-deep;
 │   │                     a countersink is CONSERVATIVE (its mouth cylinder) except against an edge
 │   │                     CONSERVATIVE, never under — the unclipped mesh trusts it), tooShallow, stockChecks (each plane carries its cut), holeInStock (clean;
@@ -974,7 +976,8 @@ src/
 │   │                     tenon's square-span view curves are skipped (its own meets-feature judges a hole in its zone)
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,
 │   │                     inv 50); `{ camPairs: false }` for the planners (stretchers, legSockets)
-│   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`),
+│   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`), camFloorRefusal (fu 599: the Holes
+│   │                     refusal for a cam-and-bolt near miss, the shallowest cam depth on the hole grid STRICTLY past the reach, null when it would not stay blind),
 │   │                     faceOptionText (THE Face select's option words, Holes and Mortises), the Hinge cup link's words (HINGE_LINK_*, hingeLinkTo, fu 665),
 │   │                     holeHeadText (THE head words in the bench line; metric whole mm), holeSizeText carries it; headless lines byte for byte;
 │   │                     holeSizeText's `inWood` (`… deep from the end cut`) and entryInWood (an entering single-hole row's depth from the cut face)
@@ -1488,7 +1491,8 @@ src/
 │   │                     setLean (one write per Shape; keepSign / rakeSign / splaySign; `square` — the Set, a first lean square-set,
 │   │                     inv 59 —; refusals LEAN_NOT_UPRIGHT, LEAN_PAST_BOUND, LEAN_TURNS_HOLES — the seam re-choice on a holed part,
 │   │                     a TURNED lean only —, LEAN_SET_TURNS_HOLES — a Set change on a holed part when leanTwist ≠ 0) and levelEnds (inv 57; writes
-│   │                     the plan's holes with length and angle cuts); HOLE_TILT_PAST_BOUND from addHoleRows/updateHoleRow; patchBoard's pivot-keeping
+│   │                     the plan's holes with length and angle cuts; several ids, fu 445 (1): `levelMany` levels each leaning part in turn on the
+│   │                     document the last one left, storage mates skipped, all or nothing, ONE undo entry, a refusal named by `levelManyRefusal`); HOLE_TILT_PAST_BOUND from addHoleRows/updateHoleRow; patchBoard's pivot-keeping
 │   │                     resize; moveGroupTo rounds the delta when a part leans; round tenons (inv 58): addTenon / updateTenon /
 │   │                     removeTenon (world part, through mapWorld; refused with tenonFaultText or a T8b sentence before edit(); the
 │   │                     length never changed; store.roundTenons.test.ts) and boreLegSockets' `tenonLegs` (the seat's rows and every
@@ -1710,8 +1714,8 @@ src/
 │                     error keeping its text), AngleField (DimensionField with a degree parse/format; max floored to 0.1°; `min0`, a mixed
 │                     `null` value); Lean (the Lean section, upright parts only: Rake/Splay magnitude fields + direction selects, the Set select on a
 │                     leaning part — `Square to the sides` / `Turned to the lean (one-cut ends)`, `mixed` when they differ, inv 59 —,
-│                     the resultant/sightline readout, the position note, the stale-ends note, `Level the ends` and the stale
-│                     note single-selection, `Clear lean`; inv 57);
+│                     the resultant/sightline readout, the position note, the stale-ends note (any selected part stale), `Level the ends` (every
+│                     selected part, the store's `levelEnds(ids)`, fu 445 (1)), `Clear lean`; inv 57);
 │                     Holes (the Holes section: "+ Add hole ▾" — Hole, Shelf-pin row, Hinge cup —, one row type; the `Hinge cup takes` select
 │                     (fu 665, shown while the cup fits: `Link to <type>` per UNCOUNTED project type (`isCountedType`, fu 1015; a row's Takes likewise), `New Hinge type`, `Don't link`; default New Hinge type with
 │                     no uncounted types, else the session's last linked type while it is still there (module state `lastHinge`, never the document), else

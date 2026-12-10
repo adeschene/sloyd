@@ -1494,7 +1494,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     keeping the array must not return a stale set), `withMates`): recognised by SHAPE, nothing stored. Spec §3.1's seven clauses (both
     square, headless and blind; perpendicular; the bolt's axis through the cam's to `HOLE_EPS`; the bolt's section STRICTLY inside the cam's
     depth, never its floor or mouth plane; the bolt narrower; the bolt's whole bottom disc in the cam's air and its mouth outside it; one to
-    one), every comparison CONSERVATIVE: a borderline pair is NOT a pair, so it stays a `meets-hole` fault. **The exemption has ONE site**,
+    one), every comparison CONSERVATIVE: a borderline pair is NOT a pair, so it stays a `meets-hole` fault (a NEAR MISS whose only failing
+    clause is the bolt reaching the cam's floor is read by `camFloorReach` for the refusal's WORDS only, fu 599: never a pair, never an
+    exemption). **The exemption has ONE site**,
     `holeFaults`' meets-hole search, which skips the partner and KEEPS SEARCHING (a third bore meeting either still faults); every other
     rule judges each bore as before. An edit that breaks a pair ADDS a fault and is refused; **an edit that SEPARATES one (a paired hole still there,
     no longer paired, no fault added) is refused too (`separatesPair`, the user's ruling R11, 2026-10-30)**; a resize that unpairs one KEEPS
@@ -2072,7 +2074,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       gives `start + snap(raw − start)`, and `moveGroupTo` with any moving part leaning gives `delta = snap(minCorner − bounds.min)`
       over `partsBounds`. The pre-lean corner is off-grid after Level the ends, so rounding it would lift a levelled foot off the floor.
       A lean-free drag is unchanged.
-    - **Level the ends is ordinary angle cuts** (`levelEnds.ts`: `levelPlan`, `isLevelled`, `levelForLean`, `levelledOnFloor`, `levelCutOf`; the store's `levelEnds(id)`).
+    - **Level the ends is ordinary angle cuts** (`levelEnds.ts`: `levelPlan`, `isLevelled`, `levelForLean`, `levelledOnFloor`, `levelCutOf`; the store's `levelEnds(id)`, or several ids, all or nothing in ONE undo entry, fu 445 (1)).
       Both cuts are end miters (`kind 'miter'`, `face 'length'`) along `seamFree(lean).face` on a TURNED lean; on a SQUARE-SET
       lean each is ONE compound miter along the larger slope (ties within 1e-9: width), `across` the rest, none stored for a zero
       slope (inv 59); each end's length change is rounded UP to

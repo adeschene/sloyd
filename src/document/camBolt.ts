@@ -36,6 +36,24 @@ function meets(f: Hole, e: Hole): boolean {
   return e.dir * (f.centre[b]! - e.centre[b]!) > R + HOLE_EPS;
 }
 
+/**
+ * A NEAR MISS, never a pair (fu 599; read only where a `meets-hole` fault is worded): `x` and `y` fail clauses 2–6 only because
+ * the bolt's section reaches the cam's FLOOR (clause 4's far side, as a catalogue depth does: Häfele's 13.5 mm cam with the
+ * bolt at mid-thickness of 19 mm board). Then the cam's hole and `reach`, the bolt section's far side from the cam's mouth along
+ * its axis: the pair is recognised once the cam is deeper than `reach + HOLE_EPS` (confirmed here on a cam a hair deeper), and
+ * all else being equal. Null otherwise — already a pair, or failing any other clause. Conservative: a borderline answer is null.
+ */
+export function camFloorReach(x: Hole, y: Hole): { cam: Hole; reach: number } | null {
+  for (const [f, e] of [[x, y], [y, x]] as const) {
+    if (!plain(f) || !plain(e) || e.axis === f.axis || meets(f, e)) continue;
+    const a = idx(f.axis);
+    const reach = f.dir * (e.centre[a]! - f.centre[a]!) + e.radius;
+    if (reach < f.depth - HOLE_EPS) continue;   // the floor is not what fails
+    if (meets({ ...f, depth: reach + 1e-6, reach: reach + 1e-6 }, e)) return { cam: f, reach };
+  }
+  return null;
+}
+
 /** Each paired hole maps to its partner, both directions; an unpaired hole is absent (clauses 1–7). */
 export function camPartners(holes: readonly Hole[]): Map<Hole, Hole> {
   const cands: [Hole, Hole][] = [];

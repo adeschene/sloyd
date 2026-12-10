@@ -43,6 +43,10 @@ export const LEVEL_CUTS_MORTISE = 'Levelling the ends would cut away a mortise â
  *  is world up / down) or the face words (`the length min end`). The old sentence named a mortise cut away, which was not what happened. */
 export const levelCutsStep = (where: string) =>
   `Levelling the ends would cut into a haunch slot at ${where} â€” level the legs before adding haunched aprons.`;
+/** fu 445 (1), Level the ends on several parts: a part's refusal names the part, since most sentences above say `this part`
+ *  or nothing; one that already names it (`levelRemoveTenons`, `levelUsersDisagree`) is left as it is. */
+export const levelManyRefusal = (part: string, refusal: string): string =>
+  refusal.includes(part) ? refusal : `${part}: ${refusal}`;
 export const levelUsersDisagree = (names: readonly string[]): string =>
   `These linked parts' tops are at different heights, so one length can't level them all: ${names.join(', ')}.`;
 
@@ -217,6 +221,11 @@ export function levelPlan(world: Board, units: Units, opts?: { topAt?: number; n
   const stepEndOf = (m: Mortise): CutFrom | null => {
     const range = stepLengthRange(world, m);
     if (range === null) return null;
+    // fu 764: a step entering through a moving END face refuses outright, at that end (as a through mortise there does, above):
+    // the cut-reach test below would decide it by `eF`'s round-up alone (its range starts AT the old end).
+    if (m.face === 'length') return m.from;
+    // A backstop: every step known to leave through an end is also within reach of that end's cut (below); kept so a step
+    // that leaves the stock is never carried whatever the cut's depth.
     if (!stepInStock(world, m)) return stepToward(m)!.side;
     if (range[0] + eF <= deepest(footNew) + EPS) return 'min';
     if (L - range[1] + eT <= deepest(topNew) + EPS) return 'max';

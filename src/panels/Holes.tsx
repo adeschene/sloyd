@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../store/store';
-import { formatLength, isMetric } from '../units/length';
+import { formatLength, isMetric, type Units } from '../units/length';
 import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
-import { curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo } from '../document/holeText';
+import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
 import { camLockEndWord } from '../document/camJoint';
 import { leans, slopeOf } from '../document/lean';
@@ -21,8 +21,10 @@ import { nextId } from '../document/ids';
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 
 /** The refusal for an edit that ADDS a fault (spec §7, amended), worded per kind. */
-function refusal(f: HoleFault, r: Omit<HoleRow, 'id'>, rowId: string): string {
+function refusal(f: HoleFault, r: Omit<HoleRow, 'id'>, rowId: string, units: Units): string {
   const n = f.index + 1;
+  const cam = camFloorRefusal(f, units);   // fu 599: a cam-and-bolt pair but for the cam's depth
+  if (cam) return cam;
   switch (f.kind) {
     case 'breaks-out': return f.curve ? `Puts hole ${n} into ${curveWord(f.curve)} — move it first.` : `Puts hole ${n} past ${edgeName(f.edge!)} — move it in, or reduce the count or the spacing first.`;
     case 'off-flat': return `Puts hole ${n} where a cut has removed the wood — move it first.`;
@@ -155,7 +157,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
     for (const e of edits) {
       const had = new Set(distinctFaults(holeFaults(board, e.row)).map(key));
       const added = holeFaults(judged, e.next).find((f) => !had.has(key(f)));
-      if (added) return refusal(added, e.next, e.row.id);
+      if (added) return refusal(added, e.next, e.row.id, units);
     }
     // Spec Amended R11 (the user's ruling 2026-10-30): an edit that leaves a paired hole unpaired adds no fault, yet breaks
     // the joint; it is refused, as an added fault is.
@@ -230,7 +232,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
             onChange={(e) => set({ depth: e.target.checked ? 'through' : throughSeed(board[row.face]) })} />
         </div>
         {row.depth !== 'through' && (
-          <DimensionField label="Depth" value={row.depth} units={units} onCommit={(depth) => field({ depth })} />
+          <DimensionField label="Depth" value={row.depth} units={units} format={diameterText} onCommit={(depth) => field({ depth })} />
         )}
         <div className="field">
           <label htmlFor={`hole-along-${row.id}`}>Along</label>
@@ -270,7 +272,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
           <DimensionField label="Head dia" value={row.headDiameter ?? null} units={units} format={diameterText} onCommit={(headDiameter) => field({ headDiameter })} />
         )}
         {row.head === 'counterbore' && (
-          <DimensionField label="Head depth" value={row.headDepth ?? null} units={units} onCommit={(headDepth) => field({ headDepth })} />
+          <DimensionField label="Head depth" value={row.headDepth ?? null} units={units} format={diameterText} onCommit={(headDepth) => field({ headDepth })} />
         )}
         {row.head === 'countersink' && (
           <div className="field">

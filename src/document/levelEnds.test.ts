@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import { cutLean, isLevelled, levelCutOf, levelForLean, levelledOnFloor, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, levelCutsStep, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
 import { levelEndHoles, levelEndMortises, rebaseMortises, storableMortise, storableRow } from './holeRebase';
-import { mortiseFrame, stepCentre } from './mortises';
+import { mortiseFaults, mortiseFrame, stepCentre } from './mortises';
 import { holeInstances } from './holes';
 import { leanMap, slopeOf } from './lean';
 import { depthAt, depthAtCross, miterFields, mirrorAngleCut, taperCut, throughOf } from './angleCuts';
@@ -786,6 +786,24 @@ describe('mortises are carried as hole rows are (apron tenons spec §6, the cont
       expect(levelPlan(far(stepped(15.5, { haunchLong: 1.5 })), IN)).toBe(levelCutsStep('the top'));
       // The step pointing the other way, clear of the top, is carried.
       expect(typeof levelPlan(withMortise(stepped(15.5, { haunchSide: 'min' })), IN)).not.toBe('string');
+    });
+
+    // fu 764: decided by the end face, never by `eF`'s round-up (before, the foot's step refused at 1× this lean and was carried at 2×).
+    it('a stepped mortise entering through an end face refuses at that end, whatever the lean (fu 764)', () => {
+      const lv = squareStoolLegs()[0]!;
+      for (const from of ['min', 'max'] as const) {
+        const m: Mortise = { id: 'me', face: 'length', from, along: 'width', alongFrom: 'min', station: 0.875, acrossFrom: 'min', inset: 0.625,
+          long: 0.75, short: 0.25, depth: 0.75, haunchSide: 'max', haunchLong: 0.25, haunchDepth: 0.25 };
+        // A leaning leg with SQUARE ends (no level cuts yet), so the mortise is fault-free where it is.
+        const b = (k: number): Board => ({ ...lv, angleCuts: [], lean: { ...lv.lean!, x: lv.lean!.x * k }, mortises: [m] });
+        expect(mortiseFaults(b(1), m), from).toEqual([]);
+        for (const k of [1, 1.25, 2, 3]) expect(levelPlan(b(k), IN), `${from} ×${k}`).toBe(levelCutsStep(from === 'min' ? 'the bottom' : 'the top'));
+        // At half the lean the foot is SHORTENED: a foot mortise is cut away, the earlier sentence (decided before the step).
+        expect(levelPlan(b(0.5), IN), `${from} ×0.5`).toBe(from === 'min' ? LEVEL_CUTS_MORTISE : levelCutsStep('the top'));
+        // The same mortise without its step is carried (deepened along its axis).
+        const { haunchSide: _s, haunchLong: _l, haunchDepth: _d, ...plain } = m;
+        expect(typeof levelPlan({ ...b(1), mortises: [plain] }, IN), from).not.toBe('string');
+      }
     });
 
     it('an end-face mortise deepens its step with its depth (the step floor stays in the wood)', () => {

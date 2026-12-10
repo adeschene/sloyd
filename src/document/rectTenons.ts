@@ -239,6 +239,25 @@ export function rectTenonCorners(b: Pick<Board, Dimension | 'angleCuts'>, t: Rec
   ];
 }
 
+/**
+ * A haunched tenon's strip corners (fu 762), board-local: the strip's four section corners (its width span from the tenon's width
+ * face on `haunchFrom`'s side out to `haunchInset` from the part's face, by the tenon's thickness span) on the shoulder plane,
+ * then on the haunch's end (the shoulder moved `haunchLength` toward the tip) — the eight vertices of `haunchHalfSpaces`' box.
+ * The shoulder's width-face pair coincide with `rectTenonCorners`' section corners (a snap list dedupes). `[]` without a haunch
+ * or on an end with no tip.
+ */
+export function haunchCorners(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon): V3[] {
+  if (!hasHaunch(t) || t.haunchInset === undefined || t.haunchLength === undefined) return [];
+  const sh = shoulderPlane(b, t);
+  if (!sh) return [];
+  const x = (y: number, z: number) => -(sh.n[1] * y + sh.n[2] * z + sh.d) / sh.n[0];
+  const s = sectionOf(b, t);
+  const ys = t.haunchFrom === 'min' ? [t.haunchInset, s.width[0]] : [s.width[1], b.width - t.haunchInset];
+  const k = t.end === 'max' ? t.haunchLength : -t.haunchLength;
+  const sec: [number, number][] = [[ys[0]!, s.thickness[0]], [ys[1]!, s.thickness[0]], [ys[1]!, s.thickness[1]], [ys[0]!, s.thickness[1]]];
+  return [...sec.map(([y, z]): V3 => [x(y, z), y, z]), ...sec.map(([y, z]): V3 => [x(y, z) + k, y, z])];
+}
+
 /** The four corners of the part's section, then its centre (the axis): where `length` judges the shoulders (spec §3.4,
  *  as `deepestCorner`; a plane's length coordinate is affine over the section, so its extremes are at corners). */
 const judged = (b: Pick<Board, 'width' | 'thickness'>): [number, number][] =>
