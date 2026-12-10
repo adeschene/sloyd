@@ -9068,7 +9068,7 @@ browser check (3/3) showed the residue is mostly along the leg (the pivot sinks 
 fu 1003 (a). A browser gotcha: after a reload the page's store was `/src/store/store.ts?t=…`, so a bare import read a second, empty store.
 Deployed on the user's "merge and deploy", verified by curl.
 
-## Follow-ups 2026-12-09p (fu 633, 812, 704, 421, 705, 1003 (a); branch `followups-2026-12-09p`, not merged)
+## Follow-ups 2026-12-09p (fu 633, 812, 704, 421, 705, 1003 (a); merge `5424a64e`, DEPLOYED 2026-12-10)
 
 The user picked the four small defects (633, 812, 421, 1003 (a)) and ruled on two apron questions (704: note an overlap, never
 refuse; 705: judge the end cuts). fu 633: `levelFaces` now skips arc chords, as the checks' own reader already did, so Bore leg

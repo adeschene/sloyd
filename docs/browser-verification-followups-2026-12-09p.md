@@ -1,6 +1,6 @@
 # Browser verification — follow-ups branch `followups-2026-12-09p` (fu 633, 812, 704, 421, 705, 1003 (a))
 
-**Status: RUN 2026-12-10, 4/4 PASS; not merged.** Dev server (`localhost:5199`, branch `followups-2026-12-09p`, the working tree
+**Status: RUN 2026-12-10, 4/4 PASS; MERGED `5424a64e`, DEPLOYED 2026-12-10.** Dev server (`localhost:5199`, branch `followups-2026-12-09p`, the working tree
 with the final review's fixes) in the user's own Chrome over the MobaXterm tunnel, Claude driving claude-in-chrome. Four new
 projects, LEFT in place: three made with `storage.createProject(…, { activate: false })` from the test fixtures (the keys test's
 3/8" frame, `splineFixtures.ts`; the aprons test's two posts plus a flat Stretcher; `squareStoolDocument` with the front and back
