@@ -48,6 +48,7 @@ import { addedBiscuitSlotFaults } from '../document/biscuitSlotFaults';
 import { biscuitSlotFaultSentence, buttBiscuitedNote } from '../document/biscuitText';
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
+import { dowelAgainPlan, removeDowelsPlan } from '../document/dowelAgain';
 import { applySplines, splinePlan, writePlanned, type SplineFields } from '../document/splines';
 import { keyAgainPlan, removeKeysPlan, removeSplinesPlan, splineAgainPlan, type KeyAgainFields, type SplineAgainFields } from '../document/miterAgain';
 import {
@@ -885,6 +886,14 @@ interface StoreState {
    * part); null and nothing done while exploded (inv 47: a silent no-op) or gesturing, and for a stale id.
    */
   dowelMiters: (ids: string[], f: DowelFields) => { corners: number; perCorner: number | null; d: number | null; depth: number | null } | string | null;
+  /**
+   * Dowel again (fu 818): `dowelMiters`' gates and return, decided by `dowelAgainPlan` (the selection's dowelled corners re-planned,
+   * their old rows replaced, Auto keeping each corner's values) before `edit()`; ONE `edit` writes it (`applyDowels`), ONE undo
+   * entry; held points re-judged (inv 24). Null and nothing done while exploded or gesturing, and for a stale id.
+   */
+  dowelMitersAgain: (ids: string[], f: DowelFields) => { corners: number; perCorner: number | null; d: number | null; depth: number | null } | string | null;
+  /** Remove dowels (fu 818): as `removeSplines`, decided by `removeDowelsPlan`; `slots` counts every bore taken. */
+  removeDowels: (ids: string[]) => { slots: number } | string | null;
   /**
    * Biscuit the miters (biscuits spec §8.3; ruling R4: `keyMiters`' signature and return) among world parts `ids`: `biscuitPlan`
    * decides every refusal before `edit()` (its sentence returned), ONE `edit` writes the plan (`applyBiscuits`: the slots through
@@ -3900,6 +3909,30 @@ export const useStore = create<StoreState>((set, get) => {
       // Inv 24: bores were drilled in the corners (their rims are snap points); judged on the written document.
       judgeHeld();
       return { corners: plan.corners, perCorner: plan.perCorner, d: plan.d, depth: plan.depth };
+    },
+
+    dowelMitersAgain: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = dowelAgainPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applyDowels(doc, plan));
+      judgeHeld(); // Inv 24: bores were re-drilled in the corners; judged on the written document.
+      return { corners: plan.corners, perCorner: plan.perCorner, d: plan.d, depth: plan.depth };
+    },
+
+    removeDowels: (ids) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = removeDowelsPlan(doc0, ids);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => writePlanned(doc, plan.parts));
+      judgeHeld(); // Inv 24: bore rims were snap points; judged on the written document.
+      return { slots: plan.slots };
     },
 
     biscuitMiters: (ids, f) => {

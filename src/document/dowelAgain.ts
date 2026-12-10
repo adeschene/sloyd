@@ -138,7 +138,8 @@ export function removeDowelsPlan(doc: SloydDocument, ids: readonly string[]): Re
   return { parts, slots: [...drop.values()].reduce((n, x) => n + x.size, 0) };
 }
 
-/** The Dowel panel's number beside Remove dowels, or null where `removeDowelsPlan` refuses: the SAME walk, nothing written. */
+/** The Dowel panel's number beside Remove dowels, or null where `removeDowelsPlan` refuses: the SAME walk, nothing written.
+ *  Deliberately skips the `linkSplit` guard (unreachable after the storage-group expansion; the button would refuse with a sentence if it ever fired). */
 export function removableDowelCount(doc: SloydDocument, ids: readonly string[]): number | null {
   const drop = removeDrop(doc, ids);
   return typeof drop === 'string' ? null : [...drop.values()].reduce((n, x) => n + x.size, 0);

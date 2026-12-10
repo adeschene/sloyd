@@ -20,6 +20,7 @@ const open = (doc: SloydDocument, ids: string[]) => {
 };
 const button = () => screen.getByRole('button', { name: 'Dowel the miters' }) as HTMLButtonElement;
 const realDowel = s().dowelMiters;
+const realRemove = s().removeDowels;
 afterEach(() => { act(() => { s().setExplode(0); useStore.setState({ dowelMiters: realDowel }); }); });
 
 describe('the Dowel the miters section', () => {
@@ -98,5 +99,58 @@ describe('dowelDone with Auto-mixed values', () => {
     expect(dowelDone(1, 1, null, null, IMPERIAL)).toBe('Dowelled 1 corner, 1 dowel each.');
     expect(dowelDone(2, null, 0.375, null, IMPERIAL)).toMatch(/^Dowelled 2 corners, .+ diameter\.$/);
     expect(dowelDone(2, null, 6.35 / 25.4, 1.5, { display: 'metric-mm', precision: 16 } as Units)).toContain('6.4');
+  });
+});
+
+describe('Dowel again and Remove dowels (fu 818)', () => {
+  const dowelled = () => { s().replaceDocument(frame()); s().dowelMiters(FRAME, { count: null, diameter: null, depth: null }); };
+  it('offered only while a selected part holds dowel rows', () => {
+    open(frame(), FRAME);
+    expect(screen.queryByRole('button', { name: 'Dowel again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove dowels' })).toBeNull();
+  });
+  it('shows the buttons and the count of holes Remove would take', () => {
+    dowelled();
+    open(s().doc, FRAME);
+    expect(screen.getByRole('button', { name: 'Dowel again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove dowels' })).toBeTruthy();
+    const n = s().doc.boards.reduce((k, b) => k + (b as { holes: unknown[] }).holes.length, 0);
+    expect(screen.getByText(`${n} dowel holes`)).toBeTruthy();
+  });
+  it('still shows the row when the selection holds dowel rows but no mitered corner', () => {
+    dowelled();
+    open(s().doc, ['L', 'R']);
+    expect(screen.queryByRole('button', { name: 'Dowel the miters' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Dowel again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove dowels' })).toBeTruthy();
+  });
+  it('Dowel again writes one undo entry and shows the success note', async () => {
+    const user = userEvent.setup();
+    dowelled();
+    open(s().doc, FRAME);
+    const past = s().past.length;
+    await user.click(screen.getByRole('button', { name: 'Dowel again' }));
+    expect(s().past.length).toBe(past + 1);
+    expect(screen.getByText(/^Dowelled 4 corners/)).toBeTruthy();
+  });
+  it('Remove dowels writes one undo entry, shows the note, and the row goes', async () => {
+    const user = userEvent.setup();
+    dowelled();
+    open(s().doc, FRAME);
+    const n = s().doc.boards.reduce((k, b) => k + (b as { holes: unknown[] }).holes.length, 0);
+    const past = s().past.length;
+    await user.click(screen.getByRole('button', { name: 'Remove dowels' }));
+    expect(s().past.length).toBe(past + 1);
+    expect(screen.getByText(`Removed ${n} dowel holes.`)).toBeTruthy();
+    expect(s().doc.boards.every((b) => (b as { holes: unknown[] }).holes.length === 0)).toBe(true);
+  });
+  it('a refusal shows verbatim', async () => {
+    const user = userEvent.setup();
+    dowelled();
+    open(s().doc, FRAME);
+    useStore.setState({ removeDowels: () => 'Refused sentence.' });
+    await user.click(screen.getByRole('button', { name: 'Remove dowels' }));
+    expect(screen.getByRole('alert').textContent).toBe('Refused sentence.');
+    act(() => { useStore.setState({ removeDowels: realRemove }); });
   });
 });

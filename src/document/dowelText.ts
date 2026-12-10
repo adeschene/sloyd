@@ -118,4 +118,5 @@ export const DOWEL_REMOVE_BUTTON = 'Remove dowels';
 /** Remove dowels with no dowel row on the selection or joined to it. */
 export const DOWEL_REMOVE_NOTHING = 'Nothing to remove: none of these parts has dowels.';
 /** The note after Remove dowels (`n` bores, both halves of every joint counted). */
-export const dowelsRemovedNote = (n: number) => `Removed ${n} dowel ${n === 1 ? 'hole' : 'holes'}.`;
+export const dowelHolesCount = (n: number) => `${n} dowel ${n === 1 ? 'hole' : 'holes'}`;
+export const dowelsRemovedNote = (n: number) => `Removed ${dowelHolesCount(n)}.`;
