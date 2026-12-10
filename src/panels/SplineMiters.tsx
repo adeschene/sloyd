@@ -16,14 +16,14 @@ import {
 import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
 
+/** The `As now` option's value (fu 792, 793): the select's own string for `null` / KEEP. */
+export const KEEP_VALUE = '__keep';
+
 /**
  * One Auto-or-typed field (spec §7.2): blank is Auto (null), else `parse` of the text; a refusal is the field's own error
  * (`onErrorChange` disables the section's button). Inv 5's draft rules: commit on blur or Enter only when typed in; an
  * untouched blur resyncs from `value`; Escape reverts. As Dovetails' `LengthField`, over an injected parse.
  */
-/** The `As now` option's value (fu 792, 793): the select's own string for `null` / KEEP. */
-export const KEEP_VALUE = '__keep';
-
 export function AutoField({ label, value, show, parse, error: errorText, onCommit, onErrorChange }: {
   label: string; value: number | null; show: (v: number) => string; parse: (text: string) => number | null; error: string;
   onCommit: (n: number | null) => void; onErrorChange: (bad: boolean) => void;

@@ -367,6 +367,14 @@ describe('As now on Spline again (fu 792, 793)', () => {
     expect(slots().value).toBe('stopped');
     expect(mat().value).toBe('');
   });
+  it('the As now draft resets to Stopped / Same as the part when Again goes, and does not come back as As now on undo', () => {
+    splined();
+    act(() => { s().removeSplines(BOX); });
+    act(() => { s().undo(); });
+    expect(slotsOf().length).toBeGreaterThan(0);
+    expect(slots().value).toBe('stopped');
+    expect(mat().value).toBe('');
+  });
   it('Review Focus 2: a picked custom material deleted while Again is offered shows As now', async () => {
     const user = userEvent.setup();
     const ash = { id: 'm-s-ash1', label: 'Ash', color: '#d8c8a8', kind: 'solid' as const };
