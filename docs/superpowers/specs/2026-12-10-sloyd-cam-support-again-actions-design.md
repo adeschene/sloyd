@@ -85,3 +85,14 @@ everything before it rolls back free). New strings are draft words for copy revi
 - Inv 55's "Hardware is still never derived from hole geometry" sentence amended (cam fittings join dowels as counted from holes).
 - Versioning 53→54: the field's own harm: a 53 build rebuilds each type field by field and drops `cam`; its next autosave erases
   it; the `Cam fittings` line silently vanishes from the cut list, Buying and the weight. So a 54 file must be refused by a 53 build.
+
+## Amended (build)
+
+Where the build differs from the text above (evidence governs):
+- §7: the derived line's holder is `Cam locks`, not `Cam fittings` (`Cam fittings — Cam fittings: 4` repeats itself, and the line counts fittings joined or not, so not `… joints`). The auto-created type is still `Cam fittings`.
+- §7: an unmarked pair is named `Cam fittings (no weight)` in the weight, after fu 835's `#20 biscuits (no weight)`, not lowercase.
+- §7: `addCamJoint` adds the marked type whenever none is marked, Fit again included; `selectionHardware` leaves the `Cam locks` line out, as every derived line.
+- §4: a blank Count on Spline again keeps each corner's old count (splines have no Auto count rule).
+- §3: `Across from inside` is an AutoField with `parseLength` (blank means Auto), not a DimensionField.
+- §6 × §7 (found by the browser check, fu 1015 (d)): once §7 auto-creates `Cam fittings`, §6's "no types → New Hinge type" default no longer fires. Open for the user.
+

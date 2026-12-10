@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-10g (fu 605 + 609, 772, 771 + 806 + R3, 665; 600, SCHEMA 54):** BUILT on branch `followups-2026-12-10g`, browser-checked on dev 11/11 (`docs/browser-verification-followups-2026-12-10g.md`). Owed: the copy review (fu 1014); fu 1015 (a) and (d), ask first; merge and deploy on the user's word. No-schema commits through `e5e15669` roll back free; `e8cb3afe` is schema 54.
 - **Follow-ups 2026-12-10f (fu 614 + 613, 1004 (e), 829, 1011 (a) closed by measurement, 786; 522 + 835 + 557, SCHEMA 53):** MERGED `b6d23ffd`, DEPLOYED 2026-12-10 (`index-BGC4evpT.js`, CSS unchanged; rollback to `809bf7dc` REFUSES projects saved at 53: export first) on the user's "merge and deploy". Copy review fu 1013 and fu 835's Buying note DECIDED as Claude's calls (delegated); browser check 8/8 PASS (`docs/browser-verification-followups-2026-12-10f.md`). Nothing owed.
 - **Follow-ups 2026-12-10e (fu 794 + 809, 629 ruled, 634, 719; no schema change):** MERGED `809bf7dc`, DEPLOYED 2026-12-10 (`index-DAWopQis.js`, CSS unchanged; rollback to `2024d139` free) on the user's "merge and deploy". Copy review fu 1012 DECIDED (kept as drafted); browser check 1/1 PASS (`docs/browser-verification-followups-2026-12-10e.md`). Nothing owed.
 - **Follow-ups 2026-12-10d (fu 1009, 662, 752, 668; no schema change):** MERGED `2024d139`, DEPLOYED 2026-12-10 (`index-BB9mruQ3.js`, CSS unchanged; rollback to `9dd462b5` free) on the user's "merge and deploy". Copy review fu 1010 DECIDED (the user took Claude's variants); browser check PASS (`docs/browser-verification-followups-2026-12-10d.md`). Residue fu 1011, record-only. Nothing owed. (Line added 2026-12-10 by the 10e close-out audit: it had been missed.)
@@ -13585,5 +13586,9 @@ twice. Hiding marked types from both pickers is a behaviour change: ask first. (
 alone: `keysPerf.test.ts`, `curvesPerf.test.ts`, `store.miterSlots.test.ts` (an `addCamJoint` case at 7.3 s against 5 s),
 `looseTenons.linkedCornerStagger.test.ts` (54/54 alone). (c) A Spline again Count left blank keeps each corner's old count
 (splines have no Auto count rule): Claude's call, recorded in fu 771.
-**Status:** open (a: ask first; b: watch).
+(d) Found by the browser check: the Hinge cup picker's default is `New Hinge type` only in a project with NO types, so once a cam
+joint or the Cam lock preset auto-creates the marked `Cam fittings` type (fu 600), the default drops to `Don't link` (seen on dev).
+That undercuts ruling R2's default in every cam project. The likely fix is to count only unmarked types for the default (and perhaps
+for the picker, with (a)): a behaviour change against a ruling, so the user's call.
+**Status:** open (a, d: ask first; b: watch).
 

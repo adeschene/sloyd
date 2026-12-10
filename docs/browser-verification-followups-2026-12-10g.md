@@ -15,6 +15,7 @@ branch `followups-2026-12-10g` at `1a168639`, CURRENT_VERSION 54. Two NEW projec
 | 7 | fu 605 cam support | `carcass()` minus Right side; check before; Shelf + Left side, Add joint; check after | PASS: before "Shelf is not held"; after, no hang (the tip report is expected with one side) |
 | 8 | fu 600 auto-create, count | the same Add joint | PASS: a marked `Cam fittings` type (pack 100, no price) created in the same edit; cut list `Cam fittings 2 Cam locks: 2`; Buying `buy 1 pack of 100 · no price`; weight `not counting Cam fittings (no weight)` |
 | 9 | fu 605/609 stale | Shelf moved up 1" | PASS: "Shelf is not held" returns; Left side shows "Shelf's cam locks no longer line up with this part's bores — select both and fit the joint again."; the count stays 2 (drilled, joined or not, R1) |
+| 11 | fu 600 preset | New project `fu 600 check: Cam lock preset on a shelf, no types`: Add hole → Cam lock, left end | PASS: marked `Cam fittings` added in the same edit, no link written, one undo removes rows and type. Hinge cup default was `New Hinge type` before, `Don't link` after (fu 1015 (d)) |
 | 10 | fu 665 Hinge link | Hinge cup takes: New Hinge type; Add hole → Hinge cup | PASS: row, link `{count: 1, row}` and a new `Hinge` type in ONE edit (one undo removes all three) |
 
 Observed, recorded as fu 1015: the Hinge cup takes picker (like the row Takes picker before it) offers the marked `Cam fittings` type.
