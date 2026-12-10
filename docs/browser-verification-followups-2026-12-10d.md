@@ -33,4 +33,6 @@ Pull still in the project).
 No UI of its own (joinery's skip reason is the existing box-joint sentence): unit-tested only (`intoCornerJoints.test.ts`); no paid
 joinery run.
 
-Wording in fu 752 and 668 is Claude's draft, owed to the user (copy review fu 1010).
+The wording quoted above is the DRAFT that was checked; the copy review (fu 1010) then took the variants (constants unchanged in
+place, unit-tested): fu 752 "… could split it — set Wedges to None, or check Post A's grain."; fu 668 "Change linked hardware in its hole
+row's Takes, under Holes." and "Used by 1 — remove it from them first; a hole row's link is removed in that row's Takes, under Holes."

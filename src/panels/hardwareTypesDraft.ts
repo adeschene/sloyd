@@ -1,7 +1,7 @@
 import { cleanName } from '../document/names';
 import { nextId } from '../document/ids';
 import { PACK_SIZE_MAX, sameHardwareType } from '../document/hardwareModel';
-import { HARDWARE_LINK_POINTER } from '../document/hardware';
+import { HARDWARE_LINK_REMOVAL } from '../document/hardware';
 import type { HardwareType } from '../document/types';
 import { keptPrice, priceText } from './priceDraft';
 
@@ -65,7 +65,7 @@ export function hardwareRowRefusal(r: HardwareRow, rows: readonly HardwareRow[],
     const n = r.original ? ctx.usedBy(r.id) : 0;
     if (n === 0) return null;
     // fu 668: a link is not removed in the Hardware section but in its hole row's Takes; say where.
-    return (ctx.linkedBy?.(r.id) ?? 0) > 0 ? `Used by ${n} — remove it from them first. ${HARDWARE_LINK_POINTER}` : `Used by ${n} — remove it from them first.`;
+    return (ctx.linkedBy?.(r.id) ?? 0) > 0 ? `Used by ${n} — remove it from them first; ${HARDWARE_LINK_REMOVAL}` : `Used by ${n} — remove it from them first.`;
   }
   const key = nameKey(r);
   if (!key) return 'Give the hardware type a name.';

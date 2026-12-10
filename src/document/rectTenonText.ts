@@ -125,7 +125,7 @@ export const mortiseIntoCurveText = (n: number, curve: string) => `Puts mortise 
 /** fu 752 (a draft for the copy review, fu 1010): a wedged tenon whose wedges spread across its receiver's grain
  *  (`wedgeGrainRisks`), noted under its bench line. A note, never a refusal. */
 export const wedgesAcrossGrainNote = (receiver: string) =>
-  `These wedges spread across ${receiver}'s grain and could split it. Wedges should press the mortise's end-grain walls.`;
+  `These wedges spread across ${receiver}'s grain and could split it — set Wedges to None, or check ${receiver}'s grain.`;
 
 /** A mortise added or edited into a rectangular tenon's zone (hand-placed tenons spec §4; new copy, to the copy-review follow-up). */
 export const MORTISE_MEETS_RECT = 'The mortise would run into the tenon at the end of this part — move it or shorten the tenon.';

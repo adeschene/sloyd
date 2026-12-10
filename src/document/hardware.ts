@@ -275,9 +275,12 @@ export function hardwareUseText(t: HardwareTotal): string {
   return t.uses.map((l) => `${l.holder}: ${l.each}${l.fromHoles > 0 ? ` (${l.fromHoles} from holes)` : ''}${l.times > 1 ? ` × ${l.times}` : ''}`).join('; ');
 }
 
-/** fu 668 (a draft for the copy review, fu 1010): where a hole-row link is changed or removed, under a part's link lines in its
- *  Hardware section and after the delete refusal of a linked type. */
-export const HARDWARE_LINK_POINTER = "Hardware linked to a hole row is changed in that row's Takes, under Holes.";
+/** fu 668 (wording settled by the copy review, fu 1010): where a hole-row link is changed, under a part's link lines in its
+ *  Hardware section. */
+export const HARDWARE_LINK_POINTER = "Change linked hardware in its hole row's Takes, under Holes.";
+
+/** fu 668 / fu 1010: the delete refusal's tail for a type used through a hole-row link ("removed": the refusal asks for a removal). */
+export const HARDWARE_LINK_REMOVAL = "a hole row's link is removed in that row's Takes, under Holes.";
 
 /** The Properties link line (hardware-from-holes spec §4.3): `<Type> — <n> per hole × <holes> holes = <total> (row: <holeLine>)`,
  *  `hole` when the row's count is 1. The product comes from `linkedCount` (the ONE product, inv 55), `rowText` from `holeLine`. */
