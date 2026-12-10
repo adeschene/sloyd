@@ -10002,6 +10002,15 @@ against the tenon section only) would allow edged aprons.
 is 7/16". The user removes the apron and adds it again at the shorter tenon. A Fit that offers the shorter length (a search like Add's,
 or a refusal naming the length that would fit) is a decision.
 **Status:** open (ask first).
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10e` (the user picked it from the ask-first set): the search, in
+`apronRefitPlan`. On a refusal because a member's new mortise would meet another mortise, Fit caps every closure member's BLIND tenons at
+the deepest grid step below the longest rect tenon that re-fits (never longer; a shorter typed end and a through tenon kept; each mortise
+keeps its found clearance), writes the shortened tenons into the patch, and the panel says `Fitted with the tenons shortened to 7/16", so
+the mortises clear.` (copy review fu 1012). The re-raked stool now fits front then sides clean (front and back at 7/16", sides at 1/2").
+Measured, not assumed: capping only the aprons on the leg where the mortise met was tried first and reached the same lengths by
+growing the set; the closure shares its mortises through linked legs, so the whole closure is capped. Residue: the final check's meet
+(two members' new mortises meeting each other) is not searched (no case reaches it; it refuses as before), and `sharedPlansAgree`'s new
+tenon comparison is a guard no test reaches.
 
 **720. A Fit closure holds one joint kind (Amended (build) AT-SD8).** The closure joins aprons through a SHARED row or mortise, so a
 dowelled and a tenoned apron on one leg re-fit as two closures (results identical, clean). Joining by leg would put both in one closure
@@ -13497,3 +13506,9 @@ defaults are tight (one step longer on both aprons, Add refuses the second; pinn
 can go 3/16" past its default before Add refuses, with or without a set-back (as before this branch; the default judges both adjacent faces,
 Add only the real neighbour).
 **Status:** (a)–(g) record-only.
+
+**1012. Copy review: the words new in follow-ups 2026-12-10e (fu 719).** Claude's draft, to show the user before merge. fu 719
+(`apronText.ts` `apronTenonsShortened`, a note under `Fit the apron again` in the Apron readout, retired by an undo or any edit): "Fitted
+with the tenons shortened to 7/16", so the mortises clear." (the length in the document's units). Pinned by its panel test. fu 794, 809,
+629, 634: none new.
+**Status:** open (owed: the user's review).

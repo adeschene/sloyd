@@ -26,7 +26,7 @@ import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
 import { hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesAgree, mortisesOf, sameMortiseBox, withMortises } from './mortises';
 import { claimedMortises, dominoOf, looseOldMortises, looseTenonJoints, looseTenonOf } from './looseTenons';
-import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sectionOf, withRectTenons } from './rectTenons';
+import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sameRectTenon, sectionOf, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
 import { containerAt, displayNames, flatDocument, joinPath, lastSegment, parentPath, resolvedPartAt, worldParts } from './tree';
@@ -1835,6 +1835,8 @@ export interface ApronRefitPlan {
    *  for a target where a mortise moves (apron tenons spec §4.3), its FULL new mortise list, each moved mortise in place (its
    *  index and id kept). */
   legs: StretcherLeg[];
+  /** fu 719: the length Fit shortened tenons to (the search's), absent when every tenon was kept. */
+  shortened?: number;
 }
 
 /** A closure member: the apron, what was found, its dowel rows by end (top first) and the leg row each uses (null: none);
@@ -1964,6 +1966,10 @@ function cutsAgree(a: AngleCut, b: AngleCut): boolean {
  *  exactly and every number to 1e-9 (`cutsAgree`, `rowsAgree`). Ids are not compared: only the first lowering is written,
  *  and a newly cut end carries a freshly minted id in each member's plan. */
 function sharedPlansAgree(a: Shape, b: Shape): boolean {
+  const ta = a.rectTenons ?? [];
+  const tb = b.rectTenons ?? [];
+  // fu 719: a re-fit that shortens a tenon writes the Shape's tenons too; two members must shorten them alike.
+  if (ta.length !== tb.length || ta.some((t, i) => t !== tb[i] && !sameRectTenon(t, tb[i]!))) return false;
   return Math.abs(a.length - b.length) <= EPS
     && a.angleCuts.length === b.angleCuts.length && a.angleCuts.every((c, i) => c === b.angleCuts[i] || cutsAgree(c, b.angleCuts[i]!))
     && a.holes.length === b.holes.length && a.holes.every((r, i) => r === b.holes[i] || rowsAgree(r, b.holes[i]!));
@@ -1999,6 +2005,33 @@ function sharedPlansAgree(a: Shape, b: Shape): boolean {
  * member's tenons (`apronTenonFaulted`).
  */
 export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitPlan | string {
+  const tell = { meets: false };
+  const first = refitAt(doc, apronId, null, tell);
+  if (typeof first !== 'string' || !tell.meets) return first;
+  // fu 719 (the user's pick 2026-12-10; Amended (build) AT-R11 reversed): the kept tenons' new mortises would meet another
+  // mortise. Search shorter, as Add's default does: the deepest grid step (`steps`) below the longest tenon at which the
+  // closure re-fits, every member's BLIND tenons capped at it (a shorter typed one kept), each mortise's depth kept at
+  // its found clearance past its tenon. The WHOLE closure is capped: its members are the aprons that share stored mortises
+  // (linked legs carry one set), so one shortened mortise is every member's. Never longer; a through tenon is never shortened.
+  // None fits: the first refusal.
+  const world = worldParts(doc);
+  const f = apronOf(world, world.find((b) => b.id === apronId)!, doc.bandTypes, doc);
+  if (!f || f.joint !== 'tenons') return first;
+  // From just below the longest rect tenon in the document (a cap at or above every tenon changes nothing: the first try), so
+  // a member's longer tenon, or the longer end of a part typed shorter at the other, is reached.
+  const longest = Math.max(...world.flatMap((b) => rectTenonsOf(b).map((t) => t.length)));
+  for (let n = Math.ceil(longest / steps(1, doc.units) - 1e-9) - 1; n >= 1; n -= 1) {
+    const plan = refitAt(doc, apronId, steps(n, doc.units), { meets: false });
+    if (typeof plan !== 'string') return { ...plan, shortened: steps(n, doc.units) };
+  }
+  return first;
+}
+
+/** `apronRefitPlan`'s one attempt: every member's blind tenons capped at `cap` (null: every tenon kept exactly, as before fu
+ *  719). Sets `tell.meets` when it refuses because a mortise would meet another mortise (the one refusal a shorter tenon can
+ *  clear), from a member's own plan; the final check's meet (two members' new mortises meeting each other) is not searched
+ *  (no case reaches it; it refuses as before). */
+function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: { meets: boolean }): ApronRefitPlan | string {
   // R5b (the user's ruling 2026-11-23): an apron that runs the other way along its run — turn 180 along X, 270 along Z, as a
   // turned assembly or a turned copy of its definition places it — is planned as its TWIN at the run's own turn
   // (`halfTurnInPlace`: the same wood, so every geometric test answers alike), and its patch is turned back before it is
@@ -2176,18 +2209,26 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
       planned.push({ m, plan: { apron: placed, container: parentPath(apron.id), legs: [], notes: [], stagger: 0 }, after: world, loose });
       continue;
     }
+    // fu 719: under a cap, each BLIND tenon longer than it is shortened to it and its mortise keeps its found clearance.
+    const through = ([0, 1] as const).map((i) => m.mortises[i] !== null && isThrough(m.mortises[i]!));
+    const L = cap;
+    const capped = (ts: FoundTenonApron['tenons']) => (L === null ? ts
+      : ts.map((t, i) => (!through[i] && t.length > L + EPS ? { ...t, length: L } : t)) as FoundTenonApron['tenons']);
     const plan = f.joint === 'tenons'
-      ? apronPlan(base, ids, {
-        joint: 'tenons', top: f.top, width: e[1], thickness, tenon: f.tenon, tenonLength: f.tenonLength, offset: f.tenonOffset,
+      ? ((tenons) => apronPlan(base, ids, {
+        joint: 'tenons', top: f.top, width: e[1], thickness, tenon: f.tenon, tenonLength: L === null ? f.tenonLength : Math.min(f.tenonLength, L), offset: f.tenonOffset,
       }, {
-        offset: f.offset, tenons: f.tenons, name: nameOf(apron),
-        depths: ([0, 1] as const).map((i) => (m.mortises[i] ? (isThrough(m.mortises[i]!) ? 'through' as const : mortiseDepth(legs[i]!, m.mortises[i]!)) : undefined)
-          ?? f.tenons[i]!.length + f.clearance[i]!) as [number | 'through', number | 'through'],
-      }, except)
+        offset: f.offset, tenons, name: nameOf(apron),
+        depths: ([0, 1] as const).map((i) => (m.mortises[i] ? (through[i] ? 'through' as const : mortiseDepth(legs[i]!, m.mortises[i]!) - (f.tenons[i]!.length - tenons[i]!.length)) : undefined)
+          ?? tenons[i]!.length + f.clearance[i]!) as [number | 'through', number | 'through'],
+      }, except))(capped(f.tenons))
       : apronPlan(base, ids, {
         top: f.top, width: e[1], thickness, dowels: f.dowels, diameter: f.diameter, legDepth: f.legDepth, apronDepth: f.apronDepth,
       }, { offset: f.offset, stagger: f.stagger, name: nameOf(apron) }, except);
-    if (typeof plan === 'string') return plan;
+    if (typeof plan === 'string') {
+      if (f.joint === 'tenons' && legs.some((l) => plan === apronMortiseFaulted(nameOf(l), apronMortiseWords('meets')))) tell.meets = true;
+      return plan;
+    }
     let after = base;
     for (const l of plan.legs) {
       after = mapWorld(after, (ws) => ws.map((b) => {
@@ -2240,11 +2281,15 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
     // A row it re-planned is written in the bore core's own tie (`tieNormal`: a centred bore `min`), as the apron's canonical
     // placement would write it, so two copies fitted from either side group as one cut-list row (inv 40); a kept row is the
     // stored one.
-    const back = real.get(apron.id) === apron ? null : halfTurnInPlace({ ...apron, length, position, angleCuts, holes });
+    // fu 719: a tenon shortened by the search is written (the planned ones, ids kept); otherwise tenons are never in a patch.
+    const plannedT = p.plan.apron.rectTenons ?? [];
+    const shortened = p.m.found.joint === 'tenons' && rectTenonsOf(apron).some((t) => plannedT.some((q) => q.id === t.id && q.length !== t.length));
+    const rectTenons = shortened ? rectTenonsOf(apron).map((t) => plannedT.find((q) => q.id === t.id) ?? t) : undefined;
+    const back = real.get(apron.id) === apron ? null : halfTurnInPlace({ ...apron, length, position, angleCuts, holes, ...(rectTenons ? { rectTenons } : {}) });
     const replaced = new Set([...swap].filter(([id, r]) => r !== apron.holes.find((x) => x.id === id)).map(([id]) => id));
     patchOf.set(p, back ? { length: back.length, position: back.position, angleCuts: back.angleCuts,
-      holes: back.holes.map((r) => (replaced.has(r.id) ? { ...tieNormal(back, r), id: r.id } : r)) }
-      : { length, position, angleCuts, holes });
+      holes: back.holes.map((r) => (replaced.has(r.id) ? { ...tieNormal(back, r), id: r.id } : r)), ...(rectTenons ? { rectTenons: back.rectTenons } : {}) }
+      : { length, position, angleCuts, holes, ...(rectTenons ? { rectTenons } : {}) });
   }
   // A shared row or mortise planned in two places. Two LINKED aprons (one Shape) whose shared values truly differ say so —
   // their lengths or end cuts (lowered into the Shape, `sharedPlansAgree`, AP-R18), or their one shared tenon offset toward
@@ -2358,7 +2403,7 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
     if (!prior) { onShape.set(a.shape, { apron: a, shape, doc: lowered }); continue; }
     if (!sharedPlansAgree(prior.shape, shape)) return apronLinkedDisagree([nameOf(prior.apron), nameOf(a)]);
     const seen = worldParts(prior.doc).find((b) => b.id === q.id)!;
-    q.patch = { ...q.patch, length: seen.length, angleCuts: seen.angleCuts, holes: seen.holes };
+    q.patch = { ...q.patch, length: seen.length, angleCuts: seen.angleCuts, holes: seen.holes, ...('rectTenons' in q.patch ? { rectTenons: seen.rectTenons } : {}) };
   }
 
   // On the final rows: every moved leg row's faults, then each member apron's dowel rows'; every used mortise's, then each

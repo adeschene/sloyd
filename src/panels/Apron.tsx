@@ -8,7 +8,7 @@ import {
   defaultTenonLength, defaultTenonOffset, defaultTop, APRON_DOWELS, apronBottomShoulder, apronTopShoulder,
 } from '../document/aprons';
 import {
-  ADD_APRON, APRON_FIELDS, APRON_JOINTS, APRON_TENON_OFFSET_RANGE, APRON_HEADING, FIT_APRON, apronReadout, apronStale,
+  ADD_APRON, APRON_FIELDS, APRON_JOINTS, APRON_TENON_OFFSET_RANGE, APRON_HEADING, FIT_APRON, apronReadout, apronStale, apronTenonsShortened,
 } from '../document/apronText';
 import { holeLengthText } from '../document/holeText';
 import { CountField } from './CountField';
@@ -178,6 +178,13 @@ export function ApronReadout({ board, notes }: { board: Board; notes: readonly s
   const fitApron = useStore((s) => s.fitApron);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [doc, board]);
+  // fu 719: Fit shortened the tenons; bound to the document it made, so an undo or any edit retires it.
+  const [shortened, setShortened] = useDocBound<string | null>(null);
+  const fit = () => {
+    const r = fitApron(board.id);
+    if (r !== null && typeof r === 'object') setShortened(apronTenonsShortened(r.shortened, doc.units));
+    else setError(r);
+  };
   const found = useMemo(() => {
     const f = apronOf(worldParts(doc), board, doc.bandTypes, doc);
     if (!f) return null;
@@ -192,7 +199,8 @@ export function ApronReadout({ board, notes }: { board: Board; notes: readonly s
       <h3>{APRON_HEADING}</h3>
       <p className="field-note" role={found.seated ? undefined : 'status'}>{found.text}</p>
       {notes.map((n) => <p key={n} className="link-note">{n}</p>)}
-      {!found.seated && <button className="add-cut" onClick={() => setError(fitApron(board.id))}>{FIT_APRON}</button>}
+      {!found.seated && <button className="add-cut" onClick={fit}>{FIT_APRON}</button>}
+      {shortened && <p className="field-note" role="status">{shortened}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
   );

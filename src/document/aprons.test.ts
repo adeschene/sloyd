@@ -1618,20 +1618,68 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
     }
   });
 
-  it('re-raking both front legs 8 → 10 with the default 1/2" tenons: the front closure refuses (its new mortise meets the side\'s), as Add itself does at rake 10, whose default is 7/16"; nothing written', () => {
-    // The brief expected a clean re-fit here; it does not reproduce at the defaults: Add's own search (`defaultTenonLength`)
-    // gives 7/16" on a rake-10 stool, and a fresh Add of all four at 1/2" refuses with the same sentence. Fit again does no
-    // search (spec §4.3), so the refusal is correct; the 7/16" stool below re-fits clean.
-    const d = deepFreeze(reraked(tenonStoolDocument()));
-    const before = JSON.stringify(d);
-    expect(apronRefitPlan(d, apronNamed(d, 'Apron').id)).toBe(apronMortiseFaulted('Front left', 'meet another mortise'));
-    expect(JSON.stringify(d)).toBe(before);
+  it('fu 719: re-raking the stool 8 → 10 with the default 1/2" tenons, Fit SHORTENS the tenons to the deepest that clears (was: refused, AT-R11); a second Fit seats the sides', () => {
+    // The stool's legs are linked, so re-raking the front two re-rakes all four: the front closure (front and back aprons) is stale.
+    // Kept at 1/2", its new mortise meets the side apron's (the first try, unchanged); the search finds 7/16", Add's own default at
+    // rake 10 (the deepest that clears).
+    for (const [dx, dz] of SHIFTS) {
+      const d = deepFreeze(reraked(tenonStool(dx, dz)));
+      const before = JSON.stringify(d);
+      const [front, back, right, left] = apronsOf(d) as [Board, Board, Board, Board];
+      const p = refitOf(d, front.id);
+      expect(JSON.stringify(d)).toBe(before);
+      expect(p.aprons.map((e) => e.id)).toEqual([front.id, back.id]);
+      expect(p.shortened).toBe(7 / 16);
+      const one = applyRefit(d, p);
+      for (const a of [front, back]) {
+        const now = rectTenonsOf(apronNamed(one, a.name));
+        expect(now.map((t) => t.id)).toEqual(rectTenonsOf(a).map((t) => t.id));
+        expect(now.map((t) => t.length)).toEqual([7 / 16, 7 / 16]);
+        // Only the length changed on each tenon.
+        expect(now.map((t) => ({ ...t, length: 0 }))).toEqual(rectTenonsOf(a).map((t) => ({ ...t, length: 0 })));
+        const f = tenonFound(one, apronNamed(one, a.name));
+        expect(f.seated).toBe(true);
+        close(f.clearance[0], 1 / 16);
+        close(f.clearance[1], 1 / 16);
+      }
+      // The sides were not in the closure: untouched.
+      for (const a of [right, left]) expect(rectTenonsOf(apronNamed(one, a.name))).toEqual(rectTenonsOf(a));
+      const next = applyRefit(one, refitOf(one, right.id));
+      // The sides' own re-fit clears at their kept 1/2" (the shortened front and back mortises leave them room).
+      for (const a of [right, left]) expect(rectTenonsOf(apronNamed(next, a.name))).toEqual(rectTenonsOf(a));
+      for (const a of apronsOf(next)) expect(tenonFound(next, a).seated, `${dx},${dz} ${a.name}`).toBe(true);
+      expect(mortiseJoints(flatDocument(next))).toHaveLength(8);
+      expect(violations(next)).toEqual([]);
+      mouthsExact(next);
+      expect(allIds(next)).toEqual(allIds(d));
+      for (const a of apronsOf(next)) expect(applyRefit(next, refitOf(next, a.id))).toEqual(next);
+    }
+    // A shorter typed end is kept (never lengthened to the cap): the front apron's first tenon typed 3/8" before the re-rake,
+    // with its mortise 7/16" (the 1/16" clearance; the legs are linked, so every tenon seated in that stored mortise is typed).
+    const plain = tenonStoolDocument();
+    const flat = flatDocument(plain);
+    const joints = mortiseJoints(flat);
+    const first = rectTenonsOf(apronNamed(plain, 'Apron'))[0]!.id;
+    const mid = joints.find((j) => flat.boards[j.tenonPart]!.name === 'Apron' && j.tenon === first)!.mortise;
+    const short = new Set(joints.filter((j) => j.mortise === mid).map((j) => `${flat.boards[j.tenonPart]!.id} ${j.tenon}`));
+    // Each typed tenon shrinks its apron's end by 1/8" (the shoulder stays: a tenon is built inside the stock).
+    let shortened = mapWorld(plain, (w) => w.map((b) => (mortisesOf(b).some((x) => x.id === mid)
+      ? withMortises(b, mortisesOf(b).map((x) => (x.id === mid ? { ...x, depth: 7 / 16 } : x))) : b)));
+    for (const key of short) {
+      const [bid, tid] = key.split(' ') as [string, string];
+      const t = rectTenonsOf(worldParts(shortened).find((b) => b.id === bid)!).find((x) => x.id === tid)!;
+      const g = growForTenon(shortened, bid, t.end, -1 / 8, (b) => rectTenonsOf(b).map((x) => (x.id === tid ? { ...x, length: 3 / 8 } : x)));
+      if (typeof g === 'string') throw new Error(g);
+      shortened = g;
+    }
+    expect(violations(shortened)).toEqual([]);
+    expect(mortiseJoints(flatDocument(shortened))).toHaveLength(8);
+    const typed = deepFreeze(reraked(shortened));
+    const fitted = applyRefit(typed, refitOf(typed, apronNamed(typed, 'Apron').id));
+    expect(rectTenonsOf(apronNamed(fitted, 'Apron')).map((t) => t.length)).toEqual([3 / 8, 7 / 16]);
     const bare = reraked(squareStoolDocument());
     const { tenonLength: _l, ...o } = STOOL_TENONS;
     expect(defaultTenonLength(bare, pairNamed(bare, 'Front right', 'Front left'), o)).toBe(7 / 16);
-    let x = applyApronPlan(bare, tplanOf(bare, pairNamed(bare, 'Front right', 'Front left')));
-    x = applyApronPlan(x, tplanOf(x, pairNamed(x, 'Back left', 'Back right')));
-    expect(apronPlan(x, pairNamed(x, 'Front right', 'Back right'), STOOL_TENONS)).toBe(apronMortiseFaulted('Front right', 'meet another mortise'));
   });
 
   it('after re-raking both front legs Fit again restores a clean check (7/16" tenons): front and back together, then the sides; ids kept for both tenons and every mortise', () => {
@@ -1642,6 +1690,7 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
       expect(mortiseJoints(flatDocument(d)).length).toBeLessThan(8);
       const p = refitOf(d, front.id);
       expect(p.aprons.map((e) => e.id)).toEqual([front.id, back.id]);
+      expect(p.shortened).toBeUndefined();
       const one = applyRefit(d, p);
       const q = refitOf(one, right.id);
       expect(q.aprons.map((e) => e.id)).toEqual([right.id, left.id]);

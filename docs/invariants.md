@@ -3665,9 +3665,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       holds ONE joint kind (Amended (build) AT-SD8). A tenoned member is planned with its found offset, its STORED tenons (ids, sizes,
       flags, insets; Add's size and offset checks are skipped and `rectTenonFaults` judges them) and each end's depth as found (the
       clearance kept); used mortises move in place, ids kept, the stored object kept when it agrees with the plan (`mortisesAgree`,
-      1e-9); a tenon with no mortise gets the planned one appended; tenons are never in a patch. **No length search** (Amended (build)
-      AT-R11): re-raking the stool's front legs 8° → 10° makes the 1/2" tenons' mortises meet the sides' and Fit refuses (7/16" re-fits
-      clean). A shared mortise planned differently by two members refuses: on one Shape, `apronLinkedDisagree` when their patches,
+      1e-9); a tenon with no mortise gets the planned one appended; tenons are in a patch ONLY when the length search shortened one.
+      **The length search** (fu 719, reversing Amended (build) AT-R11): when the kept tenons' re-fit refuses because a member's new mortise
+      would meet another mortise (that refusal only, from a member's own plan), Fit tries again with every member's BLIND tenons capped at
+      the deepest grid step below the longest rect tenon in the document, then one step less, down to one step: a shorter typed end is
+      kept, never lengthened; a through tenon is never shortened; each mortise keeps its found clearance past its tenon. The first cap that
+      re-fits is the plan, its length on the plan (`shortened`) and told by the panel (`apronTenonsShortened`); none: the first refusal.
+      Re-raking the stool's front legs 8° → 10° at the default 1/2" now fits the front closure at 7/16" (Add's own default at rake 10), and
+      the sides then fit at their kept 1/2". `sharedPlansAgree` compares the tenons too (a guard; no case reaches it). A shared mortise planned differently by two members refuses: on one Shape, `apronLinkedDisagree` when their patches,
       each lowered alone, differ in shared values, else `apronLinkedTenons` when both are tenoned and their one shared tenon sits toward
       the outside of one and the inside of the other (`… — delete one, fit the other again, then add it back.`; unlinking alone does
       not resolve it, pinned), else `apronClosureDisagrees`. Backstops: `mortiseFaults` on every used mortise, `rectTenonFaults` on
