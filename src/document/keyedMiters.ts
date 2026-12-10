@@ -374,7 +374,9 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  * 3. an end already keyed, biscuited (biscuits spec §8.3) or splined (C8), or dowelled;
  * 4. per corner, the values (§7.2, C4, C5, C13), `L` its edge run: Count (Auto `floor(L / 1.5")`, 38 mm, clamped to 1..8);
  *    kerf (Auto 1/8", 3 mm); `L < 2N·kerf` refuses (C13); key i's near face at `L·(2i+1)/(2N) − kerf/2` from the run's start,
- *    rounded to the NEAREST grid step ONCE in the corner's frame (`a`'s STORED line), then mapped into each side's own line
+ *    that OFFSET rounded to the NEAREST grid step ONCE along `a`'s STORED line (fu 811, recorded: the run is the reference both
+ *    parts share, so when the run starts off the grid on a part, that part's `at` reads off the grid; rounding the absolute line
+ *    coordinate instead only moves the untidy number to the partner and refused 19 linked layouts that plan today), then mapped into each side's own line
  *    coordinate through world points and `fromWorld` (never a hand reflection, inv 44); depth (Auto: the deepest leaving the
  *    margin of face beyond the bottom over both parts, `R − margin`, capped, kept clear of every rectangular cut region at
  *    every planned kerf (`regionDepth`), rounded DOWN to the grid; a region that leaves no depth refuses, naming its part);

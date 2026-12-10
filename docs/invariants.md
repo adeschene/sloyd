@@ -1324,8 +1324,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A bore may ENTER THROUGH AN END CUT'S FACE (aprons spec §3.4, inv 66; NO schema change): `cutEntry` (`holeFaults.ts`) is the ONE
     recogniser of that shape**, read off the stored row and cut, never a flag. Non-null exactly when the hole is SQUARE, headless and
     blind on the `length` face, its row is a SINGLE-HOLE row on the board (Amended (build): a row's holes share one stored depth but not
-    one waste run), exactly ONE angle cut's removed side is reached (`squareReaches`, the very test `offFlat` faults on, over cuts of
-    any kind), that cut is an end miter at the bore's own end (`kind 'miter'`, `face 'length'`, `from` the bore's), and EVERY generator
+    one waste run), its end's END MITER (`endCuts`, the cut a tilted bore enters through) has its removed side reached (`squareReaches`;
+    Amended fu 828, 2026-12-10: it was "exactly ONE angle cut's removed side is reached", which refused entry to a bore beside a bevel,
+    chamfer or taper; every OTHER angle cut is now judged by off-flat over the bore's WOOD piece, `squareEntryOffFlat`, exact, so a
+    taper reached only in the air run is no fault and one reached in the wood still is), that cut is an end miter at the bore's own end (`kind 'miter'`, `face 'length'`, `from` the bore's), and EVERY generator
     line crosses its plane strictly inside `(0, depth)` (closed form over the mouth disc, `HOLE_EPS` either side). A tilted bore, a row
     of several, a partial crossing and every bore off-flat today stay `off-flat` (a hand-made bore of exactly this shape kept with an
     `off-flat` note now reads clean: accepted, pinned). For such a bore: `run` is the axial distance from the stored mouth (the stock end)
