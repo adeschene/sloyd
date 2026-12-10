@@ -16,7 +16,7 @@ describe('the Hardware section (hardware spec §5.2)', () => {
     const rows = initialHardwareRows([]);
     for (const [name, size] of [['Screw', '100'], ['Shelf pin', '20'], ['Dowel', '50']] as const) {
       const r = newHardwareRow(preset(name), rows);
-      expect(r.draft).toEqual({ name, packSize: size, pricePerPack: '' });
+      expect(r.draft).toEqual({ name, packSize: size, pricePerPack: '', weight: '' });
       expect(r.original).toBeNull();
     }
     const plan = planHardwareTypes([newHardwareRow(preset('Dowel'), rows)], [], none) as HardwareType[];
@@ -89,7 +89,7 @@ describe('the Hardware section (hardware spec §5.2)', () => {
   });
   it('a new row with the same name as a typed edit is refused', () => {
     const rows = initialHardwareRows(original);
-    const added = { ...newHardwareRow(preset('Other'), rows), draft: { name: 'Screw', packSize: '1', pricePerPack: '' } };
+    const added = { ...newHardwareRow(preset('Other'), rows), draft: { name: 'Screw', packSize: '1', pricePerPack: '', weight: '' } };
     expect(planHardwareTypes([...rows, added], original, none)).toEqual({ refused: 'Another hardware type is called "Screw".' });
   });
   it('rebase: stored rows take the stored type, an unsaved new row the project now holds becomes stored', () => {
@@ -140,8 +140,54 @@ describe('the domino marker (fu 899)', () => {
 // Code review R4: 400 digits read as Infinity; a price must be a finite number of dollars.
 describe('a price too long to be a number is refused (R4)', () => {
   it('hardware', () => {
-    const row = { ...initialHardwareRows([hinge])[0]!, draft: { name: 'Hinge', packSize: '2', pricePerPack: '9'.repeat(400) } };
+    const row = { ...initialHardwareRows([hinge])[0]!, draft: { name: 'Hinge', packSize: '2', pricePerPack: '9'.repeat(400), weight: '' } };
     expect(hardwareFieldValid(row, 'pricePerPack')).toBe(false);
     expect(planHardwareTypes([row], [hinge], none)).not.toEqual([{ ...hinge, pricePerPack: Infinity }]);
+  });
+});
+
+// Fu 522 (hardware weight spec §6): a `Weight each` field, in the project's units, empty = none, refused text keeps the row's error.
+describe('the Weight each field (fu 522)', () => {
+  const METRIC = { display: 'metric-mm', precision: 16 } as const;
+  const typed = (t: HardwareType, weight: string, units?: typeof METRIC) =>
+    initialHardwareRows([t], units).map((r) => ({ ...r, draft: { ...r.draft, weight } }));
+  it('shows a stored weight in the project\'s units, none as empty', () => {
+    expect(initialHardwareRows([{ ...hinge, weight: 0.125 }])[0]!.draft.weight).toBe('2 oz');
+    expect(initialHardwareRows([{ ...hinge, weight: 0.125 }], METRIC)[0]!.draft.weight).toBe('57 g');
+    expect(initialHardwareRows([hinge])[0]!.draft.weight).toBe('');
+    expect(newHardwareRow(preset('Hinge'), []).draft.weight).toBe('');
+  });
+  it('a typed weight is saved in POUNDS; a bare number is ounces (imperial) or grams (metric)', () => {
+    expect(planHardwareTypes(typed(hinge, '2'), [hinge], none)).toEqual([{ ...hinge, weight: 0.125 }]);
+    expect(planHardwareTypes(typed(hinge, '1.5 lb'), [hinge], none)).toEqual([{ ...hinge, weight: 1.5 }]);
+    const g = planHardwareTypes(typed(hinge, '57', METRIC), [hinge], { ...none, units: METRIC }) as HardwareType[];
+    expect(g[0]!.weight).toBeCloseTo(57 / 453.59237, 12);
+  });
+  it('emptying the field removes the weight (no key, never 0)', () => {
+    const w = { ...hinge, weight: 0.125 };
+    const plan = planHardwareTypes(typed(w, ''), [w], none) as HardwareType[];
+    expect(plan).toEqual([hinge]);
+    expect('weight' in plan[0]!).toBe(false);
+  });
+  it('an untouched field keeps the stored value EXACTLY, though its text is rounded (inv 5)', () => {
+    const w = { ...hinge, weight: 0.1234567 };
+    expect(initialHardwareRows([w])[0]!.draft.weight).toBe('2 oz');
+    expect(planHardwareTypes(initialHardwareRows([w]), [w], none)).toBeNull();
+    const renamed = initialHardwareRows([w]).map((r) => ({ ...r, draft: { ...r.draft, name: 'Butt hinge' } }));
+    expect(planHardwareTypes(renamed, [w], none)).toEqual([{ ...w, name: 'Butt hinge' }]);
+  });
+  it.each(['0', '-2', 'heavy', '101 lb', '2 stone'])('%j is refused, with the row\'s error, never clamped', (t) => {
+    const rows = typed(hinge, t);
+    expect(hardwareFieldValid(rows[0]!, 'weight')).toBe(false);
+    expect(planHardwareTypes(rows, [hinge], none)).toEqual({ refused: 'Weight each must be above 0 and at most 100 lb, or empty.' });
+    expect(hardwareRowRefusal(typed(hinge, '46 kg', METRIC)[0]!, [], { ...none, units: METRIC })).toBe('Weight each must be above 0 and at most 45 kg, or empty.');
+  });
+  it('a Domino- or dowel-marked type has no field: its stored weight (if any) is carried, never refused', () => {
+    const dom: HardwareType = { id: 'd', name: 'Dominos', packSize: 100, pricePerPack: null, domino: '5x30', weight: 0.01 };
+    const dow: HardwareType = { id: 'w', name: 'Dowels', packSize: 100, pricePerPack: null, dowel: 0.375 };
+    expect(planHardwareTypes(typed(dom, 'junk'), [dom], none)).toBeNull();
+    expect(planHardwareTypes(typed(dow, 'junk'), [dow], none)).toBeNull();
+    const bis: HardwareType = { id: 'b', name: '#20 biscuits', packSize: 100, pricePerPack: null, biscuit: '20' };
+    expect(planHardwareTypes(typed(bis, '0.1'), [bis], none)).toEqual([{ ...bis, weight: 0.1 / 16 }]);
   });
 });

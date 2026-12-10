@@ -4,25 +4,29 @@ import { PACK_SIZE_MAX, sameHardwareType } from '../document/hardwareModel';
 import { HARDWARE_LINK_REMOVAL } from '../document/hardware';
 import type { HardwareType } from '../document/types';
 import { keptPrice, priceText } from './priceDraft';
+import { IMPERIAL, type Units } from '../units/length';
+import { massEachLimitText, massEachText, parseMassEach } from '../units/quantity';
 
 /**
  * The Materials dialog's Hardware section (hardware spec §5.2): pure rows, parsing and refusals, as `bandTypesDraft.ts`
  * is for the band types. Drafts are TEXT; Save stays off until every live row parses. Hardware types are PROJECT state:
  * a Save writes them in the one project edit.
  */
-export type HardwareField = 'name' | 'packSize' | 'pricePerPack';
+export type HardwareField = 'name' | 'packSize' | 'pricePerPack' | 'weight';
 export interface HardwareRow { id: string; original: HardwareType | null; draft: Record<HardwareField, string>; deleted: boolean }
 /** `usedBy` counts the placed holders using a type, read off the STORED document (`hardwareUsedBy`); `linkedBy` those of them
  *  whose use is a hole-row link (`hardwareLinkedBy`, fu 668), absent as none. */
-export interface HardwareCtx { usedBy: (typeId: string) => number; linkedBy?: (typeId: string) => number }
+export interface HardwareCtx { usedBy: (typeId: string) => number; linkedBy?: (typeId: string) => number; units?: Units }
 
 const WHOLE_RE = /^\d+$/;
 
-const rowOf = (t: HardwareType): HardwareRow => ({
+/** A weight each's draft text (fu 522): `massEachText` in the project's units, '' for none. */
+const weightText = (v: number | undefined, units: Units) => (v === undefined ? '' : massEachText(v, units));
+const rowOf = (t: HardwareType, units: Units): HardwareRow => ({
   id: t.id, original: t, deleted: false,
-  draft: { name: t.name, packSize: String(t.packSize), pricePerPack: priceText(t.pricePerPack) },
+  draft: { name: t.name, packSize: String(t.packSize), pricePerPack: priceText(t.pricePerPack), weight: weightText(t.weight, units) },
 });
-export const initialHardwareRows = (types: readonly HardwareType[]): HardwareRow[] => types.map(rowOf);
+export const initialHardwareRows = (types: readonly HardwareType[], units: Units = IMPERIAL): HardwareRow[] => types.map((t) => rowOf(t, units));
 const live = (rows: readonly HardwareRow[]) => rows.filter((r) => !r.deleted);
 
 /** A new row from a preset (name and pack size; price empty), named by the band rows' local free-name rule among the
@@ -31,7 +35,7 @@ export function newHardwareRow(preset: { name: string; packSize: number }, rows:
   const taken = new Set(live(rows).map((r) => (r.draft.name ?? '').trim().toLowerCase()));
   let name = preset.name;
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${preset.name} ${n}`;
-  return { id: nextId(), original: null, deleted: false, draft: { name, packSize: String(preset.packSize), pricePerPack: '' } };
+  return { id: nextId(), original: null, deleted: false, draft: { name, packSize: String(preset.packSize), pricePerPack: '', weight: '' } };
 }
 
 function packOf(text: string): number | undefined {
@@ -43,13 +47,30 @@ function packOf(text: string): number | undefined {
 /** A pack's price: untouched keeps the stored one exactly (`keptPrice`, R13). */
 const priceOf = (r: HardwareRow): number | null | undefined => keptPrice(r.draft.pricePerPack, r.original?.pricePerPack);
 
+/** Whether a row shows the Weight each field (hardware weight spec §3, §6): never for a Domino- or dowel-marked type, whose wood is
+ *  already weighed (`weight.ts` never weighs them as hardware). */
+export const weighsAsHardware = (r: HardwareRow): boolean => r.original?.domino === undefined && r.original?.dowel === undefined;
+
+/**
+ * A row's weight each (fu 522), POUNDS: `null` for none (empty), `undefined` while refused (`parseMassEach`). An UNTOUCHED field keeps
+ * the stored value exactly (inv 5, `keptPrice`'s rule: its text is rounded). A row with no field keeps its original's.
+ */
+function weightOf(r: HardwareRow, units: Units): number | null | undefined {
+  const stored = r.original?.weight;
+  if (!weighsAsHardware(r)) return stored ?? null;
+  const text = r.draft.weight.trim();
+  if (stored !== undefined && r.draft.weight === weightText(stored, units)) return stored;
+  if (text === '') return null;
+  return parseMassEach(text, units) ?? undefined;
+}
+
 /** The type a row's draft describes, or null while any field is refused. */
-function fromDraft(r: HardwareRow): HardwareType | null {
+function fromDraft(r: HardwareRow, units: Units): HardwareType | null {
   const name = cleanName(r.draft.name.trim());
-  const packSize = packOf(r.draft.packSize), pricePerPack = priceOf(r);
-  if (!name || packSize === undefined || pricePerPack === undefined) return null;
+  const packSize = packOf(r.draft.packSize), pricePerPack = priceOf(r), weight = weightOf(r, units);
+  if (!name || packSize === undefined || pricePerPack === undefined || weight === undefined) return null;
   // The biscuit and domino markers are never shown or edited (biscuits spec §7): a kept row carries its original's, or Save would strip it.
-  return { id: r.id, name, packSize, pricePerPack, ...(r.original?.biscuit !== undefined ? { biscuit: r.original.biscuit } : {}), ...(r.original?.domino !== undefined ? { domino: r.original.domino } : {}), ...(r.original?.dowel !== undefined ? { dowel: r.original.dowel } : {}), ...(r.original?.weight !== undefined ? { weight: r.original.weight } : {}) };
+  return { id: r.id, name, packSize, pricePerPack, ...(r.original?.biscuit !== undefined ? { biscuit: r.original.biscuit } : {}), ...(r.original?.domino !== undefined ? { domino: r.original.domino } : {}), ...(r.original?.dowel !== undefined ? { dowel: r.original.dowel } : {}), ...(weight !== null ? { weight } : {}) };
 }
 
 /** Keyed AFTER `cleanName` (the loader renames `›` to `>`, so `A›B` and `A>B` are one name). */
@@ -57,7 +78,7 @@ const keyOf = (name: string) => cleanName(name.trim()).toLowerCase();
 const nameKey = (r: HardwareRow) => keyOf(r.draft.name);
 const nameTyped = (r: HardwareRow) => r.original === null || nameKey(r) !== keyOf(r.original.name);
 
-/** Why this row cannot be saved, or null. Order (spec §5.2): a deletion in use, the name, the pack size, the price. A
+/** Why this row cannot be saved, or null. Order (spec §5.2): a deletion in use, the name, the pack size, the price, the weight each (fu 522). A
  *  name clash refuses only when one side's name was TYPED (the band types' amended rule: the loader keeps imported
  *  clashes, and refusing them untouched would block every Save). */
 export function hardwareRowRefusal(r: HardwareRow, rows: readonly HardwareRow[], ctx: HardwareCtx): string | null {
@@ -73,6 +94,8 @@ export function hardwareRowRefusal(r: HardwareRow, rows: readonly HardwareRow[],
   if (other && (nameTyped(r) || nameTyped(other))) return `Another hardware type is called "${other.draft.name.trim()}".`;
   if (packOf(r.draft.packSize) === undefined) return `Pack size must be a whole number from 1 to ${PACK_SIZE_MAX}.`;
   if (priceOf(r) === undefined) return 'Price must be dollars or empty.';
+  // Draft words (copy review fu 1013).
+  if (weightOf(r, ctx.units ?? IMPERIAL) === undefined) return `Weight each must be above 0 and at most ${massEachLimitText(ctx.units ?? IMPERIAL)}, or empty.`;
   return null;
 }
 
@@ -83,14 +106,15 @@ export function planHardwareTypes(rows: readonly HardwareRow[], original: readon
     const why = hardwareRowRefusal(r, rows, ctx);
     if (why) return { refused: why };
   }
-  const next = live(rows).map((r) => fromDraft(r)!);
+  const next = live(rows).map((r) => fromDraft(r, ctx.units ?? IMPERIAL)!);
   const same = next.length === original.length && next.every((t, i) => sameHardwareType(t, original[i]!));
   return same ? null : next;
 }
 
 /** Whether one field's draft parses (the field's `aria-invalid`); the rule-level refusals are `hardwareRowRefusal`'s. */
-export function hardwareFieldValid(r: HardwareRow, key: HardwareField): boolean {
+export function hardwareFieldValid(r: HardwareRow, key: HardwareField, units: Units = IMPERIAL): boolean {
   if (key === 'name') return r.draft.name.trim() !== '';
+  if (key === 'weight') return weightOf(r, units) !== undefined;
   return key === 'packSize' ? packOf(r.draft.packSize) !== undefined : priceOf(r) !== undefined;
 }
 

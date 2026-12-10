@@ -108,3 +108,61 @@ export function parseDensity(text: string, units: Units): number | null {
   if (!(v > 0)) return null;
   return isMetric(units) ? v / KG_M3_PER_LB_FT3 : v;
 }
+
+/** The most a hardware type's weight EACH may be, in pounds (hardware weight spec §2): a typo bound, never a clamp. */
+const MASS_EACH_MAX_LB = 100;
+const OZ_PER_LB = 16;
+const G_PER_LB = 453.59237;
+const MASS_EACH_RE = /^(\d+\.?\d*|\.\d+)\s*(oz|lb|g|kg)?$/i;
+
+/** `v` to at most `d` decimals, trailing zeros (and a bare point) trimmed: `2`, `2.5`, `1.25`. */
+const trimmed = (v: number, d: number) => {
+  const s = v.toFixed(d);
+  return s.includes('.') ? s.replace(/\.?0+$/, '') : s;
+};
+
+/** The small unit's text at one decimal; a value that would print 0 takes a second decimal, under that `under 0.01` (never a
+ *  weighed piece as weightless). */
+function smallMass(v: number, unit: string): string {
+  if (Number(v.toFixed(1)) > 0) return `${trimmed(v, 1)} ${unit}`;
+  return Number(v.toFixed(2)) > 0 ? `${trimmed(v, 2)} ${unit}` : `under 0.01 ${unit}`;
+}
+
+/**
+ * A hardware type's weight EACH (hardware weight spec §2, fu 522), printed: takes POUNDS. Imperial: under 1 lb in ounces (`2 oz`,
+ * `0.5 oz`: at most one decimal), else pounds (`1.5 lb`, at most two decimals). Metric: under 1 kg in grams (whole; one decimal
+ * under 10 g: `3.5 g`), else kg (at most two decimals). Trailing zeros trimmed; the ROUNDED value decides the unit (15.96 oz is
+ * `1 lb`, 999.6 g `1 kg`). A piece that would print 0 at that precision takes a second decimal (a #0 biscuit is about `0.04 oz`),
+ * and under 0.01 reads `under 0.01 oz` / `under 0.01 g`. Draft words (copy review fu 1013).
+ */
+export function massEachText(pounds: number, units: Units): string {
+  if (isMetric(units)) {
+    const g = pounds * G_PER_LB;
+    // Under 10 g at one decimal (9.96 g prints `10 g` there too, trimmed).
+    if (g < 10) return smallMass(g, 'g');
+    if (Math.round(g) < 1000) return `${Math.round(g)} g`;
+    return `${trimmed(pounds * KG_PER_LB, 2)} kg`;
+  }
+  const oz = pounds * OZ_PER_LB;
+  if (Number(oz.toFixed(1)) < OZ_PER_LB) return smallMass(oz, 'oz');
+  return `${trimmed(pounds, 2)} lb`;
+}
+
+/**
+ * A typed weight each, as POUNDS (hardware weight spec §2): a plain decimal number with an optional unit `oz`, `lb`, `g` or `kg`
+ * (case-insensitive, the space optional); a BARE number is ounces in an imperial project and grams in a metric one. Null (refused,
+ * never clamped) when empty, not such a number, 0 or less, or over `MASS_EACH_MAX_LB`. Never throws.
+ */
+export function parseMassEach(text: string, units: Units): number | null {
+  const m = MASS_EACH_RE.exec(text.trim());
+  if (!m) return null;
+  const v = Number(m[1]);
+  if (!Number.isFinite(v) || !(v > 0)) return null;
+  const unit = (m[2] ?? (isMetric(units) ? 'g' : 'oz')).toLowerCase();
+  const pounds = unit === 'lb' ? v : unit === 'oz' ? v / OZ_PER_LB : unit === 'kg' ? v / KG_PER_LB : v / G_PER_LB;
+  return pounds <= MASS_EACH_MAX_LB ? pounds : null;
+}
+
+/** `MASS_EACH_MAX_LB` said in the project's unit, rounded DOWN so the stated limit is itself accepted: `100 lb`, `45 kg`. */
+export const massEachLimitText = (units: Units): string =>
+  isMetric(units) ? `${Math.floor(MASS_EACH_MAX_LB * KG_PER_LB)} kg` : `${MASS_EACH_MAX_LB} lb`;

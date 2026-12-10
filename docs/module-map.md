@@ -74,7 +74,7 @@ src/
 ├── units/            length.ts (Units; parseLength/formatLength(…, units)/canBeginLength; capture set {0-9 . -}; formatMm,
 │                     formatLengthBare, formatSize, floorToTick, ceilToTick; inv 52), nominal.ts
 │                     (NOMINAL_SECTIONS, nominalName — EXACT at 1e-9, either order —, stockLengthText: whole feet `8′`),
-│                     quantity.ts (board/square feet, two decimals fixed; weight and density text: formatWeight, formatDensity, densityText, parseDensity, densityLimitText — weight, inv 63)
+│                     quantity.ts (board/square feet, two decimals fixed; weight and density text: formatWeight, formatDensity, densityText, parseDensity, densityLimitText — weight, inv 63; a hardware type's weight EACH, fu 522: massEachText (oz under 1 lb / g under 1 kg; the ROUNDED value decides the unit; a would-be 0 takes a second decimal, then `under 0.01`), parseMassEach (oz, lb, g, kg; a bare number oz / g; refused ≤ 0 or over 100 lb), massEachLimitText)
 ├── document/
 │   ├── types.ts          Board, Cut, Shape, ShapedBoard, StoredBoard, Instance, Definition,
 │   │                     SloydDocument, FlatDocument, MATERIALS, sheet stock, HoleRow (`Board.holes`, `Shape.holes`);
@@ -1660,7 +1660,7 @@ src/
 │                     (THE pure band rows: newBandRow, fromDraft, bandRowRefusal — an ADDED fault judged against the STORED band
 │                     types, a name clash refused only when typed —, planBandTypes, rebaseBandRows; kind from `+ Add band type ▾`,
 │                     never a select, P3; delete refused while used, `Used by N parts` in world parts); its Hardware section on hardwareTypesDraft.ts (THE pure
-│                     hardware rows/refusals: name, clash, pack size, price; delete refused while used, `Used by N — remove it from them first.`); CutList's Buying section A type marked `biscuit` (inv 55) shows the note `Counted from the biscuit joints` in MaterialsDialog (BI-R8: the plan named Hardware.tsx); `fromDraft` carries the marker through a kept row and `sameHardwareType` compares it (each tested).
+│                     hardware rows/refusals: name, clash, pack size, price, weight each (fu 522: in the project's units through `HardwareCtx.units`, empty = none, an untouched field keeps the stored pounds exactly; no field — `weighsAsHardware` — on a Domino- or dowel-marked type, whose stored weight is carried); delete refused while used, `Used by N — remove it from them first.`); CutList's Buying section A type marked `biscuit` (inv 55) shows the note `Counted from the biscuit joints` in MaterialsDialog (BI-R8: the plan named Hardware.tsx); `fromDraft` carries the marker through a kept row and `sameHardwareType` compares it (each tested).
 │                     AngleCuts (the Angles section: "+ Add ▾" — Taper, Miter, Miter both ends, Bevel, Chamfer —
 │                     and one row per kind; joints on featured parts: `updateAngleCut`'s refusal reaches the row alert, a typed field's own
 │                     error keeping its text), AngleField (DimensionField with a degree parse/format; max floored to 0.1°; `min0`, a mixed

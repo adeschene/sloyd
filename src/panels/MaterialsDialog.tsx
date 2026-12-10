@@ -25,7 +25,7 @@ import {
   bandFieldValid, initialBandRows, newBandRow, planBandTypes, rebaseBandRows, type BandRow,
 } from './bandTypesDraft';
 import {
-  hardwareFieldValid, initialHardwareRows, newHardwareRow, planHardwareTypes, rebaseHardwareRows, type HardwareField, type HardwareRow,
+  hardwareFieldValid, initialHardwareRows, weighsAsHardware, newHardwareRow, planHardwareTypes, rebaseHardwareRows, type HardwareField, type HardwareRow,
 } from './hardwareTypesDraft';
 
 interface Props {
@@ -151,7 +151,7 @@ export function MaterialsDialog({
   // Read off the KEPT state, never recorded inside the initializer: StrictMode runs initializers twice and keeps one result.
   const [newBandId] = useState<string | null>(() => (newBand ? bandRows[bandRows.length - 1]!.id : null));
   const [hardwareRows, setHardwareRows] = useState<HardwareRow[]>(() => {
-    const r = initialHardwareRows(hardwareTypes);
+    const r = initialHardwareRows(hardwareTypes, units);
     return newHardware ? [...r, newHardwareRow(OTHER_PRESET, r)] : r;
   });
   const [newHardwareId] = useState<string | null>(() => (newHardware ? hardwareRows[hardwareRows.length - 1]!.id : null));
@@ -213,7 +213,7 @@ export function MaterialsDialog({
   const bandPlan = locked ? null : planBandTypes(bandRows, bandTypes, bandCtx);
   const bandRefused = bandPlan !== null && 'refused' in bandPlan ? bandPlan.refused : null;
   // Hardware types are project state too: off while exploded. The usage counts come from the STORED document.
-  const hardwareCtx = useMemo(() => ({ usedBy: hardwareUsedBy, linkedBy: hardwareLinkedBy }), [hardwareUsedBy, hardwareLinkedBy]);
+  const hardwareCtx = useMemo(() => ({ usedBy: hardwareUsedBy, linkedBy: hardwareLinkedBy, units }), [hardwareUsedBy, hardwareLinkedBy, units]);
   const hardwarePlan = locked ? null : planHardwareTypes(hardwareRows, hardwareTypes, hardwareCtx);
   const hardwareRefused = hardwarePlan !== null && 'refused' in hardwarePlan ? hardwarePlan.refused : null;
   const refused = 'refused' in result || bandRefused !== null || hardwareRefused !== null;
@@ -435,7 +435,7 @@ export function MaterialsDialog({
   const hardwareInput = (r: HardwareRow, name: string, key: HardwareField, text: string, ref?: React.Ref<HTMLInputElement>) => (
     <label>{text}
       <input className="input" aria-label={`${name}: ${text.toLowerCase()}`} value={r.draft[key]} ref={ref}
-        aria-invalid={bad(hardwareFieldValid(r, key))} onChange={(e) => editHardware(r, key, e.target.value)} />
+        aria-invalid={bad(hardwareFieldValid(r, key, units))} onChange={(e) => editHardware(r, key, e.target.value)} />
     </label>
   );
   const hardwareSection = (
@@ -454,6 +454,9 @@ export function MaterialsDialog({
               <>
                 {hardwareInput(r, name, 'packSize', 'Pack size')}
                 {hardwareInput(r, name, 'pricePerPack', 'Price per pack')}
+                {/* Fu 522: per piece, in the project's units (`massEachText`); none for a Domino- or dowel-marked type (its wood is
+                    already weighed). Draft words (copy review fu 1013). */}
+                {weighsAsHardware(r) && hardwareInput(r, name, 'weight', 'Weight each')}
               </>
             )}
             {r.original?.biscuit !== undefined && !r.deleted && <span className="material-note">{BISCUIT_TYPE_NOTE}</span>}
