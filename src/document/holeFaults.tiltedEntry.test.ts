@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, migrateDocument } from './document';
 import { cutEntry, holeFaults } from './holeFaults';
 import { HOLE_EPS, holeInstances, type Hole } from './holes';
-import { angleCutRemovesNothing, keptHalfSpace, mirrorAngleCut, taperCut, type V3 } from './angleCuts';
+import { angleCutRemovesNothing, chamferCut, endCutOf, keptHalfSpace, mirrorAngleCut, taperCut, type V3 } from './angleCuts';
 import { mirrorHoleRow } from './holes';
 import { mirrorDim, mirrorFeatures } from './frames';
 import { stockChecks } from './holeFaults';
@@ -359,6 +359,19 @@ describe('cutEntry, square, beside another angle cut (fu 828)', () => {
     const b = withRow(rail(0.3), bore);
     expect(cutEntry(b, hole(b, bore))?.cut).toBe('m');
     expect(holeFaults(b, bore)).toEqual([{ index: 0, kind: 'off-flat' }]);
+  });
+
+  it('an end with a SECOND length-face cut (no single end miter) keeps the old count rule: a bore reaching only the miter still enters (mutated: the fallback dropped, red)', () => {
+    // A 1/8" chamfer on the end's thickness max edge beside the miter: `endCutOf` is 'other'. The bore's rim tops out at
+    // 0.375 + 0.125 = 0.5, below the chamfer's 0.625, so the miter is the one plane it reaches, as before fu 828.
+    const b0 = frameMiterPart({ width: 2.5, thickness: 0.75, ratio: 1, end: 'max' });
+    const b1 = { ...b0, angleCuts: [...b0.angleCuts, { id: 'e', ...chamferCut({ face: 'length', from: 'max', along: 'thickness', alongFrom: 'max', legFace: 0.125, legAlong: 0.125 }, b0) }] };
+    expect(angleCutRemovesNothing(b1, b1.angleCuts[1]!)).toBe(false);
+    expect(endCutOf(b1, 'max')).toBe('other');
+    const centred: HoleRow = { ...bore, inset: 0.375 };
+    const b = withRow(b1, centred);
+    expect(cutEntry(b, hole(b, centred))?.cut).toBe('m');
+    expect(holeFaults(b, centred)).toEqual([]);
   });
 
   it('the miter alone: the same bore enters, fault-free (the base case)', () => {

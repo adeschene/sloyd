@@ -1327,10 +1327,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     one waste run), its end's END MITER (`endCuts`, the cut a tilted bore enters through) has its removed side reached (`squareReaches`;
     Amended fu 828, 2026-12-10: it was "exactly ONE angle cut's removed side is reached", which refused entry to a bore beside a bevel,
     chamfer or taper; every OTHER angle cut is now judged by off-flat over the bore's WOOD piece, `squareEntryOffFlat`, exact, so a
-    taper reached only in the air run is no fault and one reached in the wood still is), that cut is an end miter at the bore's own end (`kind 'miter'`, `face 'length'`, `from` the bore's), and EVERY generator
+    taper reached only in the air run is no fault and one reached in the wood still is; an end with NO single end miter, `endCutOf`'s
+    'other', keeps the old count, so every bore that entered before still enters), that cut is an end miter at the bore's own end (`kind 'miter'`, `face 'length'`, `from` the bore's), and EVERY generator
     line crosses its plane strictly inside `(0, depth)` (closed form over the mouth disc, `HOLE_EPS` either side). A tilted bore, a row
     of several, a partial crossing and every bore off-flat today stay `off-flat` (a hand-made bore of exactly this shape kept with an
-    `off-flat` note now reads clean: accepted, pinned). For such a bore: `run` is the axial distance from the stored mouth (the stock end)
+    `off-flat` note now reads clean: accepted, pinned; and since fu 828 a square bore beside a TAPER its wood clears, off-flat before
+    because the taper's waste reached its air run, reads clean too: accepted, pinned in `holeFaults.tiltedEntry.test.ts`). For such a bore: `run` is the axial distance from the stored mouth (the stock end)
     to where the axis crosses the plane; `offFlat` skips that one cut (its run is air, `skip`); the stored `depth` is the run plus the
     in-wood depth, and every other fault is judged on the wood as for any bore; `holeInStock` is FALSE for it (its stored mouth lies in
     the waste, so the mesh takes the clipped path and no wall is drawn in air). **Every reader of a hole's mouth starts it on the cut

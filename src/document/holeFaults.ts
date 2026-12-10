@@ -217,12 +217,17 @@ const singleRow = (board: Pick<Board, 'holes'>, h: Hole) => board.holes.find((r)
 function entryOf({ planes, endCuts }: StockChecks, h: Hole, single: boolean): CutEntry | null {
   if (!single || !entryCandidate(h)) return null;
   if (tiltedHole(h)) return tiltedEntryOf(planes, endCuts, h);
-  // Fu 828: the entered cut is THE end miter at the bore's own end (`endCuts`, as the tilted branch), never "exactly one plane
-  // reached": a chamfer or bevel beside the miter, reached only by the air run, no longer disqualifies entry. Every other
-  // plane is judged by off-flat over the bore's WOOD piece (`squareEntryOffFlat`). A bore that entered before still enters
-  // with the same entry (its one reached plane was this end miter).
+  // Fu 828: the entered cut is THE end miter at the bore's own end (`endCuts`, as the tilted branch), so another plane reached
+  // by the air run (a taper near the end) no longer disqualifies entry; every other plane is judged by off-flat over the bore's
+  // WOOD piece (`squareEntryOffFlat`). An end with no single end miter (`endCutOf`'s 'other': a second length-face cut there)
+  // keeps the old rule, exactly ONE plane reached. So every bore that entered before enters with the same entry: its one
+  // reached plane was its end's miter, which is `endCuts`' when that is set, and the fallback's otherwise.
   const id = endCuts[h.dir === 1 ? 'min' : 'max'];
-  const p = id === null ? undefined : planes.find((q) => q.cut.id === id);
+  let p = id === null ? undefined : planes.find((q) => q.cut.id === id);
+  if (id === null) {
+    const reached = planes.filter((q) => squareReaches(q, h));
+    p = reached.length === 1 ? reached[0] : undefined;
+  }
   if (!p || !squareReaches(p, h)) return null;
   if (p.cut.kind !== 'miter' || p.cut.face !== 'length' || p.cut.from !== (h.dir === 1 ? 'min' : 'max')) return null;
   const [u, v] = inPlane(h);
