@@ -7,7 +7,7 @@ import { biscuitFrame } from './biscuitFixtures';
 import { miterSlotFaults } from './miterSlotFaults';
 import { miterKeyFaults } from './miterKeyFaults';
 import { keyVolume } from './miterKeys';
-import { stoppedRun } from './miterSlots';
+import { biscuitLens, lensVolume, stoppedRun } from './miterSlots';
 import { catalogOf } from './materials';
 import { selectionWeight, weightByMaterial, weightOf } from './weight';
 import type { Board, FlatDocument, SloydDocument } from './types';
@@ -88,12 +88,14 @@ describe('fu 794: an empty spline slot weighs as removed wood', () => {
     expect(weightOf(g).pounds).toBe(weightOf({ ...f, boards: [bare(l)] }).pounds);
   });
 
-  it('a lone BISCUIT slot adds nothing (biscuit weight is fu 835\'s)', () => {
+  it('a lone BISCUIT slot weighs as removed wood too (fu 835): its DRAWN lens, never its box', () => {
     const f = only(docOf(biscuitFrame().map((b) => ({ ...b, material: 'maple' }))), ['L']);
     expect(f.boards[0]!.miterSlots!.length).toBe(2);
     expect(f.boards[0]!.miterSlots!.every((s) => miterSlotFaults(f.boards[0]!, s).length === 0)).toBe(true);
-    expect(splineFills(f).size).toBe(0);
-    expect(weightOf(f).pounds).toBe(weightOf({ ...f, boards: [bare(f.boards[0]!)] }).pounds);
+    const fills = splineFills(f).get(f.boards[0]!.id)!;
+    expect(fills).toEqual(f.boards[0]!.miterSlots!.map((s) => ({ volume: lensVolume(biscuitLens(f.boards[0]!, s, 'drawn')!, s.short), material: null })));
+    expect(fills.every((x, i) => { const s = f.boards[0]!.miterSlots![i]!; return x.volume < stoppedRun(s).long * s.short * s.depth; })).toBe(true);
+    expect(weightOf(f).pounds).toBeLessThan(weightOf({ ...f, boards: [bare(f.boards[0]!)] }).pounds);
   });
 });
 

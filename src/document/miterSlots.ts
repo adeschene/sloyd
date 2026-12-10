@@ -326,6 +326,21 @@ export function lensOn(f: SlotFace, mouth: Quad, long: number, depth: number, ki
 }
 
 /**
+ * The wood a biscuit slot cuts away (fu 835, hardware weight spec §5), cubic inches: the AREA of its lens's `near` polygon (planar;
+ * the chord closes it) × `width`, the slot's kerf (`short`): the near and far polygons are the same outline `short` apart. Pass the
+ * DRAWN lens (inv 68: what is cut away reads the drawn lens). Weight's `material: null` fills read it (`splineFills`).
+ */
+export function lensVolume(lens: BiscuitLens, width: number): number {
+  const p = lens.near;
+  let n: V3 = [0, 0, 0];
+  for (let i = 0; i < p.length; i += 1) {
+    const c = cross(p[i]!, p[(i + 1) % p.length]!);
+    n = [n[0] + c[0], n[1] + c[1], n[2] + c[2]];
+  }
+  return (len(n) / 2) * width;
+}
+
+/**
  * Where a point on an end's miter face sits as a woodworker measures it (the dowels' ruling, copy review fu 824 D; the biscuits'
  * fu 831 B): THE one home of the long-point reading. `u`, `v` are the point's face coordinates (`slotFace`'s frame, from its
  * corner `o`). On a frame miter (`along` the width) `u` is the face's slope (the diagonal) and `v` the thickness; on a case miter

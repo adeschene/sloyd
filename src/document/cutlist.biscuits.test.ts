@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCutList, createDocument } from './document';
-import { weightOf } from './weight';
+import { jointFills, weightOf } from './weight';
+import { catalogOf } from './materials';
 import type { Board, HardwareType, SloydDocument } from './document';
 import { biscuitFrame, centredBiscuitSlot } from './biscuitFixtures';
 import { hardwareTotals, hardwareUseText } from './hardware';
@@ -48,11 +49,15 @@ describe('the biscuited frame on the cut list (spec §9)', () => {
     expect(hardwareUseText(t[0]!)).toBe('Biscuit joints: 4');
   });
 
-  it('C7: the weight equals the unbiscuited frame EXACTLY, whole and per list', () => {
+  // C7 amended by fu 835: the slots' wood comes off (their drawn lenses, `material: null` fills); the biscuit is hardware.
+  it('C7 (fu 835): the weight is the unbiscuited frame\'s less the slots\' wood, whole and per list', () => {
     const a = docOf(biscuitFrame('10'));
     const b = docOf(bare(biscuitFrame('10')));
-    expect(weightOf(flatDocument(a)).pounds).toBe(weightOf(flatDocument(b)).pounds);
-    expect(listOf(a).pounds).toBe(listOf(b).pounds);
+    const removed = [...jointFills(flatDocument(a)).values()].flat().reduce((s, f) => s + f.volume, 0);
+    expect(removed).toBeGreaterThan(0);
+    const density = catalogOf(flatDocument(a)).get(flatDocument(a).boards[0]!.material)!.density!;
+    expect(weightOf(flatDocument(b)).pounds - weightOf(flatDocument(a)).pounds).toBeCloseTo((removed / 1728) * density, 12);
+    expect(listOf(a).pounds).toBeCloseTo(weightOf(flatDocument(a)).pounds, 12);
   });
 
   it('Buying lists the type\'s packs: 4 biscuits, 1 pack of 100', () => {

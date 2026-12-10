@@ -21,8 +21,9 @@ import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
  *   weighed as core.
  * - `partMass` never reads density. The tip check reads it ONLY through `tipDensities` (fu 525), below; every other check never.
  * - Joint fills (inv 63): a JOINED miter slot's spline and a JOINED key kerf's key, each only when its pair stores a `material`,
- *   take their wood off the part and are weighed at their own material (`fillDelta`). An EMPTY one (fault-free, in no pair; never
- *   a biscuit slot) takes its wood off the part and adds nothing (fu 794, 809: `material: null`). `jointFills` is the ONE fills source
+ *   take their wood off the part and are weighed at their own material (`fillDelta`). An EMPTY one (fault-free, in no pair) takes
+ *   its wood off the part and adds nothing (fu 794, 809: `material: null`); so does every fault-free BISCUIT slot, miter or face,
+ *   paired or not (fu 835: its drawn lens), the biscuit weighed as hardware. `jointFills` is the ONE fills source
  *   (`splineFills`, `keyedMiters.ts` `keyFills`, then `looseTenons.ts` `looseFills`, each gated on its feature), so a slot-free,
  *   key-free, loose-free document is as before. A loose tenon is an EQUAL-VOLUME swap (its mortises' engaged wood weighed as
  *   the tenon's material: a pick both halves store alike, else part A's (fu 900); nothing on a side whose material is the tenon's).
@@ -146,7 +147,8 @@ const rank = (ids: readonly string[], id: string) => {
  * are recognised here behind the same gate.
  */
 export function jointFills(flat: FlatDocument, loose?: readonly LooseJoint[]): SplineFills {
-  const out = flat.boards.some((b) => b.miterSlots?.length) ? splineFills(flat) : new Map<string, SplineFill[]>();
+  // A face biscuit slot is a fill too (fu 835), so the gate takes either kind of slot.
+  const out = flat.boards.some((b) => b.miterSlots?.length || b.biscuitSlots?.length) ? splineFills(flat) : new Map<string, SplineFill[]>();
   if (flat.boards.some(hasMiterKeys)) for (const [id, l] of keyFills(flat)) out.set(id, [...(out.get(id) ?? []), ...l]);
   if (loose ? loose.length > 0 : hasLooseCandidates(flat)) for (const [id, l] of looseFills(flat, loose)) out.set(id, [...(out.get(id) ?? []), ...l]);
   return out;

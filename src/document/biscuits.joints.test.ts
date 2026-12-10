@@ -87,9 +87,9 @@ describe('the biscuit joint (spec §6)', () => {
     expect(biscuitJoints(flatOf(boards))).toHaveLength(2);   // only the bottom rail's two corners remain
   });
 
-  it('the spline readers never see a biscuit pair', () => {
+  it('the spline readers never see a biscuit pair (fu 835: its slots are only `material: null` fills, never a spline)', () => {
     const flat = flatOf(frame('10'));
-    expect(splineFills(flat).size).toBe(0);
+    expect([...splineFills(flat).values()].flat().every((f) => f.material === null)).toBe(true);
     expect(throughSplineHalves(flat).size).toBe(0);
   });
 
