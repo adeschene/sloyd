@@ -38,7 +38,7 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
-import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
+import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
@@ -663,9 +663,12 @@ interface StoreState {
   /** Removes that end's dovetail only (dovetails spec §4: the partner keeps its own; no stored partner link); the last one
    *  leaves no `dovetails` key (never `[]`). As removeTenon: nothing done while exploded or gesturing, or for a stale id. */
   removeDovetail: (boardId: string, dovetailId: string) => void;
-  /** Remove one rectangular tenon / one mortise (apron tenons spec §5.4): one edit through mapWorld, never refused; nothing
-   *  done while exploded or gesturing, or for a stale id. The key goes when the list empties. */
-  removeRectTenon: (boardId: string, tenonId: string) => void;
+  /** Remove one rectangular tenon (apron tenons spec §5.4; fu 740): Add tenon's inverse. A SOUND tenon is wood the part grew,
+   *  so the part SHORTENS by its length at that end, the shoulder fixed in the world (`growForTenon`, the Length edit's route:
+   *  every user of its Shape too, keepWorld); its refusal is returned and nothing is written. A FAULTED tenon (any kept
+   *  `rectTenonFaults`) builds nothing (inv 67), so it comes off and the part keeps its length, as before fu 740. One edit,
+   *  one undo entry; null and nothing done while exploded or gesturing, or for a stale id. The key goes when the list empties. */
+  removeRectTenon: (boardId: string, tenonId: string) => string | null;
   /**
    * Add tenon (hand-placed tenons spec §3.1) at `end` of the WORLD part `boardId`: the part GROWS by `t.length` at that end
    * (`growForTenon`: the shoulder exactly on the old end, every other feature kept in the world, a Shape's every user and a
@@ -3156,12 +3159,21 @@ export const useStore = create<StoreState>((set, get) => {
     // Rectangular tenons and mortises (apron tenons spec §5.4): as removeTenon; `withRectTenons` / `withMortises` drop the key
     // when the list empties. Held points re-judged (inv 24).
     removeRectTenon: (boardId, tenonId) => {
-      if (readOnly() || get().gesturing) return;
-      const board = worldParts(get().doc).find((b) => b.id === boardId);
-      if (!board || !rectTenonsOf(board).some((t) => t.id === tenonId)) return;
-      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
-        b.id === boardId ? withRectTenons(b, rectTenonsOf(b).filter((t) => t.id !== tenonId)) : b)));
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const board = worldParts(doc0).find((b) => b.id === boardId);
+      const cur = board && rectTenonsOf(board).find((t) => t.id === tenonId);
+      if (!board || !cur) return null;
+      const rest = (b: Board) => rectTenonsOf(b).filter((t) => t.id !== tenonId);
+      if (rectTenonFaults(board, cur).length > 0) {
+        edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? withRectTenons(b, rest(b)) : b))));
+      } else {
+        const shrunk = growForTenon(doc0, boardId, cur.end, -cur.length, rest);
+        if (typeof shrunk === 'string') return shrunk;
+        edit(() => shrunk);
+      }
       judgeHeld();
+      return null;
     },
     // Add tenon and tenon edits (hand-placed tenons spec §3.1, §3.2): the grow is `growForTenon` (writeBackParts, keepWorld),
     // judged on the grown WORLD part before edit(); one edit() with the whole grown document. Held points re-judged (inv 24).
