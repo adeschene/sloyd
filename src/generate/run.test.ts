@@ -36,7 +36,10 @@ import { toWorld } from '../document/snapPoints';
 import { worldBodies } from '../document/drawing';
 import { sameSet } from '../document/turnFixtures';
 import { axisDimensions } from '../document/geometry';
-import { clearedSquareStoolDocument, stoolDocument, stoolSeat } from '../document/stoolFixture';
+import { clearedSquareStoolDocument, rakedStoolDocument, stoolDocument, stoolSeat } from '../document/stoolFixture';
+import { apronPlan } from '../document/aprons';
+import { applyApronPlan, pairNamed } from '../document/apronTenonsFixture';
+import { dowelJoints } from '../document/dowelJoints';
 import { leanMap } from '../document/lean';
 import { tenonFaults } from '../document/roundTenons';
 import { applyBoxJoints, boxJointPlan, fingerSets } from '../document/boxJoints';
@@ -1674,6 +1677,24 @@ describe('runRefine keeps leaning parts (splayed legs spec §8)', () => {
     expect(v.filter((x) => /^(unsupported|hangs|tips)/.test(x.kind))).toEqual([]);
     expect(flatDocument(out.doc).boards.map((b) => b.name).sort()).toEqual([...LEGS, 'Stool seat'].sort());
     expect(out.leaning).toEqual({ kept: LEGS, why: LEGS.map(() => 'leaning'), replaced: ['Front right'] });
+  });
+
+  it('fu 682: rake 0, four dowelled aprons: the model returns only the seat, moved; every apron comes back as stored, its joints whole', async () => {
+    const D = { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 5 / 16, apronDepth: 1 };
+    const add = (d: SloydDocument, a: string, b: string) => {
+      const p = apronPlan(d, pairNamed(d, a, b), D);
+      if (typeof p === 'string') throw new Error(p);
+      return applyApronPlan(d, p);
+    };
+    const doc = add(add(add(add(rakedStoolDocument(0), 'Front right', 'Front left'), 'Back left', 'Back right'), 'Front right', 'Back right'), 'Front left', 'Back left');
+    const APRONS = ['Apron', 'Apron (1)', 'Apron (2)', 'Apron (3)'];
+    expect(dowelJoints(flatDocument(doc))).toHaveLength(8);
+    const { client } = fakeClient([{ name: 'Stool', parts: [seat('Seat', 16)], assemblies: [] }]);
+    const out = await ok(client, doc);
+    for (const n of [...APRONS, ...LEGS]) expect(out.doc.boards.filter((b) => b.name === n)).toEqual(doc.boards.filter((b) => b.name === n));
+    expect(dowelJoints(flatDocument(out.doc))).toHaveLength(8);
+    const why = Object.fromEntries(out.leaning!.kept.map((n, i) => [n, out.leaning!.why[i]]));
+    for (const a of APRONS) expect(why[a]).toBe('dowelled to a kept part');
   });
 
   it('Refine floor rule with a kept leg: no part moves relative to the kept legs', async () => {

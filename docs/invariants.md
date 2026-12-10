@@ -1954,8 +1954,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (`d:<id>`, the `keptWhole` route). Each round adds (1) the other side of every dowel joint with exactly one side kept (`dowel`)
     and (2) every other user of a Shape a unit ADDED there uses (`link`: a Shape goes back as stored, so its users stay together). A
     unit kept for its own reason is never added (its words are unchanged), and the Shape of one is never widened by this (its
-    users already share its reasons, or `keptAssemblyLinkRefusal` refuses as before). A dowel joint between two DESCRIBED parts adds
-    nothing: hole rows have words, and a plain dowelled table is described as before. `KeptParts.joined` records each added unit's
+    users already share its reasons, or `keptAssemblyLinkRefusal` refuses as before). Being a fixed point it is TRANSITIVE: the whole
+    dowel-connected structure of a kept part is kept (moving any part of it would break a joint with a fixed part). A dowel joint
+    in a structure with NO kept part adds nothing: hole rows have words, and a plain dowelled table is described as before. `KeptParts.joined` records each added unit's
     reason, empty when no dowel joint meets a kept part, so every reader is byte for byte as before then. Why (the entry's
     measurement): on a rake-0 stool no apron was kept, so a Refine that moved one left the kept legs' rows behind and broke the
     joint; on the square stool the aprons were kept only through a near-zero compound `across`, which a dropped or rounded

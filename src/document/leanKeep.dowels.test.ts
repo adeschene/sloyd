@@ -77,6 +77,19 @@ describe('fu 682: a part dowelled to a kept part is kept', () => {
     expect(keptNote(doc)).toBeNull();
   });
 
+  it('TRANSITIVE: the whole dowel-connected structure of a kept part is kept (a plain leg dowelled to a dowel-kept apron)', () => {
+    const leg = (name: string, x: number, z: number) => createBoard({ name, posture: 'upright', length: 28, width: 1.5, thickness: 1.5, position: [x, 0, z] });
+    const table = migrateDocument({ ...createDocument('Table'), boards: [leg('Front left', -15, 7.5), leg('Front right', 13.5, 7.5)] });
+    const doc1 = add(table, 'Front left', 'Front right', { ...D, top: 28 });
+    // Front left alone gains a reason of its own: a tilted bore near its foot (keepsExactly).
+    const tilted = { id: 'tilt', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 0.5, along: 'length' as const, alongFrom: 'min' as const,
+      station: 2, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 0.75, tiltAlong: 0.1 };
+    const doc = { ...doc1, boards: doc1.boards.map((b) => (b.name === 'Front left' ? { ...b, holes: [...(b as Board).holes, tilted] } : b)) };
+    const k = keptParts(doc);
+    expect(k.names.sort()).toEqual(['Apron', 'Front left', 'Front right']);
+    expect(whyOf(doc)).toEqual({ 'Front left': 'angled holes', Apron: 'dowelled to a kept part', 'Front right': 'dowelled to a kept part' });
+  });
+
   it('aprons grouped into an assembly: the assembly is kept WHOLE, its kind "dowel joints"', () => {
     const doc1 = fourAprons(rakedStoolDocument(0));
     const g = groupItems(doc1, null, doc1.boards.filter((b) => APRONS.includes(b.name)).map((b) => b.id))!;
