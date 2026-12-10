@@ -1017,7 +1017,18 @@ export function camGrooveRims(h: Hole, g: CamGroove, n = HOLE_SEGMENTS): [V3, V3
     const run: V3[] = [Q1, ...g.below.map((k) => bottom[k]!), Q2];
     return [...openSegs(g.loop), [g.P[0], Q1], [g.P[1], Q2], ...openSegs(run), [Q1, Q2]];
   }
-  // The cam: far ring points ordered by angle about its axis, measured from the bolt's side (φ = 0 there).
+  const run = camFloorRun(h, g, n);
+  return g.case === 'touching' ? closedSegs(run) : openSegs(run);
+}
+
+/**
+ * The CAM's far ring as the groove leaves it (fu 599), at `n` segments (`g` must be `camGroove(cam, n)`): touching, the
+ * closed ring with P in its place between the far-ring vertices it falls between (the ring itself when P IS a vertex, R2);
+ * dipping, the OPEN run `[P, …kept far-ring vertices…, P]` round the side away from the window (the window's run left
+ * out). The ONE ordering: the cam's rims (`camGrooveRims`) draw it, its X-ray floor cap (`holeVoid`) closes it through
+ * the notch. Ordered by angle about the cam's axis, measured from the bolt's side (φ = 0 there).
+ */
+export function camFloorRun(h: Hole, g: CamGroove, n = HOLE_SEGMENTS): V3[] {
   const bolt = mateHole(h);
   const F = h;
   const b = idx(bolt.axis);
@@ -1029,17 +1040,16 @@ export function camGrooveRims(h: Hole, g: CamGroove, n = HOLE_SEGMENTS): [V3, V3
   const rest = ring.filter((v) => !ps.some((p) => eq(p, v)));
   if (g.case === 'touching') {
     if (rest.length === ring.length) {                         // P is no ring vertex: insert it at its angle
-      const all = [...rest, g.P[0]].sort((p, q) => phi(p) - phi(q));
-      return closedSegs(all);
+      return [...rest, g.P[0]].sort((p, q) => phi(p) - phi(q));
     }
-    return closedSegs(ring);
+    return ring;
   }
   const f1 = phi(g.P[0]); const f2 = phi(g.P[1]);
   const lo = Math.min(f1, f2); const hi = Math.max(f1, f2);
   const hiP = f1 >= f2 ? g.P[0] : g.P[1]; const loP = f1 >= f2 ? g.P[1] : g.P[0];
   const key = (p: V3) => { const k = phi(p) - hi; return k < 0 ? k + 2 * Math.PI : k; };
   const kept = rest.filter((v) => { const f = phi(v); return !(f > lo && f < hi); }).sort((p, q) => key(p) - key(q));
-  return openSegs([hiP, ...kept, loP]);
+  return [hiP, ...kept, loP];
 }
 
 /** The bore's board-local box (joinery-holes spec §3.3): mouth to bottom along `axis`, centre ± radius across. Not clipped

@@ -5,7 +5,7 @@ import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners } from './camBolt';
-import { HOLE_EPS, camLoop, holeBottom, holeEnvelope, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
+import { HOLE_EPS, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -367,10 +367,14 @@ export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
   return [...loop(holeRing(h, 0).map((p) => slideToCut(e, h, p))), ...loop(tiltedHole(h) ? holeBottom(h) : holeRing(h, h.depth))];
 }
 
-/** A planar cap of a hole's void: a closed ring, or an ANNULUS between `outer` and the index-aligned `inner` (fu 830). */
-interface VoidCap { outer: readonly V3[]; inner?: readonly V3[] }
-/** One convex piece of a hole's void: its wall between two index-aligned rings, and its caps (fu 830). */
-export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; caps: readonly VoidCap[] }
+/** A planar cap of a hole's void: a closed CONVEX ring (fanned), or an ANNULUS between `outer` and the index-aligned `inner`
+ *  (fu 830); or a planar SIMPLE `polygon`, not necessarily convex, triangulated in its plane (a cam's floor notched by its
+ *  bolt's groove, fu 599). */
+type VoidCap = { outer: readonly V3[]; inner?: readonly V3[]; polygon?: undefined } | { polygon: readonly V3[]; outer?: undefined; inner?: undefined };
+/** One convex piece of a hole's void: its wall between two index-aligned rings, and its caps (fu 830). `open`: the rings are
+ *  OPEN polylines, so the wall has no quad from the last vertices back to the first (that quad is where the piece opens into
+ *  another void: a dipping bolt's pieces at the cam's floor plane, fu 599). */
+export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; caps: readonly VoidCap[]; open?: true }
 
 /**
  * A hole's VOID as convex pieces (X-ray hole voids, fu 830), from the SAME ring helpers the rims (`cutHoleRims`) and the real
@@ -378,6 +382,17 @@ export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; cap
  * into another void: a counterbore's step is an ANNULUS (head ring to bore ring, no disc across the bore) and its bore piece
  * has no mouth cap; a countersink's cone meets its bore with no cap; a cam BOLT's far end opens into the cam (no far cap).
  * An entering bore's mouth is slid onto the cut face, as its rim is.
+ *
+ * A cam pair touching or dipping into the cam's floor (fu 599, spec §5.5) takes every point from `camGroove`, the far run
+ * from `camFloorRun` (the rims'). Touching: the bolt runs to the groove's closed loop (P in place of the extreme generator's
+ * loop vertex); the cam's floor cap is the far ring with P in it (still on the circle, so convex: fanned); its wall stays
+ * the n-gon prism's. Dipping: the CAM is one piece, its floor cap the `polygon` run P … P closed through the notch
+ * (P → its Q → the other Q → the other P), so no cap covers the window. The BOLT is two pieces split by the floor plane,
+ * both `open` there: above, mouth `[M₁, …, M₂]` to the groove's open loop `[P₁, …, P₂]` (the not-below generators, walked
+ * as the loop is, a crossing ON a generator (R6) standing in for it), its far end open into the cam; under, the groove,
+ * mouth `[M₁, below…, M₂]` to bottom `[Q₁, below…, Q₂]`, both capped. The mouth is SPLIT at M₁, M₂ (the mesh keeps each
+ * crossing facet whole, R9, but one piece across the floor would not be convex), so the two mouth chords the floor
+ * crosses are the only rim segments that are not void edges: each is two (through its M).
  */
 export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
   const e = cutEntry(board, h);
@@ -398,9 +413,48 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
     return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [{ outer: boreFar }] }];
   }
   const mouth = holeRing(h, 0);
+  const groove = h.mate ? camGroove(h) : null;
+  if (groove) return camGrooveVoid(h, mouth, groove);
   if (h.mate?.role === 'cam') return [{ walls: [mouth, camLoop(h)], caps: [{ outer: mouth }] }];
   const far = !tiltedHole(h) ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
   return [{ walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] }];
+}
+
+/** `holeVoid`'s pieces of a cam pair touching or dipping into the cam's floor (fu 599; the layout is `holeVoid`'s doc). */
+function camGrooveVoid(h: Hole, mouth: V3[], g: CamGroove): readonly VoidPiece[] {
+  if (h.mate!.role === 'bolt') {
+    const walls: [V3[], V3[]] = [mouth, holeRing(h, h.depth)];
+    const run = camFloorRun(h, g);
+    if (g.case === 'touching') return [{ walls, caps: [{ outer: mouth }, { outer: run }] }];
+    // The run is [hiP, …, loP]: close it through the notch, loP → its Q → the other Q → hiP.
+    const [Q1, Q2] = g.Q!;
+    const lo = run[run.length - 1] === g.P[0] ? [Q1, Q2] : [Q2, Q1];
+    return [{ walls, caps: [{ outer: mouth }, { polygon: [...run, ...lo] }] }];
+  }
+  if (g.case === 'touching') return [{ walls: [mouth, g.loop], caps: [{ outer: mouth }] }];
+  const n = mouth.length;
+  const at = (k: number) => ((k % n) + n) % n;
+  const first = g.below[0]!; const last = g.below[g.below.length - 1]!;
+  const [M1, M2] = g.M!; const [Q1, Q2] = g.Q!;
+  const same = (p: V3, q: V3) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2];
+  // The not-below generators as the loop walks them (descending from first − 1 to last + 1); a crossing ON a generator (R6:
+  // its M is that mouth vertex's numbers) is the crossing itself, not repeated.
+  const u1 = at(first - 1); const u2 = at(last + 1);
+  const on1 = same(M1, mouth[u1]!); const on2 = same(M2, mouth[u2]!);
+  const top: V3[] = [M1];
+  for (let k = first - 1; at(k) !== last; k -= 1) {
+    const kk = at(k);
+    if (!(kk === u1 && on1) && !(kk === u2 && on2)) top.push(mouth[kk]!);
+  }
+  top.push(M2);
+  if (top.length !== g.loop.length) throw new Error("holeVoid: the groove's loop does not match its generators");
+  const bottom = holeRing(h, h.depth);
+  const under: V3[] = [M1, ...g.below.map((k) => mouth[k]!), M2];
+  const floor: V3[] = [Q1, ...g.below.map((k) => bottom[k]!), Q2];
+  return [
+    { walls: [top, g.loop], caps: [{ outer: top }], open: true },
+    { walls: [under, floor], caps: [{ outer: under }, { outer: floor }], open: true },
+  ];
 }
 
 /**

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type * as THREE from 'three';
 import { boardExtents, createBoard, partGeometry } from '../document/document';
-import { HOLE_SEGMENTS, defaultCounterboredScrew, defaultCountersunkScrew, holePieces, type Hole } from '../document/holes';
-import { camPart } from '../document/camBoltFixtures';
+import { HOLE_SEGMENTS, camGroove, defaultCounterboredScrew, defaultCountersunkScrew, holePieces, mm, type Hole } from '../document/holes';
+import { holeVoid } from '../document/document';
+import type { V3 } from '../document/angleCuts';
+import { camPart, hafele } from '../document/camBoltFixtures';
 import type { AngleCut, Board, HoleRow } from '../document/types';
 import { holeVoidGeometry } from './holeVoids';
 
@@ -129,4 +131,68 @@ describe('holeVoidGeometry (fu 830)', () => {
     // the turn's map may reflect an axis: the winding is judged after it, so the volume stays positive
     near(volume(geo(b)), prism(0.25, 0.5));
   });
+});
+
+/*
+ * fu 599 (spec §5.5): a dipping pair. Bounds from outside the emitter: the n-gon prism's own area formulas and the cap
+ * polygon's shoelace area (in the floor plane), and a triangle count from the pieces' ring lengths.
+ */
+const triArea = (t: number[]) => {
+  const u = [t[3]! - t[0]!, t[4]! - t[1]!, t[5]! - t[2]!]; const v = [t[6]! - t[0]!, t[7]! - t[1]!, t[8]! - t[2]!];
+  return Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2;
+};
+/** A planar polygon's area by the shoelace sum over the two coordinates other than `drop`. */
+const shoelace = (poly: readonly V3[], drop: number) => {
+  const [u, v] = [0, 1, 2].filter((i) => i !== drop) as [number, number];
+  let s = 0;
+  poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]!; s += p[u]! * q[v]! - q[u]! * p[v]!; });
+  return Math.abs(s) / 2;
+};
+const dipPair = (b: Board) => {
+  const holes = partGeometry(b).holes;
+  const bolt = holes.find((h) => h.mate?.role === 'cam')!;
+  const cam = holes.find((h) => h.mate?.role === 'bolt' && h.index === bolt.index)!;
+  return { cam, bolt };
+};
+
+describe('holeVoidGeometry of a dipping cam pair (fu 599)', () => {
+  it.each<[string, () => Board]>([['Häfele', () => hafele(0.75)], ['deep', () => hafele(0.75, mm(10.5))]])(
+    "the cam's floor is its notched polygon, triangulated whole and once: %s", (_, make) => {
+      const b = make();
+      const { cam } = dipPair(b);
+      const poly = holeVoid(b, cam)[0]!.caps[1]!.polygon!;
+      const g = holeVoidGeometry(b, [cam])!;
+      const ts = tris(g);
+      expect(ts.length).toBe(2 * N + (N - 2) + (poly.length - 2));
+      const R = cam.radius;
+      const side = 2 * R * Math.sin(Math.PI / N);
+      const ngon = (N / 2) * R * R * Math.sin((2 * Math.PI) / N);
+      const a = ['length', 'width', 'thickness'].indexOf(cam.axis);
+      const floor = shoelace(poly, a);
+      expect(floor).toBeLessThan(ngon);                        // the notch is out of it
+      near(ts.reduce((s, t) => s + triArea(t), 0), N * side * cam.depth + ngon + floor);
+    });
+
+  it.each<[string, () => Board]>([['Häfele', () => hafele(0.75)], ['deep', () => hafele(0.75, mm(10.5))]])(
+    'the bolt draws no face in the floor plane, and every triangle its pieces count: %s', (_, make) => {
+      const b = make();
+      const { cam, bolt } = dipPair(b);
+      expect(camGroove(bolt)!.case).toBe('dipping');
+      // The floor's local coordinate: the cam alone has exactly two values on its axis, the mouth's (on the stock face) and
+      // the floor's (inside the stock).
+      const cg = tris(holeVoidGeometry(b, [cam])!);
+      const ext = boardExtents(b);
+      let floor = NaN; let axis = -1;
+      for (const x of [0, 1, 2]) {
+        const vals = [...new Set(cg.flatMap((t) => [t[x]!, t[x + 3]!, t[x + 6]!]))];
+        if (vals.length === 2) { axis = x; floor = vals.find((v) => Math.abs(v) < ext[x]! / 2 - 1e-6)!; }
+      }
+      expect(axis).toBeGreaterThanOrEqual(0);
+      const ts = tris(holeVoidGeometry(b, [bolt])!);
+      const onFloor = (t: number[]) => [0, 1, 2].every((k) => Math.abs(t[3 * k + axis]! - floor) < 1e-6);
+      expect(ts.filter(onFloor)).toEqual([]);
+      const [above, under] = holeVoid(b, bolt);
+      const A = above!.walls[0].length; const B = under!.walls[0].length;
+      expect(ts.length).toBe(2 * (A - 1) + (A - 2) + 2 * (B - 1) + 2 * (B - 2));
+    });
 });
