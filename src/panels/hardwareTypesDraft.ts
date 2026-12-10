@@ -1,6 +1,7 @@
 import { cleanName } from '../document/names';
 import { nextId } from '../document/ids';
 import { PACK_SIZE_MAX, sameHardwareType } from '../document/hardwareModel';
+import { HARDWARE_LINK_POINTER } from '../document/hardware';
 import type { HardwareType } from '../document/types';
 import { keptPrice, priceText } from './priceDraft';
 
@@ -11,8 +12,9 @@ import { keptPrice, priceText } from './priceDraft';
  */
 export type HardwareField = 'name' | 'packSize' | 'pricePerPack';
 export interface HardwareRow { id: string; original: HardwareType | null; draft: Record<HardwareField, string>; deleted: boolean }
-/** `usedBy` counts the placed holders using a type, read off the STORED document (`hardwareUsedBy`). */
-export interface HardwareCtx { usedBy: (typeId: string) => number }
+/** `usedBy` counts the placed holders using a type, read off the STORED document (`hardwareUsedBy`); `linkedBy` those of them
+ *  whose use is a hole-row link (`hardwareLinkedBy`, fu 668), absent as none. */
+export interface HardwareCtx { usedBy: (typeId: string) => number; linkedBy?: (typeId: string) => number }
 
 const WHOLE_RE = /^\d+$/;
 
@@ -61,7 +63,9 @@ const nameTyped = (r: HardwareRow) => r.original === null || nameKey(r) !== keyO
 export function hardwareRowRefusal(r: HardwareRow, rows: readonly HardwareRow[], ctx: HardwareCtx): string | null {
   if (r.deleted) {
     const n = r.original ? ctx.usedBy(r.id) : 0;
-    return n === 0 ? null : `Used by ${n} — remove it from them first.`;
+    if (n === 0) return null;
+    // fu 668: a link is not removed in the Hardware section but in its hole row's Takes; say where.
+    return (ctx.linkedBy?.(r.id) ?? 0) > 0 ? `Used by ${n} — remove it from them first. ${HARDWARE_LINK_POINTER}` : `Used by ${n} — remove it from them first.`;
   }
   const key = nameKey(r);
   if (!key) return 'Give the hardware type a name.';

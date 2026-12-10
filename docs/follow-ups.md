@@ -9581,6 +9581,7 @@ drawings to the table's rows (as the joint callouts key joints) are not built.
 **668. A pointer from the read-only link line to Holes.** The Hardware section shows a hole link as a read-only line with no hint
 that it is edited in the row's Takes block; deleting a type only links use says "Used by N — remove it from them first" with no
 route there (final review, minor 4). **Status:** open (small; wording to agree; ask first).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10d` (the user picked it; no schema change, rollback free). (a) The Hardware section shows, under a part's read-only link lines (only while it has one), `HARDWARE_LINK_POINTER`: "Hardware linked to a hole row is changed in that row's Takes, under Holes." (b) Deleting a type that any placed holder uses through a LINK adds the same sentence after "Used by N — remove it from them first."; the count split comes from `hardware.ts` (`hardwareLinkedBy`, inv 55's one counting home), passed as `HardwareCtx.linkedBy` from App through the Materials dialog; a type used only through typed entries, or through the derived biscuit, Domino or dowel counts, keeps the old sentence. Claude's call, recorded: the derived uses' "remove it from them first" is not reworded here (they are removed by removing their slots, mortises or rows; outside this entry). Wording is a draft for the copy review fu 1010. Tests: `hardware.test.ts`, `hardwareTypesDraft.test.ts`, `Hardware.test.tsx`, `MaterialsDialog.test.tsx` (each "fu 668"); mutated: `hardwareLinkedBy` counting any use, the tail always added, the dialog not passing `linkedBy`, each goes red (showing the pointer without the `links.length` test is an equivalent mutant: the section reads the part only while it has a link).
 
 **669. Refine's role linking: drop a link whose row is not found.** `followRows`/`relinked` (`roleLinks.ts`) keep a link's OLD id when
 its row is not found in a candidate; since a candidate's ids are a permutation of the same ids, that id would name another row.
@@ -13436,5 +13437,7 @@ above 1/4"); it stays as the guard.
 
 **1010. Copy review: the words new in follow-ups 2026-12-10d (fu 752, 668).** Claude's drafts, to show the user before merge. fu 752
 (`rectTenonText.ts` `wedgesAcrossGrainNote`, under a wedged tenon's line in Properties): "These wedges spread across Post's grain and could
-split it. Wedges should press the mortise's end-grain walls." Each pinned by its test.
+split it. Wedges should press the mortise's end-grain walls." fu 668 (`hardware.ts` `HARDWARE_LINK_POINTER`, under a part's link lines in its
+Hardware section, and after "Used by N — remove it from them first." when a deleted type is used through a hole-row link): "Hardware
+linked to a hole row is changed in that row's Takes, under Holes." Each pinned by its test.
 **Status:** open (owed to the user before merge).
