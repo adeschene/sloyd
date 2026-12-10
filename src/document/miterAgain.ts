@@ -17,15 +17,21 @@ import { EPS } from './tolerance';
  * the kind, a trial document without their old slots (the ONE writers, `withMiterSlots` / `withMiterKeys`, per STORAGE GROUP through
  * `stripPerGroup`), then the planner on the trial RESTRICTED to them (`SplineScope` / `KeyScope`, `PlanScope`'s pattern). On Auto a
  * corner KEEPS its old values (`SplineKept` / `KeyKept`): kerf, depth and material (on both halves or neither, inv 68), and for a
- * spline its through flag (always: a through slot never pairs with a stopped one, C3), its count and its place across. The plan's
+ * spline its through flag (only on As now, `through: null`: a through slot never pairs with a stopped one, C3), its count and its place across. The plan's
  * `parts` are full boards relative to the ORIGINAL document (every part the trial strips is a planned part, `assertCovers`), so
  * `applySplines` / `applyKeys` write the removal and the plan in ONE document (one `edit()`). Old slots may be FAULTED after a
  * resize: stripping them is the point. Its own module (as `looseAgain.ts`): `biscuits.ts` imports `splines.ts`. Pure; every
  * sentence is `splineText.ts`' or `keyText.ts`'.
  */
 
-/** Spline again's fields: Spline the miters' with Count Auto (null): each corner keeps its old count. */
-export type SplineAgainFields = Omit<SplineFields, 'count'> & { count: number | null };
+/** Again's `As now` for the Material field (fu 792): keep each corner's own material. Distinct from `null` (Same as the part) and from any id. */
+export const KEEP: unique symbol = Symbol('keep');
+
+/** Spline again's fields: Spline the miters' with Count Auto (null): each corner keeps its old count. `through` null is `As now` (each
+ *  corner keeps its kind); a boolean converts every corner to it (fu 793). `material` `KEEP` is `As now`; null removes it, an id sets it (fu 792). */
+export type SplineAgainFields = Omit<SplineFields, 'count' | 'through' | 'material'> & { count: number | null; through: boolean | null; material: string | null | typeof KEEP };
+/** Key again's fields (fu 792): Key the miters' with `material` `KEEP` as `As now`. */
+export type KeyAgainFields = Omit<KeyFields, 'material'> & { material: string | null | typeof KEEP };
 
 /** The slot's near face from its part's INSIDE face (fu 772's Across) on a CASE corner, or null (Auto: centred) when the corner is a
  *  frame corner or the slot sits centred across the shared face of its side `w` (to 1e-9, at its own kerf). */
@@ -58,13 +64,15 @@ export function splineAgainPlan(doc: SloydDocument, ids: readonly string[], f: S
     const w = c.sides.find((s) => old.some((o) => o.s === s))!;
     const mine = old.filter((o) => o.s === w).map((o) => o.x);
     const x0 = mine[0]!;
-    const through = isThroughSlot(x0);
+    const was = isThroughSlot(x0);
+    // `converts` is an equivalent (dead) term: the planner ignores count for a through slot, so `converts || was` equals `was` in effect.
+    const converts = f.through !== null && f.through !== was;
     kept.set(jointKey(c.sides.map((s) => s.b.id)), {
-      through,
-      ...(f.count === null ? { count: through ? 1 : mine.length } : {}),
+      ...(f.through === null ? { through: was } : {}),
+      ...(f.count === null ? { count: converts || was ? 1 : mine.length } : {}),
       ...(f.kerf === null ? { kerf: x0.short } : {}),
       ...(f.depth === null ? { depth: x0.depth } : {}),
-      ...(f.material === null ? { material: x0.material ?? null } : {}),
+      ...(f.material === KEEP ? { material: x0.material ?? null } : {}),
       ...(f.across == null ? { across: keptAcross(c, w, x0) } : {}),
     });
     for (const { s, x } of old) drop.set(s.b.id, (drop.get(s.b.id) ?? new Set()).add(x.id));
@@ -75,7 +83,7 @@ export function splineAgainPlan(doc: SloydDocument, ids: readonly string[], f: S
   const shared = sharedOutsideSelection(doc, [...new Set(written)], ids);
   if (shared) return splineAgainLinked(shared.part, shared.other);
   const { trial, parts: stripped } = stripPerGroup(doc, drop, (b: Board, off) => withMiterSlots(b, miterSlotsOf(b).filter((x) => !off.has(x.id))));
-  const plan = splinePlan(trial, ids, { ...f, count: f.count ?? 1 }, {
+  const plan = splinePlan(trial, ids, { ...f, count: f.count ?? 1, through: f.through ?? false, material: f.material === KEEP ? null : f.material }, {
     only: (s) => kept.has(jointKey(s)),
     kept: (s) => kept.get(jointKey(s)) ?? null,
   });
@@ -90,7 +98,7 @@ export function splineAgainPlan(doc: SloydDocument, ids: readonly string[], f: S
  * them, each corner keeping, where the field is Auto, its old kerfs' kerf, depth and material (from the first side that holds
  * any). The count follows the field (Auto re-derived from the edge run). Any planner refusal refuses the WHOLE action.
  */
-export function keyAgainPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields): KeyPlan | string {
+export function keyAgainPlan(doc: SloydDocument, ids: readonly string[], f: KeyAgainFields): KeyPlan | string {
   const flat = flatDocument(doc);
   const all = keyCorners(flat, ids);
   if (typeof all === 'string') return all;
@@ -106,7 +114,7 @@ export function keyAgainPlan(doc: SloydDocument, ids: readonly string[], f: KeyF
     kept.set(jointKey([c.a, c.b]), {
       ...(f.kerf === null ? { kerf: x0.kerf } : {}),
       ...(f.depth === null ? { depth: x0.depth } : {}),
-      ...(f.material === null ? { material: x0.material ?? null } : {}),
+      ...(f.material === KEEP ? { material: x0.material ?? null } : {}),
     });
     for (const { id, x } of old) drop.set(id, (drop.get(id) ?? new Set()).add(x.id));
     written.push(c.a, c.b);
@@ -115,7 +123,7 @@ export function keyAgainPlan(doc: SloydDocument, ids: readonly string[], f: KeyF
   const shared = sharedOutsideSelection(doc, [...new Set(written)], ids);
   if (shared) return keyAgainLinked(shared.part, shared.other);
   const { trial, parts: stripped } = stripPerGroup(doc, drop, (b: Board, off) => withMiterKeys(b, miterKeysOf(b).filter((x) => !off.has(x.id))));
-  const plan = keyPlan(trial, ids, f, {
+  const plan = keyPlan(trial, ids, { ...f, material: f.material === KEEP ? null : f.material }, {
     only: (s) => kept.has(jointKey(s)),
     kept: (s) => kept.get(jointKey(s)) ?? null,
   });

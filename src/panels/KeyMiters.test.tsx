@@ -174,3 +174,54 @@ describe('Remove keys (R3)', () => {
     expect(screen.getByText('Removed 4 key kerfs.')).toBeTruthy();
   });
 });
+
+describe('As now on Key again (fu 792)', () => {
+  const mat = () => screen.getByLabelText('Key material') as HTMLSelectElement;
+  const keys = () => worldParts(s().doc).flatMap((b) => b.miterKeys ?? []);
+  const keyed = (material: string | null) => {
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().keyMiters(BOX, { ...AUTO, count: 1, material }); });
+    open(s().doc, BOX);
+  };
+  it('Material lists As now first when Again is offered, and defaults to it', () => {
+    keyed(null);
+    expect(Array.from(mat().options).map((o) => o.text).slice(0, 2)).toEqual(['As now', 'Same as the part']);
+    expect(mat().value).toBe('__keep');
+  });
+  it('As now keeps a key material; Same as the part + Again removes it', async () => {
+    const user = userEvent.setup();
+    keyed('walnut');
+    expect(keys().every((k) => k.material === 'walnut')).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Key again' }));
+    expect(keys().every((k) => k.material === 'walnut')).toBe(true);
+    await user.selectOptions(mat(), 'Same as the part');
+    await user.click(screen.getByRole('button', { name: 'Key again' }));
+    expect(keys().length).toBeGreaterThan(0);
+    expect(keys().every((k) => k.material === undefined)).toBe(true);
+  });
+  it('on an unkeyed selection there is no As now, and Key the miters submits null', async () => {
+    const user = userEvent.setup();
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    expect(Array.from(mat().options).map((o) => o.text)).not.toContain('As now');
+    const fn = vi.fn(() => ({ corners: 4, perCorner: 1 }));
+    act(() => useStore.setState({ keyMiters: fn }));
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(BOX, { ...AUTO, material: null });
+  });
+  it('a stale draft resets to Same as the part when Again stops being offered', () => {
+    keyed(null);
+    act(() => { s().removeKeys(BOX); });
+    expect(keys().length).toBe(0);
+    expect(mat().value).toBe('');
+  });
+  it('comes back as As now when Again is offered again (undo), and Key again keeps walnut', async () => {
+    const user = userEvent.setup();
+    keyed('walnut');
+    act(() => { s().removeKeys(BOX); });
+    expect(mat().value).toBe('');
+    act(() => { s().undo(); });
+    expect(mat().value).toBe('__keep');
+    await user.click(screen.getByRole('button', { name: 'Key again' }));
+    expect(keys().length).toBeGreaterThan(0);
+    expect(keys().every((k) => k.material === 'walnut')).toBe(true);
+  });
+});

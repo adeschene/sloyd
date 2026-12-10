@@ -48,7 +48,9 @@ function move(what: (doc: SloydDocument) => unknown): number {
   return performance.now() - start;
 }
 function minOf9(what: (doc: SloydDocument) => unknown): number {
-  for (let i = 0; i < 3; i += 1) move(what);
+  // 20 warm-ups (fu 1015 (b), as fu 984): with 3, the first guard in the file sometimes ran all 9 cold (a minimum of 3.3 ms against
+  // a warm 0.9) and failed alone; the bounds are unchanged.
+  for (let i = 0; i < 20; i += 1) move(what);
   return Math.min(...Array.from({ length: 9 }, () => move(what)));
 }
 

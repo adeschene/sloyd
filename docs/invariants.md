@@ -1302,7 +1302,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     true swept surface's, memoised per (view, profile), per face (a ~0.005 rad step at a tangent point, accepted); a B1 run-out cap
     takes the cutter's. Its rebuild guards (`curvesPerf`, MINIMUM of 9): the apron, notch and 1/2" roundover loop at 40 ms;
     the 2" roundover loop, thumbnail loop and B1 front back at 40 after chunk c1; after chunk c2 the bead loop 51, cove 48, ogee 61, two-side cove 48 and
-    two loops 51 ms (never raised) — the worst of four minimums (alone twice, full twice) + 25%, lowered only, fu 393/394. **A shaped part is ONE geometry (`partMesh`),
+    two loops 51 ms (never raised) — the worst of four minimums (alone twice, full twice) + 25%, lowered only, fu 393/394. Since fu 1015 (b)
+    `curvesPerf`'s `minOf9` REPEATS a round whose minimum is over its bound, at most 3 rounds, keeping the LOWEST minimum (a contended
+    moment under full-suite load; a real regression is over the bound in every round); the bounds are unchanged. **A shaped part is ONE geometry (`partMesh`),
     never memoised on the bodies (they are shared across poses and ids). An exact twin seam draws nothing without `minusCover` (`faceCover`), judged by area, grain and normals against the reference route (`twinSkip.test.ts`).** b2's
     STOPS are watertight too (every b2 fixture, the station runs, the 36 `cornerGap` rows and the 14 overlap cases, a bore beside a
     run-out; caps uncracked), shaded by `stopRunoutNormals` (the revolved normal, memoised on the frozen bodies as a2's), except a
@@ -1623,7 +1625,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     and Refine AUTHOR curves in world words (below; Refine carries only what no world form expresses, inv 56; profiles are AUTHORED,
     below, except on a part whose ORIGINAL had curves or on a two-side run); joinery rules out only the joint kinds whose zone one
     enters; Repair accepts them (inv 41); the design checks read a curved part's real bodies (inv 38). `viewport/curvesPerf.test.ts` guards the rebuild (≤40 ms per preset and a two-axis part,
-    a hand-edited non-convex waste too since fu 368, the four-edge cove, bead and ogee tops since edge profiles (the ogee top back to 40 in chunk c1); MINIMUM of 9, wall-clock).
+    a hand-edited non-convex waste too since fu 368, the four-edge cove, bead and ogee tops since edge profiles (the ogee top back to 40 in chunk c1); MINIMUM of 9, wall-clock;
+    a round over its bound is repeated, at most 3 rounds, the lowest minimum kept, fu 1015 (b)).
     **Edge profiles are stored as `ProfileCut`s** (`Board.profiles`, schema 18; profile runs a1): every geometry, word and fault
     reader (bodies, edges, drawings, silhouettes, snap points, stockProbe, diagrams, bench lines, keys, hole faults, the cut list,
     the mesh and UV signature) reads the part through `geometryBoard`, which presents each profile as the exact `CurveCut` chunk 1
@@ -3743,6 +3746,34 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       miter's across from its long point as before; the PACKED row keeps its slide direction. So equal corners write equal rows; each stored row's `station` and `inset` are chosen ≥ 0 (inv 50); a typed depth is judged by
       faults only. Spline the miters and Key the miters refuse an end that is dowelled, and Dowel the miters one that is splined or keyed
       (the both-ways rule). Words: `dowelText.ts`.
+    - **Dowel again and Remove dowels (fu 818; follow-ups 2026-12-10h, NO schema change; spec
+      `2026-12-10-sloyd-again-edits-and-dowels-design.md` §B):** `dowelAgain.ts` `dowelAgainPlan` is the ONE dowel re-planner and
+      `removeDowelsPlan` the ONE remover (`removableDowelCount` its count over the SAME walk, `removeDrop`, nothing written: the panel's
+      number). An end's DOWEL ROWS are `dowelEndRows(b, end)`: `dowelRow` rows (single, blind, headless, not cam) on the `length` face
+      from that end with `entryWoodDepth` defined (entering through the end cut's face). **Dowel again**: `dowelCorners` over the
+      selection (a finder refusal refuses, as Dowel the miters); the DOWELLED corners are those where either end holds dowel rows, else
+      `DOWEL_AGAIN_NOTHING`; C9 (`sharedOutsideSelection`) over their parts; a trial with those ends' dowel rows stripped per storage group
+      (`stripPerGroup`); then `dowelPlan` on the trial through its scope seam `{ only, kept }` (`DowelScope`, `SplineScope`'s pattern: `only`
+      applied right after the finder, BEFORE the already checks; `kept` merged over the fields per corner into `dowelLayout`; no scope:
+      byte for byte as before); `assertCovers`. Where a field is Auto a corner KEEPS (`DowelKept`), from the first side holding rows: its
+      diameter; its depth in the wood (`entryWoodDepth`), snapped onto the planner's OWN depth grid (`dowelDepthGrid(units)`: 1/16", or
+      whole mm) ONLY when within `EPS` of a grid point (a read-back carries a few ulps of noise; an off-grid typed depth stays as read;
+      a 1e-9 lattice moved whole-mm metric depths, inv 40); and its count, ONLY when within `DOWEL_COUNT_MIN`..`DOWEL_COUNT_MAX`
+      (else Auto). A KEPT depth takes the TYPED path: judged by the hole decider only, the Auto too-thin rule does not re-fire. Any
+      planner refusal refuses the WHOLE action; dowelPlan's link post-condition and pair assertion still run. A leftover HEADED bore is
+      not an entering bore, so it stays and the new rows meet it: refused by `holeFaults` ("would run into another hole"), not by
+      `dowelAlready` (which fires only on a leftover entering bore that is not a dowel row, a cam row). **Remove dowels** (no finder: a
+      leaning or compound corner would make it unreachable) takes both rows of every `dowelPairings` pair with a row on a selected part
+      (wherever the partner is), plus each UNPAIRED `dowelEndRows` row on a selected part (a lone half, entering through an end cut, an
+      orphan of a deleted part); **never an unpaired face bore (a shelf pin or screw), a cam row or a headed row**. An apron's dowels are
+      dowel pairs and are taken (a dowel is a dowel; Fit then finds no apron and does nothing, checks report it hanging, inv 39 (d)).
+      C9 over every part written, partners included; then **EVERY world part of a taken part's STORAGE GROUP is named too, with the
+      group's union of row ids** (`storageGroupOf`), so a Shape's users and every placement agree, **a Shape is never split** (inv 45),
+      and the `linkSplit` post-condition (`dowelLinkSplit`) runs on the written trial. Hardware links on removed rows are pruned by
+      `edit()` (inv 55); Dowel types stay (their count is derived, so they read zero). Store `dowelMitersAgain` and `removeDowels`: decided
+      before `edit()`, ONE `edit()`, ONE undo entry, `judgeHeld()` after, silent no-ops while exploded or gesturing, null for a stale id.
+      The Dowel panel offers `Dowel again` / `Remove dowels` with the Remove count beside them while a selected part holds a
+      `dowelEndRows` row (a cheap read, not the finder), even when no corner is found.
     - **A LOOSE apron** (fu 674 residue, the apron loose tenon round, spec `2026-12-02-sloyd-apron-loose-tenon-design.md`; NO schema
       change, rollback free): the same apron with a loose-tenon pair (inv 71: two blind mortises, nothing else stored) at each end face
       into its leg. **Add apron's `Loose tenon` joint** (`apronPlan` with `joint: 'loose'`, `loosePlan`) frames the apron exactly as the
@@ -4374,12 +4405,24 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Spline again, Remove splines and Across (fu 771, 772, R3; 2026-12-10, no schema change; spec
       `2026-12-10-sloyd-cam-support-again-actions-design.md` §3–§5):** `miterAgain.ts` `splineAgainPlan` is the ONE spline re-planner
       (`splinePlan` over a trial document with the selected corners' spline slots stripped per storage group, restricted by its scope;
-      on Auto it keeps each corner's kerf, depth, material, through flag and count, and an off-centre case slot's across place;
+      on Auto it keeps each corner's kerf, depth, count and an off-centre case slot's across place;
       `assertCovers`), `removeSplinesPlan` the ONE remover (every non-biscuit slot on the selected parts plus each one's `splineJoints`
       partner); both refuse linked storage outside the selection (C9) before any mutation; ONE undo entry. **Across** is a planner
       input, never a new stored field: the distance from a CASE miter's inside face to the slot, the same physical face on both parts,
       written through `worldSlot0` as `insetFrom`/`inset` (inv 44); Auto is centred, byte for byte as before; a FRAME corner (no inside
       face across it) refuses a typed Across; the Auto depth's wall rule is judged per side at the slot's actual place.
+    - **As now: Spline again converts a corner's KIND and MATERIAL only on an explicit choice (fu 792, 793; follow-ups 2026-12-10h, no
+      schema change; spec `2026-12-10-sloyd-again-edits-and-dowels-design.md` §A).** `SplineAgainFields.through` is `boolean | null` and
+      `material` is `string | null | KEEP` (`miterAgain.ts` `KEEP`, a unique symbol, distinct from `null` = Same as the part and from any
+      id). `through: null` (`As now`) keeps each corner's kind; a boolean CONVERTS every re-planned corner to it — stopped → through writes
+      ONE through slot (no run stored, the PROHIBITION above), through → stopped takes the Count field, Auto being 1 (Spline the miters'
+      default; no Auto count rule for splines). `material: KEEP` keeps each corner's own (on both halves or neither); `null` writes none
+      (a picked wood is taken off); an id writes it on both halves. C3 holds because a conversion re-plans BOTH halves. The panel: the
+      Slots and Material selects' first option, `As now` (`SPLINE_AS_NOW`, value `KEEP_VALUE`), shown ONLY while Again is offered (a
+      selected part holds a spline slot) and the default then; the draft resets to Stopped / Same as the part when Again stops being
+      offered, and RETURNS to `As now` when Again is offered again (a Remove then Undo keeps the kind and wood; the panel stays mounted; both
+      adjusted during render, as the stale-material reset, which resets to `As now` while offered). Spline the miters reads
+      `As now` as its old defaults (Stopped, Same as the part). Count and the stops stay shown unless Slots is Through.
     - **Biscuit again and Remove biscuits (Biscuit again round, fu 836/852; spec `2026-11-10-sloyd-biscuit-again-design.md`, no schema change):**
       `biscuits.ts` `biscuitAgainPlan` (miters) and `buttAgainPlan` (joints) are the ONE re-planners (the fresh planners over a trial document
       with the old slots of the biscuited joints removed, restricted by `PlanScope`; Size Auto keeps each joint's size), and
@@ -4528,9 +4571,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - Residue: follow-ups 801–813 (copy review 801).
 
     - **Key again and Remove keys (fu 806, R3; 2026-12-10, no schema change):** `miterAgain.ts` `keyAgainPlan` is the ONE key
-      re-planner (`keyPlan` over a trial document with the selected corners' kerfs stripped per storage group; on Auto it keeps kerf,
-      depth and material and re-derives the count), `removeKeysPlan` the ONE remover (every kerf on the selected parts plus each one's
-      `keyJoints` partner); C9 refusal before any mutation; ONE undo entry.
+      re-planner (`keyPlan` over a trial document with the selected corners' kerfs stripped per storage group; on Auto it keeps kerf
+      and depth and re-derives the count), `removeKeysPlan` the ONE remover (every kerf on the selected parts plus each one's
+      `keyJoints` partner); C9 refusal before any mutation; ONE undo entry. **Material is As now (fu 792, follow-ups 2026-12-10h):**
+      `KeyAgainFields.material` is `string | null | KEEP`, as inv 68's Spline again: `KEEP` (the panel's `As now`, `KEY_AS_NOW`, shown only
+      while Again is offered and the default then, returning to it when Again is offered again) keeps each corner's own, `null` takes a picked wood off, an id writes it on both halves.
+      **A kerf edited in place (fu 810, RULED 2026-12-10 by the user, option (a)):** Key again keeps fu 806's Auto count rule, so a typed
+      kerf, depth or material with Count on Auto may come back with a different number of keys; typing the Count too edits in place
+      (both halves, count unchanged, the joint still recognised; pinned in `miterAgain.test.ts`).
 70. **A face biscuit slot is a STORED feature on one of a part's six stock faces (schema 43: `Board.biscuitSlots?`); `biscuitSlots.ts` is
     its ONE home (the field table, the canonical order, the mirrors, `stockFace` the ONE face frame, the prism, the place), `biscuitSlotFaults.ts`
     `biscuitSlotFaults` its ONE fault decider (CONSERVATIVE, every judged vertex a floor vertex), `miterSlots.ts` `lensOn` the ONE lens core

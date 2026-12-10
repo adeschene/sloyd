@@ -866,6 +866,8 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
       <MiterSlotsPart board={board} />
       {/* Spline again / Remove splines for ONE part (R3): only the Again / Remove row, while the part holds a spline slot. */}
       <SplineMiters ids={oneId} />
+      {/* Remove dowels / Dowel again for ONE part (fu 818): only the Again / Remove row, while the part holds a dowel row at an end (a lone orphaned half). */}
+      <DowelMiters ids={oneId} />
       <FaceSlotsPart board={board} />
       {/* Biscuit again / Remove for ONE part (spec §6): only the Again / Remove row, while the part holds a slot of the kind. */}
       <BiscuitMiters ids={oneId} />

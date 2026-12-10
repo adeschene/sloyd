@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store/store';
-import { flatDocument } from '../document/tree';
+import { flatDocument, worldParts } from '../document/tree';
+import { dowelEndRows, removableDowelCount } from '../document/dowelAgain';
 import { DOWEL_COUNT_MAX, DOWEL_COUNT_MIN, dowelCorners } from '../document/dowelledMiters';
 import {
-  DOWEL_BUTTON, DOWEL_COUNT, DOWEL_FIELD_COUNT, DOWEL_FIELD_DEPTH, DOWEL_FIELD_DIAMETER, DOWEL_HEADING, DOWEL_SIZE_POSITIVE,
+  DOWEL_AGAIN_BUTTON, DOWEL_BUTTON, DOWEL_REMOVE_BUTTON, dowelHolesCount, dowelsRemovedNote, DOWEL_COUNT, DOWEL_FIELD_COUNT, DOWEL_FIELD_DEPTH, DOWEL_FIELD_DIAMETER, DOWEL_HEADING, DOWEL_SIZE_POSITIVE,
   dowelCornersLine, dowelDone,
 } from '../document/dowelText';
 import { holeLengthText } from '../document/holeText';
@@ -20,7 +21,13 @@ export function DowelMiters({ ids }: { ids: string[] }) {
   const doc = useStore((s) => s.doc);
   const units = doc.units;
   const dowelMiters = useStore((s) => s.dowelMiters);
+  const dowelMitersAgain = useStore((s) => s.dowelMitersAgain);
+  const removeDowels = useStore((s) => s.removeDowels);
   const corners = useMemo(() => dowelCorners(flatDocument(doc), ids), [doc, ids]);
+  // Dowel again (fu 818) is offered while a selected part holds a dowel row at an end (a cheap read of the parts, not the finder).
+  const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? dowelEndRows(b, 'min').length + dowelEndRows(b, 'max').length : 0), 0), [doc, ids]);
+  // The number beside Again / Remove is what Remove would take, partners included; the selection-only count when it refuses.
+  const removable = useMemo(() => (held === 0 ? 0 : removableDowelCount(doc, ids) ?? held), [doc, ids, held]);
   const [count, setCount] = useState<number | null>(null);
   const [diameter, setDiameter] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
@@ -32,7 +39,7 @@ export function DowelMiters({ ids }: { ids: string[] }) {
   const hidden = Array.isArray(corners) && corners.length === 0;
   // Hidden, the fields unmount and their parse errors go too: adjusted during render (as Key the miters).
   if (hidden && bad.some(Boolean)) setBad([false, false, false]);
-  if (hidden) return null;
+  if (hidden && held === 0 && !error && !note) return null;
   const refusal = typeof corners === 'string' ? corners : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= DOWEL_COUNT_MIN && Number(t) <= DOWEL_COUNT_MAX ? Number(t) : null);
@@ -41,6 +48,30 @@ export function DowelMiters({ ids }: { ids: string[] }) {
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? dowelDone(r.corners, r.perCorner, r.d, r.depth === null ? null : 2 * r.depth, units) : null);
   };
+  const again = () => {
+    const r = dowelMitersAgain(ids, { count, diameter, depth });
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? dowelDone(r.corners, r.perCorner, r.d, r.depth === null ? null : 2 * r.depth, units) : null);
+  };
+  const remove = () => {
+    const r = removeDowels(ids);
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? dowelsRemovedNote(r.slots) : null);
+  };
+  const row = held > 0 && (
+    <div className="row">
+      <button className="add-cut" disabled={bad.some(Boolean)} onClick={again}>{DOWEL_AGAIN_BUTTON}</button>
+      <button onClick={remove}>{DOWEL_REMOVE_BUTTON}</button>
+      <span className="field-note">{dowelHolesCount(removable)}</span>
+    </div>
+  );
+  const out = (
+    <>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {note && <p className="link-note">{note}</p>}
+    </>
+  );
+  if (hidden) return <>{row}{out}</>;
   return (
     <>
       <h3>{DOWEL_HEADING}</h3>
@@ -56,8 +87,8 @@ export function DowelMiters({ ids }: { ids: string[] }) {
           onCommit={(n) => { setDepth(n); clear(); }} onErrorChange={flag(2)} />
       </div>
       <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{DOWEL_BUTTON}</button>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      {note && <p className="link-note">{note}</p>}
+      {row}
+      {out}
     </>
   );
 }

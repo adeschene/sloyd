@@ -5,9 +5,10 @@ import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
 import { flatDocument, worldParts } from './tree';
 import { applySplines, splineJoints, splinePlan, type SplineFields } from './splines';
 import { applyKeys, keyJoints, keyPlan, type KeyFields } from './keyedMiters';
-import { keyAgainPlan, removableKeyCount, removableSplineCount, removeKeysPlan, removeSplinesPlan, splineAgainPlan, type SplineAgainFields } from './miterAgain';
+import { KEEP, keyAgainPlan, removableKeyCount, removableSplineCount, removeKeysPlan, removeSplinesPlan, splineAgainPlan, type KeyAgainFields, type SplineAgainFields } from './miterAgain';
 import { writePlanned } from './splines';
 import { applyBiscuits, biscuitPlan } from './biscuits';
+import { isThroughSlot } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { KEY_AGAIN_NOTHING, KEY_REMOVE_NOTHING, keyAgainLinked } from './keyText';
 import { SPLINE_AGAIN_NOTHING, SPLINE_REMOVE_NOTHING, SPLINE_SIZE_POSITIVE, splineAgainLinked } from './splineText';
@@ -16,8 +17,9 @@ import { SPLINE_AGAIN_NOTHING, SPLINE_REMOVE_NOTHING, SPLINE_SIZE_POSITIVE, spli
 
 const docOf = (boards: Board[]): SloydDocument => ({ ...createDocument('Box'), boards });
 const SPLINE: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null };
-const AGAIN: SplineAgainFields = { ...SPLINE, count: null };
+const AGAIN: SplineAgainFields = { ...SPLINE, count: null, through: null, material: KEEP };
 const KEY: KeyFields = { count: null, kerf: null, depth: null, material: null };
+const KEY_AGAIN: KeyAgainFields = { ...KEY, material: KEEP };
 const ok = <T,>(p: T | string): T => { if (typeof p === 'string') throw new Error(p); return p; };
 const splined = (doc: SloydDocument, ids: readonly string[], f: SplineFields) => applySplines(doc, ok(splinePlan(doc, ids, f)));
 const keyed = (doc: SloydDocument, ids: readonly string[], f: KeyFields) => applyKeys(doc, ok(keyPlan(doc, ids, f)));
@@ -96,21 +98,21 @@ describe('splineAgainPlan (fu 771)', () => {
     expect(typeof splineAgainPlan(doc, worldParts(doc).map((b) => b.id), AGAIN)).toBe('object');
     // A typed depth through the stock refuses the whole action (nothing written: the plan is a string).
     expect(typeof splineAgainPlan(splined(docOf(boxParts(0.75)), BOX, SPLINE), BOX, { ...AGAIN, depth: 5 })).toBe('string');
-    // A kept STOPPED corner reads the stops even when the Slots field says Through (Again keeps each corner's kind).
-    expect(splineAgainPlan(splined(docOf(boxParts(0.75)), BOX, SPLINE), BOX, { ...AGAIN, through: true, stops: [-1, null] })).toBe(SPLINE_SIZE_POSITIVE);
+    // A kept STOPPED corner reads the stops when the Slots field is As now (through null).
+    expect(splineAgainPlan(splined(docOf(boxParts(0.75)), BOX, SPLINE), BOX, { ...AGAIN, stops: [-1, null] })).toBe(SPLINE_SIZE_POSITIVE);
   });
 });
 
 describe('keyAgainPlan (fu 806)', () => {
   it('on an unchanged keyed frame (Auto) it re-saws exactly the kerfs there', () => {
     const doc = keyed(docOf(frameParts()), FRAME, KEY);
-    expect(keyValues(applyKeys(doc, ok(keyAgainPlan(doc, FRAME, KEY))))).toEqual(keyValues(doc));
+    expect(keyValues(applyKeys(doc, ok(keyAgainPlan(doc, FRAME, KEY_AGAIN))))).toEqual(keyValues(doc));
   });
 
   it('keeps kerf, depth and material on Auto; the count follows the field (Auto re-derived)', () => {
     const doc = keyed(docOf(boxParts(0.75)), BOX, { count: 1, kerf: 3 / 16, depth: 0.25, material: 'walnut' });
     expect(kerfs(doc, 'f').filter((k) => k.end === 'min')).toHaveLength(1);
-    const again = applyKeys(doc, ok(keyAgainPlan(doc, BOX, KEY)));
+    const again = applyKeys(doc, ok(keyAgainPlan(doc, BOX, KEY_AGAIN)));
     const fresh = keyed(docOf(boxParts(0.75)), BOX, { count: null, kerf: 3 / 16, depth: 0.25, material: 'walnut' });
     expect(keyValues(again)).toEqual(keyValues(fresh));
     expect(kerfs(again, 'f').filter((k) => k.end === 'min').length).toBeGreaterThan(1);
@@ -118,11 +120,75 @@ describe('keyAgainPlan (fu 806)', () => {
   });
 
   it('refusals: nothing keyed; shared storage outside the selection (C9)', () => {
-    expect(keyAgainPlan(docOf(boxParts(0.75)), BOX, KEY)).toBe(KEY_AGAIN_NOTHING);
+    expect(keyAgainPlan(docOf(boxParts(0.75)), BOX, KEY_AGAIN)).toBe(KEY_AGAIN_NOTHING);
     const { doc: two, first } = twoPlacements();
     const doc = keyed(two, first, KEY);
-    expect(keyAgainPlan(doc, first, KEY)).toBe(keyAgainLinked('Box i1 › Front', 'Box i2 › Front'));
-    expect(typeof keyAgainPlan(doc, worldParts(doc).map((b) => b.id), KEY)).toBe('object');
+    expect(keyAgainPlan(doc, first, KEY_AGAIN)).toBe(keyAgainLinked('Box i1 › Front', 'Box i2 › Front'));
+    expect(typeof keyAgainPlan(doc, worldParts(doc).map((b) => b.id), KEY_AGAIN)).toBe('object');
+  });
+});
+
+describe('As now, Slots and Material conversions (fu 792, 793)', () => {
+  it('As now (through null, material KEEP) is byte for byte today\'s Auto', () => {
+    const doc = splined(docOf(boxParts(0.75)), BOX, { ...SPLINE, count: 2, kerf: 3 / 16, depth: 0.25, material: 'walnut' });
+    const again = applySplines(doc, ok(splineAgainPlan(doc, BOX, { ...AGAIN, through: null, material: KEEP })));
+    expect(slotValues(again)).toEqual(slotValues(doc));
+  });
+
+  it('Slots Through converts a stopped corner, and Stopped converts back', () => {
+    const doc = splined(docOf(boxParts(0.75)), BOX, SPLINE);
+    const thru = applySplines(doc, ok(splineAgainPlan(doc, BOX, { ...AGAIN, through: true })));
+    for (const b of worldParts(thru)) for (const x of b.miterSlots!) {
+      expect(isThroughSlot(x)).toBe(true);
+      expect('station' in x).toBe(false);
+      expect('long' in x).toBe(false);
+    }
+    expect(splineJoints(flatDocument(thru))).toHaveLength(4);
+    const back = applySplines(thru, ok(splineAgainPlan(thru, BOX, { ...AGAIN, through: false })));
+    for (const b of worldParts(back)) {
+      expect(b.miterSlots!.every((x) => !isThroughSlot(x))).toBe(true);
+      expect(b.miterSlots!.filter((x) => x.end === 'min')).toHaveLength(1);
+    }
+    expect(splineJoints(flatDocument(back))).toHaveLength(4);
+  });
+
+  it('a stopped corner of two slots converts to ONE through slot per end on Auto count', () => {
+    const doc = splined(docOf(boxParts(0.75)), BOX, { ...SPLINE, count: 2 });
+    const thru = applySplines(doc, ok(splineAgainPlan(doc, BOX, { ...AGAIN, through: true })));
+    for (const b of worldParts(thru)) expect(b.miterSlots!.filter((x) => x.end === 'min')).toHaveLength(1);
+  });
+
+  it('a mixed selection with Slots Through comes back all through', () => {
+    const mixed = splined(splined(splined(splined(docOf(boxParts(0.75)), ['f', 'l'], { ...SPLINE, through: true }), ['l', 'k'], SPLINE), ['k', 'r'], SPLINE), ['r', 'f'], SPLINE);
+    const out = applySplines(mixed, ok(splineAgainPlan(mixed, BOX, { ...AGAIN, through: true })));
+    for (const b of worldParts(out)) expect(b.miterSlots!.every(isThroughSlot)).toBe(true);
+    expect(splineJoints(flatDocument(out))).toHaveLength(4);
+  });
+
+  it('Material: Same as the part removes a picked material; an id sets it on both halves (splines)', () => {
+    const doc = splined(docOf(boxParts(0.75)), BOX, { ...SPLINE, material: 'walnut' });
+    const none = applySplines(doc, ok(splineAgainPlan(doc, BOX, { ...AGAIN, material: null })));
+    for (const b of worldParts(none)) for (const x of b.miterSlots!) expect('material' in x).toBe(false);
+    const cherry = applySplines(none, ok(splineAgainPlan(none, BOX, { ...AGAIN, material: 'cherry' })));
+    for (const b of worldParts(cherry)) for (const x of b.miterSlots!) expect(x.material).toBe('cherry');
+  });
+
+  it('Material: Same as the part removes a picked material; an id sets it on both halves (keys)', () => {
+    const doc = keyed(docOf(boxParts(0.75)), BOX, { ...KEY, material: 'walnut' });
+    const none = applyKeys(doc, ok(keyAgainPlan(doc, BOX, { ...KEY_AGAIN, material: null })));
+    for (const b of worldParts(none)) for (const x of b.miterKeys!) expect('material' in x).toBe(false);
+    const cherry = applyKeys(none, ok(keyAgainPlan(none, BOX, { ...KEY_AGAIN, material: 'cherry' })));
+    for (const b of worldParts(cherry)) for (const x of b.miterKeys!) expect(x.material).toBe('cherry');
+  });
+
+  it('Key again with a typed kerf, depth and count edits in place (fu 810)', () => {
+    const doc = keyed(docOf(boxParts(0.75)), BOX, { count: 2, kerf: 1 / 8, depth: 0.25, material: null });
+    const out = applyKeys(doc, ok(keyAgainPlan(doc, BOX, { count: 2, kerf: 3 / 16, depth: 5 / 16, material: KEEP })));
+    for (const b of worldParts(out)) {
+      expect(b.miterKeys!.filter((k) => k.end === 'min')).toHaveLength(2);
+      expect(b.miterKeys!.every((k) => k.kerf === 3 / 16 && k.depth === 5 / 16)).toBe(true);
+    }
+    expect(keyJoints(flatDocument(out))).toHaveLength(4);
   });
 });
 

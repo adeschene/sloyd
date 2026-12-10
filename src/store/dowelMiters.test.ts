@@ -66,3 +66,51 @@ describe('dowelMiters (spec §7.4)', () => {
     expect(s().past.length).toBe(1);
   });
 });
+
+describe('dowelMitersAgain / removeDowels (fu 818)', () => {
+  const dowelled = () => { s().dowelMiters(FRAME, AUTO); s().replaceDocument(s().doc); };
+  const holes = () => s().doc.boards.reduce((n, b) => n + (b as Board).holes.length, 0);
+  it('Dowel again is ONE undo entry that undo restores exactly', () => {
+    dowelled();
+    const before = structuredClone(s().doc);
+    const past = s().past.length;
+    const r = s().dowelMitersAgain(FRAME, { count: 2, diameter: null, depth: null });
+    expect(r).toMatchObject({ corners: 4, perCorner: 2 });
+    expect(s().past.length).toBe(past + 1);
+    s().undo();
+    expect(s().doc).toEqual(before);
+    expect(s().past.length).toBe(past);
+  });
+  it('Remove dowels is ONE undo entry, takes every bore, and undo restores', () => {
+    dowelled();
+    const before = structuredClone(s().doc);
+    const n = holes();
+    const past = s().past.length;
+    const r = s().removeDowels(FRAME);
+    expect(r).toEqual({ slots: n });
+    expect(holes()).toBe(0);
+    expect(s().past.length).toBe(past + 1);
+    s().undo();
+    expect(s().doc).toEqual(before);
+  });
+  it('a refusal returns its sentence and writes nothing', () => {
+    const r = s().removeDowels(FRAME);
+    expect(typeof r).toBe('string');
+    expect(s().past.length).toBe(0);
+    expect(typeof s().dowelMitersAgain(FRAME, AUTO)).toBe('string');
+    expect(s().past.length).toBe(0);
+  });
+  it('both are silent no-ops while exploded or on a stale id', () => {
+    dowelled();
+    const past = s().past.length;
+    const doc = s().doc;
+    s().setExplode(1);
+    expect(s().dowelMitersAgain(FRAME, AUTO)).toBeNull();
+    expect(s().removeDowels(FRAME)).toBeNull();
+    s().setExplode(0);
+    expect(s().removeDowels(['nope'])).toBeNull();
+    expect(s().dowelMitersAgain(['nope'], AUTO)).toBeNull();
+    expect(s().past.length).toBe(past);
+    expect(s().doc).toBe(doc);
+  });
+});

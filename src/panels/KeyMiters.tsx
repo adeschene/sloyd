@@ -4,14 +4,14 @@ import type { Board } from '../document/document';
 import { flatDocument, worldParts } from '../document/tree';
 import { KEY_COUNT_MAX, keyCorners } from '../document/keyedMiters';
 import { miterKeysOf } from '../document/miterKeys';
-import { removableKeyCount } from '../document/miterAgain';
+import { KEEP, removableKeyCount } from '../document/miterAgain';
 import {
-  KEY_AGAIN_BUTTON, KEY_REMOVE_BUTTON, KEY_BUTTON, KEY_COUNT, KEY_FIELD_COUNT, KEY_FIELD_DEPTH, KEY_FIELD_KERF, KEY_FIELD_MATERIAL, KEY_HEADING, KEY_MATERIAL_SAME,
+  KEY_AGAIN_BUTTON, KEY_AS_NOW, KEY_REMOVE_BUTTON, KEY_BUTTON, KEY_COUNT, KEY_FIELD_COUNT, KEY_FIELD_DEPTH, KEY_FIELD_KERF, KEY_FIELD_MATERIAL, KEY_HEADING, KEY_MATERIAL_SAME,
   KEY_PARSE_LENGTH, MITER_KEYS_HEADING, MITER_KEY_REMOVE, keyCornersLine, keyKerfsCount, keyedNote, keysRemovedNote, miterKeyLine,
 } from '../document/keyText';
 import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
-import { AutoField } from './SplineMiters';
+import { AutoField, KEEP_VALUE } from './SplineMiters';
 
 /**
  * The Key the miters section (keyed miters spec §7.2), in the multi-selection panel below Spline the miters (the caller gates
@@ -35,9 +35,18 @@ export function KeyMiters({ ids }: { ids: string[] }) {
   const [kerf, setKerf] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
   const [bad, setBad] = useState<[boolean, boolean, boolean]>([false, false, false]);
-  const [material, setMaterial] = useState<string | null>(null);
-  // A picked material that has left the catalog resets to Same as the part, adjusted during render (as Spline the miters).
-  if (material !== null && !catalog.ids.includes(material)) setMaterial(null);
+  // As now (fu 792): while Again is offered the draft starts at KEEP; it resets to Same as the part when Again goes, and a picked
+  // material that has left the catalog resets to As now while Again is offered, else Same as the part (as Spline the miters).
+  const offered = held > 0;
+  const [material, setMaterial] = useState<string | null | typeof KEEP>(KEEP);
+  if (typeof material === 'string' && !catalog.ids.includes(material)) setMaterial(offered ? KEEP : null);
+  if (!offered && material === KEEP) setMaterial(null);
+  // Offered AGAIN (an Undo of Remove keeps the panel mounted): back to As now, or Key again would strip the key materials.
+  const [wasOffered, setWasOffered] = useState(offered);
+  if (offered !== wasOffered) {
+    setWasOffered(offered);
+    if (offered) setMaterial(KEEP);
+  }
   const materialId = useId();
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -53,7 +62,7 @@ export function KeyMiters({ ids }: { ids: string[] }) {
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= KEY_COUNT_MAX ? Number(t) : null);
   const showLen = (v: number) => formatLength(v, units);
   const run = () => {
-    const r = keyMiters(ids, { count, kerf, depth, material });
+    const r = keyMiters(ids, { count, kerf, depth, material: material === KEEP ? null : material });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? keyedNote(r.corners, r.perCorner) : null);
   };
@@ -96,7 +105,8 @@ export function KeyMiters({ ids }: { ids: string[] }) {
           onCommit={(n) => { setDepth(n); clear(); }} onErrorChange={flag(2)} />
         <div className="field">
           <label htmlFor={materialId}>{KEY_FIELD_MATERIAL}</label>
-          <select id={materialId} className="input" value={material ?? ''} onChange={(e) => { setMaterial(e.target.value === '' ? null : e.target.value); clear(); }}>
+          <select id={materialId} className="input" value={material === KEEP ? KEEP_VALUE : material ?? ''} onChange={(e) => { setMaterial(e.target.value === KEEP_VALUE ? KEEP : e.target.value === '' ? null : e.target.value); clear(); }}>
+            {offered && <option value={KEEP_VALUE}>{KEY_AS_NOW}</option>}
             <option value="">{KEY_MATERIAL_SAME}</option>
             {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
           </select>

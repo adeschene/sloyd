@@ -87,6 +87,8 @@ interface DowelRules { per: number; unit: number; sizes: readonly number[]; skin
 const MM = 1 / 25.4;
 const DOWEL_IMPERIAL: DowelRules = { per: 16, unit: 2, sizes: [1 / 4, 5 / 16, 3 / 8, 1 / 2], skin: 1 / 8, cap: 1 };
 const DOWEL_METRIC: DowelRules = { per: 25.4, unit: 50 * MM, sizes: [6 * MM, 8 * MM, 10 * MM, 12 * MM], skin: 3 * MM, cap: 25 * MM };
+/** The grid Auto depths are stored on (`rules.per` steps per inch: 16, or 25.4 for whole mm), for Dowel again's kept-depth read-back. */
+export const dowelDepthGrid = (units: SloydDocument['units']): number => (units.display === 'metric-mm' ? DOWEL_METRIC : DOWEL_IMPERIAL).per;
 /** Dowel the miters' count limits, read by its panel (cleanup round). */
 export const DOWEL_COUNT_MIN = 2;
 export const DOWEL_COUNT_MAX = 8;
@@ -332,6 +334,13 @@ export interface DowelPlan {
 
 export { hasEnteringBore };
 
+/** A corner's kept values (Dowel again, fu 818): each present key replaces the field for that corner. */
+export interface DowelKept { count?: number; diameter?: number; depth?: number }
+/** A dowel planner's restriction (Dowel again; `SplineScope`'s pattern): `only` is applied right after the finder, BEFORE the
+ *  "already" checks; `kept` gives a corner's kept values, `sides` = `[c.a, c.b]`. A kept depth takes the TYPED-depth path (C11).
+ *  No scope: byte for byte as before. */
+interface DowelScope { only: (sides: readonly string[]) => boolean; kept?: (sides: readonly string[]) => DowelKept | null }
+
 const flipFrom = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 /** A stored coordinate or slope this close to 0 is written as exactly 0 (a mouth exactly on an edge, spec §3.2) or absent (a
  *  slope): world round-trip noise of a few ulps, never geometry. */
@@ -436,6 +445,7 @@ const same = <T>(xs: readonly T[]): T | null => (xs.length > 0 && xs.every((x) =
 /**
  * Dowel the miters (spec §7.4) among world parts `ids`: the plan, or the first refusal sentence. Pure; every refusal is decided
  * here, before any `edit()`, in `keyPlan`'s order:
+ * 0. (Dowel again, fu 818) an optional `scope` restricts the corners right after the finder and gives each its kept values;
  * 1. the typed fields (`fieldRefusal`: Count a whole number 2..8, a diameter or depth more than zero), before the finder;
  * 2. the corners (`dowelCorners`: a leaning part, a compound or offset miter, ratios that differ, a miter past 45°, a collinear
  *    scarf, an end in two corners), none at all;
@@ -451,12 +461,13 @@ const same = <T>(xs: readonly T[]): T | null => (xs.length > 0 && xs.every((x) =
  *    `dowelJoints` joint whose pairs are EXACTLY the planned ones, or the planner throws (a planner bug never ships a joint the
  *    checks don't see).
  */
-export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFields): DowelPlan | string {
+export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFields, scope?: DowelScope): DowelPlan | string {
   const bad = fieldRefusal(f);
   if (bad) return bad;
   const flat = flatDocument(doc);
-  const found = dowelCorners(flat, ids);
-  if (typeof found === 'string') return found;
+  const all = dowelCorners(flat, ids);
+  if (typeof all === 'string') return all;
+  const found = scope ? all.filter((c) => scope.only([c.a, c.b])) : all;
   if (found.length === 0) return DOWEL_NO_CORNER;
   const boardOf = (id: string) => flat.boards.find((b) => b.id === id)!;
   for (const c of found) for (const [id, end] of [[c.a, c.endA], [c.b, c.endB]] as const) {
@@ -470,7 +481,7 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
 
   const layouts: DowelLayout[] = [];
   for (const c of found) {
-    const l = dowelLayout(flat, c, f, doc.units);
+    const l = dowelLayout(flat, c, { ...f, ...(scope?.kept?.([c.a, c.b]) ?? {}) }, doc.units);
     if (typeof l === 'string') return l;
     layouts.push(l);
   }

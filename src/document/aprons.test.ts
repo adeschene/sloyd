@@ -21,6 +21,10 @@ import { growForTenon } from './tenonGrow';
 import { holeInstances } from './holes';
 import { cutEntry, holeFaults } from './holeFaults';
 import { dowelJoints } from './dowelJoints';
+import { dowelAgainPlan, removableDowelCount, removeDowelsPlan } from './dowelAgain';
+import { DOWEL_AGAIN_APRON } from './dowelText';
+import { useStore } from '../store/store';
+import { applyRemoveBiscuits } from './biscuits';
 import { checkDesign, type DesignLimits } from './designCheck';
 import { boreAlongAxis } from './legSockets';
 import { squareStoolDocument } from './stoolFixture';
@@ -795,6 +799,65 @@ function deepFreeze<T>(x: T): T {
   }
   return x;
 }
+
+describe('Remove dowels on an apron (fu 818)', () => {
+  const stool = () => add(squareStoolDocument(), 'Front right', 'Front left');
+  const everyId = (d: SloydDocument) => worldParts(d).map((b) => b.id);
+
+  it('the apron alone refuses (its legs are linked to ones not selected); with the legs selected both ends of the joint go', () => {
+    const d = stool();
+    const apron = apronNamed(d, 'Apron');
+    const alone = removeDowelsPlan(d, [apron.id]);
+    expect(alone).toMatch(/is linked to .*, which isn't selected/);
+    expect(removableDowelCount(d, [apron.id])).toBeNull();
+    const plan = removeDowelsPlan(d, everyId(d));
+    if (typeof plan === 'string') throw new Error(plan);
+    expect(plan.slots).toBe(12); // the apron's 4 rows, plus 2 rows on each of the four legs (a Shape's mates counted, as Remove splines)
+    expect(removableDowelCount(d, everyId(d))).toBe(12);
+    const after = applyRemoveBiscuits(d, plan);
+    expect(apronNamed(after, 'Apron').holes).toHaveLength(0);
+    expect(dowelJoints(flatDocument(after))).toHaveLength(0);
+    // The legs are linked in pairs (Front right + Back left, Front left + Back right): each Shape's users all lose the rows (inv 45).
+    expect(holeCounts(after)).toEqual({ 'Front right': 0, 'Front left': 0, 'Back left': 0, 'Back right': 0 });
+    const shapeOf = (doc: SloydDocument) => Object.fromEntries(worldParts(doc).map((b) => [b.name, b.shape]));
+    expect(shapeOf(after)).toEqual(shapeOf(d));
+    expect(Object.values(shapeOf(d)).filter((x) => x !== undefined).length).toBeGreaterThan(0);
+  });
+
+  it('Dowel again on an apron and its leg (no mitered corner) points to Fit (fu 1016 (e))', () => {
+    const d = add(postsDoc(), 'Post A', 'Post B', { ...D, top: 20 });
+    const ids = [apronNamed(d, 'Apron').id, worldParts(d).find((b) => b.name === 'Post A')!.id];
+    expect(dowelAgainPlan(d, ids, { count: null, diameter: null, depth: null })).toBe(DOWEL_AGAIN_APRON);
+  });
+
+  it('an apron ALONE succeeds on UNLINKED legs and takes every row of the joint, both halves', () => {
+    const d = add(postsDoc(), 'Post A', 'Post B', { ...D, top: 20 });
+    const apron = worldParts(d).find((b) => b.name.startsWith('Apron'))!;
+    const before = worldParts(d).reduce((n, b) => n + b.holes.length, 0);
+    const plan = removeDowelsPlan(d, [apron.id]);
+    if (typeof plan === 'string') throw new Error(plan);
+    expect(plan.slots).toBe(before);
+    const after = applyRemoveBiscuits(d, plan);
+    expect(worldParts(after).reduce((n, b) => n + b.holes.length, 0)).toBe(0);
+    expect(dowelJoints(flatDocument(after))).toHaveLength(0);
+  });
+
+  it('OBSERVED: after Remove dowels the part is no longer an apron, Fit the apron is a no-op (null, document untouched), the checks report it hanging', () => {
+    const d = stool();
+    const plan = removeDowelsPlan(d, everyId(d));
+    if (typeof plan === 'string') throw new Error(plan);
+    const after = applyRemoveBiscuits(d, plan);
+    const apron = apronNamed(after, 'Apron');
+    expect(found(after, apron)).toBeNull();
+    useStore.setState({ doc: after, selectedIds: [], past: [], future: [], explode: 0, gesturing: false, gestureSnapshotTaken: false });
+    expect(useStore.getState().fitApron(apron.id)).toBeNull();
+    expect(useStore.getState().doc).toBe(after);
+    expect(useStore.getState().past).toHaveLength(0);
+    // Not harmful: the checks SEE the lost joint (inv 39 (d): the dowels held it; without them it hangs).
+    expect(violations(d)).toEqual([]);
+    expect(violations(after)).toEqual(['hangs:Apron']);
+  });
+});
 
 describe('apronOf: finding an apron\'s legs (spec §6.2)', () => {
   it('a fitted apron: seated, its legs min end first, its dowels read back from its rows', () => {

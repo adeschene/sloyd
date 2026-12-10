@@ -389,12 +389,13 @@ describe('the planners\' slot guards (fix round 1)', () => {
     expectSlotRefusal(slotted(doc, 'Seat', act), 'Seat', act);
   });
 
+  // The search over every miter variant is the test: 3.2 s alone, 7.3 s under full-suite load against Vitest's 5 s default (fu 1015 (b)).
   it('addCamJoint: a bolt bore into a slot on the side\'s mitered top', () => {
     const c = carcass();
     const doc = { ...c.doc, boards: c.doc.boards.map((b) => (b.id === 'shelf' ? { ...b, position: [b.position[0], 28.5, b.position[2]] as [number, number, number] } : b)) };
     const act = () => s().addCamJoint([c.shelf, c.left], null, null);
     expectSlotRefusal(slotted(doc, 'Left side', act), 'Left side', act);
-  });
+  }, 30_000);
 });
 
 /*

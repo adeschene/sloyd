@@ -312,3 +312,99 @@ describe('Remove splines (R3)', () => {
     expect(worldParts(s().doc).find((b) => b.id === 'f')!.miterSlots).toBeUndefined();
   });
 });
+
+describe('As now on Spline again (fu 792, 793)', () => {
+  beforeEach(() => { act(() => useStore.setState({ splineMiters: realSplineMiters })); });
+  const slotsOf = () => worldParts(s().doc).flatMap((b) => b.miterSlots ?? []);
+  const splined = (extra: { material?: string | null } = {}) => {
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().splineMiters(BOX, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null, ...extra }); });
+    open(s().doc, BOX);
+  };
+  const slots = () => screen.getByLabelText('Slots') as HTMLSelectElement;
+  const mat = () => screen.getByLabelText('Spline material') as HTMLSelectElement;
+  it('on a splined selection Slots and Material default to As now, listed first', () => {
+    splined();
+    expect(slots().value).toBe('__keep');
+    expect(Array.from(slots().options).map((o) => o.text)).toEqual(['As now', 'Stopped', 'Through']);
+    expect(mat().value).toBe('__keep');
+    expect(mat().options[0]!.text).toBe('As now');
+    expect(mat().options[1]!.text).toBe('Same as the part');
+  });
+  it('As now keeps the kind; Through converts the slots on Again', async () => {
+    const user = userEvent.setup();
+    splined();
+    expect(slotsOf().every((x) => !x.through)).toBe(true);
+    await user.selectOptions(slots(), 'Through');
+    await user.click(screen.getByRole('button', { name: 'Spline again' }));
+    expect(slotsOf().length).toBeGreaterThan(0);
+    expect(slotsOf().every((x) => x.through === true)).toBe(true);
+    // The success note names the kind Again converted to (the browser check, 2026-12-10).
+    expect(screen.getByText(/with through splines$/)).toBeTruthy();
+  });
+  it('Same as the part on walnut splines removes the material on Again', async () => {
+    const user = userEvent.setup();
+    splined({ material: 'walnut' });
+    expect(slotsOf().every((x) => x.material === 'walnut')).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Spline again' }));
+    expect(slotsOf().every((x) => x.material === 'walnut')).toBe(true); // As now keeps
+    await user.selectOptions(mat(), 'Same as the part');
+    await user.click(screen.getByRole('button', { name: 'Spline again' }));
+    expect(slotsOf().length).toBeGreaterThan(0);
+    expect(slotsOf().every((x) => x.material === undefined)).toBe(true);
+  });
+  it('on an unsplined selection there is no As now, and Spline the miters works as before', async () => {
+    const user = userEvent.setup();
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    expect(Array.from(slots().options).map((o) => o.text)).toEqual(['Stopped', 'Through']);
+    expect(Array.from(mat().options).map((o) => o.text)).not.toContain('As now');
+    expect(slots().value).toBe('stopped');
+    await user.click(button());
+    expect(slotsOf().length).toBeGreaterThan(0);
+  });
+  it('a stale draft resets when Again stops being offered', () => {
+    splined();
+    expect(slots().value).toBe('__keep');
+    act(() => { s().removeSplines(BOX); });
+    expect(slotsOf().length).toBe(0);
+    expect(slots().value).toBe('stopped');
+    expect(mat().value).toBe('');
+  });
+  it('the As now draft resets to Stopped / Same as the part when Again goes, and comes back as As now when Again is offered again (undo)', () => {
+    splined();
+    act(() => { s().removeSplines(BOX); });
+    expect(slots().value).toBe('stopped');
+    act(() => { s().undo(); });
+    expect(slotsOf().length).toBeGreaterThan(0);
+    expect(slots().value).toBe('__keep');
+    expect(mat().value).toBe('__keep');
+  });
+  it('through walnut splines, Remove then Undo then Spline again with untouched fields keeps through and walnut', async () => {
+    const user = userEvent.setup();
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().splineMiters(BOX, { count: 1, kerf: null, depth: null, stops: [null, null], through: true, material: 'walnut' }); });
+    open(s().doc, BOX);
+    expect(slotsOf().every((x) => x.through === true && x.material === 'walnut')).toBe(true);
+    act(() => { s().removeSplines(BOX); });
+    act(() => { s().undo(); });
+    await user.click(screen.getByRole('button', { name: 'Spline again' }));
+    expect(slotsOf().length).toBeGreaterThan(0);
+    expect(slotsOf().every((x) => x.through === true && x.material === 'walnut')).toBe(true);
+  });
+  it('Review Focus 2: a picked custom material deleted while Again is offered shows As now', async () => {
+    const user = userEvent.setup();
+    const ash = { id: 'm-s-ash1', label: 'Ash', color: '#d8c8a8', kind: 'solid' as const };
+    const doc: SloydDocument = { ...frame(), materials: [ash] };
+    doc.boards = [...doc.boards, { ...frameParts()[0]!, id: 'X', name: 'Spare', position: [40, 0, 0], material: ash.id }];
+    act(() => { s().replaceDocument(doc); s().splineMiters(FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null }); });
+    open(s().doc, FRAME);
+    await user.selectOptions(mat(), 'Ash');
+    expect(mat().value).toBe(ash.id);
+    act(() => { s().updateBoard('X', { material: 'pine' }); });
+    expect(s().doc.materials).toEqual([]);
+    expect(mat().value).toBe('__keep');
+  });
+  it('As now renders Count and the stops as for Stopped', () => {
+    splined();
+    expect(field('Count')).toBeTruthy();
+    expect(field('Stop at the long point')).toBeTruthy();
+  });
+});
