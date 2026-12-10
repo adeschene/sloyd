@@ -12,8 +12,8 @@ import { mapWorld } from './treeEdit';
 import { linkByRole } from './roleLinks';
 import { SHARED_KEYS } from './links';
 import { carcass } from './camJointFixtures';
-import { camJointPlan, camJointStaleFits, type CamJointPlan } from './camJoint';
-import { CAM_JOINT_ALREADY, CAM_JOINT_BARE_FACE, CAM_JOINT_TWO_FITS, camJointMovedNote } from './camJointText';
+import { camJointPlan, camJointPlanFit, camJointStaleFits, type CamJointPlan } from './camJoint';
+import { CAM_JOINT_ALREADY, CAM_JOINT_BARE_FACE, CAM_JOINT_TWO_FITS, camJointFaulted, camJointMovedNote } from './camJointText';
 
 // Fit the cam-and-bolt joint again (fu 602; fit-again spec §3): B's loose bores, the nearest shifted set, moved in place.
 // Local helpers copied from `camJoint.plan.test.ts` (never import a test module).
@@ -182,6 +182,69 @@ describe('Fit again: the nearest set', () => {
       expect(writeOf(p, left).holes.find((r) => r.id === id)).toEqual(before.find((r) => r.id === id));
     }
     expectFitted(moved, p, own.get(shelf)!);
+  });
+});
+
+describe('Fit again: one missing bore fits only a LONE candidate (fu 614, the user\'s ruling)', () => {
+  /** The carcass joined with ONE fitting; `id` the side's one joint bore. */
+  function joinedOne() {
+    const { doc, left, shelf } = carcass();
+    const next = apply(doc, planOf(doc, [shelf, left], 1));
+    const ids = added(part(doc, left).holes, part(next, left).holes).map((r) => r.id);
+    expect(ids).toHaveLength(1);
+    return { doc: next, left, shelf, id: ids[0]! };
+  }
+  /** `doc` with a loose copy of the side's bore `id` added, `dy` higher (a 5 x 12 mm bore on the same face). */
+  function withStray(doc: SloydDocument, left: string, id: string, dy: number, sid = 'stray') {
+    const l = part(doc, left);
+    const r = l.holes.find((x) => x.id === id)!;
+    const [m, f] = boreEnds(l, r);
+    const mouth: V3 = [m[0], m[1] + dy, m[2]];
+    const u: V3 = [f[0] - m[0], f[1] - m[1], f[2] - m[2]];
+    return patched(doc, left, (b) => ({ ...b, holes: [...b.holes, { ...boreRow(l, r.face, r.from, mouth, u, mm(5), mm(12)), id: sid }] }));
+  }
+
+  it('the lone loose bore is moved, however far the shelf moved (no distance bound)', () => {
+    const { doc, left, shelf, id } = joinedOne();
+    const moved = movedY(doc, shelf, 10);
+    expectFitted(moved, planOf(moved, [shelf, left]), [id]);
+  });
+
+  it('a second loose bore, even far from the joint, refuses as a tie: the planner never guesses which one moved', () => {
+    const { doc: d, left, shelf, id } = joinedOne();
+    const stray = withStray(d, left, id, -8);
+    const doc = movedY(stray, shelf, 1);
+    expect(camJointPlan(doc, [shelf, left], null, null)).toBe(CAM_JOINT_TWO_FITS('Left side'));
+    expect(camJointStaleFits(doc, shelf)).toEqual([{ b: left, refusal: CAM_JOINT_TWO_FITS('Left side') }]);
+  });
+
+  it('removing the stray bore lets the fit through again', () => {
+    const { doc: d, left, shelf, id } = joinedOne();
+    const doc = movedY(patched(withStray(d, left, id, -8), left, (b) => ({ ...b, holes: b.holes.filter((r) => r.id !== 'stray') })), shelf, 1);
+    expectFitted(doc, planOf(doc, [shelf, left]), [id]);
+  });
+
+  it('fu 613: a fit refused for a fault still reads as fitted, and camJointStaleFits names it with the fault', () => {
+    const { doc: d, left, shelf, id } = joinedOne();
+    // A 1/4" pin hole where the moved bore would land (never a candidate: not bore-shaped).
+    const l = part(d, left);
+    const withPin = withStray(d, left, id, 2, 'pin');
+    const pinned = patched(withPin, left, (b) => ({ ...b, holes: b.holes.map((r) => (r.id === 'pin' ? { ...r, diameter: 0.25, depth: 0.375 } : r)) }));
+    expect(part(pinned, left).holes).toHaveLength(l.holes.length + 1);
+    const doc = movedY(pinned, shelf, 2);
+    const refusal = camJointFaulted('Left side', 'meet another hole');
+    expect(camJointPlanFit(doc, [shelf, left], null, null)).toEqual({ plan: refusal, fitted: true });
+    expect(camJointPlan(doc, [shelf, left], null, null)).toBe(refusal);
+    expect(camJointStaleFits(doc, shelf)).toEqual([{ b: left, refusal }]);
+    // Unmoved, the same pin refuses nothing about a fit: no fit is attempted, nothing is stale.
+    expect(camJointPlanFit(pinned, [shelf, left], null, null).fitted).toBe(false);
+    expect(camJointStaleFits(pinned, shelf)).toEqual([]);
+  });
+
+  it('two fittings keep the nearest-set rule: a stray bore far away is not a second set', () => {
+    const { doc: d, left, shelf, ids } = joined();
+    const doc = movedY(withStray(d, left, ids[0]!, -8), shelf, 2);
+    expectFitted(doc, planOf(doc, [shelf, left]), ids);
   });
 });
 

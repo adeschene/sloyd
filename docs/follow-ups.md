@@ -9078,7 +9078,7 @@ though A's pair is reused. Nothing wrong is written. The remedy would be a plan 
 user who moved a shelf into a fault sees the fault sentence but not that the joint no longer lines up. Fit spec Amended R9.
 **Status:** open (ask first; needs the user's ruling).
 **Status:** open (ask first): the user approved the behaviour as built (Amended R9, 2026-10-31); a remedy is a new request.
-**Status:** PICKED 2026-12-10 (follow-ups 2026-12-10f): the planner's refusal carries that a fit was attempted, so the panel and `camJointStaleFits` show the stale signal on a fault or bare-face refusal too (Claude's call on the remedy the entry names).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (the user picked it; no schema change): `camJointPlanFit` (camJoint.ts) returns `{ plan, fitted }`, `fitted` true whenever B's loose bores formed a set (adopted or tied), whatever the plan then decided; `camJointPlan` is its `.plan`. The panel's stale line and `camJointStaleFits` read `fitted`, so a fit refused by check 8 or R18 shows the stale line, `Fit the joint again` disabled and the refusal. Spec amended. Mutation (drop the flag): 9 tests fail.
 
 **614. With one fitting the shifted-set test rules nothing out, and nothing caps the distance (ask first).** With one missing bore (the default
 on ends under 150 mm), any loose 5 x 12 mm bore anywhere on B's facing face is adopted, the nearest first. So a Cam lock never bored into its
@@ -9088,6 +9088,7 @@ the end). Cost if left: an unrelated bore moved (visible on the button and undoa
 **Status:** open (ask first; needs the user's ruling).
 **Status:** open (ask first): the user approved the behaviour as built (Amended R10, 2026-10-31); a remedy is a new request.
 **Status:** RULED 2026-12-10 by the user (follow-ups 2026-12-10f): with one missing bore, fit only when EXACTLY ONE loose bore-shaped candidate is on the face; two or more refuse as a tie (`CAM_JOINT_TWO_FITS`). No distance constant.
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (no schema change): `fitOf` returns `two` when one bore is missing and two or more sets exist; two or more fittings keep the nearest set. `CAM_JOINT_TWO_FITS` reworded `more than one set of bores` (three loose bores are not "two sets"; copy review fu 1013). No existing test adopted the nearest of several with one fitting; four new tests pin it (mutation: 1 fails). Spec amended (R10 reversed).
 
 ## From the placed-dimensions round (fu 253) — 2026-10-31
 

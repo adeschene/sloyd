@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { useStore } from '../store/store';
 import { createBoard, displayNames, worldParts } from '../document/document';
-import { camJointPlan } from '../document/camJoint';
+import { camJointPlan, camJointPlanFit } from '../document/camJoint';
 import {
-  CAM_JOINT_ALREADY, CAM_JOINT_COUNT, CAM_JOINT_NONE, CAM_JOINT_TWO_FITS, camJointLine, camJointLinkNote, camJointReused,
+  camJointFaulted, CAM_JOINT_ALREADY, CAM_JOINT_COUNT, CAM_JOINT_NONE, CAM_JOINT_TWO_FITS, camJointLine, camJointLinkNote, camJointReused,
   camJointStale, camJointStaleNote,
 } from '../document/camJointText';
 import { boreEnds, boreRow } from '../document/legSockets';
@@ -17,7 +17,7 @@ import { Properties } from './Properties';
 
 vi.mock('../document/camJoint', async (orig) => {
   const m = await orig<typeof import('../document/camJoint')>();
-  return { ...m, camJointPlan: vi.fn(m.camJointPlan) };
+  return { ...m, camJointPlanFit: vi.fn(m.camJointPlanFit) };
 });
 
 /** Cam-and-bolt joint Task 5 (spec §4): the section in the multi-selection panel; every decision is the planner's. */
@@ -39,7 +39,7 @@ const face = () => screen.getByLabelText('Cam face') as HTMLSelectElement;
 afterEach(async () => {
   vi.restoreAllMocks();
   const real = await vi.importActual<typeof import('../document/camJoint')>('../document/camJoint');
-  vi.mocked(camJointPlan).mockReset().mockImplementation(real.camJointPlan);
+  vi.mocked(camJointPlanFit).mockReset().mockImplementation(real.camJointPlanFit);
 });
 
 describe('the Cam-and-bolt joint section (spec §4)', () => {
@@ -92,10 +92,10 @@ describe('the Cam-and-bolt joint section (spec §4)', () => {
     const c = carcass();
     open(c.doc, c.shelf, c.left);
     await userEvent.selectOptions(face(), 'Top');
-    expect(vi.mocked(camJointPlan).mock.lastCall![3]).not.toBe(null);
-    const chosen = vi.mocked(camJointPlan).mock.lastCall![3];
+    expect(vi.mocked(camJointPlanFit).mock.lastCall![3]).not.toBe(null);
+    const chosen = vi.mocked(camJointPlanFit).mock.lastCall![3];
     await userEvent.selectOptions(face(), 'Underside');
-    expect(vi.mocked(camJointPlan).mock.lastCall![3]).not.toBe(chosen);
+    expect(vi.mocked(camJointPlanFit).mock.lastCall![3]).not.toBe(chosen);
   });
 
   it('two parts that do not meet: the button is disabled and the sentence is a field-note', () => {
@@ -156,7 +156,7 @@ describe('the Cam-and-bolt joint section (spec §4)', () => {
   it('a planner throw (R14) hides the section, logs, and never crashes render', () => {
     const c = carcass();
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.mocked(camJointPlan).mockImplementation(() => { throw new Error('caller bug'); });
+    vi.mocked(camJointPlanFit).mockImplementation(() => { throw new Error('caller bug'); });
     open(c.doc, c.shelf, c.left);
     expect(heading()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add joint' })).toBeNull();
@@ -206,6 +206,25 @@ describe('Fit the joint again: the section (fit-again spec §4.1)', () => {
     expect(fitButton()).toBeDisabled();
     // A's pair is reused on a tie, as on a fit: no Cam face or Fittings to edit.
     expect(screen.queryByLabelText('Cam face')).toBeNull();
+    expect(screen.queryByLabelText('Fittings')).toBeNull();
+    const before = s().doc;
+    await userEvent.click(fitButton());
+    expect(s().doc).toBe(before);
+  });
+
+  it('fu 613: a fit refused for a fault still shows the stale line and Fit the joint again disabled, with the fault', async () => {
+    const { doc: d, shelf, left, ids } = joined();
+    const l = worldParts(d).find((b) => b.id === left)!;
+    const r = l.holes.find((x) => x.id === ids[0])!;
+    const [m, f] = boreEnds(l, r);
+    const mouth: V3 = [m[0], m[1] + 2, m[2]];
+    const u: V3 = [f[0] - m[0], f[1] - m[1], f[2] - m[2]];
+    // A 1/4" pin where the first bore would move to: never a candidate, so the fit is adopted, then check 8 refuses it.
+    const pin = { ...boreRow(l, r.face, r.from, mouth, u, 0.25, 0.375), id: 'pin' };
+    open(movedY(patched(d, left, (b) => ({ ...b, holes: [...b.holes, pin] })), shelf, 2), shelf, left);
+    expect(screen.getByText(camJointFaulted('Left side', 'meet another hole'))).toHaveClass('field-note');
+    expect(screen.getByText(camJointStale('Shelf', 'Left side'))).toBeInTheDocument();
+    expect(fitButton()).toBeDisabled();
     expect(screen.queryByLabelText('Fittings')).toBeNull();
     const before = s().doc;
     await userEvent.click(fitButton());
