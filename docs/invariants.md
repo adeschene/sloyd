@@ -1874,6 +1874,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **The Hinge cup link (fu 665, 2026-12-10, the user's ruling R2; no schema change):** the Hinge cup preset links its row (`count: 1`
     per hole) to a type the user PICKS at add time (a project type, a new `Hinge` type from `HARDWARE_PRESETS`, or none); the row, the link
     and any new type land in ONE edit (`addHoleRows`' `link`); a type's name is never parsed.
+    **Counted types are never linked from a hole picker (fu 1015 (a), (d), the user's ruling 2026-12-10):** `isCountedType` (a
+    biscuit, Domino, dowel or cam marker) is the ONE predicate; a row's Takes and the Hinge cup link offer, and the Hinge default
+    counts ("no types → New Hinge type"), only the OTHER types, so a cam joint's auto-created type never turns that default off. A
+    link stored before the rule is still shown and removable, never dropped.
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest, and even then still a smallest among the axes the original TIED with it, fu 429). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec

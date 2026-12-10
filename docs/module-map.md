@@ -1151,7 +1151,7 @@ src/
 │   │                     end via localToDir, the curve's world values in decimal inches), `shown` in bench words (edgeName, curveFaultText); SKIPS a
 │   │                     name in `carried.curves` (AI-curves §4.1, inv 53)
 │   ├── hardwareModel.ts  hardware's stored model (inv 55; imports only `./types`): HARDWARE_FIELDS (inv 40), HARDWARE_COUNT_MAX (999),
-│   │                     PACK_SIZE_MAX, canonicalHardware (order: type, typed before linked, then `row`), copyHardwareUse/sameHardware/sameHardwareType, withHardwareUse, withHardwareLink
+│   │                     PACK_SIZE_MAX, canonicalHardware (order: type, typed before linked, then `row`), copyHardwareUse/sameHardware/sameHardwareType, isCountedType (fu 1015: a biscuit, Domino, dowel or cam marker; the hole pickers skip it), withHardwareUse, withHardwareLink
 │   │                     (a link: `row` ABSENT on a typed entry), pruneHardwareLinks (`edit()` drops a link whose row is gone), mergeHardware
 │   │                     (Ungroup; typed entries only); schema 36's `row` (inv 55); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
 │   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): selectionHardware (fu 522: a selection's own holders' stored entries per
