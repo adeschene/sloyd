@@ -27,6 +27,7 @@ const open = (doc: SloydDocument, ids: string[]) => {
 // Key the miters (below it) has its own Count, Kerf and Depth: Spline the miters' are the first of each.
 const field = (l: string) => screen.getAllByLabelText(l)[0] as HTMLInputElement;
 const button = () => screen.getByRole('button', { name: 'Spline the miters' }) as HTMLButtonElement;
+const realSplineMiters = s().splineMiters;
 afterEach(() => { act(() => s().setExplode(0)); });
 
 describe('the Spline the miters section', () => {
@@ -93,6 +94,20 @@ describe('the Spline the miters section', () => {
     expect(s().past.length).toBe(0);
   });
 
+  it('fu 772: a typed Across on the real store places the slots; a parse error disables the button', async () => {
+    const user = userEvent.setup();
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    await user.type(field('Across from inside'), 'abc');
+    await user.tab();
+    expect(button().disabled).toBe(true);
+    await user.clear(field('Across from inside'));
+    await user.type(field('Across from inside'), '1/4');
+    await user.tab();
+    expect(button().disabled).toBe(false);
+    await user.click(button());
+    expect(s().past.length).toBe(1);
+    expect(worldParts(s().doc).every((b) => (b.miterSlots ?? []).length === 2)).toBe(true);
+  });
   it('a case miter box shows the section too', () => {
     open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
     expect(screen.getAllByText('4 mitered corners')[0]!).toBeTruthy();
@@ -215,6 +230,18 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ through: true, material: 'walnut' }));
     expect(screen.getByText('Splined 4 corners with through splines')).toBeTruthy();
   });
+  it('fu 772: Across from inside is Auto by default (submits null) and a typed length submits in the document units', async () => {
+    const user = userEvent.setup();
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    expect(field('Across from inside').placeholder).toBe('Auto');
+    const fn = spy();
+    await user.click(button());
+    expect(fn).toHaveBeenLastCalledWith(BOX, expect.objectContaining({ across: null }));
+    await user.type(field('Across from inside'), '1/4');
+    await user.tab();
+    await user.click(button());
+    expect(fn).toHaveBeenLastCalledWith(BOX, expect.objectContaining({ across: 0.25 }));
+  });
   it('the default submits through: false, material: null; the select lists Same as the part first', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
@@ -249,5 +276,39 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     s().selectBoard('L');
     render(<Properties />);
     expect(screen.getByText(/^Through spline slot 1\/8", 3\/8" deep, in the miter at the length (min|max) end, Walnut spline$/)).toBeTruthy();
+  });
+});
+
+describe('Spline again (fu 771)', () => {
+  beforeEach(() => { act(() => useStore.setState({ splineMiters: realSplineMiters })); });
+  const again = () => screen.queryByRole('button', { name: 'Spline again' });
+  it('is absent while no selected part holds a spline slot', () => {
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    expect(again()).toBeNull();
+  });
+  it('shows while a selected part holds one; blank Count keeps each corner\'s count, one undo entry, the note', async () => {
+    const user = userEvent.setup();
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().splineMiters(BOX, { count: 2, kerf: null, depth: null, stops: [null, null], through: false, material: null }); });
+    open(s().doc, BOX);
+    const past = s().past.length;
+    await user.click(again()!);
+    expect(s().past.length).toBe(past + 1);
+    expect(screen.getByText('Splined 4 corners, 2 splines each')).toBeTruthy();
+  });
+});
+
+describe('Remove splines (R3)', () => {
+  beforeEach(() => { act(() => useStore.setState({ splineMiters: realSplineMiters })); });
+  it('one selected splined part shows Spline again, Remove splines and the count (partners included); a press removes in one undo entry', async () => {
+    const user = userEvent.setup();
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().splineMiters(BOX, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null }); });
+    open(s().doc, ['f']);
+    expect(screen.getByRole('button', { name: 'Spline again' })).toBeTruthy();
+    expect(screen.getByText('4 spline slots')).toBeTruthy();
+    const past = s().past.length;
+    await user.click(screen.getByRole('button', { name: 'Remove splines' }));
+    expect(s().past.length).toBe(past + 1);
+    expect(screen.getByText('Removed 4 spline slots.')).toBeTruthy();
+    expect(worldParts(s().doc).find((b) => b.id === 'f')!.miterSlots).toBeUndefined();
   });
 });

@@ -62,6 +62,9 @@ export const camJointMovedNote = (part: string) => `${part}'s bores moved there 
 export const camJointStale = (a: string, b: string) => `${b}'s bores no longer line up with ${a}'s cam locks.`;
 /** A's single-part readout, one per part B whose joint no longer lines up (fit-again spec §4.2). */
 export const camJointStaleNote = (b: string) => `No longer lines up with ${b}'s bores — select both to fit the joint again.`;
+/** B's single-part readout (fu 609), one per part A whose cam locks no longer line up with this part's bores: B's own side of
+ *  `camJointStaleNote`. Draft words (copy review fu 1014). */
+export const camJointStaleFromNote = (a: string) => `${a}'s cam locks no longer line up with this part's bores — select both and fit the joint again.`;
 
 /** The panel's heading, fields and button (spec §4). */
 export const CAM_JOINT_HEADING = 'Cam-and-bolt joint';
@@ -84,3 +87,17 @@ const CAM_FACE_WORDS = [
   { min: 'Left', max: 'Right' }, { min: 'Underside', max: 'Top' }, { min: 'Back', max: 'Front' },
 ] as const;
 export const camFaceWord = (axis: 0 | 1 | 2, side: -1 | 1) => CAM_FACE_WORDS[axis][side === -1 ? 'min' : 'max'];
+
+/*
+ * ---- Cam fittings as hardware (fu 600, ruling R1, schema 54). Draft words (copy review fu 1014). ----
+ */
+
+/** The Hardware list's derived holder for the marked cam type's count (inv 55, as `DOWEL_JOINTS_HOLDER`): every drilled
+ *  fitting, joined or not, so it names the locks rather than the joints. Draft words (copy review fu 1014). */
+export const CAM_LOCKS_HOLDER = 'Cam locks';
+/** The Materials dialog's note under the marked cam type (as `DOWEL_TYPE_NOTE`): its count is read from the cam locks, never
+ *  typed. Draft words (copy review fu 1014). */
+export const CAM_TYPE_NOTE = 'Counted from the cam locks';
+/** The marked cam type's name when a planner adds it (through `uniqueName`), and the name a weight total gives cam locks with
+ *  NO marked type (`unmarkedCamNames`, as fu 835 names `#20 biscuits`). Draft words (copy review fu 1014). */
+export const CAM_TYPE_NAME = 'Cam fittings';

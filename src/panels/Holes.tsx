@@ -3,7 +3,7 @@ import { useStore, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../st
 import { formatLength, isMetric } from '../units/length';
 import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
-import { curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED } from '../document/holeText';
+import { curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
 import { camLockEndWord } from '../document/camJoint';
 import { leans, slopeOf } from '../document/lean';
@@ -12,10 +12,11 @@ import { tenonStale } from '../document/tenonText';
 import { DimensionField } from './DimensionField';
 import { CountField } from './CountField';
 import { Popover } from './Popover';
-import { HARDWARE_COUNT_MAX } from '../document/hardwareModel';
+import { HARDWARE_COUNT_MAX, isCountedType } from '../document/hardwareModel';
 import { linkedCount, takesText } from '../document/hardware';
 import { AngleField } from './AngleField';
 import { cap } from '../document/textCase';
+import { nextId } from '../document/ids';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 
@@ -66,11 +67,13 @@ const toward = (slope: number | undefined, from: CutFrom): CutFrom | null => (!s
 function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; types: readonly HardwareType[]; set: (b: string, r: string, t: string, n: number | null) => void }) {
   const links = useMemo(() => board.hardware.filter((u) => u.row === row.id), [board.hardware, row.id]);
   const total = useMemo(() => takesText(links.flatMap((u) => { const type = types.find((t) => t.id === u.type); return type ? [{ type, total: linkedCount([row], u) }] : []; })), [links, types, row]);
-  const free = types.filter((t) => !links.some((u) => u.type === t.id));
+  // A counted type (biscuit, Domino, dowel, cam) is never offered: its count is derived, a link would count it twice (fu 1015 (a)).
+  const linkable = types.filter((t) => !isCountedType(t));
+  const free = linkable.filter((t) => !links.some((u) => u.type === t.id));
   return (
     <div className="takes">
       <h4>Takes</h4>
-      {types.length === 0 && <p className="field-note">Add a hardware type in Hardware first.</p>}
+      {linkable.length === 0 && links.length === 0 && <p className="field-note">Add a hardware type in Hardware first.</p>}
       {links.map((u) => {
         const name = types.find((t) => t.id === u.type)?.name ?? u.type;
         return (
@@ -81,7 +84,7 @@ function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; ty
         );
       })}
       {total && <p className="field-note">{total}</p>}
-      {types.length > 0 && free.length > 0 && (
+      {free.length > 0 && (
         <Popover className="add-hardware" label="Add hardware…" title="Add hardware" items={() => free.map((t) => ({ label: t.name, run: () => set(board.id, row.id, t.id, 1) }))} />
       )}
     </div>
@@ -305,6 +308,14 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
   );
 }
 
+/**
+ * The Hinge cup link's session memory (fu 665): the last type the cup was linked to, a type id or null. View state for this
+ * browser session only, never in the document; a type since deleted reads as no memory.
+ */
+let lastHinge: string | null = null;
+const NEW_HINGE = '__new';
+const NO_LINK = '__none';
+
 /** The Holes section (holes spec §7, as amended): one row per stored HoleRow, and + Add hole ▾. */
 export function Holes({ board }: { board: Board }) {
   const addHoleRows = useStore((s) => s.addHoleRows);
@@ -323,6 +334,22 @@ export function Holes({ board }: { board: Board }) {
   };
   const add = (rows: Omit<HoleRow, 'id'>[]) => show(addHoleRows(board.id, rows));
   const units = useStore((s) => s.doc.units);
+  const hardwareTypes = useStore((s) => s.doc.hardwareTypes);
+  // The Hinge cup link (fu 665): a choice made here, else New Hinge type in a project with no types, else the last type linked
+  // this session while it is still there, else no link.
+  const [hingePick, setHingePick] = useState<string | null>(null);
+  // Counted types (biscuit, Domino, dowel, cam) are neither offered nor counted toward "no types" (fu 1015 (a), (d)): a cam joint's
+  // auto-created type must not turn the New Hinge type default off.
+  const hingeTypes = useMemo(() => hardwareTypes.filter((t) => !isCountedType(t)), [hardwareTypes]);
+  const hingeDefault = hingeTypes.length === 0 ? NEW_HINGE : hingeTypes.some((t) => t.id === lastHinge) ? lastHinge! : NO_LINK;
+  const hingeChoice = hingePick === null || (hingePick !== NEW_HINGE && hingePick !== NO_LINK && !hingeTypes.some((t) => t.id === hingePick))
+    ? hingeDefault : hingePick;
+  const addCup = (row: Omit<HoleRow, 'id'>) => {
+    const link = hingeChoice === NO_LINK ? undefined : hingeChoice === NEW_HINGE ? { type: nextId(), create: true } : { type: hingeChoice };
+    const r = addHoleRows(board.id, [row], link);
+    show(r);
+    if (r === null && link) { lastHinge = link.type; setHingePick(null); }
+  };
   // Bore leg sockets (angled holes spec §5): on an unleaned part with a leaning part standing under it. Derived in memos
   // over the document, never a selector returning an array (inv 43's lesson).
   const doc = useStore((s) => s.doc);
@@ -383,13 +410,13 @@ export function Holes({ board }: { board: Board }) {
   const items = [
     ...(fits(hole) ? [{ label: 'Hole', detail: 'One bore, centred on the broad face', run: () => add([hole]) }] : []),
     ...(fits(pins) ? [{ label: 'Shelf-pin row', detail: `${pinText} pins every 32 mm along the ${pins.along}`, run: () => add([pins]) }] : []),
-    ...(fits(cup) ? [{ label: 'Hinge cup', detail: `35 mm cup, ${cupDeep} deep, 22.5 mm in from the edge`, run: () => add([cup]) }] : []),
+    ...(fits(cup) ? [{ label: 'Hinge cup', detail: `35 mm cup, ${cupDeep} deep, 22.5 mm in from the edge`, run: () => addCup(cup) }] : []),
     ...(fits(sunk) ? [{ label: 'Countersunk screw', detail: screwDetail('sink', sunk), run: () => add([sunk]) }] : []),
     ...(fits(bored) ? [{ label: 'Counterbored screw', detail: screwDetail('bore', bored), run: () => add([bored]) }] : []),
     // The fitting is metric hardware in both unit systems (cam-and-bolt spec §4.1), so its sizes are named in mm, as the
     // Hinge cup's 35 mm is (browser check 1: an imperial project read "9/16" cam").
     ...camLocks.flatMap(({ e, pair }) => (fitsAll(pair)
-      ? [{ label: `Cam lock, ${camLockEndWord(board, e)} ${end('length')}`, run: () => add(pair),
+      ? [{ label: `Cam lock, ${camLockEndWord(board, e)} ${end('length')}`, run: () => show(addHoleRows(board.id, pair, undefined, { cam: true })),
         detail: `15 mm cam and 8 mm bolt bore, 24 mm in from the ${camLockEndWord(board, e)} ${end('length')}` }]
       : [])),
     ...(fits(camBore) ? [{ label: 'Cam bolt bore', detail: '5 mm bore, 12 mm deep, centred on the broad face', run: () => add([camBore]) }] : []),
@@ -401,6 +428,16 @@ export function Holes({ board }: { board: Board }) {
       {items.length > 0
         ? <Popover className="add-hole" label={<>+ Add hole<span aria-hidden="true"> ▾</span></>} title="Add a hole" items={items} />
         : <p className="field-note">No hole preset fits this part.</p>}
+      {fits(cup) && (
+        <div className="field">
+          <label htmlFor={`hinge-link-${board.id}`}>{HINGE_LINK_LABEL}</label>
+          <select id={`hinge-link-${board.id}`} value={hingeChoice} onChange={(e) => setHingePick(e.target.value)}>
+            {hingeTypes.map((t) => <option key={t.id} value={t.id}>{hingeLinkTo(t.name)}</option>)}
+            <option value={NEW_HINGE}>{HINGE_LINK_NEW}</option>
+            <option value={NO_LINK}>{HINGE_LINK_NONE}</option>
+          </select>
+        </div>
+      )}
       {stale.map((n) => <p key={n.id} className="field-note" role="status">{n.text}</p>)}
       {staleTenons.map((n) => <p key={`tenon-${n.id}`} className="field-note" role="status">{n.text}</p>)}
       {legs.length > 0 && (

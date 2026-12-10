@@ -154,6 +154,12 @@ export function splineMeetsAt(name: string, end: 'min' | 'max', stop: 0 | 1): st
   return `The spline slot in ${endMiter(name, end)} would run into another cut, hole or joint — raise the stop at ${stop === 0 ? 'the long point' : 'the other end'}.`;
 }
 /** A cut on the part the slots would meet that no stop can clear with a slot left (SM-R14). */
+/** Fu 772: a typed `Across from inside` on a FRAME corner, whose miter has no inside face across it. Draft words (copy review fu 1014). */
+export const splineAcrossFrame = (a: string, b: string) => `The miter between ${a} and ${b} is a frame miter, with no inside face to measure Across from — leave Across on Auto.`;
+/** Fu 772: a typed Across that runs the slot off the shared miter face. Draft words (copy review fu 1014). */
+export const splineAcrossOut = (a: string, b: string) => `At that Across the slots would run off the miter between ${a} and ${b} — reduce Across.`;
+/** Fu 772: a typed Across that leaves less than the wall beside the slot, or no Auto depth. Draft words (copy review fu 1014). */
+export const splineAcrossWall = (a: string, b: string) => `At that Across the slots in the miter between ${a} and ${b} would leave too thin a wall — move them toward the middle.`;
 export const splineCutInTheWay = (name: string) => `A cut in ${name} sits where the spline slots would go, and no stop clears it — move or remove the cut first.`;
 
 /** Spline the miters, Through (through splines spec §6): the two sides' miter faces are not each whole and equal along u, so a
@@ -187,9 +193,9 @@ export const splineLinkedDisagree = (names: readonly string[]) =>
 export const splineLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same slots — select every one's corners or unlink first.`;
 
-/** The success note (spec §7.3): `Splined N corners, M splines each`. */
-export const splinedNote = (corners: number, perCorner: number) =>
-  `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'}, ${perCorner} ${perCorner === 1 ? 'spline' : 'splines'} each`;
+/** The success note (spec §7.3): `Splined N corners, M splines each`; without `M` when Spline again kept different counts (fu 771). */
+export const splinedNote = (corners: number, perCorner: number | null) =>
+  `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'}${perCorner === null ? '' : `, ${perCorner} ${perCorner === 1 ? 'spline' : 'splines'} each`}`;
 
 /** The success note for through splines (through splines spec §6): `Splined N corners with through splines`. */
 export const splinedThroughNote = (corners: number) => `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'} with through splines`;
@@ -209,6 +215,24 @@ export const SPLINE_FIELD_SLOTS = 'Slots';
 export const SPLINE_SLOTS_STOPPED = 'Stopped';
 export const SPLINE_SLOTS_THROUGH = 'Through';
 export const SPLINE_FIELD_MATERIAL = 'Spline material';
+/** Fu 772: the typed place across the miter, from its inside face; blank is Auto (centred). Draft words (copy review fu 1014). */
+export const SPLINE_FIELD_ACROSS = 'Across from inside';
+
+/*
+ * ---- Spline again and Remove splines (fu 771; R3). Draft words (copy review fu 1014). ----
+ */
+/** Spline again with no splined corner among the selection. Draft words (copy review fu 1014). */
+export const SPLINE_AGAIN_NOTHING = 'Nothing to spline again: none of these corners has spline slots.';
+/** Spline again or Remove splines would write slots shared with a part not selected (C9). Draft words (copy review fu 1014). */
+export const splineAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
+/** The buttons beside Spline the miters. Draft words (copy review fu 1014). */
+export const SPLINE_AGAIN_BUTTON = 'Spline again';
+/** Remove splines with no spline slot on the selection. Draft words (copy review fu 1014). */
+export const SPLINE_REMOVE_NOTHING = 'Nothing to remove: none of these parts has spline slots.';
+export const SPLINE_REMOVE_BUTTON = 'Remove splines';
+/** The count beside the buttons, and the note after Remove splines. Draft words (copy review fu 1014). */
+export const splineSlotsCount = (n: number) => `${n} spline slot${n === 1 ? '' : 's'}`;
+export const splinesRemovedNote = (n: number) => `Removed ${splineSlotsCount(n)}.`;
 export const SPLINE_MATERIAL_SAME = 'Same as the part';
 export const SPLINE_PLACEHOLDER = 'Auto';
 export const SPLINE_STOPS_NOTE = 'On a case miter, the first stop is at the lower end.';

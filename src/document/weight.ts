@@ -1,5 +1,5 @@
 import type { BandType, Board, FlatDocument, HardwareType, SloydDocument } from './types';
-import { hardwareTotals, selectionHardware, unmarkedBiscuitNames } from './hardware';
+import { hardwareTotals, selectionHardware, unmarkedBiscuitNames, unmarkedCamNames } from './hardware';
 import { bodyVolume, partGeometry, type PartGeometry } from './bodies';
 import { strips, type Strip } from './banding';
 import { catalogOf, type MaterialCatalog } from './materials';
@@ -252,10 +252,11 @@ function weighCounts(counts: readonly { type: HardwareType; count: number }[], e
  * The project's HARDWARE term (hardware weight spec §3, fu 522, 835; inv 63): Σ `total × weight` over `hardwareTotals` (inv 55's ONE
  * counter: every stored holder per placement, the project, and the derived biscuit lines), over the STORED document — never a flat
  * one (`flatDocument` empties the definitions, and with them every assembly's hardware). A type in use with no `weight` is named; so
- * is a biscuit size whose pairs have no marked type (`unmarkedBiscuitNames`). Domino- and dowel-marked types are never weighed here.
+ * is a biscuit size whose pairs have no marked type (`unmarkedBiscuitNames`), and cam locks with no marked cam type (`unmarkedCamNames`,
+ * fu 600). Domino- and dowel-marked types are never weighed here; a cam-marked type IS (its fittings are metal, not wood).
  */
 export function hardwareWeight(doc: SloydDocument): WeightSummary {
-  return weighCounts(hardwareTotals(doc).map((t) => ({ type: t.type, count: t.total })), unmarkedBiscuitNames(doc));
+  return weighCounts(hardwareTotals(doc).map((t) => ({ type: t.type, count: t.total })), [...unmarkedBiscuitNames(doc), ...unmarkedCamNames(doc)]);
 }
 
 /** The hardware a SELECTION carries (`selectionHardware`: its own holders' stored entries, each occurrence once; no derived joint

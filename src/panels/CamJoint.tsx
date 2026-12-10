@@ -4,11 +4,11 @@ import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { CutFrom } from '../document/document';
 import {
-  camFaceOptions, camJointPlanFit, camJointStaleFits, defaultCamFrom, defaultCamJointCount, findCamJoint,
+  camFaceOptions, camJointPlanFit, camJointStaleFits, camJointStaleFrom, defaultCamFrom, defaultCamJointCount, findCamJoint,
 } from '../document/camJoint';
 import {
   ADD_CAM_JOINT, CAM_FACE_LABEL, CAM_JOINT_ALREADY, CAM_JOINT_HEADING, FITTINGS_LABEL, FIT_CAM_JOINT,
-  camEndWord, camJointLine, camJointReused, camJointStale, camJointStaleNote,
+  camEndWord, camJointLine, camJointReused, camJointStale, camJointStaleFromNote, camJointStaleNote,
 } from '../document/camJointText';
 
 /**
@@ -138,7 +138,8 @@ export function CamJointSection({ ids }: { ids: [string, string] }) {
 
 /**
  * A part's Cam-and-bolt joint readout (fit-again spec §4.2, fu 602), in the single-part panel: one note per part whose
- * joint with this part's cam locks no longer lines up (`camJointStaleFits`); nothing otherwise, and nothing for a Cam lock
+ * joint with this part's cam locks no longer lines up (`camJointStaleFits`), then, below them, one per part whose cam locks
+ * no longer line up with THIS part's bores (fu 609, `camJointStaleFrom`); nothing otherwise, and nothing for a Cam lock
  * whose side was never bored. The memo keys on the document itself (a stable reference, inv 43; the document is
  * immutable, so any part's change — a part butting this one's ends may be any part — is a new document). A throw past the planner's own catch is logged and shows nothing (R14).
  */
@@ -148,7 +149,11 @@ export function CamJointReadout({ board }: { board: { id: string } }) {
   const notes = useMemo(() => {
     try {
       const names = displayNames(doc);
-      return camJointStaleFits(doc, id).map((f) => camJointStaleNote(names.get(f.b) ?? f.b));
+      // A's notes (its cam locks into other parts), then B's (fu 609: other parts' cam locks into this part's bores).
+      return [
+        ...camJointStaleFits(doc, id).map((f) => camJointStaleNote(names.get(f.b) ?? f.b)),
+        ...camJointStaleFrom(doc, id).map((f) => camJointStaleFromNote(names.get(f.a) ?? f.a)),
+      ];
     } catch (e) {
       console.error('CamJointReadout: the planner threw', e);
       return [];

@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **53**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **54**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -260,7 +260,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     the coverage threshold, or either half of the top-face clause.** One fault, one report.
     `groundedSet` is the ONE grounding walk. **Held WITHOUT me:** what holds a part must be held without it ((a)'s part below, (c)'s side lap; the
     inner test and `innerTop`: the full text). A LEANING part is supported only by RESTING on
-    its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED: a recognised joint (invs 58, 66–71) holds either of its two
+    its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED: a recognised joint (invs 58, 66–71; an EXACTLY joined cam-and-bolt joint, `camJoints`, never a stale one) holds either of its two
     parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold; in the outer test NOT by a partner held only THROUGH the part (a partner that hangs anyway still holds).
     **SLIVER:** a part held only by HORIZONTAL (a)/(c) contacts (a vertical lap never) hangs when the centre of it and what it
     alone carries lies past its footprint AND it overhangs more than `SLIVER_RATIO` (3) × it; not when the piece tips; never a leaning part. **LOOPS:** unreached parts that hold each other up (SCCs of the holds graph) are one report per loop, unless
@@ -345,7 +345,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **Rebuild performance breaks silently**; perf guards are the MINIMUM of 9, lowered only, never raised. **A HEAD:**
     `headReach`/`headProblem` the ONE homes; **a head and a tilt are refused TOGETHER**; **faults PER PIECE,
     exact for a counterbore, CONSERVATIVE for a countersink, never under-reported**. **Cam pairs: `camPartners` the ONE recogniser (by SHAPE), `holeFaults`' meets-hole search
-    the ONE exemption site, an edit SEPARATING a pair refused; `camJointPlan` the ONE planner, nothing stored.**
+    the ONE exemption site, an edit SEPARATING a pair refused; `camJointPlan` the ONE planner, nothing stored; `camJoints` the ONE joined recogniser (the planner's ALREADY predicate), `camJointStaleFrom` B's stale reader.**
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or
     autosave** (a saved view copies it); reset only where `explode` is. One shared `THREE.Plane` clips on the GPU (no geometry
     rebuild). **Caps come only from `sectionCaps`** (board-local; bores subtracted). **Picking and snapping read only `keptBySection`**,
@@ -380,6 +380,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
     **A DOMINO type:** a derived `Domino joints` line of the pairs `dominoOf` calls Dominos. **PROHIBITION: never store a Domino count; it is computed only in `hardware.ts`, and its size is declared on the mortises, never recognised from their shape.**
     **A DOWEL type** (a diameter): a derived `Dowel joints` line, one per PAIR `dowelPairings` returns (one or more). **PROHIBITION: never store a dowel count; it is computed only in `hardware.ts`, from `dowelPairings`, and a dowel type's diameter is declared on the type, never recognised from a part's shape.**
+    **A CAM type** (`cam: true`, ONE per document): a derived `Cam locks` line, one set per drilled fitting of every `camPairRows` pair, joined or not, every placement; added in the same edit by `addCamJoint` and the Cam lock preset, never linked. **PROHIBITION: never store a cam fitting count; it is computed only in `hardware.ts`, from `camPairRows`.** The Hinge cup preset links to a type picked at add time, in ONE edit (fu 665); the hole pickers never offer a counted type (`isCountedType`, fu 1015).
 
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame`.** The carry (by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest and that axis is still a smallest among the axes the original tied with it (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A leaning, tilted-row, round-tenoned or compound-cut part is KEPT exactly (`keepsExactly`); one in an assembly refuses
@@ -431,7 +432,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 
 63. **`weight.ts` is the ONE place weight is computed**: the wood the MODEL keeps times the catalog's density, holes
     ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's WOOD total is exactly the sum
-    of its groups. **Hardware is a separate term** (`hardwareWeight`, `hardwareTotals`' counts × a type's `weight`; never a Domino or dowel type), added by the project line, Plans and Properties only. **A material with no density, or a hardware type in use with no weight (or an unmarked biscuit size), makes every total say it is partial and name it; nothing weighed reads
+    of its groups. **Hardware is a separate term** (`hardwareWeight`, `hardwareTotals`' counts × a type's `weight`; never a Domino or dowel type), added by the project line, Plans and Properties only. **A material with no density, or a hardware type in use with no weight (or an unmarked biscuit size or cam pair), makes every total say it is partial and name it; nothing weighed reads
     `not known` — never a silent undercount.** `partMass` and every check never read density, except the tip check, ONLY through `tipDensities` (two or more distinct, all-known densities among grounded parts; else by volume, byte for byte). **A JOINED slot's or kerf's
     wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); an EMPTY one (fault-free, unpaired) only comes off (fu 794, 809), as does every fault-free BISCUIT slot (fu 835), its biscuit weighed as hardware; a
     loose tenon swaps EQUAL volumes at the tenon's material (inv 71), a round one its stadium section, exact. Buying's per-material weight is `weightByMaterial`, the SAME terms, summing to `weightOf`; the stock BOUGHT is a volume from `buildPurchase`'s `bought`, weighed only by `stockWeight`, read only by Buying's note, which names unplaced parts, and summed only by `stockWeights` for Buying's total.
@@ -481,11 +482,11 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     predicate, `biscuitLens` the ONE reader. **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.** **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
     `biscuitJoints` is THE recogniser. **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
     `biscuitPlan` the ONE planner; Auto NEVER picks FF or H9; `allowanceFor` the ONE stop-allowance rule; `biscuitAgainPlan` and
-    `removeBiscuitsPlan(…, 'miter')` the ONE Again/Remove homes. **Doubled rows are symmetric, share one run, one set of stations and one size, keep a web of at least `WEB`, and are confirmed slot by slot by the ONE decider; the single row is byte for byte as before.**
+    `removeBiscuitsPlan(…, 'miter')` the ONE Again/Remove homes; `splineAgainPlan`/`removeSplinesPlan` the spline ones (`miterAgain.ts`). Across is a planner input written as `inset` (case corners only), never stored. **Doubled rows are symmetric, share one run, one set of stations and one size, keep a web of at least `WEB`, and are confirmed slot by slot by the ONE decider; the single row is byte for byte as before.**
 
 69. **A miter key kerf is a STORED feature of a part's mitered end; `miterKeys.ts` its ONE home (`keyPrism` the ONE geometry
     reader), `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment, NO zero-skin rule), `keyJoints`
-    the ONE recogniser and `keyPlan` the ONE planner.** Key-free is byte for byte as before (no key, never `[]` or `undefined`).
+    the ONE recogniser and `keyPlan` the ONE planner** (`keyAgainPlan`/`removeKeysPlan` the Again/Remove homes). Key-free is byte for byte as before (no key, never `[]` or `undefined`).
     Otherwise as inv 68 (hole-like, `withMiterKeys`, left alone by joinery). A kerf follows the corner's EDGE; never a scarf. The key is DERIVED; its
     blank is listed rounded UP, weighed at its material only when one is stored.
 
@@ -513,7 +514,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18416 tests (3 todo) across 603 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18526 tests (3 todo) across 610 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -521,7 +522,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1013). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1015). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

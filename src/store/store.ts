@@ -37,7 +37,7 @@ import { allFinite } from '../document/finite';
 import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
-import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
+import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
@@ -48,7 +48,8 @@ import { addedBiscuitSlotFaults } from '../document/biscuitSlotFaults';
 import { biscuitSlotFaultSentence, buttBiscuitedNote } from '../document/biscuitText';
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
-import { applySplines, splinePlan, type SplineFields } from '../document/splines';
+import { applySplines, splinePlan, writePlanned, type SplineFields } from '../document/splines';
+import { keyAgainPlan, removeKeysPlan, removeSplinesPlan, splineAgainPlan, type SplineAgainFields } from '../document/miterAgain';
 import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
@@ -65,7 +66,8 @@ import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf,
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
 import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
-import type { HardwareTarget } from '../document/hardware';
+import { newCamType, type HardwareTarget } from '../document/hardware';
+import { camPairRows } from '../document/camBolt';
 import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT } from '../document/types';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
@@ -635,7 +637,12 @@ interface StoreState {
    *  leaning part takes holes like any other (angled holes §7). A zero tilt key is not stored. Refused with
    *  `dovetailMoveClear` when a hole of the new rows touches a dovetailed end's zone (dovetails spec §3.6), or `boxMoveClear`
    *  a finger zone (`holesZoneRefusal`). */
-  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[]) => string | null;
+  /** `link` (the Hinge cup preset, fu 665): the FIRST added row takes `{ type, count: 1, row }` (per hole, inv 55), written with
+   *  the rows in the SAME edit (one undo entry); `create` first adds a new type `type` made from `HARDWARE_PRESETS`' Hinge (its
+   *  name through `uniqueName`). A link to a type not in the project, or a `create` whose id is taken, writes nothing (null). */
+  /** `opts.cam` (the Cam lock preset, fu 600): when the added rows make a cam pair on the part and no type is marked `cam`, a
+   *  new marked `Cam fittings` type (`newCamType`) lands in the SAME edit; never a link to it. */
+  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[], link?: { type: string; create?: boolean }, opts?: { cam?: boolean }) => string | null;
   /** As addHoleRows: `HOLE_TILT_PAST_BOUND` past the bound, `dovetailMoveClear` (`boxMoveClear`) for an edited row touching
    *  a dovetailed end's zone (a finger zone), decided before any mutation; null otherwise. */
   updateHoleRow: (boardId: string, rowId: string, next: Omit<HoleRow, 'id'>) => string | null;
@@ -846,7 +853,7 @@ interface StoreState {
    * for through, built from them so the panel never plans twice; `perCorner` is 1 for through); null and nothing done while
    * exploded (inv 47) or gesturing, and for a stale id.
    */
-  splineMiters: (ids: string[], f: SplineFields) => { corners: number; perCorner: number } | string | null;
+  splineMiters: (ids: string[], f: SplineFields) => { corners: number; perCorner: number | null } | string | null;
   /**
    * Key the miters (keyed miters spec §7) among world parts `ids`: as `splineMiters` — `keyPlan` decides every refusal before
    * `edit()` (its sentence returned), ONE `edit` writes the plan (`applyKeys`, through the write-back, inv 46), then held points
@@ -854,6 +861,23 @@ interface StoreState {
    * and nothing done while exploded (inv 47, SM-R8: a silent no-op) or gesturing, and for a stale id.
    */
   keyMiters: (ids: string[], f: KeyFields) => { corners: number; perCorner: number | null } | string | null;
+  /**
+   * Spline again (fu 771): `splineMiters`' gates and return, decided by `splineAgainPlan` (the selection's splined corners
+   * re-planned, their old slots replaced, Auto keeping each corner's values) before `edit()`; ONE `edit` writes the removal and
+   * the plan (`applySplines`), ONE undo entry; held points re-judged (inv 24). Null and nothing done while exploded or gesturing,
+   * and for a stale id.
+   */
+  splineMitersAgain: (ids: string[], f: SplineAgainFields) => { corners: number; perCorner: number | null } | string | null;
+  /** Key again (fu 806): as `splineMitersAgain`, decided by `keyAgainPlan`, written by `applyKeys`. */
+  keyMitersAgain: (ids: string[], f: KeyFields) => { corners: number; perCorner: number | null } | string | null;
+  /**
+   * Remove splines (R3, fu 771) among world parts `ids`: `removeSplinesPlan` decides before `edit()` (the selection's spline slots
+   * and each one's recognised partner); ONE `edit` (`writePlanned`), ONE undo entry. On success the slots removed; null and nothing
+   * done while exploded or gesturing, and for a stale id.
+   */
+  removeSplines: (ids: string[]) => { slots: number } | string | null;
+  /** Remove keys (R3, fu 806): as `removeSplines`, decided by `removeKeysPlan`; `slots` counts the kerfs removed. */
+  removeKeys: (ids: string[]) => { slots: number } | string | null;
   /**
    * Dowel the miters (dowelled miters spec §7.4) among world parts `ids`: as `keyMiters` — `dowelPlan` decides every refusal
    * before `edit()` (its sentence returned), ONE `edit` writes the plan (`applyDowels`, inv 46), then held points are re-judged
@@ -3053,10 +3077,18 @@ export const useStore = create<StoreState>((set, get) => {
     // Hole rows (holes spec §7): through mapWorld like angle cuts, so a shaped part's rows are its shape's and every
     // user sees the edit (invariant 45). Held points are re-judged after (invariant 24): a hole can swallow a grabbed
     // lattice point (the mouth is air).
-    addHoleRows: (boardId, rows) => {
+    addHoleRows: (boardId, rows, link, opts) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || rows.length === 0) return null;
+      // Fu 665: the link's type is the project's, or a NEW Hinge type minted under an id not taken; else nothing is written.
+      const types0 = get().doc.hardwareTypes;
+      const taken = link !== undefined && types0.some((t) => t.id === link.type);
+      if (link !== undefined && taken === (link.create === true)) return null;
+      const hinge = HARDWARE_PRESETS.find((t) => t.name === 'Hinge')!;
+      const newType: HardwareType | null = link?.create
+        ? { id: link.type, name: uniqueName(hinge.name, types0), packSize: hinge.packSize, pricePerPack: null }
+        : null;
       // Angled holes §3.1: the loader's ONE bound, decided before edit(). A leaning part takes holes (§7).
       if (!rows.every(tiltWithin)) return HOLE_TILT_PAST_BOUND;
       for (const r of rows) {
@@ -3068,7 +3100,15 @@ export const useStore = create<StoreState>((set, get) => {
       if (zone) return zone;
       const slot = slotRefusal(get().doc, board, { ...board, holes: [...board.holes, ...added] }); // splined miters spec §4
       if (slot) return slot;
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, holes: [...b.holes, ...added] } : b))));
+      // Fu 600 (ruling R1): the Cam lock preset adds the marked cam type when none is, only when the rows it adds make a cam pair on
+      // the part. Never a link to it (the type counts every fitting itself; a link would count twice).
+      const after = { ...board, holes: [...board.holes, ...added] };
+      const camType = opts?.cam && camPairRows(after).some((p) => added.some((r) => r.id === p.cam.id)) ? newCamType(get().doc) : null;
+      const types = [...(newType ? [newType] : []), ...(camType ? [camType] : [])];
+      // One edit: the new type (if any), the rows, and the first row's link (shared fields: a Shape user's land on its Shape).
+      edit((doc) => mapWorld(types.length > 0 ? { ...doc, hardwareTypes: [...doc.hardwareTypes, ...types] } : doc, (w) => w.map((b) => (b.id === boardId
+        ? { ...b, holes: [...b.holes, ...added], ...(link ? { hardware: withHardwareLink(b.hardware, link.type, added[0]!.id, 1) } : {}) }
+        : b))));
       judgeHeld();
       return null;
     },
@@ -3630,7 +3670,10 @@ export const useStore = create<StoreState>((set, get) => {
       }
       // An unchanged list (a reused pair's A) is not written: a mirrored user's world rows are a fresh lowering each time.
       const holes = new Map(plan.writes.filter((w) => !sameRows(w.holes, world0.find((b) => b.id === w.id)!.holes)).map((w) => [w.id, w.holes]));
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => (holes.has(b.id) ? { ...b, holes: holes.get(b.id)! } : b))));
+      // Fu 600 (ruling R1): the marked cam type, when none is, in the SAME edit (`biscuitPlan`'s precedent). Never a link to it.
+      const camType = newCamType(doc0);
+      edit((doc) => mapWorld(camType ? { ...doc, hardwareTypes: [...doc.hardwareTypes, camType] } : doc,
+        (w) => w.map((b) => (holes.has(b.id) ? { ...b, holes: holes.get(b.id)! } : b))));
       // Inv 24: a bore swallows the lattice points in its mouth.
       judgeHeld();
       return { notes: plan.notes };
@@ -3796,6 +3839,54 @@ export const useStore = create<StoreState>((set, get) => {
       // Inv 24: kerfs were sawn in the corners (their outside vertices are snap points); judged on the written document.
       judgeHeld();
       return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    splineMitersAgain: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = splineAgainPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applySplines(doc, plan));
+      judgeHeld(); // Inv 24: slots were re-cut in miter faces; judged on the written document.
+      return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    keyMitersAgain: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = keyAgainPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applyKeys(doc, plan));
+      judgeHeld(); // Inv 24: kerfs were re-sawn in the corners; judged on the written document.
+      return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    removeSplines: (ids) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = removeSplinesPlan(doc0, ids);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => writePlanned(doc, plan.parts));
+      judgeHeld(); // Inv 24: slot mouths were snap points; judged on the written document.
+      return { slots: plan.slots };
+    },
+
+    removeKeys: (ids) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = removeKeysPlan(doc0, ids);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => writePlanned(doc, plan.parts));
+      judgeHeld(); // Inv 24: kerf vertices were snap points; judged on the written document.
+      return { slots: plan.slots };
     },
 
     dowelMiters: (ids, f) => {

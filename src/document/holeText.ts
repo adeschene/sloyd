@@ -282,3 +282,15 @@ function holeLineSquare(r: HoleRow, units: Units, inWood?: number, onFace?: stri
   const last = r.station + (r.count - 1) * r.pitch;
   return `Row of ${r.count} holes ${size} ${where}, along the ${r.along}: first ${f(r.station)} from the ${r.alongFrom} ${end(r.along)}, every ${pitch}, last at ${f(last)}; ${inset}`;
 }
+
+/*
+ * ---- The Hinge cup link (fu 665, R2). Draft words (copy review fu 1014). ----
+ */
+/** The Hinge cup preset's link choice: its label. Draft words (copy review fu 1014). */
+export const HINGE_LINK_LABEL = 'Hinge cup takes';
+/** The choice that makes a new type from the Hinge preset. Draft words (copy review fu 1014). */
+export const HINGE_LINK_NEW = 'New Hinge type';
+/** The choice that adds the cup with no link. Draft words (copy review fu 1014). */
+export const HINGE_LINK_NONE = "Don't link";
+/** The choice that links the cup to an existing type, named as stored (never parsed, inv 55). Draft words (copy review fu 1014). */
+export const hingeLinkTo = (type: string) => `Link to ${type}`;

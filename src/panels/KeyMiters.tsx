@@ -1,12 +1,13 @@
 import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
-import { flatDocument } from '../document/tree';
+import { flatDocument, worldParts } from '../document/tree';
 import { KEY_COUNT_MAX, keyCorners } from '../document/keyedMiters';
 import { miterKeysOf } from '../document/miterKeys';
+import { removableKeyCount } from '../document/miterAgain';
 import {
-  KEY_BUTTON, KEY_COUNT, KEY_FIELD_COUNT, KEY_FIELD_DEPTH, KEY_FIELD_KERF, KEY_FIELD_MATERIAL, KEY_HEADING, KEY_MATERIAL_SAME,
-  KEY_PARSE_LENGTH, MITER_KEYS_HEADING, MITER_KEY_REMOVE, keyCornersLine, keyedNote, miterKeyLine,
+  KEY_AGAIN_BUTTON, KEY_REMOVE_BUTTON, KEY_BUTTON, KEY_COUNT, KEY_FIELD_COUNT, KEY_FIELD_DEPTH, KEY_FIELD_KERF, KEY_FIELD_MATERIAL, KEY_HEADING, KEY_MATERIAL_SAME,
+  KEY_PARSE_LENGTH, MITER_KEYS_HEADING, MITER_KEY_REMOVE, keyCornersLine, keyKerfsCount, keyedNote, keysRemovedNote, miterKeyLine,
 } from '../document/keyText';
 import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
@@ -23,7 +24,13 @@ export function KeyMiters({ ids }: { ids: string[] }) {
   const units = doc.units;
   const catalog = catalogOf(doc);
   const keyMiters = useStore((s) => s.keyMiters);
+  const keyMitersAgain = useStore((s) => s.keyMitersAgain);
+  const removeKeys = useStore((s) => s.removeKeys);
   const corners = useMemo(() => keyCorners(flatDocument(doc), ids), [doc, ids]);
+  // Key again (fu 806) is offered while a selected part holds a kerf (a cheap read of the parts, not the finder).
+  const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? miterKeysOf(b).length : 0), 0), [doc, ids]);
+  // The number beside Again / Remove is what Remove would take, partners included; the selection-only count when it refuses.
+  const removable = useMemo(() => (held === 0 ? 0 : removableKeyCount(doc, ids) ?? held), [doc, ids, held]);
   const [count, setCount] = useState<number | null>(null);
   const [kerf, setKerf] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
@@ -40,7 +47,7 @@ export function KeyMiters({ ids }: { ids: string[] }) {
   // Hidden, the fields unmount and their drafts go, so their parse errors go too (final review): adjusted during render, as the
   // material above, or a stale flag would keep the button disabled with no error shown once the corners come back.
   if (hidden && bad.some(Boolean)) setBad([false, false, false]);
-  if (hidden) return null;
+  if (hidden && held === 0 && !error && !note) return null;
   const refusal = typeof corners === 'string' ? corners : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= KEY_COUNT_MAX ? Number(t) : null);
@@ -50,6 +57,30 @@ export function KeyMiters({ ids }: { ids: string[] }) {
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? keyedNote(r.corners, r.perCorner) : null);
   };
+  const again = () => {
+    const r = keyMitersAgain(ids, { count, kerf, depth, material });
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? keyedNote(r.corners, r.perCorner) : null);
+  };
+  const remove = () => {
+    const r = removeKeys(ids);
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? keysRemovedNote(r.slots) : null);
+  };
+  const row = held > 0 && (
+    <div className="row">
+      <button className="add-cut" disabled={bad.some(Boolean)} onClick={again}>{KEY_AGAIN_BUTTON}</button>
+      <button onClick={remove}>{KEY_REMOVE_BUTTON}</button>
+      <span className="field-note">{keyKerfsCount(removable)}</span>
+    </div>
+  );
+  const out = (
+    <>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {note && <p className="link-note">{note}</p>}
+    </>
+  );
+  if (hidden) return <>{row}{out}</>;
   return (
     <>
       <h3>{KEY_HEADING}</h3>
@@ -72,8 +103,8 @@ export function KeyMiters({ ids }: { ids: string[] }) {
         </div>
       </div>
       <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{KEY_BUTTON}</button>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      {note && <p className="link-note">{note}</p>}
+      {row}
+      {out}
     </>
   );
 }

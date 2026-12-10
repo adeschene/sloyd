@@ -142,3 +142,35 @@ describe('the Key the miters section', () => {
     expect(worldParts(s().doc).find((b) => b.id === 'L')?.miterKeys?.length ?? 0).toBeLessThan(before);
   });
 });
+
+describe('Key again (fu 806)', () => {
+  const again = () => screen.queryByRole('button', { name: 'Key again' });
+  it('is absent while no selected part holds a kerf', () => {
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    expect(again()).toBeNull();
+  });
+  it('shows while a selected part holds a kerf; a press re-saws in one undo entry with the note', async () => {
+    const user = userEvent.setup();
+    const doc = { ...createDocument('Box'), boards: boxParts(0.75) };
+    act(() => { s().replaceDocument(doc); s().keyMiters(BOX, { ...AUTO, count: 1 }); });
+    open(s().doc, BOX);
+    const past = s().past.length;
+    await user.click(again()!);
+    expect(s().past.length).toBe(past + 1);
+    expect(screen.getByText('Keyed 4 corners, 2 keys each')).toBeTruthy();
+  });
+});
+
+describe('Remove keys (R3)', () => {
+  it('one selected keyed part shows Key again, Remove keys and the count; a press removes in one undo entry', async () => {
+    const user = userEvent.setup();
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().keyMiters(BOX, { ...AUTO, count: 1 }); });
+    open(s().doc, ['f']);
+    expect(screen.getByRole('button', { name: 'Key again' })).toBeTruthy();
+    expect(screen.getByText('4 key kerfs')).toBeTruthy();
+    const past = s().past.length;
+    await user.click(screen.getByRole('button', { name: 'Remove keys' }));
+    expect(s().past.length).toBe(past + 1);
+    expect(screen.getByText('Removed 4 key kerfs.')).toBeTruthy();
+  });
+});

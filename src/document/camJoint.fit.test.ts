@@ -12,7 +12,7 @@ import { mapWorld } from './treeEdit';
 import { linkByRole } from './roleLinks';
 import { SHARED_KEYS } from './links';
 import { carcass } from './camJointFixtures';
-import { camJointPlan, camJointPlanFit, camJointStaleFits, type CamJointPlan } from './camJoint';
+import { camJointPlan, camJointPlanFit, camJointStaleFits, camJointStaleFrom, type CamJointPlan } from './camJoint';
 import { CAM_JOINT_ALREADY, CAM_JOINT_BARE_FACE, CAM_JOINT_TWO_FITS, camJointFaulted, camJointMovedNote } from './camJointText';
 
 // Fit the cam-and-bolt joint again (fu 602; fit-again spec §3): B's loose bores, the nearest shifted set, moved in place.
@@ -216,6 +216,8 @@ describe('Fit again: one missing bore fits only a LONE candidate (fu 614, the us
     const doc = movedY(stray, shelf, 1);
     expect(camJointPlan(doc, [shelf, left], null, null)).toBe(CAM_JOINT_TWO_FITS('Left side'));
     expect(camJointStaleFits(doc, shelf)).toEqual([{ b: left, refusal: CAM_JOINT_TWO_FITS('Left side') }]);
+    // Fu 609: B's side names the same joint, A's id and the same refusal.
+    expect(camJointStaleFrom(doc, left)).toEqual([{ a: shelf, refusal: CAM_JOINT_TWO_FITS('Left side') }]);
   });
 
   it('removing the stray bore lets the fit through again', () => {
@@ -245,6 +247,43 @@ describe('Fit again: one missing bore fits only a LONE candidate (fu 614, the us
     const { doc: d, left, shelf, ids } = joined();
     const doc = movedY(withStray(d, left, ids[0]!, -8), shelf, 2);
     expectFitted(doc, planOf(doc, [shelf, left]), ids);
+  });
+});
+
+describe("camJointStaleFrom: B's side (fu 609)", () => {
+  it('the shelf moved: the side names it; the shelf, the other side and the made joint name nothing', () => {
+    const { doc: d, left, shelf } = joined();
+    const doc = movedY(d, shelf, 2);
+    expect(camJointStaleFrom(doc, left)).toEqual([{ a: shelf, refusal: null }]);
+    expect(camJointStaleFrom(doc, shelf)).toEqual([]);
+    expect(camJointStaleFrom(doc, 'right')).toEqual([]);
+    expect(camJointStaleFrom(d, left)).toEqual([]);
+  });
+
+  it("the joint's way round decides: a side carrying its own Cam lock is not named under the moved shelf (the shelf is A)", () => {
+    const { doc: d, left, shelf } = joined();
+    const l = part(d, left);
+    const own = defaultCamLock(l, 'min')!.map((r, i) => ({ ...r, id: `own${i}` }));
+    const withOwn = patched(d, left, (b) => ({ ...b, holes: [...b.holes, ...own] }));
+    expect(camPairRows(part(withOwn, left))).toHaveLength(1);
+    const doc = movedY(withOwn, shelf, 2);
+    expect(camJointStaleFrom(doc, shelf)).toEqual([]);
+    expect(camJointStaleFrom(doc, left)).toEqual([{ a: shelf, refusal: null }]);
+  });
+
+  it('a lock whose side was never bored is not stale from the side either', () => {
+    const { doc: d, left, shelf } = joined();
+    const bare = patched(d, left, (b) => ({ ...b, holes: [] }));
+    expect(camJointStaleFrom(movedY(bare, shelf, 2), left)).toEqual([]);
+  });
+
+  it("agrees with A's reader on every part pair", () => {
+    const { doc: d, left, shelf } = joined();
+    const doc = movedY(d, shelf, 2);
+    const fromA = worldParts(doc).flatMap((a) => camJointStaleFits(doc, a.id).map((f) => `${a.id}>${f.b}:${f.refusal}`)).sort();
+    const fromB = worldParts(doc).flatMap((b) => camJointStaleFrom(doc, b.id).map((f) => `${f.a}>${b.id}:${f.refusal}`)).sort();
+    expect(fromB).toEqual(fromA);
+    expect(fromA).toEqual([`${shelf}>${left}:null`]);
   });
 });
 

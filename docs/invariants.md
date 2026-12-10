@@ -508,7 +508,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **(d) JOINED (round tenons spec §5.2, inv 58): a seated tenon holds a part, only toward the floor.** A seated tenon (`tenonJoints`)
     joins its part and its socket's part (`partners`, either way round), and either is held by the other — but only when that
     partner reaches the floor WITHOUT the part being judged (`groundedWithout(i).has(o)`, the top-face clause's own guard; ruling
-    T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. **HELD WITHOUT ME THROUGH A
+    T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. **A CAM-AND-BOLT JOINT holds too
+    (fu 605, 2026-12-10, the eighth kind of `partners` entry):** `camJoint.ts` `camJoints(doc)` lists every EXACTLY joined joint (A's
+    whole pair at the end and every bolt's planned B bore present: `joinedAt`, the SAME predicate as `camJointPlan`'s ALREADY refusal,
+    pinned by an agreement test), gated on a stored cam pair; a STALE or partial joint holds nothing (never by proximity, inv 58). **HELD WITHOUT ME THROUGH A
     JOINT (code review R8b, N1-d, fu 879; ruling T7g amended by the user, 2026-11-24):** in the OUTER test a partner that reaches the
     floor without the part still does not hold it when the partner is held ONLY THROUGH it — held WITH the part but not WITHOUT it,
     each by the inner one-level test (`isHeld(o, …, without, allowTop = false)`), a partner on the floor (the walk's seed, lean-aware)
@@ -1509,7 +1512,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Cam lock (`defaultCamLock`, two rows, one undo entry, withheld by the faults; null on a part whose broad face is `length`, and on stock 1/2" or thinner — the user's ruling R12) and Cam bolt
     bore (`defaultCamBoltBore`, an ordinary row). Level the ends, stretch and `rebaseHoles` never split a pair (pinned: the cam centre minus
     the bolt's BOTTOM centre per pair, exactly). Refine carries both rows exactly when untouched; a pair is not `keptWhole`.
-    **THE TWO-PART JOINT (cam-and-bolt chunk 2, NO schema change; spec `2026-10-30-sloyd-cam-and-bolt-joint-design.md` and its *Amended (build)* block): `camJoint.ts` `camJointPlan` is the ONE two-part cam-and-bolt planner; every B bore is `boreRow`'s and coaxial with its bolt (`boreAlongAxis`) by test; nothing is stored.** `findCamJoint` finds A's end butting B's face (whole end inside the face, within `TOUCH`) and decides the refusals that need no layout; `camJointPlan` lays the fittings out with `defaultCamLock(b, end, count?, camFrom?)`, reuses what is there (A's whole pair ignores the typed count; a B bore already on the bolt's axis is not added twice), judges B's new bores with `holeFaults(…, { camPairs: false })` (a planner never takes the exemption) and returns the writes; `addCamJoint` writes them in ONE `edit()` through `mapWorld`, after every refusal. Its words are `camJointText.ts`'s alone. A's end is refused only for what changes the END itself (a round tenon, dovetails, box joints, an end angle cut, a curve reaching the end face, a profile along one of the end face's own edges); edge banding never refuses; `holeFaults` decides any real clash. Holes are stored once per Shape (`holesKey`: `shape:<id>` for a Shape user, else the storage target), so linked users share a row and the plan returns link notes; a B bore that reaches another part through its link must open against some part (within `TOUCH`), else the plan refuses naming that part (R18: a plain link of a carcass's sides puts it on the outside face). Two or more typed fittings on an end no wider than 2 × 37 mm refuse before `defaultCamLock` (R17: it would lay out a pitch the loader drops). More than one candidate joint refuses as none (never throws); the planner's three caller-bug throws are caught by the panel and the store (logged, nothing written). **Fit again (fu 602, no schema change; spec `2026-10-31-sloyd-cam-joint-fit-again-design.md` and its *Amended (build)* block): when A's whole pair is reused and planned B bores are missing, the planner looks for B's LOOSE bores (the planner's shape: single, square, headless, 5 × 12 mm, the same face and `from`; not a planned bore; coaxial with no cam bolt of ANY world part on ANY carrier of B's holes), and if they are the missing bores shifted by one common offset it adopts the NEAREST such set, moving each row IN PLACE (index and id kept, values the planned row's, nothing appended); two equally near sets refuse `CAM_JOINT_TWO_FITS`; a partial set is not a match. `moved` (ids, B's list order) joins the plan; check 8 and R18 judge a moved row as a new one (by value, the store's `newRows` rule), and a part that changes only by moved rows gets `camJointMovedNote`, one note per part. The store needed no change. `camJointStaleFits(doc, id)` is the ONE reader for "no longer lines up" (A's panel; kept when a plan moves rows or ties); the section relabels to `Fit the joint again` with a stale line and hides Cam face and Fittings on a fit or a tie.**
+    **THE TWO-PART JOINT (cam-and-bolt chunk 2, NO schema change; spec `2026-10-30-sloyd-cam-and-bolt-joint-design.md` and its *Amended (build)* block): `camJoint.ts` `camJointPlan` is the ONE two-part cam-and-bolt planner; every B bore is `boreRow`'s and coaxial with its bolt (`boreAlongAxis`) by test; nothing is stored.** `findCamJoint` finds A's end butting B's face (whole end inside the face, within `TOUCH`) and decides the refusals that need no layout; `camJointPlan` lays the fittings out with `defaultCamLock(b, end, count?, camFrom?)`, reuses what is there (A's whole pair ignores the typed count; a B bore already on the bolt's axis is not added twice), judges B's new bores with `holeFaults(…, { camPairs: false })` (a planner never takes the exemption) and returns the writes; `addCamJoint` writes them in ONE `edit()` through `mapWorld`, after every refusal. Its words are `camJointText.ts`'s alone. A's end is refused only for what changes the END itself (a round tenon, dovetails, box joints, an end angle cut, a curve reaching the end face, a profile along one of the end face's own edges); edge banding never refuses; `holeFaults` decides any real clash. Holes are stored once per Shape (`holesKey`: `shape:<id>` for a Shape user, else the storage target), so linked users share a row and the plan returns link notes; a B bore that reaches another part through its link must open against some part (within `TOUCH`), else the plan refuses naming that part (R18: a plain link of a carcass's sides puts it on the outside face). Two or more typed fittings on an end no wider than 2 × 37 mm refuse before `defaultCamLock` (R17: it would lay out a pitch the loader drops). More than one candidate joint refuses as none (never throws); the planner's three caller-bug throws are caught by the panel and the store (logged, nothing written). **Fit again (fu 602, no schema change; spec `2026-10-31-sloyd-cam-joint-fit-again-design.md` and its *Amended (build)* block): when A's whole pair is reused and planned B bores are missing, the planner looks for B's LOOSE bores (the planner's shape: single, square, headless, 5 × 12 mm, the same face and `from`; not a planned bore; coaxial with no cam bolt of ANY world part on ANY carrier of B's holes), and if they are the missing bores shifted by one common offset it adopts the NEAREST such set, moving each row IN PLACE (index and id kept, values the planned row's, nothing appended); two equally near sets refuse `CAM_JOINT_TWO_FITS`; a partial set is not a match. `moved` (ids, B's list order) joins the plan; check 8 and R18 judge a moved row as a new one (by value, the store's `newRows` rule), and a part that changes only by moved rows gets `camJointMovedNote`, one note per part. The store needed no change. `camJointStaleFits(doc, id)` is the ONE reader for "no longer lines up" (A's panel; kept when a plan moves rows or ties); the section relabels to `Fit the joint again` with a stale line and hides Cam face and Fittings on a fit or a tie.** **Joined and B's side (fu 605, 609, 2026-12-10):** `camJoints(doc)` is the ONE joined recogniser (`joinedAt`, shared with the planner's ALREADY refusal; inv 39 (d)); `camJointStaleFrom(doc, bId)` is B's stale reader (parts holding cam pairs, filtered by `candidatesFrom` before the planner runs), shown in B's own readout.
 
     **A MORTISE is hole-like (apron tenons spec §3.3, §5.2, inv 67): NOT in the bodies, so `boardBodies` stays mortise-free and
     convex.** `mortises.ts` is the ONE home of its geometry (`mortiseFrame`; `mortiseShapes`: every mortise without a `size` fault and
@@ -1830,7 +1833,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `undefined`. Links exist ONLY on parts (a Board or a Shape): a definition's list and the project's never carry `row` (the loader drops it). `edit()`
     prunes a link whose row is gone (`pruneHardwareLinks`), in the same undo entry as the edit that removed the row. A plain copy's links follow its re-minted
     hole ids (`copyBoard`, a controller ruling at build (spec §6, Amended)). Refine keeps a link only on a RESTORED row (the same id) and `carriedSummary` names a dropped one,
-    so a link never vanishes without notice. Hardware is still never derived from hole geometry: the user links, the program multiplies. Generate never writes a link.
+    so a link never vanishes without notice. A LINKED count is never derived from hole geometry (dowel and cam types are COUNTED from recognised holes, never linked): the user links, the program multiplies. Generate never writes a link.
     - **A BISCUIT type is counted from the joints, not linked** (biscuits, fu 769; schema 42; spec C6). `HardwareType.biscuit?: '0' | '10' | '20' | 'H9' | 'FF'`
       marks a project's type that counts the biscuits of that size, ONE marked type per size (on load a later type marking an already-marked
       size loses its marker, the type is kept; the marker is never shown, set or cleared by the user: `hardwareTypesDraft.ts` `fromDraft` carries it
@@ -1860,6 +1863,21 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     The planners that make pairs ADD the marked type (`newDowelType`, `<d> dowels`, pack 100, no price) in their SAME edit: Add apron (never
     Fit) and Dowel the miters. A type the user ALSO puts on a holder or links to a row is counted twice, as biscuits and Dominos (accepted).
     **PROHIBITION: never store a dowel count; it is computed only in `hardware.ts`, from `dowelPairings`, and a dowel type's diameter is declared on the type, never recognised from a part's shape.**
+    **A CAM type (`HardwareType.cam: true`, ONE marked per DOCUMENT, a later one loses the mark on load, the type kept; schema 54, fu 600,
+    the user's ruling R1: each DRILLED fitting is ONE set, cam + bolt, joined or not) is counted, not linked:** `hardwareTotals` adds one
+    derived line, holder `Cam locks`, Σ over every placement of every part (project parts once, a definition's per `placementsOf`; Shapes
+    resolved; hidden parts count) of `camPairRows`' cam-row counts (memoised; gated: no marked type, no part walked and no `camPairRows`
+    call); `hardwareUsedBy` counts a use while any cam pair is stored (`hasCamPair`, placed or not). `addCamJoint` and the Cam lock preset
+    ADD the marked type (`newCamType`, `Cam fittings`, pack 100, no price) in their SAME edit when none is marked, and never link a cam row
+    to it (a link would count twice). Like the other derived lines it belongs to the project, never to a selection (`selectionHardware`).
+    **PROHIBITION: never store a cam fitting count; it is computed only in `hardware.ts`, from `camPairRows`.**
+    **The Hinge cup link (fu 665, 2026-12-10, the user's ruling R2; no schema change):** the Hinge cup preset links its row (`count: 1`
+    per hole) to a type the user PICKS at add time (a project type, a new `Hinge` type from `HARDWARE_PRESETS`, or none); the row, the link
+    and any new type land in ONE edit (`addHoleRows`' `link`); a type's name is never parsed.
+    **Counted types are never linked from a hole picker (fu 1015 (a), (d), the user's ruling 2026-12-10):** `isCountedType` (a
+    biscuit, Domino, dowel or cam marker) is the ONE predicate; a row's Takes and the Hinge cup link offer, and the Hinge default
+    counts ("no types → New Hinge type"), only the OTHER types, so a cam joint's auto-created type never turns that default off. A
+    link stored before the rule is still shown and removable, never dropped.
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest, and even then still a smallest among the axes the original TIED with it, fu 429). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec
@@ -3334,8 +3352,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     weighed nor named** (a Domino's wood is already the loose-tenon swap; a dowel's is the unsubtracted bore). **A type in use with no
     weight makes every total that adds hardware partial and names it** (`…, not counting Hinge (no weight)`; with a material too,
     `…, not counting Ash (no density) and Hinge (no weight)`; nothing weighed, `Weight: not known (Ash has no density and Hinge has no
-    weight)`), and so does a biscuit size whose pairs have NO marked type (`unmarkedBiscuitNames`, named `#10 biscuits (no weight)`) —
-    never a silent undercount. `WeightSummary.unweighedHardware` carries those names, apart from `unweighed` (materials). The PROJECT line,
+    weight)`), and so does a biscuit size whose pairs have NO marked type (`unmarkedBiscuitNames`, named `#10 biscuits (no weight)`) and
+    a placed cam pair with no marked cam type (`unmarkedCamNames`, named `Cam fittings (no weight)`; fu 600) — never a silent undercount.
+    A cam type IS weighed (its Weight each), as a biscuit type is. `WeightSummary.unweighedHardware` carries those names, apart from `unweighed` (materials). The PROJECT line,
     the Plans line and Properties' selection weight are wood + hardware (`withHardware`); a selection adds only its holders' OWN stored
     entries (`selectionHardware`, each occurrence once; never the derived joint lines). **The cut list's WOOD total is exactly the sum of
     its groups**; `weightOf`, `weightByMaterial`, `stockWeight(s)` and Buying stay wood only. `weight.ts` still imports nothing from
@@ -4352,6 +4371,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - Residue and the next chunks (dowelled miters, biscuits, a glue clearance, re-plan, through into a profile): follow-ups 680
       (redefined), 769–800 (767 and 770 closed 2026-11-04). Keyed miters (fu 768) are inv 69.
 
+    - **Spline again, Remove splines and Across (fu 771, 772, R3; 2026-12-10, no schema change; spec
+      `2026-12-10-sloyd-cam-support-again-actions-design.md` §3–§5):** `miterAgain.ts` `splineAgainPlan` is the ONE spline re-planner
+      (`splinePlan` over a trial document with the selected corners' spline slots stripped per storage group, restricted by its scope;
+      on Auto it keeps each corner's kerf, depth, material, through flag and count, and an off-centre case slot's across place;
+      `assertCovers`), `removeSplinesPlan` the ONE remover (every non-biscuit slot on the selected parts plus each one's `splineJoints`
+      partner); both refuse linked storage outside the selection (C9) before any mutation; ONE undo entry. **Across** is a planner
+      input, never a new stored field: the distance from a CASE miter's inside face to the slot, the same physical face on both parts,
+      written through `worldSlot0` as `insetFrom`/`inset` (inv 44); Auto is centred, byte for byte as before; a FRAME corner (no inside
+      face across it) refuses a typed Across; the Auto depth's wall rule is judged per side at the slot's actual place.
     - **Biscuit again and Remove biscuits (Biscuit again round, fu 836/852; spec `2026-11-10-sloyd-biscuit-again-design.md`, no schema change):**
       `biscuits.ts` `biscuitAgainPlan` (miters) and `buttAgainPlan` (joints) are the ONE re-planners (the fresh planners over a trial document
       with the old slots of the biscuited joints removed, restricted by `PlanScope`; Size Auto keeps each joint's size), and
@@ -4499,6 +4527,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       never authors a kerf and its schema is byte for byte the same (fu 322).
     - Residue: follow-ups 801–813 (copy review 801).
 
+    - **Key again and Remove keys (fu 806, R3; 2026-12-10, no schema change):** `miterAgain.ts` `keyAgainPlan` is the ONE key
+      re-planner (`keyPlan` over a trial document with the selected corners' kerfs stripped per storage group; on Auto it keeps kerf,
+      depth and material and re-derives the count), `removeKeysPlan` the ONE remover (every kerf on the selected parts plus each one's
+      `keyJoints` partner); C9 refusal before any mutation; ONE undo entry.
 70. **A face biscuit slot is a STORED feature on one of a part's six stock faces (schema 43: `Board.biscuitSlots?`); `biscuitSlots.ts` is
     its ONE home (the field table, the canonical order, the mirrors, `stockFace` the ONE face frame, the prism, the place), `biscuitSlotFaults.ts`
     `biscuitSlotFaults` its ONE fault decider (CONSERVATIVE, every judged vertex a floor vertex), `miterSlots.ts` `lensOn` the ONE lens core

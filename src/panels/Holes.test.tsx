@@ -148,6 +148,17 @@ describe('the Holes section', () => {
     act(() => useStore.getState().undo());
     expect(rows()).toHaveLength(0);
   });
+  it('a Cam lock adds the marked `Cam fittings` type in its own undo entry when none is marked (fu 600); never links to it', async () => {
+    const user = userEvent.setup();
+    open(side());
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    await user.click(screen.getByRole('button', { name: 'Cam lock, left end' }));
+    const types = useStore.getState().doc.hardwareTypes;
+    expect(types).toHaveLength(1);
+    expect(types[0]).toMatchObject({ name: 'Cam fittings', cam: true });
+    act(() => useStore.getState().undo());
+    expect(useStore.getState().doc.hardwareTypes).toEqual([]);
+  });
   it('names the metric hardware in an imperial project, as the Hinge cup does (browser check 1)', async () => {
     const user = userEvent.setup();
     open(side());
@@ -1040,6 +1051,28 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
     return user;
   };
   const hw = () => (useStore.getState().doc.boards[0] as Board).hardware;
+  it('counted types are never offered; a stored link to one still shows (fu 1015 (a))', async () => {
+    const CAM_T = { id: 'h3', name: 'Cam fittings', packSize: 100, pricePerPack: null, cam: true as const };
+    const user = await openWith([CAM_T] as unknown as typeof TYPES);
+    expect(screen.getByText('Add a hardware type in Hardware first.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add hardware…' })).toBeNull();
+    cleanup();
+    const u2 = await openWith([CAM_T, ...TYPES] as unknown as typeof TYPES);
+    await u2.click(screen.getByRole('button', { name: 'Add hardware…' }));
+    expect(screen.queryByRole('menuitem', { name: /Cam fittings/ }) ?? screen.queryByText('Cam fittings')).toBeNull();
+    expect(screen.getByText('Screw')).toBeInTheDocument();
+    void user;
+    // A link stored before this rule keeps its row and its Remove button.
+    cleanup();
+    useStore.getState().replaceDocument({ ...createDocument('T'), hardwareTypes: [CAM_T], boards: [side()] });
+    useStore.getState().selectBoard('side');
+    render(<Properties />);
+    await add(userEvent.setup(), 'Shelf-pin row');
+    const row = (useStore.getState().doc.boards[0] as Board).holes[0]!;
+    act(() => { useStore.getState().setHoleHardware('side', row.id, 'h3', 1); });
+    expect(screen.getByRole('button', { name: 'Remove Cam fittings from this row' })).toBeInTheDocument();
+    expect(screen.queryByText('Add a hardware type in Hardware first.')).toBeNull();
+  });
   it('with no hardware types, the note shows and no menu', async () => {
     await openWith([]);
     expect(screen.getByText('Add a hardware type in Hardware first.')).toBeInTheDocument();
@@ -1092,5 +1125,70 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
     const depth = screen.getByText(/^Depth /);
     const takes = screen.getByText('Takes');
     expect(depth.compareDocumentPosition(takes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('the Hinge cup link (fu 665)', () => {
+  const HINGE = { id: 'h-hinge', name: 'Hinge', packSize: 1, pricePerPack: 2 };
+  const openWith = (types: typeof HINGE[]) => {
+    useStore.getState().replaceDocument({ ...createDocument('T'), hardwareTypes: types, boards: [side({ length: 20, width: 15 })] });
+    useStore.getState().selectBoard('side');
+    render(<Properties />);
+  };
+  const choice = () => screen.getByLabelText('Hinge cup takes') as HTMLSelectElement;
+  const hardware = () => (useStore.getState().doc.boards[0] as Board).hardware;
+
+  it('a project with no types: New Hinge type by default; one press adds the cup, the type and the link in ONE undo entry', async () => {
+    const user = userEvent.setup();
+    openWith([]);
+    expect(choice().selectedOptions[0]!.textContent).toBe('New Hinge type');
+    const past = useStore.getState().past.length;
+    await add(user, 'Hinge cup');
+    const types = useStore.getState().doc.hardwareTypes;
+    expect(types).toEqual([{ id: types[0]!.id, name: 'Hinge', packSize: 1, pricePerPack: null }]);
+    expect(hardware()).toEqual([{ type: types[0]!.id, count: 1, row: rows()[0]!.id }]);
+    expect(useStore.getState().past.length).toBe(past + 1);
+    // The new type is now the session's last pick: another part in a project holding it reads it.
+    cleanup();
+    openWith([{ ...types[0]!, pricePerPack: 2 }]);
+    expect(choice().selectedOptions[0]!.textContent).toBe('Link to Hinge');
+  });
+
+  it('types but no live memory: Don\'t link by default, and the cup is added alone', async () => {
+    const user = userEvent.setup();
+    openWith([HINGE]);
+    expect(choice().selectedOptions[0]!.textContent).toBe("Don't link");
+    await add(user, 'Hinge cup');
+    expect(rows()).toHaveLength(1);
+    expect(hardware()).toEqual([]);
+    expect(useStore.getState().doc.hardwareTypes).toEqual([HINGE]);
+  });
+
+  it('counted types are not offered and do not turn the New Hinge type default off (fu 1015 (a), (d))', () => {
+    const counted = [
+      { id: 'c-cam', name: 'Cam fittings', packSize: 100, pricePerPack: null, cam: true as const },
+      { id: 'c-bis', name: '#20 biscuits', packSize: 100, pricePerPack: null, biscuit: '20' as const },
+      { id: 'c-dom', name: 'Dominos', packSize: 100, pricePerPack: null, domino: '5x30' as const },
+      { id: 'c-dow', name: '3/8 dowels', packSize: 100, pricePerPack: null, dowel: 0.375 },
+    ];
+    for (const t of counted) {
+      openWith([t] as unknown as typeof HINGE[]);
+      expect(choice().selectedOptions[0]!.textContent, t.name).toBe('New Hinge type');
+      expect([...choice().options].map((o) => o.textContent), t.name).toEqual(['New Hinge type', "Don't link"]);
+      cleanup();
+    }
+    openWith([counted[0], HINGE] as unknown as typeof HINGE[]);
+    expect([...choice().options].map((o) => o.textContent)).toEqual(['Link to Hinge', 'New Hinge type', "Don't link"]);
+  });
+
+  it('a picked type is linked, then remembered for the next cup', async () => {
+    const user = userEvent.setup();
+    openWith([HINGE]);
+    await user.selectOptions(choice(), 'Link to Hinge');
+    await add(user, 'Hinge cup');
+    expect(hardware()).toEqual([{ type: 'h-hinge', count: 1, row: rows()[0]!.id }]);
+    cleanup();
+    openWith([HINGE]);
+    expect(choice().selectedOptions[0]!.textContent).toBe('Link to Hinge');
   });
 });

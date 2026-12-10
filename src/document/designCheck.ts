@@ -30,6 +30,7 @@ import { slotFaultNote } from './splineText';
 import { keyJoints, type KeyJoint } from './keyedMiters';
 import { hasLooseCandidates, looseTenonJoints, type LooseJoint } from './looseTenons';
 import { hasMiterKeys, miterKeysOf } from './miterKeys';
+import { camJoints } from './camJoint';
 import { miterKeyFaults } from './miterKeyFaults';
 import { keyFaultNote } from './keyText';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
@@ -1106,8 +1107,15 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   // the tenon is derived: no body, so overlap, contact, footprint and weight do not change). The cheap gate (`hasLooseCandidates`):
   // no candidate mortise, no scan, `loose` empty and every path below as before.
   const loose: LooseJoint[] = hasLooseCandidates(doc) ? looseTenonJoints(doc) : [];
-  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 || splined.length > 0 || biscuited.length > 0 || keyed.length > 0 || loose.length > 0 ? doc.boards.map(() => []) : null;
-  for (const j of [...joints, ...dowels, ...splined, ...biscuited, ...keyed, ...loose]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
+  // Fu 605: the cam-and-bolt joint, the eighth kind of `partners` entry (inv 39 (d), toward the floor only): A's whole cam pair
+  // at its end and every planned bore in B (`camJoints`, THE recogniser, over `joinedAt`, the planner's own "already joined").
+  // World ids, mapped to this document's indices by id (`worldParts` of a FlatDocument is its boards). Gated inside on a stored
+  // cam pair: none, and `cams` is empty and every path below is as before.
+  const camIds = camJoints(doc);
+  const boardAt = camIds.length > 0 ? new Map(doc.boards.map((b, k) => [b.id, k])) : null;
+  const cams = camIds.map(({ a, b }) => ({ a: boardAt!.get(a)!, b: boardAt!.get(b)! }));
+  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 || splined.length > 0 || biscuited.length > 0 || keyed.length > 0 || loose.length > 0 || cams.length > 0 ? doc.boards.map(() => []) : null;
+  for (const j of [...joints, ...dowels, ...splined, ...biscuited, ...keyed, ...loose, ...cams]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
   for (const j of mortised) { partners![j.tenonPart]!.push(j.mortisePart); partners![j.mortisePart]!.push(j.tenonPart); }
   const joint = partners ? (i: number, j: number) => partners[i]!.includes(j) : null;
   const out: Violation[] = [];

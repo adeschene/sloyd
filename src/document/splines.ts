@@ -28,6 +28,7 @@ import {
   SPLINE_COUNT, SPLINE_MATERIAL_UNKNOWN, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE, splineAlready, splineAlreadyDowelled, splineCompound, splineDifferentWays, splineFault,
   splineCutInTheWay, splineLeaning, splineLinkedDisagree, splineLinkSplit, splineMeetsAt, splineOffset, splineOutsideDefinition,
   splineRatios, splineThroughLengths, splineThroughMeets, splineTooShort, splineTwoParts, type ThroughMeetsKind,
+  splineAcrossFrame, splineAcrossOut, splineAcrossWall,
 } from './splineText';
 import { add, dot, scale, sub } from './vec';
 import { EPS } from './tolerance';
@@ -524,11 +525,27 @@ export function miterCorners(flat: FlatDocument, ids: readonly string[]): MiterC
  *  catalog id written on BOTH slots of every pair, stopped or through; `null` is `Same as the part` and writes no key. */
 export interface SplineFields {
   count: number; kerf: number | null; depth: number | null; stops: [number | null, number | null]; through: boolean; material: string | null;
+  /** Fu 772 (ruling R4): the distance from the miter's INSIDE (heel) face to the slot's near face, measured across the miter face
+   *  (its v) on a CASE corner; absent or null is Auto, the slot centred across the shared face (byte for byte as before). */
+  across?: number | null;
 }
 
 /** The plan: every slotted WORLD part (its occurrence id) with its full new world board; `corners` splined, `perCorner` slots
  *  in each. */
-export interface SplinePlan { parts: Map<string, Board>; corners: number; perCorner: number }
+export interface SplinePlan { parts: Map<string, Board>; corners: number; perCorner: number | null }
+
+/**
+ * Spline again's per-corner KEPT values (fu 771): each present key wins over the field for that corner (the caller passes one
+ * only where the field is Auto; `through` always). `count` the corner's old slot count; `kerf`, `depth` its old slots'; `material`
+ * its old spline material (null: none); `across` its old place from the inside face (null: centred); `through` its old kind.
+ */
+export interface SplineKept { count?: number; kerf?: number; depth?: number; material?: string | null; through?: boolean; across?: number | null }
+/**
+ * A spline planner's restriction (Spline again, fu 771; `PlanScope`'s pattern, biscuits.ts): applied right after the finder,
+ * BEFORE the "already" checks, so a corner `only` rejects is never looked at. `sides` is the corner's two world part ids in the
+ * finder's side order. `kept` gives a corner's kept values (`SplineKept`). No scope: byte for byte as before.
+ */
+interface SplineScope { only: (sides: readonly string[]) => boolean; kept?: (sides: readonly string[]) => SplineKept | null }
 
 /** The Auto rules' numbers (spec §7.2, C10–C12), each in inches: imperial 1/16" lattice, metric whole mm (metric values its
  *  own, never the imperial ones converted; stored as `k / 25.4`). `small` is the stop allowance of the small blade's FF and H9
@@ -780,15 +797,23 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  * 8. on the written trial: the link post-condition (no Shape split, inv 61's); then the recogniser ASSERTION (stretchers'
  *    pattern): every planned corner is a `splineJoints` joint with one pair per slot, or the planner throws.
  */
-export function splinePlan(doc: SloydDocument, ids: readonly string[], f: SplineFields): SplinePlan | string {
+export function splinePlan(doc: SloydDocument, ids: readonly string[], f: SplineFields, scope?: SplineScope): SplinePlan | string {
   if (!f.through && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= COUNT_MAX)) return SPLINE_COUNT;
-  if (![f.kerf, f.depth, ...(f.through ? [] : f.stops)].every(positiveOrAuto)) return SPLINE_SIZE_POSITIVE;
+  if (![f.kerf, f.depth, ...(f.through ? [] : f.stops), f.across ?? null].every(positiveOrAuto)) return SPLINE_SIZE_POSITIVE;
   if (f.material !== null && catalogOf(doc).get(f.material) === undefined) return SPLINE_MATERIAL_UNKNOWN;
   const kind: SlotKind = { through: f.through, material: f.material };
   const flat = flatDocument(doc);
-  const found = findCorners(flat, ids);
-  if (typeof found === 'string') return found;
+  const all = findCorners(flat, ids);
+  if (typeof all === 'string') return all;
+  const sidesOf = (c: FoundCorner) => c.sides.map((x) => x.b.id);
+  const found = scope ? all.filter((c) => scope.only(sidesOf(c))) : all;
   if (found.length === 0) return SPLINE_NO_CORNER;
+  // Spline again (fu 771): a corner's kept values win where the caller passes them, else the fields (no scope: the fields).
+  const keptOf = (c: FoundCorner): SplineKept => scope?.kept?.(sidesOf(c)) ?? {};
+  const kindOf = (c: FoundCorner): SlotKind => {
+    const k = keptOf(c);
+    return { through: 'through' in k ? k.through! : kind.through, material: 'material' in k ? k.material! : kind.material };
+  };
   for (const c of found) for (const s of c.sides) {
     // Biscuits spec §8.3 (C13, both ways): an end with biscuit slots says so, before the slot test would call it splined.
     if (miterSlotsOf(s.b).some((x) => x.end === s.end && isBiscuitSlot(x))) return splineAlreadyBiscuited(s.b.name, s.end);
@@ -803,26 +828,38 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   const rules: AutoRules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const floorTo = (x: number) => Math.floor(x * rules.per + 1e-9) / rules.per;
   const ceilTo = (x: number) => Math.ceil(x * rules.per - 1e-9) / rules.per;
-  const N = f.through ? 1 : f.count;
-  const kerf = f.kerf ?? rules.kerf;
+  const counts = new Set<number>();
 
   // Per side, its planned slots (part-local) in shared order k = 0..N−1.
   const planned = new Map<string, PlannedEnd[]>();   // world id -> its planned ends
   for (const c of found) {
     const [A, B] = c.sides;
     const runLen = A.r[1] - A.r[0];
-    const y0 = (s: Side) => (s.q[0] + s.q[1] - kerf) / 2;
+    const kept = keptOf(c);
+    const ck = kindOf(c);
+    const through = ck.through;
+    // A kept STOPPED corner under a Through field (Spline again keeps each corner's kind) reads the stops: judged here.
+    if (!through && f.through && !f.stops.every(positiveOrAuto)) return SPLINE_SIZE_POSITIVE;
+    const N = through ? 1 : kept.count ?? f.count;
+    counts.add(N);
+    const kerf = kept.kerf ?? f.kerf ?? rules.kerf;
+    // Across (fu 772): Auto centres the slot across the shared face (as before); a typed Across places it from the inside face.
+    const placed = acrossPlace(c, 'across' in kept ? kept.across! : f.across ?? null, kerf, rules.wall);
+    if (typeof placed === 'string') return placed;
+    const y0 = placed ?? ((s: Side) => (s.q[0] + s.q[1] - kerf) / 2);
     // THROUGH (spec §6): each side's shared run must be its WHOLE face, and the two faces equally long (within `TOUCH`), or the
     // spline would stop inside one of them.
-    if (f.through) {
+    if (through) {
       const whole = (s: Side) => Math.abs(s.r[0]) <= TOUCH && Math.abs(s.r[1] - s.f.U) <= TOUCH;
       if (!whole(A) || !whole(B) || Math.abs(A.f.U - B.f.U) > TOUCH) return splineThroughLengths(A.b.name, B.b.name);
     }
-    const depth = f.depth ?? floorTo(Math.min(DEPTH_CAP, Math.min(A.b.thickness, B.b.thickness) / 2,
+    const depth = kept.depth ?? f.depth ?? floorTo(Math.min(DEPTH_CAP, Math.min(A.b.thickness, B.b.thickness) / 2,
       ...c.sides.map((s) => depthLimit(s, y0(s), kerf, rules.wall))));
+    // A typed Across whose place leaves Auto no depth inside the wall on either side (`depthLimit`, per side at the place).
+    if (placed !== null && !(depth > 0)) return splineAcrossWall(A.b.name, B.b.name);
     // A through slot has no stops and no planned run (rectangular cut regions are the decider's: §4a waives them); one per side.
-    if (f.through) {
-      for (const s of c.sides) planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots: [{ x0: 0, long: s.f.U, y0: y0(s), short: kerf, depth }] }]);
+    if (through) {
+      for (const s of c.sides) planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots: [{ x0: 0, long: s.f.U, y0: y0(s), short: kerf, depth }], ...(scope ? { kind: ck } : {}) }]);
       continue;
     }
     // SM-R14: the rectangular cut regions the slot run would meet (`cutStops`), then each stop over BOTH sides' prism corners.
@@ -853,7 +890,7 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
         const x0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - long;
         return { x0, long, y0: y0(s), short: kerf, depth };
       });
-      planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots }]);
+      planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots, ...(scope ? { kind: ck } : {}) }]);
     }
   }
 
@@ -861,24 +898,57 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   const confirmed = confirmSlots(doc, flat, planned, kind, ({ name, x, fault, after, s, c, p }) => {
     if (fault !== 'meets') return splineFault(name, x.end, fault);
     // A through slot runs the whole miter: no stop to raise, so the kind it meets is named instead (spec §6).
-    if (f.through) return splineThroughMeets(name, x.end, throughMeetsKind(after, x, doc.bandTypes));
+    if (kindOf(c).through) return splineThroughMeets(name, x.end, throughMeetsKind(after, x, doc.bandTypes));
     // Which stop to raise (SM-R14 (b)): the slot's half toward each run end, judged by the ONE decider (a diagnosis of the
     // planned slot, never a search over stop values); exactly one half meeting names its end's stop, else the plain sentence.
     const halves = ([0, 1] as const).filter((w) => {
       const low = (w === 0) === (s.dir === 1);   // run[w] sits at this side's low u
       const half: SideSlot = { ...p, x0: low ? p.x0 : p.x0 + p.long / 2, long: p.long / 2 };
-      return miterSlotFaults(after, worldSlot0(doc, s, half, x.id, kind), doc.bandTypes).includes('meets');
+      return miterSlotFaults(after, worldSlot0(doc, s, half, x.id, kindOf(c)), doc.bandTypes).includes('meets');
     });
     return halves.length === 1 ? splineMeetsAt(name, x.end, halves[0] === c.first ? 0 : 1) : splineFault(name, x.end, fault);
   });
   if (typeof confirmed === 'string') return confirmed;
   const parts = finishSlotPlan(doc, flat, found, planned, confirmed, SPLINE_PLAN_WORDS, splineJoints, 'splinePlan', 'spline joint');
   if (typeof parts === 'string') return parts;
-  return { parts, corners: found.length, perCorner: N };
+  return { parts, corners: found.length, perCorner: counts.size === 1 ? [...counts][0]! : null };
+}
+
+/**
+ * A typed Across's place (fu 772, ruling R4), per side, or null for Auto (centred), or a refusal. The distance `across` runs
+ * from the miter's INSIDE (heel) face to the slot's near face, along the face's v: the inside face is the thickness side
+ * opposite the long point (`miterLongSide`), and v runs toward +thickness, so on side `A` (the corner's side 0) the near face
+ * sits at `across` from v = 0 when the long point is at thickness max, else at `V − across − kerf`. Side `B` takes the SAME
+ * world line, read in its own face coordinates through world points (never a hand reflection, inv 44), so the two mouths
+ * coincide and `splineJoints` pairs them; the stored flags are `worldSlot0`'s. Refusals: a FRAME corner (its miter slopes
+ * across the width, so across its face lies no inside face: `splineAcrossFrame`); a slot running out of the shared face on
+ * either side (`splineAcrossOut`); a mouth edge within `wall` of either edge of the shared face (`splineAcrossWall`).
+ */
+function acrossPlace(c: FoundCorner, across: number | null, kerf: number, wall: number): ((s: Side) => number) | null | string {
+  if (across === null) return null;
+  const [A, B] = c.sides;
+  const ma = slotMiter(A.b, A.end)!;
+  if (ma.along !== 'thickness') return splineAcrossFrame(A.b.name, B.b.name);
+  const ya = miterLongSide(ma, A.b) === 'max' ? across : A.f.V - across - kerf;
+  const yb = Math.min(...[ya, ya + kerf].map((y) => dot(sub(add(A.o, scale(A.v, y)), B.o), B.v)));
+  const at = new Map<Side, number>([[A, ya], [B, yb]]);
+  for (const s of c.sides) {
+    const y = at.get(s)!;
+    if (y < s.q[0] - EPS || y + kerf > s.q[1] + EPS) return splineAcrossOut(A.b.name, B.b.name);
+  }
+  for (const s of c.sides) {
+    const y = at.get(s)!;
+    if (y < s.q[0] + wall - EPS || y + kerf > s.q[1] - wall + EPS) return splineAcrossWall(A.b.name, B.b.name);
+  }
+  return (s) => at.get(s)!;
 }
 
 /** One planned end of a corner: its side, its corner and its slots (part-local, before any mirror flag), in shared order. */
-export interface PlannedEnd { s: Side; c: FoundCorner; slots: SideSlot[]; /** each slot's row index, parallel to `slots` (absent: every slot row 0) */ rows?: number[] }
+export interface PlannedEnd {
+  s: Side; c: FoundCorner; slots: SideSlot[]; /** each slot's row index, parallel to `slots` (absent: every slot row 0) */ rows?: number[];
+  /** This end's slot kind when it differs per corner (Spline again's kept kind, fu 771); absent: the planner's one kind. */
+  kind?: SlotKind;
+}
 
 /** The centre of a world slot's mouth (the mean of its mouth corners): how a recognised slot is matched to a planned one. */
 const mouthCentre = (w: WorldSlot): V3 => {
@@ -915,7 +985,7 @@ export function confirmSlots(
   const fresh = new Map<string, MiterSlot[]>();   // world id -> its NEW world slots
   for (const [id, ends] of planned) {
     const b = byId.get(id)!;
-    const meta = ends.flatMap(({ s, c, slots }) => slots.map((p) => ({ s, c, p, x: worldSlot0(doc, s, p, nextId(), kind) })));
+    const meta = ends.flatMap(({ s, c, slots, kind: own }) => slots.map((p) => ({ s, c, p, x: worldSlot0(doc, s, p, nextId(), own ?? kind) })));
     const added = meta.map((m) => m.x);
     const after = withMiterSlots(b, [...miterSlotsOf(b), ...added]);
     for (const { s, c, p, x } of meta) {

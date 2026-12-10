@@ -306,6 +306,13 @@ export interface KeyFields { count: number | null; kerf: number | null; depth: n
  *  each (`null` when Auto gave the corners different counts: the success note then names no number). */
 export interface KeyPlan { parts: Map<string, Board>; corners: number; perCorner: number | null }
 
+/** Key again's per-corner KEPT values (fu 806): each present key wins over the field for that corner (the caller passes one only
+ *  where the field is Auto): the corner's old kerfs' `kerf`, `depth` and `material` (null: none). */
+export interface KeyKept { kerf?: number; depth?: number; material?: string | null }
+/** A key planner's restriction (Key again, fu 806; `PlanScope`'s pattern): `only` admits a corner by its two world part ids in the
+ *  finder's side order, applied right after the finder, BEFORE the "already" checks; `kept` its kept values. No scope: as before. */
+interface KeyScope { only: (sides: readonly string[]) => boolean; kept?: (sides: readonly string[]) => KeyKept | null }
+
 /** The Auto rules' numbers (spec §7.2, C4), each in inches: imperial on the 1/16" grid, metric whole mm (its own values, never
  *  the imperial ones converted; stored as `k / 25.4`). `unit` is the run one key is counted per; `margin` the face left beyond
  *  the kerf's bottom; `cap` the deepest Auto kerf. */
@@ -396,13 +403,15 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  * 8. on the written trial: the link post-condition (`linkSplit`); then the recogniser ASSERTION: every planned corner is a
  *    `keyJoints` joint with one pair per key, or the planner throws.
  */
-export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields): KeyPlan | string {
+export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields, scope?: KeyScope): KeyPlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= KEY_COUNT_MAX)) return KEY_COUNT;
   if (![f.kerf, f.depth].every(positiveOrAuto)) return KEY_SIZE_POSITIVE;
   if (f.material !== null && catalogOf(doc).get(f.material) === undefined) return KEY_MATERIAL_UNKNOWN;
   const flat = flatDocument(doc);
-  const found = findKeyCorners(flat, ids);
-  if (typeof found === 'string') return found;
+  const all = findKeyCorners(flat, ids);
+  if (typeof all === 'string') return all;
+  const sidesOf = (c: { sides: readonly KeySide[] }) => c.sides.map((x) => x.b.id);
+  const found = scope ? all.filter((c) => scope.only(sidesOf(c))) : all;
   if (found.length === 0) return KEY_NO_CORNER;
   for (const c of found) for (const s of c.sides) {
     if (miterKeysOf(s.b).some((x) => x.end === s.end)) return keyAlready(s.b.name, s.end);
@@ -416,13 +425,16 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
   const rules = doc.units.display === 'metric-mm' ? KEY_METRIC : KEY_IMPERIAL;
   const floorTo = (x: number) => Math.floor(x * rules.per + 1e-9) / rules.per;
   const roundTo = (x: number) => Math.round(x * rules.per) / rules.per;
-  const kerf = f.kerf ?? rules.kerf;
 
-  // Per side, its planned kerfs (near faces, part-local line coordinate, from min), with the corner's depth.
-  const planned = new Map<string, { s: KeySide; a0s: number[]; depth: number }[]>();
+  // Per side, its planned kerfs (near faces, part-local line coordinate, from min), with the corner's depth, kerf and material.
+  const planned = new Map<string, { s: KeySide; a0s: number[]; depth: number; kerf: number; material: string | null }[]>();
   let perCorner: number | null | undefined;
   for (const { sides, run } of found) {
     const [A, B] = sides;
+    // Key again (fu 806): a corner's kept values win where the caller passes them, else the fields (no scope: the fields).
+    const kept: KeyKept = scope?.kept?.(sidesOf({ sides })) ?? {};
+    const kerf = kept.kerf ?? f.kerf ?? rules.kerf;
+    const material = 'material' in kept ? kept.material! : f.material;
     const L = run[1] - run[0];
     const N = f.count ?? Math.min(KEY_COUNT_MAX, Math.max(1, Math.floor(L / rules.unit + 1e-9)));
     if (L + EPS < 2 * N * kerf) return keyTooShort(A.b.name, B.b.name);
@@ -445,7 +457,7 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
       return Math.min(...cs);
     });
     const sideA0s = sides.map(a0sOf);
-    let depth = f.depth;
+    let depth = kept.depth ?? f.depth;
     if (depth === null) {
       const faceLimit = Math.min(rules.cap, ...sides.map((s) => s.g.R - rules.margin));
       let regionLimit = Infinity;
@@ -461,7 +473,7 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
       depth = floorTo(Math.min(faceLimit, regionLimit));
       if (regionLimit < faceLimit && !(depth > 0)) return keyCutInTheWay(regionPart!);
     }
-    sides.forEach((s, k) => planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, a0s: sideA0s[k]!, depth: depth! }]));
+    sides.forEach((s, k) => planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, a0s: sideA0s[k]!, depth: depth!, kerf, material }]));
   }
 
   // World kerfs per planned part, ids minted; confirmed by the ONE decider.
@@ -471,7 +483,7 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
   const fresh = new Map<string, MiterKey[]>();
   for (const [id, ends] of planned) {
     const b = byId.get(id)!;
-    const added = ends.flatMap(({ s, a0s, depth }) => a0s.map((a0) => worldKey0(doc, s, a0, kerf, depth, f.material, rules.per)));
+    const added = ends.flatMap(({ s, a0s, depth, kerf, material }) => a0s.map((a0) => worldKey0(doc, s, a0, kerf, depth, material, rules.per)));
     const after = withMiterKeys(b, [...miterKeysOf(b), ...added]);
     for (const x of added) {
       const fault = miterKeyFaults(after, x, doc.bandTypes)[0];

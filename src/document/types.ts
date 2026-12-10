@@ -657,6 +657,9 @@ export interface HardwareType {
   /** Present only on a project's DOWEL type (schema 52, fu 677): a DIAMETER in inches; this type counts one dowel per dowel pair of
    *  that diameter (`dowelPairings`, to 1e-9). One marked type per diameter. */
   dowel?: number;
+  /** Present only on a project's CAM type (schema 54, fu 600, ruling R1): this type counts ONE set (cam + bolt) per drilled fitting
+   *  of every recognised cam pair (`camPairRows`), joined or not. One marked type per document. */
+  cam?: true;
   /** POUNDS per piece (schema 53, fu 522): finite and > 0; absent = no weight (never stored 0). `weight.ts`' hardware term reads
    *  it; a Domino- or dowel-marked type is never weighed as hardware (its wood is already weighed), so its weight is ignored. */
   weight?: number;

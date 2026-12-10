@@ -5,6 +5,7 @@ import { SHAKER_TABLE_JSON } from './shakerTableFixture';
 import { buildPurchase, defaultShop } from './purchase';
 import { hardwareTotals, hardwareUseText } from './hardware';
 import type { FlatDocument, HoleRow } from './types';
+import { camPart } from './camBoltFixtures';
 
 /** Hardware spec §4: a project with no hardware gives exactly today's cut list and Buying, with or without the new parameter
  *  and with hardware TYPES defined but never used (types are not entries). */
@@ -44,5 +45,18 @@ describe('a link-free holed part: totals and where-used text are as before (hard
     expect(t.total).toBe(4);
     expect(hardwareUseText(t)).toBe('Side: 4');
     expect(JSON.stringify(t.uses)).toBe('[{"holder":"Side","each":4,"times":1,"fromHoles":0}]');
+  });
+});
+
+describe('cam pairs with no marked cam type (fu 600): no Cam locks line, Buying unchanged (the gate builds nothing)', () => {
+  it('a part carrying a whole cam pair, with and without an unmarked type defined', () => {
+    const d = { ...createDocument('C'), boards: [camPart({ id: 'a', name: 'Side' })] };
+    const withTypes = { ...d, hardwareTypes: TYPES };
+    expect(hardwareTotals(d)).toEqual([]);
+    expect(hardwareTotals(withTypes)).toEqual([]);
+    const flat = flatDocument(d);
+    const list = buildCutList(flat);
+    expect(buildCutList(flatDocument(withTypes))).toEqual(list);
+    expect(buildPurchase(flat, list, defaultShop(), hardwareTotals(withTypes)).hardware).toBeNull();
   });
 });

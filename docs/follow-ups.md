@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-10g (fu 605 + 609, 772, 771 + 806 + R3, 665; 600, SCHEMA 54):** BUILT on branch `followups-2026-12-10g`, browser-checked on dev 11/11 (`docs/browser-verification-followups-2026-12-10g.md`). fu 1015 (a), (d) fixed on the user's word. Owed: the copy review (fu 1014). No-schema commits through `e5e15669` roll back free; `e8cb3afe` is schema 54.
 - **Follow-ups 2026-12-10f (fu 614 + 613, 1004 (e), 829, 1011 (a) closed by measurement, 786; 522 + 835 + 557, SCHEMA 53):** MERGED `b6d23ffd`, DEPLOYED 2026-12-10 (`index-BGC4evpT.js`, CSS unchanged; rollback to `809bf7dc` REFUSES projects saved at 53: export first) on the user's "merge and deploy". Copy review fu 1013 and fu 835's Buying note DECIDED as Claude's calls (delegated); browser check 8/8 PASS (`docs/browser-verification-followups-2026-12-10f.md`). Nothing owed.
 - **Follow-ups 2026-12-10e (fu 794 + 809, 629 ruled, 634, 719; no schema change):** MERGED `809bf7dc`, DEPLOYED 2026-12-10 (`index-DAWopQis.js`, CSS unchanged; rollback to `2024d139` free) on the user's "merge and deploy". Copy review fu 1012 DECIDED (kept as drafted); browser check 1/1 PASS (`docs/browser-verification-followups-2026-12-10e.md`). Nothing owed.
 - **Follow-ups 2026-12-10d (fu 1009, 662, 752, 668; no schema change):** MERGED `2024d139`, DEPLOYED 2026-12-10 (`index-BB9mruQ3.js`, CSS unchanged; rollback to `9dd462b5` free) on the user's "merge and deploy". Copy review fu 1010 DECIDED (the user took Claude's variants); browser check PASS (`docs/browser-verification-followups-2026-12-10d.md`). Residue fu 1011, record-only. Nothing owed. (Line added 2026-12-10 by the 10e close-out audit: it had been missed.)
@@ -8957,6 +8958,9 @@ disc as well as the wall (a second window, in the floor).
 **600. Cam-and-bolt: hardware counted from a pair (ask first, inv 55).** A pair could add its cam, bolt and (chunk 2) the bolt's insert to the
 hardware list. Inv 55 says hardware is TYPED, never derived from holes, so this changes a rule.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
+**Status:** RULED 2026-12-10 by the user: each DRILLED fitting counts as ONE SET (cam + bolt), joined or not; one marked type (schema 54; spec §7).
+**Status:** BUILT 2026-12-10 (`e8cb3afe`, SCHEMA 54): `HardwareType.cam: true`, one per document; the derived `Cam locks` line counts every drilled fitting of every `camPairRows` pair over every placement, joined or not; `addCamJoint` and the Cam lock preset add the marked `Cam fittings` type when none is; a placed pair with no marked type is named in the weight (`Cam fittings (no weight)`). Claude's calls (implementer): the holder `Cam locks` (the spec's `Cam fittings` would read `Cam fittings — Cam fittings: 4`; the line counts fittings joined or not, so not `… joints`); the selection weight leaves the line out, as every derived line.
 
 **601. Cam-and-bolt: the build's deferred minors (the SDD ledger, by task).**
 - Task 1 (recogniser): the clause 2 and clause 5 tests cannot fail on their own (the guards are implied by clauses 4 and 6) — say so in a
@@ -9005,6 +9009,9 @@ in a part butting it) would let the line name its fitting. Not needed for correc
 (`groundedSet`): a (d)-style joined clause, as a seated tenon has, would have to read the joint from SHAPE (a cam pair in A and a coaxial bore in B)
 and hold A only toward the floor. Inv 39's prohibition on dropping (c) stands; this is a new clause, ask first.
 **Status:** open (feature; ask first, invs 38, 39).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
+**Status:** RULED 2026-12-10: built as the spec's §1 (support only for an EXACTLY joined joint, Claude's call; spec `2026-12-10-sloyd-cam-support-again-actions-design.md`).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10g` (`98f6a4aa`, no schema change): `camJoints(doc)` lists every EXACTLY joined cam joint (`joinedAt`, the planner's ALREADY predicate, agreement-tested) and `checkDesign` adds them to inv 39 (d)'s partners, gated on a stored cam pair; a stale joint holds nothing. The first `checkDesign` tests on a cam-joined shelf (held) and its stale twin (hangs).
 
 **606. World-direction end words for the joint line and the Cam lock labels (build ruling R15).** The joint line says `min end` / `max end`
 in A's own frame, as the Holes panel's `Cam lock, min end` labels do; on a turned shelf these words do not match what the user sees. A copy
@@ -9048,6 +9055,9 @@ that offered to delete bores lining up with no bolt would need the same "loose" 
 B's panel says nothing, though B holds the bores that moved. Showing it there needs the planner run from B's side (B's own pair is not
 what the planner reuses) or a search of every part butting B's face.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
+**Status:** RULED 2026-12-10: built as the spec's §2 (Claude's call on the search: cam parts filtered geometrically first).
+**Status:** BUILT 2026-12-10 (`e77bf19e`, no schema change): `camJointStaleFrom(doc, bId)` (cam parts filtered by `candidatesFrom` first) gives B's own readout `<A>'s cam locks no longer line up with this part's bores — select both and fit the joint again.`
 
 **610. A partial match after one bore is deleted.** A user who deleted one of a fitting's old bores gets a fresh set and a stray, as before
 this round: the fit adopts only a COMPLETE set of the missing bores shifted by one common offset (spec §8, "No partial match").
@@ -9596,6 +9606,9 @@ belongs in the re-fit too, one call to `holesZoneRefusal` per written leg.
 link their rows to a hardware type themselves (Hinge cup → Hinge; a cam pair → Cam lock + Cam bolt). Needs a type to exist first (types
 are per document and have none built in), so the preset would have to offer or create one.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
+**Status:** RULED 2026-12-10 by the user: the Hinge cup preset picks its type at add time (an existing type, a new Hinge type, or none); the cam half folds into fu 600 (spec §6).
+**Status:** BUILT 2026-12-10 (`e5e15669`, no schema change): the Hinge cup preset's `Hinge cup takes` select (a project type, `New Hinge type`, `Don't link`; default New Hinge type in a project with no types, else the last type picked this session, else Don't link); row, link and new type in ONE edit.
 
 **666. One per N holes.** A link counts PER HOLE; a dowel through two parts, or a screw per two holes, wants a fraction (half per hole).
 Today the user links a dowel on one part only, or types the count by hand.
@@ -10472,10 +10485,16 @@ action refuses an end that already has slots (`splineAlready`: remove its slots 
 pattern, the stretcher and apron precedents) would replace them in one undo entry.
 Note (2026-11-10): the biscuit planners now take a `PlanScope` argument (`only`, `sizeFor`) for Biscuit again (fu 836); the same seam would serve an "again" here.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
+**Status:** RULED 2026-12-10 by the user: Spline again, with a bulk Remove splines beside it (spec §4, §5).
+**Status:** BUILT 2026-12-10 (`a2a2410e`, `fe33e320`, no schema change): `Spline again` (`miterAgain.ts` `splineAgainPlan`; Auto keeps kerf, depth, material, through, the count, and an off-centre case slot's Across) and `Remove splines` (`removeSplinesPlan`, partners taken whole); C9 refusals; ONE undo entry each. Claude's call (implementer): a blank Count keeps each corner's old count (splines have no Auto count rule).
 
 **772. An across offset (spec §7.2, §10).** v1 centres each slot across the shared face's v (not a field). A case spline nearer the heel
 (the inside), for strength on a thin case side, needs an `Across` field and the Auto wall rule re-judged per side.
 **Status:** open (small feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
+**Status:** RULED 2026-12-10 by the user: Across measures from the miter's INSIDE (heel) face; Auto stays centred; no schema change (spec §3).
+**Status:** BUILT 2026-12-10 (`fc6aab54`, no schema change): `Across from inside` in the Spline section (blank = Auto, centred); written as `inset` through `worldSlot0`; a frame corner, a slot off the miter or under the wall refuses before `edit()`. Claude's calls (implementer): an AutoField like its siblings (blank means Auto), not a DimensionField.
 
 **773. Splines drawn as solids, and the slot as a cavity (spec §5, §10; Task 5 review).** v1 draws a slot as LINES only (mouth, walls,
 floor in the edge set; no cavity in the mesh) and no spline solid anywhere. X-ray could show the spline as wood (it is hidden inside the
@@ -10747,6 +10766,9 @@ kerf's void; the Plans sheet draws the kerf's lines with no fill.
 rail shows the kerf fault); a re-plan action would re-key the corner (fu 771's sibling).
 Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the seam an "again" here would reuse.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
+**Status:** RULED 2026-12-10 by the user: Key again, with a bulk Remove keys beside it (spec §4, §5).
+**Status:** BUILT 2026-12-10 (`a2a2410e`, `fe33e320`, no schema change): `Key again` (`keyAgainPlan`; Auto keeps kerf, depth, material, re-derives the count) and `Remove keys` (`removeKeysPlan`).
 
 **807. Joint callouts naming keys (spec §2).** The Plans key keys each kerf (`Miter key …`), but the joint callouts name no key joint
 (fu 778's sibling).
@@ -13547,3 +13569,27 @@ with the tenons shortened to 7/16", so the mortises clear." (the length in the d
 Open question with it: is `under 0.1 oz` precise enough for a #0, H9 or FF biscuit (about 0.04 oz)?
 **Status:** open (owed: the user's review).
 **Status:** DECIDED 2026-12-10 as Claude's calls (the user: "use your best judgement on the rest"): every draft kept as written; `under 0.1 oz` kept for the small biscuits (a weight to a tenth of an ounce is below what a shop scale or the project line shows); fu 835's Buying note dropping by the biscuit slots' wood KEPT (the spec's §5 sums; §4's "unchanged" amended). Browser check 8/8 PASS (`docs/browser-verification-followups-2026-12-10f.md`).
+
+
+**1014. Copy review: the words new in follow-ups 2026-12-10g (fu 605, 609, 772, 771, 806, 665, 600).** Claude's drafts, to show the user before merge; filled as the round's wording settles.
+(a) fu 609 (B's cam readout): "<A>'s cam locks no longer line up with this part's bores — select both and fit the joint again."
+(b) fu 772 (Spline section): the label "Across from inside"; refusals "The miter between <A> and <B> is a frame miter, with no inside face to measure Across from — leave Across on Auto.", "At that Across the slots would run off the miter between <A> and <B> — reduce Across.", "At that Across the slots in the miter between <A> and <B> would leave too thin a wall — move them toward the middle."
+(c) fu 771, R3: buttons "Spline again", "Remove splines"; "Nothing to spline again: none of these corners has spline slots."; "Nothing to remove: none of these parts has spline slots."; "<part> is linked to <other>, which isn't selected — select it too."; the count "N spline slot(s)"; "Removed N spline slot(s)."; the success note drops ", M splines each" when the corners' counts differ.
+(d) fu 806, R3: "Key again", "Remove keys"; "Nothing to key again: none of these corners has key kerfs."; "Nothing to remove: none of these parts has key kerfs."; the same linked sentence; "N key kerf(s)"; "Removed N key kerf(s)."
+(e) fu 665 (Holes, Hinge cup): "Hinge cup takes", "New Hinge type", "Don't link", "Link to <type>".
+(f) fu 600: the holder "Cam locks"; the type "Cam fittings"; the dialog note "Counted from the cam locks"; in the weight "Cam fittings (no weight)".
+**Status:** open (owed: the user's review).
+
+**1015. Residue of follow-ups 2026-12-10g.** (a) The Hinge cup takes picker lists every project type, marked (derived)
+types included (`Link to Cam fittings`), as the row Takes picker always has; inv 55 accepts a hand link to a marked type as counted
+twice. Hiding marked types from both pickers is a behaviour change: ask first. (b) Timing flakes under full-suite load, each passing
+alone: `keysPerf.test.ts`, `curvesPerf.test.ts`, `store.miterSlots.test.ts` (an `addCamJoint` case at 7.3 s against 5 s),
+`looseTenons.linkedCornerStagger.test.ts` (54/54 alone). (c) A Spline again Count left blank keeps each corner's old count
+(splines have no Auto count rule): Claude's call, recorded in fu 771.
+(d) Found by the browser check: the Hinge cup picker's default is `New Hinge type` only in a project with NO types, so once a cam
+joint or the Cam lock preset auto-creates the marked `Cam fittings` type (fu 600), the default drops to `Don't link` (seen on dev).
+That undercuts ruling R2's default in every cam project. The likely fix is to count only unmarked types for the default (and perhaps
+for the picker, with (a)): a behaviour change against a ruling, so the user's call.
+**Status:** open (a, d: ask first; b: watch).
+**Status:** (a) and (d) FIXED 2026-12-10 on the user's word ("Fix both"): `hardwareModel.ts` `isCountedType`; a row's Takes and the Hinge cup link offer only uncounted types, and the Hinge default counts only them (a stored link to a counted type still shows). 8 mutants killed. (b) open: watch.
+

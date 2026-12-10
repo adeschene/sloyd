@@ -652,7 +652,7 @@ src/
 │   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end; its candidate test is cornerCandidates, shared
 │   │                     with keyedMiters' keyCorners, each planner's words a CornerWords), SplineFields, splinePlan (THE planner, pure:
 │   │                     fields, corners, already-slotted, Auto depth then stops (stock faces, angle cuts and rect cut regions: regionNeed, SM-R14) then `long`
-│   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt); THROUGH: whole equal faces
+│   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt); splinePlan's optional SplineScope (Spline again, fu 771: only + SplineKept per corner — count, kerf, depth, material, across, through; perCorner null when the corners' counts differ); ACROSS (fu 772: `SplineFields.across`, null/absent centred as before; typed, from the case miter's INSIDE face, side 1 read through world points; acrossPlace refuses a frame corner, a slot off the shared face, a mouth within the wall, or no Auto depth at the place — depthLimit per side); THROUGH: whole equal faces
 │   │                     (splineThroughLengths), one slot per side, no stops, a `meets` named by kind (splineThroughMeets); `material` on both slots or
 │   │                     neither, a catalog id (SPLINE_MATERIAL_UNKNOWN); storage-target agreement
 │   │                     at 1e-9 in ANY order (a multiset, fu 958: sameInAnyOrder), C14, the link post-condition, then the recogniser ASSERTION; those three and the write are the shared oneTargetPerGroup,
@@ -660,7 +660,7 @@ src/
 │   │                     test, exported (THE definition-copy test; joinery's loose-tenon trial reads it, fu 905 r2). The steps
 │   │                     Biscuit the miters shares are FACTORED, never copied (biscuits §8.3): findCorners (with the planner's SlotCornerWords), depthLimit,
 │   │                     stopNeed / regionNeed over a list of SlotPoints from the slot's end (a spline's prism corners, `boxEnd`; a biscuit's judged lens),
-│   │                     cutStops / autoStopNeed (step 4's stops), confirmSlots (step 5: the decider, the planner's fault words) and finishSlotPlan (steps
+│   │                     cutStops / autoStopNeed (step 4's stops), confirmSlots (step 5: the decider, the planner's fault words; a PlannedEnd's own `kind` wins, Spline again's per-corner kind, fu 771) and finishSlotPlan (steps
 │   │                     6–8, the assertion against the planner's recogniser, MITER pairs only, BB-R29); splines.plan / .joints / .refactor (splinePlan's output pinned across the
 │   │                     factoring) tests, store.splines.test.ts
 │   │                     BUTT BISCUITS (inv 70): biscuitJoints keeps its miter pairs as before (`kind: 'miter'` added) and APPENDS face joints as separate
@@ -680,7 +680,7 @@ src/
 │   │                     no kerf; guard viewport/keysPerf.test.ts, the minimum of 9), keyOf (THE derived key:
 │   │                     base ka.depth·tan θa + kb.depth·tan θb (KM-R5) × height ka.depth, each ceilToGrid'd UP, ka.kerf thick, `ka.material ?? part a's`),
 │   │                     keyFills (joined pairs whose ka stores a material only: each kerf's keyVolume, for weight via weight.ts jointFills; then each EMPTY fault-free kerf as `material: null`, fu 809), keyHalves (the
-│   │                     key drawn as wood: each joined part's kerf prism as a ConvexPiece, board-local, by flat id), keyCorners (THE corner finder:
+│   │                     key drawn as wood: each joined part's kerf prism as a ConvexPiece, board-local, by flat id), keyPlan's optional KeyScope (Key again, fu 806: only + kept kerf/depth/material per corner; none: as before), keyCorners (THE corner finder:
 │   │                     splines.ts cornerCandidates WITHOUT the u-parallel refusal, the two corner edges coinciding in the world, the EDGE RUN; a scarf
 │   │                     refused, keyScarf), KeyFields, keyPlan (THE planner, pure: fields, corners, already keyed or splined, per corner Count / kerf / gap
 │   │                     (C13) / `at` rounded once in a's STORED frame from the run's start (KM-R6; the run-relative rule kept by measurement, fu 811), two rounded near faces on one step refused `keyKerfsCrowded` (fu 812) / Auto depth clear of rect regions (regionDepth; keyCutInTheWay, KM-R7), the
@@ -727,6 +727,16 @@ src/
 │   │                     the per-frame READERS only — the Viewport's halves, looseLockedMortises, Properties' selection weight; planners stay
 │   │                     uncached; the array is shared, never mutated); looseTenons.joints / .measure / .halves / .cache tests, viewport/looseHalvesPerf.test.ts
 │   ├── dominos.ts        THE Domino catalogue (fu 899, schema 45; DF 700 rows fu 916, schema 46; inv 71; NO → units edge: it prints nothing, and divides by a literal 25.4 as `holes.ts`' `mm` does): DOMINOS (the fourteen sizes, DF 500 then DF 700, in mm, thickness × width × length, each with its `machine`, private), dominoMachine (the Tenon select's group), DOMINO_SIZES (the loader's gate, DERIVED from DOMINOS' keys in table order, so a new size cannot miss it), dominoDims (inches); `looseTenons.ts` dominoOf is THE decision which pairs are Dominos; dominos.test, dominoLoad.test
+│   ├── miterAgain.ts     Spline again + Key again (fu 771, 806; spec 2026-12-10 cam-support-again-actions §4; its own module: biscuits.ts imports splines.ts),
+│   │                     numbers only: splineAgainPlan(doc, ids, SplineAgainFields: Count null keeps each corner's count) and keyAgainPlan(doc, ids, KeyFields):
+│   │                     the finder (findCorners / keyCorners), the corners whose ends hold the kind, C9 (sharedOutsideSelection, the kind's own
+│   │                     words), stripPerGroup with withMiterSlots / withMiterKeys, the planner on the trial through its scope (SplineScope / KeyScope:
+│   │                     only + kept, the KEPT values where the field is Auto: kerf, depth, material; splines also count, the place across (keptAcross:
+│   │                     null on a frame corner or a centred slot) and ALWAYS the through flag), assertCovers; Remove splines / Remove keys (R3):
+│   │                     removeSplinesPlan / removeKeysPlan (one private walk, removeDrop: every SPLINE slot (never a biscuit slot) or kerf on a selected
+│   │                     part plus each one's partner from splineJoints / keyJoints, NO finder; nothing → SPLINE_/KEY_REMOVE_NOTHING; C9 over every part
+│   │                     written; stripPerGroup; biscuits' RemovePlan, written by writePlanned), removableSplineCount / removableKeyCount (the SAME walk:
+│   │                     the panels' number); store removeSplines / removeKeys; miterAgain tests
 │   ├── looseAgain.ts     Loose tenon the joints again + Remove loose tenons (fu 901, inv 71; its own module so looseTenons.ts stays a leaf), numbers
 │   │                     only: fu 957: with Rows Auto, Again passes `faceRuleFor` (its answer is `faceOffset` of the joint's OWN recognised stored halves, all of the contact's old mortises when none is recognised, against the planner's centred ones), so a joint stored centred is re-planned centred, as master; looseAgainPlan (biscuits' fixed point over looseTenonPlan's only/thicknessFor; refusals before planning:
 │   │                     nothing, one mortise in two joints, shared storage; fu 941: the union over linked parts, every user of a touched
@@ -903,9 +913,15 @@ src/
 │   │                     three caller-bug throws stay (R14: the panel and the store catch them);
 │   │                     FIT AGAIN (fu 602): when A's pair is reused and B bores are missing, the nearest shifted set of B's loose bores is moved in
 │   │                     place (plan.moved: ids; two equally near sets refuse CAM_JOINT_TWO_FITS); R18 and the notes cover moved rows;
-│   │                     camJointStaleFits(doc, id) the readout's reader (world order, kept when a plan moves rows or ties)
+│   │                     camJointStaleFits(doc, id) the readout's reader (world order, kept when a plan moves rows or ties);
+│   │                     JOINED (fu 605): joinedAt (private) is the ONE "already joined" decision (A's whole pair at the end AND every
+│   │                     planned B bore stored, existingBore), read by the ALREADY refusal and by camJoints(doc) → { a, b }[] world ids,
+│   │                     THE recogniser the support check reads (inv 39 (d)): one end-into-face candidate, neither part leaning, joinedAt;
+│   │                     the planner's write refusals (containers, mirror, one holes storage, a featured end) are not part of it; gated on
+│   │                     camRowIds; a bore-core throw reads as not joined (logged); camJointStaleFrom(doc, bId) B's side of the stale reader
+│   │                     (fu 609: over cam-pair holders whose end butts B, candidatesFrom first, then camJointPlanFit; kept when fitted)
 │   ├── camJointText.ts   THE cam-and-bolt joint's copy: every refusal sentence, the link note, the panel's words (no → units edge:
-│   │                     no length is printed); names come in as given (displayNames); fit-again words: camJointStale / camJointStaleNote (the stale line), FIT_CAM_JOINT (the button), camJointMovedNote, CAM_JOINT_TWO_FITS; camEndWord (fu 606: an end by the world direction it faces, the Align words lower-cased; the joint line and camJoint.ts' camLockEndWord for the Add hole Cam lock presets)
+│   │                     no length is printed); names come in as given (displayNames); fit-again words: camJointStale / camJointStaleNote (the stale line), camJointStaleFromNote (B's readout, fu 609), FIT_CAM_JOINT (the button), camJointMovedNote, CAM_JOINT_TWO_FITS; camEndWord (fu 606: an end by the world direction it faces, the Align words lower-cased; the joint line and camJoint.ts' camLockEndWord for the Add hole Cam lock presets); the cam hardware words (fu 600, drafts for fu 1014): CAM_LOCKS_HOLDER, CAM_TYPE_NOTE, CAM_TYPE_NAME
 │   ├── holes.ts          THE hole geometry (inv 50): HOLE_FIELDS (inv 40; holeRowValues appends each PRESENT tilt key's name
 │   │                     HEAD (counterbores, schema 30, inv 50): HeadKind, HEAD_ANGLES, hasHead, headReach (THE countersink depth formula), headProblem (THE
 │   │                     legality decider: malformed / not-wider / too-deep / tilted; loader and store), Hole.head and .tip, holePieces (the head and the bore, frozen
@@ -941,7 +957,7 @@ src/
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,
 │   │                     inv 50); `{ camPairs: false }` for the planners (stretchers, legSockets)
 │   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`),
-│   │                     faceOptionText (THE Face select's option words, Holes and Mortises),
+│   │                     faceOptionText (THE Face select's option words, Holes and Mortises), the Hinge cup link's words (HINGE_LINK_*, hingeLinkTo, fu 665),
 │   │                     holeHeadText (THE head words in the bench line; metric whole mm), holeSizeText carries it; headless lines byte for byte;
 │   │                     holeSizeText's `inWood` (`… deep from the end cut`) and entryInWood (an entering single-hole row's depth from the cut face)
 │   │                     miterFaceWhere (an entering TILTED bore's position ON THE MITER FACE: from the long point, and from a side; DM-R9; a bit square to the face reads `bored square to the miter face`, fu 824 D)
@@ -1135,7 +1151,7 @@ src/
 │   │                     end via localToDir, the curve's world values in decimal inches), `shown` in bench words (edgeName, curveFaultText); SKIPS a
 │   │                     name in `carried.curves` (AI-curves §4.1, inv 53)
 │   ├── hardwareModel.ts  hardware's stored model (inv 55; imports only `./types`): HARDWARE_FIELDS (inv 40), HARDWARE_COUNT_MAX (999),
-│   │                     PACK_SIZE_MAX, canonicalHardware (order: type, typed before linked, then `row`), copyHardwareUse/sameHardware/sameHardwareType, withHardwareUse, withHardwareLink
+│   │                     PACK_SIZE_MAX, canonicalHardware (order: type, typed before linked, then `row`), copyHardwareUse/sameHardware/sameHardwareType, isCountedType (fu 1015: a biscuit, Domino, dowel or cam marker; the hole pickers skip it), withHardwareUse, withHardwareLink
 │   │                     (a link: `row` ABSENT on a typed entry), pruneHardwareLinks (`edit()` drops a link whose row is gone), mergeHardware
 │   │                     (Ungroup; typed entries only); schema 36's `row` (inv 55); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
 │   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): selectionHardware (fu 522: a selection's own holders' stored entries per
@@ -1143,6 +1159,13 @@ src/
 │   │                     (fu 835: biscuit sizes with joint pairs and no marked type, named as a planner names the type; gated on a stored slot, memoised); hardwareTotals (a part per placement, an assembly per placement of
 │   │                     (fu 677: `dowelPairs` (gated, memoised) and the `Dowel joints` line per marked dowel type, one per pair of its diameter;
 │   │                     `hasDowelRowOf` for the in-use count; `newDowelType`, the type Add apron and Dowel the miters add in their own edit)
+│   │                     (fu 600, ruling R1, schema 54: the ONE marked `cam` type adds the derived line `Cam locks` (CAM_LOCKS_HOLDER), ONE set per
+│   │                     drilled fitting, joined or not: Σ over `placedParts` (the project's parts once, a definition's per `placementsOf`; Shapes
+│   │                     resolved; hidden parts count) of `camPairRows`' cam-row counts (`camFittingsOf`, memoised on the holes array + size as
+│   │                     camRowIds is); gated: no marked type, no part walked and no `camPairRows` call (pinned); `hasCamPair` for the in-use +1
+│   │                     (a stored pair on any part, placed or not); `newCamType` (`Cam fittings`, pack 100, no price), which addCamJoint and the
+│   │                     Cam lock preset add in their own edit, never linked; `unmarkedCamNames` names `Cam fittings` in the weight's partial
+│   │                     totals when placed pairs have no marked type)
 │   │                     its definition, the project once; hidden parts count; where-used lines per STORED holder), hardwareUsedBy, hardwareLinkedBy (fu 668: the holders whose use is a hole-row LINK; the delete refusal then adds `HARDWARE_LINK_REMOVAL`; `HARDWARE_LINK_POINTER` is shown under a part's link lines), holderHardware
 │   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; `linkedCount` (per hole × the row's `count`, computed
 │   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); `holderEach` (one holder's per-type each-copy total, typed + linked: Properties' per-copy note); memoised and deep-frozen (a WeakMap per document: PlansSheet and CutList call it directly, no `useMemo`); a link whose row is not on the holder adds nothing and prints no line (fu 671; unreachable past load and `edit()`); a type marked `biscuit` adds ONE derived line `Biscuit joints` (`each` = the biscuit joints' PAIRS of its size over `flatDocument`, `times` 1, after its stored lines; hidden parts and every copy count), `hardwareUsedBy` +1 while that count is > 0; with NO marked type neither `flatDocument` nor `biscuitJoints` is called (pinned), and the count is read now, never stored (biscuits spec §7)
@@ -1256,7 +1279,7 @@ src/
 │   ├── labels.ts         THE part-label home (part labels): LABEL_STOCKS (Avery 5160–5164, L7159–L7165: v1's four exact, fu 528's seven derived), defaultStock (by id), the typed stock (fu 528: CustomGeometry in inches, customStock, toCustom, geometryOf, customFault the ONE decider, customFontPt, CUSTOM_MIN_SIZE),
 │   │                     stockCells, cellBox, labelsOf (one PartLabel per piece, from buildCutList; a banded piece's `finished` line from its own board, fu 531), hardwareLabelsOf (fu 531: one HardwareLabel per type from hardwareTotals), isHardwareLabel, pagesOf (generic; startAt) (→ units)
 │   ├── weight.ts         THE weight home (inv 63): woodVolume (boardBodies volumes, memoised on PartGeometry), stripVolume, coreWeight,
-│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; an empty one (`material: null`, fu 794/809) `−vol·ρ_part`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills (gated on a miter OR face slot, fu 835), then keyedMiters' keyFills, then looseTenons' looseFills (gated on hasLooseCandidates; inv 71's equal-volume swap), JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); stockWeights (fu 996: Buying's total, the ONE sum of the stock bought, no-density materials named); stockWeight (fu 995: the stock BOUGHT, `buildPurchase`'s `bought` volume at the catalog density; Buying's As bought note its only reader); weightByMaterial (fu 524, Buying: weightOf split by material, the same terms, null where no density; the known values sum to weightOf and the nulls are its unweighed); tipDensities (fu 525: the tip check's ONE density read; per grounded part, null unless two or more distinct, all-known densities); the HARDWARE term (fu 522): hardwareWeight (Σ `total × weight` over hardware.ts' hardwareTotals of the STORED doc, never a flat one; a type in use with no weight and an unmarked biscuit size (`unmarkedBiscuitNames`) named in `WeightSummary.unweighedHardware`; a Domino- or dowel-marked type never weighed, never named), selectionHardwareWeight (hardware.ts' selectionHardware, weighed alike), withHardware (wood + hardware, the two lists kept apart; the cut list's project line, Plans and Properties add it, `CutList.pounds` and Buying stay wood); numbers only (no → units)
+│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; an empty one (`material: null`, fu 794/809) `−vol·ρ_part`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills (gated on a miter OR face slot, fu 835), then keyedMiters' keyFills, then looseTenons' looseFills (gated on hasLooseCandidates; inv 71's equal-volume swap), JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); stockWeights (fu 996: Buying's total, the ONE sum of the stock bought, no-density materials named); stockWeight (fu 995: the stock BOUGHT, `buildPurchase`'s `bought` volume at the catalog density; Buying's As bought note its only reader); weightByMaterial (fu 524, Buying: weightOf split by material, the same terms, null where no density; the known values sum to weightOf and the nulls are its unweighed); tipDensities (fu 525: the tip check's ONE density read; per grounded part, null unless two or more distinct, all-known densities); the HARDWARE term (fu 522): hardwareWeight (Σ `total × weight` over hardware.ts' hardwareTotals of the STORED doc, never a flat one; a type in use with no weight and an unmarked biscuit size (`unmarkedBiscuitNames`) and placed cam pairs with no marked cam type (`unmarkedCamNames`, fu 600) named in `WeightSummary.unweighedHardware`; a Domino- or dowel-marked type never weighed, never named; a cam-marked type IS weighed), selectionHardwareWeight (hardware.ts' selectionHardware, weighed alike), withHardware (wood + hardware, the two lists kept apart; the cut list's project line, Plans and Properties add it, `CutList.pounds` and Buying stay wood); numbers only (no → units)
 │   ├── purchase.ts       (by the piece: the cheapest of a plan per preferred opener when priced, fu 269) ShopSettings + defaultShop/validateShop (browser-level prices; built-in AND custom-shaped ids
 │   │                     validated by kind; a top-level `extra` folded back on read); buildPurchase (its optional `bought` map, fu 995: the stock volume each material's lines buy; the purchase itself unchanged): the cut
 │                         list's Buying section (bd ft × waste, packed boards swapped down to the cheapest size
@@ -1346,7 +1369,7 @@ src/
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)
 │   ├── designCheck.ts    checkDesign; addedOverlaps (fu 704, 1004 (e): the parts an ADDED part runs into, the check's own overlaps; read by Add apron's and Add stretcher's notes); worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
 │   │                     isHeld: HELD WITHOUT ME (D6, R8a) in (a) and (c)'s side lap, N1-d's joint guard in (d) (R8b, T7g amended), `innerTop` (the cleat under a top); groundedSet takes a second skip; inv 39
-│   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND biscuitJoints AND keyJoints AND looseTenonJoints (inv 39 (d), the seventh kind `loose` gated on hasLooseCandidates, inv 71; built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
+│   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND biscuitJoints AND keyJoints AND looseTenonJoints AND camJoint.ts' camJoints (inv 39 (d), the seventh kind `loose` gated on hasLooseCandidates, inv 71; the eighth, the cam joint, fu 605, world ids mapped to indices by id, gated on a stored cam pair; built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);
 │   │                     contactRegions / contactSolids / isAngled: the checks' flat-wood-only reader (invs 38, 48); leaning parts
 │   │                     (inv 39, 57): LeanView (floor / rests / unlevelled / feet), the `Level the ends` hint; TOUCH and REST_AREA
@@ -1663,7 +1686,7 @@ src/
 │                     (THE pure band rows: newBandRow, fromDraft, bandRowRefusal — an ADDED fault judged against the STORED band
 │                     types, a name clash refused only when typed —, planBandTypes, rebaseBandRows; kind from `+ Add band type ▾`,
 │                     never a select, P3; delete refused while used, `Used by N parts` in world parts); its Hardware section on hardwareTypesDraft.ts (THE pure
-│                     hardware rows/refusals: name, clash, pack size, price, weight each (fu 522: in the project's units through `HardwareCtx.units`, empty = none, an untouched field keeps the stored pounds exactly; no field — `weighsAsHardware` — on a Domino- or dowel-marked type, whose stored weight is carried); delete refused while used, `Used by N — remove it from them first.`); CutList's Buying section A type marked `biscuit` (inv 55) shows the note `Counted from the biscuit joints` in MaterialsDialog (BI-R8: the plan named Hardware.tsx); `fromDraft` carries the marker through a kept row and `sameHardwareType` compares it (each tested).
+│                     hardware rows/refusals: name, clash, pack size, price, weight each (fu 522: in the project's units through `HardwareCtx.units`, empty = none, an untouched field keeps the stored pounds exactly; no field — `weighsAsHardware` — on a Domino- or dowel-marked type, whose stored weight is carried); delete refused while used, `Used by N — remove it from them first.`); CutList's Buying section A type marked `biscuit` (inv 55) shows the note `Counted from the biscuit joints` in MaterialsDialog (BI-R8: the plan named Hardware.tsx); `fromDraft` carries the marker through a kept row and `sameHardwareType` compares it (each tested). Likewise a type marked `dowel` (`Counted from the dowel joints`) and a type marked `cam` (fu 600: `Counted from the cam locks`; a cam type keeps its Weight each field).
 │                     AngleCuts (the Angles section: "+ Add ▾" — Taper, Miter, Miter both ends, Bevel, Chamfer —
 │                     and one row per kind; joints on featured parts: `updateAngleCut`'s refusal reaches the row alert, a typed field's own
 │                     error keeping its text), AngleField (DimensionField with a degree parse/format; max floored to 0.1°; `min0`, a mixed
@@ -1671,7 +1694,10 @@ src/
 │                     leaning part — `Square to the sides` / `Turned to the lean (one-cut ends)`, `mixed` when they differ, inv 59 —,
 │                     the resultant/sightline readout, the position note, the stale-ends note, `Level the ends` and the stale
 │                     note single-selection, `Clear lean`; inv 57);
-│                     Holes (the Holes section: "+ Add hole ▾" — Hole, Shelf-pin row, Hinge cup —, one row type; an edit refused
+│                     Holes (the Holes section: "+ Add hole ▾" — Hole, Shelf-pin row, Hinge cup —, one row type; the `Hinge cup takes` select
+│                     (fu 665, shown while the cup fits: `Link to <type>` per project type, `New Hinge type`, `Don't link`; default New Hinge type with
+│                     no types, else the session's last linked type while it is still there (module state `lastHinge`, never the document), else
+│                     Don't link), passed to the store's addHoleRows `link` (row, link, any new type in ONE edit); an edit refused
 │                     when it ADDS a fault; Count 1→more seeds a pitch, chunk 1 R5; Tilt toward end / side with the Tilt end /
 │                     Tilt side selects and the `off square · sightline` readout, retilt on a face/flag/along change only;
 │                     Socket diameter + Bore leg sockets on an unleaned part with legs under it (a refusal in the red alert slot, a partial bore's
@@ -1695,7 +1721,7 @@ src/
 │                     CamJoint (cam-and-bolt joint §4, inv 50): CamJointSection (in the multi-selection panel for exactly two parts,
 │                     inside its EditLock: the joint line, the `Cam face` select, Fittings, `Add joint`, the reuse note, the planner's
 │                     refusal, then the store's link notes; the plan memoised on pairSignature; the joint line names A's end as the
-│                     Holes panel does, R15); CamJointReadout (fit again, fu 602: in the single-part panel after StretcherReadout, the stale line from camJointStaleFits, memo on `s.doc`); on a fit or a tie the section's button reads `Fit the joint again` and Cam face and Fittings hide; CamJoint.test.tsx (the link notes stubbed, R16);
+│                     Holes panel does, R15); CamJointReadout (fit again, fu 602: in the single-part panel after StretcherReadout, the stale line from camJointStaleFits, then B's lines from camJointStaleFrom (fu 609), memo on `s.doc`); on a fit or a tie the section's button reads `Fit the joint again` and Cam face and Fittings hide; CamJoint.test.tsx (the link notes stubbed, R16);
 │                     BoxJoints (box joints §4, inv 61): BoxJointsSection (in the multi-selection panel for two or more parts, inside its EditLock:
 │                     Finger width, Swap fingers, `Box joint the corners`, the notes held in section state); BoxJointOverlapNotes (joints on featured
 │                     parts: the kept-overlap lines, `boxOverlapNotes(…)` in a memo, rendered by Properties between the Cuts heading and
@@ -1728,15 +1754,16 @@ src/
 │                     kept line `Kept exactly as is: <name> (<reasons>), …` through keptLine (each name with its own `why`; copy review 2026-10-27);
 │                     SplineMiters (splined miters §7.2, inv 68): SplineMiters (in the multi-selection panel for two or more parts, after Dovetails,
 │                     inside its EditLock; renders nothing without a mitered corner (`miterCorners`): `N mitered corners`, Count, Kerf, Depth and the two
-│                     PHYSICAL stops — `Stop at the long point` / `Stop at the other end`, the case-miter meaning under them — each blank for Auto; the
-│                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state) and MiterSlotsPart (the single-part `Miter
+│                     PHYSICAL stops — `Stop at the long point` / `Stop at the other end`, the case-miter meaning under them — and `Across from inside` (fu 772), each blank for Auto; the
+│                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state; `Spline again` (fu 771, store splineMitersAgain) and `Remove splines` with `N spline slots` (removableSplineCount), while a selected part holds a spline slot, alone when no corner is offered; mounted for ONE part too, below MiterSlotsPart) and MiterSlotsPart (the single-part `Miter
 │                     slots` list after DovetailsPart, only on a slotted part: each slot's bench line, read-only, with Remove — `removeMiterSlot`, C6);
 │                     SplineMiters.test.tsx
                      KeyMiters (keyed miters §7.2, inv 69): KeyMiters (in the multi-selection panel for two or more parts, below SplineMiters,
                      inside its EditLock; renders nothing without a mitered corner (`keyCorners`), a keyCorners refusal shown with the button
                      disabled; `N mitered corners`, Count, Kerf, Depth (each blank for Auto) and `Key material` (`Same as the part` stores
                      nothing); the store's `keyMiters` refusal verbatim as the alert, the success note `Keyed N corners, M keys each` from the
-                     counts it returns (no `M` when `perCorner` is null); any field change clears the notes) and MiterKeysPart (the single-part
+                     counts it returns (no `M` when `perCorner` is null); any field change clears the notes; `Key again` (fu 806, store keyMitersAgain)
+                     and `Remove keys` with `N key kerfs` (removableKeyCount), while a selected part holds a kerf, alone when no corner is offered; mounted for ONE part too, below MiterKeysPart) and MiterKeysPart (the single-part
                      `Miter keys` list after MiterSlotsPart, only on a keyed part: each kerf's bench line, read-only, with Remove —
                      `removeMiterKey`); KeyMiters.test.tsx
                      DowelMiters (dowelled miters §7, invs 50, 66): DowelMiters (in the multi-selection panel for two or more parts, below KeyMiters, inside

@@ -2,7 +2,7 @@ import type { Board, CutFrom, Dimension, HoleRow, ProfileCut, ProfileSide, Sloyd
 import type { V3 } from './angleCuts';
 import { axisDimensions, boardExtents, endFacing, type Bounds } from './geometry';
 import { broadFace, defaultCamLock, holeInstances, mm, sameHoleRow } from './holes';
-import { camPairRows, camPartners, camRole } from './camBolt';
+import { camPairRows, camPartners, camRole, camRowIds } from './camBolt';
 import { holeFaults } from './holeFaults';
 import { socketFaultWords } from './holeText';
 import { boreAlongAxis, boreEnds, boreRow, faceCrossing, type WorldAxis } from './legSockets';
@@ -265,6 +265,51 @@ function existingBore(b: Board, row: Omit<HoleRow, 'id'>): HoleRow | undefined {
     && (([rm, rf]) => same(rm, m) && same(rf, f))(boreEnds(b, r)));
 }
 
+/**
+ * THE decision that a cam-and-bolt joint is MADE (fu 605; inv 39 (d), inv 50): A's lock at the joined end is ONE whole pair
+ * (`lockAt`) AND every one of its bolt holes has its planned B bore already stored on B (`boreFor`, then `existingBore`: the
+ * same mouth and far centres to 1e-9, the same diameter and depth). Exact, never by proximity (inv 58): a bore a hair off the
+ * bolt's axis, or one bore of two, is not a joint. Read by the planner's `CAM_JOINT_ALREADY` refusal and by `camJoints`;
+ * nothing else decides "joined". Pure, part-local reads of the two WORLD parts only.
+ */
+function joinedAt(a: Board, b: Board, joint: CamJoint): boolean {
+  const lock = lockAt(a, joint.end);
+  if (lock === null || typeof lock === 'string') return false;
+  return boltAxes(a, lock.bolt).every((axis) => existingBore(b, boreFor(b, joint, axis)) !== undefined);
+}
+
+/**
+ * Every MADE cam-and-bolt joint in `doc` (fu 605): the RECOGNISER the support check reads (inv 39 (d): a joined part is held
+ * by its partner toward the floor only), as `{ a, b }` WORLD ids (`worldParts`: on a `FlatDocument` its own boards, ids
+ * unchanged), A the part whose END carries the cam lock, in world order of A then B. A pair of world parts is a joint when
+ * their boxes give exactly ONE end-into-face candidate (`candidatesFrom` both ways, `findCamJoint`'s contact and its ruling
+ * R8), neither part leans (its box is pre-lean, inv 57 R2), and `joinedAt` holds. The planner's WRITE refusals (different
+ * containers, a mirrored instance, one holes storage, a featured end) are not part of "joined": a joint made and then placed
+ * under a mirror, or across assemblies, is the same bored wood (the spline and key recognisers read the world the same way).
+ * Gated (inv 50's perf rule): a document with no recognised cam pair on any part (`camRowIds`, memoised) does no work. A throw
+ * from the bore core for one candidate (a caller bug, `boreFor`'s) is logged and reads as NOT joined, never propagated: the
+ * checks run on every edit.
+ */
+export function camJoints(doc: SloydDocument): { a: string; b: string }[] {
+  const world = worldParts(doc);
+  const holders = world.filter((x) => x.holes.length >= 2 && camRowIds(x).size > 0 && !leans(x));
+  if (holders.length === 0) return [];
+  const out: { a: string; b: string }[] = [];
+  for (const a of holders) {
+    for (const b of world) {
+      if (b === a || leans(b)) continue;
+      const found = candidatesFrom(a, b);
+      if (found.length !== 1 || candidatesFrom(b, a).length !== 0) continue;
+      try {
+        if (joinedAt(a, b, found[0]!)) out.push({ a: a.id, b: b.id });
+      } catch (e) {
+        console.error('camJoints: the bore core threw', e);
+      }
+    }
+  }
+  return out;
+}
+
 /** A stored row of B shaped as the planner's B bore (Fit again, fu 602; spec §3.1): one square, headless 5 mm × 12 mm bore
  *  (each to 1e-9) entering the planned rows' `face` from their `from`. */
 function boreShaped(r: HoleRow, like: Omit<HoleRow, 'id'>): boolean {
@@ -390,7 +435,8 @@ function planOnce(doc: SloydDocument, ids: [string, string], count: number | nul
   const axes = boltAxes(aAfter, pair.bolt);
   const planned = axes.map((axis) => boreFor(b, joint, axis));
   const missing = planned.filter((r) => !existingBore(b, r));
-  if (lock && missing.length === 0) return CAM_JOINT_ALREADY(nameOf(a), nameOf(b));
+  // "Joined" has ONE decider (fu 605): `joinedAt`, which `camJoints` (the support check's recogniser) reads too.
+  if (lock && joinedAt(a, b, joint)) return CAM_JOINT_ALREADY(nameOf(a), nameOf(b));
   const fit = lock ? fitOf(doc, b, planned, missing) : null;
   if (fit) onFit();
   if (fit === 'two') return CAM_JOINT_TWO_FITS(nameOf(b));
@@ -502,6 +548,32 @@ export function camJointStaleFits(doc: SloydDocument, id: string): { b: string; 
       if (fitted) out.push({ b: y.id, refusal: typeof plan === 'string' ? plan : null });
     } catch (e) {
       console.error('camJointStaleFits: the planner threw', e);
+    }
+  }
+  return out;
+}
+
+/**
+ * B's side of `camJointStaleFits` (fu 609): the joints INTO `bId`'s faces that no longer line up, in world order, one per part
+ * A. Over the world parts that hold a recognised cam pair only (`camRowIds`, memoised), the cheap geometric test FIRST
+ * (`candidatesFrom(a, B)`: A's end butting B's face), then the planner (`camJointPlanFit`) for those; kept when a fit was
+ * attempted (the ONE "stale" reader's rule, `camJointStaleFits`'), with the plan's refusal or null. A candidate whose joint is
+ * the other way round (B's end into A) is not B's to report: `findCamJoint` takes exactly one candidate, so with A's end
+ * butting B the plan's A is `a`. A leaning B returns `[]` before any box test; a leaning A is skipped (inv 57 R2). A throw
+ * from one A is logged and skipped (R14).
+ */
+export function camJointStaleFrom(doc: SloydDocument, bId: string): { a: string; refusal: string | null }[] {
+  const world = worldParts(doc);
+  const b = world.find((x) => x.id === bId);
+  if (!b || leans(b)) return [];
+  const out: { a: string; refusal: string | null }[] = [];
+  for (const a of world) {
+    if (a.id === bId || a.holes.length < 2 || camRowIds(a).size === 0 || leans(a) || candidatesFrom(a, b).length === 0) continue;
+    try {
+      const { plan, fitted } = camJointPlanFit(doc, [a.id, bId], null, null);
+      if (fitted) out.push({ a: a.id, refusal: typeof plan === 'string' ? plan : null });
+    } catch (e) {
+      console.error('camJointStaleFrom: the planner threw', e);
     }
   }
   return out;

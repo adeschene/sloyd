@@ -396,8 +396,12 @@ export type { Section, SectionAxis } from './section';
  * outside [0, 1) / [0, 12) → the defaults, as `kerf`). Harm a v52 build would do: its loader rebuilds `stock` key by key
  * (`stock: { kerf }`), dropping both; the next autosave erases them and Buying's glue-up strips silently change size. Document-level, no step
  * (absent means no weight / the defaults). So a v53 file must be refused by a v52 build.
+ * v54 (fu 600, ruling R1): a hardware type's `cam: true` marker, ONE per document (a later one loses it, the type kept), absent on
+ * every older type; document-level, no step. Harm a v53 build would do: `validateHardwareTypes` rebuilds each type field by field
+ * and drops `cam`, and its next autosave erases it; the type stays as an ordinary one, so its derived `Cam locks` line silently
+ * vanishes from the cut list, Buying and the weight. So a v54 file must be refused by a v53 build.
  */
-export const CURRENT_VERSION = 53;
+export const CURRENT_VERSION = 54;
 
 export class DocumentError extends Error {
   /**
@@ -1198,6 +1202,7 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
   const marked = new Set<string>();
   const markedDominos = new Set<string>();
   const markedDowels: number[] = [];
+  let camMarked = false;
   const seen = new Set<string>();
   for (const item of Array.isArray(raw) ? raw : []) {
     if (typeof item !== 'object' || item === null) continue;
@@ -1216,9 +1221,12 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
     const dowelMarker = typeof t.dowel === 'number' && Number.isFinite(t.dowel) && t.dowel > 0
       && !markedDowels.some((x) => Math.abs(x - (t.dowel as number)) <= 1e-9) ? t.dowel : undefined;
     if (dowelMarker !== undefined) markedDowels.push(dowelMarker);
+    // The cam marker (schema 54, fu 600): exactly `true`, once per DOCUMENT, the first type keeps it; anything else drops the FIELD.
+    const camMarker = t.cam === true && !camMarked;
+    if (camMarker) camMarked = true;
     // The weight (schema 53, fu 522): POUNDS per piece, finite and > 0; anything else drops the FIELD, the type kept (a density's rule).
     const weight = typeof t.weight === 'number' && Number.isFinite(t.weight) && t.weight > 0 ? t.weight : undefined;
-    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}), ...(dowelMarker !== undefined ? { dowel: dowelMarker } : {}), ...(weight !== undefined ? { weight } : {}) });
+    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}), ...(dowelMarker !== undefined ? { dowel: dowelMarker } : {}), ...(camMarker ? { cam: true as const } : {}), ...(weight !== undefined ? { weight } : {}) });
   }
   return dedupeNames(out);
 }
