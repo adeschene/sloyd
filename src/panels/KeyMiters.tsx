@@ -4,7 +4,7 @@ import type { Board } from '../document/document';
 import { flatDocument, worldParts } from '../document/tree';
 import { KEY_COUNT_MAX, keyCorners } from '../document/keyedMiters';
 import { miterKeysOf } from '../document/miterKeys';
-import { removableKeyCount } from '../document/miterAgain';
+import { KEEP, removableKeyCount } from '../document/miterAgain';
 import {
   KEY_AGAIN_BUTTON, KEY_REMOVE_BUTTON, KEY_BUTTON, KEY_COUNT, KEY_FIELD_COUNT, KEY_FIELD_DEPTH, KEY_FIELD_KERF, KEY_FIELD_MATERIAL, KEY_HEADING, KEY_MATERIAL_SAME,
   KEY_PARSE_LENGTH, MITER_KEYS_HEADING, MITER_KEY_REMOVE, keyCornersLine, keyKerfsCount, keyedNote, keysRemovedNote, miterKeyLine,
@@ -58,7 +58,7 @@ export function KeyMiters({ ids }: { ids: string[] }) {
     setNote(r !== null && typeof r === 'object' ? keyedNote(r.corners, r.perCorner) : null);
   };
   const again = () => {
-    const r = keyMitersAgain(ids, { count, kerf, depth, material });
+    const r = keyMitersAgain(ids, { count, kerf, depth, material: material ?? KEEP });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? keyedNote(r.corners, r.perCorner) : null);
   };

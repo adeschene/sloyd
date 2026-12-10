@@ -3,7 +3,7 @@ import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument, worldParts } from '../document/tree';
 import { isBiscuitSlot } from '../document/biscuitModel';
-import { removableSplineCount } from '../document/miterAgain';
+import { KEEP, removableSplineCount } from '../document/miterAgain';
 import { COUNT_MAX, miterCorners } from '../document/splines';
 import { biscuitPlace, miterSlotsOf } from '../document/miterSlots';
 import { miterSlotFaults } from '../document/miterSlotFaults';
@@ -131,7 +131,7 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   };
   // Spline again: blank Count keeps each corner's count (Spline the miters reads it as 1), every blank field keeps the corner's own.
   const again = () => {
-    const r = splineMitersAgain(ids, { count, kerf, depth, stops, through, material, across });
+    const r = splineMitersAgain(ids, { count, kerf, depth, stops, through: null, material: material ?? KEEP, across });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? splinedNote(r.corners, r.perCorner) : null);
   };

@@ -49,7 +49,7 @@ import { biscuitSlotFaultSentence, buttBiscuitedNote } from '../document/biscuit
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
 import { applySplines, splinePlan, writePlanned, type SplineFields } from '../document/splines';
-import { keyAgainPlan, removeKeysPlan, removeSplinesPlan, splineAgainPlan, type SplineAgainFields } from '../document/miterAgain';
+import { keyAgainPlan, removeKeysPlan, removeSplinesPlan, splineAgainPlan, type KeyAgainFields, type SplineAgainFields } from '../document/miterAgain';
 import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
@@ -869,7 +869,7 @@ interface StoreState {
    */
   splineMitersAgain: (ids: string[], f: SplineAgainFields) => { corners: number; perCorner: number | null } | string | null;
   /** Key again (fu 806): as `splineMitersAgain`, decided by `keyAgainPlan`, written by `applyKeys`. */
-  keyMitersAgain: (ids: string[], f: KeyFields) => { corners: number; perCorner: number | null } | string | null;
+  keyMitersAgain: (ids: string[], f: KeyAgainFields) => { corners: number; perCorner: number | null } | string | null;
   /**
    * Remove splines (R3, fu 771) among world parts `ids`: `removeSplinesPlan` decides before `edit()` (the selection's spline slots
    * and each one's recognised partner); ONE `edit` (`writePlanned`), ONE undo entry. On success the slots removed; null and nothing
