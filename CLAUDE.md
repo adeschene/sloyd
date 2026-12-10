@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `8a524fd7` (master, merge of `followups-2026-12-10h`), bundle `index-CZ-HlvO2.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-10; `docs/rounds.md`).
-- **Rollback:** to `51a38488` (`index-Dm7BGzRs.js`, schema 54) costs nothing; any build before it (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`).
-- **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
+- **Production: `3a9658b5` (master, merge of `followups-2026-12-10i`), bundle `index-BtDV1cF0.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-10; `docs/rounds.md`).
+- **Rollback:** to `8a524fd7` (`index-CZ-HlvO2.js`, schema 54) costs nothing; any build before it (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`).
+- **NEXT:** fu 599's cam-floor window (a spec, the user's pick). Then the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -512,7 +512,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18580 tests (3 todo) across 611 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18596 tests (3 todo) across 611 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -520,7 +520,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1017). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1019). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
