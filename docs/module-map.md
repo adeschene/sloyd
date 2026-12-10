@@ -1258,7 +1258,7 @@ src/
 │   │                     validated by kind; a top-level `extra` folded back on read); buildPurchase (its optional `bought` map, fu 995: the stock volume each material's lines buy; the purchase itself unchanged): the cut
 │                         list's Buying section (bd ft × waste, packed boards swapped down to the cheapest size
 │                         that still holds them — a heuristic, sheets × price), every string built here (→ units);
-│                         glue-ups (fu 268): gluePlan (N equal strips, GLUE_WIDTH_/GLUE_LENGTH_ALLOWANCE; the thickness needing the fewest, ≤ GLUE_MAX_STRIPS, fu 564) ONLY where a part's
+│                         glue-ups (fu 268): gluePlan (N equal strips, the project's `stock.glueWidth` / `glueLength`, fu 557, passed as `GlueAllowances`; the thickness needing the fewest, ≤ GLUE_MAX_STRIPS, fu 564) ONLY where a part's
 │                         reason is `too wide` and it is not an edging strip; glueStripPart (the `#glue:` id → its part)
 │                         splines (splined miters §6): `list.splines.pieces` are packed with their material's parts by the piece (a row's
 │                         note said once); board-foot FOLDS each thickness into the thinnest group line of the material at least as thick (`<group> with the <t> splines`, fu 786; a thickness no group supplies keeps its own line), sheet buys them on their own line per thickness (`<material> — <t> splines`, its own nesting)
@@ -1437,7 +1437,8 @@ src/
 │   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), `ownPatch` (updateBoards' LATER
 │   │                     target of a Shape: own keys plus the mate's, fu 1002), setKerf (refuses a kerf outside [0, 1):
 │   │                     headRefusal (the head's legality and added-fault sentences, one each, before any mutation), the Head select's edits, the two screw presets
-│   │                     the loader DEFAULTS one there, so storing it would be silently replaced, fu 98),
+│   │                     the loader DEFAULTS one there, so storing it would be silently replaced, fu 98), setGlueWidth / setGlueLength (fu 557:
+│   │                     the same rule, outside [0, 1) / [0, 12), `GLUE_WIDTH_LIMIT` / `GLUE_LENGTH_LIMIT`),
 │   │                     hiddenIds, copyInRow, group/link/unique actions (invs 4, 24, 34, 42–46); mirrorLinkedPart (the
 │   │                     Mirrored checkbox: flag + turn inverseTurn(2a + r), world X, inv 46); linkBoards' part-level flags;
 │   │                     setLean (one write per Shape; keepSign / rakeSign / splaySign; `square` — the Set, a first lean square-set,
@@ -1925,7 +1926,7 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   error, null when nothing was spent; every spent cost prints through `formatCost` (`< $0.01`, never `≈ $0.00`; fu 168).
 - **`store.ts`**: `copyInRow` and `duplicateBoards` share `copyBoard` so they cannot drift.
   `undo`, `redo` and `deleteBoards` are refused while `gesturing` (fu 208/209: mid-drag they lost or merged the drag's entry).
-  `setKerf` refuses a kerf outside [0, 1) (fu 98; why: the tree).
+  `setKerf` refuses a kerf outside [0, 1) (fu 98; why: the tree); `setGlueWidth` / `setGlueLength` outside [0, 1) / [0, 12) (fu 557).
   `edit()` refuses a document holding a non-finite number (`allFinite`, code review R4): JSON stores it as `null` and the loader
   then refuses the project. Typed text cannot produce one (`parseLength` reads non-finite text as unparseable); this is the backstop.
   `unlinkBoards` prunes a Shape left with no user (S2), as every other `dissolveShapes` caller does; since fu 905 round 2 it calls

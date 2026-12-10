@@ -271,6 +271,37 @@ describe('the Saw kerf field (fu 98)', () => {
   });
 });
 
+// Fu 557: the glue-up allowances, typed per project beside Saw kerf (inside the same EditLock), one undoable edit each.
+describe('the glue-up allowance fields (fu 557)', () => {
+  it('show the project allowances and write typed ones', async () => {
+    load({ name: 'Top', length: 40, width: 22 });
+    render(<CutList onClose={() => {}} />);
+    const w = screen.getByLabelText('Glue-up width allowance'), l = screen.getByLabelText('Glue-up length allowance');
+    expect(w).toHaveValue('1/8"');
+    expect(l).toHaveValue('1"');
+    await userEvent.clear(w); await userEvent.type(w, '1/4{Enter}');
+    await userEvent.clear(l); await userEvent.type(l, '2{Enter}');
+    expect(useStore.getState().doc.stock).toEqual({ kerf: 0.125, glueWidth: 0.25, glueLength: 2 });
+  });
+  it('refuse past 1/2" and 6", keeping the stored values', async () => {
+    load({ name: 'Top', length: 40, width: 22 });
+    render(<CutList onClose={() => {}} />);
+    const w = screen.getByLabelText('Glue-up width allowance'), l = screen.getByLabelText('Glue-up length allowance');
+    await userEvent.clear(w); await userEvent.type(w, '3/4{Enter}');
+    await userEvent.clear(l); await userEvent.type(l, '7{Enter}');
+    expect(screen.getAllByText(/Must be at most/)).toHaveLength(2);
+    expect(useStore.getState().doc.stock).toEqual({ kerf: 0.125, glueWidth: 0.125, glueLength: 1 });
+  });
+  it('are locked while exploded (inv 47)', () => {
+    load({ name: 'Top', length: 40, width: 22 });
+    useStore.setState({ explode: 0.5 });
+    render(<CutList onClose={() => {}} />);
+    expect(screen.getByLabelText('Glue-up width allowance').closest('fieldset')).toBeDisabled();
+    expect(screen.getByLabelText('Glue-up length allowance').closest('fieldset')).toBeDisabled();
+    useStore.setState({ explode: 0 });
+  });
+});
+
 // Plans balloons spec §2.1: each row leads with its number, the one a Plans sheet balloon cites.
 describe('row numbers (plans balloons §2.1)', () => {
   it('leads each row with its number, in display order', () => {

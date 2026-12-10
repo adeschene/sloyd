@@ -55,6 +55,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
 }) {
   const doc = useStore((s) => s.doc);
   const setKerf = useStore((s) => s.setKerf);
+  const setGlueWidth = useStore((s) => s.setGlueWidth);
+  const setGlueLength = useStore((s) => s.setGlueLength);
   // The flat document: placed parts named by their display paths (assemblies spec §6).
   const flat = flatDocument(doc);
   const list = buildCutList(flat);
@@ -144,6 +146,16 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
               <div className="cutlist-kerf">
                 <DimensionField label="Saw kerf" units={doc.units} value={doc.stock.kerf} min={0} max={0.5}
                   onCommit={(v) => setKerf(v)} />
+              </div>
+              {/* Fu 557: the project's glue-up allowances, read by Buying's glue-ups (`gluePlan`). Max 1/2" and 6" (the store refuses
+                  anything the loader would not keep: < 1", < 12"). Draft words (copy review fu 1013). */}
+              <div className="cutlist-kerf">
+                <DimensionField label="Glue-up width allowance" units={doc.units} value={doc.stock.glueWidth} min={0} max={0.5}
+                  onCommit={(v) => setGlueWidth(v)} />
+              </div>
+              <div className="cutlist-kerf">
+                <DimensionField label="Glue-up length allowance" units={doc.units} value={doc.stock.glueLength} min={0} max={6}
+                  onCommit={(v) => setGlueLength(v)} />
               </div>
             </EditLock>
             <label className="checkbox cutlist-layout-mode">

@@ -67,6 +67,7 @@ import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TEN
 import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
 import type { HardwareTarget } from '../document/hardware';
 import type { BiscuitSize } from '../document/types';
+import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT } from '../document/types';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
 import { withinTiltBound } from '../document/holeTilt';
 import { pruneMaterials, upsertMaterials, materialUses } from '../document/materials';
@@ -581,6 +582,10 @@ interface StoreState {
   setUnitsDisplay: (display: LengthDisplay) => void;
   /** The project's saw kerf (fu 98): one edit; refused outside [0, 1), the range the loader keeps. */
   setKerf: (kerf: number) => void;
+  /** The project's glue-up allowances (fu 557, schema 53): one edit each; refused outside [0, 1) / [0, 12), the ranges the loader
+   *  keeps (`GLUE_WIDTH_LIMIT`, `GLUE_LENGTH_LIMIT`). A no-op when unchanged. */
+  setGlueWidth: (inches: number) => void;
+  setGlueLength: (inches: number) => void;
   replaceDocument: (doc: SloydDocument) => void;
   undo: () => void;
   redo: () => void;
@@ -2829,6 +2834,16 @@ export const useStore = create<StoreState>((set, get) => {
       // open: refused here, never clamped.
       if (!Number.isFinite(kerf) || kerf < 0 || kerf >= 1 || get().doc.stock.kerf === kerf) return;
       edit((doc) => ({ ...doc, stock: { ...doc.stock, kerf } }));
+    },
+    // Fu 557: the loader DEFAULTS an allowance outside [0, limit), so one stored there would be silently replaced on the next open:
+    // refused here, never clamped (setKerf's rule).
+    setGlueWidth: (inches) => {
+      if (!Number.isFinite(inches) || inches < 0 || inches >= GLUE_WIDTH_LIMIT || get().doc.stock.glueWidth === inches) return;
+      edit((doc) => ({ ...doc, stock: { ...doc.stock, glueWidth: inches } }));
+    },
+    setGlueLength: (inches) => {
+      if (!Number.isFinite(inches) || inches < 0 || inches >= GLUE_LENGTH_LIMIT || get().doc.stock.glueLength === inches) return;
+      edit((doc) => ({ ...doc, stock: { ...doc.stock, glueLength: inches } }));
     },
 
     // `tapeHover` goes with the anchor in all three wholesale-rewrite actions
