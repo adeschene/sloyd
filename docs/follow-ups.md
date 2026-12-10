@@ -13451,6 +13451,7 @@ record-only: fu 704's note costs one whole-project design check per Add apron (a
 fu 812's refusal is the planner's; a single kerf typed narrower in Properties is judged by the decider as before (an overlap
 there is a real one, so `meets` is the right sentence).
 **Status:** record-only, (a)–(g).
+**Status:** (e) PICKED 2026-12-10 (follow-ups 2026-12-10f; the user's pick of the small-fix set): Add stretcher gets fu 704's overlap note.
 
 **1005. Copy review: two sentences new in follow-ups 2026-12-09p.** Claude's drafts, shown to the user before merge: `keyText.ts`
 `keyKerfsCrowded` ("The keys at the corner between Left and Top would overlap once each is placed on the 1/16\" grid — use a kerf of
@@ -13517,6 +13518,7 @@ defaults are tight (one step longer on both aprons, Add refuses the second; pinn
 can go 3/16" past its default before Add refuses, with or without a set-back (as before this branch; the default judges both adjacent faces,
 Add only the real neighbour).
 **Status:** (a)–(g) record-only.
+**Status:** (a) PICKED 2026-12-10 (follow-ups 2026-12-10f; the user's pick of the small-fix set): MEASURE first how often a mixed-set-back corner's default meets the first apron's joint.
 
 **1012. Copy review: the words new in follow-ups 2026-12-10e (fu 719).** Claude's draft, to show the user before merge. fu 719
 (`apronText.ts` `apronTenonsShortened`, a note under `Fit the apron again` in the Apron readout, retired by an undo or any edit): "Fitted
