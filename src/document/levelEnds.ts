@@ -221,6 +221,11 @@ export function levelPlan(world: Board, units: Units, opts?: { topAt?: number; n
   const stepEndOf = (m: Mortise): CutFrom | null => {
     const range = stepLengthRange(world, m);
     if (range === null) return null;
+    // fu 764: a step entering through a moving END face refuses outright, at that end (as a through mortise there does, above):
+    // the cut-reach test below would decide it by `eF`'s round-up alone (its range starts AT the old end).
+    if (m.face === 'length') return m.from;
+    // A backstop: every step known to leave through an end is also within reach of that end's cut (below); kept so a step
+    // that leaves the stock is never carried whatever the cut's depth.
     if (!stepInStock(world, m)) return stepToward(m)!.side;
     if (range[0] + eF <= deepest(footNew) + EPS) return 'min';
     if (L - range[1] + eT <= deepest(topNew) + EPS) return 'max';
