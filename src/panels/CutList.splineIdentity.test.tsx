@@ -27,6 +27,10 @@ function slotFree(): SloydDocument {
   return { ...createDocument('Id'), boards: [...frameParts(), ...extra] };
 }
 
+/** Fu 557's two fields each take a `useId` tick (DimensionField) BEFORE the part diagrams render, so every diagram's pattern id
+ *  (`hatchr<n>`, `crossr<n>`: PartDiagram's stripped `useId`) moves up by exactly 2: moved back here, nothing else touched. */
+const unshifted = (html: string) => html.replace(/(hatch|cross)r([0-9a-z]+)/g, (_m, kind: string, n: string) => `${kind}r${(parseInt(n, 32) - 2).toString(32)}`);
+
 it('identity: a slot-free cut list, Buying and Plans key are unchanged (JSON)', () => {
   const flat = flatDocument(slotFree());
   const list = buildCutList(flat);
@@ -43,9 +47,13 @@ it('identity: a slot-free sheet renders byte for byte as before (the one render 
   const buying = [...container.querySelectorAll('.cutlist-buying-weight, .cutlist-buying-bought')];
   expect(buying.map((e) => e.textContent)).toEqual(['In the finished piece: about 3.6 lb.', 'As bought: about 4.8 lb.', 'In the finished piece: about 0.8 lb.', 'As bought: about 1.3 lb.', 'In the finished piece: about 9.4 lb.', 'As bought: about 72 lb.']);
   for (const e of buying) e.remove();
+  // fu 557's glue-up allowance fields (beside Saw kerf, in its EditLock): asserted, then removed.
+  const glue = [...container.querySelectorAll('.cutlist-glue')];
+  expect(glue.map((e) => e.textContent)).toEqual(['Glue-up width allowance', 'Glue-up length allowance']);
+  for (const e of glue) e.remove();
   // fu 996's total stock weight: asserted, then removed.
   const total = container.querySelector('.cutlist-buying-weight-total')!;
   expect(total.textContent).toBe('Stock to buy: about 78 lb');
   total.remove();
-  expect(sha(container.innerHTML)).toBe('6337dbcc73c23ba6b74e057ca73b19593eddde9df33d867602edd19aebc67346'); // R13 (P3): the kerf field's EditLock fieldset; the markup without it hashes to the old 8ab47bd7…
+  expect(sha(unshifted(container.innerHTML))).toBe('6337dbcc73c23ba6b74e057ca73b19593eddde9df33d867602edd19aebc67346'); // R13 (P3): the kerf field's EditLock fieldset; the markup without it hashes to the old 8ab47bd7…
 });

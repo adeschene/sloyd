@@ -9,6 +9,10 @@ import { CutList } from './CutList';
  * exact render BEFORE Task 7 touched `CutList.tsx` or `cutlist.ts`. Its own file, and the ONLY render in it: `useId` (the
  * diagram's pattern ids) counts renders, so a render before this one would change the bytes for a reason that is not ours.
  */
+/** Fu 557's two fields each take a `useId` tick (DimensionField) BEFORE the part diagrams render, so every diagram's pattern id
+ *  (`hatchr<n>`, `crossr<n>`: PartDiagram's stripped `useId`) moves up by exactly 2: moved back here, nothing else touched. */
+const unshifted = (html: string) => html.replace(/(hatch|cross)r([0-9a-z]+)/g, (_m, kind: string, n: string) => `${kind}r${(parseInt(n, 32) - 2).toString(32)}`);
+
 it('identity: a dovetail-free sheet (a dado row drawn, a plain row) renders byte for byte as before this round', () => {
   useStore.getState().replaceDocument({ ...createDocument('Id'), boards: [
     createBoard({ name: 'Shelf', material: 'oak', thickness: 0.75, length: 24, width: 8,
@@ -25,10 +29,14 @@ it('identity: a dovetail-free sheet (a dado row drawn, a plain row) renders byte
   const buying = [...container.querySelectorAll('.cutlist-buying-weight, .cutlist-buying-bought')];
   expect(buying.map((e) => e.textContent)).toEqual(['In the finished piece: about 8.2 lb.', 'As bought: about 11 lb.']);
   for (const e of buying) e.remove();
+  // fu 557's glue-up allowance fields (beside Saw kerf, in its EditLock): asserted, then removed.
+  const glue = [...container.querySelectorAll('.cutlist-glue')];
+  expect(glue.map((e) => e.textContent)).toEqual(['Glue-up width allowance', 'Glue-up length allowance']);
+  for (const e of glue) e.remove();
   // fu 996's total stock weight: asserted, then removed.
   const total = container.querySelector('.cutlist-buying-weight-total')!;
   expect(total.textContent).toBe('Stock to buy: about 11 lb');
   total.remove();
-  expect(createHash('sha256').update(container.innerHTML).digest('hex'))
+  expect(createHash('sha256').update(unshifted(container.innerHTML)).digest('hex'))
     .toBe('598619b2961648386209394de9e4fda275986969270a5d57be52eb84e8a1a88c'); // R13 (P3): the kerf field's EditLock fieldset; the markup without it hashes to the old d836a552…
 });

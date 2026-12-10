@@ -149,11 +149,11 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
               </div>
               {/* Fu 557: the project's glue-up allowances, read by Buying's glue-ups (`gluePlan`). Max 1/2" and 6" (the store refuses
                   anything the loader would not keep: < 1", < 12"). Draft words (copy review fu 1013). */}
-              <div className="cutlist-kerf">
+              <div className="cutlist-kerf cutlist-glue">
                 <DimensionField label="Glue-up width allowance" units={doc.units} value={doc.stock.glueWidth} min={0} max={0.5}
                   onCommit={(v) => setGlueWidth(v)} />
               </div>
-              <div className="cutlist-kerf">
+              <div className="cutlist-kerf cutlist-glue">
                 <DimensionField label="Glue-up length allowance" units={doc.units} value={doc.stock.glueLength} min={0} max={6}
                   onCommit={(v) => setGlueLength(v)} />
               </div>
