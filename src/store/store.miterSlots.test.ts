@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import { sharedOf } from '../document/links';
@@ -16,10 +16,6 @@ import { boxPlainStock } from '../document/boxJointText';
 import { dovetailPlainStock } from '../document/dovetailText';
 import type { BandType, Board, HoleRow, MiterSlot, Mortise, ProfileCut, ShapedBoard, SloydDocument } from '../document/document';
 import { archCurve } from '../document/curves';
-
-// The `addCamJoint` case of the slot-guard block searches every miter variant for a slot to fault: 3.2 s alone, 7.3 s under full-suite load
-// against Vitest's 5 s default (fu 1015 (b)). The search is the test; nothing in it rebuilds needlessly.
-vi.setConfig({ testTimeout: 30_000 });
 
 /** Splined miters Task 2 (spec §3 "Links", inv 45): `miterSlots` is SHARED, never in a shape-mate's patch (fu 505/672), and
  *  copied with fresh ids by Duplicate (inv 33). */
@@ -393,12 +389,13 @@ describe('the planners\' slot guards (fix round 1)', () => {
     expectSlotRefusal(slotted(doc, 'Seat', act), 'Seat', act);
   });
 
+  // The search over every miter variant is the test: 3.2 s alone, 7.3 s under full-suite load against Vitest's 5 s default (fu 1015 (b)).
   it('addCamJoint: a bolt bore into a slot on the side\'s mitered top', () => {
     const c = carcass();
     const doc = { ...c.doc, boards: c.doc.boards.map((b) => (b.id === 'shelf' ? { ...b, position: [b.position[0], 28.5, b.position[2]] as [number, number, number] } : b)) };
     const act = () => s().addCamJoint([c.shelf, c.left], null, null);
     expectSlotRefusal(slotted(doc, 'Left side', act), 'Left side', act);
-  });
+  }, 30_000);
 });
 
 /*

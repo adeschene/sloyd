@@ -16,8 +16,8 @@ import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
 import { LOOSE_TABLE, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
 import { linkByRole } from './roleLinks';
 
-// Planner runs on linked tables: alone, the slowest case is 3.3 s (fu 968 Again) and several others 1.5-2.1 s, so a loaded run passed Vitest's
-// 5 s default (fu 1015 (b)). It is legitimate work, not a needless rebuild; the matrix case below sets its own longer limit.
+// File-wide because 6 cases run 1.5-3.3 s alone (slowest: fu 968 Again), so a loaded run passed Vitest's 5 s default (fu 1015 (b)).
+// Legitimate planner work, not a needless rebuild; the matrix case below sets its own longer limit.
 vi.setConfig({ testTimeout: 30_000 });
 
 /*
