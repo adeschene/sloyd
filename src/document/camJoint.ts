@@ -281,7 +281,10 @@ function boreShaped(r: HoleRow, like: Omit<HoleRow, 'id'>): boolean {
  * judged on its own copy by id) lies along NO bolt hole of any whole cam pair on ANY world part: one joint never takes a
  * bore another joint's bolt uses, directly or through a link. A shifted set is one world offset `d` and a DISTINCT
  * candidate at each missing bore's mouth + `d` (per coordinate, 1e-9); every `d` worth trying is a candidate's mouth minus
- * the first missing bore's. The nearest by `|d|` is adopted (the stretchers' "nearest, ties refuse").
+ * the first missing bore's. The nearest by `|d|` is adopted (the stretchers' "nearest, ties refuse"), with ONE exception
+ * (fu 614, the user's ruling): with ONE missing bore every candidate is a set by itself, so the shifted-set test rules
+ * nothing out and "nearest" would adopt any loose bore however far away; there a fit is made only when EXACTLY ONE
+ * candidate exists, and two or more refuse as a tie (`two`). No distance bound is applied.
  */
 function fitOf(doc: SloydDocument, b: Board, planned: Omit<HoleRow, 'id'>[], missing: Omit<HoleRow, 'id'>[]):
   Map<string, HoleRow> | null | 'two' {
@@ -310,6 +313,7 @@ function fitOf(doc: SloydDocument, b: Board, planned: Omit<HoleRow, 'id'>[], mis
   }
   sets.sort((p, q) => p.size - q.size);
   if (sets.length === 0) return null;
+  if (missing.length === 1 && sets.length > 1) return 'two';
   if (sets.length > 1 && sets[1]!.size - sets[0]!.size <= EPS) return 'two';
   return sets[0]!.rows;
 }
@@ -336,6 +340,24 @@ function fitOf(doc: SloydDocument, b: Board, planned: Omit<HoleRow, 'id'>[], mis
  */
 export function camJointPlan(doc: SloydDocument, ids: [string, string], count: number | null, camFrom: CutFrom | null):
   CamJointPlan | string {
+  return camJointPlanFit(doc, ids, count, camFrom).plan;
+}
+
+/**
+ * `camJointPlan` with whether a FIT was attempted (fu 613): `fitted` is true when B's loose bores formed a shifted set
+ * (adopted, or a tie refused as `CAM_JOINT_TWO_FITS`), WHATEVER the plan then decided — so a fit refused afterwards by a
+ * fault (`camJointFaulted`) or a bare face (`CAM_JOINT_BARE_FACE`) still says the joint no longer lines up. The panel and
+ * `camJointStaleFits` read it; nothing else may decide "stale".
+ */
+export function camJointPlanFit(doc: SloydDocument, ids: [string, string], count: number | null, camFrom: CutFrom | null):
+  { plan: CamJointPlan | string; fitted: boolean } {
+  let fitted = false;
+  const plan = planOnce(doc, ids, count, camFrom, () => { fitted = true; });
+  return { plan, fitted };
+}
+
+function planOnce(doc: SloydDocument, ids: [string, string], count: number | null, camFrom: CutFrom | null,
+  onFit: () => void): CamJointPlan | string {
   const found = partsOf(doc, ids);
   if (typeof found === 'string') return found;
   const { joint, a, b } = found;
@@ -370,6 +392,7 @@ export function camJointPlan(doc: SloydDocument, ids: [string, string], count: n
   const missing = planned.filter((r) => !existingBore(b, r));
   if (lock && missing.length === 0) return CAM_JOINT_ALREADY(nameOf(a), nameOf(b));
   const fit = lock ? fitOf(doc, b, planned, missing) : null;
+  if (fit) onFit();
   if (fit === 'two') return CAM_JOINT_TWO_FITS(nameOf(b));
   const bRows: HoleRow[] = fit ? [] : missing.map((r) => ({ ...r, id: nextId() }));
   const bAfter: Board = { ...b, holes: [...b.holes.map((r) => fit?.get(r.id) ?? r), ...bRows] };
@@ -462,7 +485,8 @@ export function defaultCamFrom(doc: SloydDocument, ids: [string, string]): CutFr
 /**
  * The joints at `id`'s ends that no longer line up (fit-again spec §4.2, fu 602), in world order: for every other world
  * part `y` whose box butts one of `id`'s ends (`candidatesFrom` with `id` as A, the cheap test, run first), the plan of
- * `[id, y]` — kept when it MOVES rows (refusal null) or refuses `CAM_JOINT_TWO_FITS` (that refusal). A plan that would only
+ * `[id, y]` — kept when a fit was attempted (`camJointPlanFit`'s `fitted`): refusal null when it MOVES rows, else the
+ * refusal (`CAM_JOINT_TWO_FITS`, or a fault or bare face the moved rows would make, fu 613). A plan that would only
  * ADD bores (a Cam lock whose side was never bored) is not stale and names nothing. A throw from one `y` is logged and
  * skipped (R14). A leaning `id` returns `[]` before any box test (its box is pre-lean, inv 57 R2).
  */
@@ -470,17 +494,12 @@ export function camJointStaleFits(doc: SloydDocument, id: string): { b: string; 
   const world = worldParts(doc);
   const a = world.find((x) => x.id === id);
   if (!a || leans(a)) return [];
-  const names = displayNames(doc);
   const out: { b: string; refusal: string | null }[] = [];
   for (const y of world) {
     if (y.id === id || candidatesFrom(a, y).length === 0) continue;
     try {
-      const plan = camJointPlan(doc, [id, y.id], null, null);
-      if (typeof plan !== 'string') {
-        if (plan.moved.length > 0) out.push({ b: y.id, refusal: null });
-      } else if (plan === CAM_JOINT_TWO_FITS(names.get(y.id) ?? y.name)) {
-        out.push({ b: y.id, refusal: plan });
-      }
+      const { plan, fitted } = camJointPlanFit(doc, [id, y.id], null, null);
+      if (fitted) out.push({ b: y.id, refusal: typeof plan === 'string' ? plan : null });
     } catch (e) {
       console.error('camJointStaleFits: the planner threw', e);
     }

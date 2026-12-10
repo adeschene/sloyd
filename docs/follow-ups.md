@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-10f (fu 614 + 613, 1004 (e), 829, 1011 (a) closed by measurement, 786; 522 + 835 + 557, SCHEMA 53):** BUILT on branch `followups-2026-12-10f`, not merged. Copy review fu 1013 and fu 835's Buying note DECIDED as Claude's calls (delegated); browser check 8/8 PASS (`docs/browser-verification-followups-2026-12-10f.md`); one merge (Claude's call). OWED: the user's "merge and deploy".
 - **Follow-ups 2026-12-10e (fu 794 + 809, 629 ruled, 634, 719; no schema change):** MERGED `809bf7dc`, DEPLOYED 2026-12-10 (`index-DAWopQis.js`, CSS unchanged; rollback to `2024d139` free) on the user's "merge and deploy". Copy review fu 1012 DECIDED (kept as drafted); browser check 1/1 PASS (`docs/browser-verification-followups-2026-12-10e.md`). Nothing owed.
 - **Follow-ups 2026-12-10d (fu 1009, 662, 752, 668; no schema change):** MERGED `2024d139`, DEPLOYED 2026-12-10 (`index-BB9mruQ3.js`, CSS unchanged; rollback to `9dd462b5` free) on the user's "merge and deploy". Copy review fu 1010 DECIDED (the user took Claude's variants); browser check PASS (`docs/browser-verification-followups-2026-12-10d.md`). Residue fu 1011, record-only. Nothing owed. (Line added 2026-12-10 by the 10e close-out audit: it had been missed.)
 - **Follow-ups 2026-12-10c (fu 696, 660 ruled and fixed; 676, 708, 678 fixed; 677 fixed, SCHEMA 52):** MERGED `9dd462b5`, DEPLOYED 2026-12-10 (`index-BcvM-Flm.js`, CSS unchanged; rollback past it refuses projects saved at 52: export first) on the user's "merge and deploy". Copy review fu 1008 DECIDED (Claude's call, delegated); browser check DONE, all PASS after one fix (`docs/browser-verification-followups-2026-12-10c.md`). Residue: fu 1009 (ask first; FIXED and DEPLOYED 2026-12-10 `2024d139`).
@@ -8406,6 +8407,8 @@ refusal — an ordinary visible cut, the user may want it refused when the entry
 **522. Weight: hardware (weight, 2026-10-28).** Hardware types carry no weight, so a cabinet's hinges, slides and pulls are not in the
 piece's weight. A per-type weight (per piece) would join the total and Properties; Buying would not change.
 **Status:** open (feature-sized, small; ask first).
+**Status:** RULED 2026-12-10 (the user picked it with 835, follow-ups 2026-12-10f): a per-piece weight on a hardware type joins the weight totals; a type in use with NO weight makes every total partial and names it (`not counting <type> (no weight)`), exactly as a material with no density (inv 63). Schema 53 (the loader rebuilds a type field by field, so a 52 build would drop the weight silently).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (SCHEMA 53, `d098ae1f`, `dd441234`, `d6cc208c`, `031ff177`): `HardwareType.weight?` (pounds each; the Materials dialog's `Weight each` field, hidden for Domino and dowel types; `massEachText`/`parseMassEach` in `units/quantity.ts`); `hardwareWeight` (inv 63, counts from `hardwareTotals`, inv 55) added to the project line, Plans and Properties' selection weight (`selectionHardware`: the selected holders' own entries); Domino and dowel types never weighed nor named. Tests: `hardwareWeight.test.ts`, `quantity.massEach.test.ts`. A weight each under 0.1 reads `under 0.1 oz|g` (the spec's "one decimal" printed a #0 biscuit as `0 oz`, which its own parser refuses).
 
 **523. Weight: holes subtracted (weight, 2026-10-28).** `woodVolume` ignores holes (`boardBodies` is hole-free, inv 50): four 35 mm hinge
 cups are about 0.06 lb of oak against a ±15% density spread. Subtracting each row analytically (count × π r² × depth, clipped; tilted rows
@@ -8684,6 +8687,8 @@ the user's strips instead of deriving them. Costs schema 30 (a build at 29 drops
 **557. Glue-ups: typed allowances (spec §9).** `GLUE_WIDTH_ALLOWANCE` (1/8") and `GLUE_LENGTH_ALLOWANCE` (1") are constants; a shop
 setting or the document's `stock` would make them typed (a metric shop may want 3 mm and 25 mm).
 **Status:** open.
+**Status:** RULED 2026-12-10 by the user (follow-ups 2026-12-10f): typed per project, beside Saw kerf (stored in `doc.stock`, riding the round's schema 53). Measured first: a metric project already compares and prints them at whole mm (≈ 3 mm, 25 mm), so the gain is a shop that wants DIFFERENT allowances.
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (SCHEMA 53, `d098ae1f`, `35462a2b`, `2998065e`): `stock.glueWidth`/`glueLength` always present (defaults 1/8", 1"; loader bounds [0, 1) and [0, 12)); `gluePlan` and the `too long to glue up` note read them; two DimensionFields beside Saw kerf (`Glue-up width allowance`, `Glue-up length allowance`); `GLUE_WIDTH_ALLOWANCE`/`GLUE_LENGTH_ALLOWANCE` deleted. Tests: `glueAllowances.test.ts`.
 
 **558. Glue-ups: choosing N, or gluing in place of planing, by price (spec §9).** N is the fewest strips the widest long-enough size
 at the thinnest thickness allows; a glue-up never replaces a board a part fits today, even where gluing narrow stock would be cheaper.
@@ -9076,6 +9081,7 @@ though A's pair is reused. Nothing wrong is written. The remedy would be a plan 
 user who moved a shelf into a fault sees the fault sentence but not that the joint no longer lines up. Fit spec Amended R9.
 **Status:** open (ask first; needs the user's ruling).
 **Status:** open (ask first): the user approved the behaviour as built (Amended R9, 2026-10-31); a remedy is a new request.
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (the user picked it; no schema change): `camJointPlanFit` (camJoint.ts) returns `{ plan, fitted }`, `fitted` true whenever B's loose bores formed a set (adopted or tied), whatever the plan then decided; `camJointPlan` is its `.plan`. The panel's stale line and `camJointStaleFits` read `fitted`, so a fit refused by check 8 or R18 shows the stale line, `Fit the joint again` disabled and the refusal. Spec amended. Mutation (drop the flag): 9 tests fail.
 
 **614. With one fitting the shifted-set test rules nothing out, and nothing caps the distance (ask first).** With one missing bore (the default
 on ends under 150 mm), any loose 5 x 12 mm bore anywhere on B's facing face is adopted, the nearest first. So a Cam lock never bored into its
@@ -9084,6 +9090,8 @@ up". This partly undoes section 4.2's "never joined must not nag". Cheap remedy 
 the end). Cost if left: an unrelated bore moved (visible on the button and undoable). Fit spec Amended R10.
 **Status:** open (ask first; needs the user's ruling).
 **Status:** open (ask first): the user approved the behaviour as built (Amended R10, 2026-10-31); a remedy is a new request.
+**Status:** RULED 2026-12-10 by the user (follow-ups 2026-12-10f): with one missing bore, fit only when EXACTLY ONE loose bore-shaped candidate is on the face; two or more refuse as a tie (`CAM_JOINT_TWO_FITS`). No distance constant.
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (no schema change): `fitOf` returns `two` when one bore is missing and two or more sets exist; two or more fittings keep the nearest set. `CAM_JOINT_TWO_FITS` reworded `more than one set of bores` (three loose bores are not "two sets"; copy review fu 1013). No existing test adopted the nearest of several with one fitting; four new tests pin it (mutation: 1 fails). Spec amended (R10 reversed).
 
 ## From the placed-dimensions round (fu 253) — 2026-10-31
 
@@ -10575,6 +10583,8 @@ binds): by the piece, packed with its material's parts; in board-foot and sheet 
 spline gets its own sheet at the spline thickness, and a board-foot line can read 0.01 bd ft. Whether those modes should fold splines into
 the material's own line (or a scrap allowance) is for the user.
 **Status:** open (ask first; with the copy review fu 777).
+**Status:** RULED 2026-12-10 by the user (follow-ups 2026-12-10f): in board-foot mode spline, key and loose-tenon stock FOLDS into its material's own line (volume; resawn from the same lumber); in sheet mode it keeps its own sheet (a thin sheet cannot come out of a thick one), labelled as for them.
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (no schema change): board-foot mode folds each thickness of splines, keys and loose tenons into the line of the THINNEST group of its material at least as thick (Claude's reading of "the material's line": groups are per thickness, and that is the board the pieces come out of with the least waste; `thickEnough`, whole mm in metric), the label naming them (`Oak — 3/4" with the 1/8" splines and the 1/8" keys`, draft words, copy review fu 1013). A thickness no group supplies (a spline-only material, or thicker than every part) keeps its own line as before. What is bought is unchanged in total (linear in net × waste; pinned). Sheet mode was already labelled for them (`Plywood — 1/8" splines: buy 1 sheet`): verified, unchanged. Five tests rewritten to the ruling; mutations (thickest host, any host) fail.
 
 **787. A kept slot fault is not noted on Properties or the cut list (Task 11 records; spec §4).** Spec §4: "A fault a later edit causes … is
 KEPT and noted on Properties and the cut list." As built, a kept fault reaches the design checks (`slot-fault`, `slotFaultNote`) and the
@@ -10880,6 +10890,8 @@ reached" count (G4), so a square bore next to a chamfer or bevel is off-flat; on
 miter-face position (user ruling DM-R9) needs `slotFace`, which is null on a compound or offset miter, so such a bore (reachable only by
 hand: Dowel the miters refuses those miters) still prints the stored mouth's numbers, which can lie off the part.
 **Status:** open (narrow; ask first).
+**Status:** PICKED 2026-12-10 (follow-ups 2026-12-10f; the user's pick of the small-fix set).
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10f` (no schema change): `holeText.ts` `atTrueMouth` — a tilted single bore entering an end cut with no miter-face frame prints its station and inset AT THE POINT ITS AXIS MEETS THE CUT (`c + run·bit`, `cutEntry`'s point), from the sides the row names, in the stored line's own words (no new string). Pinned against an independent bisection on the world bodies, both tilts and both sides; on the 12° compound miter a −0.3 tilt read `1-1/2"` (stored) and now `1-7/16"`. Mutation: 2 fail. Whatever writes such a row (by hand today) is covered: the fix is in the reader.
 
 **830. X-ray shows a selected part's holes as lines, not the holes (the user, dowelled miters by eye).** In X-ray the selected (solid) part's
 bore rims, bottoms included, are drawn through its faces as edge lines. The user: "I don't love the x-ray hole lines and would prefer to just
@@ -10946,6 +10958,8 @@ Widened by fu 848 (FF and H9 for face frames under 2 1/2", butt biscuits).
 **835. Biscuit weight (spec §6, C7, §10; with fu 522).** A biscuit slot's wood is not subtracted and the biscuit is not added (about 2 g a
 biscuit against the wood it replaces); hardware has no weight (fu 522). To land with hardware weight.
 **Status:** open (waits on 522; ask first).
+**Status:** PICKED 2026-12-10 (follow-ups 2026-12-10f, with 522): the biscuit is weighed through its hardware type's per-piece weight (fu 522); each biscuit slot's wood comes off its part (Claude's call, as fu 794's empty slots).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10f` (SCHEMA 53, `214ec927`): every fault-free biscuit slot, miter or face, paired or not, is a `material: null` fill (drawn lens area × kerf off its part); the biscuit is weighed as its marked type's per-piece weight (fu 522); a size paired with no marked type is named (`#10 biscuits (no weight)`). Measured: the spec's "≈ −1 g a joint" was #0 in pine only; the fills are 1.0–3.1 g a joint by size and density; no project line moved at display precision (spec amended in this entry, not the spec). Tests: `biscuitWeight.test.ts`; three old-rule tests amended (`biscuits.joints`, `cutlist.biscuits` C7, `emptyKerfs`). Buying's "In the finished piece" note drops by the slots' wood (through `weightByMaterial`, as the spec routes it).
 
 **836. Biscuit the miters again (spec §2, §10).** An end that already has biscuit slots is refused (`already biscuited`); a re-plan after a
 resize would keep the size and replace the row. Spline and Key have the same follow-up (771, 806).
@@ -13444,6 +13458,8 @@ record-only: fu 704's note costs one whole-project design check per Add apron (a
 fu 812's refusal is the planner's; a single kerf typed narrower in Properties is judged by the decider as before (an overlap
 there is a real one, so `meets` is the right sentence).
 **Status:** record-only, (a)–(g).
+**Status:** (e) PICKED 2026-12-10 (follow-ups 2026-12-10f; the user's pick of the small-fix set): Add stretcher gets fu 704's overlap note.
+**Status:** (e) BUILT 2026-12-10 on branch `followups-2026-12-10f` (no schema change): `designCheck.ts` `addedOverlaps` is now the ONE "what does the added part run into" reader (Add apron's body moved there unchanged); `stretcherOverlapNotes` + `stretcherOverlapNote` (draft words, copy review fu 1013) join the panel's notes after Add stretcher. Measured: a clean add on two posts and on the square-set raked stool notes nothing (seated tenons are not overlaps); a block in the rung's way is named once.
 
 **1005. Copy review: two sentences new in follow-ups 2026-12-09p.** Claude's drafts, shown to the user before merge: `keyText.ts`
 `keyKerfsCrowded` ("The keys at the corner between Left and Top would overlap once each is placed on the 1/16\" grid — use a kerf of
@@ -13510,6 +13526,8 @@ defaults are tight (one step longer on both aprons, Add refuses the second; pinn
 can go 3/16" past its default before Add refuses, with or without a set-back (as before this branch; the default judges both adjacent faces,
 Add only the real neighbour).
 **Status:** (a)–(g) record-only.
+**Status:** (a) PICKED 2026-12-10 (follow-ups 2026-12-10f; the user's pick of the small-fix set): MEASURE first how often a mixed-set-back corner's default meets the first apron's joint.
+**Status:** (a) CLOSED 2026-12-10 by measurement, no code (branch `followups-2026-12-10f`). Scan (`docs/superpowers/plans/1011a-scan/scan.test.ts.txt`; copy into `src/document/` to re-run): the square-set stool and the plain table, dowels and tenons, both corner orders, set-backs {0, 1/16 … 3/8, 1/2, 3/4, 1} for each apron with the two DIFFERENT, each second apron at its panel defaults: 0 of 184 pairs refused (316 skipped where the second apron's own set-back refuses alone). Not vacuous: the same pairs with the second's tenon or leg depth 1/4" past its default refuse 34 of 184. The symmetric-neighbour defaults are conservative enough that a mixed set-back does not reach Add's refusal on these fixtures; the gap the entry names stays a theoretical one (another fixture could still reach it; Add's refusal names the field).
 
 **1012. Copy review: the words new in follow-ups 2026-12-10e (fu 719).** Claude's draft, to show the user before merge. fu 719
 (`apronText.ts` `apronTenonsShortened`, a note under `Fit the apron again` in the Apron readout, retired by an undo or any edit): "Fitted
@@ -13517,3 +13535,15 @@ with the tenons shortened to 7/16", so the mortises clear." (the length in the d
 629, 634: none new.
 **Status:** open (owed: the user's review).
 **Status:** DECIDED 2026-12-10: the draft shown to the user, who answered "merge and deploy" with no change asked; kept as drafted.
+
+
+**1013. Copy review: the words new in follow-ups 2026-12-10f (fu 614, 1004 (e), 786, 522, 557, 835).** Claude's drafts, to show the user before merge.
+(a) fu 614 (`camJointText.ts` `CAM_JOINT_TWO_FITS`, reworded): "<part> has more than one set of bores this joint could fit — remove the ones you don't want first."
+(b) fu 1004 (e) (`stretcherText.ts` `stretcherOverlapNote`, under Add stretcher): "<rung> runs into <other> — move one of them, or undo and add the stretcher at a different height."
+(c) fu 786 (Buying, a board-foot line that also buys resawn pieces): "Oak — 3/4\" with the 1/8\" splines and the 1/4\" loose tenons".
+(d) fu 557 (Stock section labels): "Glue-up width allowance", "Glue-up length allowance".
+(e) fu 522 (Materials dialog): the label "Weight each"; its refusal "Weight each must be above 0 and at most 100 lb, or empty." (metric `45 kg`); the per-piece forms `2 oz`, `1.5 lb`, `3.5 g`, `1.25 kg`, `under 0.1 oz`, `under 0.1 g`.
+(f) fu 522, 835 (cut list project line, Plans, Properties): "…, not counting Hinge (no weight)"; "…, not counting Ash (no density) and Hinge (no weight)"; "Weight: not known (Ash has no density and Hinge has no weight)"; an unmarked biscuit size "#10 biscuits (no weight)". Properties, with no hardware left out, is unchanged (`…, not counting Ash`).
+Open question with it: is `under 0.1 oz` precise enough for a #0, H9 or FF biscuit (about 0.04 oz)?
+**Status:** open (owed: the user's review).
+**Status:** DECIDED 2026-12-10 as Claude's calls (the user: "use your best judgement on the rest"): every draft kept as written; `under 0.1 oz` kept for the small biscuits (a weight to a tenth of an ounce is below what a shop scale or the project line shows); fu 835's Buying note dropping by the biscuit slots' wood KEPT (the spec's §5 sums; §4's "unchanged" amended). Browser check 8/8 PASS (`docs/browser-verification-followups-2026-12-10f.md`).

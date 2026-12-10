@@ -3,10 +3,10 @@ import type { V3 } from './angleCuts';
 import { endCutOf, keptHalfSpace, miterFields, miterLongSide } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import {
-  hasMiterSlots, isThroughSlot, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, throughShear, withMiterSlots, type SlotFace,
+  biscuitLens, hasMiterSlots, isThroughSlot, lensVolume, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, throughShear, withMiterSlots, type SlotFace,
 } from './miterSlots';
 import { miterKeysOf } from './miterKeys';
-import { biscuitSlotsOf, faceSlotFace, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
+import { biscuitSlotsOf, faceBiscuitLens, faceSlotFace, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { isBiscuitSlot } from './biscuitModel';
 import { splineAlreadyBiscuited } from './biscuitText';
@@ -296,8 +296,10 @@ export function throughSplineHalves(flat: FlatDocument): Map<string, { pieces: C
  * one entry per joined slot, in that material. The volume is the slot's own, never the blank: a STOPPED slot's
  * `long · short · depth` (fault-free, so wholly in wood); a THROUGH slot's summed `throughSlotPieces` volumes.
  * fu 794: then each EMPTY slot — a fault-free spline slot in no spline pair — as `material: null`, its wood gone and nothing
- * filling it. A FAULTED slot adds nothing (its prism may leave the wood: kept at the part's weight, as before), nor a biscuit
- * slot (biscuit weight is fu 835's). A document whose slots are all joined is byte for byte as before.
+ * filling it. A FAULTED slot adds nothing (its prism may leave the wood: kept at the part's weight, as before).
+ * fu 835: every FAULT-FREE biscuit slot, a miter slot's (`biscuit`) or a FACE slot (`biscuitSlots`), paired or not, is `material:
+ * null` too: its DRAWN lens's volume (`lensVolume`, inv 68), the biscuit itself weighed as hardware (`weight.ts` `hardwareWeight`).
+ * A document whose slots are all joined spline slots, with no biscuit slot, is byte for byte as before.
  */
 export function splineFills(flat: FlatDocument): Map<string, { volume: number; material: string | null }[]> {
   const out = new Map<string, { volume: number; material: string | null }[]>();
@@ -316,8 +318,16 @@ export function splineFills(flat: FlatDocument): Map<string, { volume: number; m
   }
   for (const b of flat.boards) {
     for (const s of miterSlotsOf(b)) {
-      if (isBiscuitSlot(s) || joined.has(`${b.id}\u0000${s.id}`) || miterSlotFaults(b, s, flat.bandTypes).length > 0) continue;
-      push(b.id, { volume: fill(b, s), material: null });
+      if (joined.has(`${b.id}\u0000${s.id}`) || miterSlotFaults(b, s, flat.bandTypes).length > 0) continue;
+      if (!isBiscuitSlot(s)) push(b.id, { volume: fill(b, s), material: null });
+      else {
+        const lens = biscuitLens(b, s, 'drawn');
+        if (lens) push(b.id, { volume: lensVolume(lens, s.short), material: null });
+      }
+    }
+    for (const s of biscuitSlotsOf(b)) {
+      if (biscuitSlotFaults(b, s, flat.bandTypes).length > 0) continue;
+      push(b.id, { volume: lensVolume(faceBiscuitLens(b, s, 'drawn'), s.short), material: null });
     }
   }
   return out;

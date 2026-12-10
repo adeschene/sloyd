@@ -142,3 +142,32 @@ describe('weight on the Plans sheet and in Buying (fu 524)', () => {
     expect(totalLine()).toBeNull();
   });
 });
+
+// Fu 522: the hardware term — the cut list's project line and Plans add it, read off the STORED doc (an assembly's hardware too);
+// Buying's notes never change.
+describe('hardware weight on the sheets (fu 522)', () => {
+  // The oak top (7.33 lb) plus a twice-placed drawer whose assembly carries 2 slides at 2.5 lb: 7.33 + 10 = 17.3 → `17 lb`.
+  const withDrawers = (slideWeight?: number): SloydDocument => ({
+    ...table(),
+    hardwareTypes: [{ id: 'sl', name: 'Drawer slides (pair)', packSize: 1, pricePerPack: null, ...(slideWeight !== undefined ? { weight: slideWeight } : {}) }],
+    definitions: [{ id: 'd', boards: [], instances: [], hardware: [{ type: 'sl', count: 2 }] }],
+    instances: [{ id: 'i1', name: 'Drawer', definition: 'd', position: [0, 0, 0], rotation: 0 }, { id: 'i2', name: 'Drawer 2', definition: 'd', position: [0, 5, 0], rotation: 0 }],
+  });
+  it('both lines add every placement of an assembly\'s hardware; Buying\'s note is the wood alone', () => {
+    act(() => useStore.getState().replaceDocument(withDrawers(2.5)));
+    const plans = render(<PlansSheet onClose={() => {}} />);
+    expect(plans.container.querySelector('.plans-weight')!.textContent).toBe('Weight: about 17 lb');
+    plans.unmount();
+    const cut = render(<CutList onClose={() => {}} />);
+    expect(cut.container.querySelector('.cutlist-weight-total')!.textContent).toBe('Weight: about 17 lb');
+    expect(buyingNote('Oak')).toBe('In the finished piece: about 7.3 lb.');
+  });
+  it('a type with no weight is named on both', () => {
+    act(() => useStore.getState().replaceDocument(withDrawers()));
+    const plans = render(<PlansSheet onClose={() => {}} />);
+    expect(plans.container.querySelector('.plans-weight')!.textContent).toBe('Weight: about 7.3 lb, not counting Drawer slides (pair) (no weight)');
+    plans.unmount();
+    const cut = render(<CutList onClose={() => {}} />);
+    expect(cut.container.querySelector('.cutlist-weight-total')!.textContent).toBe('Weight: about 7.3 lb, not counting Drawer slides (pair) (no weight)');
+  });
+});

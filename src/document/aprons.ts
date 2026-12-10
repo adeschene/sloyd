@@ -6,7 +6,7 @@ import { DEFAULT_MATERIAL } from './types';
 import { depthAtCross, keptHalfSpace } from './angleCuts';
 import { axisFrame, boardExtents, snapStep, snapToGrid } from './geometry';
 import { createBoard } from './document';
-import { checkDesign } from './designCheck';
+import { addedOverlaps } from './designCheck';
 import { worldBodyFaces } from './leanContacts';
 import { nextId } from './ids';
 import { uniqueName } from './names';
@@ -723,19 +723,12 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
 }
 
 /**
- * Add apron's overlap notes (fu 704, the user's ruling: note, never refuse): after the add, every `overlap` the design check
- * reports between the new apron (world id `apronId`) and another part, one `apronOverlapNote` each, in the check's order. The ONE
- * overlap decider is the check (`checkDesign`, solids per inv 38), so a seated joint never reads as an overlap here and a
- * box test never decides one. Empty when the apron is clear. Run once per Add, on the document as added (a cost of one
- * whole-project check, at a click).
+ * Add apron's overlap notes (fu 704, the user's ruling: note, never refuse): after the add, one `apronOverlapNote` per
+ * part the new apron (world id `apronId`) runs into (`addedOverlaps`, the design check's own overlaps). Empty when the apron
+ * is clear. Run once per Add, on the document as added.
  */
 export function apronOverlapNotes(doc: SloydDocument, apronId: string): string[] {
-  const flat = flatDocument(doc);
-  const name = flat.boards.find((b) => b.id === apronId)?.name;
-  if (name === undefined) return [];
-  const limits = { width: null, depth: null, height: null, maxParts: Infinity };
-  return checkDesign(flat, limits).filter((v) => v.kind === 'overlap' && v.parts.includes(name))
-    .map((v) => apronOverlapNote(name, v.parts.find((x) => x !== name) ?? name));
+  return addedOverlaps(flatDocument(doc), apronId).map(([name, other]) => apronOverlapNote(name, other));
 }
 
 /** The panel's default Top (Global Constraints, spec §4): the lower of the two legs' highest world Y (`partBounds`, the

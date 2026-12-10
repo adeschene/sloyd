@@ -1,5 +1,5 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
-import { DEFAULT_MATERIAL, DEFAULT_KERF, isSheetGood } from './types';
+import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, isSheetGood } from './types';
 import type {
   Board, BiscuitSize, DominoSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
@@ -389,8 +389,15 @@ export type { Section, SectionAxis } from './section';
  * v51 build would do: it rebuilds each type field by field and drops `dowel`, and its next autosave erases it; the type stays as an
  * ordinary one, so its derived `Dowel joints` line goes and Buying silently buys no dowels. So a v52 file must be refused by a v51
  * build.
+ * v53 (hardware weight spec §1, fu 522, 557): two fields, two harms. (a) A hardware type's `weight` (POUNDS per piece, finite and > 0;
+ * absent = no weight, never stored 0); an invalid one drops the FIELD, the type kept. Harm a v52 build would do: `validateHardwareTypes`
+ * rebuilds each type field by field and drops `weight`, and its next autosave erases it: every total silently goes back to `not
+ * counting <type>` with the user's numbers lost. (b) `stock.glueWidth` / `stock.glueLength` (inches, the glue-up allowances; absent or
+ * outside [0, 1) / [0, 12) → the defaults, as `kerf`). Harm a v52 build would do: its loader rebuilds `stock` key by key
+ * (`stock: { kerf }`), dropping both; the next autosave erases them and Buying's glue-up strips silently change size. Document-level, no step
+ * (absent means no weight / the defaults). So a v53 file must be refused by a v52 build.
  */
-export const CURRENT_VERSION = 52;
+export const CURRENT_VERSION = 53;
 
 export class DocumentError extends Error {
   /**
@@ -509,7 +516,7 @@ export function createDocument(name = 'Untitled'): FlatDocument {
     version: CURRENT_VERSION,
     name,
     units: { display: 'imperial-fractional', precision: 16 },
-    stock: { kerf: DEFAULT_KERF },
+    stock: { kerf: DEFAULT_KERF, glueWidth: DEFAULT_GLUE_WIDTH, glueLength: DEFAULT_GLUE_LENGTH },
     guides: [],
     views: [],
     dimensions: [],
@@ -1184,6 +1191,7 @@ function validateBandTypes(raw: unknown, known: ReadonlySet<string>): BandType[]
  * Hardware types (hardware spec §2.1, §2.3), validated before every holder. Dropped, never clamped: a non-string or empty
  * name; a pack size that is not an integer in [1, PACK_SIZE_MAX]; a price that is neither absent/null nor a finite number
  * >= 0. Ids per document (inv 33, first wins; a `/` is kept, `takeRefId`, since uses reference the id); names deduped (`dedupeNames`).
+ * The markers and the weight (schema 53: POUNDS per piece, finite and > 0) are dropped FIELD by field, the type kept.
  */
 function validateHardwareTypes(raw: unknown): HardwareType[] {
   const out: HardwareType[] = [];
@@ -1208,7 +1216,9 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
     const dowelMarker = typeof t.dowel === 'number' && Number.isFinite(t.dowel) && t.dowel > 0
       && !markedDowels.some((x) => Math.abs(x - (t.dowel as number)) <= 1e-9) ? t.dowel : undefined;
     if (dowelMarker !== undefined) markedDowels.push(dowelMarker);
-    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}), ...(dowelMarker !== undefined ? { dowel: dowelMarker } : {}) });
+    // The weight (schema 53, fu 522): POUNDS per piece, finite and > 0; anything else drops the FIELD, the type kept (a density's rule).
+    const weight = typeof t.weight === 'number' && Number.isFinite(t.weight) && t.weight > 0 ? t.weight : undefined;
+    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}), ...(dowelMarker !== undefined ? { dowel: dowelMarker } : {}), ...(weight !== undefined ? { weight } : {}) });
   }
   return dedupeNames(out);
 }
@@ -1769,6 +1779,14 @@ export function migrateDocument(raw: unknown): SloydDocument {
     (rawStock as { kerf: number }).kerf < 1
       ? (rawStock as { kerf: number }).kerf
       : DEFAULT_KERF;
+  // Schema 53 (fu 557): the glue-up allowances, read and defaulted exactly as `kerf` (absent, non-numeric or outside [0, limit) →
+  // the default; the limits are typos, not glue-ups).
+  const allowance = (key: 'glueWidth' | 'glueLength', limit: number, fallback: number): number => {
+    const v = typeof rawStock === 'object' && rawStock !== null && !Array.isArray(rawStock) ? (rawStock as Record<string, unknown>)[key] : undefined;
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < limit ? v : fallback;
+  };
+  const glueWidth = allowance('glueWidth', GLUE_WIDTH_LIMIT, DEFAULT_GLUE_WIDTH);
+  const glueLength = allowance('glueLength', GLUE_LENGTH_LIMIT, DEFAULT_GLUE_LENGTH);
 
   // Document-level, so — exactly like `stock` and unlike rotation, posture and
   // cuts — this has NO rawBoards.map step. There is no per-board version of a
@@ -1806,7 +1824,7 @@ export function migrateDocument(raw: unknown): SloydDocument {
     version: CURRENT_VERSION,
     name: typeof d.name === 'string' && d.name ? d.name : 'Untitled',
     units: { display, precision },
-    stock: { kerf },
+    stock: { kerf, glueWidth, glueLength },
     guides,
     views: validateViews(d.views),
     dimensions: validateDimensions(d.dimensions),

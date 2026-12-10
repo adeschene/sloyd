@@ -3,7 +3,7 @@ import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
 import { boughtTotalLine, boughtWeightNote, buyingWeightNote } from '../document/cutlist';
-import { stockWeight, stockWeights, weightByMaterial } from '../document/weight';
+import { hardwareWeight, stockWeight, stockWeights, weightByMaterial } from '../document/weight';
 import { catalogOf } from '../document/materials';
 import { isMetric } from '../units/length';
 import { PartDiagram } from './PartDiagram';
@@ -55,9 +55,12 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
 }) {
   const doc = useStore((s) => s.doc);
   const setKerf = useStore((s) => s.setKerf);
+  const setGlueWidth = useStore((s) => s.setGlueWidth);
+  const setGlueLength = useStore((s) => s.setGlueLength);
   // The flat document: placed parts named by their display paths (assemblies spec §6).
   const flat = flatDocument(doc);
-  const list = buildCutList(flat);
+  // The project weight line adds the hardware term, read off the STORED doc (fu 522; flat has no definitions).
+  const list = buildCutList(flat, hardwareWeight(doc));
   // Each part's row number, so its layouts label small parts in the cut list's own series (plans balloons).
   const rowNumbers = new Map(list.groups.flatMap((g) => g.rows).flatMap((r) => [...r.boardIds, ...r.stripIds].map((id) => [id, r.number] as const)));
   // Hardware (spec §4): totals read the STORED doc (flat has no definitions); not part of the numbered series or the balloons.
@@ -144,6 +147,16 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
               <div className="cutlist-kerf">
                 <DimensionField label="Saw kerf" units={doc.units} value={doc.stock.kerf} min={0} max={0.5}
                   onCommit={(v) => setKerf(v)} />
+              </div>
+              {/* Fu 557: the project's glue-up allowances, read by Buying's glue-ups (`gluePlan`). Max 1/2" and 6" (the store refuses
+                  anything the loader would not keep: < 1", < 12"). Draft words (copy review fu 1013). */}
+              <div className="cutlist-kerf cutlist-glue">
+                <DimensionField label="Glue-up width allowance" units={doc.units} value={doc.stock.glueWidth} min={0} max={0.5}
+                  onCommit={(v) => setGlueWidth(v)} />
+              </div>
+              <div className="cutlist-kerf cutlist-glue">
+                <DimensionField label="Glue-up length allowance" units={doc.units} value={doc.stock.glueLength} min={0} max={6}
+                  onCommit={(v) => setGlueLength(v)} />
               </div>
             </EditLock>
             <label className="checkbox cutlist-layout-mode">

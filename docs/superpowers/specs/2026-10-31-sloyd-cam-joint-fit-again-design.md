@@ -216,6 +216,8 @@ reported in the plan as ids or as a count beyond `moved` (the tests need ids, so
 Recorded by the build (Task 5, 2026-10-31), from the SDD ledger (`.superpowers/sdd/2026-10-31-sloyd-cam-joint-fit-again/`).
 **Approved by the user 2026-10-31, all rulings R1–R10** ("approve all the rulings"): R9 and R10 approved as built, left as is; their remedies stay open as fu 613 and 614 (ask first). Each ruling changes or settles text above.
 
+**Amended 2026-12-10 (follow-ups 2026-12-10f).** R10 REVERSED by the user's ruling (fu 614): with ONE missing bore a fit is made only when EXACTLY ONE loose candidate exists; two or more refuse as a tie (`CAM_JOINT_TWO_FITS`, reworded `more than one set`, copy review fu 1013); two or more fittings keep the nearest set. R9's remedy BUILT (fu 613): `camJointPlanFit` returns whether a fit was attempted, so a fit refused for a fault or a bare face still shows the stale line (§4.1) and is named by `camJointStaleFits` (§4.2) with that refusal.
+
 **Rulings**
 1. **R1 (§9): `moved` is ids (`string[]`), in B's list order**, not a count. Cost if wrong: a type narrowed to a number and the tests reworked.
 2. **R2 (§3.1, §6): the co-user test raises the right side 1/4".** `boreAlongAxis` is an infinite-line test and a mirror across X keeps y

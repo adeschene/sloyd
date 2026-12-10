@@ -31,6 +31,10 @@ export const STRETCHER_SIZE_POSITIVE = "A stretcher's height, rung size and teno
 /** A bore along the rung's axis that the planned tenon would enter but not be seated in. */
 export const stretcherDifferentSocket = (leg: string) => `${leg} already has a different socket there — remove it first.`;
 /** One line per part that received the socket through its link (a Shape's other user, a definition's other placement). */
+/** Add stretcher's overlap note (fu 1004 (e), fu 704's rule for Add apron: noted, never refused): the new rung's wood runs
+ *  into `other`'s, as the design check decides it. Draft words (copy review fu 1013). */
+export const stretcherOverlapNote = (rung: string, other: string) =>
+  `${rung} runs into ${other} — move one of them, or undo and add the stretcher at a different height.`;
 export const stretcherLinkNote = (part: string) => `${part} got this socket too, through its link.`;
 /** The rung's readout (§4): `g` the larger end's widest shoulder-corner gap (§5.3), rounded UP to the display grid
  *  (`ceilToTick`; final review M1): it prints under "up to", a bound never understated. */

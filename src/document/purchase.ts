@@ -1,9 +1,9 @@
-import type { Board, FlatDocument, SheetStock, TapeBand } from './types';
+import type { Board, FlatDocument, SheetStock, SloydDocument, TapeBand } from './types';
 import { cutStock, tapeRuns } from './banding';
 import { MATERIALS, isCustomMaterialId, isSheetGood } from './types';
 import type { HardwareTotal } from './hardware';
 import { catalogOf } from './materials';
-import { isKeyPiece, isLooseTenonPiece, isSplinePiece, type CutList } from './cutlist';
+import { isKeyPiece, isLooseTenonPiece, isSplinePiece, type CutList, type CutListGroup } from './cutlist';
 import { buildNesting, fitsStock, packOnto, grainFootprint, type Nesting, type PlacedPart } from './nesting';
 import { splinePlaneNote, splineStockLabel } from './splineText';
 import { keyPlaneNote, keyStockLabel } from './keyText';
@@ -182,10 +182,10 @@ function minBy<T>(items: readonly T[], key: (t: T) => number): T {
   return best;
 }
 
-/** Glue-ups (glue-ups spec §4): added to each strip's width (jointing both glue edges, the final rip) and length (trimming
- *  both ends square after clamping), inches. Fixed constants, not settings. */
-export const GLUE_WIDTH_ALLOWANCE = 1 / 8;
-export const GLUE_LENGTH_ALLOWANCE = 1;
+/** Glue-ups (glue-ups spec §4): what each strip gets added to its width (`glueWidth`: jointing both glue edges, the final rip)
+ *  and its length (`glueLength`: trimming both ends square after clamping), inches. The PROJECT's (fu 557, schema 53:
+ *  `doc.stock`, typed beside Saw kerf; defaults `DEFAULT_GLUE_WIDTH` / `DEFAULT_GLUE_LENGTH`). */
+type GlueAllowances = Pick<SloydDocument['stock'], 'glueWidth' | 'glueLength'>;
 /** The most strips one glue-up may take (fu 564, the user's ruling 2026-10-29: cap the count, fewest strips wins). It also bounds
  *  the work: a stored stock width just over the width allowance would otherwise ask for thousands. */
 export const GLUE_MAX_STRIPS = 24;
@@ -206,26 +206,26 @@ const GLUE_TAG = '#glue:';
  * `too long` when no thickness has a size long enough; `too many` when each that has one needs more than the cap. Exact: nothing
  * is rounded (inv 18).
  */
-export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units): GluePlan | GlueRefusal {
+export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units, allow: GlueAllowances): GluePlan | GlueRefusal {
   const f = grainFootprint(part);
-  const along = f.w + GLUE_LENGTH_ALLOWANCE;
+  const along = f.w + allow.glueLength;
   const across = f.h;
   const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b).filter((t) => thickEnough(t, part.thickness, units));
   let long = false;
   let best: { t: number; n: number } | null = null;
   for (const t of thicknesses) {
-    const sizes = stock.filter((s) => Math.abs(s.thickness - t) <= EPS && fitsStock(along, s.length, units) && s.width > GLUE_WIDTH_ALLOWANCE);
+    const sizes = stock.filter((s) => Math.abs(s.thickness - t) <= EPS && fitsStock(along, s.length, units) && s.width > allow.glueWidth);
     if (sizes.length === 0) continue;
     long = true;
     const widest = Math.max(...sizes.map((s) => s.width));
     let n = 2;
-    while (n <= GLUE_MAX_STRIPS && !fitsStock(across / n + GLUE_WIDTH_ALLOWANCE, widest, units)) n += 1;
+    while (n <= GLUE_MAX_STRIPS && !fitsStock(across / n + allow.glueWidth, widest, units)) n += 1;
     // Strictly fewer only: thicknesses ascend, so a tie keeps the thinner (less to plane).
     if (n <= GLUE_MAX_STRIPS && (best === null || n < best.n)) best = { t, n };
   }
   if (best === null) return long ? 'too many' : 'too long';
   const { t, n } = best;
-  const width = across / n + GLUE_WIDTH_ALLOWANCE;
+  const width = across / n + allow.glueWidth;
   const strips = Array.from({ length: n }, (_, i): Board => ({
     id: `${part.id}${GLUE_TAG}${i + 1}`, name: `${part.name} strip ${i + 1} of ${n}`,
     length: along, width, thickness: part.thickness, position: [0, 0, 0], rotation: 0, posture: 'flat', grain: 'length',
@@ -244,7 +244,7 @@ export function glueStripPart(id: string): string | null {
  *  once per row, never glued up. */
 const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id) || isLooseTenonPiece(id);
 
-function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], kerf: number, units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set()): { entry: PurchaseEntry; bought: number } {
+function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], shopStock: SloydDocument['stock'], units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set()): { entry: PurchaseEntry; bought: number } {
   const notes: string[] = [];
   // A spline, key or loose tenon piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`,
   // `keyPieceName`, `looseTenonPieceName`; a loose tenon has its own, `looseTenonPlaneNote`, fu 906 F), so it is
@@ -289,7 +289,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       // is one piece of cross-grain stock, never a glue-up: it says it fits no stock instead), so every part that gets a board
       // today gets exactly the same board. End grain was refused above.
       // A key blank is the same (keyed miters spec §6): one cross-grain piece, never glued up.
-      const glue = reason === 'too wide' && !edging.has(part.id) && !thinPiece(part.id) ? gluePlan(part, stock, units) : null;
+      const glue = reason === 'too wide' && !edging.has(part.id) && !thinPiece(part.id) ? gluePlan(part, stock, units, shopStock) : null;
       if (glue !== null && typeof glue !== 'string') {
         const n = glue.strips.length;
         const strip = glue.strips[0]!;
@@ -299,7 +299,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
         groups.set(glue.thickness, [...(groups.get(glue.thickness) ?? []), ...glue.strips]);
         continue;
       }
-      const why = glue === 'too long' ? `too wide, and too long to glue up (strips need ${formatLength(GLUE_LENGTH_ALLOWANCE, units)} to trim)`
+      const why = glue === 'too long' ? `too wide, and too long to glue up (strips need ${formatLength(shopStock.glueLength, units)} to trim)`
         : glue === 'too many' ? `too wide, and it would take more than ${GLUE_MAX_STRIPS} strips to glue up`
         : reason;
       note(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — ${why}`, part);
@@ -325,10 +325,10 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     // its parts, proved by re-packing. Without prices there is no money to compare, so the plan stays largest-first (the
     // default pine stock is unpriced; the user's approval was for price).
     const plan = (prefer: StockBoard | undefined) =>
-      packOnto(group, sizes, kerf, units, prefer).bins.map((bin) => {
+      packOnto(group, sizes, shopStock.kerf, units, prefer).bins.map((bin) => {
         const own = bin.parts.map((pp) => byId.get(pp.boardId)!);
         const holds = (s: StockBoard) => {
-          const r = packOnto(own, [s], kerf, units);
+          const r = packOnto(own, [s], shopStock.kerf, units);
           return r.bins.length === 1 && r.unplaceable.length === 0 ? r.bins[0]!.parts : null;
         };
         const fitting = sizes.filter((s) => s === bin.bin || holds(s) !== null);
@@ -490,7 +490,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     if (buying.mode === 'piece' && !isSheetGood(m)) {
       const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m), ...keyPieces.filter((b) => b.material === m),
         ...loosePieces.filter((b) => b.material === m)];
-      const { entry, bought: v } = byThePiece(m, label, parts, buying.stock, doc.stock.kerf, doc.units, nominal, edging, rounded);
+      const { entry, bought: v } = byThePiece(m, label, parts, buying.stock, doc.stock, doc.units, nominal, edging, rounded);
       bought.set(m, v);
       return entry;
     }
@@ -504,19 +504,33 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
         sum += cost ?? 0;
         return `${what}: buy ${formatBoardFeet(buy)} (${formatBoardFeet(net)} net × ${buying.wasteFactor}) · ${priceText(cost)}`;
       };
-      const lines = groups.map((g) => line(g.label, g.stockInches));
-      // Splines: one line per thickness, after the parts' (a spline-free material prints exactly the lines above).
-      for (const ps of splinesIn(m)) {
-        lines.push(line(splineStockLabel(label, ps[0]!.thickness, doc.units), ps.reduce((n, b) => n + b.length * b.width * b.thickness, 0)));
+      // fu 786 (the user's ruling): splines, keys and loose tenons are resawn from the material's own lumber, so each thickness of
+      // them FOLDS into the line of the THINNEST group of the material at least as thick (the board they come out of with the
+      // least waste), its label naming them (`foldedStockLabel`; the anti-goal "a spline missing from Buying" binds). Only a
+      // thickness no group can supply (a spline-only material, or thicker than every part) keeps a line of its own, after the
+      // parts', splines then keys then loose tenons, as before. A material with none of them prints exactly the group lines.
+      const net = (ps: readonly Board[]) => ps.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
+      const extra = new Map<CutListGroup, { volume: number; what: string[] }>();
+      const own: [string, number][] = [];
+      const thin: [Board[][], (t: number) => string, (t: number) => string][] = [
+        [splinesIn(m), (t) => splineStockLabel(label, t, doc.units), (t) => foldedPart(t, 'splines', doc.units)],
+        [keysIn(m), (t) => keyStockLabel(label, t, doc.units), (t) => foldedPart(t, 'keys', doc.units)],
+        [looseIn(m), (t) => looseTenonStockLabel(label, t, doc.units), (t) => foldedPart(t, 'loose tenons', doc.units)],
+      ];
+      for (const [sets, ownLabel, part] of thin) {
+        for (const ps of sets) {
+          const t = ps[0]!.thickness;
+          const host = groups.filter((g) => thickEnough(g.thickness, t, doc.units)).reduce<CutListGroup | null>((a, g) => (a === null || g.thickness < a.thickness ? g : a), null);
+          if (host === null) { own.push([ownLabel(t), net(ps)]); continue; }
+          const e = extra.get(host) ?? { volume: 0, what: [] };
+          extra.set(host, { volume: e.volume + net(ps), what: [...e.what, part(t)] });
+        }
       }
-      // Keys: the same, after the splines' (a key-free material prints exactly the lines above).
-      for (const ps of keysIn(m)) {
-        lines.push(line(keyStockLabel(label, ps[0]!.thickness, doc.units), ps.reduce((n, b) => n + b.length * b.width * b.thickness, 0)));
-      }
-      // Loose tenons: the same, after the keys' (a loose-free material prints exactly the lines above).
-      for (const ps of looseIn(m)) {
-        lines.push(line(looseTenonStockLabel(label, ps[0]!.thickness, doc.units), ps.reduce((n, b) => n + b.length * b.width * b.thickness, 0)));
-      }
+      const lines = groups.map((g) => {
+        const e = extra.get(g);
+        return e ? line(foldedStockLabel(g.label, e.what), g.stockInches + e.volume) : line(g.label, g.stockInches);
+      });
+      for (const [what, v] of own) lines.push(line(what, v));
       return { material: m, label, mode: 'board-foot', lines, notes: [], layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
     }
     const price = buying.mode === 'sheet' ? buying.pricePerSheet : null;
@@ -570,4 +584,16 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
   ].filter(Boolean).join(' ');
   const amount = entries.some((e) => e.cost !== null) || banding?.cost != null || hardware?.cost != null ? formatMoney(total) : '—';
   return { entries, banding, hardware, total, totalLabel: `Estimated materials: ${amount}${tail ? ` ${tail}` : ''}` };
+}
+
+/** fu 786: one kind of thin piece folded into a board-foot line, `the 1/8" splines`. Draft words (copy review fu 1013). */
+function foldedPart(thickness: number, kind: 'splines' | 'keys' | 'loose tenons', units: Units): string {
+  return `the ${formatLength(thickness, units)} ${kind}`;
+}
+
+/** fu 786: a board-foot group line that also buys thin pieces resawn from it, `Oak — 3/4" with the 1/8" splines and the 1/4"
+ *  loose tenons`. Draft words (copy review fu 1013). */
+function foldedStockLabel(group: string, parts: readonly string[]): string {
+  const list = parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}`;
+  return `${group} with ${list}`;
 }

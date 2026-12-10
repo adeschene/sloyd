@@ -24,7 +24,7 @@ import type { Nesting } from './nesting';
 import { ceilToTick, formatLength, formatSize, type Units } from '../units/length';
 import { nominalName } from '../units/nominal';
 import { approxWeight, formatBoardFeet, formatSquareFeet, formatWeight } from '../units/quantity';
-import { coreWeight, fillDelta, jointFills, stripWeight, weightOf, type WeightSummary } from './weight';
+import { coreWeight, fillDelta, jointFills, stripWeight, weightOf, withHardware, type WeightSummary } from './weight';
 import { geometryBoard, profileValues, sweptProfiles } from './profiles';
 import { bandSignature, coreSize, cutStock, stripBoard, strips } from './banding';
 import type { Strip } from './banding';
@@ -282,7 +282,8 @@ export interface CutList {
    *  nothing meets. Each ABSENT (never '' or undefined) when every joint is met; nothing else on the sheet changes. */
   dovetailOrphans?: string;
   boxJointOrphans?: string;
-  /** The piece's weighed pounds: exactly the sum of the groups' non-null `pounds` (weight spec §4.3). */
+  /** The piece's weighed WOOD, pounds: exactly the sum of the groups' non-null `pounds` (weight spec §4.3; the project line adds
+   *  the hardware term, fu 522). */
   pounds: number;
   /** `Weight: about 47 lb`, partial or not known (weight spec §5.1); null when the document has no parts. */
   weight: string | null;
@@ -595,7 +596,7 @@ const isStripRow = (r: CutListRow) => (r.stripIds.length > 0 ? 1 : 0);
 /** 1 for a group holding only strip rows, 0 for one holding any part. */
 const stripOnly = (g: CutListGroup) => (g.rows.every((r) => r.stripIds.length > 0) ? 1 : 0);
 
-export function buildCutList(doc: FlatDocument): CutList {
+export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutList {
   const units = doc.units;
   const catalog = catalogOf(doc);
   const groups = new Map<string, CutListGroup>();
@@ -784,7 +785,10 @@ export function buildCutList(doc: FlatDocument): CutList {
   const unweighed = [...new Set([...out.filter((g) => g.pounds === null).map((g) => g.material), ...splineUnweighed])]
     .sort((a, b) => catalog.ids.indexOf(a) - catalog.ids.indexOf(b));
   const pounds = out.reduce((s, g) => s + (g.pounds ?? 0), 0);
-  const weight = doc.boards.length === 0 ? null : projectWeightLine({ pounds, unweighed }, catalog, units);
+  // The project line adds the HARDWARE term (fu 522): `hardwareWeight` of the STORED document, which the caller passes (this flat
+  // one has no definitions, so no assembly's hardware); `pounds` stays the WOOD, the sum of the groups.
+  const wood: WeightSummary = { pounds, unweighed };
+  const weight = doc.boards.length === 0 ? null : projectWeightLine(hardware ? withHardware(wood, hardware) : wood, catalog, units);
   // The Splines block (splined miters spec §6): after the numbering and the weight, so it neither renumbers a part row nor
   // weighs anything (C7); the key absent on a document with no spline joint.
   const splines = doc.boards.some(hasMiterSlots) ? splinesOf(doc, n) : null;
@@ -965,22 +969,43 @@ const SPLINE_TAG = '#spline:';
 export const isSplinePiece = (id: string) => id.startsWith(SPLINE_TAG);
 
 /** `A`, `A and B`, `A, B and C` (weight spec §5.1). */
-const joinLabels = (ids: readonly string[], catalog: MaterialCatalog) => {
-  const labels = ids.map((id) => catalog.label(id));
-  return labels.length <= 1 ? labels.join('') : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
-};
-/** Nothing weighed at all: the piece's weight is not known (never `about 0 lb`). */
-const nothingWeighed = (s: WeightSummary) => s.unweighed.length > 0 && s.pounds === 0;
+const joinNames = (names: readonly string[]) =>
+  names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+const joinLabels = (ids: readonly string[], catalog: MaterialCatalog) => joinNames(ids.map((id) => catalog.label(id)));
+/** The hardware a summary could not weigh, by name (fu 522); [] when none. */
+const hardwareLeft = (s: WeightSummary): readonly string[] => s.unweighedHardware ?? [];
+/** Nothing weighed at all: the piece's weight is not known (never `about 0 lb`). A material with no density or hardware with no
+ *  weight left out, and nothing else weighed. */
+const nothingWeighed = (s: WeightSummary) => (s.unweighed.length > 0 || hardwareLeft(s).length > 0) && s.pounds === 0;
 
-/** The cut list's project line (weight spec §5.1): every string built here (inv 19). */
+/** What a total leaves out, in the cut list's words (weight spec §5.1; fu 522): `Ash (no density)`, `Hinge (no weight)`, or both
+ *  joined by `and`, the materials first. Draft words for the hardware half (copy review fu 1013). */
+const leftOut = (s: WeightSummary, catalog: MaterialCatalog) => [
+  ...(s.unweighed.length > 0 ? [`${joinLabels(s.unweighed, catalog)} (no density)`] : []),
+  ...(hardwareLeft(s).length > 0 ? [`${joinNames(hardwareLeft(s))} (no weight)`] : []),
+].join(' and ');
+
+/** The cut list's project line (weight spec §5.1; the hardware term, fu 522): every string built here (inv 19). `not known` only when
+ *  NOTHING at all is weighed: `Weight: not known (Ash has no density and Hinge has no weight)` (the hardware half: draft words,
+ *  copy review fu 1013). */
 function projectWeightLine(s: WeightSummary, catalog: MaterialCatalog, units: Units): string {
-  if (nothingWeighed(s)) return `Weight: not known (${joinLabels(s.unweighed, catalog)} ${s.unweighed.length === 1 ? 'has' : 'have'} no density)`;
+  if (nothingWeighed(s)) {
+    const has = (n: number) => (n === 1 ? 'has' : 'have');
+    const why = [
+      ...(s.unweighed.length > 0 ? [`${joinLabels(s.unweighed, catalog)} ${has(s.unweighed.length)} no density`] : []),
+      ...(hardwareLeft(s).length > 0 ? [`${joinNames(hardwareLeft(s))} ${has(hardwareLeft(s).length)} no weight`] : []),
+    ].join(' and ');
+    return `Weight: not known (${why})`;
+  }
   const about = `Weight: ${approxWeight(s.pounds, units)}`;
-  return s.unweighed.length === 0 ? about : `${about}, not counting ${joinLabels(s.unweighed, catalog)} (no density)`;
+  const left = leftOut(s, catalog);
+  return left === '' ? about : `${about}, not counting ${left}`;
 }
 
-/** The Plans sheet's weight line (fu 524): the cut list's own project line, over `weightOf` (the same terms, inv 63). */
-export const plansWeightLine = (flat: FlatDocument): string => projectWeightLine(weightOf(flat), catalogOf(flat), flat.units);
+/** The Plans sheet's weight line (fu 524): the cut list's own project line, over `weightOf` (the same terms, inv 63) plus the
+ *  hardware term (`hardwareWeight` of the STORED document, fu 522: the caller's, as `buildCutList`'s). */
+export const plansWeightLine = (flat: FlatDocument, hardware: WeightSummary): string =>
+  projectWeightLine(withHardware(weightOf(flat), hardware), catalogOf(flat), flat.units);
 
 /**
  * A Buying entry's weight note (fu 524): what this material's wood weighs IN THE FINISHED PIECE (`weightByMaterial`), never the
@@ -1010,9 +1035,12 @@ export function boughtTotalLine(s: WeightSummary, unplaced: number, catalog: Mat
   return `Stock to buy: ${approxWeight(s.pounds, units)}${left.length > 0 ? `, not counting ${left.join(' and ')}` : ''}`;
 }
 
-/** Properties' Weight value (weight spec §5.2): `about 6.2 lb`, `about 6.2 lb, not counting Ash`, or `not known`. */
+/** Properties' Weight value (weight spec §5.2): `about 6.2 lb`, `about 6.2 lb, not counting Ash`, or `not known`. With hardware
+ *  left out (fu 522) it takes the cut list's form, so a material and a hardware type are never confused: `about 6.2 lb, not counting
+ *  Hinge (no weight)`, `…, not counting Ash (no density) and Hinge (no weight)` (draft words, copy review fu 1013). */
 export function weightSentence(s: WeightSummary, catalog: MaterialCatalog, units: Units): string {
   if (nothingWeighed(s)) return 'not known';
   const about = approxWeight(s.pounds, units);
+  if (hardwareLeft(s).length > 0) return `${about}, not counting ${leftOut(s, catalog)}`;
   return s.unweighed.length === 0 ? about : `${about}, not counting ${joinLabels(s.unweighed, catalog)}`;
 }

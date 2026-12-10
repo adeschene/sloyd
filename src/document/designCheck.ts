@@ -1051,6 +1051,20 @@ function loopsOf(outside: number[], boxes: Box[], contacts: Contact[][], partner
   return out.filter((comp) => comp.length > 1).sort((a, b) => a[0]! - b[0]!);
 }
 
+/**
+ * The parts an added part's wood runs into (fu 704, 1004 (e)): `[part, other]` for every `overlap` the design check reports
+ * between the part named by world id `id` and another, in the check's order; `[]` when it is clear or gone. The ONE overlap
+ * decider is the check (solids per inv 38), so a seated joint never reads as an overlap and a box test never decides one.
+ * One whole-project check per call: run at a click (Add apron, Add stretcher), never per render.
+ */
+export function addedOverlaps(flat: FlatDocument, id: string): [string, string][] {
+  const name = flat.boards.find((b) => b.id === id)?.name;
+  if (name === undefined) return [];
+  const limits = { width: null, depth: null, height: null, maxParts: Infinity };
+  return checkDesign(flat, limits).filter((v) => v.kind === 'overlap' && v.parts.includes(name))
+    .map((v) => [name, v.parts.find((x) => x !== name) ?? name]);
+}
+
 /** `display`: the units the person reads (default the document's; Refine passes the original project's). */
 export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Units = doc.units): Violation[] {
   // Splayed legs §7: which parts lean, once per part. None: `lean` stays null and every check below is today's code.

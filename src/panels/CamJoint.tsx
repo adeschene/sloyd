@@ -4,10 +4,10 @@ import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { CutFrom } from '../document/document';
 import {
-  camFaceOptions, camJointPlan, camJointStaleFits, defaultCamFrom, defaultCamJointCount, findCamJoint,
+  camFaceOptions, camJointPlanFit, camJointStaleFits, defaultCamFrom, defaultCamJointCount, findCamJoint,
 } from '../document/camJoint';
 import {
-  ADD_CAM_JOINT, CAM_FACE_LABEL, CAM_JOINT_ALREADY, CAM_JOINT_HEADING, CAM_JOINT_TWO_FITS, FITTINGS_LABEL, FIT_CAM_JOINT,
+  ADD_CAM_JOINT, CAM_FACE_LABEL, CAM_JOINT_ALREADY, CAM_JOINT_HEADING, FITTINGS_LABEL, FIT_CAM_JOINT,
   camEndWord, camJointLine, camJointReused, camJointStale, camJointStaleNote,
 } from '../document/camJointText';
 
@@ -74,12 +74,12 @@ export function CamJointSection({ ids }: { ids: [string, string] }) {
       const fallback = defaultCamJointCount(doc, [a, b]);
       const options = camFaceOptions(doc, [a, b]);
       const from = camFrom ?? defaultCamFrom(doc, [a, b]);
-      const plan = camJointPlan(doc, [a, b], count, from);
+      const { plan, fitted } = camJointPlanFit(doc, [a, b], count, from);
       const line = camJointLine(nameOf(found.a), camEndWord(found.k, found.side), nameOf(found.b));
       const already = typeof plan === 'string' && plan === CAM_JOINT_ALREADY(nameOf(found.a), nameOf(found.b));
-      // A fit (fu 602): B's bores move onto A's bolts; a tie still says what it would have done (spec §4.1).
-      const fit = typeof plan === 'string' ? plan === CAM_JOINT_TWO_FITS(nameOf(found.b)) : plan.moved.length > 0;
-      const stale = fit ? camJointStale(nameOf(found.a), nameOf(found.b)) : null;
+      // A fit (fu 602): B's bores move onto A's bolts; a tie, or a fit refused for a fault or a bare face (fu 613), still
+      // says the joint no longer lines up (spec §4.1).
+      const stale = fitted ? camJointStale(nameOf(found.a), nameOf(found.b)) : null;
       return { line, plan, options, from, fallback, already, stale };
     } catch (e) {
       console.error('CamJointSection: the planner threw', e);

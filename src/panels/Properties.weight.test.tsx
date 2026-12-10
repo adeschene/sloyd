@@ -45,3 +45,24 @@ describe('Properties: the selection weight (weight spec §5.2)', () => {
     expect(weight()).toBe('about 2.8 lb, not counting Ash');
   });
 });
+
+// Fu 522: the selection's own holders' hardware is added; a type with no weight is named in the cut list's form.
+describe('Properties: the selection weight adds its hardware (fu 522)', () => {
+  const hinge = { id: 'h', name: 'Hinge', packSize: 1, pricePerPack: null, weight: 0.25 };
+  const pull = { id: 'pl', name: 'Pull', packSize: 1, pricePerPack: null };
+  it('a part with 2 hinges: 2.75 + 0.5 lb', () => {
+    load({ boards: [{ ...oak, hardware: [{ type: 'h', count: 2 }] }, pine], hardwareTypes: [hinge] });
+    useStore.getState().selectBoard('o');
+    render(<Properties />);
+    expect(weight()).toBe('about 3.3 lb');
+  });
+  it('one copy of a twice-placed assembly carries its hardware once; a pull with no weight is named', () => {
+    const d1: Definition = { id: 'd1', boards: [oak], instances: [], hardware: [{ type: 'h', count: 2 }, { type: 'pl', count: 1 }] };
+    const i1: Instance = { id: 'i1', name: 'Door', definition: 'd1', position: [0, 0, 0], rotation: 0 };
+    const i2: Instance = { id: 'i2', name: 'Door 2', definition: 'd1', position: [30, 0, 0], rotation: 0 };
+    load({ boards: [], instances: [i1, i2], definitions: [d1], hardwareTypes: [hinge, pull] });
+    useStore.getState().selectBoard('i1');
+    render(<Properties />);
+    expect(weight()).toBe('about 3.3 lb, not counting Pull (no weight)');
+  });
+});

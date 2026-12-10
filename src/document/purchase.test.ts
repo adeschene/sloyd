@@ -21,7 +21,7 @@ const shopWith = (over: Record<string, MaterialBuying>): ShopSettings => {
   const s = defaultShop();
   return { ...s, materials: { ...s.materials, ...over } };
 };
-const docOf = (boards: Board[], kerf = 0.125): FlatDocument => ({ ...createDocument('T'), stock: { kerf }, boards });
+const docOf = (boards: Board[], kerf = 0.125): FlatDocument => ({ ...createDocument('T'), stock: { ...createDocument('T').stock, kerf }, boards });
 const purchase = (boards: Board[], shop: ShopSettings, kerf?: number) => {
   const doc = docOf(boards, kerf);
   return buildPurchase(doc, buildCutList(doc), shop);
@@ -532,58 +532,59 @@ describe('metric parts fit the stock they read the same as (fu 354)', () => {
 
 describe('gluePlan (glue-ups spec §4)', () => {
   const pineStock = (defaultBuying('pine') as { stock: StockBoard[] }).stock;
+  const ALLOW = createDocument('T').stock;
   it('splits the worked example into two strips 1/8" wider than half and 1" longer', () => {
     // Default pine: widest 3/4" × 11-1/4" (72 and 96 long). 22/2 + 1/8 = 11.125 ≤ 11.25.
-    const g = gluePlan(pine('Top', 40, 22), pineStock, IMPERIAL) as GluePlan;
+    const g = gluePlan(pine('Top', 40, 22), pineStock, IMPERIAL, ALLOW) as GluePlan;
     expect(g.thickness).toBe(0.75);
     expect(g.across).toBe(22);
     expect(g.strips.map((s) => [s.id, s.name, s.length, s.width, s.thickness, s.grain]))
       .toEqual([['Top#glue:1', 'Top strip 1 of 2', 41, 11.125, 0.75, 'length'], ['Top#glue:2', 'Top strip 2 of 2', 41, 11.125, 0.75, 'length']]);
   });
   it('22-1/4" is still two strips (an exact fit); 22-1/2" is three', () => {
-    expect((gluePlan(pine('T', 40, 22.25), pineStock, IMPERIAL) as GluePlan).strips).toHaveLength(2);
-    expect((gluePlan(pine('T', 40, 22.5), pineStock, IMPERIAL) as GluePlan).strips.map((s) => s.width)).toEqual([7.625, 7.625, 7.625]);
+    expect((gluePlan(pine('T', 40, 22.25), pineStock, IMPERIAL, ALLOW) as GluePlan).strips).toHaveLength(2);
+    expect((gluePlan(pine('T', 40, 22.5), pineStock, IMPERIAL, ALLOW) as GluePlan).strips.map((s) => s.width)).toEqual([7.625, 7.625, 7.625]);
   });
   it('reads the grain footprint: a part grained across its width splits along its length', () => {
     // length 8, width 30, grain 'width' → along 30, across 8 → with A: 2 strips 4.125 × 31.
-    const gw = gluePlan(createBoard({ id: 'w', name: 'w', material: 'pine', length: 8, width: 30, thickness: 0.75, grain: 'width' }), [A], IMPERIAL) as GluePlan;
+    const gw = gluePlan(createBoard({ id: 'w', name: 'w', material: 'pine', length: 8, width: 30, thickness: 0.75, grain: 'width' }), [A], IMPERIAL, ALLOW) as GluePlan;
     expect(gw.across).toBe(8);
     expect(gw.strips.map((s) => [s.length, s.width, s.grain])).toEqual([[31, 4.125, 'length'], [31, 4.125, 'length']]);
   });
   it('caps the strip count at GLUE_MAX_STRIPS (fu 564): 33" from 1-1/2" stock is 24 strips; 33.1" would be 25, refused', () => {
     // 33/24 + 1/8 = 1.5, an exact fit; 33.1/24 + 1/8 = 1.504 > 1.5. (Uncapped, 48" was 35 strips.)
     expect(GLUE_MAX_STRIPS).toBe(24);
-    expect((gluePlan(pine('B', 40, 33), [size('X', 0.75, 1.5, 96, null)], IMPERIAL) as GluePlan).strips).toHaveLength(24);
-    expect(gluePlan(pine('B', 40, 33.1), [size('X', 0.75, 1.5, 96, null)], IMPERIAL)).toBe('too many');
+    expect((gluePlan(pine('B', 40, 33), [size('X', 0.75, 1.5, 96, null)], IMPERIAL, ALLOW) as GluePlan).strips).toHaveLength(24);
+    expect(gluePlan(pine('B', 40, 33.1), [size('X', 0.75, 1.5, 96, null)], IMPERIAL, ALLOW)).toBe('too many');
   });
   it('stops counting at the cap: a size barely wider than the allowance refuses at once (fu 564, the review\'s stall)', () => {
     // Uncapped, 22" from a 1/8" + 1e-9 width would count to ~1e10 strips and stall the cut list.
     const t0 = performance.now();
-    expect(gluePlan(pine('p', 40, 22), [size('N', 0.75, 0.125 + 1e-9, 96, null)], IMPERIAL)).toBe('too many');
+    expect(gluePlan(pine('p', 40, 22), [size('N', 0.75, 0.125 + 1e-9, 96, null)], IMPERIAL, ALLOW)).toBe('too many');
     expect(performance.now() - t0).toBeLessThan(500);
   });
   it('fewest strips wins across thicknesses (fu 564): 16 strips of 3/4" × 1-1/2" lose to 2 from 1-1/2" × 11-1/4"', () => {
     // Strips need 81": at 3/4" only S (1-1/2 × 96) is long enough → 22/16 + 1/8 = 1.5 → 16; at 1-1/2", T → 2.
-    const g = gluePlan(pine('p', 80, 22), [size('S', 0.75, 1.5, 96, null), size('W', 0.75, 11.25, 72, null), size('T', 1.5, 11.25, 96, null)], IMPERIAL) as GluePlan;
+    const g = gluePlan(pine('p', 80, 22), [size('S', 0.75, 1.5, 96, null), size('W', 0.75, 11.25, 72, null), size('T', 1.5, 11.25, 96, null)], IMPERIAL, ALLOW) as GluePlan;
     expect(g.thickness).toBe(1.5);
     expect(g.strips).toHaveLength(2);
   });
   it('a tie in strip count goes to the thinner stock (less to plane)', () => {
-    const g = gluePlan(pine('p', 40, 22), [size('P', 0.75, 11.25, 96, null), size('Q', 1, 11.25, 96, null)], IMPERIAL) as GluePlan;
+    const g = gluePlan(pine('p', 40, 22), [size('P', 0.75, 11.25, 96, null), size('Q', 1, 11.25, 96, null)], IMPERIAL, ALLOW) as GluePlan;
     expect([g.thickness, g.strips.length]).toEqual([0.75, 2]);
   });
   it('takes the thinnest thickness with a size long enough for the strips', () => {
     // C (3/4" × 5-1/2" × 72") is shorter than Ls = 81; F (1" × 5-1/2" × 96") is not.
-    expect((gluePlan(pine('wide', 80, 8), [C, size('F', 1, 5.5, 96, 20)], IMPERIAL) as GluePlan).thickness).toBe(1);
+    expect((gluePlan(pine('wide', 80, 8), [C, size('F', 1, 5.5, 96, 20)], IMPERIAL, ALLOW) as GluePlan).thickness).toBe(1);
   });
   it('refuses `too long` when no size is long enough for the strips (Ls = 96.5 > 96)', () => {
-    expect(gluePlan(pine('p', 95.5, 20), [size('G', 0.75, 11.25, 96, null)], IMPERIAL)).toBe('too long');
+    expect(gluePlan(pine('p', 95.5, 20), [size('G', 0.75, 11.25, 96, null)], IMPERIAL, ALLOW)).toBe('too long');
   });
   it('fits a metric strip in whole mm: 300 mm across from 89 mm stock is 4 strips (78 mm), not 3 (103 mm)', () => {
-    expect((gluePlan(pine('m', 600 / 25.4, 300 / 25.4, 1.5), [D], { display: 'metric-mm', precision: 16 }) as GluePlan).strips).toHaveLength(4);
+    expect((gluePlan(pine('m', 600 / 25.4, 300 / 25.4, 1.5), [D], { display: 'metric-mm', precision: 16 }, ALLOW) as GluePlan).strips).toHaveLength(4);
     // A strip reading the stock's own whole mm fits: 172.05/2 + 3.175 = 89.2 mm reads 89, as D's 88.9 mm does → 2 strips (a raw
     // comparison would say 89.2 > 88.9 and take 3).
-    expect((gluePlan(pine('m2', 600 / 25.4, 172.05 / 25.4, 1.5), [D], { display: 'metric-mm', precision: 16 }) as GluePlan).strips).toHaveLength(2);
+    expect((gluePlan(pine('m2', 600 / 25.4, 172.05 / 25.4, 1.5), [D], { display: 'metric-mm', precision: 16 }, ALLOW) as GluePlan).strips).toHaveLength(2);
   });
   it('glueStripPart parses the part id before the LAST tag', () => {
     expect(glueStripPart('a/b#glue:3')).toBe('a/b');
@@ -732,17 +733,36 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
     expect(placedIds(buy(frame('pine', false)).p)).toHaveLength(4);
   });
 
-  it('by the board foot (oak): a splines line at the splines\' own thickness, net × waste, priced', () => {
+  it('by the board foot (oak): the splines FOLD into the 3/4" line they are resawn from, named, net × waste, priced (fu 786)', () => {
     const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
     const { list, p } = buy(frame('oak'), shop);
     const net = list.splines!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
+    const parts = list.groups[0]!.stockInches;
     const lines = p.entries[0]!.lines;
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(1);
     const bf = (x: number) => (x / 144).toFixed(2);
-    expect(lines[1]).toBe(`Oak — 1/8" splines: buy ${bf(net * 1.3)} bd ft (${bf(net)} bd ft net × 1.3) · $${((net * 1.3 / 144) * 1000).toFixed(2)}`);
+    const total = parts + net;
+    expect(lines[0]).toBe(`Oak — 3/4" with the 1/8" splines: buy ${bf(total * 1.3)} bd ft (${bf(total)} bd ft net × 1.3) · $${((total * 1.3 / 144) * 1000).toFixed(2)}`);
     const plain = buy(frame('oak', false), shop).p;
-    expect(lines[0]).toBe(plain.entries[0]!.lines[0]);
+    expect(plain.entries[0]!.lines[0]!.startsWith('Oak — 3/4": ')).toBe(true);
     expect(p.entries[0]!.cost! - plain.entries[0]!.cost!).toBeCloseTo((net * 1.3 / 144) * 1000, 9);
+  });
+
+  it('fu 786: the THINNEST group at least as thick takes them; a thinner one never does; what is bought adds up', () => {
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 } });
+    const f = frame('oak');
+    const panel = (id: string, t: number, x: number) => createBoard({ id, name: id, material: 'oak', length: 10, width: 4, thickness: t, position: [x, 0, 40] });
+    // A 1/2" and a 1/16" part beside the 3/4" frame: the 1/8" splines come out of the 1/2" board, never the 1/16" one.
+    const doc: FlatDocument = { ...f, boards: [...f.boards, panel('half', 0.5, 0), panel('thin', 0.0625, 20)] };
+    const list = buildCutList(doc);
+    const bought = new Map<string, number>();
+    const lines = buildPurchase(doc, list, shop, [], bought).entries[0]!.lines;
+    const labels = lines.map((l) => l.split(':')[0]);
+    expect(labels).toEqual(list.groups.map((g) => (g.thickness === 0.5 ? `${g.label} with the 1/8" splines` : g.label)));
+    expect(labels).toContain('Oak — 1/2" with the 1/8" splines');
+    const net = list.splines!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
+    const parts = list.groups.reduce((n, g) => n + g.stockInches, 0);
+    expect(bought.get('oak')).toBeCloseTo((parts + net) * 1.3, 9);
   });
 
   it('by the sheet (plywood): the splines nest on their own sheet (another thickness never shares one)', () => {
@@ -796,7 +816,7 @@ describe('a through spline\'s blank never reads short in Buying (C9, final revie
     const f = slotFace(b, end)!;
     return { id: `t${end}`, end, through: true as const, insetFrom: 'min' as const, inset: (f.V - 0.125) / 2, short: 0.125, depth: 0.375 };
   }) }));
-  const docAt = (boards: Board[], units: Units): FlatDocument => ({ ...createDocument('Box'), units, stock: { kerf: 0.125 }, boards: boards.map((b) => ({ ...b, material: 'pine' })) });
+  const docAt = (boards: Board[], units: Units): FlatDocument => ({ ...createDocument('Box'), units, stock: { ...createDocument('Box').stock, kerf: 0.125 }, boards: boards.map((b) => ({ ...b, material: 'pine' })) });
   const splinePlaced = (p: ReturnType<typeof buildPurchase>) =>
     p.entries.flatMap((e) => e.layouts.flatMap((l) => l.nesting.sheets.flatMap((s) => s.parts))).filter((q) => q.boardId.startsWith('#spline:'));
 
@@ -811,7 +831,9 @@ describe('a through spline\'s blank never reads short in Buying (C9, final revie
     for (const q of placed) expect(q.dims).toMatch(/^4-1\/4" × 3\/4"( turned)?$/);
     const shop = shopWith({ pine: { mode: 'board-foot', pricePerBoardFoot: null, wasteFactor: 1 } });
     const net = 4 * 4.25 * 0.75 * 0.125;
-    expect(buildPurchase(doc, list, shop).entries[0]!.lines.at(-1)).toContain(`(${(net / 144).toFixed(2)} bd ft net`);
+    const line = buildPurchase(doc, list, shop).entries[0]!.lines.at(-1)!;
+    expect(line).toContain('with the 1/4" splines: ');
+    expect(line).toContain(`(${((list.groups[0]!.stockInches + net) / 144).toFixed(2)} bd ft net`);
   });
   it('at 1/16" the blank is already on the grid: the pieces are 4-1/16", unchanged', () => {
     const doc = docAt(through(boxParts(0.75, 4.0625)), IMPERIAL);
@@ -864,16 +886,16 @@ describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
     expect(placedIds(p).filter((id) => list.keys!.pieces.some((b) => b.id === id || id.startsWith(`${b.id}#`)))).toEqual([]);
   });
 
-  it('by the board foot (oak): a keys line at the keys\' own thickness, after the parts\' line, net × waste, priced', () => {
+  it('by the board foot (oak): the keys FOLD into the 3/4" line, named, net × waste, priced (fu 786)', () => {
     const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
     const { list, p } = buy(frame('oak'), shop);
     const net = list.keys!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
     expect(net).toBe(4 * 0.5 * 1 * 0.125);
     const lines = p.entries[0]!.lines;
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(1);
     const bf = (x: number) => (x / 144).toFixed(2);
-    expect(lines[1]).toBe(`Oak — 1/8" keys: buy ${bf(net * 1.3)} bd ft (${bf(net)} bd ft net × 1.3) · $${((net * 1.3 / 144) * 1000).toFixed(2)}`);
-    expect(lines[0]).toBe(buy(frame('oak', false), shop).p.entries[0]!.lines[0]);
+    const total = list.groups[0]!.stockInches + net;
+    expect(lines[0]).toBe(`Oak — 3/4" with the 1/8" keys: buy ${bf(total * 1.3)} bd ft (${bf(total)} bd ft net × 1.3) · $${((total * 1.3 / 144) * 1000).toFixed(2)}`);
   });
 
   it('walnut keys in a maple frame buy walnut (a key-only material), the maple entry untouched', () => {
@@ -894,7 +916,7 @@ describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
     expect(e.layouts[0]!.nesting.sheets[0]!.parts.map((q) => q.boardId).sort()).toEqual(list.keys!.pieces.map((b) => b.id).sort());
   });
 
-  it('a splined frame beside a keyed one: the splines line, then the keys line', () => {
+  it('a splined frame beside a keyed one: one line naming the splines, then the keys (fu 786)', () => {
     const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 } });
     const sp = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'oak' })) };
     const plan = splinePlan(sp, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
@@ -902,6 +924,6 @@ describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
     const keyedBoards = frame('oak').boards.map((b) => ({ ...b, id: `${b.id}k`, name: `${b.name} k`, position: [b.position[0] + 30, b.position[1], b.position[2]] as Board['position'] }));
     const doc: FlatDocument = { ...createDocument('F'), boards: [...(applySplines(sp, plan).boards as Board[]), ...keyedBoards] };
     const lines = buy(doc, shop).p.entries[0]!.lines;
-    expect(lines.map((l) => l.split(':')[0])).toEqual(['Oak — 3/4"', 'Oak — 1/8" splines', 'Oak — 1/8" keys']);
+    expect(lines.map((l) => l.split(':')[0])).toEqual(['Oak — 3/4" with the 1/8" splines and the 1/8" keys']);
   });
 });

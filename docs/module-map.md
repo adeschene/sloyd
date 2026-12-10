@@ -74,7 +74,7 @@ src/
 ├── units/            length.ts (Units; parseLength/formatLength(…, units)/canBeginLength; capture set {0-9 . -}; formatMm,
 │                     formatLengthBare, formatSize, floorToTick, ceilToTick; inv 52), nominal.ts
 │                     (NOMINAL_SECTIONS, nominalName — EXACT at 1e-9, either order —, stockLengthText: whole feet `8′`),
-│                     quantity.ts (board/square feet, two decimals fixed; weight and density text: formatWeight, formatDensity, densityText, parseDensity, densityLimitText — weight, inv 63)
+│                     quantity.ts (board/square feet, two decimals fixed; weight and density text: formatWeight, formatDensity, densityText, parseDensity, densityLimitText — weight, inv 63; a hardware type's weight EACH, fu 522: massEachText (oz under 1 lb / g under 1 kg; the ROUNDED value decides the unit; a would-be 0 reads `under 0.1 oz` / `under 0.1 g`, formatWeight's rule), parseMassEach (oz, lb, g, kg; a bare number oz / g; refused ≤ 0 or over 100 lb), massEachLimitText)
 ├── document/
 │   ├── types.ts          Board, Cut, Shape, ShapedBoard, StoredBoard, Instance, Definition,
 │   │                     SloydDocument, FlatDocument, MATERIALS, sheet stock, HoleRow (`Board.holes`, `Shape.holes`);
@@ -146,7 +146,7 @@ src/
 │   │                     `topAt` the seat's top, the shoulder clearing the underside, the length rounded UP to tenonStep), legTenonPlan
 │   │                     (fitTop judged by tenonFaults), fitLegs (every storage group judged against its own seat; socketsDisagree;
 │   │                     Level the ends' refusal refuses all; a faulted fit named in `note`), changesNothing (inv 4)
-│   ├── stretchers.ts     Add stretcher and Fit the stretcher again (splayed legs chunk 3, inv 60), the ONE planner, pure, no → units
+│   ├── stretchers.ts     Add stretcher and Fit the stretcher again (splayed legs chunk 3, inv 60), the ONE planner, pure, no → units; stretcherOverlapNotes (fu 1004 (e): Add's overlap notes through addedOverlaps)
 │   │                     edge (a TYPE-only `Units`; its sentences come from stretcherText.ts and carry no length): rungLine (the legs' axis points at y = h, exactly one of X/Z apart by > 1e-6,
 │   │                     made exactly axis-aligned; out of reach / not square), shoulderStation (the four corner lines' exits from
 │   │                     the leaned bodies — bodySpans, THE line-vs-body clip, cornerExits —, the largest), gapOf (the shoulder gap,
@@ -181,7 +181,7 @@ src/
 │   │                     overlap refused as different holes, holeFaults on a trial document, then the apron's own rows, ruling C2; `keep` and
 │   │                     `except` for Fit again; `legs` through legsByTarget, `notes`), defaultTop, defaultLegDepth (the same-depth trial from an
 │   │                     adjacent face, ruling C1: 5/16" on the stool, 9 mm metric), apronOf (THE finder: an unleaned level on-edge part whose ends'
-│   │                     dowel rows find two different upright legs, seated or by body reach, a dowelled one seated only when cut as framed, `cutAsFramed`, its world wood against `apronFrame`'s, never stored flags, fu 705; the dowel fields, top, offset and stagger read back), apronOverlapNotes (fu 704: Add's overlap notes, the design check's overlaps with the new apron, `apronOverlapNote`),
+│   │                     dowel rows find two different upright legs, seated or by body reach, a dowelled one seated only when cut as framed, `cutAsFramed`, its world wood against `apronFrame`'s, never stored flags, fu 705; the dowel fields, top, offset and stagger read back), apronOverlapNotes (fu 704: Add's overlap notes through designCheck.ts' addedOverlaps, `apronOverlapNote`),
 │   │                     apronRefitPlan (the closure, one member per stored apron, each through apronPlan with `keep` and `except`; rows moved in
 │   │                     place, ids kept; throws for a non-apron). The TENON branch (apron tenons spec §4.1, §4.2; `joint: 'tenons'`,
 │   │                     TenonApronOptions; `joint` absent is dowels): apronFrame called UNCHANGED, then the stock grown by both tenons and its
@@ -608,6 +608,7 @@ src/
 │   │                     slope from the long point, the other way from a named side (a frame miter's NEARER thickness side, a case miter's own stationFrom side of
 │   │                     the width); `across` null centred to 1e-9; biscuitText's lines print it, splineText's miterSlotCutLines groups by `across` exactly);
 │   │                     tests miterSlots.biscuit / .biscuitFaults / .biscuitLines .test.ts, section.biscuit.test.ts
+│   │                     lensVolume (fu 835: a lens's `near` area × the kerf; weight reads the DRAWN lens);
 │   │                     THE LENS CORE (butt biscuits, inv 70; the miter readers pinned bit for bit by miterSlots.lensIdentity.test.ts and its snapshot): lensOn(f,
 │   │                     mouth, long, depth, kind) (biscuitLens' body moved verbatim, over any SlotFace; biscuitLens is now its thin miter entry point),
 │   │                     lensHullOf / lensPlanesOf / lensVoidOf (slotHull's, slotPlanes' and slotVoid's biscuit bodies), lensLines(l, mouth) (the mouth and the
@@ -647,7 +648,7 @@ src/
 │   │                     `sa.material ?? part a's`, `through`; a THROUGH blank's long is the OWN-FRAME union `U + max(0,sa,sb) − min(0,sa,sb)` of the
 │   │                     `throughShear`s, never world corners, rounded UP to the grid; `throughSplineSpan` the unrounded number, for its test),
 │   │                     throughSplineHalves (through pairs only: each part's `throughSlotPieces`, board-local, by flat id, the spline's material),
-│   │                     splineFills (pairs whose `sa` stores a material only: each joined slot's filled volume, for weight; then each EMPTY fault-free non-biscuit slot as `material: null`, fu 794), miterCorners
+│   │                     splineFills (pairs whose `sa` stores a material only: each joined slot's filled volume, for weight; then each EMPTY fault-free non-biscuit slot as `material: null`, fu 794; and every FAULT-FREE biscuit slot, miter or FACE, paired or not, as `material: null` at its DRAWN lens's `lensVolume`, fu 835), miterCorners
 │   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end; its candidate test is cornerCandidates, shared
 │   │                     with keyedMiters' keyCorners, each planner's words a CornerWords), SplineFields, splinePlan (THE planner, pure:
 │   │                     fields, corners, already-slotted, Auto depth then stops (stock faces, angle cuts and rect cut regions: regionNeed, SM-R14) then `long`
@@ -1137,7 +1138,9 @@ src/
 │   │                     PACK_SIZE_MAX, canonicalHardware (order: type, typed before linked, then `row`), copyHardwareUse/sameHardware/sameHardwareType, withHardwareUse, withHardwareLink
 │   │                     (a link: `row` ABSENT on a typed entry), pruneHardwareLinks (`edit()` drops a link whose row is gone), mergeHardware
 │   │                     (Ungroup; typed entries only); schema 36's `row` (inv 55); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
-│   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): hardwareTotals (a part per placement, an assembly per placement of
+│   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): selectionHardware (fu 522: a selection's own holders' stored entries per
+│   │                     type, each OCCURRENCE once via `isCovered`, a nested assembly per placement inside it; never the derived joint lines), unmarkedBiscuitNames
+│   │                     (fu 835: biscuit sizes with joint pairs and no marked type, named as a planner names the type; gated on a stored slot, memoised); hardwareTotals (a part per placement, an assembly per placement of
 │   │                     (fu 677: `dowelPairs` (gated, memoised) and the `Dowel joints` line per marked dowel type, one per pair of its diameter;
 │   │                     `hasDowelRowOf` for the in-use count; `newDowelType`, the type Add apron and Dowel the miters add in their own edit)
 │   │                     its definition, the project once; hidden parts count; where-used lines per STORED holder), hardwareUsedBy, hardwareLinkedBy (fu 668: the holders whose use is a hole-row LINK; the delete refusal then adds `HARDWARE_LINK_REMOVAL`; `HARDWARE_LINK_POINTER` is shown under a part's link lines), holderHardware
@@ -1253,15 +1256,15 @@ src/
 │   ├── labels.ts         THE part-label home (part labels): LABEL_STOCKS (Avery 5160–5164, L7159–L7165: v1's four exact, fu 528's seven derived), defaultStock (by id), the typed stock (fu 528: CustomGeometry in inches, customStock, toCustom, geometryOf, customFault the ONE decider, customFontPt, CUSTOM_MIN_SIZE),
 │   │                     stockCells, cellBox, labelsOf (one PartLabel per piece, from buildCutList; a banded piece's `finished` line from its own board, fu 531), hardwareLabelsOf (fu 531: one HardwareLabel per type from hardwareTotals), isHardwareLabel, pagesOf (generic; startAt) (→ units)
 │   ├── weight.ts         THE weight home (inv 63): woodVolume (boardBodies volumes, memoised on PartGeometry), stripVolume, coreWeight,
-│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; an empty one (`material: null`, fu 794/809) `−vol·ρ_part`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills, then keyedMiters' keyFills, then looseTenons' looseFills (gated on hasLooseCandidates; inv 71's equal-volume swap), JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); stockWeights (fu 996: Buying's total, the ONE sum of the stock bought, no-density materials named); stockWeight (fu 995: the stock BOUGHT, `buildPurchase`'s `bought` volume at the catalog density; Buying's As bought note its only reader); weightByMaterial (fu 524, Buying: weightOf split by material, the same terms, null where no density; the known values sum to weightOf and the nulls are its unweighed); tipDensities (fu 525: the tip check's ONE density read; per grounded part, null unless two or more distinct, all-known densities); numbers only (no → units)
+│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; an empty one (`material: null`, fu 794/809) `−vol·ρ_part`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills (gated on a miter OR face slot, fu 835), then keyedMiters' keyFills, then looseTenons' looseFills (gated on hasLooseCandidates; inv 71's equal-volume swap), JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); stockWeights (fu 996: Buying's total, the ONE sum of the stock bought, no-density materials named); stockWeight (fu 995: the stock BOUGHT, `buildPurchase`'s `bought` volume at the catalog density; Buying's As bought note its only reader); weightByMaterial (fu 524, Buying: weightOf split by material, the same terms, null where no density; the known values sum to weightOf and the nulls are its unweighed); tipDensities (fu 525: the tip check's ONE density read; per grounded part, null unless two or more distinct, all-known densities); the HARDWARE term (fu 522): hardwareWeight (Σ `total × weight` over hardware.ts' hardwareTotals of the STORED doc, never a flat one; a type in use with no weight and an unmarked biscuit size (`unmarkedBiscuitNames`) named in `WeightSummary.unweighedHardware`; a Domino- or dowel-marked type never weighed, never named), selectionHardwareWeight (hardware.ts' selectionHardware, weighed alike), withHardware (wood + hardware, the two lists kept apart; the cut list's project line, Plans and Properties add it, `CutList.pounds` and Buying stay wood); numbers only (no → units)
 │   ├── purchase.ts       (by the piece: the cheapest of a plan per preferred opener when priced, fu 269) ShopSettings + defaultShop/validateShop (browser-level prices; built-in AND custom-shaped ids
 │   │                     validated by kind; a top-level `extra` folded back on read); buildPurchase (its optional `bought` map, fu 995: the stock volume each material's lines buy; the purchase itself unchanged): the cut
 │                         list's Buying section (bd ft × waste, packed boards swapped down to the cheapest size
 │                         that still holds them — a heuristic, sheets × price), every string built here (→ units);
-│                         glue-ups (fu 268): gluePlan (N equal strips, GLUE_WIDTH_/GLUE_LENGTH_ALLOWANCE; the thickness needing the fewest, ≤ GLUE_MAX_STRIPS, fu 564) ONLY where a part's
+│                         glue-ups (fu 268): gluePlan (N equal strips, the project's `stock.glueWidth` / `glueLength`, fu 557, passed as `GlueAllowances`; the thickness needing the fewest, ≤ GLUE_MAX_STRIPS, fu 564) ONLY where a part's
 │                         reason is `too wide` and it is not an edging strip; glueStripPart (the `#glue:` id → its part)
 │                         splines (splined miters §6): `list.splines.pieces` are packed with their material's parts by the piece (a row's
-│                         note said once); board-foot and sheet buy them on their own line per thickness (`<material> — <t> splines`, its own nesting)
+│                         note said once); board-foot FOLDS each thickness into the thinnest group line of the material at least as thick (`<group> with the <t> splines`, fu 786; a thickness no group supplies keeps its own line), sheet buys them on their own line per thickness (`<material> — <t> splines`, its own nesting)
 │                         keys (keyed miters §6): `list.keys.pieces` the same way, after the splines (`<material> — <t> keys`, layout key `keys|<t>`);
 │                         a key-only material gets its own entry; a spline or key piece (`thinPiece`) is never glued up
 │                         loose tenons (inv 71): `list.looseTenons.pieces` the same way, after the keys (`looseTenonStockLabel`, layout kind `loose`;
@@ -1341,7 +1344,7 @@ src/
 │   ├── shopWords.ts      directions in shop words for a PERSON (no → units): faceWord (top/bottom; inside/outside toward the
 │   │                     frame's centre — a placement's own parts, else the piece; centred → left/right/front/back, +z the
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)
-│   ├── designCheck.ts    checkDesign; worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
+│   ├── designCheck.ts    checkDesign; addedOverlaps (fu 704, 1004 (e): the parts an ADDED part runs into, the check's own overlaps; read by Add apron's and Add stretcher's notes); worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
 │   │                     isHeld: HELD WITHOUT ME (D6, R8a) in (a) and (c)'s side lap, N1-d's joint guard in (d) (R8b, T7g amended), `innerTop` (the cleat under a top); groundedSet takes a second skip; inv 39
 │   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND biscuitJoints AND keyJoints AND looseTenonJoints (inv 39 (d), the seventh kind `loose` gated on hasLooseCandidates, inv 71; built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);
@@ -1437,7 +1440,8 @@ src/
 │   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), `ownPatch` (updateBoards' LATER
 │   │                     target of a Shape: own keys plus the mate's, fu 1002), setKerf (refuses a kerf outside [0, 1):
 │   │                     headRefusal (the head's legality and added-fault sentences, one each, before any mutation), the Head select's edits, the two screw presets
-│   │                     the loader DEFAULTS one there, so storing it would be silently replaced, fu 98),
+│   │                     the loader DEFAULTS one there, so storing it would be silently replaced, fu 98), setGlueWidth / setGlueLength (fu 557:
+│   │                     the same rule, outside [0, 1) / [0, 12), `GLUE_WIDTH_LIMIT` / `GLUE_LENGTH_LIMIT`),
 │   │                     hiddenIds, copyInRow, group/link/unique actions (invs 4, 24, 34, 42–46); mirrorLinkedPart (the
 │   │                     Mirrored checkbox: flag + turn inverseTurn(2a + r), world X, inv 46); linkBoards' part-level flags;
 │   │                     setLean (one write per Shape; keepSign / rakeSign / splaySign; `square` — the Set, a first lean square-set,
@@ -1659,7 +1663,7 @@ src/
 │                     (THE pure band rows: newBandRow, fromDraft, bandRowRefusal — an ADDED fault judged against the STORED band
 │                     types, a name clash refused only when typed —, planBandTypes, rebaseBandRows; kind from `+ Add band type ▾`,
 │                     never a select, P3; delete refused while used, `Used by N parts` in world parts); its Hardware section on hardwareTypesDraft.ts (THE pure
-│                     hardware rows/refusals: name, clash, pack size, price; delete refused while used, `Used by N — remove it from them first.`); CutList's Buying section A type marked `biscuit` (inv 55) shows the note `Counted from the biscuit joints` in MaterialsDialog (BI-R8: the plan named Hardware.tsx); `fromDraft` carries the marker through a kept row and `sameHardwareType` compares it (each tested).
+│                     hardware rows/refusals: name, clash, pack size, price, weight each (fu 522: in the project's units through `HardwareCtx.units`, empty = none, an untouched field keeps the stored pounds exactly; no field — `weighsAsHardware` — on a Domino- or dowel-marked type, whose stored weight is carried); delete refused while used, `Used by N — remove it from them first.`); CutList's Buying section A type marked `biscuit` (inv 55) shows the note `Counted from the biscuit joints` in MaterialsDialog (BI-R8: the plan named Hardware.tsx); `fromDraft` carries the marker through a kept row and `sameHardwareType` compares it (each tested).
 │                     AngleCuts (the Angles section: "+ Add ▾" — Taper, Miter, Miter both ends, Bevel, Chamfer —
 │                     and one row per kind; joints on featured parts: `updateAngleCut`'s refusal reaches the row alert, a typed field's own
 │                     error keeping its text), AngleField (DimensionField with a degree parse/format; max floored to 0.1°; `min0`, a mixed
@@ -1925,7 +1929,7 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   error, null when nothing was spent; every spent cost prints through `formatCost` (`< $0.01`, never `≈ $0.00`; fu 168).
 - **`store.ts`**: `copyInRow` and `duplicateBoards` share `copyBoard` so they cannot drift.
   `undo`, `redo` and `deleteBoards` are refused while `gesturing` (fu 208/209: mid-drag they lost or merged the drag's entry).
-  `setKerf` refuses a kerf outside [0, 1) (fu 98; why: the tree).
+  `setKerf` refuses a kerf outside [0, 1) (fu 98; why: the tree); `setGlueWidth` / `setGlueLength` outside [0, 1) / [0, 12) (fu 557).
   `edit()` refuses a document holding a non-finite number (`allFinite`, code review R4): JSON stores it as `null` and the loader
   then refuses the project. Typed text cannot produce one (`parseLength` reads non-finite text as unparseable); this is the backstop.
   `unlinkBoards` prunes a Shape left with no user (S2), as every other `dissolveShapes` caller does; since fu 905 round 2 it calls

@@ -559,6 +559,30 @@ describe('MaterialsDialog — the Hardware section (hardware spec §5.2)', () =>
     expect(section().getByRole('textbox', { name: 'Hinge: price per pack' })).toHaveValue('3.5');
     expect(section().getByRole('textbox', { name: 'Screw: price per pack' })).toHaveValue('');
   });
+  // Fu 522 (hardware weight spec §6): `Weight each` after Price per pack, in the project's units; none on a Domino or dowel type.
+  it('a Weight each field: shown in the project\'s units, typed, saved in pounds; a bad one refuses Save', async () => {
+    const { onSave } = openHw({ hardwareTypes: [{ ...hinge, weight: 0.125 }, screws] });
+    expect(section().getByRole('textbox', { name: 'Hinge: weight each' })).toHaveValue('2 oz');
+    expect(section().getByRole('textbox', { name: 'Screw: weight each' })).toHaveValue('');
+    fireEvent.change(section().getByRole('textbox', { name: 'Screw: weight each' }), { target: { value: '0' } });
+    expect(saveBtn()).toBeDisabled();
+    expect(section().getByRole('textbox', { name: 'Screw: weight each' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Weight each must be above 0 and at most 100 lb, or empty.')).toBeInTheDocument();
+    fireEvent.change(section().getByRole('textbox', { name: 'Screw: weight each' }), { target: { value: '0.1' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].plan.hardwareTypes).toEqual([{ ...hinge, weight: 0.125 }, { ...screws, weight: 0.1 / 16 }]);
+  });
+  it('metric: a stored weight reads in grams; no Weight each field on a Domino- or dowel-marked type', () => {
+    const dom: HardwareType = { id: 'd', name: 'Dominos', packSize: 100, pricePerPack: null, domino: '5x30' };
+    const dow: HardwareType = { id: 'w', name: 'Dowels', packSize: 100, pricePerPack: null, dowel: 0.375 };
+    const bis: HardwareType = { id: 'b', name: '#20 biscuits', packSize: 100, pricePerPack: null, biscuit: '20' };
+    openHw({ hardwareTypes: [{ ...hinge, weight: 0.125 }, dom, dow, bis], units: { display: 'metric-mm', precision: 16 } });
+    expect(section().getByRole('textbox', { name: 'Hinge: weight each' })).toHaveValue('57 g');
+    expect(section().queryByRole('textbox', { name: 'Dominos: weight each' })).toBeNull();
+    expect(section().queryByRole('textbox', { name: 'Dowels: weight each' })).toBeNull();
+    expect(section().getByRole('textbox', { name: '#20 biscuits: weight each' })).toHaveValue('');
+  });
   it('a preset adds a prefilled row, saved with the list', async () => {
     const { onSave } = openHw();
     addPreset('Shelf pin');

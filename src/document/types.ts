@@ -657,6 +657,9 @@ export interface HardwareType {
   /** Present only on a project's DOWEL type (schema 52, fu 677): a DIAMETER in inches; this type counts one dowel per dowel pair of
    *  that diameter (`dowelPairings`, to 1e-9). One marked type per diameter. */
   dowel?: number;
+  /** POUNDS per piece (schema 53, fu 522): finite and > 0; absent = no weight (never stored 0). `weight.ts`' hardware term reads
+   *  it; a Domino- or dowel-marked type is never weighed as hardware (its wood is already weighed), so its weight is ignored. */
+  weight?: number;
 }
 
 /** `count` of hardware type `type` carried by a part, an assembly or the project. With `row`, a LINK: `count` per hole of that
@@ -689,8 +692,10 @@ export interface SloydDocument {
    * 1/8", a thin-kerf blade less, a CNC router 1/4" — that belongs to the
    * person, so it travels with their file and is undoable like anything else.
    * Sheet SIZE deliberately lives on MATERIALS instead; see SheetStock.
+   * `glueWidth` / `glueLength` (schema 53, fu 557): the glue-up allowances, inches, a strip's extra width and length
+   * (`gluePlan`); always present, defaulted on load like `kerf`.
    */
-  stock: { kerf: number };
+  stock: { kerf: number; glueWidth: number; glueLength: number };
   /**
    * Tape-measure guide points. Document-level like `stock`, so the v5 -> v6
    * migration step has no rawBoards.map — see document.ts.
@@ -780,6 +785,14 @@ export const DEFAULT_MATERIAL = 'pine';
 
 /** Inches. A standard table-saw blade. */
 export const DEFAULT_KERF = 0.125;
+
+/** Inches: the glue-up allowances' defaults (fu 557, schema 53; `stock.glueWidth` / `stock.glueLength`): a strip's extra width,
+ *  for jointing its edges, and extra length, to trim the panel's ends square. */
+export const DEFAULT_GLUE_WIDTH = 1 / 8;
+export const DEFAULT_GLUE_LENGTH = 1;
+/** Inches, exclusive: the loader keeps a glue allowance in [0, max) and DEFAULTS one outside (as `kerf`'s "a typo, not a saw"). */
+export const GLUE_WIDTH_LIMIT = 1;
+export const GLUE_LENGTH_LIMIT = 12;
 
 /** How a material is made, fixed at creation (custom materials spec §2.2). */
 export type MaterialKind = 'solid' | 'sheet-veneered' | 'sheet-plain';

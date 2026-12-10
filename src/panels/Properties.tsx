@@ -3,6 +3,7 @@ import { useStore } from '../store/store';
 import { isSheetGood, pocketCells, cutShape, storedAsShape, cutRemovesNothing, findTenons, positionAxisOf, linkPlan, postureRefusal, storageKey, mirroredAt, worldParts, catalogOf, pickerLibrary, materialKind, instanceAt, parentPath, placementsOf, instanceRefs, containerAt, partAt, isShaped, flatDocument, selectionWeight } from '../document/document';
 import { looseJointsOf } from '../document/looseTenons';
 import { weightSentence } from '../document/cutlist';
+import { selectionHardwareWeight, withHardware } from '../document/weight';
 import { DimensionField } from './DimensionField';
 import { NameField } from './NameField';
 import { ActionBar, COPY_IN_ROW } from './ActionBar';
@@ -450,7 +451,9 @@ function SelectionWeight() {
     const flat = flatDocument(doc);
     const ids = new Set(flat.boards.filter((b) => selectedIds.some((id) => b.id === id || b.id.startsWith(`${id}/`))).map((b) => b.id));
     // The loose joints from `looseJointsOf`, recognised once per document and shared with the Viewport's halves (fu 910).
-    return weightSentence(selectionWeight(flat, ids, looseJointsOf(doc)), catalogOf(doc), doc.units);
+    // Plus the hardware the selection's OWN holders carry (fu 522), read off the STORED doc; never the derived joint lines.
+    const wood = selectionWeight(flat, ids, looseJointsOf(doc));
+    return weightSentence(withHardware(wood, selectionHardwareWeight(doc, new Set(selectedIds))), catalogOf(doc), doc.units);
   }, [doc, selectedIds]);
   return <p className="props-weight">Weight <span aria-label="Weight">{text}</span></p>;
 }
