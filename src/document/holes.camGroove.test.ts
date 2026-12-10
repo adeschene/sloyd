@@ -32,6 +32,14 @@ const heightOf = (cam: Pick<Hole, 'axis' | 'dir' | 'centre'>, p: readonly number
   return cam.dir * (p[a]! - cam.centre[a]!);
 };
 const same = (p: readonly number[], q: readonly number[]) => p.every((v, i) => Object.is(v, q[i]));
+/** P lies on the BOLT's side of the cam (its `b` from the cam's centre opposite the bolt's dir) and within r of its loop
+ *  neighbour(s): a sign flip of P's `b` lands it ~2R away on the far side. */
+function onBoltSide(bolt: Hole, P: readonly number[], neighbours: readonly (readonly number[])[]) {
+  const { b } = axes(bolt);
+  const cam = bolt.mate!;
+  expect(Math.sign(P[b]! - cam.centre[b]!)).toBe(-bolt.dir);
+  for (const q of neighbours) expect(Math.hypot(P[0]! - q[0]!, P[1]! - q[1]!, P[2]! - q[2]!)).toBeLessThan(bolt.radius);
+}
 
 describe('camGroove (fu 599)', () => {
   it('null for a clear pair and for an unpaired hole', () => {
@@ -68,6 +76,8 @@ describe('camGroove (fu 599)', () => {
     expect(g.loop).toHaveLength(HOLE_SEGMENTS - 1 + 2);
     expect(g.loop[0]).toBe(g.P[0]);
     expect(g.loop[g.loop.length - 1]).toBe(g.P[1]);
+    onBoltSide(bolt, g.P[0], [g.loop[1]!]);
+    onBoltSide(bolt, g.P[1], [g.loop[g.loop.length - 2]!]);
   });
 
   it('the loop runs P₁, the above-floor generators from P₁\'s side (descending ring order), P₂', () => {
@@ -124,6 +134,8 @@ describe('camGroove (fu 599)', () => {
     ring.forEach((p, k) => { if (heightOf(cam, p) > heightOf(cam, ring[ext]!)) ext = k; });
     const L = camLoop(bolt);
     g.loop.forEach((p, k) => expect(k === ext ? p === P : same(p, L[k]!)).toBe(true));
+    const n = HOLE_SEGMENTS;
+    onBoltSide(bolt, P, [g.loop[(ext - 1 + n) % n]!, g.loop[(ext + 1) % n]!]);
   });
 
   it('a touching P that falls on a cam far-ring vertex IS that vertex (R2)', () => {
@@ -178,6 +190,19 @@ describe('camGroove (fu 599)', () => {
     for (const P of g.P) expect(Object.is(P[a], floor)).toBe(true);
     expect(g.below.length).toBe(h.below.length);
     expect(g.loop.length).toBe(h.loop.length);
+    onBoltSide(minSide.bolt, g.P[0], [g.loop[1]!]);
+    onBoltSide(minSide.bolt, g.P[1], [g.loop[g.loop.length - 2]!]);
+    // The groove mirrors: thickness reflects ring index k to n − k (θ → −θ), so `below` is the reflected set, and the
+    // crossings swap ends (entering ↔ leaving) with the same `b` and `c`; `a` reflects about mid-thickness.
+    const n = HOLE_SEGMENTS;
+    expect([...g.below].sort((x, y) => x - y)).toEqual(h.below.map((k) => (n - k) % n).sort((x, y) => x - y));
+    const { b: bb, c } = axes(minSide.bolt);
+    for (let i = 0; i < 2; i += 1) {
+      const p = g.P[i]!; const q = h.P[1 - i]!;
+      expect(Math.abs(p[bb]! - q[bb]!)).toBeLessThan(1e-12);
+      expect(Math.abs(p[c]! - q[c]!)).toBeLessThan(1e-12);
+      expect(Math.abs(p[a]! - (0.75 - q[a]!))).toBeLessThan(1e-12);
+    }
   });
 
   describe('a generator within FLOOR_SNAP of the floor counts as on it', () => {

@@ -580,9 +580,15 @@ function grooveOf(bolt: Hole, n: number): CamGroove | null {
   }
   const isBelow = (k: number) => s[(k + n) % n]! > 0;
   let first = 0;
-  while (!(isBelow(first) && !isBelow(first - 1))) first += 1;   // dipping: the extreme vertex is below by > DIP_MIN
+  while (!(isBelow(first) && !isBelow(first - 1))) {             // dipping: the extreme vertex is below by > DIP_MIN
+    first += 1;
+    if (first >= n) throw new Error('camGroove: a dipping pair with no generator below the floor');
+  }
   const below: number[] = [];
-  for (let k = first; isBelow(k); k += 1) below.push(k % n);
+  for (let k = first; isBelow(k); k += 1) {
+    if (below.length >= n) throw new Error('camGroove: every generator below the floor');
+    below.push(k % n);
+  }
   const last = below[below.length - 1]!;
   const bottom = ringOf(bolt, bolt.depth, n);
   const bottomB = bolt.centre[b]! + bolt.dir * bolt.depth;   // as ringOf writes the bottom ring's `b`
