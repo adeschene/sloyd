@@ -160,3 +160,17 @@ describe('Key again (fu 806)', () => {
     expect(screen.getByText('Keyed 4 corners, 2 keys each')).toBeTruthy();
   });
 });
+
+describe('Remove keys (R3)', () => {
+  it('one selected keyed part shows Key again, Remove keys and the count; a press removes in one undo entry', async () => {
+    const user = userEvent.setup();
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().keyMiters(BOX, { ...AUTO, count: 1 }); });
+    open(s().doc, ['f']);
+    expect(screen.getByRole('button', { name: 'Key again' })).toBeTruthy();
+    expect(screen.getByText('4 key kerfs')).toBeTruthy();
+    const past = s().past.length;
+    await user.click(screen.getByRole('button', { name: 'Remove keys' }));
+    expect(s().past.length).toBe(past + 1);
+    expect(screen.getByText('Removed 4 key kerfs.')).toBeTruthy();
+  });
+});

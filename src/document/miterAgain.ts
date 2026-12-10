@@ -1,14 +1,14 @@
 import type { Board, MiterKey, MiterSlot, SloydDocument } from './types';
 import { flatDocument } from './tree';
-import { assertCovers, jointKey, sharedOutsideSelection, stripPerGroup } from './biscuits';
+import { assertCovers, jointKey, sharedOutsideSelection, stripPerGroup, type RemovePlan } from './biscuits';
 import { isThroughSlot, miterSlotsOf, slotFace, slotMiter, withMiterSlots } from './miterSlots';
 import { miterKeysOf, withMiterKeys } from './miterKeys';
 import { isBiscuitSlot } from './biscuitModel';
 import { miterLongSide } from './angleCuts';
-import { findCorners, splinePlan, type FoundCorner, type Side, type SplineFields, type SplineKept, type SplinePlan } from './splines';
-import { keyCorners, keyPlan, type KeyFields, type KeyKept, type KeyPlan } from './keyedMiters';
-import { SPLINE_AGAIN_NOTHING, splineAgainLinked } from './splineText';
-import { KEY_AGAIN_NOTHING, keyAgainLinked } from './keyText';
+import { findCorners, splineJoints, splinePlan, type FoundCorner, type Side, type SplineFields, type SplineKept, type SplinePlan } from './splines';
+import { keyCorners, keyJoints, keyPlan, type KeyFields, type KeyKept, type KeyPlan } from './keyedMiters';
+import { SPLINE_AGAIN_NOTHING, SPLINE_REMOVE_NOTHING, splineAgainLinked } from './splineText';
+import { KEY_AGAIN_NOTHING, KEY_REMOVE_NOTHING, keyAgainLinked } from './keyText';
 import { EPS } from './tolerance';
 
 /*
@@ -123,3 +123,69 @@ export function keyAgainPlan(doc: SloydDocument, ids: readonly string[], f: KeyF
   assertCovers(stripped, plan.parts, 'keyAgainPlan');
   return plan;
 }
+
+/*
+ * ---- REMOVE SPLINES, REMOVE KEYS (R3, fu 771 + 806; `removeBiscuitsPlan`'s pattern): the selection's spline slots (kerfs) and each
+ *      one's recognised partner, with NO finder (a leaning part, a compound miter or an end in two corners would refuse it, and those
+ *      slots would be removable only one at a time). ---- */
+
+type Kind = 'spline' | 'key';
+
+/**
+ * The slots (kerfs) Remove takes among world parts `ids`, as world part id → ids, or the first refusal sentence: the ONE walk under
+ * `removeMiterPlan` and `removableMiterCount`. Every SPLINE slot (a miter slot that is not a biscuit slot) or every kerf on a
+ * selected part; each one's partner from the ONE recogniser (`splineJoints` / `keyJoints`) wherever it is (a recognised joint is
+ * taken whole); a biscuit slot, a face slot or a bore is never named. Nothing found: `SPLINE_REMOVE_NOTHING` / `KEY_REMOVE_NOTHING`.
+ * The shared-storage refusal (C9) runs over every part written, partners included. Nothing is written here.
+ */
+function removeDrop(doc: SloydDocument, ids: readonly string[], kind: Kind): Map<string, Set<string>> | string {
+  const flat = flatDocument(doc);
+  const picked = new Set(ids);
+  const own = (b: Board): readonly { id: string }[] => (kind === 'spline' ? miterSlotsOf(b).filter((x) => !isBiscuitSlot(x)) : miterKeysOf(b));
+  const drop = new Map<string, Set<string>>();
+  const take = (part: string, id: string) => drop.set(part, (drop.get(part) ?? new Set()).add(id));
+  for (const b of flat.boards) if (picked.has(b.id)) for (const x of own(b)) take(b.id, x.id);
+  if (drop.size === 0) return kind === 'spline' ? SPLINE_REMOVE_NOTHING : KEY_REMOVE_NOTHING;
+  const pairs = kind === 'spline'
+    ? splineJoints(flat).flatMap((j) => j.pairs.map((p) => ({ a: j.a, b: j.b, sa: p.sa, sb: p.sb })))
+    : keyJoints(flat).flatMap((j) => j.pairs.map((p) => ({ a: j.a, b: j.b, sa: p.ka, sb: p.kb })));
+  for (const p of pairs) {
+    const [a, b] = [flat.boards[p.a]!.id, flat.boards[p.b]!.id];
+    if (drop.get(a)?.has(p.sa)) take(b, p.sb);
+    if (drop.get(b)?.has(p.sb)) take(a, p.sa);
+  }
+  const shared = sharedOutsideSelection(doc, [...drop.keys()], ids);
+  return shared ? (kind === 'spline' ? splineAgainLinked : keyAgainLinked)(shared.part, shared.other) : drop;
+}
+const dropCount = (drop: ReadonlyMap<string, ReadonlySet<string>>) => [...drop.values()].reduce((n, x) => n + x.size, 0);
+
+/**
+ * Remove splines (`kind` 'spline') or Remove keys ('key') among world parts `ids`: the plan, or the first refusal sentence (before
+ * any mutation). The slots and refusals are `removeDrop`'s; the lists are written through the kind's ONE writer (`withMiterSlots` /
+ * `withMiterKeys`) per storage group (`stripPerGroup`: a Shape's users and every placement of a stored part stay in agreement), so
+ * `writePlanned` writes them in ONE document (one `edit()`). `slots` counts both sides of every joint.
+ */
+function removeMiterPlan(doc: SloydDocument, ids: readonly string[], kind: Kind): RemovePlan | string {
+  const drop = removeDrop(doc, ids, kind);
+  if (typeof drop === 'string') return drop;
+  const { parts } = stripPerGroup(doc, drop, (b: Board, off) => (kind === 'spline'
+    ? withMiterSlots(b, miterSlotsOf(b).filter((x) => !off.has(x.id)))
+    : withMiterKeys(b, miterKeysOf(b).filter((x) => !off.has(x.id)))));
+  return { parts, slots: dropCount(drop) };
+}
+
+/** How many slots (kerfs) Remove would take among world parts `ids`, or null where `removeMiterPlan` refuses: the panels' number
+ *  beside the buttons. The SAME walk (`removeDrop`), with nothing written, so it equals `removeMiterPlan(...).slots`. */
+function removableMiterCount(doc: SloydDocument, ids: readonly string[], kind: Kind): number | null {
+  const drop = removeDrop(doc, ids, kind);
+  return typeof drop === 'string' ? null : dropCount(drop);
+}
+
+/** Remove splines (R3, fu 771): `removeMiterPlan` of spline slots. */
+export const removeSplinesPlan = (doc: SloydDocument, ids: readonly string[]) => removeMiterPlan(doc, ids, 'spline');
+/** Remove keys (R3, fu 806): `removeMiterPlan` of kerfs. */
+export const removeKeysPlan = (doc: SloydDocument, ids: readonly string[]) => removeMiterPlan(doc, ids, 'key');
+/** The Spline panel's number beside its buttons: `removableMiterCount` of spline slots. */
+export const removableSplineCount = (doc: SloydDocument, ids: readonly string[]) => removableMiterCount(doc, ids, 'spline');
+/** The Key panel's number beside its buttons: `removableMiterCount` of kerfs. */
+export const removableKeyCount = (doc: SloydDocument, ids: readonly string[]) => removableMiterCount(doc, ids, 'key');

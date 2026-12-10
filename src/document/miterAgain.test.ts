@@ -5,10 +5,12 @@ import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
 import { flatDocument, worldParts } from './tree';
 import { applySplines, splineJoints, splinePlan, type SplineFields } from './splines';
 import { applyKeys, keyJoints, keyPlan, type KeyFields } from './keyedMiters';
-import { keyAgainPlan, splineAgainPlan, type SplineAgainFields } from './miterAgain';
+import { keyAgainPlan, removableKeyCount, removableSplineCount, removeKeysPlan, removeSplinesPlan, splineAgainPlan, type SplineAgainFields } from './miterAgain';
+import { writePlanned } from './splines';
+import { applyBiscuits, biscuitPlan } from './biscuits';
 import { miterSlotFaults } from './miterSlotFaults';
-import { KEY_AGAIN_NOTHING, keyAgainLinked } from './keyText';
-import { SPLINE_AGAIN_NOTHING, SPLINE_SIZE_POSITIVE, splineAgainLinked } from './splineText';
+import { KEY_AGAIN_NOTHING, KEY_REMOVE_NOTHING, keyAgainLinked } from './keyText';
+import { SPLINE_AGAIN_NOTHING, SPLINE_REMOVE_NOTHING, SPLINE_SIZE_POSITIVE, splineAgainLinked } from './splineText';
 
 // Fu 771 + 806 (spec §4): Spline again, Key again.
 
@@ -121,5 +123,63 @@ describe('keyAgainPlan (fu 806)', () => {
     const doc = keyed(two, first, KEY);
     expect(keyAgainPlan(doc, first, KEY)).toBe(keyAgainLinked('Box i1 › Front', 'Box i2 › Front'));
     expect(typeof keyAgainPlan(doc, worldParts(doc).map((b) => b.id), KEY)).toBe('object');
+  });
+});
+
+describe('removeSplinesPlan / removeKeysPlan (R3)', () => {
+  it('one selected part: its spline slots and each one\'s recognised partner, both sides of the joint; the count agrees', () => {
+    const doc = splined(docOf(boxParts(0.75)), BOX, { ...SPLINE, count: 2 });
+    const p = ok(removeSplinesPlan(doc, ['f']));
+    // Front's two ends: 2 slots each, and the partner slots on both sides.
+    expect(p.slots).toBe(8);
+    expect(removableSplineCount(doc, ['f'])).toBe(8);
+    const after = writePlanned(doc, p.parts);
+    expect(slots(after, 'f')).toEqual([]);
+    expect(worldParts(after).find((b) => b.id === 'f')!.miterSlots).toBeUndefined();
+    // Each side keeps only the end it shares with Back.
+    expect([slots(doc, 'l').length, slots(after, 'l').length, slots(after, 'r').length]).toEqual([4, 2, 2]);
+    // The corner Front is not in keeps its slots.
+    expect(slots(after, 'k').length).toBe(4);
+    expect(splineJoints(flatDocument(after))).toHaveLength(2);
+  });
+
+  it('the selected part LAST in the document: its partners earlier in it are taken too (either side of a joint)', () => {
+    const doc = splined(docOf(boxParts(0.75)), BOX, SPLINE);
+    expect(doc.boards.at(-1)!.id).toBe('r');
+    const after = writePlanned(doc, ok(removeSplinesPlan(doc, ['r'])).parts);
+    expect(slots(after, 'r')).toEqual([]);
+    expect(splineJoints(flatDocument(after))).toHaveLength(2);
+    expect(worldParts(after).reduce((n, b) => n + slots(after, b.id).length, 0)).toBe(4);
+  });
+
+  it('a biscuit slot is never taken by Remove splines', () => {
+    const doc0 = splined(docOf(boxParts(0.75)), ['f', 'l'], SPLINE);
+    const doc = applyBiscuits(doc0, ok(biscuitPlan(doc0, ['k', 'r'], { size: null, count: null })));
+    expect(removeSplinesPlan(doc, ['k', 'r'])).toBe(SPLINE_REMOVE_NOTHING);
+    const p = ok(removeSplinesPlan(doc, BOX));
+    const after = writePlanned(doc, p.parts);
+    expect(slots(after, 'k').every((x) => x.biscuit !== undefined)).toBe(true);
+    expect(slots(after, 'k').length).toBeGreaterThan(0);
+  });
+
+  it('keys: the selection\'s kerfs and their partners', () => {
+    const doc = keyed(docOf(boxParts(0.75)), BOX, { ...KEY, count: 1 });
+    const p = ok(removeKeysPlan(doc, ['f', 'k']));
+    expect(p.slots).toBe(8);
+    expect(removableKeyCount(doc, ['f', 'k'])).toBe(8);
+    const after = writePlanned(doc, p.parts);
+    for (const id of BOX) expect(kerfs(after, id)).toEqual([]);
+  });
+
+  it('refusals: nothing to remove; shared storage outside the selection (C9); the counts are null', () => {
+    expect(removeSplinesPlan(docOf(boxParts(0.75)), BOX)).toBe(SPLINE_REMOVE_NOTHING);
+    expect(removeKeysPlan(docOf(boxParts(0.75)), BOX)).toBe(KEY_REMOVE_NOTHING);
+    expect(removableSplineCount(docOf(boxParts(0.75)), BOX)).toBeNull();
+    const { doc: two, first } = twoPlacements();
+    const s1 = splined(two, first, SPLINE);
+    expect(removeSplinesPlan(s1, first)).toBe(splineAgainLinked('Box i1 › Front', 'Box i2 › Front'));
+    expect(removableSplineCount(s1, first)).toBeNull();
+    const k1 = keyed(two, first, KEY);
+    expect(removeKeysPlan(k1, first)).toBe(keyAgainLinked('Box i1 › Front', 'Box i2 › Front'));
   });
 });

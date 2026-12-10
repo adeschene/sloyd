@@ -557,9 +557,9 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdd
       {/* Dovetails spec §4: beside Box joints, two or more parts. */}
       {boards.length >= 2 && <DovetailsSection ids={selectedIds} />}
       {/* Splined miters spec §7.2: beside Dovetails; renders nothing without a mitered corner. */}
-      {boards.length >= 2 && <SplineMiters ids={selectedIds} />}
+      {boards.length >= 1 && <SplineMiters ids={selectedIds} />}
       {/* Keyed miters spec §7.2: directly below Spline the miters; renders nothing without a mitered corner. */}
-      {boards.length >= 2 && <KeyMiters ids={selectedIds} />}
+      {boards.length >= 1 && <KeyMiters ids={selectedIds} />}
       {/* Dowelled miters spec §7.3: directly below Key the miters; renders nothing without a mitered corner. */}
       {boards.length >= 2 && <DowelMiters ids={selectedIds} />}
       {/* Biscuit again / Remove (spec §6): mounted for one part too; each panel shows only its Again / Remove row when it holds a slot and no joint is offered. */}
@@ -864,11 +864,15 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
       <RectTenons board={board} />
       <DovetailsPart board={board} />
       <MiterSlotsPart board={board} />
+      {/* Spline again / Remove splines for ONE part (R3): only the Again / Remove row, while the part holds a spline slot. */}
+      <SplineMiters ids={oneId} />
       <FaceSlotsPart board={board} />
       {/* Biscuit again / Remove for ONE part (spec §6): only the Again / Remove row, while the part holds a slot of the kind. */}
       <BiscuitMiters ids={oneId} />
       <BiscuitJoints ids={oneId} />
       <MiterKeysPart board={board} />
+      {/* Key again / Remove keys for ONE part (R3): only the Again / Remove row, while the part holds a kerf. */}
+      <KeyMiters ids={oneId} />
       <StretcherReadout board={board} notes={addedNotes} />
       <ApronReadout board={board} notes={apronNotes} />
       <CamJointReadout board={board} />

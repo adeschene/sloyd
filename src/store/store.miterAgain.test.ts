@@ -4,8 +4,8 @@ import { useStore } from './store';
 import { createDocument, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
 import { BOX, boxParts } from '../document/splineFixtures';
-import { SPLINE_AGAIN_NOTHING } from '../document/splineText';
-import { KEY_AGAIN_NOTHING } from '../document/keyText';
+import { SPLINE_AGAIN_NOTHING, SPLINE_REMOVE_NOTHING } from '../document/splineText';
+import { KEY_AGAIN_NOTHING, KEY_REMOVE_NOTHING } from '../document/keyText';
 import type { SplineAgainFields } from '../document/miterAgain';
 
 /*
@@ -77,5 +77,41 @@ describe('keyMitersAgain', () => {
     act(() => s().setExplode(0.5));
     refuses(() => s().keyMitersAgain(BOX, KEY), null);
     act(() => s().setExplode(0));
+  });
+});
+
+describe('removeSplines / removeKeys (R3)', () => {
+  it('Remove splines: ONE undo entry, the partners taken; undo restores', () => {
+    setup(box());
+    s().splineMiters(BOX, { ...AGAIN, count: 1 });
+    const before = s().doc;
+    const past = s().past.length;
+    expect(s().removeSplines(['f'])).toEqual({ slots: 4 });
+    expect(s().past.length).toBe(past + 1);
+    expect(slotsOf('f')).toEqual([]);
+    act(() => s().undo());
+    expect(s().doc.boards).toEqual(before.boards);
+  });
+
+  it('Remove keys: ONE undo entry', () => {
+    setup(box());
+    s().keyMiters(BOX, { ...KEY, count: 1 });
+    const past = s().past.length;
+    expect(s().removeKeys(BOX)).toEqual({ slots: 8 });
+    expect(s().past.length).toBe(past + 1);
+    for (const id of BOX) expect(kerfsOf(id)).toEqual([]);
+  });
+
+  it('refusals change nothing; null while exploded or gesturing', () => {
+    setup(box());
+    refuses(() => s().removeSplines(BOX), SPLINE_REMOVE_NOTHING);
+    refuses(() => s().removeKeys(BOX), KEY_REMOVE_NOTHING);
+    s().splineMiters(BOX, { ...AGAIN, count: 1 });
+    act(() => s().setExplode(0.5));
+    refuses(() => s().removeSplines(BOX), null);
+    act(() => s().setExplode(0));
+    useStore.setState({ gesturing: true });
+    refuses(() => s().removeSplines(BOX), null);
+    useStore.setState({ gesturing: false });
   });
 });

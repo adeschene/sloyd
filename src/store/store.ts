@@ -48,8 +48,8 @@ import { addedBiscuitSlotFaults } from '../document/biscuitSlotFaults';
 import { biscuitSlotFaultSentence, buttBiscuitedNote } from '../document/biscuitText';
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
-import { applySplines, splinePlan, type SplineFields } from '../document/splines';
-import { keyAgainPlan, splineAgainPlan, type SplineAgainFields } from '../document/miterAgain';
+import { applySplines, splinePlan, writePlanned, type SplineFields } from '../document/splines';
+import { keyAgainPlan, removeKeysPlan, removeSplinesPlan, splineAgainPlan, type SplineAgainFields } from '../document/miterAgain';
 import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
@@ -864,6 +864,14 @@ interface StoreState {
   splineMitersAgain: (ids: string[], f: SplineAgainFields) => { corners: number; perCorner: number | null } | string | null;
   /** Key again (fu 806): as `splineMitersAgain`, decided by `keyAgainPlan`, written by `applyKeys`. */
   keyMitersAgain: (ids: string[], f: KeyFields) => { corners: number; perCorner: number | null } | string | null;
+  /**
+   * Remove splines (R3, fu 771) among world parts `ids`: `removeSplinesPlan` decides before `edit()` (the selection's spline slots
+   * and each one's recognised partner); ONE `edit` (`writePlanned`), ONE undo entry. On success the slots removed; null and nothing
+   * done while exploded or gesturing, and for a stale id.
+   */
+  removeSplines: (ids: string[]) => { slots: number } | string | null;
+  /** Remove keys (R3, fu 806): as `removeSplines`, decided by `removeKeysPlan`; `slots` counts the kerfs removed. */
+  removeKeys: (ids: string[]) => { slots: number } | string | null;
   /**
    * Dowel the miters (dowelled miters spec §7.4) among world parts `ids`: as `keyMiters` — `dowelPlan` decides every refusal
    * before `edit()` (its sentence returned), ONE `edit` writes the plan (`applyDowels`, inv 46), then held points are re-judged
@@ -3830,6 +3838,30 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => applyKeys(doc, plan));
       judgeHeld(); // Inv 24: kerfs were re-sawn in the corners; judged on the written document.
       return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    removeSplines: (ids) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = removeSplinesPlan(doc0, ids);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => writePlanned(doc, plan.parts));
+      judgeHeld(); // Inv 24: slot mouths were snap points; judged on the written document.
+      return { slots: plan.slots };
+    },
+
+    removeKeys: (ids) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = removeKeysPlan(doc0, ids);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => writePlanned(doc, plan.parts));
+      judgeHeld(); // Inv 24: kerf vertices were snap points; judged on the written document.
+      return { slots: plan.slots };
     },
 
     dowelMiters: (ids, f) => {

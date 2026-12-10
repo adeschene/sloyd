@@ -3,6 +3,7 @@ import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument, worldParts } from '../document/tree';
 import { isBiscuitSlot } from '../document/biscuitModel';
+import { removableSplineCount } from '../document/miterAgain';
 import { COUNT_MAX, miterCorners } from '../document/splines';
 import { biscuitPlace, miterSlotsOf } from '../document/miterSlots';
 import { miterSlotFaults } from '../document/miterSlotFaults';
@@ -10,7 +11,7 @@ import { biscuitSlotRow } from '../document/biscuitText';
 import {
   MITER_SLOTS_HEADING, MITER_SLOT_REMOVE, SPLINE_BUTTON, SPLINE_COUNT, SPLINE_FIELD_COUNT, SPLINE_FIELD_DEPTH, SPLINE_FIELD_KERF,
   SPLINE_FIELD_ACROSS, SPLINE_FIELD_MATERIAL, SPLINE_FIELD_SLOTS, SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_MATERIAL_SAME, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
-  SPLINE_AGAIN_BUTTON, SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote,
+  SPLINE_AGAIN_BUTTON, SPLINE_REMOVE_BUTTON, SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote, splineSlotsCount, splinesRemovedNote,
 } from '../document/splineText';
 import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
@@ -90,9 +91,12 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const catalog = catalogOf(doc);
   const splineMiters = useStore((s) => s.splineMiters);
   const splineMitersAgain = useStore((s) => s.splineMitersAgain);
+  const removeSplines = useStore((s) => s.removeSplines);
   const corners = useMemo(() => miterCorners(flatDocument(doc), ids), [doc, ids]);
   // Spline again (fu 771) is offered while a selected part holds a spline slot (a cheap read of the parts, not the finder).
   const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? miterSlotsOf(b).filter((x) => !isBiscuitSlot(x)).length : 0), 0), [doc, ids]);
+  // The number beside Again / Remove is what Remove would take, partners included; the selection-only count when it refuses.
+  const removable = useMemo(() => (held === 0 ? 0 : removableSplineCount(doc, ids) ?? held), [doc, ids, held]);
   const [count, setCount] = useState<number | null>(null);
   const [kerf, setKerf] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
@@ -131,9 +135,16 @@ export function SplineMiters({ ids }: { ids: string[] }) {
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? splinedNote(r.corners, r.perCorner) : null);
   };
+  const remove = () => {
+    const r = removeSplines(ids);
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? splinesRemovedNote(r.slots) : null);
+  };
   const row = held > 0 && (
     <div className="row">
       <button className="add-cut" disabled={bad.some(Boolean)} onClick={again}>{SPLINE_AGAIN_BUTTON}</button>
+      <button onClick={remove}>{SPLINE_REMOVE_BUTTON}</button>
+      <span className="field-note">{splineSlotsCount(removable)}</span>
     </div>
   );
   const out = (

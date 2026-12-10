@@ -227,6 +227,12 @@ export const SPLINE_AGAIN_NOTHING = 'Nothing to spline again: none of these corn
 export const splineAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
 /** The buttons beside Spline the miters. Draft words (copy review fu 1014). */
 export const SPLINE_AGAIN_BUTTON = 'Spline again';
+/** Remove splines with no spline slot on the selection. Draft words (copy review fu 1014). */
+export const SPLINE_REMOVE_NOTHING = 'Nothing to remove: none of these parts has spline slots.';
+export const SPLINE_REMOVE_BUTTON = 'Remove splines';
+/** The count beside the buttons, and the note after Remove splines. Draft words (copy review fu 1014). */
+export const splineSlotsCount = (n: number) => `${n} spline slot${n === 1 ? '' : 's'}`;
+export const splinesRemovedNote = (n: number) => `Removed ${splineSlotsCount(n)}.`;
 export const SPLINE_MATERIAL_SAME = 'Same as the part';
 export const SPLINE_PLACEHOLDER = 'Auto';
 export const SPLINE_STOPS_NOTE = 'On a case miter, the first stop is at the lower end.';

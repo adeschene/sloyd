@@ -732,7 +732,11 @@ src/
 │   │                     the finder (findCorners / keyCorners), the corners whose ends hold the kind, C9 (sharedOutsideSelection, the kind's own
 │   │                     words), stripPerGroup with withMiterSlots / withMiterKeys, the planner on the trial through its scope (SplineScope / KeyScope:
 │   │                     only + kept, the KEPT values where the field is Auto: kerf, depth, material; splines also count, the place across (keptAcross:
-│   │                     null on a frame corner or a centred slot) and ALWAYS the through flag), assertCovers; miterAgain tests
+│   │                     null on a frame corner or a centred slot) and ALWAYS the through flag), assertCovers; Remove splines / Remove keys (R3):
+│   │                     removeSplinesPlan / removeKeysPlan (one private walk, removeDrop: every SPLINE slot (never a biscuit slot) or kerf on a selected
+│   │                     part plus each one's partner from splineJoints / keyJoints, NO finder; nothing → SPLINE_/KEY_REMOVE_NOTHING; C9 over every part
+│   │                     written; stripPerGroup; biscuits' RemovePlan, written by writePlanned), removableSplineCount / removableKeyCount (the SAME walk:
+│   │                     the panels' number); store removeSplines / removeKeys; miterAgain tests
 │   ├── looseAgain.ts     Loose tenon the joints again + Remove loose tenons (fu 901, inv 71; its own module so looseTenons.ts stays a leaf), numbers
 │   │                     only: fu 957: with Rows Auto, Again passes `faceRuleFor` (its answer is `faceOffset` of the joint's OWN recognised stored halves, all of the contact's old mortises when none is recognised, against the planner's centred ones), so a joint stored centred is re-planned centred, as master; looseAgainPlan (biscuits' fixed point over looseTenonPlan's only/thicknessFor; refusals before planning:
 │   │                     nothing, one mortise in two joints, shared storage; fu 941: the union over linked parts, every user of a touched
@@ -1741,7 +1745,7 @@ src/
 │                     SplineMiters (splined miters §7.2, inv 68): SplineMiters (in the multi-selection panel for two or more parts, after Dovetails,
 │                     inside its EditLock; renders nothing without a mitered corner (`miterCorners`): `N mitered corners`, Count, Kerf, Depth and the two
 │                     PHYSICAL stops — `Stop at the long point` / `Stop at the other end`, the case-miter meaning under them — and `Across from inside` (fu 772), each blank for Auto; the
-│                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state; `Spline again` (fu 771, store splineMitersAgain) while a selected part holds a spline slot, alone when no corner is offered) and MiterSlotsPart (the single-part `Miter
+│                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state; `Spline again` (fu 771, store splineMitersAgain) and `Remove splines` with `N spline slots` (removableSplineCount), while a selected part holds a spline slot, alone when no corner is offered; mounted for ONE part too, below MiterSlotsPart) and MiterSlotsPart (the single-part `Miter
 │                     slots` list after DovetailsPart, only on a slotted part: each slot's bench line, read-only, with Remove — `removeMiterSlot`, C6);
 │                     SplineMiters.test.tsx
                      KeyMiters (keyed miters §7.2, inv 69): KeyMiters (in the multi-selection panel for two or more parts, below SplineMiters,
@@ -1749,7 +1753,7 @@ src/
                      disabled; `N mitered corners`, Count, Kerf, Depth (each blank for Auto) and `Key material` (`Same as the part` stores
                      nothing); the store's `keyMiters` refusal verbatim as the alert, the success note `Keyed N corners, M keys each` from the
                      counts it returns (no `M` when `perCorner` is null); any field change clears the notes; `Key again` (fu 806, store keyMitersAgain)
-                     while a selected part holds a kerf, alone when no corner is offered) and MiterKeysPart (the single-part
+                     and `Remove keys` with `N key kerfs` (removableKeyCount), while a selected part holds a kerf, alone when no corner is offered; mounted for ONE part too, below MiterKeysPart) and MiterKeysPart (the single-part
                      `Miter keys` list after MiterSlotsPart, only on a keyed part: each kerf's bench line, read-only, with Remove —
                      `removeMiterKey`); KeyMiters.test.tsx
                      DowelMiters (dowelled miters §7, invs 50, 66): DowelMiters (in the multi-selection panel for two or more parts, below KeyMiters, inside

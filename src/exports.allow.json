@@ -48,7 +48,6 @@
  "document/biscuits.ts:BiscuitPlan",
  "document/biscuits.ts:ButtPlan",
  "document/biscuits.ts:PlanScope",
- "document/biscuits.ts:RemovePlan",
  "document/biscuits.ts:autoBiscuitCount",
  "document/biscuits.ts:faceSlotsInContact",
  "document/biscuits.ts:worldFaceSlot0",

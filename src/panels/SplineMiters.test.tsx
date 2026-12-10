@@ -296,3 +296,19 @@ describe('Spline again (fu 771)', () => {
     expect(screen.getByText('Splined 4 corners, 2 splines each')).toBeTruthy();
   });
 });
+
+describe('Remove splines (R3)', () => {
+  beforeEach(() => { act(() => useStore.setState({ splineMiters: realSplineMiters })); });
+  it('one selected splined part shows Spline again, Remove splines and the count (partners included); a press removes in one undo entry', async () => {
+    const user = userEvent.setup();
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().splineMiters(BOX, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null }); });
+    open(s().doc, ['f']);
+    expect(screen.getByRole('button', { name: 'Spline again' })).toBeTruthy();
+    expect(screen.getByText('4 spline slots')).toBeTruthy();
+    const past = s().past.length;
+    await user.click(screen.getByRole('button', { name: 'Remove splines' }));
+    expect(s().past.length).toBe(past + 1);
+    expect(screen.getByText('Removed 4 spline slots.')).toBeTruthy();
+    expect(worldParts(s().doc).find((b) => b.id === 'f')!.miterSlots).toBeUndefined();
+  });
+});

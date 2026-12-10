@@ -155,6 +155,12 @@ export const KEY_AGAIN_NOTHING = 'Nothing to key again: none of these corners ha
 export const keyAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
 /** The button beside Key the miters. Draft words (copy review fu 1014). */
 export const KEY_AGAIN_BUTTON = 'Key again';
+/** Remove keys with no kerf on the selection. Draft words (copy review fu 1014). */
+export const KEY_REMOVE_NOTHING = 'Nothing to remove: none of these parts has key kerfs.';
+export const KEY_REMOVE_BUTTON = 'Remove keys';
+/** The count beside the buttons, and the note after Remove keys. Draft words (copy review fu 1014). */
+export const keyKerfsCount = (n: number) => `${n} key kerf${n === 1 ? '' : 's'}`;
+export const keysRemovedNote = (n: number) => `Removed ${keyKerfsCount(n)}.`;
 export const KEY_FIELD_COUNT = 'Count';
 export const KEY_FIELD_KERF = 'Kerf';
 export const KEY_FIELD_DEPTH = 'Depth';
