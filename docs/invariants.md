@@ -2643,7 +2643,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         end.`; since fu 506, 2026-11-02, a hole row and a stock-removing cut too, `A hole` / `A cut`, judged by the store's own add-time
         tests per zone — `holeTouchesBox`, `meetsRegion` over `clippedRegion` with the set's OWN cuts and `cutRunsThrough` by the set's
         depth exempt); a re-plan KEEPS it (fu 660, the user's ruling 2026-12-10, reversing JF-SD3: the planner exempts a feature already in the STORED zone at the same end, `keptAt` over `storedZones`, and judges anything else as a first plan does). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
-        a box-jointed part's finger zone is skipped (fu 662, above), so that note is never joinery's doing. Fit the stretcher again refuses a socket it MOVES into a finger zone (fu 664), as Add
+        a box-jointed part's finger zone is skipped (fu 662, above): a pocket, rabbet or lap notch; the loose-tenon kind goes through `looseTenonPlan`, which judges no zone of its own (fu 1011). Fit the stretcher again refuses a socket it MOVES into a finger zone (fu 664), as Add
         stretcher does; a row it leaves where it was is not judged again. **Three-way, stored (fu 509, the user's ruling 2026-11-02):** step
         3 of `planCorners` also refuses (`copy.threeWay`) a part whose STORED joints of the kind (`JointKind.jointedDims`: finger sets'
         or dovetails' `dim`) are on a dimension other than this action's corner — before, the check read only the selection's corners,

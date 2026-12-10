@@ -154,5 +154,10 @@ describe('fu 1009: the defaults with a set-back typed', () => {
     const { tenonLength: _l, ...t } = TENONS;
     expect(defaultTenonOffset(d, ids, { ...t, setBack: 1 / 2 })).toBe(1 / 8);
     expect(defaultTenonLength(d, ids, { ...t, setBack: 1 / 2 })).toBe(1.25);
+    // The LINKED table: centred, its legs' mates need the outside the other way (AT-SD10), so the default Offset is 0; under a
+    // set-back Add refuses, the plain 1/8" as any refusing frame's. The only place the Offset's frame shows (Add refuses either way).
+    const linked = linkedTableDocument(true);
+    expect(defaultTenonOffset(linked, front(linked), t)).toBe(0);
+    expect(defaultTenonOffset(linked, front(linked), { ...t, setBack: 1 / 2 })).toBe(1 / 8);
   });
 });
