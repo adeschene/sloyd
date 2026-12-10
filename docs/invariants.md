@@ -1833,7 +1833,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `undefined`. Links exist ONLY on parts (a Board or a Shape): a definition's list and the project's never carry `row` (the loader drops it). `edit()`
     prunes a link whose row is gone (`pruneHardwareLinks`), in the same undo entry as the edit that removed the row. A plain copy's links follow its re-minted
     hole ids (`copyBoard`, a controller ruling at build (spec §6, Amended)). Refine keeps a link only on a RESTORED row (the same id) and `carriedSummary` names a dropped one,
-    so a link never vanishes without notice. Hardware is still never derived from hole geometry: the user links, the program multiplies. Generate never writes a link.
+    so a link never vanishes without notice. A LINKED count is never derived from hole geometry (dowel and cam types are COUNTED from recognised holes, never linked): the user links, the program multiplies. Generate never writes a link.
     - **A BISCUIT type is counted from the joints, not linked** (biscuits, fu 769; schema 42; spec C6). `HardwareType.biscuit?: '0' | '10' | '20' | 'H9' | 'FF'`
       marks a project's type that counts the biscuits of that size, ONE marked type per size (on load a later type marking an already-marked
       size loses its marker, the type is kept; the marker is never shown, set or cleared by the user: `hardwareTypesDraft.ts` `fromDraft` carries it
@@ -1863,6 +1863,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     The planners that make pairs ADD the marked type (`newDowelType`, `<d> dowels`, pack 100, no price) in their SAME edit: Add apron (never
     Fit) and Dowel the miters. A type the user ALSO puts on a holder or links to a row is counted twice, as biscuits and Dominos (accepted).
     **PROHIBITION: never store a dowel count; it is computed only in `hardware.ts`, from `dowelPairings`, and a dowel type's diameter is declared on the type, never recognised from a part's shape.**
+    **A CAM type (`HardwareType.cam: true`, ONE marked per DOCUMENT, a later one loses the mark on load, the type kept; schema 54, fu 600,
+    the user's ruling R1: each DRILLED fitting is ONE set, cam + bolt, joined or not) is counted, not linked:** `hardwareTotals` adds one
+    derived line, holder `Cam locks`, Σ over every placement of every part (project parts once, a definition's per `placementsOf`; Shapes
+    resolved; hidden parts count) of `camPairRows`' cam-row counts (memoised; gated: no marked type, no part walked and no `camPairRows`
+    call); `hardwareUsedBy` counts a use while any cam pair is stored (`hasCamPair`, placed or not). `addCamJoint` and the Cam lock preset
+    ADD the marked type (`newCamType`, `Cam fittings`, pack 100, no price) in their SAME edit when none is marked, and never link a cam row
+    to it (a link would count twice). Like the other derived lines it belongs to the project, never to a selection (`selectionHardware`).
+    **PROHIBITION: never store a cam fitting count; it is computed only in `hardware.ts`, from `camPairRows`.**
+    **The Hinge cup link (fu 665, 2026-12-10, the user's ruling R2; no schema change):** the Hinge cup preset links its row (`count: 1`
+    per hole) to a type the user PICKS at add time (a project type, a new `Hinge` type from `HARDWARE_PRESETS`, or none); the row, the link
+    and any new type land in ONE edit (`addHoleRows`' `link`); a type's name is never parsed.
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest, and even then still a smallest among the axes the original TIED with it, fu 429). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec
@@ -3337,8 +3348,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     weighed nor named** (a Domino's wood is already the loose-tenon swap; a dowel's is the unsubtracted bore). **A type in use with no
     weight makes every total that adds hardware partial and names it** (`…, not counting Hinge (no weight)`; with a material too,
     `…, not counting Ash (no density) and Hinge (no weight)`; nothing weighed, `Weight: not known (Ash has no density and Hinge has no
-    weight)`), and so does a biscuit size whose pairs have NO marked type (`unmarkedBiscuitNames`, named `#10 biscuits (no weight)`) —
-    never a silent undercount. `WeightSummary.unweighedHardware` carries those names, apart from `unweighed` (materials). The PROJECT line,
+    weight)`), and so does a biscuit size whose pairs have NO marked type (`unmarkedBiscuitNames`, named `#10 biscuits (no weight)`) and
+    a placed cam pair with no marked cam type (`unmarkedCamNames`, named `Cam fittings (no weight)`; fu 600) — never a silent undercount.
+    A cam type IS weighed (its Weight each), as a biscuit type is. `WeightSummary.unweighedHardware` carries those names, apart from `unweighed` (materials). The PROJECT line,
     the Plans line and Properties' selection weight are wood + hardware (`withHardware`); a selection adds only its holders' OWN stored
     entries (`selectionHardware`, each occurrence once; never the derived joint lines). **The cut list's WOOD total is exactly the sum of
     its groups**; `weightOf`, `weightByMaterial`, `stockWeight(s)` and Buying stay wood only. `weight.ts` still imports nothing from
