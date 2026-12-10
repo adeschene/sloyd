@@ -8406,6 +8406,7 @@ refusal — an ordinary visible cut, the user may want it refused when the entry
 **522. Weight: hardware (weight, 2026-10-28).** Hardware types carry no weight, so a cabinet's hinges, slides and pulls are not in the
 piece's weight. A per-type weight (per piece) would join the total and Properties; Buying would not change.
 **Status:** open (feature-sized, small; ask first).
+**Status:** RULED 2026-12-10 (the user picked it with 835, follow-ups 2026-12-10f): a per-piece weight on a hardware type joins the weight totals; a type in use with NO weight makes every total partial and names it (`not counting <type> (no weight)`), exactly as a material with no density (inv 63). Schema 53 (the loader rebuilds a type field by field, so a 52 build would drop the weight silently).
 
 **523. Weight: holes subtracted (weight, 2026-10-28).** `woodVolume` ignores holes (`boardBodies` is hole-free, inv 50): four 35 mm hinge
 cups are about 0.06 lb of oak against a ±15% density spread. Subtracting each row analytically (count × π r² × depth, clipped; tilted rows
@@ -8684,6 +8685,7 @@ the user's strips instead of deriving them. Costs schema 30 (a build at 29 drops
 **557. Glue-ups: typed allowances (spec §9).** `GLUE_WIDTH_ALLOWANCE` (1/8") and `GLUE_LENGTH_ALLOWANCE` (1") are constants; a shop
 setting or the document's `stock` would make them typed (a metric shop may want 3 mm and 25 mm).
 **Status:** open.
+**Status:** RULED 2026-12-10 by the user (follow-ups 2026-12-10f): typed per project, beside Saw kerf (stored in `doc.stock`, riding the round's schema 53). Measured first: a metric project already compares and prints them at whole mm (≈ 3 mm, 25 mm), so the gain is a shop that wants DIFFERENT allowances.
 
 **558. Glue-ups: choosing N, or gluing in place of planing, by price (spec §9).** N is the fewest strips the widest long-enough size
 at the thinnest thickness allows; a glue-up never replaces a board a part fits today, even where gluing narrow stock would be cheaper.
@@ -9076,6 +9078,7 @@ though A's pair is reused. Nothing wrong is written. The remedy would be a plan 
 user who moved a shelf into a fault sees the fault sentence but not that the joint no longer lines up. Fit spec Amended R9.
 **Status:** open (ask first; needs the user's ruling).
 **Status:** open (ask first): the user approved the behaviour as built (Amended R9, 2026-10-31); a remedy is a new request.
+**Status:** PICKED 2026-12-10 (follow-ups 2026-12-10f): the planner's refusal carries that a fit was attempted, so the panel and `camJointStaleFits` show the stale signal on a fault or bare-face refusal too (Claude's call on the remedy the entry names).
 
 **614. With one fitting the shifted-set test rules nothing out, and nothing caps the distance (ask first).** With one missing bore (the default
 on ends under 150 mm), any loose 5 x 12 mm bore anywhere on B's facing face is adopted, the nearest first. So a Cam lock never bored into its
@@ -9084,6 +9087,7 @@ up". This partly undoes section 4.2's "never joined must not nag". Cheap remedy 
 the end). Cost if left: an unrelated bore moved (visible on the button and undoable). Fit spec Amended R10.
 **Status:** open (ask first; needs the user's ruling).
 **Status:** open (ask first): the user approved the behaviour as built (Amended R10, 2026-10-31); a remedy is a new request.
+**Status:** RULED 2026-12-10 by the user (follow-ups 2026-12-10f): with one missing bore, fit only when EXACTLY ONE loose bore-shaped candidate is on the face; two or more refuse as a tie (`CAM_JOINT_TWO_FITS`). No distance constant.
 
 ## From the placed-dimensions round (fu 253) — 2026-10-31
 
@@ -10575,6 +10579,7 @@ binds): by the piece, packed with its material's parts; in board-foot and sheet 
 spline gets its own sheet at the spline thickness, and a board-foot line can read 0.01 bd ft. Whether those modes should fold splines into
 the material's own line (or a scrap allowance) is for the user.
 **Status:** open (ask first; with the copy review fu 777).
+**Status:** RULED 2026-12-10 by the user (follow-ups 2026-12-10f): in board-foot mode spline, key and loose-tenon stock FOLDS into its material's own line (volume; resawn from the same lumber); in sheet mode it keeps its own sheet (a thin sheet cannot come out of a thick one), labelled as for them.
 
 **787. A kept slot fault is not noted on Properties or the cut list (Task 11 records; spec §4).** Spec §4: "A fault a later edit causes … is
 KEPT and noted on Properties and the cut list." As built, a kept fault reaches the design checks (`slot-fault`, `slotFaultNote`) and the
@@ -10880,6 +10885,7 @@ reached" count (G4), so a square bore next to a chamfer or bevel is off-flat; on
 miter-face position (user ruling DM-R9) needs `slotFace`, which is null on a compound or offset miter, so such a bore (reachable only by
 hand: Dowel the miters refuses those miters) still prints the stored mouth's numbers, which can lie off the part.
 **Status:** open (narrow; ask first).
+**Status:** PICKED 2026-12-10 (follow-ups 2026-12-10f; the user's pick of the small-fix set).
 
 **830. X-ray shows a selected part's holes as lines, not the holes (the user, dowelled miters by eye).** In X-ray the selected (solid) part's
 bore rims, bottoms included, are drawn through its faces as edge lines. The user: "I don't love the x-ray hole lines and would prefer to just
@@ -10946,6 +10952,7 @@ Widened by fu 848 (FF and H9 for face frames under 2 1/2", butt biscuits).
 **835. Biscuit weight (spec §6, C7, §10; with fu 522).** A biscuit slot's wood is not subtracted and the biscuit is not added (about 2 g a
 biscuit against the wood it replaces); hardware has no weight (fu 522). To land with hardware weight.
 **Status:** open (waits on 522; ask first).
+**Status:** PICKED 2026-12-10 (follow-ups 2026-12-10f, with 522): the biscuit is weighed through its hardware type's per-piece weight (fu 522); each biscuit slot's wood comes off its part (Claude's call, as fu 794's empty slots).
 
 **836. Biscuit the miters again (spec §2, §10).** An end that already has biscuit slots is refused (`already biscuited`); a re-plan after a
 resize would keep the size and replace the row. Spline and Key have the same follow-up (771, 806).
