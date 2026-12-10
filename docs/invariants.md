@@ -1947,6 +1947,26 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     model. **A part with a FACE biscuit slot (schema 43, inv 70) is kept the same way** (`hasBiscuitSlots` in `keptWhole`; the kind
     word `biscuited joints` at `keptWhy`, `whyKept`, `definitionKind` and the `keptNote` header, `kindHasFaceBiscuits`, so a
     face-slot-free header is unchanged; a joined Refine keeps it, fu 970). `cornerJointed` does not read it.
+    **A part DOWELLED to a kept part is KEPT too, with its Shape's other users (fu 682, 2026-12-10, the user's pick).** A dowel
+    joint is a RELATION between two parts (`dowelJoints`, THE recogniser, inv 66), never a field of one, so it is not a clause of
+    `keepsExactly` or `keptWhole` (both stay per part): `keptParts` adds it as `joinedKeep`, a FIXED POINT over the whole document
+    from the units kept for their own reasons, a unit being a root part (`b:<id>`) or a definition with every root placement
+    (`d:<id>`, the `keptWhole` route). Each round adds (1) the other side of every dowel joint with exactly one side kept (`dowel`)
+    and (2) every other user of a Shape a unit ADDED there uses (`link`: a Shape goes back as stored, so its users stay together). A
+    unit kept for its own reason is never added (its words are unchanged), and the Shape of one is never widened by this (its
+    users already share its reasons, or `keptAssemblyLinkRefusal` refuses as before). Being a fixed point it is TRANSITIVE: the whole
+    dowel-connected structure of a kept part is kept (moving any part of it would break a joint with a fixed part). A dowel joint
+    in a structure with NO kept part adds nothing: hole rows have words, and a plain dowelled table is described as before. `KeptParts.joined` records each added unit's
+    reason, empty when no dowel joint meets a kept part, so every reader is byte for byte as before then. Why (the entry's
+    measurement): on a rake-0 stool no apron was kept, so a Refine that moved one left the kept legs' rows behind and broke the
+    joint; on the square stool the aprons were kept only through a near-zero compound `across`, which a dropped or rounded
+    `across` would silently lose. The words (copy, owed to the user): `keptWhy` `dowelled to a kept part` / `linked to a kept
+    part`; `whyKept` `is dowelled to a kept part` / `is linked to a kept part` (a joined unit has no reason of its own); the
+    `keptNote` header is UNCHANGED (fu 1007: dowel holes have words), and such units' lines follow the others under their own
+    sentence (`JOINED_HEADER`), only when one is so kept; `definitionKind`
+    `dowel joints` / `linked parts` for an assembly whose own parts name no kind (`kindIsJoined`). A joined Refine's re-join guard
+    (inv 61 (c)) covers such a root part as it covers a `keptWhole` one, its sentence `tenonJoinChanged(name, 'dowel joints to a
+    kept part' | 'link to a kept part')`, an assembly's by its kind.
 57. **A lean is placement, and `lean.ts` is its ONE home** (splayed legs chunk 1, schema 22; spec
     `2026-10-24-sloyd-splayed-legs-design.md` §3–§8 and its *Amended (build)* block). `Board.lean` (`{ x, z, face, square? }`, a SHARED
     field, `LINK_FIELDS.lean = 'shared'`, so a Shape carries it too) stores two SLOPES — the foot's travel per inch of drop along X

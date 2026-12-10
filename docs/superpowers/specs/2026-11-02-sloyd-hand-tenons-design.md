@@ -98,6 +98,9 @@ inside `EditLock` (inv 47: exploded is read-only).
   check says so (Fit the apron again keeps the stored length, AT §4.3).
 - **Remove leaves the part's length as it is** (unchanged behaviour, my call: Remove has shipped that way on aprons; the end
   becomes square stock to the old tip).
+  *Amended 2026-12-10 (fu 740, the user's pick):* Remove is Add tenon's inverse: a SOUND tenon's part SHORTENS by its length at
+  that end, the shoulder fixed (`growForTenon`, the Length edit's route; its refusal returned). A FAULTED tenon builds nothing
+  (inv 67), so it comes off and the length stays, as before.
 
 ## 4. Mortises section
 

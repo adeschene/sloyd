@@ -17,6 +17,7 @@ import { partBounds } from './worldBounds';
 import { isShaped, resolveBoard, shapeMap } from './shapes';
 import { flatDocument, instancesOn, lastSegment, parentPath, worldParts } from './tree';
 import { distinctParts } from './assemblyChecks';
+import { dowelJoints } from './dowelJoints';
 
 /**
  * What Refine keeps exactly as stored (splayed legs spec §8; angled holes spec §9; round tenons spec §9): every ROOT part
@@ -50,6 +51,10 @@ export interface KeptParts {
   instances: Instance[];
   /** Their names, in the same order. */
   placements: string[];
+  /** Why a unit is kept ONLY through a dowel joint (fu 682, `joinedKeep`): `b:<root part id>` or `d:<definition id>` →
+   *  `dowel` (dowelled to a kept part) or `link` (a user of a Shape such a part uses). Empty when no dowel joint meets a kept
+   *  part, so every reader is as before. A unit kept for its own reason is never here. */
+  joined: ReadonlyMap<string, 'dowel' | 'link'>;
 }
 
 /** A part Refine keeps as stored: it leans, has a tilted hole row, has a round tenon, has a compound end cut, has a
@@ -91,19 +96,64 @@ const keptForMoreThanFingers = (b: Board): boolean => leans(b) || b.holes.some(i
  *  `keptWhole` (a corner joint or a head), with its root placements. */
 export function keptParts(doc: SloydDocument): KeptParts {
   const shapes = shapeMap(doc);
-  const boards = doc.boards.filter((b) => {
+  const own = new Set(doc.boards.filter((b) => {
     const r = resolveBoard(shapes, b);
     return r !== null && keepsExactly(r);
-  });
-  const definitions = doc.definitions.filter((d) => d.boards.some((b) => {
+  }).map((b) => b.id));
+  const ownDefs = new Set(doc.definitions.filter((d) => d.boards.some((b) => {
     const r = resolveBoard(shapes, b);
     return r !== null && keptWhole(r);
-  }));
+  })).map((d) => d.id));
+  const joined = joinedKeep(doc, own, ownDefs);
+  const boards = doc.boards.filter((b) => own.has(b.id) || joined.has(`b:${b.id}`));
+  const definitions = doc.definitions.filter((d) => ownDefs.has(d.id) || joined.has(`d:${d.id}`));
   const defIds = new Set(definitions.map((d) => d.id));
   const instances = doc.instances.filter((i) => defIds.has(i.definition));
   const used = new Set([...boards, ...definitions.flatMap((d) => d.boards)].filter(isShaped).map((b) => b.shape));
   return { boards, shapes: doc.shapes.filter((s) => used.has(s.id)), names: boards.map((b) => b.name),
-    definitions, instances, placements: instances.map((i) => i.name) };
+    definitions, instances, placements: instances.map((i) => i.name), joined };
+}
+
+/**
+ * fu 682 (the user's pick, 2026-12-10): the units Refine keeps because a DOWEL JOINT ties them to a kept part. A dowel joint
+ * is a relation between two parts (`dowelJoints`, THE recogniser, in the world), never a field of one, so it is decided here,
+ * over the whole document, to a FIXED POINT: a unit is a root part (`b:<id>`) or a definition with every root placement
+ * (`d:<id>`, the `keptWhole` route: a part in an assembly keeps its assembly whole). Starting from the units kept for their
+ * own reasons (`own`, `ownDefs`), each round adds (1) the other side of every dowel joint with exactly one side kept
+ * (`dowel`), and (2) every other user of a Shape that a unit ADDED here uses (`link`: a Shape goes back as stored, so its
+ * users are kept together). A unit kept for its own reason is never added, and a Shape of one is never widened here (its
+ * users already share its reasons, or `keptAssemblyLinkRefusal` refuses). A dowel joint between two DESCRIBED parts adds
+ * nothing (hole rows have words). Empty when no dowel joint meets a kept part: every reader is byte for byte as before.
+ */
+function joinedKeep(doc: SloydDocument, own: ReadonlySet<string>, ownDefs: ReadonlySet<string>): Map<string, 'dowel' | 'link'> {
+  const out = new Map<string, 'dowel' | 'link'>();
+  if (own.size === 0 && ownDefs.size === 0) return out;
+  const flat = flatDocument(doc);
+  const joints = dowelJoints(flat);
+  if (joints.length === 0) return out;
+  const roots = new Map(doc.instances.map((i) => [i.id, i.definition]));
+  // A flat part's unit: its stored root record, or the definition of the root placement it sits in (a nested one is refused).
+  const unitOf = flat.boards.map((b) => {
+    const at = parentPath(b.id);
+    return at === null ? `b:${b.id}` : `d:${roots.get(at.split('/')[0]!) ?? ''}`;
+  });
+  const kept = (u: string) => (u.startsWith('b:') ? own.has(u.slice(2)) : ownDefs.has(u.slice(2))) || out.has(u);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const j of joints) {
+      const [ua, ub] = [unitOf[j.a]!, unitOf[j.b]!];
+      if (kept(ua) === kept(ub)) continue;
+      out.set(kept(ua) ? ub : ua, 'dowel');
+      grew = true;
+    }
+    const shapesAdded = new Set(flat.boards.flatMap((b, i) => (out.has(unitOf[i]!) && b.shape !== undefined ? [b.shape] : [])));
+    flat.boards.forEach((b, i) => {
+      if (b.shape === undefined || !shapesAdded.has(b.shape) || kept(unitOf[i]!)) return;
+      out.set(unitOf[i]!, 'link');
+      grew = true;
+    });
+  }
+  return out;
 }
 
 /** How much of Refine's part caps the kept parts use (fu 442): `distinct` as `distinctParts` counts it (a kept assembly's
@@ -198,6 +248,14 @@ const slotsHas = (b: Pick<Board, 'miterSlots'>) => `has ${slotsKind(b)}`;
 const hasSplineSlot = (b: Pick<Board, 'miterSlots'>) => (b.miterSlots ?? []).some((s) => s.biscuit === undefined);
 const hasBiscuitSlot = (b: Pick<Board, 'miterSlots'>) => (b.miterSlots ?? []).some((s) => s.biscuit !== undefined);
 const KEYS_KIND = 'keyed miters';
+/** An assembly kept only because a dowel joint ties it to a kept part, or because it shares a Shape with one (fu 682). */
+const DOWELS_KIND = 'dowel joints';
+const LINKED_KIND = 'linked parts';
+/** A root part's or its assembly's fu 682 reason, in the dialog's words (`keptWhy`) and the model's (`whyKept`). */
+const JOINED_WHY = { dowel: 'dowelled to a kept part', link: 'linked to a kept part' } as const;
+/** The note's sentence before the fu 682 block (fu 1007, Claude's call): dowel holes HAVE words in the design format, so these
+ *  are kept to hold their joints to the parts above, not for want of words. */
+const JOINED_HEADER = 'These parts are dowelled to the parts above (or linked to one that is), so Sloyd keeps them exactly where they are too, to keep those joints whole:';
 /** A definition's slot kind: splines, biscuits, or both as the ONE joined form (fu 831 D); false for neither. */
 const slotsKindOf = (splines: boolean, biscuits: boolean): string | false =>
   splines && biscuits ? MIXED_SLOTS_KIND : splines ? SPLINES_KIND : biscuits ? BISCUITS_KIND : false;
@@ -211,7 +269,11 @@ export function definitionKind(doc: SloydDocument, def: Definition): CornerKind 
   const kinds = [own.some((b) => fingerSets(b).length > 0) && 'box joints', own.some(hasDovetails) && 'dovetails',
     own.some(hasHeads) && HEADS_KIND, own.some(hasRectTenons) && TENONS_KIND, own.some(hasMortises) && MORTISES_KIND, slotsKindOf(own.some(hasSplineSlot), own.some(hasBiscuitSlot)), own.some(hasBiscuitSlots) && FACE_BISCUITS_KIND, own.some(hasMiterKeys) && KEYS_KIND]
     .filter((w): w is string => w !== false);
-  if (kinds.length === 0) return 'box joints';
+  if (kinds.length === 0) {
+    // Kept only through a dowel joint (fu 682): its own parts name no kind, so the joint (or the link) is the kind.
+    const j = keptParts(doc).joined.get(`d:${def.id}`);
+    return j === 'dowel' ? DOWELS_KIND : j === 'link' ? LINKED_KIND : 'box joints';
+  }
   return kinds.length === 1 ? kinds[0]! : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`;
 }
 
@@ -229,9 +291,11 @@ export function keptWhy(doc: SloydDocument, kept: KeptParts): string[] {
   const part = (b: StoredBoard): string => {
     const r = resolveBoard(shapes, b);
     if (!r) return '';
+    const j = kept.joined.get(`b:${b.id}`);
     return [leans(r) && 'leaning', r.holes.some(isTilted) && 'angled holes', hasTenons(r) && 'round tenon',
       hasCompoundCut(r) && 'compound end cut', fingerSets(r).length > 0 && 'box joints', hasDovetails(r) && 'dovetails',
-      hasHeads(r) && HEADS_KIND, hasRectTenons(r) && 'tenon', hasMortises(r) && 'mortise', hasMiterSlots(r) && slotsKind(r), hasBiscuitSlots(r) && FACE_BISCUITS_KIND, hasMiterKeys(r) && KEYS_KIND]
+      hasHeads(r) && HEADS_KIND, hasRectTenons(r) && 'tenon', hasMortises(r) && 'mortise', hasMiterSlots(r) && slotsKind(r), hasBiscuitSlots(r) && FACE_BISCUITS_KIND, hasMiterKeys(r) && KEYS_KIND,
+      j !== undefined && JOINED_WHY[j]]
       .filter((w): w is string => typeof w === 'string').join(', ');
   };
   return [...kept.boards.map(part), ...kept.instances.map((i) => assemblyKind(doc, i))];
@@ -248,13 +312,17 @@ export const kindHasSplines = (k: CornerKind) => k.includes(SPLINES_KIND) || k.i
 export const kindHasBiscuits = (k: CornerKind) => k.includes(BISCUITS_KIND);
 export const kindHasKeys = (k: CornerKind) => k.includes(KEYS_KIND);
 export const kindHasFaceBiscuits = (k: CornerKind) => k.includes(FACE_BISCUITS_KIND);
+/** An assembly kept only through a dowel joint or a link to a kept part (fu 682): `definitionKind`'s two own words. */
+export const kindIsJoined = (k: CornerKind) => k === DOWELS_KIND || k === LINKED_KIND;
 
 /** Why a kept part is kept, in the note's words: the existing two-reason forms unchanged, a round tenon and then box
  *  joints, dovetails, heads, tenons and mortises appended (box-joints spec §7, dovetails spec §7, counterbores spec §9,
  *  apron tenons spec §6). A compound end cut
  *  is named only on a part kept for nothing else (a leg whose lean was cleared), so a leaning leg's line is byte for byte
  *  as before. */
-function whyKept(b: Board): string {
+function whyKept(b: Board, joined?: 'dowel' | 'link'): string {
+  // Kept only through a dowel joint or a link (fu 682): such a part has no reason of its own (`joinedKeep`).
+  if (joined !== undefined) return `is ${JOINED_WHY[joined]}`;
   const why = [leans(b) && 'leans', b.holes.some(isTilted) && 'has angled holes', hasTenons(b) && 'has round tenons',
     fingerSets(b).length > 0 && 'has box joints', hasDovetails(b) && DOVETAIL_KEPT_WHY, hasHeads(b) && 'has counterbores or countersinks',
     hasRectTenons(b) && 'has tenons', hasMortises(b) && 'has mortises', hasMiterSlots(b) && slotsHas(b), hasBiscuitSlots(b) && `has ${FACE_BISCUITS_KIND}`, hasMiterKeys(b) && 'has keyed miters']
@@ -279,17 +347,23 @@ export function keptNote(doc: SloydDocument): string | null {
     `x ${n(min[0]!)} to ${n(max[0]!)}, y ${n(min[1]!)} to ${n(max[1]!)}, z ${n(min[2]!)} to ${n(max[2]!)}`;
   const flat = flatDocument(doc).boards;
   const keptBoards = flat.filter((b) => parentPath(b.id) === null && kept.has(b.name));
-  const lines = keptBoards.map((b) => {
+  // A unit kept only through a dowel joint or a link (fu 682) goes in its OWN block after the others, under its own sentence:
+  // the header's "which the design format cannot describe" is false for dowel holes (fu 1007, Claude's call).
+  const joinedOf = (b: Board) => keptAll.joined.get(`b:${b.id}`);
+  const lines: string[] = [];
+  const joinedLines: string[] = [];
+  for (const b of keptBoards) {
     const { min, max } = partBounds(b);
-    return `"${b.name}" ${whyKept(b)} and is kept as is: ${bounds(min, max)}.`;
-  });
+    (joinedOf(b) !== undefined ? joinedLines : lines).push(`"${b.name}" ${whyKept(b, joinedOf(b))} and is kept as is: ${bounds(min, max)}.`);
+  }
   // One line per kept placement (box-joints spec §7, Amended): the world bounds over its parts, in the same number format.
   for (const inst of keptAll.instances) {
     const own = flat.filter((b) => parentPath(b.id) === inst.id).map(partBounds);
     if (own.length === 0) continue;
     const min = [0, 1, 2].map((k) => Math.min(...own.map((o) => o.min[k]!)));
     const max = [0, 1, 2].map((k) => Math.max(...own.map((o) => o.max[k]!)));
-    lines.push(`"${inst.name}" is an assembly with ${assemblyKind(doc, inst)} and is kept as is: ${bounds(min, max)}.`);
+    const kind = assemblyKind(doc, inst);
+    (kindIsJoined(kind) ? joinedLines : lines).push(`"${inst.name}" is an assembly with ${kind} and is kept as is: ${bounds(min, max)}.`);
   }
   // The header names round tenons only when one is kept, and box joints only when a box-jointed part or assembly is kept
   // (box-joints spec §7), so a document with neither has its message byte for byte as before.
@@ -311,6 +385,7 @@ export function keptNote(doc: SloydDocument): string | null {
   return [
     `These parts ${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}, which the design format cannot describe, so they are not in the design above. Sloyd keeps each exactly where it is; the bounds are world inches:`,
     ...lines,
+    ...(joinedLines.length > 0 ? [JOINED_HEADER, ...joinedLines] : []),
     'Fit the rest of the design to them, and do not return a part with any of these names: one would be dropped.',
   ].join('\n');
 }

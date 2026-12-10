@@ -684,6 +684,27 @@ describe('Bore leg sockets after a lean edit, through the store (spec §5)', () 
     expect(seat.holes).toHaveLength(4);
     expect(isSocketOf(seat, seat.holes.find((r) => r.id === old.id)!, part('Front right'))).toBe(true);
   });
+
+  it('fu 456 (2): a leg moved PAST its top (1-1/2") orphans its socket: the same note shows, and boring again replaces it in place', async () => {
+    const user = userEvent.setup();
+    const st = () => useStore.getState();
+    st().replaceDocument(migrateDocument({ ...createDocument('Stool'), boards: [...stoolLegs(), stoolSeat()] }));
+    const part = (name: string) => worldParts(st().doc).find((b) => b.name === name)!;
+    expect(st().boreLegSockets(part('Seat').id, 1)).toBeNull();
+    const old = part('Seat').holes.find((r) => isSocketOf(part('Seat'), r, part('Front right')))!;
+    const p = part('Front right').position;
+    st().updateBoard(part('Front right').id, { position: [p[0] - 1.5, p[1], p[2]] });
+    st().selectBoard(part('Seat').id);
+    render(<Properties />);
+    expect(screen.getByText("Front right's socket no longer follows its leg — Bore leg sockets again.")).toBeInTheDocument();
+    expect(screen.getAllByText(/socket no longer follows its leg/)).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Bore leg sockets' }));
+    expect(screen.queryByText(/socket no longer follows its leg/)).toBeNull();
+    const seat = part('Seat');
+    expect(seat.holes.map((r) => r.id)).toContain(old.id);
+    expect(seat.holes).toHaveLength(4);
+    expect(isSocketOf(seat, seat.holes.find((r) => r.id === old.id)!, part('Front right'))).toBe(true);
+  });
 });
 
 describe('Bore leg sockets tenons the legs (round tenons §6)', () => {

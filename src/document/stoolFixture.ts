@@ -36,9 +36,15 @@ export function squareStoolLegs(): Board[] {
   return legs(true);
 }
 
-function legs(square: boolean): Board[] {
+/** The square-set stool with its rake (the Z slope) set to `rakeDeg`, the splay 12° as always (fu 682: rake 0 leaves the side
+ *  aprons' ends square), through the load gate, linked by role as `stoolDocument` is. */
+export function rakedStoolDocument(rakeDeg: number): SloydDocument {
+  return stoolOf(legs(true, rakeDeg));
+}
+
+function legs(square: boolean, rakeDeg = 8): Board[] {
   const x = slopeOf(12);
-  const z = slopeOf(8);
+  const z = slopeOf(rakeDeg);
   const fr = createBoard({ name: 'Front right', length: 16, width: 1.5, thickness: 1.5, posture: 'upright', position: [4.25, 0, 4.25],
     lean: { x, z, face: chooseFace(createBoard({ posture: 'upright' }), x, z), ...(square ? { square: true as const } : {}) } });
   const fl = { ...mirrorPart(fr), name: 'Front left' };

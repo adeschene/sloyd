@@ -216,7 +216,7 @@ function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; teno
       {fit && <p className="field-note">{fit.text}</p>}
       <div className="row">
         <button disabled={!fit?.ready} onClick={() => onRefused(mortiseToFit(board.id, tenon.id))}>{MORTISE_TO_FIT}</button>
-        <button onClick={() => removeRectTenon(board.id, tenon.id)}>Remove</button>
+        <button onClick={() => onRefused(removeRectTenon(board.id, tenon.id))}>Remove</button>
       </div>
     </div>
   );

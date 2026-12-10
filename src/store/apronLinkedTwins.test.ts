@@ -5,6 +5,7 @@ import { linkByRole } from '../document/roleLinks';
 import { apronOf } from '../document/aprons';
 import { stretcherPlan } from '../document/stretchers';
 import { worldParts } from '../document/tree';
+import { mirrorPart } from '../document/frames';
 import type { SloydDocument } from '../document/types';
 
 /**
@@ -41,6 +42,38 @@ describe('Add apron over two legs sharing one Shape, one turned 180° (code revi
   });
   it('a tenoned apron is added, seated at both ends, one undo entry', () => {
     setup(twins());
+    expect(s().addApron(ids, { joint: 'tenons', top: 20, width: 3, thickness: 0.75, tenon: 0.25, tenonLength: 1, offset: 0 })).toBeNull();
+    expect(s().past).toHaveLength(1);
+    expect(seatedApron()?.seated).toBe(true);
+  });
+});
+
+/**
+ * fu 736 (closed by R10's trial read above, pinned here): two posts linked as ONE Shape, the second its MIRROR (a stored
+ * `mirrored: true` user, as Generate's `linkByRole` makes one). Each post carries a handed dado near its foot, so the mirror
+ * is a different part and the link really is a mirrored one. Before R10 Add apron refused both joints with the second leg's
+ * own copy of the first end's mortise or rows (`… would meet another mortise` / `… another hole`).
+ */
+function mirroredTwins(): SloydDocument {
+  const a = createBoard({ id: 'A', name: 'A', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', position: [-6, 0, 0],
+    cuts: [{ id: 'c1', face: 'thickness', from: 'max', across: 'width', offset: 2, width: 0.5, depth: 0.25, stopMin: 0, stopMax: 0.5 }] });
+  const m = mirrorPart(a);
+  const raw = migrateDocument({ ...createDocument('Mirrored twins'), boards: [a, { ...m, id: 'B', name: 'B', position: [6, 0, 0] }] });
+  const doc = linkByRole(raw, new Map(raw.boards.map((x) => [x.id, 'post'])));
+  expect(doc.shapes).toHaveLength(1);   // one Shape, two users…
+  expect(doc.boards.find((x) => x.id === 'B')).toMatchObject({ mirrored: true });   // …the second a MIRRORED user
+  return doc;
+}
+
+describe('Add apron over two legs sharing one Shape, one its mirror (fu 736)', () => {
+  it('a dowelled apron is added, seated at both ends, one undo entry', () => {
+    setup(mirroredTwins());
+    expect(s().addApron(ids, { top: 20, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 5 / 16, apronDepth: 1 })).toBeNull();
+    expect(s().past).toHaveLength(1);
+    expect(seatedApron()?.seated).toBe(true);
+  });
+  it('a tenoned apron is added, seated at both ends, one undo entry', () => {
+    setup(mirroredTwins());
     expect(s().addApron(ids, { joint: 'tenons', top: 20, width: 3, thickness: 0.75, tenon: 0.25, tenonLength: 1, offset: 0 })).toBeNull();
     expect(s().past).toHaveLength(1);
     expect(seatedApron()?.seated).toBe(true);

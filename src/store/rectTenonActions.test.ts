@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
-import { createBoard, createDocument, worldParts } from '../document/document';
+import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
+import { linkByRole } from '../document/roleLinks';
 import type { Board, HoleRow, RectTenon, SloydDocument } from '../document/document';
 import { rectTenonFaults, rectTenonsOf, tenonOffset } from '../document/rectTenons';
 import { RECT_TENON_END_TAKEN, rectTenonFaultText, rectTenonLeaning, rectTenonShrinkClear } from '../document/rectTenonText';
@@ -188,14 +189,53 @@ describe('updateRectTenon (spec §3.2)', () => {
 describe('removeRectTenon (fu 728: untested at the store)', () => {
   beforeEach(() => setup(docOf(rail({ length: 21, rectTenons: [T('max'), T('min')] }))));
 
-  it('removes that tenon only, the part keeping its size (the tenon\'s wood stays stock); one undo entry, undo restores', () => {
+  it('fu 740: removes that tenon only and SHORTENS the part by it, the shoulder fixed; one undo entry, undo restores', () => {
     const before = structuredClone(s().doc);
-    s().removeRectTenon('r', 't-max');
+    expect(s().removeRectTenon('r', 't-max')).toBeNull();
     expect(rectTenonsOf(part()).map((t) => t.id)).toEqual(['t-min']);
-    expect(part().length).toBe(21);
+    expect(part().length).toBe(20);
+    expect(part().position).toEqual([0, 0, 0]);
     expect(s().past.length).toBe(1);
     s().undo();
     expect(s().doc).toEqual(before);
+  });
+
+  it('fu 740: at the min end the min corner moves in by the tenon (the shoulder stays in the world)', () => {
+    expect(s().removeRectTenon('r', 't-min')).toBeNull();
+    expect(part().length).toBe(20);
+    expect(part().position).toEqual([1, 0, 0]);
+  });
+
+  it('fu 740: Remove is Add tenon\'s inverse: add then remove gives back the document', () => {
+    setup(docOf(rail()));
+    const before = structuredClone(s().doc);
+    expect(s().addRectTenon('r', 'min', F)).toBeNull();
+    s().removeRectTenon('r', rectTenonsOf(part())[0]!.id);
+    expect(s().doc).toEqual(before);
+  });
+
+  it('fu 740: a FAULTED tenon (it builds nothing, inv 67) comes off and the part keeps its length', () => {
+    // A kept clear fault (a bore in the tenon's zone) and a kept length fault (past the other end): no shortening either way.
+    setup(docOf(rail({ length: 21, holes: [{ ...endBore, station: 1.5 }], rectTenons: [T('max')] })));
+    expect(rectTenonFaults(part(), rectTenonsOf(part())[0]!)).toContain('clear');
+    expect(s().removeRectTenon('r', 't-max')).toBeNull();
+    expect('rectTenons' in part()).toBe(false);
+    expect(part().length).toBe(21);
+    setup(docOf(rail({ rectTenons: [T('min', { length: 20.5 })] })));
+    expect(rectTenonFaults(part(), rectTenonsOf(part())[0]!)).toContain('length');
+    expect(s().removeRectTenon('r', 't-min')).toBeNull();
+    expect(part().length).toBe(20);
+    expect(part().position).toEqual([0, 0, 0]);
+  });
+
+  it('fu 740: every user of a Shape shortens with it (the tenon is SHARED, inv 45)', () => {
+    const raw = migrateDocument(docOf(rail({ length: 21, rectTenons: [T('max')] }), rail({ id: 'q', name: 'Rail 2', length: 21, position: [0, 0, 10], rectTenons: [T('max')] })));
+    const doc = linkByRole(raw, new Map([['r', 'rail'], ['q', 'rail']]));
+    expect(doc.shapes).toHaveLength(1);
+    setup(doc);
+    expect(s().removeRectTenon('r', 't-max')).toBeNull();
+    for (const id of ['r', 'q']) { expect(part(id).length).toBe(20); expect('rectTenons' in part(id)).toBe(false); }
+    expect(s().past.length).toBe(1);
   });
 
   it('the last one removed leaves NO key (never `[]`, inv 67)', () => {
