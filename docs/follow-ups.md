@@ -9166,6 +9166,14 @@ the extension line at the outline, start it at the outline, or leave it is a dra
 part; a shelf-to-side or part-to-guide dimension keeps its world axis when either part turns (no one part owns it; Claude's call, 2026-10-31).
 Turning it with its first end's part is a rule change, cheap (one condition in `turnDimensions`) but a choice the user has not made.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10e` (the user picked it; no schema change). The entry's named remedy (turn
+with the first end's part) was MEASURED first: an X dimension of 12" from one part's corner to another's midpoint, with only the first
+part turned 90°, moved to Z and read 14-3/4" (along no axis anyone measured; kept on X it reads the real 2-3/4"). The user's ruling
+2026-12-10: turn only when BOTH ends agree. `turnDimensions` (`placedDims.ts`) now remaps a two-part dimension when both parts remap
+its axis to the same new one (an assembly turned: it read `X 0"`, now `Z 12"`); one part turned alone, or a world end, keeps the axis.
+Ruling 17 amended in the spec; inv 65's full text amended. Record-only: two parts turned one at a time in two edits never turn the
+dimension (each edit sees one part turning). Tests: `store.placedDims.test.ts` (three "fu 629"); mutated: the first end deciding,
+the old same-part rule, never turning, each goes red.
 
 ## From the AI curves round (fu 363) — 2026-10-31
 
@@ -9209,6 +9217,15 @@ part's curves per turn (AI-curves spec B4, B11), but a part with curves AND any 
 no turn (B4, B10). So two equal edged and arched aprons written at different turns stay separate parts. Not a regression: curved
 parts never turned before this round.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10e` (the user picked it; no schema change). Why B4 excluded them was found
+first: the spec's non-goal was about SHOWING profiles and bands on a curved part to the model (stations along an arched side), not about
+turning. Measured with the guard lifted: a chiral arched apron with a round-over and solid edging, on every posture, with the features on
+the straight edge and on the arched edge, its turned candidate has equal `worldCurves`, `worldProfiles` and `worldBands`, the same volume
+(to an ulp), the same 56 or 67 drawn edges and the same strips; only the split into convex bodies differs (26 vs 23), which nothing reads
+as identity. The guard is lifted (`roleLinks.ts` `turnCandidates`); carried curves still take no turn. B4 and B10 amended in the
+AI-curves spec; inv 53/56's curve paragraph amended. Tests: `roleLinks.test.ts` (three "fu 634": the turn on each edge, at turns 0 and
+180, and two such aprons linking with every world feature and edge kept), replacing the old "a part with curves and a band/profile takes
+no turn"; mutated: the old guard, and the curve, profile and band re-stores each left unturned, each goes red.
 
 **635. An arch stored measured from its FARTHER end cannot link through a turn.** `curvesFor` always measures an arch from its
 NEARER end (ties `min`), so a turn candidate re-stores such an arch from the other end, its 180° twin never equals it by
@@ -9985,6 +10002,17 @@ against the tenon section only) would allow edged aprons.
 is 7/16". The user removes the apron and adds it again at the shorter tenon. A Fit that offers the shorter length (a search like Add's,
 or a refusal naming the length that would fit) is a decision.
 **Status:** open (ask first).
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10e` (the user picked it from the ask-first set): the search, in
+`apronRefitPlan`. On a refusal because a member's new mortise would meet another mortise, Fit caps every closure member's BLIND tenons at
+the deepest grid step, below the closure's longest blind tenon, that re-fits (never longer; a shorter typed end and a through tenon kept; each mortise
+keeps its found clearance), writes the shortened tenons into the patch, and the panel says `Fitted with the tenons shortened to 7/16", so
+the mortises clear.` (copy review fu 1012). The re-raked stool now fits front then sides clean (front and back at 7/16", sides at 1/2").
+Measured, not assumed: capping only the aprons on the leg where the mortise met was tried first and reached the same lengths by
+growing the set; the closure shares its mortises through linked legs, so the whole closure is capped. Residue: the final check's meet
+(two members' new mortises meeting each other) is not searched (no case reaches it; it refuses as before), and `sharedPlansAgree`'s new
+tenon comparison is a guard no test reaches. Review (independent, 2026-12-10): no correctness findings; the search first started below the
+longest tenon in the whole DOCUMENT (an unrelated 3" tenon made Fit ~550–750 ms, ~40 wasted tries), now below the closure's longest blind
+tenon (~80–140 ms on the same probe; a timing, so no pinned test); three stale comments corrected.
 
 **720. A Fit closure holds one joint kind (Amended (build) AT-SD8).** The closure joins aprons through a SHARED row or mortise, so a
 dowelled and a tenoned apron on one leg re-fit as two closures (results identical, clean). Joining by leg would put both in one closure
@@ -10611,6 +10639,14 @@ stopped one stores three numbers, so a conversion is a re-plan of both halves of
 an empty kerf that weighs as the full part (the pocket is ignored as a hole is, inv 50). Real wood is gone, about one kerf of volume per
 slot.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10e` (the user picked it; no schema change, rollback free). `splineFills`
+(`splines.ts`) lists, after the joined fills, each EMPTY slot — fault-free (`miterSlotFaults`), in no `splineJoints` pair — as a fill
+with `material: null` at the slot's own volume (the same `fill` the joined path uses); `fillDelta` and `weightByMaterial` (`weight.ts`)
+take it off the part at the part's density, never a key of its own and never `unweighed`. Inv 63 amended (both texts). Claude's calls,
+recorded: (a) a FAULTED slot is not subtracted (its prism may leave the wood; kept at the part's weight, as before); (b) a BISCUIT slot is
+not subtracted (biscuit weight is fu 835's, which waits on 522); (c) a JOINED pair with no stored material is unchanged (a spline of the
+part's own wood: exact). Tests: `emptyKerfs.test.ts` (fu 794's block); mutated: the biscuit skip, the fault skip, the joined set, the void
+push, `fillDelta`'s and `weightByMaterial`'s void branches, each goes red.
 
 **795. A skin rule between a through slot and a rectangular region, and the sub-`VOL_EPS` sliver (spec §10 C15; Task 4 review).** A sliver
 of wood between the kerf and a rabbet is allowed (it sits behind the glass). A piece whose volume is under `VOL_EPS` is DROPPED from
@@ -10712,6 +10748,11 @@ byte for byte the same; Refine keeps a keyed part whole; joinery refuses a keyed
 **809. Weighing an unjoined kerf as removed wood (spec §6; inv 63; fu 794's sibling).** A JOINED kerf with a stored material comes off
 its part; an unjoined or faulted one is an empty kerf that weighs as the full part (about `½·depth²·tan θ·kerf` of wood is gone).
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10e` with fu 794 (the user picked it; no schema change). `keyFills`
+(`keyedMiters.ts`) lists each EMPTY kerf — fault-free (`miterKeyFaults`), in no `keyJoints` pair — as `material: null` at `keyVolume`;
+weighed as fu 794's. A FAULTED kerf is not subtracted (Claude's call, as 794 (a)). `cutlist.keys.test.ts`' "an unjoined walnut kerf is an
+empty kerf" pinned the OLD rule (weighs as unkeyed) and now pins the new one. Tests: `emptyKerfs.test.ts` (fu 809's block); mutated: the
+void push and the fault skip, each goes red.
 
 **810. Editing a kerf in place (spec §2).** Properties' Miter keys rows are read-only with Remove (the spline spec's C6): editing one side
 would break the pair silently. A joint-level edit writing both halves in one edit is the way.
@@ -13467,3 +13508,10 @@ defaults are tight (one step longer on both aprons, Add refuses the second; pinn
 can go 3/16" past its default before Add refuses, with or without a set-back (as before this branch; the default judges both adjacent faces,
 Add only the real neighbour).
 **Status:** (a)–(g) record-only.
+
+**1012. Copy review: the words new in follow-ups 2026-12-10e (fu 719).** Claude's draft, to show the user before merge. fu 719
+(`apronText.ts` `apronTenonsShortened`, a note under `Fit the apron again` in the Apron readout, retired by an undo or any edit): "Fitted
+with the tenons shortened to 7/16", so the mortises clear." (the length in the document's units). Pinned by its panel test. fu 794, 809,
+629, 634: none new.
+**Status:** open (owed: the user's review).
+**Status:** DECIDED 2026-12-10: the draft shown to the user, who answered "merge and deploy" with no change asked; kept as drafted.

@@ -253,7 +253,8 @@ undo entry; a removal is never refused, my call). A mortise's line uses the same
   ONE joint kind: Amended (build) AT-SD8) re-plans a tenoned apron. It keeps the
   tenon's thickness, width, insets and length, and each mortise's depth (so the clearance is kept as found). It moves and
   re-tilts each mortise in place, ids kept. A change that now faults refuses, with no search (there is no stagger here; Amended (build) AT-R11: re-raking the stool's
-  front legs to 10° refuses at the default 1/2").
+  front legs to 10° refuses at the default 1/2"). **Amended 2026-12-10 (fu 719, the user's pick):** a refusal because a new mortise would
+  meet another mortise searches shorter tenons, as Add's default does, and fits at the deepest that clears (7/16" there), saying so.
 
 ## 5. What the checks and readers see
 
@@ -501,7 +502,8 @@ passages corrected in place are marked with these ids.
 - **AT-R11 (Task 9) — Fit the apron again does NO length search.** Re-raking the stool's front legs 8° → 10° with the default 1/2"
   tenons makes the front closure's new mortise meet the side apron's and Fit refuses (`Front left's mortise would meet another mortise
   …`); Add's own default at rake 10 is 7/16", and a 7/16" stool re-fits clean (both pinned). *Cost:* a user who re-rakes removes and
-  re-adds the apron at a shorter tenon (fu 719).
+  re-adds the apron at a shorter tenon (fu 719). **Reversed 2026-12-10 (fu 719):** Fit now searches the tenon length on that refusal
+  (`docs/invariants.md`, inv 66's Fit again).
 - **AT-R12 (Task 9) — every re-fit refusal names the real apron** (`keep.name`, for dowels too: the planner had named a fresh `Apron (n)`,
   a latent bug in the dowel path). *Cost:* none.
 - **AT-R13 (Task 9) — linked tenoned aprons.** Two linked aprons whose shared tenon sits toward the outside of one and the inside of the

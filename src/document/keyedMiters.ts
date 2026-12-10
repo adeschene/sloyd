@@ -193,17 +193,27 @@ export function keyOf(doc: FlatDocument, j: KeyJoint, k: number): Key {
  * Every part's KEY FILLS (spec §6, inv 63, C7), by flat board id: per JOINED pair whose kerfs carry a stored `material`, each
  * part's own kerf volume (`keyVolume`, `½·depth²·tan θ·kerf`) filled by a key of that material, `splineFills`' shape. With NO
  * stored material the pair adds nothing, so the weight stays byte for byte (the net change would be zero, but only skipping the
- * term keeps the bits: G5). An unjoined or faulted kerf is an empty kerf: never subtracted, no key. Empty for a key-free document.
+ * term keeps the bits: G5). fu 809: then each EMPTY kerf — a fault-free kerf in no key pair — as `material: null`, its wood
+ * (`keyVolume`) gone and nothing filling it; a FAULTED kerf adds nothing (kept at the part's weight, as before). A document whose
+ * kerfs are all joined is byte for byte as before. Empty for a key-free document.
  */
-export function keyFills(flat: FlatDocument): Map<string, { volume: number; material: string }[]> {
-  const out = new Map<string, { volume: number; material: string }[]>();
-  const push = (id: string, v: { volume: number; material: string }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
+export function keyFills(flat: FlatDocument): Map<string, { volume: number; material: string | null }[]> {
+  const out = new Map<string, { volume: number; material: string | null }[]>();
+  const push = (id: string, v: { volume: number; material: string | null }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
+  const joined = new Set<string>();
   for (const j of keyJoints(flat)) {
     for (let k = 0; k < j.pairs.length; k += 1) {
       const { a, ka, b, kb } = pairKeys(flat, j, k);
+      joined.add(`${a.id}\u0000${ka.id}`).add(`${b.id}\u0000${kb.id}`);
       if (ka.material === undefined) continue;
       push(a.id, { volume: keyVolume(a, ka), material: ka.material });
       push(b.id, { volume: keyVolume(b, kb), material: ka.material });
+    }
+  }
+  for (const b of flat.boards) {
+    for (const k of miterKeysOf(b)) {
+      if (joined.has(`${b.id}\u0000${k.id}`) || miterKeyFaults(b, k, flat.bandTypes).length > 0) continue;
+      push(b.id, { volume: keyVolume(b, k), material: null });
     }
   }
   return out;

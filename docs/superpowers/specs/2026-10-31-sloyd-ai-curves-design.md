@@ -338,6 +338,10 @@ or a full-length arch on a bottom edge is not on the floor, a plinth with a brac
 - `turnCandidates` re-stores AUTHORED curves under each candidate turn through `worldCurves`/`curvesFor` (with the exact set and
   `known`, so a turn cannot move an arch), as it does profiles. A part with carried curves, or with curves AND profiles or
   bands, still takes no turn. Linked aprons at different turns then stay linked once arched.
+  *Amended 2026-12-10 (fu 634, the user's pick):* a part with curves AND profiles or bands turns too. Each feature is re-stored on
+  its own world form; the turned part was measured to build the same wood (volume to 1e-9), the same drawn edges and the same
+  solid-edging strips, on every posture, with the profile and edging on a straight edge and on the arched one. Carried curves still
+  take no turn.
 
 **B5. A leaning curved part (corrects §2.1's "unchanged").** `checkedLevelFaces` and `levelFaces` (`leanContacts.ts`) skip a
 body face tagged `curve` (`BodyFace.curve`), so a level arc chord is never a contact. A curve-free leaning part is byte for
@@ -376,6 +380,7 @@ into `twoSideRun(b)` (a stored-board test, unchanged meaning) and the carried de
   `PartCarry.hadCurves` (B1).
 - **`turnCandidates` (roleLinks.ts:44)** sees only the result. It takes no turn for a part with cuts, a two-side run, `keepsExactly`,
   carried curves (a `worldCurves` null), or curves together with any profile or band (B4). An arched-only part turns.
+  (Amended 2026-12-10, fu 634: curves with profiles or bands turn too; see B4.)
 - **Unchanged:** `featuredKinds`, `hasFrameFeatures`, the joinery/box-joint/dovetail/stretch refusals (`boxJoints.ts:201`,
   `dovetails.ts:289`, `stretchPart.ts:140`, `featureZones.ts:23`) and `profiles.ts:698` all read whether the board HAS curves,
   which is a fact of the board and not a carry question.

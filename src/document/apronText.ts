@@ -124,6 +124,9 @@ export const APRON_FIELDS = {
 export const APRON_JOINTS = { dowels: 'Dowels', tenons: 'Mortise and tenon', loose: 'Loose tenon' } as const;
 export const ADD_APRON = 'Add apron';
 export const FIT_APRON = 'Fit the apron again';
+/** fu 719: Fit the apron again shortened the tenons so the re-fitted mortises clear (a draft for the copy review). */
+export const apronTenonsShortened = (length: number, units: Units) =>
+  `Fitted with the tenons shortened to ${formatLength(length, units)}, so the mortises clear.`;
 
 // ---- Mortise-and-tenon aprons (apron tenons spec §4.1, §4.2; Global Constraints). New copy, every string to the copy-review
 // follow-up. The refusals use the aprons' sentence shapes: `<Leg>'s mortise would <words> — …` and `<Apron>'s tenon would

@@ -470,6 +470,10 @@ Recorded by the build (2026-10-31). **APPROVED by the user 2026-10-31** ("ruling
     `axisDimensions` of the part's old and new world placement. A dimension between two parts, or with a world (`at`) end, keeps its
     world axis (no one part owns it; Claude's call). No schema change: `axis` is still a world axis. Cost if wrong: a cross-part
     dimension does not turn (a follow-up could turn it with its first end's part).
+    *Amended 2026-12-10 (fu 629, the user's ruling):* a dimension between two parts turns too, when BOTH parts remap its axis to the
+    same new axis (an assembly or group turned together: it read `X 0"` before). Turning it with its first end's part alone was
+    measured and declined: with only that part turned it moved to an axis where it read a number nobody measured; it keeps its world
+    axis then, as a world-ended dimension always does.
 
 **Spec text these rulings change** (the approved text above is kept; read it with these):
 - §2.2: "every point `boardSnapPoints` produces" reads "every pickable point (`snapPointsFor`)" (5); `anchorFor`'s return is

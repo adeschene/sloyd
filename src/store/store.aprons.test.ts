@@ -262,6 +262,25 @@ describe('fitApron', () => {
     expect(s().past.length).toBe(n);
   });
 
+  it('fu 719: the re-raked tenoned stool: Fit shortens the front closure\'s tenons in ONE entry and says by how much; undo restores 1/2"', () => {
+    s().replaceDocument(tenonStoolDocument());
+    const all = ['Front left', 'Front right', 'Back left', 'Back right'].map((n) => part(n).id);
+    expect(s().setLean(all, { rake: 10 }, { keepSign: true })).toBeNull();
+    for (const n of ['Front right', 'Front left', 'Back left', 'Back right']) s().levelEnds(part(n).id);
+    const front = aprons().find((a) => a.name === 'Apron')!;
+    const n = s().past.length;
+    expect(s().fitApron(front.id)).toEqual({ shortened: 7 / 16 });
+    expect(s().past.length).toBe(n + 1);
+    const lens = () => aprons().map((a) => [a.name, rectTenonsOf(a).map((t) => t.length)]);
+    expect(lens()).toEqual([['Apron', [7 / 16, 7 / 16]], ['Apron (1)', [7 / 16, 7 / 16]], ['Apron (2)', [0.5, 0.5]], ['Apron (3)', [0.5, 0.5]]]);
+    // The sides then fit at their own 1/2" (null: nothing shortened), and the piece checks clean.
+    expect(s().fitApron(aprons().find((a) => a.name === 'Apron (2)')!.id)).toBeNull();
+    expect(aprons().every((a) => apronOf(worldParts(s().doc), a, s().doc.bandTypes, s().doc)!.seated)).toBe(true);
+    s().undo();
+    s().undo();
+    expect(lens().map(([, l]) => l)).toEqual([[0.5, 0.5], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]]);
+  });
+
   it('a stale id and a non-apron do nothing', () => {
     two();
     const doc = s().doc;

@@ -1736,7 +1736,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     non-preset curve can still raise a check fault the model cannot see (fu 632). **Linking (B4, B11):** `alignedTo` re-keys
     curve ids to the representative's (index-wise `sameCurve`), and `turnCandidates` re-stores an arched-only part's curves per
     turn (`worldCurves` then `curvesFor` with the exact set and `known`, `archStations`; a turn whose curves fault gives no
-    candidate); a part with carried curves, or with curves AND any profile or band, takes no turn (fu 634), and an arch stored
+    candidate); a part with carried curves takes no turn; one with curves AND profiles or bands turns since fu 634 (each feature
+    re-stored on its world form; measured to build the same wood, edges and strips), and an arch stored
     from its FARTHER end cannot link through a turn (fu 635). **The change list:** `diffDesigns` `'curves'` lines (added,
     removed, `now <rise>`, `now from a to b` — a span line only when the stored key AND the world place or extent differ,
     Ruling 14's rule —; a notch that stays a notch never prints its rise; none for a carried part); `KEEP_LINE` names curves. The
@@ -3294,13 +3295,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     still exactly the sum of its groups). A spline material with NO density: the fill comes off at the PART's density, the project line and
     Properties name the material (`not counting <material>`), the part's group prints its number with no partial mark (spline wood belongs to
     the Splines rows, as an edging strip is its own piece), and the project total stays partial — never a silent undercount (TS-R9). An
-    unjoined or faulted slot is not subtracted (fu 794). A part whose own material has no density takes no delta.
+    EMPTY slot — fault-free, in no spline pair, never a biscuit slot — takes its wood off its part and adds nothing (fu 794, the user's
+    pick 2026-12-10: `splineFills` lists it with `material: null`; `fillDelta` and `weightByMaterial` subtract it at the part's density,
+    never a key of its own, never `unweighed`). A FAULTED slot is not subtracted (its prism may leave the wood), nor a biscuit slot
+    (fu 835). A part whose own material has no density takes no delta.
 
     **Keys (inv 69, keyed miters):** the same rule. A JOINED kerf whose pair stores a `material` takes its wood off its own part and its
     half of the key is weighed at the key material's density, by the kerf's exact volume (`keyVolume`, `½·depth²·tan θ·kerf`;
     `keyFills`, `splineFills`' shape); with NO stored material the term is skipped (the net change would be zero, but only skipping it
-    keeps the bits); a no-density key material comes off at the part's density and the total names it, partial; an unjoined or
-    faulted kerf is not subtracted (fu 809). **`jointFills` (`weight.ts`) is the ONE fills source** for the cut list, `weightOf` and
+    keeps the bits); a no-density key material comes off at the part's density and the total names it, partial; an EMPTY kerf
+    (fault-free, in no key pair) takes its `keyVolume` off its part and adds nothing (fu 809, as fu 794); a FAULTED kerf is not
+    subtracted. **`jointFills` (`weight.ts`) is the ONE fills source** for the cut list, `weightOf` and
     `selectionWeight`: `splineFills`, then `keyFills`, then `looseFills` (below), JOINED per part (a part may carry slots at one end,
     kerfs at the other and loose-tenon mortises on a face), each gated on its feature, so the three agree and a key-free, loose-free
     document computes exactly what it did.
@@ -3436,10 +3441,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       silent `{ at }` (Amended ruling 6). Guide-owned and `offset` points are `{ at }`. `resolveAnchor(anchorFor(p)) ≈ p.at` within 1e-9
       for every point `snapPointsFor` offers (board and cut points; Amended ruling 5), tested over turned, mirrored, leaning (`chiralPart`),
       holed and cut fixtures.
-    - **A same-part dimension turns with its part (ruling 17, 2026-10-31):** `axis` stays a WORLD axis, and `turnDimensions(before, after)`,
-      run in the store's ONE `edit()`, remaps it through the part's old and new `axisDimensions` when an edit changes the frame of the one
-      part both ends sit on (a turn, a posture, an assembly turned). A cross-part or world-ended dimension keeps its axis. It returns
-      `after` itself when nothing changed (`edit()`'s no-op test).
+    - **A dimension turns with its parts (ruling 17, 2026-10-31; fu 629, 2026-12-10):** `axis` stays a WORLD axis, and
+      `turnDimensions(before, after)`, run in the store's ONE `edit()`, remaps it through each end's part's old and new `axisDimensions`
+      when an edit changes a frame (a turn, a posture, an assembly turned), ONLY when both ends are on parts and both parts remap it to
+      the SAME axis (one part, or two turned together). When only one end's part turns, or an end is a world point, it keeps its axis
+      (the user's ruling: turning it with one part printed a number along an axis nobody measured). It returns `after` itself when
+      nothing changed (`edit()`'s no-op test).
     - **The value is never stored:** `dimensionValue` is `|resolve(b)[axis] − resolve(a)[axis]|`, formatted for display only (invs 18, 25,
       52); the interface has no value field. A resize changes the label.
     - **Keeping one: D in the Tape tool, no new tool.** D (in `App`'s ONE keydown effect, inv 27, `e.key` only) keeps the held anchor →
@@ -3658,9 +3665,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       holds ONE joint kind (Amended (build) AT-SD8). A tenoned member is planned with its found offset, its STORED tenons (ids, sizes,
       flags, insets; Add's size and offset checks are skipped and `rectTenonFaults` judges them) and each end's depth as found (the
       clearance kept); used mortises move in place, ids kept, the stored object kept when it agrees with the plan (`mortisesAgree`,
-      1e-9); a tenon with no mortise gets the planned one appended; tenons are never in a patch. **No length search** (Amended (build)
-      AT-R11): re-raking the stool's front legs 8° → 10° makes the 1/2" tenons' mortises meet the sides' and Fit refuses (7/16" re-fits
-      clean). A shared mortise planned differently by two members refuses: on one Shape, `apronLinkedDisagree` when their patches,
+      1e-9); a tenon with no mortise gets the planned one appended; tenons are in a patch ONLY when the length search shortened one.
+      **The length search** (fu 719, reversing Amended (build) AT-R11): when the kept tenons' re-fit refuses because a member's new mortise
+      would meet another mortise (that refusal only, from a member's own plan), Fit tries again with every member's BLIND tenons capped at
+      the deepest grid step below the closure's longest blind tenon, then one step less, down to one step: a shorter typed end is
+      kept, never lengthened; a through tenon is never shortened; each moved mortise keeps its found clearance past its tenon (a still-seated one is reused, its clearance larger). The first cap that
+      re-fits is the plan, its length on the plan (`shortened`) and told by the panel (`apronTenonsShortened`); none: the first refusal.
+      Re-raking the stool's front legs 8° → 10° at the default 1/2" now fits the front closure at 7/16" (Add's own default at rake 10), and
+      the sides then fit at their kept 1/2". `sharedPlansAgree` compares the tenons too (a guard; no case reaches it). A shared mortise planned differently by two members refuses: on one Shape, `apronLinkedDisagree` when their patches,
       each lowered alone, differ in shared values, else `apronLinkedTenons` when both are tenoned and their one shared tenon sits toward
       the outside of one and the inside of the other (`… — delete one, fit the other again, then add it back.`; unlinking alone does
       not resolve it, pinned), else `apronClosureDisagrees`. Backstops: `mortiseFaults` on every used mortise, `rectTenonFaults` on

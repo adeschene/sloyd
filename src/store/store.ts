@@ -819,10 +819,11 @@ interface StoreState {
    * Fit the apron again (aprons spec §6.3, §6.4; apron tenons spec §4.3) on world apron `apronId`: `apronRefitPlan` (its
    * closure) written in ONE `edit` through `mapWorld`, each leg's holes and, where the plan moves one, its mortises
    * (`withMortises`). The zone refusal (`holesZoneRefusal`) judges the moved rows AND the new or moved mortises. Returns the
-   * plan's refusal or null. A fitted apron is a no-op that pushes no undo entry (inv 4). Null
-   * and nothing done while exploded or gesturing, for a stale id, and for a part `apronOf` does not find.
+   * plan's refusal or null; `{ shortened }` when the plan shortened tenons to fit (fu 719: the panel's note). A fitted apron
+   * is a no-op that pushes no undo entry (inv 4). Null and nothing done while exploded or gesturing, for a stale id, and for a
+   * part `apronOf` does not find.
    */
-  fitApron: (apronId: string) => string | null;
+  fitApron: (apronId: string) => string | { shortened: number } | null;
   /**
    * Box joint the corners (box-joints spec §4, §6) among world parts `ids`: `boxJointPlan` decides every refusal before
    * `edit()` (its sentence returned), then ONE `edit` writes the plan (`applyBoxJoints`, through the write-back, inv 46),
@@ -3740,7 +3741,7 @@ export const useStore = create<StoreState>((set, get) => {
       })));
       // Inv 24: the apron's length and ends moved, and so did the bores.
       judgeHeld();
-      return null;
+      return plan.shortened !== undefined ? { shortened: plan.shortened } : null;
     },
 
     boxJointCorners: (ids, width, swap) => {

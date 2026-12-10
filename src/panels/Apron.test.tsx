@@ -10,7 +10,8 @@ import { rectTenonsOf } from '../document/rectTenons';
 import { mortiseJoints } from '../document/mortiseJoints';
 import { flatDocument } from '../document/document';
 import { apronOf, apronPlan, defaultLegDepth, defaultTenonLength, defaultTop } from '../document/aprons';
-import { apronLinkedOutsides, apronLinkNote, apronOverlapNote, apronStale, APRON_TENON_OFFSET_RANGE, APRON_TOO_FEW } from '../document/apronText';
+import { apronLinkedOutsides, apronLinkNote, apronOverlapNote, apronStale, apronTenonsShortened, APRON_TENON_OFFSET_RANGE, APRON_TOO_FEW } from '../document/apronText';
+import { tenonStoolDocument } from '../document/apronTenonsFixture';
 import { formatLength, type Units } from '../units/length';
 import { Properties } from './Properties';
 
@@ -346,6 +347,24 @@ describe('the apron readout', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Fit the apron again' })).toBeNull();
     expect(apronOf(world(), aprons()[0]!)!.seated).toBe(true);
+  });
+
+  it('fu 719: a Fit that shortens the tenons says so, and an undo retires the note', async () => {
+    const user = userEvent.setup();
+    open(tenonStoolDocument(), 'Apron');
+    act(() => {
+      expect(s().setLean(['Front left', 'Front right', 'Back left', 'Back right'].map(id), { rake: 10 }, { keepSign: true })).toBeNull();
+      s().levelEnds(id('Front right'));
+      s().levelEnds(id('Front left'));
+    });
+    await user.click(screen.getByRole('button', { name: 'Fit the apron again' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    const note = apronTenonsShortened(7 / 16, s().doc.units);
+    expect(note).toBe('Fitted with the tenons shortened to 7/16", so the mortises clear.');
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(rectTenonsOf(aprons()[0]!).map((t) => t.length)).toEqual([7 / 16, 7 / 16]);
+    act(() => s().undo());
+    expect(screen.queryByText(note)).toBeNull();
   });
 
   it('a refused Fit shows the store\'s sentence as an alert', async () => {

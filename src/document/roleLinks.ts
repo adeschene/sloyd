@@ -41,7 +41,9 @@ const TURNS: readonly Rotation[] = [0, 90, 180, 270];
  * and bandsFor (inv 44; bands carry no ids, so alignedTo needs no alignment for them). Curves (AI-curves spec B4, B10) are
  * re-stored through worldCurves and curvesFor with the exact set (every world value) and `known` (`archStations`), so a
  * turn cannot move an arch; ids by index from the part's own curves sorted canonically. None for a part with CARRIED curves
- * (a `worldCurves` null) or with curves AND any profile or band: an arched-only part turns. No candidate at a turn where a
+ * (a `worldCurves` null). A curved part with profiles or bands turns too (fu 634, the user's pick 2026-12-10; was B4's "no
+ * turn"): each feature is re-stored on its own world form, and the turned part was measured to build the same wood (volume),
+ * the same drawn edges and the same solid-edging strips, on a straight and on an arched edge. No candidate at a turn where a
  * cut, hole row, band, profile or curve has no stored form.
  */
 export function turnCandidates(b: Board): Board[] {
@@ -50,10 +52,9 @@ export function turnCandidates(b: Board): Board[] {
   // A tenoned part has none, through `keepsExactly` (round tenons spec §3.1; plan Task 10): its tenons name ends of the stored length, so a turn
   // that reverses the length in the world (a flat part's 180°) would carry each tenon to the other world end.
   // A result board keeps no record of whether its curves were carried, so this reads the result itself (AI-curves spec
-  // B10): carried curves are the ones with no world form, and curves beside a profile or band stay unturned (B4).
+  // B10): carried curves are the ones with no world form. Curves beside a profile or band turn (fu 634; B4 kept them unturned).
   const shownCurves = worldCurves(b);
-  if (b.cuts.length > 0 || twoSideRun(b) || keepsExactly(b)
-    || (b.curves.length > 0 && (shownCurves === null || b.profiles.length > 0 || b.bands.length > 0))) return [];
+  if (b.cuts.length > 0 || twoSideRun(b) || keepsExactly(b) || (b.curves.length > 0 && shownCurves === null)) return [];
   const curveExact = new Set(shownCurves!.flatMap((w) => w.values));
   const curveKnown = archStations(b, b.curves);
   const curveIds = sortCurves(b.curves).map((c) => c.id);

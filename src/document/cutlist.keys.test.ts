@@ -192,10 +192,14 @@ describe('weight (spec §6, inv 63, C7)', () => {
     expect(list.pounds).not.toBe(listOf(docOf(maple())).pounds);   // walnut is lighter than maple
   });
 
-  it('an unjoined walnut kerf is an empty kerf: a lone keyed part weighs as its unkeyed self', () => {
+  it('an unjoined walnut kerf is an empty kerf: no walnut, and its wood comes off the part (fu 809)', () => {
     const lone = (keyed(maple(), { ...ONE, material: 'walnut' }).boards as Board[])[0]!;
-    expect(keyFills(flatDocument(docOf([lone]))).size).toBe(0);
-    expect(weightOf(flatDocument(docOf([lone]))).pounds).toBe(weightOf(flatDocument(docOf([withoutKeys(lone)]))).pounds);
+    const fills = keyFills(flatDocument(docOf([lone]))).get(lone.id)!;
+    expect(fills.map((f) => f.material)).toEqual(lone.miterKeys!.map(() => null));
+    const removed = lone.miterKeys!.reduce((t, k) => t + keyVolume(lone, k), 0);
+    const rho = catalogOf(docOf([lone])).get(lone.material)!.density as number;
+    expect(weightOf(flatDocument(docOf([lone]))).pounds)
+      .toBeCloseTo(weightOf(flatDocument(docOf([withoutKeys(lone)]))).pounds - (removed * rho) / 1728, 12);
   });
 
   it('a no-density key material: the total is partial and names it, the parts lose that wood, no group is marked', () => {

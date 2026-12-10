@@ -20,7 +20,8 @@ import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
  *   weighed as core.
  * - `partMass` never reads density. The tip check reads it ONLY through `tipDensities` (fu 525), below; every other check never.
  * - Joint fills (inv 63): a JOINED miter slot's spline and a JOINED key kerf's key, each only when its pair stores a `material`,
- *   take their wood off the part and are weighed at their own material (`fillDelta`). `jointFills` is the ONE fills source
+ *   take their wood off the part and are weighed at their own material (`fillDelta`). An EMPTY one (fault-free, in no pair; never
+ *   a biscuit slot) takes its wood off the part and adds nothing (fu 794, 809: `material: null`). `jointFills` is the ONE fills source
  *   (`splineFills`, `keyedMiters.ts` `keyFills`, then `looseTenons.ts` `looseFills`, each gated on its feature), so a slot-free,
  *   key-free, loose-free document is as before. A loose tenon is an EQUAL-VOLUME swap (its mortises' engaged wood weighed as
  *   the tenon's material: a pick both halves store alike, else part A's (fu 900); nothing on a side whose material is the tenon's).
@@ -70,8 +71,9 @@ export function stripWeight(s: Strip, catalog: MaterialCatalog): number | null {
   return density === undefined ? null : pounds(stripVolume(s), density);
 }
 
-/** One spline fill of a part (`splineFills`): cubic inches of its wood a spline of `material` fills. */
-export type SplineFill = { volume: number; material: string };
+/** One fill of a part (`jointFills`): cubic inches of its wood a spline, key or loose tenon of `material` fills; `material: null`
+ *  an EMPTY slot or kerf (fu 794, 809): the wood is gone and nothing fills it. */
+export type SplineFill = { volume: number; material: string | null };
 /** Every part's fills, by flat board id (`splineFills`); computed ONCE per weighing and passed down. */
 export type SplineFills = ReadonlyMap<string, readonly SplineFill[]>;
 
@@ -87,6 +89,11 @@ export function fillDelta(part: Board, fills: SplineFills | undefined, catalog: 
   let delta = 0;
   const missing: string[] = [];
   for (const f of fills?.get(part.id) ?? []) {
+    // An empty slot or kerf (fu 794, 809): its wood comes off the part; nothing is weighed in it and nothing is missing.
+    if (f.material === null) {
+      if (own !== undefined) delta -= pounds(f.volume, own);
+      continue;
+    }
     const d = catalog.get(f.material)?.density;
     if (d === undefined) {
       // Spline wood we cannot weigh: removed from the part (ruling), and the material named.
@@ -165,6 +172,11 @@ export function weightByMaterial(flat: FlatDocument, loose?: readonly LooseJoint
     for (const x of strips(part, flat.bandTypes)) add(x.type.material, stripWeight(x, catalog));
     const own = catalog.get(part.material)?.density;
     for (const f of fills.get(part.id) ?? []) {
+      if (f.material === null) {
+        // An empty slot or kerf (fu 794, 809): off the part's own material, never a key of its own.
+        if (own !== undefined) add(part.material, -pounds(f.volume, own));
+        continue;
+      }
       const d = catalog.get(f.material)?.density;
       if (d === undefined) add(f.material, null);
       if (own === undefined) continue;
