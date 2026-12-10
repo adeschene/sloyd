@@ -7,6 +7,7 @@ import { depthAtCross, keptHalfSpace } from './angleCuts';
 import { axisFrame, boardExtents, snapStep, snapToGrid } from './geometry';
 import { createBoard } from './document';
 import { checkDesign } from './designCheck';
+import { worldBodyFaces } from './leanContacts';
 import { nextId } from './ids';
 import { uniqueName } from './names';
 import { leanMap, leans } from './lean';
@@ -1727,32 +1728,27 @@ export function apronOf(world: readonly Board[], apron: Board, bandTypes?: reado
   };
 }
 
-/** Two stored values equal to 1e-9, numbers anywhere inside (arrays and objects key by key); anything else exactly. */
-function closeTo(a: unknown, b: unknown): boolean {
-  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= EPS;
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => closeTo(x, b[i]));
-  if (a && b && typeof a === 'object' && typeof b === 'object') {
-    const ka = Object.keys(a).sort();
-    const kb = Object.keys(b).sort();
-    return closeTo(ka, kb) && ka.every((k) => closeTo((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
-  }
-  return a === b;
-}
-
 /**
- * Whether a DOWELLED apron is cut as its frame plans it (fu 705, the user's ruling): its length and its end cuts (the angle cuts
- * on its `length` faces, ids ignored, values to 1e-9) are `apronFrame`'s for its legs, top, width, thickness and offset. A
- * linked apron that took its mate's end cuts or length (a raked stool's back apron adopting the front's `across.from`) then
- * reads stale, though its dowels still pair; Fit names the unlink (`apronLinkedDisagree`). A frame that refuses judges
- * nothing (true): the dowels alone decide, as before.
+ * Whether a DOWELLED apron is cut as its frame plans it (fu 705, the user's ruling): the WORLD corners of its stock with only
+ * its end cuts (the angle cuts on its `length` faces, its turn and place as stored) are, as a set, those of `apronFrame`'s part
+ * for its legs, top, width, thickness and offset, each within 1e-9 of one in the other. In the world, never on the cuts'
+ * flags: a mirrored Shape user (`mirrorLinkedPart`) is read through `mirrorFeatures`, so its world cuts can spell the same wood
+ * with other flags (`from` swapped, points reversed). A linked apron that took its mate's end cuts or length (a raked stool's back apron adopting the
+ * front's `across.from`) then reads stale, though its dowels still pair; Fit names the unlink (`apronLinkedDisagree`). A frame
+ * that refuses judges nothing (true): the dowels alone decide, as before.
  */
 function cutAsFramed(apron: Board, legs: [Board, Board], top: number, width: number, offset: number): boolean {
   // The frame ignores its units (`_units`); a literal, so this module keeps no runtime edge to `units`.
   const f = apronFrame(legs[0], legs[1], { top, width, thickness: apron.thickness, offset }, { display: 'imperial-fractional', precision: 16 });
   if (typeof f === 'string') return true;
-  const ends = (cs: readonly AngleCut[]) => cs.filter((c) => c.face === 'length').map(({ id: _id, ...c }) => c)
-    .sort((x, y) => (x.from === y.from ? 0 : x.from === 'min' ? -1 : 1));
-  return Math.abs(f.length - apron.length) <= EPS && closeTo(ends(apron.angleCuts), ends(f.angleCuts));
+  const stock = (o: { position: Board['position']; rotation: Board['rotation']; length: number; angleCuts: AngleCut[] }): Board =>
+    createBoard({ posture: 'on-edge', position: o.position, rotation: o.rotation, length: o.length, width: apron.width, thickness: apron.thickness,
+      angleCuts: o.angleCuts.filter((c) => c.face === 'length') });
+  const corners = (b: Board) => worldBodyFaces(b).flat().flatMap((x) => x.verts);
+  const a = corners(stock(apron));
+  const b = corners(stock(f));
+  const near = (p: readonly number[], q: readonly number[]) => p.every((v, k) => Math.abs(v - q[k]!) <= EPS);
+  return a.every((p) => b.some((q) => near(p, q))) && b.every((q) => a.some((p) => near(p, q)));
 }
 
 /** Fit the apron again's plan (spec §6.3, §6.4), as stretchers' `RefitPlan`. */

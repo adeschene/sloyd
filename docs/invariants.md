@@ -459,8 +459,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     cut-out stands on its feet; a curve-free, tenon-free document builds no `stands`. **A leaning curved part (B5)** takes
     `checkedLevelFaces`' body path and skips every face tagged `curve` (`BodyFace.curve`; `worldBodyFaces` carries that tag and no
     other), so a level arc chord is never a contact. The skip is conservative: it drops every cap a curve's clip makes, a straight
-    line of a non-preset waste inside the face too (spec Amended (build) A1). `levelFaces` itself is unchanged (Bore leg sockets
-    reads it, so it still sees arc chords; fu 633). A curve-free part takes every path above unchanged: the Shaker table's checks
+    line of a non-preset waste inside the face too (spec Amended (build) A1). `levelFaces` itself skips a `curve`-tagged face too
+    (fu 633, 2026-12-09: it had kept them, so Bore leg sockets and Level the ends could find or level a leg by an arc chord). A curve-free part takes every path above unchanged: the Shaker table's checks
     are pinned before and after (`designCheck.curves.test.ts`), and `designCheckPerf.test.ts` guards a curved hall table's
     `checkDesign` (40 ms, the MINIMUM of 9, inv 50).
 39. **Support means HELD: every part off the floor is resting, between (≥ 50% coverage of
@@ -2037,7 +2037,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       leg that is `levelledOnFloor` BEFORE it is re-levelled in the edit's own `edit()` (ONE undo entry) by the button's own planner
       (`levelDoc` in the store), at its OLD top height (`levelPlan`'s `topAt`) and moved across (x, z) so its axis meets that height
       where it did before (`meet`): a lean turns about the stock's top, above the cut, and without both the top and the joint with
-      the seat would walk on every edit (measured). The round-up slack may move between the two ends (at most one grid step of
+      the seat would walk on every edit (measured). The BUTTON passes the same two for a SQUARE-SET leg whose cuts are level for
+      another lean (`levelEnds.ts` `cutLean` reads that lean off the top cut; fu 1003 (a), 2026-12-09, the user's ruling): a turned
+      lean's cut does not record its sightline, so the button plans a turned leg from R as above. The round-up slack may move between the two ends (at most one grid step of
       length; the wood between the floor and the top is the same). Each socket the leg HAD (`isSocketOf` before the edit) is re-bored
       INTO THE SAME ROW by `socketPlan`'s `follow` (paired before the edit, never by proximity after it; never adds a row), and a top
       tenon FITTED before the edit (`fittedTop`) is re-fitted with it; a hand-typed one is left alone. A follow
@@ -2506,6 +2508,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       end the Refine-side site no longer offers (a corner lengthened the receiver past the panel, so not flush) is judged by
       `choose.ts` `keptStopSite` (the stop end inside the receiver's span, the part at least 1/2" along it, a plain dado still
       allowed) and `runOutClear`; `validChoice` and `findSites` are unchanged, so the model's offer and fresh choices are as before.
+      A KEPT mortise-tenon, dado or stopped dado whose kind or stop end the FEATURE narrowing dropped (the trials judge every kind
+      at the size that reaches furthest) is re-admitted from the un-narrowed site (`choose.ts` `keptFeatureSite`) and kept only
+      when its OWN trial clears every feature and is not skipped (`featureZones.ts` `keptClear`), never at a loose or
+      face-biscuited site (fu 421, 2026-12-09; reverses the joinery-features spec's "a dropped end is never kept" for KEPT joints);
+      a re-admitted site gets no ruled-out summary line. A kept rabbet or half-lap is not re-admitted (fu 1004 (a)).
       A tenon that runs out is still refused (not reached by a corner planner). **The guard splits by part (fu 970 D6, the user's option 2; `fingerClaim.ts` `changedKept(original,
       refinedPlain, joined, names, drop)`, was `changedBoxJointed`):** a BOX-JOINTED or DOVETAILED kept part (`cornerJointed`) is judged
       exactly as before (finger sets, dovetails, size, world position less the drop, cuts as a multiset, `sameCutSet`); EVERY OTHER guarded kept part (a
@@ -3519,7 +3526,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Finding an apron** (`apronOf(world, apron)`, spec §6.2): an UNLEANED `on-edge` part whose length is level (along world X or Z),
       whose two ends carry the same number (at least one) of dowel rows (`endRows`: single blind headless square bores on its `length`
       face) of one diameter, each end finding an UPRIGHT leg (`legAtEnd`), two DIFFERENT parts. A leg is the first upright part in world
-      order (not the apron) with which every row of the end makes a dowel pair (`seated`); once stale, the first upright part whose world
+      order (not the apron) with which every row of the end makes a dowel pair (`seated`; for the dowelled apron also only when
+      it is cut as framed, `cutAsFramed`: its world wood with only its end cuts is `apronFrame`'s for those legs, top, section
+      and offset to 1e-9, judged in the WORLD, never on the cuts' flags, so a mirrored Shape user is judged by its wood; fu 705;
+      a frame that refuses judges nothing; tenoned and loose aprons unchanged); once stale, the first upright part whose world
       bodies (`bodySpans`, the lean composed) EVERY row's axis meets by more than `TOUCH`, each axis carried from its mouth out of the
       apron by that part's leg depth — the deepest of its candidate rows (single blind bores of the dowel diameter in no cam pair), so a
       part with no candidate bore is no leg (Amended (build): an apron whose leg rows were all removed is a plain part). The dowel

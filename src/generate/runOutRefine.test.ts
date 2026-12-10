@@ -335,6 +335,8 @@ describe('a kept joint is judged at its own size, not the largest (fu 421)', () 
     const out = await refineWith(doc, 'Drawer front', (p) => blind('-z', 0.3125, { x: 12.4, y: 0.625, z: 0 }, p));
     expect(out.joints!.notJoined).toBeUndefined();
     expect(out.joints!.kept).toBe(2);
+    // No ruled-out line for the kept joint's site: it was ruled out only at the largest size (it read "left as a butt").
+    expect(out.joints!.notes).toEqual([]);
     const [fo, fd] = [flatDocument(out.doc), flatDocument(doc)];
     expect(board(fo, 'Drawer front').holes).toHaveLength(1);
     for (const n of [...DRAWER, 'Bottom']) expect(cutsOf(board(fo, n)), n).toEqual(cutsOf(board(fd, n)));
@@ -347,6 +349,8 @@ describe('a kept joint is judged at its own size, not the largest (fu 421)', () 
     const out = await refineWith(doc, 'Drawer front', (p) => blind('-z', 0.28, { x: 6, y: 0.625, z: 0 }, p));
     expect(out.joints!.notJoined).toBeUndefined();
     expect(out.joints!.kept).toBe(2);
+    // No ruled-out line for the kept joint's site: it was ruled out only at the largest size (it read "left as a butt").
+    expect(out.joints!.notes).toEqual([]);
     const [fo, fd] = [flatDocument(out.doc), flatDocument(doc)];
     for (const n of [...DRAWER, 'Bottom']) expect(cutsOf(board(fo, n)), n).toEqual(cutsOf(board(fd, n)));
   });
@@ -368,6 +372,8 @@ describe('a kept joint is judged at its own size, not the largest (fu 421)', () 
     const out = await refineWith(doc, 'Leg', (p) => blind('-x', 0.375, { x: 0, y: 16.5, z: 0.75 }, p));
     expect(out.joints!.notJoined).toBeUndefined();
     expect(out.joints!.kept).toBe(2);
+    // No ruled-out line for the kept joint's site: it was ruled out only at the largest size (it read "left as a butt").
+    expect(out.joints!.notes).toEqual([]);
     const [fo, fd] = [flatDocument(out.doc), flatDocument(doc)];
     expect(board(fo, 'Leg').holes).toHaveLength(1);
     for (const n of ['Leg', 'Leg R', 'Rail']) expect(cutsOf(board(fo, n)), n).toEqual(cutsOf(board(fd, n)));
@@ -378,6 +384,7 @@ describe('a kept joint is judged at its own size, not the largest (fu 421)', () 
     const doc = joinedStopped('min');
     const out = await refineWith(doc, 'Drawer front', (p) => blind('-z', 0.4375, { x: 12.4, y: 0.625, z: 0 }, p));
     expect(out.joints!.kept).toBe(1);
+    expect(out.joints!.notes).toEqual(['Bottom → Drawer front: dado ruled out — Drawer front\'s holes are in the way.']);
     const f = board(flatDocument(out.doc), 'Drawer front');
     expect(f.holes).toHaveLength(1);
     // No cut of the Front reaches the hole (x 12.3375 to 12.4625, y 0.5625 to 0.6875, z 0 to 0.4375).

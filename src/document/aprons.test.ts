@@ -2262,6 +2262,24 @@ describe('a linked dowelled apron that took its mate\'s end cuts is stale (fu 70
     expect(apronRefitPlan(d, back.id)).toBe(apronLinkedDisagree([back.name, front.name]));
   });
 
+  it('a dowelled apron in a definition placed twice, once turned and mirrored: both copies seated (cut as framed in the world)', () => {
+    for (const doc0 of [postsDoc(), squareStoolDocument()]) {
+      const legs = doc0.boards.some((b) => b.name === 'Post A') ? ['Post A', 'Post B'] : ['Front right', 'Front left'];
+      const d0 = add(doc0, legs[0]!, legs[1]!, legs[0] === 'Post A' ? { ...D, top: 20 } : D);
+      const doc: SloydDocument = {
+        ...d0, boards: [],
+        definitions: [{ id: 'def', boards: d0.boards, instances: d0.instances, hardware: [] }],
+        instances: [
+          { id: 'i1', name: 'One', definition: 'def', position: [0, 0, 0], rotation: 0 },
+          { id: 'i2', name: 'Two', definition: 'def', position: [40, 0, 0], rotation: 90, mirrored: true },
+        ],
+      };
+      const aprons = worldParts(doc).filter((b) => b.name === 'Apron');
+      expect(aprons).toHaveLength(2);
+      for (const a of aprons) expect(dowelFound(doc, a)?.seated, `${legs[0]} ${a.id}`).toBe(true);
+    }
+  });
+
   it('a length off its frame is stale too; every apron as added is seated', () => {
     const d0 = fourAprons();
     for (const a of apronsOf(d0)) expect(dowelFound(d0, a)!.seated, a.name).toBe(true);

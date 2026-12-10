@@ -509,11 +509,11 @@ export async function runJoinery(
   // mutation (inv 41). Everything below reads the narrowed list, and a site left with only butt is never sent. A site already
   // joined with a loose tenon (fu 905 D4) or with face biscuits (fu 970 D4) is fixed as butt, never sent, and noted in its own words.
   const { sites, ruledOut, loose, usesLoose, biscuited } = narrowSites(doc, flat, found);
-  const summary = ruledOutLines(flat, sites, ruledOut, loose, biscuited);
   const joinedAlready = [...loose, ...biscuited];
   const keyOf = (s: Site) => jointKey(flat.boards[s.enter]!.name, flat.boards[s.receive]!.name, s.axis, s.side);
   const fixed = new Map<number, JointChoice>();
   const foundById = new Map(found.map((x) => [x.id, x]));
+  const readmitted = new Set<number>();
   for (const s of sites) {
     const f = opts.fixed?.get(keyOf(s));
     const c = f && { site: s.id, ...f };
@@ -525,8 +525,14 @@ export async function runJoinery(
     // again at its OWN size (fu 421, `keptClear`), never at a site joined already (loose or face-biscuited, fixed butt).
     const readmit = c && !kept && !joinedAlready.includes(s.id) ? keptFeatureSite(c, s, foundById.get(s.id)!) : null;
     if (c && validChoice(c, kept ?? readmit ?? s, flat)
-      && (readmit ? keptClear(flat, sites, c) : (!(c.runOut || kept) || runOutClear(flat, sites, c)))) fixed.set(s.id, c);
+      && (readmit ? keptClear(flat, sites, c) : (!(c.runOut || kept) || runOutClear(flat, sites, c)))) {
+      fixed.set(s.id, c);
+      if (readmit) readmitted.add(s.id);
+    }
   }
+  // The summary says what features ruled out, for the sites the model chooses at. A kept joint re-admitted at its own size
+  // (fu 421) was ruled out only at the largest: its lines would contradict the kept joint ("left as a butt"), so none.
+  const summary = ruledOutLines(flat, sites, ruledOut.filter((r) => !readmitted.has(r.site)), loose, biscuited);
   const limits = { width: null, depth: null, height: null, maxParts: flat.boards.length };
   const preexisting = checkDesign(flat, limits);
   const old = new Set(preexisting.map(problemKey));

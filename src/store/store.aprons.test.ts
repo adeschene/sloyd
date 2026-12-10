@@ -5,8 +5,8 @@ import type { Definition, SloydDocument } from '../document/document';
 import { checkDesign, type DesignLimits } from '../document/designCheck';
 import { dowelJoints } from '../document/dowelJoints';
 import { squareStoolDocument } from '../document/stoolFixture';
-import { apronOf, apronPlan, type ApronOptions, type ApronPlan } from '../document/aprons';
-import { apronLinkedDisagree } from '../document/apronText';
+import { apronOf, apronOverlapNotes, apronPlan, type ApronOptions, type ApronPlan } from '../document/aprons';
+import { apronLinkedDisagree, apronOverlapNote } from '../document/apronText';
 import { mortiseJoints } from '../document/mortiseJoints';
 import { mortisesOf } from '../document/mortises';
 import { rectTenonsOf } from '../document/rectTenons';
@@ -18,6 +18,7 @@ import { linkedTableDocument, STOOL_TENONS, tenonStoolDocument } from '../docume
 import { LOOSE_TABLE, placedTwiceTableDocument, quarterTurnedLinkedTableDocument } from '../document/apronLooseFixture';
 import type { Board } from '../document/types';
 import { mapWorld } from '../document/treeEdit';
+import { worldBodyFaces } from '../document/leanContacts';
 
 /** Aprons Task 7: the store actions. Each decides every refusal before `edit()`, writes in ONE `edit` (inv 46), one undo entry. */
 const s = () => useStore.getState();
@@ -466,5 +467,47 @@ describe('fitApron, a loose apron (apron loose tenon spec §7.4)', () => {
     expect(aprons()[0]!.length).toBe(27.5);
     s().undo();
     expect(s().doc).toBe(before);
+  });
+});
+
+describe('a linked dowelled apron is judged in the world, not on its stored flags (fu 705)', () => {
+  it('linked side aprons, one mirrored back to its own shape: seated; linked front and back: the back is stale', () => {
+    // Bounds from the geometry, never from the code under test (inv 23): each apron's world body corners before linking.
+    const key = (b: Board) => worldBodyFaces(b).flat().flatMap((f) => f.verts.map((v) => v.map((x) => x.toFixed(6)).join(','))).sort().join(';');
+    const seated = () => { const w = worldParts(s().doc); return aprons().map((a) => apronOf(w, a)?.seated); };
+    s().replaceDocument(squareStoolDocument());
+    expect(s().addApron(legs('Front right', 'Back right'), D)).toBeNull();
+    expect(s().addApron(legs('Front left', 'Back left'), D)).toBeNull();
+    const before = aprons().map(key);
+    s().linkBoards(aprons().map((x) => x.id));
+    expect(seated()).toEqual([true, false]);
+    s().mirrorLinkedPart(aprons()[1]!.id, true);
+    // The premise: mirrored, Apron (1)'s world wood is its own again, though it stores Apron's cuts with its own flag.
+    expect(aprons()[1]!.mirrored).toBe(true);
+    expect(aprons().map(key)).toEqual(before);
+    expect(seated()).toEqual([true, true]);
+
+    s().replaceDocument(squareStoolDocument());
+    expect(s().addApron(legs('Front right', 'Front left'), D)).toBeNull();
+    expect(s().addApron(legs('Back left', 'Back right'), D)).toBeNull();
+    s().linkBoards(aprons().map((x) => x.id));
+    expect(seated()).toEqual([true, false]);
+  });
+});
+
+describe('Add apron\'s overlap note inside a definition placed twice (fu 704)', () => {
+  it('the apron lands in the definition; the note names both parts by their paths in the copy the legs were picked in (as Checks does), once', () => {
+    // The table's apron: world X -13.5 to 13.5, Y 25 to 28, Z 7.875 to 8.625 (the add's own placement, read in a probe). A flat
+    // Stretcher in the definition, X -5 to 5, Y 26 to 26.75, Z 7.5 to 8.5, crosses it on every axis.
+    const d0 = placedTwiceTableDocument();
+    const stretcher = createBoard({ id: 'st', name: 'Stretcher', posture: 'flat', length: 10, width: 1, thickness: 0.75, position: [-5, 26, 7.5] });
+    s().replaceDocument(migrateDocument({ ...d0, definitions: [{ ...d0.definitions[0]!, boards: [...d0.definitions[0]!.boards, stretcher] }] }));
+    s().openAssembly('i1');
+    const ids = world().filter((b) => b.id.startsWith('i1/') && (b.name === 'Front left' || b.name === 'Front right')).map((b) => b.id);
+    expect(s().addApron([ids[0]!, ids[1]!], LOOSE_TABLE)).toBeNull();
+    const apron = s().selectedIds[0]!;
+    expect(apron.startsWith('i1/')).toBe(true);
+    const copy = s().doc.instances.find((j) => j.id === 'i1')!.name;
+    expect(apronOverlapNotes(s().doc, apron)).toEqual([apronOverlapNote(`${copy} › Apron`, `${copy} › Stretcher`)]);
   });
 });
