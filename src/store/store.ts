@@ -16,7 +16,7 @@ import type { LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
 import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, withinBound, worldSlopes } from '../document/lean';
-import { isLevelled, levelledOnFloor, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
+import { cutLean, isLevelled, levelledOnFloor, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
 import { fittedTop, isSocketOf, socketPlan } from '../document/legSockets';
 import { levelFaces } from '../document/leanContacts';
 import { lineFaceHits } from '../document/lineFaces';
@@ -1132,6 +1132,23 @@ function levelDoc(doc0: SloydDocument, id: string, topAt?: ReadonlyMap<string, n
   if (!b || !leans(b)) return null; // controller ruling 3: no lean, nothing to level (the button is not shown)
   // Every user (a Shape's) and every placement (one stored part's): length and angle cuts are shared between them.
   const users = storageMates(doc0, world, b);
+  // fu 1003 (a), the button (no `topAt`): a SQUARE-SET user whose cuts are level for another lean than it has gets the
+  // follow's two inputs measured under THAT lean (`cutLean`, read off its top cut): the top's height and where its axis met
+  // it, so a lean edit the follow did not take no longer walks the joint. A turned lean, or a reading that fails, plans as
+  // before (the user's ruling: square-set only).
+  if (!topAt) {
+    const before = users.flatMap((w) => {
+      const lean = cutLean(w);
+      if (!lean) return [];
+      const old = { ...w, lean };
+      const y = Math.max(...levelFaces(old).filter((f) => f.up).map((f) => f.y));
+      return Number.isFinite(y) ? [[w.id, y, axisAt(old, y)] as const] : [];
+    });
+    if (before.length > 0) {
+      topAt = new Map(before.map(([id, y]) => [id, y]));
+      meet = new Map(before.map(([id, , at]) => [id, at]));
+    }
+  }
   const own = levelPlan(b, doc0.units, { name: nameOf(doc0, b), topAt: topAt?.get(b.id) });
   if (typeof own === 'string') return own;
   // One shared length levels them all only when their pivots stand at one world height (§5).
