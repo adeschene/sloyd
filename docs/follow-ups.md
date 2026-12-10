@@ -9655,7 +9655,7 @@ raked or leaning legs. Residue: fu 930–932.
 again (which keeps the offset, §6.4). A typed Offset field in the Apron section.
 **Status:** open (small feature; ask first).
 **Status:** RULED 2026-12-10 by the user ("set back inward"): a typed set-back, the apron's distance inward from centred on the legs toward the middle of the piece (0 = centred, as today); Fit keeps it. Building on branch `followups-2026-12-10c`.
-**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10c`, `377a0d41` (`setBack` on all three joints, through `addFrame`/`setBackOffset`; the Apron panel's `Set back` field). Residue: fu 1009. New words: fu 1008. Not yet merged.
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10c`, `377a0d41` (`setBack` on all three joints, through `addFrame`/`setBackOffset`; the Apron panel's `Set back` field); a set back past the legs refuses in its own words, `dd6e42cb` (found in the browser check). Residue: fu 1009. New words: fu 1008. Not yet merged.
 **Status:** CLOSED 2026-12-10, shipped in `9dd462b5` (`index-BcvM-Flm.js`) on the user's "merge and deploy".
 
 **677. Dowels as hardware from a dowel joint (spec §2, §11; with fu 665, 666).** The apron's readout names the dowels, but the Hardware
