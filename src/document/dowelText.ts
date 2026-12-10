@@ -101,7 +101,7 @@ export const DOWEL_TYPE_NOTE = 'Counted from the dowel joints';
 export const dowelTypeName = (d: number, units: Units) => `${holeLengthText(d, units, 'diameter')} dowels`;
 
 /*
- * ---- Dowel again (fu 818). Draft words (copy review fu 1014). ----
+ * ---- Dowel again (fu 818). Draft words (copy review fu 1016). ----
  */
 /** The button beside Dowel the miters. */
 export const DOWEL_AGAIN_BUTTON = 'Dowel again';
@@ -111,7 +111,7 @@ export const DOWEL_AGAIN_NOTHING = 'Nothing to dowel again: none of these corner
 export const dowelAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
 
 /*
- * ---- Remove dowels (fu 818). Draft words (copy review fu 1014). ----
+ * ---- Remove dowels (fu 818). Draft words (copy review fu 1016). ----
  */
 /** The button beside Dowel again. */
 export const DOWEL_REMOVE_BUTTON = 'Remove dowels';

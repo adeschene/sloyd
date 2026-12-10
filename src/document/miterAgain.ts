@@ -30,7 +30,7 @@ export const KEEP: unique symbol = Symbol('keep');
 /** Spline again's fields: Spline the miters' with Count Auto (null): each corner keeps its old count. `through` null is `As now` (each
  *  corner keeps its kind); a boolean converts every corner to it (fu 792). `material` `KEEP` is `As now`; null removes it, an id sets it (fu 793). */
 export type SplineAgainFields = Omit<SplineFields, 'count' | 'through' | 'material'> & { count: number | null; through: boolean | null; material: string | null | typeof KEEP };
-/** Key again's fields (fu 793): Key the miters' with `material` `KEEP` as `As now`. */
+/** Key again's fields (fu 792): Key the miters' with `material` `KEEP` as `As now`. */
 export type KeyAgainFields = Omit<KeyFields, 'material'> & { material: string | null | typeof KEEP };
 
 /** The slot's near face from its part's INSIDE face (fu 772's Across) on a CASE corner, or null (Auto: centred) when the corner is a

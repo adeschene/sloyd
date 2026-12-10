@@ -4572,7 +4572,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Key again and Remove keys (fu 806, R3; 2026-12-10, no schema change):** `miterAgain.ts` `keyAgainPlan` is the ONE key
       re-planner (`keyPlan` over a trial document with the selected corners' kerfs stripped per storage group; on Auto it keeps kerf
       and depth and re-derives the count), `removeKeysPlan` the ONE remover (every kerf on the selected parts plus each one's
-      `keyJoints` partner); C9 refusal before any mutation; ONE undo entry. **Material is As now (fu 793, follow-ups 2026-12-10h):**
+      `keyJoints` partner); C9 refusal before any mutation; ONE undo entry. **Material is As now (fu 792, follow-ups 2026-12-10h):**
       `KeyAgainFields.material` is `string | null | KEEP`, as inv 68's Spline again: `KEEP` (the panel's `As now`, `KEY_AS_NOW`, shown only
       while Again is offered and the default then) keeps each corner's own, `null` takes a picked wood off, an id writes it on both halves.
       **A kerf edited in place (fu 810, RULED 2026-12-10 by the user, option (a)):** Key again keeps fu 806's Auto count rule, so a typed

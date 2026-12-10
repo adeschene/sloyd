@@ -214,7 +214,7 @@ export const SPLINE_FIELD_STOP_SECOND = 'Stop at the other end';
 export const SPLINE_FIELD_SLOTS = 'Slots';
 export const SPLINE_SLOTS_STOPPED = 'Stopped';
 export const SPLINE_SLOTS_THROUGH = 'Through';
-/** Spline again's first option for Slots and Material: keep each corner's own (fu 792, 793). Draft words (copy review fu 1014). */
+/** Spline again's first option for Slots and Material: keep each corner's own (fu 792, 793). Draft words (copy review fu 1016). */
 export const SPLINE_AS_NOW = 'As now';
 export const SPLINE_FIELD_MATERIAL = 'Spline material';
 /** Fu 772: the typed place across the miter, from its inside face; blank is Auto (centred). Draft words (copy review fu 1014). */

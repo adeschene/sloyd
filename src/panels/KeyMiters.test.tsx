@@ -175,7 +175,7 @@ describe('Remove keys (R3)', () => {
   });
 });
 
-describe('As now on Key again (fu 793)', () => {
+describe('As now on Key again (fu 792)', () => {
   const mat = () => screen.getByLabelText('Key material') as HTMLSelectElement;
   const keys = () => worldParts(s().doc).flatMap((b) => b.miterKeys ?? []);
   const keyed = (material: string | null) => {
