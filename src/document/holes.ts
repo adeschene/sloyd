@@ -988,10 +988,59 @@ export function holeRims(h: Hole): [V3, V3][] {
       : [holeRing(head, 0), holeRing(head, head.depth), ...(bored ? [holeRing(bore, 0), holeRing(bore, bore.depth)] : [])];
     return loops.flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]));
   }
+  const groove = camGroove(h);
+  if (groove) return camGrooveRims(h, groove);
   // A bolt's far loop is the cam's wall, not its bottom ring (cam-and-bolt spec §3.3).
   if (h.mate?.role === 'cam') return [holeRing(h, 0), camLoop(h)].flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]));
   const far = !tilted(h) ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
   return [holeRing(h, 0), far].flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]));
+}
+
+const closedSegs = (r: readonly V3[]): [V3, V3][] => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]);
+const openSegs = (r: readonly V3[]): [V3, V3][] => r.slice(1).map((p, i) => [r[i]!, p] as [V3, V3]);
+
+/**
+ * Rims of a touching or dipping cam pair (fu 599, spec §5.2, inv 16: every line sits on a crease the mesh draws). Each
+ * shared crease is drawn ONCE, by the BOLT: its mouth ring, the loop (closed for a touching pair, the open `P₁ … P₂`
+ * polyline for a dipping one), the slot lines `P₁Q₁` and `P₂Q₂`, the bottom ring's below-floor part `Q₁ … Q₂` and the chord
+ * `Q₁Q₂` (the floor notch's edges all belong to the bolt). The CAM draws its mouth ring and its far ring: with P inserted
+ * (touching, or none when P is a ring vertex, R2), or with P₁, P₂ inserted and the window's run left out (dipping). Every
+ * endpoint is a `camGroove` point or a ring vertex, by identity of numbers; nothing is re-derived. No line along M→P: the
+ * crossing facet is one flat polygon (R9).
+ */
+function camGrooveRims(h: Hole, g: CamGroove): [V3, V3][] {
+  if (h.mate!.role === 'cam') {
+    const mouth = closedSegs(holeRing(h, 0));
+    if (g.case === 'touching') return [...mouth, ...closedSegs(g.loop)];
+    const [Q1, Q2] = g.Q!;
+    const bottom = holeRing(h, h.depth);
+    const run: V3[] = [Q1, ...g.below.map((k) => bottom[k]!), Q2];
+    return [...mouth, ...openSegs(g.loop), [g.P[0], Q1], [g.P[1], Q2], ...openSegs(run), [Q1, Q2]];
+  }
+  // The cam: far ring points ordered by angle about its axis, measured from the bolt's side (φ = 0 there).
+  const bolt = mateHole(h);
+  const F = h;
+  const b = idx(bolt.axis);
+  const c = 3 - idx(F.axis) - b;
+  const phi = (p: readonly number[]) => Math.atan2(p[c]! - F.centre[c]!, -bolt.dir * (p[b]! - F.centre[b]!));
+  const eq = (p: V3, q: V3) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2];
+  const ring = holeRing(h, h.depth);
+  const mouth = closedSegs(holeRing(h, 0));
+  const ps = g.case === 'touching' ? [g.P[0]] : [g.P[0], g.P[1]];
+  const rest = ring.filter((v) => !ps.some((p) => eq(p, v)));
+  if (g.case === 'touching') {
+    if (rest.length === ring.length) {                         // P is no ring vertex: insert it at its angle
+      const all = [...rest, g.P[0]].sort((p, q) => phi(p) - phi(q));
+      return [...mouth, ...closedSegs(all)];
+    }
+    return [...mouth, ...closedSegs(ring)];
+  }
+  const f1 = phi(g.P[0]); const f2 = phi(g.P[1]);
+  const lo = Math.min(f1, f2); const hi = Math.max(f1, f2);
+  const hiP = f1 >= f2 ? g.P[0] : g.P[1]; const loP = f1 >= f2 ? g.P[1] : g.P[0];
+  const key = (p: V3) => { const k = phi(p) - hi; return k < 0 ? k + 2 * Math.PI : k; };
+  const kept = rest.filter((v) => { const f = phi(v); return !(f > lo && f < hi); }).sort((p, q) => key(p) - key(q));
+  return [...mouth, ...openSegs([hiP, ...kept, loP])];
 }
 
 /** The bore's board-local box (joinery-holes spec §3.3): mouth to bottom along `axis`, centre ± radius across. Not clipped

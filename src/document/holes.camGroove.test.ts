@@ -1,11 +1,12 @@
 // fu 599 (cam floor window), Task 3: camGroove, the ONE home of a touching or dipping cam pair's exact points.
 import { describe, expect, it } from 'vitest';
-import { FLOOR_SNAP, HOLE_SEGMENTS, camFloorCase, camGroove, camLoop, holeRing, mateHole, mm } from './holes';
+import { FLOOR_SNAP, HOLE_SEGMENTS, camFloorCase, camGroove, camLoop, holeRims, holeRing, mateHole, mm } from './holes';
 import type { CamGroove, Hole } from './holes';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
 import { CAM, camPart, hafele } from './camBoltFixtures';
 import type { Board } from './types';
+import clearRimsSnapshot from './camClearRims.snapshot.json';
 
 const holes = (b: Board): readonly Hole[] => partGeometry(b).holes;
 /** The first pair's bolt and cam (index 0), both from partGeometry (frozen, with `mate`). */
@@ -256,5 +257,129 @@ describe('camGroove (fu 599)', () => {
     const before = camLoop(bolt).map((p) => [...p]);
     camGroove(bolt);
     camLoop(bolt).forEach((p, i) => expect(same(p, before[i]!)).toBe(true));
+  });
+});
+
+describe('rims of a touching or dipping pair (fu 599, spec 5.2)', () => {
+  type Seg = readonly [readonly number[], readonly number[]];
+  const n = HOLE_SEGMENTS;
+  const pts = (segs: readonly Seg[]) => segs.flatMap((s) => [s[0], s[1]]);
+  const isOneOf = (p: readonly number[], set: readonly (readonly number[])[]) => set.some((q) => same(p, q));
+  const has = (segs: readonly Seg[], a: readonly number[], b: readonly number[]) =>
+    segs.some((s) => (same(s[0], a) && same(s[1], b)) || (same(s[0], b) && same(s[1], a)));
+  /** The segments of a ring (closed), as pairs. */
+  const ringSegs = (r: readonly (readonly number[])[]): Seg[] => r.map((p, i) => [p, r[(i + 1) % r.length]!] as Seg);
+
+  it('dipping bolt: mouth ring, open loop, the slot lines, the below-floor bottom run and the chord, each once', () => {
+    const { bolt } = pairOf(hafele(0.75));
+    const g = camGroove(bolt)!;
+    const rims = holeRims(bolt) as Seg[];
+    const bottom = holeRing(bolt, bolt.depth);
+    const run = [g.Q![0], ...g.below.map((k) => bottom[k]!), g.Q![1]];
+    const expected: Seg[] = [
+      ...ringSegs(holeRing(bolt, 0)),
+      ...g.loop.slice(1).map((p, i) => [g.loop[i]!, p] as Seg),
+      [g.P[0], g.Q![0]], [g.P[1], g.Q![1]],
+      ...run.slice(1).map((p, i) => [run[i]!, p] as Seg),
+      [g.Q![0], g.Q![1]],
+    ];
+    expect(rims).toHaveLength(n + (g.loop.length - 1) + 2 + (run.length - 1) + 1);
+    expect(rims).toHaveLength(expected.length);
+    for (const e of expected) expect(has(rims, e[0], e[1])).toBe(true);
+    const allowed = [...holeRing(bolt, 0), ...bottom, ...g.loop, ...g.P, ...g.Q!];
+    for (const p of pts(rims)) expect(isOneOf(p, allowed)).toBe(true);
+    // Each crease once: no segment appears twice.
+    rims.forEach((s, i) => rims.forEach((t, j) => { if (i < j) expect(has([t], s[0], s[1])).toBe(false); }));
+  });
+
+  it('dipping cam: mouth ring, far ring with P1, P2 inserted and the window run absent', () => {
+    const { bolt, cam } = pairOf(hafele(0.75));
+    const g = camGroove(bolt)!;
+    const rims = holeRims(cam) as Seg[];
+    const far = holeRing(cam, cam.depth);
+    const mouthSegs = ringSegs(holeRing(cam, 0));
+    for (const m of mouthSegs) expect(has(rims, m[0], m[1])).toBe(true);
+    const farSegs = rims.filter((s) => !has(mouthSegs, s[0], s[1]));
+    // The run between P1 and P2 on the bolt's side: far vertices strictly between them in c, on the bolt's side.
+    const { b, c } = axes(bolt);
+    const lo = Math.min(g.P[0][c]!, g.P[1][c]!); const hi = Math.max(g.P[0][c]!, g.P[1][c]!);
+    const run = far.filter((v) => v[c]! > lo && v[c]! < hi && Math.sign(v[b]! - cam.centre[b]!) === -bolt.dir && !same(v, g.P[0]) && !same(v, g.P[1]));
+    expect(run.length).toBeGreaterThan(0);
+    for (const s of farSegs) for (const v of run) expect(same(s[0], v) || same(s[1], v)).toBe(false);
+    const kept = far.filter((v) => !isOneOf(v, run) && !same(v, g.P[0]) && !same(v, g.P[1]));
+    expect(farSegs).toHaveLength(kept.length + 1);          // an open polyline P . . . P
+    expect(farSegs.some((s) => same(s[0], g.P[0]) || same(s[1], g.P[0]))).toBe(true);
+    expect(farSegs.some((s) => same(s[0], g.P[1]) || same(s[1], g.P[1]))).toBe(true);
+    for (const p of pts(farSegs)) expect(isOneOf(p, [...far, ...g.P])).toBe(true);
+    // Continuous: every point but P1, P2 occurs in exactly two segments, P1 and P2 in one.
+    for (const p of pts(farSegs)) {
+      const cnt = pts(farSegs).filter((q) => same(p, q)).length;
+      expect(cnt).toBe(same(p, g.P[0]) || same(p, g.P[1]) ? 1 : 2);
+    }
+  });
+
+  it('touching: the bolt draws the mouth ring and groove.loop; the cam\'s far ring takes P as an endpoint and closes', () => {
+    const { bolt, cam } = pairOf(hafele(mm(19)));
+    const g = camGroove(bolt)!;
+    expect(g.case).toBe('touching');
+    const brims = holeRims(bolt) as Seg[];
+    expect(brims).toHaveLength(2 * n);
+    for (const s of [...ringSegs(holeRing(bolt, 0)), ...ringSegs(g.loop)]) expect(has(brims, s[0], s[1])).toBe(true);
+    const crims = holeRims(cam) as Seg[];
+    const far = holeRing(cam, cam.depth);
+    const mouthSegs = ringSegs(holeRing(cam, 0));
+    const farSegs = crims.filter((s) => !has(mouthSegs, s[0], s[1]));
+    expect([n, n + 1]).toContain(farSegs.length);
+    expect(farSegs.some((s) => same(s[0], g.P[0]) || same(s[1], g.P[0]))).toBe(true);
+    for (const p of pts(farSegs)) {
+      expect(isOneOf(p, [...far, g.P[0]])).toBe(true);
+      expect(pts(farSegs).filter((q) => same(p, q))).toHaveLength(2);   // a closed ring
+    }
+  });
+
+  it('touching: n segments when P is a far-ring vertex (R2), else n + 1 (never a duplicate)', () => {
+    const { bolt, cam } = pairOf(hafele(mm(19)));
+    const g = camGroove(bolt)!;
+    const far = holeRing(cam, cam.depth);
+    const crims = holeRims(cam) as Seg[];
+    const farSegs = crims.filter((s) => !has(ringSegs(holeRing(cam, 0)), s[0], s[1]));
+    const onVertex = isOneOf(g.P[0], far);
+    expect(farSegs).toHaveLength(onVertex ? n : n + 1);
+  });
+
+  it('touching with P strictly between two far-ring vertices (a cam centred off the bolt in c): P inserted, n + 1 segments, one point per ring slot', () => {
+    const { bolt: b0 } = pairOf(hafele(mm(19)));
+    const { c } = axes(b0);
+    const centre = [...b0.mate!.centre] as [number, number, number];
+    centre[c] = centre[c]! + 0.01;
+    const bolt: Hole = { ...b0, mate: { ...b0.mate!, centre } };
+    const cam = mateHole(bolt);
+    const g = camGroove(bolt)!;
+    expect(g.case).toBe('touching');
+    const far = holeRing(cam, cam.depth);
+    expect(isOneOf(g.P[0], far)).toBe(false);
+    const mouthSegs = ringSegs(holeRing(cam, 0));
+    const farSegs = (holeRims(cam) as Seg[]).filter((s) => !has(mouthSegs, s[0], s[1]));
+    expect(farSegs).toHaveLength(n + 1);
+    expect(pts(farSegs).filter((q) => same(q, g.P[0]))).toHaveLength(2);
+    for (const p of pts(farSegs)) expect(pts(farSegs).filter((q) => same(p, q))).toHaveLength(2);
+    for (const v of far) expect(isOneOf(v, pts(farSegs))).toBe(true);
+    // P lies between its two neighbours, not far from either (a ring step is R * 2 sin(pi / n)).
+    const step = 2 * cam.radius * Math.sin(Math.PI / n);
+    const nb = farSegs.filter((s) => same(s[0], g.P[0]) || same(s[1], g.P[0])).map((s) => (same(s[0], g.P[0]) ? s[1] : s[0]));
+    expect(nb).toHaveLength(2);
+    for (const q of nb) expect(Math.hypot(q[0]! - g.P[0][0]!, q[1]! - g.P[0][1]!, q[2]! - g.P[0][2]!)).toBeLessThan(step);
+  });
+
+  it('clear: holeRims is byte for byte the pre-change output (Object.is per number)', () => {
+    const hs = partGeometry(hafele(0.75, mm(14.5))).holes.filter((h) => h.mate);
+    const snap = clearRimsSnapshot as { row: string; index: number; rims: number[][][] }[];
+    expect(hs).toHaveLength(snap.length);
+    for (const h of hs) {
+      const e = snap.find((x) => x.row === h.row && x.index === h.index)!;
+      const rims = holeRims(h);
+      expect(rims).toHaveLength(e.rims.length);
+      rims.forEach((s, i) => { expect(same(s[0], e.rims[i]![0]!)).toBe(true); expect(same(s[1], e.rims[i]![1]!)).toBe(true); });
+    }
   });
 });
