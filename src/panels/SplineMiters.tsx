@@ -11,7 +11,7 @@ import { biscuitSlotRow } from '../document/biscuitText';
 import {
   MITER_SLOTS_HEADING, MITER_SLOT_REMOVE, SPLINE_BUTTON, SPLINE_COUNT, SPLINE_FIELD_COUNT, SPLINE_FIELD_DEPTH, SPLINE_FIELD_KERF,
   SPLINE_FIELD_ACROSS, SPLINE_FIELD_MATERIAL, SPLINE_FIELD_SLOTS, SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_MATERIAL_SAME, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
-  SPLINE_AGAIN_BUTTON, SPLINE_REMOVE_BUTTON, SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote, splineSlotsCount, splinesRemovedNote,
+  SPLINE_AGAIN_BUTTON, SPLINE_AS_NOW, SPLINE_REMOVE_BUTTON, SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote, splineSlotsCount, splinesRemovedNote,
 } from '../document/splineText';
 import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
@@ -21,6 +21,9 @@ import { formatLength, parseLength } from '../units/length';
  * (`onErrorChange` disables the section's button). Inv 5's draft rules: commit on blur or Enter only when typed in; an
  * untouched blur resyncs from `value`; Escape reverts. As Dovetails' `LengthField`, over an injected parse.
  */
+/** The `As now` option's value (fu 792, 793): the select's own string for `null` / KEEP. */
+export const KEEP_VALUE = '__keep';
+
 export function AutoField({ label, value, show, parse, error: errorText, onCommit, onErrorChange }: {
   label: string; value: number | null; show: (v: number) => string; parse: (text: string) => number | null; error: string;
   onCommit: (n: number | null) => void; onErrorChange: (bad: boolean) => void;
@@ -103,11 +106,17 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const [across, setAcross] = useState<number | null>(null);
   const [stops, setStops] = useState<[number | null, number | null]>([null, null]);
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean, boolean, boolean]>([false, false, false, false, false, false]);
-  const [through, setThrough] = useState(false);
-  const [material, setMaterial] = useState<string | null>(null);
-  // A picked material that has left the catalog (a custom material deleted, or pruned with its last user, inv 49) resets to
-  // Same as the part: adjusted during render, so no render submits or shows the stale id (final review fix 6).
-  if (material !== null && !catalog.ids.includes(material)) setMaterial(null);
+  // As now (fu 792, 793): while Again is offered the drafts start at `null` / KEEP (each corner keeps its own kind and material).
+  const offered = held > 0;
+  const [through, setThrough] = useState<boolean | null>(null);
+  const [material, setMaterial] = useState<string | null | typeof KEEP>(KEEP);
+  // A picked material that has left the catalog (a custom material deleted, or pruned with its last user, inv 49) resets, adjusted
+  // during render, so no render submits or shows the stale id (final review fix 6): to As now while Again is offered, else to
+  // Same as the part. As now itself is only a draft while Again is offered, so it resets when Again goes (the draft is `false` /
+  // `null` then: Spline the miters has no As now).
+  if (typeof material === 'string' && !catalog.ids.includes(material)) setMaterial(offered ? KEEP : null);
+  if (!offered && through === null) setThrough(false);
+  if (!offered && material === KEEP) setMaterial(null);
   const slotsId = useId();
   const materialId = useId();
   const [error, setError] = useState<string | null>(null);
@@ -125,13 +134,13 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= COUNT_MAX ? Number(t) : null);
   const showLen = (v: number) => formatLength(v, units);
   const run = () => {
-    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops, through, material, across });
+    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops, through: through ?? false, material: material === KEEP ? null : material, across });
     setError(typeof r === 'string' ? r : null);
-    setNote(r !== null && typeof r === 'object' ? (through ? splinedThroughNote(r.corners) : splinedNote(r.corners, r.perCorner)) : null);
+    setNote(r !== null && typeof r === 'object' ? (through === true ? splinedThroughNote(r.corners) : splinedNote(r.corners, r.perCorner)) : null);
   };
   // Spline again: blank Count keeps each corner's count (Spline the miters reads it as 1), every blank field keeps the corner's own.
   const again = () => {
-    const r = splineMitersAgain(ids, { count, kerf, depth, stops, through: null, material: material ?? KEEP, across });
+    const r = splineMitersAgain(ids, { count, kerf, depth, stops, through, material, across });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? splinedNote(r.corners, r.perCorner) : null);
   };
@@ -161,21 +170,23 @@ export function SplineMiters({ ids }: { ids: string[] }) {
       <div className="field-grid field-grid-2">
         <div className="field">
           <label htmlFor={slotsId}>{SPLINE_FIELD_SLOTS}</label>
-          <select id={slotsId} className="input" value={through ? 'through' : 'stopped'} onChange={(e) => { setThrough(e.target.value === 'through'); setBad((p) => [false, p[1], p[2], false, false, p[5]]); clear(); }}>
+          <select id={slotsId} className="input" value={through === null ? KEEP_VALUE : through ? 'through' : 'stopped'} onChange={(e) => { setThrough(e.target.value === KEEP_VALUE ? null : e.target.value === 'through'); setBad((p) => [false, p[1], p[2], false, false, p[5]]); clear(); }}>
+            {offered && <option value={KEEP_VALUE}>{SPLINE_AS_NOW}</option>}
             <option value="stopped">{SPLINE_SLOTS_STOPPED}</option>
             <option value="through">{SPLINE_SLOTS_THROUGH}</option>
           </select>
         </div>
         <div className="field">
           <label htmlFor={materialId}>{SPLINE_FIELD_MATERIAL}</label>
-          <select id={materialId} className="input" value={material ?? ''} onChange={(e) => { setMaterial(e.target.value === '' ? null : e.target.value); clear(); }}>
+          <select id={materialId} className="input" value={material === KEEP ? KEEP_VALUE : material ?? ''} onChange={(e) => { setMaterial(e.target.value === KEEP_VALUE ? KEEP : e.target.value === '' ? null : e.target.value); clear(); }}>
+            {offered && <option value={KEEP_VALUE}>{SPLINE_AS_NOW}</option>}
             <option value="">{SPLINE_MATERIAL_SAME}</option>
             {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
           </select>
         </div>
       </div>
       <div className="field-grid field-grid-2">
-        {!through && <AutoField label={SPLINE_FIELD_COUNT} value={count} show={String} parse={parseCount} error={SPLINE_COUNT}
+        {through !== true && <AutoField label={SPLINE_FIELD_COUNT} value={count} show={String} parse={parseCount} error={SPLINE_COUNT}
           onCommit={(n) => { setCount(n); clear(); }} onErrorChange={flag(0)} />}
         <AutoField label={SPLINE_FIELD_KERF} value={kerf} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setKerf(n); clear(); }} onErrorChange={flag(1)} />
@@ -186,13 +197,13 @@ export function SplineMiters({ ids }: { ids: string[] }) {
         <AutoField label={SPLINE_FIELD_ACROSS} value={across} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setAcross(n); clear(); }} onErrorChange={flag(5)} />
       </div>
-      {!through && <div className="field-grid field-grid-2">
+      {through !== true && <div className="field-grid field-grid-2">
         <AutoField label={SPLINE_FIELD_STOP_FIRST} value={stops[0]} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setStops([n, stops[1]]); clear(); }} onErrorChange={flag(3)} />
         <AutoField label={SPLINE_FIELD_STOP_SECOND} value={stops[1]} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setStops([stops[0], n]); clear(); }} onErrorChange={flag(4)} />
       </div>}
-      {!through && <p className="field-note">{SPLINE_STOPS_NOTE}</p>}
+      {through !== true && <p className="field-note">{SPLINE_STOPS_NOTE}</p>}
       <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{SPLINE_BUTTON}</button>
       {row}
       {out}

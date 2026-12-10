@@ -536,7 +536,7 @@ export interface SplinePlan { parts: Map<string, Board>; corners: number; perCor
 
 /**
  * Spline again's per-corner KEPT values (fu 771): each present key wins over the field for that corner (the caller passes one
- * only where the field is Auto; `through` always). `count` the corner's old slot count; `kerf`, `depth` its old slots'; `material`
+ * only where the field is Auto; `through` only on As now, i.e. `through: null`). `count` the corner's old slot count; `kerf`, `depth` its old slots'; `material`
  * its old spline material (null: none); `across` its old place from the inside face (null: centred); `through` its old kind.
  */
 export interface SplineKept { count?: number; kerf?: number; depth?: number; material?: string | null; through?: boolean; across?: number | null }

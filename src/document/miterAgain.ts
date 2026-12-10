@@ -17,7 +17,7 @@ import { EPS } from './tolerance';
  * the kind, a trial document without their old slots (the ONE writers, `withMiterSlots` / `withMiterKeys`, per STORAGE GROUP through
  * `stripPerGroup`), then the planner on the trial RESTRICTED to them (`SplineScope` / `KeyScope`, `PlanScope`'s pattern). On Auto a
  * corner KEEPS its old values (`SplineKept` / `KeyKept`): kerf, depth and material (on both halves or neither, inv 68), and for a
- * spline its through flag (always: a through slot never pairs with a stopped one, C3), its count and its place across. The plan's
+ * spline its through flag (only on As now, `through: null`: a through slot never pairs with a stopped one, C3), its count and its place across. The plan's
  * `parts` are full boards relative to the ORIGINAL document (every part the trial strips is a planned part, `assertCovers`), so
  * `applySplines` / `applyKeys` write the removal and the plan in ONE document (one `edit()`). Old slots may be FAULTED after a
  * resize: stripping them is the point. Its own module (as `looseAgain.ts`): `biscuits.ts` imports `splines.ts`. Pure; every
@@ -65,6 +65,7 @@ export function splineAgainPlan(doc: SloydDocument, ids: readonly string[], f: S
     const mine = old.filter((o) => o.s === w).map((o) => o.x);
     const x0 = mine[0]!;
     const was = isThroughSlot(x0);
+    // `converts` is an equivalent (dead) term: the planner ignores count for a through slot, so `converts || was` equals `was` in effect.
     const converts = f.through !== null && f.through !== was;
     kept.set(jointKey(c.sides.map((s) => s.b.id)), {
       ...(f.through === null ? { through: was } : {}),

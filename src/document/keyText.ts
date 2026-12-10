@@ -145,6 +145,8 @@ export const keyedNote = (corners: number, perCorner: number | null) =>
 /** The Key the miters section (spec §7.2). Drafts; copy review owed. */
 export const KEY_HEADING = 'Key the miters';
 export const KEY_BUTTON = 'Key the miters';
+/** Key again's first option for Material: keep each corner's own (fu 793). Draft words (copy review fu 1014). */
+export const KEY_AS_NOW = 'As now';
 
 /*
  * ---- Key again and Remove keys (fu 806; R3). Draft words (copy review fu 1014). ----
