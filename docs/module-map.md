@@ -674,8 +674,8 @@ src/
 │   │                     key drawn as wood: each joined part's kerf prism as a ConvexPiece, board-local, by flat id), keyCorners (THE corner finder:
 │   │                     splines.ts cornerCandidates WITHOUT the u-parallel refusal, the two corner edges coinciding in the world, the EDGE RUN; a scarf
 │   │                     refused, keyScarf), KeyFields, keyPlan (THE planner, pure: fields, corners, already keyed or splined, per corner Count / kerf / gap
-│   │                     (C13) / `at` rounded once in a's STORED frame (KM-R6), two rounded near faces on one step refused `keyKerfsCrowded` (fu 812) / Auto depth clear of rect regions (regionDepth; keyCutInTheWay, KM-R7), the
-│   │                     decider, oneTargetPerGroup, outsideDefinition, linkSplit, then the keyJoints ASSERTION; KeyPlan.perCorner null when the corners'
+│   │                     (C13) / `at` rounded once in a's STORED frame from the run's start (KM-R6; the run-relative rule kept by measurement, fu 811), two rounded near faces on one step refused `keyKerfsCrowded` (fu 812) / Auto depth clear of rect regions (regionDepth; keyCutInTheWay, KM-R7), the
+│   │                     decider, oneTargetPerGroup, outsideDefinition, linkSplit, then the keyJoints ASSERTION (counts, then each planned kerf's partner by world centre within TOUCH, fu 868); KeyPlan.perCorner null when the corners'
 │   │                     counts differ, KM-R8), applyKeys (splines.ts writePlanned: writeBackParts, keepWorld); keys.joints / .plan / .halves / .cache tests,
 │   │                     cutlist.keys.test.ts, store.keys.test.ts, store.miterKeys.test.ts
 │   ├── slotJointText.ts  The slotted part's left-alone sentence (fu 970 D2; NO → units edge: it prints no length): slotJointedLeftAlone(part, b),
@@ -772,7 +772,7 @@ src/
 │   ├── dowelledMiterFixtures.ts TEST-ONLY (never import it from a module): frameMiterPart / caseMiterPart (a mitered part of either corner kind), squareToMiterRow
 │   │                     (the independent oracle of dowelRowAt, DM-R1), and the cases of the square-bore identity snapshot (cutEntrySquare.snapshot.json, G4)
 │   ├── biscuits.ts       Biscuit the miters (biscuits §8, invs 41, 45, 46, 68), numbers only (no → units edge): BiscuitFields, autoBiscuitCount
-│   │                     (round(run / 4"), 1..8, reduced until the PLANNED gap run/N − long ≥ 1/4", 6 mm: ruling R11), biscuitPlan (THE planner, pure:
+│   │                     (round(run / 4"), 1..8, reduced until the PLANNED gap run/N − long ≥ 1/4", 6 mm: ruling R11; every planner also tests the gaps between the stations it WRITES, writtenGapsHold over startsOf (miters) or fromsOf (butt), fu 842: Auto drops a biscuit, a typed Count refuses or skips), biscuitPlan (THE planner, pure:
 │   │                     Count; splines.ts findCorners with biscuit words; already biscuited / splined / keyed / dowelled, in that order; ONE size per
 │   │                     action, the largest that fits EVERY corner (R10); across: centred, or the least slide (depthLimit's wall, the mouth one wall
 │   │                     inside the edge) rounded as the distance FROM THE EDGE IT SLIDES TOWARD to the nearest step keeping both walls, else the step the other way (R9, R13: one fence setting, never a's
@@ -920,8 +920,9 @@ src/
 │   │                     a countersink is CONSERVATIVE (its mouth cylinder) except against an edge
 │   │                     CONSERVATIVE, never under — the unclipped mesh trusts it), tooShallow, stockChecks (each plane carries its cut), holeInStock (clean;
 │   │                     false for an entering bore); cutEntry (THE recogniser of a bore entering through an end cut's face, aprons inv 50/66: square,
-│   │                     headless, blind, `length` face, a single-hole row, exactly one reached cut, an end miter at its own end, every generator
-│   │                     crossing inside the depth), cutMouthT, slideToCut, cutHoleRims, holeVoid (fu 830: a hole's void as convex pieces of the rims' OWN
+│   │                     headless, blind, `length` face, a single-hole row, the end's END MITER (endCuts) when it reaches the bore, else, when the end has no single
+│   │                     end miter, exactly one reached cut (fu 828), every generator crossing inside the depth; off-flat then judges every OTHER angle cut over the
+│   │                     bore's WOOD piece, squareEntryOffFlat), cutMouthT, slideToCut, cutHoleRims, holeVoid (fu 830: a hole's void as convex pieces of the rims' OWN
 │   │                     rings and caps — an annulus at a counterbore's step, none where a countersink meets its bore or a cam bolt meets its
 │   │                     cam; X-ray's ghost reads it); offFlat's `skip` (the entered cut's run is air);
 │   │                     intoCurve: a hole meeting a curve's waste is a breaks-out carrying `curve` (not `edge`); a round

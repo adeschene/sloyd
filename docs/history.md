@@ -9094,5 +9094,8 @@ its own module). fu 842 was measured before it was fixed: a scan found 13 typed 
 chamfer or bevel along the length reaches a square bore's wood wherever it reaches its air run, so the count rule only ever
 refused bores that faulted anyway; the case the fix clears is a taper near a mitered end. fu 811's named remedy was measured
 and declined: rounding the absolute line coordinate only moves the off-grid number to the partner and refused 19 linked layouts,
-so the run-relative rule is recorded. Residue fu 1006.
+so the run-relative rule is recorded. Residue fu 1006. The final review caught a regression in fu 828 (an end with a
+second end cut stopped entering), fixed by keeping the count rule there. Browser check 3/3 in the user's Chrome; the three owed
+calls were delegated ("use your best judgement") and decided as Claude's (fu 1006 (a)'s wording kept, 811 kept, 828's identity
+change accepted). MERGED `4990f26d`, DEPLOYED 2026-12-10 (`index-C7NU70Gk.js`).
 
