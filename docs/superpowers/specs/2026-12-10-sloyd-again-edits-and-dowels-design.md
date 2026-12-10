@@ -96,6 +96,9 @@ Built in `miterAgain.ts` (or a sibling module if the import graph says so) on th
   `CLAUDE.md`; `docs/module-map.md` lists the new functions.
 - **Copy flag.** A foreign entering bore that survives the strip refuses Dowel again with `dowelAlready` ("already
   dowelled"), which reads oddly on an Again. Flagged for the copy review; no new sentence now.
+  *Amended (build, Task 3):* a HEADED bore is not an entering bore (`hasEnteringBore` is headless only), so it survives the strip
+  and refuses through the hole decider ("would run into another hole": the new row meets it), not `dowelAlready`, which fires
+  only on a leftover entering bore that is not a dowel row (a cam row). Flagged in the copy review, fu 1016 (d).
 - **Tests.** Remove dowels on an apron, then Fit the apron: pin whatever Fit does (re-dowel, refuse or read the
   joint kind), so the "a dowel is a dowel" call leaves no state nobody has seen. Auto on an unchanged dowelled frame re-plans the same rows (values, not ids); a resized part's
   corner re-plans to the new length while keeping count, diameter and depth; typed fields apply; refusals

@@ -342,7 +342,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     under-reported.** ONE homes: `legSockets.ts`, `boreRow`, `cutEntry` (square or TILTED: the full text; the recogniser: inv 66),
     `drawsAsBox`. **Generate and Refine AUTHOR holes through `holeWorld.ts`, the ONE converter.**
     **A curved part's mesh is WATERTIGHT**; a shaped part is ONE geometry (`partMesh`), never memoised on the shared bodies.
-    **Rebuild performance breaks silently**; perf guards are the MINIMUM of 9, lowered only, never raised. **A HEAD:**
+    **Rebuild performance breaks silently**; perf guards are the MINIMUM of 9 (`curvesPerf` repeats a round over its bound, at most 3), lowered only, never raised. **A HEAD:**
     `headReach`/`headProblem` the ONE homes; **a head and a tilt are refused TOGETHER**; **faults PER PIECE,
     exact for a counterbore, CONSERVATIVE for a countersink, never under-reported**. **Cam pairs: `camPartners` the ONE recogniser (by SHAPE), `holeFaults`' meets-hole search
     the ONE exemption site, an edit SEPARATING a pair refused; `camJointPlan` the ONE planner, nothing stored; `camJoints` the ONE joined recogniser (the planner's ALREADY predicate), `camJointStaleFrom` B's stale reader.**
@@ -455,7 +455,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 66. **An apron is an ordinary `on-edge` part with end miters and single-hole dowel rows; `aprons.ts` is the ONE planner (Add apron, Fit);
     nothing about one is stored.** Its length is EXACT. **`dowelJoints.ts` is THE dowel-joint recogniser;
     `cutEntry` the ONE recogniser of a bore entering through an end cut's face** (inv 50); **`dowelPlan` is
-    the ONE planner of Dowel the miters** (pairs ASSERTED against `dowelJoints`). Dowel-free is byte for byte as before, but for
+    the ONE planner of Dowel the miters** (pairs ASSERTED against `dowelJoints`); `dowelAgainPlan`/`removeDowelsPlan` (`dowelAgain.ts`) the Again/Remove homes: Again keeps each corner's diameter, depth and count on Auto; Remove takes pairs whole and a lone end-cut half, never an unpaired face bore, cam or headed row, and every storage-group mate (a Shape is never split). Dowel-free is byte for byte as before, but for
     inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the
     CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction: only an axis swing refuses.
     **A LOOSE apron**: Add's `Loose tenon` joint frames the apron, then joins BOTH contacts through `looseTenonPlan` (never a
@@ -482,11 +482,11 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     predicate, `biscuitLens` the ONE reader. **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.** **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
     `biscuitJoints` is THE recogniser. **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
     `biscuitPlan` the ONE planner; Auto NEVER picks FF or H9; `allowanceFor` the ONE stop-allowance rule; `biscuitAgainPlan` and
-    `removeBiscuitsPlan(…, 'miter')` the ONE Again/Remove homes; `splineAgainPlan`/`removeSplinesPlan` the spline ones (`miterAgain.ts`). Across is a planner input written as `inset` (case corners only), never stored. **Doubled rows are symmetric, share one run, one set of stations and one size, keep a web of at least `WEB`, and are confirmed slot by slot by the ONE decider; the single row is byte for byte as before.**
+    `removeBiscuitsPlan(…, 'miter')` the ONE Again/Remove homes; `splineAgainPlan`/`removeSplinesPlan` the spline ones (`miterAgain.ts`); Spline again converts a corner's kind and material only on an explicit choice, `As now` (`KEEP`) keeps them (fu 792, 793). Across is a planner input written as `inset` (case corners only), never stored. **Doubled rows are symmetric, share one run, one set of stations and one size, keep a web of at least `WEB`, and are confirmed slot by slot by the ONE decider; the single row is byte for byte as before.**
 
 69. **A miter key kerf is a STORED feature of a part's mitered end; `miterKeys.ts` its ONE home (`keyPrism` the ONE geometry
     reader), `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment, NO zero-skin rule), `keyJoints`
-    the ONE recogniser and `keyPlan` the ONE planner** (`keyAgainPlan`/`removeKeysPlan` the Again/Remove homes). Key-free is byte for byte as before (no key, never `[]` or `undefined`).
+    the ONE recogniser and `keyPlan` the ONE planner** (`keyAgainPlan`/`removeKeysPlan` the Again/Remove homes; Key again's material likewise, fu 793). Key-free is byte for byte as before (no key, never `[]` or `undefined`).
     Otherwise as inv 68 (hole-like, `withMiterKeys`, left alone by joinery). A kerf follows the corner's EDGE; never a scarf. The key is DERIVED; its
     blank is listed rounded UP, weighed at its material only when one is stored.
 
@@ -514,7 +514,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18526 tests (3 todo) across 610 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18575 tests (3 todo) across 611 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -522,7 +522,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1015). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1017). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
