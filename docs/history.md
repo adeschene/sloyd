@@ -9067,3 +9067,17 @@ cut was level for, which reverses the splayed-legs spec's Ruling 7 anchor (amend
 browser check (3/3) showed the residue is mostly along the leg (the pivot sinks about 0.005" a cycle, the cuts absorb it), recorded as
 fu 1003 (a). A browser gotcha: after a reload the page's store was `/src/store/store.ts?t=…`, so a bare import read a second, empty store.
 Deployed on the user's "merge and deploy", verified by curl.
+
+## Follow-ups 2026-12-09p (fu 633, 812, 704, 421, 705, 1003 (a); branch `followups-2026-12-09p`, not merged)
+
+The user picked the four small defects (633, 812, 421, 1003 (a)) and ruled on two apron questions (704: note an overlap, never
+refuse; 705: judge the end cuts). fu 633: `levelFaces` now skips arc chords, as the checks' own reader already did, so Bore leg
+sockets and Level the ends never find or level a leg by a rounded corner's facet. fu 812 was measured before it was fixed: kerfs
+under one grid step collide only when two rounded near faces land on one step, so Key the miters says that in its own words
+instead of blaming another cut; no layout moves. fu 704: Add apron runs the design check once and notes each part the new apron
+overlaps. fu 421 was measured with a fake client: the feature trials judge every kind at its largest size, so a kept stopped
+dado, a shallower dado or a shorter tenon was re-chosen when the model drilled a hole only the largest would meet; the kept joint
+is now judged at its own size (`keptClear`), which reverses the joinery-features spec's "a dropped end is never kept" for kept
+joints. fu 705: a dowelled apron cut off its frame (a linked back apron with the front's end cuts) reads stale, and Fit names the
+unlink. fu 1003 (a): a probe of `leanMap` showed a square-set cut fixes its old lean and a turned one does not; the user chose
+square-set only, and the button now keeps the joint where it was, as the follow does. Residue: fu 1004.
