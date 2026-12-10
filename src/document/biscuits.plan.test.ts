@@ -130,6 +130,20 @@ describe('the rules (spec §8.2)', () => {
     expect(autoBiscuitCount(150 / 25.4, 70 / 25.4, METRIC.units)).toBe(1);   // 75 − 70 = 5 mm < 6
   });
 
+  it('fu 842: the gap is judged on the WRITTEN stations: Count 2 #0 on a 3 9/16" frame (planned gap over 1/4", written 3.82/16) refuses; 3 5/8" plans, every written gap ≥ 1/4"; a 9 13/16" box at Count 4 refuses (mutated: the written test dropped, red)', () => {
+    // Found by a scan of 2"–10" frames and boxes at 1/16" (fu 842): before the fix these planned with a written gap of
+    // 3.82/16" (frame) and 3.82/16" (box), each slot's station rounded alone to 1/16" after the even centres passed R11.
+    expect(biscuitPlan(docOf(frame(3.5625)), FR, { size: '0', count: 2 })).toBe(biscuitTooShort('Left', 'Top', 2, '0'));
+    expect(biscuitPlan(docOf(boxParts(0.75, 9.8125)), BOX, { size: '0', count: 4 })).toBe(biscuitTooShort('Front', 'Side left', 4, '0'));
+    const p = biscuitPlan(docOf(frame(3.625)), FR, { size: '0', count: 2 });
+    if (typeof p === 'string') throw new Error(p);
+    for (const b of p.parts.values()) for (const end of ['min', 'max'] as const) {
+      const ss = b.miterSlots!.filter((s) => s.end === end).sort((x, y) => x.station! - y.station!);
+      expect(ss).toHaveLength(2);
+      expect(ss[1]!.station! - ss[0]!.station! - ss[0]!.long!).toBeGreaterThanOrEqual(0.25 - 1e-9);
+    }
+  });
+
   it('even spacing: biscuit i of N centred at stop0 + run·(2i+1)/(2N); on a case corner each inset from its NEARER end rounded to the NEAREST 1/16", the middle exact (the 12" box; D8)', () => {
     // By hand: run 12, stops 1/8 + 1/8, avail 11.75; #20 long 65.7 mm. Centres 0.125 + 11.75·(1, 3, 5)/6. The first slot's start
     // rounded from the near end, the last slot's far end from the far end, the lone middle one exactly centred (code review D8).

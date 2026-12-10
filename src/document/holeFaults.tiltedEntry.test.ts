@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, migrateDocument } from './document';
-import { cutEntry } from './holeFaults';
+import { cutEntry, holeFaults } from './holeFaults';
 import { HOLE_EPS, holeInstances, type Hole } from './holes';
-import { angleCutRemovesNothing, keptHalfSpace, mirrorAngleCut, type V3 } from './angleCuts';
+import { angleCutRemovesNothing, keptHalfSpace, mirrorAngleCut, taperCut, type V3 } from './angleCuts';
 import { mirrorHoleRow } from './holes';
 import { mirrorDim, mirrorFeatures } from './frames';
 import { stockChecks } from './holeFaults';
@@ -335,9 +335,44 @@ describe('cutEntry, tilted: mirrored (inv 44 flag flips, spec §12)', () => {
   });
 });
 
+describe('cutEntry, square, beside another angle cut (fu 828)', () => {
+  // By hand: a 12" rail, 2 1/2" × 3/4", a 45° frame miter at the max end (long point at width min: the waste at width w runs w
+  // in from the end), and a taper on the thickness max face deepest at the max end: `amount` at the end, 0 at 6" in. A 1/4"
+  // square bore from the max end at width 1, its centre 0.44 up the thickness, so its top rim is at 0.565. Its wood begins
+  // where its nearest generator crosses the miter, axial 1 − 0.125 = 0.875.
+  const rail = (amount: number): Board => {
+    const b = frameMiterPart({ width: 2.5, thickness: 0.75, ratio: 1, end: 'max' });
+    return { ...b, angleCuts: [...b.angleCuts, { id: 't', ...taperCut({ face: 'thickness', from: 'max', end: 'max', amount, start: 6 }) }] };
+  };
+  const bore: HoleRow = { id: 'h', face: 'length', from: 'max', diameter: 0.25, depth: 2, along: 'width', alongFrom: 'min', station: 1, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.44 };
+
+  it('a taper the air run reaches but the wood clears: the bore enters and nothing faults (mutated: the count rule back, or the taper judged over the whole stored bore: red)', () => {
+    // 0.2 deep: the waste starts at 0.75 − 0.2 = 0.55 at the end (the rim, 0.565, is in it) and at 0.75 − 0.2·(1 − 0.875/6) =
+    // 0.579 where the wood begins (the rim clears it).
+    const b = withRow(rail(0.2), bore);
+    expect(cutEntry(b, hole(b, bore))?.cut).toBe('m');
+    expect(holeFaults(b, bore)).toEqual([]);
+  });
+
+  it('a taper that reaches the wood still faults off-flat (never under-reported), and the bore still enters', () => {
+    // 0.3 deep: the waste starts at 0.75 − 0.3·(1 − 0.875/6) = 0.494 where the wood begins, below the rim.
+    const b = withRow(rail(0.3), bore);
+    expect(cutEntry(b, hole(b, bore))?.cut).toBe('m');
+    expect(holeFaults(b, bore)).toEqual([{ index: 0, kind: 'off-flat' }]);
+  });
+
+  it('the miter alone: the same bore enters, fault-free (the base case)', () => {
+    const b = withRow(frameMiterPart({ width: 2.5, thickness: 0.75, ratio: 1, end: 'max' }), bore);
+    expect(cutEntry(b, hole(b, bore))?.cut).toBe('m');
+    expect(holeFaults(b, bore)).toEqual([]);
+  });
+});
+
 describe('square bores: the identity snapshot (G4)', () => {
-  /** The tilted holes the ruled change (spec §8) turns into entering bores: named, never re-recorded. */
+  /** The tilted holes the ruled change (spec §8) turns into entering bores, and the square bore fu 828 turns into one (a bevel
+   *  beside the miter, reached in its wood too: it still faults off-flat): named, never re-recorded. */
   const RULED = new Set(['end cut: tilted through the miter | Board | row 0#0', 'end cut: tilted across, through the miter | Board | row 0#0']);
+  const RULED_828 = 'end cut: miter and bevel | Board | row 0#0';
   const before = JSON.parse(snapshotRaw) as { key: string; tilted: boolean; value: string }[];
 
   it('every existing apron/leg-socket/angled-hole fixture gives the same cutEntry, cutMouthT and holeInStock as before', () => {
@@ -348,7 +383,7 @@ describe('square bores: the identity snapshot (G4)', () => {
     for (let i = 0; i < now.length; i += 1) {
       const [a, b] = [now[i]!, before[i]!];
       expect(a.tilted, a.key).toBe(b.tilted);
-      if (RULED.has(a.key)) continue;
+      if (RULED.has(a.key) || a.key === RULED_828) continue;
       expect(a.value, a.key).toBe(b.value);
     }
   });
@@ -360,5 +395,14 @@ describe('square bores: the identity snapshot (G4)', () => {
       expect(now.get(k)!.tilted).toBe(true);
       expect(now.get(k)!.value.startsWith('{"entry":{"cut":"angleCuts[0]"')).toBe(true);
     }
+  });
+
+  it('fu 828: the square bore beside a bevel now enters through the miter (angleCuts[0]); holeInStock stays false', () => {
+    const was = before.find((x) => x.key === RULED_828)!;
+    const is = new Map(identityRecord().map((x) => [x.key, x])).get(RULED_828)!;
+    expect(was.tilted).toBe(false);
+    expect(was.value).toBe('{"entry":null,"mouthT":0,"inStock":false}');
+    expect(is.value.startsWith('{"entry":{"cut":"angleCuts[0]"')).toBe(true);
+    expect(is.value.endsWith('"inStock":false}')).toBe(true);
   });
 });

@@ -176,6 +176,8 @@ describe('an entering dowel\'s bench line reads on the miter face (user ruling 2
         for (const [i, r] of b.holes.entries()) {
           const h = holeInstances(b, r)[0]!;
           if (tiltedHole(h) && cutEntry(b, h)) continue; // the ruled change
+          // (fu 828's ruled change is IN the snapshot, re-recorded once: `miter and bevel` now enters, its line reading the wood's
+          // 1" from the end cut where it read the stored 1-5/16"; every other line unchanged.)
           rec.push(`${c.name} | ${b.name} | row ${i}: ${holeLine(b, r, IMPERIAL)}`);
         }
       }

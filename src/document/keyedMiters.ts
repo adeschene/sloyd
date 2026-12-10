@@ -467,6 +467,16 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
     }
     fresh.set(id, added);
   }
+  // fu 868 (C9's rule, `finishSlotPlan`'s): the world centre of every planned kerf, per end in planned order, BEFORE a group
+  // rewrites kerfs into canonical order (a recognised kerf is matched to a planned one by where it is, never by position or id).
+  const plannedAt = new Map<string, V3 | null>();   // `${part id}|${end}|${kerf index}` -> world centre
+  for (const [id, ends] of planned) {
+    const b = byId.get(id)!;
+    const added = fresh.get(id)!;
+    const withAdded = withMiterKeys(b, [...miterKeysOf(b), ...added]);
+    let at = 0;
+    for (const { s, a0s } of ends) for (let m = 0; m < a0s.length; m += 1) plannedAt.set(`${id}|${s.end}|${m}`, kerfCentre(withAdded, added[at++]!.id));
+  }
 
   const disagree = oneTargetPerGroup(doc, byId, fresh, (b, ks) => storedKeys(doc, b, ks), keysAgree, nameOf, keyLinkedDisagree);
   if (disagree) return disagree;
@@ -483,7 +493,8 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
   const split = linkSplit(doc, after, world0, nameOf, keyLinkSplit);
   if (split) return split;
 
-  // The recogniser asserts the planner's output (stretchers' pattern): every corner a joint, one pair per key.
+  // The recogniser asserts the planner's output (stretchers' pattern): every corner a joint, one pair per key, and (fu 868, C9's
+  // rule as `finishSlotPlan` asserts it) kerf m planned on A recognised as paired with the kerf planned on B at m, by world centre.
   const afterFlat = flatDocument(after);
   const index = new Map(afterFlat.boards.map((b, i) => [b.id, i]));
   const joints = keyJoints(afterFlat);
@@ -491,10 +502,30 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
     const [i, j] = [index.get(A.b.id)!, index.get(B.b.id)!];
     const joint = joints.find((x) => x.a === Math.min(i, j) && x.b === Math.max(i, j));
     const want = planned.get(A.b.id)!.find((p) => p.s.end === A.end)!.a0s.length;
-    if (!joint || joint.pairs.length !== want) throw new Error(`keyPlan: ${A.b.id} and ${B.b.id} are not a key joint`);
+    const fail = () => new Error(`keyPlan: ${A.b.id} and ${B.b.id} are not a key joint`);
+    if (!joint || joint.pairs.length !== want) throw fail();
+    const [lo, hi] = [afterFlat.boards[Math.min(i, j)]!, afterFlat.boards[Math.max(i, j)]!];   // `ka` is on the lower-indexed part
+    for (let m = 0; m < want; m += 1) {
+      const [pa, pb] = [plannedAt.get(`${A.b.id}|${A.end}|${m}`), plannedAt.get(`${B.b.id}|${B.end}|${m}`)];
+      const [xa, xb] = i < j ? [pa, pb] : [pb, pa];
+      const ok = !!xa && !!xb && joint.pairs.some((p) => {
+        const [qa, qb] = [kerfCentre(lo, p.ka), kerfCentre(hi, p.kb)];
+        return !!qa && !!qb && sameCentre(qa, xa) && sameCentre(qb, xb);
+      });
+      if (!ok) throw fail();
+    }
   }
   return plan;
 }
+
+/** A kerf's world centre (the mean of its four miter-face vertices, `worldKey`'s), null when it has no prism or is not on `b`. */
+function kerfCentre(b: Board, id: string): V3 | null {
+  const k = miterKeysOf(b).find((x) => x.id === id);
+  const w = k && worldKey(b, k);
+  if (!w) return null;
+  return [0, 1, 2].map((a) => w.face.reduce((t, q) => t + q[a]!, 0) / w.face.length) as V3;
+}
+const sameCentre = (p: V3, q: V3) => [0, 1, 2].every((a) => Math.abs(p[a]! - q[a]!) <= TOUCH);
 
 /** Write a key plan (spec §7.3): `writePlanned` (`writeBackParts`, keepWorld, inv 46), so every placement of a definition and
  *  every user of a Shape follows. */
