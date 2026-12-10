@@ -10887,6 +10887,7 @@ miter-face position (user ruling DM-R9) needs `slotFace`, which is null on a com
 hand: Dowel the miters refuses those miters) still prints the stored mouth's numbers, which can lie off the part.
 **Status:** open (narrow; ask first).
 **Status:** PICKED 2026-12-10 (follow-ups 2026-12-10f; the user's pick of the small-fix set).
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10f` (no schema change): `holeText.ts` `atTrueMouth` — a tilted single bore entering an end cut with no miter-face frame prints its station and inset AT THE POINT ITS AXIS MEETS THE CUT (`c + run·bit`, `cutEntry`'s point), from the sides the row names, in the stored line's own words (no new string). Pinned against an independent bisection on the world bodies, both tilts and both sides; on the 12° compound miter a −0.3 tilt read `1-1/2"` (stored) and now `1-7/16"`. Mutation: 2 fail. Whatever writes such a row (by hand today) is covered: the fix is in the reader.
 
 **830. X-ray shows a selected part's holes as lines, not the holes (the user, dowelled miters by eye).** In X-ray the selected (solid) part's
 bore rims, bottoms included, are drawn through its faces as edge lines. The user: "I don't love the x-ray hole lines and would prefer to just

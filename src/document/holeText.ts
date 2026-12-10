@@ -90,7 +90,8 @@ export function holeLengthText(v: number, units: Units, kind: 'diameter' | 'pitc
  */
 export function holeLine(board: Board, r: HoleRow, units: Units): string {
   const face = miterFacePlace(board, r);
-  const base = face?.square ? squareDowelLine(board, r, units, face) : holeLineBase(r, units, entryInWood(board, r), miterFaceWhere(board, r, units));
+  const base = face?.square ? squareDowelLine(board, r, units, face)
+    : holeLineBase(face ? r : atTrueMouth(board, r), units, entryInWood(board, r), miterFaceWhere(board, r, units));
   const faults = distinctFaults(holeFaults(board, r));
   if (faults.length === 0) return base;
   return `${base} — check: ${holeFaultText(faults[0]!, r)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
@@ -236,6 +237,24 @@ function miterFacePlace(board: Board, r: HoleRow): { fromLong: number; fromSide:
   const square = cross <= 1e-9 * Math.hypot(b[0]!, b[1]!, b[2]!) * Math.hypot(n[0]!, n[1]!, n[2]!);
   return { fromLong, fromSide, across, side, square };
 }
+
+/**
+ * A TILTED single bore entering through an end cut with NO miter-face frame (fu 829: a compound or offset miter, where
+ * `slotFace` is null, so `miterFaceWhere` cannot read it from the long point): the row with its `station` and `inset`
+ * replaced by where its axis actually meets the cut (`c + run·bit`, `cutEntry`'s point, the one `miterFacePlace` reads),
+ * measured from the same stock sides the row names. Its stored mouth is the axis traced back through the waste and may lie
+ * off the part, so it is never printed (inv 59: a reader of a compound-cut part is correct or refuses). Every other row is
+ * returned as it is.
+ */
+function atTrueMouth(board: Board, r: HoleRow): HoleRow {
+  if (r.count !== 1) return r;
+  const x = rowEntry(board, r);
+  if (!x || !tiltedHole(x.h)) return r;
+  const at = (d: Dimension) => x.h.centre[DIM_INDEX[d]]! + x.e.run * x.h.bit[DIM_INDEX[d]]!;
+  const from = (d: Dimension, side: CutFrom) => (side === 'min' ? at(d) : board[d] - at(d));
+  return { ...r, station: from(r.along, r.alongFrom), inset: from(acrossOf(r), r.acrossFrom) };
+}
+const DIM_INDEX: Record<Dimension, 0 | 1 | 2> = { length: 0, width: 1, thickness: 2 };
 
 /** A dowel SQUARE TO ITS MITER FACE (copy review fu 824 item D): `Hole <dia> dia × <wood depth> deep, bored square to the
  *  miter face at the length <end> end, <x> from the long point and <y> from the <dim> <side> side`. The depth is the in-wood

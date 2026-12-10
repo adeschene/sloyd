@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createDocument } from './document';
-import type { Board, Definition, HoleRow, SloydDocument } from './types';
-import { IMPERIAL } from '../units/length';
+import { createBoard, createDocument } from './document';
+import type { AngleCut, Board, Definition, HoleRow, SloydDocument } from './types';
+import { toWorld } from './snapPoints';
+import { worldBodies } from './drawing';
+import { formatLength, IMPERIAL } from '../units/length';
 import { boxParts, frameParts, rail, stile } from './splineFixtures';
 import { caseMiterPart, frameMiterPart, identityCases, squareToMiterRow } from './dowelledMiterFixtures';
 import { applyDowels, dowelPlan } from './dowelledMiters';
@@ -190,5 +192,60 @@ describe('an entering dowel\'s bench line reads on the miter face (user ruling 2
     const b0 = frameMiterPart({ width: 2.5, thickness: 0.75, ratio: 1, end: 'max' });
     const row: HoleRow = { id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 0, acrossFrom: 'min', inset: 1, tiltAlong: 0.4 };
     expect(holeLine({ ...b0, holes: [row] }, row, IMPERIAL)).toMatch(/^Hole 1\/4" dia × 1\/2" deep in the thickness face \(max side\), 2" from the length min end, 1" in from the width min side, bored /);
+  });
+});
+
+describe('fu 829: a tilted bore entering a COMPOUND miter reads where its axis meets the cut, never its stored mouth', () => {
+  const T12 = Math.tan((12 * Math.PI) / 180);
+  const MITER: AngleCut = { id: 'm', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [3, 3 * T12]] };
+  const COMPOUND: AngleCut = { ...MITER, across: { rise: 0.2, from: 'min' } };
+  const row = (tiltAlong: number, over: Partial<HoleRow> = {}): HoleRow => ({ id: 'h', face: 'length', from: 'max', diameter: 0.375,
+    depth: 1.5, along: 'width', alongFrom: 'min', station: 1.5, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.3, tiltAlong, ...over });
+  const part = (r: HoleRow, cut = COMPOUND): Board =>
+    createBoard({ id: 'p', length: 20, width: 3, thickness: 0.75, posture: 'on-edge', angleCuts: [cut], holes: [r] });
+  /** Whether LOCAL point `q` is in the part's wood (its world bodies, through `toWorld`): independent of `cutEntry`. */
+  const inWood = (b: Board, q: readonly number[]) => {
+    const w = toWorld(b, { length: q[0]!, width: q[1]!, thickness: q[2]! });
+    return worldBodies(b).some((body) => (body.box
+      ? [0, 1, 2].every((i) => w[i]! >= body.box!.min[i]! - 1e-12 && w[i]! <= body.box!.max[i]! + 1e-12)
+      : body.planes.every((pl) => pl.m[0] * w[0] + pl.m[1] * w[1] + pl.m[2] * w[2] + pl.c >= -1e-12)));
+  };
+  /** Where the bore's axis enters the wood, by bisection from 1" in along the bit back to the stored mouth (in the waste). */
+  function mouthByBisection(b: Board, r: HoleRow): number[] {
+    const h = holeInstances(b, r)[0]!;
+    const n = Math.hypot(...h.bit);
+    const at = (s: number) => h.centre.map((c, i) => c + (s / n) * h.bit[i]!);
+    let [lo, hi] = [0, 1];
+    expect(inWood(b, at(lo))).toBe(false);
+    expect(inWood(b, at(hi))).toBe(true);
+    for (let k = 0; k < 80; k += 1) { const mid = (lo + hi) / 2; if (inWood(b, at(mid))) hi = mid; else lo = mid; }
+    return at(hi);
+  }
+
+  it('the width and thickness it prints are the entry point\'s, measured from the sides the row names (both tilts, both sides)', () => {
+    for (const tilt of [0.3, -0.3]) for (const sides of [{ alongFrom: 'min', acrossFrom: 'min' }, { alongFrom: 'max', acrossFrom: 'max' }] as const) {
+      const stored = row(tilt, { ...sides, station: 1.5, inset: 0.3 });
+      const b = part(stored);
+      const m = mouthByBisection(b, stored);
+      const station = sides.alongFrom === 'min' ? m[1]! : 3 - m[1]!;
+      const inset = sides.acrossFrom === 'min' ? m[2]! : 0.75 - m[2]!;
+      const line = holeLine(b, stored, IMPERIAL);
+      expect(line, line).toContain(`, ${formatLength(station, IMPERIAL)} from the width ${sides.alongFrom} side, ${formatLength(inset, IMPERIAL)} in from the thickness ${sides.acrossFrom} side,`);
+    }
+  });
+
+  it('the stored mouth would have printed a different number (the case is not vacuous at 1/16)', () => {
+    const stored = row(-0.3);
+    const line = holeLine(part(stored), stored, IMPERIAL);
+    expect(line).toContain('1-7/16" from the width min side');
+    expect(line).not.toContain('1-1/2" from the width min side');
+  });
+
+  it('a square bore on the compound miter, and a tilted bore on a plain miter, read as before', () => {
+    const square = row(0);
+    delete (square as Partial<HoleRow>).tiltAlong;
+    expect(holeLine(part(square), square, IMPERIAL)).toContain('1-1/2" from the width min side, 5/16" in from the thickness min side');
+    const plain = row(0.1);
+    expect(holeLine(part(plain, MITER), plain, IMPERIAL)).toContain('on the miter face 1-9/16" from the long point and 5/16" from the thickness min side');
   });
 });
