@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `5106d062` (master, merge of `followups-2026-12-10b`: fu 740, 456, 682 (+ 1007 copy); 736 pinned), bundle `index-BWW_C6I2.js`, CSS `index-DtMjK94d.css`, SCHEMA 51** (2026-12-10; `docs/rounds.md`).
-- **Rollback:** to `4990f26d` (`index-C7NU70Gk.js`) or any schema-51 build free; past `9489361b` (nearest `44bea8e0`, schema 50) REFUSES every project saved at 51: export first (`docs/rounds.md`). Runbook: `DEPLOYMENT.local.md`.
+- **Production: `9dd462b5` (master, merge of `followups-2026-12-10c`: fu 696, 660, 676, 708, 678, 677 (+ 1008 copy)), bundle `index-BcvM-Flm.js`, CSS `index-DtMjK94d.css`, SCHEMA 52** (2026-12-10; `docs/rounds.md`).
+- **Rollback:** any earlier build (nearest `5106d062`, `index-BWW_C6I2.js`, schema 51) REFUSES every project saved at 52: export first (`docs/rounds.md`). Runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
