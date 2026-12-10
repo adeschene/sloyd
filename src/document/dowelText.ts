@@ -99,3 +99,13 @@ export const DOWEL_TYPE_NOTE = 'Counted from the dowel joints';
 
 /** A new marked dowel type's name, its diameter at a hole's precision: `3/8" dowels`, `8 mm dowels`. */
 export const dowelTypeName = (d: number, units: Units) => `${holeLengthText(d, units, 'diameter')} dowels`;
+
+/*
+ * ---- Dowel again (fu 818). Draft words (copy review fu 1014). ----
+ */
+/** The button beside Dowel the miters. */
+export const DOWEL_AGAIN_BUTTON = 'Dowel again';
+/** Dowel again with no dowelled corner among the selection. */
+export const DOWEL_AGAIN_NOTHING = 'Nothing to dowel again: none of these corners has dowels.';
+/** Dowel again would write dowel holes shared with a part not selected (C9; `splineAgainLinked`'s wording). */
+export const dowelAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;

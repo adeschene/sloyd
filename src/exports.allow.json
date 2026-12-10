@@ -149,7 +149,6 @@
  "document/dovetails.ts:pinWidth",
  "document/dowelledMiters.ts:DowelCorner",
  "document/dowelledMiters.ts:DowelLayout",
- "document/dowelledMiters.ts:DowelPlan",
  "document/dowelledMiters.ts:dowelLayout",
  "document/dowelledMiters.ts:dowelRowAt",
  "document/dowelledMiters.ts:hasEnteringBore",
