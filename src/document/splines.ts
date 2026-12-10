@@ -295,18 +295,29 @@ export function throughSplineHalves(flat: FlatDocument): Map<string, { pieces: C
  * board id, ONLY for pairs whose `sa` stores a `material` (none stored: no entry, so the weight is chunk 1's C7, byte for byte),
  * one entry per joined slot, in that material. The volume is the slot's own, never the blank: a STOPPED slot's
  * `long · short · depth` (fault-free, so wholly in wood); a THROUGH slot's summed `throughSlotPieces` volumes.
+ * fu 794: then each EMPTY slot — a fault-free spline slot in no spline pair — as `material: null`, its wood gone and nothing
+ * filling it. A FAULTED slot adds nothing (its prism may leave the wood: kept at the part's weight, as before), nor a biscuit
+ * slot (biscuit weight is fu 835's). A document whose slots are all joined is byte for byte as before.
  */
-export function splineFills(flat: FlatDocument): Map<string, { volume: number; material: string }[]> {
-  const out = new Map<string, { volume: number; material: string }[]>();
+export function splineFills(flat: FlatDocument): Map<string, { volume: number; material: string | null }[]> {
+  const out = new Map<string, { volume: number; material: string | null }[]>();
   const fill = (part: Board, s: MiterSlot) =>
     (isThroughSlot(s) ? throughSlotPieces(part, s).reduce((t, p) => t + p.volume, 0) : stoppedRun(s).long * s.short * s.depth);
-  const push = (id: string, v: { volume: number; material: string }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
+  const push = (id: string, v: { volume: number; material: string | null }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
+  const joined = new Set<string>();
   for (const j of splineJoints(flat)) {
     for (let k = 0; k < j.pairs.length; k += 1) {
       const { a, sa, b, sb } = pairSlots(flat, j, k);
+      joined.add(`${a.id}\u0000${sa.id}`).add(`${b.id}\u0000${sb.id}`);
       if (sa.material === undefined) continue;
       push(a.id, { volume: fill(a, sa), material: sa.material });
       push(b.id, { volume: fill(b, sb), material: sa.material });
+    }
+  }
+  for (const b of flat.boards) {
+    for (const s of miterSlotsOf(b)) {
+      if (isBiscuitSlot(s) || joined.has(`${b.id}\u0000${s.id}`) || miterSlotFaults(b, s, flat.bandTypes).length > 0) continue;
+      push(b.id, { volume: fill(b, s), material: null });
     }
   }
   return out;

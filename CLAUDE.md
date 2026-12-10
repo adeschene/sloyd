@@ -433,7 +433,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's total is exactly the sum
     of its groups. **A material with no density makes every total say it is partial and name it; nothing weighed reads
     `not known` — never a silent undercount.** `partMass` and every check never read density, except the tip check, ONLY through `tipDensities` (two or more distinct, all-known densities among grounded parts; else by volume, byte for byte). **A JOINED slot's or kerf's
-    wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); a
+    wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); an EMPTY one (fault-free, unpaired, never a biscuit) only comes off (fu 794, 809); a
     loose tenon swaps EQUAL volumes at the tenon's material (inv 71), a round one its stadium section, exact. Buying's per-material weight is `weightByMaterial`, the SAME terms, summing to `weightOf`; the stock BOUGHT is a volume from `buildPurchase`'s `bought`, weighed only by `stockWeight`, read only by Buying's note, which names unplaced parts, and summed only by `stockWeights` for Buying's total.
 
 64. **`stretchPlan` is the ONE stretch decider** (preview and action); nothing stored. The min side is fixed;

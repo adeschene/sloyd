@@ -3294,13 +3294,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     still exactly the sum of its groups). A spline material with NO density: the fill comes off at the PART's density, the project line and
     Properties name the material (`not counting <material>`), the part's group prints its number with no partial mark (spline wood belongs to
     the Splines rows, as an edging strip is its own piece), and the project total stays partial — never a silent undercount (TS-R9). An
-    unjoined or faulted slot is not subtracted (fu 794). A part whose own material has no density takes no delta.
+    EMPTY slot — fault-free, in no spline pair, never a biscuit slot — takes its wood off its part and adds nothing (fu 794, the user's
+    pick 2026-12-10: `splineFills` lists it with `material: null`; `fillDelta` and `weightByMaterial` subtract it at the part's density,
+    never a key of its own, never `unweighed`). A FAULTED slot is not subtracted (its prism may leave the wood), nor a biscuit slot
+    (fu 835). A part whose own material has no density takes no delta.
 
     **Keys (inv 69, keyed miters):** the same rule. A JOINED kerf whose pair stores a `material` takes its wood off its own part and its
     half of the key is weighed at the key material's density, by the kerf's exact volume (`keyVolume`, `½·depth²·tan θ·kerf`;
     `keyFills`, `splineFills`' shape); with NO stored material the term is skipped (the net change would be zero, but only skipping it
-    keeps the bits); a no-density key material comes off at the part's density and the total names it, partial; an unjoined or
-    faulted kerf is not subtracted (fu 809). **`jointFills` (`weight.ts`) is the ONE fills source** for the cut list, `weightOf` and
+    keeps the bits); a no-density key material comes off at the part's density and the total names it, partial; an EMPTY kerf
+    (fault-free, in no key pair) takes its `keyVolume` off its part and adds nothing (fu 809, as fu 794); a FAULTED kerf is not
+    subtracted. **`jointFills` (`weight.ts`) is the ONE fills source** for the cut list, `weightOf` and
     `selectionWeight`: `splineFills`, then `keyFills`, then `looseFills` (below), JOINED per part (a part may carry slots at one end,
     kerfs at the other and loose-tenon mortises on a face), each gated on its feature, so the three agree and a key-free, loose-free
     document computes exactly what it did.

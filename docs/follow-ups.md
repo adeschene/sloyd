@@ -10611,6 +10611,14 @@ stopped one stores three numbers, so a conversion is a re-plan of both halves of
 an empty kerf that weighs as the full part (the pocket is ignored as a hole is, inv 50). Real wood is gone, about one kerf of volume per
 slot.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10e` (the user picked it; no schema change, rollback free). `splineFills`
+(`splines.ts`) lists, after the joined fills, each EMPTY slot — fault-free (`miterSlotFaults`), in no `splineJoints` pair — as a fill
+with `material: null` at the slot's own volume (the same `fill` the joined path uses); `fillDelta` and `weightByMaterial` (`weight.ts`)
+take it off the part at the part's density, never a key of its own and never `unweighed`. Inv 63 amended (both texts). Claude's calls,
+recorded: (a) a FAULTED slot is not subtracted (its prism may leave the wood; kept at the part's weight, as before); (b) a BISCUIT slot is
+not subtracted (biscuit weight is fu 835's, which waits on 522); (c) a JOINED pair with no stored material is unchanged (a spline of the
+part's own wood: exact). Tests: `emptyKerfs.test.ts` (fu 794's block); mutated: the biscuit skip, the fault skip, the joined set, the void
+push, `fillDelta`'s and `weightByMaterial`'s void branches, each goes red.
 
 **795. A skin rule between a through slot and a rectangular region, and the sub-`VOL_EPS` sliver (spec §10 C15; Task 4 review).** A sliver
 of wood between the kerf and a rabbet is allowed (it sits behind the glass). A piece whose volume is under `VOL_EPS` is DROPPED from
@@ -10712,6 +10720,11 @@ byte for byte the same; Refine keeps a keyed part whole; joinery refuses a keyed
 **809. Weighing an unjoined kerf as removed wood (spec §6; inv 63; fu 794's sibling).** A JOINED kerf with a stored material comes off
 its part; an unjoined or faulted one is an empty kerf that weighs as the full part (about `½·depth²·tan θ·kerf` of wood is gone).
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10e` with fu 794 (the user picked it; no schema change). `keyFills`
+(`keyedMiters.ts`) lists each EMPTY kerf — fault-free (`miterKeyFaults`), in no `keyJoints` pair — as `material: null` at `keyVolume`;
+weighed as fu 794's. A FAULTED kerf is not subtracted (Claude's call, as 794 (a)). `cutlist.keys.test.ts`' "an unjoined walnut kerf is an
+empty kerf" pinned the OLD rule (weighs as unkeyed) and now pins the new one. Tests: `emptyKerfs.test.ts` (fu 809's block); mutated: the
+void push and the fault skip, each goes red.
 
 **810. Editing a kerf in place (spec §2).** Properties' Miter keys rows are read-only with Remove (the spline spec's C6): editing one side
 would break the pair silently. A joint-level edit writing both halves in one edit is the way.
