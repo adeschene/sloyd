@@ -1453,7 +1453,7 @@ src/
 │   │                     `position`, `tenons` and throws on any other key, so a fitted rung pushes no entry); store.stretchers.test.ts;
 │   │                     aprons (inv 66): addApron (apronPlan, holesZoneRefusal, then ONE edit: insertItems into the legs' container and mapWorld,
 │   │                     a reused leg's list not written; the apron selected; judgeHeld) and fitApron (null for a non-apron, apronRefitPlan, holesZoneRefusal,
-│   │                     ONE mapWorld edit; an unchanged part stays the same object, so a fitted apron pushes no entry); store.aprons.test.ts;
+│   │                     ONE mapWorld edit; an unchanged part stays the same object, so a fitted apron pushes no entry; `{ shortened }` when fu 719's search shortened tenons, the panel's note); store.aprons.test.ts;
 │   │                     copyBoard re-mints tenon ids; cam-and-bolt joint (inv 50): addCamJoint (camJointPlan re-run at click time, in a
 │   │                     try/catch for the caller-bug throws, R14; holesZoneRefusal on each write; ONE mapWorld edit; null when exploded,
 │   │                     gesturing, a stale id or a planner bug; store.camJoint.test.ts); box joints (inv 61): boxJointCorners (guards, boxJointPlan, ONE edit(applyBoxJoints), judgeHeld on the written document; store.boxJoints.test.ts);
