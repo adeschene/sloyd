@@ -20,7 +20,7 @@ import { builtSwept, keptSection, oneSideCurve, sweptStops } from './sweep';
 import { sectionFrame } from './runout';
 import { leanMap } from './lean';
 import { tiltedHole } from './holes';
-import { builtRectTenons, rectTenonCorners, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
+import { builtRectTenons, haunchCorners, rectTenonCorners, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
 import { cutEntry, cutMouthT, stockChecks } from './holeFaults';
 import { grownRegion, inRegionClosed, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
@@ -331,9 +331,10 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     }
   }
   // A rect tenon's corners (controller ruling, Task 4 fix 1): its section's on the shoulder and the tip, and the shoulder face's
-  // outer corners, all body vertices ('corner'). The end face's lattice points in its waste are already withheld (stockProbe).
+  // outer corners, all body vertices ('corner'), and a haunch strip's eight (fu 762). The end face's lattice points in its waste are already withheld (stockProbe).
   for (const t of builtRectTenons(board)) {
-    for (const p of t.ends === 'round' ? roundTenonSnaps(board, t) : rectTenonCorners(board, t)) {
+    // A haunch's strip corners too (fu 762): body vertices of the strip beside the tenon (a round tenon has no haunch).
+    for (const p of t.ends === 'round' ? roundTenonSnaps(board, t) : [...rectTenonCorners(board, t), ...haunchCorners(board, t)]) {
       const at = placed(board, { length: p[0], width: p[1], thickness: p[2] });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'corner', at, owner });
     }

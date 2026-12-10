@@ -15,7 +15,8 @@ import { stoolLegs } from './stoolFixture';
 import type { BoardSnapPoint } from './snapPoints';
 import { ARCH, CORNER } from './curveFixtures';
 import { mortiseFrame } from './mortises';
-import { builtRectTenons, rectTenonCorners } from './rectTenons';
+import { builtRectTenons, haunchCorners, rectTenonCorners } from './rectTenons';
+import { partGeometry } from './bodies';
 import type { RectTenon } from './types';
 import { squareStoolDocument } from './stoolFixture';
 import { worldParts } from './tree';
@@ -1268,6 +1269,26 @@ describe('rect tenons: waste is air, the tenon\'s corners are offered (Task 4 re
     expect(builtRectTenons(a)).toHaveLength(2);
     allOnStock(a);
     for (const x of a.rectTenons) for (const c of rectTenonCorners(a, x)) expect(offered(a, atOf(a, c), 'corner'), `${c}`).toBe(true);
+  });
+  // fu 762: a haunch strip's corners were not offered (fewer snaps, never a wrong one); now they are, each a drawn body vertex.
+  it('a haunched tenon offers its strip\'s eight corners, each on the stock and a vertex of the drawn bodies (fu 762)', () => {
+    for (const haunchFrom of ['min', 'max'] as const) for (const haunchInset of [0, 0.25]) {
+      const h = (end: 'min' | 'max'): RectTenon => ({ ...T(end), haunchFrom, haunchInset, haunchLength: 0.375 });
+      const b = board({ length: 20, width: 4, thickness: 0.75, rectTenons: [h('min'), h('max')] });
+      expect(builtRectTenons(b), `${haunchFrom} ${haunchInset}`).toHaveLength(2);
+      allOnStock(b);
+      const verts = partGeometry(b).bodies.flatMap((body) => body.faces.flatMap((f) => f.verts));
+      for (const t of b.rectTenons!) {
+        const cs = haunchCorners(b, t);
+        expect(cs).toHaveLength(8);
+        for (const c of cs) {
+          expect(offered(b, atOf(b, c), 'corner'), `${haunchFrom} ${haunchInset} ${t.end} ${c}`).toBe(true);
+          expect(verts.some((v) => v.every((x, i) => Math.abs(x - c[i]!) < 1e-9)), `vertex ${t.end} ${c}`).toBe(true);
+        }
+      }
+    }
+    // A tenon without a haunch has none.
+    expect(haunchCorners(apron, T('min'))).toEqual([]);
   });
   it('final review item 2: a wedge kerf is air to stockProbe, its slabs, walls and bottom wood; no tip snap in a kerf', () => {
     const kerfed = (n: 1 | 2 | 3) => board({ length: 20, width: 4, thickness: 0.75,
