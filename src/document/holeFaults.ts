@@ -192,10 +192,11 @@ const endMiterId = (board: Board, end: CutFrom): string | null => {
 export interface CutEntry { cut: string; n: V3; d: number; run: number }
 
 /**
- * The entry, or null. A SQUARE bore: non-null exactly when `h` is headless and blind on the `length` face, exactly ONE angle
- * cut's removed side is reached by the bore (`squareReaches`, the very test `offFlat` faults on, counted over cuts of ANY
- * kind, so a reached bevel or chamfer beside the miter disqualifies it), that cut is an end miter at the bore's own end
- * (`kind 'miter'`, `face 'length'`, `from` the bore's `from`), and EVERY generator line crosses its plane strictly inside
+ * The entry, or null. A SQUARE bore: non-null exactly when `h` is headless and blind on the `length` face, its end's END
+ * MITER (`endCuts`, the cut a tilted bore enters through too) has its removed side reached by the bore (`squareReaches`), that
+ * cut is an end miter at the bore's own end (`kind 'miter'`, `face 'length'`, `from` the bore's `from`) — a bevel or chamfer
+ * beside it reached as well no longer disqualifies it (fu 828: off-flat judges every other plane over the bore's WOOD piece,
+ * `squareEntryOffFlat`) — and EVERY generator line crosses its plane strictly inside
  * `(0, depth)`. Closed form: along the axis `n·x + d` is `f0 + dir·n_a·t` (f0 at the mouth centre), so the axis crosses at
  * `run = −f0 / (dir·n_a)` and a generator `w` off it (`|w| ≤ r`, in-plane) at `run − n·w / (dir·n_a)`: over the mouth
  * disc `run ± r·hypot(n_u, n_v) / (dir·n_a)`, both in `(HOLE_EPS, depth − HOLE_EPS)`. `dir·n_a > 0` (the waste at the
@@ -216,9 +217,18 @@ const singleRow = (board: Pick<Board, 'holes'>, h: Hole) => board.holes.find((r)
 function entryOf({ planes, endCuts }: StockChecks, h: Hole, single: boolean): CutEntry | null {
   if (!single || !entryCandidate(h)) return null;
   if (tiltedHole(h)) return tiltedEntryOf(planes, endCuts, h);
-  const reached = planes.filter((p) => squareReaches(p, h));
-  if (reached.length !== 1) return null;
-  const p = reached[0]!;
+  // Fu 828: the entered cut is THE end miter at the bore's own end (`endCuts`, as the tilted branch), so another plane reached
+  // by the air run (a taper near the end) no longer disqualifies entry; every other plane is judged by off-flat over the bore's
+  // WOOD piece (`squareEntryOffFlat`). An end with no single end miter (`endCutOf`'s 'other': a second length-face cut there)
+  // keeps the old rule, exactly ONE plane reached. So every bore that entered before enters with the same entry: its one
+  // reached plane was its end's miter, which is `endCuts`' when that is set, and the fallback's otherwise.
+  const id = endCuts[h.dir === 1 ? 'min' : 'max'];
+  let p = id === null ? undefined : planes.find((q) => q.cut.id === id);
+  if (id === null) {
+    const reached = planes.filter((q) => squareReaches(q, h));
+    p = reached.length === 1 ? reached[0] : undefined;
+  }
+  if (!p || !squareReaches(p, h)) return null;
   if (p.cut.kind !== 'miter' || p.cut.face !== 'length' || p.cut.from !== (h.dir === 1 ? 'min' : 'max')) return null;
   const [u, v] = inPlane(h);
   const na = h.dir * p.n[idx(h.axis)]!;
@@ -525,7 +535,23 @@ function pieceIntoCurve(board: Board, h: Hole, woodBox?: Region): FaultCurve | n
 export function offFlat(checks: StockChecks, h: Hole, skip?: string, entry?: CutEntry | null): boolean {
   const we = woodEntry(h, entry);
   if (we) return woodOffFlat(checks, h, we, woodPiece(h, we));
+  if (entry && skip === entry.cut) return squareEntryOffFlat(checks, h, entry);
   return holeEnvelope(h).some((p) => pieceOffFlat(checks, p, skip));
+}
+
+/**
+ * Fu 828: a SQUARE entering bore's off-flat. A rectangular cut as `pieceOffFlat` (today's exact test, the whole stored bore);
+ * the entered cut skipped; every OTHER angle cut judged over the bore's WOOD piece only (`woodPiece`, the tilted branch's: the
+ * cylinder from the miter plane's crossing curve E to the bottom disc D, EXACT over `E ∪ D`), since the run up to the miter
+ * plane is air. The wood piece lies inside the stored cylinder, so a bore that entered before (no other plane reached over the
+ * cylinder) reaches none over its wood either: its result is unchanged. Only a headless blind bore enters, so `h` is its own
+ * envelope.
+ */
+function squareEntryOffFlat(checks: StockChecks, h: Hole, e: CutEntry): boolean {
+  if (pieceOffFlat({ regions: checks.regions, planes: [], endCuts: checks.endCuts }, h)) return true;
+  const p = woodPiece(h, e);
+  return checks.planes.some((q) => q.cut.id !== e.cut
+    && Math.min(q.n[0] * p.ec[0] + q.n[1] * p.ec[1] + q.n[2] * p.ec[2] + q.d - p.extent(q.n), discMin(h, q.n, q.d)) < -HOLE_EPS);
 }
 /** A SQUARE bore has a point on the plane's removed side: the linear minimum over each end disc. THE one test, read by
  *  `pieceOffFlat` and by `entryOf`'s count of reached cuts, so the cut an entry exempts is the plane off-flat would fault. */

@@ -95,6 +95,15 @@ const PLAN_WORDS: SlotPlanWords = { linkedDisagree: biscuitLinkedDisagree, outsi
 const countFits = (n: number, run: number, long: number, units: SloydDocument['units']) =>
   long <= run + EPS && (n === 1 || run / n - long >= (units.display === 'metric-mm' ? COUNT_METRIC : COUNT_IMPERIAL).gap - EPS);
 
+/** Fu 842: the gaps between the WRITTEN slots (`starts`, each slot's start along the run AFTER its station is rounded, in any
+ *  order) at least the gap (1/4", 6 mm). `countFits` judges the even centres; rounding each station to the grid can close a gap
+ *  by up to one step, so every planner tests the starts it writes too, from the ONE function that writes them. */
+const writtenGapsHold = (starts: readonly number[], long: number, units: SloydDocument['units']) => {
+  const g = (units.display === 'metric-mm' ? COUNT_METRIC : COUNT_IMPERIAL).gap;
+  const xs = [...starts].sort((a, b) => a - b);
+  return xs.every((x, i) => i === 0 || x - xs[i - 1]! - long >= g - EPS);
+};
+
 /** Auto Count (spec §8.2, ruling R11): `round(run / 4")` (100 mm), at least 1, at most 8, reduced until `countFits`. */
 export function autoBiscuitCount(run: number, long: number, units: SloydDocument['units']): number {
   const r = units.display === 'metric-mm' ? COUNT_METRIC : COUNT_IMPERIAL;
@@ -309,6 +318,24 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   // alone (a typed 2 that has no place goes to the next size on Size Auto, C10); Auto two rows when the corner is THICK and they
   // fit with room for a typed Count, else one row at the SAME size (C4: never a smaller size to double).
   const rowsOfCorner = (c: FoundCorner): 1 | 2 | null => scope?.rowsFor?.(sidesOf(c)) ?? f.rows ?? null;
+  const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
+  const roundTo = (x: number) => Math.round(x * rules.per) / rules.per;
+  // Each slot's start along the run from run[0], rounded ONCE from a reference both sides share (D8, narrowed; code review M2:
+  // it was rounded in a's stored frame, so a part's grid station depended on whether it was side `a` at that corner, equal
+  // corners read different numbers and mirror-linked stiles refused). A FRAME corner rounds each slot's distance from the LONG
+  // POINT (geometry, as Dowel and Spline the miters do; the bench text reads from it); a CASE corner, which has no long point
+  // along its run, rounds each inset from its NEARER run end (`symmetricRound`), a lone middle slot exact. The ONE station
+  // function: the count's written-gap test (fu 842) and the write both read it.
+  const startsOf = (c: FoundCorner, l: Extract<Layout, { avail: number }>, N: number, long: number): number[] => {
+    const A = c.sides[0];
+    const ma = slotMiter(A.b, A.end)!;
+    const L = A.r[1] - A.r[0];
+    const exact = Array.from({ length: N }, (_, i) => l.stops[0] + (l.avail * (2 * i + 1)) / (2 * N) - long / 2);   // from run[0]
+    return ma.along !== 'width' ? symmetricRound(L, exact, long, roundTo)
+      : miterLongSide(ma, A.b) === 'min' ? exact.map(roundTo) : exact.map((x) => L - roundTo(L - x - long) - long);
+  };
+  const fits = (c: FoundCorner, l: Extract<Layout, { avail: number }>, N: number, long: number) =>
+    countFits(N, l.avail, long, doc.units) && writtenGapsHold(startsOf(c, l, N, long), long, doc.units);
   let size: BiscuitSize | null = null;
   let layouts: Layout[] = [];
   let why: string | null = null;
@@ -319,7 +346,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
       // Two rows "fit" only with room for a typed Count too (final review, DB-R9, as `buttBiscuitPlan`): else one row.
       if (thickCorner(doc, c)) {
         const two = layoutOf(doc, c, z, 2);
-        if ('avail' in two && (f.count === null || countFits(f.count, two.avail, biscuitSpec(z).long, doc.units))) return two;
+        if ('avail' in two && (f.count === null || fits(c, two, f.count, biscuitSpec(z).long))) return two;
       }
       return layoutOf(doc, c, z, 1);
     });
@@ -331,8 +358,6 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   }
   if (size === null) return why!;
   const sp = biscuitSpec(size);
-  const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
-  const roundTo = (x: number) => Math.round(x * rules.per) / rules.per;
 
   const planned = new Map<string, PlannedEnd[]>();
   let perCorner: number | null | undefined;
@@ -340,21 +365,14 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   for (const [k, c] of found.entries()) {
     const l = layouts[k] as Extract<Layout, { avail: number }>;
     const [A, B] = c.sides;
-    const N = f.count ?? autoBiscuitCount(l.avail, sp.long, doc.units);
-    if (!countFits(N, l.avail, sp.long, doc.units)) return biscuitTooShort(A.b.name, B.b.name, N, size);
+    let N = f.count ?? autoBiscuitCount(l.avail, sp.long, doc.units);
+    // Fu 842: Auto drops a biscuit while the WRITTEN gaps fall short (one biscuit always fits); a typed Count refuses.
+    while (f.count === null && N > 1 && !fits(c, l, N, sp.long)) N -= 1;
+    if (!fits(c, l, N, sp.long)) return biscuitTooShort(A.b.name, B.b.name, N, size);
     perCorner = perCorner === undefined || perCorner === N ? N : null;
     const R = l.y0.length as 1 | 2;
     rowsOf = rowsOf === undefined || rowsOf === R ? R : null;
-    // Each slot's start along the run from run[0] (`from`), rounded ONCE from a reference both sides share (D8, narrowed; code
-    // review M2: it was rounded in a's stored frame, so a part's grid station depended on whether it was side `a` at that corner,
-    // equal corners read different numbers and mirror-linked stiles refused). A FRAME corner rounds each slot's distance from the
-    // LONG POINT (geometry, as Dowel and Spline the miters do; the bench text reads from it); a CASE corner, which has no long point
-    // along its run, rounds each inset from its NEARER run end (`symmetricRound`), a lone middle slot exact.
-    const ma = slotMiter(A.b, A.end)!;
-    const L = A.r[1] - A.r[0];
-    const exact = Array.from({ length: N }, (_, i) => l.stops[0] + (l.avail * (2 * i + 1)) / (2 * N) - sp.long / 2);   // from run[0]
-    const at = ma.along !== 'width' ? symmetricRound(L, exact, sp.long, roundTo)
-      : miterLongSide(ma, A.b) === 'min' ? exact.map(roundTo) : exact.map((x) => L - roundTo(L - x - sp.long) - sp.long);
+    const at = startsOf(c, l, N, sp.long);   // each slot's start along the run from run[0] (`from`), rounded once
     const froms = Array.from({ length: N }, (_, j) => at[c.first === 0 ? j : N - 1 - j]!);   // slot j counted from the stops[0] end
     // Every row at every station (row 0, then 1), in the same order on both sides, so slot m is ONE world place on both (C9).
     c.sides.forEach((s, w) => {
@@ -682,6 +700,19 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
   const taken: ButtJoint[] = [];
   const takenRows: (1 | 2)[] = [];   // parallel to `taken`: each joint's rows
   const { thick } = rowConsts(doc.units);
+  // Each slot's start along the run from run[0], its station rounded ONCE in a's STORED frame (side 0's dir is +1). The ONE
+  // station function: the count's written-gap test (fu 842) and the write both read it.
+  const fromsOf = (j: ButtJoint, l: Extract<ButtLayout, { avail: number }>, N: number, long: number): number[] => {
+    const A = j.sides[0];
+    const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;
+    return Array.from({ length: N }, (_, i) => {
+      const x0 = A.r[0] + l.stops[0] + (l.avail * (2 * i + 1)) / (2 * N) - long / 2;
+      const st = roundTo(flip ? A.f.U - x0 - long : x0);
+      return (flip ? A.f.U - st - long : st) - A.r[0];
+    });
+  };
+  const fits = (j: ButtJoint, l: Extract<ButtLayout, { avail: number }>, N: number, long: number) =>
+    countFits(N, l.avail, long, doc.units) && writtenGapsHold(fromsOf(j, l, N, long), long, doc.units);
   for (const j of found) {
     const [A, B] = j.sides;
     const skip = (reason: string) => { skipped.push({ a: A.b.name, b: B.b.name, reason }); skippedIds.push([j.a, j.b]); };
@@ -701,8 +732,10 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
         const l = buttLayout(doc, j, z, rows);
         if ('why' in l) { why = l.why; narrow = l.narrow === true; continue; }
         const long = biscuitSpec(z).long;
-        const N = f.count ?? autoButtCount(l.avail, long, j.kind, doc.units);
-        if (!countFits(N, l.avail, long, doc.units)) { why = buttTooShortFor(N, z); narrow = false; continue; }
+        let N = f.count ?? autoButtCount(l.avail, long, j.kind, doc.units);
+        // Fu 842: Auto drops a biscuit while the WRITTEN gaps fall short (one biscuit always fits); a typed Count skips.
+        while (f.count === null && N > 1 && !fits(j, l, N, long)) N -= 1;
+        if (!fits(j, l, N, long)) { why = buttTooShortFor(N, z); narrow = false; continue; }
         chosen = { size: z, l, N, rows };
         break;
       }
@@ -726,12 +759,9 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     const sp = biscuitSpec(size);
     const joint = taken.push(j) - 1;
     takenRows.push(rows);
-    // Each slot's start along the run from run[0], its station rounded ONCE in a's STORED frame (side 0's dir is +1).
-    const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;
+    const froms = fromsOf(j, l, N, sp.long);
     for (let i = 0; i < N; i += 1) {
-      const x0 = A.r[0] + l.stops[0] + (l.avail * (2 * i + 1)) / (2 * N) - sp.long / 2;
-      const st = roundTo(flip ? A.f.U - x0 - sp.long : x0);
-      const from = (flip ? A.f.U - st - sp.long : st) - A.r[0];
+      const from = froms[i]!;
       // Every row at the station (row 0, then 1): the same station, each row at its own inset.
       l.y0.forEach((y0, r) => j.sides.forEach((s, w) => {
         const p: SideSlot = { x0: s.dir === 1 ? s.r[0] + from : s.r[1] - from - sp.long, long: sp.long, y0: y0[w]!, short: sp.short, depth: sp.depth };

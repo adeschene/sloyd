@@ -376,6 +376,25 @@ describe('§8.2: the count and the size', () => {
     const doc = docOf([g('a', 0), g('b', 6)]);
     expect(fresh(doc, plan(doc), 'a')).toHaveLength(24);
   });
+  it('fu 842: the gap is judged on the WRITTEN stations: Count 3 #20 on an 8 13/16" carcase (written 3.62/16") skips every joint; 8 7/8" plans, every written gap ≥ 1/4" (mutated: the written test dropped, red)', () => {
+    const at = (d: number) => docOf(carcase({ L: { width: d }, T: { width: d } }).map((b) => ({ ...b, width: d })));
+    const short = buttBiscuitPlan(at(8.8125), ALL(at(8.8125)), { size: '20', count: 3 });
+    if (typeof short === 'string') throw new Error(short);
+    expect(short.parts.size).toBe(0);
+    expect(short.skipped.map((x) => x.reason)).toEqual(Array(4).fill(buttTooShortFor(3, '20')));
+    const doc = at(8.875);
+    const p = plan(doc, { size: '20', count: 3 });
+    expect(p.skipped).toEqual([]);
+    for (const b of p.parts.values()) {
+      const runs = new Map<string, BiscuitSlot[]>();
+      for (const s of b.biscuitSlots!) runs.set(`${s.face}|${s.from}|${s.inset}`, [...(runs.get(`${s.face}|${s.from}|${s.inset}`) ?? []), s]);
+      for (const ss of runs.values()) {
+        const st = ss.map((s) => s.station).sort((x, y) => x - y);
+        expect(st).toHaveLength(3);
+        for (let i = 1; i < st.length; i += 1) expect(st[i]! - st[i - 1]! - ss[0]!.long).toBeGreaterThanOrEqual(0.25 - 1e-9);
+      }
+    }
+  });
   it('a typed count 4 on an 11" run: #20 misses the 1/4" gap (2.75 − 2.586), so Auto takes #10; a typed #20 skips it', () => {
     const doc = docOf(carcase());
     const p = plan(doc, { size: null, count: 4 });

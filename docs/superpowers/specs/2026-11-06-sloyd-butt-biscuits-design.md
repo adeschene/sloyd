@@ -225,7 +225,8 @@ takes the lower world axis.
   BI-R10). A typed size applies to every joint, and a joint it does not fit is skipped and named.
 - **Count**: Auto (default) or 1 to 24. Auto is `round(run / spacing)`, at least 1 and at most 24. End joints (end ↔ broad face,
   end ↔ edge) are spaced about 6" (150 mm); edge joints (edge ↔ edge, edge ↔ broad face) about 8" (200 mm) (C5). The count is then
-  reduced while the PLANNED gap `run/N − long` is under 1/4" (6 mm) (BI-R11). A joint a typed count does not fit is skipped and named.
+  reduced while the PLANNED gap `run/N − long` is under 1/4" (6 mm) (BI-R11), and (fu 842, 2026-12-10) while the gaps between the
+  WRITTEN, rounded stations are. A joint a typed count does not fit is skipped and named.
 - **Spacing**: even, as the miter planner's. Biscuit `i` of `N` is centred at `stop0 + run·(2i + 1)/(2N)`. Its station is rounded
   to the nearest grid step in part A's stored frame, and B's slot is written from the same world mouth (`worldSlot0`'s rule), so
   the mouths coincide bit for bit.

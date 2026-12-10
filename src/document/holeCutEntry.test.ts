@@ -118,11 +118,11 @@ describe('cutEntry: a bore through an end cut face (aprons spec §3.4)', () => {
     expect(cutEntry(withRow(b, r), hole(b, r))?.cut).toBe('m');
   });
 
-  it('a miter AND a bevel both reached: no entry', () => {
+  it('fu 828: a miter AND a bevel both reached: the bore enters through the miter, and the bevel, reached in its wood, still faults off-flat', () => {
     const bevel: AngleCut = { id: 'v', kind: 'bevel', face: 'thickness', from: 'max', along: 'width', alongFrom: 'min', points: [[1.2, 0], [1.8, 0.5]] };
     const b = part([MITER, bevel]);
     const r = bore({ depth: RUN + 1 });
-    expect(cutEntry(withRow(b, r), hole(b, r))).toBeNull();
+    expect(cutEntry(withRow(b, r), hole(b, r))?.cut).toBe('m');
     expect(kinds(b, r)).toEqual(['0:off-flat']);
     // the bevel alone is reached by the same bore (so the pair really is two reached cuts)
     expect(kinds(part([bevel]), r)).toEqual(['0:off-flat']);

@@ -9085,3 +9085,14 @@ gaps the round's own tests passed over: fu 705 compared the cuts' stored flags, 
 wood (and a mirrored definition copy) read stale (now judged on world wood); fu 421 still printed "left as a butt" for the
 kept dado (the summary now built after the loop); fu 704 was unpinned inside a definition placed twice. Each was fixed and
 mutation-tested before merge. Browser check 4/4; MERGED `5424a64e`, DEPLOYED 2026-12-10. Residue: fu 1004; copy review fu 1005.
+
+**Follow-ups 2026-12-10 (fu 868, 842, 828, 811), 2026-12-10.** The user picked the small-fix set from four options (the others:
+apron Offset and shoulder fields, hardware weight, saved-views polish). fu 868: Key the miters now asserts each kerf's partner by
+world centre, as the slot planners do; the check is latent, so it was mutated by hand (a module mock cannot reach `keyJoints` in
+its own module). fu 842 was measured before it was fixed: a scan found 13 typed biscuit layouts whose written gap fell to
+3.6–3.8/16"; both planners now test the stations they write, from one function. fu 828 turned out narrower than recorded: a
+chamfer or bevel along the length reaches a square bore's wood wherever it reaches its air run, so the count rule only ever
+refused bores that faulted anyway; the case the fix clears is a taper near a mitered end. fu 811's named remedy was measured
+and declined: rounding the absolute line coordinate only moves the off-grid number to the partner and refused 19 linked layouts,
+so the run-relative rule is recorded. Residue fu 1006.
+

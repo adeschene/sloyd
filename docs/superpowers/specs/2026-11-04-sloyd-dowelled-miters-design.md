@@ -272,7 +272,9 @@ and offset miters; Generate and joinery authoring dowelled miters; the copy revi
 - **C9, the planner asserts the joint.** A plan whose pairs `dowelJoints` would not recognise refuses instead of shipping.
 - **C10, the tilted recogniser names the entered cut first and judges every other plane on the wood** (builder check Q3). A
   chamfered picture frame's sight edge would otherwise block every dowel whose stored mouth overhangs it. The square branch keeps
-  today's count (G4), so a square bore beside a chamfer still does not enter (a follow-up).
+  today's count (G4), so a square bore beside a chamfer still does not enter (a follow-up). *Amended 2026-12-10 (fu 828):* the square
+  branch now names the entered cut first too (`endCuts`; an end with no single end miter keeps the count) and judges every other plane over its wood piece; the identity snapshot's one
+  change, `miter and bevel`, is ruled (it enters, and still faults off-flat: the bevel runs the part's length into its wood).
 - **C11, a typed depth is judged by faults only.** The user asked for it; the below-diameter floor guards only Auto.
 - **Builder-check residue, CONSERVATIVE and left as is:** slot, kerf and mortise faults (`boreHull`), and meets-hole when the dowel
   is the OTHER hole, still read the bore from its stored mouth; the air run can only over-report. Auto depth and the v range

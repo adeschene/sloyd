@@ -397,7 +397,9 @@ Inv 68 and inv 55 (`docs/invariants.md`) state the build.
 - **BI-R11 (Task 7): the count fits when the PLANNED gap `run/N − long` is at least 1/4" (6 mm)** (keys' C13 precedent), replacing §8.2's
   `N·long + (N − 1)·gap ≤ run`. With even spacing the gap between slots is `run/N − long`; the spec's form tests the wrong spacing. *Cost
   if wrong:* one fewer biscuit than the formula on some runs. The gap is judged on the unrounded centres, so a written gap can be up to a
-  step below 1/4" after the stations round (record-only, fu 842).
+  step below 1/4" after the stations round (record-only, fu 842). *Amended 2026-12-10 (fu 842):* the gaps between the WRITTEN
+  (rounded) stations are judged too, from the one station function the write reads; Auto drops a biscuit while they fall short, a
+  typed Count refuses (`biscuitTooShort`). A 1/16" scan found 13 typed layouts (frames, boxes, carcases) writing 3.6–3.8/16".
 - **BI-R12 (Task 7): extra corner sentences beyond §8's drafts are accepted into `biscuitText.ts` for the copy review; the created type's
   name passes through `uniqueName`** (an unmarked type already named `#10 biscuits` is left alone, the new one is `#10 biscuits 2`). *Cost
   if wrong:* a type the user renames.
