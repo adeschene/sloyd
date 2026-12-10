@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `51a38488` (master, merge of `followups-2026-12-10g`: fu 605 + 609, 772, 771 + 806 + R3, 665, 600, 1015 (a)(d) (+ 1014 copy)), bundle `index-Dm7BGzRs.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-10; `docs/rounds.md`).
-- **Rollback:** any earlier build (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`). Runbook: `DEPLOYMENT.local.md`.
+- **Production: `8a524fd7` (master, merge of `followups-2026-12-10h`: fu 792 + 793 As now, 810 ruled, 818 Dowel again and Remove dowels, 1015 (b), 1016 copy), bundle `index-CZ-HlvO2.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-10; `docs/rounds.md`).
+- **Rollback:** to `51a38488` (`index-Dm7BGzRs.js`, schema 54) costs nothing; any build before it (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`). Runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -514,7 +514,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18575 tests (3 todo) across 611 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18580 tests (3 todo) across 611 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
