@@ -1,0 +1,40 @@
+import { it } from 'vitest';
+import type { SloydDocument } from './types';
+import { apronPlan, defaultLegDepth, defaultTenonLength, defaultTenonOffset, type ApronOptions, type TenonApronOptions } from './aprons';
+import { squareStoolDocument } from './stoolFixture';
+import { applyApronPlan, linkedTableDocument, pairNamed, STOOL_TENONS } from './apronTenonsFixture';
+type Joint = 'dowels' | 'tenons';
+const atDefaults = (d: SloydDocument, ids: [string, string], joint: Joint, top: number, sb: number): ApronOptions | TenonApronOptions => {
+  if (joint === 'dowels') {
+    const x = { top, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, setBack: sb };
+    return { ...x, legDepth: defaultLegDepth(d, ids, x), apronDepth: 1 };
+  }
+  const { tenonLength: _l, ...t0 } = STOOL_TENONS;
+  const t = { ...t0, top, setBack: sb };
+  const offset = defaultTenonOffset(d, ids, t);
+  return { ...t, offset, tenonLength: defaultTenonLength(d, ids, { ...t, offset }) };
+};
+it('scan 1011(a)', () => {
+  const fixtures: [string, () => SloydDocument, number][] = [['stool', squareStoolDocument, 16], ['table', () => linkedTableDocument(false), 28]];
+  const sbs = [0, 1 / 16, 1 / 8, 3 / 16, 1 / 4, 5 / 16, 3 / 8, 1 / 2, 3 / 4, 1];
+  const by: Record<string, [number, number]> = {};
+  let pairs = 0, refused = 0, firstOnly = 0; const ex: string[] = [];
+  for (const [fn, mk, top] of fixtures) for (const joint of ['dowels', 'tenons'] as Joint[]) for (const order of [0, 1]) for (const past of [0, 1 / 4]) for (const s1 of sbs) for (const s2 of sbs) {
+    if (s1 === s2) continue;
+    const [A, B] = order === 0 ? [['Front right', 'Back right'], ['Front left', 'Front right']] as const : [['Front left', 'Front right'], ['Front right', 'Back right']] as const;
+    const d0 = mk();
+    const ids1 = pairNamed(d0, A[0], A[1]);
+    const p1 = apronPlan(d0, ids1, atDefaults(d0, ids1, joint, top, s1));
+    if (typeof p1 === 'string') continue;
+    const d1 = applyApronPlan(d0, p1);
+    const ids2 = pairNamed(d1, B[0], B[1]);
+    // the second alone (on the bare fixture) must add, else it is a set-back refusal, not this case
+    const alone = apronPlan(d0, pairNamed(d0, B[0], B[1]), atDefaults(d0, pairNamed(d0, B[0], B[1]), joint, top, s2));
+    if (typeof alone === 'string') { firstOnly++; continue; }
+    pairs++; const k = `past=${past}`; by[k] ??= [0, 0]; by[k][0]++;
+    const o2 = atDefaults(d1, ids2, joint, top, s2);
+    const p2 = apronPlan(d1, ids2, past > 0 ? ('tenonLength' in o2 ? { ...o2, tenonLength: o2.tenonLength + past } : { ...o2, legDepth: o2.legDepth + past }) : o2);
+    if (typeof p2 === 'string') { refused++; by[k][1]++; if (past === 0 && ex.length < 12) ex.push(`${fn} ${joint} ${s1}->${s2}: ${p2}`); }
+  }
+  console.log(JSON.stringify(by)); console.log(`SCAN pairs=${pairs} refused=${refused} skipped(second alone refuses)=${firstOnly}\n${ex.join('\n')}`);
+});

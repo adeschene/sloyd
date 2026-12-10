@@ -13522,6 +13522,7 @@ can go 3/16" past its default before Add refuses, with or without a set-back (as
 Add only the real neighbour).
 **Status:** (a)–(g) record-only.
 **Status:** (a) PICKED 2026-12-10 (follow-ups 2026-12-10f; the user's pick of the small-fix set): MEASURE first how often a mixed-set-back corner's default meets the first apron's joint.
+**Status:** (a) CLOSED 2026-12-10 by measurement, no code (branch `followups-2026-12-10f`). Scan (`docs/superpowers/plans/1011a-scan/scan.test.ts.txt`; copy into `src/document/` to re-run): the square-set stool and the plain table, dowels and tenons, both corner orders, set-backs {0, 1/16 … 3/8, 1/2, 3/4, 1} for each apron with the two DIFFERENT, each second apron at its panel defaults: 0 of 184 pairs refused (316 skipped where the second apron's own set-back refuses alone). Not vacuous: the same pairs with the second's tenon or leg depth 1/4" past its default refuse 34 of 184. The symmetric-neighbour defaults are conservative enough that a mixed set-back does not reach Add's refusal on these fixtures; the gap the entry names stays a theoretical one (another fixture could still reach it; Add's refusal names the field).
 
 **1012. Copy review: the words new in follow-ups 2026-12-10e (fu 719).** Claude's draft, to show the user before merge. fu 719
 (`apronText.ts` `apronTenonsShortened`, a note under `Fit the apron again` in the Apron readout, retired by an undo or any edit): "Fitted
