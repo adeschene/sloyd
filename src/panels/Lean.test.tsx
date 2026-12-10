@@ -98,9 +98,23 @@ describe('the Lean section (splayed legs spec §4)', () => {
     act(() => useStore.setState({ levelEnds, setLean }));
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Level the ends' }));
-    expect(levelEnds).toHaveBeenCalledWith('a');
+    expect(levelEnds).toHaveBeenCalledWith(['a']);
     await user.click(screen.getByRole('button', { name: 'Clear lean' }));
     expect(setLean).toHaveBeenCalledWith(['a'], null);
+  });
+
+  it('Level the ends shows on a multi-selection and levels every selected leaning part (fu 445 (1))', async () => {
+    open([leg(), leg({ id: 'b', name: 'Leg 2', position: [5, 2, 0] })], ['a', 'b']);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Level the ends' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(levelledOnFloor(part('a'))).toBe(true);
+    expect(levelledOnFloor(part('b'))).toBe(true);
+  });
+
+  it('the stale note shows on a multi-selection when any selected part is stale (fu 445 (1))', () => {
+    const cut = { id: 'c', kind: 'miter' as const, face: 'length' as const, from: 'min' as const, along: 'width' as const, alongFrom: 'min' as const, points: [[0, 0], [1.75, 0.3]] as [[number, number], [number, number]] };
+    open([leg(), leg({ id: 'b', name: 'Leg 2', position: [5, 2, 0], angleCuts: [cut] })], ['a', 'b']);
+    expect(screen.getByText(STALE)).toBeInTheDocument();
   });
 
   it('Level\'s refusal shows in the section', async () => {

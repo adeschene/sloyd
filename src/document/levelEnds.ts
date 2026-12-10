@@ -43,6 +43,10 @@ export const LEVEL_CUTS_MORTISE = 'Levelling the ends would cut away a mortise â
  *  is world up / down) or the face words (`the length min end`). The old sentence named a mortise cut away, which was not what happened. */
 export const levelCutsStep = (where: string) =>
   `Levelling the ends would cut into a haunch slot at ${where} â€” level the legs before adding haunched aprons.`;
+/** fu 445 (1), Level the ends on several parts: a part's refusal names the part, since most sentences above say `this part`
+ *  or nothing; one that already names it (`levelRemoveTenons`, `levelUsersDisagree`) is left as it is. */
+export const levelManyRefusal = (part: string, refusal: string): string =>
+  refusal.includes(part) ? refusal : `${part}: ${refusal}`;
 export const levelUsersDisagree = (names: readonly string[]): string =>
   `These linked parts' tops are at different heights, so one length can't level them all: ${names.join(', ')}.`;
 
