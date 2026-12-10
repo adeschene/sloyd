@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-10c (fu 696, 660 ruled and fixed; 676, 708, 678 fixed; 677 fixed, SCHEMA 52, the last commit):** on branch `followups-2026-12-10c`, NOT merged. Owed before merge: the copy review fu 1008 and the browser check (`docs/browser-verification-followups-2026-12-10c.md`). Residue: fu 1009.
 - **Follow-ups 2026-12-10b (fu 736 closed and pinned, 740, 456, 682 fixed; no schema change):** MERGED `5106d062`, DEPLOYED 2026-12-10 (`index-BWW_C6I2.js`). Copy review fu 1007 DECIDED (Claude's call, delegated); browser check DONE 2026-12-10, all PASS (`docs/browser-verification-followups-2026-12-10b.md`). Nothing owed.
 - **Follow-ups 2026-12-10 (fu 868, 842, 828 fixed; 811 recorded, no code; no schema change):** MERGED `4990f26d`, DEPLOYED 2026-12-10 (`index-C7NU70Gk.js`, CSS unchanged; rollback to `6dc13474` free) on the user's "merge and deploy". The three owed calls were delegated ("use your best judgement") and decided as Claude's calls: fu 1006 (a)'s wording kept; fu 811's run-relative rule kept; fu 828's ruled identity change (`miter and bevel` enters, still off-flat) accepted. Nothing owed. Browser check 3/3 PASS 2026-12-10 (`docs/browser-verification-followups-2026-12-10.md`).
 - **Follow-ups 2026-12-09p (fu 633, 812, 704, 421, 705, 1003 (a); no schema change):** MERGED `5424a64e`, DEPLOYED 2026-12-10 (`index-CVkX7Tfg.js`, CSS unchanged; rollback to `1ff81a0b` free) on the user's "merge and deploy". Browser check 4/4 PASS (`docs/browser-verification-followups-2026-12-09p.md`). Surfaced before the user's "merge and deploy", taken as approval: fu 421 reverses the joinery-features spec's Q5 "a dropped end is never kept" for KEPT joints (amended; inv text amended); fu 812's refusal over the entry's named remedy; fu 705 dowels only, Fit refusing a stale linked apron; fu 704's notes name parts by path; fu 1003 (a)'s grid-step slack. Copy review fu 1005 DONE 2026-12-10 (the user's "use your suggestions"), MERGED `6dc13474`, DEPLOYED 2026-12-10 (`index-D2RRBF3n.js`). Nothing owed. Residue fu 1004.
@@ -9518,6 +9519,7 @@ overlap must move the feature before Dovetail (or Box joint) the corners again. 
 brought in from one already there (judge only ADDED, as the store does).
 **Status:** open (ask first; the user may rule the build's behaviour right and close it).
 **Status:** RULED 2026-12-10 by the user ("re-plan keeps it"), reversing JF-SD3: Dovetail (or Box joint) the corners again refuses only for a feature it NEWLY brings into a zone (`addedJointHit`, JF-SD4's kind + id + zone), so an overlap already kept stays kept and noted; a first plan refuses exactly as before. Building on branch `followups-2026-12-10c`.
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10c`, `04ef99a8` (`cornerPlan.ts` `storedZones`/`keptAt`: steps 4 and 4b skip a feature the joint's own stored zones already hold; five tests; JF-SD3 marked REVERSED in its spec). Not yet merged.
 
 **661. A stray cut or hole from before this round in a finger zone cannot be tweaked (Task 5).** Cuts and holes on a box-jointed part
 are judged on the AFTER-state (the dovetail precedent), not only-ADDED as the four kinds are: a cut or hole already in a finger zone (a
@@ -9652,16 +9654,19 @@ raked or leaning legs. Residue: fu 930–932.
 again (which keeps the offset, §6.4). A typed Offset field in the Apron section.
 **Status:** open (small feature; ask first).
 **Status:** RULED 2026-12-10 by the user ("set back inward"): a typed set-back, the apron's distance inward from centred on the legs toward the middle of the piece (0 = centred, as today); Fit keeps it. Building on branch `followups-2026-12-10c`.
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10c`, `377a0d41` (`setBack` on all three joints, through `addFrame`/`setBackOffset`; the Apron panel's `Set back` field). Residue: fu 1009. New words: fu 1008. Not yet merged.
 
 **677. Dowels as hardware from a dowel joint (spec §2, §11; with fu 665, 666).** The apron's readout names the dowels, but the Hardware
 list and Buying do not count them. A dowel through two parts wants fu 666's fraction (or a link on one side only).
 **Status:** open (feature; ask first).
 **Status:** RULED 2026-12-10 by the user ("mark by diameter"): a hardware type may be marked as a dowel of one diameter, and gets a derived `Dowel joints` line, one dowel per recognised dowel pair of that diameter, never stored (the biscuit and Domino pattern). Building on branch `followups-2026-12-10c`.
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10c`, `319a7267`, SCHEMA 52 (dowel hardware spec §2–§3: `HardwareType.dowel`, the `Dowel joints` line one per PAIR, `newDowelType` added by Add apron and Dowel the miters; double count with a hand-typed use accepted as biscuits'). The round's LAST commit: a rollback past it refuses projects saved at 52. New words: fu 1008. Not yet merged.
 
 **678. A Plans callout for a dowel joint (spec §2, §11; fu 457's kind).** The Plans sheet keys each dowel hole row as a hole (`… deep from
 the end cut` on the apron); a joint callout naming the dowel joint, as round tenons, dovetails and box joints have, is not built.
 **Status:** open (feature; ask first).
 **Status:** taken 2026-12-10 at the user's pick (with fu 677). Building on branch `followups-2026-12-10c`.
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10c`, `985f4603` (dowel hardware spec §4: `dowelPairings` feeds the Plans joint lookup as kind `dowel`; a joined row keys `Dowel joint, <n> holes <size>`; dowel-free sheets byte for byte). New words: fu 1008. Not yet merged.
 
 **679. Aprons on diagonal pairs and three-legged pieces (spec §2, §11; after fu 475, 481).** Add apron runs along a world axis only, as
 Add stretcher does; a diagonal apron (and so a three-legged stool's) refuses with the not-square sentence.
@@ -9781,6 +9786,7 @@ returns at once on a non-meets refusal at any shift, so the sentence shown can b
 (C3 asked for one where shifts give different sentences; none was cheap).
 **Status:** open (ask first: which sentence should win).
 **Status:** RULED 2026-12-10 by the user ("keep searching"): a LATER shift's refusal of any kind just means try the next shift; only the FIRST try's non-`meets-hole` refusal still stops at once; when no shift clears, the first try's sentence. Building on branch `followups-2026-12-10c`.
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10c`, `d6c5c293` (`apronPlan`: only the first try's non-`meets-hole` refusal stops; two tests, mutation-killed). Not yet merged.
 
 **697. `defaultLegDepth` tries both cross faces, the outer face included (Task 5 review).** Conservative (it can only lower the default);
 which face governs on the stool is untested.
@@ -9871,6 +9877,7 @@ plane on the tenon (a stored tip angle).
 (12 mm), `APRON_BOTTOM_SHOULDER` 1/4" (6 mm)); a field for each.
 **Status:** open (small feature; ask first).
 **Status:** taken 2026-12-10 at the user's pick (the round's "apron inputs"). Building on branch `followups-2026-12-10c`.
+**Status:** FIXED 2026-12-10 on branch `followups-2026-12-10c`, `377a0d41` (`TenonApronOptions.shoulders`, read through `shouldersOf`; the panel's `Top shoulder`/`Bottom shoulder` on tenons). New words: fu 1008. Not yet merged.
 
 **709. Haunched tenons (spec §2, §11).** A short stub of tenon filling the groove or the top shoulder, so the leg's top above the mortise
 is not weakened. A second, shorter section on the tenon and a stepped mortise.
@@ -13409,3 +13416,9 @@ above 1/4"); it stays as the guard.
 **Status:** open (owed to the user before merge).
 **Status:** header question DECIDED 2026-12-10, Claude's call on the user's "use your best judgement": the header goes back to its old form (no dowel clause), and the parts and assemblies kept through a dowel joint or a link follow the other lines under their OWN sentence, `These parts are dowelled to the parts above (or linked to one that is), so Sloyd keeps them exactly where they are too, to keep those joints whole:` (`JOINED_HEADER`), so nothing tells the model a dowel hole has no words. The rest of the words stand as drafted (the user's delegation). Pinned in `leanKeep.dowels.test.ts`.
 **Status:** CLOSED 2026-12-10, shipped in `5106d062` (`index-BWW_C6I2.js`) on the user's "merge and deploy".
+
+**1008. Copy review: the words new in follow-ups 2026-12-10c (fu 676, 708, 677, 678).** Claude's drafts, to show the user before merge. fu 676/708 (`apronText.ts`): the Apron panel's labels `Set back`, `Top shoulder`, `Bottom shoulder`; the refusals `An apron's set back must be at least zero.`, `Set back needs the rest of the piece to tell which way is in — add the other legs first, or leave it at 0.`, `The tenon's shoulders must be at least zero.` fu 677 (`dowelText.ts`): a new type's name `3/8" dowels` (metric `<d> mm dowels`); the Hardware line's holder `Dowel joints`; the Materials dialog's note `Counted from the dowel joints`. fu 678 (`featureKeys.ts` `dowelKeyText`): the Plans key line `Dowel joint, 2 holes 3/8" dia × 5/8" deep` (one dowel: `Dowel joint, 1 hole …`; an entering bore `… deep from the end cut`). fu 696, 660: none new.
+**Status:** open (owed to the user before merge).
+
+**1009. Add apron's defaults judge the CENTRED apron when a set-back is typed (residue of fu 676).** The panel's `defaultLegDepth` and `defaultTenonLength` read the centred frame, so with a set-back the default depth or tenon length can be one the set-back apron's Add then refuses (the refusal names the field; typing a value works). Remedy (a hypothesis): judge the defaults on `addFrame`'s offset frame. Found while building fu 676.
+**Status:** open (small; ask first).
