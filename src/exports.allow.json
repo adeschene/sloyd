@@ -98,7 +98,6 @@
  "document/curves.ts:chordPolygon",
  "document/curves.ts:curvePlacement",
  "document/curves.ts:wasteContains",
- "document/cutlist.ts:CutListGroup",
  "document/cutlist.ts:CutListKeys",
  "document/cutlist.ts:CutListRow",
  "document/cutlist.ts:CutListSplines",

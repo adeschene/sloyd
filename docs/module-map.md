@@ -1261,7 +1261,7 @@ src/
 │                         glue-ups (fu 268): gluePlan (N equal strips, GLUE_WIDTH_/GLUE_LENGTH_ALLOWANCE; the thickness needing the fewest, ≤ GLUE_MAX_STRIPS, fu 564) ONLY where a part's
 │                         reason is `too wide` and it is not an edging strip; glueStripPart (the `#glue:` id → its part)
 │                         splines (splined miters §6): `list.splines.pieces` are packed with their material's parts by the piece (a row's
-│                         note said once); board-foot and sheet buy them on their own line per thickness (`<material> — <t> splines`, its own nesting)
+│                         note said once); board-foot FOLDS each thickness into the thinnest group line of the material at least as thick (`<group> with the <t> splines`, fu 786; a thickness no group supplies keeps its own line), sheet buys them on their own line per thickness (`<material> — <t> splines`, its own nesting)
 │                         keys (keyed miters §6): `list.keys.pieces` the same way, after the splines (`<material> — <t> keys`, layout key `keys|<t>`);
 │                         a key-only material gets its own entry; a spline or key piece (`thinPiece`) is never glued up
 │                         loose tenons (inv 71): `list.looseTenons.pieces` the same way, after the keys (`looseTenonStockLabel`, layout kind `loose`;

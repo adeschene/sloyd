@@ -732,17 +732,36 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
     expect(placedIds(buy(frame('pine', false)).p)).toHaveLength(4);
   });
 
-  it('by the board foot (oak): a splines line at the splines\' own thickness, net × waste, priced', () => {
+  it('by the board foot (oak): the splines FOLD into the 3/4" line they are resawn from, named, net × waste, priced (fu 786)', () => {
     const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
     const { list, p } = buy(frame('oak'), shop);
     const net = list.splines!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
+    const parts = list.groups[0]!.stockInches;
     const lines = p.entries[0]!.lines;
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(1);
     const bf = (x: number) => (x / 144).toFixed(2);
-    expect(lines[1]).toBe(`Oak — 1/8" splines: buy ${bf(net * 1.3)} bd ft (${bf(net)} bd ft net × 1.3) · $${((net * 1.3 / 144) * 1000).toFixed(2)}`);
+    const total = parts + net;
+    expect(lines[0]).toBe(`Oak — 3/4" with the 1/8" splines: buy ${bf(total * 1.3)} bd ft (${bf(total)} bd ft net × 1.3) · $${((total * 1.3 / 144) * 1000).toFixed(2)}`);
     const plain = buy(frame('oak', false), shop).p;
-    expect(lines[0]).toBe(plain.entries[0]!.lines[0]);
+    expect(plain.entries[0]!.lines[0]!.startsWith('Oak — 3/4": ')).toBe(true);
     expect(p.entries[0]!.cost! - plain.entries[0]!.cost!).toBeCloseTo((net * 1.3 / 144) * 1000, 9);
+  });
+
+  it('fu 786: the THINNEST group at least as thick takes them; a thinner one never does; what is bought adds up', () => {
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 } });
+    const f = frame('oak');
+    const panel = (id: string, t: number, x: number) => createBoard({ id, name: id, material: 'oak', length: 10, width: 4, thickness: t, position: [x, 0, 40] });
+    // A 1/2" and a 1/16" part beside the 3/4" frame: the 1/8" splines come out of the 1/2" board, never the 1/16" one.
+    const doc: FlatDocument = { ...f, boards: [...f.boards, panel('half', 0.5, 0), panel('thin', 0.0625, 20)] };
+    const list = buildCutList(doc);
+    const bought = new Map<string, number>();
+    const lines = buildPurchase(doc, list, shop, [], bought).entries[0]!.lines;
+    const labels = lines.map((l) => l.split(':')[0]);
+    expect(labels).toEqual(list.groups.map((g) => (g.thickness === 0.5 ? `${g.label} with the 1/8" splines` : g.label)));
+    expect(labels).toContain('Oak — 1/2" with the 1/8" splines');
+    const net = list.splines!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
+    const parts = list.groups.reduce((n, g) => n + g.stockInches, 0);
+    expect(bought.get('oak')).toBeCloseTo((parts + net) * 1.3, 9);
   });
 
   it('by the sheet (plywood): the splines nest on their own sheet (another thickness never shares one)', () => {
@@ -811,7 +830,9 @@ describe('a through spline\'s blank never reads short in Buying (C9, final revie
     for (const q of placed) expect(q.dims).toMatch(/^4-1\/4" × 3\/4"( turned)?$/);
     const shop = shopWith({ pine: { mode: 'board-foot', pricePerBoardFoot: null, wasteFactor: 1 } });
     const net = 4 * 4.25 * 0.75 * 0.125;
-    expect(buildPurchase(doc, list, shop).entries[0]!.lines.at(-1)).toContain(`(${(net / 144).toFixed(2)} bd ft net`);
+    const line = buildPurchase(doc, list, shop).entries[0]!.lines.at(-1)!;
+    expect(line).toContain('with the 1/4" splines: ');
+    expect(line).toContain(`(${((list.groups[0]!.stockInches + net) / 144).toFixed(2)} bd ft net`);
   });
   it('at 1/16" the blank is already on the grid: the pieces are 4-1/16", unchanged', () => {
     const doc = docAt(through(boxParts(0.75, 4.0625)), IMPERIAL);
@@ -864,16 +885,16 @@ describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
     expect(placedIds(p).filter((id) => list.keys!.pieces.some((b) => b.id === id || id.startsWith(`${b.id}#`)))).toEqual([]);
   });
 
-  it('by the board foot (oak): a keys line at the keys\' own thickness, after the parts\' line, net × waste, priced', () => {
+  it('by the board foot (oak): the keys FOLD into the 3/4" line, named, net × waste, priced (fu 786)', () => {
     const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
     const { list, p } = buy(frame('oak'), shop);
     const net = list.keys!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
     expect(net).toBe(4 * 0.5 * 1 * 0.125);
     const lines = p.entries[0]!.lines;
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(1);
     const bf = (x: number) => (x / 144).toFixed(2);
-    expect(lines[1]).toBe(`Oak — 1/8" keys: buy ${bf(net * 1.3)} bd ft (${bf(net)} bd ft net × 1.3) · $${((net * 1.3 / 144) * 1000).toFixed(2)}`);
-    expect(lines[0]).toBe(buy(frame('oak', false), shop).p.entries[0]!.lines[0]);
+    const total = list.groups[0]!.stockInches + net;
+    expect(lines[0]).toBe(`Oak — 3/4" with the 1/8" keys: buy ${bf(total * 1.3)} bd ft (${bf(total)} bd ft net × 1.3) · $${((total * 1.3 / 144) * 1000).toFixed(2)}`);
   });
 
   it('walnut keys in a maple frame buy walnut (a key-only material), the maple entry untouched', () => {
@@ -894,7 +915,7 @@ describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
     expect(e.layouts[0]!.nesting.sheets[0]!.parts.map((q) => q.boardId).sort()).toEqual(list.keys!.pieces.map((b) => b.id).sort());
   });
 
-  it('a splined frame beside a keyed one: the splines line, then the keys line', () => {
+  it('a splined frame beside a keyed one: one line naming the splines, then the keys (fu 786)', () => {
     const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 } });
     const sp = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'oak' })) };
     const plan = splinePlan(sp, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
@@ -902,6 +923,6 @@ describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
     const keyedBoards = frame('oak').boards.map((b) => ({ ...b, id: `${b.id}k`, name: `${b.name} k`, position: [b.position[0] + 30, b.position[1], b.position[2]] as Board['position'] }));
     const doc: FlatDocument = { ...createDocument('F'), boards: [...(applySplines(sp, plan).boards as Board[]), ...keyedBoards] };
     const lines = buy(doc, shop).p.entries[0]!.lines;
-    expect(lines.map((l) => l.split(':')[0])).toEqual(['Oak — 3/4"', 'Oak — 1/8" splines', 'Oak — 1/8" keys']);
+    expect(lines.map((l) => l.split(':')[0])).toEqual(['Oak — 3/4" with the 1/8" splines and the 1/8" keys']);
   });
 });

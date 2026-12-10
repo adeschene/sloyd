@@ -1,3 +1,4 @@
+import { formatMoney } from '../units/quantity';
 import { describe, expect, it } from 'vitest';
 import { buildCutList, createDocument, flatDocument, migrateDocument } from './document';
 import type { Board, Definition, FlatDocument, SloydDocument } from './types';
@@ -154,15 +155,20 @@ describe('Buying buys the loose tenons (spec §5)', () => {
     expect(p.entries[0]!.notes.filter((s) => s.includes('Loose tenons'))).toEqual([`Loose tenons, row ${n}: resaw or plane 3/4" stock to 1/4", grain along the tenon`]);
   });
 
-  it('by the board foot (oak): a loose tenons line at their own thickness, after the parts\' line, net × waste, priced', () => {
+  it('by the board foot (oak): the loose tenons FOLD into the thinnest line at least as thick, named, net × waste, priced (fu 786)', () => {
     const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
     const { list, p } = buy(inMaterial('oak'), shop);
     const net = list.looseTenons!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
     expect(net).toBe(4 * 2 * 2 * 0.25);
     const lines = p.entries[0]!.lines;
+    const plainLines = buy(plain('oak'), shop).p.entries[0]!.lines;
+    expect(lines).toHaveLength(plainLines.length);
+    const host = [...list.groups].filter((g) => g.material === 'oak' && g.thickness >= 0.25).sort((a, b) => a.thickness - b.thickness)[0]!;
+    const i = list.groups.filter((g) => g.material === 'oak').indexOf(host);
     const bf = (x: number) => (x / 144).toFixed(2);
-    expect(lines.at(-1)).toBe(`Oak — 1/4" loose tenons: buy ${bf(net * 1.3)} bd ft (${bf(net)} bd ft net × 1.3) · $${((net * 1.3 / 144) * 1000).toFixed(2)}`);
-    expect(lines.slice(0, -1)).toEqual(buy(plain('oak'), shop).p.entries[0]!.lines);
+    const total = host.stockInches + net;
+    expect(lines[i]).toBe(`${host.label} with the 1/4" loose tenons: buy ${bf(total * 1.3)} bd ft (${bf(total)} bd ft net × 1.3) · ${formatMoney((total * 1.3 / 144) * 1000)}`);
+    expect(lines.filter((_, j) => j !== i)).toEqual(plainLines.filter((_, j) => j !== i));
   });
 
   it('by the sheet (plywood): the tenons nest on their own sheet', () => {
