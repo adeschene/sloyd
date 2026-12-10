@@ -87,6 +87,8 @@ interface DowelRules { per: number; unit: number; sizes: readonly number[]; skin
 const MM = 1 / 25.4;
 const DOWEL_IMPERIAL: DowelRules = { per: 16, unit: 2, sizes: [1 / 4, 5 / 16, 3 / 8, 1 / 2], skin: 1 / 8, cap: 1 };
 const DOWEL_METRIC: DowelRules = { per: 25.4, unit: 50 * MM, sizes: [6 * MM, 8 * MM, 10 * MM, 12 * MM], skin: 3 * MM, cap: 25 * MM };
+/** The grid Auto depths are stored on (`rules.per` steps per inch: 16, or 25.4 for whole mm), for Dowel again's kept-depth read-back. */
+export const dowelDepthGrid = (units: SloydDocument['units']): number => (units.display === 'metric-mm' ? DOWEL_METRIC : DOWEL_IMPERIAL).per;
 /** Dowel the miters' count limits, read by its panel (cleanup round). */
 export const DOWEL_COUNT_MIN = 2;
 export const DOWEL_COUNT_MAX = 8;

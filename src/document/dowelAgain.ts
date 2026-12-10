@@ -3,7 +3,8 @@ import { flatDocument } from './tree';
 import { assertCovers, jointKey, sharedOutsideSelection, stripPerGroup } from './biscuits';
 import { dowelRow } from './dowelJoints';
 import { entryWoodDepth } from './holeFaults';
-import { dowelCorners, dowelPlan, DOWEL_COUNT_MAX, DOWEL_COUNT_MIN, type DowelFields, type DowelKept, type DowelPlan } from './dowelledMiters';
+import { dowelCorners, dowelPlan, DOWEL_COUNT_MAX, DOWEL_COUNT_MIN, dowelDepthGrid, type DowelFields, type DowelKept, type DowelPlan } from './dowelledMiters';
+import { EPS } from './tolerance';
 import { DOWEL_AGAIN_NOTHING, dowelAgainLinked } from './dowelText';
 
 /*
@@ -22,18 +23,19 @@ export function dowelEndRows(b: Board, end: CutFrom): HoleRow[] {
   return b.holes.filter((r) => dowelRow(b, r) && r.face === 'length' && r.from === end && entryWoodDepth(b, r) !== undefined);
 }
 
-/** A kept depth read back off a stored row carries the world round trip's few-ulp noise (`depth = t·‖bit‖ + wood`), which the planner
- *  would write into the new row, so an unchanged frame re-planned a depth 1e-15 off its own. Snapped to 1e-9, the planner's tolerance
- *  (`EPS`), it comes back as the typed or Auto value (on a 1/16 grid, a grid point), bitwise. */
-const snap = (x: number) => Math.round(x * 1e9) / 1e9;
+/** A kept depth read back off a stored row carries the world round trip's few-ulp noise (`depth = t·‖bit‖ + wood`). Where it lies
+ *  within `EPS` of a point of the planner's own depth grid (`dowelDepthGrid`: 1/16", or whole mm) it IS that grid point, so an
+ *  unchanged frame re-plans bitwise; a typed depth off the grid stays as read. */
+const snapToGrid = (x: number, per: number) => { const g = Math.round(x * per) / per; return Math.abs(x - g) <= EPS ? g : x; };
 
 /**
  * Dowel the miters AGAIN (fu 818) among world parts `ids`: the plan, or the first refusal sentence (before any mutation). The
  * corners (`dowelCorners`: a finder refusal refuses as Dowel the miters does); the DOWELLED ones, where either end holds dowel rows,
  * else `DOWEL_AGAIN_NOTHING`; C9 over every part of those corners; the trial without those ends' dowel rows; `dowelPlan` on it
  * restricted to them. Each corner keeps, from the first side that holds rows and where the field is Auto: the diameter, the depth in
- * the wood and the count (the latter only within 2..8, else Auto). Any planner refusal refuses the WHOLE action; a bore that is
- * not a dowel row (a headed one) stays and is refused by the planner (`dowelAlready`).
+ * the wood and the count (the latter only within 2..8, else Auto). Any planner refusal refuses the WHOLE action; a headed bore
+ * stays and is refused by the `holeFaults` decider (it meets the new rows); `dowelAlready` fires only on a leftover entering bore that
+ * is not a dowel row (a cam row).
  */
 export function dowelAgainPlan(doc: SloydDocument, ids: readonly string[], f: DowelFields): DowelPlan | string {
   const flat = flatDocument(doc);
@@ -50,7 +52,7 @@ export function dowelAgainPlan(doc: SloydDocument, ids: readonly string[], f: Do
     const rows = first.rows;
     kept.set(jointKey([c.a, c.b]), {
       ...(f.diameter === null ? { diameter: rows[0]!.diameter } : {}),
-      ...(f.depth === null ? { depth: snap(entryWoodDepth(first.b, rows[0]!)!) } : {}),
+      ...(f.depth === null ? { depth: snapToGrid(entryWoodDepth(first.b, rows[0]!)!, dowelDepthGrid(doc.units)) } : {}),
       ...(f.count === null && rows.length >= DOWEL_COUNT_MIN && rows.length <= DOWEL_COUNT_MAX ? { count: rows.length } : {}),
     });
     for (const s of sides) for (const r of s.rows) drop.set(s.b.id, (drop.get(s.b.id) ?? new Set()).add(r.id));

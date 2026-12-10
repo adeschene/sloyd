@@ -29,7 +29,15 @@ describe('dowelAgainPlan (fu 818)', () => {
     expect(rowValues(again)).toEqual(rowValues(doc));
   });
 
-  it('a lengthened rail re-plans along the new run, keeping count, diameter and depth', () => {
+  it('METRIC: Auto on an unchanged dowelled frame re-plans the same rows (whole-mm depths stay exact)', () => {
+    for (const depth of [null, 12 / 25.4]) {
+      const doc = dowelled({ ...docOf(boxParts(0.75)), units: { display: 'metric-mm', precision: 16 } }, { ...AUTO, count: 3, depth });
+      const again = applyDowels(doc, ok(dowelAgainPlan(doc, BOX, AUTO)));
+      expect(rowValues(again)).toEqual(rowValues(doc));
+    }
+  });
+
+  it('a taller box (every part widened) re-plans along the new run, keeping count, diameter and depth', () => {
     const doc0 = dowelled(docOf(boxParts(0.75)), { ...AUTO, count: 3, diameter: 5 / 16 });
     const before = worldParts(doc0)[0]!;
     const e = endsOf(before)[0]!;
@@ -126,7 +134,8 @@ describe('dowelAgainPlan (fu 818)', () => {
   it('a kept depth shallower than the diameter is kept (the typed path: the Auto too-thin rule does not apply)', () => {
     const doc = dowelled(docOf(boxParts(0.75)), { ...AUTO, depth: 0.2 });
     const again = applyDowels(doc, ok(dowelAgainPlan(doc, BOX, AUTO)));
-    expect(rowValues(again)).toEqual(rowValues(doc));
+    // 0.2 is off the 1/16 grid, so its read-back stays raw (ulp noise): equal to 1e-9, not bitwise.
+    expect(worldParts(again).map((b) => b.holes.length)).toEqual(worldParts(doc).map((b) => b.holes.length));
     const b = worldParts(again)[0]!;
     expect(entryWoodDepth(b, dowelEndRows(b, endsOf(b)[0]!)[0]!)).toBeCloseTo(0.2, 9);
   });
