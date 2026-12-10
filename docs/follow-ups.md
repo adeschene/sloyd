@@ -13455,5 +13455,12 @@ through `looseTenonPlan`, which judges no finger or dovetail zone of its own; pr
 (none at all at the in-zone heights, the mortise faults against the notches), but nothing guarantees it on another fixture; the store's
 `mortiseZoneHit` judges only hand-added mortises. (d) record-only, fu 668: a type used only through the DERIVED biscuit, Domino or dowel
 counts keeps "Used by N — remove it from them first.", though they are removed by removing their slots, mortises or rows. (e) record-only,
-fu 668: the pointer's `links.length > 0` test is an equivalent mutant (the section reads its part only while it has a link).
-**Status:** (a)–(e) record-only.
+fu 668: the pointer's `links.length > 0` test is an equivalent mutant (the section reads its part only while it has a link). (f) record-only,
+fu 662 (found by the round's review, reasoned, not probed): a project saved BEFORE fu 662 whose joinery pocket sits in a finger zone now
+behaves differently on a JOINED Refine: the finger sets are restored before the re-join, so that recorded joint is skipped with the
+box-joint sentence and the (c) guard (`changedKept`) returns the design UNJOINED. Repair is unaffected (it re-joins on the claimed flat,
+the finger cuts off). As inv 61 now intends; recorded as a behaviour change. (g) record-only, fu 1009 (measured by the review): the TENON
+defaults are tight (one step longer on both aprons, Add refuses the second; pinned), the DOWEL defaults are not: on the table Depth in leg
+can go 3/16" past its default before Add refuses, with or without a set-back (as before this branch; the default judges both adjacent faces,
+Add only the real neighbour).
+**Status:** (a)–(g) record-only.

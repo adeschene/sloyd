@@ -113,11 +113,14 @@ describe('fu 1009: the defaults with a set-back typed', () => {
     return { ...t, offset, tenonLength: defaultTenonLength(d, ids, { ...t, offset }) };
   };
   /** A side apron, then the front one, each at its own defaults: the second meets the first at the shared leg. */
-  const twoAprons = (d0: SloydDocument, joint: Joint, top: number, sb: number): string | null => {
+  const twoAprons = (d0: SloydDocument, joint: Joint, top: number, sb: number, past = 0): string | null => {
     let d = d0;
     for (const [a, b] of [['Front right', 'Back right'], ['Front left', 'Front right']] as const) {
       const ids = pairNamed(d, a, b);
-      const p = apronPlan(d, ids, atDefaults(d, ids, joint, top, sb));
+      const o = atDefaults(d, ids, joint, top, sb);
+      // `past`: BOTH aprons' tenons that much longer than their defaults (the tightness bound, judged by Add itself; the default
+      // guards against a symmetric neighbour of the same length).
+      const p = apronPlan(d, ids, past > 0 && 'tenonLength' in o ? { ...o, tenonLength: o.tenonLength + past } : o);
       if (typeof p === 'string') return `${a}/${b}: ${p}`;
       d = applyApronPlan(d, p);
     }
@@ -131,6 +134,9 @@ describe('fu 1009: the defaults with a set-back typed', () => {
     ['table, dowels, 3/8" (flush with the legs\' inside faces)', table, 'dowels', 28, 3 / 8],
   ] as const)('%s: two aprons at a corner both add at their defaults (each refused before: "would meet another")', (_k, mk, joint, top, sb) => {
     expect(twoAprons(mk(), joint, top, sb)).toBeNull();
+    // The tenon default is the DEEPEST that clears: one grid step longer on both, Add refuses the second apron (a default shrunk to
+    // anything smaller would pass the line above). Dowel defaults are not tight this way, before this branch too (fu 1011 (g)).
+    if (joint === 'tenons') expect(twoAprons(mk(), joint, top, sb, 1 / 16)).toMatch(/would meet another mortise/);
   });
 
   it('0 and absent give the centred defaults exactly (the panel sends no set-back until one is typed)', () => {
