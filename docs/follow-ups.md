@@ -13644,4 +13644,4 @@ for the picker, with (a)): a behaviour change against a ruling, so the user's ca
 **Status:** record-only.
 
 **1018. Copy review: the words new in follow-ups 2026-12-10i (fu 445 (1), 599).** Claude's draft, to show the user before merge. Level the ends on a multi-selection names the part a refusal came from: `<part>: <the one-part sentence>`, e.g. `Back right: Remove the angle cut on the foot first.` and `Back right: The top of this part is at or below the floor.` A sentence that already names its parts (`Remove Back right's tenons first, then level the ends.`, the linked-tops sentence) is shown as it is. One part selected: byte for byte as before. fu 599: a cam depth the bolt reaches past (Häfele's 13.5 mm) is refused with `The bolt bore reaches the cam's floor — make the cam at least 13.6 mm deep.` (imperial `9/16"`), in place of `Puts hole 1 into hole 1 of another row — move it or widen the spacing first.`
-**Status:** open (owed to the user: the draft above).
+**Status:** DECIDED 2026-12-10: the user said "Use your suggested wording"; both drafts kept as written.
