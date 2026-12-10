@@ -367,13 +367,25 @@ describe('As now on Spline again (fu 792, 793)', () => {
     expect(slots().value).toBe('stopped');
     expect(mat().value).toBe('');
   });
-  it('the As now draft resets to Stopped / Same as the part when Again goes, and does not come back as As now on undo', () => {
+  it('the As now draft resets to Stopped / Same as the part when Again goes, and comes back as As now when Again is offered again (undo)', () => {
     splined();
     act(() => { s().removeSplines(BOX); });
+    expect(slots().value).toBe('stopped');
     act(() => { s().undo(); });
     expect(slotsOf().length).toBeGreaterThan(0);
-    expect(slots().value).toBe('stopped');
-    expect(mat().value).toBe('');
+    expect(slots().value).toBe('__keep');
+    expect(mat().value).toBe('__keep');
+  });
+  it('through walnut splines, Remove then Undo then Spline again with untouched fields keeps through and walnut', async () => {
+    const user = userEvent.setup();
+    act(() => { s().replaceDocument({ ...createDocument('Box'), boards: boxParts(0.75) }); s().splineMiters(BOX, { count: 1, kerf: null, depth: null, stops: [null, null], through: true, material: 'walnut' }); });
+    open(s().doc, BOX);
+    expect(slotsOf().every((x) => x.through === true && x.material === 'walnut')).toBe(true);
+    act(() => { s().removeSplines(BOX); });
+    act(() => { s().undo(); });
+    await user.click(screen.getByRole('button', { name: 'Spline again' }));
+    expect(slotsOf().length).toBeGreaterThan(0);
+    expect(slotsOf().every((x) => x.through === true && x.material === 'walnut')).toBe(true);
   });
   it('Review Focus 2: a picked custom material deleted while Again is offered shows As now', async () => {
     const user = userEvent.setup();

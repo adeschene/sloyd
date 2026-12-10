@@ -24,11 +24,11 @@ import { EPS } from './tolerance';
  * sentence is `splineText.ts`' or `keyText.ts`'.
  */
 
-/** Again's `As now` for the Material field (fu 793): keep each corner's own material. Distinct from `null` (Same as the part) and from any id. */
+/** Again's `As now` for the Material field (fu 792): keep each corner's own material. Distinct from `null` (Same as the part) and from any id. */
 export const KEEP: unique symbol = Symbol('keep');
 
 /** Spline again's fields: Spline the miters' with Count Auto (null): each corner keeps its old count. `through` null is `As now` (each
- *  corner keeps its kind); a boolean converts every corner to it (fu 792). `material` `KEEP` is `As now`; null removes it, an id sets it (fu 793). */
+ *  corner keeps its kind); a boolean converts every corner to it (fu 793). `material` `KEEP` is `As now`; null removes it, an id sets it (fu 792). */
 export type SplineAgainFields = Omit<SplineFields, 'count' | 'through' | 'material'> & { count: number | null; through: boolean | null; material: string | null | typeof KEEP };
 /** Key again's fields (fu 792): Key the miters' with `material` `KEEP` as `As now`. */
 export type KeyAgainFields = Omit<KeyFields, 'material'> & { material: string | null | typeof KEEP };

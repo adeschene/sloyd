@@ -117,6 +117,13 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   if (typeof material === 'string' && !catalog.ids.includes(material)) setMaterial(offered ? KEEP : null);
   if (!offered && through === null) setThrough(false);
   if (!offered && material === KEEP) setMaterial(null);
+  // The panel stays mounted through an Undo, so when Again is offered AGAIN the drafts go back to As now (the spec: it is the default
+  // while shown), or a press would convert through slots to stopped and strip the material. Adjusted during render.
+  const [wasOffered, setWasOffered] = useState(offered);
+  if (offered !== wasOffered) {
+    setWasOffered(offered);
+    if (offered) { setThrough(null); setMaterial(KEEP); }
+  }
   const slotsId = useId();
   const materialId = useId();
   const [error, setError] = useState<string | null>(null);

@@ -124,6 +124,22 @@ describe('Dowel again and Remove dowels (fu 818)', () => {
     expect(screen.getByRole('button', { name: 'Dowel again' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove dowels' })).toBeTruthy();
   });
+  it('one selected rail of a dowelled frame shows Remove dowels; a press removes its rows and its partners\' (one undo entry)', async () => {
+    const user = userEvent.setup();
+    dowelled();
+    open(s().doc, ['L']);
+    const holes = (id: string) => (s().doc.boards.find((b) => b.id === id) as unknown as { holes: unknown[] }).holes.length;
+    expect(holes('L')).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Dowel the miters' })).toBeNull();
+    const before = Object.fromEntries(FRAME.map((id) => [id, holes(id)]));
+    const past = s().past.length;
+    await user.click(screen.getByRole('button', { name: 'Remove dowels' }));
+    expect(s().past.length).toBe(past + 1);
+    // Only the rows that PAIR with L's go from its partners (T, B each keep the row at their other corner); R is untouched.
+    expect(holes('L')).toBe(0);
+    for (const id of ['T', 'B']) expect(holes(id)).toBeLessThan(before[id]!);
+    expect(holes('R')).toBe(before['R']);
+  });
   it('Dowel again writes one undo entry and shows the success note', async () => {
     const user = userEvent.setup();
     dowelled();

@@ -35,12 +35,18 @@ export function KeyMiters({ ids }: { ids: string[] }) {
   const [kerf, setKerf] = useState<number | null>(null);
   const [depth, setDepth] = useState<number | null>(null);
   const [bad, setBad] = useState<[boolean, boolean, boolean]>([false, false, false]);
-  // As now (fu 793): while Again is offered the draft starts at KEEP; it resets to Same as the part when Again goes, and a picked
+  // As now (fu 792): while Again is offered the draft starts at KEEP; it resets to Same as the part when Again goes, and a picked
   // material that has left the catalog resets to As now while Again is offered, else Same as the part (as Spline the miters).
   const offered = held > 0;
   const [material, setMaterial] = useState<string | null | typeof KEEP>(KEEP);
   if (typeof material === 'string' && !catalog.ids.includes(material)) setMaterial(offered ? KEEP : null);
   if (!offered && material === KEEP) setMaterial(null);
+  // Offered AGAIN (an Undo of Remove keeps the panel mounted): back to As now, or Key again would strip the key materials.
+  const [wasOffered, setWasOffered] = useState(offered);
+  if (offered !== wasOffered) {
+    setWasOffered(offered);
+    if (offered) setMaterial(KEEP);
+  }
   const materialId = useId();
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);

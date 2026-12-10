@@ -213,4 +213,15 @@ describe('As now on Key again (fu 792)', () => {
     expect(keys().length).toBe(0);
     expect(mat().value).toBe('');
   });
+  it('comes back as As now when Again is offered again (undo), and Key again keeps walnut', async () => {
+    const user = userEvent.setup();
+    keyed('walnut');
+    act(() => { s().removeKeys(BOX); });
+    expect(mat().value).toBe('');
+    act(() => { s().undo(); });
+    expect(mat().value).toBe('__keep');
+    await user.click(screen.getByRole('button', { name: 'Key again' }));
+    expect(keys().length).toBeGreaterThan(0);
+    expect(keys().every((k) => k.material === 'walnut')).toBe(true);
+  });
 });
