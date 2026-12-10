@@ -1,11 +1,11 @@
 import type { Board, CutFrom, HoleRow, SloydDocument } from './types';
 import { flatDocument } from './tree';
-import { assertCovers, jointKey, sharedOutsideSelection, stripPerGroup } from './biscuits';
-import { dowelRow } from './dowelJoints';
+import { assertCovers, jointKey, sharedOutsideSelection, stripPerGroup, type RemovePlan } from './biscuits';
+import { dowelPairings, dowelRow } from './dowelJoints';
 import { entryWoodDepth } from './holeFaults';
 import { dowelCorners, dowelPlan, DOWEL_COUNT_MAX, DOWEL_COUNT_MIN, dowelDepthGrid, type DowelFields, type DowelKept, type DowelPlan } from './dowelledMiters';
 import { EPS } from './tolerance';
-import { DOWEL_AGAIN_NOTHING, dowelAgainLinked } from './dowelText';
+import { DOWEL_AGAIN_NOTHING, DOWEL_REMOVE_NOTHING, dowelAgainLinked } from './dowelText';
 
 /*
  * DOWEL AGAIN (fu 818; spec `2026-12-10-sloyd-again-edits-and-dowels-design.md` section B): re-plan the selection's ALREADY-dowelled
@@ -70,4 +70,52 @@ export function dowelAgainPlan(doc: SloydDocument, ids: readonly string[], f: Do
   if (typeof plan === 'string') return plan;
   assertCovers(stripped, plan.parts, 'dowelAgainPlan');
   return plan;
+}
+
+/*
+ * ---- REMOVE DOWELS (fu 818; `removeMiterPlan`'s pattern): the selection's dowel rows and each one's recognised partner. ---- */
+
+/**
+ * The rows Remove dowels takes among world parts `ids`, as world part id -> row ids, or the first refusal sentence: the ONE walk
+ * under `removeDowelsPlan` and `removableDowelCount`. Taken: both rows of every `dowelPairings` pair where either row's part is
+ * selected, plus every `dowelEndRows` row (both ends) on a selected part that is in no pair. Never taken: a shelf-pin row, a
+ * face bore, a headed or through bore, a cam row. Nothing found: `DOWEL_REMOVE_NOTHING`. C9 runs over every part written,
+ * partners included. Nothing is written here.
+ */
+function removeDrop(doc: SloydDocument, ids: readonly string[]): Map<string, Set<string>> | string {
+  const flat = flatDocument(doc);
+  const picked = new Set(ids);
+  const drop = new Map<string, Set<string>>();
+  const take = (part: string, id: string) => drop.set(part, (drop.get(part) ?? new Set()).add(id));
+  const paired = new Set<string>();
+  for (const j of dowelPairings(flat)) {
+    const [a, b] = [flat.boards[j.a]!, flat.boards[j.b]!];
+    for (const p of j.pairs) {
+      paired.add(`${a.id}#${p.rowA}`);
+      paired.add(`${b.id}#${p.rowB}`);
+      if (picked.has(a.id) || picked.has(b.id)) { take(a.id, p.rowA); take(b.id, p.rowB); }
+    }
+  }
+  for (const b of flat.boards) {
+    if (!picked.has(b.id)) continue;
+    for (const end of ['min', 'max'] as CutFrom[]) for (const r of dowelEndRows(b, end)) if (!paired.has(`${b.id}#${r.id}`)) take(b.id, r.id);
+  }
+  if (drop.size === 0) return DOWEL_REMOVE_NOTHING;
+  const shared = sharedOutsideSelection(doc, [...drop.keys()], ids);
+  return shared ? dowelAgainLinked(shared.part, shared.other) : drop;
+}
+
+/** Remove dowels among world parts `ids`: the plan (`slots` counts every row taken, both halves), or the first refusal sentence
+ *  (before any mutation). Rows leave through `stripPerGroup`, so a Shape's users and every placement stay in agreement. */
+export function removeDowelsPlan(doc: SloydDocument, ids: readonly string[]): RemovePlan | string {
+  const drop = removeDrop(doc, ids);
+  if (typeof drop === 'string') return drop;
+  const { parts } = stripPerGroup(doc, drop, (b: Board, off) => ({ ...b, holes: b.holes.filter((r) => !off.has(r.id)) }));
+  return { parts, slots: [...drop.values()].reduce((n, x) => n + x.size, 0) };
+}
+
+/** The Dowel panel's number beside Remove dowels, or null where `removeDowelsPlan` refuses: the SAME walk, nothing written. */
+export function removableDowelCount(doc: SloydDocument, ids: readonly string[]): number | null {
+  const drop = removeDrop(doc, ids);
+  return typeof drop === 'string' ? null : [...drop.values()].reduce((n, x) => n + x.size, 0);
 }

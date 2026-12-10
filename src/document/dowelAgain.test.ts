@@ -5,9 +5,12 @@ import { BOX, boxParts } from './splineFixtures';
 import { flatDocument, worldParts } from './tree';
 import { dowelJoints } from './dowelJoints';
 import { applyDowels, dowelPlan, type DowelFields } from './dowelledMiters';
-import { dowelAgainPlan, dowelEndRows } from './dowelAgain';
+import { dowelAgainPlan, dowelEndRows, removableDowelCount, removeDowelsPlan } from './dowelAgain';
+import { applyRemoveBiscuits } from './biscuits';
+import { defaultCamLock } from './holes';
+import { camPairRows } from './camBolt';
 import { entryWoodDepth } from './holeFaults';
-import { DOWEL_AGAIN_NOTHING, dowelAgainLinked } from './dowelText';
+import { DOWEL_AGAIN_NOTHING, DOWEL_REMOVE_NOTHING, dowelAgainLinked } from './dowelText';
 import type { Definition, Instance } from './types';
 import { applySplines, splinePlan } from './splines';
 
@@ -144,5 +147,66 @@ describe('dowelAgainPlan (fu 818)', () => {
     const doc = dowelled(docOf(boxParts(0.75)));
     const after = applyDowels(doc, ok(dowelAgainPlan(doc, BOX, { count: 4, diameter: null, depth: null })));
     expect(dowelJoints(flatDocument(after))).toHaveLength(4);
+  });
+});
+
+describe('removeDowelsPlan (fu 818)', () => {
+  const rowsOf = (doc: SloydDocument, id: string) => worldParts(doc).find((b) => b.id === id)!.holes;
+
+  it('takes both halves of every joint touching the selection; the count agrees', () => {
+    const doc = dowelled(docOf(boxParts(0.75)), { ...AUTO, count: 3 });
+    const plan = ok(removeDowelsPlan(doc, ['f']));
+    expect(removableDowelCount(doc, ['f'])).toBe(plan.slots);
+    expect(plan.slots).toBe(12); // f's two corners: 3 rows each on f, 3 on each partner
+    const after = applyRemoveBiscuits(doc, plan);
+    expect(rowsOf(after, 'f')).toHaveLength(0);
+    // each partner lost the rows at its corner with f, and kept the rows at its other corner (with k)
+    for (const id of ['l', 'r']) {
+      expect(rowsOf(doc, id)).toHaveLength(6);
+      expect(rowsOf(after, id)).toHaveLength(3);
+    }
+    expect(rowsOf(after, 'k')).toHaveLength(6);
+    expect(dowelJoints(flatDocument(after))).toHaveLength(2);
+  });
+
+  it('takes a lone half entering through an end cut (its partner deleted first)', () => {
+    const full = dowelled(docOf(boxParts(0.75)), { ...AUTO, count: 3 });
+    const doc = docOf(worldParts(full).filter((b) => b.id !== 'l'));
+    const plan = ok(removeDowelsPlan(doc, ['f']));
+    expect(removableDowelCount(doc, ['f'])).toBe(plan.slots);
+    // f: 3 lone rows at the l corner + 3 paired with r + r's 3
+    expect(plan.slots).toBe(9);
+    const after = applyRemoveBiscuits(doc, plan);
+    expect(rowsOf(after, 'f')).toHaveLength(0);
+    expect(rowsOf(after, 'r')).toHaveLength(3);
+  });
+
+  it('keeps a shelf-pin row, a single blind face bore and a cam pair on the selected part', () => {
+    const base = dowelled(docOf(boxParts(0.75)), { ...AUTO, count: 3 });
+    const f0 = worldParts(base).find((b) => b.id === 'f')!;
+    const shelf: HoleRow = { id: 'shelf', face: 'thickness', from: 'max', diameter: 0.2, depth: 0.3, along: 'length', alongFrom: 'min', station: 2, count: 4, pitch: 1.2, acrossFrom: 'min', inset: 1 };
+    const face: HoleRow = { ...shelf, id: 'faceBore', count: 1, pitch: 0, station: 6, inset: 2 };
+    const camRows = defaultCamLock({ ...f0, width: 4 }, 'min')!.map((r, i) => ({ ...r, id: `cam${i}` }));
+    const withExtras = { ...f0, holes: [...f0.holes, shelf, face, ...camRows] };
+    expect(camPairRows(withExtras)).toHaveLength(1);
+    const doc = docOf(worldParts(base).map((b) => (b.id === 'f' ? withExtras : b)));
+    const after = applyRemoveBiscuits(doc, ok(removeDowelsPlan(doc, ['f'])));
+    expect(rowsOf(after, 'f').map((r) => r.id).sort()).toEqual(['cam0', 'cam1', 'faceBore', 'shelf']);
+  });
+
+  it('refusals: nothing to remove, and a placement linked to one not selected', () => {
+    const doc = docOf(boxParts(0.75));
+    expect(removeDowelsPlan(doc, BOX)).toBe(DOWEL_REMOVE_NOTHING);
+    expect(removableDowelCount(doc, BOX)).toBeNull();
+    const def: Definition = { id: 'd', boards: boxParts(0.75), instances: [], hardware: [] };
+    const inst = (id: string, x: number): Instance => ({ id, name: `Box ${id}`, definition: 'd', position: [x, 0, 0], rotation: 0 });
+    const doc0: SloydDocument = { ...createDocument('Two'), boards: [], definitions: [def], instances: [inst('i1', 0), inst('i2', 30)] };
+    const first = worldParts(doc0).filter((b) => b.id.startsWith('i1')).map((b) => b.id);
+    const d = applyDowels(doc0, ok(dowelPlan(doc0, first, AUTO)));
+    const p = removeDowelsPlan(d, first);
+    expect(typeof p).toBe('string');
+    const m = /^(.*) is linked to (.*), which isn't selected/.exec(String(p))!;
+    expect(p).toBe(dowelAgainLinked(m[1]!, m[2]!));
+    expect(removableDowelCount(d, first)).toBeNull();
   });
 });
