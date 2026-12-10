@@ -133,6 +133,8 @@ src/
 │   │                     on the leg's axis, entering from the top, through boreRow; pinned by literal), rungEntryOf (a leg's LONG
 │   │                     face whose leaned outward normal is nearest the direction toward the other leg, first in axisFrame order on
 │   │                     a tie), faceCrossing (THE line-meets-a-face test: the t, or null when parallel or off the face, 1e-9),
+│   │                     orphanSockets (fu 456 (2): a leg moved past its top — the line test misses its socket — paired ONE TO ONE with
+│   │                     the socket-shaped tilted row along its axis; ambiguity pairs nothing; read by the Holes note AND copyPlan),
 │   │                     rungSocketRow (a rung's BLIND row along its world axis, the depth to the tip rounded UP to the step, or a TYPED depth exact (fu 479; throws if the tip would pass it);
 │   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), dowelLegRow (a dowel's
 │   │                     BLIND row along its world line, depth EXACT, aprons inv 66; rungSocketRow and it share lineEntry, the ONE entry and mouth), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;
@@ -456,6 +458,8 @@ src/
 │   │                     `Kept exactly as is: Drawer (dovetails)`; the copy review 2026-10-27; model-facing words stay in whyKept),
 │   │                     keptParts (THE decision: ROOT stored parts whose resolved form keepsExactly + their
 │   │                     Shapes + flat names; box joints, inv 61: also `definitions`, `instances`, `placements` of a kept ASSEMBLY),
+│   │                     joinedKeep (fu 682: keptParts' fixed point — the far side of a dowel joint, `dowelJoints`, to a kept unit, and
+│   │                     the Shape co-users of what it adds; `KeptParts.joined` the reasons, `dowel` / `link`; kindIsJoined),
 │   │                     leaningInAssembly ('lean-assembly'; keptForMoreThanFingers, so box joints alone never refuse), keptAssemblyLinkRefusal,
 │   │                     keptNote (the USER-turn note, real bounds, why kept; one line per kept placement), keptUse (the kept set's
 │   │                     share of Refine's two part caps, by the run's own counters; `limitLines` subtracts it, fu 442); dovetails (inv 62):
@@ -1409,7 +1413,8 @@ src/
 │                         stoolFixture.ts (TEST-ONLY splayed legs: stoolLegs — four levelled legs, rake 8°, splay 12°, linked
 │                         in two Shapes —, stoolSeat, stoolDocument, stoolWithCut; square-set legs, inv 59: squareStoolLegs /
 │                         squareStoolDocument — the same stool square-set, compound ends, legs 17.125 in — and clearedSquareStoolDocument,
-│                         after Clear lean, the compound cuts kept);
+│                         after Clear lean, the compound cuts kept); rakedStoolDocument(rakeDeg) (the square-set stool at another rake,
+│                         fu 682: rake 0 leaves the side aprons square-ended);
 │                         holesSquareCases.ts (TEST-ONLY angled holes: SQUARE_CASES, the square rows whose geometry
 │                         holesSquare.snapshot.json holds — captured from the code BEFORE the tilt, so square holes stay byte for byte)
 │                         camBoltFixtures.ts (TEST-ONLY cam-and-bolt: CAM, BOLT — a 15 mm cam and an 8 mm bolt, two stations —
