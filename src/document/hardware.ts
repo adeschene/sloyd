@@ -1,4 +1,4 @@
-import type { Board, Definition, HardwareType, HardwareUse, HoleRow, SloydDocument } from './types';
+import type { Board, Definition, HardwareType, HardwareUse, HoleRow, SloydDocument, StoredBoard } from './types';
 import { NAME_SEPARATOR, definitionAt, isCovered, joinPath, parentPath, partAt, placementsOf } from './tree';
 import { resolveBoard, shapeMap } from './shapes';
 import { flatDocument } from './tree';
@@ -10,6 +10,8 @@ import { dominoOf, looseTenonJoints } from './looseTenons';
 import { DOMINO_JOINTS_HOLDER } from './looseTenonText';
 import { dowelPairings } from './dowelJoints';
 import { DOWEL_JOINTS_HOLDER, dowelTypeName } from './dowelText';
+import { camPairRows } from './camBolt';
+import { CAM_LOCKS_HOLDER, CAM_TYPE_NAME } from './camJointText';
 import { nextId } from './ids';
 import { uniqueName } from './names';
 
@@ -164,6 +166,66 @@ export function newDowelType(doc: SloydDocument, d: number): HardwareType | null
   return { id: nextId(), name: uniqueName(dowelTypeName(d, doc.units), doc.hardwareTypes), packSize: DOWEL_PACK, pricePerPack: null, dowel: d };
 }
 
+/** The cam fittings of one resolved part (fu 600, ruling R1): Σ of `camPairRows`' cam row counts, ONE set (cam + bolt) per drilled
+ *  fitting, joined or not. Memoised on the `holes` array and the part's size (`camRowIds`' key: a `max`-anchored row resolves against
+ *  the size); fewer than two rows is never a pair and is never memoised. */
+const camMemo = new WeakMap<object, { length: number; width: number; thickness: number; n: number }>();
+function camFittingsOf(b: Board): number {
+  if (b.holes.length < 2) return 0;
+  const hit = camMemo.get(b.holes);
+  if (hit && hit.length === b.length && hit.width === b.width && hit.thickness === b.thickness) return hit.n;
+  const n = camPairRows(b).reduce((s, p) => s + p.cam.count, 0);
+  camMemo.set(b.holes, { length: b.length, width: b.width, thickness: b.thickness, n });
+  return n;
+}
+
+/** Every STORED part, resolved (its Shape's holes), with its placements: the project's parts once, a definition's parts once per
+ *  placement of the definition (`placementsOf`: every ancestor's copies; never placed, 0). Inv 55's counting walk; hidden-ness and
+ *  `explode` are never read. */
+function placedParts(doc: SloydDocument): { board: Board; times: number }[] {
+  const shapes = shapeMap(doc);
+  const placed = placementsOf(doc);
+  const out: { board: Board; times: number }[] = [];
+  const add = (boards: readonly StoredBoard[], times: number) => {
+    for (const b of boards) {
+      const r = resolveBoard(shapes, b);
+      if (r) out.push({ board: r, times });
+    }
+  };
+  add(doc.boards, 1);
+  for (const d of doc.definitions) add(d.boards, placed.get(d.id) ?? 0);
+  return out;
+}
+
+/** Whether any part (or Shape) STORES two or more hole rows: the cam count's cheap pre-gate (a pair needs two rows). */
+const mayHaveCamPair = (doc: SloydDocument): boolean => {
+  const two = (x: object) => 'holes' in x && ((x as Pick<Board, 'holes'>).holes ?? []).length >= 2;
+  return doc.boards.some(two) || doc.definitions.some((d) => d.boards.some(two)) || doc.shapes.some(two);
+};
+
+const camCountCache = new WeakMap<SloydDocument, number>();
+
+/** The cam fittings over every placement (fu 600, ruling R1; inv 55): ONE set per fitting of every recognised cam pair, joined or
+ *  not, every copy and hidden parts included, never stored. Memoised per document object. Ungated: THE gate is the caller's (only a
+ *  `cam`-marked type asks in `hardwareTotals`; `unmarkedCamNames` only with none marked). */
+function camFittingsCount(doc: SloydDocument): number {
+  const hit = camCountCache.get(doc);
+  if (hit !== undefined) return hit;
+  const n = mayHaveCamPair(doc) ? placedParts(doc).reduce((s, { board, times }) => s + (times > 0 ? times * camFittingsOf(board) : 0), 0) : 0;
+  camCountCache.set(doc, n);
+  return n;
+}
+
+/** A new cam pack (fu 600: the dowel precedent). */
+const CAM_PACK = 100;
+
+/** The marked cam type a cam-pair maker must add (fu 600, spec §7: `addCamJoint` and the Cam lock preset, in their SAME edit), or
+ *  null when one is already marked. Named `Cam fittings` through `uniqueName`, pack 100, no price. */
+export function newCamType(doc: SloydDocument): HardwareType | null {
+  if (doc.hardwareTypes.some((t) => t.cam === true)) return null;
+  return { id: nextId(), name: uniqueName(CAM_TYPE_NAME, doc.hardwareTypes), packSize: CAM_PACK, pricePerPack: null, cam: true };
+}
+
 /** THE hardware counter (spec §3): per type, the total over placed parts, assemblies (once per placement) and the
  *  project, with one where-used line per stored holder. Memoised per document object, deep-frozen; types with no use
  *  are omitted, `doc.hardwareTypes` order. */
@@ -197,6 +259,10 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
     // A marked dowel type's derived line (fu 677): one dowel per dowel pair of its diameter.
     const dowels = type.dowel !== undefined ? dowelPairs(doc).find((x) => sameDiameter(x.d, type.dowel!))?.n ?? 0 : 0;
     if (dowels > 0) uses.push({ holder: DOWEL_JOINTS_HOLDER, each: dowels, times: 1, fromHoles: 0 });
+    // The marked cam type's derived line (fu 600, ruling R1): one set per drilled fitting, joined or not.
+    // THE gate: only the marked type asks, so with none marked no part is walked and `camPairRows` is never called (pinned).
+    const cams = type.cam === true ? camFittingsCount(doc) : 0;
+    if (cams > 0) uses.push({ holder: CAM_LOCKS_HOLDER, each: cams, times: 1, fromHoles: 0 });
     const total = uses.reduce((s, l) => s + l.each * l.times, 0);
     if (total > 0) out.push({ type, total, uses });
   }
@@ -229,18 +295,32 @@ function hasDowelRowOf(doc: SloydDocument, d: number): boolean {
   return doc.boards.some(has) || doc.definitions.some((x) => x.boards.some(has)) || doc.shapes.some(has);
 }
 
+/** Whether any STORED cam pair exists, joined or not (fu 600, as R17 for biscuits): on a part of the project or of any definition
+ *  (placed or not), a Shape's through its users (holes are SHARED, inv 45). */
+function hasCamPair(doc: SloydDocument): boolean {
+  if (!mayHaveCamPair(doc)) return false;
+  const shapes = shapeMap(doc);
+  const has = (b: StoredBoard) => {
+    const r = resolveBoard(shapes, b);
+    return r !== null && camFittingsOf(r) > 0;
+  };
+  return doc.boards.some(has) || doc.definitions.some((d) => d.boards.some(has));
+}
+
 /** The number of PLACED holders using a type (a part placed twice counts twice; the project once), plus one for a marked biscuit
  *  type while ANY biscuit slot of its size is stored, joined or not (ruling R17: the delete refusal's gate is the slots, so a pair
  *  moved apart keeps its type and moving it back counts again; `hardwareTotals` still counts only the joined pairs), and likewise
  *  one for a marked Domino type while ANY mortise of its size is stored (Dominos spec §7), and one for a marked dowel type while
- *  any single, blind, headless hole row of its diameter is stored (fu 677). */
+ *  any single, blind, headless hole row of its diameter is stored (fu 677), and one for the marked cam type while any cam pair is
+ *  stored (fu 600). */
 export function hardwareUsedBy(doc: SloydDocument, typeId: string): number {
   const stored = holdersOf(doc).reduce((s, h) => s + (h.hardware.some((u) => u.type === typeId) ? h.times : 0), 0);
   const type = doc.hardwareTypes.find((t) => t.id === typeId);
   const biscuit = type?.biscuit !== undefined && hasBiscuitSlotOf(doc, type.biscuit) ? 1 : 0;
   const domino = type?.domino !== undefined && hasDominoMortiseOf(doc, type.domino) ? 1 : 0;
   const dowel = type?.dowel !== undefined && hasDowelRowOf(doc, type.dowel) ? 1 : 0;
-  return stored + biscuit + domino + dowel;
+  const cam = type?.cam === true && hasCamPair(doc) ? 1 : 0;
+  return stored + biscuit + domino + dowel + cam;
 }
 
 /** The number of PLACED holders whose entry for a type is a hole-row LINK (`row`), counted as `hardwareUsedBy` counts holders
@@ -312,6 +392,16 @@ export function unmarkedBiscuitNames(doc: SloydDocument): readonly string[] {
   unmarkedCache.set(doc, out);
   return out;
 }
+
+/**
+ * The cam locks counted by NO marked type (fu 600, spec §7, Claude's call; inv 63): hand-drilled pairs, or a project saved before
+ * schema 54. Named as a planner would name the type (`Cam fittings`, as `unmarkedBiscuitNames` names `#20 biscuits`), so a weight
+ * total names what it could not weigh: never silent. A marked type, or no placed pair, → [].
+ */
+export function unmarkedCamNames(doc: SloydDocument): readonly string[] {
+  return !doc.hardwareTypes.some((t) => t.cam === true) && camFittingsCount(doc) > 0 ? [CAM_TYPE_NAME] : NO_NAMES;
+}
+const NO_NAMES: readonly string[] = Object.freeze([]);
 
 const NO_HARDWARE: readonly HardwareUse[] = Object.freeze([]);
 

@@ -11,6 +11,7 @@ import { createDocument } from '../document/document';
 import type { Board, HardwareType } from '../document/types';
 import { biscuitFrame } from '../document/biscuitFixtures';
 import { BISCUIT_TYPE_NOTE } from '../document/biscuitText';
+import { CAM_TYPE_NOTE } from '../document/camJointText';
 import { DOMINO_TYPE_NOTE } from '../document/looseTenonText';
 import { dominoDoorFrame } from '../document/looseTenonFixtures';
 import { HARDWARE_LINK_REMOVAL, hardwareTotals, hardwareUsedBy } from '../document/hardware';
@@ -756,5 +757,17 @@ describe('MaterialsDialog — a marked Domino type (Dominos spec §7, as the bis
       hardwareUsedBy={(id) => hardwareUsedBy(useStore.getState().doc, id)} onSave={vi.fn(async (_: SaveOut) => null)} onClose={() => {}} />);
     fireEvent.click(section().getByRole('button', { name: 'Delete Dominos 5 × 30' }));
     expect(section().queryByText(DOMINO_TYPE_NOTE)).toBeNull();
+  });
+});
+
+describe('MaterialsDialog — the marked cam type (fu 600)', () => {
+  it('shows `Counted from the cam locks` under the marked row only, and keeps its Weight each field', () => {
+    const cams: HardwareType = { id: 'c', name: 'Cam fittings', packSize: 100, pricePerPack: null, cam: true };
+    const hinge: HardwareType = { id: 'h', name: 'Hinge', packSize: 2, pricePerPack: 3.5 };
+    render(<MaterialsDialog shop={defaultShop()} readFailed={false} {...fixed} hardwareTypes={[hinge, cams]}
+      hardwareUsedBy={() => 0} onSave={vi.fn(async (_: SaveOut) => null)} onClose={() => {}} />);
+    const section = within(screen.getByRole('group', { name: 'Hardware' }));
+    expect(section.getAllByText(CAM_TYPE_NOTE)).toHaveLength(1);
+    expect(section.getByRole('textbox', { name: 'Cam fittings: weight each' })).toBeInTheDocument();
   });
 });

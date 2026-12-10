@@ -66,7 +66,8 @@ import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf,
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
 import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
-import type { HardwareTarget } from '../document/hardware';
+import { newCamType, type HardwareTarget } from '../document/hardware';
+import { camPairRows } from '../document/camBolt';
 import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT } from '../document/types';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
@@ -639,7 +640,9 @@ interface StoreState {
   /** `link` (the Hinge cup preset, fu 665): the FIRST added row takes `{ type, count: 1, row }` (per hole, inv 55), written with
    *  the rows in the SAME edit (one undo entry); `create` first adds a new type `type` made from `HARDWARE_PRESETS`' Hinge (its
    *  name through `uniqueName`). A link to a type not in the project, or a `create` whose id is taken, writes nothing (null). */
-  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[], link?: { type: string; create?: boolean }) => string | null;
+  /** `opts.cam` (the Cam lock preset, fu 600): when the added rows make a cam pair on the part and no type is marked `cam`, a
+   *  new marked `Cam fittings` type (`newCamType`) lands in the SAME edit; never a link to it. */
+  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[], link?: { type: string; create?: boolean }, opts?: { cam?: boolean }) => string | null;
   /** As addHoleRows: `HOLE_TILT_PAST_BOUND` past the bound, `dovetailMoveClear` (`boxMoveClear`) for an edited row touching
    *  a dovetailed end's zone (a finger zone), decided before any mutation; null otherwise. */
   updateHoleRow: (boardId: string, rowId: string, next: Omit<HoleRow, 'id'>) => string | null;
@@ -3074,7 +3077,7 @@ export const useStore = create<StoreState>((set, get) => {
     // Hole rows (holes spec §7): through mapWorld like angle cuts, so a shaped part's rows are its shape's and every
     // user sees the edit (invariant 45). Held points are re-judged after (invariant 24): a hole can swallow a grabbed
     // lattice point (the mouth is air).
-    addHoleRows: (boardId, rows, link) => {
+    addHoleRows: (boardId, rows, link, opts) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || rows.length === 0) return null;
@@ -3097,8 +3100,13 @@ export const useStore = create<StoreState>((set, get) => {
       if (zone) return zone;
       const slot = slotRefusal(get().doc, board, { ...board, holes: [...board.holes, ...added] }); // splined miters spec §4
       if (slot) return slot;
+      // Fu 600 (ruling R1): the Cam lock preset adds the marked cam type when none is, only when the rows it adds make a cam pair on
+      // the part. Never a link to it (the type counts every fitting itself; a link would count twice).
+      const after = { ...board, holes: [...board.holes, ...added] };
+      const camType = opts?.cam && camPairRows(after).some((p) => added.some((r) => r.id === p.cam.id)) ? newCamType(get().doc) : null;
+      const types = [...(newType ? [newType] : []), ...(camType ? [camType] : [])];
       // One edit: the new type (if any), the rows, and the first row's link (shared fields: a Shape user's land on its Shape).
-      edit((doc) => mapWorld(newType ? { ...doc, hardwareTypes: [...doc.hardwareTypes, newType] } : doc, (w) => w.map((b) => (b.id === boardId
+      edit((doc) => mapWorld(types.length > 0 ? { ...doc, hardwareTypes: [...doc.hardwareTypes, ...types] } : doc, (w) => w.map((b) => (b.id === boardId
         ? { ...b, holes: [...b.holes, ...added], ...(link ? { hardware: withHardwareLink(b.hardware, link.type, added[0]!.id, 1) } : {}) }
         : b))));
       judgeHeld();
@@ -3662,7 +3670,10 @@ export const useStore = create<StoreState>((set, get) => {
       }
       // An unchanged list (a reused pair's A) is not written: a mirrored user's world rows are a fresh lowering each time.
       const holes = new Map(plan.writes.filter((w) => !sameRows(w.holes, world0.find((b) => b.id === w.id)!.holes)).map((w) => [w.id, w.holes]));
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => (holes.has(b.id) ? { ...b, holes: holes.get(b.id)! } : b))));
+      // Fu 600 (ruling R1): the marked cam type, when none is, in the SAME edit (`biscuitPlan`'s precedent). Never a link to it.
+      const camType = newCamType(doc0);
+      edit((doc) => mapWorld(camType ? { ...doc, hardwareTypes: [...doc.hardwareTypes, camType] } : doc,
+        (w) => w.map((b) => (holes.has(b.id) ? { ...b, holes: holes.get(b.id)! } : b))));
       // Inv 24: a bore swallows the lattice points in its mouth.
       judgeHeld();
       return { notes: plan.notes };

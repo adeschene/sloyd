@@ -87,3 +87,17 @@ const CAM_FACE_WORDS = [
   { min: 'Left', max: 'Right' }, { min: 'Underside', max: 'Top' }, { min: 'Back', max: 'Front' },
 ] as const;
 export const camFaceWord = (axis: 0 | 1 | 2, side: -1 | 1) => CAM_FACE_WORDS[axis][side === -1 ? 'min' : 'max'];
+
+/*
+ * ---- Cam fittings as hardware (fu 600, ruling R1, schema 54). Draft words (copy review fu 1014). ----
+ */
+
+/** The Hardware list's derived holder for the marked cam type's count (inv 55, as `DOWEL_JOINTS_HOLDER`): every drilled
+ *  fitting, joined or not, so it names the locks rather than the joints. Draft words (copy review fu 1014). */
+export const CAM_LOCKS_HOLDER = 'Cam locks';
+/** The Materials dialog's note under the marked cam type (as `DOWEL_TYPE_NOTE`): its count is read from the cam locks, never
+ *  typed. Draft words (copy review fu 1014). */
+export const CAM_TYPE_NOTE = 'Counted from the cam locks';
+/** The marked cam type's name when a planner adds it (through `uniqueName`), and the name a weight total gives cam locks with
+ *  NO marked type (`unmarkedCamNames`, as fu 835 names `#20 biscuits`). Draft words (copy review fu 1014). */
+export const CAM_TYPE_NAME = 'Cam fittings';

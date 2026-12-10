@@ -148,6 +148,17 @@ describe('the Holes section', () => {
     act(() => useStore.getState().undo());
     expect(rows()).toHaveLength(0);
   });
+  it('a Cam lock adds the marked `Cam fittings` type in its own undo entry when none is marked (fu 600); never links to it', async () => {
+    const user = userEvent.setup();
+    open(side());
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    await user.click(screen.getByRole('button', { name: 'Cam lock, left end' }));
+    const types = useStore.getState().doc.hardwareTypes;
+    expect(types).toHaveLength(1);
+    expect(types[0]).toMatchObject({ name: 'Cam fittings', cam: true });
+    act(() => useStore.getState().undo());
+    expect(useStore.getState().doc.hardwareTypes).toEqual([]);
+  });
   it('names the metric hardware in an imperial project, as the Hinge cup does (browser check 1)', async () => {
     const user = userEvent.setup();
     open(side());

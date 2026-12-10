@@ -411,7 +411,7 @@ export function Holes({ board }: { board: Board }) {
     // The fitting is metric hardware in both unit systems (cam-and-bolt spec §4.1), so its sizes are named in mm, as the
     // Hinge cup's 35 mm is (browser check 1: an imperial project read "9/16" cam").
     ...camLocks.flatMap(({ e, pair }) => (fitsAll(pair)
-      ? [{ label: `Cam lock, ${camLockEndWord(board, e)} ${end('length')}`, run: () => add(pair),
+      ? [{ label: `Cam lock, ${camLockEndWord(board, e)} ${end('length')}`, run: () => show(addHoleRows(board.id, pair, undefined, { cam: true })),
         detail: `15 mm cam and 8 mm bolt bore, 24 mm in from the ${camLockEndWord(board, e)} ${end('length')}` }]
       : [])),
     ...(fits(camBore) ? [{ label: 'Cam bolt bore', detail: '5 mm bore, 12 mm deep, centred on the broad face', run: () => add([camBore]) }] : []),
