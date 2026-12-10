@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-10g (fu 605 + 609, 772, 771 + 806 + R3, 665; 600, SCHEMA 54):** BUILT on branch `followups-2026-12-10g`, browser-checked on dev 11/11 (`docs/browser-verification-followups-2026-12-10g.md`). fu 1015 (a), (d) fixed on the user's word. Owed: the copy review (fu 1014). No-schema commits through `e5e15669` roll back free; `e8cb3afe` is schema 54.
+- **Follow-ups 2026-12-10g (fu 605 + 609, 772, 771 + 806 + R3, 665; 600, SCHEMA 54; 1015 (a)(d)):** MERGED `51a38488`, DEPLOYED 2026-12-10 (`index-Dm7BGzRs.js`, CSS unchanged; rollback to `b6d23ffd` REFUSES projects saved at 54: export first). Browser check 11/11 (`docs/browser-verification-followups-2026-12-10g.md`). fu 1014 copy kept as drafted. Nothing owed. No-schema commits through `e5e15669` roll back free; `e8cb3afe` is schema 54.
 - **Follow-ups 2026-12-10f (fu 614 + 613, 1004 (e), 829, 1011 (a) closed by measurement, 786; 522 + 835 + 557, SCHEMA 53):** MERGED `b6d23ffd`, DEPLOYED 2026-12-10 (`index-BGC4evpT.js`, CSS unchanged; rollback to `809bf7dc` REFUSES projects saved at 53: export first) on the user's "merge and deploy". Copy review fu 1013 and fu 835's Buying note DECIDED as Claude's calls (delegated); browser check 8/8 PASS (`docs/browser-verification-followups-2026-12-10f.md`). Nothing owed.
 - **Follow-ups 2026-12-10e (fu 794 + 809, 629 ruled, 634, 719; no schema change):** MERGED `809bf7dc`, DEPLOYED 2026-12-10 (`index-DAWopQis.js`, CSS unchanged; rollback to `2024d139` free) on the user's "merge and deploy". Copy review fu 1012 DECIDED (kept as drafted); browser check 1/1 PASS (`docs/browser-verification-followups-2026-12-10e.md`). Nothing owed.
 - **Follow-ups 2026-12-10d (fu 1009, 662, 752, 668; no schema change):** MERGED `2024d139`, DEPLOYED 2026-12-10 (`index-BB9mruQ3.js`, CSS unchanged; rollback to `9dd462b5` free) on the user's "merge and deploy". Copy review fu 1010 DECIDED (the user took Claude's variants); browser check PASS (`docs/browser-verification-followups-2026-12-10d.md`). Residue fu 1011, record-only. Nothing owed. (Line added 2026-12-10 by the 10e close-out audit: it had been missed.)
@@ -13579,6 +13579,7 @@ Open question with it: is `under 0.1 oz` precise enough for a #0, H9 or FF biscu
 (e) fu 665 (Holes, Hinge cup): "Hinge cup takes", "New Hinge type", "Don't link", "Link to <type>".
 (f) fu 600: the holder "Cam locks"; the type "Cam fittings"; the dialog note "Counted from the cam locks"; in the weight "Cam fittings (no weight)".
 **Status:** open (owed: the user's review).
+**Status:** CLOSED 2026-12-10: kept as drafted on the user's "merge and deploy" (deployed `51a38488`).
 
 **1015. Residue of follow-ups 2026-12-10g.** (a) The Hinge cup takes picker lists every project type, marked (derived)
 types included (`Link to Cam fittings`), as the row Takes picker always has; inv 55 accepts a hand link to a marked type as counted
