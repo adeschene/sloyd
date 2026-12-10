@@ -6,7 +6,7 @@ import { createBoard, createDocument, migrateDocument } from './document';
 import { flatDocument, worldParts } from './tree';
 import { worldTapers } from './taperWorld';
 import { worldAngles } from './angleWorld';
-import { worldBands } from './bandWorld';
+import { bandsFor, bandTypeOfKey, worldBands } from './bandWorld';
 import { holeRowsFor, sortHoleRows, worldHoles } from './holeWorld';
 import { boardHoles } from './holes';
 import { axisDimensions, boardExtents, toWorldOffset } from './geometry';
@@ -16,13 +16,17 @@ import { mirrorFeatures, mirrorInPlace } from './frames';
 import { chiralCurved } from './turnFixtures';
 import type { SloydDocument } from './types';
 import { sameShared } from './links';
-import type { Board } from './types';
+import type { BandType, Board } from './types';
 import { ARCH, CARRIED_ARCH } from './curveFixtures';
 import { curvesFor, worldCurves } from './curveWorld';
 import { archCurve } from './curves';
 import type { WorldCurve } from './generated';
 import { BUILT_IN_BAND_ID } from './bandModel';
-import { worldProfiles } from './profileWorld';
+import { profilesFor, worldProfiles } from './profileWorld';
+import { partGeometry } from './bodies';
+import { toWorld } from './snapPoints';
+import { strips } from './banding';
+import { woodVolume } from './weight';
 import { designValues, documentToDesign } from './refineDesign';
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
@@ -732,16 +736,60 @@ describe('linking arched parts (AI-curves spec B4, B11)', () => {
     expect(turnCandidates(b)).toEqual([]);
   });
 
-  it.each([
-    ['a band', { bands: [{ side: { across: 'width', from: 'max' }, type: BUILT_IN_BAND_ID }] }],
-    ['a profile', { profiles: [{ id: 'p', face: 'max', kind: 'roundover', size: 0.25, fillet: 0, facing: 'face',
-      run: { start: { side: { across: 'width', from: 'max' }, from: 'min', at: 2 }, end: { side: { across: 'width', from: 'max' }, from: 'max', at: 2 } } }] }],
-  ] as const)('a part with curves and %s takes no turn', (_what, extra) => {
-    const plain = createBoard({ length: 30, width: 5, thickness: 0.75, posture: 'on-edge' });
-    const b = { ...plain, ...(extra as unknown as Partial<Board>) } as Board;
-    expect(turnCandidates(b).length).toBeGreaterThan(0);                            // the feature alone turns
-    expect(turnCandidates({ ...plain, curves: [ARCH] }).length).toBeGreaterThan(0);  // the arch alone turns
-    expect(turnCandidates({ ...b, curves: [ARCH] })).toEqual([]);
+  // fu 634 (the user's pick 2026-12-10; B4 kept these unturned): a curved part with a band or a profile turns, and the turned
+  // part builds the SAME wood: its world features, its volume, its drawn edges and its solid-edging strips.
+  const EDGING: BandType = { id: 'm', name: 'Maple edging', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+  /** World edges of a part, each segment's two ends as rounded world points, as a sorted list (what the drawings draw). */
+  const worldEdges = (x: Board) => partGeometry(x).edges.map((e) => [e[0], e[1]].map((q) => toWorld(x, q)
+    .map((v) => (Math.round(v * 1e6) / 1e6 + 0).toFixed(6)).join(',')).sort().join('|')).sort();
+  /** A CHIRAL on-edge 30 × 5 apron at `rotation`: an off-centre arch (world 2..25 on `archDir`), a round-over on world 0..20 of
+   *  `profileDir`'s edge, and solid edging on `profileDir`'s edge and on the −X end, each stored through its world form. */
+  const featured = (id: string, rotation: 0 | 180, x: number, edge: '+y' | '-y'): Board => {
+    let b: Board = createBoard({ id, name: id, length: 30, width: 5, thickness: 0.75, posture: 'on-edge', rotation, position: [x, 0, 0] });
+    const c = curvesFor(b, [{ kind: 'arch', dirs: ['-y', '+z'], values: [2, 25, 1.5] }]);
+    if ('fault' in c) throw new Error(c.fault);
+    b = { ...b, curves: c.curves.map((q, i) => ({ id: `${id}-c${i}`, ...q })) };
+    const p = profilesFor(b, [{ edge: [edge, '+z'], kind: 'roundover', size: 0.25, fillet: 0, depth: 0, facing: 'face', allRound: false, start: 0, end: 20 }]);
+    if ('fault' in p) throw new Error(p.fault);
+    b = { ...b, profiles: p.profiles.map((q, i) => ({ id: `${id}-p${i}`, ...q })) };
+    const e = bandsFor(b, [{ edge, edging: 'm' }, { edge: '-x', edging: 'm' }], bandTypeOfKey);
+    if ('fault' in e) throw new Error(e.fault);
+    return { ...b, bands: e.bands };
+  };
+  it.each([['+y', 'the straight edge'], ['-y', 'the arched edge']] as const)(
+    'fu 634: a curved part with a profile and solid edging on %s (%s) turns, and the turn builds the same part', (edge, _where) => {
+      for (const rotation of [0, 180] as const) {
+        const b = featured('A', rotation, 0, edge);
+        const cs = turnCandidates(b);
+        expect(cs.map((t) => t.rotation)).toEqual([rotation === 0 ? 180 : 0]);
+        const t = cs[0]!;
+        expect(t.curves.length + t.profiles.length + t.bands.length).toBe(4);
+        expect(worldCurves(t)).toEqual(worldCurves(b));
+        expect(worldProfiles(t)).toEqual(worldProfiles(b));
+        expect(worldBands(t)).toEqual(worldBands(b));
+        expect(Math.abs(woodVolume(t) - woodVolume(b))).toBeLessThanOrEqual(1e-9);
+        expect(worldEdges(t)).toEqual(worldEdges(b));
+        expect(worldEdges(b).length).toBeGreaterThan(40);
+        expect(worldEdges(b).join().includes('NaN')).toBe(false);
+        expect(strips(t, [EDGING]).map((q) => [q.finished, q.length])).toEqual(strips(b, [EDGING]).map((q) => [q.finished, q.length]));
+        expect(strips(b, [EDGING]).length).toBeGreaterThan(0);
+      }
+    });
+
+  it('fu 634: two such aprons at turns 0 and 180 link, and each world part keeps its features where they were', () => {
+    const a = featured('A', 0, 0, '-y');
+    const b = featured('B', 180, 40, '-y');
+    expect(alignedTo(a, b)).toBeNull();
+    const before: SloydDocument = { ...createDocument('T'), boards: [a, b], bandTypes: [EDGING] };
+    const doc = linkByRole(before, new Map([['A', 'apron'], ['B', 'apron']]));
+    expect(doc.shapes).toHaveLength(1);
+    for (const [p, q] of worldParts(doc).map((w, i) => [w, worldParts(before)[i]!] as const)) {
+      expect(boardExtents(p)).toEqual(boardExtents(q));
+      expect(worldCurves(p)).toEqual(worldCurves(q));
+      expect(worldProfiles(p)).toEqual(worldProfiles(q));
+      expect(worldBands(p)).toEqual(worldBands(q));
+      expect(worldEdges(p)).toEqual(worldEdges(q));
+    }
   });
 });
 

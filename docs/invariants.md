@@ -1736,7 +1736,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     non-preset curve can still raise a check fault the model cannot see (fu 632). **Linking (B4, B11):** `alignedTo` re-keys
     curve ids to the representative's (index-wise `sameCurve`), and `turnCandidates` re-stores an arched-only part's curves per
     turn (`worldCurves` then `curvesFor` with the exact set and `known`, `archStations`; a turn whose curves fault gives no
-    candidate); a part with carried curves, or with curves AND any profile or band, takes no turn (fu 634), and an arch stored
+    candidate); a part with carried curves takes no turn; one with curves AND profiles or bands turns since fu 634 (each feature
+    re-stored on its world form; measured to build the same wood, edges and strips), and an arch stored
     from its FARTHER end cannot link through a turn (fu 635). **The change list:** `diffDesigns` `'curves'` lines (added,
     removed, `now <rise>`, `now from a to b` — a span line only when the stored key AND the world place or extent differ,
     Ruling 14's rule —; a notch that stays a notch never prints its rise; none for a carried part); `KEEP_LINE` names curves. The

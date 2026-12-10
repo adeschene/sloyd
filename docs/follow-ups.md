@@ -9217,6 +9217,15 @@ part's curves per turn (AI-curves spec B4, B11), but a part with curves AND any 
 no turn (B4, B10). So two equal edged and arched aprons written at different turns stay separate parts. Not a regression: curved
 parts never turned before this round.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-10 on branch `followups-2026-12-10e` (the user picked it; no schema change). Why B4 excluded them was found
+first: the spec's non-goal was about SHOWING profiles and bands on a curved part to the model (stations along an arched side), not about
+turning. Measured with the guard lifted: a chiral arched apron with a round-over and solid edging, on every posture, with the features on
+the straight edge and on the arched edge, its turned candidate has equal `worldCurves`, `worldProfiles` and `worldBands`, the same volume
+(to an ulp), the same 56 or 67 drawn edges and the same strips; only the split into convex bodies differs (26 vs 23), which nothing reads
+as identity. The guard is lifted (`roleLinks.ts` `turnCandidates`); carried curves still take no turn. B4 and B10 amended in the
+AI-curves spec; inv 53/56's curve paragraph amended. Tests: `roleLinks.test.ts` (three "fu 634": the turn on each edge, at turns 0 and
+180, and two such aprons linking with every world feature and edge kept), replacing the old "a part with curves and a band/profile takes
+no turn"; mutated: the old guard, and the curve, profile and band re-stores each left unturned, each goes red.
 
 **635. An arch stored measured from its FARTHER end cannot link through a turn.** `curvesFor` always measures an arch from its
 NEARER end (ties `min`), so a turn candidate re-stores such an arch from the other end, its 180° twin never equals it by
