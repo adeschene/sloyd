@@ -9099,3 +9099,8 @@ second end cut stopped entering), fixed by keeping the count rule there. Browser
 calls were delegated ("use your best judgement") and decided as Claude's (fu 1006 (a)'s wording kept, 811 kept, 828's identity
 change accepted). MERGED `4990f26d`, DEPLOYED 2026-12-10 (`index-C7NU70Gk.js`).
 
+
+
+## Follow-ups 2026-12-10b (fu 736, 740, 456, 682; 1007)
+
+The user picked four ask-first bugs. fu 736 (Add apron between mirror-linked legs) had already been fixed by R10's reading of each leg as the trial has it; a mirrored-twin test now pins it. fu 740: Remove of a sound rect tenon shortens the part through `growForTenon` (Add's inverse, links included); a faulted tenon comes off with the length kept, so a stuck tenon can always be removed. fu 456: a leg moved past its top leaves its socket off the axis-line test; `orphanSockets` pairs such legs with unclaimed single through tilted rows on their axis, one to one both ways, so spindle holes and ambiguous cases are left alone; the note and Bore leg sockets read it. fu 682: `joinedKeep` keeps the dowel-connected structure of a kept part (a fixed point, transitive) with its Shape co-users; the advisor's review asked for a Refine round trip and a transitivity test, both added. fu 1007: the kept note's header claimed dowel holes had no words; on the user's "use your best judgement" the dowelled parts moved to their own sentence. Browser check 3/3 in the user's Chrome (one paid Refine, ≈ $0.05: the aprons came back as stored, 8 joints whole). MERGED `5106d062`, DEPLOYED 2026-12-10 (`index-BWW_C6I2.js`).
