@@ -38,7 +38,7 @@ import { mapWorld, storageKey, updateContainer } from './treeEdit';
 import {
   APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
   apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronOverlapNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
-  APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
+  APRON_SET_BACK_NO_MIDDLE, APRON_SET_BACK_RANGE, APRON_SHOULDER_RANGE, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
   apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet, apronLooseInUse,
@@ -260,6 +260,9 @@ export interface ApronOptions {
   /** Each leg bore's depth along the bit from its mouth; each apron bore's depth into the WOOD from its end cut. */
   legDepth: number;
   apronDepth: number;
+  /** fu 676: Add's typed set-back, the apron's distance INWARD from centred on the legs (toward the middle of the piece,
+   *  `setBackOffset`). Absent or 0: centred, byte for byte as before. */
+  setBack?: number;
 }
 
 /** The add plan (spec §3, §6.1), as `StretcherPlan`. */
@@ -293,6 +296,8 @@ export interface LooseApronOptions {
   material: string | null;
   /** `'round'` for round-ended shop-made mortises; null square (a Domino is round by its size). */
   ends: 'round' | null;
+  /** fu 676: as `ApronOptions.setBack`. */
+  setBack?: number;
 }
 
 /** The planned bores at one end (the apron's `min` end first): the leg, the dowels' world lines, the leg rows and the
@@ -421,8 +426,8 @@ export function apronPlan(doc: SloydDocument, legIds: [string, string], o: Apron
   if (legsRefuse) return legsRefuse;
   const container = parentPath(legs[0].id);
 
-  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: keep?.offset ?? 0 },
-    doc.units, [nameOf(legs[0]), nameOf(legs[1])]);
+  const f = keep ? apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: keep.offset },
+    doc.units, [nameOf(legs[0]), nameOf(legs[1])]) : addFrame(doc, legs, legIds, o, [nameOf(legs[0]), nameOf(legs[1])]);
   if (typeof f === 'string') return f;
   const tries = shifts(o, doc.units, keep && 'stagger' in keep ? keep.stagger : undefined);
   if (tries.length === 0) return APRON_TOO_FEW;
@@ -541,8 +546,7 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   // reached through no mirror, so legs in an assembly placed more than once plan as a dowel apron does: the apron goes INTO the
   // assembly and every placement gets it and its joints (the planner sees one placement; its other copies are outside the plan).
   const container = parentPath(legs[0].id);
-  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 },
-    doc.units, [nameOf(legs[0]), nameOf(legs[1])]);
+  const f = addFrame(doc, legs, legIds, o, [nameOf(legs[0]), nameOf(legs[1])]);
   if (typeof f === 'string') return f;
 
   const home = containerAt(doc, container)!;
@@ -832,6 +836,39 @@ export interface TenonApronOptions {
   /** Haunched tenons spec §6.3: each tenon gets a haunch toward world-UP to the apron's top (`haunchInset` 0), a third of the
    *  tenon length (rounded down, at least a grid step) long, and each leg mortise the matching step. Absent or false: today's plan. */
   haunched?: boolean;
+  /** fu 676: as `ApronOptions.setBack`. */
+  setBack?: number;
+  /** fu 708: the typed shoulders (each at least 0), top and bottom; absent: `APRON_TOP_SHOULDER` and `APRON_BOTTOM_SHOULDER`,
+   *  byte for byte as before. Read only through `shouldersOf`. */
+  shoulders?: { top: number; bottom: number };
+}
+
+/** The tenon's shoulders (fu 708): the typed pair, else the defaults. The ONE reader. */
+const shouldersOf = (o: Pick<TenonApronOptions, 'shoulders'>, units: Units): { top: number; bottom: number } =>
+  o.shoulders ?? { top: apronTopShoulder(units), bottom: apronBottomShoulder(units) };
+
+/** Add's typed set-back as the frame's signed cross offset (fu 676, the user's ruling 2026-12-10: inward from centred, toward the
+ *  middle of the piece, `outsideSign`'s middle): 0 for none; null when the set-back is above 0 but the centred apron's plane passes
+ *  within 1e-9 of that middle (a lone pair of legs: no inside to set it back toward), which Add refuses. The ONE place a set-back
+ *  becomes an offset. */
+function setBackOffset(doc: SloydDocument, legIds: [string, string], f0: ApronFrame, setBack: number | undefined): number | null {
+  if (!setBack) return 0;
+  const c = f0.axis === 0 ? 2 : 0;
+  const mid = pieceMiddle(worldParts(doc), parentPath(legIds[0]), f0.ends[0][1]);
+  if (Math.abs(f0.ends[0][c] - mid[c]) <= EPS) return null;
+  return -outsideSign(doc, legIds, f0) * setBack;
+}
+
+/** The frame Add plans (fu 676): `apronFrame` centred, then, for a set-back, again at its offset (`setBackOffset`). The set-back's
+ *  two refusals (`APRON_SET_BACK_RANGE`, `APRON_SET_BACK_NO_MIDDLE`) are decided here, after the centred frame's own. */
+function addFrame(doc: SloydDocument, legs: readonly [Board, Board], legIds: [string, string],
+  o: { top: number; width: number; thickness: number; setBack?: number }, names?: [string, string]): ApronFrame | string {
+  const f0 = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 }, doc.units, names);
+  if (typeof f0 === 'string' || o.setBack === undefined || o.setBack === 0) return f0;
+  if (!Number.isFinite(o.setBack) || o.setBack < 0) return APRON_SET_BACK_RANGE;
+  const off = setBackOffset(doc, legIds, f0, o.setBack);
+  if (off === null) return APRON_SET_BACK_NO_MIDDLE;
+  return apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: off }, doc.units, names);
 }
 
 /** The panel's default Tenon (spec §4.2): the apron thickness ÷ 3 rounded to the drag grid (`snapToGrid`): 1/4" for 3/4",
@@ -936,8 +973,9 @@ export function mortiseFor(leg: Board, entry: { face: Dimension; from: CutFrom }
 /** The tenon's section in the world at one apron (spec §4.1): its centre's world Y (the bottom shoulder up from the apron's
  *  bottom, then half the tenon's width) and its cross coordinate (the centre plane moved `offset` toward the outside). */
 function tenonCentre(o: Omit<TenonApronOptions, 'tenonLength'>, units: Units, cc: number, out: 1 | -1): { y: number; cross: number; width: number } {
-  const width = o.width - apronTopShoulder(units) - apronBottomShoulder(units);
-  return { y: o.top - o.width + apronBottomShoulder(units) + width / 2, cross: cc + out * o.offset, width };
+  const sh = shouldersOf(o, units);
+  const width = o.width - sh.top - sh.bottom;
+  return { y: o.top - o.width + sh.bottom + width / 2, cross: cc + out * o.offset, width };
 }
 
 /** A stored haunched tenon's strip as `mortiseFor` reads it (haunched tenons spec §6.3): `dir` world up or down along the
@@ -1043,7 +1081,8 @@ export function defaultTenonOffset(doc: SloydDocument, legIds: [string, string],
   const units = doc.units;
   const plain = apronTenonOffset(units);
   if (![o.top, o.width, o.thickness, o.tenon].every((v) => Number.isFinite(v) && v > 0) || o.tenon >= o.thickness) return plain;
-  if (o.width - apronTopShoulder(units) - apronBottomShoulder(units) <= 0) return plain;
+  const sh = shouldersOf(o, units);
+  if (!(sh.top >= 0 && sh.bottom >= 0) || o.width - sh.top - sh.bottom <= 0) return plain;
   const world = worldParts(doc);
   const legs = legIds.map((id) => world.find((b) => b.id === id)) as [Board | undefined, Board | undefined];
   if (!legs[0] || !legs[1]) return plain;
@@ -1153,17 +1192,19 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   const home = containerAt(doc, container)!;
   const name = keep?.name ?? uniqueName('Apron', [...home.boards, ...home.instances]);
   const T = o.thickness;
-  const tw = o.width - apronTopShoulder(units) - apronBottomShoulder(units);
+  const sh = shouldersOf(o, units);
+  const tw = o.width - sh.top - sh.bottom;
   // Add's typed tenon and offset; kept tenons (Fit again) are used as they are, judged by their own `rectTenonFaults` (step 7).
   if (!keep?.tenons) {
+    if (!(Number.isFinite(sh.top) && Number.isFinite(sh.bottom) && sh.top >= 0 && sh.bottom >= 0)) return APRON_SHOULDER_RANGE;
     if (o.tenon >= T || tw <= 0) return apronTenonFaulted(name, apronTenonWords('size'));
     if (!Number.isFinite(o.offset) || o.offset < 0 || o.offset >= (T - o.tenon) / 2) return APRON_TENON_OFFSET_RANGE;
   }
   const legsRefuse = legRefusal(doc, legs, nameOf, apronMirrored);
   if (legsRefuse) return legsRefuse;
 
-  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: T, offset: keep?.offset ?? 0 }, units,
-    [nameOf(legs[0]), nameOf(legs[1])]);
+  const f = keep ? apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: T, offset: keep.offset }, units,
+    [nameOf(legs[0]), nameOf(legs[1])]) : addFrame(doc, legs, legIds, { ...o, thickness: T }, [nameOf(legs[0]), nameOf(legs[1])]);
   if (typeof f === 'string') return f;
   // Add's typed offset toward an outside a linked mate's apron would need the other way (AT-SD10; Fit keeps its tenons).
   if (!keep?.tenons && o.offset > 0) {
@@ -1192,7 +1233,7 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     ? { haunchFrom: (widthFrom === 'min' ? 'max' : 'min') as CutFrom, haunchInset: 0, haunchLength: Math.max(floorToGrid(L / 3, units), snapStep(units)) }
     : {};
   const tenons: RectTenon[] = kept ? [kept[0], kept[1]] : (['min', 'max'] as const).map((end) => ({
-    id: nextId(), end, length: L, width: tw, widthFrom, widthInset: apronBottomShoulder(units),
+    id: nextId(), end, length: L, width: tw, widthFrom, widthInset: sh.bottom,
     thickness: o.tenon, thicknessFrom, thicknessInset: (T - o.tenon) / 2 - o.offset, ...haunch,
   }));
   const apron = withRectTenons(plain, tenons);

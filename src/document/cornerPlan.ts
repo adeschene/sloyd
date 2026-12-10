@@ -236,7 +236,7 @@ export function zoneHits(b: Board, n: NotedZone, bandTypes: readonly BandType[])
 /** The kept overlaps of `b`'s STORED zones (`zones`), keyed `kind|id|dim|end` (fu 660): the planner exempts exactly these at the
  *  same end, so an overlap already there is kept and anything else (a new feature, one only a deeper re-plan reaches, one at the
  *  other end) is judged as on a first plan. A part with no stored zone gives the empty set: a first plan is unchanged. */
-export function keptAt(b: Board, zones: readonly NotedZone[], bandTypes: readonly BandType[]): ReadonlySet<string> {
+function keptAt(b: Board, zones: readonly NotedZone[], bandTypes: readonly BandType[]): ReadonlySet<string> {
   const out = new Set<string>();
   for (const n of zones) for (const f of zoneHits(b, n, bandTypes)) out.add(`${f.kind}|${f.id}|${n.z.dim}|${n.z.end}`);
   return out;
