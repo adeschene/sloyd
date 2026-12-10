@@ -4,6 +4,7 @@ import type { Hole } from './holes';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
 import { mirrorDim, mirrorPart } from './frames';
+import { camFloorRefusal } from './holeText';
 import { camFloorPast, camPairRows, camPartners, camRole, camRowIds, separatesPair } from './camBolt';
 import { BOLT, CAM, camPart, hafele } from './camBoltFixtures';
 import type { Board, HoleRow, ShapedBoard } from './types';
@@ -292,16 +293,31 @@ describe('camFloorPast (fu 599)', () => {
   it('null for a recognised pair, a bolt off the cam axis, and a third-hole meeting', () => {
     const ok = pair(hafele(0.75));
     expect(camFloorPast(ok.c, ok.k)).toBeNull();
-    const off = pair(camPart({ thickness: 0.75, holes: [{ ...CAM, depth: mm(9.5) }, { ...BOLT, depth: mm(24), inset: 0.375 + mm(1) }] }));
-    expect(camFloorPast(off.c, off.k)).toBeNull();                                          // clause 3
+    const off = pair(camPart({ thickness: 0.75, holes: [{ ...CAM, depth: mm(9.5) }, { ...BOLT, depth: mm(24), station: mm(37) + mm(1) }] }));
+    expect(camFloorPast(off.c, off.k)).toBeNull();                                          // clause 3 (the bolt's width station moved)
     const wide = pair(camPart({ thickness: 0.75, holes: [{ ...CAM, depth: mm(9.5) }, { ...BOLT, depth: mm(24), inset: 0.375, diameter: mm(15) }] }));
     expect(camFloorPast(wide.c, wide.k)).toBeNull();                                        // clause 5
     const shortBolt = pair(camPart({ thickness: 0.75, holes: [{ ...CAM, depth: mm(9.5) }, { ...BOLT, depth: mm(10), inset: 0.375 }] }));
     expect(camFloorPast(shortBolt.c, shortBolt.k)).toBeNull();                              // clause 6
-    // A third hole parallel to the cam (same axis) is no bolt: null, in both orders.
-    const hs = holesFor(camPart({ thickness: 0.75, holes: [{ ...CAM, depth: mm(9.5) }, { ...CAM, id: 'third', inset: 3 }] }));
-    expect(camFloorPast(hs[0]!, hs[hs.length - 1]!)).toBeNull();
-    expect(camFloorPast(hs[hs.length - 1]!, hs[0]!)).toBeNull();
+    // A genuine third hole the cam meets (an edge bore high in the cam running on through it: clause 6; not past-centre) is no near miss.
+    const three = holesFor(camPart({ thickness: 0.75, holes: [{ ...CAM, depth: mm(9.5) }, { ...BOLT, id: 'third', depth: mm(40), inset: 0.55 }] }));
+    const cam = three.find((h) => h.row === 'cam')!;
+    const third = three.find((h) => h.row === 'third')!;
+    expect(camFloorCase(cam, third)).not.toBe('past-centre');
+    expect(camFloorPast(cam, third)).toBeNull();
+    expect(camFloorPast(third, cam)).toBeNull();
+  });
+  it('the else arm: a bolt end too far for the inscribed radius names t + r - DIP_MIN (a touching pair), not t + DIP_MIN', () => {
+    const b = hafele(0.75, mm(9.5), mm(30.335));   // s = 6.335 mm: inside the true radius, outside the 48-gon's flat
+    const { c, k, hs } = pair(b);
+    expect(camPartners(hs).size).toBe(0);
+    const r = camFloorPast(c, k)!;
+    expect(Math.abs(r.past - (0.375 + mm(4) - DIP_MIN))).toBeLessThan(1e-12);
+    const size = (d: number) => camPartners(holesFor(hafele(0.75, d, mm(30.335)))).size;
+    expect(size(r.past - 1e-6)).toBe(0);           // dipping just short of `past`: clause 6 fails on the inscribed radius
+    expect(size(r.past + 1e-6)).toBe(4);           // touching just past it pairs (the boundary itself is inclusive)
+    expect(size(0.375 + DIP_MIN + 1e-6)).toBe(0);    // the dipping arm's depth does NOT pair here
+    expect(camFloorRefusal({ index: 0, kind: 'meets-hole', camFloor: { past: r.past, max: 1 } }, { display: 'metric-mm', precision: 16 })).toContain('at least 13.6 mm deep');
   });
 });
 

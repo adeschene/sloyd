@@ -433,3 +433,18 @@ describe('a recognised cam pair is exempt from meets-hole (cam-and-bolt ยง3.2, ย
     }
   });
 });
+
+describe('camFloor only on a floor near miss (fu 599)', () => {
+  const hitOf = (holes: HoleRow[], row: number) => {
+    const b = camPart({ holes });
+    return holeFaults(b, b.holes![row]!).find((f) => f.kind === 'meets-hole')!;
+  };
+  it('the near miss carries camFloor; a third hole that is the meeting does not', () => {
+    const cam = { ...CAM, depth: mm(9.5) };
+    expect(hitOf([cam, { ...BOLT }], 0).camFloor).toBeDefined();
+    const third = { ...BOLT, id: 'third', depth: mm(40), inset: 0.55 };
+    const f = hitOf([cam, third, { ...BOLT }], 0);
+    expect(f.other?.row).toBe('third');
+    expect(f.camFloor).toBeUndefined();
+  });
+});
