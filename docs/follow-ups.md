@@ -8957,6 +8957,7 @@ disc as well as the wall (a second window, in the floor).
 **600. Cam-and-bolt: hardware counted from a pair (ask first, inv 55).** A pair could add its cam, bolt and (chunk 2) the bolt's insert to the
 hardware list. Inv 55 says hardware is TYPED, never derived from holes, so this changes a rule.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
 
 **601. Cam-and-bolt: the build's deferred minors (the SDD ledger, by task).**
 - Task 1 (recogniser): the clause 2 and clause 5 tests cannot fail on their own (the guards are implied by clauses 4 and 6) — say so in a
@@ -9005,6 +9006,7 @@ in a part butting it) would let the line name its fitting. Not needed for correc
 (`groundedSet`): a (d)-style joined clause, as a seated tenon has, would have to read the joint from SHAPE (a cam pair in A and a coaxial bore in B)
 and hold A only toward the floor. Inv 39's prohibition on dropping (c) stands; this is a new clause, ask first.
 **Status:** open (feature; ask first, invs 38, 39).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
 
 **606. World-direction end words for the joint line and the Cam lock labels (build ruling R15).** The joint line says `min end` / `max end`
 in A's own frame, as the Holes panel's `Cam lock, min end` labels do; on a turned shelf these words do not match what the user sees. A copy
@@ -9048,6 +9050,7 @@ that offered to delete bores lining up with no bolt would need the same "loose" 
 B's panel says nothing, though B holds the bores that moved. Showing it there needs the planner run from B's side (B's own pair is not
 what the planner reuses) or a search of every part butting B's face.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
 
 **610. A partial match after one bore is deleted.** A user who deleted one of a fitting's old bores gets a fresh set and a stray, as before
 this round: the fit adopts only a COMPLETE set of the missing bores shifted by one common offset (spec §8, "No partial match").
@@ -9596,6 +9599,7 @@ belongs in the re-fit too, one call to `holesZoneRefusal` per written leg.
 link their rows to a hardware type themselves (Hinge cup → Hinge; a cam pair → Cam lock + Cam bolt). Needs a type to exist first (types
 are per document and have none built in), so the preset would have to offer or create one.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
 
 **666. One per N holes.** A link counts PER HOLE; a dowel through two parts, or a screw per two holes, wants a fraction (half per hole).
 Today the user links a dowel on one part only, or types the count by hand.
@@ -10472,10 +10476,12 @@ action refuses an end that already has slots (`splineAlready`: remove its slots 
 pattern, the stretcher and apron precedents) would replace them in one undo entry.
 Note (2026-11-10): the biscuit planners now take a `PlanScope` argument (`only`, `sizeFor`) for Biscuit again (fu 836); the same seam would serve an "again" here.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
 
 **772. An across offset (spec §7.2, §10).** v1 centres each slot across the shared face's v (not a field). A case spline nearer the heel
 (the inside), for strength on a thin case side, needs an `Across` field and the Auto wall rule re-judged per side.
 **Status:** open (small feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
 
 **773. Splines drawn as solids, and the slot as a cavity (spec §5, §10; Task 5 review).** v1 draws a slot as LINES only (mouth, walls,
 floor in the edge set; no cavity in the mesh) and no spline solid anywhere. X-ray could show the spline as wood (it is hidden inside the
@@ -10747,6 +10753,7 @@ kerf's void; the Plans sheet draws the kerf's lines with no fill.
 rail shows the kerf fault); a re-plan action would re-key the corner (fu 771's sibling).
 Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the seam an "again" here would reuse.
 **Status:** open (feature; ask first).
+**Status:** PICKED 2026-12-10 by the user (follow-ups 2026-12-10g: 605 + 609, 600 + 665, 771 + 806, 772).
 
 **807. Joint callouts naming keys (spec §2).** The Plans key keys each kerf (`Miter key …`), but the joint callouts name no key joint
 (fu 778's sibling).
