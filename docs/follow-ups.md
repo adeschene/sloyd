@@ -13514,3 +13514,4 @@ Add only the real neighbour).
 with the tenons shortened to 7/16", so the mortises clear." (the length in the document's units). Pinned by its panel test. fu 794, 809,
 629, 634: none new.
 **Status:** open (owed: the user's review).
+**Status:** DECIDED 2026-12-10: the draft shown to the user, who answered "merge and deploy" with no change asked; kept as drafted.
