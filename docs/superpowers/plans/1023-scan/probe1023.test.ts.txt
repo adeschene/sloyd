@@ -1,0 +1,121 @@
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { flatDocument, migrateDocument } from './document';
+import { apronPlan, type TenonApronOptions, type LooseApronOptions } from './aprons';
+import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
+import { endToEnd } from './sweepFixtures';
+import { mortiseFaults, mortisesOf } from './mortises';
+import { mortiseJoints } from './mortiseJoints';
+import { looseTenonJoints } from './looseTenons';
+import { looseTenonPlan, applyLooseTenons } from './looseTenonPlan';
+import { mortiseToFitPlan } from './mortiseFit';
+import { rectTenonsOf } from './rectTenons';
+import { joinPath, worldParts } from './tree';
+
+import type { Board, CurveCut, DominoSize, ProfileCut, SloydDocument } from './types';
+import * as FR from './featureRegions';
+import { mortiseFrame } from './mortises';
+
+const SIZES = [1 / 8, 3 / 16, 1 / 4, 5 / 16, 3 / 8];
+type Arris = [face: 'min' | 'max', from: 'min' | 'max'];
+const ARRISES: Arris[] = [['max', 'min'], ['max', 'max'], ['min', 'min'], ['min', 'max']];
+const SETS: Arris[][] = [ARRISES, ...ARRISES.map((a) => [a])];
+
+type Extra = { fillet?: number; depth?: number };
+function legsWith(set: Arris[], kind: ProfileCut['kind'], size: number, extra: Extra = {}): SloydDocument {
+  const d = linkedTableDocument(false);
+  const profiles = set.map(([face, from], i) => {
+    const p = { ...endToEnd(`p${i}`, { across: 'width', from }, size, kind), face, ...extra } as ProfileCut & { fillet?: number };
+    if (kind === 'thumbnail') delete p.fillet;
+    return p;
+  });
+  return migrateDocument({ ...d, boards: d.boards.map((b) => ({ ...(b as Board), profiles })) });
+}
+/** A straight-edged notch through `through` on the leg's `vFrom` side, `h` deep, over the leg's top 8". */
+function notched(through: 'thickness' | 'width', vFrom: 'min' | 'max', h: number): SloydDocument {
+  const d = linkedTableDocument(false);
+  const c: CurveCut = { id: 'n', through, uFrom: 'min', vFrom, start: [20, 0],
+    segments: [{ type: 'line', to: [28, 0] }, { type: 'line', to: [28, h] }, { type: 'line', to: [20, h] }, { type: 'line', to: [20, 0] }] };
+  return migrateDocument({ ...d, boards: d.boards.map((b) => ({ ...(b as Board), curves: [c] })) });
+}
+/** Mortises the fu 1023 term meets and the old open one misses (0 in a tree without the new term). */
+function reach(doc: SloydDocument): number {
+  const floor = (FR as Record<string, unknown>).featureFloorMeetsBox as ((v: Board, f: FR.ShapedFeature, b: unknown, face: string) => boolean) | undefined;
+  if (!floor) return 0;
+  let n = 0;
+  for (const b of flatDocument(doc).boards) for (const m of mortisesOf(b)) {
+    const fr = mortiseFrame(b, m);
+    const pts = [...fr.mouth, ...fr.bottom];
+    const box = Object.fromEntries((['length', 'width', 'thickness'] as const).map((d, i) => [d, [Math.min(...pts.map((p) => p[i]!)), Math.max(...pts.map((p) => p[i]!))]]));
+    const { view, features } = FR.shapedFeatures(b);
+    if (features.some((f) => floor(view, f, box, m.face) && !FR.featureMeetsBox(view, f, box as never))) n += 1;
+  }
+  return n;
+}
+const PAIRS: [string, string][] = [['Front left', 'Front right'], ['Front left', 'Back left']];
+
+/** The applied document's reading: every mortise's faults, and the recognisers' counts. */
+function reading(doc: SloydDocument) {
+  const flat = flatDocument(doc);
+  const faulted = flat.boards.flatMap((b) => mortisesOf(b).map((m) => mortiseFaults(b, m, flat.bandTypes).join('+')).filter((x) => x !== ''));
+  return { faulted, mj: mortiseJoints(flat).length, lj: looseTenonJoints(flat).length, reach: reach(doc) };
+}
+const mortiseTable = (doc: SloydDocument) => worldParts(doc).filter((b) => mortisesOf(b).length > 0)
+  .map((b) => `${b.name}:${mortisesOf(b).map((m) => [m.face, m.from, m.station, m.inset, m.long, m.short, m.depth, m.ends ?? '', m.domino ?? ''].join(',')).join(';')}`).join('|');
+
+it('probe', () => {
+  const out: string[] = [];
+  const rec = (k: string, r: unknown) => out.push(JSON.stringify({ k, r }));
+  const variants: [string, SloydDocument][] = [['none', legsWith([], 'roundover', 0.25)]];
+  for (const [si, set] of SETS.entries()) for (const size of SIZES) {
+    for (const fillet of [1 / 16, 1 / 8]) for (const kind of ['roundover', 'cove', 'ogee'] as const) variants.push([`s${si}-${kind}f${fillet}-${size}`, legsWith(set, kind, size, { fillet })]);
+    variants.push([`s${si}-bead-${size}`, legsWith(set, 'bead', size, { fillet: 1 / 16 })]);
+    for (const depth of [1 / 16, 1 / 8, 3 / 16]) if (depth < size) variants.push([`s${si}-thumbnail${depth}-${size}`, legsWith(set, 'thumbnail', size, { depth })]);
+  }
+  for (const through of ['thickness', 'width'] as const) for (const vFrom of ['min', 'max'] as const) for (const h of [3 / 16, 1 / 4, 5 / 16, 3 / 8, 7 / 16, 1 / 2])
+    variants.push([`n-${through}-${vFrom}-${h}`, notched(through, vFrom, h)]);
+  for (const [vk, doc] of variants) for (const [a, b] of PAIRS) {
+    const ids = pairNamed(doc, a, b);
+    const base = `${vk}|${a}-${b}`;
+    for (const tenon of [1 / 4, 5 / 16, 3 / 8]) for (const tenonLength of [1 / 2, 1, 1.0625, 1.125, 1.1875, 1.25, 1.3125, 1.375]) for (const offset of [0, 1 / 8, 1 / 4])
+      for (const haunched of [false, true]) for (const setBack of [0, 1 / 4, 3 / 8, 1 / 2, 5 / 8, -1 / 4, -1 / 2]) {
+        const o: TenonApronOptions = { joint: 'tenons', top: 27, width: 3, thickness: 0.75, tenon, tenonLength, offset, haunched, setBack };
+        const k = `${base}|T${tenon},${tenonLength},${offset},${haunched ? 'h' : ''},${setBack}`;
+        let p;
+        try { p = apronPlan(doc, ids, o); } catch (e) { rec(k, `THROW ${(e as Error).message}`); continue; }
+        if (typeof p === 'string') { rec(k, p); continue; }
+        const applied = applyApronPlan(doc, p);
+        rec(k, { t: mortiseTable(applied), ...reading(applied) });
+        // Mortise to fit: the apron alone (its tenons, no leg mortises), each tenon fitted.
+        const apronOnly = applyApronPlan(doc, { ...p, legs: [] });
+        const apronId = joinPath(p.container, p.apron.id);
+        for (const t of rectTenonsOf(worldParts(apronOnly).find((x) => x.id === apronId)!)) {
+          let f;
+          try { f = mortiseToFitPlan(apronOnly, apronId, t.id); } catch (e) { rec(`${k}|fit${t.id}`, `THROW ${(e as Error).message}`); continue; }
+          rec(`${k}|fit${t.id}`, typeof f === 'string' ? f : JSON.stringify(f).length);
+        }
+      }
+    for (const domino of [null, '5x30', '6x40', '8x40'] as (DominoSize | null)[]) for (const ends of [null, 'round'] as const) for (const setBack of [0, 1 / 4, 3 / 8, 1 / 2, 5 / 8, -1 / 4, -1 / 2]) {
+      if (domino && ends) continue;
+      const o: LooseApronOptions = { joint: 'loose', top: 27, width: 3, thickness: 0.75, domino, material: null, ends, setBack };
+      const k = `${base}|L${domino},${ends},${setBack}`;
+      let p;
+      try { p = apronPlan(doc, ids, o); } catch (e) { rec(k, `THROW ${(e as Error).message}`); continue; }
+      if (typeof p === 'string') { rec(k, p); continue; }
+      const applied = applyApronPlan(doc, p);
+      rec(k, { t: mortiseTable(applied), ...reading(applied) });
+      // The loose-tenon planner direct, typed depths, on the bare apron butted between the legs.
+      const bare = applyApronPlan(doc, { ...p, legs: [], apron: { ...p.apron, mortises: undefined } as Board });
+      const apronId = joinPath(p.container, p.apron.id);
+      for (const depth of [null, 1, 1.0625, 1.125, 1.1875, 1.25, 1.3125]) for (const rows of [null, 1] as const) {
+        const kk = `${k}|D${depth},${rows}`;
+        let q;
+        try { q = looseTenonPlan(bare, [ids[0], apronId, ids[1]], { thickness: null, width: null, depth, count: null, domino, material: null, rows, ends }); } catch (e) { rec(kk, `THROW ${(e as Error).message}`); continue; }
+        if (typeof q === 'string') { rec(kk, q); continue; }
+        const ap = applyLooseTenons(bare, q);
+        rec(kk, { j: q.joints, s: q.skipped.map((x) => x.reason), t: mortiseTable(ap), ...reading(ap) });
+      }
+    }
+  }
+  writeFileSync(process.env.PROBE_OUT!, out.join('\n') + '\n');
+}, 3_600_000);

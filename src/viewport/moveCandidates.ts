@@ -1,5 +1,5 @@
 import { guideCandidates, isCovered, lineFaceCandidates, sharesStorageWith, snapPointsFor } from '../document/document';
-import type { Board, Guide, SnapPoint } from '../document/document';
+import type { BandType, Board, Guide, SnapPoint } from '../document/document';
 import { visibleBoards, visibleGuides } from '../store/visibility';
 import { SCENE_EXTENT } from './extent';
 
@@ -47,7 +47,9 @@ export function moveCandidates(
   showGuides: boolean,
   keyOf?: (path: string) => string | null,
   hiddenGuideIds: readonly string[] = [],
+  bandTypes?: readonly BandType[],
 ): SnapPoint[] {
+  const pointsOf = (b: Board) => snapPointsFor(b, bandTypes);   // fu 783: judged with the band types, as drawn
   // ONE filter, once, at the top (selectable-guides spec §3.5): a hidden guide offers no point, no crossing (lineCrossings
   // sees only these) and no line-face hit.
   const shownGuides = visibleGuides(guides, hiddenGuideIds);
@@ -63,10 +65,10 @@ export function moveCandidates(
   if (grabbing) {
     const targets = shown.filter((b) => !covered(b) && !sharesStorage(b));
     return [
-      ...targets.flatMap(snapPointsFor),
+      ...targets.flatMap(pointsOf),
       ...(showGuides ? guideCandidates(shownGuides, SCENE_EXTENT) : []),
       ...(showGuides ? lineFaceCandidates(shownGuides, targets, SCENE_EXTENT) : []),
     ];
   }
-  return shown.filter(covered).flatMap(snapPointsFor);
+  return shown.filter(covered).flatMap(pointsOf);
 }

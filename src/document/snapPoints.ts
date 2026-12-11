@@ -7,7 +7,7 @@ import type { P2 } from './curves';
 import { clippedRegion, cutRemovesNothing, stockProbe } from './cuts';
 import type { Point } from './cuts';
 import { DIMENSION_ORDER, axisFrame, boardExtents, fromWorldOffset, positionAxisOf, toWorldOffset } from './geometry';
-import type { Board, Cut, Guide, RectTenon, TapeAxis } from './types';
+import type { BandType, Board, Cut, Guide, RectTenon, TapeAxis } from './types';
 import { isAnyLine, isGuidePoint } from './types';
 import type { AnyLine, GuideLine } from './types';
 import { canonicalLine, lineThrough, newLineOf, sameLine, sameNewLine } from './lineModel';
@@ -182,9 +182,12 @@ function roundApexes(q: readonly (readonly number[])[]): number[][] {
  * with it). `stockProbe` still builds its own cell grid per call — reusing one grid would mean
  * reaching into `cuts.ts`'s private `grid()`, which stays unexported on purpose — and that
  * remainder was measured, not assumed, to be small.
+ *
+ * `bandTypes`: the document's (fu 783), so a mortise, miter slot, face slot or kerf is judged clean or faulted exactly as it is
+ * DRAWN (`holeDrawing`, `BoardMesh` pass them); without them any band reads as meeting it (the deciders' conservative rule).
  */
-export function boardSnapPoints(board: Board): BoardSnapPoint[] {
-  const points = preLeanSnapPoints(board);
+export function boardSnapPoints(board: Board, bandTypes?: readonly BandType[]): BoardSnapPoint[] {
+  const points = preLeanSnapPoints(board, bandTypes);
   // Splayed legs §6.2: built and filtered in the pre-lean placement, where `stockProbe`'s closed spans are exact, then
   // mapped through the lean. Not filtered after `fromWorld`: the inverse's round-trip noise (~1e-15) would drop a point
   // on a face out of a closed span. An unleaned part returns today's array itself.
@@ -193,7 +196,7 @@ export function boardSnapPoints(board: Board): BoardSnapPoint[] {
 }
 
 /** `boardSnapPoints` before the lean: today's lattice and feature points, in world inches of the pre-lean placement. */
-function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
+function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): BoardSnapPoint[] {
   const stored = board;
   board = geometryBoard(board);
   const [ex, ey, ez] = boardExtents(board);
@@ -259,7 +262,7 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
   // A FAULTED mortise (inv 16): its mouth outline clipped to the stock (`mortiseLines`), the clipped outline's ends offered
   // as its corners, and its centre only when it lies on the stock.
   for (const m of geometry.mortises) {
-    const clean = mortiseInStock(board, m.id);
+    const clean = mortiseInStock(board, m.id, bandTypes);
     const lines = clean ? null : mortiseLines(board, m, false);
     // A THROUGH mortise's exit is a drawn mouth too (through-tenons spec §7.2): its four corners and centre, the same way.
     // A STEPPED mortise's mouth (haunched tenons spec §7.2) adds the step's two outer corners (its outline's; none inside the
@@ -286,7 +289,7 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
   for (const s of miterSlotsOf(stored)) {
     const prism = slotPrism(stored, s);
     if (!prism) continue;
-    const clean = miterSlotInStock(stored, s);
+    const clean = miterSlotInStock(stored, s, bandTypes);
     const ring = prism.mouth;
     const c = [0, 1, 2].map((i) => (ring[0][i]! + ring[1][i]! + ring[2][i]! + ring[3][i]!) / 4);
     // A THROUGH slot opens into a rectangular cut (through splines spec §4a, inv 16): its corners are the ends of its mouth lines
@@ -307,7 +310,7 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
   // (`faceSlotLines`), the clipped outline's ends, and the centre only when it lies on the stock. Deduped against the lattice.
   for (const s of biscuitSlotsOf(stored)) {
     const ring = faceSlotPrism(stored, s).mouth;
-    const clean = biscuitSlotInStock(stored, s);
+    const clean = biscuitSlotInStock(stored, s, bandTypes);
     const c = [0, 1, 2].map((i) => (ring[0][i]! + ring[1][i]! + ring[2][i]! + ring[3][i]!) / 4);
     const corners = clean ? ring : faceSlotLines(stored, s, false).mouth.flat();
     const marks = [...corners.map((q) => [q, 'corner'] as const), ...(clean || onStock(stored, c) ? [[c, 'face-center'] as const] : [])];
@@ -322,7 +325,7 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
   for (const k of miterKeysOf(stored)) {
     const prism = keyPrism(stored, k);
     if (!prism) continue;
-    const pts: (readonly number[])[] = miterKeyInStock(stored, k)
+    const pts: (readonly number[])[] = miterKeyInStock(stored, k, bandTypes)
       ? [prism.near[0], prism.near[2], prism.far[0], prism.far[2]]
       : miterKeyLineSet(stored, k, false).filter((l) => l.outside).flatMap((l) => l.seg);
     for (const p of pts) {
@@ -610,8 +613,8 @@ export function cutSnapPoints(board: Board): BoardSnapPoint[] {
  * expressions that agree today are two places for a future rule to disagree
  * (follow-up 113).
  */
-export function snapPointsFor(board: Board): BoardSnapPoint[] {
-  return [...boardSnapPoints(board), ...cutSnapPoints(board)];
+export function snapPointsFor(board: Board, bandTypes?: readonly BandType[]): BoardSnapPoint[] {
+  return [...boardSnapPoints(board, bandTypes), ...cutSnapPoints(board)];
 }
 
 /**

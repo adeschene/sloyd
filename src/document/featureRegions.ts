@@ -64,8 +64,9 @@ export function featureMeetsBox(view: Board, f: ShapedFeature, box: Region): boo
 /** `featureMeetsBox` CLOSED (fu 780): touching meets on both conditions — the box's `through` span reaches the curve's extent
  *  along `through` (widened at a stop, as `featureMeetsBox`) to within 1e-9, and `rectMeetsWaste` (closed) on its (u, v)
  *  projection; a swept profile `sweptWasteMeetsBox` (closed already). The slot-like deciders' term (`slotMeets`: splined miters
- *  spec §4, "touching counts as meeting"; keys and face slots likewise), CONSERVATIVE as the rest of `slotMeets`. Joinery's
- *  watch, the planners' probes, round tenons and mortises keep the OPEN `featureMeetsBox` (P4; inv 67's precedent). */
+ *  spec §4, "touching counts as meeting"; keys and face slots likewise), CONSERVATIVE as the rest of `slotMeets`. Mortises read
+ *  it closed on the depth axis only (`featureFloorMeetsBox`, fu 1023); joinery's watch, the planners' probes and round tenons
+ *  keep the OPEN `featureMeetsBox` (P4). */
 export function featureTouchesBox(view: Board, f: ShapedFeature, box: Region): boolean {
   if (f.swept) return sweptWasteMeetsBox(view, f.swept, box);
   const c = f.curve!;
@@ -74,6 +75,21 @@ export function featureTouchesBox(view: Board, f: ShapedFeature, box: Region): b
   if (!(Math.min(e1, b1) - Math.max(e0, b0) >= -OVERLAP)) return false;
   const [lo, hi] = inPlane(c, box);
   return rectMeetsWaste(localSegments(view, c), lo, hi);
+}
+
+/** How far `featureFloorMeetsBox` grows a box along its face axis: past `rectOverlapsWaste`'s 2·CURVE_EPS shrink and its
+ *  CURVE_EPS stretch, and past OVERLAP, so a floor exactly on the waste overlaps it; far below anything a part is made of. */
+const FLOOR_GROW = 8 * CURVE_EPS;
+
+/** A mortise's curve and profile term (fu 1023): CLOSED on `face` (the prism's depth axis: a floor on the waste is zero skin, as
+ *  `holeFaults` and the rectangular cuts' `boxMeets`) and OPEN in the face's plane (a wall on the waste's edge passes, as
+ *  `boxMeets`): the OPEN `featureMeetsBox` on the box grown by `FLOOR_GROW` along `face` only. Built on the open test, not by
+ *  shrinking the closed one in plane: the closed outline test takes a lone hit, and a profile TANGENT to the face at a mouth's
+ *  corner (a thumbnail's reach) or a long side past a steep arc's end yields one from float noise (`segArcHits`); the open
+ *  test needs a stretch of a side inside the waste (`wasteOnSegment`). A swept profile: `sweptWasteMeetsBox` (closed). */
+export function featureFloorMeetsBox(view: Board, f: ShapedFeature, box: Region, face: Dimension): boolean {
+  const [lo, hi] = box[face];
+  return featureMeetsBox(view, f, { ...box, [face]: [lo - FLOOR_GROW, hi + FLOOR_GROW] });
 }
 
 /**

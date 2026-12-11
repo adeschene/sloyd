@@ -6,7 +6,7 @@ import { acrossOf, bitVector, withinTiltBound } from './holeTilt';
 import { boardHoles, holeEnvelope, HOLE_EPS, HOLE_SEGMENTS, mm, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
 import { at, boreHull, clipSegment, cross, dot, hullOf, hullsMeet, len, prismPlanes, SIGNS, stadiumRings, unit, type Hull, type Quad } from './hulls';
 import { stockChecks } from './holeFaults';
-import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
+import { bandRegions, featureFloorMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
 import { endCutOf, tenonsOf, tenonZone } from './roundTenons';
@@ -479,10 +479,11 @@ export function mortiseHulls(b: Board): Hull[] {
  * - `off-flat`: a mouth corner past the face's edges (tangent allowed; the mouth is the corners' hull, so exact); a mouth
  *   corner on an angle cut's removed side (`stockChecks`' planes; linear, so the corners are the extremes: exact); the
  *   prism's box meeting a rectangular cut (`stockChecks`' regions), a dovetail zone, a finger-joint zone or a round tenon's
- *   zone (`boxMeets`: closed on the face axis, open in-plane, holes' rule), or a curve or profile (`featureMeetsBox`), or a
+ *   zone (`boxMeets`: closed on the face axis, open in-plane, holes' rule), or a curve or profile (`featureFloorMeetsBox`, the
+ *   same rule: a floor on the waste is zero skin, a wall on its edge passes; fu 1023, it was open on every axis before), or a
  *   band (`bandsMeet`: with `bandTypes`, each band's strip; without them, any band at all). The feature boxes are the WHOLE prism's, not the mouth's: a mouth's box has no extent on the face axis,
- *   which the open through-span test of `featureMeetsBox` never meets, and a feature reached below the face (a dado's floor
- *   at the bottom) must not go unreported — holes judge their whole span the same way.
+ *   and a feature reached below the face (a dado's floor at the bottom) must not go unreported — holes judge their whole span
+ *   the same way.
  * - `breaks-out`: a prism corner outside the stock box (in-plane tangent allowed; on the face axis the bottom reaching the
  *   far face is zero skin, holes' `tooDeep`) or on an angle cut's removed side. Exact: the prism is its corners' hull.
  * - `meets`: the prism meets another mortise's prism or any hole's bore, judged as its bounding prism along its bit
@@ -529,7 +530,7 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
 
   const { view, features } = shapedFeatures(b);
   const zones = [...checks.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region), ...tenonsOf(b).map((t) => tenonZone(b, t))];
-  const meetsFeatures = (bx: Region) => zones.some((r) => boxMeets(bx, r, m.face)) || features.some((x) => featureMeetsBox(view, x, bx)) || bandsMeet(b, m, bx, bandTypes);
+  const meetsFeatures = (bx: Region) => zones.some((r) => boxMeets(bx, r, m.face)) || features.some((x) => featureFloorMeetsBox(view, x, bx, m.face)) || bandsMeet(b, m, bx, bandTypes);
   // A through mortise's EXIT mouth is judged as the entry is (within the opposite face's edges, on kept wood).
   const mouths = isThrough(m) ? [...fr.mouth, ...fr.bottom] : fr.mouth;
   const offFlat = mouths.some((p) => inPlane.some((i) => outside(p, i)))

@@ -54,6 +54,8 @@ export function TapeTool({ showGuides = true, hidden = false }: { showGuides?: b
   const hiddenIds = useStore((s) => s.hiddenIds);
   const section = useStore((s) => s.section);
   const guides = useStore((s) => s.doc.guides);
+  // fu 783: a slot's or mortise's points are judged with the band types, as it is drawn.
+  const bandTypes = useStore((s) => s.doc.bandTypes);
   // A hidden guide is no target, nor any crossing or face hit of it (selectable-guides spec §3.5); filtered in the memos
   // below, never in a selector (inv 43).
   const hiddenGuideIds = useStore((s) => s.hiddenGuideIds);
@@ -134,12 +136,12 @@ export function TapeTool({ showGuides = true, hidden = false }: { showGuides?: b
       const shown = visibleBoards(boards, hiddenIds);
       const shownGuides = visibleGuides(guides, hiddenGuideIds);
       return [
-        ...shown.flatMap(snapPointsFor),
+        ...shown.flatMap((b) => snapPointsFor(b, bandTypes)),
         ...(showGuides ? guideCandidates(shownGuides, SCENE_EXTENT) : []),
         ...(showGuides ? lineFaceCandidates(shownGuides, shown, SCENE_EXTENT) : []),
       ].filter((p) => keepsCandidate(section, p));
     },
-    [tool, boards, hiddenIds, guides, hiddenGuideIds, showGuides, section],
+    [tool, boards, hiddenIds, guides, hiddenGuideIds, showGuides, section, bandTypes],
   );
 
   // Memoised beside the candidates: the handlers close over it (construction-lines spec §4).
