@@ -211,7 +211,7 @@ describe('CutList', () => {
            { name: 'Rail', material: 'pine', thickness: 0.75, length: 30, width: 5 });
       render(<CutList onClose={() => {}} shop={shop()} />);
       const buying = screen.getByRole('region', { name: 'Buying' });
-      expect(within(buying).getByText('Oak — 4/4 (3/4" parts): buy 2.60 bd ft (2.00 bd ft net × 1.3) · $26.00')).toBeInTheDocument();
+      expect(within(buying).getByText('Oak — 4/4 (3/4" parts): buy 2.60 bd ft (2.00 bd ft at 4/4 × 1.3) · $26.00')).toBeInTheDocument();
       expect(within(buying).getByText('Buy 1 × 1×6 × 8′ · $12.00')).toBeInTheDocument();
       expect(within(buying).getByText('Estimated materials: $38.00')).toBeInTheDocument();
       expect(within(buying).getByRole('img', { name: '1×6 × 8′ — board 1, 1 part' })).toBeInTheDocument();

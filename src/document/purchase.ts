@@ -520,12 +520,14 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     if (buying.mode === 'board-foot' && !isSheetGood(m)) {
       const price = buying.pricePerBoardFoot;
       let sum = 0;
-      const line = (what: string, net: number) => {
+      // `basis` names what the board feet before waste are: `net` (finished volume), or on a rough line `at 4/4` (the tallied
+      // volume; fu 1029, the user's wording).
+      const line = (what: string, net: number, basis = 'net') => {
         const buy = net * buying.wasteFactor;
         bought.set(m, (bought.get(m) ?? 0) + buy);
         const cost = price === null ? null : (buy / INCHES_PER_BOARD_FOOT) * price;
         sum += cost ?? 0;
-        return `${what}: buy ${formatBoardFeet(buy)} (${formatBoardFeet(net)} net × ${buying.wasteFactor}) · ${priceText(cost)}`;
+        return `${what}: buy ${formatBoardFeet(buy)} (${formatBoardFeet(net)} ${basis} × ${buying.wasteFactor}) · ${priceText(cost)}`;
       };
       // fu 786 (the user's ruling): splines, keys and loose tenons are resawn from the material's own lumber, so each thickness of
       // them FOLDS into the line of the THINNEST group of the material at least as thick (the board they come out of with the
@@ -567,7 +569,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
         }
         const classes = QUARTERS.filter((q) => byClass.has(q));
         const fold = new Map<Quarter, { volume: number; what: string[] }>();
-        const ownRough: [string, number][] = [];
+        const ownRough: [string, number, string][] = [];
         for (const [sets, ownLabel, part] of thin) {
           for (const ps of sets) {
             const t = ps[0]!.thickness;
@@ -578,9 +580,9 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
               continue;
             }
             const q = quarterFor(t, doc.units);
-            if (q === null) ownRough.push([ownLabel(t), net(ps)]);
+            if (q === null) ownRough.push([ownLabel(t), net(ps), 'net']);
             else {
-              ownRough.push([ownLabel(t, `${label} ${q.name}`), (net(ps) / t) * q.tally]);
+              ownRough.push([ownLabel(t, `${label} ${q.name}`), (net(ps) / t) * q.tally, `at ${q.name}`]);
             }
           }
         }
@@ -590,11 +592,11 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
           const e = fold.get(q);
           const head = `${label} — ${q.name} (${ts.join(', ')} parts)`;
           const volume = c.area * q.tally;
-          return e ? line(foldedStockLabel(head, e.what), volume + e.volume) : line(head, volume);
+          return e ? line(foldedStockLabel(head, e.what), volume + e.volume, `at ${q.name}`) : line(head, volume, `at ${q.name}`);
         });
         const thickOrder = tooThick.sort((a, b) => a.group.thickness - b.group.thickness);
         for (const { group, volume } of thickOrder) roughLines.push(line(group.label, volume));
-        for (const [what, v] of ownRough) roughLines.push(line(what, v));
+        for (const [what, v, basis] of ownRough) roughLines.push(line(what, v, basis));
         const roughNotes = thickOrder.map(({ group: g }) => `${g.label}: thicker than 16/4, priced at its own thickness`);
         return { material: m, label, mode: 'board-foot', lines: roughLines, notes: roughNotes, layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
       }

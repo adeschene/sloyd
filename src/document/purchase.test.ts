@@ -34,7 +34,7 @@ describe('buildPurchase — by the board foot', () => {
     // fu 271: rough lumber. 48 × 6 = 288 in² × 1" (a 3/4" part is bought as 4/4) = 288 in³ = 2 bd ft net; × 1.3 = 2.60 bd ft; × $10 = $26.00.
     const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 } });
     const p = purchase([createBoard({ name: 'Top', material: 'walnut', length: 48, width: 6, thickness: 0.75 })], shop);
-    expect(p.entries[0]!.lines).toEqual(['Walnut — 4/4 (3/4" parts): buy 2.60 bd ft (2.00 bd ft net × 1.3) · $26.00']);
+    expect(p.entries[0]!.lines).toEqual(['Walnut — 4/4 (3/4" parts): buy 2.60 bd ft (2.00 bd ft at 4/4 × 1.3) · $26.00']);
     expect(p.entries[0]!.cost).toBeCloseTo(26, 12);
   });
 });

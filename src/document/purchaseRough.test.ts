@@ -56,7 +56,7 @@ describe('Buying a board-foot material rough', () => {
     // 48 x 6 = 288 in² x 1" = 288 in³ = 2 bd ft; x 1.3 = 2.60; x $10 = $26.
     const bought = new Map<string, number>();
     const p = buy(docOf([walnut('a', 0.75)]), shopWith({ walnut: W() }), bought);
-    expect(p.entries[0]!.lines).toEqual(['Walnut — 4/4 (3/4" parts): buy 2.60 bd ft (2.00 bd ft net × 1.3) · $26.00']);
+    expect(p.entries[0]!.lines).toEqual(['Walnut — 4/4 (3/4" parts): buy 2.60 bd ft (2.00 bd ft at 4/4 × 1.3) · $26.00']);
     expect(p.entries[0]!.cost).toBeCloseTo(26, 12);
     expect(bought.get('walnut')).toBeCloseTo(2.6 * 144, 9);
   });
@@ -64,8 +64,8 @@ describe('Buying a board-foot material rough', () => {
     // 4/4: (288 + 288) in² x 1" = 576 in³ = 4 bd ft; 8/4: 288 in² x 2" = 576 in³ = 4 bd ft. Each x 1.3 = 5.20, $52.00.
     const p = buy(docOf([walnut('a', 0.75), walnut('b', 0.625), walnut('c', 1.5)]), shopWith({ walnut: W() }));
     expect(p.entries[0]!.lines).toEqual([
-      'Walnut — 4/4 (5/8", 3/4" parts): buy 5.20 bd ft (4.00 bd ft net × 1.3) · $52.00',
-      'Walnut — 8/4 (1-1/2" parts): buy 5.20 bd ft (4.00 bd ft net × 1.3) · $52.00',
+      'Walnut — 4/4 (5/8", 3/4" parts): buy 5.20 bd ft (4.00 bd ft at 4/4 × 1.3) · $52.00',
+      'Walnut — 8/4 (1-1/2" parts): buy 5.20 bd ft (4.00 bd ft at 8/4 × 1.3) · $52.00',
     ]);
     expect(p.entries[0]!.notes).toEqual([]);
   });
@@ -85,8 +85,8 @@ describe('Buying a board-foot material rough', () => {
       const bought = new Map<string, number>();
       const p = buy(doc, shopWith({ walnut: W() }), bought);
       expect(p.entries[0]!.lines).toEqual([
-        'Walnut — 4/4 (13/16" parts): buy 2.60 bd ft (2.00 bd ft net × 1.3) · $26.00',
-        'Walnut — 5/4 (13/16" parts): buy 3.25 bd ft (2.50 bd ft net × 1.3) · $32.50',
+        'Walnut — 4/4 (13/16" parts): buy 2.60 bd ft (2.00 bd ft at 4/4 × 1.3) · $26.00',
+        'Walnut — 5/4 (13/16" parts): buy 3.25 bd ft (2.50 bd ft at 5/4 × 1.3) · $32.50',
       ]);
       expect(bought.get('walnut')).toBeCloseTo((288 + 360) * 1.3, 9);
     }
@@ -103,7 +103,7 @@ describe('Buying a board-foot material rough', () => {
   it('folded splines: the parts are tallied, the splines add their NET volume', () => {
     // (72 x 1 + 0.5390625) = 72.5390625 in³ = 0.5037 bd ft; x 1.3 = 94.30078 in³ = 0.6549 bd ft; x $100 = $65.49.
     const p = buy(frame('oak'), shopWith({ oak: O() }));
-    expect(p.entries[0]!.lines).toEqual(['Oak — 4/4 (3/4" parts) with the 1/8" splines: buy 0.65 bd ft (0.50 bd ft net × 1.3) · $65.49']);
+    expect(p.entries[0]!.lines).toEqual(['Oak — 4/4 (3/4" parts) with the 1/8" splines: buy 0.65 bd ft (0.50 bd ft at 4/4 × 1.3) · $65.49']);
   });
   it('folded splines into a class above 4/4: a 1" frame is 5/4, the splines fold into that line', () => {
     // The frame in 1" oak: 72 in² x 1.25" (5/4) = 90 in³; four splines 1-5/16 x 1 x 1/8 = 4 x 0.1640625 = 0.65625 in³ net.
@@ -112,7 +112,7 @@ describe('Buying a board-foot material rough', () => {
     const plan = splinePlan(doc, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
     if (typeof plan === 'string') throw new Error(plan);
     const p = buy(flatDocument(applySplines(doc, plan)), shopWith({ oak: O() }));
-    expect(p.entries[0]!.lines).toEqual(['Oak — 5/4 (1" parts) with the 1/8" splines: buy 0.82 bd ft (0.63 bd ft net × 1.3) · $81.84']);
+    expect(p.entries[0]!.lines).toEqual(['Oak — 5/4 (1" parts) with the 1/8" splines: buy 0.82 bd ft (0.63 bd ft at 5/4 × 1.3) · $81.84']);
   });
   it('a spline-only material gets its own line, tallied at 1"', () => {
     const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'maple' })) };
@@ -121,7 +121,7 @@ describe('Buying a board-foot material rough', () => {
     // Area 0.5390625 / (1/8) = 4.3125 in² x 1" = 4.3125 in³ = 0.02995 bd ft; x 1.2 = 5.175 in³ = 0.03594 bd ft; x $100 = $3.59.
     const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 100, wasteFactor: 1.2 } });
     const p = buy(flatDocument(applySplines(doc, plan)), shop);
-    expect(p.entries.find((e) => e.material === 'walnut')!.lines).toEqual(['Walnut 4/4 — 1/8" splines: buy 0.04 bd ft (0.03 bd ft net × 1.2) · $3.59']);
+    expect(p.entries.find((e) => e.material === 'walnut')!.lines).toEqual(['Walnut 4/4 — 1/8" splines: buy 0.04 bd ft (0.03 bd ft at 4/4 × 1.2) · $3.59']);
   });
 });
 
