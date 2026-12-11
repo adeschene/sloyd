@@ -990,6 +990,26 @@ describe('Materials & prices (lumber yield and cost spec §2.3, §4; custom mate
       expect(screen.getByRole('button', { name: /Glide/ })).toHaveTextContent('From your library');
     } finally { hardwareLibrary = []; }
   });
+  it('Save writes an edited hardware library once; a failed write reports your hardware library (fu 405)', async () => {
+    hardwareLibrary = [{ id: 'hl-glide', name: 'Glide', packSize: 1, pricePerPack: null }];
+    try {
+      await mountWithOneBoard();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Cut list' }));
+      await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+      setHardwareLibrary.mockClear();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Glide: pack size' }), { target: { value: '4' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Materials and prices' })).toBeNull());
+      expect(setHardwareLibrary).toHaveBeenCalledTimes(1);
+      expect(setHardwareLibrary).toHaveBeenCalledWith([{ id: 'hl-glide', name: 'Glide', packSize: 4, pricePerPack: null }]);
+      setHardwareLibrary.mockResolvedValueOnce(false);
+      await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Glide: pack size' }), { target: { value: '6' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(/Could not save your hardware library: this browser is not letting Sloyd store settings\.$/)).toBeInTheDocument();
+    } finally { hardwareLibrary = []; }
+  });
   it('a failed library write leaves the project edit standing; Save again adds no undo entry; a revert follows', async () => {
     const ash = { id: 'm-s-ash1', label: 'Ash', color: '#d8c8a8', kind: 'solid' as const };
     materialLibrary = [ash]; // read on mount: the library already holds Ash

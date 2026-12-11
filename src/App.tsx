@@ -1205,6 +1205,8 @@ export default function App() {
           bandTypes={doc.bandTypes}
           newHardware={newHardware}
           hardwareTypes={doc.hardwareTypes}
+          hardwareLibrary={hardwareLibrary.types}
+          hardwareLibraryReadFailed={hardwareLibrary.readFailed}
           hardwareUsedBy={(id) => hardwareUsedBy(doc, id)}
           hardwareLinkedBy={(id) => hardwareLinkedBy(doc, id)}
           units={doc.units}
@@ -1221,6 +1223,10 @@ export default function App() {
             if (plan.library) {
               if (await storage.setMaterialLibrary(plan.library)) setLibrary({ materials: plan.library, readFailed: false });
               else failed.push('your material library');
+            }
+            if (plan.hardwareLibrary) {
+              if (await storage.setHardwareLibrary(plan.hardwareLibrary)) setHardwareLibrary({ types: plan.hardwareLibrary, readFailed: false });
+              else failed.push('your hardware library');
             }
             if (await storage.setShopSettings(s)) {
               setShop(s);
