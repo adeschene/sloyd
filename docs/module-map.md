@@ -1308,7 +1308,7 @@ src/
 │   ├── purchase.ts       (by the piece: the cheapest of a plan per preferred opener when priced, fu 269) ShopSettings + defaultShop/validateShop (browser-level prices; built-in AND custom-shaped ids
 │   │                     validated by kind; a top-level `extra` folded back on read); buildPurchase (its optional `bought` map, fu 995: the stock volume each material's lines buy; the purchase itself unchanged): the cut
 │                         list's Buying section (bd ft × waste, packed boards swapped down to the cheapest size
-│                         that still holds them — a heuristic, sheets × price), every string built here (→ units);
+│                         that still holds them — a heuristic, sheets × price), every string built here (→ units); rough board-foot materials (fu 271; `MaterialBuying`'s `rough?: false`, absent = on, kept by `validateShop`) buy in quarters through the module-PRIVATE `Quarter`, `QUARTERS`, `quarterFor` and `isRough` (not exports): lines read `Walnut — 4/4 (5/8", 3/4" parts): buy …`, a part too thin for any class has its own line `Walnut 4/4 — 1/8" splines`, and thicker than 16/4 is priced at its own thickness with a note;
 │                         glue-ups (fu 268): gluePlan (N equal strips, the project's `stock.glueWidth` / `glueLength`, fu 557, passed as `GlueAllowances`; the thickness needing the fewest, ≤ GLUE_MAX_STRIPS, fu 564) ONLY where a part's
 │                         reason is `too wide` and it is not an edging strip; glueStripPart (the `#glue:` id → its part)
 │                         splines (splined miters §6): `list.splines.pieces` are packed with their material's parts by the piece (a row's
@@ -1708,7 +1708,7 @@ src/
 │                     end AND it is the same part, so a hidden rim dashes continuously); PartDiagram draws hole ellipses
 │                     (rx = r·sx, ry = r·sy), centre crosses, dashed sides and the hole notes (keyed by row); a tilted bore's
 │                     ellipse as a `<path>` of TILT_ELLIPSE_POINTS points in user units and its slanted band (`quad`);
-│                     MaterialsDialog ("Materials & prices": built-in prices, custom definitions + prices, library rows;
+│                     MaterialsDialog ("Materials & prices": built-in prices, the board-foot `Rough lumber (4/4, 5/4, 8/4…)` checkbox (aria `<Material>: rough lumber`, fu 271), custom definitions + prices, library rows;
 │                     one Save = one project edit + library + prices; refuses, never clamps) on materialsDraft.ts (THE
 │                     pure rows/refusals/planSave/rebaseRows) and MaterialDefinition; priceDraft.ts (THE price text, parse and keep
 │                     rule for all three sections: an untouched field keeps its stored price exactly, R13; every size field keeps its
