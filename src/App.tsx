@@ -1238,6 +1238,8 @@ export default function App() {
               useStore.getState().applyMaterials(plan.project, plan.assign ?? undefined, plan.bandTypes ?? undefined, plan.hardwareTypes ?? undefined);
             }
             const failed: string[] = [];
+            if (plan.unwritten?.library) failed.push('your material library');
+            if (plan.unwritten?.hardwareLibrary) failed.push('your hardware library');
             if (plan.library) {
               if (await storage.setMaterialLibrary(plan.library)) setLibrary({ materials: plan.library, readFailed: false });
               else failed.push('your material library');

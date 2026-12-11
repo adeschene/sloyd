@@ -31,7 +31,11 @@ export interface Row {
 export interface MaterialsPlan { project: CustomMaterial[]; library: CustomMaterial[] | null; assign: { ids: string[]; material: string } | null }
 /** The dialog's ONE Save: the materials' plan plus the project's band types (null: unchanged; edge banding spec §5.2),
  *  all written in the one project edit. */
-export interface SavePlan extends MaterialsPlan { bandTypes: BandType[] | null; hardwareTypes: HardwareType[] | null; hardwareLibrary: HardwareType[] | null }
+export interface SavePlan extends MaterialsPlan {
+  bandTypes: BandType[] | null; hardwareTypes: HardwareType[] | null; hardwareLibrary: HardwareType[] | null;
+  /** fu 1033: a library the person edited in this dialog whose Save-time read FAILED, so it is not written; App reports it as a failed write. */
+  unwritten?: { library: boolean; hardwareLibrary: boolean };
+}
 
 // Ruling P1 (metric display): stock and sheet sizes in the Materials dialog stay imperial.
 const lengthText = (v: number) => formatLength(v, imperialAt(64));

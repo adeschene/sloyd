@@ -325,10 +325,16 @@ export function MaterialsDialog({
       const was = openBuying.current![m];
       return was === undefined || was !== JSON.stringify(parsed[m]) || rows.find((r) => r.id === m)?.source === 'new';
     }));
+    const unwritten = {
+      library: fresh.materials.readFailed && !libraryReadFailed && result.library !== null,
+      hardwareLibrary: fresh.hardware.readFailed && !hardwareLibraryReadFailed && hardwareLibraryPlan !== null && !('refused' in hardwareLibraryPlan),
+    };
     const message = await onSave({
       shop: mergeShop(fresh.shop.settings, saved, changed),
       plan: { ...freshResult, bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan,
-        hardwareLibrary: freshHardware !== null && 'refused' in freshHardware ? null : freshHardware },
+        hardwareLibrary: freshHardware !== null && 'refused' in freshHardware ? null : freshHardware,
+        // An edit planned against the open-time lists whose store cannot be read now is not written, and must be reported (spec 1.1).
+        ...(unwritten.library || unwritten.hardwareLibrary ? { unwritten } : {}) },
     });
     setSaving(false);
     if (message === null) onClose();
