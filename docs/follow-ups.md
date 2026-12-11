@@ -19,7 +19,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 - **Open by decision:** 585 (guide points stay delete-and-replace, fu 130), 147, 163's residue (do not re-open unasked), 176, 207, 225,
   232, 241, 295, 315 (needs 232), 349 (ask first), 389 (ask first), 393(2) (left as is 2026-10-19), 396, 397 and 408 (only
-  when a real project needs it), the general across offset of 850 and 903 (only when a real project needs it; their reveal case closed 2026-12-02), 417 (ask first), 431 (left as is 2026-10-23; do not re-open unasked). Record-only: 401, 403, 409, 414, 418, 420, 422–428, 434, 435 (413, 429, 433 DEPLOYED 2026-12-09 `1ff81a0b`; 421 DEPLOYED 2026-12-10 `5424a64e`).
+  when a real project needs it), the general across offset of 850 and 903 (only when a real project needs it; their reveal case closed 2026-12-02), 417 (FIXED 2026-12-11, branch `bow-between-shoulders`), 431 (left as is 2026-10-23; do not re-open unasked). Record-only: 401, 403, 409, 414, 418, 420, 422–428, 434, 435 (413, 429, 433 DEPLOYED 2026-12-09 `1ff81a0b`; 421 DEPLOYED 2026-12-10 `5424a64e`).
 
 ## Owed to the user (index)
 
@@ -7120,6 +7120,7 @@ no longer `[0, 0]` and `bowFields` / `cornerFields` return null: the Curves row 
 arc and 3 lines", and the bench line drops its preset words. At the far end a Bow keeps its kind but spans less than the edge, and a Rise
 edit refits it across the tenon. Geometry, the gate and unjoin are correct. A fix needs a design decision (does a bow on a tenoned rail
 run between the shoulders?). **Status:** open (feature; ask the user first).
+**Status:** FIXED 2026-12-11 on branch `bow-between-shoulders` (the user's ruling: B, between the shoulders, with A as the fallback; shoulders read off the part itself), spec `docs/superpowers/specs/2026-12-11-sloyd-bow-between-shoulders-design.md`; copy review and browser check pending.
 
 **418. Tape on a hand-cut arc is counted whole (2026-10-22).** The visible run (joinery-features chunk 3, P13) clips a tape run
 chord by chord: a LINE chord loses the part inside any qualifying cut's (run, across) rectangle, but an ARC chord is counted whole.
