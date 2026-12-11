@@ -19,3 +19,7 @@ HMR trap), 48 × 6 at 3/4" and 5/8", 24 × 6 at 13/16", 21 mm, 1-1/2" and 4". Wa
 
 Outcome: 8/8 PASS. Screenshots: `/tmp/claude-chrome-screenshots-nRef4l/screenshot-1797001072271-2.jpg` (Buying),
 `/tmp/claude-chrome-screenshots-nRef4l/screenshot-1797001082373-3.jpg` (the checkboxes).
+
+## Row 9 (after copy review fu 1029)
+
+The user picked `at 4/4` over `net`: after reload, `Walnut — 4/4 (5/8", 3/4", 13/16" parts): buy 6.50 bd ft (5.00 bd ft at 4/4 × 1.3)`, `… (1.25 bd ft at 5/4 × 1.3)`, `… (2.00 bd ft at 8/4 × 1.3)`; the too-thick line keeps `net`. PASS.
