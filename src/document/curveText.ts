@@ -156,8 +156,10 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
     if (corner.start) {
       const { dim, at } = corner.start;
       const end = dim === u ? corner.uFrom : corner.vFrom;
-      if (cornerPlace(corner, board) === 'shoulder') return `${base} at the ${dim} ${end} shoulder ${radius}`;
-      return `${base} ${f(at)} from the ${dim} ${end} ${endWord(dim)} ${radius}`;
+      // The corner is no longer at `dim`'s end, so only the edge it rounds is named (the user's copy review, 2026-12-11).
+      const edge = `Round the corner of ${dim === u ? edgeName({ dim: v, side: corner.vFrom }) : edgeName({ dim: u, side: corner.uFrom })}`;
+      if (cornerPlace(corner, board) === 'shoulder') return `${edge} at the ${dim} ${end} shoulder ${radius}`;
+      return `${edge}, ${f(at)} from the ${dim} ${end} ${endWord(dim)}, ${radius}`;
     }
     return `${base} ${radius}`;
   }

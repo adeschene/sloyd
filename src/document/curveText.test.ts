@@ -408,10 +408,10 @@ describe('a Bow or corner between the shoulders (fu 417, D5: copy is a proposal)
   });
   it('a corner at the shoulder, and a literal one', () => {
     const c = (at: number) => ({ id: 'c', ...cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 1, start: { dim: 'length', at } }) });
-    expect(curveLine(one, c(1), IMPERIAL)).toBe('Round the corner of the length min end and the width min side at the length min shoulder to a 1" radius');
-    expect(curveLine(one, c(1), MM)).toBe('Round the corner of the length min end and the width min side at the length min shoulder to a 25 mm radius');
-    expect(curveLine(one, c(3), IMPERIAL)).toBe('Round the corner of the length min end and the width min side 3" from the length min end to a 1" radius');
-    expect(curveLine(one, c(3), MM)).toBe('Round the corner of the length min end and the width min side 76 mm from the length min end to a 25 mm radius');
+    expect(curveLine(one, c(1), IMPERIAL)).toBe('Round the corner of the width min side at the length min shoulder to a 1" radius');
+    expect(curveLine(one, c(1), MM)).toBe('Round the corner of the width min side at the length min shoulder to a 25 mm radius');
+    expect(curveLine(one, c(3), IMPERIAL)).toBe('Round the corner of the width min side, 3" from the length min end, to a 1" radius');
+    expect(curveLine(one, c(3), MM)).toBe('Round the corner of the width min side, 76 mm from the length min end, to a 25 mm radius');
   });
   it('four Rounded corners on a part tenoned at ONE end do not collapse; with no start they do (Review Focus 4)', () => {
     const four = (['min', 'max'] as const).flatMap((uf) => (['min', 'max'] as const).map((vf) => {
