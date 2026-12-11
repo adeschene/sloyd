@@ -82,3 +82,51 @@ export function Hardware({ target, heading, onNewHardwareType }: { target: Hardw
     </EditLock>
   );
 }
+
+/** The Hardware section for a multi-selection of PARTS (fu 407). A row per type with a TYPED entry on any selected part, in
+ *  `hardwareTypes` order (a stranded type id last, its id as name): the shared count, or MIXED (`null`) when the parts that
+ *  have it disagree or some lack it (an untouched blur writes nothing, inv 5). Writes are `setSelectionHardware` (one undo
+ *  entry). Add gives a missing type 1 on the parts that lack it. The doc is read as a stored value; rows are derived in memos (inv 43). */
+export function SelectionHardware({ ids, onNewHardwareType }: { ids: string[]; onNewHardwareType: () => void }) {
+  const doc = useStore((s) => s.doc);
+  const types = doc.hardwareTypes;
+  const setSelectionHardware = useStore((s) => s.setSelectionHardware);
+  const parts = useMemo(() => worldParts(doc).filter((b) => ids.includes(b.id)), [doc, ids]);
+  const rows = useMemo(() => {
+    const typed = parts.map((b) => b.hardware.filter((u) => u.row === undefined));
+    const order = [...types.map((t) => t.id), ...typed.flat().map((u) => u.type).filter((id) => !types.some((t) => t.id === id))];
+    return [...new Set(order)].flatMap((type) => {
+      const counts = typed.flatMap((us) => us.filter((u) => u.type === type).map((u) => u.count));
+      const having = typed.filter((us) => us.some((u) => u.type === type)).length;
+      if (having === 0) return [];
+      const value = having === parts.length && counts.every((c) => c === counts[0]) ? counts[0]! : null;
+      return [{ type, name: types.find((t) => t.id === type)?.name ?? type, value, having }];
+    });
+  }, [parts, types]);
+  const linked = useMemo(() => parts.some((b) => b.hardware.some((u) => u.row !== undefined)), [parts]);
+  const menu = (): PopoverItem[] => [
+    ...types.map((t) => {
+      const had = rows.some((r) => r.type === t.id && r.having === parts.length);
+      return {
+        label: t.name, detail: had ? 'Already added' : undefined, disabled: had, title: had ? 'Already added' : undefined,
+        run: () => { setSelectionHardware(ids, t.id, 1, 'missing'); },
+      };
+    }),
+    { label: 'New hardware type…', run: onNewHardwareType },
+  ];
+  return (
+    <EditLock>
+      <h3>Hardware</h3>
+      {rows.map((r) => (
+        <div className="row hardware-row" key={r.type}>
+          <CountField label={r.name} value={r.value} max={HARDWARE_COUNT_MAX}
+            invalid="Enter a whole number, 1 to 999" onCommit={(n) => { setSelectionHardware(ids, r.type, n); }} />
+          <button aria-label={`Remove ${r.name} from the selected parts`} onClick={() => setSelectionHardware(ids, r.type, null)}>Remove</button>
+          {r.having < parts.length && <span className="field-note">on {r.having} of {parts.length} parts</span>}
+        </div>
+      ))}
+      {linked && <p className="field-note">{HARDWARE_LINK_POINTER}</p>}
+      <Popover className="add-hardware" label={<>+ Add hardware<span aria-hidden="true"> ▾</span></>} title="Add hardware" items={menu} />
+    </EditLock>
+  );
+}
