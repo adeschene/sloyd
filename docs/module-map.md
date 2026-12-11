@@ -496,7 +496,7 @@ src/
 │   │                     lowerOwnMirror (a mirrored user's features into its Shape's hand against withShapeFeatures, inv 44);
 │   │                     regroupShapes: exact membership through each user's own flag, flaggedKeys (inv 46, fu 432); dovetails (inv 62):
 │   │                     lower and lowerOwnMirror lower them (lowerDovetails), storedValue reads an empty or undefined `dovetails` as ABSENT,
-│   │                     groupSignature carries their sorted dovetailValues, withShapeFeatures carries `shape.dovetails`
+│   │                     groupSignature carries their sorted dovetailValues (and a hardware link's `per`, fu 666), withShapeFeatures carries `shape.dovetails`
 │   ├── treeOps.ts        group/ungroup, shareInstance, makeUniqueItem, removeItems, turnInstance;
 │   │                     setMirrored / mirroredCopy over placedBox / replaceKeepingBox (mirrored instances); Ungroup's plain
 │   │                     path strips a part's own `mirrored` (plainOf); every copy site copies `dovetails` (copyDovetail) when present
@@ -1176,7 +1176,7 @@ src/
 │   │                     end via localToDir, the curve's world values in decimal inches), `shown` in bench words (edgeName, curveFaultText); SKIPS a
 │   │                     name in `carried.curves` (AI-curves §4.1, inv 53)
 │   ├── hardwareModel.ts  hardware's stored model (inv 55; imports only `./types`): HARDWARE_FIELDS (inv 40), HARDWARE_COUNT_MAX (999),
-│   │                     PACK_SIZE_MAX, canonicalHardware (order: type, typed before linked, then `row`), copyHardwareUse/sameHardware/sameHardwareType, isCountedType (fu 1015: a biscuit, Domino, dowel or cam marker; the hole pickers skip it), withHardwareUse, withHardwareLink
+│   │                     PACK_SIZE_MAX, HardwareUse.per (fu 666: holes per group, a link's only, 2..999, absent = per hole, never 1; schema 55; `validateHardware` keeps a valid one, drops an entry with a malformed `per` or a typed one's), canonicalHardware (order: type, typed before linked, then `row`), copyHardwareUse/sameHardware/sameHardwareType, isCountedType (fu 1015: a biscuit, Domino, dowel or cam marker; the hole pickers skip it), withHardwareUse, withHardwareLink
 │   │                     (a link: `row` ABSENT on a typed entry), pruneHardwareLinks (`edit()` drops a link whose row is gone), mergeHardware
 │   │                     (Ungroup; typed entries only); schema 36's `row` (inv 55); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
 │   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): selectionHardware (fu 522: a selection's own holders' stored entries per
@@ -1192,7 +1192,7 @@ src/
 │   │                     Cam lock preset add in their own edit, never linked; `unmarkedCamNames` names `Cam fittings` in the weight's partial
 │   │                     totals when placed pairs have no marked type; tests camHardware.test.ts, store.camHardware.test.ts)
 │   │                     its definition, the project once; hidden parts count; where-used lines per STORED holder), hardwareUsedBy, hardwareLinkedBy (fu 668: the holders whose use is a hole-row LINK; the delete refusal then adds `HARDWARE_LINK_REMOVAL`; `HARDWARE_LINK_POINTER` is shown under a part's link lines), holderHardware
-│   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; `linkedCount` (per hole × the row's `count`, computed
+│   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; `linkedCount` (`count × ⌈row.count / (per ?? 1)⌉`, rounded UP per row, fu 666; `linkLineText` adds `, rounded up` only off a multiple; computed
 │   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); `holderEach` (one holder's per-type each-copy total, typed + linked: Properties' per-copy note); memoised and deep-frozen (a WeakMap per document: PlansSheet and CutList call it directly, no `useMemo`); a link whose row is not on the holder adds nothing and prints no line (fu 671; unreachable past load and `edit()`); a type marked `biscuit` adds ONE derived line `Biscuit joints` (`each` = the biscuit joints' PAIRS of its size over `flatDocument`, `times` 1, after its stored lines; hidden parts and every copy count), `hardwareUsedBy` +1 while that count is > 0; with NO marked type neither `flatDocument` nor `biscuitJoints` is called (pinned), and the count is read now, never stored (biscuits spec §7)
 │   │                     butt biscuits (inv 70): face pairs carry `size`, so the Biscuit joints line counts both kinds unchanged; hasBiscuitSlotOf reads
 │   │                     biscuitSlots too (BI-R17 for a face slot)
@@ -1830,8 +1830,8 @@ src/
 │                     Tenon length (defaultTenonOffset and defaultTenonLength memoised per pair, the length at that offset); a switch keeps the mounted fields' refusals; Apron.test.tsx;
 │                     Hardware (the Hardware section: `+ Add hardware ▾`, a count per type, `New hardware type…`; a part, an assembly or, with
 │                     nothing selected, the project — inv 55; reads `holderHardware`, whose arrays are STORED; subscribes to the document ONLY while the part has a link (the stored `doc` or null, fu 671), for the world part; READ-ONLY link lines
-│                     `<Type> — <n> per hole × <holes> holes = <total> (row: …)`, edited in Holes); Holes' `Takes` block (a hardware type and `per hole` per
-│                     row, `setHoleHardware`, total `Takes <total> <type> in all`; empty note `Add a hardware type in Hardware first.`); PlansSheet's `Hardware`
+│                     `<Type> — <n> per hole × <holes> holes = <total> (row: …)`, or with a group `<Type> — 1 per 4 holes × 6 holes = 2, rounded up (row: …)` (`, rounded up` only when not a multiple; fu 666), edited in Holes); Holes' `Takes` block (a hardware type, `[count] <name> per [holes] holes` per
+│                     row (labels `<name> count` and `<name>: holes per group`; a typed 0 shows CountField's `Must be at least 1`), `setHoleHardware(boardId, rowId, type, count, per?)` (per omitted keeps, 1 removes, invalid does nothing), total `Takes <total> <type> in all`; empty note `Add a hardware type in Hardware first.`); PlansSheet's `Hardware`
 │                     table (`Hardware | Count | Used by`, from `hardwareTotals`; no packs or prices; absent when the project has no hardware; `.plans-hardware` shares `.cutlist-hardware`'s table rules in styles.css, plus its header row);
 │                     Curves (the Curves section: "+ Add curve ▾" — Arch, Half-round notch, Bow, Rounded
 │                     corner, Rounded corners —; rows by derived kind; a Kind select (`curveAs`) whose options are judged ONLY while it has focus — never per render, every edit frame is one; refusalFor: half circle first, then an ADDED curve fault,
