@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `b2088dff` (master, merge of `followups-2026-12-11`, fu 780 + 781), bundle `index-Dn4BrQTm.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-11; `docs/rounds.md`).
-- **Rollback:** to `f1d36891` (`index-xq4kBcK3.js`, schema 54) costs nothing; any build before it (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`).
+- **Production: `0d9eb01e` (master, merge of `followups-2026-12-11b`, fu 783 + 1023), bundle `index-m2FC0Lmf.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-11; `docs/rounds.md`).
+- **Rollback:** to `b2088dff` (`index-Dn4BrQTm.js`, schema 54) costs nothing; any build before it (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`).
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).

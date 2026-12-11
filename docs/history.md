@@ -9151,6 +9151,21 @@ Controller rulings: R1 `cornerPlace` reads the corner's OTHER in-face dimension'
 
 Close-out (2026-12-11): the copy review was decided by the user with Claude's two corner changes (a corner shifted off its end names only the edge it rounds: `Round the corner of the width min side at the length min shoulder to a 1" radius`). Browser check 8/8 PASS in the user's Chrome (`docs/browser-verification-bow-between-shoulders.md`; joinery applied in the page with `findSites` + `applyJoints`, no paid runs). 18822 + 3 todo, two `curvesPerf` timing guards red under load and 34/34 alone twice; build clean. Merged `f1d36891`, DEPLOYED 2026-12-11 on the user's word as `index-xq4kBcK3.js` (CSS unchanged, schema 54), verified by curl in-network and at the edge.
 
+## Follow-ups 2026-12-11b: fu 783 and fu 1023 (merge `0d9eb01e`, DEPLOYED 2026-12-11, `index-m2FC0Lmf.js`)
+
+The user picked them ("Do 783 and 1023"). fu 783 turned out live for mortises (without band types any band reads as `off-flat`), but
+no snap point changes today: the band term faults only features still inside the stock, where clean and clipped outlines agree.
+The band types now reach all four in-stock deciders from the tape tool, move candidates and the store's held-point test, and a
+band type edit re-judges held points; pinned with a band type list that counts its reads and a wrapped `snapPointsFor` in the store.
+fu 1023's named remedy (closed everywhere) was rejected: it faults a mortise wall on a curve's edge where a rect cut is clean. The
+mortise's own rule (closed at the floor, open in plane) was adopted. A first form (closed test, box shrunk in plane) passed the
+suite and two scans that, the advisor pointed out, never reached the case (fillet-free roundovers, chamfers and coves touch a floor
+plane only at a point); a third scan with filleted, bead, thumbnail and notch features did, and found the shrink-closed form
+refusing 54 haunched Add apron plans on a float near-tangency (a thumbnail leaving the face tangentially), and a long wall on a
+steep Bow's end faulting. Rebuilt on the robust open test with the box grown along the face axis: 730,950 layouts, no plan
+changed, 434 already-refused layouts naming the other leg. Browser check 5/5 PASS. The VPS rebooted mid-round (scratchpad lost,
+dev server restarted).
+
 ## Follow-ups 2026-12-11: fu 780 and fu 781 (merge `b2088dff`, DEPLOYED 2026-12-11, `index-Dn4BrQTm.js`)
 
 The user picked the two small correctness items from the slots round's Task 4 review ("Do 780 and 781"). fu 780: the three
