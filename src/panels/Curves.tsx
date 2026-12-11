@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from '../store/store';
 import {
-  archCurve, archFields, bowCurve, curveAs, curveKindChoice, bowFields, cornerCurve, cornerFields, curveFaults, defaultArch,
-  defaultBow, defaultCorner, defaultCorners, defaultNotch, deriveCurveKind, uvDims,
+  archCurve, archFields, curveKindChoice, bowFields, cornerFields, curveFaults, defaultArch,
+  defaultNotch, deriveCurveKind, uvDims,
 } from '../document/document';
 import type { Board, CurveCut, CurveKindChoice, CutFrom, Dimension } from '../document/document';
 import { curveFaultText, curveLine } from '../document/curveText';
 import { mirrorCurveCut } from '../document/curves';
+import { bowOnRun, cornerOnRun, curveAsOnRun, defaultBowOnRun, defaultCornerOnRun, defaultCornersOnRun } from '../document/curvePlace';
 import { clearPlacement, jointDims } from '../document/jointOverlap';
 import { endWord } from '../document/holeText';
 import { formatLength } from '../units/length';
@@ -76,7 +77,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
     const reasons: Partial<Record<CurveKindChoice, string>> = {};
     for (const o of kindOptions) {
       if (o.value === choice) continue;
-      const next = curveAs(o.value, curve, board);
+      const next = curveAsOnRun(o.value, curve, board);
       const refused = next ? refuse(next, null) : 'No room for it on this part';
       if (refused) reasons[o.value] = optionReason(refused);
     }
@@ -89,7 +90,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
       <select id={`curve-kind-${curve.id}`} className="input" value={choice}
         onFocus={() => setKindFocused(true)} onBlur={() => { setKindFocused(false); setJudged(null); }}
         onChange={(e) => {
-          const next = curveAs(e.target.value as CurveKindChoice, curve, board);
+          const next = curveAsOnRun(e.target.value as CurveKindChoice, curve, board);
           if (next) set(next);
         }}>
         {kindOptions.map((o) => {
@@ -140,8 +141,9 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
       </div>
     );
   } else if (bow) {
-    // P2: every Bow edit writes it at the CURRENT edge length (a resize never stretches it; an edit refits it).
-    const refit = (b: typeof bow) => bowCurve({ ...b, span: board[b.along] });
+    // Every Bow edit writes it over the run (fu 417; the whole edge on a part with no shoulder: P2). A resize never stretches
+    // it; an edit refits it. A literal Bow keeps its place; its place is judged on the stored fields, not the edited ones.
+    const refit = (b: typeof bow) => bowOnRun(b, board, bow);
     const edge = otherDim(curve.through, bow.along);
     // The bench line's own test (curveText.ts), so the note and the line's "over …" agree.
     if (Math.abs(bow.span - board[bow.along]) > 1e-9) note = `Spans ${f(bow.span)} of this ${f(board[bow.along])} ${bow.along} — change the Rise to refit it.`;
@@ -162,14 +164,14 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
           <label htmlFor={`curve-corner-${curve.id}`}>Corner</label>
           <select id={`curve-corner-${curve.id}`} className="input" value={`${corner.uFrom}|${corner.vFrom}`} onChange={(e) => {
             const [uFrom, vFrom] = e.target.value.split('|') as [CutFrom, CutFrom];
-            set(cornerCurve({ ...corner, uFrom, vFrom }));
+            set(cornerOnRun({ ...corner, uFrom, vFrom }, board, corner));
           }}>
             {(['min', 'max'] as const).flatMap((uf) => (['min', 'max'] as const).map((vf) => (
               <option key={`${uf}|${vf}`} value={`${uf}|${vf}`}>{`${cap(u)} ${uf} ${endWord(u)} / ${v} ${vf} ${endWord(v)}`}</option>
             )))}
           </select>
         </div>
-        <DimensionField label="Radius" value={corner.radius} units={units} onCommit={(radius) => field(cornerCurve({ ...corner, radius }), 'Radius')} />
+        <DimensionField label="Radius" value={corner.radius} units={units} onCommit={(radius) => field(cornerOnRun({ ...corner, radius }, board, corner), 'Radius')} />
       </div>
     );
   }
@@ -223,9 +225,9 @@ export function Curves({ board }: { board: Board }) {
     const one = (c: Draft | null) => (c ? [c] : null);
     const arch = placed(one(defaultArch(board)));
     const notch = placed(one(defaultNotch(board)));
-    const bow = placed(one(defaultBow(board)));
-    const corner = placed(one(defaultCorner(board)));
-    const corners = placed(defaultCorners(board));
+    const bow = placed(one(defaultBowOnRun(board)));
+    const corner = placed(one(defaultCornerOnRun(board)));
+    const corners = placed(defaultCornersOnRun(board));
     return [
       ...(fits(arch) ? [{ label: 'Arch', detail: 'An arch along the width min side', run: () => setError(addCurves(board.id, arch)) }] : []),
       ...(fits(notch) ? [{ label: 'Half-round notch', detail: `A half circle ${formatLength(2, units)} wide, centred`, run: () => setError(addCurves(board.id, notch)) }] : []),

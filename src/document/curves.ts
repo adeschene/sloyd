@@ -752,17 +752,20 @@ export function archFields(c: Omit<CurveCut, 'id'>): ArchFields | null {
 export interface BowFields { through: Dimension; along: Dimension; side: CutFrom; span: number; rise: number; from?: 'max'; start?: number }
 
 /** A Bow of the `side` edge along `along`, over `span` from that dimension's MIN end (P2: written at the edge length), or its
- *  MAX end when `from` says so, bowing `rise` into the waste: the edge's middle stays, its ends come in by `rise`. */
+ *  MAX end when `from` says so, bowing `rise` into the waste: the edge's middle stays, its ends come in by `rise`. A `start`
+ *  (fu 417; non-zero, absent otherwise) offsets every coordinate along `along` by it: the Bow runs `start` to `start + span`. */
 export function bowCurve(f: BowFields): Omit<CurveCut, 'id'> {
   const [u] = uvDims(f.through);
   const { span: s, rise: h } = f;
   const end: CutFrom = f.from ?? 'min';
+  const s0 = f.start ?? 0;
+  const e = s0 + s;
   if (f.along === u) {
-    return { through: f.through, uFrom: end, vFrom: f.side, start: [0, 0],
-      segments: [{ type: 'line', to: [0, h] }, { type: 'arc', to: [s, h], side: 'right', rise: h }, { type: 'line', to: [s, 0] }, { type: 'line', to: [0, 0] }] };
+    return { through: f.through, uFrom: end, vFrom: f.side, start: [s0, 0],
+      segments: [{ type: 'line', to: [s0, h] }, { type: 'arc', to: [e, h], side: 'right', rise: h }, { type: 'line', to: [e, 0] }, { type: 'line', to: [s0, 0] }] };
   }
-  return { through: f.through, uFrom: f.side, vFrom: end, start: [0, 0],
-    segments: [{ type: 'line', to: [h, 0] }, { type: 'arc', to: [h, s], side: 'left', rise: h }, { type: 'line', to: [0, s] }, { type: 'line', to: [0, 0] }] };
+  return { through: f.through, uFrom: f.side, vFrom: end, start: [0, s0],
+    segments: [{ type: 'line', to: [h, s0] }, { type: 'arc', to: [h, e], side: 'left', rise: h }, { type: 'line', to: [0, e] }, { type: 'line', to: [0, s0] }] };
 }
 
 /** The Bow `c` is on part `b`, or null: the four-segment shape at any `start` along `along` (fu 417), from either end. A
@@ -790,9 +793,20 @@ export function bowFields(c: Omit<CurveCut, 'id'>, _b: Pick<Board, Dimension>): 
  *  `dim` (one of u or v; the corner point stays on the other edge). */
 export interface CornerFields { through: Dimension; uFrom: CutFrom; vFrom: CutFrom; radius: number; start?: { dim: Dimension; at: number } }
 
-/** The corner at (`uFrom`, `vFrom`) rounded to `radius` — a quarter circle tangent to both sides. */
+/** The corner at (`uFrom`, `vFrom`) rounded to `radius` — a quarter circle tangent to both sides; with a `start` (fu 417), the
+ *  same corner shifted `at` along `dim` (the line end is `at + radius` as one addition, as `cornerFields` reads it). */
 export function cornerCurve(f: CornerFields): Omit<CurveCut, 'id'> {
   const r = f.radius;
+  if (f.start) {
+    const [u] = uvDims(f.through);
+    const { dim, at } = f.start;
+    if (dim === u) {
+      return { through: f.through, uFrom: f.uFrom, vFrom: f.vFrom, start: [at, 0],
+        segments: [{ type: 'line', to: [at + r, 0] }, { type: 'arc', to: [at, r], side: 'left', radius: r }, { type: 'line', to: [at, 0] }] };
+    }
+    return { through: f.through, uFrom: f.uFrom, vFrom: f.vFrom, start: [0, at],
+      segments: [{ type: 'line', to: [r, at] }, { type: 'arc', to: [0, at + r], side: 'left', radius: r }, { type: 'line', to: [0, at] }] };
+  }
   return { through: f.through, uFrom: f.uFrom, vFrom: f.vFrom, start: [0, 0],
     segments: [{ type: 'line', to: [r, 0] }, { type: 'arc', to: [0, r], side: 'left', radius: r }, { type: 'line', to: [0, 0] }] };
 }
