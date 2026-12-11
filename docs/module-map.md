@@ -576,7 +576,7 @@ src/
 │   │                     the mesh/drawing/probe side: MortiseShape, mortiseShapes, mortisePrism (holePrism's form, caps pushed out by PRISM_EPS),
 │   │                     mortiseTouches, inMortiseAir (the mouth is air), mortiseInStock, shapeRegion, mortiseLines (a faulted one clipped to the
 │   │                     stock; `.step` the step's own edges, its inner edge undrawn), `mortiseDrawState` (`clean` / `runsOut`, the faults computed ONCE), `stepRoles` (the step's corners by ROLE per short side), `mouthRing` (the whole opening on the entry face as ONE quad, memoised), `stepPrism` (the step piece's half-spaces; `withoutRunOutSlots` clips by it), onStock; hand authoring (spec §4): addedMortiseFaults(before, after, id) (the differential rule behind updateMortise and
-│   │                     panels/curveRefusal.ts' `mortiseRefusal`); mortises.test.ts, store.mortises.test.ts (store: links, removal, lean, level, round-tenon gates), mortises.endFace.test.ts (a mortise in END grain, `face: 'length'`: the frame, each fault clause, lines, caps, snaps, mirrors and an end miter; fu 674's new ground)
+│   │                     panels/curveRefusal.ts' `mortiseRefusal`); mortises.test.ts, store.mortises.test.ts (store: links, removal, lean, level, round-tenon gates), mortises.endFace.test.ts (a mortise in END grain, `face: 'length'`: the frame, each fault clause, lines, caps, snaps, mirrors and an end miter; fu 674's new ground), mortises.curveTangency.test.ts (fu 1023: a floor on a curve faults, a wall on one passes, the long-Bow and thumbnail float cases)
 │   ├── tenonJoints.ts    THE tenon joint (round tenons §5, invs 38, 39; the FIRST exception to "holes are ignored", dowelJoints.ts the second): seatedIn (builds, single bore, same diameter, boreAlongAxis,
 │   │                     enters by > TOUCH, a blind bottom not passed by the tip's FURTHEST point, tipFarthest — exported; a compound tip's
 │   │                     max(0, centre − r·hypot(k, rise)), inv 59; LAST, a fault-free bore, holeFaults: code review R10), tenonJoints (every seated
@@ -1330,7 +1330,7 @@ src/
 │   │                     BUTT BISCUITS: a face slot's mouth corners and centre (`face-center`), a faulted one's clipped mouth ends, never floor or arc points;
 │   │                     preLeanSnapPoints' early return also requires !hasBiscuitSlots (BB-R10)
 │   │                     BAND TYPES (fu 783): `snapPointsFor`/`boardSnapPoints(board, bandTypes?)` pass the document's band types to the four in-stock
-│   │                     deciders (mortise, miter slot, face slot, kerf), as the drawing does; callers (TapeTool, moveCandidates, store `dropHeldIfGone`) pass `doc.bandTypes`
+│   │                     deciders (mortise, miter slot, face slot, kerf), as the drawing does; callers (TapeTool, moveCandidates, store `dropHeldIfGone`) pass `doc.bandTypes`; pinned by snapPoints.bandTypes.test.ts and store/heldBandTypes.test.ts
 │   ├── lineModel.ts      construction lines, round 2 (schema 32) — the LEAF both `document.ts` (`validateGuides`) and `snapPoints.ts` import: Vec3, `NewLine` (`{ at; axis }` | `{ at; to }`),
 │   │                     `lineThrough(a, b)` (the one two-point decider: null when equal, an AXIS line when exactly axis-parallel, else oblique), `sameNewLine`
 │   │                     (an exact unordered pair for oblique), `canonicalLine`/`sameLine`, `newLineOf`; `snapPoints.ts` re-exports it (no → units)

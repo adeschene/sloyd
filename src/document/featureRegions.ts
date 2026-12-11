@@ -64,8 +64,8 @@ export function featureMeetsBox(view: Board, f: ShapedFeature, box: Region): boo
 /** `featureMeetsBox` CLOSED (fu 780): touching meets on both conditions — the box's `through` span reaches the curve's extent
  *  along `through` (widened at a stop, as `featureMeetsBox`) to within 1e-9, and `rectMeetsWaste` (closed) on its (u, v)
  *  projection; a swept profile `sweptWasteMeetsBox` (closed already). The slot-like deciders' term (`slotMeets`: splined miters
- *  spec §4, "touching counts as meeting"; keys and face slots likewise), CONSERVATIVE as the rest of `slotMeets`. Mortises read
- *  it closed on the depth axis only (`featureFloorMeetsBox`, fu 1023); joinery's watch, the planners' probes and round tenons
+ *  spec §4, "touching counts as meeting"; keys and face slots likewise), CONSERVATIVE as the rest of `slotMeets`. Mortises do not
+ *  read it: their term is `featureFloorMeetsBox` (fu 1023, below); joinery's watch, the planners' probes and round tenons
  *  keep the OPEN `featureMeetsBox` (P4). */
 export function featureTouchesBox(view: Board, f: ShapedFeature, box: Region): boolean {
   if (f.swept) return sweptWasteMeetsBox(view, f.swept, box);

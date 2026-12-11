@@ -4234,7 +4234,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `tooDeep`**; or a corner on any angle cut's removed side, **the face's own miter INCLUDED**); `meets` (the hull meets a bore
       piece's `boreHull`, a mortise piece's hull or another slot's hull, touching included; or the WHOLE prism's box touches a
       rectangular cut region, a dovetail or finger zone, a round or rect tenon's zone, a curve or profile (`featureTouchesBox`: CLOSED,
-      touching meets, fu 780; joinery, the planners' probes, round tenons and mortises keep the OPEN `featureMeetsBox`), or a band:
+      touching meets, fu 780; joinery, the planners' probes and round tenons keep the OPEN `featureMeetsBox`; mortises read `featureFloorMeetsBox`, closed at the floor and open in plane, fu 1023), or a band:
       with `bandTypes`, a band on the slot's own end, a band of unknown type or a strip touching the box; without them, ANY band);
       **and, on a part with key kerfs (keyed miters C12, inv 69), the hull meets a kerf's hull (`keyHull`)** — a term GATED on
       `miterKeys` being present, so a key-free part's slots are judged byte for byte as before. **Every plane is tested at `HOLE_EPS`** (C9: the mouth corners lie ON the own miter to rounding, −1.8e-15 measured, so a strict
