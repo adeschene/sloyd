@@ -192,6 +192,11 @@ export function MaterialsDialog({
   if (!libraryReadFailed) readable.current.library = library;
   if (!hardwareLibraryReadFailed) readable.current.hardware = hardwareLibrary;
   if (!jointHardwareReadFailed) readable.current.joint = jointHardware;
+  // A store unreadable at open stays read-only for this dialog's life (its controls never come on if another tab
+  // makes it readable); one that turns unreadable later is read-only from then on.
+  const libFailed = openLibraryFailed || libraryReadFailed;
+  const hwFailed = openHardwareFailed || hardwareLibraryReadFailed;
+  const jointFailed = openJointFailed || jointHardwareReadFailed;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // A Save that reported a failure leaves the dialog open over a CHANGED project (App applies the project edit
@@ -204,10 +209,10 @@ export function MaterialsDialog({
     if (!rebasePending) return;
     setRows((all) => rebaseRows(all, project, library));
     setBandRows((all) => rebaseBandRows(all, bandTypes));
-    setHardwareRows((all) => rebaseHardwareRows(all, hardwareTypes, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, jointHardwareReadFailed ? NO_HARDWARE : jointHardware));
+    setHardwareRows((all) => rebaseHardwareRows(all, hardwareTypes, hwFailed ? NO_HARDWARE : hardwareLibrary, jointFailed ? NO_HARDWARE : jointHardware));
     if (savedAssign.current !== null && project.some((m) => m.id === savedAssign.current)) setAssignDone(true);
     setRebasePending(false);
-  }, [rebasePending, project, library, bandTypes, hardwareTypes, hardwareLibrary, hardwareLibraryReadFailed, jointHardware, jointHardwareReadFailed]);
+  }, [rebasePending, project, library, bandTypes, hardwareTypes, hardwareLibrary, hwFailed, jointHardware, jointFailed]);
   const nextId = useRef(0);
   // Built-ins are false here (pine is handled inside defaultBuying); a row follows its draft's switch.
   const nominalOf = (id: string) => nominalIn(rows, id);
@@ -242,7 +247,7 @@ export function MaterialsDialog({
   const keys = [...builtIns, ...liveRows.map((r) => r.id)];
   const parsed = Object.fromEntries(keys.map((m) => [m, fromDraft(drafts[m]!)]));
   const valid = keys.every((m) => parsed[m] !== undefined);
-  const result = planSave({ rows, library, libraryWritable: !libraryReadFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
+  const result = planSave({ rows, library, libraryWritable: !libFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
   const refusals = new Map(liveRows.map((r) => [r.id, rowRefusal(r, rows)]));
   const rowRefused = [...refusals.values()].some((why) => why !== null);
   // Band types are project state: off while exploded (invariant 47), so a locked Save plans none.
@@ -254,10 +259,10 @@ export function MaterialsDialog({
   const hardwarePlan = locked ? null : planHardwareTypes(hardwareRows, hardwareTypes, hardwareCtx);
   const hardwareRefused = hardwarePlan !== null && 'refused' in hardwarePlan ? hardwarePlan.refused : null;
   // The hardware library's half of the Save (null while exploded or unreadable); its refusal keeps Save off like the others.
-  const hardwareLibraryPlan = locked || hardwareLibraryReadFailed ? null : planHardwareLibrary(hardwareRows, hardwareLibrary, hardwareTypes, { units });
+  const hardwareLibraryPlan = locked || hwFailed ? null : planHardwareLibrary(hardwareRows, hardwareLibrary, hardwareTypes, { units });
   const hardwareLibraryRefused = hardwareLibraryPlan !== null && 'refused' in hardwareLibraryPlan ? hardwareLibraryPlan.refused : null;
   // The remembered joint prices' half (fu 1032), the same shape.
-  const jointPlan = locked || jointHardwareReadFailed ? null : planJointHardware(hardwareRows, jointHardware, hardwareTypes, { units });
+  const jointPlan = locked || jointFailed ? null : planJointHardware(hardwareRows, jointHardware, hardwareTypes, { units });
   const jointRefused = jointPlan !== null && 'refused' in jointPlan ? jointPlan.refused : null;
   const refused = 'refused' in result || bandRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null;
   // The materials' row refusals show on their rows; the rest (a library clash, a band type's, a hardware type's) in the one element below.
@@ -351,9 +356,9 @@ export function MaterialsDialog({
     const openHardware = locked || openHardwareFailed ? null : planHardwareLibrary(hardwareRows, readable.current.hardware, hardwareTypes, { units });
     const openJoint = locked || openJointFailed ? null : planJointHardware(hardwareRows, readable.current.joint, hardwareTypes, { units });
     const unwritten = {
-      library: fresh.materials.readFailed && !openLibraryFailed && !('refused' in openResult) && openResult.library !== null,
-      hardwareLibrary: fresh.hardware.readFailed && openHardware !== null && !('refused' in openHardware),
-      jointHardware: fresh.joint.readFailed && openJoint !== null && !('refused' in openJoint),
+      library: fresh.materials.readFailed && !openLibraryFailed && ('refused' in openResult || openResult.library !== null),
+      hardwareLibrary: fresh.hardware.readFailed && openHardware !== null,
+      jointHardware: fresh.joint.readFailed && openJoint !== null,
     };
     const message = await onSave({
       shop: mergeShop(fresh.shop.settings, saved, changed),
@@ -439,8 +444,8 @@ export function MaterialsDialog({
   // Definition controls: every one is off while exploded (invariant 47). A control whose only effect is on the
   // library is also off while the library is unreadable — planSave would silently drop it.
   const lockTitle = locked ? EXPLODED_TITLE : undefined;
-  const libraryOff = locked || libraryReadFailed;
-  const libraryTitle = locked ? EXPLODED_TITLE : libraryReadFailed ? LIBRARY_UNREADABLE_TITLE : undefined;
+  const libraryOff = locked || libFailed;
+  const libraryTitle = locked ? EXPLODED_TITLE : libFailed ? LIBRARY_UNREADABLE_TITLE : undefined;
   const newForId = newFor ? rows.find((r) => r.source === 'new')?.id : undefined;
   // The row a Save will assign (planSave's `assigned`: the first new row, while New material… is unspent).
   const assignRowId = newFor && !assignDone ? newForId : undefined;
@@ -524,16 +529,16 @@ export function MaterialsDialog({
   const hardwareSection = (
     <fieldset className="lumber-material band-types" disabled={locked} title={lockTitle}>
       <legend>Hardware</legend>
-      {hardwareLibraryReadFailed && <p className="field-error" role="status">Your hardware library could not be read, so it is left as it is.</p>}
-      {jointHardwareReadFailed && <p className="field-error" role="status">Your remembered joint hardware prices could not be read, so they are left as they are.</p>}
+      {hwFailed && <p className="field-error" role="status">Your hardware library could not be read, so it is left as it is.</p>}
+      {jointFailed && <p className="field-error" role="status">Your remembered joint hardware prices could not be read, so they are left as they are.</p>}
       {hardwareRows.map((r, i) => {
         const name = r.original?.name ?? (r.draft.name || 'New hardware type');
         const counted = r.original != null && isCountedType(r.original);
-        const notes = hardwareRowNotes(r, hardwareRows, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, units, jointHardwareReadFailed ? NO_HARDWARE : jointHardware);
+        const notes = hardwareRowNotes(r, hardwareRows, hwFailed ? NO_HARDWARE : hardwareLibrary, units, jointFailed ? NO_HARDWARE : jointHardware);
         const libraryRow = r.source === 'library';
         // A remembered joint price is looked up by its marker: its name is text, never an input; a marked project row's notes follow the joint store's readability.
         const remembered = libraryRow && counted;
-        const notesOff = counted ? jointHardwareReadFailed : hardwareLibraryReadFailed;
+        const notesOff = counted ? jointFailed : hwFailed;
         return (
           <Fragment key={r.id}>
           {libraryRow && hardwareRows[i - 1]?.source !== 'library' && <h4 className="material-note">Your library</h4>}
@@ -568,7 +573,7 @@ export function MaterialsDialog({
                 <button onClick={() => setHardwareRows((all) => all.map((x) => (x.id === r.id ? libraryVersionOfHardware(x, hardwareLibrary, units, jointHardware) : x)))}>Use library version</button>
               </span>
             )}
-            {!hardwareLibraryReadFailed && !r.deleted && notes.libraryClash && (
+            {!hwFailed && !r.deleted && notes.libraryClash && (
               <span className="material-note">Your library has another hardware type called "{r.draft.name.trim()}"</span>
             )}
             {!r.deleted && notes.sameNameAsProject && <span className="material-note">Same name as a project hardware type</span>}
@@ -597,7 +602,7 @@ export function MaterialsDialog({
         <h2>Materials &amp; prices</h2>
         <p className="modal-note">Leave a price empty if you don't know it.</p>
         {readFailed && <p className="field-error" role="status">Saved prices could not be read; showing defaults. Saving will replace them.</p>}
-        {libraryReadFailed && <p className="field-error" role="status">Your saved materials could not be read; the library will not be changed.</p>}
+        {libFailed && <p className="field-error" role="status">Your saved materials could not be read; the library will not be changed.</p>}
         {builtIns.map((m) => (
           <fieldset className="lumber-material" key={m}>
             <legend>{MATERIALS[m]!.label}</legend>

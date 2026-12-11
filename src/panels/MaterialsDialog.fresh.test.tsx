@@ -190,4 +190,39 @@ describe('MaterialsDialog saves onto what is stored now (fu 1033)', () => {
       expect(plan.unwritten).toEqual({ library: false, hardwareLibrary: false, jointHardware: true });
     });
   });
+
+  describe('a store unreadable at open stays read-only when another tab makes it readable', () => {
+    const bis: HardwareType = { id: 'b', name: '#20 biscuits', packSize: 100, pricePerPack: 12, biscuit: '20' };
+    const proj: HardwareType = { id: 'p-glide', name: 'Glide', packSize: 1, pricePerPack: 2 };
+    it('material library: Add material, Delete and Add to library stay disabled', () => {
+      const { rerender } = open({ library: [], libraryReadFailed: true }, freshOf());
+      expect(screen.getByRole('button', { name: 'Add material' })).toBeDisabled();
+      act(() => rerender({ library: [oak], libraryReadFailed: false }));
+      expect(screen.getByRole('button', { name: 'Add material' })).toBeDisabled();
+      expect(screen.getByText(/saved materials could not be read/)).toBeInTheDocument();
+    });
+    it('hardware library: Add to library is not offered', () => {
+      const { rerender } = open({ hardwareTypes: [proj], hardwareLibraryReadFailed: true }, freshOf());
+      expect(screen.queryByRole('button', { name: 'Add to library' })).toBeNull();
+      act(() => rerender({ hardwareTypes: [proj], hardwareLibrary: [], hardwareLibraryReadFailed: false }));
+      expect(screen.queryByRole('button', { name: 'Add to library' })).toBeNull();
+    });
+    it('remembered joint prices: Add to library is not offered', () => {
+      const { rerender } = open({ hardwareTypes: [bis], jointHardwareReadFailed: true }, freshOf());
+      expect(screen.queryByRole('button', { name: 'Add to library' })).toBeNull();
+      act(() => rerender({ hardwareTypes: [bis], jointHardware: [], jointHardwareReadFailed: false }));
+      expect(screen.queryByRole('button', { name: 'Add to library' })).toBeNull();
+    });
+  });
+
+  it('an open-time plan that refuses still counts as an edit when the store turns unreadable', async () => {
+    const twin = { ...oak, id: 'm-s-oak2' };
+    const { onSave, rerender } = open({ project: [twin], library: [oak] }, freshOf({ materials: { materials: [], readFailed: true } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to library' }));
+    act(() => rerender({ project: [twin], library: [], libraryReadFailed: true }));
+    const plan = (await saved(onSave)).plan;
+    expect(plan.library).toBeNull();
+    expect(plan.unwritten).toEqual({ library: true, hardwareLibrary: false, jointHardware: false });
+  });
+
 });
