@@ -77,25 +77,19 @@ export function featureTouchesBox(view: Board, f: ShapedFeature, box: Region): b
   return rectMeetsWaste(localSegments(view, c), lo, hi);
 }
 
-/** The in-plane shrink of `featureFloorMeetsBox`: past the closed tests' slack, so a side that only touches is clear of them.
- *  That slack GROWS with a side: `segArcHits` admits a hit CURVE_EPS × the side's length past its end (a 6" wall on a steep Bow's
- *  end faulted under a fixed 4·CURVE_EPS), so the shrink is CURVE_EPS × (4 + the box's whole extent), past it for any side. */
-const inPlaneOpen = (box: Region) => CURVE_EPS * (4 + (box.length[1] - box.length[0]) + (box.width[1] - box.width[0]) + (box.thickness[1] - box.thickness[0]));
+/** How far `featureFloorMeetsBox` grows a box along its face axis: past `rectOverlapsWaste`'s 2·CURVE_EPS shrink and its
+ *  CURVE_EPS stretch, and past OVERLAP, so a floor exactly on the waste overlaps it; far below anything a part is made of. */
+const FLOOR_GROW = 8 * CURVE_EPS;
 
-/** A mortise's curve and profile term (fu 1023): `featureTouchesBox` CLOSED on `face` (the prism's depth axis: a floor or a
- *  mouth on the waste is zero skin, as `holeFaults` and the rectangular cuts' `boxMeets`) and OPEN in the face's plane (a wall
- *  on the waste's edge passes, as `boxMeets`): the box shrunk by `inPlaneOpen` on the two in-plane axes, then the closed
- *  test. Empty once shrunk: false. A swept profile: `sweptWasteMeetsBox` (closed already, unchanged). */
+/** A mortise's curve and profile term (fu 1023): CLOSED on `face` (the prism's depth axis: a floor on the waste is zero skin, as
+ *  `holeFaults` and the rectangular cuts' `boxMeets`) and OPEN in the face's plane (a wall on the waste's edge passes, as
+ *  `boxMeets`): the OPEN `featureMeetsBox` on the box grown by `FLOOR_GROW` along `face` only. Built on the open test, not by
+ *  shrinking the closed one in plane: the closed outline test takes a lone hit, and a profile TANGENT to the face at a mouth's
+ *  corner (a thumbnail's reach) or a long side past a steep arc's end yields one from float noise (`segArcHits`); the open
+ *  test needs a stretch of a side inside the waste (`wasteOnSegment`). A swept profile: `sweptWasteMeetsBox` (closed). */
 export function featureFloorMeetsBox(view: Board, f: ShapedFeature, box: Region, face: Dimension): boolean {
-  const shrunk = { ...box };
-  const e = inPlaneOpen(box);
-  for (const d of ['length', 'width', 'thickness'] as const) {
-    if (d === face) continue;
-    const [lo, hi] = box[d];
-    if (hi - lo <= 2 * e) return false;
-    shrunk[d] = [lo + e, hi - e];
-  }
-  return featureTouchesBox(view, f, f.swept ? box : shrunk);
+  const [lo, hi] = box[face];
+  return featureMeetsBox(view, f, { ...box, [face]: [lo - FLOOR_GROW, hi + FLOOR_GROW] });
 }
 
 /**

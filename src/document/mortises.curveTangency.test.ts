@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import { mortiseFaults } from './mortises';
-import type { Board, CurveCut, Mortise } from './types';
+import type { Board, CurveCut, Mortise, ProfileCut } from './types';
+import { endToEnd } from './sweepFixtures';
 
 /*
  * fu 1023: a mortise's curve and profile term follows the decider's own contact rule (`boxMeets`, the holes' rule): CLOSED on
@@ -43,5 +44,19 @@ describe('a mortise touching a curve (fu 1023)', () => {
     expect(mortiseFaults({ ...b, mortises: [lm] }, lm)).toEqual([]);
     const over: Mortise = { ...lm, station: 19 - 1e-6 };
     expect(mortiseFaults({ ...b, mortises: [over] }, over)).toEqual(['off-flat']);
+  });
+  it('a stepped mortise whose mouth corner meets a thumbnail TANGENT to the face there passes (a lone float hit is no meeting)', () => {
+    // Found by the fu 1023 scan (Add apron, haunched): a 1-1/2" leg with 5/16" × 1/16" thumbnails on all four arrises; the
+    // mortise's wall lies on one thumbnail's reach, where its arc leaves the face tangentially. HEAD planned it; a closed
+    // outline test faulted the step piece on a ~1e-8 near-tangent hit.
+    const arrises: ['min' | 'max', 'min' | 'max'][] = [['max', 'min'], ['max', 'max'], ['min', 'min'], ['min', 'max']];
+    const profiles = arrises.map(([face, from], i): ProfileCut => {
+      const { fillet: _f, ...p } = { ...endToEnd(`p${i}`, { across: 'width', from }, 0.3125, 'thumbnail'), face, depth: 0.0625 };
+      return p;
+    });
+    const step = { id: 'st', face: 'thickness', from: 'min', along: 'length', alongFrom: 'max', station: 2.625, acrossFrom: 'max', inset: 0.5,
+      long: 2.25, short: 0.375, depth: 0.5625, haunchSide: 'min', haunchLong: 0.5, haunchDepth: 0.1875 } as Mortise;
+    const leg: Board = { ...createBoard({ id: 'L', name: 'Leg', posture: 'upright', length: 28, width: 1.5, thickness: 1.5 }), profiles, mortises: [step] };
+    expect(mortiseFaults(leg, step)).toEqual([]);
   });
 });
