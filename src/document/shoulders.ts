@@ -15,7 +15,7 @@ import { EPS } from './tolerance';
  * Three sources, each at one end:
  * - (a) A tenon-shaped end, cut back on the edge. Take the stock-removing rectangular cuts whose region reaches that end face
  *   along `d`, spans less than the whole of `d`, and reaches the edge's face. There must be at least one, and EVERY cut that
- *   reaches the end face along `d` (the edge's or not) must share one inner bound `s` (within 1e-9). The stock left in the
+ *   reaches the end face along `d` and spans less than the whole of `d` (the edge's or not) must share one inner bound `s` (within 1e-9). The stock left in the
  *   slab between `s` and the end, over the whole section, must be nothing or exactly one box. Then `s` is the shoulder.
  *   Admitted: joinery's mortise-tenon and a hand-cut tenon of its shape; a stopped dado's notch, or a single end rabbet, on
  *   the curve's edge. Refused: box-joint sockets (the remainder is in pieces), a full-length rabbet or groove along a long
@@ -39,8 +39,9 @@ function cutShoulder(b: Board, d: Dimension, end: CutFrom, edge: CurveEdge): num
     const r = cutRegion(b, cut);
     const [lo, hi] = r[d];
     if (end === 'min' ? lo > EPS : hi < b[d] - EPS) continue;
-    reaching.push(end === 'min' ? hi : lo);
+    // A cut spanning the whole of d (a long rabbet or groove) is not an end cut: it joins neither set.
     if (hi - lo >= b[d] - EPS) continue;
+    reaching.push(end === 'min' ? hi : lo);
     const [elo, ehi] = r[edge.dim];
     if (edge.side === 'min' ? elo <= EPS : ehi >= b[edge.dim] - EPS) onEdge = true;
   }

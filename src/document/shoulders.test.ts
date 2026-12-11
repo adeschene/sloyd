@@ -60,6 +60,13 @@ describe('shoulders', () => {
     expect(endShoulder(b, 'length', 'max', W0)).toBeNull();
     expect(endShoulder(b, 'width', 'min', { dim: 'length', side: 'min' })).toBeNull();
   });
+  it('a tenon plus a full-length back rabbet on the opposite edge still gives the tenon\'s shoulder', () => {
+    // The rabbet (width max, thickness max, 3/8 x 3/8, the whole length) is no end cut, so it does not disagree with the
+    // tenon's bound. Past the shoulder it lies inside the shoulder waste (width [3, 3.5] full thickness), so the remainder is
+    // still the one tenon box: the shoulder is 1, not null.
+    const b = part(19, [...tenonWaste(0, 1), cut('width', 'max', 'length', 0.375, 0.375, 0.375)]);
+    expect(endShoulder(b, 'length', 'min', W0)).toBe(1);
+  });
   it('a single end rabbet on the curve\'s edge gives its bound (Review Focus 2: intended)', () => {
     const b = part(19, [cut('width', 'min', 'thickness', 18.25, 0.75, 0.5)]);
     expect(endShoulder(b, 'length', 'max', W0)).toBe(18.25);
