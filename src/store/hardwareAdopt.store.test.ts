@@ -72,6 +72,42 @@ describe('adopt on setHardware', () => {
   });
 });
 
+describe('adopt validation', () => {
+  it('an assembly adopt then undo: type and use both gone', () => {
+    s().selectAll();
+    s().groupSelected();
+    const before = s().doc;
+    const path = s().doc.instances[0]!.id;
+    s().setHardware({ kind: 'assembly', path }, LIB.id, 3, LIB);
+    s().undo();
+    expect(s().doc).toEqual(before);
+  });
+
+  it('adopt.id !== type: ignored, the unknown type is refused, doc unchanged', () => {
+    const doc = s().doc;
+    s().setHardware({ kind: 'part', id: 'a' }, 'other', 1, LIB);
+    expect(s().doc).toBe(doc);
+  });
+
+  it('count null appends no type', () => {
+    const doc = s().doc;
+    s().setHardware({ kind: 'part', id: 'a' }, LIB.id, null, LIB);
+    expect(s().doc.hardwareTypes).toEqual(doc.hardwareTypes);
+  });
+
+  it('a reserved glyph in the name is stored cleaned', () => {
+    s().setHardware({ kind: 'part', id: 'a' }, LIB.id, 1, { ...LIB, name: 'Knob \u203a big' });
+    expect(s().doc.hardwareTypes.at(-1)!.name).toBe('Knob > big');
+  });
+
+  it('an invalid packSize or empty name is refused, doc identical', () => {
+    const doc = s().doc;
+    s().setHardware({ kind: 'part', id: 'a' }, LIB.id, 1, { ...LIB, packSize: 0 });
+    s().setHardware({ kind: 'part', id: 'a' }, LIB.id, 1, { ...LIB, name: '  ' });
+    expect(s().doc).toBe(doc);
+  });
+});
+
 describe('adopt on setSelectionHardware', () => {
   it("'missing': the type once, both parts, one undo entry", () => {
     const before = s().doc;

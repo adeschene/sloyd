@@ -3,7 +3,7 @@ import { visibleGuides } from './visibility';
 import { alignDeltas, alignToDeltas, distributeDeltas, itemExtents, pitchDeltas, spacedDeltas, targetCoordinate, type AlignItem, type AlignTarget } from '../document/align';
 import { stretchPlan } from '../document/stretch';
 import {
-  partsBounds, cleanName, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
+  partsBounds, cleanName, validateHardwareLibrary, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
   linkPlan, sharedOf, sharedPatch, LINK_FIELDS, isShaped, pruneShapes,
   childrenOf, instanceAt, isCovered, itemPaths, parentPath, worldParts, mapWorld,
   translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
@@ -1003,6 +1003,20 @@ interface StoreState {
   clearGuides: () => void;
 }
 
+/** Fu 405: the library type a hardware action may append in its OWN edit, as the VALIDATED copy (`validateHardwareLibrary`: the shared field
+ *  rules, `cleanName`, no marked type). null = nothing to adopt (no adopt, a removal, a mismatched id, or the project already holds the id:
+ *  adopt is then ignored); 'refused' = invalid, marked, or a name a project type already holds. Judged before edit(). */
+function adoptedType(doc: SloydDocument, type: string, count: number | null, adopt: HardwareType | undefined): HardwareType | null | 'refused' {
+  if (!adopt || count === null || adopt.id !== type || doc.hardwareTypes.some((t) => t.id === type)) return null;
+  const valid = validateHardwareLibrary([adopt])[0];
+  if (!valid || valid.id !== type) return 'refused';
+  const key = (n: string) => n.trim().toLowerCase();
+  return doc.hardwareTypes.some((t) => key(cleanName(t.name)) === key(valid.name)) ? 'refused' : valid;
+}
+
+/** The document with the adopted type appended (fu 405); the document itself when nothing is adopted. */
+const withAdopted = <D extends SloydDocument>(doc: D, adopted: HardwareType | null): D => (adopted ? { ...doc, hardwareTypes: [...doc.hardwareTypes, adopted] } : doc);
+
 // ---- Dovetails spec §3.6: what a dovetailed part refuses, decided before edit() -------------------------------------------
 
 /** A world part's name as the planners write it (`displayNames`: unique among siblings, a path where needed). */
@@ -1015,16 +1029,6 @@ const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b
  *  (`addedMiterKeyFaults`) with `keyFaultSentence`, slots judged first; gated on kerfs being present (G5).
  *  Butt biscuits spec §3.2: the SAME edits refuse an ADDED face slot fault (`addedBiscuitSlotFaults`) with
  *  `biscuitSlotFaultSentence`'s face words, after the miter slots and before the kerfs; gated on face slots being present (G5). */
-/** Fu 405: the library type a hardware action may append in its OWN edit. null = nothing to adopt (no adopt, a removal, a mismatched id, or the
- *  project already holds the id: adopt is then ignored); 'refused' = a marked type or a name a project type already holds. Judged before edit(). */
-function adoptedType(doc: SloydDocument, type: string, count: number | null, adopt: HardwareType | undefined): HardwareType | null | 'refused' {
-  if (!adopt || count === null || adopt.id !== type || doc.hardwareTypes.some((t) => t.id === type)) return null;
-  if ('biscuit' in adopt || 'domino' in adopt || 'dowel' in adopt || 'cam' in adopt) return 'refused';
-  const key = (n: string) => cleanName(n.trim()).toLowerCase();
-  const name = key(adopt.name);
-  return doc.hardwareTypes.some((t) => key(t.name) === name) ? 'refused' : adopt;
-}
-
 function slotRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
   const hit = hasMiterSlots(after) ? addedMiterSlotFaults(before, after, doc.bandTypes) : null;
   // Biscuits spec §3.3: the slot itself, so a biscuit slot's refusal names a biscuit slot (`slotFaultSentence`'s `s`).
@@ -4112,14 +4116,13 @@ export const useStore = create<StoreState>((set, get) => {
       const doc0 = get().doc;
       const adopted = adoptedType(doc0, type, count, adopt);
       if (adopted === 'refused') return;
-      const withType = <D extends SloydDocument>(doc: D): D => (adopted ? { ...doc, hardwareTypes: [...doc.hardwareTypes, adopted] } : doc);
       if (count !== null && !adopted && !doc0.hardwareTypes.some((t) => t.id === type)) return; // a stranded entry (type gone) can still be removed
       if (count !== null && !(Number.isInteger(count) && count >= 1 && count <= HARDWARE_COUNT_MAX)) return;
       if (target.kind === 'part') {
         const world = worldParts(doc0);
         if (!world.some((b) => b.id === target.id)) return;
         const t = oneEditPerTarget(doc0, [target.id]);
-        edit((doc) => mapWorld(withType(doc), (w) => w.map((b) => {
+        edit((doc) => mapWorld(withAdopted(doc, adopted), (w) => w.map((b) => {
           if (!t.has(b.id)) return b;
           const next = withHardwareUse(b.hardware, type, count);
           return sameHardware(next, b.hardware) ? b : { ...b, hardware: next };
@@ -4130,12 +4133,12 @@ export const useStore = create<StoreState>((set, get) => {
       const apply = (uses: readonly { type: string; count: number }[]) => { const next = withHardwareUse(uses, type, count); return sameHardware(next, uses) ? null : next; };
       if (target.kind === 'project') {
         const next = apply(doc0.hardware);
-        if (next) edit((doc) => ({ ...withType(doc), hardware: next }));
+        if (next) edit((doc) => ({ ...withAdopted(doc, adopted), hardware: next }));
         return;
       }
       const d = definitionAt(doc0, target.path);
       const next = d ? apply(d.hardware) : null;
-      if (next) edit((doc) => updateContainer(withType(doc), target.path, (c) => ({ ...c, hardware: next })));
+      if (next) edit((doc) => updateContainer(withAdopted(doc, adopted), target.path, (c) => ({ ...c, hardware: next })));
     },
 
     setSelectionHardware: (ids, type, count, mode = 'all', adopt) => {
@@ -4148,7 +4151,7 @@ export const useStore = create<StoreState>((set, get) => {
       const world = worldParts(doc0);
       if (ids.length === 0 || !ids.every((id) => world.some((b) => b.id === id))) return;
       const t = oneEditPerTarget(doc0, ids);
-      edit((doc) => mapWorld(adopted ? { ...doc, hardwareTypes: [...doc.hardwareTypes, adopted] } : doc, (w) => w.map((b) => {
+      edit((doc) => mapWorld(withAdopted(doc, adopted), (w) => w.map((b) => {
         if (!t.has(b.id)) return b;
         if (mode === 'missing' && b.hardware.some((u) => u.type === type && u.row === undefined)) return b;
         const next = withHardwareUse(b.hardware, type, count);
