@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `7fae6630` (master, merge of `followups-2026-12-11e`, fu 407 hardware for a multi-selection), bundle `index-B78HtfqL.js`, CSS `index-BxzYYA6c.css`, SCHEMA 55** (2026-12-11; `docs/rounds.md`).
-- **Rollback:** to `7d3d16cc` (`index-DXF7dV4v.js`) or `d2e591af` (`index-Bahk16AO.js`), both schema 55, costs nothing; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first (`docs/rounds.md`).
+- **Production: `8fea9706` (master, merge of `followups-2026-12-11f`, fu 405 a browser library of hardware types), bundle `index-Amqv7D20.js`, CSS `index-BxzYYA6c.css`, SCHEMA 55** (2026-12-11; `docs/rounds.md`).
+- **Rollback:** to `7fae6630` (`index-B78HtfqL.js`), `7d3d16cc` (`index-DXF7dV4v.js`) or `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs nothing; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first (`docs/rounds.md`).
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -513,7 +513,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18992 tests (3 todo) across 627 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18996 tests (3 todo) across 627 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
