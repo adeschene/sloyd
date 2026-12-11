@@ -32,4 +32,16 @@ describe('a mortise touching a curve (fu 1023)', () => {
     expect(faults(part({ cuts: [{ id: 'c', face: 'thickness', from: 'max', across: 'width', offset: 5, width: 4, depth: 1.5, stopMin: 0, stopMax: 0 }] }))).toEqual([]);
     expect(faults(part({ curves: [rect('thickness', 5, 9 + 1e-6, 0, 3)] }))).toEqual(['off-flat']);
   });
+  it('a LONG wall whose corner touches a steep Bow\'s end passes (the in-plane shrink outgrows the outline test\'s tolerance)', () => {
+    // A 6" mortise on the part's near edge (width 0..1/4, length 16..22) and a Bow on that edge from length 10 to 16, rise 2-1/2
+    // (its end leaves the edge at ~80°): they touch only at (16, 0). `segArcHits` admits a hit CURVE_EPS × a side's length past
+    // its end, 6e-9 here, more than a fixed 4e-9 shrink.
+    const lm: Mortise = { ...m, station: 19, long: 6, inset: 0.125 };
+    const bow: CurveCut = { id: 'bow', through: 'thickness', uFrom: 'min', vFrom: 'min', start: [10, 0],
+      segments: [{ type: 'arc', to: [16, 0], side: 'left', rise: 2.5 }, { type: 'line', to: [10, 0] }] };
+    const b = part({ curves: [bow] });
+    expect(mortiseFaults({ ...b, mortises: [lm] }, lm)).toEqual([]);
+    const over: Mortise = { ...lm, station: 19 - 1e-6 };
+    expect(mortiseFaults({ ...b, mortises: [over] }, over)).toEqual(['off-flat']);
+  });
 });
