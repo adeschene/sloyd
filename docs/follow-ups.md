@@ -7120,7 +7120,7 @@ no longer `[0, 0]` and `bowFields` / `cornerFields` return null: the Curves row 
 arc and 3 lines", and the bench line drops its preset words. At the far end a Bow keeps its kind but spans less than the edge, and a Rise
 edit refits it across the tenon. Geometry, the gate and unjoin are correct. A fix needs a design decision (does a bow on a tenoned rail
 run between the shoulders?). **Status:** open (feature; ask the user first).
-**Status:** FIXED 2026-12-11 on branch `bow-between-shoulders` (the user's ruling: B, between the shoulders, with A as the fallback; shoulders read off the part itself), spec `docs/superpowers/specs/2026-12-11-sloyd-bow-between-shoulders-design.md`; copy review and browser check pending.
+**Status:** FIXED 2026-12-11 on branch `bow-between-shoulders` (the user's ruling: B, between the shoulders, with A as the fallback; shoulders read off the part itself), spec `docs/superpowers/specs/2026-12-11-sloyd-bow-between-shoulders-design.md`; copy review DECIDED (the user approved the wording with Claude's two corner changes: a shifted corner names only the edge it rounds); browser check 8/8 PASS (`docs/browser-verification-bow-between-shoulders.md`). Not deployed.
 
 **418. Tape on a hand-cut arc is counted whole (2026-10-22).** The visible run (joinery-features chunk 3, P13) clips a tape run
 chord by chord: a LINE chord loses the part inside any qualifying cut's (run, across) rectangle, but an ARC chord is counted whole.
