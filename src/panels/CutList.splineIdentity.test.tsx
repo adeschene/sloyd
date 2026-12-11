@@ -27,11 +27,10 @@ function slotFree(): SloydDocument {
   return { ...createDocument('Id'), boards: [...frameParts(), ...extra] };
 }
 
-/** Fu 557's two fields each take a `useId` tick (DimensionField) BEFORE the part diagrams render, so every diagram's pattern id
- *  (`hatchr<n>`, `crossr<n>`: PartDiagram's stripped `useId`) moves up by exactly 2: moved back here, nothing else touched. */
 // fu 271: finished-thickness pricing, as this test was written (the default shop buys board-foot materials rough).
 const unrough = (s: ShopSettings = defaultShop()): ShopSettings => ({ ...s, materials: Object.fromEntries(Object.entries(s.materials).map(([k, v]) => [k, v.mode === 'board-foot' ? { ...v, rough: false as const } : v])) });
-
+/** Fu 557's two fields each take a `useId` tick (DimensionField) BEFORE the part diagrams render, so every diagram's pattern id
+ *  (`hatchr<n>`, `crossr<n>`: PartDiagram's stripped `useId`) moves up by exactly 2: moved back here, nothing else touched. */
 const unshifted = (html: string) => html.replace(/(hatch|cross)r([0-9a-z]+)/g, (_m, kind: string, n: string) => `${kind}r${(parseInt(n, 32) - 2).toString(32)}`);
 
 it('identity: a slot-free cut list, Buying and Plans key are unchanged (JSON)', () => {

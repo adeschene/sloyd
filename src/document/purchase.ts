@@ -36,8 +36,8 @@ export interface ShopSettings {
  * fu 271: hardwood is sold rough, in quarters of an inch (4/4 ... 16/4), and tallied at the NOMINAL thickness. `surfaced` is what the
  * class planes down to (S2S, NHLA), inches. A part's class is the first whose `surfaced` holds it (`quarterFor`).
  */
-export interface Quarter { name: string; tally: number; surfaced: number }
-export const QUARTERS: readonly Quarter[] = [
+interface Quarter { name: string; tally: number; surfaced: number }
+const QUARTERS: readonly Quarter[] = [
   { name: '4/4', tally: 1, surfaced: 13 / 16 },
   { name: '5/4', tally: 1.25, surfaced: 17 / 16 },
   { name: '6/4', tally: 1.5, surfaced: 21 / 16 },
@@ -47,7 +47,7 @@ export const QUARTERS: readonly Quarter[] = [
   { name: '16/4', tally: 4, surfaced: 60 / 16 },
 ];
 /** A board-foot material is bought rough unless its entry says `rough: false` (ABSENT = on; only `false` is ever stored). */
-export const isRough = (b: MaterialBuying) => b.mode === 'board-foot' && b.rough !== false;
+const isRough = (b: MaterialBuying) => b.mode === 'board-foot' && b.rough !== false;
 
 export const SHOP_LAYOUT = 1;
 export const DEFAULT_WASTE_FACTOR = 1.3;
@@ -194,7 +194,7 @@ const fitsIn = (f: { w: number; h: number }, s: StockBoard, units: Units) => fit
 const thickEnough = (t: number, part: number, units: Units) => (isMetric(units) ? mmTicks(t) >= mmTicks(part) : t >= part - EPS);
 
 /** The first rough class whose surfaced thickness holds a part of `thickness`; null past 16/4 (fu 271). */
-export function quarterFor(thickness: number, units: Units): Quarter | null {
+function quarterFor(thickness: number, units: Units): Quarter | null {
   return QUARTERS.find((q) => thickEnough(q.surfaced, thickness, units)) ?? null;
 }
 

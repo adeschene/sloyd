@@ -2,8 +2,8 @@ import { createBoard, createDocument, buildCutList, flatDocument } from './docum
 import { FRAME, frameParts } from './splineFixtures';
 import { applySplines, splinePlan } from './splines';
 import type { Board, FlatDocument } from './types';
-import { buildPurchase, defaultShop, isRough, QUARTERS, quarterFor, validateShop, type MaterialBuying, type ShopSettings } from './purchase';
-import { IMPERIAL, type Units } from '../units/length';
+import { buildPurchase, defaultShop, validateShop, type MaterialBuying, type ShopSettings } from './purchase';
+import type { Units } from '../units/length';
 
 // fu 271: rough lumber in quarters. Helpers are copied from purchase.test.ts (never import a test file).
 const METRIC = { display: 'metric-mm', precision: 16 } as Units;
@@ -18,25 +18,36 @@ const walnut = (id: string, t: number) => createBoard({ id, name: id, material: 
 const W = (rough?: false): MaterialBuying => ({ mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3, ...(rough === false ? { rough } : {}) });
 const O = (rough?: false): MaterialBuying => ({ mode: 'board-foot', pricePerBoardFoot: 100, wasteFactor: 1.3, ...(rough === false ? { rough } : {}) });
 
-describe('quarterFor', () => {
+// The classes are module-private; they are exercised through Buying's lines. Each case buys ONE walnut part (48 x 6 x t, $10, x1.3)
+// and reads the label of its line.
+const labelOf = (t: number, units?: Units) => {
+  const d = docOf([walnut('a', t)]);
+  const p = buy(units ? { ...d, units } : d, shopWith({ walnut: W() }));
+  return { head: p.entries[0]!.lines[0]!.split(':')[0]!, notes: p.entries[0]!.notes };
+};
+describe('the quarter classes, through Buying', () => {
   it('a part AT a class\'s surfaced thickness is that class; a hair over is the next', () => {
-    expect(quarterFor(13 / 16, IMPERIAL)?.name).toBe('4/4');
-    expect(quarterFor(13 / 16 + 1 / 64, IMPERIAL)?.name).toBe('5/4');
-    expect(quarterFor(0.25, IMPERIAL)?.name).toBe('4/4');
-    expect(quarterFor(3.75, IMPERIAL)?.name).toBe('16/4');
-    expect(quarterFor(3.75 + 1 / 64, IMPERIAL)).toBeNull();
+    expect(labelOf(13 / 16).head).toBe('Walnut — 4/4 (13/16" parts)');
+    // (thicknesses print at 1/16", so 13/16" + 1/64 still reads 13/16"; the class is what differs)
+    expect(labelOf(13 / 16 + 1 / 64).head).toBe('Walnut — 5/4 (13/16" parts)');
+    expect(labelOf(0.25).head).toBe('Walnut — 4/4 (1/4" parts)');
+    expect(labelOf(3.75).head).toBe('Walnut — 16/4 (3-3/4" parts)');
   });
-  it('metric reads whole mm: 21 mm and 13/16" (20.64 mm) are both 4/4', () => {
-    expect(quarterFor(21 / 25.4, METRIC)?.name).toBe('4/4');
+  it('a hair past 16/4 has no class: its own line and the note', () => {
+    const r = labelOf(3.75 + 1 / 64);
+    expect(r.head).toBe('Walnut — 3-3/4"');
+    expect(r.notes).toEqual(['Walnut — 3-3/4": thicker than 16/4, priced at its own thickness']);
   });
-  it('the table is the NHLA one', () => {
-    expect(QUARTERS.map((q) => [q.name, q.tally, q.surfaced * 16])).toEqual([
-      ['4/4', 1, 13], ['5/4', 1.25, 17], ['6/4', 1.5, 21], ['8/4', 2, 28], ['10/4', 2.5, 35], ['12/4', 3, 44], ['16/4', 4, 60]]);
+  it('metric reads whole mm: a 21 mm part and 13/16" (20.64 mm) are both 4/4', () => {
+    expect(labelOf(21 / 25.4, METRIC).head).toBe('Walnut — 4/4 (21 mm parts)');
+    expect(labelOf(13 / 16, METRIC).head).toMatch(/^Walnut — 4\/4 /);
   });
-  it('isRough: only an explicit false turns it off', () => {
-    expect(isRough(W())).toBe(true);
-    expect(isRough(W(false))).toBe(false);
-    expect(isRough({ mode: 'sheet', pricePerSheet: null })).toBe(false);
+  it('every class edge: the surfaced thickness is that class, a hair over the next', () => {
+    const edges: [number, string, string][] = [[13, '4/4', '5/4'], [17, '5/4', '6/4'], [21, '6/4', '8/4'], [28, '8/4', '10/4'], [35, '10/4', '12/4'], [44, '12/4', '16/4']];
+    for (const [sixteenths, at, over] of edges) {
+      expect(labelOf(sixteenths / 16).head).toMatch(new RegExp(`^Walnut — ${at.replace('/', '\\/')} `));
+      expect(labelOf(sixteenths / 16 + 1 / 64).head).toMatch(new RegExp(`^Walnut — ${over.replace('/', '\\/')} `));
+    }
   });
 });
 
@@ -77,6 +88,15 @@ describe('Buying a board-foot material rough', () => {
     // (72 x 1 + 0.5390625) = 72.5390625 in³ = 0.5037 bd ft; x 1.3 = 94.30078 in³ = 0.6549 bd ft; x $100 = $65.49.
     const p = buy(frame('oak'), shopWith({ oak: O() }));
     expect(p.entries[0]!.lines).toEqual(['Oak — 4/4 (3/4" parts) with the 1/8" splines: buy 0.65 bd ft (0.50 bd ft net × 1.3) · $65.49']);
+  });
+  it('folded splines into a class above 4/4: a 1" frame is 5/4, the splines fold into that line', () => {
+    // The frame in 1" oak: 72 in² x 1.25" (5/4) = 90 in³; four splines 1-5/16 x 1 x 1/8 = 4 x 0.1640625 = 0.65625 in³ net.
+    // 90.65625 in³ = 0.6296 bd ft net; x 1.3 = 117.853 in³ = 0.8184 bd ft; x $100 = $81.84.
+    const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'oak', thickness: 1 })) };
+    const plan = splinePlan(doc, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
+    if (typeof plan === 'string') throw new Error(plan);
+    const p = buy(flatDocument(applySplines(doc, plan)), shopWith({ oak: O() }));
+    expect(p.entries[0]!.lines).toEqual(['Oak — 5/4 (1" parts) with the 1/8" splines: buy 0.82 bd ft (0.63 bd ft net × 1.3) · $81.84']);
   });
   it('a spline-only material gets its own line, tallied at 1"', () => {
     const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'maple' })) };
