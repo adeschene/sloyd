@@ -75,6 +75,15 @@ describe('an entering dowel\'s bench line reads on the miter face (user ruling 2
     }
   });
 
+  it('fu 1021: the square-to-face dowel depth reads to 0.1 mm in metric (9/16" is 14.3 mm, not 14), imperial unchanged', () => {
+    const doc = dowelled(docOf(frame(2.5)));
+    const MM = { display: 'metric-mm' as const, precision: 16 };
+    const b = worldParts(doc).find((p) => p.name === 'Left')!;
+    const metric = b.holes.map((r) => holeLine(b, r, MM));
+    for (const l of metric) expect(l).toMatch(/dia × 14\.3 mm deep, bored square to the miter face at /);
+    for (const r of b.holes) expect(holeLine(b, r, IMPERIAL)).toMatch(/^Hole 1\/4" dia × 9\/16" deep, bored square to the miter face at /);
+  });
+
   it('the 3/4" box (case miters): 3/4" from the long point along the 1.06" diagonal, 1" and 3" from the width min side', () => {
     // Hand-checked, Front's min end: the mouth at thickness −0.3107 (inset 1.0607 from max) runs toward +thickness onto the face
     // length = 0.75 − thickness (long point at thickness max) at t = 0.5303: (0.5303, 0.2197), 0.5303·√2 = 3/4 from (0, 0.75).

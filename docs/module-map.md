@@ -920,8 +920,8 @@ src/
 │   │                     import it): camPartners (spec §3.1's seven clauses on Hole instances, conservative; one to one), camRole,
 │   │                     camPairRows (WHOLE pairs of rows), camRowIds (rows with any paired hole; memo keyed on the holes array AND the
 │   │                     board's three dimensions), withMates (partGeometry's: a paired hole copied with `mate`, every other hole the same object), separatesPair (R11: a paired
-│   │                     hole still there but unpaired — the Holes panel refuses such an edit), camFloorReach (fu 599: a NEAR MISS, never a pair — the
-│   │                     bolt reaches the cam's floor and nothing else fails; the cam and the depth it must exceed, confirmed by `meets` a hair deeper)
+│   │                     hole still there but unpaired — the Holes panel refuses such an edit), camFloorPast (fu 599: the near miss that stays a fault, never a pair — the
+│   │                     bolt reaches PAST the cam's floor centre line and nothing else fails; the cam and the depth it must exceed, confirmed by `meets` a hair deeper; the refusal's WORDS only). `meets` clause 4 has three floor cases by `camFloorCase` (clear, touching, dipping; past-centre is the refusal), clause 6 reads the INSCRIBED radius for a dipping pair
 │   ├── camJoint.ts       THE two-part cam-and-bolt planner (cam-and-bolt chunk 2, inv 50; no schema change; imports camBolt, holes,
 │   │                     holeFaults, legSockets, treeEdit): findCamJoint (A's end butting B's face, both selection orders; refusals
 │   │                     2–6 of spec §3.4; R4/R5: only what changes the END refuses; R8: many candidates refuse as none),
@@ -942,7 +942,7 @@ src/
 │   │                     (fu 609: over cam-pair holders whose end butts B, candidatesFrom first, then camJointPlanFit; kept when fitted)
 │   ├── camJointText.ts   THE cam-and-bolt joint's copy: every refusal sentence, the link note, the panel's words (no → units edge:
 │   │                     no length is printed); names come in as given (displayNames); fit-again words: camJointStale / camJointStaleNote (the stale line), camJointStaleFromNote (B's readout, fu 609), FIT_CAM_JOINT (the button), camJointMovedNote, CAM_JOINT_TWO_FITS; camEndWord (fu 606: an end by the world direction it faces, the Align words lower-cased; the joint line and camJoint.ts' camLockEndWord for the Add hole Cam lock presets); the cam hardware words (fu 600, drafts for fu 1014): CAM_LOCKS_HOLDER, CAM_TYPE_NOTE, CAM_TYPE_NAME
-│   ├── holes.ts          THE hole geometry (inv 50): HOLE_FIELDS (inv 40; holeRowValues appends each PRESENT tilt key's name
+│   ├── holes.ts          THE hole geometry (inv 50): the cam's FLOOR WINDOW (fu 599; `DIP_MIN` 1e-4", `CamFloorCase`/`camFloorCase` THE case decision by `δ = t + r − D`, `CamGroove`/`camGroove(h, n)` THE ONE home of every floor-window point (P, P₁/P₂, Q₁/Q₂, the open loop, computed once; `camGroove(mateHole(cam))` is bit for bit `camGroove(bolt)`; a point within `FLOOR_SNAP` of a far-ring vertex IS that vertex), `camGrooveRims` (the rim segments of the groove), `camFloorRun` (the cam's floor contour P … P around the notch)); HOLE_FIELDS (inv 40; holeRowValues appends each PRESENT tilt key's name
 │   │                     HEAD (counterbores, schema 30, inv 50): HeadKind, HEAD_ANGLES, hasHead, headReach (THE countersink depth formula), headProblem (THE
 │   │                     legality decider: malformed / not-wider / too-deep / tilted; loader and store), Hole.head and .tip, holePieces (the head and the bore, frozen
 │   │                     and memoised by the Hole), holeEnvelope (pieces with tip dropped: the conservative form the faults read), radiusAt (exact at both ends),
@@ -962,7 +962,7 @@ src/
 │   │                     sortHoleRows
 │   ├── holeDesignFaults.ts holeDesignFaults: a strict fault in a model-authored row → 'hole-fault' violations (message names the row's first centre; `shown`
 │   │                     copy through holeText, so this module takes the → units edge, not holeWorld)
-│   ├── holeFaults.ts     holeFaults (THE strict rule: breaks-out, off-flat, meets-hole (with `camFloor` on a cam-and-bolt near miss, fu 599: words only), meets-mortise (inv 67, mortises.ts boreMeetsMortise), too-deep, too-shallow; a tilted bore exact or
+│   ├── holeFaults.ts     holeFaults (THE strict rule: breaks-out, off-flat, meets-hole (with `camFloor` on a cam-and-bolt near miss, fu 599: words only; `holeVoid` gives a touching or dipping pair's cam and bolt the groove's pieces, open where they meet, R12), meets-mortise (inv 67, mortises.ts boreMeetsMortise), too-deep, too-shallow; a tilted bore exact or
 │   │                     Headed rows (inv 50): faults judged per piece over holeEnvelope; a through row's head reaching the far face is too-deep;
 │   │                     a countersink is CONSERVATIVE (its mouth cylinder) except against an edge
 │   │                     CONSERVATIVE, never under — the unclipped mesh trusts it), tooShallow, stockChecks (each plane carries its cut), holeInStock (clean;
@@ -1000,7 +1000,7 @@ src/
 │   │                     `rectJointedLeftAlone(part, b)` (fu 905 D2: joinery's left-alone sentence for a tenoned or mortised part, recipes' `leftAloneReason`), `rectJointedNoun(b)`
 │   │                     and `rectJointKindsNoun(tenons, mortises)` (the joined Refine's unjoined note, run.ts `joinChangedText`): all three over the private
 │   │                     `rectJointWords`, THE one home of `a mortise` / `mortises` / `a tenon` / `tenons` / `tenons and mortises` (copy review fu 972).
-│   ├── holeDrawing.ts    miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
+│   ├── holeDrawing.ts    a cam pair's groove (fu 599): `boltLines`, `farRimLines` (the cam's own floor rim) and `grooveRimLines` draw each projected line ONCE (clear pairs byte for byte, `drawingIdentity`); miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
 │   │                     headedLines/squareLines tag a head's inner ring (each piece's mouth past the head) with `into`, and keep it under visibleOnly when seen into the head (R9)
 │   │                     BISCUIT slots (biscuits spec §5): after the mouth, the two DRAWN arcs (`miterSlotLines`' walls) through `arcOutline` (a chain whose plane is edge-on to the view is ONE
 │   │                     segment; a faulted biscuit draws its edge-on segments as other faulted lines do); drawing.ts tags the segments `biscuit`
@@ -1238,7 +1238,7 @@ src/
 │   │                     looseTenonJoints/looseTenonOf, present only with a loose joint (never `[]`); never weighed here (weight.ts jointFills); the rows'
 │   │                     and pieces' types module-private; cutlist.looseTenons.test.ts
 │   ├── depthField.ts     buildDepthField (inv 20)
-│   ├── diagram.ts        buildDiagrams, one view per (face, from); per view `holes` (circles down the axis), `holeSides`
+│   ├── diagram.ts        buildDiagrams (a dipping pair's groove band, and the width view's SECOND band below the floor line, fu 599 R11), one view per (face, from); per view `holes` (circles down the axis), `holeSides`
 │   │                     the band fallback opens its thickness view beside the tenon fallback, BEFORE the hole and curve passes (R9)
 │   │                     an entering bore's side band starts on the cut plane (a quad; aprons inv 50)
 │   │                     DiagramHole.headR / DiagramHoleSide.head: a concentric head circle and a stepped or tapered side band (headless diagrams unchanged)
@@ -1475,6 +1475,7 @@ src/
 │                         fu 682: rake 0 leaves the side aprons square-ended);
 │                         holesSquareCases.ts (TEST-ONLY angled holes: SQUARE_CASES, the square rows whose geometry
 │                         holesSquare.snapshot.json holds — captured from the code BEFORE the tilt, so square holes stay byte for byte)
+│                         camClearRims.snapshot.json (TEST-ONLY: the rims of clear cam pairs captured BEFORE fu 599, so a clear pair stays byte for byte);
 │                         camBoltFixtures.ts (TEST-ONLY cam-and-bolt: CAM, BOLT — a 15 mm cam and an 8 mm bolt, two stations —
 │                         and camPart, a 30 × 11.25 × 0.75 part carrying both);
 │                         camJointFixtures.ts (TEST-ONLY cam-and-bolt joint: carcass(units?) → { doc, left, right, shelf } — a
@@ -1633,7 +1634,8 @@ src/
 │                     grainTiling.ts' hole path (inv 50): bodyMesh (holed faces; seam faces subtracted only in holed
 │                     bodies), faceTriangles (rings as holes, clip-split fallback; ringsClear judges pairs on their discs, and a TILTED ring whose disc meets another on its drawn ring, convexApart, fu 451), holeMesh (one hole's wall + bottom;
 │                     clean = unclipped), holesMesh (every hole of a part, ONE geometry); holesPerf.test.ts (the guard, X-ray voids too);
-│                     holeVoids.ts (fu 830): holeVoidGeometry, the X-ray ghost of a part's holes (holeVoid's pieces, wound outward, flat
+│                     grainTiling.ts' cam floor window (fu 599): one planar crossing polygon per side (R9), the cam's floor notched and triangulated through earcut, watertight;
+│                     holeVoids.ts (fu 830; `VoidCap.polygon` a planar SIMPLE polygon cap, triangulated in its plane, the cam's notched floor; `VoidPiece.open` open rings, no closing quad where a piece opens into another void, fu 599): holeVoidGeometry, the X-ray ghost of a part's holes (holeVoid's pieces, wound outward, flat
 │                     normals, typed arrays sized up front), and drawsVoid, the ONE decision of which holes get one (clean, or an entering
 │                     bore with no `holeFaults` fault; `holeInStock` does not judge meets-hole or meets-mortise, so such a hole gets a void) — BoardMesh's rim split reads it too;
 │                     a STEPPED mortise (haunched tenons chunk 2): `steppedWalls` / `notchOf` build the pocket with its step watertight over `mouthRing`, `stepRoles` and `stepPrism` (a run-out step trimmed to the end, `mortiseWatertight.test.ts`);
@@ -1890,7 +1892,7 @@ Files with an entry below (moved from `CLAUDE.md` 2026-11-01; add a file's name 
 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `dowelledMiterFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
-`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners),
+`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camClearRims.snapshot.json`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners),
 `featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons), `apronLooseFixture.ts` (loose aprons, fu 674), `splineFixtures.ts` (splined miters), `biscuitFixtures.ts` (biscuited frame), `looseTenonFixtures.ts` (loose-tenoned door frame, fu 674), `slotJoineryFixtures.ts` (fu 970's slotted, keyed and face-biscuited projects with plain parts added, `generate/joints/`).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the

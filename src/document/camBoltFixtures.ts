@@ -17,3 +17,8 @@ export const BOLT: HoleRow = {
 export function camPart(over: Partial<Board> = {}): Board {
   return { ...createBoard({ id: 'p', length: 30, width: 11.25, thickness: 0.75 }), holes: [{ ...CAM }, { ...BOLT }], ...over };
 }
+
+/** A Häfele-style cam (default 13.5 mm deep) and bolt (24 mm) on a part `thickness` thick, the bolt at mid-thickness. */
+export function hafele(thickness: number, camDepth = mm(13.5), boltDepth = mm(24)): Board {
+  return camPart({ thickness, holes: [{ ...CAM, depth: camDepth }, { ...BOLT, depth: boltDepth, inset: thickness / 2 }] });
+}

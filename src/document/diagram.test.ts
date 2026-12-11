@@ -12,8 +12,9 @@ import { flatDocument } from './tree';
 import type { Dimension, HoleRow, ProfileCut, ProfileEnd, ProfileKind } from './types';
 import { canonicalRun, geometryBoard, profileCurve, PROFILE_KINDS } from './profiles';
 import { curveLineEntries } from './curveText';
-import { holeInstances, holeRing, mm } from './holes';
-import { camPart } from './camBoltFixtures';
+import { camGroove, holeInstances, holeRing, mm } from './holes';
+import { camPart, hafele } from './camBoltFixtures';
+import { partGeometry } from './bodies';
 
 /** The canonical cut from the joinery work: 3/4" wide, 3/8" deep, 6" along. */
 const dado = (over: Partial<Cut> = {}): Cut => ({
@@ -954,6 +955,105 @@ describe('a cam pair in the part diagrams (cam-and-bolt spec §6.2)', () => {
     expect(c.gap!.from).toBeCloseTo(bz - r, 9);
     expect(c.gap!.to).toBeCloseTo(bz + r, 9);
     expect(c.bottomAt).toBe('vmin');
+  });
+
+  describe('a dipping pair (fu 599, spec §5.4)', () => {
+    const cut: AngleCut[] = [{ id: 'm', kind: 'taper', face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', points: [[29, 0], [30, 0.1]] }];
+    const open = (b: Board): Board => ({ ...b, angleCuts: cut });
+    const boltSides = (b: Board, key: string) => buildDiagrams(open(b), IMPERIAL).find((x) => x.key === key)!.holeSides.filter((x) => x.row === 'bolt' && x.index === 0);
+    const grooveOf = (b: Board) => camGroove(partGeometry(b).holes.find((g) => g.row === 'bolt' && g.index === 0)!)!;
+    const bottom = mm(24);   // the bolt's mouth is at length 0, running +
+
+    for (const [name, make] of [['Häfele', () => hafele(0.75)], ['deep', () => hafele(0.75, mm(10.5))]] as const) {
+      it(`${name}: the cam entry view has a groove band c1..c2 to the bolt's bottom`, () => {
+        const b = make();
+        const g = grooveOf(b);
+        expect(g.case).toBe('dipping');
+        const [main, groove, ...rest] = boltSides(b, 'thickness|max');
+        expect(rest).toEqual([]);
+        // the first band is as before: it ends on the cam circle, no bottom
+        expect(main!.bottomAt).toBeNull();
+        expect(main!.h[1]).toBeCloseTo(cx - Math.sqrt(R * R - r * r), 9);
+        // the groove: c1..c2 wide (the view's v), from the circle to the bottom, with its end line
+        expect(groove!.axis).toBe('h');
+        expect(groove!.bottomAt).toBe('hmax');
+        const [c1, c2] = [g.P[0][1], g.P[1][1]].sort((p, q) => p - q);
+        expect(groove!.v[0]).toBeCloseTo(c1!, 12);
+        expect(groove!.v[1]).toBeCloseTo(c2!, 12);
+        expect(groove!.v[1] - groove!.v[0]).toBeLessThan(2 * r);
+        expect(groove!.h[1]).toBeCloseTo(bottom, 12);
+        // it starts on the cam's circle, at the crossing point further along the bolt (the bolt runs +, so the larger)
+        expect(groove!.h[0]).toBeCloseTo(Math.max(g.P[0][0], g.P[1][0]), 12);
+        expect(groove!.h[0]).toBeLessThan(groove!.h[1]);
+      });
+
+      it(`${name}: the width view's bolt runs on below the floor line to its bottom`, () => {
+        const b = make();
+        const [main, below, ...rest] = boltSides(b, 'width|min');
+        expect(rest).toEqual([]);
+        expect(main!.bottomAt).toBeNull();
+        expect(main!.h[1]).toBeCloseTo(cx - R, 9);
+        // below the cam's floor (the cam opens on the thickness max face, so the floor is its depth in from there)
+        const floor = 0.75 - (b.holes[0]!.depth as number);
+        expect(below!.bottomAt).toBe('hmax');
+        expect(below!.h[0]).toBeCloseTo(cx - R, 9);
+        expect(below!.h[1]).toBeCloseTo(bottom, 12);
+        expect(below!.v[0]).toBeCloseTo(0.375 - r, 12);
+        expect(below!.v[1]).toBeCloseTo(floor, 12);
+      });
+    }
+
+    // buildDiagrams' holeSides for the cut-opened fixtures, captured from the code BEFORE the groove existed (fu 599).
+    const BEFORE: Record<string, Record<string, unknown>> = {"touch": {"length|min": [{"row": "cam", "index": 0, "h": [1.1614173228346458, 1.7519685039370079], "v": [0.2165354330708661, 0.7480314960629921], "axis": "v", "bottomAt": "vmin"}, {"row": "cam", "index": 1, "h": [9.498031496062993, 10.088582677165356], "v": [0.2165354330708661, 0.7480314960629921], "axis": "v", "bottomAt": "vmin"}], "width|min": [{"row": "cam", "index": 0, "h": [0.6496062992125985, 1.2401574803149606], "v": [0.2165354330708661, 0.7480314960629921], "axis": "v", "bottomAt": "vmin", "gap": {"wall": "hmin", "from": 0.21653543307086615, "to": 0.5314960629921259}}, {"row": "cam", "index": 1, "h": [0.6496062992125985, 1.2401574803149606], "v": [0.2165354330708661, 0.7480314960629921], "axis": "v", "bottomAt": "vmin", "gap": {"wall": "hmin", "from": 0.21653543307086615, "to": 0.5314960629921259}}, {"row": "bolt", "index": 0, "h": [0, 0.6496062992125985], "v": [0.21653543307086615, 0.5314960629921259], "axis": "h", "bottomAt": null}, {"row": "bolt", "index": 1, "h": [0, 0.6496062992125985], "v": [0.21653543307086615, 0.5314960629921259], "axis": "h", "bottomAt": null}], "thickness|max": [{"row": "bolt", "index": 0, "h": [0, 0.6951067413297339], "v": [1.299212598425197, 1.6141732283464567], "axis": "h", "bottomAt": null}, {"row": "bolt", "index": 1, "h": [0, 0.6951067413297339], "v": [9.635826771653544, 9.950787401574804], "axis": "h", "bottomAt": null}]}, "clear": {"length|min": [{"row": "cam", "index": 0, "h": [1.1614173228346458, 1.7519685039370079], "v": [0.17913385826771655, 0.75], "axis": "v", "bottomAt": "vmin"}, {"row": "cam", "index": 1, "h": [9.498031496062993, 10.088582677165356], "v": [0.17913385826771655, 0.75], "axis": "v", "bottomAt": "vmin"}], "width|min": [{"row": "cam", "index": 0, "h": [0.6496062992125985, 1.2401574803149606], "v": [0.17913385826771655, 0.75], "axis": "v", "bottomAt": "vmin", "gap": {"wall": "hmin", "from": 0.21751968503937008, "to": 0.5324803149606299}}, {"row": "cam", "index": 1, "h": [0.6496062992125985, 1.2401574803149606], "v": [0.17913385826771655, 0.75], "axis": "v", "bottomAt": "vmin", "gap": {"wall": "hmin", "from": 0.21751968503937008, "to": 0.5324803149606299}}, {"row": "bolt", "index": 0, "h": [0, 0.6496062992125985], "v": [0.21751968503937008, 0.5324803149606299], "axis": "h", "bottomAt": null}, {"row": "bolt", "index": 1, "h": [0, 0.6496062992125985], "v": [0.21751968503937008, 0.5324803149606299], "axis": "h", "bottomAt": null}], "thickness|max": [{"row": "bolt", "index": 0, "h": [0, 0.6951067413297339], "v": [1.299212598425197, 1.6141732283464567], "axis": "h", "bottomAt": null}, {"row": "bolt", "index": 1, "h": [0, 0.6951067413297339], "v": [9.635826771653544, 9.950787401574804], "axis": "h", "bottomAt": null}]}};
+    it('touching and clear: holeSides byte for byte as before the groove existed', () => {
+      for (const [name, b] of [['touch', hafele(mm(19))], ['clear', hafele(0.75, mm(14.5))]] as const) {
+        const now = Object.fromEntries(buildDiagrams(open(b), IMPERIAL).map((v) => [v.key, v.holeSides]));
+        expect(now).toEqual(BEFORE[name]);
+      }
+      expect(boltSides(camPart(), 'thickness|max')).toHaveLength(1);
+    });
+
+    // The mirrored arms: the cam opens on the thickness MIN face (the cam's axis runs +), and/or the bolt enters from the
+    // length MAX end (runs -), the cam then 24 mm in from that end.
+    const camMin = (): Board => { const b = hafele(0.75); return { ...b, holes: [{ ...b.holes[0]!, from: 'min' }, b.holes[1]!] }; };
+    const boltMax = (): Board => {
+      const b = hafele(0.75);
+      return { ...b, holes: [{ ...b.holes[0]!, acrossFrom: 'max' }, { ...b.holes[1]!, from: 'max' }] };
+    };
+
+    it('cam on the thickness min face: the below-floor band is [floor, centre + r]; the entry view groove is as for max', () => {
+      const b = camMin();
+      expect(grooveOf(b).case).toBe('dipping');
+      const [, below] = boltSides(b, 'width|min');
+      const floor = b.holes[0]!.depth as number;
+      expect(below!.bottomAt).toBe('hmax');
+      expect(below!.v[0]).toBeCloseTo(floor, 12);
+      expect(below!.v[1]).toBeCloseTo(0.375 + r, 12);
+      const g = grooveOf(b);
+      const [, groove] = boltSides(b, 'thickness|min');
+      expect(groove!.bottomAt).toBe('hmax');
+      expect(groove!.v[0]).toBeCloseTo(Math.min(g.P[0][1], g.P[1][1]), 12);
+      expect(groove!.v[1]).toBeCloseTo(Math.max(g.P[0][1], g.P[1][1]), 12);
+      expect(groove!.h[1]).toBeCloseTo(bottom, 12);
+    });
+
+    it('bolt from the length max end: the groove runs from P to the bottom on that side, bottom line at hmin', () => {
+      const b = boltMax();
+      const g = grooveOf(b);
+      expect(g.case).toBe('dipping');
+      const [main, groove, ...rest] = boltSides(b, 'thickness|max');
+      expect(rest).toEqual([]);
+      expect(main!.bottomAt).toBeNull();
+      expect(groove!.bottomAt).toBe('hmin');
+      expect(groove!.h[0]).toBeCloseTo(30 - bottom, 12);
+      expect(groove!.h[1]).toBeCloseTo(Math.min(g.P[0][0], g.P[1][0]), 12);
+      expect(groove!.h[0]).toBeLessThan(groove!.h[1]);
+      const [m2, below] = boltSides(b, 'width|min');
+      expect(m2!.h[0]).toBeCloseTo(30 - cx + R, 9);
+      expect(below!.bottomAt).toBe('hmin');
+      expect(below!.h[0]).toBeCloseTo(30 - bottom, 12);
+      expect(below!.h[1]).toBeCloseTo(30 - cx + R, 9);
+    });
   });
 
   it('leaves a pair-free part unchanged (no gap key, bolt-only band keeps its bottom)', () => {

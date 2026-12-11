@@ -2,7 +2,7 @@ import type { Board, CutFrom, Dimension, HoleRow } from './types';
 import { MM_PER_INCH, formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
 import { endWord } from './checkedText';
 import { faceName } from './angleText';
-import { HOLE_EPS, acrossOf } from './holes';
+import { acrossOf } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
 import { entryWoodDepth, holeFaults, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
@@ -40,12 +40,12 @@ export function holeFaultText(f: HoleFault, r: HoleRow): string {
 
 /**
  * fu 599: the refusal for a cam-and-bolt near miss (`HoleFault.camFloor`): the shallowest cam depth on the hole display grid
- * (0.1 mm, or the document's fraction) strictly past the bolt's reach, or null when that depth would not stay blind.
+ * (0.1 mm, or the document's fraction) strictly past `camFloor.past`, or null when that depth would not stay blind.
  */
 export function camFloorRefusal(f: HoleFault, units: Units): string | null {
   if (!f.camFloor) return null;
   const k = isMetric(units) ? MM_PER_INCH * 10 : units.precision;
-  const depth = (Math.floor((f.camFloor.reach + HOLE_EPS) * k + 1e-9) + 1) / k;
+  const depth = (Math.floor(f.camFloor.past * k + 1e-9) + 1) / k;
   if (depth > f.camFloor.max) return null;
   return `The bolt bore reaches the cam's floor — make the cam at least ${holeLengthText(depth, units, 'diameter')} deep.`;
 }
@@ -126,9 +126,8 @@ export function camPairLine(board: Board, cam: HoleRow, bolt: HoleRow, units: Un
   const where = cam.count === 1
     ? `${f(cam.station)} from the ${cam.along} ${cam.alongFrom} ${end(cam.along)}`
     : `along the ${cam.along}: first ${f(cam.station)} from the ${cam.alongFrom} ${end(cam.along)}, every ${holePitchText(cam, units)}`;
-  // Metric reads the depth to 0.1 mm (a 14.5 mm cam bore is not 15); imperial is `holeSizeText` verbatim.
-  const size = (r: HoleRow) => (isMetric(units) && r.depth !== 'through'
-    ? `${holeLengthText(r.diameter, units, 'diameter')} dia × ${holeLengthText(r.depth, units, 'diameter')} deep` : holeSizeText(r, units));
+  // A cam pair's rows are plain (`camBolt` `plain`: headless), so `holeSizeText` adds no head text; it reads the depth to 0.1 mm.
+  const size = (r: HoleRow) => holeSizeText(r, units);
   const base = `Cam-and-bolt ×${cam.count}: ${size(cam)} in ${holeFaceText(cam)}, ${f(cam.inset)} in from the ${across} ${cam.acrossFrom} ${end(across)}; `
     + `${size(bolt)} from ${holeFaceText(bolt)} into each; ${where}`;
   // Each fault is worded against the row that produced it (its hole numbers and `meets-hole` test are row-relative).
@@ -139,6 +138,9 @@ export function camPairLine(board: Board, cam: HoleRow, bolt: HoleRow, units: Un
 
 /** A hole's diameter as a hole is specified, with the imperial mm aside: the bore's and the head's share it. */
 const diameterText = (v: number, units: Units) => `${holeLengthText(v, units, 'diameter')}${isMetric(units) ? '' : mm(v)}`;
+/** A bore's depth (row, end-cut or head): metric to 0.1 mm like the diameter, imperial at the document precision with no mm
+ *  aside, byte for byte as before (fu 1021: a 10.5 mm cam bore is not 11 on the Plans key). */
+const depthText = (v: number, units: Units) => holeLengthText(v, units, 'diameter');
 
 /** A row's counterbore or countersink in words (`3/8" counterbore × 3/8" deep`, `3/8" countersink at 82°`): ONE home
  *  (invariant 19), null for a headless row so its text is byte for byte as before. The diameter reads as the bore's does,
@@ -147,7 +149,7 @@ export function holeHeadText(r: HoleRow, units: Units): string | null {
   if (!r.head || r.headDiameter === undefined) return null;
   const dia = diameterText(r.headDiameter, units);
   if (r.head === 'countersink') return `${dia} countersink at ${r.headAngle}°`;
-  return `${dia} counterbore × ${formatLength(r.headDepth ?? 0, units)} deep`;
+  return `${dia} counterbore × ${depthText(r.headDepth ?? 0, units)} deep`;
 }
 
 /** A hole's size as the bench line prints it (`1/4" dia × 3/8" deep`; imperial with the mm aside; a head appended after a
@@ -155,8 +157,8 @@ export function holeHeadText(r: HoleRow, units: Units): string | null {
  *  entering through an end cut's face (`cutEntry`, aprons spec §3.4) prints its depth from the cut face, the one the drill
  *  sets (`… deep from the end cut`); such a bore is headless. Without it, the text is byte for byte as before. */
 export function holeSizeText(r: HoleRow, units: Units, inWood?: number): string {
-  if (inWood !== undefined) return `${diameterText(r.diameter, units)} dia × ${formatLength(inWood, units)} deep from the end cut`;
-  const size = `${diameterText(r.diameter, units)} dia × ${r.depth === 'through' ? 'through' : `${formatLength(r.depth, units)} deep`}`;
+  if (inWood !== undefined) return `${diameterText(r.diameter, units)} dia × ${depthText(inWood, units)} deep from the end cut`;
+  const size = `${diameterText(r.diameter, units)} dia × ${r.depth === 'through' ? 'through' : `${depthText(r.depth, units)} deep`}`;
   const head = holeHeadText(r, units);
   return head ? `${size}, ${head}` : size;
 }
@@ -274,7 +276,7 @@ const DIM_INDEX: Record<Dimension, 0 | 1 | 2> = { length: 0, width: 1, thickness
 function squareDowelLine(board: Board, r: HoleRow, units: Units, p: NonNullable<ReturnType<typeof miterFacePlace>>): string {
   const f = (n: number) => formatLength(n, units);
   const inWood = entryInWood(board, r)!;
-  return `Hole ${diameterText(r.diameter, units)} dia × ${f(inWood)} deep, bored square to the miter face at ${holeFaceText(r)}, `
+  return `Hole ${diameterText(r.diameter, units)} dia × ${depthText(inWood, units)} deep, bored square to the miter face at ${holeFaceText(r)}, `
     + `${f(p.fromLong)} from the long point and ${f(p.fromSide)} from the ${p.across} ${p.side} ${end(p.across)}`;
 }
 

@@ -1038,12 +1038,19 @@ describe('counterbores and countersinks in the Holes section (counterbores §4, 
       expect(rows().map((r) => r.count)).toEqual([1, 1]);
       expect(faultsOf()).toEqual([]);
     });
-    it('the catalogue cam depth (13.5 mm) is refused with the depth that pairs (fu 599)', async () => {
+    it('a cam shallower than the bolt\'s centre is refused with the depth that pairs (fu 599)', async () => {
+      const user = userEvent.setup();
+      open(pair());
+      await field(user, 'Depth', 0, '9.5mm');
+      expect(screen.getAllByRole('alert').map((a) => a.textContent).join()).toContain("The bolt bore reaches the cam's floor — make the cam at least 7/16\" deep.");
+      expect(rows()[0]).toEqual(CAM);
+    });
+    it('the catalogue cam depth (13.5 mm) pairs on 3/4" stock: no refusal, the depth is stored (fu 599)', async () => {
       const user = userEvent.setup();
       open(pair());
       await field(user, 'Depth', 0, '13.5mm');
-      expect(screen.getAllByRole('alert').map((a) => a.textContent).join()).toContain("The bolt bore reaches the cam's floor — make the cam at least 9/16\" deep.");
-      expect(rows()[0]).toEqual(CAM);
+      expect(screen.queryAllByRole('alert')).toEqual([]);
+      expect(rows()[0]!.depth).toBeCloseTo(13.5 / 25.4, 9);
     });
     it('a depth that unpairs the rows is refused as meets-hole', async () => {
       const user = userEvent.setup();

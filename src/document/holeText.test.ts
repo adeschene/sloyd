@@ -1,5 +1,5 @@
-import { IMPERIAL, type Units } from '../units/length';
-import { BOLT, CAM, camPart } from './camBoltFixtures';
+import { formatLength, IMPERIAL, type Units } from '../units/length';
+import { BOLT, CAM, camPart, hafele } from './camBoltFixtures';
 import { camPairRows } from './camBolt';
 import { describe, expect, it } from 'vitest';
 import { createBoard, defaultProfile } from './document';
@@ -69,9 +69,9 @@ describe('holeLine (spec §4.1, as amended)', () => {
 
 describe('holeLine in metric', () => {
   const MM = { display: 'metric-mm' as const, precision: 16 };
-  it('diameter and pitch to 0.1 mm, positions whole mm, no aside', () => {
+  it('diameter, depth (fu 1021) and pitch to 0.1 mm, positions whole mm, no aside', () => {
     const line = holeLine(side, pins, MM);
-    expect(line).toContain('6.4 mm dia × 10 mm deep');
+    expect(line).toContain('6.4 mm dia × 9.5 mm deep');
     expect(line).toContain('every 32 mm');
     expect(line).toContain('first 51 mm');
     expect(line).not.toContain('(32 mm)');
@@ -203,28 +203,73 @@ describe('camPairLine (cam-and-bolt spec §6.3)', () => {
   });
 });
 
+// fu 599 pins: a touching or dipping pair inherits the clear pair's pair line, unchanged.
+describe('camPairLine on a dipping or touching pair (fu 599 pins)', () => {
+  const METRIC: Units = { display: 'metric-mm', precision: 16 };
+  const lineOf = (b: ReturnType<typeof hafele>) => {
+    const rows = camPairRows(b);
+    expect(rows).toHaveLength(1);
+    return camPairLine(b, rows[0]!.cam, rows[0]!.bolt, METRIC);
+  };
+  it('3/4" (dipping) prints one line, 13.5 mm deep, two fittings', () => {
+    const line = lineOf(hafele(0.75));
+    expect(line.startsWith('Cam-and-bolt ×2: 15 mm dia × 13.5 mm deep in the thickness face')).toBe(true);
+    expect(line.split('\n')).toHaveLength(1);
+  });
+  it('19 mm (touching) prints one line, 13.5 mm deep, two fittings', () => {
+    const line = lineOf(hafele(mm(19)));
+    expect(line.startsWith('Cam-and-bolt ×2: 15 mm dia × 13.5 mm deep in the thickness face')).toBe(true);
+    expect(line.split('\n')).toHaveLength(1);
+  });
+  it('a dipping or touching pair has no fault note', () => {
+    expect(lineOf(hafele(0.75))).not.toContain('check');
+    expect(lineOf(hafele(mm(19)))).not.toContain('check');
+  });
+});
+
 // fu 599: a cam-and-bolt near miss is refused with the shallowest working cam depth on the hole grid.
 describe('camFloorRefusal (fu 599)', () => {
   const MM: Units = { display: 'metric-mm', precision: 16 };
-  const faultOf = (depth: number) => {
-    const b = camPart({ holes: [{ ...CAM, depth }, { ...BOLT }] });
-    return holeFaults(b, b.holes[0]!).find((f) => f.kind === 'meets-hole')!;
+  const faultOf = () => {
+    const b = hafele(0.75, mm(9.5));
+    return holeFaults(b, b.holes![0]!).find((f) => f.kind === 'meets-hole')!;
   };
-  it('13.5 mm: at least 13.6 mm (metric, 0.1 mm), 9/16" (imperial, the document precision)', () => {
-    const f = faultOf(mm(13.5));
+  it('9.5 mm on 3/4" stock: at least 9.6 mm (metric, 0.1 mm), 7/16" (imperial, the document precision)', () => {
+    const f = faultOf();
     expect(f.camFloor).toBeDefined();
-    expect(camFloorRefusal(f, MM)).toBe("The bolt bore reaches the cam's floor — make the cam at least 13.6 mm deep.");
-    expect(camFloorRefusal(f, IMPERIAL)).toBe("The bolt bore reaches the cam's floor — make the cam at least 9/16\" deep.");
+    expect(camFloorRefusal(f, MM)).toBe("The bolt bore reaches the cam's floor — make the cam at least 9.6 mm deep.");
+    expect(camFloorRefusal(f, IMPERIAL)).toBe("The bolt bore reaches the cam's floor — make the cam at least 7/16\" deep.");
   });
   it('null for an ordinary meets-hole, and when the working depth would not stay blind', () => {
     expect(camFloorRefusal({ index: 0, kind: 'meets-hole', other: { row: 'x', index: 0 } }, MM)).toBeNull();
-    const f = faultOf(mm(13.5));
-    expect(camFloorRefusal({ ...f, camFloor: { ...f.camFloor!, max: mm(13.55) } }, MM)).toBeNull();
-    expect(camFloorRefusal({ ...f, camFloor: { ...f.camFloor!, max: mm(13.6) } }, MM)).not.toBeNull();
+    const f = faultOf();
+    expect(camFloorRefusal({ ...f, camFloor: { ...f.camFloor!, max: mm(9.55) } }, MM)).toBeNull();
+    expect(camFloorRefusal({ ...f, camFloor: { ...f.camFloor!, max: mm(9.6) } }, MM)).not.toBeNull();
   });
-  it('a reach ON a tick names the next tick: the cam must be strictly deeper (clause 4)', () => {
-    const f = faultOf(mm(13.5));
-    expect(camFloorRefusal({ ...f, camFloor: { reach: 136 / 254, max: 1 } }, MM)).toContain('at least 13.7 mm deep');
-    expect(camFloorRefusal({ ...f, camFloor: { reach: 9 / 16, max: 1 } }, IMPERIAL)).toContain('at least 5/8" deep');
+  it('a past ON a tick names the next tick: the cam must be strictly deeper', () => {
+    const f = faultOf();
+    expect(camFloorRefusal({ ...f, camFloor: { past: 96 / 254, max: 1 } }, MM)).toContain('at least 9.7 mm deep');
+    expect(camFloorRefusal({ ...f, camFloor: { past: 7 / 16, max: 1 } }, IMPERIAL)).toContain('at least 1/2" deep');
+  });
+});
+
+describe('a metric depth reads to 0.1 mm wherever holeSizeText prints it (fu 1021)', () => {
+  const MM: Units = { display: 'metric-mm', precision: 16 };
+  const bore: HoleRow = { ...cup, diameter: 15 / 25.4, depth: 10.5 / 25.4 };
+  it('the row depth: 10.5 mm, not 11 (the Plans key and the part-diagram notes read this)', () => {
+    expect(holeSizeText(bore, MM)).toBe('15 mm dia × 10.5 mm deep');
+    expect(holeLine(side, bore, MM)).toContain('15 mm dia × 10.5 mm deep in ');
+  });
+  it('the depth from an end cut', () => {
+    expect(holeSizeText(bore, MM, 13.5 / 25.4)).toBe('15 mm dia × 13.5 mm deep from the end cut');
+  });
+  it('a counterbore head depth', () => {
+    const cb: HoleRow = { ...bore, depth: 'through', diameter: 4.5 / 25.4, head: 'counterbore', headDiameter: 9 / 25.4, headDepth: 6.5 / 25.4 };
+    expect(holeHeadText(cb, MM)).toBe('9 mm counterbore × 6.5 mm deep');
+  });
+  it('imperial is byte for byte as before (the document precision, no mm aside on a depth)', () => {
+    const imp: HoleRow = { ...cup, diameter: 0.25, depth: 0.53 };
+    expect(holeSizeText(imp, IMPERIAL)).toBe(`1/4" dia × ${formatLength(0.53, IMPERIAL)} deep`);
+    expect(holeSizeText(imp, IMPERIAL, 0.53)).toBe(`1/4" dia × ${formatLength(0.53, IMPERIAL)} deep from the end cut`);
   });
 });

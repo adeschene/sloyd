@@ -17,10 +17,10 @@ export function holeVoidGeometry(board: Board, holes: readonly Hole[]): THREE.Bu
   const checks = stockChecks(board);
   const local = localMap(board);
   const pieces = holes.filter((h) => drawsVoid(board, h, checks)).flatMap((h) => holeVoid(board, h));
-  // Sized exactly up front (a growing number[] cost more than the triangulation): a band is 2 triangles per ring vertex,
-  // a fanned cap its vertex count less 2.
-  const tris = pieces.reduce((n, p) => n + 2 * p.walls[0].length
-    + p.caps.reduce((m, c) => m + (c.inner ? 2 * c.outer.length : c.outer.length - 2), 0), 0);
+  // Sized exactly up front (a growing number[] cost more than the triangulation): a band is 2 triangles per ring vertex
+  // (per ring EDGE when the rings are open), a fanned cap or a triangulated simple polygon its vertex count less 2.
+  const tris = pieces.reduce((n, p) => n + 2 * (p.walls[0].length - (p.open ? 1 : 0))
+    + p.caps.reduce((m, c) => m + (c.polygon ? c.polygon.length - 2 : c.inner ? 2 * c.outer.length : c.outer.length - 2), 0), 0);
   if (tris === 0) return null;
   const out: Sink = { pos: new Float32Array(tris * 9), nor: new Float32Array(tris * 9), at: 0 };
   for (const piece of pieces) emitPiece(piece, local, out);
@@ -65,18 +65,34 @@ function emitPiece(piece: VoidPiece, local: (p: V3) => L3, out: Sink): void {
     for (let k = 0; k < 3; k += 1, i += 3) { nor[i] = fx; nor[i + 1] = fy; nor[i + 2] = fz; }
     out.at += 9;
   };
-  const band = (x: readonly V3[], y: readonly V3[]) => {
-    for (let k = 0; k < x.length; k += 1) {
+  const band = (x: readonly V3[], y: readonly V3[], open = false) => {
+    for (let k = 0; k < x.length - (open ? 1 : 0); k += 1) {
       const k1 = (k + 1) % x.length;
       tri(x[k]!, x[k1]!, y[k1]!);
       tri(x[k]!, y[k1]!, y[k]!);
     }
   };
-  band(a, b);
+  band(a, b, piece.open);
   for (const cap of piece.caps) {
-    if (cap.inner) band(cap.outer, cap.inner);
+    if (cap.polygon) for (const [i, j, k] of triangulatePlanar(cap.polygon)) tri(cap.polygon[i]!, cap.polygon[j]!, cap.polygon[k]!);
+    else if (cap.inner) band(cap.outer, cap.inner);
     else for (let k = 1; k + 1 < cap.outer.length; k += 1) tri(cap.outer[0]!, cap.outer[k]!, cap.outer[k + 1]!);
   }
+}
+
+/** A planar simple polygon's triangles (index triples), triangulated in its plane: projected by dropping the coordinate its
+ *  (Newell) normal is largest along. Winding is not kept: `emitPiece`'s `tri` re-winds every triangle. */
+function triangulatePlanar(poly: readonly V3[]): number[][] {
+  const nrm = [0, 0, 0];
+  for (let i = 0; i < poly.length; i += 1) {
+    const p = poly[i]!; const q = poly[(i + 1) % poly.length]!;
+    nrm[0] += (p[1] - q[1]) * (p[2] + q[2]);
+    nrm[1] += (p[2] - q[2]) * (p[0] + q[0]);
+    nrm[2] += (p[0] - q[0]) * (p[1] + q[1]);
+  }
+  const drop = Math.abs(nrm[0]!) >= Math.abs(nrm[1]!) && Math.abs(nrm[0]!) >= Math.abs(nrm[2]!) ? 0 : Math.abs(nrm[1]!) >= Math.abs(nrm[2]!) ? 1 : 2;
+  const [u, v] = [0, 1, 2].filter((i) => i !== drop) as [number, number];
+  return THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(p[u], p[v])), []);
 }
 
 /**

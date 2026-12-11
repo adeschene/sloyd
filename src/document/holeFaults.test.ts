@@ -82,7 +82,8 @@ describe('holeFaults (spec §2.4)', () => {
     // a 1/4 pin from the broad face at length 0.875: its cylinder spans thickness 0.375..0.75, the dowel's 0.1875..0.5625.
     const end = one({ id: 'e', face: 'length', from: 'min', diameter: 0.375, depth: 1, along: 'width', station: 2, acrossFrom: 'min', inset: 0.375 });
     const pin = (station: number) => one({ id: 'p', station, inset: 2 });
-    expect(kinds(part({ holes: [end] }), pin(0.875))).toEqual(['0:meets-hole']);
+    // (0.875 is the cam floor window's touching case now, a pair: fu 599; the dowel's floor, length 1, is where a pin meets it)
+    expect(kinds(part({ holes: [end] }), pin(1))).toEqual(['0:meets-hole']);
     expect(kinds(part({ holes: [end] }), pin(1.125 + 1e-6))).toEqual([]);     // just past the dowel's bottom
   });
   it('meets another hole: perpendicular, the half-chord where the pin stops short of the dowel\'s axis', () => {
@@ -430,5 +431,20 @@ describe('a recognised cam pair is exempt from meets-hole (cam-and-bolt §3.2, �
       expect(cam.map((f) => `${f.index}:${f.kind}`)).toEqual(['0:meets-hole']);
       expect(cam[0]!.other).toEqual({ row: 'pin', index: 0 });
     }
+  });
+});
+
+describe('camFloor only on a floor near miss (fu 599)', () => {
+  const hitOf = (holes: HoleRow[], row: number) => {
+    const b = camPart({ holes });
+    return holeFaults(b, b.holes![row]!).find((f) => f.kind === 'meets-hole')!;
+  };
+  it('the near miss carries camFloor; a third hole that is the meeting does not', () => {
+    const cam = { ...CAM, depth: mm(9.5) };
+    expect(hitOf([cam, { ...BOLT }], 0).camFloor).toBeDefined();
+    const third = { ...BOLT, id: 'third', depth: mm(40), inset: 0.55 };
+    const f = hitOf([cam, third, { ...BOLT }], 0);
+    expect(f.other?.row).toBe('third');
+    expect(f.camFloor).toBeUndefined();
   });
 });

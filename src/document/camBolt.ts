@@ -4,8 +4,8 @@
 // NOT a pair, so it stays a `meets-hole` fault.
 import type { Board, HoleRow } from './types';
 import { DIMENSION_ORDER } from './geometry';
-import { HOLE_EPS, holeInstances, tiltedHole } from './holes';
-import type { Hole } from './holes';
+import { DIP_MIN, HOLE_EPS, HOLE_SEGMENTS, camFloorCase, holeInstances, tiltedHole } from './holes';
+import type { CamFloorCase, Hole } from './holes';
 
 const idx = (d: Hole['axis']) => DIMENSION_ORDER.indexOf(d);
 
@@ -23,33 +23,41 @@ function meets(f: Hole, e: Hole): boolean {
   const r = e.radius;
   // 3: E's axis passes through F's axis.
   if (Math.abs(e.centre[c]! - f.centre[c]!) > HOLE_EPS) return false;
-  // 4: E's cross-section lies strictly inside F's span (never its floor or mouth plane).
-  const end = f.centre[a]! + f.dir * f.depth;
-  const lo = Math.min(f.centre[a]!, end);
-  const hi = Math.max(f.centre[a]!, end);
-  if (!(e.centre[a]! - r > lo + HOLE_EPS && e.centre[a]! + r < hi - HOLE_EPS)) return false;
+  // 4: E's cross-section lies inside F's span: strictly clear of the mouth plane; the floor side is `camFloorCase` (fu 599): clear,
+  // touching or dipping all pair, a centre line at or past the floor never.
+  const floor: CamFloorCase = camFloorCase(f, e);
+  if (floor === 'past-centre') return false;
+  if (!(f.dir * (e.centre[a]! - f.centre[a]!) - r > HOLE_EPS)) return false;
   // 5: E is narrower.
   if (!(r < R - HOLE_EPS)) return false;
   // 6: E's whole bottom disc is in F's air, and E's mouth is outside F.
   const s = e.centre[b]! + e.dir * e.depth - f.centre[b]!;
-  if (!(s * s + r * r <= R * R - HOLE_EPS)) return false;
+  // A DIPPING pair reads the INSCRIBED radius (the 48-gon's flat is nearer the axis than R).
+  const Rb = floor === 'dipping' ? R * Math.cos(Math.PI / HOLE_SEGMENTS) : R;
+  if (!(s * s + r * r <= Rb * Rb - HOLE_EPS)) return false;
   return e.dir * (f.centre[b]! - e.centre[b]!) > R + HOLE_EPS;
 }
 
 /**
  * A NEAR MISS, never a pair (fu 599; read only where a `meets-hole` fault is worded): `x` and `y` fail clauses 2–6 only because
- * the bolt's section reaches the cam's FLOOR (clause 4's far side, as a catalogue depth does: Häfele's 13.5 mm cam with the
- * bolt at mid-thickness of 19 mm board). Then the cam's hole and `reach`, the bolt section's far side from the cam's mouth along
- * its axis: the pair is recognised once the cam is deeper than `reach + HOLE_EPS` (confirmed here on a cam a hair deeper), and
- * all else being equal. Null otherwise — already a pair, or failing any other clause. Conservative: a borderline answer is null.
+ * the bolt's centre line is at or past the cam's FLOOR (`camFloorCase` `past-centre`: the cam is shallower than the bolt's
+ * centre, `t`). Then the cam's hole and `past`, the depth the cam must reach: `t + DIP_MIN` (exceeded strictly) when a DIPPING pair would
+ * satisfy clause 6 (the inscribed radius) at that depth, else `t + r − DIP_MIN` (a touching or clear pair; there `past` itself pairs, δ = DIP_MIN). Confirmed with
+ * `meets` on a cam a hair deeper; every depth past `past` up to the cam's bound pairs (dipping, touching, clear as it deepens:
+ * the set is upward-closed). Null otherwise — already a pair, or failing any other clause. Conservative: a borderline answer is null.
  */
-export function camFloorReach(x: Hole, y: Hole): { cam: Hole; reach: number } | null {
+export function camFloorPast(x: Hole, y: Hole): { cam: Hole; past: number } | null {
   for (const [f, e] of [[x, y], [y, x]] as const) {
     if (!plain(f) || !plain(e) || e.axis === f.axis || meets(f, e)) continue;
+    if (camFloorCase(f, e) !== 'past-centre') continue;   // the floor is not what fails
     const a = idx(f.axis);
-    const reach = f.dir * (e.centre[a]! - f.centre[a]!) + e.radius;
-    if (reach < f.depth - HOLE_EPS) continue;   // the floor is not what fails
-    if (meets({ ...f, depth: reach + 1e-6, reach: reach + 1e-6 }, e)) return { cam: f, reach };
+    const t = f.dir * (e.centre[a]! - f.centre[a]!);
+    const r = e.radius;
+    const b = idx(e.axis);
+    const s = e.centre[b]! + e.dir * e.depth - f.centre[b]!;
+    const inscribed = f.radius * Math.cos(Math.PI / HOLE_SEGMENTS);
+    const past = s * s + r * r <= inscribed * inscribed - HOLE_EPS ? t + DIP_MIN : t + r - DIP_MIN;
+    if (meets({ ...f, depth: past + 1e-6, reach: past + 1e-6 }, e)) return { cam: f, past };
   }
   return null;
 }

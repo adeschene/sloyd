@@ -387,7 +387,7 @@ export function boardHoles(board: Pick<Board, Dimension | 'holes'>): Hole[] {
  * never answers from a stale entry; any other hole, or another `n`, computes
  * fresh. A memoised result is shared, so it is returned frozen (array, planes, normals and points alike).
  */
-interface HoleMemo { loop?: V3[]; prism?: Plane[]; bottom?: V3[]; rings: Map<number, V3[]>; pieces?: readonly Hole[]; envelope?: readonly Hole[] }
+interface HoleMemo { loop?: V3[]; prism?: Plane[]; bottom?: V3[]; rings: Map<number, V3[]>; pieces?: readonly Hole[]; envelope?: readonly Hole[]; groove?: CamGroove | null }
 const holeMemo = new WeakMap<Hole, HoleMemo>();
 /**
  * What touchesPrism knows of a prism built here, beside its planes: the hole's in-plane axes and centre (to try the
@@ -435,6 +435,24 @@ function ringOf(h: Hole, t: number, n: number): V3[] {
   });
 }
 
+/** The cam floor window (fu 599): how far, in inches, the bolt's section may dip below or stop short of the floor and still touch it. */
+export const DIP_MIN = 1e-4;
+export type CamFloorCase = 'clear' | 'touching' | 'dipping' | 'past-centre';
+/**
+ * Where a bolt's section stands against its cam's FLOOR (floor side only: no mouth test, no clause 6). `t` is the bolt's centre
+ * from the cam's mouth along the cam's axis, `δ = t + r − D`: clear `δ < −DIP_MIN`, touching `|δ| ≤ DIP_MIN`, dipping
+ * `δ > DIP_MIN`; any of them with the centre line at or past the floor (`t ≥ D − DIP_MIN`) is `past-centre`.
+ */
+export function camFloorCase(cam: Pick<Hole, 'axis' | 'dir' | 'centre' | 'depth'>, bolt: Pick<Hole, 'centre' | 'radius'>): CamFloorCase {
+  const a = idx(cam.axis);
+  const t = cam.dir * (bolt.centre[a]! - cam.centre[a]!);
+  const D = cam.depth;
+  if (!(t < D - DIP_MIN)) return 'past-centre';
+  const delta = t + bolt.radius - D;
+  if (delta < -DIP_MIN) return 'clear';
+  return delta <= DIP_MIN ? 'touching' : 'dipping';
+}
+
 /**
  * The intersection loop of a BOLT bore with its cam's cylinder (cam-and-bolt spec §3.3): each vertex k of the mouth ring has
  * its `b`-coordinate (the bolt's axis) moved to where the cam's wall is, `F.centre[b] − dir·√(R² − (p[c] − F.centre[c])²)`.
@@ -471,6 +489,131 @@ export function mateHole(h: Hole): Hole {
     depth: m.depth, through: false, bit, reach: m.depth,
     mate: { role: m.role === 'cam' ? 'bolt' : 'cam', axis: h.axis, dir: h.dir, centre: [h.centre[0], h.centre[1], h.centre[2]], radius: h.radius, depth: h.depth },
   };
+}
+
+/** Inches: a bolt ring vertex this close to the cam's floor plane (along the cam's axis) is ON it, never below; a groove
+ *  point this close to a cam far-ring vertex IS that vertex (fu 599 ruling R2). Far below anything visible or DIP_MIN. */
+export const FLOOR_SNAP = 1e-9;
+
+/** A touching or dipping cam pair's exact points (fu 599, spec §4, §4.1). Cam F (axis `a`), bolt E (axis `b`), `c` the third. */
+export interface CamGroove {
+  case: 'touching' | 'dipping';
+  /** E's ring indices whose generators are BELOW the floor, in ring order from the first below (wrapping). A vertex within
+   *  FLOOR_SNAP of the floor plane counts as ON it (never below). Touching: []. */
+  below: readonly number[];
+  /** On F's TRUE cylinder at the floor plane (a crossing at an ON vertex: that generator's loop vertex, within FLOOR_SNAP of
+   *  the plane): dipping, P₁ on the crossing line ENTERING `below` (the facet from ring
+   *  `below[0] − 1` to `below[0]`), P₂ on the one LEAVING it (from `below[last]` to `below[last] + 1`); touching, [P, P], the
+   *  extreme generator's point. Any P within FLOOR_SNAP of a far-ring vertex of F is that vertex (R2). */
+  P: readonly [V3, V3];
+  /** Dipping: on E's bottom plane, the crossing lines' ends Q₁ (with P₁), Q₂ (with P₂). Touching: null. */
+  Q: readonly [V3, V3] | null;
+  /** Dipping: E's crossing of the floor plane on its MOUTH plane (M₁ with P₁, M₂ with P₂). Touching: null. */
+  M: readonly [V3, V3] | null;
+  /** The loop on F's cylinder. Dipping: OPEN, P₁, then camLoop's vertices of the generators NOT below (and not a crossing
+   *  vertex) walked from P₁'s side, i.e. DESCENDING ring index `below[0] − 1, …, below[last] + 1` (wrapping), then P₂.
+   *  Touching: closed, n points, camLoop's with the extreme generator's vertex replaced by P. */
+  loop: readonly V3[];
+}
+
+/**
+ * The ONE home of a touching or dipping cam pair's exact points (fu 599): every reader (mesh, rims, drawings, diagrams,
+ * voids) takes them from here, so faces sharing an edge share its numbers bit for bit. `h` a bolt or a cam; null for a
+ * clear pair or an unpaired hole. Always computed FROM THE BOLT (a cam's through `mateHole`), so `camGroove(cam)` is bit
+ * for bit `camGroove(bolt)`. Memoised per frozen hole at the default `n`; the result is frozen.
+ *
+ * Dipping: the crossing line `cᵢ` is where the facet edge (ring k → k+1) crosses the floor plane, linear interpolation on
+ * that edge from its not-below vertex; the SAME `c` gives M (mouth plane), P (F's cylinder at the floor, `b` as `loopOf`)
+ * and Q (E's bottom plane). A crossing vertex ON the floor (within FLOOR_SNAP) IS the crossing: M and Q are that generator's
+ * mouth and bottom ring vertices and P its loop vertex (their own numbers, so the split facet's above part is degenerate,
+ * never a sliver), and that loop vertex is not repeated in `loop`'s middle run.
+ */
+export function camGroove(h: Hole, n = HOLE_SEGMENTS): CamGroove | null {
+  if (h.mate === undefined) return null;
+  if (n !== HOLE_SEGMENTS || !frozen(h)) return grooveOf(h.mate.role === 'cam' ? h : mateHole(h), n);
+  const memo = memoOf(h);
+  if (memo.groove === undefined) {
+    const g = grooveOf(h.mate.role === 'cam' ? h : mateHole(h), n);
+    memo.groove = g && freezeGroove(g);
+  }
+  return memo.groove;
+}
+function freezeGroove(g: CamGroove): CamGroove {
+  const pts = new Set<V3>([...g.P, ...(g.Q ?? []), ...(g.M ?? []), ...g.loop]);
+  pts.forEach((p) => Object.freeze(p));
+  Object.freeze(g.below); Object.freeze(g.P); Object.freeze(g.loop);
+  if (g.Q) Object.freeze(g.Q);
+  if (g.M) Object.freeze(g.M);
+  return Object.freeze(g);
+}
+function grooveOf(bolt: Hole, n: number): CamGroove | null {
+  const F = bolt.mate!;
+  const kind = camFloorCase(F, bolt);
+  if (kind !== 'touching' && kind !== 'dipping') return null;
+  const a = idx(F.axis);
+  const b = idx(bolt.axis);
+  const c = 3 - a - b;
+  const floor = F.centre[a]! + F.dir * F.depth;              // as ringOf writes the far ring's `a`, bit for bit
+  const far = ringOf(mateHole(bolt), F.depth, n);
+  /** R2: a point within FLOOR_SNAP of a far-ring vertex IS that vertex (a copy of its numbers). */
+  const snapFar = (p: V3): V3 => {
+    for (const v of far) if (Math.hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]) <= FLOOR_SNAP) return [v[0], v[1], v[2]];
+    return p;
+  };
+  const onCylinder = (cc: number): V3 => {
+    const p: V3 = [0, 0, 0];
+    p[a] = floor;
+    p[b] = F.centre[b]! - bolt.dir * Math.sqrt(F.radius * F.radius - (cc - F.centre[c]!) ** 2);
+    p[c] = cc;
+    return snapFar(p);
+  };
+  const mouth = ringOf(bolt, 0, n);
+  const L = loopOf(bolt, n);
+  // Signed past-the-floor along F's axis, snapped: within FLOOR_SNAP is ON (0).
+  const s = mouth.map((p) => { const d = F.dir * (p[a]! - floor); return Math.abs(d) <= FLOOR_SNAP ? 0 : d; });
+  if (kind === 'touching') {
+    let ext = 0;
+    for (let k = 1; k < n; k += 1) if (s[k]! > s[ext]!) ext = k;
+    const P = onCylinder(mouth[ext]![c]!);
+    const loop = L.map((p, k) => (k === ext ? P : p));
+    return { case: 'touching', below: [], P: [P, P], Q: null, M: null, loop };
+  }
+  const isBelow = (k: number) => s[(k + n) % n]! > 0;
+  let first = 0;
+  while (!(isBelow(first) && !isBelow(first - 1))) {             // dipping: the extreme vertex is below by > DIP_MIN
+    first += 1;
+    if (first >= n) throw new Error('camGroove: a dipping pair with no generator below the floor');
+  }
+  const below: number[] = [];
+  for (let k = first; isBelow(k); k += 1) {
+    if (below.length >= n) throw new Error('camGroove: every generator below the floor');
+    below.push(k % n);
+  }
+  const last = below[below.length - 1]!;
+  const bottom = ringOf(bolt, bolt.depth, n);
+  const bottomB = bolt.centre[b]! + bolt.dir * bolt.depth;   // as ringOf writes the bottom ring's `b`
+  const mouthB = bolt.centre[b]!;
+  /** The crossing on the facet from not-below vertex `j` to below vertex `i`. */
+  const cross = (j: number, i: number): { P: V3; Q: V3; M: V3; at?: number } => {
+    if (s[j] === 0) {
+      return { P: snapFar([...L[j]!] as V3), M: [...mouth[j]!] as V3, Q: [...bottom[j]!] as V3, at: j };
+    }
+    const pj = mouth[j]!; const pi = mouth[i]!;
+    const f = (floor - pj[a]!) / (pi[a]! - pj[a]!);
+    const cc = pj[c]! + f * (pi[c]! - pj[c]!);
+    const M: V3 = [0, 0, 0]; M[a] = floor; M[b] = mouthB; M[c] = cc;
+    const Q: V3 = [0, 0, 0]; Q[a] = floor; Q[b] = bottomB; Q[c] = cc;
+    return { P: onCylinder(cc), Q, M };
+  };
+  const e1 = cross((first - 1 + n) % n, first);
+  const e2 = cross((last + 1) % n, last);
+  const mid: V3[] = [];
+  for (let k = first - 1; ; k -= 1) {
+    const kk = ((k % n) + n) % n;
+    if (kk === last) break;
+    if (kk !== e1.at && kk !== e2.at) mid.push(L[kk]!);
+  }
+  return { case: 'dipping', below, P: [e1.P, e2.P], Q: [e1.Q, e2.Q], M: [e1.M, e2.M], loop: [e1.P, ...mid, e2.P] };
 }
 
 /** The radius at axial `t`: `radius` for a cylinder; a frustum piece's interpolated linearly from `radius` (t = 0) to `tip`
@@ -845,10 +988,68 @@ export function holeRims(h: Hole): [V3, V3][] {
       : [holeRing(head, 0), holeRing(head, head.depth), ...(bored ? [holeRing(bore, 0), holeRing(bore, bore.depth)] : [])];
     return loops.flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]));
   }
+  const groove = camGroove(h);
+  if (groove) return [...closedSegs(holeRing(h, 0)), ...camGrooveRims(h, groove)];
   // A bolt's far loop is the cam's wall, not its bottom ring (cam-and-bolt spec §3.3).
   if (h.mate?.role === 'cam') return [holeRing(h, 0), camLoop(h)].flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]));
   const far = !tilted(h) ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
   return [holeRing(h, 0), far].flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]));
+}
+
+const closedSegs = (r: readonly V3[]): [V3, V3][] => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]);
+const openSegs = (r: readonly V3[]): [V3, V3][] => r.slice(1).map((p, i) => [r[i]!, p] as [V3, V3]);
+
+/**
+ * Rims of a touching or dipping cam pair BEYOND the mouth ring (fu 599, spec §5.2, §5.3, inv 16: every line sits on a crease the mesh
+ * draws), at `n` segments (the viewport's HOLE_SEGMENTS, or the drawing's; `g` must be `camGroove(h, n)`). Each
+ * shared crease is drawn ONCE, by the BOLT: its mouth ring, the loop (closed for a touching pair, the open `P₁ … P₂`
+ * polyline for a dipping one), the slot lines `P₁Q₁` and `P₂Q₂`, the bottom ring's below-floor part `Q₁ … Q₂` and the chord
+ * `Q₁Q₂` (the floor notch's edges all belong to the bolt). The CAM draws its mouth ring and its far ring: with P inserted
+ * (touching, or none when P is a ring vertex, R2), or with P₁, P₂ inserted and the window's run left out (dipping). Every
+ * endpoint is a `camGroove` point or a ring vertex, by identity of numbers; nothing is re-derived. No line along M→P: the
+ * crossing facet is one flat polygon (R9).
+ */
+export function camGrooveRims(h: Hole, g: CamGroove, n = HOLE_SEGMENTS): [V3, V3][] {
+  if (h.mate!.role === 'cam') {
+    if (g.case === 'touching') return closedSegs(g.loop);
+    const [Q1, Q2] = g.Q!;
+    const bottom = holeRing(h, h.depth, n);
+    const run: V3[] = [Q1, ...g.below.map((k) => bottom[k]!), Q2];
+    return [...openSegs(g.loop), [g.P[0], Q1], [g.P[1], Q2], ...openSegs(run), [Q1, Q2]];
+  }
+  const run = camFloorRun(h, g, n);
+  return g.case === 'touching' ? closedSegs(run) : openSegs(run);
+}
+
+/**
+ * The CAM's far ring as the groove leaves it (fu 599), at `n` segments (`g` must be `camGroove(cam, n)`): touching, the
+ * closed ring with P in its place between the far-ring vertices it falls between (the ring itself when P IS a vertex, R2);
+ * dipping, the OPEN run `[P, …kept far-ring vertices…, P]` round the side away from the window (the window's run left
+ * out). The ONE ordering: the cam's rims (`camGrooveRims`) draw it, its X-ray floor cap (`holeVoid`) closes it through
+ * the notch. Ordered by angle about the cam's axis, measured from the bolt's side (φ = 0 there).
+ */
+export function camFloorRun(h: Hole, g: CamGroove, n = HOLE_SEGMENTS): V3[] {
+  const bolt = mateHole(h);
+  const F = h;
+  const b = idx(bolt.axis);
+  const c = 3 - idx(F.axis) - b;
+  const phi = (p: readonly number[]) => Math.atan2(p[c]! - F.centre[c]!, -bolt.dir * (p[b]! - F.centre[b]!));
+  const eq = (p: V3, q: V3) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2];
+  const ring = holeRing(h, h.depth, n);
+  const ps = g.case === 'touching' ? [g.P[0]] : [g.P[0], g.P[1]];
+  const rest = ring.filter((v) => !ps.some((p) => eq(p, v)));
+  if (g.case === 'touching') {
+    if (rest.length === ring.length) {                         // P is no ring vertex: insert it at its angle
+      return [...rest, g.P[0]].sort((p, q) => phi(p) - phi(q));
+    }
+    return ring;
+  }
+  const f1 = phi(g.P[0]); const f2 = phi(g.P[1]);
+  const lo = Math.min(f1, f2); const hi = Math.max(f1, f2);
+  const hiP = f1 >= f2 ? g.P[0] : g.P[1]; const loP = f1 >= f2 ? g.P[1] : g.P[0];
+  const key = (p: V3) => { const k = phi(p) - hi; return k < 0 ? k + 2 * Math.PI : k; };
+  const kept = rest.filter((v) => { const f = phi(v); return !(f > lo && f < hi); }).sort((p, q) => key(p) - key(q));
+  return [hiP, ...kept, loP];
 }
 
 /** The bore's board-local box (joinery-holes spec §3.3): mouth to bottom along `axis`, centre ± radius across. Not clipped

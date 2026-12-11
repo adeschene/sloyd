@@ -15,6 +15,7 @@ import { partBounds } from './worldBounds';
 import { chiralPart } from './turnFixtures';
 import { stoolLegs } from './stoolFixture';
 import type { V3 } from './angleCuts';
+import { hafele } from './camBoltFixtures';
 
 describe('section side test', () => {
   const front: Section = { axis: 'front', at: 3, flip: false };
@@ -1000,5 +1001,28 @@ describe('sectionCaps: miter slots (splined miters spec §5, inv 51)', () => {
     const cut = sectionCaps({ ...mitred, miterSlots: [slot] }, { axis: 'top', at: 26, flip: false });
     expect(plain && cut).toBeTruthy();
     expect(totalArea(plain!.pieces as P3[][]) - totalArea(cut!.pieces as P3[][])).toBeGreaterThan(0.01);
+  });
+});
+
+describe('sectionCaps: a deep-dipping cam pair (fu 599 pin)', () => {
+  const inPoly = (poly: P3[], x: number, y: number) => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+      const [xi, yi] = poly[i]!, [xj, yj] = poly[j]!;
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const inCap = (pieces: readonly P3[][], x: number, y: number) => pieces.some((p) => inPoly(p, x, y));
+  // This pin guards the bore subtraction (the groove lies in no cap piece), not the pairing.
+  it('along the bolt axis: the groove below the floor, inside the bolt, is in no cap piece', () => {
+    const mm = (v: number) => v / 25.4;
+    const cap = sectionCaps(hafele(0.75, mm(10.5)), { axis: 'front', at: mm(37), flip: false })!;
+    const pieces = cap.pieces as P3[][];
+    // floor at y = 0.75 - 10.5 mm = 0.3366"; the bolt (r 4 mm) spans y 0.2175 .. 0.5325 up to its end at x = 24 mm.
+    expect(inCap(pieces, mm(22), 0.28)).toBe(false); // the groove: the bolt bore, below the cam's floor
+    expect(inCap(pieces, mm(22), 0.15)).toBe(true); // solid wood under the bolt (control)
+    expect(inCap(pieces, mm(10), 0.28)).toBe(false); // inside the bolt before the cam (control: a void too)
+    expect(inCap(pieces, mm(60), 0.28)).toBe(true); // far past the bores (control)
   });
 });

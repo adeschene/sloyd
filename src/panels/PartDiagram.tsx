@@ -482,7 +482,7 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           );
         })}
 
-        {view.holeSides.flatMap((s) => {
+        {view.holeSides.flatMap((s, si) => {
           const X = (h: number) => left + fit.offsetX + h * fit.sx;
           const Y = (v: number) => top + (view.vUp ? view.v - v : v) * fit.sy;
           // A tilted bore's slanted band (angled holes spec §8): its two walls, and the bottom (blind only) between the
@@ -492,7 +492,7 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             const band: [number, number, number, number][] = [[X(m1[0]), Y(m1[1]), X(f1[0]), Y(f1[1])], [X(m2[0]), Y(m2[1]), X(f2[0]), Y(f2[1])]];
             if (s.bottomAt) band.push([X(f1[0]), Y(f1[1]), X(f2[0]), Y(f2[1])]);
             return band.map(([x1, y1, x2, y2], i) => (
-              <line key={`${s.row}:${s.index}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
+              <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
             ));
           }
           // A HEADED hole (counterbores spec §8): stepped, R walls over the head and r walls past it, or for a countersink the
@@ -516,7 +516,7 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             if (!h.cone) seg.push([pt(a1, L0), pt(a1, l0)], [pt(a1, L1), pt(a1, l1)]);
             if (s.bottomAt) seg.push([pt(a2, l0), pt(a2, l1)]);
             return seg.map(([[x1, y1], [x2, y2]], i) => (
-              <line key={`${s.row}:${s.index}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
+              <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
             ));
           }
           // The two walls run along the hole's axis; the bottom (blind only) closes its far end.
@@ -541,7 +541,7 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             lines.splice(i, 1, ...pieces);
           }
           return lines.map(([x1, y1, x2, y2], i) => (
-            <line key={`${s.row}:${s.index}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
+            <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
           ));
         })}
 
