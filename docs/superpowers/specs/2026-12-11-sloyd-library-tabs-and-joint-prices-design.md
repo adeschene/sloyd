@@ -63,8 +63,16 @@ Storage events are still added (Design §1.3), but for freshness of what is SHOW
 **1.1 The rule.** Every browser store Materials & prices writes (material library, hardware library, lumber prices, and the
 remembered joint hardware of Part 2) is written as: *the value read from storage at the moment of the Save, with this Save's
 changes applied*. "This Save's changes" are decided against what the dialog OPENED with (each row's `original`; for prices,
-the prices the dialog was given), never against the fresh read. A store whose Save-time read fails (`readFailed`) is not
-written, and is reported as today (`Could not save your … library`) — the open-time `readFailed` rule, re-applied at Save.
+what the dialog SHOWED for each material at open), never against the fresh read. A LIBRARY store (materials, hardware,
+remembered) whose Save-time read fails (`readFailed`) is not written, and is reported as today (`Could not save your …
+library`) — the open-time rule, re-applied at Save. The lumber PRICES keep their own open-time rule: an unreadable price store
+is replaced (the dialog already says `Saving will replace them`), so its fresh value is `defaultShop()` with this Save's changes
+applied (Claude's call, builder check Q1: otherwise a damaged price store could never be repaired from the page).
+
+**1.1a Order (builder check Q3).** The Save-time reads, the re-plans and every refusal happen BEFORE the project edit
+(`applyMaterials`). A refused Save changes nothing — not the project, not a store — and the dialog stays open with the refusal
+shown; `onSave`'s result gains a refused outcome beside today's failure string (shape: the builder's). A WRITE that fails after
+the project edit is reported as today and does not roll the edit back (unchanged).
 
 **1.2 Per store.**
 - *Libraries (materials, hardware, remembered).* The dialog's plan functions are called with the FRESH list as their
@@ -78,13 +86,16 @@ written, and is reported as today (`Could not save your … library`) — the op
   - The name-clash refusals run on the merged list (they already run on the planner's result). A clash that only the other
     tab's change creates refuses the Save with the existing message (`… rename one first.`); the dialog stays open, nothing is
     written (the planners already refuse before any write).
-- *Lumber prices (`ShopSettings`).* Per material id: an entry the dialog's prices differ from what it was given (deep-equal
-  on that material's `MaterialBuying`, or present/absent) is written; every other material's entry, and `extra`, come from
-  the fresh read. ONE pure helper, `mergeShop(given, saved, fresh)`, in the document layer beside `ShopSettings`.
+- *Lumber prices (`ShopSettings`).* Per material id: an entry is CHANGED when the dialog's saved `MaterialBuying` differs
+  (deep-equal) from what the dialog SHOWED for that material at open — `given.materials[m]`, or, when that was absent, the
+  default the dialog drafted from (`defaultBuying(m, …)`, computed the same way). Never "differs from `given.materials[m]`"
+  alone: every untouched built-in drafted from a default would then overwrite another tab's price (builder check Q2). Changed
+  entries are written; every other material's entry, and `extra`, come from the fresh read. The builder may record the
+  open-time buying per material in the dialog rather than recompute it. ONE pure helper, `mergeShop(given, saved, fresh)`, in the document layer beside `ShopSettings`.
 - After a successful write App's state holds the MERGED value, not the plan.
 
 **1.3 Freshness.** The storage adapter gains ONE watcher, `watchSettings(onChange: (store) => void)`, firing on a `storage`
-event for any of the four keys (a null key = `clear()`, all four); App re-reads that store into its state. So another tab's
+event for any of the four keys (`sloyd.materials.v1`, `sloyd.hardware.v1`, `sloyd.shop.v1`, `sloyd.jointHardware.v1`) (a null key = `clear()`, all four); App re-reads that store into its state. So another tab's
 new hardware type shows in this tab's Add hardware menus without a reload. While Materials & prices is OPEN its rows are not
 rebuilt (the user may be mid-edit); the Save-time read covers that dialog (Claude's call: rebuilding rows under a typing user
 loses drafts).
@@ -106,6 +117,9 @@ each type in `next` that is (a) marked, (b) NEW in this edit (its id is not in `
 (`pricePerPack === null`) takes from the remembered entry with the same marker key: `packSize`, `pricePerPack`, and `weight`
 for a biscuit or cam type only (a Domino's or dowel's wood is already weighed, inv 63; a remembered weight on one is ignored).
 Never the name, never the id. A type with no matching entry is unchanged.
+- Before the remembered store is read, or when its read failed, the list is empty and nothing is filled (no retry).
+- Any `edit()` that leaves a NEW, marked, unpriced type gets the fill, whatever the action (Claude's call, builder check Q7: the
+  rule is "a new marked type with no price takes the remembered one"; today only the planners create marked types).
 - The remembered list lives in the STORE as view state (`rememberedHardware`, set by App through one setter after each read),
   never in the document, undo or autosave; the store never imports `storage` (layers).
 - Inv 55's prohibitions are about COUNTS; a remembered price is not a count and does not touch `hardware.ts`. Say so in the
@@ -119,8 +133,13 @@ MARKER matching in place of id matching:
   from your library` (pack size, price, or — biscuit and cam — weight differ; button `Use library version`, which takes those
   fields only and keeps the row's name). The name never counts as a difference.
 - A Save writes a marked row to the remembered store when its fields changed or `Add to library` was pressed (the auto-write
-  rule plain types follow, fu 405): an existing entry for that marker is updated in place (its id kept), else a new entry with
-  a fresh id and the row's current name (shown in the library row only).
+  rule plain types follow, fu 405): the entry for that marker IN THE FRESH READ is updated in place (its id kept), else a new
+  entry with a fresh id and the row's current name (shown in the library row only). Matching is by marker against the fresh
+  list, never by an id from open time (builder check Q5); two tabs adding the same marker: the later Save's numbers win.
+- A remembered entry whose marker a project type has is NOT a separate row: it is folded into that project row's note. Only
+  entries with no project type of their marker show under `Your library` (builder check Q4).
+- Its own planner (`planRememberedHardware`, beside `planHardwareLibrary`) and its own parse of the row's fields; a Domino or
+  dowel row shows no weight field (as today, `weighsAsHardware`). Row variant: the builder's.
 - Remembered entries this project has no type for show under `Your library` like library types, with `Delete`. Their name is
   shown but not editable (it is never copied anywhere; Claude's call); pack size, price and — biscuit and cam — weight are.
 - Remembered entries never appear in an `+ Add hardware ▾` menu or a hole picker (`isCountedType`, fu 405's rule; a marked type
