@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `d2e591af` (master, merge of `followups-2026-12-11c`, fu 666 one per N holes), bundle `index-Bahk16AO.js`, CSS `index-BxzYYA6c.css`, SCHEMA 55** (2026-12-11; `docs/rounds.md`).
-- **Rollback:** any build before `d2e591af` (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first (`docs/rounds.md`).
+- **Production: `7d3d16cc` (master, merge of `followups-2026-12-11d`, fu 271 rough lumber in quarters), bundle `index-DXF7dV4v.js`, CSS `index-BxzYYA6c.css`, SCHEMA 55** (2026-12-11; `docs/rounds.md`).
+- **Rollback:** to `d2e591af` (`index-Bahk16AO.js`, schema 55) costs nothing; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first (`docs/rounds.md`).
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
