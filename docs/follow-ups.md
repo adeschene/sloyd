@@ -13734,3 +13734,4 @@ For the user's eye too: on a rough line "net" is the tallied volume before waste
 
 **1031. Copy review: the words new in fu 407 (selection hardware).** Drafts, for the user's eye: the per-type count caption `on <k> of <n> parts` (how many of the selected parts carry the type) and the remove button `Remove <name> from the selected parts`.
 **Status:** open (to show the user before merge).
+**Status:** DECIDED 2026-12-11 by the user: both approved as drafted.
