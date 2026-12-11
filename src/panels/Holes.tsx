@@ -66,7 +66,7 @@ const HEAD_NONE = { head: undefined, headDiameter: undefined, headDepth: undefin
 /** The end (or side) a stored slope leans toward: a positive slope leans to the far one from its flag. Null at 0. */
 const toward = (slope: number | undefined, from: CutFrom): CutFrom | null => (!slope ? null : slope > 0 ? flipEnd(from) : from);
 
-function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; types: readonly HardwareType[]; set: (b: string, r: string, t: string, n: number | null) => void }) {
+function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; types: readonly HardwareType[]; set: (b: string, r: string, t: string, n: number | null, per?: number) => void }) {
   const links = useMemo(() => board.hardware.filter((u) => u.row === row.id), [board.hardware, row.id]);
   const total = useMemo(() => takesText(links.flatMap((u) => { const type = types.find((t) => t.id === u.type); return type ? [{ type, total: linkedCount([row], u) }] : []; })), [links, types, row]);
   // A counted type (biscuit, Domino, dowel, cam) is never offered: its count is derived, a link would count it twice (fu 1015 (a)).
@@ -80,7 +80,10 @@ function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; ty
         const name = types.find((t) => t.id === u.type)?.name ?? u.type;
         return (
           <div className="row hardware-row" key={u.type}>
-            <CountField label={`${name} per hole`} value={u.count} max={HARDWARE_COUNT_MAX} invalid="Enter a whole number, 1 to 999" onCommit={(n) => { set(board.id, row.id, u.type, n); }} />
+            <CountField label={`${name} count`} value={u.count} max={HARDWARE_COUNT_MAX} invalid="Enter a whole number, 1 to 999" onCommit={(n) => { set(board.id, row.id, u.type, n); }} />
+            <span className="takes-per">{name} per</span>
+            <CountField label={`${name}: holes per group`} value={u.per ?? 1} max={HARDWARE_COUNT_MAX} invalid="Enter a whole number, 1 to 999" onCommit={(n) => { set(board.id, row.id, u.type, u.count, n); }} />
+            <span className="takes-per">{(u.per ?? 1) === 1 ? 'hole' : 'holes'}</span>
             <button aria-label={`Remove ${name} from this row`} onClick={() => set(board.id, row.id, u.type, null)}>Remove</button>
           </div>
         );
