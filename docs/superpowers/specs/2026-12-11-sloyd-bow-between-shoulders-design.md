@@ -1,6 +1,6 @@
 # Sloyd — a Bow or Rounded corner between the shoulders (fu 417)
 
-Date: 2026-12-11. Status: APPROVED by the user 2026-12-11 ("Approved, go ahead"), with Claude's calls as listed.
+Date: 2026-12-11. Status: APPROVED by the user 2026-12-11 ("Approved, go ahead"), with Claude's calls as listed. SHIPPED: merged `f1d36891`, DEPLOYED 2026-12-11 (`index-xq4kBcK3.js`); browser check `docs/browser-verification-bow-between-shoulders.md`.
 
 ## Intent
 
