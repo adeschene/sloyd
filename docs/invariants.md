@@ -3914,8 +3914,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       & prices) that ADDS a fault to a mortise of a part using the type is refused (fu 781; inv 68's rule, `bandRowRefusal`). The
       curve-or-profile term reads `featureFloorMeetsBox` (fu 1023): the rectangular cuts' contact rule (`boxMeets`, the holes'),
       CLOSED on the face axis (a floor on a curve's or profile's waste is zero skin, a fault) and OPEN in the face's plane (a wall on
-      the waste's edge passes, as beside a dado). Until 2026-12-11 it read the open `featureMeetsBox` and missed a floor tangency;
-      the planners' own output never lands there (measured: `docs/superpowers/plans/1023-scan/`). The reverse holds too: a round tenon's zone reached by
+      the waste's edge passes, as beside a dado): the OPEN `featureMeetsBox` on the box grown 8·CURVE_EPS along the face axis only
+      (never a closed outline test shrunk in plane: it takes lone float hits where a profile is tangent to the face). Until 2026-12-11 it
+      read `featureMeetsBox` unextended and missed a floor tangency. Measured on the planners (`docs/superpowers/plans/1023-scan/`): no
+      plan changed; only refusals that already refused now may name the other leg first. The reverse holds too: a round tenon's zone reached by
       a mortise faults the round tenon (`tenonFaults`' feature word `a mortise`), a rect tenon's `clear` reads mortises, and a bore
       meeting a mortise faults `meets-mortise` (inv 50).
     - **The joint** (`seatedInMortise(a, t, b, m, bandTypes?)`, in the WORLD, every point through `toWorld`, the lean composed): the

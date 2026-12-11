@@ -12,18 +12,45 @@ import { mortiseToFitPlan } from './mortiseFit';
 import { rectTenonsOf } from './rectTenons';
 import { joinPath, worldParts } from './tree';
 
-import type { Board, DominoSize, ProfileCut, SloydDocument } from './types';
+import type { Board, CurveCut, DominoSize, ProfileCut, SloydDocument } from './types';
+import * as FR from './featureRegions';
+import { mortiseFrame } from './mortises';
 
 const SIZES = [1 / 8, 3 / 16, 1 / 4, 5 / 16, 3 / 8];
-const KINDS: ProfileCut['kind'][] = ['roundover', 'chamfer', 'cove'];
 type Arris = [face: 'min' | 'max', from: 'min' | 'max'];
 const ARRISES: Arris[] = [['max', 'min'], ['max', 'max'], ['min', 'min'], ['min', 'max']];
 const SETS: Arris[][] = [ARRISES, ...ARRISES.map((a) => [a])];
 
-function legsWith(set: Arris[], kind: ProfileCut['kind'], size: number): SloydDocument {
+type Extra = { fillet?: number; depth?: number };
+function legsWith(set: Arris[], kind: ProfileCut['kind'], size: number, extra: Extra = {}): SloydDocument {
   const d = linkedTableDocument(false);
-  const profiles = set.map(([face, from], i) => ({ ...endToEnd(`p${i}`, { across: 'width', from }, size, kind), face }));
+  const profiles = set.map(([face, from], i) => {
+    const p = { ...endToEnd(`p${i}`, { across: 'width', from }, size, kind), face, ...extra } as ProfileCut & { fillet?: number };
+    if (kind === 'thumbnail') delete p.fillet;
+    return p;
+  });
   return migrateDocument({ ...d, boards: d.boards.map((b) => ({ ...(b as Board), profiles })) });
+}
+/** A straight-edged notch through `through` on the leg's `vFrom` side, `h` deep, over the leg's top 8". */
+function notched(through: 'thickness' | 'width', vFrom: 'min' | 'max', h: number): SloydDocument {
+  const d = linkedTableDocument(false);
+  const c: CurveCut = { id: 'n', through, uFrom: 'min', vFrom, start: [20, 0],
+    segments: [{ type: 'line', to: [28, 0] }, { type: 'line', to: [28, h] }, { type: 'line', to: [20, h] }, { type: 'line', to: [20, 0] }] };
+  return migrateDocument({ ...d, boards: d.boards.map((b) => ({ ...(b as Board), curves: [c] })) });
+}
+/** Mortises the fu 1023 term meets and the old open one misses (0 in a tree without the new term). */
+function reach(doc: SloydDocument): number {
+  const floor = (FR as Record<string, unknown>).featureFloorMeetsBox as ((v: Board, f: FR.ShapedFeature, b: unknown, face: string) => boolean) | undefined;
+  if (!floor) return 0;
+  let n = 0;
+  for (const b of flatDocument(doc).boards) for (const m of mortisesOf(b)) {
+    const fr = mortiseFrame(b, m);
+    const pts = [...fr.mouth, ...fr.bottom];
+    const box = Object.fromEntries((['length', 'width', 'thickness'] as const).map((d, i) => [d, [Math.min(...pts.map((p) => p[i]!)), Math.max(...pts.map((p) => p[i]!))]]));
+    const { view, features } = FR.shapedFeatures(b);
+    if (features.some((f) => floor(view, f, box, m.face) && !FR.featureMeetsBox(view, f, box as never))) n += 1;
+  }
+  return n;
 }
 const PAIRS: [string, string][] = [['Front left', 'Front right'], ['Front left', 'Back left']];
 
@@ -31,7 +58,7 @@ const PAIRS: [string, string][] = [['Front left', 'Front right'], ['Front left',
 function reading(doc: SloydDocument) {
   const flat = flatDocument(doc);
   const faulted = flat.boards.flatMap((b) => mortisesOf(b).map((m) => mortiseFaults(b, m, flat.bandTypes).join('+')).filter((x) => x !== ''));
-  return { faulted, mj: mortiseJoints(flat).length, lj: looseTenonJoints(flat).length };
+  return { faulted, mj: mortiseJoints(flat).length, lj: looseTenonJoints(flat).length, reach: reach(doc) };
 }
 const mortiseTable = (doc: SloydDocument) => worldParts(doc).filter((b) => mortisesOf(b).length > 0)
   .map((b) => `${b.name}:${mortisesOf(b).map((m) => [m.face, m.from, m.station, m.inset, m.long, m.short, m.depth, m.ends ?? '', m.domino ?? ''].join(',')).join(';')}`).join('|');
@@ -40,7 +67,13 @@ it('probe', () => {
   const out: string[] = [];
   const rec = (k: string, r: unknown) => out.push(JSON.stringify({ k, r }));
   const variants: [string, SloydDocument][] = [['none', legsWith([], 'roundover', 0.25)]];
-  for (const [si, set] of SETS.entries()) for (const kind of KINDS) for (const size of SIZES) variants.push([`s${si}-${kind}-${size}`, legsWith(set, kind, size)]);
+  for (const [si, set] of SETS.entries()) for (const size of SIZES) {
+    for (const fillet of [1 / 16, 1 / 8]) for (const kind of ['roundover', 'cove', 'ogee'] as const) variants.push([`s${si}-${kind}f${fillet}-${size}`, legsWith(set, kind, size, { fillet })]);
+    variants.push([`s${si}-bead-${size}`, legsWith(set, 'bead', size, { fillet: 1 / 16 })]);
+    for (const depth of [1 / 16, 1 / 8, 3 / 16]) if (depth < size) variants.push([`s${si}-thumbnail${depth}-${size}`, legsWith(set, 'thumbnail', size, { depth })]);
+  }
+  for (const through of ['thickness', 'width'] as const) for (const vFrom of ['min', 'max'] as const) for (const h of [3 / 16, 1 / 4, 5 / 16, 3 / 8, 7 / 16, 1 / 2])
+    variants.push([`n-${through}-${vFrom}-${h}`, notched(through, vFrom, h)]);
   for (const [vk, doc] of variants) for (const [a, b] of PAIRS) {
     const ids = pairNamed(doc, a, b);
     const base = `${vk}|${a}-${b}`;
