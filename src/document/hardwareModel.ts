@@ -110,6 +110,12 @@ export function sameMarker(a: HardwareType, b: HardwareType): boolean {
   return a.cam === true && b.cam === true;
 }
 
+/** Whether two marked types carry the same remembered NUMBERS (fu 1032): pack size, price and, for a biscuit or cam type, weight; never the
+ *  name or id. The ONE rule behind both a joint-price write (`planJointHardware`) and its retry after a failed Save (`rebaseHardwareRows`). */
+export function sameRememberedNumbers(a: HardwareType, b: HardwareType): boolean {
+  return a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && ((a.biscuit === undefined && a.cam !== true) || a.weight === b.weight);
+}
+
 /** The first entry of `list` carrying `t`'s marker (`sameMarker`), or undefined. */
 export function rememberedFor(t: HardwareType, list: readonly HardwareType[]): HardwareType | undefined {
   return list.find((x) => sameMarker(t, x));

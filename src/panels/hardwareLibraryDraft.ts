@@ -1,4 +1,4 @@
-import { isCountedType, rememberedFor, sameHardwareType, sameMarker } from '../document/hardwareModel';
+import { isCountedType, rememberedFor, sameHardwareType, sameRememberedNumbers, sameMarker } from '../document/hardwareModel';
 import { nextId } from '../document/ids';
 import type { HardwareType } from '../document/types';
 import { IMPERIAL, type Units } from '../units/length';
@@ -47,9 +47,6 @@ const marked = (r: HardwareRow, project: readonly HardwareType[] = []): boolean 
   const t = r.original ?? project.find((x) => x.id === r.id);
   return t !== undefined && t !== null && isCountedType(t);
 };
-/** Two marked types' remembered numbers: pack size, price and (biscuit, cam) weight; never the name or id. */
-const samePrice = (a: HardwareType, b: HardwareType): boolean =>
-  a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && ((a.biscuit === undefined && a.cam !== true) || a.weight === b.weight);
 const live = (rows: readonly HardwareRow[]) => rows.filter((r) => !r.deleted);
 
 /** What a row says about the library; every flag false for a marked row (§2.1). */
@@ -60,7 +57,7 @@ export function hardwareRowNotes(r: HardwareRow, rows: readonly HardwareRow[], l
     if (r.source !== 'project') return none;
     const e = rememberedFor(r.original!, joint);
     const parsed = fromDraft(r, units);
-    return { ...none, notInLibrary: e === undefined, differs: e !== undefined && parsed !== null && !samePrice(e, parsed) };
+    return { ...none, notInLibrary: e === undefined, differs: e !== undefined && parsed !== null && !sameRememberedNumbers(e, parsed) };
   }
   const lib = library.find((t) => t.id === r.id);
   const parsed = fromDraft(r, units);
@@ -151,7 +148,7 @@ export function planJointHardware(
     } else if (r.source === 'project' && !r.deleted) {
       const t = fromDraft(r, units);
       if (!t) continue; // a project row's own refusal is `planHardwareTypes`'
-      if (r.addToLibrary || !samePrice(r.original!, t)) put(t, true);
+      if (r.addToLibrary || !sameRememberedNumbers(r.original!, t)) put(t, true);
     }
   }
   const same = next.length === fresh.length && next.every((t, i) => sameHardwareType(t, fresh[i]!));

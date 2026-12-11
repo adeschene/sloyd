@@ -88,4 +88,19 @@ describe('remembered joint hardware in Materials & prices (fu 1032)', () => {
     expect(rebaseHardwareRows(rows, [], [], [remDom]).map((r) => r.id)).toEqual(['rd']);
     expect(rebaseHardwareRows(rows, [], [], [])).toEqual([]);
   });
+
+  it('rebase after a failed Save: a rename-only marked row does not switch Add to library on (no entry, or a different entry)', () => {
+    const renamed = { ...bis, name: 'My biscuits' };
+    const rows = initialRowsWithLibrary([bis], [], IMPERIAL, []);
+    expect(rebaseHardwareRows(rows, [renamed], [], [])[0]!.addToLibrary).toBe(false);
+    const other = { ...remBis, id: 'rb2', packSize: 50, pricePerPack: 9 };
+    expect(rebaseHardwareRows(rows, [renamed], [], [other])[0]!.addToLibrary).toBe(false);
+  });
+
+  it('rebase after a failed Save: a changed price keeps its retry until the entry holds it', () => {
+    const rows = edit(initialRowsWithLibrary([bis], [], IMPERIAL, []), 'b', { pricePerPack: '14' });
+    const saved = { ...bis, pricePerPack: 14 };
+    expect(rebaseHardwareRows(rows, [saved], [], [])[0]!.addToLibrary).toBe(true);
+    expect(rebaseHardwareRows(rows, [saved], [], [{ ...remBis, packSize: 100, pricePerPack: 14, weight: 0.01 }])[0]!.addToLibrary).toBe(false);
+  });
 });

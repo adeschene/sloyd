@@ -1,6 +1,6 @@
 import { cleanName } from '../document/names';
 import { nextId } from '../document/ids';
-import { PACK_SIZE_MAX, isCountedType, rememberedFor, sameHardwareType } from '../document/hardwareModel';
+import { PACK_SIZE_MAX, isCountedType, rememberedFor, sameHardwareType, sameRememberedNumbers } from '../document/hardwareModel';
 import { HARDWARE_LINK_REMOVAL } from '../document/hardware';
 import type { HardwareType } from '../document/types';
 import { keptPrice, priceText } from './priceDraft';
@@ -146,13 +146,14 @@ export function rebaseHardwareRows(rows: readonly HardwareRow[], types: readonly
     const t = types.find((x) => x.id === r.id);
     const l = library.find((x) => x.id === r.id);
     if (t) {
-      const meant = r.addToLibrary || r.original === null || !sameHardwareType(r.original, t);
-      const clash = library.some((x) => x.id !== r.id && keyOf(x.name) === keyOf(t.name));
       const marked = t.biscuit !== undefined || t.domino !== undefined || t.dowel !== undefined || t.cam === true;
-      // A marked type's library is the remembered joint prices (fu 1032): a retry is wanted only while the entry's numbers differ.
+      // A marked type's library is the remembered joint prices (fu 1032): judged on the NUMBERS only (a rename alone writes nothing), and a retry
+      // is wanted only while the stored entry's numbers differ.
       const e = marked ? rememberedFor(t, joint) : undefined;
-      const remembered = e !== undefined && e.packSize === t.packSize && e.pricePerPack === t.pricePerPack && (e.weight === t.weight || (t.biscuit === undefined && t.cam !== true));
-      return [{ ...r, source: 'project', original: t, deleted: r.deleted, addToLibrary: marked ? meant && !remembered : meant && !clash && !(l && sameHardwareType(l, t)) }];
+      const meant = marked ? r.addToLibrary || !sameRememberedNumbers(r.original!, t)
+        : r.addToLibrary || r.original === null || !sameHardwareType(r.original, t);
+      const clash = library.some((x) => x.id !== r.id && keyOf(x.name) === keyOf(t.name));
+      return [{ ...r, source: 'project', original: t, deleted: r.deleted, addToLibrary: marked ? meant && !(e !== undefined && sameRememberedNumbers(e, t)) : meant && !clash && !(l && sameHardwareType(l, t)) }];
     }
     // A deleted PROJECT row that becomes a library row is not a library delete (spec §2): only a library row's own Delete is.
     if (l) return [{ ...r, source: 'library', original: l, addToLibrary: false, deleted: r.source === 'library' && r.deleted }];
