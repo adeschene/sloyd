@@ -8,6 +8,7 @@ import { endPos, endToEnd, geometryBoard, oneSide, profileAsymmetric, profileFie
 import { faceOutline, sideStretch } from './profilePath';
 import { faceName } from './angleText';
 import { cap } from './textCase';
+import { bowPlace, cornerPlace } from './curvePlace';
 
 /** A fault in words (spec §2.5, P4): THE one home (invariant 19), read by the bench line and the Properties note.
  *  Lower-case, no full stop. */
@@ -132,13 +133,33 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
   const bow = bowFields(c, board);
   if (bow) {
     const edge = edgeName({ dim: other(c.through, bow.along), side: bow.side });
-    const over = Math.abs(bow.span - board[bow.along]) <= 1e-9 ? '' : ` over ${f(bow.span)} from the ${bow.along} min ${endWord(bow.along)}`;
-    return `Bow ${edge} ${f(bow.rise)}${over} (radius ${f(radiusOf(bow.span, bow.rise))})${through}`;
+    const r = f(radiusOf(bow.span, bow.rise));
+    const head = `Bow ${edge} ${f(bow.rise)}`;
+    // fu 417 (D5): a shifted Bow reads by where it SITS (`bowPlace`), never by comparing its span to the edge (a shifted Bow's span
+    // can be an ulp off). `edge` and `short` are today's text, byte for byte.
+    switch (bowPlace(bow, board)) {
+      case 'shoulders': return `${head} between the shoulders (radius ${r})${through}`;
+      case 'across': return `${head} across the shoulders (radius ${r})${through}`;
+      case 'literal': {
+        const a = bow.start ?? 0;
+        return `${head} from ${f(a)} to ${f(a + bow.span)} from the ${bow.along} ${bow.from ?? 'min'} ${endWord(bow.along)} (radius ${r})${through}`;
+      }
+      case 'edge': return `${head} (radius ${r})${through}`;
+      case 'short': return `${head} over ${f(bow.span)} from the ${bow.along} min ${endWord(bow.along)} (radius ${r})${through}`;
+    }
   }
   const corner = cornerFields(c);
   if (corner) {
     const [u, v] = uvDims(c.through);
-    return `Round the corner of ${edgeName({ dim: u, side: corner.uFrom })} and ${edgeName({ dim: v, side: corner.vFrom })} to a ${f(corner.radius)} radius${through}`;
+    const base = `Round the corner of ${edgeName({ dim: u, side: corner.uFrom })} and ${edgeName({ dim: v, side: corner.vFrom })}`;
+    const radius = `to a ${f(corner.radius)} radius${through}`;
+    if (corner.start) {
+      const { dim, at } = corner.start;
+      const end = dim === u ? corner.uFrom : corner.vFrom;
+      if (cornerPlace(corner, board) === 'shoulder') return `${base} at the ${dim} ${end} shoulder ${radius}`;
+      return `${base} ${f(at)} from the ${dim} ${end} ${endWord(dim)} ${radius}`;
+    }
+    return `${base} ${radius}`;
   }
   const segs = localSegments(board, c);
   const arcs = segs.filter((s): s is LocalArc => s.kind === 'arc').length;
@@ -228,7 +249,8 @@ export function sweptLine(view: Pick<Board, Dimension | 'curves'>, p: ProfileCut
  *  corner curves on one face with one radius and no fault collapse to one line, printed where the first of them stands. */
 export function curveLineEntries(board: Board, units: Units): { ids: string[]; text: string }[] {
   board = geometryBoard(board);
-  const corners = board.curves.map((c) => ({ c, f: cornerFields(c) })).filter((x) => x.f && !profileFields(x.c) && !curveFaulted(board, x.c));
+  // A corner with a `start` (fu 417: one at a shoulder) is never one of four: only corners with none collapse.
+  const corners = board.curves.map((c) => ({ c, f: cornerFields(c) })).filter((x) => x.f && !x.f.start && !profileFields(x.c) && !curveFaulted(board, x.c));
   const groups = new Map<string, CurveCut[]>();
   for (const { c, f } of corners) {
     const key = `${f!.through}|${f!.radius}`;

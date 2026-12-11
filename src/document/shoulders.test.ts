@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { endShoulder, runOf, type CurveEdge } from './shoulders';
+import { endShoulder, runOf } from './shoulders';
 import { miterCut, type MiterFields } from './angleCuts';
 import { shoulderAt } from './roundTenons';
 import type { Board, Cut, CutFrom, Dimension, RectTenon, RoundTenon } from './types';
@@ -16,6 +16,7 @@ const tenonWaste = (at: number, len: number, t = 0.75, tenon = 0.5, shoulder = 0
   cut('thickness', 'min', 'width', at, len, (t - tenon) / 2), cut('thickness', 'max', 'width', at, len, (t - tenon) / 2),
   cut('width', 'min', 'thickness', at, len, shoulder), cut('width', 'max', 'thickness', at, len, shoulder),
 ];
+type CurveEdge = Parameters<typeof endShoulder>[3];
 const W0: CurveEdge = { dim: 'width', side: 'min' };
 const W1: CurveEdge = { dim: 'width', side: 'max' };
 const rect = (end: 'min' | 'max', length: number): RectTenon => ({

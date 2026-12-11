@@ -8,7 +8,7 @@ import {
 import type { Board, CurveCut, CurveKindChoice, CutFrom, Dimension } from '../document/document';
 import { curveFaultText, curveLine } from '../document/curveText';
 import { mirrorCurveCut } from '../document/curves';
-import { bowOnRun, cornerOnRun, curveAsOnRun, defaultBowOnRun, defaultCornerOnRun, defaultCornersOnRun } from '../document/curvePlace';
+import { bowOnRun, bowPlace, cornerOnRun, curveAsOnRun, defaultBowOnRun, defaultCornerOnRun, defaultCornersOnRun } from '../document/curvePlace';
 import { clearPlacement, jointDims } from '../document/jointOverlap';
 import { endWord } from '../document/holeText';
 import { formatLength } from '../units/length';
@@ -145,8 +145,12 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
     // it; an edit refits it. A literal Bow keeps its place; its place is judged on the stored fields, not the edited ones.
     const refit = (b: typeof bow) => bowOnRun(b, board, bow);
     const edge = otherDim(curve.through, bow.along);
-    // The bench line's own test (curveText.ts), so the note and the line's "over …" agree.
-    if (Math.abs(bow.span - board[bow.along]) > 1e-9) note = `Spans ${f(bow.span)} of this ${f(board[bow.along])} ${bow.along} — change the Rise to refit it.`;
+    // The bench line's own test (curveText.ts: `bowPlace`), so the note and the line agree (fu 417, D5).
+    const place = bowPlace(bow, board);
+    if (place === 'short') note = `Spans ${f(bow.span)} of this ${f(board[bow.along])} ${bow.along} — change the Rise to refit it.`;
+    else if (place === 'shoulders') note = 'Runs between the shoulders.';
+    else if (place === 'across') note = 'Runs past the shoulders — change the Rise to refit it between them.';
+    else if (place === 'literal') note = `Starts ${f(bow.start ?? 0)} from the ${bow.along} ${bow.from ?? 'min'} ${endWord(bow.along)} — not on a shoulder; edits keep its place.`;
     fields = (
       <div className="field-grid field-grid-2">
         {kindSelect}

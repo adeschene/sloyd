@@ -242,6 +242,44 @@ describe('the Curves section', () => {
   });
 });
 
+describe('a Bow between the shoulders (fu 417)', () => {
+  const tenon = (end: 'min' | 'max') => ({
+    id: `t${end}`, end, length: 1, width: 2, widthFrom: 'min' as const, widthInset: 0.75, thickness: 0.5, thicknessFrom: 'min' as const, thicknessInset: 0.125,
+  });
+  const rail = (curve: CurveCut | null, tenoned = true) => createBoard({
+    id: 'apron', name: 'Rail', length: 19, width: 3.5, thickness: 0.75,
+    ...(tenoned ? { rectTenons: [tenon('min'), tenon('max')] } : {}), curves: curve ? [curve] : [],
+  });
+  const bowAt = (start: number, span: number): CurveCut => ({ id: 'b', ...bowCurve({ through: 'thickness', along: 'length', side: 'min', span, rise: 0.5, ...(start ? { start } : {}) }) });
+
+  it('a Bow between the shoulders says so, and never shows the "Spans" note', () => {
+    open(rail(bowAt(1, 17)));
+    expect(screen.getByText('Runs between the shoulders.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Spans /)).toBeNull();
+  });
+  it('a Bow running past the shoulders says so', () => {
+    open(rail(bowAt(0, 19)));
+    expect(screen.getByText('Runs past the shoulders — change the Rise to refit it between them.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Spans /)).toBeNull();
+  });
+  it('a literal Bow says where it starts', () => {
+    open(rail(bowAt(2, 10), false));
+    expect(screen.getByText('Starts 2" from the length min end — not on a shoulder; edits keep its place.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Spans /)).toBeNull();
+  });
+  it('a short Bow on a shoulder-free edge keeps today\'s note', () => {
+    open(rail(bowAt(0, 18), false));
+    expect(screen.getByText('Spans 18" of this 19" length — change the Rise to refit it.')).toBeInTheDocument();
+  });
+  it('a Through edit on a literal Bow keeps its numbers: it lands where it was, or is refused in the row\'s own words (p2)', async () => {
+    const user = userEvent.setup();
+    open(rail(bowAt(2, 10), false));
+    await user.selectOptions(screen.getByLabelText('Through'), 'width');
+    // Today the edit is accepted: a literal Bow keeps its start and span (`bowOnRun`), only its through and side edge change.
+    expect(bowFields(curves()[0]!, part0())).toMatchObject({ through: 'width', along: 'length', start: 2, span: 10 });
+  });
+});
+
 describe('the Kind select (fu 367)', () => {
   const kind = () => screen.getByLabelText('Kind') as HTMLSelectElement;
   it('shows the stored kind; a notch reads as Half-round notch', async () => {

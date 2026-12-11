@@ -6,7 +6,7 @@ import { endCutOf } from './angleCuts';
 import { EPS } from './tolerance';
 
 /** The face a curve sits on (fu 417): `dim`, the in-face dimension that is not the run's `d`, and the `side` of it. */
-export interface CurveEdge { dim: Dimension; side: CutFrom }
+interface CurveEdge { dim: Dimension; side: CutFrom }
 
 /** The inner bound of the end-reaching cuts, when (a) holds; else null. */
 function cutShoulder(b: Board, d: Dimension, end: CutFrom, edge: CurveEdge): number | null {
