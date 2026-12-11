@@ -67,12 +67,12 @@ export function biscuitSlotFaults(b: Board, s: BiscuitSlot, bandTypes?: readonly
 
 /** The first face slot of `after` with a fault KIND its `before` self (same id) lacked (`addedMiterSlotFaults`' edit rule: an
  *  edit is refused only for what it ADDS, so a kept fault stays editable), or null. A slot absent from `before` has every fault
- *  added. */
-export function addedBiscuitSlotFaults(before: Board, after: Board, bandTypes?: readonly BandType[]): { id: string; fault: BiscuitSlotFault } | null {
+ *  added. `afterTypes` (default `bandTypes`) judges `after` with other band types (fu 781: a band TYPE's thickness edit, the part unchanged). */
+export function addedBiscuitSlotFaults(before: Board, after: Board, bandTypes?: readonly BandType[], afterTypes: readonly BandType[] | undefined = bandTypes): { id: string; fault: BiscuitSlotFault } | null {
   for (const s of biscuitSlotsOf(after)) {
     const old = biscuitSlotsOf(before).find((o) => o.id === s.id);
     const had = old ? biscuitSlotFaults(before, old, bandTypes) : [];
-    const fault = biscuitSlotFaults(after, s, bandTypes).find((f) => !had.includes(f));
+    const fault = biscuitSlotFaults(after, s, afterTypes).find((f) => !had.includes(f));
     if (fault) return { id: s.id, fault };
   }
   return null;

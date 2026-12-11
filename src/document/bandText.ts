@@ -49,3 +49,9 @@ export function coreNote(board: Board, types: readonly BandType[], units: Units)
   if (core.length === board.length && core.width === board.width) return null;
   return `Drawn at the finished size; cut ${formatLength(core.length, units)} × ${formatLength(core.width, units)} before banding.`;
 }
+
+/** fu 781 (a draft for the copy review): a band TYPE's thickness edit (Materials & prices) that would ADD a fault to a joint
+ *  feature of `part`, a part using the type: the thicker strip reaches it. `noun` names the feature (`mortise 2`, `spline slot`,
+ *  `biscuit slot`, `key kerf`), `kind` what to move (`mortise`, `slot`, `kerf`). */
+export const edgingMeetsText = (part: string, noun: string, kind: string) =>
+  `${part}: the thicker edging would run into its ${noun} — keep the edging thinner or move the ${kind} first.`;

@@ -3910,7 +3910,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       box; without them, ANY band), `breaks-out` (a prism corner outside the stock box or past an angle cut's plane, or a bottom with
       zero skin), `meets` (the prism meets another mortise's prism or any hole piece's bounding prism, a separating-axis test; touching
       is meeting). CONSERVATIVE: never under-reported. A faulted mortise is still drawn (its lines clipped to the stock) but seats
-      nothing; an add refuses any fault, one a later edit causes is KEPT and noted. The reverse holds too: a round tenon's zone reached by
+      nothing; an add refuses any fault, one a later edit causes is KEPT and noted, except that a band TYPE's thickness edit (Materials
+      & prices) that ADDS a fault to a mortise of a part using the type is refused (fu 781; inv 68's rule, `bandRowRefusal`). The
+      curve-or-profile term is OPEN at tangency (`featureMeetsBox`, P4), unlike the slot-like deciders' (inv 68, fu 780; recorded
+      as fu 1023). The reverse holds too: a round tenon's zone reached by
       a mortise faults the round tenon (`tenonFaults`' feature word `a mortise`), a rect tenon's `clear` reads mortises, and a bore
       meeting a mortise faults `meets-mortise` (inv 50).
     - **The joint** (`seatedInMortise(a, t, b, m, bandTypes?)`, in the WORLD, every point through `toWorld`, the lean composed): the
@@ -4226,7 +4229,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       corner outside the stock box, tangent allowed; **a FLOOR corner on or past a box face — zero skin breaks through, holes'
       `tooDeep`**; or a corner on any angle cut's removed side, **the face's own miter INCLUDED**); `meets` (the hull meets a bore
       piece's `boreHull`, a mortise piece's hull or another slot's hull, touching included; or the WHOLE prism's box touches a
-      rectangular cut region, a dovetail or finger zone, a round or rect tenon's zone, a curve or profile (`featureMeetsBox`), or a band:
+      rectangular cut region, a dovetail or finger zone, a round or rect tenon's zone, a curve or profile (`featureTouchesBox`: CLOSED,
+      touching meets, fu 780; joinery, the planners' probes, round tenons and mortises keep the OPEN `featureMeetsBox`), or a band:
       with `bandTypes`, a band on the slot's own end, a band of unknown type or a strip touching the box; without them, ANY band);
       **and, on a part with key kerfs (keyed miters C12, inv 69), the hull meets a kerf's hull (`keyHull`)** — a term GATED on
       `miterKeys` being present, so a key-free part's slots are judged byte for byte as before. **Every plane is tested at `HOLE_EPS`** (C9: the mouth corners lie ON the own miter to rounding, −1.8e-15 measured, so a strict
@@ -4244,8 +4248,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       a round tenon add or edit, a rect tenon add, edit or grow, a mortise add or edit, Mortise to fit, banding, Bore leg sockets, Add
       stretcher and Fit the stretcher again, Add apron and Fit the apron again, Add joint (cam) — the Fit actions differentially, so a
       fault the re-fit leaves where it was is KEPT. **NOT guarded, a caused fault KEPT and noted:** `updateAngleCut` (an angle EDIT keeps the
-      slots' numbers, spec §9), a resize (`updateBoards`), Level the ends, and a band TYPE's thickness edit (it reaches every banded part
-      at once). **A faulted slot is still drawn** — as a faulted mortise is: its lines CLIPPED to the stock, in the ordinary edge colour,
+      slots' numbers, spec §9), a resize (`updateBoards`) and Level the ends. **A band TYPE's thickness edit IS judged (fu 781,
+      2026-12-11; it was unguarded before):** it reaches every part using the type at once, so the Materials dialog's
+      `bandRowRefusal` refuses a Save that ADDS a fault to any mortise, miter slot, face slot or key kerf of such a part (the
+      `added…Faults` helpers' `afterTypes`, the part unchanged, only the band types moved; kind-level, so a fault the part already
+      has is KEPT), naming the part and the feature (`edgingMeetsText`); gated on the thickness changing, the one field a strip
+      reads. **A faulted slot is still drawn** — as a faulted mortise is: its lines CLIPPED to the stock, in the ordinary edge colour,
       never red — **and joins nothing.**
     - **Geometry is hole-like** (invs 48, 50): `boardBodies` stays slot-free and convex, so contact, overlap, footprint and weight do not
       change (inv 63: for a spline with no `material` the slot is not subtracted and the spline not added, which is exact for one material; a JOINED slot with a picked `material` is weighed through `splineFills`). Lines (`miterSlotLines`;
@@ -4539,7 +4547,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       angle cut's removed side); `breaks-out` (any of the six vertices outside the stock box, or on any angle cut's removed side, the end's
       own miter INCLUDED); `meets` (the hull meets a bore piece's `boreHull`, a mortise piece's hull, a miter slot's hull or another
       kerf's, touching included; or the prism's box touches a rectangular cut region, a dovetail or finger zone, a round or rect tenon's
-      zone, a curve or profile (`featureMeetsBox`) or a band (`bandsMeetSide`, the slot decider's rule; since butt biscuits all three slot deciders compose `meets` through ONE
+      zone, a curve or profile (`featureTouchesBox`, closed, fu 780) or a band (`bandsMeetSide`, the slot decider's rule; since butt biscuits all three slot deciders compose `meets` through ONE
       `miterSlotFaults.ts` `slotMeets`)). **Every plane is tested at
       `HOLE_EPS`. There is NO zero-skin rule for a kerf (C11):** a kerf is sawn in from the outside, so P lies ON two box faces (the outside
       face and the length end face, since `depthAt` is 0 at the long point) and S ON the outside face by construction — that is the kerf's
@@ -4552,8 +4560,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       after the slot faults; `key kerf k of n` on a many-kerf end), the bench line (`miterKeyLine`) and the cut list's kerf line, each
       ` — check: <phrase>`. **The other deciders see kerfs as they see slots:** the store's `slotRefusal` guard also refuses an edit that
       ADDS a kerf fault (`addedMiterKeyFaults`, gated on `hasMiterKeys`), on the same guarded edits; `mortises.ts` and `holeFaults.ts` get
-      no kerf term of their own, as they have none for slots (KM-R4). A resize, an angle edit, Level the ends and a band type's thickness
-      edit keep the kerfs' numbers; a caused fault is KEPT and noted. A faulted kerf draws clipped to the stock and joins nothing.
+      no kerf term of their own, as they have none for slots (KM-R4). A resize, an angle edit and Level the ends keep the kerfs' numbers;
+      a caused fault is KEPT and noted. A band type's thickness edit that ADDS a kerf fault is refused (fu 781, inv 68's rule). A faulted kerf draws clipped to the stock and joins nothing.
       **The slot side sees kerfs (C12):** `miterSlotFaults`' `meets` includes every kerf's hull, gated on `miterKeys` being present (inv
       68); Spline the miters refuses an end that already has kerfs (`splineAlreadyKeyed`), and Key the miters one with slots.
     - **Geometry is hole-like** (invs 48, 50): bodies stay kerf-free and convex, so contact, overlap and the footprint do not change.
@@ -4673,13 +4681,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       far face. A plain face has no own miter, so no own-miter exemption is reachable. *(BB-R5, an inv 68 PROHIBITION question, APPROVED by
       the user 2026-11-06: the reading is that the mouth plane is where the slot's wood begins, as a miter face is, not an exempted
       vertex.)* **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** (BB-R28) `meets` through `slotMeets`, the ONE composition of what a slot meets (bores, mortise pieces, miter slots, kerfs, other
-      face slots, rectangular cut regions, dovetail, finger and tenon zones, curves, profiles, bands through `bandsMeetSide` with `own`
+      face slots, rectangular cut regions, dovetail, finger and tenon zones, curves and profiles (closed, `featureTouchesBox`, fu 780), bands through `bandsMeetSide` with `own`
       the slot's own end or edge, `null` on a broad face), self-excluded by id. **Miter slots, kerfs and face slots see each other both
       ways** (`slotMeets` serves `miterSlotFaults`, `miterKeyFaults` and `biscuitSlotFaults`), which is sound because miter and face slot
       ids share ONE scope per part (inv 33). **No existing rule is widened.** `biscuitSlotInStock` decides how a slot is drawn.
     - **Authoring refuses ANY fault; a fault a later edit causes is KEPT and noted.** The store's `slotRefusal` refuses an edit that ADDS
       a face slot fault (`addedBiscuitSlotFaults`, gated on `hasBiscuitSlots(after)`, after the miter slots and before the kerfs) with
-      `biscuitSlotFaultSentence`'s face words; a resize keeps the numbers. The checks report one `slot-fault` per face slot and fault kind
+      `biscuitSlotFaultSentence`'s face words; a resize keeps the numbers; a band type's thickness edit that ADDS a face slot fault
+      is refused (fu 781, inv 68's rule). The checks report one `slot-fault` per face slot and fault kind
       (`faceSlotCheckNote`, `k of n` on a many-slot face, fu 779). A faulted slot draws clipped to the stock and joins nothing.
     - **The joint** (`biscuitJoints(flat)`): the miter pairs exactly as before, in the same order, with `kind: 'miter'`; then, only when
       some part has `biscuitSlots`, FACE pairs as separate `BiscuitJoint` entries (BB-R12): two fault-free face slots on two different

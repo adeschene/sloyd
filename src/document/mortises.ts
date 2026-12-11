@@ -563,13 +563,13 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
 
 /** The fault kinds of `after`'s mortise `id` that `before`'s did not have (the edit rule, inv 67: an edit is refused only for
  *  what it ADDS; kind-level, so a kept `meets` stays editable). A mortise absent from `after` has none; absent from `before`,
- *  all of its faults are added. */
-export function addedMortiseFaults(before: Board, after: Board, id: string, bandTypes?: readonly BandType[]): MortiseFault[] {
+ *  all of its faults are added. `afterTypes` (default `bandTypes`) judges `after` with other band types (fu 781: a band TYPE's thickness edit, the part unchanged). */
+export function addedMortiseFaults(before: Board, after: Board, id: string, bandTypes?: readonly BandType[], afterTypes: readonly BandType[] | undefined = bandTypes): MortiseFault[] {
   const now = mortisesOf(after).find((m) => m.id === id);
   if (!now) return [];
   const old = mortisesOf(before).find((m) => m.id === id);
   const had = old ? mortiseFaults(before, old, bandTypes) : [];
-  return mortiseFaults(after, now, bandTypes).filter((f) => !had.includes(f));
+  return mortiseFaults(after, now, afterTypes).filter((f) => !had.includes(f));
 }
 
 /** Whether bore `h` (one hole of a row on `b`, `holeInstances`) meets any of `b`'s mortises (apron tenons spec §6): THE same

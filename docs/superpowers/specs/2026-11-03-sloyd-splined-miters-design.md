@@ -131,6 +131,10 @@ Faults in this order:
 - `meets`: the prism (as a hull, the separating-axis test `mortises.ts` uses) meets any bore (`boreHull`), any mortise piece,
   another slot, a rectangular cut region, a dovetail or finger zone, a round or rect tenon zone, or a curve, profile or band
   (`featureMeetsBox`, `bandRegions`). Touching counts as meeting, and the feature boxes are the whole prism's (inv 67's rule).
+  *Amended 2026-12-11 (fu 780):* the curve and profile term was built OPEN at tangency (`featureMeetsBox`), against this rule;
+  `slotMeets` now reads the closed `featureTouchesBox`, so touching counts here too. Mortises keep the open test (fu 1023).
+  *Amended 2026-12-11 (fu 781):* a band TYPE's thickness edit that ADDS a slot fault is now refused in Materials & prices
+  (`bandRowRefusal`); it was KEPT and noted before.
 
 Authoring (the planner) refuses ANY fault. A fault a later edit causes (a resize, an angle edit, a feature added beside it) is
 KEPT and noted on Properties and the cut list. A faulted slot is still drawn, red as a faulted mortise is, and joins nothing (§6).
