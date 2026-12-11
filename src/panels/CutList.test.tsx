@@ -206,14 +206,14 @@ describe('CutList', () => {
     };
 
     it('lists what to buy per material and an exact total', () => {
-      // Oak 48 × 6 × ¾ = 1.5 bd ft × 1.3 = 1.95 × $10 = $19.50. Pine 30 × 5 × ¾ on one A board = $12. Total $31.50.
+      // fu 271 (rough): Oak 48 × 6 = 288 in² × 1" (4/4) = 2 bd ft × 1.3 = 2.60 × $10 = $26.00. Pine 30 × 5 × ¾ on one A board = $12. Total $38.00.
       load({ name: 'Top', material: 'oak', thickness: 0.75, length: 48, width: 6 },
            { name: 'Rail', material: 'pine', thickness: 0.75, length: 30, width: 5 });
       render(<CutList onClose={() => {}} shop={shop()} />);
       const buying = screen.getByRole('region', { name: 'Buying' });
-      expect(within(buying).getByText('Oak — 3/4": buy 1.95 bd ft (1.50 bd ft net × 1.3) · $19.50')).toBeInTheDocument();
+      expect(within(buying).getByText('Oak — 4/4 (3/4" parts): buy 2.60 bd ft (2.00 bd ft at 4/4 × 1.3) · $26.00')).toBeInTheDocument();
       expect(within(buying).getByText('Buy 1 × 1×6 × 8′ · $12.00')).toBeInTheDocument();
-      expect(within(buying).getByText('Estimated materials: $31.50')).toBeInTheDocument();
+      expect(within(buying).getByText('Estimated materials: $38.00')).toBeInTheDocument();
       expect(within(buying).getByRole('img', { name: '1×6 × 8′ — board 1, 1 part' })).toBeInTheDocument();
     });
 

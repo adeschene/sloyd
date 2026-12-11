@@ -3,6 +3,10 @@ import { render } from '@testing-library/react';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import { CutList } from './CutList';
+import { defaultShop, type ShopSettings } from '../document/purchase';
+
+// fu 271: finished-thickness pricing, as this test was written (the default shop buys board-foot materials rough).
+const unrough = (s: ShopSettings = defaultShop()): ShopSettings => ({ ...s, materials: Object.fromEntries(Object.entries(s.materials).map(([k, v]) => [k, v.mode === 'board-foot' ? { ...v, rough: false as const } : v])) });
 
 /**
  * Dovetails Task 7 (spec §5.2): a cut list sheet with no dovetail is byte for byte as before. The hash was taken from this
@@ -19,7 +23,7 @@ it('identity: a dovetail-free sheet (a dado row drawn, a plain row) renders byte
       cuts: [{ id: 'c1', face: 'thickness', from: 'min', across: 'width', offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 }] }),
     createBoard({ name: 'Side', material: 'oak', thickness: 0.75, length: 30, width: 8 }),
   ] });
-  const { container } = render(<CutList onClose={() => {}} />);
+  const { container } = render(<CutList onClose={() => {}} shop={unrough()} />);
   expect(container.querySelector('.cutlist-diagram')).not.toBeNull();
   // The weight round's additions (weight spec §5.1): asserted, then removed, so the rest is the same bytes as before.
   const added = [...container.querySelectorAll('.cutlist-weight, .cutlist-weight-total')];

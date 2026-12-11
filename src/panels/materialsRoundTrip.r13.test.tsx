@@ -88,6 +88,18 @@ describe('stored legal values never lock the dialog', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0]![0].shop.materials.oak).toEqual({ mode: 'board-foot', pricePerBoardFoot: p, wasteFactor: 1.3 });
   });
+  it.each([[true], [false]])('fu 271: an untouched Save keeps rough lumber exactly (stored false: %s)', async (stored) => {
+    const shop = defaultShop();
+    const entry = stored ? { mode: 'board-foot' as const, pricePerBoardFoot: 7, wasteFactor: 1.3, rough: false as const } : { mode: 'board-foot' as const, pricePerBoardFoot: 7, wasteFactor: 1.3 };
+    shop.materials.oak = entry;
+    const onSave = vi.fn(async (_: SaveOut) => null);
+    render(<MaterialsDialog shop={shop} readFailed={false} {...fixed} onSave={onSave} onClose={() => {}} />);
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const out = onSave.mock.calls[0]![0].shop.materials.oak!;
+    expect(out).toEqual(entry);
+    expect('rough' in out).toBe(stored);
+  });
   it('a stored band or hardware price of 1e-7 is valid and kept', () => {
     const band = { ...BUILT_IN_BAND, pricePerFoot: 1e-7 } as BandType;
     const br = initialBandRows([band]);

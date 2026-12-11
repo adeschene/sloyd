@@ -156,7 +156,8 @@ describe('Buying buys the loose tenons (spec §5)', () => {
   });
 
   it('by the board foot (oak): the loose tenons FOLD into the thinnest line at least as thick, named, net × waste, priced (fu 786)', () => {
-    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
+    // fu 271: finished-thickness pricing, as this test was written
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3, rough: false } });
     const { list, p } = buy(inMaterial('oak'), shop);
     const net = list.looseTenons!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
     expect(net).toBe(4 * 2 * 2 * 0.25);

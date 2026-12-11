@@ -82,14 +82,14 @@ const LIBRARY_UNREADABLE_TITLE = 'Your saved materials could not be read';
  *  display or its re-parsed price (inv 5; code review R13, P5). Absent on a row the person added. */
 type DraftSize = { id: string; thickness: string; width: string; length: string; price: string; from?: StockBoard };
 type Draft =
-  | { mode: 'board-foot'; price: string; waste: string; priceFrom?: number | null }
+  | { mode: 'board-foot'; price: string; waste: string; rough: boolean; priceFrom?: number | null }
   | { mode: 'piece'; stock: DraftSize[] }
   | { mode: 'sheet'; price: string; priceFrom?: number | null };
 // Ruling P1 (metric display): stock and sheet sizes in the Materials dialog stay imperial.
 const lengthText = (v: number) => formatLength(v, imperialAt(64));
 
 function toDraft(b: MaterialBuying): Draft {
-  if (b.mode === 'board-foot') return { mode: 'board-foot', price: priceText(b.pricePerBoardFoot), waste: String(b.wasteFactor), priceFrom: b.pricePerBoardFoot };
+  if (b.mode === 'board-foot') return { mode: 'board-foot', price: priceText(b.pricePerBoardFoot), waste: String(b.wasteFactor), rough: b.rough !== false, priceFrom: b.pricePerBoardFoot };
   if (b.mode === 'sheet') return { mode: 'sheet', price: priceText(b.pricePerSheet), priceFrom: b.pricePerSheet };
   return { mode: 'piece', stock: b.stock.map((s) => ({ id: s.id, thickness: lengthText(s.thickness), width: lengthText(s.width), length: lengthText(s.length), price: priceText(s.price), from: s })) };
 }
@@ -112,7 +112,7 @@ function fromDraft(d: Draft): MaterialBuying | undefined {
   if (d.mode === 'board-foot') {
     const price = keptPrice(d.price, d.priceFrom);
     const waste = parseWaste(d.waste);
-    return price === undefined || waste === undefined ? undefined : { mode: 'board-foot', pricePerBoardFoot: price, wasteFactor: waste };
+    return price === undefined || waste === undefined ? undefined : { mode: 'board-foot', pricePerBoardFoot: price, wasteFactor: waste, ...(d.rough ? {} : { rough: false as const }) };
   }
   if (d.mode === 'sheet') {
     const price = keptPrice(d.price, d.priceFrom);
@@ -186,7 +186,7 @@ export function MaterialsDialog({
       ?? (stored && stored.mode === mode ? toDraft(stored)
         : mode === 'piece'
           ? (defaultBuying(m, nominalOf(m)).mode === 'piece' ? toDraft(defaultBuying(m, nominalOf(m))) : { mode: 'piece', stock: [] })
-          : { mode: 'board-foot', price: '', waste: String(DEFAULT_WASTE_FACTOR) });
+          : { mode: 'board-foot', price: '', waste: String(DEFAULT_WASTE_FACTOR), rough: true });
     set(m, next);
   };
 
@@ -319,6 +319,11 @@ export function MaterialsDialog({
             <label>Waste factor
               <input className="input" aria-label={`${label}: waste factor`} value={d.waste}
                 aria-invalid={bad(parseWaste(d.waste) !== undefined)} onChange={(e) => set(m, { ...d, waste: e.target.value })} />
+            </label>
+            <label>
+              <input type="checkbox" aria-label={`${label}: rough lumber`} checked={d.rough}
+                onChange={(e) => set(m, { ...d, rough: e.target.checked })} />
+              {' '}Rough lumber (4/4, 5/4, 8/4…)
             </label>
           </>
         )}
