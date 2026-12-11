@@ -28,6 +28,6 @@ The user picked layout A: two labelled fields side by side, no floating words. `
 
 | # | Check | Result |
 |---|---|---|
-| 7a | Same project after reload: the Takes block reads `Hinge count [1]  Holes per group [4]  [Remove]`, then `Takes 2 Hinge in all`, on one row | PASS by layout; the user's eye pending |
+| 7a | Same project after reload: the Takes block reads `Hinge count [1]  Holes per group [4]  [Remove]`, then `Takes 2 Hinge in all`, on one row | PASS (the user, by eye: "looks right") |
 
 Screenshot: `/tmp/claude-chrome-screenshots-nRef4l/screenshot-1796995606001-1.png`.

@@ -13709,3 +13709,4 @@ the Holes panel's Takes block labels `<name> count` (was `<name> per hole`) and 
 gone); and the Hardware link line's `, rounded up`
 (`Dowel — 1 per 4 holes × 6 holes = 2, rounded up (row: …)`), printed only when the row's holes are not a multiple of the group.
 **Status:** open (to show the user before merge).
+**Status:** DECIDED 2026-12-11 by the user ("wording approved"): kept as drafted.
