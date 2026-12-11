@@ -7,7 +7,7 @@ import { boxParts, frameParts, rabbetedFrameParts, rail, scarf, stile } from './
 import { dot } from './hulls';
 import { createBoard } from './document';
 import { slotFaultSentence } from './splineText';
-import type { AngleCut, BandType, Board, Cut, Dovetail, HoleRow, MiterSlot, Mortise, ProfileCut, Region } from './types';
+import type { AngleCut, CurveCut, BandType, Board, Cut, Dovetail, HoleRow, MiterSlot, Mortise, ProfileCut, Region } from './types';
 
 /**
  * Splined miters Task 4 (spec §4): `miterSlotFaults`, THE decider, CONSERVATIVE; faults in the order `size`, `no-miter`,
@@ -370,5 +370,19 @@ describe('a through slot — rectangular cut regions (§4a)', () => {
     const cut = { ...b, cuts: [notch] };
     expect(throughSlotPieces(cut, s)).toEqual([]);
     expect(faults(cut, s)).toEqual(['meets']);
+  });
+});
+
+/** fu 780: a plain curve through the thickness, a rectangular notch in from the width-min edge whose far side lies at length `at`
+ *  and which reaches `w` across: at `at` = the feature box's near end it only TOUCHES the box (closed: meets). */
+const notchTo = (at: number, w: number): CurveCut => ({ id: 'n', through: 'thickness', uFrom: 'min', vFrom: 'min', start: [at - 1, 0],
+  segments: [{ type: 'line', to: [at, 0] }, { type: 'line', to: [at, w] }, { type: 'line', to: [at - 1, w] }, { type: 'line', to: [at - 1, 0] }] });
+
+describe('meets — a curve or profile TOUCHING the prism\'s box meets (closed, fu 780)', () => {
+  it('a notch whose side lies on the box\'s near end meets; one a hair clear does not', () => {
+    const b = frame();
+    const box = prismBox(b);
+    expect(faults({ ...b, curves: [notchTo(box.length[0], box.width[1])] })).toEqual(['meets']);
+    expect(faults({ ...b, curves: [notchTo(box.length[0] - 1e-6, box.width[1])] })).toEqual([]);
   });
 });

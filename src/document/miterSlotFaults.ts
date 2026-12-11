@@ -4,7 +4,7 @@ import { DIMENSION_ORDER } from './geometry';
 import { boardHoles, holeEnvelope, HOLE_EPS } from './holes';
 import { boreHull, convexPiece, dot, hullsMeet, piecesMinusBox, prismPlanes, type ConvexPiece, type Hull } from './hulls';
 import { stockChecks } from './holeFaults';
-import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
+import { bandRegions, featureTouchesBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
 import { tenonsOf, tenonZone } from './roundTenons';
@@ -137,7 +137,7 @@ export function biscuitMisfits(s: Pick<MiterSlot, 'biscuit' | 'depth' | 'short'>
  * present) or a face slot's (`faceSlotHull`, gated on face slots being present: G5), each but the feature itself (`except…`, one
  * id scope per part for miter and face slots); or `box` (the feature's box) touches one of `regions` (the caller's
  * `stockChecks` regions, `[]` where waived: a through slot), a dovetail or finger zone, a round or rect tenon's zone, a curve
- * or profile (`featureMeetsBox`), or a band (`bandsMeetSide` with the feature's `own` side). Non-finite features have no hull
+ * or profile (`featureTouchesBox`: CLOSED, touching meets, fu 780), or a band (`bandsMeetSide` with the feature's `own` side). Non-finite features have no hull
  * and contribute none.
  */
 export function slotMeets(b: Board, hull: Hull, box: Region, o: {
@@ -158,7 +158,7 @@ export function slotMeets(b: Board, hull: Hull, box: Region, o: {
   ];
   return hulls.some((h) => hullsMeet(hull, h))
     || zones.some((r) => boxTouches(box, r))
-    || features.some((x) => featureMeetsBox(view, x, box))
+    || features.some((x) => featureTouchesBox(view, x, box))
     || bandsMeetSide(b, o.own, box, o.bandTypes);
 }
 
@@ -179,7 +179,7 @@ export function slotMeets(b: Board, hull: Hull, box: Region, o: {
  *   FACE biscuit slot's judged hull (`faceSlotHull`, butt biscuits spec §3.2: gated on face slots being present) (`hullsMeet`,
  *   touching included); or the WHOLE prism's box touches a rectangular
  *   cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or profile
- *   (`featureMeetsBox`) or a band (`bandsMeetSide` with the slot's end). All of it is `slotMeets`, the ONE composition.
+ *   (`featureTouchesBox`, closed: fu 780) or a band (`bandsMeetSide` with the slot's end). All of it is `slotMeets`, the ONE composition.
  * A THROUGH slot (through splines spec §4, §4a; a stopped slot is judged exactly as above): `size` and `off-face` read no run
  * (it stores none: its u run is the face by construction); `breaks-out` exempts a floor corner ON a width face, the ONE
  * exemption (`floorBreaksBox`); `meets` waives rectangular cut regions (the kerf opens into a rabbet) but is a fault when they

@@ -35,7 +35,7 @@ const EPS = HOLE_EPS;
  *   (`mortiseHulls`), a miter slot's hull, a FACE biscuit slot's judged hull (`faceSlotHull`, butt biscuits spec §3.2: gated
  *   on face slots being present) or another kerf's (`hullsMeet`, touching included); or the prism's box touches a
  *   rectangular cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or
- *   profile (`featureMeetsBox`) or a band (`bandsMeetSide` with the kerf's end). All of it is `slotMeets`, the ONE composition.
+ *   profile (`featureTouchesBox`, closed: fu 780) or a band (`bandsMeetSide` with the kerf's end). All of it is `slotMeets`, the ONE composition.
  */
 export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandType[]): MiterKeyFault[] {
   const out: MiterKeyFault[] = [];
