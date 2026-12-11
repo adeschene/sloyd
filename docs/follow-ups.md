@@ -9637,6 +9637,7 @@ are per document and have none built in), so the preset would have to offer or c
 Today the user links a dowel on one part only, or types the count by hand.
 **Status:** open (feature; ask first).
 **Status:** BUILT 2026-12-11 on branch `followups-2026-12-11c` (the user picked it; schema 55; NOT merged): `HardwareUse.per?` (holes per group, a link's only, 2..999, absent = per hole, never stored as 1); `linkedCount` = `count × ⌈row.count / (per ?? 1)⌉`, rounded UP per row; the Hardware link line reads `1 per 4 holes × 6 holes = 2, rounded up`; `groupSignature` carries `per`; the loader keeps a valid `per` and drops an entry with a malformed one (or one on a typed entry); `setHoleHardware(…, per?)`; the Holes Takes block shows `<name> count` and `Holes per group` side by side (layout A, the user's pick after the browser check). Inv 55's PROHIBITION reworded. Copy review: fu 1025. Browser check: `docs/browser-verification-followups-2026-12-11c.md` (the controller's).
+**Status:** FIXED and DEPLOYED 2026-12-11 (merge `d2e591af`, `index-Bahk16AO.js`, schema 55). Browser check 7/7 after layout A (the user's pick and eye).
 
 **667. Keyed Plans balloons for hardware.** The Plans sheet's Hardware table (fu 406) lists counts and where used; balloons keyed from the
 drawings to the table's rows (as the joint callouts key joints) are not built.
@@ -13709,4 +13710,4 @@ the Holes panel's Takes block labels `<name> count` (was `<name> per hole`) and 
 gone); and the Hardware link line's `, rounded up`
 (`Dowel — 1 per 4 holes × 6 holes = 2, rounded up (row: …)`), printed only when the row's holes are not a multiple of the group.
 **Status:** open (to show the user before merge).
-**Status:** DECIDED 2026-12-11 by the user ("wording approved"): kept as drafted.
+**Status:** DECIDED 2026-12-11 by the user ("wording approved"): kept as drafted. Shipped in `d2e591af` (DEPLOYED 2026-12-11).
