@@ -356,8 +356,15 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     typed number is mm, holes to 0.1 mm via `holeLengthText`, free drags via `snapToGrid`. Imperial on
     purpose: trade sizes, Generate's limits, model-facing text. Drawings read BARE mm with one `Dimensions in mm` note.
 53. **`curves.ts` is the ONE place curves become outlines; `curveFaults` is the ONE fault decider.**
-    A `CurveCut` is a closed WASTE outline of lines and MINOR arcs (`rise` OR `radius`; the other is derived, never written). Authoring refuses an ADDED fault; one a resize causes is KEPT, noted. **A curved part's edges are BUILT.** **An arc past a half circle refuses every edit.** An unknown segment `type` refuses the document. **Profiles are stored as `ProfileCut`s; every reader goes through `geometryBoard`**; `profileFaults` the ONE fault decider, `profilePath.ts` the ONE path home; an ADDED profile fault is refused. **Generate/Refine AUTHOR curves and profiles through `curveWorld.ts`/`profileWorld.ts`**; Refine's carry is decided once on the ORIGINAL (`carriedFeatures`). **`chamfer-full`** is an AUTHORING fault only.
-    **`shoulders.ts` is the ONE shoulder home; a Bow or corner reads between the shoulders only on an exact landing, else literally (`across` only past a shoulder, R9); every Bow write takes the run (`bowOnRun`); a Radius edit keeps a corner's `start` (R10); a corner with a `start` never collapses (R11).** **PROHIBITION: `curves.ts` never imports `shoulders.ts` or `curvePlace.ts`**. **PROHIBITION: never store a shoulder or a "between the shoulders" marker, and never widen `worldOf` to a `start`-bearing curve.**
+    A `CurveCut` is a closed WASTE outline of lines and MINOR arcs (`rise` OR `radius`, the other
+    derived, never written back). Authoring refuses an ADDED fault; one a resize causes is KEPT and
+    noted. **A curved part's edges are BUILT.** **Every edit is refused when an arc would pass a half circle.** An unknown
+    segment `type` refuses the document. **Edge profiles are stored as `ProfileCut`s and every reader goes through
+    `geometryBoard`** (the ONE straight-fallback decision); `profileFaults` the ONE profile fault decider, `profilePath.ts` the ONE path home; an edit that ADDS a fault to ANY profile is refused.
+    **Generate and Refine AUTHOR curves and profiles through `curveWorld.ts` and `profileWorld.ts`, the ONE converters**;
+    what Refine carries is decided once on the ORIGINAL (`carriedFeatures`).
+    **`chamfer-full`** is an AUTHORING fault of `profileFaults`; it never changes what builds.
+    **`shoulders.ts` is the ONE shoulder home; a Bow or corner reads between the shoulders only on an exact landing, else literally; every Bow write takes the run (`bowOnRun`); a Radius edit keeps a corner's `start`; a corner with a `start` never collapses.** **PROHIBITION: `curves.ts` never imports `shoulders.ts` or `curvePlace.ts`**. **PROHIBITION: never store a shoulder or a "between the shoulders" marker, and never widen `worldOf` to a `start`-bearing curve.**
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band
     adds nothing.** Authoring refuses an ADDED fault; a later one is KEPT. **Generate and Refine AUTHOR bands
