@@ -165,3 +165,20 @@ describe('per (schema 55, fu 666)', () => {
     expect(createDocument('T').version).toBe(55);
   });
 });
+
+describe('the shared hardware field check (fu 405 refactor guard)', () => {
+  it('a marked fixture loads exactly as before: markers once, weight dropped field by field', () => {
+    const list = [
+      type({ id: 'h1', name: 'Biscuit', biscuit: '20', weight: 0.01 }),
+      type({ id: 'h2', name: 'Dowel', dowel: 0.375, pricePerPack: null }),
+      type({ id: 'h3', name: 'Cam', cam: true, weight: -1 }),
+      type({ id: 'h4', name: 'Biscuit again', biscuit: '20', pricePerPack: 1 }),
+    ];
+    expect(types(list)).toEqual([
+      { id: 'h1', name: 'Biscuit', packSize: 2, pricePerPack: 3.5, biscuit: '20', weight: 0.01 },
+      { id: 'h2', name: 'Dowel', packSize: 2, pricePerPack: null, dowel: 0.375 },
+      { id: 'h3', name: 'Cam', packSize: 2, pricePerPack: 3.5, cam: true },
+      { id: 'h4', name: 'Biscuit again', packSize: 2, pricePerPack: 1 },
+    ]);
+  });
+});

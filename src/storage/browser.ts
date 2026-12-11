@@ -4,8 +4,9 @@ import type { SloydDocument } from '../document/document';
 import { derivedName } from '../document/names';
 import { capFault } from '../document/caps';
 import { defaultShop, validateShop, type ShopSettings } from '../document/purchase';
+import { validateHardwareLibrary } from '../document/document';
 import { validateCustomMaterials } from '../document/materials';
-import type { CustomMaterial } from '../document/types';
+import type { CustomMaterial, HardwareType } from '../document/types';
 import type { LibraryIndex, ProjectEntry } from './types';
 import type { LlmSettings, RecentEntry, StorageAdapter, StorageCapabilities } from './types';
 import { LAYOUT_VERSION, parseIndex, removeEntry, sortEntries, touchEntry } from './libraryIndex';
@@ -21,6 +22,9 @@ export const UNREADABLE_PROJECT = "Couldn't open — this project can't be read.
 /** The browser's custom-material library (custom materials spec §2.4). Never part of a project. */
 export const MATERIALS_KEY = 'sloyd.materials.v1';
 const MATERIALS_LAYOUT = 1;
+/** The browser's hardware library (fu 405). Never part of a project. */
+const HARDWARE_KEY = 'sloyd.hardware.v1';
+const HARDWARE_LAYOUT = 1;
 /** The label sheet's chosen stock (fu 529): `{ layout: 1, stock: <id> }`. */
 const LABELS_KEY = 'sloyd.labels.v1';
 const LABELS_LAYOUT = 1;
@@ -743,6 +747,31 @@ export class BrowserStorageAdapter implements StorageAdapter {
     if (!this.store) return false;
     try {
       this.store.setItem(MATERIALS_KEY, JSON.stringify({ layout: MATERIALS_LAYOUT, materials }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async getHardwareLibrary(): Promise<{ types: HardwareType[]; readFailed: boolean }> {
+    const raw = this.store ? readRaw(this.store, HARDWARE_KEY) : null;
+    if (raw === null) return { types: [], readFailed: false };
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { types: [], readFailed: true };
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { types: [], readFailed: true };
+    const v = parsed as Record<string, unknown>;
+    if (v.layout !== HARDWARE_LAYOUT || !Array.isArray(v.types)) return { types: [], readFailed: true };
+    return { types: validateHardwareLibrary(v.types), readFailed: false };
+  }
+
+  async setHardwareLibrary(types: HardwareType[]): Promise<boolean> {
+    if (!this.store) return false;
+    try {
+      this.store.setItem(HARDWARE_KEY, JSON.stringify({ layout: HARDWARE_LAYOUT, types }));
       return true;
     } catch {
       return false;

@@ -256,6 +256,9 @@ const setShopSettings = vi.fn(async (s: import('./document/purchase').ShopSettin
 let materialLibrary: import('./document/types').CustomMaterial[] = [];
 const getMaterialLibrary = vi.fn(async () => ({ materials: materialLibrary, readFailed: false }));
 const setMaterialLibrary = vi.fn(async (m: import('./document/types').CustomMaterial[]) => { materialLibrary = m; return true; });
+let hardwareLibrary: import('./document/types').HardwareType[] = [];
+const getHardwareLibrary = vi.fn(async () => ({ types: hardwareLibrary, readFailed: false }));
+const setHardwareLibrary = vi.fn(async (t: import('./document/types').HardwareType[]) => { hardwareLibrary = t; return true; });
 const exportProject = vi.fn().mockResolvedValue(undefined);
 const exportImage = vi.fn().mockResolvedValue(undefined);
 const importProject = vi.fn();
@@ -287,6 +290,8 @@ vi.mock('./storage', () => ({
     setShopSettings: (s: import('./document/purchase').ShopSettings) => setShopSettings(s),
     getMaterialLibrary: () => getMaterialLibrary(),
     setMaterialLibrary: (m: import('./document/types').CustomMaterial[]) => setMaterialLibrary(m),
+    getHardwareLibrary: () => getHardwareLibrary(),
+    setHardwareLibrary: (t: import('./document/types').HardwareType[]) => setHardwareLibrary(t),
     // fu 529: no remembered label stock; a choice is accepted.
     getLabelStock: async () => null,
     getCustomLabelStock: async () => null,
