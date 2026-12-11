@@ -37,7 +37,7 @@ import { allFinite } from '../document/finite';
 import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
-import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
+import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, pruneHardwareLinks, sameHardware, withHardwareLink, withRememberedHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
@@ -479,6 +479,10 @@ interface StoreState {
    */
   explode: number;
   setExplode: (amount: number) => void;
+  /** The browser's remembered joint-hardware prices (fu 1032): view state like `explode`, not in the document, undo, autosave or
+   *  `restore`'s clear list. `edit()` reads it to fill a new marked, unpriced type (`withRememberedHardware`). */
+  rememberedHardware: HardwareType[];
+  setRememberedHardware: (list: HardwareType[]) => void;
   /**
    * The viewport's section cut (section-cut spec §2.1; invariant 51): ONE axis plane, or null. View state, like
    * `hiddenIds` and `explode`: never in the document, never autosaved, no undo entry. `setSection` is its ONE writer
@@ -1543,7 +1547,8 @@ export const useStore = create<StoreState>((set, get) => {
     // was unused, so the no-op test below still sees an unchanged document.
     // A same-part dimension turns with its part (placed-dimensions ruling 17): one place, so no turning path can miss it.
     // Hardware from holes (spec §3.5): a link never outlives its row, whatever removed it. The SAME object when nothing dangles.
-    const next = pruneHardwareLinks(pruneMaterials(turnDimensions(doc, fn(doc))));
+    // A NEW marked, unpriced hardware type takes the browser's remembered price (fu 1032): in the funnel, so every creator is one undo entry.
+    const next = withRememberedHardware(doc, pruneHardwareLinks(pruneMaterials(turnDimensions(doc, fn(doc)))), get().rememberedHardware);
 
     // The function changed nothing (the SAME document object): an undo entry
     // for it would undo to nothing (invariant 4), so push none and take no
@@ -2137,6 +2142,8 @@ export const useStore = create<StoreState>((set, get) => {
     hiddenIds: [],
     hiddenGuideIds: [],
     explode: 0,
+    rememberedHardware: [],
+    setRememberedHardware: (list) => set({ rememberedHardware: list }),
     section: null,
     xray: false,
     setXray: (on) => set({ xray: on }),

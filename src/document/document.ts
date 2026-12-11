@@ -12,7 +12,7 @@ import { linksToShapes } from './linksToShapes';
 import { ROOT_STORAGE_ID } from './treeEdit';
 import { nextId } from './ids';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, BAND_KINDS, CORNER_RULES, canonicalBands } from './bandModel';
-import { canonicalHardware, HARDWARE_COUNT_MAX, PACK_SIZE_MAX } from './hardwareModel';
+import { canonicalHardware, HARDWARE_COUNT_MAX, PACK_SIZE_MAX, rememberedFor } from './hardwareModel';
 import { ANGLE_KINDS, deriveKind } from './angleCuts';
 import { HOLE_COUNT_MAX, headProblem } from './holes';
 import { withTenons } from './roundTenons';
@@ -1227,6 +1227,32 @@ export function validateHardwareLibrary(raw: unknown): HardwareType[] {
     out.push({ id: takeRefId(t.id, seen), name: f.name, packSize: f.packSize, pricePerPack: f.price, ...(f.weight !== undefined ? { weight: f.weight } : {}) });
   }
   return dedupeNames(out);
+}
+
+/**
+ * The browser's remembered JOINT-hardware prices (fu 1032), validated on read: the same field rules as a document's types, but each
+ * entry carries EXACTLY ONE valid marker (a biscuit size, a Domino size, a dowel diameter > 0, or `cam: true`). An unmarked entry,
+ * one with two or more markers, or one `hardwareFields` rejects is dropped; the first per marker (`rememberedFor`) is kept. Ids through `takeRefId`.
+ */
+export function validateJointHardware(raw: unknown): HardwareType[] {
+  const out: HardwareType[] = [];
+  const seen = new Set<string>();
+  for (const item of Array.isArray(raw) ? raw : []) {
+    if (typeof item !== 'object' || item === null) continue;
+    const t = item as Record<string, unknown>;
+    const biscuit = typeof t.biscuit === 'string' && BISCUIT_SIZES.includes(t.biscuit as BiscuitSize) ? (t.biscuit as BiscuitSize) : undefined;
+    const domino = typeof t.domino === 'string' && DOMINO_SIZES.includes(t.domino as DominoSize) ? (t.domino as DominoSize) : undefined;
+    const dowel = typeof t.dowel === 'number' && Number.isFinite(t.dowel) && t.dowel > 0 ? t.dowel : undefined;
+    const cam = t.cam === true;
+    if ([biscuit, domino, dowel].filter((m) => m !== undefined).length + (cam ? 1 : 0) !== 1) continue;
+    const f = hardwareFields(t);
+    if (!f) continue;
+    const entry: HardwareType = { id: '', name: f.name, packSize: f.packSize, pricePerPack: f.price, ...(biscuit !== undefined ? { biscuit } : {}), ...(domino !== undefined ? { domino } : {}), ...(dowel !== undefined ? { dowel } : {}), ...(cam ? { cam: true as const } : {}), ...(f.weight !== undefined ? { weight: f.weight } : {}) };
+    if (rememberedFor(entry, out)) continue;
+    entry.id = takeRefId(t.id, seen);
+    out.push(entry);
+  }
+  return out;
 }
 
 /**

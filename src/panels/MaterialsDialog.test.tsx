@@ -247,7 +247,7 @@ describe('MaterialsDialog — definitions (custom materials spec §4.1)', () => 
     fireEvent.click(saveBtn());
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const { plan, shop } = onSave.mock.calls[0]![0];
-    expect(plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null });
+    expect(plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null, jointHardware: null });
     expect(Object.keys(shop.materials).sort()).toEqual(Object.keys(defaultShop().materials).sort());
   });
   it('the remove button names the typed label; the New material… row has none; it is off while locked', () => {
@@ -292,7 +292,7 @@ describe('MaterialsDialog — definitions (custom materials spec §4.1)', () => 
     fireEvent.change(field('Oak: price per board foot'), { target: { value: '8' } });
     fireEvent.click(saveBtn());
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0]![0].plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null });
+    expect(onSave.mock.calls[0]![0].plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null, jointHardware: null });
   });
   it('stays open and shows the message when the save reports a failure', async () => {
     const { onSave, onClose } = open({ project: [ash] });
@@ -899,11 +899,9 @@ describe('MaterialsDialog — the hardware library (hardware library spec §2)',
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0]![0].plan.hardwareLibrary).toBeNull();
   });
-  it('a marked project row shows no library note or button and is never written', async () => {
+  it('a marked project row never enters the hardware library (its remembered price is the joint store\'s, fu 1032)', async () => {
     const dowel = { id: 'd', name: 'Dowel 8', packSize: 50, pricePerPack: 6, dowel: 8 };
     const { onSave } = openLib({ hardwareTypes: [dowel], hardwareLibrary: [] });
-    expect(section().queryByRole('button', { name: 'Add to library' })).toBeNull();
-    expect(section().queryByText(/Not in your library/)).toBeNull();
     fireEvent.change(section().getByRole('textbox', { name: 'Dowel 8: price per pack' }), { target: { value: '7' } });
     fireEvent.click(saveBtn());
     await waitFor(() => expect(onSave).toHaveBeenCalled());

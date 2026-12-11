@@ -100,6 +100,46 @@ export function isCountedType(t: HardwareType): boolean {
   return t.biscuit !== undefined || t.domino !== undefined || t.dowel !== undefined || t.cam === true;
 }
 
+/** Whether two types carry the SAME one marker (fu 1032): an equal `biscuit`, an equal `domino`, dowels within 1e-9, or both `cam`.
+ *  False for an unmarked type. The ONE marker-matching rule of the remembered joint-hardware prices; read through `rememberedFor`, and by the Materials dialog's
+ *  joint-price plan (`planJointHardware`), which removes an entry by marker. */
+export function sameMarker(a: HardwareType, b: HardwareType): boolean {
+  if (a.biscuit !== undefined) return a.biscuit === b.biscuit;
+  if (a.domino !== undefined) return a.domino === b.domino;
+  if (a.dowel !== undefined) return b.dowel !== undefined && Math.abs(a.dowel - b.dowel) <= 1e-9;
+  return a.cam === true && b.cam === true;
+}
+
+/** Whether two marked types carry the same remembered NUMBERS (fu 1032): pack size, price and, for a biscuit or cam type, weight; never the
+ *  name or id. The ONE rule behind both a joint-price write (`planJointHardware`) and its retry after a failed Save (`rebaseHardwareRows`). */
+export function sameRememberedNumbers(a: HardwareType, b: HardwareType): boolean {
+  return a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && ((a.biscuit === undefined && a.cam !== true) || a.weight === b.weight);
+}
+
+/** The first entry of `list` carrying `t`'s marker (`sameMarker`), or undefined. */
+export function rememberedFor(t: HardwareType, list: readonly HardwareType[]): HardwareType | undefined {
+  return list.find((x) => sameMarker(t, x));
+}
+
+/** `next` with each NEW, marked, unpriced hardware type given the remembered price (fu 1032): the matching entry's pack size and
+ *  price, plus its weight for a biscuit or cam type (a Domino's or dowel's is never weighed). Name and id are kept. The SAME `next` when
+ *  nothing qualifies. Inv 55's prohibitions are about counts; a remembered price is not a count. */
+export function withRememberedHardware(prev: SloydDocument, next: SloydDocument, remembered: readonly HardwareType[]): SloydDocument {
+  if (next.hardwareTypes === prev.hardwareTypes || remembered.length === 0) return next;
+  const known = new Set(prev.hardwareTypes.map((t) => t.id));
+  let changed = false;
+  const types = next.hardwareTypes.map((t) => {
+    if (!isCountedType(t) || known.has(t.id) || t.pricePerPack !== null) return t;
+    const e = rememberedFor(t, remembered);
+    if (e === undefined) return t;
+    changed = true;
+    const filled: HardwareType = { ...t, packSize: e.packSize, pricePerPack: e.pricePerPack };
+    if ((t.biscuit !== undefined || t.cam === true) && e.weight !== undefined) filled.weight = e.weight;
+    return filled;
+  });
+  return changed ? { ...next, hardwareTypes: types } : next;
+}
+
 export function sameHardwareType(a: HardwareType, b: HardwareType): boolean {
   return a.id === b.id && a.name === b.name && a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && a.biscuit === b.biscuit && a.domino === b.domino && a.dowel === b.dowel && a.cam === b.cam && a.weight === b.weight;
 }

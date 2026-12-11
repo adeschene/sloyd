@@ -17,7 +17,7 @@ import { LabelsSheet } from './panels/LabelsSheet';
 import { TapeReadout } from './panels/TapeReadout';
 import { GenerateDialog } from './panels/GenerateDialog';
 import { SettingsDialog } from './panels/SettingsDialog';
-import { MaterialsDialog } from './panels/MaterialsDialog';
+import { MaterialsDialog, type FreshStores } from './panels/MaterialsDialog';
 import { hardwareLinkedBy, hardwareUsedBy } from './document/hardware';
 import { defaultShop, type ShopSettings } from './document/purchase';
 import { useGenerations } from './useGenerations';
@@ -162,6 +162,9 @@ export default function App() {
   const [library, setLibrary] = useState<{ materials: CustomMaterial[]; readFailed: boolean }>({ materials: [], readFailed: false });
   // The browser's hardware library (hardware library spec), read once and replaced on a successful save like the one above.
   const [hardwareLibrary, setHardwareLibrary] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
+  // The remembered joint-hardware prices (fu 1032): read once, refreshed by another tab's write, pushed to the store for `edit()`'s fill.
+  const [jointHardware, setJointHardware] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
+  useEffect(() => { useStore.getState().setRememberedHardware(jointHardware.readFailed ? [] : jointHardware.types); }, [jointHardware]);
   // "New material…" (spec §4.2): the parts that take the dialog's new material on Save. Cleared whenever the
   // dialog closes, so a later plain opening starts no new row.
   const [newMaterialFor, setNewMaterialFor] = useState<{ ids: string[]; kind: MaterialKind } | null>(null);
@@ -233,7 +236,17 @@ export default function App() {
     });
     void storage.getMaterialLibrary().then(setLibrary);
     void storage.getHardwareLibrary().then(setHardwareLibrary);
+    void storage.getJointHardware().then(setJointHardware);
   }, []);
+  // fu 1033: another tab changed a settings store; re-read it into state. (An open Materials & prices keeps its rows; its Save re-reads.)
+  useEffect(() => storage.watchSettings((which) => {
+    if (which === 'materials') void storage.getMaterialLibrary().then(setLibrary);
+    else if (which === 'hardware') void storage.getHardwareLibrary().then(setHardwareLibrary);
+    else if (which === 'shop') {
+      void storage.getShopSettings().then(({ settings, readFailed }) => { setShop(settings); setShopReadFailed(readFailed); });
+    }
+    else if (which === 'joint') void storage.getJointHardware().then(setJointHardware);
+  }), []);
   // Where focus was when the sheet or a dialog opened, so closing it puts
   // focus back. Captured HERE, in each opener, rather than in CutList's or a
   // dialog's mount effect: `inert` on the shell
@@ -1210,6 +1223,8 @@ export default function App() {
           hardwareTypes={doc.hardwareTypes}
           hardwareLibrary={hardwareLibrary.types}
           hardwareLibraryReadFailed={hardwareLibrary.readFailed}
+          jointHardware={jointHardware.types}
+          jointHardwareReadFailed={jointHardware.readFailed}
           hardwareUsedBy={(id) => hardwareUsedBy(doc, id)}
           hardwareLinkedBy={(id) => hardwareLinkedBy(doc, id)}
           units={doc.units}
@@ -1218,11 +1233,20 @@ export default function App() {
           solids={[...Object.keys(MATERIALS).filter((m) => !isSheetGood(m)), ...doc.materials.filter((m) => m.kind === 'solid').map((m) => m.id)]}
           // ONE Save (spec §4.1): the project's copies and band types in one edit (one undo entry), then the library, then the
           // prices. A failed browser write is reported and does not roll back the project edit.
+          readFresh={async (): Promise<FreshStores> => {
+            const [shopNow, materials, hardware, joint] = await Promise.all([
+              storage.getShopSettings(), storage.getMaterialLibrary(), storage.getHardwareLibrary(), storage.getJointHardware(),
+            ]);
+            return { shop: { settings: shopNow.settings, readFailed: shopNow.readFailed }, materials, hardware, joint };
+          }}
           onSave={async ({ shop: s, plan }) => {
             if (plan.project.length > 0 || plan.assign || plan.bandTypes || plan.hardwareTypes) {
               useStore.getState().applyMaterials(plan.project, plan.assign ?? undefined, plan.bandTypes ?? undefined, plan.hardwareTypes ?? undefined);
             }
             const failed: string[] = [];
+            if (plan.unwritten?.library) failed.push('your material library');
+            if (plan.unwritten?.hardwareLibrary) failed.push('your hardware library');
+            if (plan.unwritten?.jointHardware) failed.push('your joint hardware prices');
             if (plan.library) {
               if (await storage.setMaterialLibrary(plan.library)) setLibrary({ materials: plan.library, readFailed: false });
               else failed.push('your material library');
@@ -1230,6 +1254,10 @@ export default function App() {
             if (plan.hardwareLibrary) {
               if (await storage.setHardwareLibrary(plan.hardwareLibrary)) setHardwareLibrary({ types: plan.hardwareLibrary, readFailed: false });
               else failed.push('your hardware library');
+            }
+            if (plan.jointHardware) {
+              if (await storage.setJointHardware(plan.jointHardware)) setJointHardware({ types: plan.jointHardware, readFailed: false });
+              else failed.push('your joint hardware prices');
             }
             if (await storage.setShopSettings(s)) {
               setShop(s);

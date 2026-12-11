@@ -3,6 +3,9 @@ import type { SloydDocument } from '../document/document';
 import type { ShopSettings } from '../document/purchase';
 import type { CustomMaterial, HardwareType } from '../document/types';
 
+/** The browser settings stores another tab may change (`StorageAdapter.watchSettings`). */
+export type SettingsStore = 'materials' | 'hardware' | 'shop' | 'joint';
+
 export interface RecentEntry {
   id: string;
   name: string;
@@ -149,6 +152,14 @@ export interface StorageAdapter {
   getHardwareLibrary(): Promise<{ types: HardwareType[]; readFailed: boolean }>;
   /** Resolves false when the write failed. */
   setHardwareLibrary(types: HardwareType[]): Promise<boolean>;
+  /** The browser's remembered joint-hardware prices (fu 1032): each type carries exactly one marker. Never throws; reading never writes.
+   *  `readFailed`: a stored value exists but is unusable or newer: callers must not save over it. */
+  getJointHardware(): Promise<{ types: HardwareType[]; readFailed: boolean }>;
+  /** Resolves false when the write failed. */
+  setJointHardware(types: HardwareType[]): Promise<boolean>;
+  /** Call `onChange` when ANOTHER tab changes a settings store (a `storage` event for that store's key; `clear()` reports all four,
+   *  in `SettingsStore` order). Returns the unsubscribe. */
+  watchSettings(onChange: (store: SettingsStore) => void): () => void;
   /** The label sheet's last chosen sticker stock, as its id (fu 529), or null when none is stored or the stored value is unusable.
    *  Never throws; reading never writes. The caller judges the id against the stocks it knows (a newer build's reads as none). */
   getLabelStock(): Promise<string | null>;
