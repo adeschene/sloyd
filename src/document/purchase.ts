@@ -17,7 +17,7 @@ export interface StockBoard { id: string; thickness: number; width: number; leng
 
 /** How one material is bought (lumber yield and cost spec §2.1). */
 export type MaterialBuying =
-  | { mode: 'board-foot'; pricePerBoardFoot: number | null; wasteFactor: number }
+  | { mode: 'board-foot'; pricePerBoardFoot: number | null; wasteFactor: number; rough?: false }
   | { mode: 'piece'; stock: StockBoard[] }
   | { mode: 'sheet'; pricePerSheet: number | null };
 
@@ -31,6 +31,23 @@ export interface ShopSettings {
    */
   extra?: Record<string, unknown>;
 }
+
+/**
+ * fu 271: hardwood is sold rough, in quarters of an inch (4/4 ... 16/4), and tallied at the NOMINAL thickness. `surfaced` is what the
+ * class planes down to (S2S, NHLA), inches. A part's class is the first whose `surfaced` holds it (`quarterFor`).
+ */
+export interface Quarter { name: string; tally: number; surfaced: number }
+export const QUARTERS: readonly Quarter[] = [
+  { name: '4/4', tally: 1, surfaced: 13 / 16 },
+  { name: '5/4', tally: 1.25, surfaced: 17 / 16 },
+  { name: '6/4', tally: 1.5, surfaced: 21 / 16 },
+  { name: '8/4', tally: 2, surfaced: 28 / 16 },
+  { name: '10/4', tally: 2.5, surfaced: 35 / 16 },
+  { name: '12/4', tally: 3, surfaced: 44 / 16 },
+  { name: '16/4', tally: 4, surfaced: 60 / 16 },
+];
+/** A board-foot material is bought rough unless its entry says `rough: false` (ABSENT = on; only `false` is ever stored). */
+export const isRough = (b: MaterialBuying) => b.mode === 'board-foot' && b.rough !== false;
 
 export const SHOP_LAYOUT = 1;
 export const DEFAULT_WASTE_FACTOR = 1.3;
@@ -86,7 +103,8 @@ function validateBuying(material: string, raw: unknown): MaterialBuying | null {
     const f = raw.wasteFactor;
     if (!validPrice(raw.pricePerBoardFoot)) return null;
     if (typeof f !== 'number' || !Number.isFinite(f) || f < WASTE_FACTOR_MIN || f > WASTE_FACTOR_MAX) return null;
-    return { mode: 'board-foot', pricePerBoardFoot: raw.pricePerBoardFoot, wasteFactor: f };
+    const base = { mode: 'board-foot' as const, pricePerBoardFoot: raw.pricePerBoardFoot, wasteFactor: f };
+    return raw.rough === false ? { ...base, rough: false } : base;
   }
   if (raw.mode === 'piece' && Array.isArray(raw.stock)) {
     const seen = new Set<string>();
@@ -174,6 +192,11 @@ const priceText = (cost: number | null) => (cost === null ? 'no price' : formatM
 const fitsIn = (f: { w: number; h: number }, s: StockBoard, units: Units) => fitsStock(f.w, s.length, units) && fitsStock(f.h, s.width, units);
 /** Stock at least as thick as the part: in metric, reading no thinner at whole mm (fu 354); imperial exact at EPS. */
 const thickEnough = (t: number, part: number, units: Units) => (isMetric(units) ? mmTicks(t) >= mmTicks(part) : t >= part - EPS);
+
+/** The first rough class whose surfaced thickness holds a part of `thickness`; null past 16/4 (fu 271). */
+export function quarterFor(thickness: number, units: Units): Quarter | null {
+  return QUARTERS.find((q) => thickEnough(q.surfaced, thickness, units)) ?? null;
+}
 
 /** First minimum by `key`, so ties keep list order (spec §3.2 step 4). */
 function minBy<T>(items: readonly T[], key: (t: T) => number): T {
@@ -512,11 +535,54 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
       const net = (ps: readonly Board[]) => ps.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
       const extra = new Map<CutListGroup, { volume: number; what: string[] }>();
       const own: [string, number][] = [];
-      const thin: [Board[][], (t: number) => string, (t: number) => string][] = [
-        [splinesIn(m), (t) => splineStockLabel(label, t, doc.units), (t) => foldedPart(t, 'splines', doc.units)],
-        [keysIn(m), (t) => keyStockLabel(label, t, doc.units), (t) => foldedPart(t, 'keys', doc.units)],
-        [looseIn(m), (t) => looseTenonStockLabel(label, t, doc.units), (t) => foldedPart(t, 'loose tenons', doc.units)],
+      const thin: [Board[][], (t: number, l?: string) => string, (t: number) => string][] = [
+        [splinesIn(m), (t, l = label) => splineStockLabel(l, t, doc.units), (t) => foldedPart(t, 'splines', doc.units)],
+        [keysIn(m), (t, l = label) => keyStockLabel(l, t, doc.units), (t) => foldedPart(t, 'keys', doc.units)],
+        [looseIn(m), (t, l = label) => looseTenonStockLabel(l, t, doc.units), (t) => foldedPart(t, 'loose tenons', doc.units)],
       ];
+      if (isRough(buying)) {
+        // fu 271: rough lumber. Groups re-bucket by quarter class; an area (`stockInches / thickness`) is bought at the class's tally
+        // thickness. Thin pieces fold into the thinnest class line that holds them (their NET volume, as fu 786), else a line of
+        // their own at their class, tallied. A group past 16/4 keeps today's line, with a note: nothing drops out.
+        const byClass = new Map<Quarter, CutListGroup[]>();
+        const tooThick: CutListGroup[] = [];
+        for (const g of groups) {
+          const q = quarterFor(g.thickness, doc.units);
+          if (q === null) tooThick.push(g);
+          else byClass.set(q, [...(byClass.get(q) ?? []), g]);
+        }
+        const classes = QUARTERS.filter((q) => byClass.has(q));
+        const fold = new Map<Quarter, { volume: number; what: string[] }>();
+        const ownRough: [string, number][] = [];
+        for (const [sets, ownLabel, part] of thin) {
+          for (const ps of sets) {
+            const t = ps[0]!.thickness;
+            const host = classes.find((q) => thickEnough(q.surfaced, t, doc.units));
+            if (host !== undefined) {
+              const e = fold.get(host) ?? { volume: 0, what: [] };
+              fold.set(host, { volume: e.volume + net(ps), what: [...e.what, part(t)] });
+              continue;
+            }
+            const q = quarterFor(t, doc.units);
+            if (q === null) ownRough.push([ownLabel(t), net(ps)]);
+            else {
+              ownRough.push([ownLabel(t, `${label} ${q.name}`), (net(ps) / t) * q.tally]);
+            }
+          }
+        }
+        const roughLines = classes.map((q) => {
+          const gs = byClass.get(q)!;
+          const ts = [...new Set(gs.map((g) => g.thickness).sort((a, b) => a - b).map((t) => formatLength(t, doc.units)))];
+          const e = fold.get(q);
+          const head = `${label} — ${q.name} (${ts.join(', ')} parts)`;
+          const volume = gs.reduce((n, g) => n + (g.stockInches / g.thickness) * q.tally, 0);
+          return e ? line(foldedStockLabel(head, e.what), volume + e.volume) : line(head, volume);
+        });
+        for (const g of tooThick.sort((a, b) => a.thickness - b.thickness)) roughLines.push(line(g.label, g.stockInches));
+        for (const [what, v] of ownRough) roughLines.push(line(what, v));
+        const roughNotes = tooThick.map((g) => `${g.label}: thicker than 16/4, priced at its own thickness`);
+        return { material: m, label, mode: 'board-foot', lines: roughLines, notes: roughNotes, layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
+      }
       for (const [sets, ownLabel, part] of thin) {
         for (const ps of sets) {
           const t = ps[0]!.thickness;

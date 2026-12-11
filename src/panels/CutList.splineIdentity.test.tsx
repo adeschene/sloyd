@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { useStore } from '../store/store';
 import { buildCutList, createBoard, createDocument, flatDocument } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
-import { buildPurchase, defaultShop } from '../document/purchase';
+import { buildPurchase, defaultShop, type ShopSettings } from '../document/purchase';
 import { partFeatures } from '../document/featureKeys';
 import { frameParts } from '../document/splineFixtures';
 import { CutList } from './CutList';
@@ -29,19 +29,22 @@ function slotFree(): SloydDocument {
 
 /** Fu 557's two fields each take a `useId` tick (DimensionField) BEFORE the part diagrams render, so every diagram's pattern id
  *  (`hatchr<n>`, `crossr<n>`: PartDiagram's stripped `useId`) moves up by exactly 2: moved back here, nothing else touched. */
+// fu 271: finished-thickness pricing, as this test was written (the default shop buys board-foot materials rough).
+const unrough = (s: ShopSettings = defaultShop()): ShopSettings => ({ ...s, materials: Object.fromEntries(Object.entries(s.materials).map(([k, v]) => [k, v.mode === 'board-foot' ? { ...v, rough: false as const } : v])) });
+
 const unshifted = (html: string) => html.replace(/(hatch|cross)r([0-9a-z]+)/g, (_m, kind: string, n: string) => `${kind}r${(parseInt(n, 32) - 2).toString(32)}`);
 
 it('identity: a slot-free cut list, Buying and Plans key are unchanged (JSON)', () => {
   const flat = flatDocument(slotFree());
   const list = buildCutList(flat);
   expect(sha(JSON.stringify(list))).toBe('3c8de5f69d23be0d4f3c5d69c51050b8584ac179e509a1953bddd6e06fbec668');
-  expect(sha(JSON.stringify(buildPurchase(flat, list, defaultShop())))).toBe('a29cf6cc8b5e3bac949b978ce440476c83cb3f0e963222b6d02a55aa556231c8');
+  expect(sha(JSON.stringify(buildPurchase(flat, list, unrough())))).toBe('a29cf6cc8b5e3bac949b978ce440476c83cb3f0e963222b6d02a55aa556231c8');
   expect(sha(JSON.stringify(flat.boards.map((b) => partFeatures(b, flat.units, flat.bandTypes))))).toBe('48db9c516b24a506848b25e82affb456c4402220cbc1f800b3ce83508c91146e');
 });
 
 it('identity: a slot-free sheet renders byte for byte as before (the one render in this file)', () => {
   useStore.getState().replaceDocument(slotFree());
-  const { container } = render(<CutList onClose={() => {}} />);
+  const { container } = render(<CutList onClose={() => {}} shop={unrough()} />);
   expect(container.querySelector('.cutlist-buying')).not.toBeNull();
   // fu 524's and 995's Buying weight notes: asserted, then removed, so the rest is the same bytes as before.
   const buying = [...container.querySelectorAll('.cutlist-buying-weight, .cutlist-buying-bought')];

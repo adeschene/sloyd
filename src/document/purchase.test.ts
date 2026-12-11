@@ -31,11 +31,11 @@ const pine = (id: string, length: number, width: number, thickness = 0.75) =>
 
 describe('buildPurchase — by the board foot', () => {
   it('buys net × waste factor and prices it per board foot', () => {
-    // 48 × 6 × ¾ = 216 in³ = 1.5 bd ft net; × 1.3 = 1.95 bd ft; × $10 = $19.50.
+    // fu 271: rough lumber. 48 × 6 = 288 in² × 1" (a 3/4" part is bought as 4/4) = 288 in³ = 2 bd ft net; × 1.3 = 2.60 bd ft; × $10 = $26.00.
     const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 } });
     const p = purchase([createBoard({ name: 'Top', material: 'walnut', length: 48, width: 6, thickness: 0.75 })], shop);
-    expect(p.entries[0]!.lines).toEqual(['Walnut — 3/4": buy 1.95 bd ft (1.50 bd ft net × 1.3) · $19.50']);
-    expect(p.entries[0]!.cost).toBeCloseTo(19.5, 12);
+    expect(p.entries[0]!.lines).toEqual(['Walnut — 4/4 (3/4" parts): buy 2.60 bd ft (2.00 bd ft net × 1.3) · $26.00']);
+    expect(p.entries[0]!.cost).toBeCloseTo(26, 12);
   });
 });
 
@@ -230,7 +230,8 @@ describe('buildPurchase — sheets and totals', () => {
   it('prices sheets, sums exactly, and notes materials without a price', () => {
     // Walnut $19.50 (above) + pine $18 (above) + plywood 1 sheet × $60 = $97.50.
     const shop = shopWith({
-      walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 },
+      // fu 271: finished-thickness pricing, as this test was written
+      walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3, rough: false },
       pine: { mode: 'piece', stock: [A, B, C] },
       plywood: { mode: 'sheet', pricePerSheet: 60 },
     });
@@ -734,7 +735,8 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
   });
 
   it('by the board foot (oak): the splines FOLD into the 3/4" line they are resawn from, named, net × waste, priced (fu 786)', () => {
-    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
+    // fu 271: finished-thickness pricing, as this test was written
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3, rough: false } });
     const { list, p } = buy(frame('oak'), shop);
     const net = list.splines!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
     const parts = list.groups[0]!.stockInches;
@@ -749,7 +751,8 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
   });
 
   it('fu 786: the THINNEST group at least as thick takes them; a thinner one never does; what is bought adds up', () => {
-    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 } });
+    // fu 271: finished-thickness pricing, as this test was written
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3, rough: false } });
     const f = frame('oak');
     const panel = (id: string, t: number, x: number) => createBoard({ id, name: id, material: 'oak', length: 10, width: 4, thickness: t, position: [x, 0, 40] });
     // A 1/2" and a 1/16" part beside the 3/4" frame: the 1/8" splines come out of the 1/2" board, never the 1/16" one.
@@ -789,7 +792,8 @@ describe('Buying buys a spline of its OWN material (through splines spec §6a)',
   const buy = (doc: FlatDocument, shop: ShopSettings) => buildPurchase(doc, buildCutList(doc), shop);
 
   it('board foot: a walnut entry with a splines line, the maple entry untouched', () => {
-    const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.2 } });
+    // fu 271: finished-thickness pricing, as this test was written
+    const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.2, rough: false } });
     const p = buy(maple('walnut'), shop);
     expect(p.entries.map((e) => e.material)).toEqual(['maple', 'walnut']);
     expect(p.entries[1]!.lines).toHaveLength(1);
@@ -829,7 +833,8 @@ describe('a through spline\'s blank never reads short in Buying (C9, final revie
     const placed = splinePlaced(buildPurchase(doc, list, defaultShop()));
     expect(placed).toHaveLength(4);
     for (const q of placed) expect(q.dims).toMatch(/^4-1\/4" × 3\/4"( turned)?$/);
-    const shop = shopWith({ pine: { mode: 'board-foot', pricePerBoardFoot: null, wasteFactor: 1 } });
+    // fu 271: finished-thickness pricing, as this test was written
+    const shop = shopWith({ pine: { mode: 'board-foot', pricePerBoardFoot: null, wasteFactor: 1, rough: false } });
     const net = 4 * 4.25 * 0.75 * 0.125;
     const line = buildPurchase(doc, list, shop).entries[0]!.lines.at(-1)!;
     expect(line).toContain('with the 1/4" splines: ');
@@ -887,7 +892,8 @@ describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
   });
 
   it('by the board foot (oak): the keys FOLD into the 3/4" line, named, net × waste, priced (fu 786)', () => {
-    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
+    // fu 271: finished-thickness pricing, as this test was written
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3, rough: false } });
     const { list, p } = buy(frame('oak'), shop);
     const net = list.keys!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
     expect(net).toBe(4 * 0.5 * 1 * 0.125);
@@ -899,7 +905,8 @@ describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
   });
 
   it('walnut keys in a maple frame buy walnut (a key-only material), the maple entry untouched', () => {
-    const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.2 } });
+    // fu 271: finished-thickness pricing, as this test was written
+    const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.2, rough: false } });
     const p = buy(frame('maple', true, 'walnut'), shop).p;
     expect(p.entries.map((e) => e.material)).toEqual(['maple', 'walnut']);
     expect(p.entries[1]!.lines).toHaveLength(1);
@@ -917,7 +924,8 @@ describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
   });
 
   it('a splined frame beside a keyed one: one line naming the splines, then the keys (fu 786)', () => {
-    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 } });
+    // fu 271: finished-thickness pricing, as this test was written
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3, rough: false } });
     const sp = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'oak' })) };
     const plan = splinePlan(sp, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
     if (typeof plan === 'string') throw new Error(plan);

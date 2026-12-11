@@ -9,7 +9,9 @@ import { applySplines, splinePlan } from './splines';
 
 // fu 995: the stock Buying's lines buy, by hand. Each expected volume is derived here from the sizes, never read off the code.
 const flat = (boards: Board[]): FlatDocument => flatDocument({ ...createDocument('B'), boards });
-const bought = (f: FlatDocument, shop: ShopSettings = defaultShop()) => {
+// fu 271: finished-thickness pricing, as this test was written (the default shop buys board-foot materials rough).
+const unrough = (s: ShopSettings = defaultShop()): ShopSettings => ({ ...s, materials: Object.fromEntries(Object.entries(s.materials).map(([k, v]) => [k, v.mode === 'board-foot' ? { ...v, rough: false as const } : v])) });
+const bought = (f: FlatDocument, shop: ShopSettings = unrough()) => {
   const m = new Map<string, number>();
   const p = buildPurchase(f, buildCutList(f), shop, [], m);
   return { m, p };
@@ -27,7 +29,7 @@ describe('the stock bought (fu 995)', () => {
   it('a different waste factor buys proportionally', () => {
     const f = flat([createBoard({ name: 'Top', material: 'oak', length: 24, width: 12, thickness: 1 })]);
     const shop = defaultShop();
-    shop.materials.oak = { mode: 'board-foot', pricePerBoardFoot: null, wasteFactor: 2 };
+    shop.materials.oak = { mode: 'board-foot', pricePerBoardFoot: null, wasteFactor: 2, rough: false };
     expect(bought(f, shop).m.get('oak')).toBeCloseTo(24 * 12 * 2, 9);
   });
 
@@ -88,7 +90,7 @@ describe('the stock bought (fu 995)', () => {
 
   it('the purchase itself is unchanged by asking for the stock', () => {
     const f = flat([createBoard({ name: 'Top', material: 'oak', length: 24, width: 12, thickness: 1 })]);
-    expect(bought(f).p).toEqual(buildPurchase(f, buildCutList(f), defaultShop()));
+    expect(bought(f).p).toEqual(buildPurchase(f, buildCutList(f), unrough()));
   });
 
   it('stockWeights (fu 996): the sum of the weighed materials; a material with no density named, in catalog order; nothing bought skipped', () => {

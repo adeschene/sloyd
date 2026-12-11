@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCutList } from './cutlist';
-import { buildPurchase, defaultShop } from './purchase';
+import { buildPurchase, defaultShop, type ShopSettings } from './purchase';
 import { createBoard, createDocument } from './document';
 import { BAND_SIDES, BUILT_IN_BAND } from './bandModel';
 import type { BandType, FlatDocument } from './types';
@@ -10,7 +10,9 @@ const shelf = (id: string, type: string) =>
   ({ ...createBoard({ id, name: id, length: 30, width: 12, thickness: 0.75, material: 'plywood' }), bands: BAND_SIDES.map((side) => ({ side, type })) });
 const flat = (boards: object[], bandTypes: BandType[], units?: object): FlatDocument =>
   ({ ...createDocument('T'), boards, bandTypes, ...(units ? { units } : {}) } as FlatDocument);
-const buy = (d: FlatDocument, shop = defaultShop()) => buildPurchase(d, buildCutList(d), shop);
+// fu 271: finished-thickness pricing, as these tests were written.
+const unrough = (s: ShopSettings = defaultShop()): ShopSettings => ({ ...s, materials: Object.fromEntries(Object.entries(s.materials).map(([k, v]) => [k, v.mode === 'board-foot' ? { ...v, rough: false as const } : v])) });
+const buy = (d: FlatDocument, shop = unrough()) => buildPurchase(d, buildCutList(d), shop);
 
 describe('Buying with bands (edge banding spec §4.4)', () => {
   it('no tape, no block', () => expect(buy(flat([shelf('a', 'm')], [BUILT_IN_BAND, maple])).banding).toBeNull());

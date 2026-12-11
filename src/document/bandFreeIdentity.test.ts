@@ -41,6 +41,8 @@ const shopWith = (over: Record<string, MaterialBuying>): ShopSettings => {
   const s = defaultShop();
   return { ...s, materials: { ...s.materials, ...over } };
 };
+// fu 271: finished-thickness pricing, as this test was written (the default shop buys board-foot materials rough).
+const unrough = (s: ShopSettings = defaultShop()): ShopSettings => ({ ...s, materials: Object.fromEntries(Object.entries(s.materials).map(([k, v]) => [k, v.mode === 'board-foot' ? { ...v, rough: false as const } : v])) });
 const docOf = (boards: Board[], over: Partial<FlatDocument> = {}): FlatDocument => fixIds({ ...createDocument('T'), boards, ...over });
 
 /**
@@ -99,7 +101,7 @@ const pieces = (): FlatDocument => docOf([
 const PIECE_SHOP = shopWith({ pine: { mode: 'piece', stock: [size('A', 0.75, 5.5, 96, 12), size('B', 0.75, 7.25, 96, 18), size('C', 0.75, 5.5, 72, 9), size('D', 1.5, 12, 96, 30), size('E', 0.75, 5.5, 48, null)] } });
 
 const CASES: [string, () => FlatDocument, ShopSettings][] = [
-  ['shaker table', shaker, defaultShop()],
+  ['shaker table', shaker, unrough()],
   ['sheet goods', () => sheets(ROLLED_OVER), defaultShop()],
   ['by the piece', pieces, PIECE_SHOP],
   ['sheet goods, metric', () => ({ ...sheets(IN_ORDER), units: { display: 'metric-mm', precision: 16 } }), defaultShop()],
