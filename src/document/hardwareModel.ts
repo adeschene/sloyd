@@ -115,6 +115,25 @@ export function rememberedFor(t: HardwareType, list: readonly HardwareType[]): H
   return list.find((x) => sameMarker(t, x));
 }
 
+/** `next` with each NEW, marked, unpriced hardware type given the remembered price (fu 1032): the matching entry's pack size and
+ *  price, plus its weight for a biscuit or cam type (a Domino's or dowel's is never weighed). Name and id are kept. The SAME `next` when
+ *  nothing qualifies. Inv 55's prohibitions are about counts; a remembered price is not a count. */
+export function withRememberedHardware(prev: SloydDocument, next: SloydDocument, remembered: readonly HardwareType[]): SloydDocument {
+  if (next.hardwareTypes === prev.hardwareTypes || remembered.length === 0) return next;
+  const known = new Set(prev.hardwareTypes.map((t) => t.id));
+  let changed = false;
+  const types = next.hardwareTypes.map((t) => {
+    if (!isCountedType(t) || known.has(t.id) || t.pricePerPack !== null) return t;
+    const e = rememberedFor(t, remembered);
+    if (e === undefined) return t;
+    changed = true;
+    const filled: HardwareType = { ...t, packSize: e.packSize, pricePerPack: e.pricePerPack };
+    if ((t.biscuit !== undefined || t.cam === true) && e.weight !== undefined) filled.weight = e.weight;
+    return filled;
+  });
+  return changed ? { ...next, hardwareTypes: types } : next;
+}
+
 export function sameHardwareType(a: HardwareType, b: HardwareType): boolean {
   return a.id === b.id && a.name === b.name && a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && a.biscuit === b.biscuit && a.domino === b.domino && a.dowel === b.dowel && a.cam === b.cam && a.weight === b.weight;
 }
