@@ -103,6 +103,18 @@ describe('partFeatures: key lines (spec §3)', () => {
     expect(fs[0]!.tags).toEqual(four.map((c) => featureTag('p', 'curve', c.id)));
     expect(texts({ ...top, curves: [four[0]!] })[0]).toMatch(/^Rounded corner, \S+ radius$/);
   });
+  it('a Bow between the shoulders keys as "Bow over its span"; four corners on a part tenoned at one end are not "Four rounded corners" (fu 417)', () => {
+    const tenon = { id: 't', end: 'min' as const, length: 1, width: 2, widthFrom: 'min' as const, widthInset: 0.75, thickness: 0.5, thicknessFrom: 'min' as const, thicknessInset: 0.125 };
+    const rail = { ...createBoard({ id: 'r', length: 19, width: 3.5, thickness: 0.75 }), rectTenons: [tenon, { ...tenon, id: 'u', end: 'max' as const }] };
+    const bow = { id: 'w', ...bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 17, rise: 0.5, start: 1 }) };
+    const curveTexts = (b: Board) => texts(b).filter((t) => /^(Bow|Rounded|Four)/.test(t));
+    expect(curveTexts({ ...rail, curves: [bow] })).toEqual(['Bow 1/2" over 17" (radius 72-1/2")']);
+    const one = { ...rail, rectTenons: [tenon] };
+    const four = (['min', 'max'] as const).flatMap((uf) => (['min', 'max'] as const).map((vf, i) => ({
+      id: `k${uf}${i}`, ...cornerCurve({ through: 'thickness', uFrom: uf, vFrom: vf, radius: 0.5, ...(uf === 'min' ? { start: { dim: 'length' as const, at: 1 } } : {}) }),
+    })));
+    expect(curveTexts({ ...one, curves: four })).toEqual(Array(4).fill('Rounded corner, 1/2" radius'));
+  });
   it('no position words, no through words (R1)', () => {
     const b = { ...side, holes: [{ id: 'r', ...defaultShelfPinRow(side)! }], curves: [] };
     for (const t of texts(b)) expect(t).not.toMatch(/ from | in from | side|face|cut through/);

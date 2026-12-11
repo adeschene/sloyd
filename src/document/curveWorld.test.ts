@@ -384,3 +384,27 @@ describe('sameWorldCurve', () => {
     expect(sameWorldCurve(k('min'), k('max'), b)).toBe(false);
   });
 });
+
+describe('model-facing paths do not see a widened reading (fu 417: strict)', () => {
+  // TODAY's values, captured on the branch before the readers widened (Task 1 changed no curve output): a Bow at a start, a
+  // corner at an offset and a MAX-measured Bow short of the edge have no design form, so the part's curves are null/carried.
+  const rail = createBoard({ id: 'r', name: 'Rail', length: 19, width: 3.5, thickness: 0.75, material: 'oak' });
+  const bowOn = (c: Curve): Board => ({ ...rail, curves: [{ id: 'k0', ...c }] });
+  const shiftedBow: Curve = { ...bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 18, rise: 0.25 }), start: [1, 0],
+    segments: [{ type: 'line', to: [1, 0.25] }, { type: 'arc', to: [19, 0.25], side: 'right', rise: 0.25 }, { type: 'line', to: [19, 0] }, { type: 'line', to: [1, 0] }] };
+  const shiftedCorner: Curve = { through: 'thickness', uFrom: 'min', vFrom: 'min', start: [1, 0],
+    segments: [{ type: 'line', to: [2, 0] }, { type: 'arc', to: [1, 1], side: 'left', radius: 1 }, { type: 'line', to: [1, 0] }] };
+  const maxShort: Curve = mirrorCurveCut({ id: 'x', ...bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 10, rise: 0.25 }) }, 'length');
+  // start 1 over the whole 19in: ran 1in off the far end. Old `bowFields` refused any start; only the `start` clause of worldOf's guard nulls it.
+  const shiftedWhole: Curve = { ...shiftedBow, segments: [{ type: 'line', to: [1, 0.25] }, { type: 'arc', to: [20, 0.25], side: 'right', rise: 0.25 }, { type: 'line', to: [20, 0] }, { type: 'line', to: [1, 0] }] };
+  it.each([['a shifted Bow', shiftedBow], ['a shifted Bow spanning the whole edge length', shiftedWhole], ['a shifted corner', shiftedCorner], ['a MAX-measured short Bow', maxShort]] as const)(
+    '%s has no design form: worldCurves null, its part carried', (_n, c) => {
+      expect(worldCurves(bowOn(c))).toBeNull();
+      expect(curvesCarried(bowOn(c))).toBe(true);
+    });
+  it('a whole-edge Bow and a corner at the corner keep their design form', () => {
+    const k = cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 1 });
+    expect(worldCurves(bowOn(bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 19, rise: 0.25 })))).toEqual([{ kind: 'bow', dirs: ['-z', '+y'], values: [0.25] }]);
+    expect(worldCurves(bowOn(k))).toEqual([{ kind: 'corner', dirs: ['-x', '-z'], values: [1] }]);
+  });
+});

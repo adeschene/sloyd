@@ -364,6 +364,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **Generate and Refine AUTHOR curves and profiles through `curveWorld.ts` and `profileWorld.ts`, the ONE converters**;
     what Refine carries is decided once on the ORIGINAL (`carriedFeatures`).
     **`chamfer-full`** is an AUTHORING fault of `profileFaults`; it never changes what builds.
+    **`shoulders.ts` is the ONE shoulder home; a Bow or corner reads between the shoulders only on an exact landing, else literally; every Bow write takes the run (`bowOnRun`); a Radius edit keeps a corner's `start`; a corner with a `start` never collapses.** **PROHIBITION: `curves.ts` never imports `shoulders.ts` or `curvePlace.ts`**. **PROHIBITION: never store a shoulder or a "between the shoulders" marker, and never widen `worldOf` to a `start`-bearing curve.**
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band
     adds nothing.** Authoring refuses an ADDED fault; a later one is KEPT. **Generate and Refine AUTHOR bands
@@ -512,7 +513,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18703 tests (3 todo) across 612 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18814 tests (3 todo) across 617 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -525,7 +526,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 When an entry's status changes, change it here too; read an entry whole.
 
 - **Indexes in `docs/follow-ups.md`:** "Feature-sized set"; "Owed to the user (index)"; "Open, per round (index)".
-- **Open by decision:** ask first: 349, 389, 417; do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
+- **Open by decision:** ask first: 349, 389; 417 FIXED 2026-12-11 (branch `bow-between-shoulders`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
 - **Read before touching:** 26a before the viewport; invs 38, 41 and fu 180–206 before `generate/joints/`; 322 before any
   `DESIGN_SCHEMA` change; 76 (hatch vs cross-hatch: the legend carries it).
 

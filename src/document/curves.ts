@@ -744,65 +744,94 @@ export function archFields(c: Omit<CurveCut, 'id'>): ArchFields | null {
   return null;
 }
 
-/** A Bow's fields. `from` (fu 877 F3) is present only on a Bow read off a curve measured from the `along` dimension's MAX end,
- *  which a mirror makes of one measured from MIN (`mirrorCurveCut` flips the flag): it is the same wood only when the Bow spans
- *  the whole edge, so only such a one is read as a Bow (`bowFields`), and `bowCurve` writes the flag back so an edit keeps the
- *  stored flag. Never on a design form, never a control: a Bow is always placed from MIN. */
-export interface BowFields { through: Dimension; along: Dimension; side: CutFrom; span: number; rise: number; from?: 'max' }
+/** A Bow's fields. `from` (fu 877 F3) is present whenever the stored flag on `along` is max: a mirror (`mirrorCurveCut`) flips
+ *  the flag, so a MAX-measured Bow is the same wood as a MIN-measured one only mirrored, and `bowCurve` writes the flag back so
+ *  an edit keeps the stored flag. `from: 'max'` is read at ANY start or span (fu 417). `start` (fu 417) is the offset from the
+ *  stored end, along `along`, present only when non-zero (a Bow joinery shifted off the stored end, `rebaseCurves`); the
+ *  across coordinate stays 0. Never on a design form, never a control: a Bow is always placed from MIN. */
+export interface BowFields { through: Dimension; along: Dimension; side: CutFrom; span: number; rise: number; from?: 'max'; start?: number }
 
 /** A Bow of the `side` edge along `along`, over `span` from that dimension's MIN end (P2: written at the edge length), or its
- *  MAX end when `from` says so, bowing `rise` into the waste: the edge's middle stays, its ends come in by `rise`. */
+ *  MAX end when `from` says so, bowing `rise` into the waste: the edge's middle stays, its ends come in by `rise`. A `start`
+ *  (fu 417; non-zero, absent otherwise) offsets every coordinate along `along` by it: the Bow runs `start` to `start + span`. */
 export function bowCurve(f: BowFields): Omit<CurveCut, 'id'> {
   const [u] = uvDims(f.through);
   const { span: s, rise: h } = f;
   const end: CutFrom = f.from ?? 'min';
+  const s0 = f.start ?? 0;
+  const e = s0 + s;
   if (f.along === u) {
-    return { through: f.through, uFrom: end, vFrom: f.side, start: [0, 0],
-      segments: [{ type: 'line', to: [0, h] }, { type: 'arc', to: [s, h], side: 'right', rise: h }, { type: 'line', to: [s, 0] }, { type: 'line', to: [0, 0] }] };
+    return { through: f.through, uFrom: end, vFrom: f.side, start: [s0, 0],
+      segments: [{ type: 'line', to: [s0, h] }, { type: 'arc', to: [e, h], side: 'right', rise: h }, { type: 'line', to: [e, 0] }, { type: 'line', to: [s0, 0] }] };
   }
-  return { through: f.through, uFrom: f.side, vFrom: end, start: [0, 0],
-    segments: [{ type: 'line', to: [h, 0] }, { type: 'arc', to: [h, s], side: 'left', rise: h }, { type: 'line', to: [0, s] }, { type: 'line', to: [0, 0] }] };
+  return { through: f.through, uFrom: f.side, vFrom: end, start: [0, s0],
+    segments: [{ type: 'line', to: [h, s0] }, { type: 'arc', to: [h, e], side: 'left', rise: h }, { type: 'line', to: [0, e] }, { type: 'line', to: [0, s0] }] };
 }
 
-/** The Bow `c` is on part `b`, or null. Measured from the `along` dimension's MIN end, any span (as ever); from its MAX end
- *  (a mirrored Bow, fu 877 F3) only when the span is the part's whole `along` EXACTLY, where the outline is symmetric and
- *  so the same wood (`from: 'max'`); a part span short of it is a different place and stays a plain curve. */
-export function bowFields(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): BowFields | null {
-  if (c.segments.length !== 4 || c.start[0] !== 0 || c.start[1] !== 0) return null;
+/** The Bow `c` is on part `b`, or null: the four-segment shape at any `start` along `along` (fu 417), from either end. A
+ *  non-zero start is written `start`; the shape checks are exact, each `to` measured against the stored start (a shift is one
+ *  addition per number, so they agree to the bit). `b` is unused now (a MAX-measured Bow short of the edge used to need it); it
+ *  stays so the callers and the signature do not change. */
+export function bowFields(c: Omit<CurveCut, 'id'>, _b: Pick<Board, Dimension>): BowFields | null {
+  if (c.segments.length !== 4) return null;
   const [l1, a, l2, l3] = c.segments as [CurveSegment, CurveSegment, CurveSegment, CurveSegment];
   if (l1.type !== 'line' || a.type !== 'arc' || a.rise === undefined || l2.type !== 'line' || l3.type !== 'line') return null;
-  if (l3.to[0] !== 0 || l3.to[1] !== 0) return null;
+  if (l3.to[0] !== c.start[0] || l3.to[1] !== c.start[1]) return null;
   const [u, v] = uvDims(c.through);
   const h = a.rise;
-  const fromOf = (flag: CutFrom, along: Dimension, span: number): { from?: 'max' } | null =>
-    flag === 'min' ? {} : span === b[along] ? { from: 'max' } : null;
-  if (a.side === 'right' && l1.to[0] === 0 && l1.to[1] === h && a.to[1] === h && l2.to[0] === a.to[0] && l2.to[1] === 0 && a.to[0] > 0) {
-    const from = fromOf(c.uFrom, u, a.to[0]);
-    if (from) return { through: c.through, along: u, side: c.vFrom, span: a.to[0], rise: h, ...from };
+  const [s0, s1] = c.start;
+  if (s1 === 0 && s0 >= 0 && a.side === 'right' && l1.to[0] === s0 && l1.to[1] === h && a.to[1] === h && l2.to[0] === a.to[0] && l2.to[1] === 0 && a.to[0] > s0) {
+    return { through: c.through, along: u, side: c.vFrom, span: a.to[0] - s0, rise: h, ...(c.uFrom === 'max' ? { from: 'max' as const } : {}), ...(s0 !== 0 ? { start: s0 } : {}) };
   }
-  if (a.side === 'left' && l1.to[1] === 0 && l1.to[0] === h && a.to[0] === h && l2.to[1] === a.to[1] && l2.to[0] === 0 && a.to[1] > 0) {
-    const from = fromOf(c.vFrom, v, a.to[1]);
-    if (from) return { through: c.through, along: v, side: c.uFrom, span: a.to[1], rise: h, ...from };
+  if (s0 === 0 && s1 >= 0 && a.side === 'left' && l1.to[1] === s1 && l1.to[0] === h && a.to[0] === h && l2.to[1] === a.to[1] && l2.to[0] === 0 && a.to[1] > s1) {
+    return { through: c.through, along: v, side: c.uFrom, span: a.to[1] - s1, rise: h, ...(c.vFrom === 'max' ? { from: 'max' as const } : {}), ...(s1 !== 0 ? { start: s1 } : {}) };
   }
   return null;
 }
 
-export interface CornerFields { through: Dimension; uFrom: CutFrom; vFrom: CutFrom; radius: number }
+/** A Rounded corner's fields. `start` (fu 417) is present only when non-zero: the corner's offset from the stored end along
+ *  `dim` (one of u or v; the corner point stays on the other edge). */
+export interface CornerFields { through: Dimension; uFrom: CutFrom; vFrom: CutFrom; radius: number; start?: { dim: Dimension; at: number } }
 
-/** The corner at (`uFrom`, `vFrom`) rounded to `radius` — a quarter circle tangent to both sides. */
+/** The corner at (`uFrom`, `vFrom`) rounded to `radius` — a quarter circle tangent to both sides; with a `start` (fu 417), the
+ *  same corner shifted `at` along `dim` (the line end is `at + radius` as one addition, as `cornerFields` reads it). */
 export function cornerCurve(f: CornerFields): Omit<CurveCut, 'id'> {
   const r = f.radius;
+  if (f.start) {
+    const [u] = uvDims(f.through);
+    const { dim, at } = f.start;
+    if (dim === u) {
+      return { through: f.through, uFrom: f.uFrom, vFrom: f.vFrom, start: [at, 0],
+        segments: [{ type: 'line', to: [at + r, 0] }, { type: 'arc', to: [at, r], side: 'left', radius: r }, { type: 'line', to: [at, 0] }] };
+    }
+    return { through: f.through, uFrom: f.uFrom, vFrom: f.vFrom, start: [0, at],
+      segments: [{ type: 'line', to: [r, at] }, { type: 'arc', to: [0, at + r], side: 'left', radius: r }, { type: 'line', to: [0, at] }] };
+  }
   return { through: f.through, uFrom: f.uFrom, vFrom: f.vFrom, start: [0, 0],
     segments: [{ type: 'line', to: [r, 0] }, { type: 'arc', to: [0, r], side: 'left', radius: r }, { type: 'line', to: [0, 0] }] };
 }
 
+/** The corner `c` is, or null: the quarter circle at the stored corner, or (fu 417) shifted along u OR v (exactly one non-zero).
+ *  A shifted one's line end is `start + r` as one addition, so its radius agrees with the arc's within `CURVE_EPS`, not to the bit;
+ *  an unshifted one is read exactly, as ever. */
 export function cornerFields(c: Omit<CurveCut, 'id'>): CornerFields | null {
-  if (c.segments.length !== 3 || c.start[0] !== 0 || c.start[1] !== 0) return null;
+  if (c.segments.length !== 3) return null;
   const [l1, a, l2] = c.segments as [CurveSegment, CurveSegment, CurveSegment];
   if (l1.type !== 'line' || a.type !== 'arc' || a.radius === undefined || l2.type !== 'line' || a.side !== 'left') return null;
   const r = a.radius;
-  if (l1.to[0] !== r || l1.to[1] !== 0 || a.to[0] !== 0 || a.to[1] !== r || l2.to[0] !== 0 || l2.to[1] !== 0) return null;
-  return { through: c.through, uFrom: c.uFrom, vFrom: c.vFrom, radius: r };
+  const [s0, s1] = c.start;
+  if (s0 === 0 && s1 === 0) {
+    if (l1.to[0] !== r || l1.to[1] !== 0 || a.to[0] !== 0 || a.to[1] !== r || l2.to[0] !== 0 || l2.to[1] !== 0) return null;
+    return { through: c.through, uFrom: c.uFrom, vFrom: c.vFrom, radius: r };
+  }
+  if ((s0 !== 0) === (s1 !== 0) || s0 < 0 || s1 < 0) return null;
+  const [u, v] = uvDims(c.through);
+  const near = (x: number, y: number) => Math.abs(x - y) <= CURVE_EPS;
+  const ok = s0 !== 0
+    ? l1.to[1] === 0 && near(l1.to[0], s0 + r) && a.to[0] === s0 && near(a.to[1], r) && l2.to[0] === s0 && l2.to[1] === 0
+    : l1.to[0] === r && near(l1.to[1], s1) && a.to[0] === 0 && near(a.to[1], s1 + r) && l2.to[0] === 0 && l2.to[1] === s1;
+  if (!ok) return null;
+  return { through: c.through, uFrom: c.uFrom, vFrom: c.vFrom, radius: r, start: s0 !== 0 ? { dim: u, at: s0 } : { dim: v, at: s1 } };
 }
 
 // ── Presets (spec §8): the Properties menu's defaults, through the canonical writers above. Each rule is written once,

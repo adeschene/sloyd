@@ -1760,6 +1760,49 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **`chamfer-full` (stopped chamfers, fu 275):** a chamfer End to end on a straight side is the same wood as an Angles chamfer;
     `profileFaults` decides it as an AUTHORING fault (an add is refused, an edit only when it ADDS one, a later one is KEPT and noted),
     and it never changes what builds: the chamfer still builds as stored.
+    **A Bow or Rounded corner between the shoulders (fu 417, 2026-12-11):** `shoulders.ts` is the ONE shoulder home
+    (`endShoulder(b, d, end, edge)`, `runOf(b, d, edge)`, numbers-only, measured from `d`'s MIN; the shoulder is asked for ONE edge,
+    the face the curve sits on). A shoulder is read off the part itself, from three sources. (a) The part's stock-removing
+    rectangular cuts that reach the end face, span less than the whole of `d` (a cut spanning the whole of `d` is not an end cut,
+    and is left out of the agreement set too) and reach the curve's edge: at least one, ALL sharing one inner bound along `d`, and
+    the stock left in the end slab one rectangle (a tenon) or nothing. This admits joinery's mortise-tenon, a hand-cut tenon of
+    that shape, a stopped dado's notch on the curve's edge and a hand end-rabbet on that edge alone; it refuses box-joint sockets
+    (the remainder is in pieces), a full-length rabbet or groove along a long edge, a notch on the opposite edge and a half-lap that
+    leaves the curve's edge whole. A plain dado leaves nothing on the rail, so it gives no shoulder. (b) A stored rect tenon (a
+    square end), faulted or not; it is edge-blind on purpose (bowing into a tenon would fault it). (c) A stored round tenon (`shoulderAt`), faulted or not. Two sources that disagree give no
+    shoulder at that end. A part with no cuts and no tenons has none, without work (the byte-for-byte path). **Where a curve
+    sits** is `bowPlace` / `cornerPlace` in `curvePlace.ts`: a Bow reads `edge` (whole edge, no shoulder: today's Bow),
+    `shoulders` (its extent, mapped to MIN-measured coordinates, equals `runOf` within `CURVE_EPS`, and the part has a shoulder),
+    `across` (start 0, the extent passes a shoulder: a Bow added after joinery, or saved so; R9), `short` (start 0, the extent
+    passes no shoulder and is not the whole edge: today's resize note, on a shoulder-free part or a part whose shoulder the Bow
+    stays inside) or `literal` (a non-zero `start` that misses the run); a Rounded corner reads
+    `corner`, `shoulder` (its offset along `start.dim` is `endShoulder` of that stored end, on the corner's OTHER edge, the face
+    its arc meets) or `literal`. `bowFields` reads a Bow at any start offset and from either end (`BowFields.start`, present only
+    when non-zero; `from: 'max'` no longer implies the whole edge), `cornerFields` a corner at an offset along u or v
+    (`CornerFields.start`); both are `curves.ts` readers and never see a shoulder. **Same-numbers rule:** a shifted curve reads as
+    a Bow or corner only when it lands on the shoulders EXACTLY; otherwise it is read literally, with its start stated, at its
+    stored place. **Every Bow write takes the run** (`bowOnRun`, `defaultBowOnRun`, `defaultCornerOnRun`, `defaultCornersOnRun`,
+    `curveAsOnRun`, in `curvePlace.ts`): a Rise, Through or Side edit, the Bow preset, a kind change to Bow and the corner writers
+    write over `runOf` (shoulder to shoulder, or to the edge's end where an end has no shoulder), so no edit stretches a Bow across
+    a tenon, and on a part with no shoulder the write is today's, to the byte. A Bow already over the run, rewritten at the same
+    rise, comes back as the SAME stored numbers (the run's ends are stored as the stored ends when within `CURVE_EPS`), so it makes
+    no undo entry. A LITERAL Bow or corner keeps its stored `start` and span under every edit; only the edited field changes. **A Radius edit keeps a
+    corner's place (R10):** when the corner's flags are unchanged (`cornerOnRun`), its `start` is kept exactly as stored for every
+    place, a no-`start` corner on a tenoned end included; only the Corner select, the presets and a kind change place a corner at the
+    run's end.
+    `bowCurve` / `cornerCurve` take an optional `start` (none: byte for byte as before). **Unjoin:** the writer stores the
+    shoulder's own numbers, so `start - amount` is exactly 0 after unjoin and `gateUnjoin`'s exact curve comparison passes
+    (measured on 18 imperial and metric cases, tenoned at either end and both: max |shoulder - start| = 0;
+    `generate/joints/bowShoulders.test.ts`); unjoin and the gate are untouched. **Nothing about a shoulder is stored**: no field
+    marks a curve as between the shoulders; it is derived on every read, so it follows an unjoin, a hand edit or a stretch.
+    **The model-facing readers stay strict:** `curveWorld.ts`' `worldOf` returns null for a Bow or corner that bears a `start` or
+    is short, as it did before this widening, so Generate's and Refine's design form, `curveDesignFaults.ts` and Refine's curve
+    carry (`generated.ts` `restoreCurves`) produce byte-identical output (pinned by test). **PROHIBITION: `curves.ts` never imports
+    `shoulders.ts` or `curvePlace.ts`** (the cycle `curves` -> `shoulders` -> `cuts` -> `curves` changed what the biscuit modules
+    computed at load: 155 tests broke); every run-aware writer and reader of place lives in `curvePlace.ts`. **PROHIBITION: never
+    store a shoulder or a "between the shoulders" marker, and never widen `worldOf` to a `start`-bearing curve.** A corner with a
+    `start` never collapses (R11): four Rounded corners on a part tenoned at one end (two at the shoulder, two at the plain end),
+    or at both ends, are separate lines, never "Round all four corners".
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

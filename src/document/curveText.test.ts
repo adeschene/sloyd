@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { archCurve, bowCurve, cornerCurve, createBoard } from './document';
 import { curveLine, curveLines } from './curveText';
 import { PROFILE_EDGES, canonicalRun, profileCurve, profileFromFields, type ProfileFields } from './profiles';
-import { curveFaults } from './curves';
+import { curveFaults, deriveCurveKind } from './curves';
+import { holeFaults } from './holeFaults';
+import { holeFaultText } from './holeText';
+import type { HoleRow } from './types';
 import type { CurveCut, ProfileCut, ProfileEnd } from './types';
 import { IMPERIAL } from '../units/length';
 import { ARCH, CORNER } from './curveFixtures';
@@ -355,5 +358,89 @@ describe('a round tenon prints no curve line (round tenons spec §8: the tenon\'
     const k = { id: 'k', ...cornerCurve({ through: 'thickness', uFrom: 'max', vFrom: 'max', radius: 0.5 }) };
     const b = { ...leg, tenons: [{ ...tenon, end: 'min' as const }], curves: [k] };
     expect(curveLines(b, IMPERIAL)).toEqual([curveLine(b, k, IMPERIAL)]);
+  });
+});
+
+// fu 417 (Task 4): a Bow or Rounded corner BETWEEN THE SHOULDERS, in words. The plain-rail literals were captured BEFORE the change.
+describe('a Bow or corner between the shoulders (fu 417, D5: copy is a proposal)', () => {
+  const tenon = (end: 'min' | 'max', length: number) => ({
+    id: `t${end}`, end, length, width: 2, widthFrom: 'min' as const, widthInset: 0.75, thickness: 0.5, thicknessFrom: 'min' as const, thicknessInset: 0.125,
+  });
+  const rail = (over: Partial<ReturnType<typeof createBoard>> = {}) => ({ ...createBoard({ id: 'r', name: 'Rail', length: 19, width: 3.5, thickness: 0.75 }), ...over });
+  const both = rail({ rectTenons: [tenon('min', 1), tenon('max', 1)] });
+  const one = rail({ rectTenons: [tenon('min', 1)] });
+  const bow = (start: number, span: number, extra: Record<string, unknown> = {}) =>
+    ({ id: 'b', ...bowCurve({ through: 'thickness', along: 'length', side: 'min', span, rise: 0.5, ...(start ? { start } : {}), ...extra }) });
+
+  it('plain rail: bench lines and keys are byte for byte as before', () => {
+    const p = rail();
+    expect(curveLine(p, bow(0, 19), IMPERIAL)).toBe('Bow the width min side 1/2" (radius 90-1/2")');
+    expect(curveLine(p, bow(0, 18), IMPERIAL)).toBe('Bow the width min side 1/2" over 18" from the length min end (radius 81-1/4")');
+    expect(curveLine(p, bow(0, 19), MM)).toBe('Bow the width min side 13 mm (radius 2299 mm)');
+    expect(curveLine(p, bow(0, 18), MM)).toBe('Bow the width min side 13 mm over 457 mm from the length min end (radius 2064 mm)');
+    expect(curveLine(p, { id: 'c', ...cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 1 }) }, IMPERIAL))
+      .toBe('Round the corner of the length min end and the width min side to a 1" radius');
+  });
+  it('shoulders', () => {
+    expect(curveLine(both, bow(1, 17), IMPERIAL)).toBe('Bow the width min side 1/2" between the shoulders (radius 72-1/2")');
+    expect(curveLine(both, bow(1, 17), MM)).toBe('Bow the width min side 13 mm between the shoulders (radius 1842 mm)');
+  });
+  it('shoulders, measured from the max end, and through the width', () => {
+    expect(curveLine(both, bow(1, 17, { from: 'max' }), IMPERIAL)).toBe('Bow the width min side 1/2" between the shoulders (radius 72-1/2")');
+    expect(curveLine(both, { id: 'w', ...bowCurve({ through: 'width', along: 'length', side: 'min', span: 17, rise: 0.5, start: 1 }) }, IMPERIAL))
+      .toBe('Bow the thickness min side 1/2" between the shoulders (radius 72-1/2"), cut through the width');
+  });
+  it('across the shoulders', () => {
+    expect(curveLine(both, bow(0, 19), IMPERIAL)).toBe('Bow the width min side 1/2" across the shoulders (radius 90-1/2")');
+    expect(curveLine(both, bow(0, 19), MM)).toBe('Bow the width min side 13 mm across the shoulders (radius 2299 mm)');
+  });
+  it('literal', () => {
+    expect(curveLine(rail(), bow(2, 10), IMPERIAL)).toBe('Bow the width min side 1/2" from 2" to 12" from the length min end (radius 25-1/4")');
+    expect(curveLine(rail(), bow(2, 10), MM)).toBe('Bow the width min side 13 mm from 51 mm to 305 mm from the length min end (radius 641 mm)');
+    expect(curveLine(rail(), bow(2, 10, { from: 'max' }), IMPERIAL)).toBe('Bow the width min side 1/2" from 2" to 12" from the length max end (radius 25-1/4")');
+  });
+  it('a shifted Bow whose span is an ulp off still reads as between the shoulders (n3)', () => {
+    const b = rail({ rectTenons: [tenon('min', 0.1), tenon('max', 0.1)] });
+    // 1e-12 is an ulp-scale error no exact `span === L - 2 * 0.1` branch survives; CURVE_EPS absorbs it.
+    expect(0.1 + (18.8 + 1e-12)).not.toBe(18.9);
+    expect(curveLine(b, bow(0.1, 18.8 + 1e-12), IMPERIAL)).toContain('between the shoulders');
+    expect(curveLine(b, bow(0.1, 18.8 + 1e-12, { from: 'max' }), IMPERIAL)).toContain('between the shoulders');
+  });
+  it('a corner at the shoulder, and a literal one', () => {
+    const c = (at: number) => ({ id: 'c', ...cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 1, start: { dim: 'length', at } }) });
+    expect(curveLine(one, c(1), IMPERIAL)).toBe('Round the corner of the width min side at the length min shoulder to a 1" radius');
+    expect(curveLine(one, c(1), MM)).toBe('Round the corner of the width min side at the length min shoulder to a 25 mm radius');
+    expect(curveLine(one, c(3), IMPERIAL)).toBe('Round the corner of the width min side, 3" from the length min end, to a 1" radius');
+    expect(curveLine(one, c(3), MM)).toBe('Round the corner of the width min side, 76 mm from the length min end, to a 25 mm radius');
+  });
+  it('four Rounded corners on a part tenoned at ONE end do not collapse; with no start they do (Review Focus 4)', () => {
+    const four = (['min', 'max'] as const).flatMap((uf) => (['min', 'max'] as const).map((vf) => {
+      const shoulder = uf === 'min' ? { start: { dim: 'length' as const, at: 1 } } : {};
+      return { id: `${uf}${vf}`, ...cornerCurve({ through: 'thickness', uFrom: uf, vFrom: vf, radius: 0.5, ...shoulder }) };
+    }));
+    const lines = curveLines({ ...one, curves: four }, IMPERIAL);
+    expect(lines).toHaveLength(4);
+    expect(lines.some((l) => l.startsWith('Round all four'))).toBe(false);
+    const plain = four.map((_c, i) => ({ id: `p${i}`, ...cornerCurve({ through: 'thickness', uFrom: i < 2 ? 'min' as const : 'max' as const, vFrom: i % 2 ? 'max' as const : 'min' as const, radius: 0.5 }) }));
+    expect(curveLines({ ...one, curves: plain }, IMPERIAL)).toEqual(['Round all four corners to a 1/2" radius']);
+  });
+  it('a hole meeting a shifted Bow says "the bow" (the words follow deriveCurveKind)', () => {
+    const b = { ...both, curves: [bow(1, 17)] };
+    expect(deriveCurveKind(b.curves[0]!, b)).toBe('bow');
+    const bore: HoleRow = { id: 'h1', face: 'thickness', from: 'min', diameter: 0.0625, depth: 0.0625, along: 'length', alongFrom: 'min', station: 9.5, count: 1, pitch: 0, acrossFrom: 'min', inset: 0 };
+    const f = holeFaults(b, bore).find((x) => x.curve)!;
+    expect(f).toBeDefined();
+    expect(holeFaultText(f, bore)).toBe('hole 1 runs into the bow');
+  });
+  it('a MAX-measured short Bow reads from the max end (a mirrored copy of a resized rail)', () => {
+    const p = rail();
+    expect(curveLine(p, bow(0, 18, { from: 'max' }), IMPERIAL)).toBe('Bow the width min side 1/2" over 18" from the length max end (radius 81-1/4")');
+    expect(curveLine(p, bow(0, 18, { from: 'max' }), MM)).toBe('Bow the width min side 13 mm over 457 mm from the length max end (radius 2064 mm)');
+    expect(curveLine(p, bow(0, 18), IMPERIAL)).toBe('Bow the width min side 1/2" over 18" from the length min end (radius 81-1/4")');
+  });
+  it('R9: a start-0 Bow that passes no shoulder is short, not across (a max shoulder only)', () => {
+    const maxOnly = rail({ rectTenons: [tenon('max', 1)] });
+    expect(curveLine(maxOnly, bow(0, 10), IMPERIAL)).toBe('Bow the width min side 1/2" over 10" from the length min end (radius 25-1/4")');
+    expect(curveLine(maxOnly, bow(0, 10), MM)).toBe('Bow the width min side 13 mm over 254 mm from the length min end (radius 641 mm)');
   });
 });
