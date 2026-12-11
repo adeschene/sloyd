@@ -43,7 +43,7 @@ the waste factor. fu 271 asks for the rough thickness classes (4/4, 8/4) a perso
 - **Thin pieces** (splines, keys, loose tenons): fu 786's fold is kept, by class: each thickness folds into the thinnest CLASS line
   whose surfaced thickness holds it and adds its NET volume (resawn from that board, as today); with no host line it gets its own
   line at its own class, tallied (a board bought for it), labelled as today's own line with the class: `Walnut 4/4 — 1/4" splines`.
-- **Too thick:** a group thicker than 16/4's surfaced 3-3/4" keeps today's line at its own net thickness, and the entry's notes say
+- **Too thick:** a board thicker than 16/4's surfaced 3-3/4" keeps today's line at its own net thickness, and the entry's notes say
   once: `Walnut — 4": thicker than 16/4, priced at its own thickness`. Nothing drops out.
 - **Off** (`rough: false`): Buying is byte for byte as before.
 - **Metric projects:** quarters too (that is how the lumber is sold); the finished thicknesses print in mm.
