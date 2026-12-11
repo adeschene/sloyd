@@ -139,6 +139,9 @@ export function camPairLine(board: Board, cam: HoleRow, bolt: HoleRow, units: Un
 
 /** A hole's diameter as a hole is specified, with the imperial mm aside: the bore's and the head's share it. */
 const diameterText = (v: number, units: Units) => `${holeLengthText(v, units, 'diameter')}${isMetric(units) ? '' : mm(v)}`;
+/** A bore's depth (row, end-cut or head): metric to 0.1 mm like the diameter, imperial at the document precision with no mm
+ *  aside, byte for byte as before (fu 1021: a 10.5 mm cam bore is not 11 on the Plans key). */
+const depthText = (v: number, units: Units) => holeLengthText(v, units, 'diameter');
 
 /** A row's counterbore or countersink in words (`3/8" counterbore × 3/8" deep`, `3/8" countersink at 82°`): ONE home
  *  (invariant 19), null for a headless row so its text is byte for byte as before. The diameter reads as the bore's does,
@@ -147,7 +150,7 @@ export function holeHeadText(r: HoleRow, units: Units): string | null {
   if (!r.head || r.headDiameter === undefined) return null;
   const dia = diameterText(r.headDiameter, units);
   if (r.head === 'countersink') return `${dia} countersink at ${r.headAngle}°`;
-  return `${dia} counterbore × ${formatLength(r.headDepth ?? 0, units)} deep`;
+  return `${dia} counterbore × ${depthText(r.headDepth ?? 0, units)} deep`;
 }
 
 /** A hole's size as the bench line prints it (`1/4" dia × 3/8" deep`; imperial with the mm aside; a head appended after a
@@ -155,8 +158,8 @@ export function holeHeadText(r: HoleRow, units: Units): string | null {
  *  entering through an end cut's face (`cutEntry`, aprons spec §3.4) prints its depth from the cut face, the one the drill
  *  sets (`… deep from the end cut`); such a bore is headless. Without it, the text is byte for byte as before. */
 export function holeSizeText(r: HoleRow, units: Units, inWood?: number): string {
-  if (inWood !== undefined) return `${diameterText(r.diameter, units)} dia × ${formatLength(inWood, units)} deep from the end cut`;
-  const size = `${diameterText(r.diameter, units)} dia × ${r.depth === 'through' ? 'through' : `${formatLength(r.depth, units)} deep`}`;
+  if (inWood !== undefined) return `${diameterText(r.diameter, units)} dia × ${depthText(inWood, units)} deep from the end cut`;
+  const size = `${diameterText(r.diameter, units)} dia × ${r.depth === 'through' ? 'through' : `${depthText(r.depth, units)} deep`}`;
   const head = holeHeadText(r, units);
   return head ? `${size}, ${head}` : size;
 }

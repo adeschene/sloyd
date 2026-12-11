@@ -62,7 +62,7 @@ describe('partFeatures: key lines (spec §3)', () => {
   it('a hole row, imperial and metric (ruling P1)', () => {
     const b = { ...side, holes: [{ id: 'r', ...defaultShelfPinRow(side)! }] };
     expect(texts(b)).toEqual(['Row of 21 holes, 1/4" dia × 3/8" deep, every 1-17/64" (32 mm)']);
-    expect(texts(b, MM)).toEqual(['Row of 21 holes, 6.4 mm dia × 10 mm deep, every 32 mm']);
+    expect(texts(b, MM)).toEqual(['Row of 21 holes, 6.4 mm dia × 9.5 mm deep, every 32 mm']);
   });
   it('a single hole and a hinge cup keep the mm aside; a through hole', () => {
     expect(texts({ ...side, holes: [{ id: 'h', ...defaultHingeCup(side) }] })).toEqual(['Hole 1-3/8" (35 mm) dia × 1/2" deep']);

@@ -1591,8 +1591,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `-0"` (code review R15, N6, decision D13), as metric's `0 mm` always did. (2) Buying's plane note is omitted when stock and
     part READ the same, in either system (fu 359). Metric: whole mm (half away from
     zero after the fraction path's nudge), a bare typed number is mm (marks, fractions and feet stay inches — so switching
-    units reinterprets a pending typed tape entry, preview and commit alike), hole diameter and pitch to 0.1 mm through
-    `holeLengthText` (one home for the bench line and the fields, inv 19), stock collapsing at whole mm (inv 18), free drags
+    units reinterprets a pending typed tape entry, preview and commit alike), hole diameter, depth (bore, end-cut and head; fu 1019, 1021) and pitch to 0.1 mm through
+    `holeLengthText` (one home for the bench line, the Plans keys, the part-diagram notes and the fields, inv 19), stock collapsing at whole mm (inv 18), free drags
     on whole mm via `snapToGrid` (`Math.round(v * 25.4) / 25.4`, the SAME float a typed value stores). Field bounds are
     compared with a 1e-9 tolerance (inv 22): a metric max like `posDim − offset` is not exact. Imperial on purpose: the
     Materials dialog's sheet and stock sizes (trade units), Generate's limits, model-facing text (a design fault's `message`; the dialogs show its `shown` copy, mm to 0.1 — taper

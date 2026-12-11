@@ -1,4 +1,4 @@
-import { IMPERIAL, type Units } from '../units/length';
+import { formatLength, IMPERIAL, type Units } from '../units/length';
 import { BOLT, CAM, camPart, hafele } from './camBoltFixtures';
 import { camPairRows } from './camBolt';
 import { describe, expect, it } from 'vitest';
@@ -69,9 +69,9 @@ describe('holeLine (spec §4.1, as amended)', () => {
 
 describe('holeLine in metric', () => {
   const MM = { display: 'metric-mm' as const, precision: 16 };
-  it('diameter and pitch to 0.1 mm, positions whole mm, no aside', () => {
+  it('diameter, depth (fu 1021) and pitch to 0.1 mm, positions whole mm, no aside', () => {
     const line = holeLine(side, pins, MM);
-    expect(line).toContain('6.4 mm dia × 10 mm deep');
+    expect(line).toContain('6.4 mm dia × 9.5 mm deep');
     expect(line).toContain('every 32 mm');
     expect(line).toContain('first 51 mm');
     expect(line).not.toContain('(32 mm)');
@@ -250,5 +250,26 @@ describe('camFloorRefusal (fu 599)', () => {
     const f = faultOf();
     expect(camFloorRefusal({ ...f, camFloor: { past: 96 / 254, max: 1 } }, MM)).toContain('at least 9.7 mm deep');
     expect(camFloorRefusal({ ...f, camFloor: { past: 7 / 16, max: 1 } }, IMPERIAL)).toContain('at least 1/2" deep');
+  });
+});
+
+describe('a metric depth reads to 0.1 mm wherever holeSizeText prints it (fu 1021)', () => {
+  const MM: Units = { display: 'metric-mm', precision: 16 };
+  const bore: HoleRow = { ...cup, diameter: 15 / 25.4, depth: 10.5 / 25.4 };
+  it('the row depth: 10.5 mm, not 11 (the Plans key and the part-diagram notes read this)', () => {
+    expect(holeSizeText(bore, MM)).toBe('15 mm dia × 10.5 mm deep');
+    expect(holeLine(side, bore, MM)).toContain('15 mm dia × 10.5 mm deep in ');
+  });
+  it('the depth from an end cut', () => {
+    expect(holeSizeText(bore, MM, 13.5 / 25.4)).toBe('15 mm dia × 13.5 mm deep from the end cut');
+  });
+  it('a counterbore head depth', () => {
+    const cb: HoleRow = { ...bore, depth: 'through', diameter: 4.5 / 25.4, head: 'counterbore', headDiameter: 9 / 25.4, headDepth: 6.5 / 25.4 };
+    expect(holeHeadText(cb, MM)).toBe('9 mm counterbore × 6.5 mm deep');
+  });
+  it('imperial is byte for byte as before (the document precision, no mm aside on a depth)', () => {
+    const imp: HoleRow = { ...cup, diameter: 0.25, depth: 0.53 };
+    expect(holeSizeText(imp, IMPERIAL)).toBe(`1/4" dia × ${formatLength(0.53, IMPERIAL)} deep`);
+    expect(holeSizeText(imp, IMPERIAL, 0.53)).toBe(`1/4" dia × ${formatLength(0.53, IMPERIAL)} deep from the end cut`);
   });
 });
