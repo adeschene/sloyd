@@ -42,6 +42,17 @@ describe('setSelectionHardware', () => {
     expect(hw('b')).toEqual([{ type: 'h-hinge', count: 1 }]);
   });
 
+  it("'missing' adds a TYPED entry beside a hole-row link of the same type", () => {
+    s().replaceDocument({ ...base(), boards: [{ ...part('a', 0), holes: [{ ...ROW }] }, part('b', 10), part('c', 20)] });
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    const past = s().past.length;
+    s().setSelectionHardware(['a', 'b'], 'h-screw', 1, 'missing');
+    expect(hw('a')).toEqual(expect.arrayContaining([{ type: 'h-screw', count: 2, row: 'r1' }, { type: 'h-screw', count: 1 }]));
+    expect(hw('a')).toHaveLength(2);
+    expect(hw('b')).toEqual([{ type: 'h-screw', count: 1 }]);
+    expect(s().past.length).toBe(past + 1);
+  });
+
   it('null removes from all and leaves a hole-row link of the same type', () => {
     s().replaceDocument({ ...base(), boards: [{ ...part('a', 0), holes: [{ ...ROW }] }, part('b', 10), part('c', 20)] });
     s().setHoleHardware('a', 'r1', 'h-screw', 2);
