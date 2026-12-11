@@ -60,6 +60,17 @@ describe('shoulders', () => {
     expect(endShoulder(b, 'length', 'max', W0)).toBeNull();
     expect(endShoulder(b, 'width', 'min', { dim: 'length', side: 'min' })).toBeNull();
   });
+  it('a whole-length rabbet on the curve\'s OWN edge is no end cut: null', () => {
+    const own = part(19, [cut('width', 'min', 'length', 0, 0.5, 0.5)]);
+    expect(endShoulder(own, 'length', 'min', W0)).toBeNull();
+    expect(endShoulder(own, 'length', 'max', W0)).toBeNull();
+  });
+  it('a rabbet cutting into the tenon\'s own section gives null (the slab is no longer one box)', () => {
+    // Whole length, so it joins neither set; but it takes a strip out of the tenon's stock, so what is left past the end is in pieces.
+    const b = part(19, [...tenonWaste(0, 1), cut('thickness', 'min', 'length', 1, 0.5, 0.5)]);
+    expect(endShoulder(b, 'length', 'min', W0)).toBeNull();
+    expect(endShoulder(part(19, tenonWaste(0, 1)), 'length', 'min', W0)).toBe(1);
+  });
   it('a tenon plus a full-length back rabbet on the opposite edge still gives the tenon\'s shoulder', () => {
     // The rabbet (width max, thickness max, 3/8 x 3/8, the whole length) is no end cut, so it does not disagree with the
     // tenon's bound. Past the shoulder it lies inside the shoulder waste (width [3, 3.5] full thickness), so the remainder is

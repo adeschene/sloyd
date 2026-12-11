@@ -5,30 +5,7 @@ import { shoulderAt, tenonAt } from './roundTenons';
 import { endCutOf } from './angleCuts';
 import { EPS } from './tolerance';
 
-/**
- * THE shoulder home (fu 417): where a part's own features end the run of an edge at a part end, read off the part alone.
- *
- * A shoulder is asked for ONE edge, `CurveEdge`: the face a curve sits on (`dim`, the in-face dimension that is not the
- * run's `d`, and the `side` of it). Coordinates are local, measured from `d`'s min, as stored geometry is. Nothing here is
- * stored; every call derives from the part.
- *
- * Three sources, each at one end:
- * - (a) A tenon-shaped end, cut back on the edge. Take the stock-removing rectangular cuts whose region reaches that end face
- *   along `d`, spans less than the whole of `d`, and reaches the edge's face. There must be at least one, and EVERY cut that
- *   reaches the end face along `d` and spans less than the whole of `d` (the edge's or not) must share one inner bound `s` (within 1e-9). The stock left in the
- *   slab between `s` and the end, over the whole section, must be nothing or exactly one box. Then `s` is the shoulder.
- *   Admitted: joinery's mortise-tenon and a hand-cut tenon of its shape; a stopped dado's notch, or a single end rabbet, on
- *   the curve's edge. Refused: box-joint sockets (the remainder is in pieces), a full-length rabbet or groove along a long
- *   edge (it does not cut the edge back at the end), a notch on the opposite edge, a half-lap leaving the edge whole, two end
- *   cuts of different depths.
- * - (b) A stored rect tenon (faulted or not: its length declares the shoulder). Length ends only. On a square end the
- *   shoulder is `length` of the tenon from the end. On an end with an angle cut the plane's foot on the edge is not
- *   well defined here, so (b) gives nothing (Claude's call, spec D1(b)'s "or null").
- * - (c) A round tenon (faulted or not), length ends only: `shoulderAt`.
- *
- * Sources that both give a value and differ by more than 1e-9 give null. Otherwise the value is (a)'s, else (b)'s, else (c)'s.
- * A part with no cuts and no tenons returns null without allocating.
- */
+/** The face a curve sits on (fu 417): `dim`, the in-face dimension that is not the run's `d`, and the `side` of it. */
 export interface CurveEdge { dim: Dimension; side: CutFrom }
 
 /** The inner bound of the end-reaching cuts, when (a) holds; else null. */
@@ -69,6 +46,30 @@ function cutShoulder(b: Board, d: Dimension, end: CutFrom, edge: CurveEdge): num
   return s;
 }
 
+/**
+ * THE shoulder home (fu 417): where a part's own features end the run of an edge at a part end, read off the part alone.
+ *
+ * A shoulder is asked for ONE edge, `CurveEdge`: the face a curve sits on (`dim`, the in-face dimension that is not the
+ * run's `d`, and the `side` of it). Coordinates are local, measured from `d`'s min, as stored geometry is. Nothing here is
+ * stored; every call derives from the part.
+ *
+ * Three sources, each at one end:
+ * - (a) A tenon-shaped end, cut back on the edge. Take the stock-removing rectangular cuts whose region reaches that end face
+ *   along `d`, spans less than the whole of `d`, and reaches the edge's face. There must be at least one, and EVERY cut that
+ *   reaches the end face along `d` and spans less than the whole of `d` (the edge's or not) must share one inner bound `s` (within 1e-9). The stock left in the
+ *   slab between `s` and the end, over the whole section, must be nothing or exactly one box. Then `s` is the shoulder.
+ *   Admitted: joinery's mortise-tenon and a hand-cut tenon of its shape; a stopped dado's notch, or a single end rabbet, on
+ *   the curve's edge. Refused: box-joint sockets (the remainder is in pieces), a full-length rabbet or groove along a long
+ *   edge (it does not cut the edge back at the end), a notch on the opposite edge, a half-lap leaving the edge whole, two end
+ *   cuts of different depths.
+ * - (b) A stored rect tenon (faulted or not: its length declares the shoulder). Length ends only. On a square end the
+ *   shoulder is `length` of the tenon from the end. On an end with an angle cut the plane's foot on the edge is not
+ *   well defined here, so (b) gives nothing (Claude's call, spec D1(b)'s "or null").
+ * - (c) A round tenon (faulted or not), length ends only: `shoulderAt`.
+ *
+ * Sources that both give a value and differ by more than 1e-9 give null. Otherwise the value is (a)'s, else (b)'s, else (c)'s.
+ * A part with no cuts and no tenons returns null without allocating.
+ */
 export function endShoulder(b: Board, d: Dimension, end: CutFrom, edge: CurveEdge): number | null {
   if (b.cuts.length === 0 && !b.rectTenons && !b.tenons) return null;
   const found: number[] = [];
@@ -85,7 +86,7 @@ export function endShoulder(b: Board, d: Dimension, end: CutFrom, edge: CurveEdg
   return found[0]!;
 }
 
-/** The run of the edge along `d`: shoulder to shoulder, or to the edge's end where an end has no shoulder. */
+/** The run of the edge along `d`, local from `d`'s min: shoulder to shoulder, or to the edge's end where an end has no shoulder (`shouldered`: either end has one). */
 export function runOf(b: Board, d: Dimension, edge: CurveEdge): { lo: number; hi: number; shouldered: boolean } {
   const lo = endShoulder(b, d, 'min', edge);
   const hi = endShoulder(b, d, 'max', edge);
