@@ -43,6 +43,7 @@
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
 | loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the three picks `panels/LooseTenonPicks.tsx` (shared with the Apron section); the clearance `mortises.ts` `mortiseClearance`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `looseTrial`, build `generate/joints/looseBuild.ts` `buildLoose`, fu 905 r2) (inv 71) |
+| shoulders (where a part's run ends) | `shoulders.ts` (`endShoulder`, `runOf`; fu 417) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
@@ -541,6 +542,7 @@ src/
 │   │                     `tenon/<id>/a|b`; appended by profiles.ts' geometryBoard); joint callouts: tenonHolding (the built tenon whose
 │   │                     round surface holds an edge: the drawing's tenon tag) and tenonOfViewCurve (THE one reader of the view-curve id)
 │   ├── rectTenonDrawing.ts  a ROUND rect tenon's Plans silhouette generators from its own stadium (`rectTenonSilhouettes`, fu 926, inv 16; the round mortise's rule in holeDrawing.ts), tagged with the tenon's id; empty for a part with no built round tenon
+│   ├── shoulders.ts      THE shoulder home (fu 417), numbers-only, no → units edge: endShoulder(b, d, end, edge) / runOf(b, d, edge), the local coordinate where a part's own features end the run of one edge (`CurveEdge`: dim + side) at an end. (a) tenon-shaped end cuts reaching the edge (one shared inner bound; the slab remainder one box), (b) a stored rect tenon (square end only), (c) a round tenon (`shoulderAt`); sources that disagree give null; nothing stored. Imports cuts, rectTenons, roundTenons, angleCuts, tolerance
 │   ├── rectTenons.ts     THE rectangular tenon (schema 37, wedge kerfs 38, inv 67), no → units edge: kerfSlabs (the n + 1 wood slabs between kerfs, board-local across the width) / kerfBottomPlane (the tip plane moved wedgeDepth back) and the `'wedges'` fault (wedgesFault: count 1..3, depth < length, no empty slab), RECT_TENON_FIELDS (inv 40, with wedges / wedgeDepth / wedgeKerf) / rectTenonValues /
 │   │                     sameRectTenon / copyRectTenon, rectTenonsOf, hasRectTenons, rectTenonAt, withRectTenons (canonical order; an empty list
 │   │                     REMOVES the key), mirrorRectTenons / lowerRectTenons (inv 44: flag flips), shoulderPlane (the tip plane — the end face or
