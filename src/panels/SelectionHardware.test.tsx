@@ -107,3 +107,21 @@ describe('SelectionHardware (fu 407)', () => {
     expect(screen.queryByRole('heading', { name: 'Hardware' })).toBeNull();
   });
 });
+
+describe('SelectionHardware lists the hardware library (fu 405)', () => {
+  it('a library pick adopts the type and gives the parts that lack it 1, in one undo entry; a clashing name is absent', async () => {
+    const user = userEvent.setup();
+    const boards = [part('a'), part('b')];
+    useStore.getState().replaceDocument({ ...createDocument('T'), hardwareTypes: TYPES, boards });
+    act(() => boards.forEach((b, i) => useStore.getState().selectItem(b.id, i > 0)));
+    render(<Properties onNewHardwareType={() => {}} hardwareLibrary={[
+      { id: 'hl-glide', name: 'Glide', packSize: 1, pricePerPack: null }, { id: 'hl-s', name: 'SCREW', packSize: 1, pricePerPack: null }]} />);
+    await user.click(screen.getByRole('button', { name: '+ Add hardware' }));
+    expect(screen.queryByRole('button', { name: /SCREW/ })).toBeNull();
+    const n = depth();
+    await user.click(screen.getByRole('button', { name: /Glide/ }));
+    expect(hw()).toEqual([[{ type: 'hl-glide', count: 1 }], [{ type: 'hl-glide', count: 1 }]]);
+    expect(useStore.getState().doc.hardwareTypes.map((t) => t.id)).toContain('hl-glide');
+    expect(depth()).toBe(n + 1);
+  });
+});

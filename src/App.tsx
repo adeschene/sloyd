@@ -40,7 +40,7 @@ import { canBeginLength } from './units/length';
 import { tapeAxisFromKey, tapeLineFor, createDocument, DocumentError, flatDocument } from './document/document';
 import { blurBeforeCanvasPress, keepsKey } from './textEntry';
 import type { SloydDocument } from './document/document';
-import { MATERIALS, isSheetGood, type CustomMaterial, type MaterialKind } from './document/types';
+import { MATERIALS, isSheetGood, type CustomMaterial, type HardwareType, type MaterialKind } from './document/types';
 import { worldParts } from './document/tree';
 import { joineryRefusal as decideJoineryRefusal } from './generate/joints/tapers';
 import { FEATURE_CHECK_FAILED } from './generate/joints/featureZones';
@@ -51,6 +51,7 @@ import { keepTapeDimension, useStore } from './store/store';
 /** How soon a failed autosave is tried again (review L2, D2). Every edit also tries again, after the usual debounce. */
 const AUTOSAVE_RETRY_MS = 5000;
 
+const NO_HARDWARE_LIBRARY: HardwareType[] = [];
 export default function App() {
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
@@ -156,6 +157,7 @@ export default function App() {
   const [shopReadFailed, setShopReadFailed] = useState(false);
   // The browser's custom-material library (custom materials spec §4.1), read once like the prices and replaced
   // on a successful save. Opening a project never writes it.
+  const [hardwareLibrary, setHardwareLibrary] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
   const [library, setLibrary] = useState<{ materials: CustomMaterial[]; readFailed: boolean }>({ materials: [], readFailed: false });
   // "New material…" (spec §4.2): the parts that take the dialog's new material on Save. Cleared whenever the
   // dialog closes, so a later plain opening starts no new row.
@@ -227,6 +229,7 @@ export default function App() {
       setShopReadFailed(readFailed);
     });
     void storage.getMaterialLibrary().then(setLibrary);
+    void storage.getHardwareLibrary().then(setHardwareLibrary);
   }, []);
   // Where focus was when the sheet or a dialog opened, so closing it puts
   // focus back. Captured HERE, in each opener, rather than in CutList's or a
@@ -1128,7 +1131,7 @@ export default function App() {
               <h2>Properties</h2>
               {/* Properties locks its own editing regions while exploded (EditLock, fu 262), so its view actions stay live. */}
               {/* Each route records its opener, as the toolbar's do, so Cancel puts focus back (code review R13, P9). */}
-              <Properties library={library.materials} onNewMaterial={(ids, kind) => { opener.current = document.activeElement as HTMLElement | null; setNewMaterialFor({ ids, kind }); setDialog('prices'); }}
+              <Properties library={library.materials} hardwareLibrary={hardwareLibrary.readFailed ? NO_HARDWARE_LIBRARY : hardwareLibrary.types} onNewMaterial={(ids, kind) => { opener.current = document.activeElement as HTMLElement | null; setNewMaterialFor({ ids, kind }); setDialog('prices'); }}
                 onNewBandType={() => { opener.current = document.activeElement as HTMLElement | null; setNewBandFor('solid'); setDialog('prices'); }}
                 onNewHardwareType={() => { opener.current = document.activeElement as HTMLElement | null; setNewHardware(true); setDialog('prices'); }} />
             </section>
