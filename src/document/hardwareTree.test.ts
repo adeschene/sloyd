@@ -216,6 +216,18 @@ describe('shared Shapes and hardware (inv 45)', () => {
     expect(worldParts(out).map((b) => b.hardware)).toEqual(sets);
   });
 
+  it('fu 666: users whose links differ only in per split the Shape (groupSignature)', () => {
+    const d = doc();
+    const before = flatDocument(d).boards;
+    const link = (per?: number) => [{ type: 'h1', count: 1, row: 'r1', ...(per ? { per } : {}) }];
+    const sets = [link(4), link(4), link(2)];
+    const out = writeBackFlat(d, before, before.map((b, k) => ({ ...b, hardware: sets[k]! })));
+    expect(out.shapes).toHaveLength(2);
+    const shapeOf = (id: string) => (out.boards.find((b) => b.id === id) as { shape: string }).shape;
+    expect(shapeOf('l0')).toBe(shapeOf('l1'));
+    expect(shapeOf('l2')).not.toBe(shapeOf('l0'));
+  });
+
   it('placements of one definition whose parts differ only in hardware split it (resultSignature)', () => {
     const d = docWith({ instances: [inst('i0', 'd1'), inst('i1', 'd1', 20)], definitions: [def('d1', [part('b1', hw(['h1', 2]))])] });
     const before = flatDocument(d).boards;
