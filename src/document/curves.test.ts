@@ -321,16 +321,16 @@ describe('a mirrored Bow is still a Bow when it spans the whole edge (fu 877 F3)
     expect(bowCurve(read!)).toEqual(rest);                                        // an edit keeps the stored flag
     expect(bowFields(stored, part)).toEqual(b);                                   // the unmirrored one: as ever, no `from`
   });
-  it.each(cases)('$name: a mirrored Bow SHORT of the whole edge is a different place, so it stays a plain curve', ({ b, part }) => {
+  it.each(cases)('$name: a mirrored Bow SHORT of the whole edge is read too, from: max at any span (fu 417)', ({ b, part }) => {
     const short = mirrorCurveCut({ id: 'w', ...bowCurve({ ...b, span: b.span - 1 }) }, b.along);
-    expect(bowFields(short, part)).toBeNull();
-    expect(deriveCurveKind(short, part)).toBeNull();
+    expect(bowFields(short, part)).toMatchObject({ span: b.span - 1, from: 'max' });
+    expect(deriveCurveKind(short, part)).toBe('bow');
     expect(bowFields(bowCurve({ ...b, span: b.span - 1 }), part)).toMatchObject({ span: b.span - 1 });  // from min: any span
   });
-  it('the whole edge is EXACT: an ulp short of the part is not it', () => {
+  it('a MAX-measured Bow is read whatever the part\'s length: the span is no longer tied to it (fu 417)', () => {
     const b = { through: 'thickness' as const, along: 'length' as const, side: 'min' as const, span: 30, rise: 0.5 };
     const mirrored = mirrorCurveCut({ id: 'w', ...bowCurve(b) }, 'length');
-    expect(bowFields(mirrored, { ...apron, length: 30 + 30 * Number.EPSILON })).toBeNull();
+    expect(bowFields(mirrored, { ...apron, length: 30 + 30 * Number.EPSILON })).toMatchObject({ span: 30, from: 'max' });
   });
 });
 

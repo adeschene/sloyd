@@ -998,3 +998,23 @@ describe('edging types minted for parts that never convert (code review R6, K1)'
     expect(r.doc.bandTypes.filter((t) => t.id !== BUILT_IN_BAND.id).every((t) => used.has(t.id))).toBe(true);
   });
 });
+
+describe('restoreCurves keeps today\'s match with a shifted original Bow (fu 417: model-facing, strict)', () => {
+  // A whole-edge Bow comes back from the model for a part whose ORIGINAL Bow sat at start 1 over the whole 19in (it ran
+  // 1in past the far end). Today `deriveCurveKind` does not read the original as a Bow, `worldOf` gives it no design form, and
+  // nothing matches: the converted Bow takes a FRESH id. Widening the readers must not make it match.
+  const shifted = { id: 'orig', through: 'thickness' as const, uFrom: 'min' as const, vFrom: 'min' as const, start: [1, 0] as [number, number],
+    segments: [{ type: 'line' as const, to: [1, 0.25] as [number, number] }, { type: 'arc' as const, to: [20, 0.25] as [number, number], side: 'right' as const, rise: 0.25 },
+      { type: 'line' as const, to: [20, 0] as [number, number] }, { type: 'line' as const, to: [1, 0] as [number, number] }] };
+  const p: GeneratedPart = { ...part('Rail', [0, 0, 0], [19, 0.75, 3.5]), curves: [{ kind: 'bow', dirs: ['-z', '+y'], values: [0.25] }],
+    carry: { frame: { posture: 'flat', rotation: 0, extents: [19, 0.75, 3.5] }, originalHoles: [], originalProfiles: [], originalCurves: [shifted], hadCurves: true,
+      curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [] } };
+  it('the converted Bow is fresh, not the shifted original', () => {
+    const out = designToDocument({ name: 'T', parts: [p], assemblies: [] });
+    expect(out.rejected).toEqual([]);
+    const b = flatDocument(out.doc).boards[0]!;
+    expect(b.curves).toHaveLength(1);
+    expect(b.curves[0]!.id).not.toBe('orig');
+    expect(b.curves[0]!.start).toEqual([0, 0]);
+  });
+});

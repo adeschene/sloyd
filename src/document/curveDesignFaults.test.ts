@@ -102,3 +102,18 @@ describe('curveDesignFaults (AI-curves spec §4.1)', () => {
     ]]);
   });
 });
+
+describe('a shifted Bow keeps today\'s place in a fault (fu 417: model-facing, strict)', () => {
+  it('a Bow at a start that runs off is reported as a plain curve, never as a bow', () => {
+    const b = createBoard({ id: 'r', name: 'Rail', length: 19, width: 3.5, thickness: 0.75, material: 'oak' });
+    // start 1, span 18 + 2 past the far end: runs off the part's length max end.
+    const c = { id: 'k0', through: 'thickness' as const, uFrom: 'min' as const, vFrom: 'min' as const, start: [1, 0] as [number, number],
+      segments: [{ type: 'line' as const, to: [1, 0.25] as [number, number] }, { type: 'arc' as const, to: [21, 0.25] as [number, number], side: 'right' as const, rise: 0.25 },
+        { type: 'line' as const, to: [21, 0] as [number, number] }, { type: 'line' as const, to: [1, 0] as [number, number] }] };
+    const flat = flatDocument(project([{ ...b, curves: [c] }]));
+    const out = curveDesignFaults(flat, flat.units);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.message).toMatch(/^Rail's curve on its thickness /);
+    expect(out[0]!.shown).toMatch(/^Rail's curve on its thickness /);
+  });
+});

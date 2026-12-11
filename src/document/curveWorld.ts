@@ -192,12 +192,15 @@ function worldOf(b: Board, c: Curve): WorldCurve | null {
   }
   if (kind === 'bow') {
     const f = bowFields(c, b)!;
-    if (f.span !== b[f.along]) return null;
+    // fu 417: model-facing, strict. A Bow at a start, or a MAX-measured one short of the edge, has no design form (as before).
+    if (f.start !== undefined || f.span !== b[f.along]) return null;
     const sideDim = uvDims(f.through).find((d) => d !== f.along)!;
     return { kind, dirs: [localToDir(b, sideDim, f.side), plusDir(b, f.through)], values: [f.rise] };
   }
   if (kind === 'corner') {
     const f = cornerFields(c)!;
+    // fu 417: model-facing, strict. A corner at an offset has no design form (never a corner at the part's corner).
+    if (f.start !== undefined) return null;
     const [u, v] = uvDims(f.through);
     const faces = [localToDir(b, u, f.uFrom), localToDir(b, v, f.vFrom)].sort((p, q) => DIRS.indexOf(p) - DIRS.indexOf(q));
     return { kind, dirs: faces, values: [f.radius] };
