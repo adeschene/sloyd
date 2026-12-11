@@ -100,6 +100,21 @@ export function isCountedType(t: HardwareType): boolean {
   return t.biscuit !== undefined || t.domino !== undefined || t.dowel !== undefined || t.cam === true;
 }
 
+/** Whether two types carry the SAME one marker (fu 1032): an equal `biscuit`, an equal `domino`, dowels within 1e-9, or both `cam`.
+ *  False for an unmarked type. The ONE marker-matching rule of the remembered joint-hardware prices; read through `rememberedFor` (exported with the first
+ *  consumer that needs it directly: `src/exports.allow.json` may only shrink). */
+function sameMarker(a: HardwareType, b: HardwareType): boolean {
+  if (a.biscuit !== undefined) return a.biscuit === b.biscuit;
+  if (a.domino !== undefined) return a.domino === b.domino;
+  if (a.dowel !== undefined) return b.dowel !== undefined && Math.abs(a.dowel - b.dowel) <= 1e-9;
+  return a.cam === true && b.cam === true;
+}
+
+/** The first entry of `list` carrying `t`'s marker (`sameMarker`), or undefined. */
+export function rememberedFor(t: HardwareType, list: readonly HardwareType[]): HardwareType | undefined {
+  return list.find((x) => sameMarker(t, x));
+}
+
 export function sameHardwareType(a: HardwareType, b: HardwareType): boolean {
   return a.id === b.id && a.name === b.name && a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && a.biscuit === b.biscuit && a.domino === b.domino && a.dowel === b.dowel && a.cam === b.cam && a.weight === b.weight;
 }

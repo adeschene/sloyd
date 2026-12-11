@@ -293,6 +293,9 @@ vi.mock('./storage', () => ({
     setMaterialLibrary: (m: import('./document/types').CustomMaterial[]) => setMaterialLibrary(m),
     getHardwareLibrary: () => getHardwareLibrary(),
     setHardwareLibrary: (t: import('./document/types').HardwareType[]) => setHardwareLibrary(t),
+    getJointHardware: async () => ({ types: [], readFailed: false }),
+    setJointHardware: async () => true,
+    watchSettings: () => () => {},
     // fu 529: no remembered label stock; a choice is accepted.
     getLabelStock: async () => null,
     getCustomLabelStock: async () => null,
