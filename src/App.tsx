@@ -17,7 +17,7 @@ import { LabelsSheet } from './panels/LabelsSheet';
 import { TapeReadout } from './panels/TapeReadout';
 import { GenerateDialog } from './panels/GenerateDialog';
 import { SettingsDialog } from './panels/SettingsDialog';
-import { MaterialsDialog } from './panels/MaterialsDialog';
+import { MaterialsDialog, type FreshStores } from './panels/MaterialsDialog';
 import { hardwareLinkedBy, hardwareUsedBy } from './document/hardware';
 import { defaultShop, type ShopSettings } from './document/purchase';
 import { useGenerations } from './useGenerations';
@@ -234,6 +234,15 @@ export default function App() {
     void storage.getMaterialLibrary().then(setLibrary);
     void storage.getHardwareLibrary().then(setHardwareLibrary);
   }, []);
+  // fu 1033: another tab changed a settings store; re-read it into state. (An open Materials & prices keeps its rows; its Save re-reads.)
+  useEffect(() => storage.watchSettings((which) => {
+    if (which === 'materials') void storage.getMaterialLibrary().then(setLibrary);
+    else if (which === 'hardware') void storage.getHardwareLibrary().then(setHardwareLibrary);
+    else if (which === 'shop') {
+      void storage.getShopSettings().then(({ settings, readFailed }) => { setShop(settings); setShopReadFailed(readFailed); });
+    }
+    // 'joint': the remembered joint hardware has no state here yet.
+  }), []);
   // Where focus was when the sheet or a dialog opened, so closing it puts
   // focus back. Captured HERE, in each opener, rather than in CutList's or a
   // dialog's mount effect: `inert` on the shell
@@ -1218,6 +1227,12 @@ export default function App() {
           solids={[...Object.keys(MATERIALS).filter((m) => !isSheetGood(m)), ...doc.materials.filter((m) => m.kind === 'solid').map((m) => m.id)]}
           // ONE Save (spec §4.1): the project's copies and band types in one edit (one undo entry), then the library, then the
           // prices. A failed browser write is reported and does not roll back the project edit.
+          readFresh={async (): Promise<FreshStores> => {
+            const [shopNow, materials, hardware, joint] = await Promise.all([
+              storage.getShopSettings(), storage.getMaterialLibrary(), storage.getHardwareLibrary(), storage.getJointHardware(),
+            ]);
+            return { shop: { settings: shopNow.settings, readFailed: shopNow.readFailed }, materials, hardware, joint };
+          }}
           onSave={async ({ shop: s, plan }) => {
             if (plan.project.length > 0 || plan.assign || plan.bandTypes || plan.hardwareTypes) {
               useStore.getState().applyMaterials(plan.project, plan.assign ?? undefined, plan.bandTypes ?? undefined, plan.hardwareTypes ?? undefined);

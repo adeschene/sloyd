@@ -90,6 +90,21 @@ export function defaultShop(): ShopSettings {
   return { layout: SHOP_LAYOUT, materials: Object.fromEntries(Object.keys(MATERIALS).map((m) => [m, defaultBuying(m)])) };
 }
 
+/**
+ * The shop settings a Save writes (fu 1033): what is stored NOW (`fresh`) with this Save's changes applied. `changed` is
+ * the material ids whose entry the person changed in the dialog (judged against what it opened with, not against
+ * `fresh`); each takes `saved`'s entry, or is removed when `saved` has none. Every other entry, and `extra`, are fresh's.
+ */
+export function mergeShop(fresh: ShopSettings, saved: ShopSettings, changed: ReadonlySet<string>): ShopSettings {
+  const materials = { ...fresh.materials };
+  for (const id of changed) {
+    const s = saved.materials[id];
+    if (s) materials[id] = s;
+    else delete materials[id];
+  }
+  return { layout: SHOP_LAYOUT, materials, ...(fresh.extra ? { extra: fresh.extra } : {}) };
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const validPrice = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;

@@ -1711,7 +1711,7 @@ src/
 │                     end AND it is the same part, so a hidden rim dashes continuously); PartDiagram draws hole ellipses
 │                     (rx = r·sx, ry = r·sy), centre crosses, dashed sides and the hole notes (keyed by row); a tilted bore's
 │                     ellipse as a `<path>` of TILT_ELLIPSE_POINTS points in user units and its slanted band (`quad`);
-│                     MaterialsDialog ("Materials & prices": built-in prices, the board-foot `Rough lumber (4/4, 5/4, 8/4…)` checkbox (aria `<Material>: rough lumber`, fu 271), custom definitions + prices, library rows;
+│                     MaterialsDialog (fu 1033: Save calls `readFresh` (App: the four storage getters; default: its own props) and plans `planSave`/`planHardwareLibrary` against THAT, refusing before `onSave`; prices are `mergeShop(fresh, saved, changed)` with `changed` judged against the parsed open-time buying (`openBuying`), a new row always changed; rows are never rebuilt while open; `FreshStores`). MaterialsDialog ("Materials & prices": built-in prices, the board-foot `Rough lumber (4/4, 5/4, 8/4…)` checkbox (aria `<Material>: rough lumber`, fu 271), custom definitions + prices, library rows;
 │                     one Save = one project edit + library + prices; refuses, never clamps) on materialsDraft.ts (THE
 │                     pure rows/refusals/planSave/rebaseRows) and MaterialDefinition; priceDraft.ts (THE price text, parse and keep
 │                     rule for all three sections: an untouched field keeps its stored price exactly, R13; every size field keeps its

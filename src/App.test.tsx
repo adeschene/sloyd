@@ -260,6 +260,7 @@ let hardwareLibrary: import('./document/types').HardwareType[] = [];
 let hardwareLibraryReadFailed = false;
 const getHardwareLibrary = vi.fn(async () => ({ types: hardwareLibrary, readFailed: hardwareLibraryReadFailed }));
 const setHardwareLibrary = vi.fn(async (t: import('./document/types').HardwareType[]) => { hardwareLibrary = t; return true; });
+let settingsWatcher: ((store: import('./storage/types').SettingsStore) => void) | null = null;
 const exportProject = vi.fn().mockResolvedValue(undefined);
 const exportImage = vi.fn().mockResolvedValue(undefined);
 const importProject = vi.fn();
@@ -295,7 +296,10 @@ vi.mock('./storage', () => ({
     setHardwareLibrary: (t: import('./document/types').HardwareType[]) => setHardwareLibrary(t),
     getJointHardware: async () => ({ types: [], readFailed: false }),
     setJointHardware: async () => true,
-    watchSettings: () => () => {},
+    watchSettings: (cb: (store: import('./storage/types').SettingsStore) => void) => {
+      settingsWatcher = cb;
+      return () => { if (settingsWatcher === cb) settingsWatcher = null; };
+    },
     // fu 529: no remembered label stock; a choice is accepted.
     getLabelStock: async () => null,
     getCustomLabelStock: async () => null,
@@ -1044,6 +1048,34 @@ describe('Materials & prices (lumber yield and cost spec §2.3, §4; custom mate
       fireEvent.change(screen.getByRole('textbox', { name: 'Glide: pack size' }), { target: { value: '6' } });
       await user.click(screen.getByRole('button', { name: 'Save' }));
       expect(await screen.findByText(/Could not save your hardware library: this browser is not letting Sloyd store settings\.$/)).toBeInTheDocument();
+    } finally { hardwareLibrary = []; }
+  });
+  it('Save writes the merged library: an entry another tab added after load is still there (fu 1033)', async () => {
+    hardwareLibrary = [{ id: 'hl-glide', name: 'Glide', packSize: 1, pricePerPack: null }];
+    try {
+      await mountWithOneBoard();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Cut list' }));
+      await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+      // Another tab adds a type after this tab loaded; the open dialog does not show it.
+      const pullT = { id: 'hl-pull', name: 'Pull', packSize: 1, pricePerPack: null };
+      hardwareLibrary = [...hardwareLibrary, pullT];
+      setHardwareLibrary.mockClear();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Glide: pack size' }), { target: { value: '4' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Materials and prices' })).toBeNull());
+      expect(setHardwareLibrary).toHaveBeenCalledWith([{ id: 'hl-glide', name: 'Glide', packSize: 4, pricePerPack: null }, pullT]);
+      expect(hardwareLibrary).toHaveLength(2);
+    } finally { hardwareLibrary = []; }
+  });
+  it("a watchSettings refresh shows another tab's hardware type in the Add menu (fu 1033)", async () => {
+    try {
+      await mountWithOneBoard();
+      const user = userEvent.setup();
+      hardwareLibrary = [{ id: 'hl-glide', name: 'Glide', packSize: 1, pricePerPack: null }];
+      await act(async () => { settingsWatcher!('hardware'); });
+      await user.click(screen.getByRole('button', { name: '+ Add hardware' }));
+      expect(await screen.findByRole('button', { name: /Glide/ })).toHaveTextContent('From your library');
     } finally { hardwareLibrary = []; }
   });
   it('a failed library write leaves the project edit standing; Save again adds no undo entry; a revert follows', async () => {

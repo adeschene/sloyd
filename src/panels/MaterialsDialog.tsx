@@ -8,7 +8,7 @@ import { CAM_TYPE_NOTE } from '../document/camJointText';
 import { HARDWARE_PRESETS } from '../document/hardwareModel';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from '../document/banding';
 import {
-  defaultBuying, DEFAULT_WASTE_FACTOR, WASTE_FACTOR_MAX, WASTE_FACTOR_MIN,
+  defaultBuying, mergeShop, DEFAULT_WASTE_FACTOR, WASTE_FACTOR_MAX, WASTE_FACTOR_MIN,
   type MaterialBuying, type ShopSettings, type StockBoard,
 } from '../document/purchase';
 import { IMPERIAL, formatLength, imperialAt, parseLength, type Units } from '../units/length';
@@ -66,9 +66,20 @@ interface Props {
   hardwareLibraryReadFailed?: boolean;
   /** The project's units: densities are shown and typed in lb/ft³ or kg/m³ (weight spec §5.3); sizes stay imperial (ruling P1). */
   units?: Units;
+  /** Reads every browser store as it is NOW (fu 1033): Save plans against this, not against the props the dialog opened with.
+   *  Default: the props themselves (tests that do not look at other tabs). */
+  readFresh?: () => Promise<FreshStores>;
   /** Resolves null on success, else the message to show (the dialog then stays open). */
   onSave: (out: { shop: ShopSettings; plan: SavePlan }) => Promise<string | null>;
   onClose: () => void;
+}
+
+/** The browser stores as read at the moment of a Save (fu 1033). `joint` is the remembered joint hardware (Task 4). */
+export interface FreshStores {
+  shop: { settings: ShopSettings; readFailed: boolean };
+  materials: { materials: CustomMaterial[]; readFailed: boolean };
+  hardware: { types: HardwareType[]; readFailed: boolean };
+  joint: { types: HardwareType[]; readFailed: boolean };
 }
 
 const nominalIn = (rows: readonly Row[], id: string) => rows.find((r) => r.id === id)?.draft.nominal ?? false;
@@ -137,7 +148,7 @@ function fromDraft(d: Draft): MaterialBuying | undefined {
 export function MaterialsDialog({
   shop, readFailed, project, library, libraryReadFailed, locked, newFor, newBand = null, onSave, onClose,
   bandTypes = DEFAULT_BAND_TYPES, parts = NO_PARTS, solids = BUILT_IN_SOLIDS,
-  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, hardwareLibrary = NO_HARDWARE, hardwareLibraryReadFailed = false, units = IMPERIAL,
+  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, hardwareLibrary = NO_HARDWARE, hardwareLibraryReadFailed = false, units = IMPERIAL, readFresh,
 }: Props) {
   const sheet = useRef<HTMLDivElement>(null);
   const newName = useRef<HTMLInputElement>(null);
@@ -150,6 +161,10 @@ export function MaterialsDialog({
   });
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
     Object.fromEntries([...builtIns, ...rows.map((r) => r.id)].map((m) => [m, toDraft(shop.materials[m] ?? defaultBuying(m, nominalIn(rows, m)))])));
+  // What each listed price SHOWED at open, parsed by the parser Save uses (so an untouched draft compares equal, inv 5):
+  // a material whose parsed entry still equals it is unchanged and keeps whatever is stored now (fu 1033).
+  const openBuying = useRef<Record<string, string | undefined> | null>(null);
+  if (openBuying.current === null) openBuying.current = Object.fromEntries(Object.entries(drafts).map(([m, d]) => [m, JSON.stringify(fromDraft(d))]));
   const [bandRows, setBandRows] = useState<BandRow[]>(() => {
     const r = initialBandRows(bandTypes);
     return newBand ? [...r, newBandRow(newBand, r)] : r;
@@ -281,20 +296,39 @@ export function MaterialsDialog({
   const save = async () => {
     if (!valid || 'refused' in result || (bandPlan !== null && 'refused' in bandPlan) || hardwareRefused !== null || hardwareLibraryRefused !== null) return;
     setSaving(true);
+    setError(null);
+    // fu 1033: plan against what is stored NOW. Every refusal happens before onSave, so a refused Save changes nothing.
+    const fresh = await (readFresh ?? (async (): Promise<FreshStores> => ({
+      shop: { settings: shop, readFailed },
+      materials: { materials: library, readFailed: libraryReadFailed },
+      hardware: { types: hardwareLibrary, readFailed: hardwareLibraryReadFailed },
+      joint: { types: [], readFailed: false },
+    })))();
+    const freshResult = planSave({ rows, library: fresh.materials.materials, libraryWritable: !libraryReadFailed && !fresh.materials.readFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
+    const freshHardware: ReturnType<typeof planHardwareLibrary> = locked || hardwareLibraryReadFailed || fresh.hardware.readFailed ? null
+      : planHardwareLibrary(hardwareRows, fresh.hardware.types, hardwareTypes, { units });
+    const hardwareRefusal = freshHardware !== null && 'refused' in freshHardware ? freshHardware.refused : null;
+    if ('refused' in freshResult || hardwareRefusal !== null) {
+      setError('refused' in freshResult ? freshResult.refused : hardwareRefusal);
+      setSaving(false);
+      return;
+    }
     const listed = new Set(keys);
+    // Stored entries for ids this dialog does not list ride through; the parsed entries of every listed id are this Save's own.
+    const saved: ShopSettings = {
+      layout: 1,
+      materials: { ...Object.fromEntries(Object.entries(shop.materials).filter(([k]) => !listed.has(k))), ...(parsed as Record<string, MaterialBuying>) },
+      ...(shop.extra ? { extra: shop.extra } : {}),
+    };
+    // Changed = parsed differs from what it showed at open, or it has no open-time entry (a row added since, or any new row).
+    const changed = new Set(keys.filter((m) => {
+      const was = openBuying.current![m];
+      return was === undefined || was !== JSON.stringify(parsed[m]) || rows.find((r) => r.id === m)?.source === 'new';
+    }));
     const message = await onSave({
-      shop: {
-        layout: 1,
-        // Stored entries for ids this dialog does not list (a library material deleted earlier, one used only by
-        // another project) ride through; the parsed entries of every listed id win over them (task 3's rule).
-        materials: {
-          ...Object.fromEntries(Object.entries(shop.materials).filter(([k]) => !listed.has(k))),
-          ...(parsed as Record<string, MaterialBuying>),
-        },
-        ...(shop.extra ? { extra: shop.extra } : {}),
-      },
-      plan: { ...result, bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan,
-        hardwareLibrary: hardwareLibraryPlan !== null && 'refused' in hardwareLibraryPlan ? null : hardwareLibraryPlan },
+      shop: mergeShop(fresh.shop.settings, saved, changed),
+      plan: { ...freshResult, bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan,
+        hardwareLibrary: freshHardware !== null && 'refused' in freshHardware ? null : freshHardware },
     });
     setSaving(false);
     if (message === null) onClose();
