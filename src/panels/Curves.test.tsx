@@ -262,6 +262,24 @@ describe('a Bow between the shoulders (fu 417)', () => {
     expect(screen.getByText('Runs past the shoulders — change the Rise to refit it between them.')).toBeInTheDocument();
     expect(screen.queryByText(/^Spans /)).toBeNull();
   });
+  it('R9: a start-0 Bow inside a one-shoulder run says Spans, not "past the shoulders"', () => {
+    open(createBoard({ id: 'apron', name: 'Rail', length: 19, width: 3.5, thickness: 0.75, rectTenons: [tenon('max')], curves: [bowAt(0, 10)] }));
+    expect(screen.getByText('Spans 10" of this 19" length — change the Rise to refit it.')).toBeInTheDocument();
+    expect(screen.queryByText(/past the shoulders/)).toBeNull();
+  });
+  it('the Bow preset says "between the shoulders" on a shouldered rail', async () => {
+    const user = userEvent.setup();
+    open(rail(null));
+    await user.click(screen.getByRole('button', { name: '+ Add curve' }));
+    expect(screen.getByText('The width min side bowed between the shoulders')).toBeInTheDocument();
+    expect(screen.queryByText('The whole width min side bowed')).toBeNull();
+  });
+  it('the Bow preset keeps today\'s detail on a plain rail', async () => {
+    const user = userEvent.setup();
+    open(rail(null, false));
+    await user.click(screen.getByRole('button', { name: '+ Add curve' }));
+    expect(screen.getByText('The whole width min side bowed')).toBeInTheDocument();
+  });
   it('a literal Bow says where it starts', () => {
     open(rail(bowAt(2, 10), false));
     expect(screen.getByText('Starts 2" from the length min end — not on a shoulder; edits keep its place.')).toBeInTheDocument();

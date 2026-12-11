@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import { archCurve, bowCurve, bowFields, cornerCurve, cornerFields, curveKindChoice, defaultBow, defaultCorner, defaultCorners } from './curves';
 import { bowOnRun, bowPlace, cornerOnRun, cornerPlace, curveAsOnRun, defaultBowOnRun, defaultCornerOnRun, defaultCornersOnRun } from './curvePlace';
+import { curveLines } from './curveText';
+import { IMPERIAL } from '../units/length';
 import { rebaseCurves } from './resizeEnd';
 import type { Board, CurveCut, Cut, CutFrom, Dimension } from './types';
 
@@ -147,6 +149,26 @@ describe('cornerOnRun (fu 417)', () => {
     const was = at('min');
     expect(cornerOnRun({ ...was, radius: 0.25 }, t, was)).toEqual(cornerCurve({ ...was, radius: 0.25 }));
   });
+  it('R10: a Radius edit keeps a no-start corner on a tenoned end as it is stored (no start), while the Corner select still lands it on the shoulder', () => {
+    const was = cornerFields(cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 0.5 }))!;
+    expect(cornerPlace(was, t)).toBe('corner');
+    const edited = cornerOnRun({ ...was, radius: 0.25 }, t, was);
+    expect(cornerFields(edited)!.start).toBeUndefined();
+    expect(edited).toEqual(cornerCurve({ ...was, radius: 0.25 }));
+    expect(cornerFields(cornerOnRun({ ...was, uFrom: 'max' }, t, was))).toMatchObject({ uFrom: 'max', start: { dim: 'length', at: 1 } });
+  });
+  it('R10: a Radius edit keeps a literal corner and a shoulder corner exactly as stored too', () => {
+    const lit = cornerFields(cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 0.5, start: { dim: 'length', at: 4 } }))!;
+    expect(cornerOnRun({ ...lit, radius: 0.25 }, t, lit)).toEqual(cornerCurve({ ...lit, radius: 0.25 }));
+  });
+  it('R11: a corner with a start never joins the collapse: four default corners on a rail tenoned at BOTH ends are four lines', () => {
+    const b = { ...rail(19, [...tenonWaste(0, 1), ...tenonWaste(18, 1)]) };
+    const four = defaultCornersOnRun(b);
+    expect(four.every((c) => cornerFields(c)!.start !== undefined)).toBe(true);
+    const lines = curveLines({ ...b, curves: four.map((c, i) => ({ id: `c${i}`, ...c })) }, IMPERIAL);
+    expect(lines).toHaveLength(4);
+    expect(lines.some((l) => l.startsWith('Round all four'))).toBe(false);
+  });
   it('a literal corner keeps its start through any edit', () => {
     const was = cornerFields(cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 0.5, start: { dim: 'length', at: 4 } }))!;
     expect(cornerPlace(was, t)).toBe('literal');
@@ -155,6 +177,20 @@ describe('cornerOnRun (fu 417)', () => {
   it('a stored corner (no start) on a part with no shoulder is as before', () => {
     const was = cornerFields(cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 0.5 }))!;
     expect(cornerOnRun({ ...was, radius: 1 }, rail(30), was)).toEqual(cornerCurve({ ...was, radius: 1 }));
+  });
+});
+
+describe('R9: bowPlace short vs across (fu 417)', () => {
+  const tenoned = (cuts: Cut[]) => rail(19, cuts);
+  it('a start-0 Bow inside a one-shoulder run is short, and its next edit refits it onto the run', () => {
+    const b = tenoned(tenonWaste(18, 1));
+    const f = bowFields(bowCurve({ ...BOW, span: 10 }), b)!;
+    expect(bowPlace(f, b)).toBe('short');
+    expect(bowFields(bowOnRun({ ...f, rise: 0.3 }, b, f), b)).toMatchObject({ rise: 0.3, span: 18 });
+  });
+  it('a whole-edge Bow on a tenoned rail is still across', () => {
+    const b = tenoned([...tenonWaste(0, 1), ...tenonWaste(18, 1)]);
+    expect(bowPlace(bowFields(bowCurve({ ...BOW, span: 19 }), b)!, b)).toBe('across');
   });
 });
 

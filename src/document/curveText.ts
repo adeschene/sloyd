@@ -145,7 +145,7 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
         return `${head} from ${f(a)} to ${f(a + bow.span)} from the ${bow.along} ${bow.from ?? 'min'} ${endWord(bow.along)} (radius ${r})${through}`;
       }
       case 'edge': return `${head} (radius ${r})${through}`;
-      case 'short': return `${head} over ${f(bow.span)} from the ${bow.along} min ${endWord(bow.along)} (radius ${r})${through}`;
+      case 'short': return `${head} over ${f(bow.span)} from the ${bow.along} ${bow.from ?? 'min'} ${endWord(bow.along)} (radius ${r})${through}`;
     }
   }
   const corner = cornerFields(c);

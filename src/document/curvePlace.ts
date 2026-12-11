@@ -9,8 +9,8 @@ import { endShoulder, runOf } from './shoulders';
 // a `curves` -> `shoulders` import made that cycle change what the biscuit modules computed at load (155 tests). `curves.ts` stays a leaf.
 
 /** Where a Bow sits on its part (fu 417), in the person's terms: `edge` the whole edge on a part with no shoulder; `shoulders` the
- *  run between the shoulders (`runOf`); `across` a start-0 Bow on a part with a shoulder that is not the run (it runs past a
- *  tenon: its next edit refits it); `short` a start-0 Bow short of a shoulder-free edge (a resize's); `literal` anything else, a
+ *  run between the shoulders (`runOf`); `across` a start-0 Bow whose extent passes a shoulder (it runs past a
+ *  tenon: its next edit refits it); `short` a start-0 Bow that passes no shoulder yet is not the whole edge (a resize's); `literal` anything else, a
  *  non-zero start that misses the run. Min-measured, mirrored when the Bow is measured from max. */
 type BowPlace = 'edge' | 'shoulders' | 'across' | 'short' | 'literal';
 export function bowPlace(f: BowFields, b: Board): BowPlace {
@@ -21,7 +21,8 @@ export function bowPlace(f: BowFields, b: Board): BowPlace {
   const run = runOf(b, f.along, { dim: other, side: f.side });
   if (run.shouldered && Math.abs(lo - run.lo) <= CURVE_EPS && Math.abs(hi - run.hi) <= CURVE_EPS) return 'shoulders';
   if (f.start === undefined) {
-    if (run.shouldered) return 'across';
+    // Ruling R9: `across` only when the extent really passes a shoulder; a start-0 Bow that stays inside the run is `short`.
+    if (run.shouldered && (lo < run.lo - CURVE_EPS || hi > run.hi + CURVE_EPS)) return 'across';
     return Math.abs(f.span - L) <= CURVE_EPS ? 'edge' : 'short';
   }
   return 'literal';
@@ -78,14 +79,14 @@ const withStart = (f: CornerFields, b: Board, dim: Dimension): CornerFields => {
   return start ? { ...rest, start } : rest;
 };
 
-/** The Corner select's writer: a `literal` corner (judged on `was`) keeps its `start` as stored; any other lands at the
+/** The Corner select's writer: a `literal` corner (judged on `was`), or any corner whose flags did not change (a Radius edit, R10),
+ *  keeps its `start` as stored; any other lands at the
  *  shoulder of the chosen corner's end on the dimension it was on (`was.start.dim`, else u), or at the corner on a part with no
  *  shoulder there. */
 export function cornerOnRun(f: CornerFields, b: Board, was: CornerFields = f): Draft {
-  const place = cornerPlace(was, b);
-  if (place === 'literal') return cornerCurve(f);
-  // Already on the shoulder and the corner has not moved (a Radius edit): the stored offset, exactly.
-  if (place === 'shoulder' && f.uFrom === was.uFrom && f.vFrom === was.vFrom && f.through === was.through) return cornerCurve(f);
+  if (cornerPlace(was, b) === 'literal') return cornerCurve(f);
+  // Ruling R10: the corner has not moved (a Radius edit): the stored place, exactly, whatever it is (a no-start corner stays so).
+  if (f.uFrom === was.uFrom && f.vFrom === was.vFrom && f.through === was.through) return cornerCurve(f);
   return cornerCurve(withStart(f, b, was.start?.dim ?? uvDims(f.through)[0]));
 }
 

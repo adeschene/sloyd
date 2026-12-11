@@ -230,12 +230,15 @@ export function Curves({ board }: { board: Board }) {
     const arch = placed(one(defaultArch(board)));
     const notch = placed(one(defaultNotch(board)));
     const bow = placed(one(defaultBowOnRun(board)));
+    // On a shouldered run the preset lands between the shoulders (`bowPlace` of its own result), and its detail says so.
+    const bowFits = bow?.[0] ? bowFields(bow[0], board) : null;
+    const bowDetail = bowFits && bowPlace(bowFits, board) === 'shoulders' ? 'The width min side bowed between the shoulders' : 'The whole width min side bowed';
     const corner = placed(one(defaultCornerOnRun(board)));
     const corners = placed(defaultCornersOnRun(board));
     return [
       ...(fits(arch) ? [{ label: 'Arch', detail: 'An arch along the width min side', run: () => setError(addCurves(board.id, arch)) }] : []),
       ...(fits(notch) ? [{ label: 'Half-round notch', detail: `A half circle ${formatLength(2, units)} wide, centred`, run: () => setError(addCurves(board.id, notch)) }] : []),
-      ...(fits(bow) ? [{ label: 'Bow', detail: 'The whole width min side bowed', run: () => setError(addCurves(board.id, bow)) }] : []),
+      ...(fits(bow) ? [{ label: 'Bow', detail: bowDetail, run: () => setError(addCurves(board.id, bow)) }] : []),
       ...(fits(corner) ? [{ label: 'Rounded corner', detail: 'One corner', run: () => setError(addCurves(board.id, corner)) }] : []),
       ...(fits(corners) ? [{ label: 'Rounded corners', detail: 'All four corners', run: () => setError(addCurves(board.id, corners)) }] : []),
     ];

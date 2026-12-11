@@ -49,13 +49,14 @@ function railAndLegs(length: number, ends: End, from: 'min' | 'max'): FlatDocume
 const tenon = (doc: FlatDocument, L: number) => {
   const sites = findSites(doc);
   const mine = sites.filter((s) => doc.boards[s.enter].name === 'Rail');
-  if (mine.length === 0) throw new Error("no site " + JSON.stringify(sites.map((s) => [s.enter, s.receive ?? Object.keys(s)])) + JSON.stringify(doc.boards.map((b) => [b.name, b.position, boardExtents(b)])));
+  if (mine.length === 0) throw new Error('no joinery site for the rail');
   const choices: JointChoice[] = mine.map((s) => ({ site: s.id, joint: 'mortise-tenon', tenonLength: L }));
   return applyJoints(doc, sites, choices);
 };
 const railOf = (doc: FlatDocument) => doc.boards.find((b) => b.name === 'Rail')!;
 
 let measured = 0;
+let cases = 0;
 const edgeOf = (): Edge => ({ dim: 'thickness', side: 'min' });
 
 describe.each(SIZES)('a Bow between the shoulders, $label', ({ length, L }) => {
@@ -72,6 +73,10 @@ describe.each(SIZES)('a Bow between the shoulders, $label', ({ length, L }) => {
       const lo = from === 'max' ? rail.length - (f.start ?? 0) - f.span : f.start ?? 0;
       const sMin = endShoulder(rail, 'length', 'min', edgeOf());
       const sMax = endShoulder(rail, 'length', 'max', edgeOf());
+      // The free end of a one-end rail has no shoulder (nothing to land on there).
+      if (ends === 'min') expect(sMax).toBeNull();
+      if (ends === 'max') expect(sMin).toBeNull();
+      cases++;
       measured = Math.max(measured, Math.abs((sMin ?? 0) - lo), Math.abs((sMax ?? rail.length) - (lo + f.span)));
 
       const next = bowOnRun({ ...f, rise: 0.4 }, rail);
@@ -92,6 +97,7 @@ describe.each(SIZES)('a Bow between the shoulders, $label', ({ length, L }) => {
 describe('D6 measurement', () => {
   it('the largest |shoulder - Bow start| across the sweep stays within 1e-9', () => {
     // Runs after the sweep above (file order).
-    expect(measured).toBeLessThanOrEqual(1e-9);
+    expect(cases).toBe(18);
+    expect(measured).toBe(0);
   });
 });

@@ -62,7 +62,8 @@ function cutShoulder(b: Board, d: Dimension, end: CutFrom, edge: CurveEdge): num
  *   the curve's edge. Refused: box-joint sockets (the remainder is in pieces), a full-length rabbet or groove along a long
  *   edge (it does not cut the edge back at the end), a notch on the opposite edge, a half-lap leaving the edge whole, two end
  *   cuts of different depths.
- * - (b) A stored rect tenon (faulted or not: its length declares the shoulder). Length ends only. On a square end the
+ * - (b) A stored rect tenon (faulted or not: its length declares the shoulder). Length ends only. It is edge-blind on purpose: bowing
+ *   into a tenon would fault it, so the shoulder holds on every edge. On a square end the
  *   shoulder is `length` of the tenon from the end. On an end with an angle cut the plane's foot on the edge is not
  *   well defined here, so (b) gives nothing (Claude's call, spec D1(b)'s "or null").
  * - (c) A round tenon (faulted or not), length ends only: `shoulderAt`.

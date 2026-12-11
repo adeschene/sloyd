@@ -3,6 +3,9 @@ import { archCurve, bowCurve, cornerCurve, createBoard } from './document';
 import { curveLine, curveLines } from './curveText';
 import { PROFILE_EDGES, canonicalRun, profileCurve, profileFromFields, type ProfileFields } from './profiles';
 import { curveFaults, deriveCurveKind } from './curves';
+import { holeFaults } from './holeFaults';
+import { holeFaultText } from './holeText';
+import type { HoleRow } from './types';
 import type { CurveCut, ProfileCut, ProfileEnd } from './types';
 import { IMPERIAL } from '../units/length';
 import { ARCH, CORNER } from './curveFixtures';
@@ -398,7 +401,10 @@ describe('a Bow or corner between the shoulders (fu 417, D5: copy is a proposal)
   });
   it('a shifted Bow whose span is an ulp off still reads as between the shoulders (n3)', () => {
     const b = rail({ rectTenons: [tenon('min', 0.1), tenon('max', 0.1)] });
-    expect(curveLine(b, bow(0.1, 18.8), IMPERIAL)).toContain('between the shoulders');
+    // 1e-12 is an ulp-scale error no exact `span === L - 2 * 0.1` branch survives; CURVE_EPS absorbs it.
+    expect(0.1 + (18.8 + 1e-12)).not.toBe(18.9);
+    expect(curveLine(b, bow(0.1, 18.8 + 1e-12), IMPERIAL)).toContain('between the shoulders');
+    expect(curveLine(b, bow(0.1, 18.8 + 1e-12, { from: 'max' }), IMPERIAL)).toContain('between the shoulders');
   });
   it('a corner at the shoulder, and a literal one', () => {
     const c = (at: number) => ({ id: 'c', ...cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 1, start: { dim: 'length', at } }) });
@@ -421,5 +427,20 @@ describe('a Bow or corner between the shoulders (fu 417, D5: copy is a proposal)
   it('a hole meeting a shifted Bow says "the bow" (the words follow deriveCurveKind)', () => {
     const b = { ...both, curves: [bow(1, 17)] };
     expect(deriveCurveKind(b.curves[0]!, b)).toBe('bow');
+    const bore: HoleRow = { id: 'h1', face: 'thickness', from: 'min', diameter: 0.0625, depth: 0.0625, along: 'length', alongFrom: 'min', station: 9.5, count: 1, pitch: 0, acrossFrom: 'min', inset: 0 };
+    const f = holeFaults(b, bore).find((x) => x.curve)!;
+    expect(f).toBeDefined();
+    expect(holeFaultText(f, bore)).toBe('hole 1 runs into the bow');
+  });
+  it('a MAX-measured short Bow reads from the max end (a mirrored copy of a resized rail)', () => {
+    const p = rail();
+    expect(curveLine(p, bow(0, 18, { from: 'max' }), IMPERIAL)).toBe('Bow the width min side 1/2" over 18" from the length max end (radius 81-1/4")');
+    expect(curveLine(p, bow(0, 18, { from: 'max' }), MM)).toBe('Bow the width min side 13 mm over 457 mm from the length max end (radius 2064 mm)');
+    expect(curveLine(p, bow(0, 18), IMPERIAL)).toBe('Bow the width min side 1/2" over 18" from the length min end (radius 81-1/4")');
+  });
+  it('R9: a start-0 Bow that passes no shoulder is short, not across (a max shoulder only)', () => {
+    const maxOnly = rail({ rectTenons: [tenon('max', 1)] });
+    expect(curveLine(maxOnly, bow(0, 10), IMPERIAL)).toBe('Bow the width min side 1/2" over 10" from the length min end (radius 25-1/4")');
+    expect(curveLine(maxOnly, bow(0, 10), MM)).toBe('Bow the width min side 13 mm over 254 mm from the length min end (radius 641 mm)');
   });
 });
