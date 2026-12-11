@@ -151,7 +151,8 @@ export function rebaseHardwareRows(rows: readonly HardwareRow[], types: readonly
       const marked = t.biscuit !== undefined || t.domino !== undefined || t.dowel !== undefined || t.cam === true;
       return [{ ...r, source: 'project', original: t, deleted: false, addToLibrary: meant && !marked && !clash && !(l && sameHardwareType(l, t)) }];
     }
-    if (l) return [{ ...r, source: 'library', original: l, addToLibrary: false }];
+    // A deleted PROJECT row that becomes a library row is not a library delete (spec §2): only a library row's own Delete is.
+    if (l) return [{ ...r, source: 'library', original: l, addToLibrary: false, deleted: r.source === 'library' && r.deleted }];
     return r.source === 'new' ? [r] : [];
   });
 }

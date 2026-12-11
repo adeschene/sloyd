@@ -872,6 +872,16 @@ describe('MaterialsDialog — the hardware library (hardware library spec §2)',
     expect(screen.getByText('Your library already has a hardware type called "hinge" — rename one first.')).toBeInTheDocument();
     expect(saveBtn()).toBeDisabled();
   });
+  it('an added type and the newHardware row render before the Your library heading', () => {
+    openLib({ newHardware: true });
+    const before = (el: HTMLElement, heading: HTMLElement) => Boolean(el.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const heading = () => section().getByText('Your library');
+    expect(before(section().getByRole('textbox', { name: 'Other: name' }), heading())).toBe(true);
+    fireEvent.click(section().getByRole('button', { name: '+ Add hardware type ▾' }));
+    fireEvent.click(section().getByRole('button', { name: 'Screw' }));
+    expect(before(section().getByRole('textbox', { name: 'Screw: name' }), heading())).toBe(true);
+    expect(before(section().getByRole('textbox', { name: 'Pull: name' }), heading())).toBe(false);
+  });
   it('a failed read shows the line and no library rows, and plans no library', async () => {
     const { onSave } = openLib({ hardwareLibraryReadFailed: true });
     expect(screen.getByText('Your hardware library could not be read, so it is left as it is.')).toBeInTheDocument();

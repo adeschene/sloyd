@@ -16,6 +16,12 @@ export function initialRowsWithLibrary(project: readonly HardwareType[], library
   return [...initialHardwareRows(project, units), ...library.filter((t) => !ids.has(t.id)).map((t) => rowOf(t, units, 'library'))];
 }
 
+/** `rows` with `row` added after the last project / new row, so it never lands under the `Your library` heading. */
+export function withAddedHardwareRow(rows: readonly HardwareRow[], row: HardwareRow): HardwareRow[] {
+  const at = rows.findIndex((r) => r.source === 'library');
+  return at < 0 ? [...rows, row] : [...rows.slice(0, at), row, ...rows.slice(at)];
+}
+
 /** A project row takes the library entry's text; its `original` stays the project's copy (so Save writes the PROJECT), and
  *  `from` keeps the entry's exact numbers so an untouched field writes them back (inv 5). */
 export function libraryVersionOfHardware(r: HardwareRow, library: readonly HardwareType[], units: Units = IMPERIAL): HardwareRow {

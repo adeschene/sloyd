@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hardwareRowRefusal, newHardwareRow, planHardwareTypes, rebaseHardwareRows } from './hardwareTypesDraft';
-import { hardwareRowNotes, initialRowsWithLibrary, planHardwareLibrary, libraryVersionOfHardware } from './hardwareLibraryDraft';
+import { hardwareRowNotes, initialRowsWithLibrary, planHardwareLibrary, libraryVersionOfHardware, withAddedHardwareRow } from './hardwareLibraryDraft';
 import type { HardwareType } from '../document/types';
 
 const hinge: HardwareType = { id: 'h', name: 'Hinge', packSize: 2, pricePerPack: 3.5 };
@@ -109,5 +109,25 @@ describe('the hardware library rows (hardware library spec §2)', () => {
     expect(next[1]).toMatchObject({ source: 'library', original: lib2 });
     expect(next[2]).toMatchObject({ source: 'project', original: stored, addToLibrary: true });
     expect(next[0]!.addToLibrary).toBe(false);
+  });
+});
+
+describe('fix round 1 (review)', () => {
+  it('a added row lands before the library rows', () => {
+    const rows = initialRowsWithLibrary([hinge], [pull]);
+    const fresh = newHardwareRow({ name: 'Glide', packSize: 4 }, rows);
+    expect(withAddedHardwareRow(rows, fresh).map((r) => r.source)).toEqual(['project', 'new', 'library']);
+    expect(withAddedHardwareRow(withAddedHardwareRow(rows, fresh), newHardwareRow({ name: 'Screw', packSize: 1 }, rows)).map((r) => r.source)).toEqual(['project', 'new', 'new', 'library']);
+  });
+  it('a deleted project row the library holds becomes a live library row on rebase; a retry leaves the library entry', () => {
+    const rows = initialRowsWithLibrary([hinge], [hinge]).map((r) => ({ ...r, deleted: true }));
+    const next = rebaseHardwareRows(rows, [], [hinge]);
+    expect(next).toHaveLength(1);
+    expect(next[0]).toMatchObject({ source: 'library', deleted: false });
+    expect(planHardwareLibrary(next, [hinge], [])).toBeNull();
+  });
+  it('a library row\'s own failed delete stays deleted on rebase', () => {
+    const rows = initialRowsWithLibrary([], [pull]).map((r) => ({ ...r, deleted: true }));
+    expect(rebaseHardwareRows(rows, [], [pull])[0]!.deleted).toBe(true);
   });
 });

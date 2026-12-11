@@ -28,7 +28,7 @@ import {
 import {
   hardwareFieldValid, weighsAsHardware, newHardwareRow, planHardwareTypes, rebaseHardwareRows, type HardwareField, type HardwareRow,
 } from './hardwareTypesDraft';
-import { hardwareRowNotes, initialRowsWithLibrary, planHardwareLibrary, libraryVersionOfHardware } from './hardwareLibraryDraft';
+import { hardwareRowNotes, initialRowsWithLibrary, planHardwareLibrary, libraryVersionOfHardware, withAddedHardwareRow } from './hardwareLibraryDraft';
 
 interface Props {
   shop: ShopSettings;
@@ -159,9 +159,9 @@ export function MaterialsDialog({
   const [hardwareRows, setHardwareRows] = useState<HardwareRow[]>(() => {
     // A failed read lists no library rows (the library is left as it is).
     const r = initialRowsWithLibrary(hardwareTypes, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, units);
-    return newHardware ? [...r, newHardwareRow(OTHER_PRESET, r)] : r;
+    return newHardware ? withAddedHardwareRow(r, newHardwareRow(OTHER_PRESET, r)) : r;
   });
-  const [newHardwareId] = useState<string | null>(() => (newHardware ? hardwareRows[hardwareRows.length - 1]!.id : null));
+  const [newHardwareId] = useState<string | null>(() => (newHardware ? hardwareRows.find((r) => r.source === 'new')!.id : null));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // A Save that reported a failure leaves the dialog open over a CHANGED project (App applies the project edit
@@ -513,7 +513,7 @@ export function MaterialsDialog({
         );
       })}
       <Popover label="+ Add hardware type ▾"
-        items={HARDWARE_PRESETS.map((p) => ({ label: p.name, run: () => setHardwareRows((all) => [...all, newHardwareRow(p, all)]) }))} />
+        items={HARDWARE_PRESETS.map((p) => ({ label: p.name, run: () => setHardwareRows((all) => withAddedHardwareRow(all, newHardwareRow(p, all))) }))} />
     </fieldset>
   );
 
