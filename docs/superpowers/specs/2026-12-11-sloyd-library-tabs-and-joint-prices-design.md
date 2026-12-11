@@ -138,7 +138,7 @@ MARKER matching in place of id matching:
   list, never by an id from open time (builder check Q5); two tabs adding the same marker: the later Save's numbers win.
 - A remembered entry whose marker a project type has is NOT a separate row: it is folded into that project row's note. Only
   entries with no project type of their marker show under `Your library` (builder check Q4).
-- Its own planner (`planRememberedHardware`, beside `planHardwareLibrary`) and its own parse of the row's fields; a Domino or
+- Its own planner (`planJointHardware`, beside `planHardwareLibrary`) and its own parse of the row's fields; a Domino or
   dowel row shows no weight field (as today, `weighsAsHardware`). Row variant: the builder's.
 - Remembered entries this project has no type for show under `Your library` like library types, with `Delete`. Their name is
   shown but not editable (it is never copied anywhere; Claude's call); pack size, price and — biscuit and cam — weight are.
