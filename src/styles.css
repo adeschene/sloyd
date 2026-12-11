@@ -1561,6 +1561,8 @@ select.input { cursor: pointer; }
 /* The Edge banding section (edge banding spec §5.2): one wrapping row per band type, a rule between rows. */
 .band-type { display: flex; flex-wrap: wrap; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--rule-soft); }
 .band-type .input.band-name { width: 11em; }
+/* A remembered joint price's name is text, and a row's notes sit inline: both keep the labels' gap (fu 1032). */
+.band-type > span.band-name, .band-type > .material-note { margin-right: 12px; }
 .band-kind { margin: 4px 12px 4px 0; color: var(--ink-dim); }
 .band-type.is-deleted .band-name { text-decoration: line-through; color: var(--ink-dim); }
 .band-types .popover { margin-top: 8px; }
