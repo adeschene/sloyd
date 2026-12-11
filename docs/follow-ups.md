@@ -5666,7 +5666,7 @@ expectations corrected ($21 → $18 for 40/40/30 on 1×6: two 6′; the total $1
 **271. Rough thickness classes (4/4, 8/4) as named stock** for board-foot materials, and a thickness the user does not
 stock (a 5/8" walnut part is priced as 5/8" stock). **Status:** open.
 **Status:** open (feature; needs a spec). (triaged 2026-10-16)
-**Status:** BUILT 2026-12-11 on branch `followups-2026-12-11d` (NOT merged): board-foot materials buy rough lumber in quarters (4/4, 5/4, 6/4, 8/4 … 16/4; `Rough lumber (4/4, 5/4, 8/4…)` checkbox in Materials & prices, on by default, stored only as `rough: false`); thin parts fold into the class that holds them, a part too thin for any class keeps its own line; no schema change. Spec `docs/superpowers/specs/2026-12-11-sloyd-rough-quarters-design.md`. Residue 1026–1028; copy review 1029.
+**Status:** BUILT 2026-12-11 on branch `followups-2026-12-11d` (NOT merged): board-foot materials buy rough lumber in quarters (4/4, 5/4, 6/4, 8/4 … 16/4; `Rough lumber (4/4, 5/4, 8/4…)` checkbox in Materials & prices, on by default, stored only as `rough: false`); classes are decided per board by its own exact thickness (a cut-list group may feed two class lines); thin pieces (splines, keys, loose tenons) fold into the class line that holds them, and keep an own line only when their material has no class line that can host them; no schema change. Spec `docs/superpowers/specs/2026-12-11-sloyd-rough-quarters-design.md`. Residue 1026–1028; copy review 1029.
 
 **272. The Lumber & prices dialog is long on a small screen** (fourteen pine sizes; it scrolls). Not judged on a phone.
 **Status:** open, cosmetic.
@@ -13722,5 +13722,6 @@ gone); and the Hardware link line's `, rounded up`
 **1028. Quarters for by-the-piece stock (found by fu 271; feature-sized, ask first).** Quarters apply to board-foot materials only; a material sold by the piece (a plan per preferred opener, fu 269) keeps pricing at its stated thicknesses.
 **Status:** open (feature; ask first).
 
-**1029. Copy review: the words new in fu 271 (rough quarters).** Drafts, for the user's eye: the Materials & prices checkbox `Rough lumber (4/4, 5/4, 8/4…)` (accessible name `<Material>: rough lumber`); the class line `Walnut — 4/4 (5/8", 3/4" parts): buy …`; the own line for a part too thin for any class `Walnut 4/4 — 1/8" splines`; and the note `<Material>: thicker than 16/4, priced at its own thickness`.
+**1029. Copy review: the words new in fu 271 (rough quarters).** Drafts, for the user's eye: the Materials & prices checkbox `Rough lumber (4/4, 5/4, 8/4…)` (accessible name `<Material>: rough lumber`); the class line `Walnut — 4/4 (5/8", 3/4" parts): buy …`; the own line for a thin piece (spline, key, loose tenon) whose material has no class line that can host it `Walnut 4/4 — 1/8" splines`; and the note `Walnut — 4": thicker than 16/4, priced at its own thickness`.
+For the user's eye too: on a rough line "net" is the tallied volume before waste, so a 3/4" walnut group that shows 1.50 bd ft in the cut list reads "2.00 bd ft net" in Buying (tallied at 1"). Proposed alternative wording, offered and NOT applied: `(2.00 bd ft at 4/4 × 1.3)`.
 **Status:** open (to show the user before merge).

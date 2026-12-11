@@ -35,8 +35,9 @@ the waste factor. fu 271 asks for the rough thickness classes (4/4, 8/4) a perso
   4/4 1" 13/16"; 5/4 1-1/4" 1-1/16"; 6/4 1-1/2" 1-5/16"; 8/4 2" 1-3/4"; 10/4 2-1/2" 2-3/16"; 12/4 3" 2-3/4"; 16/4 4" 3-3/4".
   A part's class is the FIRST whose surfaced thickness is at least the part's (`thickEnough`: exact + EPS imperial, whole mm metric).
   Below 4/4 is tallied as 4/4 (a yard's 1" minimum); there is no thinner class.
-- **Counting.** Per material, the cut-list groups (material × finished thickness) are re-bucketed by class; a group's AREA is
-  `stockInches / thickness` and its bought volume `area × tally`. One Buying line per class, ascending:
+- **Counting.** Per material, each BOARD (the ones the cut-list groups sum, edging strips included) is classed by its own exact
+  finished thickness, never its group's (a group merges thicknesses that print alike, so one group may feed two class lines); a
+  board's AREA is `length × width` and a class's bought volume `Σ area × tally`. One Buying line per class, ascending:
   `Walnut — 4/4 (3/4", 5/8" parts): buy 6.20 bd ft (4.77 net × 1.3) · $…`, the finished thicknesses listed thinnest first in the
   project's units (`formatLength`). "net" is the tallied volume before waste.
 - **Thin pieces** (splines, keys, loose tenons): fu 786's fold is kept, by class: each thickness folds into the thinnest CLASS line

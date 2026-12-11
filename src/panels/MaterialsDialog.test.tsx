@@ -55,6 +55,18 @@ describe('MaterialsDialog — prices', () => {
       const w = onSave.mock.calls[0]![0].shop.materials.walnut!;
       expect('rough' in w).toBe(false);
     });
+    it('a material stored By the piece, switched to the board foot, shows rough checked and saves no rough key', async () => {
+      const shop = defaultShop();
+      shop.materials.walnut = { mode: 'piece', stock: [{ id: 's1', length: 96, width: 6, thickness: 1, price: 20 }] };
+      const onSave = await saveWith(shop);
+      fireEvent.change(screen.getByRole('combobox', { name: 'Walnut: bought' }), { target: { value: 'board-foot' } });
+      expect(box().checked).toBe(true);
+      fireEvent.click(saveBtn());
+      await waitFor(() => expect(onSave).toHaveBeenCalled());
+      const w = onSave.mock.calls[0]![0].shop.materials.walnut!;
+      expect(w.mode).toBe('board-foot');
+      expect('rough' in w).toBe(false);
+    });
     it('keeps the setting when switched to By the piece and back', async () => {
       const onSave = await saveWith(defaultShop());
       fireEvent.click(box());

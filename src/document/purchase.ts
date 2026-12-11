@@ -541,15 +541,29 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
         [looseIn(m), (t, l = label) => looseTenonStockLabel(l, t, doc.units), (t) => foldedPart(t, 'loose tenons', doc.units)],
       ];
       if (isRough(buying)) {
-        // fu 271: rough lumber. Groups re-bucket by quarter class; an area (`stockInches / thickness`) is bought at the class's tally
+        // fu 271: rough lumber. Boards re-bucket by quarter class; an area (length x width) is bought at the class's tally
         // thickness. Thin pieces fold into the thinnest class line that holds them (their NET volume, as fu 786), else a line of
         // their own at their class, tallied. A group past 16/4 keeps today's line, with a note: nothing drops out.
-        const byClass = new Map<Quarter, CutListGroup[]>();
-        const tooThick: CutListGroup[] = [];
+        // The class and the tally are decided PER BOARD, by its own exact thickness: a group merges thicknesses that print alike (13/16"
+        // and 21 mm), so the group's own `thickness` (its first board's) would price both by visit order. The boards are the ones the
+        // cut list summed (`cutStock`: parts at their core size, then edging strips), found again through the rows' ids.
+        const byId = new Map(stock.map((b) => [b.id, b]));
+        const byClass = new Map<Quarter, { area: number; thicknesses: Set<number> }>();
+        const tooThick: { group: CutListGroup; volume: number }[] = [];
         for (const g of groups) {
-          const q = quarterFor(g.thickness, doc.units);
-          if (q === null) tooThick.push(g);
-          else byClass.set(q, [...(byClass.get(q) ?? []), g]);
+          let thick = 0;
+          let any = false;
+          for (const id of g.rows.flatMap((r) => [...r.boardIds, ...r.stripIds])) {
+            const b = byId.get(id);
+            if (b === undefined) continue;
+            const q = quarterFor(b.thickness, doc.units);
+            if (q === null) { thick += b.length * b.width * b.thickness; any = true; continue; }
+            const e = byClass.get(q) ?? { area: 0, thicknesses: new Set<number>() };
+            e.area += b.length * b.width;
+            e.thicknesses.add(b.thickness);
+            byClass.set(q, e);
+          }
+          if (any) tooThick.push({ group: g, volume: thick });
         }
         const classes = QUARTERS.filter((q) => byClass.has(q));
         const fold = new Map<Quarter, { volume: number; what: string[] }>();
@@ -571,16 +585,17 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
           }
         }
         const roughLines = classes.map((q) => {
-          const gs = byClass.get(q)!;
-          const ts = [...new Set(gs.map((g) => g.thickness).sort((a, b) => a - b).map((t) => formatLength(t, doc.units)))];
+          const c = byClass.get(q)!;
+          const ts = [...new Set([...c.thicknesses].sort((a, b) => a - b).map((t) => formatLength(t, doc.units)))];
           const e = fold.get(q);
           const head = `${label} — ${q.name} (${ts.join(', ')} parts)`;
-          const volume = gs.reduce((n, g) => n + (g.stockInches / g.thickness) * q.tally, 0);
+          const volume = c.area * q.tally;
           return e ? line(foldedStockLabel(head, e.what), volume + e.volume) : line(head, volume);
         });
-        for (const g of tooThick.sort((a, b) => a.thickness - b.thickness)) roughLines.push(line(g.label, g.stockInches));
+        const thickOrder = tooThick.sort((a, b) => a.group.thickness - b.group.thickness);
+        for (const { group, volume } of thickOrder) roughLines.push(line(group.label, volume));
         for (const [what, v] of ownRough) roughLines.push(line(what, v));
-        const roughNotes = tooThick.map((g) => `${g.label}: thicker than 16/4, priced at its own thickness`);
+        const roughNotes = thickOrder.map(({ group: g }) => `${g.label}: thicker than 16/4, priced at its own thickness`);
         return { material: m, label, mode: 'board-foot', lines: roughLines, notes: roughNotes, layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
       }
       for (const [sets, ownLabel, part] of thin) {

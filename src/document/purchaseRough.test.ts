@@ -76,6 +76,22 @@ describe('Buying a board-foot material rough', () => {
     expect(p.entries[0]!.notes).toEqual(['Walnut — 4": thicker than 16/4, priced at its own thickness']);
   });
 
+  it('classes are per BOARD: 13/16" and 21 mm share a cut-list group but not a class, in either order', () => {
+    // Both print 13/16" at 1/16", so the cut list holds them in ONE group; 21 mm = 0.8268" is past 13/16", so 5/4.
+    // 4/4: 288 in² x 1" = 288 in³ = 2.00 bd ft, x 1.3 = 2.60, $26.00. 5/4: 288 in² x 1.25" = 360 in³ = 2.50 bd ft, x 1.3 = 3.25, $32.50.
+    for (const order of [[13 / 16, 21 / 25.4], [21 / 25.4, 13 / 16]] as const) {
+      const doc = docOf([walnut('a', order[0]), walnut('b', order[1])]);
+      expect(buildCutList(doc).groups.filter((g) => g.material === 'walnut')).toHaveLength(1);
+      const bought = new Map<string, number>();
+      const p = buy(doc, shopWith({ walnut: W() }), bought);
+      expect(p.entries[0]!.lines).toEqual([
+        'Walnut — 4/4 (13/16" parts): buy 2.60 bd ft (2.00 bd ft net × 1.3) · $26.00',
+        'Walnut — 5/4 (13/16" parts): buy 3.25 bd ft (2.50 bd ft net × 1.3) · $32.50',
+      ]);
+      expect(bought.get('walnut')).toBeCloseTo((288 + 360) * 1.3, 9);
+    }
+  });
+
   const frame = (material: string, splined = true): FlatDocument => {
     const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material })) };
     if (!splined) return flatDocument(doc);
