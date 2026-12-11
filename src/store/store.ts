@@ -655,8 +655,10 @@ interface StoreState {
   /** Hardware from holes spec §4.4: set (or, `null`, remove) the link of hardware `type` to hole row `rowId` of the WORLD part
    *  `boardId`, `count` PER HOLE (never the product, spec §3.5). Refused while exploded, for an unknown type (unless
    *  removing), a count not whole in 1..HARDWARE_COUNT_MAX, a stale part or a row the part does not have. Written as
-   *  setHardware's part branch (a shaped part's link lands on its Shape, inv 45); one undo entry, none for a no-op. */
-  setHoleHardware: (boardId: string, rowId: string, type: string, count: number | null) => void;
+   *  setHardware's part branch (a shaped part's link lands on its Shape, inv 45); one undo entry, none for a no-op.
+   *  `per` (fu 666): one `count` per group of `per` holes (rounded up per row); omitted KEEPS the link's stored `per`; a whole
+   *  number in 1..HARDWARE_COUNT_MAX (1 removes it), anything else does nothing; ignored when `count` is null (the link goes). */
+  setHoleHardware: (boardId: string, rowId: string, type: string, count: number | null, per?: number) => void;
   /**
    * Round tenons (round tenons spec §4) on the WORLD part `boardId`, `end` in its world frame (a mirrored Shape user's
    * end is lowered through its mirror by `mapWorld`, inv 46). Refused, with the first fault's `tenonFaultText`, on ANY
@@ -4118,9 +4120,11 @@ export const useStore = create<StoreState>((set, get) => {
       if (next) edit((doc) => updateContainer(doc, target.path, (c) => ({ ...c, hardware: next })));
     },
 
-    setHoleHardware: (boardId, rowId, type, count) => {
+    setHoleHardware: (boardId, rowId, type, count, per) => {
       if (readOnly()) return;
       const doc0 = get().doc;
+      if (count !== null && per !== undefined && !(Number.isInteger(per) && per >= 1 && per <= HARDWARE_COUNT_MAX)) return;
+      if (count === null) per = undefined;
       if (count !== null && !doc0.hardwareTypes.some((t) => t.id === type)) return; // a stranded link (type gone) can still be removed
       if (count !== null && !(Number.isInteger(count) && count >= 1 && count <= HARDWARE_COUNT_MAX)) return;
       const board = worldParts(doc0).find((b) => b.id === boardId);
@@ -4128,7 +4132,7 @@ export const useStore = create<StoreState>((set, get) => {
       const t = oneEditPerTarget(doc0, [boardId]);
       edit((doc) => mapWorld(doc, (w) => w.map((b) => {
         if (!t.has(b.id)) return b;
-        const next = withHardwareLink(b.hardware, type, rowId, count);
+        const next = withHardwareLink(b.hardware, type, rowId, count, per);
         return sameHardware(next, b.hardware) ? b : { ...b, hardware: next };
       })));
       judgeHeld();
