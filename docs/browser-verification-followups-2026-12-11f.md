@@ -15,7 +15,7 @@ front). Store and `localStorage` read through the page's own store module (the `
 | 5 | Open A: its Hinge still 3.5, with `Differs from your library` and `Use library version`. Use it, Save: A's Hinge 4.25 in ONE undo entry; the library unchanged | PASS |
 | 6 | In B, `Delete Pull from your library` → `Deleted on Save` / `Undo delete`; Save: the library holds only Hinge; B unchanged | PASS |
 | 7 | Reload: the library still holds only Hinge (4.25). A keeps its own Pull, shown `Not in your library` with `Add to library`; Cancel writes nothing | PASS |
-| 8 | No console errors (read after the reload, through the end of the check) | PASS |
+| 8 | No console errors over a fresh page load with project A open (the reader records only from its first call, so steps 1–7 themselves were not covered) | PASS |
 
 8/8 PASS. Screenshots for the owner's eye: B's Add menu with the two library picks; A's dialog with `Differs from your
 library`; B's dialog with a library row marked `Deleted on Save`.
