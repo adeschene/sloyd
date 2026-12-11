@@ -1820,7 +1820,7 @@ src/
                      Ruling 13); a finder refusal shows its sentence with the button disabled): `N butt joints`, Thickness, Width, Depth and Count
                      (AutoField from SplineMiters, blank for Auto, Count 1 to 24); the store's `looseTenonButts` refusal verbatim as the alert, its
                      note on success; any field change clears the notes; LooseTenons.test.tsx
-│                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
+│                     CountField (DimensionField, whole numbers; `value` is `number | null`, null = mixed (fu 407: shows blank, an untouched blur writes nothing); also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
 │                     Apron (aprons §4, inv 66): ApronSection (in the multi-selection panel beside Stretcher, the same gate, inside its EditLock: Top,
 │                     Width, Thickness, Dowels — CountField, 1 to 8 —, Dowel diameter, Depth in leg, Depth in apron, `Add apron` disabled while a
 │                     field is refused; Top and Depth in leg memoised on pairSignature; the store's refusal as the alert) and ApronReadout (single-part
@@ -1828,6 +1828,7 @@ src/
 │                     by Properties, ruling T5a); the tenon branch (inv 66): the `Joint` select (aria-label `Apron joint`; Dowels |
 │                     Mortise and tenon) swapping the dowel fields for Tenon, Offset (its range alert derived from the current values) and
 │                     Tenon length (defaultTenonOffset and defaultTenonLength memoised per pair, the length at that offset); a switch keeps the mounted fields' refusals; Apron.test.tsx;
+│                     SelectionHardware (fu 407, exported `SelectionHardware({ ids, onNewHardwareType })`: the Hardware section for a multi-selection of PARTS, mounted in Properties' GroupProperties after Banding only when every selected id is a part; one count field per type, mixed shows blank, `on <k> of <n> parts`, `Remove <name> from the selected parts`; writes through the store's `setSelectionHardware(ids, type, count, mode = 'all' | 'missing')`: one undo entry, no-op when nothing changes, refusals write nothing, 'missing' adds only where no TYPED entry exists, null removes typed entries only; a selection with an assembly is fu 1030)
 │                     Hardware (the Hardware section: `+ Add hardware ▾`, a count per type, `New hardware type…`; a part, an assembly or, with
 │                     nothing selected, the project — inv 55; reads `holderHardware`, whose arrays are STORED; subscribes to the document ONLY while the part has a link (the stored `doc` or null, fu 671), for the world part; READ-ONLY link lines
 │                     `<Type> — <n> per hole × <holes> holes = <total> (row: …)`, or with a group `<Type> — 1 per 4 holes × 6 holes = 2, rounded up (row: …)` (`, rounded up` only when not a multiple; fu 666), edited in Holes); Holes' `Takes` block (a hardware type, two fields side by side per
