@@ -1,6 +1,6 @@
 # Sloyd — the cam's floor window (fu 599): design
 
-Status: DRAFT 2026-12-10, for the user's review (builder check done; the user's ruling on near-touching pairs in §3.1). Follow-up 599 (`docs/follow-ups.md`). Extends the cam-and-bolt spec
+Status: APPROVED 2026-12-10; built 2026-12-11 (§5.5 amended in place, R13). Follow-up 599 (`docs/follow-ups.md`). Extends the cam-and-bolt spec
 (`2026-10-30-sloyd-cam-and-bolt-design.md`, "the base spec" below). The base spec's §2 non-goal named this: "an edge bore
 ... that dips into the cam's floor ... needs ... a floor opening". Calls marked **my call** are Claude's; the rest is the
 user's.

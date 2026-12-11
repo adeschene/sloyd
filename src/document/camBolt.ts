@@ -41,8 +41,8 @@ function meets(f: Hole, e: Hole): boolean {
 /**
  * A NEAR MISS, never a pair (fu 599; read only where a `meets-hole` fault is worded): `x` and `y` fail clauses 2–6 only because
  * the bolt's centre line is at or past the cam's FLOOR (`camFloorCase` `past-centre`: the cam is shallower than the bolt's
- * centre, `t`). Then the cam's hole and `past`, the depth the cam must STRICTLY exceed: `t + DIP_MIN` when a DIPPING pair would
- * satisfy clause 6 (the inscribed radius) at that depth, else `t + r − DIP_MIN` (a touching or clear pair). Confirmed with
+ * centre, `t`). Then the cam's hole and `past`, the depth the cam must reach: `t + DIP_MIN` (exceeded strictly) when a DIPPING pair would
+ * satisfy clause 6 (the inscribed radius) at that depth, else `t + r − DIP_MIN` (a touching or clear pair; there `past` itself pairs, δ = DIP_MIN). Confirmed with
  * `meets` on a cam a hair deeper; every depth past `past` up to the cam's bound pairs (dipping, touching, clear as it deepens:
  * the set is upward-closed). Null otherwise — already a pair, or failing any other clause. Conservative: a borderline answer is null.
  */

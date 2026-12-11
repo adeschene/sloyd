@@ -126,9 +126,8 @@ export function camPairLine(board: Board, cam: HoleRow, bolt: HoleRow, units: Un
   const where = cam.count === 1
     ? `${f(cam.station)} from the ${cam.along} ${cam.alongFrom} ${end(cam.along)}`
     : `along the ${cam.along}: first ${f(cam.station)} from the ${cam.alongFrom} ${end(cam.along)}, every ${holePitchText(cam, units)}`;
-  // Metric reads the depth to 0.1 mm (a 14.5 mm cam bore is not 15); imperial is `holeSizeText` verbatim.
-  const size = (r: HoleRow) => (isMetric(units) && r.depth !== 'through'
-    ? `${holeLengthText(r.diameter, units, 'diameter')} dia × ${holeLengthText(r.depth, units, 'diameter')} deep` : holeSizeText(r, units));
+  // A cam pair's rows are plain (`camBolt` `plain`: headless), so `holeSizeText` adds no head text; it reads the depth to 0.1 mm.
+  const size = (r: HoleRow) => holeSizeText(r, units);
   const base = `Cam-and-bolt ×${cam.count}: ${size(cam)} in ${holeFaceText(cam)}, ${f(cam.inset)} in from the ${across} ${cam.acrossFrom} ${end(across)}; `
     + `${size(bolt)} from ${holeFaceText(bolt)} into each; ${where}`;
   // Each fault is worded against the row that produced it (its hole numbers and `meets-hole` test are row-relative).
@@ -277,7 +276,7 @@ const DIM_INDEX: Record<Dimension, 0 | 1 | 2> = { length: 0, width: 1, thickness
 function squareDowelLine(board: Board, r: HoleRow, units: Units, p: NonNullable<ReturnType<typeof miterFacePlace>>): string {
   const f = (n: number) => formatLength(n, units);
   const inWood = entryInWood(board, r)!;
-  return `Hole ${diameterText(r.diameter, units)} dia × ${f(inWood)} deep, bored square to the miter face at ${holeFaceText(r)}, `
+  return `Hole ${diameterText(r.diameter, units)} dia × ${depthText(inWood, units)} deep, bored square to the miter face at ${holeFaceText(r)}, `
     + `${f(p.fromLong)} from the long point and ${f(p.fromSide)} from the ${p.across} ${p.side} ${end(p.across)}`;
 }
 

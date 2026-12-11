@@ -626,6 +626,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
                 // Down the cam's axis: the slot c₁..c₂ in the floor, from the circle at the crossing further along the bolt.
                 const [p1, p2] = gr.P;
                 lat = [Math.min(p1[ci]!, p2[ci]!), Math.max(p1[ci]!, p2[ci]!)];
+                // The band starts at the farther P for the whole c₁..c₂ width: a schematic stand-in for the arc-shaped notch edge (within about 0.0004" on the Häfele dip).
                 from = h.dir > 0 ? Math.max(p1[a]!, p2[a]!) : Math.min(p1[a]!, p2[a]!);
               }
               const run: Span = [Math.min(from, far), Math.max(from, far)];

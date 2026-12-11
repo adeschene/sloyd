@@ -1014,6 +1014,7 @@ describe('sectionCaps: a deep-dipping cam pair (fu 599 pin)', () => {
     return inside;
   };
   const inCap = (pieces: readonly P3[][], x: number, y: number) => pieces.some((p) => inPoly(p, x, y));
+  // This pin guards the bore subtraction (the groove lies in no cap piece), not the pairing.
   it('along the bolt axis: the groove below the floor, inside the bolt, is in no cap piece', () => {
     const mm = (v: number) => v / 25.4;
     const cap = sectionCaps(hafele(0.75, mm(10.5)), { axis: 'front', at: mm(37), flip: false })!;

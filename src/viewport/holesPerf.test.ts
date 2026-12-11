@@ -63,6 +63,9 @@ const camLocks = (length: number) => createBoard({ id: 'side', length, width: 11
 const camLocksDipping = (length: number) => createBoard({ id: 'side', length, width: 11.25, thickness: 0.75, holes: [
   { ...CAM, depth: mm(10.5) }, { ...BOLT }, { ...CAM, id: 'cam2', acrossFrom: 'max', depth: mm(10.5) }, { ...BOLT, id: 'bolt2', from: 'max' }] });
 
+// The same four dipping pairs on a part that also crosses a dado: across the cams' bores (inset 24 mm from the min end), so rows are faulted.
+const crossingCams = { ...dado, id: 'c2', offset: 0.8, width: 0.3 };
+
 const seat = (length: number) => createBoard({ id: 'seat', length, width: 16, thickness: 1.5, holes: sockets });
 
 let tick = 0;
@@ -143,6 +146,16 @@ describe('a holed part rebuilds inside a frame (Task 11b)', () => {
       expect(holeInStock(b, h, stockChecks(b))).toBe(true);
     }
     expect(minOf9([], (length) => camLocksDipping(length))).toBeLessThanOrEqual(40);
+  });
+  it('four dipping cam pairs on a part that also crosses a dado (faulted/clipped), spec §8: minimum of 9 full rebuilds is at most 100 ms', () => {
+    const make = (length: number, cuts: Board['cuts']) => ({ ...camLocksDipping(length), cuts });
+    const b = make(30, [crossingCams]);
+    expect(b.holes.some((r) => holeFaults(b, r).length > 0)).toBe(true);
+    const { holes } = partGeometry(b);
+    expect(holes.length).toBe(8);
+    expect(holes.some((h) => camGroove(h)?.case === 'dipping')).toBe(true);
+    expect(holes.some((h) => !holeInStock(b, h, stockChecks(b)))).toBe(true);
+    expect(minOf9([crossingCams], make)).toBeLessThanOrEqual(100);
   });
 });
 

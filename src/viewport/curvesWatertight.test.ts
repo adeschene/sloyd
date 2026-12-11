@@ -9,7 +9,7 @@ import { runoutReach } from '../document/runout';
 import { capFill } from './capFill';
 import { bodyMesh, drawsAsBox, holeMesh, holesMesh, partMesh } from './grainTiling';
 import { axisFrame, boardExtents, DIMENSION_ORDER, toWorldOffset } from '../document/document';
-import { camFloorCase, camGroove, camLoop, DIP_MIN, mm } from '../document/holes';
+import { camFloorCase, camGroove, camLoop, DIP_MIN, holeRims, mm } from '../document/holes';
 import { BOLT, CAM, camPart, hafele } from '../document/camBoltFixtures';
 import { ARCH } from '../document/curveFixtures';
 import { chamferCut } from '../document/angleCuts';
@@ -859,6 +859,31 @@ describe('a touching or dipping cam pair is watertight (fu 599 floor window)', (
       }
     }
   });
+  // Inv 16 (a line must sit on a feature that is drawn): every rim segment the cam and bolt rims name is an edge of the part's
+  // drawn triangles, undirected, on the same Float32 vertex keys unmatchedEdges uses.
+  it.each([['Häfele 19 mm: touching', hafele(mm(19))], ['Häfele 3/4": the dip', hafele(0.75)], ['a deep dip (the cam 10.5 mm)', hafele(0.75, mm(10.5))]] as const)(
+    'every rim segment is an edge of the mesh: %s', (name, board) => {
+      const { bodies, holes } = partGeometry(board);
+      const meshes = shapedPart(geometryBoard(board)) ? [partMesh(board, bodies, holes).positions] : bodies.map((body) => bodyMesh(board, body, holes, bodies).positions);
+      meshes.push(holesMesh(board, holes, bodies, stockChecks(board))!.positions);
+      const edges = new Set<string>();
+      for (const p of meshes) {
+        const key = (i: number) => `${p[3 * i]},${p[3 * i + 1]},${p[3 * i + 2]}`;
+        for (let t = 0; t < p.length / 9; t += 1) for (let e = 0; e < 3; e += 1) {
+          const a = key(3 * t + e); const b = key(3 * t + ((e + 1) % 3));
+          edges.add(`${a}|${b}`); edges.add(`${b}|${a}`);
+        }
+      }
+      const w = worldOf(board);
+      const missing: string[] = [];
+      let checked = 0;
+      for (const h of holes.filter((x) => x.mate)) for (const [p, q] of holeRims(h)) {
+        checked += 1;
+        if (!edges.has(`${w(p).join(',')}|${w(q).join(',')}`)) missing.push(`${h.mate!.role === 'cam' ? 'bolt' : 'cam'} ${w(p)} -> ${w(q)}`);
+      }
+      expect(checked, name).toBeGreaterThan(0);
+      expect(missing, name).toEqual([]);
+    });
   // The sweep (spec §8): the cam's depth stepped from just under the bolt's centre line to past its lowest point, across
   // every bolt ring vertex's height (on it and 1e-7 either side: the crossing at or beside a generator) and both touching
   // edges. Every depth pairs; every one closes.
