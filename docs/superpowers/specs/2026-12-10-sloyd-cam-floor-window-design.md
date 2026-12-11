@@ -196,7 +196,7 @@ The bolt's void gains the groove, and the CAM's void changes too: today it takes
 cylinder with a full floor cap), and for a dipping pair that cap would cover the notch. `VoidCap` is a ring or an
 annulus and `holeVoids.ts` fans each cap from vertex 0, so a notched floor needs a new cap form or a partition of the
 cam's void (the builder's). The pieces stay CONVEX and closed but where they open into another void, and no region is
-covered twice. A non-dipping pair is unchanged.
+covered twice. A clear pair is unchanged; a touching pair follows its rims (fu 830). *(Amended in place 2026-12-11, ruling R13: the user's touching ruling, §3.1 and §4.1, changes a touching pair's drawn shape in every reader, so only a CLEAR pair is byte for byte; the old sentence read "A non-dipping pair is unchanged".)*
 
 ### 5.6 Unchanged by construction (stated so the plan pins them, not rebuilds them)
 

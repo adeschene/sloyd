@@ -390,3 +390,4 @@ Recorded by the build (Task 11, 2026-10-30). **Approved by the user: R11 and R12
   (fu 600, ask first); the build's minors (fu 601).
 - **The browser check** (`docs/browser-verification-cam-and-bolt.md`, run 2026-10-30: 12 PASS, 1 PARTIAL — Plans lines by eye on a print; one copy fix: the Cam lock and Cam bolt bore details now name the metric hardware in mm in an imperial project, as the Hinge cup's `35 mm`, where they had printed `9/16" cam`) adds to §8's list: a part diagram with a pair,
   its width view opened (`PartDiagram.tsx`' gap rendering has no unit test, Task 6).
+- **Amended 2026-12-11 (fu 599):** clause 4 (the bolt's section strictly inside the cam's depth) and clause 6 are superseded for a bolt that touches or dips into the cam's floor by `2026-12-10-sloyd-cam-floor-window-design.md` (three floor cases, the groove, the inscribed radius for a dipping pair).

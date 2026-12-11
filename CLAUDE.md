@@ -344,7 +344,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **Rebuild performance breaks silently**; perf guards are the MINIMUM of 9 (`curvesPerf` repeats a round over its bound, at most 3), lowered only, never raised. **A HEAD:**
     `headReach`/`headProblem` the ONE homes; **a head and a tilt are refused TOGETHER**; **faults PER PIECE,
     exact for a counterbore, CONSERVATIVE for a countersink, never under-reported**. **Cam pairs: `camPartners` the ONE recogniser (by SHAPE), `holeFaults`' meets-hole search
-    the ONE exemption site, an edit SEPARATING a pair refused; `camJointPlan` the ONE planner, nothing stored; `camJoints` the ONE joined recogniser, `camJointStaleFrom` B's stale reader.**
+    the ONE exemption site, an edit SEPARATING a pair refused; `camGroove` the ONE floor-window point home; `camJointPlan` the ONE planner, nothing stored; `camJoints` the ONE joined recogniser, `camJointStaleFrom` B's stale reader.**
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or
     autosave** (a saved view copies it); reset only where `explode` is. One shared `THREE.Plane` clips on the GPU (no geometry
     rebuild). **Caps come only from `sectionCaps`** (board-local; bores subtracted). **Picking and snapping read only `keptBySection`**,
@@ -512,7 +512,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18596 tests (3 todo) across 611 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18694 tests (3 todo) across 612 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -520,7 +520,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1019). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1020). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

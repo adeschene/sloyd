@@ -1493,10 +1493,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     pairs of rows), `camRowIds` (rows with ANY paired hole, memoised on the `holes` array AND the board's three dimensions — a resize
     keeping the array must not return a stale set), `withMates`): recognised by SHAPE, nothing stored. Spec §3.1's seven clauses (both
     square, headless and blind; perpendicular; the bolt's axis through the cam's to `HOLE_EPS`; the bolt's section STRICTLY inside the cam's
-    depth, never its floor or mouth plane; the bolt narrower; the bolt's whole bottom disc in the cam's air and its mouth outside it; one to
+    depth, never its mouth plane, and its floor by THREE CASES (fu 599: `camFloorCase`, `δ = t + r − D`, `t` the bolt's centre measured from the cam's mouth along its axis; CLEAR `δ < −DIP_MIN`, TOUCHING `|δ| ≤ DIP_MIN`, DIPPING `δ > DIP_MIN`, all needing the centre line strictly above the floor, `t < D − DIP_MIN`; `DIP_MIN` = 1e-4"; a touching pair follows its rims, in every reader, the user's ruling); the bolt narrower; the bolt's whole bottom disc in the cam's air and its mouth outside it; one to
     one), every comparison CONSERVATIVE: a borderline pair is NOT a pair, so it stays a `meets-hole` fault (a NEAR MISS whose only failing
-    clause is the bolt reaching the cam's floor is read by `camFloorReach` for the refusal's WORDS only, fu 599: never a pair, never an
-    exemption). **The exemption has ONE site**,
+    clause is the bolt reaching the cam's floor is read by `camFloorPast` for the refusal's WORDS only, fu 599: the bolt past the floor's centre line, never a pair, never an
+    exemption). **A DIPPING pair reads clause 6 on the INSCRIBED radius** (`s² + r² ≤ (R·cos(π/HOLE_SEGMENTS))² − HOLE_EPS`; clear and touching pairs keep `R`). **`camGroove` (holes.ts) is the ONE floor-window point home:** every exact point (P, P₁/P₂, Q₁/Q₂, the open loop) is computed ONCE there and read by every face, rim, drawing, diagram and void sharing it, `camGroove(mateHole(cam))` bit for bit `camGroove(bolt)`, a point within `FLOOR_SNAP` of a cam far-ring vertex being that vertex; a clear pair is byte for byte as before in every reader (`drawingIdentity`, `diagramIdentity`). **The exemption has ONE site**,
     `holeFaults`' meets-hole search, which skips the partner and KEEPS SEARCHING (a third bore meeting either still faults); every other
     rule judges each bore as before. An edit that breaks a pair ADDS a fault and is refused; **an edit that SEPARATES one (a paired hole still there,
     no longer paired, no fault added) is refused too (`separatesPair`, the user's ruling R11, 2026-10-30)**; a resize that unpairs one KEEPS
