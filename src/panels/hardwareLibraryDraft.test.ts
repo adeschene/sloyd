@@ -29,7 +29,7 @@ describe('the hardware library rows (hardware library spec §2)', () => {
     expect(hardwareRowNotes(same[1]!, same, [{ ...pull, name: 'hinge' }]).libraryClash).toBe(false);
   });
 
-  it('a marked row has no notes and is never in the plan', () => {
+  it('a marked row has no hardware-library notes and is never in the hardware library plan', () => {
     const rows = initialRowsWithLibrary([dowelT], []);
     // The hardware library never notes a marked row: its remembered price is the joint store's (jointHardwareDraft.test.ts).
     expect(hardwareRowNotes(rows[0]!, rows, [], IMPERIAL, [dowelT])).toEqual({ notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false });

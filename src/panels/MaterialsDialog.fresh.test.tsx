@@ -20,13 +20,14 @@ const freshOf = (over: Partial<FreshStores> = {}): FreshStores => ({
   joint: { types: [], readFailed: false },
   ...over,
 });
-const open = (props: { shop?: ShopSettings; project?: CustomMaterial[]; library?: CustomMaterial[]; hardwareTypes?: HardwareType[]; hardwareLibrary?: HardwareType[] }, fresh: FreshStores) => {
+const open = (props: { shop?: ShopSettings; project?: CustomMaterial[]; library?: CustomMaterial[]; hardwareTypes?: HardwareType[]; hardwareLibrary?: HardwareType[]; libraryReadFailed?: boolean; hardwareLibraryReadFailed?: boolean; jointHardware?: HardwareType[]; jointHardwareReadFailed?: boolean }, fresh: FreshStores) => {
   const onSave = vi.fn(async (_: SaveOut) => null as string | null);
   const onClose = vi.fn();
   const readFresh = vi.fn(async () => fresh);
   const el = (p: typeof props) => (
-    <MaterialsDialog shop={p.shop ?? defaultShop()} readFailed={false} project={p.project ?? []} library={p.library ?? []} libraryReadFailed={false}
+    <MaterialsDialog shop={p.shop ?? defaultShop()} readFailed={false} project={p.project ?? []} library={p.library ?? []} libraryReadFailed={p.libraryReadFailed ?? false}
       locked={false} newFor={null} hardwareTypes={p.hardwareTypes ?? []} hardwareLibrary={p.hardwareLibrary ?? []}
+      hardwareLibraryReadFailed={p.hardwareLibraryReadFailed ?? false} jointHardware={p.jointHardware ?? []} jointHardwareReadFailed={p.jointHardwareReadFailed ?? false}
       readFresh={readFresh} onSave={onSave} onClose={onClose} />
   );
   const r = render(el(props));
@@ -158,5 +159,35 @@ describe('MaterialsDialog saves onto what is stored now (fu 1033)', () => {
     act(() => rerender({ hardwareLibrary: [hinge, glide] }));
     expect(screen.queryByRole('textbox', { name: 'Glide: name' })).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Hinge: name' })).toBeInTheDocument();
+  });
+
+  // Final review I1: the read-failed props are LIVE (another tab can make a store unreadable while the dialog is open);
+  // Save judges the user's edit and what was writable by the OPEN-time flags, so the edit is reported, never dropped.
+  describe('a store that turns unreadable while the dialog is open', () => {
+    const domino: HardwareType = { id: 'rd', name: 'Domino 8x40', packSize: 30, pricePerPack: 15, domino: '8x40' };
+    it('material library: an edit is reported unwritten and nothing is written', async () => {
+      const { onSave, rerender } = open({ library: [oak, ash] }, freshOf({ materials: { materials: [], readFailed: true } }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Ash from your library' }));
+      act(() => rerender({ library: [], libraryReadFailed: true }));
+      const plan = (await saved(onSave)).plan;
+      expect(plan.library).toBeNull();
+      expect(plan.unwritten).toEqual({ library: true, hardwareLibrary: false, jointHardware: false });
+    });
+    it('hardware library: an edit is reported unwritten and nothing is written', async () => {
+      const { onSave, rerender } = open({ hardwareLibrary: [hinge, pull] }, freshOf({ hardware: { types: [], readFailed: true } }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Pull from your library' }));
+      act(() => rerender({ hardwareLibrary: [], hardwareLibraryReadFailed: true }));
+      const plan = (await saved(onSave)).plan;
+      expect(plan.hardwareLibrary).toBeNull();
+      expect(plan.unwritten).toEqual({ library: false, hardwareLibrary: true, jointHardware: false });
+    });
+    it('remembered joint prices: an edit is reported unwritten and nothing is written', async () => {
+      const { onSave, rerender } = open({ jointHardware: [domino] }, freshOf({ joint: { types: [], readFailed: true } }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Domino 8x40 from your library' }));
+      act(() => rerender({ jointHardware: [], jointHardwareReadFailed: true }));
+      const plan = (await saved(onSave)).plan;
+      expect(plan.jointHardware).toBeNull();
+      expect(plan.unwritten).toEqual({ library: false, hardwareLibrary: false, jointHardware: true });
+    });
   });
 });

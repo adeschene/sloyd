@@ -140,7 +140,8 @@ export function hardwareFieldValid(r: HardwareRow, key: HardwareField, units: Un
  *  as its original, a deleted row the project no longer has leaves, an unsaved new row the project now holds becomes a
  *  stored row. Drafts are kept. A type only the library holds is a library row; one neither holds leaves (a library delete
  *  that was written). A row the project took that the library still lacks keeps its Add to library intent, so a retry
- *  writes it (a failed library write), unless a DIFFERENT library entry holds its name or it is marked. */
+ *  writes it (a failed library write), unless a DIFFERENT library entry holds its name. A marked row is compared with the remembered
+ *  joint store (`joint`, by marker) on its numbers instead, and a remembered-price row whose entry is gone leaves. */
 export function rebaseHardwareRows(rows: readonly HardwareRow[], types: readonly HardwareType[], library: readonly HardwareType[], joint: readonly HardwareType[] = []): HardwareRow[] {
   return rows.flatMap((r): HardwareRow[] => {
     const t = types.find((x) => x.id === r.id);

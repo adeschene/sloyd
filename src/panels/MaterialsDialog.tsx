@@ -181,6 +181,17 @@ export function MaterialsDialog({
     return newHardware ? withAddedHardwareRow(r, newHardwareRow(OTHER_PRESET, r)) : r;
   });
   const [newHardwareId] = useState<string | null>(() => (newHardware ? hardwareRows.find((r) => r.source === 'new')!.id : null));
+  // The read-failed props are LIVE (App re-reads a store when another tab writes it); these are the OPEN-time flags.
+  // Save judges "what the user edited" and "what was writable" by them, so a store another tab makes unreadable
+  // after the user's edit is reported as unwritten instead of silently dropped (final review I1).
+  const [openLibraryFailed] = useState(libraryReadFailed);
+  const [openHardwareFailed] = useState(hardwareLibraryReadFailed);
+  const [openJointFailed] = useState(jointHardwareReadFailed);
+  // The last values of each store that were readable: what a plan is judged against once the live flag has flipped.
+  const readable = useRef({ library, hardware: hardwareLibrary, joint: jointHardware });
+  if (!libraryReadFailed) readable.current.library = library;
+  if (!hardwareLibraryReadFailed) readable.current.hardware = hardwareLibrary;
+  if (!jointHardwareReadFailed) readable.current.joint = jointHardware;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // A Save that reported a failure leaves the dialog open over a CHANGED project (App applies the project edit
@@ -311,10 +322,10 @@ export function MaterialsDialog({
       hardware: { types: hardwareLibrary, readFailed: hardwareLibraryReadFailed },
       joint: { types: jointHardware, readFailed: jointHardwareReadFailed },
     })))();
-    const freshResult = planSave({ rows, library: fresh.materials.materials, libraryWritable: !libraryReadFailed && !fresh.materials.readFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
-    const freshHardware: ReturnType<typeof planHardwareLibrary> = locked || hardwareLibraryReadFailed || fresh.hardware.readFailed ? null
+    const freshResult = planSave({ rows, library: fresh.materials.materials, libraryWritable: !openLibraryFailed && !fresh.materials.readFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
+    const freshHardware: ReturnType<typeof planHardwareLibrary> = locked || openHardwareFailed || fresh.hardware.readFailed ? null
       : planHardwareLibrary(hardwareRows, fresh.hardware.types, hardwareTypes, { units });
-    const freshJoint: ReturnType<typeof planJointHardware> = locked || jointHardwareReadFailed || fresh.joint.readFailed ? null
+    const freshJoint: ReturnType<typeof planJointHardware> = locked || openJointFailed || fresh.joint.readFailed ? null
       : planJointHardware(hardwareRows, fresh.joint.types, hardwareTypes, { units });
     const hardwareRefusal = freshHardware !== null && 'refused' in freshHardware ? freshHardware.refused
       : freshJoint !== null && 'refused' in freshJoint ? freshJoint.refused : null;
@@ -335,10 +346,14 @@ export function MaterialsDialog({
       const was = openBuying.current![m];
       return was === undefined || was !== JSON.stringify(parsed[m]) || rows.find((r) => r.id === m)?.source === 'new';
     }));
+    // Plans against the OPEN-time snapshot (a live flag that flipped nulls the render-time plans): did the user edit this store?
+    const openResult = planSave({ rows, library: readable.current.library, libraryWritable: !openLibraryFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
+    const openHardware = locked || openHardwareFailed ? null : planHardwareLibrary(hardwareRows, readable.current.hardware, hardwareTypes, { units });
+    const openJoint = locked || openJointFailed ? null : planJointHardware(hardwareRows, readable.current.joint, hardwareTypes, { units });
     const unwritten = {
-      library: fresh.materials.readFailed && !libraryReadFailed && result.library !== null,
-      hardwareLibrary: fresh.hardware.readFailed && !hardwareLibraryReadFailed && hardwareLibraryPlan !== null && !('refused' in hardwareLibraryPlan),
-      jointHardware: fresh.joint.readFailed && !jointHardwareReadFailed && jointPlan !== null && !('refused' in jointPlan),
+      library: fresh.materials.readFailed && !openLibraryFailed && !('refused' in openResult) && openResult.library !== null,
+      hardwareLibrary: fresh.hardware.readFailed && openHardware !== null && !('refused' in openHardware),
+      jointHardware: fresh.joint.readFailed && openJoint !== null && !('refused' in openJoint),
     };
     const message = await onSave({
       shop: mergeShop(fresh.shop.settings, saved, changed),

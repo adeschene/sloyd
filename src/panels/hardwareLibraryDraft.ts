@@ -8,7 +8,8 @@ import { draftOf, fromDraft, hardwareRowRefusal, initialHardwareRows, keyOf, row
  * The Materials dialog's hardware LIBRARY rows (hardware library spec §2), the shape `materialsDraft.ts` gives materials: pure
  * rows, notes and the library half of a Save. A library row is a `HardwareRow` of source `library`: its fields edit the
  * browser's library entry and never enter `planHardwareTypes` (the project's list). Marked types (biscuit, Domino, dowel, cam)
- * never reach the library (§2.1): they show no note or button and are never written.
+ * never reach the hardware library (§2.1); since fu 1032 a marked row is compared with the remembered joint-hardware
+ * store by its marker (`hardwareRowNotes`, `planJointHardware`), judged on its numbers.
  */
 
 /** The project's rows, then the library types this project does not have (by id), library order, then (fu 1032) the remembered
@@ -49,7 +50,8 @@ const marked = (r: HardwareRow, project: readonly HardwareType[] = []): boolean 
 };
 const live = (rows: readonly HardwareRow[]) => rows.filter((r) => !r.deleted);
 
-/** What a row says about the library; every flag false for a marked row (§2.1). */
+/** What a row says about the library. A marked row is never compared with the hardware library: a marked PROJECT row is compared
+ *  with the remembered joint entry of its marker (fu 1032: `notInLibrary`, `differs` on the numbers); any other marked row says nothing. */
 export function hardwareRowNotes(r: HardwareRow, rows: readonly HardwareRow[], library: readonly HardwareType[], units: Units = IMPERIAL, joint: readonly HardwareType[] = []) {
   const none = { notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false };
   if (marked(r)) {
