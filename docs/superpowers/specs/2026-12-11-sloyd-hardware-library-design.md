@@ -38,8 +38,7 @@ through the dialog). C. Seed every new project with the whole library (declined 
   Never exported with a project, never on the undo stack.
 - **Reading never writes.** Missing key → empty, `readFailed: false`. Unparseable JSON, a non-object, a missing or newer
   `layout` → empty with `readFailed: true`; the dialog then says so and never saves the library over it (materials' rule).
-- Entries are validated by a document's hardware-type FIELD rules (name, pack size, price, weight; ids; one name each,
-  the first kept), so a library entry is always a legal `HardwareType`. **The library holds no MARKED types** (§2.1): an
+- Entries are validated by a document's hardware-type FIELD rules (name, pack size, price, weight; ids; a later duplicate name is renamed by `dedupeNames`, as in a document, never dropped: a ruling), so a library entry is always a legal `HardwareType`. **The library holds no MARKED types** (§2.1): an
   entry carrying `biscuit`, `domino`, `dowel` or `cam` is dropped on read. The validator lives in `document/` beside
   `validateHardwareTypes`, sharing its field checks (one exported function imported by `storage/`; `exports.allow.json`
   must not grow). Claude's call.
