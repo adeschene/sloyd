@@ -1,6 +1,6 @@
 # Sloyd — a Bow or Rounded corner between the shoulders (fu 417)
 
-Date: 2026-12-11. Status: draft, for the user's approval.
+Date: 2026-12-11. Status: APPROVED by the user 2026-12-11 ("Approved, go ahead"), with Claude's calls as listed.
 
 ## Intent
 
