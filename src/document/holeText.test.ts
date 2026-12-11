@@ -203,6 +203,30 @@ describe('camPairLine (cam-and-bolt spec §6.3)', () => {
   });
 });
 
+// fu 599 pins: a touching or dipping pair inherits the clear pair's pair line, unchanged.
+describe('camPairLine on a dipping or touching pair (fu 599 pins)', () => {
+  const METRIC: Units = { display: 'metric-mm', precision: 16 };
+  const lineOf = (b: ReturnType<typeof hafele>) => {
+    const rows = camPairRows(b);
+    expect(rows).toHaveLength(1);
+    return camPairLine(b, rows[0]!.cam, rows[0]!.bolt, METRIC);
+  };
+  it('3/4" (dipping) prints one line, 13.5 mm deep, two fittings', () => {
+    const line = lineOf(hafele(0.75));
+    expect(line.startsWith('Cam-and-bolt ×2: 15 mm dia × 13.5 mm deep in the thickness face')).toBe(true);
+    expect(line.split('\n')).toHaveLength(1);
+  });
+  it('19 mm (touching) prints one line, 13.5 mm deep, two fittings', () => {
+    const line = lineOf(hafele(mm(19)));
+    expect(line.startsWith('Cam-and-bolt ×2: 15 mm dia × 13.5 mm deep in the thickness face')).toBe(true);
+    expect(line.split('\n')).toHaveLength(1);
+  });
+  it('a dipping or touching pair has no fault note', () => {
+    expect(lineOf(hafele(0.75))).not.toContain('check');
+    expect(lineOf(hafele(mm(19)))).not.toContain('check');
+  });
+});
+
 // fu 599: a cam-and-bolt near miss is refused with the shallowest working cam depth on the hole grid.
 describe('camFloorRefusal (fu 599)', () => {
   const MM: Units = { display: 'metric-mm', precision: 16 };

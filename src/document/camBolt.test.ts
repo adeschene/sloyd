@@ -5,6 +5,7 @@ import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
 import { mirrorDim, mirrorPart } from './frames';
 import { camFloorRefusal } from './holeText';
+import { holeFaults } from './holeFaults';
 import { camFloorPast, camPairRows, camPartners, camRole, camRowIds, separatesPair } from './camBolt';
 import { BOLT, CAM, camPart, hafele } from './camBoltFixtures';
 import type { Board, HoleRow, ShapedBoard } from './types';
@@ -376,5 +377,26 @@ describe('the cam floor (fu 599 floor window)', () => {
   it('a dipping bolt past the inscribed radius is not a pair', () => {
     expect(camPartners(holesFor(hafele(0.75, mm(10.5), mm(30.335)))).size).toBe(0);
     expect(camPartners(holesFor(hafele(0.75, mm(14.5), mm(30.335)))).size).toBe(4);
+  });
+});
+
+describe('the readers a touching or dipping pair inherits (fu 599 pins)', () => {
+  const third = (over: Partial<HoleRow> = {}): HoleRow => ({
+    id: 'x', face: 'thickness', from: 'min', diameter: 0.25, depth: 0.7, along: 'width', alongFrom: 'min',
+    station: mm(37), count: 1, pitch: 0, acrossFrom: 'min', inset: mm(24), ...over,
+  });
+  it.each([['dipping 3/4"', () => hafele(0.75)], ['touching 19 mm', () => hafele(mm(19))]] as const)('%s: both rows fault-free (the exemption)', (_n, mk) => {
+    const b = mk();
+    expect(camPairRows(b)).toHaveLength(1);
+    for (const h of b.holes!) expect(holeFaults(b, h)).toEqual([]);
+  });
+  it('a third bore crossing the groove is meets-hole', () => {
+    const b = hafele(0.75);
+    const withThird = { ...b, holes: [...b.holes!, third()] };
+    expect(holeFaults(withThird, withThird.holes![2]!).map((f) => f.kind)).toContain('meets-hole');
+  });
+  it('separatesPair: clear -> dipping keeps the pair; clear -> past the centre line separates it', () => {
+    expect(separatesPair(hafele(0.75, mm(14.5)), hafele(0.75))).toBe(false);
+    expect(separatesPair(hafele(0.75, mm(14.5)), hafele(0.75, mm(9.5)))).toBe(true);
   });
 });

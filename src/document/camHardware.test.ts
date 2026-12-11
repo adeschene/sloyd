@@ -4,7 +4,7 @@ import { CURRENT_VERSION, createBoard, createDocument, migrateDocument } from '.
 import type { Board, Definition, HardwareType, Instance, SloydDocument } from './types';
 import { hardwareTotals, hardwareUseText, hardwareUsedBy, newCamType, unmarkedCamNames } from './hardware';
 import { CAM_LOCKS_HOLDER, CAM_TYPE_NAME, CAM_TYPE_NOTE } from './camJointText';
-import { camPart, CAM, BOLT } from './camBoltFixtures';
+import { camPart, CAM, BOLT, hafele } from './camBoltFixtures';
 import { sameHardwareType } from './hardwareModel';
 import { hardwareWeight } from './weight';
 import { buildCutList } from './cutlist';
@@ -204,5 +204,12 @@ describe('weight (inv 63, fu 600: never a silent undercount)', () => {
   });
   it('a marked type: the unmarked name is never added', () => {
     expect(unmarkedCamNames(docOf({ hardwareTypes: [{ ...CAM_T, weight: 0.05 }], boards: [camBoard('a')] }))).toEqual([]);
+  });
+});
+
+describe('the Cam locks line on touching and dipping pairs (fu 599 pins)', () => {
+  it.each([['dipping 3/4"', 0.75], ['touching 19 mm', 19 / 25.4]] as const)('%s: two fittings count 2 sets', (_n, t) => {
+    const doc = docOf({ hardwareTypes: [CAM_T], boards: [{ ...hafele(t), id: 'a', name: 'a' }] });
+    expect(camLine(doc)!.total).toBe(2);
   });
 });
