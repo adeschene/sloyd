@@ -13753,3 +13753,4 @@ For the user's eye too: on a rough line "net" is the tallied volume before waste
 
 **1035. Copy review: the words new in fu 1032/1033.** Drafts, for the user's eye: the failed-write phrase `your joint hardware prices` (in the Save-failure message beside the materials and hardware library); the marked rows' notes reused from fu 405's (`Not in your library`, `Add to library`, `Differs from your library`, `Use library version`, `Delete`) and the remembered entries under `Your library` (name shown, not editable); and the dialog's read-failure line `Your remembered joint hardware prices could not be read, so they are left as they are.` (the Save failure message also names `your material library` and `your hardware library` where those writes fail).
 **Status:** open (to show the user before merge).
+**Status:** DECIDED 2026-12-11: every draft approved as written, by the user ("Yes, merge and deploy", after the copy list).
