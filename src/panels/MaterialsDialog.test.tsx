@@ -247,7 +247,7 @@ describe('MaterialsDialog — definitions (custom materials spec §4.1)', () => 
     fireEvent.click(saveBtn());
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const { plan, shop } = onSave.mock.calls[0]![0];
-    expect(plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null });
+    expect(plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null });
     expect(Object.keys(shop.materials).sort()).toEqual(Object.keys(defaultShop().materials).sort());
   });
   it('the remove button names the typed label; the New material… row has none; it is off while locked', () => {
@@ -292,7 +292,7 @@ describe('MaterialsDialog — definitions (custom materials spec §4.1)', () => 
     fireEvent.change(field('Oak: price per board foot'), { target: { value: '8' } });
     fireEvent.click(saveBtn());
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0]![0].plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null });
+    expect(onSave.mock.calls[0]![0].plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null });
   });
   it('stays open and shows the message when the save reports a failure', async () => {
     const { onSave, onClose } = open({ project: [ash] });
@@ -564,7 +564,7 @@ describe('MaterialsDialog — the Edge banding section (edge banding spec §5.2)
 
   it('the footer note says band types and tape prices live in the project', () => {
     openBands();
-    expect(screen.getByText(/each project also keeps a copy of the materials it uses, and its own band types and tape prices\. Undo reverts the project's copies and band types, not your library or material prices\./)).toBeInTheDocument();
+    expect(screen.getByText(/Your materials, hardware types and prices are stored in this browser; each project also keeps a copy of the materials and hardware types it uses, and its own band types and tape prices\. Undo reverts the project's copies and band types, not your libraries or material prices\./)).toBeInTheDocument();
   });
 });
 
@@ -821,5 +821,92 @@ describe('MaterialsDialog — the marked cam type (fu 600)', () => {
     const section = within(screen.getByRole('group', { name: 'Hardware' }));
     expect(section.getAllByText(CAM_TYPE_NOTE)).toHaveLength(1);
     expect(section.getByRole('textbox', { name: 'Cam fittings: weight each' })).toBeInTheDocument();
+  });
+});
+
+describe('MaterialsDialog — the hardware library (hardware library spec §2)', () => {
+  const hinge: HardwareType = { id: 'h', name: 'Hinge', packSize: 2, pricePerPack: 3.5 };
+  const pull: HardwareType = { id: 'p', name: 'Pull', packSize: 1, pricePerPack: 1.23456789, weight: 0.123456789 };
+  const lib: HardwareType = { ...hinge, pricePerPack: 9.87654321 };
+  const section = () => within(screen.getByRole('group', { name: 'Hardware' }));
+  const openLib = (over: Partial<Parameters<typeof MaterialsDialog>[0]> = {}) =>
+    open({ hardwareTypes: [hinge], hardwareLibrary: [lib, pull], hardwareUsedBy: () => 0, ...over });
+
+  it('shows the Your library heading and library rows; the project row says it differs', () => {
+    openLib();
+    expect(section().getByText('Your library')).toBeInTheDocument();
+    expect(section().getByRole('textbox', { name: 'Pull: name' })).toHaveValue('Pull');
+    expect(section().getByText(/Differs from your library/)).toBeInTheDocument();
+  });
+  it('Use library version then Save: the project takes the entry exactly; the library is unchanged', async () => {
+    const { onSave } = openLib();
+    fireEvent.click(section().getByRole('button', { name: 'Use library version' }));
+    expect(section().getByRole('textbox', { name: 'Hinge: price per pack' })).toHaveValue('9.87654321');
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const plan = onSave.mock.calls[0]![0].plan;
+    expect(plan.hardwareTypes).toEqual([lib]);
+    expect(plan.hardwareLibrary).toBeNull();
+  });
+  it('an untouched library row writes back exactly; an edited one plans the library only', async () => {
+    const { onSave } = openLib();
+    fireEvent.change(section().getByRole('textbox', { name: 'Pull: pack size' }), { target: { value: '5' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const plan = onSave.mock.calls[0]![0].plan;
+    expect(plan.hardwareTypes).toBeNull();
+    expect(plan.hardwareLibrary).toEqual([lib, { ...pull, packSize: 5 }]);
+  });
+  it('Add to library and a library row\'s Delete', async () => {
+    const { onSave } = openLib({ hardwareTypes: [hinge, { id: 's', name: 'Screw', packSize: 100, pricePerPack: null }], hardwareLibrary: [pull] });
+    fireEvent.click(section().getAllByRole('button', { name: 'Add to library' })[0]!);
+    fireEvent.click(section().getByRole('button', { name: 'Delete Pull from your library' }));
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].plan.hardwareLibrary).toEqual([hinge]);
+  });
+  it('a refusal keeps Save off and shows its text', () => {
+    openLib({ hardwareTypes: [], hardwareLibrary: [hinge, pull] });
+    fireEvent.change(section().getByRole('textbox', { name: 'Pull: name' }), { target: { value: 'hinge' } });
+    expect(section().queryByText(/rename one first/)).toBeNull();
+    expect(screen.getByText('Your library already has a hardware type called "hinge" — rename one first.')).toBeInTheDocument();
+    expect(saveBtn()).toBeDisabled();
+  });
+  it('an added type and the newHardware row render before the Your library heading', () => {
+    openLib({ newHardware: true });
+    const before = (el: HTMLElement, heading: HTMLElement) => Boolean(el.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const heading = () => section().getByText('Your library');
+    expect(before(section().getByRole('textbox', { name: 'Other: name' }), heading())).toBe(true);
+    fireEvent.click(section().getByRole('button', { name: '+ Add hardware type ▾' }));
+    fireEvent.click(section().getByRole('button', { name: 'Screw' }));
+    expect(before(section().getByRole('textbox', { name: 'Screw: name' }), heading())).toBe(true);
+    expect(before(section().getByRole('textbox', { name: 'Pull: name' }), heading())).toBe(false);
+  });
+  it('a failed read shows the line and no library rows, and plans no library', async () => {
+    const { onSave } = openLib({ hardwareLibraryReadFailed: true });
+    expect(screen.getByText('Your hardware library could not be read, so it is left as it is.')).toBeInTheDocument();
+    expect(section().queryByRole('textbox', { name: 'Pull: name' })).toBeNull();
+    expect(section().queryByText(/library/i, { selector: 'button' })).toBeNull();
+    fireEvent.change(section().getByRole('textbox', { name: 'Hinge: pack size' }), { target: { value: '4' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].plan.hardwareLibrary).toBeNull();
+    expect(onSave.mock.calls[0]![0].plan.hardwareTypes).toEqual([{ ...hinge, packSize: 4 }]);
+  });
+  it('exploded: no library plan', async () => {
+    const { onSave } = openLib({ locked: true });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].plan.hardwareLibrary).toBeNull();
+  });
+  it('a marked project row shows no library note or button and is never written', async () => {
+    const dowel = { id: 'd', name: 'Dowel 8', packSize: 50, pricePerPack: 6, dowel: 8 };
+    const { onSave } = openLib({ hardwareTypes: [dowel], hardwareLibrary: [] });
+    expect(section().queryByRole('button', { name: 'Add to library' })).toBeNull();
+    expect(section().queryByText(/Not in your library/)).toBeNull();
+    fireEvent.change(section().getByRole('textbox', { name: 'Dowel 8: price per pack' }), { target: { value: '7' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].plan.hardwareLibrary).toBeNull();
   });
 });

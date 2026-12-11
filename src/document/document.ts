@@ -1197,6 +1197,39 @@ function validateBandTypes(raw: unknown, known: ReadonlySet<string>): BandType[]
 }
 
 /**
+ * The per-entry FIELD rules every hardware-type validator shares (`validateHardwareTypes`, `validateHardwareLibrary`): null (the
+ * entry is dropped) for a non-string or empty name, a pack size that is not an integer in [1, PACK_SIZE_MAX], or a price that is
+ * neither absent/null nor a finite number >= 0. The weight (POUNDS per piece, finite and > 0) drops the FIELD, never the type.
+ * The id is NOT taken here: ids are taken after the marker checks, in entry order, by the caller.
+ */
+function hardwareFields(t: Record<string, unknown>): { name: string; packSize: number; price: number | null; weight: number | undefined } | null {
+  if (typeof t.name !== 'string' || t.name.trim() === '') return null;
+  if (typeof t.packSize !== 'number' || !Number.isInteger(t.packSize) || t.packSize < 1 || t.packSize > PACK_SIZE_MAX) return null;
+  const price = t.pricePerPack === undefined ? null : t.pricePerPack;
+  if (price !== null && !(typeof price === 'number' && Number.isFinite(price) && price >= 0)) return null;
+  const weight = typeof t.weight === 'number' && Number.isFinite(t.weight) && t.weight > 0 ? t.weight : undefined;
+  return { name: cleanName(t.name.trim()), packSize: t.packSize, price, weight };
+}
+
+/**
+ * The browser's hardware LIBRARY (fu 405), validated on read: the same field rules as a document's types, but it holds NO marked
+ * types (§2.1): an entry carrying a `biscuit`, `domino`, `dowel` or `cam` key is dropped. Ids through `takeRefId`, names deduped.
+ */
+export function validateHardwareLibrary(raw: unknown): HardwareType[] {
+  const out: HardwareType[] = [];
+  const seen = new Set<string>();
+  for (const item of Array.isArray(raw) ? raw : []) {
+    if (typeof item !== 'object' || item === null) continue;
+    const t = item as Record<string, unknown>;
+    if (t.biscuit !== undefined || t.domino !== undefined || t.dowel !== undefined || t.cam !== undefined) continue;
+    const f = hardwareFields(t);
+    if (!f) continue;
+    out.push({ id: takeRefId(t.id, seen), name: f.name, packSize: f.packSize, pricePerPack: f.price, ...(f.weight !== undefined ? { weight: f.weight } : {}) });
+  }
+  return dedupeNames(out);
+}
+
+/**
  * Hardware types (hardware spec §2.1, §2.3), validated before every holder. Dropped, never clamped: a non-string or empty
  * name; a pack size that is not an integer in [1, PACK_SIZE_MAX]; a price that is neither absent/null nor a finite number
  * >= 0. Ids per document (inv 33, first wins; a `/` is kept, `takeRefId`, since uses reference the id); names deduped (`dedupeNames`).
@@ -1212,10 +1245,8 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
   for (const item of Array.isArray(raw) ? raw : []) {
     if (typeof item !== 'object' || item === null) continue;
     const t = item as Record<string, unknown>;
-    if (typeof t.name !== 'string' || t.name.trim() === '') continue;
-    if (typeof t.packSize !== 'number' || !Number.isInteger(t.packSize) || t.packSize < 1 || t.packSize > PACK_SIZE_MAX) continue;
-    const price = t.pricePerPack === undefined ? null : t.pricePerPack;
-    if (price !== null && !(typeof price === 'number' && Number.isFinite(price) && price >= 0)) continue;
+    const f = hardwareFields(t);
+    if (!f) continue;
     // The biscuit marker is one of `BISCUIT_SIZES` (five since schema 44), once per size (the FIRST type keeps it; a later one is kept without it).
     const marker = typeof t.biscuit === 'string' && BISCUIT_SIZES.includes(t.biscuit as BiscuitSize) && !marked.has(t.biscuit) ? (t.biscuit as BiscuitSize) : undefined;
     if (marker !== undefined) marked.add(marker);
@@ -1229,9 +1260,7 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
     // The cam marker (schema 54, fu 600): exactly `true`, once per DOCUMENT, the first type keeps it; anything else drops the FIELD.
     const camMarker = t.cam === true && !camMarked;
     if (camMarker) camMarked = true;
-    // The weight (schema 53, fu 522): POUNDS per piece, finite and > 0; anything else drops the FIELD, the type kept (a density's rule).
-    const weight = typeof t.weight === 'number' && Number.isFinite(t.weight) && t.weight > 0 ? t.weight : undefined;
-    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}), ...(dowelMarker !== undefined ? { dowel: dowelMarker } : {}), ...(camMarker ? { cam: true as const } : {}), ...(weight !== undefined ? { weight } : {}) });
+    out.push({ id: takeRefId(t.id, seen), name: f.name, packSize: f.packSize, pricePerPack: f.price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}), ...(dowelMarker !== undefined ? { dowel: dowelMarker } : {}), ...(camMarker ? { cam: true as const } : {}), ...(f.weight !== undefined ? { weight: f.weight } : {}) });
   }
   return dedupeNames(out);
 }

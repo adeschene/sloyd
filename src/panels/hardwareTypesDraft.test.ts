@@ -96,7 +96,7 @@ describe('the Hardware section (hardware spec §5.2)', () => {
     const added = newHardwareRow(preset('Knob'), initialHardwareRows(original));
     const rows = [...initialHardwareRows(original), added];
     const stored: HardwareType = { id: added.id, name: 'Knob', packSize: 1, pricePerPack: null };
-    const next = rebaseHardwareRows(rows, [hinge, stored]);
+    const next = rebaseHardwareRows(rows, [hinge, stored], []);
     expect(next.map((r) => r.id)).toEqual(['h', added.id]);
     expect(next[1]!.original).toEqual(stored);
   });

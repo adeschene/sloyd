@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalHardware, copyHardwareUse, mergeHardware, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from './hardwareModel';
+import { libraryPicks, canonicalHardware, copyHardwareUse, mergeHardware, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from './hardwareModel';
 import { createBoard, createDocument } from './document';
 import { defaultHole } from './holes';
 import { sameShared } from './links';
@@ -116,5 +116,18 @@ describe('per (fu 666)', () => {
     expect(c).toEqual([{ type: 'h', count: 2, row: 'r' }]);
     expect('per' in c[0]!).toBe(false);
     expect('per' in withHardwareLink([], 'h', 'r', 1)[0]!).toBe(false);
+  });
+});
+
+describe('libraryPicks', () => {
+  const t = (id: string, name: string): HardwareType => ({ id, name, packSize: 1, pricePerPack: null });
+  it('drops a library type whose id is a project type\'s', () => {
+    expect(libraryPicks([t('a', 'Hinge')], [t('a', 'Other'), t('b', 'Glide')]).map((x) => x.id)).toEqual(['b']);
+  });
+  it('drops a name taken by a project type, case-insensitively and trimmed', () => {
+    expect(libraryPicks([t('a', 'Hinge')], [t('x', '  hINGE '), t('y', 'Glide')]).map((x) => x.id)).toEqual(['y']);
+  });
+  it('keeps library order', () => {
+    expect(libraryPicks([], [t('c', 'C'), t('a', 'A'), t('b', 'B')]).map((x) => x.id)).toEqual(['c', 'a', 'b']);
   });
 });

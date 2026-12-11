@@ -1,3 +1,4 @@
+import { cleanName } from './names';
 import type { HardwareType, HardwareUse, SloydDocument } from './types';
 
 /** The most of one type a single holder may carry (hardware spec §2.2); a merge past it is refused (Amended P1). */
@@ -109,4 +110,14 @@ export function withHardwareTypes<T extends { hardwareTypes: HardwareType[] }>(d
   if (next === undefined) return doc;
   if (next.length === doc.hardwareTypes.length && next.every((t, i) => sameHardwareType(t, doc.hardwareTypes[i]!))) return doc;
   return { ...doc, hardwareTypes: [...next] };
+}
+
+const nameKey = (name: string): string => cleanName(name.trim()).toLowerCase();
+
+/** The library types an Add menu may offer (hardware library spec §3): those whose id is not a project type's and whose
+ *  name (cleaned, trimmed, lower-case) is not a project type's. Library order. */
+export function libraryPicks(project: readonly HardwareType[], library: readonly HardwareType[]): HardwareType[] {
+  const ids = new Set(project.map((t) => t.id));
+  const names = new Set(project.map((t) => nameKey(t.name)));
+  return library.filter((t) => !ids.has(t.id) && !names.has(nameKey(t.name)));
 }

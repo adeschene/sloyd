@@ -255,3 +255,34 @@ describe('the per-copy note counts links too (final review I2, M1)', () => {
   });
 });
 
+describe('the Hardware menu lists the hardware library (fu 405)', () => {
+  const GLIDE: HardwareType = { id: 'hl-glide', name: 'Glide', packSize: 4, pricePerPack: 2 };
+  const openLib = (lib: HardwareType[]) => {
+    load({ boards: [plain()] });
+    useStore.getState().selectBoard('a');
+    render(<Properties onNewHardwareType={() => {}} hardwareLibrary={lib} />);
+  };
+  it('project types, then the library type with its detail, then New hardware type…; a pick adopts and uses in one undo entry, focusing the count', async () => {
+    const user = userEvent.setup();
+    openLib([GLIDE]);
+    await user.click(screen.getByRole('button', { name: '+ Add hardware' }));
+    const names = screen.getAllByRole('button').map((b) => b.textContent ?? '').filter((x) => /Hinge|Pull|Glide|New hardware/.test(x));
+    expect(names.map((x) => x.replace(/From your library/, '').replace(/Already added/, '').trim())).toEqual(['Hinge', 'Pull', 'Glide', 'New hardware type…']);
+    expect(screen.getByRole('button', { name: /Glide/ })).toHaveTextContent('From your library');
+    const n = undoDepth();
+    await user.click(screen.getByRole('button', { name: /Glide/ }));
+    expect(useStore.getState().doc.hardwareTypes.map((t) => t.id)).toContain('hl-glide');
+    expect(hw()).toEqual([{ type: 'hl-glide', count: 1 }]);
+    expect(undoDepth()).toBe(n + 1);
+    expect(screen.getByLabelText('Glide')).toHaveFocus();
+    act(() => useStore.getState().undo());
+    expect(useStore.getState().doc.hardwareTypes.map((t) => t.id)).toEqual(['h1', 'h2']);
+    expect(hw()).toEqual([]);
+  });
+  it('a library type whose name a project type holds is not offered', async () => {
+    const user = userEvent.setup();
+    openLib([{ ...GLIDE, id: 'hl-x', name: 'hinge' }]);
+    await user.click(screen.getByRole('button', { name: '+ Add hardware' }));
+    expect(screen.queryByText('From your library')).toBeNull();
+  });
+});

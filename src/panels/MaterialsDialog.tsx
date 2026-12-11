@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { keptPrice, priceText } from './priceDraft';
 import { MATERIALS, isSheetGood, type BandType, type Board, type CustomMaterial, type HardwareType, type MaterialKind } from '../document/types';
 import { BISCUIT_TYPE_NOTE } from '../document/biscuitText';
@@ -26,8 +26,9 @@ import {
   bandFieldValid, initialBandRows, newBandRow, planBandTypes, rebaseBandRows, type BandRow,
 } from './bandTypesDraft';
 import {
-  hardwareFieldValid, initialHardwareRows, weighsAsHardware, newHardwareRow, planHardwareTypes, rebaseHardwareRows, type HardwareField, type HardwareRow,
+  hardwareFieldValid, weighsAsHardware, newHardwareRow, planHardwareTypes, rebaseHardwareRows, type HardwareField, type HardwareRow,
 } from './hardwareTypesDraft';
+import { hardwareRowNotes, initialRowsWithLibrary, planHardwareLibrary, libraryVersionOfHardware, withAddedHardwareRow } from './hardwareLibraryDraft';
 
 interface Props {
   shop: ShopSettings;
@@ -59,6 +60,10 @@ interface Props {
   hardwareUsedBy?: (id: string) => number;
   /** fu 668: how many of those use it through a hole-row link (`hardwareLinkedBy`): the delete refusal then says where links go. */
   hardwareLinkedBy?: (id: string) => number;
+  /** The browser's hardware library (hardware library spec §2): its types the project lacks show as library rows. */
+  hardwareLibrary?: HardwareType[];
+  /** The hardware library could not be read: no library rows, notes or buttons, no library write, and the dialog says so. */
+  hardwareLibraryReadFailed?: boolean;
   /** The project's units: densities are shown and typed in lb/ft³ or kg/m³ (weight spec §5.3); sizes stay imperial (ruling P1). */
   units?: Units;
   /** Resolves null on success, else the message to show (the dialog then stays open). */
@@ -132,7 +137,7 @@ function fromDraft(d: Draft): MaterialBuying | undefined {
 export function MaterialsDialog({
   shop, readFailed, project, library, libraryReadFailed, locked, newFor, newBand = null, onSave, onClose,
   bandTypes = DEFAULT_BAND_TYPES, parts = NO_PARTS, solids = BUILT_IN_SOLIDS,
-  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, units = IMPERIAL,
+  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, hardwareLibrary = NO_HARDWARE, hardwareLibraryReadFailed = false, units = IMPERIAL,
 }: Props) {
   const sheet = useRef<HTMLDivElement>(null);
   const newName = useRef<HTMLInputElement>(null);
@@ -152,10 +157,11 @@ export function MaterialsDialog({
   // Read off the KEPT state, never recorded inside the initializer: StrictMode runs initializers twice and keeps one result.
   const [newBandId] = useState<string | null>(() => (newBand ? bandRows[bandRows.length - 1]!.id : null));
   const [hardwareRows, setHardwareRows] = useState<HardwareRow[]>(() => {
-    const r = initialHardwareRows(hardwareTypes, units);
-    return newHardware ? [...r, newHardwareRow(OTHER_PRESET, r)] : r;
+    // A failed read lists no library rows (the library is left as it is).
+    const r = initialRowsWithLibrary(hardwareTypes, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, units);
+    return newHardware ? withAddedHardwareRow(r, newHardwareRow(OTHER_PRESET, r)) : r;
   });
-  const [newHardwareId] = useState<string | null>(() => (newHardware ? hardwareRows[hardwareRows.length - 1]!.id : null));
+  const [newHardwareId] = useState<string | null>(() => (newHardware ? hardwareRows.find((r) => r.source === 'new')!.id : null));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // A Save that reported a failure leaves the dialog open over a CHANGED project (App applies the project edit
@@ -168,10 +174,10 @@ export function MaterialsDialog({
     if (!rebasePending) return;
     setRows((all) => rebaseRows(all, project, library));
     setBandRows((all) => rebaseBandRows(all, bandTypes));
-    setHardwareRows((all) => rebaseHardwareRows(all, hardwareTypes));
+    setHardwareRows((all) => rebaseHardwareRows(all, hardwareTypes, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary));
     if (savedAssign.current !== null && project.some((m) => m.id === savedAssign.current)) setAssignDone(true);
     setRebasePending(false);
-  }, [rebasePending, project, library, bandTypes, hardwareTypes]);
+  }, [rebasePending, project, library, bandTypes, hardwareTypes, hardwareLibrary, hardwareLibraryReadFailed]);
   const nextId = useRef(0);
   // Built-ins are false here (pine is handled inside defaultBuying); a row follows its draft's switch.
   const nominalOf = (id: string) => nominalIn(rows, id);
@@ -217,9 +223,12 @@ export function MaterialsDialog({
   const hardwareCtx = useMemo(() => ({ usedBy: hardwareUsedBy, linkedBy: hardwareLinkedBy, units }), [hardwareUsedBy, hardwareLinkedBy, units]);
   const hardwarePlan = locked ? null : planHardwareTypes(hardwareRows, hardwareTypes, hardwareCtx);
   const hardwareRefused = hardwarePlan !== null && 'refused' in hardwarePlan ? hardwarePlan.refused : null;
-  const refused = 'refused' in result || bandRefused !== null || hardwareRefused !== null;
+  // The hardware library's half of the Save (null while exploded or unreadable); its refusal keeps Save off like the others.
+  const hardwareLibraryPlan = locked || hardwareLibraryReadFailed ? null : planHardwareLibrary(hardwareRows, hardwareLibrary, hardwareTypes, { units });
+  const hardwareLibraryRefused = hardwareLibraryPlan !== null && 'refused' in hardwareLibraryPlan ? hardwareLibraryPlan.refused : null;
+  const refused = 'refused' in result || bandRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null;
   // The materials' row refusals show on their rows; the rest (a library clash, a band type's, a hardware type's) in the one element below.
-  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? hardwareRefused);
+  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? hardwareRefused ?? hardwareLibraryRefused);
   const set = (m: string, d: Draft) => setDrafts((all) => ({ ...all, [m]: d }));
   const setSize = (m: string, i: number, field: keyof DraftSize, value: string) => {
     const d = drafts[m] as Extract<Draft, { mode: 'piece' }>;
@@ -270,7 +279,7 @@ export function MaterialsDialog({
   };
 
   const save = async () => {
-    if (!valid || 'refused' in result || (bandPlan !== null && 'refused' in bandPlan) || hardwareRefused !== null) return;
+    if (!valid || 'refused' in result || (bandPlan !== null && 'refused' in bandPlan) || hardwareRefused !== null || hardwareLibraryRefused !== null) return;
     setSaving(true);
     const listed = new Set(keys);
     const message = await onSave({
@@ -284,7 +293,8 @@ export function MaterialsDialog({
         },
         ...(shop.extra ? { extra: shop.extra } : {}),
       },
-      plan: { ...result, bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan },
+      plan: { ...result, bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan,
+        hardwareLibrary: hardwareLibraryPlan !== null && 'refused' in hardwareLibraryPlan ? null : hardwareLibraryPlan },
     });
     setSaving(false);
     if (message === null) onClose();
@@ -447,10 +457,15 @@ export function MaterialsDialog({
   const hardwareSection = (
     <fieldset className="lumber-material band-types" disabled={locked} title={lockTitle}>
       <legend>Hardware</legend>
-      {hardwareRows.map((r) => {
+      {hardwareLibraryReadFailed && <p className="field-error" role="status">Your hardware library could not be read, so it is left as it is.</p>}
+      {hardwareRows.map((r, i) => {
         const name = r.original?.name ?? (r.draft.name || 'New hardware type');
+        const notes = hardwareRowNotes(r, hardwareRows, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, units);
+        const libraryRow = r.source === 'library';
         return (
-          <div className={`band-type${r.deleted ? ' is-deleted' : ''}`} key={r.id}>
+          <Fragment key={r.id}>
+          {libraryRow && hardwareRows[i - 1]?.source !== 'library' && <h4 className="material-note">Your library</h4>}
+          <div className={`band-type${r.deleted ? ' is-deleted' : ''}`}>
             <label>Name
               <input className="input band-name" aria-label={`${name}: name`} value={r.draft.name} disabled={r.deleted}
                 ref={r.id === newHardwareId ? newHardwareName : undefined}
@@ -469,6 +484,20 @@ export function MaterialsDialog({
             {r.original?.domino !== undefined && !r.deleted && <span className="material-note">{DOMINO_TYPE_NOTE}</span>}
             {r.original?.dowel !== undefined && !r.deleted && <span className="material-note">{DOWEL_TYPE_NOTE}</span>}
             {r.original?.cam === true && !r.deleted && <span className="material-note">{CAM_TYPE_NOTE}</span>}
+            {!hardwareLibraryReadFailed && !r.deleted && notes.notInLibrary && (
+              <span className="material-note">Not in your library{' '}
+                <button aria-pressed={r.addToLibrary} onClick={() => setHardwareRows((all) => all.map((x) => (x.id === r.id ? { ...x, addToLibrary: !x.addToLibrary } : x)))}>Add to library</button>
+              </span>
+            )}
+            {!hardwareLibraryReadFailed && !r.deleted && notes.differs && (
+              <span className="material-note">Differs from your library{' '}
+                <button onClick={() => setHardwareRows((all) => all.map((x) => (x.id === r.id ? libraryVersionOfHardware(x, hardwareLibrary, units) : x)))}>Use library version</button>
+              </span>
+            )}
+            {!hardwareLibraryReadFailed && !r.deleted && notes.libraryClash && (
+              <span className="material-note">Your library has another hardware type called "{r.draft.name.trim()}"</span>
+            )}
+            {!r.deleted && notes.sameNameAsProject && <span className="material-note">Same name as a project hardware type</span>}
             {r.original === null ? (
               <button aria-label={`Remove ${name}`} onClick={() => setHardwareRows((all) => all.filter((x) => x.id !== r.id))}>✕</button>
             ) : r.deleted ? (
@@ -476,14 +505,15 @@ export function MaterialsDialog({
                 <button onClick={() => setHardwareRows((all) => all.map((x) => (x.id === r.id ? { ...x, deleted: false } : x)))}>Undo delete</button>
               </span>
             ) : (
-              <button aria-label={`Delete ${name}`}
-                onClick={() => setHardwareRows((all) => all.map((x) => (x.id === r.id ? { ...x, deleted: true } : x)))}>✕</button>
+              <button aria-label={libraryRow ? `Delete ${name} from your library` : `Delete ${name}`}
+                onClick={() => setHardwareRows((all) => all.map((x) => (x.id === r.id ? { ...x, deleted: true } : x)))}>{libraryRow ? 'Delete' : '✕'}</button>
             )}
           </div>
+          </Fragment>
         );
       })}
       <Popover label="+ Add hardware type ▾"
-        items={HARDWARE_PRESETS.map((p) => ({ label: p.name, run: () => setHardwareRows((all) => [...all, newHardwareRow(p, all)]) }))} />
+        items={HARDWARE_PRESETS.map((p) => ({ label: p.name, run: () => setHardwareRows((all) => withAddedHardwareRow(all, newHardwareRow(p, all))) }))} />
     </fieldset>
   );
 
@@ -571,7 +601,7 @@ export function MaterialsDialog({
           <button onClick={onClose}>Cancel</button>
           <button className="btn-primary" disabled={!valid || refused || saving} onClick={() => void save()}>Save</button>
         </div>
-        <p className="modal-note">Your materials and prices are stored in this browser; each project also keeps a copy of the materials it uses, and its own band types and tape prices. Undo reverts the project's copies and band types, not your library or material prices.</p>
+        <p className="modal-note">Your materials, hardware types and prices are stored in this browser; each project also keeps a copy of the materials and hardware types it uses, and its own band types and tape prices. Undo reverts the project's copies and band types, not your libraries or material prices.</p>
       </div>
     </div>
   );

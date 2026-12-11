@@ -35,7 +35,7 @@ import { Banding } from './Banding';
 import { Hardware, SelectionHardware } from './Hardware';
 import { AlignSection } from './AlignSection';
 import { StretchSection } from './StretchSection';
-import type { CustomMaterial, MaterialKind, Rotation, Posture, Grain, Board, Cut, Dimension, Region } from '../document/document';
+import type { CustomMaterial, HardwareType, MaterialKind, Rotation, Posture, Grain, Board, Cut, Dimension, Region } from '../document/document';
 
 const NO_NOTES: readonly string[] = [];
 
@@ -458,7 +458,7 @@ function SelectionWeight() {
   return <p className="props-weight">Weight <span aria-label="Weight">{text}</span></p>;
 }
 
-function GroupProperties({ library, onNewMaterial, onNewBandType, onNewHardwareType, onStretcherAdded, onApronAdded }: { library: CustomMaterial[]; onNewMaterial?: NewMaterialHandler; onNewBandType?: () => void; onNewHardwareType: () => void; onStretcherAdded: (added: AddedStretcher) => void; onApronAdded: (added: AddedApron) => void }) {
+function GroupProperties({ library, hardwareLibrary, onNewMaterial, onNewBandType, onNewHardwareType, onStretcherAdded, onApronAdded }: { library: CustomMaterial[]; hardwareLibrary: HardwareType[]; onNewMaterial?: NewMaterialHandler; onNewBandType?: () => void; onNewHardwareType: () => void; onStretcherAdded: (added: AddedStretcher) => void; onApronAdded: (added: AddedApron) => void }) {
   const doc = useStore((s) => s.doc);
   const allBoards = useStore((s) => worldParts(s.doc));
   const selectedIds = useStore((s) => s.selectedIds);
@@ -571,7 +571,7 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onNewHardwareT
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
       <Banding boards={boards} onNewBandType={onNewBandType} />
-      <SelectionHardware ids={selectedIds} onNewHardwareType={onNewHardwareType} />
+      <SelectionHardware ids={selectedIds} onNewHardwareType={onNewHardwareType} hardwareLibrary={hardwareLibrary} />
       </>}
       </EditLock>
     </div>
@@ -579,7 +579,7 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onNewHardwareT
 }
 
 /** The panel for one selected assembly (assemblies spec §10): name, turn and the item actions. */
-function InstanceProperties({ path, onNewHardwareType }: { path: string; onNewHardwareType: () => void }) {
+function InstanceProperties({ path, onNewHardwareType, hardwareLibrary }: { path: string; onNewHardwareType: () => void; hardwareLibrary: HardwareType[] }) {
   const inst = useStore((s) => instanceAt(s.doc, path));
   const duplicateBoards = useStore((s) => s.duplicateBoards);
   const deleteBoards = useStore((s) => s.deleteBoards);
@@ -641,13 +641,15 @@ function InstanceProperties({ path, onNewHardwareType }: { path: string; onNewHa
       </div>
       </EditLock>
       <EditLock><StretchSection /></EditLock>
-      <Hardware target={{ kind: 'assembly', path }} heading="Hardware" onNewHardwareType={onNewHardwareType} />
+      <Hardware target={{ kind: 'assembly', path }} heading="Hardware" onNewHardwareType={onNewHardwareType} hardwareLibrary={hardwareLibrary} />
     </div>
   );
 }
 
-export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHardwareType }: {
+export function Properties({ library = [], hardwareLibrary = [], onNewMaterial, onNewBandType, onNewHardwareType }: {
   library?: CustomMaterial[]; onNewMaterial?: NewMaterialHandler;
+  /** The browser's hardware library (fu 405), offered in the Add hardware menus; `[]` when it could not be read. */
+  hardwareLibrary?: HardwareType[];
   /** "New solid edging…" in the Banding section: App opens Materials & prices with a new Solid band type row. */
   onNewBandType?: () => void;
   /** "New hardware type…" in the Hardware section: App opens Materials & prices (Task 8: on a new Hardware row). */
@@ -715,8 +717,8 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
     }
   }, [board?.id]);
 
-  if (groupSize >= 2) return <GroupProperties library={library} onNewMaterial={onNewMaterial} onNewBandType={onNewBandType} onNewHardwareType={newHardware} onStretcherAdded={setAdded} onApronAdded={setAddedApron} />;
-  if (instPath) return <InstanceProperties path={instPath} onNewHardwareType={newHardware} />;
+  if (groupSize >= 2) return <GroupProperties library={library} hardwareLibrary={hardwareLibrary} onNewMaterial={onNewMaterial} onNewBandType={onNewBandType} onNewHardwareType={newHardware} onStretcherAdded={setAdded} onApronAdded={setAddedApron} />;
+  if (instPath) return <InstanceProperties path={instPath} onNewHardwareType={newHardware} hardwareLibrary={hardwareLibrary} />;
   if (!board) return (
     <>
       <p className="empty">Select a part to edit it.</p>
@@ -729,8 +731,8 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
       )}
       {/* Spec §5.1: the project's hardware, or the OPEN assembly's own (an open assembly cannot be selected from inside). */}
       {openPath && openName !== null
-        ? <Hardware key={openPath} target={{ kind: 'assembly', path: openPath }} heading={`${openName} hardware`} onNewHardwareType={newHardware} />
-        : <Hardware target={{ kind: 'project' }} heading="Project hardware" onNewHardwareType={newHardware} />}
+        ? <Hardware key={openPath} target={{ kind: 'assembly', path: openPath }} heading={`${openName} hardware`} onNewHardwareType={newHardware} hardwareLibrary={hardwareLibrary} />
+        : <Hardware target={{ kind: 'project' }} heading="Project hardware" onNewHardwareType={newHardware} hardwareLibrary={hardwareLibrary} />}
     </>
   );
 
@@ -883,7 +885,7 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
       <Profiles board={board} />
       <Banding boards={[board]} onNewBandType={onNewBandType} />
       </EditLock>
-      <Hardware target={{ kind: 'part', id: board.id }} heading="Hardware" onNewHardwareType={newHardware} />
+      <Hardware target={{ kind: 'part', id: board.id }} heading="Hardware" onNewHardwareType={newHardware} hardwareLibrary={hardwareLibrary} />
     </div>
   );
 }

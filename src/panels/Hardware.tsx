@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from '../store/store';
-import { HARDWARE_COUNT_MAX } from '../document/hardwareModel';
+import { HARDWARE_COUNT_MAX, libraryPicks } from '../document/hardwareModel';
 import { HARDWARE_LINK_POINTER, holderEach, holderHardware, holderPlacements, linkLineText } from '../document/hardware';
 import type { HardwareTarget } from '../document/hardware';
-import type { HardwareUse } from '../document/types';
+import type { HardwareType, HardwareUse } from '../document/types';
 import { holeLine } from '../document/holeText';
 import { worldParts } from '../document/tree';
 import { CountField } from './CountField';
@@ -12,12 +12,13 @@ import { Popover } from './Popover';
 import type { PopoverItem } from './Popover';
 
 const NONE: readonly HardwareUse[] = [];
+const NO_LIBRARY: readonly HardwareType[] = [];
 
 /** The Hardware section (hardware spec §5.1): while the holder has none, only `+ Add hardware ▾`; once it has any, a row
  *  per entry (the type's name, a count 1..999, Remove) then the same menu. Every write is `setHardware` (one undo entry,
  *  on the Shape / Definition as the store decides). Selectors return stored arrays and numbers only (inv 43). Wraps itself
  *  in `EditLock` (inv 47), so the empty-state use needs no caller wrapper. */
-export function Hardware({ target, heading, onNewHardwareType }: { target: HardwareTarget; heading: string; onNewHardwareType: () => void }) {
+export function Hardware({ target, heading, onNewHardwareType, hardwareLibrary = NO_LIBRARY }: { target: HardwareTarget; heading: string; onNewHardwareType: () => void; hardwareLibrary?: readonly HardwareType[] }) {
   const all = useStore((s) => { const h = holderHardware(s.doc, target); return h.length === 0 ? NONE : h; });
   // The document only while the part has a link (its world part is read below): a STORED value or null, never a fresh one
   // (inv 55), so a link-free holder does not re-render on every edit.
@@ -32,6 +33,7 @@ export function Hardware({ target, heading, onNewHardwareType }: { target: Hardw
   const types = useStore((s) => s.doc.hardwareTypes);
   const places = useStore((s) => holderPlacements(s.doc, target));
   const setHardware = useStore((s) => s.setHardware);
+  const picks = useMemo(() => libraryPicks(types, hardwareLibrary), [types, hardwareLibrary]);
   const inputs = useRef(new Map<string, HTMLInputElement | null>());
   const pending = useRef<string | null>(null);
   // A freshly added row: focus its count once it has rendered.
@@ -52,6 +54,14 @@ export function Hardware({ target, heading, onNewHardwareType }: { target: Hardw
         },
       };
     }),
+    ...picks.map((t) => ({
+      label: t.name, detail: 'From your library',
+      run: () => {
+        const before = useStore.getState().doc;
+        setHardware(target, t.id, 1, t);
+        pending.current = useStore.getState().doc === before ? null : t.id;
+      },
+    })),
     { label: 'New hardware type…', run: onNewHardwareType },
   ];
   // Per type, never summed across types (fu 412, the user's ruling): `Counted once per copy (3): 3 Pull, 6 Hinge in all.`
@@ -87,9 +97,10 @@ export function Hardware({ target, heading, onNewHardwareType }: { target: Hardw
  *  `hardwareTypes` order (a stranded type id last, its id as name): the shared count, or MIXED (`null`) when the parts that
  *  have it disagree or some lack it (an untouched blur writes nothing, inv 5). Writes are `setSelectionHardware` (one undo
  *  entry). Add gives a missing type 1 on the parts that lack it. The doc is read as a stored value; rows are derived in memos (inv 43). */
-export function SelectionHardware({ ids, onNewHardwareType }: { ids: string[]; onNewHardwareType: () => void }) {
+export function SelectionHardware({ ids, onNewHardwareType, hardwareLibrary = NO_LIBRARY }: { ids: string[]; onNewHardwareType: () => void; hardwareLibrary?: readonly HardwareType[] }) {
   const doc = useStore((s) => s.doc);
   const types = doc.hardwareTypes;
+  const picks = useMemo(() => libraryPicks(types, hardwareLibrary), [types, hardwareLibrary]);
   const setSelectionHardware = useStore((s) => s.setSelectionHardware);
   const parts = useMemo(() => worldParts(doc).filter((b) => ids.includes(b.id)), [doc, ids]);
   const rows = useMemo(() => {
@@ -112,6 +123,10 @@ export function SelectionHardware({ ids, onNewHardwareType }: { ids: string[]; o
         run: () => { setSelectionHardware(ids, t.id, 1, 'missing'); },
       };
     }),
+    ...picks.map((t) => ({
+      label: t.name, detail: 'From your library',
+      run: () => { setSelectionHardware(ids, t.id, 1, 'missing', t); },
+    })),
     { label: 'New hardware type…', run: onNewHardwareType },
   ];
   return (

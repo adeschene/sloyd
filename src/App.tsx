@@ -40,7 +40,7 @@ import { canBeginLength } from './units/length';
 import { tapeAxisFromKey, tapeLineFor, createDocument, DocumentError, flatDocument } from './document/document';
 import { blurBeforeCanvasPress, keepsKey } from './textEntry';
 import type { SloydDocument } from './document/document';
-import { MATERIALS, isSheetGood, type CustomMaterial, type MaterialKind } from './document/types';
+import { MATERIALS, isSheetGood, type CustomMaterial, type HardwareType, type MaterialKind } from './document/types';
 import { worldParts } from './document/tree';
 import { joineryRefusal as decideJoineryRefusal } from './generate/joints/tapers';
 import { FEATURE_CHECK_FAILED } from './generate/joints/featureZones';
@@ -50,6 +50,9 @@ import { keepTapeDimension, useStore } from './store/store';
 
 /** How soon a failed autosave is tried again (review L2, D2). Every edit also tries again, after the usual debounce. */
 const AUTOSAVE_RETRY_MS = 5000;
+
+/** A stable empty list for the Add menus while the hardware library is unread or unreadable. */
+const NO_HARDWARE_LIBRARY: HardwareType[] = [];
 
 export default function App() {
   const undo = useStore((s) => s.undo);
@@ -157,6 +160,8 @@ export default function App() {
   // The browser's custom-material library (custom materials spec §4.1), read once like the prices and replaced
   // on a successful save. Opening a project never writes it.
   const [library, setLibrary] = useState<{ materials: CustomMaterial[]; readFailed: boolean }>({ materials: [], readFailed: false });
+  // The browser's hardware library (hardware library spec), read once and replaced on a successful save like the one above.
+  const [hardwareLibrary, setHardwareLibrary] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
   // "New material…" (spec §4.2): the parts that take the dialog's new material on Save. Cleared whenever the
   // dialog closes, so a later plain opening starts no new row.
   const [newMaterialFor, setNewMaterialFor] = useState<{ ids: string[]; kind: MaterialKind } | null>(null);
@@ -227,6 +232,7 @@ export default function App() {
       setShopReadFailed(readFailed);
     });
     void storage.getMaterialLibrary().then(setLibrary);
+    void storage.getHardwareLibrary().then(setHardwareLibrary);
   }, []);
   // Where focus was when the sheet or a dialog opened, so closing it puts
   // focus back. Captured HERE, in each opener, rather than in CutList's or a
@@ -1128,7 +1134,7 @@ export default function App() {
               <h2>Properties</h2>
               {/* Properties locks its own editing regions while exploded (EditLock, fu 262), so its view actions stay live. */}
               {/* Each route records its opener, as the toolbar's do, so Cancel puts focus back (code review R13, P9). */}
-              <Properties library={library.materials} onNewMaterial={(ids, kind) => { opener.current = document.activeElement as HTMLElement | null; setNewMaterialFor({ ids, kind }); setDialog('prices'); }}
+              <Properties library={library.materials} hardwareLibrary={hardwareLibrary.readFailed ? NO_HARDWARE_LIBRARY : hardwareLibrary.types} onNewMaterial={(ids, kind) => { opener.current = document.activeElement as HTMLElement | null; setNewMaterialFor({ ids, kind }); setDialog('prices'); }}
                 onNewBandType={() => { opener.current = document.activeElement as HTMLElement | null; setNewBandFor('solid'); setDialog('prices'); }}
                 onNewHardwareType={() => { opener.current = document.activeElement as HTMLElement | null; setNewHardware(true); setDialog('prices'); }} />
             </section>
@@ -1202,6 +1208,8 @@ export default function App() {
           bandTypes={doc.bandTypes}
           newHardware={newHardware}
           hardwareTypes={doc.hardwareTypes}
+          hardwareLibrary={hardwareLibrary.types}
+          hardwareLibraryReadFailed={hardwareLibrary.readFailed}
           hardwareUsedBy={(id) => hardwareUsedBy(doc, id)}
           hardwareLinkedBy={(id) => hardwareLinkedBy(doc, id)}
           units={doc.units}
@@ -1218,6 +1226,10 @@ export default function App() {
             if (plan.library) {
               if (await storage.setMaterialLibrary(plan.library)) setLibrary({ materials: plan.library, readFailed: false });
               else failed.push('your material library');
+            }
+            if (plan.hardwareLibrary) {
+              if (await storage.setHardwareLibrary(plan.hardwareLibrary)) setHardwareLibrary({ types: plan.hardwareLibrary, readFailed: false });
+              else failed.push('your hardware library');
             }
             if (await storage.setShopSettings(s)) {
               setShop(s);

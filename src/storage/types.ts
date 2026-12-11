@@ -1,7 +1,7 @@
 import type { CustomGeometry } from '../document/labels';
 import type { SloydDocument } from '../document/document';
 import type { ShopSettings } from '../document/purchase';
-import type { CustomMaterial } from '../document/types';
+import type { CustomMaterial, HardwareType } from '../document/types';
 
 export interface RecentEntry {
   id: string;
@@ -144,6 +144,11 @@ export interface StorageAdapter {
   getMaterialLibrary(): Promise<{ materials: CustomMaterial[]; readFailed: boolean }>;
   /** Resolves false when the write failed. */
   setMaterialLibrary(materials: CustomMaterial[]): Promise<boolean>;
+  /** The browser's hardware library (fu 405; no marked types). Never throws; reading never writes.
+   *  `readFailed`: a stored value exists but is unusable or newer: callers must not save over it. */
+  getHardwareLibrary(): Promise<{ types: HardwareType[]; readFailed: boolean }>;
+  /** Resolves false when the write failed. */
+  setHardwareLibrary(types: HardwareType[]): Promise<boolean>;
   /** The label sheet's last chosen sticker stock, as its id (fu 529), or null when none is stored or the stored value is unusable.
    *  Never throws; reading never writes. The caller judges the id against the stocks it knows (a newer build's reads as none). */
   getLabelStock(): Promise<string | null>;

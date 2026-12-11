@@ -4,6 +4,7 @@ import { PACK_SIZE_MAX, sameHardwareType } from '../document/hardwareModel';
 import { HARDWARE_LINK_REMOVAL } from '../document/hardware';
 import type { HardwareType } from '../document/types';
 import { keptPrice, priceText } from './priceDraft';
+import type { RowSource } from './materialsDraft';
 import { IMPERIAL, type Units } from '../units/length';
 import { massEachLimitText, massEachText, parseMassEach } from '../units/quantity';
 
@@ -13,7 +14,21 @@ import { massEachLimitText, massEachText, parseMassEach } from '../units/quantit
  * a Save writes them in the one project edit.
  */
 export type HardwareField = 'name' | 'packSize' | 'pricePerPack' | 'weight';
-export interface HardwareRow { id: string; original: HardwareType | null; draft: Record<HardwareField, string>; deleted: boolean }
+export interface HardwareRow {
+  id: string;
+  /** Where the row came from: this project (`project`), the browser library only (`library`: its fields edit the LIBRARY entry,
+   *  never the project's list), or typed in this dialog (`new`). Hardware library spec §2. */
+  source: RowSource;
+  /** The stored type this row started from (the project's copy, or the library entry for a library row); null for a new row. */
+  original: HardwareType | null;
+  draft: Record<HardwareField, string>;
+  deleted: boolean;
+  /** Add to library was pressed on a project row (written on Save). */
+  addToLibrary: boolean;
+  /** The exact entry the draft's text was made from when that is not `original` (after Use library version): an untouched
+   *  field writes THIS back, never its rounded display (inv 5). */
+  from?: HardwareType;
+}
 /** `usedBy` counts the placed holders using a type, read off the STORED document (`hardwareUsedBy`); `linkedBy` those of them
  *  whose use is a hole-row link (`hardwareLinkedBy`, fu 668), absent as none. */
 export interface HardwareCtx { usedBy: (typeId: string) => number; linkedBy?: (typeId: string) => number; units?: Units }
@@ -22,10 +37,11 @@ const WHOLE_RE = /^\d+$/;
 
 /** A weight each's draft text (fu 522): `massEachText` in the project's units, '' for none. */
 const weightText = (v: number | undefined, units: Units) => (v === undefined ? '' : massEachText(v, units));
-const rowOf = (t: HardwareType, units: Units): HardwareRow => ({
-  id: t.id, original: t, deleted: false,
-  draft: { name: t.name, packSize: String(t.packSize), pricePerPack: priceText(t.pricePerPack), weight: weightText(t.weight, units) },
-});
+/** The draft text of a stored type. */
+export const draftOf = (t: HardwareType, units: Units): Record<HardwareField, string> =>
+  ({ name: t.name, packSize: String(t.packSize), pricePerPack: priceText(t.pricePerPack), weight: weightText(t.weight, units) });
+export const rowOf = (t: HardwareType, units: Units, source: RowSource = 'project'): HardwareRow =>
+  ({ id: t.id, source, original: t, deleted: false, addToLibrary: false, draft: draftOf(t, units) });
 export const initialHardwareRows = (types: readonly HardwareType[], units: Units = IMPERIAL): HardwareRow[] => types.map((t) => rowOf(t, units));
 const live = (rows: readonly HardwareRow[]) => rows.filter((r) => !r.deleted);
 
@@ -35,7 +51,7 @@ export function newHardwareRow(preset: { name: string; packSize: number }, rows:
   const taken = new Set(live(rows).map((r) => (r.draft.name ?? '').trim().toLowerCase()));
   let name = preset.name;
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${preset.name} ${n}`;
-  return { id: nextId(), original: null, deleted: false, draft: { name, packSize: String(preset.packSize), pricePerPack: '', weight: '' } };
+  return { id: nextId(), source: 'new', original: null, deleted: false, addToLibrary: false, draft: { name, packSize: String(preset.packSize), pricePerPack: '', weight: '' } };
 }
 
 function packOf(text: string): number | undefined {
@@ -45,7 +61,7 @@ function packOf(text: string): number | undefined {
   return v >= 1 && v <= PACK_SIZE_MAX ? v : undefined;
 }
 /** A pack's price: untouched keeps the stored one exactly (`keptPrice`, R13). */
-const priceOf = (r: HardwareRow): number | null | undefined => keptPrice(r.draft.pricePerPack, r.original?.pricePerPack);
+const priceOf = (r: HardwareRow): number | null | undefined => keptPrice(r.draft.pricePerPack, (r.from ?? r.original)?.pricePerPack);
 
 /** Whether a row shows the Weight each field (hardware weight spec §3, §6): never for a Domino- or dowel-marked type, whose wood is
  *  already weighed (`weight.ts` never weighs them as hardware). */
@@ -56,8 +72,8 @@ export const weighsAsHardware = (r: HardwareRow): boolean => r.original?.domino 
  * the stored value exactly (inv 5, `keptPrice`'s rule: its text is rounded). A row with no field keeps its original's.
  */
 function weightOf(r: HardwareRow, units: Units): number | null | undefined {
-  const stored = r.original?.weight;
-  if (!weighsAsHardware(r)) return stored ?? null;
+  const stored = (r.from ?? r.original)?.weight;
+  if (!weighsAsHardware(r)) return r.original?.weight ?? null;
   const text = r.draft.weight.trim();
   if (stored !== undefined && r.draft.weight === weightText(stored, units)) return stored;
   if (text === '') return null;
@@ -65,7 +81,7 @@ function weightOf(r: HardwareRow, units: Units): number | null | undefined {
 }
 
 /** The type a row's draft describes, or null while any field is refused. */
-function fromDraft(r: HardwareRow, units: Units): HardwareType | null {
+export function fromDraft(r: HardwareRow, units: Units): HardwareType | null {
   const name = cleanName(r.draft.name.trim());
   const packSize = packOf(r.draft.packSize), pricePerPack = priceOf(r), weight = weightOf(r, units);
   if (!name || packSize === undefined || pricePerPack === undefined || weight === undefined) return null;
@@ -74,7 +90,7 @@ function fromDraft(r: HardwareRow, units: Units): HardwareType | null {
 }
 
 /** Keyed AFTER `cleanName` (the loader renames `›` to `>`, so `A›B` and `A>B` are one name). */
-const keyOf = (name: string) => cleanName(name.trim()).toLowerCase();
+export const keyOf = (name: string) => cleanName(name.trim()).toLowerCase();
 const nameKey = (r: HardwareRow) => keyOf(r.draft.name);
 const nameTyped = (r: HardwareRow) => r.original === null || nameKey(r) !== keyOf(r.original.name);
 
@@ -101,7 +117,9 @@ export function hardwareRowRefusal(r: HardwareRow, rows: readonly HardwareRow[],
 
 /** The hardware types a Save writes: `{ refused }` for the first refusal; null when nothing changed; else the whole
  *  list in row order, deleted rows out. */
-export function planHardwareTypes(rows: readonly HardwareRow[], original: readonly HardwareType[], ctx: HardwareCtx): HardwareType[] | null | { refused: string } {
+export function planHardwareTypes(all: readonly HardwareRow[], original: readonly HardwareType[], ctx: HardwareCtx): HardwareType[] | null | { refused: string } {
+  // A library-only row edits the LIBRARY (`hardwareLibraryDraft.ts`), never the project's list.
+  const rows = all.filter((r) => r.source !== 'library');
   for (const r of rows) {
     const why = hardwareRowRefusal(r, rows, ctx);
     if (why) return { refused: why };
@@ -120,11 +138,21 @@ export function hardwareFieldValid(r: HardwareRow, key: HardwareField, units: Un
 
 /** After a Save that reported a failed browser write (see `rebaseBandRows`): each row takes the stored type with its id
  *  as its original, a deleted row the project no longer has leaves, an unsaved new row the project now holds becomes a
- *  stored row. Drafts are kept. */
-export function rebaseHardwareRows(rows: readonly HardwareRow[], types: readonly HardwareType[]): HardwareRow[] {
+ *  stored row. Drafts are kept. A type only the library holds is a library row; one neither holds leaves (a library delete
+ *  that was written). A row the project took that the library still lacks keeps its Add to library intent, so a retry
+ *  writes it (a failed library write), unless a DIFFERENT library entry holds its name or it is marked. */
+export function rebaseHardwareRows(rows: readonly HardwareRow[], types: readonly HardwareType[], library: readonly HardwareType[]): HardwareRow[] {
   return rows.flatMap((r): HardwareRow[] => {
     const t = types.find((x) => x.id === r.id);
-    if (t) return [{ ...r, original: t }];
-    return r.original === null ? [r] : [];
+    const l = library.find((x) => x.id === r.id);
+    if (t) {
+      const meant = r.addToLibrary || r.original === null || !sameHardwareType(r.original, t);
+      const clash = library.some((x) => x.id !== r.id && keyOf(x.name) === keyOf(t.name));
+      const marked = t.biscuit !== undefined || t.domino !== undefined || t.dowel !== undefined || t.cam === true;
+      return [{ ...r, source: 'project', original: t, deleted: r.deleted, addToLibrary: meant && !marked && !clash && !(l && sameHardwareType(l, t)) }];
+    }
+    // A deleted PROJECT row that becomes a library row is not a library delete (spec §2): only a library row's own Delete is.
+    if (l) return [{ ...r, source: 'library', original: l, addToLibrary: false, deleted: r.source === 'library' && r.deleted }];
+    return r.source === 'new' ? [r] : [];
   });
 }
