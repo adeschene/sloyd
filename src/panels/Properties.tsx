@@ -32,7 +32,7 @@ import type { AddedApron } from './Apron';
 import { Curves } from './Curves';
 import { Profiles } from './Profiles';
 import { Banding } from './Banding';
-import { Hardware } from './Hardware';
+import { Hardware, SelectionHardware } from './Hardware';
 import { AlignSection } from './AlignSection';
 import { StretchSection } from './StretchSection';
 import type { CustomMaterial, MaterialKind, Rotation, Posture, Grain, Board, Cut, Dimension, Region } from '../document/document';
@@ -458,7 +458,7 @@ function SelectionWeight() {
   return <p className="props-weight">Weight <span aria-label="Weight">{text}</span></p>;
 }
 
-function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdded, onApronAdded }: { library: CustomMaterial[]; onNewMaterial?: NewMaterialHandler; onNewBandType?: () => void; onStretcherAdded: (added: AddedStretcher) => void; onApronAdded: (added: AddedApron) => void }) {
+function GroupProperties({ library, onNewMaterial, onNewBandType, onNewHardwareType, onStretcherAdded, onApronAdded }: { library: CustomMaterial[]; onNewMaterial?: NewMaterialHandler; onNewBandType?: () => void; onNewHardwareType: () => void; onStretcherAdded: (added: AddedStretcher) => void; onApronAdded: (added: AddedApron) => void }) {
   const doc = useStore((s) => s.doc);
   const allBoards = useStore((s) => worldParts(s.doc));
   const selectedIds = useStore((s) => s.selectedIds);
@@ -571,6 +571,7 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdd
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
       <Banding boards={boards} onNewBandType={onNewBandType} />
+      <SelectionHardware ids={selectedIds} onNewHardwareType={onNewHardwareType} />
       </>}
       </EditLock>
     </div>
@@ -714,7 +715,7 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
     }
   }, [board?.id]);
 
-  if (groupSize >= 2) return <GroupProperties library={library} onNewMaterial={onNewMaterial} onNewBandType={onNewBandType} onStretcherAdded={setAdded} onApronAdded={setAddedApron} />;
+  if (groupSize >= 2) return <GroupProperties library={library} onNewMaterial={onNewMaterial} onNewBandType={onNewBandType} onNewHardwareType={newHardware} onStretcherAdded={setAdded} onApronAdded={setAddedApron} />;
   if (instPath) return <InstanceProperties path={instPath} onNewHardwareType={newHardware} />;
   if (!board) return (
     <>

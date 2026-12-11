@@ -959,6 +959,11 @@ interface StoreState {
   ) => string | null;
   /** Hardware spec §4: set (or, `null`, remove) `count` of hardware `type` on a part, an assembly's definition or the project. Refused while exploded, for an unknown type, or a count not whole in 1..HARDWARE_COUNT_MAX. */
   setHardware: (target: HardwareTarget, type: string, count: number | null) => void;
+  /** Hardware for a selection (fu 407): the TYPED entry of `type` on every named part set to `count` (`null` removes it); `mode`
+   *  'missing' writes only parts with no typed entry of `type` (links are never touched). Refused, before any mutation, while
+   *  exploded, for a non-part id, an unknown type (unless removing) or a count not whole in 1..HARDWARE_COUNT_MAX. A Shape or
+   *  definition part is written once; ONE undo entry, none for a no-op. */
+  setSelectionHardware: (ids: string[], type: string, count: number | null, mode?: 'all' | 'missing') => void;
 
   /** Link the named parts (linking spec §3.1): the first wins, each named part's whole link joins; every member then names ONE shape (components spec §3.2). One undo entry. */
   linkBoards: (ids: string[]) => void;
@@ -4118,6 +4123,23 @@ export const useStore = create<StoreState>((set, get) => {
       const d = definitionAt(doc0, target.path);
       const next = d ? apply(d.hardware) : null;
       if (next) edit((doc) => updateContainer(doc, target.path, (c) => ({ ...c, hardware: next })));
+    },
+
+    setSelectionHardware: (ids, type, count, mode = 'all') => {
+      if (readOnly()) return;
+      const doc0 = get().doc;
+      if (count !== null && !doc0.hardwareTypes.some((t) => t.id === type)) return; // a stranded entry (type gone) can still be removed
+      if (count !== null && !(Number.isInteger(count) && count >= 1 && count <= HARDWARE_COUNT_MAX)) return;
+      const world = worldParts(doc0);
+      if (ids.length === 0 || !ids.every((id) => world.some((b) => b.id === id))) return;
+      const t = oneEditPerTarget(doc0, ids);
+      edit((doc) => mapWorld(doc, (w) => w.map((b) => {
+        if (!t.has(b.id)) return b;
+        if (mode === 'missing' && b.hardware.some((u) => u.type === type && u.row === undefined)) return b;
+        const next = withHardwareUse(b.hardware, type, count);
+        return sameHardware(next, b.hardware) ? b : { ...b, hardware: next };
+      })));
+      judgeHeld();
     },
 
     setHoleHardware: (boardId, rowId, type, count, per) => {
