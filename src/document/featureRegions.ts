@@ -6,7 +6,7 @@
  * profile's run-out allowance. Holes are not here: chunk 1's rule judges them.
  */
 import type { Band, BandType, Board, CutFrom, Dimension, ProfileCut, Region } from './types';
-import { circleMeetsWaste, localSegments, rectOverlapsWaste, spanOf, uvDims, wasteOnSegment, CURVE_EPS, type P2, type ViewCurve } from './curves';
+import { circleMeetsWaste, localSegments, rectMeetsWaste, rectOverlapsWaste, spanOf, uvDims, wasteOnSegment, CURVE_EPS, type P2, type ViewCurve } from './curves';
 import { profileFields, profileView } from './profiles';
 import { runoutReach } from './runout';
 import { builtSwept, sweptWasteMeetsBox } from './sweep';
@@ -59,6 +59,21 @@ export function featureMeetsBox(view: Board, f: ShapedFeature, box: Region): boo
   if (!(Math.min(e1, b1) - Math.max(e0, b0) > OVERLAP)) return false;
   const [lo, hi] = inPlane(c, box);
   return rectOverlapsWaste(localSegments(view, c), lo, hi);
+}
+
+/** `featureMeetsBox` CLOSED (fu 780): touching meets on both conditions — the box's `through` span reaches the curve's extent
+ *  along `through` (widened at a stop, as `featureMeetsBox`) to within 1e-9, and `rectMeetsWaste` (closed) on its (u, v)
+ *  projection; a swept profile `sweptWasteMeetsBox` (closed already). The slot-like deciders' term (`slotMeets`: splined miters
+ *  spec §4, "touching counts as meeting"; keys and face slots likewise), CONSERVATIVE as the rest of `slotMeets`. Joinery's
+ *  watch, the planners' probes, round tenons and mortises keep the OPEN `featureMeetsBox` (P4; inv 67's precedent). */
+export function featureTouchesBox(view: Board, f: ShapedFeature, box: Region): boolean {
+  if (f.swept) return sweptWasteMeetsBox(view, f.swept, box);
+  const c = f.curve!;
+  const [e0, e1] = throughExtent(view, c);
+  const [b0, b1] = box[c.through];
+  if (!(Math.min(e1, b1) - Math.max(e0, b0) >= -OVERLAP)) return false;
+  const [lo, hi] = inPlane(c, box);
+  return rectMeetsWaste(localSegments(view, c), lo, hi);
 }
 
 /**

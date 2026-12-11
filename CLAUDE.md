@@ -466,14 +466,14 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 67. **A rect tenon and a mortise are STORED features; `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
     fault decider; `seatedInMortise` is the ONE recogniser.** Joinery leaves both alone (inv 41; it may loose-tenon them, inv 71). A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
     tenon is BUILT inside the stock and a faulted one builds NOTHING; the mortise is hole-like (NOT in the bodies), faults
-    CONSERVATIVE; a through mortise stores NO `depth`. `mortiseFit.ts` the ONE fitting planner, `stepUsable` the ONE haunch-step test. One joint per mortise across kinds. **ONE exemption: the step piece may break out through the receiver's END and nowhere else.** **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
+    CONSERVATIVE (but an open tangency to a curve or profile, fu 1023); a through mortise stores NO `depth`. `mortiseFit.ts` the ONE fitting planner, `stepUsable` the ONE haunch-step test. One joint per mortise across kinds. **ONE exemption: the step piece may break out through the receiver's END and nowhere else.** **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
     **ROUND ENDS**: `ends: 'round'` (shop-made only) or any Domino; `roundEnded` the ONE predicate (never tilted), `stadiumRings` the ONE stadium home. Faults, pairs and overlaps JUDGE the rectangle; everything drawn or cut away reads the stadium (`mortisePrism` is the DRAWN prism); **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
     **ROUND CUT TENONS**: `RectTenon.ends: 'round'`; `tenonHalfSpaces` the ONE section home (the haunch reads the rectangle); tenon faults judge the rectangle, `round-haunch` a fault. Seating and the `round-shape` fault: the full text. **PROHIBITION: never let a round tenon seat in a square mortise or a square tenon in a round one, and never judge a tenon fault on the stadium.**
 
 68. **A miter slot is a STORED feature of a part's mitered end; `miterSlots.ts` is its ONE home, `miterSlotFaults` its ONE fault
     decider (CONSERVATIVE), `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.** Slot-free is byte
     for byte as before (no key, never `[]` or `undefined`). Hole-like; **every list kept canonical** (`withMiterSlots`; the mirror and copies keep order). Authoring refuses
-    ANY fault, an edit one it ADDS; a later fault is KEPT and noted; a faulted slot joins nothing; never joined by
+    ANY fault, an edit one it ADDS (a band type's thickness edit too, for slots, kerfs, face slots and mortises: fu 781); a later fault is KEPT and noted; a curve or profile TOUCHING meets (fu 780); a faulted slot joins nothing; never joined by
     proximity. Joinery leaves a slotted part alone; no pocket meets a slot (inv 41). The spline is DERIVED, never stored; its blank ROUNDED UP. `material?`: on both slots of a pair or neither. **THROUGH:** `isThroughSlot` the ONE predicate, `slotPrism` the ONE reader; its rule is gated on the flag. **PROHIBITION: do not widen inv 67's haunch exemption, or any existing fault rule, to let a through slot pass: the through rule
     is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and the region waiver is for rectangular cuts only.**
     **PROHIBITION: never store a through slot's run (`station`, `long`) and never pair a through slot with a stopped one (C3).**
@@ -513,7 +513,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 18827 tests (3 todo) across 617 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 18840 tests (3 todo) across 618 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -521,7 +521,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1022). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1024). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

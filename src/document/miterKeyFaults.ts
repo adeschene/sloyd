@@ -35,7 +35,7 @@ const EPS = HOLE_EPS;
  *   (`mortiseHulls`), a miter slot's hull, a FACE biscuit slot's judged hull (`faceSlotHull`, butt biscuits spec §3.2: gated
  *   on face slots being present) or another kerf's (`hullsMeet`, touching included); or the prism's box touches a
  *   rectangular cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or
- *   profile (`featureMeetsBox`) or a band (`bandsMeetSide` with the kerf's end). All of it is `slotMeets`, the ONE composition.
+ *   profile (`featureTouchesBox`, closed: fu 780) or a band (`bandsMeetSide` with the kerf's end). All of it is `slotMeets`, the ONE composition.
  */
 export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandType[]): MiterKeyFault[] {
   const out: MiterKeyFault[] = [];
@@ -76,12 +76,12 @@ export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandT
 
 /** The first kerf of `after` with a fault KIND its `before` self (same id) lacked (the edit rule, `addedMiterSlotFaults`'
  *  pattern: an edit is refused only for what it ADDS, so a kept fault stays editable), or null. A kerf absent from `before`
- *  has every fault added. */
-export function addedMiterKeyFaults(before: Board, after: Board, bandTypes?: readonly BandType[]): { id: string; fault: MiterKeyFault } | null {
+ *  has every fault added. `afterTypes` (default `bandTypes`) judges `after` with other band types (fu 781: a band TYPE's thickness edit, the part unchanged). */
+export function addedMiterKeyFaults(before: Board, after: Board, bandTypes?: readonly BandType[], afterTypes: readonly BandType[] | undefined = bandTypes): { id: string; fault: MiterKeyFault } | null {
   for (const k of miterKeysOf(after)) {
     const old = miterKeysOf(before).find((o) => o.id === k.id);
     const had = old ? miterKeyFaults(before, old, bandTypes) : [];
-    const fault = miterKeyFaults(after, k, bandTypes).find((f) => !had.includes(f));
+    const fault = miterKeyFaults(after, k, afterTypes).find((f) => !had.includes(f));
     if (fault) return { id: k.id, fault };
   }
   return null;

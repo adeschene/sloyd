@@ -3,7 +3,7 @@ import { createBoard } from './document';
 import { archCurve, cornerCurve, defaultBow, spanOf, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { keptSection } from './sweep';
-import { crossSectionOverlaps, featureMeetsBox, featureTouchesEnd, runsOutThrough, shapedFeatures } from './featureRegions';
+import { crossSectionOverlaps, featureMeetsBox, featureTouchesBox, featureTouchesEnd, runsOutThrough, shapedFeatures } from './featureRegions';
 import { apronArch, endToEnd, loop, stopped } from './sweepFixtures';
 import type { ProfileCut, ProfileSide, Region } from './types';
 
@@ -89,6 +89,42 @@ describe('featureMeetsBox (OPEN for curves and straight profiles; P4)', () => {
     const reach = keptSection(o.view, o.features[0]!.swept as ProfileCut).reach;
     expect(featureMeetsBox(o.view, o.features[0]!, box([10, 20], [reach + 1 / 16, 5], [0, 0.75]))).toBe(false);
     expect(featureMeetsBox(o.view, o.features[0]!, box([10, 20], [reach, 5], [0, 0.75]))).toBe(true);   // touching meets (P4)
+  });
+});
+
+describe('featureTouchesBox (CLOSED: touching meets; the slot-like deciders\' term, fu 780)', () => {
+  const { view, features } = shapedFeatures(leg);
+  const f = features[0]!;
+  it('a box touching the roundover IN PLANE meets it, where the open test passes it; a hair clear does not', () => {
+    // At the cheek (the roundover's tangent line on the face): the waste's corner (0.25, T) is on the box's edge.
+    expect(featureMeetsBox(view, f, box([10, 14], [0.25, 1.5], [T - 1, T]))).toBe(false);
+    expect(featureTouchesBox(view, f, box([10, 14], [0.25, 1.5], [T - 1, T]))).toBe(true);
+    expect(featureTouchesBox(view, f, box([10, 14], [0.25 + 1e-6, 1.5], [T - 1, T]))).toBe(false);
+    // On the other face, flush with the lower tangent line.
+    expect(featureMeetsBox(view, f, box([10, 14], [0, 1], [0, T - 0.25]))).toBe(false);
+    expect(featureTouchesBox(view, f, box([10, 14], [0, 1], [0, T - 0.25]))).toBe(true);
+    expect(featureTouchesBox(view, f, box([10, 14], [0, 1], [0, T - 0.25 - 1e-6]))).toBe(false);
+  });
+  it('a box touching an end of the run ALONG `through` meets it; one a hair past does not', () => {
+    expect(featureMeetsBox(view, f, box([28, 29], [0, 1.75], [0, T]))).toBe(false);
+    expect(featureTouchesBox(view, f, box([28, 29], [0, 1.75], [0, T]))).toBe(true);
+    expect(featureTouchesBox(view, f, box([28 + 1e-6, 29], [0, 1.75], [0, T]))).toBe(false);
+  });
+  it('a stopped roundover: a box starting exactly at the run-out allowance meets it; past it does not', () => {
+    const s = shapedFeatures(createBoard({ length: 30, width: 5, thickness: 0.75, profiles: [stopped('p1', side('width', 'min'), 5, 25)] }));
+    const g = s.features[0]!;
+    const reach = runoutReach(s.view, g.curve as ViewCurve);
+    const near = (l: [number, number]) => box(l, [0, 0.1], [0.65, 0.75]);
+    expect(featureTouchesBox(s.view, g, near([25 + reach, 29]))).toBe(true);
+    expect(featureTouchesBox(s.view, g, near([0, 5 - reach]))).toBe(true);
+    expect(featureTouchesBox(s.view, g, near([25 + reach + 1 / 16, 29]))).toBe(false);
+  });
+  it('an overlap meets it as the open test does; a swept profile reads the same closed footprint', () => {
+    expect(featureTouchesBox(view, f, box([10, 10.75], [0, 1.75], [T - 0.375, T]))).toBe(true);
+    const o = shapedFeatures(createBoard({ length: 30, width: 10, thickness: 0.75, profiles: [loop('o1', 0.5, 'ogee')] }));
+    const reach = keptSection(o.view, o.features[0]!.swept as ProfileCut).reach;
+    expect(featureTouchesBox(o.view, o.features[0]!, box([10, 20], [reach, 5], [0, 0.75]))).toBe(true);
+    expect(featureTouchesBox(o.view, o.features[0]!, box([10, 20], [reach + 1 / 16, 5], [0, 0.75]))).toBe(false);
   });
 });
 

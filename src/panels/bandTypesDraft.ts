@@ -1,4 +1,13 @@
 import { bandFaultText, bandFaults, newBandType, sameBandType, BUILT_IN_BAND_ID } from '../document/banding';
+import { edgingMeetsText } from '../document/bandText';
+import { addedMortiseFaults, mortisesOf } from '../document/mortises';
+import { addedMiterSlotFaults } from '../document/miterSlotFaults';
+import { addedBiscuitSlotFaults } from '../document/biscuitSlotFaults';
+import { addedMiterKeyFaults } from '../document/miterKeyFaults';
+import { hasMiterSlots, miterSlotsOf } from '../document/miterSlots';
+import { isBiscuitSlot } from '../document/biscuitModel';
+import { hasBiscuitSlots } from '../document/biscuitSlots';
+import { hasMiterKeys } from '../document/miterKeys';
 import { cleanName } from '../document/names';
 import type { BandType, Board } from '../document/types';
 import { formatLength, imperialAt, parseLength } from '../units/length';
@@ -123,7 +132,33 @@ export function bandRowRefusal(r: BandRow, rows: readonly BandRow[], ctx: BandCt
       const added = bandFaults(p, after).find((f) => !had.has(`${f.side.across}:${f.side.from}:${f.kind}`));
       if (added) return `${p.name}: ${bandFaultText(added.kind)}.`;
     }
+    // fu 781: the joint features that read a band type's THICKNESS (its strip, `bandRegions`): a mortise (`bandsMeet`), a miter
+    // slot, a face slot and a key kerf (`slotMeets`' `bandsMeetSide`). The same edit rule, kind-level (a fault the part already
+    // has is KEPT), the part unchanged and only the band types moved. Gated on the thickness changing (nothing else of a type
+    // reaches them), so every other Save is judged exactly as before.
+    if (drafted.thickness !== r.original.thickness) {
+      for (const p of users) {
+        const why = jointFaultAdded(p, before, after);
+        if (why) return why;
+      }
+    }
   }
+  return null;
+}
+
+/** The first joint feature of part `p` that band types `after` fault and `before` did not (fu 781), in words; or null. Mortises,
+ *  then miter slots, face slots and key kerfs (the store's `slotRefusal` order). */
+function jointFaultAdded(p: Board, before: readonly BandType[], after: readonly BandType[]): string | null {
+  for (const [i, m] of mortisesOf(p).entries()) {
+    if (addedMortiseFaults(p, p, m.id, before, after).length > 0) return edgingMeetsText(p.name, `mortise ${i + 1}`, 'mortise');
+  }
+  const slot = hasMiterSlots(p) ? addedMiterSlotFaults(p, p, before, after) : null;
+  if (slot) {
+    const biscuit = isBiscuitSlot(miterSlotsOf(p).find((s) => s.id === slot.id)!);
+    return edgingMeetsText(p.name, biscuit ? 'biscuit slot' : 'spline slot', 'slot');
+  }
+  if (hasBiscuitSlots(p) && addedBiscuitSlotFaults(p, p, before, after)) return edgingMeetsText(p.name, 'biscuit slot', 'slot');
+  if (hasMiterKeys(p) && addedMiterKeyFaults(p, p, before, after)) return edgingMeetsText(p.name, 'key kerf', 'kerf');
   return null;
 }
 

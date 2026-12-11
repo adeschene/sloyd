@@ -10,7 +10,7 @@ import { HOLE_EPS } from './holes';
 import { checkDesign } from './designCheck';
 import { createBoard, createDocument } from './document';
 import { BISCUIT_FAULT_PHRASE, biscuitSlotFaultNote, biscuitSlotFaultSentence, faceSlotCheckNote } from './biscuitText';
-import type { AngleCut, BandType, Cut, BiscuitSize, BiscuitSlot, Board, CutFrom, Dimension, HoleRow, MiterKey, MiterSlot, Mortise } from './types';
+import type { AngleCut, CurveCut, BandType, Cut, BiscuitSize, BiscuitSlot, Board, CutFrom, Dimension, HoleRow, MiterKey, MiterSlot, Mortise } from './types';
 
 /*
  * Butt biscuits Task 3 (spec §3.2): `biscuitSlotFaults`, THE face slot decider, the stopped miter biscuit slot's rules over
@@ -393,5 +393,25 @@ describe('words and the design check', () => {
     // A face slot has no miter: `no-miter` with a face slot does not typecheck (the overload takes BiscuitSlotFault).
     // @ts-expect-error — 'no-miter' is not a BiscuitSlotFault
     biscuitSlotFaultSentence('Top', 'no-miter', slotOn(top));
+  });
+});
+
+/** fu 780: a plain curve through the thickness, a rectangular notch in from the width-min edge whose far side lies at length `at`
+ *  and which reaches `w` across: at `at` = the feature box's near end it only TOUCHES the box (closed: meets). */
+const notchTo = (at: number, w: number): CurveCut => ({ id: 'n', through: 'thickness', uFrom: 'min', vFrom: 'min', start: [at - 1, 0],
+  segments: [{ type: 'line', to: [at, 0] }, { type: 'line', to: [at, w] }, { type: 'line', to: [at - 1, w] }, { type: 'line', to: [at - 1, 0] }] });
+
+describe('meets — a curve or profile TOUCHING the judged lens\'s box meets (closed, fu 780)', () => {
+  it('on a top\'s underside: a notch whose side lies on the box\'s near end meets; one a hair clear does not', () => {
+    const f = FRAMES[1]!;
+    const b = f.part();
+    const s = slotOn(f);
+    const lens = faceBiscuitLens(b, s, 'judged');
+    const ps = [...lens.near, ...lens.far];
+    const l0 = Math.min(...ps.map((p) => p[0]!));
+    const w1 = Math.max(...ps.map((p) => p[1]!));
+    expect(biscuitSlotFaults(b, s)).toEqual([]);
+    expect(biscuitSlotFaults({ ...b, curves: [notchTo(l0, w1)] }, s)).toEqual(['meets']);
+    expect(biscuitSlotFaults({ ...b, curves: [notchTo(l0 - 1e-6, w1)] }, s)).toEqual([]);
   });
 });

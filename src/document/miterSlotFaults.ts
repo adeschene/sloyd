@@ -4,7 +4,7 @@ import { DIMENSION_ORDER } from './geometry';
 import { boardHoles, holeEnvelope, HOLE_EPS } from './holes';
 import { boreHull, convexPiece, dot, hullsMeet, piecesMinusBox, prismPlanes, type ConvexPiece, type Hull } from './hulls';
 import { stockChecks } from './holeFaults';
-import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
+import { bandRegions, featureTouchesBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
 import { tenonsOf, tenonZone } from './roundTenons';
@@ -137,7 +137,7 @@ export function biscuitMisfits(s: Pick<MiterSlot, 'biscuit' | 'depth' | 'short'>
  * present) or a face slot's (`faceSlotHull`, gated on face slots being present: G5), each but the feature itself (`except…`, one
  * id scope per part for miter and face slots); or `box` (the feature's box) touches one of `regions` (the caller's
  * `stockChecks` regions, `[]` where waived: a through slot), a dovetail or finger zone, a round or rect tenon's zone, a curve
- * or profile (`featureMeetsBox`), or a band (`bandsMeetSide` with the feature's `own` side). Non-finite features have no hull
+ * or profile (`featureTouchesBox`: CLOSED, touching meets, fu 780), or a band (`bandsMeetSide` with the feature's `own` side). Non-finite features have no hull
  * and contribute none.
  */
 export function slotMeets(b: Board, hull: Hull, box: Region, o: {
@@ -158,7 +158,7 @@ export function slotMeets(b: Board, hull: Hull, box: Region, o: {
   ];
   return hulls.some((h) => hullsMeet(hull, h))
     || zones.some((r) => boxTouches(box, r))
-    || features.some((x) => featureMeetsBox(view, x, box))
+    || features.some((x) => featureTouchesBox(view, x, box))
     || bandsMeetSide(b, o.own, box, o.bandTypes);
 }
 
@@ -179,7 +179,7 @@ export function slotMeets(b: Board, hull: Hull, box: Region, o: {
  *   FACE biscuit slot's judged hull (`faceSlotHull`, butt biscuits spec §3.2: gated on face slots being present) (`hullsMeet`,
  *   touching included); or the WHOLE prism's box touches a rectangular
  *   cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or profile
- *   (`featureMeetsBox`) or a band (`bandsMeetSide` with the slot's end). All of it is `slotMeets`, the ONE composition.
+ *   (`featureTouchesBox`, closed: fu 780) or a band (`bandsMeetSide` with the slot's end). All of it is `slotMeets`, the ONE composition.
  * A THROUGH slot (through splines spec §4, §4a; a stopped slot is judged exactly as above): `size` and `off-face` read no run
  * (it stores none: its u run is the face by construction); `breaks-out` exempts a floor corner ON a width face, the ONE
  * exemption (`floorBreaksBox`); `meets` waives rectangular cut regions (the kerf opens into a rabbet) but is a fault when they
@@ -246,12 +246,12 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
 
 /** The first slot of `after` with a fault KIND its `before` self (same id) lacked (the edit rule, `addedMortiseFaults`' pattern:
  *  an edit is refused only for what it ADDS, so a kept fault stays editable), or null. A slot absent from `before` has every
- *  fault added. */
-export function addedMiterSlotFaults(before: Board, after: Board, bandTypes?: readonly BandType[]): { id: string; fault: MiterSlotFault } | null {
+ *  fault added. `afterTypes` (default `bandTypes`) judges `after` with other band types (fu 781: a band TYPE's thickness edit, the part unchanged). */
+export function addedMiterSlotFaults(before: Board, after: Board, bandTypes?: readonly BandType[], afterTypes: readonly BandType[] | undefined = bandTypes): { id: string; fault: MiterSlotFault } | null {
   for (const s of miterSlotsOf(after)) {
     const old = miterSlotsOf(before).find((o) => o.id === s.id);
     const had = old ? miterSlotFaults(before, old, bandTypes) : [];
-    const fault = miterSlotFaults(after, s, bandTypes).find((f) => !had.includes(f));
+    const fault = miterSlotFaults(after, s, afterTypes).find((f) => !had.includes(f));
     if (fault) return { id: s.id, fault };
   }
   return null;
