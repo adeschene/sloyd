@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `per` is absent, or an integer in [2, `HARDWARE_COUNT_MAX`] (999), and only on an entry with `row`. `per: 1` is NEVER stored; a `per` key is never `undefined`.
-- A document with no `per` is byte for byte as before (every text, every count, every stored entry).
+- A document with no `per` is byte for byte as before in every COMPUTED output (link line, Takes total, cut list, Buying, Plans, weight, stored entries). The one deliberate exception is Task 4's count-field label (`<name> per hole` → `<name> count`), a copy-review item.
 - The product is computed ONLY in `linkedCount` (inv 55 PROHIBITION: never store a linked count's product).
 - `CURRENT_VERSION` 55, document-level, no migration step.
 - Copy (field labels, `, rounded up`) is a draft for the copy review (a new fu entry), shown to the user before merge.
@@ -36,6 +36,8 @@
 - Modify: `src/document/types.ts:670-674` (`HardwareUse`)
 - Modify: `src/document/hardwareModel.ts:9-37` (`HARDWARE_FIELDS`, `copyHardwareUse`, `withHardwareLink`)
 - Modify: `src/document/hardware.ts:28-34` (`linkedCount`), `:431-435` (`linkLineText`)
+- Modify: `src/document/treeEdit.ts:670` (`groupSignature`'s hardware term `${u.type}:${u.count}` → add `per`, e.g. `${u.type}:${u.count}:${u.per ?? 1}`; `row` stays out, as now: hole ids differ between users)
+- Checked, no change needed (all go through `copyHardwareUse` or spread `...u`): `shapes.ts:53`, `links.ts:71,105`, `generated.ts:588,789`, `treeEdit.ts:711,713`, `treeOps.ts:231,359,361`, `treeRepair.ts:54`, `featureCarry.ts:129`, `roleLinks.ts:108`, `store.ts:2078`. `hardwareUseText`'s `(n from holes)` reads `fromHoles`, which sums `linkedCount`: no change.
 - Test: `src/document/hardwareModel.test.ts`, `src/document/hardware.test.ts`
 
 **Interfaces:**
@@ -49,13 +51,14 @@
   In `hardware.test.ts` (describe `per (fu 666)`), with the file's `row(n)` helper:
   - `linkedCount([row(8)], { type: 'h3', count: 1, row: 'r1', per: 4 })` = 2; `row(6)` = 2; `row(9)` = 3; `row(1)` = 1; `count: 2, per: 4, row(6)` = 4; no `per`, `row(6)` = 6.
   - `linkLineText(screw, { type: 'h3', count: 1, row: 'r1', per: 4 }, row(8), 'ROW')` = `'Screw — 1 per 4 holes × 8 holes = 2 (row: ROW)'`; with `row(6)` = `'Screw — 1 per 4 holes × 6 holes = 2, rounded up (row: ROW)'`; the two existing per-hole expectations (lines 259–260) unchanged.
+  - `groupSignature` (exercise it through its public caller `regroupShapes`, or the nearest existing test of it): two otherwise identical users whose links differ only in `per` are NOT grouped into one Shape.
   - `hardwareTotals`: a part linking `per: 4` to an 8-hole row, placed twice (in a definition placed twice, or two Shape users — reuse the file's existing placement fixture) totals 4, its use line `each` 2.
 
 - [ ] **Step 2: Run** `npx vitest run src/document/hardwareModel.test.ts src/document/hardware.test.ts` — expect FAIL (`per` unknown / wrong counts).
 
 - [ ] **Step 3: Implement.** Add `per?: number` to `HardwareUse` with a doc comment (holes per group; absent = per hole; only on a link; never 1). Add `per: true` to `HARDWARE_FIELDS`. `copyHardwareUse` spreads `per` only when defined. `withHardwareLink` reads the existing link's `per` when the argument is omitted and stores it only when > 1. `linkedCount`: `u.count * Math.ceil(row.count / (u.per ?? 1))`, doc comment updated (rounded UP per row, fu 666). `linkLineText`: with `per`, `per ${u.per} holes` in place of `per hole`, and `, rounded up` after the total when `row.count % u.per !== 0`; without `per`, the string is unchanged.
 
-- [ ] **Step 4: Run** the same command — PASS. Then `npm run build` — PASS (tsc flags any literal missing from `HARDWARE_FIELDS`). Mutate: replace `Math.ceil` with `Math.floor`, see the `row(6)` and `row(9)` cases fail, restore.
+- [ ] **Step 4: Run** the same command — PASS. Then `npm run build` — PASS (tsc checks only that `HARDWARE_FIELDS` lists every key; it does NOT catch a literal that rebuilds an entry field by field — that is what the checked list above is for). Mutate: replace `Math.ceil` with `Math.floor`, see the `row(6)` and `row(9)` cases fail, restore.
 
 - [ ] **Step 5: Commit** `git add src/document/types.ts src/document/hardwareModel.ts src/document/hardware.ts src/document/hardwareModel.test.ts src/document/hardware.test.ts` — `fu 666: HardwareUse.per, counted per group of holes, rounded up per row`.
 
@@ -90,7 +93,7 @@
 - Consumes: `withHardwareLink(…, per?)` (Task 1).
 - Produces: `setHoleHardware(boardId: string, rowId: string, type: string, count: number | null, per?: number): void` — `per` omitted keeps the stored `per`; `per` must be an integer in [1, `HARDWARE_COUNT_MAX`] (1 removes it) or the call does nothing; `per` with `count === null` is ignored.
 
-- [ ] **Step 1: Failing tests:** link at count 1 then `setHoleHardware(id, row, type, 1, 4)` stores `per: 4` with ONE undo entry (undo restores no `per`); `setHoleHardware(id, row, type, 3)` keeps `per: 4`; `…, 3, 1` leaves no `per` key; `per` 0, 1.5, 1000 store nothing (no undo entry); **duplicate** the part (the store's duplicate action used at `store.ts:2078`) and the copy's link has `per: 4` on its new row id; on a Shape's two users the edit reaches the Shape once (`hardware` shared, inv 45) and `hardwareTotals` counts both users.
+- [ ] **Step 1: Failing tests:** link at count 1 then `setHoleHardware(id, row, type, 1, 4)` stores `per: 4` with ONE undo entry (undo restores no `per`); `setHoleHardware(id, row, type, 3)` keeps `per: 4`; `…, 3, 1` leaves no `per` key; `per` 0, 1.5, 1000 store nothing (no undo entry); a `per: 4` link survives Group then Ungroup, and Make unique / Link (`linksToShapes`) on two users; **duplicate** the part (the store's duplicate action used at `store.ts:2078`) and the copy's link has `per: 4` on its new row id; on a Shape's two users the edit reaches the Shape once (`hardware` shared, inv 45) and `hardwareTotals` counts both users.
 
 - [ ] **Step 2: Run** the test file — FAIL.
 
@@ -124,7 +127,7 @@ Copy (DRAFT, to the copy review): each link row reads `[count] <name> per [per] 
 ### Task 5: Docs and the browser check
 
 **Files:**
-- Modify: `docs/invariants.md` (inv 55: a link counts `count` per GROUP of `per` holes, `⌈row.count/per⌉`, computed only in `hardware.ts`), `CLAUDE.md` inv 55 condensed (one clause), Status block schema line stays until deploy
+- Modify: `docs/invariants.md` and `CLAUDE.md` inv 55: the PROHIBITION `per hole × row.count is computed only in hardware.ts` becomes `per group × ⌈row.count / per⌉ is computed only in hardware.ts` (a group is `per` holes, absent = 1, rounded UP per row) — the SAME words in both files (CLAUDE.md requires every PROHIBITION verbatim in both). The Status block's schema line stays until deploy.
 - Modify: `docs/module-map.md` (`hardware.ts`, `hardwareModel.ts`, `Holes.tsx` entries)
 - Modify: `docs/follow-ups.md` — fu 666's Status line INSIDE its entry (locate it first), and a new copy-review entry (next free number) listing the drafts: `<name> count`, `<name>: holes per group`, `per`/`holes`, `, rounded up`
 - Create: `docs/browser-verification-followups-2026-12-11c.md`
