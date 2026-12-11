@@ -358,3 +358,99 @@ describe('setHoleHardware: a re-fit keeps the linked row (spec §3.5 audit)', ()
     expect(after.hardware).toEqual([SCREW_LINK(row.id, 2)]);
   });
 });
+
+describe('setHoleHardware: per (fu 666, one item per group of N holes)', () => {
+  beforeEach(() => s().replaceDocument(linkedBase()));
+  const link = (row: string, count: number, per?: number) => ({ type: 'h-screw', count, row, ...(per !== undefined ? { per } : {}) });
+
+  it('stores per with ONE undo entry; undo restores the link without it', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 1);
+    const before = s().doc;
+    const past = s().past.length;
+    s().setHoleHardware('a', 'r1', 'h-screw', 1, 4);
+    expect(at('a').hardware).toEqual([link('r1', 1, 4)]);
+    expect(s().past.length).toBe(past + 1);
+    s().undo();
+    expect(s().doc).toBe(before);
+    expect(at('a').hardware).toEqual([link('r1', 1)]);
+    expect('per' in at('a').hardware[0]!).toBe(false);
+  });
+
+  it('omitted per keeps the stored per; per 1 removes the key', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 1, 4);
+    s().setHoleHardware('a', 'r1', 'h-screw', 3);
+    expect(at('a').hardware).toEqual([link('r1', 3, 4)]);
+    s().setHoleHardware('a', 'r1', 'h-screw', 3, 1);
+    expect(at('a').hardware).toEqual([link('r1', 3)]);
+    expect('per' in at('a').hardware[0]!).toBe(false);
+  });
+
+  it('per 0, 1.5, 1000, -1, NaN does nothing (no edit, no undo entry); 999 is accepted', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 2, 4);
+    const doc = s().doc;
+    const past = s().past.length;
+    for (const p of [0, 1.5, 1000, -1, Number.NaN]) s().setHoleHardware('a', 'r1', 'h-screw', 5, p);
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(past);
+    s().setHoleHardware('a', 'r1', 'h-screw', 2, 999);
+    expect(at('a').hardware).toEqual([link('r1', 2, 999)]);
+  });
+
+  it('per with count null is ignored (the link is removed, even with an invalid per)', () => {
+    for (const p of [0, Number.NaN]) {
+      s().setHoleHardware('a', 'r1', 'h-screw', 2, 4);
+      s().setHoleHardware('a', 'r1', 'h-screw', null, p);
+      expect(at('a').hardware).toEqual([]);
+    }
+  });
+
+  it('setting the same count and per twice pushes no second undo entry (inv 4)', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 2, 4);
+    const past = s().past.length;
+    const doc = s().doc;
+    s().setHoleHardware('a', 'r1', 'h-screw', 2, 4);
+    expect(s().past.length).toBe(past);
+    expect(s().doc).toBe(doc);
+  });
+
+  it('survives Group then Ungroup, and Link then Make unique', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 1, 4);
+    s().selectAll();
+    s().groupSelected();
+    expect(worldParts(s().doc).find((b) => b.name === 'a')!.hardware).toEqual([link('r1', 1, 4)]);
+    s().selectAll();
+    s().ungroupSelected();
+    expect(worldParts(s().doc).find((b) => b.name === 'a')!.hardware).toEqual([link('r1', 1, 4)]);
+    // Two identical users, Link them (linksToShapes), then make each unique again.
+    s().replaceDocument({ ...linkedBase(), boards: [holed('a', 0), holed('b', 10)] });
+    s().setHoleHardware('a', 'r1', 'h-screw', 1, 4);
+    s().setHoleHardware('b', 'r1', 'h-screw', 1, 4);
+    s().linkBoards(['a', 'b']);
+    expect(s().doc.shapes).toHaveLength(1);
+    expect(at('a').hardware).toEqual([link('r1', 1, 4)]);
+    expect(at('b').hardware).toEqual([link('r1', 1, 4)]);
+    s().unlinkBoards(['b']);
+    expect(at('b').hardware).toEqual([link('r1', 1, 4)]);
+    expect(at('a').hardware).toEqual([link('r1', 1, 4)]);
+  });
+
+  it('Duplicate carries per to the copy\'s fresh row id', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 2, 4);
+    s().duplicateBoards(['a']);
+    const dup = worldParts(s().doc).find((b) => b.id !== 'a' && b.id !== 'b')!;
+    const newRow = dup.holes[0]!.id;
+    expect(newRow).not.toBe('r1');
+    expect(dup.hardware).toEqual([link(newRow, 2, 4)]);
+  });
+
+  it('on a Shape the edit reaches the Shape once and the totals count both users', () => {
+    s().replaceDocument({ ...linkedBase(), boards: [holed('a', 0), holed('b', 10)] });
+    s().linkBoards(['a', 'b']);
+    s().setHoleHardware('a', 'r1', 'h-screw', 1, 4);
+    expect(s().doc.shapes).toHaveLength(1);
+    expect(s().doc.shapes[0]!.hardware).toEqual([link('r1', 1, 4)]);
+    expect(at('b').hardware).toEqual([link('r1', 1, 4)]);
+    const t = hardwareTotals(s().doc).find((x) => x.type.id === 'h-screw')!;
+    expect(t.total).toBe(2 * Math.ceil(8 / 4)); // 8 holes per part, one per 4, both users
+  });
+});

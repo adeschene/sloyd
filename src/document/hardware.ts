@@ -25,12 +25,13 @@ export interface HardwareTotal { type: HardwareType; total: number; uses: readon
 
 interface Holder { name: string; hardware: readonly HardwareUse[]; holes: readonly HoleRow[]; times: number }
 
-/** A link's count (hardware-from-holes spec §4.1; invariant 55): `u.count` per hole × the row's hole count, read now, never stored;
+/** A link's count (hardware-from-holes spec §4.1; invariant 55): `u.count` per hole × the row's hole count (fu 666: with `per`,
+ *  per GROUP of `per` holes, the groups of the row rounded UP), read now, never stored;
  *  0 for a typed entry or a link whose row is missing. A faulted row still counts (it is still stored). THE one product. */
 export function linkedCount(holes: readonly HoleRow[], u: HardwareUse): number {
   if (u.row === undefined) return 0;
   const row = holes.find((h) => h.id === u.row);
-  return row ? u.count * row.count : 0;
+  return row ? u.count * Math.ceil(row.count / (u.per ?? 1)) : 0;
 }
 
 /** One holder's count of each type for ONE copy, typed + linked (`linkedCount`, the one product; inv 55), per type in the
@@ -431,7 +432,9 @@ export const HARDWARE_LINK_REMOVAL = "a hole row's link is removed in that row's
 /** The Properties link line (hardware-from-holes spec §4.3): `<Type> — <n> per hole × <holes> holes = <total> (row: <holeLine>)`,
  *  `hole` when the row's count is 1. The product comes from `linkedCount` (the ONE product, inv 55), `rowText` from `holeLine`. */
 export function linkLineText(type: HardwareType, u: HardwareUse, row: HoleRow, rowText: string): string {
-  return `${type.name} — ${u.count} per hole × ${row.count} ${row.count === 1 ? 'hole' : 'holes'} = ${linkedCount([row], u)} (row: ${rowText})`;
+  const per = u.per === undefined ? 'hole' : `${u.per} holes`;
+  const up = u.per !== undefined && row.count % u.per !== 0 ? ', rounded up' : '';
+  return `${type.name} — ${u.count} per ${per} × ${row.count} ${row.count === 1 ? 'hole' : 'holes'} = ${linkedCount([row], u)}${up} (row: ${rowText})`;
 }
 
 /** The Holes panel's total (spec §4.4): `Takes 8 Screw, 2 Washer in all`, per type in the order given (the type name as typed).

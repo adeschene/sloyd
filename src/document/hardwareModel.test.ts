@@ -98,3 +98,23 @@ describe('hardware links (row)', () => {
     });
   });
 });
+
+describe('per (fu 666)', () => {
+  it('copyHardwareUse carries per only when defined', () => {
+    expect(copyHardwareUse({ type: 'h', count: 1, row: 'r', per: 4 })).toEqual({ type: 'h', count: 1, row: 'r', per: 4 });
+    expect('per' in copyHardwareUse({ type: 'h', count: 1, row: 'r' })).toBe(false);
+  });
+  it('sameHardware and canonicalHardware see per', () => {
+    expect(sameHardware([{ type: 'h', count: 1, row: 'r', per: 4 }], [{ type: 'h', count: 1, row: 'r', per: 2 }])).toBe(false);
+    expect(canonicalHardware([{ type: 'h', count: 1, row: 'r', per: 4 }])).toEqual([{ type: 'h', count: 1, row: 'r', per: 4 }]);
+  });
+  it('withHardwareLink sets, keeps (omitted) and removes (1) per', () => {
+    const a = withHardwareLink([], 'h', 'r', 1, 4);
+    expect(a).toEqual([{ type: 'h', count: 1, row: 'r', per: 4 }]);
+    expect(withHardwareLink(a, 'h', 'r', 2)).toEqual([{ type: 'h', count: 2, row: 'r', per: 4 }]);
+    const c = withHardwareLink(a, 'h', 'r', 2, 1);
+    expect(c).toEqual([{ type: 'h', count: 2, row: 'r' }]);
+    expect('per' in c[0]!).toBe(false);
+    expect('per' in withHardwareLink([], 'h', 'r', 1)[0]!).toBe(false);
+  });
+});

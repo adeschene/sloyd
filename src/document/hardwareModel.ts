@@ -6,10 +6,10 @@ export const HARDWARE_COUNT_MAX = 999;
 export const PACK_SIZE_MAX = 10000;
 
 /** Every field of a `HardwareUse`, exact (inv 40): a new field fails tsc until it is listed here. */
-export const HARDWARE_FIELDS = { type: true, count: true, row: true } as const satisfies Record<keyof HardwareUse, true>;
+export const HARDWARE_FIELDS = { type: true, count: true, row: true, per: true } as const satisfies Record<keyof HardwareUse, true>;
 const HARDWARE_KEYS = Object.keys(HARDWARE_FIELDS) as (keyof HardwareUse)[];
 
-export const copyHardwareUse = (u: HardwareUse): HardwareUse => ({ type: u.type, count: u.count, ...(u.row !== undefined ? { row: u.row } : {}) });
+export const copyHardwareUse = (u: HardwareUse): HardwareUse => ({ type: u.type, count: u.count, ...(u.row !== undefined ? { row: u.row } : {}), ...(u.per !== undefined ? { per: u.per } : {}) });
 
 /** Equal in order, every `HARDWARE_FIELDS` key exact. */
 export function sameHardware(a: readonly HardwareUse[], b: readonly HardwareUse[]): boolean {
@@ -30,10 +30,12 @@ export function withHardwareUse(uses: readonly HardwareUse[], type: string, coun
   return canonicalHardware(count === null ? rest : [...rest, { type, count }]);
 }
 
-/** The link of `type` to hole row `row` set to `count` per hole (null removes it); the rest kept; canonical. */
-export function withHardwareLink(uses: readonly HardwareUse[], type: string, row: string, count: number | null): HardwareUse[] {
+/** The link of `type` to hole row `row` set to `count` per hole, or per group of `per` holes (fu 666) (null removes it); the rest
+ *  kept; canonical. `per` omitted KEEPS the existing link's `per`; `per` 1 (or less) removes it; never stored as 1 or `undefined`. */
+export function withHardwareLink(uses: readonly HardwareUse[], type: string, row: string, count: number | null, per?: number): HardwareUse[] {
   const rest = uses.filter((u) => u.type !== type || u.row !== row);
-  return canonicalHardware(count === null ? rest : [...rest, { type, count, row }]);
+  const keep = per === undefined ? uses.find((u) => u.type === type && u.row === row)?.per : per;
+  return canonicalHardware(count === null ? rest : [...rest, { type, count, row, ...(keep !== undefined && keep > 1 ? { per: keep } : {}) }]);
 }
 
 /** Counts added per type, canonical; null when any sum passes `HARDWARE_COUNT_MAX` (Amended P1: Ungroup refuses). A container

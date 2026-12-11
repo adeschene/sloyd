@@ -400,8 +400,13 @@ export type { Section, SectionAxis } from './section';
  * every older type; document-level, no step. Harm a v53 build would do: `validateHardwareTypes` rebuilds each type field by field
  * and drops `cam`, and its next autosave erases it; the type stays as an ordinary one, so its derived `Cam locks` line silently
  * vanishes from the cut list, Buying and the weight. So a v54 file must be refused by a v53 build.
+ * v55 (fu 666): a hardware link's `per` (one item per N holes of its row: an integer in [2, HARDWARE_COUNT_MAX], only on an entry with
+ * `row`), absent on every older entry (absent = per hole); a malformed one (or any on a typed entry) drops the ENTRY, as `count`;
+ * document-level, no step. Harm a v54 build would do: `validateHardware` rebuilds each entry field by field and drops `per`, and its
+ * next autosave erases it: `1 per 4 holes` reloads as `1 per hole`, a silent overcount (4x for 4) on the cut list, Buying and the
+ * weight. So a v55 file must be refused by a v54 build.
  */
-export const CURRENT_VERSION = 54;
+export const CURRENT_VERSION = 55;
 
 export class DocumentError extends Error {
   /**
@@ -1245,8 +1250,12 @@ function validateHardware(raw: unknown, typeIds: ReadonlySet<string>, rowIds?: R
     // drops the ENTRY; with no `rowIds` (a definition's or the project's list) any `row` drops it. An absent row stays absent.
     if (u.row !== undefined) {
       if (!rowIds || typeof u.row !== 'string' || !u.row || !rowIds.has(u.row)) continue;
-      out.push({ type: u.type, count: u.count, row: u.row });
-    } else out.push({ type: u.type, count: u.count });
+      // Schema 55 (fu 666): `per`, one item per N holes of the row: an integer in [2, HARDWARE_COUNT_MAX], only on a link. Anything
+      // else present (0, 1, a fraction, a string, null, or any `per` on a typed entry) drops the ENTRY, never clamped (as `count`).
+      if (u.per !== undefined && !(Number.isInteger(u.per) && (u.per as number) >= 2 && (u.per as number) <= HARDWARE_COUNT_MAX)) continue;
+      out.push({ type: u.type, count: u.count, row: u.row, ...(u.per !== undefined ? { per: u.per as number } : {}) });
+    } else if (u.per !== undefined) continue;
+    else out.push({ type: u.type, count: u.count });
   }
   return canonicalHardware(out);
 }

@@ -671,6 +671,9 @@ export interface HardwareUse {
   type: string;
   count: number;
   row?: string;
+  /** fu 666: on a LINK only, the holes per group: `count` is then per GROUP of `per` holes, the groups of a row rounded UP
+   *  (`linkedCount`, the one product). Absent = per hole; an integer > 1, never 1, never `undefined`. */
+  per?: number;
 }
 
 /** A part's shared fields, stored once and used by every part naming it

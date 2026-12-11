@@ -282,3 +282,27 @@ describe('holderEach (final review I2)', () => {
   });
 });
 
+describe('per (fu 666)', () => {
+  const row = (count: number): HoleRow => ({ id: 'r1', count } as HoleRow);
+  const screw = TYPES[2]!;
+  const per = (n: number, count = 1): HardwareUse => ({ type: 'h3', count, row: 'r1', per: n });
+  it('linkedCount is count x ceil(holes / per)', () => {
+    expect(linkedCount([row(8)], per(4))).toBe(2);
+    expect(linkedCount([row(6)], per(4))).toBe(2);
+    expect(linkedCount([row(9)], per(4))).toBe(3);
+    expect(linkedCount([row(1)], per(4))).toBe(1);
+    expect(linkedCount([row(6)], per(4, 2))).toBe(4);
+    expect(linkedCount([row(6)], { type: 'h3', count: 1, row: 'r1' })).toBe(6);
+  });
+  it('the link line says per N holes, and rounded up when it is', () => {
+    expect(linkLineText(screw, per(4), row(8), 'ROW')).toBe('Screw — 1 per 4 holes × 8 holes = 2 (row: ROW)');
+    expect(linkLineText(screw, per(4), row(6), 'ROW')).toBe('Screw — 1 per 4 holes × 6 holes = 2, rounded up (row: ROW)');
+  });
+  it('totals count per group, placed twice', () => {
+    const side = createBoard({ id: 'side', name: 'Side', length: 30, width: 10, thickness: 0.75, holes: [{ id: 'r1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 1, count: 8, pitch: 1, acrossFrom: 'min', inset: 1 } as HoleRow], hardware: [per(4)] });
+    const doc = docWith({ instances: [inst('i1', 'd1', 0, 'Side'), inst('i2', 'd1', 30, 'Side 2')], definitions: [def('d1', [side])] });
+    const t = byId(doc, 'h3')!;
+    expect(t.total).toBe(4);
+    expect(t.uses).toEqual([{ holder: 'Side › Side', each: 2, times: 2, fromHoles: 2 }]);
+  });
+});
