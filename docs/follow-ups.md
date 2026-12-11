@@ -13693,3 +13693,4 @@ before adopting.
 `biscuit slot`, `key kerf`, with `slot` / `kerf`). Its neighbour there is `Shelf: leaves no core.`; a face slot is not told apart
 from a miter biscuit slot, and a mortise is named by its place in the part's list (as `Puts mortise 1 into …`).
 **Status:** open (owed to the user: the wording).
+**Status:** DECIDED 2026-12-11 by the user ("Use your suggested wording"): kept as drafted.
