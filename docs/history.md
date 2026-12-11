@@ -9179,3 +9179,43 @@ thickness edit in Materials & prices was unguarded by invariant; `bandRowRefusal
 miter slot, face slot and kerf of a part using the type (widened from slots alone as Claude's call, since all four read the strip),
 through an optional `afterTypes` on the four `added…Faults` helpers. Invs 67–70 amended. The new sentence was kept as drafted
 (fu 1024). Browser check 6/6 PASS in the user's Chrome.
+
+## Follow-ups 2026-12-11c: fu 666 (merge `d2e591af`, DEPLOYED 2026-12-11, `index-Bahk16AO.js`, SCHEMA 55)
+
+One hardware item per group of N holes: a linked hardware entry may carry `per` (2..999; absent means per hole, never stored as
+1), and `hardware.ts` alone computes `count × ⌈row.count / per⌉` (inv 55's PROHIBITION). Schema 55 exists for the refusal gate:
+an older build would count every hole. The user picked layout A in the browser and judged it by eye; copy (fu 1025) kept as
+drafted. Browser check 7/7 PASS.
+
+## Follow-ups 2026-12-11d: fu 271 (merge `7d3d16cc`, DEPLOYED 2026-12-11, `index-DXF7dV4v.js`)
+
+Board-foot Buying counts rough lumber in quarters (4/4 to 16/4) by default, each board classed by its own exact thickness, so one
+cut-list group may feed two class lines; thin pieces (splines, keys, loose tenons) fold into a class line that can hold them. Off
+is stored only as `rough: false`. The user chose `at 4/4` over `net` for the line wording (fu 1029). Residue 1026–1028 (ask
+first). Browser check 9/9 PASS.
+
+## Follow-ups 2026-12-11e: fu 407 (merge `7fae6630`, DEPLOYED 2026-12-11, `index-B78HtfqL.js`)
+
+With two or more parts selected, Properties shows one Hardware section for the selection (`setSelectionHardware`, one undo
+entry); a count that differs across the parts shows mixed and writes nothing untouched (inv 5), and Add adds only where the type
+is missing. A selection that includes an assembly is fu 1030 (ask first). Copy (fu 1031) approved as drafted. Browser check 7/7
+PASS.
+
+## Follow-ups 2026-12-11f: fu 405 (merge `8fea9706`, DEPLOYED 2026-12-11, `index-Amqv7D20.js`)
+
+A browser library of hardware types, `sloyd.hardware.v1`, beside the materials library: `Your library` rows in Materials &
+prices (`Add to library`, `Use library version`, `Delete`) and `From your library` in both Add hardware menus, where a pick adopts
+the type and its count in ONE undo entry. Joint-counting (marked) types were kept out, and the two gaps that left became fu 1032
+(their prices) and fu 1033 (a Save overwriting another tab's library). Copy (fu 1034) approved as drafted. Browser check 8/8 PASS.
+
+## Follow-ups 2026-12-11g: fu 1032 and fu 1033 (merge `c3763f88`, DEPLOYED 2026-12-11, `index-D-iegeGZ.js`)
+
+The user handed every choice over ("just use your best judgement"). fu 1032: `sloyd.jointHardware.v1` remembers a marked type's
+price, pack size and (biscuit, cam) weight, matched by marker, never by name; `edit()` fills a NEW, marked, unpriced type from it
+(`withRememberedHardware`), so every planner gets it without each one being taught. fu 1033: Save re-reads every store and plans
+against what is stored now (`readFresh`, `mergeShop`), so another tab's work survives; App re-reads a store on a `storage` event
+(`watchSettings`), but an open dialog never rebuilds its rows. Two task reviews found silent-loss paths (a Save-time read failure,
+and a rename-only row writing the remembered store on retry). The final review found a third (a store turned unreadable while
+the dialog was open), and its fix opened the reverse case (unreadable at open, readable later, controls on, the edit dropped).
+A scoped re-review caught that. Now a store unreadable at open stays read-only for that dialog. The browser check (10/10, two
+tabs) found a spacing bug by eye (`Dominos 5 × 30Pack size`), fixed in CSS. Copy (fu 1035) approved as drafted.

@@ -1,6 +1,6 @@
 # Sloyd — browser settings that survive other tabs (fu 1033), and remembered joint-hardware prices (fu 1032)
 
-2026-12-11. Status: draft for the user's approval. The user handed over every choice ("just use your best judgement",
+2026-12-11. Status: APPROVED by the user 2026-12-11 ("Yes, go ahead"); built and DEPLOYED 2026-12-11 (`c3763f88`). The user handed over every choice ("just use your best judgement",
 2026-12-11); each decision below is Claude's call, with its reason.
 
 ## Why

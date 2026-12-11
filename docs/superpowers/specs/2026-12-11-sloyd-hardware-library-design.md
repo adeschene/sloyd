@@ -1,6 +1,6 @@
 # Sloyd — a browser library of hardware types (fu 405)
 
-2026-12-11. Status: draft for the user's approval.
+2026-12-11. Status: APPROVED by the user 2026-12-11 ("approved, write the plan"); built and DEPLOYED 2026-12-11 (`8fea9706`).
 
 ## Why
 
