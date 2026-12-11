@@ -162,6 +162,9 @@ export default function App() {
   const [library, setLibrary] = useState<{ materials: CustomMaterial[]; readFailed: boolean }>({ materials: [], readFailed: false });
   // The browser's hardware library (hardware library spec), read once and replaced on a successful save like the one above.
   const [hardwareLibrary, setHardwareLibrary] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
+  // The remembered joint-hardware prices (fu 1032): read once, refreshed by another tab's write, pushed to the store for `edit()`'s fill.
+  const [jointHardware, setJointHardware] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
+  useEffect(() => { useStore.getState().setRememberedHardware(jointHardware.readFailed ? [] : jointHardware.types); }, [jointHardware]);
   // "New material…" (spec §4.2): the parts that take the dialog's new material on Save. Cleared whenever the
   // dialog closes, so a later plain opening starts no new row.
   const [newMaterialFor, setNewMaterialFor] = useState<{ ids: string[]; kind: MaterialKind } | null>(null);
@@ -233,6 +236,7 @@ export default function App() {
     });
     void storage.getMaterialLibrary().then(setLibrary);
     void storage.getHardwareLibrary().then(setHardwareLibrary);
+    void storage.getJointHardware().then(setJointHardware);
   }, []);
   // fu 1033: another tab changed a settings store; re-read it into state. (An open Materials & prices keeps its rows; its Save re-reads.)
   useEffect(() => storage.watchSettings((which) => {
@@ -241,7 +245,7 @@ export default function App() {
     else if (which === 'shop') {
       void storage.getShopSettings().then(({ settings, readFailed }) => { setShop(settings); setShopReadFailed(readFailed); });
     }
-    // 'joint': the remembered joint hardware has no state here yet.
+    else if (which === 'joint') void storage.getJointHardware().then(setJointHardware);
   }), []);
   // Where focus was when the sheet or a dialog opened, so closing it puts
   // focus back. Captured HERE, in each opener, rather than in CutList's or a
@@ -1219,6 +1223,8 @@ export default function App() {
           hardwareTypes={doc.hardwareTypes}
           hardwareLibrary={hardwareLibrary.types}
           hardwareLibraryReadFailed={hardwareLibrary.readFailed}
+          jointHardware={jointHardware.types}
+          jointHardwareReadFailed={jointHardware.readFailed}
           hardwareUsedBy={(id) => hardwareUsedBy(doc, id)}
           hardwareLinkedBy={(id) => hardwareLinkedBy(doc, id)}
           units={doc.units}
@@ -1240,6 +1246,7 @@ export default function App() {
             const failed: string[] = [];
             if (plan.unwritten?.library) failed.push('your material library');
             if (plan.unwritten?.hardwareLibrary) failed.push('your hardware library');
+            if (plan.unwritten?.jointHardware) failed.push('your joint hardware prices');
             if (plan.library) {
               if (await storage.setMaterialLibrary(plan.library)) setLibrary({ materials: plan.library, readFailed: false });
               else failed.push('your material library');
@@ -1247,6 +1254,10 @@ export default function App() {
             if (plan.hardwareLibrary) {
               if (await storage.setHardwareLibrary(plan.hardwareLibrary)) setHardwareLibrary({ types: plan.hardwareLibrary, readFailed: false });
               else failed.push('your hardware library');
+            }
+            if (plan.jointHardware) {
+              if (await storage.setJointHardware(plan.jointHardware)) setJointHardware({ types: plan.jointHardware, readFailed: false });
+              else failed.push('your joint hardware prices');
             }
             if (await storage.setShopSettings(s)) {
               setShop(s);

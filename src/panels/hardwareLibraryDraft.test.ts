@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hardwareRowRefusal, newHardwareRow, planHardwareTypes, rebaseHardwareRows } from './hardwareTypesDraft';
 import { hardwareRowNotes, initialRowsWithLibrary, planHardwareLibrary, libraryVersionOfHardware, withAddedHardwareRow } from './hardwareLibraryDraft';
 import type { HardwareType } from '../document/types';
+import { IMPERIAL } from '../units/length';
 
 const hinge: HardwareType = { id: 'h', name: 'Hinge', packSize: 2, pricePerPack: 3.5 };
 const pull: HardwareType = { id: 'p', name: 'Pull', packSize: 1, pricePerPack: 4, weight: 0.25 };
@@ -30,7 +31,8 @@ describe('the hardware library rows (hardware library spec §2)', () => {
 
   it('a marked row has no notes and is never in the plan', () => {
     const rows = initialRowsWithLibrary([dowelT], []);
-    expect(hardwareRowNotes(rows[0]!, rows, [])).toEqual({ notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false });
+    // The hardware library never notes a marked row: its remembered price is the joint store's (jointHardwareDraft.test.ts).
+    expect(hardwareRowNotes(rows[0]!, rows, [], IMPERIAL, [dowelT])).toEqual({ notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false });
     expect(planHardwareLibrary(edit(rows, 'd', { pricePerPack: '9' }).map((r) => ({ ...r, addToLibrary: true })), [], [dowelT])).toBeNull();
   });
 

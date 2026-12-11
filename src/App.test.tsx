@@ -259,6 +259,9 @@ const setMaterialLibrary = vi.fn(async (m: import('./document/types').CustomMate
 let hardwareLibrary: import('./document/types').HardwareType[] = [];
 let hardwareLibraryReadFailed = false;
 const getHardwareLibrary = vi.fn(async () => ({ types: hardwareLibrary, readFailed: hardwareLibraryReadFailed }));
+let jointHardware: import('./document/types').HardwareType[] = [];
+let jointHardwareReadFailed = false;
+const setJointHardware = vi.fn(async (t: import('./document/types').HardwareType[]) => { jointHardware = t; return true; });
 const setHardwareLibrary = vi.fn(async (t: import('./document/types').HardwareType[]) => { hardwareLibrary = t; return true; });
 let settingsWatcher: ((store: import('./storage/types').SettingsStore) => void) | null = null;
 const exportProject = vi.fn().mockResolvedValue(undefined);
@@ -294,8 +297,8 @@ vi.mock('./storage', () => ({
     setMaterialLibrary: (m: import('./document/types').CustomMaterial[]) => setMaterialLibrary(m),
     getHardwareLibrary: () => getHardwareLibrary(),
     setHardwareLibrary: (t: import('./document/types').HardwareType[]) => setHardwareLibrary(t),
-    getJointHardware: async () => ({ types: [], readFailed: false }),
-    setJointHardware: async () => true,
+    getJointHardware: async () => ({ types: jointHardware, readFailed: jointHardwareReadFailed }),
+    setJointHardware: (t: import('./document/types').HardwareType[]) => setJointHardware(t),
     watchSettings: (cb: (store: import('./storage/types').SettingsStore) => void) => {
       settingsWatcher = cb;
       return () => { if (settingsWatcher === cb) settingsWatcher = null; };
@@ -1029,6 +1032,36 @@ describe('Materials & prices (lumber yield and cost spec §2.3, §4; custom mate
       await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
       expect(screen.getByRole('textbox', { name: 'Glide: price per pack' })).toHaveValue('7');
     } finally { hardwareLibrary = []; }
+  });
+  it('a Save with remembered joint prices writes them and feeds the store; a failed write reports them (fu 1032)', async () => {
+    jointHardware = [{ id: 'j-dom', name: 'Domino 8x40', packSize: 30, pricePerPack: 15, domino: '8x40' }];
+    try {
+      await mountWithOneBoard();
+      const user = userEvent.setup();
+      await waitFor(() => expect(useStore.getState().rememberedHardware).toEqual(jointHardware));
+      await user.click(screen.getByRole('button', { name: 'Cut list' }));
+      await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+      setJointHardware.mockClear();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Domino 8x40: price per pack' }), { target: { value: '18' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Materials and prices' })).toBeNull());
+      const next = [{ id: 'j-dom', name: 'Domino 8x40', packSize: 30, pricePerPack: 18, domino: '8x40' }];
+      expect(setJointHardware).toHaveBeenCalledWith(next);
+      expect(useStore.getState().rememberedHardware).toEqual(next);
+      setJointHardware.mockResolvedValueOnce(false);
+      await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Domino 8x40: price per pack' }), { target: { value: '20' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(/Could not save your joint hardware prices/)).toBeInTheDocument();
+    } finally { jointHardware = []; jointHardwareReadFailed = false; useStore.getState().setRememberedHardware([]); }
+  });
+  it("another tab's joint price write reaches the store (fu 1032)", async () => {
+    try {
+      await mountWithOneBoard();
+      jointHardware = [{ id: 'j-bis', name: '#20', packSize: 100, pricePerPack: 12, biscuit: '20' }];
+      act(() => settingsWatcher?.('joint'));
+      await waitFor(() => expect(useStore.getState().rememberedHardware).toEqual(jointHardware));
+    } finally { jointHardware = []; useStore.getState().setRememberedHardware([]); }
   });
   it('Save writes an edited hardware library once; a failed write reports your hardware library (fu 405)', async () => {
     hardwareLibrary = [{ id: 'hl-glide', name: 'Glide', packSize: 1, pricePerPack: null }];

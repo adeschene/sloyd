@@ -68,7 +68,7 @@ describe('MaterialsDialog saves onto what is stored now (fu 1033)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Delete Pull from your library' }));
       const plan = (await saved(onSave)).plan;
       expect(plan.hardwareLibrary).toBeNull();
-      expect(plan.unwritten).toEqual({ library: false, hardwareLibrary: true });
+      expect(plan.unwritten).toEqual({ library: false, hardwareLibrary: true, jointHardware: false });
     });
     it('a clash only the fresh list creates refuses, calls nothing and stays open', async () => {
       const mine: HardwareType = { id: 'p-glide', name: 'Glide', packSize: 1, pricePerPack: null };
@@ -108,7 +108,7 @@ describe('MaterialsDialog saves onto what is stored now (fu 1033)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Delete Ash from your library' }));
       const plan = (await saved(onSave)).plan;
       expect(plan.library).toBeNull();
-      expect(plan.unwritten).toEqual({ library: true, hardwareLibrary: false });
+      expect(plan.unwritten).toEqual({ library: true, hardwareLibrary: false, jointHardware: false });
     });
     it('an untouched library with a failed fresh read reports nothing', async () => {
       const { onSave } = open({ library: [oak] }, freshOf({ materials: { materials: [], readFailed: true } }));

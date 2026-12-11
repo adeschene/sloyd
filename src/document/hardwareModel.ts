@@ -101,9 +101,9 @@ export function isCountedType(t: HardwareType): boolean {
 }
 
 /** Whether two types carry the SAME one marker (fu 1032): an equal `biscuit`, an equal `domino`, dowels within 1e-9, or both `cam`.
- *  False for an unmarked type. The ONE marker-matching rule of the remembered joint-hardware prices; read through `rememberedFor` (exported with the first
- *  consumer that needs it directly: `src/exports.allow.json` may only shrink). */
-function sameMarker(a: HardwareType, b: HardwareType): boolean {
+ *  False for an unmarked type. The ONE marker-matching rule of the remembered joint-hardware prices; read through `rememberedFor`, and by the Materials dialog's
+ *  joint-price plan (`planJointHardware`), which removes an entry by marker. */
+export function sameMarker(a: HardwareType, b: HardwareType): boolean {
   if (a.biscuit !== undefined) return a.biscuit === b.biscuit;
   if (a.domino !== undefined) return a.domino === b.domino;
   if (a.dowel !== undefined) return b.dowel !== undefined && Math.abs(a.dowel - b.dowel) <= 1e-9;

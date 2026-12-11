@@ -33,8 +33,10 @@ export interface MaterialsPlan { project: CustomMaterial[]; library: CustomMater
  *  all written in the one project edit. */
 export interface SavePlan extends MaterialsPlan {
   bandTypes: BandType[] | null; hardwareTypes: HardwareType[] | null; hardwareLibrary: HardwareType[] | null;
+  /** fu 1032: the remembered joint-hardware prices (biscuit, Domino, dowel, cam types), the whole next list; null when unchanged. */
+  jointHardware: HardwareType[] | null;
   /** fu 1033: a library the person edited in this dialog whose Save-time read FAILED, so it is not written; App reports it as a failed write. */
-  unwritten?: { library: boolean; hardwareLibrary: boolean };
+  unwritten?: { library: boolean; hardwareLibrary: boolean; jointHardware: boolean };
 }
 
 // Ruling P1 (metric display): stock and sheet sizes in the Materials dialog stay imperial.

@@ -5,7 +5,7 @@ import { BISCUIT_TYPE_NOTE } from '../document/biscuitText';
 import { DOMINO_TYPE_NOTE } from '../document/looseTenonText';
 import { DOWEL_TYPE_NOTE } from '../document/dowelText';
 import { CAM_TYPE_NOTE } from '../document/camJointText';
-import { HARDWARE_PRESETS } from '../document/hardwareModel';
+import { HARDWARE_PRESETS, isCountedType } from '../document/hardwareModel';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from '../document/banding';
 import {
   defaultBuying, mergeShop, DEFAULT_WASTE_FACTOR, WASTE_FACTOR_MAX, WASTE_FACTOR_MIN,
@@ -28,7 +28,7 @@ import {
 import {
   hardwareFieldValid, weighsAsHardware, newHardwareRow, planHardwareTypes, rebaseHardwareRows, type HardwareField, type HardwareRow,
 } from './hardwareTypesDraft';
-import { hardwareRowNotes, initialRowsWithLibrary, planHardwareLibrary, libraryVersionOfHardware, withAddedHardwareRow } from './hardwareLibraryDraft';
+import { hardwareRowNotes, initialRowsWithLibrary, planHardwareLibrary, planJointHardware, libraryVersionOfHardware, withAddedHardwareRow } from './hardwareLibraryDraft';
 
 interface Props {
   shop: ShopSettings;
@@ -64,6 +64,10 @@ interface Props {
   hardwareLibrary?: HardwareType[];
   /** The hardware library could not be read: no library rows, notes or buttons, no library write, and the dialog says so. */
   hardwareLibraryReadFailed?: boolean;
+  /** The remembered joint-hardware prices (fu 1032): biscuit, Domino, dowel and cam types, kept apart from the library. */
+  jointHardware?: HardwareType[];
+  /** The remembered prices could not be read: no notes or buttons for marked rows, no write, and the dialog says so. */
+  jointHardwareReadFailed?: boolean;
   /** The project's units: densities are shown and typed in lb/ft³ or kg/m³ (weight spec §5.3); sizes stay imperial (ruling P1). */
   units?: Units;
   /** Reads every browser store as it is NOW (fu 1033): Save plans against this, not against the props the dialog opened with.
@@ -148,7 +152,7 @@ function fromDraft(d: Draft): MaterialBuying | undefined {
 export function MaterialsDialog({
   shop, readFailed, project, library, libraryReadFailed, locked, newFor, newBand = null, onSave, onClose,
   bandTypes = DEFAULT_BAND_TYPES, parts = NO_PARTS, solids = BUILT_IN_SOLIDS,
-  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, hardwareLibrary = NO_HARDWARE, hardwareLibraryReadFailed = false, units = IMPERIAL, readFresh,
+  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, hardwareLibrary = NO_HARDWARE, hardwareLibraryReadFailed = false, jointHardware = NO_HARDWARE, jointHardwareReadFailed = false, units = IMPERIAL, readFresh,
 }: Props) {
   const sheet = useRef<HTMLDivElement>(null);
   const newName = useRef<HTMLInputElement>(null);
@@ -173,7 +177,7 @@ export function MaterialsDialog({
   const [newBandId] = useState<string | null>(() => (newBand ? bandRows[bandRows.length - 1]!.id : null));
   const [hardwareRows, setHardwareRows] = useState<HardwareRow[]>(() => {
     // A failed read lists no library rows (the library is left as it is).
-    const r = initialRowsWithLibrary(hardwareTypes, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, units);
+    const r = initialRowsWithLibrary(hardwareTypes, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, units, jointHardwareReadFailed ? NO_HARDWARE : jointHardware);
     return newHardware ? withAddedHardwareRow(r, newHardwareRow(OTHER_PRESET, r)) : r;
   });
   const [newHardwareId] = useState<string | null>(() => (newHardware ? hardwareRows.find((r) => r.source === 'new')!.id : null));
@@ -189,10 +193,10 @@ export function MaterialsDialog({
     if (!rebasePending) return;
     setRows((all) => rebaseRows(all, project, library));
     setBandRows((all) => rebaseBandRows(all, bandTypes));
-    setHardwareRows((all) => rebaseHardwareRows(all, hardwareTypes, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary));
+    setHardwareRows((all) => rebaseHardwareRows(all, hardwareTypes, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, jointHardwareReadFailed ? NO_HARDWARE : jointHardware));
     if (savedAssign.current !== null && project.some((m) => m.id === savedAssign.current)) setAssignDone(true);
     setRebasePending(false);
-  }, [rebasePending, project, library, bandTypes, hardwareTypes, hardwareLibrary, hardwareLibraryReadFailed]);
+  }, [rebasePending, project, library, bandTypes, hardwareTypes, hardwareLibrary, hardwareLibraryReadFailed, jointHardware, jointHardwareReadFailed]);
   const nextId = useRef(0);
   // Built-ins are false here (pine is handled inside defaultBuying); a row follows its draft's switch.
   const nominalOf = (id: string) => nominalIn(rows, id);
@@ -241,9 +245,12 @@ export function MaterialsDialog({
   // The hardware library's half of the Save (null while exploded or unreadable); its refusal keeps Save off like the others.
   const hardwareLibraryPlan = locked || hardwareLibraryReadFailed ? null : planHardwareLibrary(hardwareRows, hardwareLibrary, hardwareTypes, { units });
   const hardwareLibraryRefused = hardwareLibraryPlan !== null && 'refused' in hardwareLibraryPlan ? hardwareLibraryPlan.refused : null;
-  const refused = 'refused' in result || bandRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null;
+  // The remembered joint prices' half (fu 1032), the same shape.
+  const jointPlan = locked || jointHardwareReadFailed ? null : planJointHardware(hardwareRows, jointHardware, hardwareTypes, { units });
+  const jointRefused = jointPlan !== null && 'refused' in jointPlan ? jointPlan.refused : null;
+  const refused = 'refused' in result || bandRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null;
   // The materials' row refusals show on their rows; the rest (a library clash, a band type's, a hardware type's) in the one element below.
-  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? hardwareRefused ?? hardwareLibraryRefused);
+  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? hardwareRefused ?? hardwareLibraryRefused ?? jointRefused);
   const set = (m: string, d: Draft) => setDrafts((all) => ({ ...all, [m]: d }));
   const setSize = (m: string, i: number, field: keyof DraftSize, value: string) => {
     const d = drafts[m] as Extract<Draft, { mode: 'piece' }>;
@@ -294,7 +301,7 @@ export function MaterialsDialog({
   };
 
   const save = async () => {
-    if (!valid || 'refused' in result || (bandPlan !== null && 'refused' in bandPlan) || hardwareRefused !== null || hardwareLibraryRefused !== null) return;
+    if (!valid || 'refused' in result || (bandPlan !== null && 'refused' in bandPlan) || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null) return;
     setSaving(true);
     setError(null);
     // fu 1033: plan against what is stored NOW. Every refusal happens before onSave, so a refused Save changes nothing.
@@ -302,12 +309,15 @@ export function MaterialsDialog({
       shop: { settings: shop, readFailed },
       materials: { materials: library, readFailed: libraryReadFailed },
       hardware: { types: hardwareLibrary, readFailed: hardwareLibraryReadFailed },
-      joint: { types: [], readFailed: false },
+      joint: { types: jointHardware, readFailed: jointHardwareReadFailed },
     })))();
     const freshResult = planSave({ rows, library: fresh.materials.materials, libraryWritable: !libraryReadFailed && !fresh.materials.readFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
     const freshHardware: ReturnType<typeof planHardwareLibrary> = locked || hardwareLibraryReadFailed || fresh.hardware.readFailed ? null
       : planHardwareLibrary(hardwareRows, fresh.hardware.types, hardwareTypes, { units });
-    const hardwareRefusal = freshHardware !== null && 'refused' in freshHardware ? freshHardware.refused : null;
+    const freshJoint: ReturnType<typeof planJointHardware> = locked || jointHardwareReadFailed || fresh.joint.readFailed ? null
+      : planJointHardware(hardwareRows, fresh.joint.types, hardwareTypes, { units });
+    const hardwareRefusal = freshHardware !== null && 'refused' in freshHardware ? freshHardware.refused
+      : freshJoint !== null && 'refused' in freshJoint ? freshJoint.refused : null;
     if ('refused' in freshResult || hardwareRefusal !== null) {
       setError('refused' in freshResult ? freshResult.refused : hardwareRefusal);
       setSaving(false);
@@ -328,13 +338,15 @@ export function MaterialsDialog({
     const unwritten = {
       library: fresh.materials.readFailed && !libraryReadFailed && result.library !== null,
       hardwareLibrary: fresh.hardware.readFailed && !hardwareLibraryReadFailed && hardwareLibraryPlan !== null && !('refused' in hardwareLibraryPlan),
+      jointHardware: fresh.joint.readFailed && !jointHardwareReadFailed && jointPlan !== null && !('refused' in jointPlan),
     };
     const message = await onSave({
       shop: mergeShop(fresh.shop.settings, saved, changed),
       plan: { ...freshResult, bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan,
         hardwareLibrary: freshHardware !== null && 'refused' in freshHardware ? null : freshHardware,
         // An edit planned against the open-time lists whose store cannot be read now is not written, and must be reported (spec 1.1).
-        ...(unwritten.library || unwritten.hardwareLibrary ? { unwritten } : {}) },
+        jointHardware: freshJoint !== null && 'refused' in freshJoint ? null : freshJoint,
+        ...(unwritten.library || unwritten.hardwareLibrary || unwritten.jointHardware ? { unwritten } : {}) },
     });
     setSaving(false);
     if (message === null) onClose();
@@ -498,19 +510,26 @@ export function MaterialsDialog({
     <fieldset className="lumber-material band-types" disabled={locked} title={lockTitle}>
       <legend>Hardware</legend>
       {hardwareLibraryReadFailed && <p className="field-error" role="status">Your hardware library could not be read, so it is left as it is.</p>}
+      {jointHardwareReadFailed && <p className="field-error" role="status">Your remembered joint hardware prices could not be read, so they are left as they are.</p>}
       {hardwareRows.map((r, i) => {
         const name = r.original?.name ?? (r.draft.name || 'New hardware type');
-        const notes = hardwareRowNotes(r, hardwareRows, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, units);
+        const counted = r.original != null && isCountedType(r.original);
+        const notes = hardwareRowNotes(r, hardwareRows, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, units, jointHardwareReadFailed ? NO_HARDWARE : jointHardware);
         const libraryRow = r.source === 'library';
+        // A remembered joint price is looked up by its marker: its name is text, never an input; a marked project row's notes follow the joint store's readability.
+        const remembered = libraryRow && counted;
+        const notesOff = counted ? jointHardwareReadFailed : hardwareLibraryReadFailed;
         return (
           <Fragment key={r.id}>
           {libraryRow && hardwareRows[i - 1]?.source !== 'library' && <h4 className="material-note">Your library</h4>}
           <div className={`band-type${r.deleted ? ' is-deleted' : ''}`}>
-            <label>Name
-              <input className="input band-name" aria-label={`${name}: name`} value={r.draft.name} disabled={r.deleted}
-                ref={r.id === newHardwareId ? newHardwareName : undefined}
-                aria-invalid={bad(hardwareFieldValid(r, 'name'))} onChange={(e) => editHardware(r, 'name', e.target.value)} />
-            </label>
+            {remembered ? <span className="band-name">{r.draft.name}</span> : (
+              <label>Name
+                <input className="input band-name" aria-label={`${name}: name`} value={r.draft.name} disabled={r.deleted}
+                  ref={r.id === newHardwareId ? newHardwareName : undefined}
+                  aria-invalid={bad(hardwareFieldValid(r, 'name'))} onChange={(e) => editHardware(r, 'name', e.target.value)} />
+              </label>
+            )}
             {!r.deleted && (
               <>
                 {hardwareInput(r, name, 'packSize', 'Pack size')}
@@ -524,14 +543,14 @@ export function MaterialsDialog({
             {r.original?.domino !== undefined && !r.deleted && <span className="material-note">{DOMINO_TYPE_NOTE}</span>}
             {r.original?.dowel !== undefined && !r.deleted && <span className="material-note">{DOWEL_TYPE_NOTE}</span>}
             {r.original?.cam === true && !r.deleted && <span className="material-note">{CAM_TYPE_NOTE}</span>}
-            {!hardwareLibraryReadFailed && !r.deleted && notes.notInLibrary && (
+            {!notesOff && !r.deleted && notes.notInLibrary && (
               <span className="material-note">Not in your library{' '}
                 <button aria-pressed={r.addToLibrary} onClick={() => setHardwareRows((all) => all.map((x) => (x.id === r.id ? { ...x, addToLibrary: !x.addToLibrary } : x)))}>Add to library</button>
               </span>
             )}
-            {!hardwareLibraryReadFailed && !r.deleted && notes.differs && (
+            {!notesOff && !r.deleted && notes.differs && (
               <span className="material-note">Differs from your library{' '}
-                <button onClick={() => setHardwareRows((all) => all.map((x) => (x.id === r.id ? libraryVersionOfHardware(x, hardwareLibrary, units) : x)))}>Use library version</button>
+                <button onClick={() => setHardwareRows((all) => all.map((x) => (x.id === r.id ? libraryVersionOfHardware(x, hardwareLibrary, units, jointHardware) : x)))}>Use library version</button>
               </span>
             )}
             {!hardwareLibraryReadFailed && !r.deleted && notes.libraryClash && (
