@@ -961,6 +961,8 @@ button[aria-pressed='true'] {
 .field-grid > .field-wide { grid-column: 1 / -1; }
 .field-grid { grid-auto-flow: dense; }
 .field-grid-checkbox { align-self: end; padding-bottom: 6px; }
+/* Holes → Takes: a linked type's two count fields and its Remove, one row (fu 666); Remove sits on the inputs' line. */
+.takes-link > button { align-self: end; }
 
 .field-error {
   margin: 0 0 2px;

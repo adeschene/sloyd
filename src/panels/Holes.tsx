@@ -79,11 +79,11 @@ function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; ty
       {links.map((u) => {
         const name = types.find((t) => t.id === u.type)?.name ?? u.type;
         return (
-          <div className="row hardware-row" key={u.type}>
+          // Two labelled fields side by side (fu 666 browser check, row 7: the user's ruling, layout A); the Takes
+          // line under them spells out the result. The second label repeats per type, so its accessible name carries the type.
+          <div className="field-grid field-grid-3 takes-link" key={u.type}>
             <CountField label={`${name} count`} value={u.count} max={HARDWARE_COUNT_MAX} invalid="Enter a whole number, 1 to 999" onCommit={(n) => { set(board.id, row.id, u.type, n); }} />
-            <span className="takes-per">{name} per</span>
-            <CountField label={`${name}: holes per group`} value={u.per ?? 1} max={HARDWARE_COUNT_MAX} invalid="Enter a whole number, 1 to 999" onCommit={(n) => { set(board.id, row.id, u.type, u.count, n); }} />
-            <span className="takes-per">{(u.per ?? 1) === 1 ? 'hole' : 'holes'}</span>
+            <CountField label="Holes per group" ariaLabel={`${name}: holes per group`} value={u.per ?? 1} max={HARDWARE_COUNT_MAX} invalid="Enter a whole number, 1 to 999" onCommit={(n) => { set(board.id, row.id, u.type, u.count, n); }} />
             <button aria-label={`Remove ${name} from this row`} onClick={() => set(board.id, row.id, u.type, null)}>Remove</button>
           </div>
         );

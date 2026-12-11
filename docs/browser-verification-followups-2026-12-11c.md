@@ -19,3 +19,15 @@ Note on row 6: a post-reload `import()` of `store.ts?t=…` returned a second st
 `localStorage` and from the page instead.
 
 Outcome: 6/7 PASS; row 7 needs a layout fix (and the user's eye) before merge.
+
+## Re-check of row 7 (layout A, the user's pick)
+
+The user picked layout A: two labelled fields side by side, no floating words. `TakesBlock` now puts `<name> count`, a visible
+`Holes per group` (accessible name `<name>: holes per group`, through a new `CountField` `ariaLabel` pass-through) and Remove in one
+`field-grid field-grid-3` row (`.takes-link`, Remove aligned to the inputs' line).
+
+| # | Check | Result |
+|---|---|---|
+| 7a | Same project after reload: the Takes block reads `Hinge count [1]  Holes per group [4]  [Remove]`, then `Takes 2 Hinge in all`, on one row | PASS by layout; the user's eye pending |
+
+Screenshot: `/tmp/claude-chrome-screenshots-nRef4l/screenshot-1796995606001-1.png`.

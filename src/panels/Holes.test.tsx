@@ -1141,11 +1141,14 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
     await user.click(screen.getByRole('button', { name: 'Screw' }));
     const per = screen.getByLabelText('Screw: holes per group');
     expect(per).toHaveValue('1');
-    expect(screen.getByText('hole')).toBeInTheDocument();
+    // Layout A (browser check row 7): a visible `Holes per group` label, no floating `Screw per` / `hole(s)` words.
+    expect(screen.getByText('Holes per group')).toBeInTheDocument();
+    expect(screen.queryByText('Screw per')).toBeNull();
+    expect(screen.queryByText('hole')).toBeNull();
     await user.clear(per); await user.type(per, '4'); await user.tab();
     expect(screen.getByText('Takes 6 Screw in all')).toBeInTheDocument();
     expect(hw()![0]!.per).toBe(4);
-    expect(screen.getByText('holes')).toBeInTheDocument();
+    expect(screen.queryByText('holes')).toBeNull();
     const count = screen.getByLabelText('Screw count');
     await user.clear(count); await user.type(count, '2'); await user.tab();
     expect(screen.getByText('Takes 12 Screw in all')).toBeInTheDocument();
@@ -1166,7 +1169,7 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
     const btn = screen.getByRole('button', { name: 'Remove Screw from this row' });
     expect(btn).toHaveTextContent('Remove');
     expect(btn).not.toHaveClass('cut-remove');
-    expect(btn.closest('.row')).toHaveClass('hardware-row');
+    expect(btn.closest('.takes-link')).toHaveClass('field-grid'); // two fields + Remove in one grid row (fu 666 layout A)
     expect(screen.queryByText('Screw', { selector: '.field-note' })).toBeNull();
   });
   it('the Takes block follows a countersink\'s Depth readout', async () => {
