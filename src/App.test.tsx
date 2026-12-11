@@ -257,7 +257,8 @@ let materialLibrary: import('./document/types').CustomMaterial[] = [];
 const getMaterialLibrary = vi.fn(async () => ({ materials: materialLibrary, readFailed: false }));
 const setMaterialLibrary = vi.fn(async (m: import('./document/types').CustomMaterial[]) => { materialLibrary = m; return true; });
 let hardwareLibrary: import('./document/types').HardwareType[] = [];
-const getHardwareLibrary = vi.fn(async () => ({ types: hardwareLibrary, readFailed: false }));
+let hardwareLibraryReadFailed = false;
+const getHardwareLibrary = vi.fn(async () => ({ types: hardwareLibrary, readFailed: hardwareLibraryReadFailed }));
 const setHardwareLibrary = vi.fn(async (t: import('./document/types').HardwareType[]) => { hardwareLibrary = t; return true; });
 const exportProject = vi.fn().mockResolvedValue(undefined);
 const exportImage = vi.fn().mockResolvedValue(undefined);
@@ -988,6 +989,38 @@ describe('Materials & prices (lumber yield and cost spec §2.3, §4; custom mate
       const user = userEvent.setup();
       await user.click(screen.getByRole('button', { name: '+ Add hardware' }));
       expect(screen.getByRole('button', { name: /Glide/ })).toHaveTextContent('From your library');
+    } finally { hardwareLibrary = []; }
+  });
+  it('an unreadable hardware library offers no From your library item (fu 405)', async () => {
+    hardwareLibrary = [{ id: 'hl-glide', name: 'Glide', packSize: 1, pricePerPack: null }];
+    hardwareLibraryReadFailed = true;
+    try {
+      await mountWithOneBoard();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: '+ Add hardware' }));
+      expect(screen.queryByText('From your library')).toBeNull();
+    } finally { hardwareLibrary = []; hardwareLibraryReadFailed = false; }
+  });
+  it('a saved library edit reaches the dialog again; a failed write keeps the old price and the menu item (fu 405)', async () => {
+    hardwareLibrary = [{ id: 'hl-glide', name: 'Glide', packSize: 1, pricePerPack: null }];
+    try {
+      await mountWithOneBoard();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Cut list' }));
+      await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Glide: price per pack' }), { target: { value: '7' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Materials and prices' })).toBeNull());
+      await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+      expect(screen.getByRole('textbox', { name: 'Glide: price per pack' })).toHaveValue('7');
+      setHardwareLibrary.mockResolvedValueOnce(false);
+      fireEvent.change(screen.getByRole('textbox', { name: 'Glide: price per pack' }), { target: { value: '9' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(/your hardware library/)).toBeInTheDocument();
+      expect(hardwareLibrary[0]!.pricePerPack).toBe(7);
+      await user.keyboard('{Escape}');
+      await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+      expect(screen.getByRole('textbox', { name: 'Glide: price per pack' })).toHaveValue('7');
     } finally { hardwareLibrary = []; }
   });
   it('Save writes an edited hardware library once; a failed write reports your hardware library (fu 405)', async () => {

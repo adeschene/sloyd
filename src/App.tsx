@@ -51,7 +51,9 @@ import { keepTapeDimension, useStore } from './store/store';
 /** How soon a failed autosave is tried again (review L2, D2). Every edit also tries again, after the usual debounce. */
 const AUTOSAVE_RETRY_MS = 5000;
 
+/** A stable empty list for the Add menus while the hardware library is unread or unreadable. */
 const NO_HARDWARE_LIBRARY: HardwareType[] = [];
+
 export default function App() {
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
@@ -157,8 +159,9 @@ export default function App() {
   const [shopReadFailed, setShopReadFailed] = useState(false);
   // The browser's custom-material library (custom materials spec §4.1), read once like the prices and replaced
   // on a successful save. Opening a project never writes it.
-  const [hardwareLibrary, setHardwareLibrary] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
   const [library, setLibrary] = useState<{ materials: CustomMaterial[]; readFailed: boolean }>({ materials: [], readFailed: false });
+  // The browser's hardware library (hardware library spec), read once and replaced on a successful save like the one above.
+  const [hardwareLibrary, setHardwareLibrary] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
   // "New material…" (spec §4.2): the parts that take the dialog's new material on Save. Cleared whenever the
   // dialog closes, so a later plain opening starts no new row.
   const [newMaterialFor, setNewMaterialFor] = useState<{ ids: string[]; kind: MaterialKind } | null>(null);

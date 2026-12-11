@@ -131,3 +131,20 @@ describe('fix round 1 (review)', () => {
     expect(rebaseHardwareRows(rows, [], [pull])[0]!.deleted).toBe(true);
   });
 });
+
+describe('final review fixes', () => {
+  const lower: HardwareType = { id: 'h2', name: 'hinge', packSize: 1, pricePerPack: null };
+  it('stored case-variant library names do not refuse a Save; adding another variant does', () => {
+    const lib = [hinge, lower];
+    const rows = edit(initialRowsWithLibrary([], lib), 'p', {});
+    expect(planHardwareLibrary(rows, lib, [])).toBeNull();
+    const priced = edit(initialRowsWithLibrary([], [...lib, pull]), 'p', { pricePerPack: '9' });
+    expect(planHardwareLibrary(priced, [...lib, pull], [])).toEqual([hinge, lower, { ...pull, pricePerPack: 9 }]);
+    const added = [...initialRowsWithLibrary([], lib), { ...newHardwareRow({ name: 'HINGE', packSize: 1 }, []), addToLibrary: true }];
+    expect(planHardwareLibrary(added, lib, [])).toEqual({ refused: clashText('HINGE') });
+  });
+  it('rebase keeps a deleted project row deleted when its type survives', () => {
+    const rows = initialRowsWithLibrary([hinge], []).map((r) => ({ ...r, deleted: true }));
+    expect(rebaseHardwareRows(rows, [hinge], [])[0]).toMatchObject({ source: 'project', deleted: true });
+  });
+});

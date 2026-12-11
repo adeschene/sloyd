@@ -66,7 +66,9 @@ export function planHardwareLibrary(
   const units = opts.units ?? IMPERIAL;
   if (opts.readFailed) return null;
   let next = [...library];
+  const touched = new Set<string>(); // entries this Save adds or changes
   const upsert = (t: HardwareType) => {
+    touched.add(t.id);
     const i = next.findIndex((x) => x.id === t.id);
     next = i >= 0 ? next.map((x, j) => (j === i ? t : x)) : [...next, t];
   };
@@ -88,11 +90,11 @@ export function planHardwareLibrary(
       upsert(t);
     }
   }
-  const seen = new Set<string>();
-  for (const t of next) {
-    const k = keyOf(t.name);
-    if (seen.has(k)) return { refused: clashText(t.name) };
-    seen.add(k);
+  // Only a name clash involving an entry this Save adds or changes refuses; stored case-variants (`Hinge` + `hinge`) never block a Save.
+  const byKey = new Map<string, HardwareType[]>();
+  for (const t of next) byKey.set(keyOf(t.name), [...(byKey.get(keyOf(t.name)) ?? []), t]);
+  for (const group of byKey.values()) {
+    if (group.length > 1 && group.some((t) => touched.has(t.id))) return { refused: clashText(group[group.length - 1]!.name) };
   }
   const same = next.length === library.length && next.every((t, i) => sameHardwareType(t, library[i]!));
   return same ? null : next;

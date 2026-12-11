@@ -149,7 +149,7 @@ export function rebaseHardwareRows(rows: readonly HardwareRow[], types: readonly
       const meant = r.addToLibrary || r.original === null || !sameHardwareType(r.original, t);
       const clash = library.some((x) => x.id !== r.id && keyOf(x.name) === keyOf(t.name));
       const marked = t.biscuit !== undefined || t.domino !== undefined || t.dowel !== undefined || t.cam === true;
-      return [{ ...r, source: 'project', original: t, deleted: false, addToLibrary: meant && !marked && !clash && !(l && sameHardwareType(l, t)) }];
+      return [{ ...r, source: 'project', original: t, deleted: r.deleted, addToLibrary: meant && !marked && !clash && !(l && sameHardwareType(l, t)) }];
     }
     // A deleted PROJECT row that becomes a library row is not a library delete (spec §2): only a library row's own Delete is.
     if (l) return [{ ...r, source: 'library', original: l, addToLibrary: false, deleted: r.source === 'library' && r.deleted }];

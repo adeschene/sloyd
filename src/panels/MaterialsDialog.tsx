@@ -601,7 +601,7 @@ export function MaterialsDialog({
           <button onClick={onClose}>Cancel</button>
           <button className="btn-primary" disabled={!valid || refused || saving} onClick={() => void save()}>Save</button>
         </div>
-        <p className="modal-note">Your materials and prices are stored in this browser; each project also keeps a copy of the materials it uses, and its own band types and tape prices. Undo reverts the project's copies and band types, not your library or material prices.</p>
+        <p className="modal-note">Your materials, hardware types and prices are stored in this browser; each project also keeps a copy of the materials and hardware types it uses, and its own band types and tape prices. Undo reverts the project's copies and band types, not your libraries or material prices.</p>
       </div>
     </div>
   );

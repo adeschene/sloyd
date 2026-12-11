@@ -1,10 +1,9 @@
 import type { CustomGeometry } from '../document/labels';
-import { DocumentError, createDocument, migrateDocument, nextId } from '../document/document';
+import { DocumentError, createDocument, migrateDocument, nextId, validateHardwareLibrary } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { derivedName } from '../document/names';
 import { capFault } from '../document/caps';
 import { defaultShop, validateShop, type ShopSettings } from '../document/purchase';
-import { validateHardwareLibrary } from '../document/document';
 import { validateCustomMaterials } from '../document/materials';
 import type { CustomMaterial, HardwareType } from '../document/types';
 import type { LibraryIndex, ProjectEntry } from './types';

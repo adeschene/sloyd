@@ -564,7 +564,7 @@ describe('MaterialsDialog — the Edge banding section (edge banding spec §5.2)
 
   it('the footer note says band types and tape prices live in the project', () => {
     openBands();
-    expect(screen.getByText(/each project also keeps a copy of the materials it uses, and its own band types and tape prices\. Undo reverts the project's copies and band types, not your library or material prices\./)).toBeInTheDocument();
+    expect(screen.getByText(/Your materials, hardware types and prices are stored in this browser; each project also keeps a copy of the materials and hardware types it uses, and its own band types and tape prices\. Undo reverts the project's copies and band types, not your libraries or material prices\./)).toBeInTheDocument();
   });
 });
 
