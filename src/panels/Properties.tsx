@@ -571,8 +571,9 @@ function GroupProperties({ library, hardwareLibrary, onNewMaterial, onNewBandTyp
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
       <Banding boards={boards} onNewBandType={onNewBandType} />
-      <SelectionHardware ids={selectedIds} onNewHardwareType={onNewHardwareType} hardwareLibrary={hardwareLibrary} />
       </>}
+      {/* fu 407; fu 1030: any 2+ selection, an assembly taking the hardware on its OWN list. */}
+      <SelectionHardware ids={selectedIds} onNewHardwareType={onNewHardwareType} hardwareLibrary={hardwareLibrary} />
       </EditLock>
     </div>
   );
