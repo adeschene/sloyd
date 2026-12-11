@@ -977,9 +977,9 @@ src/
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,
 │   │                     inv 50); `{ camPairs: false }` for the planners (stretchers, legSockets)
 │   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`), camFloorRefusal (fu 599: the Holes
-│   │                     refusal for a cam-and-bolt near miss, the shallowest cam depth on the hole grid STRICTLY past the reach, null when it would not stay blind),
+│   │                     refusal for a cam-and-bolt near miss, the shallowest cam depth on the hole grid STRICTLY past `camFloorPast`'s depth (the bolt's centre line on the floor), null when it would not stay blind),
 │   │                     faceOptionText (THE Face select's option words, Holes and Mortises), the Hinge cup link's words (HINGE_LINK_*, hingeLinkTo, fu 665),
-│   │                     holeHeadText (THE head words in the bench line; metric whole mm), holeSizeText carries it; headless lines byte for byte;
+│   │                     holeHeadText (THE head words in the bench line; metric 0.1 mm), holeSizeText carries it; every DEPTH (row, end-cut, head, a dowel square to a miter face) prints through the private `depthText` = holeLengthText's diameter format (metric 0.1 mm, imperial byte for byte; fu 1021); headless lines byte for byte;
 │   │                     holeSizeText's `inWood` (`… deep from the end cut`) and entryInWood (an entering single-hole row's depth from the cut face)
 │   │                     miterFaceWhere (an entering TILTED bore's position ON THE MITER FACE: from the long point, and from a side; DM-R9; a bit square to the face reads `bored square to the miter face`, fu 824 D)
 │   │                     holeFaultText (THE fault words), distinctFaults (too-deep and too-shallow once), endWord/edgeName (→ units);
