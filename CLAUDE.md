@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `3cd3baf0` (master, merge of `cam-floor-window`), bundle `index-I3QE_I-A.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-11; `docs/rounds.md`).
-- **Rollback:** to `3a9658b5` (`index-BtDV1cF0.js`, schema 54) costs nothing; any build before it (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`).
+- **Production: `f1d36891` (master, merge of `bow-between-shoulders`, fu 417), bundle `index-xq4kBcK3.js`, CSS `index-DtMjK94d.css`, SCHEMA 54** (2026-12-11; `docs/rounds.md`).
+- **Rollback:** to `3cd3baf0` (`index-I3QE_I-A.js`, schema 54) costs nothing; any build before it (nearest `b6d23ffd`, `index-BGC4evpT.js`, schema 53) REFUSES every project saved at 54: export first (`docs/rounds.md`).
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -526,7 +526,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 When an entry's status changes, change it here too; read an entry whole.
 
 - **Indexes in `docs/follow-ups.md`:** "Feature-sized set"; "Owed to the user (index)"; "Open, per round (index)".
-- **Open by decision:** ask first: 349, 389; 417 FIXED 2026-12-11 (branch `bow-between-shoulders`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
+- **Open by decision:** ask first: 349, 389; 417 FIXED and DEPLOYED 2026-12-11 (`f1d36891`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
 - **Read before touching:** 26a before the viewport; invs 38, 41 and fu 180–206 before `generate/joints/`; 322 before any
   `DESIGN_SCHEMA` change; 76 (hatch vs cross-hatch: the legend carries it).
 
