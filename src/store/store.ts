@@ -1908,7 +1908,7 @@ export const useStore = create<StoreState>((set, get) => {
     const survives = (held: SnapPoint) => {
       const r = heldRoot(held);
       if (!board) return false;
-      if (r.owner.type === 'board') return (points ??= snapPointsFor(board)).some((p) => sameSnapPoint(p, r));
+      if (r.owner.type === 'board') return (points ??= snapPointsFor(board, get().doc.bandTypes)).some((p) => sameSnapPoint(p, r));
       // A face hit (spec §3.2): the same line's hits on the post-edit part still include it.
       const line = get().doc.guides.find((g) => g.id === r.owner.id);
       return line !== undefined && isAnyLine(line) && lineFaceHits(line, board).some((p) => sameSnapPoint(p, r));
@@ -2538,6 +2538,9 @@ export const useStore = create<StoreState>((set, get) => {
       const used = materialUses(get().doc);
       const kept = upserts.filter((m) => used.has(m.id));
       if (kept.length > 0 || bandTypes !== undefined || hardwareTypes !== undefined) edit((doc) => withHardwareTypes(withBandTypes(kept.length > 0 ? upsertMaterials(doc, kept) : doc, bandTypes), hardwareTypes));
+      // fu 783: snap points read the band types (a mortise's, slot's or kerf's clean/faulted reading), so a held point on one of
+      // them is judged after a band type edit, as after any edit that could take its feature away (inv 24, point-precise).
+      if (bandTypes !== undefined) judgeHeld();
     },
 
     deleteBoard: (id) => get().deleteBoards([id]),
