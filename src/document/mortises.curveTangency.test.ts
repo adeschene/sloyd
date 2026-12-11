@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { createBoard } from './document';
+import { mortiseFaults } from './mortises';
+import type { Board, CurveCut, Mortise } from './types';
+
+/*
+ * fu 1023: a mortise's curve and profile term follows the decider's own contact rule (`boxMeets`, the holes' rule): CLOSED on
+ * the face (depth) axis, a floor on the waste is zero skin; OPEN in the face's plane, a wall on the waste's edge passes, as a
+ * rectangular cut in the same place does.
+ * The mortise: from the top broad face (thickness max) of a 30 × 3 × 1-1/2 part, centred at length 10 and width 1 (`station` and
+ * `inset` place the centre, as a hole row's), 2 × 1/4, depth 1/2: the prism's box is length 9..11, width 7/8..1-1/8, thickness 1..1-1/2.
+ */
+const part = (over: Partial<Board> = {}): Board => ({ ...createBoard({ id: 'p', name: 'Post', length: 30, width: 3, thickness: 1.5 }), ...over });
+const m: Mortise = { id: 'mo', face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station: 10, acrossFrom: 'min', inset: 1, long: 2, short: 0.25, depth: 0.5 };
+const faults = (b: Board) => mortiseFaults({ ...b, mortises: [m] }, m);
+/** A rectangle of waste [u0, u1] × [v0, v1] in the curve's (u, v) plane, through `through`. */
+const rect = (through: CurveCut['through'], u0: number, u1: number, v0: number, v1: number): CurveCut => ({
+  id: 'n', through, uFrom: 'min', vFrom: 'min', start: [u0, v0],
+  segments: [{ type: 'line', to: [u1, v0] }, { type: 'line', to: [u1, v1] }, { type: 'line', to: [u0, v1] }, { type: 'line', to: [u0, v0] }],
+});
+
+describe('a mortise touching a curve (fu 1023)', () => {
+  it('the clean mortise is clean', () => expect(faults(part())).toEqual([]));
+  it('a notch from below whose top touches the FLOOR is off-flat (closed on the face axis); a hair lower is clean', () => {
+    // through width: (u, v) = (length, thickness). The notch spans the mortise's length and rises to its floor.
+    expect(faults(part({ curves: [rect('width', 8, 12, 0, 1)] }))).toEqual(['off-flat']);
+    expect(faults(part({ curves: [rect('width', 8, 12, 0, 1 - 1e-6)] }))).toEqual([]);
+  });
+  it('a notch whose side lies on a mortise WALL passes (open in plane), as a rectangular cut there does; a hair over is off-flat', () => {
+    // through thickness: (u, v) = (length, width). The notch ends on the mortise's near end, length 9, across the part.
+    expect(faults(part({ curves: [rect('thickness', 5, 9, 0, 3)] }))).toEqual([]);
+    expect(faults(part({ cuts: [{ id: 'c', face: 'thickness', from: 'max', across: 'width', offset: 5, width: 4, depth: 1.5, stopMin: 0, stopMax: 0 }] }))).toEqual([]);
+    expect(faults(part({ curves: [rect('thickness', 5, 9 + 1e-6, 0, 3)] }))).toEqual(['off-flat']);
+  });
+});

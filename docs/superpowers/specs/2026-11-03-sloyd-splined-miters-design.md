@@ -133,6 +133,8 @@ Faults in this order:
   (`featureMeetsBox`, `bandRegions`). Touching counts as meeting, and the feature boxes are the whole prism's (inv 67's rule).
   *Amended 2026-12-11 (fu 780):* the curve and profile term was built OPEN at tangency (`featureMeetsBox`), against this rule;
   `slotMeets` now reads the closed `featureTouchesBox`, so touching counts here too. Mortises keep the open test (fu 1023).
+  *Amended 2026-12-11 (fu 1023):* mortises now read `featureFloorMeetsBox`, closed on their face axis and open in plane (their own
+  `boxMeets` rule for rectangular cuts), not the slots' fully closed test.
   *Amended 2026-12-11 (fu 781):* a band TYPE's thickness edit that ADDS a slot fault is now refused in Materials & prices
   (`bandRowRefusal`); it was KEPT and noted before.
 

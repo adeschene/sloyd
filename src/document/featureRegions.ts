@@ -64,8 +64,9 @@ export function featureMeetsBox(view: Board, f: ShapedFeature, box: Region): boo
 /** `featureMeetsBox` CLOSED (fu 780): touching meets on both conditions — the box's `through` span reaches the curve's extent
  *  along `through` (widened at a stop, as `featureMeetsBox`) to within 1e-9, and `rectMeetsWaste` (closed) on its (u, v)
  *  projection; a swept profile `sweptWasteMeetsBox` (closed already). The slot-like deciders' term (`slotMeets`: splined miters
- *  spec §4, "touching counts as meeting"; keys and face slots likewise), CONSERVATIVE as the rest of `slotMeets`. Joinery's
- *  watch, the planners' probes, round tenons and mortises keep the OPEN `featureMeetsBox` (P4; inv 67's precedent). */
+ *  spec §4, "touching counts as meeting"; keys and face slots likewise), CONSERVATIVE as the rest of `slotMeets`. Mortises read
+ *  it closed on the depth axis only (`featureFloorMeetsBox`, fu 1023); joinery's watch, the planners' probes and round tenons
+ *  keep the OPEN `featureMeetsBox` (P4). */
 export function featureTouchesBox(view: Board, f: ShapedFeature, box: Region): boolean {
   if (f.swept) return sweptWasteMeetsBox(view, f.swept, box);
   const c = f.curve!;
@@ -74,6 +75,25 @@ export function featureTouchesBox(view: Board, f: ShapedFeature, box: Region): b
   if (!(Math.min(e1, b1) - Math.max(e0, b0) >= -OVERLAP)) return false;
   const [lo, hi] = inPlane(c, box);
   return rectMeetsWaste(localSegments(view, c), lo, hi);
+}
+
+/** The in-plane shrink of `featureFloorMeetsBox`: past the closed tests' slack (CURVE_EPS, OVERLAP), so a side that only
+ *  touches is clear of them. */
+const IN_PLANE_OPEN = 4 * CURVE_EPS;
+
+/** A mortise's curve and profile term (fu 1023): `featureTouchesBox` CLOSED on `face` (the prism's depth axis: a floor or a
+ *  mouth on the waste is zero skin, as `holeFaults` and the rectangular cuts' `boxMeets`) and OPEN in the face's plane (a wall
+ *  on the waste's edge passes, as `boxMeets`): the box shrunk by `IN_PLANE_OPEN` on the two in-plane axes, then the closed
+ *  test. Empty once shrunk: false. A swept profile: `sweptWasteMeetsBox` (closed already, unchanged). */
+export function featureFloorMeetsBox(view: Board, f: ShapedFeature, box: Region, face: Dimension): boolean {
+  const shrunk = { ...box };
+  for (const d of ['length', 'width', 'thickness'] as const) {
+    if (d === face) continue;
+    const [lo, hi] = box[d];
+    if (hi - lo <= 2 * IN_PLANE_OPEN) return false;
+    shrunk[d] = [lo + IN_PLANE_OPEN, hi - IN_PLANE_OPEN];
+  }
+  return featureTouchesBox(view, f, f.swept ? box : shrunk);
 }
 
 /**

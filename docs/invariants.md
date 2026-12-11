@@ -3909,12 +3909,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       seen; or a band: with `bandTypes`, a banded entry face (tape included), a band of an unknown type, or a strip meeting the prism's
       box; without them, ANY band), `breaks-out` (a prism corner outside the stock box or past an angle cut's plane, or a bottom with
       zero skin), `meets` (the prism meets another mortise's prism or any hole piece's bounding prism, a separating-axis test; touching
-      is meeting). CONSERVATIVE: never under-reported, with ONE named exception, the curve-or-profile term, OPEN at tangency (below;
-      fu 1023). A faulted mortise is still drawn (its lines clipped to the stock) but seats
+      is meeting). CONSERVATIVE: never under-reported. A faulted mortise is still drawn (its lines clipped to the stock) but seats
       nothing; an add refuses any fault, one a later edit causes is KEPT and noted, except that a band TYPE's thickness edit (Materials
       & prices) that ADDS a fault to a mortise of a part using the type is refused (fu 781; inv 68's rule, `bandRowRefusal`). The
-      curve-or-profile term reads `featureMeetsBox` (OPEN at tangency, P4), unlike the slot-like deciders' (inv 68, fu 780): the
-      exception above, recorded as fu 1023. The reverse holds too: a round tenon's zone reached by
+      curve-or-profile term reads `featureFloorMeetsBox` (fu 1023): the rectangular cuts' contact rule (`boxMeets`, the holes'),
+      CLOSED on the face axis (a floor on a curve's or profile's waste is zero skin, a fault) and OPEN in the face's plane (a wall on
+      the waste's edge passes, as beside a dado). Until 2026-12-11 it read the open `featureMeetsBox` and missed a floor tangency;
+      the planners' own output never lands there (measured: `docs/superpowers/plans/1023-scan/`). The reverse holds too: a round tenon's zone reached by
       a mortise faults the round tenon (`tenonFaults`' feature word `a mortise`), a rect tenon's `clear` reads mortises, and a bore
       meeting a mortise faults `meets-mortise` (inv 50).
     - **The joint** (`seatedInMortise(a, t, b, m, bandTypes?)`, in the WORLD, every point through `toWorld`, the lean composed): the
