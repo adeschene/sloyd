@@ -28,6 +28,46 @@ const field = (name: string) => screen.getByRole('textbox', { name });
 const saveBtn = () => screen.getByRole('button', { name: 'Save' });
 
 describe('MaterialsDialog — prices', () => {
+  describe('rough lumber (fu 271)', () => {
+    const box = () => screen.getByRole('checkbox', { name: 'Walnut: rough lumber' }) as HTMLInputElement;
+    const saveWith = async (shop: ShopSettings) => {
+      const onSave = vi.fn(async (_: SaveOut) => null as string | null);
+      render(<MaterialsDialog shop={shop} readFailed={false} {...fixed} onSave={onSave} onClose={() => {}} />);
+      return onSave;
+    };
+    it('is checked by default; unchecking stores rough: false', async () => {
+      const onSave = await saveWith(defaultShop());
+      expect(box().checked).toBe(true);
+      fireEvent.click(box());
+      fireEvent.click(saveBtn());
+      await waitFor(() => expect(onSave).toHaveBeenCalled());
+      const w = onSave.mock.calls[0]![0].shop.materials.walnut as { rough?: boolean };
+      expect(w).toEqual({ mode: 'board-foot', pricePerBoardFoot: null, wasteFactor: 1.3, rough: false });
+    });
+    it('a stored rough: false renders unchecked; checking it stores no key', async () => {
+      const shop = defaultShop();
+      shop.materials.walnut = { mode: 'board-foot', pricePerBoardFoot: 9, wasteFactor: 1.3, rough: false };
+      const onSave = await saveWith(shop);
+      expect(box().checked).toBe(false);
+      fireEvent.click(box());
+      fireEvent.click(saveBtn());
+      await waitFor(() => expect(onSave).toHaveBeenCalled());
+      const w = onSave.mock.calls[0]![0].shop.materials.walnut!;
+      expect('rough' in w).toBe(false);
+    });
+    it('keeps the setting when switched to By the piece and back', async () => {
+      const onSave = await saveWith(defaultShop());
+      fireEvent.click(box());
+      const mode = screen.getByRole('combobox', { name: 'Walnut: bought' });
+      fireEvent.change(mode, { target: { value: 'piece' } });
+      fireEvent.change(mode, { target: { value: 'board-foot' } });
+      expect(box().checked).toBe(false);
+      fireEvent.click(saveBtn());
+      await waitFor(() => expect(onSave).toHaveBeenCalled());
+      expect(onSave.mock.calls[0]![0].shop.materials.walnut).toMatchObject({ mode: 'board-foot', rough: false });
+    });
+  });
+
   it('saves an edited board-foot price and closes', async () => {
     const { onSave, onClose } = setup();
     fireEvent.change(field('Oak: price per board foot'), { target: { value: '8.50' } });
