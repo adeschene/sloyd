@@ -374,7 +374,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 55. **`hardware.ts` is the ONE place hardware is counted** (`placementsOf`; hidden
     parts count). **Hardware never groups the cut list, never touches geometry, and every Definition copy carries
     it**; `hardware` is SHARED (inv 45). A selection's hardware is `selectionHardware`, here too. **`holderHardware` returns STORED arrays, never `resolveBoard`'s copy**. **A hole row's hardware is LINKED, never recognised:** an entry may name one of its part's
-    rows (`row`), its `count` then PER HOLE.
+    rows (`row`), its `count` then PER HOLE, or per group of `per` holes (schema 55).
     **PROHIBITION: never store a linked count's product. `per group × ⌈row.count / per⌉` is computed only in `hardware.ts` (a group is `per` holes, absent = 1, rounded UP per row).** `edit()` prunes a link whose row is
     gone; links exist only on parts. **A BISCUIT type (ONE marked per size) is counted, not linked:** a derived `Biscuit joints` line from `biscuitJoints`, miter and face; a type is in use while any slot of its size is stored.
     **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**

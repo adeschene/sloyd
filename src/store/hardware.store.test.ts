@@ -397,9 +397,20 @@ describe('setHoleHardware: per (fu 666, one item per group of N holes)', () => {
   });
 
   it('per with count null is ignored (the link is removed, even with an invalid per)', () => {
+    for (const p of [0, Number.NaN]) {
+      s().setHoleHardware('a', 'r1', 'h-screw', 2, 4);
+      s().setHoleHardware('a', 'r1', 'h-screw', null, p);
+      expect(at('a').hardware).toEqual([]);
+    }
+  });
+
+  it('setting the same count and per twice pushes no second undo entry (inv 4)', () => {
     s().setHoleHardware('a', 'r1', 'h-screw', 2, 4);
-    s().setHoleHardware('a', 'r1', 'h-screw', null, 4);
-    expect(at('a').hardware).toEqual([]);
+    const past = s().past.length;
+    const doc = s().doc;
+    s().setHoleHardware('a', 'r1', 'h-screw', 2, 4);
+    expect(s().past.length).toBe(past);
+    expect(s().doc).toBe(doc);
   });
 
   it('survives Group then Ungroup, and Link then Make unique', () => {

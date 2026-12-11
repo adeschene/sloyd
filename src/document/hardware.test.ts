@@ -282,7 +282,6 @@ describe('holderEach (final review I2)', () => {
   });
 });
 
-
 describe('per (fu 666)', () => {
   const row = (count: number): HoleRow => ({ id: 'r1', count } as HoleRow);
   const screw = TYPES[2]!;
