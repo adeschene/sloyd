@@ -2318,6 +2318,31 @@ describe('Generate', () => {
     expect(screen.getByText(/couldn.t save your latest changes/i)).toBeInTheDocument();
   });
 
+  // fu 1044: App hands Generate the band library, so a finished design's built-in takes the remembered price; an unreadable
+  // library hands it nothing. MUTATE: drop `bandLibrary` from App's useGenerations call — red.
+  it('a finished generation takes the remembered tape\'s price; an unreadable library leaves the default', async () => {
+    const remembered = { ...BUILT_IN_BAND, tapeWidth: 0.8125, lengthAllowance: 1, pricePerFoot: 0.35 };
+    llmSettings = { provider: 'anthropic', apiKey: 'k', model: 'claude-opus-5-5' };
+    for (const failed of [false, true]) {
+      bandLibrary = [remembered];
+      bandLibraryReadFailed = failed;
+      try {
+        createProject.mockClear();
+        const { unmount } = render(<App />);
+        await screen.findByLabelText('Project name');
+        await waitFor(() => expect(getBandLibrary).toHaveBeenCalled());
+        const user = userEvent.setup();
+        await claudeItem(user, 'Generate…');
+        await user.type(screen.getByLabelText('Description'), 'a bench');
+        await user.click(screen.getByRole('button', { name: 'Generate' }));
+        await screen.findByRole('button', { name: 'Open Bench' });
+        const written = createProject.mock.calls.map((c) => c[0] as SloydDocument).find((d) => d.name === 'Bench')!;
+        expect(written.bandTypes).toEqual([failed ? BUILT_IN_BAND : { ...BUILT_IN_BAND, lengthAllowance: 1, pricePerFoot: 0.35 }]);
+        unmount();
+      } finally { bandLibrary = []; bandLibraryReadFailed = false; reset(); }
+    }
+  });
+
   it('closing the dialog does not cancel; reopening shows the same rows', async () => {
     llmSettings = { provider: 'anthropic', apiKey: 'k', model: 'claude-opus-5-5' };
     let release!: () => void;

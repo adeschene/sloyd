@@ -174,6 +174,20 @@ describe('MaterialsDialog — the band library (fu 399)', () => {
       expect(plan.bandTypes).toEqual([remembered]);
       expect(plan.bandLibrary).toBeNull();
     });
+    // fu 1044: a generated project's built-in has only the remembered price and allowance; a library tape differing in a
+    // judged field reads Differs, and a Save that leaves the row alone never writes the project's copy over the library's.
+    it('a generated project\'s filled built-in reads Differs, and a Save that leaves it alone keeps the library entry', async () => {
+      const renamed: BandType = { ...BUILT_IN_BAND, name: 'Birch tape', tapeWidth: 0.75, lengthAllowance: 1, pricePerFoot: 0.35 };
+      const filled: BandType = { ...BUILT_IN_BAND, lengthAllowance: 1, pricePerFoot: 0.35 };
+      const { onSave } = open({ bandTypes: [filled, tape], bandLibrary: [renamed] });
+      expect(section().getByText(/Differs from your library/)).toBeInTheDocument();
+      expect(section().getByRole('button', { name: 'Use library version' })).toBeInTheDocument();
+      fireEvent.change(section().getByRole('textbox', { name: 'Tape: price per foot' }), { target: { value: '0.9' } });
+      const plan = await saved(onSave);
+      expect(plan.bandTypes).toEqual([filled, { ...tape, pricePerFoot: 0.9 }]);
+      // The remembered entry is kept as it was (the edited Tape row joins the library, fu 399's rule for an edited row).
+      expect(plan.bandLibrary).toEqual([renamed, { ...tape, pricePerFoot: 0.9 }]);
+    });
   });
 
   it('deleting a library row marks it (Undo delete), with no usage refusal, and sends it removed', async () => {

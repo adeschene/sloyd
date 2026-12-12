@@ -6,6 +6,8 @@ import type { Concept, GenerateSettings } from './generate/prompt';
 import { LlmError, isSettingsError } from './llm/types';
 import type { LlmClient } from './llm/types';
 import { storage } from './storage';
+import { withRememberedTapePrice } from './document/bandModel';
+import type { BandType } from './document/types';
 
 export type RunStatus = 'waiting' | 'designing' | 'repairing' | 'retrying' | 'ready' | 'failed' | 'cancelled';
 
@@ -62,7 +64,12 @@ function progressPatch(p: RunProgress): Partial<RunRow> {
  * One batch at a time: `start` is a no-op while any run is live, which is
  * what makes a double-clicked Generate one batch.
  */
-export function useGenerations(opts: { onCreated: (projectId: string) => void; onStorageVerdict: () => void }) {
+export function useGenerations(opts: {
+  onCreated: (projectId: string) => void; onStorageVerdict: () => void;
+  /** The browser's band library (fu 1044; `[]` when its read failed), read at WRITE time through `optsRef`: a finished design's
+   *  untouched built-in takes its remembered tape's price and length allowance (`withRememberedTapePrice`), after the run judged it. */
+  bandLibrary?: readonly BandType[];
+}) {
   const [rows, setRows] = useState<RunRow[]>([]);
   const [live, setLive] = useState(0);
   const [plan, setPlan] = useState<PlanLine | null>(null);
@@ -113,7 +120,8 @@ export function useGenerations(opts: { onCreated: (projectId: string) => void; o
             return;
           }
           const name = letter ? `${out.doc.name} — ${letter}` : out.doc.name;
-          const id = await storage.createProject({ ...out.doc, name }, { activate: false });
+          const doc = withRememberedTapePrice(out.doc, optsRef.current.bandLibrary ?? []);
+          const id = await storage.createProject({ ...doc, name }, { activate: false });
           optsRef.current.onStorageVerdict();
           if (!id) {
             patch(key, { status: 'failed', error: 'Could not save the project — storage is unavailable.', costUsd });

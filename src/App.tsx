@@ -201,6 +201,7 @@ export default function App() {
     // The same verdict-reporting rule the four switch handlers follow: a
     // failed write must reach the banner, not only the run's row.
     onStorageVerdict: () => setAvailable(storage.available),
+    bandLibrary: bandLibrary.readFailed ? [] : bandLibrary.types,
   });
   // Joinery likewise never adopts (invariant 36): createProject with
   // `activate: false`, opened only through `openProject`.

@@ -7,6 +7,9 @@ import { CONCEPTS_SCHEMA } from './generate/concepts';
 import type { GenerateSettings } from './generate/prompt';
 import { storage } from './storage';
 import { useStore } from './store/store';
+import { BUILT_IN_BAND } from './document/bandModel';
+import { bandFaults } from './document/banding';
+import type { BandType, Board, SloydDocument } from './document/types';
 
 vi.mock('./storage', () => ({
   storage: { available: true, createProject: vi.fn() },
@@ -342,5 +345,48 @@ describe('useGenerations — batch planning (fu 164)', () => {
     act(() => result.current.start(c, settings, 1));
     expect(result.current.plan).toBeNull();
     await waitFor(() => expect(result.current.live).toBe(0));
+  });
+});
+
+// fu 1044: a finished design's untouched built-in takes the remembered tape's price and length allowance, read at write time,
+// never a judged field (thickness, tape width), so the written project faults exactly as the run that counted its issues.
+describe('useGenerations: the remembered tape (fu 1044)', () => {
+  const BANDED = { ...GOOD, parts: [{ ...GOOD.parts[0], size: { x: 10, y: 0.75, z: 10 }, bands: [{ edge: '+x', edging: 'veneer' }] }] };
+  const banded = (): Promise<LlmResult> => Promise.resolve({ json: BANDED, assistantTurn: {}, usage });
+  // Narrower than the 3/4" top: copying its width would fault the band the run judged sound.
+  const narrow: BandType = { ...BUILT_IN_BAND, name: 'Birch tape', tapeWidth: 0.5, thickness: 0.02, lengthAllowance: 1, pricePerFoot: 0.35 };
+  const withLibrary = (lib: readonly BandType[]) => {
+    const hook = renderHook((p: { lib: readonly BandType[] }) => useGenerations({ onCreated: vi.fn(), onStorageVerdict: vi.fn(), bandLibrary: p.lib }), { initialProps: { lib } });
+    return hook;
+  };
+  const written = (): SloydDocument => createProject.mock.calls[0][0] as SloydDocument;
+
+  it('writes the price and length allowance only, and the issue count still holds', async () => {
+    const { result } = withLibrary([narrow]);
+    act(() => result.current.start(client(banded), settings, 1));
+    await waitFor(() => expect(result.current.live).toBe(0));
+    expect(result.current.rows[0]!.issues).toBe(0);
+    expect(written().bandTypes).toEqual([{ ...BUILT_IN_BAND, lengthAllowance: 1, pricePerFoot: 0.35 }]);
+    const top = written().boards[0] as Board; // a lone part: no Shape
+    expect('bands' in top && top.bands.length).toBe(1);
+    expect(bandFaults(top, written().bandTypes)).toEqual([]);
+  });
+
+  it('reads the library at write time, not at the click', async () => {
+    let answer: (r: LlmResult) => void = () => {};
+    const pending = () => new Promise<LlmResult>((res) => { answer = res; });
+    const { result, rerender } = withLibrary([]);
+    act(() => result.current.start(client(pending), settings, 1));
+    rerender({ lib: [narrow] });
+    await act(async () => { answer({ json: BANDED, assistantTurn: {}, usage }); });
+    await waitFor(() => expect(result.current.live).toBe(0));
+    expect(written().bandTypes[0]).toMatchObject({ pricePerFoot: 0.35, lengthAllowance: 1 });
+  });
+
+  it('writes the built-in untouched with no remembered tape (or a failed read, which App passes as [])', async () => {
+    const { result } = withLibrary([{ id: 't', name: 'Tape', kind: 'tape', thickness: 0, lengthAllowance: 0.5, tapeWidth: 0.875, pricePerFoot: 0.4 }]);
+    act(() => result.current.start(client(banded), settings, 1));
+    await waitFor(() => expect(result.current.live).toBe(0));
+    expect(written().bandTypes).toEqual([BUILT_IN_BAND]);
   });
 });
