@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `b2410125` (master: fu 622 + 1027 + 641, then 1052, 1049 + 1051), bundle `index-DB8pihsM.js`, CSS `index-DR8cOYMu.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
-- **Rollback:** to `ce9ea7d7` (`index-C5lBsNSx.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list and each build's caveats: `docs/rounds.md`'s rollback table); any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
+- **Production: `fbca8771` (master: merge of `wedge-pieces`, fu 751 + 1054), bundle `index-UmIsngl0.js`, CSS `index-BL4L0k2e.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
+- **Rollback:** to `b2410125` (`index-DB8pihsM.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list and each build's caveats: `docs/rounds.md`'s rollback table); any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 19365 tests (3 todo) across 658 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 19390 tests (3 todo) across 660 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

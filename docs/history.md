@@ -9358,3 +9358,16 @@ The user handed both fu 1052's three questions and the two copy reviews to Claud
   tests had passed both versions.
 - The copy reviews changed one pair of labels: `Side overlap` and `Top/bottom overlap`. The draft wrapped to two lines. All
   else was kept as drafted.
+
+## Wedges as cut-list pieces: fu 751 (merge `fbca8771`, DEPLOYED 2026-12-12, `index-UmIsngl0.js`)
+
+The user picked fu 751 from four candidates and chose derived wedges with no schema change over a typed wedge wood and fat end
+(fu 1053). The build copied the Keys / Loose tenons pattern: a Wedges block in the cut list, the pieces through every Buying
+path, and a weight fill. Subagent-driven, four tasks. Two controller rulings changed the plan: the fat end prints and packs
+rounded UP to the tick (the plan had nearest, which could print a blank short), and the weight fill is the part's unwedged
+twin's wood rather than `n × kerf × depth × thickness` — Task 3's reviewer found that a round-ended (stadium) tenon is legal
+wedged and the formula over-restored it. A first draft of the fill as a `restore` flag was caught before the plan went out:
+`weightByMaterial` reads fills without `fillDelta` and would have subtracted it twice; an empty fill of NEGATIVE volume works
+in both readers because both are linear in volume. A wedged part now weighs exactly its unwedged twin, superseding the
+through-tenons spec's "weight ignores them". Browser check 6/6 on a copy of the through-tenons trestle (screenshots were blank,
+the window off screen, so every row was read from the DOM). Copy review fu 1054 approved as drafted.
