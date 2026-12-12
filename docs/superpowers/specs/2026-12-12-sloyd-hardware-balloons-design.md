@@ -1,7 +1,7 @@
 # Sloyd — keyed Plans balloons for hardware (fu 667) — design
 
 2026-12-12. Status: the user chose fu 667 from the ask-first set and said "Just dive in" (no brainstorm questions): every call
-below is **Claude's**, recorded for the user's review. Short design; no schema change (rollback free).
+below is **Claude's**, recorded for the user's review. Short design; no schema change (rollback free). BUILT 2026-12-12 on `followups-2026-12-12`; browser check `docs/browser-verification-followups-2026-12-12.md`.
 
 ## Intent
 
@@ -50,7 +50,8 @@ table's rows to the drawing, the way the cut list's rows are keyed by the explod
 ## Tests (pinned, each mutated)
 
 Placements over a definition copied twice, a nested definition, a Shape's two users, a mirrored instance, a dangling link; keys
-skip project-only and derived-only types; a hardware-free document's exploded SVG and table identical to before; parts keep
+skip project-only types (derived-only types share that path: a counted type is never typed on a part, so it has no placement; not
+tested separately, review note); a hardware-free document's exploded SVG and table identical to before; parts keep
 priority over keys in a full column; the note lists hidden keys after numbers; the table's Key column only when keyed.
 
 ## Copy (review owed before merge: fu 1038)
