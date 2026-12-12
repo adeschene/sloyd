@@ -985,8 +985,10 @@ function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: n
   return { rows, pieces };
 }
 
-/** A wedge piece's id tag (`#wedge:<row>.<i>`); its reader `isWedgePiece` arrives with Buying, its first consumer (fu 751 Task 2). */
+/** A wedge piece's id tag (`#wedge:<row>.<i>`). */
 const WEDGE_TAG = '#wedge:';
+/** Whether `id` is a wedge piece's (`CutListWedges.pieces`). */
+export const isWedgePiece = (id: string) => id.startsWith(WEDGE_TAG);
 
 /** Every wedge of `doc` (`wedgesOf`: BUILT wedged rect tenons only; hidden parts and every Definition copy count, inv 43),
  *  collapsed EXACTLY by (material, length, width, thickness) (inv 18), rows numbered from `last + 1`, sorted by material label,

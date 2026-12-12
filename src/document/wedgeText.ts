@@ -16,3 +16,11 @@ export function wedgeRowLine(qty: number, w: Wedge, materialLabel: string, units
 
 /** A wedge piece's name in Buying (its planing note, a board layout's key), shared by every piece of Wedges row `n`. */
 export const wedgePieceName = (n: number) => `Wedges, row ${n}`;
+
+/** Buying's planing note for a Wedges row's pieces (by the piece), said once per row: `Wedges, row 7: resaw or plane 3/4" stock to
+ *  3/16", then cut the wedges with the grain along their length`. Draft words (copy review). */
+export const wedgePlaneNote = (name: string, stock: string, thickness: string) =>
+  `${name}: resaw or plane ${stock} stock to ${thickness}, then cut the wedges with the grain along their length`;
+
+/** Buying's label for one material's wedges at one thickness (board-foot and sheet lines): `Oak — 3/16" wedges`. */
+export const wedgeStockLabel = (material: string, thickness: number, units: Units) => `${material} — ${formatLength(thickness, units)} wedges`;
