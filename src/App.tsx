@@ -40,7 +40,7 @@ import { canBeginLength } from './units/length';
 import { tapeAxisFromKey, tapeLineFor, createDocument, DocumentError, flatDocument } from './document/document';
 import { blurBeforeCanvasPress, keepsKey } from './textEntry';
 import type { SloydDocument } from './document/document';
-import { MATERIALS, isSheetGood, type CustomMaterial, type HardwareType, type MaterialKind } from './document/types';
+import { MATERIALS, isSheetGood, type BandType, type CustomMaterial, type HardwareType, type MaterialKind } from './document/types';
 import { worldParts } from './document/tree';
 import { joineryRefusal as decideJoineryRefusal } from './generate/joints/tapers';
 import { FEATURE_CHECK_FAILED } from './generate/joints/featureZones';
@@ -53,6 +53,8 @@ const AUTOSAVE_RETRY_MS = 5000;
 
 /** A stable empty list for the Add menus while the hardware library is unread or unreadable. */
 const NO_HARDWARE_LIBRARY: HardwareType[] = [];
+/** The same for the Banding menus while the band library is unread or unreadable (fu 399). */
+const NO_BAND_LIBRARY: BandType[] = [];
 
 export default function App() {
   const undo = useStore((s) => s.undo);
@@ -162,6 +164,8 @@ export default function App() {
   const [library, setLibrary] = useState<{ materials: CustomMaterial[]; readFailed: boolean }>({ materials: [], readFailed: false });
   // The browser's hardware library (hardware library spec), read once and replaced on a successful save like the one above.
   const [hardwareLibrary, setHardwareLibrary] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
+  // The browser's band library (fu 399), read once, refreshed by another tab's write and replaced on a successful save, like the one above.
+  const [bandLibrary, setBandLibrary] = useState<{ types: BandType[]; readFailed: boolean }>({ types: [], readFailed: false });
   // The remembered joint-hardware prices (fu 1032): read once, refreshed by another tab's write, pushed to the store for `edit()`'s fill.
   const [jointHardware, setJointHardware] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
   useEffect(() => { useStore.getState().setRememberedHardware(jointHardware.readFailed ? [] : jointHardware.types); }, [jointHardware]);
@@ -236,6 +240,7 @@ export default function App() {
     });
     void storage.getMaterialLibrary().then(setLibrary);
     void storage.getHardwareLibrary().then(setHardwareLibrary);
+    void storage.getBandLibrary().then(setBandLibrary);
     void storage.getJointHardware().then(setJointHardware);
   }, []);
   // fu 1033: another tab changed a settings store; re-read it into state. (An open Materials & prices keeps its rows; its Save re-reads.)
@@ -246,6 +251,7 @@ export default function App() {
       void storage.getShopSettings().then(({ settings, readFailed }) => { setShop(settings); setShopReadFailed(readFailed); });
     }
     else if (which === 'joint') void storage.getJointHardware().then(setJointHardware);
+    else if (which === 'bands') void storage.getBandLibrary().then(setBandLibrary);
   }), []);
   // Where focus was when the sheet or a dialog opened, so closing it puts
   // focus back. Captured HERE, in each opener, rather than in CutList's or a
@@ -1147,7 +1153,8 @@ export default function App() {
               <h2>Properties</h2>
               {/* Properties locks its own editing regions while exploded (EditLock, fu 262), so its view actions stay live. */}
               {/* Each route records its opener, as the toolbar's do, so Cancel puts focus back (code review R13, P9). */}
-              <Properties library={library.materials} hardwareLibrary={hardwareLibrary.readFailed ? NO_HARDWARE_LIBRARY : hardwareLibrary.types} onNewMaterial={(ids, kind) => { opener.current = document.activeElement as HTMLElement | null; setNewMaterialFor({ ids, kind }); setDialog('prices'); }}
+              <Properties library={library.materials} hardwareLibrary={hardwareLibrary.readFailed ? NO_HARDWARE_LIBRARY : hardwareLibrary.types}
+                bandLibrary={bandLibrary.readFailed ? NO_BAND_LIBRARY : bandLibrary.types} onNewMaterial={(ids, kind) => { opener.current = document.activeElement as HTMLElement | null; setNewMaterialFor({ ids, kind }); setDialog('prices'); }}
                 onNewBandType={() => { opener.current = document.activeElement as HTMLElement | null; setNewBandFor('solid'); setDialog('prices'); }}
                 onNewHardwareType={() => { opener.current = document.activeElement as HTMLElement | null; setNewHardware(true); setDialog('prices'); }} />
             </section>
@@ -1223,6 +1230,8 @@ export default function App() {
           hardwareTypes={doc.hardwareTypes}
           hardwareLibrary={hardwareLibrary.types}
           hardwareLibraryReadFailed={hardwareLibrary.readFailed}
+          bandLibrary={bandLibrary.types}
+          bandLibraryReadFailed={bandLibrary.readFailed}
           jointHardware={jointHardware.types}
           jointHardwareReadFailed={jointHardware.readFailed}
           hardwareUsedBy={(id) => hardwareUsedBy(doc, id)}
@@ -1234,10 +1243,11 @@ export default function App() {
           // ONE Save (spec §4.1): the project's copies and band types in one edit (one undo entry), then the library, then the
           // prices. A failed browser write is reported and does not roll back the project edit.
           readFresh={async (): Promise<FreshStores> => {
-            const [shopNow, materials, hardware, joint] = await Promise.all([
+            const [shopNow, materials, hardware, joint, bands] = await Promise.all([
               storage.getShopSettings(), storage.getMaterialLibrary(), storage.getHardwareLibrary(), storage.getJointHardware(),
+              storage.getBandLibrary(),
             ]);
-            return { shop: { settings: shopNow.settings, readFailed: shopNow.readFailed }, materials, hardware, joint };
+            return { shop: { settings: shopNow.settings, readFailed: shopNow.readFailed }, materials, hardware, joint, bands };
           }}
           onSave={async ({ shop: s, plan }) => {
             if (plan.project.length > 0 || plan.assign || plan.bandTypes || plan.hardwareTypes) {
@@ -1247,6 +1257,7 @@ export default function App() {
             if (plan.unwritten?.library) failed.push('your material library');
             if (plan.unwritten?.hardwareLibrary) failed.push('your hardware library');
             if (plan.unwritten?.jointHardware) failed.push('your joint hardware prices');
+            if (plan.unwritten?.bandLibrary) failed.push('your band library');
             if (plan.library) {
               if (await storage.setMaterialLibrary(plan.library)) setLibrary({ materials: plan.library, readFailed: false });
               else failed.push('your material library');
@@ -1258,6 +1269,10 @@ export default function App() {
             if (plan.jointHardware) {
               if (await storage.setJointHardware(plan.jointHardware)) setJointHardware({ types: plan.jointHardware, readFailed: false });
               else failed.push('your joint hardware prices');
+            }
+            if (plan.bandLibrary) {
+              if (await storage.setBandLibrary(plan.bandLibrary)) setBandLibrary({ types: plan.bandLibrary, readFailed: false });
+              else failed.push('your band library');
             }
             if (await storage.setShopSettings(s)) {
               setShop(s);

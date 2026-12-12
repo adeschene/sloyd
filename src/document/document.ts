@@ -1,5 +1,5 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
-import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, isSheetGood } from './types';
+import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, isSheetGood, isCustomMaterialId } from './types';
 import type {
   Board, BiscuitSize, DominoSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
@@ -1163,6 +1163,34 @@ function refuseBand(why: string): never {
 }
 
 /**
+ * The per-entry FIELD rules every band-type validator shares (`validateBandTypes`, `validateBandLibrary`): the entry (key order as
+ * stored: the documents' bytes depend on it), or null (dropped) for a non-string or empty name, a non-finite or negative thickness or allowance, a solid thickness of 0, a tape
+ * width <= 0, or a price that is neither absent/null nor a finite number >= 0. `material` maps a solid's raw material to its stored
+ * one, or null to drop the entry (the library); the document's maps an unknown or sheet one to pine. An unknown kind is dropped
+ * here, never refused: the caller that refuses checks it first. `id()` is called only once the entry is kept (inv 33: a dropped entry never claims an id).
+ */
+function bandFields(t: Record<string, unknown>, material: (raw: unknown) => string | null, id: () => string): BandType | null {
+  const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const nonNeg = (v: unknown): v is number => finite(v) && v >= 0;
+  if (typeof t.name !== 'string' || t.name.trim() === '' || !nonNeg(t.thickness) || !nonNeg(t.lengthAllowance)) return null;
+  const base = { name: cleanName(t.name.trim()), thickness: t.thickness, lengthAllowance: t.lengthAllowance };
+  if (t.kind === 'tape') {
+    if (!finite(t.tapeWidth) || t.tapeWidth <= 0) return null;
+    // An ABSENT price reads as unpriced (final review 4); a present one must be null or >= 0, else the type is dropped.
+    const price = t.pricePerFoot === undefined ? null : t.pricePerFoot;
+    if (price !== null && !nonNeg(price)) return null;
+    return { ...base, id: id(), kind: 'tape', tapeWidth: t.tapeWidth, pricePerFoot: price };
+  }
+  if (t.kind === 'solid') {
+    if (t.thickness === 0 || !nonNeg(t.widthAllowance)) return null;
+    const m = material(t.material);
+    if (m === null) return null;
+    return { ...base, id: id(), kind: 'solid', material: m, widthAllowance: t.widthAllowance };
+  }
+  return null;
+}
+
+/**
  * Band types (edge banding spec §2.1, §2.3), validated after materials (`known`) and before parts. Dropped, never clamped: a
  * non-string or empty name; a non-finite or negative thickness or allowance; a solid thickness of 0 (Amended (planning)
  * P2); a tape width <= 0; a price that is neither null nor a finite number >= 0. A solid type whose material is not a
@@ -1172,28 +1200,35 @@ function refuseBand(why: string): never {
 function validateBandTypes(raw: unknown, known: ReadonlySet<string>): BandType[] {
   const out: BandType[] = [];
   const seen = new Set<string>();
-  const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-  const nonNeg = (v: unknown): v is number => finite(v) && v >= 0;
+  const solid = (m: unknown) => (typeof m === 'string' && known.has(m) && !isSheetGood(m) ? m : DEFAULT_MATERIAL);
   for (const item of Array.isArray(raw) ? raw : []) {
     if (typeof item !== 'object' || item === null) continue;
     const t = item as Record<string, unknown>;
     if (typeof t.kind === 'string' && !(BAND_KINDS as readonly string[]).includes(t.kind)) refuseBand(`kind "${t.kind}"`);
-    if (typeof t.name !== 'string' || t.name.trim() === '' || !nonNeg(t.thickness) || !nonNeg(t.lengthAllowance)) continue;
-    const base = { name: cleanName(t.name.trim()), thickness: t.thickness, lengthAllowance: t.lengthAllowance };
-    if (t.kind === 'tape') {
-      if (!finite(t.tapeWidth) || t.tapeWidth <= 0) continue;
-      // An ABSENT price reads as unpriced (final review 4); a present one must be null or >= 0, else the type is dropped.
-      const price = t.pricePerFoot === undefined ? null : t.pricePerFoot;
-      if (price !== null && !nonNeg(price)) continue;
-      out.push({ ...base, id: takeRefId(t.id, seen), kind: 'tape', tapeWidth: t.tapeWidth, pricePerFoot: price });
-    } else if (t.kind === 'solid') {
-      if (t.thickness === 0 || !nonNeg(t.widthAllowance)) continue;
-      const material = typeof t.material === 'string' && known.has(t.material) && !isSheetGood(t.material) ? t.material : DEFAULT_MATERIAL;
-      out.push({ ...base, id: takeRefId(t.id, seen), kind: 'solid', material, widthAllowance: t.widthAllowance });
-    }
+    const f = bandFields(t, solid, () => takeRefId(t.id, seen));
+    if (f) out.push(f);
   }
   const named = dedupeNames(out);
   return named.some((t) => t.id === BUILT_IN_BAND_ID) ? named : [{ ...BUILT_IN_BAND }, ...named];
+}
+
+/**
+ * The browser's band LIBRARY (fu 399), validated on read: `bandFields`' rules, with three differences (there is no document to refuse
+ * or to fall back in): the built-in (`band-iron-on`) is dropped, a solid's `material` must be a built-in SOLID or a custom SOLID id
+ * (`m-s-…`, inv 49) else the entry is DROPPED (never pine), and an unknown kind drops the entry. Ids through `takeRefId`, names deduped.
+ */
+export function validateBandLibrary(raw: unknown): BandType[] {
+  const out: BandType[] = [];
+  const seen = new Set<string>();
+  const solid = (m: unknown) => (typeof m === 'string' && (BUILT_IN_MATERIAL_IDS.has(m) || isCustomMaterialId(m)) && !isSheetGood(m) ? m : null);
+  for (const item of Array.isArray(raw) ? raw : []) {
+    if (typeof item !== 'object' || item === null) continue;
+    const t = item as Record<string, unknown>;
+    if (t.id === BUILT_IN_BAND_ID) continue;
+    const f = bandFields(t, solid, () => takeRefId(t.id, seen));
+    if (f) out.push(f);
+  }
+  return dedupeNames(out);
 }
 
 /**

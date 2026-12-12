@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store/store';
 import { BAND_SIDES, bandFaultText, bandFaults, bandOn, bandsMeetAtCorner } from '../document/banding';
-import type { BandType, Board, CornerRule, ProfileSide } from '../document/types';
+import type { BandType, Board, CornerRule, CustomMaterial, ProfileSide } from '../document/types';
 import { endWord } from '../document/holeText';
 import { Popover } from './Popover';
 import type { PopoverItem } from './Popover';
 import { bandEditRefusal, bandsShownCorner } from './bandingRefusal';
 import { cap } from '../document/textCase';
+import { offerableBandTypes } from './bandOffer';
+
+const NO_BANDS: readonly BandType[] = [];
 
 const MIXED = '__mixed';
 /** Profiles' side words: `width min side`, `length max end`. */
@@ -68,8 +71,15 @@ function SideSelect({ parts, ids, side, types, onRefused }: { parts: readonly Bo
  *  only `+ Add banding ▾`; once any is, a select per side, the Corners select, each faulted band's note and `Band ▾` for
  *  bulk edits. Both menus list each band type's all edges / long edges / ends, then `New solid edging…` (when the caller
  *  can open Materials & prices). For one part or a multi-selection of parts; the caller wraps it in its `EditLock` (inv 47). */
-export function Banding({ boards, onNewBandType }: { boards: readonly Board[]; onNewBandType?: () => void }) {
+export function Banding({ boards, onNewBandType, bandLibrary = NO_BANDS, materialLibrary = null }: {
+  boards: readonly Board[]; onNewBandType?: () => void;
+  /** The browser's band library (fu 399), offered after the project's types; none by default. */
+  bandLibrary?: readonly BandType[];
+  /** The material library, for a library solid's wood the project lacks; null = unreadable (such a type is not offered). */
+  materialLibrary?: readonly CustomMaterial[] | null;
+}) {
   const types = useStore((s) => s.doc.bandTypes);
+  const projectMaterials = useStore((s) => s.doc.materials);
   const setBands = useStore((s) => s.setBands);
   const updateBoards = useStore((s) => s.updateBoards);
   const ids = boards.map((b) => b.id);
@@ -91,6 +101,13 @@ export function Banding({ boards, onNewBandType }: { boards: readonly Board[]; o
       const why = bandEditRefusal(boards, types, sides, t.id);
       return { label: `${t.name}: ${words}`, run: () => refused(setBands(ids, sides, t.id)), disabled: !!why, title: why ?? undefined };
     })),
+    ...(bandLibrary.length === 0 ? [] : offerableBandTypes({ bandTypes: types, materials: projectMaterials }, bandLibrary, materialLibrary).flatMap((entry) => MENU.map(([words, sides]) => {
+      const why = bandEditRefusal(boards, [...types, entry.type], sides, entry.type.id);
+      return {
+        label: `${entry.type.name}: ${words}`, detail: 'From your library',
+        run: () => refused(setBands(ids, sides, entry.type.id, entry)), disabled: !!why, title: why ?? undefined,
+      };
+    }))),
     ...(banded ? [{ label: 'Remove all bands', run: () => setBands(ids, BAND_SIDES, null) }] : []),
     ...(onNewBandType ? [{ label: 'New solid edging…', run: onNewBandType }] : []),
   ];

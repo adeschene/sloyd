@@ -3,7 +3,7 @@ import { visibleGuides } from './visibility';
 import { alignDeltas, alignToDeltas, distributeDeltas, itemExtents, pitchDeltas, spacedDeltas, targetCoordinate, type AlignItem, type AlignTarget } from '../document/align';
 import { stretchPlan } from '../document/stretch';
 import {
-  partsBounds, cleanName, validateHardwareLibrary, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
+  partsBounds, cleanName, validateHardwareLibrary, validateBandLibrary, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
   linkPlan, sharedOf, sharedPatch, LINK_FIELDS, isShaped, pruneShapes,
   childrenOf, instanceAt, isCovered, itemPaths, parentPath, worldParts, mapWorld,
   translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
@@ -73,7 +73,7 @@ import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT } from '../document/types';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
 import { withinTiltBound } from '../document/holeTilt';
-import { pruneMaterials, upsertMaterials, materialUses } from '../document/materials';
+import { pruneMaterials, upsertMaterials, materialUses, validateCustomMaterial, pickerLibrary, catalogOf } from '../document/materials';
 import { MAX_ROW } from '../document/row';
 import { clickTarget } from './assemblyPick';
 import { rekeyViews } from '../document/views';
@@ -757,7 +757,7 @@ interface StoreState {
   /** Sets `sides` to band type `type` (null clears) on every named part, one edit, one undo entry; refused while exploded.
    *  Adding a band (`type` not null) that reaches a corner-jointed part's joint refuses with `dovetailMoveClear` (a box-jointed
    *  part's: `boxMoveClear`; `jointClearRefusal`, first refusal wins, nothing written); a clear never refuses. */
-  setBands: (ids: string[], sides: readonly ProfileSide[], type: string | null) => string | null;
+  setBands: (ids: string[], sides: readonly ProfileSide[], type: string | null, adopt?: { type: BandType; materials: CustomMaterial[] }) => string | null;
   /**
    * The Lean section's write (splayed legs spec §3.1, §3.4, §4): signed WORLD degrees — rake + is the foot toward the
    * front (+Z), splay + toward the right (+X) — for the selected placement; an absent one leaves that slope exactly as
@@ -1021,6 +1021,34 @@ function adoptedType(doc: SloydDocument, type: string, count: number | null, ado
 
 /** The document with the adopted type appended (fu 405); the document itself when nothing is adopted. */
 const withAdopted = <D extends SloydDocument>(doc: D, adopted: HardwareType | null): D => (adopted ? { ...doc, hardwareTypes: [...doc.hardwareTypes, adopted] } : doc);
+
+/** Fu 399: the library band type (and its wood) `setBands` may adopt in its OWN edit. null = nothing to adopt (no adopt, a removal, a
+ *  mismatched id, or the project already holds the id: adopt is then ignored); 'refused' = invalid type, a name a project type holds,
+ *  a material that is not the type's own `m-s-` wood or does not validate, a wood the project lacks that `pickerLibrary` would not
+ *  offer, or a wood still unknown to the catalog. Judged before edit(); only materials the project LACKS are upserted. */
+function adoptedBand(doc: SloydDocument, type: string | null, adopt: { type: BandType; materials: CustomMaterial[] } | undefined): { type: BandType; materials: CustomMaterial[] } | null | 'refused' {
+  if (!adopt || type === null || adopt.type.id !== type || doc.bandTypes.some((t) => t.id === type)) return null;
+  const valid = validateBandLibrary([adopt.type])[0];
+  if (!valid || valid.id !== type) return 'refused';
+  const key = (n: string) => cleanName(n.trim()).toLowerCase();
+  if (doc.bandTypes.some((t) => key(t.name) === key(valid.name))) return 'refused';
+  const wood = valid.kind === 'solid' ? valid.material : null;
+  const mats: CustomMaterial[] = [];
+  for (const m of adopt.materials) {
+    const v = validateCustomMaterial(m);
+    if (!v || wood === null || v.id !== wood || !v.id.startsWith('m-s-')) return 'refused';
+    mats.push(v);
+  }
+  const missing = mats.filter((m) => !doc.materials.some((x) => x.id === m.id));
+  const offered = pickerLibrary(doc.materials, mats);
+  if (missing.some((m) => !offered.some((o) => o.id === m.id))) return 'refused';
+  if (wood !== null && !catalogOf(upsertMaterials(doc, missing)).get(wood)) return 'refused';
+  return { type: valid, materials: missing };
+}
+
+/** The document with the adopted band type and its missing wood appended (fu 399). */
+const withAdoptedBand = <D extends SloydDocument>(doc: D, a: { type: BandType; materials: CustomMaterial[] } | null): D =>
+  (a ? { ...upsertMaterials(doc, a.materials), bandTypes: [...doc.bandTypes, a.type] } : doc);
 
 // ---- Dovetails spec §3.6: what a dovetailed part refuses, decided before edit() -------------------------------------------
 
@@ -3542,24 +3570,30 @@ export const useStore = create<StoreState>((set, get) => {
         b.id === boardId ? { ...b, profiles: b.profiles.filter((p) => p.id !== profileId) } : b)));
       judgeHeld();
     },
-    setBands: (ids, sides, type) => {
+    setBands: (ids, sides, type, adopt) => {
       if (readOnly()) return null;
-      const world = worldParts(get().doc);
+      const adopted = adoptedBand(get().doc, type, sides.length === 0 ? undefined : adopt); // no sides, no adoption: nothing would use the type
+      if (adopted === 'refused') return null;
+      // Fu 399 M4: a type neither in the project nor adopted by this call would be written as a dangling reference; write nothing.
+      if (type !== null && adopted === null && !get().doc.bandTypes.some((t) => t.id === type)) return null;
+      // Judged against the document WITH the adopted type and wood, so a joint refusal sees the edging it would add.
+      const judged = withAdoptedBand(get().doc, adopted);
+      const world = worldParts(judged);
       // Joints on featured parts spec §4.2: a band reaching a dovetailed part's joint refuses (a clear never does; first
       // refusal wins), before edit().
       if (type !== null && sides.length > 0) {
         for (const id of ids) {
           const b = world.find((x) => x.id === id);
           if (!b) continue;
-          const clear = jointClearRefusal(get().doc, b, { ...b, bands: withBands(b.bands, sides, type) });
+          const clear = jointClearRefusal(judged, b, { ...b, bands: withBands(b.bands, sides, type) });
           if (clear) return clear;
-          const slot = slotRefusal(get().doc, b, { ...b, bands: withBands(b.bands, sides, type) });
+          const slot = slotRefusal(judged, b, { ...b, bands: withBands(b.bands, sides, type) });
           if (slot) return slot; // splined miters spec §4
         }
       }
       const t = oneEditPerTarget(get().doc, ids.filter((id) => world.some((b) => b.id === id)));
       if (t.size === 0) return null;
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => {
+      edit((doc) => mapWorld(withAdoptedBand(doc, adopted), (w) => w.map((b) => {
         if (!t.has(b.id)) return b;
         const next = withBands(b.bands, sides, type);
         return sameBands(next, b.bands) ? b : { ...b, bands: next };

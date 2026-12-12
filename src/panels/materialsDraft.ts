@@ -35,8 +35,11 @@ export interface SavePlan extends MaterialsPlan {
   bandTypes: BandType[] | null; hardwareTypes: HardwareType[] | null; hardwareLibrary: HardwareType[] | null;
   /** fu 1032: the remembered joint-hardware prices (biscuit, Domino, dowel, cam types), the whole next list; null when unchanged. */
   jointHardware: HardwareType[] | null;
-  /** fu 1033: a library the person edited in this dialog whose Save-time read FAILED, so it is not written; App reports it as a failed write. */
-  unwritten?: { library: boolean; hardwareLibrary: boolean; jointHardware: boolean };
+  /** fu 399: the browser's band library, the whole next list; null when unchanged, unreadable or exploded. */
+  bandLibrary: BandType[] | null;
+  /** fu 1033: a library the person edited in this dialog whose Save-time read FAILED, so it is not written; App reports it as a failed write.
+   *  `bandLibrary` is present only when set (fu 399). */
+  unwritten?: { library: boolean; hardwareLibrary: boolean; jointHardware: boolean; bandLibrary?: boolean };
 }
 
 // Ruling P1 (metric display): stock and sheet sizes in the Materials dialog stay imperial.

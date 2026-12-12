@@ -1,11 +1,11 @@
 import type { CustomGeometry } from '../document/labels';
-import { DocumentError, createDocument, migrateDocument, nextId, validateHardwareLibrary, validateJointHardware } from '../document/document';
+import { DocumentError, createDocument, migrateDocument, nextId, validateBandLibrary, validateHardwareLibrary, validateJointHardware } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { derivedName } from '../document/names';
 import { capFault } from '../document/caps';
 import { defaultShop, validateShop, type ShopSettings } from '../document/purchase';
 import { validateCustomMaterials } from '../document/materials';
-import type { CustomMaterial, HardwareType } from '../document/types';
+import type { BandType, CustomMaterial, HardwareType } from '../document/types';
 import type { LibraryIndex, ProjectEntry } from './types';
 import type { LlmSettings, RecentEntry, SettingsStore, StorageAdapter, StorageCapabilities } from './types';
 import { LAYOUT_VERSION, parseIndex, removeEntry, sortEntries, touchEntry } from './libraryIndex';
@@ -24,6 +24,8 @@ const MATERIALS_LAYOUT = 1;
 /** The browser's hardware library (fu 405). Never part of a project. */
 const HARDWARE_KEY = 'sloyd.hardware.v1';
 const HARDWARE_LAYOUT = 1;
+const BANDS_KEY = 'sloyd.bandTypes.v1';
+const BANDS_LAYOUT = 1;
 const JOINT_KEY = 'sloyd.jointHardware.v1';
 const JOINT_LAYOUT = 1;
 /** The label sheet's chosen stock (fu 529): `{ layout: 1, stock: <id> }`. */
@@ -779,6 +781,31 @@ export class BrowserStorageAdapter implements StorageAdapter {
     }
   }
 
+  async getBandLibrary(): Promise<{ types: BandType[]; readFailed: boolean }> {
+    const raw = this.store ? readRaw(this.store, BANDS_KEY) : null;
+    if (raw === null) return { types: [], readFailed: false };
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { types: [], readFailed: true };
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { types: [], readFailed: true };
+    const v = parsed as Record<string, unknown>;
+    if (v.layout !== BANDS_LAYOUT || !Array.isArray(v.types)) return { types: [], readFailed: true };
+    return { types: validateBandLibrary(v.types), readFailed: false };
+  }
+
+  async setBandLibrary(types: BandType[]): Promise<boolean> {
+    if (!this.store) return false;
+    try {
+      this.store.setItem(BANDS_KEY, JSON.stringify({ layout: BANDS_LAYOUT, types }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async getJointHardware(): Promise<{ types: HardwareType[]; readFailed: boolean }> {
     const raw = this.store ? readRaw(this.store, JOINT_KEY) : null;
     if (raw === null) return { types: [], readFailed: false };
@@ -806,8 +833,8 @@ export class BrowserStorageAdapter implements StorageAdapter {
 
   watchSettings(onChange: (store: SettingsStore) => void): () => void {
     if (typeof window === 'undefined') return () => {};
-    const keys: [string, SettingsStore][] = [[MATERIALS_KEY, 'materials'], [HARDWARE_KEY, 'hardware'], [SHOP_KEY, 'shop'], [JOINT_KEY, 'joint']];
-    // `storage` fires only in the OTHER tabs of this origin; a null key is `clear()`, which changed all four. Another area is not ours.
+    const keys: [string, SettingsStore][] = [[MATERIALS_KEY, 'materials'], [HARDWARE_KEY, 'hardware'], [SHOP_KEY, 'shop'], [JOINT_KEY, 'joint'], [BANDS_KEY, 'bands']];
+    // `storage` fires only in the OTHER tabs of this origin; a null key is `clear()`, which changed all five. Another area is not ours.
     const on = (e: StorageEvent) => {
       if (e.storageArea && e.storageArea !== this.store) return;
       for (const [key, name] of keys) if (e.key === null || e.key === key) onChange(name);

@@ -408,8 +408,6 @@
  "panels/SheetLayout.tsx:CALLOUT_GAP",
  "panels/SheetLayout.tsx:PAD",
  "panels/bandTypesDraft.ts:BandCtx",
- "panels/bandTypesDraft.ts:bandRowRefusal",
- "panels/bandTypesDraft.ts:fromDraft",
  "panels/curveRefusal.ts:HALF_CIRCLE",
  "panels/curveRefusal.ts:ProfileFaultsBefore",
  "panels/curveRefusal.ts:cutDim",

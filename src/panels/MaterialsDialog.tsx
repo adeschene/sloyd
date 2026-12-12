@@ -22,9 +22,10 @@ import {
 import { MaterialDefinition } from './MaterialDefinition';
 import { EXPLODED_TITLE } from './ViewportControls';
 import { Popover } from './Popover';
+import { bandFieldValid, newBandRow, planBandTypes, type BandRow } from './bandTypesDraft';
 import {
-  bandFieldValid, initialBandRows, newBandRow, planBandTypes, rebaseBandRows, type BandRow,
-} from './bandTypesDraft';
+  bandRowNotes, initialBandRowsWithLibrary, libraryVersionOfBand, planBandLibrary, rebaseBandRowsWithLibrary, withAddedBandRow,
+} from './bandLibraryDraft';
 import {
   hardwareFieldValid, weighsAsHardware, newHardwareRow, planHardwareTypes, rebaseHardwareRows, type HardwareField, type HardwareRow,
 } from './hardwareTypesDraft';
@@ -64,6 +65,10 @@ interface Props {
   hardwareLibrary?: HardwareType[];
   /** The hardware library could not be read: no library rows, notes or buttons, no library write, and the dialog says so. */
   hardwareLibraryReadFailed?: boolean;
+  /** The browser's band library (band library spec §2): its types the project lacks show as library rows. */
+  bandLibrary?: BandType[];
+  /** The band library could not be read: no library rows, notes or buttons, no library write, and the dialog says so. */
+  bandLibraryReadFailed?: boolean;
   /** The remembered joint-hardware prices (fu 1032): biscuit, Domino, dowel and cam types, kept apart from the library. */
   jointHardware?: HardwareType[];
   /** The remembered prices could not be read: no notes or buttons for marked rows, no write, and the dialog says so. */
@@ -84,6 +89,7 @@ export interface FreshStores {
   materials: { materials: CustomMaterial[]; readFailed: boolean };
   hardware: { types: HardwareType[]; readFailed: boolean };
   joint: { types: HardwareType[]; readFailed: boolean };
+  bands: { types: BandType[]; readFailed: boolean };
 }
 
 const nominalIn = (rows: readonly Row[], id: string) => rows.find((r) => r.id === id)?.draft.nominal ?? false;
@@ -91,6 +97,7 @@ const nominalIn = (rows: readonly Row[], id: string) => rows.find((r) => r.id ==
 const BUILT_IN_SOLIDS = Object.keys(MATERIALS).filter((m) => !isSheetGood(m));
 const NO_PARTS: Board[] = [];
 const DEFAULT_BAND_TYPES: BandType[] = [BUILT_IN_BAND];
+const NO_BANDS: BandType[] = [];
 const NO_HARDWARE: HardwareType[] = [];
 const NOT_USED = () => 0;
 const OTHER_PRESET = HARDWARE_PRESETS.find((p) => p.name === 'Other')!;
@@ -152,7 +159,7 @@ function fromDraft(d: Draft): MaterialBuying | undefined {
 export function MaterialsDialog({
   shop, readFailed, project, library, libraryReadFailed, locked, newFor, newBand = null, onSave, onClose,
   bandTypes = DEFAULT_BAND_TYPES, parts = NO_PARTS, solids = BUILT_IN_SOLIDS,
-  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, hardwareLibrary = NO_HARDWARE, hardwareLibraryReadFailed = false, jointHardware = NO_HARDWARE, jointHardwareReadFailed = false, units = IMPERIAL, readFresh,
+  newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, hardwareLibrary = NO_HARDWARE, hardwareLibraryReadFailed = false, bandLibrary = NO_BANDS, bandLibraryReadFailed = false, jointHardware = NO_HARDWARE, jointHardwareReadFailed = false, units = IMPERIAL, readFresh,
 }: Props) {
   const sheet = useRef<HTMLDivElement>(null);
   const newName = useRef<HTMLInputElement>(null);
@@ -170,11 +177,12 @@ export function MaterialsDialog({
   const openBuying = useRef<Record<string, string | undefined> | null>(null);
   if (openBuying.current === null) openBuying.current = Object.fromEntries(Object.entries(drafts).map(([m, d]) => [m, JSON.stringify(fromDraft(d))]));
   const [bandRows, setBandRows] = useState<BandRow[]>(() => {
-    const r = initialBandRows(bandTypes);
-    return newBand ? [...r, newBandRow(newBand, r)] : r;
+    // A failed read lists no library rows (the library is left as it is); the built-in is never a library row.
+    const r = initialBandRowsWithLibrary(bandTypes, bandLibraryReadFailed ? NO_BANDS : bandLibrary.filter((t) => t.id !== BUILT_IN_BAND_ID));
+    return newBand ? withAddedBandRow(r, newBandRow(newBand, r)) : r;
   });
   // Read off the KEPT state, never recorded inside the initializer: StrictMode runs initializers twice and keeps one result.
-  const [newBandId] = useState<string | null>(() => (newBand ? bandRows[bandRows.length - 1]!.id : null));
+  const [newBandId] = useState<string | null>(() => (newBand ? bandRows.find((r) => r.source === 'new')!.id : null));
   const [hardwareRows, setHardwareRows] = useState<HardwareRow[]>(() => {
     // A failed read lists no library rows (the library is left as it is).
     const r = initialRowsWithLibrary(hardwareTypes, hardwareLibraryReadFailed ? NO_HARDWARE : hardwareLibrary, units, jointHardwareReadFailed ? NO_HARDWARE : jointHardware);
@@ -187,16 +195,19 @@ export function MaterialsDialog({
   const [openLibraryFailed] = useState(libraryReadFailed);
   const [openHardwareFailed] = useState(hardwareLibraryReadFailed);
   const [openJointFailed] = useState(jointHardwareReadFailed);
+  const [openBandFailed] = useState(bandLibraryReadFailed);
   // The last values of each store that were readable: what a plan is judged against once the live flag has flipped.
-  const readable = useRef({ library, hardware: hardwareLibrary, joint: jointHardware });
+  const readable = useRef({ library, hardware: hardwareLibrary, joint: jointHardware, bands: bandLibrary });
   if (!libraryReadFailed) readable.current.library = library;
   if (!hardwareLibraryReadFailed) readable.current.hardware = hardwareLibrary;
   if (!jointHardwareReadFailed) readable.current.joint = jointHardware;
+  if (!bandLibraryReadFailed) readable.current.bands = bandLibrary;
   // A store unreadable at open stays read-only for this dialog's life (its controls never come on if another tab
   // makes it readable); one that turns unreadable later is read-only from then on.
   const libFailed = openLibraryFailed || libraryReadFailed;
   const hwFailed = openHardwareFailed || hardwareLibraryReadFailed;
   const jointFailed = openJointFailed || jointHardwareReadFailed;
+  const bandFailed = openBandFailed || bandLibraryReadFailed;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // A Save that reported a failure leaves the dialog open over a CHANGED project (App applies the project edit
@@ -208,11 +219,11 @@ export function MaterialsDialog({
   useEffect(() => {
     if (!rebasePending) return;
     setRows((all) => rebaseRows(all, project, library));
-    setBandRows((all) => rebaseBandRows(all, bandTypes));
+    setBandRows((all) => rebaseBandRowsWithLibrary(all, bandTypes, bandFailed ? NO_BANDS : bandLibrary.filter((t) => t.id !== BUILT_IN_BAND_ID)));
     setHardwareRows((all) => rebaseHardwareRows(all, hardwareTypes, hwFailed ? NO_HARDWARE : hardwareLibrary, jointFailed ? NO_HARDWARE : jointHardware));
     if (savedAssign.current !== null && project.some((m) => m.id === savedAssign.current)) setAssignDone(true);
     setRebasePending(false);
-  }, [rebasePending, project, library, bandTypes, hardwareTypes, hardwareLibrary, hwFailed, jointHardware, jointFailed]);
+  }, [rebasePending, project, library, bandTypes, bandLibrary, bandFailed, hardwareTypes, hardwareLibrary, hwFailed, jointHardware, jointFailed]);
   const nextId = useRef(0);
   // Built-ins are false here (pine is handled inside defaultBuying); a row follows its draft's switch.
   const nominalOf = (id: string) => nominalIn(rows, id);
@@ -254,6 +265,9 @@ export function MaterialsDialog({
   const bandCtx = useMemo(() => ({ parts, solids: new Set(solids) }), [parts, solids]);
   const bandPlan = locked ? null : planBandTypes(bandRows, bandTypes, bandCtx);
   const bandRefused = bandPlan !== null && 'refused' in bandPlan ? bandPlan.refused : null;
+  // The band library's half of the Save (null while exploded or unreadable); its refusal keeps Save off like the others.
+  const bandLibraryPlan = locked || bandFailed ? null : planBandLibrary(bandRows, bandLibrary, bandTypes, { solids });
+  const bandLibraryRefused = bandLibraryPlan !== null && 'refused' in bandLibraryPlan ? bandLibraryPlan.refused : null;
   // Hardware types are project state too: off while exploded. The usage counts come from the STORED document.
   const hardwareCtx = useMemo(() => ({ usedBy: hardwareUsedBy, linkedBy: hardwareLinkedBy, units }), [hardwareUsedBy, hardwareLinkedBy, units]);
   const hardwarePlan = locked ? null : planHardwareTypes(hardwareRows, hardwareTypes, hardwareCtx);
@@ -264,9 +278,9 @@ export function MaterialsDialog({
   // The remembered joint prices' half (fu 1032), the same shape.
   const jointPlan = locked || jointFailed ? null : planJointHardware(hardwareRows, jointHardware, hardwareTypes, { units });
   const jointRefused = jointPlan !== null && 'refused' in jointPlan ? jointPlan.refused : null;
-  const refused = 'refused' in result || bandRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null;
+  const refused = 'refused' in result || bandRefused !== null || bandLibraryRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null;
   // The materials' row refusals show on their rows; the rest (a library clash, a band type's, a hardware type's) in the one element below.
-  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? hardwareRefused ?? hardwareLibraryRefused ?? jointRefused);
+  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? bandLibraryRefused ?? hardwareRefused ?? hardwareLibraryRefused ?? jointRefused);
   const set = (m: string, d: Draft) => setDrafts((all) => ({ ...all, [m]: d }));
   const setSize = (m: string, i: number, field: keyof DraftSize, value: string) => {
     const d = drafts[m] as Extract<Draft, { mode: 'piece' }>;
@@ -317,7 +331,7 @@ export function MaterialsDialog({
   };
 
   const save = async () => {
-    if (!valid || 'refused' in result || (bandPlan !== null && 'refused' in bandPlan) || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null) return;
+    if (!valid || 'refused' in result || (bandPlan !== null && 'refused' in bandPlan) || bandLibraryRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null) return;
     setSaving(true);
     setError(null);
     // fu 1033: plan against what is stored NOW. Every refusal happens before onSave, so a refused Save changes nothing.
@@ -326,16 +340,20 @@ export function MaterialsDialog({
       materials: { materials: library, readFailed: libraryReadFailed },
       hardware: { types: hardwareLibrary, readFailed: hardwareLibraryReadFailed },
       joint: { types: jointHardware, readFailed: jointHardwareReadFailed },
+      bands: { types: bandLibrary, readFailed: bandLibraryReadFailed },
     })))();
     const freshResult = planSave({ rows, library: fresh.materials.materials, libraryWritable: !openLibraryFailed && !fresh.materials.readFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
     const freshHardware: ReturnType<typeof planHardwareLibrary> = locked || openHardwareFailed || fresh.hardware.readFailed ? null
       : planHardwareLibrary(hardwareRows, fresh.hardware.types, hardwareTypes, { units });
     const freshJoint: ReturnType<typeof planJointHardware> = locked || openJointFailed || fresh.joint.readFailed ? null
       : planJointHardware(hardwareRows, fresh.joint.types, hardwareTypes, { units });
-    const hardwareRefusal = freshHardware !== null && 'refused' in freshHardware ? freshHardware.refused
-      : freshJoint !== null && 'refused' in freshJoint ? freshJoint.refused : null;
-    if ('refused' in freshResult || hardwareRefusal !== null) {
-      setError('refused' in freshResult ? freshResult.refused : hardwareRefusal);
+    const freshBands: ReturnType<typeof planBandLibrary> = locked || openBandFailed || fresh.bands.readFailed ? null
+      : planBandLibrary(bandRows, fresh.bands.types, bandTypes, { solids });
+    const storeRefusal = freshHardware !== null && 'refused' in freshHardware ? freshHardware.refused
+      : freshJoint !== null && 'refused' in freshJoint ? freshJoint.refused
+        : freshBands !== null && 'refused' in freshBands ? freshBands.refused : null;
+    if ('refused' in freshResult || storeRefusal !== null) {
+      setError('refused' in freshResult ? freshResult.refused : storeRefusal);
       setSaving(false);
       return;
     }
@@ -355,6 +373,8 @@ export function MaterialsDialog({
     const openResult = planSave({ rows, library: readable.current.library, libraryWritable: !openLibraryFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
     const openHardware = locked || openHardwareFailed ? null : planHardwareLibrary(hardwareRows, readable.current.hardware, hardwareTypes, { units });
     const openJoint = locked || openJointFailed ? null : planJointHardware(hardwareRows, readable.current.joint, hardwareTypes, { units });
+    const openBands = locked || openBandFailed ? null : planBandLibrary(bandRows, readable.current.bands, bandTypes, { solids });
+    const bandUnwritten = fresh.bands.readFailed && openBands !== null;
     const unwritten = {
       library: fresh.materials.readFailed && !openLibraryFailed && ('refused' in openResult || openResult.library !== null),
       hardwareLibrary: fresh.hardware.readFailed && openHardware !== null,
@@ -366,7 +386,10 @@ export function MaterialsDialog({
         hardwareLibrary: freshHardware !== null && 'refused' in freshHardware ? null : freshHardware,
         // An edit planned against the open-time lists whose store cannot be read now is not written, and must be reported (spec 1.1).
         jointHardware: freshJoint !== null && 'refused' in freshJoint ? null : freshJoint,
-        ...(unwritten.library || unwritten.hardwareLibrary || unwritten.jointHardware ? { unwritten } : {}) },
+        bandLibrary: freshBands !== null && 'refused' in freshBands ? null : freshBands,
+        // `bandLibrary` joins `unwritten` only when set, so the other stores' reports read as before.
+        ...(unwritten.library || unwritten.hardwareLibrary || unwritten.jointHardware || bandUnwritten
+          ? { unwritten: { ...unwritten, ...(bandUnwritten ? { bandLibrary: true } : {}) } } : {}) },
     });
     setSaving(false);
     if (message === null) onClose();
@@ -452,7 +475,8 @@ export function MaterialsDialog({
 
   // The Edge banding section (edge banding spec §5.2). One fieldset: disabled while exploded (invariant 47), which
   // disables every control inside it, the add menu's trigger included.
-  const solidLabel = (id: string) => MATERIALS[id]?.label ?? project.find((m) => m.id === id)?.label ?? id;
+  // A library row's custom wood the project lacks reads by the MATERIAL library's label, never its raw id.
+  const solidLabel = (id: string) => MATERIALS[id]?.label ?? project.find((m) => m.id === id)?.label ?? library.find((m) => m.id === id)?.label ?? id;
   const editBand = (r: BandRow, key: string, value: string) =>
     setBandRows((all) => all.map((x) => (x.id === r.id ? { ...x, draft: { ...x.draft, [key]: value } } : x)));
   const bandInput = (r: BandRow, name: string, key: string, text: string) => (
@@ -461,14 +485,23 @@ export function MaterialsDialog({
         aria-invalid={bad(bandFieldValid(r, key))} onChange={(e) => editBand(r, key, e.target.value)} />
     </label>
   );
+  const setBandRow = (id: string, f: (r: BandRow) => BandRow) => setBandRows((all) => all.map((x) => (x.id === id ? f(x) : x)));
   const bandSection = (
     <fieldset className="lumber-material band-types" disabled={locked} title={lockTitle}>
       <legend>Edge banding</legend>
-      {bandRows.map((r) => {
+      {bandFailed && <p className="field-error" role="status">Your band library could not be read, so it is left as it is.</p>}
+      {bandRows.map((r, i) => {
         const name = r.original?.name ?? r.draft.name ?? '';
-        const options = solids.includes(r.draft.material ?? '') ? solids : [...solids, r.draft.material ?? ''];
+        const libraryRow = r.source === 'library';
+        // A library row's Material select also keeps its entry's own wood (band library spec §2).
+        const own = libraryRow && r.original?.kind === 'solid' ? [r.original.material] : [];
+        const options = [...new Set([...solids, ...own, r.draft.material ?? ''])];
+        // No library note while the band library is unreadable; the wood note needs a readable MATERIAL library.
+        const notes = bandFailed ? null : bandRowNotes(r, bandRows, bandLibrary, libFailed ? null : library, solids);
         return (
-          <div className={`band-type${r.deleted ? ' is-deleted' : ''}`} key={r.id}>
+          <Fragment key={r.id}>
+          {libraryRow && bandRows[i - 1]?.source !== 'library' && <h4 className="material-note">Your library</h4>}
+          <div className={`band-type${r.deleted ? ' is-deleted' : ''}`}>
             <label>Name
               <input className="input band-name" aria-label={`${name}: name`} value={r.draft.name ?? ''} disabled={r.deleted}
                 ref={r.id === newBandId ? newBandName : undefined}
@@ -497,22 +530,45 @@ export function MaterialsDialog({
                 )}
               </>
             )}
+            {notes && !r.deleted && notes.notInLibrary && (
+              <span className="material-note">Not in your library{' '}
+                <button aria-pressed={r.addToLibrary} onClick={() => setBandRow(r.id, (x) => ({ ...x, addToLibrary: !x.addToLibrary }))}>Add to library</button>
+              </span>
+            )}
+            {notes && !r.deleted && notes.differs && (
+              notes.libraryVersionUsable ? (
+                <span className="material-note">Differs from your library{' '}
+                  <button onClick={() => setBandRow(r.id, (x) => libraryVersionOfBand(x, bandLibrary))}>Use library version</button>
+                </span>
+              ) : (
+                <span className="material-note">Differs from your library — its wood is not in this project</span>
+              )
+            )}
+            {notes && !r.deleted && notes.libraryClash && (
+              <span className="material-note">Your library has another band type called "{(r.draft.name ?? '').trim()}"</span>
+            )}
+            {notes && !r.deleted && notes.sameNameAsProject && <span className="material-note">Same name as a project band type</span>}
+            {notes && !r.deleted && notes.woodMissing && (
+              <span className="material-note">Its wood is not in your material library, so other projects cannot use this edging.</span>
+            )}
             {r.id !== BUILT_IN_BAND_ID && (r.original === null ? (
               <button aria-label={`Remove ${name}`} onClick={() => setBandRows((all) => all.filter((x) => x.id !== r.id))}>✕</button>
             ) : r.deleted ? (
               <span className="material-note">Deleted on Save{' '}
-                <button onClick={() => setBandRows((all) => all.map((x) => (x.id === r.id ? { ...x, deleted: false } : x)))}>Undo delete</button>
+                <button onClick={() => setBandRow(r.id, (x) => ({ ...x, deleted: false }))}>Undo delete</button>
               </span>
             ) : (
-              <button aria-label={`Delete ${name}`}
-                onClick={() => setBandRows((all) => all.map((x) => (x.id === r.id ? { ...x, deleted: true } : x)))}>✕</button>
+              // A library row's delete removes the ENTRY on Save; projects keep their copies, so no usage refusal.
+              <button aria-label={libraryRow ? `Delete ${name} from your library` : `Delete ${name}`}
+                onClick={() => setBandRow(r.id, (x) => ({ ...x, deleted: true }))}>✕</button>
             ))}
           </div>
+          </Fragment>
         );
       })}
       <Popover label="+ Add band type ▾" items={[
-        { label: 'Tape', run: () => setBandRows((all) => [...all, newBandRow('tape', all)]) },
-        { label: 'Solid', run: () => setBandRows((all) => [...all, newBandRow('solid', all)]) },
+        { label: 'Tape', run: () => setBandRows((all) => withAddedBandRow(all, newBandRow('tape', all))) },
+        { label: 'Solid', run: () => setBandRows((all) => withAddedBandRow(all, newBandRow('solid', all))) },
       ]} />
     </fieldset>
   );
@@ -680,7 +736,7 @@ export function MaterialsDialog({
           <button onClick={onClose}>Cancel</button>
           <button className="btn-primary" disabled={!valid || refused || saving} onClick={() => void save()}>Save</button>
         </div>
-        <p className="modal-note">Your materials, hardware types and prices are stored in this browser; each project also keeps a copy of the materials and hardware types it uses, and its own band types and tape prices. Undo reverts the project's copies and band types, not your libraries or material prices.</p>
+        <p className="modal-note">Your materials, hardware types, band types and prices are stored in this browser; each project also keeps a copy of the materials, hardware types and band types it uses. Undo reverts the project's copies, not your libraries or material prices.</p>
       </div>
     </div>
   );

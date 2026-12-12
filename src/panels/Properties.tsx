@@ -35,7 +35,7 @@ import { Banding } from './Banding';
 import { Hardware, SelectionHardware } from './Hardware';
 import { AlignSection } from './AlignSection';
 import { StretchSection } from './StretchSection';
-import type { CustomMaterial, HardwareType, MaterialKind, Rotation, Posture, Grain, Board, Cut, Dimension, Region } from '../document/document';
+import type { BandType, CustomMaterial, HardwareType, MaterialKind, Rotation, Posture, Grain, Board, Cut, Dimension, Region } from '../document/document';
 
 const NO_NOTES: readonly string[] = [];
 
@@ -458,7 +458,7 @@ function SelectionWeight() {
   return <p className="props-weight">Weight <span aria-label="Weight">{text}</span></p>;
 }
 
-function GroupProperties({ library, hardwareLibrary, onNewMaterial, onNewBandType, onNewHardwareType, onStretcherAdded, onApronAdded }: { library: CustomMaterial[]; hardwareLibrary: HardwareType[]; onNewMaterial?: NewMaterialHandler; onNewBandType?: () => void; onNewHardwareType: () => void; onStretcherAdded: (added: AddedStretcher) => void; onApronAdded: (added: AddedApron) => void }) {
+function GroupProperties({ library, bandLibrary, hardwareLibrary, onNewMaterial, onNewBandType, onNewHardwareType, onStretcherAdded, onApronAdded }: { library: CustomMaterial[]; bandLibrary: BandType[]; hardwareLibrary: HardwareType[]; onNewMaterial?: NewMaterialHandler; onNewBandType?: () => void; onNewHardwareType: () => void; onStretcherAdded: (added: AddedStretcher) => void; onApronAdded: (added: AddedApron) => void }) {
   const doc = useStore((s) => s.doc);
   const allBoards = useStore((s) => worldParts(s.doc));
   const selectedIds = useStore((s) => s.selectedIds);
@@ -570,7 +570,7 @@ function GroupProperties({ library, hardwareLibrary, onNewMaterial, onNewBandTyp
       {boards.length >= 2 && <LooseTenons ids={selectedIds} />}
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
-      <Banding boards={boards} onNewBandType={onNewBandType} />
+      <Banding boards={boards} onNewBandType={onNewBandType} bandLibrary={bandLibrary} materialLibrary={library} />
       </>}
       {/* fu 407; fu 1030: any 2+ selection, an assembly taking the hardware on its OWN list. */}
       <SelectionHardware ids={selectedIds} onNewHardwareType={onNewHardwareType} hardwareLibrary={hardwareLibrary} />
@@ -647,8 +647,10 @@ function InstanceProperties({ path, onNewHardwareType, hardwareLibrary }: { path
   );
 }
 
-export function Properties({ library = [], hardwareLibrary = [], onNewMaterial, onNewBandType, onNewHardwareType }: {
+export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [], onNewMaterial, onNewBandType, onNewHardwareType }: {
   library?: CustomMaterial[]; onNewMaterial?: NewMaterialHandler;
+  /** The browser's band library (fu 399), offered in the Banding menus; `[]` when it could not be read. */
+  bandLibrary?: BandType[];
   /** The browser's hardware library (fu 405), offered in the Add hardware menus; `[]` when it could not be read. */
   hardwareLibrary?: HardwareType[];
   /** "New solid edging…" in the Banding section: App opens Materials & prices with a new Solid band type row. */
@@ -718,7 +720,7 @@ export function Properties({ library = [], hardwareLibrary = [], onNewMaterial, 
     }
   }, [board?.id]);
 
-  if (groupSize >= 2) return <GroupProperties library={library} hardwareLibrary={hardwareLibrary} onNewMaterial={onNewMaterial} onNewBandType={onNewBandType} onNewHardwareType={newHardware} onStretcherAdded={setAdded} onApronAdded={setAddedApron} />;
+  if (groupSize >= 2) return <GroupProperties library={library} bandLibrary={bandLibrary} hardwareLibrary={hardwareLibrary} onNewMaterial={onNewMaterial} onNewBandType={onNewBandType} onNewHardwareType={newHardware} onStretcherAdded={setAdded} onApronAdded={setAddedApron} />;
   if (instPath) return <InstanceProperties path={instPath} onNewHardwareType={newHardware} hardwareLibrary={hardwareLibrary} />;
   if (!board) return (
     <>
@@ -884,7 +886,7 @@ export function Properties({ library = [], hardwareLibrary = [], onNewMaterial, 
       <CamJointReadout board={board} />
       <Curves board={board} />
       <Profiles board={board} />
-      <Banding boards={[board]} onNewBandType={onNewBandType} />
+      <Banding boards={[board]} onNewBandType={onNewBandType} bandLibrary={bandLibrary} materialLibrary={library} />
       </EditLock>
       <Hardware target={{ kind: 'part', id: board.id }} heading="Hardware" onNewHardwareType={newHardware} hardwareLibrary={hardwareLibrary} />
     </div>

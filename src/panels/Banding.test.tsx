@@ -247,4 +247,84 @@ describe('the Banding section (edge banding spec §5.1)', () => {
     expect(screen.queryByRole('button', { name: '+ Add banding' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Band' })).toBeInTheDocument();
   });
+
+  describe('library band types (fu 399)', () => {
+    const mapleTape: BandType = { id: 'lib-tape', name: 'Maple tape', kind: 'tape', thickness: 0.02, lengthAllowance: 0.5, tapeWidth: 1, pricePerFoot: null };
+    const fat: BandType = { id: 'lib-fat', name: 'Fat edge', kind: 'tape', thickness: 0.02, lengthAllowance: 0.5, tapeWidth: 0.1, pricePerFoot: null };
+    const openLib = (bandLibrary?: BandType[], boards: Board[] = [plain()]) => {
+      useStore.getState().replaceDocument({ ...createDocument('T'), bandTypes: [BUILT_IN_BAND, maple], boards });
+      useStore.getState().selectBoard(boards[0]!.id);
+      render(<Properties onNewBandType={() => {}} bandLibrary={bandLibrary} />);
+    };
+    const items = () => screen.getAllByRole('button').map((b) => b.textContent).filter((t) => t!.includes(':') || t!.includes('…') || t === 'Remove all bands');
+
+    it('with no library the menu is exactly today\'s list', async () => {
+      openLib();
+      await userEvent.setup().click(screen.getByRole('button', { name: '+ Add banding' }));
+      expect(items()).toEqual([
+        'Iron-on veneer: all edges', 'Iron-on veneer: long edges', 'Iron-on veneer: ends',
+        'Maple: all edges', 'Maple: long edges', 'Maple: ends', 'New solid edging…',
+      ]);
+    });
+
+    it('library items follow the project\'s, carry the detail, and precede New solid edging…', async () => {
+      openLib([mapleTape]);
+      await userEvent.setup().click(screen.getByRole('button', { name: '+ Add banding' }));
+      expect(items().map((t) => t!.replace('From your library', ''))).toEqual([
+        'Iron-on veneer: all edges', 'Iron-on veneer: long edges', 'Iron-on veneer: ends',
+        'Maple: all edges', 'Maple: long edges', 'Maple: ends',
+        'Maple tape: all edges', 'Maple tape: long edges', 'Maple tape: ends', 'New solid edging…',
+      ]);
+      expect(screen.getByRole('button', { name: /Maple tape: all edges/ }).textContent).toContain('From your library');
+    });
+
+    it('picking a library item adds the type and bands the part in ONE undo entry', async () => {
+      const user = userEvent.setup();
+      openLib([mapleTape]);
+      const before = undoDepth();
+      await user.click(screen.getByRole('button', { name: '+ Add banding' }));
+      await user.click(screen.getByRole('button', { name: /Maple tape: all edges/ }));
+      expect(useStore.getState().doc.bandTypes.map((t) => t.id)).toContain('lib-tape');
+      expect(part('a').bands.map((b) => b.type)).toEqual(['lib-tape', 'lib-tape', 'lib-tape', 'lib-tape']);
+      expect(undoDepth()).toBe(before + 1);
+      act(() => useStore.getState().undo());
+      expect(useStore.getState().doc.bandTypes.map((t) => t.id)).not.toContain('lib-tape');
+      expect(part('a').bands).toEqual([]);
+    });
+
+    it('a library item whose adopted band would fault is disabled with the refusal computed over [...types, entry]', async () => {
+      openLib([fat]);
+      await userEvent.setup().click(screen.getByRole('button', { name: '+ Add banding' }));
+      const why = refusal.bandEditRefusal([part('a')], [...useStore.getState().doc.bandTypes, fat], BAND_SIDES, fat.id);
+      expect(why).toBeTruthy();
+      const item = screen.getByRole('button', { name: /Fat edge: all edges/ });
+      expect(item).toBeDisabled();
+      expect(item).toHaveAttribute('title', why);
+    });
+
+    it('picking a library solid on a library-only custom wood adopts the type AND the wood, in ONE undo entry', async () => {
+      const user = userEvent.setup();
+      const ash = { id: 'm-s-ash00001', label: 'Ash', color: '#d8c8a0', kind: 'solid' as const };
+      const ashEdge: BandType = { id: 'lib-ash', name: 'Ash edge', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: ash.id, widthAllowance: 0.0625 };
+      useStore.getState().replaceDocument({ ...createDocument('T'), bandTypes: [BUILT_IN_BAND, maple], boards: [plain()] });
+      useStore.getState().selectBoard('a');
+      render(<Properties onNewBandType={() => {}} bandLibrary={[ashEdge]} library={[ash]} />);
+      const before = undoDepth();
+      await user.click(screen.getByRole('button', { name: '+ Add banding' }));
+      await user.click(screen.getByRole('button', { name: /Ash edge: all edges/ }));
+      expect(useStore.getState().doc.materials.map((m) => m.id)).toContain(ash.id);
+      expect(useStore.getState().doc.bandTypes.map((t) => t.id)).toContain('lib-ash');
+      expect(part('a').bands.map((b) => b.type)).toEqual(['lib-ash', 'lib-ash', 'lib-ash', 'lib-ash']);
+      expect(undoDepth()).toBe(before + 1);
+      act(() => useStore.getState().undo());
+      expect(useStore.getState().doc.materials.map((m) => m.id)).not.toContain(ash.id);
+      expect(useStore.getState().doc.bandTypes.map((t) => t.id)).not.toContain('lib-ash');
+      expect(part('a').bands).toEqual([]);
+    });
+
+    it('SideSelect options never include a library type', () => {
+      openLib([mapleTape], [plain({ bands: [{ side: L0, type: BUILT_IN_BAND.id }] })]);
+      expect([...select('Width min side').options].map((o) => o.textContent)).toEqual(['None', 'Iron-on veneer', 'Maple']);
+    });
+  });
 });
