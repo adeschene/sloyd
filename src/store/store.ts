@@ -2583,7 +2583,8 @@ export const useStore = create<StoreState>((set, get) => {
         const before = get().doc;
         // Only copies something uses or the assignment makes used, as the plain path below: an unused upsert is pruned
         // straight back out as a NEW object, so an unchanged assignment would push an empty undo entry (code review S6).
-        const usedNow = materialUses(before);
+        // fu 1041: judged WITH the planned band types, so a wood only a new or changed edging uses is kept.
+        const usedNow = materialUses(withBandTypes(before, bandTypes));
         const carried = upserts.filter((m) => usedNow.has(m.id) || m.id === assign.material);
         get().updateBoards(assign.ids, { material: assign.material }, carried, bandTypes, hardwareTypes);
         // updateBoards edits nothing when no id names a part or a posture refusal bails: the upserts must not be
@@ -2592,7 +2593,8 @@ export const useStore = create<StoreState>((set, get) => {
       }
       // Only copies something uses: an unused upsert would be pruned straight back out, but as a NEW object,
       // so edit()'s same-object test would miss it and push an empty undo entry (invariant 4).
-      const used = materialUses(get().doc);
+      // fu 1041: judged WITH the planned band types, so a wood only a new or changed edging uses is kept.
+      const used = materialUses(withBandTypes(get().doc, bandTypes));
       const kept = upserts.filter((m) => used.has(m.id));
       if (kept.length > 0 || bandTypes !== undefined || hardwareTypes !== undefined) edit((doc) => withHardwareTypes(withBandTypes(kept.length > 0 ? upsertMaterials(doc, kept) : doc, bandTypes), hardwareTypes));
       // fu 783: snap points read the band types (a mortise's, slot's or kerf's clean/faulted reading), so a held point on one of

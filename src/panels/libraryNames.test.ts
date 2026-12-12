@@ -19,7 +19,7 @@ describe('plannedLibraryNames', () => {
   it('takes a library row\'s draft name, drops a deleted one, keeps a stored entry with no library row', () => {
     const planned = plannedLibraryNames(lib, rows([{ id: 'a', name: 'Tape 2' }, { id: 'b', deleted: true, name: 'Edge' }]), (e) => e.name, (r) => r.name);
     expect(planned).toEqual([{ id: 'a', name: 'Tape 2' }]);
-    expect(plannedLibraryNames(lib, [], (e) => e.name, (r) => r.name)).toEqual(lib);
+    expect(plannedLibraryNames(lib, rows([]), (e) => e.name, (r) => r.name)).toEqual(lib);
   });
   it('ignores a project row of the same id (its write is conditional)', () => {
     const planned = plannedLibraryNames(lib, rows([{ id: 'a', source: 'project', name: 'Other' }]), (e) => e.name, (r) => r.name);

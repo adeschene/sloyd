@@ -423,7 +423,6 @@
  "panels/diagramScale.ts:MIN_WIDTH",
  "panels/hardwareTypesDraft.ts:HardwareCtx",
  "panels/materialsDraft.ts:MaterialsPlan",
- "panels/materialsDraft.ts:fromDraft",
  "panels/materialsDraft.ts:labelTyped",
  "panels/planBalloons.ts:Anchor",
  "panels/planBalloons.ts:Anchors",

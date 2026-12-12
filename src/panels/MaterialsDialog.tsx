@@ -24,7 +24,7 @@ import { EXPLODED_TITLE } from './ViewportControls';
 import { Popover } from './Popover';
 import { bandFieldValid, newBandRow, planBandTypes, type BandRow } from './bandTypesDraft';
 import {
-  bandRowNotes, initialBandRowsWithLibrary, libraryVersionOfBand, planBandLibrary, rebaseBandRowsWithLibrary, withAddedBandRow,
+  adoptableWood, bandRowNotes, bandWoodsToAdopt, initialBandRowsWithLibrary, libraryVersionOfBand, planBandLibrary, rebaseBandRowsWithLibrary, withAddedBandRow,
 } from './bandLibraryDraft';
 import {
   hardwareFieldValid, weighsAsHardware, newHardwareRow, planHardwareTypes, rebaseHardwareRows, type HardwareField, type HardwareRow,
@@ -262,8 +262,15 @@ export function MaterialsDialog({
   const result = planSave({ rows, library, libraryWritable: !libFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
   const refusals = new Map(liveRows.map((r) => [r.id, rowRefusal(r, rows)]));
   const rowRefused = [...refusals.values()].some((why) => why !== null);
+  // fu 1041: the custom woods this Save brings in from the material library for an edging that names one (Use library version);
+  // ONE rule (`adoptableWood`) for this list and for the button's gate. An unreadable material library offers none.
+  const adoptRows = libFailed ? rows.filter((r) => r.source !== 'library') : rows;
+  const adoptedWoods = locked ? [] : bandWoodsToAdopt(bandRows, adoptRows);
+  const adoptedKey = adoptedWoods.map((m) => m.id).join(' ');
+  // The library entries' woods "Use library version" may take: the project's solids, or one `adoptableWood` brings in.
+  const versionSolids = [...solids, ...bandLibrary.flatMap((t) => (t.kind === 'solid' && adoptableWood(t.material, adoptRows) ? [t.material] : []))];
   // Band types are project state: off while exploded (invariant 47), so a locked Save plans none.
-  const bandCtx = useMemo(() => ({ parts, solids: new Set(solids) }), [parts, solids]);
+  const bandCtx = useMemo(() => ({ parts, solids: new Set([...solids, ...(adoptedKey ? adoptedKey.split(' ') : [])]) }), [parts, solids, adoptedKey]);
   const bandPlan = locked ? null : planBandTypes(bandRows, bandTypes, bandCtx);
   const bandRefused = bandPlan !== null && 'refused' in bandPlan ? bandPlan.refused : null;
   // The band library's half of the Save (null while exploded or unreadable); its refusal keeps Save off like the others.
@@ -383,7 +390,8 @@ export function MaterialsDialog({
     };
     const message = await onSave({
       shop: mergeShop(fresh.shop.settings, saved, changed),
-      plan: { ...freshResult, bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan,
+      // fu 1041: a wood an edging brings in joins the project's material upserts, in the ONE project edit.
+      plan: { ...freshResult, project: [...freshResult.project, ...adoptedWoods.filter((m) => !freshResult.project.some((p) => p.id === m.id))], bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan,
         hardwareLibrary: freshHardware !== null && 'refused' in freshHardware ? null : freshHardware,
         // An edit planned against the open-time lists whose store cannot be read now is not written, and must be reported (spec 1.1).
         jointHardware: freshJoint !== null && 'refused' in freshJoint ? null : freshJoint,
@@ -498,7 +506,8 @@ export function MaterialsDialog({
         const own = libraryRow && r.original?.kind === 'solid' ? [r.original.material] : [];
         const options = [...new Set([...solids, ...own, r.draft.material ?? ''])];
         // No library note while the band library is unreadable; the wood note needs a readable MATERIAL library.
-        const notes = bandFailed ? null : bandRowNotes(r, bandRows, bandLibrary, libFailed ? null : library, solids);
+        const notes = bandFailed ? null : bandRowNotes(r, bandRows, bandLibrary, libFailed ? null : library, versionSolids);
+        const incoming = !r.deleted && !libraryRow && r.kind === 'solid' ? adoptedWoods.find((m) => m.id === r.draft.material) : undefined;
         return (
           <Fragment key={r.id}>
           {libraryRow && bandRows[i - 1]?.source !== 'library' && <h4 className="material-note">Your library</h4>}
@@ -545,6 +554,7 @@ export function MaterialsDialog({
                 <span className="material-note">Differs from your library — its wood is not in this project</span>
               )
             )}
+            {incoming && <span className="material-note">{incoming.label} comes into this project on Save.</span>}
             {notes && !r.deleted && notes.libraryClash && (
               <span className="material-note">Your library has another band type called "{(r.draft.name ?? '').trim()}"</span>
             )}

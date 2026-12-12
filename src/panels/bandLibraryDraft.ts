@@ -1,5 +1,7 @@
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, sameBandType } from '../document/banding';
-import type { BandType, CustomMaterial } from '../document/types';
+import { MATERIALS, type BandType, type CustomMaterial } from '../document/types';
+import { labelKey } from '../document/materials';
+import { fromDraft as materialFromDraft, type Row as MaterialRow } from './materialsDraft';
 import { libraryClash, plannedLibraryNames } from './libraryNames';
 import { bandRowOf, bandRowRefusal, fromDraft, initialBandRows, keyOf, toDraft, type BandRow } from './bandTypesDraft';
 
@@ -36,7 +38,7 @@ const plannedBands = (library: readonly BandType[], rows: readonly BandRow[]) =>
 /** What a row says about the library (the built-in row too, fu 1039, except `Not in your library` on an UNTOUCHED built-in: its
  *  default numbers are nothing to remember, so every project's dialog does not ask). `woodMissing`: a solid whose draft wood is a custom `m-s-…`
  *  material the browser's material library lacks (null = unreadable, never missing). `libraryVersionUsable`: the library entry this row would take is a tape, or a
- *  solid whose wood is in `solids` (the project's usable solids; omitted = not judged, usable): else "Use library version" would copy
+ *  solid whose wood is in `solids` (the project's usable solids, plus since fu 1041 a wood `adoptableWood` brings in; omitted = not judged, usable): else "Use library version" would copy
  *  a wood Save refuses ("Edging comes from solid wood."), so the dialog offers no button. */
 export function bandRowNotes(
   r: BandRow, rows: readonly BandRow[], library: readonly BandType[], woodLibrary: readonly CustomMaterial[] | null, solids?: readonly string[],
@@ -122,4 +124,36 @@ export function rebaseBandRowsWithLibrary(rows: readonly BandRow[], types: reado
     if (l) return [{ ...r, source: 'library', original: l, addToLibrary: false, deleted: r.source === 'library' && r.deleted }];
     return r.source === 'new' ? [r] : [];
   });
+}
+
+/**
+ * fu 1041: the ONE rule for bringing a band row's custom wood into the project on Save. The live material-LIBRARY row of `id`
+ * (as this dialog leaves it), parsed, when it is a solid that no live project / new row holds and whose label clashes with no
+ * built-in material and no live project / new row (the picker's offer rule, `pickerLibrary`, judged on the dialog's drafts); else
+ * null. Read by BOTH the Use library version gate and the Save (`bandWoodsToAdopt`), so the button never shows where Save would
+ * refuse `Edging comes from solid wood.` Pass `materialRows` without library rows when the material library is unreadable.
+ */
+export function adoptableWood(id: string, materialRows: readonly MaterialRow[]): CustomMaterial | null {
+  if (!id.startsWith('m-s-')) return null;
+  const liveRows = materialRows.filter((r) => !r.deleted);
+  if (liveRows.some((r) => r.source !== 'library' && r.id === id)) return null; // already the project's
+  const row = liveRows.find((r) => r.source === 'library' && r.id === id);
+  const m = row ? materialFromDraft(row) : undefined;
+  if (m === undefined || m.kind !== 'solid') return null;
+  const key = labelKey(m.label);
+  if (Object.values(MATERIALS).some((b) => labelKey(b.label) === key)) return null;
+  if (liveRows.some((r) => r.source !== 'library' && labelKey(r.draft.label) === key)) return null;
+  return m;
+}
+
+/** fu 1041: the custom woods this Save brings into the project: each live project / new band row whose draft is a solid on an
+ *  `adoptableWood`, once per wood, in row order. */
+export function bandWoodsToAdopt(bandRows: readonly BandRow[], materialRows: readonly MaterialRow[]): CustomMaterial[] {
+  const out: CustomMaterial[] = [];
+  for (const r of bandRows) {
+    if (r.deleted || r.source === 'library' || r.kind !== 'solid') continue;
+    const m = adoptableWood(r.draft.material ?? '', materialRows);
+    if (m && !out.some((x) => x.id === m.id)) out.push(m);
+  }
+  return out;
 }

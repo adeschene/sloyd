@@ -8,7 +8,7 @@
  * library clash through `libraryClash`, so a rename or delete made in this dialog clears the clash at once, and a retry after a
  * failed write judges as the first Save did. Each library keeps its own name key.
  */
-export interface LibraryRowLike { id: string; source: string; deleted: boolean }
+interface LibraryRowLike { id: string; source: string; deleted: boolean }
 
 export function plannedLibraryNames<E extends { id: string }, R extends LibraryRowLike>(
   library: readonly E[], rows: readonly R[], entryName: (e: E) => string, draftName: (r: R) => string,
