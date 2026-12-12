@@ -12,26 +12,39 @@ import { cleanName } from '../document/names';
 import type { BandType, Board } from '../document/types';
 import { formatLength, imperialAt, parseLength } from '../units/length';
 import { keptPrice, priceText } from './priceDraft';
+import type { RowSource } from './materialsDraft';
 
 /**
  * The Materials dialog's Edge banding section (edge banding spec §5.2): pure rows, parsing and refusals, as
  * `materialsDraft.ts` is for the material rows. Drafts are TEXT: a field may hold text that does not parse yet, and Save
  * stays off until every live row does. Band types are PROJECT state: a Save writes them in the one project edit.
  */
-export interface BandRow { id: string; kind: 'tape' | 'solid'; original: BandType | null; draft: Record<string, string>; deleted: boolean }
+export interface BandRow {
+  id: string; kind: 'tape' | 'solid'; original: BandType | null; draft: Record<string, string>; deleted: boolean;
+  /** Where the row came from: this project, the browser's band library only (its fields edit the LIBRARY entry and never enter
+   *  `planBandTypes`), or new (band library spec §2). */
+  source: RowSource;
+  /** Add to library: write this project row into the browser's band library on Save. */
+  addToLibrary: boolean;
+  /** The exact entry the draft's text was made from when that is not `original` (after Use library version): an untouched field
+   *  writes its numbers exactly (inv 5). */
+  from?: BandType;
+}
 export interface BandCtx { parts: readonly Board[]; solids: ReadonlySet<string> }
 
 // Ruling P1 (metric display): the dialog's sizes stay imperial, shown and typed as inches.
 const UNITS = imperialAt(64);
 const lengthText = (v: number) => formatLength(v, UNITS);
 
-function toDraft(t: BandType): Record<string, string> {
+export function toDraft(t: BandType): Record<string, string> {
   const base = { name: t.name, thickness: lengthText(t.thickness), lengthAllowance: lengthText(t.lengthAllowance) };
   return t.kind === 'tape'
     ? { ...base, tapeWidth: lengthText(t.tapeWidth), price: priceText(t.pricePerFoot) }
     : { ...base, material: t.material, widthAllowance: lengthText(t.widthAllowance) };
 }
-const rowOf = (t: BandType): BandRow => ({ id: t.id, kind: t.kind, original: t, draft: toDraft(t), deleted: false });
+export const bandRowOf = (t: BandType, source: RowSource = 'project'): BandRow =>
+  ({ id: t.id, kind: t.kind, original: t, draft: toDraft(t), deleted: false, source, addToLibrary: false });
+const rowOf = (t: BandType): BandRow => bandRowOf(t);
 
 export const initialBandRows = (types: readonly BandType[]): BandRow[] => types.map(rowOf);
 const live = (rows: readonly BandRow[]) => rows.filter((r) => !r.deleted);
@@ -41,7 +54,7 @@ export function newBandRow(kind: 'tape' | 'solid', rows: readonly BandRow[]): Ba
   // newBandType reads only the taken NAMES; the drafts are what a Save would store.
   const taken = live(rows).map((r) => ({ name: r.draft.name?.trim() ?? '' }) as BandType);
   const t = newBandType(kind, taken);
-  return { ...rowOf(t), original: null };
+  return { ...rowOf(t), original: null, source: 'new' };
 }
 
 /** A length field: an untouched field keeps its stored value exactly (display rounds; stored is exact, inv 5). Refused
@@ -54,7 +67,7 @@ function lengthOf(text: string | undefined, stored: number | undefined): number 
 }
 /** A tape's price: untouched keeps the stored one exactly (`keptPrice`, R13). */
 const priceOf = (r: BandRow): number | null | undefined =>
-  keptPrice(r.draft.price ?? '', r.original?.kind === 'tape' ? r.original.pricePerFoot : undefined);
+  keptPrice(r.draft.price ?? '', (r.from ?? r.original)?.kind === 'tape' ? ((r.from ?? r.original) as { pricePerFoot: number | null }).pricePerFoot : undefined);
 
 type Field = { key: string; label: string };
 const BASE_FIELDS: Field[] = [{ key: 'thickness', label: 'Thickness' }, { key: 'lengthAllowance', label: 'Length allowance' }];
@@ -62,7 +75,7 @@ const KIND_FIELDS: Record<BandRow['kind'], Field[]> = {
   tape: [{ key: 'tapeWidth', label: 'Tape width' }], solid: [{ key: 'widthAllowance', label: 'Width allowance' }],
 };
 const storedNumber = (r: BandRow, key: string) => {
-  const v = (r.original as unknown as Record<string, unknown> | null)?.[key];
+  const v = ((r.from ?? r.original) as unknown as Record<string, unknown> | null)?.[key];
   return typeof v === 'number' ? v : undefined;
 };
 
@@ -93,7 +106,7 @@ function listed(rows: readonly BandRow[], swap?: { id: string; type: BandType | 
 
 /** Keyed AFTER `cleanName`, as hardware (`keyOf`): the name stored is `cleanName(name)`, so `A›B` and `A>B` are ONE name
  *  (code review R13, P8: keyed on raw text, the two saved as two band types with one name). */
-const keyOf = (name: string) => cleanName(name.trim()).toLowerCase();
+export const keyOf = (name: string) => cleanName(name.trim()).toLowerCase();
 const nameKey = (r: BandRow) => keyOf(r.draft.name ?? '');
 const nameTyped = (r: BandRow) => r.original === null || nameKey(r) !== keyOf(r.original.name);
 
@@ -164,7 +177,8 @@ function jointFaultAdded(p: Board, before: readonly BandType[], after: readonly 
 
 /** The band types a Save writes: `{ refused }` for the first refusal; null when nothing changed (every live row equal
  *  to its original, none new, none deleted); else the whole list in row order, deleted rows out. */
-export function planBandTypes(rows: readonly BandRow[], original: readonly BandType[], ctx: BandCtx): BandType[] | null | { refused: string } {
+export function planBandTypes(allRows: readonly BandRow[], original: readonly BandType[], ctx: BandCtx): BandType[] | null | { refused: string } {
+  const rows = allRows.filter((r) => r.source !== 'library'); // library rows edit the library, never the project's list
   for (const r of rows) {
     const why = bandRowRefusal(r, rows, ctx);
     if (why) return { refused: why };

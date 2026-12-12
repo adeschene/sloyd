@@ -1,0 +1,116 @@
+import { BUILT_IN_BAND_ID, sameBandType } from '../document/banding';
+import type { BandType, CustomMaterial } from '../document/types';
+import { bandRowOf, bandRowRefusal, fromDraft, keyOf, toDraft, type BandRow } from './bandTypesDraft';
+
+/**
+ * The Materials dialog's band LIBRARY rows (band library spec §2), the shape `hardwareLibraryDraft.ts` gives hardware: pure rows,
+ * notes and the library half of a Save. A library row is a `BandRow` of source `library`: its fields edit the browser's library
+ * entry and never enter `planBandTypes`. The built-in `band-iron-on` is never offered, compared or written.
+ */
+
+/** The project's rows, then the library types this project does not have (by id), library order. */
+export function initialBandRowsWithLibrary(project: readonly BandType[], library: readonly BandType[]): BandRow[] {
+  const ids = new Set(project.map((t) => t.id));
+  return [...project.map((t) => bandRowOf(t)), ...library.filter((t) => !ids.has(t.id)).map((t) => bandRowOf(t, 'library'))];
+}
+
+/** `rows` with `row` added after the last project / new row, so it never lands under the `Your library` heading. */
+export function withAddedBandRow(rows: readonly BandRow[], row: BandRow): BandRow[] {
+  const at = rows.findIndex((r) => r.source === 'library');
+  return at < 0 ? [...rows, row] : [...rows.slice(0, at), row, ...rows.slice(at)];
+}
+
+/** A project row takes the library entry's text; its `original` stays the project's copy (so Save writes the PROJECT), and `from`
+ *  keeps the entry's exact numbers so an untouched field writes them back (inv 5). */
+export function libraryVersionOfBand(r: BandRow, library: readonly BandType[]): BandRow {
+  const lib = library.find((t) => t.id === r.id);
+  return lib ? { ...r, kind: lib.kind, draft: toDraft(lib), from: lib } : r;
+}
+
+const live = (rows: readonly BandRow[]) => rows.filter((r) => !r.deleted);
+const builtIn = (r: BandRow) => r.id === BUILT_IN_BAND_ID;
+
+/** What a row says about the library. The built-in row says nothing. `woodMissing`: a solid whose draft wood is a custom `m-s-…`
+ *  material the browser's material library lacks (null = unreadable, never missing). */
+export function bandRowNotes(r: BandRow, rows: readonly BandRow[], library: readonly BandType[], woodLibrary: readonly CustomMaterial[] | null) {
+  const none = { notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false, woodMissing: false };
+  if (builtIn(r)) return none;
+  const lib = library.find((t) => t.id === r.id);
+  const parsed = fromDraft(r);
+  const key = keyOf(r.draft.name ?? '');
+  const wood = r.kind === 'solid' ? r.draft.material ?? '' : '';
+  return {
+    notInLibrary: r.source === 'project' && lib === undefined,
+    differs: r.source === 'project' && lib !== undefined && parsed !== null && !sameBandType(lib, parsed),
+    sameNameAsProject: r.source === 'library' && live(rows).some((o) => o.source !== 'library' && keyOf(o.draft.name ?? '') === key),
+    libraryClash: r.source !== 'library' && key !== '' && library.some((t) => t.id !== r.id && keyOf(t.name) === key),
+    woodMissing: wood.startsWith('m-s-') && woodLibrary !== null && !woodLibrary.some((m) => m.id === wood),
+  };
+}
+
+const clashText = (name: string) => `Your library already has a band type called "${name}" — rename one first.`;
+
+/**
+ * The library a Save writes: null when it would not change (or `readFailed`); `{ refused }` for a library row's own field
+ * refusal, an Add to library whose name a DIFFERENT entry holds, or two entries of the result sharing a name that this Save
+ * touched; else the next list: existing entries in order, each updated by an edited library row or an added / edited /
+ * Add-to-library project row (the built-in never; an auto-write whose name a different entry holds skipped, never refused),
+ * deleted library rows out, new entries appended in row order.
+ */
+export function planBandLibrary(
+  rows: readonly BandRow[], library: readonly BandType[], _project: readonly BandType[],
+  opts: { solids: readonly string[]; readFailed?: boolean },
+): BandType[] | null | { refused: string } {
+  if (opts.readFailed) return null;
+  let next = [...library];
+  const touched = new Set<string>();
+  const upsert = (t: BandType) => {
+    touched.add(t.id);
+    const i = next.findIndex((x) => x.id === t.id);
+    next = i >= 0 ? next.map((x, j) => (j === i ? t : x)) : [...next, t];
+  };
+  for (const r of rows) {
+    if (r.deleted) { if (r.source === 'library') next = next.filter((t) => t.id !== r.id); continue; }
+    if (builtIn(r)) continue;
+    if (r.source === 'library') {
+      const own = r.original?.kind === 'solid' ? [r.original.material] : [];
+      const why = bandRowRefusal(r, [r], { parts: [], solids: new Set([...opts.solids, ...own]) });
+      if (why) return { refused: why };
+    }
+    const t = fromDraft(r);
+    if (!t) continue; // a project row's own refusal is `planBandTypes`'
+    const clash = bandRowNotes(r, rows, library, null).libraryClash;
+    if (r.source === 'library') {
+      if (!sameBandType(r.original!, t)) upsert(t);
+    } else if (r.addToLibrary && clash) {
+      return { refused: clashText(t.name) };
+    } else if (!clash && (r.original === null || !sameBandType(r.original, t) || r.addToLibrary)) {
+      upsert(t);
+    }
+  }
+  // Only a name clash involving an entry this Save adds or changes refuses; stored case-variants (`Tape` + `tape`) never block a Save.
+  const byKey = new Map<string, BandType[]>();
+  for (const t of next) byKey.set(keyOf(t.name), [...(byKey.get(keyOf(t.name)) ?? []), t]);
+  for (const group of byKey.values()) {
+    if (group.length > 1 && group.some((t) => touched.has(t.id))) return { refused: clashText(group[group.length - 1]!.name) };
+  }
+  const same = next.length === library.length && next.every((t, i) => sameBandType(t, library[i]!));
+  return same ? null : next;
+}
+
+/** After a Save that reported a failed browser write (hardware's `rebaseHardwareRows`, non-marked branch): each project row takes the
+ *  stored type as its original and keeps Add to library only while the entry is still wanted; a deleted project row whose id the
+ *  library holds becomes a library row; a library row whose entry is gone leaves; an unsaved new row stays. */
+export function rebaseBandRowsWithLibrary(rows: readonly BandRow[], types: readonly BandType[], library: readonly BandType[]): BandRow[] {
+  return rows.flatMap((r): BandRow[] => {
+    const t = types.find((x) => x.id === r.id);
+    const l = library.find((x) => x.id === r.id);
+    if (t) {
+      const meant = !builtIn(r) && (r.addToLibrary || r.original === null || !sameBandType(r.original, t));
+      const clash = library.some((x) => x.id !== r.id && keyOf(x.name) === keyOf(t.name));
+      return [{ ...r, source: 'project', original: t, addToLibrary: meant && !clash && !(l && sameBandType(l, t)) }];
+    }
+    if (l) return [{ ...r, source: 'library', original: l, addToLibrary: false, deleted: r.source === 'library' && r.deleted }];
+    return r.source === 'new' ? [r] : [];
+  });
+}
