@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `c3763f88` (master, merge of `followups-2026-12-11g`, fu 1032 remembered joint-hardware prices, fu 1033 Materials & prices saves onto what is stored now), bundle `index-D-iegeGZ.js`, CSS `index-aAor-q9S.css`, SCHEMA 55** (2026-12-11; `docs/rounds.md`).
-- **Rollback:** to `8fea9706` (`index-Amqv7D20.js`), `7fae6630` (`index-B78HtfqL.js`), `7d3d16cc` (`index-DXF7dV4v.js`) or `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs nothing; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first (`docs/rounds.md`).
+- **Production: `a68c2ea2` (master, merge of `followups-2026-12-11h`, fu 1030 hardware for a selection that includes an assembly), bundle `index-CNIupJUu.js`, CSS `index-aAor-q9S.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
+- **Rollback:** to `c3763f88` (`index-D-iegeGZ.js`), `8fea9706` (`index-Amqv7D20.js`), `7fae6630` (`index-B78HtfqL.js`), `7d3d16cc` (`index-DXF7dV4v.js`) or `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs nothing; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first (`docs/rounds.md`).
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -521,7 +521,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1035). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1036). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

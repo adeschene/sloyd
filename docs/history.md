@@ -9219,3 +9219,13 @@ and a rename-only row writing the remembered store on retry). The final review f
 the dialog was open), and its fix opened the reverse case (unreadable at open, readable later, controls on, the edit dropped).
 A scoped re-review caught that. Now a store unreadable at open stays read-only for that dialog. The browser check (10/10, two
 tabs) found a spacing bug by eye (`Dominos 5 × 30Pack size`), fixed in CSS. Copy (fu 1035) approved as drafted.
+
+## Follow-ups 2026-12-11h: fu 1030 (merge `a68c2ea2`, DEPLOYED 2026-12-12, `index-CNIupJUu.js`)
+
+The user picked fu 1030 from the ask-first set, and on the one open question (what an assembly in the selection stands for) chose
+option A: the assembly takes the hardware on its OWN list, as the single-assembly panel already does. Option B (one on every part
+inside it) was set aside because the same assembly would act differently alone and in a mixed selection. The build widened fu 407's
+action and section rather than adding a second one: each selected id is a holder, two copies of one assembly write one definition,
+and `updateContainer` is called only for a list that changes (it always builds a new document, which would cost a no-op undo entry;
+a mutation test caught exactly that). Built inline. The whole-branch review was clean but for one stale doc comment, fixed. Browser
+check 9/9, through a reload. Copy (fu 1036) approved as drafted.
