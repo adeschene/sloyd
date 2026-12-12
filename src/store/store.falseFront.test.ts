@@ -1,3 +1,4 @@
+import { FF_BELOW_FLOOR } from '../document/falseFrontText';
 import { describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument } from '../document/document';
@@ -60,6 +61,31 @@ describe('addFalseFront (fu 641)', () => {
     };
     setup(doc);
     expect(s().addFalseFront('i1/f', O)).toBe('The false front would overlap Block.');
+    expect(s().doc).toBe(doc);
+  });
+
+  it('placed twice: the LOWER placement trims the one shared part, so neither copy reaches below the floor (fu 1052e)', () => {
+    const doc: SloydDocument = {
+      ...createDocument('Chest'),
+      definitions: [{ id: 'd1', boards: parts(), instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Drawer', definition: 'd1', position: [0, 5, 0], rotation: 0 }, { id: 'i2', name: 'Drawer 2', definition: 'd1', position: [40, -0.75, 0], rotation: 90 }],
+    };
+    setup(doc);
+    expect(s().addFalseFront('i1/f', O)).toBeNull();
+    const ff = worldParts(s().doc).filter((b) => b.name === 'False front').map((b) => partBounds(b));
+    expect(ff).toHaveLength(2);
+    expect(Math.min(...ff.map((b) => b.min[1]))).toBeCloseTo(0, 9);
+    expect(ff.map((b) => b.max[1] - b.min[1])).toEqual([expect.closeTo(6.75, 9), expect.closeTo(6.75, 9)]);
+  });
+
+  it('placed twice: a placement whose box front is below the floor refuses the add from the other', () => {
+    const doc: SloydDocument = {
+      ...createDocument('Chest'),
+      definitions: [{ id: 'd1', boards: parts(), instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Drawer', definition: 'd1', position: [0, 5, 0], rotation: 0 }, { id: 'i2', name: 'Drawer 2', definition: 'd1', position: [40, -1.25, 0], rotation: 0 }],
+    };
+    setup(doc);
+    expect(s().addFalseFront('i1/f', O)).toBe(FF_BELOW_FLOOR);
     expect(s().doc).toBe(doc);
   });
 

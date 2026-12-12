@@ -13968,3 +13968,20 @@ MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Sta
   - `aria-controls` names a body that is absent while collapsed.
   - `falseFrontFace` reads every part's bounds on each edit while one part is selected.
 **Status:** open (record-only; (a), (b) and (e) asked of the user 2026-12-12).
+**Status:** (a), (b) and (e) DECIDED 2026-12-12 as Claude's calls (the user: "use your best judgement on the fu 1052 questions").
+- (a) **Kept collapsed on every outer panel.** Gating by name ("Front") would hide the section from a front named anything else,
+  or from Generate's names or another language. A folded one-line toggle costs little where it isn't wanted.
+  Check: the browser record's row 8 (Front, Back and both sides show it; a false front shows none).
+- (b) **Kept refusing.** The refusal names the part in the way, and the remedy is right there in the same section: a smaller
+  overlap. Add apron's add-then-note (fu 704) suits an apron, whose fix is elsewhere. Where a false front overlaps something
+  (a face frame, a neighbouring drawer's false front), adding it would put a part inside another, which is wrong where it
+  sits. Check: `falseFront.test.ts` "refusals", and the store's placed-twice test.
+- (e) **Trimmed at the floor.** This was first decided as "refuse". The browser re-check reversed it: the user's own
+  drawer project sits on the floor, as most drawers modelled alone do, so a refusal would block the feature's commonest case
+  under its defaults, and the only remedy it offered (a smaller overlap) would cost the top overlap too. So the bottom overlap
+  stops at the floor. The trim comes from the LOWEST placement, because the part is shared. The top and the sides keep their
+  overlaps. A box front already below the floor refuses (`FF_BELOW_FLOOR`). The trim is silent: no note says so, and the cut
+  list shows the trimmed size. Check: `falseFront.test.ts` (floor, 1/4" up, already below), `store.falseFront.test.ts`
+  (placed twice: the lower placement trims both, and a below-floor placement refuses). Seven mutations each fail a test. Full suite 658 files, 19362 passed + 3 todo; build green. Merged to master, NOT deployed.
+  The browser record's row 9 shows the user's floor-standing drawer giving `356 × 267` (14" × 10-1/2").
+- (c), (d), (f) remain record-only.

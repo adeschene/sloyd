@@ -18,6 +18,7 @@ Both copies are left in place; the false front was undone.
 | 6 | Overlap at the sides `-5`: the field says `Must be at least 0 mm` and Add false front is off | PASS |
 | 7 | No console errors | PASS |
 | 8 | After the final review's fixes (C1, I2), re-run on the same copy: the section still shows on the Front, Back and both sides; Add on the Front still gives `356 × 279` and 4 screws; the new false front shows NO section; one Undo leaves four parts | PASS |
+| 9 | fu 1052e (the floor), on the same copy, whose drawer sits on the floor. A first "refuse" build gave `The false front would reach below the floor…`, which is what reversed the call. After the change to trimming: no alert, `356 × 267` (14" × 10-1/2": the bottom overlap stops at the floor, the top keeps its 1/2"), 4 screws, and one Undo leaves four parts with Undo disabled | PASS |
 
 Notes for the review and the user:
 - Before the review fix, the new false front itself showed the collapsed section. It no longer does (row 8).

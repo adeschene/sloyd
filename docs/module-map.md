@@ -418,7 +418,8 @@ src/
 │   │                     the overlaps, at its WORLD place; two countersunk through rows on the front from the inside at the
 │   │                     Countersunk screw preset's sizes, linked per hole to the plain `Screw` type or a new one). Refuses
 │   │                     before anything is written: options, a mirrored container, a Shape-user front (screws), too small,
-│   │                     a hole fault, then an overlap (`addedOverlaps`, for EVERY placement's copy).
+│   │                     a hole fault, the floor (the bottom overlap trimmed to it by the lowest placement; a box front
+│   │                     below it refuses), then an overlap (`addedOverlaps`, for EVERY placement's copy).
 │   ├── falseFrontText.ts THE false-front words (no length in any: no → units edge).
 │   ├── dovetailBench.ts  the bench drawings' model (spec §5.2, inv 19; → units: formatLengthBare, bare mm in metric; fu 515: each bench's `stations` line, every tick from the board's J-min edge rounded once, an HTML note under figure A): dovetailBenches (one
 │   │                     pair per distinct FAULT-FREE tails layout, two equal ends one pair `both ends`), BenchFigure (outline, waste

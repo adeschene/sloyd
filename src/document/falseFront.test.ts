@@ -9,7 +9,7 @@ import { partBounds } from './worldBounds';
 import { falseFrontFace, falseFrontPlan, type FalseFrontOptions } from './falseFront';
 
 type FalseFrontPlan = Exclude<ReturnType<typeof falseFrontPlan>, string>;
-import { FF_OVERLAP_INVALID, FF_THICKNESS_INVALID, FF_TOO_SMALL, ffOverlaps, ffShared } from './falseFrontText';
+import { FF_BELOW_FLOOR, FF_OVERLAP_INVALID, FF_THICKNESS_INVALID, FF_TOO_SMALL, ffOverlaps, ffShared } from './falseFrontText';
 import type { Board, SloydDocument } from './types';
 
 // fu 641: Add false front. The drawer is designCheck.dovetails.test.ts' `rawDrawer` (12" inside, 6" high, 3/4" front and back,
@@ -173,9 +173,28 @@ describe('falseFrontPlan', () => {
     expect(typeof falseFrontPlan(linked, 'f', { ...O, screws: false })).toBe('object');
   });
 
-  it('a drawer on the floor still plans: the false front reaches 1/2" below it', () => {
+  it('a drawer on the floor: the bottom overlap stops at the floor, the top and sides keep theirs (fu 1052e, Claude\'s call)', () => {
     const d = drawer(0);
     const p = ok(falseFrontPlan(d, 'f', O));
-    expect(partBounds(part(apply(d, p), p.part.id)).min[1]).toBeCloseTo(-0.5, 9);
+    const bb = partBounds(part(apply(d, p), p.part.id));
+    near(bb.min, [-0.5, 0, -0.75]);
+    near(bb.max, [13.5, 6.5, 0]);
+  });
+
+  it('a drawer 1/4" up trims the bottom overlap to 1/4"; at 1/2" up nothing is trimmed', () => {
+    const d = drawer(0.25);
+    const p = ok(falseFrontPlan(d, 'f', O));
+    const bb = partBounds(part(apply(d, p), p.part.id));
+    expect(bb.min[1]).toBeCloseTo(0, 9);
+    expect(bb.max[1]).toBeCloseTo(6.75, 9);
+    const q = ok(falseFrontPlan(drawer(0.5), 'f', O));
+    const cc = partBounds(part(apply(drawer(0.5), q), q.part.id));
+    expect(cc.min[1]).toBeCloseTo(0, 9);
+    expect(cc.max[1]).toBeCloseTo(7, 9);
+  });
+
+  it('a box front already below the floor refuses', () => {
+    expect(falseFrontPlan(drawer(-0.25), 'f', O)).toBe(FF_BELOW_FLOOR);
+    expect(falseFrontPlan(drawer(-0.25), 'f', { ...O, ends: 0 })).toBe(FF_BELOW_FLOOR);
   });
 });

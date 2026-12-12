@@ -75,6 +75,10 @@ No schema change: no cost. An older build reads the part and holes as ordinary o
 
 ## Amended (build), 2026-12-12
 
+- **The floor (fu 1052e, Claude's call, delegated by the user).** The bottom overlap stops at the floor (world y 0), trimmed
+  by the lowest placement. A box front already below the floor refuses.
+- **Kept (fu 1052a, b, Claude's calls).** The section stays collapsed on every outer panel, and overlaps are still refused.
+
 - **Sized from the box outline.** Across, the front and the parts at its ENDS (each narrower than half the front's width, so a
   cabinet bottom, a drawer bottom or a rail never counts: final review C1); up and down, the front's own; then the overlaps.
   The section needs at least one such end part, so a false front just added shows none. The spec had said "the front plus the overlaps". The user ruled "from the box", and a front set between its sides

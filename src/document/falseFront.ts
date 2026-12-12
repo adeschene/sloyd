@@ -16,7 +16,7 @@ import { insertItems } from './treeOps';
 import { mapWorld } from './treeEdit';
 import { partBounds } from './worldBounds';
 import { isMetric } from '../units/length';
-import { FF_OVERLAP_INVALID, FF_THICKNESS_INVALID, FF_TOO_SMALL, ffMirrored, ffOverlaps, ffScrewFault, ffShared } from './falseFrontText';
+import { FF_BELOW_FLOOR, FF_OVERLAP_INVALID, FF_THICKNESS_INVALID, FF_TOO_SMALL, ffMirrored, ffOverlaps, ffScrewFault, ffShared } from './falseFrontText';
 
 /**
  * Add false front (fu 641, spec `2026-12-12-sloyd-false-front-design.md`): the ONE planner. A false front is an ordinary part
@@ -78,6 +78,9 @@ function screwType(doc: SloydDocument): HardwareType | undefined {
   return doc.hardwareTypes.find((t) => t.name === 'Screw' && t.dowel === undefined && t.biscuit === undefined && t.domino === undefined && t.cam === undefined);
 }
 
+/** World y below which a false front is under the floor: float noise only (a bottom overlap that meets the floor exactly plans). */
+const FLOOR_EPS = 1e-9;
+
 /** The add, or the refusal (spec "Refusals"): options, a mirrored container, the screws, then an overlap. */
 export function falseFrontPlan(doc: SloydDocument, id: string, o: FalseFrontOptions): FalseFrontPlan | string {
   if (![o.sides, o.ends].every((v) => Number.isFinite(v) && v >= 0)) return FF_OVERLAP_INVALID;
@@ -99,7 +102,7 @@ export function falseFrontPlan(doc: SloydDocument, id: string, o: FalseFrontOpti
   position[1] = box.min[1]! - o.ends;
   position[axis] = outside === -1 ? faceAt - o.thickness : faceAt;
   const home = containerAt(doc, container)!;
-  const part = createBoard({
+  const full = createBoard({
     name: uniqueName('False front', [...home.boards, ...home.instances]),
     posture: 'on-edge', rotation: axis === 2 ? 0 : 90, length, width, thickness: o.thickness, position,
     grain: 'length', material: f.material,
@@ -135,12 +138,24 @@ export function falseFrontPlan(doc: SloydDocument, id: string, o: FalseFrontOpti
     hardware = canonicalHardware([...f.hardware, ...rows.map((r) => ({ type: type.id, count: 1, row: r.id }))]);
   }
 
-  // The overlap, on a trial with the part at its WORLD place (fu 931: `insertItems` reads a position as LOCAL).
-  const at = joinPath(container, part.id);
-  const trial = mapWorld(insertItems(doc, container, { boards: [part] }), (w) => w.map((b) => (b.id === at ? { ...part, id: at } : b)));
-  // Every placement's copy (review I2): in an assembly placed more than once, each placement gets the part.
+  // A trial with the part at its WORLD place (fu 931: `insertItems` reads a position as LOCAL), and every placement's copy
+  // (review I2): in an assembly placed more than once, each placement gets the part.
+  const at = joinPath(container, full.id);
+  const place = (b: Board) => {
+    const trial = mapWorld(insertItems(doc, container, { boards: [b] }), (w) => w.map((x) => (x.id === at ? { ...b, id: at } : x)));
+    return { trial, copies: worldParts(trial).filter((x) => lastSegment(x.id) === b.id) };
+  };
+  // The floor (fu 1052e, Claude's call): the bottom overlap stops at the floor, trimmed by the LOWEST placement (one shared
+  // part). A placement turns only about the vertical, so a world rise is a local one. A box front already below the floor refuses.
+  const first = place(full);
+  const trim = Math.max(0, ...first.copies.map((b) => -partBounds(b).min[1]!));
+  if (trim > o.ends + FLOOR_EPS) return FF_BELOW_FLOOR;
+  const part = trim > FLOOR_EPS
+    ? { ...full, width: full.width - trim, position: [full.position[0], full.position[1] + trim, full.position[2]] as V3 }
+    : full;
+  const { trial, copies } = part === full ? first : place(part);
   const flat = flatDocument(trial);
-  for (const copy of worldParts(trial).filter((b) => lastSegment(b.id) === part.id)) {
+  for (const copy of copies) {
     const hit = addedOverlaps(flat, copy.id)[0];
     if (hit) return ffOverlaps(hit[1]);
   }
