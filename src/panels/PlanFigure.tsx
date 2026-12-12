@@ -1,5 +1,5 @@
 import { memo, useId, useMemo } from 'react';
-import type { ThroughRelation } from '../document/mortiseJoints';
+import { trioMortiseTenons, type MortiseTenonOf, type ThroughRelation, type TrioMortiseTenon } from '../document/mortiseJoints';
 import type { SlotFamily, SlotJoint } from '../document/slotJointKeys';
 import type { AnyLine, BandType, Board, PlacedDimension, SloydDocument } from '../document/types';
 import { worldParts } from '../document/tree';
@@ -365,9 +365,19 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
     if (keyed) for (const c of fingerCorners(parts)) for (const e of c.ends) out.set(`${parts[e.part]!.id}|${e.dim}-${e.end}`, c.key);
     return out;
   }, [parts, keyed]);
-  const features = useMemo(() => (keyed ? parts.filter((b) => keyed.has(b.id)).flatMap((b) => partFeatures(b, units, bandTypes,
-    relationOf && ((id) => relationOf(b.id, id)), slotJointOf && ((id, fam) => slotJointOf(b.id, id, fam)), fingerSetOf && ((set) => fingerSetOf(b, set)),
-    (dim, end) => corners.get(`${b.id}|${dim}-${end}`))) : []), [parts, units, keyed, bandTypes, relationOf, slotJointOf, fingerSetOf, corners]);
+  // Each seated mortise and tenon off the TRIO'S OWN parts (fu 714, spec §3.1; the corners' precedent): one instance per world
+  // joint. A part's lookup answers only when BOTH halves are keyed here (builder check 3); else its plain line.
+  const mts = useMemo((): Map<string, TrioMortiseTenon> | null => (keyed ? trioMortiseTenons(parts, bandTypes) : null), [parts, bandTypes, keyed]);
+  const features = useMemo(() => {
+    if (!keyed) return [];
+    const mortiseTenonOf = (b: Board): MortiseTenonOf => (k, id) => {
+      const j = mts?.get(`${b.id}|${k}:${id}`);
+      return j && keyed.has(j.tenonBoard.id) && keyed.has(j.mortiseBoard.id) ? j : undefined;
+    };
+    return parts.filter((b) => keyed.has(b.id)).flatMap((b) => partFeatures(b, units, bandTypes,
+      relationOf && ((id) => relationOf(b.id, id)), slotJointOf && ((id, fam) => slotJointOf(b.id, id, fam)), fingerSetOf && ((set) => fingerSetOf(b, set)),
+      (dim, end) => corners.get(`${b.id}|${dim}-${end}`), mortiseTenonOf(b)));
+  }, [parts, units, keyed, bandTypes, relationOf, slotJointOf, fingerSetOf, corners, mts]);
   // `lay` is a pure function of `views` and `fit`.
   const keys = useMemo(() => planKeys(features,
     [{ view: TOP, d: top.d, at: lay.top }, { view: FRONT, d: front.d, at: lay.front }, { view: SIDE, d: side.d, at: lay.side }],

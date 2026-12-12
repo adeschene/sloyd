@@ -4,10 +4,12 @@ import { partFeatures, type PartFeature } from '../document/featureKeys';
 import { topCorners } from '../document/sweepFixtures';
 import { IMPERIAL } from '../units/length';
 import { trioDrawings } from './PlanFigure';
-import { createBoard, createDocument, flatDocument } from '../document/document';
+import { createBoard, createDocument, flatDocument, migrateDocument } from '../document/document';
 import { FRAME, frameParts } from '../document/splineFixtures';
 import { applyKeys, keyPlan } from '../document/keyedMiters';
-import type { BandType, Board, Definition, Instance, SloydDocument } from '../document/types';
+import type { BandType, Board, Definition, Instance, Mortise, RectTenon, SloydDocument } from '../document/types';
+import { trioMortiseTenons } from '../document/mortiseJoints';
+import { sharedOf } from '../document/links';
 import { fingerCorners } from '../document/boxJoints';
 import { unevenBoxDrawer } from '../document/boxJointsUnevenFixtures';
 import { planFingerSets, type FingerSetOf } from '../document/fingerCornerKeys';
@@ -479,3 +481,63 @@ function twoDrawers(): SloydDocument {
   return { ...createDocument('Two drawers'), definitions: [{ id: 'd', boards, instances: [], hardware: [] } satisfies Definition],
     instances: [inst('i1', 0), inst('i2', 4)] };
 }
+
+describe('one instance per mortise-and-tenon joint on the trio (fu 714; mortise-and-tenon callouts spec §3.1, §5)', () => {
+  // The plain fixture of `mortiseJoints.test.ts` (test files cannot be imported): two upright posts, one on-edge rail
+  // tenoned at both ends, each tenon seated in its post's hand-written mortise.
+  const TL = 1;
+  const post = (name: string, x: number, z: number, mortises: Mortise[]): Board =>
+    ({ ...createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, z - 0.75] }), mortises });
+  const sqTenon = (id: string, end: 'min' | 'max'): RectTenon =>
+    ({ id, end, length: TL, width: 0.5, widthFrom: 'min', widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.125 });
+  const RAIL = { name: 'Rail', posture: 'on-edge', rotation: 0, length: 10.5 + 2 * TL, width: 3, thickness: 0.75, rectTenons: [sqTenon('t0', 'min'), sqTenon('t1', 'max')] } as const satisfies Partial<Board>;
+  const railAt = (z: number): Board => createBoard({ ...RAIL, rectTenons: [...RAIL.rectTenons], position: [-5.25 - TL, 10, z - 0.375] });
+  const mA: Mortise = { id: 'ma', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 11.5, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.5, depth: TL + 1 / 16 };
+  const mB: Mortise = { ...mA, id: 'mb', from: 'min' };
+  const frameAt = (z: number) => [post('Post A', -6, z, [mA]), post('Post B', 6, z, [mB])];
+  const plain = () => flatDocument(migrateDocument({ ...createDocument('M&T'), boards: [...frameAt(0), railAt(0)] })).boards;
+  /** Two frames 10" apart, their rails two users of ONE Shape (same stored tenon ids on two world parts; builder check 1). */
+  const linked = () => {
+    const shape = { id: 'rs', ...sharedOf(railAt(0)) };
+    const user = (id: string, z: number) => ({ id, name: `Rail ${id}`, position: [-5.25 - TL, 10, z - 0.375], rotation: 0, shape: 'rs' }) as unknown as Board;
+    const doc = migrateDocument({ ...createDocument('Linked M&T'), shapes: [shape as never], boards: [...frameAt(0), user('r1', 0), ...frameAt(10), user('r2', 10)] });
+    return worldParts(doc);
+  };
+  const trio = (parts: readonly Board[]): KeyView[] => {
+    const [front, side, plan] = trioDrawings(parts, []);
+    return [{ view: TOP, d: plan, at: { x: 100, y: 100 } }, { view: FRONT, d: front, at: { x: 100, y: 400 } }, { view: SIDE, d: side, at: { x: 400, y: 400 } }];
+  };
+  /** `PlanTrio`'s binding, in the test (its `keyed` gate is pinned by rendering `PlanTrio`, in `PlansSheet.test.tsx`). */
+  const featuresOf = (parts: readonly Board[], joined = true) => {
+    const mts = trioMortiseTenons(parts);
+    return parts.flatMap((b) => partFeatures(b, IMPERIAL, [], undefined, undefined, undefined, undefined,
+      joined ? (k, id) => mts.get(`${b.id}|${k}:${id}`) : undefined));
+  };
+  const SIZE = { width: 2000, height: 2000 };
+  const JOINT = 'Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it; mortise 1-1/16" deep';
+
+  it('a rail seated in two posts: ONE line counting the two joints, two `A` tags; without the lookup, today\'s two lines', () => {
+    const parts = plain();
+    const plan = planKeys(featuresOf(parts), trio(parts), 10, SIZE);
+    expect(plan.lines.map((l) => l.shown)).toEqual([`${JOINT} (2×)`]);
+    expect(plan.tags.map((t) => t.letter)).toEqual(['A', 'A']);
+    const before = planKeys(featuresOf(parts, false), trio(parts), 10, SIZE);
+    expect(before.tags).toHaveLength(4);
+    expect(before.lines.map((l) => l.shown)).toEqual([
+      'Tenon 1/2" × 1/2", 1" long — length includes it (2×)',
+      'Mortise 1/2" × 1/2" × 1-1/16" deep in the width face (min side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side',
+      'Mortise 1/2" × 1/2" × 1-1/16" deep in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side',
+    ]);
+  });
+
+  it('two frames whose rails are linked users of one Shape: four joints, four instances, never one per stored tenon', () => {
+    const parts = linked();
+    const fs = featuresOf(parts);
+    const corners = new Set(fs.filter((f) => f.text === JOINT).map((f) => f.corner));
+    expect(corners.size).toBe(4);
+    expect(fs.filter((f) => f.text === JOINT)).toHaveLength(8);
+    const plan = planKeys(fs, trio(parts), 10, SIZE);
+    expect(plan.lines.map((l) => l.shown)).toEqual([`${JOINT} (4×)`]);
+    expect(plan.tags.map((t) => t.letter)).toEqual(['A', 'A', 'A', 'A']);
+  });
+});

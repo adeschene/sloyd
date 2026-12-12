@@ -177,16 +177,63 @@ export type ThroughRelation = { kind: 'flush' } | { kind: 'proud' | 'short'; by:
 /** THE key of a relation lookup: a world part's id and a tenon id (the one accessor; never hand-build it). */
 export const relationKey = (partId: string, tenonId: string) => `${partId}\u0000${tenonId}`;
 
+/** One recognised pair's halves off `boards` and its through relation (null: blind), or null when either half is gone. The ONE
+ *  reading behind `throughRelations` and `trioMortiseTenons`, so a trio runs the recogniser once. */
+function pairOf(boards: readonly Board[], j: MortiseJoint): { tenon: RectTenon; mortise: Mortise; relation: ThroughRelation | null } | null {
+  const tenon = boards[j.tenonPart]!.rectTenons?.find((x) => x.id === j.tenon);
+  const b = boards[j.mortisePart]!;
+  const mortise = mortisesOf(b).find((x) => x.id === j.mortise);
+  if (!tenon || !mortise) return null;
+  if (!isThrough(mortise)) return { tenon, mortise, relation: null };
+  const depth = mortiseDepth(b, mortise);
+  const by = Math.abs(tenon.length - depth);
+  return { tenon, mortise, relation: by <= TOUCH ? { kind: 'flush' } : { kind: tenon.length > depth ? 'proud' : 'short', by } };
+}
+
 /** The relation of every tenon seated in a through mortise of `boards`, keyed `relationKey(board.id, tenon id)`. */
 export function throughRelations(boards: readonly Board[], bandTypes?: readonly BandType[]): Map<string, ThroughRelation> {
   const out = new Map<string, ThroughRelation>();
   for (const j of mortiseJointsOf(boards, bandTypes)) {
-    const t = boards[j.tenonPart]!.rectTenons?.find((x) => x.id === j.tenon);
-    const b = boards[j.mortisePart]!;
-    const m = mortisesOf(b).find((x) => x.id === j.mortise);
-    if (!t || !m || !isThrough(m)) continue;
-    const by = Math.abs(t.length - mortiseDepth(b, m));
-    out.set(relationKey(boards[j.tenonPart]!.id, t.id), by <= TOUCH ? { kind: 'flush' } : { kind: t.length > mortiseDepth(b, m) ? 'proud' : 'short', by });
+    const p = pairOf(boards, j);
+    if (p?.relation) out.set(relationKey(boards[j.tenonPart]!.id, p.tenon.id), p.relation);
+  }
+  return out;
+}
+
+/** One seated rect tenon and its mortise as a Plans trio draws them (fu 714, mortise-and-tenon callouts spec §3.1): the trio's
+ *  own parts, both halves' objects and the pair's through relation over the same parts (null: blind). */
+export interface TrioMortiseTenon {
+  /** The instance key, one per WORLD joint in the trio: `mt:${tenonPartId}|${tenonId}|${mortisePartId}|${mortiseId}`. */
+  joint: string;
+  tenonBoard: Board;
+  tenon: RectTenon;
+  mortiseBoard: Board;
+  mortise: Mortise;
+  relation: ThroughRelation | null;
+}
+
+/** A part's half of the trio lookup, as `partFeatures` asks it: a tenon id or a mortise id of THIS part. */
+export type MortiseTenonOf = (kind: 'tenon' | 'mortise', id: string) => TrioMortiseTenon | undefined;
+
+/**
+ * The Plans sheet's M&T lookup over ONE trio's parts (fu 714, spec §3.1; the box corners' precedent, `fingerCorners`): every pair
+ * `mortiseJointsOf` (THE recogniser, inv 67) seats among `parts`, keyed `${partId}|tenon:${tenonId}` and
+ * `${partId}|mortise:${mortiseId}` (world part ids), both halves mapping to the SAME object. No text here (no `→ units` edge).
+ */
+export function trioMortiseTenons(parts: readonly Board[], bandTypes?: readonly BandType[]): Map<string, TrioMortiseTenon> {
+  const out = new Map<string, TrioMortiseTenon>();
+  for (const j of mortiseJointsOf(parts, bandTypes)) {
+    const p = pairOf(parts, j);
+    if (!p) continue;
+    const { tenon, mortise, relation } = p;
+    const tenonBoard = parts[j.tenonPart]!;
+    const mortiseBoard = parts[j.mortisePart]!;
+    const hit: TrioMortiseTenon = {
+      joint: `mt:${tenonBoard.id}|${tenon.id}|${mortiseBoard.id}|${mortise.id}`,
+      tenonBoard, tenon, mortiseBoard, mortise, relation,
+    };
+    out.set(`${tenonBoard.id}|tenon:${tenon.id}`, hit);
+    out.set(`${mortiseBoard.id}|mortise:${mortise.id}`, hit);
   }
   return out;
 }

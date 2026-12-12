@@ -150,3 +150,11 @@ joint key as a reader of `mortiseJointsOf`. A browser check on the dev server (`
    whose partner is keyed in another trio keeps its plain line (builder check 1–3).
 5. Plans key only; no cut list, Properties or viewport change; no schema change, so rollback is free.
 6. Words are a draft; a copy-review follow-up is opened for them.
+7. Coincident joints keep a tag each: a joined feature carries `corner`, so `planKeys` never distance-merges it
+   (src/panels/planKeys.ts ~169), as box-joint corners (JC-1): tags match the (N×) count. Two identical frames side by side
+   print a tag per joint, pushed clear where they coincide in a view. To the user's eye at the browser check. **The user ruled 2026-12-12: keep one tag per joint.**
+
+## Amended (build)
+
+- The joined tenon's relation is read from the trio's own parts (§3.1, as built).
+- `pairOf` is shared by `throughRelations` and `trioMortiseTenons`.

@@ -14,9 +14,11 @@ import { builtRectTenons, rectTenonCorners, rectTenonFaults, shoulderPlane } fro
 import { mortiseFaults, mortiseFrame, stepCentre } from './mortises';
 import { worldBodyFaces } from './leanContacts';
 import { BUILT_IN_BAND_ID } from './bandModel';
-import { mortiseJoints, seatedInMortise, relationKey, throughRelation, throughRelations, withoutRectTenon } from './mortiseJoints';
-import { partFeatures } from './featureKeys';
-import { rectTenonLine, rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
+import { mortiseJoints, seatedInMortise, relationKey, throughRelation, throughRelations, trioMortiseTenons, withoutRectTenon, type MortiseTenonOf, type TrioMortiseTenon } from './mortiseJoints';
+import { FAULT_SUFFIX, partFeatures } from './featureKeys';
+import { rectTenonLine, rectTenonText, mortiseText, stepWords, throughRelationText } from './rectTenonText';
+import { rawPair } from './looseTenonFixtures';
+import { planSlotJoints } from './slotJointKeys';
 import { buildCutList } from './cutlist';
 
 /**
@@ -663,5 +665,200 @@ describe('a leaning part\'s mortise mouth snap points (fu 728, Task 4)', () => {
       const plain = (({ lean: _l, ...r }) => r as Board)(post);
       expect(f.mouth.some((c) => has(W(plain, c), 'corner'))).toBe(false);
     }
+  });
+});
+
+describe('trioMortiseTenons and the Plans key (fu 714)', () => {
+  type Lookup = Map<string, TrioMortiseTenon>;
+  const lookup = (map: Lookup) => (b: Board): MortiseTenonOf => (k, id) => map.get(`${b.id}|${k}:${id}`);
+  const keyOf = (b: Board, units: Units, bandTypes: FlatDocument['bandTypes'], of?: MortiseTenonOf, rel?: Parameters<typeof partFeatures>[3]) =>
+    partFeatures(b, units, bandTypes, rel, undefined, undefined, undefined, of);
+  const feat = (fs: ReturnType<typeof partFeatures>, tag: string) => fs.find((f) => f.tags[0]!.endsWith(tag))!;
+  const JOINT = 'Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it; mortise 1-1/16" deep';
+
+  it('one call: four keys, both halves of a joint → the SAME object, the world joint key, no relation for a blind seat', () => {
+    const doc = plainWith([mA], [mB]);
+    const [a, b, r] = doc.boards as [Board, Board, Board];
+    const map = trioMortiseTenons(doc.boards, doc.bandTypes);
+    expect([...map.keys()].sort()).toEqual([`${a.id}|mortise:ma`, `${b.id}|mortise:mb`, `${r.id}|tenon:t0`, `${r.id}|tenon:t1`].sort());
+    const j = map.get(`${r.id}|tenon:t0`)!;
+    expect(map.get(`${a.id}|mortise:ma`)).toBe(j);
+    expect(j.joint).toBe(`mt:${r.id}|t0|${a.id}|ma`);
+    expect(j).toMatchObject({ tenonBoard: r, tenon: r.rectTenons![0], mortiseBoard: a, mortise: a.mortises![0], relation: null });
+    expect(map.get(`${b.id}|mortise:mb`)).toBe(map.get(`${r.id}|tenon:t1`));
+    expect(map.get(`${b.id}|mortise:mb`)!.joint).toBe(`mt:${r.id}|t1|${b.id}|mb`);
+  });
+
+  it('no mortise in the parts: an empty map', () => {
+    expect(trioMortiseTenons(plainWith([], []).boards).size).toBe(0);
+    expect(trioMortiseTenons([]).size).toBe(0);
+  });
+
+  it('the key: both halves print ONE line with ONE corner; the other joint has another corner', () => {
+    const doc = plainWith([mA], [mB]);
+    const [a, b, r] = doc.boards as [Board, Board, Board];
+    const of = lookup(trioMortiseTenons(doc.boards, doc.bandTypes));
+    const [fa, fb, fr] = [a, b, r].map((p) => keyOf(p, IN, doc.bandTypes, of(p)));
+    const t0 = feat(fr!, ':tenon:t0'), ma = feat(fa!, ':mortise:ma'), t1 = feat(fr!, ':tenon:t1'), mb = feat(fb!, ':mortise:mb');
+    expect(t0.text).toBe(JOINT);
+    expect(ma.text).toBe(JOINT);
+    expect(t0.corner).toBe(ma.corner);
+    expect(t0.corner).toBe(`mt:${r.id}|t0|${a.id}|ma`);
+    expect(t1.text).toBe(JOINT);
+    expect(mb.text).toBe(JOINT);
+    expect(t1.corner).toBe(mb.corner);
+    expect(t1.corner).not.toBe(t0.corner);
+    // Tags and true directions unchanged: each half keeps its own tag.
+    const plain = [a, b, r].map((p) => keyOf(p, IN, doc.bandTypes));
+    for (const [i, fs] of [fa!, fb!, fr!].entries()) {
+      expect(fs.map((f) => [f.key, f.tags, f.trueAxis, f.trueNormal])).toEqual(plain[i]!.map((f) => [f.key, f.tags, f.trueAxis, f.trueNormal]));
+    }
+  });
+
+  it('a seated mortise keeps its stored place in the key, between unseated ones', () => {
+    const mz: Mortise = { ...mA, id: 'mz', station: 20 };
+    const my: Mortise = { ...mA, id: 'my', station: 5 };
+    const doc = plainWith([my, mA, mz], [mB]);
+    const a = doc.boards[0]!;
+    expect(a.mortises!.every((m) => mortiseFaults(a, m, doc.bandTypes).length === 0)).toBe(true);
+    const fs = keyOf(a, IN, doc.bandTypes, lookup(trioMortiseTenons(doc.boards, doc.bandTypes))(a));
+    expect(fs.map((f) => f.tags[0]!.split(':').slice(1).join(':'))).toEqual(['mortise:my', 'mortise:ma', 'mortise:mz']);
+    expect(fs.map((f) => 'corner' in f)).toEqual([false, true, false]);
+  });
+
+  it('absent 8th argument: today\'s keys exactly (no corner, the plain tenon and mortise lines)', () => {
+    const doc = plainWith([mA], [mB]);
+    for (const p of doc.boards) {
+      const fs = keyOf(p, IN, doc.bandTypes);
+      expect(fs).toEqual(keyOf(p, IN, doc.bandTypes, () => undefined));
+      for (const f of fs) expect('corner' in f).toBe(false);
+      for (const t of p.rectTenons ?? []) expect(feat(fs, `:tenon:${t.id}`).text).toBe(rectTenonText(p, t, IN));
+      for (const m of p.mortises ?? []) expect(feat(fs, `:mortise:${m.id}`).text).toBe(mortiseText(m, IN, p));
+    }
+  });
+
+  it('unseated (Post B 1/8" off): t1 and mb keep their plain lines and no corner; t0 and ma still join', () => {
+    const doc = flatOf(post('Post A', -6, [mA]), post('Post B', 6 + 1 / 8, [mB]), rail());
+    const [a, b, r] = doc.boards as [Board, Board, Board];
+    const map = trioMortiseTenons(doc.boards, doc.bandTypes);
+    expect(map.size).toBe(2);
+    const of = lookup(map);
+    const t1 = feat(keyOf(r, IN, doc.bandTypes, of(r)), ':tenon:t1');
+    const mb = feat(keyOf(b, IN, doc.bandTypes, of(b)), ':mortise:mb');
+    expect(t1.text).toBe(rectTenonText(r, r.rectTenons![1]!, IN));
+    expect(mb.text).toBe(mortiseText(b.mortises![0]!, IN, b));
+    expect('corner' in t1).toBe(false);
+    expect('corner' in mb).toBe(false);
+    expect(feat(keyOf(a, IN, doc.bandTypes, of(a)), ':mortise:ma').text).toBe(JOINT);
+  });
+
+  it('a faulted half keeps its plain line and the fault suffix, even if a lookup claims it (the fault is re-checked here)', () => {
+    const deep: Mortise = { ...mB, depth: 2 };
+    const doc = plainWith([mA], [deep]);
+    const [, b, r] = doc.boards as [Board, Board, Board];
+    expect(mortiseFaults(b, b.mortises![0]!, doc.bandTypes)).not.toEqual([]);
+    const map = trioMortiseTenons(doc.boards, doc.bandTypes);
+    expect(map.has(`${b.id}|mortise:mb`)).toBe(false);
+    expect(map.has(`${r.id}|tenon:t1`)).toBe(false);
+    const plainMb = `${mortiseText(b.mortises![0]!, IN, b)}${FAULT_SUFFIX}`;
+    expect(feat(keyOf(b, IN, doc.bandTypes, lookup(map)(b)), ':mortise:mb').text).toBe(plainMb);
+    // A lookup that (wrongly) joins the faulted mortise: still the plain faulted line, no corner.
+    const fake: TrioMortiseTenon = { joint: 'mt:fake', tenonBoard: r, tenon: r.rectTenons![1]!, mortiseBoard: b, mortise: b.mortises![0]!, relation: null };
+    const mbF = feat(keyOf(b, IN, doc.bandTypes, (k) => (k === 'mortise' ? fake : undefined)), ':mortise:mb');
+    expect(mbF.text).toBe(plainMb);
+    expect('corner' in mbF).toBe(false);
+    // The tenon half too: a faulted tenon (four wedge kerfs) a lookup claims keeps its plain line and the suffix.
+    const bad = { ...r, rectTenons: [r.rectTenons![0]!, { ...r.rectTenons![1]!, wedges: 4 as unknown as 1, wedgeDepth: 0.5, wedgeKerf: 0.0625 }] };
+    expect(rectTenonFaults(bad, bad.rectTenons[1]!)).not.toEqual([]);
+    const t1F = feat(keyOf(bad, IN, doc.bandTypes, (k) => (k === 'tenon' ? { ...fake, tenonBoard: bad, tenon: bad.rectTenons[1]! } : undefined)), ':tenon:t1');
+    expect(t1F.text).toBe(`${rectTenonText(bad, bad.rectTenons[1]!, IN)}${FAULT_SUFFIX}`);
+    expect('corner' in t1F).toBe(false);
+  });
+
+  it('haunched and stepped: the joint line carries the haunch and the step clauses', () => {
+    const x = hs();
+    const map = trioMortiseTenons(x.doc.boards, x.doc.bandTypes);
+    expect(map.size).toBe(4);
+    const of = lookup(map);
+    const t0 = feat(keyOf(x.r, IN, x.doc.bandTypes, of(x.r)), ':tenon:t0');
+    const ma = feat(keyOf(x.a, IN, x.doc.bandTypes, of(x.a)), ':mortise:ma');
+    const tail = rectTenonText(x.r, x.r.rectTenons![0]!, IN).split('long — length includes it')[1]!;
+    const step = stepWords(x.a.mortises![0]!, IN, x.a);
+    expect(tail).toContain('haunch');
+    expect(step).toContain('haunch slot');
+    expect(t0.text).toBe(`Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it${tail}; mortise 1-1/16" deep, ${step}`);
+    expect(ma.text).toBe(t0.text);
+    expect(ma.corner).toBe(t0.corner);
+  });
+
+  it('a wedged AND haunched tenon (it builds and seats): the kerf clause comes before the haunch clause, literally', () => {
+    const x = hs({ wedges: 2, wedgeDepth: 0.5, wedgeKerf: 0.0625 });
+    const t = x.r.rectTenons![0]!;
+    expect(rectTenonFaults(x.r, t)).toEqual([]);
+    const map = trioMortiseTenons(x.doc.boards, x.doc.bandTypes);
+    expect(map.size).toBe(4);
+    const line = feat(keyOf(x.r, IN, x.doc.bandTypes, lookup(map)(x.r)), ':tenon:t0').text;
+    expect(line).toBe('Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it, 2 wedge kerfs 1/2" deep, 1/16" kerf — make 2 wedges per tenon'
+      + `, with a 1/4" haunch to the top edge; mortise 1-1/16" deep, ${stepWords(x.a.mortises![0]!, IN, x.a)}`);
+    expect(feat(keyOf(x.a, IN, x.doc.bandTypes, lookup(map)(x.a)), ':mortise:ma').text).toBe(line);
+  });
+
+  it('through flush: the line ends `, flush; mortise through`, once, even with relationOf also given', () => {
+    const { depth: _d, ...rest } = mA;
+    const tA: Mortise = { ...rest, through: true };
+    const tB: Mortise = { ...tA, id: 'mb', from: 'min' };
+    const len = 1.5;
+    const r0: Board = {
+      ...createBoard({ name: 'Rail', posture: 'on-edge', rotation: 0, length: 10.5 + 2 * len, width: 3, thickness: 0.75, position: [-5.25 - len, 10, -0.375] }),
+      rectTenons: [sqTenon('t0', 'min', { length: len }), sqTenon('t1', 'max', { length: len })],
+    };
+    const doc = flatOf(post('Post A', -6, [tA]), post('Post B', 6, [tB]), r0);
+    const [a, , r] = doc.boards as [Board, Board, Board];
+    const map = trioMortiseTenons(doc.boards, doc.bandTypes);
+    expect(map.get(`${r.id}|tenon:t0`)!.relation).toEqual({ kind: 'flush' });
+    const of = lookup(map);
+    const rels = throughRelations(doc.boards, doc.bandTypes);
+    const t0 = feat(keyOf(r, IN, doc.bandTypes, of(r), (id) => rels.get(relationKey(r.id, id))), ':tenon:t0');
+    const ma = feat(keyOf(a, IN, doc.bandTypes, of(a)), ':mortise:ma');
+    expect(t0.text).toBe('Mortise and tenon 1/2" × 1/2": tenon 1-1/2" long — length includes it, flush; mortise through');
+    expect(t0.text.match(/flush/g)).toHaveLength(1);
+    expect(ma.text).toBe(t0.text);
+  });
+
+  it('through short: a tenon 1" long in a through mortise reads `, 1/2" short of the far face; mortise through`, through the real lookup', () => {
+    const { depth: _d, ...rest } = mA;
+    const tA: Mortise = { ...rest, through: true };
+    const tB: Mortise = { ...tA, id: 'mb', from: 'min' };
+    const len = 1;
+    const r0: Board = {
+      ...createBoard({ name: 'Rail', posture: 'on-edge', rotation: 0, length: 10.5 + 2 * len, width: 3, thickness: 0.75, position: [-5.25 - len, 10, -0.375] }),
+      rectTenons: [sqTenon('t0', 'min', { length: len }), sqTenon('t1', 'max', { length: len })],
+    };
+    const doc = flatOf(post('Post A', -6, [tA]), post('Post B', 6, [tB]), r0);
+    const [a, , r] = doc.boards as [Board, Board, Board];
+    const map = trioMortiseTenons(doc.boards, doc.bandTypes);
+    expect(map.get(`${r.id}|tenon:t0`)!.relation).toEqual({ kind: 'short', by: 0.5 });
+    const of = lookup(map);
+    const t0 = feat(keyOf(r, IN, doc.bandTypes, of(r)), ':tenon:t0');
+    expect(t0.text).toBe('Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it, 1/2" short of the far face; mortise through');
+    expect(feat(keyOf(a, IN, doc.bandTypes, of(a)), ':mortise:ma').text).toBe(t0.text);
+  });
+
+  it('a loose tenon beside the M&T keeps `Loose tenon, …`; none of its mortises is in the map', () => {
+    const doc = migrateDocument({ ...createDocument('Mixed'), boards: [post('Post A', -6, [mA]), post('Post B', 6, [mB]), rail(), ...rawPair().boards] });
+    const flat = flatDocument(doc);
+    const map = trioMortiseTenons(flat.boards, flat.bandTypes);
+    expect(map.size).toBe(4);
+    for (const k of map.keys()) expect(k.startsWith('rail-b|') || k.startsWith('stile-l|')).toBe(false);
+    const look = planSlotJoints(doc, null);
+    const of = lookup(map);
+    for (const p of flat.boards.slice(3)) {
+      const fs = partFeatures(p, IN, flat.bandTypes, undefined, (id, fam) => look(p.id, id, fam), undefined, undefined, of(p));
+      const m = fs.find((f) => f.tags[0]!.includes(':mortise:'))!;
+      expect(m.text).toMatch(/^Loose tenon, /);
+      expect('corner' in m).toBe(false);
+    }
+    const a = flat.boards[0]!;
+    expect(feat(keyOf(a, IN, flat.bandTypes, of(a)), ':mortise:ma').text).toBe(JOINT);
   });
 });

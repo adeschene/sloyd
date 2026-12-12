@@ -137,6 +137,14 @@ export { checked };
  *  end carries an end miter, `; shoulders at the end-cut angle` (the shoulder is parallel to the tip). */
 export function rectTenonText(b: Board, t: RectTenon, units: Units, vertical = true): string {
   const f = (n: number) => formatLength(n, units);
+  // Round-edged cut tenons (fu 926, spec §8; a draft for the copy review fu 928): a round tenon says so first.
+  return `${t.ends === 'round' ? 'Round-edged tenon' : 'Tenon'} ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${tenonExtras(b, t, units, vertical)}`;
+}
+
+/** What follows `length includes it` in a tenon's words: the wedge kerfs, the haunch and, for an end miter, `; shoulders at the end-cut angle`
+ *  (the shoulder is parallel to the tip). THE one home, shared by `rectTenonText` and `mortiseTenonKeyText` (fu 714). */
+function tenonExtras(b: Board, t: RectTenon, units: Units, vertical: boolean): string {
+  const f = (n: number) => formatLength(n, units);
   const cut = endCutOf(b, t.end);
   const mitred = cut !== null && cut !== 'other';
   const n = t.wedges;
@@ -147,8 +155,7 @@ export function rectTenonText(b: Board, t: RectTenon, units: Units, vertical = t
   const edge = haunchEdge(vertical ? b : undefined, t.haunchFrom ?? 'min');
   const haunch = t.haunchFrom === undefined || t.haunchLength === undefined ? ''
     : `, with a ${f(t.haunchLength)} haunch${(t.haunchInset ?? 0) > 0 ? ` stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
-  // Round-edged cut tenons (fu 926, spec §8; a draft for the copy review fu 928): a round tenon says so first.
-  return `${t.ends === 'round' ? 'Round-edged tenon' : 'Tenon'} ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${haunch}${mitred ? '; shoulders at the end-cut angle' : ''}`;
+  return `${kerfs}${haunch}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */
@@ -172,13 +179,19 @@ function dominoSized(m: Mortise): boolean {
 export function mortiseText(m: Mortise, units: Units, b?: Board, vertical = true): string {
   const f = (n: number) => formatLength(n, units);
   const across = acrossOf(m);
-  const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
   const size = dominoSized(m) ? `for a ${dominoName(m.domino!)}`
     : m.through ? `${f(m.short)} × ${f(m.long)}, through,` : `${f(m.short)} × ${f(m.long)} × ${f(m.depth ?? 0)} deep`;
+  // A shop-made round-ended mortise (fu 898; a draft for the copy review) says so; a Domino's size already does.
+  return `${m.ends === 'round' && !m.domino ? 'Round-ended mortise' : 'Mortise'} ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${mortiseExtras(m, units, b, vertical)}`;
+}
+
+/** What follows a mortise's position words: the chopping tilt (a hole row's words), the turn in degrees and the stepped slot. THE one
+ *  home, shared by `mortiseText` and `mortiseTenonKeyText` (fu 714). */
+function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical: boolean): string {
+  const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
   const words = stepWords(m, units, b, vertical);
   const step = words ? `, ${words}` : '';
-  // A shop-made round-ended mortise (fu 898; a draft for the copy review) says so; a Domino's size already does.
-  return `${m.ends === 'round' && !m.domino ? 'Round-ended mortise' : 'Mortise'} ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}`;
+  return `${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}`;
 }
 
 /** Where a tenon seated in a THROUGH mortise ends against the far face (through-tenons spec §7.3; new copy, to the copy-review
@@ -186,6 +199,21 @@ export function mortiseText(m: Mortise, units: Units, b?: Board, vertical = true
  *  tenon line and the Plans key), never on the cut list. */
 export function throughRelationText(r: ThroughRelation, units: Units): string {
   return r.kind === 'flush' ? 'flush' : r.kind === 'proud' ? `proud ${formatLength(r.by, units)}` : `${formatLength(r.by, units)} short of the far face`;
+}
+
+/**
+ * The Plans key's ONE line for a seated tenon and its mortise (fu 714; spec §4, a draft for a copy review):
+ * `Mortise and tenon <T> × <W>: tenon <L> long — length includes it<tenon extras><, relation>; mortise <D> deep | through<mortise extras>`.
+ * Composed from `rectTenonText`'s and `mortiseText`'s own clauses (`tenonExtras`, `mortiseExtras`), the through relation after the
+ * tenon's. No position words: the tag points at the joint. Takes the objects, never checks the seat (`mortiseJointsOf` does).
+ * The haunch and step edge words read the boards given, with the default `vertical`.
+ * The step words read the trio part passed in (not `geometryBoard`): equal for any unfaulted seated mortise.
+ */
+export function mortiseTenonKeyText(tb: Board, t: RectTenon, mb: Board, m: Mortise, relation: ThroughRelation | null, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  const rel = relation ? `, ${throughRelationText(relation, units)}` : '';
+  return `${t.ends === 'round' ? 'Round-edged mortise and tenon' : 'Mortise and tenon'} ${f(t.thickness)} × ${f(t.width)}: tenon ${f(t.length)} long — length includes it${tenonExtras(tb, t, units, true)}${rel}`
+    + `; mortise ${m.through ? 'through' : `${f(m.depth ?? 0)} deep`}${mortiseExtras(m, units, mb, true)}`;
 }
 
 /**
