@@ -111,6 +111,19 @@ describe('MaterialsDialog — the band library (fu 399)', () => {
     expect(plan.bandLibrary).toBeNull();
   });
 
+  it('a library entry on a wood this project lacks: the note reads so and offers no button; with the wood in the project it does and Save succeeds', async () => {
+    const mine: BandType = { ...teakEdging, material: 'maple' };
+    const lib: BandType = { ...teakEdging, thickness: 0.3 };
+    open({ bandTypes: [BUILT_IN_BAND, mine], bandLibrary: [lib] });
+    expect(section().getByText('Differs from your library — its wood is not in this project')).toBeInTheDocument();
+    expect(section().queryByRole('button', { name: 'Use library version' })).toBeNull();
+    cleanup();
+    const { onSave } = open({ bandTypes: [BUILT_IN_BAND, mine], bandLibrary: [lib], solids: [...solids, 'm-s-teak'] });
+    fireEvent.click(section().getByRole('button', { name: 'Use library version' }));
+    const plan = await saved(onSave);
+    expect(plan.bandTypes).toEqual([BUILT_IN_BAND, lib]);
+  });
+
   it('deleting a library row marks it (Undo delete), with no usage refusal, and sends it removed', async () => {
     const { onSave } = open({ bandLibrary: [walnutTape, cherryTape] });
     fireEvent.click(section().getByRole('button', { name: 'Delete Walnut tape from your library' }));

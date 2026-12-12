@@ -3574,6 +3574,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (readOnly()) return null;
       const adopted = adoptedBand(get().doc, type, sides.length === 0 ? undefined : adopt); // no sides, no adoption: nothing would use the type
       if (adopted === 'refused') return null;
+      // Fu 399 M4: a type neither in the project nor adopted by this call would be written as a dangling reference; write nothing.
+      if (type !== null && adopted === null && !get().doc.bandTypes.some((t) => t.id === type)) return null;
       // Judged against the document WITH the adopted type and wood, so a joint refusal sees the edging it would add.
       const judged = withAdoptedBand(get().doc, adopted);
       const world = worldParts(judged);

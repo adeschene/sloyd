@@ -31,6 +31,21 @@ function expectIgnoredRefusal(run: () => string | null) {
   expect(s().past.length).toBe(n);
 }
 
+describe('setBands refuses a type the project lacks and the call does not adopt (M4)', () => {
+  it('an unknown id with no adopt writes nothing', () => {
+    expectIgnoredRefusal(() => s().setBands(['a'], SIDE, 'no-such-type'));
+  });
+  it('a mismatched adopt writes nothing', () => {
+    expectIgnoredRefusal(() => s().setBands(['a'], SIDE, 'no-such-type', { type: TAPE, materials: [] }));
+  });
+  it('a removal and a known project type still write', () => {
+    s().setBands(['a'], SIDE, BUILT_IN_BAND.id);
+    expect(bands('a')).toEqual([{ side: SIDE[0], type: BUILT_IN_BAND.id }]);
+    s().setBands(['a'], SIDE, null);
+    expect(bands('a')).toEqual([]);
+  });
+});
+
 describe('setBands adopts a library band type', () => {
   it('a tape pick: ONE edit appends the type at the end and bands the part; one undo removes both', () => {
     const before = s().doc;

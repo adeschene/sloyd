@@ -67,7 +67,19 @@ describe('band library rows (fu 399)', () => {
     });
     it('the built-in row says nothing, even edited', () => {
       const rows = rowsOf([BUILT_IN_BAND], []).map((r) => edit(r, { price: '9', name: 'Maple' }));
-      expect(bandRowNotes(rows[0]!, rows, [{ ...maple, id: 'z' }], [])).toEqual({ notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false, woodMissing: false });
+      expect(bandRowNotes(rows[0]!, rows, [{ ...maple, id: 'z' }], [])).toEqual({ notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false, woodMissing: false, libraryVersionUsable: false });
+    });
+    it('libraryVersionUsable: a tape or a wood in solids, not a wood the project lacks', () => {
+      const note = (project: BandType, lib: BandType) => {
+        const rows = rowsOf([project], [lib]);
+        return bandRowNotes(rows[0]!, rows, [lib], null, solids).libraryVersionUsable;
+      };
+      expect(note(maple, { ...maple, material: 'm-s-x' })).toBe(false);
+      expect(note(tape, { ...tape, pricePerFoot: 1 })).toBe(true);
+      expect(note(oak, { ...maple, id: 'o', material: 'maple' })).toBe(true);
+      expect(note(oak, { ...maple, id: 'o', material: 'm-s-y' })).toBe(false);
+      const rows = rowsOf([maple], [{ ...maple, material: 'm-s-y' }]);
+      expect(bandRowNotes(rows[0]!, rows, [{ ...maple, material: 'm-s-y' }], null, [...solids, 'm-s-y']).libraryVersionUsable).toBe(true);
     });
     it('sameNameAsProject (case-insensitive, after cleanName) and libraryClash', () => {
       const rows = rowsOf([{ ...maple, id: 'p', name: 'Maple' }], [{ ...oak, name: 'MAPLE' }]);

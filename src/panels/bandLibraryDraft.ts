@@ -31,9 +31,13 @@ const live = (rows: readonly BandRow[]) => rows.filter((r) => !r.deleted);
 const builtIn = (r: BandRow) => r.id === BUILT_IN_BAND_ID;
 
 /** What a row says about the library. The built-in row says nothing. `woodMissing`: a solid whose draft wood is a custom `m-s-…`
- *  material the browser's material library lacks (null = unreadable, never missing). */
-export function bandRowNotes(r: BandRow, rows: readonly BandRow[], library: readonly BandType[], woodLibrary: readonly CustomMaterial[] | null) {
-  const none = { notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false, woodMissing: false };
+ *  material the browser's material library lacks (null = unreadable, never missing). `libraryVersionUsable`: the library entry this row would take is a tape, or a
+ *  solid whose wood is in `solids` (the project's usable solids; omitted = not judged, usable): else "Use library version" would copy
+ *  a wood Save refuses ("Edging comes from solid wood."), so the dialog offers no button. */
+export function bandRowNotes(
+  r: BandRow, rows: readonly BandRow[], library: readonly BandType[], woodLibrary: readonly CustomMaterial[] | null, solids?: readonly string[],
+) {
+  const none = { notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false, woodMissing: false, libraryVersionUsable: false };
   if (builtIn(r)) return none;
   const lib = library.find((t) => t.id === r.id);
   const parsed = fromDraft(r);
@@ -45,6 +49,7 @@ export function bandRowNotes(r: BandRow, rows: readonly BandRow[], library: read
     sameNameAsProject: r.source === 'library' && live(rows).some((o) => o.source !== 'library' && keyOf(o.draft.name ?? '') === key),
     libraryClash: r.source !== 'library' && key !== '' && library.some((t) => t.id !== r.id && keyOf(t.name) === key),
     woodMissing: wood.startsWith('m-s-') && woodLibrary !== null && !woodLibrary.some((m) => m.id === wood),
+    libraryVersionUsable: lib !== undefined && (lib.kind === 'tape' || solids === undefined || solids.includes(lib.material)),
   };
 }
 

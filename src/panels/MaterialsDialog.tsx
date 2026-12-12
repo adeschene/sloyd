@@ -497,7 +497,7 @@ export function MaterialsDialog({
         const own = libraryRow && r.original?.kind === 'solid' ? [r.original.material] : [];
         const options = [...new Set([...solids, ...own, r.draft.material ?? ''])];
         // No library note while the band library is unreadable; the wood note needs a readable MATERIAL library.
-        const notes = bandFailed ? null : bandRowNotes(r, bandRows, bandLibrary, libFailed ? null : library);
+        const notes = bandFailed ? null : bandRowNotes(r, bandRows, bandLibrary, libFailed ? null : library, solids);
         return (
           <Fragment key={r.id}>
           {libraryRow && bandRows[i - 1]?.source !== 'library' && <h4 className="material-note">Your library</h4>}
@@ -536,9 +536,13 @@ export function MaterialsDialog({
               </span>
             )}
             {notes && !r.deleted && notes.differs && (
-              <span className="material-note">Differs from your library{' '}
-                <button onClick={() => setBandRow(r.id, (x) => libraryVersionOfBand(x, bandLibrary))}>Use library version</button>
-              </span>
+              notes.libraryVersionUsable ? (
+                <span className="material-note">Differs from your library{' '}
+                  <button onClick={() => setBandRow(r.id, (x) => libraryVersionOfBand(x, bandLibrary))}>Use library version</button>
+                </span>
+              ) : (
+                <span className="material-note">Differs from your library — its wood is not in this project</span>
+              )
             )}
             {notes && !r.deleted && notes.libraryClash && (
               <span className="material-note">Your library has another band type called "{(r.draft.name ?? '').trim()}"</span>
