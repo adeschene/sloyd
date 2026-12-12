@@ -9331,3 +9331,18 @@ helper file renamed for case-insensitive disks, and Buying sorting the table. Th
 Critical/Important issue. Its M1 (the too-thick note naming a size thicker than the part when planed sizes do not rise) was
 re-graded and fixed, and that raised fu 271's own loose wording (`a 4" part … thicker than 16/4`). The user ruled "planes to"
 everywhere. Minors are fu 1050.
+
+## Add false front: fu 641 (merge `0d4c1f65`, not yet deployed)
+
+The user chose sizing from the box and approved a short spec. The build ran inline in three tasks:
+- a pure planner, `falseFront.ts`, with a gate, the part and the countersunk screw rows;
+- the store's `addFalseFront`, modelled on `addApron` (the part set at its WORLD place, fu 931's lesson);
+- a collapsed False front section in Properties.
+
+The gate turned out to pass any outer panel of a box, because geometry cannot tell a front from a side; the section is
+collapsed for that reason. The browser check found the section mounted in the multi-part view, where one selected front never
+reached it. The fresh reviewer then found something Claude's own fixture had hidden: the outline took any touching part, so a
+drawer resting on a cabinet bottom got a cabinet-wide false front. The outline is now the front plus the parts at its ends.
+The reviewer also found that the overlap check covered only the first placement of a drawer placed twice. Both are fixed with
+tests. Three questions went to the user (fu 1052): the section on every outer panel; refusing overlaps where Add apron notes
+them; and a false front reaching below the floor.

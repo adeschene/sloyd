@@ -9385,6 +9385,7 @@ separate false front, broad face to broad face over a drawer box, checks clean (
 hardware, are not built.
 **Status:** open (ask first).
 **Status:** BUILT 2026-12-12 on branch `false-front` (the user picked it, ruled "from the box" and approved the spec `docs/superpowers/specs/2026-12-12-sloyd-false-front-design.md`; no schema change; NOT merged, NOT deployed). A collapsed False front section in Properties for one part with a decidable outside face; the part sized to the box outline plus the overlaps (1/2", 1/2", 3/4" defaults), optionally four countersunk screws linked to a `Screw` type; one undo entry. Browser check `docs/browser-verification-false-front.md` (it found the section mounted in the multi-part view: fixed). Copy: fu 1051. Residue: fu 1052.
+**Status:** MERGED 2026-12-12 (`0d4c1f65`; the merged tree identical to the branch; full suite 658 files, 19356 passed + 3 todo, the only reds two `curvesPerf` timing guards on a loaded run, 34/34 twice alone; build green). Final review (fresh, opus): C1 (the outline took any touching part, a cabinet bottom gave a 31" front) and I2 (the overlap checked one placement) fixed with tests; I3 (below the floor) asked of the user (fu 1052e). NOT deployed (awaits the user's "merge and deploy"); no schema change.
 
 **642. Lipped fronts on through dovetails (and on box joints) (spec §2 non-goal, §11).** A lipped corner is always half-blind (a
 lipped corner is a half-blind corner whose lap is the lip's thickness). A lip on a through-dovetailed or box-jointed front would show the
