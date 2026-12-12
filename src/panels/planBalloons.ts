@@ -27,9 +27,13 @@ export interface Anchors { anchors: Anchor[]; hidden: number[] }
  * cascaded balloon cut through its neighbours).
  */
 export interface PlacedBalloon { number: number; side: BalloonSide; centre: P2; elbow: P2; anchor: P2 }
+/** A placed key balloon (hardware balloons spec §4–5), in SVG coordinates: one elbow, a leader end per visible placement. */
+export interface PlacedKey { key: string; side: BalloonSide; centre: P2; elbow: P2; anchors: P2[] }
 export interface BalloonLayout {
   scale: number; width: number; height: number; at: Placement;
   radius: number; placed: PlacedBalloon[]; unplaced: number[];
+  /** Key balloons (fu 667) and the keys with no room, in key order; both empty without keys. */
+  keys: PlacedKey[]; unplacedKeys: string[];
 }
 
 const length = (s: Seg2) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
@@ -41,37 +45,71 @@ const length = (s: Seg2) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
  * zero-length segment adds nothing to a total and loses to any real one, so it can never be the anchor.
  */
 export function anchorsFor(d: Drawing, rows: readonly BalloonRow[]): Anchors {
+  const byPart = visibleByPart(d);
+  const midX = (d.bounds.min[0] + d.bounds.max[0]) / 2;
+  const anchors: Anchor[] = [];
+  const hidden: number[] = [];
+  for (const row of rows) {
+    if (row.boardIds.length === 0) continue; // a strip row draws no part (edge banding spec §4.2): no balloon, not hidden
+    const at = anchorOf(byPart, row.boardIds);
+    if (!at) { hidden.push(row.number); continue; }
+    anchors.push({ number: row.number, side: at[0] < midX ? 'left' : 'right', at });
+  }
+  return { anchors, hidden };
+}
+
+function visibleByPart(d: Drawing): Map<string, Seg2[]> {
   const byPart = new Map<string, Seg2[]>();
   for (const s of d.visible) {
     const list = byPart.get(s.part);
     if (list) list.push(s);
     else byPart.set(s.part, [s]);
   }
+  return byPart;
+}
+
+/** §3.1's anchor over a set of parts: the part with the most visible line (a tie: the first listed), the midpoint of its longest
+ *  visible segment (a tie: the first drawn); null when none has a visible (non-zero) segment. */
+function anchorOf(byPart: ReadonlyMap<string, Seg2[]>, ids: readonly string[]): P2 | null {
+  let best: Seg2[] | null = null;
+  let bestLength = 0;
+  for (const id of ids) {
+    const segs = byPart.get(id);
+    if (!segs) continue;
+    const total = segs.reduce((t, s) => t + length(s), 0);
+    if (total > bestLength) { best = segs; bestLength = total; }
+  }
+  if (!best) return null;
+  let longest = best[0]!;
+  for (const s of best) if (length(s) > length(longest)) longest = s;
+  return [(longest.a[0] + longest.b[0]) / 2, (longest.a[1] + longest.b[1]) / 2];
+}
+
+/** A hardware key to balloon (hardware balloons spec §2, fu 667): its key and its placements, each as world part ids. */
+export interface KeyBalloonRow { key: string; placements: readonly (readonly string[])[] }
+/** A key's anchors, in DRAWING coordinates: one per placement with a visible line, in placement order. */
+export interface KeyAnchor { key: string; side: BalloonSide; at: P2[] }
+export interface KeyAnchors { anchors: KeyAnchor[]; hidden: string[] }
+
+/** Each key's anchors (hardware balloons spec §3): every placement anchors as a cut-list row does (`anchorOf`); a placement with
+ *  no visible line has no leader; a key with none is `hidden`. Its side is its FIRST visible placement's. */
+export function keyAnchorsFor(d: Drawing, keys: readonly KeyBalloonRow[]): KeyAnchors {
+  const byPart = visibleByPart(d);
   const midX = (d.bounds.min[0] + d.bounds.max[0]) / 2;
-  const anchors: Anchor[] = [];
-  const hidden: number[] = [];
-  for (const row of rows) {
-    if (row.boardIds.length === 0) continue; // a strip row draws no part (edge banding spec §4.2): no balloon, not hidden
-    let best: Seg2[] | null = null;
-    let bestLength = 0;
-    for (const id of row.boardIds) {
-      const segs = byPart.get(id);
-      if (!segs) continue;
-      const total = segs.reduce((t, s) => t + length(s), 0);
-      if (total > bestLength) { best = segs; bestLength = total; }
-    }
-    if (!best) { hidden.push(row.number); continue; }
-    let longest = best[0]!;
-    for (const s of best) if (length(s) > length(longest)) longest = s;
-    const at: P2 = [(longest.a[0] + longest.b[0]) / 2, (longest.a[1] + longest.b[1]) / 2];
-    anchors.push({ number: row.number, side: at[0] < midX ? 'left' : 'right', at });
+  const anchors: KeyAnchor[] = [];
+  const hidden: string[] = [];
+  for (const k of keys) {
+    const at: P2[] = [];
+    for (const ids of k.placements) { const a = anchorOf(byPart, ids); if (a) at.push(a); }
+    if (at.length === 0) { hidden.push(k.key); continue; }
+    anchors.push({ key: k.key, side: at[0]![0] < midX ? 'left' : 'right', at });
   }
   return { anchors, hidden };
 }
 
 /** One radius for every balloon on a figure: the widest number's measured box, plus the pad (inv 19). */
-export function balloonRadius(anchors: readonly Anchor[]): number {
-  const widest = Math.max(0, ...anchors.map((a) => labelWidth(String(a.number))));
+export function balloonRadius(anchors: readonly Anchor[], keys: readonly KeyAnchor[] = []): number {
+  const widest = Math.max(0, ...anchors.map((a) => labelWidth(String(a.number))), ...keys.map((k) => labelWidth(k.key)));
   return Math.max(widest, labelHeight()) / 2 + BALLOON_PAD;
 }
 
@@ -81,12 +119,12 @@ export function balloonRadius(anchors: readonly Anchor[]): number {
  * The figure grows past ISO_MAX_HEIGHT only for a column that needs it, up to TRIO_MAX_HEIGHT; rows past that are
  * `unplaced` (the lowest anchors in their column), listed in the figure's note.
  */
-export function layoutBalloons(d: Drawing, plan: Anchors): BalloonLayout {
+export function layoutBalloons(d: Drawing, plan: Anchors, keyPlan: KeyAnchors = NO_KEYS): BalloonLayout {
   const w = d.bounds.max[0] - d.bounds.min[0];
   const h = d.bounds.max[1] - d.bounds.min[1];
-  const radius = balloonRadius(plan.anchors);
+  const radius = balloonRadius(plan.anchors, keyPlan.anchors);
   const column = 2 * radius + COLUMN_CLEAR;
-  const count = (side: BalloonSide) => plan.anchors.filter((a) => a.side === side).length;
+  const count = (side: BalloonSide) => plan.anchors.filter((a) => a.side === side).length + keyPlan.anchors.filter((k) => k.side === side).length;
   const left = count('left') > 0 ? column : 0;
   const right = count('right') > 0 ? column : 0;
   const byW = w > 0 ? (PLAN_WIDTH - 2 * ISO_MARGIN - left - right) / w : Infinity;
@@ -104,6 +142,8 @@ export function layoutBalloons(d: Drawing, plan: Anchors): BalloonLayout {
 
   const placed: PlacedBalloon[] = [];
   const unplaced: number[] = [];
+  const keys: PlacedKey[] = [];
+  const unplacedKeys: string[] = [];
   for (const side of ['left', 'right'] as const) {
     const col = plan.anchors
       .filter((a) => a.side === side)
@@ -111,14 +151,34 @@ export function layoutBalloons(d: Drawing, plan: Anchors): BalloonLayout {
       .sort((p, q) => p.svg[1] - q.svg[1] || p.a.number - q.a.number);
     const kept = col.slice(0, fit);
     for (const x of col.slice(fit)) unplaced.push(x.a.number);
-    const ys = packRow(kept.map((x) => ({ centre: x.svg[1], width: 2 * radius })), ISO_MARGIN, ISO_MARGIN + contentH, BALLOON_GAP);
+    // Part balloons keep their room (spec §4: parts first); keys take what is left, the highest first (a tie: key order).
+    const keyCol = keyPlan.anchors
+      .map((k, i) => ({ k, i, svg: k.at.map(toSvg) }))
+      .filter((x) => x.k.side === side)
+      .sort((p, q) => p.svg[0]![1] - q.svg[0]![1] || p.i - q.i);
+    const keptKeys = keyCol.slice(0, fit - kept.length);
+    for (const x of keyCol.slice(fit - kept.length)) unplacedKeys.push(x.k.key);
+    // One packing per column, parts and keys together in anchor order (a tie: parts first, then number or key order).
+    const all = [
+      ...kept.map((x) => ({ y: x.svg[1], rank: 0, n: x.a.number, part: x, key: null })),
+      ...keptKeys.map((x) => ({ y: x.svg[0]![1], rank: 1, n: x.i, part: null, key: x })),
+    ].sort((p, q) => p.y - q.y || p.rank - q.rank || p.n - q.n);
+    const ys = packRow(all.map((x) => ({ centre: x.y, width: 2 * radius })), ISO_MARGIN, ISO_MARGIN + contentH, BALLOON_GAP);
     const cx = side === 'left' ? ISO_MARGIN + radius : width - ISO_MARGIN - radius;
     const ex = side === 'left' ? ISO_MARGIN + 2 * radius + COLUMN_CLEAR / 2 : width - ISO_MARGIN - 2 * radius - COLUMN_CLEAR / 2;
-    kept.forEach((x, i) => placed.push({ number: x.a.number, side, centre: [cx, ys[i]!], elbow: [ex, ys[i]!], anchor: x.svg }));
+    all.forEach((x, i) => {
+      if (x.part) placed.push({ number: x.part.a.number, side, centre: [cx, ys[i]!], elbow: [ex, ys[i]!], anchor: x.part.svg });
+      else keys.push({ key: x.key!.k.key, side, centre: [cx, ys[i]!], elbow: [ex, ys[i]!], anchors: x.key!.svg });
+    });
   }
   unplaced.sort((a, b) => a - b);
-  return { scale, width, height, at, radius, placed, unplaced };
+  const order = new Map(keyPlan.anchors.map((k, i) => [k.key, i]));
+  keys.sort((p, q) => order.get(p.key)! - order.get(q.key)!);
+  unplacedKeys.sort((p, q) => order.get(p)! - order.get(q)!);
+  return { scale, width, height, at, radius, placed, unplaced, keys, unplacedKeys };
 }
+
+const NO_KEYS: KeyAnchors = { anchors: [], hidden: [] };
 
 /** `7, 9` / `33–36, 40, 41`: runs of three or more collapse with an en dash. */
 export function numberList(ns: readonly number[]): string {
