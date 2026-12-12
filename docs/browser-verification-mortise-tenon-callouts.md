@@ -18,3 +18,7 @@ sheet read only; nothing was edited.
 per pair of legs, since the near and far joints coincide in the view. Each joint keeps its own tag (pushed clear), as box-joint
 corners do. Later in the session screenshots worked: in the Front view the eight `A` tags fan out four to a top corner, clear and
 readable; Side and Plan carry none. **The user's ruling (2026-12-12): keep one tag per joint.**
+
+**Copy review fu 1056 (2026-12-12, branch `copy-1056`):** on the dev server, Through tenons check 2 copy now reads `A Mortise and tenon
+5/16" × 2-1/2": tenon 1-3/4" long — length includes it, 2 wedge kerfs 1-5/16" deep, 1/16" kerf — make 2 wedges per tenon; mortise
+through; tenon flush with the far face (2×)`; a blind joint (Apron tenons check mm) is unchanged. PASS.

@@ -676,7 +676,7 @@ describe('the Plans key: a through tenon\'s relation words (through-tenons spec 
     act(() => useStore.getState().replaceDocument({ ...createDocument('T'), boards: [postA(), rail(1.75)] }));
     render(<PlansSheet onClose={() => {}} />);
     const lines = screen.queryAllByRole('listitem').map((l) => l.textContent ?? '');
-    expect(lines.filter((t) => t.includes('Mortise and tenon'))).toEqual(['A Mortise and tenon 1/2" × 1/2": tenon 1-3/4" long — length includes it, proud 1/4"; mortise through']);
+    expect(lines.filter((t) => t.includes('Mortise and tenon'))).toEqual(['A Mortise and tenon 1/2" × 1/2": tenon 1-3/4" long — length includes it; mortise through; tenon 1/4" proud of the far face']);
   });
 
   it('a stretcher stored in an assembly whose post is OUTSIDE it: the assembly\'s key still carries the relation', () => {
