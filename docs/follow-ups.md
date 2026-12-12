@@ -13876,3 +13876,14 @@ taken from a cap BORE CENTRE stores a part-local anchor on the bore's axis insid
 to a point inside the part (correct, but hidden). Left as is (Claude's call): the anchor is a real place, as a counterbore floor centre's;
 (g) an edit that makes a held cap `corner` coincide with a lattice point of another KIND drops the hold (the lattice point wins the dedupe,
 `sameSnapPoint` compares kind); a re-pick restores it. **Status:** open (record-only; ask before building).
+
+**1047. The snap pick's depth tie-break never fired on stacked points (found in the cap snaps browser check, fu 349, 2026-12-12).**
+`pickSnapPoint` broke only an EXACT screen-distance tie by depth. Points stacked along the view in an ortho standard view project a hair
+apart: float noise, and the Top view's deliberate `TOP_TILT` (1e-4 rad: about 0.003 px an inch of height at 24 px/in). So which one won was
+decided by which way the hair fell. Seen straight down with a Top section, the Rail's cut corner (0, 1.25, 0) lost to the bottom corner
+(0, 0, 0) under it, and a bore's mouth centre above the kept cut lost to the cut's centre. Fixed (Claude's call, the user having said "just
+dive in"): distances within `SCREEN_TIE_PX` (0.5 px: a cursor cannot aim between two points half a pixel apart) are a tie, broken by depth,
+nearer the camera first; past it, screen distance wins as before (design §3.1 unchanged). `snapPick.test.ts` pins both sides; mutated
+(tie 0 fails). Re-checked in the browser: the cut corner and, flipped, the mouth centre now win. **Status:** FIXED 2026-12-12 on branch
+`cap-snaps`.
+

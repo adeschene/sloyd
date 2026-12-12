@@ -99,3 +99,8 @@ A new snap colour; cap points on the Plans sheet or drawings; snapping while exp
 Tape from a mortise's floor corner in section to the part's face (reads the depth); Tape to a bore's centre on the cut;
 Move a part by its cap corner onto another part's corner; slide the section: a cap anchor goes, a lattice anchor stays;
 fu 350: markers on the removed side are not offered.
+
+## Found in the browser check
+
+fu 1047: the snap pick's depth tie-break now takes distances within half a pixel (`SCREEN_TIE_PX`), so a cut corner stacked over a
+bottom corner in a straight-down view is picked over it (`docs/browser-verification-cap-snaps.md`).
