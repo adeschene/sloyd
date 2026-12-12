@@ -1,6 +1,6 @@
 # Sloyd — snap points on section caps (fu 349)
 
-2026-12-12. Status: the user picked "349 Snap on section caps" from the ask-first set, then said "just dive in", so every call
+2026-12-12. Status: BUILT and DEPLOYED 2026-12-12 (merge `49c6e6a0`, `index-B0oo0spl.js`; browser check 7/7). The user picked "349 Snap on section caps" from the ask-first set, then said "just dive in", so every call
 below is Claude's (recorded with its reason). No schema change (`CURRENT_VERSION` stays 55; nothing new is stored: the section
 is view state, inv 51). Folds in fu 350 (the owed hand check of Move/Tape markers with a section on).
 

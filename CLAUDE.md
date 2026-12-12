@@ -527,7 +527,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 When an entry's status changes, change it here too; read an entry whole.
 
 - **Indexes in `docs/follow-ups.md`:** "Feature-sized set"; "Owed to the user (index)"; "Open, per round (index)".
-- **Open by decision:** ask first: 389; 349 FIXED and DEPLOYED 2026-12-12 (`49c6e6a0`); 417 FIXED and DEPLOYED 2026-12-11 (`f1d36891`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
+- **Open by decision:** ask first: 389; do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
 - **Read before touching:** 26a before the viewport; invs 38, 41 and fu 180–206 before `generate/joints/`; 322 before any
   `DESIGN_SCHEMA` change; 76 (hatch vs cross-hatch: the legend carries it).
 

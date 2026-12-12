@@ -9280,3 +9280,21 @@ check 4/4 with one paid run. The merged suite's one red was a `curvesPerf` timin
 
 Session close, the same day: the user asked for fu 946 (`cross-spawn`); it was 16 hours short of D18's two weeks, and the user chose
 to wait. The audit also showed a new low `minimatch` advisory, recorded as fu 1045 (eligible 2026-12-14).
+
+## Cap snaps: fu 349 and fu 1047 (merge `49c6e6a0`, DEPLOYED 2026-12-12, `index-B0oo0spl.js`)
+
+The user asked for more follow-ups, picked 349 (snap points on section caps) from the ask-first set and, at the first brainstorming
+question, said "just dive in": every design call is Claude's, recorded in the spec. `sectionSnapPointsFor` (`document/capSnaps.ts`)
+returns `snapPointsFor` first, then the cap's own points: where a drawn sharp line or a mortise edge crosses the plane at a corner of
+the cap outline, placed exactly on the plane, and a straight unheaded bore's centre cut across. Two test expectations were wrong
+first (a mortise's station and inset are measured to its centre), and a stepped mortise offered a false corner mid-run until the
+outline test became "a vertex where the outline turns". The fresh reviewer's one HIGH finding: with the plane lying in a face (a round
+tenon's shoulder, a round mortise's floor) every facet vertex was offered; in-plane segments are now skipped. A redundant exemption in
+`dropCapPointsIfGone` could not fail under mutation and was removed, the superset property pinned instead.
+
+The browser check (the user's Chrome, Claude driving) found fu 1047: in a straight-down Top view the cut corner lost to the bottom
+corner under it, because `pickSnapPoint` broke only EXACT screen ties by depth and the Top view's `TOP_TILT` parts stacked points by a
+few thousandths of a pixel. A first tolerance of 1e-3 px was measured too small against that tilt; it is half a pixel. Check 7/7 after
+it, fu 350's hand check re-run there. The exports guard caught `SCREEN_TIE_PX` exported with no importer; it was made private.
+Merged tree 19289 + 3 todo, build clean; deployed on the user's "merge and deploy", verified by curl. Residue fu 1046 (record-only).
+
