@@ -4,12 +4,19 @@ import type { BandType, Board, Mortise, SloydDocument } from '../document/docume
 /*
  * fu 783: the store's held-point survival test (`dropHeldIfGone`) reads a part's snap points with the document's band types, and
  * a band type edit (Materials & prices' `applyMaterials`) re-judges held points. Snap points do not change with band types today
- * (snapPoints.bandTypes.test.ts), so the calls are pinned: `snapPointsFor` is wrapped and its band type argument recorded.
+ * (snapPoints.bandTypes.test.ts), so the calls are pinned: the store's reader is wrapped and its band type argument recorded. Since
+ * fu 349 that reader is `sectionSnapPointsFor(board, section, bandTypes)` (it passes them on to `snapPointsFor`, one line in capSnaps.ts).
  */
 const calls = vi.hoisted(() => [] as unknown[]);
 vi.mock('../document/document', async (orig) => {
   const m = await orig<typeof import('../document/document')>();
-  return { ...m, snapPointsFor: (b: Board, t?: readonly BandType[]) => { calls.push(t); return m.snapPointsFor(b, t); } };
+  return {
+    ...m,
+    sectionSnapPointsFor: (b: Board, sec: Parameters<typeof m.sectionSnapPointsFor>[1], t?: readonly BandType[]) => {
+      calls.push(t);
+      return m.sectionSnapPointsFor(b, sec, t);
+    },
+  };
 });
 const { useStore } = await import('./store');
 const { createBoard, createDocument, snapPointsFor } = await import('../document/document');

@@ -17,6 +17,11 @@ export type Vec3 = [number, number, number];
  */
 export const PICK_RADIUS_PX = 12;
 
+/** Screen distances this close (px) are a tie, broken by depth: a cursor cannot aim between two points half a pixel apart. Not
+ *  smaller: the Top view's `TOP_TILT` (1e-4 rad) parts points stacked straight down by about 0.003 px an inch of height at
+ *  24 px/in, real geometry no user can see (fu 1047). */
+const SCREEN_TIE_PX = 0.5;
+
 export interface ProjectedPoint {
   /** Canvas pixels from the left edge. */
   x: number;
@@ -74,7 +79,10 @@ export type Projector = (at: [number, number, number]) => ProjectedPoint | null;
  * hands over a board-only array should not have to re-narrow what it already
  * knows — but do not read it as load-bearing for anything that compiles now.
  *
- * Ties in screen distance are broken by depth, nearer to the camera first.
+ * Ties in screen distance are broken by depth, nearer to the camera first. A tie is within `SCREEN_TIE_PX`, not exact: points
+ * that coincide on screen (a section cap's corner over the bottom corner of the same edge, seen straight down in an ortho view)
+ * project a hair apart (float noise, and the Top view's deliberate `TOP_TILT`), so an exact test left the pick to which way
+ * the hair fell (found in the cap snaps browser check, fu 1047).
  */
 export function pickSnapPoint<T extends SnapPoint>(
   candidates: T[],
@@ -83,25 +91,21 @@ export function pickSnapPoint<T extends SnapPoint>(
   radiusPx: number,
 ): T | null {
   let best: T | null = null;
-  // Seeded with the radius so "within range" and "better than what we have"
-  // are one comparison. Squared throughout — no square root is needed to
-  // order distances, and the boundary stays exact.
-  let bestDistSq = radiusPx * radiusPx;
+  // Seeded with the radius so "within range" and "better than what we have" are one comparison; the first candidate in range
+  // replaces the seed whatever its depth (the seed's depth is infinite).
+  let bestDist = radiusPx;
   let bestDepth = Number.POSITIVE_INFINITY;
 
   for (const candidate of candidates) {
     const projected = project(candidate.at);
     if (!projected) continue;
-    const dx = projected.x - cursor.x;
-    const dy = projected.y - cursor.y;
-    const distSq = dx * dx + dy * dy;
-    if (distSq > bestDistSq) continue;
-    // Strictly nearer on screen always wins. An exact tie — including the
-    // first candidate found, whose distance ties the seeded radius — falls
-    // through to depth.
-    if (distSq < bestDistSq || projected.depth < bestDepth) {
+    const dist = Math.hypot(projected.x - cursor.x, projected.y - cursor.y);
+    if (dist > radiusPx || dist > bestDist + SCREEN_TIE_PX) continue;
+    // Nearer on screen by more than the tie wins outright; within it (either way), nearer to the camera wins.
+    const tie = Math.abs(dist - bestDist) <= SCREEN_TIE_PX;
+    if (tie ? projected.depth < bestDepth : dist < bestDist) {
       best = candidate;
-      bestDistSq = distSq;
+      bestDist = tie ? Math.min(dist, bestDist) : dist;
       bestDepth = projected.depth;
     }
   }

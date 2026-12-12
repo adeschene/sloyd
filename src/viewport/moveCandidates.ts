@@ -1,5 +1,5 @@
-import { guideCandidates, isCovered, lineFaceCandidates, sharesStorageWith, snapPointsFor } from '../document/document';
-import type { BandType, Board, Guide, SnapPoint } from '../document/document';
+import { guideCandidates, isCovered, lineFaceCandidates, sectionSnapPointsFor, sharesStorageWith } from '../document/document';
+import type { BandType, Board, Guide, Section, SnapPoint } from '../document/document';
 import { visibleBoards, visibleGuides } from '../store/visibility';
 import { SCENE_EXTENT } from './extent';
 
@@ -20,7 +20,8 @@ import { SCENE_EXTENT } from './extent';
  * §4.2); withholding its points is what makes that legible — an ineligible
  * point draws no marker. commitSnapMove guards the same rule for the action.
  *
- * Both branches go through snapPointsFor (box lattice + cut-owned points);
+ * Both branches go through sectionSnapPointsFor (box lattice + cut-owned points, and with a section on the cap's own
+ * points, cap snaps spec §6: the same parts either way);
  * a cut point is most often a TARGET, on a part that is not selected.
  * GUIDES ARE TARGETS, NEVER GRAB SOURCES, so they appear after a grab only (their line crossings too, construction-lines spec §4),
  * and guides offer nothing while guides are off (`showGuides`, design §6) nor while one is HIDDEN (`hiddenGuideIds`,
@@ -48,8 +49,10 @@ export function moveCandidates(
   keyOf?: (path: string) => string | null,
   hiddenGuideIds: readonly string[] = [],
   bandTypes?: readonly BandType[],
+  section: Section | null = null,
 ): SnapPoint[] {
-  const pointsOf = (b: Board) => snapPointsFor(b, bandTypes);   // fu 783: judged with the band types, as drawn
+  // fu 783: judged with the band types, as drawn; fu 349: the section's cap points over the same parts.
+  const pointsOf = (b: Board) => sectionSnapPointsFor(b, section, bandTypes);
   // ONE filter, once, at the top (selectable-guides spec §3.5): a hidden guide offers no point, no crossing (lineCrossings
   // sees only these) and no line-face hit.
   const shownGuides = visibleGuides(guides, hiddenGuideIds);

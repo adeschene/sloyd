@@ -57,6 +57,7 @@
 | saved views | `document/views.ts`, `viewCamera.ts`, `ViewsFooter.tsx` (invs 43, 47) |
 | weight | `weight.ts`; text `units/quantity.ts` (inv 63) |
 | drawings | `drawing.ts` `drawView` (inv 47), `plans.ts`, `section.ts` (inv 51) |
+| section cap snap points | `capSnaps.ts` `sectionSnapPointsFor` (fu 349; invs 24, 51): read by `viewport/moveCandidates.ts`, `TapeTool.tsx` and the store's held-point survival (`dropHeldIfGone`, `dropCapPointsIfGone`) |
 | X-ray view | store `xray`/`setXray` (view state), `viewport/xray.ts` `fadedFor`, `ViewportControls.tsx` |
 | design checks / AI | `designCheck.ts` (inv 38, 39), `generated.ts`, `generate/` (inv 41) |
 | state | `store/store.ts` (inv 4, 24, 34, 42–47), `visibility.ts` (inv 43) |
@@ -1345,6 +1346,11 @@ src/
 │   │                     where `FACE_PROBE` along the line is in none of the part's bodies; a hit in a bore dropped by `holes.ts` `insideHole`; an axis line on
 │   │                     a face square to it ASSIGNS the plane's constant, inv 25), `lineFaceCandidates(guides, boards, extent)` (memoised by the callers on `doc`),
 │   │                     `keepsCandidate(section, p)` (inv 51). Owner: the line, the part on `board` (inv 24, 26). Perf guard `lineFacePerf.test.ts` (no → units)
+│   ├── capSnaps.ts       section cap snap points (fu 349, cap snaps spec; invs 24, 51): `sectionSnapPointsFor(board, section, bandTypes?)` is `snapPointsFor`
+│   │                     and then the cap's own points: each `partGeometry(b).edges` segment and each mortise's drawn rings (and, square-ended, walls;
+│   │                     a step's too) crossing the plane, board-local at the plane's coordinate, kept only at a CORNER of `sectionCaps`' outline (a
+│   │                     vertex where it turns), the section axis ASSIGNED `s.at`; a square headless bore's centre cut across it (`face-center`). None on a
+│   │                     leaning part. Deduped against the lattice. Tests capSnaps.test.ts, perf guard capSnaps.perf.test.ts, store store.capSnaps.test.ts (no → units)
 │   ├── planLines.ts      `planLines(lines, view, bounds)`: the Plans sheet's construction lines (round 2 §6): each line projected into a view and clipped to the
 │   │                     drawing's `bounds`; an end-on line draws nothing; pure, no → units
 │   ├── row.ts            rowLayout (gap/pitch/fit-across; refusal CODES; no rounding, inv 25)

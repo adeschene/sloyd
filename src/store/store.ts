@@ -3,14 +3,14 @@ import { visibleGuides } from './visibility';
 import { alignDeltas, alignToDeltas, distributeDeltas, itemExtents, pitchDeltas, spacedDeltas, targetCoordinate, type AlignItem, type AlignTarget } from '../document/align';
 import { stretchPlan } from '../document/stretch';
 import {
-  partsBounds, cleanName, validateHardwareLibrary, validateBandLibrary, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, snapPointsFor,
+  partsBounds, cleanName, validateHardwareLibrary, validateBandLibrary, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, sectionSnapPointsFor,
   linkPlan, sharedOf, sharedPatch, LINK_FIELDS, isShaped, pruneShapes,
   childrenOf, instanceAt, isCovered, itemPaths, parentPath, worldParts, mapWorld,
   translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
   toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment, unlinkParts,
 } from '../document/document';
 import { capEditSentence, capFault } from '../document/caps';
-import { validSection } from '../document/document';
+import { sectionAxisIndex, validSection } from '../document/document';
 import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, RectTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
 import type { LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
@@ -488,6 +488,9 @@ interface StoreState {
    * `hiddenIds` and `explode`: never in the document, never autosaved, no undo entry. `setSection` is its ONE writer
    * and refuses a non-finite position; nothing clamps `at` (an edit that leaves it outside the parts keeps it).
    * Reset only where `explode` is (the initial state and `replaceDocument`); undo, redo, `setTool` and Escape leave it.
+   * A held point that is a CAP point only (fu 349: not in its part's `snapPointsFor`) is re-judged against the new section's
+   * cap and dropped when gone (inv 24's "the feature underneath went", point-precise); every other held point is never judged
+   * here, so `goToView` clears no lattice or feature anchor (inv 43).
    */
   section: Section | null;
   setSection: (next: Section | null) => void;
@@ -1963,7 +1966,8 @@ export const useStore = create<StoreState>((set, get) => {
     const survives = (held: SnapPoint) => {
       const r = heldRoot(held);
       if (!board) return false;
-      if (r.owner.type === 'board') return (points ??= snapPointsFor(board, get().doc.bandTypes)).some((p) => sameSnapPoint(p, r));
+      // With a section on, a cap's own points too (fu 349, cap snaps spec §7): a held cap corner an edit keeps is kept.
+      if (r.owner.type === 'board') return (points ??= sectionSnapPointsFor(board, get().section, get().doc.bandTypes)).some((p) => sameSnapPoint(p, r));
       // A face hit (spec §3.2): the same line's hits on the post-edit part still include it.
       const line = get().doc.guides.find((g) => g.id === r.owner.id);
       return line !== undefined && isAnyLine(line) && lineFaceHits(line, board).some((p) => sameSnapPoint(p, r));
@@ -1987,6 +1991,40 @@ export const useStore = create<StoreState>((set, get) => {
     ) {
       set(patch);
     }
+  };
+
+  /**
+   * The section moved (fu 349, cap snaps spec §7; invs 24, 51): a held board-owned point is judged against its part's
+   * `sectionSnapPointsFor` under the CURRENT section and dropped when gone, `tapeAxis` with the anchor as in `dropHeldIfGone`.
+   * That list BEGINS with `snapPointsFor` whatever the section (pinned in capSnaps.test.ts), so only a CAP-only point can go: a
+   * lattice or feature point never does, so `goToView` (which calls `setSection`) clears no such anchor, and no hide or show
+   * clears the tape fields (inv 43); a held point on the removed side stays, as before. Guard-first: nothing held on a part,
+   * nothing built.
+   */
+  const dropCapPointsIfGone = (prev: Section | null) => {
+    const { grabbed, tapeAnchor, tapeHover, section } = get();
+    // Only a point ON the previous plane can be a cap point (its section coordinate is ASSIGNED `at`, capSnaps.ts), so a slider
+    // drag with a lattice point held builds nothing (review finding 3).
+    const onPrev = (h: SnapPoint) => prev !== null && heldRoot(h).at[sectionAxisIndex(prev.axis)] === prev.at;
+    const held = [grabbed, tapeAnchor, tapeHover].filter((h): h is SnapPoint => h !== null && heldRoot(h).owner.type === 'board' && onPrev(h));
+    if (held.length === 0) return;
+    const parts = worldParts(get().doc);
+    const bandTypes = get().doc.bandTypes;
+    const gone = (h: SnapPoint | null): boolean => {
+      if (h === null || !onPrev(h)) return false;
+      const r = heldRoot(h);
+      if (r.owner.type !== 'board') return false;
+      const id = r.owner.id;
+      const board = parts.find((b) => b.id === id);
+      if (!board) return false;                                   // not this rule's to judge (an edit's own clear handles it)
+      // `sectionSnapPointsFor` begins with `snapPointsFor` whatever the section, so a lattice or feature point is never gone here.
+      return !sectionSnapPointsFor(board, section, bandTypes).some((p) => sameSnapPoint(p, r));
+    };
+    const patch: { grabbed?: null; tapeAnchor?: null; tapeHover?: null; tapeAxis?: null } = {};
+    if (gone(grabbed)) patch.grabbed = null;
+    if (gone(tapeAnchor)) { patch.tapeAnchor = null; patch.tapeAxis = null; }
+    if (gone(tapeHover)) patch.tapeHover = null;
+    if (Object.keys(patch).length > 0) set(patch);
   };
 
   /**
@@ -2184,7 +2222,9 @@ export const useStore = create<StoreState>((set, get) => {
     setSection: (next) => {
       // The ONE section judge (fu 993 (f)): a finite `at`, a boolean `flip` and an axis the caps know, or nothing is set.
       if (next !== null && !validSection(next)) return;
+      const prev = get().section;
       set({ section: next });
+      dropCapPointsIfGone(prev);
     },
     setExplode: (amount) => {
       if (!Number.isFinite(amount) || get().gesturing) return;

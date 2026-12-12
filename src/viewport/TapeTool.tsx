@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Line } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { guideCandidates, isAnyLine, lineFaceCandidates, tapeLineFor, offsetPoint, sameSnapPoint, snapPointsFor, towardFor, worldParts, keepsCandidate } from '../document/document';
+import { guideCandidates, isAnyLine, lineFaceCandidates, tapeLineFor, offsetPoint, sameSnapPoint, sectionSnapPointsFor, towardFor, worldParts, keepsCandidate } from '../document/document';
 import type { SnapPoint } from '../document/document';
 // THE FIRST `viewport -> units` IMPORT in the repo. Legal under CLAUDE.md's
 // layer order — `units` is the bottom layer, `viewport` sits well above it —
@@ -120,7 +120,7 @@ export function TapeTool({ showGuides = true, hidden = false }: { showGuides?: b
    * (That is also why tapeAnchor is deliberately absent from the two
    * selection-based clears — design §4.2.)
    *
-   * snapPointsFor, NOT boardSnapPoints: a board's candidates are the box
+   * sectionSnapPointsFor (snapPointsFor, plus a section cap's own points, fu 349), NOT boardSnapPoints: a board's candidates are the box
    * lattice plus its cuts' shoulders since the cut-points round. Reaching for
    * boardSnapPoints here would silently make the tape unable to measure to a
    * dado shoulder — half of what this round and the last one unlock together.
@@ -136,7 +136,7 @@ export function TapeTool({ showGuides = true, hidden = false }: { showGuides?: b
       const shown = visibleBoards(boards, hiddenIds);
       const shownGuides = visibleGuides(guides, hiddenGuideIds);
       return [
-        ...shown.flatMap((b) => snapPointsFor(b, bandTypes)),
+        ...shown.flatMap((b) => sectionSnapPointsFor(b, section, bandTypes)),
         ...(showGuides ? guideCandidates(shownGuides, SCENE_EXTENT) : []),
         ...(showGuides ? lineFaceCandidates(shownGuides, shown, SCENE_EXTENT) : []),
       ].filter((p) => keepsCandidate(section, p));

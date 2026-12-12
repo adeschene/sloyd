@@ -79,6 +79,17 @@ describe('pickSnapPoint', () => {
     expect(pickSnapPoint([back, front], project, { x: 100, y: 100 }, 12)).toBe(front);
   });
 
+  it('breaks a NEAR tie (under SCREEN_TIE_PX, half a pixel) by depth too; past it, screen distance wins (fu 1047)', () => {
+    const back: SnapPoint = { kind: 'corner', at: [1, 0, 0], owner: { type: 'board', id: 'a' } };
+    const front: SnapPoint = { kind: 'corner', at: [2, 0, 0], owner: { type: 'board', id: 'b' } };
+    const noisy = projectorFrom({ 1: { x: 104, y: 100, depth: 0.9 }, 2: { x: 104 + 0.4, y: 100, depth: 0.1 } });
+    expect(pickSnapPoint([back, front], noisy, { x: 100, y: 100 }, 12)).toBe(front);
+    const noisyOther = projectorFrom({ 1: { x: 104 + 0.4, y: 100, depth: 0.9 }, 2: { x: 104, y: 100, depth: 0.1 } });
+    expect(pickSnapPoint([back, front], noisyOther, { x: 100, y: 100 }, 12)).toBe(front);
+    const apart = projectorFrom({ 1: { x: 104, y: 100, depth: 0.9 }, 2: { x: 104 + 0.6, y: 100, depth: 0.1 } });
+    expect(pickSnapPoint([back, front], apart, { x: 100, y: 100 }, 12)).toBe(back);
+  });
+
   it('prefers a nearer-on-screen candidate over a nearer-to-camera one', () => {
     const close = point([1, 0, 0]);
     const deep = point([2, 0, 0]);

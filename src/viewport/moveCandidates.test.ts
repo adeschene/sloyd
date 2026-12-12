@@ -1,4 +1,4 @@
-import { createBoard, createDocument, createGuide, itemKey, snapPointsFor } from '../document/document';
+import { createBoard, createDocument, createGuide, itemKey, sectionSnapPointsFor, snapPointsFor } from '../document/document';
 import type { Guide, SloydDocument, SnapPoint } from '../document/document';
 import { moveCandidates } from './moveCandidates';
 import { assemblyDoc } from '../document/treeFixtures';
@@ -16,6 +16,21 @@ describe('moveCandidates', () => {
     const points = moveCandidates(boards, guides, [a.id, b.id], [], false, true);
     expect(owners(points)).toEqual(new Set([a.id, b.id]));
     expect(points).toHaveLength(snapPointsFor(a).length + snapPointsFor(b).length);
+  });
+
+  // Cap snaps spec §6 (fu 349): with a section on, each part's cap points join its own, over the same parts in both branches.
+  it('with a section: the selected parts\' cap points before a grab, the targets\' after, never a hidden part\'s', () => {
+    // A section across x = 3 cuts a and b (both at x 0 … default length); c at x 40 is not cut.
+    const sec = { axis: 'side' as const, at: 3, flip: false };
+    const capCount = (p: typeof a) => sectionSnapPointsFor(p, sec).length - snapPointsFor(p).length;
+    expect(capCount(a)).toBeGreaterThan(0);
+    const before = moveCandidates(boards, guides, [a.id], [], false, true, undefined, [], undefined, sec);
+    expect(before).toHaveLength(snapPointsFor(a).length + capCount(a));
+    const after = moveCandidates(boards, guides, [a.id], [], true, false, undefined, [], undefined, sec);
+    expect(after.filter((p) => p.owner.id === b.id)).toHaveLength(snapPointsFor(b).length + capCount(b));
+    expect(after.filter((p) => p.at[0] === 3 && p.owner.id === a.id)).toEqual([]);
+    const hiddenB = moveCandidates(boards, guides, [a.id], [b.id], true, false, undefined, [], undefined, sec);
+    expect(hiddenB.filter((p) => p.owner.id === b.id)).toEqual([]);
   });
 
   it('before a grab with nothing selected: nothing is grabbable', () => {

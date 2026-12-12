@@ -78,9 +78,10 @@ export type { Nesting, NestedSheet } from './nesting';
 export { canonicalLine, guideCandidates, guideSnapPoints, heldBoard, heldRoot, lineDir, lineSpan, lineThrough, newLineOf, ownedByGuide, sameNewLine, tapeLineFor, offsetPoint, sameSnapPoint, snapPointsFor, tapeAxisFromKey, towardFor } from './snapPoints';
 export type { BoardSnapPoint, NewLine, SnapKind, SnapPoint } from './snapPoints';
 export { keepsCandidate, lineFaceCandidates } from './lineFaces';
+export { sectionSnapPointsFor } from './capSnaps';
 export { partBounds, partsBounds } from './worldBounds';
 export { leanMap } from './lean';
-export { keptBySection, sectionPlaneOf, sectionSpan, sectionCaps, validSection } from './section';
+export { keptBySection, sectionAxisIndex, sectionPlaneOf, sectionSpan, sectionCaps, validSection } from './section';
 export { unionLoops } from './outline';
 export type { Section, SectionAxis } from './section';
 
