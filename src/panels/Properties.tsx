@@ -559,8 +559,6 @@ function GroupProperties({ library, bandLibrary, hardwareLibrary, onNewMaterial,
       {boards.length >= 2 && <DovetailsSection ids={selectedIds} />}
       {/* Splined miters spec §7.2: beside Dovetails; renders nothing without a mitered corner. */}
       {boards.length >= 1 && <SplineMiters ids={selectedIds} />}
-      {/* fu 641: one part with a decidable outside face; renders nothing otherwise (and collapsed when it shows). */}
-      {boards.length === 1 && selectedIds.length === 1 && <FalseFront id={boards[0]!.id} />}
       {/* Keyed miters spec §7.2: directly below Spline the miters; renders nothing without a mitered corner. */}
       {boards.length >= 1 && <KeyMiters ids={selectedIds} />}
       {/* Dowelled miters spec §7.3: directly below Key the miters; renders nothing without a mitered corner. */}
@@ -887,6 +885,8 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       <StretcherReadout board={board} notes={addedNotes} />
       <ApronReadout board={board} notes={apronNotes} />
       <CamJointReadout board={board} />
+      {/* fu 641: renders nothing unless the part has a decidable outside face (collapsed when it shows). */}
+      <FalseFront id={board.id} />
       <Curves board={board} />
       <Profiles board={board} />
       <Banding boards={[board]} onNewBandType={onNewBandType} bandLibrary={bandLibrary} materialLibrary={library} />

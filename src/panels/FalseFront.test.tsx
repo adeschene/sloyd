@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { FalseFront } from './FalseFront';
+import { Properties } from './Properties';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import { worldParts } from '../document/tree';
@@ -30,6 +31,16 @@ describe('False front section (fu 641)', () => {
     setup({ ...createDocument('Lone'), boards: [createBoard({ id: 'p', posture: 'on-edge' })] });
     const { container } = render(<FalseFront id="p" />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('Properties shows it for one selected front, and not for two selected parts (the mount)', () => {
+    setup();
+    const { unmount } = render(<Properties />);
+    expect(toggle()).toBeInTheDocument();
+    unmount();
+    useStore.setState({ selectedIds: ['f', 'b'] });
+    render(<Properties />);
+    expect(screen.queryByRole('button', { name: /^False front/ })).toBeNull();
   });
 
   it('opens on the defaults: 1/2", 1/2", 3/4", Screw it on (4 screws) ticked', () => {
