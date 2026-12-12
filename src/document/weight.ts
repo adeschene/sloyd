@@ -7,6 +7,7 @@ import { splineFills } from './splines';
 import { keyFills } from './keyedMiters';
 import { hasMiterKeys } from './miterKeys';
 import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
+import { hasWedges, unwedged } from './wedges';
 
 /**
  * Weight (weight spec §4; invariant 63): the ONE place it is computed. The wood the MODEL keeps — every body
@@ -27,6 +28,9 @@ import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
  *   (`splineFills`, `keyedMiters.ts` `keyFills`, then `looseTenons.ts` `looseFills`, each gated on its feature), so a slot-free,
  *   key-free, loose-free document is as before. A loose tenon is an EQUAL-VOLUME swap (its mortises' engaged wood weighed as
  *   the tenon's material: a pick both halves store alike, else part A's (fu 900); nothing on a side whose material is the tenon's).
+ *   A WEDGE (fu 751) puts its kerfs' wood back: `wedgeFills`, one EMPTY fill of NEGATIVE volume per part with a built wedged
+ *   tenon (gated on `hasWedges`), its unwedged twin's wood less its own, so the part weighs what the twin does, at its own
+ *   density (nothing when it has none).
  * - Hardware (fu 522): a SEPARATE term, `hardwareWeight` (counts from `hardware.ts`, inv 55; each type's per-piece `weight`), added to
  *   the wood by the project line, Plans and Properties (`withHardware`). The WOOD total is the sum of the cut list's groups;
  *   `weightOf`, `weightByMaterial`, `stockWeight(s)` and Buying are wood only.
@@ -77,7 +81,8 @@ export function stripWeight(s: Strip, catalog: MaterialCatalog): number | null {
 }
 
 /** One fill of a part (`jointFills`): cubic inches of its wood a spline, key or loose tenon of `material` fills; `material: null`
- *  an EMPTY slot or kerf (fu 794, 809): the wood is gone and nothing fills it. */
+ *  an EMPTY slot or kerf (fu 794, 809): the wood is gone and nothing fills it. A NEGATIVE `volume` (always `material: null`) is
+ *  wood RESTORED at the part's own density: wedges filling their kerfs (fu 751, `wedgeFills`); every reader is linear in it. */
 export type SplineFill = { volume: number; material: string | null };
 /** Every part's fills, by flat board id (`splineFills`); computed ONCE per weighing and passed down. */
 export type SplineFills = ReadonlyMap<string, readonly SplineFill[]>;
@@ -140,7 +145,7 @@ const rank = (ids: readonly string[], id: string) => {
 
 /**
  * Every part's fills, by flat board id: its spline fills (`splineFills`), then its key fills (`keyedMiters.ts` `keyFills`, keyed
- * miters spec §6), then its loose tenon fills (`looseTenons.ts` `looseFills`, fu 674 spec §5), the lists JOINED per part (a part may carry slots at one end and kerfs at the other: never one replacing the
+ * miters spec §6), then its loose tenon fills (`looseTenons.ts` `looseFills`, fu 674 spec §5), then its wedge fills (`wedgeFills`, fu 751), the lists JOINED per part (a part may carry slots at one end and kerfs at the other: never one replacing the
  * other). Each term is gated on its feature's presence, so a slot-free or key-free document computes exactly what it did. The ONE
  * fills source for the cut list, `weightOf` and `selectionWeight`, so the three agree. `loose` is the document's loose joints when
  * the caller has already recognised them (the cut list, which lists the tenons too: one recogniser run per build); omitted, they
@@ -151,6 +156,24 @@ export function jointFills(flat: FlatDocument, loose?: readonly LooseJoint[]): S
   const out = flat.boards.some((b) => b.miterSlots?.length || b.biscuitSlots?.length) ? splineFills(flat) : new Map<string, SplineFill[]>();
   if (flat.boards.some(hasMiterKeys)) for (const [id, l] of keyFills(flat)) out.set(id, [...(out.get(id) ?? []), ...l]);
   if (loose ? loose.length > 0 : hasLooseCandidates(flat)) for (const [id, l] of looseFills(flat, loose)) out.set(id, [...(out.get(id) ?? []), ...l]);
+  if (flat.boards.some(hasWedges)) for (const [id, l] of wedgeFills(flat)) out.set(id, [...(out.get(id) ?? []), ...l]);
+  return out;
+}
+
+/**
+ * The wedges' wood (fu 751, wedge pieces spec "Weight"; inv 63), by flat board id: per part with a BUILT wedged tenon, ONE empty
+ * fill of NEGATIVE volume, `-(woodVolume(unwedged twin) - woodVolume(part))`: exactly the wood its kerfs carve, by construction
+ * (round ends, where a kerf cuts only a chord of the stadium, and any tip or shoulder angle alike). Every fills reader takes
+ * `-pounds(volume, own)` for an empty fill, so the wood comes back at the part's own density (nothing when it has none) in
+ * `fillDelta` and `weightByMaterial` alike: a wedged part weighs what its unwedged twin does. A faulted tenon draws no kerfs and
+ * takes no fill. Both volumes are memoised on the cached geometry, so each distinct part's twin is built once.
+ */
+function wedgeFills(flat: FlatDocument): Map<string, SplineFill[]> {
+  const out = new Map<string, SplineFill[]>();
+  for (const b of flat.boards) {
+    if (!hasWedges(b)) continue;
+    out.set(b.id, [{ volume: -(woodVolume(unwedged(b)) - woodVolume(b)), material: null }]);
+  }
   return out;
 }
 

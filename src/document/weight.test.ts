@@ -5,7 +5,9 @@ import { clipConvex, partGeometry, type Body, type BodyFace } from './bodies';
 import { bodyVolume } from './bodies';
 import { arcChords, arcOf, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE } from './curves';
 import { strips } from './banding';
-import { coreWeight, selectionWeight, stripWeight, tipDensities, weightOf, woodVolume } from './weight';
+import { coreWeight, jointFills, selectionWeight, stripWeight, tipDensities, weightByMaterial, weightOf, woodVolume } from './weight';
+import { buildCutList } from './cutlist';
+import { hasWedges } from './wedges';
 import { catalogOf } from './materials';
 import { ARCH } from './curveFixtures';
 import { halfBlindCorner } from './dovetailFixtures';
@@ -165,16 +167,79 @@ describe('what counts (weight spec §4.3)', () => {
   });
 });
 
-describe('wedge kerfs (through-tenons spec §7.2)', () => {
-  it('a wedged apron weighs less than its plain twin by exactly the kerf volume × density, and no two bodies overlap', () => {
-    const t = { id: 't', end: 'max', length: 2, width: 3, widthFrom: 'min', widthInset: 1, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25 } as const;
-    const plain = createBoard({ material: 'oak', length: 20, width: 5, thickness: 1, rectTenons: [t] });
-    const wedged = { ...plain, rectTenons: [{ ...t, wedges: 2, wedgeDepth: 1.5, wedgeKerf: 0.0625 }] } as Board;
-    const kerfs = 2 * 0.0625 * 0.5 * 1.5;
+describe('wedge kerfs (through-tenons spec §7.2; wedge pieces spec, fu 751: the wedges fill them)', () => {
+  const t = { id: 't', end: 'max', length: 2, width: 3, widthFrom: 'min', widthInset: 1, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25 } as const;
+  const plain = createBoard({ id: 'p', material: 'oak', length: 20, width: 5, thickness: 1, rectTenons: [t] });
+  const wedged = { ...plain, id: 'w', rectTenons: [{ ...t, wedges: 2, wedgeDepth: 1.5, wedgeKerf: 0.0625 }] } as Board;
+  const kerfs = 2 * 0.0625 * 0.5 * 1.5;
+  const lb = (b: Board, extra: Partial<SloydDocument> = {}) => weightOf(flat([b], extra)).pounds;
+
+  it('the model still carves the kerfs, but a wedged apron weighs exactly its plain twin (the wedges put the wood back); no two bodies overlap', () => {
     expect(woodVolume(plain) - woodVolume(wedged)).toBeCloseTo(kerfs, 9);
-    const lb = (b: Board) => weightOf(flat([b])).pounds;
-    expect(lb(plain) - lb(wedged)).toBeCloseTo((kerfs / 1728) * 44, 12);
+    expect(Math.abs(lb(wedged) - lb(plain))).toBeLessThan(1e-12);
+    expect(lb(wedged)).toBeCloseTo(((woodVolume(wedged) + kerfs) / 1728) * 44, 12);
     expect(worstOverlap(wedged)).toBeLessThan(1e-12);
+  });
+  it('selectionWeight, the cut list\'s oak group and weightByMaterial agree with weightOf', () => {
+    const f = flat([wedged]);
+    const w = weightOf(f).pounds;
+    expect(Math.abs(w - lb(plain))).toBeLessThan(1e-12);
+    expect(selectionWeight(f, new Set(['w'])).pounds).toBeCloseTo(w, 12);
+    const oak = buildCutList(f).groups.filter((g) => g.material === 'oak');
+    expect(oak.reduce((s, g) => s + (g.pounds ?? Number.NaN), 0)).toBeCloseTo(w, 12);
+    expect(weightByMaterial(f).get('oak')).toBeCloseTo(w, 12);
+  });
+  it('two materials: weightByMaterial sums to weightOf, each material its own part\'s wood back', () => {
+    const cherryPlain = { ...plain, id: 'cp', material: 'cherry' } as Board;
+    const cherryWedged = { ...wedged, id: 'cw', material: 'cherry' } as Board;
+    const f = flat([wedged, cherryWedged]);
+    const by = weightByMaterial(f);
+    expect(by.get('oak')).toBeCloseTo(lb(plain), 12);
+    expect(by.get('cherry')).toBeCloseTo(lb(cherryPlain), 12);
+    expect((by.get('oak') ?? 0) + (by.get('cherry') ?? 0)).toBeCloseTo(weightOf(f).pounds, 12);
+  });
+  it('a faulted wedged tenon (wedgeDepth at its length) draws no kerfs and takes no fill: it weighs its bodies', () => {
+    const faulted = { ...plain, rectTenons: [{ ...t, wedges: 2, wedgeDepth: 2, wedgeKerf: 0.0625 }] } as Board;
+    const f = flat([faulted]);
+    expect(jointFills(f).size).toBe(0);
+    expect(weightOf(f).pounds).toBeCloseTo((woodVolume(faulted) / 1728) * 44, 12);
+  });
+  it('a ROUND-ended wedged tenon (a circle: the kerfs cut only its chords) weighs exactly its unwedged twin', () => {
+    const r = { ...t, width: 0.75, thickness: 0.75, widthInset: 2, thicknessInset: 0.125, ends: 'round' } as const;
+    const roundPlain = createBoard({ id: 'rp', material: 'oak', length: 20, width: 5, thickness: 1, rectTenons: [r] });
+    const roundWedged = { ...roundPlain, id: 'rw', rectTenons: [{ ...r, wedges: 2, wedgeDepth: 1.5, wedgeKerf: 0.0625 }] } as Board;
+    expect(hasWedges(roundWedged)).toBe(true);
+    const carved = woodVolume(roundPlain) - woodVolume(roundWedged);
+    // The stadium's chords: less wood carved than the square formula would say (the case the formula over-restored).
+    expect(carved).toBeGreaterThan(0);
+    expect(carved).toBeLessThan(2 * 0.0625 * 0.75 * 1.5 - 1e-6);
+    expect(Math.abs(lb(roundWedged) - lb(roundPlain))).toBeLessThan(1e-12);
+    expect(weightByMaterial(flat([roundWedged])).get('oak')).toBeCloseTo(lb(roundPlain), 12);
+  });
+  it('a wedged Definition placed twice: twice the fill, so it weighs twice its unwedged twin placed once', () => {
+    const placedTwice = (part: Board) => flatDocument({
+      ...createDocument('T'), boards: [],
+      definitions: [{ id: 'd1', name: 'Frame', boards: [part], instances: [] }],
+      instances: [0, 1].map((i) => ({ id: `i${i}`, name: `Frame ${i + 1}`, definition: 'd1', position: [i * 30, 0, 0], rotation: 0 })),
+    } as unknown as SloydDocument);
+    const f = placedTwice(wedged);
+    expect(f.boards.length).toBe(2);
+    expect([...jointFills(f).values()].flat().length).toBe(2);
+    expect(Math.abs(weightOf(f).pounds - 2 * lb(plain))).toBeLessThan(1e-12);
+    expect(Math.abs(weightOf(f).pounds - weightOf(placedTwice(plain)).pounds)).toBeLessThan(1e-12);
+  });
+  it('a part with no density: the wedges add nothing and name nothing new', () => {
+    const ash: CustomMaterial = { id: 'm-s-ash00001', label: 'Ash', color: '#d8c8a0', kind: 'solid' };
+    const oak = createBoard({ id: 'o', material: 'oak' });
+    const ashPlain = { ...plain, material: ash.id } as Board;
+    const ashWedged = { ...wedged, material: ash.id } as Board;
+    const before = weightOf(flat([oak, ashPlain], { materials: [ash] }));
+    const after = weightOf(flat([oak, ashWedged], { materials: [ash] }));
+    expect(after.pounds).toBeCloseTo((box(oak) / 1728) * 44, 12);
+    expect(after.pounds).toBe(before.pounds);
+    expect(after.unweighed).toEqual(before.unweighed);
+    expect(after.unweighed).toEqual([ash.id]);
+    expect(weightByMaterial(flat([oak, ashWedged], { materials: [ash] })).get(ash.id)).toBeNull();
   });
 });
 
