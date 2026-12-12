@@ -102,6 +102,15 @@ describe('paintDimLabels (the capture paints each label as the CSS draws it)', (
     expect(raw.textBaseline).toBe('middle');
   });
 
+  it('falls back to a square box where roundRect is missing (an older engine), rather than failing the whole capture', () => {
+    const { ctx, calls, raw } = fakeCtx();
+    delete (raw as { roundRect?: unknown }).roundRect;
+    (raw as unknown as { rect: (...a: unknown[]) => void }).rect = (...a: unknown[]) => { calls.push(['rect', ...a]); };
+    paintDimLabels(ctx, [{ text: '2"', x: 10, y: 20, w: 40, h: 20 }], 2);
+    expect(calls.filter((c) => c[0] === 'rect').map((c) => c.slice(1))).toEqual([[11, 21, 38, 18]]);
+    expect(calls.filter((c) => c[0] === 'fillText')).toEqual([['fillText', '2"', 30, 30]]);
+  });
+
   it('draws nothing for no boxes', () => {
     const { ctx, calls } = fakeCtx();
     paintDimLabels(ctx, [], 2);

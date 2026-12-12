@@ -114,7 +114,10 @@ export function paintDimLabels(ctx: CanvasRenderingContext2D, boxes: readonly La
     // The border is centred on the path: inset half its width so it lies inside the box, as the CSS border does.
     const inset = (BORDER * ratio) / 2;
     ctx.beginPath();
-    ctx.roundRect(b.x + inset, b.y + inset, b.w - 2 * inset, b.h - 2 * inset, radius);
+    // `roundRect` is Chrome 99 / Safari 16 / Firefox 112: an older engine gets square corners rather than a capture that throws
+    // (which would lose the whole image, where before this round it saved without the dimensions).
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(b.x + inset, b.y + inset, b.w - 2 * inset, b.h - 2 * inset, radius);
+    else ctx.rect(b.x + inset, b.y + inset, b.w - 2 * inset, b.h - 2 * inset);
     ctx.fillStyle = surface;
     ctx.fill();
     ctx.strokeStyle = ink;
