@@ -191,6 +191,48 @@ export function throughRelations(boards: readonly Board[], bandTypes?: readonly 
   return out;
 }
 
+/** One seated rect tenon and its mortise as a Plans trio draws them (fu 714, mortise-and-tenon callouts spec §3.1): the trio's
+ *  own parts, both halves' objects and the pair's through relation over the same parts (null: blind). */
+export interface TrioMortiseTenon {
+  /** The instance key, one per WORLD joint in the trio: `mt:${tenonPartId}|${tenonId}|${mortisePartId}|${mortiseId}`. */
+  joint: string;
+  tenonBoard: Board;
+  tenon: RectTenon;
+  mortiseBoard: Board;
+  mortise: Mortise;
+  relation: ThroughRelation | null;
+}
+
+/** A part's half of the trio lookup, as `partFeatures` asks it: a tenon id or a mortise id of THIS part. */
+export type MortiseTenonOf = (kind: 'tenon' | 'mortise', id: string) => TrioMortiseTenon | undefined;
+
+/**
+ * The Plans sheet's M&T lookup over ONE trio's parts (fu 714, spec §3.1; the box corners' precedent, `fingerCorners`): every pair
+ * `mortiseJointsOf` (THE recogniser, inv 67) seats among `parts`, keyed `${partId}|tenon:${tenonId}` and
+ * `${partId}|mortise:${mortiseId}` (world part ids), both halves mapping to the SAME object. No text here (no `→ units` edge).
+ */
+export function trioMortiseTenons(parts: readonly Board[], bandTypes?: readonly BandType[]): Map<string, TrioMortiseTenon> {
+  const out = new Map<string, TrioMortiseTenon>();
+  const joints = mortiseJointsOf(parts, bandTypes);
+  if (joints.length === 0) return out;
+  const relations = throughRelations(parts, bandTypes);
+  for (const j of joints) {
+    const tenonBoard = parts[j.tenonPart]!;
+    const mortiseBoard = parts[j.mortisePart]!;
+    const tenon = tenonBoard.rectTenons?.find((x) => x.id === j.tenon);
+    const mortise = mortisesOf(mortiseBoard).find((x) => x.id === j.mortise);
+    if (!tenon || !mortise) continue;
+    const hit: TrioMortiseTenon = {
+      joint: `mt:${tenonBoard.id}|${tenon.id}|${mortiseBoard.id}|${mortise.id}`,
+      tenonBoard, tenon, mortiseBoard, mortise,
+      relation: relations.get(relationKey(tenonBoard.id, tenon.id)) ?? null,
+    };
+    out.set(`${tenonBoard.id}|tenon:${tenon.id}`, hit);
+    out.set(`${mortiseBoard.id}|mortise:${mortise.id}`, hit);
+  }
+  return out;
+}
+
 /** The unit world direction in which `b`'s local `d` grows, the lean composed (`toWorld`, affine: a difference of two points). */
 function worldDirOf(b: Board, d: Dimension): V3 {
   const o = toWorld(b, { length: 0, width: 0, thickness: 0 });

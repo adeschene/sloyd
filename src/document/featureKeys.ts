@@ -19,8 +19,8 @@ import { holeLengthText } from './holeText';
 import { tenonFaults } from './roundTenons';
 import { rectTenonFaults } from './rectTenons';
 import { mortiseAcrossPlace, mortiseFaults } from './mortises';
-import { rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
-import type { ThroughRelation } from './mortiseJoints';
+import { mortiseTenonKeyText, rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
+import type { MortiseTenonOf, ThroughRelation } from './mortiseJoints';
 import { dovetailFaults } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { slopeText, tailWord } from './dovetailText';
@@ -55,8 +55,9 @@ export interface PartFeature {
   text: string;
   trueAxis: Vec3 | null;
   trueNormal: Vec3 | null;
-  /** A box feature from a PAIRED end only (joint callouts spec, Amended 2026-11-29, JC-1): its corner's trio-local
-   *  `FingerCorner.key`, so `planKeys` keys a corner's two features as ONE instance. Absent everywhere else (never `undefined`). */
+  /** The joint instance a feature belongs to, so `planKeys` keys the joint's two features as ONE instance: a box feature from a
+   *  PAIRED end (joint callouts spec, Amended 2026-11-29, JC-1), its corner's trio-local `FingerCorner.key`; a seated rect tenon
+   *  or its mortise (fu 714), the trio's `TrioMortiseTenon.joint` (`mt:…`). Absent everywhere else (never `undefined`). */
   corner?: string;
 }
 
@@ -206,7 +207,7 @@ const jointFeature = (b: Board, kind: FeatureKind, id: string, text: string, fau
  */
 function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
   fingerSetOf?: (set: FingerSet) => FingerSet | undefined,
-  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined): PartFeature[] {
+  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined, mortiseTenonOf?: MortiseTenonOf): PartFeature[] {
   const f = (n: number) => formatLength(n, units);
   const out: PartFeature[] = [];
   for (const t of b.tenons ?? []) {
@@ -215,8 +216,17 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
   }
   // Rectangular tenons share the round tenons' tag kind AND id scope (one `takeId` set per board), so a key never collides.
   for (const t of b.rectTenons ?? []) {
+    const faulted = rectTenonFaults(b, t).length > 0;
+    // A tenon the trio seats (fu 714): the joint's ONE line, built from the lookup's own parts (so both halves print it), and its
+    // instance key; a faulted tenon never takes it, whatever the lookup says. The line already carries the through relation.
+    const hit = faulted ? undefined : mortiseTenonOf?.('tenon', t.id);
+    if (hit) {
+      const text = mortiseTenonKeyText(hit.tenonBoard, hit.tenon, hit.mortiseBoard, hit.mortise, hit.relation, units);
+      out.push({ ...jointFeature(b, 'tenon', t.id, text, false, null, axisOf(b, 'length')), corner: hit.joint });
+      continue;
+    }
     const rel = relationOf?.(t.id);
-    out.push(jointFeature(b, 'tenon', t.id, rectTenonText(b, t, units) + (rel ? `, ${throughRelationText(rel, units)}` : ''), rectTenonFaults(b, t).length > 0, null, axisOf(b, 'length')));
+    out.push(jointFeature(b, 'tenon', t.id, rectTenonText(b, t, units) + (rel ? `, ${throughRelationText(rel, units)}` : ''), faulted, null, axisOf(b, 'length')));
   }
   for (const d of dovetailsOf(b)) {
     const lipped = d.lap !== undefined && d.lip !== undefined;
@@ -243,9 +253,10 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
   slotJointOf?: (slotId: string, family: SlotFamily) => SlotJoint | undefined,
   fingerSetOf?: (set: FingerSet) => FingerSet | undefined,
-  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined): PartFeature[] {
+  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined,
+  mortiseTenonOf?: MortiseTenonOf): PartFeature[] {
   const bands = bandFeatures(b, units, bandTypes);
-  const joints = jointFeatures(b, units, relationOf, fingerSetOf, cornerOf);
+  const joints = jointFeatures(b, units, relationOf, fingerSetOf, cornerOf, mortiseTenonOf);
   /*
    * Miter slots, face biscuit slots and key kerfs, read off the STORED part (the one each decider judges), in today's walk order:
    * miter slots, then face slots, then kerfs. An UNJOINED or faulted slot keeps its own key, byte for byte as before:
@@ -352,11 +363,22 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   }
   // Mortises (apron tenons spec §5.3): a hole-like feature, true looking down its face when square; judged with the band types.
   // A loose tenon's mortise keys its joint (fu 904), through `walk` as slots do, at the mortise's own place in the key.
+  // A mortise the trio seats a rect tenon in (fu 714) keys the M&T joint's ONE line (the lookup's own parts, so both halves print
+  // it) with its instance key, at the same place, and never reaches `walk` (so the loose path never sees it); a faulted mortise
+  // never takes it, whatever the lookup says.
   const mortiseEntries: Entry[] = [];
   const mortiseGroups = new Map<string, Entry>();
   for (const m of b.mortises ?? []) {
-    walk(mortiseEntries, mortiseGroups, 'mortise', m.id, 'mortise', mortiseText(m, units, b), mortiseFaults(b, m, bandTypes).length > 0, null,
-      { mortise: m }, m.tiltAlong || m.tiltAcross || m.twist ? null : axisOf(b, m.face), looseTenonKeyText([m], units));
+    const faulted = mortiseFaults(b, m, bandTypes).length > 0;
+    const trueAxis = m.tiltAlong || m.tiltAcross || m.twist ? null : axisOf(b, m.face);
+    const hit = faulted ? undefined : mortiseTenonOf?.('mortise', m.id);
+    if (hit) {
+      const text = mortiseTenonKeyText(hit.tenonBoard, hit.tenon, hit.mortiseBoard, hit.mortise, hit.relation, units);
+      mortiseEntries.push({ feature: { ...jointFeature(b, 'mortise', m.id, text, false, trueAxis, null), corner: hit.joint }, members: [] });
+      continue;
+    }
+    walk(mortiseEntries, mortiseGroups, 'mortise', m.id, 'mortise', mortiseText(m, units, b), faulted, null,
+      { mortise: m }, trueAxis, looseTenonKeyText([m], units));
   }
   out.push(...settle(mortiseEntries));
   out.push(...joints, ...slots, ...keys, ...bands);
