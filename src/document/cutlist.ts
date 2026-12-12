@@ -48,6 +48,8 @@ import { keyJoints, keyOf as keyBlankOf, type Key } from './keyedMiters';
 import { keyPieceName, keyRowLine, miterKeyCutLines } from './keyText';
 import { dominoOf, hasLooseCandidates, looseTenonJoints, looseTenonOf, type LooseJoint, type LooseTenon } from './looseTenons';
 import { looseTenonPieceName, looseTenonRowLine } from './looseTenonText';
+import { hasWedges, wedgesOf, type Wedge } from './wedges';
+import { wedgePieceName, wedgeRowLine } from './wedgeText';
 import { biscuitSlotsOf, biscuitSlotValues, faceSlotPlace, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { faceBiscuitCutLine } from './biscuitText';
@@ -257,6 +259,26 @@ interface LooseTenonRow {
  *  pack, `length` × `width` × `thickness`, grain along its length. */
 interface CutListLooseTenons { rows: LooseTenonRow[]; pieces: Board[] }
 
+/** One row of the Wedges block (fu 751): wedges of one exact blank, `length` × `width` × `thickness` (the fat end). */
+interface WedgeRow {
+  key: string;
+  number: number;
+  qty: number;
+  /** The blank's length, already rounded UP to the grid (`wedgesOf`). */
+  length: number;
+  width: number;
+  thickness: number;
+  material: string;
+  /** e.g. `2 × 2" × 1/2" × 3/16", Oak, cut to a wedge, trim flush` (`wedgeRowLine`). */
+  line: string;
+  /** The row's pieces' ids (`CutListWedges.pieces`), in wedge order. */
+  pieceIds: string[];
+}
+
+/** The Wedges block (fu 751): its rows, and every wedge as a plain solid PIECE (a `Board`, never a document part) for Buying
+ *  to pack, `length` × `width` × `thickness`, grain along its length. */
+interface CutListWedges { rows: WedgeRow[]; pieces: Board[] }
+
 export interface CutList {
   groups: CutListGroup[];
   /**
@@ -272,6 +294,9 @@ export interface CutList {
    *  or `undefined` — otherwise (G5); not weighed here (the tenon's weight is its mortises' fills, `jointFills`) nor nested with
    *  the parts. */
   looseTenons?: CutListLooseTenons;
+  /** The Wedges block (fu 751): present ONLY when the document has a BUILT wedged rect tenon, absent — never `[]` or `undefined`
+   *  — otherwise (G5); not weighed here nor nested with the parts. */
+  wedges?: CutListWedges;
   /** The stale-dovetail warning (fu 514): the whole sentence, naming each part whose dovetail no longer fits its partner. ABSENT
    *  (never '' or undefined) when every dovetail fits; rows, keys, setup lines and benches are untouched by it. */
   dovetailMisfits?: string;
@@ -796,11 +821,15 @@ export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutLi
   const keys = doc.boards.some(hasMiterKeys) ? keysOf(doc, n + (splines?.rows.length ?? 0)) : null;
   // The Loose tenons block (loose tenons spec §5): after the Keys block, numbered after its rows; absent with no loose joint.
   const looseTenons = loose ? looseTenonsOf(doc, loose, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0)) : null;
+  // The Wedges block (fu 751): after the Loose tenons block, numbered after its rows; absent with no built wedged tenon.
+  const wedges = doc.boards.some(hasWedges)
+    ? wedgeBlockOf(doc, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0) + (looseTenons?.rows.length ?? 0))
+    : null;
   const misfitText = misfitWarning(doc);
   const boxMisfitText = boxMisfitWarning(doc);
   const orphanText = orphanWarning(doc, dovetailOrphans(doc.boards), dovetailOrphanWarning);
   const boxOrphanText = orphanWarning(doc, boxJointOrphans(doc.boards), boxJointOrphanWarning);
-  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), ...(orphanText ? { dovetailOrphans: orphanText } : {}), ...(boxOrphanText ? { boxJointOrphans: boxOrphanText } : {}), notes, pounds, weight };
+  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(wedges ? { wedges } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), ...(orphanText ? { dovetailOrphans: orphanText } : {}), ...(boxOrphanText ? { boxJointOrphans: boxOrphanText } : {}), notes, pounds, weight };
 }
 
 /** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short,
@@ -955,6 +984,41 @@ function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: n
   }
   return { rows, pieces };
 }
+
+/** Every wedge of `doc` (`wedgesOf`: BUILT wedged rect tenons only; hidden parts and every Definition copy count, inv 43),
+ *  collapsed EXACTLY by (material, length, width, thickness) (inv 18), rows numbered from `last + 1`, sorted by material label,
+ *  then size descending (as keys); null when there is none. A piece's length and width are rounded UP again to the display tick
+ *  (`ceilToTick`, as `wedgeRowLine` prints them) so Buying never reads a blank short. */
+function wedgeBlockOf(doc: FlatDocument, last: number): CutListWedges | null {
+  const catalog = catalogOf(doc);
+  const byKey = new Map<string, { w: Wedge; pieces: Board[] }>();
+  for (const w of wedgesOf(doc)) {
+    const key = [w.material, String(w.length), String(w.width), String(w.thickness)].join('|');
+    let row = byKey.get(key);
+    if (!row) { row = { w, pieces: [] }; byKey.set(key, row); }
+    row.pieces.push({
+      id: '', name: '', length: ceilToTick(w.length, doc.units), width: ceilToTick(w.width, doc.units), thickness: w.thickness, position: [0, 0, 0], rotation: 0,
+      posture: 'flat', grain: 'length', material: w.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
+    });
+  }
+  if (byKey.size === 0) return null;
+  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
+    catalog.label(a.w.material).localeCompare(catalog.label(b.w.material))
+    || b.w.length - a.w.length || b.w.width - a.w.width || b.w.thickness - a.w.thickness || ka.localeCompare(kb));
+  const rows: WedgeRow[] = [];
+  const pieces: Board[] = [];
+  for (const [key, { w, pieces: own }] of sorted) {
+    const number = last + rows.length + 1;
+    own.forEach((p, i) => { p.id = `${WEDGE_TAG}${number}.${i + 1}`; p.name = wedgePieceName(number); });
+    rows.push({ key, number, qty: own.length, length: w.length, width: w.width, thickness: w.thickness, material: w.material,
+      line: wedgeRowLine(own.length, w, catalog.label(w.material), doc.units), pieceIds: own.map((p) => p.id) });
+    pieces.push(...own);
+  }
+  return { rows, pieces };
+}
+
+/** A wedge piece's id tag (`#wedge:<row>.<i>`); its reader `isWedgePiece` arrives with Buying, its first consumer (fu 751 Task 2). */
+const WEDGE_TAG = '#wedge:';
 
 const LOOSE_TAG = '#loose:';
 /** Whether `id` is a loose tenon piece's (`CutListLooseTenons.pieces`). */
