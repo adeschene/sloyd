@@ -13765,6 +13765,7 @@ gone); and the Hardware link line's `, rounded up`
 
 **1027. An editable surfacing table (found by fu 271; feature-sized, ask first).** The classes, their nominal thicknesses and the surfaced thickness each yields are fixed in `purchase.ts` (`QUARTERS`, module-private). A user who buys at other thicknesses or loses a different amount to planing cannot change them.
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-12 on branch `surfacing-table` (the user picked it and ruled one table for the whole shop; no schema change; NOT merged, NOT deployed). Spec `docs/superpowers/specs/2026-12-12-sloyd-surfacing-table-design.md`. `ShopSettings.surfacing` (absent = `STANDARD_SURFACING`, fu 271's seven), `surfacingFault` the ONE rule, `roughName` (4/4, 7/4, else a length), Buying sorts the table and takes the first bought size whose planed size holds the part; the past-the-table note names the thickest row. Lumber & prices' Rough sizes section (`RoughSizes.tsx`, `roughSizesDraft.ts`): inches (ruling P1), add, remove, Reset to standard; the standard table is stored as nothing; an untouched table keeps what is stored now (`mergeShop`'s `surfacingChanged`). Rollback: an older build's Save of Lumber & prices drops a custom table (the shop falls back to the standard); no project affected. Copy: fu 1049.
 
 **1028. Quarters for by-the-piece stock (found by fu 271; feature-sized, ask first).** Quarters apply to board-foot materials only; a material sold by the piece (a plan per preferred opener, fu 269) keeps pricing at its stated thicknesses.
 **Status:** open (feature; ask first).
@@ -13911,3 +13912,9 @@ in `doc.dimensions` order; on screen drei's `LABEL_Z` `[1, 0]` splits them into 
 labels may stack differently. (d) The ONE projector also drops a midpoint past the far plane or inside the near plane, where drei
 hides a label only behind the camera (the line is clipped there anyway). (e) `textBaseline: 'middle'` centres on the em box, the CSS on
 its 1.3 line box: about 1 device px. **Status:** open (record-only).
+
+**1049. Copy review: the Rough sizes section (fu 1027).** Claude's drafts: the section `Rough sizes`, its note `For every material
+bought as rough lumber: the thickness you buy, and what it planes to.`, the fields `Bought` and `Planed to`, the buttons `Add rough
+size` and `Reset to standard`, and the refusals `Each planed thickness must be less than its bought thickness.`, `Two rough sizes are
+bought at the same thickness.`, `Keep at least one rough size.` Buying's note now names the table's thickest row (`thicker than 8/4`).
+**Status:** open (copy review; the user's).
