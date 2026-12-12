@@ -177,8 +177,9 @@ export function MaterialsDialog({
   const openBuying = useRef<Record<string, string | undefined> | null>(null);
   if (openBuying.current === null) openBuying.current = Object.fromEntries(Object.entries(drafts).map(([m, d]) => [m, JSON.stringify(fromDraft(d))]));
   const [bandRows, setBandRows] = useState<BandRow[]>(() => {
-    // A failed read lists no library rows (the library is left as it is); the built-in is never a library row.
-    const r = initialBandRowsWithLibrary(bandTypes, bandLibraryReadFailed ? NO_BANDS : bandLibrary.filter((t) => t.id !== BUILT_IN_BAND_ID));
+    // A failed read lists no library rows (the library is left as it is). A remembered built-in (fu 1039) is never a library row:
+    // every project has its id.
+    const r = initialBandRowsWithLibrary(bandTypes, bandLibraryReadFailed ? NO_BANDS : bandLibrary);
     return newBand ? withAddedBandRow(r, newBandRow(newBand, r)) : r;
   });
   // Read off the KEPT state, never recorded inside the initializer: StrictMode runs initializers twice and keeps one result.
@@ -219,7 +220,7 @@ export function MaterialsDialog({
   useEffect(() => {
     if (!rebasePending) return;
     setRows((all) => rebaseRows(all, project, library));
-    setBandRows((all) => rebaseBandRowsWithLibrary(all, bandTypes, bandFailed ? NO_BANDS : bandLibrary.filter((t) => t.id !== BUILT_IN_BAND_ID)));
+    setBandRows((all) => rebaseBandRowsWithLibrary(all, bandTypes, bandFailed ? NO_BANDS : bandLibrary));
     setHardwareRows((all) => rebaseHardwareRows(all, hardwareTypes, hwFailed ? NO_HARDWARE : hardwareLibrary, jointFailed ? NO_HARDWARE : jointHardware));
     if (savedAssign.current !== null && project.some((m) => m.id === savedAssign.current)) setAssignDone(true);
     setRebasePending(false);

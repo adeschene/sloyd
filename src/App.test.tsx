@@ -1,3 +1,4 @@
+import { BUILT_IN_BAND } from './document/bandModel';
 import { worldParts } from './document/tree';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1111,6 +1112,25 @@ describe('Materials & prices (lumber yield and cost spec §2.3, §4; custom mate
     const walnutTape = { id: 'b-wal', name: 'Walnut tape', kind: 'tape' as const, thickness: 0.02, lengthAllowance: 0.5, tapeWidth: 0.875, pricePerFoot: 0.5 };
     const reset = () => { bandLibrary = []; bandLibraryReadFailed = false; };
     const addBanding = async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: '+ Add banding' }));
+    // fu 1039: the library's remembered built-in reaches a NEW project (read through a ref: a stale callback would fill nothing).
+    it('New project takes the remembered built-in tape; an unreadable library leaves the default', async () => {
+      const remembered = { id: 'band-iron-on', name: 'Iron-on veneer', kind: 'tape' as const, thickness: 0, lengthAllowance: 0.5, tapeWidth: 0.8125, pricePerFoot: 0.35 };
+      for (const failed of [false, true]) {
+        bandLibrary = [remembered];
+        bandLibraryReadFailed = failed;
+        try {
+          const user = userEvent.setup();
+          const { unmount } = render(<App />);
+          await screen.findByLabelText('Project name');
+          await waitFor(() => expect(getBandLibrary).toHaveBeenCalled());
+          await user.click(await screen.findByLabelText('Open project menu'));
+          await user.click(await screen.findByRole('button', { name: /New project/ }));
+          await waitFor(() => expect(useStore.getState().doc.name).toBe('Untitled'));
+          expect(useStore.getState().doc.bandTypes).toEqual([failed ? BUILT_IN_BAND : remembered]);
+          unmount();
+        } finally { reset(); }
+      }
+    });
     it('a band library read at start reaches the Banding menu', async () => {
       bandLibrary = [walnutTape];
       try {
