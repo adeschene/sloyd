@@ -607,12 +607,32 @@ describe('PlansSheet Hardware table (hardware-from-holes §5, fu 406)', () => {
     const section = screen.getByRole('region', { name: 'Hardware' });
     expect(section).toHaveClass('plans-section', 'plans-hardware');
     expect(within(section).getByRole('heading', { name: 'Hardware' })).toBeInTheDocument();
-    expect(within(section).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hardware', 'Count', 'Used by']);
+    expect(within(section).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Key', 'Hardware', 'Count', 'Used by']);
     const rows = within(section).getAllByRole('row').slice(1).map((r) => Array.from(r.querySelectorAll('td')).map((c) => c.textContent));
     expect(rows).toEqual([
-      ['Euro hinge', '2', 'Door: 2'],
-      ['Shelf pin', '10', 'Side: 10 (8 from holes)'],
+      ['H1', 'Euro hinge', '2', 'Door: 2'],
+      ['H2', 'Shelf pin', '10', 'Side: 10 (8 from holes)'],
     ]);
+  });
+
+  it('fu 667: the Key column reads hardwareKeys, the exploded view\'s own; a project-only type\'s cell is empty', () => {
+    const doc = { ...hwDoc(), hardwareTypes: [...types, { id: 'h9', name: 'Glue', packSize: 1, pricePerPack: null }], hardware: [{ type: 'h9', count: 1 }] };
+    doc.boards = [doc.boards[0]!]; // the Door goes: Euro hinge is used by nothing, so it is not listed
+    act(() => useStore.getState().replaceDocument(doc));
+    const { container } = render(<PlansSheet onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Hardware' });
+    const rows = within(section).getAllByRole('row').slice(1).map((r) => Array.from(r.querySelectorAll('td')).map((c) => c.textContent));
+    expect(rows).toEqual([['H1', 'Shelf pin', '10', 'Side: 10 (8 from holes)'], ['', 'Glue', '1', 'Project: 1']]);
+    expect(container.querySelector('g.plans-key-balloon[data-key="H1"]')).not.toBeNull();
+    expect(container.querySelectorAll('g.plans-key-balloon')).toHaveLength(1);
+  });
+
+  it('fu 667: with no keyed type (project hardware only) the table has no Key column', () => {
+    act(() => useStore.getState().replaceDocument({ ...hwDoc(), boards: [createBoard({ id: 'x', name: 'X', length: 5, width: 5, thickness: 1 })], hardware: [{ type: 'h1', count: 3 }] }));
+    render(<PlansSheet onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Hardware' });
+    expect(within(section).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hardware', 'Count', 'Used by']);
+    expect(section.querySelector('.plans-hardware-key')).toBeNull();
   });
 
   it('no packs or prices appear', () => {

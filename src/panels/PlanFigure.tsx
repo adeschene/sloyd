@@ -16,7 +16,8 @@ import { detachedNote, placedDimLines, type PlacedLine } from '../document/place
 import type { Section } from '../document/section';
 import { cuttingLine, hatchPatterns, HATCHES, markedView, sectionTitle, sectionViewOf, type CuttingLine } from '../document/sectionView';
 import { buildCutList, flatDocument } from '../document/document';
-import { anchorsFor, layoutBalloons, numberList, type PlacedBalloon } from './planBalloons';
+import { anchorsFor, balloonNotes, keyAnchorsFor, layoutBalloons, type PlacedBalloon, type PlacedKey } from './planBalloons';
+import { hardwareKeys, hardwarePlacements } from '../document/hardware';
 import { leanNotes, partFeatures } from '../document/featureKeys';
 import { planKeys, type KeyTag } from './planKeys';
 import { LABEL_ASCENT, LABEL_DESCENT, LABEL_SIZE } from './diagramLabels';
@@ -497,24 +498,47 @@ function Balloon({ b, r }: { b: PlacedBalloon; r: number }) {
   );
 }
 
+/** A hardware key balloon (hardware balloons spec §5, fu 667): a rounded SQUARE, so `H1` never reads as a part number, with one
+ *  leader per visible placement from the same elbow, each ending in the leader dot. */
+function KeyBalloon({ k, r }: { k: PlacedKey; r: number }) {
+  const sx = k.centre[0] + Math.sign(k.elbow[0] - k.centre[0]) * r;
+  return (
+    <g className="plans-key-balloon" data-key={k.key}>
+      {k.anchors.map((a, i) => (
+        <path key={`l${i}`} className="plans-leader" d={`M${sx} ${k.centre[1]}L${k.elbow[0]} ${k.elbow[1]}L${a[0]} ${a[1]}`} />
+      ))}
+      {k.anchors.map((a, i) => <circle key={`d${i}`} className="plans-leader-dot" cx={a[0]} cy={a[1]} r={DOT_R} />)}
+      <rect className="plans-key-box" x={k.centre[0] - r} y={k.centre[1] - r} width={2 * r} height={2 * r} rx={r * KEY_CORNER} />
+      <text x={k.centre[0]} y={k.centre[1] + (LABEL_ASCENT - LABEL_DESCENT) / 2} textAnchor="middle">{k.key}</text>
+    </g>
+  );
+}
+/** A key balloon's corner radius, as a share of its half-side. */
+const KEY_CORNER = 0.3;
+
 /** The isometric exploded view, visible lines only (spec §5.2 item 1; drawn without hidden lines, fu 344). Memoised on its
  *  props (fu 263): the sheet passes it a DEFERRED amount, so the slider's urgent render leaves it alone. One numbered
- *  balloon per cut-list row, in columns beside the drawing (plans balloons spec §3–4). */
+ *  balloon per cut-list row, in columns beside the drawing (plans balloons spec §3–4), and one key balloon per keyed hardware
+ *  type (fu 667), its keys and placements read once per document (`hardwareKeys`, the table's own). */
 export const ExplodedFigure = memo(function ExplodedFigure({ doc, amount }: { doc: SloydDocument; amount: number }) {
   const d = useMemo(() => drawView(worldParts(doc), ISO, explodeOffsets(doc, amount), { hiddenLines: false, bandTypes: doc.bandTypes }), [doc, amount]);
   // The cut list's own numbering (plans balloons spec §2): the sheet and the cut list cannot disagree.
   const rows = useMemo(() => buildCutList(flatDocument(doc)).groups.flatMap((g) => g.rows), [doc]);
+  const keyRows = useMemo(() => {
+    const placements = hardwarePlacements(doc);
+    return [...hardwareKeys(doc)].map(([type, key]) => ({ key, placements: placements.get(type)! }));
+  }, [doc]);
   const plan = useMemo(() => anchorsFor(d, rows), [d, rows]);
-  const lay = useMemo(() => layoutBalloons(d, plan), [d, plan]);
-  const notes: string[] = [];
-  if (plan.hidden.length > 0) notes.push(`Not visible in this view: ${numberList(plan.hidden)}.`);
-  if (lay.unplaced.length > 0) notes.push(`Not ballooned (no room): ${numberList(lay.unplaced)}.`);
+  const keyPlan = useMemo(() => keyAnchorsFor(d, keyRows), [d, keyRows]);
+  const lay = useMemo(() => layoutBalloons(d, plan, keyPlan), [d, plan, keyPlan]);
+  const notes = balloonNotes(plan.hidden, keyPlan.hidden, lay.unplaced, lay.unplacedKeys);
   return (
     <figure className="plans-figure-wrap">
       <svg className="plans-figure" viewBox={`0 0 ${lay.width} ${lay.height}`} style={pageWidth(lay.width)} role="img"
-        aria-label="Exploded view" data-amount={amount} {...(lay.placed.length > 0 ? { fontSize: LABEL_SIZE } : {})}>
+        aria-label="Exploded view" data-amount={amount} {...(lay.placed.length + lay.keys.length > 0 ? { fontSize: LABEL_SIZE } : {})}>
         <Lines d={d} map={toSvg(d, lay.at, lay.scale)} hidden={false} />
         {lay.placed.map((b) => <Balloon key={b.number} b={b} r={lay.radius} />)}
+        {lay.keys.map((k) => <KeyBalloon key={k.key} k={k} r={lay.radius} />)}
       </svg>
       {notes.length > 0 && <ul className="plans-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
     </figure>

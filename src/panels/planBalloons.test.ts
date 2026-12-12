@@ -1,7 +1,7 @@
 import type { Drawing, Seg2 } from '../document/drawing';
 import { labelHeight, labelWidth } from './diagramLabels';
 import { ISO_MARGIN, ISO_MAX_HEIGHT, PLAN_WIDTH, TRIO_MAX_HEIGHT, layoutSingle } from './planLayout';
-import { BALLOON_GAP, BALLOON_PAD, anchorsFor, balloonRadius, layoutBalloons, numberList } from './planBalloons';
+import { BALLOON_GAP, BALLOON_PAD, anchorsFor, balloonNotes, balloonRadius, layoutBalloons } from './planBalloons';
 
 const seg = (part: string, a: [number, number], b: [number, number]): Seg2 => ({ part, a, b });
 const drawing = (visible: Seg2[]): Drawing => {
@@ -91,10 +91,10 @@ describe('layoutBalloons', () => {
   });
 });
 
-describe('numberList', () => {
+describe('numberList (through balloonNotes, its one caller)', () => {
   it('collapses runs of three or more with an en dash', () => {
-    expect(numberList([9, 7])).toBe('7, 9');
-    expect(numberList([33, 34, 35, 36, 40, 41])).toBe('33–36, 40, 41');
+    expect(balloonNotes([9, 7], [], [], [])).toEqual(['Not visible in this view: 7, 9.']);
+    expect(balloonNotes([], [], [33, 34, 35, 36, 40, 41], [])).toEqual(['Not ballooned (no room): 33–36, 40, 41.']);
   });
 });
 

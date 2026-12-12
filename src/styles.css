@@ -1421,8 +1421,10 @@ select.input { cursor: pointer; }
 .plans-notes { margin: 4px 0 0; padding-left: 1.2em; font-size: 12px; color: var(--ink-dim); }
 /* Plans balloons spec §4.1: the number reads as text, the ring a step dimmer, the leader thin and dim (annotation,
    not a part edge). `.plans-figure line` sets the stroke at (0,1,1), so the leader's own rule is scoped to beat it. */
-.plans-balloon text { fill: currentColor; stroke: none; font-family: var(--font-num); }
+.plans-balloon text, .plans-key-balloon text { fill: currentColor; stroke: none; font-family: var(--font-num); }
 .plans-balloon-ring { fill: none; stroke: var(--ink-dim); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+/* fu 667 (hardware balloons spec §5): a hardware key wears a rounded square, so it never reads as a part number. */
+.plans-key-box { fill: none; stroke: var(--ink-dim); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
 .plans-figure .plans-leader { stroke: var(--ink-dim); stroke-width: 0.75; }
 .plans-leader-dot { fill: var(--ink-dim); stroke: none; }
 .plans-key { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ink); }
@@ -1524,6 +1526,8 @@ select.input { cursor: pointer; }
 .cutlist-hardware td, .plans-hardware td, .cutlist-splines td, .cutlist-keys td, .cutlist-loose td { padding: 3px 12px 3px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
 .cutlist-hardware-total, .plans-hardware-total { text-align: right; font-weight: 600; }
 .cutlist-hardware-uses, .plans-hardware-uses { color: var(--ink-dim); }
+/* fu 667: the key the exploded view balloons, in the balloon's own face. */
+.plans-hardware-key { font-family: var(--font-num); white-space: nowrap; width: 1%; }
 /* The Splines block (splined miters spec §6): the hardware table's look, the row number in the cut list's own column style. */
 .cutlist-splines .cutlist-num, .cutlist-keys .cutlist-num, .cutlist-loose .cutlist-num { width: 2.5em; }
 .plans-hardware th { padding: 3px 12px 3px 0; text-align: left; font-weight: 600; border-bottom: 2px solid var(--rule-strong); }
@@ -1667,7 +1671,7 @@ select.input { cursor: pointer; }
   .plans-section { break-inside: avoid; }
   /* Plans draw in the screen theme's light --ink; print black, as the cut list's diagrams do below. */
   .plans-figure, .plans-notes, .plans-key { color: #000; }
-  .plans-balloon-ring, .plans-key-tag, .plans-figure .plans-leader { stroke: #000; }
+  .plans-balloon-ring, .plans-key-box, .plans-key-tag, .plans-figure .plans-leader { stroke: #000; }
   .plans-key-tag { fill: #fff; }
   .plan-dim-label { stroke: #fff; }
   .plans-figure .plans-cap-ground { fill: #fff; }
