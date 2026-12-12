@@ -75,8 +75,9 @@ No schema change: no cost. An older build reads the part and holes as ordinary o
 
 ## Amended (build), 2026-12-12
 
-- **Sized from the box outline.** The size is the union of the front and every part touching it, in the face plane, plus the
-  overlaps. The spec had said "the front plus the overlaps". The user ruled "from the box", and a front set between its sides
+- **Sized from the box outline.** Across, the front and the parts at its ENDS (each narrower than half the front's width, so a
+  cabinet bottom, a drawer bottom or a rail never counts: final review C1); up and down, the front's own; then the overlaps.
+  The section needs at least one such end part, so a false front just added shows none. The spec had said "the front plus the overlaps". The user ruled "from the box", and a front set between its sides
   would otherwise come out two side-thicknesses narrower than the box.
 - **Collapsed section.** No shape test can tell a drawer front from a drawer or cabinet side: any outer panel of a box is
   touched on one face only. So the section shows on every such panel, collapsed to one line (`False front ▸`). This replaces

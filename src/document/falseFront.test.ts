@@ -94,6 +94,22 @@ describe('falseFrontPlan', () => {
     near(bb.max, [13.5, 7.5, 0]);
   });
 
+  it('a drawer resting on a cabinet bottom: the bottom does not widen the outline (review C1)', () => {
+    const base = drawer();
+    const bottom = createBoard({ id: 'cb', name: 'Cabinet bottom', posture: 'flat', rotation: 0, length: 30, width: 20, thickness: 1, position: [-8, 0, 0] });
+    const d = { ...base, boards: [...base.boards, bottom] };
+    const p = ok(falseFrontPlan(d, 'f', { ...O, ends: 0, screws: false }));
+    const bb = partBounds(part(apply(d, p), p.part.id));
+    near(bb.min, [-0.5, 1, -0.75]);
+    near(bb.max, [13.5, 7, 0]);
+  });
+
+  it('the false front just added shows no section of its own (touched only on its broad face)', () => {
+    const d = drawer();
+    const p = ok(falseFrontPlan(d, 'f', O));
+    expect(falseFrontFace(apply(d, p), p.part.id)).toBeNull();
+  });
+
   it('four countersunk screws: two through rows from the inside, linked to a new Screw type', () => {
     const d = drawer();
     const p = ok(falseFrontPlan(d, 'f', O));

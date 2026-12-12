@@ -13949,8 +13949,8 @@ MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Sta
 **Status:** open (copy review; the user's).
 
 **1052. Residue of fu 641 (Claude's calls).**
-- (a) **Collapsed on every outer panel.** The section shows on any outer panel of a box (sides, a cabinet's sides, a false
-  front itself), because no shape test tells a front from a side. Asked of the user: keep it collapsed, or gate it some other
+- (a) **Collapsed on every outer panel.** The section shows on any outer panel of a box with parts at its ends (drawer sides,
+  a cabinet side with a back), because no shape test tells a front from a side. Asked of the user: keep it collapsed, or gate it some other
   way, e.g. by the part's name.
 - (b) **Overlaps refused.** Add false front REFUSES an overlap, per its spec. Add apron adds, then notes one (fu 704). Asked
   of the user: should the two agree?
@@ -13958,4 +13958,12 @@ MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Sta
   millimetres.
 - (d) **Screw layout.** The layout is fixed: four screws at 1-1/2" from the ends and 1-1/4" from the edges. A wide drawer
   might want six.
-**Status:** open (record-only; (a) and (b) asked of the user 2026-12-12).
+- (e) **Below the floor.** A drawer resting on the floor gets a false front reaching below it, by the bottom overlap
+  (final review I3). Asked of the user: refuse, trim the bottom overlap to the floor, or leave it as is.
+- (f) **The final review's minors.**
+  - No readout after the add (the spec left one to the builder).
+  - The new `Screw` type's pack of 100 restates `HARDWARE_PRESETS`.
+  - A mirrored copy is refused even with the screws off.
+  - `aria-controls` names a body that is absent while collapsed.
+  - `falseFrontFace` reads every part's bounds on each edit while one part is selected.
+**Status:** open (record-only; (a), (b) and (e) asked of the user 2026-12-12).

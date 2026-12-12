@@ -11,7 +11,7 @@ import { nextId } from './ids';
 import { leans } from './lean';
 import { uniqueName } from './names';
 import { TOUCH } from './checkTolerances';
-import { containerAt, instancesOn, joinPath, parentPath, worldParts } from './tree';
+import { containerAt, instancesOn, joinPath, lastSegment, parentPath, worldParts } from './tree';
 import { insertItems } from './treeOps';
 import { mapWorld } from './treeEdit';
 import { partBounds } from './worldBounds';
@@ -20,8 +20,8 @@ import { FF_OVERLAP_INVALID, FF_THICKNESS_INVALID, FF_TOO_SMALL, ffMirrored, ffO
 
 /**
  * Add false front (fu 641, spec `2026-12-12-sloyd-false-front-design.md`): the ONE planner. A false front is an ordinary part
- * laid broad face to broad face on a drawer box front's OUTSIDE face, sized to the BOX outline (the front and every part touching
- * it, in the face plane) plus the overlaps; its screws are ordinary hole rows on the front linked to a `Screw` type (inv 55:
+ * laid broad face to broad face on a drawer box front's OUTSIDE face, sized to the BOX outline (across: the front and the parts at
+ * its ends; up and down: the front) plus the overlaps; its screws are ordinary hole rows on the front linked to a `Screw` type (inv 55:
  * a link per hole, never a stored product).
  */
 
@@ -60,11 +60,16 @@ export function falseFrontFace(doc: SloydDocument, id: string): FalseFrontFace |
   const sides = new Set(touching.map((b) => Math.sign((b.min[axis]! + b.max[axis]!) / 2 - mid)));
   if (sides.size !== 1 || sides.has(0)) return null;
   const outside = (sides.has(1) ? -1 : 1) as 1 | -1;
-  const all = [fb, ...touching];
-  const box = {
-    min: [0, 1, 2].map((i) => Math.min(...all.map((b) => b.min[i]!))) as V3,
-    max: [0, 1, 2].map((i) => Math.max(...all.map((b) => b.max[i]!))) as V3,
-  };
+  // The BOX's sides (review C1): parts AT the front's ends, narrower than half its width. A cabinet bottom, a drawer bottom or a
+  // rail spans it and never counts; with none, there is no box (a panel on a panel, such as a false front itself, shows nothing).
+  const h = axis === 2 ? 0 : 2;
+  const span = (b: { min: V3; max: V3 }) => b.max[h]! - b.min[h]!;
+  const ends = touching.filter((b) => span(b) < span(fb) / 2 && (b.min[h]! <= fb.min[h]! + TOUCH || b.max[h]! >= fb.max[h]! - TOUCH));
+  if (ends.length === 0) return null;
+  // The outline: across, the front and its sides; up and down, and through, the front's own.
+  const box = { min: [...fb.min] as V3, max: [...fb.max] as V3 };
+  box.min[h] = Math.min(fb.min[h]!, ...ends.map((b) => b.min[h]!));
+  box.max[h] = Math.max(fb.max[h]!, ...ends.map((b) => b.max[h]!));
   return { id, axis: axis as 0 | 2, outside, box };
 }
 
@@ -133,7 +138,11 @@ export function falseFrontPlan(doc: SloydDocument, id: string, o: FalseFrontOpti
   // The overlap, on a trial with the part at its WORLD place (fu 931: `insertItems` reads a position as LOCAL).
   const at = joinPath(container, part.id);
   const trial = mapWorld(insertItems(doc, container, { boards: [part] }), (w) => w.map((b) => (b.id === at ? { ...part, id: at } : b)));
-  const hit = addedOverlaps(flatDocument(trial), at)[0];
-  if (hit) return ffOverlaps(hit[1]);
+  // Every placement's copy (review I2): in an assembly placed more than once, each placement gets the part.
+  const flat = flatDocument(trial);
+  for (const copy of worldParts(trial).filter((b) => lastSegment(b.id) === part.id)) {
+    const hit = addedOverlaps(flat, copy.id)[0];
+    if (hit) return ffOverlaps(hit[1]);
+  }
   return { part, container, holes, hardware, newType };
 }

@@ -50,6 +50,19 @@ describe('addFalseFront (fu 641)', () => {
     expect((s().doc.definitions[0]!.boards.find((b) => b.id === 'f') as Board).holes).toHaveLength(2);
   });
 
+  it('placed twice: a part in front of the SECOND placement refuses the add from the first (review I2)', () => {
+    const block = createBoard({ id: 'blk', name: 'Block', posture: 'flat', rotation: 0, length: 4, width: 4, thickness: 4, position: [44, 2, -3] });
+    const doc: SloydDocument = {
+      ...createDocument('Chest'),
+      definitions: [{ id: 'd1', boards: parts(), instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Drawer', definition: 'd1', position: [0, 0, 0], rotation: 0 }, { id: 'i2', name: 'Drawer 2', definition: 'd1', position: [40, 0, 0], rotation: 0 }],
+      boards: [block],
+    };
+    setup(doc);
+    expect(s().addFalseFront('i1/f', O)).toBe('The false front would overlap Block.');
+    expect(s().doc).toBe(doc);
+  });
+
   it('a refusal writes nothing', () => {
     const doc = { ...createDocument('Drawer'), boards: parts() };
     setup(doc);
