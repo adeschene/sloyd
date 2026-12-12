@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `0e7c53ec` (master, merge of `followups-2026-12-12b`, fu 1039, 1041, 1042), bundle `index-CePPFm8m.js`, CSS `index-CwQGxs7Y.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
-- **Rollback:** to `69403c7c` (`index-BmQLEboa.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list: `docs/rounds.md`), but an older build drops the remembered Iron-on veneer in the band library (fu 1039) and loses it if it saves that library; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
+- **Production: `c3a9fc40` (master, merge of `followups-2026-12-12c`, fu 1044), bundle `index-BFYY-iIm.js`, CSS `index-CwQGxs7Y.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
+- **Rollback:** to `0e7c53ec` (`index-CePPFm8m.js`; it does not price a generated design's tape) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list: `docs/rounds.md`), but a build before `0e7c53ec` drops the remembered Iron-on veneer in the band library (fu 1039) and loses it if it saves that library; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -513,7 +513,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 19251 tests (3 todo) across 648 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 19258 tests (3 todo) across 648 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
