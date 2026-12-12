@@ -18,6 +18,14 @@ beforeEach(reset);
 const openMore = () => userEvent.click(screen.getByRole('button', { name: 'More' }));
 
 describe('Properties', () => {
+  it('one part shows the Stretch section after Position (fu 545)', () => {
+    useStore.getState().addBoard();
+    useStore.getState().selectBoard(worldParts(useStore.getState().doc)[0].id);
+    render(<Properties />);
+    const headings = screen.getAllByRole('heading').map((h) => h.textContent);
+    expect(headings.indexOf('Stretch')).toBe(headings.indexOf('Position') + 1);
+  });
+
   it('adds no undo history entry for a field that is focused and blurred untouched', async () => {
     useStore.getState().addBoard();
     const id = worldParts(useStore.getState().doc)[0].id;

@@ -3,6 +3,8 @@ import { useStore } from '../store/store';
 import { apronTable, framedTable } from '../document/stretchFixtures';
 import { StretchSection } from './StretchSection';
 import { EditLock } from './EditLock';
+import { previewText } from '../document/stretchText';
+import { worldParts } from '../document/tree';
 
 /** Parametric-resize spec §8: the Overall size section. The apron table is x 0-48, y 0-30, z 0-24. */
 const load = (ids: string[] | 'all' | 'one') => act(() => {
@@ -17,14 +19,57 @@ const xOf = (name: string) => useStore.getState().doc.boards.find((b) => b.name 
 describe('StretchSection', () => {
   afterEach(() => act(() => { useStore.getState().setExplode(0); useStore.getState().setStretchGuide(null); }));
 
-  it('absent for one part, shown for 2+ items', () => {
-    load('one');
-    const { container, unmount } = view();
-    expect(container.querySelector('.stretch-section')).toBeNull();
-    unmount();
+  it('shown for 2+ items under Overall size, with three fields', () => {
     load('all');
     view();
     expect(screen.getByRole('heading', { name: 'Overall size' })).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(3);
+  });
+
+  // fu 545 (part-stretch spec C1-C3): one part shows the section headed Stretch, without its thickness axis.
+  const loadPart = (name: string, patch: Record<string, unknown> = {}) => act(() => {
+    const doc = apronTable();
+    const boards = doc.boards.map((b) => (b.name === name ? { ...b, ...patch } : b));
+    useStore.getState().replaceDocument({ ...doc, boards });
+    useStore.setState({ selectedIds: [boards.find((b) => b.name === name)!.id] });
+  });
+  const part = (name: string) => worldParts(useStore.getState().doc).find((b) => b.name === name)!;
+
+  it('one part: headed Stretch, its two non-thickness axes (the Top: X 48", Z 24", no Y)', () => {
+    loadPart('Top');
+    view();
+    expect(screen.getByRole('heading', { name: 'Stretch' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Overall size' })).toBeNull();
+    expect(screen.getByLabelText('Width (X)')).toHaveValue('48"');
+    expect(screen.getByLabelText('Depth (Z)')).toHaveValue('24"');
+    expect(screen.queryByLabelText('Height (Y)')).toBeNull();
+  });
+
+  it('one part standing on edge: the thickness on X, so Y and Z are offered', () => {
+    loadPart('Left apron');
+    view();
+    expect(screen.queryByLabelText('Width (X)')).toBeNull();
+    expect(screen.getByLabelText('Height (Y)')).toHaveValue('4"');
+    expect(screen.getByLabelText('Depth (Z)')).toHaveValue('20-1/2"');
+  });
+
+  it('previewText: both counts are left off only when both are zero (C5)', () => {
+    const u = apronTable().units;
+    expect(previewText({ from: 48, to: 54, moves: [], stays: [] }, ['Top'], u)).toBe('48" → 54": grows Top');
+    expect(previewText({ from: 48, to: 54, moves: ['a'], stays: [] }, ['Top'], u)).toBe('48" → 54": grows Top · moves 1 · 0 stay');
+    expect(previewText({ from: 48, to: 54, moves: [], stays: ['a'] }, ['Top'], u)).toBe('48" → 54": grows Top · moves 0 · 1 stay');
+  });
+
+  it('one part: arm, preview, Stretch, one undo restores', () => {
+    loadPart('Top');
+    view();
+    type('Width (X)', '54"');
+    expect(screen.getByLabelText('Stretch at')).toHaveValue('24"');
+    expect(screen.getByText('48" → 54": grows Top')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stretch' }));
+    expect(part('Top').length).toBe(54);
+    act(() => useStore.getState().undo());
+    expect(part('Top').length).toBe(48);
   });
 
   it('shown with one assembly selected', () => {
