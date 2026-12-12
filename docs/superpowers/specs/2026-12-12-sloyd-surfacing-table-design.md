@@ -40,7 +40,8 @@ until it edits the table.
 - **Older builds.** An older build reads `surfacing` as an unknown key it ignores and drops on its own next Lumber & prices
   Save: the shop then falls back to the standard table. Recorded as the rollback cost (no project is affected).
 - **The dialog.** A `Rough sizes` section in Lumber & prices, after the materials, applying to every material with Rough
-  lumber ticked: one row per size, `Bought` and `Planed to` length fields (parsed with `parseLength` in the document's units),
+  lumber ticked: one row per size, `Bought` and `Planed to` length fields, typed and shown in INCHES whatever the project's units (*Amended (build)*: the dialog's
+  ruling P1, which every size in Lumber & prices follows; the table is the shop's, not a project's),
   the derived name beside them, a `✕` per row, `Add rough size` and `Reset to standard`. A field that does not parse is marked
   invalid (as the waste factor's); a table that breaks a rule shows one message and Save is refused:
   - `Each planed thickness must be less than its bought thickness.`
