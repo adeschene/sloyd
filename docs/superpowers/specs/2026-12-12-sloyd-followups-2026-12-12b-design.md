@@ -39,7 +39,8 @@ Banding menus (they skip ids the project holds). The machinery every other row u
   first, empty value).
 - **Not Generate** (a non-goal, fu 1044): a fresh Generate parses, converts and judges against the constant `[BUILT_IN_BAND]`;
   filling its built-in after the judging would let a remembered tape's thickness change a finished size the issue count did not
-  see, and judging with it means passing it through `designSchema` (the model's schema).
+  see, and judging with it means passing it through `designSchema` (the model's schema). **Since built** (fu 1044, `2026-12-12-sloyd-followups-2026-12-12c-design.md`):
+  a generated project's untouched built-in takes the remembered price and length allowance only, after judging.
 - **Never forgotten** (Claude's call): once remembered, the built-in has no library row, so no Delete. It is changed by editing any
   project's Iron-on veneer and saving.
 - **Visible change, narrowed while building (Claude's call):** an UNTOUCHED built-in never reads `Not in your library` (its default

@@ -1132,7 +1132,9 @@ src/
 │   ├── bandModel.ts      edge banding's stored model (inv 54; imports only `ids` and `types`): BUILT_IN_BAND (`band-iron-on`),
 │   │                     BAND_KINDS, CORNER_RULES, BAND_SIDES (canonical: width-min, width-max, length-min, length-max), BAND_FIELDS
 │   │                     (inv 40), canonicalBands, mirrorBands (inv 44: a flag flip), copyBand/sameBands/bandValues, withBands,
-│   │                     withBandTypes, newBandType (`Tape 2`, `Solid edging`), sameBandType
+│   │                     withBandTypes, newBandType (`Tape 2`, `Solid edging`), sameBandType; the remembered built-in tape:
+│   │                     withRememberedBuiltIn (New project, every field; fu 1039), withRememberedTapePrice (a generated design,
+│   │                     price and length allowance only, after judging; fu 1044)
 │   ├── banding.ts        THE band arithmetic (inv 54; re-exports bandModel; no `units`): coreSize, strips (per corner by
 │   │                     `endModesOf`: Mitred only where a mitre can be cut, fu 419; a mitre at `atan(n / t)`), tapeRuns (true arcs; a corner arc shared by two taped sides half each), bandFaults
 │   │                     (needs-straight, no-side, too-thick, tape-narrow) / bandFaultText, bandsMeetAtCorner (THE corner-words and
@@ -2000,6 +2002,8 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   as planning resolves is caught before the runs (its test asserts run CALLS).
   A failed run's cost comes from `spentOnFailure` (run.ts; Refine too): a `RunFailed`'s usage or the calls before a rethrown
   error, null when nothing was spent; every spent cost prints through `formatCost` (`< $0.01`, never `≈ $0.00`; fu 168).
+  A finished design's untouched built-in takes the remembered tape's price and length allowance (`withRememberedTapePrice`)
+  AFTER `runGeneration` judged it and before `createProject`, the library read at write time through `optsRef` (fu 1044).
 - **`store.ts`**: `copyInRow` and `duplicateBoards` share `copyBoard` so they cannot drift.
   `undo`, `redo` and `deleteBoards` are refused while `gesturing` (fu 208/209: mid-drag they lost or merged the drag's entry).
   `setKerf` refuses a kerf outside [0, 1) (fu 98; why: the tree); `setGlueWidth` / `setGlueLength` outside [0, 1) / [0, 12) (fu 557).
