@@ -3,7 +3,7 @@ import { DIM_EPS, dimensionValue, resolveAnchor } from '../document/placedDims';
 import type { SloydDocument } from '../document/types';
 import { formatLength } from '../units/length';
 import type { Units } from '../units/length';
-import { TICK } from './dimDraw';
+import { TICK, tokenColor } from './dimDraw';
 import type { Projector } from './snapPick';
 
 type P = [number, number, number];
@@ -65,7 +65,7 @@ const PAD_Y = 1;
 const BORDER = 1;
 
 /** A label's box in DEVICE pixels of the canvas: `x`/`y` the top-left. */
-export interface LabelBox {
+interface LabelBox {
   text: string;
   x: number;
   y: number;
@@ -95,4 +95,36 @@ export function layoutDimLabels(
     out.push({ text, x: p.x * ratio - w / 2, y: p.y * ratio - h / 2, w, h });
   }
   return out;
+}
+
+/**
+ * Paints each label onto the capture's 2D context as `.dim-label` draws it on screen (fu 622): the `--surface` fill, a
+ * `--dim-placed` border 1px × `ratio` wide with the `--radius` corners, and the value in `--dim-placed`, `600 12px` ×
+ * `ratio` in `--font-num`, centred in the box. Tokens are read at paint time (`tokenColor`; a theme change is honoured).
+ */
+export function paintDimLabels(ctx: CanvasRenderingContext2D, boxes: readonly LabelBox[], ratio: number): void {
+  const ink = tokenColor('--dim-placed', '#d9822b');
+  const surface = tokenColor('--surface', '#ffffff');
+  const radius = (Number.parseFloat(tokenColor('--radius', '0')) || 0) * ratio;
+  ctx.font = labelFont(ratio);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = BORDER * ratio;
+  for (const b of boxes) {
+    // The border is centred on the path: inset half its width so it lies inside the box, as the CSS border does.
+    const inset = (BORDER * ratio) / 2;
+    ctx.beginPath();
+    ctx.roundRect(b.x + inset, b.y + inset, b.w - 2 * inset, b.h - 2 * inset, radius);
+    ctx.fillStyle = surface;
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.fillText(b.text, b.x + b.w / 2, b.y + b.h / 2);
+  }
+}
+
+/** The label font at `ratio`, for painting and for measuring the text before layout (one string, so the two agree). */
+export function labelFont(ratio: number): string {
+  return `600 ${LABEL_FONT_PX * ratio}px ${tokenColor('--font-num', 'monospace')}`;
 }

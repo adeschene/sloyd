@@ -4,7 +4,7 @@ import type { PlacedDimension, SloydDocument } from '../document/types';
 import { IMPERIAL, formatLength } from '../units/length';
 import type { Units } from '../units/length';
 import type { Projector } from './snapPick';
-import { layoutDimLabels, placedDimsDrawn } from './dimLabels';
+import { layoutDimLabels, paintDimLabels, placedDimsDrawn } from './dimLabels';
 import type { DrawnDim } from './dimLabels';
 
 const METRIC: Units = { display: 'metric-mm', precision: 1 };
@@ -74,5 +74,37 @@ describe('layoutDimLabels (device-pixel label boxes, centred on the projected mi
 
   it('gives no box for a midpoint the camera cannot see', () => {
     expect(layoutDimLabels([dim([3, 4, 0], 2)], IMPERIAL, () => null, 1, measure)).toEqual([]);
+  });
+});
+
+/** A recording stand-in for a 2D context: jsdom has no canvas. */
+function fakeCtx() {
+  const calls: Array<[string, ...unknown[]]> = [];
+  const rec = (name: string) => (...args: unknown[]) => { calls.push([name, ...args]); };
+  const ctx = {
+    font: '', fillStyle: '', strokeStyle: '', lineWidth: 0, textAlign: '', textBaseline: '',
+    beginPath: rec('beginPath'), roundRect: rec('roundRect'), fill: rec('fill'), stroke: rec('stroke'), fillText: rec('fillText'),
+  };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls, raw: ctx };
+}
+
+describe('paintDimLabels (the capture paints each label as the CSS draws it)', () => {
+  it('fills, strokes and writes each box, centred, at the pixel ratio', () => {
+    const { ctx, calls, raw } = fakeCtx();
+    paintDimLabels(ctx, [{ text: '2"', x: 10, y: 20, w: 40, h: 20 }], 2);
+    expect(calls.filter((c) => c[0] === 'fillText')).toEqual([['fillText', '2"', 30, 30]]);
+    expect(calls.filter((c) => c[0] === 'roundRect').map((c) => c.slice(1, 5))).toEqual([[11, 21, 38, 18]]); // inset half the 2px border: the CSS border lies inside the box
+    expect(calls.some((c) => c[0] === 'fill')).toBe(true);
+    expect(calls.some((c) => c[0] === 'stroke')).toBe(true);
+    expect(raw.lineWidth).toBe(2);
+    expect(raw.font).toMatch(/^600 24px /);
+    expect(raw.textAlign).toBe('center');
+    expect(raw.textBaseline).toBe('middle');
+  });
+
+  it('draws nothing for no boxes', () => {
+    const { ctx, calls } = fakeCtx();
+    paintDimLabels(ctx, [], 2);
+    expect(calls).toEqual([]);
   });
 });

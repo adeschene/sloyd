@@ -16,8 +16,11 @@ const placedColor = () => tokenColor('--dim-placed', '#d9822b');
  * Mounted under `explode === 0` only, and NOT under the Guides toggle. Skipped when detached or when an anchor's part is
  * hidden (draw-only, inv 43: the hidden set is filtered in a memo, never in a selector). Not a raycast target and not a
  * snap source (`raycast={() => null}`; the label is `pointer-events: none`). The section cut does not clip it.
+ *
+ * `clean` (Save image's clean frame, fu 622): the lines only, never hovered; the capture paints the values itself
+ * (`layoutDimLabels`, `paintDimLabels`), because a drei `Html` label is DOM and never reaches the canvas's PNG.
  */
-export function PlacedDims() {
+export function PlacedDims({ clean }: { clean: boolean }) {
   const doc = useStore((s) => s.doc);
   const hiddenIds = useStore((s) => s.hiddenIds);
   const hovered = useStore((s) => s.hoveredDimension);
@@ -28,16 +31,16 @@ export function PlacedDims() {
   return (
     <>
       {drawn.map((d) => {
-        const on = hovered === d.id;
+        const on = !clean && hovered === d.id;
         const width = on ? 3 : 1.6;
         return (
           <group key={d.id}>
             <DimLine points={d.seg} lineWidth={width} color={color} />
             {d.ticks.map((t, k) => <DimLine key={k} points={t} lineWidth={width} color={color} />)}
             {d.leg && <DimLine points={d.legPts} lineWidth={on ? 2 : 1} dashed dashSize={0.4} gapSize={0.4} color={color} />}
-            <Html position={d.mid} center zIndexRange={LABEL_Z} className={on ? 'dim-label dim-label-hover' : 'dim-label'} style={{ pointerEvents: 'none' }}>
+            {!clean && <Html position={d.mid} center zIndexRange={LABEL_Z} className={on ? 'dim-label dim-label-hover' : 'dim-label'} style={{ pointerEvents: 'none' }}>
               {formatLength(d.value, doc.units)}
-            </Html>
+            </Html>}
           </group>
         );
       })}
