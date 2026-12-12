@@ -10938,6 +10938,7 @@ bore lands on the miter face is not built.
 **821. Dowels as hardware (spec §2, §10; with fu 665, 666).** The Hardware list and Buying count no dowels, the aprons' either; the
 readout names them.
 **Status:** open (feature-sized; ask first).
+**Status:** CLOSED 2026-12-12 (docs only; found stale while choosing the next follow-up): fu 677 shipped it, `9dd462b5` (`index-BcvM-Flm.js`, SCHEMA 52) — a hardware type marked as a dowel of one diameter gets the derived `Dowel joints` line, one per dowel pair (`dowelPairings`, miter and apron pairs alike), and Add apron and Dowel the miters add the marked type (dowel hardware spec `2026-12-10-sloyd-dowel-hardware-design.md`; inv 55).
 
 **822. Dowels on compound and offset miters (spec §2, §10).** Refused as Key the miters refuses them.
 **Status:** open (feature-sized; ask first).
