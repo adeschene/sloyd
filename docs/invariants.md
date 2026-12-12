@@ -4049,7 +4049,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       document's world parts** (`planRelations(doc, container)`, mapped back to the keyed STORED tenon), never from one assembly's
       `parts` alone; when that stored tenon's world copies (Definition copies, Shape users) do not ALL stand in the same relation (kind and
       `by` within 1e-9), or any copy is unseated, the key prints NO relation words (a key line shared by copies in different relations
-      describes no one part; Properties still shows each world part's own).
+      describes no one part; Properties still shows each world part's own). **The Plans joint key (fu 714) reads seated pairs per TRIO
+      through `trioMortiseTenons(parts, bandTypes)`, a reader of `mortiseJointsOf` over the trio's drawn parts (never a second
+      recogniser, never proximity):** a pair whose BOTH halves the trio keys prints ONE line (`mortiseTenonKeyText`) on both halves, one
+      instance per world joint (`corner: mt:<tenon part>|<tenon>|<mortise part>|<mortise>`); otherwise each half keeps its plain line.
     - **Wedge kerfs** (`RectTenon.wedges?: 1 | 2 | 3`, `wedgeDepth?`, `wedgeKerf?`: ALL THREE or none; a partial group, a count outside 1..3
       or a non-positive number is DROPPED on load; `RECT_TENON_FIELDS` carries all three, inv 40). The kerfs are planes NORMAL to the
       tenon's `width` edge spanning its full thickness, kerf k (1..n) centred at `width · k/(n+1)` from the tenon's min width face and
