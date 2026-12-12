@@ -29,11 +29,11 @@ import { FF_OVERLAP_INVALID, FF_THICKNESS_INVALID, FF_TOO_SMALL, ffMirrored, ffO
 export interface FalseFrontOptions { sides: number; ends: number; thickness: number; screws: boolean }
 
 /** A front Add false front can face: its world thickness axis (x or z), the outward sign, and the box outline. */
-export interface FalseFrontFace { id: string; axis: 0 | 2; outside: 1 | -1; box: { min: V3; max: V3 } }
+interface FalseFrontFace { id: string; axis: 0 | 2; outside: 1 | -1; box: { min: V3; max: V3 } }
 
 /** The add: the new part at its WORLD placement, for `container`; the front's FULL new holes and hardware (null unscrewed);
  *  a new `Screw` type when the project has none. */
-export interface FalseFrontPlan {
+interface FalseFrontPlan {
   part: Board; container: string | null;
   holes: HoleRow[] | null; hardware: HardwareUse[] | null; newType: HardwareType | null;
 }
@@ -49,7 +49,7 @@ const meets = (a: { min: V3; max: V3 }, b: { min: V3; max: V3 }) => [0, 1, 2].ev
 export function falseFrontFace(doc: SloydDocument, id: string): FalseFrontFace | null {
   const world = worldParts(doc);
   const f = world.find((b) => b.id === id);
-  if (!f || leans(f) || ((f.rotation % 90) + 90) % 90 !== 0) return null;
+  if (!f || leans(f)) return null; // a turn is always a quarter turn (`Rotation`), so the part is square to the axes
   const frame = axisFrame(f);
   const axis = frame.findIndex((a) => a.dim === 'thickness');
   if (axis !== 0 && axis !== 2) return null;

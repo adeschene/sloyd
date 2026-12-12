@@ -28,6 +28,7 @@ import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
 import type { AddedStretcher } from './Stretcher';
 import { ApronReadout, ApronSection } from './Apron';
+import { FalseFront } from './FalseFront';
 import type { AddedApron } from './Apron';
 import { Curves } from './Curves';
 import { Profiles } from './Profiles';
@@ -558,6 +559,8 @@ function GroupProperties({ library, bandLibrary, hardwareLibrary, onNewMaterial,
       {boards.length >= 2 && <DovetailsSection ids={selectedIds} />}
       {/* Splined miters spec §7.2: beside Dovetails; renders nothing without a mitered corner. */}
       {boards.length >= 1 && <SplineMiters ids={selectedIds} />}
+      {/* fu 641: one part with a decidable outside face; renders nothing otherwise (and collapsed when it shows). */}
+      {boards.length === 1 && selectedIds.length === 1 && <FalseFront id={boards[0]!.id} />}
       {/* Keyed miters spec §7.2: directly below Spline the miters; renders nothing without a mitered corner. */}
       {boards.length >= 1 && <KeyMiters ids={selectedIds} />}
       {/* Dowelled miters spec §7.3: directly below Key the miters; renders nothing without a mitered corner. */}

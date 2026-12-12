@@ -6,7 +6,9 @@ import { hardwareTotals } from './hardware';
 import { toWorld } from './snapPoints';
 import { worldParts } from './tree';
 import { partBounds } from './worldBounds';
-import { falseFrontFace, falseFrontPlan, type FalseFrontOptions, type FalseFrontPlan } from './falseFront';
+import { falseFrontFace, falseFrontPlan, type FalseFrontOptions } from './falseFront';
+
+type FalseFrontPlan = Exclude<ReturnType<typeof falseFrontPlan>, string>;
 import { FF_OVERLAP_INVALID, FF_THICKNESS_INVALID, FF_TOO_SMALL, ffOverlaps, ffShared } from './falseFrontText';
 import type { Board, SloydDocument } from './types';
 
@@ -48,13 +50,12 @@ describe('falseFrontFace: the section gate', () => {
     expect(f.box.max[0]).toBeCloseTo(13, 9);
     expect(f.box.max[1]).toBeCloseTo(7, 9);
   });
-  it('hides a lying part, a part touching nothing, a leaning part, and a part turned off square', () => {
+  it('hides a lying part, a part touching nothing, and a leaning part', () => {
     const lying = { ...createDocument('L'), boards: [createBoard({ id: 'p', posture: 'flat', length: 10, width: 6, thickness: 0.75 }), createBoard({ id: 'q', posture: 'flat', length: 10, width: 6, thickness: 0.75, position: [0, 0.75, 0] })] };
     expect(falseFrontFace(lying, 'p')).toBeNull();
     expect(falseFrontFace({ ...createDocument('A'), boards: [createBoard({ id: 'p', posture: 'on-edge' })] }, 'p')).toBeNull();
     const d = drawer();
     expect(falseFrontFace({ ...d, boards: d.boards.map((b) => (b.id === 'f' ? { ...b, posture: 'upright', lean: { x: 5, z: 0, face: 'thickness' } } as Board : b)) }, 'f')).toBeNull();
-    expect(falseFrontFace({ ...d, boards: d.boards.map((b) => (b.id === 'f' ? { ...b, rotation: 30 } : b)) }, 'f')).toBeNull();
   });
   it('any outer panel of a box is a face: the side faces outward -x (geometry cannot tell a front from a side; Task 2 ruling)', () => {
     expect(falseFrontFace(drawer(), 'l')).toMatchObject({ axis: 0, outside: -1 });
