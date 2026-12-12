@@ -1,7 +1,6 @@
 import type { Board, FlatDocument } from './types';
 import { builtRectTenons } from './rectTenons';
 import { ceilToGrid } from './splines';
-import type { SplineFill } from './weight';
 
 /**
  * Wedges as cut-list pieces (fu 751, wedge pieces spec): THE one home of a wedge's BLANK. Nothing about a wedge is stored
@@ -42,20 +41,18 @@ export function wedgesOf(flat: FlatDocument): Wedge[] {
 }
 
 /**
- * The wedges' wood as joint fills (fu 751, wedge pieces spec "Weight"; inv 63), by flat board id: per BUILT wedged tenon of a
- * part, ONE empty fill of NEGATIVE volume, `-(wedges × wedgeKerf × wedgeDepth × thickness)` (the model's kerfs, not the tapered
- * blanks: the spread squeezes the rest). Every fills reader takes `-pounds(volume, own)` for an empty fill, so the kerfs' wood
- * comes back at the part's own density (nothing when it has none) in `fillDelta` and `weightByMaterial` alike: a wedged part
- * weighs what its unwedged twin does. A faulted tenon draws no kerfs and takes no fill. Read through `jointFills` only.
+ * `b`'s UNWEDGED twin (fu 751): every BUILT wedged rect tenon with its wedge keys (`wedges`, `wedgeDepth`, `wedgeKerf`) taken
+ * off, nothing else changed (a faulted tenon is left as stored: it draws no kerfs). Weight reads its wood (`weight.ts`
+ * `wedgeFills`): the wedges fill exactly what the kerfs carve, whatever the tenon's ends or tip and shoulder angles.
  */
-export function wedgeFills(flat: FlatDocument): Map<string, SplineFill[]> {
-  const out = new Map<string, SplineFill[]>();
-  for (const b of flat.boards) {
-    for (const t of builtRectTenons(b)) {
-      if (t.wedges === undefined || t.wedgeDepth === undefined || t.wedgeKerf === undefined) continue;
-      const fill: SplineFill = { volume: -(t.wedges * t.wedgeKerf * t.wedgeDepth * t.thickness), material: null };
-      out.set(b.id, [...(out.get(b.id) ?? []), fill]);
-    }
-  }
-  return out;
+export function unwedged(b: Board): Board {
+  const ids = new Set(builtRectTenons(b).filter((t) => t.wedges !== undefined).map((t) => t.id));
+  return {
+    ...b,
+    rectTenons: (b.rectTenons ?? []).map((t) => {
+      if (!ids.has(t.id)) return t;
+      const { wedges: _n, wedgeDepth: _d, wedgeKerf: _k, ...rest } = t;
+      return rest;
+    }),
+  };
 }

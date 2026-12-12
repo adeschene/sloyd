@@ -7,6 +7,7 @@ import { arcChords, arcOf, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE } from './curves'
 import { strips } from './banding';
 import { coreWeight, jointFills, selectionWeight, stripWeight, tipDensities, weightByMaterial, weightOf, woodVolume } from './weight';
 import { buildCutList } from './cutlist';
+import { hasWedges } from './wedges';
 import { catalogOf } from './materials';
 import { ARCH } from './curveFixtures';
 import { halfBlindCorner } from './dovetailFixtures';
@@ -202,6 +203,30 @@ describe('wedge kerfs (through-tenons spec §7.2; wedge pieces spec, fu 751: the
     const f = flat([faulted]);
     expect(jointFills(f).size).toBe(0);
     expect(weightOf(f).pounds).toBeCloseTo((woodVolume(faulted) / 1728) * 44, 12);
+  });
+  it('a ROUND-ended wedged tenon (a circle: the kerfs cut only its chords) weighs exactly its unwedged twin', () => {
+    const r = { ...t, width: 0.75, thickness: 0.75, widthInset: 2, thicknessInset: 0.125, ends: 'round' } as const;
+    const roundPlain = createBoard({ id: 'rp', material: 'oak', length: 20, width: 5, thickness: 1, rectTenons: [r] });
+    const roundWedged = { ...roundPlain, id: 'rw', rectTenons: [{ ...r, wedges: 2, wedgeDepth: 1.5, wedgeKerf: 0.0625 }] } as Board;
+    expect(hasWedges(roundWedged)).toBe(true);
+    const carved = woodVolume(roundPlain) - woodVolume(roundWedged);
+    // The stadium's chords: less wood carved than the square formula would say (the case the formula over-restored).
+    expect(carved).toBeGreaterThan(0);
+    expect(carved).toBeLessThan(2 * 0.0625 * 0.75 * 1.5 - 1e-6);
+    expect(Math.abs(lb(roundWedged) - lb(roundPlain))).toBeLessThan(1e-12);
+    expect(weightByMaterial(flat([roundWedged])).get('oak')).toBeCloseTo(lb(roundPlain), 12);
+  });
+  it('a wedged Definition placed twice: twice the fill, so it weighs twice its unwedged twin placed once', () => {
+    const placedTwice = (part: Board) => flatDocument({
+      ...createDocument('T'), boards: [],
+      definitions: [{ id: 'd1', name: 'Frame', boards: [part], instances: [] }],
+      instances: [0, 1].map((i) => ({ id: `i${i}`, name: `Frame ${i + 1}`, definition: 'd1', position: [i * 30, 0, 0], rotation: 0 })),
+    } as unknown as SloydDocument);
+    const f = placedTwice(wedged);
+    expect(f.boards.length).toBe(2);
+    expect([...jointFills(f).values()].flat().length).toBe(2);
+    expect(Math.abs(weightOf(f).pounds - 2 * lb(plain))).toBeLessThan(1e-12);
+    expect(Math.abs(weightOf(f).pounds - weightOf(placedTwice(plain)).pounds)).toBeLessThan(1e-12);
   });
   it('a part with no density: the wedges add nothing and name nothing new', () => {
     const ash: CustomMaterial = { id: 'm-s-ash00001', label: 'Ash', color: '#d8c8a0', kind: 'solid' };
