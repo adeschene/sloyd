@@ -84,11 +84,27 @@ export function withBandTypes<T extends { bandTypes: BandType[] }>(doc: T, next:
 
 /** fu 1039: `doc` with its UNTOUCHED built-in (exactly `BUILT_IN_BAND`) replaced by the remembered one, a library TAPE entry with
  *  the built-in's id, every field. The SAME object when there is nothing to fill (no remembered entry, a built-in already changed).
- *  Called for a NEW blank project only (App's New project); never on load, import, duplicate or a generated design. */
+ *  Called for a NEW blank project only (App's New project); never on load, import or duplicate. A generated design takes
+ *  `withRememberedTapePrice` instead (fu 1044). */
 export function withRememberedBuiltIn<T extends { bandTypes: BandType[] }>(doc: T, library: readonly BandType[]): T {
   const remembered = library.find((t) => t.id === BUILT_IN_BAND_ID);
   if (remembered === undefined || remembered.kind !== 'tape') return doc;
   const at = doc.bandTypes.findIndex((t) => t.id === BUILT_IN_BAND_ID);
   if (at < 0 || !sameBandType(doc.bandTypes[at]!, BUILT_IN_BAND) || sameBandType(remembered, BUILT_IN_BAND)) return doc;
   return { ...doc, bandTypes: doc.bandTypes.map((t, i) => (i === at ? { ...remembered } : t)) };
+}
+
+/** fu 1044: a GENERATED `doc` (already judged) with its UNTOUCHED built-in given the remembered tape's PRICE and LENGTH ALLOWANCE
+ *  only — the two fields no fault and no size reads (tape runs and Buying only). Never `thickness` (the core and finished size) or
+ *  `tapeWidth` (the `tape-narrow` fault): either would change what the run judged after its issue count was taken. Never `name`
+ *  (Claude's call: a renamed library tape shows as `Differs from your library` in Materials & prices, where Use library version
+ *  takes the rest). The SAME object when there is nothing to fill. */
+export function withRememberedTapePrice<T extends { bandTypes: BandType[] }>(doc: T, library: readonly BandType[]): T {
+  const remembered = library.find((t) => t.id === BUILT_IN_BAND_ID);
+  if (remembered === undefined || remembered.kind !== 'tape') return doc;
+  const at = doc.bandTypes.findIndex((t) => t.id === BUILT_IN_BAND_ID);
+  if (at < 0 || !sameBandType(doc.bandTypes[at]!, BUILT_IN_BAND)) return doc;
+  const filled: TapeBand = { ...BUILT_IN_BAND, pricePerFoot: remembered.pricePerFoot, lengthAllowance: remembered.lengthAllowance };
+  if (sameBandType(filled, BUILT_IN_BAND)) return doc;
+  return { ...doc, bandTypes: doc.bandTypes.map((t, i) => (i === at ? filled : t)) };
 }
