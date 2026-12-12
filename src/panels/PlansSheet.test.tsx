@@ -749,8 +749,7 @@ describe('the Plans key: a mortise and tenon keys as one joint only when its tri
     expect(keyLines(one.container)).toEqual(['A Tenon 1/2" × 1/2", 1" long — length includes it']);
     one.unmount();
     const other = render(<PlanTrio parts={parts} units={IMPERIAL} label="Post" keyed={new Set(['pa'])} />);
-    expect(keyLines(other.container)).toHaveLength(1);
-    expect(keyLines(other.container)[0]).toMatch(/^A Mortise 1\/2" × 1\/2" × 1-1\/16" deep in the width face/);
+    expect(keyLines(other.container)).toEqual(['A Mortise 1/2" × 1/2" × 1-1/16" deep in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side']);
   });
 
   it('the sheet: post in a definition, rail in the piece: neither trio prints `Mortise and tenon`; both at the root: one line', () => {

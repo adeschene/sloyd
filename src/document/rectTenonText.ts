@@ -207,6 +207,7 @@ export function throughRelationText(r: ThroughRelation, units: Units): string {
  * Composed from `rectTenonText`'s and `mortiseText`'s own clauses (`tenonExtras`, `mortiseExtras`), the through relation after the
  * tenon's. No position words: the tag points at the joint. Takes the objects, never checks the seat (`mortiseJointsOf` does).
  * The haunch and step edge words read the boards given, with the default `vertical`.
+ * The step words read the trio part passed in (not `geometryBoard`): equal for any unfaulted seated mortise.
  */
 export function mortiseTenonKeyText(tb: Board, t: RectTenon, mb: Board, m: Mortise, relation: ThroughRelation | null, units: Units): string {
   const f = (n: number) => formatLength(n, units);

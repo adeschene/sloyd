@@ -2,10 +2,9 @@ import { createBoard } from './document';
 import type { AngleCut, Mortise, RectTenon } from './types';
 import { rectTenonLine, mortiseLine, mortiseText, mortiseFaultText, rectTenonFaultText, haunchOption, TENON_FIELDS, mortiseTenonKeyText, rectTenonText, stepWords } from './rectTenonText';
 import { tiltText } from './holeText';
-import { formatLength } from '../units/length';
+import { formatLength, IMPERIAL } from '../units/length';
 import { buildCutList, createDocument } from './document';
 import type { FlatDocument } from './document';
-import { IMPERIAL } from '../units/length';
 
 const METRIC = { display: 'metric-mm' as const, precision: 16 };
 const slope = (deg: number) => Math.tan((deg * Math.PI) / 180);

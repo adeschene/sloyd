@@ -825,6 +825,25 @@ describe('trioMortiseTenons and the Plans key (fu 714)', () => {
     expect(ma.text).toBe(t0.text);
   });
 
+  it('through short: a tenon 1" long in a through mortise reads `, 1/2" short of the far face; mortise through`, through the real lookup', () => {
+    const { depth: _d, ...rest } = mA;
+    const tA: Mortise = { ...rest, through: true };
+    const tB: Mortise = { ...tA, id: 'mb', from: 'min' };
+    const len = 1;
+    const r0: Board = {
+      ...createBoard({ name: 'Rail', posture: 'on-edge', rotation: 0, length: 10.5 + 2 * len, width: 3, thickness: 0.75, position: [-5.25 - len, 10, -0.375] }),
+      rectTenons: [sqTenon('t0', 'min', { length: len }), sqTenon('t1', 'max', { length: len })],
+    };
+    const doc = flatOf(post('Post A', -6, [tA]), post('Post B', 6, [tB]), r0);
+    const [a, , r] = doc.boards as [Board, Board, Board];
+    const map = trioMortiseTenons(doc.boards, doc.bandTypes);
+    expect(map.get(`${r.id}|tenon:t0`)!.relation).toEqual({ kind: 'short', by: 0.5 });
+    const of = lookup(map);
+    const t0 = feat(keyOf(r, IN, doc.bandTypes, of(r)), ':tenon:t0');
+    expect(t0.text).toBe('Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it, 1/2" short of the far face; mortise through');
+    expect(feat(keyOf(a, IN, doc.bandTypes, of(a)), ':mortise:ma').text).toBe(t0.text);
+  });
+
   it('a loose tenon beside the M&T keeps `Loose tenon, …`; none of its mortises is in the map', () => {
     const doc = migrateDocument({ ...createDocument('Mixed'), boards: [post('Post A', -6, [mA]), post('Post B', 6, [mB]), rail(), ...rawPair().boards] });
     const flat = flatDocument(doc);
