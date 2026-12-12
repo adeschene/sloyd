@@ -45,5 +45,8 @@ Built on branch `followups-2026-12-12c`; full suite 648 files, 19255 passed (3 t
 - `useGenerations.test.tsx`: a 1/2" remembered tape on a 3/4" banded top: the written project has 0 issues, the price and
   allowance, and no band fault; the library read at write time (a library arriving after the click fills); no entry fills nothing.
   Reading the library at the click fails 1; no fill fails 2.
+- `MaterialsDialog.bandLibrary.test.tsx` (a regression pin, not a mutation): a generated project's filled built-in against a renamed,
+  narrower library tape reads `Differs from your library` + Use library version, and a Save that leaves the row alone (another row
+  edited) keeps the library's entry as it was.
 - `App.test.tsx`: a finished generation takes the remembered price; an unreadable library leaves the default. Dropping the
   prop, or the readFailed guard, fails it.
