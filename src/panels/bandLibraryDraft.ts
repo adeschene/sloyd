@@ -1,5 +1,6 @@
 import { BUILT_IN_BAND_ID, sameBandType } from '../document/banding';
 import type { BandType, CustomMaterial } from '../document/types';
+import { libraryClash, plannedLibraryNames } from './libraryNames';
 import { bandRowOf, bandRowRefusal, fromDraft, initialBandRows, keyOf, toDraft, type BandRow } from './bandTypesDraft';
 
 /**
@@ -28,6 +29,8 @@ export function libraryVersionOfBand(r: BandRow, library: readonly BandType[]): 
 }
 
 const live = (rows: readonly BandRow[]) => rows.filter((r) => !r.deleted);
+const plannedBands = (library: readonly BandType[], rows: readonly BandRow[]) =>
+  plannedLibraryNames(library, rows, (t) => t.name, (r) => r.draft.name ?? '');
 const builtIn = (r: BandRow) => r.id === BUILT_IN_BAND_ID;
 
 /** What a row says about the library. The built-in row says nothing. `woodMissing`: a solid whose draft wood is a custom `m-s-…`
@@ -47,7 +50,8 @@ export function bandRowNotes(
     notInLibrary: r.source === 'project' && lib === undefined,
     differs: r.source === 'project' && lib !== undefined && parsed !== null && !sameBandType(lib, parsed),
     sameNameAsProject: r.source === 'library' && live(rows).some((o) => o.source !== 'library' && keyOf(o.draft.name ?? '') === key),
-    libraryClash: r.source !== 'library' && key !== '' && library.some((t) => t.id !== r.id && keyOf(t.name) === key),
+    // fu 1042: judged against the library as this dialog's library rows leave it (a rename or delete here clears it at once).
+    libraryClash: r.source !== 'library' && libraryClash(plannedBands(library, rows), r.id, key, keyOf),
     woodMissing: wood.startsWith('m-s-') && woodLibrary !== null && !woodLibrary.some((m) => m.id === wood),
     libraryVersionUsable: lib !== undefined && (lib.kind === 'tape' || solids === undefined || solids.includes(lib.material)),
   };
@@ -107,12 +111,14 @@ export function planBandLibrary(
  *  stored type as its original and keeps Add to library only while the entry is still wanted; a deleted project row whose id the
  *  library holds becomes a library row; a library row whose entry is gone leaves; an unsaved new row stays. */
 export function rebaseBandRowsWithLibrary(rows: readonly BandRow[], types: readonly BandType[], library: readonly BandType[]): BandRow[] {
+  const planned = plannedBands(library, rows);
   return rows.flatMap((r): BandRow[] => {
     const t = types.find((x) => x.id === r.id);
     const l = library.find((x) => x.id === r.id);
     if (t) {
       const meant = !builtIn(r) && (r.addToLibrary || r.original === null || !sameBandType(r.original, t));
-      const clash = library.some((x) => x.id !== r.id && keyOf(x.name) === keyOf(t.name));
+      // fu 1042: the same planned view as the first Save, or a retry would drop the write a rename here allowed.
+      const clash = libraryClash(planned, r.id, keyOf(t.name), keyOf);
       return [{ ...r, source: 'project', original: t, addToLibrary: meant && !clash && !(l && sameBandType(l, t)) }];
     }
     if (l) return [{ ...r, source: 'library', original: l, addToLibrary: false, deleted: r.source === 'library' && r.deleted }];

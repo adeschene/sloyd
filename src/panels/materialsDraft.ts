@@ -1,6 +1,7 @@
 import { DENSITY_MAX, MATERIALS, type BandType, type CustomMaterial, type HardwareType, type MaterialKind } from '../document/types';
 import { labelKey, mintMaterialId, sameMaterial, validateCustomMaterial } from '../document/materials';
 import { IMPERIAL, formatLength, imperialAt, parseLength, type Units } from '../units/length';
+import { libraryClash, plannedLibraryNames } from './libraryNames';
 import { densityLimitText, densityText, parseDensity } from '../units/quantity';
 
 export type RowSource = 'project' | 'library' | 'new';
@@ -143,6 +144,9 @@ export function rowRefusal(r: Row, rows: readonly Row[]): string | null {
   return null;
 }
 
+const plannedMaterials = (library: readonly CustomMaterial[], rows: readonly Row[]) =>
+  plannedLibraryNames(library, rows, (m) => m.label, (r) => r.draft.label);
+
 export function rowNotes(r: Row, rows: readonly Row[], library: readonly CustomMaterial[]) {
   const lib = library.find((m) => m.id === r.id);
   const parsed = fromDraft(r);
@@ -150,7 +154,8 @@ export function rowNotes(r: Row, rows: readonly Row[], library: readonly CustomM
   return {
     differs: r.source === 'project' && lib !== undefined && parsed !== undefined && !sameMaterial(lib, parsed),
     notInLibrary: r.source === 'project' && lib === undefined,
-    libraryLabelClash: r.source !== 'library' && library.some((m) => m.id !== r.id && labelKey(m.label) === key),
+    // fu 1042: judged against the library as this dialog's library rows leave it (a rename or delete here clears it at once).
+    libraryLabelClash: r.source !== 'library' && libraryClash(plannedMaterials(library, rows), r.id, key, labelKey),
     sameNameAsProject: r.source === 'library' && live(rows).some((o) => o.source === 'project' && labelKey(o.draft.label) === key),
   };
 }
@@ -218,6 +223,7 @@ export function planSave(input: {
 export function rebaseRows(rows: readonly Row[], project: readonly CustomMaterial[], library: readonly CustomMaterial[]): Row[] {
   const inProject = new Map(project.map((m) => [m.id, m]));
   const inLibrary = new Map(library.map((m) => [m.id, m]));
+  const planned = plannedMaterials(library, rows);
   return rows.flatMap((r): Row[] => {
     const p = inProject.get(r.id);
     if (p) {
@@ -226,7 +232,8 @@ export function rebaseRows(rows: readonly Row[], project: readonly CustomMateria
       const meant = r.addToLibrary || r.original === null || !sameMaterial(r.original, p);
       // Not when ANOTHER library entry holds its label: planSave never writes such a row, and refuses one flagged.
       const l = inLibrary.get(r.id);
-      const clash = library.some((m) => m.id !== r.id && labelKey(m.label) === labelKey(p.label));
+      // fu 1042: the same planned view as the first Save, or a retry would drop the write a rename here allowed.
+      const clash = libraryClash(planned, r.id, labelKey(p.label), labelKey);
       return [{ ...r, source: 'project', original: p, deleted: false, addToLibrary: meant && !clash && !(l && sameMaterial(l, p)) }];
     }
     const l = inLibrary.get(r.id);

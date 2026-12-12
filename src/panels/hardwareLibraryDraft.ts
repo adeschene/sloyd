@@ -2,6 +2,7 @@ import { isCountedType, rememberedFor, sameHardwareType, sameRememberedNumbers, 
 import { nextId } from '../document/ids';
 import type { HardwareType } from '../document/types';
 import { IMPERIAL, type Units } from '../units/length';
+import { libraryClash, plannedLibraryNames } from './libraryNames';
 import { draftOf, fromDraft, hardwareRowRefusal, initialHardwareRows, keyOf, rowOf, weighsAsHardware, type HardwareRow } from './hardwareTypesDraft';
 
 /**
@@ -68,7 +69,8 @@ export function hardwareRowNotes(r: HardwareRow, rows: readonly HardwareRow[], l
     notInLibrary: r.source === 'project' && lib === undefined,
     differs: r.source === 'project' && lib !== undefined && parsed !== null && !sameHardwareType(lib, parsed),
     sameNameAsProject: r.source === 'library' && live(rows).some((o) => o.source !== 'library' && keyOf(o.draft.name) === key),
-    libraryClash: r.source !== 'library' && key !== '' && library.some((t) => t.id !== r.id && keyOf(t.name) === key),
+    // fu 1042: judged against the library as this dialog's library rows leave it (a rename or delete here clears it at once).
+    libraryClash: r.source !== 'library' && libraryClash(plannedLibraryNames(library, rows, (t) => t.name, (x) => x.draft.name), r.id, key, keyOf),
   };
 }
 
