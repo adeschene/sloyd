@@ -13916,5 +13916,16 @@ its 1.3 line box: about 1 device px. **Status:** open (record-only).
 **1049. Copy review: the Rough sizes section (fu 1027).** Claude's drafts: the section `Rough sizes`, its note `For every material
 bought as rough lumber: the thickness you buy, and what it planes to.`, the fields `Bought` and `Planed to`, the buttons `Add rough
 size` and `Reset to standard`, and the refusals `Each planed thickness must be less than its bought thickness.`, `Two rough sizes are
-bought at the same thickness.`, `Keep at least one rough size.` Buying's note now names the table's thickest row (`thicker than 8/4`).
+bought at the same thickness.`, `Keep at least one rough size.` Buying's note now names the table's thickest-planing row (`thicker than 8/4`), and, when a table's planed sizes do not rise with
+its bought ones and that row is not the largest bought size, says `thicker than 4/4 planes to, priced at its own thickness` (review
+M1: naming the largest bought size there claimed a 7/8" part was thicker than 5/4). **Question for the user:** fu 271's spec
+wording, kept, is loose at the top of the standard table: a 4" part reads `thicker than 16/4` though 16/4 is 4" bought (it is past
+what 16/4 PLANES to, 3-3/4"). `thicker than 16/4 planes to` would be exact everywhere (a one-line change; fu 1029 holds fu 271's copy).
 **Status:** open (copy review; the user's).
+
+**1050. Residue of fu 1027 (the final review's minors).** (a) Near-duplicate bought sizes pass `surfacingFault`'s exact-float
+duplicate test (`1.25` and `31.75mm` may differ by an ulp; 1" and 1.001" both show `1"`), giving two `5/4` lines. (b) A damaged
+stored table (only it) shows the whole-shop "Saved prices could not be read; showing defaults" though the prices were read; a
+person may re-type good prices for nothing. (c) The table's refusal is last in `shownRefusal`'s chain, so a band or hardware
+refusal hides it (Save stays off either way), and it names no row. (d) `roughSizesDraft.ts`' `text`/`field` duplicate
+MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Status:** open (record-only; Claude's minors).

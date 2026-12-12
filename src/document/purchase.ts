@@ -603,7 +603,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
       if (isRough(buying)) {
         // fu 271: rough lumber. Boards re-bucket by quarter class; an area (length x width) is bought at the class's tally
         // thickness. Thin pieces fold into the thinnest class line that holds them (their NET volume, as fu 786), else a line of
-        // their own at their class, tallied. A group past 16/4 keeps today's line, with a note: nothing drops out.
+        // their own at their class, tallied. A group past what the table's thickest row planes to keeps today's line, with a note: nothing drops out.
         // The class and the tally are decided PER BOARD, by its own exact thickness: a group merges thicknesses that print alike (13/16"
         // and 21 mm), so the group's own `thickness` (its first board's) would price both by visit order. The boards are the ones the
         // cut list summed (`cutStock`: parts at their core size, then edging strips), found again through the rows' ids.
@@ -656,7 +656,12 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
         const thickOrder = tooThick.sort((a, b) => a.group.thickness - b.group.thickness);
         for (const { group, volume } of thickOrder) roughLines.push(line(group.label, volume));
         for (const [what, v, basis] of ownRough) roughLines.push(line(what, v, basis));
-        const roughNotes = thickOrder.map(({ group: g }) => `${g.label}: thicker than ${roughName(table[table.length - 1]!.tally, doc.units)}, priced at its own thickness`);
+        // Review M1: name the row that planes THICKEST. Planed sizes need not rise with bought ones; when that row is not the
+        // largest bought size, the note says "planes to" (naming the largest would claim a part thicker than it is). A rising
+        // table keeps fu 271's spec wording (`thicker than 16/4`).
+        const top = table.reduce((a, b) => (b.surfaced > a.surfaced ? b : a));
+        const planes = top === table[table.length - 1] ? '' : ' planes to';
+        const roughNotes = thickOrder.map(({ group: g }) => `${g.label}: thicker than ${roughName(top.tally, doc.units)}${planes}, priced at its own thickness`);
         return { material: m, label, mode: 'board-foot', lines: roughLines, notes: roughNotes, layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
       }
       for (const [sets, ownLabel, part] of thin) {
