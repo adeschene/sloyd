@@ -1,5 +1,5 @@
 import type { Board, Definition, HardwareType, HardwareUse, HoleRow, SloydDocument, StoredBoard } from './types';
-import { NAME_SEPARATOR, definitionAt, isCovered, joinPath, parentPath, partAt, placementsOf } from './tree';
+import { NAME_SEPARATOR, PATH_SEPARATOR, definitionAt, isCovered, joinPath, parentPath, partAt, placementsOf, worldParts } from './tree';
 import { resolveBoard, shapeMap } from './shapes';
 import { flatDocument } from './tree';
 import { biscuitJoints } from './splines';
@@ -271,6 +271,59 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
   cache.set(doc, frozen);
   return frozen;
 }
+
+/** A type's DRAWN holders (hardware balloons spec §2, fu 667): one placement per world occurrence, as world part ids. A PART that
+ *  holds the type (its resolved `hardware`, every definition copy and Shape user alike; a link only while its row is on the part,
+ *  as `hardwareTotals`) is one placement of its own id; an ASSEMBLY whose definition holds it is one placement per placed copy,
+ *  holding every world part under that instance path (none: no placement). The project and the derived joint lines hold nothing
+ *  drawn. Attribution only: nothing here counts (inv 55). Memoised per document object. */
+export function hardwarePlacements(doc: SloydDocument): ReadonlyMap<string, readonly (readonly string[])[]> {
+  const hit = placementCache.get(doc);
+  if (hit) return hit;
+  const out = new Map<string, string[][]>();
+  const add = (type: string, ids: string[]) => {
+    const list = out.get(type);
+    if (list) list.push(ids);
+    else out.set(type, [ids]);
+  };
+  const parts = worldParts(doc);
+  for (const b of parts) {
+    const types = new Set<string>();
+    for (const u of b.hardware ?? []) if (u.row === undefined || (b.holes ?? []).some((r) => r.id === u.row)) types.add(u.type);
+    for (const t of types) add(t, [b.id]);
+  }
+  const defs = new Map(doc.definitions.map((d) => [d.id, d]));
+  const walk = (c: { instances: SloydDocument['instances'] }, path: string | null, onPath: Set<string>) => {
+    for (const inst of c.instances) {
+      const d = defs.get(inst.definition);
+      if (!d || onPath.has(d.id)) continue;
+      const p = joinPath(path, inst.id);
+      if (d.hardware.length > 0) {
+        const under = parts.filter((b) => b.id.startsWith(p + PATH_SEPARATOR)).map((b) => b.id);
+        if (under.length > 0) for (const t of new Set(d.hardware.map((u) => u.type))) add(t, under);
+      }
+      walk(d, p, new Set([...onPath, d.id]));
+    }
+  };
+  walk(doc, null, new Set());
+  placementCache.set(doc, out);
+  return out;
+}
+const placementCache = new WeakMap<SloydDocument, ReadonlyMap<string, readonly (readonly string[])[]>>();
+
+/** The hardware keys (hardware balloons spec §1, fu 667): `H1…Hn` over the types `hardwareTotals` lists that have a DRAWN placement
+ *  (`hardwarePlacements`), in its order. The ONE derivation the Plans table and the exploded view's balloons read, so they cannot
+ *  disagree. Type id → key. Memoised per document object. */
+export function hardwareKeys(doc: SloydDocument): ReadonlyMap<string, string> {
+  const hit = keyCache.get(doc);
+  if (hit) return hit;
+  const placed = hardwarePlacements(doc);
+  const out = new Map<string, string>();
+  for (const t of hardwareTotals(doc)) if (placed.has(t.type.id)) out.set(t.type.id, `H${out.size + 1}`);
+  keyCache.set(doc, out);
+  return out;
+}
+const keyCache = new WeakMap<SloydDocument, ReadonlyMap<string, string>>();
 
 /** Whether any STORED biscuit slot of `size` exists, a miter biscuit slot or a FACE slot (butt biscuits spec §7), joined or not
  *  (ruling R17): on a part of the project or of any definition (placed or not), or on a Shape (slots are SHARED, inv 45: a shaped
