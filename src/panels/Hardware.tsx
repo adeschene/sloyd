@@ -5,7 +5,7 @@ import { HARDWARE_LINK_POINTER, holderEach, holderHardware, holderPlacements, li
 import type { HardwareTarget } from '../document/hardware';
 import type { HardwareType, HardwareUse } from '../document/types';
 import { holeLine } from '../document/holeText';
-import { worldParts } from '../document/tree';
+import { definitionAt, worldParts } from '../document/tree';
 import { CountField } from './CountField';
 import { EditLock } from './EditLock';
 import { Popover } from './Popover';
@@ -93,31 +93,39 @@ export function Hardware({ target, heading, onNewHardwareType, hardwareLibrary =
   );
 }
 
-/** The Hardware section for a multi-selection of PARTS (fu 407). A row per type with a TYPED entry on any selected part, in
- *  `hardwareTypes` order (a stranded type id last, its id as name): the shared count, or MIXED (`null`) when the parts that
- *  have it disagree or some lack it (an untouched blur writes nothing, inv 5). Writes are `setSelectionHardware` (one undo
- *  entry). Add gives a missing type 1 on the parts that lack it. The doc is read as a stored value; rows are derived in memos (inv 43). */
+/** The Hardware section for a multi-selection (fu 407), of parts and (fu 1030) assemblies: each selected item is a HOLDER, a
+ *  part's typed entries or an assembly's OWN list (its definition's, never its parts'). A row per type with a TYPED entry on any
+ *  holder, in `hardwareTypes` order (a stranded type id last, its id as name): the shared count, or MIXED (`null`) when the
+ *  holders that have it disagree or some lack it (an untouched blur writes nothing, inv 5). Writes are `setSelectionHardware`
+ *  (one undo entry). Add gives a missing type 1 on the holders that lack it. Words say `parts`, or `items` when an assembly is
+ *  selected. The doc is read as a stored value; rows are derived in memos (inv 43). */
 export function SelectionHardware({ ids, onNewHardwareType, hardwareLibrary = NO_LIBRARY }: { ids: string[]; onNewHardwareType: () => void; hardwareLibrary?: readonly HardwareType[] }) {
   const doc = useStore((s) => s.doc);
   const types = doc.hardwareTypes;
   const picks = useMemo(() => libraryPicks(types, hardwareLibrary), [types, hardwareLibrary]);
   const setSelectionHardware = useStore((s) => s.setSelectionHardware);
   const parts = useMemo(() => worldParts(doc).filter((b) => ids.includes(b.id)), [doc, ids]);
+  // fu 1030: each selected item is a HOLDER — a part's typed entries, or an assembly's OWN list (its definition's); two copies of
+  // one assembly are two holders reading one list, so they agree. An id that is neither holds nothing.
+  const holders = useMemo(() => ids.map((id) => {
+    const p = parts.find((b) => b.id === id);
+    return p ? p.hardware.filter((u) => u.row === undefined) : definitionAt(doc, id)?.hardware ?? [];
+  }), [doc, ids, parts]);
+  const noun = parts.length === ids.length ? 'parts' : 'items';
   const rows = useMemo(() => {
-    const typed = parts.map((b) => b.hardware.filter((u) => u.row === undefined));
-    const order = [...types.map((t) => t.id), ...typed.flat().map((u) => u.type).filter((id) => !types.some((t) => t.id === id))];
+    const order = [...types.map((t) => t.id), ...holders.flat().map((u) => u.type).filter((id) => !types.some((t) => t.id === id))];
     return [...new Set(order)].flatMap((type) => {
-      const counts = typed.flatMap((us) => us.filter((u) => u.type === type).map((u) => u.count));
-      const having = typed.filter((us) => us.some((u) => u.type === type)).length;
+      const counts = holders.flatMap((us) => us.filter((u) => u.type === type).map((u) => u.count));
+      const having = holders.filter((us) => us.some((u) => u.type === type)).length;
       if (having === 0) return [];
-      const value = having === parts.length && counts.every((c) => c === counts[0]) ? counts[0]! : null;
+      const value = having === holders.length && counts.every((c) => c === counts[0]) ? counts[0]! : null;
       return [{ type, name: types.find((t) => t.id === type)?.name ?? type, value, having }];
     });
-  }, [parts, types]);
+  }, [holders, types]);
   const linked = useMemo(() => parts.some((b) => b.hardware.some((u) => u.row !== undefined)), [parts]);
   const menu = (): PopoverItem[] => [
     ...types.map((t) => {
-      const had = rows.some((r) => r.type === t.id && r.having === parts.length);
+      const had = rows.some((r) => r.type === t.id && r.having === holders.length);
       return {
         label: t.name, detail: had ? 'Already added' : undefined, disabled: had, title: had ? 'Already added' : undefined,
         run: () => { setSelectionHardware(ids, t.id, 1, 'missing'); },
@@ -136,8 +144,8 @@ export function SelectionHardware({ ids, onNewHardwareType, hardwareLibrary = NO
         <div className="row hardware-row" key={r.type}>
           <CountField label={r.name} value={r.value} max={HARDWARE_COUNT_MAX}
             invalid="Enter a whole number, 1 to 999" onCommit={(n) => { setSelectionHardware(ids, r.type, n); }} />
-          <button aria-label={`Remove ${r.name} from the selected parts`} onClick={() => setSelectionHardware(ids, r.type, null)}>Remove</button>
-          {r.having < parts.length && <span className="field-note">on {r.having} of {parts.length} parts</span>}
+          <button aria-label={`Remove ${r.name} from the selected ${noun}`} onClick={() => setSelectionHardware(ids, r.type, null)}>Remove</button>
+          {r.having < holders.length && <span className="field-note">on {r.having} of {holders.length} {noun}</span>}
         </div>
       ))}
       {linked && <p className="field-note">{HARDWARE_LINK_POINTER}</p>}

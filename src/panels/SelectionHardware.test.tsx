@@ -99,12 +99,53 @@ describe('SelectionHardware (fu 407)', () => {
     expect(hw()).toEqual([[], []]);
   });
 
-  it('a selection with an assembly has no group Hardware section', () => {
-    const doc = assemblyDoc();
-    useStore.getState().replaceDocument({ ...doc, hardwareTypes: TYPES });
-    act(() => { useStore.getState().selectItem(doc.instances[0]!.id, false); useStore.getState().selectItem(doc.boards[0]!.id, true); });
+});
+
+describe('SelectionHardware with assemblies (fu 1030: an assembly takes it on its OWN list)', () => {
+  // assemblyDoc: root part r1; assembly i1 → d1 (b1, b2, nested i2 → d2).
+  const openAsm = (ids: string[], over: (d: SloydDocument) => SloydDocument = (d) => d) => {
+    useStore.getState().replaceDocument(over({ ...assemblyDoc(), hardwareTypes: TYPES }));
+    act(() => ids.forEach((id, i) => useStore.getState().selectItem(id, i > 0)));
     render(<Properties onNewHardwareType={() => {}} />);
-    expect(screen.queryByRole('heading', { name: 'Hardware' })).toBeNull();
+  };
+  const defHw = (id: string) => useStore.getState().doc.definitions.find((d) => d.id === id)!.hardware;
+  const withD1 = (hardware: HardwareUse[]) => (d: SloydDocument) =>
+    ({ ...d, definitions: d.definitions.map((x) => (x.id === 'd1' ? { ...x, hardware } : x)) });
+  const partHw = (id: string) => worldParts(useStore.getState().doc).find((b) => b.id === id)!.hardware;
+
+  it("shows the section; Add puts 1 on the part and on the assembly's own list", async () => {
+    const user = userEvent.setup();
+    openAsm(['i1', 'r1']);
+    expect(screen.getByRole('heading', { name: 'Hardware' })).toBeInTheDocument();
+    const n = depth();
+    await addType(user, 'Screw');
+    expect(partHw('r1')).toEqual([{ type: 'h-screw', count: 1 }]);
+    expect(defHw('d1')).toEqual([{ type: 'h-screw', count: 1 }]);
+    expect(partHw('i1/b1')).toEqual([]);
+    expect(partHw('i1/b2')).toEqual([]);
+    expect(depth()).toBe(n + 1);
+    expect(screen.getByLabelText('Screw')).toHaveValue('1');
+  });
+
+  it('with an assembly the caption counts items, and Remove names them', async () => {
+    const user = userEvent.setup();
+    openAsm(['i1', 'r1'], withD1([{ type: 'h-hinge', count: 2 }]));
+    const field = screen.getByLabelText('Hinge');
+    expect(field).toHaveValue('');
+    expect(field).toHaveAttribute('placeholder', 'mixed');
+    expect(screen.getByText('on 1 of 2 items')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove Hinge from the selected items' }));
+    expect(defHw('d1')).toEqual([]);
+  });
+
+  it('two copies of one assembly agree: no caption, and the type is Already added', async () => {
+    const user = userEvent.setup();
+    openAsm(['i1', 'i9'], (d) => withD1([{ type: 'h-hinge', count: 2 }])({
+      ...d, instances: [...d.instances, { ...d.instances[0]!, id: 'i9', name: 'Drawer (1)', position: [40, 0, 0] }] }));
+    expect(screen.getByLabelText('Hinge')).toHaveValue('2');
+    expect(screen.queryByText(/on \d of \d/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: '+ Add hardware' }));
+    expect(screen.getByRole('button', { name: /^Hinge/ })).toBeDisabled();
   });
 });
 

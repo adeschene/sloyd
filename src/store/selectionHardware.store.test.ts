@@ -1,6 +1,7 @@
 import { useStore } from './store';
 import { createDocument, worldParts } from '../document/document';
 import type { Board, HardwareType, HoleRow, SloydDocument } from '../document/document';
+import { assemblyDoc } from '../document/treeFixtures';
 
 const s = () => useStore.getState();
 const TYPES: HardwareType[] = [
@@ -77,13 +78,86 @@ describe('setSelectionHardware', () => {
     expect(s().past.length).toBe(past);
   });
 
-  it('a non-part id (an instance) is refused', () => {
-    s().selectAll();
-    s().groupSelected();
-    const inst = s().doc.instances[0]!.id;
-    const doc = s().doc;
-    s().setSelectionHardware([inst], 'h-hinge', 2);
-    expect(s().doc).toBe(doc);
+  describe('with assemblies (fu 1030: an assembly takes it on its OWN list)', () => {
+    // assemblyDoc: root part r1; assembly i1 → d1 (b1, b2, nested i2 → d2 holding b3).
+    const asm = (over: (d: SloydDocument) => SloydDocument = (d) => d) =>
+      s().replaceDocument(over({ ...assemblyDoc(), hardwareTypes: TYPES }));
+    const defHw = (id: string) => s().doc.definitions.find((d) => d.id === id)!.hardware;
+
+    it("an assembly and a part: one undo entry, the assembly's OWN list", () => {
+      asm();
+      const before = s().doc;
+      const past = s().past.length;
+      s().setSelectionHardware(['r1', 'i1'], 'h-hinge', 2);
+      expect(hw('r1')).toEqual([{ type: 'h-hinge', count: 2 }]);
+      expect(defHw('d1')).toEqual([{ type: 'h-hinge', count: 2 }]);
+      expect(hw('i1/b1')).toEqual([]);
+      expect(hw('i1/b2')).toEqual([]);
+      expect(defHw('d2')).toEqual([]);
+      expect(s().past.length).toBe(past + 1);
+      s().undo();
+      expect(s().doc).toBe(before);
+    });
+
+    it('a nested assembly path writes its own definition', () => {
+      asm();
+      s().setSelectionHardware(['r1', 'i1/i2'], 'h-screw', 3);
+      expect(defHw('d2')).toEqual([{ type: 'h-screw', count: 3 }]);
+      expect(defHw('d1')).toEqual([]);
+    });
+
+    it('an assembly and a part inside it compose in one edit', () => {
+      asm();
+      const past = s().past.length;
+      s().setSelectionHardware(['i1', 'i1/b2'], 'h-hinge', 4);
+      expect(defHw('d1')).toEqual([{ type: 'h-hinge', count: 4 }]);
+      expect(hw('i1/b2')).toEqual([{ type: 'h-hinge', count: 4 }]);
+      expect(hw('i1/b1')).toEqual([]);
+      expect(s().past.length).toBe(past + 1);
+    });
+
+    it('two copies of one assembly: the definition is written once', () => {
+      asm((d) => ({ ...d, instances: [...d.instances, { ...d.instances[0]!, id: 'i9', name: 'Drawer (1)', position: [40, 0, 0] }] }));
+      const past = s().past.length;
+      s().setSelectionHardware(['i1', 'i9', 'r1'], 'h-hinge', 1);
+      expect(defHw('d1')).toEqual([{ type: 'h-hinge', count: 1 }]);
+      expect(s().past.length).toBe(past + 1);
+    });
+
+    it("'missing' keeps an assembly's existing count", () => {
+      asm();
+      s().setHardware({ kind: 'assembly', path: 'i1' }, 'h-hinge', 3);
+      s().setSelectionHardware(['r1', 'i1'], 'h-hinge', 1, 'missing');
+      expect(defHw('d1')).toEqual([{ type: 'h-hinge', count: 3 }]);
+      expect(hw('r1')).toEqual([{ type: 'h-hinge', count: 1 }]);
+    });
+
+    it('refusals and no-ops with an assembly change nothing and add no undo entry', () => {
+      asm();
+      s().setSelectionHardware(['r1', 'i1'], 'h-hinge', 2);
+      const doc = s().doc;
+      const past = s().past.length;
+      s().setSelectionHardware(['r1', 'nope'], 'h-hinge', 5);
+      s().setSelectionHardware(['r1', 'i1'], 'h-hinge', 2);
+      s().setSelectionHardware(['i1'], 'h-hinge', 2);
+      s().setSelectionHardware(['r1', 'i1'], 'h-hinge', 1, 'missing');
+      s().setSelectionHardware(['i1/i2'], 'h-hinge', null);
+      expect(s().doc).toBe(doc);
+      expect(s().past.length).toBe(past);
+      s().setExplode(0.5);
+      s().setSelectionHardware(['r1', 'i1'], 'h-hinge', 7);
+      expect(defHw('d1')).toEqual([{ type: 'h-hinge', count: 2 }]);
+      expect(s().past.length).toBe(past);
+    });
+
+    it('a stranded type on an assembly is removable, not settable', () => {
+      asm((d) => ({ ...d, definitions: d.definitions.map((x) => (x.id === 'd1' ? { ...x, hardware: [{ type: 'h-gone', count: 2 }] } : x)) }));
+      const doc = s().doc;
+      s().setSelectionHardware(['r1', 'i1'], 'h-gone', 3);
+      expect(s().doc).toBe(doc);
+      s().setSelectionHardware(['r1', 'i1'], 'h-gone', null);
+      expect(defHw('d1')).toEqual([]);
+    });
   });
 
   it('a no-op (same count everywhere) adds no undo entry', () => {
