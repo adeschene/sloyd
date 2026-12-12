@@ -57,12 +57,22 @@ describe('the Wedges block (fu 751)', () => {
 
   it('a piece is never short of its printed blank: length and width rounded UP to the display tick (coarse imperial, metric)', () => {
     const coarse = listOf([apron({ wedgeDepth: 1.53 })], { units: { display: 'imperial-fractional', precision: 4 } }).wedges!;
-    // The fat end is `formatLength`-ed (Global Constraints), so a 1/4" display shows 3/16" as 1/4".
+    // The fat end is a blank size, rounded UP to the tick (controller ruling): 3/16" reads 1/4" at a 1/4" display.
     expect(coarse.rows[0]!.line).toBe('2 × 2-1/4" × 1/2" × 1/4", Oak, cut to a wedge, trim flush');
     for (const p of coarse.pieces) expect(p.length).toBe(2.25);
     const metric = listOf([apron()], { units: METRIC }).wedges!;
     expect(metric.rows[0]!.width).toBe(0.5);
     for (const p of metric.pieces) expect(p.width).toBe(13 / 25.4);
+  });
+
+  it('the fat end is a BLANK size, never short: kerf 0.13 → 0.39" prints 1/2" at 1/8" precision (never the nearest 3/8"), piece thickness ceiled', () => {
+    // 0.39" lies between the 3/8" and 1/2" ticks, nearer 3/8": nearest rounding would read it short. (The brief's kerf 0.07 → 0.21"
+    // cannot tell: 0.21" is nearer 1/4" too, and 3/16" is no 1/8" tick.)
+    const w = listOf([apron({ wedgeKerf: 0.13 })], { units: { display: 'imperial-fractional', precision: 8 } }).wedges!;
+    // The row keeps the EXACT thickness (inv 18); the line and every piece read the ceiled blank.
+    expect(w.rows[0]!.thickness).toBeCloseTo(0.39, 12);
+    expect(w.rows[0]!.line).toBe('2 × 2" × 1/2" × 1/2", Oak, cut to a wedge, trim flush');
+    for (const p of w.pieces) expect(p.thickness).toBe(0.5);
   });
 
   it('the pieces: one Board per wedge, grain along the length, ids `#wedge:N.i` unique, the row\'s pieceIds', () => {

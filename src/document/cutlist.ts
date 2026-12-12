@@ -985,10 +985,13 @@ function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: n
   return { rows, pieces };
 }
 
+/** A wedge piece's id tag (`#wedge:<row>.<i>`); its reader `isWedgePiece` arrives with Buying, its first consumer (fu 751 Task 2). */
+const WEDGE_TAG = '#wedge:';
+
 /** Every wedge of `doc` (`wedgesOf`: BUILT wedged rect tenons only; hidden parts and every Definition copy count, inv 43),
  *  collapsed EXACTLY by (material, length, width, thickness) (inv 18), rows numbered from `last + 1`, sorted by material label,
- *  then size descending (as keys); null when there is none. A piece's length and width are rounded UP again to the display tick
- *  (`ceilToTick`, as `wedgeRowLine` prints them) so Buying never reads a blank short. */
+ *  then size descending (as keys); null when there is none. A piece's length, width and thickness are rounded UP to the display
+ *  tick (`ceilToTick`, as `wedgeRowLine` prints them) so Buying never reads a blank short; the row keeps the EXACT sizes. */
 function wedgeBlockOf(doc: FlatDocument, last: number): CutListWedges | null {
   const catalog = catalogOf(doc);
   const byKey = new Map<string, { w: Wedge; pieces: Board[] }>();
@@ -997,7 +1000,7 @@ function wedgeBlockOf(doc: FlatDocument, last: number): CutListWedges | null {
     let row = byKey.get(key);
     if (!row) { row = { w, pieces: [] }; byKey.set(key, row); }
     row.pieces.push({
-      id: '', name: '', length: ceilToTick(w.length, doc.units), width: ceilToTick(w.width, doc.units), thickness: w.thickness, position: [0, 0, 0], rotation: 0,
+      id: '', name: '', length: ceilToTick(w.length, doc.units), width: ceilToTick(w.width, doc.units), thickness: ceilToTick(w.thickness, doc.units), position: [0, 0, 0], rotation: 0,
       posture: 'flat', grain: 'length', material: w.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
     });
   }
@@ -1017,8 +1020,6 @@ function wedgeBlockOf(doc: FlatDocument, last: number): CutListWedges | null {
   return { rows, pieces };
 }
 
-/** A wedge piece's id tag (`#wedge:<row>.<i>`); its reader `isWedgePiece` arrives with Buying, its first consumer (fu 751 Task 2). */
-const WEDGE_TAG = '#wedge:';
 
 const LOOSE_TAG = '#loose:';
 /** Whether `id` is a loose tenon piece's (`CutListLooseTenons.pieces`). */
