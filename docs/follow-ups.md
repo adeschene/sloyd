@@ -13959,6 +13959,7 @@ MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Sta
     fit, cam joints).
   - Every other string, each naming its remedy (`Untick Screw it on…`, a smaller overlap, `Raise the drawer first`).
   - `Overlaps must be lengths of zero or more.`: the fields refuse first, so only a programmatic caller sees it.
+**Status:** DEPLOYED 2026-12-12 at `b2410125` (`index-DB8pihsM.js`).
 
 **1052. Residue of fu 641 (Claude's calls).**
 - (a) **Collapsed on every outer panel.** The section shows on any outer panel of a box with parts at its ends (drawer sides,

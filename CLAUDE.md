@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `ce9ea7d7` (master: fu 622 + 1027 + 641, then 1052), bundle `index-C5lBsNSx.js`, CSS `index-DR8cOYMu.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
-- **Rollback:** to `ed3b97cd` (`index-C-zTqoyf.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list and each build's caveats: `docs/rounds.md`'s rollback table); any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
+- **Production: `b2410125` (master: fu 622 + 1027 + 641, then 1052, 1049 + 1051), bundle `index-DB8pihsM.js`, CSS `index-DR8cOYMu.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
+- **Rollback:** to `ce9ea7d7` (`index-C5lBsNSx.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list and each build's caveats: `docs/rounds.md`'s rollback table); any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
