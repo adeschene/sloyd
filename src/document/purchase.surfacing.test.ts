@@ -101,8 +101,8 @@ describe('Buying reads the shop\'s table', () => {
     expect(headOf(7 / 8, t).head).toBe('Walnut — 6/4 (7/8" parts)');
   });
   it('the past-the-table note names the thickest row', () => {
-    expect(headOf(5).notes).toEqual(['Walnut — 5": thicker than 16/4, priced at its own thickness']);
-    expect(headOf(1.9, standard().slice(0, 4)).notes).toEqual(['Walnut — 1-7/8": thicker than 8/4, priced at its own thickness']);
+    expect(headOf(5).notes).toEqual(['Walnut — 5": thicker than 16/4 planes to, priced at its own thickness']);
+    expect(headOf(1.9, standard().slice(0, 4)).notes).toEqual(['Walnut — 1-7/8": thicker than 8/4 planes to, priced at its own thickness']);
   });
   it('when planed sizes do not rise, the note names the row that planes thickest, never one thicker than the part (review M1)', () => {
     // 4/4 planes to 13/16", 5/4 only to 1/2": a 7/8" part fits neither, and is thinner than 5/4.

@@ -13774,6 +13774,7 @@ gone); and the Hardware link line's `, rounded up`
 For the user's eye too: on a rough line "net" is the tallied volume before waste, so a 3/4" walnut group that shows 1.50 bd ft in the cut list reads "2.00 bd ft net" in Buying (tallied at 1"). Proposed alternative wording, offered and NOT applied: `(2.00 bd ft at 4/4 × 1.3)`.
 **Status:** open (to show the user before merge).
 **Status:** DECIDED 2026-12-11 by the user: switch to `at 4/4` (applied: a class line and a tallied own line read `(<n> bd ft at <class> × <w>)`; a too-thick or unclassed line keeps `net`); the rest kept as drafted; the off-grid label (`5/4 (13/16" parts)` for a 21 mm part) left as is. Shipped in `7d3d16cc` (DEPLOYED 2026-12-11).
+**Status:** the too-thick note's wording changed by the user 2026-12-12 (fu 1027 review): `thicker than 16/4 planes to, priced at its own thickness` (on branch `surfacing-table`; see fu 1049).
 
 **1030. Hardware for a selection that includes an assembly.** fu 407's multi-selection Hardware section appears only when every selected id is a part; a selection containing an assembly (or the project) shows none. Feature-sized.
 **Status:** open (feature-sized; ask first).
@@ -13918,10 +13919,10 @@ bought as rough lumber: the thickness you buy, and what it planes to.`, the fiel
 size` and `Reset to standard`, and the refusals `Each planed thickness must be less than its bought thickness.`, `Two rough sizes are
 bought at the same thickness.`, `Keep at least one rough size.` Buying's note now names the table's thickest-planing row (`thicker than 8/4`), and, when a table's planed sizes do not rise with
 its bought ones and that row is not the largest bought size, says `thicker than 4/4 planes to, priced at its own thickness` (review
-M1: naming the largest bought size there claimed a 7/8" part was thicker than 5/4). **Question for the user:** fu 271's spec
-wording, kept, is loose at the top of the standard table: a 4" part reads `thicker than 16/4` though 16/4 is 4" bought (it is past
-what 16/4 PLANES to, 3-3/4"). `thicker than 16/4 planes to` would be exact everywhere (a one-line change; fu 1029 holds fu 271's copy).
-**Status:** open (copy review; the user's).
+M1: naming the largest bought size there claimed a 7/8" part was thicker than 5/4). Asked: fu 271's wording `thicker than 16/4` was loose
+(a 4" part is not thicker than 16/4 bought, only than the 3-3/4" it planes to).
+**Status:** the note's wording RULED by the user 2026-12-12: "planes to" everywhere (`Walnut — 4": thicker than 16/4 planes to,
+priced at its own thickness`; fu 271's spec amended). The rest of the section's copy is open (copy review; the user's).
 
 **1050. Residue of fu 1027 (the final review's minors).** (a) Near-duplicate bought sizes pass `surfacingFault`'s exact-float
 duplicate test (`1.25` and `31.75mm` may differ by an ulp; 1" and 1.001" both show `1"`), giving two `5/4` lines. (b) A damaged

@@ -36,7 +36,7 @@ describe('the quarter classes, through Buying', () => {
   it('a hair past 16/4 has no class: its own line and the note', () => {
     const r = labelOf(3.75 + 1 / 64);
     expect(r.head).toBe('Walnut — 3-3/4"');
-    expect(r.notes).toEqual(['Walnut — 3-3/4": thicker than 16/4, priced at its own thickness']);
+    expect(r.notes).toEqual(['Walnut — 3-3/4": thicker than 16/4 planes to, priced at its own thickness']);
   });
   it('metric reads whole mm: a 21 mm part and 13/16" (20.64 mm) are both 4/4', () => {
     expect(labelOf(21 / 25.4, METRIC).head).toBe('Walnut — 4/4 (21 mm parts)');
@@ -73,7 +73,7 @@ describe('Buying a board-foot material rough', () => {
     // 288 in² x 4" = 1152 in³ = 8 bd ft; x 1.3 = 10.40; $104.
     const p = buy(docOf([walnut('a', 4)]), shopWith({ walnut: W() }));
     expect(p.entries[0]!.lines).toEqual(['Walnut — 4": buy 10.40 bd ft (8.00 bd ft net × 1.3) · $104.00']);
-    expect(p.entries[0]!.notes).toEqual(['Walnut — 4": thicker than 16/4, priced at its own thickness']);
+    expect(p.entries[0]!.notes).toEqual(['Walnut — 4": thicker than 16/4 planes to, priced at its own thickness']);
   });
 
   it('classes are per BOARD: 13/16" and 21 mm share a cut-list group but not a class, in either order', () => {

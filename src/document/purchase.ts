@@ -656,12 +656,11 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
         const thickOrder = tooThick.sort((a, b) => a.group.thickness - b.group.thickness);
         for (const { group, volume } of thickOrder) roughLines.push(line(group.label, volume));
         for (const [what, v, basis] of ownRough) roughLines.push(line(what, v, basis));
-        // Review M1: name the row that planes THICKEST. Planed sizes need not rise with bought ones; when that row is not the
-        // largest bought size, the note says "planes to" (naming the largest would claim a part thicker than it is). A rising
-        // table keeps fu 271's spec wording (`thicker than 16/4`).
+        // The part is past what the table's THICKEST-PLANING row yields (planed sizes need not rise with bought ones, review
+        // M1), so the note names that row and says "planes to" (the user's wording, 2026-12-12): a 4" part is not thicker than
+        // 16/4 bought, only than what 16/4 planes to.
         const top = table.reduce((a, b) => (b.surfaced > a.surfaced ? b : a));
-        const planes = top === table[table.length - 1] ? '' : ' planes to';
-        const roughNotes = thickOrder.map(({ group: g }) => `${g.label}: thicker than ${roughName(top.tally, doc.units)}${planes}, priced at its own thickness`);
+        const roughNotes = thickOrder.map(({ group: g }) => `${g.label}: thicker than ${roughName(top.tally, doc.units)} planes to, priced at its own thickness`);
         return { material: m, label, mode: 'board-foot', lines: roughLines, notes: roughNotes, layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
       }
       for (const [sets, ownLabel, part] of thin) {

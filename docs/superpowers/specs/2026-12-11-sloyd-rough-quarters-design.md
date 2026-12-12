@@ -45,6 +45,8 @@ the waste factor. fu 271 asks for the rough thickness classes (4/4, 8/4) a perso
   line at its own class, tallied (a board bought for it), labelled as today's own line with the class: `Walnut 4/4 — 1/4" splines`.
 - **Too thick:** a board thicker than 16/4's surfaced 3-3/4" keeps today's line at its own net thickness, and the entry's notes say
   once: `Walnut — 4": thicker than 16/4, priced at its own thickness`. Nothing drops out.
+  *Amended 2026-12-12 (the user's wording, fu 1027 review):* the note reads `Walnut — 4": thicker than 16/4 planes to, priced at
+  its own thickness` (a 4" part is not thicker than 16/4 bought); with fu 1027's editable table it names the row that planes thickest.
 - **Off** (`rough: false`): Buying is byte for byte as before.
 - **Metric projects:** quarters too (that is how the lumber is sold); the finished thicknesses print in mm.
 - **`bought`** (fu 995, the As-bought weight): the class line's bought volume (tallied × waste), as each line already reports.
