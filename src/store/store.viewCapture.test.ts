@@ -64,15 +64,56 @@ describe('view capture (fu 541)', () => {
     useStore.setState({ tapeAnchor, tapeHover: tapeAnchor });
     const before = { ...s() };
     const snap = s().viewSnapshot()!;
-    s().showViewForCapture(v1);
     s().showViewForCapture(v2);
     expect(s().tool).toBe('select'); // exploding switched it
+    s().showViewForCapture(v1); // last: Right hidden, so the restore must SHOW it, with no history
+    expect(s().hiddenIds).toEqual([b]);
     s().restoreViewSnapshot(snap);
     const after = s();
-    for (const k of ['explode', 'section', 'hiddenIds', 'hiddenGuideIds', 'selectedIds', 'selectedGuideIds', 'xray', 'tool',
-      'stretchGuide', 'grabbed', 'tapeAnchor', 'tapeHover', 'tapeAxis', 'past', 'future', 'doc'] as const) {
+    // Written back through their one writers (invs 42, 43, 51): equal, not necessarily the same arrays.
+    for (const k of ['section', 'hiddenIds', 'hiddenGuideIds', 'selectedIds', 'selectedGuideIds'] as const) {
+      expect(after[k], k).toEqual(before[k]);
+    }
+    for (const k of ['explode', 'xray', 'tool', 'stretchGuide', 'grabbed', 'tapeAnchor', 'tapeHover', 'tapeAxis', 'tapeTyped', 'past', 'future', 'doc'] as const) {
       expect(after[k], k).toBe(before[k]);
     }
+  });
+
+  it('a guide selection comes back (exploding a view cleared it)', () => {
+    s().addBoard();
+    s().setExplode(0.6);
+    const id = s().saveView(cam)!;
+    s().setExplode(0);
+    s().addGuide([1, 2, 3]);
+    const g = s().doc.guides[0]!;
+    s().selectGuide(g.id, false);
+    expect(s().selectedGuideIds).toEqual([g.id]);
+    const snap = s().viewSnapshot()!;
+    s().showViewForCapture(id);
+    expect(s().selectedGuideIds).toEqual([]);
+    s().restoreViewSnapshot(snap);
+    expect(s().selectedGuideIds).toEqual([g.id]);
+  });
+
+  it('a document changed under the loop: the view comes back through the writers, the held points do not', () => {
+    const [a, b] = twoBoards();
+    s().setExplode(0.5);
+    const id = s().saveView(cam)!;
+    s().setExplode(0);
+    s().selectBoard(a!);
+    s().setTool('tape');
+    const tapeAnchor = { kind: 'corner', owner: { id: a! }, at: [0, 0, 0] } as never;
+    useStore.setState({ tapeAnchor });
+    const snap = s().viewSnapshot()!;
+    s().showViewForCapture(id);
+    s().setExplode(0);
+    s().deleteBoard(b!); // an edit under the loop
+    s().setExplode(0.5);
+    s().restoreViewSnapshot(snap);
+    expect(s().explode).toBe(0);
+    expect(s().selectedIds).toEqual([a]);
+    expect(s().tool).toBe('tape');
+    expect(s().tapeAnchor).toBeNull();
   });
 
   it('refused mid-gesture', () => {

@@ -31,11 +31,13 @@ as files, without stepping through each view and pressing Save image by hand.
 
 - **C1. The loop** (`App.captureViews`, returns `{ id, name, png }[]` in list order): refuses (returns `[]`) while a gesture
   is in flight or another loop is running. Before: reads the live camera (`getCamera`), projection, explode, section, hidden
-  set, selection and X-ray. Per view: `goToSavedView(id)`, then waits for the viewport's `settled()` (new handle method: the
+  set, selection, X-ray, tool and held points (`viewSnapshot`). Per view: `showViewForCapture(id)` (`goToView`'s writers with no
+  history: a loop through `goToView` would push an undo entry per hidden-set change and clear redo), the projection, the pose, then waits for the viewport's `settled()` (new handle method: the
   pending pose applied, then two animation frames so the store-driven scene has committed; false after 120 frames still
   pending, counted in frames because a throttled window draws about one a second), then `capture()`. After (also
-  on an error): puts every remembered value back through the same writers a view uses (`applyViewState`, the store half of
-  `goToView` factored out, so restore and go-to share ONE path), switching the projection back first. Nothing touches the
+  on an error): puts every remembered value back through the same writers a view uses (`restoreViewSnapshot`: `setSection`,
+  `applyHidden`'s no-history mode and the selection pair, invs 42, 43, 51; then the tool, X-ray and, while the document is unchanged, the
+  held points), then the projection and the camera. Nothing touches the
   document: no undo entry, no autosave.
 - **C2. Save image batch**: a `Save images` button in the Views footer beside `Save view`, shown when there are 2+ views
   (one view is Go to + Save image). Files are `<project> — <view>.png`, through `storage.exportImage` (the seam), one at a
@@ -53,7 +55,8 @@ Per-view print scale, a contact sheet of thumbnails, a zip of the batch.
 
 ## Tests
 
-- Store: `applyViewState` restores explode, section, hidden, selection and X-ray exactly; `goToView` still passes its tests.
+- Store: `showViewForCapture` writes no history; `restoreViewSnapshot` restores every field through its writers (held points only while
+  the document is unchanged); `goToView` still passes its tests.
 - App/loop (a fake viewport handle): order of go-to → settled → capture per view, restore afterwards (camera, projection,
   store state), restore after a capture throws, refusal mid-gesture, a second call while running returns `[]`.
 - Views footer: `Save images` hidden under two views, calls the batch with the names.

@@ -1004,9 +1004,10 @@ interface StoreState {
   goToView: (id: string) => SavedView | null;
   /**
    * Views out (fu 541, spec C1): the capture loop's store half. `viewSnapshot` reads every view-state field a view or its writers
-   * touch (null mid-gesture); `showViewForCapture` applies a view's explode, section, hidden set, selection and X-ray like
-   * `goToView` but writes NO history (the hidden set is set directly, never through `applyHidden`'s run entry);
-   * `restoreViewSnapshot` puts the snapshot back exactly when the document is still the snapshot's, else through the writers.
+   * touch (null mid-gesture); `showViewForCapture` applies a view's explode, section, hidden set, selection and X-ray through
+   * `goToView`'s writers but writes NO history (`applyHidden`'s no-history mode: still the ONE gate, inv 43);
+   * `restoreViewSnapshot` puts the snapshot back through the same writers (invs 42, 43, 51), then the tool and X-ray, and the
+   * held points and stretch guide only while the document is still the snapshot's.
    */
   viewSnapshot: () => ViewSnapshot | null;
   showViewForCapture: (id: string) => SavedView | null;
@@ -1710,7 +1711,7 @@ export const useStore = create<StoreState>((set, get) => {
    *
    * Both selections lose what is newly hidden, each through its half of the ONE writer (inv 42), handed the NEW set.
    */
-  const applyHidden = (next: string[], nextGuides: string[] = get().hiddenGuideIds) => {
+  const applyHidden = (next: string[], nextGuides: string[] = get().hiddenGuideIds, history = true) => {
     const { doc, hiddenIds, hiddenGuideIds, past, selectedIds, selectedGuideIds, gesturing } = get();
     if (gesturing) return;
     const exists = itemPaths(doc);
@@ -1721,6 +1722,12 @@ export const useStore = create<StoreState>((set, get) => {
     if (same(clean, hiddenIds) && same(cleanGuides, hiddenGuideIds)) return;
     // Only when a guide is selected: an empty guide selection stays the SAME array.
     const guidePatch = selectedGuideIds.length > 0 ? guideSelectionPatch(selectedGuideIds, cleanGuides) : {};
+    // Views out (fu 541): the capture loop's hide is not an edit, so it writes the sets and the selection through the same
+    // writers and leaves `past`, `future` and the hide run alone (still the ONE gate, inv 43).
+    if (!history) {
+      set({ hiddenIds: clean, hiddenGuideIds: cleanGuides, ...guidePatch, ...selectionPatch(selectedIds, clean) });
+      return;
+    }
     // Consecutive toggles share ONE entry (fu 214, ruled): while the top of
     // `past` is still the entry this run pushed, a further toggle only moves
     // `hiddenIds`; the entry keeps the set from before the run. An edit or a
@@ -4498,26 +4505,29 @@ export const useStore = create<StoreState>((set, get) => {
       if (get().gesturing) return null;
       const view = get().doc.views.find((v) => v.id === id);
       if (!view) return null;
+      // `goToView`'s writers, in its order, but the hide with no history (spec C1; inv 43's ONE gate, no-history mode).
       get().setExplode(view.explode);
       get().setSection(view.section ? { ...view.section } : null);
-      // The hidden set as `applyHidden` cleans it, but set directly: a capture is not an edit, so no history entry (spec C1).
-      const items = itemPaths(get().doc);
-      const hidden = [...new Set(view.hidden)].filter((h) => items.has(h));
-      const ids = view.selection ? view.selection.filter((x) => items.has(x)) : get().selectedIds;
-      const patch = selectionPatch(ids, hidden);
-      set({ hiddenIds: hidden, ...patch, ...(view.selection ? { xray: view.xray === true && patch.selectedIds.length > 0 } : {}) });
+      applyHidden(view.hidden, get().hiddenGuideIds, false);
+      if (view.selection) {
+        const items = itemPaths(get().doc);
+        const patch = selectionPatch(view.selection.filter((x) => items.has(x)));
+        set({ ...patch, xray: view.xray === true && patch.selectedIds.length > 0 });
+      }
       return view;
     },
     restoreViewSnapshot: (snap) => {
-      const { doc, ...view } = snap;
-      if (get().doc === doc) { set(view); return; }
-      // The document changed under the loop (spec C1): put the view back through its writers; held points are not restored.
+      // Through the writers (invs 42, 43, 51), then what they cannot carry: the tool, X-ray, and — only while the document is
+      // still the snapshot's, when they are still true of it — the held points and the stretch guide a writer dropped.
       get().setExplode(snap.explode);
       get().setSection(snap.section);
+      applyHidden(snap.hiddenIds, snap.hiddenGuideIds, false);
       const items = itemPaths(get().doc);
-      const hidden = snap.hiddenIds.filter((h) => items.has(h));
-      const patch = selectionPatch(snap.selectedIds.filter((x) => items.has(x)), hidden);
-      set({ hiddenIds: hidden, ...patch, xray: snap.xray && patch.selectedIds.length > 0, tool: snap.tool });
+      const parts = selectionPatch(snap.selectedIds.filter((x) => items.has(x)));
+      set({ ...parts, ...(parts.selectedIds.length === 0 ? guideSelectionPatch(snap.selectedGuideIds) : {}), xray: snap.xray, tool: snap.tool });
+      if (get().doc === snap.doc) {
+        set({ grabbed: snap.grabbed, tapeAnchor: snap.tapeAnchor, tapeHover: snap.tapeHover, tapeAxis: snap.tapeAxis, tapeTyped: snap.tapeTyped, stretchGuide: snap.stretchGuide });
+      }
     },
     goToView: (id) => {
       if (get().gesturing) return null;

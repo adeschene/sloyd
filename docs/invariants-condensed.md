@@ -179,7 +179,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     gizmo's gesture and commits nothing. With `guideSelectionPatch` it is a PAIR, the ONE writer: parts OR guides
     (the rest: the full text). A group with a LEANING part rounds the delta instead (inv 57). `moveGroupTo`'s `moved` mask: an unmoved axis moves 0.
 43. **Hidden-ness is view state with one gate, and a hide moves nothing.** The user's hide
-    actions (parts and guides) go through `applyHidden` (one entry per run, the SAME `doc`, no autosave); `goToView` too, its own undo entry (its selection after the hide, through `selectionPatch`). `selectionPatch`
+    actions (parts and guides) go through `applyHidden` (one entry per run, the SAME `doc`, no autosave); `goToView` too, its own undo entry (its selection after the hide, through `selectionPatch`); the capture loop's show and restore (fu 541) through its NO-HISTORY mode. `selectionPatch`
     drops hidden ids — do not move that to callers. A hide is refused while `gesturing`. **PROHIBITION: no hide or show may clear `tapeAnchor` or
     `tapeHover`.** Never return `visibleBoards`' array (or anything built from it) from a selector; a selector may reduce
     it to a PRIMITIVE. Hidden parts are still in the cut list, joinery, checks, export and autosave. Consecutive hide/show
