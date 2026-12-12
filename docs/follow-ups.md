@@ -6953,7 +6953,8 @@ question: band prices live in the document (fu 265's direction). **Status:** ope
 solid edging on a custom wood brings the wood in from the material library; every other call Claude's, recorded in the spec
 `2026-12-12-sloyd-band-library-design.md`). `sloyd.bandTypes.v1`; Materials & prices' Edge banding section keeps it in step (the
 hardware library's rows, notes and Save); the Banding menus offer its types, a pick adopting type, wood and bands in ONE undo entry.
-A tape's price per foot comes with it. No schema change. Residue: fu 1039 (the built-in tape's price), fu 1040 (copy review).
+A tape's price per foot comes with it. No schema change. Residue: fu 1039 (the built-in tape's price), fu 1040 (copy review), fu 1041 (Use library version on a wood the project
+lacks), fu 1042 (Add to library after a rename, both libraries).
 
 **400. Corner rules per corner** (spec §1's non-goal). One rule per part today (`cornerRule`). **Status:** open (feature; ask
 first).
@@ -13803,7 +13804,21 @@ tape of the user's own works meanwhile.
 library`, `Use library version`, `Your library`, `Same name as a project band type`, `Your library has another band type called
 "<name>"`, `Your library already has a band type called "<name>" — rename one first.`, `Its wood is not in your material library, so
 other projects cannot use this edging.`, `Your band library could not be read, so it is left as it is.`, the failed-write words `your
-band library`, the menu detail `From your library`, and the dialog's note: `Your materials, hardware types, band types and prices are
+band library`, the menu detail `From your library`, the note `Differs from your library — its wood is not in this project` (no button: the final
+review's I1), and the dialog's note: `Your materials, hardware types, band types and prices are
 stored in this browser; each project also keeps a copy of the materials, hardware types and band types it uses. Undo reverts the
 project's copies, not your libraries or material prices.`
 **Status:** open (to show the user before merge).
+
+**1041. `Use library version` on an edging whose wood the project lacks (final review I1 of fu 399).** When a project's band type
+differs from its library entry and the entry's solid wood is a custom material this project does not hold, the button is not shown
+(it would copy an unusable wood, and Save would refuse with `Edging comes from solid wood.`); the row reads `Differs from your
+library — its wood is not in this project`. The user adds the wood (the material picker's library rows) and the button appears. A
+remedy that adopts the wood from the material library on Save, as a Banding-menu pick does, widens the dialog's Save. Claude's call.
+**Status:** open (feature; ask first).
+
+**1042. Add to library judged against the STORED library, not this dialog's renames (final review M2 of fu 399; hardware too).**
+Renaming library row `Maple tape` and pressing Add to library on a project row also called `Maple tape` in the same dialog refuses
+(`rename one first`), though the rename was just made: `libraryClash` reads the stored entries. A second Save works. The hardware
+library (`hardwareRowNotes`, `planHardwareLibrary`) behaves the same; fix both together by judging against the planned list.
+**Status:** open (minor; both libraries).
