@@ -202,6 +202,16 @@ describe('MaterialsDialog — the band library (fu 399)', () => {
       expect(plan.bandLibrary).toBeNull();
       expect(plan.unwritten).toBeUndefined();
     });
+    it('a library unreadable at open stays read-only when the Save-time read succeeds', async () => {
+      const readFresh = vi.fn(async () => freshOf({ types: [walnutTape], readFailed: false }));
+      const { onSave } = open({ bandLibrary: [], bandLibraryReadFailed: true, readFresh });
+      // An edited project row is an auto-write candidate: only the open-time flag keeps it out of the library.
+      fireEvent.change(section().getByRole('textbox', { name: 'Tape: price per foot' }), { target: { value: '0.9' } });
+      const plan = await saved(onSave);
+      expect(plan.bandTypes).toEqual([BUILT_IN_BAND, { ...tape, pricePerFoot: 0.9 }]);
+      expect(plan.bandLibrary).toBeNull();
+      expect(plan.unwritten).toBeUndefined();
+    });
     it('a clash only the fresh list creates refuses, calls nothing and stays open', async () => {
       const readFresh = vi.fn(async () => freshOf({ types: [{ ...walnutTape, id: 'b-other', name: 'Tape' }], readFailed: false }));
       const { onSave, onClose } = open({ bandLibrary: [], readFresh });
