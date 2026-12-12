@@ -331,7 +331,6 @@
  "document/treeOps.ts:pruneDefinitions",
  "document/types.ts:CUSTOM_MATERIAL_ID",
  "document/types.ts:GuideRay",
- "document/weight.ts:SplineFill",
  "document/weight.ts:SplineFills",
  "document/weight.ts:stripVolume",
  "document/weight.ts:woodVolume",

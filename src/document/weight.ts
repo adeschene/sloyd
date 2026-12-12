@@ -7,6 +7,7 @@ import { splineFills } from './splines';
 import { keyFills } from './keyedMiters';
 import { hasMiterKeys } from './miterKeys';
 import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
+import { hasWedges, wedgeFills } from './wedges';
 
 /**
  * Weight (weight spec §4; invariant 63): the ONE place it is computed. The wood the MODEL keeps — every body
@@ -27,6 +28,8 @@ import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
  *   (`splineFills`, `keyedMiters.ts` `keyFills`, then `looseTenons.ts` `looseFills`, each gated on its feature), so a slot-free,
  *   key-free, loose-free document is as before. A loose tenon is an EQUAL-VOLUME swap (its mortises' engaged wood weighed as
  *   the tenon's material: a pick both halves store alike, else part A's (fu 900); nothing on a side whose material is the tenon's).
+ *   A WEDGE (fu 751) puts its kerf's wood back: `wedges.ts` `wedgeFills`, one EMPTY fill of NEGATIVE volume per built wedged
+ *   tenon (gated on `hasWedges`), so the part weighs what its unwedged twin does, at its own density (nothing when it has none).
  * - Hardware (fu 522): a SEPARATE term, `hardwareWeight` (counts from `hardware.ts`, inv 55; each type's per-piece `weight`), added to
  *   the wood by the project line, Plans and Properties (`withHardware`). The WOOD total is the sum of the cut list's groups;
  *   `weightOf`, `weightByMaterial`, `stockWeight(s)` and Buying are wood only.
@@ -77,7 +80,8 @@ export function stripWeight(s: Strip, catalog: MaterialCatalog): number | null {
 }
 
 /** One fill of a part (`jointFills`): cubic inches of its wood a spline, key or loose tenon of `material` fills; `material: null`
- *  an EMPTY slot or kerf (fu 794, 809): the wood is gone and nothing fills it. */
+ *  an EMPTY slot or kerf (fu 794, 809): the wood is gone and nothing fills it. A NEGATIVE `volume` (always `material: null`) is
+ *  wood RESTORED at the part's own density: a wedge filling its kerf (fu 751, `wedgeFills`); every reader is linear in it. */
 export type SplineFill = { volume: number; material: string | null };
 /** Every part's fills, by flat board id (`splineFills`); computed ONCE per weighing and passed down. */
 export type SplineFills = ReadonlyMap<string, readonly SplineFill[]>;
@@ -140,7 +144,7 @@ const rank = (ids: readonly string[], id: string) => {
 
 /**
  * Every part's fills, by flat board id: its spline fills (`splineFills`), then its key fills (`keyedMiters.ts` `keyFills`, keyed
- * miters spec §6), then its loose tenon fills (`looseTenons.ts` `looseFills`, fu 674 spec §5), the lists JOINED per part (a part may carry slots at one end and kerfs at the other: never one replacing the
+ * miters spec §6), then its loose tenon fills (`looseTenons.ts` `looseFills`, fu 674 spec §5), then its wedge fills (`wedges.ts` `wedgeFills`, fu 751), the lists JOINED per part (a part may carry slots at one end and kerfs at the other: never one replacing the
  * other). Each term is gated on its feature's presence, so a slot-free or key-free document computes exactly what it did. The ONE
  * fills source for the cut list, `weightOf` and `selectionWeight`, so the three agree. `loose` is the document's loose joints when
  * the caller has already recognised them (the cut list, which lists the tenons too: one recogniser run per build); omitted, they
@@ -151,6 +155,7 @@ export function jointFills(flat: FlatDocument, loose?: readonly LooseJoint[]): S
   const out = flat.boards.some((b) => b.miterSlots?.length || b.biscuitSlots?.length) ? splineFills(flat) : new Map<string, SplineFill[]>();
   if (flat.boards.some(hasMiterKeys)) for (const [id, l] of keyFills(flat)) out.set(id, [...(out.get(id) ?? []), ...l]);
   if (loose ? loose.length > 0 : hasLooseCandidates(flat)) for (const [id, l] of looseFills(flat, loose)) out.set(id, [...(out.get(id) ?? []), ...l]);
+  if (flat.boards.some(hasWedges)) for (const [id, l] of wedgeFills(flat)) out.set(id, [...(out.get(id) ?? []), ...l]);
   return out;
 }
 
