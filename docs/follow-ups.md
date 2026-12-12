@@ -18,7 +18,7 @@ splayed legs 436 (DEPLOYED 2026-12-09 `6e4fe938` with 448; residue 1001, (a) DEP
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer). The entries below are authoritative.
 
 - **Open by decision:** 585 (guide points stay delete-and-replace, fu 130), 147, 163's residue (do not re-open unasked), 176, 207, 225,
-  232, 241, 295, 315 (needs 232), 349 (ask first), 389 (ask first), 393(2) (left as is 2026-10-19), 396, 397 and 408 (only
+  232, 241, 295, 315 (needs 232), 349 (FIXED 2026-12-12, branch `cap-snaps`; residue 1046), 389 (ask first), 393(2) (left as is 2026-10-19), 396, 397 and 408 (only
   when a real project needs it), the general across offset of 850 and 903 (only when a real project needs it; their reveal case closed 2026-12-02), 417 (FIXED and DEPLOYED 2026-12-11, `f1d36891`), 431 (left as is 2026-10-23; do not re-open unasked). Record-only: 401, 403, 409, 414, 418, 420, 422–428, 434, 435 (413, 429, 433 DEPLOYED 2026-12-09 `1ff81a0b`; 421 DEPLOYED 2026-12-10 `5424a64e`).
 
 ## Owed to the user (index)
@@ -6321,12 +6321,18 @@ instead of wedge-splitting. **Status:** open.
 **349. Snap points on caps.** The Tape and Move tools offer no points on a cap (a mortise's floor corner seen in
 section, a bore's centre on the cut). Spec §1 non-goal. **Status:** open — ask before assuming it is wanted.
 **Status:** open by decision: ask before assuming it is wanted. (triaged 2026-10-16)
+**Status:** FIXED 2026-12-12 on branch `cap-snaps` (the user picked it from the ask-first set and said "just dive in": every call Claude's,
+`docs/superpowers/specs/2026-12-12-sloyd-cap-snaps-design.md`). `document/capSnaps.ts` `sectionSnapPointsFor`: where the part's drawn sharp
+lines (`partGeometry(b).edges`, each mortise's rings and, square-ended, walls) cross the plane, kept at a CORNER of the cap outline, the
+axis assigned `s.at`; a square headless bore's centre cut across. Both tools take them; held cap points judged under the current section
+after an edit and on `setSection` (invs 24, 51 widened, one PROHIBITION). No schema change. Residue fu 1046.
 
 **350. Move/Tape markers on the removed side — owed a hand check.** Candidates on the removed side are filtered
 (`keptBySection`; guide points exempt by ruling, since guides are drawn unclipped), pinned by code review only: the live
 pass could not drive a snap marker reliably through Playwright hover (one marker in many tries, section on or off).
 **Status:** open — a two-minute check by hand.
 **Status:** open (owed to the user, not code): a two-minute hand check of Move/Tape markers with a section on. (triaged 2026-10-16)
+**Status:** folded into the cap snaps browser check (fu 349, 2026-12-12): checked there, by Claude driving the user's Chrome.
 **Status:** CLOSED 2026-10-28 by the user's ruling after the first real-hardware pass (`docs/browser-verification-real-hardware-2026-10-28.md`: the user's own Chrome and GPU, Claude driving): a tape marker shows on a kept corner, none on the cut-away side.
 
 **351. Invariant 43's wording vs a boolean selector.** Inv 43 says never call `visibleBoards` in a selector. The Section
@@ -13861,3 +13867,12 @@ not in the bundle). The first fix, 11.0.10, was published 2026-11-30T19:39 UTC, 
 check each changed lockfile entry's date). fu 946's cross-spawn 7.1.2 (published 2026-11-29T03:57 UTC) is eligible from 2026-12-13T03:57
 UTC; the user chose to wait for both rather than override D18 ("Wait", 2026-12-12). **Status:** open (dependency hygiene; eligible 2026-12-14).
 
+**1046. Cap snap points v1 residue (fu 349, cap snaps spec §5; Claude's calls).** Not offered: (a) a LEANING part's cap (its cut is not one
+of its own axis planes; the crossings would need the lean composed, as `buildLeaningPieces` does); (b) a bore cut ALONG its axis (its slot's
+corners would come from the rims, which are not in `edges`); (c) a headed or tilted bore's centre on the cut; (d) miter, biscuit and face
+slots and key kerfs (their prisms' sharp edges); (e) a cap's face centre or a cut edge's midpoint. A held cap anchor a section change drops
+is judged point-precisely (inv 24); none of these is a wrong point, only a missing one. From the branch review: (f) a placed dimension
+taken from a cap BORE CENTRE stores a part-local anchor on the bore's axis inside the wood; with the section off it still resolves and draws
+to a point inside the part (correct, but hidden). Left as is (Claude's call): the anchor is a real place, as a counterbore floor centre's;
+(g) an edit that makes a held cap `corner` coincide with a lattice point of another KIND drops the hold (the lattice point wins the dedupe,
+`sameSnapPoint` compares kind); a re-pick restores it. **Status:** open (record-only; ask before building).

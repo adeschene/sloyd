@@ -197,6 +197,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       A stepped anchor is only ever `tapeAnchor`: never a hover, a grab or a candidate. **`moveGuideLine` (typing a line's
       coordinates) and `removeGuide` drop every held point owned by the line through ONE shared helper, `dropHeldOwnedBy`**, before
       `edit()`, so the two cannot drift apart. The enumeration at `tapeHover`'s declaration gains its sentences there only.
+    - **A held point may be a section CAP point** (cap snaps, fu 349, inv 51): board-owned, from `sectionSnapPointsFor`, which BEGINS
+      with `snapPointsFor` whatever the section. Its survival reads the CURRENT `section`: `dropHeldIfGone` judges a board-owned point
+      against `sectionSnapPointsFor(board, section)` (so an edit that keeps a held cap corner keeps it), and `setSection` ends in
+      `dropCapPointsIfGone`, the same point-precise judgement under the NEW section of each held point ON the previous plane ("the feature underneath went"), clearing
+      `tapeAxis` with the anchor. Because the list begins with `snapPointsFor`, only a CAP-only point can go there: a lattice or
+      feature point is never cleared by a section change, so `goToView` (which calls `setSection`) clears no such anchor (inv 43's
+      prohibition holds), and a held point on the removed side stays, as before. **PROHIBITION: never judge held points on a section
+      change against anything but `sectionSnapPointsFor`, and never let a section change clear a point its part's `snapPointsFor`
+      offers.**
 25. **Exact moves are never rounded to the drag grid (`SNAP_INCHES`, or 1 mm in a metric project — `snapToGrid`)**: snap move, click-placed guide,
     ray-typed guide, axis-placed guide, copy in a row (copy k = original + k·step·sign,
     never from the previous copy), and align and space evenly (align spec: each item's own exact world delta, one edit, never
@@ -1558,6 +1567,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     is keyed on `faded`. **Picking and snapping read only `keptBySection`** (a raycast wrapper on part meshes; Move/Tape
     candidates), guide points exempt — guides are drawn unclipped. A LINE-FACE hit lies on a part, so it obeys `keptBySection` like a part's own point (`keepsCandidate`, reading `owner.board`); the lines themselves stay exempt. The per-part local-cap cache is hit only on the same
     `geometryKey` and the exact local plane coordinate; never hand out its arrays.
+    **Cap snap points (fu 349, cap snaps spec) come only from `sectionSnapPointsFor` (`document/capSnaps.ts`)**: `snapPointsFor`
+    and then, with a section on, where the part's DRAWN SHARP lines cross the plane — `partGeometry(b).edges` (no facet lines, inv 16)
+    and each mortise's drawn rings and, square-ended, its walls (a step's too); a line lying IN the plane gives nothing (its sharp
+    ends are the crossings of lines leaving it, its other ends a curve's facets) — kept only at a CORNER of `sectionCaps`' outline (a
+    vertex where it turns: never inside a void, never mid-run), plus a square headless bore's centre where the plane cuts ACROSS it
+    strictly between mouth and bottom (in air, the hole-centre exception), only when its ring there is on the outline. Board-local
+    at the plane's own coordinate, mapped to world, the section axis ASSIGNED `s.at`. Deduped against the lattice (its point wins).
+    None on a LEANING part, none while exploded (Move and Tape refuse). Both tools take them over the parts they already take
+    `snapPointsFor` over, through `keepsCandidate`; held cap points: inv 24.
     **On the Plans sheet** (fu 256) the store's section is read as the sheet renders (never saved): the section drawing comes only
     from `drawView`'s `section` option — ONE hidden-line pass, every line clipped by `keptBySection`'s test, every occluder
     intersected with the kept half-space (a box stays a box, a planes body gains the plane), a part with no kept wood drawing

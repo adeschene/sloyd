@@ -192,6 +192,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     - At `updateBoard`, `grabbed` keeps a board-precise clause and the tape fields are point-precise; change neither.
     - The enumeration lives only at `tapeHover`'s declaration in `store.ts`; never restate it.
     - Guide ownership is `ownedByGuide`, never `owner.id` alone; `moveGuideLine` and `removeGuide` drop through ONE helper, `dropHeldOwnedBy`.
+    - A held CAP point (fu 349) is judged under the CURRENT section, after an edit and on `setSection`. **PROHIBITION: never judge held points on a section change against anything but `sectionSnapPointsFor`, and never let a section change clear a point its part's `snapPointsFor` offers.**
 25. **Exact moves are never rounded to the drag grid (`SNAP_INCHES`, or 1 mm in a metric project — `snapToGrid`)**: snap move, click-placed guide, a crossing of two AXIS lines, a typed line edit and an axis line's hit on a square face (the plane's own constant),
     ray-typed guide, axis-placed guide, copy in a row (k·step from the original), align and space evenly (from the first, never a running position; equal centres from the first centre; align to the floor, a value or a guide; a typed gap or pitch from the lowest), stretch (`δ` once, inv 64). Round what a free drag produced, nothing else; a free drag of a LEANING part
     rounds the DELTA, never a corner (`dragTarget`, inv 57). **A drag rounds only the axes it MOVED; an unmoved axis stays exact, and a still press writes nothing**.
@@ -348,7 +349,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or
     autosave** (a saved view copies it); reset only where `explode` is. One shared `THREE.Plane` clips on the GPU (no geometry
     rebuild). **Caps come only from `sectionCaps`** (board-local; bores subtracted). **Picking and snapping read only `keptBySection`**,
-    guides exempt. Never hand out the local-cap cache's arrays. On the Plans sheet the section drawing comes
+    guides exempt; cap snap points come only from `sectionSnapPointsFor` (drawn sharp lines crossing the plane, at an outline CORNER; a bore's centre cut across; none on a leaning part). Never hand out the local-cap cache's arrays. On the Plans sheet the section drawing comes
     only from `drawView`'s `section` option, always of the ASSEMBLED piece; a sheet with no section is byte-for-byte unchanged.
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the
     DOCUMENT's own `Units`.** Stored values are inches always; a units switch moves no number.
@@ -521,12 +522,12 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1045). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1046). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
 - **Indexes in `docs/follow-ups.md`:** "Feature-sized set"; "Owed to the user (index)"; "Open, per round (index)".
-- **Open by decision:** ask first: 349, 389; 417 FIXED and DEPLOYED 2026-12-11 (`f1d36891`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
+- **Open by decision:** ask first: 389; 349 FIXED 2026-12-12 (branch `cap-snaps`); 417 FIXED and DEPLOYED 2026-12-11 (`f1d36891`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
 - **Read before touching:** 26a before the viewport; invs 38, 41 and fu 180–206 before `generate/joints/`; 322 before any
   `DESIGN_SCHEMA` change; 76 (hatch vs cross-hatch: the legend carries it).
 

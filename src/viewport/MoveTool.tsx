@@ -95,7 +95,7 @@ export function MoveTool({ showGuides = true, hidden = false }: { showGuides?: b
     // A part's point on the section's removed side is clipped away, so it is not a candidate (invariant 51). Guide
     // markers are drawn unclipped (section-cut spec §4), so a guide's points stay targets on either side; a line's face hit
     // sits on a part and is clipped with it (`keepsCandidate`, construction-lines-2 spec §3.1).
-    () => tool !== 'move' ? [] : moveCandidates(boards, guides, selectedIds, hiddenIds, grabbing, showGuides, keyOf, hiddenGuideIds, doc.bandTypes)
+    () => tool !== 'move' ? [] : moveCandidates(boards, guides, selectedIds, hiddenIds, grabbing, showGuides, keyOf, hiddenGuideIds, doc.bandTypes, section)
       .filter((p) => keepsCandidate(section, p)),
     [tool, boards, guides, selectedIds, hiddenIds, grabbing, showGuides, keyOf, section, hiddenGuideIds, doc.bandTypes],
   );
