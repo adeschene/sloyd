@@ -33,8 +33,18 @@ Banding menus (they skip ids the project holds). The machinery every other row u
   different entry holds is skipped, as today).
 - **A new project's built-in takes the remembered entry** (every field; the id stays `band-iron-on`): `New project` in App, and the
   storage adapter's blank documents are NOT touched (first run, after the last project is deleted: those run before App has read
-  the library, and the user did not ask for a project). Generate, Refine, Repair and joinery carry their source's band types, so
-  they carry its built-in. Import and Duplicate keep the file's own. Filled only when the library was read and holds the entry.
+  the library, and the user did not ask for a project). Refine, Repair and joinery carry their source's band types, so they carry
+  its built-in. Import and Duplicate keep the file's own. Filled only when the library was read and holds the entry, and only on an
+  UNTOUCHED built-in. App reads the library through a ref in `onNewProject` (its `useCallback` deps would otherwise freeze the
+  first, empty value).
+- **Not Generate** (a non-goal, fu 1044): a fresh Generate parses, converts and judges against the constant `[BUILT_IN_BAND]`;
+  filling its built-in after the judging would let a remembered tape's thickness change a finished size the issue count did not
+  see, and judging with it means passing it through `designSchema` (the model's schema).
+- **Never forgotten** (Claude's call): once remembered, the built-in has no library row, so no Delete. It is changed by editing any
+  project's Iron-on veneer and saving.
+- **Visible change, narrowed while building (Claude's call):** an UNTOUCHED built-in never reads `Not in your library` (its default
+  numbers are nothing to remember, and every project's dialog would otherwise ask); an edited one does, and a project whose
+  built-in differs from a remembered one reads `Differs from your library` + Use library version.
 - **Rollback note.** The deployed build's `validateBandLibrary` drops a `band-iron-on` entry on read; if that build then writes the
   band library, the remembered tape is gone (nothing else is). Projects are untouched either way.
 
@@ -51,8 +61,8 @@ its label clashing with no built-in and no live project / new row; else null), i
 button never shows where Save would refuse `Edging comes from solid wood.` `bandWoodsToAdopt(bandRows, materialRows)` returns the custom woods this Save must add to
 the project: for each live non-library band row whose draft is a solid naming an `m-s-` wood that no live project / new material row
 holds, the live material-LIBRARY row of that id, parsed (`fromDraft`), when it parses, is a solid, and its label clashes with no
-built-in material and no live project / new material row (the picker's offer rule, judged on the dialog's drafts). It also returns
-the woods it cannot adopt, so nothing is silent.
+built-in material and no live project / new material row (the picker's offer rule, judged on the dialog's drafts): the same
+`adoptableWood`. A wood it cannot adopt is never silent: the row keeps today's note and offers no button.
 
 - `bandRowNotes`' `libraryVersionUsable` is also true when `adoptableWood(entry wood)` is not null; the dialog passes the
   adoptable ids. A test: every row whose button shows, clicked, then planned, has no refusal.
