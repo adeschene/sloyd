@@ -1,7 +1,8 @@
 # Sloyd — a browser library of band types (fu 399)
 
-2026-12-12. Status: the user picked fu 399 and chose (A): a library solid edging whose wood is a custom material brings that wood in
-from the material library. "Then just dive in": every other call below is Claude's, marked so.
+2026-12-12. Status: the user picked fu 399 from a list of four, and on the one question put to them chose: a library solid edging
+whose wood is a custom material brings that wood in from the material library ("Bring the wood in from the materials library, then
+just dive in"). Every other call below is Claude's, including mirroring the hardware library.
 
 ## Why
 
@@ -22,16 +23,19 @@ library; this mirrors them.
 - A schema change. The document is untouched (`CURRENT_VERSION` stays 55; rollback free).
 - Seeding new projects with the library; changing other projects when an entry changes (each project keeps its own copy).
 - The built-in `Iron-on veneer` (`band-iron-on`) in the library. Every project has it, so it is never offered, and its id would make
-  every project's copy one entry. Claude's call; a priced shop tape is a tape type of the user's own.
+  every project's copy one entry. Claude's call. The cost is real: the built-in's price per foot, the tape a shop most often uses,
+  is still typed per project. Remembering it (by its fixed id, as fu 1032 remembers marked hardware by marker, and filling a new
+  project's unpriced built-in) is a follow-up, recorded with this round; a priced tape of the user's own works meanwhile.
 - Generate or Refine picking library band types (`mintBandTypes` unchanged); exporting the library.
 - Saving a band to the library also writing its custom wood to the material library. The wood's own row does that; the band row
   says when it is missing (§2). Claude's call: one Save action per row, no hidden write to a second store.
 
 ## Approaches (decided)
 
-A. Mirror the hardware library (chosen: the user's pick, "the recommended" one). B. Only an "Add from library…" list in the dialog.
-C. Seed every project (declined for hardware, same reasons). For a custom-wood edging: (A) adopt the wood from the material
-library in the same edit (the user's choice) over (B) offering only edgings whose wood the project already has.
+A. Mirror the hardware library (chosen: Claude's call, the fu 405 precedent and its code). B. Only an "Add from library…" list in
+the dialog (every use through the dialog). C. Seed every project (declined for hardware, same reasons). For a custom-wood edging, put
+to the user: (A) adopt the wood from the material library in the same edit (the user's choice) over (B) offering only edgings whose
+wood the project already has.
 
 ## Design
 
@@ -64,7 +68,8 @@ Rows, in order: this project's band types (as today), then **library types this 
   - `Your library has another band type called "<name>"` when a DIFFERENT entry holds its name (an edited or new row then saves
     to the project and skips the library; Add to library on it refuses, below).
 - **Library row:** fields editable (they edit the LIBRARY entry; a solid's Material select lists the project's solids plus the
-  entry's own wood), a **Delete** (removes the entry on Save; projects keep their copies). Never "used": no usage refusal and no
+  entry's own wood). The dialog's wood label (`solidLabel`) falls back to the MATERIAL LIBRARY before the raw id, so a library
+  row's custom wood the project lacks reads by its label, never `m-s-…`; a **Delete** (removes the entry on Save; projects keep their copies). Never "used": no usage refusal and no
   fault rule (no part uses it). A row whose name equals a project type's reads `Same name as a project band type` and is left out
   of the menus (§3) until renamed.
 - **The wood note** (any solid row, project or library): when its wood is a custom material that the material library does not
@@ -93,16 +98,21 @@ the same three per type (`<name>: all edges`, …), each with the detail `From y
 `Remove all bands` and `New solid edging…`.
 
 **Offerable** in this project: not in the project (by id); no project type has its name (`keyOf`); and, for a solid entry, its wood
-is a built-in, OR a custom material this project holds (by id), OR a custom material the material library holds (by id) whose LABEL
-no project material shares (a label clash would make the adoption refuse; leaving it out is quieter, Claude's call). Library read
-failed: none offerable.
+is a built-in, OR a custom material this project holds (by id), OR one `pickerLibrary(project, materialLibrary)` lists (the material
+picker's own offer rule: in the library, not in the project, its label clashing with no built-in or project material). Library read
+failed: none offerable; material library read failed: no custom-wood entry whose wood the project lacks.
 
-**A pick:** ONE edit appends the type to `doc.bandTypes` and, when its wood is a custom material the project lacks, appends that
-material (the library's copy) to `doc.materials`, then bands the sides: one undo entry; undo removes all three. Store:
+The per-side selects (`SideSelect`, shown once a part is banded) stay PROJECT types only: a library type reaches a part through a menu
+pick, which adopts it; after that it is a project type and every select lists it. Claude's call (a select offering an un-adopted
+type would need the adopt path on a select change, and two ways in).
+
+**A pick:** ONE edit adds the wood through `upsertMaterials` (the ONE material-adoption path, as a material pick's `updateBoards(…,
+adopt)` uses), appends the type to `doc.bandTypes`, then bands the sides: one undo entry; undo removes all three. Store:
 `setBands(ids, sides, type, adopt?: { type: BandType; materials: CustomMaterial[] })`. `adopt` is used only when no project type has
-its id; inside the action it is re-validated (`validateBandLibrary` on the type; a material must be a custom solid of the same id
-and pass the materials validator) and REFUSED, nothing written, when the type's name or the material's label would clash or the
-wood is still missing. Every existing band refusal (`bandEditRefusal`, `jointClearRefusal`, `slotRefusal`) is judged against the
+its id; inside the action it is re-validated (`validateBandLibrary` on the type; each material must be a custom SOLID whose id is the
+type's wood and pass the materials validator) and REFUSED, nothing written, when the type's name would clash, a material's label
+would clash (`pickerLibrary`'s rule, re-checked), or the wood is still missing after the upsert. A material the project already holds
+(by id) is not replaced: the project's copy wins (`upsertMaterials` is given only missing ids). Every existing band refusal (`bandEditRefusal`, `jointClearRefusal`, `slotRefusal`) is judged against the
 document WITH the adopted type and wood, so a menu item's disabled reason and the action agree. `pruneMaterials` (inv 49) keeps the
 wood because the type now uses it. The adopted type is then kept when later unused (today's rule).
 
