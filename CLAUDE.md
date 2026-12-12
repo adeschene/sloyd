@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `c3a9fc40` (master, merge of `followups-2026-12-12c`, fu 1044), bundle `index-BFYY-iIm.js`, CSS `index-CwQGxs7Y.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
 - **Rollback:** to `0e7c53ec` (`index-CePPFm8m.js`; it does not price a generated design's tape) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list: `docs/rounds.md`), but a build before `0e7c53ec` drops the remembered Iron-on veneer in the band library (fu 1039) and loses it if it saves that library; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
-- **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
+- **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -521,7 +521,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1044). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1045). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
