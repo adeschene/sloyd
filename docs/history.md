@@ -9371,3 +9371,16 @@ wedged and the formula over-restored it. A first draft of the fill as a `restore
 in both readers because both are linear in volume. A wedged part now weighs exactly its unwedged twin, superseding the
 through-tenons spec's "weight ignores them". Browser check 6/6 on a copy of the through-tenons trestle (screenshots were blank,
 the window off screen, so every row was read from the DOM). Copy review fu 1054 approved as drafted.
+
+## Mortise-and-tenon joints named on Plans: fu 714 (merge `a7f8a706`, DEPLOYED 2026-12-12, `index-BS6HkCtA.js`)
+
+The user picked fu 714 and handed the how to Claude ("use your best judgement, dive in"). Recon showed most of what the entry
+asked for (haunch, through, wedge words) already printed on the tenon's and mortise's own key lines; what was missing was the
+joint's name and any tie between the halves. Design: ONE line, identical on both halves, merged into one instance by the box-joint
+corner machinery (JC-1–JC-5). The builder check caught two flaws in the first draft: a joint key from STORED identity
+(`storedGroup`) would have merged a Shape's linked users into one tag (an apron table's eight joints as `(1×)`), and stored frames
+would disagree with the drawing; the lookup moved to per-trio recognition over the drawn parts (`trioMortiseTenons`, as
+`fingerCorners`), a half joining only when the trio keys both. Subagent-driven, three tasks, all approved first time; the final
+review's minors went in one fix wave (fu 1056's examples re-derived as real output). Browser check 6/6, first from the DOM, then
+by eye once screenshots worked: an apron table's Front view fans four `A` tags at each top corner (two legs' near and far joints
+coincide); the user ruled one tag per joint. Copy review fu 1056 owed.
