@@ -247,7 +247,7 @@ describe('MaterialsDialog — definitions (custom materials spec §4.1)', () => 
     fireEvent.click(saveBtn());
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const { plan, shop } = onSave.mock.calls[0]![0];
-    expect(plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null, jointHardware: null });
+    expect(plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null, jointHardware: null, bandLibrary: null });
     expect(Object.keys(shop.materials).sort()).toEqual(Object.keys(defaultShop().materials).sort());
   });
   it('the remove button names the typed label; the New material… row has none; it is off while locked', () => {
@@ -292,7 +292,7 @@ describe('MaterialsDialog — definitions (custom materials spec §4.1)', () => 
     fireEvent.change(field('Oak: price per board foot'), { target: { value: '8' } });
     fireEvent.click(saveBtn());
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0]![0].plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null, jointHardware: null });
+    expect(onSave.mock.calls[0]![0].plan).toEqual({ project: [], library: null, assign: null, bandTypes: null, hardwareTypes: null, hardwareLibrary: null, jointHardware: null, bandLibrary: null });
   });
   it('stays open and shows the message when the save reports a failure', async () => {
     const { onSave, onClose } = open({ project: [ash] });
@@ -562,9 +562,9 @@ describe('MaterialsDialog — the Edge banding section (edge banding spec §5.2)
     expect(onSave.mock.calls[0]![0].plan.bandTypes).toBeNull();
   });
 
-  it('the footer note says band types and tape prices live in the project', () => {
+  it('the footer note says band types live in this browser and in each project that uses them (fu 399)', () => {
     openBands();
-    expect(screen.getByText(/Your materials, hardware types and prices are stored in this browser; each project also keeps a copy of the materials and hardware types it uses, and its own band types and tape prices\. Undo reverts the project's copies and band types, not your libraries or material prices\./)).toBeInTheDocument();
+    expect(screen.getByText(/Your materials, hardware types, band types and prices are stored in this browser; each project also keeps a copy of the materials, hardware types and band types it uses\. Undo reverts the project's copies, not your libraries or material prices\./)).toBeInTheDocument();
   });
 });
 

@@ -136,7 +136,7 @@ export function hardwareFieldValid(r: HardwareRow, key: HardwareField, units: Un
   return key === 'packSize' ? packOf(r.draft.packSize) !== undefined : priceOf(r) !== undefined;
 }
 
-/** After a Save that reported a failed browser write (see `rebaseBandRows`): each row takes the stored type with its id
+/** After a Save that reported a failed browser write (see `rebaseBandRowsWithLibrary`): each row takes the stored type with its id
  *  as its original, a deleted row the project no longer has leaves, an unsaved new row the project now holds becomes a
  *  stored row. Drafts are kept. A type only the library holds is a library row; one neither holds leaves (a library delete
  *  that was written). A row the project took that the library still lacks keeps its Add to library intent, so a retry

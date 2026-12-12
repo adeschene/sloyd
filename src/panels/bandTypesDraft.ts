@@ -198,16 +198,3 @@ export function bandFieldValid(r: BandRow, key: string): boolean {
   if (key === 'tapeWidth') return v > 0;
   return !(key === 'thickness' && r.kind === 'solid' && v === 0);
 }
-
-/**
- * After a Save that reported a failed browser write the dialog stays open over a CHANGED project (App applies the project
- * edit first): each row takes the stored type with its id as its original, a deleted row the project no longer has leaves,
- * an unsaved new row the project now holds becomes a stored row. Drafts are kept.
- */
-export function rebaseBandRows(rows: readonly BandRow[], types: readonly BandType[]): BandRow[] {
-  return rows.flatMap((r): BandRow[] => {
-    const t = types.find((x) => x.id === r.id);
-    if (t) return [{ ...r, original: t }];
-    return r.original === null ? [r] : [];
-  });
-}

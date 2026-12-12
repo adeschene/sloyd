@@ -263,6 +263,10 @@ let jointHardware: import('./document/types').HardwareType[] = [];
 let jointHardwareReadFailed = false;
 const setJointHardware = vi.fn(async (t: import('./document/types').HardwareType[]) => { jointHardware = t; return true; });
 const setHardwareLibrary = vi.fn(async (t: import('./document/types').HardwareType[]) => { hardwareLibrary = t; return true; });
+let bandLibrary: import('./document/types').BandType[] = [];
+let bandLibraryReadFailed = false;
+const getBandLibrary = vi.fn(async () => ({ types: bandLibrary, readFailed: bandLibraryReadFailed }));
+const setBandLibrary = vi.fn(async (t: import('./document/types').BandType[]) => { bandLibrary = t; return true; });
 let settingsWatcher: ((store: import('./storage/types').SettingsStore) => void) | null = null;
 const exportProject = vi.fn().mockResolvedValue(undefined);
 const exportImage = vi.fn().mockResolvedValue(undefined);
@@ -297,8 +301,8 @@ vi.mock('./storage', () => ({
     setMaterialLibrary: (m: import('./document/types').CustomMaterial[]) => setMaterialLibrary(m),
     getHardwareLibrary: () => getHardwareLibrary(),
     setHardwareLibrary: (t: import('./document/types').HardwareType[]) => setHardwareLibrary(t),
-    getBandLibrary: async () => ({ types: [], readFailed: false }),
-    setBandLibrary: async () => true,
+    getBandLibrary: () => getBandLibrary(),
+    setBandLibrary: (t: import('./document/types').BandType[]) => setBandLibrary(t),
     getJointHardware: async () => ({ types: jointHardware, readFailed: jointHardwareReadFailed }),
     setJointHardware: (t: import('./document/types').HardwareType[]) => setJointHardware(t),
     watchSettings: (cb: (store: import('./storage/types').SettingsStore) => void) => {
@@ -1102,6 +1106,78 @@ describe('Materials & prices (lumber yield and cost spec §2.3, §4; custom mate
       expect(setHardwareLibrary).toHaveBeenCalledWith([{ id: 'hl-glide', name: 'Glide', packSize: 4, pricePerPack: null }, pullT]);
       expect(hardwareLibrary).toHaveLength(2);
     } finally { hardwareLibrary = []; }
+  });
+  describe('the band library (fu 399)', () => {
+    const walnutTape = { id: 'b-wal', name: 'Walnut tape', kind: 'tape' as const, thickness: 0.02, lengthAllowance: 0.5, tapeWidth: 0.875, pricePerFoot: 0.5 };
+    const reset = () => { bandLibrary = []; bandLibraryReadFailed = false; };
+    const addBanding = async (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: '+ Add banding' }));
+    it('a band library read at start reaches the Banding menu', async () => {
+      bandLibrary = [walnutTape];
+      try {
+        await mountWithOneBoard();
+        const user = userEvent.setup();
+        await addBanding(user);
+        expect(screen.getByRole('button', { name: /Walnut tape: all edges/ })).toHaveTextContent('From your library');
+      } finally { reset(); }
+    });
+    it('an unreadable band library offers no library item', async () => {
+      bandLibrary = [walnutTape];
+      bandLibraryReadFailed = true;
+      try {
+        await mountWithOneBoard();
+        const user = userEvent.setup();
+        await addBanding(user);
+        expect(screen.queryByRole('button', { name: /Walnut tape/ })).toBeNull();
+      } finally { reset(); }
+    });
+    it("a 'bands' watchSettings refresh shows another tab's band type in the menu", async () => {
+      try {
+        await mountWithOneBoard();
+        const user = userEvent.setup();
+        bandLibrary = [walnutTape];
+        await act(async () => { settingsWatcher!('bands'); });
+        await addBanding(user);
+        expect(await screen.findByRole('button', { name: /Walnut tape: all edges/ })).toHaveTextContent('From your library');
+      } finally { reset(); }
+    });
+    it('Save writes an edited band library once and the dialog shows it again; a failed write reports your band library', async () => {
+      bandLibrary = [walnutTape];
+      try {
+        await mountWithOneBoard();
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'Cut list' }));
+        await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+        setBandLibrary.mockClear();
+        fireEvent.change(screen.getByRole('textbox', { name: 'Walnut tape: price per foot' }), { target: { value: '0.75' } });
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Materials and prices' })).toBeNull());
+        expect(setBandLibrary).toHaveBeenCalledTimes(1);
+        expect(setBandLibrary).toHaveBeenCalledWith([{ ...walnutTape, pricePerFoot: 0.75 }]);
+        await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+        expect(screen.getByRole('textbox', { name: 'Walnut tape: price per foot' })).toHaveValue('0.75');
+        setBandLibrary.mockResolvedValueOnce(false);
+        fireEvent.change(screen.getByRole('textbox', { name: 'Walnut tape: price per foot' }), { target: { value: '0.9' } });
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        expect(await screen.findByText(/^Could not save your band library: this browser is not letting Sloyd store settings\.$/)).toBeInTheDocument();
+        expect(bandLibrary[0]!.kind === 'tape' && bandLibrary[0]!.pricePerFoot).toBe(0.75);
+      } finally { reset(); }
+    });
+    it('a band library edit whose Save-time read fails is reported, not written; the dialog stays open', async () => {
+      bandLibrary = [walnutTape];
+      try {
+        await mountWithOneBoard();
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'Cut list' }));
+        await user.click(screen.getByRole('button', { name: 'Materials & prices…' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Walnut tape: price per foot' }), { target: { value: '0.75' } });
+        bandLibraryReadFailed = true; // the Save-time read fails; the open-time one succeeded
+        setBandLibrary.mockClear();
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        expect(await screen.findByText('Could not save your band library: this browser is not letting Sloyd store settings.')).toBeInTheDocument();
+        expect(setBandLibrary).not.toHaveBeenCalled();
+        expect(screen.getByRole('dialog', { name: 'Materials and prices' })).toBeInTheDocument();
+      } finally { reset(); }
+    });
   });
   it("a watchSettings refresh shows another tab's hardware type in the Add menu (fu 1033)", async () => {
     try {

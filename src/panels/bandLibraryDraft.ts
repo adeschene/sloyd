@@ -1,6 +1,6 @@
 import { BUILT_IN_BAND_ID, sameBandType } from '../document/banding';
 import type { BandType, CustomMaterial } from '../document/types';
-import { bandRowOf, bandRowRefusal, fromDraft, keyOf, toDraft, type BandRow } from './bandTypesDraft';
+import { bandRowOf, bandRowRefusal, fromDraft, initialBandRows, keyOf, toDraft, type BandRow } from './bandTypesDraft';
 
 /**
  * The Materials dialog's band LIBRARY rows (band library spec §2), the shape `hardwareLibraryDraft.ts` gives hardware: pure rows,
@@ -11,7 +11,7 @@ import { bandRowOf, bandRowRefusal, fromDraft, keyOf, toDraft, type BandRow } fr
 /** The project's rows, then the library types this project does not have (by id), library order. */
 export function initialBandRowsWithLibrary(project: readonly BandType[], library: readonly BandType[]): BandRow[] {
   const ids = new Set(project.map((t) => t.id));
-  return [...project.map((t) => bandRowOf(t)), ...library.filter((t) => !ids.has(t.id)).map((t) => bandRowOf(t, 'library'))];
+  return [...initialBandRows(project), ...library.filter((t) => !ids.has(t.id)).map((t) => bandRowOf(t, 'library'))];
 }
 
 /** `rows` with `row` added after the last project / new row, so it never lands under the `Your library` heading. */

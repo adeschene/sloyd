@@ -18,6 +18,7 @@ const freshOf = (over: Partial<FreshStores> = {}): FreshStores => ({
   materials: { materials: [], readFailed: false },
   hardware: { types: [], readFailed: false },
   joint: { types: [], readFailed: false },
+  bands: { types: [], readFailed: false },
   ...over,
 });
 const open = (props: { shop?: ShopSettings; project?: CustomMaterial[]; library?: CustomMaterial[]; hardwareTypes?: HardwareType[]; hardwareLibrary?: HardwareType[]; libraryReadFailed?: boolean; hardwareLibraryReadFailed?: boolean; jointHardware?: HardwareType[]; jointHardwareReadFailed?: boolean }, fresh: FreshStores) => {

@@ -14,7 +14,7 @@ const open = (props: { hardwareTypes?: HardwareType[]; jointHardware?: HardwareT
   const onSave = vi.fn(async (_: SaveOut) => null as string | null);
   const readFresh = fresh ? async (): Promise<FreshStores> => ({
     shop: { settings: defaultShop(), readFailed: false }, materials: { materials: [], readFailed: false },
-    hardware: { types: [], readFailed: false }, joint: fresh,
+    hardware: { types: [], readFailed: false }, joint: fresh, bands: { types: [], readFailed: false },
   }) : undefined;
   render(
     <MaterialsDialog shop={defaultShop()} readFailed={false} project={[]} library={[]} libraryReadFailed={false} locked={false} newFor={null}
