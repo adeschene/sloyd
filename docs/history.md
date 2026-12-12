@@ -9254,3 +9254,29 @@ whole-branch review found one real bug (I1): "Use library version" could copy in
 the button now hides behind a note (adopting the wood on Save is fu 1041). The browser check (8/8) needed the part set to the custom
 wood before the edging could pick it: existing behaviour, an unused custom material is pruned. Copy (fu 1040) approved as drafted.
 Residue fu 1039, 1041, 1042.
+
+
+## Follow-ups 2026-12-12b: fu 1042, 1039, 1041 (merge `0e7c53ec`, DEPLOYED 2026-12-12, `index-CePPFm8m.js`)
+
+The user picked the band library's residue as a set. fu 1042 turned out to cover three libraries, not two: the materials library had
+the same clash test against STORED names, so one planned-names view (`panels/libraryNames.ts`) now serves the notes, the plans and
+the failed-write rebase of all three. fu 1039 was decided as Claude's call: the band library may hold one TAPE entry with the
+built-in's id, never a library row, written like any project row; New project takes it whole. Showing the built-in's notes
+everywhere broke 15 dialog tests (duplicate Add to library buttons); the rule was narrowed so an UNTOUCHED built-in stays quiet.
+fu 1041: `adoptableWood`, one rule for the Use library version gate and the Save, the wood joining the one project edit. Two pins
+were changed by ruling. A first spec edit after the advisor's review silently skipped replacements and was redone. In the browser
+check (6/6) Undo seemed broken until the cut list, a modal, was closed first. Copy fu 1043 approved as drafted. Residue fu 1044.
+
+
+## Follow-ups 2026-12-12c: fu 1044 (merge `c3a9fc40`, DEPLOYED 2026-12-12, `index-BFYY-iIm.js`)
+
+The user picked fu 1044 from an ask-first list whose option read "price and allowances (no size field)". Of the two remedies the entry
+named, the fill was taken and judging with the library rejected (recorded in the spec): a remembered tape's `thickness` and `tapeWidth`
+are judged (size, `needs-straight`, `tape-narrow`), so filling them after the run would contradict its issue count; `pricePerFoot` and
+`lengthAllowance` are read only by Buying and the tape runs. `withRememberedTapePrice` fills them in `useGenerations`' write, the
+library read at write time (fu 1039's stale-closure lesson). The first hook test's design was itself at fault (a 1" top wider than the
+7/8" stock tape). The advisor asked for one more pin: an untouched Save of such a project keeps the library entry (it does). Browser
+check 4/4 with one paid run. The merged suite's one red was a `curvesPerf` timing guard under load (34/34 alone, twice).
+
+Session close, the same day: the user asked for fu 946 (`cross-spawn`); it was 16 hours short of D18's two weeks, and the user chose
+to wait. The audit also showed a new low `minimatch` advisory, recorded as fu 1045 (eligible 2026-12-14).

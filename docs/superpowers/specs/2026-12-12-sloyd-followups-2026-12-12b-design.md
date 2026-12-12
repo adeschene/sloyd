@@ -1,6 +1,6 @@
 # Sloyd — follow-ups 2026-12-12b: band library residue (fu 1042, 1039, 1041)
 
-2026-12-12. Status: the user picked "1042 + 1039 + 1041" from a list. Every call below is Claude's unless marked. No schema change
+2026-12-12. Status: the user picked "1042 + 1039 + 1041" from a list. MERGED `0e7c53ec` and DEPLOYED 2026-12-12 (`index-CePPFm8m.js`); browser check 6/6 PASS; copy fu 1043 approved. Every call below is Claude's unless marked. No schema change
 (`CURRENT_VERSION` stays 55; rollback to `69403c7c` free, with the one browser-store note under fu 1039).
 
 ## fu 1042 — Add to library judged against the PLANNED library (materials, hardware and bands)

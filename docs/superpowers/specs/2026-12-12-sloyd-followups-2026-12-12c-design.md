@@ -13,7 +13,7 @@ in Materials & prices.
 
 ## Remedy: fill AFTER the judging, the two unjudged fields only
 
-Built on branch `followups-2026-12-12c`; full suite 648 files, 19255 passed (3 todo); build clean; browser check 4/4 PASS.
+Built on branch `followups-2026-12-12c`; full suite 648 files, 19255 passed (3 todo); build clean; browser check 4/4 PASS. MERGED `c3a9fc40` and DEPLOYED 2026-12-12 (`index-BFYY-iIm.js`) on the user's "merge and deploy".
 
 - **`withRememberedTapePrice(doc, library)`** (`bandModel.ts`, beside `withRememberedBuiltIn`): an UNTOUCHED built-in (exactly
   `BUILT_IN_BAND`) takes the library tape entry's `pricePerFoot` and `lengthAllowance`, nothing else. Same guards as fu 1039's
