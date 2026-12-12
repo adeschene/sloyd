@@ -16,4 +16,5 @@ sheet read only; nothing was edited.
 
 **Tag placement (spec §8 call 7):** on project 1 the eight `A` tags sit in two clusters of four (each about 40 px across), one cluster
 per pair of legs, since the near and far joints coincide in the view. Each joint keeps its own tag (pushed clear), as box-joint
-corners do. To the user's eye: see the follow-up below if the user rules otherwise.
+corners do. Later in the session screenshots worked: in the Front view the eight `A` tags fan out four to a top corner, clear and
+readable; Side and Plan carry none. **The user's ruling (2026-12-12): keep one tag per joint.**

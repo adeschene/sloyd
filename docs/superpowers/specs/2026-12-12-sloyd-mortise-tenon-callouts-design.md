@@ -152,7 +152,7 @@ joint key as a reader of `mortiseJointsOf`. A browser check on the dev server (`
 6. Words are a draft; a copy-review follow-up is opened for them.
 7. Coincident joints keep a tag each: a joined feature carries `corner`, so `planKeys` never distance-merges it
    (src/panels/planKeys.ts ~169), as box-joint corners (JC-1): tags match the (N×) count. Two identical frames side by side
-   print a tag per joint, pushed clear where they coincide in a view. To the user's eye at the browser check.
+   print a tag per joint, pushed clear where they coincide in a view. To the user's eye at the browser check. **The user ruled 2026-12-12: keep one tag per joint.**
 
 ## Amended (build)
 
