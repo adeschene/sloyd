@@ -9383,4 +9383,6 @@ would disagree with the drawing; the lookup moved to per-trio recognition over t
 `fingerCorners`), a half joining only when the trio keys both. Subagent-driven, three tasks, all approved first time; the final
 review's minors went in one fix wave (fu 1056's examples re-derived as real output). Browser check 6/6, first from the DOM, then
 by eye once screenshots worked: an apron table's Front view fans four `A` tags at each top corner (two legs' near and far joints
-coincide); the user ruled one tag per joint. Copy review fu 1056 owed.
+coincide); the user ruled one tag per joint. Copy review fu 1056 owed. The user then left copy review fu 1056 to Claude: the grammar
+stood, but the through relation moved to its own last clause (`; tenon flush with the far face`), since after `; shoulders at the
+end-cut angle` the bare `, flush` read as the shoulders'; merged `5ec1f2f6` and DEPLOYED (`index-BgYo-EDf.js`).
