@@ -58,12 +58,14 @@ describe('layoutBalloons with keys', () => {
     expect(before.unplaced.length).toBeGreaterThan(0); // the column was already full
     expect(after.keys).toEqual([]);
     expect(after.unplacedKeys).toEqual(['H1', 'H2']);
-    // with one free slot the first key (the higher anchor; a tie: key order) takes it
-    const few = anchorsFor(D, Array.from({ length: 3 }, (_, i) => ({ number: i + 1, boardIds: ['L'] })));
-    const free = layoutBalloons(D, few, keys);
-    const fit = free.keys.length + free.placed.filter((p) => p.side === 'left').length;
+    // with ONE free slot the first key in key order takes it (equal anchors), and the parts keep theirs
+    const fit = before.placed.length;
+    const one = anchorsFor(D, Array.from({ length: fit - 1 }, (_, i) => ({ number: i + 1, boardIds: ['L'] })));
+    const free = layoutBalloons(D, one, keys);
+    expect(free.placed).toHaveLength(fit - 1);
+    expect(free.keys.map((k) => k.key)).toEqual(['H1']);
+    expect(free.unplacedKeys).toEqual(['H2']);
     for (const c of [...free.placed.map((p) => p.centre[1]), ...free.keys.map((k) => k.centre[1])]) expect(c + free.radius).toBeLessThanOrEqual(free.height - ISO_MARGIN + 1e-9);
-    expect(fit).toBeGreaterThanOrEqual(3);
   });
   it('a key alone opens its column and grows the figure like a part balloon', () => {
     const lay = layoutBalloons(D, NO_KEYS, keyAnchorsFor(D, [{ key: 'H1', placements: [['L']] }]));

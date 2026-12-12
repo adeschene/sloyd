@@ -1182,7 +1182,9 @@ src/
 │   │                     fu 1032: sameMarker (the ONE marker match), rememberedFor, sameRememberedNumbers, withRememberedHardware (store `edit()` only: a NEW marked type takes the remembered price, pack size and biscuit/cam weight, never a count; the store holds `rememberedHardware`/`setRememberedHardware`);
 │   │                     (a link: `row` ABSENT on a typed entry), pruneHardwareLinks (`edit()` drops a link whose row is gone), mergeHardware
 │   │                     (Ungroup; typed entries only); schema 36's `row` (inv 55); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
-│   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): selectionHardware (fu 522: a selection's own holders' stored entries per
+│   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): hardwarePlacements / hardwareKeys (fu 667: per type the DRAWN placements, a part per world part, an assembly per placed
+│   │                     copy with every world part under its path; the project and derived lines none; keys `H1…` over `hardwareTotals`' order, only types
+│   │                     with a placement: the ONE key derivation the Plans table and the exploded view's key balloons read; attribution, never a count), selectionHardware (fu 522: a selection's own holders' stored entries per
 │   │                     type, each OCCURRENCE once via `isCovered`, a nested assembly per placement inside it; never the derived joint lines), unmarkedBiscuitNames
 │   │                     (fu 835: biscuit sizes with joint pairs and no marked type, named as a planner names the type; gated on a stored slot, memoised); hardwareTotals (a part per placement, an assembly per placement of
 │   │                     (fu 677: `dowelPairs` (gated, memoised) and the `Dowel joints` line per marked dowel type, one per pair of its diameter;
@@ -1691,7 +1693,9 @@ src/
 │                     SheetLayout (index labels are cut-list ROW numbers via its `numbers` map; a callout's number sits in a row outside the
 │                     drawing's nearer long edge — `packRow`, measured boxes, ordered by the part's centre — with a leader from the
 │                     part's near edge to its own number), diagramScale, diagramLabels (inv 19); planBalloons
-│                     (anchorsFor / layoutBalloons: the exploded view's balloon columns; with none it IS layoutSingle); planKeys (a trio's
+│                     (anchorsFor / layoutBalloons: the exploded view's balloon columns; with none it IS layoutSingle; fu 667: keyAnchorsFor and the key balloons
+│                     beside the part balloons, parts keep their room, keys take what is left; one radius measured over numbers and keys; balloonNotes appends
+│                     keys after numbers; with no keys byte for byte as before); planKeys (a trio's
 │                     feature tags: chooseView, letters, anchors, merge and push; pure — view order true and visible, visible, true
 │                     and hidden, any hidden, ties Front, Side, Plan; same-letter tags within a diameter merge, others pushed out
 │                     along their leaders and clamped inside the figure, a tag that still overlaps not drawn and its letter noted); Popover (Claude ▾, More ▾; an item may carry a

@@ -86,10 +86,10 @@ function anchorOf(byPart: ReadonlyMap<string, Seg2[]>, ids: readonly string[]): 
 }
 
 /** A hardware key to balloon (hardware balloons spec §2, fu 667): its key and its placements, each as world part ids. */
-export interface KeyBalloonRow { key: string; placements: readonly (readonly string[])[] }
+interface KeyBalloonRow { key: string; placements: readonly (readonly string[])[] }
 /** A key's anchors, in DRAWING coordinates: one per placement with a visible line, in placement order. */
-export interface KeyAnchor { key: string; side: BalloonSide; at: P2[] }
-export interface KeyAnchors { anchors: KeyAnchor[]; hidden: string[] }
+interface KeyAnchor { key: string; side: BalloonSide; at: P2[] }
+interface KeyAnchors { anchors: KeyAnchor[]; hidden: string[] }
 
 /** Each key's anchors (hardware balloons spec §3): every placement anchors as a cut-list row does (`anchorOf`); a placement with
  *  no visible line has no leader; a key with none is `hidden`. Its side is its FIRST visible placement's. */
@@ -191,7 +191,7 @@ export function balloonNotes(hidden: readonly number[], hiddenKeys: readonly str
 }
 
 /** `7, 9` / `33–36, 40, 41`: runs of three or more collapse with an en dash. */
-export function numberList(ns: readonly number[]): string {
+function numberList(ns: readonly number[]): string {
   const sorted = [...new Set(ns)].sort((a, b) => a - b);
   const out: string[] = [];
   for (let i = 0; i < sorted.length;) {

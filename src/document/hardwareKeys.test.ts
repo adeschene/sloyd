@@ -67,6 +67,11 @@ describe('hardwarePlacements', () => {
     expect(sorted(hardwarePlacements(docWith({ boards: [linked, dangling] })).get('h3'))).toEqual([['side']]);
   });
 
+  it("an assembly's use naming a row adds no placement (as hardwareTotals; unreachable past load)", () => {
+    const doc = docWith({ instances: [inst('i1', 'd1')], definitions: [def('d1', [part('p')], [], [{ type: 'h1', count: 1, row: 'r' }])] });
+    expect(hardwarePlacements(doc).get('h1')).toBeUndefined();
+  });
+
   it('project hardware is no placement', () => {
     expect(hardwarePlacements(docWith({ boards: [part('a')], hardware: hw(['h1', 3]) })).get('h1')).toBeUndefined();
   });

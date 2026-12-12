@@ -300,7 +300,8 @@ export function hardwarePlacements(doc: SloydDocument): ReadonlyMap<string, read
       const p = joinPath(path, inst.id);
       if (d.hardware.length > 0) {
         const under = parts.filter((b) => b.id.startsWith(p + PATH_SEPARATOR)).map((b) => b.id);
-        if (under.length > 0) for (const t of new Set(d.hardware.map((u) => u.type))) add(t, under);
+        // An assembly holds no holes, so a use naming a row adds nothing (as `hardwareTotals`; load and `edit()` prune it).
+        if (under.length > 0) for (const t of new Set(d.hardware.filter((u) => u.row === undefined).map((u) => u.type))) add(t, under);
       }
       walk(d, p, new Set([...onPath, d.id]));
     }

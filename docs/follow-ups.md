@@ -9654,6 +9654,7 @@ Today the user links a dowel on one part only, or types the count by hand.
 **667. Keyed Plans balloons for hardware.** The Plans sheet's Hardware table (fu 406) lists counts and where used; balloons keyed from the
 drawings to the table's rows (as the joint callouts key joints) are not built.
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-12 on branch `followups-2026-12-12` (the user picked it from the ask-first set and said "Just dive in": every design call Claude's, listed in `docs/superpowers/specs/2026-12-12-sloyd-hardware-balloons-design.md`; no schema change, rollback free). Each hardware type held by a DRAWN holder (a part, or an assembly's copy: its world parts) is keyed `H1…` (`hardwareKeys`, in the table's order); the Hardware table gains a first `Key` column (only when a type is keyed), and the exploded view draws one rounded-square key balloon per key, in the balloon columns after the part balloons (parts keep their room), with a leader to each visible placement. Project hardware and the derived joint lines get no key (empty cell). Notes append keys after numbers. Tests: `hardwareKeys.test.ts`, `planBalloons.keys.test.ts`, `explodedKeys.test.tsx` (sha of a hardware-free and a project-only exploded view, baseline taken on master's code), `PlansSheet.test.tsx` (fu 667); mutated (row check, nesting, keying every type, empty assembly, keys ignoring the parts' room, radius ignoring keys, side from the last anchor, a column count without keys, one leader only): each red. Equivalent mutant: the SVG's `fontSize` gate (every drawn piece has a part balloon). Residue fu 1037; copy review fu 1038. The glyph's look is for the user's eye at the browser check.
 
 **668. A pointer from the read-only link line to Holes.** The Hardware section shows a hole link as a read-only line with no hint
 that it is edited in the row's Takes block; deleting a type only links use says "Used by N — remove it from them first" with no
@@ -13764,3 +13765,14 @@ For the user's eye too: on a rough line "net" is the tallied volume before waste
 **1036. Copy review: the words new in fu 1030.** Drafts, for the user's eye, shown only when the selection includes an assembly (an all-parts selection keeps `parts`): the caption `on <k> of <n> items` and the Remove button's accessible name `Remove <name> from the selected items`.
 **Status:** open (to show the user before merge).
 **Status:** DECIDED 2026-12-12: both approved as drafted, by the user ("Yes, merge and deploy", after the copy list).
+
+**1037. Hardware keys: residue of fu 667.** (a) A key on the trios: a hardware letter beside a linked hole row's existing tag (the
+trios' key lines say nothing of hardware). (b) A placement with no visible line in the exploded view gets no leader and is not noted
+while another placement of its key is drawn (a key is noted only when NONE is visible). (c) A key balloon's leaders fan from one elbow
+to every placement: many placements (twenty shelves with pins) draw many leaders. Each Claude's call in the spec, recorded.
+**Status:** record-only (ask first before any).
+
+**1038. Copy review: the words new in fu 667.** Drafts, for the user's eye: the table header `Key`; the keys `H1`, `H2`, … (a letter
+H and the type's position among the keyed rows); the exploded view's two existing notes, with keys appended after the numbers
+(`Not visible in this view: 7, H2.`, `Not ballooned (no room): H1, H3.`).
+**Status:** open (to show the user before merge).
