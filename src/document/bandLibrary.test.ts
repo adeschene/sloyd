@@ -27,11 +27,17 @@ describe('validateBandLibrary (fu 399)', () => {
   ])('drops %s, never throwing, and keeps its neighbour', (_, bad) => {
     expect(validateBandLibrary([bad, solid])).toEqual([solid]);
   });
-  it('a duplicate id keeps the first and re-mints the later', () => {
+  it('a duplicate id keeps the first (and its name) and re-mints the later', () => {
     const out = validateBandLibrary([tape, { ...solid, id: 't1' }]);
     expect(out).toHaveLength(2);
     expect(out[0]!.id).toBe('t1');
+    expect(out[0]!.name).toBe('Maple tape');
     expect(out[1]!.id).not.toBe('t1');
+    expect(out[1]!.name).toBe('Maple edge');
+  });
+  it('a dropped entry never claims an id: a valid entry after an invalid one with the same id keeps it', () => {
+    const out = validateBandLibrary([{ ...tape, id: 'x', tapeWidth: 0 }, { ...solid, id: 'x' }]);
+    expect(out).toEqual([{ ...solid, id: 'x' }]);
   });
   it('keeps a `/` in an id (a type id is referenced, takeRefId)', () => {
     expect(validateBandLibrary([{ ...tape, id: 'a/b' }])[0]!.id).toBe('a/b');
@@ -40,8 +46,8 @@ describe('validateBandLibrary (fu 399)', () => {
     const out = validateBandLibrary([solid, { ...solid, id: 's9' }]);
     expect(out.map((t) => t.name)).toEqual(['Maple edge', 'Maple edge (1)']);
   });
-  it('never contains the built-in, even from an empty list', () => {
+  it('never contains the built-in: a stored band-iron-on is skipped and the rest kept', () => {
+    expect(validateBandLibrary([{ ...tape, id: 'band-iron-on' }, tape]).map((t) => t.id)).toEqual(['t1']);
     expect(validateBandLibrary([])).toEqual([]);
-    expect(validateBandLibrary([tape]).some((t) => t.id === 'band-iron-on')).toBe(false);
   });
 });
