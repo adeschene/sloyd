@@ -13,6 +13,7 @@ const solids = ['maple', 'oak', 'pine'];
 const opts = { solids };
 const edit = (r: BandRow, draft: Record<string, string>): BandRow => ({ ...r, draft: { ...r.draft, ...draft } });
 const rowsOf = (project: BandType[], library: BandType[]) => initialBandRowsWithLibrary(project, library);
+const byId = (rows: BandRow[], id: string) => rows.find((r) => r.id === id)!;
 const wood = (id: string): CustomMaterial => ({ id, label: 'x' } as CustomMaterial);
 
 describe('band library rows (fu 399)', () => {
@@ -34,6 +35,12 @@ describe('band library rows (fu 399)', () => {
     const edited = rows.map((r) => (r.id === 'm' ? edit(r, { thickness: '3/8' }) : r));
     expect(planBandTypes(edited, [maple], { parts: [], solids: new Set(solids) })).toEqual([{ ...maple, thickness: 0.375 }]);
   });
+  it('planBandTypes: a new project row named like a library row is not refused', () => {
+    const rows = rowsOf([maple], [oak]);
+    const added = edit(newBandRow('tape', rows), { name: 'Oak' });
+    const all = withAddedBandRow(rows, added);
+    expect(planBandTypes(all, [maple], { parts: [], solids: new Set(solids) })).toEqual([maple, fromDraft(added)]);
+  });
   it('libraryVersionOfBand writes the entry exact numbers back (inv 5)', () => {
     const lib: BandType = { ...maple, thickness: 0.2501, widthAllowance: 0.0626 };
     const r = libraryVersionOfBand(rowsOf([maple], [lib])[0]!, [lib]);
@@ -41,7 +48,7 @@ describe('band library rows (fu 399)', () => {
     expect(r.from).toBe(lib);
     expect(fromDraft(r)).toEqual(lib);
     expect(bandRowRefusal(r, [r], { parts: [], solids: new Set(solids) })).toBeNull();
-    const t = libraryVersionOfBand(rowsOf([tape], []).map((x) => x)[0]!, [{ ...tape, pricePerFoot: 0.4049 }]);
+    const t = libraryVersionOfBand(rowsOf([tape], [])[0]!, [{ ...tape, pricePerFoot: 0.4049 }]);
     expect(fromDraft(t)).toEqual({ ...tape, pricePerFoot: 0.4049 });
   });
   it('libraryVersionOfBand leaves a row the library lacks', () => {
@@ -89,7 +96,7 @@ describe('band library rows (fu 399)', () => {
       expect(planBandLibrary(rows, [], [maple], { ...opts, readFailed: true })).toBeNull();
     });
     it('a new project row is appended; an edited project row updates in place; Add to library writes', () => {
-      const added = { ...newBandRow('tape', rowsOf([maple], [oak])), source: 'new' as const };
+      const added = newBandRow('tape', rowsOf([maple], [oak]));
       expect(planBandLibrary([...rowsOf([maple], [oak]), added], [oak], [maple], opts)).toEqual([oak, fromDraft(added)]);
       const rows = rowsOf([oak, maple], [oak]).map((r) => (r.id === 'o' ? edit(r, { thickness: '3/8' }) : r));
       expect(planBandLibrary(rows, [oak], [oak, maple], opts)).toEqual([{ ...oak, thickness: 0.375 }]);
@@ -161,6 +168,11 @@ describe('band library rows (fu 399)', () => {
       const out = rebaseBandRowsWithLibrary(rows, [], [maple]);
       expect(out).toHaveLength(1);
       expect(out[0]).toMatchObject({ source: 'library', original: maple, deleted: false, addToLibrary: false });
+    });
+    it('a library row whose entry changed takes the stored entry as its original', () => {
+      const changed = { ...oak, thickness: 0.375 };
+      const out = rebaseBandRowsWithLibrary(rowsOf([maple], [oak]), [maple], [maple, changed]);
+      expect(byId(out, 'o')).toMatchObject({ source: 'library', original: changed });
     });
     it('an unsaved new row stays', () => {
       const n = newBandRow('solid', []);

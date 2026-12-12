@@ -66,8 +66,10 @@ function lengthOf(text: string | undefined, stored: number | undefined): number 
   return v !== null && Number.isFinite(v) && v >= 0 ? v : undefined;
 }
 /** A tape's price: untouched keeps the stored one exactly (`keptPrice`, R13). */
-const priceOf = (r: BandRow): number | null | undefined =>
-  keptPrice(r.draft.price ?? '', (r.from ?? r.original)?.kind === 'tape' ? ((r.from ?? r.original) as { pricePerFoot: number | null }).pricePerFoot : undefined);
+const priceOf = (r: BandRow): number | null | undefined => {
+  const base = r.from ?? r.original;
+  return keptPrice(r.draft.price ?? '', base?.kind === 'tape' ? base.pricePerFoot : undefined);
+};
 
 type Field = { key: string; label: string };
 const BASE_FIELDS: Field[] = [{ key: 'thickness', label: 'Thickness' }, { key: 'lengthAllowance', label: 'Length allowance' }];
