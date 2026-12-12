@@ -1,8 +1,9 @@
 # Sloyd — invariants, full text
 
 > Split out of `CLAUDE.md` on 2026-10-20. This is the **full current text** of every invariant;
-> `CLAUDE.md` carries each one condensed (with every PROHIBITION verbatim). Keep the two in step:
-> when an invariant changes, change it here and its summary there. **Never renumber** — the
+> `docs/invariants-condensed.md` carries each one condensed, and `CLAUDE.md` one line each (since
+> 2026-12-12); every PROHIBITION is verbatim in all three. Keep them in step: when an invariant
+> changes, change it here, then its condensed text, then its line. **Never renumber** — the
 > numbers are cited from code comments, specs and `docs/follow-ups.md`. The text as it stood
 > before the 2026-10-07 trim (with worked examples) is in `docs/history.md`.
 
