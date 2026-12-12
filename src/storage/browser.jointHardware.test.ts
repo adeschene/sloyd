@@ -39,7 +39,7 @@ describe('watchSettings (fu 1033)', () => {
   afterEach(() => vi.restoreAllMocks());
   const fire = (store: Storage | null, key: string | null) =>
     window.dispatchEvent(new StorageEvent('storage', { key, storageArea: store }));
-  it('reports each key, clear() as all four in order, nothing for another key, and unsubscribes', () => {
+  it('reports each key, clear() as all five in order, nothing for another key, and unsubscribes', () => {
     const store = window.localStorage;
     const cb = vi.fn();
     const off = new BrowserStorageAdapter(store).watchSettings(cb);
@@ -47,7 +47,7 @@ describe('watchSettings (fu 1033)', () => {
     expect(cb.mock.calls.map((c) => c[0])).toEqual(['materials', 'hardware', 'shop', 'joint']);
     cb.mockClear();
     fire(store, null);
-    expect(cb.mock.calls.map((c) => c[0])).toEqual(['materials', 'hardware', 'shop', 'joint']);
+    expect(cb.mock.calls.map((c) => c[0])).toEqual(['materials', 'hardware', 'shop', 'joint', 'bands']);
     cb.mockClear();
     fire(store, 'sloyd.project.x');
     fire(window.sessionStorage, 'sloyd.shop.v1');

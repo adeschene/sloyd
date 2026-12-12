@@ -297,6 +297,8 @@ vi.mock('./storage', () => ({
     setMaterialLibrary: (m: import('./document/types').CustomMaterial[]) => setMaterialLibrary(m),
     getHardwareLibrary: () => getHardwareLibrary(),
     setHardwareLibrary: (t: import('./document/types').HardwareType[]) => setHardwareLibrary(t),
+    getBandLibrary: async () => ({ types: [], readFailed: false }),
+    setBandLibrary: async () => true,
     getJointHardware: async () => ({ types: jointHardware, readFailed: jointHardwareReadFailed }),
     setJointHardware: (t: import('./document/types').HardwareType[]) => setJointHardware(t),
     watchSettings: (cb: (store: import('./storage/types').SettingsStore) => void) => {

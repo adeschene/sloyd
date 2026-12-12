@@ -1,10 +1,10 @@
 import type { CustomGeometry } from '../document/labels';
 import type { SloydDocument } from '../document/document';
 import type { ShopSettings } from '../document/purchase';
-import type { CustomMaterial, HardwareType } from '../document/types';
+import type { BandType, CustomMaterial, HardwareType } from '../document/types';
 
 /** The browser settings stores another tab may change (`StorageAdapter.watchSettings`). */
-export type SettingsStore = 'materials' | 'hardware' | 'shop' | 'joint';
+export type SettingsStore = 'materials' | 'hardware' | 'shop' | 'joint' | 'bands';
 
 export interface RecentEntry {
   id: string;
@@ -157,7 +157,12 @@ export interface StorageAdapter {
   getJointHardware(): Promise<{ types: HardwareType[]; readFailed: boolean }>;
   /** Resolves false when the write failed. */
   setJointHardware(types: HardwareType[]): Promise<boolean>;
-  /** Call `onChange` when ANOTHER tab changes a settings store (a `storage` event for that store's key; `clear()` reports all four,
+  /** The browser's band-type library (fu 399; never the built-in). Never throws; reading never writes.
+   *  `readFailed`: a stored value exists but is unusable or newer: callers must not save over it. */
+  getBandLibrary(): Promise<{ types: BandType[]; readFailed: boolean }>;
+  /** Resolves false when the write failed. */
+  setBandLibrary(types: BandType[]): Promise<boolean>;
+  /** Call `onChange` when ANOTHER tab changes a settings store (a `storage` event for that store's key; `clear()` reports all five,
    *  in `SettingsStore` order). Returns the unsubscribe. */
   watchSettings(onChange: (store: SettingsStore) => void): () => void;
   /** The label sheet's last chosen sticker stock, as its id (fu 529), or null when none is stored or the stored value is unusable.
