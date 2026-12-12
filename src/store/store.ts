@@ -3572,7 +3572,7 @@ export const useStore = create<StoreState>((set, get) => {
     },
     setBands: (ids, sides, type, adopt) => {
       if (readOnly()) return null;
-      const adopted = adoptedBand(get().doc, type, adopt);
+      const adopted = adoptedBand(get().doc, type, sides.length === 0 ? undefined : adopt); // no sides, no adoption: nothing would use the type
       if (adopted === 'refused') return null;
       // Judged against the document WITH the adopted type and wood, so a joint refusal sees the edging it would add.
       const judged = withAdoptedBand(get().doc, adopted);

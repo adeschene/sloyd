@@ -5,6 +5,7 @@ import type { BandType, CustomMaterial, SloydDocument, StoredBoard } from '../do
 import { worldParts } from '../document/tree';
 import { withDovetails } from '../document/dovetailModel';
 import { BUILT_IN_BAND } from '../document/bandModel';
+import { dovetailMoveClear } from '../document/dovetailText';
 
 /** Fu 399 Task 3: `setBands` adopts a library band type (and its wood) in the SAME edit, as `setHardware` adopts a hardware type. */
 const s = () => useStore.getState();
@@ -97,6 +98,10 @@ describe('setBands adopts a library band type', () => {
     expectIgnoredRefusal(() => s().setBands(['a'], SIDE, SOLID.id, { type: { ...SOLID, thickness: 0 }, materials: [WOOD] }));
   });
 
+  it('empty sides adopt nothing: no orphan type, no undo entry', () => {
+    expectIgnoredRefusal(() => s().setBands(['a'], [], TAPE.id, { type: TAPE, materials: [] }));
+  });
+
   it('refused while exploded', () => {
     s().setExplode(1);
     expectIgnoredRefusal(() => s().setBands(['a'], SIDE, TAPE.id, { type: TAPE, materials: [] }));
@@ -109,7 +114,7 @@ describe('setBands adopts a library band type', () => {
     const before = s().doc;
     const n = s().past.length;
     const r = s().setBands(['l'], SIDE, SOLID.id, { type: SOLID, materials: [WOOD] });
-    expect(typeof r).toBe('string');
+    expect(r).toBe(dovetailMoveClear('Side left'));
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(n);
   });
