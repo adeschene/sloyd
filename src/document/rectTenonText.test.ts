@@ -1,6 +1,8 @@
 import { createBoard } from './document';
 import type { AngleCut, Mortise, RectTenon } from './types';
-import { rectTenonLine, mortiseLine, mortiseText, mortiseFaultText, rectTenonFaultText, haunchOption, TENON_FIELDS } from './rectTenonText';
+import { rectTenonLine, mortiseLine, mortiseText, mortiseFaultText, rectTenonFaultText, haunchOption, TENON_FIELDS, mortiseTenonKeyText, rectTenonText, stepWords } from './rectTenonText';
+import { tiltText } from './holeText';
+import { formatLength } from '../units/length';
 import { buildCutList, createDocument } from './document';
 import type { FlatDocument } from './document';
 import { IMPERIAL } from '../units/length';
@@ -219,5 +221,52 @@ describe('a Domino mortise names its size (Dominos copy review, fu 915 C)', () =
   it('a shop-made mortise of the same section prints its numbers as before', () => {
     const { domino: _d, ...plain } = domino;
     expect(mortiseText(plain, IMPERIAL)).toMatch(/^Mortise 3\/16" × 3\/4" × 5\/8" deep in the width face/);
+  });
+});
+
+describe('the mortise-and-tenon key line (fu 714, spec §4)', () => {
+  const tb = apron();
+  const mb = leg();
+  const t: RectTenon = { ...tenon, thickness: 0.5, width: 0.5, length: 1 };
+  const m: Mortise = { ...mortise, depth: 1.0625 };
+  const key = (over: { t?: Partial<RectTenon>; m?: Partial<Mortise>; rel?: Parameters<typeof mortiseTenonKeyText>[4]; units?: typeof IMPERIAL } = {}) => {
+    const tt = { ...t, ...over.t }, mm = { ...m, ...over.m };
+    return mortiseTenonKeyText(apron({ rectTenons: [tt] }), tt, leg({ mortises: [mm] }), mm, over.rel ?? null, over.units ?? IMPERIAL);
+  };
+  it('plain: tenon length, then the blind depth, no position words', () => {
+    expect(key()).toBe('Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it; mortise 1-1/16" deep');
+  });
+  it('haunched and stepped: the tenon clause is rectTenonText\'s, the mortise clause is stepWords\'', () => {
+    const ht = { ...t, length: 1.5, haunchFrom: 'max' as const, haunchInset: 0, haunchLength: 0.375 };
+    const sm = { ...m, haunchSide: 'max' as const, haunchLong: 0.375, haunchDepth: 0.5 };
+    const line = key({ t: ht, m: sm });
+    const tail = rectTenonText(tb, ht, IMPERIAL).split('long — length includes it')[1]!;
+    expect(tail).toContain('haunch');
+    const words = stepWords(sm, IMPERIAL, mb);
+    expect(words).not.toBe('');
+    expect(line).toBe(`Mortise and tenon 1/2" × 1/2": tenon 1-1/2" long — length includes it${tail}; mortise 1-1/16" deep, ${words}`);
+  });
+  it('a wedged through tenon in a through mortise: flush', () => {
+    const wt = { ...t, length: 2, wedges: 2 as const, wedgeDepth: 1.5, wedgeKerf: 0.0625 };
+    expect(key({ t: wt, m: { through: true, depth: undefined }, rel: { kind: 'flush' } }))
+      .toBe('Mortise and tenon 1/2" × 1/2": tenon 2" long — length includes it, 2 wedge kerfs 1-1/2" deep, 1/16" kerf — make 2 wedges per tenon, flush; mortise through');
+  });
+  it('proud names the amount', () => {
+    expect(key({ m: { through: true }, rel: { kind: 'proud', by: 0.125 } })).toContain(', proud 1/8"; mortise through');
+  });
+  it('round edges say so first', () => {
+    expect(key({ t: { ends: 'round' }, m: { ends: 'round' } })).toMatch(/^Round-edged mortise and tenon /);
+  });
+  it('a tilted mortise carries the chopped words mortiseText prints', () => {
+    const tm = { ...m, tiltAlong: slope(10) };
+    const words = tiltText({ ...tm, depth: tm.depth ?? 0 }, 'chopped');
+    expect(words).toContain('chopped');
+    expect(key({ m: tm })).toBe(`Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it; mortise 1-1/16" deep${words}`);
+    expect(mortiseText(tm, IMPERIAL)).toContain(words);
+  });
+  it('metric prints the same grammar in millimetres', () => {
+    const f = (n: number) => formatLength(n, METRIC);
+    expect(key({ units: METRIC })).toBe(`Mortise and tenon ${f(0.5)} × ${f(0.5)}: tenon ${f(1)} long — length includes it; mortise ${f(1.0625)} deep`);
+    expect(key({ units: METRIC })).toMatch(/^Mortise and tenon \d+ mm × \d+ mm: tenon \d+ mm long — length includes it; mortise \d+ mm deep$/);
   });
 });
