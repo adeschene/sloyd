@@ -13982,6 +13982,6 @@ MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Sta
   stops at the floor. The trim comes from the LOWEST placement, because the part is shared. The top and the sides keep their
   overlaps. A box front already below the floor refuses (`FF_BELOW_FLOOR`). The trim is silent: no note says so, and the cut
   list shows the trimmed size. Check: `falseFront.test.ts` (floor, 1/4" up, already below), `store.falseFront.test.ts`
-  (placed twice: the lower placement trims both, and a below-floor placement refuses). Seven mutations each fail a test. Full suite 658 files, 19362 passed + 3 todo; build green. Merged to master, NOT deployed.
+  (placed twice: the lower placement trims both, and a below-floor placement refuses). Seven mutations each fail a test. Full suite 658 files, 19362 passed + 3 todo; build green. On master; DEPLOYED 2026-12-12 at `ce9ea7d7` (`index-C5lBsNSx.js`).
   The browser record's row 9 shows the user's floor-standing drawer giving `356 × 267` (14" × 10-1/2").
 - (c), (d), (f) remain record-only.
