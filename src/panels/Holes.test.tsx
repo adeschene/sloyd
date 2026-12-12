@@ -864,7 +864,7 @@ describe('counterbores and countersinks in the Holes section (counterbores §4, 
     await user.selectOptions(screen.getByLabelText('Head'), 'countersink');
     expect(rows()[0]).toMatchObject({ head: 'countersink', headDiameter: 0.5, headAngle: 82 });
     expect('headDepth' in rows()[0]!).toBe(false);
-    expect(screen.getByText(/^Depth /)).toBeInTheDocument();
+    expect(screen.getByText(/^Depth /, { selector: 'p.field-note' })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Angle'), '90');
     expect(rows()[0]!.headAngle).toBe(90);
   });
@@ -1175,7 +1175,7 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
   it('the Takes block follows a countersink\'s Depth readout', async () => {
     const user = await openWith();
     await user.selectOptions(screen.getByLabelText('Head'), 'countersink');
-    const depth = screen.getByText(/^Depth /);
+    const depth = screen.getByText(/^Depth /, { selector: 'p.field-note' });
     const takes = screen.getByText('Takes');
     expect(depth.compareDocumentPosition(takes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
