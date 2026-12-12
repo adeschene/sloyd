@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **fu 751 (wedges in the cut list; no schema change):** BUILT 2026-12-12 on branch `wedge-pieces` (not merged): a derived Wedges block, its pieces in Buying, the wedges' wood back in the weight. Owed: the browser check, then the user's "merge and deploy"; copy review fu 1054. New: fu 1053 (ask first), 1055 (record-only).
+- **fu 751 (wedges in the cut list; no schema change):** BUILT 2026-12-12 on branch `wedge-pieces` (not merged): a derived Wedges block, its pieces in Buying, the wedges' wood back in the weight. Browser check 6/6 PASS (`docs/browser-verification-wedge-pieces.md`). Owed: the user's "merge and deploy"; copy review fu 1054. New: fu 1053 (ask first), 1055 (record-only).
 - **Session 2026-12-12e (fu 539, 622, 1027, 641, then 1052, 1049, 1051; no schema change):** fu 539 CLOSED by measurement.
   - fu 622 (placed dimensions in Save image), 1027 (the editable rough-sizes table) and 641 (Add false front) MERGED
     (`9da3975a`, `0be41bb4`, `0d4c1f65`) and DEPLOYED at `ed3b97cd` (`index-C-zTqoyf.js`).
@@ -10419,7 +10419,7 @@ not in the cut list's rows, Buying or weight (negligible). Making them parts nee
 **Status:** BUILT 2026-12-12 on branch `wedge-pieces` (the user picked it; no schema change, rollback free): every built wedged rect tenon's
 wedges are derived pieces (`wedges.ts`: length `ceilToGrid(depth + 1/2")`, width the tenon's thickness, fat end `max(3 × kerf, 3/16")`, every blank size rounded UP to the display tick,
 the part's wood), printed in a numbered `Wedges` block after Loose tenons, packed in Buying, and their wood is back in the weight (a
-wedged part weighs exactly its unwedged twin, inv 63). Nothing stored; the picked wood and typed fat end are fu 1053, the words fu 1054.
+wedged part weighs exactly its unwedged twin, inv 63). Nothing stored; the picked wood and typed fat end are fu 1053, the words fu 1054. Browser check 6/6 PASS on the dev server (`docs/browser-verification-wedge-pieces.md`); owed: the user's "merge and deploy".
 
 **752. A grain note when wedges spread across the receiver's grain (spec §4.2, §11).** The kerfs run along the tenon's width so the wedges press
 the mortise's end-grain walls on a plumb leg; on a part where that direction is ACROSS the receiver's grain the wedges risk a split. A
