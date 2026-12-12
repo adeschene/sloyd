@@ -3396,9 +3396,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     keeps the bits); a no-density key material comes off at the part's density and the total names it, partial; an EMPTY kerf
     (fault-free, in no key pair) takes its `keyVolume` off its part and adds nothing (fu 809, as fu 794); a FAULTED kerf is not
     subtracted. **`jointFills` (`weight.ts`) is the ONE fills source** for the cut list, `weightOf` and
-    `selectionWeight`: `splineFills`, then `keyFills`, then `looseFills` (below), JOINED per part (a part may carry slots at one end,
-    kerfs at the other and loose-tenon mortises on a face), each gated on its feature, so the three agree and a key-free, loose-free
-    document computes exactly what it did.
+    `selectionWeight`: `splineFills`, then `keyFills`, then `looseFills` (below), then `wedgeFills` (below), JOINED per part (a part
+    may carry slots at one end, kerfs at the other and loose-tenon mortises on a face), each gated on its feature, so the three agree
+    and a key-free, loose-free, wedge-free document computes exactly what it did.
 
     **Loose tenons (inv 71, fu 674):** an EQUAL-VOLUME swap (spec §5, C10). For each recognised pair, each joined mortise's ENGAGED
     wood `T × W × h` (`h` its stored depth less the clearance `c`, `mortiseClearance`; the clearance void is ignored, as a mortise is
@@ -3411,6 +3411,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     only when every part is one material AND no mortise stores a `material`, C11), and a loose-free one computes nothing (`jointFills`' third term gated on `hasLooseCandidates`). A tenon material with no density
     comes off at the part's density and the total names it, partial, as a key's (never a silent undercount). The cut list's
     `Loose tenons` block is never weighed itself (its weight is these fills).
+    **Wedges (fu 751, wedge pieces spec, 2026-12-12):** a wedge fills the kerf it is driven into, so the kerfs' wood comes BACK.
+    `wedgeFills` (`weight.ts`, private) gives each part with a BUILT wedged rect tenon (`hasWedges`: `builtRectTenons`, `wedges`
+    set; every board of the flat document, copies and hidden parts included) ONE EMPTY fill (`material: null`) of NEGATIVE volume,
+    `-(woodVolume(unwedged(b)) - woodVolume(b))` (`wedges.ts` `unwedged` strips the wedge keys): exactly the wood its kerfs carve, by
+    construction, round ends (a kerf cuts only a chord of the stadium) and any tip or shoulder angle included. **An empty fill of
+    negative volume restores wood the bodies carve: every fills reader is LINEAR in volume** (`fillDelta` and `weightByMaterial` take
+    `-pounds(volume, own)` for an empty fill), so the wood comes back at the part's OWN density and a wedged part weighs exactly what
+    its unwedged twin does (the wedges are the part's wood: no material of their own, nothing named). A part with no density: the fill
+    adds nothing and names nothing (as `fillDelta` treats the part). A FAULTED wedged tenon draws no kerfs and takes no fill. The term
+    is gated on `flat.boards.some(hasWedges)`, so a wedge-free document computes exactly what it did. This supersedes the
+    through-tenons spec §10 item 9 for weight; the cut list's `Wedges` block is never weighed itself (its weight is this fill).
     **By material (fu 524, 2026-12-09):** Buying's per-material weight is `weightByMaterial` (`weight.ts`), `weightOf`'s SAME terms
     attributed to the material whose wood they are (a fill moved as `fillDelta` nets it); its known values sum to `weightOf` and its
     nulls are exactly `unweighed`. Never a second weighing. The Plans sheet prints the cut list's own project line over `weightOf`.

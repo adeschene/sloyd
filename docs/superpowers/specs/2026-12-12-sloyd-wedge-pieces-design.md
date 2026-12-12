@@ -70,3 +70,17 @@ The text home; the fill's type shape; how the CutList panel and Buying render th
 
 - A picked wedge wood and a typed fat end (stored, schema bump; ask first).
 - Copy review: the new words (row line, piece name, folded line, planing note).
+
+## Amended (build)
+
+Two controller rulings during the build (2026-12-12, branch `wedge-pieces`); where they differ from the text above, they govern.
+
+- **The fat end is a blank size, rounded UP to the tick** (Task 1's review). The row line already printed the length and width
+  through `ceilToTick`; the fat end now goes through it too, and the Buying pieces carry all three ceiled sizes (row identity
+  stays exact). A blank never reads, nests or buys short.
+- **The fill is the twin's wood, exact** (Task 3's review), replacing the formula `wedges × wedgeKerf × wedgeDepth × thickness`
+  in "Weight" above. The fill per part with a built wedged tenon is ONE empty fill of volume
+  `-(woodVolume(unwedged(b)) - woodVolume(b))` (`wedges.ts` `unwedged` strips the wedge keys), so a wedged part weighs exactly
+  its unwedged twin: right also for round ends, where a kerf cuts only a chord of the stadium, and for any tip or shoulder angle,
+  where the formula was not. The rest of the weight paragraph stands (an empty fill of negative volume, every reader linear in
+  volume, gated on a wedged tenon, the part's own density, nothing with none). Recorded in inv 63.
