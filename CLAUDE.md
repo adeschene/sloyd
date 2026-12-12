@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `69403c7c` (master, merge of `band-library`, fu 399 a browser library of band types), bundle `index-BmQLEboa.js`, CSS `index-CwQGxs7Y.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
-- **Rollback:** to `a538faa5` (`index-Civt1AW5.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs nothing (the list: `docs/rounds.md`); any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
+- **Production: `0e7c53ec` (master, merge of `followups-2026-12-12b`, fu 1039, 1041, 1042), bundle `index-CePPFm8m.js`, CSS `index-CwQGxs7Y.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
+- **Rollback:** to `69403c7c` (`index-BmQLEboa.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list: `docs/rounds.md`), but an older build drops the remembered Iron-on veneer in the band library (fu 1039) and loses it if it saves that library; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
