@@ -23,7 +23,7 @@ library; this mirrors them.
 
 - A schema change. The document is untouched (`CURRENT_VERSION` stays 55; rollback free).
 - Seeding new projects with the library; changing other projects when an entry changes (each project keeps its own copy).
-- The built-in `Iron-on veneer` (`band-iron-on`) in the library. Every project has it, so it is never offered, and its id would make
+- (Superseded 2026-12-12 by fu 1039: the library now remembers the built-in under its own id; spec `2026-12-12-sloyd-followups-2026-12-12b-design.md`.) The built-in `Iron-on veneer` (`band-iron-on`) in the library. Every project has it, so it is never offered, and its id would make
   every project's copy one entry. Claude's call. The cost is real: the built-in's price per foot, the tape a shop most often uses,
   is still typed per project. Remembering it (by its fixed id, as fu 1032 remembers marked hardware by marker, and filling a new
   project's unpriced built-in) is a follow-up, recorded with this round; a priced tape of the user's own works meanwhile.

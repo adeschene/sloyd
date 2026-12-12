@@ -65,9 +65,16 @@ describe('band library rows (fu 399)', () => {
       const priced = rowsOf([tape], [tape]).map((r) => edit(r, { price: '0.55' }));
       expect(bandRowNotes(priced[0]!, priced, [tape], null)).toMatchObject({ differs: true });
     });
-    it('the built-in row says nothing, even edited', () => {
-      const rows = rowsOf([BUILT_IN_BAND], []).map((r) => edit(r, { price: '9', name: 'Maple' }));
-      expect(bandRowNotes(rows[0]!, rows, [{ ...maple, id: 'z' }], [])).toEqual({ notInLibrary: false, differs: false, sameNameAsProject: false, libraryClash: false, woodMissing: false, libraryVersionUsable: false });
+    // fu 1039 (ruling: was "the built-in row says nothing, even edited"): the built-in row is a project row like any other, but an
+    // UNTOUCHED one never reads Not in your library.
+    it('the built-in row: notes as any project row once edited; untouched, no Not in your library', () => {
+      const edited = rowsOf([BUILT_IN_BAND], []).map((r) => edit(r, { price: '9', name: 'Maple' }));
+      expect(bandRowNotes(edited[0]!, edited, [{ ...maple, id: 'z' }], [])).toEqual({ notInLibrary: true, differs: false, sameNameAsProject: false, libraryClash: true, woodMissing: false, libraryVersionUsable: false });
+      const untouched = rowsOf([BUILT_IN_BAND], []);
+      expect(bandRowNotes(untouched[0]!, untouched, [], []).notInLibrary).toBe(false);
+      const remembered = { ...BUILT_IN_BAND, pricePerFoot: 0.35 };
+      expect(bandRowNotes(untouched[0]!, untouched, [remembered], [])).toMatchObject({ differs: true, libraryVersionUsable: true });
+      expect(bandRowNotes(untouched[0]!, untouched, [{ ...BUILT_IN_BAND }], []).differs).toBe(false);
     });
     it('libraryVersionUsable: a tape or a wood in solids, not a wood the project lacks', () => {
       const note = (project: BandType, lib: BandType) => {
@@ -115,10 +122,14 @@ describe('band library rows (fu 399)', () => {
       const add = rowsOf([maple], []).map((r) => ({ ...r, addToLibrary: true }));
       expect(planBandLibrary(add, [], [maple], opts)).toEqual([maple]);
     });
-    it('the built-in is never written', () => {
-      const edited = rowsOf([BUILT_IN_BAND], []).map((r) => ({ ...edit(r, { price: '1.25' }), addToLibrary: true }));
-      expect(fromDraft(edited[0]!)).not.toBeNull();
-      expect(planBandLibrary(edited, [], [BUILT_IN_BAND], opts)).toBeNull();
+    // fu 1039 (ruling: was "the built-in is never written"): an edited built-in is remembered under its own id.
+    it('an edited built-in is written under its id; an untouched one is not', () => {
+      const edited = rowsOf([BUILT_IN_BAND], []).map((r) => edit(r, { price: '1.25' }));
+      expect(planBandLibrary(edited, [], [BUILT_IN_BAND], opts)).toEqual([{ ...BUILT_IN_BAND, pricePerFoot: 1.25 }]);
+      expect(planBandLibrary(rowsOf([BUILT_IN_BAND], []), [], [BUILT_IN_BAND], opts)).toBeNull();
+      const priced = { ...BUILT_IN_BAND, pricePerFoot: 0.5 };
+      const taken = rowsOf([priced], []).map((r) => ({ ...r, addToLibrary: true }));
+      expect(planBandLibrary(taken, [], [priced], opts)).toEqual([priced]);
     });
     it('an edited project row clashing with a different entry is skipped; with Add to library it is refused', () => {
       const clashing: BandType = { ...oak, id: 'o2', name: 'Maple' };

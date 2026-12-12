@@ -4,6 +4,7 @@ import { PACK_SIZE_MAX, isCountedType, rememberedFor, sameHardwareType, sameReme
 import { HARDWARE_LINK_REMOVAL } from '../document/hardware';
 import type { HardwareType } from '../document/types';
 import { keptPrice, priceText } from './priceDraft';
+import { libraryClash, plannedLibraryNames } from './libraryNames';
 import type { RowSource } from './materialsDraft';
 import { IMPERIAL, type Units } from '../units/length';
 import { massEachLimitText, massEachText, parseMassEach } from '../units/quantity';
@@ -143,6 +144,8 @@ export function hardwareFieldValid(r: HardwareRow, key: HardwareField, units: Un
  *  writes it (a failed library write), unless a DIFFERENT library entry holds its name. A marked row is compared with the remembered
  *  joint store (`joint`, by marker) on its numbers instead, and a remembered-price row whose entry is gone leaves. */
 export function rebaseHardwareRows(rows: readonly HardwareRow[], types: readonly HardwareType[], library: readonly HardwareType[], joint: readonly HardwareType[] = []): HardwareRow[] {
+  // fu 1042: the same planned view as the first Save, or a retry would drop the write a rename here allowed.
+  const planned = plannedLibraryNames(library, rows, (t) => t.name, (r) => r.draft.name);
   return rows.flatMap((r): HardwareRow[] => {
     const t = types.find((x) => x.id === r.id);
     const l = library.find((x) => x.id === r.id);
@@ -153,7 +156,7 @@ export function rebaseHardwareRows(rows: readonly HardwareRow[], types: readonly
       const e = marked ? rememberedFor(t, joint) : undefined;
       const meant = marked ? r.addToLibrary || !sameRememberedNumbers(r.original!, t)
         : r.addToLibrary || r.original === null || !sameHardwareType(r.original, t);
-      const clash = library.some((x) => x.id !== r.id && keyOf(x.name) === keyOf(t.name));
+      const clash = libraryClash(planned, r.id, keyOf(t.name), keyOf);
       return [{ ...r, source: 'project', original: t, deleted: r.deleted, addToLibrary: marked ? meant && !(e !== undefined && sameRememberedNumbers(e, t)) : meant && !clash && !(l && sameHardwareType(l, t)) }];
     }
     // A deleted PROJECT row that becomes a library row is not a library delete (spec §2): only a library row's own Delete is.

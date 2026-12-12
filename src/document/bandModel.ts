@@ -81,3 +81,14 @@ export function withBandTypes<T extends { bandTypes: BandType[] }>(doc: T, next:
   if (next.length === doc.bandTypes.length && next.every((t, i) => sameBandType(t, doc.bandTypes[i]!))) return doc;
   return { ...doc, bandTypes: [...next] };
 }
+
+/** fu 1039: `doc` with its UNTOUCHED built-in (exactly `BUILT_IN_BAND`) replaced by the remembered one, a library TAPE entry with
+ *  the built-in's id, every field. The SAME object when there is nothing to fill (no remembered entry, a built-in already changed).
+ *  Called for a NEW blank project only (App's New project); never on load, import, duplicate or a generated design. */
+export function withRememberedBuiltIn<T extends { bandTypes: BandType[] }>(doc: T, library: readonly BandType[]): T {
+  const remembered = library.find((t) => t.id === BUILT_IN_BAND_ID);
+  if (remembered === undefined || remembered.kind !== 'tape') return doc;
+  const at = doc.bandTypes.findIndex((t) => t.id === BUILT_IN_BAND_ID);
+  if (at < 0 || !sameBandType(doc.bandTypes[at]!, BUILT_IN_BAND) || sameBandType(remembered, BUILT_IN_BAND)) return doc;
+  return { ...doc, bandTypes: doc.bandTypes.map((t, i) => (i === at ? { ...remembered } : t)) };
+}

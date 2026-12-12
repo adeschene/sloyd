@@ -1214,7 +1214,7 @@ function validateBandTypes(raw: unknown, known: ReadonlySet<string>): BandType[]
 
 /**
  * The browser's band LIBRARY (fu 399), validated on read: `bandFields`' rules, with three differences (there is no document to refuse
- * or to fall back in): the built-in (`band-iron-on`) is dropped, a solid's `material` must be a built-in SOLID or a custom SOLID id
+ * or to fall back in): the built-in (`band-iron-on`) is kept only as a TAPE (the remembered built-in, fu 1039; a solid one is dropped), a solid's `material` must be a built-in SOLID or a custom SOLID id
  * (`m-s-…`, inv 49) else the entry is DROPPED (never pine), and an unknown kind drops the entry. Ids through `takeRefId`, names deduped.
  */
 export function validateBandLibrary(raw: unknown): BandType[] {
@@ -1224,7 +1224,7 @@ export function validateBandLibrary(raw: unknown): BandType[] {
   for (const item of Array.isArray(raw) ? raw : []) {
     if (typeof item !== 'object' || item === null) continue;
     const t = item as Record<string, unknown>;
-    if (t.id === BUILT_IN_BAND_ID) continue;
+    if (t.id === BUILT_IN_BAND_ID && t.kind !== 'tape') continue; // fu 1039: the remembered built-in is a tape
     const f = bandFields(t, solid, () => takeRefId(t.id, seen));
     if (f) out.push(f);
   }

@@ -19,6 +19,7 @@ import { GenerateDialog } from './panels/GenerateDialog';
 import { SettingsDialog } from './panels/SettingsDialog';
 import { MaterialsDialog, type FreshStores } from './panels/MaterialsDialog';
 import { hardwareLinkedBy, hardwareUsedBy } from './document/hardware';
+import { withRememberedBuiltIn } from './document/bandModel';
 import { defaultShop, type ShopSettings } from './document/purchase';
 import { useGenerations } from './useGenerations';
 import { useJoinery } from './useJoinery';
@@ -166,6 +167,9 @@ export default function App() {
   const [hardwareLibrary, setHardwareLibrary] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
   // The browser's band library (fu 399), read once, refreshed by another tab's write and replaced on a successful save, like the one above.
   const [bandLibrary, setBandLibrary] = useState<{ types: BandType[]; readFailed: boolean }>({ types: [], readFailed: false });
+  // fu 1039: New project reads the library through a ref, so its callback never holds the first (empty) value.
+  const bandLibraryRef = useRef(bandLibrary);
+  useEffect(() => { bandLibraryRef.current = bandLibrary; }, [bandLibrary]);
   // The remembered joint-hardware prices (fu 1032): read once, refreshed by another tab's write, pushed to the store for `edit()`'s fill.
   const [jointHardware, setJointHardware] = useState<{ types: HardwareType[]; readFailed: boolean }>({ types: [], readFailed: false });
   useEffect(() => { useStore.getState().setRememberedHardware(jointHardware.readFailed ? [] : jointHardware.types); }, [jointHardware]);
@@ -570,7 +574,9 @@ export default function App() {
   // the persisted id and adopting it are now one step, on one side of the
   // check.
   const onNewProject = useCallback(async () => {
-    const next = createDocument('Untitled');
+    // fu 1039: an untouched built-in tape takes the remembered one (never when the band library could not be read).
+    const bands = bandLibraryRef.current;
+    const next = withRememberedBuiltIn(createDocument('Untitled'), bands.readFailed ? [] : bands.types);
     const token = ++switchToken.current;
     // A failed flush leaves the user where they are; the banner already says why.
     if (!(await flushAutoSave())) return;

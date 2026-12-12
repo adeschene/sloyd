@@ -14,7 +14,7 @@ describe('validateBandLibrary (fu 399)', () => {
     expect(validateBandLibrary({})).toEqual([]);
   });
   it.each([
-    ['the built-in id', { ...tape, id: 'band-iron-on' }],
+    ['the built-in id as a solid', { ...solid, id: 'band-iron-on' }],
     ['a sheet material', { ...solid, material: 'plywood' }],
     ['a veneered custom material', { ...solid, material: 'm-v-abcd' }],
     ['a plain custom material', { ...solid, material: 'm-p-abcd' }],
@@ -46,8 +46,9 @@ describe('validateBandLibrary (fu 399)', () => {
     const out = validateBandLibrary([solid, { ...solid, id: 's9' }]);
     expect(out.map((t) => t.name)).toEqual(['Maple edge', 'Maple edge (1)']);
   });
-  it('never contains the built-in: a stored band-iron-on is skipped and the rest kept', () => {
-    expect(validateBandLibrary([{ ...tape, id: 'band-iron-on' }, tape]).map((t) => t.id)).toEqual(['t1']);
+  it('keeps the remembered built-in when it is a tape (fu 1039; was dropped before)', () => {
+    const builtIn = { ...tape, id: 'band-iron-on', name: 'Iron-on veneer', pricePerFoot: 0.35 };
+    expect(validateBandLibrary([builtIn, tape])).toEqual([builtIn, tape]);
     expect(validateBandLibrary([])).toEqual([]);
   });
 });

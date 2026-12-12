@@ -124,6 +124,58 @@ describe('MaterialsDialog — the band library (fu 399)', () => {
     expect(plan.bandTypes).toEqual([BUILT_IN_BAND, lib]);
   });
 
+  describe('Use library version brings the wood in (fu 1041)', () => {
+    const mine: BandType = { ...teakEdging, material: 'maple' };
+    const lib: BandType = { ...teakEdging, thickness: 0.3 };
+    it('the wood in the material library: the button shows, the row says the wood comes in, and Save carries both', async () => {
+      const { onSave } = open({ bandTypes: [BUILT_IN_BAND, mine], bandLibrary: [lib], library: [teak] });
+      expect(section().queryByText(/its wood is not in this project/)).toBeNull();
+      fireEvent.click(section().getByRole('button', { name: 'Use library version' }));
+      expect(section().getByText('Teak comes into this project on Save.')).toBeInTheDocument();
+      expect(section().getByRole('combobox', { name: 'Teak edging: material' })).toHaveDisplayValue('Teak');
+      const plan = await saved(onSave);
+      expect(plan.bandTypes).toEqual([BUILT_IN_BAND, lib]);
+      expect(plan.project).toEqual([teak]);
+    });
+    it('switching the wood back to a project one takes the note and the wood back out', async () => {
+      const { onSave } = open({ bandTypes: [BUILT_IN_BAND, mine], bandLibrary: [lib], library: [teak] });
+      fireEvent.click(section().getByRole('button', { name: 'Use library version' }));
+      fireEvent.change(section().getByRole('combobox', { name: 'Teak edging: material' }), { target: { value: 'oak' } });
+      expect(section().queryByText(/comes into this project/)).toBeNull();
+      const plan = await saved(onSave);
+      expect(plan.project).toEqual([]);
+    });
+    it('an unreadable material library, or a label clash, keeps the old note and no button', () => {
+      open({ bandTypes: [BUILT_IN_BAND, mine], bandLibrary: [lib], library: [teak], libraryReadFailed: true });
+      expect(section().getByText('Differs from your library — its wood is not in this project')).toBeInTheDocument();
+      cleanup();
+      open({ bandTypes: [BUILT_IN_BAND, mine], bandLibrary: [lib], library: [teak], project: [{ ...teak, id: 'm-s-tk2' }], solids: [...solids, 'm-s-tk2'] });
+      expect(section().queryByRole('button', { name: 'Use library version' })).toBeNull();
+    });
+  });
+
+  describe('the remembered built-in (fu 1039)', () => {
+    const remembered: BandType = { ...BUILT_IN_BAND, tapeWidth: 0.8125, pricePerFoot: 0.35 };
+    it('a price typed on Iron-on veneer is remembered under its id; an untouched one says nothing', async () => {
+      const { onSave } = open({ bandTypes: [BUILT_IN_BAND], bandLibrary: [] });
+      expect(section().queryByText(/library/)).toBeNull();
+      fireEvent.change(section().getByRole('textbox', { name: 'Iron-on veneer: price per foot' }), { target: { value: '0.35' } });
+      expect(section().getByText(/Not in your library/)).toBeInTheDocument();
+      const plan = await saved(onSave);
+      expect(plan.bandLibrary).toEqual([{ ...BUILT_IN_BAND, pricePerFoot: 0.35 }]);
+      expect(plan.bandTypes).toEqual([{ ...BUILT_IN_BAND, pricePerFoot: 0.35 }]);
+    });
+    it('a project whose Iron-on veneer differs offers Use library version, and it is never a library row', async () => {
+      const { onSave } = open({ bandTypes: [BUILT_IN_BAND], bandLibrary: [remembered] });
+      expect(section().queryByText('Your library')).toBeNull();
+      expect(section().getAllByRole('textbox', { name: 'Iron-on veneer: name' })).toHaveLength(1);
+      fireEvent.click(section().getByRole('button', { name: 'Use library version' }));
+      const plan = await saved(onSave);
+      expect(plan.bandTypes).toEqual([remembered]);
+      expect(plan.bandLibrary).toBeNull();
+    });
+  });
+
   it('deleting a library row marks it (Undo delete), with no usage refusal, and sends it removed', async () => {
     const { onSave } = open({ bandLibrary: [walnutTape, cherryTape] });
     fireEvent.click(section().getByRole('button', { name: 'Delete Walnut tape from your library' }));
