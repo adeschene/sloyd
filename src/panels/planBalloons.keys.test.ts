@@ -1,7 +1,7 @@
 import type { Drawing, Seg2 } from '../document/drawing';
 import { labelWidth } from './diagramLabels';
 import { ISO_MARGIN } from './planLayout';
-import { BALLOON_PAD, anchorsFor, keyAnchorsFor, layoutBalloons } from './planBalloons';
+import { BALLOON_PAD, anchorsFor, balloonNotes, keyAnchorsFor, layoutBalloons } from './planBalloons';
 
 /** fu 667 (hardware balloons spec §3–4): key balloons beside the part balloons. */
 const seg = (part: string, a: [number, number], b: [number, number]): Seg2 => ({ part, a, b });
@@ -69,5 +69,15 @@ describe('layoutBalloons with keys', () => {
     const lay = layoutBalloons(D, NO_KEYS, keyAnchorsFor(D, [{ key: 'H1', placements: [['L']] }]));
     expect(lay.keys).toHaveLength(1);
     expect(lay.at.x).toBeGreaterThan(lay.radius * 2);
+  });
+});
+
+describe('balloonNotes', () => {
+  it('without keys, the old two notes exactly', () => {
+    expect(balloonNotes([7, 9], [], [3, 4, 5], [])).toEqual(['Not visible in this view: 7, 9.', 'Not ballooned (no room): 3–5.']);
+    expect(balloonNotes([], [], [], [])).toEqual([]);
+  });
+  it('keys follow the numbers, and stand alone', () => {
+    expect(balloonNotes([7], ['H2'], [], ['H1', 'H3'])).toEqual(['Not visible in this view: 7, H2.', 'Not ballooned (no room): H1, H3.']);
   });
 });

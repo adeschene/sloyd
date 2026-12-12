@@ -180,6 +180,16 @@ export function layoutBalloons(d: Drawing, plan: Anchors, keyPlan: KeyAnchors = 
 
 const NO_KEYS: KeyAnchors = { anchors: [], hidden: [] };
 
+/** The exploded figure's notes (plans balloons spec §3.4; hardware balloons spec §3–4): rows and keys with no visible line, then
+ *  those with no room; keys after the numbers, in key order. Without keys, exactly the two notes as before. */
+export function balloonNotes(hidden: readonly number[], hiddenKeys: readonly string[], unplaced: readonly number[], unplacedKeys: readonly string[]): string[] {
+  const list = (ns: readonly number[], ks: readonly string[]) => [numberList(ns), ...ks].filter((x) => x !== '').join(', ');
+  const notes: string[] = [];
+  if (hidden.length + hiddenKeys.length > 0) notes.push(`Not visible in this view: ${list(hidden, hiddenKeys)}.`);
+  if (unplaced.length + unplacedKeys.length > 0) notes.push(`Not ballooned (no room): ${list(unplaced, unplacedKeys)}.`);
+  return notes;
+}
+
 /** `7, 9` / `33–36, 40, 41`: runs of three or more collapse with an en dash. */
 export function numberList(ns: readonly number[]): string {
   const sorted = [...new Set(ns)].sort((a, b) => a - b);
