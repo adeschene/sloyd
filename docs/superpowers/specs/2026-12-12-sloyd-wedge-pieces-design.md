@@ -48,8 +48,10 @@ like every other shop-made joint piece (splines, keys, loose tenons) already get
 - **Weight (inv 63, `weight.ts` the one home):** the bodies already carve the kerfs, so the part's wood lacks the kerf volume.
   The wedge puts it back: per built wedged tenon, `wedges × wedgeKerf × wedgeDepth × thickness` added at the part's density
   (the model's kerf, not the tapered blank; the spread squeezes the rest). Through `jointFills`, gated on a wedged tenon being
-  present. NOTE for the builder: `fillDelta`'s existing non-null branch is a SWAP (`+ρ_fill − ρ_own`), which nets 0 for the
-  same wood; the wedge needs an ADDITION, so it is a new fill kind, not a `material` fill.
+  present, as an EMPTY fill of NEGATIVE volume (`material: null`): every fills reader takes `-pounds(volume, own)` for an empty
+  fill, so the negative volume adds the wood back at the part's density in `fillDelta` and `weightByMaterial` alike (a flag only
+  `fillDelta` knew would be subtracted a second time by `weightByMaterial`). This supersedes the through-tenons spec's §10 item 9
+  for weight: a wedged part now weighs what its unwedged twin does (`weight.test.ts`' wedge test changes).
 - **The tenon's bench line keeps** `— make n wedges per tenon` (it says which tenon they go to). *Claude's call.*
 
 ## Checks

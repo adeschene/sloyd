@@ -6,8 +6,8 @@
 
 **Architecture:** copy the Keys / Loose tenons pattern. A new `document/wedges.ts` computes each wedge's blank and each part's
 wedge fills (numbers only); a new `document/wedgeText.ts` holds every string (→ units). `cutlist.ts` builds `CutList.wedges`
-after the Loose tenons block; `purchase.ts` treats wedge pieces as a fourth thin kind; `weight.ts`' `jointFills` adds a
-RESTORING fill; `panels/CutList.tsx` renders the block. No schema change.
+after the Loose tenons block; `purchase.ts` treats wedge pieces as a fourth thin kind; `weight.ts`' `jointFills` adds an empty fill of NEGATIVE
+volume (wood the bodies carve away, put back); `panels/CutList.tsx` renders the block. No schema change.
 
 **Tech Stack:** TypeScript, React, Vitest.
 
@@ -32,6 +32,10 @@ RESTORING fill; `panels/CutList.tsx` renders the block. No schema change.
 5. A part with no density: the restoring fill adds nothing and names nothing (as `fillDelta` treats the part). Pinned in Task 3.
 
 ---
+
+### Task 0: Branch
+
+- [ ] `git checkout -b wedge-pieces` from master (implementation never on master; merge `--no-ff` later).
 
 ### Task 1: The blank and the Wedges block
 
@@ -74,7 +78,7 @@ RESTORING fill; `panels/CutList.tsx` renders the block. No schema change.
 
 - [ ] **Step 1: Failing tests** (Task 1's fixture, default shop): board-foot mode — the oak 1" line reads `… with the 3/16" wedges`
   (folded, fu 786); rough lumber mode — the wedges' volume appears in the oak class line's net (fold, fu 271); by-the-piece mode — one planing note `Wedges, row N: resaw or plane … stock to 3/16", then cut the wedges with the grain along their length`, said once for 4 pieces;
-  a sheet material (plywood part with a wedged tenon) gets a `wedges` layout; a wedge-free document's Purchase deep-equals before (compare to a build with `list.wedges` deleted).
+  a sheet material (plywood part with a wedged tenon) gets a `wedges` layout; the wedged fixture's Purchase built from its list with `wedges` removed deep-equals its UNWEDGED twin's Purchase (kerfs change no part size), so wedges are the only difference.
 - [ ] **Step 2:** run, FAIL.
 - [ ] **Step 3:** add `wedgePieces = list.wedges?.pieces ?? []` everywhere `loosePieces` appears (materials set, `piecesIn`, the `thin` tables of both board-foot and sheet branches, the by-the-piece parts list), `foldedPart(t, 'wedges', …)`, `isWedgePiece` in `thinPiece` and `planeNote`. Order: after loose tenons.
 - [ ] **Step 4:** PASS; `npx vitest run src/document/purchase` all green.
@@ -85,18 +89,22 @@ RESTORING fill; `panels/CutList.tsx` renders the block. No schema change.
 **Files:** Modify `src/document/weight.ts` (`SplineFill` l.82, `fillDelta` l.92, `jointFills` l.150, header comment), `src/document/wedges.ts`; Test: `src/document/weight.test.ts` (the `wedge kerfs` describe, l.168).
 
 **Interfaces:** Produces `wedgeFills(flat: FlatDocument): Map<string, SplineFill[]>` in `wedges.ts`: per built wedged tenon of a
-part, one fill `{ volume: t.wedges * t.wedgeKerf * t.wedgeDepth * t.thickness, material: null, restore: true }`. `SplineFill`
-gains `restore?: true`: `fillDelta` ADDS `pounds(volume, own)` for it (nothing when `own` is undefined; never in `missing`).
+part, one fill `{ volume: -(t.wedges * t.wedgeKerf * t.wedgeDepth * t.thickness), material: null }`. NO new field on
+`SplineFill`: every fills reader (`fillDelta`, `weightByMaterial`; grep confirmed these are the only two that branch on
+`material === null`) computes `-pounds(volume, own)` for an empty fill, which is linear, so a negative volume ADDS the kerf's
+wood at the part's density in both, and a part with no density takes nothing. Document the sign on `SplineFill` (a negative
+volume is wood restored: a wedge, fu 751). A `restore` flag was rejected: `weightByMaterial` reads fills without `fillDelta` and
+would subtract it a second time.
 
-- [ ] **Step 1: Tests.** CHANGE the existing test (the spec supersedes through-tenons §10 item 9): `woodVolume(plain) - woodVolume(wedged)` still equals the kerf volume (the model keeps the kerfs), but `weightOf(flat([wedged])).pounds` now equals `weightOf(flat([plain])).pounds` to 1e-12. New: `selectionWeight` agrees; the cut list's oak group pounds agree with `weightOf`; a faulted wedged tenon weighs as the kerf-free body (no fill); a material with no density → `pounds` 0 contribution and `unweighed` unchanged from before.
+- [ ] **Step 1: Tests.** CHANGE the existing test (the spec supersedes through-tenons §10 item 9): `woodVolume(plain) - woodVolume(wedged)` still equals the kerf volume (the model keeps the kerfs), but `weightOf(flat([wedged])).pounds` now equals `weightOf(flat([plain])).pounds` to 1e-12. New: `selectionWeight` agrees; the cut list's oak group pounds agree with `weightOf`; a faulted wedged tenon weighs as the kerf-free body (no fill); a material with no density → `pounds` 0 contribution and `unweighed` unchanged from before; `weightByMaterial(flat).get('oak')` equals `weightOf(flat).pounds` on the wedged fixture (and on a two-material fixture, sums agree).
 - [ ] **Step 2:** run, FAIL on the equality.
 - [ ] **Step 3:** implement; gate in `jointFills` on `flat.boards.some(hasWedges)`; update the header bullet (inv 63's fills list).
-- [ ] **Step 4:** PASS; mutate `restore` to the swap branch and see red.
+- [ ] **Step 4:** PASS; mutate the sign (positive volume) and see red in BOTH `weightOf` and `weightByMaterial` tests.
 - [ ] **Step 5:** commit `fu 751: the wedges' wood back in the weight`.
 
 ### Task 4: The panel, docs and the whole gate
 
-**Files:** Modify `src/panels/CutList.tsx` (import, `boardNumbers` loop l.79, a `<section className="cutlist-wedges">` after Loose tenons), `src/styles.css` l.1522–1532 (add `.cutlist-wedges` to each selector list); Test: the CutList panel test that covers Keys (find with `grep -ln KEYS_HEADING src/panels/*.test.tsx`), add a Wedges case. Docs: `docs/module-map.md` (the two new files, the ONE-homes table: wedge blank and fills → `wedges.ts`), `docs/follow-ups.md` (751 Status BUILT on its branch; new **1053** picked wedge wood and typed fat end, ask first; new **1054** copy review of the Global Constraints' words), `docs/invariants.md` / condensed / CLAUDE.md inv 63's fills list if it names the fill sources (read first).
+**Files:** Modify `src/panels/CutList.tsx` (import, `boardNumbers` loop l.79, a `<section className="cutlist-wedges">` after Loose tenons), `src/styles.css` l.1522–1532 (add `.cutlist-wedges` to each selector list); Test: the CutList panel test that covers Keys (find with `grep -ln KEYS_HEADING src/panels/*.test.tsx`), add a Wedges case. Docs: `docs/module-map.md` (the two new files; `wedgeText.ts` in "The `→ units` edge, file by file"; the ONE-homes table: wedge blank and fills → `wedges.ts`), `docs/follow-ups.md` (751 Status BUILT on its branch; new **1053** picked wedge wood and typed fat end, ask first; new **1054** copy review of the Global Constraints' words), `docs/invariants.md` / condensed / CLAUDE.md inv 63's fills list if it names the fill sources (read first).
 
 - [ ] **Step 1:** failing panel test: the `Wedges` section renders one row `N` + the line; a wedge-free document has no `Wedges` region; a Buying layout piece of a wedge is labelled with its row number.
 - [ ] **Step 2–4:** implement, PASS, then `npm test` (all green; re-run timing guards quietly) and `npm run build` (tsc, eslint, vite) clean, including `src/exports.test.ts` and `src/layers.test.ts`.
