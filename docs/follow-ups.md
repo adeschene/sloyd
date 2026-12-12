@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Follow-ups 2026-12-11h (fu 1030, 1036; no schema change):** BUILT on branch `followups-2026-12-11h` (NOT merged): hardware for a selection that includes an assembly, on the assembly's own list. Browser check 9/9 PASS (`docs/browser-verification-followups-2026-12-11h.md`). Owed: the copy review fu 1036 before merge.
+- **Follow-ups 2026-12-11h (fu 1030, 1036; no schema change):** BUILT on branch `followups-2026-12-11h` (NOT merged): hardware for a selection that includes an assembly, on the assembly's own list. Browser check 9/9 PASS (`docs/browser-verification-followups-2026-12-11h.md`); copy review fu 1036 DECIDED (approved as drafted).
 - **Follow-ups 2026-12-11g (fu 1032, 1033, 1035; no schema change):** FIXED and DEPLOYED 2026-12-11 (`c3763f88`, `index-D-iegeGZ.js`): remembered joint-hardware prices (`sloyd.jointHardware.v1`) and a Materials & prices Save onto what is stored now. fu 1035 copy DECIDED (approved as drafted); browser check 10/10 PASS.
 - **Follow-ups 2026-12-11f (fu 405, 1034; no schema change):** MERGED (`8fea9706`) and DEPLOYED 2026-12-11 (`index-Amqv7D20.js`, CSS unchanged; rollback to `7fae6630` free) on the user's "merge and deploy". fu 405: a browser library of hardware types (`sloyd.hardware.v1`), offered in both Add hardware menus; browser check 8/8 PASS (`docs/browser-verification-followups-2026-12-11f.md`); fu 1034 copy approved as drafted. Residue: 1032 (ask first), 1033 (record-only).
 - **Follow-ups 2026-12-11e (fu 407, 1031; no schema change):** MERGED (`7fae6630`) and DEPLOYED 2026-12-11 (`index-B78HtfqL.js`, CSS unchanged; rollback to `7d3d16cc` free) on the user's "merge and deploy". fu 407: hardware for a multi-selection of parts, one undo entry. Copy review fu 1031 DECIDED (approved as drafted); browser check 7/7 PASS. Nothing owed; fu 1030 (a selection that includes an assembly) open, ask first.
@@ -13762,3 +13762,4 @@ For the user's eye too: on a rough line "net" is the tallied volume before waste
 
 **1036. Copy review: the words new in fu 1030.** Drafts, for the user's eye, shown only when the selection includes an assembly (an all-parts selection keeps `parts`): the caption `on <k> of <n> items` and the Remove button's accessible name `Remove <name> from the selected items`.
 **Status:** open (to show the user before merge).
+**Status:** DECIDED 2026-12-12: both approved as drafted, by the user ("Yes, merge and deploy", after the copy list).
