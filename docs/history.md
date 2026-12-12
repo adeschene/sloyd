@@ -9320,3 +9320,14 @@ guard whose mutation could not fail was removed. The browser check (5/5) caught 
 fresh reviewer found no Critical or Important issue. Its `roundRect` minor was regraded Important and fixed: an older engine would
 otherwise lose the whole image. The other minors are fu 1048. The full suite's only reds were `curvesPerf` timing guards on a
 loaded machine, 34/34 when re-run alone.
+
+## Editable rough-sizes table: fu 1027 (merge `0be41bb4`, not yet deployed)
+
+The user picked 1027 after 622 and ruled one table for the whole shop. fu 271's module-private `QUARTERS` became the shop's
+`surfacing` table, edited in Lumber & prices. It is absent until changed, sorted wherever it is read, and checked by
+`surfacingFault`. Built inline in two tasks; three plan points were changed by ruling: sizes in inches (the dialog's ruling P1), the
+helper file renamed for case-insensitive disks, and Buying sorting the table. The browser check found what the unit tests could not:
+`setShopSettings` wrote only `layout` and `materials`, so a saved table vanished on reload. The fresh reviewer found no
+Critical/Important issue. Its M1 (the too-thick note naming a size thicker than the part when planed sizes do not rise) was
+re-graded and fixed, and that raised fu 271's own loose wording (`a 4" part … thicker than 16/4`). The user ruled "planes to"
+everywhere. Minors are fu 1050.
