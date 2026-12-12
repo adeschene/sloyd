@@ -9384,6 +9384,7 @@ separate false front, broad face to broad face over a drawer box, checks clean (
 `designCheck.dovetails.test.ts`, the overlay half of fu 516). An action that adds one sized to the box plus a reveal, and screws as
 hardware, are not built.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-12 on branch `false-front` (the user picked it, ruled "from the box" and approved the spec `docs/superpowers/specs/2026-12-12-sloyd-false-front-design.md`; no schema change; NOT merged, NOT deployed). A collapsed False front section in Properties for one part with a decidable outside face; the part sized to the box outline plus the overlaps (1/2", 1/2", 3/4" defaults), optionally four countersunk screws linked to a `Screw` type; one undo entry. Browser check `docs/browser-verification-false-front.md` (it found the section mounted in the multi-part view: fixed). Copy: fu 1051. Residue: fu 1052.
 
 **642. Lipped fronts on through dovetails (and on box joints) (spec §2 non-goal, §11).** A lipped corner is always half-blind (a
 lipped corner is a half-blind corner whose lap is the lip's thickness). A lip on a through-dovetailed or box-jointed front would show the
@@ -13931,3 +13932,30 @@ stored table (only it) shows the whole-shop "Saved prices could not be read; sho
 person may re-type good prices for nothing. (c) The table's refusal is last in `shownRefusal`'s chain, so a band or hardware
 refusal hides it (Save stays off either way), and it names no row. (d) `roughSizesDraft.ts`' `text`/`field` duplicate
 MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Status:** open (record-only; Claude's minors).
+
+**1051. Copy review: Add false front (fu 641).** Claude's drafts:
+- The section is `False front` (collapsed, `▸`).
+- The fields are `Overlap at the sides`, `Overlap at top and bottom` and `Thickness`. The second wraps to two lines at the
+  panel's width and pushes its field down; a shorter label would fix it (`Top and bottom`?).
+- The checkbox is `Screw it on (4 screws)` and the button `Add false front`.
+- The refusals:
+  - `Overlaps must be lengths of zero or more.`
+  - `Thickness must be more than zero.`
+  - `The front is too small for four screws. Untick Screw it on to add the false front alone.`
+  - `The false front would overlap <part>.`
+  - `<front> shares its holes with other parts, so screw holes would go in all of them. Untick Screw it on to add the false front alone.`
+  - `A false front can't be added to a part inside a mirrored copy yet: <front>.`
+  - `<front> can't take the screws: <hole fault>. Untick Screw it on to add the false front alone.`
+**Status:** open (copy review; the user's).
+
+**1052. Residue of fu 641 (Claude's calls).**
+- (a) **Collapsed on every outer panel.** The section shows on any outer panel of a box (sides, a cabinet's sides, a false
+  front itself), because no shape test tells a front from a side. Asked of the user: keep it collapsed, or gate it some other
+  way, e.g. by the part's name.
+- (b) **Overlaps refused.** Add false front REFUSES an overlap, per its spec. Add apron adds, then notes one (fu 704). Asked
+  of the user: should the two agree?
+- (c) **Metric defaults.** In a metric project the defaults show as 13 mm / 13 mm / 19 mm (exactly 1/2" and 3/4"), not round
+  millimetres.
+- (d) **Screw layout.** The layout is fixed: four screws at 1-1/2" from the ends and 1-1/4" from the edges. A wide drawer
+  might want six.
+**Status:** open (record-only; (a) and (b) asked of the user 2026-12-12).

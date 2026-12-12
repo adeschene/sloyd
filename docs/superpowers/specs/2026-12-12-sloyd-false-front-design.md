@@ -72,3 +72,16 @@ The exact refusal sentences; the readout after adding (as `ApronReadout`: the si
 ## Rollback
 
 No schema change: no cost. An older build reads the part and holes as ordinary ones.
+
+## Amended (build), 2026-12-12
+
+- **Sized from the box outline.** The size is the union of the front and every part touching it, in the face plane, plus the
+  overlaps. The spec had said "the front plus the overlaps". The user ruled "from the box", and a front set between its sides
+  would otherwise come out two side-thicknesses narrower than the box.
+- **Collapsed section.** No shape test can tell a drawer front from a drawer or cabinet side: any outer panel of a box is
+  touched on one face only. So the section shows on every such panel, collapsed to one line (`False front ▸`). This replaces
+  "an ordinary single part shows no new section".
+- **Countersunk screws.** The holes use the existing Countersunk screw preset's sizes: 3/16" with a 3/8" countersink at 82°,
+  or 4.5 mm / 9 mm / 90° in a metric project. The heads sit flush inside the drawer.
+- **Overlaps are refused, not noted.** This follows the anti-goal. Add apron does the opposite: it adds, then notes the
+  overlap (fu 704). The two disagree, and that is raised with the user.
