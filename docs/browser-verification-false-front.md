@@ -17,9 +17,10 @@ Both copies are left in place; the false front was undone.
 | 5 | One Undo: back to four parts, Undo greyed out (one entry), and no Screw in Buying | PASS |
 | 6 | Overlap at the sides `-5`: the field says `Must be at least 0 mm` and Add false front is off | PASS |
 | 7 | No console errors | PASS |
+| 8 | After the final review's fixes (C1, I2), re-run on the same copy: the section still shows on the Front, Back and both sides; Add on the Front still gives `356 × 279` and 4 screws; the new false front shows NO section; one Undo leaves four parts | PASS |
 
 Notes for the review and the user:
-- The new false front itself shows the collapsed section, because it is an outer panel too. This was expected under ruling T1.
+- Before the review fix, the new false front itself showed the collapsed section. It no longer does (row 8).
 - At the panel's width, the label "Overlap at top and bottom" wraps to two lines, which pushes its field below its neighbours'. This is cosmetic and goes to the copy review.
 - Not checked in the browser:
   - a refusal for a part in the way;
