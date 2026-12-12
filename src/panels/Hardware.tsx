@@ -93,10 +93,12 @@ export function Hardware({ target, heading, onNewHardwareType, hardwareLibrary =
   );
 }
 
-/** The Hardware section for a multi-selection of PARTS (fu 407). A row per type with a TYPED entry on any selected part, in
- *  `hardwareTypes` order (a stranded type id last, its id as name): the shared count, or MIXED (`null`) when the parts that
- *  have it disagree or some lack it (an untouched blur writes nothing, inv 5). Writes are `setSelectionHardware` (one undo
- *  entry). Add gives a missing type 1 on the parts that lack it. The doc is read as a stored value; rows are derived in memos (inv 43). */
+/** The Hardware section for a multi-selection (fu 407), of parts and (fu 1030) assemblies: each selected item is a HOLDER, a
+ *  part's typed entries or an assembly's OWN list (its definition's, never its parts'). A row per type with a TYPED entry on any
+ *  holder, in `hardwareTypes` order (a stranded type id last, its id as name): the shared count, or MIXED (`null`) when the
+ *  holders that have it disagree or some lack it (an untouched blur writes nothing, inv 5). Writes are `setSelectionHardware`
+ *  (one undo entry). Add gives a missing type 1 on the holders that lack it. Words say `parts`, or `items` when an assembly is
+ *  selected. The doc is read as a stored value; rows are derived in memos (inv 43). */
 export function SelectionHardware({ ids, onNewHardwareType, hardwareLibrary = NO_LIBRARY }: { ids: string[]; onNewHardwareType: () => void; hardwareLibrary?: readonly HardwareType[] }) {
   const doc = useStore((s) => s.doc);
   const types = doc.hardwareTypes;
