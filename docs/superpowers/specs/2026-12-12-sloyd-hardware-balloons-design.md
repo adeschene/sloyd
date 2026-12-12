@@ -1,7 +1,7 @@
 # Sloyd — keyed Plans balloons for hardware (fu 667) — design
 
 2026-12-12. Status: the user chose fu 667 from the ask-first set and said "Just dive in" (no brainstorm questions): every call
-below is **Claude's**, recorded for the user's review. Short design; no schema change (rollback free). BUILT 2026-12-12 on `followups-2026-12-12`; browser check `docs/browser-verification-followups-2026-12-12.md`.
+below is **Claude's**, recorded for the user's review. Short design; no schema change (rollback free). BUILT 2026-12-12 on `followups-2026-12-12` and DEPLOYED 2026-12-12 (`a538faa5`, `index-Civt1AW5.js`) on the user's "Yes, merge and deploy" (copy fu 1038 approved as drafted); browser check `docs/browser-verification-followups-2026-12-12.md`.
 
 ## Intent
 

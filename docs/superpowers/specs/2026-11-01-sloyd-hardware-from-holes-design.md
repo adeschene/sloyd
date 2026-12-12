@@ -39,7 +39,7 @@ reasoning rather than overturning it.)
   A good next step, but it needs a type to exist in the project first. Fu at ship.
 - "One per N holes" (a dowel through two parts counted as half per hole). For a dowel joint, link ONE part's row (§4.4).
 - Keyed balloons pointing from the Plans drawings to the hardware table. Fu 406 offered "a table, or keyed balloons";
-  this round does the table.
+  this round does the table. (Built as fu 667, DEPLOYED 2026-12-12 `a538faa5`.)
 - Links on an assembly or on the project. Only parts have holes.
 - fu 405 (cross-project library) and fu 407 (multi-selection).
 

@@ -9229,3 +9229,16 @@ action and section rather than adding a second one: each selected id is a holder
 and `updateContainer` is called only for a list that changes (it always builds a new document, which would cost a no-op undo entry;
 a mutation test caught exactly that). Built inline. The whole-branch review was clean but for one stale doc comment, fixed. Browser
 check 9/9, through a reload. Copy (fu 1036) approved as drafted.
+
+## Follow-ups 2026-12-12: fu 667 (merge `a538faa5`, DEPLOYED 2026-12-12, `index-Civt1AW5.js`)
+
+Every follow-up left open was ask-first or feature-sized. The user picked fu 667, keyed Plans balloons for hardware, and said "Just
+dive in", so every design call was Claude's (recorded in the spec). Keys go on the exploded view only, where balloons already live
+(callouts ruling R2 keeps the trios to lettered feature tags). One derivation, `hardwareKeys`, feeds both the table and the figure,
+so they cannot disagree. A holder is a drawn placement: a part, or an assembly copy's parts. Part balloons keep their column room
+and keys take what is left. Byte-identity was pinned on a hash of master's own exploded view. The whole-branch review was clean but
+for a latent assembly row guard and two tests that could not fail, all fixed. The full suite then caught the exports guard
+(`numberList` lost its production importer). Browser check 4/4. The look was accepted as is: shared leader dots, the pull on the
+drawer bottoms, a leader crossing the drawing (fu 1037 (d)). Copy (fu 1038) approved as drafted. Found on the way: fu 821 was stale
+(shipped as fu 677) and was closed. Owed: a real print.
+

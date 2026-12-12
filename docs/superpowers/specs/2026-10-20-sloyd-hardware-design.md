@@ -298,7 +298,7 @@ every other shared field.
 
 - Linking a hole row to the hardware it receives (counts from holes where a rule exists: dowel pairs, hinge cups).
 - A browser library of hardware types across projects (with fu 399's band types).
-- Hardware on the Plans sheet (a table, or keyed balloons).
+- Hardware on the Plans sheet (a table, or keyed balloons). (Both shipped: the table as fu 406, DEPLOYED 2026-11-02; keyed balloons as fu 667, DEPLOYED 2026-12-12 `a538faa5`.)
 - Hardware for a multi-selection (mixed counts).
 - Handedness and structured sizes, if real projects need them.
 

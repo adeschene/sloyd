@@ -1,6 +1,6 @@
 # Plan — keyed Plans balloons for hardware (fu 667)
 
-Spec: `2026-12-12-sloyd-hardware-balloons-design.md`. Branch `followups-2026-12-12`. Executed inline by Claude, TDD, one commit per task.
+Spec: `2026-12-12-sloyd-hardware-balloons-design.md`. Branch `followups-2026-12-12`. Executed inline by Claude, TDD, one commit per task. Status: DONE; merged `a538faa5` and DEPLOYED 2026-12-12.
 
 1. `hardware.ts`: `hardwarePlacements(doc)` (per type id, a list of placements, each world part ids) and `hardwareKeys(doc)`
    (keyed types in `hardwareTotals` order, `H1…`). Tests first: two copies, nesting, Shape users, mirrored instance, dangling link,
