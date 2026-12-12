@@ -248,10 +248,10 @@ describe('the mortise-and-tenon key line (fu 714, spec §4)', () => {
   it('a wedged through tenon in a through mortise: flush', () => {
     const wt = { ...t, length: 2, wedges: 2 as const, wedgeDepth: 1.5, wedgeKerf: 0.0625 };
     expect(key({ t: wt, m: { through: true, depth: undefined }, rel: { kind: 'flush' } }))
-      .toBe('Mortise and tenon 1/2" × 1/2": tenon 2" long — length includes it, 2 wedge kerfs 1-1/2" deep, 1/16" kerf — make 2 wedges per tenon, flush; mortise through');
+      .toBe('Mortise and tenon 1/2" × 1/2": tenon 2" long — length includes it, 2 wedge kerfs 1-1/2" deep, 1/16" kerf — make 2 wedges per tenon; mortise through; tenon flush with the far face');
   });
   it('proud names the amount', () => {
-    expect(key({ m: { through: true }, rel: { kind: 'proud', by: 0.125 } })).toContain(', proud 1/8"; mortise through');
+    expect(key({ m: { through: true }, rel: { kind: 'proud', by: 0.125 } })).toContain('; mortise through; tenon 1/8" proud of the far face');
   });
   it('round edges say so first', () => {
     expect(key({ t: { ends: 'round' }, m: { ends: 'round' } })).toMatch(/^Round-edged mortise and tenon /);
@@ -262,6 +262,13 @@ describe('the mortise-and-tenon key line (fu 714, spec §4)', () => {
     expect(words).toContain('chopped');
     expect(key({ m: tm })).toBe(`Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it; mortise 1-1/16" deep${words}`);
     expect(mortiseText(tm, IMPERIAL)).toContain(words);
+  });
+  it('copy review fu 1056: the relation is the LAST clause, after the chopping words, never beside the shoulders', () => {
+    const tm: Mortise = { ...m, through: true, depth: undefined, tiltAlong: slope(10) };
+    const words = tiltText({ ...tm, depth: 'through' }, 'chopped');
+    expect(words).toContain('chopped');
+    expect(key({ m: tm, rel: { kind: 'short', by: 0.5 } }))
+      .toBe(`Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it; mortise through${words}; tenon 1/2" short of the far face`);
   });
   it('metric prints the same grammar in millimetres', () => {
     const f = (n: number) => formatLength(n, METRIC);

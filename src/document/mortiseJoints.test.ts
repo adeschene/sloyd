@@ -803,7 +803,7 @@ describe('trioMortiseTenons and the Plans key (fu 714)', () => {
     expect(feat(keyOf(x.a, IN, x.doc.bandTypes, lookup(map)(x.a)), ':mortise:ma').text).toBe(line);
   });
 
-  it('through flush: the line ends `, flush; mortise through`, once, even with relationOf also given', () => {
+  it('through flush: the line ends `; mortise through; tenon flush with the far face`, once, even with relationOf also given', () => {
     const { depth: _d, ...rest } = mA;
     const tA: Mortise = { ...rest, through: true };
     const tB: Mortise = { ...tA, id: 'mb', from: 'min' };
@@ -820,12 +820,12 @@ describe('trioMortiseTenons and the Plans key (fu 714)', () => {
     const rels = throughRelations(doc.boards, doc.bandTypes);
     const t0 = feat(keyOf(r, IN, doc.bandTypes, of(r), (id) => rels.get(relationKey(r.id, id))), ':tenon:t0');
     const ma = feat(keyOf(a, IN, doc.bandTypes, of(a)), ':mortise:ma');
-    expect(t0.text).toBe('Mortise and tenon 1/2" × 1/2": tenon 1-1/2" long — length includes it, flush; mortise through');
+    expect(t0.text).toBe('Mortise and tenon 1/2" × 1/2": tenon 1-1/2" long — length includes it; mortise through; tenon flush with the far face');
     expect(t0.text.match(/flush/g)).toHaveLength(1);
     expect(ma.text).toBe(t0.text);
   });
 
-  it('through short: a tenon 1" long in a through mortise reads `, 1/2" short of the far face; mortise through`, through the real lookup', () => {
+  it('through short: a tenon 1" long in a through mortise reads `; mortise through; tenon 1/2" short of the far face`, through the real lookup', () => {
     const { depth: _d, ...rest } = mA;
     const tA: Mortise = { ...rest, through: true };
     const tB: Mortise = { ...tA, id: 'mb', from: 'min' };
@@ -840,7 +840,7 @@ describe('trioMortiseTenons and the Plans key (fu 714)', () => {
     expect(map.get(`${r.id}|tenon:t0`)!.relation).toEqual({ kind: 'short', by: 0.5 });
     const of = lookup(map);
     const t0 = feat(keyOf(r, IN, doc.bandTypes, of(r)), ':tenon:t0');
-    expect(t0.text).toBe('Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it, 1/2" short of the far face; mortise through');
+    expect(t0.text).toBe('Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it; mortise through; tenon 1/2" short of the far face');
     expect(feat(keyOf(a, IN, doc.bandTypes, of(a)), ':mortise:ma').text).toBe(t0.text);
   });
 

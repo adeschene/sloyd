@@ -158,3 +158,7 @@ joint key as a reader of `mortiseJointsOf`. A browser check on the dev server (`
 
 - The joined tenon's relation is read from the trio's own parts (§3.1, as built).
 - `pairOf` is shared by `throughRelations` and `trioMortiseTenons`.
+- Copy review fu 1056 (2026-12-12, Claude's call by the user's leave): §4's through relation leaves the tenon extras and becomes the
+  line's LAST clause, `; tenon flush with the far face` / `; tenon <by> proud of the far face` / `; tenon <by> short of the far face`,
+  so it reads as the tenon's end, never as the shoulders' (`; shoulders at the end-cut angle, flush`) or the chopping's. The rest of §4
+  stands as drafted.

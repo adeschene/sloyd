@@ -202,18 +202,26 @@ export function throughRelationText(r: ThroughRelation, units: Units): string {
 }
 
 /**
- * The Plans key's ONE line for a seated tenon and its mortise (fu 714; spec §4, a draft for a copy review):
- * `Mortise and tenon <T> × <W>: tenon <L> long — length includes it<tenon extras><, relation>; mortise <D> deep | through<mortise extras>`.
- * Composed from `rectTenonText`'s and `mortiseText`'s own clauses (`tenonExtras`, `mortiseExtras`), the through relation after the
- * tenon's. No position words: the tag points at the joint. Takes the objects, never checks the seat (`mortiseJointsOf` does).
+ * The Plans key's ONE line for a seated tenon and its mortise (fu 714; spec §4; copy review fu 1056, Claude's call by the user's
+ * leave): `Mortise and tenon <T> × <W>: tenon <L> long — length includes it<tenon extras>; mortise <D> deep | through<mortise extras>`,
+ * then, for a through mortise, `; tenon flush with the far face` / `; tenon <by> proud of the far face` / `; tenon <by> short of the
+ * far face` (`jointRelationText`): its own clause LAST, so it reads as the tenon's end and never as the shoulders' or the chopping's.
+ * Composed from `rectTenonText`'s and `mortiseText`'s own clauses (`tenonExtras`, `mortiseExtras`). No position words: the tag
+ * points at the joint. Takes the objects, never checks the seat (`mortiseJointsOf` does).
  * The haunch and step edge words read the boards given, with the default `vertical`.
  * The step words read the trio part passed in (not `geometryBoard`): equal for any unfaulted seated mortise.
  */
 export function mortiseTenonKeyText(tb: Board, t: RectTenon, mb: Board, m: Mortise, relation: ThroughRelation | null, units: Units): string {
   const f = (n: number) => formatLength(n, units);
-  const rel = relation ? `, ${throughRelationText(relation, units)}` : '';
-  return `${t.ends === 'round' ? 'Round-edged mortise and tenon' : 'Mortise and tenon'} ${f(t.thickness)} × ${f(t.width)}: tenon ${f(t.length)} long — length includes it${tenonExtras(tb, t, units, true)}${rel}`
-    + `; mortise ${m.through ? 'through' : `${f(m.depth ?? 0)} deep`}${mortiseExtras(m, units, mb, true)}`;
+  const rel = relation ? `; tenon ${jointRelationText(relation, units)}` : '';
+  return `${t.ends === 'round' ? 'Round-edged mortise and tenon' : 'Mortise and tenon'} ${f(t.thickness)} × ${f(t.width)}: tenon ${f(t.length)} long — length includes it${tenonExtras(tb, t, units, true)}`
+    + `; mortise ${m.through ? 'through' : `${f(m.depth ?? 0)} deep`}${mortiseExtras(m, units, mb, true)}${rel}`;
+}
+
+/** The joint line's through relation (copy review fu 1056): `flush with the far face`, `<by> proud of the far face`, `<by> short of
+ *  the far face`. The plain tenon line keeps `throughRelationText`'s shorter words, where nothing else follows them. */
+function jointRelationText(r: ThroughRelation, units: Units): string {
+  return r.kind === 'flush' ? 'flush with the far face' : `${formatLength(r.by, units)} ${r.kind === 'proud' ? 'proud of' : 'short of'} the far face`;
 }
 
 /**
