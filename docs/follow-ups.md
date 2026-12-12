@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Follow-ups 2026-12-12b (fu 1039, 1041, 1042; no schema change):** FIXED on branch `followups-2026-12-12b` (NOT merged, NOT deployed): Add to library judged against this dialog's library renames (three libraries); the band library remembers the built-in tape and New project takes it; Use library version brings an edging's wood in from the material library. Owed: copy review fu 1043; the browser check. New: fu 1044 (Generate and the remembered tape; ask first).
 - **Band library (fu 399, 1040; no schema change):** MERGED (`69403c7c`) and DEPLOYED 2026-12-12 (`index-BmQLEboa.js`, CSS unchanged; rollback to `a538faa5` free) on the user's "merge and deploy": a browser library of band types (`sloyd.bandTypes.v1`), a pick adopting type, custom wood and bands in one undo entry. Browser check 8/8 PASS (`docs/browser-verification-band-library.md`); copy review fu 1040 DECIDED (approved as drafted). Nothing owed. Residue fu 1039, 1041 (ask first), 1042 (minor).
 - **Follow-ups 2026-12-12 (fu 667, 1038; no schema change):** MERGED (`a538faa5`) and DEPLOYED 2026-12-12 (`index-Civt1AW5.js`, CSS `index-CwQGxs7Y.css`; rollback to `a68c2ea2` free) on the user's "merge and deploy": keyed Plans balloons for hardware (`H1…` in the Hardware table's Key column and on the exploded view). Browser check 4/4 PASS (`docs/browser-verification-followups-2026-12-12.md`); copy review fu 1038 DECIDED (approved as drafted). Owed: a real print. Residue fu 1037 (record-only).
 - **Follow-ups 2026-12-11h (fu 1030, 1036; no schema change):** MERGED (`a68c2ea2`) and DEPLOYED 2026-12-12 (`index-CNIupJUu.js`, CSS unchanged; rollback to `c3763f88` free) on the user's "merge and deploy": hardware for a selection that includes an assembly, on the assembly's own list. Browser check 9/9 PASS (`docs/browser-verification-followups-2026-12-11h.md`); copy review fu 1036 DECIDED (approved as drafted).
@@ -13802,6 +13803,7 @@ foot, the tape a shop most often uses, is still typed per project. A remedy, as 
 built-in's numbers by its fixed id and fill a NEW project's unpriced built-in from them (`edit()`-time, never a count). A priced
 tape of the user's own works meanwhile.
 **Status:** open (feature; ask first).
+**Status:** FIXED 2026-12-12 on branch `followups-2026-12-12b` (the user picked "1042 + 1039 + 1041"; spec `docs/superpowers/specs/2026-12-12-sloyd-followups-2026-12-12b-design.md`; no schema change; NOT merged, NOT deployed). Claude's calls: the band library may hold ONE `band-iron-on` entry, a TAPE (`validateBandLibrary` keeps it; a solid one is dropped), the remembered built-in. Every project has the id, so it is never a library row and never offered; the built-in PROJECT row is compared and written as any project row (an edited one auto-writes, Add to library, Differs + Use library version), except that an UNTOUCHED built-in never reads `Not in your library` (nothing to remember; every project's dialog stays as before). App's New project fills an untouched built-in from the entry, every field (`withRememberedBuiltIn`, `bandModel.ts`; read through a ref, pinned in App.test against a stale closure). Not Generate (fu 1044), nor the adapter's blank documents, Import or Duplicate. Once remembered it has no Delete (changed by editing any project's Iron-on veneer). Rollback note: the deployed build drops the entry on read and, if it then writes the band library, the remembered tape is lost (nothing else). Pins changed by ruling: `bandLibraryDraft.test.ts` "the built-in row says nothing, even edited" and "the built-in is never written"; `bandLibrary.test.ts`'s built-in drop (now a solid built-in only). Mutation-checked (the old skip fails two tests; a stale closure fails the App test).
 
 **1040. Copy review: the words new in fu 399.** Drafts, for the user's eye: `Not in your library`, `Add to library`, `Differs from your
 library`, `Use library version`, `Your library`, `Same name as a project band type`, `Your library has another band type called
@@ -13820,9 +13822,26 @@ differs from its library entry and the entry's solid wood is a custom material t
 library — its wood is not in this project`. The user adds the wood (the material picker's library rows) and the button appears. A
 remedy that adopts the wood from the material library on Save, as a Banding-menu pick does, widens the dialog's Save. Claude's call.
 **Status:** open (feature; ask first).
+**Status:** FIXED 2026-12-12 on branch `followups-2026-12-12b` (the user's pick; NOT merged, NOT deployed): Save brings the wood in. ONE rule, `adoptableWood(id, materialRows)` (`bandLibraryDraft.ts`: the live material-library row of that id as the dialog leaves it, parsed, a solid, no project / new row holding it, its label clashing with no built-in and no project / new row), read by BOTH the button gate (`bandRowNotes`' `libraryVersionUsable`, through the dialog's `versionSolids`) and the Save (`bandWoodsToAdopt`): the wood joins the plan's `project` upserts and `planBandTypes`' solids. The row reads `<Label> comes into this project on Save.` (copy: fu 1043). `applyMaterials` judges "used" WITH the planned band types on both paths (else the wood was dropped and the type named a missing material). Not adoptable (no library entry, a clash, the material library unreadable): today's note, no button. Pinned in `adoptWood.test.ts` (the gate ⇔ a refusal-free plan property), `MaterialsDialog.bandLibrary.test.tsx`, `store/adoptEdgingWood.test.ts`; each mutated (gate on `solids` only, no carry, each `applyMaterials` path reverted).
 
 **1042. Add to library judged against the STORED library, not this dialog's renames (final review M2 of fu 399; hardware too).**
 Renaming library row `Maple tape` and pressing Add to library on a project row also called `Maple tape` in the same dialog refuses
 (`rename one first`), though the rename was just made: `libraryClash` reads the stored entries. A second Save works. The hardware
 library (`hardwareRowNotes`, `planHardwareLibrary`) behaves the same; fix both together by judging against the planned list.
 **Status:** open (minor; both libraries).
+**Status:** FIXED 2026-12-12 on branch `followups-2026-12-12b` (NOT merged, NOT deployed), for THREE libraries: the materials' `rowNotes().libraryLabelClash` had the same bug (found reading for this round). ONE view, `plannedLibraryNames` + `libraryClash` (`panels/libraryNames.ts`): each stored entry's name as this dialog's LIBRARY rows leave it (deleted → gone; live → its draft name). Read by the notes, the plans and the three rebase helpers (`rebaseRows`, `rebaseHardwareRows`, `rebaseBandRowsWithLibrary`), so a retry after a failed write judges as the first Save did. A project row's own pending rename of its entry is not folded in (circular); each plan's final duplicate check stays the net. Pinned in `libraryNames.test.ts`, mutation-checked (the stored-name view fails 8; the band rebase alone fails its retry test).
+
+## From follow-ups 2026-12-12b (fu 1039, 1041, 1042)
+
+**1043. Copy review: the words new in follow-ups 2026-12-12b.** Drafts, for the user's eye: the band row note `<Label> comes into this
+project on Save.` (fu 1041, e.g. `Teak comes into this project on Save.`). Also for the user's eye, no new words: Iron-on veneer now
+carries the library notes once edited (`Not in your library` + Add to library) or when a remembered one differs (`Differs from your
+library` + Use library version); an untouched one with nothing remembered reads as before.
+**Status:** open (to show the user before merge).
+
+**1044. Generate does not take the remembered built-in tape (fu 1039 non-goal).** A fresh Generate parses, converts and judges
+against the constant `[BUILT_IN_BAND]` (`designToDocument` with no `bandTypes`); filling its built-in after the judging would let a
+remembered tape's THICKNESS change a finished size the issue count did not see, and judging with it means passing it through
+`designSchema` (the model's schema). A remedy: fill only the price and allowances (no size field), or judge with it. A priced
+generated project's tape is typed once in its Materials & prices meanwhile.
+**Status:** open (feature; ask first).
