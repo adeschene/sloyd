@@ -18,7 +18,7 @@ splayed legs 436 (DEPLOYED 2026-12-09 `6e4fe938` with 448; residue 1001, (a) DEP
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer). The entries below are authoritative.
 
 - **Open by decision:** 585 (guide points stay delete-and-replace, fu 130), 147, 163's residue (do not re-open unasked), 176, 207, 225,
-  232, 241, 295, 315 (needs 232), 349 (FIXED 2026-12-12, branch `cap-snaps`; residue 1046), 389 (ask first), 393(2) (left as is 2026-10-19), 396, 397 and 408 (only
+  232, 241, 295, 315 (needs 232), 349 (DEPLOYED 2026-12-12, `49c6e6a0`; residue 1046), 389 (ask first), 393(2) (left as is 2026-10-19), 396, 397 and 408 (only
   when a real project needs it), the general across offset of 850 and 903 (only when a real project needs it; their reveal case closed 2026-12-02), 417 (FIXED and DEPLOYED 2026-12-11, `f1d36891`), 431 (left as is 2026-10-23; do not re-open unasked). Record-only: 401, 403, 409, 414, 418, 420, 422–428, 434, 435 (413, 429, 433 DEPLOYED 2026-12-09 `1ff81a0b`; 421 DEPLOYED 2026-12-10 `5424a64e`).
 
 ## Owed to the user (index)
@@ -6326,6 +6326,7 @@ section, a bore's centre on the cut). Spec §1 non-goal. **Status:** open — as
 lines (`partGeometry(b).edges`, each mortise's rings and, square-ended, walls) cross the plane, kept at a CORNER of the cap outline, the
 axis assigned `s.at`; a square headless bore's centre cut across. Both tools take them; held cap points judged under the current section
 after an edit and on `setSection` (invs 24, 51 widened, one PROHIBITION). No schema change. Residue fu 1046.
+**Status:** DEPLOYED 2026-12-12 (`49c6e6a0`, `index-B0oo0spl.js`); browser check 7/7 (`docs/browser-verification-cap-snaps.md`).
 
 **350. Move/Tape markers on the removed side — owed a hand check.** Candidates on the removed side are filtered
 (`keptBySection`; guide points exempt by ruling, since guides are drawn unclipped), pinned by code review only: the live
@@ -13886,4 +13887,5 @@ dive in"): distances within `SCREEN_TIE_PX` (0.5 px: a cursor cannot aim between
 nearer the camera first; past it, screen distance wins as before (design §3.1 unchanged). `snapPick.test.ts` pins both sides; mutated
 (tie 0 fails). Re-checked in the browser: the cut corner and, flipped, the mouth centre now win. **Status:** FIXED 2026-12-12 on branch
 `cap-snaps`.
+**Status:** DEPLOYED 2026-12-12 (`49c6e6a0`, `index-B0oo0spl.js`).
 

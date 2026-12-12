@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `c3a9fc40` (master, merge of `followups-2026-12-12c`, fu 1044), bundle `index-BFYY-iIm.js`, CSS `index-CwQGxs7Y.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
-- **Rollback:** to `0e7c53ec` (`index-CePPFm8m.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list: `docs/rounds.md`), but a build before `0e7c53ec` drops the remembered Iron-on veneer in the band library (fu 1039) and loses it if it saves that library; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
+- **Production: `49c6e6a0` (master, merge of `cap-snaps`, fu 349 + 1047), bundle `index-B0oo0spl.js`, CSS `index-CwQGxs7Y.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
+- **Rollback:** to `c3a9fc40` (`index-BFYY-iIm.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list: `docs/rounds.md`), but a build before `0e7c53ec` drops the remembered Iron-on veneer in the band library (fu 1039) and loses it if it saves that library; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -527,7 +527,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 When an entry's status changes, change it here too; read an entry whole.
 
 - **Indexes in `docs/follow-ups.md`:** "Feature-sized set"; "Owed to the user (index)"; "Open, per round (index)".
-- **Open by decision:** ask first: 389; 349 FIXED 2026-12-12 (branch `cap-snaps`); 417 FIXED and DEPLOYED 2026-12-11 (`f1d36891`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
+- **Open by decision:** ask first: 389; 349 FIXED and DEPLOYED 2026-12-12 (`49c6e6a0`); 417 FIXED and DEPLOYED 2026-12-11 (`f1d36891`); do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
 - **Read before touching:** 26a before the viewport; invs 38, 41 and fu 180–206 before `generate/joints/`; 322 before any
   `DESIGN_SCHEMA` change; 76 (hatch vs cross-hatch: the legend carries it).
 
