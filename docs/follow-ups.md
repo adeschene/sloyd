@@ -6955,6 +6955,8 @@ solid edging on a custom wood brings the wood in from the material library; ever
 hardware library's rows, notes and Save); the Banding menus offer its types, a pick adopting type, wood and bands in ONE undo entry.
 A tape's price per foot comes with it. No schema change. Residue: fu 1039 (the built-in tape's price), fu 1040 (copy review), fu 1041 (Use library version on a wood the project
 lacks), fu 1042 (Add to library after a rename, both libraries).
+**Status:** FIXED and DEPLOYED 2026-12-12 (merge `69403c7c` of `band-library`, `index-BmQLEboa.js`; browser check 8/8,
+`docs/browser-verification-band-library.md`).
 
 **400. Corner rules per corner** (spec §1's non-goal). One rule per part today (`cornerRule`). **Status:** open (feature; ask
 first).
@@ -13809,6 +13811,7 @@ review's I1), and the dialog's note: `Your materials, hardware types, band types
 stored in this browser; each project also keeps a copy of the materials, hardware types and band types it uses. Undo reverts the
 project's copies, not your libraries or material prices.`
 **Status:** open (to show the user before merge).
+**Status:** APPROVED as drafted and DEPLOYED 2026-12-12 (the user's "Yes, merge and deploy" after the list; merge `69403c7c`).
 
 **1041. `Use library version` on an edging whose wood the project lacks (final review I1 of fu 399).** When a project's band type
 differs from its library entry and the entry's solid wood is a custom material this project does not hold, the button is not shown

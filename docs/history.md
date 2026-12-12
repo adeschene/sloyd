@@ -9242,3 +9242,15 @@ for a latent assembly row guard and two tests that could not fail, all fixed. Th
 drawer bottoms, a leader crossing the drawing (fu 1037 (d)). Copy (fu 1038) approved as drafted. Found on the way: fu 821 was stale
 (shipped as fu 677) and was closed. Owed: a real print.
 
+
+## Band library: fu 399 (merge `69403c7c`, DEPLOYED 2026-12-12, `index-BmQLEboa.js`)
+
+Every open follow-up was ask-first or feature-sized; the user picked fu 399 and, on the one question put to them, chose that a
+library solid edging on a custom wood brings the wood in from the material library ("then just dive in"). Every other call was
+Claude's: mirror the hardware library (fu 405) whole, keep the built-in `Iron-on veneer` out (its price is fu 1039), drop an invalid
+entry rather than give it pine, judge a custom wood's offer through `pickerLibrary`, keep the per-side selects to project types.
+Five subagent tasks, each reviewed; Task 1's shared validator first broke byte-identity (key order), rebuilt in the old order. The
+whole-branch review found one real bug (I1): "Use library version" could copy in a wood the project lacked, after which Save refused;
+the button now hides behind a note (adopting the wood on Save is fu 1041). The browser check (8/8) needed the part set to the custom
+wood before the edging could pick it: existing behaviour, an unused custom material is pruned. Copy (fu 1040) approved as drafted.
+Residue fu 1039, 1041, 1042.

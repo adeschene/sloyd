@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `a538faa5` (master, merge of `followups-2026-12-12`, fu 667 keyed Plans balloons for hardware), bundle `index-Civt1AW5.js`, CSS `index-CwQGxs7Y.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
-- **Rollback:** to `a68c2ea2` (`index-CNIupJUu.js`), `c3763f88` (`index-D-iegeGZ.js`), `8fea9706` (`index-Amqv7D20.js`), `7fae6630` (`index-B78HtfqL.js`), `7d3d16cc` (`index-DXF7dV4v.js`) or `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs nothing; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first (`docs/rounds.md`).
+- **Production: `69403c7c` (master, merge of `band-library`, fu 399 a browser library of band types), bundle `index-BmQLEboa.js`, CSS `index-CwQGxs7Y.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
+- **Rollback:** to `a538faa5` (`index-Civt1AW5.js`), `a68c2ea2` (`index-CNIupJUu.js`), `c3763f88` (`index-D-iegeGZ.js`), `8fea9706` (`index-Amqv7D20.js`), `7fae6630` (`index-B78HtfqL.js`), `7d3d16cc` (`index-DXF7dV4v.js`) or `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs nothing; any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first (`docs/rounds.md`).
 - **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).

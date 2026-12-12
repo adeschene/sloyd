@@ -2,7 +2,8 @@
 
 2026-12-12. Status: the user picked fu 399 from a list of four, and on the one question put to them chose: a library solid edging
 whose wood is a custom material brings that wood in from the material library ("Bring the wood in from the materials library, then
-just dive in"). Every other call below is Claude's, including mirroring the hardware library.
+just dive in"). Every other call below is Claude's, including mirroring the hardware library. SHIPPED: merge `69403c7c` of
+`band-library`, DEPLOYED 2026-12-12 (`index-BmQLEboa.js`, no schema change); browser check 8/8 (`docs/browser-verification-band-library.md`).
 
 ## Why
 
