@@ -1002,6 +1002,15 @@ interface StoreState {
   deleteView: (id: string) => void;
   /** Restores a view's explode, section and hidden set (its own undo entry when the hidden set changes); returns the view whose camera the caller applies, or null when refused (mid-gesture) or unknown. */
   goToView: (id: string) => SavedView | null;
+  /**
+   * Views out (fu 541, spec C1): the capture loop's store half. `viewSnapshot` reads every view-state field a view or its writers
+   * touch (null mid-gesture); `showViewForCapture` applies a view's explode, section, hidden set, selection and X-ray like
+   * `goToView` but writes NO history (the hidden set is set directly, never through `applyHidden`'s run entry);
+   * `restoreViewSnapshot` puts the snapshot back exactly when the document is still the snapshot's, else through the writers.
+   */
+  viewSnapshot: () => ViewSnapshot | null;
+  showViewForCapture: (id: string) => SavedView | null;
+  restoreViewSnapshot: (snap: ViewSnapshot) => void;
   /** `removeGuides([id])` (the Guides list's ×). */
   removeGuide: (id: string) => void;
   /**
@@ -1012,6 +1021,25 @@ interface StoreState {
   /** Retype an axis line's two fixed coordinates; false = refused or nothing to do (spec §5.2). */
   moveGuideLine: (id: string, at: [number, number, number]) => boolean;
   clearGuides: () => void;
+}
+
+/** Every view-state field the capture loop may move (fu 541): read before, put back after. */
+export interface ViewSnapshot {
+  doc: SloydDocument;
+  explode: number;
+  section: Section | null;
+  hiddenIds: string[];
+  hiddenGuideIds: string[];
+  selectedIds: string[];
+  selectedGuideIds: string[];
+  xray: boolean;
+  tool: ToolMode;
+  stretchGuide: StoreState['stretchGuide'];
+  grabbed: BoardSnapPoint | null;
+  tapeAnchor: SnapPoint | null;
+  tapeHover: SnapPoint | null;
+  tapeAxis: TapeAxis | null;
+  tapeTyped: string;
 }
 
 /** Fu 405: the library type a hardware action may append in its OWN edit, as the VALIDATED copy (`validateHardwareLibrary`: the shared field
@@ -4457,6 +4485,40 @@ export const useStore = create<StoreState>((set, get) => {
     // Inv 43 amendment: going to a view is a fifth user action through applyHidden. It ends any hide run
     // (hideRunEntry = null), so its hide is never merged into a preceding toggle's entry. Saved views are board-only
     // (selectable-guides spec §3.4): `applyHidden`'s guide set defaults to the current one, so the guides are left alone.
+    viewSnapshot: () => {
+      const g = get();
+      if (g.gesturing) return null;
+      return {
+        doc: g.doc, explode: g.explode, section: g.section, hiddenIds: g.hiddenIds, hiddenGuideIds: g.hiddenGuideIds,
+        selectedIds: g.selectedIds, selectedGuideIds: g.selectedGuideIds, xray: g.xray, tool: g.tool, stretchGuide: g.stretchGuide,
+        grabbed: g.grabbed, tapeAnchor: g.tapeAnchor, tapeHover: g.tapeHover, tapeAxis: g.tapeAxis, tapeTyped: g.tapeTyped,
+      };
+    },
+    showViewForCapture: (id) => {
+      if (get().gesturing) return null;
+      const view = get().doc.views.find((v) => v.id === id);
+      if (!view) return null;
+      get().setExplode(view.explode);
+      get().setSection(view.section ? { ...view.section } : null);
+      // The hidden set as `applyHidden` cleans it, but set directly: a capture is not an edit, so no history entry (spec C1).
+      const items = itemPaths(get().doc);
+      const hidden = [...new Set(view.hidden)].filter((h) => items.has(h));
+      const ids = view.selection ? view.selection.filter((x) => items.has(x)) : get().selectedIds;
+      const patch = selectionPatch(ids, hidden);
+      set({ hiddenIds: hidden, ...patch, ...(view.selection ? { xray: view.xray === true && patch.selectedIds.length > 0 } : {}) });
+      return view;
+    },
+    restoreViewSnapshot: (snap) => {
+      const { doc, ...view } = snap;
+      if (get().doc === doc) { set(view); return; }
+      // The document changed under the loop (spec C1): put the view back through its writers; held points are not restored.
+      get().setExplode(snap.explode);
+      get().setSection(snap.section);
+      const items = itemPaths(get().doc);
+      const hidden = snap.hiddenIds.filter((h) => items.has(h));
+      const patch = selectionPatch(snap.selectedIds.filter((x) => items.has(x)), hidden);
+      set({ hiddenIds: hidden, ...patch, xray: snap.xray && patch.selectedIds.length > 0, tool: snap.tool });
+    },
     goToView: (id) => {
       if (get().gesturing) return null;
       const view = get().doc.views.find((v) => v.id === id);
