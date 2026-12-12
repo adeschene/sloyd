@@ -203,7 +203,9 @@ const jointFeature = (b: Board, kind: FeatureKind, id: string, text: string, fau
  * and socket read alike; true across its axis), one per stored dovetail (`Through dovetails, …` / `Half-blind dovetails, …,
  * <lap> lap`; true face-on for the tails, end-on along `dim` for the pins), one per recognised finger set (`Box joint, …`,
  * the odd finger only when the set has one — `oddEnd`, never a comparison of recognised numbers (inv 61); true face-on). No
- * role or position words, so a corner's two parts print one string and share a letter.
+ * role or position words, so a corner's two parts print one string and share a letter. A rect tenon `mortiseTenonOf` seats
+ * (unfaulted; the trio's lookup, fu 714) keys the mortise-and-tenon joint line (`mortiseTenonKeyText`) with `corner: joint`,
+ * its tag and true axis unchanged; otherwise today's tenon line.
  */
 function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
   fingerSetOf?: (set: FingerSet) => FingerSet | undefined,

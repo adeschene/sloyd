@@ -672,10 +672,11 @@ describe('the Plans key: a through tenon\'s relation words (through-tenons spec 
   const rail = (len: number, id = 'r'): Board => mkBoard({ id, name: 'Rail', posture: 'on-edge', rotation: 0, length: 10.5 + len, width: 3, thickness: 0.75, position: [-5.25 - len, 10, -0.375], rectTenons: [tenon(len)] });
   const keyText = () => screen.queryAllByRole('listitem').map((l) => l.textContent ?? '').filter((t) => t.includes('Tenon '));
 
-  it('a root-level stretcher: the key line ends with the relation', () => {
+  it('a root-level stretcher: its seated pair keys as one joint line carrying the relation (fu 714)', () => {
     act(() => useStore.getState().replaceDocument({ ...createDocument('T'), boards: [postA(), rail(1.75)] }));
     render(<PlansSheet onClose={() => {}} />);
-    expect(keyText().some((t) => t.includes(', proud 1/4"'))).toBe(true);
+    const lines = screen.queryAllByRole('listitem').map((l) => l.textContent ?? '');
+    expect(lines.filter((t) => t.includes('Mortise and tenon'))).toEqual(['A Mortise and tenon 1/2" × 1/2": tenon 1-3/4" long — length includes it, proud 1/4"; mortise through']);
   });
 
   it('a stretcher stored in an assembly whose post is OUTSIDE it: the assembly\'s key still carries the relation', () => {
@@ -729,6 +730,44 @@ describe('PlansSheet Hardware table: derived biscuits (biscuits spec §7, §9)',
   });
 });
 
+
+describe('the Plans key: a mortise and tenon keys as one joint only when its trio keys BOTH halves (fu 714; spec §3.1, builder check 3)', () => {
+  // A blind mortise in Post A and a rail tenoned at its min end, seated (the through-tenon fixture above, made blind).
+  const blind: Mortise = { id: 'm', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 11.5, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.5, depth: 1 + 1 / 16 };
+  const tenon: RectTenon = { id: 't0', end: 'min', length: 1, width: 0.5, widthFrom: 'min', widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.125 };
+  const postA = (): Board => mkBoard({ id: 'pa', name: 'Post A', posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [-6.75, 0, -0.75], mortises: [blind] });
+  const rail = (): Board => mkBoard({ id: 'r', name: 'Rail', posture: 'on-edge', rotation: 0, length: 11.5, width: 3, thickness: 0.75, position: [-6.25, 10, -0.375], rectTenons: [tenon] });
+  const JOINT = 'Mortise and tenon 1/2" × 1/2": tenon 1" long — length includes it; mortise 1-1/16" deep';
+  const keyLines = (root: ParentNode = document) => [...root.querySelectorAll('.plans-key li')].map((li) => li.textContent ?? '');
+
+  it('PlanTrio keying both parts prints the joint line once; keying only one part prints that part\'s plain line', () => {
+    const parts = [postA(), rail()];
+    const both = render(<PlanTrio parts={parts} units={IMPERIAL} label="Both" keyed={new Set(['pa', 'r'])} />);
+    expect(keyLines(both.container)).toEqual([`A ${JOINT}`]);
+    both.unmount();
+    const one = render(<PlanTrio parts={parts} units={IMPERIAL} label="Rail" keyed={new Set(['r'])} />);
+    expect(keyLines(one.container)).toEqual(['A Tenon 1/2" × 1/2", 1" long — length includes it']);
+    one.unmount();
+    const other = render(<PlanTrio parts={parts} units={IMPERIAL} label="Post" keyed={new Set(['pa'])} />);
+    expect(keyLines(other.container)).toHaveLength(1);
+    expect(keyLines(other.container)[0]).toMatch(/^A Mortise 1\/2" × 1\/2" × 1-1\/16" deep in the width face/);
+  });
+
+  it('the sheet: post in a definition, rail in the piece: neither trio prints `Mortise and tenon`; both at the root: one line', () => {
+    const def: Definition = { id: 'dp', boards: [postA()], instances: [], hardware: [] };
+    act(() => useStore.getState().replaceDocument({ ...createDocument('T'), boards: [rail()],
+      instances: [{ id: 'i1', name: 'Post unit', definition: 'dp', position: [0, 0, 0], rotation: 0 }], definitions: [def] }));
+    const split = render(<PlansSheet onClose={() => {}} />);
+    const lines = keyLines(split.container);
+    expect(lines.some((t) => t.includes('Tenon 1/2" × 1/2", 1" long'))).toBe(true);
+    expect(lines.some((t) => t.includes('Mortise 1/2" × 1/2" × 1-1/16" deep'))).toBe(true);
+    expect(lines.join('\n')).not.toContain('Mortise and tenon');
+    split.unmount();
+    act(() => useStore.getState().replaceDocument({ ...createDocument('T'), boards: [postA(), rail()] }));
+    const root = render(<PlansSheet onClose={() => {}} />);
+    expect(keyLines(root.container).filter((t) => t.includes('Mortise and tenon'))).toEqual([`A ${JOINT}`]);
+  });
+});
 
 describe('PlansSheet: slot joint callouts (slot joint callouts spec §3, §4, §6)', () => {
   const sections = (c: HTMLElement) => [...c.querySelectorAll('section.plans-section')]
