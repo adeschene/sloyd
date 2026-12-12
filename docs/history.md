@@ -9298,3 +9298,13 @@ few thousandths of a pixel. A first tolerance of 1e-3 px was measured too small 
 it, fu 350's hand check re-run there. The exports guard caught `SCREEN_TIE_PX` exported with no importer; it was made private.
 Merged tree 19289 + 3 todo, build clean; deployed on the user's "merge and deploy", verified by curl. Residue fu 1046 (record-only).
 
+
+## Follow-ups 2026-12-12d: fu 539 closed by measurement (no code)
+
+The user asked for more follow-ups and picked 539 (X-ray: click and snap through a faded part) from the ask-first set, then said
+"use your best judgement, just dive in". Reading before building showed the entry's snap half was never true: `pickSnapPoint` works
+in screen space with no occlusion test, so points inside a faded part were always offered. The click half would have worked against
+X-ray's own goal, since clicking a faded part is how you walk a piece joint by joint. The guide picker's occluder raycast matches
+what is drawn, because faded parts write depth. A browser probe on a duplicate of the tenoned stool confirmed it 4/4. The Tape
+measured from a corner inside the faded seat, Move grabbed there and was offered a drop target there, and a click on a faded leg
+selected it. Closed with no code; the X-ray spec's §9 carries a pointer.

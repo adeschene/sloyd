@@ -127,3 +127,5 @@ button; empty selection; exploded; with the section cut; Save image with X-ray o
 - Picking and snapping through a faded part: under X-ray, a solid (selected) part behind a faded one wins the ray for clicks and
   for Move/Tape snap probes, so a revealed joint can be clicked and measured. Ask first; touches `BoardMesh`'s raycast and the
   snap probes, and needs §1's anti-goal reworded (a faded part must stay clickable where nothing solid is behind it).
+  **Recorded as fu 539; CLOSED 2026-12-12 by measurement, no code:** snaps already reach points inside a faded part (screen-space
+  pick, no occlusion test), and a click passing through would undo §1's walking goal. `docs/browser-verification-xray-pick-through.md`.
