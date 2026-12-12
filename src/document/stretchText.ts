@@ -49,6 +49,8 @@ export const linkDiffers = (part: string, other: string) =>
 
 /** The panel's words (Task 5; Global Constraints, verbatim). */
 export const STRETCH_HEADING = 'Overall size';
+/** The section's heading for ONE part (part-stretch spec C2): its panel already has `Size`. */
+export const STRETCH_PART_HEADING = 'Stretch';
 export const STRETCH_AT = 'Stretch at';
 export const AXIS_LABEL: Record<0 | 1 | 2, string> = { 0: 'Width (X)', 1: 'Height (Y)', 2: 'Depth (Z)' };
 export const FROM_WORD: Record<0 | 1 | 2, string> = { 0: 'from the left', 1: 'from the bottom', 2: 'from the back' };
@@ -62,5 +64,8 @@ export function previewText(
   plan: { from: number; to: number; moves: readonly string[]; stays: readonly string[] }, names: string[], units: Units,
 ): string {
   const grown = names.length === 0 ? 'nothing' : names.slice(0, 4).join(', ') + (names.length > 4 ? ` +${names.length - 4}` : '');
-  return `${formatLength(plan.from, units)} → ${formatLength(plan.to, units)}: grows ${grown} · moves ${plan.moves.length} · ${plan.stays.length} stay`;
+  const head = `${formatLength(plan.from, units)} → ${formatLength(plan.to, units)}: grows ${grown}`;
+  // Nothing moved and nothing stayed (one part, fu 545 C5): the two counts would only read `moves 0 · 0 stay`.
+  if (plan.moves.length === 0 && plan.stays.length === 0) return head;
+  return `${head} · moves ${plan.moves.length} · ${plan.stays.length} stay`;
 }

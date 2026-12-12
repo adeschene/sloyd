@@ -8653,6 +8653,14 @@ view write clears a held tape point (as every other document undo does).
 assembly or two or more items, never for one part: a part's own size fields already exist. A part-level stretch line (grow a long apron
 at a station, its features following their side) would reuse `stretchPart` with the panel shown for one part.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-12 on branch `part-stretch-545` (the user picked it from the ask-first set and said "just dive in": every
+call Claude's, `docs/superpowers/specs/2026-12-12-sloyd-part-stretch-design.md`; no schema change, rollback free). Measured first:
+`stretchPlan` already planned a lone part; only `StretchSection`'s gate hid it. The one-part panel now shows the section after Position,
+headed `Stretch` (C2), without the world axis carrying the part's thickness (C3: a line there always refuses `thicker`); the preview
+leaves off `moves 0 · 0 stay` when both counts are 0 (C5). Tests: `StretchSection.test.tsx` (one part's heading and two axes, a part on
+edge, arm → preview → Stretch → one undo, previewText's rule), `Properties.test.tsx` (mounted after Position). Mutated: no thickness
+filter 2 red, the one-part gate restored 3 red, `||` for `&&` in the zero rule 1 red. Browser check 4/4 PASS
+(`docs/browser-verification-part-stretch.md`). Not deployed.
 
 **546. Stretch: a hole row across the line, re-laid at its pitch (parametric resize, 2026-10-28; spec S2).** A hole row crossing the line
 refuses (`<part>'s hole row crosses the stretch line — move the line.`): the pitch can't stretch. Re-laying the row at its pitch (more or

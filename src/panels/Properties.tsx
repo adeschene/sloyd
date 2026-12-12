@@ -803,6 +803,8 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       <DimensionField label="Y" units={units} allowNegative value={board.position[1]} onCommit={setPos(1)} />
       <DimensionField label="Z" units={units} allowNegative value={board.position[2]} onCommit={setPos(2)} />
       </div>
+      {/* A stretch line for this one part (fu 545); already inside this block's EditLock (inv 47). */}
+      <StretchSection />
 
       <h3>Orientation &amp; stock</h3>
       {/* Posture names which of the board's dimensions points up, and that is

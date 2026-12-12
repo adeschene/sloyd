@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
-import { instanceAt, partAt } from '../document/tree';
+import { partAt, worldParts } from '../document/tree';
+import { axisDimensions } from '../document/geometry';
 import { itemExtents } from '../document/align';
 import { stretchPlan } from '../document/stretch';
 import { formatLength, parseLength, type Units } from '../units/length';
 import {
-  AXIS_LABEL, FROM_WORD, STRETCH_AT, STRETCH_CANCEL, STRETCH_GO, STRETCH_HEADING, STRETCH_MIDDLE, previewText,
+  AXIS_LABEL, FROM_WORD, STRETCH_AT, STRETCH_CANCEL, STRETCH_GO, STRETCH_HEADING, STRETCH_MIDDLE, STRETCH_PART_HEADING, previewText,
 } from '../document/stretchText';
 
 type Axis = 0 | 1 | 2;
@@ -24,6 +25,9 @@ const read = (text: string, from: number | undefined, units: Units) =>
  * commits on blur), a line field measured from the min face, a live preview and Stretch / Cancel. The preview is
  * `stretchPlan` on the SAME three numbers the button hands `stretchItems`, so they cannot disagree. The caller wraps it in
  * `EditLock` (disabled while exploded, inv 47). The armed state is local and dies with the selection.
+ *
+ * One part (fu 545, part-stretch spec C1-C3): the same section headed `Stretch`, without the world axis carrying the part's
+ * thickness (a line there always refuses, `thicker`). An assembly and 2+ items keep all three axes.
  */
 export function StretchSection() {
   const doc = useStore((s) => s.doc);
@@ -34,14 +38,22 @@ export function StretchSection() {
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => { setArmed(null); setFailed(null); }, [selectedIds]);
 
-  // Derived in memos (inv 43). One part has no section; one assembly or 2+ items do.
+  // Derived in memos (inv 43). One part, one assembly and 2+ items each have the section.
+  const onePart = useMemo(
+    () => (selectedIds.length === 1 ? worldParts(doc).find((b) => b.id === selectedIds[0]) ?? null : null),
+    [doc, selectedIds],
+  );
   const extent = useMemo(() => {
     const items = itemExtents(doc, selectedIds);
-    if (items.length === 0 || (selectedIds.length === 1 && instanceAt(doc, selectedIds[0]!) === null)) return null;
+    if (items.length === 0) return null;
     const min = [0, 1, 2].map((k) => Math.min(...items.map((i) => i.min[k]!)));
     const max = [0, 1, 2].map((k) => Math.max(...items.map((i) => i.max[k]!)));
     return { min, max };
   }, [doc, selectedIds]);
+  const axes = useMemo(
+    () => (onePart ? AXES.filter((k) => axisDimensions(onePart)[k] !== 'thickness') : AXES),
+    [onePart],
+  );
 
   const axis = armed?.axis ?? 0;
   const size = armed ? read(armed.sizeText, armed.sizeFrom, armed.units) : null;
@@ -95,9 +107,9 @@ export function StretchSection() {
 
   return (
     <div className="stretch-section">
-      <h3>{STRETCH_HEADING}</h3>
-      <div className="field-grid field-grid-3">
-        {AXES.map((k) => (
+      <h3>{onePart ? STRETCH_PART_HEADING : STRETCH_HEADING}</h3>
+      <div className={`field-grid field-grid-${axes.length}`}>
+        {axes.map((k) => (
           <div className="field" key={k}>
             <label htmlFor={`stretch-size-${k}`}>{AXIS_LABEL[k]}</label>
             <input id={`stretch-size-${k}`} className="input" value={armed?.axis === k ? armed.sizeText : formatLength(extent.max[k]! - extent.min[k]!, doc.units)}
