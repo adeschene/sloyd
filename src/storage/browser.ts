@@ -721,8 +721,9 @@ export class BrowserStorageAdapter implements StorageAdapter {
     try {
       // Unknown ids (`extra`) are stored back INSIDE `materials`, never as a top-level field: that is the
       // shape every build reads (a v14 build included), so a price no build here knows survives a Save.
-      const { layout, materials, extra } = settings;
-      this.store.setItem(SHOP_KEY, JSON.stringify({ layout, materials: { ...extra, ...materials } }));
+      // fu 1027: the rough-sizes table rides as its own top-level key; a build before it ignores the key (and drops it on its Save).
+      const { layout, materials, extra, surfacing } = settings;
+      this.store.setItem(SHOP_KEY, JSON.stringify({ layout, materials: { ...extra, ...materials }, ...(surfacing ? { surfacing } : {}) }));
       return true;
     } catch {
       return false;
