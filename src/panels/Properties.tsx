@@ -28,6 +28,7 @@ import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
 import type { AddedStretcher } from './Stretcher';
 import { ApronReadout, ApronSection } from './Apron';
+import { FalseFront } from './FalseFront';
 import type { AddedApron } from './Apron';
 import { Curves } from './Curves';
 import { Profiles } from './Profiles';
@@ -884,6 +885,8 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       <StretcherReadout board={board} notes={addedNotes} />
       <ApronReadout board={board} notes={apronNotes} />
       <CamJointReadout board={board} />
+      {/* fu 641: renders nothing unless the part has a decidable outside face (collapsed when it shows). */}
+      <FalseFront id={board.id} />
       <Curves board={board} />
       <Profiles board={board} />
       <Banding boards={[board]} onNewBandType={onNewBandType} bandLibrary={bandLibrary} materialLibrary={library} />

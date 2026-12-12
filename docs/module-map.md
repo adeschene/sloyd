@@ -43,6 +43,7 @@
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
 | loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the three picks `panels/LooseTenonPicks.tsx` (shared with the Apron section); the clearance `mortises.ts` `mortiseClearance`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `looseTrial`, build `generate/joints/looseBuild.ts` `buildLoose`, fu 905 r2) (inv 71) |
+| false fronts | gate, planner `falseFront.ts` (`falseFrontFace`, `falseFrontPlan`); text `falseFrontText.ts`; store `addFalseFront`; `panels/FalseFront.tsx` (fu 641; inv 55 for the screw links) |
 | shoulders (where a part's run ends) | `shoulders.ts` (`endShoulder`, `runOf`; fu 417) |
 | where a Bow or Rounded corner sits, and its run-aware writers (fu 417) | `curvePlace.ts` (`bowPlace`, `cornerPlace`, `bowOnRun`, `cornerOnRun`, `defaultBowOnRun`, `defaultCornerOnRun`, `defaultCornersOnRun`, `curveAsOnRun`) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
@@ -410,6 +411,15 @@ src/
 │   │                     uneven corners: dovetailTailsTaller, dovetailTailsTallerLipped, dovetailLipsOnTaller, dovetailStoredLipsUneven,
 │   │                     FAULT_REASONS.plain, dovetailLine's plain clause (`; <a> plain at its <J> min edge` …), re-exports dovetailStaggered and
 │   │                     dovetailPlainLine
+│   ├── falseFront.ts     Add false front (fu 641), THE planner: `falseFrontFace` (the section's gate: one standing, unleaned part
+│   │                     whose touching parts all lie on ONE side of its thickness, with at least one at its ENDS narrower than
+│   │                     half its width; any outer panel of a box passes, so the section is collapsed) and `falseFrontPlan`
+│   │                     (the part sized to the BOX outline: across, the front and its end parts; up and down, the front; plus
+│   │                     the overlaps, at its WORLD place; two countersunk through rows on the front from the inside at the
+│   │                     Countersunk screw preset's sizes, linked per hole to the plain `Screw` type or a new one). Refuses
+│   │                     before anything is written: options, a mirrored container, a Shape-user front (screws), too small,
+│   │                     a hole fault, then an overlap (`addedOverlaps`, for EVERY placement's copy).
+│   ├── falseFrontText.ts THE false-front words (no length in any: no → units edge).
 │   ├── dovetailBench.ts  the bench drawings' model (spec §5.2, inv 19; → units: formatLengthBare, bare mm in metric; fu 515: each bench's `stations` line, every tick from the board's J-min edge rounded once, an HTML note under figure A): dovetailBenches (one
 │   │                     pair per distinct FAULT-FREE tails layout, two equal ends one pair `both ends`), BenchFigure (outline, waste
 │   │                     polygons, the chain `p, Te, p, …` at each span's middle, labels by BenchLabelKind, the layout's bounds, figure A's

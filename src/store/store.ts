@@ -23,6 +23,7 @@ import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan, withTenonDepth } from '../document/stretchers';
 import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type LooseApronOptions, type TenonApronOptions } from '../document/aprons';
+import { falseFrontFace, falseFrontPlan, type FalseFrontOptions } from '../document/falseFront';
 import { STRETCHER_NOT_A_STRETCHER, STRETCHER_SIZE_POSITIVE } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
@@ -842,6 +843,8 @@ interface StoreState {
    * null and nothing done while exploded (inv 47) or gesturing, and for a stale leg id.
    */
   addApron: (legIds: [string, string], o: ApronOptions | TenonApronOptions | LooseApronOptions) => string | null;
+  /** fu 641: Add false front over part `id`'s outside face (`falseFrontPlan`); null when added (selected), else the refusal. */
+  addFalseFront: (id: string, o: FalseFrontOptions) => string | null;
   /**
    * Fit the apron again (aprons spec §6.3, §6.4; apron tenons spec §4.3) on world apron `apronId`: `apronRefitPlan` (its
    * closure) written in ONE `edit` through `mapWorld`, each leg's holes and, where the plan moves one, its mortises
@@ -3888,6 +3891,31 @@ export const useStore = create<StoreState>((set, get) => {
           }));
           // Apron loose tenon spec §5.3 (inv 55): a loose apron's new Domino type, in the SAME edit.
           return newTypes ? { ...written, hardwareTypes: [...written.hardwareTypes, ...newTypes] } : written;
+        },
+        () => [at],
+      );
+      // Inv 24: a bore swallows the lattice points in its mouth.
+      judgeHeld();
+      return null;
+    },
+
+    addFalseFront: (id, o) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      if (!falseFrontFace(doc0, id)) return null; // a stale id, or no longer a face: the section shows only for one
+      const plan = falseFrontPlan(doc0, id, o);
+      if (typeof plan === 'string') return plan;
+      const { part, container, holes, hardware, newType } = plan;
+      const at = joinPath(container, part.id);
+      edit(
+        (doc) => {
+          // fu 931: `insertItems` reads a position as LOCAL; the part is set at its WORLD place through `mapWorld`.
+          const written = mapWorld(insertItems(doc, container, { boards: [part] }), (w) => w.map((b) => {
+            if (b.id === at) return { ...part, id: at };
+            if (b.id === id && holes && hardware) return { ...b, holes, hardware };
+            return b;
+          }));
+          return newType ? { ...written, hardwareTypes: [...written.hardwareTypes, newType] } : written;
         },
         () => [at],
       );

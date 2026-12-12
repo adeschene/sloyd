@@ -1,6 +1,6 @@
 # Add false front (fu 641) — design
 
-Status: DRAFT 2026-12-12, for the user's approval. The user picked fu 641 and ruled the sizing: **from the drawer box**, with
+Status: APPROVED by the user 2026-12-12 ("yes, approved — go ahead"). The user picked fu 641 and ruled the sizing: **from the drawer box**, with
 Claude's pick of separate overlaps for the sides and for the top and bottom ("from the box, go with your pick").
 
 ## Why
@@ -72,3 +72,17 @@ The exact refusal sentences; the readout after adding (as `ApronReadout`: the si
 ## Rollback
 
 No schema change: no cost. An older build reads the part and holes as ordinary ones.
+
+## Amended (build), 2026-12-12
+
+- **Sized from the box outline.** Across, the front and the parts at its ENDS (each narrower than half the front's width, so a
+  cabinet bottom, a drawer bottom or a rail never counts: final review C1); up and down, the front's own; then the overlaps.
+  The section needs at least one such end part, so a false front just added shows none. The spec had said "the front plus the overlaps". The user ruled "from the box", and a front set between its sides
+  would otherwise come out two side-thicknesses narrower than the box.
+- **Collapsed section.** No shape test can tell a drawer front from a drawer or cabinet side: any outer panel of a box is
+  touched on one face only. So the section shows on every such panel, collapsed to one line (`False front ▸`). This replaces
+  "an ordinary single part shows no new section".
+- **Countersunk screws.** The holes use the existing Countersunk screw preset's sizes: 3/16" with a 3/8" countersink at 82°,
+  or 4.5 mm / 9 mm / 90° in a metric project. The heads sit flush inside the drawer.
+- **Overlaps are refused, not noted.** This follows the anti-goal. Add apron does the opposite: it adds, then notes the
+  overlap (fu 704). The two disagree, and that is raised with the user.
