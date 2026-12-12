@@ -1550,6 +1550,7 @@ select.input { cursor: pointer; }
 .lumber-sizes { list-style: none; margin: 4px 0; padding: 0; }
 .lumber-sizes li { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
 .lumber-sizes input.input { width: 6em; }
+.rough-sizes .rough-name { min-width: 3.5em; font-family: var(--font-num, monospace); }
 .lumber-material input[aria-invalid='true'] { border-color: var(--alert); }
 .lumber-reset { margin-top: 6px; }
 /* A custom material: its definition, notes, then its prices in a plain inner fieldset. */

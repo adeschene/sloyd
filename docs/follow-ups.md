@@ -13765,6 +13765,7 @@ gone); and the Hardware link line's `, rounded up`
 
 **1027. An editable surfacing table (found by fu 271; feature-sized, ask first).** The classes, their nominal thicknesses and the surfaced thickness each yields are fixed in `purchase.ts` (`QUARTERS`, module-private). A user who buys at other thicknesses or loses a different amount to planing cannot change them.
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-12 on branch `surfacing-table` (the user picked it and ruled one table for the whole shop; no schema change; NOT merged, NOT deployed). Spec `docs/superpowers/specs/2026-12-12-sloyd-surfacing-table-design.md`. `ShopSettings.surfacing` (absent = `STANDARD_SURFACING`, fu 271's seven), `surfacingFault` the ONE rule, `roughName` (4/4, 7/4, else a length), Buying sorts the table and takes the first bought size whose planed size holds the part; the past-the-table note names the thickest row. Lumber & prices' Rough sizes section (`RoughSizes.tsx`, `roughSizesDraft.ts`): inches (ruling P1), add, remove, Reset to standard; the standard table is stored as nothing; an untouched table keeps what is stored now (`mergeShop`'s `surfacingChanged`). Rollback: an older build's Save of Lumber & prices drops a custom table (the shop falls back to the standard); no project affected. Copy: fu 1049.
 
 **1028. Quarters for by-the-piece stock (found by fu 271; feature-sized, ask first).** Quarters apply to board-foot materials only; a material sold by the piece (a plan per preferred opener, fu 269) keeps pricing at its stated thicknesses.
 **Status:** open (feature; ask first).
@@ -13773,6 +13774,7 @@ gone); and the Hardware link line's `, rounded up`
 For the user's eye too: on a rough line "net" is the tallied volume before waste, so a 3/4" walnut group that shows 1.50 bd ft in the cut list reads "2.00 bd ft net" in Buying (tallied at 1"). Proposed alternative wording, offered and NOT applied: `(2.00 bd ft at 4/4 × 1.3)`.
 **Status:** open (to show the user before merge).
 **Status:** DECIDED 2026-12-11 by the user: switch to `at 4/4` (applied: a class line and a tallied own line read `(<n> bd ft at <class> × <w>)`; a too-thick or unclassed line keeps `net`); the rest kept as drafted; the off-grid label (`5/4 (13/16" parts)` for a 21 mm part) left as is. Shipped in `7d3d16cc` (DEPLOYED 2026-12-11).
+**Status:** the too-thick note's wording changed by the user 2026-12-12 (fu 1027 review): `thicker than 16/4 planes to, priced at its own thickness` (on branch `surfacing-table`; see fu 1049).
 
 **1030. Hardware for a selection that includes an assembly.** fu 407's multi-selection Hardware section appears only when every selected id is a part; a selection containing an assembly (or the project) shows none. Feature-sized.
 **Status:** open (feature-sized; ask first).
@@ -13911,3 +13913,20 @@ in `doc.dimensions` order; on screen drei's `LABEL_Z` `[1, 0]` splits them into 
 labels may stack differently. (d) The ONE projector also drops a midpoint past the far plane or inside the near plane, where drei
 hides a label only behind the camera (the line is clipped there anyway). (e) `textBaseline: 'middle'` centres on the em box, the CSS on
 its 1.3 line box: about 1 device px. **Status:** open (record-only).
+
+**1049. Copy review: the Rough sizes section (fu 1027).** Claude's drafts: the section `Rough sizes`, its note `For every material
+bought as rough lumber: the thickness you buy, and what it planes to.`, the fields `Bought` and `Planed to`, the buttons `Add rough
+size` and `Reset to standard`, and the refusals `Each planed thickness must be less than its bought thickness.`, `Two rough sizes are
+bought at the same thickness.`, `Keep at least one rough size.` Buying's note now names the table's thickest-planing row (`thicker than 8/4`), and, when a table's planed sizes do not rise with
+its bought ones and that row is not the largest bought size, says `thicker than 4/4 planes to, priced at its own thickness` (review
+M1: naming the largest bought size there claimed a 7/8" part was thicker than 5/4). Asked: fu 271's wording `thicker than 16/4` was loose
+(a 4" part is not thicker than 16/4 bought, only than the 3-3/4" it planes to).
+**Status:** the note's wording RULED by the user 2026-12-12: "planes to" everywhere (`Walnut — 4": thicker than 16/4 planes to,
+priced at its own thickness`; fu 271's spec amended). The rest of the section's copy is open (copy review; the user's).
+
+**1050. Residue of fu 1027 (the final review's minors).** (a) Near-duplicate bought sizes pass `surfacingFault`'s exact-float
+duplicate test (`1.25` and `31.75mm` may differ by an ulp; 1" and 1.001" both show `1"`), giving two `5/4` lines. (b) A damaged
+stored table (only it) shows the whole-shop "Saved prices could not be read; showing defaults" though the prices were read; a
+person may re-type good prices for nothing. (c) The table's refusal is last in `shownRefusal`'s chain, so a band or hardware
+refusal hides it (Save stays off either way), and it names no row. (d) `roughSizesDraft.ts`' `text`/`field` duplicate
+MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Status:** open (record-only; Claude's minors).

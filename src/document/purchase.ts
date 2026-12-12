@@ -30,22 +30,46 @@ export interface ShopSettings {
    * untouched so this build's next save does not erase them (final review, fu 266's hazard). Never read here.
    */
   extra?: Record<string, unknown>;
+  /** The shop's rough sizes (fu 1027), sorted by `tally`; ABSENT = `STANDARD_SURFACING`. Written only when it differs. */
+  surfacing?: RoughSize[];
 }
 
 /**
- * fu 271: hardwood is sold rough, in quarters of an inch (4/4 ... 16/4), and tallied at the NOMINAL thickness. `surfaced` is what the
- * class planes down to (S2S, NHLA), inches. A part's class is the first whose `surfaced` holds it (`quarterFor`).
+ * fu 271: hardwood is sold rough, in quarters of an inch (4/4 ... 16/4), and tallied at the NOMINAL thickness `tally`. `surfaced` is
+ * what that size planes down to (S2S, NHLA), inches. A part's size is the first row (by `tally`) whose `surfaced` holds it
+ * (`roughFor`). fu 1027: the shop may edit the table (`ShopSettings.surfacing`); this is the standard one it starts from.
  */
-interface Quarter { name: string; tally: number; surfaced: number }
-const QUARTERS: readonly Quarter[] = [
-  { name: '4/4', tally: 1, surfaced: 13 / 16 },
-  { name: '5/4', tally: 1.25, surfaced: 17 / 16 },
-  { name: '6/4', tally: 1.5, surfaced: 21 / 16 },
-  { name: '8/4', tally: 2, surfaced: 28 / 16 },
-  { name: '10/4', tally: 2.5, surfaced: 35 / 16 },
-  { name: '12/4', tally: 3, surfaced: 44 / 16 },
-  { name: '16/4', tally: 4, surfaced: 60 / 16 },
-];
+export interface RoughSize { tally: number; surfaced: number }
+export const STANDARD_SURFACING: readonly RoughSize[] = Object.freeze([
+  { tally: 1, surfaced: 13 / 16 },
+  { tally: 1.25, surfaced: 17 / 16 },
+  { tally: 1.5, surfaced: 21 / 16 },
+  { tally: 2, surfaced: 28 / 16 },
+  { tally: 2.5, surfaced: 35 / 16 },
+  { tally: 3, surfaced: 44 / 16 },
+  { tally: 4, surfaced: 60 / 16 },
+].map((r) => Object.freeze(r)));
+
+/**
+ * The ONE rule a rough-sizes table must meet (fu 1027), read by the dialog's Save and by `validateShop`: at least one row, every
+ * planed thickness under its bought one, no bought thickness twice. Values that are not positive numbers are the parser's to refuse.
+ */
+export function surfacingFault(rows: readonly RoughSize[]): string | null {
+  if (rows.length === 0) return 'Keep at least one rough size.';
+  if (rows.some((r) => r.surfaced >= r.tally)) return 'Each planed thickness must be less than its bought thickness.';
+  if (new Set(rows.map((r) => r.tally)).size !== rows.length) return 'Two rough sizes are bought at the same thickness.';
+  return null;
+}
+
+/** A rough size's name: quarters (`4/4`, `7/4`) when its bought thickness is a whole number of quarter inches, else the length. */
+export function roughName(tally: number, units: Units): string {
+  const q = tally * 4;
+  return Math.abs(q - Math.round(q)) < EPS ? `${Math.round(q)}/4` : formatLength(tally, units);
+}
+
+/** The shop's table, sorted by bought thickness here (whoever built the settings), so "the first row that holds it" is the cheapest. */
+const surfacingOf = (shop: ShopSettings): readonly RoughSize[] =>
+  shop.surfacing ? [...shop.surfacing].sort((a, b) => a.tally - b.tally) : STANDARD_SURFACING;
 /** A board-foot material is bought rough unless its entry says `rough: false` (ABSENT = on; only `false` is ever stored). */
 const isRough = (b: MaterialBuying) => b.mode === 'board-foot' && b.rough !== false;
 
@@ -95,19 +119,32 @@ export function defaultShop(): ShopSettings {
  * the material ids whose entry the person changed in the dialog (judged against what it opened with, not against
  * `fresh`); each takes `saved`'s entry, or is removed when `saved` has none. Every other entry, and `extra`, are fresh's.
  */
-export function mergeShop(fresh: ShopSettings, saved: ShopSettings, changed: ReadonlySet<string>): ShopSettings {
+export function mergeShop(fresh: ShopSettings, saved: ShopSettings, changed: ReadonlySet<string>, surfacingChanged = false): ShopSettings {
   const materials = { ...fresh.materials };
   for (const id of changed) {
     const s = saved.materials[id];
     if (s) materials[id] = s;
     else delete materials[id];
   }
-  return { layout: SHOP_LAYOUT, materials, ...(fresh.extra ? { extra: fresh.extra } : {}) };
+  // fu 1027: the rough-sizes table follows the same rule as one material: this Save's when the person changed it, else fresh's.
+  const surfacing = surfacingChanged ? saved.surfacing : fresh.surfacing;
+  return { layout: SHOP_LAYOUT, materials, ...(fresh.extra ? { extra: fresh.extra } : {}), ...(surfacing ? { surfacing } : {}) };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const validPrice = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+function validateSurfacing(raw: unknown): RoughSize[] | null {
+  if (!Array.isArray(raw)) return null;
+  const rows: RoughSize[] = [];
+  for (const r of raw) {
+    if (!isObj(r) || !positive(r.tally) || !positive(r.surfaced)) return null;
+    rows.push({ tally: r.tally, surfaced: r.surfaced });
+  }
+  rows.sort((a, b) => a.tally - b.tally);
+  return surfacingFault(rows) === null ? rows : null;
+}
 
 function validateBuying(material: string, raw: unknown): MaterialBuying | null {
   if (!isObj(raw)) return null;
@@ -167,6 +204,12 @@ export function validateShop(raw: unknown): { settings: ShopSettings; ok: boolea
   }
   const settings: ShopSettings = { layout: SHOP_LAYOUT, materials };
   if (Object.keys(extra).length > 0) settings.extra = extra;
+  // fu 1027: a stored table is kept sorted when every row is two positive numbers and it meets `surfacingFault`; else the standard.
+  if ('surfacing' in raw) {
+    const rows = validateSurfacing(raw.surfacing);
+    if (rows) settings.surfacing = rows;
+    else ok = false;
+  }
   return { settings, ok };
 }
 
@@ -208,9 +251,9 @@ const fitsIn = (f: { w: number; h: number }, s: StockBoard, units: Units) => fit
 /** Stock at least as thick as the part: in metric, reading no thinner at whole mm (fu 354); imperial exact at EPS. */
 const thickEnough = (t: number, part: number, units: Units) => (isMetric(units) ? mmTicks(t) >= mmTicks(part) : t >= part - EPS);
 
-/** The first rough class whose surfaced thickness holds a part of `thickness`; null past 16/4 (fu 271). */
-function quarterFor(thickness: number, units: Units): Quarter | null {
-  return QUARTERS.find((q) => thickEnough(q.surfaced, thickness, units)) ?? null;
+/** The first rough size (by bought thickness) whose planed thickness holds a part of `thickness`; null past the table (fu 271, 1027). */
+function roughFor(table: readonly RoughSize[], thickness: number, units: Units): RoughSize | null {
+  return table.find((q) => thickEnough(q.surfaced, thickness, units)) ?? null;
 }
 
 /** First minimum by `key`, so ties keep list order (spec §3.2 step 4). */
@@ -560,12 +603,13 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
       if (isRough(buying)) {
         // fu 271: rough lumber. Boards re-bucket by quarter class; an area (length x width) is bought at the class's tally
         // thickness. Thin pieces fold into the thinnest class line that holds them (their NET volume, as fu 786), else a line of
-        // their own at their class, tallied. A group past 16/4 keeps today's line, with a note: nothing drops out.
+        // their own at their class, tallied. A group past what the table's thickest row planes to keeps today's line, with a note: nothing drops out.
         // The class and the tally are decided PER BOARD, by its own exact thickness: a group merges thicknesses that print alike (13/16"
         // and 21 mm), so the group's own `thickness` (its first board's) would price both by visit order. The boards are the ones the
         // cut list summed (`cutStock`: parts at their core size, then edging strips), found again through the rows' ids.
         const byId = new Map(stock.map((b) => [b.id, b]));
-        const byClass = new Map<Quarter, { area: number; thicknesses: Set<number> }>();
+        const table = surfacingOf(shop);
+        const byClass = new Map<RoughSize, { area: number; thicknesses: Set<number> }>();
         const tooThick: { group: CutListGroup; volume: number }[] = [];
         for (const g of groups) {
           let thick = 0;
@@ -573,7 +617,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
           for (const id of g.rows.flatMap((r) => [...r.boardIds, ...r.stripIds])) {
             const b = byId.get(id);
             if (b === undefined) continue;
-            const q = quarterFor(b.thickness, doc.units);
+            const q = roughFor(table, b.thickness, doc.units);
             if (q === null) { thick += b.length * b.width * b.thickness; any = true; continue; }
             const e = byClass.get(q) ?? { area: 0, thicknesses: new Set<number>() };
             e.area += b.length * b.width;
@@ -582,8 +626,8 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
           }
           if (any) tooThick.push({ group: g, volume: thick });
         }
-        const classes = QUARTERS.filter((q) => byClass.has(q));
-        const fold = new Map<Quarter, { volume: number; what: string[] }>();
+        const classes = table.filter((q) => byClass.has(q));
+        const fold = new Map<RoughSize, { volume: number; what: string[] }>();
         const ownRough: [string, number, string][] = [];
         for (const [sets, ownLabel, part] of thin) {
           for (const ps of sets) {
@@ -594,10 +638,10 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
               fold.set(host, { volume: e.volume + net(ps), what: [...e.what, part(t)] });
               continue;
             }
-            const q = quarterFor(t, doc.units);
+            const q = roughFor(table, t, doc.units);
             if (q === null) ownRough.push([ownLabel(t), net(ps), 'net']);
             else {
-              ownRough.push([ownLabel(t, `${label} ${q.name}`), (net(ps) / t) * q.tally, `at ${q.name}`]);
+              ownRough.push([ownLabel(t, `${label} ${roughName(q.tally, doc.units)}`), (net(ps) / t) * q.tally, `at ${roughName(q.tally, doc.units)}`]);
             }
           }
         }
@@ -605,14 +649,18 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
           const c = byClass.get(q)!;
           const ts = [...new Set([...c.thicknesses].sort((a, b) => a - b).map((t) => formatLength(t, doc.units)))];
           const e = fold.get(q);
-          const head = `${label} — ${q.name} (${ts.join(', ')} parts)`;
+          const head = `${label} — ${roughName(q.tally, doc.units)} (${ts.join(', ')} parts)`;
           const volume = c.area * q.tally;
-          return e ? line(foldedStockLabel(head, e.what), volume + e.volume, `at ${q.name}`) : line(head, volume, `at ${q.name}`);
+          return e ? line(foldedStockLabel(head, e.what), volume + e.volume, `at ${roughName(q.tally, doc.units)}`) : line(head, volume, `at ${roughName(q.tally, doc.units)}`);
         });
         const thickOrder = tooThick.sort((a, b) => a.group.thickness - b.group.thickness);
         for (const { group, volume } of thickOrder) roughLines.push(line(group.label, volume));
         for (const [what, v, basis] of ownRough) roughLines.push(line(what, v, basis));
-        const roughNotes = thickOrder.map(({ group: g }) => `${g.label}: thicker than 16/4, priced at its own thickness`);
+        // The part is past what the table's THICKEST-PLANING row yields (planed sizes need not rise with bought ones, review
+        // M1), so the note names that row and says "planes to" (the user's wording, 2026-12-12): a 4" part is not thicker than
+        // 16/4 bought, only than what 16/4 planes to.
+        const top = table.reduce((a, b) => (b.surfaced > a.surfaced ? b : a));
+        const roughNotes = thickOrder.map(({ group: g }) => `${g.label}: thicker than ${roughName(top.tally, doc.units)} planes to, priced at its own thickness`);
         return { material: m, label, mode: 'board-foot', lines: roughLines, notes: roughNotes, layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
       }
       for (const [sets, ownLabel, part] of thin) {

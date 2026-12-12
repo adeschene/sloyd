@@ -8,7 +8,7 @@ import { CAM_TYPE_NOTE } from '../document/camJointText';
 import { HARDWARE_PRESETS, isCountedType } from '../document/hardwareModel';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from '../document/banding';
 import {
-  defaultBuying, mergeShop, DEFAULT_WASTE_FACTOR, WASTE_FACTOR_MAX, WASTE_FACTOR_MIN,
+  defaultBuying, mergeShop, STANDARD_SURFACING, DEFAULT_WASTE_FACTOR, WASTE_FACTOR_MAX, WASTE_FACTOR_MIN,
   type MaterialBuying, type ShopSettings, type StockBoard,
 } from '../document/purchase';
 import { IMPERIAL, formatLength, imperialAt, parseLength, type Units } from '../units/length';
@@ -22,6 +22,8 @@ import {
 import { MaterialDefinition } from './MaterialDefinition';
 import { EXPLODED_TITLE } from './ViewportControls';
 import { Popover } from './Popover';
+import { RoughSizes } from './RoughSizes';
+import { parseRoughDrafts, storedSurfacing, toRoughDrafts, type RoughDraft } from './roughSizesDraft';
 import { bandFieldValid, newBandRow, planBandTypes, type BandRow } from './bandTypesDraft';
 import {
   adoptableWood, bandRowNotes, bandWoodsToAdopt, initialBandRowsWithLibrary, libraryVersionOfBand, planBandLibrary, rebaseBandRowsWithLibrary, withAddedBandRow,
@@ -98,6 +100,7 @@ const BUILT_IN_SOLIDS = Object.keys(MATERIALS).filter((m) => !isSheetGood(m));
 const NO_PARTS: Board[] = [];
 const DEFAULT_BAND_TYPES: BandType[] = [BUILT_IN_BAND];
 const NO_BANDS: BandType[] = [];
+const NO_INVALID: ReadonlySet<string> = new Set();
 const NO_HARDWARE: HardwareType[] = [];
 const NOT_USED = () => 0;
 const OTHER_PRESET = HARDWARE_PRESETS.find((p) => p.name === 'Other')!;
@@ -176,6 +179,12 @@ export function MaterialsDialog({
   // a material whose parsed entry still equals it is unchanged and keeps whatever is stored now (fu 1033).
   const openBuying = useRef<Record<string, string | undefined> | null>(null);
   if (openBuying.current === null) openBuying.current = Object.fromEntries(Object.entries(drafts).map(([m, d]) => [m, JSON.stringify(fromDraft(d))]));
+  // fu 1027: the shop's rough-sizes table, and what it would store as it opened (changed is judged against that, as materials are).
+  const [roughDrafts, setRoughDrafts] = useState<RoughDraft[]>(() => toRoughDrafts(shop.surfacing ?? STANDARD_SURFACING));
+  const roughSeq = useRef(0);
+  const nextRoughId = () => `n${roughSeq.current++}`;
+  const openRough = useRef<string | null>(null);
+  if (openRough.current === null) openRough.current = JSON.stringify(storedSurfacing(shop.surfacing ?? STANDARD_SURFACING) ?? null);
   const [bandRows, setBandRows] = useState<BandRow[]>(() => {
     // A failed read lists no library rows (the library is left as it is). A remembered built-in (fu 1039) is never a library row:
     // every project has its id.
@@ -258,7 +267,10 @@ export function MaterialsDialog({
   const liveRows = rows.filter((r) => !r.deleted);
   const keys = [...builtIns, ...liveRows.map((r) => r.id)];
   const parsed = Object.fromEntries(keys.map((m) => [m, fromDraft(drafts[m]!)]));
-  const valid = keys.every((m) => parsed[m] !== undefined);
+  const rough = parseRoughDrafts(roughDrafts);
+  const roughInvalid = 'invalid' in rough ? rough.invalid : NO_INVALID;
+  const roughRefused = 'refused' in rough ? rough.refused : null;
+  const valid = keys.every((m) => parsed[m] !== undefined) && !('invalid' in rough);
   const result = planSave({ rows, library, libraryWritable: !libFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
   const refusals = new Map(liveRows.map((r) => [r.id, rowRefusal(r, rows)]));
   const rowRefused = [...refusals.values()].some((why) => why !== null);
@@ -286,9 +298,9 @@ export function MaterialsDialog({
   // The remembered joint prices' half (fu 1032), the same shape.
   const jointPlan = locked || jointFailed ? null : planJointHardware(hardwareRows, jointHardware, hardwareTypes, { units });
   const jointRefused = jointPlan !== null && 'refused' in jointPlan ? jointPlan.refused : null;
-  const refused = 'refused' in result || bandRefused !== null || bandLibraryRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null;
+  const refused = 'refused' in result || roughRefused !== null || bandRefused !== null || bandLibraryRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null;
   // The materials' row refusals show on their rows; the rest (a library clash, a band type's, a hardware type's) in the one element below.
-  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? bandLibraryRefused ?? hardwareRefused ?? hardwareLibraryRefused ?? jointRefused);
+  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? bandLibraryRefused ?? hardwareRefused ?? hardwareLibraryRefused ?? jointRefused ?? roughRefused);
   const set = (m: string, d: Draft) => setDrafts((all) => ({ ...all, [m]: d }));
   const setSize = (m: string, i: number, field: keyof DraftSize, value: string) => {
     const d = drafts[m] as Extract<Draft, { mode: 'piece' }>;
@@ -372,6 +384,10 @@ export function MaterialsDialog({
       materials: { ...Object.fromEntries(Object.entries(shop.materials).filter(([k]) => !listed.has(k))), ...(parsed as Record<string, MaterialBuying>) },
       ...(shop.extra ? { extra: shop.extra } : {}),
     };
+    // fu 1027: the standard table is stored as nothing; the table is "changed" when what it would store differs from at open.
+    const roughStored = 'rows' in rough ? storedSurfacing(rough.rows) : undefined;
+    if (roughStored) saved.surfacing = roughStored;
+    const surfacingChanged = JSON.stringify(roughStored ?? null) !== openRough.current;
     // Changed = parsed differs from what it showed at open, or it has no open-time entry (a row added since, or any new row).
     const changed = new Set(keys.filter((m) => {
       const was = openBuying.current![m];
@@ -389,7 +405,7 @@ export function MaterialsDialog({
       jointHardware: fresh.joint.readFailed && openJoint !== null,
     };
     const message = await onSave({
-      shop: mergeShop(fresh.shop.settings, saved, changed),
+      shop: mergeShop(fresh.shop.settings, saved, changed, surfacingChanged),
       // fu 1041: a wood an edging brings in joins the project's material upserts, in the ONE project edit.
       plan: { ...freshResult, project: [...freshResult.project, ...adoptedWoods.filter((m) => !freshResult.project.some((p) => p.id === m.id))], bandTypes: bandPlan, hardwareTypes: hardwarePlan !== null && 'refused' in hardwarePlan ? null : hardwarePlan,
         hardwareLibrary: freshHardware !== null && 'refused' in freshHardware ? null : freshHardware,
@@ -738,6 +754,8 @@ export function MaterialsDialog({
           );
         })}
         <button disabled={libraryOff} title={libraryTitle} onClick={addMaterial}>Add material</button>
+        <RoughSizes drafts={roughDrafts} invalid={roughInvalid} onChange={setRoughDrafts} nextId={nextRoughId}
+          onReset={() => setRoughDrafts(toRoughDrafts(STANDARD_SURFACING).map((d) => ({ ...d, id: nextRoughId() })))} />
         {bandSection}
         {hardwareSection}
         {!valid && <p className="field-error" role="status">Fix the highlighted fields: prices are dollars (or empty), sizes are positive lengths, waste factor is {WASTE_FACTOR_MIN}–{WASTE_FACTOR_MAX}.</p>}

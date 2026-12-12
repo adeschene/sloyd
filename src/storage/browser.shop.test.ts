@@ -28,6 +28,16 @@ describe('shop settings storage', () => {
     expect(await a.getShopSettings()).toEqual({ settings: s, readFailed: false });
   });
 
+  it('round-trips a rough-sizes table (fu 1027), and stores no key for a shop without one', async () => {
+    const mem = new MemoryStorage();
+    const a = new BrowserStorageAdapter(mem);
+    const s = { ...defaultShop(), surfacing: [{ tally: 1, surfaced: 0.625 }, { tally: 2, surfaced: 1.75 }] };
+    expect(await a.setShopSettings(s)).toBe(true);
+    expect(await a.getShopSettings()).toEqual({ settings: s, readFailed: false });
+    expect(await a.setShopSettings(defaultShop())).toBe(true);
+    expect('surfacing' in JSON.parse(mem.getItem(SHOP_KEY)!)).toBe(false);
+  });
+
   it('keeps unknown ids (extra) and custom prices across a write and a read', async () => {
     const store = new MemoryStorage();
     const a = new BrowserStorageAdapter(store);
