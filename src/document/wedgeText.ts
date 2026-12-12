@@ -6,6 +6,9 @@ import { ceilToTick, formatLength, type Units } from '../units/length';
  * block. Lengths go through `units/length.ts` with the document's units (inv 52). Draft words (copy review).
  */
 
+/** The cut list's Wedges block heading (its section's accessible name). */
+export const WEDGES_HEADING = 'Wedges';
+
 /** One Wedges row: `N × <length> × <width> × <fat end>, <material>, cut to a wedge, trim flush`. All three are BLANK sizes, each
  *  rounded UP to the display tick (`ceilToTick`: a blank never reads short, `keyRowLine`'s rule; the fat end too, by controller
  *  ruling on Task 1's review); `materialLabel` is the catalog label. */

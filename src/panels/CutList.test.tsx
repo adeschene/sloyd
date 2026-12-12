@@ -642,6 +642,53 @@ describe('Loose tenons (loose tenons spec §5)', () => {
   });
 });
 
+describe('Wedges (fu 751, wedge pieces spec)', () => {
+  /** cutlist.wedges.test.ts' wedged apron in pine (S4S, so Buying draws a board layout): 20" × 5" × 1", one 2" through tenon carrying two 1/16" kerfs 1 1/2" deep. */
+  const apron = (wedged = true) => createBoard({
+    id: 'apron', name: 'Apron', material: 'pine', length: 20, width: 5, thickness: 1,
+    rectTenons: [{
+      id: 't', end: 'max', length: 2, width: 3, widthFrom: 'min', widthInset: 1, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25,
+      ...(wedged ? { wedges: 2, wedgeDepth: 1.5, wedgeKerf: 1 / 16 } : {}),
+    }],
+  });
+  const LINE = '2 × 2" × 1/2" × 3/16", Pine, cut to a wedge, trim flush';
+  const loadApron = (wedged = true) => useStore.getState().replaceDocument({ ...createDocument('Apron'), boards: [apron(wedged)] });
+
+  it('a Wedges block before Buying: one numbered row, the series\' tail', () => {
+    loadApron();
+    render(<CutList onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Wedges' });
+    expect(within(section).getByRole('heading', { name: 'Wedges' })).toBeInTheDocument();
+    const row = within(section).getByText(LINE).closest('tr')!;
+    const last = Math.max(...[...document.querySelectorAll('.cutlist-group .cutlist-num')].map((e) => Number(e.textContent)));
+    expect(within(row).getByText(String(last + 1))).toBeInTheDocument();
+    expect(within(section).getAllByRole('row')).toHaveLength(1);
+    expect(section.nextElementSibling?.classList.contains('cutlist-buying')).toBe(true);
+  });
+
+  it('hidden parts count (inv 43): the part hidden, the block is unchanged', () => {
+    loadApron();
+    useStore.setState({ hiddenIds: ['apron'] });
+    render(<CutList onClose={() => {}} />);
+    expect(within(screen.getByRole('region', { name: 'Wedges' })).getByText(LINE)).toBeInTheDocument();
+  });
+
+  it('Buying\'s board layout labels each wedge piece with its Wedges row number', () => {
+    loadApron();
+    render(<CutList onClose={() => {}} />);
+    const n = within(screen.getByRole('region', { name: 'Wedges' })).getByText(LINE).closest('tr')!.querySelector('.cutlist-num')!.textContent;
+    const pieces = within(screen.getByRole('region', { name: 'Buying' })).getAllByText(/^\d+\. Wedges, row/, { selector: 'li' }).map((li) => li.textContent!);
+    expect(pieces).toHaveLength(2);
+    for (const k of pieces) expect(k.startsWith(`${n}. Wedges, row ${n} — `)).toBe(true);
+  });
+
+  it('absent with no wedged tenon', () => {
+    loadApron(false);
+    render(<CutList onClose={() => {}} />);
+    expect(screen.queryByRole('region', { name: 'Wedges' })).toBeNull();
+  });
+});
+
 describe('the stale-dovetail warning (fu 514)', () => {
   const thinFront = (doc: SloydDocument): SloydDocument => ({ ...doc, boards: doc.boards.map((b) => (b.id === 'f' ? { ...b, thickness: 0.5 } : b)) });
 
