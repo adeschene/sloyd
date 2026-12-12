@@ -9309,7 +9309,7 @@ what is drawn, because faded parts write depth. A browser probe on a duplicate o
 measured from a corner inside the faded seat, Move grabbed there and was offered a drop target there, and a click on a faded leg
 selected it. Closed with no code; the X-ray spec's §9 carries a pointer.
 
-## Dimensions in Save image: fu 622 (merge `9da3975a`, not yet deployed)
+## Dimensions in Save image: fu 622 (merge `9da3975a`, DEPLOYED 2026-12-12 at `ed3b97cd`, `index-C-zTqoyf.js`)
 
 The user asked for 622, 641 and 1027, taken one at a time, smallest first, and approved 622's design: paint the values onto the
 capture, because a drei `Html` label is DOM and never reaches the PNG. The derivation `PlacedDims` used became the one pure
@@ -9321,7 +9321,7 @@ fresh reviewer found no Critical or Important issue. Its `roundRect` minor was r
 otherwise lose the whole image. The other minors are fu 1048. The full suite's only reds were `curvesPerf` timing guards on a
 loaded machine, 34/34 when re-run alone.
 
-## Editable rough-sizes table: fu 1027 (merge `0be41bb4`, not yet deployed)
+## Editable rough-sizes table: fu 1027 (merge `0be41bb4`, DEPLOYED 2026-12-12 at `ed3b97cd`, `index-C-zTqoyf.js`)
 
 The user picked 1027 after 622 and ruled one table for the whole shop. fu 271's module-private `QUARTERS` became the shop's
 `surfacing` table, edited in Lumber & prices. It is absent until changed, sorted wherever it is read, and checked by
@@ -9332,7 +9332,7 @@ Critical/Important issue. Its M1 (the too-thick note naming a size thicker than 
 re-graded and fixed, and that raised fu 271's own loose wording (`a 4" part … thicker than 16/4`). The user ruled "planes to"
 everywhere. Minors are fu 1050.
 
-## Add false front: fu 641 (merge `0d4c1f65`, not yet deployed)
+## Add false front: fu 641 (merge `0d4c1f65`, DEPLOYED 2026-12-12 at `ed3b97cd`, `index-C-zTqoyf.js`)
 
 The user chose sizing from the box and approved a short spec. The build ran inline in three tasks:
 - a pure planner, `falseFront.ts`, with a gate, the part and the countersunk screw rows;
@@ -9346,3 +9346,15 @@ drawer resting on a cabinet bottom got a cabinet-wide false front. The outline i
 The reviewer also found that the overlap check covered only the first placement of a drawer placed twice. Both are fixed with
 tests. Three questions went to the user (fu 1052): the section on every outer panel; refusing overlaps where Add apron notes
 them; and a false front reaching below the floor.
+
+## The false front's open questions and the copy reviews: fu 1052, 1049, 1051 (DEPLOYED 2026-12-12, `ce9ea7d7` then `b2410125`)
+
+The user handed both fu 1052's three questions and the two copy reviews to Claude ("use your best judgement").
+- The section stays collapsed on every outer panel.
+- Overlaps stay refused.
+- For a false front below the floor, Claude first chose to refuse. The browser re-check showed that the user's own drawer
+  project sits on the floor, so with the defaults the refusal blocked the commonest case. The call became a trim: the bottom
+  overlap stops at the floor, set by the lowest placement. This is the deployment rule's dev check earning its keep: the unit
+  tests had passed both versions.
+- The copy reviews changed one pair of labels: `Side overlap` and `Top/bottom overlap`. The draft wrapped to two lines. All
+  else was kept as drafted.
