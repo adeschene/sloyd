@@ -48,8 +48,8 @@ describe('False front section (fu 641)', () => {
     render(<FalseFront id="f" />);
     fireEvent.click(toggle());
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
-    expect(field('Overlap at the sides').value).toBe('1/2"');
-    expect(field('Overlap at top and bottom').value).toBe('1/2"');
+    expect(field('Side overlap').value).toBe('1/2"');
+    expect(field('Top/bottom overlap').value).toBe('1/2"');
     expect(field('Thickness').value).toBe('3/4"');
     expect(screen.getByRole('checkbox', { name: 'Screw it on (4 screws)' })).toBeChecked();
   });
@@ -72,7 +72,7 @@ describe('False front section (fu 641)', () => {
     fireEvent.click(toggle());
     fireEvent.click(addBtn());
     expect(screen.getByRole('alert')).toHaveTextContent('The false front would overlap Rail.');
-    type('Overlap at top and bottom', '0');
+    type('Top/bottom overlap', '0');
     expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(addBtn());
     expect(worldParts(s().doc).some((b) => b.name === 'False front')).toBe(true);
@@ -91,7 +91,7 @@ describe('False front section (fu 641)', () => {
     setup();
     render(<FalseFront id="f" />);
     fireEvent.click(toggle());
-    type('Overlap at the sides', '12mm');
+    type('Side overlap', '12mm');
     fireEvent.click(addBtn());
     const ff = worldParts(s().doc).find((b) => b.name === 'False front')!;
     expect(ff.length).toBeCloseTo(13 + 2 * 12 / 25.4, 9);

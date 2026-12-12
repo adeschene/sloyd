@@ -38,9 +38,9 @@ export function FalseFront({ id }: { id: string }) {
       {open && (
         <div id="false-front-body">
           <div className="field-grid field-grid-3">
-            <DimensionField label="Overlap at the sides" value={v.sides} units={units} commitUnchanged min={0}
+            <DimensionField label="Side overlap" value={v.sides} units={units} commitUnchanged min={0}
               onCommit={commit('sides')} onErrorChange={flag('sides')} />
-            <DimensionField label="Overlap at top and bottom" value={v.ends} units={units} commitUnchanged min={0}
+            <DimensionField label="Top/bottom overlap" value={v.ends} units={units} commitUnchanged min={0}
               onCommit={commit('ends')} onErrorChange={flag('ends')} />
             <DimensionField label="Thickness" value={v.thickness} units={units} commitUnchanged
               onCommit={commit('thickness')} onErrorChange={flag('thickness')} />

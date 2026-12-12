@@ -13926,6 +13926,9 @@ M1: naming the largest bought size there claimed a 7/8" part was thicker than 5/
 (a 4" part is not thicker than 16/4 bought, only than the 3-3/4" it planes to).
 **Status:** the note's wording RULED by the user 2026-12-12: "planes to" everywhere (`Walnut — 4": thicker than 16/4 planes to,
 priced at its own thickness`; fu 271's spec amended). The rest of the section's copy is open (copy review; the user's).
+**Status:** CLOSED 2026-12-12 as Claude's call (the user: "use your best judgement on the copy reviews"). The rest is kept as
+drafted. Each string says what the field holds, or what to change, in shop terms. `Bought` / `Planed to` match the note's
+"planes to" ruling, and every refusal names its remedy. Nothing ships changed.
 
 **1050. Residue of fu 1027 (the final review's minors).** (a) Near-duplicate bought sizes pass `surfacingFault`'s exact-float
 duplicate test (`1.25` and `31.75mm` may differ by an ulp; 1" and 1.001" both show `1"`), giving two `5/4` lines. (b) A damaged
@@ -13948,6 +13951,14 @@ MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Sta
   - `A false front can't be added to a part inside a mirrored copy yet: <front>.`
   - `<front> can't take the screws: <hole fault>. Untick Screw it on to add the false front alone.`
 **Status:** open (copy review; the user's).
+**Status:** CLOSED 2026-12-12 as Claude's call (the user: "use your best judgement on the copy reviews").
+- **Changed:** the fields are now `Side overlap` and `Top/bottom overlap`. The second's draft wrapped and pushed its field
+  down; in the browser all three labels are now one line, with their fields level (row 10 of the browser record).
+- **Kept:**
+  - The mirrored refusal: it is the house pattern shared by six features (apron, stretcher, box joints, dovetails, mortise to
+    fit, cam joints).
+  - Every other string, each naming its remedy (`Untick Screw it on…`, a smaller overlap, `Raise the drawer first`).
+  - `Overlaps must be lengths of zero or more.`: the fields refuse first, so only a programmatic caller sees it.
 
 **1052. Residue of fu 641 (Claude's calls).**
 - (a) **Collapsed on every outer panel.** The section shows on any outer panel of a box with parts at its ends (drawer sides,

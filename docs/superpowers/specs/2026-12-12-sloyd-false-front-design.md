@@ -38,8 +38,8 @@ an ordinary single part shows no new section. *Builder's call:* the touching tes
 `TOUCH`, in a new pure `src/document/falseFront.ts`, the ONE planner.
 
 **Fields** (lengths through `units/length.ts`, in the project's units):
-- `Overlap at the sides`: default 1/2". Added to each end of the front's horizontal extent.
-- `Overlap at top and bottom`: default 1/2". Added above and below.
+- `Side overlap` (drafted `Overlap at the sides`; fu 1051): default 1/2". Added to each end of the front's horizontal extent.
+- `Top/bottom overlap` (drafted `Overlap at top and bottom`, which wrapped; fu 1051): default 1/2". Added above and below.
 - `Thickness`: default 3/4".
 - `Screw it on (4 screws)`: checkbox, default on.
 
