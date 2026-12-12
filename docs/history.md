@@ -9308,3 +9308,15 @@ X-ray's own goal, since clicking a faded part is how you walk a piece joint by j
 what is drawn, because faded parts write depth. A browser probe on a duplicate of the tenoned stool confirmed it 4/4. The Tape
 measured from a corner inside the faded seat, Move grabbed there and was offered a drop target there, and a click on a faded leg
 selected it. Closed with no code; the X-ray spec's §9 carries a pointer.
+
+## Dimensions in Save image: fu 622 (merge `9da3975a`, not yet deployed)
+
+The user asked for 622, 641 and 1027, taken one at a time, smallest first, and approved 622's design: paint the values onto the
+capture, because a drei `Html` label is DOM and never reaches the PNG. The derivation `PlacedDims` used became the one pure
+`placedDimsDrawn` that the screen and the capture share. A pure layout puts each label in device pixels and a painter draws
+`.dim-label`'s look. `Capture` copies the WebGL canvas into a 2D canvas in the same task as the render. Built inline in two tasks.
+Two plan expectations changed by ruling: the stroke is inset half its width (a CSS border lies inside the box), and an empty-list
+guard whose mutation could not fail was removed. The browser check (5/5) caught the PNG in the page instead of downloading it. The
+fresh reviewer found no Critical or Important issue. Its `roundRect` minor was regraded Important and fixed: an older engine would
+otherwise lose the whole image. The other minors are fu 1048. The full suite's only reds were `curvesPerf` timing guards on a
+loaded machine, 34/34 when re-run alone.

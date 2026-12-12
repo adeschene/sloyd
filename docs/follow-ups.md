@@ -9201,6 +9201,8 @@ value, so it is never silent. A fix would need `anchorFor` to see the feature's 
 `canvas.toDataURL` never captures, and unlabelled lines would be a number missing without saying so (spec Amended ruling 9). A fix is to draw the
 labels onto the capture canvas (or as sprites) in the clean frame.
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-12 on branch `dims-in-save-image` (the user picked it and approved the design; no schema change; NOT merged, NOT deployed). Spec `docs/superpowers/specs/2026-12-12-sloyd-dims-in-save-image-design.md`. The clean frame draws the lines (`PlacedDims clean`: no hover, no `Html`); `Capture`'s `withDimLabels` copies the WebGL canvas into a 2D canvas in the same task as the render and paints each value (`viewport/dimLabels.ts`: `placedDimsDrawn`, the ONE derivation the screen and the capture share; `layoutDimLabels`, device px at the renderer's pixel ratio; `paintDimLabels`, `.dim-label`'s look). Exploded, none; a hidden anchor part's, none; no dimensions, today's path. Browser check 5/5 (`docs/browser-verification-dims-in-save-image.md`). Final review: ready to merge; its `roundRect` minor taken as Important (square corners on an older engine, never a failed capture). Residue fu 1048.
+**Status:** MERGED 2026-12-12 (`9da3975a`, the merged tree identical to the branch; full suite 652 files, 19299 passed + 3 todo, the `curvesPerf` timing guards 34/34 re-run alone after a loaded run). NOT deployed (awaits the user's "merge and deploy").
 
 **623. An ordinate or baseline style for more than six overlapping rows.** `PLACED_ROWS_MAX` is 6 rows per band (front-below, front-right, side-below,
 `panels/planLayout.ts`); a dimension that would open a 7th is not drawn and the figure's notes name it (`Front: 2 placed dimensions not drawn — no
@@ -13901,3 +13903,11 @@ nearer the camera first; past it, screen distance wins as before (design §3.1 u
 `cap-snaps`.
 **Status:** DEPLOYED 2026-12-12 (`49c6e6a0`, `index-B0oo0spl.js`).
 
+**1048. Residue of fu 622 (dimensions in Save image; Claude's calls and the final review's minors).** (a) No "leave dimensions out"
+option: a saved image always carries the dimensions shown (the only way to keep one out is to delete it); add a toggle if missed.
+(b) `withDimLabels` reads the store at `useFrame` time while the lines come from the committed render: a store write between the
+clean commit and the next frame (an input event in that one frame) could pair a label with a stale line. (c) Overlapping labels paint
+in `doc.dimensions` order; on screen drei's `LABEL_Z` `[1, 0]` splits them into two coarse z layers by distance, so two overlapping
+labels may stack differently. (d) The ONE projector also drops a midpoint past the far plane or inside the near plane, where drei
+hides a label only behind the camera (the line is clipped there anyway). (e) `textBaseline: 'middle'` centres on the em box, the CSS on
+its 1.3 line box: about 1 device px. **Status:** open (record-only).

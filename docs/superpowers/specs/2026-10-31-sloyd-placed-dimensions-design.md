@@ -431,6 +431,8 @@ Recorded by the build (2026-10-31). **APPROVED by the user 2026-10-31** ("ruling
    this. The labels are drei `Html` elements, which never reach `canvas.toDataURL`, so a saved image would show unlabelled lines,
    a number missing without saying so (anti-goal 1). Recorded as a follow-up (dimensions in Save image). Cost if wrong: a user
    wanting dimensions in a PNG waits for the follow-up.
+   **Superseded 2026-12-12 by fu 622** (`2026-12-12-sloyd-dims-in-save-image-design.md`): the clean frame draws the lines and the
+   capture paints the values onto the PNG.
 10. **Task 5 (controller ruling): a detached end names itself `a deleted part` in the list row.** §5 fixes only the row's
     `(part deleted)` suffix; an end whose part is gone has no display name, so the span reads `Top to a deleted part`
     (`DimensionsList`). Cost if wrong: one string.
