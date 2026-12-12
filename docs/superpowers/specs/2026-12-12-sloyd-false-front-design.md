@@ -1,6 +1,6 @@
 # Add false front (fu 641) — design
 
-Status: DRAFT 2026-12-12, for the user's approval. The user picked fu 641 and ruled the sizing: **from the drawer box**, with
+Status: APPROVED by the user 2026-12-12 ("yes, approved — go ahead"). The user picked fu 641 and ruled the sizing: **from the drawer box**, with
 Claude's pick of separate overlaps for the sides and for the top and bottom ("from the box, go with your pick").
 
 ## Why
