@@ -18,3 +18,8 @@ Before each run: Top camera, perspective, no section, explode 0, nothing hidden,
 
 Console: no errors. Measured on the way: this window was throttled to about one animation frame a second (`document.visibilityState`
 visible), so a run of three views took about ten seconds; `settled()` counts frames rather than time, so it completed.
+
+**Re-run after the one-writer rework (commit `ebdaf995`, the advisor's review: capture and restore now go through `setSection`,
+`applyHidden`'s no-history mode and the selection pair).** Left selected and the Tape tool on beforehand; Save images again: the
+same three PNGs (same sizes); explode, section, both hidden sets, both selections, X-ray and the tool (`tape`, though the exploded
+view switched it to Select) equal to before; `past`, `future` and the document the same objects; shell no longer inert. PASS.
