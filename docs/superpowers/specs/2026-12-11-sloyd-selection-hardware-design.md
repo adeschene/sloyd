@@ -13,7 +13,7 @@ for all selected parts in one undo entry, with `mixed` where they differ (inv 5)
 
 - **Goal:** with two or more PARTS selected, a Hardware section lists every typed hardware type on any of them; a count edit, Remove
   and Add act on all of them in ONE undo entry.
-- **Non-goals:** a selection including an assembly (no section, as its size fields; new follow-up); hole-row LINKS (read-only, set
+- **Non-goals:** a selection including an assembly (no section, as its size fields; new follow-up: fu 1030, DEPLOYED 2026-12-12 `a68c2ea2`); hole-row LINKS (read-only, set
   per part in Holes; a pointer note); counted types are untouched (they are never typed, fu 1015 (a)).
 - **Anti-goals:** a mixed count written by an untouched blur (inv 5); a linked part's Shape written twice or split (inv 45); an undo
   entry for a no-op; any change to the single-part, assembly or project Hardware sections.

@@ -1,6 +1,6 @@
 # Sloyd — hardware for a selection that includes an assembly (fu 1030) — design
 
-2026-12-11. Short design (panels + a widened store action; no schema change). The user chose the meaning ("Let's go with A": an
+2026-12-11. Status: APPROVED by the user 2026-12-11 ("Yes, go ahead"); built and DEPLOYED 2026-12-12 (`a68c2ea2`). Short design (panels + a widened store action; no schema change). The user chose the meaning ("Let's go with A": an
 assembly in the selection takes the hardware ON ITSELF, its own list); every other call below is Claude's, marked.
 
 ## Intent
