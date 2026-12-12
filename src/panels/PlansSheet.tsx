@@ -8,7 +8,7 @@ import { pieceKeyed, planAssemblies } from '../document/plans';
 import { planRelations } from '../document/mortiseJoints';
 import { planSlotJoints } from '../document/slotJointKeys';
 import { planFingerSets } from '../document/fingerCornerKeys';
-import { hardwareTotals, hardwareUseText } from '../document/hardware';
+import { hardwareKeys, hardwareTotals, hardwareUseText } from '../document/hardware';
 import { isAnyLine } from '../document/types';
 import { EXPLODE_SPREAD } from '../document/explode';
 import { detachedNote, placedDimLines } from '../document/placedDims';
@@ -34,6 +34,8 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
   // Only an empty sheet reads this (a drawn sheet counts detached dimensions in its figure).
   const emptyDetached = parts.length === 0 && doc.dimensions.length > 0 ? placedDimLines(parts, doc.dimensions, doc.units).detached : 0;
   const hardware = hardwareTotals(doc); // memoised per document object by hardwareTotals itself, as CutList reads it
+  // fu 667: the keys the exploded view balloons (one derivation, memoised per document); no Key column when none is keyed.
+  const keys = hardwareKeys(doc);
   const assemblies = useMemo(() => planAssemblies(doc), [doc]);
   // The piece's weight (fu 524), as the cut list prints it; memoised, as the slider re-renders the sheet (fu 263).
   const weight = useMemo(() => plansWeightLine(flatDocument(doc), hardwareWeight(doc)), [doc]);
@@ -115,11 +117,12 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
                 <h3>Hardware</h3>
                 <table>
                   <thead>
-                    <tr><th>Hardware</th><th>Count</th><th>Used by</th></tr>
+                    <tr>{keys.size > 0 && <th>Key</th>}<th>Hardware</th><th>Count</th><th>Used by</th></tr>
                   </thead>
                   <tbody>
                     {hardware.map((t) => (
                       <tr key={t.type.id}>
+                        {keys.size > 0 && <td className="plans-hardware-key">{keys.get(t.type.id) ?? ''}</td>}
                         <td className="plans-hardware-name">{t.type.name}</td>
                         <td className="plans-hardware-total">{t.total}</td>
                         <td className="plans-hardware-uses">{hardwareUseText(t)}</td>

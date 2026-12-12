@@ -1526,6 +1526,8 @@ select.input { cursor: pointer; }
 .cutlist-hardware td, .plans-hardware td, .cutlist-splines td, .cutlist-keys td, .cutlist-loose td { padding: 3px 12px 3px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
 .cutlist-hardware-total, .plans-hardware-total { text-align: right; font-weight: 600; }
 .cutlist-hardware-uses, .plans-hardware-uses { color: var(--ink-dim); }
+/* fu 667: the key the exploded view balloons, in the balloon's own face. */
+.plans-hardware-key { font-family: var(--font-num); white-space: nowrap; width: 1%; }
 /* The Splines block (splined miters spec §6): the hardware table's look, the row number in the cut list's own column style. */
 .cutlist-splines .cutlist-num, .cutlist-keys .cutlist-num, .cutlist-loose .cutlist-num { width: 2.5em; }
 .plans-hardware th { padding: 3px 12px 3px 0; text-align: left; font-weight: 600; border-bottom: 2px solid var(--rule-strong); }
