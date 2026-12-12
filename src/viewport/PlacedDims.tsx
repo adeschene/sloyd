@@ -2,25 +2,13 @@ import { useMemo } from 'react';
 import { Html } from '@react-three/drei';
 import { DimLine } from './DimLine';
 import { useStore } from '../store/store';
-import { isCovered, worldParts } from '../document/document';
-import { DIM_EPS, dimensionValue, resolveAnchor } from '../document/placedDims';
 import { formatLength } from '../units/length';
-import { LABEL_Z, TICK, tokenColor } from './dimDraw';
+import { LABEL_Z, tokenColor } from './dimDraw';
+import { placedDimsDrawn } from './dimLabels';
+import type { DrawnDim } from './dimLabels';
 
 /** The colour is the CSS token `--dim-placed` (styles.css), read once. */
 const placedColor = () => tokenColor('--dim-placed', '#d9822b');
-
-type P = [number, number, number];
-
-interface Drawn {
-  id: string;
-  seg: [P, P];
-  legPts: [P, P];
-  value: number;
-  ticks: [P, P][];
-  mid: P;
-  leg: boolean;
-}
 
 /**
  * Placed dimensions in the viewport (placed-dimensions spec §4): the segment A to A' (A with B's coordinate on the axis),
@@ -28,58 +16,31 @@ interface Drawn {
  * Mounted under `explode === 0` only, and NOT under the Guides toggle. Skipped when detached or when an anchor's part is
  * hidden (draw-only, inv 43: the hidden set is filtered in a memo, never in a selector). Not a raycast target and not a
  * snap source (`raycast={() => null}`; the label is `pointer-events: none`). The section cut does not clip it.
+ *
+ * `clean` (Save image's clean frame, fu 622): the lines only, never hovered; the capture paints the values itself
+ * (`layoutDimLabels`, `paintDimLabels`), because a drei `Html` label is DOM and never reaches the canvas's PNG.
  */
-export function PlacedDims() {
+export function PlacedDims({ clean }: { clean: boolean }) {
   const doc = useStore((s) => s.doc);
   const hiddenIds = useStore((s) => s.hiddenIds);
   const hovered = useStore((s) => s.hoveredDimension);
   const color = useMemo(placedColor, []);
 
-  const drawn = useMemo<Drawn[]>(() => {
-    const parts = worldParts(doc);
-    const hidden = new Set(hiddenIds);
-    const out: Drawn[] = [];
-    for (const d of doc.dimensions) {
-      if (hidden.size > 0 && [d.a, d.b].some((x) => 'part' in x && isCovered(x.part, hidden))) continue;
-      const value = dimensionValue(parts, d);
-      const a = resolveAnchor(parts, d.a);
-      const b = resolveAnchor(parts, d.b);
-      if (value === null || !a || !b) continue;
-      const i = d.axis === 'x' ? 0 : d.axis === 'y' ? 1 : 2;
-      const a2: P = [a[0], a[1], a[2]];
-      a2[i] = b[i];
-      // A tick runs across the segment along a world axis other than its own.
-      const j = i === 1 ? 0 : 1;
-      const tick = (p: P): [P, P] => {
-        const lo: P = [p[0], p[1], p[2]];
-        const hi: P = [p[0], p[1], p[2]];
-        lo[j] -= TICK / 2;
-        hi[j] += TICK / 2;
-        return [lo, hi];
-      };
-      out.push({
-        id: d.id, seg: [a, a2], legPts: [a2, b], value,
-        ticks: [tick(a), tick(a2)],
-        mid: [(a[0] + a2[0]) / 2, (a[1] + a2[1]) / 2, (a[2] + a2[2]) / 2],
-        leg: Math.hypot(a2[0] - b[0], a2[1] - b[1], a2[2] - b[2]) > DIM_EPS,
-      });
-    }
-    return out;
-  }, [doc, hiddenIds]);
+  const drawn = useMemo<DrawnDim[]>(() => placedDimsDrawn(doc, hiddenIds), [doc, hiddenIds]);
 
   return (
     <>
       {drawn.map((d) => {
-        const on = hovered === d.id;
+        const on = !clean && hovered === d.id;
         const width = on ? 3 : 1.6;
         return (
           <group key={d.id}>
             <DimLine points={d.seg} lineWidth={width} color={color} />
             {d.ticks.map((t, k) => <DimLine key={k} points={t} lineWidth={width} color={color} />)}
             {d.leg && <DimLine points={d.legPts} lineWidth={on ? 2 : 1} dashed dashSize={0.4} gapSize={0.4} color={color} />}
-            <Html position={d.mid} center zIndexRange={LABEL_Z} className={on ? 'dim-label dim-label-hover' : 'dim-label'} style={{ pointerEvents: 'none' }}>
+            {!clean && <Html position={d.mid} center zIndexRange={LABEL_Z} className={on ? 'dim-label dim-label-hover' : 'dim-label'} style={{ pointerEvents: 'none' }}>
               {formatLength(d.value, doc.units)}
-            </Html>
+            </Html>}
           </group>
         );
       })}

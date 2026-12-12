@@ -21,6 +21,8 @@ import { Gizmo } from './Gizmo';
 import { GuideMarkers } from './GuideMarkers';
 import { GuideLines } from './GuideLines';
 import { PlacedDims } from './PlacedDims';
+import { labelFont, layoutDimLabels, paintDimLabels, placedDimsDrawn } from './dimLabels';
+import { projectorFor } from './projector';
 import { LiveDims } from './LiveDims';
 import { GuidePicker } from './GuidePicker';
 import { MoveTool } from './MoveTool';
@@ -267,6 +269,31 @@ function CameraKeys({ suspended, viewRef, pendingPose, cameraRef }: {
 }
 
 /**
+ * The just-rendered WebGL canvas copied into a 2D canvas with the placed dimensions' labels painted on (fu 622), or null when
+ * there are none to paint (exploded, none placed, all off camera) or no 2D context: the caller then saves the WebGL canvas
+ * as before. `width`/`height` are CSS px (R3F's `size`); the labels land at those × the renderer's pixel ratio.
+ */
+function withDimLabels(gl: THREE.WebGLRenderer, camera: THREE.Camera, width: number, height: number): HTMLCanvasElement | null {
+  const { doc, hiddenIds, explode } = useStore.getState();
+  if (explode !== 0) return null;
+  const dims = placedDimsDrawn(doc, hiddenIds);
+  if (dims.length === 0) return null;
+  const src = gl.domElement;
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const ctx = out.getContext('2d');
+  if (!ctx) return null;
+  const ratio = gl.getPixelRatio();
+  ctx.font = labelFont(ratio);
+  const boxes = layoutDimLabels(dims, doc.units, projectorFor(camera, width, height), ratio, (t) => ctx.measureText(t).width);
+  if (boxes.length === 0) return null;
+  ctx.drawImage(src, 0, 0);
+  paintDimLabels(ctx, boxes, ratio);
+  return out;
+}
+
+/**
  * Save image's clean frame (standard-views spec §3.2). `capture()` sets `clean`; the frame after that commit
  * renders the scene without selection, fading or tool markers and reads the canvas IN THE SAME TASK — the
  * drawing buffer is intact until the browser composites, so preserveDrawingBuffer (a cost on every frame)
@@ -280,6 +307,7 @@ function Capture({ clean, setClean, captureRef }: {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
   const pending = useRef<((png: Blob | null) => void) | null>(null);
   const inFlight = useRef<Promise<Blob | null> | null>(null);
 
@@ -314,7 +342,10 @@ function Capture({ clean, setClean, captureRef }: {
     };
     try {
       gl.render(scene, camera);
-      gl.domElement.toBlob(finish, 'image/png');
+      // Read in the SAME task as the render (the drawing buffer is not preserved). Placed dimensions' values are DOM on
+      // screen, so they are painted onto a 2D copy here (fu 622), under the same `explode === 0` gate as their lines.
+      const labelled = withDimLabels(gl, camera, size.width, size.height);
+      (labelled ?? gl.domElement).toBlob(finish, 'image/png');
     } catch {
       finish(null);
     }
@@ -671,8 +702,9 @@ export function Viewport({
       {/* `emphasise`: a guide's selected look is chrome, like a part's, so the capture's clean frame draws none. */}
       {showGuides && explode === 0 && <GuideMarkers emphasise={!clean} />}
       {showGuides && explode === 0 && <GuideLines emphasise={!clean} />}
-      {/* Placed dimensions (fu 253) do not follow the Guides toggle; exploded, their anchors would sit on unexploded parts. Not in Save image's clean frame: drei Html labels never reach toDataURL (follow-up). */}
-      {explode === 0 && !clean && <PlacedDims />}
+      {/* Placed dimensions (fu 253) do not follow the Guides toggle; exploded, their anchors would sit on unexploded parts. In Save
+          image's clean frame the lines draw and `Capture` paints the values (fu 622): drei Html labels never reach the PNG. */}
+      {explode === 0 && <PlacedDims clean={clean} />}
       {/* Live sizes (fu 258): the Select tool's selection only, as the Gizmo; exploded or clean for PlacedDims' reasons. */}
       {showSizes && tool === 'select' && explode === 0 && !clean && <LiveDims />}
       {/* The guide selection's click (selectable-guides spec §4): Select tool only, under the guides' own condition. */}
