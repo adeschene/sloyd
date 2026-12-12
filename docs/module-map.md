@@ -804,7 +804,7 @@ src/
 │   │                     Definition copies too, inv 43; one entry per wedge: length ceilToGrid(wedgeDepth + WEDGE_DRIVE 1/2") UP, width the
 │   │                     tenon's thickness exact, fat end max(3 × kerf, 3/16"), the part's material), unwedged (the twin with every built
 │   │                     wedged tenon's wedge keys stripped: weight.ts wedgeFills reads its wood); cutlist.wedges.test.ts, purchase.wedges.test.ts,
-│   │                     wedgeGrain.test.ts, weight.test.ts
+│   │                     weight.test.ts
 │   ├── wedgeText.ts      THE wedge words (→ units; inv 19; copy draft, fu 751, review fu 1054): WEDGES_HEADING (the cut list's Wedges block,
 │   │                     read by panels/CutList.tsx), wedgeRowLine (`N × <length> × <width> × <fat end>, <material>, cut to a wedge, trim
 │   │                     flush`, every size ceilToTick'd UP: a blank never reads short), wedgePieceName (`Wedges, row N`), wedgeStockLabel

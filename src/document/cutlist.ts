@@ -1022,7 +1022,6 @@ function wedgeBlockOf(doc: FlatDocument, last: number): CutListWedges | null {
   return { rows, pieces };
 }
 
-
 const LOOSE_TAG = '#loose:';
 /** Whether `id` is a loose tenon piece's (`CutListLooseTenons.pieces`). */
 export const isLooseTenonPiece = (id: string) => id.startsWith(LOOSE_TAG);

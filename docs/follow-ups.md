@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **fu 751 (wedges in the cut list; no schema change):** BUILT 2026-12-12 on branch `wedge-pieces` (not merged): a derived Wedges block, its pieces in Buying, the wedges' wood back in the weight. Owed: the browser check, then the user's "merge and deploy"; copy review fu 1054. New: fu 1053 (ask first), 1055 (record-only).
 - **Session 2026-12-12e (fu 539, 622, 1027, 641, then 1052, 1049, 1051; no schema change):** fu 539 CLOSED by measurement.
   - fu 622 (placed dimensions in Save image), 1027 (the editable rough-sizes table) and 641 (Add false front) MERGED
     (`9da3975a`, `0be41bb4`, `0d4c1f65`) and DEPLOYED at `ed3b97cd` (`index-C-zTqoyf.js`).
@@ -10416,7 +10417,7 @@ faults, mesh and drawing.
 not in the cut list's rows, Buying or weight (negligible). Making them parts needs a stock and a size per wedge.
 **Status:** open (feature; ask first).
 **Status:** BUILT 2026-12-12 on branch `wedge-pieces` (the user picked it; no schema change, rollback free): every built wedged rect tenon's
-wedges are derived pieces (`wedges.ts`: length `ceilToGrid(depth + 1/2")`, width the tenon's thickness, fat end `max(3 × kerf, 3/16")`,
+wedges are derived pieces (`wedges.ts`: length `ceilToGrid(depth + 1/2")`, width the tenon's thickness, fat end `max(3 × kerf, 3/16")`, every blank size rounded UP to the display tick,
 the part's wood), printed in a numbered `Wedges` block after Loose tenons, packed in Buying, and their wood is back in the weight (a
 wedged part weighs exactly its unwedged twin, inv 63). Nothing stored; the picked wood and typed fat end are fu 1053, the words fu 1054.
 
@@ -14015,6 +14016,7 @@ MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Sta
 fat end of `max(3 × kerf, 3/16")`, nothing stored. A contrasting wedge (walnut in oak) or a builder's own taper needs stored fields on the
 wedged rect tenon (a `wedgeMaterial`, a `wedgeFat`), so a schema bump (the refusal gate), the tenon form's fields, the weight fill
 moving the wedges' wood to their own material (as a loose tenon's swap, inv 71), and Buying grouping them by that wood.
+A wedged tenon on a sheet good today makes its wedges of that sheet (Buying buys a sheet at the wedges' thickness), as splines, keys and loose tenons do; a picked wedge wood would address it.
 **Status:** open (feature; ask first).
 
 **1054. Copy review: the words new in fu 751.** Claude's drafts (`wedgeText.ts`, `purchase.ts`):
@@ -14025,3 +14027,6 @@ moving the wedges' wood to their own material (as a loose tenon's swap, inv 71),
 - The folded part in a rough-lumber line: `the 3/16" wedges`, as in `Oak — 5/4 (1" parts) with the 3/16" wedges`.
 - The planing note, once per row: `Wedges, row 7: resaw or plane 3/4" stock to 3/16", then cut the wedges with the grain along their length`.
 **Status:** open (copy review; Claude's drafts, for the user's eye).
+
+**1055. The wedge fill builds a twin geometry (fu 751, final review).** `weight.ts`' `wedgeFills` weighs each wedged part against its unwedged twin (`unwedged`), a second cached `partGeometry` per distinct wedged geometry (shares `PART_GEOMETRY_LIMIT`); a geometry-changing drag on a wedged part with a live weight reader builds two bodies per frame. Same class as fu 910, 925.
+**Status:** record-only until measured.
