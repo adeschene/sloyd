@@ -762,7 +762,8 @@ interface StoreState {
    * seated in (`mortiseJoints`): `spec` writes the tenon's `pinDiameter = diameter`, `pinAt = at − draw` (the draw is derived,
    * never stored, D2) and the mortise's `pinDiameter`, `pinAt = at`, `pinFrom = from` (a side of the mortised part's across
    * dimension, as the TARGET joint's world part sees it) and, for a STOPPED pin, `pinDepth = depth` (stopped pin spec S7, fu 1058;
-   * absent, right through); null clears both groups. Written on the CLOSURE (`drawborePlan`):
+   * absent, right through) and, for a PAIR, `pinSpacing = spacing` on BOTH halves (two pins spec T6, fu 1063; absent, one pin: a
+   * re-pin never keeps a stale spacing); null clears both groups. Written on the CLOSURE (`drawborePlan`):
    * every seated joint whose tenon or mortise shares storage with a member (one Shape or one stored part, inv 45), so a
    * linked piece never ends pinned on one side only; in ONE `edit` through `mapWorld`, ONE undo entry, held points re-judged
    * (inv 24: the bores add snap points). Refused, before `edit()`, for a tenon seated in no mortise (`DRAWBORE_NOT_SEATED`) and

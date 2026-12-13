@@ -96,6 +96,8 @@ function drawboreClosure(doc: SloydDocument, tenonPartId: string, tenonId: strin
  *   member), when it is back-projected onto that tenon's bore (`mortisePinOffsetFor`); a tenon not yet decided is COMPUTED from
  *   its member's mortise (`tenonPinOffsetFor`), so its bore's axis is the mortise's. Both are mirror-invariant numbers, so any
  *   user's world view decides them. A drift below 1e-9 reads 0, and 0 writes no key.
+ * - A PAIR (`spec.spacing`, two pins spec T6, fu 1063): every member's tenon and mortise store the same `pinSpacing` (the offsets
+ *   above are the pair's centre, unchanged: a symmetric pair needs no frame rule); a spec without one writes none (no stale key).
  * - Refused when any pinned feature of any world part gains a pin fault it did not have (a written Shape's every user is
  *   judged, a seated user or not), naming the first such part; then when a member's two bores still do not share an axis (a
  *   stored tenon whose two joints want it in two places, `DRAWBORE_TWO_PLACES`), naming its tenon part.

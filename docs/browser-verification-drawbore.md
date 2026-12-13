@@ -58,3 +58,20 @@ Project "fu 1062 check: linked legs, add a pinned apron" (new, left in place). F
 | 21 | Add the back apron (Back left ↔ Back right) through `addApron`, as the Aprons button does | ONE undo entry. The new apron's tenon in the pinned mortise takes the pin (`pinDiameter 1/4`, `pinAt 3/16`), and its block reads `Drawbored 1/16"`, not "pinned on one side only" | PASS |
 | 22 | Undo, then Redo | undo removes the apron and its pin together, the front pin is kept; redo restores both | PASS |
 | 23 | Reload | version 57, both aprons pinned; no console errors | PASS |
+
+## Two pins per tenon (fu 1063), PENDING, on `two-pins-1063`
+
+Not yet run. Work on a DUPLICATE of "fu 711 check: corner-leg pins" (named "fu 1063 check: two pins"; the original stays as it
+is). Its aprons are 3 × 3/4 with 5/8" tenons (mortise long 2-1/4"), pinned 1/4" by rows 8–19. Real selects and fields only.
+The numbers below are the unit tests' (`RectTenons.test.tsx` "Two on a corner leg", `store.twoPins.test.ts`); a stopped pin's
+depth does not move them.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 24 | Side apron, Front left end: Pin → None | the corner's side pin is cleared on both halves; the front pin keeps its numbers | PENDING |
+| 25 | Front apron, Front left end: `Pins` → Two | ONE undo entry. `Spacing 1-1/8"` (half the flat run), `Along the mortise 0"`; Front left shows TWO bores at the same height, 1-1/8" apart, and the apron's tenon two; the block reads `Drawbored 1/16"`. The mortise line reads `…bored for two 1/4" pins 1-1/8" apart, 5/16" in from the face…`, the tenon line `…bored for two 1/4" pins 1-1/8" apart, … from the shoulder` | PENDING |
+| 26 | Side apron, Front left end: Pin → 1/4", then `Pins` → Two | the pair's default clears the front pair: `Along the mortise 5/16"`, `Spacing 1-1/8"`; no pin faults on either of Front left's mortises; `Drawbored 1/16"`. Front view, X-ray: four bores, none crossing (zoomed screenshot) | PENDING |
+| 27 | Type `1/4` in that `Spacing` and press Enter | refused at the field with `The two pins are too close together — set them farther apart.` (the part named); nothing written (undo depth unchanged) | PENDING |
+| 28 | Front apron: `Pins` → One | both halves back to one pin at the pair's centre (`Along the mortise` kept); the second bore gone on both parts | PENDING |
+| 29 | Undo (twice) | row 28 undone, then row 26's Two undone, each one entry | PENDING |
+| 30 | Reload | version 58; the pairs and spacings as left; no console errors | PENDING |
