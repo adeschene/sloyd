@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildCutList, flatDocument } from './document';
-import type { SloydDocument } from './types';
+import { buildCutList, flatDocument, migrateDocument } from './document';
+import type { Board, Shape, SloydDocument, StoredBoard } from './types';
+import { SHARED_KEYS } from './links';
 import { mortiseJoints } from './mortiseJoints';
 import { drawborePlan, type DrawboreSpec } from './drawborePlan';
 import { mortisesOf } from './mortises';
@@ -25,6 +26,18 @@ const addApron = (d: SloydDocument, a: string, b: string) => {
 };
 const frontTable = (linked = false) => addApron(linkedTableDocument(linked), 'Front left', 'Front right');
 /** Front and back aprons on LINKED legs: the legs' ONE Shape mortise serves both aprons, so a pin on one joint is a closure of two. */
+/** Front and back aprons made ONE Shape (the back a mirrored user turned 180°), the legs unlinked: a SHARED TENON, so one pin's
+ *  closure spans TWO distinct stored mortises (Front left's and Back left's). As store.drawbore.test.ts' `linkedAprons`. */
+const sharedTenonTable = (): SloydDocument => {
+  let d = addApron(addApron(linkedTableDocument(false), 'Front left', 'Front right'), 'Back left', 'Back right');
+  const front = d.boards.find((b) => b.name === 'Apron') as Board;
+  const back = d.boards.find((b) => b.name === 'Apron (1)') as Board;
+  const shape = { id: 'S', ...Object.fromEntries([...SHARED_KEYS].filter((k) => k in front).map((k) => [k, (front as unknown as Record<string, unknown>)[k]])) };
+  const user = (b: Board, over: object) => ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 'S', ...over }) as unknown as StoredBoard;
+  d = migrateDocument({ ...d, shapes: [shape as unknown as Shape],
+    boards: d.boards.map((b) => (b === front ? user(front, {}) : b === back ? user(back, { rotation: 180, mirrored: true }) : b)) });
+  return d;
+};
 const bothTable = () => addApron(frontTable(true), 'Back left', 'Back right');
 const pinJoint = (d: SloydDocument, k: number, spec: DrawboreSpec | null) => {
   const f = flatDocument(d), j = mortiseJoints(f)[k]!;
@@ -47,14 +60,15 @@ describe('a picked peg wood (fu 1067)', () => {
     for (const t of allTenons(d)) expect('pegMaterial' in t).toBe(false);
   });
 
-  it('a pick reaches every member mortise of the closure', () => {
-    const d = pinFirst(bothTable(), { ...SPEC, pegMaterial: 'walnut' });
-    const pegs = pegsOf(flatDocument(d));
-    expect(pegs).toHaveLength(2);
-    // Two joints, one Shape mortise: every pinned mortise (per leg user) names the pick.
-    const pinned = allMortises(d).filter((m) => m.pinDiameter !== undefined);
-    expect(pinned.length).toBeGreaterThanOrEqual(2);
-    expect(pinned.every((m) => m.pegMaterial === 'walnut')).toBe(true);
+  it('a pick reaches every member mortise of the closure (distinct stored mortises, a shared tenon)', () => {
+    const d = pinFirst(sharedTenonTable(), { ...SPEC, pegMaterial: 'walnut' });
+    const stored = d.boards.filter((b) => b.name.startsWith('Front left') || b.name.startsWith('Back left')) as Board[];
+    const pinned = stored.flatMap((b) => mortisesOf(b)).filter((m) => m.pinDiameter !== undefined);
+    // Front left's and Back left's mortises: two DISTINCT stored mortises, both on the pin's closure.
+    expect(pinned).toHaveLength(2);
+    expect(new Set(pinned.map((m) => m.id)).size).toBe(2);
+    expect(pinned.map((m) => m.pegMaterial)).toEqual(['walnut', 'walnut']);
+    expect(pegsOf(flatDocument(d)).map((p) => p.material)).toEqual(['walnut', 'walnut']);
   });
 
   it('a re-pin without pegMaterial removes it; a clear (null) removes it', () => {
