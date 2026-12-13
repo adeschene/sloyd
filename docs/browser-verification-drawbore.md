@@ -17,3 +17,18 @@ its mortise would meet the front one in the corner leg (the corner case is unit-
 
 Not in the browser (unit-tested): the shared-storage closure on a linked table and mirrored users; refusals; carry through
 edits and Fit again; the metric defaults.
+
+## Corner leg (D11), same day, after `932fef48`
+
+Project "fu 711 check: corner-leg pins" (new, left in place). The same three legs. A front apron (Front left ↔ Front right) and a
+side apron (Front left ↔ Back left) were added through `addApron` at the panel defaults: 3 × 3/4, 5/8" tenons. Pins were set
+with the real selects.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 8 | Front apron, Front left end: Pin → 1/4" | Front left's width-face mortise is pinned at 5/16" from the mouth, centred; drawbored | PASS |
+| 9 | Side apron, max end (Back left; the side apron's length runs toward the back): Pin → 1/4" | Back left pinned, centred; drawbored; Front left untouched | PASS |
+| 10 | Side apron, min end (Front left, the corner): Pin → 1/4" | the default staggers it. `Along the mortise 9/16"`: the mortise `pinOffset 0.5625`, the tenon's computed `−0.5625`. Front left's two bores sit at heights 26.375 and 25.8125 (the 1/4" bores are 5/16" clear). No pin faults on either mortise; both blocks read `Drawbored 1/16"` | PASS |
+| 11 | Type `0` in that `Along the mortise` and press Enter | refused at the field: "Can't pin Front left: The pin's bore would meet another mortise, another pin or a hole — …". Nothing written (undo depth unchanged); Escape reverts | PASS |
+| 12 | Front left selected, Front view, X-ray | the front pin's mouth, and below it the side pin's bore running across the leg, not crossing | PASS (zoomed screenshot) |
+| 13 | Undo, Redo; reload | undo clears the corner pin on both parts (the other two joints keep theirs); redo restores it; reload at 57 keeps all three pins with offsets; no console errors | PASS |
