@@ -64,9 +64,15 @@ refuses every project saved at 56; export first.
   legs (fu 298).
 - **C5 The recogniser pin** (stopped chamfers C5) is extended: no curve writer's output reads as a chamfer, with unequal-leg triangles
   included.
+  The old pin that an unequal corner triangle reads as NO profile (stopped chamfers C3, 45° only) is reversed: it now reads as a
+  chamfer with its two legs. Only a hand-edited file can store such a `CurveCut`.
 - **C6 Panel** (`Profiles.tsx`):
-  - A chamfer row shows two fields, `Into the face` (size) and `Into the edge` (depth ?? size), as the Angles chamfer's one field
-    per leg (fu 298).
+  - A chamfer row shows two fields, one per leg as the Angles chamfer (fu 298): `Reach` (size) and `Depth` (depth ?? size).
+    *Amended in building:* the first draft labelled them `Into the face` and `Into the edge`. The refusal sentences name the
+    control that sizes the kind ("reduce the Reach first", `curveRefusal.ts`), so a label outside the `Control` words would print
+    "reduce the Size" beside a field with another name. `Reach` and `Depth` are the thumbnail's words for the same two extents.
+    The select-change sizer for a chamfer is now `Reach`.
+  - Reach moves its leg alone: with equal legs, a Reach commit keeps the Depth where it was.
   - A commit that makes the legs equal drops `depth`.
   - The preset stays 1/4", equal, stopped. The preset menu label is unchanged.
   - The words are drafts, owed to a copy review.

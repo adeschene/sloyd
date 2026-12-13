@@ -16,13 +16,13 @@ import { HOLE_SEGMENTS } from './holes';
  */
 export const RECT_TENON_FIELDS = {
   end: true, length: true, width: true, widthFrom: true, widthInset: true, thickness: true, thicknessFrom: true, thicknessInset: true,
-  wedges: true, wedgeDepth: true, wedgeKerf: true, haunchFrom: true, haunchInset: true, haunchLength: true, ends: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeMaterial: true, wedgeFat: true, haunchFrom: true, haunchInset: true, haunchLength: true, ends: true,
 } as const satisfies Record<Exclude<keyof RectTenon, 'id'>, true>;
 
 const KEYS = Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[];
 /** The fields every tenon has, in the positional form of schema 37; a later field is appended BY NAME and only when present
  *  (the `HOLE_FIELDS` head precedent, inv 40), so an entry without them keeps its old string. */
-const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends'] as const;
+const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'wedgeMaterial', 'wedgeFat'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
@@ -346,6 +346,8 @@ function wedgesFault(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): boole
   if (n !== 1 && n !== 2 && n !== 3) return true;
   if (d === undefined || k === undefined || !Number.isFinite(d) || !Number.isFinite(k) || d <= 0 || k <= 0) return true;
   if (d >= t.length) return true;
+  // fu 1053 (W3): a typed fat end at or below the kerf cannot spread it.
+  if (t.wedgeFat !== undefined && !(Number.isFinite(t.wedgeFat) && t.wedgeFat > k)) return true;
   return kerfSlabs(b, t).some(([lo, hi]) => !(hi - lo > EPS));
 }
 

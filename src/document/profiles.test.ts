@@ -115,9 +115,11 @@ describe('profileFields: read by rewriting (spec §2.3)', () => {
     expect(profileFields({ through: 'length', uFrom: 'min', vFrom: 'min', start: [0, 0],
       segments: [{ type: 'line', to: [1, 0] }, { type: 'line', to: [0, 1] }, { type: 'line', to: [0, 0] }] }))
       .toEqual({ through: 'length', uFrom: 'min', vFrom: 'min', kind: 'chamfer', facing: 'v', size: 1 });
-    // An unequal-legged triangle is no chamfer (C3: 45° only): null, never a chamfer of either leg.
+    // fu 892 (schema 56 spec C3, superseding stopped chamfers C3's 45° only): an unequal-legged triangle IS a chamfer, its legs
+    // read as stored (size along the broad face, depth down the edge). No curve writer makes one (profileChamferLegs.test.ts C5).
     expect(profileFields({ through: 'length', uFrom: 'min', vFrom: 'min', start: [0, 0],
-      segments: [{ type: 'line', to: [1, 0] }, { type: 'line', to: [0, 2] }, { type: 'line', to: [0, 0] }] })).toBeNull();
+      segments: [{ type: 'line', to: [1, 0] }, { type: 'line', to: [0, 2] }, { type: 'line', to: [0, 0] }] }))
+      .toEqual({ through: 'length', uFrom: 'min', vFrom: 'min', kind: 'chamfer', facing: 'v', size: 1, depth: 2 });
     // An arc stored by rise rather than radius is not a profile's (writers store radius).
     expect(profileFields({ through: 'length', uFrom: 'max', vFrom: 'max', start: [0, 0],
       segments: [{ type: 'line', to: [0.375, 0] }, { type: 'arc', to: [0, 0.375], side: 'right', rise: 0.375 - Math.sqrt(0.375 * 0.375 / 2) }, { type: 'line', to: [0, 0] }] })).toBeNull();

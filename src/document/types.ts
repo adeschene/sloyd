@@ -326,6 +326,12 @@ export interface RectTenon {
   wedges?: 1 | 2 | 3;
   wedgeDepth?: number;
   wedgeKerf?: number;
+  /** The wedges' picked wood (fu 1053, schema 56): a material id, only on a wedged tenon, only when picked (absent: the part's own,
+   *  never `undefined`). An unknown id loads without the key (fu 900's rule). Counted by `materialUses`. */
+  wedgeMaterial?: string;
+  /** The wedges' typed fat end in inches (fu 1053, schema 56), only on a wedged tenon; absent: Auto, `max(3 × kerf, 3/16")`
+   *  (`wedges.ts`). At or below `wedgeKerf` it is the `wedges` fault. */
+  wedgeFat?: number;
   /** A haunch (through-tenons spec §4.3, schema 38): the short extra shoulder-side prism at one WIDTH edge of the tenon.
    *  `haunchFrom` the width side of the part it stands toward, `haunchInset` (>= 0, 0 = to the edge: a real value) the
    *  distance from that side's face of the PART to the haunch's outer face, `haunchLength` (> 0) from the shoulder toward

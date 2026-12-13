@@ -12548,6 +12548,7 @@ that become plans; browser check: plan two touching drawers in the dev server); 
 
 **892. Chamfer with an angled bit or unequal legs.** Today's chamfer is 45° with equal legs (one stored `size`, no `depth`); a 30°/60° bit or a
 chamfer with two leg sizes is the Angles chamfer's territory and would need a second number (today one `size`). Needs a spec (schema). **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-13 on `schema56-892-1053` (the user: "go ahead with 892 and 1053"; every call Claude's, spec `2026-12-13-sloyd-schema56-chamfer-legs-wedge-wood-design.md` C1–C9): a profile chamfer's `depth` is its leg DOWN THE EDGE, `size` the leg along the broad face, stored only when unequal; panel fields `Reach` and `Depth`; words `Chamfer 1/4" × 1/2"`; the wire's `depth` carries it (0 = equal), `DESIGN_SCHEMA` unchanged. Legs only, no angle field. SCHEMA 56 (shared with fu 1053). Browser check `docs/browser-verification-schema56.md`. Owed: merge, and the deploy on its own yes; the labels to the next copy review.
 
 **893. A hand-cut stop for a stopped chamfer (a ramp, a lamb's tongue).** A stopped chamfer ends in the router's conical run-out (spec C2);
 a hand-cut stop (a ramp, a lamb's tongue) would be an alternative to it, a different shape (swept, curved). **Status:** open (feature; needs a spec).
@@ -14051,6 +14052,7 @@ wedged rect tenon (a `wedgeMaterial`, a `wedgeFat`), so a schema bump (the refus
 moving the wedges' wood to their own material (as a loose tenon's swap, inv 71), and Buying grouping them by that wood.
 A wedged tenon on a sheet good today makes its wedges of that sheet (Buying buys a sheet at the wedges' thickness), as splines, keys and loose tenons do; a picked wedge wood would address it.
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-13 on `schema56-892-1053` (same spec, W1–W10): `RectTenon.wedgeMaterial` and `wedgeFat`, only on a wedged tenon; `Wedge wood` select and `Wedge fat end` Auto field; the Wedges rows, Buying and the weight follow (a per-tenon swap fill, inv 63); a fat end at or below the kerf is the `wedges` fault. SCHEMA 56 (shared with fu 892). Browser check `docs/browser-verification-schema56.md`. Owed: merge, and the deploy on its own yes; the labels to the next copy review.
 
 **1054. Copy review: the words new in fu 751.** Claude's drafts (`wedgeText.ts`, `purchase.ts`):
 - The cut list's block heading: `Wedges`.

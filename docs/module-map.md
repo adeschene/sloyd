@@ -43,7 +43,7 @@
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
 | loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the three picks `panels/LooseTenonPicks.tsx` (shared with the Apron section); the clearance `mortises.ts` `mortiseClearance`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `looseTrial`, build `generate/joints/looseBuild.ts` `buildLoose`, fu 905 r2) (inv 71) |
-| wedges (as cut-list pieces) | the blank (`Wedge`, `wedgesOf`, `hasWedges`) and the unwedged twin `unwedged` `wedges.ts`; the fill `weight.ts` `wedgeFills` (inv 63: its twin's wood, exact); rows `cutlist.ts` `wedges`; Buying `purchase.ts`; text `wedgeText.ts` (fu 751) |
+| wedges (as cut-list pieces) | the blank (`Wedge`, `wedgesOf`, `hasWedges`) and the unwedged twin `unwedged` `wedges.ts`; the fill `weight.ts` `wedgeFills` (inv 63: its twin's wood, exact; a picked wood moves each tenon's own kerf wood to it, fu 1053); rows `cutlist.ts` `wedges`; Buying `purchase.ts`; text `wedgeText.ts` (fu 751); the stored pick `RectTenon.wedgeMaterial` / `wedgeFat` (schema 56, fu 1053), its panel `RectTenons.tsx` |
 | false fronts | gate, planner `falseFront.ts` (`falseFrontFace`, `falseFrontPlan`); text `falseFrontText.ts`; store `addFalseFront`; `panels/FalseFront.tsx` (fu 641; inv 55 for the screw links) |
 | shoulders (where a part's run ends) | `shoulders.ts` (`endShoulder`, `runOf`; fu 417) |
 | where a Bow or Rounded corner sits, and its run-aware writers (fu 417) | `curvePlace.ts` (`bowPlace`, `cornerPlace`, `bowOnRun`, `cornerOnRun`, `defaultBowOnRun`, `defaultCornerOnRun`, `defaultCornersOnRun`, `curveAsOnRun`) |
@@ -799,11 +799,13 @@ src/
 │   ├── looseTenonFixtures.ts TEST-ONLY (never import it from a module): doorFrame / plainDoorFrame (the loose-tenoned and the plain door
 │   │                     frame), rawPair, withMortisePatch / withBoardPatch, looseCarcase (with or without the 1/2" divider), gluedTop, plumbTable
 │   │                     (plain aprons, flush or centred)
-│   ├── wedges.ts         THE wedge blank (fu 751, wedge pieces spec; nothing stored, no schema; NO → units edge: it prints nothing): Wedge
+│   ├── wedges.ts         THE wedge blank (fu 751, wedge pieces spec; derived, but for fu 1053's stored pick: a tenon's `wedgeMaterial` and
+│   │                     `wedgeFat`, schema 56, read here and nowhere else for the blank; NO → units edge: it prints nothing): Wedge
 │   │                     (length, width, thickness = the fat end, material), hasWedges (a BUILT wedged rect tenon: builtRectTenons, `wedges`
 │   │                     set; a faulted tenon draws no kerfs and gets no wedges), wedgesOf (every board of the FLAT document, hidden parts and
 │   │                     Definition copies too, inv 43; one entry per wedge: length ceilToGrid(wedgeDepth + WEDGE_DRIVE 1/2") UP, width the
-│   │                     tenon's thickness exact, fat end max(3 × kerf, 3/16"), the part's material), unwedged (the twin with every built
+│   │                     tenon's thickness exact, fat end the typed `wedgeFat` else max(3 × kerf, 3/16"), the picked `wedgeMaterial` else the part's material),
+│   │                     unwedged (optional `only`: one tenon's twin, for its wood; strips all five wedge keys) (the twin with every built
 │   │                     wedged tenon's wedge keys stripped: weight.ts wedgeFills reads its wood); cutlist.wedges.test.ts, purchase.wedges.test.ts,
 │   │                     weight.test.ts
 │   ├── wedgeText.ts      THE wedge words (→ units; inv 19; copy draft, fu 751, review fu 1054): WEDGES_HEADING (the cut list's Wedges block,
@@ -1064,7 +1066,7 @@ src/
 │   │                     curveDrawEdges (each model chord + a fine path of nodes ON the true arc; ends stay on the chord, Q4;
 │   │                     deep-frozen, memoised), curveSilhouettes / silhouetteLines (Q1; the probe offset); EDGE_ON 1e-9 / facing (THE one
 │   │                     facing test, fu 386), outlineFaces, curveEdgeLifts (every model edge's along-view probe lift); imports geometry, bodies, snapPoints, curves
-│   ├── profiles.ts       edge profiles (inv 53; the `chamfer` kind: stoppable, All round, following; `chamfer-full`, an authoring-only fault, never a build change): ProfileKind/PROFILE_KINDS, PROFILE_KIND_WORD (THE kind words, Roman ogee capitalised; PROFILE_KIND_LABEL
+│   ├── profiles.ts       edge profiles (inv 53; the `chamfer` kind: stoppable, All round, following, two legs (`size` along the broad face, `depth` down the edge only when unequal, fu 892, schema 56; never oriented by `facing`); `chamfer-full`, an authoring-only fault, never a build change): ProfileKind/PROFILE_KINDS, PROFILE_KIND_WORD (THE kind words, Roman ogee capitalised; PROFILE_KIND_LABEL
 │   │                     derived for the panel), ProfileEdge/PROFILE_EDGES (8: long edges and ends, never through
 │   │                     the thickness), profileCurve (THE writer), profileFields (THE reader: rewrite + exact sameCurve; a thumbnail with
 │   │                     depth = size reads as a Roundover), profileAsymmetric (symmetric kinds stored at facing 'v'), defaultProfile

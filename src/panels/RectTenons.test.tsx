@@ -426,6 +426,69 @@ describe('Wedges and Through (through-tenons spec §6.1)', () => {
     expect(['wedges', 'wedgeDepth', 'wedgeKerf'].filter((k) => k in t)).toEqual([]);
     expect(useStore.getState().past.length).toBe(1);
   });
+  // fu 1053 (schema 56 spec W7): the wedges' wood and fat end, shown only while Wedges is not None.
+  const wedgedPart = (over: Partial<RectTenon> = {}) =>
+    part({ length: 20, rectTenons: [{ ...tenon, length: 1, width: 1, thickness: 0.25, wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16, ...over }] });
+  it('fu 1053: Wedge wood lists Same as the part then the catalog; a pick stores the id, Same as the part removes it', async () => {
+    const user = userEvent.setup();
+    open(wedgedPart());
+    const row = () => group('Tenon at the length min end');
+    const wood = within(row()).getByLabelText('Wedge wood') as HTMLSelectElement;
+    expect([...wood.options].map((o) => o.text).slice(0, 2)).toEqual(['Same as the part', 'Pine']);
+    expect(wood).toHaveValue('');
+    await user.selectOptions(wood, 'walnut');
+    expect(rectTenonsOf(stored())[0]!.wedgeMaterial).toBe('walnut');
+    await user.selectOptions(within(row()).getByLabelText('Wedge wood'), '');
+    expect('wedgeMaterial' in rectTenonsOf(stored())[0]!).toBe(false);
+    expect(useStore.getState().past.length).toBe(2);
+  });
+  it('fu 1053: Wedge fat end is blank for Auto; a typed length stores it; at or under the kerf is refused; blank clears it', async () => {
+    const user = userEvent.setup();
+    open(wedgedPart());
+    const row = () => group('Tenon at the length min end');
+    const fat = () => within(row()).getByLabelText('Wedge fat end');
+    expect(fat()).toHaveValue('');
+    await type(user, fat(), '1/4');
+    expect(rectTenonsOf(stored())[0]!.wedgeFat).toBe(0.25);
+    await type(user, fat(), '1/16');
+    expect(within(row()).getByText('Type a length thicker than the kerf, or leave it blank for Auto.')).toBeInTheDocument();
+    expect(rectTenonsOf(stored())[0]!.wedgeFat).toBe(0.25);
+    await user.clear(fat());
+    await user.type(fat(), '{Enter}');
+    expect('wedgeFat' in rectTenonsOf(stored())[0]!).toBe(false);
+  });
+  it('fu 1053: None clears the wood and fat end with the kerfs; with None neither field shows', async () => {
+    const user = userEvent.setup();
+    open(wedgedPart({ wedgeMaterial: 'walnut', wedgeFat: 0.25 }));
+    const row = () => group('Tenon at the length min end');
+    expect(within(row()).getByLabelText('Wedge wood')).toHaveValue('walnut');
+    expect(within(row()).getByLabelText('Wedge fat end')).toHaveValue('1/4"');
+    await user.selectOptions(within(row()).getByLabelText('Tenon wedges'), '0');
+    const t = rectTenonsOf(stored())[0]!;
+    expect(['wedges', 'wedgeDepth', 'wedgeKerf', 'wedgeMaterial', 'wedgeFat'].filter((k) => k in t)).toEqual([]);
+    expect(within(row()).queryByLabelText('Wedge wood')).toBeNull();
+    expect(within(row()).queryByLabelText('Wedge fat end')).toBeNull();
+    // and a later count keeps them gone (the part's own, Auto)
+    await user.selectOptions(within(row()).getByLabelText('Tenon wedges'), '1');
+    expect(within(row()).getByLabelText('Wedge wood')).toHaveValue('');
+  });
+  it('fu 1053: Add tenon stores a picked wood and fat end; dropping to None in the form drops them', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    await user.selectOptions(within(form).getByLabelText('Tenon wedges'), '2');
+    await user.selectOptions(within(form).getByLabelText('Wedge wood'), 'cherry');
+    await type(user, within(form).getByLabelText('Wedge fat end'), '3/16');
+    await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
+    expect(rectTenonsOf(stored())[0]).toMatchObject({ wedges: 2, wedgeMaterial: 'cherry', wedgeFat: 3 / 16 });
+    const form2 = group('Add tenon');
+    await user.selectOptions(within(form2).getByLabelText('Tenon wedges'), '2');
+    await user.selectOptions(within(form2).getByLabelText('Wedge wood'), 'walnut');
+    await user.selectOptions(within(form2).getByLabelText('Tenon wedges'), '0');
+    await user.click(within(form2).getByRole('button', { name: 'Add tenon' }));
+    const t = rectTenonsOf(stored())[1]!;
+    expect(['wedges', 'wedgeMaterial', 'wedgeFat'].filter((k) => k in t)).toEqual([]);
+  });
   const blind: Mortise = { ...mortise, depth: 0.625 };
   it('Through disables Depth and shows the derived depth; unchecking restores the blind depth, one undo entry each', async () => {
     const user = userEvent.setup();

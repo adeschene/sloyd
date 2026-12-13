@@ -8,6 +8,7 @@ import { keyFills } from './keyedMiters';
 import { hasMiterKeys } from './miterKeys';
 import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
 import { hasWedges, unwedged } from './wedges';
+import { builtRectTenons } from './rectTenons';
 
 /**
  * Weight (weight spec §4; invariant 63): the ONE place it is computed. The wood the MODEL keeps — every body
@@ -172,7 +173,14 @@ function wedgeFills(flat: FlatDocument): Map<string, SplineFill[]> {
   const out = new Map<string, SplineFill[]>();
   for (const b of flat.boards) {
     if (!hasWedges(b)) continue;
-    out.set(b.id, [{ volume: -(woodVolume(unwedged(b)) - woodVolume(b)), material: null }]);
+    const fills: SplineFill[] = [{ volume: -(woodVolume(unwedged(b)) - woodVolume(b)), material: null }];
+    // fu 1053 (W6): a tenon whose wedges are a picked wood other than the part's moves ITS kerf wood (that tenon alone unwedged)
+    // to that wood: with the restoring fill above, `pounds(V_t, ρ_wedge)` exactly; a wood with no density is named, partial.
+    for (const t of builtRectTenons(b)) {
+      if (t.wedges === undefined || t.wedgeMaterial === undefined || t.wedgeMaterial === b.material) continue;
+      fills.push({ volume: woodVolume(unwedged(b, t.id)) - woodVolume(b), material: t.wedgeMaterial });
+    }
+    out.set(b.id, fills);
   }
   return out;
 }
