@@ -43,6 +43,7 @@
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
 | loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the three picks `panels/LooseTenonPicks.tsx` (shared with the Apron section); the clearance `mortises.ts` `mortiseClearance`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `looseTrial`, build `generate/joints/looseBuild.ts` `buildLoose`, fu 905 r2) (inv 71) |
+| drawbore pins | each half's own bore (`tenonPinFaults`/`tenonPinHole` `rectTenons.ts`, `mortisePinFaults`/`mortisePinHole` `mortises.ts`), the drawn bores `drawbore.ts` `pinHoles`, the recogniser `mortiseJoints.ts` `drawbore`, the one writer `store.ts` `setDrawbore` (the shared-storage closure), the block `panels/RectTenons.tsx` `DrawborePin` (inv 50, 67; fu 711) |
 | wedges (as cut-list pieces) | the blank (`Wedge`, `wedgesOf`, `hasWedges`) and the unwedged twin `unwedged` `wedges.ts`; the fill `weight.ts` `wedgeFills` (inv 63: its twin's wood, exact; a picked wood moves each tenon's own kerf wood to it, fu 1053); rows `cutlist.ts` `wedges`; Buying `purchase.ts`; text `wedgeText.ts` (fu 751); the stored pick `RectTenon.wedgeMaterial` / `wedgeFat` (schema 56, fu 1053), its panel `RectTenons.tsx` |
 | false fronts | gate, planner `falseFront.ts` (`falseFrontFace`, `falseFrontPlan`); text `falseFrontText.ts`; store `addFalseFront`; `panels/FalseFront.tsx` (fu 641; inv 55 for the screw links) |
 | shoulders (where a part's run ends) | `shoulders.ts` (`endShoulder`, `runOf`; fu 417) |
@@ -605,6 +606,16 @@ src/
 │   │                     throughRelation / throughRelations / relationKey (THE lookup key) (flush, proud or short by |length − mortiseDepth|; Properties tenon line and Plans key only, never the cut list), wedgeGrainRisks (fu 752: a WEDGED tenon seated in a THROUGH mortise whose wedges, spreading along its part's width, run nearer ACROSS a SOLID receiver's grain than along it, |cos| < √½, world directions with the lean composed through `toWorld`; the private `wedgesAcrossGrain` is THE rule; the Properties tenon row's note only, never a check kind), planRelations (the Plans key's lookup, from the WHOLE document's world parts mapped back to the stored tenon through tree.ts' storedGroup; none unless every definition copy / Shape user agrees), mortiseJointsOf (the joints over parts + band types, for a caller with no document), trioMortiseTenons / TrioMortiseTenon / MortiseTenonOf (fu 714: the Plans sheet's M&T lookup over ONE trio's drawn parts, one `mortiseJointsOf` call; keys `${partId}|tenon:${id}` / `${partId}|mortise:${id}`, both halves → ONE object carrying the joint key `mt:<tenon part>|<tenon>|<mortise part>|<mortise>` and the pair's relation; the private `pairOf` is the ONE pair reading `throughRelations` shares; no text, no → units edge), mortiseJoints
 │   │                     (world order, one joint per tenon and per mortise; `[]` with no mortise), withoutRectTenon (world bodies clipped to the
 │   │                     shoulder's kept side: the overlap waiver); mortiseJoints.test.ts (posts and a raked pair; mortiseFor-derived mortises)
+│   │                     drawbore (fu 711, spec D3: THE recogniser of a seated pair's pins, read off the pair's own parts: drawbored with the
+│   │                     derived draw `mortise.pinAt − tenon.pinAt`, `0 < draw ≤ 1/8"` and equal diameters, both 1e-9, the bores parallel in the
+│   │                     world and (D11) coaxial but for the draw, nothing across to 1e-6; else misaligned; one side only half; null unpinned; the
+│   │                     Plans key's caller is featureKeys.ts), tenonPinOffsetFor / mortisePinOffsetFor (D11: the offset that puts one half's
+│   │                     bore on the other's axis, world projections; `setDrawbore`'s)
+│   ├── drawbore.ts       pinHoles (fu 711, drawbore pins spec D5): a part's DERIVED drawbore bores (`tenonPinHole` on a BUILT tenon,
+│   │                     `mortisePinHole`, each only with its pin decider clean, `tenonPinFaults` / `mortisePinFaults`), rows `pin:<feature id>`,
+│   │                     appended ONLY to `partGeometry(b).holes` (bodies.ts), never `boardHoles`; no fault reader sees one; drawborePins.test.ts.
+│   │                     defaultPinOffset (D11: the panel's default mortise `pinOffset` from None: 0, else +long/4, then −long/4, the first
+│   │                     whose pin is clean, so a corner leg's second pin clears the first)
 │   ├── hulls.ts          Convex-prism hulls and the separating-axis test (splined miters Task 3, moved verbatim from mortises.ts); stadiumRings, THE stadium (inscribed half circles on the longer side's ends; a round-ended mortise's and a round-edged tenon's, moved here from mortises.ts in fu 926 so rectTenons.ts reads it without an import cycle): dot / cross /
 │   │                     len / unit / at, SIGNS, Quad, Hull, hullOf, boreHull, hullsMeet (touching is meeting); prismPlanes (any convex ring: N sides then the two caps, a quadrilateral byte for byte as before, fu 898; caps pushed PRISM_EPS, or `push`) and clipSegment (moved Task 5);
 │   │                     ConvexPiece, convexPiece (planes → vertices from plane triples, volume as pyramids from the centroid; null when empty), piecesMinusBox
@@ -1537,7 +1548,9 @@ src/
 │                         camJointFixtures.ts (TEST-ONLY cam-and-bolt joint: carcass(units?) → { doc, left, right, shelf } — a
 │                         shelf between two sides);
 ├── store/
-│   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, the leg follow (fu 436 + 448: followLegs over the
+│   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, setDrawbore (fu 711: the closure of joints sharing
+│   │                     a tenon's or mortise's storage, ONE edit, an added pin fault on any member refuses; D11: the mortise offsets as given or
+│   │                     back-projected, the tenon offsets computed, a closure that cannot line up refused; `drawborePlan`, `storageMates`), the leg follow (fu 436 + 448: followLegs over the
 │   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), `ownPatch` (updateBoards' LATER
 │   │                     target of a Shape: own keys plus the mate's, fu 1002), setKerf (refuses a kerf outside [0, 1):
 │   │                     headRefusal (the head's legality and added-fault sentences, one each, before any mutation), the Head select's edits, the two screw presets

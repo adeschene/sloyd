@@ -227,7 +227,6 @@
  "document/miterSlots.ts:MITER_SLOT_FIELDS",
  "document/miterSlots.ts:mirrorMiterSlot",
  "document/miterSlots.ts:slotPlanes",
- "document/mortiseJoints.ts:mortiseJointsOf",
  "document/mortiseJoints.ts:throughRelation",
  "document/mortises.ts:MortiseFrame",
  "document/mortises.ts:StepRoles",

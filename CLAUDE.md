@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **56**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **57**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -182,7 +182,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 47. **Exploded is read-only** (`edit()`, `undo`, `redo` are the gate); drawings come from `drawView`.
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles and tenons become geometry; bodies stay CONVEX.**
 49. **A custom material's KIND is in its id**; a document carries exactly the materials it uses (`pruneMaterials`).
-50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes.
+50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only.
 51. **The section cut is view state with ONE writer (`setSection`)**; caps only from `sectionCaps`.
 52. **Length ↔ text only through `units/length.ts`, with the document's `Units`**; stored values are inches.
 53. **`curves.ts` makes outlines, `curveFaults` decides**; profiles through `geometryBoard`; `shoulders.ts` the ONE shoulder home.
@@ -211,7 +211,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 65. **A placed dimension stores WHAT it measures**: two anchors and an axis (`placedDims.ts`).
    - **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
 66. **An apron is an ordinary part; `aprons.ts` plans it**; `dowelJoints.ts` recognises dowel joints, `cutEntry` entering bores.
-67. **Rect tenons and mortises are stored features (`rectTenons.ts`, `mortises.ts`); `seatedInMortise` recognises.**
+67. **Rect tenons and mortises are stored features (`rectTenons.ts`, `mortises.ts`); `seatedInMortise` recognises.** A drawbore pin is each half's own bore, judged by its own decider, never a tenon or mortise fault; `drawbore` recognises.
    - **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.**
    - **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
    - **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
@@ -242,7 +242,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1056; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1062; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

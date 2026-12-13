@@ -10056,6 +10056,7 @@ is not weakened. A second, shorter section on the tenon and a stepped mortise.
 **711. Drawbore pins (spec §2, §11).** A pin bore across the leg and tenon, offset to pull the shoulder tight; a hole row through two parts
 (fu 666's fraction question applies to counting the pin).
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-13 on `drawbore-711` (the user: "go ahead with 711"; spec `2026-12-13-sloyd-drawbore-pins-design.md`, every call Claude's; SCHEMA 57). A pin is each half's own bore (`RectTenon.pinDiameter/pinAt`, `Mortise.pinDiameter/pinAt/pinFrom`), the draw derived, judged by its own deciders (never a tenon or mortise fault). `drawbore` recognises the joint, and `setDrawbore` pins the shared-storage closure in one entry. Authored in the Tenons section's `Drawbore pin` block on a seated tenon. Rejected: two hole rows (they would need cross-part exemptions in `mortiseFaults`; probed). Browser check `docs/browser-verification-drawbore.md`, 13/13 (the corner leg included). Left as fu 1057–1060 and 1062 (the D11 corner stagger added `pinOffset`). Known limits, in plain words: at a table's corner leg (staggered by D11) each through peg's far end comes out 1/16" under the other apron's shoulder, so the default corner pin cannot be driven clean through (fu 1058's stopped pin is the remedy). A NEW refusal, `DRAWBORE_TWO_PLACES`, refuses pinning when one stored (shared) pin would have to sit in two places, e.g. linked legs with linked aprons placed 1/64" apart. fu 666's fraction question waits for 1057. Owed: the words to the next copy review (1061).
 
 **712. Hand-authored tenons and mortises (spec §2, §11).** In v1 only Add apron and Fit again make them; Properties lists them read-only,
 with Remove (`RectTenons.tsx`). A Tenons/Mortises section authoring them on any part (its refusals: `rectTenonFaults`, `mortiseFaults`,
@@ -14093,3 +14094,37 @@ A wedged tenon on a sheet good today makes its wedges of that sheet (Buying buys
 (2) The wording question: the through relation moves out of the tenon's clauses to its OWN clause LAST, naming the tenon and the far face: `; tenon flush with the far face` / `; tenon <by> proud of the far face` / `; tenon <by> short of the far face` (private `jointRelationText`). After `; shoulders at the end-cut angle` it no longer reads as the shoulders', and after the mortise's `chopped …` words it cannot read as the chopping's (why not right after `mortise through`: a raked mortise's tilt words follow there). E.g. `Mortise and tenon 1/2" × 1/2": tenon 2" long — length includes it, 2 wedge kerfs 1-1/2" deep, 1/16" kerf — make 2 wedges per tenon; mortise through; tenon flush with the far face`, and on a raked apron `…; shoulders at the end-cut angle; mortise through, chopped 8.0° off square toward the length min end; tenon 1/2" short of the far face`.
 (3) The PLAIN tenon line (Properties and an unjoined Plans key line, `…, flush` / `, proud <by>` / `, <by> short of the far face`, `throughRelationText`) is unchanged: it was reviewed in fu 756, and there the relation is the line's last words. Pinned by `rectTenonText.test.ts` ("the relation is the LAST clause"; mutating it back beside the tenon fails three tests).
 **Status:** closed 2026-12-12: DEPLOYED as `5ec1f2f6` (merge of `copy-1056`; `index-BgYo-EDf.js`, no schema change).
+
+**1057. Drawbore pegs as counted cut-list pieces (fu 711 §4).** A pinned joint's peg as a cut-list piece of the part's wood or a
+picked one, the wedge pattern (fu 751, 1053): one per drawbored joint, counted from `drawbore` (fu 666's fraction question
+answered there: a peg crosses two parts' bores and counts once). Weight needs nothing (bores never enter bodies).
+**Status:** open (feature; ask first).
+
+**1058. Two pins per tenon, and a stopped pin (fu 711 §4).** v1 bores one pin right through the mortised part (staggered along
+the mortise at a corner, D11). A wide tenon takes two. A show face may want the pin to stop in the far cheek. At a table's corner
+leg, the through-bore's far mouth lands about 1/16" of a 1/4" bore under the OTHER apron's shoulder (D11's probe), which a stopped
+pin would avoid.
+**Status:** open (feature; ask first).
+
+**1059. Drawbore pins on tilted mortises (fu 711 §4).** v1 faults a pin on a tilted or twisted mortise (`mortisePinFaults`
+`tilted`), so the square-set stool's joints cannot be pinned.
+**Status:** open (feature; ask first).
+
+**1060. Drawbore pins in Generate, Refine and the Plans drawings (fu 711 §4).** `DESIGN_SCHEMA` carries no pin (fu 322's probe
+applies to any change). A Refine keeps pins only where it keeps the tenons and mortises whole. The Plans key words the joint, but
+no drawing calls the pin out.
+**Status:** open (feature; ask first).
+
+**1061. Copy review: the 2026-12-13 rounds' words.** All drafts:
+- fu 892: `Reach`/`Depth` on a chamfer row, and `Chamfer <a> × <b>`.
+- fu 1053: `Wedge wood`, `Same as the part`, `Wedge fat end`, the `wedge-fat` sentences.
+- fu 894: `Make it stopped`, its title and the withheld note.
+- fu 711: the `Drawbore pin` block (`Pin`, `<d> (suggested)`, `From the shoulder`, `Draw`, `Bored from`), the joint states, the
+  tenon and mortise line clauses, the pin fault notes, the refusals.
+**Status:** open (copy review with the user).
+
+**1062. A joint added onto an already-pinned shared mortise reads "pinned on one side only" (fu 711 D11 probe).** Adding the back
+apron to a linked table whose leg Shape's mortise is pinned reuses that mortise, pin and all. The new joint's tenon has no pin, so
+it reads `half` until the user pins it, which writes the closure. Recognised and worded as such; nothing faults. A
+possible remedy, to measure first: `addApron` offering the shared pin to the new tenon.
+**Status:** open (small; ask first).

@@ -2,9 +2,10 @@ import { materialKind, type BandType, type Board, type Dimension, type FlatDocum
 import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
-import { builtRectTenons, hasHaunch, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane } from './rectTenons';
-import { hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, roundEnded, stepCentre } from './mortises';
+import { builtRectTenons, hasHaunch, hasTenonPin, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane, tenonPinFaults, tenonPinHole } from './rectTenons';
+import { hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisePinFaults, mortisePinHole, mortisesOf, roundEnded, stepCentre } from './mortises';
 import { toWorld } from './snapPoints';
+import type { Hole } from './holes';
 import { TOUCH } from './checkTolerances';
 import { add, cross, dot, sub } from './vec';
 import { EPS } from './tolerance';
@@ -169,6 +170,90 @@ export function mortiseJointsOf(boards: readonly Board[], bandTypes?: readonly B
   });
   return out;
 }
+
+/*
+ * ---- The drawbore (drawbore pins spec D2, D3; fu 711) ----
+ */
+
+/** The most draw a drawbore takes (spec D3): past 1/8" the pin would split the tenon. Inches. */
+const MAX_DRAW = 1 / 8;
+
+/** A seated joint's pin state (spec D3): `drawbored` with its `draw` (`mortise.pinAt − tenon.pinAt`, derived, never stored, D2);
+ *  `misaligned`, a pin on both sides that does not draw; `half`, a pin on one side only. */
+export type Drawbore = { state: 'drawbored'; draw: number } | { state: 'misaligned' } | { state: 'half' };
+
+/** The bores' axes may part by float drift only (D11): far below any bench precision, far above a world transform's ulps. Inches. */
+const COAXIAL = 1e-6;
+
+/**
+ * How far tenon `t`'s bore axis (`th`, on world part `a`) lies ACROSS mortise `m`'s (`mh`, on world part `b`), in the world (D11):
+ * the displacement between the two axes square to the mortise's bore, less its component along the tenon's axis (the draw's
+ * direction), as a length: on a `width ↔ long` seat, the miss along the tenon's width. 0 when the bores line up but for the draw.
+ */
+function pinAcross(a: Board, t: RectTenon, th: Hole, b: Board, mh: Hole): number {
+  const md = worldDir(b, mh.centre, mh.bit);
+  const v = sub(world(a, th.centre), world(b, mh.centre));
+  const along = dot(v, md);
+  const perp: V3 = [v[0]! - along * md[0]!, v[1]! - along * md[1]!, v[2]! - along * md[2]!];
+  const out = worldDir(a, th.centre, [t.end === 'max' ? 1 : -1, 0, 0]);
+  const o = dot(perp, out);
+  return norm([perp[0] - o * out[0], perp[1] - o * out[1], perp[2] - o * out[2]]);
+}
+
+/**
+ * THE drawbore recogniser (spec D3, D11) for tenon `t` of world part `a` SEATED in mortise `m` of world part `b` (a `mortiseJoints` /
+ * `trioMortiseTenons` pair, read off the same parts: this never re-checks the seat); null when neither carries a pin. `drawbored` iff both carry one, both pin
+ * deciders are clean (`tenonPinFaults`, `mortisePinFaults`), the diameters agree to 1e-9, the two bores run PARALLEL in the world
+ * (the tenon's thickness along the mortise's across dimension: the `width ↔ long` pairing; a turned seat bores them square to each
+ * other, Claude's call beyond the spec), `0 < draw ≤ 1/8"` (both to 1e-9: a draw typed as 1/8" stays drawbored after the
+ * subtraction rounds), and (D11) the two axes COINCIDE but for the draw: in the world, square to the bores, the tenon's axis lies
+ * nowhere ACROSS the mortise's (`pinAcross` ≤ `COAXIAL`: what the two `pinOffset`s must agree on). Along the tenon's axis the
+ * draw is the stored one (D2), never re-measured in the world (Claude's call): the seat lets the shoulder stand up to `TOUCH` off
+ * the face (`seatedInMortise` condition 5), which a world test would read as a draw error on a joint the seat accepts, and within
+ * the seat it can be nothing else. The draw pulls the shoulder home: the tenon's bore sits `draw` nearer its shoulder than the
+ * mortise's does to the face. Otherwise `misaligned`; a pin on one side only is `half`. A pin adds no holding (inv 39 unchanged).
+ */
+export function drawbore(a: Board, t: RectTenon, b: Board, m: Mortise): Drawbore | null {
+  const tp = hasTenonPin(t), mp = hasMortisePin(m);
+  if (!tp && !mp) return null;
+  if (!tp || !mp) return { state: 'half' };
+  const th = tenonPinHole(a, t), mh = mortisePinHole(b, m);
+  if (!th || !mh || tenonPinFaults(a, t).length > 0 || mortisePinFaults(b, m).length > 0) return { state: 'misaligned' };
+  if (Math.abs((t.pinDiameter as number) - (m.pinDiameter as number)) > EPS) return { state: 'misaligned' };
+  if (!parallel(worldDir(a, th.centre, th.bit), worldDir(b, mh.centre, mh.bit))) return { state: 'misaligned' };
+  const draw = (m.pinAt as number) - (t.pinAt as number);
+  if (!(draw > EPS && draw <= MAX_DRAW + EPS)) return { state: 'misaligned' };
+  return pinAcross(a, t, th, b, mh) <= COAXIAL ? { state: 'drawbored', draw } : { state: 'misaligned' };
+}
+
+/**
+ * The tenon `pinOffset` (D11) that puts tenon `t`'s bore (world part `a`; its own offset ignored) on the axis of mortise `m`'s bore
+ * (world part `b`, its offset read): the world centre of the mortise's bore projected onto the tenon's width direction away from
+ * `widthFrom`, relative to the tenon's own bore centred on its width. `setDrawbore` writes it (it is never typed); the same number
+ * on every user of a stored tenon, since a mirror flips `widthFrom` and the direction together. A drift below 1e-9 reads 0 (no key).
+ * Null when either bore cannot be built.
+ */
+export function tenonPinOffsetFor(a: Board, t: RectTenon, b: Board, m: Mortise): number | null {
+  const th = tenonPinHole(a, { ...t, pinOffset: undefined }), mh = mortisePinHole(b, m);
+  if (!th || !mh) return null;
+  const w = worldDir(a, th.centre, [0, t.widthFrom === 'min' ? 1 : -1, 0]);
+  return clean(dot(sub(world(b, mh.centre), world(a, th.centre)), w));
+}
+
+/**
+ * The mortise `pinOffset` (D11) that puts mortise `m`'s bore (world part `b`; its own offset ignored) on the axis of tenon `t`'s bore
+ * (world part `a`, its offset read): `tenonPinOffsetFor`'s inverse, along the mortise frame's `long` (away from `alongFrom`). For a
+ * closure member whose tenon is already decided by another member (`setDrawbore`). Null when either bore cannot be built.
+ */
+export function mortisePinOffsetFor(a: Board, t: RectTenon, b: Board, m: Mortise): number | null {
+  const th = tenonPinHole(a, t), mh = mortisePinHole(b, { ...m, pinOffset: undefined });
+  if (!th || !mh) return null;
+  const l = worldDir(b, mh.centre, mortiseFrame(b, m).long);
+  return clean(dot(sub(world(a, th.centre), world(b, mh.centre)), l));
+}
+
+/** A computed offset with float drift read as 0 (a centred bore writes no key). */
+const clean = (x: number): number => (Math.abs(x) < 1e-9 ? 0 : x);
 
 /** How a seated tenon stands in a THROUGH mortise (through-tenons spec §5, §7.3): `flush` with the far face within `TOUCH`,
  *  else `proud` or `short` by `|length − mortiseDepth|` along the axis. */

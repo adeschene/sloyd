@@ -413,8 +413,15 @@ export type { Section, SectionAxis } from './section';
  * the key) and `wedgeFat` (> 0), only beside the wedge group. Harm a v55 build would do: `validateRectTenons` rebuilds the tenon
  * field by field and drops both: walnut wedges turn back into the part's wood on the cut list, in Buying and in the weight, a typed
  * fat end turns back to Auto, silently, and its next autosave loses both. So a v56 file must be refused by a v55 build.
+ * v57 (spec `2026-12-13-sloyd-drawbore-pins-design.md`, fu 711, D10): a drawbore pin's bore on each half of a mortise and tenon
+ * joint, a rect tenon's `pinDiameter`/`pinAt` (both or none) and a mortise's `pinDiameter`/`pinAt`/`pinFrom` (all three or none),
+ * each with an optional `pinOffset` (D11: the tenon's across its width, the mortise's along its long span; finite, non-zero, only
+ * beside its group); a partial or malformed group, or an offset that is not, drops the ENTRY (the wedge rule); field-only, no step (absent means unpinned). Harm a v56 build would
+ * do: `validateRectTenons` and `validateMortises` rebuild each tenon and mortise from known keys and drop both pin groups, so a
+ * drawbored joint is quietly unpinned (its bores vanish from the model, the drawings and the plans, silently) and its next autosave
+ * loses them for good. So a v57 file must be refused by a v56 build.
  */
-export const CURRENT_VERSION = 56;
+export const CURRENT_VERSION = 57;
 
 export class DocumentError extends Error {
   /**
@@ -746,6 +753,8 @@ function validateHoleRows(raw: unknown): HoleRow[] {
 /** The loaders' two field predicates (fu 729: one pair, not a local copy per validator). */
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
+/** A drawbore pin's offset (schema 57, D11): finite and non-zero (a zero offset is stored as no key). */
+const pinOffsetOk = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v !== 0;
 
 /**
  * A part's round tenons (round tenons spec §3.1, §3.2), or undefined (no key: a tenon-free part keeps its bytes). Dropped,
@@ -817,7 +826,9 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
  * Dropped, never clamped: not an object, an `end` other than min | max, a `widthFrom` or `thicknessFrom` other than min | max, a
  * non-finite or non-positive `length`, `width` or `thickness`, a non-finite or negative inset, and a second tenon for an end (the
  * first wins), a wedge group that is partial or malformed (`wedges` not 1, 2 or 3; `wedgeDepth` or `wedgeKerf` not positive), and a
- * haunch group that is partial or malformed (`haunchFrom` not min | max, `haunchInset` not finite and >= 0 (0 is real), `haunchLength` not positive).
+ * haunch group that is partial or malformed (`haunchFrom` not min | max, `haunchInset` not finite and >= 0 (0 is real), `haunchLength` not positive),
+ * and a drawbore pin group that is partial or malformed (`pinDiameter` or `pinAt` not positive, a `pinOffset` without the group,
+ * not finite or zero; schema 57, fu 711).
  * A FAULTED but well-formed tenon (too long, too wide, a kerf deeper than the tenon) is KEPT. Ids are scoped to this board (invariant 33).
  * Rebuilt field by field, in canonical order (`withRectTenons`).
  */
@@ -844,6 +855,11 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
     if (haunchKeys !== 0 && (haunchKeys !== 3 || !side(t.haunchFrom) || !inset(t.haunchInset) || !positive(t.haunchLength))) continue;
     // Round ends (schema 49, fu 926): exactly 'round', and never with a haunch (a round mortise is never stepped).
     if (t.ends !== undefined && (t.ends !== 'round' || haunchKeys !== 0)) continue;
+    // Drawbore pin (schema 57, fu 711): both keys or none, each positive; a partial or malformed group drops the entry.
+    const pinKeys = [t.pinDiameter, t.pinAt].filter((v) => v !== undefined).length;
+    if (pinKeys !== 0 && (pinKeys !== 2 || !positive(t.pinDiameter) || !positive(t.pinAt))) continue;
+    // Its offset across the width (D11): only beside the group, finite and non-zero (0 is never written); else the entry drops.
+    if (t.pinOffset !== undefined && (pinKeys !== 2 || !pinOffsetOk(t.pinOffset))) continue;
     if (ends.has(t.end)) continue;
     ends.add(t.end);
     out.push({
@@ -854,6 +870,8 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
       ...(t.wedgeFat !== undefined ? { wedgeFat: t.wedgeFat as number } : {}),
       ...(haunchKeys === 3 ? { haunchFrom: t.haunchFrom as CutFrom, haunchInset: t.haunchInset as number, haunchLength: t.haunchLength as number } : {}),
       ...(t.ends === 'round' ? { ends: 'round' as const } : {}),
+      ...(pinKeys === 2 ? { pinDiameter: t.pinDiameter as number, pinAt: t.pinAt as number } : {}),
+      ...(t.pinOffset !== undefined ? { pinOffset: t.pinOffset as number } : {}),
     });
   }
   return out.length ? withRectTenons({} as Pick<Board, 'rectTenons'>, out).rectTenons : undefined;
@@ -864,7 +882,8 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
  * or `along` that is not a dimension or the two equal, a flag that is not min | max, a non-finite or negative `station` or
  * `inset`, a non-finite or non-positive `long`, `short` or `depth`, a `through` that is not `true` or that comes with a `depth` (a blind one needs a positive `depth`), and a `tiltAlong`, `tiltAcross` or `twist` that is present
  * and not a finite non-zero number (a stored zero is never written), and a partial or malformed step group (`haunchSide` not min | max,
- * `haunchLong` or `haunchDepth` not positive). A FAULTED but well-formed mortise (a tilt past 45 degrees,
+ * `haunchLong` or `haunchDepth` not positive), and a partial or malformed drawbore pin group (`pinDiameter` or `pinAt` not positive,
+ * `pinFrom` not min | max, a `pinOffset` without the group, not finite or zero; schema 57, fu 711). A FAULTED but well-formed mortise (a tilt past 45 degrees,
  * a section too big for the face) is KEPT. Ids are scoped to this board (invariant 33). Stored order.
  */
 function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): Mortise[] | undefined {
@@ -893,6 +912,11 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     // the KEY is dropped (C9: a Domino is round by its size, so its stored form stays one string before and after this round).
     const tilted = [m.tiltAlong, m.tiltAcross, m.twist].some((v) => v !== undefined && v !== 0);
     if (m.ends !== undefined && (m.ends !== 'round' || stepKeys !== 0 || tilted)) continue;
+    // Drawbore pin (schema 57, fu 711): all three or none; a partial or malformed group drops the entry.
+    const pinKeys = [m.pinDiameter, m.pinAt, m.pinFrom].filter((v) => v !== undefined).length;
+    if (pinKeys !== 0 && (pinKeys !== 3 || !positive(m.pinDiameter) || !positive(m.pinAt) || !side(m.pinFrom))) continue;
+    // Its offset along the long span (D11): only beside the group, finite and non-zero (0 is never written); else the entry drops.
+    if (m.pinOffset !== undefined && (pinKeys !== 3 || !pinOffsetOk(m.pinOffset))) continue;
     out.push({
       id: takeId(m.id, seen), face, from: m.from, along, alongFrom: m.alongFrom, station: m.station, acrossFrom: m.acrossFrom,
       inset: m.inset, long: m.long, short: m.short,
@@ -905,6 +929,8 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
       ...(m.ends === 'round' && m.domino === undefined ? { ends: 'round' as const } : {}),
       // Schema 47 (fu 900): a picked tenon material; an unknown id or a non-string drops the KEY, the mortise kept (a key kerf's rule).
       ...(typeof m.material === 'string' && known.has(m.material) ? { material: m.material } : {}),
+      ...(pinKeys === 3 ? { pinDiameter: m.pinDiameter as number, pinAt: m.pinAt as number, pinFrom: m.pinFrom as CutFrom } : {}),
+      ...(m.pinOffset !== undefined ? { pinOffset: m.pinOffset as number } : {}),
     });
   }
   return out.length ? out : undefined;

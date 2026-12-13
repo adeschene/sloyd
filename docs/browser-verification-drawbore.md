@@ -1,0 +1,34 @@
+# Browser verification — drawbore pins (fu 711)
+
+Dev server `localhost:5199`, the user's Chrome (claude-in-chrome), 2026-12-13, branch `drawbore-711`. Project "fu 711 check:
+drawbore pins" (new, left in place). Three oak legs, 28 × 1-1/2 × 1-1/2, upright and unlinked. A front tenon apron, 3 × 3/4 with
+1" tenons, was added through `addApron` at the panel's other defaults. A side apron at 1" tenons was refused, correctly, because
+its mortise would meet the front one in the corner leg (the corner case is unit-tested at the default 5/8" tenons).
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 1 | Select the Apron | each seated tenon's row shows a `Drawbore pin` block with `Pin: None` | PASS |
+| 2 | Pin → `1/4" (suggested)` on the min-end tenon (the real select) | one undo entry. The tenon stores `pinDiameter 1/4, pinAt 7/16`; the Front left mortise stores `1/4, 1/2, min`; the other joint is untouched (unlinked). The row reads `From the shoulder 1/2"`, `Draw 1/16"`, `Bored from: Thickness face — min side`, `Drawbored 1/16"`. The tenon line gains `bored for a 1/4" pin 7/16" from the shoulder` | PASS (zoomed screenshot) |
+| 3 | The derived bores | the apron's `pin:` bore: mouth on the tenon cheek, 1/4" deep, 7/16" from the shoulder. The leg's: from its thickness-min face, right through (1-1/2"), 1/2" in from the mortise mouth | PASS (read from `partGeometry`) |
+| 4 | Front view | the pin's mouth draws as a round hole on the leg's front face at the joint | PASS (zoomed screenshot) |
+| 5 | X-ray | the tenon shows inside the faded leg with its bore, a hair toward the shoulder from the leg's mouth (the draw) | PASS (zoomed screenshot) |
+| 6 | Undo, then Redo (the toolbar) | undo clears both parts; redo restores both | PASS |
+| 7 | Reload | the project reopens at version 57 with both pin groups; no console errors or exceptions | PASS |
+
+Not in the browser (unit-tested): the shared-storage closure on a linked table and mirrored users; refusals; carry through
+edits and Fit again; the metric defaults.
+
+## Corner leg (D11), same day, after `932fef48`
+
+Project "fu 711 check: corner-leg pins" (new, left in place). The same three legs. A front apron (Front left ↔ Front right) and a
+side apron (Front left ↔ Back left) were added through `addApron` at the panel defaults: 3 × 3/4, 5/8" tenons. Pins were set
+with the real selects.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 8 | Front apron, Front left end: Pin → 1/4" | Front left's width-face mortise is pinned at 5/16" from the mouth, centred; drawbored | PASS |
+| 9 | Side apron, max end (Back left; the side apron's length runs toward the back): Pin → 1/4" | Back left pinned, centred; drawbored; Front left untouched | PASS |
+| 10 | Side apron, min end (Front left, the corner): Pin → 1/4" | the default staggers it. `Along the mortise 9/16"`: the mortise `pinOffset 0.5625`, the tenon's computed `−0.5625`. Front left's two bores sit at heights 26.375 and 25.8125 (the 1/4" bores are 5/16" clear). No pin faults on either mortise; both blocks read `Drawbored 1/16"` | PASS. NOT a finished corner: each through-bore's far mouth still lands 1/16" of its 1/4" under the OTHER apron's shoulder (hand-checked: the front pin's disc spans x −13.9375…−13.6875 on z = 7.5, and the side apron's shoulder covers x −14.625…−13.875). The stagger moves pins up the leg, not across it. Left to fu 1058 (a stopped pin) |
+| 11 | Type `0` in that `Along the mortise` and press Enter | refused at the field: "Can't pin Front left: The pin's bore would meet another mortise, another pin or a hole — …". Nothing written (undo depth unchanged); Escape reverts | PASS |
+| 12 | Front left selected, Front view, X-ray | the front pin's mouth, and below it the side pin's bore running across the leg, not crossing | PASS (zoomed screenshot) |
+| 13 | Undo, Redo; reload | undo clears the corner pin on both parts (the other two joints keep theirs); redo restores it; reload at 57 keeps all three pins with offsets; no console errors | PASS |
