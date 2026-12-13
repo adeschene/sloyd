@@ -17,6 +17,7 @@ import { SPLINES_HEADING } from '../document/splineText';
 import { KEYS_HEADING } from '../document/keyText';
 import { LOOSE_TENONS_HEADING } from '../document/looseTenonText';
 import { WEDGES_HEADING } from '../document/wedgeText';
+import { PEGS_HEADING } from '../document/pegText';
 
 const DEFAULT_SHOP = defaultShop();
 
@@ -82,6 +83,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   for (const r of list.looseTenons?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
   // A wedge piece (fu 751, wedge pieces spec) likewise, with its Wedges row's number.
   for (const r of list.wedges?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
+  // A peg piece (fu 1057, drawbore pegs spec) likewise, with its Pegs row's number.
+  for (const r of list.pegs?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
   for (const e of purchase.entries) for (const l of e.layouts) for (const sheet of l.nesting.sheets) for (const p of sheet.parts) {
     const part = glueStripPart(p.boardId);
     const n = part === null ? undefined : boardNumbers.get(part);
@@ -329,6 +332,24 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
                   <tr key={r.key}>
                     <td className="cutlist-num">{r.number}</td>
                     <td className="cutlist-wedges-line">{r.line}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {/* The Pegs block (fu 1057, drawbore pegs spec), after Wedges: absent with no drawbored joint. Numbered in the cut list's
+            series (its tail), never balloons. */}
+        {list.pegs && (
+          <section className="cutlist-pegs" aria-label={PEGS_HEADING}>
+            <h3>{PEGS_HEADING}</h3>
+            <table>
+              <tbody>
+                {list.pegs.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td className="cutlist-num">{r.number}</td>
+                    <td className="cutlist-pegs-line">{r.line}</td>
                   </tr>
                 ))}
               </tbody>

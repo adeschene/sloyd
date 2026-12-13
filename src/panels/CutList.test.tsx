@@ -15,6 +15,10 @@ import { applySplines, splinePlan } from '../document/splines';
 import { applyKeys, keyPlan } from '../document/keyedMiters';
 import { doorFrame } from '../document/looseTenonFixtures';
 import { formatLength, IMPERIAL } from '../units/length';
+import { mortiseJoints } from '../document/mortiseJoints';
+import { drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
+import { applyApronPlan, linkedTableDocument, pairNamed } from '../document/apronTenonsFixture';
+import { apronPlan, defaultTenon, defaultTenonLength, defaultTenonOffset, defaultTop } from '../document/aprons';
 
 const load = (...boards: Partial<Board>[]) =>
   useStore.getState().replaceDocument({
@@ -686,6 +690,53 @@ describe('Wedges (fu 751, wedge pieces spec)', () => {
     loadApron(false);
     render(<CutList onClose={() => {}} />);
     expect(screen.queryByRole('region', { name: 'Wedges' })).toBeNull();
+  });
+});
+
+describe('Pegs (fu 1057, drawbore pegs spec)', () => {
+  const SPEC: DrawboreSpec = { diameter: 1 / 4, at: 5 / 16, draw: 1 / 16, from: 'min', offset: 0 };
+  /** cutlist.pegs.test.ts' fixture: a table with an apron tenoned into Front left, then one drawbore pin. */
+  const frontTable = (pin: boolean): SloydDocument => {
+    const d = linkedTableDocument(false);
+    const ids = pairNamed(d, 'Front left', 'Front right');
+    const base = { joint: 'tenons' as const, top: defaultTop(d, ids), width: 3, thickness: 0.75, tenon: defaultTenon(0.75, d.units) };
+    const offset = defaultTenonOffset(d, ids, base);
+    const p = apronPlan(d, ids, { ...base, offset, tenonLength: defaultTenonLength(d, ids, { ...base, offset }) });
+    if (typeof p === 'string') throw new Error(p);
+    const d1 = applyApronPlan(d, p);
+    if (!pin) return d1;
+    const j = mortiseJoints(flatDocument(d1))[0]!;
+    const out = drawborePlan(d1, flatDocument(d1).boards[j.tenonPart]!.id, j.tenon, SPEC);
+    if (out === null || typeof out === 'string') throw new Error(String(out));
+    return out;
+  };
+  const LINE = '1 × 2-1/2" × 5/16" × 5/16", Pine, plated to a 1/4" peg, point one end';
+
+  it('a Pegs block before Buying: one numbered row, the series\' tail', () => {
+    useStore.getState().replaceDocument(frontTable(true));
+    render(<CutList onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Pegs' });
+    expect(within(section).getByRole('heading', { name: 'Pegs' })).toBeInTheDocument();
+    const row = within(section).getByText(LINE).closest('tr')!;
+    const last = Math.max(...[...document.querySelectorAll('.cutlist-group .cutlist-num')].map((e) => Number(e.textContent)));
+    expect(within(row).getByText(String(last + 1))).toBeInTheDocument();
+    expect(within(section).getAllByRole('row')).toHaveLength(1);
+    expect(section.nextElementSibling?.classList.contains('cutlist-buying')).toBe(true);
+  });
+
+  it('Buying labels a peg piece with its Pegs row number', () => {
+    useStore.getState().replaceDocument(frontTable(true));
+    render(<CutList onClose={() => {}} />);
+    const n = within(screen.getByRole('region', { name: 'Pegs' })).getByText(LINE).closest('tr')!.querySelector('.cutlist-num')!.textContent;
+    const pieces = within(screen.getByRole('region', { name: 'Buying' })).getAllByText(/^\d+\. Pegs, row/, { selector: 'li' }).map((li) => li.textContent!);
+    expect(pieces).toHaveLength(1);
+    expect(pieces[0]!.startsWith(`${n}. Pegs, row ${n}`)).toBe(true);
+  });
+
+  it('absent with no drawbored joint', () => {
+    useStore.getState().replaceDocument(frontTable(false));
+    render(<CutList onClose={() => {}} />);
+    expect(screen.queryByRole('region', { name: 'Pegs' })).toBeNull();
   });
 });
 

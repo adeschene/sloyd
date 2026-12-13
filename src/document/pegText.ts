@@ -6,6 +6,9 @@ import { ceilToTick, formatLength, type Units } from '../units/length';
  * through `units/length.ts` with the document's units (inv 52). Draft words (copy review).
  */
 
+/** The Pegs block's heading, and its region's accessible name. */
+export const PEGS_HEADING = 'Pegs';
+
 /** One Pegs row: `N × <length> × <section> × <section>, <material>, plated to a <diameter> peg, point one end`. Length and section
  *  are BLANK sizes, rounded UP to the display tick (`ceilToTick`, as `wedgeRowLine`); the diameter is the bore's, exact;
  *  `materialLabel` is the catalog label. */

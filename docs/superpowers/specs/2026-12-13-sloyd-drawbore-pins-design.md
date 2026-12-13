@@ -145,7 +145,7 @@ check. That is a cross-part judgement inside a per-part decider, and a loosening
 ## 4. Not in v1 (follow-ups to record)
 
 - Pegs as counted cut-list pieces with a picked wood (the wedge pattern; fu 666's fraction question is answered then: one per
-  joint).
+  joint) — done: fu 1057 (derived, the mortised part's wood; a picked wood is fu 1067).
 - Two pins per tenon; a stopped (blind) pin.
 - Tilted mortises.
 - A Plans callout drawing.
