@@ -92,7 +92,7 @@ export type PinPlace = { from: CutFrom; depth?: number };
  */
 export function defaultPinPlace(parts: readonly Board[], b: Board, m: Mortise, spec: { diameter: number; at: number; offset: number; spacing?: number }, units: Units,
   tenonPartId?: string): PinPlace {
-  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, ...rest } = m;
+  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, pinStagger: _g, ...rest } = m;
   const pinned = (from: CutFrom): Mortise => ({ ...rest, pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: from, ...(spec.offset !== 0 ? { pinOffset: spec.offset } : {}),
     ...(spec.spacing !== undefined ? { pinSpacing: spec.spacing } : {}) });
   // One through bore from `min` reads both faces: its entry is the min face, its exit the max face.

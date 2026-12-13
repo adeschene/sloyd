@@ -87,7 +87,7 @@ function candidateFaults(b: Board, m: Mortise, spec: { diameter: number; at: num
 
 /** Mortise `m` pinned by `spec` at `offset`, right through (its own pin keys replaced): the defaults' candidate. */
 function pinnedAt(m: Mortise, spec: { diameter: number; at: number; from: CutFrom; spacing?: number }, offset: number): Mortise {
-  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, ...rest } = m;
+  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, pinStagger: _g, ...rest } = m;
   return { ...rest, pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: spec.from, ...(offset !== 0 ? { pinOffset: offset } : {}),
     ...(spec.spacing !== undefined ? { pinSpacing: spec.spacing } : {}) };
 }
