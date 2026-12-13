@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import {
   CHAMFER_EDGES, angleCutRemovesNothing, bevelAcross, bevelCut, bevelFields, chamferCut, chamferFields, defaultBevel, defaultChamfer, defaultRaisedPanel,
   defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, miterCut, miterDegrees, miterFields, miterRatio, taperCut, taperFields, TAPER_FOUR, TAPER_TWO,
 } from '../document/document';
-import { angleLine } from '../document/angleText';
+import { angleLine, STOP_CHAMFER_BUTTON, stopChamferTitle, stopChamferWithheld } from '../document/angleText';
+import { stoppedChamferOf } from '../document/profiles';
+import { optionReason, profileAddRefusal } from './curveRefusal';
 import { mirrorAngleCut } from '../document/angleCuts';
 import { clearPlacement, jointDims } from '../document/jointOverlap';
 import type { AngleCut, BevelFields, Board, ChamferFields, CutFrom, Dimension, MiterFields } from '../document/document';
@@ -42,6 +44,17 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
   // Every hook sits above the kind branch below (rules of hooks): a row whose cut changes kind in place
   // must not change its hook count.
   const [error, setError] = useState<string | null>(null);
+  const stopChamfer = useStore((s) => s.stopChamfer);
+  const bandTypes = useStore((s) => s.doc.bandTypes);
+  // Stop it (fu 894): the stopped profile this row becomes (null: it does not convert, no button) and THE fit decider's
+  // refusal on the part with this row gone (S5; fu 388: withheld with its reason). Judged once per part, not per render.
+  const stop = useMemo(() => {
+    const made = stoppedChamferOf(board, cut);
+    if (!made) return null;
+    const without: Board = { ...board, angleCuts: board.angleCuts.filter((c) => c.id !== cut.id) };
+    const run = made.run as { start: { at: number }; end: { at: number } };
+    return { inset: Math.min(run.start.at, run.end.at), refused: profileAddRefusal(without, { ...made, id: '__stop' }, bandTypes) };
+  }, [board, cut, bandTypes]);
   const line = angleLine(board, cut, units);
   const head = (
     <div className="cut-head">
@@ -189,6 +202,11 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
             value={chamfer.legAlong} max={Math.max(board[chamfer.along], chamfer.legAlong)}
             onCommit={(v) => setC({ legAlong: v })} />
         </div>
+        {stop && <>
+          <button className="add-cut" disabled={stop.refused !== null} title={stopChamferTitle(stop.inset, units)}
+            onClick={() => { const r = stopChamfer(board.id, cut.id); setError(r); }}>{STOP_CHAMFER_BUTTON}</button>
+          {stop.refused && <p className="field-note" role="status">{stopChamferWithheld(optionReason(stop.refused))}</p>}
+        </>}
         {error && <p className="field-error" role="alert">{error}</p>}
       </div>
     );

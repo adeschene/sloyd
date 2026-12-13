@@ -12558,6 +12558,7 @@ a hand-cut stop (a ramp, a lamb's tongue) would be an alternative to it, a diffe
 
 **894. "Stop it": convert an Angles chamfer to a stopped chamfer profile in place.** An existing Angles chamfer along a whole edge
 could be offered as a stopped chamfer profile with stops. **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-13 on `stop-chamfer-894` (the user: "go ahead with 894"; spec `2026-12-13-sloyd-stop-chamfer-design.md`, every call Claude's; no schema change). An Angles chamfer row on one of the 8 broad-face edges, on a straight side, shows `Make it stopped`: ONE undo entry replaces it with a stopped chamfer profile (same legs, `min(3, L/4)` in from each end), withheld with its reason when it would not fit. The End to end form is proved the SAME wood as the plane per edge (volume with both = either). Browser check `docs/browser-verification-stop-chamfer.md`, 5/5. Owed: the words to the next copy review.
 
 **895. All round on a plain rectangle duplicates four Angles chamfers.** A chamfer profile All round on an unfeatured rectangle
 gives the wood four Angles chamfers give; nothing stops a user doing both. Record-only unless a user reports confusion. **Status:** open (record-only).

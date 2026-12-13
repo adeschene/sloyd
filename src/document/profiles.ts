@@ -1,4 +1,4 @@
-import type { Board, CurveCut, CurveSegment, CutFrom, Dimension, Dovetail, ProfileCut, ProfileEnd, ProfileKind, ProfileRun, ProfileSide, RoundTenon } from './types';
+import type { AngleCut, Board, CurveCut, CurveSegment, CutFrom, Dimension, Dovetail, ProfileCut, ProfileEnd, ProfileKind, ProfileRun, ProfileSide, RoundTenon } from './types';
 import { builtTenons, tenonViewCurves } from './roundTenons';
 import { builtDovetails, dovetailViewCurves } from './dovetails';
 import { curveFaults, sameCurve, spanOf, uvDims, type CurveSpan, type ViewCurve } from './curves';
@@ -6,6 +6,7 @@ import { faceOutline, isSwept, profilePath, sideStretch, stationPoint, throughCo
 import { BEARING } from './runout';
 import { pathSkeleton, planChain } from './skeleton';
 import { bandReach, keptSection } from './sweep';
+import { chamferFields } from './angleCuts';
 
 /**
  * Edge profiles (edge profiles spec, chunk 1): a full-length routed edge is a plain `CurveCut` running along the edge
@@ -251,6 +252,35 @@ export function profileFromFields(f: ProfileFields): Omit<ProfileCut, 'id'> {
     facing: profileAsymmetric(f) && f.facing === 'u' ? 'edge' : 'face',
     run: { start: { side, through: 'min' }, end: { side: { ...side }, through: 'max' } },
   };
+}
+
+/** Run → Stopped's seed, THE one home (also the Chamfer preset's run, stopped chamfers spec C4, and Stop it's, fu 894 S3):
+ *  3" in from each end of `side` (or a quarter of the run, if shorter), in canonical order for `face`. */
+export function stoppedSeed(board: Pick<Board, Dimension>, face: CutFrom, side: ProfileSide): { start: ProfileEnd; end: ProfileEnd } {
+  const L = board[runDim(side)];
+  const start = Math.min(3, L / 4);
+  const at = (a: number): ProfileEnd => ({ side: { ...side }, from: 'min', at: a });
+  return canonicalRun(board, face, { start: at(start), end: at(L - start) });
+}
+
+/**
+ * "Stop it" (fu 894, stop-chamfer spec S1–S4): the stopped chamfer PROFILE an Angles chamfer row becomes, or null when it does not
+ * convert. Read through `chamferFields` (the row's own reader): only a canonical edge with `along === 'thickness'` (a broad face
+ * meeting a side; the 4 edges through the thickness are vertical arrises no profile holds), legs within their dimensions, on a
+ * side whose End to end profile would NOT be swept (a shaped side: the profile would follow the outline, the plane would not —
+ * different wood). The broad face `alongFrom` is the profile's `face`, the side `{ across: face, from }`, `legFace` the Reach
+ * (`size`), `legAlong` the leg down the edge (`depth`; written by `profileFromFields`, so equal legs carry none). The run is
+ * `stoppedSeed`'s. `board` is the part the row is on (a world part, as the store judges it).
+ */
+export function stoppedChamferOf(board: Board, cut: AngleCut): Omit<ProfileCut, 'id'> | null {
+  if (cut.kind !== 'chamfer') return null;
+  const c = chamferFields(cut, board);
+  if (!c || c.along !== 'thickness' || c.face === 'thickness') return null;
+  if (c.legFace > board[c.face] || c.legAlong > board.thickness) return null;
+  const through: 'length' | 'width' = c.face === 'width' ? 'length' : 'width';
+  const full = profileFromFields({ through, uFrom: c.from, vFrom: c.alongFrom, kind: 'chamfer', facing: 'v', size: c.legFace, depth: c.legAlong });
+  if (isSwept(board, { ...full, id: '__stop' })) return null;
+  return { ...full, run: stoppedSeed(board, full.face, (full.run as { start: ProfileEnd }).start.side) };
 }
 
 /** THE profile → geometry step (spec P4): the exact CurveCut chunk 1 stored for this profile, with its id. */
