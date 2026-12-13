@@ -499,6 +499,8 @@ export const DRAWBORE_TEXT = {
   pins: 'Pins', one: 'One', two: 'Two', spacing: 'Spacing',
   // Pin stagger spec G8 (fu 1064; label owed to the copy review): how much farther in the pair's `+` bore sits, signed.
   stagger: 'Stagger',
+  // Peg wood (fu 1067, P4; labels owed to the copy review): the wood the pegs are made of, and the default.
+  pegWood: 'Peg wood', pegSame: 'Same as the mortised part',
 } as const;
 /** The covered-mouth note (stopped pin spec S5, fu 1058; drafts for the copy review): which part sits over a mouth of the pin's bore.
  *  A note, never a fault: a covered tip may be trimmed flush before that part goes on. */

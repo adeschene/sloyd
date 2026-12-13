@@ -15,6 +15,7 @@ import { pinSense } from '../document/mortiseJoints';
 import { applyApronPlan, linkedTableDocument, pairNamed } from '../document/apronTenonsFixture';
 import { apronPlan, defaultTenon, defaultTenonLength, defaultTenonOffset, defaultTop } from '../document/aprons';
 import type { SloydDocument } from '../document/types';
+import { materialKind } from '../document/types';
 import { IMPERIAL, formatLength } from '../units/length';
 const METRIC = { display: 'metric-mm' as const, precision: 16 };
 import { Properties } from './Properties';
@@ -760,6 +761,93 @@ describe('Tenon ends and Mortise ends (round-edged cut tenons fu 926, spec §8)'
   it('a stepped stored mortise: Mortise ends disabled', () => {
     open(part({ mortises: [{ ...mortise, haunchSide: 'max', haunchLong: 0.25, haunchDepth: 0.25 }] }));
     expect(within(group('Mortise 1')).getByLabelText('Mortise ends')).toBeDisabled();
+  });
+});
+
+describe('Peg wood (fu 1067)', () => {
+  afterEach(() => cleanup());
+  const seatedDoor = () => {
+    openAll([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), doorRail()], 'r');
+    act(() => { expect(useStore.getState().addRectTenon('r', 'max', F)).toBeNull(); });
+    act(() => { expect(useStore.getState().mortiseToFit('r', rectTenonsOf(world('r'))[0]!.id)).toBeNull(); });
+  };
+  const block = () => within(group('Tenon at the length max end')).getByRole('group', { name: DRAWBORE_TEXT.heading });
+  const peg = () => within(block()).getByLabelText(DRAWBORE_TEXT.pegWood);
+  const pegOf = () => mortisesOf(world('R'))[0]!.pegMaterial;
+  const pin = async (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+
+  it('an unpinned joint shows no Peg wood select', () => {
+    seatedDoor();
+    expect(within(block()).queryByLabelText(DRAWBORE_TEXT.pegWood)).toBeNull();
+  });
+
+  it("lists Same as the mortised part, then the catalog's solid materials only", async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await pin(user);
+    const values = within(peg()).getAllByRole('option').map((o) => (o as HTMLOptionElement).value);
+    expect(values[0]).toBe('');
+    expect(within(peg()).getAllByRole('option')[0]!).toHaveTextContent(DRAWBORE_TEXT.pegSame);
+    expect(values.length).toBeGreaterThan(1);
+    expect(values.slice(1).every((id) => materialKind(id) === 'solid')).toBe(true);
+    expect(values.some((id) => id.startsWith('sheet-') || id === 'plywood')).toBe(false);
+  });
+
+  it('a pick stores the id on the mortise; Same as the mortised part removes it', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await pin(user);
+    const id = within(peg()).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)[1]!;
+    await user.selectOptions(peg(), id);
+    expect(pegOf()).toBe(id);
+    expect(peg()).toHaveValue(id);
+    await user.selectOptions(peg(), '');
+    expect(pegOf()).toBeUndefined();
+  });
+
+  it('every other pin control keeps the pick', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await pin(user);
+    const id = within(peg()).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)[1]!;
+    await user.selectOptions(peg(), id);
+    const b = () => within(block());
+    const kept = () => { expect(pegOf()).toBe(id); expect(peg()).toHaveValue(id); };
+    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.pin), String(5 / 16)); kept();
+    await type(user, b().getByLabelText(DRAWBORE_TEXT.draw), '1/8'); kept();
+    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.from), 'max'); kept();
+    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.pins), 'two'); kept();
+    await type(user, b().getByLabelText(DRAWBORE_TEXT.spacing), '1/2'); kept();
+    await type(user, b().getByLabelText(DRAWBORE_TEXT.stagger), '1/16'); kept();
+    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.pins), 'one'); kept();
+    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.runs), 'stopped'); kept();
+    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.runs), 'through'); kept();
+  });
+
+  it('a pick whose material left the catalog reads Same as the mortised part, and a later pin change still works', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await pin(user);
+    const id = within(peg()).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)[1]!;
+    await user.selectOptions(peg(), id);
+    // The document now stores an id the catalog does not know (a hand-edited file would be repaired on load; this is the render rule).
+    act(() => useStore.setState((s) => ({ doc: { ...s.doc, boards: s.doc.boards.map((x) => (x.id === 'R'
+      ? { ...x, mortises: mortisesOf(x as Board).map((q) => ({ ...q, pegMaterial: 'gone-wood' })) } : x)) } })));
+    expect(peg()).toHaveValue('');
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(5 / 16));
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    expect(pegOf()).toBeUndefined();
+  });
+
+  it('choosing None removes the pin and the pick', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await pin(user);
+    await user.selectOptions(peg(), within(peg()).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)[1]!);
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), '');
+    expect(pegOf()).toBeUndefined();
+    expect(mortisesOf(world('R'))[0]!.pinDiameter).toBeUndefined();
+    expect(within(block()).queryByLabelText(DRAWBORE_TEXT.pegWood)).toBeNull();
   });
 });
 
