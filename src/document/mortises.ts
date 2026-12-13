@@ -17,12 +17,12 @@ import { endCutOf, tenonsOf, tenonZone } from './roundTenons';
  */
 export const MORTISE_FIELDS = {
   face: true, from: true, along: true, alongFrom: true, station: true, acrossFrom: true, inset: true,
-  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, ends: true, material: true,
+  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, ends: true, material: true, pinDiameter: true, pinAt: true, pinFrom: true,
 } as const satisfies Record<Exclude<keyof Mortise, 'id'>, true>;
 
 const KEYS = Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[];
 /** Schema 37's positional form; `through`, the haunch group and `domino` (schema 45) are appended BY NAME only when present (inv 40, the head precedent). */
-const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'ends', 'material'] as const;
+const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'ends', 'material', 'pinDiameter', 'pinAt', 'pinFrom'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One mortise's comparable values as a string, exact: `String()` round-trips a double, `-0` is told apart from 0, and an
@@ -86,11 +86,12 @@ const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 /** A mortise reflected along dimension `d` (apron tenons spec §3.3, inv 44): the flag of `d`'s role flips (`from` if `d` is
  *  the face, `alongFrom` if it is `along`, else `acrossFrom`). Every number stays: the slopes and the twist are flag-relative.
  *  `haunchSide` is flag-relative too and NEVER flips: a reflection maps the frame's `long` to the new frame's `long` (the σ argument
- *  below), so the step stays at the same end; `stepCentre`'s mirror test pins it. Its own inverse. */
+ *  below), so the step stays at the same end; `stepCentre`'s mirror test pins it. A drawbore pin's `pinFrom` (fu 711) is a side of the
+ *  across dimension, so it flips exactly when `acrossFrom` does (spec D8). Its own inverse. */
 export function mirrorMortise(m: Mortise, d: Dimension): Mortise {
   if (d === m.face) return { ...m, from: flip(m.from) };
   if (d === m.along) return { ...m, alongFrom: flip(m.alongFrom) };
-  return { ...m, acrossFrom: flip(m.acrossFrom) };
+  return { ...m, acrossFrom: flip(m.acrossFrom), ...(m.pinFrom !== undefined ? { pinFrom: flip(m.pinFrom) } : {}) };
 }
 
 /** Mortises reflected along `d`; the SAME array when empty. */

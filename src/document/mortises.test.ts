@@ -21,7 +21,7 @@ const m2: Mortise = { ...m1, id: 'm2', tiltAlong: 0.25, tiltAcross: -0.5, twist:
 
 describe('mortises: the stored form (apron tenons spec §3.3)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'through', 'haunchSide', 'haunchLong', 'haunchDepth', 'tiltAcross', 'tiltAlong', 'twist', 'domino', 'ends', 'material'].sort());
+    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'through', 'haunchSide', 'haunchLong', 'haunchDepth', 'tiltAcross', 'tiltAlong', 'twist', 'domino', 'ends', 'material', 'pinDiameter', 'pinAt', 'pinFrom'].sort());
   });
   it('a Domino-free mortise keeps its comparable string; the domino tells apart', () => {
     expect(mortiseValues(m1)).toBe('width|min|length|max|3|min|0.5|2|0.25|1|undefined|undefined|undefined');
@@ -62,6 +62,15 @@ describe('mortises: mirrors (apron tenons spec §3.3, inv 44)', () => {
     expect(mirrorMortise(m2, 'width')).toEqual({ ...m2, from: 'max' });
     expect(mirrorMortise(m2, 'length')).toEqual({ ...m2, alongFrom: 'min' });
     expect(mirrorMortise(m2, 'thickness')).toEqual({ ...m2, acrossFrom: 'max' });
+  });
+  it('a drawbore pin\'s pinFrom flips exactly when acrossFrom does (spec D8, fu 711); diameter and pinAt stay; no pin adds no key', () => {
+    const pinned: Mortise = { ...m1, pinDiameter: 0.25, pinAt: 0.5, pinFrom: 'min' };
+    expect(mirrorMortise(pinned, 'width')).toEqual({ ...pinned, from: 'max' });
+    expect(mirrorMortise(pinned, 'length')).toEqual({ ...pinned, alongFrom: 'min' });
+    expect(mirrorMortise(pinned, 'thickness')).toEqual({ ...pinned, acrossFrom: 'max', pinFrom: 'max' });
+    expect(Object.keys(mirrorMortise(pinned, 'thickness'))).toEqual(Object.keys(pinned));
+    for (const d of DIMS) expect(mirrorMortise(mirrorMortise(pinned, d), d), d).toEqual(pinned);
+    for (const d of DIMS) expect('pinFrom' in mirrorMortise(m1, d), d).toBe(false);
   });
   it('every face × along pairing: the mirrored part\'s mortise is the world reflection of the original\'s (fu 728; was width/length only)', () => {
     // mirrorPart reflects the world about x = 0 (frames.test); a mortise's prism must follow, corner for corner, whatever role
@@ -533,7 +542,7 @@ describe('stepped mortises (through-tenons spec §4.3, schema 38)', () => {
     const a = { ...m1, haunchSide: 'min' as const, haunchLong: 0.5, haunchDepth: 0.25 };
     expect(sameMortise(m1, a)).toBe(false);
     for (const patch of [{ haunchSide: 'max' }, { haunchLong: 0.75 }, { haunchDepth: 0.5 }]) expect(sameMortise(a, { ...a, ...patch } as Mortise), JSON.stringify(patch)).toBe(false);
-    expect(Object.keys(MORTISE_FIELDS)).toEqual(expect.arrayContaining(['haunchSide', 'haunchLong', 'haunchDepth']));
+    expect(Object.keys(MORTISE_FIELDS)).toEqual(expect.arrayContaining(['haunchSide', 'haunchLong', 'haunchDepth', 'pinDiameter', 'pinAt', 'pinFrom']));
   });
   it('hasStep reads the group', () => {
     expect(hasStep(m1)).toBe(false);

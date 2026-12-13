@@ -19,7 +19,7 @@ const hi: RectTenon = { id: 'r2', end: 'max', length: 1.25, width: 1.5, widthFro
 
 describe('rect tenons: the stored form (apron tenons spec §3.1)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'wedgeMaterial', 'wedgeFat', 'width', 'widthFrom', 'widthInset', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends'].sort());
+    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'wedgeMaterial', 'wedgeFat', 'width', 'widthFrom', 'widthInset', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'pinDiameter', 'pinAt'].sort());
   });
   it('a part with no key reads as none', () => {
     const b = createBoard({ name: 'Leg' });
@@ -59,6 +59,13 @@ describe('rect tenons: mirrors (apron tenons spec §3.1, inv 44)', () => {
     expect(m.map((t) => [t.id, t.end])).toEqual([['r2', 'min'], ['r1', 'max']]);
     expect(mirrorRectTenons([lo], 'width')[0]).toEqual({ ...lo, widthFrom: 'max' });
     expect(mirrorRectTenons([lo], 'thickness')[0]).toEqual({ ...lo, thicknessFrom: 'min' });
+  });
+  it('a drawbore pin has no side: every mirror keeps pinDiameter and pinAt as they are (spec D8, fu 711)', () => {
+    const pinned: RectTenon = { ...lo, pinDiameter: 0.25, pinAt: 0.375 };
+    for (const d of DIMS) {
+      const t = mirrorRectTenons([pinned], d)[0]!;
+      expect([t.pinDiameter, t.pinAt], d).toEqual([0.25, 0.375]);
+    }
   });
   it('an empty list comes back as the same array', () => {
     const e: RectTenon[] = [];
@@ -372,7 +379,7 @@ describe('wedge kerf fields (through-tenons spec §4.2, schema 38)', () => {
     expect(sameRectTenon(lo, w)).toBe(false);
     expect(sameRectTenon(w, { ...w, id: 'z' } as Omit<RectTenon, 'id'>)).toBe(true);
     for (const patch of [{ wedges: 3 }, { wedgeDepth: 0.75 }, { wedgeKerf: 0.0625 }]) expect(sameRectTenon(w, { ...w, ...patch } as RectTenon), JSON.stringify(patch)).toBe(false);
-    expect(Object.keys(RECT_TENON_FIELDS)).toEqual(expect.arrayContaining(['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength']));
+    expect(Object.keys(RECT_TENON_FIELDS)).toEqual(expect.arrayContaining(['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'pinDiameter', 'pinAt']));
   });
   it('mirrors keep the wedge fields unchanged along every dimension; lower is the exact inverse', () => {
     for (const d of DIMS) {

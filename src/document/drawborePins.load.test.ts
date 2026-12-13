@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { CURRENT_VERSION, DocumentError, createBoard, createDocument, migrateDocument } from './document';
+import { mortiseValues, sameMortise } from './mortises';
+import { rectTenonValues, sameRectTenon } from './rectTenons';
+import type { Board, Mortise, RectTenon } from './types';
+
+/** Schema 57 (drawbore pins spec D1, D10, fu 711): a rect tenon's `pinDiameter`/`pinAt` and a mortise's `pinDiameter`/`pinAt`/
+ *  `pinFrom`. All keys of a group or none; a partial or malformed group drops the ENTRY (the wedge rule); the keys are written last. */
+const TENON = {
+  id: 't1', end: 'max', length: 1.5, width: 3, widthFrom: 'min', widthInset: 1, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25,
+  ends: 'round',
+} as const satisfies RectTenon;
+const MORTISE = {
+  id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'min', station: 1, acrossFrom: 'min', inset: 0.5, long: 3, short: 0.5,
+  depth: 1.5, material: 'maple',
+} as const satisfies Mortise;
+const TENON_PIN = { pinDiameter: 0.25, pinAt: 0.625 };
+const MORTISE_PIN = { pinDiameter: 0.25, pinAt: 0.5, pinFrom: 'max' };
+
+const raw = (over: object, version = CURRENT_VERSION) => JSON.parse(JSON.stringify({ ...createDocument('T'), version, ...over }));
+const part = (over: object) => ({ ...createBoard({ id: 'b1', name: 'Leg', material: 'oak', length: 20, width: 3, thickness: 3 }), ...over });
+const load = (over: { t?: object; m?: object }, version = CURRENT_VERSION) =>
+  migrateDocument(raw({ boards: [part({ rectTenons: [{ ...TENON, ...over.t }], mortises: [{ ...MORTISE, ...over.m }] })] }, version));
+const tenonOf = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board).rectTenons?.[0];
+const mortiseOf = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board).mortises?.[0];
+
+describe('schema 57: drawbore pins on a rect tenon and a mortise (fu 711)', () => {
+  it('both groups round-trip exactly, the pin keys written LAST (after `ends` on a tenon, `material` on a mortise)', () => {
+    const d = load({ t: TENON_PIN, m: MORTISE_PIN });
+    expect(tenonOf(d)).toEqual({ ...TENON, ...TENON_PIN });
+    expect(mortiseOf(d)).toEqual({ ...MORTISE, ...MORTISE_PIN });
+    const tk = Object.keys(tenonOf(d)!);
+    const mk = Object.keys(mortiseOf(d)!);
+    expect(tk.slice(-3)).toEqual(['ends', 'pinDiameter', 'pinAt']);
+    expect(mk.slice(-4)).toEqual(['material', 'pinDiameter', 'pinAt', 'pinFrom']);
+    // and again through a second load: the stored form is a fixed point
+    expect(JSON.stringify(migrateDocument(JSON.parse(JSON.stringify(d))))).toBe(JSON.stringify(d));
+  });
+  it('pinFrom min loads as min', () => {
+    expect(mortiseOf(load({ m: { ...MORTISE_PIN, pinFrom: 'min' } }))!.pinFrom).toBe('min');
+  });
+  it('an absent group writes no key', () => {
+    const d = load({});
+    for (const k of ['pinDiameter', 'pinAt']) expect(k in tenonOf(d)!, k).toBe(false);
+    for (const k of ['pinDiameter', 'pinAt', 'pinFrom']) expect(k in mortiseOf(d)!, k).toBe(false);
+  });
+  it.each([
+    ['no pinAt', { pinDiameter: 0.25 }],
+    ['no pinDiameter', { pinAt: 0.5 }],
+    ['a zero diameter', { ...TENON_PIN, pinDiameter: 0 }],
+    ['a negative diameter', { ...TENON_PIN, pinDiameter: -0.25 }],
+    ['a NaN diameter', { ...TENON_PIN, pinDiameter: NaN }],
+    ['a string diameter', { ...TENON_PIN, pinDiameter: '1/4' }],
+    ['a zero pinAt', { ...TENON_PIN, pinAt: 0 }],
+    ['a negative pinAt', { ...TENON_PIN, pinAt: -0.5 }],
+    ['a NaN pinAt', { ...TENON_PIN, pinAt: NaN }],
+    ['an infinite pinAt', { ...TENON_PIN, pinAt: Infinity }],
+  ])('a tenon with %s is dropped; the mortise kept', (_, t) => {
+    // NaN and Infinity cannot survive JSON, so these go straight to the loader (a hand-built object, as an import's parse never makes).
+    const d = migrateDocument({ ...createDocument('T'), boards: [part({ rectTenons: [{ ...TENON, ...t }], mortises: [{ ...MORTISE }] })] });
+    expect(tenonOf(d)).toBeUndefined();
+    expect(mortiseOf(d)).toEqual(MORTISE);
+  });
+  it.each([
+    ['no pinFrom', { pinDiameter: 0.25, pinAt: 0.5 }],
+    ['no pinAt', { pinDiameter: 0.25, pinFrom: 'min' }],
+    ['no pinDiameter', { pinAt: 0.5, pinFrom: 'min' }],
+    ['only pinFrom', { pinFrom: 'min' }],
+    ['a zero diameter', { ...MORTISE_PIN, pinDiameter: 0 }],
+    ['a negative diameter', { ...MORTISE_PIN, pinDiameter: -0.25 }],
+    ['a NaN diameter', { ...MORTISE_PIN, pinDiameter: NaN }],
+    ['a string diameter', { ...MORTISE_PIN, pinDiameter: '1/4' }],
+    ['a zero pinAt', { ...MORTISE_PIN, pinAt: 0 }],
+    ['a NaN pinAt', { ...MORTISE_PIN, pinAt: NaN }],
+    ['a pinFrom of x', { ...MORTISE_PIN, pinFrom: 'x' }],
+    ['a null pinFrom', { ...MORTISE_PIN, pinFrom: null }],
+  ])('a mortise with %s is dropped; the tenon kept', (_, m) => {
+    const d = migrateDocument({ ...createDocument('T'), boards: [part({ rectTenons: [{ ...TENON }], mortises: [{ ...MORTISE, ...m }] })] });
+    expect(mortiseOf(d)).toBeUndefined();
+    expect(tenonOf(d)).toEqual(TENON);
+  });
+  it('a v56 file (no pins) loads and saves at 57, byte for byte as the same file at 57', () => {
+    const a = load({}, 56);
+    expect(CURRENT_VERSION).toBe(57);
+    expect(a.version).toBe(57);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(load({}, 57)));
+  });
+  it('a file at 58 is refused (the gate: a 56 build refuses a 57 file the same way)', () => {
+    expect(() => load({ t: TENON_PIN, m: MORTISE_PIN }, 58)).toThrow(DocumentError);
+    expect(() => load({}, 58)).toThrow(/newer version of Sloyd/i);
+  });
+  it("the values strings: a pin-free entry's string is unchanged, and each pin key tells two entries apart", () => {
+    const { id: _t, ...t } = { ...TENON };
+    const { id: _m, ...m } = { ...MORTISE };
+    expect(rectTenonValues(t)).toBe('max|1.5|3|min|1|0.5|min|0.25|ends=round');
+    expect(mortiseValues(m)).toBe('width|min|length|min|1|min|0.5|3|0.5|1.5|undefined|undefined|undefined|material=maple');
+    expect(rectTenonValues({ ...t, ...TENON_PIN })).toBe('max|1.5|3|min|1|0.5|min|0.25|ends=round|pinDiameter=0.25|pinAt=0.625');
+    expect(mortiseValues({ ...m, ...MORTISE_PIN } as Omit<Mortise, 'id'>))
+      .toBe('width|min|length|min|1|min|0.5|3|0.5|1.5|undefined|undefined|undefined|material=maple|pinDiameter=0.25|pinAt=0.5|pinFrom=max');
+    expect(sameRectTenon(t, { ...t, ...TENON_PIN })).toBe(false);
+    expect(sameRectTenon({ ...t, ...TENON_PIN }, { ...t, ...TENON_PIN, pinAt: 0.5 })).toBe(false);
+    const pinned = { ...m, ...MORTISE_PIN } as Omit<Mortise, 'id'>;
+    expect(sameMortise(pinned, { ...pinned, pinFrom: 'min' })).toBe(false);
+    expect(sameMortise(m, pinned)).toBe(false);
+  });
+});

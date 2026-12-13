@@ -343,6 +343,10 @@ export interface RectTenon {
    *  LONGER side rounded to half circles (a square section is a circle). Present only when round; never `undefined`, never
    *  `'square'`; never with a haunch (a round mortise is never stepped). Seats only in a round-ended mortise (`seatedInMortise`). */
   ends?: 'round';
+  /** A drawbore pin's bore (drawbore pins spec D1, schema 57, fu 711): a bore of `pinDiameter` (> 0), centred on the tenon's width,
+   *  its centre `pinAt` (> 0) from the shoulder toward the tip, square through the tenon's thickness. Both keys or none. */
+  pinDiameter?: number;
+  pinAt?: number;
 }
 
 /**
@@ -444,6 +448,12 @@ export interface Mortise {
   /** Present only on a mortise the loose tenon planner wrote with a picked tenon material (schema 47, fu 900), on BOTH halves of the
    *  pair: a material id in the document's catalog. `looseTenonOf` is its ONE reader (both alike, else part A's); never a joint condition. */
   material?: string;
+  /** A drawbore pin's bore (drawbore pins spec D1, schema 57, fu 711): a bore of `pinDiameter` (> 0), centred on the mortise's long
+   *  span, its centre `pinAt` (> 0) in from the mouth along the mortise's axis, bored square to the mortise's long cheeks, i.e. along
+   *  the across dimension, from that dimension's `pinFrom` side, right through the part. All three keys or none. */
+  pinDiameter?: number;
+  pinAt?: number;
+  pinFrom?: CutFrom;
 }
 
 /**
