@@ -1980,6 +1980,14 @@ function sharedPlansAgree(a: Shape, b: Shape): boolean {
 }
 
 
+/** Planned mortise `planned` with `from`'s drawbore pin keys when it has none of its own (drawbore pins spec D8: Fit again
+ *  carries the OLD mortise's pin onto the refit one), appended in `MORTISE_FIELDS`' order (they are its last). A pin the move
+ *  faults is kept and noted (`mortisePinFaults`), never refused here. */
+function keepMortisePin(planned: Mortise, from: Mortise | null | undefined): Mortise {
+  if (planned.pinDiameter !== undefined || !from || from.pinDiameter === undefined || from.pinAt === undefined || from.pinFrom === undefined) return planned;
+  return { ...planned, pinDiameter: from.pinDiameter, pinAt: from.pinAt, pinFrom: from.pinFrom };
+}
+
 /**
  * Fit the apron again (spec §6.3, §6.4; apron tenons spec §4.3): the CLOSURE of the world apron `apronId` (which must be an
  * apron, `apronOf`; thrown otherwise — the button shows only for one) — the apron itself, every other apron that uses (pairs
@@ -2359,11 +2367,13 @@ function refitAt(doc: SloydDocument, apronId: string, cap: number | null, tell: 
         const leg = worldParts(trial).find((b) => b.id === legAfter.id)!;
         const old = p.m.mortises[i];
         const now = old ? mortisesOf(leg).find((x) => x.id === old.id) : undefined;
-        const mm: Mortise = now && mortisesAgree(now, planM) ? now : { ...planM, id: old?.id ?? planM.id };
+        // Drawbore pins spec D8 (fu 711): a moved mortise keeps its pin (the plan never makes one), before both comparisons.
+        const planP = keepMortisePin(planM, now ?? old);
+        const mm: Mortise = now && mortisesAgree(now, planP) ? now : { ...planP, id: old?.id ?? planM.id };
         const by = claim(mkeyOf(leg, mm), p, leg);
         // By another member or by THIS one at its other end (fu 931 §6): the two plans must agree.
         if (by) {
-          if (!mortisesAgree(mortisesOf(leg).find((x) => x.id === mm.id)!, planM)) return disagree(by, p);
+          if (!mortisesAgree(mortisesOf(leg).find((x) => x.id === mm.id)!, planP)) return disagree(by, p);
         } else if (mm !== now) {
           mortisesWritten.add(holesKey(doc, leg));
           trial = mapWorld(trial, (ws) => ws.map((b) => (b.id !== leg.id ? b

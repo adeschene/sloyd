@@ -5,6 +5,7 @@ import { useStore } from '../store/store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, Mortise, RectTenon } from '../document/document';
 import {
+  DRAWBORE_TEXT, drawboreRefused, mortisePinFaultText, pinKept, tenonPinFaultText,
   MORTISE_FIT_DONE, mortiseFaultText, mortiseLine, rectTenonFaultText, rectTenonGrows, rectTenonLeaning, rectTenonLine, rectTenonShoulders,
   wedgesAcrossGrainNote,
 } from '../document/rectTenonText';
@@ -755,5 +756,116 @@ describe('Tenon ends and Mortise ends (round-edged cut tenons fu 926, spec §8)'
   it('a stepped stored mortise: Mortise ends disabled', () => {
     open(part({ mortises: [{ ...mortise, haunchSide: 'max', haunchLong: 0.25, haunchDepth: 0.25 }] }));
     expect(within(group('Mortise 1')).getByLabelText('Mortise ends')).toBeDisabled();
+  });
+});
+
+describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
+  afterEach(() => cleanup());
+  /** The door with the rail's max-end tenon fitted into Right stile (seated). */
+  const seatedDoor = () => {
+    openAll([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), doorRail()], 'r');
+    act(() => { expect(useStore.getState().addRectTenon('r', 'max', F)).toBeNull(); });
+    act(() => { expect(useStore.getState().mortiseToFit('r', rectTenonsOf(world('r'))[0]!.id)).toBeNull(); });
+  };
+  const block = () => within(group('Tenon at the length max end')).getByRole('group', { name: DRAWBORE_TEXT.heading });
+  const pinOf = () => {
+    const t = rectTenonsOf(world('r'))[0]!, m = mortisesOf(world('R'))[0]!;
+    return { t: [t.pinDiameter, t.pinAt], m: [m.pinDiameter, m.pinAt, m.pinFrom] };
+  };
+
+  it('shows only on a SEATED tenon', () => {
+    open(rail());
+    act(() => { expect(useStore.getState().addRectTenon('p', 'max', F)).toBeNull(); });
+    expect(within(group('Tenon at the length max end')).queryByRole('group', { name: DRAWBORE_TEXT.heading })).toBeNull();
+    cleanup();
+    seatedDoor();
+    expect(within(block()).getByLabelText(DRAWBORE_TEXT.pin)).toHaveValue('');
+    // Unpinned: only the Pin select.
+    expect(within(block()).queryByLabelText(DRAWBORE_TEXT.draw)).toBeNull();
+  });
+
+  it('in a metric project the pins and defaults are metric: 5 to 12 mm, 6 mm suggested, a 1.5 mm draw (spec D7)', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    act(() => useStore.getState().setUnitsDisplay('metric-mm'));
+    const pin = within(block()).getByLabelText(DRAWBORE_TEXT.pin);
+    expect(within(pin).getAllByRole('option').map((o) => o.textContent)).toEqual(['None', '5 mm', '6 mm (suggested)', '8 mm', '10 mm', '12 mm']);
+    await user.selectOptions(pin, String(6 / 25.4));
+    const { t, m } = pinOf();
+    expect(t[0]).toBe(6 / 25.4);
+    expect(m[1]! as number - (t[1]! as number)).toBeCloseTo(1.5 / 25.4, 12);
+    expect(m[1]).toBe(Math.min(rectTenonsOf(world('r'))[0]!.length / 2, 12 / 25.4));
+  });
+
+  it('picking 1/4" (the suggestion on a 1/4" tenon) writes BOTH parts at the defaults in one entry: 1/2" in, a 1/16" draw, the min side', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    const n = useStore.getState().past.length;
+    const pin = within(block()).getByLabelText(DRAWBORE_TEXT.pin);
+    expect(within(pin).getByRole('option', { name: '1/4" (suggested)' })).toBeInTheDocument();
+    await user.selectOptions(pin, String(1 / 4));
+    expect(useStore.getState().past.length).toBe(n + 1);
+    expect(pinOf()).toEqual({ t: [1 / 4, 7 / 16], m: [1 / 4, 1 / 2, 'min'] });
+    expect(within(block()).getByLabelText(DRAWBORE_TEXT.at)).toHaveValue('1/2"');
+    expect(within(block()).getByLabelText(DRAWBORE_TEXT.draw)).toHaveValue('1/16"');
+    expect(within(block()).getByText('Drawbored 1/16"')).toBeInTheDocument();
+    // The sides in the mortised part's face words.
+    const from = within(block()).getByLabelText(DRAWBORE_TEXT.from);
+    expect(within(from).getAllByRole('option').map((o) => o.textContent)).toEqual(['Thickness face — min side', 'Thickness face — max side']);
+  });
+
+  it('the Draw field writes the tenon\'s pinAt (at − draw); Bored from writes the side; None clears both parts', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.draw), '1/8');
+    expect(pinOf()).toEqual({ t: [1 / 4, 3 / 8], m: [1 / 4, 1 / 2, 'min'] });
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.at), '5/8');
+    expect(pinOf()).toEqual({ t: [1 / 4, 1 / 2], m: [1 / 4, 5 / 8, 'min'] });
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.from), 'max');
+    expect(pinOf().m).toEqual([1 / 4, 5 / 8, 'max']);
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), '');
+    expect(pinOf()).toEqual({ t: [undefined, undefined], m: [undefined, undefined, undefined] });
+    expect(within(block()).queryByLabelText(DRAWBORE_TEXT.draw)).toBeNull();
+  });
+
+  it('a refused change shows in the section\'s alert and writes nothing', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.at), '1/4');
+    const doc = useStore.getState().doc;
+    // 1/2" at 1/4" in: the mortise's bore would break into the stile's face (the first part named, in world order).
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 2));
+    expect(useStore.getState().doc).toBe(doc);
+    expect(screen.getByRole('alert')).toHaveTextContent(drawboreRefused('Right stile', mortisePinFaultText('leaves-mortise')));
+    expect(pinOf()).toEqual({ t: [1 / 4, 3 / 16], m: [1 / 4, 1 / 4, 'min'] });
+  });
+
+  it('a pin faulted on the tenon is noted under its row (role status)', () => {
+    seatedDoor();
+    act(() => { expect(useStore.getState().setDrawbore('r', rectTenonsOf(world('r'))[0]!.id, { diameter: 1 / 4, at: 1 / 2, draw: 1 / 16, from: 'min' })).toBeNull(); });
+    // Written by hand past the decider: the tenon's pin into its shoulder.
+    const doc = useStore.getState().doc;
+    act(() => {
+      useStore.setState({ doc: { ...doc, boards: (doc.boards as Board[]).map((b) => (b.id === 'r'
+        ? { ...b, rectTenons: rectTenonsOf(b).map((t) => ({ ...t, pinAt: 1 / 8 })) } : b)) } });
+    });
+    const row = group('Tenon at the length max end');
+    expect(within(row).getByText(pinKept([tenonPinFaultText('leaves-tenon')]))).toBeInTheDocument();
+    expect(within(block()).getByText("Pins don't line up")).toHaveAttribute('role', 'status');
+  });
+  it('a pin faulted on the mortise is noted on the mortise row (role status); the mortise row offers no pin field', () => {
+    seatedDoor();
+    act(() => { expect(useStore.getState().setDrawbore('r', rectTenonsOf(world('r'))[0]!.id, { diameter: 1 / 4, at: 1 / 2, draw: 1 / 16, from: 'min' })).toBeNull(); });
+    const doc = useStore.getState().doc;
+    act(() => {
+      useStore.setState({ doc: { ...doc, boards: (doc.boards as Board[]).map((b) => (b.id === 'R'
+        ? { ...b, mortises: mortisesOf(b).map((m) => ({ ...m, pinAt: 1 / 8 })) } : b)) } });
+      useStore.getState().selectBoard('R');
+    });
+    const row = group('Mortise 1');
+    expect(within(row).getByText(pinKept([mortisePinFaultText('leaves-mortise')]))).toHaveAttribute('role', 'status');
+    expect(within(row).queryByLabelText(DRAWBORE_TEXT.pin)).toBeNull();
   });
 });

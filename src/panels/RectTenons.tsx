@@ -3,12 +3,12 @@ import type { Board, CutFrom, Dimension, Mortise, RectTenon } from '../document/
 import { acrossOf, displayNames, mm, worldParts } from '../document/document';
 import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
-import { relationKey, throughRelations, wedgeGrainRisks, type ThroughRelation } from '../document/mortiseJoints';
-import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
+import { drawbore, mortiseJoints, relationKey, throughRelations, wedgeGrainRisks, type ThroughRelation } from '../document/mortiseJoints';
+import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPinFaults, tenonPlace } from '../document/rectTenons';
 import { looseLockedMortises, type LooseLock } from '../document/looseTenons';
 import { catalogOf } from '../document/materials';
 import { dominoMortiseRow, dominoUnpairedRow, LOOSE_ENDS_ROUND, LOOSE_ENDS_SQUARE, looseMortiseRow } from '../document/looseTenonText';
-import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
+import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisePinFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon } from '../document/aprons';
 import { floorToGrid } from '../document/stretchers';
 import { axisFrame, snapStep, snapToGrid } from '../document/geometry';
@@ -16,12 +16,13 @@ import { endWord, faceOptionText } from '../document/holeText';
 import {
   ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
   rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, haunchOption, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
-  wedgesAcrossGrainNote, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME,
+  wedgesAcrossGrainNote, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, DRAWBORE_TEXT as DT, drawboreText, drawborePinOption, mortisePinFaultText, pinKept, tenonPinFaultText,
 } from '../document/rectTenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
 import { AutoField } from './SplineMiters';
 import { DimensionField } from './DimensionField';
 import { cap } from '../document/textCase';
+import { EPS } from '../document/tolerance';
 
 type End = RectTenon['end'];
 const ENDS: readonly End[] = ['min', 'max'];
@@ -206,9 +207,89 @@ function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorCh
   );
 }
 
+/** A seated tenon's mortise (`mortiseJoints`, world parts): the tenon's world part `a` and tenon `t`, the mortised part `b` and
+ *  mortise `m`. */
+interface Seat { a: Board; t: RectTenon; b: Board; m: Mortise }
+
+/** The Pin select's diameters (drawbore pins spec D6, D7), in the project's units as the wedge and tenon defaults are: 3/16" to
+ *  1/2", or 5 to 12 mm. Stored in inches (mm / 25.4 exact). */
+const pinDiameters = (units: Units): readonly number[] =>
+  isMetric(units) ? [mm(5), mm(6), mm(8), mm(10), mm(12)] : [3 / 16, 1 / 4, 5 / 16, 3 / 8, 1 / 2];
+/** The default draw (spec D7): 1/16", or 1.5 mm. */
+const defaultDraw = (units: Units): number => (isMetric(units) ? mm(1.5) : 1 / 16);
+/** The default station (spec D7): half the tenon's length, at most 1/2" (12 mm). */
+const defaultAt = (t: RectTenon, units: Units): number => Math.min(t.length / 2, isMetric(units) ? mm(12) : 0.5);
+
+/** The diameter the Pin select suggests (spec D7): 1/4", 3/8" on a tenon 1/2" thick or more; never more than a third of the
+ *  tenon's width (the largest listed one within it, else the smallest). */
+function suggestedPin(t: RectTenon, units: Units): number {
+  const metric = isMetric(units);
+  const list = pinDiameters(units);
+  const base = t.thickness >= (metric ? mm(12) : 0.5) - EPS ? (metric ? mm(10) : 3 / 8) : (metric ? mm(6) : 1 / 4);
+  const most = t.width / 3 + EPS;
+  return base <= most ? base : [...list].reverse().find((d) => d <= most) ?? list[0]!;
+}
+
+/**
+ * The Drawbore pin block on a SEATED tenon's row (drawbore pins spec D6, D7): `Pin` (None or a diameter), and while pinned
+ * `From the shoulder` (the mortise's `pinAt`), `Draw` (`mortise.pinAt − tenon.pinAt`, derived, D2) and `Bored from` (the
+ * mortise's across dimension's two sides, in the mortised part's face words). Every change sends the WHOLE spec to the store's
+ * `setDrawbore` (the closure, one undo entry); a select's refusal shows on the section's alert, a field's at the field. Picking a
+ * diameter from None takes the defaults (D7): From the shoulder half the tenon's length, at most 1/2"; Draw 1/16"; the min side.
+ * A pin on one side only reads its side's numbers, the rest at the defaults. The joint's state is noted (`drawboreText`).
+ */
+function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onRefused: (r: string | null) => void }) {
+  const setDrawbore = useStore((s) => s.setDrawbore);
+  const pinId = useId();
+  const fromId = useId();
+  const { a, t, b, m } = seat;
+  const diameter = t.pinDiameter ?? m.pinDiameter;
+  const firstAt = defaultAt(t, units);
+  const DEFAULT_DRAW = defaultDraw(units);
+  const PIN_DIAMETERS = pinDiameters(units);
+  const at = m.pinAt ?? (t.pinAt !== undefined ? t.pinAt + DEFAULT_DRAW : firstAt);
+  const draw = m.pinAt !== undefined && t.pinAt !== undefined ? m.pinAt - t.pinAt : DEFAULT_DRAW;
+  const from: CutFrom = m.pinFrom ?? 'min';
+  const across = acrossOf(m);
+  const send = (patch: Partial<{ diameter: number; at: number; draw: number; from: CutFrom }>) =>
+    setDrawbore(a.id, t.id, { diameter: diameter ?? suggestedPin(t, units), at, draw, from, ...patch });
+  const suggested = suggestedPin(t, units);
+  const listed = diameter === undefined || PIN_DIAMETERS.some((d) => Math.abs(d - diameter) <= EPS) ? [...PIN_DIAMETERS] : [...PIN_DIAMETERS, diameter].sort((x, y) => x - y);
+  const state = drawbore(a, t, b, m);
+  return (
+    <div className="field-grid field-grid-2" role="group" aria-label={DT.heading}>
+      <div className="field field-wide">
+        <label htmlFor={pinId}>{DT.pin}</label>
+        <select id={pinId} className="input" value={diameter === undefined ? '' : String(listed.find((d) => Math.abs(d - diameter) <= EPS))}
+          onChange={(e) => onRefused(e.target.value === '' ? setDrawbore(a.id, t.id, null)
+            : diameter === undefined ? send({ diameter: Number(e.target.value), at: firstAt, draw: DEFAULT_DRAW, from: 'min' })
+              : send({ diameter: Number(e.target.value) }))}>
+          <option value="">{DT.none}</option>
+          {listed.map((d) => <option key={d} value={String(d)}>{drawborePinOption(formatLength(d, units), Math.abs(d - suggested) <= EPS)}</option>)}
+        </select>
+      </div>
+      {diameter !== undefined && <DimensionField label={DT.at} value={at} units={units} onCommit={(v) => send({ at: v }) ?? undefined} />}
+      {diameter !== undefined && <DimensionField label={DT.draw} value={draw} units={units} allowNegative onCommit={(v) => send({ draw: v }) ?? undefined} />}
+      {diameter !== undefined && (
+        <div className="field">
+          <label htmlFor={fromId}>{DT.from}</label>
+          <select id={fromId} className="input" value={from} onChange={(e) => onRefused(send({ from: e.target.value as CutFrom }))}>
+            {SIDES.map((side) => <option key={side} value={side}>{faceOptionText(across, side)}</option>)}
+          </select>
+        </div>
+      )}
+      {state !== null && <p className="field-note field-wide" role={state.state === 'drawbored' ? undefined : 'status'}>{cap(drawboreText(state, units))}</p>}
+    </div>
+  );
+}
+
 /** One stored tenon (every hook above every branch: AngleCuts' crash class). Edits are the store's `updateRectTenon` (the
  *  part grows or shrinks by a Length change; refused only when the edit ADDS a fault), returned to the field as its error. */
-function StoredTenon({ board, tenon, relation, acrossGrain, onRefused }: { board: Board; tenon: RectTenon; relation: ThroughRelation | null; acrossGrain: string | null; onRefused: (r: string | null) => void }) {
+function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
+  board: Board; tenon: RectTenon; relation: ThroughRelation | null; acrossGrain: string | null;
+  /** The mortise the tenon is seated in, or null: the Drawbore pin block shows only on a seated tenon (spec D6). */
+  seat: Seat | null; onRefused: (r: string | null) => void;
+}) {
   const units = useStore((s) => s.doc.units);
   const doc = useStore((s) => s.doc);
   const updateRectTenon = useStore((s) => s.updateRectTenon);
@@ -219,6 +300,8 @@ function StoredTenon({ board, tenon, relation, acrossGrain, onRefused }: { board
   const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, withHaunchDefaults(withWedgeDefaults({ ...draft, ...patch }, units), units)) ?? undefined;
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
   const kept = useMemo(() => rectTenonFaultWords(board, tenon), [board, tenon]);
+  // A faulted drawbore pin is KEPT and noted (spec D4): it draws no bore, the tenon still builds.
+  const pinFaults = useMemo(() => tenonPinFaults(board, tenon).map(tenonPinFaultText), [board, tenon]);
   // A negative shoulder is never printed (fu 744): the kept fault's sentence says what is wrong.
   const shoulders = rectTenonShoulders(board, tenon, units);
   // Mortise to fit's readout and the button's state come from the ONE decision the click runs (`mortiseToFitCheck`, controller
@@ -244,6 +327,8 @@ function StoredTenon({ board, tenon, relation, acrossGrain, onRefused }: { board
       <TenonFields board={board} draft={draft} units={units} onCommit={attempt} onRefused={onRefused} />
       {shoulders !== null && <p className="field-note">{shoulders}</p>}
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}
+      {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults)}</p>}
+      {seat && <DrawborePin seat={seat} units={units} onRefused={onRefused} />}
       {fit && <p className="field-note">{fit.text}</p>}
       <div className="row">
         <button disabled={!fit?.ready} onClick={() => onRefused(mortiseToFit(board.id, tenon.id))}>{MORTISE_TO_FIT}</button>
@@ -309,6 +394,8 @@ function StoredMortise({ board, mortise, index, partner, onRefused }: { board: B
   const updateMortise = useStore((s) => s.updateMortise);
   const removeMortise = useStore((s) => s.removeMortise);
   const kept = useMemo(() => mortiseFaults(board, mortise, bandTypes), [board, mortise, bandTypes]);
+  // The pin is authored on the tenon's row (drawbore pins spec D6); here it is read-only: its line, and a faulted pin noted (D4).
+  const pinFaults = useMemo(() => mortisePinFaults(board, mortise).map(mortisePinFaultText), [board, mortise]);
   const { station, inset, long, short, depth, through } = mortise;
   // A stepped, tilted or twisted mortise can't be round-ended (fu 926, the `round-shape` fault): its Ends select is disabled.
   const endsLocked = hasStep(mortise) || (mortise.tiltAlong ?? 0) !== 0 || (mortise.tiltAcross ?? 0) !== 0 || (mortise.twist ?? 0) !== 0;
@@ -333,6 +420,7 @@ function StoredMortise({ board, mortise, index, partner, onRefused }: { board: B
         <p className="field-note">{row}</p>
         <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
         {partner === null && kept.length > 0 && <p className="field-note" role="status">{mortiseKept(kept, { board, mortise })}</p>}
+        {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults)}</p>}
         <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
       </div>
     );
@@ -341,6 +429,7 @@ function StoredMortise({ board, mortise, index, partner, onRefused }: { board: B
     <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
       <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
       {kept.length > 0 && <p className="field-note" role="status">{mortiseKept(kept, { board, mortise })}</p>}
+      {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults)}</p>}
       <div className="field-grid field-grid-2">
         <DimensionField label={MF.station} value={station} min={0} units={units} onCommit={(v) => attempt({ station: v })} />
         <DimensionField label={MF.inset} value={inset} min={0} units={units} onCommit={(v) => attempt({ inset: v })} />
@@ -488,6 +577,19 @@ export function RectTenons({ board }: { board: Board }) {
   const relations = useMemo(() => (tenons.length === 0 ? null : throughRelations(flatDocument(doc).boards, doc.bandTypes)), [doc, tenons.length]);
   // fu 752: a wedged tenon whose wedges spread across its through receiver's grain (`wedgeGrainRisks`, THE rule), the receiver
   // by display name. Once per document; a part with no wedged tenon computes nothing.
+  // Drawbore pins spec D6: the mortise each of this part's tenons is seated in (THE recogniser, `mortiseJoints`), once per
+  // document; a part with no tenon computes nothing.
+  const seats = useMemo(() => {
+    if (tenons.length === 0) return null;
+    const f = flatDocument(doc);
+    const out = new Map<string, Seat>();
+    for (const j of mortiseJoints(f)) {
+      const a = f.boards[j.tenonPart]!, b = f.boards[j.mortisePart]!;
+      if (a.id !== board.id) continue;
+      out.set(j.tenon, { a, t: rectTenonsOf(a).find((x) => x.id === j.tenon)!, b, m: mortisesOf(b).find((x) => x.id === j.mortise)! });
+    }
+    return out;
+  }, [doc, board.id, tenons.length]);
   const wedged = tenons.some((t) => t.wedges !== undefined);
   const acrossGrain = useMemo(() => {
     if (!wedged) return null;
@@ -503,7 +605,7 @@ export function RectTenons({ board }: { board: Board }) {
     <>
       <h3>Tenons{tenons.length > 0 && <span className="h3-count"> · {tenons.length}</span>}</h3>
       {tenons.map((t) => <StoredTenon key={t.id} board={board} tenon={t} relation={relations?.get(relationKey(board.id, t.id)) ?? null}
-        acrossGrain={acrossGrain?.get(relationKey(board.id, t.id)) ?? null} onRefused={setTenonError} />)}
+        acrossGrain={acrossGrain?.get(relationKey(board.id, t.id)) ?? null} seat={seats?.get(t.id) ?? null} onRefused={setTenonError} />)}
       {free && <AddTenon board={board} onRefused={setTenonError} />}
       {tenonError && <p className="field-error" role="alert">{tenonError}</p>}
       <h3>Mortises{mortises.length > 0 && <span className="h3-count"> · {mortises.length}</span>}</h3>

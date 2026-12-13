@@ -169,7 +169,7 @@ export function rectTenonLine(b: Board, t: RectTenon, units: Units, vertical = t
 }
 
 /** A faulted drawbore pin on a tenon (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. */
-function tenonPinFaultText(f: TenonPinFault): string {
+export function tenonPinFaultText(f: TenonPinFault): string {
   switch (f) {
     case 'leaves-tenon': return "The pin's bore would run out of the tenon — move it nearer the middle of the tenon's length.";
     case 'too-wide': return 'The pin is too fat for the tenon — choose a smaller pin.';
@@ -177,7 +177,7 @@ function tenonPinFaultText(f: TenonPinFault): string {
 }
 
 /** A faulted drawbore pin on a mortise (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. */
-function mortisePinFaultText(f: MortisePinFault): string {
+export function mortisePinFaultText(f: MortisePinFault): string {
   switch (f) {
     case 'leaves-mortise': return "The pin's bore would run out past the mortise — move it nearer the middle of the mortise's depth.";
     case 'too-wide': return 'The pin is too fat for the mortise — choose a smaller pin.';
@@ -188,7 +188,7 @@ function mortisePinFaultText(f: MortisePinFault): string {
 
 /** A seated joint's drawbore words (drawbore pins spec D9; fu 711; a draft for the copy review): `drawbored <draw>`, `pins don't
  *  line up` or `pinned on one side only`. */
-function drawboreText(d: Drawbore, units: Units): string {
+export function drawboreText(d: Drawbore, units: Units): string {
   return d.state === 'drawbored' ? `drawbored ${formatLength(d.draw, units)}` : d.state === 'misaligned' ? "pins don't line up" : 'pinned on one side only';
 }
 
@@ -428,6 +428,22 @@ export const rectTenonGrows = (length: number, units: Units) =>
   `The part grows by ${formatLength(length, units)} — its length includes the tenon.`;
 
 const more = (n: number) => (n > 1 ? ` (and ${n - 1} more)` : '');
+
+// ---- Drawbore pin authoring (drawbore pins spec D6, D7; fu 711; drafts for the copy review) ------------------------------
+
+/** The Drawbore pin block's heading and field labels (spec D6). */
+export const DRAWBORE_TEXT = {
+  heading: 'Drawbore pin', pin: 'Pin', at: 'From the shoulder', draw: 'Draw', from: 'Bored from', none: 'None',
+} as const;
+/** A diameter option the defaults suggest (spec D7). */
+export const drawborePinOption = (d: string, suggested: boolean) => (suggested ? `${d} (suggested)` : d);
+/** `setDrawbore` on a tenon that is not seated in a mortise (spec D6: a pin crosses both parts). */
+export const DRAWBORE_NOT_SEATED = 'Seat the tenon in a mortise first — a drawbore pin crosses both parts.';
+/** `setDrawbore` refused: the pin would gain a fault on `part` (spec D4, D6), with the fault's own sentence. */
+export const drawboreRefused = (part: string, why: string) => `Can't pin ${part}: ${why}`;
+/** The note under a pinned tenon or mortise whose pin is faulted (spec D4: kept and noted, never refused after the fact). */
+export const pinKept = (words: readonly string[]) =>
+  `${words[0]!}${more(words.length)} The pin's bore isn't drawn until it is fixed.`;
 /** The note under a stored tenon with a KEPT fault (spec §3.2, inv 67: a faulted tenon builds nothing). */
 export const rectTenonKept = (words: readonly string[]) =>
   `${words[0]!}${more(words.length)} This tenon builds nothing until it is fixed.`;

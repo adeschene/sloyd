@@ -39,9 +39,10 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile, stoppedChamferOf } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, pruneHardwareLinks, sameHardware, withHardwareLink, withRememberedHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
-import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
+import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, hasTenonPin, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPinFaults, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
-import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
+import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, hasMortisePin, mortiseFaults, mortisePinFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
+import { mortiseJointsOf, type MortiseJoint } from '../document/mortiseJoints';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
 import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots, withBiscuitSlots } from '../document/biscuitSlots';
@@ -67,7 +68,7 @@ import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
-import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
+import { DRAWBORE_NOT_SEATED, MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, drawboreRefused, mortiseFaultText, mortisePinFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst, tenonPinFaultText } from '../document/rectTenonText';
 import { newCamType, type HardwareTarget } from '../document/hardware';
 import { camPairRows } from '../document/camBolt';
 import type { BiscuitSize } from '../document/types';
@@ -756,6 +757,19 @@ interface StoreState {
    * `holesZoneRefusal`). The refusal sentence, or the plan. Edits nothing; throws for a stale part or tenon id, as the plan.
    */
   mortiseToFitCheck: (boardId: string, tenonId: string) => FitPlan | string;
+  /**
+   * Drawbore pin (drawbore pins spec D6, fu 711) on rect tenon `tenonId` of the WORLD part `tenonPartId` and the mortise it is
+   * seated in (`mortiseJoints`): `spec` writes the tenon's `pinDiameter = diameter`, `pinAt = at − draw` (the draw is derived,
+   * never stored, D2) and the mortise's `pinDiameter`, `pinAt = at`, `pinFrom = from` (a side of the mortised part's across
+   * dimension, as the TARGET joint's world part sees it); null clears both groups. Written on the CLOSURE (`drawborePlan`):
+   * every seated joint whose tenon or mortise shares storage with a member (one Shape or one stored part, inv 45), so a
+   * linked piece never ends pinned on one side only; in ONE `edit` through `mapWorld`, ONE undo entry, held points re-judged
+   * (inv 24: the bores add snap points). Refused, before `edit()`, for a tenon seated in no mortise (`DRAWBORE_NOT_SEATED`) and
+   * for a pin fault the write would ADD on any part (`tenonPinFaults`, `mortisePinFaults`; `drawboreRefused`, the part by its
+   * display name). Identical values are a no-op that pushes no entry (inv 4). Null and nothing done while exploded (inv 47) or
+   * gesturing, and for a stale part or tenon id.
+   */
+  setDrawbore: (tenonPartId: string, tenonId: string, spec: DrawboreSpec | null) => string | null;
   /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new curve is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
   /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. A curve edit that turns a profile swept is judged on that profile too. */
@@ -1175,6 +1189,8 @@ export interface RectTenonInput {
   haunchFrom?: RectTenon['haunchFrom']; haunchInset?: number; haunchLength?: number;
   /** Round ends (fu 926): ABSENT means square, like the wedges and the haunch (the panel's draft carries a stored one). */
   ends?: 'round';
+  // No drawbore pin keys (drawbore pins spec D8): `setDrawbore` is the pin's one writer, and a tenon edit keeps the stored pin
+  // (`keepPin`), so a field edit can never unpin one half of a drawbored joint.
 }
 
 /** Add tenon's decision (fu 749: `addRectTenon` and `addRectTenonCheck` both run it, so the readout is the click's) on `doc`
@@ -1232,6 +1248,11 @@ function keepUnchangedPlacement(b: Board, cur: RectTenon, t: RectTenonInput, pla
   };
 }
 
+/** `next` with `cur`'s drawbore pin keys (drawbore pins spec D8), appended in `RECT_TENON_FIELDS`' order (they are its last). */
+function keepPin(cur: RectTenon, next: RectTenon): RectTenon {
+  return cur.pinDiameter === undefined || cur.pinAt === undefined ? next : { ...next, pinDiameter: cur.pinDiameter, pinAt: cur.pinAt };
+}
+
 /** The fields Add mortise takes (hand-placed tenons spec §4): the frame and the placement; slopes and twist are never written. */
 export type MortiseInput = Pick<Mortise, 'face' | 'from' | 'along' | 'alongFrom' | 'station' | 'acrossFrom' | 'inset' | 'long' | 'short' | 'depth' | 'through'> & {
   /** Round ends (fu 926): `'round'` writes `ends: 'round'`; absent or `null` a square mortise. */
@@ -1260,6 +1281,113 @@ function onePerTarget(doc: SloydDocument, ids: Iterable<string>): Set<string> {
     out.add(id);
   }
   return out;
+}
+
+/** A drawbore's authored numbers (drawbore pins spec D6): the pin's diameter, its centre `at` in from the mortise's mouth, the
+ *  `draw` (the tenon's bore that much nearer its shoulder) and the side of the mortised part's across dimension it is bored from. */
+type DrawboreSpec = { diameter: number; at: number; draw: number; from: CutFrom };
+
+/** Who OWNS a world part's stored features (inv 45): its Shape when it uses one, else its stored part (`storageKey`, every
+ *  placement of one definition's part), else itself. Prefixed, so a Shape id never collides with a storage key. */
+const featureOwner = (doc: SloydDocument, b: Board): string =>
+  (b.shape !== undefined ? `shape:${b.shape}` : `part:${storageKey(doc, b.id) ?? b.id}`);
+
+/**
+ * `setDrawbore`'s decision (drawbore pins spec D4, D6) on `doc`: the next document (the SAME one for a no-op), the refusal, or
+ * null for a stale part or tenon id. Pure.
+ * - The target: the seated joint of tenon `tenonId` of world part `tenonPartId` (`mortiseJointsOf` on the world parts).
+ * - The CLOSURE: from the target, every seated joint whose tenon or mortise is the SAME STORED FEATURE as a member's
+ *   (`featureOwner` + feature id; never proximity), added until nothing new joins.
+ * - ONE writer per owner (a mirrored user written beside its mate would lower `pinFrom` to the other side and the two writes
+ *   would disagree): the first world part met in closure order, the target's mortised part first, then its tenon part. Every
+ *   member's tenon and mortise is written on its owner's writer; every other user carries it through the lowering.
+ * - `from` (Claude's call): the target's mortise takes it as seen on the target's own world part; a member's mortise with
+ *   ANOTHER owner takes the same side name on ITS writer's world part (there is no shared world side between two different
+ *   mortises' across dimensions; each is bored right through, so the side changes only where the bore is entered).
+ * - Refused when any pinned feature of any world part gains a pin fault it did not have (a written Shape's every user is
+ *   judged, a seated user or not), naming the first such part.
+ */
+function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: string, spec: DrawboreSpec | null): SloydDocument | string | null {
+  const world = worldParts(doc);
+  const part = world.find((b) => b.id === tenonPartId);
+  if (!part || !rectTenonsOf(part).some((t) => t.id === tenonId)) return null;
+  const joints = mortiseJointsOf(world, doc.bandTypes);
+  const target = joints.find((j) => world[j.tenonPart]!.id === tenonPartId && j.tenon === tenonId);
+  if (!target) return DRAWBORE_NOT_SEATED;
+  const owner = (i: number) => featureOwner(doc, world[i]!);
+  const tKey = (j: MortiseJoint) => `${owner(j.tenonPart)}\u0000t\u0000${j.tenon}`;
+  const mKey = (j: MortiseJoint) => `${owner(j.mortisePart)}\u0000m\u0000${j.mortise}`;
+  const members: MortiseJoint[] = [target];
+  const keys = new Set([tKey(target), mKey(target)]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const j of joints) {
+      if (members.includes(j) || (!keys.has(tKey(j)) && !keys.has(mKey(j)))) continue;
+      members.push(j);
+      keys.add(tKey(j));
+      keys.add(mKey(j));
+      grew = true;
+    }
+  }
+  const writerOf = new Map<string, number>();
+  const writer = (i: number) => { const o = owner(i); if (!writerOf.has(o)) writerOf.set(o, i); return writerOf.get(o)!; };
+  const writes = new Map<number, { tenons: Set<string>; mortises: Set<string> }>();
+  const at = (i: number) => { let w = writes.get(i); if (!w) writes.set(i, w = { tenons: new Set(), mortises: new Set() }); return w; };
+  for (const j of members) {
+    at(writer(j.mortisePart)).mortises.add(j.mortise);
+    at(writer(j.tenonPart)).tenons.add(j.tenon);
+  }
+  const pinTenon = (t: RectTenon): RectTenon => {
+    if (spec === null) {
+      if (!hasTenonPin(t)) return t;
+      const { pinDiameter: _d, pinAt: _a, ...rest } = t;
+      return rest;
+    }
+    const pinAt = spec.at - spec.draw;
+    return t.pinDiameter === spec.diameter && t.pinAt === pinAt ? t : { ...t, pinDiameter: spec.diameter, pinAt };
+  };
+  const pinMortise = (m: Mortise): Mortise => {
+    if (spec === null) {
+      if (!hasMortisePin(m)) return m;
+      const { pinDiameter: _d, pinAt: _a, pinFrom: _f, ...rest } = m;
+      return rest;
+    }
+    return m.pinDiameter === spec.diameter && m.pinAt === spec.at && m.pinFrom === spec.from ? m
+      : { ...m, pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: spec.from };
+  };
+  const next = mapWorld(doc, (w) => w.map((b, i) => {
+    const ws = writes.get(i);
+    if (!ws) return b;
+    const ts = rectTenonsOf(b).map((t) => (ws.tenons.has(t.id) ? pinTenon(t) : t));
+    const ms = mortisesOf(b).map((m) => (ws.mortises.has(m.id) ? pinMortise(m) : m));
+    const tDone = ts.every((t, k) => t === rectTenonsOf(b)[k]);
+    const mDone = ms.every((m, k) => m === mortisesOf(b)[k]);
+    if (tDone && mDone) return b;
+    const withT = tDone ? b : withRectTenons(b, ts);
+    return mDone ? withT : withMortises(withT, ms);
+  }));
+  if (next === doc) return doc;
+  // A pin fault the write ADDS (spec D4), on every world part: a Shape's or a definition's every user is judged.
+  const names = displayNames(doc);
+  const before = new Map(world.map((b) => [b.id, b]));
+  for (const a of worldParts(next)) {
+    const b0 = before.get(a.id)!;
+    for (const t of rectTenonsOf(a)) {
+      if (!hasTenonPin(t)) continue;
+      const t0 = rectTenonsOf(b0).find((x) => x.id === t.id);
+      const had = new Set(t0 ? tenonPinFaults(b0, t0) : []);
+      const gained = tenonPinFaults(a, t).find((f) => !had.has(f));
+      if (gained) return drawboreRefused(names.get(a.id) ?? a.name, tenonPinFaultText(gained));
+    }
+    for (const m of mortisesOf(a)) {
+      if (!hasMortisePin(m)) continue;
+      const m0 = mortisesOf(b0).find((x) => x.id === m.id);
+      const had = new Set(m0 ? mortisePinFaults(b0, m0) : []);
+      const gained = mortisePinFaults(a, m).find((f) => !had.has(f));
+      if (gained) return drawboreRefused(names.get(a.id) ?? a.name, mortisePinFaultText(gained));
+    }
+  }
+  return next;
 }
 
 /** The world parts sharing `b`'s storage: its Shape's users, or every placement of its stored part (levelEnds' rule). */
@@ -3467,7 +3595,9 @@ export const useStore = create<StoreState>((set, get) => {
       if (!board || !cur) return null;
       const placed = rectTenonOf(board, tenonId, cur.end, t);
       if (!placed) return rectTenonFaultText('size');
-      const next = keepUnchangedPlacement(board, cur, t, placed);
+      // The drawbore pin (spec D8) is never an input: a tenon edit keeps the stored one (`setDrawbore` is its one writer). A pin
+      // the edit faults is KEPT and noted (spec D4), never refused here.
+      const next = keepPin(cur, keepUnchangedPlacement(board, cur, t, placed));
       if (sameRectTenon(cur, next)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const grown = growForTenon(doc0, boardId, cur.end, next.length - cur.length, (b) => rectTenonsOf(b).map((x) => (x.id === tenonId ? next : x)));
       if (typeof grown === 'string') return grown;
@@ -3601,6 +3731,16 @@ export const useStore = create<StoreState>((set, get) => {
       if (slot) return slot;
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? withMortises(b, mortisesOf(b).map((x) => (x.id === mortiseId ? next : x))) : b)));
+      judgeHeld();
+      return null;
+    },
+    // Drawbore pins (spec D6): decided whole on the current document (`drawborePlan`), then ONE edit; held points re-judged.
+    setDrawbore: (tenonPartId, tenonId, spec) => {
+      if (readOnly() || get().gesturing) return null;
+      const plan = drawborePlan(get().doc, tenonPartId, tenonId, spec);
+      if (plan === null) return null;
+      if (typeof plan === 'string') return plan;
+      edit(() => plan);
       judgeHeld();
       return null;
     },
