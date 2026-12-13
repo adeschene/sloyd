@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Session 2026-12-13g (fu 1066; no schema change; the user: "go ahead with 1066"):** MERGED `547ccb0f` (the named remedy, Claude's call; browser check rows 36–38). Owed: the deploy decision.
 - **Session 2026-12-13f (fu 1065; no schema change; the user: "go ahead with 1065"):** DEPLOYED 2026-12-13 at `d9b188aa`, `index-CVfNvOhE.js` (merge `980f95b4`; two pins spec §6, Claude's call; browser check rows 31–35). Owed: nothing.
 - **Session 2026-12-13e (fu 1063; SCHEMA 58; the user: "go ahead with 1063"):** DEPLOYED 2026-12-13 at `7b56260b`, `index-DhOHuyUz.js`, merge `e85f691b` (spec `docs/superpowers/specs/2026-12-13-sloyd-two-pins-design.md`, every call Claude's, T7's grid rounding amended in the build; browser check rows 24–30). Owed: fu 1064 (diagonal stagger), 1065 (corner pair limit), 1066 (select refusal placement) are open, ask first.
 - **Session 2026-12-13d (fu 1062; no schema change; the user: "go ahead with 1062"):** DEPLOYED 2026-12-13 at `c40d4f2f`, `index-B7fTXMt2.js` (merge `8110c627`; design in the entry, Claude's call; browser check `docs/browser-verification-drawbore.md` rows 20–23). Owed: nothing.
@@ -14194,3 +14195,4 @@ tenon block, often off-screen while the user is looking at the first end's choic
 under itself. Since fu 711. Remedy to weigh: show a select's refusal under its own Drawbore pin block.
 **Status:** open (small; ask first).
 **Status:** BUILT 2026-12-13 on `select-refusal-1066`, Claude's call (the user: "go ahead with 1066"): the named remedy, as named. `DrawborePin` keeps its own refusal, shown as an alert inside the refused select's own field (`Pin`, `Pins`, `Bored from`, `Pin runs`), and clears the section's line; any change to either half retires it (`RectTenons`' rule), a successful choice too. Other tenon controls (wedges, Mortise to fit, Remove) keep the section's line. Mutations: the retire effect, the control the alert sits under, a success keeping the refusal: each caught.
+**Status:** MERGED 2026-12-13 `547ccb0f` (master); not deployed (no schema change: deploying needs the user's "merge and deploy"). Full suite 19751 passed (3 todo), 673 files; build clean. Browser check `docs/browser-verification-drawbore.md` rows 36–38, all PASS.
