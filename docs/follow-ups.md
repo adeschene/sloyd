@@ -14137,6 +14137,7 @@ apron to a linked table whose leg Shape's mortise is pinned reuses that mortise,
 it reads `half` until the user pins it, which writes the closure. Recognised and worded as such; nothing faults. A
 possible remedy, to measure first: `addApron` offering the shared pin to the new tenon.
 **Status:** open (small; ask first).
+**Status:** DESIGN 2026-12-13, Claude's call (the user: "go ahead with 1062"). The named remedy was measured first; it is sound but too narrow. The gap is any action that creates a seated joint sharing a tenon's or a mortise's STORAGE with an already-DRAWBORED joint: Add apron onto a pinned leg Shape, and linked aprons whose shared tenon is pinned meeting a new unpinned mortise. Fix: `carryDrawbore(before, after)` (document, beside `drawborePlan`). For each seated joint of `after` that is `half` and was not a seated joint of `before`, take the pin of a drawbored joint sharing its storage (diameter, `at` = mortise `pinAt`, draw, from, offset, depth) and run `drawborePlan` with it, inside the SAME edit (one undo entry). A refusal leaves that joint unpinned (the half note stays) and never refuses the action. Only drawbored sources are copied (a half source has no draw to copy). It is called from every store action that can create such a joint (surveyed in the build).
 
 **1063. Two drawbore pins per tenon (split from fu 1058).** A wide tenon takes two pins. This is a model change: a pin list with
 spacing, and the closure, stagger and stopped depth for each pin. Weigh it against fu 1062 and the corner stagger.
