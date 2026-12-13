@@ -14124,6 +14124,9 @@ no drawing calls the pin out.
 - fu 894: `Make it stopped`, its title and the withheld note.
 - fu 711: the `Drawbore pin` block (`Pin`, `<d> (suggested)`, `From the shoulder`, `Draw`, `Bored from`), the joint states, the
   tenon and mortise line clauses, the pin fault notes, the refusals.
+- fu 1058: `Pin runs`, `Right through`, `Stopped`, `Bore depth`; the two cover notes (`The pin's far end comes out under <part>.`,
+  `The pin's entry is under <part>.`); the mortise line's `stopped <d> deep from the <dim> <side> side`; the `stops-short` and
+  `breaks-out` fault texts.
 **Status:** open (copy review with the user).
 
 **1062. A joint added onto an already-pinned shared mortise reads "pinned on one side only" (fu 711 D11 probe).** Adding the back
