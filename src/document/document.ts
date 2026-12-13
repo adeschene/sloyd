@@ -422,8 +422,15 @@ export type { Section, SectionAxis } from './section';
  * do: `validateRectTenons` and `validateMortises` rebuild each tenon and mortise from known keys and drop both pin groups (and a
  * stopped pin's depth), so a drawbored joint is quietly unpinned (its bores vanish from the model, the drawings and the plans, silently) and its next autosave
  * loses them for good. So a v57 file must be refused by a v56 build.
+ * v58 (spec `2026-12-13-sloyd-two-pins-design.md`, fu 1063, T1, T2): a PAIR of drawbore pins, a rect tenon's and a mortise's
+ * optional `pinSpacing` (finite, > 0, only beside the pin group; centre to centre, across the tenon's width / along the mortise's
+ * long span, symmetric about the `pinOffset` centre; absent = one pin); a malformed one, or one without its group, drops the ENTRY
+ * (the pin group's rule); field-only, no step (absent means one pin). Harm a v57 build would do: `validateRectTenons` and
+ * `validateMortises` rebuild each tenon and mortise from known keys and drop `pinSpacing`, so a two-pin joint quietly loads as one
+ * pin at the pair's centre, still reads drawbored, and its next autosave loses the second pin for good. So a v58 file must be
+ * refused by a v57 build.
  */
-export const CURRENT_VERSION = 57;
+export const CURRENT_VERSION = 58;
 
 export class DocumentError extends Error {
   /**
@@ -830,7 +837,7 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
  * first wins), a wedge group that is partial or malformed (`wedges` not 1, 2 or 3; `wedgeDepth` or `wedgeKerf` not positive), and a
  * haunch group that is partial or malformed (`haunchFrom` not min | max, `haunchInset` not finite and >= 0 (0 is real), `haunchLength` not positive),
  * and a drawbore pin group that is partial or malformed (`pinDiameter` or `pinAt` not positive, a `pinOffset` without the group,
- * not finite or zero; schema 57, fu 711).
+ * not finite or zero; schema 57, fu 711; a `pinSpacing` without the group, not finite or not > 0, schema 58, fu 1063).
  * A FAULTED but well-formed tenon (too long, too wide, a kerf deeper than the tenon) is KEPT. Ids are scoped to this board (invariant 33).
  * Rebuilt field by field, in canonical order (`withRectTenons`).
  */
@@ -862,6 +869,9 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
     if (pinKeys !== 0 && (pinKeys !== 2 || !positive(t.pinDiameter) || !positive(t.pinAt))) continue;
     // Its offset across the width (D11): only beside the group, finite and non-zero (0 is never written); else the entry drops.
     if (t.pinOffset !== undefined && (pinKeys !== 2 || !pinOffsetOk(t.pinOffset))) continue;
+    // A pair's spacing (two pins spec T1, T2, fu 1063; schema 58): only beside the group, finite and > 0; else the entry drops (the
+    // group's rule: dropping only the key would quietly turn a pair into one pin, the very loss the bump exists for).
+    if (t.pinSpacing !== undefined && (pinKeys !== 2 || !positive(t.pinSpacing))) continue;
     if (ends.has(t.end)) continue;
     ends.add(t.end);
     out.push({
@@ -874,6 +884,7 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
       ...(t.ends === 'round' ? { ends: 'round' as const } : {}),
       ...(pinKeys === 2 ? { pinDiameter: t.pinDiameter as number, pinAt: t.pinAt as number } : {}),
       ...(t.pinOffset !== undefined ? { pinOffset: t.pinOffset as number } : {}),
+      ...(t.pinSpacing !== undefined ? { pinSpacing: t.pinSpacing as number } : {}),
     });
   }
   return out.length ? withRectTenons({} as Pick<Board, 'rectTenons'>, out).rectTenons : undefined;
@@ -886,7 +897,7 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
  * and not a finite non-zero number (a stored zero is never written), and a partial or malformed step group (`haunchSide` not min | max,
  * `haunchLong` or `haunchDepth` not positive), and a partial or malformed drawbore pin group (`pinDiameter` or `pinAt` not positive,
  * `pinFrom` not min | max, a `pinOffset` without the group, not finite or zero; schema 57, fu 711; a `pinDepth` without the group, not a
- * number or not positive, fu 1058). A FAULTED but well-formed mortise (a tilt past 45 degrees,
+ * number or not positive, fu 1058; a `pinSpacing` without the group, not finite or not > 0, schema 58, fu 1063). A FAULTED but well-formed mortise (a tilt past 45 degrees,
  * a section too big for the face) is KEPT. Ids are scoped to this board (invariant 33). Stored order.
  */
 function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): Mortise[] | undefined {
@@ -922,6 +933,8 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     if (m.pinOffset !== undefined && (pinKeys !== 3 || !pinOffsetOk(m.pinOffset))) continue;
     // A STOPPED pin's depth (stopped pin spec S1, fu 1058; still schema 57): only beside the group, finite and positive; else the entry drops.
     if (m.pinDepth !== undefined && (pinKeys !== 3 || !positive(m.pinDepth))) continue;
+    // A pair's spacing (two pins spec T1, T2, fu 1063; schema 58): only beside the group, finite and > 0; else the entry drops.
+    if (m.pinSpacing !== undefined && (pinKeys !== 3 || !positive(m.pinSpacing))) continue;
     out.push({
       id: takeId(m.id, seen), face, from: m.from, along, alongFrom: m.alongFrom, station: m.station, acrossFrom: m.acrossFrom,
       inset: m.inset, long: m.long, short: m.short,
@@ -937,6 +950,7 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
       ...(pinKeys === 3 ? { pinDiameter: m.pinDiameter as number, pinAt: m.pinAt as number, pinFrom: m.pinFrom as CutFrom } : {}),
       ...(m.pinOffset !== undefined ? { pinOffset: m.pinOffset as number } : {}),
       ...(m.pinDepth !== undefined ? { pinDepth: m.pinDepth as number } : {}),
+      ...(m.pinSpacing !== undefined ? { pinSpacing: m.pinSpacing as number } : {}),
     });
   }
   return out.length ? out : undefined;

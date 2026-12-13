@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AngleCut, Board, HoleRow, Mortise, RectTenon, SloydDocument } from './types';
 import { createBoard, flatDocument } from './document';
-import { builtRectTenons, mirrorRectTenons, rectTenonFaults, tenonPinFaults, tenonPinHole } from './rectTenons';
-import { mirrorMortise, mortiseFaults, mortisePinFaults, mortisePinHole, withMortises } from './mortises';
+import { builtRectTenons, mirrorRectTenons, rectTenonFaults, tenonPinFaults, tenonPinAxis } from './rectTenons';
+import { mirrorMortise, mortiseFaults, mortisePinFaults, mortisePinAxis, withMortises } from './mortises';
 import { boardHoles, type Hole } from './holes';
 import { geometryKey, partGeometry } from './bodies';
 import { defaultPinOffset, pinHoles } from './drawbore';
@@ -146,18 +146,18 @@ describe('mortisePinFaults (D4)', () => {
 describe('the derived bores (D5)', () => {
   it('a tenon\'s bore: centred on the width, pinAt from the shoulder, through the tenon\'s thickness only, mouth on its cheek', () => {
     const { b, t } = apron(PIN);
-    const h = tenonPinHole(b, t)!;
+    const h = tenonPinAxis(b, t)!;
     expect(h).toEqual({ row: 'pin:t', index: 0, axis: 'thickness', dir: 1, centre: [9.5, 1.5, 0.25], radius: 0.125, depth: 0.25, through: true, bit: [0, 0, 1], reach: 0.25 });
     // The min end: toward the tip is −x.
     const lo = apron({ end: 'min', ...PIN });
-    expect(tenonPinHole(lo.b, lo.t)!.centre).toEqual([0.5, 1.5, 0.25]);
+    expect(tenonPinAxis(lo.b, lo.t)!.centre).toEqual([0.5, 1.5, 0.25]);
   });
 
   it('a mortise\'s bore: pinAt in from the mouth on the centre line, along the across dimension from pinFrom, right through', () => {
     const { b, m } = leg(MPIN);
-    expect(mortisePinHole(b, m)).toEqual({ row: 'pin:m', index: 0, axis: 'thickness', dir: 1, centre: [10, 0.5, 0], radius: 0.125, depth: 1.5, through: true, bit: [0, 0, 1], reach: 1.5 });
+    expect(mortisePinAxis(b, m)).toEqual({ row: 'pin:m', index: 0, axis: 'thickness', dir: 1, centre: [10, 0.5, 0], radius: 0.125, depth: 1.5, through: true, bit: [0, 0, 1], reach: 1.5 });
     const max = leg({ ...MPIN, pinFrom: 'max' });
-    const h = mortisePinHole(max.b, max.m)!;
+    const h = mortisePinAxis(max.b, max.m)!;
     expect([h.dir, h.centre, h.bit]).toEqual([-1, [10, 0.5, 1.5], [0, 0, -1]]);
   });
 
@@ -408,10 +408,10 @@ describe('the words (D9)', () => {
 
 describe('D11: the pin offsets on the bores', () => {
   it('a mortise\'s bore moves pinOffset along the frame\'s long, away from the alongFrom end', () => {
-    expect(mortisePinHole(leg({ ...MPIN, pinOffset: 0.5 }).b, { ...MORTISE, ...MPIN, pinOffset: 0.5 })!.centre).toEqual([10.5, 0.5, 0]);
-    expect(mortisePinHole(leg({ ...MPIN, pinOffset: -0.5 }).b, { ...MORTISE, ...MPIN, pinOffset: -0.5 })!.centre).toEqual([9.5, 0.5, 0]);
+    expect(mortisePinAxis(leg({ ...MPIN, pinOffset: 0.5 }).b, { ...MORTISE, ...MPIN, pinOffset: 0.5 })!.centre).toEqual([10.5, 0.5, 0]);
+    expect(mortisePinAxis(leg({ ...MPIN, pinOffset: -0.5 }).b, { ...MORTISE, ...MPIN, pinOffset: -0.5 })!.centre).toEqual([9.5, 0.5, 0]);
     const fromMax = { ...MORTISE, ...MPIN, alongFrom: 'max' as const, station: 7, pinOffset: 0.5 };
-    expect(mortisePinHole(leg(fromMax).b, fromMax)!.centre).toEqual([12.5, 0.5, 0]);
+    expect(mortisePinAxis(leg(fromMax).b, fromMax)!.centre).toEqual([12.5, 0.5, 0]);
   });
 
   it('mirrorMortise keeps the offset\'s number and the bore follows the mirror (the alongFrom flip flips the direction too)', () => {
@@ -420,7 +420,7 @@ describe('D11: the pin offsets on the bores', () => {
     for (const d of ['length', 'width', 'thickness'] as const) {
       const mm = mirrorMortise(m, d);
       expect(mm.pinOffset, d).toBe(0.5);
-      const c = mortisePinHole(b, m)!.centre, cm = mortisePinHole(b, mm)!.centre;
+      const c = mortisePinAxis(b, m)!.centre, cm = mortisePinAxis(b, mm)!.centre;
       const i = ['length', 'width', 'thickness'].indexOf(d);
       // Reflected in d: the coordinate along d becomes extent − it (the across coordinate is the pinFrom face's, which flips with it).
       for (let k = 0; k < 3; k += 1) expect(cm[k], `${d} ${k}`).toBeCloseTo(k === i ? b[d] - c[k]! : c[k]!, 12);
@@ -428,14 +428,14 @@ describe('D11: the pin offsets on the bores', () => {
   });
 
   it('a tenon\'s bore moves pinOffset across the width, away from widthFrom; mirrorRectTenons keeps the number and the bore follows', () => {
-    expect(tenonPinHole(apron({ ...PIN, pinOffset: 0.5 }).b, { ...TENON, ...PIN, pinOffset: 0.5 })!.centre).toEqual([9.5, 2, 0.25]);
+    expect(tenonPinAxis(apron({ ...PIN, pinOffset: 0.5 }).b, { ...TENON, ...PIN, pinOffset: 0.5 })!.centre).toEqual([9.5, 2, 0.25]);
     const fromMax = { ...TENON, ...PIN, widthFrom: 'max' as const, pinOffset: 0.5 };
-    expect(tenonPinHole(apron(fromMax).b, fromMax)!.centre).toEqual([9.5, 1, 0.25]);
+    expect(tenonPinAxis(apron(fromMax).b, fromMax)!.centre).toEqual([9.5, 1, 0.25]);
     const t: RectTenon = { ...TENON, ...PIN, widthInset: 0.25, pinOffset: 0.5 };
     const { b } = apron(t);
     const tm = mirrorRectTenons([t], 'width')[0]!;
     expect(tm.pinOffset).toBe(0.5);
-    const c = tenonPinHole(b, t)!.centre, cm = tenonPinHole(b, tm)!.centre;
+    const c = tenonPinAxis(b, t)!.centre, cm = tenonPinAxis(b, tm)!.centre;
     expect(cm).toEqual([c[0], b.width - c[1]!, c[2]]);
   });
 
@@ -443,7 +443,7 @@ describe('D11: the pin offsets on the bores', () => {
     // The end cut back 1/2" more across the 3" width: the shoulder (parallel to the tip) steps in 1/6" per inch of width.
     const miter: AngleCut = { id: 'c', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [3, 0.5]] };
     const at = (pinOffset: number) => { const t = { ...TENON, ...PIN, ...(pinOffset ? { pinOffset } : {}) }; return { b: apron(t, { angleCuts: [miter] }).b, t }; };
-    const h0 = tenonPinHole(at(0).b, at(0).t)!, h1 = tenonPinHole(at(0.5).b, at(0.5).t)!;
+    const h0 = tenonPinAxis(at(0).b, at(0).t)!, h1 = tenonPinAxis(at(0.5).b, at(0.5).t)!;
     expect(h1.centre[1]! - h0.centre[1]!).toBeCloseTo(0.5, 12);
     expect(h1.centre[0]! - h0.centre[0]!).toBeCloseTo(-0.5 / 6, 12);
     expect(tenonPinFaults(at(0.5).b, at(0.5).t)).toEqual([]);

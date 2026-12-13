@@ -79,15 +79,15 @@ describe('schema 57: drawbore pins on a rect tenon and a mortise (fu 711)', () =
     expect(mortiseOf(d)).toBeUndefined();
     expect(tenonOf(d)).toEqual(TENON);
   });
-  it('a v56 file (no pins) loads and saves at 57, byte for byte as the same file at 57', () => {
+  it('a v56 file (no pins) loads and saves at the current version (58), byte for byte as the same file at 57', () => {
     const a = load({}, 56);
-    expect(CURRENT_VERSION).toBe(57);
-    expect(a.version).toBe(57);
+    expect(CURRENT_VERSION).toBe(58);
+    expect(a.version).toBe(58);
     expect(JSON.stringify(a)).toBe(JSON.stringify(load({}, 57)));
   });
-  it('a file at 58 is refused (the gate: a 56 build refuses a 57 file the same way)', () => {
-    expect(() => load({ t: TENON_PIN, m: MORTISE_PIN }, 58)).toThrow(DocumentError);
-    expect(() => load({}, 58)).toThrow(/newer version of Sloyd/i);
+  it('a file at 59 is refused (the gate: a 56 build refused a 57 file the same way)', () => {
+    expect(() => load({ t: TENON_PIN, m: MORTISE_PIN }, 59)).toThrow(DocumentError);
+    expect(() => load({}, 59)).toThrow(/newer version of Sloyd/i);
   });
   it("the values strings: a pin-free entry's string is unchanged, and each pin key tells two entries apart", () => {
     const { id: _t, ...t } = { ...TENON };
@@ -184,5 +184,73 @@ describe('schema 57: a stopped pin\'s pinDepth on a mortise (stopped pin spec S1
     expect((d.boards[0] as Board).mortises).toBeUndefined();
     // A depth past the part is WELL-FORMED (the pin decider's `breaks-out` notes it): kept.
     expect(mortiseOf(load({ m: { ...MORTISE_PIN, pinDepth: 10 } }))!.pinDepth).toBe(10);
+  });
+});
+
+describe('schema 58: a PAIR of pins, `pinSpacing` on both halves (two pins spec T1, T2, fu 1063)', () => {
+  it('round-trips exactly on both, written LAST (after pinOffset on a tenon, after pinDepth on a mortise); absent writes no key', () => {
+    const d = load({ t: { ...TENON_PIN, pinOffset: -0.5, pinSpacing: 1.25 }, m: { ...MORTISE_PIN, pinOffset: 0.75, pinDepth: 2, pinSpacing: 1.25 } });
+    expect(tenonOf(d)).toEqual({ ...TENON, ...TENON_PIN, pinOffset: -0.5, pinSpacing: 1.25 });
+    expect(mortiseOf(d)).toEqual({ ...MORTISE, ...MORTISE_PIN, pinOffset: 0.75, pinDepth: 2, pinSpacing: 1.25 });
+    expect(Object.keys(tenonOf(d)!).slice(-2)).toEqual(['pinOffset', 'pinSpacing']);
+    expect(Object.keys(mortiseOf(d)!).slice(-3)).toEqual(['pinOffset', 'pinDepth', 'pinSpacing']);
+    expect(JSON.stringify(migrateDocument(JSON.parse(JSON.stringify(d))))).toBe(JSON.stringify(d));
+    // Without the optional keys between, right after the group.
+    const e = load({ t: { ...TENON_PIN, pinSpacing: 1 }, m: { ...MORTISE_PIN, pinSpacing: 1 } });
+    expect(Object.keys(tenonOf(e)!).slice(-2)).toEqual(['pinAt', 'pinSpacing']);
+    expect(Object.keys(mortiseOf(e)!).slice(-2)).toEqual(['pinFrom', 'pinSpacing']);
+    const one = load({ t: TENON_PIN, m: MORTISE_PIN });
+    expect('pinSpacing' in tenonOf(one)!).toBe(false);
+    expect('pinSpacing' in mortiseOf(one)!).toBe(false);
+  });
+  it.each([
+    ['without the group', { pinSpacing: 1 }],
+    ['with a partial group', { pinDiameter: 0.25, pinSpacing: 1 }],
+    ['zero', { ...TENON_PIN, pinSpacing: 0 }],
+    ['negative', { ...TENON_PIN, pinSpacing: -1 }],
+    ['NaN', { ...TENON_PIN, pinSpacing: NaN }],
+    ['infinite', { ...TENON_PIN, pinSpacing: Infinity }],
+    ['a string', { ...TENON_PIN, pinSpacing: '1' }],
+    ['null', { ...TENON_PIN, pinSpacing: null }],
+  ])('a tenon whose pinSpacing is %s is dropped (the ENTRY: the group\'s rule, never one pin by surprise); the mortise kept', (_, t) => {
+    const d = migrateDocument({ ...createDocument('T'), boards: [part({ rectTenons: [{ ...TENON, ...t }], mortises: [{ ...MORTISE }] })] });
+    expect(tenonOf(d)).toBeUndefined();
+    expect(mortiseOf(d)).toEqual(MORTISE);
+  });
+  it.each([
+    ['without the group', { pinSpacing: 1 }],
+    ['with a partial group', { pinDiameter: 0.25, pinAt: 0.5, pinSpacing: 1 }],
+    ['zero', { ...MORTISE_PIN, pinSpacing: 0 }],
+    ['minus zero', { ...MORTISE_PIN, pinSpacing: -0 }],
+    ['negative', { ...MORTISE_PIN, pinSpacing: -1 }],
+    ['NaN', { ...MORTISE_PIN, pinSpacing: NaN }],
+    ['infinite', { ...MORTISE_PIN, pinSpacing: -Infinity }],
+    ['a string', { ...MORTISE_PIN, pinSpacing: '1' }],
+    ['true', { ...MORTISE_PIN, pinSpacing: true }],
+  ])('a mortise whose pinSpacing is %s is dropped; the tenon kept', (_, m) => {
+    const d = migrateDocument({ ...createDocument('T'), boards: [part({ rectTenons: [{ ...TENON }], mortises: [{ ...MORTISE, ...m }] })] });
+    expect(mortiseOf(d)).toBeUndefined();
+    expect(tenonOf(d)).toEqual(TENON);
+  });
+  it('a FAULTED but well-formed spacing is KEPT (crowded, or too wide for the flat run: the pin deciders note it)', () => {
+    const d = load({ t: { ...TENON_PIN, pinSpacing: 0.01 }, m: { ...MORTISE_PIN, pinSpacing: 50 } });
+    expect(tenonOf(d)!.pinSpacing).toBe(0.01);
+    expect(mortiseOf(d)!.pinSpacing).toBe(50);
+  });
+  it('the field tables carry it: a spacing tells two entries apart, and a pin-pair-free string is unchanged', () => {
+    const { id: _t, ...t } = { ...TENON, ...TENON_PIN };
+    const { id: _m, ...m } = { ...MORTISE, ...MORTISE_PIN } as Mortise;
+    expect(rectTenonValues({ ...t, pinSpacing: 1 })).toBe('max|1.5|3|min|1|0.5|min|0.25|ends=round|pinDiameter=0.25|pinAt=0.625|pinSpacing=1');
+    expect(rectTenonValues(t)).toBe('max|1.5|3|min|1|0.5|min|0.25|ends=round|pinDiameter=0.25|pinAt=0.625');
+    expect(sameRectTenon(t, { ...t, pinSpacing: 1 })).toBe(false);
+    expect(sameRectTenon({ ...t, pinSpacing: 1 }, { ...t, pinSpacing: 1.0625 })).toBe(false);
+    expect(sameMortise(m, { ...m, pinSpacing: 1 })).toBe(false);
+    expect(mortiseValues({ ...m, pinSpacing: 1 })).toContain('pinSpacing=1');
+  });
+  it('a 57 file loads unchanged at 58 (absent = one pin); a file at 59 is refused (the gate a 57 build applies to a 58 file)', () => {
+    const v57 = load({ t: { ...TENON_PIN, pinOffset: 0.5 }, m: { ...MORTISE_PIN, pinOffset: 0.5 } }, 57);
+    expect(v57.version).toBe(58);
+    expect(JSON.stringify(v57)).toBe(JSON.stringify(load({ t: { ...TENON_PIN, pinOffset: 0.5 }, m: { ...MORTISE_PIN, pinOffset: 0.5 } }, 58)));
+    expect(() => load({ t: { ...TENON_PIN, pinSpacing: 1 }, m: { ...MORTISE_PIN, pinSpacing: 1 } }, 59)).toThrow(/newer version of Sloyd/i);
   });
 });

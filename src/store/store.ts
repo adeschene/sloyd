@@ -1249,10 +1249,12 @@ function keepUnchangedPlacement(b: Board, cur: RectTenon, t: RectTenonInput, pla
   };
 }
 
-/** `next` with `cur`'s drawbore pin keys (drawbore pins spec D8), appended in `RECT_TENON_FIELDS`' order (they are its last). */
+/** `next` with `cur`'s drawbore pin keys (drawbore pins spec D8; a pair's `pinSpacing` too, fu 1063), appended in `RECT_TENON_FIELDS`'
+ *  order (they are its last). */
 function keepPin(cur: RectTenon, next: RectTenon): RectTenon {
   return cur.pinDiameter === undefined || cur.pinAt === undefined ? next
-    : { ...next, pinDiameter: cur.pinDiameter, pinAt: cur.pinAt, ...(cur.pinOffset !== undefined ? { pinOffset: cur.pinOffset } : {}) };
+    : { ...next, pinDiameter: cur.pinDiameter, pinAt: cur.pinAt, ...(cur.pinOffset !== undefined ? { pinOffset: cur.pinOffset } : {}),
+      ...(cur.pinSpacing !== undefined ? { pinSpacing: cur.pinSpacing } : {}) };
 }
 
 /** The fields Add mortise takes (hand-placed tenons spec §4): the frame and the placement; slopes and twist are never written. */

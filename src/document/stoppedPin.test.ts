@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, Mortise, SloydDocument } from './types';
 import { createBoard, flatDocument, type FlatDocument } from './document';
-import { MIN_PIN_SKIN, mirrorMortise, mortiseFaults, mortisePinFaults, mortisePinHole, mortisesOf, pinFarWall } from './mortises';
+import { MIN_PIN_SKIN, mirrorMortise, mortiseFaults, mortisePinFaults, mortisePinAxis, mortisesOf, pinFarWall } from './mortises';
 import { partGeometry } from './bodies';
 import { pinHoles } from './drawbore';
 import { drawbore, mortiseJoints, type MortiseJoint } from './mortiseJoints';
@@ -88,12 +88,12 @@ describe('stops-short and breaks-out (S4): the pin\'s own decider, never mortise
 describe('the stopped bore (S3)', () => {
   it('the same mouth, blind: depth = reach = pinDepth, through false; right through unchanged', () => {
     const { b, m } = leg({ pinDepth: 1.25 });
-    expect(mortisePinHole(b, m)).toEqual({ row: 'pin:m', index: 0, axis: 'thickness', dir: 1, centre: [10, 0.5, 0], radius: 0.125, depth: 1.25, through: false, bit: [0, 0, 1], reach: 1.25 });
+    expect(mortisePinAxis(b, m)).toEqual({ row: 'pin:m', index: 0, axis: 'thickness', dir: 1, centre: [10, 0.5, 0], radius: 0.125, depth: 1.25, through: false, bit: [0, 0, 1], reach: 1.25 });
     const max = leg({ pinFrom: 'max', pinDepth: 1.25 });
-    const h = mortisePinHole(max.b, max.m)!;
+    const h = mortisePinAxis(max.b, max.m)!;
     expect([h.dir, h.centre, h.bit, h.depth, h.through]).toEqual([-1, [10, 0.5, 1.5], [0, 0, -1], 1.25, false]);
     const t = leg();
-    expect([mortisePinHole(t.b, t.m)!.depth, mortisePinHole(t.b, t.m)!.through]).toEqual([1.5, true]);
+    expect([mortisePinAxis(t.b, t.m)!.depth, mortisePinAxis(t.b, t.m)!.through]).toEqual([1.5, true]);
   });
 
   it('drawn blind in partGeometry(...).holes when clean; a faulted stopped pin draws nothing', () => {
@@ -210,7 +210,7 @@ describe('the corner leg: the front pin\'s far mouth under the side apron (S5)',
     const { a, b, m } = halves(f, jointOf(f, 'Apron', 'Front left'));
     const side = f.boards.find((x) => x.name === 'Apron (1)')!;
     const through = pinned(m, { pinFrom: 'max' });
-    const h = mortisePinHole(b, through)!;
+    const h = mortisePinAxis(b, through)!;
     // Board-local: length 26-3/8 (the height), width 1-3/16 (x = −15 + 1-3/16), from the thickness max face.
     expect([h.axis, h.centre]).toEqual(['thickness', [26.375, 1.1875, 1.5]]);
     expect(b.position[0] + h.centre[1]!).toBe(-13.8125);
@@ -317,7 +317,7 @@ describe('a mirrored user keeps the depth with the side flipped (S1, inv 44)', (
       expect(drawbore(a, t, b, m)).toEqual({ state: 'drawbored', draw: 1 / 16 });
       expect(m.pinDepth).toBe(1.25);
       expect(mortisePinFaults(b, m)).toEqual([]);
-      const h = mortisePinHole(b, m)!;
+      const h = mortisePinAxis(b, m)!;
       expect([h.through, h.depth]).toEqual([false, 1.25]);
       froms.add(`${f.boards[j.mortisePart]!.id.split('/')[0]}:${m.pinFrom}`);
     }

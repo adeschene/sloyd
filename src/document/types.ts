@@ -351,6 +351,11 @@ export interface RectTenon {
    *  `widthFrom` flip keeps it in place; drawbore pins spec D11, schema 57). Never typed: `setDrawbore` COMPUTES it so the tenon's
    *  bore lines up with its mortise's. Present only beside the pin group, finite and non-zero (0 writes no key). */
   pinOffset?: number;
+  /** A PAIR of pins (two pins spec T1, schema 58, fu 1063): present, the tenon is bored twice, centre to centre `pinSpacing` apart
+   *  across its WIDTH, symmetric about the `pinOffset` centre (bores at `pinOffset ∓ pinSpacing/2`); absent, one pin. Finite and
+   *  > 0, present only beside the pin group. No sign (a symmetric pair), so no mirror rule: a `widthFrom` flip swaps the two bores
+   *  and keeps the pair in place. Both halves of a drawbored joint carry the same spacing (`drawbore` reads a mismatch misaligned). */
+  pinSpacing?: number;
 }
 
 /**
@@ -466,6 +471,11 @@ export interface Mortise {
    *  the across dimension, finite and > 0. ABSENT means right through. Present only beside the pin group. A mirror never changes it:
    *  it is measured from `pinFrom`'s face, which flips with the mirror (inv 44). */
   pinDepth?: number;
+  /** A PAIR of pins (two pins spec T1, schema 58, fu 1063): present, the mortise is bored twice, centre to centre `pinSpacing` apart
+   *  along its LONG span, symmetric about the `pinOffset` centre (bores at `pinOffset ∓ pinSpacing/2`); absent, one pin. Finite and
+   *  > 0, present only beside the pin group. No sign (a symmetric pair), so no mirror rule: an `alongFrom` flip swaps the two bores
+   *  and keeps the pair in place. One diameter, `pinAt`, `pinFrom` and `pinDepth` serve both bores. */
+  pinSpacing?: number;
 }
 
 /**

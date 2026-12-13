@@ -354,7 +354,7 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
   const kept = useMemo(() => rectTenonFaultWords(board, tenon), [board, tenon]);
   // A faulted drawbore pin is KEPT and noted (spec D4): it draws no bore, the tenon still builds.
-  const pinFaults = useMemo(() => tenonPinFaults(board, tenon).map(tenonPinFaultText), [board, tenon]);
+  const pinFaults = useMemo(() => tenonPinFaults(board, tenon).map((f) => tenonPinFaultText(f, tenon.pinSpacing !== undefined)), [board, tenon]);
   // A negative shoulder is never printed (fu 744): the kept fault's sentence says what is wrong.
   const shoulders = rectTenonShoulders(board, tenon, units);
   // Mortise to fit's readout and the button's state come from the ONE decision the click runs (`mortiseToFitCheck`, controller
@@ -450,7 +450,7 @@ function StoredMortise({ board, mortise, index, partner, cover, onRefused }: { b
   const removeMortise = useStore((s) => s.removeMortise);
   const kept = useMemo(() => mortiseFaults(board, mortise, bandTypes), [board, mortise, bandTypes]);
   // The pin is authored on the tenon's row (drawbore pins spec D6); here it is read-only: its line, and a faulted pin noted (D4).
-  const pinFaults = useMemo(() => mortisePinFaults(board, mortise).map(mortisePinFaultText), [board, mortise]);
+  const pinFaults = useMemo(() => mortisePinFaults(board, mortise).map((f) => mortisePinFaultText(f, mortise.pinSpacing !== undefined)), [board, mortise]);
   const { station, inset, long, short, depth, through } = mortise;
   // A stepped, tilted or twisted mortise can't be round-ended (fu 926, the `round-shape` fault): its Ends select is disabled.
   const endsLocked = hasStep(mortise) || (mortise.tiltAlong ?? 0) !== 0 || (mortise.tiltAcross ?? 0) !== 0 || (mortise.twist ?? 0) !== 0;

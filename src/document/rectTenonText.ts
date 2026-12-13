@@ -159,37 +159,56 @@ function tenonExtras(b: Board, t: RectTenon, units: Units, vertical: boolean): s
     : `, with a ${f(t.haunchLength)} haunch${(t.haunchInset ?? 0) > 0 ? ` stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
   // Drawbore pins spec D9 (fu 711; a draft for the copy review): the tenon's bore, from the shoulder.
   // D11: a bore off the width's centre says by how much (the draft words: the bench needs the mark, not the sign).
+  // Two pins spec T9 (fu 1063; a draft for the copy review): a PAIR says how far apart, centre to centre.
+  const pins = t.pinSpacing === undefined ? `a ${f(t.pinDiameter ?? 0)} pin ` : `two ${f(t.pinDiameter ?? 0)} pins ${f(t.pinSpacing)} apart, `;
   const pin = t.pinDiameter === undefined || t.pinAt === undefined ? ''
-    : `, bored for a ${f(t.pinDiameter)} pin ${f(t.pinAt)} from the shoulder${t.pinOffset ? `, ${f(Math.abs(t.pinOffset))} off centre` : ''}`;
+    : `, bored for ${pins}${f(t.pinAt)} from the shoulder${t.pinOffset ? `, ${f(Math.abs(t.pinOffset))} off centre` : ''}`;
   return `${kerfs}${haunch}${pin}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */
 export function rectTenonLine(b: Board, t: RectTenon, units: Units, vertical = true): string {
   // A faulted drawbore pin is noted after the tenon's own faults (drawbore pins spec D4: never a tenon fault).
-  return checked(rectTenonText(b, t, units, vertical), [...rectTenonFaultWords(b, t), ...tenonPinFaults(b, t).map(tenonPinFaultText)]);
+  return checked(rectTenonText(b, t, units, vertical), [...rectTenonFaultWords(b, t), ...tenonPinFaults(b, t).map((f) => tenonPinFaultText(f, t.pinSpacing !== undefined))]);
 }
 
-/** A faulted drawbore pin on a tenon (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. */
-export function tenonPinFaultText(f: TenonPinFault): string {
+/** A faulted drawbore pin on a tenon (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. `pair`
+ *  (two pins spec T4, T9, fu 1063; drafts for the copy review): a PAIR's words, whose remedy may be the spacing, not the pin. */
+export function tenonPinFaultText(f: TenonPinFault, pair = false): string {
   switch (f) {
-    case 'leaves-tenon': return "The pin's bore would run out of the tenon — move it nearer the middle of the tenon's length.";
-    case 'too-wide': return 'The pin is too fat for the tenon — choose a smaller pin.';
-    case 'off-centre': return "The pin's bore would run out of the side of the tenon — move it nearer the middle of the tenon's width.";
+    case 'leaves-tenon': return pair ? "A pin's bore would run out of the tenon — move the pins nearer the middle of the tenon's length."
+      : "The pin's bore would run out of the tenon — move it nearer the middle of the tenon's length.";
+    case 'too-wide': return pair ? "The two pins don't fit across the tenon — set them closer together, or choose a smaller pin."
+      : 'The pin is too fat for the tenon — choose a smaller pin.';
+    case 'off-centre': return pair ? "A pin's bore would run out of the side of the tenon — set the pins closer together, or move them nearer the middle of the tenon's width."
+      : "The pin's bore would run out of the side of the tenon — move it nearer the middle of the tenon's width.";
+    case 'crowded': return PINS_CROWDED;
   }
 }
 
-/** A faulted drawbore pin on a mortise (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. */
-export function mortisePinFaultText(f: MortisePinFault): string {
+/** Two pins spec T4 (fu 1063; a draft for the copy review): `crowded`, on either half. */
+const PINS_CROWDED = 'The two pins are too close together — set them farther apart.';
+
+/** A faulted drawbore pin on a mortise (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. `pair`
+ *  (two pins spec T4, T9, fu 1063; drafts for the copy review): a PAIR's words. */
+export function mortisePinFaultText(f: MortisePinFault, pair = false): string {
   switch (f) {
-    case 'leaves-mortise': return "The pin's bore would run out past the mortise — move it nearer the middle of the mortise's depth.";
-    case 'too-wide': return 'The pin is too fat for the mortise — choose a smaller pin.';
-    case 'off-centre': return "The pin's bore would run past the end of the mortise — move it nearer the middle of the mortise.";
+    case 'leaves-mortise': return pair ? "The pins' bores would run out past the mortise — move them nearer the middle of the mortise's depth."
+      : "The pin's bore would run out past the mortise — move it nearer the middle of the mortise's depth.";
+    case 'too-wide': return pair ? "The two pins don't fit along the mortise — set them closer together, or choose a smaller pin."
+      : 'The pin is too fat for the mortise — choose a smaller pin.';
+    case 'off-centre': return pair ? "A pin's bore would run past the end of the mortise — set the pins closer together, or move them nearer the middle of the mortise."
+      : "The pin's bore would run past the end of the mortise — move it nearer the middle of the mortise.";
+    case 'crowded': return PINS_CROWDED;
     // Stopped pin spec S4 (fu 1058; drafts for the copy review).
-    case 'stops-short': return 'The stopped pin ends too soon to grip — bore it deeper, past the tenon by at least its own diameter.';
-    case 'breaks-out': return 'The stopped pin is bored so deep it would break out of the far face — bore it shallower, or right through.';
-    case 'tilted': return "A pin can't be bored through a tilted mortise yet — remove the pin.";
-    case 'meets': return "The pin's bore would meet another mortise, another pin or a hole — move the pin along the mortise, or move the other feature.";
+    case 'stops-short': return pair ? 'The stopped pins end too soon to grip — bore them deeper, past the tenon by at least their own diameter.'
+      : 'The stopped pin ends too soon to grip — bore it deeper, past the tenon by at least its own diameter.';
+    case 'breaks-out': return pair ? 'The stopped pins are bored so deep they would break out of the far face — bore them shallower, or right through.'
+      : 'The stopped pin is bored so deep it would break out of the far face — bore it shallower, or right through.';
+    case 'tilted': return pair ? "Pins can't be bored through a tilted mortise yet — remove the pins."
+      : "A pin can't be bored through a tilted mortise yet — remove the pin.";
+    case 'meets': return pair ? "A pin's bore would meet another mortise, another pin or a hole — move the pins along the mortise, or move the other feature."
+      : "The pin's bore would meet another mortise, another pin or a hole — move the pin along the mortise, or move the other feature.";
   }
 }
 
@@ -231,8 +250,11 @@ function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical:
   // pin spec S8, fu 1058; a draft for the copy review) says how deep and from which side, which the bench needs to bore it.
   const across = acrossOf(m);
   const stop = m.pinDepth === undefined ? '' : `, stopped ${formatLength(m.pinDepth, units)} deep from the ${across} ${m.pinFrom ?? 'min'} ${endWord(across)}`;
+  // Two pins spec T9 (fu 1063; a draft for the copy review): a PAIR says how far apart, centre to centre.
+  const pins = m.pinSpacing === undefined ? `a ${formatLength(m.pinDiameter ?? 0, units)} pin `
+    : `two ${formatLength(m.pinDiameter ?? 0, units)} pins ${formatLength(m.pinSpacing, units)} apart, `;
   const pin = m.pinDiameter === undefined || m.pinAt === undefined ? ''
-    : `, bored ${m.pinDepth === undefined ? 'through ' : ''}for a ${formatLength(m.pinDiameter, units)} pin ${formatLength(m.pinAt, units)} in from the face${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre` : ''}${stop}`;
+    : `, bored ${m.pinDepth === undefined ? 'through ' : ''}for ${pins}${formatLength(m.pinAt, units)} in from the face${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre` : ''}${stop}`;
   return `${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
 }
 
@@ -287,7 +309,7 @@ export function stepWords(m: Mortise, units: Units, b?: Board, vertical = true):
 /** One mortise as a bench line, judged with the document's band types (an edged face is its finished size). */
 export function mortiseLine(b: Board, m: Mortise, units: Units, bandTypes?: readonly BandType[], vertical = true): string {
   // A faulted drawbore pin is noted after the mortise's own faults (drawbore pins spec D4: never a mortise fault).
-  return checked(mortiseText(m, units, b, vertical), [...mortiseFaults(b, m, bandTypes).map((f) => mortiseFaultText(f, b, m)), ...mortisePinFaults(b, m).map(mortisePinFaultText)]);
+  return checked(mortiseText(m, units, b, vertical), [...mortiseFaults(b, m, bandTypes).map((f) => mortiseFaultText(f, b, m)), ...mortisePinFaults(b, m).map((f) => mortisePinFaultText(f, m.pinSpacing !== undefined))]);
 }
 
 // ---- Mortise to fit (hand-placed tenons spec §5; new copy beyond the spec's quoted words, to the copy-review follow-up) ------
@@ -448,14 +470,18 @@ export const DRAWBORE_TEXT = {
   along: 'Along the mortise',
   // Stopped pin spec S8 (fu 1058; labels owed to the copy review): right through or stopped, and a stopped pin's depth.
   runs: 'Pin runs', through: 'Right through', stopped: 'Stopped', depth: 'Bore depth',
+  // Two pins spec T8 (fu 1063; labels owed to the copy review): one pin or a pair, and the pair's centre-to-centre spacing.
+  pins: 'Pins', one: 'One', two: 'Two', spacing: 'Spacing',
 } as const;
 /** The covered-mouth note (stopped pin spec S5, fu 1058; drafts for the copy review): which part sits over a mouth of the pin's bore.
  *  A note, never a fault: a covered tip may be trimmed flush before that part goes on. */
-const pinExitCovered = (part: string) => `The pin's far end comes out under ${part}.`;
-const pinEntryCovered = (part: string) => `The pin's entry is under ${part}.`;
-/** Both mouths' notes in one line (entry first); null when neither is covered. */
-export const pinCoverNote = (entry: string | null, exit: string | null): string | null =>
-  entry === null && exit === null ? null : [entry !== null ? pinEntryCovered(entry) : null, exit !== null ? pinExitCovered(exit) : null].filter((x) => x !== null).join(' ');
+const pinExitCovered = (part: string, pair: boolean) => (pair ? `The pins' far ends come out under ${part}.` : `The pin's far end comes out under ${part}.`);
+const pinEntryCovered = (part: string, pair: boolean) => (pair ? `The pins' entries are under ${part}.` : `The pin's entry is under ${part}.`);
+/** Both mouths' notes in one line (entry first); null when neither is covered. `pair` (two pins spec T9, fu 1063; drafts for the copy
+ *  review): a PAIR's words (either bore's mouth covered covers the pair's, `pinMouthCover`). */
+export const pinCoverNote = (entry: string | null, exit: string | null, pair = false): string | null =>
+  entry === null && exit === null ? null
+    : [entry !== null ? pinEntryCovered(entry, pair) : null, exit !== null ? pinExitCovered(exit, pair) : null].filter((x) => x !== null).join(' ');
 /** A diameter option the defaults suggest (spec D7). */
 export const drawborePinOption = (d: string, suggested: boolean) => (suggested ? `${d} (suggested)` : d);
 /** `setDrawbore` on a tenon that is not seated in a mortise (spec D6: a pin crosses both parts). */
@@ -465,9 +491,10 @@ export const drawboreRefused = (part: string, why: string) => `Can't pin ${part}
 /** `setDrawbore` refused (D11): a closure member's tenon is shared with another joint whose mortise puts its pin elsewhere, so the two
  *  bores in that tenon cannot both line up. */
 export const DRAWBORE_TWO_PLACES = "its linked joints would need the tenon's bore in two places — pin each joint where the other's pin lines up.";
-/** The note under a pinned tenon or mortise whose pin is faulted (spec D4: kept and noted, never refused after the fact). */
-export const pinKept = (words: readonly string[]) =>
-  `${words[0]!}${more(words.length)} The pin's bore isn't drawn until it is fixed.`;
+/** The note under a pinned tenon or mortise whose pin is faulted (spec D4: kept and noted, never refused after the fact). `pair` (two
+ *  pins spec T9, fu 1063; a draft for the copy review): a PAIR's words (one decider: both bores drawn, or neither). */
+export const pinKept = (words: readonly string[], pair = false) =>
+  `${words[0]!}${more(words.length)} ${pair ? "The pins' bores aren't drawn until they are fixed." : "The pin's bore isn't drawn until it is fixed."}`;
 /** The note under a stored tenon with a KEPT fault (spec §3.2, inv 67: a faulted tenon builds nothing). */
 export const rectTenonKept = (words: readonly string[]) =>
   `${words[0]!}${more(words.length)} This tenon builds nothing until it is fixed.`;

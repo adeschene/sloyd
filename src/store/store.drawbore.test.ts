@@ -13,7 +13,7 @@ import { toWorld } from '../document/snapPoints';
 import { applyApronPlan, linkedTableDocument, pairNamed } from '../document/apronTenonsFixture';
 import { placedTwiceTableDocument } from '../document/apronLooseFixture';
 import { apronPlan, defaultTenon, defaultTenonLength, defaultTenonOffset, defaultTop } from '../document/aprons';
-import { mortiseFaults, mortisePinFaults, mortisePinHole, mortisesOf } from '../document/mortises';
+import { mortiseFaults, mortisePinFaults, mortisePinAxis, mortisesOf } from '../document/mortises';
 import { boreHull, hullsMeet } from '../document/hulls';
 import { defaultPinOffset } from '../document/drawbore';
 import { defaultPinPlace, pinMouthCover } from '../document/pinPlace';
@@ -328,7 +328,7 @@ describe('the closure through a shared TENON (spec D6): linked aprons between un
     setup(d);
     const f0 = flat();
     const mate = halves(f0, jointOf(f0, 'Apron (1)', 'Back left'));
-    const h = mortisePinHole(mate.b, { ...mate.m, pinDiameter: 1 / 4, pinAt: 5 / 16, pinFrom: 'min' })!;
+    const h = mortisePinAxis(mate.b, { ...mate.m, pinDiameter: 1 / 4, pinAt: 5 / 16, pinFrom: 'min' })!;
     const ax = ['length', 'width', 'thickness'].indexOf(h.axis);
     const region = Object.fromEntries((['length', 'width', 'thickness'] as const).map((dim, i) =>
       [dim, i === ax ? [-0.75, 0] : [h.centre[i]! - 0.5, h.centre[i]! + 0.5]])) as unknown as Region;
@@ -496,7 +496,7 @@ const jointOf = (f: FlatDocument, apron: string, leg: string) =>
   mortiseJoints(f).find((j) => f.boards[j.tenonPart]!.name === apron && f.boards[j.mortisePart]!.name === leg)!;
 /** Every pair of pin bores on one part whose bounding prisms meet (the corner check, by the same machinery the decider uses). */
 const crossingPins = (b: Board) => {
-  const hs = mortisesOf(b).map((m) => mortisePinHole(b, m)).filter((h): h is Hole => h !== null);
+  const hs = mortisesOf(b).map((m) => mortisePinAxis(b, m)).filter((h): h is Hole => h !== null);
   const out: string[] = [];
   for (let i = 0; i < hs.length; i += 1) for (let k = i + 1; k < hs.length; k += 1) if (hullsMeet(boreHull(hs[i]!), boreHull(hs[k]!))) out.push(`${hs[i]!.row}×${hs[k]!.row}`);
   return out;
