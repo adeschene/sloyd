@@ -291,7 +291,7 @@ interface PegRow {
   section: number;
   diameter: number;
   material: string;
-  /** e.g. `1 × 2-1/2" × 5/16" × 5/16", Pine, plated to a 1/4" peg, point one end` (`pegRowLine`). */
+  /** e.g. `1 × 2-1/2" × 5/16" × 5/16", Pine, drive through a 1/4" dowel plate, point one end` (`pegRowLine`). */
   line: string;
   /** The row's pieces' ids (`CutListPegs.pieces`), in peg order. */
   pieceIds: string[];

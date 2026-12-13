@@ -82,7 +82,7 @@ describe('Buying packs the pegs (fu 1057)', () => {
     expect(placed).toEqual(expect.arrayContaining(list.pegs!.pieces.map((b) => b.id)));
     const n = list.pegs!.rows[0]!.number;
     expect(e.notes.filter((s) => s.startsWith('Pegs'))).toEqual([
-      `Pegs, row ${n}: resaw or plane 3/4" stock to 5/16", then rip the pegs square with the grain along their length`,
+      `Pegs, row ${n}: resaw or plane 3/4" stock to 5/16", then split or rip the pegs square, the grain running straight along their length`,
     ]);
   });
 

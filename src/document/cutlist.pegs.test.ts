@@ -48,7 +48,7 @@ describe('the Pegs block (fu 1057)', () => {
     const rows = listOf(pinned()).pegs!.rows;
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ qty: 1, length: 2.5, section: 0.3125, diameter: 0.25, material: 'pine' });
-    expect(rows[0]!.line).toBe('1 × 2-1/2" × 5/16" × 5/16", Pine, plated to a 1/4" peg, point one end');
+    expect(rows[0]!.line).toBe('1 × 2-1/2" × 5/16" × 5/16", Pine, drive through a 1/4" dowel plate, point one end');
   });
 
   it('the peg is the MORTISED part\'s wood (Front left oak, the apron pine)', () => {

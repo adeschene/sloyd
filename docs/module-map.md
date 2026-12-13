@@ -858,8 +858,8 @@ src/
 │   │                     pegsOf (every board of the FLAT document, hidden parts and Definition copies too, inv 43; one entry per bore of each
 │   │                     `drawbore(...).state === 'drawbored'` joint, in `mortiseJoints` order: length ceilToGrid(bore depth + PEG_DRIVE) UP,
 │   │                     the mortised part's material; a half, misaligned or unpinned joint gives none); cutlist.pegs.test.ts, purchase.pegs.test.ts
-│   ├── pegText.ts        THE peg words (→ units; inv 19; copy draft, fu 1057, review fu 1068): PEGS_HEADING (the cut list's Pegs block,
-│   │                     read by panels/CutList.tsx), pegRowLine (`N × <length> × <section> × <section>, <material>, plated to a <D> peg,
+│   ├── pegText.ts        THE peg words (→ units; inv 19; fu 1057, words approved in the copy review fu 1068): PEGS_HEADING (the cut list's Pegs block,
+│   │                     read by panels/CutList.tsx), pegRowLine (`N × <length> × <section> × <section>, <material>, drive through a <D> dowel plate,
 │   │                     point one end`, length and section ceilToTick'd UP, the diameter exact), pegPieceName (`Pegs, row N`), pegStockLabel
 │   │                     (`<material> — <T> pegs`), pegPlaneNote (Buying's planing note, said once per row)
 │   ├── dowelledMiters.ts Dowel the miters (dowelled miters §7, invs 50, 66; fu 680): dowelCorners (THE corner finder: splines.ts cornerCandidates with

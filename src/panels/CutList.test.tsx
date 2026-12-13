@@ -710,7 +710,7 @@ describe('Pegs (fu 1057, drawbore pegs spec)', () => {
     if (out === null || typeof out === 'string') throw new Error(String(out));
     return out;
   };
-  const LINE = '1 × 2-1/2" × 5/16" × 5/16", Pine, plated to a 1/4" peg, point one end';
+  const LINE = '1 × 2-1/2" × 5/16" × 5/16", Pine, drive through a 1/4" dowel plate, point one end';
 
   it('a Pegs block before Buying: one numbered row, the series\' tail', () => {
     useStore.getState().replaceDocument(frontTable(true));
