@@ -3,7 +3,7 @@ import { cutStock, tapeRuns } from './banding';
 import { MATERIALS, isCustomMaterialId, isSheetGood } from './types';
 import type { HardwareTotal } from './hardware';
 import { catalogOf } from './materials';
-import { isKeyPiece, isLooseTenonPiece, isSplinePiece, isWedgePiece, type CutList, type CutListGroup } from './cutlist';
+import { isKeyPiece, isLooseTenonPiece, isPegPiece, isSplinePiece, isWedgePiece, type CutList, type CutListGroup } from './cutlist';
 import { buildNesting, fitsStock, packOnto, grainFootprint, type Nesting, type PlacedPart } from './nesting';
 import { splinePlaneNote, splineStockLabel } from './splineText';
 import { keyPlaneNote, keyStockLabel } from './keyText';
@@ -322,9 +322,9 @@ export function glueStripPart(id: string): string | null {
   return i < 0 ? null : id.slice(0, i);
 }
 
-/** A spline, key, loose tenon or wedge piece (`CutList.splines`, `CutList.keys`, `CutList.looseTenons`, `CutList.wedges`): one
+/** A spline, key, loose tenon, wedge or peg piece (`CutList.splines`, `CutList.keys`, `CutList.looseTenons`, `CutList.wedges`, `CutList.pegs`): one
  *  small piece, its note said once per row, never glued up. */
-const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id) || isLooseTenonPiece(id) || isWedgePiece(id);
+const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id) || isLooseTenonPiece(id) || isWedgePiece(id) || isPegPiece(id);
 
 function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], shopStock: SloydDocument['stock'], units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set()): { entry: PurchaseEntry; bought: number } {
   const notes: string[] = [];
