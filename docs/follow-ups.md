@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Session 2026-12-13k (fu 1057; the user: "go ahead", then "Go with derived only"):** BUILT on branch `drawbore-pegs` (drawbore pegs as counted cut-list pieces: the Pegs block, Buying's pegs; derived, nothing stored, no schema change, rollback free). Owed: merge, and the deploy on its own yes; the words (fu 1068) for the user's eye; a picked peg wood is fu 1067 (ask first).
 - **Session 2026-12-13j (fu 946; the user: "go ahead with 946"):** closed, merge `ec47c46d` (`cross-spawn` 7.1.2, lockfile only; the bundle byte-identical, nothing to deploy). Owed: nothing.
 - **Session 2026-12-13i (fu 1061, the copy review; the user: "go ahead with 1061", then "yes, build them" on Claude's three proposals):** DEPLOYED 2026-12-13 at `cc956f08`, `index-Bhje0XbW.js` (merge `aaa716db`), no schema change. Owed: nothing.
 - **Session 2026-12-13h (fu 1064; SCHEMA 59; the user: "go ahead with 1064"):** DEPLOYED 2026-12-13 at `435437cd`, `index-l3ElXlDC.js` (merge `dca70d72`; spec `docs/superpowers/specs/2026-12-13-sloyd-pin-stagger-design.md`, every call Claude's; browser check rows 39–45). Owed: nothing.
@@ -14111,6 +14112,7 @@ A wedged tenon on a sheet good today makes its wedges of that sheet (Buying buys
 picked one, the wedge pattern (fu 751, 1053): one per drawbored joint, counted from `drawbore` (fu 666's fraction question
 answered there: a peg crosses two parts' bores and counts once). Weight needs nothing (bores never enter bodies).
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-13 on branch `drawbore-pegs` (the user picked it; "Go with derived only"; spec `2026-12-13-sloyd-drawbore-pegs-design.md`; no schema change, rollback free). Owed: merge, the deploy on its own yes; the words to fu 1068.
 
 **1058. Two pins per tenon, and a stopped pin (fu 711 §4).** v1 bores one pin right through the mortised part (staggered along
 the mortise at a corner, D11). A wide tenon takes two. A show face may want the pin to stop in the far cheek. At a table's corner
@@ -14212,3 +14214,18 @@ under itself. Since fu 711. Remedy to weigh: show a select's refusal under its o
 **Status:** BUILT 2026-12-13 on `select-refusal-1066`, Claude's call (the user: "go ahead with 1066"): the named remedy, as named. `DrawborePin` keeps its own refusal, shown as an alert inside the refused select's own field (`Pin`, `Pins`, `Bored from`, `Pin runs`), and clears the section's line; any change to either half retires it (`RectTenons`' rule), a successful choice too. Other tenon controls (wedges, Mortise to fit, Remove) keep the section's line. Mutations: the retire effect, the control the alert sits under, a success keeping the refusal: each caught.
 **Status:** MERGED 2026-12-13 `547ccb0f` (master); not deployed (no schema change: deploying needs the user's "merge and deploy"). Full suite 19751 passed (3 todo), 673 files; build clean. Browser check `docs/browser-verification-drawbore.md` rows 36–38, all PASS.
 **Status:** closed. DEPLOYED 2026-12-13 at `9217bebc` (the user: "merge and deploy"), `index-x9VvqynW.js`, no schema change (rollback to `d9b188aa` free). Verified by curl.
+
+**1067. A picked peg wood (fu 1057's non-goal).** Fu 1057's pegs are the MORTISED part's wood, derived and never stored. A picked wood (a hard peg in a soft frame, the wedge pick of fu 1053) is stored on the pin group, which is a schema bump (the 1053 pattern: a bump for the refusal gate, argued for its own field). It would also fix a sheet-good mortised part's pegs, which today read as the sheet's material.
+**Status:** open (feature; ask first).
+
+**1068. Copy review: the words new in fu 1057.** Claude's drafts (`pegText.ts`, `purchase.ts`):
+- The cut list's block heading: `Pegs`.
+- Its row line: `2 × 2-1/2" × 5/16" × 5/16", Oak, plated to a 1/4" peg, point one end` (qty × length × section × section, each rounded UP to the tick; the diameter is the bore's, exact).
+- A peg piece's name in Buying (board layouts, the planing note): `Pegs, row 7`.
+- Buying's stock label for one material's pegs at one section: `Oak — 5/16" pegs`.
+- The folded part in a rough-lumber line: `the 5/16" pegs`.
+- The planing note, once per row: `Pegs, row 7: resaw or plane 3/4" stock to 5/16", then rip the pegs square with the grain along their length`.
+**Status:** open (for the user's eye at the next copy review).
+
+**1069. One builder for the thin-piece blocks (fu 1057 final review, hygiene).** `cutlist.ts` builds the Splines, Keys, Loose tenons, Wedges and Pegs blocks with five near-copies of one collapse-sort-number loop (`pegBlockOf` copies `wedgeBlockOf`). One generic builder would remove the duplication; a refactor across shipped code, so its own round.
+**Status:** open (hygiene; ask first).

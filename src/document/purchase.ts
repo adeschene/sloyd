@@ -3,12 +3,13 @@ import { cutStock, tapeRuns } from './banding';
 import { MATERIALS, isCustomMaterialId, isSheetGood } from './types';
 import type { HardwareTotal } from './hardware';
 import { catalogOf } from './materials';
-import { isKeyPiece, isLooseTenonPiece, isSplinePiece, isWedgePiece, type CutList, type CutListGroup } from './cutlist';
+import { isKeyPiece, isLooseTenonPiece, isPegPiece, isSplinePiece, isWedgePiece, type CutList, type CutListGroup } from './cutlist';
 import { buildNesting, fitsStock, packOnto, grainFootprint, type Nesting, type PlacedPart } from './nesting';
 import { splinePlaneNote, splineStockLabel } from './splineText';
 import { keyPlaneNote, keyStockLabel } from './keyText';
 import { looseTenonPlaneNote, looseTenonRoundNote, looseTenonStockLabel } from './looseTenonText';
 import { wedgePlaneNote, wedgeStockLabel } from './wedgeText';
+import { pegPlaneNote, pegStockLabel } from './pegText';
 import { formatLength, formatLengthBare, formatSize, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
 import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT } from '../units/quantity';
@@ -322,14 +323,14 @@ export function glueStripPart(id: string): string | null {
   return i < 0 ? null : id.slice(0, i);
 }
 
-/** A spline, key, loose tenon or wedge piece (`CutList.splines`, `CutList.keys`, `CutList.looseTenons`, `CutList.wedges`): one
+/** A spline, key, loose tenon, wedge or peg piece (`CutList.splines`, `CutList.keys`, `CutList.looseTenons`, `CutList.wedges`, `CutList.pegs`): one
  *  small piece, its note said once per row, never glued up. */
-const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id) || isLooseTenonPiece(id) || isWedgePiece(id);
+const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id) || isLooseTenonPiece(id) || isWedgePiece(id) || isPegPiece(id);
 
 function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], shopStock: SloydDocument['stock'], units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set()): { entry: PurchaseEntry; bought: number } {
   const notes: string[] = [];
-  // A spline, key, loose tenon or wedge piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`,
-  // `keyPieceName`, `looseTenonPieceName`, `wedgePieceName`; a loose tenon has its own, `looseTenonPlaneNote`, fu 906 F), so it is
+  // A spline, key, loose tenon, wedge or peg piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`,
+  // `keyPieceName`, `looseTenonPieceName`, `wedgePieceName`, `pegPieceName`; a loose tenon has its own, `looseTenonPlaneNote`, fu 906 F), so it is
   // said once; every other note is pushed as before (no two other parts share a name, inv 8, so nothing else is ever merged).
   const note = (text: string, part?: Board) => { if (!(part && thinPiece(part.id) && notes.includes(text))) notes.push(text); };
   let unplaceable = 0;
@@ -345,6 +346,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
         : isKeyPiece(part.id) ? keyPlaneNote(part.name, stockText, to)
         : isLooseTenonPiece(part.id) ? looseTenonPlaneNote(part.name, stockText, to, rounded.has(part.id))
         : isWedgePiece(part.id) ? wedgePlaneNote(part.name, stockText, to)
+        : isPegPiece(part.id) ? pegPlaneNote(part.name, stockText, to)
         : `${part.name}: plane ${stockText} stock to ${to}`, part);
     } else if (rounded.has(part.id)) {
       // A ROUND loose tenon from stock its thickness already (fu 898): its rounding is still to do.
@@ -549,8 +551,10 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
   const rounded = new Set((list.looseTenons?.rows ?? []).filter((r) => r.round).flatMap((r) => r.pieceIds));
   // Wedges (fu 751): the wedged part's material, packed as loose tenons are, after them.
   const wedgePieces = list.wedges?.pieces ?? [];
+  // Drawbore pegs (fu 1057): the mortised part's material, packed as wedges are, after them.
+  const pegPieces = list.pegs?.pieces ?? [];
   const materials = [...new Set([...list.groups.map((g) => g.material), ...(list.splines?.pieces ?? []).map((b) => b.material),
-    ...keyPieces.map((b) => b.material), ...loosePieces.map((b) => b.material), ...wedgePieces.map((b) => b.material)])];
+    ...keyPieces.map((b) => b.material), ...loosePieces.map((b) => b.material), ...wedgePieces.map((b) => b.material), ...pegPieces.map((b) => b.material)])];
   // The splines (splined miters spec §6): each a piece of its material (its picked material, else part a's, C4: a spline-only material has no group), packed
   // as any part. Board-foot and sheet materials buy them at their own thickness: a 1/8" spline never shares a 3/4" sheet.
   const splinePieces = list.splines?.pieces ?? [];
@@ -568,6 +572,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
   const keysIn = (m: string) => piecesIn(keyPieces, m);
   const looseIn = (m: string) => piecesIn(loosePieces, m);
   const wedgesIn = (m: string) => piecesIn(wedgePieces, m);
+  const pegsIn = (m: string) => piecesIn(pegPieces, m);
   const entries: PurchaseEntry[] = materials.map((m) => {
     const label = catalog.label(m);
     const nominal = catalog.get(m)?.nominal === true;
@@ -575,7 +580,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     const groups = list.groups.filter((g) => g.material === m);
     if (buying.mode === 'piece' && !isSheetGood(m)) {
       const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m), ...keyPieces.filter((b) => b.material === m),
-        ...loosePieces.filter((b) => b.material === m), ...wedgePieces.filter((b) => b.material === m)];
+        ...loosePieces.filter((b) => b.material === m), ...wedgePieces.filter((b) => b.material === m), ...pegPieces.filter((b) => b.material === m)];
       const { entry, bought: v } = byThePiece(m, label, parts, buying.stock, doc.stock, doc.units, nominal, edging, rounded);
       bought.set(m, v);
       return entry;
@@ -592,11 +597,11 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
         sum += cost ?? 0;
         return `${what}: buy ${formatBoardFeet(buy)} (${formatBoardFeet(net)} ${basis} × ${buying.wasteFactor}) · ${priceText(cost)}`;
       };
-      // fu 786 (the user's ruling): splines, keys, loose tenons and wedges (fu 751) are resawn from the material's own lumber, so each thickness of
+      // fu 786 (the user's ruling): splines, keys, loose tenons, wedges (fu 751) and pegs (fu 1057) are resawn from the material's own lumber, so each thickness of
       // them FOLDS into the line of the THINNEST group of the material at least as thick (the board they come out of with the
       // least waste), its label naming them (`foldedStockLabel`; the anti-goal "a spline missing from Buying" binds). Only a
       // thickness no group can supply (a spline-only material, or thicker than every part) keeps a line of its own, after the
-      // parts', splines then keys then loose tenons then wedges, as before. A material with none of them prints exactly the group lines.
+      // parts', splines then keys then loose tenons then wedges then pegs, as before. A material with none of them prints exactly the group lines.
       const net = (ps: readonly Board[]) => ps.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
       const extra = new Map<CutListGroup, { volume: number; what: string[] }>();
       const own: [string, number][] = [];
@@ -605,6 +610,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
         [keysIn(m), (t, l = label) => keyStockLabel(l, t, doc.units), (t) => foldedPart(t, 'keys', doc.units)],
         [looseIn(m), (t, l = label) => looseTenonStockLabel(l, t, doc.units), (t) => foldedPart(t, 'loose tenons', doc.units)],
         [wedgesIn(m), (t, l = label) => wedgeStockLabel(l, t, doc.units), (t) => foldedPart(t, 'wedges', doc.units)],
+        [pegsIn(m), (t, l = label) => pegStockLabel(l, t, doc.units), (t) => foldedPart(t, 'pegs', doc.units)],
       ];
       if (isRough(buying)) {
         // fu 271: rough lumber. Boards re-bucket by quarter class; an area (length x width) is bought at the class's tally
@@ -698,7 +704,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
       return `${what}: buy ${n} sheet${n === 1 ? '' : 's'} · ${priceText(cost)}`;
     };
     const lines = groups.map((g) => line(g.label, g.nesting, g.thickness));
-    // Splines, then keys, then loose tenons, then wedges: their own nesting per thickness on the material's sheet, drawn in Buying (a
+    // Splines, then keys, then loose tenons, then wedges, then pegs: their own nesting per thickness on the material's sheet, drawn in Buying (a
     // cut-list group draws its own).
     const notes: string[] = [];
     const layouts: PurchaseEntry['layouts'] = [];
@@ -710,12 +716,13 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
       ...keysIn(m).map((ps) => ({ ps, kind: 'keys', what: keyStockLabel(label, ps[0]!.thickness, doc.units) })),
       ...looseIn(m).map((ps) => ({ ps, kind: 'loose', what: looseTenonStockLabel(label, ps[0]!.thickness, doc.units) })),
       ...wedgesIn(m).map((ps) => ({ ps, kind: 'wedges', what: wedgeStockLabel(label, ps[0]!.thickness, doc.units) })),
+      ...pegsIn(m).map((ps) => ({ ps, kind: 'pegs', what: pegStockLabel(label, ps[0]!.thickness, doc.units) })),
     ] : [];
     for (const { ps, kind, what } of thin) {
       const nesting = buildNesting(ps, sheet!, doc.stock.kerf, doc.units);
       lines.push(line(what, nesting, ps[0]!.thickness));
-      // Said once per Splines, Keys, Loose tenons or Wedges row: its pieces share one name (`splinePieceName`, `keyPieceName`,
-      // `looseTenonPieceName`, `wedgePieceName`).
+      // Said once per Splines, Keys, Loose tenons, Wedges or Pegs row: its pieces share one name (`splinePieceName`, `keyPieceName`,
+      // `looseTenonPieceName`, `wedgePieceName`, `pegPieceName`).
       for (const p of nesting.unplaceable) {
         const text = `${p.name} (${p.dims}) does not fit a ${nesting.sheet} sheet.`;
         if (!notes.includes(text)) notes.push(text);
@@ -740,7 +747,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
 }
 
 /** fu 786: one kind of thin piece folded into a board-foot line, `the 1/8" splines`. Draft words (copy review fu 1013). */
-function foldedPart(thickness: number, kind: 'splines' | 'keys' | 'loose tenons' | 'wedges', units: Units): string {
+function foldedPart(thickness: number, kind: 'splines' | 'keys' | 'loose tenons' | 'wedges' | 'pegs', units: Units): string {
   return `the ${formatLength(thickness, units)} ${kind}`;
 }
 

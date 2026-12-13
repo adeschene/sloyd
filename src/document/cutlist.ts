@@ -50,6 +50,8 @@ import { dominoOf, hasLooseCandidates, looseTenonJoints, looseTenonOf, type Loos
 import { looseTenonPieceName, looseTenonRowLine } from './looseTenonText';
 import { hasWedges, wedgesOf, type Wedge } from './wedges';
 import { wedgePieceName, wedgeRowLine } from './wedgeText';
+import { hasPins, pegsOf, type Peg } from './pegs';
+import { pegPieceName, pegRowLine } from './pegText';
 import { biscuitSlotsOf, biscuitSlotValues, faceSlotPlace, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { faceBiscuitCutLine } from './biscuitText';
@@ -279,6 +281,26 @@ interface WedgeRow {
  *  to pack, `length` × `width` × `thickness`, grain along its length. */
 interface CutListWedges { rows: WedgeRow[]; pieces: Board[] }
 
+/** One row of the Pegs block (fu 1057): drawbore pegs of one exact blank, `length` × `section` × `section`, plating to `diameter`. */
+interface PegRow {
+  key: string;
+  number: number;
+  qty: number;
+  /** The blank's length, already rounded UP to the grid (`pegsOf`). */
+  length: number;
+  section: number;
+  diameter: number;
+  material: string;
+  /** e.g. `1 × 2-1/2" × 5/16" × 5/16", Pine, plated to a 1/4" peg, point one end` (`pegRowLine`). */
+  line: string;
+  /** The row's pieces' ids (`CutListPegs.pieces`), in peg order. */
+  pieceIds: string[];
+}
+
+/** The Pegs block (fu 1057): its rows, and every peg as a plain solid PIECE (a `Board`, never a document part) for Buying to
+ *  pack, `length` × `section` × `section`, grain along its length. */
+interface CutListPegs { rows: PegRow[]; pieces: Board[] }
+
 export interface CutList {
   groups: CutListGroup[];
   /**
@@ -297,6 +319,9 @@ export interface CutList {
   /** The Wedges block (fu 751): present ONLY when the document has a BUILT wedged rect tenon, absent — never `[]` or `undefined`
    *  — otherwise (G5); not weighed here nor nested with the parts. */
   wedges?: CutListWedges;
+  /** The Pegs block (fu 1057): present ONLY when the document has a DRAWBORED joint, absent — never `[]` or `undefined` — otherwise;
+   *  not weighed (a pin never enters a body, inv 50) nor nested with the parts. */
+  pegs?: CutListPegs;
   /** The stale-dovetail warning (fu 514): the whole sentence, naming each part whose dovetail no longer fits its partner. ABSENT
    *  (never '' or undefined) when every dovetail fits; rows, keys, setup lines and benches are untouched by it. */
   dovetailMisfits?: string;
@@ -829,7 +854,11 @@ export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutLi
   const boxMisfitText = boxMisfitWarning(doc);
   const orphanText = orphanWarning(doc, dovetailOrphans(doc.boards), dovetailOrphanWarning);
   const boxOrphanText = orphanWarning(doc, boxJointOrphans(doc.boards), boxJointOrphanWarning);
-  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(wedges ? { wedges } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), ...(orphanText ? { dovetailOrphans: orphanText } : {}), ...(boxOrphanText ? { boxJointOrphans: boxOrphanText } : {}), notes, pounds, weight };
+  // The Pegs block (fu 1057): after the Wedges block, numbered after its rows; absent with no drawbored joint.
+  const pegs = doc.boards.some(hasPins)
+    ? pegBlockOf(doc, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0) + (looseTenons?.rows.length ?? 0) + (wedges?.rows.length ?? 0))
+    : null;
+  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(wedges ? { wedges } : {}), ...(pegs ? { pegs } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), ...(orphanText ? { dovetailOrphans: orphanText } : {}), ...(boxOrphanText ? { boxJointOrphans: boxOrphanText } : {}), notes, pounds, weight };
 }
 
 /** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short,
@@ -1017,6 +1046,44 @@ function wedgeBlockOf(doc: FlatDocument, last: number): CutListWedges | null {
     own.forEach((p, i) => { p.id = `${WEDGE_TAG}${number}.${i + 1}`; p.name = wedgePieceName(number); });
     rows.push({ key, number, qty: own.length, length: w.length, width: w.width, thickness: w.thickness, material: w.material,
       line: wedgeRowLine(own.length, w, catalog.label(w.material), doc.units), pieceIds: own.map((p) => p.id) });
+    pieces.push(...own);
+  }
+  return { rows, pieces };
+}
+
+/** A peg piece's id tag (`#peg:<row>.<i>`). */
+const PEG_TAG = '#peg:';
+/** Whether `id` is a peg piece's (`CutListPegs.pieces`). */
+export const isPegPiece = (id: string) => id.startsWith(PEG_TAG);
+
+/** Every peg of `doc` (`pegsOf`: DRAWBORED joints only; hidden parts and every Definition copy count, inv 43), collapsed EXACTLY by
+ *  (material, length, section, diameter) (inv 18), rows numbered from `last + 1`, sorted by material label, then size descending
+ *  (as wedges); null when there is none. A piece's length and section are rounded UP to the display tick (`ceilToTick`, as
+ *  `pegRowLine` prints them) so Buying never reads a blank short; the row keeps the EXACT sizes. */
+function pegBlockOf(doc: FlatDocument, last: number): CutListPegs | null {
+  const catalog = catalogOf(doc);
+  const byKey = new Map<string, { p: Peg; pieces: Board[] }>();
+  for (const p of pegsOf(doc)) {
+    const key = [p.material, String(p.length), String(p.section), String(p.diameter)].join('|');
+    let row = byKey.get(key);
+    if (!row) { row = { p, pieces: [] }; byKey.set(key, row); }
+    const section = ceilToTick(p.section, doc.units);
+    row.pieces.push({
+      id: '', name: '', length: ceilToTick(p.length, doc.units), width: section, thickness: section, position: [0, 0, 0], rotation: 0,
+      posture: 'flat', grain: 'length', material: p.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
+    });
+  }
+  if (byKey.size === 0) return null;
+  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
+    catalog.label(a.p.material).localeCompare(catalog.label(b.p.material))
+    || b.p.length - a.p.length || b.p.section - a.p.section || b.p.diameter - a.p.diameter || ka.localeCompare(kb));
+  const rows: PegRow[] = [];
+  const pieces: Board[] = [];
+  for (const [key, { p, pieces: own }] of sorted) {
+    const number = last + rows.length + 1;
+    own.forEach((q, i) => { q.id = `${PEG_TAG}${number}.${i + 1}`; q.name = pegPieceName(number); });
+    rows.push({ key, number, qty: own.length, length: p.length, section: p.section, diameter: p.diameter, material: p.material,
+      line: pegRowLine(own.length, p, catalog.label(p.material), doc.units), pieceIds: own.map((q) => q.id) });
     pieces.push(...own);
   }
   return { rows, pieces };
