@@ -14139,6 +14139,10 @@ no drawing calls the pin out.
   too close together — set them farther apart.`); the pair forms of every pin fault text (`rectTenonText.ts`
   `tenonPinFaultText`/`mortisePinFaultText` with `pair`); the pair cover notes (`The pins' entries are under <part>.`, `The pins'
   far ends come out under <part>.`) and the pair's kept note (`The pins' bores aren't drawn until they are fixed.`).
+- fu 1064 (a staggered pair): `Stagger` (signed: how much farther in the pair's `+` bore sits, in the mortise's frame; the sign's
+  meaning is not on the page); the line clauses `<near> and <far> from the shoulder, the farther one toward <the top edge | the
+  bottom edge | the width <side> side>` (tenon) and `<near> and <far> in from the face, the farther one toward <the top end | the
+  bottom end | the <dim> <side> end/side>` (mortise), which replace the pair's single `<at>` when it is staggered.
 **Status:** open (copy review with the user).
 
 **1062. A joint added onto an already-pinned shared mortise reads "pinned on one side only" (fu 711 D11 probe).** Adding the back
@@ -14177,6 +14181,7 @@ on both halves (a schema bump, its own fault bounds against the shoulder and the
 **Status:** open (feature; ask first).
 
 **Status:** DESIGN 2026-12-13, Claude's call (the user: "go ahead with 1064"): spec `docs/superpowers/specs/2026-12-13-sloyd-pin-stagger-design.md`. One signed `pinStagger` on both halves beside `pinSpacing` (`pinAt` the midpoint, the draw unchanged), SCHEMA 59.
+**Status:** BUILT 2026-12-13 on `pin-stagger-1064`, Claude's call (the user: "go ahead with 1064"), per the spec, SCHEMA 59: a signed `pinStagger` beside `pinSpacing` on both halves (loader drops it without a spacing, or when zero/non-finite); `pinAt` is the midpoint and the bores sit at `pinAt ∓ g/2` (`pinBores`, the one bore placer; the draw is unchanged); `leaves-*` judged per bore; the recogniser requires the tenon's stagger to equal `pinSense` (σ, the sign of the tenon's +width against the mortise's +long in the world) times the mortise's; the plan, Fit again, the fu 1062 carry, `keepPin`, `keepMortisePin` and both unpins carry it; the panel's Stagger field follows Spacing; the words give both distances and "the farther one toward" the edge or end. Every planner-made joint has σ = −1 (mirrored users included): σ = +1 is tested on a re-framed tenon. The plan's final stagger check is defensive (no fixture reaches it). Browser rows 39–45 in `docs/browser-verification-drawbore.md` are PENDING. Suite 19800 (3 todo) across 675 files green; build clean.
 **1065. A corner leg's second PAIR can find no clean default (fu 1063 T7 limit).** Measured: on a corner leg with two unlinked 3" ×
 3/4" aprons (mortise long 2-1/4") and 3/8" pins, the first joint's pair at its default (centred, spacing 1-1/8") leaves the second
 joint's pair no clean candidate (k = 0, ±1, ±2 meet the first pair's bores; ±3, ±4 run off the flat), so Two is refused with the
