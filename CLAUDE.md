@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `435437cd` (master: merge `dca70d72` of `pin-stagger-1064`, fu 1064 a staggered pair of drawbore pins), bundle `index-l3ElXlDC.js`, CSS `index-BSSjr2xz.css`, SCHEMA 59** (2026-12-13; `docs/rounds.md`).
-- **Rollback:** any build before `dca70d72` REFUSES every project saved at 59 (nearest `9217bebc`, `index-x9VvqynW.js`, schema 58): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** fu 1061 (the copy review) MERGED `aaa716db`, not deployed (no schema change); awaiting "merge and deploy". Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
+- **Production: `cc956f08` (master: merge `aaa716db` of `copy-1061`, fu 1061 the copy review), bundle `index-Bhje0XbW.js`, CSS `index-BSSjr2xz.css`, SCHEMA 59** (2026-12-13; `docs/rounds.md`).
+- **Rollback:** to `435437cd` (`index-l3ElXlDC.js`) free (no schema change); any build before `dca70d72` REFUSES every project saved at 59 (nearest `9217bebc`, `index-x9VvqynW.js`, schema 58): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
