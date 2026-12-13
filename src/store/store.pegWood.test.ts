@@ -144,4 +144,49 @@ describe('peg wood survives every pin rebuild (fu 1067 P3)', () => {
     expect(stateOf(fo, mortiseJoints(fo).find((x) => halves(fo, x).m.id === 'twin')!)).toEqual({ state: 'half' });
     expect(fo.boards.flatMap((b) => mortisesOf(b)).filter((m) => m.pinDiameter !== undefined).map((m) => m.pegMaterial).sort()).toEqual(['oak', 'walnut']);
   });
+
+  it('store-driven: Mortise to fit on a closure whose member mortises hold different peg woods cuts a half joint and re-woods nothing', () => {
+    // Three users of ONE apron Shape on unlinked legs (as store.twoPins.test.ts's threeUsers): Front left's and Back left's own stored
+    // mortises share one tenon; the middle apron's joints are new. Pin walnut, then hand-set Back left's mortise to oak "as loaded"
+    // (the loader keeps a closure whose picks disagree): the carry would re-wood it, so Mortise to fit's new joint takes no pin.
+    let d = addApron(addApron(linkedTableDocument(false), 'Front left', 'Front right'), 'Back left', 'Back right');
+    const front = d.boards.find((b) => b.name === 'Apron') as Board;
+    const back = d.boards.find((b) => b.name === 'Apron (1)') as Board;
+    const shape = { id: 'S', ...Object.fromEntries([...SHARED_KEYS].filter((k) => k in front).map((k) => [k, (front as unknown as Record<string, unknown>)[k]])) };
+    const user = (b: Board, over: object) => ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 'S', ...over }) as unknown as StoredBoard;
+    const dz = (back.position[2] - front.position[2]) / 2;
+    const shift = (p: readonly number[]) => [p[0]!, p[1]!, p[2]! + dz] as [number, number, number];
+    const legCopy = (name: string, as: string) => {
+      const leg = d.boards.find((b) => b.name === name) as Board;
+      const { mortises: _m, ...rest } = leg;
+      return { ...rest, id: `mid-${as}`, name: as, position: shift(leg.position) } as Board;
+    };
+    d = migrateDocument({ ...d, shapes: [shape as unknown as Shape],
+      boards: [...d.boards.map((b) => (b === front ? user(front, {}) : b === back ? user(back, { rotation: 180, mirrored: true }) : b)),
+        legCopy('Front left', 'Mid left'), legCopy('Front right', 'Mid right'),
+        user(front, { id: 'mid-apron', name: 'Apron (2)', position: shift(front.position) })] });
+    setup(d);
+    const f0 = flat();
+    const fh = halves(f0, jointOf(f0, 'Apron', 'Front left'));
+    expect(jointOf(f0, 'Apron (2)', 'Mid left')).toBeUndefined();
+    expect(s().setDrawbore(fh.a.id, fh.t.id, WALNUT)).toBeNull();
+    const f1 = flat();
+    const others = mortiseJoints(f1).filter((j) => j.tenon === fh.t.id && f1.boards[j.mortisePart]!.id !== fh.b.id);
+    expect(others).toHaveLength(1);
+    const other = halves(f1, others[0]!);
+    expect(pinnedMortises().map((m) => m.pegMaterial)).toEqual(['walnut', 'walnut']);
+    const doc = s().doc;
+    setup({ ...doc, boards: (doc.boards as Board[]).map((b) => (b.id !== other.b.id ? b
+      : { ...b, mortises: mortisesOf(b).map((x) => (x.id === other.m.id ? { ...x, pegMaterial: 'oak' } : x)) })) });
+    const woods = () => pinnedMortises().map((m) => m.pegMaterial);
+    const pinned = woods();
+    expect([...pinned].sort()).toEqual(['oak', 'walnut']);
+    const mid = flat().boards.find((b) => b.name === 'Apron (2)')!;
+    expect(s().mortiseToFit(mid.id, rectTenonsOf(mid).find((t) => t.id === fh.t.id)!.id)).toBeNull();
+    const f = flat();
+    const fresh = jointOf(f, 'Apron (2)', 'Mid left');
+    expect(fresh).toBeDefined();
+    expect(stateOf(f, fresh)).toEqual({ state: 'half' });
+    expect(woods()).toEqual(pinned);
+  });
 });

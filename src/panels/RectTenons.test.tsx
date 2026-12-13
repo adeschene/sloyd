@@ -807,21 +807,40 @@ describe('Peg wood (fu 1067)', () => {
 
   it('every other pin control keeps the pick', async () => {
     const user = userEvent.setup();
-    seatedDoor();
+    // A 1-1/2" Right stile: a stopped bore (bored from min, depth to the far cheek) leaves skin in it, which the 3/4" door's does not.
+    openAll([stile('L', 'Left stile', 0), createBoard({ id: 'R', name: 'Right stile', posture: 'upright', length: 30, width: 3, thickness: 1.5, position: [17, 0, 0] }), doorRail()], 'r');
+    act(() => { expect(useStore.getState().addRectTenon('r', 'max', F)).toBeNull(); });
+    act(() => { expect(useStore.getState().mortiseToFit('r', rectTenonsOf(world('r'))[0]!.id)).toBeNull(); });
     await pin(user);
     const id = within(peg()).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)[1]!;
     await user.selectOptions(peg(), id);
     const b = () => within(block());
-    const kept = () => { expect(pegOf()).toBe(id); expect(peg()).toHaveValue(id); };
-    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.pin), String(5 / 16)); kept();
-    await type(user, b().getByLabelText(DRAWBORE_TEXT.draw), '1/8'); kept();
-    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.from), 'max'); kept();
-    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.pins), 'two'); kept();
-    await type(user, b().getByLabelText(DRAWBORE_TEXT.spacing), '1/2'); kept();
-    await type(user, b().getByLabelText(DRAWBORE_TEXT.stagger), '1/16'); kept();
-    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.pins), 'one'); kept();
-    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.runs), 'stopped'); kept();
-    await user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.runs), 'through'); kept();
+    const halvesJson = () => JSON.stringify([mortisesOf(world('R')), rectTenonsOf(world('r'))]);
+    // Each step must LAND (the stored halves change: a refused edit or a no-op would pass `kept` vacuously) and keep the pick.
+    const step = async (act: () => Promise<unknown>) => {
+      const was = halvesJson();
+      await act();
+      expect(halvesJson()).not.toBe(was);
+      expect(screen.queryAllByRole('alert')).toHaveLength(0);
+      expect(pegOf()).toBe(id);
+      expect(peg()).toHaveValue(id);
+    };
+    await step(() => user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.runs), 'stopped'));
+    expect(mortisesOf(world('R'))[0]!.pinDepth).toBeDefined();
+    await step(() => type(user, b().getByLabelText(DRAWBORE_TEXT.depth), '1-1/8'));
+    expect(mortisesOf(world('R'))[0]!.pinDepth).toBe(1.125);
+    await step(() => type(user, b().getByLabelText(DRAWBORE_TEXT.along), '-1/8'));
+    expect(mortisesOf(world('R'))[0]!.pinOffset).toBe(-1 / 8);
+    await step(() => user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.runs), 'through'));
+    expect('pinDepth' in mortisesOf(world('R'))[0]!).toBe(false);
+    await step(() => user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.pin), String(5 / 16)));
+    await step(() => type(user, b().getByLabelText(DRAWBORE_TEXT.draw), '1/8'));
+    await step(() => user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.from), 'max'));
+    await step(() => user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.from), 'min'));
+    await step(() => user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.pins), 'two'));
+    await step(() => type(user, b().getByLabelText(DRAWBORE_TEXT.spacing), '1/2'));
+    await step(() => type(user, b().getByLabelText(DRAWBORE_TEXT.stagger), '1/16'));
+    await step(() => user.selectOptions(b().getByLabelText(DRAWBORE_TEXT.pins), 'one'));
   });
 
   it('a pick whose material left the catalog reads Same as the mortised part, and a later pin change still works', async () => {

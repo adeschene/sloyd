@@ -22,7 +22,8 @@ import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, PEG_WOOD_NOT_SOLID, drawboreR
  *  (D6's "same side name" rule); absent, right through (no key). `spacing` (two pins spec T6, fu 1063) makes it a PAIR, every closure
  *  member's both halves storing it as `pinSpacing` (the offsets are the pair's centre, unchanged); absent, one pin (no key). `stagger`
  *  (pin stagger spec G6, fu 1064) STAGGERS a pair: the TARGET mortise's `pinStagger`, in its own frame (its `+` bore that much farther
- *  in); every other half's is decided by `drawborePlan` (σ, `pinSense`); absent or 0, in line (no key); ignored without `spacing`. */
+ *  in); every other half's is decided by `drawborePlan` (σ, `pinSense`); absent or 0, in line (no key); ignored without `spacing`. `pegMaterial` (fu 1067, spec P3) is the PEG WOOD: a solid material id, written onto every member
+ *  mortise as its `pegMaterial`; absent, the pegs are the mortised part's own wood (no key; a re-pin without it strips a stored one). */
 export type DrawboreSpec = { diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth?: number; spacing?: number; stagger?: number; pegMaterial?: string };
 
 /** Who OWNS a world part's stored features (inv 45): its Shape when it uses one, else its stored part (`storageKey`, every
@@ -109,13 +110,15 @@ function drawboreClosure(doc: SloydDocument, tenonPartId: string, tenonId: strin
  *   a mortise not yet decided takes `spec.stagger` in its own frame (absent = 0), unless its member's tenon is already decided, when
  *   it takes that tenon's times σ (`pinSense`, ±1, its own inverse); a tenon not yet decided takes its member's mortise's times σ.
  *   Each half stores its own (0 writes no key); a spec without a spacing writes none.
+ * - The PEG WOOD (fu 1067, spec P3): `spec.pegMaterial` is written onto every member mortise (absent writes no key, so a re-pin without
+ *   it strips a stored pick); an unknown or non-solid id is refused first with `PEG_WOOD_NOT_SOLID`.
  * - Refused when any pinned feature of any world part gains a pin fault it did not have (a written Shape's every user is
  *   judged, a seated user or not), naming the first such part; then when a member's two bores still do not share an axis, or its
  *   two halves' staggers are not the same bores (the tenon's ≠ σ × the mortise's, to 1e-9; G6) (a stored feature whose joints want
  *   it in two places, `DRAWBORE_TWO_PLACES`), naming its tenon part.
  */
 export function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: string, spec: DrawboreSpec | null): SloydDocument | string | null {
-  // The peg wood (fu 1067, P5): a pick is a known SOLID wood, refused before anything is walked.
+  // The peg wood (fu 1067, P3): a pick is a known SOLID wood, refused before anything is walked.
   if (spec?.pegMaterial !== undefined && (!catalogOf(doc).ids.includes(spec.pegMaterial) || materialKind(spec.pegMaterial) !== 'solid')) return PEG_WOOD_NOT_SOLID;
   const c = drawboreClosure(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return c;
@@ -314,7 +317,7 @@ function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
  * - the copy: `drawborePlan` targeting the SOURCE, with the source's own spec read off its world halves (diameter, `at` = its
  *   mortise's `pinAt`, `draw` = mortise `pinAt` − tenon `pinAt`, `from`, `offset` = mortise `pinOffset` ?? 0, `depth` = `pinDepth`,
  *   `spacing` = `pinSpacing`: two pins spec T6, fu 1063, a pair carries as a pair; `stagger` = `pinStagger`, pin stagger spec G6,
- *   fu 1064: the source MORTISE's, in its own frame, the spec's frame).
+ *   fu 1064: the source MORTISE's, in its own frame, the spec's frame; `pegMaterial` = the source mortise's pick, fu 1067).
  *   That is exactly the spec `drawborePlan` writes onto its target's world halves (the target's mortised part is its owner's
  *   writer), so the source's frame needs no conversion; the plan re-writes the WHOLE closure, now with the new joint, each member
  *   in its own frame by the plan's own D6/D11 rules (a mirrored user, another storage, a back-projected offset). Targeting the new
