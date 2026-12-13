@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Session 2026-12-12f (fu 545, 541; no schema change; the user's order: 545, 541, then 892 + 1053 as ONE bump to 56, 894, 711):** fu 545 (a stretch line for a single part) MERGED `dd0b710e`; fu 541 (saved views on the Plans sheet and in Save image) MERGED `834e3e56`. Browser checks `docs/browser-verification-part-stretch.md` (4/4) and `-views-out.md` (5/5 + re-run). Owed: the deploy ("merge and deploy"); both are rollback free.
 - **fu 714 (mortise-and-tenon callouts on Plans; no schema change):** DEPLOYED 2026-12-12 `a7f8a706` (`index-BS6HkCtA.js`). Copy review fu 1056 DECIDED by Claude (the user's leave): the through relation becomes its own last clause, `; tenon flush with the far face`; DEPLOYED 2026-12-12 `5ec1f2f6` (`index-BgYo-EDf.js`).
 - **fu 751 + 1054 (wedges in the cut list; no schema change):** MERGED (`fbca8771`) and DEPLOYED 2026-12-12 (`index-UmIsngl0.js`, CSS `index-BL4L0k2e.css`; rollback to `b2410125` free) on the user's "merge and deploy": a derived Wedges block, its pieces in Buying, the wedges' wood back in the weight. Browser check 6/6 PASS (`docs/browser-verification-wedge-pieces.md`); copy review fu 1054 DECIDED (approved as drafted). Nothing owed. New: fu 1053 (ask first), 1055 (record-only).
 - **Session 2026-12-12e (fu 539, 622, 1027, 641, then 1052, 1049, 1051; no schema change):** fu 539 CLOSED by measurement.
@@ -8643,6 +8644,7 @@ settle gate 1 red, no restore 3 red, no re-entry guard 1 red, Save images not di
 the sheet's late-result token removed 1 red. Browser check 5/5 PASS (`docs/browser-verification-views-out.md`). Not deployed.
 Record-only: in a window Chrome throttles to ~1 frame a second the loop takes ~10 s for three views (it counts frames, so it still
 completes); the pictures are the viewport's full resolution (4280 × 2324 here, ~6 MB each), as Save image's are.
+**Status:** MERGED 2026-12-13 (`834e3e56`; full suite in its own worktree: 663 files, 19439 passed; build exit 0; browser check re-run PASS after the one-writer rework). Deploy awaits the user's "merge and deploy".
 
 **542. Saved views: smooth camera transitions and per-view shortcuts (saved views, 2026-10-28).** Going to a view jumps the camera;
 there is no animated move and no keyboard shortcut per view (every shortcut lives in `App`'s one keydown effect, inv 27).
@@ -8677,6 +8679,7 @@ leaves off `moves 0 · 0 stay` when both counts are 0 (C5). Tests: `StretchSecti
 edge, arm → preview → Stretch → one undo, previewText's rule), `Properties.test.tsx` (mounted after Position). Mutated: no thickness
 filter 2 red, the one-part gate restored 3 red, `||` for `&&` in the zero rule 1 red. Browser check 4/4 PASS
 (`docs/browser-verification-part-stretch.md`). Not deployed.
+**Status:** MERGED 2026-12-13 (`dd0b710e`; full suite in its own worktree: 660 files, 19419 passed, build exit 0). Deploy awaits the user's "merge and deploy".
 
 **546. Stretch: a hole row across the line, re-laid at its pitch (parametric resize, 2026-10-28; spec S2).** A hole row crossing the line
 refuses (`<part>'s hole row crosses the stretch line — move the line.`): the pitch can't stretch. Re-laying the row at its pitch (more or
