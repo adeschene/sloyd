@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `46231dd4` (master: merge of `drawbore-pegs`, fu 1057 drawbore pegs as cut-list pieces), bundle `index-B3QaJfZ0.js`, CSS `index-DYL9MCHD.css`, SCHEMA 59** (2026-12-13; `docs/rounds.md`).
-- **Rollback:** to `cc956f08` (`index-Bhje0XbW.js`) free (no schema change); any build before `dca70d72` REFUSES every project saved at 59 (nearest `9217bebc`, `index-x9VvqynW.js`, schema 58): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **Production: `d9172b69` (master: merge of `copy-1068`, fu 1068 the peg copy review), bundle `index-gT143Zn3.js`, CSS `index-DYL9MCHD.css`, SCHEMA 59** (2026-12-13; `docs/rounds.md`).
+- **Rollback:** to `46231dd4` (`index-B3QaJfZ0.js`) free (no schema change); any build before `dca70d72` REFUSES every project saved at 59 (nearest `9217bebc`, `index-x9VvqynW.js`, schema 58): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
 - **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-14: 1045 (D18). (946 closed 2026-12-13, merge `ec47c46d`: lockfile only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).

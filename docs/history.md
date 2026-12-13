@@ -9452,6 +9452,14 @@ subagent-driven in four tasks; seven rulings recorded (among them: the metric li
 left to the copy review fu 1068). Full suite 677 files / 19818 + 3 todo; browser check 6/6 on a pinned table; the user said
 "yes, go ahead" to merge and deploy.
 
+## The peg copy review: fu 1068 (merge `d9172b69`, DEPLOYED 2026-12-13, `index-gT143Zn3.js`)
+
+The user said "go ahead with 1068"; Claude read the six new peg words against the wedge wording and proposed two changes, and the
+user said "yes, build both changes". (1) `plated to a 1/4" peg` became `drive through a 1/4" dowel plate`: "plated" is not a bench
+word, and the row now gives an instruction like the wedge row's. (2) The planing note says `split or rip the pegs square, the grain
+running straight along their length`: a drawbore peg is bent hard as it is driven, and runout snaps it. The metric `6 mm` for a
+1/4" pin stands (the pin's own block prints the same number).
+
 ## fu 946 closed; fu 1045 waits (2026-12-13)
 
 `cross-spawn` 7.0.6 → 7.1.2, the lockfile's only change (merge `ec47c46d`); it also cleared a third advisory on the same range

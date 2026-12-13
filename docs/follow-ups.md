@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Session 2026-12-13k (fu 1057; the user: "go ahead", then "Go with derived only"):** DEPLOYED 2026-12-13 (merge `46231dd4` of `drawbore-pegs`, `index-B3QaJfZ0.js`; drawbore pegs as counted cut-list pieces: the Pegs block, Buying's pegs; derived, nothing stored, no schema change, rollback to `cc956f08` free). Owed: the words, fu 1068, BUILT on `copy-1068` (owed: merge and its deploy); a picked peg wood is fu 1067 (ask first).
+- **Session 2026-12-13k (fu 1057; the user: "go ahead", then "Go with derived only"):** DEPLOYED 2026-12-13 (merge `46231dd4` of `drawbore-pegs`, `index-B3QaJfZ0.js`; drawbore pegs as counted cut-list pieces: the Pegs block, Buying's pegs; derived, nothing stored, no schema change, rollback to `cc956f08` free). Owed: the words, fu 1068, DEPLOYED (merge `d9172b69`); a picked peg wood is fu 1067 (ask first).
 - **Session 2026-12-13j (fu 946; the user: "go ahead with 946"):** closed, merge `ec47c46d` (`cross-spawn` 7.1.2, lockfile only; the bundle byte-identical, nothing to deploy). Owed: nothing.
 - **Session 2026-12-13i (fu 1061, the copy review; the user: "go ahead with 1061", then "yes, build them" on Claude's three proposals):** DEPLOYED 2026-12-13 at `cc956f08`, `index-Bhje0XbW.js` (merge `aaa716db`), no schema change. Owed: nothing.
 - **Session 2026-12-13h (fu 1064; SCHEMA 59; the user: "go ahead with 1064"):** DEPLOYED 2026-12-13 at `435437cd`, `index-l3ElXlDC.js` (merge `dca70d72`; spec `docs/superpowers/specs/2026-12-13-sloyd-pin-stagger-design.md`, every call Claude's; browser check rows 39–45). Owed: nothing.
@@ -14228,6 +14228,7 @@ under itself. Since fu 711. Remedy to weigh: show a select's refusal under its o
 - The planing note, once per row: `Pegs, row 7: resaw or plane 3/4" stock to 5/16", then rip the pegs square with the grain along their length`.
 **Status:** open (for the user's eye at the next copy review).
 **Status:** BUILT 2026-12-13 on `copy-1068` (the user: "go ahead with 1068", then "yes, build both changes" on Claude's two proposals). The row line reads `…, Oak, drive through a 1/4" dowel plate, point one end` ("plated" is not a bench word); the planing note reads `…, then split or rip the pegs square, the grain running straight along their length` (a drawbore peg is bent hard as it is driven, so split first and say straight grain). The heading, piece name, stock label and folded part stand as drafted; the metric `6 mm` for a 1/4" pin stands (the pin's own block prints the same). Owed: merge, and the deploy on its own yes.
+**Status:** DEPLOYED 2026-12-13: merge `d9172b69` (the user: "merge and deploy"), `index-gT143Zn3.js`, CSS unchanged, schema 59 unchanged; verified by curl. Closed.
 
 **1069. One builder for the thin-piece blocks (fu 1057 final review, hygiene).** `cutlist.ts` builds the Splines, Keys, Loose tenons, Wedges and Pegs blocks with five near-copies of one collapse-sort-number loop (`pegBlockOf` copies `wedgeBlockOf`). One generic builder would remove the duplication; a refactor across shipped code, so its own round.
 **Status:** open (hygiene; ask first).
