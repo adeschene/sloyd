@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import type { Board, Shape, SloydDocument, StoredBoard } from '../document/types';
 import { SHARED_KEYS } from '../document/links';
-import { createBoard, flatDocument, migrateDocument, type FlatDocument } from '../document/document';
+import { createBoard, createDocument, flatDocument, migrateDocument, type FlatDocument } from '../document/document';
 import { drawbore, mortiseJoints, pinSense, type MortiseJoint } from '../document/mortiseJoints';
 import { partGeometry } from '../document/bodies';
 import type { Hole } from '../document/holes';
@@ -418,5 +418,47 @@ describe('G9: the words', () => {
     expect(mortiseText({ ...m, alongFrom: 'max' }, IMPERIAL)).toContain('the farther one toward the length min end');
     const leg = createBoard({ name: 'Leg', length: 20, width: 1.5, thickness: 1.5, mortises: [m] });
     expect(mortiseText(m, IMPERIAL, leg, false)).toContain('the farther one toward the length max end');
+  });
+});
+
+describe('the browser rows\' corner (fu 1065\'s 3" × 3/4" corner, 3/8" pins, the front pair leaned −1/8"): the numbers rows 39–45 expect', () => {
+  /** A table with four 1-1/2" legs and all four 3" × 3/4" tenon aprons at Add apron's numbers, unlinked (store.twoPins.test.ts'). */
+  const cornerTable = () => {
+    const leg = (name: string, x: number, z: number) => createBoard({ name, posture: 'upright', length: 28, width: 1.5, thickness: 1.5, position: [x, 0, z] });
+    let d: SloydDocument = migrateDocument({ ...createDocument('Table'),
+      boards: [leg('Front left', -15, 7.5), leg('Front right', 13.5, 7.5), leg('Back left', -15, -9), leg('Back right', 13.5, -9)] });
+    for (const [a, b] of [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']] as const) d = addApron(d, a, b);
+    return d;
+  };
+
+  it('From the shoulder 3/8", Stagger 1/8": the bores at 5/16" and 7/16" in, 1/4" and 3/8" from the shoulder; −1/8" turns the words; 1/4" refused', () => {
+    setup(cornerTable());
+    const f0 = flat();
+    const j = jointOf(f0, 'Apron', 'Front left');
+    const { a, t, m } = halves(f0, j);
+    expect([t.length, m.depth]).toEqual([5 / 8, 11 / 16]);
+    // The front pair as fu 1065's rows left it (Pins → Two at the defaults: −1/8" along, 1-1/8" apart; through, from the min side).
+    const corner = { diameter: 3 / 8, draw: 1 / 16, from: 'min' as const, offset: -1 / 8, spacing: 1.125 };
+    expect(s().setDrawbore(a.id, t.id, { ...corner, at: 5 / 16 })).toBeNull();
+    expect(s().setDrawbore(a.id, t.id, { ...corner, at: 3 / 8 })).toBeNull();
+    expect(stateOf(flat(), j)).toEqual(DRAWBORED);
+    expect(s().setDrawbore(a.id, t.id, { ...corner, at: 3 / 8, stagger: 1 / 8 })).toBeNull();
+    let h = halves(flat(), j);
+    expect([h.m.pinStagger, h.t.pinStagger, h.m.pinAt, h.t.pinAt]).toEqual([1 / 8, -1 / 8, 3 / 8, 5 / 16]);
+    expect(stateOf(flat(), j)).toEqual(DRAWBORED);
+    expectSameBores(flat(), j, 1 / 16);
+    expect(mortiseText(h.m, IMPERIAL, h.b)).toContain('two 3/8" pins 1-1/8" apart, 5/16" and 7/16" in from the face, the farther one toward the bottom end, 1/8" off centre');
+    expect(rectTenonText(h.a, h.t, IMPERIAL)).toContain('two 3/8" pins 1-1/8" apart, 1/4" and 3/8" from the shoulder, the farther one toward the bottom edge');
+    // The other joint on Front left (the side apron, unpinned here) and its mortise are untouched; no pin fault on the front mortise.
+    expect(s().setDrawbore(a.id, t.id, { ...corner, at: 3 / 8, stagger: -1 / 8 })).toBeNull();
+    h = halves(flat(), j);
+    expect([h.m.pinStagger, h.t.pinStagger]).toEqual([-1 / 8, 1 / 8]);
+    expect(mortiseText(h.m, IMPERIAL, h.b)).toContain('the farther one toward the top end');
+    expect(rectTenonText(h.a, h.t, IMPERIAL)).toContain('the farther one toward the top edge');
+    const before = s().doc;
+    // 1/4": the mortise's farther bore reaches its bottom (1/2 + 3/16 = 11/16) and the tenon's nearer its shoulder (5/16 − 1/8 − 3/16 =
+    // 0) at once; the leg is judged first.
+    expect(s().setDrawbore(a.id, t.id, { ...corner, at: 3 / 8, stagger: 1 / 4 })).toBe(drawboreRefused('Front left', mortisePinFaultText('leaves-mortise', true)));
+    expect(s().doc).toBe(before);
   });
 });
