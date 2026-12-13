@@ -46,3 +46,15 @@ cleared through the store; the side apron's Back-left pin was kept, still throug
 | 17 | Undo | back to stopped (one entry) | PASS |
 | 18 | Front left, Front view, X-ray; the mortise line | both bores drawn. The line reads `…bored for a 1/4" pin 5/16" from the face, stopped 1-1/16" deep from the thickness max side` | PASS (zoomed screenshots) |
 | 19 | Reload | version 57, both corner pins stopped with their sides and offsets; no console errors | PASS |
+
+## A pinned shared mortise carried to a new apron (fu 1062), same day, after `b8f0e426`
+
+Project "fu 1062 check: linked legs, add a pinned apron" (new, left in place). Four 28 × 1-1/2 × 1-1/2 legs linked by role
+(`linkByRole`, one Shape, as Generate links them). The front apron was added at the defaults through `addApron`.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 20 | Front apron, Front left end: Pin → 1/4" (the real select) | the leg Shape's mortise is pinned, so all four legs carry it; the front joint is drawbored | PASS |
+| 21 | Add the back apron (Back left ↔ Back right) through `addApron`, as the Aprons button does | ONE undo entry. The new apron's tenon in the pinned mortise takes the pin (`pinDiameter 1/4`, `pinAt 3/16`), and its block reads `Drawbored 1/16"`, not "pinned on one side only" | PASS |
+| 22 | Undo, then Redo | undo removes the apron and its pin together, the front pin is kept; redo restores both | PASS |
+| 23 | Reload | version 57, both aprons pinned; no console errors | PASS |

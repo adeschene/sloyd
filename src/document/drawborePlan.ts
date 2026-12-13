@@ -4,7 +4,7 @@ import { defaultPinPlace, pinMouthCover, stoppedPinDepth, type PinPlace } from '
 import { displayNames, mapWorld, storageKey, worldParts } from './document';
 import { hasTenonPin, rectTenonsOf, sameRectTenon, tenonPinFaults, withRectTenons } from './rectTenons';
 import { hasMortisePin, mortisePinFaults, mortisesOf, sameMortise, withMortises } from './mortises';
-import { mortiseJointsOf, mortisePinOffsetFor, tenonPinOffsetFor, type MortiseJoint } from './mortiseJoints';
+import { drawbore, mortiseJointsOf, mortisePinOffsetFor, tenonPinOffsetFor, type MortiseJoint } from './mortiseJoints';
 import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, drawboreRefused, mortisePinFaultText, tenonPinFaultText } from './rectTenonText';
 
 /*
@@ -230,4 +230,90 @@ export function defaultDrawborePlace(doc: SloydDocument, tenonPartId: string, te
   const depth = Math.max(...judged.members.map((x) => stoppedPinDepth(x.b, x.m, units)));
   const stopped = drawborePlan(doc, tenonPartId, tenonId, { ...spec, from, depth });
   return stopped === null || typeof stopped === 'string' ? { from } : { from, depth };
+}
+
+/** A seated joint's identity across two documents (fu 1062): its two halves' WORLD part ids and feature ids. */
+const jointId = (world: readonly Board[], j: MortiseJoint) =>
+  `${world[j.tenonPart]!.id}\u0000${j.tenon}\u0000${world[j.mortisePart]!.id}\u0000${j.mortise}`;
+
+/** Two pin numbers agree to `tol` (both absent agrees). A re-written closure may move a number by ulps: an offset re-decided, a
+ *  tenon's `pinAt` re-written as `at − (at − pinAt)`; that is the same bore. */
+const samePinNumber = (x: number | undefined, y: number | undefined, tol: number) =>
+  (x === undefined || y === undefined ? x === y : Math.abs(x - y) <= tol);
+
+/** Every pin `after` already carries is in `next` unchanged (fu 1062's guard): each diameter, a mortise's `pinAt`, `pinFrom` and
+ *  `pinDepth` exactly (the plan writes the spec's own numbers there); a tenon's `pinAt` and each `pinOffset` (absent = 0) to 1e-9. */
+function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
+  const now = new Map(worldParts(next).map((b) => [b.id, b]));
+  for (const b of worldParts(after)) {
+    const n = now.get(b.id);
+    if (!n) return false;
+    for (const t of rectTenonsOf(b)) {
+      if (!hasTenonPin(t)) continue;
+      const u = rectTenonsOf(n).find((x) => x.id === t.id);
+      if (!u || u.pinDiameter !== t.pinDiameter || !samePinNumber(u.pinAt, t.pinAt, 1e-9) || !samePinNumber(u.pinOffset ?? 0, t.pinOffset ?? 0, 1e-9)) return false;
+    }
+    for (const m of mortisesOf(b)) {
+      if (!hasMortisePin(m)) continue;
+      const u = mortisesOf(n).find((x) => x.id === m.id);
+      if (!u || u.pinDiameter !== m.pinDiameter || u.pinAt !== m.pinAt || u.pinFrom !== m.pinFrom || u.pinDepth !== m.pinDepth
+        || !samePinNumber(u.pinOffset ?? 0, m.pinOffset ?? 0, 1e-9)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * The pin a NEW joint takes from the drawbore it shares storage with (fu 1062; drawbore pins spec D6), pure: `after` is a planner's
+ * result on `before` (the store runs this inside the planner's ONE edit, so the pin and the joint are one undo entry). For each
+ * seated joint of `after` that reads `half` and was NOT a seated joint of `before` (by its two halves' world ids and feature ids),
+ * in `mortiseJointsOf` order on the document as carried so far (a PRE-EXISTING half joint is never a target; one in the same closure
+ * as a new joint is pinned with it, as a member, exactly as the user's own pin of any member would pin it):
+ * - the SOURCE: the first member of its closure (`drawboreClosure`, the ONE walk: a stored tenon or mortise shared, never
+ *   proximity) that reads `drawbored`. None (every member half or misaligned: a half has no draw to copy): left as it is.
+ * - the copy: `drawborePlan` targeting the SOURCE, with the source's own spec read off its world halves (diameter, `at` = its
+ *   mortise's `pinAt`, `draw` = mortise `pinAt` − tenon `pinAt`, `from`, `offset` = mortise `pinOffset` ?? 0, `depth` = `pinDepth`).
+ *   That is exactly the spec `drawborePlan` writes onto its target's world halves (the target's mortised part is its owner's
+ *   writer), so the source's frame needs no conversion; the plan re-writes the WHOLE closure, now with the new joint, each member
+ *   in its own frame by the plan's own D6/D11 rules (a mirrored user, another storage, a back-projected offset). Targeting the new
+ *   joint instead would re-decide the offsets from the new mortise outward and could move the source's.
+ * - accepted only when the plan does not refuse, keeps every pin `after` already carries (`keepsEveryPin`: a new joint bridging two
+ *   closures pinned alike-but-differently never re-writes the other), and leaves the new joint `drawbored`. Otherwise that joint
+ *   stays half (its note stays); the action is never refused for it.
+ * Returns `after` itself when nothing is carried.
+ */
+export function carryDrawbore(before: SloydDocument, after: SloydDocument): SloydDocument {
+  const world0 = worldParts(after);
+  const halfOf = (w: readonly Board[], j: MortiseJoint) => {
+    const a = w[j.tenonPart]!, b = w[j.mortisePart]!;
+    return drawbore(a, rectTenonsOf(a).find((t) => t.id === j.tenon)!, b, mortisesOf(b).find((m) => m.id === j.mortise)!);
+  };
+  const fresh = mortiseJointsOf(world0, after.bandTypes).filter((j) => halfOf(world0, j)?.state === 'half');
+  if (fresh.length === 0) return after;
+  const w0 = worldParts(before);
+  const old = new Set(mortiseJointsOf(w0, before.bandTypes).map((j) => jointId(w0, j)));
+  const targets = fresh.filter((j) => !old.has(jointId(world0, j))).map((j) => ({ id: jointId(world0, j), tenonPartId: world0[j.tenonPart]!.id, tenonId: j.tenon }));
+  let doc = after;
+  for (const target of targets) {
+    const c = drawboreClosure(doc, target.tenonPartId, target.tenonId);
+    if (c === null || typeof c === 'string') continue;
+    const self = c.members[0]!;
+    if (jointId(c.world, self) !== target.id || halfOf(c.world, self)?.state !== 'half') continue; // carried already, or reseated
+    const source = c.members.find((j) => halfOf(c.world, j)?.state === 'drawbored');
+    if (!source) continue;
+    const a = c.world[source.tenonPart]!, b = c.world[source.mortisePart]!;
+    const t = rectTenonsOf(a).find((x) => x.id === source.tenon)!, m = mortisesOf(b).find((x) => x.id === source.mortise)!;
+    const spec: DrawboreSpec = { diameter: m.pinDiameter!, at: m.pinAt!, draw: m.pinAt! - t.pinAt!, from: m.pinFrom!, offset: m.pinOffset ?? 0,
+      ...(m.pinDepth !== undefined ? { depth: m.pinDepth } : {}) };
+    const next = drawborePlan(doc, a.id, t.id, spec);
+    if (next === null || typeof next === 'string' || next === doc || !keepsEveryPin(doc, next)) continue;
+    const w = worldParts(next);
+    const now = mortiseJointsOf(w, next.bandTypes).find((j) => jointId(w, j) === target.id);
+    // Defensive, unreachable through today's planners: the numbers come from a drawbored source (diameter, 0 < draw <= 1/8"), the
+    // plan refuses any ADDED pin fault (the new half had no pin) and any member off the shared axis (D11), and every planner seats
+    // width <-> long (Add apron reuses only an agreeing mortise, Mortise to fit fits the tenon), so the bores are parallel.
+    if (!now || halfOf(w, now)?.state !== 'drawbored') continue;
+    doc = next;
+  }
+  return doc;
 }

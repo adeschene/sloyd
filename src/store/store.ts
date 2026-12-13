@@ -42,7 +42,7 @@ import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESET
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
-import { drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
+import { carryDrawbore, drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
 import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots, withBiscuitSlots } from '../document/biscuitSlots';
@@ -3587,7 +3587,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (typeof plan === 'string') return plan;
       const added: Mortise = { ...plan.mortise, id: nextId() };
       const receiver = world.find((b) => b.id === plan.receiverId)!;
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === receiver.id ? withMortises(b, [...mortisesOf(b), added]) : b))));
+      // Fu 1062: a pinned (shared) tenon's new joint takes the closure's pin in the same edit (`carryDrawbore`).
+      edit((doc) => carryDrawbore(doc, mapWorld(doc, (w) => w.map((b) => (b.id === receiver.id ? withMortises(b, [...mortisesOf(b), added]) : b)))));
       judgeHeld();
       return null;
     },
@@ -3630,7 +3631,15 @@ export const useStore = create<StoreState>((set, get) => {
       return null;
     },
     // Drawbore pins (spec D6): decided whole on the current document (`drawborePlan`), then ONE edit; held points re-judged.
-    setDrawbore: (tenonPartId, tenonId, spec) => {
+    // The carry onto a NEW joint (fu 1062, `carryDrawbore`) runs inside the ONE edit of every PLANNER that creates a seated rect
+    // joint: `addApron`, `fitApron` (a re-planned mortise) and `mortiseToFit`. Deliberately NOT in (surveyed for fu 1062):
+    // - the hand-placed forms `addRectTenon`, `updateRectTenon`, `addMortise`, `updateMortise`: the user types the feature, and a
+    //   seat it makes is a placement, not a planned joint; the user pins it (the half note says so);
+    // - moves, nudges, drags, Stretch, Level ends, link / link by role, paste and duplicate: placements and copies (a copy and a
+    //   Shape user already carry their stored pins, spec D8; a joint a move happens to seat is the user's to pin);
+    // - stretchers (`addStretcher`, `fitStretcher`, `setStretcherDepth`): round tenons in sockets, never a `mortiseJoints` joint;
+    //   loose tenons and Dominos (two mortises, no rect tenon) likewise; Generate and joinery build a new project.
+    setDrawbore:(tenonPartId, tenonId, spec) => {
       if (readOnly() || get().gesturing) return null;
       const plan = drawborePlan(get().doc, tenonPartId, tenonId, spec);
       if (plan === null) return null;
@@ -3991,8 +4000,9 @@ export const useStore = create<StoreState>((set, get) => {
             const next = rows ? { ...b, holes: rows } : b;
             return ms ? withMortises(next, ms) : next;
           }));
-          // Apron loose tenon spec §5.3 (inv 55): a loose apron's new Domino type, in the SAME edit.
-          return newTypes ? { ...written, hardwareTypes: [...written.hardwareTypes, ...newTypes] } : written;
+          // Apron loose tenon spec §5.3 (inv 55): a loose apron's new Domino type, in the SAME edit. Fu 1062: a new joint sharing a
+          // drawbored joint's stored tenon or mortise takes its pin, in the SAME edit (`carryDrawbore`; never a refusal).
+          return carryDrawbore(doc, newTypes ? { ...written, hardwareTypes: [...written.hardwareTypes, ...newTypes] } : written);
         },
         () => [at],
       );
@@ -4063,7 +4073,8 @@ export const useStore = create<StoreState>((set, get) => {
         }
         return false;
       };
-      edit((doc) => mapWorld(doc, (w) => w.map((b) => {
+      // Fu 1062: a re-planned mortise that seats a NEW joint on a pinned closure takes its pin in the same edit (`carryDrawbore`).
+      edit((doc) => carryDrawbore(doc, mapWorld(doc, (w) => w.map((b) => {
         const patch = patches.get(b.id);
         const rows = holes.get(b.id);
         const ms = mortises.get(b.id);
@@ -4072,7 +4083,7 @@ export const useStore = create<StoreState>((set, get) => {
           && (patch === undefined || Object.entries(patch).every(([k, v]) => same(v, (b as unknown as Record<string, unknown>)[k])))) return b;
         const next = { ...b, ...(patch ?? {}), ...(rows ? { holes: rows } : {}) };
         return ms ? withMortises(next, ms) : next;
-      })));
+      }))));
       // Inv 24: the apron's length and ends moved, and so did the bores.
       judgeHeld();
       return plan.shortened !== undefined ? { shortened: plan.shortened } : null;
