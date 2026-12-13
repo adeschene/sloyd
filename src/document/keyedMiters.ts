@@ -160,7 +160,7 @@ export function keyJoints(doc: FlatDocument): KeyJoint[] {
 
 /** The key of a joint pair (spec §6, C6): its BLANK, `base` × `height`, each rounded UP to the grid, `kerf` thick, and its
  *  material. */
-export interface Key { base: number; height: number; kerf: number; material: Board['material'] }
+interface Key { base: number; height: number; kerf: number; material: Board['material'] }
 
 /** The pair's two kerfs, resolved: part `a` and its kerf `ka`, part `b` and its kerf `kb`. */
 function pairKeys(doc: FlatDocument, j: KeyJoint, k: number): { a: Board; ka: MiterKey; b: Board; kb: MiterKey } {
