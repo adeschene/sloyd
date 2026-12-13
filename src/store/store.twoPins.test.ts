@@ -10,7 +10,7 @@ import { applyApronPlan, linkedTableDocument, pairNamed } from '../document/apro
 import { apronPlan, defaultTenon, defaultTenonLength, defaultTenonOffset, defaultTop } from '../document/aprons';
 import { mortisePinFaults, mortisePinHoles, mortisesOf } from '../document/mortises';
 import { boreHull, hullsMeet } from '../document/hulls';
-import { defaultPinOffset, defaultPinSpacing } from '../document/drawbore';
+import { defaultPairOffset, defaultPinOffset, defaultPinSpacing } from '../document/drawbore';
 import { pinMouthCover } from '../document/pinPlace';
 import { defaultDrawborePlace } from '../document/drawborePlan';
 import { worldBox, worldSolids } from '../document/designCheck';
@@ -19,6 +19,7 @@ import { worldParts } from '../document/tree';
 import { rectTenonsOf, tenonOffset, tenonPinFaults } from '../document/rectTenons';
 import { drawboreRefused, mortisePinFaultText, tenonPinFaultText } from '../document/rectTenonText';
 import { IMPERIAL, type Units } from '../units/length';
+import { snapToGrid } from '../document/geometry';
 
 // Two drawbore pins per tenon (spec 2026-12-13-sloyd-two-pins-design.md, fu 1063) through the store: the plan and every carrier
 // (T6), the defaults and the corner measurement (T7). Fixtures as store.drawbore.test.ts' (a test file is never imported).
@@ -272,9 +273,11 @@ const pinPairAtDefaults = (apron: string, dia: number) => {
   f = flat();
   ({ a, t, b, m } = halves(f, jointOf(f, apron, 'Front left')));
   const spacing = defaultPinSpacing(m, units);
-  const offset = defaultPinOffset(b, m, { diameter: dia, at, from: m.pinFrom!, spacing });
+  const offset = defaultPairOffset(b, m, { diameter: dia, at, from: m.pinFrom!, spacing }, units);
   const two = s().setDrawbore(a.id, t.id, { diameter: dia, at, draw, from: m.pinFrom!, offset, spacing, ...(m.pinDepth !== undefined ? { depth: m.pinDepth } : {}) });
-  return { one, two, long: m.long, spacing, offset, k: offset / (m.long / 16) };
+  // k: the candidate taken (two pins spec T7: k · flat/16 on the grid, k = 0, +1, −1, …), null for none.
+  const k = [0, 1, -1, 2, -2, 3, -3, 4, -4].find((x) => snapToGrid(x * m.long / 16, units) + 0 === offset) ?? null;
+  return { one, two, long: m.long, spacing, offset, k };
 };
 /** No two pin bores of different mortises on any leg meet (a pair's siblings are `crowded`'s, never counted here). */
 const crossing = (f: FlatDocument) => f.boards.filter((b) => b.name !== undefined && mortisesOf(b).length > 0).flatMap((b) => {
@@ -300,27 +303,27 @@ describe('T7: the defaults', () => {
     const base = { id: 'm', face: 'width', from: 'min', along: 'length', alongFrom: 'min', station: 10, acrossFrom: 'min', inset: 0.75, long: 2, short: 0.25, depth: 1 } as const;
     const leg = createBoard({ name: 'Leg', length: 20, width: 1.5, thickness: 1.5, mortises: [base] });
     const spec = { diameter: 0.25, at: 0.5, from: 'min' as const };
-    expect(defaultPinOffset(leg, base, { ...spec, spacing: 1 })).toBe(0);
+    expect(defaultPairOffset(leg, base, { ...spec, spacing: 1 }, IMPERIAL)).toBe(0);
     // A hole on the centred pair's − bore (length 9.5): k = +1 (1/8) still meets it? 9.625 − 9.5 = 1/8 < r + the hole's r: yes;
     // k = −1 moves the − bore to 9.375: meets too; k = +2 (1/4): 9.75, clear.
     const hole = { id: 'h', face: 'width', from: 'max', diameter: 0.0625, depth: 1.5, along: 'length', alongFrom: 'min', station: 9.5, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.5 } as const;
     const holed = { ...leg, holes: [hole] };
     const pair = { ...base, pinDiameter: 0.25, pinAt: 0.5, pinFrom: 'min' as const, pinSpacing: 1 };
     expect(mortisePinFaults({ ...holed, mortises: [pair] }, pair)).toEqual(['meets']);
-    expect(defaultPinOffset(holed, base, { ...spec, spacing: 1 })).toBe(0.25);
+    expect(defaultPairOffset(holed, base, { ...spec, spacing: 1 }, IMPERIAL)).toBe(0.25);
     // Too wide whatever the offset: none clean keeps 0.
-    expect(defaultPinOffset(leg, base, { ...spec, spacing: 1.8 })).toBe(0);
+    expect(defaultPairOffset(leg, base, { ...spec, spacing: 1.8 }, IMPERIAL)).toBe(0);
     // One pin is unchanged (centred unless it MEETS something).
     expect(defaultPinOffset(holed, base, spec)).toBe(0);
   });
 
   describe.each([false, true])('the corner measurement (linked %s): two pairs in one leg at the panel\'s defaults', (linked) => {
-    it('a 4" × 1" apron, 1-3/4" legs, 3/8" pins: the first pair centred; the second at k = +2 (13/32"), clean; both drawbored, nothing crosses', () => {
+    it('a 4" × 1" apron, 1-3/4" legs, 3/8" pins: the first pair centred; the second at k = +2 (13/32" on the grid: 7/16"), clean; both drawbored, nothing crosses', () => {
       setup(cornerTable(IMPERIAL, linked, 4, 1, 1.75));
       const first = pinPairAtDefaults('Apron', 3 / 8);
       expect(first).toEqual({ one: null, two: null, long: 3.25, spacing: 1.625, offset: 0, k: 0 });
       const second = pinPairAtDefaults('Apron (2)', 3 / 8);
-      expect(second).toEqual({ one: null, two: null, long: 3.25, spacing: 1.625, offset: 13 / 32, k: 2 });
+      expect(second).toEqual({ one: null, two: null, long: 3.25, spacing: 1.625, offset: 7 / 16, k: 2 });
       const f = flat();
       expect(crossing(f)).toEqual([]);
       const pinned = mortiseJoints(f).filter((j) => stateOf(f, j) !== null);
@@ -333,13 +336,13 @@ describe('T7: the defaults', () => {
       }
     });
 
-    it('metric: a 100 × 20 mm apron, 45 mm legs, 10 mm pins: spacing 41 mm; the second pair at k = +2 (82/8 = 10.25 mm), clean', () => {
+    it('metric: a 100 × 20 mm apron, 45 mm legs, 10 mm pins: spacing 41 mm; the second pair at k = +3 (15.375 on the grid: 15 mm; k = +2, 10 mm, TOUCHES the first pair), clean', () => {
       setup(cornerTable(METRIC, linked, mm(100), mm(20), mm(45)));
       const first = pinPairAtDefaults('Apron', mm(10));
       expect([first.one, first.two, first.long * 25.4, first.spacing * 25.4, first.k]).toEqual([null, null, 82, 41, 0]);
       const second = pinPairAtDefaults('Apron (2)', mm(10));
-      expect([second.one, second.two, second.k]).toEqual([null, null, 2]);
-      expect(second.offset * 25.4).toBeCloseTo(10.25, 9);
+      expect([second.one, second.two, second.k]).toEqual([null, null, 3]);
+      expect(second.offset).toBe(mm(15));
       const f = flat();
       expect(crossing(f)).toEqual([]);
       const pinned = mortiseJoints(f).filter((j) => stateOf(f, j) !== null);
@@ -349,7 +352,7 @@ describe('T7: the defaults', () => {
   });
 
   it('the LIMIT (unlinked): a 3" × 3/4" apron with 3/8" pins: the second pair has no clean candidate and is refused with the meets words; ' +
-    'moving the first pair a sixteenth of the flat along its mortise (k = −1) lets the second default to k = +2', () => {
+    'moving the first pair a sixteenth of the flat along its mortise (k = −1: −9/64, −1/8" on the grid) lets the second default to k = +2 (5/16")', () => {
     setup(cornerTable(IMPERIAL, false, 3, 0.75, 1.5));
     expect(pinPairAtDefaults('Apron', 3 / 8)).toMatchObject({ one: null, two: null, long: 2.25, spacing: 1.125, k: 0 });
     const doc = s().doc;
@@ -361,10 +364,10 @@ describe('T7: the defaults', () => {
     setup(doc);
     const f0 = flat();
     const front = halves(f0, jointOf(f0, 'Apron', 'Front left'));
-    expect(s().setDrawbore(front.a.id, front.t.id, { diameter: 3 / 8, at: front.m.pinAt!, draw: 1 / 16, from: front.m.pinFrom!, offset: -2.25 / 16,
+    expect(s().setDrawbore(front.a.id, front.t.id, { diameter: 3 / 8, at: front.m.pinAt!, draw: 1 / 16, from: front.m.pinFrom!, offset: -1 / 8,
       spacing: 1.125, ...(front.m.pinDepth !== undefined ? { depth: front.m.pinDepth } : {}) })).toBeNull();
     const moved = pinPairAtDefaults('Apron (2)', 3 / 8);
-    expect([moved.one, moved.two, moved.k]).toEqual([null, null, 2]);
+    expect([moved.one, moved.two, moved.k, moved.offset]).toEqual([null, null, 2, 5 / 16]);
     expect(crossing(flat())).toEqual([]);
     // With the panel's SUGGESTED pin for this tenon (1/4": its thickness is under 1/2"), no limit: the second pair at k = +2.
     setup(cornerTable(IMPERIAL, false, 3, 0.75, 1.5));
