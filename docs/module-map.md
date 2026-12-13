@@ -43,6 +43,7 @@
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
 | loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the three picks `panels/LooseTenonPicks.tsx` (shared with the Apron section); the clearance `mortises.ts` `mortiseClearance`; joinery's caller (trial `generate/joints/alreadyJoined.ts` `looseTrial`, build `generate/joints/looseBuild.ts` `buildLoose`, fu 905 r2) (inv 71) |
+| drawbore pins | each half's own bore (`tenonPinFaults`/`tenonPinHole` `rectTenons.ts`, `mortisePinFaults`/`mortisePinHole` `mortises.ts`), the drawn bores `drawbore.ts` `pinHoles`, the recogniser `mortiseJoints.ts` `drawbore`, the one writer `store.ts` `setDrawbore` (the shared-storage closure), the block `panels/RectTenons.tsx` `DrawborePin` (inv 50, 67; fu 711) |
 | wedges (as cut-list pieces) | the blank (`Wedge`, `wedgesOf`, `hasWedges`) and the unwedged twin `unwedged` `wedges.ts`; the fill `weight.ts` `wedgeFills` (inv 63: its twin's wood, exact; a picked wood moves each tenon's own kerf wood to it, fu 1053); rows `cutlist.ts` `wedges`; Buying `purchase.ts`; text `wedgeText.ts` (fu 751); the stored pick `RectTenon.wedgeMaterial` / `wedgeFat` (schema 56, fu 1053), its panel `RectTenons.tsx` |
 | false fronts | gate, planner `falseFront.ts` (`falseFrontFace`, `falseFrontPlan`); text `falseFrontText.ts`; store `addFalseFront`; `panels/FalseFront.tsx` (fu 641; inv 55 for the screw links) |
 | shoulders (where a part's run ends) | `shoulders.ts` (`endShoulder`, `runOf`; fu 417) |
@@ -1543,7 +1544,8 @@ src/
 │                         camJointFixtures.ts (TEST-ONLY cam-and-bolt joint: carcass(units?) → { doc, left, right, shelf } — a
 │                         shelf between two sides);
 ├── store/
-│   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, the leg follow (fu 436 + 448: followLegs over the
+│   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, setDrawbore (fu 711: the closure of joints sharing
+│   │                     a tenon's or mortise's storage, ONE edit, an added pin fault on any member refuses; `drawborePlan`, `storageMates`), the leg follow (fu 436 + 448: followLegs over the
 │   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), `ownPatch` (updateBoards' LATER
 │   │                     target of a Shape: own keys plus the mate's, fu 1002), setKerf (refuses a kerf outside [0, 1):
 │   │                     headRefusal (the head's legality and added-fault sentences, one each, before any mutation), the Head select's edits, the two screw presets

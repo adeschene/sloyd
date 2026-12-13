@@ -1551,6 +1551,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `HOLE_EPS` slack, `holeTouchesBox`'s form), and the kept-overlap notes name a mortise (`A mortise reaches …`). Level the ends and
     Tenon the legs CARRY mortises as they carry rows (`holeRebase.ts` `levelEndMortises`; `rebaseMortises`, `rebaseHoles`' twin;
     `storableMortise`, the loader's bounds; inv 57). Perf: a mortise-free part pays one property read per call.
+    **Derived pin bores (fu 711, schema 57, drawbore pins spec D5):** `partGeometry(b).holes` also carries each built drawbore
+    pin's bore (`drawbore.ts` `pinHoles`: a mortise's `pin:<id>` through the part, a built tenon's `pin:<id>` cheek to cheek), as
+    `Hole`s every DRAWING reader takes (mesh, caps, snaps, X-ray). They are NEVER in `boardHoles` or `board.holes`, so no fault
+    reader sees them; a pin's faults are its own feature's (inv 67). A reader that resolves `h.row` to a stored row must tolerate a
+    `pin:` row.
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no
@@ -4235,6 +4240,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       and a mortise at the planned place whose ends differ (`MORTISE_FIT_ENDS_CHANGED`); an apron's Fit re-cuts that mortise with the
       tenon's ends. Text: `Round-edged tenon …`. **PROHIBITION: never let a round tenon seat in a square mortise or a square tenon in a
       round one, and never judge a tenon fault on the stadium.**
+      **Drawbore pins (fu 711, schema 57, spec `2026-12-13-sloyd-drawbore-pins-design.md`):** a pin is each half's OWN bore:
+      `RectTenon.pinDiameter`/`pinAt` (from the shoulder; centred on the width; cheek to cheek) and `Mortise.pinDiameter`/`pinAt`/
+      `pinFrom` (from the mouth; centred on the long span; along the across dimension, right through the part); all keys or none.
+      The draw is DERIVED (`mortise.pinAt − tenon.pinAt`), never stored. A pin's faults are its own deciders, `tenonPinFaults` and
+      `mortisePinFaults`, NEVER kinds of `rectTenonFaults` or `mortiseFaults`: a pin gone wrong neither unbuilds the tenon nor
+      unseats the joint, and no other decider reads a pin (a later hole or mortise reaching one faults the pin, noted). A faulted
+      pin draws no bore. `drawbore(a, t, b, m)` (`mortiseJoints.ts`) recognises a seated pair: drawbored when both are pinned and
+      clean, the diameters equal, the bores parallel and `0 < draw <= 1/8"`; otherwise misaligned, or pinned on one side only. A
+      pin adds no holding (inv 39 unchanged). `setDrawbore` writes the CLOSURE of joints sharing a tenon's or mortise's storage
+      (inv 45) in ONE edit, refusing an ADDED pin fault on any member; edits and Fit again keep the keys. Rejected: two hole rows
+      (the dowel pattern), which would need exemptions keyed on another part's bore in `mortiseFaults`' conservative `meets`.
 
 68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`; `through` and `material`, schema 40); `miterSlots.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault
