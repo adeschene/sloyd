@@ -3443,6 +3443,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     unwedged). With the restoring fill it nets exactly `pounds(V_t, ρ_wedge)` in `fillDelta` and `weightByMaterial` alike; a wood with
     no density takes the wood off at the part's and is named (partial, never a silent undercount). With no pick, or a pick equal to the
     part's, there is no second fill: weighed exactly as before.
+    **Drawbore pegs (fu 1057, drawbore pegs spec, 2026-12-13)** take NO term: a pin's bore is a hole, and holes never enter bodies
+    (inv 50), so the model already keeps the bore's wood at the part's own density, which is what the peg puts back. The cut list's
+    `Pegs` block is never weighed itself, and a pinned document weighs exactly what its unpinned twin does (`cutlist.pegs.test.ts`).
+    A peg of another wood would need a fill like the wedge wood's (fu 1067, ask first).
     **By material (fu 524, 2026-12-09):** Buying's per-material weight is `weightByMaterial` (`weight.ts`), `weightOf`'s SAME terms
     attributed to the material whose wood they are (a fill moved as `fillDelta` nets it); its known values sum to `weightOf` and its
     nulls are exactly `unweighed`. Never a second weighing. The Plans sheet prints the cut list's own project line over `weightOf`.

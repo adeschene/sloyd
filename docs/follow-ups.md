@@ -25,7 +25,8 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Session 2026-12-13k (fu 1057; the user: "go ahead", then "Go with derived only"):** DEPLOYED 2026-12-13 (merge `46231dd4` of `drawbore-pegs`, `index-B3QaJfZ0.js`; drawbore pegs as counted cut-list pieces: the Pegs block, Buying's pegs; derived, nothing stored, no schema change, rollback to `cc956f08` free). Owed: the words, fu 1068, DEPLOYED (merge `d9172b69`); a picked peg wood is fu 1067 (ask first).
+- **Session 2026-12-13l (fu 1068, the peg copy review; the user: "go ahead with 1068", then "yes, build both changes" on Claude's two proposals):** DEPLOYED 2026-12-13 (merge `d9172b69` of `copy-1068`, `index-gT143Zn3.js`), no schema change: `drive through a <D> dowel plate`; `split or rip the pegs square, the grain running straight along their length`. Owed: nothing.
+- **Session 2026-12-13k (fu 1057; the user: "go ahead", then "Go with derived only", then "yes, go ahead" to merge and deploy):** DEPLOYED 2026-12-13 (merge `46231dd4` of `drawbore-pegs`, `index-B3QaJfZ0.js`; drawbore pegs as counted cut-list pieces: the Pegs block, Buying's pegs; derived, nothing stored, no schema change). Owed: nothing; its words deployed as fu 1068. Open, ask first: fu 1067 (a picked peg wood, a schema bump), fu 1069 (one builder for the thin-piece blocks, hygiene).
 - **Session 2026-12-13j (fu 946; the user: "go ahead with 946"):** closed, merge `ec47c46d` (`cross-spawn` 7.1.2, lockfile only; the bundle byte-identical, nothing to deploy). Owed: nothing.
 - **Session 2026-12-13i (fu 1061, the copy review; the user: "go ahead with 1061", then "yes, build them" on Claude's three proposals):** DEPLOYED 2026-12-13 at `cc956f08`, `index-Bhje0XbW.js` (merge `aaa716db`), no schema change. Owed: nothing.
 - **Session 2026-12-13h (fu 1064; SCHEMA 59; the user: "go ahead with 1064"):** DEPLOYED 2026-12-13 at `435437cd`, `index-l3ElXlDC.js` (merge `dca70d72`; spec `docs/superpowers/specs/2026-12-13-sloyd-pin-stagger-design.md`, every call Claude's; browser check rows 39–45). Owed: nothing.
@@ -14114,6 +14115,7 @@ answered there: a peg crosses two parts' bores and counts once). Weight needs no
 **Status:** open (feature; ask first).
 **Status:** BUILT 2026-12-13 on branch `drawbore-pegs` (the user picked it; "Go with derived only"; spec `2026-12-13-sloyd-drawbore-pegs-design.md`; no schema change, rollback free). Owed: merge, the deploy on its own yes; the words to fu 1068.
 **Status:** DEPLOYED 2026-12-13: merge `46231dd4` (the user: "yes, go ahead" to merge and deploy), `index-B3QaJfZ0.js`, CSS `index-DYL9MCHD.css`, schema 59 unchanged; verified by curl. Owed: the words to fu 1068.
+**Status:** CLOSED 2026-12-13: the words DEPLOYED with fu 1068 (merge `d9172b69`, `index-gT143Zn3.js`). As built it counts one peg per BORE, not per joint (a pair or a stagger makes two), which answers fu 666's fraction question the same way: a peg crosses both halves' bores and counts once. Left: fu 1067 (a picked peg wood, ask first), fu 1069 (one builder for the thin-piece blocks, hygiene, ask first).
 
 **1058. Two pins per tenon, and a stopped pin (fu 711 §4).** v1 bores one pin right through the mortised part (staggered along
 the mortise at a corner, D11). A wide tenon takes two. A show face may want the pin to stop in the far cheek. At a table's corner

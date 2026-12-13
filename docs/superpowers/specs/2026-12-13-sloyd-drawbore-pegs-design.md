@@ -79,3 +79,5 @@ The plumbing into `CutList`; how the CutList panel and Buying render the new blo
 
 - A picked peg wood (stored, schema bump; ask first).
 - Copy review: the new words (row line, piece name, folded line, planing note).
+
+*Outcome: built and merged as `46231dd4`, DEPLOYED 2026-12-13 (`index-B3QaJfZ0.js`, schema 59 unchanged); browser check 6/6 PASS. Copy review fu 1068 (merge `d9172b69`) then changed the row's `plated to a <D> peg` to `drive through a <D> dowel plate`, and the planing note to `split or rip the pegs square, the grain running straight along their length`. The metric `6 mm` for a 1/4" pin stands. Left: fu 1067, 1069.*

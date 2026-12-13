@@ -9442,6 +9442,13 @@ mortise` and `Stagger` keep their labels, since the joint's line above them name
 chamfer with unequal legs reads `Chamfer <a> reach, <b> deep`. Everything else stood as drafted. The browser confirmed the two
 halves of each joint name the same physical side.
 
+## fu 946 closed; fu 1045 waits (2026-12-13)
+
+`cross-spawn` 7.0.6 → 7.1.2, the lockfile's only change (merge `ec47c46d`); it also cleared a third advisory on the same range
+that had appeared since the entry was written. The bundle came out byte-identical, so nothing was deployed. The user then asked for
+fu 1045 (`minimatch`, low); its fix 11.0.10 reaches D18's two weeks at 2026-12-14T19:39 UTC, about 25 hours later, and the user
+chose to wait, as they had for 946.
+
 ## Drawbore pegs: fu 1057 (merge `46231dd4`, DEPLOYED 2026-12-13, `index-B3QaJfZ0.js`)
 
 The user picked 1057 from four candidates and chose "derived only": no schema change, the peg's wood taken from the mortised
@@ -9459,11 +9466,3 @@ user said "yes, build both changes". (1) `plated to a 1/4" peg` became `drive th
 word, and the row now gives an instruction like the wedge row's. (2) The planing note says `split or rip the pegs square, the grain
 running straight along their length`: a drawbore peg is bent hard as it is driven, and runout snaps it. The metric `6 mm` for a
 1/4" pin stands (the pin's own block prints the same number).
-
-## fu 946 closed; fu 1045 waits (2026-12-13)
-
-`cross-spawn` 7.0.6 → 7.1.2, the lockfile's only change (merge `ec47c46d`); it also cleared a third advisory on the same range
-that had appeared since the entry was written. The bundle came out byte-identical, so nothing was deployed. The user then asked for
-fu 1045 (`minimatch`, low); its fix 11.0.10 reaches D18's two weeks at 2026-12-14T19:39 UTC, about 25 hours later, and the user
-chose to wait, as they had for 946.
-

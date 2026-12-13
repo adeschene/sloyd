@@ -1331,6 +1331,10 @@ src/
 │   │                     wedges.ts wedgesOf, numbered after the Loose tenons rows, the line wedgeText.ts' wedgeRowLine; pieces: plain Boards,
 │   │                     grain `length`, every size ceilToTick'd, ids `#wedge:<row>.<i>`, isWedgePiece), present only with a built wedged
 │   │                     tenon (never `[]`); never weighed here (weight.ts jointFills' wedgeFills); cutlist.wedges.test.ts
+│   │                     pegs (fu 1057, gated on pegs.ts hasPins): `pegs` (rows: one per EXACT blank (material, length, section, diameter)
+│   │                     from pegsOf, numbered after the Wedges rows, the line pegText.ts' pegRowLine; pieces: plain Boards, grain `length`,
+│   │                     every size ceilToTick'd, ids `#peg:<row>.<i>`, isPegPiece), present only with a drawbored joint (never `[]`); never
+│   │                     weighed (a bore never enters a body, inv 50, so the peg's wood is the part's own); cutlist.pegs.test.ts
 │   ├── depthField.ts     buildDepthField (inv 20)
 │   ├── diagram.ts        buildDiagrams (a dipping pair's groove band, and the width view's SECOND band below the floor line, fu 599 R11), one view per (face, from); per view `holes` (circles down the axis), `holeSides`
 │   │                     the band fallback opens its thickness view beside the tenon fallback, BEFORE the hole and curve passes (R9)
