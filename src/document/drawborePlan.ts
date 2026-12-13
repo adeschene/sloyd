@@ -280,7 +280,7 @@ const samePinNumber = (x: number | undefined, y: number | undefined, tol: number
 
 /** Every pin `after` already carries is in `next` unchanged (fu 1062's guard): each diameter and each `pinSpacing` (two pins spec T6,
  *  fu 1063: absent = one pin, so a carry that would drop or add a pair's spacing is refused), a mortise's `pinAt`, `pinFrom`,
- *  `pinDepth` and `pinStagger` exactly (the plan writes the spec's own numbers there, or σ times a decided tenon's); a tenon's
+ *  `pinDepth`, `pinStagger` and `pegMaterial` (fu 1067: a carry that would re-wood another closure's pegs is refused) exactly (the plan writes the spec's own numbers there, or σ times a decided tenon's); a tenon's
  *  `pinAt`, its `pinStagger` (pin stagger spec G6, fu 1064; absent = 0) and each `pinOffset` (absent = 0) to 1e-9. */
 function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
   const now = new Map(worldParts(next).map((b) => [b.id, b]));
@@ -296,7 +296,7 @@ function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
     for (const m of mortisesOf(b)) {
       if (!hasMortisePin(m)) continue;
       const u = mortisesOf(n).find((x) => x.id === m.id);
-      if (!u || u.pinDiameter !== m.pinDiameter || u.pinSpacing !== m.pinSpacing || u.pinStagger !== m.pinStagger || u.pinAt !== m.pinAt || u.pinFrom !== m.pinFrom || u.pinDepth !== m.pinDepth
+      if (!u || u.pinDiameter !== m.pinDiameter || u.pinSpacing !== m.pinSpacing || u.pinStagger !== m.pinStagger || u.pegMaterial !== m.pegMaterial || u.pinAt !== m.pinAt || u.pinFrom !== m.pinFrom || u.pinDepth !== m.pinDepth
         || !samePinNumber(u.pinOffset ?? 0, m.pinOffset ?? 0, 1e-9)) return false;
     }
   }
@@ -347,7 +347,7 @@ export function carryDrawbore(before: SloydDocument, after: SloydDocument): Sloy
     const t = rectTenonsOf(a).find((x) => x.id === source.tenon)!, m = mortisesOf(b).find((x) => x.id === source.mortise)!;
     const spec: DrawboreSpec = { diameter: m.pinDiameter!, at: m.pinAt!, draw: m.pinAt! - t.pinAt!, from: m.pinFrom!, offset: m.pinOffset ?? 0,
       ...(m.pinDepth !== undefined ? { depth: m.pinDepth } : {}), ...(m.pinSpacing !== undefined ? { spacing: m.pinSpacing } : {}),
-      ...(m.pinStagger !== undefined ? { stagger: m.pinStagger } : {}) };
+      ...(m.pinStagger !== undefined ? { stagger: m.pinStagger } : {}), ...(m.pegMaterial !== undefined ? { pegMaterial: m.pegMaterial } : {}) };
     const next = drawborePlan(doc, a.id, t.id, spec);
     if (next === null || typeof next === 'string' || next === doc || !keepsEveryPin(doc, next)) continue;
     const w = worldParts(next);
