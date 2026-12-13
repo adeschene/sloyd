@@ -4278,7 +4278,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `pinSpacing` on both halves of every closure member (absent: none, so a re-pin to one pin drops it); `keepPin`,
       `keepMortisePin`, `carryDrawbore`'s spec and `keepsEveryPin` carry or compare it exactly. The panel's default for Two
       (`defaultPinSpacing`: half the flat run on the grid; `defaultPairOffset`: the first wholly clean of `k · flat/16` on the
-      grid, k = 0, +1, −1, …, ±4, else 0) never stores a pair the user did not ask for: from None it pins ONE.
+      grid, k = 0, +1, −1, …, ±4, preferring one that leaves every other UNPINNED mortise of the part that could take a pair room
+      for one (fu 1065: a corner leg's first pair leans off centre exactly when a centred one would leave the other joint none), else
+      the first clean, else 0) never stores a pair the user did not ask for: from None it pins ONE.
       **The stopped pin (fu 1058, spec `2026-12-13-sloyd-stopped-pin-design.md`; still schema 57, unshipped):** a mortise's optional
       `pinDepth` (finite, > 0, only beside the pin group; written after `pinOffset`; absent = right through) makes its bore BLIND,
       `pinDepth` deep from the `pinFrom` face (`mortisePinHoles`, fu 1063; `mortisePinHole` before: `depth = reach = pinDepth`, `through: false`, the same mouth); the

@@ -48,22 +48,48 @@ export function defaultPinOffset(b: Board, m: Mortise, spec: { diameter: number;
  * the candidates are `k · flat/16` for k = 0, +1, −1, +2, −2, +3, −3, +4, −4 (`flat` the mortise's flat run, `long` or a round-ended
  * one's `long − short`), each rounded to the document's grid (`snapToGrid`: 1/16", or 1 mm; Claude's call beyond the spec's exact
  * sixteenths, so the Along the mortise field and the bench line show the number stored), the first whose pair is wholly clean (no
- * `mortisePinFaults` at all); none clean keeps 0 (the store then refuses with its words: move the other pair along its mortise).
- * Judged as `defaultPinOffset` judges, right through, every other feature as stored.
+ * `mortisePinFaults` at all) AND leaves ROOM (fu 1065, Claude's call): every OTHER mortise of `b` that has no pin yet and could take
+ * a pair of these pins on its own (`roomForPair` on `b` as stored) can still take one beside this pair (`roomForPair` on `b` with
+ * this pair written), so a corner leg's first pair leans off centre exactly when a centred one would leave the other joint none
+ * (the bench's habit: lay out both pairs before boring). No clean candidate leaves room: the first wholly clean, as before; none
+ * clean keeps 0 (the store then refuses with its words: move the other pair along its mortise). Judged as `defaultPinOffset`
+ * judges, right through, every other feature as stored.
  */
 export function defaultPairOffset(b: Board, m: Mortise, spec: { diameter: number; at: number; from: CutFrom; spacing: number }, units: Units): number {
-  const step = pinFlat(m) / 16;
-  // `+ 0`: a rounded −0 reads 0.
-  return PAIR_STEPS.map((k) => snapToGrid(k * step, units) + 0).find((o) => candidateFaults(b, m, spec, o).length === 0) ?? 0;
+  const clean = pairCandidates(m, units).filter((o) => candidateFaults(b, m, spec, o).length === 0);
+  // fu 1065: the other unpinned mortises a pair of these pins could go in at all, each judged with its own default spacing.
+  const others = mortisesOf(b).filter((x) => x.id !== m.id && x.pinDiameter === undefined && roomForPair(b, x, spec, units));
+  if (others.length === 0) return clean[0] ?? 0;
+  const roomy = clean.find((o) => {
+    const written = withMortises(b, mortisesOf(b).map((x) => (x.id === m.id ? pinnedAt(m, spec, o) : x)));
+    return others.every((x) => roomForPair(written, x, spec, units));
+  });
+  return roomy ?? clean[0] ?? 0;
+}
+
+/** A pair's candidate offsets in mortise `m` (two pins spec T7): `k · flat/16` for `PAIR_STEPS`, each on the document's grid. */
+const pairCandidates = (m: Mortise, units: Units): number[] =>
+  PAIR_STEPS.map((k) => snapToGrid(k * pinFlat(m) / 16, units) + 0); // `+ 0`: a rounded −0 reads 0.
+
+/** Whether unpinned mortise `n` of `b` could take a PAIR of `spec`'s pins (its own `defaultPinSpacing`) at one of its own candidates,
+ *  wholly clean, every other feature of `b` as given (fu 1065: the room a first pair's default leaves). */
+function roomForPair(b: Board, n: Mortise, spec: { diameter: number; at: number; from: CutFrom }, units: Units): boolean {
+  const s = { ...spec, spacing: defaultPinSpacing(n, units) };
+  return pairCandidates(n, units).some((o) => candidateFaults(b, n, s, o).length === 0);
 }
 
 /** The pin faults of mortise `m` of `b` pinned by `spec` at `offset` (a pair when `spec.spacing`), every other feature as stored,
  *  right through: the two defaults' ONE judge. */
 function candidateFaults(b: Board, m: Mortise, spec: { diameter: number; at: number; from: CutFrom; spacing?: number }, offset: number) {
-  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, ...rest } = m;
-  const c: Mortise = { ...rest, pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: spec.from, ...(offset !== 0 ? { pinOffset: offset } : {}),
-    ...(spec.spacing !== undefined ? { pinSpacing: spec.spacing } : {}) };
+  const c = pinnedAt(m, spec, offset);
   return mortisePinFaults(withMortises(b, mortisesOf(b).map((x) => (x.id === m.id ? c : x))), c);
+}
+
+/** Mortise `m` pinned by `spec` at `offset`, right through (its own pin keys replaced): the defaults' candidate. */
+function pinnedAt(m: Mortise, spec: { diameter: number; at: number; from: CutFrom; spacing?: number }, offset: number): Mortise {
+  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, ...rest } = m;
+  return { ...rest, pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: spec.from, ...(offset !== 0 ? { pinOffset: offset } : {}),
+    ...(spec.spacing !== undefined ? { pinSpacing: spec.spacing } : {}) };
 }
 
 /** The pair's candidate offsets, in sixteenths of the flat run (two pins spec T7): centred, then outward alternating, + first. */

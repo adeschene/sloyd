@@ -14184,6 +14184,7 @@ pair's default lean off centre when the leg has another mortise at that height; 
 second pair). Seen in the browser check (row 28): with the side pair at its default (5/16") beside a centred front pair, turning the
 FRONT pair back to One is refused too (one centred pin meets the side pair's nearer bore).
 **Status:** open (limit; ask first).
+**Status:** BUILT 2026-12-13 on `corner-pairs-1065`, Claude's call (the user: "go ahead with 1065"): measured first, the second remedy cannot work (a centred first pair leaves a one-pin band); `defaultPairOffset` prefers the first clean candidate that leaves every other unpinned mortise able to take a pair room for one (`roomForPair`), so the 3" × 3/4" corner's first pair leans −1/8" and the second defaults to 5/16"; two pins spec §6. Mutations: the preference, the pinned-neighbour filter, the could-take-a-pair filter, judging room before the write, the neighbour's own spacing: each caught. Row 28's One at the corner: with the leaned first pair it is a different layout; the edge stays (a centred pair typed by hand).
 **1066. A drawbore select's refusal shows below the whole Tenons block, away from the control (fu 1063 browser check, row 28).** The
 `Pin`, `Pins`, `Bored from` and `Pin runs` selects report a refused change in the part's `edit-lock` field error, under the LAST end's
 tenon block, often off-screen while the user is looking at the first end's choice; a typed field (`Spacing`, `Draw`) shows its refusal

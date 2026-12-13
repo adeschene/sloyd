@@ -618,7 +618,8 @@ src/
 │   │                     defaultPinOffset (D11: the panel's default mortise `pinOffset` from None: 0, else +long/4, then −long/4, the first
 │   │                     whose pin is clean, so a corner leg's second pin clears the first; judged right through, before the side and depth;
 │   │                     ONE pin only). defaultPinSpacing / defaultPairOffset (fu 1063, two pins spec T7: the panel's Two: half the flat run on
-│   │                     the grid; the first wholly clean of k·flat/16 on the grid, k = 0, +1, −1 … ±4, else 0; both judged by the one
+│   │                     the grid; the first wholly clean of k·flat/16 on the grid, k = 0, +1, −1 … ±4 that leaves every other unpinned mortise
+│   │                     that could take a pair room for one (fu 1065, `roomForPair`), else the first clean, else 0; both judged by the one
 │   │                     `candidateFaults`). A TYPE-only `Units` (no → units edge; the grid is `geometry.ts` `snapToGrid`).
 │   ├── pinPlace.ts       The stopped drawbore pin's derived readers (fu 1058, stopped pin spec S5, S6), no → units edge (a TYPE-only `Units`; the
 │   │                     grid is `geometry.ts` `snapStep`): pinMouthCover (THE covered-mouth reader, a NOTE never a fault: the first other world

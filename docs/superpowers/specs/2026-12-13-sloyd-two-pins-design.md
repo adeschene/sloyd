@@ -122,3 +122,13 @@ already allows.
 - Full suite in a worktree; `npm run build` clean.
 - Browser check (`docs/browser-verification-drawbore.md`, new rows) on a DUPLICATE of the corner project: pin a wide apron with
   two pins; see two bores on both halves; toggle back to one; a crowded spacing refused with its words; undo; reload keeps it.
+
+## 6. Amended by fu 1065 (2026-12-13, Claude's call; the user: "go ahead with 1065")
+
+T7's limit (fu 1065) is closed in the FIRST pair's default, not the second's. Measured: with a centred first pair of 3/8″ pins in a
+2-1/4″ mortise, the band left between its bores is one pin wide, so NO second pair fits at any spacing (fu 1065's "a smaller spacing
+for the second pair" cannot work). `defaultPairOffset` now prefers, among the wholly clean candidates in T7's order, the first that
+leaves every OTHER unpinned mortise of the part room for a pair of the same pins at that mortise's own default spacing
+(`roomForPair`; a mortise that could take no pair at all, alone, is ignored; a pinned one is judged as stored, by `meets`, never
+re-laid); none such, the first clean as before. The 3″ × 3/4″ corner: the first pair leans −1/8″ (k = −1), the second defaults to
++5/16″ (k = +2), both clean; the 4″ and metric corners and the 1/4″ pin keep their centred first pair (centred leaves room).

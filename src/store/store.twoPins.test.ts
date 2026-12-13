@@ -415,27 +415,52 @@ describe('T7: the defaults', () => {
     });
   });
 
-  it('the LIMIT (unlinked): a 3" × 3/4" apron with 3/8" pins: the second pair has no clean candidate and is refused with the meets words; ' +
-    'moving the first pair a sixteenth of the flat along its mortise (k = −1: −9/64, −1/8" on the grid) lets the second default to k = +2 (5/16")', () => {
+  it('fu 1065 (unlinked): a 3" × 3/4" apron with 3/8" pins: a CENTRED first pair would leave the other mortise no room for a pair ' +
+    '(k = 0, ±1, ±2 meet it; ±3, ±4 run off the flat), so the first pair leans one sixteenth of the flat (k = −1: −9/64, −1/8" on the ' +
+    'grid) and the second defaults to k = +2 (5/16"), clean; nothing crosses', () => {
     setup(cornerTable(IMPERIAL, false, 3, 0.75, 1.5));
-    expect(pinPairAtDefaults('Apron', 3 / 8)).toMatchObject({ one: null, two: null, long: 2.25, spacing: 1.125, k: 0 });
-    const doc = s().doc;
+    expect(pinPairAtDefaults('Apron', 3 / 8)).toMatchObject({ one: null, two: null, long: 2.25, spacing: 1.125, k: -1, offset: -1 / 8 });
     const second = pinPairAtDefaults('Apron (2)', 3 / 8);
-    expect(second.one).toBeNull();
-    expect(second.k).toBe(0);
-    expect(second.two).toBe(drawboreRefused('Front left', mortisePinFaultText('meets', true)));
-    // The remedy the refusal names: the first pair moved along its mortise (written through the store), then the second again.
-    setup(doc);
-    const f0 = flat();
-    const front = halves(f0, jointOf(f0, 'Apron', 'Front left'));
-    expect(s().setDrawbore(front.a.id, front.t.id, { diameter: 3 / 8, at: front.m.pinAt!, draw: 1 / 16, from: front.m.pinFrom!, offset: -1 / 8,
-      spacing: 1.125, ...(front.m.pinDepth !== undefined ? { depth: front.m.pinDepth } : {}) })).toBeNull();
-    const moved = pinPairAtDefaults('Apron (2)', 3 / 8);
-    expect([moved.one, moved.two, moved.k, moved.offset]).toEqual([null, null, 2, 5 / 16]);
-    expect(crossing(flat())).toEqual([]);
-    // With the panel's SUGGESTED pin for this tenon (1/4": its thickness is under 1/2"), no limit: the second pair at k = +2.
+    expect([second.one, second.two, second.k, second.offset]).toEqual([null, null, 2, 5 / 16]);
+    const f = flat();
+    expect(crossing(f)).toEqual([]);
+    for (const apron of ['Apron', 'Apron (2)']) {
+      const j = jointOf(f, apron, 'Front left');
+      expect(stateOf(f, j)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+      const { a, t, b, m } = halves(f, j);
+      expect([tenonPinFaults(a, t), mortisePinFaults(b, m)]).toEqual([[], []]);
+    }
+    // The second joint's ONE-pin default from None beside the leaned pair (fu 1065's further edge): centred, clean.
+    setup(cornerTable(IMPERIAL, false, 3, 0.75, 1.5));
+    pinPairAtDefaults('Apron', 3 / 8);
+    const g = flat();
+    const { b, m } = halves(g, jointOf(g, 'Apron (2)', 'Front left'));
+    expect(defaultPinOffset(b, m, { diameter: 3 / 8, at: 0.375, from: 'min' })).toBe(0);
+    // With the panel's SUGGESTED pin for this tenon (1/4"), a centred first pair leaves room: no lean; the second at k = +2.
     setup(cornerTable(IMPERIAL, false, 3, 0.75, 1.5));
     expect(pinPairAtDefaults('Apron', 1 / 4)).toMatchObject({ one: null, two: null, k: 0 });
     expect(pinPairAtDefaults('Apron (2)', 1 / 4)).toMatchObject({ one: null, two: null, k: 2 });
+  });
+
+  it('fu 1065: the room is left only for an UNPINNED mortise of the same part that could take a pair at all', () => {
+    setup(cornerTable(IMPERIAL, false, 3, 0.75, 1.5));
+    const f = flat();
+    const { b, m } = halves(f, jointOf(f, 'Apron', 'Front left'));
+    const other = mortisesOf(b).find((x) => x.id !== m.id)!;
+    const spec = { diameter: 3 / 8, at: 0.375, from: 'min' as const, spacing: 1.125 };
+    expect(defaultPairOffset(b, m, spec, IMPERIAL)).toBe(-1 / 8);
+    // A neighbour too short for any pair of these pins (its flat 3/4"): ignored, centred.
+    const short = { ...b, mortises: mortisesOf(b).map((x) => (x.id === other.id ? { ...x, long: 0.75 } : x)) };
+    expect(defaultPairOffset(short, m, spec, IMPERIAL)).toBe(0);
+    // Beside the real neighbour, a THIRD mortise far down the leg that can take no pair (3/4" long: its default spacing is crowded):
+    // ignored, so the first pair still leans for the real one (counted, no candidate would leave both room: centred).
+    const third = { ...other, id: 'third', station: other.station + 10, long: 0.75 };
+    const three = { ...b, mortises: [...mortisesOf(b), third] };
+    expect(defaultPairOffset(three, m, spec, IMPERIAL)).toBe(-1 / 8);
+    // A neighbour already pinned (one centred pin) is judged as stored (its bore is `meets`'), never given room: the centred pair
+    // clears its bore (9/16" apart), so it stays centred, though re-laying that neighbour as a pair would want the lean.
+    const pinned = { ...b, mortises: mortisesOf(b).map((x) => (x.id === other.id ? { ...x, pinDiameter: 3 / 8, pinAt: 0.375, pinFrom: 'min' as const } : x)) };
+    expect(mortisePinFaults(pinned, mortisesOf(pinned).find((x) => x.id === other.id)!)).toEqual([]);
+    expect(defaultPairOffset(pinned, m, spec, IMPERIAL)).toBe(0);
   });
 });
