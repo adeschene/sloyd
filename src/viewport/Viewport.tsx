@@ -523,6 +523,12 @@ export interface ViewportHandle {
    * pose then waits for the new camera and its controls and replaces that swap's re-frame.
    */
   setCamera(c: SavedViewCamera): void;
+  /**
+   * Views out (fu 541, spec C1): resolves true once a pose handed to `setCamera` has been applied and two more frames have
+   * drawn (the store-driven scene committed), false when it is still pending after 120 frames. Frames, not time: Chrome
+   * throttles a window it thinks hidden to about one frame a second (measured 2026-12-12), and the pose waits on frames too.
+   */
+  settled(): Promise<boolean>;
 }
 
 /** The stable empty halves map (never written to): a through-slot-free document's, so no BoardMesh prop churns. */
@@ -595,6 +601,16 @@ export function Viewport({
         pendingPose.current = c;
         cameraRef.current?.apply();
       },
+      settled: () => new Promise<boolean>((resolve) => {
+        let waited = 0;
+        let after = 0;
+        const tick = () => {
+          if (pendingPose.current === null) { if (++after >= 2) { resolve(true); return; } }
+          else if (++waited > 120) { resolve(false); return; }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
     };
     return () => { handleRef.current = null; };
   }, [handleRef]);

@@ -10,14 +10,16 @@ const st = () => useStore.getState();
 const cam: SavedViewCamera = { ortho: false, position: [10, 20, 30], target: [0, 0, 0] };
 let getCamera: () => SavedViewCamera | null;
 let onGoTo: Mock<(id: string) => void>;
+let onSaveImages: Mock<() => Promise<void>>;
 beforeEach(() => {
   st().replaceDocument(createDocument('Test'));
   getCamera = () => cam;
   onGoTo = vi.fn<(id: string) => void>();
+  onSaveImages = vi.fn<() => Promise<void>>(() => Promise.resolve());
 });
 
 const toggle = () => screen.getByRole('button', { name: /^Views · \d+$/ });
-const mount = () => render(<ViewsFooter getCamera={() => getCamera()} onGoTo={onGoTo} />);
+const mount = () => render(<ViewsFooter getCamera={() => getCamera()} onGoTo={onGoTo} onSaveImages={onSaveImages} />);
 const saveBtn = () => screen.getByRole('button', { name: 'Save view' });
 
 describe('ViewsFooter (saved views spec §6)', () => {
@@ -127,5 +129,36 @@ describe('ViewsFooter (saved views spec §6)', () => {
     expect(st().doc.views[0]!.name).toBe('Zed');
     await userEvent.click(screen.getByRole('button', { name: 'Delete view Zed' }));
     expect(st().doc.views).toHaveLength(1);
+  });
+
+  describe('Save images (fu 541, views out spec C2)', () => {
+    const images = () => screen.queryByRole('button', { name: 'Save images' });
+    it('shown from two views, not for one', async () => {
+      mount();
+      act(() => { st().saveView(cam); });
+      expect(images()).toBeNull();
+      act(() => { st().saveView(cam); });
+      expect(images()).toBeInTheDocument();
+    });
+
+    it('runs the batch once per click, disabled while it runs', async () => {
+      let finish!: () => void;
+      onSaveImages.mockImplementation(() => new Promise<void>((r) => { finish = r; }));
+      mount();
+      act(() => { st().saveView(cam); st().saveView(cam); });
+      await userEvent.click(images()!);
+      expect(onSaveImages).toHaveBeenCalledTimes(1);
+      expect(images()).toBeDisabled();
+      await act(async () => { finish(); });
+      expect(images()).toBeEnabled();
+    });
+
+    it('a failure says so', async () => {
+      onSaveImages.mockImplementation(() => Promise.reject(new Error('no')));
+      mount();
+      act(() => { st().saveView(cam); st().saveView(cam); });
+      await userEvent.click(images()!);
+      expect(await screen.findByRole('status')).toHaveTextContent('Could not save the images.');
+    });
   });
 });

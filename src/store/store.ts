@@ -1002,6 +1002,16 @@ interface StoreState {
   deleteView: (id: string) => void;
   /** Restores a view's explode, section and hidden set (its own undo entry when the hidden set changes); returns the view whose camera the caller applies, or null when refused (mid-gesture) or unknown. */
   goToView: (id: string) => SavedView | null;
+  /**
+   * Views out (fu 541, spec C1): the capture loop's store half. `viewSnapshot` reads every view-state field a view or its writers
+   * touch (null mid-gesture); `showViewForCapture` applies a view's explode, section, hidden set, selection and X-ray through
+   * `goToView`'s writers but writes NO history (`applyHidden`'s no-history mode: still the ONE gate, inv 43);
+   * `restoreViewSnapshot` puts the snapshot back through the same writers (invs 42, 43, 51), then the tool and X-ray, and the
+   * held points and stretch guide only while the document is still the snapshot's.
+   */
+  viewSnapshot: () => ViewSnapshot | null;
+  showViewForCapture: (id: string) => SavedView | null;
+  restoreViewSnapshot: (snap: ViewSnapshot) => void;
   /** `removeGuides([id])` (the Guides list's ×). */
   removeGuide: (id: string) => void;
   /**
@@ -1012,6 +1022,25 @@ interface StoreState {
   /** Retype an axis line's two fixed coordinates; false = refused or nothing to do (spec §5.2). */
   moveGuideLine: (id: string, at: [number, number, number]) => boolean;
   clearGuides: () => void;
+}
+
+/** Every view-state field the capture loop may move (fu 541): read before, put back after. */
+export interface ViewSnapshot {
+  doc: SloydDocument;
+  explode: number;
+  section: Section | null;
+  hiddenIds: string[];
+  hiddenGuideIds: string[];
+  selectedIds: string[];
+  selectedGuideIds: string[];
+  xray: boolean;
+  tool: ToolMode;
+  stretchGuide: StoreState['stretchGuide'];
+  grabbed: BoardSnapPoint | null;
+  tapeAnchor: SnapPoint | null;
+  tapeHover: SnapPoint | null;
+  tapeAxis: TapeAxis | null;
+  tapeTyped: string;
 }
 
 /** Fu 405: the library type a hardware action may append in its OWN edit, as the VALIDATED copy (`validateHardwareLibrary`: the shared field
@@ -1682,7 +1711,7 @@ export const useStore = create<StoreState>((set, get) => {
    *
    * Both selections lose what is newly hidden, each through its half of the ONE writer (inv 42), handed the NEW set.
    */
-  const applyHidden = (next: string[], nextGuides: string[] = get().hiddenGuideIds) => {
+  const applyHidden = (next: string[], nextGuides: string[] = get().hiddenGuideIds, history = true) => {
     const { doc, hiddenIds, hiddenGuideIds, past, selectedIds, selectedGuideIds, gesturing } = get();
     if (gesturing) return;
     const exists = itemPaths(doc);
@@ -1693,6 +1722,12 @@ export const useStore = create<StoreState>((set, get) => {
     if (same(clean, hiddenIds) && same(cleanGuides, hiddenGuideIds)) return;
     // Only when a guide is selected: an empty guide selection stays the SAME array.
     const guidePatch = selectedGuideIds.length > 0 ? guideSelectionPatch(selectedGuideIds, cleanGuides) : {};
+    // Views out (fu 541): the capture loop's hide is not an edit, so it writes the sets and the selection through the same
+    // writers and leaves `past`, `future` and the hide run alone (still the ONE gate, inv 43).
+    if (!history) {
+      set({ hiddenIds: clean, hiddenGuideIds: cleanGuides, ...guidePatch, ...selectionPatch(selectedIds, clean) });
+      return;
+    }
     // Consecutive toggles share ONE entry (fu 214, ruled): while the top of
     // `past` is still the entry this run pushed, a further toggle only moves
     // `hiddenIds`; the entry keeps the set from before the run. An edit or a
@@ -4457,6 +4492,43 @@ export const useStore = create<StoreState>((set, get) => {
     // Inv 43 amendment: going to a view is a fifth user action through applyHidden. It ends any hide run
     // (hideRunEntry = null), so its hide is never merged into a preceding toggle's entry. Saved views are board-only
     // (selectable-guides spec §3.4): `applyHidden`'s guide set defaults to the current one, so the guides are left alone.
+    viewSnapshot: () => {
+      const g = get();
+      if (g.gesturing) return null;
+      return {
+        doc: g.doc, explode: g.explode, section: g.section, hiddenIds: g.hiddenIds, hiddenGuideIds: g.hiddenGuideIds,
+        selectedIds: g.selectedIds, selectedGuideIds: g.selectedGuideIds, xray: g.xray, tool: g.tool, stretchGuide: g.stretchGuide,
+        grabbed: g.grabbed, tapeAnchor: g.tapeAnchor, tapeHover: g.tapeHover, tapeAxis: g.tapeAxis, tapeTyped: g.tapeTyped,
+      };
+    },
+    showViewForCapture: (id) => {
+      if (get().gesturing) return null;
+      const view = get().doc.views.find((v) => v.id === id);
+      if (!view) return null;
+      // `goToView`'s writers, in its order, but the hide with no history (spec C1; inv 43's ONE gate, no-history mode).
+      get().setExplode(view.explode);
+      get().setSection(view.section ? { ...view.section } : null);
+      applyHidden(view.hidden, get().hiddenGuideIds, false);
+      if (view.selection) {
+        const items = itemPaths(get().doc);
+        const patch = selectionPatch(view.selection.filter((x) => items.has(x)));
+        set({ ...patch, xray: view.xray === true && patch.selectedIds.length > 0 });
+      }
+      return view;
+    },
+    restoreViewSnapshot: (snap) => {
+      // Through the writers (invs 42, 43, 51), then what they cannot carry: the tool, X-ray, and — only while the document is
+      // still the snapshot's, when they are still true of it — the held points and the stretch guide a writer dropped.
+      get().setExplode(snap.explode);
+      get().setSection(snap.section);
+      applyHidden(snap.hiddenIds, snap.hiddenGuideIds, false);
+      const items = itemPaths(get().doc);
+      const parts = selectionPatch(snap.selectedIds.filter((x) => items.has(x)));
+      set({ ...parts, ...(parts.selectedIds.length === 0 ? guideSelectionPatch(snap.selectedGuideIds) : {}), xray: snap.xray, tool: snap.tool });
+      if (get().doc === snap.doc) {
+        set({ grabbed: snap.grabbed, tapeAnchor: snap.tapeAnchor, tapeHover: snap.tapeHover, tapeAxis: snap.tapeAxis, tapeTyped: snap.tapeTyped, stretchGuide: snap.stretchGuide });
+      }
+    },
     goToView: (id) => {
       if (get().gesturing) return null;
       const view = get().doc.views.find((v) => v.id === id);

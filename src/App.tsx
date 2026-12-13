@@ -7,6 +7,7 @@ import { PartsList } from './panels/PartsList';
 import { Properties } from './panels/Properties';
 import { GuidesFooter } from './panels/GuidesFooter';
 import { ViewsFooter } from './panels/ViewsFooter';
+import { viewCapturer, type ViewCapture } from './panels/captureViews';
 import { DimensionsFooter } from './panels/DimensionsFooter';
 import { CapRefusedBanner, ChangedElsewhereBanner, FileMenu, SaveFailedBanner, SaveIndicator, StorageBanner } from './panels/FileMenu';
 import { importRefused, switchRefused } from './panels/saveText';
@@ -81,6 +82,33 @@ export default function App() {
   // Go to a saved view (saved views spec §4–§5): the store applies explode, section and hidden; the camera is
   // the viewport's. A view in the other projection switches it FIRST — the viewport holds the pose until the new
   // camera's controls exist and applies it instead of that swap's re-frame.
+  // Views out (fu 541, spec C1): the ONE capture loop, shared by the Views footer's Save images and the Plans sheet. The
+  // projection is read through a ref (current across the loop's awaits); the setter writes the ref at once too.
+  const orthoRef = useRef(orthographic);
+  useEffect(() => { orthoRef.current = orthographic; }, [orthographic]);
+  const capturer = useMemo(() => viewCapturer({
+    store: () => useStore.getState(),
+    viewport: () => viewportRef.current,
+    ortho: () => orthoRef.current,
+    setOrtho: (o) => { orthoRef.current = o; setOrthographic(o); },
+  }), []);
+  // While the loop runs the shell is inert and shortcuts are off (`modalOpen`), so nothing edits under it.
+  const [capturing, setCapturing] = useState(false);
+  const capturingRef = useRef(false);
+  const captureViews = useCallback(async (): Promise<ViewCapture[]> => {
+    if (capturingRef.current) return [];
+    capturingRef.current = true;
+    setCapturing(true);
+    try { return await capturer(); } finally { capturingRef.current = false; setCapturing(false); }
+  }, [capturer]);
+  // Save images (spec C2): one PNG per saved view, `<project> — <view>`, through the storage seam, in list order.
+  const saveViewImages = useCallback(async () => {
+    // The shell goes inert for the loop: focus comes back to the button that started it (App's modalOpen-keyed return).
+    opener.current = document.activeElement as HTMLElement | null;
+    const name = useStore.getState().doc.name;
+    const shots = await captureViews();
+    for (const c of shots) await storage.exportImage(`${name} — ${c.name}`, c.png);
+  }, [captureViews]);
   const goToSavedView = useCallback((id: string) => {
     const v = useStore.getState().goToView(id);
     if (!v) return;
@@ -144,7 +172,7 @@ export default function App() {
   // derived value rather than `cutListOpen || plansOpen || dialog !== null` spelled out at
   // each site, so a third modal joins in one place and no consumer can be
   // left reading only the old flag.
-  const modalOpen = cutListOpen || plansOpen || labelsOpen || dialog !== null;
+  const modalOpen = cutListOpen || plansOpen || labelsOpen || dialog !== null || capturing;
   const [llmSettings, setLlmSettingsState] = useState<LlmSettings | null>(null);
   // THE ONE gate on a stored model (G4, R16): one Settings no longer offers is never sent — no run starts and no estimate is
   // shown until a model is chosen there. Settings itself still reads `llmSettings`, to say what was saved.
@@ -1174,7 +1202,7 @@ export default function App() {
             <GuidesFooter key={activeId} />
             {/* Not `key={activeId}`: sibling keys must differ, or React merges the two footers. */}
             <DimensionsFooter key={`dims-${activeId}`} />
-            <ViewsFooter key={`views-${activeId}`} getCamera={() => viewportRef.current?.getCamera() ?? null} onGoTo={goToSavedView} />
+            <ViewsFooter key={`views-${activeId}`} getCamera={() => viewportRef.current?.getCamera() ?? null} onGoTo={goToSavedView} onSaveImages={saveViewImages} />
           </aside>
         </main>
       </div>
@@ -1193,7 +1221,7 @@ export default function App() {
           }}
         />
       )}
-      {plansOpen && <PlansSheet onClose={() => setPlansOpen(false)} />}
+      {plansOpen && <PlansSheet onClose={() => setPlansOpen(false)} captureViews={captureViews} />}
       {labelsOpen && <LabelsSheet onClose={() => { setLabelsOpen(false); setCutListOpen(true); }} />}
       {/*
         The two dialogs sit beside CutList, outside `.app-shell`, for the same

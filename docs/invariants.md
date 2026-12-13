@@ -860,7 +860,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     any edit, gesture snapshot, undo or redo ends it; a run back at its start leaves no entry).
     A saved view STORES a copy of the hidden set in `doc.views`; the live hidden set stays view state.
     **Going to a saved view (`goToView`) also goes through `applyHidden`; it ends any hide run first, so it is its own undo entry** (none when the
-    hidden set already matches). A view saved at schema 50 (fu 540) then writes its selection through `selectionPatch` (AFTER the hide, so a
+    hidden set already matches). **The capture loop (fu 541) also goes through `applyHidden`, in its NO-HISTORY mode** (`history`
+    false: the sets and both selection halves written through the same writers, `past`, `future` and the hide run untouched), both to
+    show each view (`showViewForCapture`) and to put the user's view back (`restoreViewSnapshot`): a capture is not an edit, and a loop
+    through `goToView` would push an entry per view and clear redo. Never write `hiddenIds` past the gate for it. A view saved at schema 50 (fu 540) then writes its selection through `selectionPatch` (AFTER the hide, so a
     part the view hides is never selected; an id naming no item dropped first) and sets X-ray only over a selection that survived; a view
     saved before 50 carries neither and leaves both alone.
     **Guides (fu 591, spec §3.4–3.5): `applyHidden(next, nextGuides)` is the ONE writer of BOTH `hiddenIds` and `hiddenGuideIds`.**

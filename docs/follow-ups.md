@@ -8627,6 +8627,22 @@ Browser check row 5 (`docs/browser-verification-followups-2026-12-09h.md`). No n
 drawings or the cut list. A batch of Save images, or a plan sheet figure, per saved view would read `views` from `PlansSheet` and
 `capture`.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-12 on branch `views-out-541` (the user picked it from the ask-first set and said "just dive in": every call
+Claude's, `docs/superpowers/specs/2026-12-12-sloyd-views-out-design.md`; no schema change, rollback free). ONE capture loop
+(`panels/captureViews.ts` `viewCapturer`, driven by App): snapshot the live view, show each saved view with NO history
+(`showViewForCapture`: a loop through `goToView` would push an undo entry per hidden-set change and clear redo), wait for
+`ViewportHandle.settled()`, capture, then restore (`restoreViewSnapshot`): every write through its ONE writer (`applyHidden`'s new
+no-history mode, inv 43 amended in full and condensed; `selectionPatch`/`guideSelectionPatch`, inv 42; `setSection`, inv 51), then the
+tool and X-ray, and the held points and stretch guide only while the document is still the snapshot's (the advisor's review caught a
+first cut that wrote `hiddenIds`, the selection and the section raw). The shell is inert while it runs. Two consumers: the Views footer's `Save images` (from two
+views; `<project> — <view>.png` through the seam) and the Plans sheet's `Saved views` box (off by default; captioned pictures after the
+exploded view). Drawings and the cut list do not read views (C4). Tests: `store.viewCapture.test.ts`, `captureViews.test.ts`,
+`ViewsFooter.test.tsx`, `PlansSheet.views.test.tsx`. Mutated: no held-point restore 1 red, held points restored after an edit 1 red, no guide-selection restore 1 red, the capture's hide
+with history 2 red, the restore's hide with history 1 red, no
+settle gate 1 red, no restore 3 red, no re-entry guard 1 red, Save images not disabled while running 1 red, shown from one view 1 red,
+the sheet's late-result token removed 1 red. Browser check 5/5 PASS (`docs/browser-verification-views-out.md`). Not deployed.
+Record-only: in a window Chrome throttles to ~1 frame a second the loop takes ~10 s for three views (it counts frames, so it still
+completes); the pictures are the viewport's full resolution (4280 × 2324 here, ~6 MB each), as Save image's are.
 
 **542. Saved views: smooth camera transitions and per-view shortcuts (saved views, 2026-10-28).** Going to a view jumps the camera;
 there is no animated move and no keyboard shortcut per view (every shortcut lives in `App`'s one keydown effect, inv 27).

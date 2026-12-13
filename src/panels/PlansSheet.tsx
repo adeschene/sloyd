@@ -13,6 +13,7 @@ import { isAnyLine } from '../document/types';
 import { EXPLODE_SPREAD } from '../document/explode';
 import { detachedNote, placedDimLines } from '../document/placedDims';
 import { ExplodedFigure, PlanTrio, SectionBlock, trioScale } from './PlanFigure';
+import type { ViewCapture } from './captureViews';
 
 /** The sheet's own explode amount (spec §5.2): local view state, separate from the viewport's. */
 const SHEET_EXPLODE = 0.6;
@@ -25,7 +26,11 @@ const mirroredNote = (n: number) => (n === 0 ? '' : n === 1 ? ' (one copy mirror
  * unchanged — which is why it wears the `cutlist-overlay`/`cutlist-sheet` classes. Derived from the
  * store's document on every render; it formats nothing itself.
  */
-export function PlansSheet({ onClose }: { onClose: () => void }) {
+export function PlansSheet({ onClose, captureViews }: {
+  onClose: () => void;
+  /** Views out (fu 541, spec C3): App's capture loop; absent, the Saved views box stays disabled. */
+  captureViews?: () => Promise<ViewCapture[]>;
+}) {
   const doc = useStore((s) => s.doc);
   // The viewport's cut (section views spec §2.1): view state, read as the sheet renders; never saved.
   const section = useStore((s) => s.section);
@@ -57,6 +62,28 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
   // draw, so the thumb moves at once and the figure catches up with the latest value, skipping the ones in between.
   const drawnAmount = useDeferredValue(amount);
   const sheet = useRef<HTMLDivElement>(null);
+  // Saved views (fu 541, spec C3): off by default; checked, the loop runs ONCE and its pictures are a snapshot (an edit does
+  // not re-capture). `token` drops a result that lands after an uncheck; every object URL is revoked on uncheck and unmount.
+  const viewCount = doc.views.length;
+  const [viewShots, setViewShots] = useState<{ name: string; url: string }[] | 'pending' | null>(null);
+  const shotsToken = useRef(0);
+  const revokeShots = (v: typeof viewShots) => { if (Array.isArray(v)) v.forEach((x) => URL.revokeObjectURL(x.url)); };
+  const shotsRef = useRef(viewShots);
+  useEffect(() => { shotsRef.current = viewShots; }, [viewShots]);
+  useEffect(() => () => { shotsToken.current += 1; revokeShots(shotsRef.current); }, []);
+  const toggleViews = (on: boolean) => {
+    const token = ++shotsToken.current;
+    revokeShots(viewShots);
+    if (!on || !captureViews) { setViewShots(null); return; }
+    setViewShots('pending');
+    void captureViews().then(
+      (shots) => {
+        if (token !== shotsToken.current) return;
+        setViewShots(shots.map((c) => ({ name: c.name, url: URL.createObjectURL(c.png) })));
+      },
+      () => { if (token === shotsToken.current) setViewShots([]); },
+    );
+  };
 
   useEffect(() => { sheet.current?.focus(); }, []);
   useEffect(() => {
@@ -84,6 +111,11 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
                 onChange={(e) => setShowLines(e.target.checked)} />
               Construction lines
             </label>
+            <label className="plans-views">
+              <input type="checkbox" checked={viewShots !== null} disabled={viewCount === 0 || !captureViews}
+                onChange={(e) => toggleViews(e.target.checked)} />
+              Saved views
+            </label>
             <button onClick={() => window.print()}>Print</button>
             <button onClick={onClose} aria-label="Close plans">✕</button>
           </div>
@@ -101,6 +133,19 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
               <h3>Exploded view</h3>
               <ExplodedFigure doc={doc} amount={drawnAmount * EXPLODE_SPREAD} />
             </section>
+            {viewShots !== null && (
+              <section className="plans-section plans-saved-views">
+                <h3>Saved views</h3>
+                {viewShots === 'pending' ? <p className="plans-notes">Taking the pictures…</p>
+                  : viewShots.length === 0 ? <p className="plans-notes">No pictures were taken.</p>
+                  : viewShots.map((v) => (
+                    <figure className="plans-view-shot" key={v.url}>
+                      <img src={v.url} alt={v.name} />
+                      <figcaption>{v.name}</figcaption>
+                    </figure>
+                  ))}
+              </section>
+            )}
             <section className="plans-section">
               <h3>{doc.name}</h3>
               <PlanTrio parts={parts} units={doc.units} label={doc.name} keyed={pieceKeys} section={section} bandTypes={doc.bandTypes} lines={pieceLines} placed={doc.dimensions} relationOf={pieceRelations} slotJointOf={pieceSlotJoints} fingerSetOf={pieceFingerSets} />
