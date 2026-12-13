@@ -133,7 +133,7 @@ describe('schema 50: a view\'s selection and X-ray (fu 540)', () => {
     expect('xray' in v).toBe(false);
   });
 
-  it('the version gate: this build writes 59 and refuses 60', () => {
+  it('the version gate: this build writes 60 and refuses 61', () => {
     expect(() => migrateDocument({ ...createDocument('T'), version: 61 })).toThrow(/newer version of Sloyd/);
     expect(CURRENT_VERSION).toBe(60);
   });
