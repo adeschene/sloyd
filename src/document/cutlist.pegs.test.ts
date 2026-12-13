@@ -10,6 +10,7 @@ import { worldParts } from './tree';
 import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
 import { placedTwiceTableDocument } from './apronLooseFixture';
 import { apronPlan, defaultTenon, defaultTenonLength, defaultTenonOffset, defaultTop } from './aprons';
+import { doorFrame } from './looseTenonFixtures';
 import { isPegPiece, isWedgePiece } from './cutlist';
 
 // Drawbore pegs as cut-list pieces (fu 1057, Task 1): the Pegs block, a row per exact blank, each peg a piece.
@@ -123,6 +124,33 @@ describe('the Pegs block (fu 1057)', () => {
     expect(list.pegs!.pieces[0]!.id).toBe(`#peg:${lastWedge + 1}.1`);
   });
 
+  it('rows sort by material label, then length descending (oak 2-5/16" before pine 2-1/2")', () => {
+    // Front left oak pinned stopped (2-5/16"), Front right pine pinned through (2-1/2"): the label, not the length, decides first.
+    const pinNth = (d: SloydDocument, k: number, spec: DrawboreSpec) => {
+      const f = flatDocument(d), j = mortiseJoints(f)[k]!;
+      const out = drawborePlan(d, f.boards[j.tenonPart]!.id, j.tenon, spec);
+      if (out === null || typeof out === 'string') throw new Error(String(out));
+      return out;
+    };
+    const base = edit(frontTable(), 'Front left', (b) => ({ ...b, material: 'oak' }));
+    const two = pinNth(pinNth(base, 0, { ...SPEC, depth: 1.3125 }), 1, SPEC);
+    const rows = listOf(two).pegs!.rows;
+    expect(rows.map((r) => [r.material, r.length])).toEqual([['oak', 2 + 5 / 16], ['pine', 2.5]]);
+    expect(rows.map((r) => r.number)).toEqual([rows[0]!.number, rows[0]!.number + 1]);
+    // Same material, two lengths: longest first.
+    const pine = pinNth(pinNth(frontTable(), 0, { ...SPEC, depth: 1.3125 }), 1, SPEC);
+    expect(listOf(pine).pegs!.rows.map((r) => r.length)).toEqual([2.5, 2 + 5 / 16]);
+  });
+
+  it('numbered after the Loose tenons block (one series)', () => {
+    const frame = doorFrame();
+    const f = flatDocument(pinned());
+    const list = buildCutList({ ...frame, boards: [...frame.boards, ...f.boards.map((b) => ({ ...b, position: [b.position[0] + 300, b.position[1], b.position[2]] as typeof b.position }))] });
+    expect(list.looseTenons!.rows.length).toBeGreaterThan(0);
+    const lastLoose = Math.max(...list.looseTenons!.rows.map((r) => r.number));
+    expect(list.pegs!.rows[0]!.number).toBe(lastLoose + 1);
+  });
+
   it('a half joint (tenon unpinned) and a misaligned one give no pegs, no key', () => {
     const d = pinned();
     const stripped = edit(d, halves(d).a.name, (b) => ({
@@ -137,7 +165,7 @@ describe('the Pegs block (fu 1057)', () => {
     expect('pegs' in listOf(mis)).toBe(false);
   });
 
-  it('no pins: no `pegs` key, and the list is the unpinned list untouched', () => {
+  it('no pins: no `pegs` key', () => {
     const list = listOf(frontTable());
     expect(list).not.toHaveProperty('pegs');
     expect('pegs' in listOf({ ...frontTable(), boards: [] })).toBe(false);
