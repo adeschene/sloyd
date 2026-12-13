@@ -14162,8 +14162,8 @@ with 10 mm pins on 1-3/4" / 45 mm legs, linked and not, each find a clean second
 apron with 3/8" pins does not (fu 1065). Claude's calls: a malformed `pinSpacing` drops the ENTRY (the pin group's rule); the pair's
 candidate offsets are rounded to the document's grid (so the Along field shows the stored number). Tests `twoPins.test.ts`,
 `store.twoPins.test.ts`, the panel's Pins rows, `drawborePins.load.test.ts` (58). Browser check `docs/browser-verification-drawbore.md`
-rows 24 onward, PENDING. Full suite 19749 passed (3 todo), 673 files (the two field-table lists' `pinSpacing` added after the run, both
-files re-run green); build clean.
+rows 24 onward, PENDING. Full suite at `5a8276e2` (the mortise-side `keepsEveryPin` guard tested on a closure of two stored mortises; spec T7
+amended: the pair's candidates on the grid, the coordinator's decision to keep): 19750 passed (3 todo), 673 files; build clean.
 
 **1064. Two drawbore pins at different distances from the shoulder (a diagonal stagger; fu 1063 approach C).** Shop practice
 staggers a wide tenon's two pins along the axis so they do not split one grain line. fu 1063 stores a pair at one `pinAt` (spec
