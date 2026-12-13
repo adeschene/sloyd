@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `65186372` (master: merge of `stop-chamfer-894`, fu 894 Make it stopped), bundle `index-DUymR6d3.js`, CSS `index-BSSjr2xz.css`, SCHEMA 56** (2026-12-13; `docs/rounds.md`).
-- **Rollback:** to `97d16db2` (`index-B8yPQoCi.js`, schema 56) is free; any build before it REFUSES every project saved at 56 (nearest `834e3e56`, `index-DcwIJKoa.js`, schema 55): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** 711 (drawbore pins) + 1058 (the stopped pin), SCHEMA 57, MERGED `a345dba7`, NOT deployed: awaiting the user's "merge and deploy". The user's order is otherwise done; then the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
+- **Production: `4040999a` (master: merges of `drawbore-711` and `stopped-pin-1058`, fu 711 drawbore pins and fu 1058 the stopped pin), bundle `index-DyukZkeo.js`, CSS `index-BSSjr2xz.css`, SCHEMA 57** (2026-12-13; `docs/rounds.md`).
+- **Rollback:** any build before `d9d585d1` REFUSES every project saved at 57 (nearest `65186372`, `index-DUymR6d3.js`, schema 56): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **NEXT:** the user's order is done (711 + 1058 deployed 2026-12-13); then the ask-first set. The user's order is otherwise done; then the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
