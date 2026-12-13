@@ -1,5 +1,5 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
-import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, isSheetGood, isCustomMaterialId } from './types';
+import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, isSheetGood, isCustomMaterialId, materialKind } from './types';
 import type {
   Board, BiscuitSize, DominoSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
@@ -436,8 +436,13 @@ export type { Section, SectionAxis } from './section';
  * `validateMortises` rebuild each tenon and mortise from known keys and drop `pinStagger`, so a staggered pair quietly loads in
  * line at its midpoint, still reads drawbored, gives in-line bench marks, and its next autosave loses the stagger for good. So a
  * v59 file must be refused by a v58 build.
+ * v60 (spec `2026-12-13-sloyd-peg-wood-design.md`, fu 1067, P1, P2): the pegs' wood, a mortise's optional `pegMaterial` (a solid
+ * material id, only beside the pin group); a non-string one, or one without the group, drops the ENTRY (the pin group's rule), an
+ * unknown or sheet id drops the KEY, the mortise kept (a loose tenon `material`'s rule); field-only, no step (absent means no pick).
+ * Harm a v59 build would do: `validateMortises` rebuilds each mortise from known keys and drops `pegMaterial`, so a pegged joint
+ * quietly loads with the default wood, and its next autosave loses the pick for good. So a v60 file must be refused by a v59 build.
  */
-export const CURRENT_VERSION = 59;
+export const CURRENT_VERSION = 60;
 
 export class DocumentError extends Error {
   /**
@@ -910,7 +915,8 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
  * `haunchLong` or `haunchDepth` not positive), and a partial or malformed drawbore pin group (`pinDiameter` or `pinAt` not positive,
  * `pinFrom` not min | max, a `pinOffset` without the group, not finite or zero; schema 57, fu 711; a `pinDepth` without the group, not a
  * number or not positive, fu 1058; a `pinSpacing` without the group, not finite or not > 0, schema 58, fu 1063; a `pinStagger` without a
- * `pinSpacing`, not finite or zero, schema 59, fu 1064). A FAULTED but well-formed mortise (a tilt past 45 degrees,
+ * `pinSpacing`, not finite or zero, schema 59, fu 1064; a `pegMaterial` that is not a string or has no group, schema 60, fu 1067: an
+ * unknown or sheet id drops the KEY only). A FAULTED but well-formed mortise (a tilt past 45 degrees,
  * a section too big for the face) is KEPT. Ids are scoped to this board (invariant 33). Stored order.
  */
 function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): Mortise[] | undefined {
@@ -950,6 +956,8 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     if (m.pinSpacing !== undefined && (pinKeys !== 3 || !positive(m.pinSpacing))) continue;
     // A pair's stagger (pin stagger spec G1, G2, fu 1064; schema 59): only beside a spacing, finite and non-zero; else the entry drops.
     if (m.pinStagger !== undefined && (m.pinSpacing === undefined || !pinOffsetOk(m.pinStagger))) continue;
+    // The pegs' wood (peg wood spec P2, fu 1067; schema 60): a string, only beside the pin group; else the entry drops. An unknown or sheet id drops the KEY below.
+    if (m.pegMaterial !== undefined && (typeof m.pegMaterial !== 'string' || pinKeys !== 3)) continue;
     out.push({
       id: takeId(m.id, seen), face, from: m.from, along, alongFrom: m.alongFrom, station: m.station, acrossFrom: m.acrossFrom,
       inset: m.inset, long: m.long, short: m.short,
@@ -967,6 +975,7 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
       ...(m.pinDepth !== undefined ? { pinDepth: m.pinDepth as number } : {}),
       ...(m.pinSpacing !== undefined ? { pinSpacing: m.pinSpacing as number } : {}),
       ...(m.pinStagger !== undefined ? { pinStagger: m.pinStagger as number } : {}),
+      ...(typeof m.pegMaterial === 'string' && known.has(m.pegMaterial) && materialKind(m.pegMaterial) === 'solid' ? { pegMaterial: m.pegMaterial } : {}),
     });
   }
   return out.length ? out : undefined;

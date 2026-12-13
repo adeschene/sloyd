@@ -16,7 +16,7 @@ const load = (views: unknown) => migrateDocument({ ...createDocument('T'), views
 describe('schema 29: SavedView (saved views spec §2)', () => {
   it('createDocument has no views', () => {
     expect(createDocument().views).toEqual([]);
-    expect(CURRENT_VERSION).toBe(59);
+    expect(CURRENT_VERSION).toBe(60);
   });
 
   it('a 28 file loads with views []', () => {
@@ -25,7 +25,7 @@ describe('schema 29: SavedView (saved views spec §2)', () => {
   });
 
   it('a file newer than the current version is refused', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 60 })).toThrow(/newer version of Sloyd/);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 61 })).toThrow(/newer version of Sloyd/);
   });
 
   it('round trip', () => {
@@ -134,8 +134,8 @@ describe('schema 50: a view\'s selection and X-ray (fu 540)', () => {
   });
 
   it('the version gate: this build writes 59 and refuses 60', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 60 })).toThrow(/newer version of Sloyd/);
-    expect(CURRENT_VERSION).toBe(59);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 61 })).toThrow(/newer version of Sloyd/);
+    expect(CURRENT_VERSION).toBe(60);
   });
 });
 

@@ -147,6 +147,8 @@ export function materialUses(doc: Pick<SloydDocument, 'boards' | 'definitions' |
     for (const k of ('miterKeys' in b ? (b as Board).miterKeys ?? [] : [])) if (k.material !== undefined) out.add(k.material);
     // A mortise's picked loose-tenon `material` (loose tenon material spec §3, fu 900) likewise.
     for (const m of ('mortises' in b ? (b as Board).mortises ?? [] : [])) if (m.material !== undefined) out.add(m.material);
+    // A mortise's pegs' wood (peg wood spec P1, fu 1067) likewise.
+    for (const m of ('mortises' in b ? (b as Board).mortises ?? [] : [])) if (m.pegMaterial !== undefined) out.add(m.pegMaterial);
     // A rect tenon's picked wedge wood (fu 1053, schema 56 spec W4) likewise.
     for (const t of ('rectTenons' in b ? (b as Board).rectTenons ?? [] : [])) if (t.wedgeMaterial !== undefined) out.add(t.wedgeMaterial);
   }
@@ -155,6 +157,7 @@ export function materialUses(doc: Pick<SloydDocument, 'boards' | 'definitions' |
     for (const sl of s.miterSlots ?? []) if (sl.material !== undefined) out.add(sl.material);
     for (const k of s.miterKeys ?? []) if (k.material !== undefined) out.add(k.material);
     for (const m of s.mortises ?? []) if (m.material !== undefined) out.add(m.material);
+    for (const m of s.mortises ?? []) if (m.pegMaterial !== undefined) out.add(m.pegMaterial);
     for (const t of s.rectTenons ?? []) if (t.wedgeMaterial !== undefined) out.add(t.wedgeMaterial);
   }
   for (const t of doc.bandTypes ?? []) if (t.kind === 'solid') out.add(t.material);
