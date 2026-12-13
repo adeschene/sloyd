@@ -1335,6 +1335,10 @@ src/
 │   │                     from pegsOf, numbered after the Wedges rows, the line pegText.ts' pegRowLine; pieces: plain Boards, grain `length`,
 │   │                     every size ceilToTick'd, ids `#peg:<row>.<i>`, isPegPiece), present only with a drawbored joint (never `[]`); never
 │   │                     weighed (a bore never enters a body, inv 50, so the peg's wood is the part's own); cutlist.pegs.test.ts
+│   │                     the thin-piece blocks (splines, keys, loose tenons, wedges, pegs) have ONE builder, `thinBlock` (fu 1069): collapse
+│   │                     by key (first item represents the row), sort by material label then sizes descending then key, number on from `last`,
+│   │                     tag the pieces; each block passes a `ThinBlockSpec` (key, sizes, piece blank and grain, name, line, row fields).
+│   │                     buildCutList carries ONE running `last` through the five in order. A sixth block is a spec, not a copy of the loop
 │   ├── depthField.ts     buildDepthField (inv 20)
 │   ├── diagram.ts        buildDiagrams (a dipping pair's groove band, and the width view's SECOND band below the floor line, fu 599 R11), one view per (face, from); per view `holes` (circles down the axis), `holeSides`
 │   │                     the band fallback opens its thickness view beside the tenon fallback, BEFORE the hole and curve passes (R9)

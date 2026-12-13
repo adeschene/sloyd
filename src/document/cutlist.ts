@@ -44,13 +44,13 @@ import { hasMiterSlots, miterSlotsOf, miterSlotValues } from './miterSlots';
 import { ceilToGrid, splineJoints, splineOf } from './splines';
 import { miterSlotCutLines, splinePieceName, splineRowLine } from './splineText';
 import { hasMiterKeys, miterKeysOf, miterKeyValues } from './miterKeys';
-import { keyJoints, keyOf as keyBlankOf, type Key } from './keyedMiters';
+import { keyJoints, keyOf as keyBlankOf } from './keyedMiters';
 import { keyPieceName, keyRowLine, miterKeyCutLines } from './keyText';
 import { dominoOf, hasLooseCandidates, looseTenonJoints, looseTenonOf, type LooseJoint, type LooseTenon } from './looseTenons';
 import { looseTenonPieceName, looseTenonRowLine } from './looseTenonText';
-import { hasWedges, wedgesOf, type Wedge } from './wedges';
+import { hasWedges, wedgesOf } from './wedges';
 import { wedgePieceName, wedgeRowLine } from './wedgeText';
-import { hasPins, pegsOf, type Peg } from './pegs';
+import { hasPins, pegsOf } from './pegs';
 import { pegPieceName, pegRowLine } from './pegText';
 import { biscuitSlotsOf, biscuitSlotValues, faceSlotPlace, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
@@ -839,64 +839,112 @@ export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutLi
   // one has no definitions, so no assembly's hardware); `pounds` stays the WOOD, the sum of the groups.
   const wood: WeightSummary = { pounds, unweighed };
   const weight = doc.boards.length === 0 ? null : projectWeightLine(hardware ? withHardware(wood, hardware) : wood, catalog, units);
+  // The thin-piece blocks number on in ONE series after the part rows, in this order: `last` is the series' last number so far.
+  let last = n;
+  const after = <B extends { rows: unknown[] }>(block: B | null): B | null => { last += block?.rows.length ?? 0; return block; };
   // The Splines block (splined miters spec §6): after the numbering and the weight, so it neither renumbers a part row nor
   // weighs anything (C7); the key absent on a document with no spline joint.
-  const splines = doc.boards.some(hasMiterSlots) ? splinesOf(doc, n) : null;
+  const splines = after(doc.boards.some(hasMiterSlots) ? splinesOf(doc, last) : null);
   // The Keys block (keyed miters spec §6): after the Splines block, numbered after its rows (one series); absent with no key joint.
-  const keys = doc.boards.some(hasMiterKeys) ? keysOf(doc, n + (splines?.rows.length ?? 0)) : null;
+  const keys = after(doc.boards.some(hasMiterKeys) ? keysOf(doc, last) : null);
   // The Loose tenons block (loose tenons spec §5): after the Keys block, numbered after its rows; absent with no loose joint.
-  const looseTenons = loose ? looseTenonsOf(doc, loose, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0)) : null;
+  const looseTenons = after(loose ? looseTenonsOf(doc, loose, last) : null);
   // The Wedges block (fu 751): after the Loose tenons block, numbered after its rows; absent with no built wedged tenon.
-  const wedges = doc.boards.some(hasWedges)
-    ? wedgeBlockOf(doc, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0) + (looseTenons?.rows.length ?? 0))
-    : null;
+  const wedges = after(doc.boards.some(hasWedges) ? wedgeBlockOf(doc, last) : null);
+  // The Pegs block (fu 1057): after the Wedges block, numbered after its rows; absent with no drawbored joint.
+  const pegs = after(doc.boards.some(hasPins) ? pegBlockOf(doc, last) : null);
   const misfitText = misfitWarning(doc);
   const boxMisfitText = boxMisfitWarning(doc);
   const orphanText = orphanWarning(doc, dovetailOrphans(doc.boards), dovetailOrphanWarning);
   const boxOrphanText = orphanWarning(doc, boxJointOrphans(doc.boards), boxJointOrphanWarning);
-  // The Pegs block (fu 1057): after the Wedges block, numbered after its rows; absent with no drawbored joint.
-  const pegs = doc.boards.some(hasPins)
-    ? pegBlockOf(doc, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0) + (looseTenons?.rows.length ?? 0) + (wedges?.rows.length ?? 0))
-    : null;
   return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(wedges ? { wedges } : {}), ...(pegs ? { pegs } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), ...(orphanText ? { dovetailOrphans: orphanText } : {}), ...(boxOrphanText ? { boxJointOrphans: boxOrphanText } : {}), notes, pounds, weight };
+}
+
+/** The fields every thin-piece row shares (fu 1069); each block's row adds its own sizes. */
+interface ThinRowBase {
+  key: string;
+  number: number;
+  qty: number;
+  material: string;
+  line: string;
+  pieceIds: string[];
+}
+
+/** One thin-piece block's recipe for `thinBlock` (fu 1069). A row's representative is the FIRST item of its key. */
+interface ThinBlockSpec<T extends { material: string }, F> {
+  /** The piece id tag (`#spline:`, …): a piece's id is `<tag><row number>.<i>`, a tag no stored or flat id holds (`#`). */
+  tag: string;
+  /** The collapse key: the items of one key are one row (EXACT sizes, inv 18, but where a block keys a rounded blank). */
+  key: (t: T) => string;
+  /** The sizes the rows sort by, each descending, after the material's label (then the key). */
+  sizes: (t: T) => readonly number[];
+  /** A piece's blank and grain; the rest of the piece is a plain solid's. */
+  piece: (t: T) => Pick<Board, 'length' | 'width' | 'thickness' | 'grain'>;
+  pieceName: (number: number) => string;
+  line: (qty: number, t: T, label: string, units: Units) => string;
+  /** The row's own sizes, from the representative. */
+  fields: (t: T) => F;
+  /** The row's own flags, after `pieceIds` (a round loose tenon's `round`); absent when the block has none. */
+  flags?: (t: T) => Partial<F>;
+}
+
+/** The ONE builder of the thin-piece blocks (Splines, Keys, Loose tenons, Wedges, Pegs; fu 1069): `items` collapsed by
+ *  `spec.key`, rows sorted by material label, then `spec.sizes` descending, then key, numbered from `last + 1` (one series with
+ *  the part rows); every item one plain solid PIECE (a `Board`, never a document part) for Buying to pack, its id mapping it back
+ *  to its row. Null when there is no item. */
+function thinBlock<T extends { material: string }, F>(
+  doc: FlatDocument, last: number, items: Iterable<T>, spec: ThinBlockSpec<T, F>,
+): { rows: (ThinRowBase & F)[]; pieces: Board[] } | null {
+  const catalog = catalogOf(doc);
+  const byKey = new Map<string, { t: T; pieces: Board[] }>();
+  for (const item of items) {
+    const key = spec.key(item);
+    let row = byKey.get(key);
+    if (!row) { row = { t: item, pieces: [] }; byKey.set(key, row); }
+    const { length, width, thickness, grain } = spec.piece(item);
+    row.pieces.push({
+      id: '', name: '', length, width, thickness, position: [0, 0, 0], rotation: 0, posture: 'flat', grain,
+      material: item.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
+    });
+  }
+  if (byKey.size === 0) return null;
+  const bySize = (a: T, b: T) => {
+    const sa = spec.sizes(a);
+    const sb = spec.sizes(b);
+    for (let i = 0; i < sa.length; i += 1) { const d = sb[i] - sa[i]; if (d) return d; }
+    return 0;
+  };
+  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
+    catalog.label(a.t.material).localeCompare(catalog.label(b.t.material)) || bySize(a.t, b.t) || ka.localeCompare(kb));
+  const rows: (ThinRowBase & F)[] = [];
+  const pieces: Board[] = [];
+  for (const [key, { t, pieces: own }] of sorted) {
+    const number = last + rows.length + 1;
+    own.forEach((p, i) => { p.id = `${spec.tag}${number}.${i + 1}`; p.name = spec.pieceName(number); });
+    rows.push({ key, number, qty: own.length, ...spec.fields(t), material: t.material,
+      line: spec.line(own.length, t, catalog.label(t.material), doc.units), pieceIds: own.map((p) => p.id), ...spec.flags?.(t) });
+    pieces.push(...own);
+  }
+  return { rows, pieces };
 }
 
 /** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short,
  *  through), rows numbered from `last + 1`; null when there is none. A through spline's `long` is its blank, already rounded UP
  *  to the document's grid by `splineOf` (through splines spec §5.1, C9), its row's line `trim flush`. */
 function splinesOf(doc: FlatDocument, last: number): CutListSplines | null {
-  const catalog = catalogOf(doc);
-  const byKey = new Map<string, { s: ReturnType<typeof splineOf>; pieces: Board[] }>();
-  for (const j of splineJoints(doc)) {
-    for (let k = 0; k < j.pairs.length; k += 1) {
-      const s = splineOf(doc, j, k);
-      // A through spline's key adds `through` (a stopped row's key is byte for byte chunk 1's).
-      const key = [s.material, String(s.long), String(s.width), String(s.short), ...(s.through ? ['through'] : [])].join('|');
-      let row = byKey.get(key);
-      if (!row) { row = { s, pieces: [] }; byKey.set(key, row); }
-      // C9 (final review fix 5): a THROUGH piece is its blank rounded UP to the display tick (`ceilToTick`, as `splineRowLine`
-      // prints it), so Buying's labels, nesting and board feet never read short; a stopped piece is its exact `long`.
-      row.pieces.push({
-        id: '', name: '', length: s.through ? ceilToTick(s.long, doc.units) : s.long, width: s.width, thickness: s.short, position: [0, 0, 0], rotation: 0, posture: 'flat',
-        grain: 'width', material: s.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
-      });
-    }
-  }
-  if (byKey.size === 0) return null;
-  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
-    catalog.label(a.s.material).localeCompare(catalog.label(b.s.material))
-    || b.s.long - a.s.long || b.s.width - a.s.width || b.s.short - a.s.short || ka.localeCompare(kb));
-  const rows: SplineRow[] = [];
-  const pieces: Board[] = [];
-  for (const [key, { s, pieces: own }] of sorted) {
-    const number = last + rows.length + 1;
-    // Ids carry a tag no stored or flat id holds (`#`), and the row number, so Buying maps a piece back to its row.
-    own.forEach((p, i) => { p.id = `${SPLINE_TAG}${number}.${i + 1}`; p.name = splinePieceName(number); });
-    rows.push({ key, number, qty: own.length, long: s.long, width: s.width, short: s.short, material: s.material,
-      line: splineRowLine(own.length, s, catalog.label(s.material), doc.units), pieceIds: own.map((p) => p.id) });
-    pieces.push(...own);
-  }
-  return { rows, pieces };
+  function* splines() { for (const j of splineJoints(doc)) for (let k = 0; k < j.pairs.length; k += 1) yield splineOf(doc, j, k); }
+  return thinBlock(doc, last, splines(), {
+    tag: SPLINE_TAG,
+    // A through spline's key adds `through` (a stopped row's key is byte for byte chunk 1's).
+    key: (s) => [s.material, String(s.long), String(s.width), String(s.short), ...(s.through ? ['through'] : [])].join('|'),
+    sizes: (s) => [s.long, s.width, s.short],
+    // C9 (final review fix 5): a THROUGH piece is its blank rounded UP to the display tick (`ceilToTick`, as `splineRowLine`
+    // prints it), so Buying's labels, nesting and board feet never read short; a stopped piece is its exact `long`.
+    piece: (s) => ({ length: s.through ? ceilToTick(s.long, doc.units) : s.long, width: s.width, thickness: s.short, grain: 'width' }),
+    pieceName: splinePieceName,
+    line: splineRowLine,
+    fields: (s) => ({ long: s.long, width: s.width, short: s.short }),
+  });
 }
 
 /** Every key of `doc`'s key joints (JOINED kerfs only: an unjoined or faulted kerf is an empty kerf; hidden parts count, inv
@@ -905,34 +953,16 @@ function splinesOf(doc: FlatDocument, last: number): CutListSplines | null {
  *  `base` wide across it, its grain across the joint (`grain: 'width'`, the spline piece's convention), each size rounded UP
  *  again to the display tick (`ceilToTick`, as `keyRowLine` prints it) so Buying never reads a blank short. */
 function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
-  const catalog = catalogOf(doc);
-  const byKey = new Map<string, { k: Key; pieces: Board[] }>();
-  for (const j of keyJoints(doc)) {
-    for (let i = 0; i < j.pairs.length; i += 1) {
-      const k = keyBlankOf(doc, j, i);
-      const key = [k.material, String(k.base), String(k.height), String(k.kerf)].join('|');
-      let row = byKey.get(key);
-      if (!row) { row = { k, pieces: [] }; byKey.set(key, row); }
-      row.pieces.push({
-        id: '', name: '', length: ceilToTick(k.height, doc.units), width: ceilToTick(k.base, doc.units), thickness: k.kerf, position: [0, 0, 0], rotation: 0,
-        posture: 'flat', grain: 'width', material: k.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
-      });
-    }
-  }
-  if (byKey.size === 0) return null;
-  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
-    catalog.label(a.k.material).localeCompare(catalog.label(b.k.material))
-    || b.k.base - a.k.base || b.k.height - a.k.height || b.k.kerf - a.k.kerf || ka.localeCompare(kb));
-  const rows: KeyRow[] = [];
-  const pieces: Board[] = [];
-  for (const [key, { k, pieces: own }] of sorted) {
-    const number = last + rows.length + 1;
-    own.forEach((p, i) => { p.id = `${KEY_TAG}${number}.${i + 1}`; p.name = keyPieceName(number); });
-    rows.push({ key, number, qty: own.length, base: k.base, height: k.height, kerf: k.kerf, material: k.material,
-      line: keyRowLine(own.length, k, catalog.label(k.material), doc.units), pieceIds: own.map((p) => p.id) });
-    pieces.push(...own);
-  }
-  return { rows, pieces };
+  function* keys() { for (const j of keyJoints(doc)) for (let i = 0; i < j.pairs.length; i += 1) yield keyBlankOf(doc, j, i); }
+  return thinBlock(doc, last, keys(), {
+    tag: KEY_TAG,
+    key: (k) => [k.material, String(k.base), String(k.height), String(k.kerf)].join('|'),
+    sizes: (k) => [k.base, k.height, k.kerf],
+    piece: (k) => ({ length: ceilToTick(k.height, doc.units), width: ceilToTick(k.base, doc.units), thickness: k.kerf, grain: 'width' }),
+    pieceName: keyPieceName,
+    line: keyRowLine,
+    fields: (k) => ({ base: k.base, height: k.height, kerf: k.kerf }),
+  });
 }
 
 /** Misfits grouped by partner in first-seen order, parts by first-seen order without duplicates, named from the FLAT boards
@@ -979,39 +1009,27 @@ function orphanWarning(doc: FlatDocument, orphans: readonly { part: string }[], 
  *  when there is none. A row's `length` is the blank, rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule); a piece's length
  *  is rounded UP again to the display tick (`ceilToTick`, as `looseTenonRowLine` prints it) so Buying never reads it short. */
 function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: number): CutListLooseTenons | null {
-  const catalog = catalogOf(doc);
-  const byKey = new Map<string, { t: LooseTenon; pieces: Board[] }>();
-  for (const j of joints) {
-    for (let i = 0; i < j.pairs.length; i += 1) {
-      // A Domino pair is bought, not cut (Dominos spec §7, G3): counted on the Hardware list instead, never a row or a piece.
-      if (dominoOf(doc, j, i) !== null) continue;
-      const exact = looseTenonOf(doc, j, i);
-      const blank = ceilToGrid(exact.length, doc.units);
-      // Round and square tenons of one size are two rows (fu 898); a square row's key is as before.
-      const key = [exact.material, String(blank), String(exact.width), String(exact.thickness), ...(exact.round ? ['round'] : [])].join('|');
-      let row = byKey.get(key);
-      if (!row) { row = { t: { ...exact, length: blank }, pieces: [] }; byKey.set(key, row); }
-      const t = row.t;
-      row.pieces.push({
-        id: '', name: '', length: ceilToTick(t.length, doc.units), width: t.width, thickness: t.thickness, position: [0, 0, 0], rotation: 0,
-        posture: 'flat', grain: 'length', material: t.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
-      });
+  function* tenons(): Generator<LooseTenon> {
+    for (const j of joints) {
+      for (let i = 0; i < j.pairs.length; i += 1) {
+        // A Domino pair is bought, not cut (Dominos spec §7, G3): counted on the Hardware list instead, never a row or a piece.
+        if (dominoOf(doc, j, i) !== null) continue;
+        const exact = looseTenonOf(doc, j, i);
+        yield { ...exact, length: ceilToGrid(exact.length, doc.units) };
+      }
     }
   }
-  if (byKey.size === 0) return null;
-  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
-    catalog.label(a.t.material).localeCompare(catalog.label(b.t.material))
-    || b.t.length - a.t.length || b.t.width - a.t.width || b.t.thickness - a.t.thickness || ka.localeCompare(kb));
-  const rows: LooseTenonRow[] = [];
-  const pieces: Board[] = [];
-  for (const [key, { t, pieces: own }] of sorted) {
-    const number = last + rows.length + 1;
-    own.forEach((p, i) => { p.id = `${LOOSE_TAG}${number}.${i + 1}`; p.name = looseTenonPieceName(number); });
-    rows.push({ key, number, qty: own.length, length: t.length, width: t.width, thickness: t.thickness, material: t.material,
-      line: looseTenonRowLine(own.length, t, catalog.label(t.material), doc.units), pieceIds: own.map((p) => p.id), ...(t.round ? { round: true as const } : {}) });
-    pieces.push(...own);
-  }
-  return { rows, pieces };
+  return thinBlock(doc, last, tenons(), {
+    tag: LOOSE_TAG,
+    // Round and square tenons of one size are two rows (fu 898); a square row's key is as before.
+    key: (t) => [t.material, String(t.length), String(t.width), String(t.thickness), ...(t.round ? ['round'] : [])].join('|'),
+    sizes: (t) => [t.length, t.width, t.thickness],
+    piece: (t) => ({ length: ceilToTick(t.length, doc.units), width: t.width, thickness: t.thickness, grain: 'length' }),
+    pieceName: looseTenonPieceName,
+    line: looseTenonRowLine,
+    fields: (t): { length: number; width: number; thickness: number; round?: true } => ({ length: t.length, width: t.width, thickness: t.thickness }),
+    flags: (t) => (t.round ? { round: true } : {}),
+  });
 }
 
 /** A wedge piece's id tag (`#wedge:<row>.<i>`). */
@@ -1024,31 +1042,15 @@ export const isWedgePiece = (id: string) => id.startsWith(WEDGE_TAG);
  *  then size descending (as keys); null when there is none. A piece's length, width and thickness are rounded UP to the display
  *  tick (`ceilToTick`, as `wedgeRowLine` prints them) so Buying never reads a blank short; the row keeps the EXACT sizes. */
 function wedgeBlockOf(doc: FlatDocument, last: number): CutListWedges | null {
-  const catalog = catalogOf(doc);
-  const byKey = new Map<string, { w: Wedge; pieces: Board[] }>();
-  for (const w of wedgesOf(doc)) {
-    const key = [w.material, String(w.length), String(w.width), String(w.thickness)].join('|');
-    let row = byKey.get(key);
-    if (!row) { row = { w, pieces: [] }; byKey.set(key, row); }
-    row.pieces.push({
-      id: '', name: '', length: ceilToTick(w.length, doc.units), width: ceilToTick(w.width, doc.units), thickness: ceilToTick(w.thickness, doc.units), position: [0, 0, 0], rotation: 0,
-      posture: 'flat', grain: 'length', material: w.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
-    });
-  }
-  if (byKey.size === 0) return null;
-  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
-    catalog.label(a.w.material).localeCompare(catalog.label(b.w.material))
-    || b.w.length - a.w.length || b.w.width - a.w.width || b.w.thickness - a.w.thickness || ka.localeCompare(kb));
-  const rows: WedgeRow[] = [];
-  const pieces: Board[] = [];
-  for (const [key, { w, pieces: own }] of sorted) {
-    const number = last + rows.length + 1;
-    own.forEach((p, i) => { p.id = `${WEDGE_TAG}${number}.${i + 1}`; p.name = wedgePieceName(number); });
-    rows.push({ key, number, qty: own.length, length: w.length, width: w.width, thickness: w.thickness, material: w.material,
-      line: wedgeRowLine(own.length, w, catalog.label(w.material), doc.units), pieceIds: own.map((p) => p.id) });
-    pieces.push(...own);
-  }
-  return { rows, pieces };
+  return thinBlock(doc, last, wedgesOf(doc), {
+    tag: WEDGE_TAG,
+    key: (w) => [w.material, String(w.length), String(w.width), String(w.thickness)].join('|'),
+    sizes: (w) => [w.length, w.width, w.thickness],
+    piece: (w) => ({ length: ceilToTick(w.length, doc.units), width: ceilToTick(w.width, doc.units), thickness: ceilToTick(w.thickness, doc.units), grain: 'length' }),
+    pieceName: wedgePieceName,
+    line: wedgeRowLine,
+    fields: (w) => ({ length: w.length, width: w.width, thickness: w.thickness }),
+  });
 }
 
 /** A peg piece's id tag (`#peg:<row>.<i>`). */
@@ -1061,32 +1063,15 @@ export const isPegPiece = (id: string) => id.startsWith(PEG_TAG);
  *  (as wedges); null when there is none. A piece's length and section are rounded UP to the display tick (`ceilToTick`, as
  *  `pegRowLine` prints them) so Buying never reads a blank short; the row keeps the EXACT sizes. */
 function pegBlockOf(doc: FlatDocument, last: number): CutListPegs | null {
-  const catalog = catalogOf(doc);
-  const byKey = new Map<string, { p: Peg; pieces: Board[] }>();
-  for (const p of pegsOf(doc)) {
-    const key = [p.material, String(p.length), String(p.section), String(p.diameter)].join('|');
-    let row = byKey.get(key);
-    if (!row) { row = { p, pieces: [] }; byKey.set(key, row); }
-    const section = ceilToTick(p.section, doc.units);
-    row.pieces.push({
-      id: '', name: '', length: ceilToTick(p.length, doc.units), width: section, thickness: section, position: [0, 0, 0], rotation: 0,
-      posture: 'flat', grain: 'length', material: p.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
-    });
-  }
-  if (byKey.size === 0) return null;
-  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
-    catalog.label(a.p.material).localeCompare(catalog.label(b.p.material))
-    || b.p.length - a.p.length || b.p.section - a.p.section || b.p.diameter - a.p.diameter || ka.localeCompare(kb));
-  const rows: PegRow[] = [];
-  const pieces: Board[] = [];
-  for (const [key, { p, pieces: own }] of sorted) {
-    const number = last + rows.length + 1;
-    own.forEach((q, i) => { q.id = `${PEG_TAG}${number}.${i + 1}`; q.name = pegPieceName(number); });
-    rows.push({ key, number, qty: own.length, length: p.length, section: p.section, diameter: p.diameter, material: p.material,
-      line: pegRowLine(own.length, p, catalog.label(p.material), doc.units), pieceIds: own.map((q) => q.id) });
-    pieces.push(...own);
-  }
-  return { rows, pieces };
+  return thinBlock(doc, last, pegsOf(doc), {
+    tag: PEG_TAG,
+    key: (p) => [p.material, String(p.length), String(p.section), String(p.diameter)].join('|'),
+    sizes: (p) => [p.length, p.section, p.diameter],
+    piece: (p) => { const section = ceilToTick(p.section, doc.units); return { length: ceilToTick(p.length, doc.units), width: section, thickness: section, grain: 'length' }; },
+    pieceName: pegPieceName,
+    line: pegRowLine,
+    fields: (p) => ({ length: p.length, section: p.section, diameter: p.diameter }),
+  });
 }
 
 const LOOSE_TAG = '#loose:';
