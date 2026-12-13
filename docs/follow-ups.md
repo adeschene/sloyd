@@ -14176,6 +14176,7 @@ approach A); a stagger is a second number per pin. A's key does not foreclose it
 on both halves (a schema bump, its own fault bounds against the shoulder and the mortise's depth, and the draw read per bore).
 **Status:** open (feature; ask first).
 
+**Status:** DESIGN 2026-12-13, Claude's call (the user: "go ahead with 1064"): spec `docs/superpowers/specs/2026-12-13-sloyd-pin-stagger-design.md`. One signed `pinStagger` on both halves beside `pinSpacing` (`pinAt` the midpoint, the draw unchanged), SCHEMA 59.
 **1065. A corner leg's second PAIR can find no clean default (fu 1063 T7 limit).** Measured: on a corner leg with two unlinked 3" ×
 3/4" aprons (mortise long 2-1/4") and 3/8" pins, the first joint's pair at its default (centred, spacing 1-1/8") leaves the second
 joint's pair no clean candidate (k = 0, ±1, ±2 meet the first pair's bores; ±3, ±4 run off the flat), so Two is refused with the
