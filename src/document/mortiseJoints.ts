@@ -216,6 +216,9 @@ function pinAcross(a: Board, t: RectTenon, th: Hole, b: Board, mh: Hole): number
  * axis tests read each half's pair CENTRE (`tenonPinAxis`, `mortisePinAxis`): the spacing runs along the tenon's width and the
  * mortise's long span, parallel on a `width ↔ long` seat, and a symmetric pair about coincident centres puts both bores on both
  * axes whichever of each half's flags points which way (index 0 of one half may be index 1 of the other; never compared by index).
+ * A STAGGERED pair (pin stagger spec G5, fu 1064): the halves' staggers must be the same physical bores, the tenon's `pinStagger`
+ * the mortise's times σ (`pinSense`; absent = 0, to 1e-9; else `misaligned`): absent on both agrees, absent on one and present on
+ * the other never does (a stored stagger is never 0). Each pair's `pinAt` is its midpoint, so the draw is the same for both bores.
  */
 export function drawbore(a: Board, t: RectTenon, b: Board, m: Mortise): Drawbore | null {
   const tp = hasTenonPin(t), mp = hasMortisePin(m);
@@ -227,6 +230,8 @@ export function drawbore(a: Board, t: RectTenon, b: Board, m: Mortise): Drawbore
   // Two pins spec T5 (fu 1063): one pin and a pair, or two pairs spaced apart differently, never draw together.
   if (!sameSpacing(t.pinSpacing, m.pinSpacing)) return { state: 'misaligned' };
   if (!parallel(worldDir(a, th.centre, th.bit), worldDir(b, mh.centre, mh.bit))) return { state: 'misaligned' };
+  // Pin stagger spec G5 (fu 1064): the two staggers are the SAME physical bores, the tenon's the mortise's times σ.
+  if (!sameSpacing(t.pinStagger ?? 0, pinSense(a, t, b, m) * (m.pinStagger ?? 0))) return { state: 'misaligned' };
   const draw = (m.pinAt as number) - (t.pinAt as number);
   if (!(draw > EPS && draw <= MAX_DRAW + EPS)) return { state: 'misaligned' };
   return pinAcross(a, t, th, b, mh) <= COAXIAL ? { state: 'drawbored', draw } : { state: 'misaligned' };
@@ -258,7 +263,22 @@ export function mortisePinOffsetFor(a: Board, t: RectTenon, b: Board, m: Mortise
   return clean(dot(sub(world(a, th.centre), world(b, mh.centre)), l));
 }
 
-/** Two halves' pair spacings agree (two pins spec T5): both one pin, or both a pair within 1e-9. */
+/**
+ * σ (pin stagger spec G5, G6, fu 1064): +1 when tenon `t`'s `+` width direction (away from its `widthFrom`, on world part `a`: the
+ * direction `tenonPinOffsetFor` measures) is mortise `m`'s `+` long direction (away from its `alongFrom`, on world part `b`:
+ * `mortisePinOffsetFor`'s) in the WORLD, else −1. A stagger is signed in its own half's `+` frame, so the halves' staggers are the same
+ * bores when the tenon's is the mortise's times σ, whichever of each half's flags a mirror flipped. On a seated `width ↔ long` pair
+ * the two directions lie along one world line (|dot| = 1); read only there (`drawbore` after its parallel test, `drawborePlan` on
+ * seated members). Defensive: two directions square to each other (never a seated pair) read +1.
+ */
+export function pinSense(a: Board, t: RectTenon, b: Board, m: Mortise): 1 | -1 {
+  const fr = mortiseFrame(b, m);
+  const w = worldDir(a, [0, 0, 0], [0, t.widthFrom === 'min' ? 1 : -1, 0]);
+  const l = worldDir(b, fr.centre, fr.long);
+  return dot(w, l) < 0 ? -1 : 1;
+}
+
+/** Two halves' pair spacings agree (two pins spec T5): both one pin, or both a pair within 1e-9 (and two staggers, G5). */
 const sameSpacing = (x: number | undefined, y: number | undefined): boolean => (x === undefined || y === undefined ? x === y : Math.abs(x - y) <= EPS);
 
 /** A computed offset with float drift read as 0 (a centred bore writes no key). */

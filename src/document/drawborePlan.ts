@@ -4,7 +4,7 @@ import { defaultPinPlace, pinMouthCover, stoppedPinDepth, type PinPlace } from '
 import { displayNames, mapWorld, storageKey, worldParts } from './document';
 import { hasTenonPin, rectTenonsOf, sameRectTenon, tenonPinFaults, withRectTenons } from './rectTenons';
 import { hasMortisePin, mortisePinFaults, mortisesOf, sameMortise, withMortises } from './mortises';
-import { drawbore, mortiseJointsOf, mortisePinOffsetFor, tenonPinOffsetFor, type MortiseJoint } from './mortiseJoints';
+import { drawbore, mortiseJointsOf, mortisePinOffsetFor, pinSense, tenonPinOffsetFor, type MortiseJoint } from './mortiseJoints';
 import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, drawboreRefused, mortisePinFaultText, tenonPinFaultText } from './rectTenonText';
 
 /*
@@ -18,26 +18,31 @@ import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, drawboreRefused, mortisePinFa
  *  end; 0 is centred and writes no key). The tenon's offset is never given: it is computed (`tenonPinOffsetFor`). `depth` (stopped pin
  *  spec S7, fu 1058) is a STOPPED pin's depth, every closure member's mortise storing it as `pinDepth` from its own `pinFrom` face
  *  (D6's "same side name" rule); absent, right through (no key). `spacing` (two pins spec T6, fu 1063) makes it a PAIR, every closure
- *  member's both halves storing it as `pinSpacing` (the offsets are the pair's centre, unchanged); absent, one pin (no key). */
-export type DrawboreSpec = { diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth?: number; spacing?: number };
+ *  member's both halves storing it as `pinSpacing` (the offsets are the pair's centre, unchanged); absent, one pin (no key). `stagger`
+ *  (pin stagger spec G6, fu 1064) STAGGERS a pair: the TARGET mortise's `pinStagger`, in its own frame (its `+` bore that much farther
+ *  in); every other half's is decided by `drawborePlan` (σ, `pinSense`); absent or 0, in line (no key); ignored without `spacing`. */
+export type DrawboreSpec = { diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth?: number; spacing?: number; stagger?: number };
 
 /** Who OWNS a world part's stored features (inv 45): its Shape when it uses one, else its stored part (`storageKey`, every
  *  placement of one definition's part), else itself. Prefixed, so a Shape id never collides with a storage key. */
 const featureOwner = (doc: SloydDocument, b: Board): string =>
   (b.shape !== undefined ? `shape:${b.shape}` : `part:${storageKey(doc, b.id) ?? b.id}`);
 
-/** `t` without its drawbore pin keys (a clear, and the base of a re-pin: a stale `pinOffset` or `pinSpacing` never survives one). */
+/** `t` without its drawbore pin keys (a clear, and the base of a re-pin: a stale `pinOffset`, `pinSpacing` or `pinStagger` never
+ *  survives one). */
 const unpinTenon = (t: RectTenon): RectTenon => {
-  const { pinDiameter: _d, pinAt: _a, pinOffset: _o, pinSpacing: _s, ...rest } = t;
+  const { pinDiameter: _d, pinAt: _a, pinOffset: _o, pinSpacing: _s, pinStagger: _g, ...rest } = t;
   return rest;
 };
 /** `m` without its drawbore pin keys. */
 const unpinMortise = (m: Mortise): Mortise => {
-  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, ...rest } = m;
+  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, pinStagger: _g, ...rest } = m;
   return rest;
 };
-/** A spec's pair spacing as the stored key (two pins spec T6): absent writes none. */
-const spacingKey = (s: DrawboreSpec): { pinSpacing?: number } => (s.spacing !== undefined ? { pinSpacing: s.spacing } : {});
+/** A spec's pair spacing as the stored key (two pins spec T6): absent writes none; and a half's decided stagger `g` (pin stagger spec
+ *  G1, G6, fu 1064): only beside a spacing, and 0 (or −0) writes none. */
+const spacingKey = (s: DrawboreSpec, g = 0): { pinSpacing?: number; pinStagger?: number } =>
+  (s.spacing !== undefined ? { pinSpacing: s.spacing, ...(g !== 0 ? { pinStagger: g } : {}) } : {});
 
 /** A drawbore's CLOSURE (drawbore pins spec D6; factored out for the stopped pin's default, fu 1058, S6): the world parts, the
  *  member joints (the target first, then in the order they join), and the owner and feature keys `drawborePlan` writes by. */
@@ -98,9 +103,14 @@ function drawboreClosure(doc: SloydDocument, tenonPartId: string, tenonId: strin
  *   user's world view decides them. A drift below 1e-9 reads 0, and 0 writes no key.
  * - A PAIR (`spec.spacing`, two pins spec T6, fu 1063): every member's tenon and mortise store the same `pinSpacing` (the offsets
  *   above are the pair's centre, unchanged: a symmetric pair needs no frame rule); a spec without one writes none (no stale key).
+ * - Its STAGGER (pin stagger spec G6, fu 1064), decided per stored feature in the SAME order and by the same rule as the offsets:
+ *   a mortise not yet decided takes `spec.stagger` in its own frame (absent = 0), unless its member's tenon is already decided, when
+ *   it takes that tenon's times σ (`pinSense`, ±1, its own inverse); a tenon not yet decided takes its member's mortise's times σ.
+ *   Each half stores its own (0 writes no key); a spec without a spacing writes none.
  * - Refused when any pinned feature of any world part gains a pin fault it did not have (a written Shape's every user is
- *   judged, a seated user or not), naming the first such part; then when a member's two bores still do not share an axis (a
- *   stored tenon whose two joints want it in two places, `DRAWBORE_TWO_PLACES`), naming its tenon part.
+ *   judged, a seated user or not), naming the first such part; then when a member's two bores still do not share an axis, or its
+ *   two halves' staggers are not the same bores (the tenon's ≠ σ × the mortise's, to 1e-9; G6) (a stored feature whose joints want
+ *   it in two places, `DRAWBORE_TWO_PLACES`), naming its tenon part.
  */
 export function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: string, spec: DrawboreSpec | null): SloydDocument | string | null {
   const c = drawboreClosure(doc, tenonPartId, tenonId);
@@ -108,15 +118,17 @@ export function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: s
   const { world, members, owner, tKey, mKey } = c;
   // The offsets (D11), per stored feature, in closure order (the target first).
   const offsets = new Map<string, number>();
+  // The staggers (G6), per stored feature, decided beside the offsets (0 = in line).
+  const staggers = new Map<string, number>();
   const halvesOf = (j: MortiseJoint, s: DrawboreSpec) => {
     const a = world[j.tenonPart]!, b = world[j.mortisePart]!;
     const t = rectTenonsOf(a).find((x) => x.id === j.tenon)!, m = mortisesOf(b).find((x) => x.id === j.mortise)!;
     const to = offsets.get(tKey(j)) ?? 0, mo = offsets.get(mKey(j)) ?? 0;
     return {
       a, b,
-      t: { ...unpinTenon(t), pinDiameter: s.diameter, pinAt: s.at - s.draw, ...(to !== 0 ? { pinOffset: to } : {}), ...spacingKey(s) },
+      t: { ...unpinTenon(t), pinDiameter: s.diameter, pinAt: s.at - s.draw, ...(to !== 0 ? { pinOffset: to } : {}), ...spacingKey(s, staggers.get(tKey(j))) },
       m: { ...unpinMortise(m), pinDiameter: s.diameter, pinAt: s.at, pinFrom: s.from, ...(mo !== 0 ? { pinOffset: mo } : {}), ...(s.depth !== undefined ? { pinDepth: s.depth } : {}),
-        ...spacingKey(s) },
+        ...spacingKey(s, staggers.get(mKey(j))) },
     };
   };
   if (spec !== null) {
@@ -125,31 +137,39 @@ export function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: s
         if (offsets.has(tKey(j))) {
           const h = halvesOf(j, spec);
           offsets.set(mKey(j), mortisePinOffsetFor(h.a, h.t, h.b, h.m) ?? spec.offset);
-        } else offsets.set(mKey(j), spec.offset);
+          staggers.set(mKey(j), pinSense(h.a, h.t, h.b, h.m) * staggers.get(tKey(j))!);
+        } else {
+          offsets.set(mKey(j), spec.offset);
+          staggers.set(mKey(j), spec.stagger ?? 0);
+        }
       }
       if (!offsets.has(tKey(j))) {
         const h = halvesOf(j, spec);
         offsets.set(tKey(j), tenonPinOffsetFor(h.a, h.t, h.b, h.m) ?? 0);
+        staggers.set(tKey(j), pinSense(h.a, h.t, h.b, h.m) * staggers.get(mKey(j))!);
       }
     }
   }
   const writerOf = new Map<string, number>();
   const writer = (i: number) => { const o = owner(i); if (!writerOf.has(o)) writerOf.set(o, i); return writerOf.get(o)!; };
-  const writes = new Map<number, { tenons: Map<string, number>; mortises: Map<string, number> }>();
+  type Place = { off: number; g: number };
+  const writes = new Map<number, { tenons: Map<string, Place>; mortises: Map<string, Place> }>();
   const at = (i: number) => { let w = writes.get(i); if (!w) writes.set(i, w = { tenons: new Map(), mortises: new Map() }); return w; };
   for (const j of members) {
-    at(writer(j.mortisePart)).mortises.set(j.mortise, offsets.get(mKey(j)) ?? 0);
-    at(writer(j.tenonPart)).tenons.set(j.tenon, offsets.get(tKey(j)) ?? 0);
+    at(writer(j.mortisePart)).mortises.set(j.mortise, { off: offsets.get(mKey(j)) ?? 0, g: staggers.get(mKey(j)) ?? 0 });
+    at(writer(j.tenonPart)).tenons.set(j.tenon, { off: offsets.get(tKey(j)) ?? 0, g: staggers.get(tKey(j)) ?? 0 });
   }
-  const pinTenon = (t: RectTenon, off: number): RectTenon => {
-    if (spec === null) return hasTenonPin(t) || t.pinOffset !== undefined || t.pinSpacing !== undefined ? unpinTenon(t) : t;
-    const next: RectTenon = { ...unpinTenon(t), pinDiameter: spec.diameter, pinAt: spec.at - spec.draw, ...(off !== 0 ? { pinOffset: off } : {}), ...spacingKey(spec) };
+  const pinTenon = (t: RectTenon, { off, g }: Place): RectTenon => {
+    if (spec === null) return hasTenonPin(t) || t.pinOffset !== undefined || t.pinSpacing !== undefined || t.pinStagger !== undefined ? unpinTenon(t) : t;
+    const next: RectTenon = { ...unpinTenon(t), pinDiameter: spec.diameter, pinAt: spec.at - spec.draw, ...(off !== 0 ? { pinOffset: off } : {}), ...spacingKey(spec, g) };
     return sameRectTenon(t, next) ? t : next;
   };
-  const pinMortise = (m: Mortise, off: number): Mortise => {
-    if (spec === null) return hasMortisePin(m) || m.pinOffset !== undefined || m.pinDepth !== undefined || m.pinSpacing !== undefined ? unpinMortise(m) : m;
+  const pinMortise = (m: Mortise, { off, g }: Place): Mortise => {
+    if (spec === null) {
+      return hasMortisePin(m) || m.pinOffset !== undefined || m.pinDepth !== undefined || m.pinSpacing !== undefined || m.pinStagger !== undefined ? unpinMortise(m) : m;
+    }
     const next: Mortise = { ...unpinMortise(m), pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: spec.from, ...(off !== 0 ? { pinOffset: off } : {}),
-      ...(spec.depth !== undefined ? { pinDepth: spec.depth } : {}), ...spacingKey(spec) };
+      ...(spec.depth !== undefined ? { pinDepth: spec.depth } : {}), ...spacingKey(spec, g) };
     return sameMortise(m, next) ? m : next;
   };
   const next = mapWorld(doc, (w) => w.map((b, i) => {
@@ -193,6 +213,12 @@ export function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: s
       const t = rectTenonsOf(a).find((x) => x.id === j.tenon)!, m = mortisesOf(b).find((x) => x.id === j.mortise)!;
       const want = tenonPinOffsetFor(a, t, b, m);
       if (want !== null && Math.abs(want - (t.pinOffset ?? 0)) > 1e-6) return drawboreRefused(names.get(a.id) ?? a.name, DRAWBORE_TWO_PLACES);
+      // G6: the two halves' staggers are the same bores (a stored feature two joints want staggered two ways cannot be). Defensive,
+      // unreached by any fixture: the decisions above make every member agree unless a CYCLE of shared features meets two σ whose
+      // product is −1, i.e. one stored tenon and one stored mortise seated twice with the world sense between them reversed, which
+      // needs a mirror along a tenon's width or a mortise's long span; the planners seat on-edge aprons in upright legs, where a
+      // mirror (turn-0 X) runs along neither, so every σ there is −1 (store.pinStagger.test.ts' pinSense test).
+      if (Math.abs((t.pinStagger ?? 0) - pinSense(a, t, b, m) * (m.pinStagger ?? 0)) > 1e-9) return drawboreRefused(names.get(a.id) ?? a.name, DRAWBORE_TWO_PLACES);
     }
   }
   return next;
@@ -248,8 +274,9 @@ const samePinNumber = (x: number | undefined, y: number | undefined, tol: number
   (x === undefined || y === undefined ? x === y : Math.abs(x - y) <= tol);
 
 /** Every pin `after` already carries is in `next` unchanged (fu 1062's guard): each diameter and each `pinSpacing` (two pins spec T6,
- *  fu 1063: absent = one pin, so a carry that would drop or add a pair's spacing is refused), a mortise's `pinAt`, `pinFrom` and
- *  `pinDepth` exactly (the plan writes the spec's own numbers there); a tenon's `pinAt` and each `pinOffset` (absent = 0) to 1e-9. */
+ *  fu 1063: absent = one pin, so a carry that would drop or add a pair's spacing is refused), a mortise's `pinAt`, `pinFrom`,
+ *  `pinDepth` and `pinStagger` exactly (the plan writes the spec's own numbers there, or σ times a decided tenon's); a tenon's
+ *  `pinAt`, its `pinStagger` (pin stagger spec G6, fu 1064; absent = 0) and each `pinOffset` (absent = 0) to 1e-9. */
 function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
   const now = new Map(worldParts(next).map((b) => [b.id, b]));
   for (const b of worldParts(after)) {
@@ -258,12 +285,13 @@ function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
     for (const t of rectTenonsOf(b)) {
       if (!hasTenonPin(t)) continue;
       const u = rectTenonsOf(n).find((x) => x.id === t.id);
-      if (!u || u.pinDiameter !== t.pinDiameter || u.pinSpacing !== t.pinSpacing || !samePinNumber(u.pinAt, t.pinAt, 1e-9) || !samePinNumber(u.pinOffset ?? 0, t.pinOffset ?? 0, 1e-9)) return false;
+      if (!u || u.pinDiameter !== t.pinDiameter || u.pinSpacing !== t.pinSpacing || !samePinNumber(u.pinAt, t.pinAt, 1e-9) || !samePinNumber(u.pinOffset ?? 0, t.pinOffset ?? 0, 1e-9)
+        || !samePinNumber(u.pinStagger ?? 0, t.pinStagger ?? 0, 1e-9)) return false;
     }
     for (const m of mortisesOf(b)) {
       if (!hasMortisePin(m)) continue;
       const u = mortisesOf(n).find((x) => x.id === m.id);
-      if (!u || u.pinDiameter !== m.pinDiameter || u.pinSpacing !== m.pinSpacing || u.pinAt !== m.pinAt || u.pinFrom !== m.pinFrom || u.pinDepth !== m.pinDepth
+      if (!u || u.pinDiameter !== m.pinDiameter || u.pinSpacing !== m.pinSpacing || u.pinStagger !== m.pinStagger || u.pinAt !== m.pinAt || u.pinFrom !== m.pinFrom || u.pinDepth !== m.pinDepth
         || !samePinNumber(u.pinOffset ?? 0, m.pinOffset ?? 0, 1e-9)) return false;
     }
   }
@@ -280,7 +308,8 @@ function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
  *   proximity) that reads `drawbored`. None (every member half or misaligned: a half has no draw to copy): left as it is.
  * - the copy: `drawborePlan` targeting the SOURCE, with the source's own spec read off its world halves (diameter, `at` = its
  *   mortise's `pinAt`, `draw` = mortise `pinAt` − tenon `pinAt`, `from`, `offset` = mortise `pinOffset` ?? 0, `depth` = `pinDepth`,
- *   `spacing` = `pinSpacing`: two pins spec T6, fu 1063, a pair carries as a pair).
+ *   `spacing` = `pinSpacing`: two pins spec T6, fu 1063, a pair carries as a pair; `stagger` = `pinStagger`, pin stagger spec G6,
+ *   fu 1064: the source MORTISE's, in its own frame, the spec's frame).
  *   That is exactly the spec `drawborePlan` writes onto its target's world halves (the target's mortised part is its owner's
  *   writer), so the source's frame needs no conversion; the plan re-writes the WHOLE closure, now with the new joint, each member
  *   in its own frame by the plan's own D6/D11 rules (a mirrored user, another storage, a back-projected offset). Targeting the new
@@ -312,7 +341,8 @@ export function carryDrawbore(before: SloydDocument, after: SloydDocument): Sloy
     const a = c.world[source.tenonPart]!, b = c.world[source.mortisePart]!;
     const t = rectTenonsOf(a).find((x) => x.id === source.tenon)!, m = mortisesOf(b).find((x) => x.id === source.mortise)!;
     const spec: DrawboreSpec = { diameter: m.pinDiameter!, at: m.pinAt!, draw: m.pinAt! - t.pinAt!, from: m.pinFrom!, offset: m.pinOffset ?? 0,
-      ...(m.pinDepth !== undefined ? { depth: m.pinDepth } : {}), ...(m.pinSpacing !== undefined ? { spacing: m.pinSpacing } : {}) };
+      ...(m.pinDepth !== undefined ? { depth: m.pinDepth } : {}), ...(m.pinSpacing !== undefined ? { spacing: m.pinSpacing } : {}),
+      ...(m.pinStagger !== undefined ? { stagger: m.pinStagger } : {}) };
     const next = drawborePlan(doc, a.id, t.id, spec);
     if (next === null || typeof next === 'string' || next === doc || !keepsEveryPin(doc, next)) continue;
     const w = worldParts(next);
