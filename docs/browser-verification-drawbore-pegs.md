@@ -15,3 +15,13 @@ with the app's own store (`replaceDocument`); values read from the page DOM and 
 | 6 | Console | no errors or exceptions (tracking began after load). PASS |
 
 Screenshot (corroboration only, not durable): `/tmp/claude-chrome-screenshots-IF9S0q/screenshot-1797189155636-0.png`.
+
+## fu 1068, the copy review (2026-12-13, branch `copy-1068` at `7754aa6f`)
+
+The same project reopened on the dev server in the user's Chrome; its cut list read in the page.
+
+| # | Check | Result |
+|---|---|---|
+| 7 | The Pegs rows read `drive through a 1/4" dowel plate, point one end` | rows 7–9: `1 × 2-1/2" × 5/16" × 5/16", Oak, drive through a 1/4" dowel plate, point one end`, and both Pine rows likewise. PASS |
+| 8 | Buying's planing note, once per row | `Pegs, row 8: resaw or plane 3/4" stock to 5/16", then split or rip the pegs square, the grain running straight along their length`, row 9 likewise; the layout keys and the oak fold unchanged. PASS |
+| 9 | Console | no errors or exceptions. PASS |
