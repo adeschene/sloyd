@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `c40d4f2f` (master: merge `8110c627` of `shared-pin-1062`, fu 1062 a new joint takes a shared drawbored pin; on top of fu 711/1058 drawbore pins), bundle `index-B7fTXMt2.js`, CSS `index-BSSjr2xz.css`, SCHEMA 57** (2026-12-13; `docs/rounds.md`).
 - **Rollback:** to `4040999a` (`index-DyukZkeo.js`) is free; any build before `d9d585d1` REFUSES every project saved at 57 (nearest `65186372`, `index-DUymR6d3.js`, schema 56): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** fu 1063 (two pins per tenon, SCHEMA 58) BUILT on branch `two-pins-1063`, not merged; its browser rows (`docs/browser-verification-drawbore.md` 24+) are PENDING; then the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
+- **NEXT:** fu 1063 (two pins per tenon) MERGED `e85f691b`, not deployed: SCHEMA 58, so deploying makes every older build (nearest `c40d4f2f`) refuse projects saved at 58; awaiting "merge and deploy"; then the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
