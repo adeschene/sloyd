@@ -5,14 +5,14 @@ import {
   profileOf, profileToFields, uvDims, DEFAULT_PROFILE_EDGE, PROFILE_EDGES, PROFILE_KINDS,
 } from '../document/document';
 import type { Board, CutFrom, Dimension, ProfileCut, ProfileEdge, ProfileEnd, ProfileFields, ProfileKind, ProfileSide } from '../document/document';
-import { PROFILE_KIND_LABEL, canonicalRun, endPos, endToEnd, fallbackCause, oneSide, profileFaults, runDim, runsStraight, travelSign, viewProfileFaults, type ProfileFault } from '../document/profiles';
-import { isSwept, throughConsistent } from '../document/profilePath';
+import { PROFILE_KIND_LABEL, stoppedSeed, canonicalRun, endPos, endToEnd, fallbackCause, oneSide, profileFaults, runDim, runsStraight, travelSign, viewProfileFaults, type ProfileFault } from '../document/profiles';
+import { throughConsistent } from '../document/profilePath';
 import { curveFaultText, curveLine, profileFaultNote, runsStraightNote, sweptLine } from '../document/curveText';
 import { endWord } from '../document/holeText';
 import { formatLength } from '../units/length';
 import { DimensionField } from './DimensionField';
 import { Popover } from './Popover';
-import { curveEditRefusal, holeRefusal, mortiseRefusal, optionReason, profileFaultKey, refusalFor, PROFILE_REFUSAL } from './curveRefusal';
+import { curveEditRefusal, holeRefusal, mortiseRefusal, optionReason, profileAddRefusal, profileFaultKey, refusalFor, PROFILE_REFUSAL } from './curveRefusal';
 import { clearPlacement, jointZones } from '../document/jointOverlap';
 import type { Control, Draft } from './curveRefusal';
 import { cap } from '../document/textCase';
@@ -41,14 +41,6 @@ const PRESET_EDGES: readonly ProfileEdge[] = [...PROFILE_EDGES].sort((a, b) => {
 type RunKind = 'through' | 'stopped' | 'loop';
 const RUN_LABEL: Record<RunKind, string> = { through: 'End to end', stopped: 'Stopped', loop: 'All round' };
 type StationRun = { start: ProfileEnd; end: ProfileEnd };
-/** Run → Stopped's seed, THE one home (also the Chamfer preset's run, stopped chamfers spec C4): 3" in from each end of
- *  `side` (or a quarter of the run, if shorter), in canonical order for `face`. */
-function stoppedSeed(board: Pick<Board, Dimension>, face: CutFrom, side: ProfileSide): StationRun {
-  const L = board[runDim(side)];
-  const start = Math.min(3, L / 4);
-  const at = (a: number): ProfileEnd => ({ side: { ...side }, from: 'min', at: a });
-  return canonicalRun(board, face, { start: at(start), end: at(L - start) });
-}
 /** The End to end run on `side` (the form `isSwept` judges a side by). */
 const throughRun = (side: ProfileSide): StationRun => ({ start: { side: { ...side }, through: 'min' }, end: { side: { ...side }, through: 'max' } });
 type Next = Omit<ProfileCut, 'id'>;
@@ -440,15 +432,9 @@ export function Profiles({ board: stored }: { board: Board }) {
   };
   // The curve check reads the chunk-1 curve (its cross-section faults are the stopped run's too); the profile checks judge
   // the preset ProfileCut itself.
-  const fits = (c: Draft): boolean => {
-    const preset: ProfileCut = { ...presetOf(c), id: '__preset0' };
-    if (!isSwept(stored, preset) && curveFaults(board, c).length > 0) return false;
-    const after: Board = { ...stored, profiles: [...stored.profiles, preset] };
-    // Nor one that would overlap a profile already on its edge (P12), nor ADD a fault to any stored profile (inv 53; R14).
-    if (profileFaults(after, preset).length > 0) return false;
-    if (addedToStored(stored, after) !== null) return false;
-    return holeRefusal(board, after) === null && mortiseRefusal(stored, after, bandTypes) === null;
-  };
+  // THE fit decider (fu 894 S5, shared with Stop it): the chunk-1 curve's faults, then the preset's own, a fault ADDED to a
+  // stored profile (P12; inv 53; R14), a hole into the waste, a mortise broken.
+  const fits = (c: Draft): boolean => profileAddRefusal(stored, { ...presetOf(c), id: '__preset0' }, bandTypes, c) === null;
   const rows = stored.profiles;
   // Each kind on the FIRST preset edge its default fits (spec I1); withheld only when none does. Judged once per stored part
   // and units, not per render (a resize drag renders every frame; up to 8 edges × 5 kinds).

@@ -539,7 +539,8 @@ src/
 │   │                     a round or rect tenon's tip, a miter slot's face —, or 'other'; moved here from roundTenons.ts, splined miters Task 3); imports only types/geometry
 │   ├── angleText.ts      angleLine (THE bench line for every angle cut; faceName: a length face is an END),
 │   │                     shortPointLine (corner minimum, fu 281, a compound end's corners through depthAtCross; an end chamfer leaving a tongue
-│   │                     excluded, fu 385), angleDegrees (→ units); the compound miter's bench line (inv 59)
+│   │                     excluded, fu 385), angleDegrees (→ units); the compound miter's bench line (inv 59); Stop it's words (fu 894: STOP_CHAMFER_BUTTON,
+│   │                     stopChamferTitle, stopChamferWithheld)
 │   ├── angledRefusal.ts  TaperConflict / taperJointRefusal; AngleConflict / jointRefusal (THE joint-refusal message, one sentence per part)
 │   ├── holeTilt.ts       THE tilt math (angled holes, schema 23, inv 50): acrossOf (moved here from holes.ts, re-exported), isTilted,
 │   │                     bitVector (board-local, unnormalised, face-axis component ±1), tiltDegrees / tiltResultantDeg /
@@ -1067,7 +1068,9 @@ src/
 │   │                     deep-frozen, memoised), curveSilhouettes / silhouetteLines (Q1; the probe offset); EDGE_ON 1e-9 / facing (THE one
 │   │                     facing test, fu 386), outlineFaces, curveEdgeLifts (every model edge's along-view probe lift); imports geometry, bodies, snapPoints, curves
 │   ├── profiles.ts       edge profiles (inv 53; the `chamfer` kind: stoppable, All round, following, two legs (`size` along the broad face, `depth` down the edge only when unequal, fu 892, schema 56; never oriented by `facing`); `chamfer-full`, an authoring-only fault, never a build change): ProfileKind/PROFILE_KINDS, PROFILE_KIND_WORD (THE kind words, Roman ogee capitalised; PROFILE_KIND_LABEL
-│   │                     derived for the panel), ProfileEdge/PROFILE_EDGES (8: long edges and ends, never through
+│   │                     derived for the panel), stoppedSeed (THE Run → Stopped seed, `min(3, L/4)` in from each end: Run → Stopped, the Chamfer
+│   │                     preset, Stop it), stoppedChamferOf (fu 894: an Angles chamfer row as a stopped chamfer profile, null on a vertical
+│   │                     arris, an overlong leg or a swept side), ProfileEdge/PROFILE_EDGES (8: long edges and ends, never through
 │   │                     the thickness), profileCurve (THE writer), profileFields (THE reader: rewrite + exact sameCurve; a thumbnail with
 │   │                     depth = size reads as a Roundover), profileAsymmetric (symmetric kinds stored at facing 'v'), defaultProfile
 │   │                     (scaled per axis), DEFAULT_PROFILE_EDGE; the stored form (schema 18): PROFILE_FIELDS, profileValues/sameProfile/
@@ -1898,7 +1901,8 @@ src/
 │                     then a hole into the waste) — on curveRefusal.ts (`profileFaultKey`, THE profile fault identity: an overlap by its
 │                     `other`, R14; Draft, Control, HALF_CIRCLE, pastHalfCircle, holeRefusal, mortiseRefusal (fu 735: a curve or profile edit that ADDS a mortise fault is refused, judged by `mortiseFaults`; wired at every
 │                     Curves and Profiles site, mortiseRefusal.test.tsx),
-│                     refusalFor, optionReason: shared with Profiles; b1: profileRefusal / profileFaultsBefore / curveEditRefusal — a curve edit
+│                     refusalFor, optionReason: shared with Profiles; profileAddRefusal (fu 894 S5: THE fit decider for an ADDED profile, the
+│                     Add menu's preset test and Stop it's, a sentence or null); b1: profileRefusal / profileFaultsBefore / curveEditRefusal — a curve edit
 │                     that ADDS a profile fault is refused naming the profile, `Too tight for the roundover — reduce the roundover first.`;
 │                     b2: an added stop-off reads `A stop on the roundover runs off the part — move it first.`);
 │                     Curves skips profiles and offers Rounded corner through the thickness only; joints on featured parts: Curves' and
@@ -2016,6 +2020,8 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
 - **`AngleCuts.tsx`**: every hook sits above every `kind` branch (a fixed crash class). Every refusal reads `Removes more
   than the <dimension> — reduce the <control> first.`, is decided before `updateAngleCut`, and leaves the select on the
   stored value. A menu preset whose default would be refused on this part is withheld, not added and then refused.
+  A chamfer row that converts (`stoppedChamferOf`) shows `Make it stopped` (fu 894): disabled with `profileAddRefusal`'s
+  reason when it would not fit (fu 388), else the store's `stopChamfer`, ONE undo entry; its refusal in the row's alert.
   A cut a later resize pushed past its part is KEPT and noted (`… at this size.`); an edit is refused only when it would
   overrun by MORE than the stored cut does (fu 296, the holes/curves precedent).
 - **`nesting.ts`** takes `doc.boards`, NEVER `CutListRows`; too-big parts go in

@@ -428,3 +428,47 @@ describe('a refused update on a dovetailed part (joints on featured parts, spec 
     expect(useStore.getState().past.length).toBe(0);
   });
 });
+
+describe('Make it stopped on an Angles chamfer row (fu 894)', () => {
+  const top = (over: Partial<Board> = {}) => createBoard({ id: 'leg', name: 'Top', length: 30, width: 12, thickness: 1, ...over });
+  const withChamfer = (e: Parameters<typeof chamferCut>[0], over: Partial<Board> = {}) => {
+    const b = top(over);
+    return { ...b, angleCuts: [{ ...chamferCut(e, b), id: 'a1' } as AngleCut] };
+  };
+  const EDGE = { face: 'width', from: 'max', along: 'thickness', alongFrom: 'max', legFace: 0.25, legAlong: 0.5 } as const;
+  const button = () => screen.queryByRole('button', { name: 'Make it stopped' });
+
+  it('replaces the row with a stopped chamfer profile (its Reach and Depth), one undo entry; undo brings the row back', async () => {
+    const user = userEvent.setup();
+    open(withChamfer(EDGE));
+    expect(button()).toBeEnabled();
+    expect(button()).toHaveAttribute('title', `Replace with a stopped chamfer under Profiles, ${formatLength(3, IMPERIAL)} in from each end`);
+    const before = useStore.getState().past.length;
+    await user.click(button()!);
+    expect(cuts()).toEqual([]);
+    const profiles = (useStore.getState().doc.boards[0] as Board).profiles;
+    expect(profiles).toMatchObject([{ kind: 'chamfer', face: 'max', size: 0.25, depth: 0.5 }]);
+    expect(useStore.getState().past.length).toBe(before + 1);
+    expect(button()).toBeNull();
+    expect(screen.getByLabelText('Reach')).toBeInTheDocument();
+    expect(screen.getByLabelText('Depth')).toBeInTheDocument();
+    act(() => useStore.getState().undo());
+    expect(cuts()).toHaveLength(1);
+    expect((useStore.getState().doc.boards[0] as Board).profiles).toEqual([]);
+    expect(button()).toBeEnabled();
+  });
+
+  it('shows no button on a vertical arris (no profile runs there) or on another kind', () => {
+    open(withChamfer({ face: 'length', from: 'max', along: 'width', alongFrom: 'max', legFace: 0.25, legAlong: 0.25 }));
+    expect(screen.getByText('Chamfer')).toBeInTheDocument();
+    expect(button()).toBeNull();
+  });
+
+  it('is withheld with its reason when the stopped chamfer would not fit (fu 388): another profile on that edge', () => {
+    const b = withChamfer(EDGE);
+    const side = { across: 'width', from: 'max' } as const;
+    open({ ...b, profiles: [{ id: 'q1', face: 'max', kind: 'roundover', size: 0.25, fillet: 0, facing: 'face', run: { start: { side, through: 'min' }, end: { side: { ...side }, through: 'max' } } }] });
+    expect(button()).toBeDisabled();
+    expect(screen.getByText("Can't make it stopped: overlaps another profile on this edge.")).toBeInTheDocument();
+  });
+});

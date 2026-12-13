@@ -36,7 +36,7 @@ import { copyAngleCut, sameAngleCut } from '../document/angleCuts';
 import { CUT_GEOMETRY_KEYS } from '../document/cuts';
 import { allFinite } from '../document/finite';
 import { copyCurve, sameCurve } from '../document/curves';
-import { copyProfile, sameProfile } from '../document/profiles';
+import { copyProfile, sameProfile, stoppedChamferOf } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, pruneHardwareLinks, sameHardware, withHardwareLink, withRememberedHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
@@ -641,6 +641,14 @@ interface StoreState {
   /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. */
   updateAngleCut: (boardId: string, cutId: string, next: Omit<AngleCut, 'id'>) => string | null;
   removeAngleCut: (boardId: string, cutId: string) => void;
+  /**
+   * "Stop it" (fu 894, stop-chamfer spec S7): the Angles chamfer `cutId` becomes the stopped chamfer profile `stoppedChamferOf`
+   * gives, in ONE write through `mapWorld` (a Shape's users and mirrored placements each in their own hand) and ONE undo entry.
+   * Returns `addProfiles`' refusals (`jointClearRefusal`, `slotRefusal`), decided before `edit()`, or null. Null and nothing
+   * written while exploded, for a row that does not convert, or an unknown part or row. The fit (`profileAddRefusal`) is the
+   * panel's, which withholds the button.
+   */
+  stopChamfer: (boardId: string, cutId: string) => string | null;
   /** Hole rows (holes spec §7): several in one call are one undo entry. */
   /** Refused, with `HOLE_TILT_PAST_BOUND`, when a row's tilt is past the bound (angled holes §3.1); null otherwise. A
    *  leaning part takes holes like any other (angled holes §7). A zero tilt key is not stored. Refused with
@@ -3255,6 +3263,25 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, angleCuts: b.angleCuts.filter((c) => c.id !== cutId) } : b)));
       judgeHeld();
+    },
+
+    stopChamfer: (boardId, cutId) => {
+      if (readOnly()) return null;
+      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      const cut = board?.angleCuts.find((c) => c.id === cutId);
+      if (!board || !cut) return null;
+      const made = stoppedChamferOf(board, cut);
+      if (!made) return null;
+      const profile: ProfileCut = { ...copyProfile(made as ProfileCut), id: nextId() };
+      const after: Board = { ...board, angleCuts: board.angleCuts.filter((c) => c.id !== cutId), profiles: [...board.profiles, profile] };
+      const clear = jointClearRefusal(get().doc, board, after);
+      if (clear) return clear;
+      const slot = slotRefusal(get().doc, board, after);
+      if (slot) return slot;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId
+        ? { ...b, angleCuts: b.angleCuts.filter((c) => c.id !== cutId), profiles: [...b.profiles, profile] } : b))));
+      judgeHeld();
+      return null;
     },
 
     // Hole rows (holes spec §7): through mapWorld like angle cuts, so a shaped part's rows are its shape's and every

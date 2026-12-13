@@ -93,5 +93,5 @@ be made. Fu 275 also names a two-stage taper.
 ## 5. Follow-ups this round leaves
 
 An angled chamfer bit or unequal legs; a hand-cut stop (ramp, lamb's tongue); converting an Angles chamfer to a stopped
-one in place ("Stop it"); All round on a plain rectangle duplicating four Angles chamfers (C4's residue); the concave
+one in place ("Stop it"; built as fu 894, spec `2026-12-13-sloyd-stop-chamfer-design.md`); All round on a plain rectangle duplicating four Angles chamfers (C4's residue); the concave
 two-stage taper (C8's residue).

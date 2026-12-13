@@ -5,7 +5,10 @@ import type { Board, CurveCut, Dimension } from '../document/document';
 import { runsOffEdges } from '../document/curves';
 import { bandFaults, bandFaultText, bandOn, sideIndex } from '../document/banding';
 import type { BandType } from '../document/types';
-import { profileFaults } from '../document/profiles';
+import { profileAsCurve, profileFaults } from '../document/profiles';
+import { isSwept } from '../document/profilePath';
+import { geometryBoard } from '../document/document';
+import { curveFaultText } from '../document/curveText';
 import type { ProfileFault } from '../document/profiles';
 import type { ProfileCut } from '../document/document';
 import { profileFaultText } from '../document/curveText';
@@ -138,6 +141,25 @@ export function profileRefusal(board: Board, after: Board, before: ProfileFaults
     if (added) return curveEditRefusal(added, q);
   }
   return null;
+}
+
+/**
+ * THE fit decider for a profile ADDED to a part (fu 894 S5): the Profiles Add menu's preset test (a preset whose default would
+ * fault is withheld) and Stop it's (judged on the part with the Angles row already gone). In order, the first refusal:
+ * the chunk-1 `curve`'s faults when the profile is not swept (its cross-section faults are a stopped run's too; default: the
+ * profile's own, `profileAsCurve`); the new profile's own faults; a fault it ADDS to a stored profile (`profileRefusal`,
+ * inv 53; R14); a hole it would put into the waste; a mortise it would break. Null: it fits.
+ */
+export function profileAddRefusal(stored: Board, preset: ProfileCut, bandTypes?: readonly BandType[], curve?: Omit<CurveCut, 'id'>): string | null {
+  const board = geometryBoard(stored);
+  if (!isSwept(stored, preset)) {
+    const hit = curveFaults(board, curve ?? profileAsCurve(preset))[0];
+    if (hit) return `${curveFaultText(hit).replace(/^./, (c) => c.toUpperCase())} — reduce the size first.`;
+  }
+  const after: Board = { ...stored, profiles: [...stored.profiles, preset] };
+  const own = profileFaults(after, preset)[0];
+  if (own) return PROFILE_REFUSAL[own.kind];
+  return profileRefusal(stored, after) ?? holeRefusal(board, after) ?? mortiseRefusal(stored, after, bandTypes);
 }
 
 /**
