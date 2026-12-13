@@ -14,7 +14,7 @@ import { mortisePinFaults, mortisesOf } from '../document/mortises';
 import { applyApronPlan, linkedTableDocument, pairNamed } from '../document/apronTenonsFixture';
 import { apronPlan, defaultTenon, defaultTenonLength, defaultTenonOffset, defaultTop } from '../document/aprons';
 import type { SloydDocument } from '../document/types';
-import { IMPERIAL } from '../units/length';
+import { IMPERIAL, formatLength } from '../units/length';
 const METRIC = { display: 'metric-mm' as const, precision: 16 };
 import { Properties } from './Properties';
 import { RectTenons } from './RectTenons';
@@ -868,6 +868,40 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
     expect('pinOffset' in mortisesOf(world('R'))[0]! || 'pinOffset' in rectTenonsOf(world('r'))[0]!).toBe(false);
   });
 
+  it('Pins (two pins spec T8, fu 1063): One by default; Two writes the default spacing on BOTH halves in one entry; every other change keeps it; One drops it', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+    const pins = within(block()).getByLabelText(DRAWBORE_TEXT.pins);
+    expect(pins).toHaveValue('one');
+    expect(within(pins).getAllByRole('option').map((o) => o.textContent)).toEqual([DRAWBORE_TEXT.one, DRAWBORE_TEXT.two]);
+    expect(within(block()).queryByLabelText(DRAWBORE_TEXT.spacing)).toBeNull();
+    const long = mortisesOf(world('R'))[0]!.long;
+    const n = useStore.getState().past.length;
+    await user.selectOptions(pins, 'two');
+    expect(useStore.getState().past.length).toBe(n + 1);
+    const want = Math.round(long / 2 * 16) / 16;
+    expect([rectTenonsOf(world('r'))[0]!.pinSpacing, mortisesOf(world('R'))[0]!.pinSpacing]).toEqual([want, want]);
+    expect(within(block()).getByLabelText(DRAWBORE_TEXT.pins)).toHaveValue('two');
+    expect(within(block()).getByLabelText(DRAWBORE_TEXT.spacing)).toHaveValue(formatLength(want, useStore.getState().doc.units));
+    expect(within(block()).getByText('Drawbored 1/16"')).toBeInTheDocument();
+    // Another field's change sends the spacing too: the pair stays a pair.
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.draw), '1/8');
+    expect(mortisesOf(world('R'))[0]!.pinSpacing).toBe(want);
+    expect(rectTenonsOf(world('r'))[0]!.pinSpacing).toBe(want);
+    // A crowded spacing is refused with its words, nothing written.
+    const doc = useStore.getState().doc;
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.spacing), '1/4');
+    expect(useStore.getState().doc).toBe(doc);
+    expect(within(block()).getByText(/The two pins are too close together/)).toBeInTheDocument();
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.spacing), '3/4');
+    expect(mortisesOf(world('R'))[0]!.pinSpacing).toBe(3 / 4);
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pins), 'one');
+    expect('pinSpacing' in mortisesOf(world('R'))[0]! || 'pinSpacing' in rectTenonsOf(world('r'))[0]!).toBe(false);
+    expect(within(block()).queryByLabelText(DRAWBORE_TEXT.spacing)).toBeNull();
+    expect(within(block()).getByText('Drawbored 1/8"')).toBeInTheDocument();
+  });
+
   it('pinned from None on a corner leg whose other mortise is already pinned: the default staggers it (D7 as amended, D11)', async () => {
     const user = userEvent.setup();
     const add = (d: SloydDocument, a: string, b: string) => {
@@ -894,6 +928,35 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
     expect(sideM.pinOffset).toBe(sideM.long / 4);
     expect(mortisesOf(leg).map((m) => mortisePinFaults(leg, m))).toEqual([[], []]);
     expect(within(side).getByLabelText(DRAWBORE_TEXT.along)).toHaveValue('9/16"');
+    expect(within(side).getByText(/^Drawbored/)).toBeInTheDocument();
+  });
+
+  it('Two on a corner leg whose other joint is already a centred PAIR: the pair\'s default offset clears it (T7: k = +2, 9/32" on the grid: 5/16")', async () => {
+    const user = userEvent.setup();
+    const add = (d: SloydDocument, a: string, b: string) => {
+      const ids = pairNamed(d, a, b);
+      const base = { joint: 'tenons' as const, top: defaultTop(d, ids), width: 3, thickness: 0.75, tenon: defaultTenon(0.75, d.units) };
+      const offset = defaultTenonOffset(d, ids, base);
+      const p = apronPlan(d, ids, { ...base, offset, tenonLength: defaultTenonLength(d, ids, { ...base, offset }) });
+      if (typeof p === 'string') throw new Error(p);
+      return applyApronPlan(d, p);
+    };
+    const d = add(add(linkedTableDocument(false), 'Front left', 'Front right'), 'Front left', 'Back left');
+    reset();
+    useStore.getState().replaceDocument(d);
+    const named = (n: string) => worldParts(useStore.getState().doc).find((b) => b.name === n)!;
+    const frontT = rectTenonsOf(named('Apron')).find((t) => t.end === 'min')!;
+    act(() => { expect(useStore.getState().setDrawbore(named('Apron').id, frontT.id, { diameter: 1 / 4, at: 5 / 16, draw: 1 / 16, from: 'min', offset: 0, spacing: 9 / 8 })).toBeNull(); });
+    act(() => useStore.getState().selectBoard(named('Apron (1)').id));
+    render(<Properties />);
+    const side = within(group('Tenon at the length min end')).getByRole('group', { name: DRAWBORE_TEXT.heading });
+    await user.selectOptions(within(side).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+    await user.selectOptions(within(side).getByLabelText(DRAWBORE_TEXT.pins), 'two');
+    const leg = named('Front left');
+    const sideM = mortisesOf(leg).find((m) => m.face === 'thickness')!;
+    expect([sideM.pinSpacing, sideM.pinOffset]).toEqual([9 / 8, 5 / 16]);
+    expect(mortisesOf(leg).map((m) => mortisePinFaults(leg, m))).toEqual([[], []]);
+    expect(within(side).getByLabelText(DRAWBORE_TEXT.along)).toHaveValue('5/16"');
     expect(within(side).getByText(/^Drawbored/)).toBeInTheDocument();
   });
 

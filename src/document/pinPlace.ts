@@ -3,7 +3,7 @@ import type { Units } from '../units/length';
 import { DIMENSION_ORDER, snapStep } from './geometry';
 import { worldBox, worldSolids, type Box } from './designCheck';
 import { acrossOf } from './holeTilt';
-import { MIN_PIN_SKIN, mortisePinHole, pinFarWall } from './mortises';
+import { MIN_PIN_SKIN, mortisePinHoles, pinFarWall } from './mortises';
 import { EPS } from './tolerance';
 
 /*
@@ -39,15 +39,18 @@ const overlaps = (a: Box, b: Box): boolean => [0, 1, 2].every((i) => Math.min(a.
  * tenoned part's box is its full section, shoulders' waste included), so a tenon part fuller across than the mortised part (an apron
  * proud of a leg's face) would read its own tenon's box as a cover at BOTH mouths. Excluding the part, not just its tenon's box,
  * needs no reading of where the shoulder lies.
+ *
+ * A PAIR (two pins spec T6, fu 1063): a mouth is covered when EITHER bore's is (both share one face; the first covering part in
+ * `parts` order over either bore's slab, the `−` bore's slab read first).
  */
 export function pinMouthCover(parts: readonly Board[], b: Board, m: Mortise, tenonPartId?: string): PinMouthCover {
-  const h = mortisePinHole(b, m);
-  if (!h) return { entry: null, exit: null };
+  const hs = mortisePinHoles(b, m);
+  if (hs.length === 0) return { entry: null, exit: null };
   const across = acrossOf(m);
   const a = DIMENSION_ORDER.indexOf(across);
   const others = parts.filter((p) => p.id !== b.id && p.id !== tenonPartId);
   const solids = others.map((p) => ({ id: p.id, boxes: worldSolids(p) }));
-  const slab = (face: CutFrom): Box => {
+  const slab = (h: (typeof hs)[number], face: CutFrom): Box => {
     const region = {} as Region;
     DIMENSION_ORDER.forEach((d: Dimension, i) => {
       region[d] = i === a ? (face === 'min' ? [-COVER_SLAB, 0] : [b[across], b[across] + COVER_SLAB])
@@ -56,11 +59,11 @@ export function pinMouthCover(parts: readonly Board[], b: Board, m: Mortise, ten
     return worldBox(b, region);
   };
   const coverOf = (face: CutFrom): string | null => {
-    const s = slab(face);
-    return solids.find((o) => o.boxes.some((x) => overlaps(x, s)))?.id ?? null;
+    const ss = hs.map((h) => slab(h, face));
+    return solids.find((o) => o.boxes.some((x) => ss.some((s) => overlaps(x, s))))?.id ?? null;
   };
   const from = m.pinFrom as CutFrom;
-  return { entry: coverOf(from), exit: h.through ? coverOf(from === 'min' ? 'max' : 'min') : null };
+  return { entry: coverOf(from), exit: hs[0]!.through ? coverOf(from === 'min' ? 'max' : 'min') : null };
 }
 
 /** Inches: a stopped pin's default reach past one diameter of bearing in the far cheek (spec S6): a sixteenth. */
@@ -87,10 +90,11 @@ export type PinPlace = { from: CutFrom; depth?: number };
  * covered: then STOPPED at `stoppedPinDepth`, held under `part[across] − MIN_PIN_SKIN` (past it, through: a stop that would break out
  * is no stop). `tenonPartId` is the joint's own tenon part (never a cover).
  */
-export function defaultPinPlace(parts: readonly Board[], b: Board, m: Mortise, spec: { diameter: number; at: number; offset: number }, units: Units,
+export function defaultPinPlace(parts: readonly Board[], b: Board, m: Mortise, spec: { diameter: number; at: number; offset: number; spacing?: number }, units: Units,
   tenonPartId?: string): PinPlace {
-  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, ...rest } = m;
-  const pinned = (from: CutFrom): Mortise => ({ ...rest, pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: from, ...(spec.offset !== 0 ? { pinOffset: spec.offset } : {}) });
+  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, ...rest } = m;
+  const pinned = (from: CutFrom): Mortise => ({ ...rest, pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: from, ...(spec.offset !== 0 ? { pinOffset: spec.offset } : {}),
+    ...(spec.spacing !== undefined ? { pinSpacing: spec.spacing } : {}) });
   // One through bore from `min` reads both faces: its entry is the min face, its exit the max face.
   const cover = pinMouthCover(parts, b, pinned('min'), tenonPartId);
   const covered = { min: cover.entry !== null, max: cover.exit !== null };

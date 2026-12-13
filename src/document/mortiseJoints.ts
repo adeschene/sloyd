@@ -2,8 +2,8 @@ import { materialKind, type BandType, type Board, type Dimension, type FlatDocum
 import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
-import { builtRectTenons, hasHaunch, hasTenonPin, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane, tenonPinFaults, tenonPinHole } from './rectTenons';
-import { hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisePinFaults, mortisePinHole, mortisesOf, roundEnded, stepCentre } from './mortises';
+import { builtRectTenons, hasHaunch, hasTenonPin, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane, tenonPinAxis, tenonPinFaults } from './rectTenons';
+import { hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisePinAxis, mortisePinFaults, mortisesOf, roundEnded, stepCentre } from './mortises';
 import { toWorld } from './snapPoints';
 import type { Hole } from './holes';
 import { TOUCH } from './checkTolerances';
@@ -212,14 +212,20 @@ function pinAcross(a: Board, t: RectTenon, th: Hole, b: Board, mh: Hole): number
  * the face (`seatedInMortise` condition 5), which a world test would read as a draw error on a joint the seat accepts, and within
  * the seat it can be nothing else. The draw pulls the shoulder home: the tenon's bore sits `draw` nearer its shoulder than the
  * mortise's does to the face. Otherwise `misaligned`; a pin on one side only is `half`. A pin adds no holding (inv 39 unchanged).
+ * A PAIR (two pins spec T5, fu 1063): the halves' `pinSpacing`s must agree (both absent, or within 1e-9; else `misaligned`), and the
+ * axis tests read each half's pair CENTRE (`tenonPinAxis`, `mortisePinAxis`): the spacing runs along the tenon's width and the
+ * mortise's long span, parallel on a `width ↔ long` seat, and a symmetric pair about coincident centres puts both bores on both
+ * axes whichever of each half's flags points which way (index 0 of one half may be index 1 of the other; never compared by index).
  */
 export function drawbore(a: Board, t: RectTenon, b: Board, m: Mortise): Drawbore | null {
   const tp = hasTenonPin(t), mp = hasMortisePin(m);
   if (!tp && !mp) return null;
   if (!tp || !mp) return { state: 'half' };
-  const th = tenonPinHole(a, t), mh = mortisePinHole(b, m);
+  const th = tenonPinAxis(a, t), mh = mortisePinAxis(b, m);
   if (!th || !mh || tenonPinFaults(a, t).length > 0 || mortisePinFaults(b, m).length > 0) return { state: 'misaligned' };
   if (Math.abs((t.pinDiameter as number) - (m.pinDiameter as number)) > EPS) return { state: 'misaligned' };
+  // Two pins spec T5 (fu 1063): one pin and a pair, or two pairs spaced apart differently, never draw together.
+  if (!sameSpacing(t.pinSpacing, m.pinSpacing)) return { state: 'misaligned' };
   if (!parallel(worldDir(a, th.centre, th.bit), worldDir(b, mh.centre, mh.bit))) return { state: 'misaligned' };
   const draw = (m.pinAt as number) - (t.pinAt as number);
   if (!(draw > EPS && draw <= MAX_DRAW + EPS)) return { state: 'misaligned' };
@@ -234,7 +240,7 @@ export function drawbore(a: Board, t: RectTenon, b: Board, m: Mortise): Drawbore
  * Null when either bore cannot be built.
  */
 export function tenonPinOffsetFor(a: Board, t: RectTenon, b: Board, m: Mortise): number | null {
-  const th = tenonPinHole(a, { ...t, pinOffset: undefined }), mh = mortisePinHole(b, m);
+  const th = tenonPinAxis(a, { ...t, pinOffset: undefined }), mh = mortisePinAxis(b, m);
   if (!th || !mh) return null;
   const w = worldDir(a, th.centre, [0, t.widthFrom === 'min' ? 1 : -1, 0]);
   return clean(dot(sub(world(b, mh.centre), world(a, th.centre)), w));
@@ -246,11 +252,14 @@ export function tenonPinOffsetFor(a: Board, t: RectTenon, b: Board, m: Mortise):
  * closure member whose tenon is already decided by another member (`setDrawbore`). Null when either bore cannot be built.
  */
 export function mortisePinOffsetFor(a: Board, t: RectTenon, b: Board, m: Mortise): number | null {
-  const th = tenonPinHole(a, t), mh = mortisePinHole(b, { ...m, pinOffset: undefined });
+  const th = tenonPinAxis(a, t), mh = mortisePinAxis(b, { ...m, pinOffset: undefined });
   if (!th || !mh) return null;
   const l = worldDir(b, mh.centre, mortiseFrame(b, m).long);
   return clean(dot(sub(world(a, th.centre), world(b, mh.centre)), l));
 }
+
+/** Two halves' pair spacings agree (two pins spec T5): both one pin, or both a pair within 1e-9. */
+const sameSpacing = (x: number | undefined, y: number | undefined): boolean => (x === undefined || y === undefined ? x === y : Math.abs(x - y) <= EPS);
 
 /** A computed offset with float drift read as 0 (a centred bore writes no key). */
 const clean = (x: number): number => (Math.abs(x) < 1e-9 ? 0 : x);

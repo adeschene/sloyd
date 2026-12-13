@@ -14131,6 +14131,11 @@ no drawing calls the pin out.
 - fu 1058: `Pin runs`, `Right through`, `Stopped`, `Bore depth`; the two cover notes (`The pin's far end comes out under <part>.`,
   `The pin's entry is under <part>.`); the mortise line's `stopped <d> deep from the <dim> <side> side`; the `stops-short` and
   `breaks-out` fault texts.
+- fu 1063 (two pins): `Pins`, `One`, `Two`, `Spacing`; the line clauses `bored for two <d> pins <s> apart, <at> from the shoulder`
+  (tenon) and `bored [through ]for two <d> pins <s> apart, <at> in from the face` (mortise); the `crowded` text (`The two pins are
+  too close together — set them farther apart.`); the pair forms of every pin fault text (`rectTenonText.ts`
+  `tenonPinFaultText`/`mortisePinFaultText` with `pair`); the pair cover notes (`The pins' entries are under <part>.`, `The pins'
+  far ends come out under <part>.`) and the pair's kept note (`The pins' bores aren't drawn until they are fixed.`).
 **Status:** open (copy review with the user).
 
 **1062. A joint added onto an already-pinned shared mortise reads "pinned on one side only" (fu 711 D11 probe).** Adding the back
@@ -14147,3 +14152,37 @@ possible remedy, to measure first: `addApron` offering the shared pin to the new
 spacing, and the closure, stagger and stopped depth for each pin. Weigh it against fu 1062 and the corner stagger.
 **Status:** open (feature; ask first).
 **Status:** DESIGN 2026-12-13, Claude's call (the user: "go ahead with 1063"): spec `docs/superpowers/specs/2026-12-13-sloyd-two-pins-design.md`. One optional `pinSpacing` on both halves (a symmetric pair about `pinOffset`), not a pin list; SCHEMA 58; new pin fault `crowded`.
+**Status:** BUILT 2026-12-13 on `two-pins-1063` (not merged): `pinSpacing` on both halves, SCHEMA 58 (`docs/versioning.md` 57→58);
+pair bores from the ONE homes (`tenonPinHoles`/`mortisePinHoles`, one `pin:` row, index 0/1, `pinBoreOffsets`); `crowded` on both
+deciders, the pair's `too-wide`/`off-centre`, `meets` against every other bore but never the sibling; the recogniser and offset
+solvers read the pair's centre (`tenonPinAxis`/`mortisePinAxis`), a spacing mismatch is misaligned; carried by `setDrawbore`,
+`keepPin`, `keepMortisePin`, `carryDrawbore` and compared by `keepsEveryPin`; the panel's Pins One/Two and Spacing (Two:
+`defaultPinSpacing`, `defaultPairOffset`); the pair's words. T7 measured: a 4" × 1" apron with 3/8" pins and a 100 × 20 mm apron
+with 10 mm pins on 1-3/4" / 45 mm legs, linked and not, each find a clean second pair (k = +2, 7/16"; k = +3, 15 mm); a 3" × 3/4"
+apron with 3/8" pins does not (fu 1065). Claude's calls: a malformed `pinSpacing` drops the ENTRY (the pin group's rule); the pair's
+candidate offsets are rounded to the document's grid (so the Along field shows the stored number). Tests `twoPins.test.ts`,
+`store.twoPins.test.ts`, the panel's Pins rows, `drawborePins.load.test.ts` (58). Browser check `docs/browser-verification-drawbore.md`
+rows 24 onward, PENDING. Full suite at `5a8276e2` (the mortise-side `keepsEveryPin` guard tested on a closure of two stored mortises; spec T7
+amended: the pair's candidates on the grid, the coordinator's decision to keep): 19750 passed (3 todo), 673 files; build clean.
+
+**1064. Two drawbore pins at different distances from the shoulder (a diagonal stagger; fu 1063 approach C).** Shop practice
+staggers a wide tenon's two pins along the axis so they do not split one grain line. fu 1063 stores a pair at one `pinAt` (spec
+approach A); a stagger is a second number per pin. A's key does not foreclose it: a later optional `pinStagger` along the axis
+on both halves (a schema bump, its own fault bounds against the shoulder and the mortise's depth, and the draw read per bore).
+**Status:** open (feature; ask first).
+
+**1065. A corner leg's second PAIR can find no clean default (fu 1063 T7 limit).** Measured: on a corner leg with two unlinked 3" ×
+3/4" aprons (mortise long 2-1/4") and 3/8" pins, the first joint's pair at its default (centred, spacing 1-1/8") leaves the second
+joint's pair no clean candidate (k = 0, ±1, ±2 meet the first pair's bores; ±3, ±4 run off the flat), so Two is refused with the
+`meets` words ("move the pins along the mortise, or move the other feature"). Moving the first pair one step (k = −1, −1/8") lets
+the second default to k = +2 (5/16"); with the suggested 1/4" pin there is no limit. A further edge: beside a pair moved two steps,
+the second joint's ONE-pin default from None (0, ±long/4) can also be refused. Possible remedies, to measure first: let the first
+pair's default lean off centre when the leg has another mortise at that height; or widen the candidates (a smaller spacing for the
+second pair). Seen in the browser check (row 28): with the side pair at its default (5/16") beside a centred front pair, turning the
+FRONT pair back to One is refused too (one centred pin meets the side pair's nearer bore).
+**Status:** open (limit; ask first).
+**1066. A drawbore select's refusal shows below the whole Tenons block, away from the control (fu 1063 browser check, row 28).** The
+`Pin`, `Pins`, `Bored from` and `Pin runs` selects report a refused change in the part's `edit-lock` field error, under the LAST end's
+tenon block, often off-screen while the user is looking at the first end's choice; a typed field (`Spacing`, `Draw`) shows its refusal
+under itself. Since fu 711. Remedy to weigh: show a select's refusal under its own Drawbore pin block.
+**Status:** open (small; ask first).

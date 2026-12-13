@@ -1556,7 +1556,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     a built tenon's `pin:<id>` cheek to cheek), as
     `Hole`s every DRAWING reader takes (mesh, caps, snaps, X-ray). They are NEVER in `boardHoles` or `board.holes`, so no fault
     reader sees them; a pin's faults are its own feature's (inv 67). A reader that resolves `h.row` to a stored row must tolerate a
-    `pin:` row.
+    `pin:` row. **A PAIR (fu 1063, schema 58, two pins spec T3):** a pinned half with `pinSpacing` carries TWO bores in one
+    `pin:<id>` row, index 0 at `pinOffset − pinSpacing/2` and index 1 at `pinOffset + pinSpacing/2` in that half's own frame
+    (`mortises.ts` `pinBoreOffsets`, read by `tenonPinHoles`/`mortisePinHoles`, the ONE homes); index 1 is a second instance of
+    the row, never a mate (the cam pairing runs before the pins are appended), so every reader keyed on `row`/`index` reads it
+    as one more bore of the same feature (one callout, two rims, two voids).
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no
@@ -4255,15 +4259,29 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **Two pins in one part (spec D11):** each half also stores an optional `pinOffset` (the mortise's along its long span, away
       from `alongFrom`; the tenon's across its width, away from `widthFrom`; finite, non-zero, only beside its group; mirror-
       invariant numbers, so a mirror flips only the flag). `mortisePinFaults`' `meets` also tests every OTHER pinned mortise's bore
-      on the part, read RAW (`mortisePinHole`'s prism, never that pin's own decider: symmetric, no recursion), so a corner leg's two
+      on the part, read RAW (`mortisePinHoles`' prisms, fu 1063; `mortisePinHole`'s before, never that pin's own decider: symmetric, no recursion), so a corner leg's two
       pins at one height each fault rather than cross; an offset past the flat run is `off-centre` on either decider. `drawbore`
       also needs the two axes to coincide in the world but for the draw (nothing ACROSS, 1e-6; the draw itself stays the stored
       one). The mortise's offset is authored (the panel's default staggers a corner pin by a quarter of the mortise,
       `defaultPinOffset`); the tenon's is COMPUTED by `setDrawbore` (`tenonPinOffsetFor`), never typed, and a closure that cannot
       put every member's bores on one axis is refused (`DRAWBORE_TWO_PLACES`).
+      **Two pins per tenon (fu 1063, schema 58, spec `2026-12-13-sloyd-two-pins-design.md`):** each half also stores an optional
+      `pinSpacing` (finite, > 0, centre to centre; only beside the pin group, written LAST; a malformed or orphan one drops the
+      ENTRY, the pin group's rule, never the key alone, which would silently make a pair one pin). It has no sign and no frame, so a
+      mirror never touches it. The pair is SYMMETRIC about `pinOffset` (`pinBoreOffsets`: `[o − s/2, o + s/2]`), so the offsets,
+      their solvers and `DRAWBORE_TWO_PLACES` are unchanged: `drawbore` and `tenonPinOffsetFor`/`mortisePinOffsetFor` read the pair's
+      CENTRE (`tenonPinAxis`/`mortisePinAxis`), never index 0 against index 0 (in a mirrored copy index 0 of one half meets index 1
+      of the other), and a spacing mismatch (beyond 1e-9) reads `misaligned`. The deciders judge EVERY bore: `too-wide` reads
+      `d + s` against the flat run, `off-centre` `|o| + s/2 + r`, a new `crowded` kind (both deciders; mortise after `off-centre`)
+      when `s < d + MIN_PIN_SKIN` (1/16" of wood between the bores), and the mortise's `meets` tests each of its own bores
+      against every other pinned mortise's EVERY bore, never against its own sibling. `setDrawbore`'s `spacing` writes the same
+      `pinSpacing` on both halves of every closure member (absent: none, so a re-pin to one pin drops it); `keepPin`,
+      `keepMortisePin`, `carryDrawbore`'s spec and `keepsEveryPin` carry or compare it exactly. The panel's default for Two
+      (`defaultPinSpacing`: half the flat run on the grid; `defaultPairOffset`: the first wholly clean of `k · flat/16` on the
+      grid, k = 0, +1, −1, …, ±4, else 0) never stores a pair the user did not ask for: from None it pins ONE.
       **The stopped pin (fu 1058, spec `2026-12-13-sloyd-stopped-pin-design.md`; still schema 57, unshipped):** a mortise's optional
       `pinDepth` (finite, > 0, only beside the pin group; written after `pinOffset`; absent = right through) makes its bore BLIND,
-      `pinDepth` deep from the `pinFrom` face (`mortisePinHole`: `depth = reach = pinDepth`, `through: false`, the same mouth); the
+      `pinDepth` deep from the `pinFrom` face (`mortisePinHoles`, fu 1063; `mortisePinHole` before: `depth = reach = pinDepth`, `through: false`, the same mouth); the
       tenon's bore is unchanged. A mirror never changes the number (it is measured from `pinFrom`'s face, which flips with the mirror,
       inv 44). Two new kinds on `mortisePinFaults` alone (after `off-centre`, before `tilted`; never `mortiseFaults`): `stops-short`,
       `pinDepth < pinFarWall + pinDiameter` (the peg must cross the tenon and bear in the far cheek for its own diameter; `pinFarWall`

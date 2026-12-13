@@ -23,7 +23,7 @@ import { AutoField } from './SplineMiters';
 import { DimensionField } from './DimensionField';
 import { cap } from '../document/textCase';
 import { EPS } from '../document/tolerance';
-import { defaultPinOffset } from '../document/drawbore';
+import { defaultPairOffset, defaultPinOffset, defaultPinSpacing } from '../document/drawbore';
 import { pinMouthCover, stoppedPinDepth } from '../document/pinPlace';
 import { defaultDrawborePlace } from '../document/drawborePlan';
 
@@ -219,7 +219,7 @@ function coverNote(parts: readonly Board[], b: Board, m: Mortise, tenonPartId: s
   if (m.pinDiameter === undefined) return null;
   const c = pinMouthCover(parts, b, m, tenonPartId);
   const name = (id: string | null) => (id === null ? null : names.get(id) ?? parts.find((p) => p.id === id)?.name ?? id);
-  return pinCoverNote(name(c.entry), name(c.exit));
+  return pinCoverNote(name(c.entry), name(c.exit), m.pinSpacing !== undefined);
 }
 
 /** The Pin select's diameters (drawbore pins spec D6, D7), in the project's units as the wedge and tenon defaults are: 3/16" to
@@ -257,6 +257,11 @@ function suggestedPin(t: RectTenon, units: Units): number {
  * takes it for the NEW side, since a depth is measured from the face it is bored from and the old number means another place;
  * likewise a diameter change on a stopped pin takes it for the NEW diameter (the bearing is one diameter: a fatter pin kept at the
  * old depth would stop short).
+ * `Pins` (two pins spec T8, fu 1063): `One` or `Two`, after `Pin`, with `Spacing` (the pair's `pinSpacing`, centre to centre) while
+ * two. From None the joint is pinned with ONE pin (nothing changes for a user who never asks for two); choosing Two takes the spacing
+ * `defaultPinSpacing` (half the flat run on the grid) and the offset `defaultPairOffset` for that pair (T7), the stored side and depth
+ * kept; One drops the spacing, the offset kept. Every other change sends the stored spacing with the rest of the spec, so editing
+ * the draw, the side or the diameter never turns a pair back into one pin.
  * A pin on one side only reads its side's numbers, the rest at the defaults. The joint's state is noted (`drawboreText`), and
  * under it which part covers a mouth of the bore (`seat.cover`, S5).
  */
@@ -265,6 +270,7 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const pinId = useId();
   const fromId = useId();
   const runsId = useId();
+  const pinsId = useId();
   const { a, t, b, m } = seat;
   const diameter = t.pinDiameter ?? m.pinDiameter;
   const firstAt = defaultAt(t, units);
@@ -275,11 +281,19 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const from: CutFrom = m.pinFrom ?? 'min';
   const offset = m.pinOffset ?? 0;
   const depth = m.pinDepth;
+  const spacing = m.pinSpacing ?? t.pinSpacing;
   const across = acrossOf(m);
-  // The WHOLE spec, the stored depth carried unless the patch names one (`depth: undefined` is right through).
-  const send = (patch: Partial<{ diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth: number | undefined }>) => {
-    const { depth: d, ...rest } = { diameter: diameter ?? suggestedPin(t, units), at, draw, from, offset, depth, ...patch };
-    return setDrawbore(a.id, t.id, d === undefined ? rest : { ...rest, depth: d });
+  // The WHOLE spec, the stored depth and spacing carried unless the patch names one (`depth: undefined` is right through,
+  // `spacing: undefined` one pin).
+  const send = (patch: Partial<{ diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth: number | undefined; spacing: number | undefined }>) => {
+    const { depth: d, spacing: sp, ...rest } = { diameter: diameter ?? suggestedPin(t, units), at, draw, from, offset, depth, spacing, ...patch };
+    return setDrawbore(a.id, t.id, { ...rest, ...(d !== undefined ? { depth: d } : {}), ...(sp !== undefined ? { spacing: sp } : {}) });
+  };
+  // T7: a pair's default spacing and the offset for it, judged with the stored pin's numbers.
+  const pairFromOne = () => {
+    const sp = defaultPinSpacing(m, units);
+    const off = defaultPairOffset(b, m, { diameter: diameter ?? suggestedPin(t, units), at, from, spacing: sp }, units);
+    return send({ spacing: sp, offset: off });
   };
   // S6's stopped depth for side `side` (the stored pin's numbers, that side; diameter `d`, else the stored one).
   const stopAt = (side: CutFrom, d = diameter ?? suggestedPin(t, units)) => stoppedPinDepth(b, { ...m, pinDiameter: d, pinAt: at, pinFrom: side }, units);
@@ -305,6 +319,17 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
           {listed.map((d) => <option key={d} value={String(d)}>{drawborePinOption(formatLength(d, units), Math.abs(d - suggested) <= EPS)}</option>)}
         </select>
       </div>
+      {diameter !== undefined && (
+        <div className="field">
+          <label htmlFor={pinsId}>{DT.pins}</label>
+          <select id={pinsId} className="input" value={spacing === undefined ? 'one' : 'two'}
+            onChange={(e) => onRefused(e.target.value === 'two' ? pairFromOne() : send({ spacing: undefined }))}>
+            <option value="one">{DT.one}</option>
+            <option value="two">{DT.two}</option>
+          </select>
+        </div>
+      )}
+      {diameter !== undefined && spacing !== undefined && <DimensionField label={DT.spacing} value={spacing} units={units} onCommit={(v) => send({ spacing: v }) ?? undefined} />}
       {diameter !== undefined && <DimensionField label={DT.at} value={at} units={units} onCommit={(v) => send({ at: v }) ?? undefined} />}
       {diameter !== undefined && <DimensionField label={DT.draw} value={draw} units={units} allowNegative onCommit={(v) => send({ draw: v }) ?? undefined} />}
       {diameter !== undefined && <DimensionField label={DT.along} value={offset} units={units} allowNegative onCommit={(v) => send({ offset: v }) ?? undefined} />}
@@ -354,7 +379,7 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
   const kept = useMemo(() => rectTenonFaultWords(board, tenon), [board, tenon]);
   // A faulted drawbore pin is KEPT and noted (spec D4): it draws no bore, the tenon still builds.
-  const pinFaults = useMemo(() => tenonPinFaults(board, tenon).map(tenonPinFaultText), [board, tenon]);
+  const pinFaults = useMemo(() => tenonPinFaults(board, tenon).map((f) => tenonPinFaultText(f, tenon.pinSpacing !== undefined)), [board, tenon]);
   // A negative shoulder is never printed (fu 744): the kept fault's sentence says what is wrong.
   const shoulders = rectTenonShoulders(board, tenon, units);
   // Mortise to fit's readout and the button's state come from the ONE decision the click runs (`mortiseToFitCheck`, controller
@@ -380,7 +405,7 @@ function StoredTenon({ board, tenon, relation, acrossGrain, seat, onRefused }: {
       <TenonFields board={board} draft={draft} units={units} onCommit={attempt} onRefused={onRefused} />
       {shoulders !== null && <p className="field-note">{shoulders}</p>}
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}
-      {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults)}</p>}
+      {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults, tenon.pinSpacing !== undefined)}</p>}
       {seat && <DrawborePin seat={seat} units={units} onRefused={onRefused} />}
       {fit && <p className="field-note">{fit.text}</p>}
       <div className="row">
@@ -450,7 +475,7 @@ function StoredMortise({ board, mortise, index, partner, cover, onRefused }: { b
   const removeMortise = useStore((s) => s.removeMortise);
   const kept = useMemo(() => mortiseFaults(board, mortise, bandTypes), [board, mortise, bandTypes]);
   // The pin is authored on the tenon's row (drawbore pins spec D6); here it is read-only: its line, and a faulted pin noted (D4).
-  const pinFaults = useMemo(() => mortisePinFaults(board, mortise).map(mortisePinFaultText), [board, mortise]);
+  const pinFaults = useMemo(() => mortisePinFaults(board, mortise).map((f) => mortisePinFaultText(f, mortise.pinSpacing !== undefined)), [board, mortise]);
   const { station, inset, long, short, depth, through } = mortise;
   // A stepped, tilted or twisted mortise can't be round-ended (fu 926, the `round-shape` fault): its Ends select is disabled.
   const endsLocked = hasStep(mortise) || (mortise.tiltAlong ?? 0) !== 0 || (mortise.tiltAcross ?? 0) !== 0 || (mortise.twist ?? 0) !== 0;
@@ -475,7 +500,7 @@ function StoredMortise({ board, mortise, index, partner, cover, onRefused }: { b
         <p className="field-note">{row}</p>
         <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
         {partner === null && kept.length > 0 && <p className="field-note" role="status">{mortiseKept(kept, { board, mortise })}</p>}
-        {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults)}</p>}
+        {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults, mortise.pinSpacing !== undefined)}</p>}
         {cover !== null && <p className="field-note" role="status">{cover}</p>}
         <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
       </div>
@@ -485,7 +510,7 @@ function StoredMortise({ board, mortise, index, partner, cover, onRefused }: { b
     <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
       <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
       {kept.length > 0 && <p className="field-note" role="status">{mortiseKept(kept, { board, mortise })}</p>}
-      {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults)}</p>}
+      {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults, mortise.pinSpacing !== undefined)}</p>}
       {cover !== null && <p className="field-note" role="status">{cover}</p>}
       <div className="field-grid field-grid-2">
         <DimensionField label={MF.station} value={station} min={0} units={units} onCommit={(v) => attempt({ station: v })} />
