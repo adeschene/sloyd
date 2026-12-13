@@ -105,7 +105,6 @@
  "document/cuts.ts:CUT_GEOMETRY_FIELDS",
  "document/cuts.ts:cutLabel",
  "document/cuts.ts:openSides",
- "document/designCheck.ts:Box",
  "document/designCheck.ts:FaceContact",
  "document/designCheck.ts:HELD_COVERAGE",
  "document/designCheck.ts:MIN_SIDE",

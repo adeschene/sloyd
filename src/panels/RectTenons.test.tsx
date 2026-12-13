@@ -5,7 +5,7 @@ import { useStore } from '../store/store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, Mortise, RectTenon } from '../document/document';
 import {
-  DRAWBORE_TEXT, drawboreRefused, mortisePinFaultText, pinKept, tenonPinFaultText,
+  DRAWBORE_TEXT, drawboreRefused, mortisePinFaultText, pinCoverNote, pinKept, tenonPinFaultText,
   MORTISE_FIT_DONE, mortiseFaultText, mortiseLine, rectTenonFaultText, rectTenonGrows, rectTenonLeaning, rectTenonLine, rectTenonShoulders,
   wedgesAcrossGrainNote,
 } from '../document/rectTenonText';
@@ -910,6 +910,91 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
     expect(within(row).getByText(pinKept([tenonPinFaultText('leaves-tenon')]))).toBeInTheDocument();
     expect(within(block()).getByText("Pins don't line up")).toHaveAttribute('role', 'status');
   });
+  describe('the stopped pin (stopped pin spec S5, S6, S8; fu 1058)', () => {
+    /** The plain table with the front apron and the side one (Front left – Back left): the corner leg Front left. */
+    const corner = () => {
+      const add = (d: SloydDocument, a: string, b: string) => {
+        const ids = pairNamed(d, a, b);
+        const base = { joint: 'tenons' as const, top: defaultTop(d, ids), width: 3, thickness: 0.75, tenon: defaultTenon(0.75, d.units) };
+        const offset = defaultTenonOffset(d, ids, base);
+        const p = apronPlan(d, ids, { ...base, offset, tenonLength: defaultTenonLength(d, ids, { ...base, offset }) });
+        if (typeof p === 'string') throw new Error(p);
+        return applyApronPlan(d, p);
+      };
+      reset();
+      useStore.getState().replaceDocument(add(add(linkedTableDocument(false), 'Front left', 'Front right'), 'Front left', 'Back left'));
+      act(() => useStore.getState().selectBoard(named('Apron').id));
+      render(<Properties />);
+    };
+    const named = (n: string) => worldParts(useStore.getState().doc).find((b) => b.name === n)!;
+    const front = () => within(group('Tenon at the length min end')).getByRole('group', { name: DRAWBORE_TEXT.heading });
+    /** The front apron's mortise in Front left (its width-face one). */
+    const frontM = () => mortisesOf(named('Front left')).find((m) => m.face === 'width')!;
+
+    it('pinned from None at the corner: from the outer face (max), stopped 1-1/16" deep; Pin runs reads Stopped; no cover note', async () => {
+      const user = userEvent.setup();
+      corner();
+      expect(within(front()).queryByLabelText(DRAWBORE_TEXT.runs)).toBeNull();
+      await user.selectOptions(within(front()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+      expect([frontM().pinFrom, frontM().pinDepth]).toEqual(['max', 1.0625]);
+      expect(within(front()).getByLabelText(DRAWBORE_TEXT.runs)).toHaveValue('stopped');
+      expect(within(front()).getByLabelText(DRAWBORE_TEXT.depth)).toHaveValue('1-1/16"');
+      expect(within(front()).getByLabelText(DRAWBORE_TEXT.from)).toHaveValue('max');
+      expect(within(front()).getByText(/^Drawbored/)).toBeInTheDocument();
+      expect(within(front()).queryByText(/comes out under|entry is under/)).toBeNull();
+    });
+
+    it('Pin runs toggles: Right through drops the depth and the cover note shows (block and mortise row); Stopped takes S6\'s depth again', async () => {
+      const user = userEvent.setup();
+      corner();
+      await user.selectOptions(within(front()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+      const n = useStore.getState().past.length;
+      await user.selectOptions(within(front()).getByLabelText(DRAWBORE_TEXT.runs), 'through');
+      expect(useStore.getState().past.length).toBe(n + 1);
+      expect('pinDepth' in frontM()).toBe(false);
+      expect(frontM().pinFrom).toBe('max');
+      expect(within(front()).queryByLabelText(DRAWBORE_TEXT.depth)).toBeNull();
+      expect(within(front()).getByText(pinCoverNote(null, 'Apron (1)')!)).toHaveAttribute('role', 'status');
+      await user.selectOptions(within(front()).getByLabelText(DRAWBORE_TEXT.runs), 'stopped');
+      expect(frontM().pinDepth).toBe(1.0625);
+      expect(within(front()).queryByText(pinCoverNote(null, 'Apron (1)')!)).toBeNull();
+      // The mortise row on the leg says so too, through.
+      await user.selectOptions(within(front()).getByLabelText(DRAWBORE_TEXT.runs), 'through');
+      act(() => useStore.getState().selectBoard(named('Front left').id));
+      const row = screen.getAllByRole('group').find((g) => /^Mortise \d/.test(g.getAttribute('aria-label') ?? '') && within(g).queryByText(pinCoverNote(null, 'Apron (1)')!) !== null);
+      expect(row).toBeDefined();
+    });
+
+    it('Bore depth edits pinDepth; a depth that stops short is refused with its words; a side change on a stopped pin takes that side\'s depth', async () => {
+      const user = userEvent.setup();
+      corner();
+      await user.selectOptions(within(front()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+      await type(user, within(front()).getByLabelText(DRAWBORE_TEXT.depth), '1-1/4');
+      expect(frontM().pinDepth).toBe(1.25);
+      const doc = useStore.getState().doc;
+      await type(user, within(front()).getByLabelText(DRAWBORE_TEXT.depth), '1/2');
+      expect(useStore.getState().doc).toBe(doc);
+      expect(screen.getByText(drawboreRefused('Front left', mortisePinFaultText('stops-short')))).toBeInTheDocument();
+      // Another field keeps the stored depth (every change sends the WHOLE spec).
+      await type(user, within(front()).getByLabelText(DRAWBORE_TEXT.draw), '1/8');
+      expect(frontM().pinDepth).toBe(1.25);
+      // A fatter pin on a stopped pin takes S6's depth for it: from max, 3/4 + 3/8 + 1/16 = 1-3/16 (the old 1-1/4 kept would pass
+      // here, so first back to the default to see the change: 1-1/16 with 3/8 would stop short).
+      // (The draw back to 1/16 first: at 1/8 a 3/8" pin would run out of the tenon, its own refusal.)
+      await type(user, within(front()).getByLabelText(DRAWBORE_TEXT.draw), '1/16');
+      await type(user, within(front()).getByLabelText(DRAWBORE_TEXT.depth), '1-1/16');
+      await user.selectOptions(within(front()).getByLabelText(DRAWBORE_TEXT.pin), String(3 / 8));
+      expect([frontM().pinDiameter, frontM().pinDepth]).toEqual([3 / 8, 1.1875]);
+      await user.selectOptions(within(front()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+      expect([frontM().pinDiameter, frontM().pinDepth]).toEqual([1 / 4, 1.0625]);
+      // From min the far wall is 1 (the walls at 3/4 and 1): 1 + 1/4 + 1/16 = 1-5/16.
+      await user.selectOptions(within(front()).getByLabelText(DRAWBORE_TEXT.from), 'min');
+      expect([frontM().pinFrom, frontM().pinDepth]).toEqual(['min', 1.3125]);
+      // From min, the ENTRY is under the side apron.
+      expect(within(front()).getByText(pinCoverNote('Apron (1)', null)!)).toBeInTheDocument();
+    });
+  });
+
   it('a pin faulted on the mortise is noted on the mortise row (role status); the mortise row offers no pin field', () => {
     seatedDoor();
     act(() => { expect(useStore.getState().setDrawbore('r', rectTenonsOf(world('r'))[0]!.id, { diameter: 1 / 4, at: 1 / 2, draw: 1 / 16, from: 'min', offset: 0 })).toBeNull(); });

@@ -416,9 +416,11 @@ export type { Section, SectionAxis } from './section';
  * v57 (spec `2026-12-13-sloyd-drawbore-pins-design.md`, fu 711, D10): a drawbore pin's bore on each half of a mortise and tenon
  * joint, a rect tenon's `pinDiameter`/`pinAt` (both or none) and a mortise's `pinDiameter`/`pinAt`/`pinFrom` (all three or none),
  * each with an optional `pinOffset` (D11: the tenon's across its width, the mortise's along its long span; finite, non-zero, only
- * beside its group); a partial or malformed group, or an offset that is not, drops the ENTRY (the wedge rule); field-only, no step (absent means unpinned). Harm a v56 build would
- * do: `validateRectTenons` and `validateMortises` rebuild each tenon and mortise from known keys and drop both pin groups, so a
- * drawbored joint is quietly unpinned (its bores vanish from the model, the drawings and the plans, silently) and its next autosave
+ * beside its group), and the mortise's optional `pinDepth` (stopped pin spec `2026-12-13-sloyd-stopped-pin-design.md` S1, S2, fu 1058:
+ * a STOPPED pin's depth from its `pinFrom` face, finite and > 0, only beside the group; absent = right through; added before 57
+ * shipped, so no bump: no deployed build ever wrote or read a 57 file); a partial or malformed group, or an offset that is not, drops the ENTRY (the wedge rule); field-only, no step (absent means unpinned). Harm a v56 build would
+ * do: `validateRectTenons` and `validateMortises` rebuild each tenon and mortise from known keys and drop both pin groups (and a
+ * stopped pin's depth), so a drawbored joint is quietly unpinned (its bores vanish from the model, the drawings and the plans, silently) and its next autosave
  * loses them for good. So a v57 file must be refused by a v56 build.
  */
 export const CURRENT_VERSION = 57;
@@ -883,7 +885,8 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
  * `inset`, a non-finite or non-positive `long`, `short` or `depth`, a `through` that is not `true` or that comes with a `depth` (a blind one needs a positive `depth`), and a `tiltAlong`, `tiltAcross` or `twist` that is present
  * and not a finite non-zero number (a stored zero is never written), and a partial or malformed step group (`haunchSide` not min | max,
  * `haunchLong` or `haunchDepth` not positive), and a partial or malformed drawbore pin group (`pinDiameter` or `pinAt` not positive,
- * `pinFrom` not min | max, a `pinOffset` without the group, not finite or zero; schema 57, fu 711). A FAULTED but well-formed mortise (a tilt past 45 degrees,
+ * `pinFrom` not min | max, a `pinOffset` without the group, not finite or zero; schema 57, fu 711; a `pinDepth` without the group, not a
+ * number or not positive, fu 1058). A FAULTED but well-formed mortise (a tilt past 45 degrees,
  * a section too big for the face) is KEPT. Ids are scoped to this board (invariant 33). Stored order.
  */
 function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): Mortise[] | undefined {
@@ -917,6 +920,8 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     if (pinKeys !== 0 && (pinKeys !== 3 || !positive(m.pinDiameter) || !positive(m.pinAt) || !side(m.pinFrom))) continue;
     // Its offset along the long span (D11): only beside the group, finite and non-zero (0 is never written); else the entry drops.
     if (m.pinOffset !== undefined && (pinKeys !== 3 || !pinOffsetOk(m.pinOffset))) continue;
+    // A STOPPED pin's depth (stopped pin spec S1, fu 1058; still schema 57): only beside the group, finite and positive; else the entry drops.
+    if (m.pinDepth !== undefined && (pinKeys !== 3 || !positive(m.pinDepth))) continue;
     out.push({
       id: takeId(m.id, seen), face, from: m.from, along, alongFrom: m.alongFrom, station: m.station, acrossFrom: m.acrossFrom,
       inset: m.inset, long: m.long, short: m.short,
@@ -931,6 +936,7 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
       ...(typeof m.material === 'string' && known.has(m.material) ? { material: m.material } : {}),
       ...(pinKeys === 3 ? { pinDiameter: m.pinDiameter as number, pinAt: m.pinAt as number, pinFrom: m.pinFrom as CutFrom } : {}),
       ...(m.pinOffset !== undefined ? { pinOffset: m.pinOffset as number } : {}),
+      ...(m.pinDepth !== undefined ? { pinDepth: m.pinDepth as number } : {}),
     });
   }
   return out.length ? out : undefined;

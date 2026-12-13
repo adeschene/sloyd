@@ -454,7 +454,7 @@ export interface Mortise {
   material?: string;
   /** A drawbore pin's bore (drawbore pins spec D1, schema 57, fu 711): a bore of `pinDiameter` (> 0), centred on the mortise's long
    *  span, its centre `pinAt` (> 0) in from the mouth along the mortise's axis, bored square to the mortise's long cheeks, i.e. along
-   *  the across dimension, from that dimension's `pinFrom` side, right through the part. All three keys or none. */
+   *  the across dimension, from that dimension's `pinFrom` side, right through the part (or `pinDepth` deep, fu 1058). All three keys or none. */
   pinDiameter?: number;
   pinAt?: number;
   pinFrom?: CutFrom;
@@ -462,6 +462,10 @@ export interface Mortise {
    *  `mirrorMortise`'s `alongFrom` flip keeps it in place; drawbore pins spec D11, schema 57): two pins in one part at one height
    *  stagger. Present only beside the pin group, finite and non-zero (0 writes no key). */
   pinOffset?: number;
+  /** A STOPPED pin (stopped pin spec S1, fu 1058; schema 57, unshipped, so no bump): the bore's depth from its `pinFrom` face along
+   *  the across dimension, finite and > 0. ABSENT means right through. Present only beside the pin group. A mirror never changes it:
+   *  it is measured from `pinFrom`'s face, which flips with the mirror (inv 44). */
+  pinDepth?: number;
 }
 
 /**

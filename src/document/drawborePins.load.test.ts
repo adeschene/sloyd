@@ -155,3 +155,34 @@ describe('schema 57: a drawbore pin\'s offset (D11): `pinOffset`, part of its pi
     expect(sameMortise({ ...m, pinOffset: 0.5 }, { ...m, pinOffset: -0.5 })).toBe(false);
   });
 });
+
+describe('schema 57: a stopped pin\'s pinDepth on a mortise (stopped pin spec S1, S2, fu 1058; no bump)', () => {
+  it('round-trips exactly, written after pinOffset (the last key); absent loads as no key (right through)', () => {
+    const d = load({ m: { ...MORTISE_PIN, pinOffset: 0.5, pinDepth: 2 } });
+    expect(mortiseOf(d)).toEqual({ ...MORTISE, ...MORTISE_PIN, pinOffset: 0.5, pinDepth: 2 });
+    expect(Object.keys(mortiseOf(d)!).slice(-2)).toEqual(['pinOffset', 'pinDepth']);
+    expect(JSON.stringify(migrateDocument(JSON.parse(JSON.stringify(d))))).toBe(JSON.stringify(d));
+    // Without an offset, right after pinFrom.
+    expect(Object.keys(mortiseOf(load({ m: { ...MORTISE_PIN, pinDepth: 2 } }))!).slice(-2)).toEqual(['pinFrom', 'pinDepth']);
+    expect('pinDepth' in mortiseOf(load({ m: MORTISE_PIN }))!).toBe(false);
+  });
+  it('the field tables carry it: a different depth is a different mortise, an absent one differs from any', () => {
+    const a = { ...MORTISE, ...MORTISE_PIN, pinDepth: 2 } as Mortise;
+    expect(sameMortise(a, { ...a })).toBe(true);
+    expect(sameMortise(a, { ...a, pinDepth: 2.0625 })).toBe(false);
+    const { pinDepth: _p, ...through } = a;
+    expect(sameMortise(a, through)).toBe(false);
+    expect(mortiseValues(a)).toContain('pinDepth=2');
+  });
+  it('malformed drops the ENTRY: without the group, not a number, zero, negative, non-finite', () => {
+    for (const m of [{ pinDepth: 2 }, { ...MORTISE_PIN, pinDepth: '2' }, { ...MORTISE_PIN, pinDepth: 0 }, { ...MORTISE_PIN, pinDepth: -0 },
+      { ...MORTISE_PIN, pinDepth: -1 }, { ...MORTISE_PIN, pinDepth: null }, { ...MORTISE_PIN, pinDepth: true }]) {
+      expect(mortiseOf(load({ m })), JSON.stringify(m)).toBeUndefined();
+    }
+    // Non-finite never survives JSON; given raw it drops too.
+    const d = migrateDocument({ ...raw({}), boards: [part({ mortises: [{ ...MORTISE, ...MORTISE_PIN, pinDepth: Infinity }] })] });
+    expect((d.boards[0] as Board).mortises).toBeUndefined();
+    // A depth past the part is WELL-FORMED (the pin decider's `breaks-out` notes it): kept.
+    expect(mortiseOf(load({ m: { ...MORTISE_PIN, pinDepth: 10 } }))!.pinDepth).toBe(10);
+  });
+});
