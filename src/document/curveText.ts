@@ -100,7 +100,8 @@ export function profileName(p: ProfileWords, units: Units): string {
     case 'ogee': return `Roman ogee ${f(p.size)}`;
     case 'bead': return `Bead ${f(p.size)} with a ${f(p.fillet!)} quirk`;
     case 'thumbnail': return `Thumbnail ${f(p.size)} × ${f(p.depth!)}`;
-    case 'chamfer': return `Chamfer ${f(p.size)}`;
+    // fu 892 (C7): face × edge when the legs differ, as a thumbnail's reach × depth.
+    case 'chamfer': return p.depth === undefined ? `Chamfer ${f(p.size)}` : `Chamfer ${f(p.size)} × ${f(p.depth)}`;
   }
 }
 const topFace = (p: ProfileFields) => { const [u, v] = uvDims(p.through); return p.facing === 'v' ? faceName(v, p.vFrom) : faceName(u, p.uFrom); };

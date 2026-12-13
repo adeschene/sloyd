@@ -219,6 +219,9 @@ function shownProfiles(b: Board, carried: boolean): ShownProfile[] {
  */
 function profileLines(before: readonly ShownProfile[], after: readonly ShownProfile[], len: (n: number) => string): string[] {
   const kind = (w: WorldProfile) => PROFILE_KIND_WORD[w.kind];
+  // A profile's size as the bench reads it: a chamfer's legs (fu 892: `1/4" × 1/2"` when unequal; its world `depth` is 0 for
+  // equal legs), every other kind its `size`.
+  const sized = (w: WorldProfile) => (w.kind === 'chamfer' && w.depth !== 0 && w.depth !== w.size ? `${len(w.size)} × ${len(w.depth)}` : len(w.size));
   const place = (w: ShownProfile) => (w.run === 'all round' ? `all round the ${endWord(w.edge[0] as Dir)} face`
     : `on the ${endWord(w.edge[0] as Dir)}/${endWord(w.edge[1] as Dir)} edge`);
   const exact = (x: ShownProfile, y: ShownProfile) => x.kind === y.kind && x.edge[0] === y.edge[0] && x.edge[1] === y.edge[1] && (x.run === 'all round') === (y.run === 'all round');
@@ -241,9 +244,9 @@ function profileLines(before: readonly ShownProfile[], after: readonly ShownProf
   for (const [b, a] of pairs) {
     // Every displayed difference, in one line (Ruling 11): size, fillet (a bead's quirk), depth, facing, then the run.
     const now: string[] = [];
-    if (len(a.size) !== len(b.size)) now.push(len(a.size));
+    if (sized(a) !== sized(b)) now.push(sized(a));
     if (len(a.fillet) !== len(b.fillet)) now.push(`${len(a.fillet)} ${a.kind === 'bead' ? 'quirk' : 'fillet'}`);
-    if (len(a.depth) !== len(b.depth)) now.push(`${len(a.depth)} deep`);
+    if (a.kind !== 'chamfer' && len(a.depth) !== len(b.depth)) now.push(`${len(a.depth)} deep`);
     if (a.facing !== b.facing) now.push(`facing the ${a.facing}`);
     // A run that stays stopped is judged by its STORED ends (Ruling 14): a resize alone shifts the world offsets of an
     // unchanged stop. A changed stop reads its world span; any other change of run keeps its plain words.
@@ -256,7 +259,7 @@ function profileLines(before: readonly ShownProfile[], after: readonly ShownProf
     const where = a.run !== 'all round' ? edgePlace(a) : b.run !== 'all round' ? edgePlace(b) : place(a);
     items.push({ at: order(a), text: `${kind(a)} ${where} now ${now.join(', ')}` });
   }
-  for (const a of rest) items.push({ at: order(a), text: `${len(a.size)} ${kind(a)} added ${place(a)}` });
+  for (const a of rest) items.push({ at: order(a), text: `${sized(a)} ${kind(a)} added ${place(a)}` });
   for (const b of gone) items.push({ at: order(b), text: `${kind(b)} ${place(b)} removed` });
   return items.sort((x, y) => x.at - y.at).map((i) => i.text);
 }

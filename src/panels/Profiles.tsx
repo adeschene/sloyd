@@ -19,7 +19,7 @@ import { cap } from '../document/textCase';
 
 const sideText = (d: Dimension, side: CutFrom) => `${d} ${side} ${endWord(d)}`;
 const KIND_LABEL = PROFILE_KIND_LABEL;
-const SIZE_LABEL: Record<ProfileKind, Control> = { roundover: 'Radius', cove: 'Radius', ogee: 'Size', bead: 'Radius', thumbnail: 'Reach', chamfer: 'Size' };
+const SIZE_LABEL: Record<ProfileKind, Control> = { roundover: 'Radius', cove: 'Radius', ogee: 'Size', bead: 'Radius', thumbnail: 'Reach', chamfer: 'Reach' };
 /** The four sides a profile can run along, in the Chamfer row's words (`Width min side`, `Length max end`). */
 const SIDES: readonly ProfileSide[] = [
   { across: 'width', from: 'min' }, { across: 'width', from: 'max' }, { across: 'length', from: 'min' }, { across: 'length', from: 'max' },
@@ -381,8 +381,12 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
         {/* No `min` on Size, Depth or Quirk: DimensionField refuses 0 and below itself. */}
         <DimensionField label={sizeLabel} value={p.size} units={units} onCommit={(size) => {
           if (p.kind === 'thumbnail' && size <= p.depth!) return 'Reach must be more than the depth';
-          return field({ ...p, size }, sizeLabel);
+          // fu 892 (C6): a chamfer's Reach moves that leg alone; its Depth stays (equal legs store none: profileFromFields).
+          return field(p.kind === 'chamfer' ? { ...p, size, depth: p.depth ?? p.size } : { ...p, size }, sizeLabel);
         }} />
+        {p.kind === 'chamfer' && (
+          <DimensionField label="Depth" value={p.depth ?? p.size} units={units} onCommit={(depth) => field({ ...p, depth }, 'Depth')} />
+        )}
         {p.kind === 'thumbnail' && (
           <DimensionField label="Depth" value={p.depth!} units={units} onCommit={(depth) => {
             if (depth >= p.size) return 'Depth must be less than the reach';

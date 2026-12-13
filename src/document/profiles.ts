@@ -29,7 +29,7 @@ export interface ProfileFields extends ProfileEdge {
   kind: ProfileKind; facing: 'u' | 'v';
   /** roundover/cove/bead: radius; ogee: s; thumbnail: reach a */
   size: number;
-  /** thumbnail only: depth d (< size) */
+  /** thumbnail: depth d (< size); chamfer (fu 892): the leg down the edge, only when it differs from `size` */
   depth?: number;
   /** roundover/cove/ogee: fillet f (absent or 0 = none); bead: the quirk k (> 0) */
   fillet?: number;
@@ -64,8 +64,8 @@ function canonical(f: ProfileFields): Seg[] {
       return [line(a, 0), arc(0, d, 'left', (a * a + d * d) / (2 * d)), line(0, 0)];
     }
     case 'chamfer': {
-      const s = f.size;
-      return [line(s, 0), line(0, s), line(0, 0)];
+      // fu 892 (schema 56 spec C1, C3): `size` the leg along the broad face, `depth` the leg down the edge (absent: equal legs).
+      return [line(f.size, 0), line(0, f.depth ?? f.size), line(0, 0)];
     }
   }
 }
@@ -97,7 +97,12 @@ function lift(kind: ProfileKind, to: [number, number][], segs: CurveSegment[]): 
     case 'ogee': { const h = radius(1); return h === null ? null : { size: 2 * h, fillet: segs.length === 5 ? at(2, 0) ?? 0 : 0 }; }
     case 'bead': { const r = radius(3); const k = at(1, 1); return r === null || k === null ? null : { size: r, fillet: k }; }
     case 'thumbnail': { const a = at(0, 0); const d = at(1, 1); return segs.length === 3 && radius(1) !== null && a !== null && d !== null ? { size: a, depth: d } : null; }
-    case 'chamfer': { const s = at(0, 0); return segs.length === 3 && segs.every((g) => g.type === 'line') && s !== null ? { size: s } : null; }
+    case 'chamfer': {
+      const s = at(0, 0);
+      const d = at(1, 1);
+      if (segs.length !== 3 || !segs.every((g) => g.type === 'line') || s === null || d === null) return null;
+      return d === s ? { size: s } : { size: s, depth: d };   // equal legs carry no depth (fu 892 C1: one form per wood)
+    }
   }
 }
 
@@ -115,7 +120,8 @@ export function profileFields(c: Omit<CurveCut, 'id'>): ProfileFields | null {
     const to = c.segments.map((s): [number, number] => (facing === 'v' ? [s.to[0], s.to[1]] : [s.to[1], s.to[0]]));
     for (const kind of ORDER) {
       const p = lift(kind, to, c.segments);
-      if (!p || !(p.size > 0) || (p.depth !== undefined && !(p.depth > 0 && p.depth < p.size)) || (p.fillet ?? 0) < 0) continue;
+      // `depth < size` is the THUMBNAIL's rule (its reach is the longer); a chamfer's edge leg may be either (fu 892 C3).
+      if (!p || !(p.size > 0) || (p.depth !== undefined && !(p.depth > 0 && (kind === 'chamfer' || p.depth < p.size))) || (p.fillet ?? 0) < 0) continue;
       if (kind === 'bead' && !((p.fillet ?? 0) > 0)) continue;
       const f: ProfileFields = { through, uFrom: c.uFrom, vFrom: c.vFrom, kind, facing, size: p.size,
         ...(p.depth !== undefined ? { depth: p.depth } : {}), ...(kind === 'thumbnail' || kind === 'chamfer' ? {} : { fillet: p.fillet ?? 0 }) };
@@ -134,7 +140,7 @@ const BASE: Record<ProfileKind, Pick<ProfileFields, 'size' | 'depth' | 'fillet'>
 function extents(kind: ProfileKind, p: Pick<ProfileFields, 'size' | 'depth' | 'fillet'>): [number, number] {
   const fl = p.fillet ?? 0;
   if (kind === 'thumbnail') return [p.size, p.depth!];
-  if (kind === 'chamfer') return [p.size, p.size];
+  if (kind === 'chamfer') return [p.size, p.depth ?? p.size];
   return [p.size + fl, p.size + (kind === 'bead' ? fl : 0)];
 }
 /**
@@ -239,7 +245,9 @@ export function profileFromFields(f: ProfileFields): Omit<ProfileCut, 'id'> {
   const side: ProfileSide = { across: u, from: f.uFrom };
   return {
     face: f.vFrom, kind: f.kind, size: f.size,
-    ...(f.depth !== undefined ? { depth: f.depth } : {}), ...(f.kind === 'thumbnail' || f.kind === 'chamfer' ? {} : { fillet: f.fillet ?? 0 }),
+    // A chamfer's equal legs carry no depth (fu 892 C1).
+    ...(f.depth !== undefined && !(f.kind === 'chamfer' && f.depth === f.size) ? { depth: f.depth } : {}),
+    ...(f.kind === 'thumbnail' || f.kind === 'chamfer' ? {} : { fillet: f.fillet ?? 0 }),
     facing: profileAsymmetric(f) && f.facing === 'u' ? 'edge' : 'face',
     run: { start: { side, through: 'min' }, end: { side: { ...side }, through: 'max' } },
   };

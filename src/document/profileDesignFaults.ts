@@ -63,7 +63,7 @@ export function profileDesignFaults(flat: FlatDocument, display: Units, carried:
       const f = (n: number) => formatLength(n, display);
       const word = PROFILE_KIND_WORD[p.kind];
       const name = p.kind === 'bead' ? `${word} ${f(p.size)} with a ${f(p.fillet ?? 0)} quirk`
-        : p.kind === 'thumbnail' ? `${word} ${f(p.size)} × ${f(p.depth ?? 0)}` : `${word} ${f(p.size)}`;
+        : p.kind === 'thumbnail' || (p.kind === 'chamfer' && p.depth !== undefined) ? `${word} ${f(p.size)} × ${f(p.depth ?? 0)}` : `${word} ${f(p.size)}`;
       // A stopped run's span rides in the model-facing message (the holes precedent: with the edge, the profile's identity),
       // so two faulted runs on one edge read, key and dedupe apart. A full-length run and a loop add nothing.
       const w = worldProfiles({ ...b, profiles: [p] })![0]!;

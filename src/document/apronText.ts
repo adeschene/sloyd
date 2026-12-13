@@ -215,6 +215,7 @@ export function apronTenonWords(f: RectTenonFault): string {
     case 'end': return 'sit on an end that has another joint';
     case 'length': return 'meet the other tenon';
     case 'wedges': return 'have wedge kerfs that do not fit';
+    case 'wedge-fat': return 'have wedges no thicker than their kerf';
     case 'haunch': return 'have a haunch that does not fit';
     case 'round-haunch': return 'be round-edged with a haunch';
     case 'clear': return 'run into another feature';

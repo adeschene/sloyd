@@ -63,6 +63,8 @@ export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
     case 'end': return 'A tenon needs a square end or one end miter, and no other joint on that end.';
     case 'length': return 'The tenons would meet — shorten one.';
     case 'wedges': return "The wedge kerfs don't fit: use 1 to 3, each shallower than the tenon, with wood between them and at both edges.";
+    // fu 1053 (W3; copy-review draft).
+    case 'wedge-fat': return "The wedges' fat end must be thicker than the kerf — type a thicker fat end, or clear it for Auto.";
     case 'haunch': return "The haunch doesn't fit: it must be shorter than the tenon, have some width beside it, and stay inside the part.";
     case 'round-haunch': return "A round-edged tenon can't have a haunch: its mortise can't be stepped. Square the tenon's edges, or remove the haunch.";
     case 'clear': {
@@ -336,12 +338,18 @@ export const MORTISE_TO_FIT = 'Mortise to fit';
 export const TENON_FIELDS = {
   end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length',
   wedges: 'Tenon wedges', wedgeDepth: 'Tenon kerf depth', wedgeKerf: 'Tenon kerf width',
+  // fu 1053 (schema 56 spec W7; copy-review drafts): the wedges' wood and their typed fat end (blank is Auto).
+  wedgeMaterial: 'Wedge wood', wedgeFat: 'Wedge fat end',
   // Haunched tenons spec §6.1 (copy-review candidates, fu 756): the select, the haunch's length and how far short of the edge it stops (0 = to the edge).
   haunch: 'Tenon haunch', haunchLength: 'Tenon haunch length', haunchInset: 'Tenon haunch stops short by',
   // Round-edged cut tenons (fu 926, spec §8; copy review fu 928): Square or Round.
   // Copy review fu 928: `Tenon edges`, not `Tenon ends` (beside `Tenon end`, a near-duplicate; a tenon's rounded parts are its edges).
   ends: 'Tenon edges',
 } as const;
+/** The Wedge wood select's default (fu 1053): the tenon part's own wood. */
+export const WEDGE_WOOD_SAME = 'Same as the part';
+/** The Wedge fat end field's refusal (fu 1053 W3; copy-review draft): not a length, or not thicker than the kerf. */
+export const WEDGE_FAT_ERROR = 'Type a length thicker than the kerf, or leave it blank for Auto.';
 /** The Wedges select's None option (through-tenons spec §6.1); the others print as the count. */
 export const WEDGES_NONE = 'None';
 /** The Haunch select's None option, and its side options in Holes' face words (haunched tenons spec §6.1; fu 756 C): "Toward the top edge" on a vertical-width part, else "Toward the width max side". */

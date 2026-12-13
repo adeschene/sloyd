@@ -45,7 +45,7 @@ const broadFaces = (b: Board): [Dir, Dir] => {
  * the part's `min`; a station past one end is measured from the other, so no position is a shape fault), its distance put on the hole grid (`holeSnap`) unless its source is in `exact` — but a COMPUTED
  * distance within 1e-9 of its grid value takes it even then. `size`, `fillet` and `depth` take the hole grid unless in
  * `exact`. `known` (optional) lists stored distances (a part's own `at` values and their L − at counterparts): an exact
- * station computed within 1e-9 of one takes it exactly, so a turn and its turn back cannot drift. Fields a kind ignores (a thumbnail's `fillet`, any other kind's `depth`, a symmetric kind's `facing`) are not
+ * station computed within 1e-9 of one takes it exactly, so a turn and its turn back cannot drift. Fields a kind ignores (a thumbnail's or chamfer's `fillet`, any kind's `depth` but a thumbnail's and a chamfer's, a symmetric kind's `facing`) are not
  * judged and not stored, as the loader stores them.
  *
  * The shape faults are exactly the loader's drop rules (`validateProfiles`), judged on the STORED values, plus the
@@ -76,19 +76,21 @@ export function profilesFor(b: Board, entries: readonly WorldProfile[], exact?: 
     if (!PROFILE_KINDS.includes(e.kind)) return { fault: `${on} of kind ${String(e.kind)}, which is not a profile kind` };
     if (e.facing !== 'face' && e.facing !== 'edge') return { fault: `${on} facing ${String(e.facing)}, which is neither face nor edge` };
     const thumb = e.kind === 'thumbnail';
-    // A chamfer takes `size` only (stopped chamfers C4): its wire `fillet` and `depth` are ignored, not judged, not stored.
+    // A chamfer's wire `fillet` is ignored, not judged, not stored (stopped chamfers C4); its `depth` is the leg down the edge,
+    // 0 for equal legs (fu 892, schema 56 spec C8), stored only when it differs from `size`.
     const chamfer = e.kind === 'chamfer';
-    const raw = [e.size, ...(chamfer ? [] : [thumb ? e.depth : e.fillet]), ...(e.allRound ? [] : [e.start, e.end])];
+    const raw = [e.size, chamfer || thumb ? e.depth : e.fillet, ...(e.allRound ? [] : [e.start, e.end])];
     if (!raw.every((v) => typeof v === 'number' && Number.isFinite(v))) return { fault: `${on} with a number that is not finite` };
     const size = snap(e.size);
-    const detail = chamfer ? 0 : snap(thumb ? e.depth : e.fillet);
+    const detail = snap(chamfer || thumb ? e.depth : e.fillet);
     // After the grid (as holeRowsFor): a huge finite input snaps to Infinity, which the loader would drop without a word.
     if (!Number.isFinite(size) || !Number.isFinite(detail)) return { fault: `${on} with a number too large to store` };
     if (!(size > 0)) return { fault: `${on} whose size (${size}) is not above 0` };
     if (thumb && !(detail > 0 && detail < size)) return { fault: `${on} whose depth (${detail}) is not above 0 and below its size (${size})` };
-    if (!thumb && !(detail >= 0)) return { fault: `${on} whose fillet (${detail}) is negative` };
+    if (chamfer && !(detail >= 0)) return { fault: `${on} whose depth (${detail}) is negative; write 0 for equal legs` };
+    if (!thumb && !chamfer && !(detail >= 0)) return { fault: `${on} whose fillet (${detail}) is negative` };
     if (e.kind === 'bead' && !(detail > 0)) return { fault: `${on} whose fillet (${detail}) is not above 0; a bead's quirk must be` };
-    const fields = { kind: e.kind, size, ...(chamfer ? {} : thumb ? { depth: detail } : { fillet: detail }) };
+    const fields = { kind: e.kind, size, ...(chamfer ? (detail === 0 || detail === size ? {} : { depth: detail }) : thumb ? { depth: detail } : { fillet: detail }) };
     const facing = profileAsymmetric(fields) ? e.facing : 'face';
     const sideDir = dirs.find((d) => d !== broad[0])!;
     const faceLocal = dirToLocal(b, broad[0]!);
@@ -180,7 +182,8 @@ const designKey = (w: WorldProfile): Key => [
  * A part's profiles in design form (spec §3.3), sorted canonically; null when any run has ends on two sides (spec §4.2,
  * R6.3: such a part's profiles are carried). `edge` is [broad face, side]; `start` ≤ `end`, world offsets from the part's
  * min corner along the axis the edge runs on (a THROUGH end exactly 0 or the extent). A loop is `allRound` with
- * `start`/`end` 0. A field the kind ignores reads 0 (`fillet` on a thumbnail, `depth` elsewhere).
+ * `start`/`end` 0. A field the kind ignores reads 0 (`fillet` on a thumbnail or chamfer, `depth` elsewhere); a chamfer's
+ * `depth` is its edge leg, 0 for equal legs (fu 892).
  */
 export function worldProfiles(b: Board): WorldProfile[] | null {
   const out: WorldProfile[] = [];

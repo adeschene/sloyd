@@ -406,8 +406,15 @@ export type { Section, SectionAxis } from './section';
  * document-level, no step. Harm a v54 build would do: `validateHardware` rebuilds each entry field by field and drops `per`, and its
  * next autosave erases it: `1 per 4 holes` reloads as `1 per hole`, a silent overcount (4x for 4) on the cut list, Buying and the
  * weight. So a v55 file must be refused by a v54 build.
+ * v56 (spec `2026-12-13-sloyd-schema56-chamfer-legs-wedge-wood-design.md`): two fields, two harms, argued separately; document-level,
+ * no step (absent means none). (a) fu 892: a chamfer PROFILE's `depth`, its leg down the edge (> 0; equal to `size` it loads without
+ * the key). Harm a v55 build would do: `validateProfiles` rejects `depth` on any kind but a thumbnail, so it DROPS the whole chamfer,
+ * silently, and its next autosave loses it for good. (b) fu 1053: a wedged rect tenon's `wedgeMaterial` (a material id; unknown drops
+ * the key) and `wedgeFat` (> 0), only beside the wedge group. Harm a v55 build would do: `validateRectTenons` rebuilds the tenon
+ * field by field and drops both: walnut wedges turn back into the part's wood on the cut list, in Buying and in the weight, a typed
+ * fat end turns back to Auto, silently, and its next autosave loses both. So a v56 file must be refused by a v55 build.
  */
-export const CURRENT_VERSION = 55;
+export const CURRENT_VERSION = 56;
 
 export class DocumentError extends Error {
   /**
@@ -814,7 +821,7 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
  * A FAULTED but well-formed tenon (too long, too wide, a kerf deeper than the tenon) is KEPT. Ids are scoped to this board (invariant 33).
  * Rebuilt field by field, in canonical order (`withRectTenons`).
  */
-function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | undefined {
+function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): RectTenon[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const ends = new Set<string>();
   const out: RectTenon[] = [];
@@ -827,6 +834,11 @@ function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | unde
     // Wedge kerfs (schema 38): all three or none; a partial or malformed group drops the entry.
     const wedgeKeys = [t.wedges, t.wedgeDepth, t.wedgeKerf].filter((v) => v !== undefined).length;
     if (wedgeKeys !== 0 && (wedgeKeys !== 3 || !(t.wedges === 1 || t.wedges === 2 || t.wedges === 3) || !positive(t.wedgeDepth) || !positive(t.wedgeKerf))) continue;
+    // The wedge wood and fat end (schema 56, fu 1053 W2): only on a wedged tenon; a non-string wood or a fat end not finite and
+    // > 0 drops the entry; an unknown wood id drops the KEY, the tenon kept (fu 900's rule).
+    if ((t.wedgeMaterial !== undefined || t.wedgeFat !== undefined) && wedgeKeys !== 3) continue;
+    if (t.wedgeMaterial !== undefined && typeof t.wedgeMaterial !== 'string') continue;
+    if (t.wedgeFat !== undefined && !positive(t.wedgeFat)) continue;
     // Haunch (schema 38): all three or none; `haunchInset` 0 is a REAL value (to the edge), never dropped.
     const haunchKeys = [t.haunchFrom, t.haunchInset, t.haunchLength].filter((v) => v !== undefined).length;
     if (haunchKeys !== 0 && (haunchKeys !== 3 || !side(t.haunchFrom) || !inset(t.haunchInset) || !positive(t.haunchLength))) continue;
@@ -838,6 +850,8 @@ function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | unde
       id: takeId(t.id, seen), end: t.end, length: t.length, width: t.width, widthFrom: t.widthFrom, widthInset: t.widthInset,
       thickness: t.thickness, thicknessFrom: t.thicknessFrom, thicknessInset: t.thicknessInset,
       ...(wedgeKeys === 3 ? { wedges: t.wedges as 1 | 2 | 3, wedgeDepth: t.wedgeDepth as number, wedgeKerf: t.wedgeKerf as number } : {}),
+      ...(typeof t.wedgeMaterial === 'string' && known.has(t.wedgeMaterial) ? { wedgeMaterial: t.wedgeMaterial } : {}),
+      ...(t.wedgeFat !== undefined ? { wedgeFat: t.wedgeFat as number } : {}),
       ...(haunchKeys === 3 ? { haunchFrom: t.haunchFrom as CutFrom, haunchInset: t.haunchInset as number, haunchLength: t.haunchLength as number } : {}),
       ...(t.ends === 'round' ? { ends: 'round' as const } : {}),
     });
@@ -1134,11 +1148,14 @@ function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dim
     const kind = p.kind as ProfileKind;
     if (!VALID_FROMS.includes(p.face as CutFrom) || (p.facing !== 'face' && p.facing !== 'edge')) continue;
     if (!finite(p.size) || p.size <= 0) continue;
-    if (kind === 'thumbnail' ? !(finite(p.depth) && p.depth > 0 && p.depth < p.size) : p.depth !== undefined) continue;
+    // fu 892 (schema 56 spec C2): a chamfer's edge leg, when present, is finite and > 0; equal to `size` it loads WITHOUT the key.
+    if (kind === 'thumbnail' ? !(finite(p.depth) && p.depth > 0 && p.depth < p.size)
+      : kind === 'chamfer' ? p.depth !== undefined && !(finite(p.depth) && p.depth > 0) : p.depth !== undefined) continue;
     if (kind === 'thumbnail' || kind === 'chamfer' ? p.fillet !== undefined : !(finite(p.fillet) && p.fillet >= 0)) continue;
     if (kind === 'bead' && !((p.fillet as number) > 0)) continue;
     if (typeof r !== 'object' || r === null) continue;
-    const fields = { kind, size: p.size, ...(kind === 'thumbnail' ? { depth: p.depth as number } : kind === 'chamfer' ? {} : { fillet: p.fillet as number }) };
+    const leg = kind === 'chamfer' && p.depth !== undefined && p.depth !== p.size ? { depth: p.depth as number } : {};
+    const fields = { kind, size: p.size, ...(kind === 'thumbnail' ? { depth: p.depth as number } : kind === 'chamfer' ? leg : { fillet: p.fillet as number }) };
     const sym = !profileAsymmetric(fields);
     const facing = sym ? 'face' : (p.facing as 'face' | 'edge');
     // All round (b1): a loop has no ends to read or order, so it is pushed here, never through endOf (which would drop it).
@@ -1580,7 +1597,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const tenonIds = new Set<string>();
   const tenons = validateTenons(b.tenons, tenonIds);
   const dovetails = validateDovetails(b.dovetails);
-  const rectTenons = validateRectTenons(b.rectTenons, tenonIds);
+  const rectTenons = validateRectTenons(b.rectTenons, tenonIds, known);
   const mortises = validateMortises(b.mortises, known);
   // Miter and face biscuit slots share ONE id scope per board (inv 33; the deciders' self-exclusion by id never skips another
   // slot). The miter slots take their ids first.

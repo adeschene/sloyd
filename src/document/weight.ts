@@ -8,6 +8,7 @@ import { keyFills } from './keyedMiters';
 import { hasMiterKeys } from './miterKeys';
 import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
 import { hasWedges, unwedged } from './wedges';
+import { builtRectTenons } from './rectTenons';
 
 /**
  * Weight (weight spec §4; invariant 63): the ONE place it is computed. The wood the MODEL keeps — every body
@@ -30,7 +31,8 @@ import { hasWedges, unwedged } from './wedges';
  *   the tenon's material: a pick both halves store alike, else part A's (fu 900); nothing on a side whose material is the tenon's).
  *   A WEDGE (fu 751) puts its kerfs' wood back: `wedgeFills`, one EMPTY fill of NEGATIVE volume per part with a built wedged
  *   tenon (gated on `hasWedges`), its unwedged twin's wood less its own, so the part weighs what the twin does, at its own
- *   density (nothing when it has none).
+ *   density (nothing when it has none); a tenon whose wedges are a picked wood (fu 1053) adds a second fill moving its own kerf
+ *   wood to that wood.
  * - Hardware (fu 522): a SEPARATE term, `hardwareWeight` (counts from `hardware.ts`, inv 55; each type's per-piece `weight`), added to
  *   the wood by the project line, Plans and Properties (`withHardware`). The WOOD total is the sum of the cut list's groups;
  *   `weightOf`, `weightByMaterial`, `stockWeight(s)` and Buying are wood only.
@@ -82,7 +84,8 @@ export function stripWeight(s: Strip, catalog: MaterialCatalog): number | null {
 
 /** One fill of a part (`jointFills`): cubic inches of its wood a spline, key or loose tenon of `material` fills; `material: null`
  *  an EMPTY slot or kerf (fu 794, 809): the wood is gone and nothing fills it. A NEGATIVE `volume` (always `material: null`) is
- *  wood RESTORED at the part's own density: wedges filling their kerfs (fu 751, `wedgeFills`); every reader is linear in it. */
+ *  wood RESTORED at the part's own density: wedges filling their kerfs (fu 751, `wedgeFills`); every reader is linear in it. A picked
+ *  wedge wood (fu 1053) is an ordinary positive fill of that wood beside it. */
 export type SplineFill = { volume: number; material: string | null };
 /** Every part's fills, by flat board id (`splineFills`); computed ONCE per weighing and passed down. */
 export type SplineFills = ReadonlyMap<string, readonly SplineFill[]>;
@@ -161,18 +164,26 @@ export function jointFills(flat: FlatDocument, loose?: readonly LooseJoint[]): S
 }
 
 /**
- * The wedges' wood (fu 751, wedge pieces spec "Weight"; inv 63), by flat board id: per part with a BUILT wedged tenon, ONE empty
+ * The wedges' wood (fu 751, wedge pieces spec "Weight"; inv 63), by flat board id: per part with a BUILT wedged tenon, one empty
  * fill of NEGATIVE volume, `-(woodVolume(unwedged twin) - woodVolume(part))`: exactly the wood its kerfs carve, by construction
  * (round ends, where a kerf cuts only a chord of the stadium, and any tip or shoulder angle alike). Every fills reader takes
  * `-pounds(volume, own)` for an empty fill, so the wood comes back at the part's own density (nothing when it has none) in
  * `fillDelta` and `weightByMaterial` alike: a wedged part weighs what its unwedged twin does. A faulted tenon draws no kerfs and
- * takes no fill. Both volumes are memoised on the cached geometry, so each distinct part's twin is built once.
+ * takes no fill. Both volumes are memoised on the cached geometry, so each distinct part's twin is built once. Then, per tenon
+ * with a picked `wedgeMaterial` other than the part's (fu 1053), a second fill of that tenon's own kerf wood at the picked wood.
  */
 function wedgeFills(flat: FlatDocument): Map<string, SplineFill[]> {
   const out = new Map<string, SplineFill[]>();
   for (const b of flat.boards) {
     if (!hasWedges(b)) continue;
-    out.set(b.id, [{ volume: -(woodVolume(unwedged(b)) - woodVolume(b)), material: null }]);
+    const fills: SplineFill[] = [{ volume: -(woodVolume(unwedged(b)) - woodVolume(b)), material: null }];
+    // fu 1053 (W6): a tenon whose wedges are a picked wood other than the part's moves ITS kerf wood (that tenon alone unwedged)
+    // to that wood: with the restoring fill above, `pounds(V_t, ρ_wedge)` exactly; a wood with no density is named, partial.
+    for (const t of builtRectTenons(b)) {
+      if (t.wedges === undefined || t.wedgeMaterial === undefined || t.wedgeMaterial === b.material) continue;
+      fills.push({ volume: woodVolume(unwedged(b, t.id)) - woodVolume(b), material: t.wedgeMaterial });
+    }
+    out.set(b.id, fills);
   }
   return out;
 }
