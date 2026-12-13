@@ -1,6 +1,6 @@
 # Drawbore pegs as cut-list pieces (fu 1057) — design
 
-Status: DRAFT 2026-12-13, for the user's approval. The user picked fu 1057 from four candidates, then "Go with derived only".
+Status: APPROVED 2026-12-13 (the user: "Approved, go ahead with the plan"). The user picked fu 1057 from four candidates, then "Go with derived only".
 Short design (a small change). No schema change; rollback free.
 
 ## Why
