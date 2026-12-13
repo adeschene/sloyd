@@ -83,6 +83,12 @@ describe('the Pegs block (fu 1057)', () => {
         expect(p.thickness).toBe(p.width);
       }
       if (units) expect(peg.rows[0]!.line).toMatch(/ mm/);
+      // Independent literal: one through pin, bore 1.5" => blank >= 1.5 + 1 = 2.5" = 63.5 mm; the metric grid is 1 mm, so the
+      // smallest whole-mm length >= 63.5 is 64 mm (= 2.5197" >= 2.5). Pinned by hand, not by ceilToGrid.
+      if (units) {
+        expect(peg.rows[0]!.line).toMatch(/^1 × 64 mm × /);
+        expect(peg.rows[0]!.length).toBeGreaterThanOrEqual(2.5);
+      }
     }
   });
 

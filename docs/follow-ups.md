@@ -14226,3 +14226,6 @@ under itself. Since fu 711. Remedy to weigh: show a select's refusal under its o
 - The folded part in a rough-lumber line: `the 5/16" pegs`.
 - The planing note, once per row: `Pegs, row 7: resaw or plane 3/4" stock to 5/16", then rip the pegs square with the grain along their length`.
 **Status:** open (for the user's eye at the next copy review).
+
+**1069. One builder for the thin-piece blocks (fu 1057 final review, hygiene).** `cutlist.ts` builds the Splines, Keys, Loose tenons, Wedges and Pegs blocks with five near-copies of one collapse-sort-number loop (`pegBlockOf` copies `wedgeBlockOf`). One generic builder would remove the duplication; a refactor across shipped code, so its own round.
+**Status:** open (hygiene; ask first).
