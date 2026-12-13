@@ -93,10 +93,13 @@ describe('schema 56: the wedge wood and fat end on a rect tenon (fu 1053)', () =
     expect(sheetLines(ply({ wedgeMaterial: 'walnut' }))).not.toEqual(sheetLines(ply({})));
     expect(sheetLines(ply({ wedgeMaterial: 'walnut' })).join(' ')).not.toMatch(/wedge/);
   });
-  it('W3: a typed fat end at or below the kerf is the wedges fault (no kerfs, no wedges); above it is fine', () => {
-    expect(rectTenonFaults(apron({ wedgeFat: 1 / 16 }), apron({ wedgeFat: 1 / 16 }).rectTenons![0]!)).toContain('wedges');
-    expect(rectTenonFaults(apron({ wedgeFat: 1 / 32 }), apron({ wedgeFat: 1 / 32 }).rectTenons![0]!)).toContain('wedges');
-    expect(rectTenonFaults(apron({ wedgeFat: 1 / 8 }), apron({ wedgeFat: 1 / 8 }).rectTenons![0]!)).not.toContain('wedges');
+  it('W3: a typed fat end at or below the kerf is the wedge-fat fault (the tenon unbuilt, no wedges); above it is fine', () => {
+    const faults = (t: Partial<RectTenon>) => rectTenonFaults(apron(t), apron(t).rectTenons![0]!);
+    expect(faults({ wedgeFat: 1 / 16 })).toEqual(['wedge-fat']);
+    expect(faults({ wedgeFat: 1 / 32 })).toEqual(['wedge-fat']);
+    expect(faults({ wedgeFat: 1 / 8 })).toEqual([]);
+    // never beside a kerf fault: kerfs that do not fit say so alone
+    expect(faults({ wedgeFat: 1 / 32, wedgeDepth: 2 })).toEqual(['wedges']);
     expect(wedgesOf(flat([apron({ wedgeFat: 1 / 16 })]))).toEqual([]);
   });
   it('W7: unwedged strips all five wedge keys', () => {

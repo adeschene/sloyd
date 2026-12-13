@@ -332,7 +332,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     loose tenon swaps EQUAL volumes at the tenon's material (inv 71), a round one its stadium section, exact. A WEDGED part (fu 751)
     takes one EMPTY fill of NEGATIVE volume, its unwedged twin's wood less its own (`wedgeFills`): **an empty fill of negative volume
     restores wood the bodies carve; every fills reader is linear in volume**, so a wedged part weighs exactly its twin, at its own
-    density (nothing, and nothing named, with none). Buying's weights: `weightByMaterial` (the SAME terms, summing to `weightOf`), the stock BOUGHT only by `stockWeight`/`stockWeights` (the full text).
+    density (nothing, and nothing named, with none); a tenon's picked `wedgeMaterial` (fu 1053) adds a second fill of that tenon's own
+    kerf wood at the picked wood, netting `pounds(V_t, ρ_wedge)`. Buying's weights: `weightByMaterial` (the SAME terms, summing to `weightOf`), the stock BOUGHT only by `stockWeight`/`stockWeights` (the full text).
 
 64. **`stretchPlan` is the ONE stretch decider** (preview and action); nothing stored. The min side is fixed;
     everything past the line moves `+δ` exactly. A spanning part grows on `d`, never on its thickness. Features follow their

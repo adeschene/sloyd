@@ -457,6 +457,14 @@ describe('Wedges and Through (through-tenons spec §6.1)', () => {
     await user.type(fat(), '{Enter}');
     expect('wedgeFat' in rectTenonsOf(stored())[0]!).toBe(false);
   });
+  it('fu 1053 (W3): widening the kerf to a typed fat end is refused at the field in the fat end\'s words', async () => {
+    const user = userEvent.setup();
+    open(wedgedPart({ wedgeFat: 1 / 8 }));
+    const row = () => group('Tenon at the length min end');
+    await type(user, within(row()).getByLabelText('Tenon kerf width'), '1/8');
+    expect(within(row()).getByRole('alert')).toHaveTextContent(rectTenonFaultText('wedge-fat'));
+    expect(rectTenonsOf(stored())[0]!.wedgeKerf).toBe(1 / 16);
+  });
   it('fu 1053: None clears the wood and fat end with the kerfs; with None neither field shows', async () => {
     const user = userEvent.setup();
     open(wedgedPart({ wedgeMaterial: 'walnut', wedgeFat: 0.25 }));

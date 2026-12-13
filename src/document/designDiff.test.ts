@@ -431,6 +431,14 @@ describe('diffDesigns — edge profiles (AI-profiles spec §4.1)', () => {
     expect(lines(mk([W()]), mk([W({ allRound: true, start: 0, end: 0 })]))).toEqual(['Top: roundover on the top/front edge now all round']);
     expect(lines(mk([]), mk([W({ kind: 'ogee', size: 0.5 })]))).toEqual(['Top: 1/2" Roman ogee added on the top/front edge']);
   });
+  it('fu 892: a chamfer reads by its legs — added, made equal, made unequal; never "0\" deep"', () => {
+    const CH = (over: Partial<WorldProfile> = {}) => W({ kind: 'chamfer', start: 2, end: 18, ...over });
+    expect(lines(mk([]), mk([CH({ depth: 0.5 })]))).toEqual(['Top: 1/4" × 1/2" chamfer added on the top/front edge']);
+    expect(lines(mk([]), mk([CH()]))).toEqual(['Top: 1/4" chamfer added on the top/front edge']);
+    expect(lines(mk([CH({ depth: 0.5 })]), mk([CH()]))).toEqual(['Top: chamfer on the top/front edge now 1/4"']);
+    expect(lines(mk([CH()]), mk([CH({ depth: 0.5 })]))).toEqual(['Top: chamfer on the top/front edge now 1/4" × 1/2"']);
+    expect(lines(mk([CH({ depth: 0.5 })]), mk([CH({ size: 0.375, depth: 0.5 })]))).toEqual(['Top: chamfer on the top/front edge now 3/8" × 1/2"']);
+  });
   it('a profile that stays all round is named by its face, without repeating', () => {
     const L = (over: Partial<WorldProfile> = {}) => W({ allRound: true, start: 0, end: 0, ...over });
     expect(lines(mk([L()]), mk([L({ size: 0.375 })]))).toEqual(['Top: roundover all round the top face now 3/8"']);

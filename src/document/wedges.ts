@@ -3,8 +3,9 @@ import { builtRectTenons } from './rectTenons';
 import { ceilToGrid } from './splines';
 
 /**
- * Wedges as cut-list pieces (fu 751, wedge pieces spec): THE one home of a wedge's BLANK. Nothing about a wedge is stored
- * (inv 55's spirit): every wedge is derived from a BUILT wedged rect tenon (`builtRectTenons`: a faulted tenon draws no kerfs
+ * Wedges as cut-list pieces (fu 751, wedge pieces spec): THE one home of a wedge's BLANK. No wedge count, size or product is
+ * stored (inv 55's spirit); the tenon may store only a picked wood and a typed fat end (fu 1053, schema 56: `wedgeMaterial`,
+ * `wedgeFat`), read here. Every wedge is derived from a BUILT wedged rect tenon (`builtRectTenons`: a faulted tenon draws no kerfs
  * and gets no wedges), seated or not. Words are `wedgeText.ts`'; this file imports no `units` (the `→ units` edge rule).
  */
 

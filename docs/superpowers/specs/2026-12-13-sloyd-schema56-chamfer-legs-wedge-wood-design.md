@@ -86,7 +86,7 @@ refuses every project saved at 56; export first.
   - `profilesFor` reads it (finite, ≥ 0; 0 or equal → no key).
   - `sameWorldProfile` already compares `depth`. `refineDesign`'s number set already adds `f.depth`. `designDiff` prints `N deep`.
   - The prompt's chamfer line learns the one sentence.
-  - **`DESIGN_SCHEMA` is unchanged** (a test pins its text), so fu 322's live compile probe is not triggered: the shape is the same,
+  - **`DESIGN_SCHEMA` is unchanged** (`generated.test.ts` already pins its text against a fixture; `generated.ts` is untouched), so fu 322's live compile probe is not triggered: the shape is the same,
     and only the meaning of one number changed for one kind.
 - **C9 Harm one version back:** a 55 build's loader rejects `depth` on any non-thumbnail profile, so it DROPS the whole chamfer on
   load, silently, and the next autosave loses it for good. A 56 file must be refused by a 55 build.
@@ -106,7 +106,9 @@ refuses every project saved at 56; export first.
   - `wedgeMaterial` not a string: the entry is dropped.
   - A string `wedgeMaterial` not in the document's catalog: the KEY is dropped and the tenon kept, as fu 900's rule for a mortise's
     `material`. The loader is handed the same catalog the mortise gate uses.
-- **W3 Fault:** a typed `wedgeFat` at or below `wedgeKerf` is the existing `wedges` fault: a wedge that thin cannot spread the kerf.
+- **W3 Fault:** a typed `wedgeFat` at or below `wedgeKerf` is a fault: a wedge that thin cannot spread the kerf. *Amended in review:* it is
+  its own kind, `wedge-fat`, judged only when the kerfs fit, so widening a kerf past a typed fat end is refused in the fat end's words
+  (`The wedges' fat end must be thicker than the kerf — …`), not the kerfs'.
   The authoring refusal is the field's own: `The fat end must be thicker than the kerf.` A faulted tenon draws no kerfs and gets no
   wedges, as today.
 - **W4 `materialUses`** counts every rect tenon's `wedgeMaterial`: a part's own (root or definition) and a Shape's. Without that,

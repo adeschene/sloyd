@@ -3425,6 +3425,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     adds nothing and names nothing (as `fillDelta` treats the part). A FAULTED wedged tenon draws no kerfs and takes no fill. The term
     is gated on `flat.boards.some(hasWedges)`, so a wedge-free document computes exactly what it did. This supersedes the
     through-tenons spec §10 item 9 for weight; the cut list's `Wedges` block is never weighed itself (its weight is this fill).
+    **A picked wedge wood (fu 1053, schema 56, 2026-12-13)** adds, per BUILT wedged tenon whose `wedgeMaterial` differs from the part's,
+    a SECOND fill `{ volume: V_t, material: wedgeMaterial }`, `V_t` that tenon's own kerf wood (`unwedged(b, t.id)`: that tenon alone
+    unwedged). With the restoring fill it nets exactly `pounds(V_t, ρ_wedge)` in `fillDelta` and `weightByMaterial` alike; a wood with
+    no density takes the wood off at the part's and is named (partial, never a silent undercount). With no pick, or a pick equal to the
+    part's, there is no second fill: weighed exactly as before.
     **By material (fu 524, 2026-12-09):** Buying's per-material weight is `weightByMaterial` (`weight.ts`), `weightOf`'s SAME terms
     attributed to the material whose wood they are (a fill moved as `fillDelta` nets it); its known values sum to `weightOf` and its
     nulls are exactly `unweighed`. Never a second weighing. The Plans sheet prints the cut list's own project line over `weightOf`.

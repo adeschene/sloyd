@@ -20,6 +20,8 @@ The project was created with the app's own `storage.createProject` and then open
 | 9 | The Top's chamfer run → All round (`updateProfile`) | accepted; the chamfer runs all four sides, meeting at the corners, edge leg deeper | PASS (zoomed screenshot) |
 | 10 | Reload | the project reopens at version 56 with `depth: 0.5`, the loop run, `wedgeMaterial: walnut`, `wedgeFat: 0.25` | PASS |
 | 11 | Console | no errors or exceptions across a fresh load | PASS |
+| 12 | Add `Arched apron` (30 × 5 × 3/4 oak, the Curves Arch preset on the width-min side, a 1/4" × 1/2" chamfer End to end on that side) | the run follows the arch (`isSwept` true; no `chamfer-full`), kept by `migrateDocument` before `replaceDocument` | PASS |
+| 13 | Section, side axis at x = 15 (the one writer `setSection`) | the caps (`sectionCaps`, the viewport's own source) cut the legs where they belong. The Top's All round chamfer, on both sides: from y 10.75 at 1/4" in, to y 10.25 at the edge. The arched apron at mid-arch: on the arched edge (z −13.75, the 1-1/4" rise), 1/4" across the face and 1/2" down the edge | PASS, read from the cap polygons, NOT by eye: the wheel did not move this throttled tab's camera. The section is left set in the project for the user to look at |
 
 No paid run: the Refine wire path (C8) is unit-tested both ways (`profileWorld.test.ts`); `DESIGN_SCHEMA` (`generated.ts`) is
 untouched by this round, so fu 322's compile probe is not triggered.

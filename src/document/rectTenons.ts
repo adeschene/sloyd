@@ -286,7 +286,7 @@ function shoulderXs(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<RectTenon, 
 /** The two boxes overlap with positive extent on every dimension (round tenons' `meets`). */
 const meets = (a: Region, z: Region) => DIMENSION_ORDER.every((d) => Math.min(a[d][1], z[d][1]) - Math.max(a[d][0], z[d][0]) > EPS);
 
-export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'haunch' | 'round-haunch' | 'clear';
+export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'wedge-fat' | 'haunch' | 'round-haunch' | 'clear';
 
 /**
  * THE rectangular tenon fault decider (apron tenons spec §3.4), CONSERVATIVE, in order:
@@ -300,6 +300,8 @@ export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'haunch' | '
  * - `wedges` (through-tenons spec §7.1): the wedge fields not all present, a count not 1-3, a depth or kerf not finite and
  *   positive, `wedgeDepth` at or past `length` (the planes are parallel, so exact on every length line), or a slab between
  *   kerfs or at the edges not strictly positive;
+ * - `wedge-fat` (fu 1053, schema 56 spec W3): a typed `wedgeFat` not finite or not thicker than `wedgeKerf` (a wedge that thin
+ *   cannot spread its kerf); judged only on kerfs that fit (never beside `wedges`);
  * - `haunch` (through-tenons spec §4.3, §7.1): the haunch group partial or malformed, `haunchLength` at or past `length`, the
  *   haunch no wider than zero (the tenon's shoulder on that side, less `haunchInset`), or a corner of the haunch's end outside
  *   the stock (an end miter steep enough);
@@ -329,6 +331,7 @@ export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
   if (crosses) out.push('length');
 
   if (wedgesFault(b, t)) out.push('wedges');
+  else if (t.wedgeFat !== undefined && t.wedgeKerf !== undefined && !(Number.isFinite(t.wedgeFat) && t.wedgeFat > t.wedgeKerf)) out.push('wedge-fat');
 
   if (haunchFault(b, t)) out.push('haunch');
 
@@ -347,7 +350,6 @@ function wedgesFault(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): boole
   if (d === undefined || k === undefined || !Number.isFinite(d) || !Number.isFinite(k) || d <= 0 || k <= 0) return true;
   if (d >= t.length) return true;
   // fu 1053 (W3): a typed fat end at or below the kerf cannot spread it.
-  if (t.wedgeFat !== undefined && !(Number.isFinite(t.wedgeFat) && t.wedgeFat > k)) return true;
   return kerfSlabs(b, t).some(([lo, hi]) => !(hi - lo > EPS));
 }
 
