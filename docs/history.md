@@ -9466,3 +9466,14 @@ user said "yes, build both changes". (1) `plated to a 1/4" peg` became `drive th
 word, and the row now gives an instruction like the wedge row's. (2) The planing note says `split or rip the pegs square, the grain
 running straight along their length`: a drawbore peg is bent hard as it is driven, and runout snaps it. The metric `6 mm` for a
 1/4" pin stands (the pin's own block prints the same number).
+
+## One builder for the thin-piece blocks: fu 1069 (merge `6eb87e96`, DEPLOYED 2026-12-13, `index-hEaxSOhP.js`)
+
+The user asked for more follow-ups and picked 1069 (hygiene) from the open ask-first list. `cutlist.ts` had five near-copies of one
+collapse-sort-number loop (Splines, Keys, Loose tenons, Wedges, Pegs); they became one `thinBlock` taking a `ThinBlockSpec` per block,
+and `buildCutList` carries one running row number through the five. The no-op was proved by instrumenting `buildCutList` to log every
+result across the 58 test files that build a cut list (2964 lists, every block present) before and after: byte-identical once generated
+ids are normalised (a first pass moved a round loose tenon's `round` key ahead of `material`; an optional trailing `flags` hook put it
+back). Five mutations of the shared builder each failed the block tests. The first full suite caught `keyedMiters.ts`' `Key` left with
+no production importer (`exports.test.ts`); it became module-private. Full suite 677 files / 19818 + 3 todo; no browser check (the
+capture is stronger evidence for an output-identical change); the user said "merge and deploy".
