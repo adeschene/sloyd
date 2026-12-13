@@ -4278,6 +4278,19 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       member needs; right through when the plan refuses that depth (a member it would break out of). `setDrawbore`'s `depth` writes the same `pinDepth` on every closure member, each
       from its own `pinFrom` face; edits and Fit again keep it. On LINKED legs one stored mortise serves legs at both ends of its across
       axis, so one stored side cannot be outside on both: the other member's stopped pin enters under the other apron, and is noted.
+      **The carry onto a NEW joint (fu 1062):** a planner that creates a seated joint sharing a tenon's or a mortise's storage with a
+      DRAWBORED joint (Add apron onto a pinned leg Shape's mortise; Mortise to fit, or Fit again's new mortise, on a pinned shared
+      tenon) pins it in the SAME edit (one undo entry): `drawborePlan.ts` `carryDrawbore(before, after)`. A joint is NEW when it is
+      seated in `after` and its two halves' world ids and feature ids were not a seated joint of `before`; only a new joint that reads
+      `half` is a target (a pre-existing half joint never is; one in the same closure as a new joint is pinned with it, as a
+      member, as the user's own pin of any member would pin it), and only from a closure member (`drawboreClosure`, the ONE
+      walk) that reads `drawbored` (a half has no draw to copy). The copy is `drawborePlan` TARGETING THAT SOURCE with its own spec
+      read off its world halves (exactly what the plan writes on its target, so no frame is converted; every member, the new one
+      included, is written by the plan's own D6/D11 rules). Accepted only when the plan does not refuse, keeps every pin already
+      stored (offsets to 1e-9) and leaves the new joint drawbored; otherwise the new joint stays half (noted) and the action is NEVER
+      refused for it. Only planners carry (`addApron`, `fitApron`, `mortiseToFit`): a hand-placed tenon or mortise, a move, a link,
+      a paste or a duplicate that happens to seat a joint is a placement, and the user pins it (the list is `store.ts`' comment at
+      `setDrawbore`).
 
 68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`; `through` and `material`, schema 40); `miterSlots.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault

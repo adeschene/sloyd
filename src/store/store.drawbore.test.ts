@@ -17,7 +17,7 @@ import { mortiseFaults, mortisePinFaults, mortisePinHole, mortisesOf } from '../
 import { boreHull, hullsMeet } from '../document/hulls';
 import { defaultPinOffset } from '../document/drawbore';
 import { defaultPinPlace, pinMouthCover } from '../document/pinPlace';
-import { defaultDrawborePlace } from '../document/drawborePlan';
+import { defaultDrawborePlace, type DrawboreSpec } from '../document/drawborePlan';
 import { worldBox } from '../document/designCheck';
 import type { Region } from '../document/types';
 import { rectTenonsOf, tenonOffset, tenonPinFaults } from '../document/rectTenons';
@@ -273,20 +273,20 @@ describe('the closure (spec D6): every joint sharing a stored tenon or mortise',
   });
 });
 
-describe('the closure through a shared TENON (spec D6): linked aprons between unlinked legs', () => {
-  /** The plain table with front and back aprons, the two aprons made ONE Shape (the back a mirrored user turned 180°, so its
-   *  tenons sit toward its own outside); the legs unlinked, so each joint's mortise is its own leg's. */
-  const linkedAprons = () => {
-    let d = addApron(addApron(linkedTableDocument(false), 'Front left', 'Front right'), 'Back left', 'Back right');
-    const front = d.boards.find((b) => b.name === 'Apron') as Board;
-    const back = d.boards.find((b) => b.name === 'Apron (1)') as Board;
-    const shape = { id: 'S', ...Object.fromEntries([...SHARED_KEYS].filter((k) => k in front).map((k) => [k, (front as unknown as Record<string, unknown>)[k]])) };
-    const user = (b: Board, over: object) => ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 'S', ...over }) as unknown as StoredBoard;
-    d = migrateDocument({ ...d, shapes: [shape as unknown as Shape],
-      boards: d.boards.map((b) => (b === front ? user(front, {}) : b === back ? user(back, { rotation: 180, mirrored: true }) : b)) });
-    return d;
-  };
+/** The plain table with front and back aprons, the two aprons made ONE Shape (the back a mirrored user turned 180°, so its
+ *  tenons sit toward its own outside); the legs unlinked, so each joint's mortise is its own leg's. */
+const linkedAprons = () => {
+  let d = addApron(addApron(linkedTableDocument(false), 'Front left', 'Front right'), 'Back left', 'Back right');
+  const front = d.boards.find((b) => b.name === 'Apron') as Board;
+  const back = d.boards.find((b) => b.name === 'Apron (1)') as Board;
+  const shape = { id: 'S', ...Object.fromEntries([...SHARED_KEYS].filter((k) => k in front).map((k) => [k, (front as unknown as Record<string, unknown>)[k]])) };
+  const user = (b: Board, over: object) => ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 'S', ...over }) as unknown as StoredBoard;
+  d = migrateDocument({ ...d, shapes: [shape as unknown as Shape],
+    boards: d.boards.map((b) => (b === front ? user(front, {}) : b === back ? user(back, { rotation: 180, mirrored: true }) : b)) });
+  return d;
+};
 
+describe('the closure through a shared TENON (spec D6): linked aprons between unlinked legs', () => {
   /** The shared-tenon closure with both side aprons: every leg is a corner. */
   const withSides = () => addApron(addApron(linkedAprons(), 'Front left', 'Back left'), 'Front right', 'Back right');
   /** The panel's from-None flow on the front apron's joint in Front left: the offset, then the closure-wide side and depth. */
@@ -700,22 +700,216 @@ describe('D11: a closure that cannot line up (DRAWBORE_TWO_PLACES)', () => {
   });
 });
 
-describe('Add apron onto a leg whose Shape mortise is already pinned (task step 9)', () => {
-  it('the cut-tenon plan reuses the pinned mortise (no twin appended, no refusal); the new joint reads half (a D6 closure gap)', () => {
+// ---- The carry onto a NEW joint (fu 1062: `carryDrawbore`, run inside the planner's ONE edit) ----
+
+/** Add apron through the STORE at the panel defaults (the test-local `addApron`'s numbers), between the parts named `a` and `b`. */
+const storeApron = (a: string, b: string) => {
+  const d = s().doc;
+  const ids = pairNamed(d, a, b);
+  const base = { joint: 'tenons' as const, top: defaultTop(d, ids), width: 3, thickness: 0.75, tenon: defaultTenon(0.75, d.units) };
+  const offset = defaultTenonOffset(d, ids, base);
+  return s().addApron(ids, { ...base, offset, tenonLength: defaultTenonLength(d, ids, { ...base, offset }) });
+};
+/** The joint of `f` whose key (`jointKey`) is `k`. */
+const byKey = (f: FlatDocument, k: string) => mortiseJoints(f).find((j) => jointKey(f, j) === k);
+/** Every world part's tenons and mortises in `f`, by part id (to see that nothing else changed). */
+const features = (f: FlatDocument) => f.boards.map((b) => ({ id: b.id, rectTenons: rectTenonsOf(b), mortises: mortisesOf(b) }));
+
+describe('Add apron onto a leg whose Shape mortise is already pinned (fu 1062: the new joint takes the pin)', () => {
+  /** The linked table (one leg Shape) with the front apron, its Front left joint pinned at a 1/2" offset. */
+  const pinnedFront = () => {
     setup(addApron(linkedTableDocument(true), 'Front left', 'Front right'));
     const f0 = flat();
     const { a, t } = halves(f0, jointAt(f0, 'Front left'));
     expect(s().setDrawbore(a.id, t.id, { ...SPEC, offset: 0.5 })).toBeNull();
+    useStore.setState({ past: [] });
+    return { a, t };
+  };
+
+  it('the cut-tenon plan reuses the pinned mortise (no twin appended, no refusal); the new joint reads DRAWBORED, one undo entry', () => {
+    pinnedFront();
     const before = flat().boards.find((b) => b.name === 'Back left')!;
-    const d = addApron(s().doc, 'Back left', 'Back right');
-    const f = flatDocument(d);
+    const doc0 = s().doc;
+    const front0 = jointKey(flat(), jointAt(flat(), 'Front left'));
+    const frontHalves0 = halves(flat(), byKey(flat(), front0)!);
+    expect(storeApron('Back left', 'Back right')).toBeNull();
+    expect(s().past).toHaveLength(1);
+    const f = flat();
     const leg = f.boards.find((b) => b.name === 'Back left')!;
     expect(mortisesOf(leg).map((m) => m.id)).toEqual(mortisesOf(before).map((m) => m.id));
     const back = jointOf(f, 'Apron (1)', 'Back left');
     const pinned = mortisesOf(before).find((m) => m.pinDiameter !== undefined)!;
     expect(back.mortise).toBe(pinned.id);
-    // The new apron's tenon carries no pin: the joint is pinned on one side only until it is pinned (the closure is not re-run by Add apron).
+    expect(stateOf(f, back)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+    expectDrawn(f, back, 1 / 16);
+    const h = halves(f, back);
+    expect([h.t.pinDiameter, h.t.pinAt]).toEqual([1 / 4, 1 / 4]);
+    // The shared mortise and the source joint are untouched.
+    expect(h.m).toEqual(pinned);
+    expect(halves(f, byKey(f, front0)!)).toEqual(frontHalves0);
+    // Undo removes the apron and its pin together.
+    s().undo();
+    expect(s().doc).toBe(doc0);
+  });
+
+  it('a HALF source copies nothing: the front apron\'s tenon pin stripped, the new back joint stays half', () => {
+    const { a, t } = pinnedFront();
+    const d = s().doc;
+    setup({ ...d, boards: (d.boards as Board[]).map((b) => (b.id !== a.id ? b
+      : { ...b, rectTenons: rectTenonsOf(b).map((x) => { if (x.id !== t.id) return x; const { pinDiameter: _d, pinAt: _a, pinOffset: _o, ...rest } = x; return rest; }) })) });
+    expect(stateOf(flat(), jointAt(flat(), 'Front left'))).toEqual({ state: 'half' });
+    expect(storeApron('Back left', 'Back right')).toBeNull();
+    const f = flat();
+    const back = jointOf(f, 'Apron (1)', 'Back left');
     expect(stateOf(f, back)).toEqual({ state: 'half' });
+    expect(halves(f, back).t.pinDiameter).toBeUndefined();
+  });
+
+  it('a PRE-EXISTING half joint stays half: only a joint the action creates takes the pin', () => {
+    pinnedFront();
+    // The back apron added past the store (the document-level plan): its joint reads half, as before fu 1062.
+    setup(addApron(s().doc, 'Back left', 'Back right'));
+    const back0 = jointKey(flat(), jointOf(flat(), 'Apron (1)', 'Back left'));
+    expect(stateOf(flat(), byKey(flat(), back0)!)).toEqual({ state: 'half' });
+    // A further apron through the store (the right side): new joints, none on the pinned closure; the old half one is left alone.
+    expect(storeApron('Front right', 'Back right')).toBeNull();
+    const f = flat();
+    expect(stateOf(f, byKey(f, back0)!)).toEqual({ state: 'half' });
+    expect(halves(f, byKey(f, back0)!).t.pinDiameter).toBeUndefined();
+  });
+});
+
+describe('a closure whose stored pins already disagree (fu 1062: `keepsEveryPin`)', () => {
+  it('a new joint on it takes no pin: the carry would re-write the other member\'s tenon, so nothing is carried', () => {
+    // Linked legs, Back left and Back right MIRRORED users turned 180°: one stored mortise seats both ends of each side apron.
+    const d = linkedTableDocument(true);
+    const boards = (d.boards as Board[]).map((b) => (b.name === 'Back left' || b.name === 'Back right' ? { ...b, rotation: 180 as const, mirrored: true as const } : b));
+    setup(addApron({ ...d, boards }, 'Front left', 'Back left'));
+    const f0 = flat();
+    const [j1, j2] = mortiseJoints(f0);
+    expect(j1!.mortise).toBe(j2!.mortise);
+    const { a, t } = halves(f0, j1!);
+    expect(s().setDrawbore(a.id, t.id, SPEC)).toBeNull();
+    // As loaded (the loader keeps it): the side apron's other tenon bored 1/16 nearer its shoulder, a 1/8" draw. Both drawbored.
+    const other = halves(flat(), j2!).t;
+    const doc = s().doc;
+    setup({ ...doc, boards: (doc.boards as Board[]).map((b) => (b.id !== a.id ? b
+      : { ...b, rectTenons: rectTenonsOf(b).map((x) => (x.id === other.id ? { ...x, pinAt: 3 / 16 } : x)) })) });
+    const f1 = flat();
+    expect(mortiseJoints(f1).map((j) => stateOf(f1, j))).toEqual([{ state: 'drawbored', draw: 1 / 16 }, { state: 'drawbored', draw: 1 / 8 }]);
+    const pinned = features(f1);
+    // The right side apron through the store reuses that stored mortise at both its ends: two NEW half joints on the closure.
+    expect(storeApron('Front right', 'Back right')).toBeNull();
+    const f = flat();
+    const fresh = mortiseJoints(f).filter((j) => f.boards[j.tenonPart]!.id !== a.id);
+    expect(fresh).toHaveLength(2);
+    for (const j of fresh) {
+      expect(j.mortise).toBe(j1!.mortise);
+      expect(stateOf(f, j)).toEqual({ state: 'half' });
+    }
+    // Every pin already stored is as it was (the 1/8" draw included).
+    expect(features(f).filter((x) => pinned.some((p) => p.id === x.id))).toEqual(pinned);
+  });
+});
+
+describe('Mortise to fit on a pinned SHARED tenon (fu 1062): linked aprons, unlinked legs, the mate a MIRRORED user', () => {
+  /** `doc`, Back left's mortise (the back apron's seat) removed through the store; the back apron's id and its seated tenon's id. */
+  const unseatBack = (doc: SloydDocument) => {
+    setup(doc);
+    const f0 = flat();
+    const mate = halves(f0, jointOf(f0, 'Apron (1)', 'Back left'));
+    s().removeMortise(mate.b.id, mate.m.id);
+    expect(jointOf(flat(), 'Apron (1)', 'Back left')).toBeUndefined();
+    useStore.setState({ past: [] });
+    return { apron: mate.a.id, tenon: mate.t.id, leg: mate.b.id };
+  };
+  const pinFront = (spec: DrawboreSpec) => {
+    const f0 = flat();
+    const { a, t } = halves(f0, jointOf(f0, 'Apron', 'Front left'));
+    expect(s().setDrawbore(a.id, t.id, spec)).toBeNull();
+    useStore.setState({ past: [] });
+  };
+
+  it('the new mortise takes the closure\'s pin (back-projected onto the shared tenon), drawbored, one undo entry', () => {
+    const { apron, tenon } = unseatBack(linkedAprons());
+    pinFront({ ...SPEC, offset: 0.5, from: 'max' });
+    const f1 = flat();
+    const front = halves(f1, jointOf(f1, 'Apron', 'Front left'));
+    const doc0 = s().doc;
+    expect(s().mortiseToFit(apron, tenon)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    const f = flat();
+    const back = jointOf(f, 'Apron (1)', 'Back left');
+    expect(stateOf(f, back)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+    expectDrawn(f, back, 1 / 16);
+    const h = halves(f, back);
+    expect([h.m.pinDiameter, h.m.pinAt, h.m.pinFrom]).toEqual([1 / 4, 5 / 16, 'max']);
+    expect(Math.abs(h.m.pinOffset!)).toBeCloseTo(0.5, 12);
+    expect(halves(f, jointOf(f, 'Apron', 'Front left'))).toEqual(front);
+    s().undo();
+    expect(s().doc).toBe(doc0);
+  });
+
+  it('the SOURCE a mirrored user: the back apron\'s joint pinned, Front left\'s mortise re-made by Mortise to fit takes its pin', () => {
+    setup(linkedAprons());
+    const f0 = flat();
+    const front = halves(f0, jointOf(f0, 'Apron', 'Front left'));
+    s().removeMortise(front.b.id, front.m.id);
+    const f1 = flat();
+    const mate = halves(f1, jointOf(f1, 'Apron (1)', 'Back left'));
+    expect(s().setDrawbore(mate.a.id, mate.t.id, { ...SPEC, offset: 0.5 })).toBeNull();
+    const source = halves(flat(), jointOf(flat(), 'Apron (1)', 'Back left'));
+    useStore.setState({ past: [] });
+    expect(s().mortiseToFit(front.a.id, front.t.id)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    const f = flat();
+    const again = jointOf(f, 'Apron', 'Front left');
+    expect(stateOf(f, again)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+    expectDrawn(f, again, 1 / 16);
+    const h = halves(f, again);
+    expect([h.m.pinDiameter, h.m.pinAt, h.m.pinFrom]).toEqual([1 / 4, 5 / 16, 'min']);
+    expect(Math.abs(h.m.pinOffset!)).toBeCloseTo(0.5, 12);
+    expect(halves(f, jointOf(f, 'Apron (1)', 'Back left'))).toEqual(source);
+  });
+
+  it('Fit again on a moved apron: its re-seated joint (unseated before the refit) takes the shared tenon\'s pin', () => {
+    setup(linkedAprons());
+    const f0 = flat();
+    const front = halves(f0, jointOf(f0, 'Apron', 'Front left'));
+    // The front apron lowered 1" by hand: unseated at both legs; then the back apron's joint pinned (the shared tenon with it).
+    expect(s().updateBoard(front.a.id, { position: [front.a.position[0], front.a.position[1] - 1, front.a.position[2]] })).toBeUndefined();
+    expect(jointOf(flat(), 'Apron', 'Front left')).toBeUndefined();
+    const f1 = flat();
+    const mate = halves(f1, jointOf(f1, 'Apron (1)', 'Back left'));
+    expect(s().setDrawbore(mate.a.id, mate.t.id, { ...SPEC, offset: 0.5 })).toBeNull();
+    const source = halves(flat(), jointOf(flat(), 'Apron (1)', 'Back left'));
+    useStore.setState({ past: [] });
+    expect(s().fitApron(front.a.id)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    const f = flat();
+    const again = jointOf(f, 'Apron', 'Front left');
+    expect(again).toBeDefined();
+    expect(stateOf(f, again)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+    expectDrawn(f, again, 1 / 16);
+    expect(halves(f, jointOf(f, 'Apron (1)', 'Back left'))).toEqual(source);
+  });
+
+  it('a copy that would fault in the new member is not written: the action succeeds, the joint stays half, nothing else changed', () => {
+    // Both side aprons (every leg a corner): a pin stopped at 1-1/16 from max suits Front left alone; Back left's re-made mortise
+    // needs 1-5/16 (the closure-wide case above), so the copy would stop short there.
+    const { apron, tenon, leg } = unseatBack(addApron(addApron(linkedAprons(), 'Front left', 'Back left'), 'Front right', 'Back right'));
+    pinFront({ ...SPEC, from: 'max', depth: 1.0625 });
+    const f0 = flat();
+    expect(s().mortiseToFit(apron, tenon)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    const f = flat();
+    const back = jointOf(f, 'Apron (1)', 'Back left');
+    expect(stateOf(f, back)).toEqual({ state: 'half' });
+    const h = halves(f, back);
+    expect(h.m.pinDiameter).toBeUndefined();
+    // Nothing but the new mortise: every part's features as before, Back left's but for the one added.
+    const now = features(f).map((x) => (x.id === leg ? { ...x, mortises: x.mortises.filter((m) => m.id !== h.m.id) } : x));
+    expect(now).toEqual(features(f0));
   });
 });
 
