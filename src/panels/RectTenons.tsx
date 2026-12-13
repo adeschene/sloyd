@@ -23,6 +23,7 @@ import { AutoField } from './SplineMiters';
 import { DimensionField } from './DimensionField';
 import { cap } from '../document/textCase';
 import { EPS } from '../document/tolerance';
+import { defaultPinOffset } from '../document/drawbore';
 
 type End = RectTenon['end'];
 const ENDS: readonly End[] = ['min', 'max'];
@@ -236,6 +237,9 @@ function suggestedPin(t: RectTenon, units: Units): number {
  * mortise's across dimension's two sides, in the mortised part's face words). Every change sends the WHOLE spec to the store's
  * `setDrawbore` (the closure, one undo entry); a select's refusal shows on the section's alert, a field's at the field. Picking a
  * diameter from None takes the defaults (D7): From the shoulder half the tenon's length, at most 1/2"; Draw 1/16"; the min side.
+ * `Along the mortise` (D11) edits the mortise pin's `pinOffset`, signed (away from the mortise's `alongFrom` end; the tenon's
+ * own offset is computed by the store, never typed); from None it defaults through `defaultPinOffset` (0, else a quarter of the
+ * mortise either way, so a corner leg's second pin clears the first).
  * A pin on one side only reads its side's numbers, the rest at the defaults. The joint's state is noted (`drawboreText`).
  */
 function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onRefused: (r: string | null) => void }) {
@@ -250,9 +254,10 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const at = m.pinAt ?? (t.pinAt !== undefined ? t.pinAt + DEFAULT_DRAW : firstAt);
   const draw = m.pinAt !== undefined && t.pinAt !== undefined ? m.pinAt - t.pinAt : DEFAULT_DRAW;
   const from: CutFrom = m.pinFrom ?? 'min';
+  const offset = m.pinOffset ?? 0;
   const across = acrossOf(m);
-  const send = (patch: Partial<{ diameter: number; at: number; draw: number; from: CutFrom }>) =>
-    setDrawbore(a.id, t.id, { diameter: diameter ?? suggestedPin(t, units), at, draw, from, ...patch });
+  const send = (patch: Partial<{ diameter: number; at: number; draw: number; from: CutFrom; offset: number }>) =>
+    setDrawbore(a.id, t.id, { diameter: diameter ?? suggestedPin(t, units), at, draw, from, offset, ...patch });
   const suggested = suggestedPin(t, units);
   const listed = diameter === undefined || PIN_DIAMETERS.some((d) => Math.abs(d - diameter) <= EPS) ? [...PIN_DIAMETERS] : [...PIN_DIAMETERS, diameter].sort((x, y) => x - y);
   const state = drawbore(a, t, b, m);
@@ -262,7 +267,8 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
         <label htmlFor={pinId}>{DT.pin}</label>
         <select id={pinId} className="input" value={diameter === undefined ? '' : String(listed.find((d) => Math.abs(d - diameter) <= EPS))}
           onChange={(e) => onRefused(e.target.value === '' ? setDrawbore(a.id, t.id, null)
-            : diameter === undefined ? send({ diameter: Number(e.target.value), at: firstAt, draw: DEFAULT_DRAW, from: 'min' })
+            : diameter === undefined ? send({ diameter: Number(e.target.value), at: firstAt, draw: DEFAULT_DRAW, from: 'min',
+              offset: defaultPinOffset(b, m, { diameter: Number(e.target.value), at: firstAt, from: 'min' }) })
               : send({ diameter: Number(e.target.value) }))}>
           <option value="">{DT.none}</option>
           {listed.map((d) => <option key={d} value={String(d)}>{drawborePinOption(formatLength(d, units), Math.abs(d - suggested) <= EPS)}</option>)}
@@ -270,6 +276,7 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
       </div>
       {diameter !== undefined && <DimensionField label={DT.at} value={at} units={units} onCommit={(v) => send({ at: v }) ?? undefined} />}
       {diameter !== undefined && <DimensionField label={DT.draw} value={draw} units={units} allowNegative onCommit={(v) => send({ draw: v }) ?? undefined} />}
+      {diameter !== undefined && <DimensionField label={DT.along} value={offset} units={units} allowNegative onCommit={(v) => send({ offset: v }) ?? undefined} />}
       {diameter !== undefined && (
         <div className="field">
           <label htmlFor={fromId}>{DT.from}</label>

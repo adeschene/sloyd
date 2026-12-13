@@ -347,6 +347,10 @@ export interface RectTenon {
    *  its centre `pinAt` (> 0) from the shoulder toward the tip, square through the tenon's thickness. Both keys or none. */
   pinDiameter?: number;
   pinAt?: number;
+  /** The tenon pin's centre offset across the tenon's WIDTH from its centre, positive AWAY from the `widthFrom` side (so a mirror's
+   *  `widthFrom` flip keeps it in place; drawbore pins spec D11, schema 57). Never typed: `setDrawbore` COMPUTES it so the tenon's
+   *  bore lines up with its mortise's. Present only beside the pin group, finite and non-zero (0 writes no key). */
+  pinOffset?: number;
 }
 
 /**
@@ -454,6 +458,10 @@ export interface Mortise {
   pinDiameter?: number;
   pinAt?: number;
   pinFrom?: CutFrom;
+  /** The mortise pin's centre offset along the mortise's LONG span from its centre, positive AWAY from the `alongFrom` end (so
+   *  `mirrorMortise`'s `alongFrom` flip keeps it in place; drawbore pins spec D11, schema 57): two pins in one part at one height
+   *  stagger. Present only beside the pin group, finite and non-zero (0 writes no key). */
+  pinOffset?: number;
 }
 
 /**

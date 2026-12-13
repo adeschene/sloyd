@@ -16,13 +16,13 @@ import { HOLE_SEGMENTS, type Hole } from './holes';
  */
 export const RECT_TENON_FIELDS = {
   end: true, length: true, width: true, widthFrom: true, widthInset: true, thickness: true, thicknessFrom: true, thicknessInset: true,
-  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeMaterial: true, wedgeFat: true, haunchFrom: true, haunchInset: true, haunchLength: true, ends: true, pinDiameter: true, pinAt: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeMaterial: true, wedgeFat: true, haunchFrom: true, haunchInset: true, haunchLength: true, ends: true, pinDiameter: true, pinAt: true, pinOffset: true,
 } as const satisfies Record<Exclude<keyof RectTenon, 'id'>, true>;
 
 const KEYS = Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[];
 /** The fields every tenon has, in the positional form of schema 37; a later field is appended BY NAME and only when present
  *  (the `HOLE_FIELDS` head precedent, inv 40), so an entry without them keeps its old string. */
-const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'wedgeMaterial', 'wedgeFat', 'pinDiameter', 'pinAt'] as const;
+const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'wedgeMaterial', 'wedgeFat', 'pinDiameter', 'pinAt', 'pinOffset'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
@@ -500,37 +500,46 @@ function shoulderU(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon): ((y: 
   return (y, z) => k * (-(sh.n[1] * y + sh.n[2] * z + sh.d) / sh.n[0]);
 }
 
+/** The pin's centre across the width, board-local (D11): the width's centre moved `pinOffset` (absent = 0) AWAY from the `widthFrom`
+ *  side, so a mirror's `widthFrom` flip keeps the bore in place. */
+function pinY(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): number {
+  const s = sectionOf(b, t);
+  return (s.width[0] + s.width[1]) / 2 + (t.widthFrom === 'min' ? 1 : -1) * (t.pinOffset ?? 0);
+}
+
 /**
  * A pinned tenon's bore as a `Hole` (spec D1, D5), board-local, NOT judged (`tenonPinFaults` decides; `pinHoles` draws only a clean
- * pin on a BUILT tenon): a bore of `pinDiameter` centred on the tenon's width, its centre `pinAt` from the shoulder toward the tip
- * (the shoulder read at the section's centre: on a mitred end the shoulder is parallel to the tip, never square to the bore), square
- * through the tenon's THICKNESS only: its mouth ON the tenon's min-thickness cheek, its exit on the other cheek (`through`, `depth`
- * and `reach` the tenon's thickness), never in the shoulder's waste. Row `pin:<tenon id>`, index 0. Null for an unpinned tenon
- * or an end with no tip.
+ * pin on a BUILT tenon): a bore of `pinDiameter` centred on the tenon's width moved `pinOffset` across it (D11, `pinY`), its centre
+ * `pinAt` from the shoulder toward the tip (the shoulder read at the bore's own width line and the section's thickness centre: on a
+ * mitred end the shoulder is parallel to the tip, never square to the bore), square through the tenon's THICKNESS only: its mouth ON
+ * the tenon's min-thickness cheek, its exit on the other cheek (`through`, `depth` and `reach` the tenon's thickness), never in the
+ * shoulder's waste. Row `pin:<tenon id>`, index 0. Null for an unpinned tenon or an end with no tip.
  */
 export function tenonPinHole(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon): Hole | null {
   if (t.pinDiameter === undefined || t.pinAt === undefined) return null;
   const u = shoulderU(b, t);
   if (!u) return null;
   const s = sectionOf(b, t);
-  const y = (s.width[0] + s.width[1]) / 2;
+  const y = pinY(b, t);
   const k = t.end === 'max' ? 1 : -1;
   const x = k * (u(y, (s.thickness[0] + s.thickness[1]) / 2) + t.pinAt);
   const depth = s.thickness[1] - s.thickness[0];
   return { row: `pin:${t.id}`, index: 0, axis: 'thickness', dir: 1, centre: [x, y, s.thickness[0]], radius: t.pinDiameter / 2, depth, through: true, bit: [0, 0, 1], reach: depth };
 }
 
-export type TenonPinFault = 'leaves-tenon' | 'too-wide';
+export type TenonPinFault = 'leaves-tenon' | 'too-wide' | 'off-centre';
 
 /**
- * THE tenon pin decider (drawbore pins spec D4), NEVER a kind of `rectTenonFaults` (a tenon fault would unbuild the tenon,
+ * THE tenon pin decider (drawbore pins spec D4, D11), NEVER a kind of `rectTenonFaults` (a tenon fault would unbuild the tenon,
  * `builtRectTenons`): the pin is judged on its own and a faulted pin draws no bore. Empty for an unpinned tenon. In order:
  * - `leaves-tenon`: the bore leaves the tenon along its length: `pinAt − r ≤ 0` (it would cut the shoulder) or `pinAt + r ≥`
  *   the tenon's length, less `wedgeDepth` on a wedged tenon (it would meet the kerfs); on a mitred end judged at the bore's four
- *   extreme corners (`y = centre ± r`, both cheeks: the planes are linear, so exact), which on a square end is exactly those two
- *   sums; or a pin number not finite and positive, or an end with no tip;
+ *   extreme corners (`y = pinY ± r`, both cheeks: the planes are linear, so exact), which on a square end is exactly those two
+ *   sums; or a pin number not finite and positive (an offset not finite), or an end with no tip;
  * - `too-wide`: `pinDiameter ≥` the tenon's width (a ROUND-edged tenon's flat cheek, `width − thickness`, and any pin when its
- *   thickness is not the shorter side: the bore's mouths would lie on the rounded edges; Claude's call, beyond the spec).
+ *   thickness is not the shorter side: the bore's mouths would lie on the rounded edges; Claude's call, beyond the spec);
+ * - `off-centre` (D11): not too wide, but `|pinOffset| + r ≥` half that flat width: the bore would run out of the tenon's side
+ *   (or onto a round edge).
  */
 export function tenonPinFaults(b: Board, t: RectTenon): TenonPinFault[] {
   if (!hasTenonPin(t)) return [];
@@ -538,11 +547,11 @@ export function tenonPinFaults(b: Board, t: RectTenon): TenonPinFault[] {
   const d = t.pinDiameter as number, a = t.pinAt as number;
   const r = d / 2;
   const u = shoulderU(b, t);
-  const numbers = [d, a].every((x) => Number.isFinite(x) && x > 0);
+  const numbers = [d, a].every((x) => Number.isFinite(x) && x > 0) && Number.isFinite(t.pinOffset ?? 0);
   if (!numbers || !u) out.push('leaves-tenon');
   else {
     const s = sectionOf(b, t);
-    const y = (s.width[0] + s.width[1]) / 2;
+    const y = pinY(b, t);
     const uc = u(y, (s.thickness[0] + s.thickness[1]) / 2) + a;
     const us = [y - r, y + r].flatMap((yy) => s.thickness.map((z) => u(yy, z)));
     const reach = t.length - (t.wedges !== undefined ? (t.wedgeDepth ?? 0) : 0);
@@ -550,6 +559,7 @@ export function tenonPinFaults(b: Board, t: RectTenon): TenonPinFault[] {
   }
   const flat = t.ends === 'round' ? (t.width > t.thickness ? t.width - t.thickness : 0) : t.width;
   if (!(d < flat - EPS)) out.push('too-wide');
+  else if (!(Math.abs(t.pinOffset ?? 0) + r < flat / 2 - EPS)) out.push('off-centre');
   return out;
 }
 

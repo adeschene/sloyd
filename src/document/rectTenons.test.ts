@@ -19,7 +19,7 @@ const hi: RectTenon = { id: 'r2', end: 'max', length: 1.25, width: 1.5, widthFro
 
 describe('rect tenons: the stored form (apron tenons spec §3.1)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'wedgeMaterial', 'wedgeFat', 'width', 'widthFrom', 'widthInset', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'pinDiameter', 'pinAt'].sort());
+    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'wedgeMaterial', 'wedgeFat', 'width', 'widthFrom', 'widthInset', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends', 'pinDiameter', 'pinAt', 'pinOffset'].sort());
   });
   it('a part with no key reads as none', () => {
     const b = createBoard({ name: 'Leg' });
@@ -379,7 +379,7 @@ describe('wedge kerf fields (through-tenons spec §4.2, schema 38)', () => {
     expect(sameRectTenon(lo, w)).toBe(false);
     expect(sameRectTenon(w, { ...w, id: 'z' } as Omit<RectTenon, 'id'>)).toBe(true);
     for (const patch of [{ wedges: 3 }, { wedgeDepth: 0.75 }, { wedgeKerf: 0.0625 }]) expect(sameRectTenon(w, { ...w, ...patch } as RectTenon), JSON.stringify(patch)).toBe(false);
-    expect(Object.keys(RECT_TENON_FIELDS)).toEqual(expect.arrayContaining(['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'pinDiameter', 'pinAt']));
+    expect(Object.keys(RECT_TENON_FIELDS)).toEqual(expect.arrayContaining(['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'pinDiameter', 'pinAt', 'pinOffset']));
   });
   it('mirrors keep the wedge fields unchanged along every dimension; lower is the exact inverse', () => {
     for (const d of DIMS) {

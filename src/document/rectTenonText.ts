@@ -158,7 +158,9 @@ function tenonExtras(b: Board, t: RectTenon, units: Units, vertical: boolean): s
   const haunch = t.haunchFrom === undefined || t.haunchLength === undefined ? ''
     : `, with a ${f(t.haunchLength)} haunch${(t.haunchInset ?? 0) > 0 ? ` stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
   // Drawbore pins spec D9 (fu 711; a draft for the copy review): the tenon's bore, from the shoulder.
-  const pin = t.pinDiameter === undefined || t.pinAt === undefined ? '' : `, bored for a ${f(t.pinDiameter)} pin ${f(t.pinAt)} from the shoulder`;
+  // D11: a bore off the width's centre says by how much (the draft words: the bench needs the mark, not the sign).
+  const pin = t.pinDiameter === undefined || t.pinAt === undefined ? ''
+    : `, bored for a ${f(t.pinDiameter)} pin ${f(t.pinAt)} from the shoulder${t.pinOffset ? `, ${f(Math.abs(t.pinOffset))} off centre` : ''}`;
   return `${kerfs}${haunch}${pin}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
@@ -173,6 +175,7 @@ export function tenonPinFaultText(f: TenonPinFault): string {
   switch (f) {
     case 'leaves-tenon': return "The pin's bore would run out of the tenon — move it nearer the middle of the tenon's length.";
     case 'too-wide': return 'The pin is too fat for the tenon — choose a smaller pin.';
+    case 'off-centre': return "The pin's bore would run out of the side of the tenon — move it nearer the middle of the tenon's width.";
   }
 }
 
@@ -181,8 +184,9 @@ export function mortisePinFaultText(f: MortisePinFault): string {
   switch (f) {
     case 'leaves-mortise': return "The pin's bore would run out past the mortise — move it nearer the middle of the mortise's depth.";
     case 'too-wide': return 'The pin is too fat for the mortise — choose a smaller pin.';
+    case 'off-centre': return "The pin's bore would run past the end of the mortise — move it nearer the middle of the mortise.";
     case 'tilted': return "A pin can't be bored through a tilted mortise yet — remove the pin.";
-    case 'meets': return "The pin's bore would meet another mortise or a hole — move the pin or the other feature.";
+    case 'meets': return "The pin's bore would meet another mortise, another pin or a hole — move the pin along the mortise, or move the other feature.";
   }
 }
 
@@ -222,7 +226,7 @@ function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical:
   const step = words ? `, ${words}` : '';
   // Drawbore pins spec D9 (fu 711; a draft for the copy review): the mortised part's bore, in from the face.
   const pin = m.pinDiameter === undefined || m.pinAt === undefined ? ''
-    : `, bored through for a ${formatLength(m.pinDiameter, units)} pin ${formatLength(m.pinAt, units)} in from the face`;
+    : `, bored through for a ${formatLength(m.pinDiameter, units)} pin ${formatLength(m.pinAt, units)} in from the face${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre` : ''}`;
   return `${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
 }
 
@@ -434,6 +438,8 @@ const more = (n: number) => (n > 1 ? ` (and ${n - 1} more)` : '');
 /** The Drawbore pin block's heading and field labels (spec D6). */
 export const DRAWBORE_TEXT = {
   heading: 'Drawbore pin', pin: 'Pin', at: 'From the shoulder', draw: 'Draw', from: 'Bored from', none: 'None',
+  // D11: the mortise pin's offset along the mortise, signed (label owed to the copy review).
+  along: 'Along the mortise',
 } as const;
 /** A diameter option the defaults suggest (spec D7). */
 export const drawborePinOption = (d: string, suggested: boolean) => (suggested ? `${d} (suggested)` : d);
@@ -441,6 +447,9 @@ export const drawborePinOption = (d: string, suggested: boolean) => (suggested ?
 export const DRAWBORE_NOT_SEATED = 'Seat the tenon in a mortise first — a drawbore pin crosses both parts.';
 /** `setDrawbore` refused: the pin would gain a fault on `part` (spec D4, D6), with the fault's own sentence. */
 export const drawboreRefused = (part: string, why: string) => `Can't pin ${part}: ${why}`;
+/** `setDrawbore` refused (D11): a closure member's tenon is shared with another joint whose mortise puts its pin elsewhere, so the two
+ *  bores in that tenon cannot both line up. */
+export const DRAWBORE_TWO_PLACES = "its linked joints would need the tenon's bore in two places — pin each joint where the other's pin lines up.";
 /** The note under a pinned tenon or mortise whose pin is faulted (spec D4: kept and noted, never refused after the fact). */
 export const pinKept = (words: readonly string[]) =>
   `${words[0]!}${more(words.length)} The pin's bore isn't drawn until it is fixed.`;

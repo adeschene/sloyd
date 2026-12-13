@@ -104,3 +104,54 @@ describe('schema 57: drawbore pins on a rect tenon and a mortise (fu 711)', () =
     expect(sameMortise(m, pinned)).toBe(false);
   });
 });
+
+describe('schema 57: a drawbore pin\'s offset (D11): `pinOffset`, part of its pin group', () => {
+  it('round-trips exactly on both, written LAST (after the group); a negative offset is a real one', () => {
+    const d = load({ t: { ...TENON_PIN, pinOffset: -0.5 }, m: { ...MORTISE_PIN, pinOffset: 0.75 } });
+    expect(tenonOf(d)).toEqual({ ...TENON, ...TENON_PIN, pinOffset: -0.5 });
+    expect(mortiseOf(d)).toEqual({ ...MORTISE, ...MORTISE_PIN, pinOffset: 0.75 });
+    expect(Object.keys(tenonOf(d)!).slice(-3)).toEqual(['pinDiameter', 'pinAt', 'pinOffset']);
+    expect(Object.keys(mortiseOf(d)!).slice(-4)).toEqual(['pinDiameter', 'pinAt', 'pinFrom', 'pinOffset']);
+    expect(JSON.stringify(migrateDocument(JSON.parse(JSON.stringify(d))))).toBe(JSON.stringify(d));
+  });
+  it('a pin without one writes no key', () => {
+    const d = load({ t: TENON_PIN, m: MORTISE_PIN });
+    expect('pinOffset' in tenonOf(d)!).toBe(false);
+    expect('pinOffset' in mortiseOf(d)!).toBe(false);
+  });
+  it.each([
+    ['without the group', { pinOffset: 0.5 }],
+    ['with a partial group', { pinDiameter: 0.25, pinOffset: 0.5 }],
+    ['zero (never written)', { ...TENON_PIN, pinOffset: 0 }],
+    ['minus zero', { ...TENON_PIN, pinOffset: -0 }],
+    ['NaN', { ...TENON_PIN, pinOffset: NaN }],
+    ['infinite', { ...TENON_PIN, pinOffset: -Infinity }],
+    ['a string', { ...TENON_PIN, pinOffset: '1/2' }],
+    ['null', { ...TENON_PIN, pinOffset: null }],
+  ])('a tenon whose pinOffset is %s is dropped; the mortise kept', (_, t) => {
+    const d = migrateDocument({ ...createDocument('T'), boards: [part({ rectTenons: [{ ...TENON, ...t }], mortises: [{ ...MORTISE }] })] });
+    expect(tenonOf(d)).toBeUndefined();
+    expect(mortiseOf(d)).toEqual(MORTISE);
+  });
+  it.each([
+    ['without the group', { pinOffset: 0.5 }],
+    ['with a partial group', { pinDiameter: 0.25, pinAt: 0.5, pinOffset: 0.5 }],
+    ['zero (never written)', { ...MORTISE_PIN, pinOffset: 0 }],
+    ['minus zero', { ...MORTISE_PIN, pinOffset: -0 }],
+    ['NaN', { ...MORTISE_PIN, pinOffset: NaN }],
+    ['infinite', { ...MORTISE_PIN, pinOffset: Infinity }],
+    ['a string', { ...MORTISE_PIN, pinOffset: '1/2' }],
+  ])('a mortise whose pinOffset is %s is dropped; the tenon kept', (_, m) => {
+    const d = migrateDocument({ ...createDocument('T'), boards: [part({ rectTenons: [{ ...TENON }], mortises: [{ ...MORTISE, ...m }] })] });
+    expect(mortiseOf(d)).toBeUndefined();
+    expect(tenonOf(d)).toEqual(TENON);
+  });
+  it('the values strings tell an offset apart (the field tables carry it: copy, compare, geometryKey)', () => {
+    const { id: _t, ...t } = { ...TENON, ...TENON_PIN };
+    const { id: _m, ...m } = { ...MORTISE, ...MORTISE_PIN } as Mortise;
+    expect(rectTenonValues({ ...t, pinOffset: 0.5 })).toBe('max|1.5|3|min|1|0.5|min|0.25|ends=round|pinDiameter=0.25|pinAt=0.625|pinOffset=0.5');
+    expect(sameRectTenon(t, { ...t, pinOffset: 0.5 })).toBe(false);
+    expect(sameMortise(m, { ...m, pinOffset: 0.5 })).toBe(false);
+    expect(sameMortise({ ...m, pinOffset: 0.5 }, { ...m, pinOffset: -0.5 })).toBe(false);
+  });
+});

@@ -608,10 +608,14 @@ src/
 │   │                     shoulder's kept side: the overlap waiver); mortiseJoints.test.ts (posts and a raked pair; mortiseFor-derived mortises)
 │   │                     drawbore (fu 711, spec D3: THE recogniser of a seated pair's pins, read off the pair's own parts: drawbored with the
 │   │                     derived draw `mortise.pinAt − tenon.pinAt`, `0 < draw ≤ 1/8"` and equal diameters, both 1e-9, the bores parallel in the
-│   │                     world; else misaligned; one side only half; null unpinned; the Plans key's caller is featureKeys.ts)
+│   │                     world and (D11) coaxial but for the draw, nothing across to 1e-6; else misaligned; one side only half; null unpinned; the
+│   │                     Plans key's caller is featureKeys.ts), tenonPinOffsetFor / mortisePinOffsetFor (D11: the offset that puts one half's
+│   │                     bore on the other's axis, world projections; `setDrawbore`'s)
 │   ├── drawbore.ts       pinHoles (fu 711, drawbore pins spec D5): a part's DERIVED drawbore bores (`tenonPinHole` on a BUILT tenon,
 │   │                     `mortisePinHole`, each only with its pin decider clean, `tenonPinFaults` / `mortisePinFaults`), rows `pin:<feature id>`,
-│   │                     appended ONLY to `partGeometry(b).holes` (bodies.ts), never `boardHoles`; no fault reader sees one; drawborePins.test.ts
+│   │                     appended ONLY to `partGeometry(b).holes` (bodies.ts), never `boardHoles`; no fault reader sees one; drawborePins.test.ts.
+│   │                     defaultPinOffset (D11: the panel's default mortise `pinOffset` from None: 0, else +long/4, then −long/4, the first
+│   │                     whose pin is clean, so a corner leg's second pin clears the first)
 │   ├── hulls.ts          Convex-prism hulls and the separating-axis test (splined miters Task 3, moved verbatim from mortises.ts); stadiumRings, THE stadium (inscribed half circles on the longer side's ends; a round-ended mortise's and a round-edged tenon's, moved here from mortises.ts in fu 926 so rectTenons.ts reads it without an import cycle): dot / cross /
 │   │                     len / unit / at, SIGNS, Quad, Hull, hullOf, boreHull, hullsMeet (touching is meeting); prismPlanes (any convex ring: N sides then the two caps, a quadrilateral byte for byte as before, fu 898; caps pushed PRISM_EPS, or `push`) and clipSegment (moved Task 5);
 │   │                     ConvexPiece, convexPiece (planes → vertices from plane triples, volume as pyramids from the centroid; null when empty), piecesMinusBox
@@ -1545,7 +1549,8 @@ src/
 │                         shelf between two sides);
 ├── store/
 │   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, setDrawbore (fu 711: the closure of joints sharing
-│   │                     a tenon's or mortise's storage, ONE edit, an added pin fault on any member refuses; `drawborePlan`, `storageMates`), the leg follow (fu 436 + 448: followLegs over the
+│   │                     a tenon's or mortise's storage, ONE edit, an added pin fault on any member refuses; D11: the mortise offsets as given or
+│   │                     back-projected, the tenon offsets computed, a closure that cannot line up refused; `drawborePlan`, `storageMates`), the leg follow (fu 436 + 448: followLegs over the
 │   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), `ownPatch` (updateBoards' LATER
 │   │                     target of a Shape: own keys plus the mate's, fu 1002), setKerf (refuses a kerf outside [0, 1):
 │   │                     headRefusal (the head's legality and added-fault sentences, one each, before any mutation), the Head select's edits, the two screw presets

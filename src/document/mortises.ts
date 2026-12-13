@@ -17,12 +17,12 @@ import { endCutOf, tenonsOf, tenonZone } from './roundTenons';
  */
 export const MORTISE_FIELDS = {
   face: true, from: true, along: true, alongFrom: true, station: true, acrossFrom: true, inset: true,
-  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, ends: true, material: true, pinDiameter: true, pinAt: true, pinFrom: true,
+  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, ends: true, material: true, pinDiameter: true, pinAt: true, pinFrom: true, pinOffset: true,
 } as const satisfies Record<Exclude<keyof Mortise, 'id'>, true>;
 
 const KEYS = Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[];
 /** Schema 37's positional form; `through`, the haunch group and `domino` (schema 45) are appended BY NAME only when present (inv 40, the head precedent). */
-const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'ends', 'material', 'pinDiameter', 'pinAt', 'pinFrom'] as const;
+const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'ends', 'material', 'pinDiameter', 'pinAt', 'pinFrom', 'pinOffset'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One mortise's comparable values as a string, exact: `String()` round-trips a double, `-0` is told apart from 0, and an
@@ -598,48 +598,60 @@ export function hasMortisePin(m: Pick<Mortise, 'pinDiameter'>): boolean {
 /**
  * A pinned mortise's bore as a `Hole` (spec D1, D5), board-local, NOT judged (`mortisePinFaults` decides; `pinHoles` draws only a
  * clean one): a bore of `pinDiameter` whose axis crosses the mortise's centre line `pinAt` in from the mouth (`mortiseFrame`'s centre
- * moved `pinAt` along the axis: centred on the long span), running along the ACROSS dimension (`acrossOf`) from its `pinFrom` face
- * right through the part. Row `pin:<mortise id>`, index 0, so it is never a stored row's. Null for an unpinned mortise.
+ * moved `pinAt` along the axis), `pinOffset` (D11; absent = 0, centred on the long span) along the frame's `long` (away from the
+ * `alongFrom` end: a mirror flips the flag and the vector, never the number), running along the ACROSS dimension (`acrossOf`) from
+ * its `pinFrom` face right through the part. Row `pin:<mortise id>`, index 0, so it is never a stored row's. Null for an unpinned
+ * mortise.
  */
 export function mortisePinHole(b: Pick<Board, Dimension>, m: Mortise): Hole | null {
   if (m.pinDiameter === undefined || m.pinAt === undefined || m.pinFrom === undefined) return null;
   const across = acrossOf(m);
   const a = ix(across);
   const fr = mortiseFrame(b, m);
-  const centre = at(fr.centre, m.pinAt, fr.axis);
+  const centre = at(at(fr.centre, m.pinAt, fr.axis), m.pinOffset ?? 0, fr.long);
   centre[a] = m.pinFrom === 'min' ? 0 : b[across];
   const bit: V3 = [0, 0, 0];
   bit[a] = sgn(m.pinFrom);
   return { row: `pin:${m.id}`, index: 0, axis: across, dir: sgn(m.pinFrom), centre, radius: m.pinDiameter / 2, depth: b[across], through: true, bit, reach: b[across] };
 }
 
-export type MortisePinFault = 'leaves-mortise' | 'too-wide' | 'tilted' | 'meets';
+export type MortisePinFault = 'leaves-mortise' | 'too-wide' | 'off-centre' | 'tilted' | 'meets';
+
+/** The pin numbers and the mortise's placement are all finite, the side a side (what `mortisePinHole` needs to be a real bore). */
+const pinFinite = (m: Mortise): boolean => [m.pinDiameter, m.pinAt].every((x) => x !== undefined && Number.isFinite(x) && x > 0)
+  && Number.isFinite(m.pinOffset ?? 0) && finite(m) && (m.pinFrom === 'min' || m.pinFrom === 'max');
 
 /**
- * THE mortise pin decider (drawbore pins spec D4), NEVER a kind of `mortiseFaults` (a mortise fault would unseat the joint,
+ * THE mortise pin decider (drawbore pins spec D4, D11), NEVER a kind of `mortiseFaults` (a mortise fault would unseat the joint,
  * `seatedInMortise`): the pin is judged on its own and a faulted pin draws no bore. Empty for an unpinned mortise. In order:
  * - `leaves-mortise`: the bore leaves the mortise along its axis, `pinAt − r ≤ 0` (it would break into the face's edge) or
  *   `pinAt + r ≥ mortiseDepth` (a blind mortise's bottom; on a THROUGH one the far face, where the bore would break out: Claude's
  *   call, beyond the spec's blind-only words); or a pin number or the mortise's placement not finite;
  * - `too-wide`: `pinDiameter ≥ long` (a round-ended mortise's flat run, `long − short`, where the tenon's cheeks are flat);
+ * - `off-centre` (D11): not too wide, but `|pinOffset| + r ≥` half that flat run: the staggered bore would run past it;
  * - `tilted`: the mortise is tilted or twisted (v1: on a twisted one "square to the long cheeks" is not the across dimension);
  * - `meets`: the bore's bounding prism (`boreHull`) meets a piece of ANOTHER of the part's mortises (`piecesHulls`; its own
- *   mortise is never another) or a stored hole's prism (`boardHoles`, `holeEnvelope`), by `hullsMeet`, touching included.
+ *   mortise is never another), a stored hole's prism (`boardHoles`, `holeEnvelope`), or (D11) ANOTHER pinned mortise's bore
+ *   (`mortisePinHole`'s prism, read RAW: never that pin's own decider, so two crossing pins each report `meets`, symmetric, and
+ *   nothing recurses), by `hullsMeet`, touching included.
  */
 export function mortisePinFaults(b: Board, m: Mortise): MortisePinFault[] {
   if (!hasMortisePin(m)) return [];
   const out: MortisePinFault[] = [];
   const d = m.pinDiameter as number, a = m.pinAt as number;
   const r = d / 2;
-  const numbers = [d, a].every((x) => Number.isFinite(x) && x > 0) && finite(m) && (m.pinFrom === 'min' || m.pinFrom === 'max');
+  const numbers = pinFinite(m);
   if (!numbers || a - r <= EPS || a + r >= mortiseDepth(b, m) - EPS) out.push('leaves-mortise');
-  if (!(d < (roundEnded(m) ? m.long - m.short : m.long) - EPS)) out.push('too-wide');
+  const flat = roundEnded(m) ? m.long - m.short : m.long;
+  if (!(d < flat - EPS)) out.push('too-wide');
+  else if (!(Math.abs(m.pinOffset ?? 0) + r < flat / 2 - EPS)) out.push('off-centre');
   if ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0) out.push('tilted');
   if (!numbers) return out;
   const bore = boreHull(mortisePinHole(b, m)!);
   const others = [
     ...mortisesOf(b).filter((o) => o.id !== m.id && finite(o)).flatMap((o) => piecesHulls(b, o)),
     ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
+    ...mortisesOf(b).filter((o) => o.id !== m.id && hasMortisePin(o) && pinFinite(o)).map((o) => boreHull(mortisePinHole(b, o)!)),
   ];
   if (others.some((o) => hullsMeet(bore, o))) out.push('meets');
   return out;

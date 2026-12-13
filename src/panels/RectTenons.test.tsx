@@ -10,7 +10,10 @@ import {
   wedgesAcrossGrainNote,
 } from '../document/rectTenonText';
 import { rectTenonsOf, sameRectTenon } from '../document/rectTenons';
-import { mortisesOf } from '../document/mortises';
+import { mortisePinFaults, mortisesOf } from '../document/mortises';
+import { applyApronPlan, linkedTableDocument, pairNamed } from '../document/apronTenonsFixture';
+import { apronPlan, defaultTenon, defaultTenonLength, defaultTenonOffset, defaultTop } from '../document/aprons';
+import type { SloydDocument } from '../document/types';
 import { IMPERIAL } from '../units/length';
 const METRIC = { display: 'metric-mm' as const, precision: 16 };
 import { Properties } from './Properties';
@@ -842,9 +845,61 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
     expect(pinOf()).toEqual({ t: [1 / 4, 3 / 16], m: [1 / 4, 1 / 4, 'min'] });
   });
 
+  it('Along the mortise (D11): signed, writes the mortise\'s pinOffset and the tenon\'s computed match; 0 writes no key', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+    const along = within(block()).getByLabelText(DRAWBORE_TEXT.along);
+    expect(along).toHaveValue('0"');
+    const n = useStore.getState().past.length;
+    await type(user, along, '-1/4');
+    expect(useStore.getState().past.length).toBe(n + 1);
+    const m = mortisesOf(world('R'))[0]!, t = rectTenonsOf(world('r'))[0]!;
+    expect(m.pinOffset).toBe(-1 / 4);
+    expect(Math.abs(t.pinOffset!)).toBeCloseTo(1 / 4, 12);
+    // The whole spec went with it: the other numbers unchanged.
+    expect(pinOf()).toEqual({ t: [1 / 4, 7 / 16], m: [1 / 4, 1 / 2, 'min'] });
+    expect(within(block()).getByText('Drawbored 1/16"')).toBeInTheDocument();
+    // Another field's change sends the offset too (every change sends the WHOLE spec).
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.draw), '1/8');
+    expect(mortisesOf(world('R'))[0]!.pinOffset).toBe(-1 / 4);
+    expect(within(block()).getByText('Drawbored 1/8"')).toBeInTheDocument();
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.along), '0');
+    expect('pinOffset' in mortisesOf(world('R'))[0]! || 'pinOffset' in rectTenonsOf(world('r'))[0]!).toBe(false);
+  });
+
+  it('pinned from None on a corner leg whose other mortise is already pinned: the default staggers it (D7 as amended, D11)', async () => {
+    const user = userEvent.setup();
+    const add = (d: SloydDocument, a: string, b: string) => {
+      const ids = pairNamed(d, a, b);
+      const base = { joint: 'tenons' as const, top: defaultTop(d, ids), width: 3, thickness: 0.75, tenon: defaultTenon(0.75, d.units) };
+      const offset = defaultTenonOffset(d, ids, base);
+      const p = apronPlan(d, ids, { ...base, offset, tenonLength: defaultTenonLength(d, ids, { ...base, offset }) });
+      if (typeof p === 'string') throw new Error(p);
+      return applyApronPlan(d, p);
+    };
+    const d = add(add(linkedTableDocument(false), 'Front left', 'Front right'), 'Front left', 'Back left');
+    reset();
+    useStore.getState().replaceDocument(d);
+    const named = (n: string) => worldParts(useStore.getState().doc).find((b) => b.name === n)!;
+    // The front apron's joint at Front left pinned centred first.
+    const frontT = rectTenonsOf(named('Apron')).find((t) => t.end === 'min')!;
+    act(() => { expect(useStore.getState().setDrawbore(named('Apron').id, frontT.id, { diameter: 1 / 4, at: 5 / 16, draw: 1 / 16, from: 'min', offset: 0 })).toBeNull(); });
+    act(() => useStore.getState().selectBoard(named('Apron (1)').id));
+    render(<Properties />);
+    const side = within(group('Tenon at the length min end')).getByRole('group', { name: DRAWBORE_TEXT.heading });
+    await user.selectOptions(within(side).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+    const leg = named('Front left');
+    const sideM = mortisesOf(leg).find((m) => m.face === 'thickness')!;
+    expect(sideM.pinOffset).toBe(sideM.long / 4);
+    expect(mortisesOf(leg).map((m) => mortisePinFaults(leg, m))).toEqual([[], []]);
+    expect(within(side).getByLabelText(DRAWBORE_TEXT.along)).toHaveValue('9/16"');
+    expect(within(side).getByText(/^Drawbored/)).toBeInTheDocument();
+  });
+
   it('a pin faulted on the tenon is noted under its row (role status)', () => {
     seatedDoor();
-    act(() => { expect(useStore.getState().setDrawbore('r', rectTenonsOf(world('r'))[0]!.id, { diameter: 1 / 4, at: 1 / 2, draw: 1 / 16, from: 'min' })).toBeNull(); });
+    act(() => { expect(useStore.getState().setDrawbore('r', rectTenonsOf(world('r'))[0]!.id, { diameter: 1 / 4, at: 1 / 2, draw: 1 / 16, from: 'min', offset: 0 })).toBeNull(); });
     // Written by hand past the decider: the tenon's pin into its shoulder.
     const doc = useStore.getState().doc;
     act(() => {
@@ -857,7 +912,7 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
   });
   it('a pin faulted on the mortise is noted on the mortise row (role status); the mortise row offers no pin field', () => {
     seatedDoor();
-    act(() => { expect(useStore.getState().setDrawbore('r', rectTenonsOf(world('r'))[0]!.id, { diameter: 1 / 4, at: 1 / 2, draw: 1 / 16, from: 'min' })).toBeNull(); });
+    act(() => { expect(useStore.getState().setDrawbore('r', rectTenonsOf(world('r'))[0]!.id, { diameter: 1 / 4, at: 1 / 2, draw: 1 / 16, from: 'min', offset: 0 })).toBeNull(); });
     const doc = useStore.getState().doc;
     act(() => {
       useStore.setState({ doc: { ...doc, boards: (doc.boards as Board[]).map((b) => (b.id === 'R'

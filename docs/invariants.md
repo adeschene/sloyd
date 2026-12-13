@@ -4251,6 +4251,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       pin adds no holding (inv 39 unchanged). `setDrawbore` writes the CLOSURE of joints sharing a tenon's or mortise's storage
       (inv 45) in ONE edit, refusing an ADDED pin fault on any member; edits and Fit again keep the keys. Rejected: two hole rows
       (the dowel pattern), which would need exemptions keyed on another part's bore in `mortiseFaults`' conservative `meets`.
+      **Two pins in one part (spec D11):** each half also stores an optional `pinOffset` (the mortise's along its long span, away
+      from `alongFrom`; the tenon's across its width, away from `widthFrom`; finite, non-zero, only beside its group; mirror-
+      invariant numbers, so a mirror flips only the flag). `mortisePinFaults`' `meets` also tests every OTHER pinned mortise's bore
+      on the part, read RAW (`mortisePinHole`'s prism, never that pin's own decider: symmetric, no recursion), so a corner leg's two
+      pins at one height each fault rather than cross; an offset past the flat run is `off-centre` on either decider. `drawbore`
+      also needs the two axes to coincide in the world but for the draw (nothing ACROSS, 1e-6; the draw itself stays the stored
+      one). The mortise's offset is authored (the panel's default staggers a corner pin by a quarter of the mortise,
+      `defaultPinOffset`); the tenon's is COMPUTED by `setDrawbore` (`tenonPinOffsetFor`), never typed, and a closure that cannot
+      put every member's bores on one axis is refused (`DRAWBORE_TWO_PLACES`).
 
 68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`; `through` and `material`, schema 40); `miterSlots.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault

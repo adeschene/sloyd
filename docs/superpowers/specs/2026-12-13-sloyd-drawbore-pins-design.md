@@ -86,6 +86,10 @@ check. That is a cross-part judgement inside a per-part decider, and a loosening
     tenons): the front pin clears the side mortise by 3/16"; at 1/2" in it would touch it;
   - draw 1/16";
   - `Bored from` the across dimension's min side.
+  - **Amended by D11:** `Along the mortise` 0 (centred), unless a centred pin would MEET another pin, a mortise or a hole on the
+    mortised part (a corner leg's second pin); then `+long/4`, then `−long/4`, the first whose pin is wholly clean
+    (`defaultPinOffset`); none clean keeps 0 and the store refuses with its words. The 3/16" clearance probed above was the front
+    pin from the side MORTISE; the side PIN was never checked against the front pin (D11).
 - **D8: Carry.**
   - Copy, compare and the geometry cache: the field tables, so the keys travel with `copy*`, `same*` and `geometryKey`.
   - Mirrors: `pinFrom` flips with `acrossFrom`, since it is a side of the same dimension. The tenon pin has no side.
@@ -106,6 +110,38 @@ check. That is a cross-part judgement inside a per-part decider, and a loosening
   - `pinDiameter > 0`, finite `pinAt > 0`, and `pinFrom ∈ {min, max}`.
   - `DESIGN_SCHEMA` is untouched (no fu 322 probe).
 
+- **D11: Two pins in one part (the corner leg).** Found after Task 3: at a table's corner leg the front and side aprons' mortises sit
+  at one height; each pin, centred on its mortise's long span and bored right through along its across dimension, crosses the
+  other (always: the two axes are perpendicular at one height and intersect). `mortisePinFaults`' `meets` read other mortises'
+  pieces and stored holes, never another pin, so the store wrote it. Probed on `linkedTableDocument(true)` / `(false)` with all
+  four aprons at the panel defaults, a front joint pinned, then a side joint at the same defaults: both accepted, the bores crossing
+  at (−13.8125, 26.375, 7.8125) in Front left (unlinked) and in all four legs (linked: each closure is two joints of one Shape
+  mortise). Each bore's second mouth lands on the leg's inner face partly (1/16" of its 1/4") under the OTHER apron's shoulder.
+  All Claude's calls (the user delegated the batch):
+  - **Faults:** `mortisePinFaults`' `meets` also tests every OTHER pinned mortise's bore on the part, its bounding prism by the same
+    machinery, read RAW (`mortisePinHole`, never that pin's own decider): symmetric (each of two crossing pins reports `meets`), no
+    recursion, and a faulted other pin still counts. A pin's bore staying on the flat is a new kind on each decider, `off-centre`
+    (`|pinOffset| + r ≥` half the flat run: the mortise's `long`, or `long − short` round-ended; the tenon's `width`, or
+    `width − thickness` round-edged), after `too-wide`.
+  - **Stored:** `Mortise.pinOffset` (along the long span from its centre, positive AWAY from the `alongFrom` end) and
+    `RectTenon.pinOffset` (across the width from its centre, positive AWAY from `widthFrom`). Both part of their pin groups (only
+    beside the group; finite; non-zero: 0 writes no key; the loader drops the entry otherwise), written last. A mirror flips the
+    flag and with it the direction, never the number (`mirrorMortise`, `mirrorRectTenons` unchanged). Schema 57 unshipped, so no
+    new bump. On a mitred end the tenon's shoulder is read at the bore's own width line.
+  - **The recogniser:** `drawbore` also needs the two axes to coincide but for the draw: in the world, square to the bores, nothing
+    ACROSS (1e-6). The draw ALONG the tenon's axis stays the stored one (D2), never re-measured: the seat lets the shoulder stand
+    up to `TOUCH` off the face (`seatedInMortise` condition 5), which a world check at 1e-6 would call misaligned on a joint the
+    seat accepts, and at `TOUCH` it could never fail (so it is not written).
+  - **Authoring:** the spec gains `offset`, the TARGET mortise's `pinOffset` in its own frame; the `Along the mortise` field edits
+    it, signed. The tenon's offset is COMPUTED (`tenonPinOffsetFor`: the mortise bore's world centre projected onto the tenon's width
+    direction), so the axes coincide whatever the seat's `TOUCH` play. Closure members, per stored feature in closure order (the
+    target first): a mortise not yet decided takes `offset` in its own frame, unless its member's tenon is already decided (a shared
+    tenon), when it is back-projected onto that tenon's bore (`mortisePinOffsetFor`); a tenon not yet decided is computed from its
+    member's mortise. Both numbers are mirror-invariant, so any user's world view decides them. A closure that still cannot put
+    every member's bores on one axis (linked legs AND linked aprons placed 1/64" apart: both the tenon and the mortise are shared)
+    is refused, `DRAWBORE_TWO_PLACES`, naming the tenon's part.
+  - **Not fixed:** the second mouth's partial overlap with the other apron's shoulder (a stagger along the mortise does not move it).
+
 ## 4. Not in v1 (follow-ups to record)
 
 - Pegs as counted cut-list pieces with a picked wood (the wedge pattern; fu 666's fraction question is answered then: one per
@@ -118,7 +154,11 @@ check. That is a cross-part judgement inside a per-part decider, and a loosening
 
 ## 5. Verification
 
-- **Loader:** round trip; each malformed group dropped; the version pins move to 57.
+- **Loader:** round trip; each malformed group dropped; the version pins move to 57; `pinOffset` round trip and each malformed
+  case (without the group, 0, −0, non-finite, a string).
+- **D11:** the corner leg on linked and unlinked tables (the crossing probe; the store's refusal at 0 naming the leg; the default
+  stagger, every leg clean, every pinned joint drawbored); the offset bounds and the mirror cases; the world coincidence with an
+  offset on a mirrored user and through a shared tenon (back-projected, the mate's mortise stored either way along).
 - **Geometry:** the derived bores are at the right world places on both parts of a seated apron joint, mirrored and not, and
   the two axes are coaxial but for the draw along the tenon axis.
 - **Faults:** each D4 rule, mutated. A faulted pin leaves the tenon built and the joint seated.
