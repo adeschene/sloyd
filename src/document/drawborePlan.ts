@@ -5,7 +5,9 @@ import { displayNames, mapWorld, storageKey, worldParts } from './document';
 import { hasTenonPin, rectTenonsOf, sameRectTenon, tenonPinFaults, withRectTenons } from './rectTenons';
 import { hasMortisePin, mortisePinFaults, mortisesOf, sameMortise, withMortises } from './mortises';
 import { drawbore, mortiseJointsOf, mortisePinOffsetFor, pinSense, tenonPinOffsetFor, type MortiseJoint } from './mortiseJoints';
-import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, drawboreRefused, mortisePinFaultText, tenonPinFaultText } from './rectTenonText';
+import { catalogOf } from './materials';
+import { materialKind } from './types';
+import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, PEG_WOOD_NOT_SOLID, drawboreRefused, mortisePinFaultText, tenonPinFaultText } from './rectTenonText';
 
 /*
  * ---- Drawbore pins: the store's decision, pure (drawbore pins spec D6, D11; moved here from store.ts for the stopped pin, fu 1058,
@@ -21,7 +23,7 @@ import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, drawboreRefused, mortisePinFa
  *  member's both halves storing it as `pinSpacing` (the offsets are the pair's centre, unchanged); absent, one pin (no key). `stagger`
  *  (pin stagger spec G6, fu 1064) STAGGERS a pair: the TARGET mortise's `pinStagger`, in its own frame (its `+` bore that much farther
  *  in); every other half's is decided by `drawborePlan` (σ, `pinSense`); absent or 0, in line (no key); ignored without `spacing`. */
-export type DrawboreSpec = { diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth?: number; spacing?: number; stagger?: number };
+export type DrawboreSpec = { diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth?: number; spacing?: number; stagger?: number; pegMaterial?: string };
 
 /** Who OWNS a world part's stored features (inv 45): its Shape when it uses one, else its stored part (`storageKey`, every
  *  placement of one definition's part), else itself. Prefixed, so a Shape id never collides with a storage key. */
@@ -36,7 +38,7 @@ const unpinTenon = (t: RectTenon): RectTenon => {
 };
 /** `m` without its drawbore pin keys. */
 const unpinMortise = (m: Mortise): Mortise => {
-  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, pinStagger: _g, ...rest } = m;
+  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, pinStagger: _g, pegMaterial: _w, ...rest } = m;
   return rest;
 };
 /** A spec's pair spacing as the stored key (two pins spec T6): absent writes none; and a half's decided stagger `g` (pin stagger spec
@@ -113,6 +115,8 @@ function drawboreClosure(doc: SloydDocument, tenonPartId: string, tenonId: strin
  *   it in two places, `DRAWBORE_TWO_PLACES`), naming its tenon part.
  */
 export function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: string, spec: DrawboreSpec | null): SloydDocument | string | null {
+  // The peg wood (fu 1067, P5): a pick is a known SOLID wood, refused before anything is walked.
+  if (spec?.pegMaterial !== undefined && (!catalogOf(doc).ids.includes(spec.pegMaterial) || materialKind(spec.pegMaterial) !== 'solid')) return PEG_WOOD_NOT_SOLID;
   const c = drawboreClosure(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return c;
   const { world, members, owner, tKey, mKey } = c;
@@ -166,10 +170,11 @@ export function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: s
   };
   const pinMortise = (m: Mortise, { off, g }: Place): Mortise => {
     if (spec === null) {
-      return hasMortisePin(m) || m.pinOffset !== undefined || m.pinDepth !== undefined || m.pinSpacing !== undefined || m.pinStagger !== undefined ? unpinMortise(m) : m;
+      return hasMortisePin(m) || m.pinOffset !== undefined || m.pinDepth !== undefined || m.pinSpacing !== undefined || m.pinStagger !== undefined || m.pegMaterial !== undefined ? unpinMortise(m) : m;
     }
     const next: Mortise = { ...unpinMortise(m), pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: spec.from, ...(off !== 0 ? { pinOffset: off } : {}),
-      ...(spec.depth !== undefined ? { pinDepth: spec.depth } : {}), ...spacingKey(spec, g) };
+      ...(spec.depth !== undefined ? { pinDepth: spec.depth } : {}), ...spacingKey(spec, g),
+      ...(spec.pegMaterial !== undefined ? { pegMaterial: spec.pegMaterial } : {}) };
     return sameMortise(m, next) ? m : next;
   };
   const next = mapWorld(doc, (w) => w.map((b, i) => {

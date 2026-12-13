@@ -8,7 +8,7 @@ import { ceilToGrid } from './splines';
  * Drawbore pegs as cut-list pieces (fu 1057, drawbore pegs spec): THE one home of a peg's BLANK. No peg count, size or product is
  * stored (inv 55's spirit); every peg is derived from a DRAWBORED joint (`drawbore(...).state === 'drawbored'`: a half, a misaligned
  * or an unpinned joint gets none), one per bore of the mortise's pin (`mortisePinHoles`: a pair gives two), each at its own bore's
- * depth. The peg is the MORTISED part's wood (`b.material`). Weight needs nothing: a pin never enters a body (inv 50), so the
+ * depth. The peg is the mortise's picked wood (`pegMaterial`, fu 1067, stored on the mortise only), else the MORTISED part's (`b.material`). Weight needs nothing: a pin never enters a body (inv 50), so the
  * peg's wood is already in the part. Words are `pegText.ts`'; this file imports no `units` value (the `→ units` edge rule).
  */
 
@@ -18,7 +18,7 @@ const PEG_DRIVE = 1;
 const PEG_OVER = 1 / 16;
 
 /** One peg's blank: `length` rounded UP to the document's grid (never short), a square `section`, the bore's `diameter` it plates
- *  to, `material` the mortised part's. */
+ *  to, `material` the mortise's pick, else the mortised part's. */
 export interface Peg { length: number; section: number; diameter: number; material: string }
 
 /** Whether `b` has a pinned mortise (the gate: only then are the joints walked). */
@@ -34,7 +34,7 @@ export function pegsOf(flat: FlatDocument): Peg[] {
     const t = rectTenonsOf(a).find((x) => x.id === j.tenon), m = mortisesOf(b).find((x) => x.id === j.mortise);
     if (!t || !m || m.pinDiameter === undefined || drawbore(a, t, b, m)?.state !== 'drawbored') continue;
     for (const h of mortisePinHoles(b, m)) {
-      out.push({ length: ceilToGrid(h.depth + PEG_DRIVE, flat.units), section: m.pinDiameter + PEG_OVER, diameter: m.pinDiameter, material: b.material });
+      out.push({ length: ceilToGrid(h.depth + PEG_DRIVE, flat.units), section: m.pinDiameter + PEG_OVER, diameter: m.pinDiameter, material: m.pegMaterial ?? b.material });
     }
   }
   return out;
