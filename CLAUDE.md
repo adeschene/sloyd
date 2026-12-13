@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `65186372` (master: merge of `stop-chamfer-894`, fu 894 Make it stopped), bundle `index-DUymR6d3.js`, CSS `index-BSSjr2xz.css`, SCHEMA 56** (2026-12-13; `docs/rounds.md`).
 - **Rollback:** to `97d16db2` (`index-B8yPQoCi.js`, schema 56) is free; any build before it REFUSES every project saved at 56 (nearest `834e3e56`, `index-DcwIJKoa.js`, schema 55): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** 711 (drawbore pins, SCHEMA 57) MERGED `d9d585d1`, NOT deployed: awaiting the user's "merge and deploy". The user's order is otherwise done; then the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
+- **NEXT:** 711 (drawbore pins) + 1058 (the stopped pin), SCHEMA 57, MERGED `a345dba7`, NOT deployed: awaiting the user's "merge and deploy". The user's order is otherwise done; then the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 19646 tests (3 todo) across 670 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 19689 tests (3 todo) across 671 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
