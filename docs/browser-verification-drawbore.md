@@ -75,3 +75,16 @@ depth does not move them.
 | 28 | Front apron: `Pins` → One | both halves back to one pin at the pair's centre (`Along the mortise` kept); the second bore gone on both parts | PASS (refused at the corner, correctly): on the front apron, One is REFUSED with the `meets` words: one centred pin would meet the side pair's −1/4" bore (centres 1/4" apart, a 1/4" pin). The refusal shows below the Tenons block (the `edit-lock` field error, fu 711's place for a select's refusal), off-screen beside the Pins choice: noted, fu 1066. Re-run on Apron (1)'s Back left joint: Two → One puts both halves back to one pin at the pair's centre (no `pinSpacing` on either) |
 | 29 | Undo (twice) | row 28 undone, then row 26's Two undone, each one entry | PASS: two undos: Back left back to a pair, then back to one pin; each one entry; the refused edits added none |
 | 30 | Reload | version 58; the pairs and spacings as left; no console errors | PASS: reload, `fu 1063 check: two pins` v58, the pairs and spacings as left; no console errors |
+
+## A corner's first pair leaves room (fu 1065), same day, on `corner-pairs-1065` at `fddb3647`
+
+Run 2026-12-13 by Claude in the user's Chrome (dev server) on a DUPLICATE of "fu 711 check: corner-leg pins", named "fu 1065 check:
+leaned corner pairs" (3 × 3/4 aprons, 5/8" tenons, mortise long 2-1/4"). Real selects only; stored numbers read from the project.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 31 | Apron (1), Length min end (Front left): Pin → None | the side's corner pin cleared on both halves | PASS |
+| 32 | Apron, Length min end: Pin → 3/8", then `Pins` → Two | `Spacing 1-1/8"`, `Along the mortise −1/8"` (leaned: a centred pair would leave the side mortise no room), `Drawbored 1/16"` | PASS: stored mortise `pinOffset −0.125`, `pinSpacing 1.125`; tenon `+0.125` (its own frame) |
+| 33 | Apron (1), Length min end: Pin → 3/8" (from None) | ONE pin, centred (fu 1065's further edge), not refused | PASS: no `pinOffset`, stopped `1-3/16"` (fu 1058's default), no refusal |
+| 34 | then `Pins` → Two | `Along the mortise 5/16"`, `Spacing 1-1/8"`, `Drawbored 1/16"`, no refusal (before fu 1065: refused with the `meets` words) | PASS |
+| 35 | Reload | v58; Front left's two mortises `[3/8, −1/8, 1-1/8, through]` and `[3/8, 5/16, 1-1/8, 1-3/16]`; no console errors | PASS |
