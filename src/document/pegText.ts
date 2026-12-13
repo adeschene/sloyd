@@ -17,3 +17,11 @@ export function pegRowLine(qty: number, p: Peg, materialLabel: string, units: Un
 
 /** A peg piece's name in Buying (its planing note, a board layout's key), shared by every piece of Pegs row `n`. */
 export const pegPieceName = (n: number) => `Pegs, row ${n}`;
+
+/** Buying's planing note for a Pegs row's pieces (by the piece), said once per row: `Pegs, row 7: resaw or plane 3/4" stock to
+ *  5/16", then rip the pegs square with the grain along their length`. Draft words (copy review). */
+export const pegPlaneNote = (name: string, stock: string, thickness: string) =>
+  `${name}: resaw or plane ${stock} stock to ${thickness}, then rip the pegs square with the grain along their length`;
+
+/** Buying's label for one material's pegs at one section (board-foot and sheet lines): `Oak — 5/16" pegs`. */
+export const pegStockLabel = (material: string, thickness: number, units: Units) => `${material} — ${formatLength(thickness, units)} pegs`;
