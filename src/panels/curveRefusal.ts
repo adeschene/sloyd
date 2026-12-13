@@ -93,7 +93,7 @@ export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, co
     // A select change (no control) names the field that sizes this kind: a Bow has no Span (its Rise), a corner its
     // Radius (finding 3).
     const prof = profileFields(next) ?? (curve && profileFields(curve));
-    const sizer: Control = control ?? (prof ? (prof.kind === 'ogee' || prof.kind === 'chamfer' ? 'Size' : prof.kind === 'thumbnail' ? 'Reach' : 'Radius')
+    const sizer: Control = control ?? (prof ? (prof.kind === 'ogee' ? 'Size' : prof.kind === 'thumbnail' || prof.kind === 'chamfer' ? 'Reach' : 'Radius')
       : bowFields(next, board) || (curve && bowFields(curve, board)) ? 'Rise' : cornerFields(next) || (curve && cornerFields(curve)) ? 'Radius' : 'Span');
     return sizer === 'Radius'
       ? `A radius can't run past ${edgeName(added.edge!)} — reduce it first.`

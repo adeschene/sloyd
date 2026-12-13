@@ -52,9 +52,9 @@ describe('chamfer profile kind (fu 275, task 1)', () => {
     const [p] = load([stopped('chamfer')]).profiles;
     expect(Object.keys(p!)).toEqual(['id', 'face', 'kind', 'size', 'facing', 'run']);
   });
-  it('loader drops a chamfer carrying a fillet or a depth (as a thumbnail with a fillet)', () => {
+  it('loader drops a chamfer carrying a fillet (as a thumbnail with a fillet); a depth is its edge leg since fu 892', () => {
     expect(load([stopped('chamfer', { fillet: 0 })]).profiles).toHaveLength(0);
-    expect(load([stopped('chamfer', { depth: 0.1 })]).profiles).toHaveLength(0);
+    expect(load([stopped('chamfer', { depth: 0 })]).profiles).toHaveLength(0);
     expect(load([stopped('chamfer', { size: 0 })]).profiles).toHaveLength(0);
     expect(load([stopped('thumbnail', { depth: 0.1, fillet: 0 })]).profiles).toHaveLength(0);
   });

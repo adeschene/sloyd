@@ -33,6 +33,8 @@ const PROFILES: Profile[] = [
   { face: 'min', kind: 'roundover', size: 0.25, fillet: 1 / 16, facing: 'edge', run: run('min', thr(W_MIN, 'min'), st(W_MIN, 'max', 32 / 25.4)) },
   { face: 'max', kind: 'thumbnail', size: 0.75, depth: 0.375, facing: 'face', run: run('max', thr(L_MIN, 'min'), thr(L_MIN, 'max')) },
   { face: 'max', kind: 'bead', size: 0.125, fillet: 1 / 32, facing: 'face', run: { loop: true } },
+  // fu 892: an unequal chamfer, its edge leg the longer
+  { face: 'min', kind: 'chamfer', size: 0.25, depth: 0.5, facing: 'face', run: run('min', st(L_MIN, 'min', 2), st(L_MIN, 'max', 2)) },
 ];
 const profiled = (posture: Posture, rotation: Rotation, ps: Profile[] = PROFILES): Board => ({
   ...chiralPart(posture), cuts: [], rotation, position: [3, 5, 7],
@@ -387,9 +389,25 @@ describe('profilesFor: chamfer (stopped chamfers C4, fu 275)', () => {
     expect(JSON.stringify(p!.run)).toContain('"at":3');
     expect(JSON.stringify(p!.run).match(/"at":3/g)).toHaveLength(2);
   });
-  it('ignores a chamfer\'s wire fillet, depth and facing (not judged, not stored)', () => {
-    const [p] = store(top(), [CH({ fillet: 0.5, depth: -2, facing: 'edge' })]);
+  it('ignores a chamfer\'s wire fillet and facing (not judged, not stored)', () => {
+    const [p] = store(top(), [CH({ fillet: 0.5, facing: 'edge' })]);
     expect(p).toEqual(store(top(), [CH()])[0]);
+  });
+  it('fu 892 (C8): a chamfer\'s wire depth is its edge leg; 0 or equal to size stores none; negative faults', () => {
+    expect(store(top(), [CH({ depth: 0.5 })])[0]!.depth).toBe(0.5);
+    expect('depth' in store(top(), [CH({ depth: 0.25 })])[0]!).toBe(false);
+    expect('depth' in store(top(), [CH({ depth: 0 })])[0]!).toBe(false);
+    expect(faultOf(top(), [CH({ depth: -2 })])).toMatch(/depth \(-2\) is negative; write 0 for equal legs/);
+  });
+  it('fu 892 (C8): an unequal chamfer writes its leg and comes back exactly; sameWorldProfile tells the legs apart', () => {
+    const b = top();
+    const [p] = store(b, [CH({ depth: 0.125 })]);
+    const withP = { ...b, profiles: [{ id: 'x', ...p! }] };
+    const ws = worldProfiles(withP)!;
+    expect(ws[0]).toMatchObject({ kind: 'chamfer', size: 0.25, depth: 0.125 });
+    expect(store(withP, ws, exactOf(ws))).toEqual([p]);
+    const [q] = store(b, [CH()]);
+    expect(sameWorldProfile(p!, q!, b)).toBe(false);
   });
   it('a full-length straight chamfer passes the converter (the design check reports it)', () => {
     const [p] = store(top(), [CH({ start: 0, end: 36 })]);

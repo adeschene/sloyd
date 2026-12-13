@@ -209,9 +209,10 @@ export interface ProfileCut {
   id: string;
   face: CutFrom;
   kind: ProfileKind;
-  /** roundover/cove/bead: radius; ogee: size; thumbnail: reach; chamfer: the leg of the 45° cut */
+  /** roundover/cove/bead: radius; ogee: size; thumbnail: reach; chamfer: the leg along the broad face (the reach in plan) */
   size: number;
-  /** thumbnail only (0 < depth < size) */
+  /** thumbnail: 0 < depth < size; chamfer (fu 892, schema 56): the leg down the edge, > 0, only when it differs from `size`
+   *  (absent: equal legs, 45 degrees). Never on another kind. */
   depth?: number;
   /** roundover/cove/ogee: fillet (0 = none); bead: quirk (> 0); absent on a thumbnail and on a chamfer */
   fillet?: number;

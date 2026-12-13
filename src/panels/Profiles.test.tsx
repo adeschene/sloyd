@@ -309,15 +309,15 @@ describe('holeRefusal names a profile by its own word (Task 7 fix round 1; R3)',
 
 // Carried from the Task 6 review: the select-change sizer (control null) of refusalFor.
 describe('refusalFor with no control (a select change)', () => {
-  // fu 897 (a): the chamfer `Size` sizer branch is reachable (a Side change onto an edge the size does not fit).
-  it('a chamfer Side change onto a narrow edge names its Size', () => {
+  // fu 897 (a): the chamfer sizer branch is reachable (a Side change onto an edge the size does not fit). fu 892: its Reach.
+  it('a chamfer Side change onto a narrow edge names its Reach', () => {
     const b = createBoard({ id: 'a', name: 'Rail', length: 30, width: 0.5, thickness: 0.75 });
     const endEdge = { through: 'width', uFrom: 'max', vFrom: 'max' } as const;
     const stored = { id: 'p1', ...profileFromFields({ ...endEdge, kind: 'roundover', facing: 'v', size: 0.25, fillet: 0 }), kind: 'chamfer', facing: 'face', size: 0.6 } as unknown as ProfileCut;
     const curve = profileAsCurve(stored);
     const next = profileCurve({ through: 'length', uFrom: 'max', vFrom: 'max', kind: 'chamfer', facing: 'face', size: 0.6 } as never);
     const view = geometryBoard({ ...b, profiles: [stored] });
-    expect(refusalFor(view, curve, next, null)).toBe('Runs past the width min side — reduce the Size first.');
+    expect(refusalFor(view, curve, next, null)).toBe('Runs past the width min side — reduce the Reach first.');
   });
   it('a thickness corner names its Radius (the cornerFields fallback)', () => {
     const b = createBoard({ id: 'a', name: 'Apron', length: 30, width: 5, thickness: 0.75 });
@@ -1419,10 +1419,26 @@ describe('a chamfer row in the panel (spec C3, C4)', () => {
     return { id: 'p1', ...rest, kind: 'chamfer', facing: 'face', size: 0.25,
       run: a === null ? base.run : canonicalRun(b, base.face, { start: at(a), end: at(30 - a) }) } as ProfileCut;
   };
-  it('shows Size only: no Facing, Fillet, Quirk or Depth', () => {
+  it('shows Reach and Depth (fu 892: one field per leg), no Facing, Fillet, Quirk, Size or Radius', () => {
     open({ ...shelf(), profiles: [chamferP(3)] });
-    expect(screen.getByLabelText('Size')).toBeInTheDocument();
-    for (const l of ['Facing', 'Fillet', 'Quirk', 'Depth', 'Radius', 'Reach']) expect(screen.queryByLabelText(l)).toBeNull();
+    expect(screen.getByLabelText('Reach')).toHaveValue('1/4"');
+    expect(screen.getByLabelText('Depth')).toHaveValue('1/4"');
+    for (const l of ['Facing', 'Fillet', 'Quirk', 'Size', 'Radius']) expect(screen.queryByLabelText(l)).toBeNull();
+  });
+  it('fu 892 (C6): Depth stores the edge leg; Reach moves its leg alone; equal legs store no depth', async () => {
+    const user = userEvent.setup();
+    open({ ...shelf(), profiles: [chamferP(3)] });
+    const type = async (label: string, text: string) => { const el = screen.getByLabelText(label); await user.clear(el); await user.type(el, `${text}{Enter}`); };
+    await type('Depth', '1/2');
+    expect(profiles()[0]).toMatchObject({ size: 0.25, depth: 0.5 });
+    await type('Reach', '3/8');
+    expect(profiles()[0]).toMatchObject({ size: 0.375, depth: 0.5 });
+    await type('Reach', '1/2');
+    expect(profiles()[0]!.size).toBe(0.5);
+    expect(profiles()[0]).not.toHaveProperty('depth');
+    // with equal legs, Reach leaves the Depth where it was
+    await type('Reach', '1/4');
+    expect(profiles()[0]).toMatchObject({ size: 0.25, depth: 0.5 });
   });
   it('Run -> End to end on a stopped chamfer is greyed with the C4 words, and refused if forced', () => {
     const b = { ...shelf(), profiles: [chamferP(3)] };
@@ -1459,6 +1475,6 @@ describe('a chamfer row in the panel (spec C3, C4)', () => {
     expect(p.kind).toBe('chamfer');
     expect(p).not.toHaveProperty('fillet');
     expect(p).not.toHaveProperty('depth');
-    expect(screen.getByLabelText('Size')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reach')).toBeInTheDocument();
   });
 });
