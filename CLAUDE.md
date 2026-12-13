@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `cc956f08` (master: merge `aaa716db` of `copy-1061`, fu 1061 the copy review), bundle `index-Bhje0XbW.js`, CSS `index-BSSjr2xz.css`, SCHEMA 59** (2026-12-13; `docs/rounds.md`).
-- **Rollback:** to `435437cd` (`index-l3ElXlDC.js`) free (no schema change); any build before `dca70d72` REFUSES every project saved at 59 (nearest `9217bebc`, `index-x9VvqynW.js`, schema 58): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **Production: `46231dd4` (master: merge of `drawbore-pegs`, fu 1057 drawbore pegs as cut-list pieces), bundle `index-B3QaJfZ0.js`, CSS `index-DYL9MCHD.css`, SCHEMA 59** (2026-12-13; `docs/rounds.md`).
+- **Rollback:** to `cc956f08` (`index-Bhje0XbW.js`) free (no schema change); any build before `dca70d72` REFUSES every project saved at 59 (nearest `9217bebc`, `index-x9VvqynW.js`, schema 58): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
 - **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-14: 1045 (D18). (946 closed 2026-12-13, merge `ec47c46d`: lockfile only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 19801 tests (3 todo) across 675 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 19818 tests (3 todo) across 677 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

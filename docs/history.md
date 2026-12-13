@@ -9442,6 +9442,16 @@ mortise` and `Stagger` keep their labels, since the joint's line above them name
 chamfer with unequal legs reads `Chamfer <a> reach, <b> deep`. Everything else stood as drafted. The browser confirmed the two
 halves of each joint name the same physical side.
 
+## Drawbore pegs: fu 1057 (merge `46231dd4`, DEPLOYED 2026-12-13, `index-B3QaJfZ0.js`)
+
+The user picked 1057 from four candidates and chose "derived only": no schema change, the peg's wood taken from the mortised
+part (a picked peg wood became fu 1067). Each drawbored joint's bores become pegs in a numbered Pegs block after Wedges: bore
+depth + 1" long, the pin + 1/16" square (plated to the pin's round), rounded up to the tick; a joint that is only half pinned or
+misaligned makes none. Buying packs them as thin pieces beside wedges; the weight is unchanged (holes never enter bodies). Built
+subagent-driven in four tasks; seven rulings recorded (among them: the metric line prints the plate size at display precision,
+left to the copy review fu 1068). Full suite 677 files / 19818 + 3 todo; browser check 6/6 on a pinned table; the user said
+"yes, go ahead" to merge and deploy.
+
 ## fu 946 closed; fu 1045 waits (2026-12-13)
 
 `cross-spawn` 7.0.6 → 7.1.2, the lockfile's only change (merge `ec47c46d`); it also cleared a third advisory on the same range
