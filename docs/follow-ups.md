@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Session 2026-12-13c (fu 711; SCHEMA 57; the user: "go ahead with 711"):** MERGED `d9d585d1` (spec `2026-12-13-sloyd-drawbore-pins-design.md`, every call Claude's, D11 the corner stagger; browser check `docs/browser-verification-drawbore.md`, 13/13). NOT deployed: awaiting "merge and deploy". Rollback past it refuses every project saved at 57. Owed: the deploy decision; the corner far-mouth limit (fu 1058); copy review 1061; small 1062.
+- **Session 2026-12-13c (fu 711; SCHEMA 57; the user: "go ahead with 711"):** MERGED `d9d585d1` (spec `2026-12-13-sloyd-drawbore-pins-design.md`, every call Claude's, D11 the corner stagger; browser check `docs/browser-verification-drawbore.md`, 13/13). NOT deployed: awaiting "merge and deploy". Rollback past it refuses every project saved at 57. Owed: the deploy decision (now with fu 1058's stopped pin); copy review 1061; small 1062.
 - **Session 2026-12-13b (fu 894; no schema change; the user: "go ahead with 894"):** MERGED `65186372` (spec `2026-12-13-sloyd-stop-chamfer-design.md`, every call Claude's; browser check `docs/browser-verification-stop-chamfer.md`, 5/5). DEPLOYED 2026-12-13 (`index-DUymR6d3.js`) on the user's "merge and deploy". Owed: `Make it stopped` and its title and withheld note to the next copy review. Next by the user's order: 711.
 - **Session 2026-12-13 (fu 892, 1053; SCHEMA 56; the user: "go ahead with 892 and 1053"):** both MERGED `97d16db2` (spec `2026-12-13-sloyd-schema56-chamfer-legs-wedge-wood-design.md`, every call Claude's; browser check `docs/browser-verification-schema56.md`, 13 rows, 12–13 read from the cap polygons, not by eye). DEPLOYED 2026-12-13 (`index-B8yPQoCi.js`) on the user's "merge and deploy"; rolling back past it refuses every project saved at 56 (export first). The new labels (`Reach`/`Depth` on a chamfer, `Wedge wood`, `Wedge fat end`, the `wedge-fat` sentence) to the next copy review. Next by the user's order: 894, then 711.
 - **Session 2026-12-12f (fu 545, 541; no schema change; the user's order: 545, 541, then 892 + 1053 as ONE bump to 56, 894, 711):** fu 545 (a stretch line for a single part) MERGED `dd0b710e`; fu 541 (saved views on the Plans sheet and in Save image) MERGED `834e3e56`. Browser checks `docs/browser-verification-part-stretch.md` (4/4) and `-views-out.md` (5/5 + re-run). DEPLOYED 2026-12-13 at `834e3e56` (`index-DcwIJKoa.js`) on the user's "merge and deploy"; rollback to `5ec1f2f6` free. Nothing owed.
@@ -14107,6 +14107,7 @@ the mortise at a corner, D11). A wide tenon takes two. A show face may want the 
 leg, the through-bore's far mouth lands about 1/16" of a 1/4" bore under the OTHER apron's shoulder (D11's probe), which a stopped
 pin would avoid.
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-13 on `stopped-pin-1058` (the user: "go ahead with 1058 first", before 711's deploy; spec `2026-12-13-sloyd-stopped-pin-design.md`, every call Claude's; SCHEMA stays 57, unshipped). The STOPPED pin: `Mortise.pinDepth` (absent = through), faults `stops-short` (less than one pin diameter of bearing past the mortise's far wall) and `breaks-out` (under 1/16" skin left), the covered-mouth note (`pinMouthCover`, derived, never a fault), and defaults judged over the whole closure (`defaultDrawborePlace` in `drawborePlan.ts`, the ONE closure walk): an uncovered side, stopped at the deepest depth any member needs, else through. The table's corner now pins clean, from both outside faces. Known limit: on LINKED legs (one Shape) a shared stored pin cannot enter from the outside on every leg, and the note says so. Two pins per tenon split to fu 1063. Browser check `docs/browser-verification-drawbore.md` rows 14–19, 6/6.
 
 **1059. Drawbore pins on tilted mortises (fu 711 §4).** v1 faults a pin on a tilted or twisted mortise (`mortisePinFaults`
 `tilted`), so the square-set stool's joints cannot be pinned.
@@ -14123,6 +14124,9 @@ no drawing calls the pin out.
 - fu 894: `Make it stopped`, its title and the withheld note.
 - fu 711: the `Drawbore pin` block (`Pin`, `<d> (suggested)`, `From the shoulder`, `Draw`, `Bored from`), the joint states, the
   tenon and mortise line clauses, the pin fault notes, the refusals.
+- fu 1058: `Pin runs`, `Right through`, `Stopped`, `Bore depth`; the two cover notes (`The pin's far end comes out under <part>.`,
+  `The pin's entry is under <part>.`); the mortise line's `stopped <d> deep from the <dim> <side> side`; the `stops-short` and
+  `breaks-out` fault texts.
 **Status:** open (copy review with the user).
 
 **1062. A joint added onto an already-pinned shared mortise reads "pinned on one side only" (fu 711 D11 probe).** Adding the back
@@ -14130,3 +14134,7 @@ apron to a linked table whose leg Shape's mortise is pinned reuses that mortise,
 it reads `half` until the user pins it, which writes the closure. Recognised and worded as such; nothing faults. A
 possible remedy, to measure first: `addApron` offering the shared pin to the new tenon.
 **Status:** open (small; ask first).
+
+**1063. Two drawbore pins per tenon (split from fu 1058).** A wide tenon takes two pins. This is a model change: a pin list with
+spacing, and the closure, stagger and stopped depth for each pin. Weigh it against fu 1062 and the corner stagger.
+**Status:** open (feature; ask first).

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import type { Board, Mortise, RectTenon, Shape, SloydDocument, StoredBoard } from '../document/types';
-import { flatDocument, migrateDocument, snapPointsFor, type FlatDocument } from '../document/document';
+import { createBoard, flatDocument, migrateDocument, snapPointsFor, type FlatDocument } from '../document/document';
 import { SHARED_KEYS } from '../document/links';
 import { worldParts, mirroredAt, sideAt } from '../document/tree';
 import { drawbore, mortiseJoints, type MortiseJoint } from '../document/mortiseJoints';
@@ -16,6 +16,10 @@ import { apronPlan, defaultTenon, defaultTenonLength, defaultTenonOffset, defaul
 import { mortiseFaults, mortisePinFaults, mortisePinHole, mortisesOf } from '../document/mortises';
 import { boreHull, hullsMeet } from '../document/hulls';
 import { defaultPinOffset } from '../document/drawbore';
+import { defaultPinPlace, pinMouthCover } from '../document/pinPlace';
+import { defaultDrawborePlace } from '../document/drawborePlan';
+import { worldBox } from '../document/designCheck';
+import type { Region } from '../document/types';
 import { rectTenonsOf, tenonOffset, tenonPinFaults } from '../document/rectTenons';
 import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, drawboreRefused, mortisePinFaultText, tenonPinFaultText } from '../document/rectTenonText';
 
@@ -282,6 +286,77 @@ describe('the closure through a shared TENON (spec D6): linked aprons between un
       boards: d.boards.map((b) => (b === front ? user(front, {}) : b === back ? user(back, { rotation: 180, mirrored: true }) : b)) });
     return d;
   };
+
+  /** The shared-tenon closure with both side aprons: every leg is a corner. */
+  const withSides = () => addApron(addApron(linkedAprons(), 'Front left', 'Back left'), 'Front right', 'Back right');
+  /** The panel's from-None flow on the front apron's joint in Front left: the offset, then the closure-wide side and depth. */
+  const defaults = (diameter: number) => {
+    const f = flat();
+    const { a, t, b, m } = halves(f, jointOf(f, 'Apron', 'Front left'));
+    const pin = { ...SPEC, diameter };
+    const offset = defaultPinOffset(b, m, pin);
+    return { a, t, pin: { ...pin, offset }, place: defaultDrawborePlace(s().doc, a.id, t.id, { ...pin, offset }, f.units) };
+  };
+
+  it('S6 on the whole closure: the stopped depth is the LARGEST any member needs (Back left\'s 1-5/16", not the target\'s 1-1/16"); it pins', () => {
+    setup(withSides());
+    // The members are different mortises: Front left's front mortise is 3/4 from its max (outer) face to the far wall (needs
+    // 1-1/16); Back left's, on the same stored tenon, has its walls at 1/2 and 3/4 from min, so from max it needs 1 + 1/4 + 1/16.
+    // The target alone (defaultPinPlace) would say 1-1/16, which the store refuses on Back left (stops-short).
+    const { a, t, pin, place } = defaults(1 / 4);
+    expect(place).toEqual({ from: 'max', depth: 1.3125 });
+    const f0 = flat();
+    const tgt = halves(f0, jointOf(f0, 'Apron', 'Front left'));
+    expect(defaultPinPlace(f0.boards, tgt.b, tgt.m, pin, f0.units, a.id)).toEqual({ from: 'max', depth: 1.0625 });
+    expect(s().setDrawbore(a.id, t.id, { ...pin, depth: 1.0625, from: 'max' })).toBe(drawboreRefused('Back left', mortisePinFaultText('stops-short')));
+    expect(s().setDrawbore(a.id, t.id, { ...pin, ...place })).toBeNull();
+    const f = flat();
+    const pinned = mortiseJoints(f).filter((j) => stateOf(f, j) !== null);
+    expect(pinned.map((j) => f.boards[j.mortisePart]!.name).sort()).toEqual(['Back left', 'Front left']);
+    for (const j of pinned) {
+      expect(stateOf(f, j)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+      const { b, m } = halves(f, j);
+      expect([m.pinFrom, m.pinDepth]).toEqual(['max', 1.3125]);
+      expect(mortisePinFaults(b, m)).toEqual([]);
+    }
+  });
+
+  it('S6 on the whole closure: the side is one whose entry is clear on EVERY member, not just the target\'s (min first)', () => {
+    // No side aprons: the target (Front left) is clear both ways, so alone it takes min. A block over Back left's min-face mouth (the
+    // member on the same stored tenon) covers that member's entry from min; max is clear on both, so the closure takes max.
+    const d = linkedAprons();
+    setup(d);
+    const f0 = flat();
+    const mate = halves(f0, jointOf(f0, 'Apron (1)', 'Back left'));
+    const h = mortisePinHole(mate.b, { ...mate.m, pinDiameter: 1 / 4, pinAt: 5 / 16, pinFrom: 'min' })!;
+    const ax = ['length', 'width', 'thickness'].indexOf(h.axis);
+    const region = Object.fromEntries((['length', 'width', 'thickness'] as const).map((dim, i) =>
+      [dim, i === ax ? [-0.75, 0] : [h.centre[i]! - 0.5, h.centre[i]! + 0.5]])) as unknown as Region;
+    const box = worldBox(mate.b, region);
+    const block = createBoard({ id: 'blk', name: 'Block', position: [box.min[0]!, box.min[1]!, box.min[2]!],
+      length: box.max[0]! - box.min[0]!, thickness: box.max[1]! - box.min[1]!, width: box.max[2]! - box.min[2]! });
+    setup({ ...d, boards: [...d.boards, block] });
+    const f = flat();
+    const { a, t, b, m } = halves(f, jointOf(f, 'Apron', 'Front left'));
+    expect(defaultPinPlace(f.boards, b, m, { ...SPEC, offset: 0 }, f.units, a.id)).toEqual({ from: 'min' });
+    // From max the block is under Back left's FAR mouth, so it stops, at Back left's depth (far wall 1 from max: 1-5/16); it pins.
+    const place = defaultDrawborePlace(s().doc, a.id, t.id, { ...SPEC, offset: 0 }, f.units);
+    expect(place).toEqual({ from: 'max', depth: 1.3125 });
+    expect(s().setDrawbore(a.id, t.id, { ...SPEC, ...place })).toBeNull();
+  });
+
+  it('S6 on the whole closure: a member too thin to stop in (its depth would break out) falls back to right through; it pins', () => {
+    setup(withSides());
+    // A 7/16" pin: the target needs 3/4 + 7/16 + 1/16 = 1-1/4, Back left 1 + 7/16 + 1/16 = 1-1/2, past its 1-7/16 skin limit.
+    const { a, t, pin, place } = defaults(7 / 16);
+    expect(place).toEqual({ from: 'max' });
+    expect(s().setDrawbore(a.id, t.id, { ...pin, ...place })).toBeNull();
+    const f = flat();
+    for (const j of mortiseJoints(f).filter((x) => stateOf(f, x) !== null)) {
+      expect(stateOf(f, j)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+      expect('pinDepth' in halves(f, j).m).toBe(false);
+    }
+  });
 
   it('pinning one joint pins the other apron\'s joint on the SAME stored tenon, each in its own leg\'s mortise; none is half', () => {
     setup(linkedAprons());
@@ -641,5 +716,155 @@ describe('Add apron onto a leg whose Shape mortise is already pinned (task step 
     expect(back.mortise).toBe(pinned.id);
     // The new apron's tenon carries no pin: the joint is pinned on one side only until it is pinned (the closure is not re-run by Add apron).
     expect(stateOf(f, back)).toEqual({ state: 'half' });
+  });
+});
+
+// ---- The stopped pin (stopped pin spec S6, S7; fu 1058) ----
+
+/** The front joint in Front left, stopped from min: far wall 1 (the walls at 3/4 and 1), so the bound is 1-1/4 and the skin 1-7/16. */
+const STOP = { ...SPEC, depth: 1.25 };
+const covers = (f: FlatDocument) => mortiseJoints(f).map((j) => {
+  const { a, b, m } = halves(f, j);
+  return m.pinDiameter === undefined ? null : pinMouthCover(f.boards, b, m, a.id);
+}).filter((c) => c !== null && (c.entry !== null || c.exit !== null));
+
+describe('setDrawbore with a depth (S7)', () => {
+  it('writes pinDepth on the mortise only (its own depth untouched), drawbored, the bore blind; one entry; undo restores', () => {
+    const before = s().doc;
+    const j = jointAt(flat(), 'Front left');
+    const { a, t, m: m0 } = halves(flat(), j);
+    expect(s().setDrawbore(a.id, t.id, STOP)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    const h = halves(flat(), j);
+    expect([h.m.pinDiameter, h.m.pinAt, h.m.pinFrom, h.m.pinDepth]).toEqual([1 / 4, 5 / 16, 'min', 1.25]);
+    expect(h.m.depth).toBe(m0.depth);
+    expect('pinDepth' in h.t).toBe(false);
+    expect(stateOf(flat(), j)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+    const bore = partGeometry(h.b).holes.find((x) => x.row === `pin:${h.m.id}`)!;
+    expect([bore.through, bore.depth]).toEqual([false, 1.25]);
+    s().undo();
+    expect(s().doc).toBe(before);
+  });
+
+  it('an ADDED stops-short or breaks-out refuses with its words, naming the part; nothing written', () => {
+    const { a, t } = halves(flat(), jointAt(flat(), 'Front left'));
+    const before = s().doc;
+    expect(s().setDrawbore(a.id, t.id, { ...SPEC, depth: 1.25 - 1 / 64 })).toBe(drawboreRefused('Front left', mortisePinFaultText('stops-short')));
+    expect(s().setDrawbore(a.id, t.id, { ...SPEC, depth: 1.4375 + 1 / 64 })).toBe(drawboreRefused('Front left', mortisePinFaultText('breaks-out')));
+    expect(s().doc).toBe(before);
+    expect(s().past).toHaveLength(0);
+    // The bounds themselves are clean.
+    expect(s().setDrawbore(a.id, t.id, { ...SPEC, depth: 1.4375 })).toBeNull();
+    expect(s().setDrawbore(a.id, t.id, STOP)).toBeNull();
+  });
+
+  it('back to through drops the key; null clears it with the group (no orphan pinDepth, which the loader would drop the mortise for)', () => {
+    const j = jointAt(flat(), 'Front left');
+    const { a, t } = halves(flat(), j);
+    expect(s().setDrawbore(a.id, t.id, STOP)).toBeNull();
+    expect(s().setDrawbore(a.id, t.id, SPEC)).toBeNull();
+    expect('pinDepth' in halves(flat(), j).m).toBe(false);
+    expect(s().setDrawbore(a.id, t.id, STOP)).toBeNull();
+    expect(s().setDrawbore(a.id, t.id, null)).toBeNull();
+    const m = halves(flat(), j).m;
+    expect(['pinDiameter', 'pinAt', 'pinFrom', 'pinOffset', 'pinDepth'].filter((k) => k in m)).toEqual([]);
+    // The same depth again is a no-op.
+    expect(s().setDrawbore(a.id, t.id, STOP)).toBeNull();
+    const n = s().past.length;
+    expect(s().setDrawbore(a.id, t.id, STOP)).toBeNull();
+    expect(s().past).toHaveLength(n);
+  });
+
+  it('the closure writes the depth to EVERY member (the linked table, a mirrored user): each from its own pinFrom face', () => {
+    const d0 = placedTwiceTableDocument(0, true, true);
+    const id = (n: string) => worldParts(d0).find((b) => b.name === n && b.id.startsWith('i1/'))!.id;
+    setup(addApron(d0, '', '', [id('Front left'), id('Back left')]));
+    const f0 = flat();
+    const target = mortiseJoints(f0).find((j) => f0.boards[j.mortisePart]!.id === id('Front left'))!;
+    const { a, t } = halves(f0, target);
+    // The side mortise: centred, walls at 5/8 and 7/8, bound 1-1/8 from either side.
+    expect(s().setDrawbore(a.id, t.id, { ...SPEC, depth: 1 })).toBe(drawboreRefused('Legs › Front left', mortisePinFaultText('stops-short')));
+    expect(s().setDrawbore(a.id, t.id, { ...SPEC, depth: 1.125 })).toBeNull();
+    const f = flat();
+    const pinned = mortiseJoints(f).filter((j) => stateOf(f, j) !== null);
+    expect(pinned).toHaveLength(2);
+    expect(pinned.map((j) => [halves(f, j).m.pinFrom, halves(f, j).m.pinDepth]).sort()).toEqual([['max', 1.125], ['min', 1.125]]);
+    for (const j of pinned) {
+      expect(stateOf(f, j)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+      const { b, m } = halves(f, j);
+      expect(mortisePinFaults(b, m)).toEqual([]);
+      expect(partGeometry(b).holes.find((h) => h.row === `pin:${m.id}`)!.through).toBe(false);
+    }
+  });
+
+  it('a pinned tenon\'s length edit and Fit again keep the depth', () => {
+    const j = jointAt(flat(), 'Front left');
+    const { a, t } = halves(flat(), j);
+    expect(s().setDrawbore(a.id, t.id, STOP)).toBeNull();
+    const input = { length: t.length + 1 / 16, width: t.width, thickness: t.thickness,
+      widthOffset: tenonOffset(t.width, t.widthFrom, t.widthInset, a.width), thicknessOffset: tenonOffset(t.thickness, t.thicknessFrom, t.thicknessInset, a.thickness) };
+    expect(s().updateRectTenon(a.id, t.id, input)).toBeNull();
+    expect(halves(flat(), jointAt(flat(), 'Front left')).m.pinDepth).toBe(1.25);
+    const { b, m } = halves(flat(), jointAt(flat(), 'Front left'));
+    const a2 = flat().boards.find((x) => x.id === a.id)!;
+    expect(s().updateBoard(a.id, { position: [a2.position[0], a2.position[1] - 1, a2.position[2]] })).toBeUndefined();
+    expect(s().fitApron(a.id)).toBeNull();
+    const f = flat();
+    const now = mortisesOf(f.boards.find((x) => x.id === b.id)!).find((x) => x.id === m.id)!;
+    expect(now.station).not.toBe(m.station);
+    expect([now.pinFrom, now.pinDepth]).toEqual(['min', 1.25]);
+    expect(stateOf(f, jointAt(f, 'Front left'))).toEqual({ state: 'drawbored', draw: 1 / 16 });
+  });
+});
+
+describe.each([true, false])('the corner at the panel defaults (S6), linked %s: stopped from the outer faces, no cover note', (linked) => {
+  beforeEach(() => setup(fourAprons(linked)));
+
+  /** The panel's from-None flow: the offset (D11), then the side and depth (S6), then the store. */
+  const pinAtDefaults = (apron: string, legName: string) => {
+    const f = flat();
+    const { a, t, b, m } = halves(f, jointOf(f, apron, legName));
+    const offset = defaultPinOffset(b, m, SPEC);
+    const place = defaultDrawborePlace(s().doc, a.id, t.id, { ...SPEC, offset }, f.units);
+    expect(place).toEqual(defaultPinPlace(f.boards, b, m, { ...SPEC, offset }, f.units, a.id));
+    expect(s().setDrawbore(a.id, t.id, { ...SPEC, offset, from: place.from, ...(place.depth !== undefined ? { depth: place.depth } : {}) })).toBeNull();
+    return place;
+  };
+
+  it('through, the front pin\'s far end is under the side apron; at the defaults both corner pins are stopped and nothing is covered', () => {
+    // The probe: the front pin through from the outer face (max) shows the cover note.
+    const f0 = flat();
+    const front = halves(f0, jointOf(f0, 'Apron', 'Front left'));
+    expect(s().setDrawbore(front.a.id, front.t.id, { ...SPEC, from: 'max' })).toBeNull();
+    expect(covers(flat()).length).toBeGreaterThan(0);
+    expect(pinMouthCover(flat().boards, front.b, halves(flat(), jointOf(flat(), 'Apron', 'Front left')).m, front.a.id))
+      .toEqual({ entry: null, exit: flat().boards.find((x) => x.name === 'Apron (2)')!.id });
+    expect(s().setDrawbore(front.a.id, front.t.id, null)).toBeNull();
+    // The defaults. Unlinked, each leg's mortises sit toward its outer faces (far wall 3/4 from the outer face: 1-1/16); linked, the
+    // Shape's union is centred (far wall 7/8: 1-3/16).
+    const depth = linked ? 1.1875 : 1.0625;
+    expect(pinAtDefaults('Apron', 'Front left')).toEqual({ from: 'max', depth });
+    expect(pinAtDefaults('Apron (2)', 'Front left')).toEqual({ from: 'min', depth });
+    const f = flat();
+    const id = (n: string) => f.boards.find((x) => x.name === n)!.id;
+    // Unlinked: no mouth covered. LINKED (a finding, not hidden): the four legs are one Shape, unturned, so the front apron's mortise
+    // in Front left is the SAME stored mortise as the back apron's in Back left (both on the legs' +x face), and the side apron's in
+    // Front left the same as the right side apron's in Front right. The one stored side that is the target's OUTER face is the other
+    // leg's INNER face (the legs sit at opposite ends of the across axis): its stopped pin enters under the other apron, and the note
+    // says so. No side name clears both (the other covers the target's entry); a side per user would need a pin per user, which one
+    // stored mortise cannot hold.
+    expect(covers(f)).toEqual(linked ? [{ entry: id('Apron (2)'), exit: null }, { entry: id('Apron'), exit: null }] : []);
+    const coveredAt = mortiseJoints(f).filter((j) => { const { a, b, m } = halves(f, j); return m.pinDiameter !== undefined && pinMouthCover(f.boards, b, m, a.id).entry !== null; })
+      .map((j) => `${f.boards[j.tenonPart]!.name}→${f.boards[j.mortisePart]!.name}`);
+    expect(coveredAt).toEqual(linked ? ['Apron (1)→Back left', 'Apron (3)→Front right'] : []);
+    for (const name of LEGS) expect(crossingPins(f.boards.find((b) => b.name === name)!), name).toEqual([]);
+    const pinned = mortiseJoints(f).filter((j) => stateOf(f, j) !== null);
+    expect(pinned).toHaveLength(linked ? 4 : 2);
+    for (const j of pinned) {
+      expect(stateOf(f, j)).toEqual({ state: 'drawbored', draw: 1 / 16 });
+      const { b, m } = halves(f, j);
+      expect(m.pinDepth).toBe(depth);
+      expect(mortisePinFaults(b, m)).toEqual([]);
+    }
   });
 });

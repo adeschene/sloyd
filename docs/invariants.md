@@ -1552,7 +1552,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Tenon the legs CARRY mortises as they carry rows (`holeRebase.ts` `levelEndMortises`; `rebaseMortises`, `rebaseHoles`' twin;
     `storableMortise`, the loader's bounds; inv 57). Perf: a mortise-free part pays one property read per call.
     **Derived pin bores (fu 711, schema 57, drawbore pins spec D5):** `partGeometry(b).holes` also carries each built drawbore
-    pin's bore (`drawbore.ts` `pinHoles`: a mortise's `pin:<id>` through the part, a built tenon's `pin:<id>` cheek to cheek), as
+    pin's bore (`drawbore.ts` `pinHoles`: a mortise's `pin:<id>` through the part, or blind `pinDepth` deep for a stopped pin, fu 1058,
+    a built tenon's `pin:<id>` cheek to cheek), as
     `Hole`s every DRAWING reader takes (mesh, caps, snaps, X-ray). They are NEVER in `boardHoles` or `board.holes`, so no fault
     reader sees them; a pin's faults are its own feature's (inv 67). A reader that resolves `h.row` to a stored row must tolerate a
     `pin:` row.
@@ -4260,6 +4261,23 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       one). The mortise's offset is authored (the panel's default staggers a corner pin by a quarter of the mortise,
       `defaultPinOffset`); the tenon's is COMPUTED by `setDrawbore` (`tenonPinOffsetFor`), never typed, and a closure that cannot
       put every member's bores on one axis is refused (`DRAWBORE_TWO_PLACES`).
+      **The stopped pin (fu 1058, spec `2026-12-13-sloyd-stopped-pin-design.md`; still schema 57, unshipped):** a mortise's optional
+      `pinDepth` (finite, > 0, only beside the pin group; written after `pinOffset`; absent = right through) makes its bore BLIND,
+      `pinDepth` deep from the `pinFrom` face (`mortisePinHole`: `depth = reach = pinDepth`, `through: false`, the same mouth); the
+      tenon's bore is unchanged. A mirror never changes the number (it is measured from `pinFrom`'s face, which flips with the mirror,
+      inv 44). Two new kinds on `mortisePinFaults` alone (after `off-centre`, before `tilted`; never `mortiseFaults`): `stops-short`,
+      `pinDepth < pinFarWall + pinDiameter` (the peg must cross the tenon and bear in the far cheek for its own diameter; `pinFarWall`
+      reads `mortiseFrame`'s corners), and `breaks-out`, `part[across] − pinDepth < MIN_PIN_SKIN` (1/16": the thinnest skin a drill
+      stops in). `meets` reads a stopped bore's own prism, its own and every other pin's. Which part sits over a mouth of the bore is a
+      NOTE, never a fault and never stored (`pinPlace.ts` `pinMouthCover`: another world part's `worldSolids` sharing volume with a
+      1/32" slab on the face over the mouth's square; the joint's OWN tenon part is excluded whole, since `worldSolids` reads a tenoned
+      part as its full section). The panel's default from None (`drawborePlan.ts` `defaultDrawborePlace`, after `defaultPinOffset`)
+      judges the WHOLE closure (`drawboreClosure`, the ONE walk `drawborePlan` reads too) through `drawborePlan` itself, so the
+      store never refuses it: bored from a side whose entry is uncovered on every member, `min` first (none such: the target's own
+      rule, `defaultPinPlace`); stopped when any member's far mouth is covered, at the LARGEST `pinFarWall + d + 1/16"` (grid up) any
+      member needs; right through when the plan refuses that depth (a member it would break out of). `setDrawbore`'s `depth` writes the same `pinDepth` on every closure member, each
+      from its own `pinFrom` face; edits and Fit again keep it. On LINKED legs one stored mortise serves legs at both ends of its across
+      axis, so one stored side cannot be outside on both: the other member's stopped pin enters under the other apron, and is noted.
 
 68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`; `through` and `material`, schema 40); `miterSlots.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault

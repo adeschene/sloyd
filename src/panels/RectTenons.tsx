@@ -16,7 +16,7 @@ import { endWord, faceOptionText } from '../document/holeText';
 import {
   ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
   rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, haunchOption, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
-  wedgesAcrossGrainNote, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, DRAWBORE_TEXT as DT, drawboreText, drawborePinOption, mortisePinFaultText, pinKept, tenonPinFaultText,
+  wedgesAcrossGrainNote, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, DRAWBORE_TEXT as DT, drawboreText, drawborePinOption, mortisePinFaultText, pinCoverNote, pinKept, tenonPinFaultText,
 } from '../document/rectTenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
 import { AutoField } from './SplineMiters';
@@ -24,6 +24,8 @@ import { DimensionField } from './DimensionField';
 import { cap } from '../document/textCase';
 import { EPS } from '../document/tolerance';
 import { defaultPinOffset } from '../document/drawbore';
+import { pinMouthCover, stoppedPinDepth } from '../document/pinPlace';
+import { defaultDrawborePlace } from '../document/drawborePlan';
 
 type End = RectTenon['end'];
 const ENDS: readonly End[] = ['min', 'max'];
@@ -209,8 +211,16 @@ function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorCh
 }
 
 /** A seated tenon's mortise (`mortiseJoints`, world parts): the tenon's world part `a` and tenon `t`, the mortised part `b` and
- *  mortise `m`. */
-interface Seat { a: Board; t: RectTenon; b: Board; m: Mortise }
+ *  mortise `m`; `cover`, the covered-mouth note on a pinned mortise (`pinMouthCover`, stopped pin spec S5), or null. */
+interface Seat { a: Board; t: RectTenon; b: Board; m: Mortise; cover: string | null }
+
+/** The covered-mouth note of pinned mortise `m` of world part `b` (stopped pin spec S5): its covers by display name; null for none. */
+function coverNote(parts: readonly Board[], b: Board, m: Mortise, tenonPartId: string | undefined, names: ReadonlyMap<string, string>): string | null {
+  if (m.pinDiameter === undefined) return null;
+  const c = pinMouthCover(parts, b, m, tenonPartId);
+  const name = (id: string | null) => (id === null ? null : names.get(id) ?? parts.find((p) => p.id === id)?.name ?? id);
+  return pinCoverNote(name(c.entry), name(c.exit));
+}
 
 /** The Pin select's diameters (drawbore pins spec D6, D7), in the project's units as the wedge and tenon defaults are: 3/16" to
  *  1/2", or 5 to 12 mm. Stored in inches (mm / 25.4 exact). */
@@ -240,12 +250,21 @@ function suggestedPin(t: RectTenon, units: Units): number {
  * `Along the mortise` (D11) edits the mortise pin's `pinOffset`, signed (away from the mortise's `alongFrom` end; the tenon's
  * own offset is computed by the store, never typed); from None it defaults through `defaultPinOffset` (0, else a quarter of the
  * mortise either way, so a corner leg's second pin clears the first).
- * A pin on one side only reads its side's numbers, the rest at the defaults. The joint's state is noted (`drawboreText`).
+ * `Pin runs` (stopped pin spec S8, fu 1058): `Right through` or `Stopped`, with `Bore depth` (the mortise's `pinDepth`) while stopped.
+ * From None the side and depth are `defaultDrawborePlace`'s (S6 on the whole closure: an uncovered side, stopped when a far mouth is
+ * covered, at the largest depth any member needs, never one the store refuses), decided after
+ * the offset; switching to Stopped takes `stoppedPinDepth` for the current side, and (Claude's call) a side change on a stopped pin
+ * takes it for the NEW side, since a depth is measured from the face it is bored from and the old number means another place;
+ * likewise a diameter change on a stopped pin takes it for the NEW diameter (the bearing is one diameter: a fatter pin kept at the
+ * old depth would stop short).
+ * A pin on one side only reads its side's numbers, the rest at the defaults. The joint's state is noted (`drawboreText`), and
+ * under it which part covers a mouth of the bore (`seat.cover`, S5).
  */
 function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onRefused: (r: string | null) => void }) {
   const setDrawbore = useStore((s) => s.setDrawbore);
   const pinId = useId();
   const fromId = useId();
+  const runsId = useId();
   const { a, t, b, m } = seat;
   const diameter = t.pinDiameter ?? m.pinDiameter;
   const firstAt = defaultAt(t, units);
@@ -255,9 +274,21 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const draw = m.pinAt !== undefined && t.pinAt !== undefined ? m.pinAt - t.pinAt : DEFAULT_DRAW;
   const from: CutFrom = m.pinFrom ?? 'min';
   const offset = m.pinOffset ?? 0;
+  const depth = m.pinDepth;
   const across = acrossOf(m);
-  const send = (patch: Partial<{ diameter: number; at: number; draw: number; from: CutFrom; offset: number }>) =>
-    setDrawbore(a.id, t.id, { diameter: diameter ?? suggestedPin(t, units), at, draw, from, offset, ...patch });
+  // The WHOLE spec, the stored depth carried unless the patch names one (`depth: undefined` is right through).
+  const send = (patch: Partial<{ diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth: number | undefined }>) => {
+    const { depth: d, ...rest } = { diameter: diameter ?? suggestedPin(t, units), at, draw, from, offset, depth, ...patch };
+    return setDrawbore(a.id, t.id, d === undefined ? rest : { ...rest, depth: d });
+  };
+  // S6's stopped depth for side `side` (the stored pin's numbers, that side; diameter `d`, else the stored one).
+  const stopAt = (side: CutFrom, d = diameter ?? suggestedPin(t, units)) => stoppedPinDepth(b, { ...m, pinDiameter: d, pinAt: at, pinFrom: side }, units);
+  const pinFromNone = (d: number) => {
+    const off = defaultPinOffset(b, m, { diameter: d, at: firstAt, from: 'min' });
+    // The side and depth judged on the WHOLE closure through the store's own decision (`defaultDrawborePlace`), read at the click.
+    const place = defaultDrawborePlace(useStore.getState().doc, a.id, t.id, { diameter: d, at: firstAt, draw: DEFAULT_DRAW, offset: off }, units);
+    return send({ diameter: d, at: firstAt, draw: DEFAULT_DRAW, from: place.from, offset: off, depth: place.depth });
+  };
   const suggested = suggestedPin(t, units);
   const listed = diameter === undefined || PIN_DIAMETERS.some((d) => Math.abs(d - diameter) <= EPS) ? [...PIN_DIAMETERS] : [...PIN_DIAMETERS, diameter].sort((x, y) => x - y);
   const state = drawbore(a, t, b, m);
@@ -267,9 +298,9 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
         <label htmlFor={pinId}>{DT.pin}</label>
         <select id={pinId} className="input" value={diameter === undefined ? '' : String(listed.find((d) => Math.abs(d - diameter) <= EPS))}
           onChange={(e) => onRefused(e.target.value === '' ? setDrawbore(a.id, t.id, null)
-            : diameter === undefined ? send({ diameter: Number(e.target.value), at: firstAt, draw: DEFAULT_DRAW, from: 'min',
-              offset: defaultPinOffset(b, m, { diameter: Number(e.target.value), at: firstAt, from: 'min' }) })
-              : send({ diameter: Number(e.target.value) }))}>
+            : diameter === undefined ? pinFromNone(Number(e.target.value))
+              : send(depth === undefined ? { diameter: Number(e.target.value) }
+                : { diameter: Number(e.target.value), depth: stopAt(from, Number(e.target.value)) }))}>
           <option value="">{DT.none}</option>
           {listed.map((d) => <option key={d} value={String(d)}>{drawborePinOption(formatLength(d, units), Math.abs(d - suggested) <= EPS)}</option>)}
         </select>
@@ -280,12 +311,27 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
       {diameter !== undefined && (
         <div className="field">
           <label htmlFor={fromId}>{DT.from}</label>
-          <select id={fromId} className="input" value={from} onChange={(e) => onRefused(send({ from: e.target.value as CutFrom }))}>
+          <select id={fromId} className="input" value={from} onChange={(e) => {
+            const side = e.target.value as CutFrom;
+            onRefused(send(depth === undefined ? { from: side } : { from: side, depth: stopAt(side) }));
+          }}>
             {SIDES.map((side) => <option key={side} value={side}>{faceOptionText(across, side)}</option>)}
           </select>
         </div>
       )}
+      {diameter !== undefined && (
+        <div className="field">
+          <label htmlFor={runsId}>{DT.runs}</label>
+          <select id={runsId} className="input" value={depth === undefined ? 'through' : 'stopped'}
+            onChange={(e) => onRefused(send({ depth: e.target.value === 'stopped' ? stopAt(from) : undefined }))}>
+            <option value="through">{DT.through}</option>
+            <option value="stopped">{DT.stopped}</option>
+          </select>
+        </div>
+      )}
+      {diameter !== undefined && depth !== undefined && <DimensionField label={DT.depth} value={depth} units={units} onCommit={(v) => send({ depth: v }) ?? undefined} />}
       {state !== null && <p className="field-note field-wide" role={state.state === 'drawbored' ? undefined : 'status'}>{cap(drawboreText(state, units))}</p>}
+      {seat.cover !== null && <p className="field-note field-wide" role="status">{seat.cover}</p>}
     </div>
   );
 }
@@ -394,7 +440,9 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
  *  tilt and twist read-only in the bench line (`mortiseLine`, the cut list's own string), a kept fault noted, Remove. Half of a
  *  loose pair, or any Domino mortise (Dominos spec §7, C5), is read-only: its row, the bench line and Remove. A paired row names a
  *  Domino only when the pair is one (`partner.domino`, from `dominoOf`), never from this mortise's own mark. */
-function StoredMortise({ board, mortise, index, partner, onRefused }: { board: Board; mortise: Mortise; index: number; partner: LooseLock | null; onRefused: (r: string | null) => void }) {
+function StoredMortise({ board, mortise, index, partner, cover, onRefused }: { board: Board; mortise: Mortise; index: number; partner: LooseLock | null;
+  /** The covered-mouth note of a pinned mortise (stopped pin spec S5), or null. */
+  cover: string | null; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const bandTypes = useStore((s) => s.doc.bandTypes);
   const materials = useStore((s) => s.doc.materials);
@@ -428,6 +476,7 @@ function StoredMortise({ board, mortise, index, partner, onRefused }: { board: B
         <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
         {partner === null && kept.length > 0 && <p className="field-note" role="status">{mortiseKept(kept, { board, mortise })}</p>}
         {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults)}</p>}
+        {cover !== null && <p className="field-note" role="status">{cover}</p>}
         <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
       </div>
     );
@@ -437,6 +486,7 @@ function StoredMortise({ board, mortise, index, partner, onRefused }: { board: B
       <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
       {kept.length > 0 && <p className="field-note" role="status">{mortiseKept(kept, { board, mortise })}</p>}
       {pinFaults.length > 0 && <p className="field-note" role="status">{pinKept(pinFaults)}</p>}
+      {cover !== null && <p className="field-note" role="status">{cover}</p>}
       <div className="field-grid field-grid-2">
         <DimensionField label={MF.station} value={station} min={0} units={units} onCommit={(v) => attempt({ station: v })} />
         <DimensionField label={MF.inset} value={inset} min={0} units={units} onCommit={(v) => attempt({ inset: v })} />
@@ -590,10 +640,14 @@ export function RectTenons({ board }: { board: Board }) {
     if (tenons.length === 0) return null;
     const f = flatDocument(doc);
     const out = new Map<string, Seat>();
+    let names: ReadonlyMap<string, string> | null = null;
     for (const j of mortiseJoints(f)) {
       const a = f.boards[j.tenonPart]!, b = f.boards[j.mortisePart]!;
       if (a.id !== board.id) continue;
-      out.set(j.tenon, { a, t: rectTenonsOf(a).find((x) => x.id === j.tenon)!, b, m: mortisesOf(b).find((x) => x.id === j.mortise)! });
+      const m = mortisesOf(b).find((x) => x.id === j.mortise)!;
+      // The covered-mouth note (stopped pin spec S5), on a pinned mortise only; display names read once, when one is needed.
+      const cover = m.pinDiameter === undefined ? null : coverNote(f.boards, b, m, a.id, names ??= displayNames(doc));
+      out.set(j.tenon, { a, t: rectTenonsOf(a).find((x) => x.id === j.tenon)!, b, m, cover });
     }
     return out;
   }, [doc, board.id, tenons.length]);
@@ -608,6 +662,23 @@ export function RectTenons({ board }: { board: Board }) {
   // own reader, so a row is read-only exactly when an edit would be refused. ONE scan per document here, never per row (a part
   // with no mortise scans nothing).
   const partners = useMemo(() => (mortises.length === 0 ? new Map<string, LooseLock>() : looseLockedMortises(doc, board.id)), [doc, board.id, mortises.length]);
+  // The covered-mouth note on each of this part's PINNED mortises (stopped pin spec S5), the joint's own tenon part excluded; once per
+  // document, nothing computed on a part with no pinned mortise.
+  const pinnedMortise = mortises.some((m) => m.pinDiameter !== undefined);
+  const covers = useMemo(() => {
+    const out = new Map<string, string>();
+    if (!pinnedMortise) return out;
+    const f = flatDocument(doc);
+    const b = f.boards.find((x) => x.id === board.id);
+    if (!b) return out;
+    const names = displayNames(doc);
+    const own = new Map(mortiseJoints(f).filter((j) => f.boards[j.mortisePart]!.id === board.id).map((j) => [j.mortise, f.boards[j.tenonPart]!.id]));
+    for (const m of mortisesOf(b)) {
+      const note = coverNote(f.boards, b, m, own.get(m.id), names);
+      if (note !== null) out.set(m.id, note);
+    }
+    return out;
+  }, [doc, board.id, pinnedMortise]);
   return (
     <>
       <h3>Tenons{tenons.length > 0 && <span className="h3-count"> · {tenons.length}</span>}</h3>
@@ -616,7 +687,7 @@ export function RectTenons({ board }: { board: Board }) {
       {free && <AddTenon board={board} onRefused={setTenonError} />}
       {tenonError && <p className="field-error" role="alert">{tenonError}</p>}
       <h3>Mortises{mortises.length > 0 && <span className="h3-count"> · {mortises.length}</span>}</h3>
-      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} partner={partners.get(m.id) ?? null} onRefused={setMortiseError} />)}
+      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} partner={partners.get(m.id) ?? null} cover={covers.get(m.id) ?? null} onRefused={setMortiseError} />)}
       <AddMortise board={board} onRefused={setMortiseError} />
       {mortiseError && <p className="field-error" role="alert">{mortiseError}</p>}
     </>

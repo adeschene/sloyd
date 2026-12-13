@@ -33,11 +33,12 @@ export function pinHoles(b: Board): Hole[] {
  * mortise or a hole, as the second pin of a corner leg does the first; then `+long/4`, then `−long/4` (exact: the bench marks a
  * quarter of the mortise), the first whose pin is wholly clean (no `mortisePinFaults` at all, so the bound on the flat run holds
  * too); none clean keeps 0 (the store then refuses with its words). `spec` is the pin as the panel will send it; the candidate is
- * judged on `b` with `m` replaced, every other feature as stored.
+ * judged on `b` with `m` replaced, every other feature as stored, and bored RIGHT THROUGH (no `pinDepth`): the offset is decided
+ * first, then the side and depth (`defaultPinPlace`, stopped pin spec S6, fu 1058).
  */
 export function defaultPinOffset(b: Board, m: Mortise, spec: { diameter: number; at: number; from: CutFrom }): number {
   const judge = (offset: number) => {
-    const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, ...rest } = m;
+    const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, ...rest } = m;
     const c: Mortise = { ...rest, pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: spec.from, ...(offset !== 0 ? { pinOffset: offset } : {}) };
     return mortisePinFaults(withMortises(b, mortisesOf(b).map((x) => (x.id === m.id ? c : x))), c);
   };

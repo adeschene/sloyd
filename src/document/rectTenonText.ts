@@ -185,6 +185,9 @@ export function mortisePinFaultText(f: MortisePinFault): string {
     case 'leaves-mortise': return "The pin's bore would run out past the mortise — move it nearer the middle of the mortise's depth.";
     case 'too-wide': return 'The pin is too fat for the mortise — choose a smaller pin.';
     case 'off-centre': return "The pin's bore would run past the end of the mortise — move it nearer the middle of the mortise.";
+    // Stopped pin spec S4 (fu 1058; drafts for the copy review).
+    case 'stops-short': return 'The stopped pin ends too soon to grip — bore it deeper, past the tenon by at least its own diameter.';
+    case 'breaks-out': return 'The stopped pin is bored so deep it would break out of the far face — bore it shallower, or right through.';
     case 'tilted': return "A pin can't be bored through a tilted mortise yet — remove the pin.";
     case 'meets': return "The pin's bore would meet another mortise, another pin or a hole — move the pin along the mortise, or move the other feature.";
   }
@@ -224,9 +227,12 @@ function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical:
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
   const words = stepWords(m, units, b, vertical);
   const step = words ? `, ${words}` : '';
-  // Drawbore pins spec D9 (fu 711; a draft for the copy review): the mortised part's bore, in from the face.
+  // Drawbore pins spec D9 (fu 711; a draft for the copy review): the mortised part's bore, in from the face. A STOPPED pin (stopped
+  // pin spec S8, fu 1058; a draft for the copy review) says how deep and from which side, which the bench needs to bore it.
+  const across = acrossOf(m);
+  const stop = m.pinDepth === undefined ? '' : `, stopped ${formatLength(m.pinDepth, units)} deep from the ${across} ${m.pinFrom ?? 'min'} ${endWord(across)}`;
   const pin = m.pinDiameter === undefined || m.pinAt === undefined ? ''
-    : `, bored through for a ${formatLength(m.pinDiameter, units)} pin ${formatLength(m.pinAt, units)} in from the face${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre` : ''}`;
+    : `, bored ${m.pinDepth === undefined ? 'through ' : ''}for a ${formatLength(m.pinDiameter, units)} pin ${formatLength(m.pinAt, units)} in from the face${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre` : ''}${stop}`;
   return `${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
 }
 
@@ -440,7 +446,16 @@ export const DRAWBORE_TEXT = {
   heading: 'Drawbore pin', pin: 'Pin', at: 'From the shoulder', draw: 'Draw', from: 'Bored from', none: 'None',
   // D11: the mortise pin's offset along the mortise, signed (label owed to the copy review).
   along: 'Along the mortise',
+  // Stopped pin spec S8 (fu 1058; labels owed to the copy review): right through or stopped, and a stopped pin's depth.
+  runs: 'Pin runs', through: 'Right through', stopped: 'Stopped', depth: 'Bore depth',
 } as const;
+/** The covered-mouth note (stopped pin spec S5, fu 1058; drafts for the copy review): which part sits over a mouth of the pin's bore.
+ *  A note, never a fault: a covered tip may be trimmed flush before that part goes on. */
+const pinExitCovered = (part: string) => `The pin's far end comes out under ${part}.`;
+const pinEntryCovered = (part: string) => `The pin's entry is under ${part}.`;
+/** Both mouths' notes in one line (entry first); null when neither is covered. */
+export const pinCoverNote = (entry: string | null, exit: string | null): string | null =>
+  entry === null && exit === null ? null : [entry !== null ? pinEntryCovered(entry) : null, exit !== null ? pinExitCovered(exit) : null].filter((x) => x !== null).join(' ');
 /** A diameter option the defaults suggest (spec D7). */
 export const drawborePinOption = (d: string, suggested: boolean) => (suggested ? `${d} (suggested)` : d);
 /** `setDrawbore` on a tenon that is not seated in a mortise (spec D6: a pin crosses both parts). */
