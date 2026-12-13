@@ -32,3 +32,17 @@ with the real selects.
 | 11 | Type `0` in that `Along the mortise` and press Enter | refused at the field: "Can't pin Front left: The pin's bore would meet another mortise, another pin or a hole — …". Nothing written (undo depth unchanged); Escape reverts | PASS |
 | 12 | Front left selected, Front view, X-ray | the front pin's mouth, and below it the side pin's bore running across the leg, not crossing | PASS (zoomed screenshot) |
 | 13 | Undo, Redo; reload | undo clears the corner pin on both parts (the other two joints keep theirs); redo restores it; reload at 57 keeps all three pins with offsets; no console errors | PASS |
+
+## Stopped pins at the corner (fu 1058), same day, after `5ed05ba4`
+
+Project "fu 1058 check: stopped corner pins": a duplicate of the corner project, left in place. Both Front-left corner pins were
+cleared through the store; the side apron's Back-left pin was kept, still through. Pins were set with the real selects.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 14 | Front apron, Front left end: Pin → 1/4" | the default picks the leg's outside face (`max`, z = 9) and stops at 1-1/16" (far wall 3/4" + pin 1/4" + 1/16", grid up), because a through bore's far end would come out under the side apron. Blind bore, 7/16" skin left; no faults; `Drawbored 1/16"` | PASS |
+| 15 | Side apron, Front left end: Pin → 1/4" | outside face `min` (x = −15), stopped 1-1/16", staggered `Along the mortise 9/16"`. Both of Front left's pins are clean, with no cover on either mouth; the block shows `Pin runs: Stopped`, `Bore depth 1-1/16"` | PASS |
+| 16 | `Pin runs` → Right through | the note `The pin's far end comes out under Apron.` | PASS (zoomed screenshot) |
+| 17 | Undo | back to stopped (one entry) | PASS |
+| 18 | Front left, Front view, X-ray; the mortise line | both bores drawn. The line reads `…bored for a 1/4" pin 5/16" from the face, stopped 1-1/16" deep from the thickness max side` | PASS (zoomed screenshots) |
+| 19 | Reload | version 57, both corner pins stopped with their sides and offsets; no console errors | PASS |
