@@ -14178,5 +14178,11 @@ joint's pair no clean candidate (k = 0, ±1, ±2 meet the first pair's bores; ±
 the second default to k = +2 (5/16"); with the suggested 1/4" pin there is no limit. A further edge: beside a pair moved two steps,
 the second joint's ONE-pin default from None (0, ±long/4) can also be refused. Possible remedies, to measure first: let the first
 pair's default lean off centre when the leg has another mortise at that height; or widen the candidates (a smaller spacing for the
-second pair).
+second pair). Seen in the browser check (row 28): with the side pair at its default (5/16") beside a centred front pair, turning the
+FRONT pair back to One is refused too (one centred pin meets the side pair's nearer bore).
 **Status:** open (limit; ask first).
+**1066. A drawbore select's refusal shows below the whole Tenons block, away from the control (fu 1063 browser check, row 28).** The
+`Pin`, `Pins`, `Bored from` and `Pin runs` selects report a refused change in the part's `edit-lock` field error, under the LAST end's
+tenon block, often off-screen while the user is looking at the first end's choice; a typed field (`Spacing`, `Draw`) shows its refusal
+under itself. Since fu 711. Remedy to weigh: show a select's refusal under its own Drawbore pin block.
+**Status:** open (small; ask first).
