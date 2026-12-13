@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `5ec1f2f6` (master: merge of `copy-1056`, fu 1056 copy for fu 714), bundle `index-BgYo-EDf.js`, CSS `index-BL4L0k2e.css`, SCHEMA 55** (2026-12-12; `docs/rounds.md`).
-- **Rollback:** to `a7f8a706` (`index-BS6HkCtA.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list and each build's caveats: `docs/rounds.md`'s rollback table); any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
-- **NEXT:** the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
+- **Production: `834e3e56` (master: merges of `part-stretch-545` and `views-out-541`, fu 545 and 541), bundle `index-DcwIJKoa.js`, CSS `index-BSSjr2xz.css`, SCHEMA 55** (2026-12-13; `docs/rounds.md`).
+- **Rollback:** to `5ec1f2f6` (`index-BgYo-EDf.js`) or any build back to `d2e591af` (`index-Bahk16AO.js`), all schema 55, costs no project (the list and each build's caveats: `docs/rounds.md`'s rollback table); any build before it (nearest `0d9eb01e`, `index-m2FC0Lmf.js`, schema 54) REFUSES every project saved at 55: export first.
+- **NEXT:** the user's order (2026-12-12): 892 + 1053 as ONE bump to 56, then 894, then 711; then the ask-first set. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
