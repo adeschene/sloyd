@@ -9386,3 +9386,66 @@ by eye once screenshots worked: an apron table's Front view fans four `A` tags a
 coincide); the user ruled one tag per joint. Copy review fu 1056 owed. The user then left copy review fu 1056 to Claude: the grammar
 stood, but the through relation moved to its own last clause (`; tenon flush with the far face`), since after `; shoulders at the
 end-cut angle` the bare `, flush` read as the shoulders'; merged `5ec1f2f6` and DEPLOYED (`index-BgYo-EDf.js`).
+
+## One-part stretch and views out: fu 545, 541 (merges `dd0b710e`, `834e3e56`, DEPLOYED 2026-12-13, `index-DcwIJKoa.js`)
+
+The user picked both from the ask-first set ("just dive in"). 545 needed almost no planning: `stretchPlan` already planned a lone
+part, so the Overall size section simply shows for one part, headed Stretch, without its thickness axis. 541 became ONE capture loop
+(`panels/captureViews.ts`) with no history, restoring the view through its one writers; that needed inv 43 amended (`applyHidden`'s
+no-history mode). Save images sits in the Views footer and a Saved views box on the Plans sheet. No schema change.
+
+## Unequal chamfer legs and wedge wood: fu 892, 1053 (merge `97d16db2`, DEPLOYED 2026-12-13, `index-B8yPQoCi.js`, SCHEMA 56)
+
+The user asked for one schema bump for both. 892: a chamfer profile's `depth` is its leg down the edge, stored only when it differs
+from `size`, edited as `Reach` / `Depth`; the generation wire's existing `depth` carries it, so `DESIGN_SCHEMA` did not change. 1053:
+a tenon's wedges take their own wood (`wedgeMaterial`) and a typed fat end (`wedgeFat`), with a per-tenon swap fill in the weight
+(inv 63 amended) and a `wedge-fat` fault. The line `Chamfer <a> × <b>` was a draft; fu 1061 later made it `<a> reach, <b> deep`.
+
+## Make it stopped: fu 894 (merge `65186372`, DEPLOYED 2026-12-13, `index-DUymR6d3.js`)
+
+An Angles chamfer row offers `Make it stopped`: it replaces the cut with a stopped chamfer profile (`stoppedChamferOf`) in one undo
+entry, judged by `profileAddRefusal`, now THE added-profile fit decider shared with + Add. The hard part was proving the stored
+stopped run is contained in the plane's wood; a mid-run section check settled it. Withheld with its reason when it would not fit.
+
+## Drawbore pins: fu 711, then 1058 the stopped pin (merges `d9d585d1`, `a345dba7`, DEPLOYED 2026-12-13 at `4040999a`, SCHEMA 57)
+
+The user said "go ahead with 711", then "go ahead with 1058 first", handing every call to Claude. A pin is a pair of bores, one
+on each half (`pinDiameter`, `pinAt`, `pinFrom`, `pinOffset`, and `pinDepth` for a stopped pin), each judged by its own decider and
+never as a tenon or mortise fault (inv 67). `drawbore` recognises the joint's state (`drawbored <draw>`, `pins don't line up`,
+`pinned on one side only`); `drawborePlan.ts` is the one walk over the joints that share a tenon or a pin; `setDrawbore` writes
+every member in one undo entry. Limits recorded rather than built: linked legs (one Shape) cannot all be bored from outside, and a
+tenon shared by two joints needing it bored in two places is refused (`DRAWBORE_TWO_PLACES`). Their residue became fu 1062–1066.
+
+## Drawbore follow-ups: fu 1062, 1063, 1065, 1066, 1064 (DEPLOYED 2026-12-13, five rounds; production `435437cd`, SCHEMA 59)
+
+Each was "go ahead with N" with the calls Claude's, then "merge and deploy".
+- 1062 (`c40d4f2f`): Add apron, Fit and Mortise to fit now carry a joint's existing pin onto the new mortise in the same edit
+  (`carryDrawbore`), guarded so they never change a stored pin (`keepsEveryPin`).
+- 1063 (`7b56260b`, SCHEMA 58): two pins per tenon (`pinSpacing`, centre to centre), the `crowded` fault, and pair forms of every
+  pin sentence. Its browser check found two things that were right but surprising: at a corner, a pair refused as `meets` (the
+  neighbour's bore), not `crowded`; and a refusal from a select showed at the bottom of the block. These became 1065 and 1066.
+- 1065 (`d9b188aa`): a corner leg's first pair leans off centre exactly when a centred one would leave the other joint no room for
+  its own pair (`roomForPair`). The test's guessed lean sign was wrong (−1/8", not +1/8"); the expectation was corrected from the
+  code's measured output. A first mutation (counting pinned neighbours) survived, so the test gained a pinned neighbour.
+- 1066 (`9217bebc`): a refusal shows under the select that caused it, and clears when anything changes.
+- 1064 (`435437cd`, SCHEMA 59): a staggered pair (`pinStagger`, signed; `pinAt` the midpoint, so the draw is unchanged), the two
+  halves' signs related by `pinSense` (σ). Built by a subagent from the spec; every joint the planner makes has σ = −1, so σ = +1
+  was tested on a hand-reframed tenon. Browser check rows 39–45; the 3D view could not resolve a 1/8" depth difference, so the
+  bores' places rest on the stored numbers and unit tests.
+
+## The 2026-12-13 copy review: fu 1061 (merge `aaa716db`, DEPLOYED 2026-12-13 at `cc956f08`, `index-Bhje0XbW.js`)
+
+The user said "go ahead with 1061"; Claude read every listed word in the code and proposed three changes, and the user said
+"yes, build them". (1) An off-centre pin now names its direction on both halves (`1/8" off centre toward the top edge` /
+`…toward the top end`): `1/8" off centre` alone did not tell the bench which side to mark. (2) The signed fields `Along the
+mortise` and `Stagger` keep their labels, since the joint's line above them names the direction once a value is typed. (3) A
+chamfer with unequal legs reads `Chamfer <a> reach, <b> deep`. Everything else stood as drafted. The browser confirmed the two
+halves of each joint name the same physical side.
+
+## fu 946 closed; fu 1045 waits (2026-12-13)
+
+`cross-spawn` 7.0.6 → 7.1.2, the lockfile's only change (merge `ec47c46d`); it also cleared a third advisory on the same range
+that had appeared since the entry was written. The bundle came out byte-identical, so nothing was deployed. The user then asked for
+fu 1045 (`minimatch`, low); its fix 11.0.10 reaches D18's two weeks at 2026-12-14T19:39 UTC, about 25 hours later, and the user
+chose to wait, as they had for 946.
+

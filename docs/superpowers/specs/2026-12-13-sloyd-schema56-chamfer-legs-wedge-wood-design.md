@@ -79,6 +79,7 @@ refuses every project saved at 56; export first.
 - **C7 Words** (`curveText.ts`):
   - `Chamfer 1/4"` when the legs are equal.
   - `Chamfer 1/4" × 1/2"` (face × edge) when they differ, as the thumbnail prints `size × depth`.
+    *(Superseded by copy review fu 1061, DEPLOYED 2026-12-13 `cc956f08`: `Chamfer 1/4" reach, 1/2" deep`, by the row's own labels.)*
   - `profileDesignFaults`' shown text likewise.
 - **C8 Generate/Refine:**
   - On the wire, a chamfer's `depth` is the edge leg, and 0 means equal legs.

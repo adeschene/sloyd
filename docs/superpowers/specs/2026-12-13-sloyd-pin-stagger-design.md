@@ -80,3 +80,5 @@ plainest consistent form and lists it). Add the new strings to fu 1061's copy-re
 - Browser check rows (after row 38 in `docs/browser-verification-drawbore.md`), PENDING for Claude, on a DUPLICATE of
   "fu 1065 check: leaned corner pairs": stagger the front pair; see the two bores at different depths on both halves; the joint
   drawbored; a stagger that pushes a bore out refused with its words under the field; undo; reload keeps it.
+
+*Outcome: built and merged as `dca70d72`, DEPLOYED 2026-12-13 at `435437cd` (SCHEMA 59); browser rows 39–45 all PASS. Copy review fu 1061 then added an off-centre pair's direction (`<o> off centre toward <edge/end>`) after the stagger's words.*
