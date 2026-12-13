@@ -14146,3 +14146,4 @@ possible remedy, to measure first: `addApron` offering the shared pin to the new
 **1063. Two drawbore pins per tenon (split from fu 1058).** A wide tenon takes two pins. This is a model change: a pin list with
 spacing, and the closure, stagger and stopped depth for each pin. Weigh it against fu 1062 and the corner stagger.
 **Status:** open (feature; ask first).
+**Status:** DESIGN 2026-12-13, Claude's call (the user: "go ahead with 1063"): spec `docs/superpowers/specs/2026-12-13-sloyd-two-pins-design.md`. One optional `pinSpacing` on both halves (a symmetric pair about `pinOffset`), not a pin list; SCHEMA 58; new pin fault `crowded`.
