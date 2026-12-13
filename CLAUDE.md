@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `9217bebc` (master: merge `547ccb0f` of `select-refusal-1066`, fu 1066 a drawbore select's refusal under its own select; on top of fu 1063/1065), bundle `index-x9VvqynW.js`, CSS `index-BSSjr2xz.css`, SCHEMA 58** (2026-12-13; `docs/rounds.md`).
 - **Rollback:** to `d9b188aa` (`index-CVfNvOhE.js`) or `7b56260b` (`index-DhOHuyUz.js`) is free; any build before `e85f691b` REFUSES every project saved at 58 (nearest `c40d4f2f`, `index-B7fTXMt2.js`, schema 57): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** the ask-first set (fu 1061, 1064 among them). Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
+- **NEXT:** fu 1064 (a staggered pair, SCHEMA 59) MERGED `dca70d72`, not deployed: deploying makes every older build (nearest `9217bebc`, schema 58) refuse projects saved at 59; awaiting "merge and deploy"; then the ask-first set (fu 1061 among them). Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-13: 946 (D18); from 2026-12-14: 1045 (D18).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
