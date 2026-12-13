@@ -158,18 +158,20 @@ function tenonExtras(b: Board, t: RectTenon, units: Units, vertical: boolean): s
   const haunch = t.haunchFrom === undefined || t.haunchLength === undefined ? ''
     : `, with a ${f(t.haunchLength)} haunch${(t.haunchInset ?? 0) > 0 ? ` stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
   // Drawbore pins spec D9 (fu 711; a draft for the copy review): the tenon's bore, from the shoulder.
-  // D11: a bore off the width's centre says by how much (the draft words: the bench needs the mark, not the sign).
+  // D11: a bore off the width's centre says by how much and, since copy review fu 1061, toward which edge (never the sign).
   // Two pins spec T9 (fu 1063; a draft for the copy review): a PAIR says how far apart, centre to centre.
   const pins = t.pinSpacing === undefined ? `a ${f(t.pinDiameter ?? 0)} pin ` : `two ${f(t.pinDiameter ?? 0)} pins ${f(t.pinSpacing)} apart, `;
   // Pin stagger spec G9 (fu 1064; a draft for the copy review): a STAGGERED pair gives each bore's distance (the bench marks both;
   // `pinAt` is only their midpoint) and which way the farther one lies, in the haunch's edge words (`the top edge`, else the face's).
   const g = t.pinSpacing !== undefined && t.pinStagger ? t.pinStagger : 0;
-  const farSide: CutFrom = (g > 0) === (t.widthFrom === 'min') ? 'max' : 'min';
+  // The edge a signed offset or stagger points toward: `+` is away from the `widthFrom` side (`pinY`, `tenonPinOffsetFor`).
+  const toward = (x: number) => haunchEdge(vertical ? b : undefined, (x > 0) === (t.widthFrom === 'min') ? 'max' : 'min');
   const at = t.pinAt === undefined ? ''
     : g === 0 ? `${f(t.pinAt)} from the shoulder`
-      : `${f(t.pinAt - Math.abs(g) / 2)} and ${f(t.pinAt + Math.abs(g) / 2)} from the shoulder, the farther one toward ${haunchEdge(vertical ? b : undefined, farSide)}`;
+      : `${f(t.pinAt - Math.abs(g) / 2)} and ${f(t.pinAt + Math.abs(g) / 2)} from the shoulder, the farther one toward ${toward(g)}`;
+  // Copy review fu 1061 (1): an off-centre bore says WHICH way, in the stagger's words (the bench marks it on one side).
   const pin = t.pinDiameter === undefined || t.pinAt === undefined ? ''
-    : `, bored for ${pins}${at}${t.pinOffset ? `, ${f(Math.abs(t.pinOffset))} off centre` : ''}`;
+    : `, bored for ${pins}${at}${t.pinOffset ? `, ${f(Math.abs(t.pinOffset))} off centre toward ${toward(t.pinOffset)}` : ''}`;
   return `${kerfs}${haunch}${pin}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
@@ -267,12 +269,13 @@ function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical:
     : g === 0 ? `${formatLength(m.pinAt, units)} in from the face`
       : `${formatLength(m.pinAt - Math.abs(g) / 2, units)} and ${formatLength(m.pinAt + Math.abs(g) / 2, units)} in from the face, the farther one toward ${fartherEnd(m, g, b, vertical)}`;
   const pin = m.pinDiameter === undefined || m.pinAt === undefined ? ''
-    : `, bored ${m.pinDepth === undefined ? 'through ' : ''}for ${pins}${at}${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre` : ''}${stop}`;
+    : `, bored ${m.pinDepth === undefined ? 'through ' : ''}for ${pins}${at}${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre toward ${fartherEnd(m, m.pinOffset, b, vertical)}` : ''}${stop}`;
   return `${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
 }
 
 /** The end of a mortise's long span its staggered pair's FARTHER bore lies toward (pin stagger spec G9, fu 1064): the `+` bore (away
- *  from `alongFrom`) for a positive stagger, the `−` one for a negative. `the top end` / `the bottom end` when that direction (the
+ *  from `alongFrom`) for a positive stagger, the `−` one for a negative. Also an off-centre bore's direction (copy review fu 1061,
+ *  `pinOffset`, the same `+` frame). `the top end` / `the bottom end` when that direction (the
  *  frame's `long`, signed) runs within 45° of world up / down on the part given (`vertical`), else the face words (`edgeName`). */
 function fartherEnd(m: Mortise, g: number, b: Board | undefined, vertical: boolean): string {
   const side: CutFrom = (g > 0) === (m.alongFrom === 'min') ? 'max' : 'min';
