@@ -306,27 +306,37 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const suggested = suggestedPin(t, units);
   const listed = diameter === undefined || PIN_DIAMETERS.some((d) => Math.abs(d - diameter) <= EPS) ? [...PIN_DIAMETERS] : [...PIN_DIAMETERS, diameter].sort((x, y) => x - y);
   const state = drawbore(a, t, b, m);
+  // fu 1066: a select's refusal shows under THAT select, in this block (not the section's line under the whole Tenons block,
+  // often off-screen); it belongs to the joint AS IT WAS (`RectTenons`' rule): any change to either half retires it, and a
+  // refused action leaves both untouched. Each answer also clears the section's line (the block now speaks for itself).
+  type Control = 'pin' | 'pins' | 'from' | 'runs';
+  const [refusal, setRefusal] = useState<{ at: Control; text: string } | null>(null);
+  useEffect(() => { setRefusal(null); }, [t, m]);
+  const answer = (at: Control) => (r: string | null) => { setRefusal(r === null ? null : { at, text: r }); onRefused(null); };
+  const alertAt = (at: Control) => (refusal?.at === at ? <p className="field-error" role="alert">{refusal.text}</p> : null);
   return (
     <div className="field-grid field-grid-2" role="group" aria-label={DT.heading}>
       <div className="field field-wide">
         <label htmlFor={pinId}>{DT.pin}</label>
         <select id={pinId} className="input" value={diameter === undefined ? '' : String(listed.find((d) => Math.abs(d - diameter) <= EPS))}
-          onChange={(e) => onRefused(e.target.value === '' ? setDrawbore(a.id, t.id, null)
+          onChange={(e) => answer('pin')(e.target.value === '' ? setDrawbore(a.id, t.id, null)
             : diameter === undefined ? pinFromNone(Number(e.target.value))
               : send(depth === undefined ? { diameter: Number(e.target.value) }
                 : { diameter: Number(e.target.value), depth: stopAt(from, Number(e.target.value)) }))}>
           <option value="">{DT.none}</option>
           {listed.map((d) => <option key={d} value={String(d)}>{drawborePinOption(formatLength(d, units), Math.abs(d - suggested) <= EPS)}</option>)}
         </select>
+        {alertAt('pin')}
       </div>
       {diameter !== undefined && (
         <div className="field">
           <label htmlFor={pinsId}>{DT.pins}</label>
           <select id={pinsId} className="input" value={spacing === undefined ? 'one' : 'two'}
-            onChange={(e) => onRefused(e.target.value === 'two' ? pairFromOne() : send({ spacing: undefined }))}>
+            onChange={(e) => answer('pins')(e.target.value === 'two' ? pairFromOne() : send({ spacing: undefined }))}>
             <option value="one">{DT.one}</option>
             <option value="two">{DT.two}</option>
           </select>
+          {alertAt('pins')}
         </div>
       )}
       {diameter !== undefined && spacing !== undefined && <DimensionField label={DT.spacing} value={spacing} units={units} onCommit={(v) => send({ spacing: v }) ?? undefined} />}
@@ -338,20 +348,22 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
           <label htmlFor={fromId}>{DT.from}</label>
           <select id={fromId} className="input" value={from} onChange={(e) => {
             const side = e.target.value as CutFrom;
-            onRefused(send(depth === undefined ? { from: side } : { from: side, depth: stopAt(side) }));
+            answer('from')(send(depth === undefined ? { from: side } : { from: side, depth: stopAt(side) }));
           }}>
             {SIDES.map((side) => <option key={side} value={side}>{faceOptionText(across, side)}</option>)}
           </select>
+          {alertAt('from')}
         </div>
       )}
       {diameter !== undefined && (
         <div className="field">
           <label htmlFor={runsId}>{DT.runs}</label>
           <select id={runsId} className="input" value={depth === undefined ? 'through' : 'stopped'}
-            onChange={(e) => onRefused(send({ depth: e.target.value === 'stopped' ? stopAt(from) : undefined }))}>
+            onChange={(e) => answer('runs')(send({ depth: e.target.value === 'stopped' ? stopAt(from) : undefined }))}>
             <option value="through">{DT.through}</option>
             <option value="stopped">{DT.stopped}</option>
           </select>
+          {alertAt('runs')}
         </div>
       )}
       {diameter !== undefined && depth !== undefined && <DimensionField label={DT.depth} value={depth} units={units} onCommit={(v) => send({ depth: v }) ?? undefined} />}
@@ -642,7 +654,7 @@ function AddMortise({ board, onRefused }: { board: Board; onRefused: (r: string 
  * Enter) and Remove; a tenon also shows its shoulders and Mortise to fit. An Add form for each (Add tenon only while an end of
  * the length is free). Every decision is the store's (`addRectTenon`, `updateRectTenon`, `mortiseToFit`, `addMortise`,
  * `updateMortise`, `removeRectTenon`, `removeMortise`); every word is `rectTenonText.ts`'. A refusal of a button shows on the
- * section's error line, a field's at the field.
+ * section's error line, a field's at the field; the Drawbore pin block's selects under their own select (fu 1066, `DrawborePin`).
  */
 export function RectTenons({ board }: { board: Board }) {
   const tenons = rectTenonsOf(board);

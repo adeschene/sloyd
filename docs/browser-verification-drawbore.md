@@ -88,3 +88,14 @@ leaned corner pairs" (3 × 3/4 aprons, 5/8" tenons, mortise long 2-1/4"). Real s
 | 33 | Apron (1), Length min end: Pin → 3/8" (from None) | ONE pin, centred (fu 1065's further edge), not refused | PASS: no `pinOffset`, stopped `1-3/16"` (fu 1058's default), no refusal |
 | 34 | then `Pins` → Two | `Along the mortise 5/16"`, `Spacing 1-1/8"`, `Drawbored 1/16"`, no refusal (before fu 1065: refused with the `meets` words) | PASS |
 | 35 | Reload | v58; Front left's two mortises `[3/8, −1/8, 1-1/8, through]` and `[3/8, 5/16, 1-1/8, 1-3/16]`; no console errors | PASS |
+
+## A select's refusal under its own select (fu 1066), same day, on `select-refusal-1066` at `6b1f1b91`
+
+Run 2026-12-13 by Claude in the user's Chrome (dev server) on "fu 1063 check: two pins" as rows 24–30 left it (front pair centred,
+side pair at 5/16"). Real selects only.
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 36 | Apron, Length min end: `Pins` → One | refused (row 28); the words directly under the `Pins` select, inside the Drawbore pin block; ONE alert on the page (none under the Tenons block) | PASS (screenshot): `Can't pin Front left: The pin's bore would meet another mortise…` under Pins; 1 alert |
+| 37 | then `Pin runs` → Stopped | written (`pinDepth 1-5/16"` on Front left's front mortise); the refusal retired: no alert | PASS |
+| 38 | Undo | `pinDepth` gone again; no console errors | PASS |

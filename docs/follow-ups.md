@@ -14193,3 +14193,4 @@ FRONT pair back to One is refused too (one centred pin meets the side pair's nea
 tenon block, often off-screen while the user is looking at the first end's choice; a typed field (`Spacing`, `Draw`) shows its refusal
 under itself. Since fu 711. Remedy to weigh: show a select's refusal under its own Drawbore pin block.
 **Status:** open (small; ask first).
+**Status:** BUILT 2026-12-13 on `select-refusal-1066`, Claude's call (the user: "go ahead with 1066"): the named remedy, as named. `DrawborePin` keeps its own refusal, shown as an alert inside the refused select's own field (`Pin`, `Pins`, `Bored from`, `Pin runs`), and clears the section's line; any change to either half retires it (`RectTenons`' rule), a successful choice too. Other tenon controls (wedges, Mortise to fit, Remove) keep the section's line. Mutations: the retire effect, the control the alert sits under, a success keeping the refusal: each caught.
