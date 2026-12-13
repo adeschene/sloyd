@@ -17,12 +17,12 @@ import { endCutOf, tenonsOf, tenonZone } from './roundTenons';
  */
 export const MORTISE_FIELDS = {
   face: true, from: true, along: true, alongFrom: true, station: true, acrossFrom: true, inset: true,
-  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, ends: true, material: true, pinDiameter: true, pinAt: true, pinFrom: true, pinOffset: true, pinDepth: true, pinSpacing: true,
+  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, ends: true, material: true, pinDiameter: true, pinAt: true, pinFrom: true, pinOffset: true, pinDepth: true, pinSpacing: true, pinStagger: true,
 } as const satisfies Record<Exclude<keyof Mortise, 'id'>, true>;
 
 const KEYS = Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[];
 /** Schema 37's positional form; `through`, the haunch group and `domino` (schema 45) are appended BY NAME only when present (inv 40, the head precedent). */
-const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'ends', 'material', 'pinDiameter', 'pinAt', 'pinFrom', 'pinOffset', 'pinDepth', 'pinSpacing'] as const;
+const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'ends', 'material', 'pinDiameter', 'pinAt', 'pinFrom', 'pinOffset', 'pinDepth', 'pinSpacing', 'pinStagger'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One mortise's comparable values as a string, exact: `String()` round-trips a double, `-0` is told apart from 0, and an
@@ -598,18 +598,30 @@ export function hasMortisePin(m: Pick<Mortise, 'pinDiameter'>): boolean {
 /** Each bore's offset (two pins spec T1, T3, fu 1063), both halves' ONE rule: one pin, `[pinOffset]`; a PAIR (`pinSpacing`), the
  *  `−` bore then the `+` bore, `pinOffset ∓ pinSpacing/2` (index 0, 1). Absent offset = 0. Across a tenon's width (away from its
  *  `widthFrom`), along a mortise's long span (away from its `alongFrom`). */
-export function pinBoreOffsets(p: { pinOffset?: number; pinSpacing?: number }): number[] {
+function pinBoreOffsets(p: { pinOffset?: number; pinSpacing?: number }): number[] {
   const o = p.pinOffset ?? 0;
   return p.pinSpacing === undefined ? [o] : [o - p.pinSpacing / 2, o + p.pinSpacing / 2];
 }
 
-/** One bore of a pinned mortise at offset `off` (index `index`): `mortisePinHoles`' and `mortisePinAxis`' ONE body. */
-function mortiseBore(b: Pick<Board, Dimension>, m: Mortise, off: number, index: number): Hole | null {
+/** Each bore's place (pin stagger spec G1, G3, fu 1064), both halves' ONE rule, `pinBoreOffsets` in step: its `offset` across the
+ *  tenon's width / along the mortise's long span, and its `at` along the pin axis (from the shoulder toward the tip / in from the
+ *  mouth). One pin, `pinAt`; a PAIR, `pinAt ∓ pinStagger/2` (absent stagger = 0, in line), the `+` bore (index 1) the farther: the
+ *  pair's `pinAt` is its MIDPOINT, so one draw serves both bores. A stagger without a spacing places nothing differently (the
+ *  loader never keeps one). Undefined `at` when the pin has no `pinAt`. */
+export function pinBores(p: { pinAt?: number; pinOffset?: number; pinSpacing?: number; pinStagger?: number }): { offset: number; at: number }[] {
+  const a = p.pinAt ?? NaN;
+  const g = p.pinSpacing === undefined ? 0 : (p.pinStagger ?? 0) / 2;
+  return pinBoreOffsets(p).map((offset, i, all) => ({ offset, at: all.length === 1 ? a : i === 0 ? a - g : a + g }));
+}
+
+/** One bore of a pinned mortise at offset `off` and `pinAt`-like depth `along` (index `index`): `mortisePinHoles`' and
+ *  `mortisePinAxis`' ONE body. */
+function mortiseBore(b: Pick<Board, Dimension>, m: Mortise, off: number, along: number, index: number): Hole | null {
   if (m.pinDiameter === undefined || m.pinAt === undefined || m.pinFrom === undefined) return null;
   const across = acrossOf(m);
   const a = ix(across);
   const fr = mortiseFrame(b, m);
-  const centre = at(at(fr.centre, m.pinAt, fr.axis), off, fr.long);
+  const centre = at(at(fr.centre, along, fr.axis), off, fr.long);
   centre[a] = m.pinFrom === 'min' ? 0 : b[across];
   const bit: V3 = [0, 0, 0];
   bit[a] = sgn(m.pinFrom);
@@ -622,19 +634,22 @@ function mortiseBore(b: Pick<Board, Dimension>, m: Mortise, off: number, index: 
  * `pinHoles` draws only a clean pin): each a bore of `pinDiameter` whose axis crosses the mortise's centre line `pinAt` in from the
  * mouth (`mortiseFrame`'s centre moved `pinAt` along the axis), at its own offset along the frame's `long` (`pinBoreOffsets`:
  * `pinOffset`, D11, absent = 0, centred on the long span, or a PAIR's `pinOffset ∓ pinSpacing/2`; away from the `alongFrom` end: a
- * mirror flips the flag and the vector, never the number), running along the ACROSS dimension (`acrossOf`) from its `pinFrom` face
+ * mirror flips the flag and the vector, never the number) and its own depth in from the mouth (`pinBores`: `pinAt`, or a STAGGERED
+ * pair's `pinAt ∓ pinStagger/2`, pin stagger spec G3, fu 1064), running along the ACROSS dimension (`acrossOf`) from its `pinFrom` face
  * right through the part, or (stopped pin spec S3, fu 1058) a STOPPED pin's `pinDepth` into it, blind (`depth = reach = pinDepth`,
  * `through: false`; the same mouth, its bit into the part). Row `pin:<mortise id>`, so it is never a stored row's; index 0 (one pin,
  * or a pair's `−` bore) and 1 (a pair's `+` bore): two INSTANCES of one row, never a mate. Empty for an unpinned mortise.
  */
 export function mortisePinHoles(b: Pick<Board, Dimension>, m: Mortise): Hole[] {
-  return pinBoreOffsets(m).map((off, i) => mortiseBore(b, m, off, i)).filter((h): h is Hole => h !== null);
+  return pinBores(m).map((p, i) => mortiseBore(b, m, p.offset, p.at, i)).filter((h): h is Hole => h !== null);
 }
 
 /** The bore on a pinned mortise's pin AXIS (D11; two pins spec T3, T5): one pin's own bore, or the bore a pair is centred on
- *  (`tenonPinAxis`' twin, the same reason). Null as `mortisePinHoles` is empty. */
+ *  (`tenonPinAxis`' twin, the same reason), at `pinAt`, a staggered pair's MIDPOINT (pin stagger spec G3, fu 1064). Its readers
+ *  (`pinAcross`, the offset solvers) project the axial component out, so where along the axis it sits is never observed. Null as
+ *  `mortisePinHoles` is empty. */
 export function mortisePinAxis(b: Pick<Board, Dimension>, m: Mortise): Hole | null {
-  return mortiseBore(b, m, m.pinOffset ?? 0, 0);
+  return mortiseBore(b, m, m.pinOffset ?? 0, m.pinAt ?? NaN, 0);
 }
 
 export type MortisePinFault = 'leaves-mortise' | 'too-wide' | 'off-centre' | 'crowded' | 'stops-short' | 'breaks-out' | 'tilted' | 'meets';
@@ -650,7 +665,7 @@ export const MIN_PIN_SKIN = 1 / 16;
  *  stopped pin's `pinDepth` and a pair's `pinSpacing` finite and positive. */
 const pinFinite = (m: Mortise): boolean => [m.pinDiameter, m.pinAt].every((x) => x !== undefined && Number.isFinite(x) && x > 0)
   && Number.isFinite(m.pinOffset ?? 0) && (m.pinDepth === undefined || (Number.isFinite(m.pinDepth) && m.pinDepth > 0))
-  && (m.pinSpacing === undefined || (Number.isFinite(m.pinSpacing) && m.pinSpacing > 0))
+  && (m.pinSpacing === undefined || (Number.isFinite(m.pinSpacing) && m.pinSpacing > 0)) && Number.isFinite(m.pinStagger ?? 0)
   && finite(m) && (m.pinFrom === 'min' || m.pinFrom === 'max');
 
 /**
@@ -668,12 +683,13 @@ export function pinFarWall(b: Pick<Board, Dimension>, m: Mortise): number {
 /**
  * THE mortise pin decider (drawbore pins spec D4, D11; two pins spec T4, fu 1063), NEVER a kind of `mortiseFaults` (a mortise fault
  * would unseat the joint, `seatedInMortise`): the pin is judged on its own and a faulted pin draws no bore. Empty for an unpinned
- * mortise. A PAIR (`pinSpacing`) is judged bore by bore, each kind reported once; `leaves-mortise`, `stops-short`, `breaks-out` and
- * `tilted` do not depend on where along the long span a bore lies (one `pinAt`, one `pinDepth`, the far wall and the tilt are the
- * same for both: the mortise's frame is a box), so for those both bores are one test; the pair's place is judged by the bound on
- * the flat run, `crowded` and `meets`. In order:
- * - `leaves-mortise`: the bore leaves the mortise along its axis, `pinAt − r ≤ 0` (it would break into the face's edge) or
- *   `pinAt + r ≥ mortiseDepth` (a blind mortise's bottom; on a THROUGH one the far face, where the bore would break out: Claude's
+ * mortise. A PAIR (`pinSpacing`) is judged bore by bore, each kind reported once; `stops-short`, `breaks-out` and `tilted` do not
+ * depend on where a bore lies (one `pinDepth`, the far wall and the tilt are the same for both: an untilted mortise's frame is a
+ * box, and a tilted one is refused outright), so for those both bores are one test; `leaves-mortise` reads each bore's own depth
+ * (`pinBores`: a STAGGERED pair's `pinAt ∓ pinStagger/2`, pin stagger spec G4, fu 1064); the pair's place along the long span is
+ * judged by the bound on the flat run, `crowded` and `meets` (each bore's own prism, so a stagger counts). In order:
+ * - `leaves-mortise`: a bore leaves the mortise along its axis, its `at − r ≤ 0` (it would break into the face's edge) or
+ *   `at + r ≥ mortiseDepth` (a blind mortise's bottom; on a THROUGH one the far face, where the bore would break out: Claude's
  *   call, beyond the spec's blind-only words); or a pin number or the mortise's placement not finite;
  * - `too-wide`: `pinDiameter ≥ long` (a round-ended mortise's flat run, `long − short`, where the tenon's cheeks are flat); a PAIR:
  *   `pinSpacing + pinDiameter ≥` that flat run (the pair does not fit even centred);
@@ -694,10 +710,12 @@ export function pinFarWall(b: Pick<Board, Dimension>, m: Mortise): number {
 export function mortisePinFaults(b: Board, m: Mortise): MortisePinFault[] {
   if (!hasMortisePin(m)) return [];
   const out: MortisePinFault[] = [];
-  const d = m.pinDiameter as number, a = m.pinAt as number;
+  const d = m.pinDiameter as number;
   const r = d / 2;
   const numbers = pinFinite(m);
-  if (!numbers || a - r <= EPS || a + r >= mortiseDepth(b, m) - EPS) out.push('leaves-mortise');
+  // Each bore at its own depth (pin stagger spec G4, fu 1064): the nearer against the mouth, the farther against the bottom.
+  const ats = pinBores(m).map((p) => p.at);
+  if (!numbers || Math.min(...ats) - r <= EPS || Math.max(...ats) + r >= mortiseDepth(b, m) - EPS) out.push('leaves-mortise');
   const flat = roundEnded(m) ? m.long - m.short : m.long;
   const sp = m.pinSpacing;
   const half = (sp ?? 0) / 2;

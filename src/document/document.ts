@@ -429,8 +429,15 @@ export type { Section, SectionAxis } from './section';
  * `validateMortises` rebuild each tenon and mortise from known keys and drop `pinSpacing`, so a two-pin joint quietly loads as one
  * pin at the pair's centre, still reads drawbored, and its next autosave loses the second pin for good. So a v58 file must be
  * refused by a v57 build.
+ * v59 (spec `2026-12-13-sloyd-pin-stagger-design.md`, fu 1064, G1, G2): a STAGGERED pair of drawbore pins, a rect tenon's and a
+ * mortise's optional `pinStagger` (finite, non-zero, signed, only beside `pinSpacing`; the pair's `+` bore that much farther along
+ * the pin axis than its `−` bore, `pinAt` the midpoint; absent = in line); a malformed one, or one without a spacing, drops the
+ * ENTRY (the pin group's rule); field-only, no step (absent means in line). Harm a v58 build would do: `validateRectTenons` and
+ * `validateMortises` rebuild each tenon and mortise from known keys and drop `pinStagger`, so a staggered pair quietly loads in
+ * line at its midpoint, still reads drawbored, gives in-line bench marks, and its next autosave loses the stagger for good. So a
+ * v59 file must be refused by a v58 build.
  */
-export const CURRENT_VERSION = 58;
+export const CURRENT_VERSION = 59;
 
 export class DocumentError extends Error {
   /**
@@ -762,7 +769,7 @@ function validateHoleRows(raw: unknown): HoleRow[] {
 /** The loaders' two field predicates (fu 729: one pair, not a local copy per validator). */
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
-/** A drawbore pin's offset (schema 57, D11): finite and non-zero (a zero offset is stored as no key). */
+/** A drawbore pin's offset (schema 57, D11) or a pair's stagger (schema 59, fu 1064): finite and non-zero (a zero is stored as no key). */
 const pinOffsetOk = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v !== 0;
 
 /**
@@ -837,7 +844,8 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
  * first wins), a wedge group that is partial or malformed (`wedges` not 1, 2 or 3; `wedgeDepth` or `wedgeKerf` not positive), and a
  * haunch group that is partial or malformed (`haunchFrom` not min | max, `haunchInset` not finite and >= 0 (0 is real), `haunchLength` not positive),
  * and a drawbore pin group that is partial or malformed (`pinDiameter` or `pinAt` not positive, a `pinOffset` without the group,
- * not finite or zero; schema 57, fu 711; a `pinSpacing` without the group, not finite or not > 0, schema 58, fu 1063).
+ * not finite or zero; schema 57, fu 711; a `pinSpacing` without the group, not finite or not > 0, schema 58, fu 1063; a `pinStagger`
+ * without a `pinSpacing`, not finite or zero, schema 59, fu 1064).
  * A FAULTED but well-formed tenon (too long, too wide, a kerf deeper than the tenon) is KEPT. Ids are scoped to this board (invariant 33).
  * Rebuilt field by field, in canonical order (`withRectTenons`).
  */
@@ -872,6 +880,9 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
     // A pair's spacing (two pins spec T1, T2, fu 1063; schema 58): only beside the group, finite and > 0; else the entry drops (the
     // group's rule: dropping only the key would quietly turn a pair into one pin, the very loss the bump exists for).
     if (t.pinSpacing !== undefined && (pinKeys !== 2 || !positive(t.pinSpacing))) continue;
+    // A pair's stagger (pin stagger spec G1, G2, fu 1064; schema 59): only beside a spacing, finite and non-zero (0 is never
+    // written); else the entry drops (dropping only the key would quietly put a staggered pair in line).
+    if (t.pinStagger !== undefined && (t.pinSpacing === undefined || !pinOffsetOk(t.pinStagger))) continue;
     if (ends.has(t.end)) continue;
     ends.add(t.end);
     out.push({
@@ -885,6 +896,7 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
       ...(pinKeys === 2 ? { pinDiameter: t.pinDiameter as number, pinAt: t.pinAt as number } : {}),
       ...(t.pinOffset !== undefined ? { pinOffset: t.pinOffset as number } : {}),
       ...(t.pinSpacing !== undefined ? { pinSpacing: t.pinSpacing as number } : {}),
+      ...(t.pinStagger !== undefined ? { pinStagger: t.pinStagger as number } : {}),
     });
   }
   return out.length ? withRectTenons({} as Pick<Board, 'rectTenons'>, out).rectTenons : undefined;
@@ -897,7 +909,8 @@ function validateRectTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<
  * and not a finite non-zero number (a stored zero is never written), and a partial or malformed step group (`haunchSide` not min | max,
  * `haunchLong` or `haunchDepth` not positive), and a partial or malformed drawbore pin group (`pinDiameter` or `pinAt` not positive,
  * `pinFrom` not min | max, a `pinOffset` without the group, not finite or zero; schema 57, fu 711; a `pinDepth` without the group, not a
- * number or not positive, fu 1058; a `pinSpacing` without the group, not finite or not > 0, schema 58, fu 1063). A FAULTED but well-formed mortise (a tilt past 45 degrees,
+ * number or not positive, fu 1058; a `pinSpacing` without the group, not finite or not > 0, schema 58, fu 1063; a `pinStagger` without a
+ * `pinSpacing`, not finite or zero, schema 59, fu 1064). A FAULTED but well-formed mortise (a tilt past 45 degrees,
  * a section too big for the face) is KEPT. Ids are scoped to this board (invariant 33). Stored order.
  */
 function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): Mortise[] | undefined {
@@ -935,6 +948,8 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     if (m.pinDepth !== undefined && (pinKeys !== 3 || !positive(m.pinDepth))) continue;
     // A pair's spacing (two pins spec T1, T2, fu 1063; schema 58): only beside the group, finite and > 0; else the entry drops.
     if (m.pinSpacing !== undefined && (pinKeys !== 3 || !positive(m.pinSpacing))) continue;
+    // A pair's stagger (pin stagger spec G1, G2, fu 1064; schema 59): only beside a spacing, finite and non-zero; else the entry drops.
+    if (m.pinStagger !== undefined && (m.pinSpacing === undefined || !pinOffsetOk(m.pinStagger))) continue;
     out.push({
       id: takeId(m.id, seen), face, from: m.from, along, alongFrom: m.alongFrom, station: m.station, acrossFrom: m.acrossFrom,
       inset: m.inset, long: m.long, short: m.short,
@@ -951,6 +966,7 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
       ...(m.pinOffset !== undefined ? { pinOffset: m.pinOffset as number } : {}),
       ...(m.pinDepth !== undefined ? { pinDepth: m.pinDepth as number } : {}),
       ...(m.pinSpacing !== undefined ? { pinSpacing: m.pinSpacing as number } : {}),
+      ...(m.pinStagger !== undefined ? { pinStagger: m.pinStagger as number } : {}),
     });
   }
   return out.length ? out : undefined;

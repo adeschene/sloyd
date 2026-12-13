@@ -3,7 +3,7 @@ import type { Board, CutFrom, Dimension, Mortise, RectTenon } from '../document/
 import { acrossOf, displayNames, mm, worldParts } from '../document/document';
 import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
-import { drawbore, mortiseJoints, relationKey, throughRelations, wedgeGrainRisks, type ThroughRelation } from '../document/mortiseJoints';
+import { drawbore, mortiseJoints, pinSense, relationKey, throughRelations, wedgeGrainRisks, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPinFaults, tenonPlace } from '../document/rectTenons';
 import { looseLockedMortises, type LooseLock } from '../document/looseTenons';
 import { catalogOf } from '../document/materials';
@@ -262,6 +262,9 @@ function suggestedPin(t: RectTenon, units: Units): number {
  * `defaultPinSpacing` (half the flat run on the grid) and the offset `defaultPairOffset` for that pair (T7), the stored side and depth
  * kept; One drops the spacing, the offset kept. Every other change sends the stored spacing with the rest of the spec, so editing
  * the draw, the side or the diameter never turns a pair back into one pin.
+ * `Stagger` (pin stagger spec G8, fu 1064): while two, after `Spacing`, the mortise's `pinStagger` (signed, its `+` bore that much
+ * farther in; 0 = in line), sent with the whole spec like the spacing; a tenon pinned alone shows its own times σ (`pinSense`), in
+ * the mortise's frame. One → Two takes none (a new pair is in line); Two → One drops it.
  * A pin on one side only reads its side's numbers, the rest at the defaults. The joint's state is noted (`drawboreText`), and
  * under it which part covers a mouth of the bore (`seat.cover`, S5).
  */
@@ -282,18 +285,22 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const offset = m.pinOffset ?? 0;
   const depth = m.pinDepth;
   const spacing = m.pinSpacing ?? t.pinSpacing;
+  // G8: the stagger in the MORTISE's frame (the spec's); a tenon's own is σ times it (σ is its own inverse).
+  const stagger = m.pinStagger ?? (t.pinStagger !== undefined ? pinSense(a, t, b, m) * t.pinStagger : undefined);
   const across = acrossOf(m);
-  // The WHOLE spec, the stored depth and spacing carried unless the patch names one (`depth: undefined` is right through,
-  // `spacing: undefined` one pin).
-  const send = (patch: Partial<{ diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth: number | undefined; spacing: number | undefined }>) => {
-    const { depth: d, spacing: sp, ...rest } = { diameter: diameter ?? suggestedPin(t, units), at, draw, from, offset, depth, spacing, ...patch };
-    return setDrawbore(a.id, t.id, { ...rest, ...(d !== undefined ? { depth: d } : {}), ...(sp !== undefined ? { spacing: sp } : {}) });
+  // The WHOLE spec, the stored depth, spacing and stagger carried unless the patch names one (`depth: undefined` is right through,
+  // `spacing: undefined` one pin, `stagger: undefined` in line).
+  type Patch = Partial<{ diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth: number | undefined; spacing: number | undefined; stagger: number | undefined }>;
+  const send = (patch: Patch) => {
+    const { depth: d, spacing: sp, stagger: g, ...rest } = { diameter: diameter ?? suggestedPin(t, units), at, draw, from, offset, depth, spacing, stagger, ...patch };
+    return setDrawbore(a.id, t.id, { ...rest, ...(d !== undefined ? { depth: d } : {}), ...(sp !== undefined ? { spacing: sp } : {}),
+      ...(sp !== undefined && g !== undefined ? { stagger: g } : {}) });
   };
   // T7: a pair's default spacing and the offset for it, judged with the stored pin's numbers.
   const pairFromOne = () => {
     const sp = defaultPinSpacing(m, units);
     const off = defaultPairOffset(b, m, { diameter: diameter ?? suggestedPin(t, units), at, from, spacing: sp }, units);
-    return send({ spacing: sp, offset: off });
+    return send({ spacing: sp, offset: off, stagger: undefined });
   };
   // S6's stopped depth for side `side` (the stored pin's numbers, that side; diameter `d`, else the stored one).
   const stopAt = (side: CutFrom, d = diameter ?? suggestedPin(t, units)) => stoppedPinDepth(b, { ...m, pinDiameter: d, pinAt: at, pinFrom: side }, units);
@@ -332,7 +339,7 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
         <div className="field">
           <label htmlFor={pinsId}>{DT.pins}</label>
           <select id={pinsId} className="input" value={spacing === undefined ? 'one' : 'two'}
-            onChange={(e) => answer('pins')(e.target.value === 'two' ? pairFromOne() : send({ spacing: undefined }))}>
+            onChange={(e) => answer('pins')(e.target.value === 'two' ? pairFromOne() : send({ spacing: undefined, stagger: undefined }))}>
             <option value="one">{DT.one}</option>
             <option value="two">{DT.two}</option>
           </select>
@@ -340,6 +347,7 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
         </div>
       )}
       {diameter !== undefined && spacing !== undefined && <DimensionField label={DT.spacing} value={spacing} units={units} onCommit={(v) => send({ spacing: v }) ?? undefined} />}
+      {diameter !== undefined && spacing !== undefined && <DimensionField label={DT.stagger} value={stagger ?? 0} units={units} allowNegative onCommit={(v) => send({ stagger: v }) ?? undefined} />}
       {diameter !== undefined && <DimensionField label={DT.at} value={at} units={units} onCommit={(v) => send({ at: v }) ?? undefined} />}
       {diameter !== undefined && <DimensionField label={DT.draw} value={draw} units={units} allowNegative onCommit={(v) => send({ draw: v }) ?? undefined} />}
       {diameter !== undefined && <DimensionField label={DT.along} value={offset} units={units} allowNegative onCommit={(v) => send({ offset: v }) ?? undefined} />}

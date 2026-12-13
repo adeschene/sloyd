@@ -1560,7 +1560,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `pin:<id>` row, index 0 at `pinOffset − pinSpacing/2` and index 1 at `pinOffset + pinSpacing/2` in that half's own frame
     (`mortises.ts` `pinBoreOffsets`, read by `tenonPinHoles`/`mortisePinHoles`, the ONE homes); index 1 is a second instance of
     the row, never a mate (the cam pairing runs before the pins are appended), so every reader keyed on `row`/`index` reads it
-    as one more bore of the same feature (one callout, two rims, two voids).
+    as one more bore of the same feature (one callout, two rims, two voids). **A STAGGERED pair (fu 1064, schema 59, pin stagger
+    spec G3):** with `pinStagger`, each bore also sits at its OWN depth along the pin axis, index 0 at `pinAt − pinStagger/2` and
+    index 1 at `pinAt + pinStagger/2` (`mortises.ts` `pinBores`, `pinBoreOffsets`' sibling and the ONE place a bore's `(offset, at)`
+    is decided, read by both homes); the axis bore (`tenonPinAxis`/`mortisePinAxis`) stays at `pinAt`, the pair's midpoint.
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no
@@ -4281,6 +4284,21 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       grid, k = 0, +1, −1, …, ±4, preferring one that leaves every other UNPINNED mortise of the part that could take a pair room
       for one (fu 1065: a corner leg's first pair leans off centre exactly when a centred one would leave the other joint none), else
       the first clean, else 0) never stores a pair the user did not ask for: from None it pins ONE.
+      **A staggered pair (fu 1064, schema 59, spec `2026-12-13-sloyd-pin-stagger-design.md`):** each half also stores an optional
+      signed `pinStagger` (finite, non-zero; only beside `pinSpacing`, written LAST; a malformed or orphan one drops the ENTRY): the
+      pair's `+` bore (away from `widthFrom` / `alongFrom`) sits that much FARTHER along the pin axis (from the shoulder / in from
+      the mouth) than its `−` bore, and `pinAt` stays the MIDPOINT (`pinBores`: `pinAt ∓ g/2`), so one draw serves both bores. It is
+      read in the `+` side's frame, which flips with the flag exactly as `pinOffset` does (inv 44), so a mirror keeps the number.
+      `leaves-tenon`/`leaves-mortise` judge each bore at its OWN `at` (the nearer against the shoulder or mouth, the farther against
+      the tip or bottom); `crowded`, `too-wide` and `off-centre` stay on the spacing and offsets alone; `meets` reads each bore's
+      own prism. `drawbore` reads the halves' staggers as the SAME bores only when the tenon's is the mortise's times σ
+      (`mortiseJoints.ts` `pinSense`, the ONE reading: +1 when the tenon's `+` width direction is the mortise's `+` long direction
+      in the world, else −1; to 1e-9, absent = 0), else `misaligned`. `setDrawbore`'s `stagger` is the TARGET mortise's, in its own
+      frame; `drawborePlan` decides every other half's beside its offset (a mortise not yet decided takes the spec's, or σ times
+      its already-decided tenon's; a tenon takes σ times its mortise's) and refuses a member whose halves disagree after the write
+      (`DRAWBORE_TWO_PLACES`; defensive: only a cycle of shared features with σ product −1 reaches it, which no planner builds).
+      `keepPin`, `keepMortisePin`, `carryDrawbore`'s spec (the source MORTISE's) and `keepsEveryPin` carry or compare it. No
+      default ever writes one: a new pair is in line, and Two → One drops it.
       **The stopped pin (fu 1058, spec `2026-12-13-sloyd-stopped-pin-design.md`; still schema 57, unshipped):** a mortise's optional
       `pinDepth` (finite, > 0, only beside the pin group; written after `pinOffset`; absent = right through) makes its bore BLIND,
       `pinDepth` deep from the `pinFrom` face (`mortisePinHoles`, fu 1063; `mortisePinHole` before: `depth = reach = pinDepth`, `through: false`, the same mouth); the

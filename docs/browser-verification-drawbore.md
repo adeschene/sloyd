@@ -99,3 +99,23 @@ side pair at 5/16"). Real selects only.
 | 36 | Apron, Length min end: `Pins` → One | refused (row 28); the words directly under the `Pins` select, inside the Drawbore pin block; ONE alert on the page (none under the Tenons block) | PASS (screenshot): `Can't pin Front left: The pin's bore would meet another mortise…` under Pins; 1 alert |
 | 37 | then `Pin runs` → Stopped | written (`pinDepth 1-5/16"` on Front left's front mortise); the refusal retired: no alert | PASS |
 | 38 | Undo | `pinDepth` gone again; no console errors | PASS |
+
+## A staggered pair (fu 1064), same day, on `pin-stagger-1064` at `f0155a5e`
+
+Run 2026-12-13 by Claude in the user's Chrome (dev server), on a DUPLICATE of "fu 1065 check: leaned corner pairs" named "fu 1064 check: staggered
+pairs" (3 × 3/4 aprons, 5/8" tenons, 3/8" pins; the front pair at `−1/8"` along the mortise, the side pair at `5/16"`, both
+`Spacing 1-1/8"`). Real fields and selects only; stored numbers read from the project. The expected numbers follow
+`store.pinStagger.test.ts` (every planner joint has σ = −1: the tenon stores the mortise's stagger NEGATED, the same bores) and the
+corner's own sizes; if the duplicate's From the shoulder or mortise depth differs from the 5/16" / 11/16" assumed here, record the
+numbers seen and judge by the rule (each bore `pinAt ∓ stagger/2`; the nearer must clear the shoulder and the mouth by the pin's
+radius, the farther the tip and the bottom).
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 39 | Apron, Length min end (Front left): the block shows `Stagger` right after `Spacing`, reading `0"`; set `From the shoulder` to `3/8"` | `Stagger 0"`; written (mortise `pinAt 0.375`, tenon `0.3125`), `Drawbored 1/16"` | PASS: `Stagger 0"`; mortise `pinAt 0.375`, tenon `0.3125`; `Drawbored 1/16"` |
+| 40 | Type `1/8` in `Stagger`, Enter | ONE undo entry; `Drawbored 1/16"`; stored mortise `pinStagger 0.125`, tenon `pinStagger −0.125`. X-ray, a view across the front pair: the two bores at DIFFERENT depths on Front left (5/16" and 7/16" in from the face) and on the apron's tenon (1/4" and 3/8" from the shoulder), the deeper ones lined up. The mortise line reads `…two 3/8" pins 1-1/8" apart, 5/16" and 7/16" in from the face, the farther one toward the bottom end, 1/8" off centre…`, the tenon line `…two 3/8" pins 1-1/8" apart, 1/4" and 3/8" from the shoulder, the farther one toward the bottom edge…` | PASS: mortise `pinStagger 0.125`, tenon `−0.125`; `Drawbored 1/16"`; both lines as expected, word for word (the mortise `bored through for two 3/8" pins 1-1/8" apart, 5/16" and 7/16" in from the face, the farther one toward the bottom end, 1/8" off centre`). The X-ray view at this camera distance cannot resolve a 1/8" depth difference between the two bores (a few pixels); the bores' places are the unit tests' and the stored numbers' |
+| 41 | Type `-1/8` in `Stagger`, Enter | the other bore is the deeper: mortise `pinStagger −0.125`, tenon `+0.125`; both lines now say `toward the top end` / `toward the top edge`; `Drawbored 1/16"` | PASS: mortise `−0.125`, tenon `+0.125`; `…the farther one toward the top edge…`; `Drawbored 1/16"` |
+| 42 | Type `1/4` in `Stagger`, Enter | refused UNDER the Stagger field with `Can't pin Front left: The pins' bores would run out past the mortise — move them nearer the middle of the mortise's depth.` (the mortise's farther bore reaches its 11/16" bottom; the tenon's nearer reaches the shoulder too, but the leg is judged first); nothing written (undo depth unchanged; the stored stagger still `−0.125`) | PASS (screenshot): refused with those words under the `Stagger` field; nothing written (stored stagger still `−0.125`) |
+| 43 | The side apron's (Apron (1)) block and Front left's other mortise | unchanged: no stagger key on the side pair; no pin faults on either of Front left's mortises (the stagger moves bores along the front mortise's depth, not up the leg) | PASS: the side pair and Front left's other mortise unchanged (no stagger key); both of Apron (1)'s joints `Drawbored 1/16"` |
+| 44 | Undo (three times) | rows 41, 40 and 39 undone, one entry each: the stagger keys gone from both halves, From the shoulder back to `5/16"` | PASS: three undos: stagger `+0.125`/`−0.125`, then none, then From the shoulder back to `5/16"` (mortise `0.3125`, tenon `0.25`) |
+| 45 | Redo twice (back to row 40's state), then reload | version 59; mortise `pinStagger 0.125`, tenon `−0.125` as left; `Drawbored 1/16"`; no console errors | PASS: two redos, reload: v59; mortise `pinAt 0.375`, `pinStagger 0.125`; tenon `0.3125`, `−0.125`; no console errors |

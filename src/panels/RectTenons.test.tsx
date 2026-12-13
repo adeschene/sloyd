@@ -11,6 +11,7 @@ import {
 } from '../document/rectTenonText';
 import { rectTenonsOf, sameRectTenon } from '../document/rectTenons';
 import { mortisePinFaults, mortisesOf } from '../document/mortises';
+import { pinSense } from '../document/mortiseJoints';
 import { applyApronPlan, linkedTableDocument, pairNamed } from '../document/apronTenonsFixture';
 import { apronPlan, defaultTenon, defaultTenonLength, defaultTenonOffset, defaultTop } from '../document/aprons';
 import type { SloydDocument } from '../document/types';
@@ -912,6 +913,60 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
     expect('pinSpacing' in mortisesOf(world('R'))[0]! || 'pinSpacing' in rectTenonsOf(world('r'))[0]!).toBe(false);
     expect(within(block()).queryByLabelText(DRAWBORE_TEXT.spacing)).toBeNull();
     expect(within(block()).getByText('Drawbored 1/8"')).toBeInTheDocument();
+  });
+
+  it('Stagger (pin stagger spec G8, fu 1064): after Spacing while Two; signed, the mortise\'s frame; one entry; kept by every other change; refused under itself; One drops it, Two again is in line', async () => {
+    const user = userEvent.setup();
+    seatedDoor();
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+    expect(within(block()).queryByLabelText(DRAWBORE_TEXT.stagger)).toBeNull();
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pins), 'two');
+    const labels = within(block()).getAllByRole('textbox').map((x) => x.getAttribute('aria-label') ?? document.querySelector(`label[for="${x.id}"]`)?.textContent);
+    expect(labels.indexOf(DRAWBORE_TEXT.stagger)).toBe(labels.indexOf(DRAWBORE_TEXT.spacing) + 1);
+    const stagger = () => within(block()).getByLabelText(DRAWBORE_TEXT.stagger);
+    expect(stagger()).toHaveValue('0"');
+    expect('pinStagger' in mortisesOf(world('R'))[0]!).toBe(false);
+    const sigma = pinSense(world('r'), rectTenonsOf(world('r'))[0]!, world('R'), mortisesOf(world('R'))[0]!);
+    const n = useStore.getState().past.length;
+    await type(user, stagger(), '-1/8');
+    expect(useStore.getState().past.length).toBe(n + 1);
+    expect([mortisesOf(world('R'))[0]!.pinStagger, rectTenonsOf(world('r'))[0]!.pinStagger]).toEqual([-1 / 8, sigma * -1 / 8]);
+    expect(stagger()).toHaveValue('-1/8"');
+    expect(within(block()).getByText('Drawbored 1/16"')).toBeInTheDocument();
+    // Another field's change sends the stagger too.
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.draw), '1/8');
+    expect(mortisesOf(world('R'))[0]!.pinStagger).toBe(-1 / 8);
+    expect(within(block()).getByText('Drawbored 1/8"')).toBeInTheDocument();
+    // A stagger that runs a bore out is refused with its words under the field, nothing written.
+    const doc = useStore.getState().doc;
+    await type(user, stagger(), '7/8');
+    expect(useStore.getState().doc).toBe(doc);
+    expect(within(block()).getByText(/bores? would run out/)).toBeInTheDocument();
+    // 0 is in line: no key on either half.
+    await type(user, stagger(), '0');
+    expect('pinStagger' in mortisesOf(world('R'))[0]! || 'pinStagger' in rectTenonsOf(world('r'))[0]!).toBe(false);
+    await type(user, stagger(), '1/16');
+    expect(mortisesOf(world('R'))[0]!.pinStagger).toBe(1 / 16);
+    // One drops it with the spacing; Two again is a new pair, in line.
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pins), 'one');
+    expect('pinStagger' in mortisesOf(world('R'))[0]! || 'pinStagger' in rectTenonsOf(world('r'))[0]!).toBe(false);
+    expect(within(block()).queryByLabelText(DRAWBORE_TEXT.stagger)).toBeNull();
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pins), 'two');
+    expect('pinStagger' in mortisesOf(world('R'))[0]!).toBe(false);
+    expect(stagger()).toHaveValue('0"');
+  });
+
+  it('Stagger on a tenon pinned alone shows its own times σ (the mortise\'s frame), so a send keeps the bores where they are', () => {
+    seatedDoor();
+    // Here Mortise to fit's frame gives σ = +1; the tenon re-framed (widthFrom flipped, the inset re-solved: the same wood) gives −1.
+    expect(pinSense(world('r'), rectTenonsOf(world('r'))[0]!, world('R'), mortisesOf(world('R'))[0]!)).toBe(1);
+    act(() => { useStore.getState().replaceDocument({ ...useStore.getState().doc, boards: (useStore.getState().doc.boards as Board[]).map((b) => (b.id !== 'r' ? b
+      : { ...b, rectTenons: rectTenonsOf(b).map((x) => ({ ...x, widthFrom: 'max' as const, widthInset: b.width - x.widthInset - x.width,
+        pinDiameter: 0.25, pinAt: 0.4375, pinSpacing: 1, pinStagger: 0.125 })) })) }); });
+    act(() => { useStore.getState().selectBoard('r'); });
+    expect(pinSense(world('r'), rectTenonsOf(world('r'))[0]!, world('R'), mortisesOf(world('R'))[0]!)).toBe(-1);
+    expect(within(block()).getByText('Pinned on one side only')).toBeInTheDocument();
+    expect(within(block()).getByLabelText(DRAWBORE_TEXT.stagger)).toHaveValue('-1/8"');
   });
 
   it('pinned from None on a corner leg whose other mortise is already pinned: the default staggers it (D7 as amended, D11)', async () => {

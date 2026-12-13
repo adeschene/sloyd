@@ -2,7 +2,7 @@ import type { BandType, Board, CutFrom, Dimension, Mortise, RectTenon } from './
 import { endCutOf } from './roundTenons';
 import { faultOfKey, rectTenonClearHits, rectTenonFaults, tenonPinFaults, type RectTenonFault, type TenonPinFault } from './rectTenons';
 import { rectTenonsOf } from './rectTenons';
-import { hasStep, mortiseFaults, mortisePinFaults, mortisesOf, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault, type MortisePinFault } from './mortises';
+import { hasStep, mortiseFaults, mortiseFrame, mortisePinFaults, mortisesOf, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault, type MortisePinFault } from './mortises';
 import { DIMENSION_ORDER, axisFrame } from './geometry';
 import { acrossOf } from './holes';
 import type { Drawbore, ThroughRelation } from './mortiseJoints';
@@ -161,8 +161,15 @@ function tenonExtras(b: Board, t: RectTenon, units: Units, vertical: boolean): s
   // D11: a bore off the width's centre says by how much (the draft words: the bench needs the mark, not the sign).
   // Two pins spec T9 (fu 1063; a draft for the copy review): a PAIR says how far apart, centre to centre.
   const pins = t.pinSpacing === undefined ? `a ${f(t.pinDiameter ?? 0)} pin ` : `two ${f(t.pinDiameter ?? 0)} pins ${f(t.pinSpacing)} apart, `;
+  // Pin stagger spec G9 (fu 1064; a draft for the copy review): a STAGGERED pair gives each bore's distance (the bench marks both;
+  // `pinAt` is only their midpoint) and which way the farther one lies, in the haunch's edge words (`the top edge`, else the face's).
+  const g = t.pinSpacing !== undefined && t.pinStagger ? t.pinStagger : 0;
+  const farSide: CutFrom = (g > 0) === (t.widthFrom === 'min') ? 'max' : 'min';
+  const at = t.pinAt === undefined ? ''
+    : g === 0 ? `${f(t.pinAt)} from the shoulder`
+      : `${f(t.pinAt - Math.abs(g) / 2)} and ${f(t.pinAt + Math.abs(g) / 2)} from the shoulder, the farther one toward ${haunchEdge(vertical ? b : undefined, farSide)}`;
   const pin = t.pinDiameter === undefined || t.pinAt === undefined ? ''
-    : `, bored for ${pins}${f(t.pinAt)} from the shoulder${t.pinOffset ? `, ${f(Math.abs(t.pinOffset))} off centre` : ''}`;
+    : `, bored for ${pins}${at}${t.pinOffset ? `, ${f(Math.abs(t.pinOffset))} off centre` : ''}`;
   return `${kerfs}${haunch}${pin}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
@@ -253,9 +260,24 @@ function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical:
   // Two pins spec T9 (fu 1063; a draft for the copy review): a PAIR says how far apart, centre to centre.
   const pins = m.pinSpacing === undefined ? `a ${formatLength(m.pinDiameter ?? 0, units)} pin `
     : `two ${formatLength(m.pinDiameter ?? 0, units)} pins ${formatLength(m.pinSpacing, units)} apart, `;
+  // Pin stagger spec G9 (fu 1064; a draft for the copy review): a STAGGERED pair gives each bore's depth in from the face and which
+  // way the deeper one lies (`the top end` when that runs near world vertical, as the step's words do, else the face words).
+  const g = m.pinSpacing !== undefined && m.pinStagger ? m.pinStagger : 0;
+  const at = m.pinAt === undefined ? ''
+    : g === 0 ? `${formatLength(m.pinAt, units)} in from the face`
+      : `${formatLength(m.pinAt - Math.abs(g) / 2, units)} and ${formatLength(m.pinAt + Math.abs(g) / 2, units)} in from the face, the farther one toward ${fartherEnd(m, g, b, vertical)}`;
   const pin = m.pinDiameter === undefined || m.pinAt === undefined ? ''
-    : `, bored ${m.pinDepth === undefined ? 'through ' : ''}for ${pins}${formatLength(m.pinAt, units)} in from the face${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre` : ''}${stop}`;
+    : `, bored ${m.pinDepth === undefined ? 'through ' : ''}for ${pins}${at}${m.pinOffset ? `, ${formatLength(Math.abs(m.pinOffset), units)} off centre` : ''}${stop}`;
   return `${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
+}
+
+/** The end of a mortise's long span its staggered pair's FARTHER bore lies toward (pin stagger spec G9, fu 1064): the `+` bore (away
+ *  from `alongFrom`) for a positive stagger, the `−` one for a negative. `the top end` / `the bottom end` when that direction (the
+ *  frame's `long`, signed) runs within 45° of world up / down on the part given (`vertical`), else the face words (`edgeName`). */
+function fartherEnd(m: Mortise, g: number, b: Board | undefined, vertical: boolean): string {
+  const side: CutFrom = (g > 0) === (m.alongFrom === 'min') ? 'max' : 'min';
+  const word = vertical && b ? verticalWord(b, mortiseFrame(b, m).long.map((x) => (g > 0 ? x : -x))) : null;
+  return word ? `the ${word} end` : edgeName({ dim: m.along, side });
 }
 
 /** Where a tenon seated in a THROUGH mortise ends against the far face (through-tenons spec §7.3; new copy, to the copy-review
@@ -472,6 +494,8 @@ export const DRAWBORE_TEXT = {
   runs: 'Pin runs', through: 'Right through', stopped: 'Stopped', depth: 'Bore depth',
   // Two pins spec T8 (fu 1063; labels owed to the copy review): one pin or a pair, and the pair's centre-to-centre spacing.
   pins: 'Pins', one: 'One', two: 'Two', spacing: 'Spacing',
+  // Pin stagger spec G8 (fu 1064; label owed to the copy review): how much farther in the pair's `+` bore sits, signed.
+  stagger: 'Stagger',
 } as const;
 /** The covered-mouth note (stopped pin spec S5, fu 1058; drafts for the copy review): which part sits over a mouth of the pin's bore.
  *  A note, never a fault: a covered tip may be trimmed flush before that part goes on. */

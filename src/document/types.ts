@@ -356,6 +356,13 @@ export interface RectTenon {
    *  > 0, present only beside the pin group. No sign (a symmetric pair), so no mirror rule: a `widthFrom` flip swaps the two bores
    *  and keeps the pair in place. Both halves of a drawbored joint carry the same spacing (`drawbore` reads a mismatch misaligned). */
   pinSpacing?: number;
+  /** A STAGGERED pair (pin stagger spec G1, schema 59, fu 1064): the pair's `+` bore (the one at `pinOffset + pinSpacing/2`, away
+   *  from `widthFrom`) sits `pinStagger` FARTHER from the shoulder than its `−` bore; `pinAt` stays the pair's MIDPOINT, so the
+   *  bores sit at `pinAt ∓ pinStagger/2` (`pinBores`) and the draw is the same for both. Signed, finite and non-zero (0 writes no
+   *  key; absent, in line), present only beside `pinSpacing`. Read in the `+` side's frame, which flips with `widthFrom` exactly as
+   *  `pinOffset` does (inv 44's flag flips), so a mirror keeps it as a number. Drawbored only when it is the mortise's times σ
+   *  (`pinSense`: +1 when this tenon's `+` width direction is the mortise's `+` long direction in the world, else −1). */
+  pinStagger?: number;
 }
 
 /**
@@ -476,6 +483,12 @@ export interface Mortise {
    *  > 0, present only beside the pin group. No sign (a symmetric pair), so no mirror rule: an `alongFrom` flip swaps the two bores
    *  and keeps the pair in place. One diameter, `pinAt`, `pinFrom` and `pinDepth` serve both bores. */
   pinSpacing?: number;
+  /** A STAGGERED pair (pin stagger spec G1, schema 59, fu 1064): the pair's `+` bore (the one at `pinOffset + pinSpacing/2`, away
+   *  from `alongFrom`) sits `pinStagger` FARTHER in from the mouth than its `−` bore; `pinAt` stays the pair's MIDPOINT, so the
+   *  bores sit at `pinAt ∓ pinStagger/2` (`pinBores`) and the draw is the same for both. Signed, finite and non-zero (0 writes no
+   *  key; absent, in line), present only beside `pinSpacing`. Read in the `+` side's frame, which flips with `alongFrom` exactly as
+   *  `pinOffset` does (inv 44's flag flips: `mirrorMortise` keeps the number). */
+  pinStagger?: number;
 }
 
 /**
