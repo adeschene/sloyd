@@ -119,3 +119,14 @@ radius, the farther the tip and the bottom).
 | 43 | The side apron's (Apron (1)) block and Front left's other mortise | unchanged: no stagger key on the side pair; no pin faults on either of Front left's mortises (the stagger moves bores along the front mortise's depth, not up the leg) | PASS: the side pair and Front left's other mortise unchanged (no stagger key); both of Apron (1)'s joints `Drawbored 1/16"` |
 | 44 | Undo (three times) | rows 41, 40 and 39 undone, one entry each: the stagger keys gone from both halves, From the shoulder back to `5/16"` | PASS: three undos: stagger `+0.125`/`−0.125`, then none, then From the shoulder back to `5/16"` (mortise `0.3125`, tenon `0.25`) |
 | 45 | Redo twice (back to row 40's state), then reload | version 59; mortise `pinStagger 0.125`, tenon `−0.125` as left; `Drawbored 1/16"`; no console errors | PASS: two redos, reload: v59; mortise `pinAt 0.375`, `pinStagger 0.125`; tenon `0.3125`, `−0.125`; no console errors |
+
+## Copy review (fu 1061), same day, on `copy-1061`
+
+Run 2026-12-13 by Claude in the user's Chrome (dev server), reading (no edits) "fu 1064 check: staggered pairs" as row 45 left it.
+
+| # | Check | Result |
+|---|---|---|
+| 46 | Apron's tenon line and Front left's matching mortise line each name the off-centre bore's direction | PASS: tenon `…the farther one toward the bottom edge, 1/8\" off centre toward the top edge`; mortise `…the farther one toward the bottom end, 1/8\" off centre toward the top end` (stored tenon `+0.125`, mortise `−0.125`, σ = −1: the same physical side) |
+| 47 | The side pair agrees too | PASS: Apron (1) `5/16\" off centre toward the bottom edge`; Front left's other mortise `5/16\" off centre toward the bottom end`; no console errors |
+| 48 | A profile chamfer with unequal legs reads `Chamfer <reach> reach, <depth> deep` | Not run in the browser: the line is `curveLines`' (the same function Properties prints), pinned by `profileChamferLegs.test.ts` C7 |
+

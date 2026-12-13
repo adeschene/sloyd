@@ -79,8 +79,8 @@ describe('unequal chamfer legs (fu 892)', () => {
   it('C9: a 55 build refuses a 56 file (the version gate)', () => {
     expect(CURRENT_VERSION).toBe(59);
   });
-  it('C7: words print face × edge when the legs differ', () => {
-    expect(curveLines(load([stopped({ depth: 0.5 })]), IMPERIAL)[0]).toMatch(/^Chamfer 1\/4" × 1\/2"/);
+  it('C7: words print each leg by the row\'s own label when the legs differ (copy review fu 1061: `<reach> reach, <depth> deep`)', () => {
+    expect(curveLines(load([stopped({ depth: 0.5 })]), IMPERIAL)[0]).toMatch(/^Chamfer 1\/4" reach, 1\/2" deep /);
     expect(curveLines(load([stopped()]), IMPERIAL)[0]).toMatch(/^Chamfer 1\/4" /);
   });
   it('links and mirrors: the leg is part of the same-shared test, and a mirror keeps it', () => {

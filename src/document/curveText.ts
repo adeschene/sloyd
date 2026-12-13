@@ -101,7 +101,8 @@ export function profileName(p: ProfileWords, units: Units): string {
     case 'bead': return `Bead ${f(p.size)} with a ${f(p.fillet!)} quirk`;
     case 'thumbnail': return `Thumbnail ${f(p.size)} × ${f(p.depth!)}`;
     // fu 892 (C7): face × edge when the legs differ, as a thumbnail's reach × depth.
-    case 'chamfer': return p.depth === undefined ? `Chamfer ${f(p.size)}` : `Chamfer ${f(p.size)} × ${f(p.depth)}`;
+    // Copy review fu 1061 (3): unequal legs name each by the row's own labels (Reach, Depth).
+    case 'chamfer': return p.depth === undefined ? `Chamfer ${f(p.size)}` : `Chamfer ${f(p.size)} reach, ${f(p.depth)} deep`;
   }
 }
 const topFace = (p: ProfileFields) => { const [u, v] = uvDims(p.through); return p.facing === 'v' ? faceName(v, p.vFrom) : faceName(u, p.uFrom); };

@@ -253,6 +253,24 @@ describe('T5: the recogniser reads a pair by its centre and its spacing', () => 
 });
 
 describe('T9: the words', () => {
+  // Copy review fu 1061 (1): an off-centre bore says WHICH way, by its own sign in its own half's `+` frame (away from `widthFrom` /
+  // `alongFrom`), in the stagger's words; a stagger on the same line keeps its own direction.
+  it('an off-centre bore names the edge or end it is toward, and each flag flips it', () => {
+    const t = (o: Partial<RectTenon>) => rectTenonText(apron({ ...PIN, ...o }).b, apron({ ...PIN, ...o }).t, IMPERIAL, false);
+    expect(t({ pinOffset: 0.25 })).toMatch(/, bored for a 1\/4" pin 1\/2" from the shoulder, 1\/4" off centre toward the width max side$/);
+    expect(t({ pinOffset: -0.25 })).toMatch(/1\/4" off centre toward the width min side$/);
+    expect(t({ pinOffset: 0.25, widthFrom: 'max' })).toMatch(/1\/4" off centre toward the width min side$/);
+    expect(t({ pinOffset: 0.25, pinSpacing: 1, pinStagger: -0.125 }))
+      .toMatch(/the farther one toward the width min side, 1\/4" off centre toward the width max side$/);
+    const m = (o: Partial<Mortise>) => { const l = leg({ ...MPIN, ...o }); return mortiseText(l.m, IMPERIAL, l.b, false); };
+    expect(m({ pinOffset: 0.25 })).toMatch(/, bored through for a 1\/4" pin 1\/2" in from the face, 1\/4" off centre toward the length max end$/);
+    expect(m({ pinOffset: -0.25 })).toMatch(/1\/4" off centre toward the length min end$/);
+    expect(m({ pinOffset: 0.25, alongFrom: 'max' })).toMatch(/1\/4" off centre toward the length min end$/);
+    expect(m({ pinOffset: 0.25, pinSpacing: 1, pinStagger: -0.125 }))
+      .toMatch(/the farther one toward the length min end, 1\/4" off centre toward the length max end$/);
+    expect(t({})).not.toMatch(/off centre/);
+    expect(m({})).not.toMatch(/off centre/);
+  });
   it('a pair reads "two <d> pins <s> apart, <at> ..." on the tenon line, the mortise line and the Plans joint line', () => {
     const a = apron({ ...PIN, pinSpacing: 1 }), l = leg({ ...MPIN, pinSpacing: 1 });
     expect(rectTenonText(a.b, a.t, IMPERIAL)).toBe('Tenon 1/4" × 2", 1" long — length includes it, bored for two 1/4" pins 1" apart, 1/2" from the shoulder');
@@ -262,7 +280,7 @@ describe('T9: the words', () => {
     expect(key).toContain('bored through for two 1/4" pins 1" apart, 1/2" in from the face');
     // An offset pair and a stopped pair.
     const o = leg({ ...MPIN, pinSpacing: 1, pinOffset: 0.25, pinDepth: 1 });
-    expect(mortiseText(o.m, IMPERIAL, o.b)).toMatch(/, bored for two 1\/4" pins 1" apart, 1\/2" in from the face, 1\/4" off centre, stopped 1" deep from/);
+    expect(mortiseText(o.m, IMPERIAL, o.b)).toMatch(/, bored for two 1\/4" pins 1" apart, 1\/2" in from the face, 1\/4" off centre toward the length max end, stopped 1" deep from/);
     // One pin keeps its words.
     expect(rectTenonText(apron(PIN).b, { ...TENON, ...PIN }, IMPERIAL)).toContain('bored for a 1/4" pin 1/2" from the shoulder');
   });
