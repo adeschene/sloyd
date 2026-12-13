@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
-import type { Board, SloydDocument } from '../document/types';
+import type { Board, Shape, SloydDocument, StoredBoard } from '../document/types';
+import { SHARED_KEYS } from '../document/links';
 import { createBoard, createDocument, flatDocument, migrateDocument, type FlatDocument } from '../document/document';
 import { drawbore, mortiseJoints, type MortiseJoint } from '../document/mortiseJoints';
 import { partGeometry } from '../document/bodies';
@@ -218,6 +219,69 @@ describe('T6: every carrier keeps the spacing', () => {
     expect(fresh).toHaveLength(2);
     for (const j of fresh) expect(stateOf(f, j)).toEqual({ state: 'half' });
     expect(features(f).filter((x) => pinned.some((p) => p.id === x.id))).toEqual(pinned);
+  });
+});
+
+describe('keepsEveryPin on the MORTISE side: a closure with two stored mortises (fu 1063 T6)', () => {
+  /** Three users of ONE apron Shape (front, back mirrored, and a middle one) between UNLINKED legs: the shared min-end tenon seats
+   *  in Front left's and Back left's own stored mortises (two distinct stored mortises in one closure). The middle apron's legs are
+   *  copies of the front legs moved back, without mortises, so its joints are NEW when Mortise to fit cuts them. */
+  const threeUsers = () => {
+    let d = addApron(addApron(linkedTableDocument(false), 'Front left', 'Front right'), 'Back left', 'Back right');
+    const front = d.boards.find((b) => b.name === 'Apron') as Board;
+    const back = d.boards.find((b) => b.name === 'Apron (1)') as Board;
+    const shape = { id: 'S', ...Object.fromEntries([...SHARED_KEYS].filter((k) => k in front).map((k) => [k, (front as unknown as Record<string, unknown>)[k]])) };
+    const user = (b: Board, over: object) => ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 'S', ...over }) as unknown as StoredBoard;
+    const dz = (back.position[2] - front.position[2]) / 2;
+    const shift = (p: readonly number[]) => [p[0]!, p[1]!, p[2]! + dz] as [number, number, number];
+    const legCopy = (name: string, as: string) => {
+      const leg = d.boards.find((b) => b.name === name) as Board;
+      const { mortises: _m, ...rest } = leg;
+      return { ...rest, id: `mid-${as}`, name: as, position: shift(leg.position) } as Board;
+    };
+    d = migrateDocument({ ...d, shapes: [shape as unknown as Shape],
+      boards: [...d.boards.map((b) => (b === front ? user(front, {}) : b === back ? user(back, { rotation: 180, mirrored: true }) : b)),
+        legCopy('Front left', 'Mid left'), legCopy('Front right', 'Mid right'),
+        user(front, { id: 'mid-apron', name: 'Apron (2)', position: shift(front.position) })] });
+    return d;
+  };
+
+  it('the other stored mortise lost its spacing (as loaded): Mortise to fit\'s new joint takes no pin, every stored pin unchanged', () => {
+    setup(threeUsers());
+    const f0 = flat();
+    const front = halves(f0, jointOf(f0, 'Apron', 'Front left'));
+    expect(jointOf(f0, 'Apron (2)', 'Mid left')).toBeUndefined();
+    expect(s().setDrawbore(front.a.id, front.t.id, PAIR)).toBeNull();
+    // The closure's other member: the back apron's joint through the SAME shared tenon, in its OWN stored mortise.
+    const f1 = flat();
+    const others = mortiseJoints(f1).filter((j) => j.tenon === front.t.id && f1.boards[j.mortisePart]!.id !== front.b.id);
+    expect(others).toHaveLength(1);
+    const other = halves(f1, others[0]!);
+    expect(other.m.id === front.m.id && other.b.id === front.b.id).toBe(false);
+    expect(front.m.pinSpacing).toBeUndefined();
+    expect([halves(f1, jointOf(f1, 'Apron', 'Front left')).m.pinSpacing, other.m.pinSpacing]).toEqual([1, 1]);
+    // As loaded: that other mortise without its spacing (one pin): its joint misaligned, the front one still drawbored.
+    const doc = s().doc;
+    setup({ ...doc, boards: (doc.boards as Board[]).map((b) => (b.id !== other.b.id ? b
+      : { ...b, mortises: mortisesOf(b).map((x) => { if (x.id !== other.m.id) return x; const { pinSpacing: _s, ...rest } = x; return rest; }) })) });
+    const f2 = flat();
+    expect(stateOf(f2, jointOf(f2, 'Apron', 'Front left'))).toEqual({ state: 'drawbored', draw: 1 / 16 });
+    expect(stateOf(f2, others[0]!)).toEqual({ state: 'misaligned' });
+    const pinned = features(f2);
+    // The middle apron (the third user) gets its min-end mortise cut: a NEW half joint on the shared tenon's closure. A carry would
+    // write the spacing back onto the other stored mortise, so nothing is carried.
+    const mid = f2.boards.find((b) => b.name === 'Apron (2)')!;
+    const midT = rectTenonsOf(mid).find((t) => t.id === front.t.id)!;
+    expect(s().mortiseToFit(mid.id, midT.id)).toBeNull();
+    const f = flat();
+    const fresh = jointOf(f, 'Apron (2)', 'Mid left');
+    expect(fresh).toBeDefined();
+    expect(stateOf(f, fresh)).toEqual({ state: 'half' });
+    // Every feature that existed before is unchanged (Mid left's new mortise aside); the other mortise still has no spacing.
+    const before = new Set(pinned.flatMap((x) => x.mortises.map((m) => m.id)));
+    const kept = features(f).filter((x) => pinned.some((p) => p.id === x.id)).map((x) => ({ ...x, mortises: x.mortises.filter((m) => before.has(m.id)) }));
+    expect(kept).toEqual(pinned);
+    expect(halves(f, others[0]!).m.pinSpacing).toBeUndefined();
   });
 });
 

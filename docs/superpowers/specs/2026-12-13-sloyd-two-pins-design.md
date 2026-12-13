@@ -80,6 +80,17 @@ defaults, then the second. Record whether a clean candidate exists. If none does
 move the first pair along its mortise), with a follow-up, not a redesign in this round. `defaultDrawborePlace` already judges
 through `drawborePlan` and `pinMouthCover`, so it judges both bores once T6 is in.
 
+*Amended in the build, Claude's call (fu 1063, 2026-12-13):* the candidates are `k · flat/16` ROUNDED TO THE DOCUMENT'S GRID
+(`snapToGrid`: 1/16″, or 1 mm), not exact. The reason: the Along the mortise field shows the grid's precision, so an exact
+candidate (9/32″) would be stored as one number and displayed as another (5/16″); the stored number must be the displayed one, and
+the bench mark then matches the field. The pair's default is its own function, `defaultPairOffset` (one judge shared with the
+single pin's `defaultPinOffset`, which is unchanged: 0, then ±long/4 exact). Measured with the rounding (`store.twoPins.test.ts`, linked
+and unlinked alike): a 4″ × 1″ apron on 1-3/4″ legs with 3/8″ pins, long 3-1/4″, spacing 1-5/8″: the first pair centred, the second
+at k = +2, 7/16″ (13/32″ exact), clean; a 100 × 20 mm apron on 45 mm legs with 10 mm pins, spacing 41 mm: the second pair at
+k = +3, 15 mm (k = +2 rounds to 10 mm and touches the first pair; exact, 10.25 mm, was clean). The 1/4″-pin corner of 3″ × 3/4″
+aprons: k = +2, 5/16″. The LIMIT (fu 1065): 3″ × 3/4″ aprons with 3/8″ pins, unlinked, have no clean candidate for the second pair;
+moving the first pair one step (k = −1, −1/8″ on the grid; −9/64″ exact) lets the second default to 5/16″.
+
 **T8. Panel (`RectTenons.tsx`, the Drawbore pin block).** A `Pins` choice, `One` / `Two`, after `Pin`; when Two, a `Spacing`
 field (a length, the existing draft-field rules, inv 5). One undo entry per change through `setDrawbore`. The suggested pin list,
 draw and at defaults are unchanged.
