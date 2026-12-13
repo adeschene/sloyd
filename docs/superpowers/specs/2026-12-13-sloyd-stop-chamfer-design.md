@@ -47,8 +47,11 @@ same edge, and retyping both legs. This adds that conversion as a button on the 
 ## 3. Verification
 
 - Unit tests:
-  - per convertible edge, with unequal legs, the End to end profile's built wood volume equals the Angles chamfer's, on a
-    plain part and on a banded one (mutations: swapping size and depth, flipping the face or side);
+  - per convertible edge, unequal legs both ways: the End to end profile is the Angles chamfer's SAME wood (equal volume,
+    and both together remove no more than either); the STORED stopped run is contained in the plane's wood and its mid-run
+    section (`sectionCaps`) is the plane's, area ½·legFace·legAlong (mutations: swapping size and depth, flipping the face or
+    side: 8–11 tests red each). Bands never enter the bodies (inv 54: the model is the finished size), so a banded side
+    converts with the same legs; its test pins only that it converts, not a band-specific volume;
   - the 4 vertical edges, a swept side and an overlong leg give null;
   - equal legs store no `depth`;
   - one undo restores the row exactly;
