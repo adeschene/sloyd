@@ -2,8 +2,8 @@ import { materialKind, type BandType, type Board, type Dimension, type FlatDocum
 import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
-import { builtRectTenons, hasHaunch, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane } from './rectTenons';
-import { hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, roundEnded, stepCentre } from './mortises';
+import { builtRectTenons, hasHaunch, hasTenonPin, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane, tenonPinFaults, tenonPinHole } from './rectTenons';
+import { hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisePinFaults, mortisePinHole, mortisesOf, roundEnded, stepCentre } from './mortises';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { add, cross, dot, sub } from './vec';
@@ -168,6 +168,38 @@ export function mortiseJointsOf(boards: readonly Board[], bandTypes?: readonly B
     }
   });
   return out;
+}
+
+/*
+ * ---- The drawbore (drawbore pins spec D2, D3; fu 711) ----
+ */
+
+/** The most draw a drawbore takes (spec D3): past 1/8" the pin would split the tenon. Inches. */
+const MAX_DRAW = 1 / 8;
+
+/** A seated joint's pin state (spec D3): `drawbored` with its `draw` (`mortise.pinAt − tenon.pinAt`, derived, never stored, D2);
+ *  `misaligned`, a pin on both sides that does not draw; `half`, a pin on one side only. */
+export type Drawbore = { state: 'drawbored'; draw: number } | { state: 'misaligned' } | { state: 'half' };
+
+/**
+ * THE drawbore recogniser (spec D3) for tenon `t` of world part `a` SEATED in mortise `m` of world part `b` (a `mortiseJoints` /
+ * `trioMortiseTenons` pair, read off the same parts: this never re-checks the seat); null when neither carries a pin. `drawbored` iff both carry one, both pin
+ * deciders are clean (`tenonPinFaults`, `mortisePinFaults`), the diameters agree to 1e-9, the two bores run PARALLEL in the world
+ * (the tenon's thickness along the mortise's across dimension: the `width ↔ long` pairing; a turned seat bores them square to each
+ * other, Claude's call beyond the spec) and `0 < draw ≤ 1/8"` (both to 1e-9: a draw typed as 1/8" stays drawbored after the
+ * subtraction rounds). The draw pulls the shoulder home: the tenon's bore sits `draw` nearer its shoulder than the mortise's does to
+ * the face. Otherwise `misaligned`; a pin on one side only is `half`. A pin adds no holding (inv 39 unchanged).
+ */
+export function drawbore(a: Board, t: RectTenon, b: Board, m: Mortise): Drawbore | null {
+  const tp = hasTenonPin(t), mp = hasMortisePin(m);
+  if (!tp && !mp) return null;
+  if (!tp || !mp) return { state: 'half' };
+  const th = tenonPinHole(a, t), mh = mortisePinHole(b, m);
+  if (!th || !mh || tenonPinFaults(a, t).length > 0 || mortisePinFaults(b, m).length > 0) return { state: 'misaligned' };
+  if (Math.abs((t.pinDiameter as number) - (m.pinDiameter as number)) > EPS) return { state: 'misaligned' };
+  if (!parallel(worldDir(a, th.centre, th.bit), worldDir(b, mh.centre, mh.bit))) return { state: 'misaligned' };
+  const draw = (m.pinAt as number) - (t.pinAt as number);
+  return draw > EPS && draw <= MAX_DRAW + EPS ? { state: 'drawbored', draw } : { state: 'misaligned' };
 }
 
 /** How a seated tenon stands in a THROUGH mortise (through-tenons spec §5, §7.3): `flush` with the far face within `TOUCH`,

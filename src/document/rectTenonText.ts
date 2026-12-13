@@ -1,11 +1,11 @@
 import type { BandType, Board, CutFrom, Dimension, Mortise, RectTenon } from './types';
 import { endCutOf } from './roundTenons';
-import { faultOfKey, rectTenonClearHits, rectTenonFaults, type RectTenonFault } from './rectTenons';
+import { faultOfKey, rectTenonClearHits, rectTenonFaults, tenonPinFaults, type RectTenonFault, type TenonPinFault } from './rectTenons';
 import { rectTenonsOf } from './rectTenons';
-import { hasStep, mortiseFaults, mortisesOf, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault } from './mortises';
+import { hasStep, mortiseFaults, mortisePinFaults, mortisesOf, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault, type MortisePinFault } from './mortises';
 import { DIMENSION_ORDER, axisFrame } from './geometry';
 import { acrossOf } from './holes';
-import type { ThroughRelation } from './mortiseJoints';
+import type { Drawbore, ThroughRelation } from './mortiseJoints';
 import { checked } from './checkedText';
 import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
 import { formatLength, type Units } from '../units/length';
@@ -157,12 +157,39 @@ function tenonExtras(b: Board, t: RectTenon, units: Units, vertical: boolean): s
   const edge = haunchEdge(vertical ? b : undefined, t.haunchFrom ?? 'min');
   const haunch = t.haunchFrom === undefined || t.haunchLength === undefined ? ''
     : `, with a ${f(t.haunchLength)} haunch${(t.haunchInset ?? 0) > 0 ? ` stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
-  return `${kerfs}${haunch}${mitred ? '; shoulders at the end-cut angle' : ''}`;
+  // Drawbore pins spec D9 (fu 711; a draft for the copy review): the tenon's bore, from the shoulder.
+  const pin = t.pinDiameter === undefined || t.pinAt === undefined ? '' : `, bored for a ${f(t.pinDiameter)} pin ${f(t.pinAt)} from the shoulder`;
+  return `${kerfs}${haunch}${pin}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */
 export function rectTenonLine(b: Board, t: RectTenon, units: Units, vertical = true): string {
-  return checked(rectTenonText(b, t, units, vertical), rectTenonFaultWords(b, t));
+  // A faulted drawbore pin is noted after the tenon's own faults (drawbore pins spec D4: never a tenon fault).
+  return checked(rectTenonText(b, t, units, vertical), [...rectTenonFaultWords(b, t), ...tenonPinFaults(b, t).map(tenonPinFaultText)]);
+}
+
+/** A faulted drawbore pin on a tenon (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. */
+function tenonPinFaultText(f: TenonPinFault): string {
+  switch (f) {
+    case 'leaves-tenon': return "The pin's bore would run out of the tenon — move it nearer the middle of the tenon's length.";
+    case 'too-wide': return 'The pin is too fat for the tenon — choose a smaller pin.';
+  }
+}
+
+/** A faulted drawbore pin on a mortise (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. */
+function mortisePinFaultText(f: MortisePinFault): string {
+  switch (f) {
+    case 'leaves-mortise': return "The pin's bore would run out past the mortise — move it nearer the middle of the mortise's depth.";
+    case 'too-wide': return 'The pin is too fat for the mortise — choose a smaller pin.';
+    case 'tilted': return "A pin can't be bored through a tilted mortise yet — remove the pin.";
+    case 'meets': return "The pin's bore would meet another mortise or a hole — move the pin or the other feature.";
+  }
+}
+
+/** A seated joint's drawbore words (drawbore pins spec D9; fu 711; a draft for the copy review): `drawbored <draw>`, `pins don't
+ *  line up` or `pinned on one side only`. */
+function drawboreText(d: Drawbore, units: Units): string {
+  return d.state === 'drawbored' ? `drawbored ${formatLength(d.draw, units)}` : d.state === 'misaligned' ? "pins don't line up" : 'pinned on one side only';
 }
 
 /** Whether a mortise's declared Domino size matches its stored section (either pairing, to EPS): only then does its line name the
@@ -193,7 +220,10 @@ function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical:
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
   const words = stepWords(m, units, b, vertical);
   const step = words ? `, ${words}` : '';
-  return `${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}`;
+  // Drawbore pins spec D9 (fu 711; a draft for the copy review): the mortised part's bore, in from the face.
+  const pin = m.pinDiameter === undefined || m.pinAt === undefined ? ''
+    : `, bored through for a ${formatLength(m.pinDiameter, units)} pin ${formatLength(m.pinAt, units)} in from the face`;
+  return `${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}${pin}`;
 }
 
 /** Where a tenon seated in a THROUGH mortise ends against the far face (through-tenons spec §7.3; new copy, to the copy-review
@@ -213,9 +243,10 @@ export function throughRelationText(r: ThroughRelation, units: Units): string {
  * The haunch and step edge words read the boards given, with the default `vertical`.
  * The step words read the trio part passed in (not `geometryBoard`): equal for any unfaulted seated mortise.
  */
-export function mortiseTenonKeyText(tb: Board, t: RectTenon, mb: Board, m: Mortise, relation: ThroughRelation | null, units: Units): string {
+export function mortiseTenonKeyText(tb: Board, t: RectTenon, mb: Board, m: Mortise, relation: ThroughRelation | null, units: Units, drawbore: Drawbore | null = null): string {
   const f = (n: number) => formatLength(n, units);
-  const rel = relation ? `; tenon ${jointRelationText(relation, units)}` : '';
+  // The drawbore's clause (spec D9) before the through relation, which stays LAST.
+  const rel = `${drawbore ? `; ${drawboreText(drawbore, units)}` : ''}${relation ? `; tenon ${jointRelationText(relation, units)}` : ''}`;
   return `${t.ends === 'round' ? 'Round-edged mortise and tenon' : 'Mortise and tenon'} ${f(t.thickness)} × ${f(t.width)}: tenon ${f(t.length)} long — length includes it${tenonExtras(tb, t, units, true)}`
     + `; mortise ${m.through ? 'through' : `${f(m.depth ?? 0)} deep`}${mortiseExtras(m, units, mb, true)}${rel}`;
 }
@@ -245,7 +276,8 @@ export function stepWords(m: Mortise, units: Units, b?: Board, vertical = true):
 
 /** One mortise as a bench line, judged with the document's band types (an edged face is its finished size). */
 export function mortiseLine(b: Board, m: Mortise, units: Units, bandTypes?: readonly BandType[], vertical = true): string {
-  return checked(mortiseText(m, units, b, vertical), mortiseFaults(b, m, bandTypes).map((f) => mortiseFaultText(f, b, m)));
+  // A faulted drawbore pin is noted after the mortise's own faults (drawbore pins spec D4: never a mortise fault).
+  return checked(mortiseText(m, units, b, vertical), [...mortiseFaults(b, m, bandTypes).map((f) => mortiseFaultText(f, b, m)), ...mortisePinFaults(b, m).map(mortisePinFaultText)]);
 }
 
 // ---- Mortise to fit (hand-placed tenons spec §5; new copy beyond the spec's quoted words, to the copy-review follow-up) ------

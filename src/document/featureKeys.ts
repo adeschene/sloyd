@@ -20,7 +20,7 @@ import { tenonFaults } from './roundTenons';
 import { rectTenonFaults } from './rectTenons';
 import { mortiseAcrossPlace, mortiseFaults } from './mortises';
 import { mortiseTenonKeyText, rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
-import type { MortiseTenonOf, ThroughRelation } from './mortiseJoints';
+import { drawbore, type MortiseTenonOf, type ThroughRelation } from './mortiseJoints';
 import { dovetailFaults } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { slopeText, tailWord } from './dovetailText';
@@ -223,7 +223,7 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
     // instance key; a faulted tenon never takes it, whatever the lookup says. The line already carries the through relation.
     const hit = faulted ? undefined : mortiseTenonOf?.('tenon', t.id);
     if (hit) {
-      const text = mortiseTenonKeyText(hit.tenonBoard, hit.tenon, hit.mortiseBoard, hit.mortise, hit.relation, units);
+      const text = mortiseTenonKeyText(hit.tenonBoard, hit.tenon, hit.mortiseBoard, hit.mortise, hit.relation, units, drawbore(hit.tenonBoard, hit.tenon, hit.mortiseBoard, hit.mortise));
       out.push({ ...jointFeature(b, 'tenon', t.id, text, false, null, axisOf(b, 'length')), corner: hit.joint });
       continue;
     }
@@ -375,7 +375,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
     const trueAxis = m.tiltAlong || m.tiltAcross || m.twist ? null : axisOf(b, m.face);
     const hit = faulted ? undefined : mortiseTenonOf?.('mortise', m.id);
     if (hit) {
-      const text = mortiseTenonKeyText(hit.tenonBoard, hit.tenon, hit.mortiseBoard, hit.mortise, hit.relation, units);
+      const text = mortiseTenonKeyText(hit.tenonBoard, hit.tenon, hit.mortiseBoard, hit.mortise, hit.relation, units, drawbore(hit.tenonBoard, hit.tenon, hit.mortiseBoard, hit.mortise));
       mortiseEntries.push({ feature: { ...jointFeature(b, 'mortise', m.id, text, false, trueAxis, null), corner: hit.joint }, members: [] });
       continue;
     }

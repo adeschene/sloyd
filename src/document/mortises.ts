@@ -586,6 +586,65 @@ export function boreMeetsMortise(b: Board, h: Hole): boolean {
   return ms.some((m) => piecesHulls(b, m).some((mh) => bores.some((x) => hullsMeet(mh, x))));
 }
 
+/*
+ * ---- The drawbore pin's bore (drawbore pins spec D1, D4, D5; fu 711) ----
+ */
+
+/** Whether a mortise carries a drawbore pin (schema 57; the group is all-or-none, so one key tells). */
+export function hasMortisePin(m: Pick<Mortise, 'pinDiameter'>): boolean {
+  return m.pinDiameter !== undefined;
+}
+
+/**
+ * A pinned mortise's bore as a `Hole` (spec D1, D5), board-local, NOT judged (`mortisePinFaults` decides; `pinHoles` draws only a
+ * clean one): a bore of `pinDiameter` whose axis crosses the mortise's centre line `pinAt` in from the mouth (`mortiseFrame`'s centre
+ * moved `pinAt` along the axis: centred on the long span), running along the ACROSS dimension (`acrossOf`) from its `pinFrom` face
+ * right through the part. Row `pin:<mortise id>`, index 0, so it is never a stored row's. Null for an unpinned mortise.
+ */
+export function mortisePinHole(b: Pick<Board, Dimension>, m: Mortise): Hole | null {
+  if (m.pinDiameter === undefined || m.pinAt === undefined || m.pinFrom === undefined) return null;
+  const across = acrossOf(m);
+  const a = ix(across);
+  const fr = mortiseFrame(b, m);
+  const centre = at(fr.centre, m.pinAt, fr.axis);
+  centre[a] = m.pinFrom === 'min' ? 0 : b[across];
+  const bit: V3 = [0, 0, 0];
+  bit[a] = sgn(m.pinFrom);
+  return { row: `pin:${m.id}`, index: 0, axis: across, dir: sgn(m.pinFrom), centre, radius: m.pinDiameter / 2, depth: b[across], through: true, bit, reach: b[across] };
+}
+
+export type MortisePinFault = 'leaves-mortise' | 'too-wide' | 'tilted' | 'meets';
+
+/**
+ * THE mortise pin decider (drawbore pins spec D4), NEVER a kind of `mortiseFaults` (a mortise fault would unseat the joint,
+ * `seatedInMortise`): the pin is judged on its own and a faulted pin draws no bore. Empty for an unpinned mortise. In order:
+ * - `leaves-mortise`: the bore leaves the mortise along its axis, `pinAt − r ≤ 0` (it would break into the face's edge) or
+ *   `pinAt + r ≥ mortiseDepth` (a blind mortise's bottom; on a THROUGH one the far face, where the bore would break out: Claude's
+ *   call, beyond the spec's blind-only words); or a pin number or the mortise's placement not finite;
+ * - `too-wide`: `pinDiameter ≥ long` (a round-ended mortise's flat run, `long − short`, where the tenon's cheeks are flat);
+ * - `tilted`: the mortise is tilted or twisted (v1: on a twisted one "square to the long cheeks" is not the across dimension);
+ * - `meets`: the bore's bounding prism (`boreHull`) meets a piece of ANOTHER of the part's mortises (`piecesHulls`; its own
+ *   mortise is never another) or a stored hole's prism (`boardHoles`, `holeEnvelope`), by `hullsMeet`, touching included.
+ */
+export function mortisePinFaults(b: Board, m: Mortise): MortisePinFault[] {
+  if (!hasMortisePin(m)) return [];
+  const out: MortisePinFault[] = [];
+  const d = m.pinDiameter as number, a = m.pinAt as number;
+  const r = d / 2;
+  const numbers = [d, a].every((x) => Number.isFinite(x) && x > 0) && finite(m) && (m.pinFrom === 'min' || m.pinFrom === 'max');
+  if (!numbers || a - r <= EPS || a + r >= mortiseDepth(b, m) - EPS) out.push('leaves-mortise');
+  if (!(d < (roundEnded(m) ? m.long - m.short : m.long) - EPS)) out.push('too-wide');
+  if ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0) out.push('tilted');
+  if (!numbers) return out;
+  const bore = boreHull(mortisePinHole(b, m)!);
+  const others = [
+    ...mortisesOf(b).filter((o) => o.id !== m.id && finite(o)).flatMap((o) => piecesHulls(b, o)),
+    ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
+  ];
+  if (others.some((o) => hullsMeet(bore, o))) out.push('meets');
+  return out;
+}
+
 /** The mortises that are DRAWN: all of them (spec §3.4: a faulted mortise is still drawn, a hole's rule). Whether one seats
  *  a tenon is the joint's question (`mortiseJoints.ts` `seatedInMortise`: no fault at all, judged with the document's band
  *  types), not this list's. */

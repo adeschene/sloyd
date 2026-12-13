@@ -16,6 +16,7 @@ import { faceCover, twinFaces } from './seams';
 import { sweptSmoothPair } from './sweptEdges';
 import { builtRectTenons, haunchHalfSpaces, kerfBottomPlane, kerfSlabs, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
 import { hasStep, mortiseShapes, mortiseValues, stepLeavesStock, stepPrism, type MortiseShape } from './mortises';
+import { pinHoles } from './drawbore';
 import { add, cross, dot, len, scale, sub } from './vec';
 
 /** Inches. Below any bench precision, above float drift on part-sized numbers. */
@@ -1450,7 +1451,9 @@ export function partGeometry(board: Board): PartGeometry {
     return hit;
   }
   const bodies = deepFreeze(boardBodies(board));
-  const holes = deepFreeze(withMates(boardHoles(board)));
+  // Drawbore pin bores (drawbore pins spec D5, fu 711): derived, appended HERE only (never to `boardHoles`), after the cam
+  // pairing so no `pin:` row is ever a mate. Their inputs (the tenons and mortises, the stored holes) are all in `geometryKey`.
+  const holes = deepFreeze([...withMates(boardHoles(board)), ...pinHoles(board)]);
   const mortises = board.mortises ? deepFreeze(mortiseShapes(board)) : NO_MORTISES;
   let edges: readonly Segment[] | undefined;
   const entry: PartGeometry = {
