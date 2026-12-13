@@ -832,7 +832,7 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
     expect(within(block()).queryByLabelText(DRAWBORE_TEXT.draw)).toBeNull();
   });
 
-  it('a refused change shows in the section\'s alert and writes nothing', async () => {
+  it('a refused choice shows under its own select, inside the Drawbore pin block (fu 1066), writes nothing, and retires on the next change', async () => {
     const user = userEvent.setup();
     seatedDoor();
     await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
@@ -841,8 +841,20 @@ describe('Drawbore pin (drawbore pins spec D6, D7; fu 711)', () => {
     // 1/2" at 1/4" in: the mortise's bore would break into the stile's face (the first part named, in world order).
     await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 2));
     expect(useStore.getState().doc).toBe(doc);
-    expect(screen.getByRole('alert')).toHaveTextContent(drawboreRefused('Right stile', mortisePinFaultText('leaves-mortise')));
+    const words = drawboreRefused('Right stile', mortisePinFaultText('leaves-mortise'));
+    // ONE alert, in the Pin select's own field (never the section's line under the whole Tenons block).
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    const pinField = within(block()).getByLabelText(DRAWBORE_TEXT.pin).closest('.field')!;
+    expect(within(pinField as HTMLElement).getByRole('alert')).toHaveTextContent(words);
     expect(pinOf()).toEqual({ t: [1 / 4, 3 / 16], m: [1 / 4, 1 / 4, 'min'] });
+    // A successful choice retires it.
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    // A successful typed change retires a select's refusal too.
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 2));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    await type(user, within(block()).getByLabelText(DRAWBORE_TEXT.at), '3/8');
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
   });
 
   it('Along the mortise (D11): signed, writes the mortise\'s pinOffset and the tenon\'s computed match; 0 writes no key', async () => {
