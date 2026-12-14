@@ -388,6 +388,8 @@ function laminatePlan(part: Board, stock: readonly StockBoard[], units: Units, a
 
 /** A scarf joint's slope (fu 560, the user's choice: fixed 1:8): each joint's lap is this many times the part's thickness. */
 const SCARF_SLOPE = 8;
+/** End grain (fu 561): added to an end-grain part's height for flattening both end-grain faces, inches. */
+const END_GRAIN_ALLOWANCE = 1 / 4;
 
 /**
  * A part longer than every board it could come from, as N equal pieces scarfed end to end at 1:8 (fu 560, scarf joints spec).
@@ -578,14 +580,16 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     glued.push({ plan, pick, texts, noteAt: notes.length, noteCount: t.length });
     notes.push(...t);
   };
-  for (const part of parts) {
-    // End grain (grain through the thickness) cannot come out of a board along its length; pricing it as long
-    // grain would buy stock that cannot yield it. Refused with its reason until it is modelled (final review).
-    if (part.grain === 'thickness') {
-      note(`${part.name} (${partDims(part, units)}) has end grain — not priced as ${label.toLowerCase()} stock`, part);
-      unplaceable += 1;
-      continue;
-    }
+  // The thinnest stock at least as thick as the part ON WHICH SOME SIZE HOLDS ITS FOOTPRINT (spec §3.2, amended in the plan): a
+  // 10"-wide 3/4" shelf comes from 1x12 stock even when the 3/4" list stops at 1x8. Undefined when no size holds it.
+  const plainThickness = (part: Board) => {
+    const f = grainFootprint(part);
+    return thicknesses.filter((t) => thickEnough(t, part.thickness, units))
+      .find((th) => stock.some((s) => Math.abs(s.thickness - th) <= EPS && fitsIn(f, s, units)));
+  };
+  // A long-grain part's placement (factored out for end grain's stand-ins, fu 561): a board, a glue-up, a lamination, a scarf, or
+  // a refusal note.
+  const place = (part: Board) => {
     const f = grainFootprint(part);
     const thick = thicknesses.filter((t) => thickEnough(t, part.thickness, units));
     // The thinnest stock at least as thick as the part ON WHICH SOME SIZE HOLDS ITS FOOTPRINT (spec §3.2,
@@ -602,19 +606,19 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       const glue = reason === 'too wide' && !edging.has(part.id) && !thinPiece(part.id) ? gluePlan(part, stock, units, shopStock) : null;
       if (glue !== null && typeof glue !== 'string') {
         pushGlued(glue, (pick) => glueTexts(part, glue.across, pick));
-        continue;
+        return;
       }
       // Face lamination (fu 559): ONLY where the answer is `too thick`, under the strips' own gate.
       const lam = reason === 'too thick' && !edging.has(part.id) && !thinPiece(part.id) ? laminatePlan(part, stock, units, shopStock) : null;
       if (lam !== null && typeof lam !== 'string') {
         pushGlued(lam, (pick) => laminateTexts(part, pick));
-        continue;
+        return;
       }
       // Scarf joints (fu 560): ONLY where the answer is `too long`, under the same gate.
       const scarf = reason === 'too long' && !edging.has(part.id) && !thinPiece(part.id) ? scarfPlan(part, stock, units, shopStock) : null;
       if (scarf !== null && typeof scarf !== 'string') {
         pushGlued(scarf, (pick) => scarfTexts(part, pick));
-        continue;
+        return;
       }
       const why = glue === 'too long' ? `too wide, and too long to glue up (strips need ${formatLength(shopStock.glueLength, units)} to trim)`
         : glue === 'too many' ? `too wide, and it would take more than ${GLUE_MAX_STRIPS} strips to glue up`
@@ -626,10 +630,73 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
         : reason;
       note(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — ${why}`, part);
       unplaceable += 1;
-      continue;
+      return;
     }
     planeNote(part, t);
     slots.push({ t, part });
+  };
+  // An end-grain stand-in can be bought as it stands: a board holds it, or the existing strip glue-up takes it (never lamination
+  // or a scarf: a panel is sized to fit). Side-effect free.
+  const buyable = (standIn: Board) => {
+    if (plainThickness(standIn) !== undefined) return true;
+    const f = grainFootprint(standIn);
+    const wideEnough = stock.some((s) => thickEnough(s.thickness, standIn.thickness, units) && fitsStock(f.h, s.width, units));
+    const thickEnoughSome = thicknesses.some((t) => thickEnough(t, standIn.thickness, units));
+    return thickEnoughSome && !wideEnough && typeof gluePlan(standIn, stock, units, shopStock) !== 'string';
+  };
+  // End grain (fu 561, 274; end-grain spec): one block crosscut from a board when one holds it, else the two-glue-up method — a
+  // long-grain panel, crosscut into strips `T + E` wide, turned end grain up and glued side by side. False when no panel can be bought.
+  const placeEndGrain = (part: Board): boolean => {
+    const solid = (id: string, name: string, thickness: number, width: number, length: number): Board => ({
+      id, name, length, width, thickness, position: [0, 0, 0], rotation: 0, posture: 'flat', grain: 'length',
+      material: part.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
+    });
+    const T = part.thickness, strip = T + END_GRAIN_ALLOWANCE;
+    const short = Math.min(part.length, part.width), long = Math.max(part.length, part.width);
+    const block = solid(`${part.id}${GLUE_TAG}1`, `${part.name} block`, short, long, strip);
+    if (plainThickness(block) !== undefined) {
+      note(`${part.name} (${partDims(part, units)}): end grain — cut one block ${formatSize([short, long, strip], units)} across a board, grain up`);
+      place(block);
+      return true;
+    }
+    // Per thickness (ascending): N strips across the short side, then the fewest K equal panels that can each be bought.
+    const plans: { t: number; strips: number; panels: number; length: number }[] = [];
+    for (const t of thicknesses) {
+      const strips = Math.ceil((short + shopStock.glueWidth) / t - EPS);
+      for (let panels = 1; panels <= Math.min(strips, GLUE_MAX_STRIPS); panels += 1) {
+        const n = Math.ceil(strips / panels);
+        const length = n * strip + (n - 1) * shopStock.kerf + shopStock.glueLength;
+        if (buyable(solid(`${part.id}${GLUE_TAG}p1`, `${part.name} panel`, t, long + shopStock.glueWidth, length))) {
+          plans.push({ t, strips, panels, length });
+          break;
+        }
+      }
+    }
+    if (plans.length === 0) return false;
+    // The thickest no thicker than a strip is wide (blocks about as wide as the board is tall), else the thinnest.
+    const under = plans.filter((q) => q.t <= strip + EPS);
+    const pick = under.length > 0 ? under[under.length - 1]! : plans[0]!;
+    const width = long + shopStock.glueWidth;
+    note(`${part.name} (${partDims(part, units)}): end grain — glue ${pick.panels === 1 ? 'a long-grain panel' : `${pick.panels} long-grain panels`} `
+      + `${formatSize([pick.t, width, pick.length], units)}, crosscut ${pick.strips} strips ${formatLength(strip, units)} wide, turn them end grain up and glue them side by side`);
+    for (let k = 1; k <= pick.panels; k += 1) {
+      place(solid(`${part.id}${GLUE_TAG}p${k}`, pick.panels === 1 ? `${part.name} panel` : `${part.name} panel ${k} of ${pick.panels}`, pick.t, width, pick.length));
+    }
+    return true;
+  };
+  for (const part of parts) {
+    if (part.grain === 'thickness') {
+      if (edging.has(part.id) || thinPiece(part.id)) {
+        // An edging strip or a thin piece is one piece of stock; end grain stays refused for it, as before fu 561.
+        note(`${part.name} (${partDims(part, units)}) has end grain — not priced as ${label.toLowerCase()} stock`, part);
+        unplaceable += 1;
+      } else if (!placeEndGrain(part)) {
+        note(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — end grain, and no panel can be glued up for it`);
+        unplaceable += 1;
+      }
+      continue;
+    }
+    place(part);
   }
 
   const groupsOf = () => {
