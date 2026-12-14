@@ -1501,6 +1501,22 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     head's depth from the mouth** (`storableRow` checks the head after the change). **A headed row is never a socket** (`isSocketOf`,
     `staleSocketOf`) **and never seats a tenon** (inv 58). Generate's design schema is byte for byte unchanged and no head reaches the model
     (inv 56).
+    **A row may carry a POINT: a twist bit's cone below a blind bore (pointed bottoms, schema 62, fu 334; spec
+    `2026-12-14-sloyd-pointed-bottoms-design.md`).** One optional flag, `HoleRow.point?: true` (the loader keeps it only as `true`);
+    `depth` stays the FULL-DIAMETER depth and the cone adds `coneReach(d) = (d/2) / tan 59°` (a 118° bit) beyond it. **The point is
+    honoured only on a blind, straight (untilted), non-cam-paired row**: `pointCandidate(row)` (blind, untilted; an end-entering bore
+    is always tilted, so it is excluded by that) is the row half, `pointHonoured(board, row)` adds `camRowIds`, and `dropPairedPoints`
+    applies the cam half to `Hole` instances — **every reader of `holeInstances` outside `partGeometry` (`holeFaults`, the part
+    diagram, `stretchPart`, joinery's `featureZones`) routes them through `dropPairedPoints`**. A point not honoured is KEPT and
+    ignored everywhere (drawn, judged and printed flat; Properties shows one note), never dropped. A pointed hole is a THIRD piece in
+    `holePieces` (`[head?, bore, point]`, found by `pieceRole`, never by position): a frustum with `tip = 0`, `role: 'point'`;
+    every multi-piece gate is "head OR point". `holeEnvelope` gives the point as a cylinder of the bore's radius to the tip, so every
+    envelope rule is CONSERVATIVE; **`too-deep` is `depth + coneReach > face − HOLE_EPS`** (the tip reaching the far face is a
+    breakthrough) and carries `point: true`, worded "the point runs through the {face}". The mesh replaces the bottom disc with
+    the cone (sharing the bore's far ring); X-ray, section caps, Plans (two hidden generators to the apex, none down the axis) and
+    the part diagram (two lines to the apex; the bottom line stays) draw it. The bench line is `holeSizeText(…, pointed)`:
+    `, pointed (tip …)` with the tip ROUNDED UP to the display grid (`ceilToTick`). Presets stay flat; Generate and Refine author
+    none (a Refine loses an unmatched point: fu 1078).
     **A CAM PAIR (cam-and-bolt chunk 1, NO schema change; spec `2026-10-30-sloyd-cam-and-bolt-design.md` and its *Amended (build)*
     block): a blind face bore (the cam) and a blind edge bore (the bolt) in one part that meet on purpose.** **`camBolt.ts` is the ONE
     recogniser** (`camPartners(holes)`, on `Hole` instances, so count and pitch line up hole for hole; `camRole`, `camPairRows` (WHOLE
