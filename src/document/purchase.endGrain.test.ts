@@ -58,6 +58,14 @@ describe('end-grain parts by the piece (fu 561, 274)', () => {
     expect(e.notes.slice(1).map((n) => n.split(' (')[0])).toEqual(['Board panel 1 of 3', 'Board panel 2 of 3', 'Board panel 3 of 3']);
     expect(e.unplaceable).toBe(0);
   });
+  it('a panel too short for the wide-enough stock is split, not glued from narrower stock and then scarfed (final review)', () => {
+    // Board 1-1/2 × 10 × 8: N = ⌈8.125 / 1.5⌉ = 6, strip 1-3/4, panel 10-1/8 wide. S1 = 1-1/2 × 11-1/4 × 10 holds the width; S2 =
+    // 1-1/2 × 5-1/2 × 96 does not. K=1: 6 × 1.75 + 5/8 + 1 = 12-1/8 > 10 on S1 — `too long`, not `too wide`, so the strip glue-up on
+    // S2 must not count (place would scarf it and refuse). K=2 (3 each): 3 × 1.75 + 2/8 + 1 = 6-1/2 on S1.
+    const e = purchase([endGrain('Board', 1.5, 10, 8)], piece(size('S1', 1.5, 11.25, 10, null), size('S2', 1.5, 5.5, 96, null))).entries[0]!;
+    expect(e.notes[0]).toBe('Board (1-1/2" × 10" × 8"): end grain — glue 2 long-grain panels 1-1/2" × 10-1/8" × 6-1/2", crosscut 6 strips 1-3/4" wide, turn them end grain up and glue them side by side');
+    expect(e.unplaceable).toBe(0);
+  });
   it('refuses when no panel can be bought', () => {
     // 3"-long stock: even one strip a panel (1.75 + 1 = 2.75) needs 3.75" glue strips.
     const e = purchase([endGrain('Board', 1.5, 16, 12)], piece(size('B', 1.5, 11.25, 3, null))).entries[0]!;
