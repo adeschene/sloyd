@@ -442,17 +442,19 @@ function holeLines(before: readonly WorldHoleRow[], after: readonly WorldHoleRow
     else if (r.count > 1 && old.count === 1) what.push(`${len(r.pitch)} apart`);
     // A single bore has no direction to change (final review M1): only a row that was and is a row can turn.
     if (r.toward !== old.toward && r.count > 1 && old.count > 1) what.push(`running toward the ${endWord(r.toward)}`);
+    // fu 1078: a blind row's bottom, in the Bottom select's words; a through row has none to change.
+    if (!r.through && (r.point === true) !== (old.point === true)) what.push(r.point === true ? 'pointed' : 'flat-bottomed');
     if (what.length > 0) out.push(`hole row on the ${wb(r.face)} face now ${what.join(', ')}`);
   }
   // Same face, same displayed size, count and (for a row) pitch and run: only the first centre differs.
-  const look = (r: WorldHoleRow) => [r.face, len(r.diameter), r.through ? 'through' : len(r.depth), r.count,
+  const look = (r: WorldHoleRow) => [r.face, len(r.diameter), r.through ? 'through' : `${len(r.depth)}${r.point === true ? ' pointed' : ''}`, r.count,
     r.count > 1 ? `${len(r.pitch)}|${r.toward}` : ''].join('|');
   const removed = [...left.values()].flat();
   const dist = (a: WorldHoleRow, b: WorldHoleRow) => Math.hypot(a.offset.x - b.offset.x, a.offset.y - b.offset.y, a.offset.z - b.offset.z);
   const AXES = ['x', 'y', 'z'] as const;
   for (const { r, slot } of added) {
     const k = removed.filter((o) => look(o) === look(r)).sort((a, b) => dist(a, r) - dist(b, r))[0];
-    if (!k) { out[slot] = `${r.count} hole${r.count === 1 ? '' : 's'} added on the ${wb(r.face)} face, ${len(r.diameter)} Ø`; continue; }
+    if (!k) { out[slot] = `${r.count} hole${r.count === 1 ? '' : 's'} added on the ${wb(r.face)} face, ${len(r.diameter)} Ø${!r.through && r.point === true ? ', pointed' : ''}`; continue; }
     removed.splice(removed.indexOf(k), 1);
     // Each axis whose displayed delta is not zero, as a distance toward an absolute side.
     const moves = AXES.flatMap((a) => {

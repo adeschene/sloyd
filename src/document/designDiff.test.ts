@@ -326,6 +326,24 @@ describe('diffDesigns — hole rows (AI-holes spec §4)', () => {
   });
 });
 
+describe('diffDesigns — a hole row\'s point (fu 1078)', () => {
+  const side = () => createBoard({ name: 'Side', length: 20, width: 4, thickness: 1 });
+  const row = (over: Partial<HoleRow> = {}): HoleRow => ({ id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5, ...over });
+  const holed = (rows: HoleRow[]): Board => ({ ...side(), holes: rows });
+  const lines = (a: Board, b: Board) => diffDesigns({ ...createDocument('T'), boards: [a] }, { ...createDocument('T'), boards: [b] }).filter((c) => c.kind === 'holes').map((c) => c.text);
+  it('a flipped point on a blind row says so; a through row says nothing of it', () => {
+    expect(lines(holed([row()]), holed([row({ point: true })]))).toEqual(['Side: hole row on the top face now pointed']);
+    expect(lines(holed([row({ point: true })]), holed([row()]))).toEqual(['Side: hole row on the top face now flat-bottomed']);
+    expect(lines(holed([row({ point: true })]), holed([row({ point: true, count: 3, pitch: 1 })]))).toEqual(['Side: hole row on the top face now 3 holes, 1" apart']);
+    expect(lines(holed([row({ depth: 'through' })]), holed([row({ depth: 'through', point: true })]))).toEqual([]);
+  });
+  it('an added pointed row says pointed; a moved row whose point flipped is not called a move', () => {
+    expect(lines(side(), holed([row({ point: true })]))).toEqual(['Side: 1 hole added on the top face, 1/4" Ø, pointed']);
+    expect(lines(holed([row()]), holed([row({ station: 5, point: true })]))).toEqual(['Side: 1 hole added on the top face, 1/4" Ø, pointed', 'Side: hole row on the top face removed']);
+    expect(lines(holed([row({ point: true })]), holed([row({ station: 5, point: true })]))).toEqual(['Side: hole row on the top face moved 3" toward the right']);
+  });
+});
+
 describe('diffDesigns — inside and outside (shop-words spec §1, §3)', () => {
   const pins = { face: '+x', diameter: 0.25, depth: 0.375, through: false, offset: v(0.75, 8, 2), toward: '+y', count: 45, pitch: 1.25 };
   const mirror = { ...pins, face: '-x', offset: v(0, 8, 2) };
