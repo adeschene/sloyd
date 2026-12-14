@@ -349,50 +349,67 @@ export function glueStripPart(id: string): string | null {
  *  small piece, its note said once per row, never glued up. */
 const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id) || isLooseTenonPiece(id) || isWedgePiece(id) || isPegPiece(id);
 
-/** The packing of one by-the-piece material (lumber yield spec; fu 269, 273): per thickness group, largest-first, then (when every
- *  board has a price) the price-plan search and the swap-down. `cost` is the purchase's total, null when any board bought has no
- *  price. Factored out of `byThePiece` so a glue-up can be priced at each thickness (fu 558). */
-function packMaterial(groups: ReadonlyMap<number, Board[]>, thicknesses: readonly number[], stock: readonly StockBoard[], kerf: number, units: Units) {
+/** One thickness group's packing (lumber yield spec; fu 269): largest-first, then (when every board has a price) the price-plan
+ *  search and the swap-down. `cost` is null when any board it buys has no price. Pure in its inputs: `packMaterial` caches it by
+ *  the group's exact contents (fu 558). */
+function packGroup(group: Board[], sizes: StockBoard[], kerf: number, units: Units) {
+  const byId = new Map(group.map((b) => [b.id, b]));
+  const area = (s: StockBoard) => s.length * s.width;
+  // The largest-first plan, then — only when its every board has a price — one plan per size preferred as the opener
+  // (fu 269: largest-first alone paid up to 44% more). Each board is swapped down to the cheapest size that still holds
+  // its parts, proved by re-packing. Without prices there is no money to compare, so the plan stays largest-first (the
+  // default pine stock is unpriced; the user's approval was for price).
+  const plan = (prefer: StockBoard | undefined) =>
+    packOnto(group, sizes, kerf, units, prefer).bins.map((bin) => {
+      const own = bin.parts.map((pp) => byId.get(pp.boardId)!);
+      const holds = (s: StockBoard) => {
+        const r = packOnto(own, [s], kerf, units);
+        return r.bins.length === 1 && r.unplaceable.length === 0 ? r.bins[0]!.parts : null;
+      };
+      const fitting = sizes.filter((s) => s === bin.bin || holds(s) !== null);
+      const priced = fitting.filter((s) => s.price !== null);
+      const pick = priced.length > 0 ? minBy(priced, (s) => s.price!) : minBy(fitting, area);
+      return { pick, fitting, parts: pick === bin.bin ? bin.parts : holds(pick)! };
+    });
+  // A plan's price, or null when any board it buys has none.
+  const price = (p: ReturnType<typeof plan>) =>
+    p.every((b) => b.pick.price !== null) ? p.reduce((sum, b) => sum + b.pick.price!, 0) : null;
+  let best = plan(undefined);
+  let bestPrice = price(best);
+  if (bestPrice !== null) {
+    for (const s of sizes) {
+      const p = plan(s);
+      const cost = price(p);
+      // Strictly cheaper only: a tie keeps the largest-first plan (fewer boards).
+      if (cost !== null && cost < bestPrice - EPS) { best = p; bestPrice = cost; }
+    }
+  }
+  return { bins: best, cost: bestPrice };
+}
+type GroupPack = ReturnType<typeof packGroup>;
+
+/** The packing of one by-the-piece material: each thickness group packed on its own sizes (`packGroup`), in thickness order.
+ *  `cost` is the purchase's total, null when any board bought has no price. Factored out of `byThePiece` so a glue-up can be
+ *  priced at each thickness (fu 558); `cache` keeps each group's packing by its thickness and part ids, so an option re-packs only
+ *  the two groups it moves strips between (a glue strip's id and size are fixed per part and thickness, so equal keys are equal groups). */
+function packMaterial(groups: ReadonlyMap<number, Board[]>, thicknesses: readonly number[], stock: readonly StockBoard[], kerf: number, units: Units, cache = new Map<string, GroupPack>()) {
   const count = new Map<string, number>();
   // fu 273: boards bought as a priced size where a SMALLER unpriced size would also hold the parts, by pair.
   const cheaperUnknown = new Map<string, { priced: StockBoard; smaller: StockBoard; boards: number }>();
   const chosen: { size: StockBoard; parts: PlacedPart[] }[] = [];
+  const area = (s: StockBoard) => s.length * s.width;
+  let cost: number | null = 0;
   for (const t of thicknesses) {
     const group = groups.get(t);
     if (!group) continue;
-    const sizes = stock.filter((s) => Math.abs(s.thickness - t) <= EPS);
-    const byId = new Map(group.map((b) => [b.id, b]));
-    const area = (s: StockBoard) => s.length * s.width;
-    // The largest-first plan, then — only when its every board has a price — one plan per size preferred as the opener
-    // (fu 269: largest-first alone paid up to 44% more). Each board is swapped down to the cheapest size that still holds
-    // its parts, proved by re-packing. Without prices there is no money to compare, so the plan stays largest-first (the
-    // default pine stock is unpriced; the user's approval was for price).
-    const plan = (prefer: StockBoard | undefined) =>
-      packOnto(group, sizes, kerf, units, prefer).bins.map((bin) => {
-        const own = bin.parts.map((pp) => byId.get(pp.boardId)!);
-        const holds = (s: StockBoard) => {
-          const r = packOnto(own, [s], kerf, units);
-          return r.bins.length === 1 && r.unplaceable.length === 0 ? r.bins[0]!.parts : null;
-        };
-        const fitting = sizes.filter((s) => s === bin.bin || holds(s) !== null);
-        const priced = fitting.filter((s) => s.price !== null);
-        const pick = priced.length > 0 ? minBy(priced, (s) => s.price!) : minBy(fitting, area);
-        return { pick, fitting, parts: pick === bin.bin ? bin.parts : holds(pick)! };
-      });
-    // A plan's price, or null when any board it buys has none.
-    const price = (p: ReturnType<typeof plan>) =>
-      p.every((b) => b.pick.price !== null) ? p.reduce((sum, b) => sum + b.pick.price!, 0) : null;
-    let best = plan(undefined);
-    let bestPrice = price(best);
-    if (bestPrice !== null) {
-      for (const s of sizes) {
-        const p = plan(s);
-        const cost = price(p);
-        // Strictly cheaper only: a tie keeps the largest-first plan (fewer boards).
-        if (cost !== null && cost < bestPrice - EPS) { best = p; bestPrice = cost; }
-      }
+    const key = `${t}|${group.map((b) => b.id).join('\u0000')}`;
+    let packed = cache.get(key);
+    if (packed === undefined) {
+      packed = packGroup(group, stock.filter((s) => Math.abs(s.thickness - t) <= EPS), kerf, units);
+      cache.set(key, packed);
     }
-    for (const { pick, fitting, parts } of best) {
+    cost = cost === null || packed.cost === null ? null : cost + packed.cost;
+    for (const { pick, fitting, parts } of packed.bins) {
       chosen.push({ size: pick, parts });
       const smaller = fitting.filter((s) => s.price === null && area(s) < area(pick));
       if (pick.price !== null && smaller.length > 0) {
@@ -404,8 +421,6 @@ function packMaterial(groups: ReadonlyMap<number, Board[]>, thicknesses: readonl
       count.set(pick.id, (count.get(pick.id) ?? 0) + 1);
     }
   }
-  const used = stock.filter((s) => count.has(s.id));
-  const cost = used.some((s) => s.price === null) ? null : used.reduce((n, s) => n + count.get(s.id)! * s.price!, 0);
   return { count, cheaperUnknown, chosen, cost };
 }
 
@@ -496,22 +511,23 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   // current pick; the material's WHOLE purchase is priced per option (strips share boards). An option replaces the pick only when
   // both totals are priced and it is strictly cheaper; a tie keeps the earlier (the default, then the thinner). The count at each
   // thickness is `gluePlan`'s fewest.
+  const packs = new Map<string, GroupPack>();
   for (const g of glued) {
     if (g.plan.others.length === 0) continue;
-    const base = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units).cost;
+    const base = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs).cost;
     if (base === null) continue;
     const start = g.pick;
     let best = { pick: start, cost: base };
     for (const option of g.plan.others) {
       g.pick = option;
-      const cost = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units).cost;
+      const cost = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs).cost;
       if (cost !== null && cost < best.cost - EPS) best = { pick: option, cost };
     }
     g.pick = best.pick;
   }
   // The notes follow each pick, in the part's own place (last first, so the earlier places stay put).
   for (const g of [...glued].reverse()) notes.splice(g.noteAt, g.noteCount, ...glueTexts(g.part, g.plan.across, g.pick));
-  const { count, cheaperUnknown, chosen } = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units);
+  const { count, cheaperUnknown, chosen } = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs);
 
   for (const { priced, smaller, boards } of cheaperUnknown.values()) {
     note(boards === 1
