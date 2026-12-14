@@ -322,22 +322,22 @@ describe('parseDesign', () => {
   ])('rejects %j', (bad) => {
     expect(parseDesign(bad)).toBeNull();
   });
-  // fu 1078 (design-form-point spec §2): `point` is required, a boolean.
+  // fu 1081 (brad-point spec §6; fu 1078's boolean `point` before it): `bottom` is required, one of three.
   const hole = { face: '+z', diameter: 0.25, depth: 0.375, through: false, offset: v(0.5, 0.5, 1), toward: '+x', count: 1, pitch: 0 };
-  it.each([{ ...hole }, { ...hole, point: 'yes' }, { ...hole, point: 1 }])('rejects a hole row whose point is not a boolean: %j', (h) => {
+  it.each([{ ...hole }, { ...hole, bottom: 'pointed' }, { ...hole, bottom: true }, { ...hole, bottom: 'Brad' }, { ...hole, point: true }])('rejects a hole row whose bottom is not flat, twist or brad: %j', (h) => {
     expect(parseDesign({ name: 'x', parts: [{ ...okPart, holes: [h] }], assemblies: [] })).toBeNull();
   });
-  it('carries a hole row\'s point both ways (wire and back)', () => {
-    for (const point of [true, false]) {
-      const d = design({ ...part('A', [0, 0, 0], [4, 4, 1]), holes: [{ ...hole, point } as never] });
+  it('carries a hole row\'s bottom both ways (wire and back)', () => {
+    for (const bottom of ['flat', 'twist', 'brad'] as const) {
+      const d = design({ ...part('A', [0, 0, 0], [4, 4, 1]), holes: [{ ...hole, bottom } as never] });
       const wire = JSON.parse(JSON.stringify(toWireDesign(d)));
-      expect(wire.parts[0].holes[0].point).toBe(point);
-      expect(parseDesign(wire)!.parts[0]!.holes![0]!.point).toBe(point);
+      expect(wire.parts[0].holes[0].bottom).toBe(bottom);
+      expect(parseDesign(wire)!.parts[0]!.holes![0]!.bottom).toBe(bottom);
     }
   });
-  it('the wire writes point: false for an internal row with no point', () => {
+  it('the wire writes bottom: "flat" for an internal row with none', () => {
     const d = design({ ...part('A', [0, 0, 0], [4, 4, 1]), holes: [{ ...hole } as never] });
-    expect((toWireDesign(d) as { parts: { holes: { point: unknown }[] }[] }).parts[0]!.holes[0]!.point).toBe(false);
+    expect((toWireDesign(d) as { parts: { holes: { bottom: unknown }[] }[] }).parts[0]!.holes[0]!.bottom).toBe('flat');
   });
 });
 
@@ -563,6 +563,9 @@ describe('the design schema per catalog (custom materials spec §6)', () => {
     // compiled, req_011CgasZizY9hCFmnzx9bw7d; the upper bound (6 custom materials, 4 band types; 2,963 chars) compiled,
     // req_011Cgasacn1amWZzWvekwpy5.
     // 2026-11-30 (fu 275): `chamfer` appended to profiles' kind enum (one enum value, nothing else); its live compile is OWED (Task 4).
+    // 2026-12-14 (fu 1081, brad-point spec §6): a hole row's `bottom` enum (flat, twist, brad) in place of fu 1078's boolean
+    // `point`: Refine's form (2,885 chars) compiled, req_011Ci2Q9y4soMXiMj8FFBS2p; the upper bound (6 custom materials, 4
+    // band types; 3,036 chars) compiled, req_011Ci2QAT6rLueEoX7Xe2Ruw. Generate's built-in form: 2,826 chars.
     // Change it only after a new live compile.
     expect(JSON.stringify(DESIGN_SCHEMA)).toBe(builtinSchemaRaw.trim());
     expect(JSON.stringify(designSchema(builtInCatalog()))).toBe(builtinSchemaRaw.trim());
@@ -596,16 +599,16 @@ describe('the design schema per catalog (custom materials spec §6)', () => {
 describe('holes in the design (AI-holes spec §2.1)', () => {
   const base = { role: '', material: 'oak', tapers: [], miters: [], bevels: [], chamfers: [], holes: [], bands: [] };
   const wireBase = { role: '', material: 'oak', angles: [], holes: [], bands: [], profiles: [] };
-  const row = { face: '+x', diameter: 0.25, depth: 0.375, through: false, offset: { x: 0.75, y: 6, z: 2 }, toward: '+y', count: 20, pitch: 1.25, point: false };
-  it('the schema: holes is required, before bands and profiles, and each row is strict with exactly the nine fields (point: fu 1078)', () => {
+  const row = { face: '+x', diameter: 0.25, depth: 0.375, through: false, offset: { x: 0.75, y: 6, z: 2 }, toward: '+y', count: 20, pitch: 1.25, bottom: 'flat' };
+  it('the schema: holes is required, before bands and profiles, and each row is strict with exactly the nine fields (bottom: fu 1081, the boolean point of fu 1078 before it)', () => {
     const raw = DESIGN_SCHEMA as any;
     const part = raw.$defs.part;
     expect(Object.keys(part.properties).at(-3)).toBe('holes');
     expect(part.required.at(-3)).toBe('holes');   // `bands` (AI-bands spec §2.2) and `profiles` (AI-profiles spec §2.1) follow it
     const item = part.properties.holes.items;
-    expect(Object.keys(item.properties)).toEqual(['face', 'diameter', 'depth', 'through', 'offset', 'toward', 'count', 'pitch', 'point']);
-    expect(item.required).toEqual(['face', 'diameter', 'depth', 'through', 'offset', 'toward', 'count', 'pitch', 'point']);
-    expect(item.properties.point).toEqual({ type: 'boolean' });
+    expect(Object.keys(item.properties)).toEqual(['face', 'diameter', 'depth', 'through', 'offset', 'toward', 'count', 'pitch', 'bottom']);
+    expect(item.required).toEqual(['face', 'diameter', 'depth', 'through', 'offset', 'toward', 'count', 'pitch', 'bottom']);
+    expect(item.properties.bottom).toEqual({ type: 'string', enum: ['flat', 'twist', 'brad'] });
     expect(item.additionalProperties).toBe(false);
     // The direction is referenced, never inlined (inv 48; fu 322).
     expect(item.properties.face).toEqual({ $ref: '#/$defs/dir' });
@@ -624,7 +627,7 @@ describe('holes in the design (AI-holes spec §2.1)', () => {
   });
   it.each([
     ['face', 'up'], ['toward', undefined], ['through', 'no'], ['diameter', '1/4'], ['depth', null], ['count', '2'], ['pitch', undefined],
-    ['offset', { x: 0, y: 0 }], ['point', undefined], ['point', 'no'],
+    ['offset', { x: 0, y: 0 }], ['bottom', undefined], ['bottom', 'no'], ['bottom', false],
   ])('parseDesign refuses a row whose %s is %j', (k, bad) => {
     const p = { name: 'Side', ...wireBase, at: v(0, 0, 0), size: v(0.75, 30, 12), holes: [{ ...row, [k]: bad }] };
     expect(parseDesign({ name: 'T', parts: [p], assemblies: [] })).toBeNull();

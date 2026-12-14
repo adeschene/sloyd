@@ -308,25 +308,25 @@ describe('sameHoles', () => {
   });
 });
 
-describe('the point in the design form (fu 1078, design-form-point spec §3–§5)', () => {
-  const pointed: Row[] = [{ ...ROWS[0]!, point: true }, ROWS[1]!, { ...ROWS[2]!, point: true }];
-  it('worldHoles writes the STORED point, a through row included, and false on a flat row', () => {
+describe('the bottom in the design form (fu 1078, design-form-point spec §3–§5; brad point fu 1081, spec §6)', () => {
+  const pointed: Row[] = [{ ...ROWS[0]!, point: true }, ROWS[1]!, { ...ROWS[2]!, point: 'brad' }];
+  it('worldHoles writes the STORED point as its bottom, a through row included, and flat on a flat row', () => {
     for (const b of POSTURES.flatMap((p) => TURNS.map((t) => holed(p, t, pointed)))) {
       const w = worldHoles(b);
-      const byDiameter = (d: number) => w.find((r) => r.diameter === d)!.point;
-      expect(byDiameter(0.25)).toBe(true);
-      expect(byDiameter(5 / 25.4)).toBe(false);
-      expect(byDiameter(0.375)).toBe(true);
+      const byDiameter = (d: number) => w.find((r) => r.diameter === d)!.bottom;
+      expect(byDiameter(0.25)).toBe('twist');
+      expect(byDiameter(5 / 25.4)).toBe('flat');
+      expect(byDiameter(0.375)).toBe('brad');
     }
   });
-  it('holeRowsFor stores point: true from true, and NO point key from false', () => {
+  it('holeRowsFor stores point: true from twist, \'brad\' from brad, and NO point key from flat', () => {
     const b = holed('flat', 0, pointed);
     const rows = store(b, worldHoles(b), exactOf(worldHoles(b)));
     const byDiameter = (d: number) => rows.find((r) => r.diameter === d)!;
     expect(byDiameter(0.25).point).toBe(true);
-    expect(byDiameter(0.375).point).toBe(true);
+    expect(byDiameter(0.375).point).toBe('brad');
     expect('point' in byDiameter(5 / 25.4)).toBe(false);
-    const flat = store(b, worldHoles(b).map((r) => ({ ...r, point: false })));
+    const flat = store(b, worldHoles(b).map((r) => ({ ...r, bottom: 'flat' as const })));
     for (const r of flat) expect('point' in r).toBe(false);
   });
   it('a pointed row round-trips through the form in every pose', () => {
@@ -341,5 +341,6 @@ describe('the point in the design form (fu 1078, design-form-point spec §3–§
     expect(sameHoles({ ...r, point: true }, { ...r, point: true }, b)).toBe(true);
     expect(sameHoles({ ...r, point: true }, r, b)).toBe(true);
     expect(sameHoles(r, { ...r, point: true }, b)).toBe(true);
+    expect(sameHoles({ ...r, point: 'brad' }, { ...r, point: true }, b)).toBe(true);
   });
 });
