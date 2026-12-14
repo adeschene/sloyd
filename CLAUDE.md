@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `6eb87e96` (master: merge of `thin-blocks-1069`, fu 1069 one builder for the thin-piece blocks), bundle `index-hEaxSOhP.js`, CSS `index-DYL9MCHD.css`, SCHEMA 59** (2026-12-13; `docs/rounds.md`).
-- **Rollback:** to `d9172b69` (`index-gT143Zn3.js`) free (no schema change); any build before `dca70d72` REFUSES every project saved at 59 (nearest `9217bebc`, `index-x9VvqynW.js`, schema 58): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **Production: `51f6a521` (master: merge of `peg-wood-1067`, fu 1067 a picked peg wood), bundle `index-5A-P9ePm.js`, CSS `index-DYL9MCHD.css`, SCHEMA 60** (2026-12-14; `docs/rounds.md`).
+- **Rollback:** any earlier build REFUSES every project saved at 60 (nearest `6eb87e96`, `index-hEaxSOhP.js`, schema 59): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
 - **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-14: 1045 (D18). (946 closed 2026-12-13, merge `ec47c46d`: lockfile only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **59**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **60**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 

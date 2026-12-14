@@ -9477,3 +9477,14 @@ ids are normalised (a first pass moved a round loose tenon's `round` key ahead o
 back). Five mutations of the shared builder each failed the block tests. The first full suite caught `keyedMiters.ts`' `Key` left with
 no production importer (`exports.test.ts`); it became module-private. Full suite 677 files / 19818 + 3 todo; no browser check (the
 capture is stronger evidence for an output-identical change); the user said "merge and deploy".
+
+## A picked peg wood: fu 1067 (merge `51f6a521`, DEPLOYED 2026-12-14, `index-5A-P9ePm.js`, SCHEMA 60)
+
+The user said "go ahead with 1067". The design (approved in chat): store the pick on the MORTISE (`pegMaterial`, beside the pin
+group; one bore, one wood, also for a shared mortise), a `Peg wood` select in the Drawbore pin block, schema 60, weight unchanged.
+A builder check on the spec found three pin rebuilders that would silently erase a pick (Fit again's `keepMortisePin`, the fu 1062
+carry, and the panel's other pin controls through `send`); the spec gained them, plus two calls of Claude's: solid woods only, and a
+new joint joining closures with different peg woods takes no pin (`keepsEveryPin`). Built subagent-driven in four tasks plus docs;
+the reviews caught a closure test that could not fail (one Shape mortise) and a keeps-the-pick test whose stopped steps were refused
+and so vacuous; both rebuilt and mutation-checked. Full suite 680 files / 19850 + 3 todo; browser check 11/11 on a duplicate of the
+pegs check project; the user said "Yes, go ahead" to merge and deploy.
