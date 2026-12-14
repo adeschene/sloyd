@@ -8815,6 +8815,7 @@ band-free identity fixture's Top went from $45 to $48. Price still decides nothi
 
 **559. Face lamination for a part too thick for every stock (spec §9).** `too thick` stays a refusal.
 **Status:** open.
+**Status:** BUILT 2026-12-14 on branch `face-lamination-559` (the user: "go ahead with the glue-up face lamination", equal layers of one thickness, design and plan approved, "build it yourself"; spec `docs/superpowers/specs/2026-12-14-sloyd-face-lamination-design.md`, plan beside it). No schema change, rollback free. `laminatePlan` in `purchase.ts`: a by-the-piece part too thick for every listed thickness (not edging, not a thin piece) laminates from N equal layers, default the least to plane off then fewer layers, priced as fu 558 alongside strips. `purchase.laminate.test.ts` 8 tests; two `purchase.test.ts` tests' `fat` part made 100" long to stay refused. Mutations all red (fewest-first, tie to thinner, strict stack, unconditional planing note, refusal swap, inch-only `thickEnough`, empty `others`, front-first splice). The identity fixture unchanged.
 
 **560. Scarf or finger-jointed length for a part too long for every stock (spec §9).** `too long` stays a refusal.
 **Status:** open.

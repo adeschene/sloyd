@@ -58,3 +58,41 @@ describe('face lamination by default (fu 559)', () => {
     expect(f.notes[0]).toContain('laminate from 2 layers');
   });
 });
+
+describe('face lamination by price, and beside strips (fu 559 with fu 558)', () => {
+  it('a cheaper thickness wins: 2 × $8 at 3/4" beats $30 at 1-1/2"', () => {
+    // A: 6 layers 4-1/8 × 31, three per board (93.25 ≤ 96), one shelf each → 2 A = $16 < 1 B = $30.
+    const e = purchase([pine('Leg', 30, 4, 4)], piece(size('A', 0.75, 5.5, 96, 8), size('B', 1.5, 5.5, 96, 30))).entries[0]!;
+    expect(e.cost).toBeCloseTo(16, 12);
+    expect(e.notes[0]).toContain('laminate from 6 layers, 3/4" × 4-1/8" × 31"');
+    expect(e.notes[1]).toBe('Leg: plane the 4-1/2" stack to 4"');
+    expect(boards(e)).toEqual([['A', 2]]);
+  });
+  it('a tie keeps the default: 2 × $15 = $30', () => {
+    const e = purchase([pine('Leg', 30, 4, 4)], piece(size('A', 0.75, 5.5, 96, 15), size('B', 1.5, 5.5, 96, 30))).entries[0]!;
+    expect(e.notes[0]).toContain('laminate from 3 layers');
+    expect(boards(e)).toEqual([['B', 1]]);
+  });
+  it('a glued and a laminated part keep their notes in parts order', () => {
+    // Top 3/4 × 20 × 36 glues from 2 strips at W; Leg laminates from 3 at B. Unpriced.
+    const W = size('W', 0.75, 11.25, 96, null);
+    const e = purchase([pine('Top', 36, 20), pine('Leg', 30, 4, 4)], piece(W, size('B', 1.5, 5.5, 96, null))).entries[0]!;
+    expect(e.notes.map((n) => n.split(' ')[0])).toEqual(['Top', 'Leg', 'Leg:']);
+    expect(e.notes[0]).toContain('glue up from 2 strips');
+    expect(e.notes[1]).toContain('laminate from 3 layers');
+  });
+  it('a glued and a laminated part that both switch by price keep their notes in order', () => {
+    // Base: Top 2 strips on 1 W ($45) + Leg 3 layers on 1 B ($30) = $75. Top's turn: at 1-1/4" its 3 strips (6.79 wide) go two
+    // to an M → 2 M ($20) + B = $50 < $75 (at 1-1/2", 4 strips + the layers take 3 B, $90). Leg's turn (base $50): at 1-1/4" its
+    // 4 layers share M with the strips (2 strips; a strip + a layer, 37 + 1/8 + 31 = 68.125; 3 layers, 93.25) → 3 M = $30, beating
+    // 3/4" (2 A = $16, $36). Top's notes grow to 2 (strips + planing), so a front-first splice would misplace Leg's.
+    const stock = [size('W', 0.75, 11.25, 96, 45), size('A', 0.75, 5.5, 96, 8), size('M', 1.25, 7.25, 96, 10), size('B', 1.5, 5.5, 96, 30)];
+    const e = purchase([pine('Top', 36, 20), pine('Leg', 30, 4, 4)], piece(...stock)).entries[0]!;
+    expect(e.cost).toBeCloseTo(30, 12);
+    expect(e.notes.map((n) => n.split(' ')[0])).toEqual(['Top', 'Top:', 'Leg', 'Leg:']);
+    expect(e.notes[0]).toContain('glue up from 3 strips');
+    expect(e.notes[2]).toContain('laminate from 4 layers, 1-1/4" × 4-1/8" × 31"');
+    expect(e.notes[3]).toBe('Leg: plane the 5" stack to 4"');
+    expect(boards(e)).toEqual([['M', 3]]);
+  });
+});
