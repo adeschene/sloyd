@@ -499,6 +499,8 @@ export const DRAWBORE_TEXT = {
   pins: 'Pins', one: 'One', two: 'Two', spacing: 'Spacing',
   // Pin stagger spec G8 (fu 1064; label owed to the copy review): how much farther in the pair's `+` bore sits, signed.
   stagger: 'Stagger',
+  // Peg wood (fu 1067, P4; labels owed to the copy review): the wood the pegs are made of, and the default.
+  pegWood: 'Peg wood', pegSame: 'Same as the mortised part',
 } as const;
 /** The covered-mouth note (stopped pin spec S5, fu 1058; drafts for the copy review): which part sits over a mouth of the pin's bore.
  *  A note, never a fault: a covered tip may be trimmed flush before that part goes on. */
@@ -513,6 +515,8 @@ export const pinCoverNote = (entry: string | null, exit: string | null, pair = f
 export const drawborePinOption = (d: string, suggested: boolean) => (suggested ? `${d} (suggested)` : d);
 /** `setDrawbore` on a tenon that is not seated in a mortise (spec D6: a pin crosses both parts). */
 export const DRAWBORE_NOT_SEATED = 'Seat the tenon in a mortise first — a drawbore pin crosses both parts.';
+/** `setDrawbore` refused (fu 1067, P3): the picked peg wood is a sheet good or not in the catalog. Draft, for the copy review. */
+export const PEG_WOOD_NOT_SOLID = 'Pegs are split or ripped from solid wood: pick a solid wood or Same as the mortised part.';
 /** `setDrawbore` refused: the pin would gain a fault on `part` (spec D4, D6), with the fault's own sentence. */
 export const drawboreRefused = (part: string, why: string) => `Can't pin ${part}: ${why}`;
 /** `setDrawbore` refused (D11): a closure member's tenon is shared with another joint whose mortise puts its pin elsewhere, so the two

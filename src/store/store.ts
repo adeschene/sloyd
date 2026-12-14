@@ -764,7 +764,9 @@ interface StoreState {
    * dimension, as the TARGET joint's world part sees it) and, for a STOPPED pin, `pinDepth = depth` (stopped pin spec S7, fu 1058;
    * absent, right through) and, for a PAIR, `pinSpacing = spacing` on BOTH halves (two pins spec T6, fu 1063; absent, one pin: a
    * re-pin never keeps a stale spacing) and, for a STAGGERED pair, the target mortise's `pinStagger = stagger`, every other half's
-   * decided by σ (pin stagger spec G6, fu 1064; absent, in line); null clears both groups. Written on the CLOSURE (`drawborePlan`):
+   * decided by σ (pin stagger spec G6, fu 1064; absent, in line) and, for a PICKED peg wood, the mortise's `pegMaterial = pegMaterial` on every
+   * member (fu 1067, spec P3; a solid material id, else refused with `PEG_WOOD_NOT_SOLID`; absent, no key: a re-pin without it strips a
+   * stored pick); null clears all of these groups, the pick too. Written on the CLOSURE (`drawborePlan`):
    * every seated joint whose tenon or mortise shares storage with a member (one Shape or one stored part, inv 45), so a
    * linked piece never ends pinned on one side only; in ONE `edit` through `mapWorld`, ONE undo entry, held points re-judged
    * (inv 24: the bores add snap points). Refused, before `edit()`, for a tenon seated in no mortise (`DRAWBORE_NOT_SEATED`) and

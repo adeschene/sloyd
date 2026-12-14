@@ -7,6 +7,7 @@ import { drawbore, mortiseJoints, pinSense, relationKey, throughRelations, wedge
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPinFaults, tenonPlace } from '../document/rectTenons';
 import { looseLockedMortises, type LooseLock } from '../document/looseTenons';
 import { catalogOf } from '../document/materials';
+import { materialKind } from '../document/types';
 import { dominoMortiseRow, dominoUnpairedRow, LOOSE_ENDS_ROUND, LOOSE_ENDS_SQUARE, looseMortiseRow } from '../document/looseTenonText';
 import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisePinFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon } from '../document/aprons';
@@ -273,6 +274,9 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const pinId = useId();
   const fromId = useId();
   const runsId = useId();
+  const pegId = useId();
+  const doc = useStore((s) => s.doc);
+  const catalog = useMemo(() => catalogOf(doc), [doc]);
   const pinsId = useId();
   const { a, t, b, m } = seat;
   const diameter = t.pinDiameter ?? m.pinDiameter;
@@ -290,10 +294,12 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   const across = acrossOf(m);
   // The WHOLE spec, the stored depth, spacing and stagger carried unless the patch names one (`depth: undefined` is right through,
   // `spacing: undefined` one pin, `stagger: undefined` in line).
-  type Patch = Partial<{ diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth: number | undefined; spacing: number | undefined; stagger: number | undefined }>;
+  type Patch = Partial<{ diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth: number | undefined; spacing: number | undefined; stagger: number | undefined; pegMaterial: string | undefined }>;
+  // fu 1067: the stored peg wood is carried too (a re-pin without it strips it), unless the patch names `pegMaterial`
+  // (`undefined` is Same as the mortised part). A stored pick that left the catalog is not carried (the store would refuse it).
   const send = (patch: Patch) => {
-    const { depth: d, spacing: sp, stagger: g, ...rest } = { diameter: diameter ?? suggestedPin(t, units), at, draw, from, offset, depth, spacing, stagger, ...patch };
-    return setDrawbore(a.id, t.id, { ...rest, ...(d !== undefined ? { depth: d } : {}), ...(sp !== undefined ? { spacing: sp } : {}),
+    const { depth: d, spacing: sp, stagger: g, pegMaterial: pw, ...rest } = { diameter: diameter ?? suggestedPin(t, units), at, draw, from, offset, depth, spacing, stagger, pegMaterial: m.pegMaterial !== undefined && catalog.ids.includes(m.pegMaterial) ? m.pegMaterial : undefined, ...patch };
+    return setDrawbore(a.id, t.id, { ...rest, ...(pw !== undefined ? { pegMaterial: pw } : {}), ...(d !== undefined ? { depth: d } : {}), ...(sp !== undefined ? { spacing: sp } : {}),
       ...(sp !== undefined && g !== undefined ? { stagger: g } : {}) });
   };
   // T7: a pair's default spacing and the offset for it, judged with the stored pin's numbers.
@@ -316,7 +322,7 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
   // fu 1066: a select's refusal shows under THAT select, in this block (not the section's line under the whole Tenons block,
   // often off-screen); it belongs to the joint AS IT WAS (`RectTenons`' rule): any change to either half retires it, and a
   // refused action leaves both untouched. Each answer also clears the section's line (the block now speaks for itself).
-  type Control = 'pin' | 'pins' | 'from' | 'runs';
+  type Control = 'pin' | 'pins' | 'from' | 'runs' | 'peg';
   const [refusal, setRefusal] = useState<{ at: Control; text: string } | null>(null);
   useEffect(() => { setRefusal(null); }, [t, m]);
   const answer = (at: Control) => (r: string | null) => { setRefusal(r === null ? null : { at, text: r }); onRefused(null); };
@@ -375,6 +381,17 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
         </div>
       )}
       {diameter !== undefined && depth !== undefined && <DimensionField label={DT.depth} value={depth} units={units} onCommit={(v) => send({ depth: v }) ?? undefined} />}
+      {diameter !== undefined && (
+        <div className="field">
+          <label htmlFor={pegId}>{DT.pegWood}</label>
+          <select id={pegId} className="input" value={m.pegMaterial !== undefined && catalog.ids.includes(m.pegMaterial) ? m.pegMaterial : ''}
+            onChange={(e) => answer('peg')(send({ pegMaterial: e.target.value === '' ? undefined : e.target.value }))}>
+            <option value="">{DT.pegSame}</option>
+            {catalog.ids.filter((id) => materialKind(id) === 'solid').map((id) => <option key={id} value={id}>{catalog.label(id)}</option>)}
+          </select>
+          {alertAt('peg')}
+        </div>
+      )}
       {state !== null && <p className="field-note field-wide" role={state.state === 'drawbored' ? undefined : 'status'}>{cap(drawboreText(state, units))}</p>}
       {seat.cover !== null && <p className="field-note field-wide" role="status">{seat.cover}</p>}
     </div>

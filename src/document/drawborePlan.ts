@@ -5,7 +5,9 @@ import { displayNames, mapWorld, storageKey, worldParts } from './document';
 import { hasTenonPin, rectTenonsOf, sameRectTenon, tenonPinFaults, withRectTenons } from './rectTenons';
 import { hasMortisePin, mortisePinFaults, mortisesOf, sameMortise, withMortises } from './mortises';
 import { drawbore, mortiseJointsOf, mortisePinOffsetFor, pinSense, tenonPinOffsetFor, type MortiseJoint } from './mortiseJoints';
-import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, drawboreRefused, mortisePinFaultText, tenonPinFaultText } from './rectTenonText';
+import { catalogOf } from './materials';
+import { materialKind } from './types';
+import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, PEG_WOOD_NOT_SOLID, drawboreRefused, mortisePinFaultText, tenonPinFaultText } from './rectTenonText';
 
 /*
  * ---- Drawbore pins: the store's decision, pure (drawbore pins spec D6, D11; moved here from store.ts for the stopped pin, fu 1058,
@@ -20,8 +22,9 @@ import { DRAWBORE_NOT_SEATED, DRAWBORE_TWO_PLACES, drawboreRefused, mortisePinFa
  *  (D6's "same side name" rule); absent, right through (no key). `spacing` (two pins spec T6, fu 1063) makes it a PAIR, every closure
  *  member's both halves storing it as `pinSpacing` (the offsets are the pair's centre, unchanged); absent, one pin (no key). `stagger`
  *  (pin stagger spec G6, fu 1064) STAGGERS a pair: the TARGET mortise's `pinStagger`, in its own frame (its `+` bore that much farther
- *  in); every other half's is decided by `drawborePlan` (σ, `pinSense`); absent or 0, in line (no key); ignored without `spacing`. */
-export type DrawboreSpec = { diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth?: number; spacing?: number; stagger?: number };
+ *  in); every other half's is decided by `drawborePlan` (σ, `pinSense`); absent or 0, in line (no key); ignored without `spacing`. `pegMaterial` (fu 1067, spec P3) is the PEG WOOD: a solid material id, written onto every member
+ *  mortise as its `pegMaterial`; absent, the pegs are the mortised part's own wood (no key; a re-pin without it strips a stored one). */
+export type DrawboreSpec = { diameter: number; at: number; draw: number; from: CutFrom; offset: number; depth?: number; spacing?: number; stagger?: number; pegMaterial?: string };
 
 /** Who OWNS a world part's stored features (inv 45): its Shape when it uses one, else its stored part (`storageKey`, every
  *  placement of one definition's part), else itself. Prefixed, so a Shape id never collides with a storage key. */
@@ -36,7 +39,7 @@ const unpinTenon = (t: RectTenon): RectTenon => {
 };
 /** `m` without its drawbore pin keys. */
 const unpinMortise = (m: Mortise): Mortise => {
-  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, pinStagger: _g, ...rest } = m;
+  const { pinDiameter: _d, pinAt: _a, pinFrom: _f, pinOffset: _o, pinDepth: _p, pinSpacing: _s, pinStagger: _g, pegMaterial: _w, ...rest } = m;
   return rest;
 };
 /** A spec's pair spacing as the stored key (two pins spec T6): absent writes none; and a half's decided stagger `g` (pin stagger spec
@@ -107,12 +110,16 @@ function drawboreClosure(doc: SloydDocument, tenonPartId: string, tenonId: strin
  *   a mortise not yet decided takes `spec.stagger` in its own frame (absent = 0), unless its member's tenon is already decided, when
  *   it takes that tenon's times σ (`pinSense`, ±1, its own inverse); a tenon not yet decided takes its member's mortise's times σ.
  *   Each half stores its own (0 writes no key); a spec without a spacing writes none.
+ * - The PEG WOOD (fu 1067, spec P3): `spec.pegMaterial` is written onto every member mortise (absent writes no key, so a re-pin without
+ *   it strips a stored pick); an unknown or non-solid id is refused first with `PEG_WOOD_NOT_SOLID`.
  * - Refused when any pinned feature of any world part gains a pin fault it did not have (a written Shape's every user is
  *   judged, a seated user or not), naming the first such part; then when a member's two bores still do not share an axis, or its
  *   two halves' staggers are not the same bores (the tenon's ≠ σ × the mortise's, to 1e-9; G6) (a stored feature whose joints want
  *   it in two places, `DRAWBORE_TWO_PLACES`), naming its tenon part.
  */
 export function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: string, spec: DrawboreSpec | null): SloydDocument | string | null {
+  // The peg wood (fu 1067, P3): a pick is a known SOLID wood, refused before anything is walked.
+  if (spec?.pegMaterial !== undefined && (!catalogOf(doc).ids.includes(spec.pegMaterial) || materialKind(spec.pegMaterial) !== 'solid')) return PEG_WOOD_NOT_SOLID;
   const c = drawboreClosure(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return c;
   const { world, members, owner, tKey, mKey } = c;
@@ -166,10 +173,11 @@ export function drawborePlan(doc: SloydDocument, tenonPartId: string, tenonId: s
   };
   const pinMortise = (m: Mortise, { off, g }: Place): Mortise => {
     if (spec === null) {
-      return hasMortisePin(m) || m.pinOffset !== undefined || m.pinDepth !== undefined || m.pinSpacing !== undefined || m.pinStagger !== undefined ? unpinMortise(m) : m;
+      return hasMortisePin(m) || m.pinOffset !== undefined || m.pinDepth !== undefined || m.pinSpacing !== undefined || m.pinStagger !== undefined || m.pegMaterial !== undefined ? unpinMortise(m) : m;
     }
     const next: Mortise = { ...unpinMortise(m), pinDiameter: spec.diameter, pinAt: spec.at, pinFrom: spec.from, ...(off !== 0 ? { pinOffset: off } : {}),
-      ...(spec.depth !== undefined ? { pinDepth: spec.depth } : {}), ...spacingKey(spec, g) };
+      ...(spec.depth !== undefined ? { pinDepth: spec.depth } : {}), ...spacingKey(spec, g),
+      ...(spec.pegMaterial !== undefined ? { pegMaterial: spec.pegMaterial } : {}) };
     return sameMortise(m, next) ? m : next;
   };
   const next = mapWorld(doc, (w) => w.map((b, i) => {
@@ -275,7 +283,7 @@ const samePinNumber = (x: number | undefined, y: number | undefined, tol: number
 
 /** Every pin `after` already carries is in `next` unchanged (fu 1062's guard): each diameter and each `pinSpacing` (two pins spec T6,
  *  fu 1063: absent = one pin, so a carry that would drop or add a pair's spacing is refused), a mortise's `pinAt`, `pinFrom`,
- *  `pinDepth` and `pinStagger` exactly (the plan writes the spec's own numbers there, or σ times a decided tenon's); a tenon's
+ *  `pinDepth`, `pinStagger` and `pegMaterial` (fu 1067: a carry that would re-wood another closure's pegs is refused) exactly (the plan writes the spec's own numbers there, or σ times a decided tenon's); a tenon's
  *  `pinAt`, its `pinStagger` (pin stagger spec G6, fu 1064; absent = 0) and each `pinOffset` (absent = 0) to 1e-9. */
 function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
   const now = new Map(worldParts(next).map((b) => [b.id, b]));
@@ -291,7 +299,7 @@ function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
     for (const m of mortisesOf(b)) {
       if (!hasMortisePin(m)) continue;
       const u = mortisesOf(n).find((x) => x.id === m.id);
-      if (!u || u.pinDiameter !== m.pinDiameter || u.pinSpacing !== m.pinSpacing || u.pinStagger !== m.pinStagger || u.pinAt !== m.pinAt || u.pinFrom !== m.pinFrom || u.pinDepth !== m.pinDepth
+      if (!u || u.pinDiameter !== m.pinDiameter || u.pinSpacing !== m.pinSpacing || u.pinStagger !== m.pinStagger || u.pegMaterial !== m.pegMaterial || u.pinAt !== m.pinAt || u.pinFrom !== m.pinFrom || u.pinDepth !== m.pinDepth
         || !samePinNumber(u.pinOffset ?? 0, m.pinOffset ?? 0, 1e-9)) return false;
     }
   }
@@ -309,7 +317,7 @@ function keepsEveryPin(after: SloydDocument, next: SloydDocument): boolean {
  * - the copy: `drawborePlan` targeting the SOURCE, with the source's own spec read off its world halves (diameter, `at` = its
  *   mortise's `pinAt`, `draw` = mortise `pinAt` − tenon `pinAt`, `from`, `offset` = mortise `pinOffset` ?? 0, `depth` = `pinDepth`,
  *   `spacing` = `pinSpacing`: two pins spec T6, fu 1063, a pair carries as a pair; `stagger` = `pinStagger`, pin stagger spec G6,
- *   fu 1064: the source MORTISE's, in its own frame, the spec's frame).
+ *   fu 1064: the source MORTISE's, in its own frame, the spec's frame; `pegMaterial` = the source mortise's pick, fu 1067).
  *   That is exactly the spec `drawborePlan` writes onto its target's world halves (the target's mortised part is its owner's
  *   writer), so the source's frame needs no conversion; the plan re-writes the WHOLE closure, now with the new joint, each member
  *   in its own frame by the plan's own D6/D11 rules (a mirrored user, another storage, a back-projected offset). Targeting the new
@@ -342,7 +350,7 @@ export function carryDrawbore(before: SloydDocument, after: SloydDocument): Sloy
     const t = rectTenonsOf(a).find((x) => x.id === source.tenon)!, m = mortisesOf(b).find((x) => x.id === source.mortise)!;
     const spec: DrawboreSpec = { diameter: m.pinDiameter!, at: m.pinAt!, draw: m.pinAt! - t.pinAt!, from: m.pinFrom!, offset: m.pinOffset ?? 0,
       ...(m.pinDepth !== undefined ? { depth: m.pinDepth } : {}), ...(m.pinSpacing !== undefined ? { spacing: m.pinSpacing } : {}),
-      ...(m.pinStagger !== undefined ? { stagger: m.pinStagger } : {}) };
+      ...(m.pinStagger !== undefined ? { stagger: m.pinStagger } : {}), ...(m.pegMaterial !== undefined ? { pegMaterial: m.pegMaterial } : {}) };
     const next = drawborePlan(doc, a.id, t.id, spec);
     if (next === null || typeof next === 'string' || next === doc || !keepsEveryPin(doc, next)) continue;
     const w = worldParts(next);

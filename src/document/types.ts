@@ -489,6 +489,10 @@ export interface Mortise {
    *  key; absent, in line), present only beside `pinSpacing`. Read in the `+` side's frame, which flips with `alongFrom` exactly as
    *  `pinOffset` does (inv 44's flag flips: `mirrorMortise` keeps the number). */
   pinStagger?: number;
+  /** The pegs' wood (peg wood spec P1, schema 60, fu 1067): the id of a SOLID material (built-in or custom) the drawbore pins of this
+   *  joint are made of. Stored on the mortise (the half that owns the joint's pin); absent = no pick (the pegs read as the mortised
+   *  part's wood). Present only beside the pin group; an unknown or sheet id loads without the key (a loose tenon `material`'s rule). */
+  pegMaterial?: string;
 }
 
 /**
