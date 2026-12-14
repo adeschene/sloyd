@@ -195,9 +195,10 @@ describe('buildPurchase — by the piece', () => {
 
   it('goes to thicker stock when no size at the thinnest thickness is wide enough', () => {
     // A ¾" part 4" wide... A is 5½ wide so it fits ¾. A 6"-wide ¾" part: no ¾" size wider than 5½ in [A, E];
-    // E is 1" × 7¼" × 96" ($20) → from E, planed.
+    // E is 1" × 7¼" × 96" ($20) → from E, planed. A unpriced (fu 558 second half): priced at $12, two 3-1/8" strips on one A
+    // would be strictly cheaper and the part would be glued in place of planing; unpriced, price cannot decide.
     const E = size('E', 1, 7.25, 96, 20);
-    const p = purchase([pine('wide', 30, 6)], shopWith({ pine: { mode: 'piece', stock: [A, E] } }));
+    const p = purchase([pine('wide', 30, 6)], shopWith({ pine: { mode: 'piece', stock: [{ ...A, price: null }, E] } }));
     expect(p.entries[0]!.lines).toEqual(['Buy 1 × 1" × 7-1/4" × 96" · $20.00']);
     expect(p.entries[0]!.notes).toEqual(['wide: plane 1" stock to 3/4"']);
   });
@@ -472,8 +473,9 @@ describe('Buying in a metric project (metric display chunk 2)', () => {
     expect(p.entries[0]!.notes).toEqual(['thin: plane 3/4" stock to 11/16"']);
   });
   it('a non-nominal stock size reads as a trade size with mm in brackets', () => {
+    // A unpriced, so the part is not glued in place of planing (fu 558 second half; see 'goes to thicker stock' above).
     const E = size('E', 1, 7.25, 96, 20);
-    const p = metric([pine('wide', 30, 6)], shopWith({ pine: { mode: 'piece', stock: [A, E] } }));
+    const p = metric([pine('wide', 30, 6)], shopWith({ pine: { mode: 'piece', stock: [{ ...A, price: null }, E] } }));
     expect(p.entries[0]!.lines).toEqual(['Buy 1 × 1" × 7-1/4" × 96" (25 × 184 × 2438 mm) \u00b7 $20.00']);
   });
 });
@@ -531,6 +533,28 @@ describe('metric parts fit the stock they read the same as (fu 354)', () => {
     const e = purchase([pine('stud', 24, mm(89), 1.5)], shop).entries[0]!;
     expect(e.notes[0]).toContain('glue up from 2 strips');
     expect(e.unplaceable).toBe(0);
+  });
+});
+
+describe('gluePlan below a bound (fu 558 second half)', () => {
+  const ALLOW = createDocument('T').stock;
+  // S 3/4" × 7-1/4" × 96, Bd 1" × 11-1/4" × 96. Shelf 3/4 × 10 × 36: strips 37" long; at 3/4": 10/2 + 1/8 = 5.125 ≤ 7.25 → 2.
+  const S = size('S', 0.75, 7.25, 96, null);
+  const Bd = size('Bd', 1, 11.25, 96, null);
+  it('plans only thinner than the bound', () => {
+    const g = gluePlan(pine('Shelf', 36, 10), [S, Bd], IMPERIAL, ALLOW, 1) as GluePlan;
+    expect(g.thickness).toBe(0.75);
+    expect(g.strips.map((s) => [s.width, s.length])).toEqual([[5.125, 37], [5.125, 37]]);
+    expect(g.others).toEqual([]);
+  });
+  it('the bound excludes its own thickness: with only 1" stock there is no plan below 1"', () => {
+    expect(gluePlan(pine('Shelf', 36, 10), [Bd], IMPERIAL, ALLOW, 1)).toBe('too long');
+  });
+  it('no bound is today: 20" wide → 2 strips at 1" by default, 3 at 3/4" in others', () => {
+    // At 1": 20/2 + 1/8 = 10.125 ≤ 11.25 → 2. At 3/4": 20/3 + 1/8 = 6.79 ≤ 7.25 → 3 (2 would be 10.125 > 7.25).
+    const g = gluePlan(pine('Top', 36, 20), [S, Bd], IMPERIAL, ALLOW) as GluePlan;
+    expect([g.thickness, g.strips.length]).toEqual([1, 2]);
+    expect(g.others.map((o) => [o.thickness, o.strips.length])).toEqual([[0.75, 3]]);
   });
 });
 

@@ -85,3 +85,22 @@ half did.
 
 fu 558: second half DEPLOYED; the glue-ups spec §3 gains an amendment line; `docs/module-map.md`'s `purchase.ts` line; copy review
 of the new note's words (a follow-up, unless approved with this design).
+
+## Addendum 2026-12-14: the joint switch (final review I2; the user: "add the joint switch to this branch")
+
+**Why:** the price loop decides one glued part at a time with the others held, so identical parts sharing a board never move:
+two 3/4" × 10" × 36" shelves (S 3/4" × 7-1/4" $10, B 1" × 11-1/4" $30) stay planed at $30 though gluing both is $20, and adding a
+second shelf flips the first back from glued. The first half has the same limit (two equal tops: $90 kept, $75 together).
+
+**Design (Claude's calls, recorded):**
+1. After the one-at-a-time pass, ONE joint pass over the material's thicknesses, thinnest first. At thickness `u`, every glued
+   entry that offers a pick at `u` (its default or one of its `others`) and is not already at `u` moves to that pick together; the
+   material's whole purchase is priced once; the move is kept only when both totals are priced and it is strictly cheaper (by more
+   than `EPS`), else every member goes back. The next `u` starts from the state the last one left.
+2. It applies to EVERY glued entry the loop decides (too-wide glue-ups, laminations, scarfs and the planed parts of this spec), not
+   only this spec's: the limit is the same, and one rule for all reads as one rule. The first half's test that pinned the limit
+   ("one at a time: two equal tops … stay at 3/4" ($90)") changes to the joint result ($75), deliberately.
+3. Not tried: subsets of a thickness's members, or a second one-at-a-time pass after the joint pass (one pass each keeps the cost
+   bounded: at most one extra pack per thickness).
+
+Anti-goals unchanged: an unpriced purchase on either side moves nothing; unpriced projects are byte for byte as before.

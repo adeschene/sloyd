@@ -273,6 +273,11 @@ const fitsIn = (f: { w: number; h: number }, s: StockBoard, units: Units) => fit
 const thickEnough = (t: number, part: number, units: Units) => (isMetric(units) ? mmTicks(t) >= mmTicks(part)
   : t >= part - EPS || formatLengthBare(t, units) === formatLengthBare(part, units));
 
+/** Two thicknesses that print the same (whole mm in metric, fu 354; the document's precision in imperial, fu 359): a hair thinner
+ *  stock that reads as the board's is not "thinner" to a woodworker (fu 558 second half, final review C1). */
+const readsSame = (a: number, b: number, units: Units) => (isMetric(units) ? mmTicks(a) === mmTicks(b)
+  : formatLengthBare(a, units) === formatLengthBare(b, units));
+
 /** The first rough size (by bought thickness) whose planed thickness holds a part of `thickness`; null past the table (fu 271, 1027). */
 function roughFor(table: readonly RoughSize[], thickness: number, units: Units): RoughSize | null {
   return table.find((q) => thickEnough(q.surfaced, thickness, units)) ?? null;
@@ -310,13 +315,16 @@ const GLUE_TAG = '#glue:';
  * That winner is the DEFAULT (`thickness`/`strips`); every other thickness that can supply the part goes in `others`, thinner
  * first, each at its own fewest strips, for `byThePiece` to price (fu 558: a strictly cheaper whole purchase replaces the default).
  * `too long` when no thickness has a size long enough; `too many` when each that has one needs more than the cap. Exact: nothing
- * is rounded (inv 18).
+ * is rounded (inv 18). With `below` (fu 558 second half: the thickness of the board a planed part gets), only thicknesses strictly
+ * thinner than it AND reading thinner (`readsSame`) are tried, so a part that fits a board is offered glue-ups only in place of
+ * planing: a board that needs no planing reads as the part, and so does every thick-enough thickness below it.
  */
-export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units, allow: GlueAllowances): GluePlan | GlueRefusal {
+export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units, allow: GlueAllowances, below?: number): GluePlan | GlueRefusal {
   const f = grainFootprint(part);
   const along = f.w + allow.glueLength;
   const across = f.h;
-  const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b).filter((t) => thickEnough(t, part.thickness, units));
+  const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b)
+    .filter((t) => thickEnough(t, part.thickness, units) && (below === undefined || (t < below - EPS && !readsSame(t, below, units))));
   let long = false;
   let best: { t: number; n: number } | null = null;
   const fit: { t: number; n: number }[] = [];
@@ -573,6 +581,15 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       + `, 1:${SCARF_SLOPE} scarfs (${formatLength(SCARF_SLOPE * part.thickness, units)} laps) — no ${label.toLowerCase()} stock is ${formatLength(grainFootprint(part).w, units)} long`,
     ...(plane === null ? [] : [plane])];
   };
+  // A planed part glued in place of planing (fu 558 second half): the glue-up note says why (no size is too narrow here), then the
+  // strips' own planing note when they still read thicker. At the board pick (`strips[0]` is the part), today's planing note.
+  const inPlaceTexts = (part: Board, t: number, pick: Pick) => {
+    if (pick.strips[0] === part) { const plane = planeText(part, t); return plane === null ? [] : [plane]; }
+    const strip = pick.strips[0]!;
+    const plane = planeText(part, pick.thickness);
+    return [`${part.name} (${partDims(part, units)}): glue up from ${pick.strips.length} strips, ${formatSize([strip.thickness, strip.width, strip.length], units)}`
+      + ` — cheaper than planing ${tradeLength(t, units)} stock`, ...(plane === null ? [] : [plane])];
+  };
   const pushGlued = (plan: GluePlan, texts: (pick: Pick) => string[]) => {
     const pick = { thickness: plan.thickness, strips: plan.strips };
     const t = texts(pick);
@@ -588,8 +605,8 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       .find((th) => stock.some((s) => Math.abs(s.thickness - th) <= EPS && fitsIn(f, s, units)));
   };
   // A long-grain part's placement (factored out for end grain's stand-ins, fu 561): a board, a glue-up, a lamination, a scarf, or
-  // a refusal note.
-  const place = (part: Board) => {
+  // a refusal note. `standIn`: an end-grain block or panel (fu 561), whose stock the end-grain rule chose; never glued for price.
+  const place = (part: Board, standIn = false) => {
     const f = grainFootprint(part);
     const thick = thicknesses.filter((t) => thickEnough(t, part.thickness, units));
     // The thinnest stock at least as thick as the part ON WHICH SOME SIZE HOLDS ITS FOOTPRINT (spec §3.2,
@@ -632,6 +649,15 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       unplaceable += 1;
       return;
     }
+    // fu 558 (second half; spec 2026-12-14-sloyd-glue-in-place-of-planing-design.md): a part planed from a thicker board may be
+    // glued from thinner strips instead. The BOARD is the default pick; the glue-ups below `t`, thinner first, are the options the
+    // price loop below weighs (both priced and strictly cheaper to win). Never an edging strip, a thin piece or a stand-in.
+    const glue = standIn || edging.has(part.id) || thinPiece(part.id) ? null : gluePlan(part, stock, units, shopStock, t);
+    if (glue !== null && typeof glue !== 'string') {
+      const options = [{ thickness: glue.thickness, strips: glue.strips }, ...glue.others].sort((a, b) => a.thickness - b.thickness);
+      pushGlued({ thickness: t, across: f.h, strips: [part], others: options }, (pick) => inPlaceTexts(part, t, pick));
+      return;
+    }
     planeNote(part, t);
     slots.push({ t, part });
   };
@@ -656,7 +682,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     const block = solid(`${part.id}${GLUE_TAG}1`, `${part.name} block`, short, long, strip);
     if (plainThickness(block) !== undefined) {
       note(`${part.name} (${partDims(part, units)}): end grain — cut one block ${formatSize([short, long, strip], units)} across a board, grain up`);
-      place(block);
+      place(block, true);
       return true;
     }
     // Per thickness (ascending): N strips across the short side, then the fewest K equal panels that can each be bought.
@@ -680,7 +706,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     note(`${part.name} (${partDims(part, units)}): end grain — glue ${pick.panels === 1 ? 'a long-grain panel' : `${pick.panels} long-grain panels`} `
       + `${formatSize([pick.t, width, pick.length], units)}, crosscut ${pick.strips} strips ${formatLength(strip, units)} wide, turn them end grain up and glue them side by side`);
     for (let k = 1; k <= pick.panels; k += 1) {
-      place(solid(`${part.id}${GLUE_TAG}p${k}`, pick.panels === 1 ? `${part.name} panel` : `${part.name} panel ${k} of ${pick.panels}`, pick.t, width, pick.length));
+      place(solid(`${part.id}${GLUE_TAG}p${k}`, pick.panels === 1 ? `${part.name} panel` : `${part.name} panel ${k} of ${pick.panels}`, pick.t, width, pick.length), true);
     }
     return true;
   };
@@ -724,6 +750,23 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       if (cost !== null && cost < best.cost - EPS) best = { pick: option, cost };
     }
     g.pick = best.pick;
+  }
+  // fu 558 second half, the joint switch (final review I2; spec addendum): parts that share boards never move one at a time (two
+  // planed shelves on one board: each alone pays for its strips AND the board its partner keeps). So, thinnest first, every glued
+  // part offering a pick at `u` and not already there moves to it TOGETHER; kept only when both totals are priced and strictly
+  // cheaper, else all go back. One pass; no subsets.
+  for (const u of thicknesses) {
+    const moves = glued.flatMap((g) => {
+      if (Math.abs(g.pick.thickness - u) <= EPS) return [];
+      const to = [{ thickness: g.plan.thickness, strips: g.plan.strips }, ...g.plan.others].find((o) => Math.abs(o.thickness - u) <= EPS);
+      return to === undefined ? [] : [{ g, from: g.pick, to }];
+    });
+    if (moves.length === 0) continue;
+    const base = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs).cost;
+    if (base === null) continue; // Work saved, not a rule: `cost < null - EPS` is false, so the move would be undone anyway.
+    for (const m of moves) m.g.pick = m.to;
+    const cost = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs).cost;
+    if (cost === null || !(cost < base - EPS)) for (const m of moves) m.g.pick = m.from;
   }
   // The notes follow each pick, in the part's own place (last first, so the earlier places stay put).
   for (const g of [...glued].reverse()) notes.splice(g.noteAt, g.noteCount, ...g.texts(g.pick));
