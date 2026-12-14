@@ -14,6 +14,7 @@ import { curveDrawEdges, curveEdgeLifts, ownWoodLift, profileSilhouettes, silhou
 import { sectionAxisIndex, sectionCaps, SECTION_EPS, type Section } from './section';
 import { geometryBoard, shapedPart } from './profiles';
 import { BAND_SIDES, bandFaults, glueLines, sameSide } from './banding';
+import { glueSeams } from './glueSeams';
 import { faceOutline, sideStretch } from './profilePath';
 import { leanMap, leans } from './lean';
 import { builtTenons, endCutOf, hasTenons, onTenonSurface, tenonHolding, tenonOfViewCurve } from './roundTenons';
@@ -54,8 +55,9 @@ export type P2 = [number, number];
 export interface Seg2 { a: P2; b: P2; part: string; feature?: string }
 /** A part's section cap on paper (section views spec §3.1): the cut faces' pieces, projected, and their outline. */
 export interface CapDrawing { part: string; polys: P2[][]; outline: Seg2[] }
-/** `caps`: present only when drawn with a section, so a section-less drawing is byte-for-byte what it was. */
-export interface Drawing { visible: Seg2[]; hidden: Seg2[]; bounds: { min: P2; max: P2 }; caps?: CapDrawing[] }
+/** `caps`: present only when drawn with a section, so a section-less drawing is byte-for-byte what it was. `seams` (glue
+ *  seams spec §6, fu 562): a stored glue-up's VISIBLE seam spans (hidden ones are not drawn), present only when there is one. */
+export interface Drawing { visible: Seg2[]; hidden: Seg2[]; bounds: { min: P2; max: P2 }; caps?: CapDrawing[]; seams?: Seg2[] }
 
 /**
  * Inches. Well above the float drift of `position + toWorldOffset` sums at furniture scale, far
@@ -184,7 +186,7 @@ const corners = (bx: { min: readonly number[]; max: readonly number[] }): Vec3[]
 
 /** One line to draw, world space, no explode offset: a chord and, on a curved part, the fine path along it (curves spec
  *  §5.1, ruling Q2: visibility is decided on the chord A→E; the path only changes what is drawn). */
-interface Seg3 { A: Vec3; E: Vec3; path?: { pts: Vec3[]; at: number[] }; lift?: Vec3; feature?: string; into?: Vec3 }
+interface Seg3 { A: Vec3; E: Vec3; path?: { pts: Vec3[]; at: number[] }; lift?: Vec3; feature?: string; into?: Vec3; seam?: true }
 /** A headed hole's inner ring (`into`, holeDrawing.ts) seen INTO its head along the axis: its own part's wood hides none of it
  *  (code review R9, the user's ruling 2026-11-24) — the sight line runs up the head's open void. Every other part still hides it. */
 const seenIntoHead = (seg: Seg3, toward: readonly number[]) => seg.into !== undefined && dot(seg.into, toward) <= -(1 - 1e-9);
@@ -435,6 +437,7 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
   const proj = (p: readonly number[]): P2 => [dot(p, view.right), dot(p, view.up)];
   const visible: Seg2[] = [];
   const hidden: Seg2[] = [];
+  const seams: Seg2[] = [];
   if (parts.length === 0) {
     return section ? { visible, hidden, bounds: { min: [0, 0], max: [0, 0] }, caps: [] } : { visible, hidden, bounds: { min: [0, 0], max: [0, 0] } };
   }
@@ -506,6 +509,8 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       ...rectTenonSilhouettes(b, view.toward).map(({ A, E, lift, id }) => ({ A, E, lift, feature: featureTag(b.id, 'tenon', id) })),
       // Edge banding chunk 2 (Q4/Q5): a solid band's glue lines, board-local through `toWorld` (inv 44), in this one pass.
       ...(bandTypes ? glueLines(b, bandTypes).map(({ a, b: e, type }) => ({ A: toWorld(b, a), E: toWorld(b, e), feature: featureTag(b.id, 'band', type) })) : []),
+      // A stored glue-up's seams (glue seams spec §6, fu 562): the same pass and occluders, kept apart below; none on any other part.
+      ...glueSeams(b, bandTypes ?? []).map(([a, e]) => ({ A: toWorld(b, a), E: toWorld(b, e), seam: true as const })),
     ];
     for (const seg of segments) {
       const A = plus(seg.A, off);
@@ -566,14 +571,15 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
         const h0 = Math.max(s0, t0);
         const h1 = Math.min(s1, t1);
         if (h1 <= h0) continue;
-        push(visible, cur, Math.max(cur, h0));
-        push(hidden, h0, h1);
+        push(seg.seam ? seams : visible, cur, Math.max(cur, h0));
+        if (!seg.seam) push(hidden, h0, h1);   // a hidden seam is not drawn (spec §6)
         cur = Math.max(cur, h1);
       }
-      push(visible, cur, t1);
+      push(seg.seam ? seams : visible, cur, t1);
     }
   }
-  if (!section) return { visible, hidden, bounds };
+  const withSeams = <T extends object>(d: T): T & { seams?: Seg2[] } => (seams.length > 0 ? { ...d, seams } : d);
+  if (!section) return withSeams({ visible, hidden, bounds });
   // The caps (invariant 51): only from sectionCaps, projected. They lie on the plane, in front of everything kept.
   const caps: CapDrawing[] = [];
   for (const b of parts) {
@@ -585,5 +591,5 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       outline: cap.outline.map(([p, q]) => ({ a: proj(p), b: proj(q), part: b.id })),
     });
   }
-  return { visible, hidden, bounds, caps };
+  return withSeams({ visible, hidden, bounds, caps });
 }
