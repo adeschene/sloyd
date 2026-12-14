@@ -96,3 +96,16 @@ describe('face lamination by price, and beside strips (fu 559 with fu 558)', () 
     expect(boards(e)).toEqual([['M', 3]]);
   });
 });
+
+describe('a thickness that reads the same as the part counts as fitting (the user\'s ruling, fu 559 final review)', () => {
+  it('a 1.5001" part (reads 1-1/2") comes from the 1-1/2" stock, not a lamination, with nothing to plane', () => {
+    const e = purchase([pine('Leg', 30, 4, 1.5001)], piece(A, B)).entries[0]!;
+    expect(e.notes).toEqual([]);
+    expect(boards(e)).toEqual([['B', 1]]);
+    expect(e.unplaceable).toBe(0);
+  });
+  it('at the 1/16" display boundary: 1.53" reads 1-1/2" and fits; 1.55" reads 1-9/16" and laminates', () => {
+    expect(boards(purchase([pine('Leg', 30, 4, 1.53)], piece(A, B)).entries[0]!)).toEqual([['B', 1]]);
+    expect(purchase([pine('Leg', 30, 4, 1.55)], piece(A, B)).entries[0]!.notes[0]).toContain('laminate from 3 layers, 3/4"');
+  });
+});

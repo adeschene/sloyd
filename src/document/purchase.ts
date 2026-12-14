@@ -267,8 +267,11 @@ const partDims = (b: Board, units: Units) => formatSize([b.thickness, b.width, b
 const priceText = (cost: number | null) => (cost === null ? 'no price' : formatMoney(cost));
 /** The packer's own stock test (`fitsStock`, fu 354), so a part admitted here always gets a board. */
 const fitsIn = (f: { w: number; h: number }, s: StockBoard, units: Units) => fitsStock(f.w, s.length, units) && fitsStock(f.h, s.width, units);
-/** Stock at least as thick as the part: in metric, reading no thinner at whole mm (fu 354); imperial exact at EPS. */
-const thickEnough = (t: number, part: number, units: Units) => (isMetric(units) ? mmTicks(t) >= mmTicks(part) : t >= part - EPS);
+/** Stock at least as thick as the part: in metric, reading no thinner at whole mm (fu 354); in imperial, at least as thick at EPS
+ *  OR reading the same at the document's precision (the user's ruling 2026-12-14, fu 559's final review: a 1.5001" part, which
+ *  reads 1-1/2", comes from 1-1/2" stock — never a lamination that says no stock is 1-1/2" thick; fu 359's same-reading rule). */
+const thickEnough = (t: number, part: number, units: Units) => (isMetric(units) ? mmTicks(t) >= mmTicks(part)
+  : t >= part - EPS || formatLengthBare(t, units) === formatLengthBare(part, units));
 
 /** The first rough size (by bought thickness) whose planed thickness holds a part of `thickness`; null past the table (fu 271, 1027). */
 function roughFor(table: readonly RoughSize[], thickness: number, units: Units): RoughSize | null {
