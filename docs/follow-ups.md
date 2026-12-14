@@ -5731,6 +5731,7 @@ listed as not placed ("has end grain — not priced as pine stock") rather than 
 stock that cannot yield it (final review). Modelling it means the part's thickness runs along the stock and its
 length x width must fit the stock's thickness x width. **Status:** open.
 **Status:** open (feature; needs a spec). (triaged 2026-10-16)
+**Status:** BUILT 2026-12-14 on branch `end-grain-561` (the user: "go ahead with the end-grain glue-ups", "go with the two-glue-up method plus single blocks", design and plan approved, "build it yourself"; spec `docs/superpowers/specs/2026-12-14-sloyd-end-grain-design.md`, plan beside it). No schema change, rollback free. An end-grain part by the piece is one block crosscut from a board when one holds it (fu 274), else a long-grain panel crosscut into strips turned end grain up (fu 561); panels split when too long; refused only when no panel can be bought. `purchase.endGrain.test.ts` 7 tests, a CutList numbering test, two `purchase.test.ts` end-grain tests rewritten. Mutations all red (thickness rule ×2, sides swapped, K fixed, block always, allowance 0, rounding). The identity fixture unchanged.
 
 ## From the angle cuts round (chunk 1) — 2026-10-12
 
@@ -8830,6 +8831,7 @@ band-free identity fixture's Top went from $45 to $48. Price still decides nothi
 
 **561. End-grain glue-ups (cutting boards; spec §9).** An end-grain part is still refused in by-the-piece Buying.
 **Status:** open.
+**Status:** BUILT 2026-12-14 on branch `end-grain-561` (the user: "go ahead with the end-grain glue-ups", "go with the two-glue-up method plus single blocks", design and plan approved, "build it yourself"; spec `docs/superpowers/specs/2026-12-14-sloyd-end-grain-design.md`, plan beside it). No schema change, rollback free. An end-grain part by the piece is one block crosscut from a board when one holds it (fu 274), else a long-grain panel crosscut into strips turned end grain up (fu 561); panels split when too long; refused only when no panel can be bought. `purchase.endGrain.test.ts` 7 tests, a CutList numbering test, two `purchase.test.ts` end-grain tests rewritten. Mutations all red (thickness rule ×2, sides swapped, K fixed, block always, allowance 0, rounding). The identity fixture unchanged.
 
 **562. Glue lines on a glued-up panel in the viewport and on the Plans sheet (spec §9).** Needs option B (fu 556) to know the strips
 from the document.

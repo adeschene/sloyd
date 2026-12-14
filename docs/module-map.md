@@ -1422,6 +1422,12 @@ src/
 │                         `glueLength` + every lap, `W + glueWidth` wide; N the fewest fitting the longest wide-enough size (≤ GLUE_MAX_STRIPS;
 │                         a middle piece holds two laps); default fewest pieces, a tie to the thinner; the fu 558 price loop; refusals
 │                         `too wide` / `too many` to scarf
+│                         end grain (fu 561, 274): `byThePiece`'s placement is `place(part)`; an end-grain part becomes long-grain STAND-INS:
+│                         a block (`<id>#glue:1`, the short face side on the thickness, height + END_GRAIN_ALLOWANCE 1/4") when a board
+│                         holds it, else 1..K panels (`<id>#glue:p<k>`) for the two-glue-up method — N strips ⌈(short + glueWidth)/t⌉ of
+│                         `T + 1/4"`, the panel `long + glueWidth` wide; t the thickest ≤ a strip's width else the thinnest, K the fewest
+│                         `buyable` (a board, or the strip glue-up); `place` buys them; panel strips carry two tags, so `CutList.tsx` walks
+│                         `glueStripPart` back to a numbered id
 │                         splines (splined miters §6): `list.splines.pieces` are packed with their material's parts by the piece (a row's
 │                         note said once); board-foot FOLDS each thickness into the thinnest group line of the material at least as thick (`<group> with the <t> splines`, fu 786; a thickness no group supplies keeps its own line), sheet buys them on their own line per thickness (`<material> — <t> splines`, its own nesting)
 │                         keys (keyed miters §6): `list.keys.pieces` the same way, after the splines (`<material> — <t> keys`, layout key `keys|<t>`);
