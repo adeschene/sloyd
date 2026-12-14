@@ -54,16 +54,28 @@ describe('Refine and a pointed row (fu 1078)', () => {
     expect(holes[0]!.count).toBe(5);
     expect(holes[0]!.point).toBe(true);
   });
-  it('the model flips the point off: the row comes back flat, with no point key', async () => {
+  it('the model flips the point off: the SAME row (its id) comes back flat, with no point key (spec §5 as ruled)', async () => {
     const { holes } = await refine(doc, withHoles(echo(doc), (h) => ({ ...h, point: false })));
-    expect(holes).toHaveLength(1);
-    expect('point' in holes[0]!).toBe(false);
-    expect(holes[0]!.id).not.toBe(PIN.id);
+    const { point: _p, ...flat } = PIN;
+    expect(holes).toEqual([flat]);
+  });
+  it('a point-only flip keeps the row\'s linked hardware and the stored order of two rows', async () => {
+    const two: HoleRow[] = [{ ...PIN, id: 'h2', inset: 9 }, { ...PIN }];
+    const base = caseOf(PIN);
+    const linked = migrateDocument({ ...base, hardwareTypes: [{ id: 'hw-pin', name: 'Shelf pin', packSize: 1, pricePerPack: null }],
+      boards: base.boards.map((b) => ({ ...b, holes: two.map((r) => ({ ...r })), hardware: [{ type: 'hw-pin', count: 1, row: 'h1' }] })) });
+    const { client } = fakeClient(withHoles(echo(linked), (h) => ({ ...h, point: false })));
+    const out = await runRefine(client, linked, RS, new AbortController().signal, () => {});
+    if ('refused' in out) throw new Error(out.refused.message);
+    const side = flatDocument(out.doc).boards[0]!;
+    expect(side.holes.map((r) => [r.id, 'point' in r])).toEqual([['h2', false], ['h1', false]]);
+    expect(side.hardware).toEqual([{ type: 'hw-pin', count: 1, row: 'h1' }]);
+    expect(out.changes.map((c) => c.text)).toEqual(['Side: hole row on the right face now flat-bottomed', 'Side: hole row on the right face now flat-bottomed']);
   });
   it('the model points a flat row: the row comes back pointed', async () => {
     const { id: _i, point: _p, ...rest } = PIN;
     const flat = caseOf({ id: 'h1', ...rest });
     const { holes } = await refine(flat, withHoles(echo(flat), (h) => ({ ...h, point: true })));
-    expect(holes[0]!.point).toBe(true);
+    expect(holes).toEqual([PIN]);
   });
 });

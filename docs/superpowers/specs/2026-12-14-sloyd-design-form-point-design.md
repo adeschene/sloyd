@@ -92,3 +92,9 @@ had no point term. Added, in the Bottom select's words (NOT in the approved word
 `hole row on the <face> face now pointed` / `now flat-bottomed` (a blind row only; a through row's point changes
 nothing), an added pointed row's `, pointed` after its `Ø`, and a moved row whose point also flipped is an addition and
 a removal, not a move (`look` carries the point).
+
+**§5 replaced (the user's ruling, 2026-12-14: "Switch to your recommended matching; wording approved").** As built first,
+the point-aware `sameHoles` gave a flipped row a fresh id, which dropped hardware linked to it (a link keeps only a row
+that came back as it was) and its stored order. Now `sameHoles` is blind to the point, and `restoreHoles` restores the
+matched original with the MODEL's point (`withPoint`): a point-only change keeps the row's id, links and order, and the
+model's choice still wins. §12's change-list words approved as drafted.

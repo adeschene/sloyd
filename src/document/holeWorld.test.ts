@@ -335,11 +335,11 @@ describe('the point in the design form (fu 1078, design-form-point spec §3–§
       matchAll(b, back, pointed);
     }
   });
-  it('sameHoles tells a pointed row from the same holes flat', () => {
+  it('sameHoles is blind to the point: the exact-row map matches the holes, restoreHoles applies the point (the user\'s ruling, spec §5)', () => {
     const b = holed('flat', 0, []);
     const r = ROWS[0]!;
     expect(sameHoles({ ...r, point: true }, { ...r, point: true }, b)).toBe(true);
-    expect(sameHoles({ ...r, point: true }, r, b)).toBe(false);
-    expect(sameHoles(r, { ...r, point: true }, b)).toBe(false);
+    expect(sameHoles({ ...r, point: true }, r, b)).toBe(true);
+    expect(sameHoles(r, { ...r, point: true }, b)).toBe(true);
   });
 });

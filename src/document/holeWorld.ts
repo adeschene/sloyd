@@ -179,11 +179,11 @@ export function worldHoles(b: Board): WorldHoleRow[] {
 /**
  * The same holes (Task 3's exact-row map): the same face and `from`, diameter, depth (or both through) and count, and
  * every hole centre equal within HOLE_EPS in board-local coordinates, as a SET — a row measured from its max end and
- * its canonical form list the same centres in reverse order.
+ * its canonical form list the same centres in reverse order. Blind to `point` (fu 1078, the user's ruling): `restoreHoles`
+ * applies the model's point to the matched row.
  */
 export function sameHoles(a: Row, c: Row, board: Board): boolean {
   if (a.face !== c.face || a.from !== c.from || a.diameter !== c.diameter || a.depth !== c.depth || a.count !== c.count) return false;
-  if ((a.point === true) !== (c.point === true)) return false;   // fu 1078: a flipped point is a real change
   const left = holeInstances(board, { id: 'a', ...a }).map((h) => h.centre);
   const right = holeInstances(board, { id: 'c', ...c }).map((h) => h.centre);
   for (const p of left) {

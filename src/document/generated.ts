@@ -637,22 +637,30 @@ function keptFrame(carry: PartCarry | undefined, size: [number, number, number])
 /**
  * The exact-row map (AI-holes spec §3.3): each re-derived row is swapped for the first UNUSED original row of the same
  * part that drills the same holes on the NEW part (`sameHoles`), kept as it was — its id, `alongFrom`, `acrossFrom` and
- * numbers — so an untouched row (or one on a part that only moved) comes back exactly, however a person measured it.
+ * numbers — so an untouched row (or one on a part that only moved) comes back exactly, however a person measured it. Its
+ * POINT is the model's (`withPoint`, fu 1078): a point-only change keeps the row, its links and the order.
  * `originals` is empty unless the part kept the original's frame (`keptFrame`): the stored fields mean nothing in
  * another. Every other row gets a fresh id. When EVERY row is restored and none is added or dropped, the ORIGINAL stored
  * order is kept (final review M3: Plans letters and the Holes panel follow `b.holes`' order); otherwise the rows are
  * sorted canonically after the swap (a swapped row's fields can sort apart).
  */
 function restoreHoles(board: Board, rows: readonly Omit<HoleRow, 'id'>[], originals: readonly HoleRow[]): HoleRow[] {
-  const used = new Set<number>();
+  const used = new Map<number, boolean>();
   const out = rows.map((r): HoleRow => {
     const i = originals.findIndex((o, k) => !used.has(k) && sameHoles(o, r, board));
     if (i < 0) return { id: nextId(), ...r };
-    used.add(i);
-    return { ...originals[i]! };
+    used.set(i, r.point === true);
+    return withPoint(originals[i]!, r.point === true);
   });
-  if (originals.length > 0 && used.size === rows.length && rows.length === originals.length) return originals.map((o) => ({ ...o }));
+  if (originals.length > 0 && used.size === rows.length && rows.length === originals.length) return originals.map((o, k) => withPoint(o, used.get(k)!));
   return sortHoleRows(out);
+}
+
+/** fu 1078 (design-form-point spec §5, the user's ruling): `sameHoles` is blind to the point, so a matched original keeps its
+ *  id, encoding, links and order, and takes the MODEL's point (`true`, or no key). */
+function withPoint(o: HoleRow, point: boolean): HoleRow {
+  const { point: _p, ...rest } = o;
+  return point ? { ...rest, point: true } : rest;
 }
 
 /**
