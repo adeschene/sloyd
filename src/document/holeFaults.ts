@@ -499,7 +499,7 @@ export function pointHonoured(board: Board, row: HoleRow): boolean {
 /** `holes` (instances of `board`'s rows) with every point `pointHonoured` refuses dropped: such a hole is copied without
  *  `point`, every other is the SAME object, and a list with nothing to drop is returned as it came (inv 50, identity).
  *  THE one place instances lose a point: `partGeometry`, `holeFaults` and every other instance reader go through it. */
-export function honourPoints(board: Board, holes: readonly Hole[]): Hole[] {
+function honourPoints(board: Board, holes: readonly Hole[]): Hole[] {
   if (!holes.some((h) => h.point !== undefined)) return holes as Hole[];
   const drop = new Set<string>();
   for (const id of new Set(holes.flatMap((h) => (h.point !== undefined ? [h.row] : [])))) {

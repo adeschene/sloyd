@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_VERSION, createBoard, migrateDocument } from './document';
 import { boardHoles, coneReach, defaultCamLock, holeInstances, pointCandidate, sameHoleRow } from './holes';
-import { honourPoints, pointHonoured } from './holeFaults';
+import { honouredHoles, pointHonoured } from './holeFaults';
 import type { Board, HoleRow } from './types';
 
 // fu 334, pointed bottoms spec §3, §4, §6.
@@ -42,10 +42,10 @@ describe('pointed bottoms: the stored point and the mark', () => {
   it('a cam-paired row loses the mark; an unpaired one keeps the same objects', () => {
     const paired = boardHoles(camBoard(true));
     expect(paired.some((h) => 'point' in h)).toBe(true);
-    expect(honourPoints(camBoard(true), paired).filter((h) => 'point' in h)).toEqual([]);
+    expect(honouredHoles(camBoard(true)).filter((h) => 'point' in h)).toEqual([]);
     const soloBoard = { ...part(), holes: [row({ point: true })] };
-    const solo = boardHoles(soloBoard);
-    expect(honourPoints(soloBoard, solo)).toBe(solo);
+    expect(honouredHoles(soloBoard)).toEqual(boardHoles(soloBoard));
+    expect(honouredHoles(soloBoard).every((h) => h.point !== undefined)).toBe(true);
   });
 
   it('pointHonoured: blind, straight and unpaired only', () => {
