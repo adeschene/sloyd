@@ -8806,6 +8806,7 @@ at the thinnest thickness allows; a glue-up never replaces a board a part fits t
 (Since fu 564 the thickness needing the FEWEST strips wins, up to 24, which can choose planed thicker stock that costs more: the
 band-free identity fixture's Top went from $45 to $48. Price still decides nothing.)
 **Status:** open.
+**Status:** first half BUILT 2026-12-14 on branch `glue-price-558` (the user: "just closing it out; do the first half only", then option A, "price picking the thickness, fewest strips"; spec `docs/superpowers/specs/2026-12-14-sloyd-glue-thickness-by-price-design.md`, plan beside it). `gluePlan` reports `others` (each other thickness's fewest strips); `byThePiece` prices the material's WHOLE purchase per option (`packMaterial`, factored out) and swaps in a strictly cheaper one when both totals are priced, one glued part at a time in parts order; the notes follow the pick in place. The identity fixture's Top back to $45 (3 strips of 3/4"), hash re-captured after a diff. Tests `purchase.glueByPrice.test.ts` (11), gluePlan +2; mutated red (strict, both-priced guards, whole vs alone, tie order, note order). The second half (gluing in place of a board a part fits) NOT taken, at the user's word. Not merged or deployed.
 
 **559. Face lamination for a part too thick for every stock (spec §9).** `too thick` stays a refusal.
 **Status:** open.

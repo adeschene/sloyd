@@ -144,6 +144,9 @@ needing the FEWEST strips wins; a tie goes to the thinner (less to plane; Claude
 part is refused: `… — too wide, and it would take more than 24 strips to glue up`. Fewest strips does not weigh price (fu 558): it can
 choose planed thicker stock that costs more. §10 call 4 ("N uncapped") is withdrawn.
 
+**Amended 2026-12-14 (fu 558, first half; spec `2026-12-14-sloyd-glue-thickness-by-price-design.md`):** when both purchases are
+priced, the thickness whose material purchase is strictly cheapest wins; the count per thickness stays the fewest.
+
 ## 5. What Buying prints
 
 - **The note**, one per glued part, in the parts' order among the other notes (§10, call 3):
