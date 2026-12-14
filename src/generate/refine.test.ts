@@ -46,12 +46,12 @@ describe('refine', () => {
     const doc = designToDocument(parseDesign(SHAKER_TABLE_JSON)!, { centre: false }).doc;
     const r = documentToDesign(doc, REFINE_MAX);
     if ('refused' in r) throw new Error(r.refused.message);
-    const withChamfer: GeneratedDesign = { ...r.design, parts: r.design.parts.map((q, i) => (i === 0 ? { ...q, chamfers: [{ edge: ['+y', '+z'], legs: [0.125, 0.125] }], grain: 'width' } : q)) };
+    const withChamfer: GeneratedDesign = { ...r.design, parts: r.design.parts.map((q, i) => (i === 0 ? { ...q, chamfers: [{ edge: ['+y', '+z'], legs: [0.125, 0.125] }], grain: 'width', glueUp: { strips: 3 } } : q)) };
     const m = refineMessage(withChamfer, S);
     expect(m).toContain('"angles":[{"kind":"taper"');
     expect(m).toContain('{"kind":"chamfer","dirs":["+y","+z"],"toward":"+y","values":[0.125,0.125]}');
     expect(m).toContain('"profiles":[]');
-    for (const k of ['"tapers"', '"miters"', '"bevels"', '"chamfers"', '"grain"', '"carry"', '"angleFaults"']) expect(m).not.toContain(k);
+    for (const k of ['"tapers"', '"miters"', '"bevels"', '"chamfers"', '"grain"', '"carry"', '"angleFaults"', '"glueUp"', 'strips']) expect(m).not.toContain(k);
   });
 
   it('names the custom materials in the user turn, and only when there are some (custom materials spec §6)', () => {

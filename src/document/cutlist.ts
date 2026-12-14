@@ -20,6 +20,7 @@ import type { Tenon } from './tenons';
 import { buildDiagrams, stripDiagrams } from './diagram';
 import type { DiagramView } from './diagram';
 import { buildNesting, grainFootprint } from './nesting';
+import { glueStrips, glueUpStrips, stockFace, type GlueAllowances } from './glueStrips';
 import type { Nesting } from './nesting';
 import { ceilToTick, formatLength, formatSize, type Units } from '../units/length';
 import { nominalName } from '../units/nominal';
@@ -588,6 +589,15 @@ function groupFields(board: Board, units: Units): string[] {
   return [board.material, formatLength(board.thickness, units)];
 }
 
+/** A stored glue-up's setup line (stored glue-up spec §3, fu 556), from the CORE-sized part (`cut`), after every other line; none
+ *  where no stored glue-up applies. */
+function glueSetupLines(cut: Board, allow: GlueAllowances, units: Units): string[] {
+  const n = glueUpStrips(cut);
+  if (n === null) return [];
+  const s = glueStrips(cut, n, allow)[0]!;
+  return [`Glue up from ${n} strips, each ${formatSize([s.thickness, s.width, s.length], units)}`];
+}
+
 function rowKey(board: Board, units: Units, types: readonly BandType[]): string {
   const f = (n: number) => formatLength(n, units);
   // A banded part is cut at its CORE size (edge banding spec §4.1); a band-free part's core is its own size.
@@ -620,6 +630,8 @@ function rowKey(board: Board, units: Units, types: readonly BandType[]): string 
     ...(hasMiterKeys(board) ? [keyRowSignature(board)] : []),
     // Face biscuit slots: the same rule, so a face-slot-free key is byte for byte what it was.
     ...(hasBiscuitSlots(board) ? [faceSlotRowSignature(board)] : []),
+    // A stored glue-up (fu 556) where it applies: the same rule, so a key without one is byte for byte what it was.
+    ...(glueUpStrips(board) !== null ? [`glue:${glueUpStrips(board)}`] : []),
   ].join('|');
 }
 
@@ -635,10 +647,11 @@ function rowKey(board: Board, units: Units, types: readonly BandType[]): string 
  * stock, `buildDepthField` measures the removal, `buildDiagrams` draws it), so
  * a reader arriving from `cuts.ts` will be primed to subtract here. Don't.
  */
-function stockInchesOf(board: Board): number {
+function stockInchesOf(board: Board, allow: GlueAllowances): number {
   return isSheetGood(board.material)
     ? board.length * board.width
-    : board.length * board.width * board.thickness;
+    // A stored glue-up (fu 556) buys its strips, allowances included: `stockFace` is the strips' area where one applies.
+    : stockFace(board, allow) * board.thickness;
 }
 
 /** 1 for an edging strip row (edge banding spec §4.2), 0 for a part row: the sorts' first key, so strips come last. */
@@ -732,7 +745,7 @@ export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutLi
     // the group in the same statement is what makes a subtotal and its rows
     // impossible to disagree: they are the same additions, not two passes.
     // A banded part's stock is its CORE (edge banding spec §4.1).
-    const stock = stockInchesOf(cut);
+    const stock = stockInchesOf(cut, doc.stock);
     row.stockInches += stock;
     group.stockInches += stock;
     groupBoards.get(group)!.push(cut);
@@ -780,7 +793,7 @@ export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutLi
         // The bench drawings (dovetails spec §5.2): on the TAIL part's row only, the key absent otherwise.
         const benches = dovetailBenches(board, units);
         return {
-          setup: setupLines(board, units, doc.bandTypes, vertical, rowPrinted),
+          setup: [...setupLines(board, units, doc.bandTypes, vertical, rowPrinted), ...glueSetupLines(cutParts[i]!, doc.stock, units)],
           diagrams: buildDiagrams(board, units, doc.bandTypes, rowPrinted),
           ...(benches.length > 0 ? { benches } : {}),
         };

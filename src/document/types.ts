@@ -233,6 +233,9 @@ export interface ProfileCut {
  */
 export interface Lean { x: number; z: number; face: 'width' | 'thickness'; square?: true }
 
+/** A stored edge glue-up (fu 556): the strip count, an integer 2..`GLUE_MAX_STRIPS`. */
+export interface BoardGlueUp { strips: number }
+
 export interface Board {
   id: string;
   name: string;
@@ -294,6 +297,10 @@ export interface Board {
    *  `alongFrom`, `station`, then the other fields; size-independent). Absent on a part with none (never `[]`, never `undefined`). A shared
    *  field (inv 45). Ids share ONE scope with `miterSlots` (inv 33). */
   biscuitSlots?: BiscuitSlot[];
+  /** The woodworker's edge glue-up (stored glue-up spec §1, schema 61, fu 556): glue this part from `strips` equal strips side by side
+   *  across its width (`glueStrips.ts` sizes them). Absent when not set (never `undefined`); ignored on end grain and sheet goods
+   *  (`glueUpStrips`). A shared field (inv 45). */
+  glueUp?: BoardGlueUp;
   /**
    * The Shape this part uses (components spec §2). Set ONLY on a RESOLVED part
    * (`resolveBoard`, `worldParts`); a stored plain part never has it, and a

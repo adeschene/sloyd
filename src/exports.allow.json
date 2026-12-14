@@ -247,7 +247,6 @@
  "document/profiles.ts:PROFILE_FIELDS",
  "document/profiles.ts:profileCurve",
  "document/profiles.ts:profileSpan",
- "document/purchase.ts:GLUE_MAX_STRIPS",
  "document/purchase.ts:GluePlan",
  "document/purchase.ts:GlueRefusal",
  "document/purchase.ts:NOMINAL_DEFAULT_STOCK",

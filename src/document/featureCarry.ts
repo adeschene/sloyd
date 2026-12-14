@@ -139,10 +139,11 @@ const carryOf = (b: Board): PartCarry => ({
 export function carryFromOriginal(design: GeneratedDesign, original: SloydDocument): GeneratedDesign {
   const byName = new Map(flatDocument(original).boards.map((b) => [b.name, b] as const));
   const set = (p: GeneratedPart, names: string[]): GeneratedPart => {
-    const { grain: _grain, carry: _carry, ...rest } = p;
+    const { grain: _grain, carry: _carry, glueUp: _glueUp, ...rest } = p;
     const hit = names.map((n) => byName.get(n)).find((b) => b !== undefined);
     if (!hit) return rest;
-    const out: GeneratedPart = { ...rest, grain: hit.grain };
+    // The stored glue-up rides beside grain (stored glue-up spec §7, fu 556): a fresh copy, absent when the original has none.
+    const out: GeneratedPart = { ...rest, grain: hit.grain, ...(hit.glueUp ? { glueUp: { ...hit.glueUp } } : {}) };
     return featuredKinds(hit).length > 0 ? { ...out, carry: carryOf(hit) } : out;
   };
   const defHardware = (a: GeneratedAssembly) => {

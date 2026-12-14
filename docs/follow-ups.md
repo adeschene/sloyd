@@ -8801,6 +8801,8 @@ the user's strips instead of deriving them. Costs schema 30 (a build at 29 drops
 **Status:** open (ask first); 2026-11-01: oblique lines took 32, placed dimensions 33 and lipped fronts (fu 516) 34, so a stored glue-up would now cost schema 35 (the harm argument the same, against a build at 34).
 **Status:** open (ask first); 2026-11-01: uneven corners (fu 485) took 35, so a stored glue-up would now cost schema 36 (the harm argument the same, against a build at 35).
 **Status:** open (ask first); 2026-11-03: apron tenons took 37 and through and wedged tenons (chunk 1, merged-pending) take 38, so a stored glue-up would now cost schema 39 (the harm argument the same, against a build at 38; a chunk-2 haunch would take the next free number at its deploy).
+**Status:** BUILT 2026-12-14 on branch `stored-glue-up-556` (the user: "go ahead with 556", "use your best judgement" on its purpose and on the builder's questions, design and plan approved, "build it yourself"); spec `docs/superpowers/specs/2026-12-14-sloyd-stored-glue-up-design.md`, plan beside it. SCHEMA 61: `Board.glueUp?: { strips }` (2..24, SHARED), validated in `validateSharedFields` (boards and Shapes); `glueStrips.ts` the ONE strip geometry (`gluePlan` builds through it, identity hashes unchanged); the cut list's setup line, row key and strip stock; Buying by the piece buys the stored strips (thickness by price, never the count; its own refusal, never a derived fallback), board foot plain and rough count them, both report them for the Labels sheet; Properties' Glue-up section (`GlueUp.tsx`); Refine carries it beside grain. Copy review: fu 1074. Not merged or deployed.
+**Status:** final review 2026-12-14 (fresh, opus): ready after one Important fix — the full suite's `exports.test.ts` (an unimported `GLUE_STRIPS_REFUSAL` export; the moved bound's stale allow-list entry), fixed in `3bed4151`. Minors recorded, not fixed: (a) CLAUDE.md's Versioning line says 60 until ship; (b) the Strips field's refusal for 0 and 501+ is CountField's own sentence; (c) Buying's stored refusal names the strip size even when the cause is no thick-enough stock or no sizes listed (fu 1074's copy review); (d) a same-value glue-up write adds an undo step, as `lean` (unreachable from the UI). Set aside, Claude's rulings: linking from a glue-free source drops the glue-up (source wins, every shared field); never a fallback to lamination, scarf or a board (spec anti-goal); Refine keeps N when the part resizes (spec §7). Full suite at `d2d467e4`: 694 files, 20005 + 3 todo, only the two export tests red (fixed). Browser check owed (the tunnel was down). Not merged or deployed.
 
 **557. Glue-ups: typed allowances (spec §9).** `GLUE_WIDTH_ALLOWANCE` (1/8") and `GLUE_LENGTH_ALLOWANCE` (1") are constants; a shop
 setting or the document's `stock` would make them typed (a metric shop may want 3 mm and 25 mm).
@@ -8845,6 +8847,7 @@ band-free identity fixture's Top went from $45 to $48. Price still decides nothi
 **562. Glue lines on a glued-up panel in the viewport and on the Plans sheet (spec §9).** Needs option B (fu 556) to know the strips
 from the document.
 **Status:** open.
+**Status:** open; 2026-12-14: unblocked by fu 556 (BUILT on branch `stored-glue-up-556`, schema 61): a part's stored `glueUp` and `glueStrips.ts` give the strips to draw. Derived (Buying-only) glue-ups still have none in the document.
 
 **563. A Labels-sheet sticker per glue strip (spec §9).** Labels are built from the document, one per part.
 **Status:** open.
@@ -14312,3 +14315,6 @@ planed thickness must be less than its bought thickness.` and `Rough sizes <a> a
 (`surfacingFault`, replacing the unnumbered `Each planed thickness must be less than its bought thickness.` and `Two rough sizes are
 bought at the same thickness.`). **Status:** open (for the user's eye).
 **Status:** CLOSED 2026-12-14: the user approved all three as drafted ("Wording approved").
+
+**1074. Copy review: the words new in fu 556 (a stored glue-up).** Claude's drafts: the cut list's setup line `Glue up from <N> strips, each <t × w × l>`; Buying's note `<name> (<dims>): glue up from <N> strips, <t × w × l> — as set on the part` and refusal `<name> (<dims>) fits no <material> stock — its <N> glue-up strips are <w × l>`; Properties' `Glue-up` heading, `Glue up from strips` and `Remove glue-up` buttons, `Strips` field, the line `<N> strips, each <t × w × l>`, the refusal `Enter a whole number of strips from 2 to 24`, and the ignored sentences `End grain is not glued up from strips: this setting is ignored.` / `A sheet good is not glued up from strips: this setting is ignored.`
+**Status:** open (for the user's eye).

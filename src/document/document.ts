@@ -1,7 +1,8 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
+import { GLUE_MAX_STRIPS } from './glueStrips';
 import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, isSheetGood, isCustomMaterialId, materialKind } from './types';
 import type {
-  Board, BiscuitSize, DominoSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
+  Board, BoardGlueUp, BiscuitSize, DominoSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
 } from './types';
 import type { SharedField } from './links';
@@ -441,8 +442,12 @@ export type { Section, SectionAxis } from './section';
  * unknown or sheet id drops the KEY, the mortise kept (a loose tenon `material`'s rule); field-only, no step (absent means no pick).
  * Harm a v59 build would do: `validateMortises` rebuilds each mortise from known keys and drops `pegMaterial`, so a pegged joint
  * quietly loads with the default wood, and its next autosave loses the pick for good. So a v60 file must be refused by a v59 build.
+ * v61 (spec `2026-12-14-sloyd-stored-glue-up-design.md`, fu 556): a part's or a Shape's optional `glueUp: { strips }` (an integer
+ * 2..24; anything else drops the key, never the part; kept but ignored on end grain and sheet goods). No step: an absent field is a
+ * part with no stored glue-up. Harm a v60 build would do: `validateSharedFields` rebuilds the shared fields key by key and drops
+ * `glueUp`, and the next autosave erases every stored glue-up silently. So a v61 file must be refused by a v60 build.
  */
-export const CURRENT_VERSION = 60;
+export const CURRENT_VERSION = 61;
 
 export class DocumentError extends Error {
   /**
@@ -1634,6 +1639,14 @@ function validateLean(raw: unknown, posture: Posture): Lean | undefined {
   return seamFree({ x: l.x, z: l.z, face: l.face, ...(l.square === true ? { square: true as const } : {}) });
 }
 
+/** A stored edge glue-up (stored glue-up spec §1, schema 61): kept only as `{ strips }`, an integer 2..`GLUE_MAX_STRIPS`; anything
+ *  else drops the KEY (never the part). Kept on any grain and material: where it cannot apply, every output ignores it (`glueUpStrips`). */
+function validateGlueUp(raw: unknown): BoardGlueUp | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const n = (raw as Record<string, unknown>).strips;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 2 && n <= GLUE_MAX_STRIPS ? { strips: n } : undefined;
+}
+
 function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<string>, bandIds: ReadonlySet<string>, hardwareIds: ReadonlySet<string>): { fields: Pick<Board, SharedField> } | { bad: Dimension } {
   for (const key of ['length', 'width', 'thickness'] as const) {
     if (!isPositiveFinite(b[key])) return { bad: key };
@@ -1676,6 +1689,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const miterSlots = validateMiterSlots(b.miterSlots, known, slotIds);
   const biscuitSlots = validateBiscuitSlots(b.biscuitSlots, slotIds);
   const miterKeys = validateMiterKeys(b.miterKeys, known);
+  const glueUp = validateGlueUp(b.glueUp);
   // validateCuts reads only the dimensions; its `seen` set is its own, so a
   // shape's cut ids are scoped to the shape (invariant 33's per-board rule).
   // Profile runs spec §3.2/P7/P8: curves and profiles share one id scope; every curve profileOf recognises moves into
@@ -1687,7 +1701,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const moved = allCurves.flatMap((c) => { const p = profileOf(c); return p ? [{ id: c.id, ...p }] : []; });
   // Holes validate FIRST: a hardware link resolves against these rows' final ids (takeId keeps the FIRST of a duplicate).
   const holes = validateHoleRows(b.holes);
-  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}), ...(rectTenons ? { rectTenons } : {}), ...(mortises ? { mortises } : {}), ...(miterSlots ? { miterSlots } : {}), ...(miterKeys ? { miterKeys } : {}), ...(biscuitSlots ? { biscuitSlots } : {}) } };
+  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}), ...(rectTenons ? { rectTenons } : {}), ...(mortises ? { mortises } : {}), ...(miterSlots ? { miterSlots } : {}), ...(miterKeys ? { miterKeys } : {}), ...(biscuitSlots ? { biscuitSlots } : {}), ...(glueUp ? { glueUp } : {}) } };
 }
 
 /**

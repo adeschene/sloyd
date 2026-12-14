@@ -510,12 +510,14 @@ const ABSENT = Symbol('absent');
  *  (controller ruling 1; `sharedPatch` carries that removal), so an undefined lean is ABSENT too: no `lean: undefined`
  *  is ever stored (an absent key and an undefined one read differently through `in`, as `resolveBoard` does). Any other
  *  key set to undefined stays a write, not a delete (the merge test pins that a delete and an undefined disagree).
- *  `tenons` is the same, an empty list read as a removal too; `dovetails` likewise (dovetails spec §3.4). */
+ *  `tenons` is the same, an empty list read as a removal too; `dovetails` likewise (dovetails spec §3.4). `glueUp` exactly as `lean`. */
 function storedValue(l: Lowered, k: string): unknown {
   if (k === 'position' || k === 'rotation') return l.valueOf(k);
   if (!(k in l.after)) return ABSENT;
   const v = l.valueOf(k);
   if (k === 'lean' && v === undefined) return ABSENT;
+  // `glueUp` (stored glue-up spec §1, schema 61), as lean.
+  if (k === 'glueUp' && v === undefined) return ABSENT;
   // `tenons` (round tenons spec §3.1): a removal is `undefined` or `[]` (`sharedPatch`), and neither is ever stored.
   if (k === 'tenons' && !hasTenons({ tenons: v as Board['tenons'] })) return ABSENT;
   // `dovetails` (dovetails spec §3.4), as tenons.
@@ -667,7 +669,7 @@ function plainWithMarkers(doc: SloydDocument): SloydDocument {
  *  (regroupShapes) and to compare placements of one definition (resultSignature, fu 316). */
 function groupSignature(b: Board): unknown[] {
   const sorted = (xs: unknown[]) => xs.map((x) => JSON.stringify(x)).sort();
-  return SHARED_KEYS.map((k) => (k === 'cuts' ? sorted(b.cuts.map((c) => CUT_GEOMETRY_KEYS.map((f) => c[f]))) : k === 'angleCuts' ? sorted(b.angleCuts.map(angleCutValues)) : k === 'holes' ? sorted(b.holes.map(holeRowValues)) : k === 'curves' ? sorted(b.curves.map(curveValues)) : k === 'profiles' ? sorted(b.profiles.map(profileValues)) : k === 'bands' ? b.bands.map(bandValues).join(';') : k === 'hardware' ? b.hardware.map((u) => `${u.type}:${u.count}:${u.per ?? 1}`).join(';') : k === 'lean' ? (b.lean ? `${b.lean.x},${b.lean.z},${b.lean.face}${b.lean.square ? ',square' : ''}` : '') : k === 'tenons' ? sorted((b.tenons ?? []).map(tenonValues)) : k === 'dovetails' ? sorted((b.dovetails ?? []).map(dovetailValues)) : k === 'rectTenons' ? sorted((b.rectTenons ?? []).map(rectTenonValues)) : k === 'mortises' ? sorted((b.mortises ?? []).map(mortiseValues)) : k === 'miterSlots' ? (b.miterSlots ?? []).map(miterSlotValues).join(';') : k === 'miterKeys' ? (b.miterKeys ?? []).map(miterKeyValues).join(';') : k === 'biscuitSlots' ? (b.biscuitSlots ?? []).map(biscuitSlotValues).join(';') : b[k]));
+  return SHARED_KEYS.map((k) => (k === 'cuts' ? sorted(b.cuts.map((c) => CUT_GEOMETRY_KEYS.map((f) => c[f]))) : k === 'angleCuts' ? sorted(b.angleCuts.map(angleCutValues)) : k === 'holes' ? sorted(b.holes.map(holeRowValues)) : k === 'curves' ? sorted(b.curves.map(curveValues)) : k === 'profiles' ? sorted(b.profiles.map(profileValues)) : k === 'bands' ? b.bands.map(bandValues).join(';') : k === 'hardware' ? b.hardware.map((u) => `${u.type}:${u.count}:${u.per ?? 1}`).join(';') : k === 'lean' ? (b.lean ? `${b.lean.x},${b.lean.z},${b.lean.face}${b.lean.square ? ',square' : ''}` : '') : k === 'tenons' ? sorted((b.tenons ?? []).map(tenonValues)) : k === 'dovetails' ? sorted((b.dovetails ?? []).map(dovetailValues)) : k === 'rectTenons' ? sorted((b.rectTenons ?? []).map(rectTenonValues)) : k === 'mortises' ? sorted((b.mortises ?? []).map(mortiseValues)) : k === 'miterSlots' ? (b.miterSlots ?? []).map(miterSlotValues).join(';') : k === 'miterKeys' ? (b.miterKeys ?? []).map(miterKeyValues).join(';') : k === 'biscuitSlots' ? (b.biscuitSlots ?? []).map(biscuitSlotValues).join(';') : k === 'glueUp' ? (b.glueUp ? String(b.glueUp.strips) : '') : b[k]));
 }
 
 /** A lowered result as compared across placements: own position and rotation
