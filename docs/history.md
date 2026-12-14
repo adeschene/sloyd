@@ -9594,3 +9594,13 @@ entering an end cut IS straight and blind. The Bottom select hides on those rows
 The user approved one note per reason. `pointRefusal` returns which test refused, in the decider's order, and
 `pointHonoured` became `pointRefusal(...) === null`, so the reason cannot disagree with what is drawn. Merged `904633b2`,
 DEPLOYED as `index-SCW_EoI-.js`, no schema change.
+
+## fu 1078: the design form learns `point` (2026-12-14)
+
+Asked for the next logical follow-up again, Claude measured fu 1078 before proposing it: a pointed shelf-pin row that
+Refine's model changed at all (one more pin) came back flat, silently. The user chose teaching the design form `point`
+over keeping pointed parts whole. One required boolean on the existing hole item (fu 322's cheap kind) compiled on the
+first probe, both forms. The two paid runs passed but the second showed Refine's change list saying nothing of a
+flipped point, so `holeLines` learned `now pointed` / `now flat-bottomed`. Before merge, a check of the approved §5 found
+that a point-aware `sameHoles` gave a flipped row a fresh id and so dropped its linked hardware; the user ruled for
+point-blind matching with the model's point applied (`withPoint`). Merged `b53b882d`, DEPLOYED as `index-aBLwGGb_.js`.
