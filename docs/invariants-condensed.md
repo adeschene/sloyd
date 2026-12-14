@@ -233,7 +233,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     when it ADDS one; a fault a later edit causes is KEPT, noted, never clamped. **`holeTilt.ts` is the ONE home of
     tilt math**; square rows keep their paths byte for byte. **A tilted row's faults are EXACT or CONSERVATIVE, never
     under-reported.** ONE homes: `legSockets.ts`, `boreRow`, `cutEntry` (square or TILTED: the full text; the recogniser: inv 66),
-    `drawsAsBox`. **Generate and Refine AUTHOR holes through `holeWorld.ts`, the ONE converter.** A POINT (`HoleRow.point`, schema
+    `drawsAsBox`. **Generate and Refine AUTHOR holes through `holeWorld.ts`, the ONE converter** (the form's `point` mirrors the stored field; `sameHoles` is blind to it and a matched row takes the model's, fu 1078). A POINT (`HoleRow.point`, schema
     62) is honoured only on a blind, straight row, not cam-paired and not entering an end cut (`pointHonoured`, `holeFaults.ts`, whose body `pointRefusal` names the reason for Properties' note, fu 1083;
     instances through `honourPoints` / `honouredHoles`, never the raw `boardHoles` outside `holes.ts`); not honoured, it is kept and ignored. It is a third piece (`pieceRole` `'point'`), judged as a cylinder to the tip.
     **A curved part's mesh is WATERTIGHT**; a shaped part is ONE geometry (`partMesh`), never memoised on the shared bodies.

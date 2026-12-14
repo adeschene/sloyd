@@ -1055,9 +1055,9 @@ src/
 │   ├── holeWorld.ts      THE world-words hole converter (inv 50; model-facing, no → units edge): holeSnap (nearer of 1/64 in and whole mm), worldHoles
 │   │                     (stored rows → WorldHoleRow), holeRowsFor (world rows → stored, the grid on the STORED distances; shape faults = loader drop rules + the 1/32 plane rule + MAX_MAGNITUDE; canonical
 │   │                     alongFrom 'min', 'max' when min cannot express a loader-legal row; across side nearer, else far), sameHoles (centres as a SET),
-│   │                     sortHoleRows
+│   │                     sortHoleRows fu 1078: the form's `point` mirrors the stored field both ways (true or no key); `sameHoles` is blind to it, `restoreHoles`' `withPoint` (generated.ts) applies the model's.
 │   ├── holeDesignFaults.ts holeDesignFaults: a strict fault in a model-authored row → 'hole-fault' violations (message names the row's first centre; `shown`
-│   │                     copy through holeText, so this module takes the → units edge, not holeWorld)
+│   │                     copy through holeText, so this module takes the → units edge, not holeWorld) fu 1078: a too-deep whose fault names the point reads `has a point that runs through the part`.
 │   ├── holeFaults.ts     POINTED BOTTOMS (fu 334): `pointHonoured` THE point decider (pointCandidate + not cam-paired + not entering; its body `pointRefusal` names which, fu 1083: Properties words each), `honourPoints` THE drop, `honouredHoles` what every reader outside holes.ts takes; holeFaults (THE strict rule: breaks-out, off-flat, meets-hole (with `camFloor` on a cam-and-bolt near miss, fu 599: words only; `holeVoid` gives a touching or dipping pair's cam and bolt the groove's pieces, open where they meet, R12), meets-mortise (inv 67, mortises.ts boreMeetsMortise), too-deep, too-shallow; a tilted bore exact or
 │   │                     Headed rows (inv 50): faults judged per piece over holeEnvelope; a through row's head reaching the far face is too-deep;
 │   │                     a countersink is CONSERVATIVE (its mouth cylinder) except against an edge
@@ -1531,7 +1531,7 @@ src/
 │   │                     (kind `curves`, AI-curves §5.1: an arch, notch, bow or rounded corner added/removed/`now …`, matched by kind and raw dirs in
 │   │                     order; a span line by Ruling 14's rule; a notch that stays a notch omits its rise; cornerName); band, profile and curve lines gated
 │   │                     on carriedFeatures(before) (B10);
-│   │                     matched on raw directions, worded through shopWords in each side's own frame
+│   │                     matched on raw directions, worded through shopWords in each side's own frame fu 1078: `holeLines` names a blind row's flipped point (`now pointed` / `now flat-bottomed`).
 │   ├── shopWords.ts      directions in shop words for a PERSON (no → units): faceWord (top/bottom; inside/outside toward the
 │   │                     frame's centre — a placement's own parts, else the piece; centred → left/right/front/back, +z the
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)

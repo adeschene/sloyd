@@ -17,6 +17,8 @@ const PHRASE: Record<HoleFaultKind, string> = {
   'too-shallow': 'is too shallow for its angle',
 };
 const KINDS = Object.keys(PHRASE) as HoleFaultKind[];
+const POINT_TOO_DEEP = 'has a point that runs through the part';
+const phrase = (kind: HoleFaultKind, pointed: boolean) => (kind === 'too-deep' && pointed ? POINT_TOO_DEEP : PHRASE[kind]);
 
 /**
  * The STRICT hole faults of a converted design (AI-holes spec §3.1): one `'hole-fault'` per (row, fault kind), in
@@ -30,7 +32,10 @@ export function holeDesignFaults(flat: FlatDocument, _display: Units): Violation
   const out: Violation[] = [];
   for (const b of flat.boards) {
     for (const r of b.holes) {
-      const found = new Set(holeFaults(b, r).map((f) => f.kind));
+      const faults = holeFaults(b, r);
+      const found = new Set(faults.map((f) => f.kind));
+      // fu 1078: a too-deep whose fault names the point (its tip runs through) says so (design-form-point spec §6).
+      const pointed = faults.some((f) => f.kind === 'too-deep' && f.point === true);
       if (found.size === 0) continue;
       // The row's first centre, as the design writes it (its offset from the part's `at`): with the face, the row's
       // identity (spec §3.1), so two faulted rows on one face read, and key, apart.
@@ -40,8 +45,8 @@ export function holeDesignFaults(flat: FlatDocument, _display: Units): Violation
         if (!found.has(kind)) continue;
         out.push({
           kind: 'hole-fault', parts: [b.name],
-          message: `${b.name}'s hole row on ${localToDir(b, r.face, r.from)} ${at} ${PHRASE[kind]}.`,
-          shown: `${b.name}'s hole row on ${holeFaceText(r)} ${PHRASE[kind]}.`,
+          message: `${b.name}'s hole row on ${localToDir(b, r.face, r.from)} ${at} ${phrase(kind, pointed)}.`,
+          shown: `${b.name}'s hole row on ${holeFaceText(r)} ${phrase(kind, pointed)}.`,
         });
       }
     }
