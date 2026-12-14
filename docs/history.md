@@ -9561,3 +9561,14 @@ Buying's pieces depend on the shop's prices. So the Labels sheet reads Buying it
 `bought` pattern): the design first put the pieces on `PurchaseEntry`, which would have moved every identity hash that covers Buying's
 whole output for no change in what it buys; caught while planning. The review found nothing blocking; it confirmed the flat ids
 Buying uses are the cut list's own, which is what lets an assembly placed twice get each copy's strips after that copy.
+
+## Glue seams in the viewport and on Plans: fu 562 (merge `5dac2459`, DEPLOYED 2026-12-14, `index-qRKuIMBM.js`, no schema change)
+
+A part with a stored glue-up (fu 556) now shows where its strips meet. The seams are N − 1 planes across the grain, dividing
+the CORE (banding comes off first) equally, and each is sliced through the part's own bodies by the section cut's slicer, so a
+hole, notch, curve or miter takes the seam away exactly where it takes the wood. `glueSeams.ts` is their one home; inv 16 now
+says plainly that a seam is not an edge. Plans draws only the visible spans, through the same hidden-line pass, as a thinner,
+lighter path. In the viewport the spec asked for half the edges' opacity; in the user's Chrome that was invisible on an
+unselected part (the edges themselves barely show against the grain), and the user ruled "keep them as strong as the edges".
+The final review caught one real bug: the seam cache keyed on the part's geometry, which on a square part does not tell
+length-grain from width-grain, so a grain change left the seams running the wrong way.
