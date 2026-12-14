@@ -9616,3 +9616,14 @@ draws like a counterbore's step and the X-ray void caps. fu 1078's boolean `poin
 rows while adding pins, chose `"brad"` when asked, and a plain shelf-pin Generate stayed flat. The full suite's one real
 failure was the exports guard: `coneReach` lost its last production importer and became private. The user judged the
 spur by eye ("Spur looks right"). Merged `bd196ece`, DEPLOYED as `index-CsZtsGfD.js`.
+
+## fu 1080: a closer envelope for a hole's point (2026-12-14)
+
+Asked for the next logical follow-up, Claude measured fu 1080 before proposing it: a ¼" twist-point hole beside a
+back-face dado 0.1" off its axis was refused `off-flat` though its cone cleared the dado by 0.017". The named remedy
+(exact cone tests) would have touched seven rules in five modules; Claude proposed instead slicing the point's envelope
+into stacked cylinders, which every rule already reads, and the user chose 4 slices. A timing measurement found the
+five-piece envelope tripled meets-hole on pointed shelf-pin rows (42 → 135 ms per edit), and that pointed rows were
+already 7× flat for want of a broad phase; caching each envelope per call and skipping pairs by a capsule box brought it
+to 12.7 ms, with a perf guard. Countersinks keep their mouth cylinder (noted). Merged `7a7078f4`, DEPLOYED as
+`index-DB3ztnez.js`.
