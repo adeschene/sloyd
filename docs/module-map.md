@@ -53,6 +53,7 @@
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
 | cut list, nesting, Buying | `cutlist.ts`, `nesting.ts`, `purchase.ts` (glue-ups `gluePlan`), `materials.ts` (inv 18, 19, 22, 23, 49) |
+| an edge glue-up's strips (stored or derived) | `glueStrips.ts` (`glueStrips`, `glueUpStrips` where a stored one applies, `stockFace`, `GLUE_MAX_STRIPS`, `GLUE_TAG`; fu 556); the stored count `Board.glueUp` (schema 61, SHARED), its panel `GlueUp.tsx` |
 | align / space evenly | `align.ts`, `alignText.ts`; store `alignItems` (its `to`, fu 534), `distributeItems`, `pitchItems` (fu 535), `spaceItems` (fu 536); `panels/AlignSection.tsx` (inv 25) |
 | stretch (parametric resize) | `stretch.ts` `stretchPlan`, `stretchPart.ts`, `cuts.ts` `stretchCut`, `stretchText.ts`; `panels/StretchSection.tsx` (inv 64) |
 | part labels | `labels.ts` (strings, sticker geometry), `panels/LabelsSheet.tsx` |
@@ -119,6 +120,11 @@ src/
 │   │                     worldBounds.ts)
 │   │                     THIN_PANEL (1/2": the face-against-edge panel limit; moved here from generate/joints/sites.ts by butt biscuits, which re-exports it, so
 │   │                     Biscuit the joints' edge ↔ broad-face rule and joinery's back-and-bottom rule read ONE constant)
+│   ├── glueStrips.ts     the ONE home of an edge glue-up's strip geometry (fu 556, stored glue-up spec §2): glueStrips(part, n, allow)
+│   │                     (N equal strips across the grain footprint, `h/N + glueWidth` × `w + glueLength`, the CORE part's), glueUpStrips (a
+│   │                     stored count where it applies: solid, long grain), stockFace (the bought face area), GLUE_MAX_STRIPS, GLUE_TAG. Read
+│   │                     by gluePlan (derived), the cut list (setup line, row key, stock), Buying (stored strips, board-foot nets) and GlueUp.tsx.
+│   │                     Imports no `units` (no string a person reads).
 │   ├── lean.ts           the ONE home of the lean math (splayed legs §3.3): slopes ↔ degrees, resultant, sightline;
 │   │                     leanMap (rotation about the top-face centre; apply/applyDir/inverse/inverseDir on WORLD points of the
 │   │                     pre-lean placement; null for no or zero lean), worldSlopes, chooseFace, seamFree, leanFlip (mirrors),
@@ -1963,6 +1969,10 @@ src/
                      Ruling 13); a finder refusal shows its sentence with the button disabled): `N butt joints`, Thickness, Width, Depth and Count
                      (AutoField from SplineMiters, blank for Auto, Count 1 to 24); the store's `looseTenonButts` refusal verbatim as the alert, its
                      note on success; any field change clears the notes; LooseTenons.test.tsx
+│                     GlueUp.tsx (fu 556, stored glue-up spec §6): GlueUp({ board }), Properties' single-part `Glue-up` section after Lean, inside
+│                     its EditLock: none → `Glue up from strips` (stores 2); one → CountField `Strips` (both bounds refused in the commit,
+│                     GLUE_STRIPS_REFUSAL) and `Remove glue-up` (`glueUp: undefined`, a deleted key through treeEdit's ABSENT), the strip line from
+│                     glueStrips on the CORE part; end grain / a sheet good → the ignored sentence and Remove only, nothing when none; GlueUp.test.tsx
 │                     CountField (DimensionField, whole numbers; `value` is `number | null`, null = mixed (fu 407: shows blank, an untouched blur writes nothing); also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
 │                     Apron (aprons §4, inv 66): ApronSection (in the multi-selection panel beside Stretcher, the same gate, inside its EditLock: Top,
 │                     Width, Thickness, Dowels — CountField, 1 to 8 —, Dowel diameter, Depth in leg, Depth in apron, `Add apron` disabled while a
