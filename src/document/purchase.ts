@@ -273,6 +273,11 @@ const fitsIn = (f: { w: number; h: number }, s: StockBoard, units: Units) => fit
 const thickEnough = (t: number, part: number, units: Units) => (isMetric(units) ? mmTicks(t) >= mmTicks(part)
   : t >= part - EPS || formatLengthBare(t, units) === formatLengthBare(part, units));
 
+/** Two thicknesses that print the same (whole mm in metric, fu 354; the document's precision in imperial, fu 359): a hair thinner
+ *  stock that reads as the board's is not "thinner" to a woodworker (fu 558 second half, final review C1). */
+const readsSame = (a: number, b: number, units: Units) => (isMetric(units) ? mmTicks(a) === mmTicks(b)
+  : formatLengthBare(a, units) === formatLengthBare(b, units));
+
 /** The first rough size (by bought thickness) whose planed thickness holds a part of `thickness`; null past the table (fu 271, 1027). */
 function roughFor(table: readonly RoughSize[], thickness: number, units: Units): RoughSize | null {
   return table.find((q) => thickEnough(q.surfaced, thickness, units)) ?? null;
@@ -311,14 +316,15 @@ const GLUE_TAG = '#glue:';
  * first, each at its own fewest strips, for `byThePiece` to price (fu 558: a strictly cheaper whole purchase replaces the default).
  * `too long` when no thickness has a size long enough; `too many` when each that has one needs more than the cap. Exact: nothing
  * is rounded (inv 18). With `below` (fu 558 second half: the thickness of the board a planed part gets), only thicknesses strictly
- * thinner than it are tried, so a part that fits a board is offered glue-ups only in place of planing.
+ * thinner than it AND reading thinner (`readsSame`) are tried, so a part that fits a board is offered glue-ups only in place of
+ * planing: a board that needs no planing reads as the part, and so does every thick-enough thickness below it.
  */
 export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units, allow: GlueAllowances, below?: number): GluePlan | GlueRefusal {
   const f = grainFootprint(part);
   const along = f.w + allow.glueLength;
   const across = f.h;
   const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b)
-    .filter((t) => thickEnough(t, part.thickness, units) && (below === undefined || t < below - EPS));
+    .filter((t) => thickEnough(t, part.thickness, units) && (below === undefined || (t < below - EPS && !readsSame(t, below, units))));
   let long = false;
   let best: { t: number; n: number } | null = null;
   const fit: { t: number; n: number }[] = [];

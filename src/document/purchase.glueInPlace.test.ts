@@ -76,6 +76,25 @@ describe('gluing in place of planing, by price (fu 558 second half)', () => {
     expect(e.notes).toEqual([]);
     expect(boards(e)).toEqual([['B', 1]]);
   });
+  it('same-reading stock is not thinner (final review C1): 19 mm beside 3/4" in a metric project glues nothing', () => {
+    // The Shelf reads 19 mm and fits W (3/4" × 11-1/4", reads 19 mm): nothing to plane, so no option. N19 (19 mm × 140 mm, $5)
+    // is a hair thinner than 3/4" but reads the same: two 130 mm strips on it would be $5 < $30, and must not be offered.
+    const MM: Units = { display: 'metric-mm', precision: 16 };
+    const e = purchaseOf({ ...docOf([shelf()]), units: MM }, piece(size('N19', 19 / 25.4, 140 / 25.4, 96, 5), size('W', 0.75, 11.25, 96, 30))).entries[0]!;
+    expect(e.notes).toEqual([]);
+    expect(boards(e)).toEqual([['W', 1]]);
+  });
+  it('same-reading stock is not thinner (final review C1): 0.74" beside 3/4" in imperial glues nothing', () => {
+    const e = purchase([shelf()], piece(size('T74', 0.74, 5.5, 96, 5), size('W', 0.75, 11.25, 96, 30))).entries[0]!;
+    expect(e.notes).toEqual([]);
+    expect(boards(e)).toEqual([['W', 1]]);
+  });
+  it('same-reading stock is not thinner (final review C1): a 5/8" shelf planed from 1" is not glued from 0.999" stock', () => {
+    // 0.999" reads 1": strips from it would still be planed from "1" stock", a same-thickness swap (approach B).
+    const e = purchase([pine('Shelf', 36, 10, 0.625)], piece(size('T999', 0.999, 5.5, 96, 5), B(30))).entries[0]!;
+    expect(e.notes).toEqual(['Shelf: plane 1" stock to 5/8"']);
+    expect(boards(e)).toEqual([['B', 1]]);
+  });
   it('whole purchase: a 1" rail shares the Shelf\'s B, so the board ($30) beats gluing ($30 + $20)', () => {
     // Rail 1 × 10 × 50 needs B either way. Board: Shelf and Rail end to end on one B (36 + 1/8 + 50 = 86.125 ≤ 96) → $30.
     // Glued: the Rail's B $30 + the strips' S $20 = $50. Alone the glue-up ($20) would beat the board ($30).
