@@ -9604,3 +9604,15 @@ first probe, both forms. The two paid runs passed but the second showed Refine's
 flipped point, so `holeLines` learned `now pointed` / `now flat-bottomed`. Before merge, a check of the approved §5 found
 that a point-aware `sameHoles` gave a flipped row a fresh id and so dropped its linked hardware; the user ruled for
 point-blind matching with the model's point applied (`withPoint`). Merged `b53b882d`, DEPLOYED as `index-aBLwGGb_.js`.
+
+## fu 1081: brad-point bottoms (2026-12-14)
+
+Asked to go ahead with 1081 after the Generate check, Claude proposed storing a brad point as `point`'s second value
+(`'brad'`), since every rule about where a point is used is the same for both bits, accepting SCHEMA 63 because a v62
+loader drops the whole row for an unknown value. The user approved the nominal D/4 × D/4 spur over a fixed 1/16".
+`pointReach` became the one reach; the spur is the point piece at its own radius, so the floor is an annulus the mesh
+draws like a counterbore's step and the X-ray void caps. fu 1078's boolean `point` in the design form became `bottom`
+(flat, twist, brad) so Refine could carry the bit; both compile probes passed first time. Live: the model kept brad
+rows while adding pins, chose `"brad"` when asked, and a plain shelf-pin Generate stayed flat. The full suite's one real
+failure was the exports guard: `coneReach` lost its last production importer and became private. The user judged the
+spur by eye ("Spur looks right"). Merged `bd196ece`, DEPLOYED as `index-CsZtsGfD.js`.

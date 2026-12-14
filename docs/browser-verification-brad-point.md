@@ -15,7 +15,7 @@ point, 6 × ¼" twist, 6 × ¼" flat (each ⅜" deep, 1¼" apart), and 2 × 1" b
 | Properties: bench lines | `1/4" dia × 3/8" deep, brad point (tip 7/16")`, `… pointed (tip 1/2")`, the flat row unchanged, `1" dia × 3/8" deep, brad point (tip 5/8")` | PASS |
 | Plans | renders, no console error; key lines A–D read the same words | PASS |
 | Cut list | renders, no console error; the part diagram's notes read the same words (no side band: this part has no edge feature to open that view; the band is unit-tested) | PASS |
-| The viewport, X-ray and a section through a hole (the look) | owed to the user's eye | OWED |
+| The viewport, X-ray and a section through a hole (the look) | the user's eye: "Spur looks right" | PASS |
 
 `parseDesign`'s one caller is `run.ts`, on the model's fresh output (the schema enforces `bottom`); no stored design is parsed, so fu 1078's `point` never reaches it.
 
