@@ -754,6 +754,24 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
     expect(p.entries[0]!.notes.filter((s) => s.includes('Splines'))).toEqual([`Splines, row ${n}: resaw or plane 3/4" stock to 1/8", then cut the splines across its grain`]);
   });
 
+  it('never scarfs or laminates a spline piece (fu 559, 560): too long and too thick stay plain refusals', () => {
+    // The walnut splines are 3/4 (along the grain) × 1-7/16 × 1/8; the frame stays pine (default list). Walnut 3/4 × 3 × 1/2: too
+    // short → plain `too long` (ungated, it would read `… more than 24 pieces to scarf`). Walnut 1/16 × 3 × 96: too thin → plain
+    // `too thick` (ungated, two 1/16" layers would laminate it).
+    const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'pine' })) };
+    const plan = splinePlan(doc, FRAME, { ...AUTO, material: 'walnut' });
+    if (typeof plan === 'string') throw new Error(plan);
+    const splined = flatDocument(applySplines(doc, plan));
+    for (const [stock, why] of [[size('W', 0.75, 3, 0.5, null), 'too long'], [size('W', 0.0625, 3, 96, null), 'too thick']] as const) {
+      const shop = defaultShop();
+      shop.materials.walnut = { mode: 'piece', stock: [stock] };
+      const walnut = buy(splined, shop).p.entries.find((e) => e.material === 'walnut')!;
+      expect(walnut.notes.length).toBeGreaterThan(0);
+      for (const n of walnut.notes) expect(n).toMatch(new RegExp(`fits no walnut stock — ${why}$`));
+      expect(walnut.unplaceable).toBe(4);
+    }
+  });
+
   it('only a spline\'s note is said once: two other parts printing one note keep both (nothing else is merged)', () => {
     // Unreachable through the app (flat names are unique, inv 8), so a same-named pair is the only way to show the merge is
     // the splines' alone.
