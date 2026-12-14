@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `23b1f7dc` (master: merge of `minimatch-1045`, fu 1045, lockfile only; the bundle is `1ffbdf20`'s, fu 334 pointed hole bottoms), bundle `index-BL5VHotV.js`, CSS `index-DLq48C4y.css`, SCHEMA 62** (2026-12-14; `docs/rounds.md`).
-- **Rollback:** any build before `1ffbdf20` REFUSES every project saved at 62 (nearest `5dac2459`, `index-qRKuIMBM.js`, schema 61): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". (1045 closed 2026-12-14, merge `23b1f7dc`, and 946 closed 2026-12-13, merge `ec47c46d`: lockfiles only, bundle unchanged.)
+- **Production: `904633b2` (master: merge of `point-note-1083`, fu 1083, the unused-point note names its reason), bundle `index-SCW_EoI-.js`, CSS `index-DLq48C4y.css`, SCHEMA 62** (2026-12-14; `docs/rounds.md`).
+- **Rollback:** to `23b1f7dc` (`index-BL5VHotV.js`) free; any build before `1ffbdf20` REFUSES every project saved at 62 (nearest `5dac2459`, `index-qRKuIMBM.js`, schema 61): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". (1083 closed 2026-12-14, merge `904633b2`; 1045 closed 2026-12-14, merge `23b1f7dc`, and 946 closed 2026-12-13, merge `ec47c46d`: lockfiles only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 20089 tests (3 todo) across 704 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 20091 tests (3 todo) across 704 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

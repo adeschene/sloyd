@@ -9584,3 +9584,13 @@ was honoured against the spec; the `boardHoles` readers saw cones the rules said
 decider (`pointHonoured`) and ONE drop (`honourPoints`) in `holeFaults.ts`, read through `honouredHoles` everywhere, with a
 test that fails if any production module goes back to the raw `boardHoles`. The user judged the cone's shading on real
 hardware: "shading looks right".
+
+## fu 1083: the unused-point note names its reason (2026-12-14)
+
+Asked for "the next logical follow-up" with nothing asked-for open, Claude found that fu 334 had shipped without the copy
+review every other round had. Reading its strings turned up a real error: the note under a row whose stored point is not
+used said `(only a straight blind hole takes one)`, but `pointHonoured` refuses three ways, and a cam-paired row or one
+entering an end cut IS straight and blind. The Bottom select hides on those rows, so the wrong note was their only word.
+The user approved one note per reason. `pointRefusal` returns which test refused, in the decider's order, and
+`pointHonoured` became `pointRefusal(...) === null`, so the reason cannot disagree with what is drawn. Merged `904633b2`,
+DEPLOYED as `index-SCW_EoI-.js`, no schema change.
