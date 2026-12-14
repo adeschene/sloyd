@@ -519,7 +519,7 @@ function honourPoints(board: Board, holes: readonly Hole[]): Hole[] {
   if (drop.size === 0) return holes as Hole[];
   return holes.map((h) => {
     if (h.point === undefined || !drop.has(h.row)) return h;
-    const { point: _p, ...flat } = h;
+    const { point: _p, pointRadius: _r, ...flat } = h;
     return flat;
   });
 }
