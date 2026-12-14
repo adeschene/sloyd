@@ -488,7 +488,8 @@ export function entryWoodDepth(board: Board, r: HoleRow): number | undefined {
  * THE point decider (pointed bottoms spec §6): a stored point is used only on a row that is blind and straight
  * (`pointCandidate`, the row half), not cam-paired (`camRowIds`: ANY hole of the row paired, so a partly paired row is flat
  * through and through) and not entering through an end cut (`rowEntry`: square or tilted). Asked with `row` on the board (an
- * edit or an add in hand replaces or joins its stored row). Text, Properties and `honourPoints` read it; nothing re-derives it.
+ * edit or an add in hand replaces or joins its stored row). Text, Properties' Bottom select and `honourPoints` read it;
+ * Properties' note reads its body `pointRefusal` for the reason (fu 1083); nothing re-derives it.
  */
 export function pointHonoured(board: Board, row: HoleRow): boolean {
   return pointRefusal(board, row) === null;
