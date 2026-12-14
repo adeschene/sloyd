@@ -1,6 +1,6 @@
 # Sloyd — the design form learns `point` (fu 1078)
 
-**Date:** 2026-12-14. **Follow-up:** 1078 (fu 334's residue). **Status:** draft for the user's approval.
+**Date:** 2026-12-14. **Follow-up:** 1078 (fu 334's residue). **Status:** approved 2026-12-14 ("Design and wording approved, build it yourself"); built as below, amended by §12.
 **The user:** "go ahead with teaching the design format point" (route B over keeping pointed parts whole).
 
 ## 1. Problem (measured)
@@ -84,3 +84,11 @@ earlier turns are never re-parsed.
 On the dev server in the user's Chrome: the two compile probes (§8), then at most two paid Refine runs on a dev project
 with a pointed shelf-pin row ("add two more pins to each row"; "make the shelf-pin holes flat-bottomed"), checking the
 point is carried and flipped. Within the 10 paid runs approved per feature.
+
+## 12. Amended (build)
+
+The paid run 2 (flatten the shelf pins) came back right but Refine's change list was empty: `designDiff`'s `holeLines`
+had no point term. Added, in the Bottom select's words (NOT in the approved wording; owed to the user):
+`hole row on the <face> face now pointed` / `now flat-bottomed` (a blind row only; a through row's point changes
+nothing), an added pointed row's `, pointed` after its `Ø`, and a moved row whose point also flipped is an addition and
+a removal, not a move (`look` carries the point).

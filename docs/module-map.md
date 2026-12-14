@@ -1052,11 +1052,11 @@ src/
 │   │                     Cam pairs (inv 50): Hole.mate (the partner's geometry, set only by withMates), camLoop (THE intersection loop,
 │   │                     memoised per frozen hole), mateHole (the partner rebuilt from `mate`; never memoised), holeRims draws a bolt's
 │   │                     mouth and loop, defaultCamLock (two rows, or null) / defaultCamBoltBore (5 mm × 12 mm)
-│   ├── holeWorld.ts      THE world-words hole converter (inv 50; model-facing, no → units edge): holeSnap (nearer of 1/64 in and whole mm), worldHoles
+│   ├── holeWorld.ts      THE world-words hole converter (inv 50; model-facing, no → units edge): holeSnap (nearer of 1/64 in and whole mm), worldHoles fu 1078: the form's `point` mirrors the stored field both ways (true or no key), and `sameHoles` compares it.
 │   │                     (stored rows → WorldHoleRow), holeRowsFor (world rows → stored, the grid on the STORED distances; shape faults = loader drop rules + the 1/32 plane rule + MAX_MAGNITUDE; canonical
 │   │                     alongFrom 'min', 'max' when min cannot express a loader-legal row; across side nearer, else far), sameHoles (centres as a SET),
 │   │                     sortHoleRows
-│   ├── holeDesignFaults.ts holeDesignFaults: a strict fault in a model-authored row → 'hole-fault' violations (message names the row's first centre; `shown`
+│   ├── holeDesignFaults.ts holeDesignFaults: a strict fault in a model-authored row → 'hole-fault' violations (message names the row's first centre; `shown` fu 1078: a too-deep whose fault names the point reads `has a point that runs through the part`.
 │   │                     copy through holeText, so this module takes the → units edge, not holeWorld)
 │   ├── holeFaults.ts     POINTED BOTTOMS (fu 334): `pointHonoured` THE point decider (pointCandidate + not cam-paired + not entering; its body `pointRefusal` names which, fu 1083: Properties words each), `honourPoints` THE drop, `honouredHoles` what every reader outside holes.ts takes; holeFaults (THE strict rule: breaks-out, off-flat, meets-hole (with `camFloor` on a cam-and-bolt near miss, fu 599: words only; `holeVoid` gives a touching or dipping pair's cam and bolt the groove's pieces, open where they meet, R12), meets-mortise (inv 67, mortises.ts boreMeetsMortise), too-deep, too-shallow; a tilted bore exact or
 │   │                     Headed rows (inv 50): faults judged per piece over holeEnvelope; a through row's head reaching the far face is too-deep;
@@ -1524,7 +1524,7 @@ src/
 │   │                     plain-to-plain BEFORE runJoinery; shown in full by RefineDialog; faultKeys(b, doc, kinds) counts curve, profile (profileFaultKinds) and band faults only for a kind in `kinds`, the ORIGINAL's carriedKinds)
 │   ├── refineDesign.ts   documentToDesign (Refine's input + refusals, incl. 'taper-form'/'angle-form', 'lean-assembly' — and 'lean-joint' from refine.ts' plainForRefine —; kept leaning parts skipped by boxes() and the pre-checks; designToDocument's `kept` opt drops a reused kept name (`replaced`) and puts the kept records first, no floor shift while kept, inv 56; definitions normalised; pre-checks judge a
 │   │                     featured part in its own frame, inOwnFrame; bands via worldBands, a curved part's shown as []; profiles via worldProfiles, a curved or two-side part's shown as []; curves via worldCurves, a carried part's shown as []), designValues (exact values kept, profile and curve numbers included; angles via the exact-angle map), definitionCorner
-│   ├── designDiff.ts     diffDesigns — what a refine changed, by flat display name (→ units); taperLines/angleLines (kind `angle`;
+│   ├── designDiff.ts     diffDesigns — what a refine changed, by flat display name (→ units); taperLines/angleLines (kind `angle`; fu 1078: `holeLines` names a blind row's flipped point (`now pointed` / `now flat-bottomed`).
 │   │                     a bevel placed by face AND long point); holeLines (a same-looking add+remove pair is one "moved" line); bandLines (kind `bands`: edging added/removed/now <type> per world edge,
 │   │                     type names from the AFTER document); profileLines (kind `profiles`: added/removed/`now …` for size, fillet, depth, facing
 │   │                     and run, matched on raw edge directions and kind; a stop that stays stopped judged by its STORED ends, Ruling 14); curveChangeLines
