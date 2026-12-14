@@ -4,6 +4,7 @@ import { catalogOf } from './materials';
 import type { CutList } from './cutlist';
 import { coreSize } from './banding';
 import { hardwareTotals, hardwareUseText } from './hardware';
+import { glueStripPart, type GlueUp } from './purchase';
 import { formatLength, formatSize, isMetric, type Units } from '../units/length';
 
 /**
@@ -147,10 +148,19 @@ function finishedLine(board: Board | undefined, flat: FlatDocument): string | nu
 
 const GRAIN_TEXT = { length: 'grain along length', width: 'grain across', thickness: 'end grain' } as const;
 
-/** One label per PHYSICAL piece the cut list asks for — every row, strip rows included, each copy — in display order. */
-export function labelsOf(flat: FlatDocument, list: CutList): PartLabel[] {
+/** One label per PHYSICAL piece the cut list asks for — every row, strip rows included, each copy — in display order. `glueUps`
+ *  (fu 563, from `buildPurchase`'s out array, so the stickers name exactly what Buying cuts): after a glued part's own sticker
+ *  (it goes on the finished panel), one per piece of its glue-up, in glue-up order, with the part's number. */
+export function labelsOf(flat: FlatDocument, list: CutList, glueUps: readonly GlueUp[] = []): PartLabel[] {
   const catalog = catalogOf(flat);
   const boards = new Map(flat.boards.map((b) => [b.id, b]));
+  // Each glue-up under its ROOT part: an end-grain panel's strips (`Board#glue:p1`, fu 561) walk back to the end-grain part.
+  const piecesOf = new Map<string, Board[]>();
+  for (const g of glueUps) {
+    let root = g.partId;
+    for (let up = glueStripPart(root); up !== null; up = glueStripPart(up)) root = up;
+    piecesOf.set(root, [...(piecesOf.get(root) ?? []), ...g.pieces]);
+  }
   const out: PartLabel[] = [];
   for (const group of list.groups) {
     const material = catalog.label(group.material);
@@ -173,6 +183,14 @@ export function labelsOf(flat: FlatDocument, list: CutList): PartLabel[] {
           copy: row.qty === 1 ? null : `${k} of ${row.qty}`,
           ...(finished === null ? {} : { finished }),
         });
+        const pieces = row.boardIds.length > 0 ? piecesOf.get(row.boardIds[k - 1]!) ?? [] : [];
+        for (const p of pieces) {
+          out.push({
+            key: `${row.key}#${k}#${p.id}`, number: row.number, name: p.name,
+            size: formatSize([p.length, p.width, p.thickness], flat.units), material,
+            grain: grainless ? null : GRAIN_TEXT.length, project: flat.name, copy: null,
+          });
+        }
       }
     }
   }

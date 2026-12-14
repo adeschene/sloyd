@@ -1229,7 +1229,7 @@ export default function App() {
         />
       )}
       {plansOpen && <PlansSheet onClose={() => setPlansOpen(false)} captureViews={captureViews} />}
-      {labelsOpen && <LabelsSheet onClose={() => { setLabelsOpen(false); setCutListOpen(true); }} />}
+      {labelsOpen && <LabelsSheet shop={shop} onClose={() => { setLabelsOpen(false); setCutListOpen(true); }} />}
       {/*
         The two dialogs sit beside CutList, outside `.app-shell`, for the same
         reasons it does: the shell goes `inert` behind them, and the print rule

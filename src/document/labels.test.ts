@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LABEL_STOCKS, cellBox, hardwareLabelsOf, isHardwareLabel, customFault, customFontPt, defaultStock, labelsOf, pagesOf, stockCells, toCustom, type CustomGeometry, type PartLabel } from './labels';
 import { buildCutList } from './cutlist';
+import { buildPurchase, defaultShop, type GlueUp, type ShopSettings, type StockBoard } from './purchase';
 import { createBoard, createDocument, flatDocument } from './document';
 import type { BandType, Board, Definition, FlatDocument, Instance, SloydDocument } from './types';
 import { IMPERIAL, type Units } from '../units/length';
@@ -112,6 +113,51 @@ describe('labelsOf (part labels spec §2)', () => {
     const ls = labelsOf(f, buildCutList(f));
     expect(ls.map((l) => l.copy)).toEqual(['1 of 2', '2 of 2']);
     expect(new Set(ls.map((l) => l.name)).size).toBe(2);
+  });
+});
+
+describe('glue-up piece stickers (fu 563)', () => {
+  // The pieces come from Buying (`buildPurchase`'s out array), never a second rule; each follows its own part's sticker.
+  const glueUpsOf = (d: FlatDocument, shop: ShopSettings = defaultShop()) => {
+    const out: GlueUp[] = [];
+    buildPurchase(d, buildCutList(d), shop, [], new Map(), out);
+    return out;
+  };
+  const stickers = (d: FlatDocument, shop?: ShopSettings) => labelsOf(d, buildCutList(d), glueUpsOf(d, shop));
+  const pine = (id: string, name: string, length: number, width: number, thickness = 0.75) =>
+    createBoard({ id, name, material: 'pine', length, width, thickness });
+  it('a too-wide Top: its sticker, then its two strips', () => {
+    // Default pine's widest 3/4" is 11-1/4": 2 strips 22/2 + 1/8 = 11-1/8 wide, 40 + 1 = 41 long.
+    const got = stickers(flat([pine('t', 'Top', 40, 22)]));
+    expect(got.map((l) => [l.name, l.number, l.size, l.copy])).toEqual([
+      ['Top', 1, '40" × 22" × 3/4"', null],
+      ['Top strip 1 of 2', 1, '41" × 11-1/8" × 3/4"', null],
+      ['Top strip 2 of 2', 1, '41" × 11-1/8" × 3/4"', null],
+    ]);
+    for (const l of got.slice(1)) {
+      expect(l).toMatchObject({ material: 'Pine', grain: 'grain along length', project: 'Bookcase' });
+      expect('finished' in l).toBe(false);
+    }
+    expect(new Set(got.map((l) => l.key)).size).toBe(3);
+  });
+  it('two copies: each copy\'s strips follow that copy', () => {
+    const got = stickers(flat([pine('a', 'Top A', 40, 22), pine('b', 'Top B', 40, 22)]));
+    expect(got.map((l) => l.name)).toEqual(['Top A', 'Top A strip 1 of 2', 'Top A strip 2 of 2', 'Top B', 'Top B strip 1 of 2', 'Top B strip 2 of 2']);
+    expect(got.filter((l) => !l.name.includes('strip')).map((l) => l.copy)).toEqual(['1 of 2', '2 of 2']);
+  });
+  it('end-grain panel strips follow the end-grain part (walked back from the panel id)', () => {
+    // fu 561's cutting board: a 1-1/2" panel 16-1/8 wide, too wide for B, glued from 2 strips.
+    const size = (id: string, t: number, w: number, l: number): StockBoard => ({ id, thickness: t, width: w, length: l, price: null });
+    const s0 = defaultShop();
+    const shop = { ...s0, materials: { ...s0.materials, pine: { mode: 'piece' as const, stock: [size('A', 0.75, 11.25, 96), size('B', 1.5, 11.25, 96), size('Q', 3.5, 3.5, 96)] } } };
+    const board = createBoard({ id: 'eg', name: 'Board', material: 'pine', length: 12, width: 16, thickness: 1.5, grain: 'thickness' });
+    expect(stickers(flat([board]), shop).map((l) => l.name)).toEqual(['Board', 'Board panel strip 1 of 2', 'Board panel strip 2 of 2']);
+  });
+  it('no glue-up: byte for byte', () => {
+    const d = flat([createBoard({ id: 'c', name: 'Cleat', material: 'pine', length: 20, width: 3.5, thickness: 0.75 }),
+      createBoard({ id: 'o', name: 'Side', material: 'oak', length: 30, width: 11.25, thickness: 0.75 })]);
+    expect(glueUpsOf(d)).toEqual([]);
+    expect(stickers(d)).toEqual(labelsOf(d, buildCutList(d)));
   });
 });
 

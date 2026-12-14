@@ -8847,6 +8847,7 @@ from the document.
 
 **563. A Labels-sheet sticker per glue strip (spec §9).** Labels are built from the document, one per part.
 **Status:** open.
+**Status:** BUILT 2026-12-14 on branch `glue-strip-labels-563` (the user: "go ahead with 563", the stickers are for "keeping strips together until glue-up", "use your best judgement", design and plan approved, "build it yourself"; spec `docs/superpowers/specs/2026-12-14-sloyd-glue-strip-labels-design.md`, plan beside it). `buildPurchase` fills an optional `glueUps` out array (`GlueUp`: each glue-up's final pieces; `Purchase` byte for byte, identity hashes unchanged); `labelsOf` prints, after each glued part's sticker per copy, one per piece (strips, lamination layers, scarf pieces, an end-grain panel's strips; never a planed part's board or an end-grain block or panel alone); `LabelsSheet` takes the App's `shop`. No new words, no schema change. Tests: `purchase.glueUps.test.ts` (6), labels +4, sheet +2; mutated red (board pick, default not final, after the last copy, no walk, shop not in deps). Not merged or deployed.
 
 **564. Glue-ups: no bound on N, and the thickness rule (final whole-branch review, M1; ask first).** `gluePlan` takes the THINNEST
 thickness with any long-enough size wider than 1/8", then that thickness's widest. With 3/4" sizes 1-1/2 × 96 and 11-1/4 × 72 and a
