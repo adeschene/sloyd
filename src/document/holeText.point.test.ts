@@ -72,3 +72,21 @@ describe('pointed bottoms: the part diagram (spec §7)', () => {
     expect(buildDiagrams(b, IMPERIAL).flatMap((v) => v.holeSides).some((s) => s.point)).toBe(false);
   });
 });
+
+describe('brad-point bottoms: the bench line (fu 1081, brad-point spec §5)', () => {
+  const brad: HoleRow = { ...pin, point: 'brad' };
+  it('1/4" dia × 3/8" deep, brad point (tip 7/16"): 3/8 + 1/16 exactly', () => {
+    expect(holeSizeText(brad, IMPERIAL, undefined, true)).toBe('1/4" dia × 3/8" deep, brad point (tip 7/16")');
+  });
+  it('the tip rounds UP: 5/16" × 3/8" reaches 0.453125, printed 1/2"', () => {
+    expect(holeSizeText({ ...brad, diameter: 0.3125 }, IMPERIAL, undefined, true)).toBe('5/16" dia × 3/8" deep, brad point (tip 1/2")');
+  });
+  it('not honoured: as a flat row', () => expect(holeSizeText(brad, IMPERIAL)).toBe('1/4" dia × 3/8" deep'));
+  it('the bench line of a part reads it', () => {
+    expect(holeLine(side([brad]), brad, IMPERIAL)).toContain(', brad point (tip 7/16")');
+  });
+  it('the spur breaking through says the point runs through', () => {
+    const b = side([brad], 0.4375);
+    expect(holeFaults(b, brad).map((f) => holeFaultText(f, brad))[0]).toMatch(/point runs through the thickness/);
+  });
+});

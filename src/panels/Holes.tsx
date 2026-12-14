@@ -63,8 +63,8 @@ function cleanHead(r: HoleRow): HoleRow {
   for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle'] as const) if (out[k] === undefined) delete out[k];
   return out;
 }
-/** A point key is stored only as `true` (pointed bottoms spec §3): Flat patches it to undefined, and the row is written
- *  without the key. */
+/** A point key is stored only as `true` or `'brad'` (pointed bottoms spec §3, brad-point spec §2): Flat patches it to
+ *  undefined, and the row is written without the key. */
 function cleanPoint(r: HoleRow): HoleRow {
   if (r.point !== undefined) return r;
   const { point: _p, ...rest } = r;
@@ -226,7 +226,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
   // Pointed bottoms spec §6: the select shows only where a point would be used (`pointHonoured` asked as if the row were
   // pointed); a stored point that is not used reads as one note.
   const honoured = pointHonoured(board, { ...row, point: true });
-  const unused = row.point === true ? pointRefusal(board, row) : null;
+  const unused = row.point !== undefined ? pointRefusal(board, row) : null;
   return (
     <div className="cut">
       <div className="cut-head">
@@ -259,10 +259,11 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
         {honoured && (
           <div className="field">
             <label htmlFor={`hole-bottom-${row.id}`}>Bottom</label>
-            <select id={`hole-bottom-${row.id}`} className="input" value={row.point ? 'pointed' : 'flat'}
-              onChange={(e) => set({ point: e.target.value === 'pointed' ? true : undefined })}>
+            <select id={`hole-bottom-${row.id}`} className="input" value={row.point === 'brad' ? 'brad' : row.point ? 'pointed' : 'flat'}
+              onChange={(e) => set({ point: e.target.value === 'pointed' ? true : e.target.value === 'brad' ? 'brad' : undefined })}>
               <option value="flat">Flat</option>
               <option value="pointed">Pointed (twist bit)</option>
+              <option value="brad">Brad point</option>
             </select>
           </div>
         )}
