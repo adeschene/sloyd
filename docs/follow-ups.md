@@ -14271,3 +14271,4 @@ showing the standard sizes. Saving will replace them.` (`RoughSizes.tsx`, `SURFA
 planed thickness must be less than its bought thickness.` and `Rough sizes <a> and <b> are bought at the same thickness.`
 (`surfacingFault`, replacing the unnumbered `Each planed thickness must be less than its bought thickness.` and `Two rough sizes are
 bought at the same thickness.`). **Status:** open (for the user's eye).
+**Status:** CLOSED 2026-12-14: the user approved all three as drafted ("Wording approved").
