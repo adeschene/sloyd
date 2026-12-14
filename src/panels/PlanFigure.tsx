@@ -54,11 +54,13 @@ export const pathOf = (segs: Seg2[], map: ToSvg) => {
   return out;
 };
 
-/** Hidden beneath visible (spec §2.4), so a hidden line coinciding with a visible one is covered. */
+/** Hidden beneath visible (spec §2.4), so a hidden line coinciding with a visible one is covered; a glued part's seams
+ *  (glue seams spec §6, fu 562) between them, so an edge covers a seam it coincides with. */
 function Lines({ d, map, hidden }: { d: Drawing; map: ToSvg; hidden: boolean }) {
   return (
     <>
       {hidden && d.hidden.length > 0 && <path className="plan-hidden" d={pathOf(d.hidden, map)} />}
+      {d.seams && <path className="plan-seam" d={pathOf(d.seams, map)} />}
       <path className="plan-visible" d={pathOf(d.visible, map)} />
     </>
   );
