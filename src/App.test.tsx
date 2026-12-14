@@ -252,7 +252,7 @@ const getLlmSettings = vi.fn(async () => llmSettings);
 const setLlmSettings = vi.fn(async (s: import('./storage/types').LlmSettings) => { llmSettings = s; return true; });
 const clearLlmSettings = vi.fn(async () => { llmSettings = null; });
 let shopSettings: import('./document/purchase').ShopSettings | null = null;
-const getShopSettings = vi.fn(async () => ({ settings: shopSettings ?? (await import('./document/purchase')).defaultShop(), readFailed: false }));
+const getShopSettings = vi.fn(async () => ({ settings: shopSettings ?? (await import('./document/purchase')).defaultShop(), readFailed: false, surfacingReadFailed: false }));
 const setShopSettings = vi.fn(async (s: import('./document/purchase').ShopSettings) => { shopSettings = s; return true; });
 let materialLibrary: import('./document/types').CustomMaterial[] = [];
 const getMaterialLibrary = vi.fn(async () => ({ materials: materialLibrary, readFailed: false }));

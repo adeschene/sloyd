@@ -703,17 +703,17 @@ export class BrowserStorageAdapter implements StorageAdapter {
     }
   }
 
-  async getShopSettings(): Promise<{ settings: ShopSettings; readFailed: boolean }> {
+  async getShopSettings(): Promise<{ settings: ShopSettings; readFailed: boolean; surfacingReadFailed: boolean }> {
     const raw = this.store ? readRaw(this.store, SHOP_KEY) : null;
-    if (raw === null) return { settings: defaultShop(), readFailed: false };
+    if (raw === null) return { settings: defaultShop(), readFailed: false, surfacingReadFailed: false };
     let parsed: unknown = null;
     try {
       parsed = JSON.parse(raw);
     } catch {
       // unparseable reads as damaged: validateShop(null) gives defaults and the flag
     }
-    const { settings, ok } = validateShop(parsed);
-    return { settings, readFailed: !ok };
+    const { settings, ok, surfacingOk } = validateShop(parsed);
+    return { settings, readFailed: !ok, surfacingReadFailed: !surfacingOk };
   }
 
   async setShopSettings(settings: ShopSettings): Promise<boolean> {
