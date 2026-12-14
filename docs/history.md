@@ -9495,3 +9495,50 @@ Unpicked pegs take the mortised part's wood, so a pinned joint in plywood listed
 tenoned part's wood, which would have changed untouched projects' cut lists and the just-kept `Same as the mortised part`), or closing
 it, the user chose the note. It first sat in the select's half-width column (three lines); the user asked for it full width, then
 merge and deploy.
+
+## The Rough sizes table's minors: fu 1050 (a)–(c), copy fu 1073 (merge `8d79d5d2`, DEPLOYED 2026-12-14, `index-BsfsgWp9.js`, no schema change)
+
+Three minors from the Rough sizes round. Bought sizes that print alike now count as the same size, compared at their 1/64" reading.
+A damaged table is refused once, in the section, with its fields marked. `validateShop` no longer lets a damaged table blank every
+price. Checking a damaged table in the browser meant copying the user's stored prices aside and restoring them byte for byte
+afterwards, because the dev profile is theirs. The copy (fu 1073) was approved before merge.
+
+## The peg note's words: fu 1072 copy review (merge `f7781b87`, DEPLOYED 2026-12-14, `index-C0L8RzkO.js`, no schema change)
+
+The review found two problems with the plywood peg note. A custom sheet named like a wood ("Walnut ply") read as a claim about the
+wood itself. The note also said `split`, which was narrower than the refusal's `split or ripped`. The user chose the sheet wording
+over the solid-wood wording: `pegSheetNote` now calls the material a sheet.
+
+## A glue-up's thickness by price: fu 558, first half (merge `38cc115c`, DEPLOYED 2026-12-14, `index-D4Gw1CSQ.js`, no schema change)
+
+The user asked only to close out the first half: price picks a glue-up's strip thickness, and the fewest strips win a tie. Each
+option is priced on the material's whole purchase, because a thicker strip can share boards another part already buys. The final
+review ran a 600-case differential and found the change correct but slow (194 ms on a large project). Caching each thickness
+group's packing brought it to about 44 ms, with a guard test. Two comment-only leftovers, the `base === null` skip and the
+`gluePlan` JSDoc, followed in `1a1c8866`; the bundle was unchanged, so nothing was deployed.
+
+## Face lamination: fu 559 (merge `87a69023`, DEPLOYED 2026-12-14, `index-CpwWwt5U.js`, no schema change)
+
+A part too thick for every listed thickness is laminated from equal layers of one thickness, the user's choice. The final review's
+M1 found that a part a hair over a listed thickness, which prints the same as that thickness, was laminated with a self-contradicting
+note (no stock is that thick, beside stock that reads the same). The user ruled that a thickness that reads the same counts as fitting.
+`thickEnough` changed for every part, which moved four rough-sizes tests. Two test expectations were wrong: a hand-derived $36, where layers sharing boards gave $30, and
+the plan's 38 mm case, which could not catch an inch-only rule (a 38.2 mm case was added). The code was right both times, which is
+why tests are mutated, not trusted.
+
+## Scarf joints: fu 560 (merge `a1dc78e1`, DEPLOYED 2026-12-14, `index-BUlFR5wN.js`, no schema change)
+
+A part too long for every board is scarfed from equal pieces at a fixed 1:8 slope, the user's choice. The build broke two more
+existing tests than the plan named, both long parts that had been refused and now scarfed; they were widened to stay refusals. For
+the second round running, the final review found a gate half (the thin-piece guard) that no test covered. The fix added one test
+for lamination too.
+
+## End-grain parts by the piece: fu 561, 274 (merge `b061ad30`, DEPLOYED 2026-12-14, `index-BtNCIXnc.js`, no schema change)
+
+End grain had been refused outright since by-the-piece Buying began. The user chose the two-glue-up method plus single blocks, which
+also closed fu 274. The design reuses everything: the per-part placement became `place(part)`, and an end-grain part feeds it
+long-grain stand-ins, so a panel too wide for any board is glued from strips and priced exactly like a long-grain part. The one new
+seam is the stand-in ids: a panel's strips carry two `#glue:` tags, so the cut list's layout numbering walks back through both. For
+the third round running, the final review found an untested gate half: `buyable`'s too-wide clause. Without it, a panel that
+would split cleanly is instead scarfed and refused. Note for the next glue-up round: check every new gate's halves with a
+mutation before the review does.
