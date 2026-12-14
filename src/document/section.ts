@@ -103,7 +103,7 @@ export function localCapPieces(
 interface LocalCap { pieces: readonly (readonly V3[])[]; outline: readonly (readonly [V3, V3])[]; li: number; u: number }
 
 /**
- * The local cap depends only on the part's geometry (`capGeometryKey`: what `partGeometry` reads, and any miter slots), the local axis `li`,
+ * The local cap depends only on the part's geometry (`sliceGeometryKey`: what `partGeometry` reads, and any miter slots), the local axis `li`,
  * the plane's local place `u` (exact) and the kept side. A move that leaves `u` alone (a gizmo or group move across the
  * plane's direction, a resize along another axis) only translates the cap, so the pieces and outline are kept and only
  * the world map is redone (section-cut final review I3, measured in sectionPerf.test.ts: about 12-14 ms -> 0.5 ms).
@@ -120,9 +120,20 @@ interface LocalCap { pieces: readonly (readonly V3[])[]; outline: readonly (read
  */
 /** What a cap is built from: `geometryKey`, and a slotted part's miter slots (splined miters spec §5: a slot is cut out of the
  *  cap, inv 51, but is not in `partGeometry`), appended only when it has one, so every other part's key is as before. */
-function capGeometryKey(board: Board): string {
+export function sliceGeometryKey(board: Board): string {
   const slots = miterSlotSignature(board) + miterKeySignature(board) + biscuitSlotSignature(board);
   return slots === '' ? geometryKey(board) : `${geometryKey(board)}|${slots}`;
+}
+
+/**
+ * The outline of the part cut by its own local plane `coordinate[li] = u` (glue seams spec §5, fu 562): `buildLocalPieces`'
+ * low side, then its direct outline or `unionOutline`. Part-local, uncached (the seam module caches); `[]` when the plane
+ * misses the part. Not a cap: inv 51's caps stay `sectionCaps`' alone.
+ */
+export function sliceOutline(board: Board, li: number, u: number): [V3, V3][] {
+  const built = buildLocalPieces(board, li, u, true);
+  if (!built || built.pieces.length === 0) return [];
+  return built.outline ?? unionOutline(built.pieces, li);
 }
 
 const LOCAL_CAPS = new Map<string, { geo: string; u: number; cap: LocalCap | null }>();
@@ -138,7 +149,7 @@ function localCap(board: Board, s: Section, offset?: readonly number[]): LocalCa
   // Kept side in local terms: the world kept side, reflected when this axis runs reversed.
   const keepLow = s.flip === reversed;
   const key = `${li}|${keepLow ? 'lo' : 'hi'}|${board.id}`;
-  const geo = capGeometryKey(board);
+  const geo = sliceGeometryKey(board);
   const hit = LOCAL_CAPS.get(key);
   if (hit) LOCAL_CAPS.delete(key);                     // re-inserted below: most recently used
   // Object.is: exact, and -0 is not 0 (the halfspace's `d` would differ in sign).
@@ -439,7 +450,7 @@ function leaningCap(board: Board, map: LeanMap, s: Section, offset?: readonly nu
   const u = s.at - (offset?.[k] ?? 0) - map.pivot[k]!;
   const lean = board.lean!;
   const key = `lean|${k}|${s.flip ? 'near' : 'far'}|${board.id}`;
-  const geo = `${capGeometryKey(board)}|${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}|${board.rotation}|${board.posture}`;
+  const geo = `${sliceGeometryKey(board)}|${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}|${board.rotation}|${board.posture}`;
   const hit = LOCAL_CAPS.get(key);
   if (hit) LOCAL_CAPS.delete(key);
   if (hit && hit.geo === geo && Object.is(hit.u, u)) { LOCAL_CAPS.set(key, hit); return hit.cap; }
