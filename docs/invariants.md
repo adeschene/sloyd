@@ -1510,7 +1510,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **`honourPoints(board, holes)` is the ONE place instances lose a point**. Every instance reader outside `holes.ts` takes the
     part's holes as `honouredHoles(board)` (`partGeometry`, the part diagram, `stretchPart`, `featureZones`, mortise and
     miter-slot `meets`, `cuts.ts`, `cornerPlan`, `roundTenons`, the store's zone refusal), or through `honourPoints`
-    (`holeFaults`); the raw `boardHoles` is read only in `holes.ts` and `holeFaults.ts` (`holePoint.honour.test.ts` guards it). A point not honoured is KEPT and
+    (`holeFaults` only: it is private there, and `src/exports.test.ts` keeps it so); the raw `boardHoles` is read only in `holes.ts` and `holeFaults.ts` (`holePoint.honour.test.ts` guards it). A point not honoured is KEPT and
     ignored everywhere (drawn, judged and printed flat; Properties shows one note), never dropped. A pointed hole is a THIRD piece in
     `holePieces` (`[head?, bore, point]`, found by `pieceRole`, never by position): a frustum with `tip = 0`, `role: 'point'`;
     every multi-piece gate is "head OR point". `holeEnvelope` gives the point as a cylinder of the bore's radius to the tip, so every
