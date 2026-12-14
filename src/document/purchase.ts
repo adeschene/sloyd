@@ -247,6 +247,9 @@ export interface PurchaseEntry {
   cost: number | null;
   unplaceable: number;
 }
+/** A glued part's final pieces (fu 563), in glue-up order: filled through `buildPurchase`'s out array for the Labels sheet, so
+ *  the stickers name exactly what Buying cuts. `partId` is the placed part's id (an end-grain panel's for its strips, fu 561). */
+export interface GlueUp { partId: string; pieces: Board[] }
 export interface Purchase {
   entries: PurchaseEntry[];
   banding: { lines: string[]; cost: number | null } | null;
@@ -526,7 +529,7 @@ function packMaterial(groups: ReadonlyMap<number, Board[]>, thicknesses: readonl
   return { count, cheaperUnknown, chosen, cost };
 }
 
-function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], shopStock: SloydDocument['stock'], units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set()): { entry: PurchaseEntry; bought: number } {
+function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], shopStock: SloydDocument['stock'], units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set(), glueUps: GlueUp[] = []): { entry: PurchaseEntry; bought: number } {
   const notes: string[] = [];
   // A spline, key, loose tenon, wedge or peg piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`,
   // `keyPieceName`, `looseTenonPieceName`, `wedgePieceName`, `pegPieceName`; a loose tenon has its own, `looseTenonPlaneNote`, fu 906 F), so it is
@@ -539,7 +542,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   const slots: ({ t: number; part: Board } | { glue: number })[] = [];
   // `texts` gives a glued part's notes at a pick: a glue-up's strips (`glueTexts`) or a lamination's layers (`laminateTexts`, fu 559).
   type Pick = { thickness: number; strips: Board[] };
-  const glued: { plan: GluePlan; pick: Pick; texts: (pick: Pick) => string[]; noteAt: number; noteCount: number }[] = [];
+  const glued: { part: Board; plan: GluePlan; pick: Pick; texts: (pick: Pick) => string[]; noteAt: number; noteCount: number }[] = [];
   // Stock and part that READ the same leave nothing to plane to say: a 19 mm part from 3/4" stock (the same whole mm),
   // or a 0.748" part from 3/4" stock (both 3/4" at display precision; fu 359, the user's ruling — imperial too).
   const planeText = (part: Board, t: number): string | null => {
@@ -590,11 +593,11 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     return [`${part.name} (${partDims(part, units)}): glue up from ${pick.strips.length} strips, ${formatSize([strip.thickness, strip.width, strip.length], units)}`
       + ` — cheaper than planing ${tradeLength(t, units)} stock`, ...(plane === null ? [] : [plane])];
   };
-  const pushGlued = (plan: GluePlan, texts: (pick: Pick) => string[]) => {
+  const pushGlued = (part: Board, plan: GluePlan, texts: (pick: Pick) => string[]) => {
     const pick = { thickness: plan.thickness, strips: plan.strips };
     const t = texts(pick);
     slots.push({ glue: glued.length });
-    glued.push({ plan, pick, texts, noteAt: notes.length, noteCount: t.length });
+    glued.push({ part, plan, pick, texts, noteAt: notes.length, noteCount: t.length });
     notes.push(...t);
   };
   // The thinnest stock at least as thick as the part ON WHICH SOME SIZE HOLDS ITS FOOTPRINT (spec §3.2, amended in the plan): a
@@ -622,19 +625,19 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       // A key blank is the same (keyed miters spec §6): one cross-grain piece, never glued up.
       const glue = reason === 'too wide' && !edging.has(part.id) && !thinPiece(part.id) ? gluePlan(part, stock, units, shopStock) : null;
       if (glue !== null && typeof glue !== 'string') {
-        pushGlued(glue, (pick) => glueTexts(part, glue.across, pick));
+        pushGlued(part, glue, (pick) => glueTexts(part, glue.across, pick));
         return;
       }
       // Face lamination (fu 559): ONLY where the answer is `too thick`, under the strips' own gate.
       const lam = reason === 'too thick' && !edging.has(part.id) && !thinPiece(part.id) ? laminatePlan(part, stock, units, shopStock) : null;
       if (lam !== null && typeof lam !== 'string') {
-        pushGlued(lam, (pick) => laminateTexts(part, pick));
+        pushGlued(part, lam, (pick) => laminateTexts(part, pick));
         return;
       }
       // Scarf joints (fu 560): ONLY where the answer is `too long`, under the same gate.
       const scarf = reason === 'too long' && !edging.has(part.id) && !thinPiece(part.id) ? scarfPlan(part, stock, units, shopStock) : null;
       if (scarf !== null && typeof scarf !== 'string') {
-        pushGlued(scarf, (pick) => scarfTexts(part, pick));
+        pushGlued(part, scarf, (pick) => scarfTexts(part, pick));
         return;
       }
       const why = glue === 'too long' ? `too wide, and too long to glue up (strips need ${formatLength(shopStock.glueLength, units)} to trim)`
@@ -655,7 +658,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     const glue = standIn || edging.has(part.id) || thinPiece(part.id) ? null : gluePlan(part, stock, units, shopStock, t);
     if (glue !== null && typeof glue !== 'string') {
       const options = [{ thickness: glue.thickness, strips: glue.strips }, ...glue.others].sort((a, b) => a.thickness - b.thickness);
-      pushGlued({ thickness: t, across: f.h, strips: [part], others: options }, (pick) => inPlaceTexts(part, t, pick));
+      pushGlued(part, { thickness: t, across: f.h, strips: [part], others: options }, (pick) => inPlaceTexts(part, t, pick));
       return;
     }
     planeNote(part, t);
@@ -771,6 +774,8 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   // The notes follow each pick, in the part's own place (last first, so the earlier places stay put).
   for (const g of [...glued].reverse()) notes.splice(g.noteAt, g.noteCount, ...g.texts(g.pick));
   const { count, cheaperUnknown, chosen } = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs);
+  // fu 563: each glue-up's final pieces, for the Labels sheet; a planed part's board pick (fu 558) is not a glue-up.
+  for (const g of glued) if (g.pick.strips[0] !== g.part) glueUps.push({ partId: g.part.id, pieces: g.pick.strips });
 
   for (const { priced, smaller, boards } of cheaperUnknown.values()) {
     note(boards === 1
@@ -860,9 +865,10 @@ function hardwareToBuy(hardware: readonly HardwareTotal[]): { hardware: Purchase
  * What to buy. `bought` (fu 995), when given, is filled with the stock bought: cubic inches per material, exactly what its lines
  * buy (board feet: each line's `net × wasteFactor`; sheets: each line's sheets × the sheet's area × that line's thickness; by the
  * piece: each board bought at its actual size). A volume, never a weight: `weight.ts` weighs it (inv 63). Kept beside the purchase,
- * never in it, so every purchase is byte for byte as before.
+ * never in it, so every purchase is byte for byte as before. `glueUps` (fu 563), when given, is filled the same way with every
+ * by-the-piece glue-up's final pieces (`GlueUp`), the Labels sheet's source.
  */
-export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettings, hardwareList: readonly HardwareTotal[] = [], bought = new Map<string, number>()): Purchase {
+export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettings, hardwareList: readonly HardwareTotal[] = [], bought = new Map<string, number>(), glueUps: GlueUp[] = []): Purchase {
   const catalog = catalogOf(doc);
   const stock = cutStock(doc);
   // Edging strips follow the parts in `cutStock`; they are never glued up (glue-ups spec §3).
@@ -906,7 +912,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     if (buying.mode === 'piece' && !isSheetGood(m)) {
       const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m), ...keyPieces.filter((b) => b.material === m),
         ...loosePieces.filter((b) => b.material === m), ...wedgePieces.filter((b) => b.material === m), ...pegPieces.filter((b) => b.material === m)];
-      const { entry, bought: v } = byThePiece(m, label, parts, buying.stock, doc.stock, doc.units, nominal, edging, rounded);
+      const { entry, bought: v } = byThePiece(m, label, parts, buying.stock, doc.stock, doc.units, nominal, edging, rounded, glueUps);
       bought.set(m, v);
       return entry;
     }
