@@ -9488,3 +9488,10 @@ new joint joining closures with different peg woods takes no pin (`keepsEveryPin
 the reviews caught a closure test that could not fail (one Shape mortise) and a keeps-the-pick test whose stopped steps were refused
 and so vacuous; both rebuilt and mutation-checked. Full suite 680 files / 19850 + 3 todo; browser check 11/11 on a duplicate of the
 pegs check project; the user said "Yes, go ahead" to merge and deploy.
+
+## The plywood peg note: fu 1072 (merge `16adc06e`, DEPLOYED 2026-12-14, `index-D0-oMwlh.js`, no schema change)
+
+Unpicked pegs take the mortised part's wood, so a pinned joint in plywood listed plywood pegs. Offered a note, a changed default (the
+tenoned part's wood, which would have changed untouched projects' cut lists and the just-kept `Same as the mortised part`), or closing
+it, the user chose the note. It first sat in the select's half-width column (three lines); the user asked for it full width, then
+merge and deploy.

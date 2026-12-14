@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `51f6a521` (master: merge of `peg-wood-1067`, fu 1067 a picked peg wood), bundle `index-5A-P9ePm.js`, CSS `index-DYL9MCHD.css`, SCHEMA 60** (2026-12-14; `docs/rounds.md`).
-- **Rollback:** any earlier build REFUSES every project saved at 60 (nearest `6eb87e96`, `index-hEaxSOhP.js`, schema 59): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **Production: `16adc06e` (master: merge of `peg-sheet-note-1072`, fu 1072 the plywood peg note), bundle `index-D0-oMwlh.js`, CSS `index-DYL9MCHD.css`, SCHEMA 60** (2026-12-14; `docs/rounds.md`).
+- **Rollback:** to `51f6a521` (`index-5A-P9ePm.js`) free (no schema change); any build before it REFUSES every project saved at 60 (nearest `6eb87e96`, `index-hEaxSOhP.js`, schema 59): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
 - **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-14: 1045 (D18). (946 closed 2026-12-13, merge `ec47c46d`: lockfile only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
