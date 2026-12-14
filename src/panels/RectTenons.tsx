@@ -17,7 +17,7 @@ import { endWord, faceOptionText } from '../document/holeText';
 import {
   ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
   rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, haunchOption, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
-  wedgesAcrossGrainNote, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, DRAWBORE_TEXT as DT, drawboreText, drawborePinOption, mortisePinFaultText, pinCoverNote, pinKept, tenonPinFaultText,
+  wedgesAcrossGrainNote, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, DRAWBORE_TEXT as DT, pegSheetNote, drawboreText, drawborePinOption, mortisePinFaultText, pinCoverNote, pinKept, tenonPinFaultText,
 } from '../document/rectTenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
 import { AutoField } from './SplineMiters';
@@ -390,6 +390,10 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
             {catalog.ids.filter((id) => materialKind(id) === 'solid').map((id) => <option key={id} value={id}>{catalog.label(id)}</option>)}
           </select>
           {alertAt('peg')}
+          {/* fu 1072: unpicked pegs take the mortised part's wood (`pegsOf`); a sheet good cannot be split into pegs. */}
+          {(m.pegMaterial === undefined || !catalog.ids.includes(m.pegMaterial)) && materialKind(b.material) !== 'solid' && (
+            <p className="field-note" role="status">{pegSheetNote(catalog.label(b.material))}</p>
+          )}
         </div>
       )}
       {state !== null && <p className="field-note field-wide" role={state.state === 'drawbored' ? undefined : 'status'}>{cap(drawboreText(state, units))}</p>}

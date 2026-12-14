@@ -5,7 +5,7 @@ import { useStore } from '../store/store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, Mortise, RectTenon } from '../document/document';
 import {
-  DRAWBORE_TEXT, drawboreRefused, mortisePinFaultText, pinCoverNote, pinKept, tenonPinFaultText,
+  DRAWBORE_TEXT, drawboreRefused, pegSheetNote, mortisePinFaultText, pinCoverNote, pinKept, tenonPinFaultText,
   MORTISE_FIT_DONE, mortiseFaultText, mortiseLine, rectTenonFaultText, rectTenonGrows, rectTenonLeaning, rectTenonLine, rectTenonShoulders,
   wedgesAcrossGrainNote,
 } from '../document/rectTenonText';
@@ -867,6 +867,54 @@ describe('Peg wood (fu 1067)', () => {
     expect(pegOf()).toBeUndefined();
     expect(mortisesOf(world('R'))[0]!.pinDiameter).toBeUndefined();
     expect(within(block()).queryByLabelText(DRAWBORE_TEXT.pegWood)).toBeNull();
+  });
+});
+
+describe('Peg wood on a sheet-good mortised part (fu 1072)', () => {
+  afterEach(() => cleanup());
+  const seatedOn = (material: string) => {
+    const R = createBoard({ id: 'R', name: 'Right stile', posture: 'upright', length: 30, width: 3, thickness: 0.75, position: [17, 0, 0], material });
+    openAll([stile('L', 'Left stile', 0), R, doorRail()], 'r');
+    act(() => { expect(useStore.getState().addRectTenon('r', 'max', F)).toBeNull(); });
+    act(() => { expect(useStore.getState().mortiseToFit('r', rectTenonsOf(world('r'))[0]!.id)).toBeNull(); });
+  };
+  const block = () => within(group('Tenon at the length max end')).getByRole('group', { name: DRAWBORE_TEXT.heading });
+  const pin = async (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pin), String(1 / 4));
+  const note = () => within(block()).queryByText(pegSheetNote('Plywood'));
+
+  it('the note words the sheet by its catalog label', () => {
+    expect(pegSheetNote('Plywood')).toBe("Plywood can't be split into pegs: pick a solid wood.");
+  });
+
+  it('an unpicked pin in a plywood part shows the note, as status', async () => {
+    const user = userEvent.setup();
+    seatedOn('plywood');
+    expect(note()).toBeNull();
+    await pin(user);
+    expect(note()).not.toBeNull();
+    expect(note()!).toHaveAttribute('role', 'status');
+  });
+
+  it('picking a solid peg wood removes the note; Same as the mortised part brings it back; the note writes nothing', async () => {
+    const user = userEvent.setup();
+    seatedOn('plywood');
+    await pin(user);
+    const before = useStore.getState().past.length;
+    expect(note()).not.toBeNull();
+    expect(useStore.getState().past.length).toBe(before);
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pegWood), 'walnut');
+    expect(mortisesOf(world('R'))[0]!.pegMaterial).toBe('walnut');
+    expect(note()).toBeNull();
+    await user.selectOptions(within(block()).getByLabelText(DRAWBORE_TEXT.pegWood), '');
+    expect(mortisesOf(world('R'))[0]!.pegMaterial).toBeUndefined();
+    expect(note()).not.toBeNull();
+  });
+
+  it('a solid mortised part shows no note', async () => {
+    const user = userEvent.setup();
+    seatedOn('oak');
+    await pin(user);
+    expect(within(block()).queryByText(/can't be split into pegs/)).toBeNull();
   });
 });
 
