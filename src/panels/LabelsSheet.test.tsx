@@ -3,6 +3,7 @@ import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import { LabelsSheet } from './LabelsSheet';
 import { storage } from '../storage';
+import { defaultShop, type ShopSettings, type StockBoard } from '../document/purchase';
 /** The stored key (fu 529), spelled out: a panel test never imports storage/browser (seam.test.ts). */
 const LABELS_KEY = 'sloyd.labels.v1';
 
@@ -231,3 +232,30 @@ describe('LabelsSheet remembers the chosen stock (fu 529)', () => {
   });
 });
 
+
+describe('LabelsSheet prints a sticker per glue-up piece (fu 563)', () => {
+  beforeEach(() => { localStorage.clear(); });
+  const names = (c: HTMLElement) => [...c.querySelectorAll('.labels-cell:not(.labels-empty):not(.labels-skip) .labels-name')].map((e) => e.textContent);
+  const pine = (id: string, name: string, length: number, width: number) =>
+    createBoard({ id, name, material: 'pine', length, width, thickness: 0.75 });
+  it('the sheet prints piece stickers after their part, and counts them', () => {
+    // Default pine: a 22"-wide Top is glued from 2 strips (the widest 3/4" is 11-1/4").
+    act(() => useStore.getState().replaceDocument({ ...createDocument('Bench'), boards: [pine('t', 'Top', 40, 22)] }));
+    const { container } = render(<LabelsSheet onClose={() => {}} />);
+    expect(count()).toBe('3 labels on 1 sheet');
+    expect(names(container)).toEqual(['Top', 'Top strip 1 of 2', 'Top strip 2 of 2']);
+  });
+  it('the sheet follows the shop prop (fu 558: price can decide a glue-up)', () => {
+    // fu 558's Shelf 3/4 × 10 × 36: S 3/4 × 7-1/4 $20 vs B 1 × 11-1/4 $30 → glued (2 strips); swapped prices → the board.
+    const size = (id: string, t: number, w: number, price: number): StockBoard => ({ id, thickness: t, width: w, length: 96, price });
+    const shop = (s: number, b: number): ShopSettings => {
+      const d = defaultShop();
+      return { ...d, materials: { ...d.materials, pine: { mode: 'piece', stock: [size('S', 0.75, 7.25, s), size('B', 1, 11.25, b)] } } };
+    };
+    act(() => useStore.getState().replaceDocument({ ...createDocument('Bench'), boards: [pine('s', 'Shelf', 36, 10)] }));
+    const { container, rerender } = render(<LabelsSheet onClose={() => {}} shop={shop(20, 30)} />);
+    expect(names(container)).toEqual(['Shelf', 'Shelf strip 1 of 2', 'Shelf strip 2 of 2']);
+    rerender(<LabelsSheet onClose={() => {}} shop={shop(30, 20)} />);
+    expect(names(container)).toEqual(['Shelf']);
+  });
+});

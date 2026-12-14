@@ -10,26 +10,33 @@ import {
 import { CountField } from './CountField';
 import { DimensionField } from './DimensionField';
 import { storage } from '../storage';
+import { buildPurchase, defaultShop, type GlueUp, type ShopSettings } from '../document/purchase';
 
+/** The shop before the App passes its stored one (as `CutList`'s default). */
+const DEFAULT_SHOP = defaultShop();
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * The Labels sheet (part labels spec §4): one sticker per piece the cut list asks for, laid onto a chosen sticker sheet at
- * true size. Built exactly like PlansSheet — a direct child of `.app` wearing `cutlist-overlay`, so the print rule applies —
+ * The Labels sheet (part labels spec §4): one sticker per piece the cut list asks for, and per piece of each glue-up Buying makes
+ * (fu 563, with the App's `shop`), laid onto a chosen sticker sheet at true size. Built exactly like PlansSheet — a direct child of `.app` wearing `cutlist-overlay`, so the print rule applies —
  * and it formats nothing itself: every string is `labels.ts`'. The stock and the start are local view state (spec §4.3); the
  * stock CHOSEN is remembered across openings (fu 529, `storage.getLabelStock`): the sheet opens on the units' default and adopts
  * the remembered one when the read resolves, unless the user chose a stock first. Only the user's choice writes (a load is not a
  * save); an id this build does not know keeps the default.
  */
-export function LabelsSheet({ onClose }: { onClose: () => void }) {
+export function LabelsSheet({ onClose, shop = DEFAULT_SHOP }: { onClose: () => void; shop?: ShopSettings }) {
   const doc = useStore((s) => s.doc);
   // Hardware labels (fu 531) follow the parts' when asked for; view state, never stored, off on each opening.
   const [withHardware, setWithHardware] = useState(false);
   const labels = useMemo((): SheetLabel[] => {
     const flat = flatDocument(doc);
-    const parts = labelsOf(flat, buildCutList(flat));
+    const list = buildCutList(flat);
+    // Glue-up pieces (fu 563) from the same Buying the Cut List shows, with the App's shop (stock list and prices, fu 558).
+    const glueUps: GlueUp[] = [];
+    buildPurchase(flat, list, shop, [], new Map(), glueUps);
+    const parts = labelsOf(flat, list, glueUps);
     return withHardware ? [...parts, ...hardwareLabelsOf(doc)] : parts;
-  }, [doc, withHardware]);
+  }, [doc, shop, withHardware]);
   const hasHardware = useMemo(() => hardwareLabelsOf(doc).length > 0, [doc]);
   const [stock, setStock] = useState<LabelStock>(() => defaultStock(doc.units));
   const [startAt, setStartAt] = useState(1);
