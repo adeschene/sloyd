@@ -37,8 +37,8 @@ price, the joint switch, lamination and scarfs, and disagree with Buying.
 
 ## Design
 
-1. **Buying reports its glue-ups.** `PurchaseEntry` gains `glueUps?: { partId: string; pieces: Board[] }[]` (by-the-piece
-   entries only, in parts order): each glued entry whose final pick is a glue-up (not a planed part's board pick), its pieces in
+1. **Buying reports its glue-ups** through an optional out array of `buildPurchase` (`glueUps`, as its `bought` map; corrected
+   while planning from a field on `PurchaseEntry`, which would have changed the identity hashes that cover Buying's whole output): each glued entry whose final pick is a glue-up (not a planed part's board pick), its pieces in
    order. `partId` is the placed part's id (for an end-grain panel's strips, the panel's id, walked back by `glueStripPart`).
 2. **Labels.** `labelsOf(flat, list, glueUps?)`: after each piece's own sticker, its glue-up pieces' stickers. A piece's sticker:
    the part's row NUMBER (the cut list's series, as Buying's layouts already number strips), the piece's own NAME, its SIZE
