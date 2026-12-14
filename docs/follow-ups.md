@@ -8851,6 +8851,7 @@ band-free identity fixture's Top went from $45 to $48. Price still decides nothi
 from the document.
 **Status:** open.
 **Status:** open; 2026-12-14: unblocked by fu 556 (BUILT on branch `stored-glue-up-556`, schema 61): a part's stored `glueUp` and `glueStrips.ts` give the strips to draw. Derived (Buying-only) glue-ups still have none in the document.
+**Status:** BUILT 2026-12-14 on branch `glue-seams-562` (the user: "go ahead with 562", "use your best judgement", design and plan approved, "build it yourself"; spec `docs/superpowers/specs/2026-12-14-sloyd-glue-seams-design.md`, plan beside it). A stored glue-up's N − 1 seams, cut from the part by the section cut's slicer (`glueSeams.ts`), in the viewport (half the edges' opacity) and in every Plans view (`plan-seam`, visible only). Derived glue-ups have none. Residue: fu 1075–1077. Not merged.
 
 **563. A Labels-sheet sticker per glue strip (spec §9).** Labels are built from the document, one per part.
 **Status:** open.
@@ -14323,3 +14324,10 @@ bought at the same thickness.`). **Status:** open (for the user's eye).
 **Status:** open (for the user's eye).
 **Status:** DECIDED 2026-12-14 as Claude's call (the user: "continue on to the next logical follow-up"), BUILT on branch `glue-copy-1074` (`97334a43`), not merged. Every word kept but two: (1) Buying's stored refusal names the real cause in the derived path's words, `— too thick` or `— no <material> sizes listed`, and the strip size (`— its N glue-up strips are w × l`) only when a thickness is thick enough but no size holds a strip (fu 556 minor (c)); (2) the Strips field refuses 0 and past 500 with the same `Enter a whole number of strips from 2 to 24` (CountField gained a `min` prop, default 1; GlueUp opens CountField's bounds to 0..∞ so its own check is the one refusal; fu 556 minor (b)). Tests: purchase.storedGlueUp (two cases, the too-thick one re-pinned) and GlueUp (0, 501), all four RED first; src/document + src/panels + exports 493 files / 14570 green; build clean. Browser check 5/5 PASS (`docs/browser-verification-glue-copy.md`).
 **Status:** CLOSED, DEPLOYED 2026-12-14: merge `bf4b4f94` of `glue-copy-1074`, `index-Cyv08KSe.js`, no schema change. Full suite 694 files / 20010 + 3 todo green; verified by curl.
+
+
+**1075. Glue seams as snap points and tape targets (fu 562).** A seam is drawn but offers no snap point; the tape cannot measure to one. **Status:** open (record-only until asked).
+
+**1076. Glue seams inside bores, mortises and slots on Plans (fu 562 spec §6).** The hidden-line pass's occluders are the hole-, mortise- and slot-free bodies, so a seam on a blind hole's floor or a mortise wall counts as hidden on paper though the viewport shows it; the face seam still stops at the rim. **Status:** open (record-only).
+
+**1077. Hidden glue seams on Plans as an option (fu 562).** v1 never draws a hidden seam (dashes mean hidden edges). **Status:** open (record-only until asked).

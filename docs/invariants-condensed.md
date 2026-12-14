@@ -55,7 +55,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
 16. **Edge lines come from `edgesOf`'s three-way choice (read as `partGeometry(b).edges`; `boardEdges` is its uncached test seam), not from the solids. A marker or line must sit on a feature that is actually drawn.** No facet lines: a
     hole draws rims, never wall facets; a curve its outline, a through line only at a SHARP vertex; a stopped profile's run-out, a swept profile,
     a round tenon's round side and a ROUND rect tenon's arc (`rectTenonSmoothPair`, both paths; silhouettes from its stadium) draw none. **A run-out joins only faces of its own path end**. **The fast swept edge path skips
-    edges but never faces**.
+    edges but never faces**. Glue seams (fu 562) are NOT edges: they come only from `glueSeams.ts` (a stored glue-up's strip planes sliced through the part's own bodies), sit only on the part's surface, and are never part of `edges`, `visible` or `hidden`.
 17. **UVs are parent-relative and `FIT` resolves against the board, not the solid**, so
     figure runs continuously across a cut.
 18. **On the cut list, stock dimensions collapse at display precision; cuts match
