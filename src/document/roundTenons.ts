@@ -1,9 +1,10 @@
 import { type AngleCut, type Board, type CurveSegment, type Dimension, type Region, type RoundTenon } from './types';
+import { honouredHoles } from './holeFaults';
 import type { CurveSpan, ViewCurve } from './curves';
 import { DIMENSION_ORDER } from './geometry';
 import { clippedRegion, cutRemovesNothing } from './cuts';
 import { deepestCorner, depthAt, endCutOf, touchedRegion } from './angleCuts';
-import { boardHoles, holeRegion, mm } from './holes';
+import { holeRegion, mm } from './holes';
 import { featureMeetsBox, profileClearOfDisc, shapedFeatures } from './featureRegions';
 import { mortiseRegion, mortisesOf } from './mortises';
 import type { Units } from '../units/length';
@@ -161,7 +162,7 @@ export function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], 
     && (() => { const r = touchedRegion(b, c); return r !== null && meets(r, zone); })())) {
     if (!out.includes('angle-cut')) out.push('angle-cut');
   }
-  if (boardHoles(b).some((h) => meets(holeRegion(h), zone))) out.push('hole');
+  if (honouredHoles(b).some((h) => meets(holeRegion(h), zone))) out.push('hole');
   // Curves and profiles through the ONE geometry view (inv 53): true arcs, stopped profiles' run-outs, swept profiles.
   const { view, features } = shapedFeatures(b);
   const hit = features.filter((f) => featureMeetsBox(view, f, zone) && !(disc !== undefined && profileClearOfDisc(view, f, disc)));

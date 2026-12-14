@@ -1,7 +1,8 @@
 import type { Board, Region } from './types';
 import { CUT_GEOMETRY_KEYS, pocketCells, pocketEdges, type Point, type Segment } from './cuts';
 import { withMates } from './camBolt';
-import { boardHoles, holeRowValues, HOLE_SEGMENTS, type Hole } from './holes';
+import { honouredHoles } from './holeFaults';
+import { holeRowValues, HOLE_SEGMENTS, type Hole } from './holes';
 import { angleCutValues, keptHalfSpace, type V3 } from './angleCuts';
 import { curveOutline, curvePlan, curveValues, smoothLines, spanOf, splitPieces, uvDims, type ViewCurve } from './curves';
 import { profileSection, runoutPieces, stopRunoutPieces } from './runout';
@@ -1453,7 +1454,7 @@ export function partGeometry(board: Board): PartGeometry {
   const bodies = deepFreeze(boardBodies(board));
   // Drawbore pin bores (drawbore pins spec D5, fu 711): derived, appended HERE only (never to `boardHoles`), after the cam
   // pairing so no `pin:` row is ever a mate. Their inputs (the tenons and mortises, the stored holes) are all in `geometryKey`.
-  const holes = deepFreeze([...withMates(boardHoles(board)), ...pinHoles(board)]);
+  const holes = deepFreeze([...withMates(honouredHoles(board)), ...pinHoles(board)]);
   const mortises = board.mortises ? deepFreeze(mortiseShapes(board)) : NO_MORTISES;
   let edges: readonly Segment[] | undefined;
   const entry: PartGeometry = {

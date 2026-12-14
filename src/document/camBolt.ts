@@ -4,7 +4,7 @@
 // NOT a pair, so it stays a `meets-hole` fault.
 import type { Board, HoleRow } from './types';
 import { DIMENSION_ORDER } from './geometry';
-import { DIP_MIN, HOLE_EPS, HOLE_SEGMENTS, camFloorCase, holeInstances, pointCandidate, tiltedHole } from './holes';
+import { DIP_MIN, HOLE_EPS, HOLE_SEGMENTS, camFloorCase, holeInstances, tiltedHole } from './holes';
 import type { CamFloorCase, Hole } from './holes';
 
 const idx = (d: Hole['axis']) => DIMENSION_ORDER.indexOf(d);
@@ -134,30 +134,9 @@ export function camRowIds(board: Board): ReadonlySet<string> {
   return ids;
 }
 
-/** Pointed bottoms spec §6: a cam-paired hole is never pointed (its floor is the cam's own geometry). Each paired hole
- *  that carries a `point` is copied without it; every other hole is the SAME object, and an array with nothing to drop is
- *  returned as is (identity, inv 50). Pairing reads no point, so pairing before or after dropping agrees. */
-export function dropPairedPoints(holes: readonly Hole[]): Hole[] {
-  if (!holes.some((h) => h.point !== undefined)) return holes as Hole[];
-  const partner = camPartners(holes);
-  if (![...partner.keys()].some((h) => h.point !== undefined)) return holes as Hole[];
-  return holes.map((h) => {
-    if (h.point === undefined || !partner.has(h)) return h;
-    const { point: _p, ...flat } = h;
-    return flat;
-  });
-}
-
-/** THE row-level decider (pointed bottoms spec §6): a stored point is used only on a blind, straight row (`pointCandidate`)
- *  that is not cam-paired (`camRowIds`). Text and Properties ask it; hole geometry carries it as `Hole.point`. */
-export function pointHonoured(board: Board, row: HoleRow): boolean {
-  return pointCandidate(row) && !camRowIds(board).has(row.id);
-}
-
 /** Each paired hole copied with a `mate` built from its partner (its geometry, the partner's role); every other hole is
  *  returned unchanged, the same object, so an unpaired part gains no key (inv 50, byte for byte). */
 export function withMates(holes: readonly Hole[]): Hole[] {
-  holes = dropPairedPoints(holes);
   const partner = camPartners(holes);
   if (partner.size === 0) return holes as Hole[];
   return holes.map((h) => {

@@ -3,10 +3,9 @@ import { MM_PER_INCH, ceilToTick, formatLength, formatMm, imperialAt, isMetric, 
 import { endWord } from './checkedText';
 import { faceName } from './angleText';
 import { acrossOf, coneReach } from './holes';
-import { pointHonoured } from './camBolt';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
-import { entryWoodDepth, holeFaults, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
+import { entryWoodDepth, holeFaults, pointHonoured, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
 import { tiltedHole } from './holes';
 import { miterFacePoint, slotFace } from './miterSlots';
 import type { ProfileKind } from './profiles';

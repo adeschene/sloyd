@@ -1,10 +1,11 @@
 import type { BandType, Board, Cut, CutFrom, Dimension, Region, Shape, SloydDocument, StoredBoard } from './types';
+import { honouredHoles } from './holeFaults';
 import type { Units } from '../units/length';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { axisDimensions, axisFrame, boardExtents, endFacing, positionAxisOf, spanToWorldOffset } from './geometry';
 import { EndCutIntoError, resizeEnd } from './resizeEnd';
 import { leans } from './lean';
-import { boardHoles, holeRegion, holeTouchesBox } from './holes';
+import { holeRegion, holeTouchesBox } from './holes';
 import { TOUCH } from './checkTolerances';
 import { mirrorDim } from './frames';
 import { SHARED_KEYS, sharedOf } from './links';
@@ -225,7 +226,7 @@ export interface NotedZone { z: JointZone; through: number | null; own: readonly
  *  order. Mortises are judged by `jointOverlap.ts` (a mortised part never reaches the corner planner, `featureOf`). The ONE zone
  *  reading the kept-overlap notes and the planner's `keptAt` share. */
 export function zoneHits(b: Board, n: NotedZone, bandTypes: readonly BandType[]): { kind: OverlapKind; id: string }[] {
-  const holes = boardHoles(b).filter((h) => holeTouchesBox(h, n.z.region)).map((h) => h.row);
+  const holes = honouredHoles(b).filter((h) => holeTouchesBox(h, n.z.region)).map((h) => h.row);
   const cuts = cutsThatRemoveStock(b).filter((c) => !n.own.includes(c.id)
     && meetsRegion(clippedRegion(b, c), n.z.region)
     && !(n.through !== null && cutRunsThrough(b, c, n.z.dim, n.z.end, n.through)));
@@ -776,7 +777,7 @@ export function planCorners<P, F extends string>(
       const kept = keptHere(d, end);
       if (cutInTheWay(clone, op, kept)) return copy.cutInTheWay(nameOf(b));
       const R = cornerRegion(clone, op);
-      if (boardHoles(clone).some((h) => !kept('hole', h.row) && holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
+      if (honouredHoles(clone).some((h) => !kept('hole', h.row) && holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
       // A FRESH object each time (final review item 1): `clone` is moved in place, and the views `notClear` reads are memoised
       // per part object (`geometryBoard`, `bandRegions`), so a second judgement of the same clone would read the part as it
       // was before this move (a profile or band that follows a moved face judged where it was).
@@ -807,7 +808,7 @@ export function planCorners<P, F extends string>(
       const kept = keptHere(fop.d, fop.end);
       for (const R of strips) {
         if (cutsThatRemoveStock(clone).some((c) => !kept('cut', c.id) && meetsRegion(clippedRegion(clone, c), R))) return copy.cutInTheWay(nameOf(b));
-        if (boardHoles(clone).some((h) => !kept('hole', h.row) && holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
+        if (honouredHoles(clone).some((h) => !kept('hole', h.row) && holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
       }
       // The four feature kinds (joints on featured parts spec §4.1): each strip with the slab of the end whose J move it is
       // (the lipped entry's: a feature inside the slab stays clear, the J rabbet is behind it), named by that end.
@@ -1082,7 +1083,7 @@ function holeAgainst(P: Board, world: readonly Board[], doc: SloydDocument): Boa
     else if (leans(b)) out = [partBounds(b)];
     else {
       const frame = axisFrame(b);
-      out = boardHoles(b).map((h) => {
+      out = honouredHoles(b).map((h) => {
         const r = holeRegion(h);
         const spans = [0, 1, 2].map((k) => spanToWorldOffset(b, k, r[frame[k]!.dim]).map((v) => b.position[k]! + v));
         return { min: spans.map((x) => x[0]!) as Bounds['min'], max: spans.map((x) => x[1]!) as Bounds['max'] };

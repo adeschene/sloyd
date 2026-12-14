@@ -234,8 +234,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     tilt math**; square rows keep their paths byte for byte. **A tilted row's faults are EXACT or CONSERVATIVE, never
     under-reported.** ONE homes: `legSockets.ts`, `boreRow`, `cutEntry` (square or TILTED: the full text; the recogniser: inv 66),
     `drawsAsBox`. **Generate and Refine AUTHOR holes through `holeWorld.ts`, the ONE converter.** A POINT (`HoleRow.point`, schema
-    62) is honoured only on a blind, straight, non-cam-paired row (`pointHonoured`; `dropPairedPoints` for every `holeInstances`
-    reader); not honoured, it is kept and ignored. It is a third piece (`pieceRole` `'point'`), judged as a cylinder to the tip.
+    62) is honoured only on a blind, straight row, not cam-paired and not entering an end cut (`pointHonoured`, `holeFaults.ts`;
+    instances through `honourPoints` / `honouredHoles`, never the raw `boardHoles` outside `holes.ts`); not honoured, it is kept and ignored. It is a third piece (`pieceRole` `'point'`), judged as a cylinder to the tip.
     **A curved part's mesh is WATERTIGHT**; a shaped part is ONE geometry (`partMesh`), never memoised on the shared bodies.
     **Rebuild performance breaks silently**; perf guards are the MINIMUM of 9 (`curvesPerf` repeats a round over its bound, at most 3), lowered only, never raised. **A HEAD:**
     `headReach`/`headProblem` the ONE homes; **a head and a tilt are refused TOGETHER**; **faults PER PIECE,

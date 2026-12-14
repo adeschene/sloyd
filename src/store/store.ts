@@ -73,7 +73,8 @@ import { newCamType, type HardwareTarget } from '../document/hardware';
 import { camPairRows } from '../document/camBolt';
 import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT } from '../document/types';
-import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
+import { copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
+import { honouredHoles } from '../document/holeFaults';
 import { withinTiltBound } from '../document/holeTilt';
 import { pruneMaterials, upsertMaterials, materialUses, validateCustomMaterial, pickerLibrary, catalogOf } from '../document/materials';
 import { MAX_ROW } from '../document/row';
@@ -1151,7 +1152,9 @@ function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]
   // Every joint zone of either kind (`jointZones`, dovetails first, as `mortiseZoneHit`): code review R11, F2.
   const zones = jointZones(b);
   if (zones.length === 0) return null;
-  const holes = boardHoles({ ...b, holes: [...rows] });
+  // Judged with every stored row on the part (`honouredHoles`: a cam partner or an end cut decides a point), then only `rows`.
+  const ids = new Set(rows.map((r) => r.id));
+  const holes = honouredHoles({ ...b, holes: [...b.holes.filter((r) => !ids.has(r.id)), ...rows] }).filter((h) => ids.has(h.row));
   const hit = zones.find(({ z }) => holes.some((h) => holeTouchesBox(h, z.region)));
   return hit === undefined ? null : hit.box ? boxMoveClear(nameOf(doc, b)) : dovetailMoveClear(nameOf(doc, b));
 }

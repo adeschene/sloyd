@@ -1504,10 +1504,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A row may carry a POINT: a twist bit's cone below a blind bore (pointed bottoms, schema 62, fu 334; spec
     `2026-12-14-sloyd-pointed-bottoms-design.md`).** One optional flag, `HoleRow.point?: true` (the loader keeps it only as `true`);
     `depth` stays the FULL-DIAMETER depth and the cone adds `coneReach(d) = (d/2) / tan 59°` (a 118° bit) beyond it. **The point is
-    honoured only on a blind, straight (untilted), non-cam-paired row**: `pointCandidate(row)` (blind, untilted; an end-entering bore
-    is always tilted, so it is excluded by that) is the row half, `pointHonoured(board, row)` adds `camRowIds`, and `dropPairedPoints`
-    applies the cam half to `Hole` instances — **every reader of `holeInstances` outside `partGeometry` (`holeFaults`, the part
-    diagram, `stretchPart`, joinery's `featureZones`) routes them through `dropPairedPoints`**. A point not honoured is KEPT and
+    honoured only on a blind, straight (untilted) row that is not cam-paired and does not enter through an end cut**:
+    `pointCandidate(row)` (blind, untilted) is the row-local half; **`pointHonoured(board, row)` in `holeFaults.ts` is THE decider**
+    (adding `camRowIds` — ANY hole of the row paired makes the whole row flat — and `rowEntry`, square or tilted), and
+    **`honourPoints(board, holes)` is the ONE place instances lose a point**. Every instance reader outside `holes.ts` takes the
+    part's holes as `honouredHoles(board)` (`partGeometry`, the part diagram, `stretchPart`, `featureZones`, mortise and
+    miter-slot `meets`, `cuts.ts`, `cornerPlan`, `roundTenons`, the store's zone refusal), or through `honourPoints`
+    (`holeFaults`); the raw `boardHoles` is read only in `holes.ts` and `holeFaults.ts` (`holePoint.honour.test.ts` guards it). A point not honoured is KEPT and
     ignored everywhere (drawn, judged and printed flat; Properties shows one note), never dropped. A pointed hole is a THIRD piece in
     `holePieces` (`[head?, bore, point]`, found by `pieceRole`, never by position): a frustum with `tip = 0`, `role: 'point'`;
     every multi-piece gate is "head OR point". `holeEnvelope` gives the point as a cylinder of the bore's radius to the tip, so every

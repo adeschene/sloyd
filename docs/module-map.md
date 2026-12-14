@@ -1012,8 +1012,7 @@ src/
 │                     its curve chords (`curveChords`, an arc as 24; Generate's `convertPart` asks it before any body), on a part and in all
 │                     (each stored part, Shape and definition once).
 │   ├── camBolt.ts        THE cam-and-bolt recogniser (cam-and-bolt chunk 1, inv 50; no schema change; a leaf over holes.ts, which must never
-│   │                     import it). Pointed bottoms (fu 334): `pointHonoured(board, row)` THE row decider, `dropPairedPoints(holes)` the cam half on
-│   │                     instances (withMates and every outside `holeInstances` reader apply it; identity when nothing drops). The recogniser:
+│   │                     import it). The recogniser:
 │   │                     camPartners (spec §3.1's seven clauses on Hole instances, conservative; one to one), camRole,
 │   │                     camPairRows (WHOLE pairs of rows), camRowIds (rows with any paired hole; memo keyed on the holes array AND the
 │   │                     board's three dimensions), withMates (partGeometry's: a paired hole copied with `mate`, every other hole the same object), separatesPair (R11: a paired
@@ -1059,7 +1058,7 @@ src/
 │   │                     sortHoleRows
 │   ├── holeDesignFaults.ts holeDesignFaults: a strict fault in a model-authored row → 'hole-fault' violations (message names the row's first centre; `shown`
 │   │                     copy through holeText, so this module takes the → units edge, not holeWorld)
-│   ├── holeFaults.ts     holeFaults (THE strict rule: breaks-out, off-flat, meets-hole (with `camFloor` on a cam-and-bolt near miss, fu 599: words only; `holeVoid` gives a touching or dipping pair's cam and bolt the groove's pieces, open where they meet, R12), meets-mortise (inv 67, mortises.ts boreMeetsMortise), too-deep, too-shallow; a tilted bore exact or
+│   ├── holeFaults.ts     POINTED BOTTOMS (fu 334): `pointHonoured` THE point decider (pointCandidate + not cam-paired + not entering), `honourPoints` THE drop, `honouredHoles` what every reader outside holes.ts takes; holeFaults (THE strict rule: breaks-out, off-flat, meets-hole (with `camFloor` on a cam-and-bolt near miss, fu 599: words only; `holeVoid` gives a touching or dipping pair's cam and bolt the groove's pieces, open where they meet, R12), meets-mortise (inv 67, mortises.ts boreMeetsMortise), too-deep, too-shallow; a tilted bore exact or
 │   │                     Headed rows (inv 50): faults judged per piece over holeEnvelope; a through row's head reaching the far face is too-deep;
 │   │                     a countersink is CONSERVATIVE (its mouth cylinder) except against an edge
 │   │                     CONSERVATIVE, never under — the unclipped mesh trusts it), tooShallow, stockChecks (each plane carries its cut), holeInStock (clean;

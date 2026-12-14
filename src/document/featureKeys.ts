@@ -6,7 +6,7 @@ import { DIMENSION_ORDER } from './geometry';
 import { toWorld } from './snapPoints';
 import { holeFaults } from './holeFaults';
 import { edgeName, entryInWood, holePitchText, holeSizeText } from './holeText';
-import { pointHonoured } from './camBolt';
+import { pointHonoured } from './holeFaults';
 import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
 import { angleCutRemovesNothing, chamferFields, deepestCorner, depthAt, keptHalfSpace, miterDegrees, taperFields } from './angleCuts';

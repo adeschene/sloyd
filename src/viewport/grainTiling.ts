@@ -1582,7 +1582,9 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
   if (h.head) {
     // A headed bore (counterbores spec §6.1; never tilted): the head's wall, a counterbore's annulus at its depth, then
     // the bore's wall and bottom. Each piece's quads clipped on their own rings when the hole is faulted.
-    const [head, bore] = holePieces(h) as [Hole, Hole];
+    const ps = holePieces(h);
+    const head = ps.find((p) => pieceRole(p) === 'head')!;
+    const bore = ps.find((p) => pieceRole(p) === 'bore')!;
     const hasBore = bore.depth > HOLE_EPS;   // a through head reaching the far face (too-deep, kept) leaves no bore
     const boreTop = holeRing(bore, 0);
     const headTop = holeRing(head, 0);

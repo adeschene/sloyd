@@ -4,8 +4,8 @@ import { clippedRegion } from './cuts';
 import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
-import { camFloorPast, camPartners, dropPairedPoints } from './camBolt';
-import { HOLE_EPS, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole } from './holes';
+import { camFloorPast, camPartners, camRowIds } from './camBolt';
+import { HOLE_EPS, boardHoles, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -484,6 +484,39 @@ export function entryWoodDepth(board: Board, r: HoleRow): number | undefined {
 
 /** A single-hole row's bore and its entry through an end cut's face (`cutEntry`), or null: `entryWoodDepth`'s lookup, shared
  *  with the bench line's miter-face position (`holeText` `miterFaceWhere`). `r` is judged whether or not `board.holes` holds it. */
+/**
+ * THE point decider (pointed bottoms spec §6): a stored point is used only on a row that is blind and straight
+ * (`pointCandidate`, the row half), not cam-paired (`camRowIds`: ANY hole of the row paired, so a partly paired row is flat
+ * through and through) and not entering through an end cut (`rowEntry`: square or tilted). Asked with `row` on the board (an
+ * edit or an add in hand replaces or joins its stored row). Text, Properties and `honourPoints` read it; nothing re-derives it.
+ */
+export function pointHonoured(board: Board, row: HoleRow): boolean {
+  if (!pointCandidate(row)) return false;
+  const b = { ...board, holes: [...board.holes.filter((r) => r.id !== row.id), row] };
+  return !camRowIds(b).has(row.id) && (b.angleCuts.length === 0 || rowEntry(b, row) === null);
+}
+
+/** `holes` (instances of `board`'s rows) with every point `pointHonoured` refuses dropped: such a hole is copied without
+ *  `point`, every other is the SAME object, and a list with nothing to drop is returned as it came (inv 50, identity).
+ *  THE one place instances lose a point: `partGeometry`, `holeFaults` and every other instance reader go through it. */
+export function honourPoints(board: Board, holes: readonly Hole[]): Hole[] {
+  if (!holes.some((h) => h.point !== undefined)) return holes as Hole[];
+  const drop = new Set<string>();
+  for (const id of new Set(holes.flatMap((h) => (h.point !== undefined ? [h.row] : [])))) {
+    const r = board.holes.find((x) => x.id === id);
+    if (!r || !pointHonoured(board, r)) drop.add(id);
+  }
+  if (drop.size === 0) return holes as Hole[];
+  return holes.map((h) => {
+    if (h.point === undefined || !drop.has(h.row)) return h;
+    const { point: _p, ...flat } = h;
+    return flat;
+  });
+}
+
+/** Every row's holes (`boardHoles`), points honoured (`honourPoints`): what every reader outside `holes.ts` takes. */
+export const honouredHoles = (board: Board): Hole[] => honourPoints(board, boardHoles(board));
+
 export function rowEntry(board: Board, r: HoleRow): { h: Hole; e: CutEntry } | null {
   if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return null;
   const h = holeInstances(board, r)[0]!;
@@ -707,8 +740,9 @@ export function holeInStock(board: Board, h: Hole, checks: StockChecks = stockCh
  */
 export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boolean }): HoleFault[] {
   board = geometryBoard(board);
-  // Pointed bottoms spec §6: a cam-paired hole is judged flat (`dropPairedPoints`; pairing reads no point).
-  const all = dropPairedPoints([...holeInstances(board, row), ...board.holes.filter((r) => r.id !== row.id).flatMap((r) => holeInstances(board, r))]);
+  // Pointed bottoms spec §6: a point the row does not honour is judged flat (`honourPoints`, with `row` on the board).
+  const judged = { ...board, holes: [row, ...board.holes.filter((r) => r.id !== row.id)] };
+  const all = honourPoints(judged, [...holeInstances(board, row), ...board.holes.filter((r) => r.id !== row.id).flatMap((r) => holeInstances(board, r))]);
   const mineCount = holeInstances(board, row).length;
   const mine = all.slice(0, mineCount);
   const others = all.slice(mineCount);

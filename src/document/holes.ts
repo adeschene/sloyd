@@ -45,7 +45,8 @@ export function coneReach(diameter: number): number {
 }
 
 /** Row-local half of `pointHonoured` (spec §6): a stored point on a BLIND, STRAIGHT row. Cam pairing, the other half,
- *  needs the board's other rows (`camBolt.ts`' `pointHonoured`, `dropPairedPoints`). An end-entering bore is always tilted. */
+ *  needs the board's other rows: `holeFaults.ts`' `pointHonoured` (THE decider: not cam-paired, not entering an end cut) and
+ *  `honourPoints` (THE drop). */
 export function pointCandidate(r: Pick<HoleRow, 'point' | 'depth' | 'tiltAlong' | 'tiltAcross'>): boolean {
   return r.point === true && r.depth !== 'through' && !isTilted(r);
 }
@@ -245,7 +246,7 @@ export interface Hole {
    *  depth (headReach). A headed row is never tilted. Every geometry reader of a whole headed hole goes through holePieces. */
   head?: { kind: HeadKind; radius: number; reach: number };
   /** A pointed hole's cone reach past `depth` (pointed bottoms spec §7), set by holeInstances ONLY for a `pointCandidate`
-   *  row and removed from a cam-paired hole (`dropPairedPoints`); a flat hole has no `point` key at all. */
+   *  row and removed where `pointHonoured` refuses it (`honourPoints`); a flat hole has no `point` key at all. */
   point?: number;
   /** ON PIECES ONLY (holePieces): a head piece's or a point piece's role; absent on a bore piece and on every whole hole,
    *  so a whole hole gains no key. Read through `pieceRole`, never by a piece's position. */

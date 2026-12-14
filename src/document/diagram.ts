@@ -1,9 +1,8 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
-import { camGroove, holeInstances, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
-import { dropPairedPoints } from './camBolt';
+import { camGroove, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
-import { cutEntry, slideToCut, type CutEntry } from './holeFaults';
+import { cutEntry, honouredHoles, slideToCut, type CutEntry } from './holeFaults';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
 import { pocketCells, clippedRegion, cutShape, cutRemovesNothing, type CutKind } from './cuts';
@@ -556,7 +555,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   const banded = bandTypes.length > 0 && stored.bands.length > 0 && bandLine(stored, bandTypes, units) !== null;
   if (banded && ![...views.values()].some((v) => v.face === 'thickness')) ensure('thickness', 'min');
   // Every hole of the part once, with a cam-paired hole's stored point dropped (pointed bottoms spec §6: judged and drawn flat).
-  const instances = dropPairedPoints(board.holes.flatMap((r) => holeInstances(board, r)));
+  const instances = honouredHoles(board);
   const instancesOf = (r: HoleRow) => instances.filter((h) => h.row === r.id);
   for (const r of board.holes) for (const h of instancesOf(r)) {
     const entry = views.get(`${r.face}|${r.from}`);
