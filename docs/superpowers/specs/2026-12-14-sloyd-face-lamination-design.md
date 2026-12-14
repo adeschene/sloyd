@@ -32,7 +32,7 @@ the project's glue allowances (`doc.stock.glueLength`, `glueWidth`, fu 557):
   after glue-up), and `t` thick: the stock as bought, never planed alone;
 - `N` is the fewest layers (≥ 2) whose stack `N·t` is thick enough for the part (`thickEnough`, whole mm in metric),
   at most `GLUE_MAX_STRIPS` (24);
-- `t` qualifies when some size at `t` holds a layer's footprint (`fitsIn`, the existing test, either way round as today).
+- `t` qualifies when some size at `t` holds a layer's footprint (`fitsIn`, the existing test: the layer's length along the stock's length, as the grain requires; a layer that fits only turned is refused `too wide`).
 
 **The default.** The thickness whose stack leaves the LEAST to plane off (`N·t − T`, at EPS); a tie goes to the fewer layers
 (the thicker). A 4" pine leg: 3 × 1-1/2" (4-1/2", 1/2" off) over 6 × 3/4" (same excess, more layers) and 2 × 3-1/2" (3" off).
@@ -69,3 +69,11 @@ confirm by running it).
 2. Least excess first, then fewest layers, for the default; price as fu 558.
 3. The `#glue:` tag reused for layers.
 4. Copy: `laminate from N layers`, `plane the X stack to Y`, and the three refusals above.
+
+## Amended in the build (2026-12-14, the final review)
+
+- **M1, the user's ruling:** a thickness that reads the same as the part counts as fitting, for EVERY part (`thickEnough`,
+  imperial; metric already read whole mm). A 1.5001" part (reads 1-1/2") comes from 1-1/2" stock instead of laminating behind a
+  note that says no stock is 1-1/2" thick. Rough classes follow (the rough-quarters spec amended).
+- **M2:** the `fitsIn` wording above corrected (the code keeps a layer's length along the board, with the grain).
+

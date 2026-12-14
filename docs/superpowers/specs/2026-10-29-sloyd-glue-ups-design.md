@@ -227,7 +227,7 @@ as it was, with the part `too wide` again.
 - Option B, the stored glue-up (schema 30; now 31, counterbores having taken 30, 2026-10-29), if the user does not take it now.
 - Typed glue allowances (a shop setting, or the document's `stock`).
 - Choosing N, or gluing in place of planing, by price.
-- Face lamination for a part too thick for every stock.
+- Face lamination for a part too thick for every stock. (fu 559, built 2026-12-14: `2026-12-14-sloyd-face-lamination-design.md`, equal layers of one thickness.)
 - Scarf or finger-jointed length for a part too long.
 - End-grain glue-ups (cutting boards).
 - Glue lines on the panel in the viewport and on the Plans sheet.

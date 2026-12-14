@@ -33,7 +33,7 @@ the waste factor. fu 271 asks for the rough thickness classes (4/4, 8/4) a perso
   so a rollback turns the setting back on and refuses nothing.
 - **Classes** (one table, `QUARTERS`, in `purchase.ts`): name, tally (nominal) thickness, surfaced thickness (S2S, NHLA):
   4/4 1" 13/16"; 5/4 1-1/4" 1-1/16"; 6/4 1-1/2" 1-5/16"; 8/4 2" 1-3/4"; 10/4 2-1/2" 2-3/16"; 12/4 3" 2-3/4"; 16/4 4" 3-3/4".
-  A part's class is the FIRST whose surfaced thickness is at least the part's (`thickEnough`: exact + EPS imperial, whole mm metric).
+  A part's class is the FIRST whose surfaced thickness is at least the part's (`thickEnough`: exact + EPS imperial, whole mm metric). Amended 2026-12-14 (the user's ruling, fu 559's final review): imperial also passes when the two read the same at the document's precision, so 13/16" + 1/64 (reads 13/16") is 4/4.
   Below 4/4 is tallied as 4/4 (a yard's 1" minimum); there is no thinner class.
 - **Counting.** Per material, each BOARD (the ones the cut-list groups sum, edging strips included) is classed by its own exact
   finished thickness, never its group's (a group merges thicknesses that print alike, so one group may feed two class lines); a

@@ -267,8 +267,11 @@ const partDims = (b: Board, units: Units) => formatSize([b.thickness, b.width, b
 const priceText = (cost: number | null) => (cost === null ? 'no price' : formatMoney(cost));
 /** The packer's own stock test (`fitsStock`, fu 354), so a part admitted here always gets a board. */
 const fitsIn = (f: { w: number; h: number }, s: StockBoard, units: Units) => fitsStock(f.w, s.length, units) && fitsStock(f.h, s.width, units);
-/** Stock at least as thick as the part: in metric, reading no thinner at whole mm (fu 354); imperial exact at EPS. */
-const thickEnough = (t: number, part: number, units: Units) => (isMetric(units) ? mmTicks(t) >= mmTicks(part) : t >= part - EPS);
+/** Stock at least as thick as the part: in metric, reading no thinner at whole mm (fu 354); in imperial, at least as thick at EPS
+ *  OR reading the same at the document's precision (the user's ruling 2026-12-14, fu 559's final review: a 1.5001" part, which
+ *  reads 1-1/2", comes from 1-1/2" stock — never a lamination that says no stock is 1-1/2" thick; fu 359's same-reading rule). */
+const thickEnough = (t: number, part: number, units: Units) => (isMetric(units) ? mmTicks(t) >= mmTicks(part)
+  : t >= part - EPS || formatLengthBare(t, units) === formatLengthBare(part, units));
 
 /** The first rough size (by bought thickness) whose planed thickness holds a part of `thickness`; null past the table (fu 271, 1027). */
 function roughFor(table: readonly RoughSize[], thickness: number, units: Units): RoughSize | null {
@@ -339,6 +342,48 @@ export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units
   const chosen = best;
   const others = fit.filter((o) => o !== chosen).map((o) => ({ thickness: o.t, strips: stripsOf(o.n) }));
   return { thickness: chosen.t, across, strips: stripsOf(chosen.n), others };
+}
+
+/** Why a too-thick part is not laminated: no size is long enough for a layer, none at a long-enough thickness is wide enough,
+ *  or every thickness that holds a layer needs more than `GLUE_MAX_STRIPS` layers. */
+type LaminateRefusal = 'too long' | 'too wide' | 'too many';
+
+/**
+ * A part thicker than every listed thickness, as N equal layers glued face to face (fu 559, face lamination spec). The caller has
+ * decided it is a candidate (today's reason is `too thick`). Each layer is the stock as bought: `t` thick, the part's grain
+ * footprint plus the glue allowances (`glueLength` to trim the ends, `glueWidth` to true the edges). At each thickness with a size
+ * holding a layer (`fitsIn`), N is the fewest whose stack is thick enough (`thickEnough`: whole mm in metric), up to
+ * `GLUE_MAX_STRIPS`. The DEFAULT leaves the least to plane off (`N·t − T`, at EPS), a tie going to the fewer layers; every other
+ * such thickness goes in `others`, thinner first, for `byThePiece` to price (fu 558's rule). `across` is the part's width. Exact.
+ */
+function laminatePlan(part: Board, stock: readonly StockBoard[], units: Units, allow: GlueAllowances): GluePlan | LaminateRefusal {
+  const f = grainFootprint(part);
+  const layer = { w: f.w + allow.glueLength, h: f.h + allow.glueWidth };
+  if (!stock.some((s) => fitsStock(layer.w, s.length, units))) return 'too long';
+  const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b);
+  let wide = false;
+  let best: { t: number; n: number } | null = null;
+  const fit: { t: number; n: number }[] = [];
+  for (const t of thicknesses) {
+    if (!stock.some((s) => Math.abs(s.thickness - t) <= EPS && fitsIn(layer, s, units))) continue;
+    wide = true;
+    let n = 2;
+    while (n <= GLUE_MAX_STRIPS && !thickEnough(n * t, part.thickness, units)) n += 1;
+    if (n > GLUE_MAX_STRIPS) continue;
+    const plan = { t, n };
+    fit.push(plan);
+    const excess = (p: { t: number; n: number }) => p.n * p.t - part.thickness;
+    if (best === null || excess(plan) < excess(best) - EPS || (Math.abs(excess(plan) - excess(best)) <= EPS && n < best.n)) best = plan;
+  }
+  if (best === null) return wide ? 'too many' : 'too wide';
+  const layersOf = (t: number, n: number) => Array.from({ length: n }, (_, i): Board => ({
+    id: `${part.id}${GLUE_TAG}${i + 1}`, name: `${part.name} layer ${i + 1} of ${n}`,
+    length: layer.w, width: layer.h, thickness: t, position: [0, 0, 0], rotation: 0, posture: 'flat', grain: 'length',
+    material: part.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
+  }));
+  const chosen = best;
+  const others = fit.filter((o) => o !== chosen).map((o) => ({ thickness: o.t, strips: layersOf(o.t, o.n) }));
+  return { thickness: chosen.t, across: f.h, strips: layersOf(chosen.t, chosen.n), others };
 }
 
 /** The part a glue strip's id belongs to (the id before its LAST tag), or null for any other id. */
@@ -437,7 +482,9 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   // Each placed part's slot, in parts order: a part at its thickness, or a glue-up (an index into `glued`) whose thickness is
   // chosen after the loop (fu 558). Groups are rebuilt from the slots, so a group's order is always the parts' order.
   const slots: ({ t: number; part: Board } | { glue: number })[] = [];
-  const glued: { part: Board; plan: GluePlan; pick: { thickness: number; strips: Board[] }; noteAt: number; noteCount: number }[] = [];
+  // `texts` gives a glued part's notes at a pick: a glue-up's strips (`glueTexts`) or a lamination's layers (`laminateTexts`, fu 559).
+  type Pick = { thickness: number; strips: Board[] };
+  const glued: { plan: GluePlan; pick: Pick; texts: (pick: Pick) => string[]; noteAt: number; noteCount: number }[] = [];
   // Stock and part that READ the same leave nothing to plane to say: a 19 mm part from 3/4" stock (the same whole mm),
   // or a 0.748" part from 3/4" stock (both 3/4" at display precision; fu 359, the user's ruling — imperial too).
   const planeText = (part: Board, t: number): string | null => {
@@ -462,6 +509,22 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     return [`${part.name} (${partDims(part, units)}): glue up from ${pick.strips.length} strips, ${formatSize([strip.thickness, strip.width, strip.length], units)}`
       + ` — no ${label.toLowerCase()} stock is ${formatLength(across, units)} wide`, ...(plane === null ? [] : [plane])];
   };
+  // A laminated part's notes at its picked thickness (fu 559): the lamination note, then planing the stack when it reads thicker.
+  const laminateTexts = (part: Board, pick: Pick) => {
+    const layer = pick.strips[0]!;
+    const stack = pick.strips.length * pick.thickness;
+    const same = formatLengthBare(stack, units) === formatLengthBare(part.thickness, units);
+    return [`${part.name} (${partDims(part, units)}): laminate from ${pick.strips.length} layers, ${formatSize([layer.thickness, layer.width, layer.length], units)}`
+      + ` — no ${label.toLowerCase()} stock is ${formatLength(part.thickness, units)} thick`,
+    ...(same ? [] : [`${part.name}: plane the ${formatLength(stack, units)} stack to ${formatLength(part.thickness, units)}`])];
+  };
+  const pushGlued = (plan: GluePlan, texts: (pick: Pick) => string[]) => {
+    const pick = { thickness: plan.thickness, strips: plan.strips };
+    const t = texts(pick);
+    slots.push({ glue: glued.length });
+    glued.push({ plan, pick, texts, noteAt: notes.length, noteCount: t.length });
+    notes.push(...t);
+  };
   for (const part of parts) {
     // End grain (grain through the thickness) cannot come out of a board along its length; pricing it as long
     // grain would buy stock that cannot yield it. Refused with its reason until it is modelled (final review).
@@ -485,15 +548,20 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       // A key blank is the same (keyed miters spec §6): one cross-grain piece, never glued up.
       const glue = reason === 'too wide' && !edging.has(part.id) && !thinPiece(part.id) ? gluePlan(part, stock, units, shopStock) : null;
       if (glue !== null && typeof glue !== 'string') {
-        const pick = { thickness: glue.thickness, strips: glue.strips };
-        const texts = glueTexts(part, glue.across, pick);
-        slots.push({ glue: glued.length });
-        glued.push({ part, plan: glue, pick, noteAt: notes.length, noteCount: texts.length });
-        notes.push(...texts);
+        pushGlued(glue, (pick) => glueTexts(part, glue.across, pick));
+        continue;
+      }
+      // Face lamination (fu 559): ONLY where the answer is `too thick`, under the strips' own gate.
+      const lam = reason === 'too thick' && !edging.has(part.id) && !thinPiece(part.id) ? laminatePlan(part, stock, units, shopStock) : null;
+      if (lam !== null && typeof lam !== 'string') {
+        pushGlued(lam, (pick) => laminateTexts(part, pick));
         continue;
       }
       const why = glue === 'too long' ? `too wide, and too long to glue up (strips need ${formatLength(shopStock.glueLength, units)} to trim)`
         : glue === 'too many' ? `too wide, and it would take more than ${GLUE_MAX_STRIPS} strips to glue up`
+        : lam === 'too long' ? `too thick, and too long to laminate (layers need ${formatLength(shopStock.glueLength, units)} to trim)`
+        : lam === 'too wide' ? 'too thick, and too wide to laminate'
+        : lam === 'too many' ? `too thick, and it would take more than ${GLUE_MAX_STRIPS} layers to laminate`
         : reason;
       note(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — ${why}`, part);
       unplaceable += 1;
@@ -530,7 +598,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     g.pick = best.pick;
   }
   // The notes follow each pick, in the part's own place (last first, so the earlier places stay put).
-  for (const g of [...glued].reverse()) notes.splice(g.noteAt, g.noteCount, ...glueTexts(g.part, g.plan.across, g.pick));
+  for (const g of [...glued].reverse()) notes.splice(g.noteAt, g.noteCount, ...g.texts(g.pick));
   const { count, cheaperUnknown, chosen } = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs);
 
   for (const { priced, smaller, boards } of cheaperUnknown.values()) {

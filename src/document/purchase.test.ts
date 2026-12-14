@@ -205,11 +205,11 @@ describe('buildPurchase — by the piece', () => {
   it('lists a part no stock holds, never drops it, and counts it in the total; a too-wide part is glued up (glue-ups spec §5)', () => {
     // wide 3/4 × 8 × 30 → 2 strips 4-1/8 × 31 (8/2 + 1/8 ≤ 5-1/2). One A holds both and ok: 31 + 1/8 + 31 + 1/8 + 30 = 92.25 ≤ 96.
     const shop = shopWith({ pine: { mode: 'piece', stock: [A] } });
-    const p = purchase([pine('wide', 30, 8), pine('long', 100, 3), pine('fat', 30, 3, 2), pine('ok', 30, 3)], shop);
+    const p = purchase([pine('wide', 30, 8), pine('long', 100, 3), pine('fat', 100, 3, 2), pine('ok', 30, 3)], shop);
     expect(p.entries[0]!.notes).toEqual([
       'wide (3/4" × 8" × 30"): glue up from 2 strips, 3/4" × 4-1/8" × 31" — no pine stock is 8" wide',
       'long (3/4" × 3" × 100") fits no pine stock — too long',
-      'fat (2" × 3" × 30") fits no pine stock — too thick',
+      'fat (2" × 3" × 100") fits no pine stock — too thick, and too long to laminate (layers need 1" to trim)',
     ]);
     expect(p.entries[0]!.lines).toEqual(['Buy 1 × 1×6 × 8′ · $12.00']);
     expect(p.entries[0]!.unplaceable).toBe(2);
@@ -217,9 +217,9 @@ describe('buildPurchase — by the piece', () => {
   });
 
   it('a project with no too-wide part buys exactly what it did (glue-ups spec §1, anti-goal)', () => {
-    const p = purchase([pine('long', 100, 3), pine('fat', 30, 3, 2), pine('ok', 30, 3)], shopWith({ pine: { mode: 'piece', stock: [A] } }));
+    const p = purchase([pine('long', 100, 3), pine('fat', 100, 3, 2), pine('ok', 30, 3)], shopWith({ pine: { mode: 'piece', stock: [A] } }));
     expect(p.entries[0]!.lines).toEqual(['Buy 1 × 1×6 × 8′ · $12.00']);
-    expect(p.entries[0]!.notes).toEqual(['long (3/4" × 3" × 100") fits no pine stock — too long', 'fat (2" × 3" × 30") fits no pine stock — too thick']);
+    expect(p.entries[0]!.notes).toEqual(['long (3/4" × 3" × 100") fits no pine stock — too long', 'fat (2" × 3" × 100") fits no pine stock — too thick, and too long to laminate (layers need 1" to trim)']);
     expect(p.entries[0]!.unplaceable).toBe(2);
     expect(p.entries[0]!.layouts.flatMap((l) => l.nesting.sheets.flatMap((sh) => sh.parts.map((q) => q.boardId)))).toEqual(['ok']);
     expect(p.totalLabel).toBe('Estimated materials: $12.00 (2 parts not placed)');
@@ -693,6 +693,19 @@ describe('byThePiece glues up a too-wide part, and only that (glue-ups spec §3�
     const walnut = p.entries.find((e) => e.material === 'walnut')!;
     expect(walnut.notes).toHaveLength(1);
     expect(walnut.notes[0]).toMatch(/fits no walnut stock — too wide$/);
+    expect(walnut.unplaceable).toBe(1);
+  });
+
+  it('never laminates an edging strip (fu 559): too thick stays a plain refusal', () => {
+    // The strip is 3/4 + 1/16 = 13/16" thick: too thick for 3/4" walnut, which two layers would make up but for the gate.
+    const band = { id: 'wb', name: 'Walnut edging', kind: 'solid' as const, thickness: 0.25, lengthAllowance: 0.5, material: 'walnut', widthAllowance: 0.0625 };
+    const top = createBoard({ id: 'Top', name: 'Top', material: 'pine', length: 40, width: 10, thickness: 0.75,
+      bands: [{ side: { across: 'width', from: 'min' }, type: 'wb' }] });
+    const doc = { ...docOf([top]), bandTypes: [band] };
+    const p = buildPurchase(doc, buildCutList(doc), shopWith({ walnut: { mode: 'piece', stock: [size('W', 0.75, 5.5, 96, null)] } }));
+    const walnut = p.entries.find((e) => e.material === 'walnut')!;
+    expect(walnut.notes).toHaveLength(1);
+    expect(walnut.notes[0]).toMatch(/fits no walnut stock — too thick$/);
     expect(walnut.unplaceable).toBe(1);
   });
 });

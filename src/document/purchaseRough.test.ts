@@ -26,27 +26,31 @@ const labelOf = (t: number, units?: Units) => {
   return { head: p.entries[0]!.lines[0]!.split(':')[0]!, notes: p.entries[0]!.notes };
 };
 describe('the quarter classes, through Buying', () => {
-  it('a part AT a class\'s surfaced thickness is that class; a hair over is the next', () => {
+  it('a part AT a class\'s surfaced thickness, or reading the same, is that class; one reading thicker is the next', () => {
     expect(labelOf(13 / 16).head).toBe('Walnut — 4/4 (13/16" parts)');
-    // (thicknesses print at 1/16", so 13/16" + 1/64 still reads 13/16"; the class is what differs)
-    expect(labelOf(13 / 16 + 1 / 64).head).toBe('Walnut — 5/4 (13/16" parts)');
+    // Thicknesses print at 1/16": 13/16" + 1/64 reads 13/16", so it is 4/4 (the user's ruling 2026-12-14, fu 559's final review:
+    // a thickness that reads the same counts as fitting); 13/16" + 1/16 reads 7/8", so 5/4.
+    expect(labelOf(13 / 16 + 1 / 64).head).toBe('Walnut — 4/4 (13/16" parts)');
+    expect(labelOf(13 / 16 + 1 / 16).head).toBe('Walnut — 5/4 (7/8" parts)');
     expect(labelOf(0.25).head).toBe('Walnut — 4/4 (1/4" parts)');
     expect(labelOf(3.75).head).toBe('Walnut — 16/4 (3-3/4" parts)');
   });
-  it('a hair past 16/4 has no class: its own line and the note', () => {
-    const r = labelOf(3.75 + 1 / 64);
-    expect(r.head).toBe('Walnut — 3-3/4"');
-    expect(r.notes).toEqual(['Walnut — 3-3/4": thicker than 16/4 planes to, priced at its own thickness']);
+  it('a part reading past 16/4 has no class: its own line and the note; a hair over that still reads 3-3/4" is 16/4', () => {
+    const r = labelOf(3.75 + 1 / 16);
+    expect(r.head).toBe('Walnut — 3-13/16"');
+    expect(r.notes).toEqual(['Walnut — 3-13/16": thicker than 16/4 planes to, priced at its own thickness']);
+    expect(labelOf(3.75 + 1 / 64).head).toBe('Walnut — 16/4 (3-3/4" parts)');
   });
   it('metric reads whole mm: a 21 mm part and 13/16" (20.64 mm) are both 4/4', () => {
     expect(labelOf(21 / 25.4, METRIC).head).toBe('Walnut — 4/4 (21 mm parts)');
     expect(labelOf(13 / 16, METRIC).head).toMatch(/^Walnut — 4\/4 /);
   });
-  it('every class edge: the surfaced thickness is that class, a hair over the next', () => {
+  it('every class edge: the surfaced thickness is that class, a sixteenth over the next', () => {
     const edges: [number, string, string][] = [[13, '4/4', '5/4'], [17, '5/4', '6/4'], [21, '6/4', '8/4'], [28, '8/4', '10/4'], [35, '10/4', '12/4'], [44, '12/4', '16/4']];
     for (const [sixteenths, at, over] of edges) {
       expect(labelOf(sixteenths / 16).head).toMatch(new RegExp(`^Walnut — ${at.replace('/', '\\/')} `));
-      expect(labelOf(sixteenths / 16 + 1 / 64).head).toMatch(new RegExp(`^Walnut — ${over.replace('/', '\\/')} `));
+      expect(labelOf(sixteenths / 16 + 1 / 64).head).toMatch(new RegExp(`^Walnut — ${at.replace('/', '\\/')} `));
+      expect(labelOf((sixteenths + 1) / 16).head).toMatch(new RegExp(`^Walnut — ${over.replace('/', '\\/')} `));
     }
   });
 });
@@ -76,19 +80,19 @@ describe('Buying a board-foot material rough', () => {
     expect(p.entries[0]!.notes).toEqual(['Walnut — 4": thicker than 16/4 planes to, priced at its own thickness']);
   });
 
-  it('classes are per BOARD: 13/16" and 21 mm share a cut-list group but not a class, in either order', () => {
-    // Both print 13/16" at 1/16", so the cut list holds them in ONE group; 21 mm = 0.8268" is past 13/16", so 5/4.
-    // 4/4: 288 in² x 1" = 288 in³ = 2.00 bd ft, x 1.3 = 2.60, $26.00. 5/4: 288 in² x 1.25" = 360 in³ = 2.50 bd ft, x 1.3 = 3.25, $32.50.
+  it('13/16" and 21 mm, which print alike and share a cut-list group, share the 4/4 class too, in either order', () => {
+    // Both print 13/16" at 1/16", so the cut list holds them in ONE group; 21 mm = 0.8268" reads 13/16", so it fits 4/4 (the
+    // user's ruling 2026-12-14: a thickness that reads the same counts as fitting; before it, 21 mm was 5/4).
+    // 4/4: (288 + 288) in² x 1" = 576 in³ = 4.00 bd ft, x 1.3 = 5.20, $52.00.
     for (const order of [[13 / 16, 21 / 25.4], [21 / 25.4, 13 / 16]] as const) {
       const doc = docOf([walnut('a', order[0]), walnut('b', order[1])]);
       expect(buildCutList(doc).groups.filter((g) => g.material === 'walnut')).toHaveLength(1);
       const bought = new Map<string, number>();
       const p = buy(doc, shopWith({ walnut: W() }), bought);
       expect(p.entries[0]!.lines).toEqual([
-        'Walnut — 4/4 (13/16" parts): buy 2.60 bd ft (2.00 bd ft at 4/4 × 1.3) · $26.00',
-        'Walnut — 5/4 (13/16" parts): buy 3.25 bd ft (2.50 bd ft at 5/4 × 1.3) · $32.50',
+        'Walnut — 4/4 (13/16" parts): buy 5.20 bd ft (4.00 bd ft at 4/4 × 1.3) · $52.00',
       ]);
-      expect(bought.get('walnut')).toBeCloseTo((288 + 360) * 1.3, 9);
+      expect(bought.get('walnut')).toBeCloseTo(576 * 1.3, 9);
     }
   });
 
