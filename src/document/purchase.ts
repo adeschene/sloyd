@@ -616,7 +616,12 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       const fit = thicknesses.filter((th) => thickEnough(th, part.thickness, units)
         && stock.some((s) => Math.abs(s.thickness - th) <= EPS && fitsStock(s0.length, s.length, units) && fitsStock(s0.width, s.width, units)));
       if (fit.length === 0) {
-        note(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — its ${stored} glue-up strips are ${formatSize([s0.width, s0.length], units)}`, part);
+        // The real cause, in the derived path's words (fu 1074); the strip size only when a thickness is thick enough but no
+        // size holds a strip.
+        const why = stock.length === 0 ? `no ${label.toLowerCase()} sizes listed`
+          : !thicknesses.some((th) => thickEnough(th, part.thickness, units)) ? 'too thick'
+          : `its ${stored} glue-up strips are ${formatSize([s0.width, s0.length], units)}`;
+        note(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — ${why}`, part);
         unplaceable += 1;
         return;
       }
