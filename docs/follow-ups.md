@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Session 2026-12-14b (fu 1050 (a)–(c), the Rough sizes table's minors; the user: "go ahead with 1050"):** FIXED on branch `rough-sizes-1050`, no schema change; browser check 3/3 PASS; not merged or deployed. Owed: the copy review fu 1073.
+- **Session 2026-12-14b (fu 1050 (a)–(c), the Rough sizes table's minors; the user: "go ahead with 1050", then "Wording approved, merge and deploy"):** DEPLOYED 2026-12-14 (merge `8d79d5d2` of `rough-sizes-1050`, `index-BsfsgWp9.js`), no schema change; browser check 3/3 PASS. Copy review fu 1073 CLOSED (all three approved). Owed: nothing.
 - **Session 2026-12-14 (fu 1067, a picked peg wood; the user: "go ahead with 1067", spec and plan approved, "go subagent-driven", then "Yes, go ahead"):** DEPLOYED 2026-12-14 (merge `51f6a521`, `index-5A-P9ePm.js`, SCHEMA 60). Copy review fu 1070 CLOSED 2026-12-14 (all three kept); fu 1072 DEPLOYED 2026-12-14 (merge `16adc06e`, `index-D0-oMwlh.js`, the note `pegSheetNote`). Owed: the note's wording, `Plywood can't be split into pegs: pick a solid wood.` (a draft; the user ruled on its width, not its words), for a later copy review.
 - **Session 2026-12-13m (fu 1069, one builder for the thin-piece blocks; the user picked it from the open list):** DEPLOYED 2026-12-13 (merge `6eb87e96` of `thin-blocks-1069`, `index-hEaxSOhP.js`, the user's "merge and deploy"), no schema change, output byte-identical by capture. Owed: nothing.
 - **Session 2026-12-13l (fu 1068, the peg copy review; the user: "go ahead with 1068", then "yes, build both changes" on Claude's two proposals):** DEPLOYED 2026-12-13 (merge `d9172b69` of `copy-1068`, `index-gT143Zn3.js`), no schema change: `drive through a <D> dowel plate`; `split or rip the pegs square, the grain running straight along their length`. Owed: nothing.
@@ -14024,6 +14024,7 @@ thickness.`, `Rough sizes 1 and 3 are bought at the same thickness.`), its field
 (still in `refused`, so Save stays off). Mutated: exact comparison, sorted judging, the section line removed, marking removed, the
 refusal back in the shared chain (caught by a shown-once assertion added for it), the table flag folded into `ok`, the whole-value
 flag doubled, the prices notice on a table failure: each red. (d) left as is (only if ruling P1 changes). New words: fu 1073. Browser check 3/3 PASS on the dev server (`docs/browser-verification-rough-sizes-1050.md`; the user's stored prices copied and restored byte for byte, with their word).
+**Status:** DEPLOYED 2026-12-14 (merge `8d79d5d2` of `rough-sizes-1050`, `index-BsfsgWp9.js`); (d) stays left as is.
 
 **1051. Copy review: Add false front (fu 641).** Claude's drafts:
 - The section is `False front` (collapsed, `▸`).
