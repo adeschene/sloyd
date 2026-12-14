@@ -1416,6 +1416,8 @@ src/
 │                         in place of planing (fu 558 second half): a part placed on a board at `t` (not edging, a thin piece or an end-grain
 │                         stand-in, `place(…, standIn)`) gets `gluePlan(…, below = t)`'s plans as options, the BOARD its default pick; the same
 │                         price loop decides; the note `… — cheaper than planing <t> stock` (`inPlaceTexts`)
+│                         the joint switch (fu 558 second half, final review I2): after the one-at-a-time pass, thinnest first, every
+│                         glued entry offering a pick at `u` moves there together, kept only if both priced and strictly cheaper
 │                         face lamination (fu 559): laminatePlan (private; ONLY where the reason is `too thick`, under the strips' gate) — N equal
 │                         layers of one stock thickness, the glue allowances on length and width, N the fewest whose stack is `thickEnough`
 │                         (≤ GLUE_MAX_STRIPS); default the least to plane off, a tie to fewer layers; the same `GluePlan` shape, so it joins the
