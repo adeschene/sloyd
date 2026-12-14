@@ -1,5 +1,5 @@
 import type { Board, FlatDocument, SheetStock, SloydDocument, TapeBand } from './types';
-import { GLUE_MAX_STRIPS, GLUE_TAG, glueStrips, type GlueAllowances } from './glueStrips';
+import { GLUE_MAX_STRIPS, GLUE_TAG, glueStrips, glueUpStrips, stockFace, type GlueAllowances } from './glueStrips';
 import { cutStock, tapeRuns } from './banding';
 import { MATERIALS, isCustomMaterialId, isSheetGood } from './types';
 import type { HardwareTotal } from './hardware';
@@ -581,6 +581,13 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     return [`${part.name} (${partDims(part, units)}): glue up from ${pick.strips.length} strips, ${formatSize([strip.thickness, strip.width, strip.length], units)}`
       + ` — cheaper than planing ${tradeLength(t, units)} stock`, ...(plane === null ? [] : [plane])];
   };
+  // A STORED glue-up's notes at its picked thickness (fu 556): the woodworker's strips, then planing them when the stock reads thicker.
+  const storedTexts = (part: Board, pick: Pick) => {
+    const strip = pick.strips[0]!;
+    const plane = planeText(part, pick.thickness);
+    return [`${part.name} (${partDims(part, units)}): glue up from ${pick.strips.length} strips, ${formatSize([strip.thickness, strip.width, strip.length], units)}`
+      + ' — as set on the part', ...(plane === null ? [] : [plane])];
+  };
   const pushGlued = (part: Board, plan: GluePlan, texts: (pick: Pick) => string[]) => {
     const pick = { thickness: plan.thickness, strips: plan.strips };
     const t = texts(pick);
@@ -599,6 +606,24 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   // a refusal note. `standIn`: an end-grain block or panel (fu 561), whose stock the end-grain rule chose; never glued for price.
   const place = (part: Board, standIn = false) => {
     const f = grainFootprint(part);
+    // A STORED glue-up (stored glue-up spec §4, fu 556) governs its part before anything is derived: its N strips at every
+    // thickness thick enough with a size holding one, thinnest the default, the price loop and the joint switch choosing among
+    // them; the count never changes. None → its own refusal, never a derived glue-up, a board or gluing in place of planing.
+    const stored = standIn || edging.has(part.id) || thinPiece(part.id) ? null : glueUpStrips(part);
+    if (stored !== null) {
+      const strips = glueStrips(part, stored, shopStock);
+      const s0 = strips[0]!;
+      const fit = thicknesses.filter((th) => thickEnough(th, part.thickness, units)
+        && stock.some((s) => Math.abs(s.thickness - th) <= EPS && fitsStock(s0.length, s.length, units) && fitsStock(s0.width, s.width, units)));
+      if (fit.length === 0) {
+        note(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — its ${stored} glue-up strips are ${formatSize([s0.width, s0.length], units)}`, part);
+        unplaceable += 1;
+        return;
+      }
+      const others = fit.slice(1).map((th) => ({ thickness: th, strips: glueStrips(part, stored, shopStock) }));
+      pushGlued(part, { thickness: fit[0]!, across: f.h, strips, others }, (pick) => storedTexts(part, pick));
+      return;
+    }
     const thick = thicknesses.filter((t) => thickEnough(t, part.thickness, units));
     // The thinnest stock at least as thick as the part ON WHICH SOME SIZE HOLDS ITS FOOTPRINT (spec §3.2,
     // amended in the plan): a 10"-wide 3/4" shelf comes from 1x12 stock even when the 3/4" list stops at 1x8.
@@ -905,6 +930,11 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
       return entry;
     }
     if (buying.mode === 'board-foot' && !isSheetGood(m)) {
+      // A stored glue-up's strips (fu 556) for the Labels sheet, in both board-foot paths (before the rough branch returns).
+      for (const b of stock.slice(0, doc.boards.length)) {
+        const n = b.material === m ? glueUpStrips(b) : null;
+        if (n !== null) glueUps.push({ partId: b.id, pieces: glueStrips(b, n, doc.stock) });
+      }
       const price = buying.pricePerBoardFoot;
       let sum = 0;
       // `basis` names what the board feet before waste are: `net` (finished volume), or on a rough line `at 4/4` (the tallied
@@ -949,9 +979,10 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
             const b = byId.get(id);
             if (b === undefined) continue;
             const q = roughFor(table, b.thickness, doc.units);
-            if (q === null) { thick += b.length * b.width * b.thickness; any = true; continue; }
+            // A stored glue-up (fu 556) buys its strips' area, allowances included (`stockFace`); any other board its own.
+            if (q === null) { thick += stockFace(b, doc.stock) * b.thickness; any = true; continue; }
             const e = byClass.get(q) ?? { area: 0, thicknesses: new Set<number>() };
-            e.area += b.length * b.width;
+            e.area += stockFace(b, doc.stock);
             e.thicknesses.add(b.thickness);
             byClass.set(q, e);
           }
