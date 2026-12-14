@@ -1,7 +1,7 @@
 import { ShapeUtils, Vector2 } from 'three';
 import {
   angleCutValues, axialOffset, axisFrame, boardExtents, bodyPlanes, clipPlan, clipPolygon, CUT_GEOMETRY_KEYS, DIMENSION_ORDER,
-  HOLE_EPS, holeBottom, holeInStock, holePieces, holePrism, stockChecks, holeRing, holeRowValues, curveValues, holeTouches, holeTouchesBox, isSheetGood, minusPrism, ringInside, spanToWorldOffset, tiltedHole, toWorldOffset,
+  HOLE_EPS, holeBottom, holeInStock, holePieces, pieceRole, holePrism, stockChecks, holeRing, holeRowValues, curveValues, holeTouches, holeTouchesBox, isSheetGood, minusPrism, ringInside, spanToWorldOffset, tiltedHole, toWorldOffset,
   wholeBoard, arcChords, curveOutline, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, localSegments, SMOOTH_EPS, unionLoops, uvDims,
 } from '../document/document';
 import type { Board, Body, BodyFace, CurveCut, Hole, LocalArc, P2, Plane, Region, Span, StockChecks, V3 } from '../document/document';
@@ -1025,8 +1025,10 @@ function ringsClear(discs: readonly [V3, number][], rings: readonly (readonly V3
  * is returned as it came, so a headless part runs exactly the code it always did.
  */
 function cuttingPieces(holes: readonly Hole[]): readonly Hole[] {
-  if (!holes.some((h) => h.head)) return holes;
-  return holes.flatMap((h) => (h.head ? holePieces(h).filter((p) => p.depth > HOLE_EPS) : [h]));
+  // A pointed hole cuts by its pieces too (pointed bottoms spec §7): its cone punches a seam it crosses.
+  const many = (h: Hole) => h.head !== undefined || h.point !== undefined;
+  if (!holes.some(many)) return holes;
+  return holes.flatMap((h) => (many(h) ? holePieces(h).filter((p) => p.depth > HOLE_EPS) : [h]));
 }
 
 /**
@@ -1305,6 +1307,30 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     }
   };
   const radialFacet = (mid: V3) => vecOf(inward(mid));
+  // A pointed hole's cone (pointed bottoms spec §7) in place of its bottom disc: one triangle per ring edge, from the bore's
+  // far ring (the SAME vertex array as the wall's) to the apex. Normals as the countersink's cone, (inward + slope·dir·e_a)
+  // / √(1 + slope²), slope = −r / reach; the apex vertex takes its facet's normal (the radial is undefined on the axis).
+  const cone = (base: V3[], pt: Hole, plan: Plane[][]) => {
+    const apex: V3 = [pt.centre[0], pt.centre[1], pt.centre[2]];
+    apex[a] += h.dir * pt.depth;
+    const slope = -pt.radius / pt.depth;
+    const m = Math.hypot(1, slope);
+    const nOf = (dir: V3): V3 => { const n: V3 = [dir[0], dir[1], dir[2]]; n[a] += slope * h.dir; return vecOf([n[0] / m, n[1] / m, n[2] / m]); };
+    const apexW = offsetOf(apex);
+    for (let k = 0; k < base.length; k += 1) {
+      const k1 = (k + 1) % base.length;
+      const mid: V3 = [0, 1, 2].map((i) => (base[k]![i]! + base[k1]![i]!) / 2) as V3;
+      const fw = nOf(inward(mid));
+      const tri = [base[k]!, base[k1]!, apex];
+      const ns = [nOf(inward(base[k]!)), nOf(inward(base[k1]!)), fw];
+      for (const ps of plan) {
+        if (ps.length === 0) { emit([offsetOf(base[k]!), offsetOf(base[k1]!), apexW], ns, fw); continue; }
+        const piece = clip(tri, ps);
+        if (piece.length) emit(piece.map(offsetOf), piece.map((p) => (p === apex ? fw : nOf(inward(p)))), fw);
+      }
+    }
+  };
+  const pointPiece = h.point !== undefined ? holePieces(h).find((p) => pieceRole(p) === 'point') ?? null : null;
   // A CAM (cam-and-bolt spec §5.1; square, blind, headless by the recogniser's clause 1): the usual wall and bottom, except
   // the columns the bolt's intersection loop reaches. Those are a WINDOW, triangulated in the wall's unrolled plane
   // (θ·R about the cam's axis from the direction back toward the bolt's mouth, t the depth from the mouth) with the loop as
@@ -1556,7 +1582,9 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
   if (h.head) {
     // A headed bore (counterbores spec §6.1; never tilted): the head's wall, a counterbore's annulus at its depth, then
     // the bore's wall and bottom. Each piece's quads clipped on their own rings when the hole is faulted.
-    const [head, bore] = holePieces(h) as [Hole, Hole];
+    const ps = holePieces(h);
+    const head = ps.find((p) => pieceRole(p) === 'head')!;
+    const bore = ps.find((p) => pieceRole(p) === 'bore')!;
     const hasBore = bore.depth > HOLE_EPS;   // a through head reaching the far face (too-deep, kept) leaves no bore
     const boreTop = holeRing(bore, 0);
     const headTop = holeRing(head, 0);
@@ -1582,7 +1610,8 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
       const boreFar = holeRing(bore, bore.depth);
       const plan = planFor([...boreTop, ...boreFar]);
       band(boreTop, boreFar, wallNormal, radialFacet, plan);
-      if (!h.through) disc(boreFar, plan);
+      if (pointPiece) cone(boreFar, pointPiece, planFor([...boreFar, ...holeRing(pointPiece, pointPiece.depth)]));
+      else if (!h.through) disc(boreFar, plan);
     }
   } else if (h.mate?.role === 'cam') {
     // A BOLT (cam-and-bolt spec §5.1): its wall runs from the mouth ring to the intersection loop on the cam's wall, index-
@@ -1605,7 +1634,8 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     const far = !tilt ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
     const plan = planFor([...top, ...far]);
     band(top, far, wallNormal, radialFacet, plan);
-    if (!h.through) disc(far, plan);
+    if (pointPiece) cone(far, pointPiece, planFor([...far, ...holeRing(pointPiece, pointPiece.depth)]));
+    else if (!h.through) disc(far, plan);
   }
   const { groups, out: [positions, normals, uvs] } = packGroups(byMaterial.map((m) => [m.pos, m.nor, m.uv]));
   return { positions: positions!, normals: normals!, uvs: uvs!, groups };

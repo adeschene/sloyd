@@ -150,6 +150,9 @@ export interface HoleRow {
   headDepth?: number;
   /** Spec §3.1: a countersink's included angle in degrees, 82 or 90. Countersink only. */
   headAngle?: 82 | 90;
+  /** Schema 62 (pointed bottoms spec §3, fu 334): a twist bit's 118° cone past `depth` (which stays the full-diameter
+   *  depth). Present only as `true`; a flat row has NO `point` key. Used only where `pointHonoured` says (spec §6). */
+  point?: true;
 }
 
 /**

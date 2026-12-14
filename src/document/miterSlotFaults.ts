@@ -1,9 +1,9 @@
 import type { BandType, Board, CutFrom, Dimension, MiterSlot, Region } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
-import { boardHoles, holeEnvelope, HOLE_EPS } from './holes';
+import { holeEnvelope, HOLE_EPS } from './holes';
 import { boreHull, convexPiece, dot, hullsMeet, piecesMinusBox, prismPlanes, type ConvexPiece, type Hull } from './hulls';
-import { stockChecks } from './holeFaults';
+import { honouredHoles, stockChecks } from './holeFaults';
 import { bandRegions, featureTouchesBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
@@ -145,7 +145,7 @@ export function slotMeets(b: Board, hull: Hull, box: Region, o: {
   exceptSlot?: string; exceptKey?: string; exceptFaceSlot?: string;
 }): boolean {
   const hulls = [
-    ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
+    ...honouredHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
     ...mortiseHulls(b),
     ...miterSlotsOf(b).filter((x) => x.id !== o.exceptSlot && finiteSlot(x)).flatMap((x) => slotHull(b, x) ?? []),
     ...(hasMiterKeys(b) ? miterKeysOf(b).filter((x) => x.id !== o.exceptKey && finiteKey(x)).flatMap((x) => keyHull(b, x) ?? []) : []),

@@ -4,8 +4,8 @@ import { clippedRegion } from './cuts';
 import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
-import { camFloorPast, camPartners } from './camBolt';
-import { HOLE_EPS, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole } from './holes';
+import { camFloorPast, camPartners, camRowIds } from './camBolt';
+import { HOLE_EPS, boardHoles, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -25,6 +25,8 @@ export interface HoleFault {
   /** meets-hole, a cam-and-bolt NEAR MISS (fu 599, `camFloorPast`): the bolt's centre line is at or past the cam's floor. `past` the depth the cam
    *  must strictly exceed (inches; every depth in `(past, max]` pairs), `max` the deepest it can be and stay blind (too-deep's bound). Only for the refusal's words. */
   camFloor?: { past: number; max: number };
+  /** too-deep on a pointed hole (pointed bottoms spec §5): its note names the point. Absent otherwise. */
+  point?: true;
 }
 
 const idx = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
@@ -401,8 +403,14 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
     const far = tiltedHole(h) ? holeBottom(h) : holeRing(h, h.depth);
     return [{ walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] }];
   }
+  // Pointed bottoms spec §7: a pointed hole's void ends in its cone, a piece from the bore's far ring to the apex (the far
+  // ring repeated as the apex: the wall's quads fold to triangles), opening into the bore with no cap between them.
+  const pt = h.point !== undefined ? holePieces(h).find((p) => pieceRole(p) === 'point')! : null;
+  const coneVoid = (base: V3[]): VoidPiece => ({ walls: [base, holeRing(pt!, pt!.depth)], caps: [] });
   if (h.head) {
-    const [head, bore] = holePieces(h) as [Hole, Hole];
+    const ps = holePieces(h);
+    const head = ps.find((p) => pieceRole(p) === 'head')!;
+    const bore = ps.find((p) => pieceRole(p) === 'bore')!;
     const mouth = holeRing(head, 0);
     const step = holeRing(head, head.depth);
     const bored = bore.depth > HOLE_EPS;
@@ -410,6 +418,7 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
     const boreMouth = holeRing(bore, 0);
     const boreFar = holeRing(bore, bore.depth);
     const headCaps: VoidCap[] = head.tip !== undefined ? [{ outer: mouth }] : [{ outer: mouth }, { outer: step, inner: boreMouth }];
+    if (pt) return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [] }, coneVoid(boreFar)];
     return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [{ outer: boreFar }] }];
   }
   const mouth = holeRing(h, 0);
@@ -417,6 +426,7 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
   if (groove) return camGrooveVoid(h, mouth, groove);
   if (h.mate?.role === 'cam') return [{ walls: [mouth, camLoop(h)], caps: [{ outer: mouth }] }];
   const far = !tiltedHole(h) ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
+  if (pt) return [{ walls: [mouth, far], caps: [{ outer: mouth }] }, coneVoid(far)];
   return [{ walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] }];
 }
 
@@ -474,6 +484,39 @@ export function entryWoodDepth(board: Board, r: HoleRow): number | undefined {
 
 /** A single-hole row's bore and its entry through an end cut's face (`cutEntry`), or null: `entryWoodDepth`'s lookup, shared
  *  with the bench line's miter-face position (`holeText` `miterFaceWhere`). `r` is judged whether or not `board.holes` holds it. */
+/**
+ * THE point decider (pointed bottoms spec §6): a stored point is used only on a row that is blind and straight
+ * (`pointCandidate`, the row half), not cam-paired (`camRowIds`: ANY hole of the row paired, so a partly paired row is flat
+ * through and through) and not entering through an end cut (`rowEntry`: square or tilted). Asked with `row` on the board (an
+ * edit or an add in hand replaces or joins its stored row). Text, Properties and `honourPoints` read it; nothing re-derives it.
+ */
+export function pointHonoured(board: Board, row: HoleRow): boolean {
+  if (!pointCandidate(row)) return false;
+  const b = { ...board, holes: [...board.holes.filter((r) => r.id !== row.id), row] };
+  return !camRowIds(b).has(row.id) && (b.angleCuts.length === 0 || rowEntry(b, row) === null);
+}
+
+/** `holes` (instances of `board`'s rows) with every point `pointHonoured` refuses dropped: such a hole is copied without
+ *  `point`, every other is the SAME object, and a list with nothing to drop is returned as it came (inv 50, identity).
+ *  THE one place instances lose a point: `partGeometry`, `holeFaults` and every other instance reader go through it. */
+function honourPoints(board: Board, holes: readonly Hole[]): Hole[] {
+  if (!holes.some((h) => h.point !== undefined)) return holes as Hole[];
+  const drop = new Set<string>();
+  for (const id of new Set(holes.flatMap((h) => (h.point !== undefined ? [h.row] : [])))) {
+    const r = board.holes.find((x) => x.id === id);
+    if (!r || !pointHonoured(board, r)) drop.add(id);
+  }
+  if (drop.size === 0) return holes as Hole[];
+  return holes.map((h) => {
+    if (h.point === undefined || !drop.has(h.row)) return h;
+    const { point: _p, ...flat } = h;
+    return flat;
+  });
+}
+
+/** Every row's holes (`boardHoles`), points honoured (`honourPoints`): what every reader outside `holes.ts` takes. */
+export const honouredHoles = (board: Board): Hole[] => honourPoints(board, boardHoles(board));
+
 export function rowEntry(board: Board, r: HoleRow): { h: Hole; e: CutEntry } | null {
   if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return null;
   const h = holeInstances(board, r)[0]!;
@@ -659,7 +702,8 @@ export function tooDeep(board: Board, h: Hole): boolean {
   if (h.head && h.through) return holeEnvelope(h)[0]!.depth > board[h.axis] - HOLE_EPS;
   if (h.through) return false;
   if (tiltedHole(h)) return h.reach + (h.radius * tanOf(h)) / lenOf(h) > board[h.axis] - HOLE_EPS;
-  return h.depth > board[h.axis] - HOLE_EPS;
+  // Pointed bottoms spec §4: a pointed hole's TIP decides (depth + coneReach), closed as the flat floor is.
+  return h.depth + (h.point ?? 0) > board[h.axis] - HOLE_EPS;
 }
 
 /** too-shallow (ruling T2d): a blind TILTED bore whose bottom disc reaches back to the entry face — its uphill rim,
@@ -696,8 +740,12 @@ export function holeInStock(board: Board, h: Hole, checks: StockChecks = stockCh
  */
 export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boolean }): HoleFault[] {
   board = geometryBoard(board);
-  const mine = holeInstances(board, row);
-  const others = board.holes.filter((r) => r.id !== row.id).flatMap((r) => holeInstances(board, r));
+  // Pointed bottoms spec §6: a point the row does not honour is judged flat (`honourPoints`, with `row` on the board).
+  const judged = { ...board, holes: [row, ...board.holes.filter((r) => r.id !== row.id)] };
+  const all = honourPoints(judged, [...holeInstances(board, row), ...board.holes.filter((r) => r.id !== row.id).flatMap((r) => holeInstances(board, r))]);
+  const mineCount = holeInstances(board, row).length;
+  const mine = all.slice(0, mineCount);
+  const others = all.slice(mineCount);
   const checks = stockChecks(board);
   const partners = opts?.camPairs === false ? undefined : camPartners([...mine, ...others]);
   // Each hole's entry, once (`row` may not be on the board: its own count decides; the others are the board's rows).
@@ -721,7 +769,7 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     }
     // Apron tenons spec §6: a bore meeting one of the part's mortises (`boreMeetsMortise`, `mortiseFaults`' own `meets` test).
     if (boreMeetsMortise(board, h)) out.push({ index: h.index, kind: 'meets-mortise' });
-    if (tooDeep(board, h)) out.push({ index: h.index, kind: 'too-deep' });
+    if (tooDeep(board, h)) out.push(h.point !== undefined ? { index: h.index, kind: 'too-deep', point: true } : { index: h.index, kind: 'too-deep' });
     // too-shallow is not judged on a tilted entering bore (spec §4): its entry face is the miter, and §3.1's strict crossing
     // condition is its analogue.
     if (!woodEntry(h, e) && tooShallow(h)) out.push({ index: h.index, kind: 'too-shallow' });

@@ -2,7 +2,7 @@ import type { BandType, Board } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
-import { camGroove, camGrooveRims, camLoop, FLOOR_SNAP, HOLE_EPS, holeBottom, holePieces, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
+import { camGroove, camGrooveRims, camLoop, FLOOR_SNAP, HOLE_EPS, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type Hole } from './holes';
 import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
@@ -53,7 +53,11 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
     if (h.mate && !h.head && !tiltedHole(h)) return h.mate.role === 'cam' ? boltLines(h, P, toward, inside(h)) : camLines(h, P, toward, inside(h));
     if (tiltedHole(h)) return tiltedLines(h, P, toward, inside(h), b.angleCuts.length > 0 ? cutEntry(b, h) : null);
     // A bore entering through an end cut's face (aprons spec §3.4) draws its mouth on the cut plane; every other hole is as ever.
-    return h.head ? headedLines(h, P, toward, inside(h)) : squareLines(h, P, toward, inside(h), true, b.angleCuts.length > 0 ? cutEntry(b, h) : null);
+    if (h.head) return headedLines(h, P, toward, inside(h));
+    const l = squareLines(h, P, toward, inside(h), true, b.angleCuts.length > 0 ? cutEntry(b, h) : null);
+    if (h.point === undefined) return l;
+    // Pointed bottoms spec §7: the bore as before, then the cone's two generators to the apex (no rim of its own).
+    return { rims: l.rims, walls: [...l.walls, ...pointLines(holePieces(h).find((p) => pieceRole(p) === 'point')!, P, toward, inside(h))] };
   });
   return [...lines.flatMap((l) => l.rims), ...lines.flatMap((l) => l.walls)];
 }
@@ -344,6 +348,7 @@ function headedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
   const walls: Line[] = [];
   for (const [i, p] of holePieces(h).entries()) {
     if (p.depth <= 0) continue;
+    if (pieceRole(p) === 'point') { walls.push(...pointLines(p, P, toward, clean)); continue; }
     const l = p.tip !== undefined ? coneLines(p, P, toward, clean) : squareLines(p, P, toward, clean, i === 0);
     rims.push(...l.rims);
     walls.push(...l.walls);
@@ -374,6 +379,16 @@ function coneLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolea
     }
   }
   return { rims, walls };
+}
+
+/** A pointed hole's cone piece (pointed bottoms spec §7): no rim (its base is the bore's far rim, drawn by the bore; its apex
+ *  is a point), and the two silhouette generators from radius r at the base to the apex — hidden in the elevations, left out
+ *  under visibleOnly (`clean`) as a clean hole's walls are. */
+function pointLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean): Line[] {
+  const { C, A, r } = frameLines(h, P, toward);
+  if (!r || clean) return [];
+  const apex: Vec3 = [C[0] + A[0]!, C[1] + A[1]!, C[2] + A[2]!];
+  return [1, -1].map((s) => ({ A: [C[0] + s * r[0]!, C[1] + s * r[1]!, C[2] + s * r[2]!] as Vec3, E: apex, row: h.row }));
 }
 
 /** A square piece's world frame from mapped points only: centre C, axis A (mouth to far rim), the silhouette radial r (length

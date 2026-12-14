@@ -6,7 +6,8 @@ import { stretchCut } from './cuts';
 import { rebaseAngleCuts, rebaseCurves, rebaseProfiles } from './resizeEnd';
 import { rebaseHoles } from './holeRebase';
 import { hasCompoundCut, throughOf, touchedRegion } from './angleCuts';
-import { holeInstances, holeRegion } from './holes';
+import { holeRegion } from './holes';
+import { honouredHoles } from './holeFaults';
 import { curveOutline, uvDims } from './curves';
 import { endPos, runDim } from './profiles';
 import { tenonZone } from './roundTenons';
@@ -127,10 +128,13 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
 
   // Hole rows: the pitch can't stretch (S2). A row's span is every bore's box (`holeRegion`), so a row bored into the
   // end face that moves is far and keeps its numbers (`rebaseHoles` never shifts a `face === d` row).
+  // Every hole once, a cam-paired hole's stored point dropped (pointed bottoms spec §6: judged flat).
+  const bores = honouredHoles(b);
   const rowSide = b.holes.map((r) => {
     let lo = Infinity;
     let hi = -Infinity;
-    for (const h of holeInstances(b, r)) {
+    for (const h of bores) {
+      if (h.row !== r.id) continue;
       const [a, z] = holeRegion(h)[d];
       lo = Math.min(lo, a);
       hi = Math.max(hi, z);

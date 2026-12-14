@@ -1,5 +1,6 @@
 import { materialKind, type Board, type Cut, type CutFrom, type Dimension, type Region, type Span } from './types';
-import { boardHoles, insideHole } from './holes';
+import { honouredHoles } from './holeFaults';
+import { insideHole } from './holes';
 import { inMortiseAir, mortiseShapes } from './mortises';
 import { rectTenonWaste } from './rectTenons';
 import { CURVE_EPS, isAir, spanOf, uvDims, type ViewCurve } from './curves';
@@ -330,7 +331,7 @@ export function stockProbe(board: Board): (p: Point) => boolean {
   const planes = board.angleCuts.flatMap((c) => { const h = keptHalfSpace(board, c); return h ? [h] : []; });
   const kept = (p: Point) => planes.every((h) => h.n[0] * p.length + h.n[1] * p.width + h.n[2] * p.thickness + h.d >= -1e-9);
 
-  const holes = boardHoles(board);
+  const holes = honouredHoles(board);
   // Mortises (apron tenons spec §5.2): the mouth is air, as a hole's. A part with no key builds none.
   const mortises = board.mortises && board.mortises.length > 0 ? mortiseShapes(board) : [];
   // A rect tenon's waste (the stock past its shoulder, outside its section) is air; null without one building.

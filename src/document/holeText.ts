@@ -1,11 +1,11 @@
 import type { Board, CutFrom, Dimension, HoleRow } from './types';
-import { MM_PER_INCH, formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
+import { MM_PER_INCH, ceilToTick, formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
 import { endWord } from './checkedText';
 import { faceName } from './angleText';
-import { acrossOf } from './holes';
+import { acrossOf, coneReach } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
-import { entryWoodDepth, holeFaults, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
+import { entryWoodDepth, holeFaults, pointHonoured, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
 import { tiltedHole } from './holes';
 import { miterFacePoint, slotFace } from './miterSlots';
 import type { ProfileKind } from './profiles';
@@ -33,7 +33,9 @@ export function holeFaultText(f: HoleFault, r: HoleRow): string {
     case 'off-flat': return `hole ${n} sits where a cut has removed the wood`;
     case 'meets-hole': return `hole ${n} meets ${f.other!.row === r.id ? `hole ${f.other!.index + 1}` : 'a hole of another row'}`;
     case 'meets-mortise': return `hole ${n} meets a mortise`;
-    case 'too-deep': return r.head && r.depth === 'through' ? `the ${r.head} runs through the ${r.face}` : `the holes are deeper than the ${r.face}`;
+    case 'too-deep':
+      if (f.point) return `the point runs through the ${r.face}`;   // pointed bottoms spec §5
+      return r.head && r.depth === 'through' ? `the ${r.head} runs through the ${r.face}` : `the holes are deeper than the ${r.face}`;
     case 'too-shallow': return 'too shallow for its angle';
   }
 }
@@ -103,7 +105,7 @@ export function holeLengthText(v: number, units: Units, kind: 'diameter' | 'pitc
 export function holeLine(board: Board, r: HoleRow, units: Units): string {
   const face = miterFacePlace(board, r);
   const base = face?.square ? squareDowelLine(board, r, units, face)
-    : holeLineBase(face ? r : atTrueMouth(board, r), units, entryInWood(board, r), miterFaceWhere(board, r, units));
+    : holeLineBase(face ? r : atTrueMouth(board, r), units, entryInWood(board, r), miterFaceWhere(board, r, units), pointHonoured(board, r));
   const faults = distinctFaults(holeFaults(board, r));
   if (faults.length === 0) return base;
   return `${base} — check: ${holeFaultText(faults[0]!, r)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
@@ -155,10 +157,14 @@ export function holeHeadText(r: HoleRow, units: Units): string | null {
 /** A hole's size as the bench line prints it (`1/4" dia × 3/8" deep`; imperial with the mm aside; a head appended after a
  *  comma): ONE home, read by the bench line and the Plans sheet's key lines (feature callouts spec §3). `inWood`: a bore
  *  entering through an end cut's face (`cutEntry`, aprons spec §3.4) prints its depth from the cut face, the one the drill
- *  sets (`… deep from the end cut`); such a bore is headless. Without it, the text is byte for byte as before. */
-export function holeSizeText(r: HoleRow, units: Units, inWood?: number): string {
+ *  sets (`… deep from the end cut`); such a bore is headless. Without it, the text is byte for byte as before. `pointed`
+ *  (pointed bottoms spec §5): the caller's `pointHonoured(board, r)` — a row alone cannot say whether it is cam-paired — and
+ *  then `, pointed (tip …)` follows the depth: depth + coneReach rounded UP to the display grid (`ceilToTick`, a shop fraction
+ *  or whole mm), so the tip never reads shallower than it is. */
+export function holeSizeText(r: HoleRow, units: Units, inWood?: number, pointed = false): string {
   if (inWood !== undefined) return `${diameterText(r.diameter, units)} dia × ${depthText(inWood, units)} deep from the end cut`;
-  const size = `${diameterText(r.diameter, units)} dia × ${r.depth === 'through' ? 'through' : `${depthText(r.depth, units)} deep`}`;
+  const tip = pointed && r.depth !== 'through' ? `, pointed (tip ${formatLength(ceilToTick(r.depth + coneReach(r.diameter), units), units)})` : '';
+  const size = `${diameterText(r.diameter, units)} dia × ${r.depth === 'through' ? 'through' : `${depthText(r.depth, units)} deep`}${tip}`;
   const head = holeHeadText(r, units);
   return head ? `${size}, ${head}` : size;
 }
@@ -280,13 +286,13 @@ function squareDowelLine(board: Board, r: HoleRow, units: Units, p: NonNullable<
     + `${f(p.fromLong)} from the long point and ${f(p.fromSide)} from the ${p.across} ${p.side} ${end(p.across)}`;
 }
 
-function holeLineBase(r: HoleRow, units: Units, inWood?: number, onFace?: string | null): string {
-  return holeLineSquare(r, units, inWood, onFace) + tiltText(r);
+function holeLineBase(r: HoleRow, units: Units, inWood?: number, onFace?: string | null, pointed = false): string {
+  return holeLineSquare(r, units, inWood, onFace, pointed) + tiltText(r);
 }
 
-function holeLineSquare(r: HoleRow, units: Units, inWood?: number, onFace?: string | null): string {
+function holeLineSquare(r: HoleRow, units: Units, inWood?: number, onFace?: string | null, pointed = false): string {
   const f = (n: number) => formatLength(n, units);
-  const size = holeSizeText(r, units, inWood);
+  const size = holeSizeText(r, units, inWood, pointed);
   const where = `in ${holeFaceText(r)}`;
   if (onFace) return `Hole ${size} ${where}, ${onFace}`;            // a single-hole row (only one enters)
   const across = acrossOf(r);

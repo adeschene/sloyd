@@ -3,9 +3,9 @@ import type { V3 } from './angleCuts';
 import type { Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
 import { acrossOf, bitVector, withinTiltBound } from './holeTilt';
-import { boardHoles, holeEnvelope, HOLE_EPS, HOLE_SEGMENTS, mm, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
+import { holeEnvelope, HOLE_EPS, HOLE_SEGMENTS, mm, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
 import { at, boreHull, clipSegment, cross, dot, hullOf, hullsMeet, len, prismPlanes, SIGNS, stadiumRings, unit, type Hull, type Quad } from './hulls';
-import { stockChecks } from './holeFaults';
+import { honouredHoles, stockChecks } from './holeFaults';
 import { bandRegions, featureFloorMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
@@ -557,7 +557,7 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   const mine = piecesHulls(b, m, fr);
   const others = [
     ...mortisesOf(b).filter((o) => o.id !== m.id && finite(o)).flatMap((o) => piecesHulls(b, o)),
-    ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
+    ...honouredHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
   ];
   if (mine.some((x) => others.some((o) => hullsMeet(x, o)))) out.push('meets');
   return out;
@@ -731,7 +731,7 @@ export function mortisePinFaults(b: Board, m: Mortise): MortisePinFault[] {
   const bores = mortisePinHoles(b, m).map(boreHull);
   const others = [
     ...mortisesOf(b).filter((o) => o.id !== m.id && finite(o)).flatMap((o) => piecesHulls(b, o)),
-    ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
+    ...honouredHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
     ...mortisesOf(b).filter((o) => o.id !== m.id && hasMortisePin(o) && pinFinite(o)).flatMap((o) => mortisePinHoles(b, o).map(boreHull)),
   ];
   if (bores.some((bore) => others.some((o) => hullsMeet(bore, o)))) out.push('meets');
