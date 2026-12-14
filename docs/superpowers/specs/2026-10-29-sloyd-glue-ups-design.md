@@ -228,7 +228,7 @@ as it was, with the part `too wide` again.
 - Typed glue allowances (a shop setting, or the document's `stock`).
 - Choosing N, or gluing in place of planing, by price.
 - Face lamination for a part too thick for every stock. (fu 559, built 2026-12-14: `2026-12-14-sloyd-face-lamination-design.md`, equal layers of one thickness.)
-- Scarf or finger-jointed length for a part too long.
+- Scarf or finger-jointed length for a part too long. (fu 560, scarfs built 2026-12-14: `2026-12-14-sloyd-scarf-joints-design.md`, fixed 1:8; finger joints not taken.)
 - End-grain glue-ups (cutting boards).
 - Glue lines on the panel in the viewport and on the Plans sheet.
 - A Labels-sheet sticker per strip.

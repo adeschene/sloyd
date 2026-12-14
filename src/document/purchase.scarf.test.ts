@@ -59,3 +59,17 @@ describe('scarf joints by default (fu 560)', () => {
     expect(one(pine('Beam', 60, 3, 1.5), size('U', 1.5, 3.5, 20, null)).notes).toEqual(['Beam (1-1/2" × 3" × 60") fits no pine stock — too long, and it would take more than 24 pieces to scarf']);
   });
 });
+
+describe('scarf joints by price (fu 560 with fu 558)', () => {
+  it('a cheaper thickness wins: 2 T at $15 beat 2 S at $20', () => {
+    const e = purchase([pine('Rail', 180, 3)], piece(size('S', 0.75, 3.5, 96, 20), size('T', 1.5, 3.5, 144, 15))).entries[0]!;
+    expect(e.cost).toBeCloseTo(30, 12);
+    expect(e.notes[1]).toBe('Rail: plane 1-1/2" stock to 3/4"');
+    expect(boards(e)).toEqual([['T', 2]]);
+  });
+  it('a tie keeps the default: 2 × $20 both ways', () => {
+    const e = purchase([pine('Rail', 180, 3)], piece(size('S', 0.75, 3.5, 96, 20), size('T', 1.5, 3.5, 144, 20))).entries[0]!;
+    expect(e.notes).toHaveLength(1);
+    expect(boards(e)).toEqual([['S', 2]]);
+  });
+});

@@ -8823,6 +8823,7 @@ band-free identity fixture's Top went from $45 to $48. Price still decides nothi
 
 **560. Scarf or finger-jointed length for a part too long for every stock (spec §9).** `too long` stays a refusal.
 **Status:** open.
+**Status:** BUILT 2026-12-14 on branch `scarf-joints-560` (the user: "go ahead with the scarf joints for long parts", "go with a scarf at a fixed 1:8 slope", design and plan approved, "build it yourself"; spec `docs/superpowers/specs/2026-12-14-sloyd-scarf-joints-design.md`, plan beside it). No schema change, rollback free. `scarfPlan` in `purchase.ts`: a by-the-piece part too long for every board it could come from (not edging, not a thin piece) is scarfed from N equal pieces, laps 8 × the part's thickness, default the fewest pieces then the thinner, priced as fu 558. `purchase.scarf.test.ts` 7 tests, an edging gate test in `purchase.test.ts`; four existing tests whose too-long part now scarfs: three widened to 5-1/2" to stay refused (too wide to scarf), the `never glues up a too-long part` test now expects the scarf from X (never strips). Mutations all red (tie to the thicker, lap from the stock, no two-lap check, refusal swap, no edging gate, `glueLength` per piece, empty `others`). The identity fixture unchanged. Finger joints not taken.
 
 **561. End-grain glue-ups (cutting boards; spec §9).** An end-grain part is still refused in by-the-piece Buying.
 **Status:** open.
