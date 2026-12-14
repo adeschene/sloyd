@@ -883,7 +883,7 @@ describe('Peg wood on a sheet-good mortised part (fu 1072)', () => {
   const note = () => within(block()).queryByText(pegSheetNote('Plywood'));
 
   it('the note words the sheet by its catalog label', () => {
-    expect(pegSheetNote('Plywood')).toBe("Plywood can't be split into pegs: pick a solid wood.");
+    expect(pegSheetNote('Plywood')).toBe('Plywood is a sheet, not solid wood: pick a solid wood for the pegs.');
   });
 
   it('an unpicked pin in a plywood part shows the note, as status', async () => {
@@ -914,7 +914,7 @@ describe('Peg wood on a sheet-good mortised part (fu 1072)', () => {
     const user = userEvent.setup();
     seatedOn('oak');
     await pin(user);
-    expect(within(block()).queryByText(/can't be split into pegs/)).toBeNull();
+    expect(within(block()).queryByText(/is a sheet, not solid wood/)).toBeNull();
   });
 });
 
