@@ -390,11 +390,11 @@ function DrawborePin({ seat, units, onRefused }: { seat: Seat; units: Units; onR
             {catalog.ids.filter((id) => materialKind(id) === 'solid').map((id) => <option key={id} value={id}>{catalog.label(id)}</option>)}
           </select>
           {alertAt('peg')}
-          {/* fu 1072: unpicked pegs take the mortised part's wood (`pegsOf`); a sheet good cannot be split into pegs. */}
-          {(m.pegMaterial === undefined || !catalog.ids.includes(m.pegMaterial)) && materialKind(b.material) !== 'solid' && (
-            <p className="field-note" role="status">{pegSheetNote(catalog.label(b.material))}</p>
-          )}
         </div>
+      )}
+      {/* fu 1072: unpicked pegs take the mortised part's wood (`pegsOf`); a sheet good cannot be split into pegs. Full width, below the select. */}
+      {diameter !== undefined && (m.pegMaterial === undefined || !catalog.ids.includes(m.pegMaterial)) && materialKind(b.material) !== 'solid' && (
+        <p className="field-note field-wide" role="status">{pegSheetNote(catalog.label(b.material))}</p>
       )}
       {state !== null && <p className="field-note field-wide" role={state.state === 'drawbored' ? undefined : 'status'}>{cap(drawboreText(state, units))}</p>}
       {seat.cover !== null && <p className="field-note field-wide" role="status">{seat.cover}</p>}

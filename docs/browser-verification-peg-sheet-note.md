@@ -7,7 +7,7 @@ wood picked. Changes made through the Peg wood select; values read from the page
 
 | # | Check | Result |
 |---|---|---|
-| 1 | The Apron's pin block for the plywood leg shows `Plywood can't be split into pegs: pick a solid wood.` under `Peg wood`, as a status note | present, `role="status"`, in the select's field (screenshot: three lines in the half-width column, the panel's note style). PASS |
+| 1 | The Apron's pin block for the plywood leg shows `Plywood can't be split into pegs: pick a solid wood.` under `Peg wood`, as a status note | present, `role="status"`; first drawn in the select's half-width column (three lines), then, at the user's word, FULL WIDTH (`field-note field-wide`, 361px against the select's 177px, one line, above the `Drawbored` note). PASS |
 | 2 | The oak leg's pin block shows no note | none. PASS |
 | 3 | Picking Walnut removes the note; the pick is stored, one undo entry | `pegMaterial` `walnut`, `past` 1 → 2, no note. PASS |
 | 4 | `Same as the mortised part` brings the note back and removes the key | after a reload: no `pegMaterial` key, the note shown. PASS |
