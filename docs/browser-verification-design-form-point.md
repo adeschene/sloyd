@@ -23,4 +23,6 @@ The input: a case, two 30 × 11¼ × ¾ sides each with two pointed shelf-pin ro
 | 1 | "Add two more shelf-pin holes to each row, continuing upward at the same spacing." (≈ $0.053) | All four rows 8 → 10 holes, each still `point: true`; no faults; change list `hole row on the inside face now 10 holes` ×4 | PASS (before fu 1078 each came back flat) |
 | 2 | "Make the shelf-pin holes flat-bottomed instead of pointed. Change nothing else." (≈ $0.019) | All four rows flat, no `point` key, everything else unchanged; no faults | PASS, but the change list was EMPTY: fixed on the branch (`now flat-bottomed`), the same result re-read through the fixed diff gives `hole row on the inside face now flat-bottomed` ×4 |
 
-Paid calls: 2 probes + 2 runs = 4 of 10.
+| 3 | Generate "A bookcase with adjustable shelves on shelf pins" (after the deploy, on master; ≈ $0.079) | 10 parts; both sides two shelf-pin rows of 47 × ¼" Ø, every row flat (no `point` key); no faults | PASS (the prompt's default) |
+
+Paid calls: 2 probes + 3 runs = 5 of 10.
