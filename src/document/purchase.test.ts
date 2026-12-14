@@ -695,6 +695,19 @@ describe('byThePiece glues up a too-wide part, and only that (glue-ups spec §3�
     expect(walnut.notes[0]).toMatch(/fits no walnut stock — too wide$/);
     expect(walnut.unplaceable).toBe(1);
   });
+
+  it('never laminates an edging strip (fu 559): too thick stays a plain refusal', () => {
+    // The strip is 3/4 + 1/16 = 13/16" thick: too thick for 3/4" walnut, which two layers would make up but for the gate.
+    const band = { id: 'wb', name: 'Walnut edging', kind: 'solid' as const, thickness: 0.25, lengthAllowance: 0.5, material: 'walnut', widthAllowance: 0.0625 };
+    const top = createBoard({ id: 'Top', name: 'Top', material: 'pine', length: 40, width: 10, thickness: 0.75,
+      bands: [{ side: { across: 'width', from: 'min' }, type: 'wb' }] });
+    const doc = { ...docOf([top]), bandTypes: [band] };
+    const p = buildPurchase(doc, buildCutList(doc), shopWith({ walnut: { mode: 'piece', stock: [size('W', 0.75, 5.5, 96, null)] } }));
+    const walnut = p.entries.find((e) => e.material === 'walnut')!;
+    expect(walnut.notes).toHaveLength(1);
+    expect(walnut.notes[0]).toMatch(/fits no walnut stock — too thick$/);
+    expect(walnut.unplaceable).toBe(1);
+  });
 });
 
 describe('Buying buys the splines (splined miters spec §6)', () => {

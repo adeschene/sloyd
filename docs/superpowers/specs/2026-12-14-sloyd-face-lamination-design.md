@@ -32,7 +32,7 @@ the project's glue allowances (`doc.stock.glueLength`, `glueWidth`, fu 557):
   after glue-up), and `t` thick: the stock as bought, never planed alone;
 - `N` is the fewest layers (≥ 2) whose stack `N·t` is thick enough for the part (`thickEnough`, whole mm in metric),
   at most `GLUE_MAX_STRIPS` (24);
-- `t` qualifies when some size at `t` holds a layer's footprint (`fitsIn`, the existing test, either way round as today).
+- `t` qualifies when some size at `t` holds a layer's footprint (`fitsIn`, the existing test: the layer's length along the stock's length, as the grain requires; a layer that fits only turned is refused `too wide`).
 
 **The default.** The thickness whose stack leaves the LEAST to plane off (`N·t − T`, at EPS); a tie goes to the fewer layers
 (the thicker). A 4" pine leg: 3 × 1-1/2" (4-1/2", 1/2" off) over 6 × 3/4" (same excess, more layers) and 2 × 3-1/2" (3" off).
