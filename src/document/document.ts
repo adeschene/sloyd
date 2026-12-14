@@ -45,7 +45,7 @@ export { boardExtents, boardCenter, reorientedPosition, axisDimensions, DIMENSIO
 
 export { CHAMFER_EDGES, bevelAcross, bevelCut, bevelFields, chamferCut, chamferFields, defaultBevel, defaultChamfer, defaultRaisedPanel, angleCutRemovesNothing, angleCutValues, defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, TAPER_FOUR, TAPER_TWO, miterCut, miterDegrees, miterFields, miterRatio, taperCut, taperFields } from './angleCuts';
 export type { BevelFields, ChamferFields, MiterFields, V3 } from './angleCuts';
-export { HOLE_COUNT_MAX, HOLE_EPS, headReach, acrossOf, axialOffset, bodyPlanes, clipPolygon, clipPlan, holeBottom, holePieces, holePrism, holeRing, holeRowValues, holeTouches, holeTouchesBox, minusPrism, ringInside, tiltedHole, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore } from './holes';
+export { HOLE_COUNT_MAX, HOLE_EPS, headReach, acrossOf, axialOffset, bodyPlanes, clipPolygon, clipPlan, holeBottom, holePieces, pieceRole, holePrism, holeRing, holeRowValues, holeTouches, holeTouchesBox, minusPrism, ringInside, tiltedHole, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore } from './holes';
 export type { Hole, HeadKind, Plane } from './holes';
 export { isTilted, retilt, tiltDegrees, withinTiltBound } from './holeTilt';
 

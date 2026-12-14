@@ -5,7 +5,7 @@ import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners, dropPairedPoints } from './camBolt';
-import { HOLE_EPS, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole } from './holes';
+import { HOLE_EPS, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -401,8 +401,14 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
     const far = tiltedHole(h) ? holeBottom(h) : holeRing(h, h.depth);
     return [{ walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] }];
   }
+  // Pointed bottoms spec §7: a pointed hole's void ends in its cone, a piece from the bore's far ring to the apex (the far
+  // ring repeated as the apex: the wall's quads fold to triangles), opening into the bore with no cap between them.
+  const pt = h.point !== undefined ? holePieces(h).find((p) => pieceRole(p) === 'point')! : null;
+  const coneVoid = (base: V3[]): VoidPiece => ({ walls: [base, holeRing(pt!, pt!.depth)], caps: [] });
   if (h.head) {
-    const [head, bore] = holePieces(h) as [Hole, Hole];
+    const ps = holePieces(h);
+    const head = ps.find((p) => pieceRole(p) === 'head')!;
+    const bore = ps.find((p) => pieceRole(p) === 'bore')!;
     const mouth = holeRing(head, 0);
     const step = holeRing(head, head.depth);
     const bored = bore.depth > HOLE_EPS;
@@ -410,6 +416,7 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
     const boreMouth = holeRing(bore, 0);
     const boreFar = holeRing(bore, bore.depth);
     const headCaps: VoidCap[] = head.tip !== undefined ? [{ outer: mouth }] : [{ outer: mouth }, { outer: step, inner: boreMouth }];
+    if (pt) return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [] }, coneVoid(boreFar)];
     return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [{ outer: boreFar }] }];
   }
   const mouth = holeRing(h, 0);
@@ -417,6 +424,7 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
   if (groove) return camGrooveVoid(h, mouth, groove);
   if (h.mate?.role === 'cam') return [{ walls: [mouth, camLoop(h)], caps: [{ outer: mouth }] }];
   const far = !tiltedHole(h) ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
+  if (pt) return [{ walls: [mouth, far], caps: [{ outer: mouth }] }, coneVoid(far)];
   return [{ walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] }];
 }
 
