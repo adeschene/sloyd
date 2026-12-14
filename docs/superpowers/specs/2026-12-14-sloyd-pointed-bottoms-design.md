@@ -1,6 +1,6 @@
 # Pointed hole bottoms (fu 334) — design
 
-**Date:** 2026-12-14 · **Status:** draft, builder-checked, for the user's review. The user: "go ahead with 334", then "use
+**Date:** 2026-12-14 · **Status:** approved, built and DEPLOYED 2026-12-14 (merge `1ffbdf20`, `index-BL5VHotV.js`, SCHEMA 62); amended in §6 by the final review. Originally: draft, builder-checked, for the user's review. The user: "go ahead with 334", then "use
 your best judgement" on the why and the how; every choice below is Claude's call, recorded with its reason. The builder
 check's six questions are settled in §6, §5, §7 and §8 (marked *builder check*).
 
@@ -82,7 +82,11 @@ see it.
 
 ## 6. Where a point is honoured (v1) — ONE decider
 
-`pointHonoured(board, row, ctx)` is the ONE decider (in `holes.ts`); every reader asks it, none re-derives it. A stored
+`pointHonoured(board, row, ctx)` is the ONE decider (in `holes.ts`); every reader asks it, none re-derives it.
+*Amended after the final review (2026-12-14):* as built, the row-local half is `pointCandidate(row)` in `holes.ts`; the
+decider is `pointHonoured(board, row)` in `holeFaults.ts` (it needs `camRowIds` and `rowEntry`, which live there), with ONE
+drop, `honourPoints`, read everywhere through `honouredHoles(board)`. A row with ANY cam-paired hole is flat throughout.
+A seam test fails any production module but `holes.ts` and `holeFaults.ts` that reads the raw `boardHoles`. A stored
 point is honoured only on a row that is **blind** (numeric depth), **straight** (not tilted), **not cam-paired** (today's
 `camPartners` recognition, `camRowIds` — recognition, not a stored kind, so it can change when another row is edited) and
 **not entering through an end cut** (`woodEntry` / `entryCandidate`: the dowel bores Add apron and dowelled miters make;
