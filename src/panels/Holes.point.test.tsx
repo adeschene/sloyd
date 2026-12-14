@@ -31,7 +31,7 @@ describe('the Bottom select (pointed bottoms spec §5)', () => {
     const user = userEvent.setup();
     open(side([pin]));
     expect(bottom()!.value).toBe('flat');
-    expect([...bottom()!.options].map((o) => o.text)).toEqual(['Flat', 'Pointed (twist bit)']);
+    expect([...bottom()!.options].map((o) => o.text)).toEqual(['Flat', 'Pointed (twist bit)', 'Brad point']);
     await user.selectOptions(bottom()!, 'pointed');
     expect(rows()[0]!.point).toBe(true);
     expect(bottom()!.value).toBe('pointed');
@@ -89,6 +89,38 @@ describe('the Bottom select (pointed bottoms spec §5)', () => {
   });
   it('a tilted pointed row shows the shape note (fu 1083)', () => {
     open(side([{ ...pin, point: true, tiltAlong: 0.2 }], 1.5));
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+  });
+});
+
+describe('the Bottom select: brad point (fu 1081, brad-point spec §5)', () => {
+  it('offers three bottoms; Brad point stores \'brad\', and reads back', async () => {
+    const user = userEvent.setup();
+    open(side([pin]));
+    expect([...bottom()!.options].map((o) => o.text)).toEqual(['Flat', 'Pointed (twist bit)', 'Brad point']);
+    await user.selectOptions(bottom()!, 'brad');
+    expect(rows()[0]!.point).toBe('brad');
+    expect(bottom()!.value).toBe('brad');
+    expect(screen.getByText(/brad point \(tip 7\/16"\)/)).toBeInTheDocument();
+    await user.selectOptions(bottom()!, 'pointed');
+    expect(rows()[0]!.point).toBe(true);
+    await user.selectOptions(bottom()!, 'flat');
+    expect('point' in rows()[0]!).toBe(false);
+  });
+  it('refused when the spur would break through: 3/8" deep in 7/16" stock', async () => {
+    const user = userEvent.setup();
+    open(side([pin], 0.4375));
+    const before = rows();
+    await user.selectOptions(bottom()!, 'brad');
+    expect(rows()).toBe(before);
+    expect(screen.getByRole('alert').textContent).toMatch(/point runs through/);
+  });
+  it('a stored brad point on a cam row shows the cam note', () => {
+    open(camPart({ id: 'side', holes: [{ ...CAM, point: 'brad' }, { ...BOLT }] }));
+    expect(screen.getByText(CAM_NOTE)).toBeInTheDocument();
+  });
+  it('a tilted brad row shows the shape note', () => {
+    open(side([{ ...pin, point: 'brad', tiltAlong: 0.2 }]));
     expect(screen.getByText(NOTE)).toBeInTheDocument();
   });
 });

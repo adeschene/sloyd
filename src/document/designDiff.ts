@@ -7,7 +7,7 @@ import type { Dir, WorldTaper } from './taperWorld';
 import { noAngles, worldAngles } from './angleWorld';
 import type { WorldAngles } from './angleWorld';
 import { worldHoles } from './holeWorld';
-import type { WorldBand, WorldCurve, WorldHoleRow, WorldProfile } from './generated';
+import type { HoleBottom, WorldBand, WorldCurve, WorldHoleRow, WorldProfile } from './generated';
 import { worldProfiles } from './profileWorld';
 import { PROFILE_KIND_WORD } from './profiles';
 import { carriedFeatures } from './featureCarry';
@@ -66,6 +66,10 @@ const sizeOf = (b: Board) => [b.length, b.width, b.thickness].sort((x, y) => y -
 /** A part inside a placement is compared relative to its placement's corner (origin + the definition's min corner). */
 const localOf = (side: Side, e: Entry) => (e.inst ? e.b.position.map((v, k) => v - side.corner(e.inst!)[k]!) : [...e.b.position]);
 const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, k) => v === b[k]);
+/** A hole row's bottom as the change list says it (fu 1078; brad point fu 1081, brad-point spec §5). */
+const bottom = (r: WorldHoleRow): HoleBottom => r.bottom ?? 'flat';
+const BOTTOM_WORDS: Record<HoleBottom, string> = { flat: 'flat-bottomed', twist: 'pointed', brad: 'brad point' };
+
 /** The detail of a turned part's line, shared by its text and its merge key. */
 const TURNED = ' turned';
 
@@ -442,19 +446,19 @@ function holeLines(before: readonly WorldHoleRow[], after: readonly WorldHoleRow
     else if (r.count > 1 && old.count === 1) what.push(`${len(r.pitch)} apart`);
     // A single bore has no direction to change (final review M1): only a row that was and is a row can turn.
     if (r.toward !== old.toward && r.count > 1 && old.count > 1) what.push(`running toward the ${endWord(r.toward)}`);
-    // fu 1078: a blind row's bottom, in the Bottom select's words; a through row has none to change.
-    if (!r.through && (r.point === true) !== (old.point === true)) what.push(r.point === true ? 'pointed' : 'flat-bottomed');
+    // fu 1078, 1081: a blind row's bottom, in the Bottom select's words; a through row has none to change.
+    if (!r.through && bottom(r) !== bottom(old)) what.push(BOTTOM_WORDS[bottom(r)]);
     if (what.length > 0) out.push(`hole row on the ${wb(r.face)} face now ${what.join(', ')}`);
   }
   // Same face, same displayed size, count and (for a row) pitch and run: only the first centre differs.
-  const look = (r: WorldHoleRow) => [r.face, len(r.diameter), r.through ? 'through' : `${len(r.depth)}${r.point === true ? ' pointed' : ''}`, r.count,
+  const look = (r: WorldHoleRow) => [r.face, len(r.diameter), r.through ? 'through' : `${len(r.depth)}|${bottom(r)}`, r.count,
     r.count > 1 ? `${len(r.pitch)}|${r.toward}` : ''].join('|');
   const removed = [...left.values()].flat();
   const dist = (a: WorldHoleRow, b: WorldHoleRow) => Math.hypot(a.offset.x - b.offset.x, a.offset.y - b.offset.y, a.offset.z - b.offset.z);
   const AXES = ['x', 'y', 'z'] as const;
   for (const { r, slot } of added) {
     const k = removed.filter((o) => look(o) === look(r)).sort((a, b) => dist(a, r) - dist(b, r))[0];
-    if (!k) { out[slot] = `${r.count} hole${r.count === 1 ? '' : 's'} added on the ${wb(r.face)} face, ${len(r.diameter)} Ø${!r.through && r.point === true ? ', pointed' : ''}`; continue; }
+    if (!k) { out[slot] = `${r.count} hole${r.count === 1 ? '' : 's'} added on the ${wb(r.face)} face, ${len(r.diameter)} Ø${!r.through && bottom(r) !== 'flat' ? `, ${BOTTOM_WORDS[bottom(r)]}` : ''}`; continue; }
     removed.splice(removed.indexOf(k), 1);
     // Each axis whose displayed delta is not zero, as a distance toward an absolute side.
     const moves = AXES.flatMap((a) => {

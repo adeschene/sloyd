@@ -342,6 +342,14 @@ describe('diffDesigns — a hole row\'s point (fu 1078)', () => {
     expect(lines(holed([row()]), holed([row({ station: 5, point: true })]))).toEqual(['Side: 1 hole added on the top face, 1/4" Ø, pointed', 'Side: hole row on the top face removed']);
     expect(lines(holed([row({ point: true })]), holed([row({ station: 5, point: true })]))).toEqual(['Side: hole row on the top face moved 3" toward the right']);
   });
+  it('a brad point (fu 1081): flips say brad point, an added row ends brad point, and a brad row is not moved into a twist one', () => {
+    expect(lines(holed([row()]), holed([row({ point: 'brad' })]))).toEqual(['Side: hole row on the top face now brad point']);
+    expect(lines(holed([row({ point: true })]), holed([row({ point: 'brad' })]))).toEqual(['Side: hole row on the top face now brad point']);
+    expect(lines(holed([row({ point: 'brad' })]), holed([row({ point: true })]))).toEqual(['Side: hole row on the top face now pointed']);
+    expect(lines(side(), holed([row({ point: 'brad' })]))).toEqual(['Side: 1 hole added on the top face, 1/4" Ø, brad point']);
+    expect(lines(holed([row({ point: 'brad' })]), holed([row({ station: 5, point: true })]))).toEqual(['Side: 1 hole added on the top face, 1/4" Ø, pointed', 'Side: hole row on the top face removed']);
+    expect(lines(holed([row({ point: 'brad' })]), holed([row({ station: 5, point: 'brad' })]))).toEqual(['Side: hole row on the top face moved 3" toward the right']);
+  });
 });
 
 describe('diffDesigns — inside and outside (shop-words spec §1, §3)', () => {

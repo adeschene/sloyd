@@ -450,8 +450,11 @@ export type { Section, SectionAxis } from './section';
  * past the full-diameter depth; any other value drops the ROW; kept on a row that cannot use it). No step: an absent key is a flat
  * row. Harm a v61 build would do: `validateHoleRows` rebuilds each row key by key and drops `point`, and the next autosave makes
  * every pointed hole flat silently, so a point that breaks through the back stops saying so. So a v62 file must be refused by a v61 build.
+ * v63 (spec `2026-12-14-sloyd-brad-point-design.md`, fu 1081): a hole row's `point` may also be `'brad'` (a brad-point bit's flat
+ * floor and centre spur). No step. Harm a v62 build would do: its loader keeps `point` only as `true` and drops the WHOLE ROW for
+ * any other value, so every brad-point hole vanishes on load and the next autosave erases it. So a v63 file must be refused by a v62 build.
  */
-export const CURRENT_VERSION = 62;
+export const CURRENT_VERSION = 63;
 
 export class DocumentError extends Error {
   /**
@@ -767,8 +770,9 @@ function validateHoleRows(raw: unknown): HoleRow[] {
     }
     // Schema 62 (pointed bottoms spec §3): `point` is `true` or absent; any other value drops the ROW. A point on a row
     // that cannot use it (through, tilted, cam-paired) is well-formed and KEPT: it waits (spec §6).
-    if (r.point !== undefined && r.point !== true) continue;
-    const point: Pick<HoleRow, 'point'> = r.point === true ? { point: true } : {};
+    // Schema 63 (brad-point spec §2): `'brad'` too; anything else still drops the row.
+    if (r.point !== undefined && r.point !== true && r.point !== 'brad') continue;
+    const point: Pick<HoleRow, 'point'> = r.point === true ? { point: true } : r.point === 'brad' ? { point: 'brad' } : {};
     const row: Omit<HoleRow, 'id'> = {
       face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,

@@ -42,8 +42,8 @@ const refine = async (doc: SloydDocument, step: GeneratedDesign) => {
 
 describe('Refine and a pointed row (fu 1078)', () => {
   const doc = caseOf(PIN);
-  it('the design Refine sends says point: true', () => {
-    expect((echo(doc).parts[0]!.holes![0]!).point).toBe(true);
+  it('the design Refine sends says bottom: twist', () => {
+    expect((echo(doc).parts[0]!.holes![0]!).bottom).toBe('twist');
   });
   it('an echoed row comes back as it was (its id and point)', async () => {
     expect((await refine(doc, echo(doc))).holes).toEqual([PIN]);
@@ -55,7 +55,7 @@ describe('Refine and a pointed row (fu 1078)', () => {
     expect(holes[0]!.point).toBe(true);
   });
   it('the model flips the point off: the SAME row (its id) comes back flat, with no point key (spec §5 as ruled)', async () => {
-    const { holes } = await refine(doc, withHoles(echo(doc), (h) => ({ ...h, point: false })));
+    const { holes } = await refine(doc, withHoles(echo(doc), (h) => ({ ...h, bottom: 'flat' })));
     const { point: _p, ...flat } = PIN;
     expect(holes).toEqual([flat]);
   });
@@ -64,7 +64,7 @@ describe('Refine and a pointed row (fu 1078)', () => {
     const base = caseOf(PIN);
     const linked = migrateDocument({ ...base, hardwareTypes: [{ id: 'hw-pin', name: 'Shelf pin', packSize: 1, pricePerPack: null }],
       boards: base.boards.map((b) => ({ ...b, holes: two.map((r) => ({ ...r })), hardware: [{ type: 'hw-pin', count: 1, row: 'h1' }] })) });
-    const { client } = fakeClient(withHoles(echo(linked), (h) => ({ ...h, point: false })));
+    const { client } = fakeClient(withHoles(echo(linked), (h) => ({ ...h, bottom: 'flat' })));
     const out = await runRefine(client, linked, RS, new AbortController().signal, () => {});
     if ('refused' in out) throw new Error(out.refused.message);
     const side = flatDocument(out.doc).boards[0]!;
@@ -75,7 +75,34 @@ describe('Refine and a pointed row (fu 1078)', () => {
   it('the model points a flat row: the row comes back pointed', async () => {
     const { id: _i, point: _p, ...rest } = PIN;
     const flat = caseOf({ id: 'h1', ...rest });
-    const { holes } = await refine(flat, withHoles(echo(flat), (h) => ({ ...h, point: true })));
+    const { holes } = await refine(flat, withHoles(echo(flat), (h) => ({ ...h, bottom: 'twist' })));
     expect(holes).toEqual([PIN]);
+  });
+});
+
+describe('Refine and a brad-point row (fu 1081, brad-point spec §6)', () => {
+  const BRAD: HoleRow = { ...PIN, point: 'brad' };
+  const doc = caseOf(BRAD);
+  it('the design says bottom: brad, and an echo comes back as it was', async () => {
+    expect(echo(doc).parts[0]!.holes![0]!.bottom).toBe('brad');
+    expect((await refine(doc, echo(doc))).holes).toEqual([BRAD]);
+  });
+  it('one more pin keeps the brad point', async () => {
+    const { holes } = await refine(doc, withHoles(echo(doc), (h) => ({ ...h, count: (h.count as number) + 1 })));
+    expect([holes[0]!.count, holes[0]!.point]).toEqual([5, 'brad']);
+  });
+  it('the model makes it a twist bit: the same row, point: true, and the change list says so', async () => {
+    const { client } = fakeClient(withHoles(echo(doc), (h) => ({ ...h, bottom: 'twist' })));
+    const out = await runRefine(client, doc, RS, new AbortController().signal, () => {});
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(flatDocument(out.doc).boards[0]!.holes).toEqual([PIN]);
+    expect(out.changes.map((c) => c.text)).toEqual(['Side: hole row on the right face now pointed']);
+  });
+  it('a twist row made brad: the change list says brad point', async () => {
+    const { client } = fakeClient(withHoles(echo(caseOf(PIN)), (h) => ({ ...h, bottom: 'brad' })));
+    const out = await runRefine(client, caseOf(PIN), RS, new AbortController().signal, () => {});
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(flatDocument(out.doc).boards[0]!.holes).toEqual([BRAD]);
+    expect(out.changes.map((c) => c.text)).toEqual(['Side: hole row on the right face now brad point']);
   });
 });

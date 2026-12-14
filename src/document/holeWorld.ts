@@ -2,7 +2,7 @@ import type { Board, CutFrom, Dimension, HoleRow } from './types';
 import { MAX_MAGNITUDE, axisDimensions, boardExtents, endFacing, fromWorldOffset, toWorldOffset } from './geometry';
 import { HOLE_COUNT_MAX, HOLE_EPS, HOLE_KEYS, acrossOf, holeInstances } from './holes';
 import { DIRS, dirToLocal, localToDir } from './taperWorld';
-import type { Vec3, WorldHoleRow } from './generated';
+import type { HoleBottom, Vec3, WorldHoleRow } from './generated';
 
 /**
  * Hole rows in WORLD words (AI-holes spec §3): the design schema's form. The ONE place a design hole row crosses to a
@@ -134,11 +134,17 @@ export function holeRowsFor(b: Board, rows: readonly WorldHoleRow[], exact?: Rea
     if (![diameter, pitch, station, inset, ...(depth === 'through' ? [] : [depth])].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_MAGNITUDE)) {
       return { fault: `${on} with a number that is not finite or is beyond 10,000in` };
     }
-    // fu 1078: the model's point stored as a person's Bottom choice is (`true` or no key); `pointHonoured` decides its use.
-    out.push({ face: face.dim, from: face.from, diameter, depth, along: along.dim, alongFrom, station, count: r.count, pitch, acrossFrom, inset, ...(r.point === true ? { point: true as const } : {}) });
+    // fu 1078, 1081: the model's bottom stored as a person's Bottom choice is (`true`, `'brad'` or no key); `pointHonoured`
+    // decides its use.
+    out.push({ face: face.dim, from: face.from, diameter, depth, along: along.dim, alongFrom, station, count: r.count, pitch, acrossFrom, inset, ...pointOf(r.bottom) });
   }
   return { rows: sortHoleRows(out) };
 }
+
+/** The design form's bottom and the stored point, one to one (brad-point spec §6): `twist` ↔ `true`, `brad` ↔ `'brad'`,
+ *  `flat` (or absent) ↔ no key. */
+const bottomOf = (p: HoleRow['point']): HoleBottom => (p === 'brad' ? 'brad' : p === true ? 'twist' : 'flat');
+const pointOf = (b: HoleBottom | undefined): Pick<HoleRow, 'point'> => (b === 'brad' ? { point: 'brad' } : b === 'twist' ? { point: true } : {});
 
 /** The design form's order: face (DIRS rank), first centre x, y, z, then the rest. */
 const designKey = (r: WorldHoleRow): (number | string)[] => [
@@ -163,7 +169,7 @@ export function worldHoles(b: Board): WorldHoleRow[] {
       face: localToDir(b, r.face, r.from), diameter: r.diameter,
       depth: r.depth === 'through' ? b[r.face] : r.depth, through: r.depth === 'through',
       offset, toward: localToDir(b, r.along, 'max'), count: r.count, pitch: r.count === 1 ? 0 : r.pitch,
-      point: r.point === true,   // fu 1078: the STORED field, used or not (design-form-point spec §3)
+      bottom: bottomOf(r.point),   // fu 1078, 1081: the STORED field, used or not (design-form-point spec §3, brad-point spec §6)
     };
   });
   return out.sort((x, y) => {

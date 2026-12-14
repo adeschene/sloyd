@@ -117,10 +117,14 @@ export interface GeneratedPart {
  */
 export interface WorldHoleRow {
   face: Dir; diameter: number; depth: number; through: boolean; offset: Vec3; toward: Dir; count: number; pitch: number;
-  /** fu 1078 (design-form-point spec §2): a twist bit's cone below the depth. Required from the model (`isHole` checks it);
-   *  optional here, absent read as false. Mirrors the stored `HoleRow.point`, used only where `pointHonoured` says. */
-  point?: boolean;
+  /** A blind hole's bottom, the Bottom select's three (brad-point spec §6, fu 1081; fu 1078's boolean `point` before it):
+   *  `twist` a twist bit's cone, `brad` a brad point's spur, `flat`. Required from the model (`isHole` checks it); optional
+   *  here, absent read as flat. Mirrors the stored `HoleRow.point`, used only where `pointHonoured` says. */
+  bottom?: HoleBottom;
 }
+/** The design form's hole bottoms (brad-point spec §6), in the Bottom select's order. */
+const HOLE_BOTTOMS = ['flat', 'twist', 'brad'] as const;
+export type HoleBottom = typeof HOLE_BOTTOMS[number];
 /** Where an assembly's local origin goes in the world. No turn (spec §2). */
 export interface GeneratedPlacement { name: string; at: Vec3 }
 /** Parts in the assembly's OWN frame, placed by translation; one level, parts only. */
@@ -170,9 +174,9 @@ const holeSchema = {
   type: 'object',
   properties: {
     face: dirSchema, diameter: { type: 'number' }, depth: { type: 'number' }, through: { type: 'boolean' },
-    offset: vec3Schema, toward: dirSchema, count: { type: 'number' }, pitch: { type: 'number' }, point: { type: 'boolean' },
+    offset: vec3Schema, toward: dirSchema, count: { type: 'number' }, pitch: { type: 'number' }, bottom: { type: 'string', enum: [...HOLE_BOTTOMS] },
   },
-  required: ['face', 'diameter', 'depth', 'through', 'offset', 'toward', 'count', 'pitch', 'point'],
+  required: ['face', 'diameter', 'depth', 'through', 'offset', 'toward', 'count', 'pitch', 'bottom'],
   additionalProperties: false,
 };
 
@@ -293,7 +297,7 @@ const isTaperFault = (f: string) => f.startsWith('has a taper ');
 /** A fault `angleFaultOf` wrote for a curve entry: its reason is `'curve'` (AI-curves spec §3.2), every other kind's `'angle'`. */
 const isCurveFault = (f: string) => f.startsWith('has an arch ') || f.startsWith('has a bow ') || f.startsWith('has a corner ');
 const isCurveKind = (k: WorldAngle['kind']): k is WorldCurve['kind'] => k === 'arch' || k === 'bow' || k === 'corner';
-const isHole = (h: unknown): boolean => isObj(h) && isDir(h.face) && isDir(h.toward) && typeof h.through === 'boolean' && typeof h.point === 'boolean' &&
+const isHole = (h: unknown): boolean => isObj(h) && isDir(h.face) && isDir(h.toward) && typeof h.through === 'boolean' && (HOLE_BOTTOMS as readonly unknown[]).includes(h.bottom) &&
   isVec3(h.offset) && (['diameter', 'depth', 'count', 'pitch'] as const).every((k) => typeof h[k] === 'number');
 
 const isBand = (b: unknown, edgings: ReadonlySet<string>): boolean => isObj(b) && isDir(b.edge) && typeof b.edging === 'string' && edgings.has(b.edging);
@@ -330,7 +334,7 @@ const partOf = (o: unknown): GeneratedPart => {
   return { name: p.name, role: p.role, material: p.material, at: vec(p.at), size: vec(p.size),
     tapers, miters, bevels, chamfers, curves, ...(angleFaults.length > 0 ? { angleFaults } : {}),
     holes: (p.holes ?? []).map((h) => ({ face: h.face, diameter: h.diameter, depth: h.depth, through: h.through, offset: vec(h.offset),
-      toward: h.toward, count: h.count, pitch: h.pitch, point: h.point })),
+      toward: h.toward, count: h.count, pitch: h.pitch, bottom: h.bottom })),
     bands: (p.bands ?? []).map((b) => ({ edge: b.edge, edging: b.edging })),
     profiles: (p.profiles ?? []).map((f) => ({ edge: [...f.edge], kind: f.kind, size: f.size, fillet: f.fillet, depth: f.depth, facing: f.facing,
       allRound: f.allRound, start: f.start, end: f.end })) };
@@ -348,7 +352,7 @@ const wirePart = (p: GeneratedPart): WirePart => ({
     ...(p.curves ?? []).map((c): WorldAngle => ({ kind: c.kind, dirs: [...c.dirs], toward: c.dirs[0]!, values: [...c.values] })),
   ],
   holes: (p.holes ?? []).map((h) => ({ face: h.face, diameter: h.diameter, depth: h.depth, through: h.through, offset: vec(h.offset),
-    toward: h.toward, count: h.count, pitch: h.pitch, point: h.point === true })),
+    toward: h.toward, count: h.count, pitch: h.pitch, bottom: h.bottom ?? 'flat' })),
   bands: (p.bands ?? []).map((b) => ({ edge: b.edge, edging: b.edging })),
   profiles: (p.profiles ?? []).map((f) => ({ edge: [...f.edge], kind: f.kind, size: f.size, fillet: f.fillet, depth: f.depth, facing: f.facing,
     allRound: f.allRound, start: f.start, end: f.end })),
@@ -645,22 +649,22 @@ function keptFrame(carry: PartCarry | undefined, size: [number, number, number])
  * sorted canonically after the swap (a swapped row's fields can sort apart).
  */
 function restoreHoles(board: Board, rows: readonly Omit<HoleRow, 'id'>[], originals: readonly HoleRow[]): HoleRow[] {
-  const used = new Map<number, boolean>();
+  const used = new Map<number, HoleRow['point']>();
   const out = rows.map((r): HoleRow => {
     const i = originals.findIndex((o, k) => !used.has(k) && sameHoles(o, r, board));
     if (i < 0) return { id: nextId(), ...r };
-    used.set(i, r.point === true);
-    return withPoint(originals[i]!, r.point === true);
+    used.set(i, r.point);
+    return withPoint(originals[i]!, r.point);
   });
   if (originals.length > 0 && used.size === rows.length && rows.length === originals.length) return originals.map((o, k) => withPoint(o, used.get(k)!));
   return sortHoleRows(out);
 }
 
 /** fu 1078 (design-form-point spec §5, the user's ruling): `sameHoles` is blind to the point, so a matched original keeps its
- *  id, encoding, links and order, and takes the MODEL's point (`true`, or no key). */
-function withPoint(o: HoleRow, point: boolean): HoleRow {
+ *  id, encoding, links and order, and takes the MODEL's point (`true`, `'brad'` (fu 1081), or no key). */
+function withPoint(o: HoleRow, point: HoleRow['point']): HoleRow {
   const { point: _p, ...rest } = o;
-  return point ? { ...rest, point: true } : rest;
+  return point !== undefined ? { ...rest, point } : rest;
 }
 
 /**

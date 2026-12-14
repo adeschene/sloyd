@@ -40,7 +40,7 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
 
 /** A twist bit's point (pointed bottoms spec §4): the cone's axial reach past the full-diameter depth, `r / tan 59°` (118°
  *  included). The ONE home of that formula. */
-export function coneReach(diameter: number): number {
+function coneReach(diameter: number): number {
   return diameter / 2 / Math.tan((59 * Math.PI) / 180);
 }
 
@@ -48,7 +48,19 @@ export function coneReach(diameter: number): number {
  *  needs the board's other rows: `holeFaults.ts`' `pointHonoured` (THE decider: not cam-paired, not entering an end cut) and
  *  `honourPoints` (THE drop). */
 export function pointCandidate(r: Pick<HoleRow, 'point' | 'depth' | 'tiltAlong' | 'tiltAcross'>): boolean {
-  return r.point === true && r.depth !== 'through' && !isTilted(r);
+  return r.point !== undefined && r.depth !== 'through' && !isTilted(r);
+}
+
+/** A brad-point spur's length and base diameter, as fractions of the bit's diameter (brad-point spec §3: D/4 each; nominal). */
+const SPUR = 0.25;
+/** The point's axial reach past the full-diameter depth (brad-point spec §4): the twist cone's `coneReach`, or a brad
+ *  point's spur, D/4. The ONE reach every reader takes. 0 for a flat row. */
+export function pointReach(r: Pick<HoleRow, 'point' | 'diameter'>): number {
+  return r.point === 'brad' ? r.diameter * SPUR : r.point === true ? coneReach(r.diameter) : 0;
+}
+/** A brad-point spur's base radius (D/8), or null for a twist bit's cone (which starts at the bore's radius). */
+function spurRadius(r: Pick<HoleRow, 'point' | 'diameter'>): number | null {
+  return r.point === 'brad' ? (r.diameter * SPUR) / 2 : null;
 }
 
 export type HeadKind = 'counterbore' | 'countersink';
@@ -248,6 +260,9 @@ export interface Hole {
   /** A pointed hole's cone reach past `depth` (pointed bottoms spec §7), set by holeInstances ONLY for a `pointCandidate`
    *  row and removed where `pointHonoured` refuses it (`honourPoints`); a flat hole has no `point` key at all. */
   point?: number;
+  /** A BRAD-POINT hole's spur base radius (brad-point spec §7), set with `point` only for a `'brad'` row and dropped with it;
+   *  absent for a twist bit's cone (it starts at `radius`). Never on a piece. */
+  pointRadius?: number;
   /** ON PIECES ONLY (holePieces): a head piece's or a point piece's role; absent on a bore piece and on every whole hole,
    *  so a whole hole gains no key. Read through `pieceRole`, never by a piece's position. */
   role?: 'head' | 'point';
@@ -336,7 +351,8 @@ export function holeInstances(board: Pick<Board, Dimension>, row: HoleRow): Hole
   const headAt = headReach(row);
   const head = row.head !== undefined && row.headDiameter !== undefined && headAt !== null
     ? { kind: row.head, radius: row.headDiameter / 2, reach: headAt } : null;
-  const point = pointCandidate(row) ? coneReach(row.diameter) : null;
+  const point = pointCandidate(row) ? pointReach(row) : null;
+  const spur = point !== null ? spurRadius(row) : null;
   const out: Hole[] = [];
   for (let k = 0; k < row.count; k += 1) {
     const s = row.station + k * row.pitch;
@@ -347,6 +363,7 @@ export function holeInstances(board: Pick<Board, Dimension>, row: HoleRow): Hole
     const h: Hole = { row: row.id, index: k, axis: row.face, dir: row.from === 'min' ? 1 : -1, centre: c, radius: row.diameter / 2, depth, through, bit: [bit[0], bit[1], bit[2]], reach };
     if (head) h.head = { ...head };
     if (point !== null) h.point = point;
+    if (spur !== null) h.pointRadius = spur;
     out.push(h);
   }
   return out;
@@ -367,7 +384,7 @@ export function holePieces(h: Hole): readonly Hole[] {
   return memo.pieces;
 }
 function piecesOf(h: Hole, freeze: boolean): Hole[] {
-  const { head: hd, tip: _t, point: pt, ...plain } = h;
+  const { head: hd, tip: _t, point: pt, pointRadius: pr, ...plain } = h;
   if (!hd && pt === undefined) return [h];
   const { a } = frameOf(h);
   const out: Hole[] = [];
@@ -385,10 +402,11 @@ function piecesOf(h: Hole, freeze: boolean): Hole[] {
   out.push(bore);
   if (pt !== undefined) {
     // Pointed bottoms spec §7: the cone from the bore's bottom ring (radius r) to the apex, a frustum with tip 0. Only a
-    // straight blind hole carries `point` (pointCandidate), so the far end is the bore's centre along the axis.
+    // straight blind hole carries `point` (pointCandidate), so the far end is the bore's centre along the axis. A brad
+    // point's spur (brad-point spec §7) starts at its own radius on the floor: the floor between is the bore's annulus.
     const base: V3 = [h.centre[0], h.centre[1], h.centre[2]];
     base[a] += h.dir * h.depth;
-    out.push({ ...plain, centre: base, bit: [...h.bit], radius: h.radius, tip: 0, depth: pt, reach: pt, through: false, role: 'point' });
+    out.push({ ...plain, centre: base, bit: [...h.bit], radius: pr ?? h.radius, tip: 0, depth: pt, reach: pt, through: false, role: 'point' });
   }
   return freeze ? out.map(freezePiece) : out;
 }

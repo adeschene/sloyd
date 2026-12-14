@@ -1331,6 +1331,15 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     }
   };
   const pointPiece = h.point !== undefined ? holePieces(h).find((p) => pieceRole(p) === 'point') ?? null : null;
+  // A pointed bottom from the bore's far ring: a twist bit's cone starts ON that ring; a brad point's spur (brad-point spec
+  // §7) starts on its own smaller ring, the floor between them an annulus facing the mouth (a counterbore's step, index-
+  // aligned rings), so every ring is shared and the bottom closes.
+  const pointBottom = (far: V3[], pt: Hole) => {
+    if (h.pointRadius === undefined) { cone(far, pt, planFor([...far, ...holeRing(pt, pt.depth)])); return; }
+    const base = holeRing(pt, 0);
+    band(far, base, () => backWorld, () => backWorld, planFor([...far, ...base]));
+    cone(base, pt, planFor([...base, ...holeRing(pt, pt.depth)]));
+  };
   // A CAM (cam-and-bolt spec §5.1; square, blind, headless by the recogniser's clause 1): the usual wall and bottom, except
   // the columns the bolt's intersection loop reaches. Those are a WINDOW, triangulated in the wall's unrolled plane
   // (θ·R about the cam's axis from the direction back toward the bolt's mouth, t the depth from the mouth) with the loop as
@@ -1610,7 +1619,7 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
       const boreFar = holeRing(bore, bore.depth);
       const plan = planFor([...boreTop, ...boreFar]);
       band(boreTop, boreFar, wallNormal, radialFacet, plan);
-      if (pointPiece) cone(boreFar, pointPiece, planFor([...boreFar, ...holeRing(pointPiece, pointPiece.depth)]));
+      if (pointPiece) pointBottom(boreFar, pointPiece);
       else if (!h.through) disc(boreFar, plan);
     }
   } else if (h.mate?.role === 'cam') {
@@ -1634,7 +1643,7 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     const far = !tilt ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
     const plan = planFor([...top, ...far]);
     band(top, far, wallNormal, radialFacet, plan);
-    if (pointPiece) cone(far, pointPiece, planFor([...far, ...holeRing(pointPiece, pointPiece.depth)]));
+    if (pointPiece) pointBottom(far, pointPiece);
     else if (!h.through) disc(far, plan);
   }
   const { groups, out: [positions, normals, uvs] } = packGroups(byMaterial.map((m) => [m.pos, m.nor, m.uv]));

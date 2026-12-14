@@ -151,8 +151,10 @@ export interface HoleRow {
   /** Spec §3.1: a countersink's included angle in degrees, 82 or 90. Countersink only. */
   headAngle?: 82 | 90;
   /** Schema 62 (pointed bottoms spec §3, fu 334): a twist bit's 118° cone past `depth` (which stays the full-diameter
-   *  depth). Present only as `true`; a flat row has NO `point` key. Used only where `pointHonoured` says (spec §6). */
-  point?: true;
+   *  depth). Present only as `true`; a flat row has NO `point` key. Used only where `pointHonoured` says (spec §6).
+   *  Schema 63 (brad-point spec §2, fu 1081): `'brad'` is a brad-point bit's flat floor with a centre spur (D/4 long, D/4
+   *  across); every rule about WHERE a point is used is the same for both. */
+  point?: true | 'brad';
 }
 
 /**

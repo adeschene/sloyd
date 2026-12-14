@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_VERSION, createBoard, migrateDocument } from './document';
-import { boardHoles, coneReach, defaultCamLock, holeInstances, pointCandidate, sameHoleRow } from './holes';
+import { boardHoles, defaultCamLock, holeInstances, pointCandidate, pointReach, sameHoleRow } from './holes';
 import { honouredHoles, pointHonoured } from './holeFaults';
 import type { Board, HoleRow } from './types';
 
@@ -17,12 +17,12 @@ const camBoard = (point: boolean): Board => {
 };
 
 describe('pointed bottoms: the stored point and the mark', () => {
-  it('coneReach is r / tan 59°', () => expect(coneReach(0.25)).toBeCloseTo(0.125 / Math.tan((59 * Math.PI) / 180), 12));
+  it('a twist point\'s reach is r / tan 59° (coneReach)', () => expect(pointReach({ point: true, diameter: 0.25 })).toBeCloseTo(0.125 / Math.tan((59 * Math.PI) / 180), 12));
 
   it('a pointed blind straight row marks every hole with its cone reach', () => {
     const hs = holeInstances(part(), row({ point: true, count: 3, pitch: 1 }));
     expect(hs).toHaveLength(3);
-    for (const h of hs) expect(h.point).toBe(coneReach(0.25));
+    for (const h of hs) expect(h.point).toBe(pointReach({ point: true, diameter: 0.25 }));
   });
 
   it("a flat row's holes have no point key", () => expect('point' in holeInstances(part(), row())[0]!).toBe(false));
@@ -60,7 +60,7 @@ describe('pointed bottoms: the stored point and the mark', () => {
 
   it('a pointed row differs from its flat twin', () => expect(sameHoleRow(row({ point: true }), row())).toBe(false));
 
-  it('this build writes 62', () => expect(CURRENT_VERSION).toBe(62));
+  it('this build writes 63 (62 was fu 334; 63 fu 1081, brad points)', () => expect(CURRENT_VERSION).toBe(63));
 });
 
 describe('pointed bottoms: load', () => {

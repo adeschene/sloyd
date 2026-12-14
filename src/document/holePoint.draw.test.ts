@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import { DRAWING_HOLE_SEGMENTS, holeDrawingSegments } from './holeDrawing';
 import { boardBodies, partGeometry } from './bodies';
-import { coneReach } from './holes';
+import { pointReach } from './holes';
 import { holeVoid } from './holeFaults';
 import { sectionCaps } from './section';
 import { holeMesh } from '../viewport/grainTiling';
@@ -12,7 +12,7 @@ import type { HoleRow } from './types';
 const pin: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 2 };
 const pointed: HoleRow = { ...pin, point: true };
 const side = (holes: HoleRow[]) => createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75, holes });
-const APEX = 0.75 - 0.375 - coneReach(0.25);
+const APEX = 0.75 - 0.375 - pointReach({ point: true, diameter: 0.25 });
 
 describe('pointed bottoms: Plans lines (spec §7)', () => {
   it('across the axis (FRONT): the flat lines plus two generators meeting at the apex', () => {
@@ -65,6 +65,6 @@ describe('pointed bottoms: the viewport mesh and the X-ray void', () => {
       const b = side([r]);
       return Math.min(...holeVoid(b, partGeometry(b).holes[0]!).flatMap((p) => [...p.walls[0], ...p.walls[1]]).map((v) => v[2]));   // part-local: thickness is the third
     };
-    expect(low(pin) - low(pointed)).toBeCloseTo(coneReach(0.25), 12);
+    expect(low(pin) - low(pointed)).toBeCloseTo(pointReach({ point: true, diameter: 0.25 }), 12);
   });
 });
