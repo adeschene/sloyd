@@ -9542,3 +9542,14 @@ seam is the stand-in ids: a panel's strips carry two `#glue:` tags, so the cut l
 the third round running, the final review found an untested gate half: `buyable`'s too-wide clause. Without it, a panel that
 would split cleanly is instead scarfed and refused. Note for the next glue-up round: check every new gate's halves with a
 mutation before the review does.
+
+## Gluing in place of planing, by price, and the joint switch: fu 558 second half (merge `f94ce646`, DEPLOYED 2026-12-14, `index-fdD6fX2h.js`, no schema change)
+
+The first half let price pick a glue-up's thickness; this half lets price replace a planed board with a glue-up of thinner strips,
+only below the board's thickness (approach A; the same-thickness swap the user declined stays out). The design leaned on the first
+half's loop: a planed part simply joins `glued` with the board as its default pick. Two lessons. The approved wording's example said
+`5/4 stock`, but `tradeLength` prints inches; caught while planning, not shipped. And the final review's critical finding was a
+reading question, not arithmetic: a thickness a hair below the board's that PRINTS the same (19 mm beside 3/4") is not thinner to a
+woodworker, and offering it brought the declined swap back under a false note. The test that was meant to pin "no planing, no
+change" could not reach that path. Its second finding, that a one-at-a-time loop never moves identical parts sharing a board, became
+the joint switch at the user's word, and it now applies to every glue-up the loop decides.
