@@ -358,6 +358,29 @@ describe('glue strips in a board layout (glue-ups spec §5)', () => {
   });
 });
 
+// fu 561: an end-grain part's panel is glued from strips whose ids carry two tags (`Board#glue:p1#glue:k`); the layout walks them
+// back to the end-grain part's row.
+describe('an end-grain panel\'s strips in a board layout (fu 561)', () => {
+  it("cite the end-grain part's row number", () => {
+    // Board 1-1/2 × 16 × 12, end grain, from 1-1/2 × 11-1/4 × 96 only: a panel 16-1/8 wide, glued from 2 strips.
+    const board = createBoard({ id: 'eg', name: 'Board', material: 'pine', length: 12, width: 16, thickness: 1.5, grain: 'thickness' });
+    useStore.getState().replaceDocument({
+      ...createDocument('End grain'),
+      // Oak sorts before Pine, so the board's row is not 1; oak is bought by the board foot and draws no layout of its own.
+      boards: [createBoard({ name: 'Back', material: 'oak', length: 20, width: 10, thickness: 0.75 }), board],
+    });
+    const s = defaultShop();
+    s.materials.pine = { mode: 'piece', stock: [{ id: 'x', thickness: 1.5, width: 11.25, length: 96, price: null }] };
+    const { container } = render(<CutList onClose={() => {}} shop={s} />);
+    const row = [...container.querySelectorAll('.cutlist-row')].find((r) => r.textContent!.includes('Board'))!;
+    const n = row.querySelector('.cutlist-num')!.textContent!;
+    expect(Number(n)).toBeGreaterThan(1);
+    const layout = screen.getByRole('region', { name: 'Buying' }).querySelector('svg')!;
+    // Both strips cite the board's number; unwalked, they would fall back to the layout's own counter (1, 2).
+    expect(within(layout as unknown as HTMLElement).getAllByText(n).length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 // Fu 383, the user's ruling 2026-10-16 ("yes, new page per section"): a printed cut list split its material sections across
 // pages wherever they fell. Not `?raw`: Vitest hands CSS back as '' (palette.test.ts reads it the same way).
 describe('printed page breaks (fu 383)', () => {

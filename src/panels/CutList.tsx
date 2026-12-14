@@ -86,8 +86,9 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   // A peg piece (fu 1057, drawbore pegs spec) likewise, with its Pegs row's number.
   for (const r of list.pegs?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
   for (const e of purchase.entries) for (const l of e.layouts) for (const sheet of l.nesting.sheets) for (const p of sheet.parts) {
-    const part = glueStripPart(p.boardId);
-    const n = part === null ? undefined : boardNumbers.get(part);
+    // Walk the glue tags back to a numbered id: an end-grain part's panel strips carry two (`Board#glue:p1#glue:2`, fu 561).
+    let n: number | undefined;
+    for (let part = glueStripPart(p.boardId); part !== null && n === undefined; part = glueStripPart(part)) n = boardNumbers.get(part);
     if (n !== undefined) boardNumbers.set(p.boardId, n);
   }
   const sheet = useRef<HTMLDivElement>(null);

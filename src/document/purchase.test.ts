@@ -268,12 +268,14 @@ describe('buildPurchase — nothing to buy (final review)', () => {
     expect(p.totalLabel).toBe('Estimated materials: — (1 part not placed)');
   });
 
-  it('refuses an end-grain part rather than pricing it as long grain', () => {
-    // Grain through the thickness: real stock cannot yield it along the board, so it is not placed.
+  it('buys an end-grain part as a two-glue-up panel (fu 561), never as long grain', () => {
+    // Grain through the thickness: real stock cannot yield it along the board. Strip 3/4 + 1/4 = 1"; N = ⌈5.125 / 0.75⌉ = 7;
+    // panel 3/4 × 20-1/8 × (7 + 6/8 + 1 = 8-3/4), too wide for A → 4 strips (20.125/4 + 1/8 ≤ 5-1/2).
     const eg = createBoard({ id: 'eg', name: 'eg', material: 'pine', length: 20, width: 5, thickness: 0.75, grain: 'thickness' });
     const p = purchase([eg, pine('ok', 30, 3)], shopWith({ pine: { mode: 'piece', stock: [A] } }));
-    expect(p.entries[0]!.notes).toEqual(['eg (3/4" × 5" × 20") has end grain — not priced as pine stock']);
-    expect(p.entries[0]!.unplaceable).toBe(1);
+    expect(p.entries[0]!.notes[0]).toBe('eg (3/4" × 5" × 20"): end grain — glue a long-grain panel 3/4" × 20-1/8" × 8-3/4", crosscut 7 strips 1" wide, turn them end grain up and glue them side by side');
+    expect(p.entries[0]!.notes[1]).toMatch(/^eg panel \(.*\): glue up from 4 strips/);
+    expect(p.entries[0]!.unplaceable).toBe(0);
     expect(p.entries[0]!.lines).toEqual(['Buy 1 × 1×6 × 8′ · $12.00']);
   });
 });
@@ -676,11 +678,15 @@ describe('byThePiece glues up a too-wide part, and only that (glue-ups spec §3�
     expect(p.entries[0]!.layouts.flatMap((l) => l.nesting.sheets)).toHaveLength(2);
   });
 
-  it('never glues up an end-grain part', () => {
+  it('an end-grain part is never glued as long-grain strips of ITSELF: only its panel is (fu 561)', () => {
+    // N = ⌈8.125 / 0.75⌉ = 11; panel 3/4 × 20-1/8 × (11 + 10/8 + 1 = 13-1/4); its strips are `eg#glue:p1#glue:k`.
     const eg = createBoard({ id: 'eg', name: 'eg', material: 'pine', length: 20, width: 8, thickness: 0.75, grain: 'thickness' });
     const p = purchase([eg], shopWith({ pine: { mode: 'piece', stock: [A] } }));
-    expect(p.entries[0]!.notes).toEqual(['eg (3/4" × 8" × 20") has end grain — not priced as pine stock']);
-    expect(p.entries[0]!.unplaceable).toBe(1);
+    expect(p.entries[0]!.notes[0]).toBe('eg (3/4" × 8" × 20"): end grain — glue a long-grain panel 3/4" × 20-1/8" × 13-1/4", crosscut 11 strips 1" wide, turn them end grain up and glue them side by side');
+    const placed = p.entries[0]!.layouts.flatMap((l) => l.nesting.sheets.flatMap((sh) => sh.parts.map((q) => q.boardId)));
+    expect(placed.length).toBeGreaterThan(0);
+    for (const id of placed) expect(id).toMatch(/^eg#glue:p1#glue:\d+$/);
+    expect(p.entries[0]!.unplaceable).toBe(0);
   });
 
   it('glues up a banded panel\'s CORE, and never glues its edging strip', () => {
