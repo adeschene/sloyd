@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `f94ce646` (master: merge of `glue-in-place-558`, fu 558 second half, gluing in place of planing by price, and the joint switch), bundle `index-fdD6fX2h.js`, CSS `index-DYL9MCHD.css`, SCHEMA 60** (2026-12-14; `docs/rounds.md`).
-- **Rollback:** to `b061ad30` (`index-BtNCIXnc.js`), `a1dc78e1` (`index-BUlFR5wN.js`), `87a69023` (`index-CpwWwt5U.js`), `38cc115c` (`index-D4Gw1CSQ.js`), `f7781b87` (`index-C0L8RzkO.js`), `8d79d5d2` (`index-BsfsgWp9.js`), `16adc06e` (`index-D0-oMwlh.js`) or `51f6a521` (`index-5A-P9ePm.js`) free (no schema change); any build before it REFUSES every project saved at 60 (nearest `6eb87e96`, `index-hEaxSOhP.js`, schema 59): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **Production: `9ed32178` (master: merge of `glue-strip-labels-563`, fu 563, a Labels-sheet sticker per glue-up piece), bundle `index-B_arf8Iv.js`, CSS `index-DYL9MCHD.css`, SCHEMA 60** (2026-12-14; `docs/rounds.md`).
+- **Rollback:** to `f94ce646` (`index-fdD6fX2h.js`), `b061ad30` (`index-BtNCIXnc.js`), `a1dc78e1` (`index-BUlFR5wN.js`), `87a69023` (`index-CpwWwt5U.js`), `38cc115c` (`index-D4Gw1CSQ.js`), `f7781b87` (`index-C0L8RzkO.js`), `8d79d5d2` (`index-BsfsgWp9.js`), `16adc06e` (`index-D0-oMwlh.js`) or `51f6a521` (`index-5A-P9ePm.js`) free (no schema change); any build before it REFUSES every project saved at 60 (nearest `6eb87e96`, `index-hEaxSOhP.js`, schema 59): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
 - **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-14: 1045 (D18). (946 closed 2026-12-13, merge `ec47c46d`: lockfile only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).

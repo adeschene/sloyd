@@ -9553,3 +9553,11 @@ reading question, not arithmetic: a thickness a hair below the board's that PRIN
 woodworker, and offering it brought the declined swap back under a false note. The test that was meant to pin "no planing, no
 change" could not reach that path. Its second finding, that a one-at-a-time loop never moves identical parts sharing a board, became
 the joint switch at the user's word, and it now applies to every glue-up the loop decides.
+
+## A Labels-sheet sticker per glue-up piece: fu 563 (merge `9ed32178`, DEPLOYED 2026-12-14, `index-B_arf8Iv.js`, no schema change)
+
+The stickers are for keeping a part's strips together until glue-up, so they had to name exactly what Buying cuts, and since fu 558
+Buying's pieces depend on the shop's prices. So the Labels sheet reads Buying itself, through an out array of `buildPurchase` (the
+`bought` pattern): the design first put the pieces on `PurchaseEntry`, which would have moved every identity hash that covers Buying's
+whole output for no change in what it buys; caught while planning. The review found nothing blocking; it confirmed the flat ids
+Buying uses are the cut list's own, which is what lets an assembly placed twice get each copy's strips after that copy.
