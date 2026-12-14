@@ -1344,3 +1344,21 @@ describe('PartDiagram: box joint note', () => {
     void container;
   });
 });
+
+describe('a pointed hole\'s side band (pointed bottoms spec §7; brad point fu 1081, spec §7)', () => {
+  const rabbet = { id: 'c1', face: 'width' as const, from: 'min' as const, across: 'length' as const, offset: 0, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
+  const pin: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 2 };
+  // The two lines that meet at one far point (the apex): how far apart their bases are, in drawing units.
+  const baseGap = (point: HoleRow['point']) => {
+    const w = buildDiagrams(createBoard({ length: 30, width: 11.25, thickness: 0.75, holes: [{ ...pin, point }], cuts: [rabbet] }), IMPERIAL).find((v) => v.key === 'width|min')!;
+    const lines = [...render(<PartDiagram view={w} />).container.querySelectorAll('line.cutlist-diagram-hole-side')]
+      .map((l) => ['x1', 'y1', 'x2', 'y2'].map((k) => Number(l.getAttribute(k))));
+    cleanup();
+    const pair = lines.filter((a) => lines.some((b) => b !== a && b[2] === a[2] && b[3] === a[3]));
+    expect(pair).toHaveLength(2);
+    return Math.hypot(pair[0]![0]! - pair[1]![0]!, pair[0]![1]! - pair[1]![1]!);
+  };
+  it('a twist cone starts at the bore\'s walls; a brad spur at a quarter of that width', () => {
+    expect(baseGap('brad') / baseGap(true)).toBeCloseTo(0.25, 9);
+  });
+});

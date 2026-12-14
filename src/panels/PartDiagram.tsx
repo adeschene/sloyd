@@ -495,19 +495,19 @@ export function PartDiagram({ view }: { view: DiagramView }) {
               <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
             ));
           }
-          // A POINTED hole (pointed bottoms spec §7): two lines from the bottom's corners to the apex, the far end of the cone's
-          // box on the axis. The bottom line stays (the crease where the wall meets the cone).
+          // A POINTED hole (pointed bottoms spec §7): two lines from the point box's base corners (the bottom's for a twist bit;
+          // the spur's ±D/8 for a brad point, brad-point spec §7) to the apex, its far end on the axis. The bottom line stays.
           const cone: [number, number, number, number][] = [];
           if (s.point && s.bottomAt) {
             const P = s.point;
             if (s.axis === 'h') {
               const atMax = s.bottomAt === 'hmax';
               const [base, apex, mid] = [atMax ? s.h[1] : s.h[0], atMax ? P.h[1] : P.h[0], (s.v[0] + s.v[1]) / 2];
-              cone.push([X(base), Y(s.v[0]), X(apex), Y(mid)], [X(base), Y(s.v[1]), X(apex), Y(mid)]);
+              cone.push([X(base), Y(P.v[0]), X(apex), Y(mid)], [X(base), Y(P.v[1]), X(apex), Y(mid)]);
             } else {
               const atMax = s.bottomAt === 'vmax';
               const [base, apex, mid] = [atMax ? s.v[1] : s.v[0], atMax ? P.v[1] : P.v[0], (s.h[0] + s.h[1]) / 2];
-              cone.push([X(s.h[0]), Y(base), X(mid), Y(apex)], [X(s.h[1]), Y(base), X(mid), Y(apex)]);
+              cone.push([X(P.h[0]), Y(base), X(mid), Y(apex)], [X(P.h[1]), Y(base), X(mid), Y(apex)]);
             }
           }
           const coneLines = cone.map(([x1, y1, x2, y2], i) => (

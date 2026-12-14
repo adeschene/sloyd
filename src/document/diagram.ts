@@ -103,8 +103,8 @@ export interface DiagramHoleSide {
   head?: { h: Span; v: Span; cone: boolean; mouth: 'hmin' | 'hmax' | 'vmin' | 'vmax' };
   /**
    * A POINTED hole only (pointed bottoms spec §7): the cone's box beyond the bore's bottom, axially from the bottom over
-   * `coneReach`, laterally the bore's ±r. Drawn as two lines from the bottom's corners to the apex (the box's far end, on
-   * the axis); the bottom line stays (the crease). Absent for a flat hole, and for a point the hole does not honour.
+   * `coneReach`, laterally the bore's ±r (a brad point's spur: `pointReach`, ±pointRadius, brad-point spec §7). Drawn as
+   * two lines from the box's base corners to the apex (the box's far end, on the axis); the bottom line stays (the crease). Absent for a flat hole, and for a point the hole does not honour.
    */
   point?: { h: Span; v: Span };
   /**
@@ -694,7 +694,9 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       let point: DiagramHoleSide['point'];
       if (h.point !== undefined) {
         const tip = s0 + h.dir * (h.depth + h.point);
-        const coneSpan = (d: Dimension): Span => (d === r.face ? [Math.min(s1, tip), Math.max(s1, tip)] : spanOf(d));
+        // A brad point's spur is narrower than the bore (brad-point spec §7): ±pointRadius across.
+        const across = (d: Dimension): Span => { const i = DIMENSION_ORDER.indexOf(d); return [h.centre[i]! - h.pointRadius!, h.centre[i]! + h.pointRadius!]; };
+        const coneSpan = (d: Dimension): Span => (d === r.face ? [Math.min(s1, tip), Math.max(s1, tip)] : h.pointRadius !== undefined ? across(d) : spanOf(d));
         point = { h: coneSpan(view.horizontal), v: coneSpan(view.vertical) };
       }
       view.holeSides.push({ row: r.id, index: h.index, h: spanOf(view.horizontal), v: spanOf(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(head ? { head } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}) });

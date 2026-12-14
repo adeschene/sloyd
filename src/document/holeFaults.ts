@@ -406,7 +406,9 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
   // Pointed bottoms spec §7: a pointed hole's void ends in its cone, a piece from the bore's far ring to the apex (the far
   // ring repeated as the apex: the wall's quads fold to triangles), opening into the bore with no cap between them.
   const pt = h.point !== undefined ? holePieces(h).find((p) => pieceRole(p) === 'point')! : null;
-  const coneVoid = (base: V3[]): VoidPiece => ({ walls: [base, holeRing(pt!, pt!.depth)], caps: [] });
+  // A brad point's spur (brad-point spec §7) starts on its own ring: the floor between is a capped annulus.
+  const spur = h.pointRadius !== undefined && pt ? holeRing(pt, 0) : null;
+  const coneVoid = (base: V3[]): VoidPiece => ({ walls: [spur ?? base, holeRing(pt!, pt!.depth)], caps: spur ? [{ outer: base, inner: spur }] : [] });
   if (h.head) {
     const ps = holePieces(h);
     const head = ps.find((p) => pieceRole(p) === 'head')!;
