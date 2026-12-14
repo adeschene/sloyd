@@ -304,6 +304,8 @@ const GLUE_TAG = '#glue:';
  * candidate (§3: today's reason is `too wide`). At each thickness at least as thick as the part with a size long enough for a
  * strip, N is the fewest (≥ 2) whose strip fits that thickness's widest such size, by `fitsStock` (whole mm in a metric project),
  * up to `GLUE_MAX_STRIPS`; the thickness needing the FEWEST strips wins, a tie going to the thinner (fu 564, the user's ruling).
+ * That winner is the DEFAULT (`thickness`/`strips`); every other thickness that can supply the part goes in `others`, thinner
+ * first, each at its own fewest strips, for `byThePiece` to price (fu 558: a strictly cheaper whole purchase replaces the default).
  * `too long` when no thickness has a size long enough; `too many` when each that has one needs more than the cap. Exact: nothing
  * is rounded (inv 18).
  */
@@ -515,6 +517,8 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   for (const g of glued) {
     if (g.plan.others.length === 0) continue;
     const base = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs).cost;
+    // Work saved, not a rule: with `base` null, `cost < best.cost - EPS` is false for every option (null - EPS is -EPS), so the
+    // default would be kept anyway. An unpriced purchase on either side keeps the default.
     if (base === null) continue;
     const start = g.pick;
     let best = { pick: start, cost: base };
