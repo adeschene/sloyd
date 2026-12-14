@@ -1417,6 +1417,11 @@ src/
 │                         layers of one stock thickness, the glue allowances on length and width, N the fewest whose stack is `thickEnough`
 │                         (≤ GLUE_MAX_STRIPS); default the least to plane off, a tie to fewer layers; the same `GluePlan` shape, so it joins the
 │                         fu 558 price loop; layers carry the `#glue:` tag; refusals `too long` / `too wide` / `too many` to laminate
+│                         scarf joints (fu 560): scarfPlan (private; ONLY where the reason is `too long`, the same gate) — N equal pieces
+│                         end to end at SCARF_SLOPE 1:8 (lap 8 × the PART's thickness; pieces planed to it), together the part + one
+│                         `glueLength` + every lap, `W + glueWidth` wide; N the fewest fitting the longest wide-enough size (≤ GLUE_MAX_STRIPS;
+│                         a middle piece holds two laps); default fewest pieces, a tie to the thinner; the fu 558 price loop; refusals
+│                         `too wide` / `too many` to scarf
 │                         splines (splined miters §6): `list.splines.pieces` are packed with their material's parts by the piece (a row's
 │                         note said once); board-foot FOLDS each thickness into the thinnest group line of the material at least as thick (`<group> with the <t> splines`, fu 786; a thickness no group supplies keeps its own line), sheet buys them on their own line per thickness (`<material> — <t> splines`, its own nesting)
 │                         keys (keyed miters §6): `list.keys.pieces` the same way, after the splines (`<material> — <t> keys`, layout key `keys|<t>`);

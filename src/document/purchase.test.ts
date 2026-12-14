@@ -205,10 +205,10 @@ describe('buildPurchase — by the piece', () => {
   it('lists a part no stock holds, never drops it, and counts it in the total; a too-wide part is glued up (glue-ups spec §5)', () => {
     // wide 3/4 × 8 × 30 → 2 strips 4-1/8 × 31 (8/2 + 1/8 ≤ 5-1/2). One A holds both and ok: 31 + 1/8 + 31 + 1/8 + 30 = 92.25 ≤ 96.
     const shop = shopWith({ pine: { mode: 'piece', stock: [A] } });
-    const p = purchase([pine('wide', 30, 8), pine('long', 100, 3), pine('fat', 100, 3, 2), pine('ok', 30, 3)], shop);
+    const p = purchase([pine('wide', 30, 8), pine('long', 100, 5.5), pine('fat', 100, 3, 2), pine('ok', 30, 3)], shop);
     expect(p.entries[0]!.notes).toEqual([
       'wide (3/4" × 8" × 30"): glue up from 2 strips, 3/4" × 4-1/8" × 31" — no pine stock is 8" wide',
-      'long (3/4" × 3" × 100") fits no pine stock — too long',
+      'long (3/4" × 5-1/2" × 100") fits no pine stock — too long, and too wide to scarf',
       'fat (2" × 3" × 100") fits no pine stock — too thick, and too long to laminate (layers need 1" to trim)',
     ]);
     expect(p.entries[0]!.lines).toEqual(['Buy 1 × 1×6 × 8′ · $12.00']);
@@ -217,9 +217,9 @@ describe('buildPurchase — by the piece', () => {
   });
 
   it('a project with no too-wide part buys exactly what it did (glue-ups spec §1, anti-goal)', () => {
-    const p = purchase([pine('long', 100, 3), pine('fat', 100, 3, 2), pine('ok', 30, 3)], shopWith({ pine: { mode: 'piece', stock: [A] } }));
+    const p = purchase([pine('long', 100, 5.5), pine('fat', 100, 3, 2), pine('ok', 30, 3)], shopWith({ pine: { mode: 'piece', stock: [A] } }));
     expect(p.entries[0]!.lines).toEqual(['Buy 1 × 1×6 × 8′ · $12.00']);
-    expect(p.entries[0]!.notes).toEqual(['long (3/4" × 3" × 100") fits no pine stock — too long', 'fat (2" × 3" × 100") fits no pine stock — too thick, and too long to laminate (layers need 1" to trim)']);
+    expect(p.entries[0]!.notes).toEqual(['long (3/4" × 5-1/2" × 100") fits no pine stock — too long, and too wide to scarf', 'fat (2" × 3" × 100") fits no pine stock — too thick, and too long to laminate (layers need 1" to trim)']);
     expect(p.entries[0]!.unplaceable).toBe(2);
     expect(p.entries[0]!.layouts.flatMap((l) => l.nesting.sheets.flatMap((sh) => sh.parts.map((q) => q.boardId)))).toEqual(['ok']);
     expect(p.totalLabel).toBe('Estimated materials: $12.00 (2 parts not placed)');
@@ -263,7 +263,8 @@ describe('buildPurchase — nothing to buy (final review)', () => {
   });
 
   it('does not total all-unplaceable parts as $0.00', () => {
-    const p = purchase([pine('long', 200, 3)], shopWith({ pine: { mode: 'piece', stock: [A] } }));
+    // 5-1/2" wide, so its scarf pieces (5-5/8") are too wide for A and it stays unplaced (fu 560).
+    const p = purchase([pine('long', 200, 5.5)], shopWith({ pine: { mode: 'piece', stock: [A] } }));
     expect(p.totalLabel).toBe('Estimated materials: — (1 part not placed)');
   });
 
@@ -653,10 +654,13 @@ describe('byThePiece glues up a too-wide part, and only that (glue-ups spec §3�
 
   it('never glues up a too-long part, even where narrow long stock could make it (glue-ups spec §3)', () => {
     // X (3/4 × 8 × 48) holds the 6" width but is short → `too long`. Y (3/4 × 3 × 96) could make 3 strips 2-1/8 × 81; not done.
+    // Since fu 560 the too-long rail is SCARFED from X instead: 2 pieces 6-1/8 × (80 + 1 + 6)/2 = 43-1/2, one per X — never strips.
     const p = purchase([pine('rail', 80, 6)], shopWith({ pine: { mode: 'piece', stock: [size('X', 0.75, 8, 48, 10), size('Y', 0.75, 3, 96, 5)] } }));
-    expect(p.entries[0]!.notes).toEqual(['rail (3/4" × 6" × 80") fits no pine stock — too long']);
-    expect(p.entries[0]!.unplaceable).toBe(1);
-    expect(p.entries[0]!.lines).toEqual([]);
+    expect(p.entries[0]!.notes).toEqual(['rail (3/4" × 6" × 80"): scarf from 2 pieces, 3/4" × 6-1/8" × 43-1/2", 1:8 scarfs (6" laps) — no pine stock is 80" long']);
+    expect(p.entries[0]!.unplaceable).toBe(0);
+    const placed = p.entries[0]!.layouts.flatMap((l) => l.nesting.sheets.flatMap((sh) => sh.parts.map((q) => q.boardId)));
+    expect(placed).toEqual(['rail#glue:1', 'rail#glue:2']);
+    expect(p.entries[0]!.layouts.map((l) => [l.key, l.nesting.sheets.length])).toEqual([['X', 2]]);
   });
 
   it('refuses a part that would take more than 24 strips, and says so (fu 564)', () => {
@@ -708,6 +712,19 @@ describe('byThePiece glues up a too-wide part, and only that (glue-ups spec §3�
     expect(walnut.notes[0]).toMatch(/fits no walnut stock — too thick$/);
     expect(walnut.unplaceable).toBe(1);
   });
+
+  it('never scarfs an edging strip (fu 560): too long stays a plain refusal', () => {
+    // The strip is 100-1/2" long: too long for the 96" walnut (1" thick, wide enough), which two scarfed pieces would make up but for the gate.
+    const band = { id: 'wb', name: 'Walnut edging', kind: 'solid' as const, thickness: 0.25, lengthAllowance: 0.5, material: 'walnut', widthAllowance: 0.0625 };
+    const top = createBoard({ id: 'Top', name: 'Top', material: 'pine', length: 100, width: 10, thickness: 0.75,
+      bands: [{ side: { across: 'width', from: 'min' }, type: 'wb' }] });
+    const doc = { ...docOf([top]), bandTypes: [band] };
+    const p = buildPurchase(doc, buildCutList(doc), shopWith({ walnut: { mode: 'piece', stock: [size('W', 1, 5.5, 96, null)] } }));
+    const walnut = p.entries.find((e) => e.material === 'walnut')!;
+    expect(walnut.notes).toHaveLength(1);
+    expect(walnut.notes[0]).toMatch(/fits no walnut stock — too long$/);
+    expect(walnut.unplaceable).toBe(1);
+  });
 });
 
 describe('Buying buys the splines (splined miters spec §6)', () => {
@@ -735,6 +752,24 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
     expect(placedIds(p)).toHaveLength(8);
     const n = list.splines!.rows[0]!.number;
     expect(p.entries[0]!.notes.filter((s) => s.includes('Splines'))).toEqual([`Splines, row ${n}: resaw or plane 3/4" stock to 1/8", then cut the splines across its grain`]);
+  });
+
+  it('never scarfs or laminates a spline piece (fu 559, 560): too long and too thick stay plain refusals', () => {
+    // The walnut splines are 3/4 (along the grain) × 1-7/16 × 1/8; the frame stays pine (default list). Walnut 3/4 × 3 × 1/2: too
+    // short → plain `too long` (ungated, it would read `… more than 24 pieces to scarf`). Walnut 1/16 × 3 × 96: too thin → plain
+    // `too thick` (ungated, two 1/16" layers would laminate it).
+    const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'pine' })) };
+    const plan = splinePlan(doc, FRAME, { ...AUTO, material: 'walnut' });
+    if (typeof plan === 'string') throw new Error(plan);
+    const splined = flatDocument(applySplines(doc, plan));
+    for (const [stock, why] of [[size('W', 0.75, 3, 0.5, null), 'too long'], [size('W', 0.0625, 3, 96, null), 'too thick']] as const) {
+      const shop = defaultShop();
+      shop.materials.walnut = { mode: 'piece', stock: [stock] };
+      const walnut = buy(splined, shop).p.entries.find((e) => e.material === 'walnut')!;
+      expect(walnut.notes.length).toBeGreaterThan(0);
+      for (const n of walnut.notes) expect(n).toMatch(new RegExp(`fits no walnut stock — ${why}$`));
+      expect(walnut.unplaceable).toBe(4);
+    }
   });
 
   it('only a spline\'s note is said once: two other parts printing one note keep both (nothing else is merged)', () => {

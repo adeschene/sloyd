@@ -386,6 +386,51 @@ function laminatePlan(part: Board, stock: readonly StockBoard[], units: Units, a
   return { thickness: chosen.t, across: f.h, strips: layersOf(chosen.t, chosen.n), others };
 }
 
+/** A scarf joint's slope (fu 560, the user's choice: fixed 1:8): each joint's lap is this many times the part's thickness. */
+const SCARF_SLOPE = 8;
+
+/**
+ * A part longer than every board it could come from, as N equal pieces scarfed end to end at 1:8 (fu 560, scarf joints spec).
+ * The caller has decided it is a candidate (today's reason is `too long`). The pieces are planed to the part's thickness `T`
+ * before they are scarfed, so each joint laps `SCARF_SLOPE · T`; together they make the part, one `glueLength` for both end
+ * trims, and every lap, so each is `(L + glueLength + (N − 1)·lap) / N` long and `W + glueWidth` wide (true the edges). At each
+ * thickness at least as thick as the part with sizes wide enough for a piece, N is the fewest (≥ 2) whose piece fits the longest
+ * of them, up to `GLUE_MAX_STRIPS`; a middle piece (N ≥ 3) must hold two laps, or that thickness has no plan. The DEFAULT is the
+ * fewest pieces, a tie going to the thinner; every other planned thickness goes in `others`, thinner first (fu 558). Exact.
+ */
+function scarfPlan(part: Board, stock: readonly StockBoard[], units: Units, allow: GlueAllowances): GluePlan | 'too wide' | 'too many' {
+  const f = grainFootprint(part);
+  const lap = SCARF_SLOPE * part.thickness;
+  const width = f.h + allow.glueWidth;
+  const pieceAt = (n: number) => (f.w + allow.glueLength + (n - 1) * lap) / n;
+  const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b).filter((t) => thickEnough(t, part.thickness, units));
+  let wide = false;
+  let best: { t: number; n: number } | null = null;
+  const fit: { t: number; n: number }[] = [];
+  for (const t of thicknesses) {
+    const sizes = stock.filter((s) => Math.abs(s.thickness - t) <= EPS && fitsStock(width, s.width, units));
+    if (sizes.length === 0) continue;
+    wide = true;
+    const longest = Math.max(...sizes.map((s) => s.length));
+    let n = 2;
+    while (n <= GLUE_MAX_STRIPS && !fitsStock(pieceAt(n), longest, units)) n += 1;
+    if (n > GLUE_MAX_STRIPS || (n >= 3 && pieceAt(n) < 2 * lap - EPS)) continue;
+    const plan = { t, n };
+    fit.push(plan);
+    // Strictly fewer only: thicknesses ascend, so a tie keeps the thinner (less to plane).
+    if (best === null || n < best.n) best = plan;
+  }
+  if (best === null) return wide ? 'too many' : 'too wide';
+  const piecesOf = (n: number) => Array.from({ length: n }, (_, i): Board => ({
+    id: `${part.id}${GLUE_TAG}${i + 1}`, name: `${part.name} piece ${i + 1} of ${n}`,
+    length: pieceAt(n), width, thickness: part.thickness, position: [0, 0, 0], rotation: 0, posture: 'flat', grain: 'length',
+    material: part.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
+  }));
+  const chosen = best;
+  const others = fit.filter((o) => o !== chosen).map((o) => ({ thickness: o.t, strips: piecesOf(o.n) }));
+  return { thickness: chosen.t, across: f.h, strips: piecesOf(chosen.n), others };
+}
+
 /** The part a glue strip's id belongs to (the id before its LAST tag), or null for any other id. */
 export function glueStripPart(id: string): string | null {
   const i = id.lastIndexOf(GLUE_TAG);
@@ -518,6 +563,14 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       + ` — no ${label.toLowerCase()} stock is ${formatLength(part.thickness, units)} thick`,
     ...(same ? [] : [`${part.name}: plane the ${formatLength(stack, units)} stack to ${formatLength(part.thickness, units)}`])];
   };
+  // A scarfed part's notes at its picked thickness (fu 560): the scarf note, then the planing note when the stock reads thicker.
+  const scarfTexts = (part: Board, pick: Pick) => {
+    const piece = pick.strips[0]!;
+    const plane = planeText(part, pick.thickness);
+    return [`${part.name} (${partDims(part, units)}): scarf from ${pick.strips.length} pieces, ${formatSize([piece.thickness, piece.width, piece.length], units)}`
+      + `, 1:${SCARF_SLOPE} scarfs (${formatLength(SCARF_SLOPE * part.thickness, units)} laps) — no ${label.toLowerCase()} stock is ${formatLength(grainFootprint(part).w, units)} long`,
+    ...(plane === null ? [] : [plane])];
+  };
   const pushGlued = (plan: GluePlan, texts: (pick: Pick) => string[]) => {
     const pick = { thickness: plan.thickness, strips: plan.strips };
     const t = texts(pick);
@@ -557,11 +610,19 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
         pushGlued(lam, (pick) => laminateTexts(part, pick));
         continue;
       }
+      // Scarf joints (fu 560): ONLY where the answer is `too long`, under the same gate.
+      const scarf = reason === 'too long' && !edging.has(part.id) && !thinPiece(part.id) ? scarfPlan(part, stock, units, shopStock) : null;
+      if (scarf !== null && typeof scarf !== 'string') {
+        pushGlued(scarf, (pick) => scarfTexts(part, pick));
+        continue;
+      }
       const why = glue === 'too long' ? `too wide, and too long to glue up (strips need ${formatLength(shopStock.glueLength, units)} to trim)`
         : glue === 'too many' ? `too wide, and it would take more than ${GLUE_MAX_STRIPS} strips to glue up`
         : lam === 'too long' ? `too thick, and too long to laminate (layers need ${formatLength(shopStock.glueLength, units)} to trim)`
         : lam === 'too wide' ? 'too thick, and too wide to laminate'
         : lam === 'too many' ? `too thick, and it would take more than ${GLUE_MAX_STRIPS} layers to laminate`
+        : scarf === 'too wide' ? 'too long, and too wide to scarf'
+        : scarf === 'too many' ? `too long, and it would take more than ${GLUE_MAX_STRIPS} pieces to scarf`
         : reason;
       note(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — ${why}`, part);
       unplaceable += 1;
