@@ -195,9 +195,10 @@ describe('buildPurchase — by the piece', () => {
 
   it('goes to thicker stock when no size at the thinnest thickness is wide enough', () => {
     // A ¾" part 4" wide... A is 5½ wide so it fits ¾. A 6"-wide ¾" part: no ¾" size wider than 5½ in [A, E];
-    // E is 1" × 7¼" × 96" ($20) → from E, planed.
+    // E is 1" × 7¼" × 96" ($20) → from E, planed. A unpriced (fu 558 second half): priced at $12, two 3-1/8" strips on one A
+    // would be strictly cheaper and the part would be glued in place of planing; unpriced, price cannot decide.
     const E = size('E', 1, 7.25, 96, 20);
-    const p = purchase([pine('wide', 30, 6)], shopWith({ pine: { mode: 'piece', stock: [A, E] } }));
+    const p = purchase([pine('wide', 30, 6)], shopWith({ pine: { mode: 'piece', stock: [{ ...A, price: null }, E] } }));
     expect(p.entries[0]!.lines).toEqual(['Buy 1 × 1" × 7-1/4" × 96" · $20.00']);
     expect(p.entries[0]!.notes).toEqual(['wide: plane 1" stock to 3/4"']);
   });
@@ -472,8 +473,9 @@ describe('Buying in a metric project (metric display chunk 2)', () => {
     expect(p.entries[0]!.notes).toEqual(['thin: plane 3/4" stock to 11/16"']);
   });
   it('a non-nominal stock size reads as a trade size with mm in brackets', () => {
+    // A unpriced, so the part is not glued in place of planing (fu 558 second half; see 'goes to thicker stock' above).
     const E = size('E', 1, 7.25, 96, 20);
-    const p = metric([pine('wide', 30, 6)], shopWith({ pine: { mode: 'piece', stock: [A, E] } }));
+    const p = metric([pine('wide', 30, 6)], shopWith({ pine: { mode: 'piece', stock: [{ ...A, price: null }, E] } }));
     expect(p.entries[0]!.lines).toEqual(['Buy 1 × 1" × 7-1/4" × 96" (25 × 184 × 2438 mm) \u00b7 $20.00']);
   });
 });

@@ -89,6 +89,10 @@ and its grain is not `thickness` (end grain is refused before this point, as tod
 particular, a part that fits some board today is never glued up, even where gluing would be cheaper than planing a
 thicker board.
 
+**Amended 2026-12-14 (fu 558, second half; spec `2026-12-14-sloyd-glue-in-place-of-planing-design.md`):** a part that fits
+only a thicker board may be glued from thinner strips when both purchases are priced and the whole purchase is strictly
+cheaper. Never at the board's own thickness, never an edging strip, a thin piece or an end-grain stand-in.
+
 ## 4. The plan for one glued part
 
 Notation, from the part's grain footprint `f = grainFootprint(part)`:

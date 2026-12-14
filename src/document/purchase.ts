@@ -575,6 +575,15 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       + `, 1:${SCARF_SLOPE} scarfs (${formatLength(SCARF_SLOPE * part.thickness, units)} laps) — no ${label.toLowerCase()} stock is ${formatLength(grainFootprint(part).w, units)} long`,
     ...(plane === null ? [] : [plane])];
   };
+  // A planed part glued in place of planing (fu 558 second half): the glue-up note says why (no size is too narrow here), then the
+  // strips' own planing note when they still read thicker. At the board pick (`strips[0]` is the part), today's planing note.
+  const inPlaceTexts = (part: Board, t: number, pick: Pick) => {
+    if (pick.strips[0] === part) { const plane = planeText(part, t); return plane === null ? [] : [plane]; }
+    const strip = pick.strips[0]!;
+    const plane = planeText(part, pick.thickness);
+    return [`${part.name} (${partDims(part, units)}): glue up from ${pick.strips.length} strips, ${formatSize([strip.thickness, strip.width, strip.length], units)}`
+      + ` — cheaper than planing ${tradeLength(t, units)} stock`, ...(plane === null ? [] : [plane])];
+  };
   const pushGlued = (plan: GluePlan, texts: (pick: Pick) => string[]) => {
     const pick = { thickness: plan.thickness, strips: plan.strips };
     const t = texts(pick);
@@ -590,8 +599,8 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       .find((th) => stock.some((s) => Math.abs(s.thickness - th) <= EPS && fitsIn(f, s, units)));
   };
   // A long-grain part's placement (factored out for end grain's stand-ins, fu 561): a board, a glue-up, a lamination, a scarf, or
-  // a refusal note.
-  const place = (part: Board) => {
+  // a refusal note. `standIn`: an end-grain block or panel (fu 561), whose stock the end-grain rule chose; never glued for price.
+  const place = (part: Board, standIn = false) => {
     const f = grainFootprint(part);
     const thick = thicknesses.filter((t) => thickEnough(t, part.thickness, units));
     // The thinnest stock at least as thick as the part ON WHICH SOME SIZE HOLDS ITS FOOTPRINT (spec §3.2,
@@ -634,6 +643,15 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       unplaceable += 1;
       return;
     }
+    // fu 558 (second half; spec 2026-12-14-sloyd-glue-in-place-of-planing-design.md): a part planed from a thicker board may be
+    // glued from thinner strips instead. The BOARD is the default pick; the glue-ups below `t`, thinner first, are the options the
+    // price loop below weighs (both priced and strictly cheaper to win). Never an edging strip, a thin piece or a stand-in.
+    const glue = standIn || edging.has(part.id) || thinPiece(part.id) ? null : gluePlan(part, stock, units, shopStock, t);
+    if (glue !== null && typeof glue !== 'string') {
+      const options = [{ thickness: glue.thickness, strips: glue.strips }, ...glue.others].sort((a, b) => a.thickness - b.thickness);
+      pushGlued({ thickness: t, across: f.h, strips: [part], others: options }, (pick) => inPlaceTexts(part, t, pick));
+      return;
+    }
     planeNote(part, t);
     slots.push({ t, part });
   };
@@ -658,7 +676,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     const block = solid(`${part.id}${GLUE_TAG}1`, `${part.name} block`, short, long, strip);
     if (plainThickness(block) !== undefined) {
       note(`${part.name} (${partDims(part, units)}): end grain — cut one block ${formatSize([short, long, strip], units)} across a board, grain up`);
-      place(block);
+      place(block, true);
       return true;
     }
     // Per thickness (ascending): N strips across the short side, then the fewest K equal panels that can each be bought.
@@ -682,7 +700,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     note(`${part.name} (${partDims(part, units)}): end grain — glue ${pick.panels === 1 ? 'a long-grain panel' : `${pick.panels} long-grain panels`} `
       + `${formatSize([pick.t, width, pick.length], units)}, crosscut ${pick.strips} strips ${formatLength(strip, units)} wide, turn them end grain up and glue them side by side`);
     for (let k = 1; k <= pick.panels; k += 1) {
-      place(solid(`${part.id}${GLUE_TAG}p${k}`, pick.panels === 1 ? `${part.name} panel` : `${part.name} panel ${k} of ${pick.panels}`, pick.t, width, pick.length));
+      place(solid(`${part.id}${GLUE_TAG}p${k}`, pick.panels === 1 ? `${part.name} panel` : `${part.name} panel ${k} of ${pick.panels}`, pick.t, width, pick.length), true);
     }
     return true;
   };
