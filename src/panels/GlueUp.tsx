@@ -5,7 +5,7 @@ import { isSheetGood, type Board } from '../document/types';
 import { formatSize } from '../units/length';
 import { CountField } from './CountField';
 
-export const GLUE_STRIPS_REFUSAL = `Enter a whole number of strips from 2 to ${GLUE_MAX_STRIPS}`;
+const GLUE_STRIPS_REFUSAL = `Enter a whole number of strips from 2 to ${GLUE_MAX_STRIPS}`;
 
 /**
  * The Glue-up section of ONE part (stored glue-up spec §6, fu 556): the woodworker's "glue this part from N strips". With none, one
