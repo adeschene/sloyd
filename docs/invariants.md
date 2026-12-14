@@ -1506,7 +1506,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `depth` stays the FULL-DIAMETER depth and the cone adds `coneReach(d) = (d/2) / tan 59°` (a 118° bit) beyond it. **The point is
     honoured only on a blind, straight (untilted) row that is not cam-paired and does not enter through an end cut**:
     `pointCandidate(row)` (blind, untilted) is the row-local half; **`pointHonoured(board, row)` in `holeFaults.ts` is THE decider**
-    (adding `camRowIds` — ANY hole of the row paired makes the whole row flat — and `rowEntry`, square or tilted), and
+    (adding `camRowIds` — ANY hole of the row paired makes the whole row flat — and `rowEntry`, square or tilted); its body is
+    `pointRefusal(board, row)` (fu 1083), which names WHICH test refused (`'shape' | 'cam' | 'end-cut'`, in that order) for
+    Properties' note, and `pointHonoured` is `pointRefusal(...) === null`, so the words cannot disagree with the drawing; and
     **`honourPoints(board, holes)` is the ONE place instances lose a point**. Every instance reader outside `holes.ts` takes the
     part's holes as `honouredHoles(board)` (`partGeometry`, the part diagram, `stretchPart`, `featureZones`, mortise and
     miter-slot `meets`, `cuts.ts`, `cornerPlan`, `roundTenons`, the store's zone refusal), or through `honourPoints`
