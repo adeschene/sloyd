@@ -4,7 +4,7 @@ import { createBoard } from './document';
 import { holeFaultText, holeLine, holeSizeText } from './holeText';
 import { holeFaults } from './holeFaults';
 import { buildDiagrams } from './diagram';
-import { coneReach, mm } from './holes';
+import { mm, pointReach } from './holes';
 import { CAM, BOLT, camPart } from './camBoltFixtures';
 import type { HoleRow } from './types';
 
@@ -24,7 +24,7 @@ describe('pointed bottoms: the bench line (spec §5)', () => {
   });
   it('RF5: metric 6 mm × 9 mm pointed prints tip 11 mm (10.80 rounded up to whole mm)', () => {
     const r: HoleRow = { ...pointed, diameter: mm(6), depth: mm(9) };
-    expect(9 + 25.4 * coneReach(mm(6))).toBeCloseTo(10.80, 2);
+    expect(9 + 25.4 * pointReach({ point: true, diameter: mm(6) })).toBeCloseTo(10.80, 2);
     expect(holeSizeText(r, MM, undefined, true)).toBe('6 mm dia × 9 mm deep, pointed (tip 11 mm)');
   });
   it('a headed row keeps its head clause after the point', () => {
@@ -63,7 +63,7 @@ describe('pointed bottoms: the part diagram (spec §7)', () => {
     expect('point' in sideView(pin)).toBe(false);
     const s = sideView(pointed);
     expect(s.v).toEqual([0.375, 0.75]);
-    expect(s.point!.v[0]).toBeCloseTo(0.375 - coneReach(0.25), 12);
+    expect(s.point!.v[0]).toBeCloseTo(0.375 - pointReach({ point: true, diameter: 0.25 }), 12);
     expect(s.point!.v[1]).toBeCloseTo(0.375, 12);
     expect(s.point!.h).toEqual(s.h);
   });

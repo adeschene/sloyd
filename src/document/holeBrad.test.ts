@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_VERSION, createBoard, createDocument, migrateDocument } from './document';
-import { boardHoles, coneReach, defaultCamLock, holeEnvelope, holeInstances, holePieces, pieceRole, pointCandidate, pointReach } from './holes';
+import { boardHoles, defaultCamLock, holeEnvelope, holeInstances, holePieces, pieceRole, pointCandidate, pointReach } from './holes';
 import { holeFaults, honouredHoles } from './holeFaults';
 import type { Board, HoleRow } from './types';
 
@@ -26,7 +26,7 @@ describe('brad-point storage (schema 63)', () => {
 
 describe('the spur (D/4 long, D/4 across)', () => {
   it('pointReach: the cone for twist, D/4 for brad', () => {
-    expect(pointReach(row({ point: true }))).toBe(coneReach(0.25));
+    expect(pointReach(row({ point: true }))).toBe(pointReach({ point: true, diameter: 0.25 }));
     expect(pointReach(row({ point: 'brad' }))).toBe(0.0625);
   });
   it('pointCandidate takes either bit, blind and straight', () => {

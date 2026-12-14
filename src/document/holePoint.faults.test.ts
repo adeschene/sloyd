@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import { holeFaults } from './holeFaults';
-import {
-  coneReach, defaultCamLock, defaultCountersunkScrew, holeEnvelope, holeInstances, holePieces, holeRegion, holeRims,
-  insideHole, pieceRole,
-} from './holes';
+import { defaultCamLock, defaultCountersunkScrew, holeEnvelope, holeInstances, holePieces, holeRegion, holeRims, insideHole, pieceRole, pointReach } from './holes';
 import type { V3 } from './angleCuts';
 import type { Board, Cut, HoleRow } from './types';
 
@@ -23,14 +20,14 @@ describe('pointed bottoms: too-deep (spec §4)', () => {
   it('and is too-deep in 7/16" stock (the tip at 0.4501)', () => expect(kinds(part(7 / 16), pointed)).toContain('too-deep'));
   it('the flat twin passes in 7/16"', () => expect(faultsOf(part(7 / 16), row())).toEqual([]));
   it('the tip exactly on the back face faults (closed)', () => {
-    expect(kinds(part(0.375 + coneReach(0.25)), pointed)).toContain('too-deep');
-    expect(kinds(part(0.375 + coneReach(0.25) + 1e-6), pointed)).not.toContain('too-deep');
+    expect(kinds(part(0.375 + pointReach({ point: true, diameter: 0.25 })), pointed)).toContain('too-deep');
+    expect(kinds(part(0.375 + pointReach({ point: true, diameter: 0.25 }) + 1e-6), pointed)).not.toContain('too-deep');
   });
   it('a cam-paired pointed row is judged flat', () => {
     const b = createBoard({ id: 'p', length: 24, width: 12, thickness: 0.7 });
     const rows = defaultCamLock(b, 'min')!.map((r, i) => ({ id: `r${i}`, ...r, point: true as const }));
     const cam = rows.find((r) => r.face === 'thickness')!;
-    // 0.5709 + coneReach(15 mm) = 0.748 > 0.7: only the cone would be too deep.
+    // 0.5709 + pointReach({ point: true, diameter: 15 mm }) = 0.748 > 0.7: only the cone would be too deep.
     expect(holeFaults({ ...b, holes: rows }, cam).map((f) => f.kind)).not.toContain('too-deep');
   });
 });
@@ -64,7 +61,7 @@ describe('pointed bottoms: pieces, rims, boxes (spec §7, RF1)', () => {
     const p = holePieces(h!)[1]!;
     expect(p.radius).toBe(0.125);
     expect(p.tip).toBe(0);
-    expect(p.depth).toBe(coneReach(0.25));
+    expect(p.depth).toBe(pointReach({ point: true, diameter: 0.25 }));
     expect(p.centre[2]).toBeCloseTo(0.75 - 0.375, 12);   // thickness is z
     expect('point' in p).toBe(false);
   });
@@ -90,9 +87,9 @@ describe('pointed bottoms: pieces, rims, boxes (spec §7, RF1)', () => {
   });
   it('holeRegion and insideHole reach the tip', () => {
     const [h] = holeInstances(b, pointed);
-    const tipZ = 0.75 - 0.375 - coneReach(0.25);
+    const tipZ = 0.75 - 0.375 - pointReach({ point: true, diameter: 0.25 });
     expect(holeRegion(h!).thickness[0]).toBeCloseTo(tipZ, 12);
-    const axis: V3 = [2, 1.5, 0.75 - 0.375 - coneReach(0.25) / 2];
+    const axis: V3 = [2, 1.5, 0.75 - 0.375 - pointReach({ point: true, diameter: 0.25 }) / 2];
     expect(insideHole(h!, axis)).toBe(true);
     const [f] = holeInstances(b, row());
     expect(insideHole(f!, axis)).toBe(false);

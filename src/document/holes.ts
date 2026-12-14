@@ -40,7 +40,7 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
 
 /** A twist bit's point (pointed bottoms spec §4): the cone's axial reach past the full-diameter depth, `r / tan 59°` (118°
  *  included). The ONE home of that formula. */
-export function coneReach(diameter: number): number {
+function coneReach(diameter: number): number {
   return diameter / 2 / Math.tan((59 * Math.PI) / 180);
 }
 
