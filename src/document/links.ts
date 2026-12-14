@@ -25,7 +25,7 @@ export const LINK_FIELDS = {
   length: 'shared', width: 'shared', thickness: 'shared', material: 'shared',
   grain: 'shared', posture: 'shared', cuts: 'shared', angleCuts: 'shared', holes: 'shared', curves: 'shared', profiles: 'shared',
   bands: 'shared', cornerRule: 'shared', hardware: 'shared', lean: 'shared', tenons: 'shared',
-  dovetails: 'shared', rectTenons: 'shared', mortises: 'shared', miterSlots: 'shared', miterKeys: 'shared', biscuitSlots: 'shared',
+  dovetails: 'shared', rectTenons: 'shared', mortises: 'shared', miterSlots: 'shared', miterKeys: 'shared', biscuitSlots: 'shared', glueUp: 'shared',
 } as const satisfies Record<keyof Board, 'shared' | 'own'>;
 
 export type SharedField = {
@@ -51,9 +51,10 @@ void _shapeMatchesTable;
  * round tenons spec §3.1) likewise: compared in order, ids included, by `sameTenon`; never stored empty. `dovetails` (dovetails
  * spec §3.4) exactly as `tenons`, by `sameDovetail`. `rectTenons` and `mortises` (apron tenons spec §3.1, §3.3, schema 37) likewise, by
  * `sameRectTenon` and `sameMortise`; `miterSlots` (schema 39) and `miterKeys` (keyed miters spec §3, schema 41) by `sameMiterSlot` and
- * `sameMiterKey`; `biscuitSlots` (butt biscuits spec §3.1, schema 43) by `sameBiscuitSlot`.
+ * `sameMiterKey`; `biscuitSlots` (butt biscuits spec §3.1, schema 43) by `sameBiscuitSlot`. `glueUp` (an object, stored glue-up spec §1,
+ * schema 61) exactly as `lean`: by value (`strips`), absent equals absent only, a fresh copy in `sharedOf` and `sharedPatch`.
  */
-const _sharedPrimitives: Board[Exclude<SharedField, 'cuts' | 'angleCuts' | 'holes' | 'curves' | 'profiles' | 'bands' | 'hardware' | 'lean' | 'tenons' | 'dovetails' | 'rectTenons' | 'mortises' | 'miterSlots' | 'miterKeys' | 'biscuitSlots'>] extends string | number ? true : never = true;
+const _sharedPrimitives: Board[Exclude<SharedField, 'cuts' | 'angleCuts' | 'holes' | 'curves' | 'profiles' | 'bands' | 'hardware' | 'lean' | 'tenons' | 'dovetails' | 'rectTenons' | 'mortises' | 'miterSlots' | 'miterKeys' | 'biscuitSlots' | 'glueUp'>] extends string | number ? true : never = true;
 void _sharedPrimitives;
 
 /** A board's shared fields, cuts copied (same ids, new objects) so no two
@@ -84,6 +85,8 @@ export function sharedOf(b: Board): Pick<Board, SharedField> {
     ...(hasMiterKeys(b) ? { miterKeys: b.miterKeys!.map(copyMiterKey) } : {}),
     // Optional (butt biscuits spec §3.1, schema 43), as miter slots.
     ...(hasBiscuitSlots(b) ? { biscuitSlots: b.biscuitSlots!.map(copyBiscuitSlot) } : {}),
+    // Optional (stored glue-up spec §1, schema 61), as lean.
+    ...(b.glueUp ? { glueUp: { ...b.glueUp } } : {}),
   };
 }
 
@@ -119,6 +122,8 @@ export function sharedPatch(patch: Partial<Board>): Partial<Pick<Board, SharedFi
   else if ('biscuitSlots' in patch) out.biscuitSlots = undefined;
   if (patch.lean) out.lean = { ...patch.lean };
   else if ('lean' in patch && patch.lean === undefined) out.lean = undefined;
+  if (patch.glueUp) out.glueUp = { ...patch.glueUp };
+  else if ('glueUp' in patch && patch.glueUp === undefined) out.glueUp = undefined;
   return out;
 }
 
@@ -207,6 +212,9 @@ export function sameShared(a: Board, b: Board): boolean {
       } else if (a.lean.x !== b.lean.x || a.lean.z !== b.lean.z || a.lean.face !== b.lean.face || a.lean.square !== b.lean.square) {
         return false;
       }
+    } else if (k === 'glueUp') {
+      // By value (stored glue-up spec §1); absent equals absent only.
+      if (a.glueUp?.strips !== b.glueUp?.strips) return false;
     } else if (a[k] !== b[k]) {
       return false;
     }

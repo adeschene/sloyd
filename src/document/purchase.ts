@@ -1,4 +1,5 @@
 import type { Board, FlatDocument, SheetStock, SloydDocument, TapeBand } from './types';
+import { GLUE_MAX_STRIPS } from './glueStrips';
 import { cutStock, tapeRuns } from './banding';
 import { MATERIALS, isCustomMaterialId, isSheetGood } from './types';
 import type { HardwareTotal } from './hardware';
@@ -297,9 +298,6 @@ function minBy<T>(items: readonly T[], key: (t: T) => number): T {
  *  and its length (`glueLength`: trimming both ends square after clamping), inches. The PROJECT's (fu 557, schema 53:
  *  `doc.stock`, typed beside Saw kerf; defaults `DEFAULT_GLUE_WIDTH` / `DEFAULT_GLUE_LENGTH`). */
 type GlueAllowances = Pick<SloydDocument['stock'], 'glueWidth' | 'glueLength'>;
-/** The most strips one glue-up may take (fu 564, the user's ruling 2026-10-29: cap the count, fewest strips wins). It also bounds
- *  the work: a stored stock width just over the width allowance would otherwise ask for thousands. */
-export const GLUE_MAX_STRIPS = 24;
 
 /** One part bought as a glue-up: the stock thickness the strips come from, the width across the grain they make up, and the
  *  N equal strips — plain solid parts, never stored. `others` (fu 558): every OTHER thickness that can supply the part, thinner

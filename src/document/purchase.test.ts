@@ -1,10 +1,11 @@
 import { createBoard, createDocument, buildCutList, flatDocument } from './document';
+import { GLUE_MAX_STRIPS } from './glueStrips';
 import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
 import { applySplines, splinePlan } from './splines';
 import { applyKeys, keyPlan } from './keyedMiters';
 import { packOnto } from './nesting';
 import type { Board, CustomMaterial, FlatDocument, MiterSlot } from './types';
-import { buildPurchase, defaultBuying, defaultShop, GLUE_MAX_STRIPS, gluePlan, glueStripPart, validateShop, type GluePlan, type MaterialBuying, type ShopSettings, type StockBoard } from './purchase';
+import { buildPurchase, defaultBuying, defaultShop, gluePlan, glueStripPart, validateShop, type GluePlan, type MaterialBuying, type ShopSettings, type StockBoard } from './purchase';
 import { nominalName } from '../units/nominal';
 import { IMPERIAL, imperialAt, type Units } from '../units/length';
 import { slotFace } from './miterSlots';
