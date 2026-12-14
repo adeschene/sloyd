@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `f7781b87` (master: merge of `peg-note-copy-1072`, fu 1072's copy review), bundle `index-C0L8RzkO.js`, CSS `index-DYL9MCHD.css`, SCHEMA 60** (2026-12-14; `docs/rounds.md`).
-- **Rollback:** to `8d79d5d2` (`index-BsfsgWp9.js`), `16adc06e` (`index-D0-oMwlh.js`) or `51f6a521` (`index-5A-P9ePm.js`) free (no schema change); any build before it REFUSES every project saved at 60 (nearest `6eb87e96`, `index-hEaxSOhP.js`, schema 59): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **Production: `38cc115c` (master: merge of `glue-price-558`, fu 558's first half, a glue-up's thickness by price), bundle `index-D4Gw1CSQ.js`, CSS `index-DYL9MCHD.css`, SCHEMA 60** (2026-12-14; `docs/rounds.md`).
+- **Rollback:** to `f7781b87` (`index-C0L8RzkO.js`), `8d79d5d2` (`index-BsfsgWp9.js`), `16adc06e` (`index-D0-oMwlh.js`) or `51f6a521` (`index-5A-P9ePm.js`) free (no schema change); any build before it REFUSES every project saved at 60 (nearest `6eb87e96`, `index-hEaxSOhP.js`, schema 59): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
 - **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-14: 1045 (D18). (946 closed 2026-12-13, merge `ec47c46d`: lockfile only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 19865 tests (3 todo) across 680 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 19879 tests (3 todo) across 682 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
