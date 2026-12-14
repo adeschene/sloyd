@@ -108,6 +108,13 @@ export interface DiagramHoleSide {
    */
   point?: { h: Span; v: Span };
   /**
+   * A TILTED band's point only (fu 1079, tilted-point spec §5), in (h, v): the two base points and the apex. The base points
+   * are the bottom's silhouette points (a twist bit's: the quad's far corners; a brad spur's: ±D/8 from the bottom's centre
+   * along the same in-plane normal), the apex `point` along the bit past the bottom's centre. Drawn as two lines to the
+   * apex; the bottom line stays. Absent on every other band.
+   */
+  pointTri?: [[number, number], [number, number], [number, number]];
+  /**
    * A paired CAM's band only (cam-and-bolt spec §6.2), in a view whose lateral axis is the bolt's: the wall on the bolt's side
    * is open across the bolt's opening, `[from, to]` along the cam's axis (clamped to the band). Drawn as two pieces. Absent
    * for every other band (diagramIdentity).
@@ -173,6 +180,20 @@ function tiltedBand(h: Hole, a: number, d: number, entry: CutEntry | null = null
   };
   const [[m1, f1], [m2, f2]] = [wall(1), wall(-1)];
   return [m1, f1, f2, m2];
+}
+
+/** A tilted blind bore's point in `tiltedBand`'s (axial, lateral) coordinates (fu 1079): base points ±ρ along the band's
+ *  in-plane normal from the bottom's centre (ρ the spur's radius, or the bore's: then they are the quad's far corners, the
+ *  same expressions), and the apex `point` (pointReach, along the bit) past that centre. */
+function tiltedPointTri(h: Hole, a: number, d: number): [number, number][] {
+  const bd = h.bit[d]!;
+  const L = Math.hypot(1, bd);
+  const n = [-bd / L, h.dir / L];
+  const s0 = h.centre[a]!; const c = h.centre[d]!;
+  const rho = h.pointRadius ?? h.radius;
+  const base = (k: 1 | -1): [number, number] => [s0 + h.dir * h.reach + k * rho * n[0]!, c + h.reach * bd + k * rho * n[1]!];
+  const t = h.reach + h.point! / Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+  return [base(1), base(-1), [s0 + h.dir * t, c + t * bd]];
 }
 
 /**
@@ -654,8 +675,10 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       if (tiltedHole(h)) {
         const d = DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal);
         const quad = tiltedBand(h, a, d, board.angleCuts.length > 0 ? cutEntry(board, h) : null).map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
-        const box = (i: 0 | 1): Span => [Math.min(...quad.map((p) => p[i])), Math.max(...quad.map((p) => p[i]))];
-        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']> });
+        const tri = h.point !== undefined && !h.through ? tiltedPointTri(h, a, d).map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]) : null;
+        const pts = tri ? [...quad, ...tri] : quad;
+        const box = (i: 0 | 1): Span => [Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))];
+        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']>, ...(tri ? { pointTri: tri as NonNullable<DiagramHoleSide['pointTri']> } : {}) });
         mark(view, r);
         continue;
       }

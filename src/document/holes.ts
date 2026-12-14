@@ -44,11 +44,12 @@ function coneReach(diameter: number): number {
   return diameter / 2 / Math.tan((59 * Math.PI) / 180);
 }
 
-/** Row-local half of `pointHonoured` (spec §6): a stored point on a BLIND, STRAIGHT row. Cam pairing, the other half,
+/** Row-local half of `pointHonoured` (spec §6): a stored point on a BLIND row, tilted or not (fu 1079). Cam pairing, the other half,
  *  needs the board's other rows: `holeFaults.ts`' `pointHonoured` (THE decider: not cam-paired, not entering an end cut) and
  *  `honourPoints` (THE drop). */
-export function pointCandidate(r: Pick<HoleRow, 'point' | 'depth' | 'tiltAlong' | 'tiltAcross'>): boolean {
-  return r.point !== undefined && r.depth !== 'through' && !isTilted(r);
+export function pointCandidate(r: Pick<HoleRow, 'point' | 'depth'>): boolean {
+  // A tilted blind row takes one too (fu 1079, tilted-point spec §2): its point runs along the bit from the bottom disc.
+  return r.point !== undefined && r.depth !== 'through';
 }
 
 /** A brad-point spur's length and base diameter, as fractions of the bit's diameter (brad-point spec §3: D/4 each; nominal). */
@@ -332,8 +333,11 @@ function tiltedBox(h: Hole): { lo: V3; hi: V3 } {
   const { w1, w2 } = boreFrame(h);
   const end = farCentre(h);
   const lo: V3 = [0, 0, 0]; const hi: V3 = [0, 0, 0];
+  // A point piece or slice starts on a ring square to the bit (tilted-point spec §3), not slid to the face plane.
+  const square = pieceRole(h) === 'point';
   for (let i = 0; i < 3; i += 1) {
-    const slid = i === a ? 0 : h.radius * Math.hypot(w1[i]! - h.dir * h.bit[i]! * w1[a]!, w2[i]! - h.dir * h.bit[i]! * w2[a]!);
+    const slid = square ? h.radius * Math.hypot(w1[i]!, w2[i]!)
+      : i === a ? 0 : h.radius * Math.hypot(w1[i]! - h.dir * h.bit[i]! * w1[a]!, w2[i]! - h.dir * h.bit[i]! * w2[a]!);
     const far = h.through ? slid : h.radius * Math.hypot(w1[i]!, w2[i]!);
     lo[i] = Math.min(h.centre[i]! - slid, end[i]! - far);
     hi[i] = Math.max(h.centre[i]! + slid, end[i]! + far);
@@ -402,8 +406,14 @@ function piecesOf(h: Hole, freeze: boolean): Hole[] {
   out.push(bore);
   if (pt !== undefined) {
     // Pointed bottoms spec §7: the cone from the bore's bottom ring (radius r) to the apex, a frustum with tip 0. Only a
-    // straight blind hole carries `point` (pointCandidate), so the far end is the bore's centre along the axis. A brad
+    // blind hole carries `point` (pointCandidate); a square one's far end is the bore's centre along the axis. A brad
     // point's spur (brad-point spec §7) starts at its own radius on the floor: the floor between is the bore's annulus.
+    // A tilted bore's (tilted-point spec §3): from the bottom disc's centre along the bit, `pt` along it (`reach` in the
+    // bit's own parameter), its base ring square to the bit — the bottom disc's own ring.
+    if (tilted(h)) {
+      out.push({ ...plain, centre: farCentre(h), bit: [...h.bit], radius: pr ?? h.radius, tip: 0, depth: pt, reach: pt / Math.hypot(h.bit[0], h.bit[1], h.bit[2]), through: false, role: 'point' });
+      return freeze ? out.map(freezePiece) : out;
+    }
     const base: V3 = [h.centre[0], h.centre[1], h.centre[2]];
     base[a] += h.dir * h.depth;
     out.push({ ...plain, centre: base, bit: [...h.bit], radius: pr ?? h.radius, tip: 0, depth: pt, reach: pt, through: false, role: 'point' });
@@ -437,8 +447,14 @@ export function holeEnvelope(h: Hole): readonly Hole[] {
     const slices = pieceRole(p) === 'point'
       ? Array.from({ length: POINT_SLICES }, (_, k): Hole => {
         const c: V3 = [p.centre[0], p.centre[1], p.centre[2]];
-        c[idx(p.axis)] += p.dir * (k * p.depth) / POINT_SLICES;
         const d = p.depth / POINT_SLICES;
+        // A tilted point's slices run along the bit, `reach` in its parameter (tilted-point spec §4).
+        if (tilted(p)) {
+          const l = Math.hypot(p.bit[0], p.bit[1], p.bit[2]);
+          for (let i = 0; i < 3; i += 1) c[i] = p.centre[i]! + p.bit[i]! * ((k * p.depth) / POINT_SLICES / l);
+          return { ...cyl, centre: c, bit: [...p.bit], radius: p.radius * (1 - k / POINT_SLICES), depth: d, reach: d / l };
+        }
+        c[idx(p.axis)] += p.dir * (k * p.depth) / POINT_SLICES;
         return { ...cyl, centre: c, bit: [...p.bit], radius: p.radius * (1 - k / POINT_SLICES), depth: d, reach: d };
       })
       : [(frozen(h) ? { ...cyl, centre: [...cyl.centre], bit: [...cyl.bit] } : cyl) as Hole];
@@ -497,6 +513,9 @@ export function holeRing(h: Hole, t: number, n = HOLE_SEGMENTS): V3[] {
   return r;
 }
 function ringOf(h: Hole, t: number, n: number): V3[] {
+  // A tilted POINT piece or slice (tilted-point spec §3): `t` is the distance ALONG THE BIT (its `depth` is), each ring square
+  // to it at the interpolated radius; every other tilted ring slides to the face-parallel plane at axial `t`.
+  if (tilted(h) && pieceRole(h) === 'point') return tiltedRingOf(h, t / Math.hypot(h.bit[0], h.bit[1], h.bit[2]), n, false, radiusAt(h, t));
   if (tilted(h)) return tiltedRingOf(h, t, n, true);
   const { a, u, v } = frameOf(h);
   const r = radiusAt(h, t);
@@ -700,13 +719,13 @@ function radiusAt(h: Hole, t: number): number {
 }
 
 /** A tilted bore's ring: slid to the face-parallel plane at axial `t` (`slide`), or the circle square to the bit at `t`. */
-function tiltedRingOf(h: Hole, t: number, n: number, slide: boolean): V3[] {
+function tiltedRingOf(h: Hole, t: number, n: number, slide: boolean, r = h.radius): V3[] {
   const { a } = frameOf(h);
   const { w1, w2 } = boreFrame(h);
   const c = h.centre; const m = h.bit;
   return Array.from({ length: n }, (_, k) => {
     const th = (2 * Math.PI * k) / n;
-    const co = h.radius * Math.cos(th); const si = h.radius * Math.sin(th);
+    const co = r * Math.cos(th); const si = r * Math.sin(th);
     const w: V3 = [co * w1[0] + si * w2[0], co * w1[1] + si * w2[1], co * w1[2] + si * w2[2]];
     const s = t + (slide ? -h.dir * w[a]! : 0);
     return [c[0] + s * m[0] + w[0], c[1] + s * m[1] + w[1], c[2] + s * m[2] + w[2]];
@@ -802,20 +821,31 @@ function tiltedPrismOf(h: Hole, n: number): Plane[] {
   const { b, w1, w2 } = boreFrame(h);
   const out: Plane[] = [];
   const inner = h.radius * Math.cos(Math.PI / n);
+  // A tilted frustum (a point piece, tilted-point spec §3): facet k through ring vertices k and k+1 at the base (radius R)
+  // and at the far end (`tip`), as `frustumPrismOf` along the unit bit: c·R + c·slope·t − s ≥ 0, t = b·(x − centre).
+  const c = Math.cos(Math.PI / n);
+  const slope = h.tip === undefined ? 0 : (h.tip - h.radius) / h.depth;
+  const m = Math.hypot(1, c * slope);
   for (let k = 0; k < n; k += 1) {
     const phi = (2 * Math.PI * (k + 0.5)) / n;
     const co = Math.cos(phi); const si = Math.sin(phi);
     const radial: V3 = [co * w1[0] + si * w2[0], co * w1[1] + si * w2[1], co * w1[2] + si * w2[2]];
-    out.push({ n: [-radial[0], -radial[1], -radial[2]], d: inner + dot(radial, h.centre) });
+    if (h.tip === undefined) { out.push({ n: [-radial[0], -radial[1], -radial[2]], d: inner + dot(radial, h.centre) }); continue; }
+    const nv: V3 = [-radial[0] + c * slope * b[0], -radial[1] + c * slope * b[1], -radial[2] + c * slope * b[2]];
+    const d = c * h.radius + dot(radial, h.centre) - c * slope * dot(b, h.centre);
+    out.push({ n: [nv[0] / m, nv[1] / m, nv[2] / m], d: d / m });
   }
   const ax: V3 = [0, 0, 0];
   ax[a] = h.dir;
-  out.push({ n: ax, d: -h.dir * h.centre[a] + PRISM_EPS });                                         // t ≥ -ε
+  // A point piece or slice starts square to the bit (along the bit ≥ -ε); every other tilted bore at the face plane.
+  if (pieceRole(h) === 'point') out.push({ n: [b[0], b[1], b[2]], d: -dot(b, h.centre) + PRISM_EPS });
+  else out.push({ n: ax, d: -h.dir * h.centre[a] + PRISM_EPS });                                    // t ≥ -ε
   if (h.through) out.push({ n: [-ax[0], -ax[1], -ax[2]], d: h.dir * h.centre[a] + h.reach + PRISM_EPS });
   else out.push({ n: [-b[0], -b[1], -b[2]], d: dot(b, h.centre) + h.depth + PRISM_EPS });           // along the bit ≤ depth + ε
   // The true cylinder's box holds every facet vertex (they lie on it); a cap pushed ε out moves a vertex ε·|bit_i| ≤ ε.
   const { lo, hi } = tiltedBox(h);
-  for (let i = 0; i < 3; i += 1) { lo[i] -= PRISM_EPS; hi[i] += PRISM_EPS; }
+  const grow = PRISM_EPS * (1 + Math.abs(slope));
+  for (let i = 0; i < 3; i += 1) { lo[i] -= grow; hi[i] += grow; }
   prismInfo.set(out, { u, v, cu: h.centre[u], cv: h.centre[v], lo, hi });
   return out;
 }
@@ -1054,8 +1084,9 @@ function planesOf(faces: readonly { n: V3; verts: V3[] }[]): Plane[] {
  *  bottom crease of a blind one (a tilted bore's bottom disc, square to the bit). Closed loops. A whole headed hole: every
  *  piece's rims (a counterbore's step adds the annulus' two rings), a countersink's cone/bore junction ring once. */
 export function holeRims(h: Hole): [V3, V3][] {
-  if (h.point !== undefined && !h.head) {
-    // Pointed bottoms spec §7: the mouth and the crease where the wall meets the cone; no ring at the apex.
+  if (h.point !== undefined && !h.head && !tilted(h)) {
+    // Pointed bottoms spec §7: the mouth and the crease where the wall meets the cone; no ring at the apex. A tilted
+    // pointed hole's rims are its flat ones below (the mouth and the bottom disc's ring; tilted-point spec §3).
     return [holeRing(h, 0), holeRing(h, h.depth)].flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]));
   }
   if (h.head) {
@@ -1200,10 +1231,12 @@ function insideTilted(h: Hole, p: V3): boolean {
   const { a } = frameOf(h);
   const q: V3 = [p[0] - h.centre[0], p[1] - h.centre[1], p[2] - h.centre[2]];
   const t = h.dir * q[a]!;
-  if (t < -HOLE_EPS) return false;
   const mm2 = dot(h.bit, h.bit);
   const along = dot(q, h.bit);
+  // A point piece or slice starts square to the bit (tilted-point spec §3); a frustum by its interpolated radius.
+  if (pieceRole(h) === 'point' ? along / Math.sqrt(mm2) < -HOLE_EPS : t < -HOLE_EPS) return false;
   if (h.through ? t > h.reach + HOLE_EPS : along / Math.sqrt(mm2) > h.depth + HOLE_EPS) return false;
   const s = along / mm2;
-  return Math.hypot(q[0] - s * h.bit[0], q[1] - s * h.bit[1], q[2] - s * h.bit[2]) < h.radius - HOLE_EPS;
+  const r = h.tip === undefined ? h.radius : radiusAt(h, Math.min(Math.max(along / Math.sqrt(mm2), 0), h.depth));
+  return Math.hypot(q[0] - s * h.bit[0], q[1] - s * h.bit[1], q[2] - s * h.bit[2]) < r - HOLE_EPS;
 }

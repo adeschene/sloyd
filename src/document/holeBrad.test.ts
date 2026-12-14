@@ -29,10 +29,10 @@ describe('the spur (D/4 long, D/4 across)', () => {
     expect(pointReach(row({ point: true }))).toBe(pointReach({ point: true, diameter: 0.25 }));
     expect(pointReach(row({ point: 'brad' }))).toBe(0.0625);
   });
-  it('pointCandidate takes either bit, blind and straight', () => {
+  it('pointCandidate takes either bit on a blind row, tilted or not (tilted since fu 1079)', () => {
     expect(pointCandidate(row({ point: 'brad' }))).toBe(true);
     expect(pointCandidate(row({ point: 'brad', depth: 'through' }))).toBe(false);
-    expect(pointCandidate(row({ point: 'brad', tiltAlong: 0.2 }))).toBe(false);
+    expect(pointCandidate(row({ point: 'brad', tiltAlong: 0.2 }))).toBe(true);
   });
   it('a brad hole carries its reach and the spur radius D/8; a twist hole no pointRadius', () => {
     const [b] = holeInstances(part(), row({ point: 'brad' }));

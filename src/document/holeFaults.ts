@@ -63,8 +63,7 @@ function ringMin(h: Hole, n: V3, d: number, c: V3): number {
   return n[0] * c[0] + n[1] * c[1] + n[2] * c[2] + d - h.radius * Math.hypot(g[0], g[1], g[2]);
 }
 /** min over the bottom disc of n·x + d (above: `n·c_far + d − r·√(|n|² − (n·b̂)²)`). */
-function discMin(h: Hole, n: V3, d: number): number {
-  const c = farOf(h);
+function discMin(h: Hole, n: V3, d: number, c: V3 = farOf(h)): number {
   const L = lenOf(h);
   const nb = (n[0] * h.bit[0] + n[1] * h.bit[1] + n[2] * h.bit[2]) / L;
   return n[0] * c[0] + n[1] * c[1] + n[2] * c[2] + d - h.radius * Math.sqrt(Math.max(0, n[0] ** 2 + n[1] ** 2 + n[2] ** 2 - nb * nb));
@@ -79,7 +78,8 @@ function discMin(h: Hole, n: V3, d: number): number {
  * A square bore's segment is exactly its axis, mouth to bottom.
  */
 function capsuleOf(h: Hole): [V3, V3] {
-  const k = tiltedHole(h) ? (h.radius * tanOf(h)) / lenOf(h) : 0;
+  // A point piece or slice starts square to the bit (tilted-point spec §4): no mouth ellipse to run back for.
+  const k = tiltedHole(h) && pieceRole(h) !== 'point' ? (h.radius * tanOf(h)) / lenOf(h) : 0;
   const s0 = -k;
   const s1 = h.reach + (h.through ? k : 0);
   const at = (s: number): V3 => [h.centre[0] + s * h.bit[0], h.centre[1] + s * h.bit[1], h.centre[2] + s * h.bit[2]];
@@ -500,8 +500,8 @@ export function entryWoodDepth(board: Board, r: HoleRow): number | undefined {
 /** A single-hole row's bore and its entry through an end cut's face (`cutEntry`), or null: `entryWoodDepth`'s lookup, shared
  *  with the bench line's miter-face position (`holeText` `miterFaceWhere`). `r` is judged whether or not `board.holes` holds it. */
 /**
- * THE point decider (pointed bottoms spec §6): a stored point is used only on a row that is blind and straight
- * (`pointCandidate`, the row half), not cam-paired (`camRowIds`: ANY hole of the row paired, so a partly paired row is flat
+ * THE point decider (pointed bottoms spec §6): a stored point is used only on a row that is blind, tilted or not since
+ * fu 1079 (`pointCandidate`, the row half), not cam-paired (`camRowIds`: ANY hole of the row paired, so a partly paired row is flat
  * through and through) and not entering through an end cut (`rowEntry`: square or tilted). Asked with `row` on the board (an
  * edit or an add in hand replaces or joins its stored row). Text, Properties' Bottom select and `honourPoints` read it;
  * Properties' note reads its body `pointRefusal` for the reason (fu 1083); nothing re-derives it.
@@ -510,7 +510,7 @@ export function pointHonoured(board: Board, row: HoleRow): boolean {
   return pointRefusal(board, row) === null;
 }
 
-/** Why a point is not used (fu 1083), in `pointHonoured`'s order: `shape` (no point, or not blind and straight), `cam`
+/** Why a point is not used (fu 1083), in `pointHonoured`'s order: `shape` (no point, or not blind), `cam`
  *  (cam-paired), `end-cut` (entering through an end cut); null when it is used. THE decider's body: `pointHonoured` is
  *  `=== null`, so the reasons can never disagree with what is drawn. Properties words each reason. */
 export type PointRefusal = 'shape' | 'cam' | 'end-cut';
@@ -585,8 +585,10 @@ function tiltedBreaksOut(board: Board, h: Hole): { dim: Dimension; side: CutFrom
   for (const i of inPlane(h)) {
     const d = DIMENSION_ORDER[i]!;
     const m = h.bit[i]!;
-    const mouth = h.radius * Math.sqrt(1 + m * m);
-    const end = h.through ? mouth : h.radius * Math.sqrt(Math.max(0, 1 - (m * m) / (L * L)));
+    const square = h.radius * Math.sqrt(Math.max(0, 1 - (m * m) / (L * L)));
+    // A point piece or slice starts on a disc square to the bit (tilted-point spec §4), as a blind bottom ends on one.
+    const mouth = pieceRole(h) === 'point' ? square : h.radius * Math.sqrt(1 + m * m);
+    const end = h.through ? mouth : square;
     if (Math.min(h.centre[i]! - mouth, far[i]! - end) < -HOLE_EPS) return { dim: d, side: 'min' };
     if (Math.max(h.centre[i]! + mouth, far[i]! + end) > board[d] + HOLE_EPS) return { dim: d, side: 'max' };
   }
@@ -716,7 +718,8 @@ function pieceOffFlat({ regions, planes }: StockChecks, h: Hole, skip?: string):
  */
 function tiltedOffFlat({ regions, planes }: Pick<StockChecks, 'regions' | 'planes'>, h: Hole): boolean {
   if (regions.some((r) => holeTouchesBox(h, r))) return true;
-  return planes.some((p) => Math.min(ringMin(h, p.n, p.d, h.centre), h.through ? ringMin(h, p.n, p.d, farOf(h)) : discMin(h, p.n, p.d)) < -HOLE_EPS);
+  const start = (p: StockPlane) => (pieceRole(h) === 'point' ? discMin(h, p.n, p.d, h.centre) : ringMin(h, p.n, p.d, h.centre));
+  return planes.some((p) => Math.min(start(p), h.through ? ringMin(h, p.n, p.d, farOf(h)) : discMin(h, p.n, p.d)) < -HOLE_EPS);
 }
 
 /** too-deep: a blind hole reaching the back face or past it (zero skin breaks through). A tilted bore (exact, spec §6.3):
@@ -726,7 +729,8 @@ export function tooDeep(board: Board, h: Hole): boolean {
   // headed blind row's head is strictly shallower than its depth (spec §3.2), so the whole row's own depth decides.
   if (h.head && h.through) return holeEnvelope(h)[0]!.depth > board[h.axis] - HOLE_EPS;
   if (h.through) return false;
-  if (tiltedHole(h)) return h.reach + (h.radius * tanOf(h)) / lenOf(h) > board[h.axis] - HOLE_EPS;
+  // A tilted bore: the bottom disc's downhill rim, or a point's apex `point` along the bit, whichever is deeper (fu 1079).
+  if (tiltedHole(h)) return h.reach + Math.max(h.radius * tanOf(h), h.point ?? 0) / lenOf(h) > board[h.axis] - HOLE_EPS;
   // Pointed bottoms spec §4: a pointed hole's TIP decides (depth + coneReach), closed as the flat floor is.
   return h.depth + (h.point ?? 0) > board[h.axis] - HOLE_EPS;
 }

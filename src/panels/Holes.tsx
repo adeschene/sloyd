@@ -73,7 +73,7 @@ function cleanPoint(r: HoleRow): HoleRow {
 /** The note on a row whose stored point is not used (pointed bottoms spec §6): kept, ignored, never dropped. */
 /** fu 1083: the note under a row whose stored point is not used, one per `pointRefusal` reason (wording approved 2026-12-14). */
 const POINT_UNUSED: Record<PointRefusal, string> = {
-  shape: 'The point is kept but not used: only a straight blind hole takes one.',
+  shape: 'The point is kept but not used: only a blind hole takes one.',
   cam: 'The point is kept but not used: a cam-and-bolt hole keeps a flat bottom.',
   'end-cut': 'The point is kept but not used: a hole entering through an end cut keeps a flat bottom.',
 };

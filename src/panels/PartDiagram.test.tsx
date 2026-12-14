@@ -1006,6 +1006,24 @@ describe('PartDiagram holes (holes spec §4.3, amended)', () => {
       cleanup();
     }
   });
+  it('a tilted pointed bore (fu 1079): the band, its bottom, then two lines from the point\'s base points to the apex', () => {
+    const rabbet = { id: 'c1', face: 'width' as const, from: 'min' as const, across: 'length' as const, offset: 0, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
+    for (const point of [true, 'brad'] as const) {
+      const tilted = { ...pins, id: 't', count: 1, depth: 0.375, tiltAlong: 0.3, point };
+      const w = buildDiagrams(createBoard({ length: 30, width: 11.25, thickness: 0.75, holes: [tilted], cuts: [rabbet] }), IMPERIAL)
+        .find((x) => x.key === 'width|min')!;
+      const { container } = render(<PartDiagram view={w} />);
+      const { X, Y } = scales(container, w);
+      const q = w.holeSides[0]!.quad!;
+      const [b1, b2, ap] = w.holeSides[0]!.pointTri!;
+      const seg = (a: [number, number], b: [number, number]) => [X(a[0]), Y(a[1]), X(b[0]), Y(b[1])];
+      const want = [seg(q[0], q[1]), seg(q[3], q[2]), seg(q[1], q[2]), seg(b1, ap), seg(b2, ap)];
+      const got = [...container.querySelectorAll('line.cutlist-diagram-hole-side')].map((l) => ['x1', 'y1', 'x2', 'y2'].map((k) => Number(l.getAttribute(k))));
+      expect(got).toHaveLength(want.length);
+      got.forEach((g, i) => g.forEach((x, j) => expect(x).toBeCloseTo(want[i]![j]!, 6)));
+      cleanup();
+    }
+  });
   /** The figure's scales, read back off the rendered outline (not from the code under test). */
   const scales = (container: HTMLElement, w: { h: number; v: number; vUp: boolean }) => {
     const o = container.querySelector('.cutlist-diagram-outline')!;
