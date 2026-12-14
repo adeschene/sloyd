@@ -291,8 +291,9 @@ type GlueAllowances = Pick<SloydDocument['stock'], 'glueWidth' | 'glueLength'>;
 export const GLUE_MAX_STRIPS = 24;
 
 /** One part bought as a glue-up: the stock thickness the strips come from, the width across the grain they make up, and the
- *  N equal strips — plain solid parts, never stored. */
-export interface GluePlan { thickness: number; across: number; strips: Board[] }
+ *  N equal strips — plain solid parts, never stored. `others` (fu 558): every OTHER thickness that can supply the part, thinner
+ *  first, each with its own fewest strips (within the cap), for `byThePiece` to price; `thickness`/`strips` are the default. */
+export interface GluePlan { thickness: number; across: number; strips: Board[]; others: readonly { thickness: number; strips: Board[] }[] }
 /** Why a candidate is not glued up: no size is long enough for a strip, or every thickness needs more than `GLUE_MAX_STRIPS`. */
 export type GlueRefusal = 'too long' | 'too many';
 
@@ -313,6 +314,7 @@ export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units
   const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b).filter((t) => thickEnough(t, part.thickness, units));
   let long = false;
   let best: { t: number; n: number } | null = null;
+  const fit: { t: number; n: number }[] = [];
   for (const t of thicknesses) {
     const sizes = stock.filter((s) => Math.abs(s.thickness - t) <= EPS && fitsStock(along, s.length, units) && s.width > allow.glueWidth);
     if (sizes.length === 0) continue;
@@ -320,18 +322,21 @@ export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units
     const widest = Math.max(...sizes.map((s) => s.width));
     let n = 2;
     while (n <= GLUE_MAX_STRIPS && !fitsStock(across / n + allow.glueWidth, widest, units)) n += 1;
+    if (n > GLUE_MAX_STRIPS) continue;
+    const plan = { t, n };
+    fit.push(plan);
     // Strictly fewer only: thicknesses ascend, so a tie keeps the thinner (less to plane).
-    if (n <= GLUE_MAX_STRIPS && (best === null || n < best.n)) best = { t, n };
+    if (best === null || n < best.n) best = plan;
   }
   if (best === null) return long ? 'too many' : 'too long';
-  const { t, n } = best;
-  const width = across / n + allow.glueWidth;
-  const strips = Array.from({ length: n }, (_, i): Board => ({
+  const stripsOf = (n: number) => Array.from({ length: n }, (_, i): Board => ({
     id: `${part.id}${GLUE_TAG}${i + 1}`, name: `${part.name} strip ${i + 1} of ${n}`,
-    length: along, width, thickness: part.thickness, position: [0, 0, 0], rotation: 0, posture: 'flat', grain: 'length',
+    length: along, width: across / n + allow.glueWidth, thickness: part.thickness, position: [0, 0, 0], rotation: 0, posture: 'flat', grain: 'length',
     material: part.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
   }));
-  return { thickness: t, across, strips };
+  const chosen = best;
+  const others = fit.filter((o) => o !== chosen).map((o) => ({ thickness: o.t, strips: stripsOf(o.n) }));
+  return { thickness: chosen.t, across, strips: stripsOf(chosen.n), others };
 }
 
 /** The part a glue strip's id belongs to (the id before its LAST tag), or null for any other id. */
