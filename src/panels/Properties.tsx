@@ -16,6 +16,7 @@ import { Holes } from './Holes';
 import { RoundTenons } from './RoundTenons';
 import { RectTenons } from './RectTenons';
 import { Lean } from './Lean';
+import { GlueUp } from './GlueUp';
 import { BoxJointMisfitNotes, BoxJointOverlapNotes, BoxJointsSection } from './BoxJoints';
 import { DovetailsPart, DovetailsSection } from './Dovetails';
 import { MiterSlotsPart, SplineMiters } from './SplineMiters';
@@ -855,6 +856,8 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       </div>
 
       <Lean boards={[board]} />
+      {/* fu 556: the stored glue-up, one part only. */}
+      <GlueUp board={board} />
 
       {/* Joinery. One primitive — a rectangular through-cut — so a dado and a
           rabbet are the same control with different numbers, and the label

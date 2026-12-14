@@ -510,12 +510,14 @@ const ABSENT = Symbol('absent');
  *  (controller ruling 1; `sharedPatch` carries that removal), so an undefined lean is ABSENT too: no `lean: undefined`
  *  is ever stored (an absent key and an undefined one read differently through `in`, as `resolveBoard` does). Any other
  *  key set to undefined stays a write, not a delete (the merge test pins that a delete and an undefined disagree).
- *  `tenons` is the same, an empty list read as a removal too; `dovetails` likewise (dovetails spec §3.4). */
+ *  `tenons` is the same, an empty list read as a removal too; `dovetails` likewise (dovetails spec §3.4). `glueUp` exactly as `lean`. */
 function storedValue(l: Lowered, k: string): unknown {
   if (k === 'position' || k === 'rotation') return l.valueOf(k);
   if (!(k in l.after)) return ABSENT;
   const v = l.valueOf(k);
   if (k === 'lean' && v === undefined) return ABSENT;
+  // `glueUp` (stored glue-up spec §1, schema 61), as lean.
+  if (k === 'glueUp' && v === undefined) return ABSENT;
   // `tenons` (round tenons spec §3.1): a removal is `undefined` or `[]` (`sharedPatch`), and neither is ever stored.
   if (k === 'tenons' && !hasTenons({ tenons: v as Board['tenons'] })) return ABSENT;
   // `dovetails` (dovetails spec §3.4), as tenons.

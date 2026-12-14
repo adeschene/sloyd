@@ -23,7 +23,7 @@ import { BUILT_IN_BAND, BUILT_IN_BAND_ID, copyBand } from './bandModel';
 import { bandsFor, edgingKeyOf, mintBandTypes } from './bandWorld';
 import { copyHardwareUse } from './hardwareModel';
 import type { KeptParts } from './leanKeep';
-import type { Band, BandType, Board, CornerRule, CurveCut, CustomMaterial, Definition, Dimension, Grain, HardwareType, HardwareUse, HoleRow, Instance, Posture, ProfileCut, ProfileKind, Rotation } from './types';
+import type { Band, BandType, Board, BoardGlueUp, CornerRule, CurveCut, CustomMaterial, Definition, Dimension, Grain, HardwareType, HardwareUse, HoleRow, Instance, Posture, ProfileCut, ProfileKind, Rotation } from './types';
 
 /**
  * What the model sends back (spec §4.1). The model thinks in WORLD BOXES —
@@ -87,6 +87,9 @@ export interface GeneratedPart {
   grain?: Grain;
   /** TS-only, never in the schema: the original part's features (Refine's carryFromOriginal). parseDesign drops it. */
   carry?: PartCarry;
+  /** TS-only, never in the schema: the original part's stored glue-up (stored glue-up spec §7, fu 556; Refine's carryFromOriginal,
+   *  beside `grain`). parseDesign drops it; convertPart stores it. */
+  glueUp?: BoardGlueUp;
   /** Split by parseDesign from the model's required `angles` (AI-profiles spec R2); optional here like `role`. */
   tapers?: WorldTaper[];
   /** Split from `angles` likewise (AI-angles spec §5.1; AI-profiles spec R2); optional here like `tapers`. */
@@ -484,7 +487,9 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
   // A part carrying a board-local feature keeps the original's frame (spec §3.2); everything else is encoded by orient.
   const frame = keptFrame(p.carry, [sx, sy, sz]);
   const fields = { name: clean(p.name), material: p.material, grain: isGrain(p.grain) ? p.grain : 'length', cuts: [], position: [ax, ay, az] as Vec,
-    ...(frame ? frameFor([sx, sy, sz], frame) : orient([sx, sy, sz])) };
+    ...(frame ? frameFor([sx, sy, sz], frame) : orient([sx, sy, sz])),
+    // A carried stored glue-up (fu 556), a fresh copy; absent otherwise.
+    ...(p.glueUp ? { glueUp: { strips: p.glueUp.strips } } : {}) };
   // Tapers (spec §2.1): numbers snapped as size is, unless exact; checked after the snap; mapped through taperWorld.
   const tapers = (p.tapers ?? []).map((t) => ({ ...t, start: exact?.has(t.start) ? t.start : snap(t.start), amount: exact?.has(t.amount) ? t.amount : snap(t.amount) }));
   if (!tapers.every((t) => usable(t.start) && usable(t.amount))) {
