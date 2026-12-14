@@ -68,11 +68,14 @@ describe('a glue-up\'s thickness chosen by price (fu 558)', () => {
     expect(e.notes[0]).toContain('glue up from 3 strips');
     expect(boards(e)).toEqual([['N', 2]]);
   });
-  it('one at a time: two equal tops at N $25 stay at 3/4" ($90), though both at 1" would be $75', () => {
+  it('two equal tops at N $25: neither moves alone ($95 > $90), both move together ($75; fu 558 second half, the joint switch)', () => {
     // Top1 judged with Top2 at its default: both 3/4" → 4 strips, 2 per W → $90; Top1 at 1" → 2 N + 1 W = $95: keeps. Top2 likewise.
+    // The joint pass at 1": 6 strips 6.79 × 37, one per width on N (13.58 > 7.25), two end to end per N (74.125 ≤ 96) → 3 N = $75.
+    // (Until the joint switch this test pinned $90, the one-at-a-time limit.)
     const e = purchase([pine('Top1', 36, 20), pine('Top2', 36, 20)], piece(W, N(25))).entries[0]!;
-    expect(e.cost).toBeCloseTo(90, 12);
-    expect(e.notes.filter((n) => n.includes('glue up from 2 strips'))).toHaveLength(2);
+    expect(e.cost).toBeCloseTo(75, 12);
+    expect(e.notes.filter((n) => n.includes('glue up from 3 strips'))).toHaveLength(2);
+    expect(boards(e)).toEqual([['N', 3]]);
   });
   it('two tops that both switch each keep their own notes, in order', () => {
     // N $10. Top1 with Top2 at 3/4": both 3/4" → 2 W = $90; Top1 at 1" → 2 N + 1 W = $65: switches. Top2 with Top1 at 1": $65 as is;

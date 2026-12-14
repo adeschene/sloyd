@@ -751,6 +751,23 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     }
     g.pick = best.pick;
   }
+  // fu 558 second half, the joint switch (final review I2; spec addendum): parts that share boards never move one at a time (two
+  // planed shelves on one board: each alone pays for its strips AND the board its partner keeps). So, thinnest first, every glued
+  // part offering a pick at `u` and not already there moves to it TOGETHER; kept only when both totals are priced and strictly
+  // cheaper, else all go back. One pass; no subsets.
+  for (const u of thicknesses) {
+    const moves = glued.flatMap((g) => {
+      if (Math.abs(g.pick.thickness - u) <= EPS) return [];
+      const to = [{ thickness: g.plan.thickness, strips: g.plan.strips }, ...g.plan.others].find((o) => Math.abs(o.thickness - u) <= EPS);
+      return to === undefined ? [] : [{ g, from: g.pick, to }];
+    });
+    if (moves.length === 0) continue;
+    const base = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs).cost;
+    if (base === null) continue; // Work saved, not a rule: `cost < null - EPS` is false, so the move would be undone anyway.
+    for (const m of moves) m.g.pick = m.to;
+    const cost = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs).cost;
+    if (cost === null || !(cost < base - EPS)) for (const m of moves) m.g.pick = m.from;
+  }
   // The notes follow each pick, in the part's own place (last first, so the earlier places stay put).
   for (const g of [...glued].reverse()) notes.splice(g.noteAt, g.noteCount, ...g.texts(g.pick));
   const { count, cheaperUnknown, chosen } = packMaterial(groupsOf(), thicknesses, stock, shopStock.kerf, units, packs);

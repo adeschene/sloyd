@@ -160,3 +160,40 @@ describe('gluing in place of planing, by price (fu 558 second half)', () => {
     expect(e.notes).toEqual(['Shelf: plane 1-1/2" stock to 1"']);
   });
 });
+
+describe('the joint switch (fu 558 second half, final review I2)', () => {
+  // Shelves 3/4" × 10" × 36". Planed: two to a B (one per width, 10 > 5.625; end to end 36 + 1/8 + 36 = 72.125 ≤ 96). Glued: 2 strips
+  // 5-1/8 × 37 each, one per width on S (10.25 > 7.25), two end to end per S (74.125 ≤ 96). One shelf alone switching costs its
+  // S plus the B its partner still needs, so the one-at-a-time pass never moves either.
+  const shelves = (n: number) => Array.from({ length: n }, (_, k) => pine(`Shelf${k + 1}`, 36, 10));
+  const glued = (name: string) => `${name} (3/4" × 10" × 36"): glue up from 2 strips, 3/4" × 5-1/8" × 37" — cheaper than planing 1" stock`;
+  const planed = (name: string) => `${name}: plane 1" stock to 3/4"`;
+  it('two shelves on one board: both glued together, $20 < $30 (each alone: $10 + $30 = $40)', () => {
+    const e = purchase(shelves(2), piece(S(10), B(30))).entries[0]!;
+    expect(e.cost).toBeCloseTo(20, 12);
+    expect(e.notes).toEqual([glued('Shelf1'), glued('Shelf2')]);
+    expect(boards(e)).toEqual([['S', 2]]);
+  });
+  it('four shelves: 4 S $40 < 2 B $60', () => {
+    const e = purchase(shelves(4), piece(S(10), B(30))).entries[0]!;
+    expect(e.cost).toBeCloseTo(40, 12);
+    expect(e.notes).toEqual(['Shelf1', 'Shelf2', 'Shelf3', 'Shelf4'].map(glued));
+    expect(boards(e)).toEqual([['S', 4]]);
+  });
+  it('a dearer joint move is undone: S $16, together $32 > $30', () => {
+    const e = purchase(shelves(2), piece(S(16), B(30))).entries[0]!;
+    expect(e.cost).toBeCloseTo(30, 12);
+    expect(e.notes).toEqual([planed('Shelf1'), planed('Shelf2')]);
+    expect(boards(e)).toEqual([['B', 1]]);
+  });
+  it('a tied joint move keeps the parts where they are: S $15, $30 = $30', () => {
+    const e = purchase(shelves(2), piece(S(15), B(30))).entries[0]!;
+    expect(e.notes).toEqual([planed('Shelf1'), planed('Shelf2')]);
+    expect(boards(e)).toEqual([['B', 1]]);
+  });
+  it('unpriced moves nothing: S unpriced', () => {
+    const e = purchase(shelves(2), piece(S(null), B(30))).entries[0]!;
+    expect(e.notes).toEqual([planed('Shelf1'), planed('Shelf2')]);
+    expect(boards(e)).toEqual([['B', 1]]);
+  });
+});
