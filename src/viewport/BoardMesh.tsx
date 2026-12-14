@@ -96,7 +96,7 @@ const GHOST_OPACITY = 0.22;
  */
 const FADED_OPACITY = 0.15;
 const FADED_EDGE_OPACITY = 0.3;
-/** Glue seams (fu 562): this share of the edges' opacity, so a seam reads lighter than an edge (tuned by the user's eye). */
+/** Glue seams (fu 562): this share of the edges' opacity. The user's ruling 2026-12-14: "keep them as strong as the edges". */
 const SEAM_OPACITY = 1;
 const FADED_SATURATION = 0.15;
 const FADED_RENDER_ORDER = -1;
@@ -688,7 +688,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
         />
       </lineSegments>
 
-      {/* Glue seams (fu 562): the edges' colour at half their opacity, clipped like them; lighter, so never read as an edge. */}
+      {/* Glue seams (fu 562): the edges' colour and opacity (the user's ruling), clipped like them. */}
       {seamLines && (
         <lineSegments geometry={seamLines}>
           <lineBasicMaterial
