@@ -247,6 +247,9 @@ export interface Hole {
   /** A pointed hole's cone reach past `depth` (pointed bottoms spec §7), set by holeInstances ONLY for a `pointCandidate`
    *  row and removed from a cam-paired hole (`dropPairedPoints`); a flat hole has no `point` key at all. */
   point?: number;
+  /** ON PIECES ONLY (holePieces): a head piece's or a point piece's role; absent on a bore piece and on every whole hole,
+   *  so a whole hole gains no key. Read through `pieceRole`, never by a piece's position. */
+  role?: 'head' | 'point';
   /** ON PIECES ONLY (holePieces): a frustum's far-end radius, the countersink's cone narrowing from `radius` at the mouth to
    *  `tip` at `depth`. Never set by holeInstances. */
   tip?: number;
@@ -356,29 +359,52 @@ export function holeInstances(board: Pick<Board, Dimension>, row: HoleRow): Hole
  * hole the pieces are frozen and memoised by its identity, so each piece's own prism and ring memos apply.
  */
 export function holePieces(h: Hole): readonly Hole[] {
-  if (!h.head) return [h];
+  if (!multi(h)) return [h];
   if (!frozen(h)) return piecesOf(h, false);
   const memo = memoOf(h);
   if (!memo.pieces) memo.pieces = Object.freeze(piecesOf(h, true));
   return memo.pieces;
 }
 function piecesOf(h: Hole, freeze: boolean): Hole[] {
-  const { head: hd, tip: _t, ...plain } = h;
-  if (!hd) return [h];
+  const { head: hd, tip: _t, point: pt, ...plain } = h;
+  if (!hd && pt === undefined) return [h];
   const { a } = frameOf(h);
-  const step: V3 = [h.centre[0], h.centre[1], h.centre[2]];
-  step[a] += h.dir * hd.reach;
-  const head: Hole = { ...plain, centre: [...h.centre], bit: [...h.bit], radius: hd.radius, depth: hd.reach, reach: hd.reach, through: false };
-  if (hd.kind === 'countersink') head.tip = h.radius;
-  const bore: Hole = { ...plain, centre: step, bit: [...h.bit], depth: h.depth - hd.reach, reach: h.reach - hd.reach };
-  return freeze ? [freezePiece(head), freezePiece(bore)] : [head, bore];
+  const out: Hole[] = [];
+  let bore: Hole;
+  if (hd) {
+    const step: V3 = [h.centre[0], h.centre[1], h.centre[2]];
+    step[a] += h.dir * hd.reach;
+    const head: Hole = { ...plain, centre: [...h.centre], bit: [...h.bit], radius: hd.radius, depth: hd.reach, reach: hd.reach, through: false, role: 'head' };
+    if (hd.kind === 'countersink') head.tip = h.radius;
+    out.push(head);
+    bore = { ...plain, centre: step, bit: [...h.bit], depth: h.depth - hd.reach, reach: h.reach - hd.reach };
+  } else {
+    bore = { ...plain, centre: [...h.centre], bit: [...h.bit] };
+  }
+  out.push(bore);
+  if (pt !== undefined) {
+    // Pointed bottoms spec §7: the cone from the bore's bottom ring (radius r) to the apex, a frustum with tip 0. Only a
+    // straight blind hole carries `point` (pointCandidate), so the far end is the bore's centre along the axis.
+    const base: V3 = [h.centre[0], h.centre[1], h.centre[2]];
+    base[a] += h.dir * h.depth;
+    out.push({ ...plain, centre: base, bit: [...h.bit], radius: h.radius, tip: 0, depth: pt, reach: pt, through: false, role: 'point' });
+  }
+  return freeze ? out.map(freezePiece) : out;
+}
+
+/** A whole hole that is more than one piece: headed, or pointed (pointed bottoms spec §7). */
+const multi = (h: Hole): boolean => h.head !== undefined || h.point !== undefined;
+
+/** A piece's role in its hole (pointed bottoms spec §7): `head`, `bore` or `point`. A whole one-piece hole reads `bore`. */
+export function pieceRole(p: Hole): 'head' | 'bore' | 'point' {
+  return p.role ?? 'bore';
 }
 const freezePiece = (p: Hole): Hole => { Object.freeze(p.centre); Object.freeze(p.bit); return Object.freeze(p); };
 
 /** holePieces with every frustum judged as its MOUTH cylinder (`tip` dropped): the conservative form the fault rules read
  *  for a countersink (spec §6.3). Headless: `[h]`; a counterbore's are its pieces (the same array). Memoised as they are. */
 export function holeEnvelope(h: Hole): readonly Hole[] {
-  if (!h.head) return [h];
+  if (!multi(h)) return [h];
   const ps = holePieces(h);
   if (!ps.some((p) => p.tip !== undefined)) return ps;
   const env = () => ps.map((p) => {
@@ -996,10 +1022,17 @@ function planesOf(faces: readonly { n: V3; verts: V3[] }[]): Plane[] {
  *  bottom crease of a blind one (a tilted bore's bottom disc, square to the bit). Closed loops. A whole headed hole: every
  *  piece's rims (a counterbore's step adds the annulus' two rings), a countersink's cone/bore junction ring once. */
 export function holeRims(h: Hole): [V3, V3][] {
+  if (h.point !== undefined && !h.head) {
+    // Pointed bottoms spec §7: the mouth and the crease where the wall meets the cone; no ring at the apex.
+    return [holeRing(h, 0), holeRing(h, h.depth)].flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]));
+  }
   if (h.head) {
     // Every piece's rims; a countersink's cone ends on the bore's mouth ring (the same points), drawn once.
     // A bore piece with no length (a through head that outruns the part: a kept too-deep fault) is air: no rings (inv 16).
-    const [head, bore] = holePieces(h) as [Hole, Hole];
+    // A point piece adds no rim: the bore's far ring is its crease (pointed bottoms spec §7).
+    const ps = holePieces(h);
+    const head = ps.find((p) => pieceRole(p) === 'head')!;
+    const bore = ps.find((p) => pieceRole(p) === 'bore')!;
     const bored = bore.depth > HOLE_EPS;
     const loops = head.tip !== undefined ? [holeRing(head, 0), holeRing(head, head.depth), ...(bored ? [holeRing(bore, bore.depth)] : [])]
       : [holeRing(head, 0), holeRing(head, head.depth), ...(bored ? [holeRing(bore, 0), holeRing(bore, bore.depth)] : [])];
@@ -1072,7 +1105,7 @@ export function camFloorRun(h: Hole, g: CamGroove, n = HOLE_SEGMENTS): V3[] {
 /** The bore's board-local box (joinery-holes spec §3.3): mouth to bottom along `axis`, centre ± radius across. Not clipped
  *  to the board; a through hole spans its whole dimension. A tilted bore's is its true cylinder's box (tiltedBox). */
 export function holeRegion(h: Hole): Region {
-  if (h.head) return headedRegion(h);
+  if (multi(h)) return headedRegion(h);
   const out = {} as Region;
   if (tilted(h)) {
     const { lo, hi } = tiltedBox(h);
@@ -1101,7 +1134,7 @@ function headedRegion(h: Hole): Region {
 /** The hole's bounding box overlaps the region (closed). Conservative: it decides only whether a body leaves the box path.
  *  A headed hole's box is its pieces' (headedRegion). */
 export function holeTouchesBox(h: Hole, r: Region): boolean {
-  if (h.head) {
+  if (multi(h)) {
     const box = headedRegion(h);
     return DIMENSION_ORDER.every((d) => box[d][0] <= r[d][1] + HOLE_EPS && box[d][1] >= r[d][0] - HOLE_EPS);
   }
@@ -1121,7 +1154,7 @@ export function holeTouchesBox(h: Hole, r: Region): boolean {
 /** The mouth is air (spec §3.5, amended): within the radius (open: the rim is stock) and between the caps (closed). A
  *  frustum piece by its interpolated radius; a whole headed hole when inside ANY piece (exact). */
 export function insideHole(h: Hole, p: V3): boolean {
-  if (h.head) return holePieces(h).some((q) => insideHole(q, p));
+  if (multi(h)) return holePieces(h).some((q) => insideHole(q, p));
   if (tilted(h)) return insideTilted(h, p);
   const { a, u, v } = frameOf(h);
   const t = h.dir * (p[a] - h.centre[a]);

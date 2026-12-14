@@ -4,7 +4,7 @@ import { clippedRegion } from './cuts';
 import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
-import { camFloorPast, camPartners } from './camBolt';
+import { camFloorPast, camPartners, dropPairedPoints } from './camBolt';
 import { HOLE_EPS, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
@@ -659,7 +659,8 @@ export function tooDeep(board: Board, h: Hole): boolean {
   if (h.head && h.through) return holeEnvelope(h)[0]!.depth > board[h.axis] - HOLE_EPS;
   if (h.through) return false;
   if (tiltedHole(h)) return h.reach + (h.radius * tanOf(h)) / lenOf(h) > board[h.axis] - HOLE_EPS;
-  return h.depth > board[h.axis] - HOLE_EPS;
+  // Pointed bottoms spec §4: a pointed hole's TIP decides (depth + coneReach), closed as the flat floor is.
+  return h.depth + (h.point ?? 0) > board[h.axis] - HOLE_EPS;
 }
 
 /** too-shallow (ruling T2d): a blind TILTED bore whose bottom disc reaches back to the entry face — its uphill rim,
@@ -696,8 +697,11 @@ export function holeInStock(board: Board, h: Hole, checks: StockChecks = stockCh
  */
 export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boolean }): HoleFault[] {
   board = geometryBoard(board);
-  const mine = holeInstances(board, row);
-  const others = board.holes.filter((r) => r.id !== row.id).flatMap((r) => holeInstances(board, r));
+  // Pointed bottoms spec §6: a cam-paired hole is judged flat (`dropPairedPoints`; pairing reads no point).
+  const all = dropPairedPoints([...holeInstances(board, row), ...board.holes.filter((r) => r.id !== row.id).flatMap((r) => holeInstances(board, r))]);
+  const mineCount = holeInstances(board, row).length;
+  const mine = all.slice(0, mineCount);
+  const others = all.slice(mineCount);
   const checks = stockChecks(board);
   const partners = opts?.camPairs === false ? undefined : camPartners([...mine, ...others]);
   // Each hole's entry, once (`row` may not be on the board: its own count decides; the others are the board's rows).
