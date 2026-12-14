@@ -79,6 +79,15 @@ describe('drawView seams (fu 562)', () => {
     expect(xs(mirrorPart(part))).toEqual(orig.map((x) => Math.round((40 - x) * 1e6) / 1e6).sort((p, q) => p - q));
   });
 
+  it('two square tops, one grain each way, in one drawing: each seam runs with its own grain', () => {
+    const sq = (id: string, x: number, grain: 'length' | 'width') =>
+      ({ ...plain({ id, length: 24, width: 24, grain, position: [x, 0, 0] }), glueUp: { strips: 4 } });
+    const d = drawView([sq('a', 0, 'length'), sq('b', 30, 'width')], TOP, undefined, { bandTypes: [] });
+    // On the plan (right = x, up = −z): grain length → seams along x (horizontal), grain width → along z (vertical).
+    for (const s of d.seams!.filter((g) => g.part === 'a')) expect(Math.abs(s.b[1] - s.a[1])).toBeLessThan(1e-9);
+    for (const s of d.seams!.filter((g) => g.part === 'b')) expect(Math.abs(s.b[0] - s.a[0])).toBeLessThan(1e-9);
+  });
+
   it('no glue-up, and end grain with one: no seams key, visible and hidden as today', () => {
     for (const view of [TOP, FRONT, SIDE]) {
       const ref = drawView([plain()], view, undefined, { bandTypes: [] });

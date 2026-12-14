@@ -103,6 +103,15 @@ describe('glueSeams (fu 562)', () => {
     expect(total(at(s, 'width', 16.5))).toBeCloseTo(81.5, 6);
   });
 
+  // Final review I1: a square part's geometry key does not hold its grain, so the cache must.
+  it('a square part follows its grain, through the cache', () => {
+    const sq = (grain: 'length' | 'width') => top({ length: 24, width: 24, grain });
+    expect(planes(glueSeams(sq('length'), []), 'width')).toEqual([6, 12, 18]);
+    const w = glueSeams(sq('width'), []);
+    expect(planes(w, 'length')).toEqual([6, 12, 18]);
+    expect(at(w, 'width', 6)).toEqual([]);
+  });
+
   it('the result follows N', () => {
     const p = top();
     expect(planes(glueSeams(p, []), 'width')).toEqual([5.5, 11, 16.5]);

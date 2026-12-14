@@ -28,7 +28,8 @@ export function glueSeams(part: Board, bandTypes: readonly BandType[]): readonly
   const [b0, b1] = sideT(along);
   const c0 = a0, c1 = part[across] - a1;
   const g0 = b0, g1 = part[along] - b1;
-  const key = `${sliceGeometryKey(part)}|${n}|${c0},${c1},${g0},${g1}`;
+  // `across` is in the key: a square part's geometry key does not tell its grain (final review I1).
+  const key = `${sliceGeometryKey(part)}|${n}|${across}|${c0},${c1},${g0},${g1}`;
   const hit = CACHE.get(key);
   if (hit) { CACHE.delete(key); CACHE.set(key, hit); return hit; }
   const li = DIMENSION_ORDER.indexOf(across);
