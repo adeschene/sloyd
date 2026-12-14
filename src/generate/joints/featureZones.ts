@@ -1,6 +1,7 @@
 import type { Band, Board, Dimension, FlatDocument, Region } from '../../document/document';
 import { clippedRegion } from '../../document/cuts';
 import { HOLE_EPS, holeInstances, holeRegion } from '../../document/holes';
+import { dropPairedPoints } from '../../document/camBolt';
 import { bandRegions, crossSectionOverlaps, featureMeetsBox, featureTouchesEnd, runsOutThrough, shapedFeatures } from '../../document/featureRegions';
 import { runDim } from '../../document/profiles';
 import { hasMortises, mortiseRegion, mortisesOf } from '../../document/mortises';
@@ -31,7 +32,8 @@ const DIMS: readonly Dimension[] = ['length', 'width', 'thickness'];
 const overlaps = (a: Region, b: Region) => DIMS.every((d) => Math.min(a[d][1], b[d][1]) - Math.max(a[d][0], b[d][0]) > HOLE_EPS);
 /** fu 415: how deep into the old wood the growing end's face is probed (a feature only meeting the end). */
 const END_FACE = 1e-6;
-const holeRegions = (b: Board) => b.holes.flatMap((r) => holeInstances(b, r)).map(holeRegion);
+// A cam-paired hole's stored point dropped (pointed bottoms spec §6: judged flat).
+const holeRegions = (b: Board) => dropPairedPoints(b.holes.flatMap((r) => holeInstances(b, r))).map(holeRegion);
 /** One part's mortise boxes (`mortiseRegion`, exact for each prism), read once per `featureAllowed` call off the part as
  *  `flatDocument` gave it (apron tenons spec §6), and moved into the trial's frame by the running shift. (`resizeEnd` has
  *  re-anchored mortises since fu 721, so the mid-trial board's own would agree; reading the original once keeps the cache.) */

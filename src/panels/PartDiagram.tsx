@@ -495,6 +495,24 @@ export function PartDiagram({ view }: { view: DiagramView }) {
               <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
             ));
           }
+          // A POINTED hole (pointed bottoms spec §7): two lines from the bottom's corners to the apex, the far end of the cone's
+          // box on the axis. The bottom line stays (the crease where the wall meets the cone).
+          const cone: [number, number, number, number][] = [];
+          if (s.point && s.bottomAt) {
+            const P = s.point;
+            if (s.axis === 'h') {
+              const atMax = s.bottomAt === 'hmax';
+              const [base, apex, mid] = [atMax ? s.h[1] : s.h[0], atMax ? P.h[1] : P.h[0], (s.v[0] + s.v[1]) / 2];
+              cone.push([X(base), Y(s.v[0]), X(apex), Y(mid)], [X(base), Y(s.v[1]), X(apex), Y(mid)]);
+            } else {
+              const atMax = s.bottomAt === 'vmax';
+              const [base, apex, mid] = [atMax ? s.v[1] : s.v[0], atMax ? P.v[1] : P.v[0], (s.h[0] + s.h[1]) / 2];
+              cone.push([X(s.h[0]), Y(base), X(mid), Y(apex)], [X(s.h[1]), Y(base), X(mid), Y(apex)]);
+            }
+          }
+          const coneLines = cone.map(([x1, y1, x2, y2], i) => (
+            <line key={`${s.row}:${s.index}:${si}:p${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
+          ));
           // A HEADED hole (counterbores spec §8): stepped, R walls over the head and r walls past it, or for a countersink the
           // head box's mouth corners joined to the bore's. Drawn in (axial, lateral) and mapped; the mouth is the box end the
           // head opens on (`head.mouth`, from the hole's direction).
@@ -515,9 +533,9 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             if (a1 !== a2) seg.push([pt(a1, l0), pt(a2, l0)], [pt(a1, l1), pt(a2, l1)]);
             if (!h.cone) seg.push([pt(a1, L0), pt(a1, l0)], [pt(a1, L1), pt(a1, l1)]);
             if (s.bottomAt) seg.push([pt(a2, l0), pt(a2, l1)]);
-            return seg.map(([[x1, y1], [x2, y2]], i) => (
+            return [...seg.map(([[x1, y1], [x2, y2]], i) => (
               <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
-            ));
+            )), ...coneLines];
           }
           // The two walls run along the hole's axis; the bottom (blind only) closes its far end.
           const lines: [number, number, number, number][] = s.axis === 'h'
@@ -540,9 +558,9 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             const pieces = [piece(lo, Math.max(lo, g0)), piece(Math.min(hi, g1), hi)].filter((l) => Math.abs(alongV ? l[3] - l[1] : l[2] - l[0]) > 1e-9);
             lines.splice(i, 1, ...pieces);
           }
-          return lines.map(([x1, y1, x2, y2], i) => (
+          return [...lines.map(([x1, y1, x2, y2], i) => (
             <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
-          ));
+          )), ...coneLines];
         })}
 
         {rowLeaders.map((l, i) => {

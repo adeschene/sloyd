@@ -25,6 +25,8 @@ export interface HoleFault {
   /** meets-hole, a cam-and-bolt NEAR MISS (fu 599, `camFloorPast`): the bolt's centre line is at or past the cam's floor. `past` the depth the cam
    *  must strictly exceed (inches; every depth in `(past, max]` pairs), `max` the deepest it can be and stay blind (too-deep's bound). Only for the refusal's words. */
   camFloor?: { past: number; max: number };
+  /** too-deep on a pointed hole (pointed bottoms spec §5): its note names the point. Absent otherwise. */
+  point?: true;
 }
 
 const idx = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
@@ -733,7 +735,7 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     }
     // Apron tenons spec §6: a bore meeting one of the part's mortises (`boreMeetsMortise`, `mortiseFaults`' own `meets` test).
     if (boreMeetsMortise(board, h)) out.push({ index: h.index, kind: 'meets-mortise' });
-    if (tooDeep(board, h)) out.push({ index: h.index, kind: 'too-deep' });
+    if (tooDeep(board, h)) out.push(h.point !== undefined ? { index: h.index, kind: 'too-deep', point: true } : { index: h.index, kind: 'too-deep' });
     // too-shallow is not judged on a tilted entering bore (spec §4): its entry face is the miter, and §3.1's strict crossing
     // condition is its analogue.
     if (!woodEntry(h, e) && tooShallow(h)) out.push({ index: h.index, kind: 'too-shallow' });

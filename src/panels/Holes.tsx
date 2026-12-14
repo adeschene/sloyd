@@ -4,7 +4,7 @@ import { formatLength, isMetric, type Units } from '../units/length';
 import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo } from '../document/holeText';
-import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
+import { camPairRows, camRowIds, pointHonoured, separatesPair } from '../document/camBolt';
 import { camLockEndWord } from '../document/camJoint';
 import { leans, slopeOf } from '../document/lean';
 import { staleTenonOf } from '../document/tenonJoints';
@@ -30,7 +30,7 @@ function refusal(f: HoleFault, r: Omit<HoleRow, 'id'>, rowId: string, units: Uni
     case 'off-flat': return `Puts hole ${n} where a cut has removed the wood — move it first.`;
     case 'meets-hole': return `Puts hole ${n} into ${f.other!.row === rowId ? `hole ${f.other!.index + 1}` : `hole ${f.other!.index + 1} of another row`} — move it or widen the spacing first.`;
     case 'meets-mortise': return `Puts hole ${n} into a mortise — move it first.`;
-    case 'too-deep': return `Deeper than the ${r.face} — use Through.`;
+    case 'too-deep': return f.point ? `The point runs through the ${r.face} — make the hole shallower, or keep it flat.` : `Deeper than the ${r.face} — use Through.`;
     case 'too-shallow': return 'Too shallow for its angle — deepen it, or use Through.';
   }
 }
@@ -62,6 +62,15 @@ function cleanHead(r: HoleRow): HoleRow {
   for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle'] as const) if (out[k] === undefined) delete out[k];
   return out;
 }
+/** A point key is stored only as `true` (pointed bottoms spec §3): Flat patches it to undefined, and the row is written
+ *  without the key. */
+function cleanPoint(r: HoleRow): HoleRow {
+  if (r.point !== undefined) return r;
+  const { point: _p, ...rest } = r;
+  return rest;
+}
+/** The note on a row whose stored point is not used (pointed bottoms spec §6): kept, ignored, never dropped. */
+const POINT_UNUSED = 'The point is kept but not used on this hole (only a straight blind hole takes one)';
 const HEAD_NONE = { head: undefined, headDiameter: undefined, headDepth: undefined, headAngle: undefined } as const;
 /** The end (or side) a stored slope leans toward: a positive slope leans to the far one from its flag. Null at 0. */
 const toward = (slope: number | undefined, from: CutFrom): CutFrom | null => (!slope ? null : slope > 0 ? flipEnd(from) : from);
@@ -129,7 +138,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
     // Angled holes §3.1 (ruling T2c, final review F2): an edit of the row's frame keeps the bit's board-local line (or
     // squares it for a new face); a typed tilt is written by its own field, never re-derived.
     if (FRAME_KEYS.some((k) => next[k] !== row[k])) next = retilt(row, next);
-    next = cleanHead(cleanTilt(next));
+    next = cleanPoint(cleanHead(cleanTilt(next)));
     // The store's ONE bound, judged first so a steep pair reads as the bound, not as whatever fault it would cause.
     if (!withinTiltBound(next.tiltAlong ?? 0, next.tiltAcross ?? 0)) return HOLE_TILT_PAST_BOUND;
     // The store's head rules (counterbores spec §3.2), before the fault check: a head the loader would drop is never
@@ -208,6 +217,9 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
     }
   };
   const reach = headReach(row);
+  // Pointed bottoms spec §6: the select shows only where a point would be used (`pointHonoured` asked as if the row were
+  // pointed); a stored point that is not used reads as one note.
+  const honoured = pointHonoured(board, { ...row, point: true });
   return (
     <div className="cut">
       <div className="cut-head">
@@ -236,6 +248,16 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
         </div>
         {row.depth !== 'through' && (
           <DimensionField label="Depth" value={row.depth} units={units} format={diameterText} onCommit={(depth) => field({ depth })} />
+        )}
+        {honoured && (
+          <div className="field">
+            <label htmlFor={`hole-bottom-${row.id}`}>Bottom</label>
+            <select id={`hole-bottom-${row.id}`} className="input" value={row.point ? 'pointed' : 'flat'}
+              onChange={(e) => set({ point: e.target.value === 'pointed' ? true : undefined })}>
+              <option value="flat">Flat</option>
+              <option value="pointed">Pointed (twist bit)</option>
+            </select>
+          </div>
         )}
         <div className="field">
           <label htmlFor={`hole-along-${row.id}`}>Along</label>
@@ -304,6 +326,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
         </div>
       </div>
       {tilted && row.head === undefined && <p className="field-note">{HEAD_ON_TILT}</p>}
+      {row.point === true && !honoured && <p className="field-note">{POINT_UNUSED}</p>}
       {row.head === 'countersink' && reach !== null && <p className="field-note">{`Depth ${formatLength(reach, units)}`}</p>}
       {/* Takes (hardware-from-holes spec §4.4): the part's hardware linked to THIS row; the products come from hardware.ts only. */}
       <TakesBlock board={board} row={row} types={hardwareTypes} set={setHoleHardware} />

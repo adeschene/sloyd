@@ -6,6 +6,7 @@ import { DIMENSION_ORDER } from './geometry';
 import { toWorld } from './snapPoints';
 import { holeFaults } from './holeFaults';
 import { edgeName, entryInWood, holePitchText, holeSizeText } from './holeText';
+import { pointHonoured } from './camBolt';
 import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
 import { angleCutRemovesNothing, chamferFields, deepestCorner, depthAt, keptHalfSpace, miterDegrees, taperFields } from './angleCuts';
@@ -75,7 +76,7 @@ const radiusOf = (span: number, rise: number) => (span * span / 4 + rise * rise)
 
 function holeText(b: Board, r: HoleRow, units: Units): string {
   // A bore entering through an end cut's face prints its depth from the cut, as the bench line does (aprons spec §3.4).
-  const size = holeSizeText(r, units, entryInWood(b, r));
+  const size = holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r));
   return r.count === 1 ? `Hole ${size}` : `Row of ${r.count} holes, ${size}, every ${holePitchText(r, units)}`;
 }
 
@@ -84,7 +85,7 @@ function holeText(b: Board, r: HoleRow, units: Units): string {
  *  cut`), from the first member: a side's members share one line (`partFeatures` splits any whose words differ). */
 function dowelKeyText(b: Board, rows: readonly HoleRow[], units: Units): string {
   const r = rows[0]!;
-  return `Dowel joint, ${rows.length} ${rows.length === 1 ? 'hole' : 'holes'} ${holeSizeText(r, units, entryInWood(b, r))}`;
+  return `Dowel joint, ${rows.length} ${rows.length === 1 ? 'hole' : 'holes'} ${holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r))}`;
 }
 
 /** An angle cut a later resize pushed past its part: its line runs deeper than the dimension it enters (fu 296's note),
@@ -342,7 +343,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   const holeGroups = new Map<string, Entry>();
   for (const r of b.holes) {
     walk(holeEntries, holeGroups, 'hole', r.id, 'hole', holeText(b, r, units), holeFaults(b, r).length > 0, null, { hole: r },
-      isTilted(r) ? null : axisOf(b, r.face), holeSizeText(r, units, entryInWood(b, r)));
+      isTilted(r) ? null : axisOf(b, r.face), holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r)));
   }
   out.push(...settle(holeEntries));
   for (const c of b.angleCuts) {

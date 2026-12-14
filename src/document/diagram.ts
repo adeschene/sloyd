@@ -1,5 +1,6 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
 import { camGroove, holeInstances, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
+import { dropPairedPoints } from './camBolt';
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
 import { cutEntry, slideToCut, type CutEntry } from './holeFaults';
@@ -101,6 +102,12 @@ export interface DiagramHoleSide {
    * Absent for a headless hole.
    */
   head?: { h: Span; v: Span; cone: boolean; mouth: 'hmin' | 'hmax' | 'vmin' | 'vmax' };
+  /**
+   * A POINTED hole only (pointed bottoms spec §7): the cone's box beyond the bore's bottom, axially from the bottom over
+   * `coneReach`, laterally the bore's ±r. Drawn as two lines from the bottom's corners to the apex (the box's far end, on
+   * the axis); the bottom line stays (the crease). Absent for a flat hole, and for a point the hole does not honour.
+   */
+  point?: { h: Span; v: Span };
   /**
    * A paired CAM's band only (cam-and-bolt spec §6.2), in a view whose lateral axis is the bolt's: the wall on the bolt's side
    * is open across the bolt's opening, `[from, to]` along the cam's axis (clamped to the band). Drawn as two pieces. Absent
@@ -548,7 +555,10 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   // view order is as before.
   const banded = bandTypes.length > 0 && stored.bands.length > 0 && bandLine(stored, bandTypes, units) !== null;
   if (banded && ![...views.values()].some((v) => v.face === 'thickness')) ensure('thickness', 'min');
-  for (const r of board.holes) for (const h of holeInstances(board, r)) {
+  // Every hole of the part once, with a cam-paired hole's stored point dropped (pointed bottoms spec §6: judged and drawn flat).
+  const instances = dropPairedPoints(board.holes.flatMap((r) => holeInstances(board, r)));
+  const instancesOf = (r: HoleRow) => instances.filter((h) => h.row === r.id);
+  for (const r of board.holes) for (const h of instancesOf(r)) {
     const entry = views.get(`${r.face}|${r.from}`);
     const exit = h.through ? views.get(`${r.face}|${r.from === 'min' ? 'max' : 'min'}`) : undefined;
     for (const view of [entry, exit]) {
@@ -579,7 +589,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       if (g.mate.role === 'cam') { const gr = camGroove(g); if (gr?.case === 'dipping') grooves.set(`${g.row}:${g.index}`, gr); }
     }
   }
-  for (const r of board.holes) for (const h of holeInstances(board, r)) {
+  for (const r of board.holes) for (const h of instancesOf(r)) {
     const mate = mates.get(`${r.id}:${h.index}`);
     for (const view of views.values()) {
       if (view.face === r.face) continue;
@@ -682,7 +692,13 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const mouth = axisIsH ? (h.dir > 0 ? 'hmin' : 'hmax') : (h.dir > 0 ? 'vmin' : 'vmax');
         head = { h: headSpan(view.horizontal), v: headSpan(view.vertical), cone: h.head.kind === 'countersink', mouth };
       }
-      view.holeSides.push({ row: r.id, index: h.index, h: spanOf(view.horizontal), v: spanOf(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(head ? { head } : {}), ...(gap ? { gap } : {}) });
+      let point: DiagramHoleSide['point'];
+      if (h.point !== undefined) {
+        const tip = s0 + h.dir * (h.depth + h.point);
+        const coneSpan = (d: Dimension): Span => (d === r.face ? [Math.min(s1, tip), Math.max(s1, tip)] : spanOf(d));
+        point = { h: coneSpan(view.horizontal), v: coneSpan(view.vertical) };
+      }
+      view.holeSides.push({ row: r.id, index: h.index, h: spanOf(view.horizontal), v: spanOf(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(head ? { head } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}) });
       if (groove) view.holeSides.push(groove);
       mark(view, r);
     }
