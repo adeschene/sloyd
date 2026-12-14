@@ -534,6 +534,28 @@ describe('metric parts fit the stock they read the same as (fu 354)', () => {
   });
 });
 
+describe('gluePlan below a bound (fu 558 second half)', () => {
+  const ALLOW = createDocument('T').stock;
+  // S 3/4" × 7-1/4" × 96, Bd 1" × 11-1/4" × 96. Shelf 3/4 × 10 × 36: strips 37" long; at 3/4": 10/2 + 1/8 = 5.125 ≤ 7.25 → 2.
+  const S = size('S', 0.75, 7.25, 96, null);
+  const Bd = size('Bd', 1, 11.25, 96, null);
+  it('plans only thinner than the bound', () => {
+    const g = gluePlan(pine('Shelf', 36, 10), [S, Bd], IMPERIAL, ALLOW, 1) as GluePlan;
+    expect(g.thickness).toBe(0.75);
+    expect(g.strips.map((s) => [s.width, s.length])).toEqual([[5.125, 37], [5.125, 37]]);
+    expect(g.others).toEqual([]);
+  });
+  it('the bound excludes its own thickness: with only 1" stock there is no plan below 1"', () => {
+    expect(gluePlan(pine('Shelf', 36, 10), [Bd], IMPERIAL, ALLOW, 1)).toBe('too long');
+  });
+  it('no bound is today: 20" wide → 2 strips at 1" by default, 3 at 3/4" in others', () => {
+    // At 1": 20/2 + 1/8 = 10.125 ≤ 11.25 → 2. At 3/4": 20/3 + 1/8 = 6.79 ≤ 7.25 → 3 (2 would be 10.125 > 7.25).
+    const g = gluePlan(pine('Top', 36, 20), [S, Bd], IMPERIAL, ALLOW) as GluePlan;
+    expect([g.thickness, g.strips.length]).toEqual([1, 2]);
+    expect(g.others.map((o) => [o.thickness, o.strips.length])).toEqual([[0.75, 3]]);
+  });
+});
+
 describe('gluePlan (glue-ups spec §4)', () => {
   const pineStock = (defaultBuying('pine') as { stock: StockBoard[] }).stock;
   const ALLOW = createDocument('T').stock;

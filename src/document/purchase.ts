@@ -310,13 +310,15 @@ const GLUE_TAG = '#glue:';
  * That winner is the DEFAULT (`thickness`/`strips`); every other thickness that can supply the part goes in `others`, thinner
  * first, each at its own fewest strips, for `byThePiece` to price (fu 558: a strictly cheaper whole purchase replaces the default).
  * `too long` when no thickness has a size long enough; `too many` when each that has one needs more than the cap. Exact: nothing
- * is rounded (inv 18).
+ * is rounded (inv 18). With `below` (fu 558 second half: the thickness of the board a planed part gets), only thicknesses strictly
+ * thinner than it are tried, so a part that fits a board is offered glue-ups only in place of planing.
  */
-export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units, allow: GlueAllowances): GluePlan | GlueRefusal {
+export function gluePlan(part: Board, stock: readonly StockBoard[], units: Units, allow: GlueAllowances, below?: number): GluePlan | GlueRefusal {
   const f = grainFootprint(part);
   const along = f.w + allow.glueLength;
   const across = f.h;
-  const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b).filter((t) => thickEnough(t, part.thickness, units));
+  const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b)
+    .filter((t) => thickEnough(t, part.thickness, units) && (below === undefined || t < below - EPS));
   let long = false;
   let best: { t: number; n: number } | null = null;
   const fit: { t: number; n: number }[] = [];
