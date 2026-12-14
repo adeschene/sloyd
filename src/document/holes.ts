@@ -420,16 +420,29 @@ export function pieceRole(p: Hole): 'head' | 'bore' | 'point' {
 }
 const freezePiece = (p: Hole): Hole => { Object.freeze(p.centre); Object.freeze(p.bit); return Object.freeze(p); };
 
-/** holePieces with every frustum judged as its MOUTH cylinder (`tip` dropped): the conservative form the fault rules read
- *  for a countersink (spec §6.3). Headless: `[h]`; a counterbore's are its pieces (the same array). Memoised as they are. */
+/** How many cylinders a point's envelope is (fu 1080, cone-envelope spec §2; the user's pick, 4). */
+const POINT_SLICES = 4;
+/** holePieces with every frustum judged conservatively by cylinders, the form the fault rules read: a countersink as its
+ *  MOUTH cylinder (`tip` dropped, spec §6.3), a point as POINT_SLICES stacked cylinders (fu 1080). Headless: `[h]`; a
+ *  counterbore's are its pieces (the same array). Memoised as they are. */
 export function holeEnvelope(h: Hole): readonly Hole[] {
   if (!multi(h)) return [h];
   const ps = holePieces(h);
   if (!ps.some((p) => p.tip !== undefined)) return ps;
-  const env = () => ps.map((p) => {
-    if (p.tip === undefined) return p;
+  const env = () => ps.flatMap((p) => {
+    if (p.tip === undefined) return [p];
     const { tip: _t, ...cyl } = p;
-    return frozen(h) ? freezePiece({ ...cyl, centre: [...cyl.centre], bit: [...cyl.bit] }) : cyl;
+    // fu 1080 (cone-envelope spec §2): a POINT is a stack of POINT_SLICES cylinders, slice k over [k, k+1]·depth/N from
+    // the floor at the cone's radius at its wider (upper) end: it still contains the cone, and over-reaches by at most r/N.
+    const slices = pieceRole(p) === 'point'
+      ? Array.from({ length: POINT_SLICES }, (_, k): Hole => {
+        const c: V3 = [p.centre[0], p.centre[1], p.centre[2]];
+        c[idx(p.axis)] += p.dir * (k * p.depth) / POINT_SLICES;
+        const d = p.depth / POINT_SLICES;
+        return { ...cyl, centre: c, bit: [...p.bit], radius: p.radius * (1 - k / POINT_SLICES), depth: d, reach: d };
+      })
+      : [(frozen(h) ? { ...cyl, centre: [...cyl.centre], bit: [...cyl.bit] } : cyl) as Hole];
+    return frozen(h) ? slices.map(freezePiece) : slices;
   });
   if (!frozen(h)) return env();
   const memo = memoOf(h);

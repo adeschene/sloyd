@@ -1515,8 +1515,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (`holeFaults` only: it is private there, and `src/exports.test.ts` keeps it so); the raw `boardHoles` is read only in `holes.ts` and `holeFaults.ts` (`holePoint.honour.test.ts` guards it). A point not honoured is KEPT and
     ignored everywhere (drawn, judged and printed flat; Properties shows one note), never dropped. A pointed hole is a THIRD piece in
     `holePieces` (`[head?, bore, point]`, found by `pieceRole`, never by position): a frustum with `tip = 0`, `role: 'point'`;
-    every multi-piece gate is "head OR point". `holeEnvelope` gives the point as a cylinder of the bore's radius to the tip, so every
-    envelope rule is CONSERVATIVE; **`too-deep` is `depth + coneReach > face − HOLE_EPS`** (the tip reaching the far face is a
+    every multi-piece gate is "head OR point". `holeEnvelope` gives the point as FOUR stacked cylinders (fu 1080, spec `2026-12-14-sloyd-cone-envelope-design.md`: slice k
+    over [k, k+1]·reach/4 at the cone's radius at its wider end, so it contains the cone and over-reaches by at most r/4), so every
+    envelope rule is CONSERVATIVE; meets-hole builds each hole's envelope once per `holeFaults` call and skips a pair whose
+    capsule boxes (`envelopeBox`) do not touch; **`too-deep` is `depth + coneReach > face − HOLE_EPS`** (the tip reaching the far face is a
     breakthrough) and carries `point: true`, worded "the point runs through the {face}". The mesh replaces the bottom disc with
     the cone (sharing the bore's far ring); X-ray, section caps, Plans (two hidden generators to the apex, none down the axis) and
     the part diagram (two lines to the apex; the bottom line stays) draw it. The bench line is `holeSizeText(…, pointed)`:
