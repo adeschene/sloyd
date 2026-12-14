@@ -13,7 +13,7 @@ export { acrossOf };
 export const HOLE_FIELDS = {
   face: true, from: true, diameter: true, depth: true, along: true, alongFrom: true,
   station: true, count: true, pitch: true, acrossFrom: true, inset: true, tiltAlong: true, tiltAcross: true,
-  head: true, headDiameter: true, headDepth: true, headAngle: true,
+  head: true, headDiameter: true, headDepth: true, headAngle: true, point: true,
 } as const satisfies Record<Exclude<keyof HoleRow, 'id'>, true>;
 
 export const HOLE_KEYS = Object.keys(HOLE_FIELDS) as (keyof typeof HOLE_FIELDS)[];
@@ -32,10 +32,22 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
   for (const k of HOLE_KEYS) {
     const v = r[k];
     if (v === undefined) continue;
-    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle') out.push(k);
-    out.push(k === 'pitch' && r.count === 1 ? 0 : v);
+    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point') out.push(k);
+    out.push(k === 'pitch' && r.count === 1 ? 0 : v === true ? 1 : v);
   }
   return out;
+}
+
+/** A twist bit's point (pointed bottoms spec §4): the cone's axial reach past the full-diameter depth, `r / tan 59°` (118°
+ *  included). The ONE home of that formula. */
+export function coneReach(diameter: number): number {
+  return diameter / 2 / Math.tan((59 * Math.PI) / 180);
+}
+
+/** Row-local half of `pointHonoured` (spec §6): a stored point on a BLIND, STRAIGHT row. Cam pairing, the other half,
+ *  needs the board's other rows (`camBolt.ts`' `pointHonoured`, `dropPairedPoints`). An end-entering bore is always tilted. */
+export function pointCandidate(r: Pick<HoleRow, 'point' | 'depth' | 'tiltAlong' | 'tiltAcross'>): boolean {
+  return r.point === true && r.depth !== 'through' && !isTilted(r);
 }
 
 export type HeadKind = 'counterbore' | 'countersink';
@@ -232,6 +244,9 @@ export interface Hole {
    *  `head` key at all (the square snapshot compares with toEqual). `radius` the head's at the face, `reach` its axial
    *  depth (headReach). A headed row is never tilted. Every geometry reader of a whole headed hole goes through holePieces. */
   head?: { kind: HeadKind; radius: number; reach: number };
+  /** A pointed hole's cone reach past `depth` (pointed bottoms spec §7), set by holeInstances ONLY for a `pointCandidate`
+   *  row and removed from a cam-paired hole (`dropPairedPoints`); a flat hole has no `point` key at all. */
+  point?: number;
   /** ON PIECES ONLY (holePieces): a frustum's far-end radius, the countersink's cone narrowing from `radius` at the mouth to
    *  `tip` at `depth`. Never set by holeInstances. */
   tip?: number;
@@ -317,6 +332,7 @@ export function holeInstances(board: Pick<Board, Dimension>, row: HoleRow): Hole
   const headAt = headReach(row);
   const head = row.head !== undefined && row.headDiameter !== undefined && headAt !== null
     ? { kind: row.head, radius: row.headDiameter / 2, reach: headAt } : null;
+  const point = pointCandidate(row) ? coneReach(row.diameter) : null;
   const out: Hole[] = [];
   for (let k = 0; k < row.count; k += 1) {
     const s = row.station + k * row.pitch;
@@ -326,6 +342,7 @@ export function holeInstances(board: Pick<Board, Dimension>, row: HoleRow): Hole
     c[idx(across)] = row.acrossFrom === 'min' ? row.inset : board[across] - row.inset;
     const h: Hole = { row: row.id, index: k, axis: row.face, dir: row.from === 'min' ? 1 : -1, centre: c, radius: row.diameter / 2, depth, through, bit: [bit[0], bit[1], bit[2]], reach };
     if (head) h.head = { ...head };
+    if (point !== null) h.point = point;
     out.push(h);
   }
   return out;

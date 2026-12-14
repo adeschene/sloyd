@@ -446,8 +446,12 @@ export type { Section, SectionAxis } from './section';
  * 2..24; anything else drops the key, never the part; kept but ignored on end grain and sheet goods). No step: an absent field is a
  * part with no stored glue-up. Harm a v60 build would do: `validateSharedFields` rebuilds the shared fields key by key and drops
  * `glueUp`, and the next autosave erases every stored glue-up silently. So a v61 file must be refused by a v60 build.
+ * v62 (spec `2026-12-14-sloyd-pointed-bottoms-design.md`, fu 334): a hole row's optional `point: true` (a twist bit's 118° cone
+ * past the full-diameter depth; any other value drops the ROW; kept on a row that cannot use it). No step: an absent key is a flat
+ * row. Harm a v61 build would do: `validateHoleRows` rebuilds each row key by key and drops `point`, and the next autosave makes
+ * every pointed hole flat silently, so a point that breaks through the back stops saying so. So a v62 file must be refused by a v61 build.
  */
-export const CURRENT_VERSION = 61;
+export const CURRENT_VERSION = 62;
 
 export class DocumentError extends Error {
   /**
@@ -761,16 +765,20 @@ function validateHoleRows(raw: unknown): HoleRow[] {
     for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle'] as const) {
       if (r[k] !== undefined) (heads as Record<string, unknown>)[k] = r[k];
     }
+    // Schema 62 (pointed bottoms spec §3): `point` is `true` or absent; any other value drops the ROW. A point on a row
+    // that cannot use it (through, tilted, cam-paired) is well-formed and KEPT: it waits (spec §6).
+    if (r.point !== undefined && r.point !== true) continue;
+    const point: Pick<HoleRow, 'point'> = r.point === true ? { point: true } : {};
     const row: Omit<HoleRow, 'id'> = {
       face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
-      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads,
+      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point,
     };
     if (headProblem(row) !== null) continue;
     out.push({
       id: takeId(r.id, seen), face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
-      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads,
+      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point,
     });
   }
   return out;

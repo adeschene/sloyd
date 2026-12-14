@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { CURRENT_VERSION, createBoard, migrateDocument } from './document';
+import { boardHoles, coneReach, defaultCamLock, holeInstances, pointCandidate, sameHoleRow } from './holes';
+import { dropPairedPoints, pointHonoured, withMates } from './camBolt';
+import type { Board, HoleRow } from './types';
+
+// fu 334, pointed bottoms spec §3, §4, §6.
+const part = (t = 0.75) => createBoard({ id: 'p', length: 30, width: 11.25, thickness: t });
+const row = (over: Partial<HoleRow> = {}): HoleRow => ({
+  id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min',
+  station: 2, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5, ...over,
+});
+const camBoard = (point: boolean): Board => {
+  const b = createBoard({ id: 'p', length: 24, width: 12, thickness: 0.75 });
+  const rows = defaultCamLock(b, 'min')!.map((r, i) => ({ id: `r${i}`, ...r, ...(point ? { point: true as const } : {}) }));
+  return { ...b, holes: rows };
+};
+
+describe('pointed bottoms: the stored point and the mark', () => {
+  it('coneReach is r / tan 59°', () => expect(coneReach(0.25)).toBeCloseTo(0.125 / Math.tan((59 * Math.PI) / 180), 12));
+
+  it('a pointed blind straight row marks every hole with its cone reach', () => {
+    const hs = holeInstances(part(), row({ point: true, count: 3, pitch: 1 }));
+    expect(hs).toHaveLength(3);
+    for (const h of hs) expect(h.point).toBe(coneReach(0.25));
+  });
+
+  it("a flat row's holes have no point key", () => expect('point' in holeInstances(part(), row())[0]!).toBe(false));
+
+  it('through and tilted rows carry no mark', () => {
+    expect('point' in holeInstances(part(), row({ point: true, depth: 'through' }))[0]!).toBe(false);
+    expect('point' in holeInstances(part(), row({ point: true, tiltAlong: 0.2 }))[0]!).toBe(false);
+  });
+
+  it('pointCandidate: blind and straight', () => {
+    expect(pointCandidate(row({ point: true }))).toBe(true);
+    expect(pointCandidate(row())).toBe(false);
+    expect(pointCandidate(row({ point: true, depth: 'through' }))).toBe(false);
+    expect(pointCandidate(row({ point: true, tiltAcross: -0.1 }))).toBe(false);
+  });
+
+  it('a cam-paired row loses the mark; an unpaired one keeps the same objects', () => {
+    const paired = boardHoles(camBoard(true));
+    expect(paired.some((h) => 'point' in h)).toBe(true);
+    expect(withMates(paired).filter((h) => 'point' in h)).toEqual([]);
+    expect(dropPairedPoints(paired).filter((h) => 'point' in h)).toEqual([]);
+    const solo = boardHoles({ ...part(), holes: [row({ point: true })] });
+    expect(dropPairedPoints(solo)).toBe(solo);
+  });
+
+  it('pointHonoured: blind, straight and unpaired only', () => {
+    const b = { ...part(), holes: [row({ point: true })] };
+    expect(pointHonoured(b, b.holes[0]!)).toBe(true);
+    expect(pointHonoured(b, row())).toBe(false);
+    expect(pointHonoured(b, row({ point: true, depth: 'through' }))).toBe(false);
+    expect(pointHonoured(b, row({ point: true, tiltAlong: 0.2 }))).toBe(false);
+    const c = camBoard(true);
+    for (const r of c.holes) expect(pointHonoured(c, r)).toBe(false);
+  });
+
+  it('a pointed row differs from its flat twin', () => expect(sameHoleRow(row({ point: true }), row())).toBe(false));
+
+  it('this build writes 62', () => expect(CURRENT_VERSION).toBe(62));
+});
+
+describe('pointed bottoms: load', () => {
+  const load = (holes: unknown[]) => {
+    const doc = migrateDocument({ version: 61, name: 'p', units: 'imperial', boards: [{ ...part(), holes }] });
+    return (doc.boards[0] as Board).holes;
+  };
+  it('keeps point: true', () => expect(load([row({ point: true })])[0]!.point).toBe(true));
+  it('drops a row whose point is not true', () => {
+    for (const bad of [false, 1, 'yes', null]) expect(load([{ ...row(), point: bad }])).toEqual([]);
+  });
+  it('a flat row loads with no point key', () => expect('point' in load([row()])[0]!).toBe(false));
+  it('keeps a point on a through row and a tilted row (well-formed; it waits)', () => {
+    expect(load([row({ point: true, depth: 'through' })])[0]!.point).toBe(true);
+    expect(load([row({ point: true, tiltAlong: 0.2 })])[0]!.point).toBe(true);
+  });
+});
