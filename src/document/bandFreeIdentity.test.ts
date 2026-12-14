@@ -119,10 +119,14 @@ const CASES: [string, () => FlatDocument, ShopSettings][] = [
 // And once more for fu 564 (2026-10-29, the user's ruling: cap the strip count, fewest strips wins): the Top now takes 2 strips
 // planed from the 1-1/2" × 12" size instead of 3 of 3/4" stock. Diffed: only the Top's note, its planing note, its strips' board,
 // the buy line and total ($45 → $48: fewest strips does not weigh price, fu 558) changed; the fu 273 note is back.
+// And once more for fu 558 (2026-12-14, the user's ruling: price picks the thickness, fewest strips at each): every board is
+// priced but the unused 4' size, so the Top goes back to 3 strips of 3/4" ($48 → $45). Diffed: only the pine entry's buy line, notes
+// (the Top's glue-up note, its planing note gone, the fu 273 note gone with the old packing), layouts (the 3/4" parts repacked
+// with the strips) and cost, and the totals, changed. The cut-list hash is unchanged.
 const PINNED: Record<string, [string, string]> = {
   'shaker table': ['2fd0edc02a046a21', '4fd16a9b34e7bb78'],
   'sheet goods': ['465fd867e3bb167e', 'c77f0e028fe8b2ce'],
-  'by the piece': ['460c41c5b698657d', '8558efc80dab54ff'],
+  'by the piece': ['460c41c5b698657d', '7ae050d1bc8bd91b'],
   'sheet goods, metric': ['5721bb7e74c90ef4', '8f53656cbbabb8ef'],
 };
 

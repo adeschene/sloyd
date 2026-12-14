@@ -587,6 +587,23 @@ describe('gluePlan (glue-ups spec §4)', () => {
     // comparison would say 89.2 > 88.9 and take 3).
     expect((gluePlan(pine('m2', 600 / 25.4, 172.05 / 25.4, 1.5), [D], { display: 'metric-mm', precision: 16 }, ALLOW) as GluePlan).strips).toHaveLength(2);
   });
+  it('reports every other qualifying thickness with its own fewest strips, thinner first (fu 558)', () => {
+    // Strips need 37". 3/4": W (11-1/4) → 20/2 + 1/8 = 10.125 → 2. 1": N (7-1/4) → 20/3 + 1/8 = 6.7917 → 3.
+    // 1-1/2": H (3-1/2 × 72, long enough) → 20/n + 1/8 ≤ 3.5 → n ≥ 5.93 → 6.
+    const g = gluePlan(pine('Top', 36, 20), [size('W', 0.75, 11.25, 96, 45), size('N', 1, 7.25, 96, 20), size('H', 1.5, 3.5, 72, 5)], IMPERIAL, ALLOW) as GluePlan;
+    expect([g.thickness, g.strips.length]).toEqual([0.75, 2]);
+    expect(g.others.map((o) => [o.thickness, o.strips.length])).toEqual([[1, 3], [1.5, 6]]);
+    expect(g.others[0]!.strips.map((s) => [s.id, s.name, s.length, s.thickness])).toEqual([
+      ['Top#glue:1', 'Top strip 1 of 3', 37, 0.75], ['Top#glue:2', 'Top strip 2 of 3', 37, 0.75], ['Top#glue:3', 'Top strip 3 of 3', 37, 0.75]]);
+    expect(g.others[0]!.strips[0]!.width).toBeCloseTo(20 / 3 + 0.125, 12);
+  });
+  it('a thickness over the cap, or with nothing long enough, is not among the others (fu 558)', () => {
+    // 3/4": X (1-1/2) → 33.1/24 + 1/8 > 1.5 → over the cap. 1": Y → 33.1/2 + 1/8 = 16.675 > 11.25; 33.1/3 + 1/8 = 11.158 → 3.
+    // 1-1/2": Z is 36" long, shorter than the 41" strips.
+    const g = gluePlan(pine('B', 40, 33.1), [size('X', 0.75, 1.5, 96, null), size('Y', 1, 11.25, 96, null), size('Z', 1.5, 11.25, 36, null)], IMPERIAL, ALLOW) as GluePlan;
+    expect([g.thickness, g.strips.length]).toEqual([1, 3]);
+    expect(g.others).toEqual([]);
+  });
   it('glueStripPart parses the part id before the LAST tag', () => {
     expect(glueStripPart('a/b#glue:3')).toBe('a/b');
     expect(glueStripPart('x#glue:1#glue:2')).toBe('x#glue:1');
