@@ -13,3 +13,13 @@ wood picked. Changes made through the Peg wood select; values read from the page
 | 4 | `Same as the mortised part` brings the note back and removes the key | after a reload: no `pegMaterial` key, the note shown. PASS |
 | 5 | The note writes nothing | showing it added no undo entry (row 3's count starts at the rename's 1). PASS |
 | 6 | Console | no errors or exceptions. PASS |
+
+## Copy review (2026-12-14, branch `peg-note-copy-1072` at `9ab0c2e8`)
+
+The user chose the words `{label} is a sheet, not solid wood: pick a solid wood for the pegs.` Same dev server, same project
+(`fu 1072 check: plywood peg note`, opened as left), the Apron selected; nothing edited.
+
+| # | Check | Result |
+|---|---|---|
+| 7 | The plywood leg's pin block reads `Plywood is a sheet, not solid wood: pick a solid wood for the pegs.` under `Peg wood`, full width, as a status note | the one such note on the page, `field-note field-wide`, `role="status"`; wraps to two lines in the panel. Close-up `/tmp/claude-chrome-screenshots-IF9S0q/screenshot-1797219669279-7.png`. PASS |
+| 8 | Console | no errors or exceptions. PASS |
