@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `1ffbdf20` (master: merge of `pointed-bottoms-334`, fu 334, pointed hole bottoms), bundle `index-BL5VHotV.js`, CSS `index-DLq48C4y.css`, SCHEMA 62** (2026-12-14; `docs/rounds.md`).
+- **Production: `23b1f7dc` (master: merge of `minimatch-1045`, fu 1045, lockfile only; the bundle is `1ffbdf20`'s, fu 334 pointed hole bottoms), bundle `index-BL5VHotV.js`, CSS `index-DLq48C4y.css`, SCHEMA 62** (2026-12-14; `docs/rounds.md`).
 - **Rollback:** any build before `1ffbdf20` REFUSES every project saved at 62 (nearest `5dac2459`, `index-qRKuIMBM.js`, schema 61): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-14: 1045 (D18). (946 closed 2026-12-13, merge `ec47c46d`: lockfile only, bundle unchanged.)
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". (1045 closed 2026-12-14, merge `23b1f7dc`, and 946 closed 2026-12-13, merge `ec47c46d`: lockfiles only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
