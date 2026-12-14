@@ -188,6 +188,8 @@ export default function App() {
   // successful save. Not document state — never on the undo stack, never exported with a project.
   const [shop, setShop] = useState<ShopSettings>(defaultShop);
   const [shopReadFailed, setShopReadFailed] = useState(false);
+  // fu 1050 (b): only the rough-sizes table was damaged (the standard is showing); the prices were read.
+  const [surfacingReadFailed, setSurfacingReadFailed] = useState(false);
   // The browser's custom-material library (custom materials spec §4.1), read once like the prices and replaced
   // on a successful save. Opening a project never writes it.
   const [library, setLibrary] = useState<{ materials: CustomMaterial[]; readFailed: boolean }>({ materials: [], readFailed: false });
@@ -267,9 +269,10 @@ export default function App() {
   );
   useEffect(() => {
     void storage.getLlmSettings().then(setLlmSettingsState);
-    void storage.getShopSettings().then(({ settings, readFailed }) => {
+    void storage.getShopSettings().then(({ settings, readFailed, surfacingReadFailed: tableFailed }) => {
       setShop(settings);
       setShopReadFailed(readFailed);
+      setSurfacingReadFailed(tableFailed);
     });
     void storage.getMaterialLibrary().then(setLibrary);
     void storage.getHardwareLibrary().then(setHardwareLibrary);
@@ -281,7 +284,11 @@ export default function App() {
     if (which === 'materials') void storage.getMaterialLibrary().then(setLibrary);
     else if (which === 'hardware') void storage.getHardwareLibrary().then(setHardwareLibrary);
     else if (which === 'shop') {
-      void storage.getShopSettings().then(({ settings, readFailed }) => { setShop(settings); setShopReadFailed(readFailed); });
+      void storage.getShopSettings().then(({ settings, readFailed, surfacingReadFailed: tableFailed }) => {
+        setShop(settings);
+        setShopReadFailed(readFailed);
+        setSurfacingReadFailed(tableFailed);
+      });
     }
     else if (which === 'joint') void storage.getJointHardware().then(setJointHardware);
     else if (which === 'bands') void storage.getBandLibrary().then(setBandLibrary);
@@ -1254,6 +1261,7 @@ export default function App() {
         <MaterialsDialog
           shop={shop}
           readFailed={shopReadFailed}
+          surfacingReadFailed={surfacingReadFailed}
           project={doc.materials}
           library={library.materials}
           libraryReadFailed={library.readFailed}
@@ -1312,6 +1320,7 @@ export default function App() {
             if (await storage.setShopSettings(s)) {
               setShop(s);
               setShopReadFailed(false);
+              setSurfacingReadFailed(false);
             } else failed.push('your prices');
             if (failed.length === 0) return null;
             // Claimed only when this Save did change the project (not for prices, the library alone, or exploded).

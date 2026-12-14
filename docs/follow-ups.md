@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Session 2026-12-14b (fu 1050 (a)–(c), the Rough sizes table's minors; the user: "go ahead with 1050"):** FIXED on branch `rough-sizes-1050`, no schema change; browser check 3/3 PASS; not merged or deployed. Owed: the copy review fu 1073.
 - **Session 2026-12-14 (fu 1067, a picked peg wood; the user: "go ahead with 1067", spec and plan approved, "go subagent-driven", then "Yes, go ahead"):** DEPLOYED 2026-12-14 (merge `51f6a521`, `index-5A-P9ePm.js`, SCHEMA 60). Copy review fu 1070 CLOSED 2026-12-14 (all three kept); fu 1072 DEPLOYED 2026-12-14 (merge `16adc06e`, `index-D0-oMwlh.js`, the note `pegSheetNote`). Owed: the note's wording, `Plywood can't be split into pegs: pick a solid wood.` (a draft; the user ruled on its width, not its words), for a later copy review.
 - **Session 2026-12-13m (fu 1069, one builder for the thin-piece blocks; the user picked it from the open list):** DEPLOYED 2026-12-13 (merge `6eb87e96` of `thin-blocks-1069`, `index-hEaxSOhP.js`, the user's "merge and deploy"), no schema change, output byte-identical by capture. Owed: nothing.
 - **Session 2026-12-13l (fu 1068, the peg copy review; the user: "go ahead with 1068", then "yes, build both changes" on Claude's two proposals):** DEPLOYED 2026-12-13 (merge `d9172b69` of `copy-1068`, `index-gT143Zn3.js`), no schema change: `drive through a <D> dowel plate`; `split or rip the pegs square, the grain running straight along their length`. Owed: nothing.
@@ -14008,6 +14009,21 @@ stored table (only it) shows the whole-shop "Saved prices could not be read; sho
 person may re-type good prices for nothing. (c) The table's refusal is last in `shownRefusal`'s chain, so a band or hardware
 refusal hides it (Save stays off either way), and it names no row. (d) `roughSizesDraft.ts`' `text`/`field` duplicate
 MaterialsDialog's `lengthText`/`keptDim` (two homes if ruling P1 changes). **Status:** open (record-only; Claude's minors).
+**Status:** (a), (b), (c) FIXED 2026-12-14 on branch `rough-sizes-1050` (the user: "go ahead with 1050"); no schema change. (a) `surfacingFault`
+judges two bought thicknesses the same when they READ the same in the table (`formatLength` at `imperialAt(64)`): 1" and 1.001" are one
+size. The entry's `31.75mm` example did not reproduce (measured: every typed quarter-mm from 1 to 120 mm parses exactly onto or off the
+1/64" grid, never an ulp off it); an ulp-off value is pinned directly. Claude's call: a STORED table that only near-duplicates now reads
+as damaged (the standard shows, with (b)'s notice), rather than being merged on load; reachable only from a table saved since fu 1027
+(2026-12-12). Residue, record-only: a Buying line names a size at the PROJECT's precision (1/16" or whole mm), coarser than the table's,
+so two sizes 1/64" apart may still print one name. (b) `validateShop` returns `surfacingOk` apart from `ok` (a wholly unreadable value
+reports `ok` alone), the adapter `surfacingReadFailed`; the Rough sizes section says `Your saved rough sizes could not be read; showing
+the standard sizes. Saving will replace them.` and the prices' notice does not show. Claude's call: REPLACE, as the same key's prices
+notice says (an untouched table's Save takes what is stored now, which validated to the standard), pinned by a test. (c) The refusal
+shows in the Rough sizes section, once, judged in DRAFT order (`Rough size 2: its planed thickness must be less than its bought
+thickness.`, `Rough sizes 1 and 3 are bought at the same thickness.`), its fields marked `aria-invalid`; it left `shownRefusal`'s chain
+(still in `refused`, so Save stays off). Mutated: exact comparison, sorted judging, the section line removed, marking removed, the
+refusal back in the shared chain (caught by a shown-once assertion added for it), the table flag folded into `ok`, the whole-value
+flag doubled, the prices notice on a table failure: each red. (d) left as is (only if ruling P1 changes). New words: fu 1073. Browser check 3/3 PASS on the dev server (`docs/browser-verification-rough-sizes-1050.md`; the user's stored prices copied and restored byte for byte, with their word).
 
 **1051. Copy review: Add false front (fu 641).** Claude's drafts:
 - The section is `False front` (collapsed, `▸`).
@@ -14249,3 +14265,10 @@ under itself. Since fu 711. Remedy to weigh: show a select's refusal under its o
 **Status:** open (ask first).
 **Status:** BUILT 2026-12-14 on branch `peg-sheet-note-1072` (the user chose option A of three: a note under the select; B, a tenoned-wood default, and C, close unchanged, declined). Under `Peg wood`, while no solid peg wood is picked and the mortised part is a sheet good: `{label} can't be split into pegs: pick a solid wood.` (`pegSheetNote`, a draft; a status note, nothing written; the cut list still prints the sheet until a pick). Browser check `docs/browser-verification-peg-sheet-note.md` 6/6. Not merged or deployed yet.
 **Status:** DEPLOYED 2026-12-14: the user said "Make the note full width, then merge and deploy"; the note moved out of the select's column to `field-note field-wide`. Merge `16adc06e`, `index-D0-oMwlh.js`, no schema change. Verified by curl (in-network and edge 200s on `/` and a deep route, edge JS sha256 matching `dist/`, the old `index-5A-P9ePm.js` 404s in-network, edge CSP `connect-src 'self' https://api.anthropic.com`, the edge bundle carries `can't be split into pegs`). The note's wording is a draft (the user did not rule on it).
+
+**1073. Copy review: the words new in fu 1050.** Claude's drafts: the damaged table's notice `Your saved rough sizes could not be read;
+showing the standard sizes. Saving will replace them.` (`RoughSizes.tsx`, `SURFACING_READ_FAILED`); the refusals `Rough size <n>: its
+planed thickness must be less than its bought thickness.` and `Rough sizes <a> and <b> are bought at the same thickness.`
+(`surfacingFault`, replacing the unnumbered `Each planed thickness must be less than its bought thickness.` and `Two rough sizes are
+bought at the same thickness.`). **Status:** open (for the user's eye).
+**Status:** CLOSED 2026-12-14: the user approved all three as drafted ("Wording approved").

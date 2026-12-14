@@ -10,7 +10,7 @@ import { keyPlaneNote, keyStockLabel } from './keyText';
 import { looseTenonPlaneNote, looseTenonRoundNote, looseTenonStockLabel } from './looseTenonText';
 import { wedgePlaneNote, wedgeStockLabel } from './wedgeText';
 import { pegPlaneNote, pegStockLabel } from './pegText';
-import { formatLength, formatLengthBare, formatSize, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
+import { formatLength, formatLengthBare, formatSize, imperialAt, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
 import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT } from '../units/quantity';
 
@@ -52,14 +52,28 @@ export const STANDARD_SURFACING: readonly RoughSize[] = Object.freeze([
   { tally: 4, surfaced: 60 / 16 },
 ].map((r) => Object.freeze(r)));
 
+/** What `surfacingFault` refuses: its message, and the rows it names (indexes in the order the rows were given). */
+interface SurfacingFault { message: string; rows: number[] }
+
+/** A bought thickness as the Rough sizes table shows it (1/64"): two that read the same are the same size (fu 1050 (a)). */
+const boughtReading = (tally: number) => formatLength(tally, imperialAt(64));
+
 /**
  * The ONE rule a rough-sizes table must meet (fu 1027), read by the dialog's Save and by `validateShop`: at least one row, every
- * planed thickness under its bought one, no bought thickness twice. Values that are not positive numbers are the parser's to refuse.
+ * planed thickness under its bought one, no bought thickness twice (as the table reads it, fu 1050 (a): `1.25` and `31.75mm`
+ * differ by an ulp, 1" and 1.001" both read `1"`). Values that are not positive numbers are the parser's to refuse. The message
+ * numbers rows 1, 2, … in the order given, as the dialog labels its fields (fu 1050 (c)); `rows` are their indexes.
  */
-export function surfacingFault(rows: readonly RoughSize[]): string | null {
-  if (rows.length === 0) return 'Keep at least one rough size.';
-  if (rows.some((r) => r.surfaced >= r.tally)) return 'Each planed thickness must be less than its bought thickness.';
-  if (new Set(rows.map((r) => r.tally)).size !== rows.length) return 'Two rough sizes are bought at the same thickness.';
+export function surfacingFault(rows: readonly RoughSize[]): SurfacingFault | null {
+  if (rows.length === 0) return { message: 'Keep at least one rough size.', rows: [] };
+  const over = rows.findIndex((r) => r.surfaced >= r.tally);
+  if (over >= 0) return { message: `Rough size ${over + 1}: its planed thickness must be less than its bought thickness.`, rows: [over] };
+  const seen = new Map<string, number>();
+  for (const [i, r] of rows.entries()) {
+    const first = seen.get(boughtReading(r.tally));
+    if (first !== undefined) return { message: `Rough sizes ${first + 1} and ${i + 1} are bought at the same thickness.`, rows: [first, i] };
+    seen.set(boughtReading(r.tally), i);
+  }
   return null;
 }
 
@@ -178,14 +192,15 @@ function validateBuying(material: string, raw: unknown): MaterialBuying | null {
 /**
  * Read stored shop settings (spec §2.2). Never throws. `ok` is false when the stored value had to be
  * replaced, wholly (not an object, another layout) or in part (an entry failed validation and took its
- * default) — the dialog then says so. A material absent from the stored value takes its default
+ * default) — the dialog then says so. `surfacingOk` is false when only the rough-sizes table was damaged and the
+ * standard took its place (fu 1050 (b)); a wholly replaced value reports `ok` alone. A material absent from the stored value takes its default
  * silently: that is a new MATERIALS key, not damage. A key that is neither built in nor custom-shaped
  * (another build's, or one no longer in MATERIALS) is kept, untouched, in `extra`, so a write puts it back.
  * A top-level `extra` object (left by an earlier faulty write) is folded in as stored entries; `materials`
  * wins a key both hold.
  */
-export function validateShop(raw: unknown): { settings: ShopSettings; ok: boolean } {
-  if (!isObj(raw) || raw.layout !== SHOP_LAYOUT || !isObj(raw.materials)) return { settings: defaultShop(), ok: false };
+export function validateShop(raw: unknown): { settings: ShopSettings; ok: boolean; surfacingOk: boolean } {
+  if (!isObj(raw) || raw.layout !== SHOP_LAYOUT || !isObj(raw.materials)) return { settings: defaultShop(), ok: false, surfacingOk: true };
   const stored: Record<string, unknown> = { ...(isObj(raw.extra) ? raw.extra : {}), ...raw.materials };
   let ok = true;
   const materials: Record<string, MaterialBuying> = {};
@@ -207,12 +222,14 @@ export function validateShop(raw: unknown): { settings: ShopSettings; ok: boolea
   const settings: ShopSettings = { layout: SHOP_LAYOUT, materials };
   if (Object.keys(extra).length > 0) settings.extra = extra;
   // fu 1027: a stored table is kept sorted when every row is two positive numbers and it meets `surfacingFault`; else the standard.
+  // fu 1050 (b): a damaged table is reported on its own (`surfacingOk`), so the dialog does not say the PRICES could not be read.
+  let surfacingOk = true;
   if ('surfacing' in raw) {
     const rows = validateSurfacing(raw.surfacing);
     if (rows) settings.surfacing = rows;
-    else ok = false;
+    else surfacingOk = false;
   }
-  return { settings, ok };
+  return { settings, ok, surfacingOk };
 }
 
 /** One material's lines in the cut list's Buying section; every string is built here (invariant 19). */

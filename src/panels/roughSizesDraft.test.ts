@@ -30,11 +30,26 @@ describe('parseRoughDrafts', () => {
     const r = parseRoughDrafts(d);
     expect(r).toEqual({ invalid: new Set([`${d[0]!.id}:surfaced`, `${d[1]!.id}:tally`]) });
   });
-  it('a table that breaks the rule is refused with its message', () => {
+  it('a table that breaks the rule is refused with its message, and the fields it names', () => {
     const d = drafts();
     d[0] = { ...d[0]!, surfaced: '1' };
-    expect(parseRoughDrafts(d)).toEqual({ refused: 'Each planed thickness must be less than its bought thickness.' });
-    expect(parseRoughDrafts([])).toEqual({ refused: 'Keep at least one rough size.' });
+    expect(parseRoughDrafts(d)).toEqual({
+      refused: 'Rough size 1: its planed thickness must be less than its bought thickness.', fields: new Set([`${d[0]!.id}:surfaced`]),
+    });
+    expect(parseRoughDrafts([])).toEqual({ refused: 'Keep at least one rough size.', fields: new Set() });
+  });
+  it('a refusal numbers rows as the dialog shows them, not sorted (fu 1050 (c))', () => {
+    // Drafts typed out of order: the thick row first. Sorted, the bad row would be number 1.
+    const d = [
+      { id: 'a', tally: '2', surfaced: '1-3/4' },
+      { id: 'b', tally: '1', surfaced: '1' },
+      { id: 'c', tally: '2', surfaced: '1-1/2' },
+    ];
+    expect(parseRoughDrafts(d)).toEqual({
+      refused: 'Rough size 2: its planed thickness must be less than its bought thickness.', fields: new Set(['b:surfaced']),
+    });
+    d[1] = { id: 'b', tally: '1', surfaced: '3/4' };
+    expect(parseRoughDrafts(d)).toEqual({ refused: 'Rough sizes 1 and 3 are bought at the same thickness.', fields: new Set(['a:tally', 'c:tally']) });
   });
 });
 

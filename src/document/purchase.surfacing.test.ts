@@ -32,14 +32,27 @@ describe('STANDARD_SURFACING is fu 271\'s table, exactly', () => {
 });
 
 describe('surfacingFault (the ONE rule the dialog and the store share)', () => {
+  const planedFault = (n: number) => `Rough size ${n}: its planed thickness must be less than its bought thickness.`;
   it('a valid table is clean', () => expect(surfacingFault(standard())).toBeNull());
-  it('no rows', () => expect(surfacingFault([])).toBe('Keep at least one rough size.'));
-  it('a planed thickness at or over its bought one', () => {
-    expect(surfacingFault([{ tally: 1, surfaced: 1 }])).toBe('Each planed thickness must be less than its bought thickness.');
-    expect(surfacingFault([{ tally: 1, surfaced: 1.1 }])).toBe('Each planed thickness must be less than its bought thickness.');
+  it('no rows', () => expect(surfacingFault([])).toEqual({ message: 'Keep at least one rough size.', rows: [] }));
+  it('a planed thickness at or over its bought one names its row (fu 1050 (c))', () => {
+    expect(surfacingFault([{ tally: 1, surfaced: 1 }])).toEqual({ message: planedFault(1), rows: [0] });
+    expect(surfacingFault([{ tally: 2, surfaced: 1.5 }, { tally: 1, surfaced: 1.1 }])).toEqual({ message: planedFault(2), rows: [1] });
   });
-  it('two rows bought at the same thickness', () => {
-    expect(surfacingFault([{ tally: 1, surfaced: 0.8 }, { tally: 1, surfaced: 0.75 }])).toBe('Two rough sizes are bought at the same thickness.');
+  it('two rows bought at the same thickness name both, in the order given (fu 1050 (c))', () => {
+    expect(surfacingFault([{ tally: 1, surfaced: 0.8 }, { tally: 2, surfaced: 1.5 }, { tally: 1, surfaced: 0.75 }]))
+      .toEqual({ message: 'Rough sizes 1 and 3 are bought at the same thickness.', rows: [0, 2] });
+  });
+  it('the same bought thickness is the same as the table reads it, to 1/64" (fu 1050 (a))', () => {
+    const same = (a: number, b: number) => surfacingFault([{ tally: a, surfaced: 0.5 }, { tally: b, surfaced: 0.5 }]);
+    // An ulp apart, both `1-1/4"` (the entry's `31.75mm` example measured exact; any float drift is this case).
+    const drift = 1.25 + 2 * Number.EPSILON;
+    expect(drift).not.toBe(1.25);
+    expect(same(1.25, drift)?.rows).toEqual([0, 1]);
+    // 1" and 1.001" both read `1"`.
+    expect(same(1, 1.001)?.rows).toEqual([0, 1]);
+    // 1/64" apart reads apart.
+    expect(same(1, 1 + 1 / 64)).toBeNull();
   });
 });
 
@@ -58,7 +71,7 @@ describe('validateShop reads a stored table', () => {
   const stored = (surfacing: unknown) => ({ ...shopWith(), surfacing });
   it('no table: none, ok', () => {
     const v = validateShop(shopWith());
-    expect(v.ok).toBe(true);
+    expect(v).toMatchObject({ ok: true, surfacingOk: true });
     expect('surfacing' in v.settings).toBe(false);
   });
   it('a valid table is kept, sorted by bought thickness', () => {
@@ -69,9 +82,24 @@ describe('validateShop reads a stored table', () => {
   it('a damaged table is dropped (standard) and says so', () => {
     for (const bad of [[{ tally: 1, surfaced: 1 }], [{ tally: '1', surfaced: 0.8 }], [], 'x', [{ tally: -1, surfaced: -2 }]]) {
       const v = validateShop(stored(bad));
-      expect(v.ok).toBe(false);
+      expect(v.ok).toBe(true);
+      expect(v.surfacingOk).toBe(false);
       expect('surfacing' in v.settings).toBe(false);
     }
+  });
+  it('a table that only near-duplicates a bought thickness is damaged too (fu 1050 (a))', () => {
+    const v = validateShop(stored([{ tally: 1, surfaced: 0.8 }, { tally: 1.001, surfaced: 0.8 }]));
+    expect(v).toMatchObject({ ok: true, surfacingOk: false });
+    expect('surfacing' in v.settings).toBe(false);
+  });
+  it('a damaged entry with a good table: the prices failed, not the table (fu 1050 (b))', () => {
+    const raw = { ...stored([{ tally: 2, surfaced: 1.5 }]), materials: { ...shopWith().materials, walnut: { mode: 'board-foot', pricePerBoardFoot: -1, wasteFactor: 1.3 } } };
+    const v = validateShop(raw);
+    expect(v).toMatchObject({ ok: false, surfacingOk: true });
+    expect(v.settings.surfacing).toEqual([{ tally: 2, surfaced: 1.5 }]);
+  });
+  it('a wholly unreadable value is the prices failure alone: the table is not reported twice (fu 1050 (b))', () => {
+    expect(validateShop('x')).toMatchObject({ ok: false, surfacingOk: true });
   });
 });
 

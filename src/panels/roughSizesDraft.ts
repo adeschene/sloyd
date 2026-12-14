@@ -23,9 +23,12 @@ function field(t: string, stored: number | undefined): number | undefined {
 
 /**
  * The table the drafts make: `invalid` names each field that does not parse (`<id>:tally` / `<id>:surfaced`); else
- * `surfacingFault`'s message as `refused`; else the rows, sorted by bought thickness.
+ * `surfacingFault`'s message as `refused`, judged in DRAFT order so its row numbers are the fields' labels (fu 1050 (c)), with
+ * the `fields` it names (a row's planed field, or both rows' bought fields); else the rows, sorted by bought thickness.
  */
-export function parseRoughDrafts(drafts: readonly RoughDraft[]): { rows: RoughSize[] } | { invalid: Set<string> } | { refused: string } {
+export function parseRoughDrafts(
+  drafts: readonly RoughDraft[],
+): { rows: RoughSize[] } | { invalid: Set<string> } | { refused: string; fields: Set<string> } {
   const invalid = new Set<string>();
   const rows: RoughSize[] = [];
   for (const d of drafts) {
@@ -36,9 +39,13 @@ export function parseRoughDrafts(drafts: readonly RoughDraft[]): { rows: RoughSi
     if (tally !== undefined && surfaced !== undefined) rows.push({ tally, surfaced });
   }
   if (invalid.size > 0) return { invalid };
-  rows.sort((a, b) => a.tally - b.tally);
-  const refused = surfacingFault(rows);
-  return refused === null ? { rows } : { refused };
+  // Every draft parsed, so rows[i] is drafts[i]: the fault's indexes are the drafts'.
+  const fault = surfacingFault(rows);
+  if (fault !== null) {
+    const named = fault.rows.length === 1 ? 'surfaced' : 'tally';
+    return { refused: fault.message, fields: new Set(fault.rows.map((i) => `${drafts[i]!.id}:${named}`)) };
+  }
+  return { rows: rows.sort((a, b) => a.tally - b.tally) };
 }
 
 /** What a Save stores: nothing for the standard table (a shop that never changes it stores nothing new), else the rows. */

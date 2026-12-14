@@ -37,6 +37,8 @@ interface Props {
   shop: ShopSettings;
   /** The stored prices could not be read and defaults are showing (lumber yield spec §2.2). */
   readFailed: boolean;
+  /** Only the stored rough-sizes table could not be read: the standard is showing, and a Save replaces it (fu 1050 (b)). */
+  surfacingReadFailed?: boolean;
   /** This project's custom materials (doc.materials). */
   project: CustomMaterial[];
   library: CustomMaterial[];
@@ -160,7 +162,7 @@ function fromDraft(d: Draft): MaterialBuying | undefined {
  * listener closes it (it renders above the cut list, which ignores Escape while it is open).
  */
 export function MaterialsDialog({
-  shop, readFailed, project, library, libraryReadFailed, locked, newFor, newBand = null, onSave, onClose,
+  shop, readFailed, surfacingReadFailed = false, project, library, libraryReadFailed, locked, newFor, newBand = null, onSave, onClose,
   bandTypes = DEFAULT_BAND_TYPES, parts = NO_PARTS, solids = BUILT_IN_SOLIDS,
   newHardware = false, hardwareTypes = NO_HARDWARE, hardwareUsedBy = NOT_USED, hardwareLinkedBy = NOT_USED, hardwareLibrary = NO_HARDWARE, hardwareLibraryReadFailed = false, bandLibrary = NO_BANDS, bandLibraryReadFailed = false, jointHardware = NO_HARDWARE, jointHardwareReadFailed = false, units = IMPERIAL, readFresh,
 }: Props) {
@@ -270,6 +272,8 @@ export function MaterialsDialog({
   const rough = parseRoughDrafts(roughDrafts);
   const roughInvalid = 'invalid' in rough ? rough.invalid : NO_INVALID;
   const roughRefused = 'refused' in rough ? rough.refused : null;
+  // fu 1050 (c): the table's refusal shows in its own section, on the fields it names, never in the shared element below.
+  const roughMarked = 'refused' in rough ? rough.fields : roughInvalid;
   const valid = keys.every((m) => parsed[m] !== undefined) && !('invalid' in rough);
   const result = planSave({ rows, library, libraryWritable: !libFailed, assignIds: newFor && !assignDone ? newFor.ids : null, locked });
   const refusals = new Map(liveRows.map((r) => [r.id, rowRefusal(r, rows)]));
@@ -299,8 +303,9 @@ export function MaterialsDialog({
   const jointPlan = locked || jointFailed ? null : planJointHardware(hardwareRows, jointHardware, hardwareTypes, { units });
   const jointRefused = jointPlan !== null && 'refused' in jointPlan ? jointPlan.refused : null;
   const refused = 'refused' in result || roughRefused !== null || bandRefused !== null || bandLibraryRefused !== null || hardwareRefused !== null || hardwareLibraryRefused !== null || jointRefused !== null;
-  // The materials' row refusals show on their rows; the rest (a library clash, a band type's, a hardware type's) in the one element below.
-  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? bandLibraryRefused ?? hardwareRefused ?? hardwareLibraryRefused ?? jointRefused ?? roughRefused);
+  // The materials' row refusals show on their rows, the rough sizes' in their section; the rest (a library clash, a band type's, a
+  // hardware type's) in the one element below.
+  const shownRefusal = 'refused' in result && !rowRefused ? result.refused : (bandRefused ?? bandLibraryRefused ?? hardwareRefused ?? hardwareLibraryRefused ?? jointRefused);
   const set = (m: string, d: Draft) => setDrafts((all) => ({ ...all, [m]: d }));
   const setSize = (m: string, i: number, field: keyof DraftSize, value: string) => {
     const d = drafts[m] as Extract<Draft, { mode: 'piece' }>;
@@ -754,7 +759,8 @@ export function MaterialsDialog({
           );
         })}
         <button disabled={libraryOff} title={libraryTitle} onClick={addMaterial}>Add material</button>
-        <RoughSizes drafts={roughDrafts} invalid={roughInvalid} onChange={setRoughDrafts} nextId={nextRoughId}
+        <RoughSizes drafts={roughDrafts} invalid={roughMarked} refused={roughRefused} readFailed={surfacingReadFailed}
+          onChange={setRoughDrafts} nextId={nextRoughId}
           onReset={() => setRoughDrafts(toRoughDrafts(STANDARD_SURFACING).map((d) => ({ ...d, id: nextRoughId() })))} />
         {bandSection}
         {hardwareSection}
