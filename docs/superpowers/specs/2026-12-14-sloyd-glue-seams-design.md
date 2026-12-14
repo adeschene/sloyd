@@ -23,8 +23,8 @@ stops.
 - A part with a stored glue-up that applies (`glueUpStrips(part)` non-null: solid wood, grain not `thickness`) shows
   N − 1 seams in the 3D viewport, on every surface the seam meets: both faces, the ends, and the walls of any hole,
   cut, curve or profile the seam crosses.
-- The same seams on the Plans sheet, in every drawn view (front, side, top, the exploded isometric), wherever they
-  are visible.
+- The same seams on the Plans sheet, in every drawn view (front, side, top, the exploded isometric, and the Section A–A
+  block's lines past the cut), wherever they are visible. Never on a section cap face.
 - A seam looks different from an edge on screen and on paper, so it is never read as a cut or a hidden edge.
 
 **Non-goals (v1)**
@@ -61,7 +61,10 @@ stops.
   sizes strips from the core). Seams divide the core, not the finished size, and never enter a band.
 - Linked parts, definitions placed twice and mirrored copies draw through the composition (inv 45, 46): seams are
   computed in part-local coordinates from the resolved part, so every placement gets them in its own frame.
-- Performance: a glued top with many strips must not slow drags. Seams are cached per part geometry and count, like
+- Performance (builder check): a drilled part's slice costs about 15 ms (the section-cap cache's measurement), so a
+  resize drag on a drilled 24-strip top could cost ~350 ms a frame. Moves are free (the geometry key holds). The builder
+  measures; if a resize gesture is slow, seams are held back during the gesture and drawn on release.
+- A glued top with many strips must not slow drags. Seams are cached per part geometry and count, like
   `partGeometry` and the section cut's local cap cache, and recomputed only when the part's geometry, N or bands change.
 
 ## 4. Approaches
@@ -91,17 +94,27 @@ slicing.
   hole's rim and runs down the hole's wall.
 - **ONE home:** a new `src/document/glueSeams.ts`, `glueSeams(part, bandTypes)` → local 3D segments, empty when
   `glueUpStrips(part)` is null. Cached by part geometry key, N and band key. Listed in the module map's ONE-homes table.
-- **Leaning parts** (inv 57): a leaning part is sliced in its own frame before the lean, as its section cap is; its
-  seams are transformed with the part like its edges. If the leaning slice path cannot take a part-local plane, the
-  builder records that, and leaning parts draw no seams in v1 (a recorded follow-up), never wrong ones.
+- **Leaning parts** (inv 57): settled by the code (builder check). The slicer `buildLocalPieces(board, li, u, keepLow)`
+  works in the part's own coordinates; leaning parts lose section CAPS only because the section plane is a world plane.
+  A seam plane is local, `BoardMesh` already draws local lines inside the leaned group, and Plans' `toWorld` applies the
+  lean. Leaning parts get their seams with nothing extra.
+- **Bands** (builder check): a band with thickness needs a straight side its full length (`judge` in `banding.ts`
+  marks it `needs-straight` otherwise), so clipping to the core by `coreSize`'s box is safe; tape bands have zero
+  thickness and leave the core at full size.
 
 ## 6. How it looks (decided; the user's eye at the browser check)
 
 - **Viewport:** a second line set beside the edges in `BoardMesh`, same clipping planes as the edges (so the section
   cut and X-ray treat seams like edges), thinner-looking and lighter than edges: the edge colour at reduced opacity.
   Exploded view moves them with the part. Hidden parts hide them (inv 43).
+- **Bands and seams look different (Claude's call, builder check Q2).** An edge band's glue line is drawn as an edge
+  today, and stays so (anti-goal 1). That is right: a band is a separate piece, often another material, whose joint
+  is a visible boundary; a seam joins like wood to like and is meant to disappear. The browser check includes a banded
+  glued top so the user sees both side by side.
 - **Plans:** `drawView` returns a third list, `seams: Seg2[]`, run through the SAME hidden-line pass as edges with the
-  same occluders; only the visible spans are kept. `PlanFigure` draws them as `plan-seam`: solid, thinner than a
+  same occluders; only the visible spans are kept. Those occluders are the hole-, mortise- and slot-free bodies, so a
+  seam on a blind hole's floor or a mortise wall counts as hidden on paper though the viewport shows it. Accepted for
+  v1 (it never draws a seam where there is no wood, and the face seam still stops at the rim); a recorded follow-up. `PlanFigure` draws them as `plan-seam`: solid, thinner than a
   visible edge (about 0.75) and lighter. Save image of Plans and the printed sheet follow from that.
 - Exact colour, opacity and width are tuning values; the user judges them by eye in the browser check.
 
@@ -117,8 +130,10 @@ slicing.
 ## 8. Testing
 
 - `glueSeams` unit tests, hand-derived: a plain 40 × 22 × 3/4 top, N 4 → 3 seams at width 5.5, 11, 16.5, each a
-  rectangle loop around the section (two face lines, two end lines); grain `width` swaps the axis; a through hole on a
-  seam → that seam's outline has the hole's circle and no line across the opening; an angle cut end → the seam stops
+  rectangle loop around the section (two face lines, two end lines); grain `width` swaps the axis; a face hole (bored
+  through the thickness) crossed by a seam → the face lines break at the chord and the hole's two wall lines run
+  through the thickness; a hole bored into the edge along the width axis, on a seam → the hole's circle, no line
+  across the opening (both hand-derived); an angle cut end → the seam stops
   at the cut; a banded part → seams divide the core and stop short of end bands; end grain, sheet good, no glue-up →
   empty.
 - `drawView` tests: a glued top's top view has 3 seam lines across its length, its front view none visible (seams
@@ -129,6 +144,13 @@ slicing.
 - Browser check on dev in the user's Chrome: a glued top in the viewport (plain, then with a hole and a curve),
   section cut, explode, Plans views and print preview; the user judges the look.
 
+## 8a. Builder check (2026-12-14, fresh opus reader)
+
+Settled by the code: leaning parts (§5), the band box (§5), the strip division agreeing with the cut list, the
+front-view hiding, the hole test's geometry (§8). Claude's calls: the Section A–A block draws seams past the cut (Q1);
+band lines keep their edge look (Q2, §6); hidden-by-occluder seams inside features on Plans accepted (§6); resize cost
+measured, seams held back during a gesture if slow (§3). Nothing for the user.
+
 ## 9. Rollback
 
 No schema change: free. An older build draws no seams.
@@ -136,6 +158,6 @@ No schema change: free. An older build draws no seams.
 ## 10. Follow-ups to record when it ships
 
 - Seams as snap points and tape targets.
-- Seams for leaning parts, if v1 cannot draw them (§5).
+- Seams inside bores, mortises and slots on Plans (§6: hidden by the hole-free occluders).
 - Hidden seams on Plans as an option, if wanted.
 - Copy review of any new words (none planned: seams carry no text).
