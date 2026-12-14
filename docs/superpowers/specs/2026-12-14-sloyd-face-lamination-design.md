@@ -69,3 +69,11 @@ confirm by running it).
 2. Least excess first, then fewest layers, for the default; price as fu 558.
 3. The `#glue:` tag reused for layers.
 4. Copy: `laminate from N layers`, `plane the X stack to Y`, and the three refusals above.
+
+## Amended in the build (2026-12-14, the final review)
+
+- **M1, the user's ruling:** a thickness that reads the same as the part counts as fitting, for EVERY part (`thickEnough`,
+  imperial; metric already read whole mm). A 1.5001" part (reads 1-1/2") comes from 1-1/2" stock instead of laminating behind a
+  note that says no stock is 1-1/2" thick. Rough classes follow (the rough-quarters spec amended).
+- **M2:** the `fitsIn` wording above corrected (the code keeps a layer's length along the board, with the grain).
+
