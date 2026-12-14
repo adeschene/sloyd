@@ -59,7 +59,8 @@ describe('the stock bought (fu 995)', () => {
     const shop = defaultShop();
     shop.materials.oak = { mode: 'piece', stock: [piece(0.75, 5.5, 96)] };
     const { m, p } = bought(flat([createBoard({ id: 'a', name: 'A', material: 'oak', length: 40, width: 5, thickness: 0.75 }),
-      createBoard({ id: 'b', name: 'Long', material: 'oak', length: 120, width: 5, thickness: 0.75, position: [0, 1, 0] })]), shop);
+      createBoard({ id: 'b', name: 'Long', material: 'oak', length: 120, width: 5.5, thickness: 0.75, position: [0, 1, 0] })]), shop);
+    // Long is 5-1/2" wide so its scarf pieces (5-5/8") fit no size: still unplaced (fu 560).
     expect(m.get('oak')).toBeCloseTo(0.75 * 5.5 * 96, 9);
     expect(p.entries[0]!.unplaceable).toBe(1);
   });
