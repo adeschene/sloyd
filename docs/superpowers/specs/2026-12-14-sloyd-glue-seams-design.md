@@ -117,6 +117,9 @@ slicing.
   v1 (it never draws a seam where there is no wood, and the face seam still stops at the rim); a recorded follow-up. `PlanFigure` draws them as `plan-seam`: solid, thinner than a
   visible edge (about 0.75) and lighter. Save image of Plans and the printed sheet follow from that.
 - Exact colour, opacity and width are tuning values; the user judges them by eye in the browser check.
+- **The user's ruling (2026-12-14, browser check): "keep them as strong as the edges".** At half the edges' opacity a seam was
+  invisible on an unselected part (the edges themselves barely show against the grain), so viewport seams take the edges'
+  own colour and opacity (`SEAM_OPACITY = 1` in `BoardMesh`). Plans keeps its thinner, lighter `plan-seam`.
 
 ## 7. Left to the builder
 

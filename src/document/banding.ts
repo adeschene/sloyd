@@ -225,6 +225,12 @@ const judge = memoised((part: Board, types: readonly BandType[]): Judged => {
   return freeze({ faults, t, type, chords, runs, outline }, new Set(type));
 });
 
+/** Each side's band thickness, in `BAND_SIDES` order (width min, width max, length min, length max), as `coreSize` takes it
+ *  off; zeros for a band-free part. For the glue seams' core (fu 562). */
+export function bandSideThicknesses(part: Board, types: readonly BandType[]): readonly number[] {
+  return NO_BANDS(part) ? [0, 0, 0, 0] : judge(part, types).t;
+}
+
 export const bandFaults = (part: Board, types: readonly BandType[]): readonly BandFault[] => judge(part, types).faults;
 
 const NO_BANDS = (part: Board) => part.bands.length === 0;

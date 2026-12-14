@@ -10,6 +10,7 @@ import {
 import { leans } from '../document/lean';
 import type { Board, Section, V3 } from '../document/document';
 import { glueLines } from '../document/banding';
+import { glueSeams } from '../document/glueSeams';
 import type { BandType } from '../document/types';
 import type { MaterialCatalog } from '../document/materials';
 import { bandedMesh, bandLooks, bandReadSignature, bandViewSignature } from './bandFaces';
@@ -95,6 +96,8 @@ const GHOST_OPACITY = 0.22;
  */
 const FADED_OPACITY = 0.15;
 const FADED_EDGE_OPACITY = 0.3;
+/** Glue seams (fu 562): this share of the edges' opacity. The user's ruling 2026-12-14: "keep them as strong as the edges". */
+const SEAM_OPACITY = 1;
 const FADED_SATURATION = 0.15;
 const FADED_RENDER_ORDER = -1;
 /**
@@ -386,6 +389,18 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
 
   useEffect(() => () => { lines.edges.dispose(); lines.holeLines?.dispose(); lines.featureLines?.dispose(); }, [lines]);
 
+  // A stored glue-up's seams (glue seams spec §6, fu 562): their own line set, never the edges (inv 16). `glueSeams` is cached
+  // by geometry and N, so the same array comes back until either changes; null on every other part.
+  const seamSegs = geometries.placeholder ? null : glueSeams(board, bandTypes);
+  const seamLines = useMemo(() => {
+    if (!seamSegs || seamSegs.length === 0) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(
+      seamSegs.flatMap(([a, b]) => [...pointToLocalXYZ(board, a), ...pointToLocalXYZ(board, b)]), 3));
+    return g;
+  }, [seamSegs, extents[0], extents[1], extents[2], boardUVSignature(board)]);
+  useEffect(() => () => { seamLines?.dispose(); }, [seamLines]);
+
   // X-ray hole voids (fu 830): only for the selected, unfaded part in X-ray; keyed as the lines are on what the holes read
   // (inv 15: boardUVSignature carries every hole row and cut).
   const showVoids = xray && selected && !faded && !geometries.placeholder;
@@ -672,6 +687,18 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
           clippingPlanes={clip}
         />
       </lineSegments>
+
+      {/* Glue seams (fu 562): the edges' colour and opacity (the user's ruling), clipped like them. */}
+      {seamLines && (
+        <lineSegments geometry={seamLines}>
+          <lineBasicMaterial
+            color={selected ? selectedEdge : faded ? fadedEdgeColor : edgeColor}
+            transparent
+            opacity={(faded ? FADED_EDGE_OPACITY : selected ? 1 : 0.8) * SEAM_OPACITY}
+            clippingPlanes={clip}
+          />
+        </lineSegments>
+      )}
 
       {/* The feature lines (SM-R16): in X-ray, the SELECTED part's draw on top (no depth test, after everything faded), so a
           slot buried in a joint shows; still clipped by a section (inv 51). Otherwise exactly the edges' material. */}

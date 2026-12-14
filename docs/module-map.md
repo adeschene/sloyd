@@ -54,6 +54,7 @@
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
 | cut list, nesting, Buying | `cutlist.ts`, `nesting.ts`, `purchase.ts` (glue-ups `gluePlan`), `materials.ts` (inv 18, 19, 22, 23, 49) |
 | an edge glue-up's strips (stored or derived) | `glueStrips.ts` (`glueStrips`, `glueUpStrips` where a stored one applies, `stockFace`, `GLUE_MAX_STRIPS`, `GLUE_TAG`; fu 556); the stored count `Board.glueUp` (schema 61, SHARED), its panel `GlueUp.tsx` |
+| a stored glue-up's seams (drawn) | `glueSeams.ts` (`glueSeams`: the strip planes sliced through the part by `section.ts`' `sliceOutline`; fu 562); drawn by `drawView`'s `seams` and `BoardMesh`'s seam lines, never as edges (inv 16) |
 | align / space evenly | `align.ts`, `alignText.ts`; store `alignItems` (its `to`, fu 534), `distributeItems`, `pitchItems` (fu 535), `spaceItems` (fu 536); `panels/AlignSection.tsx` (inv 25) |
 | stretch (parametric resize) | `stretch.ts` `stretchPlan`, `stretchPart.ts`, `cuts.ts` `stretchCut`, `stretchText.ts`; `panels/StretchSection.tsx` (inv 64) |
 | part labels | `labels.ts` (strings, sticker geometry), `panels/LabelsSheet.tsx` |
@@ -125,6 +126,9 @@ src/
 │   │                     stored count where it applies: solid, long grain), stockFace (the bought face area), GLUE_MAX_STRIPS, GLUE_TAG. Read
 │   │                     by gluePlan (derived), the cut list (setup line, row key, stock), Buying (stored strips, board-foot nets) and GlueUp.tsx.
 │   │                     Imports no `units` (no string a person reads).
+│   ├── glueSeams.ts      the ONE home of a stored glue-up's seams (fu 562, glue seams spec §5): glueSeams(part, bandTypes), part-local
+│   │                     [Point, Point] segments: N − 1 planes across the grain dividing the CORE equally, each sliced by section.ts'
+│   │                     sliceOutline and clipped to the core along the grain; cached by sliceGeometryKey, N and the core (never position).
 │   ├── lean.ts           the ONE home of the lean math (splayed legs §3.3): slopes ↔ degrees, resultant, sightline;
 │   │                     leanMap (rotation about the top-face centre; apply/applyDir/inverse/inverseDir on WORLD points of the
 │   │                     pre-lean placement; null for no or zero lean), worldSlopes, chooseFace, seamFree, leanFlip (mirrors),
@@ -1571,7 +1575,7 @@ src/
 │   │                     recognised finger set (`<part>:tenon:<id>`, `:dovetail:<id>`, `:box:<dim>-<end>`), no role or position words; a lipped dovetail's
 │   │                     head `Lipped half-blind dovetails, …, <lap> lap, <lip> lip`
 │   │                     a FACE biscuit slot keys `'biscuit'` too (`Biscuit slot #<size>`: ONE Plans key row per size across kinds), trueNormal its face normal
-│   ├── drawing.ts        drawView: exact hidden-line vector drawing; every segment TAGGED with its feature (`Seg2.feature`); edges from boardEdges (inv 16) plus hole lines from
+│   ├── drawing.ts        drawView: exact hidden-line vector drawing (plus `seams`, a stored glue-up's VISIBLE seam spans, fu 562, present only when any); every segment TAGGED with its feature (`Seg2.feature`); edges from boardEdges (inv 16) plus hole lines from
 │   │                     seenIntoHead: a headed hole's inner ring (`into`) seen into its head along the axis is not hidden by its own part (inv 47's one exception, R9)
 │   │                     holeDrawingSegments, occluders from worldBodies (the bodies, angle cuts included, holes not), via partGeometry;
 │   │                     a curved part's edges come through `curveDrawEdges`, plus `silhouetteLines`; `opts.section` clips lines and occluders to
@@ -1586,7 +1590,7 @@ src/
 │   ├── sectionView.ts    section views on the Plans sheet (fu 256): sectionViewOf (flipped = the proper opposite view), markedView,
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
 │   │                     caps differ; boxes first)
-│   ├── section.ts        THE section cut (inv 51): Section, validSection (THE judge of a section: the loader's saved views and
+│   ├── section.ts        THE section cut (inv 51; also exports sliceOutline and sliceGeometryKey for the glue seams, fu 562, never caps): Section, validSection (THE judge of a section: the loader's saved views and
 │   │                     the store's setSection, fu 993 (f)), keptBySection (THE side test), sectionPlaneOf, sectionSpan,
 │   │                     caps subtract a headed bore's stepped profile (head radius within its span, bore past it)
 │   │                     sectionCaps (board-local caps minus bores, a per-part local cache; a leaning part's caps clipped in the
