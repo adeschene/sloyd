@@ -9572,3 +9572,15 @@ lighter path. In the viewport the spec asked for half the edges' opacity; in the
 unselected part (the edges themselves barely show against the grain), and the user ruled "keep them as strong as the edges".
 The final review caught one real bug: the seam cache keyed on the part's geometry, which on a square part does not tell
 length-grain from width-grain, so a grain change left the seams running the wrong way.
+
+### Pointed hole bottoms (fu 334, 2026-12-14; merge `1ffbdf20`, schema 62)
+
+A twist bit leaves a 118° cone below a blind bore; Sloyd's holes were all flat-bottomed, so a 3/8" hole in 1/2" stock
+looked safe on the screen while the bit's tip came within a few thousandths of the back face. A row now stores
+`point: true`; `depth` stays the full-diameter depth and the cone is a third piece in `holePieces`, judged as a cylinder to
+the tip (conservative) and `too-deep` at the tip. The final review found the point decided in three places that
+disagreed (a partly cam-paired row was pointed in the geometry and flat in the words; a square bore entering an end miter
+was honoured against the spec; the `boardHoles` readers saw cones the rules said to ignore). The fix gave the point ONE
+decider (`pointHonoured`) and ONE drop (`honourPoints`) in `holeFaults.ts`, read through `honouredHoles` everywhere, with a
+test that fails if any production module goes back to the raw `boardHoles`. The user judged the cone's shading on real
+hardware: "shading looks right".

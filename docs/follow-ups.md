@@ -6214,6 +6214,7 @@ the hardware bill of materials (fu 267). **Status:** open (spec §11).
 (spec §11).
 **Status:** open (feature; needs a spec) (holes spec §11). (triaged 2026-10-16)
 **Status:** built 2026-12-14 on branch `pointed-bottoms-334` (spec `2026-12-14-sloyd-pointed-bottoms-design.md`, plan beside it; schema 62): `HoleRow.point`, a 118° twist bit's cone below a blind, straight, non-cam-paired row (`pointHonoured`); drawn in the viewport, X-ray, section and Plans, judged as a cylinder to the tip, `too-deep` at the tip; the bench line prints `pointed (tip …)` rounded up; Properties' Bottom select. Residue: 1078–1082. Awaiting the browser check, the final review and the user's merge.
+**Status:** DEPLOYED 2026-12-14, merge `1ffbdf20` of `pointed-bottoms-334`, `index-BL5VHotV.js`, SCHEMA 62 (browser PASS, `docs/browser-verification-pointed-bottoms.md`; final review's three Important fixed: one point rule, `pointHonoured`/`honourPoints`/`honouredHoles` in `holeFaults.ts`). Residue: 1078–1082.
 
 **335. Metric display of hole sizes.** `units.display` is unchanged; a whole-millimetre diameter or pitch prints its mm in
 parentheses only (spec §4.1, amended). **Status:** open (spec §11).

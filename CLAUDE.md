@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `5dac2459` (master: merge of `glue-seams-562`, fu 562, glue seams in the viewport and on Plans), bundle `index-qRKuIMBM.js`, CSS `index-DLq48C4y.css`, SCHEMA 61** (2026-12-14; `docs/rounds.md`).
-- **Rollback:** to `bf4b4f94` (`index-Cyv08KSe.js`) or `e0c48b10` (`index-aJH6HYRX.js`) free (no schema change); any build before `e0c48b10` REFUSES every project saved at 61 (nearest `9ed32178`, `index-B_arf8Iv.js`, schema 60): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **Production: `1ffbdf20` (master: merge of `pointed-bottoms-334`, fu 334, pointed hole bottoms), bundle `index-BL5VHotV.js`, CSS `index-DLq48C4y.css`, SCHEMA 62** (2026-12-14; `docs/rounds.md`).
+- **Rollback:** any build before `1ffbdf20` REFUSES every project saved at 62 (nearest `5dac2459`, `index-qRKuIMBM.js`, schema 61): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
 - **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". From 2026-12-14: 1045 (D18). (946 closed 2026-12-13, merge `ec47c46d`: lockfile only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 20036 tests (3 todo) across 698 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 20089 tests (3 todo) across 704 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
