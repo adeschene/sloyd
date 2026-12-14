@@ -42,7 +42,8 @@ describe('the Glue-up section (fu 556)', () => {
     expect(stored().glueUp).toEqual({ strips: 6 });
   });
 
-  for (const typed of ['1', '25']) {
+  // fu 1074: 0 and past CountField's 500 get the same sentence, not CountField's own bounds.
+  for (const typed of ['0', '1', '25', '501']) {
     it(`typing ${typed} is refused; the stored 4 stays`, async () => {
       open([top({ glueUp: { strips: 4 } })]);
       const user = userEvent.setup();

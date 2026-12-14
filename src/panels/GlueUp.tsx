@@ -38,9 +38,10 @@ export function GlueUp({ board }: { board: Board }) {
         <div className="row"><button onClick={() => updateBoard(board.id, { glueUp: { strips: 2 } })}>Glue up from strips</button></div>
       ) : (
         <>
-          <CountField label="Strips" value={board.glueUp.strips} invalid={GLUE_STRIPS_REFUSAL}
+          <CountField label="Strips" value={board.glueUp.strips} invalid={GLUE_STRIPS_REFUSAL} min={0} max={Infinity}
             onCommit={(v) => {
-              // Both bounds refused here, with ONE sentence (CountField's own min is 1 and its max the hole count's).
+              // Every out-of-range count refused here, with ONE sentence (fu 1074): CountField's own bounds are opened (0, ∞)
+              // so 0 and past 500 reach this check instead of its `Must be at least 1` / `Must be at most 500`.
               if (v < 2 || v > GLUE_MAX_STRIPS) return GLUE_STRIPS_REFUSAL;
               updateBoard(board.id, { glueUp: { strips: v } });
             }} />

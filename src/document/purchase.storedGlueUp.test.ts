@@ -85,9 +85,16 @@ describe('a stored glue-up, bought by the piece (fu 556)', () => {
     expect(e.unplaceable).toBe(1);
     expect(glueUps).toEqual([]);
   });
-  it('too thick for every size: the same refusal', () => {
+  // fu 1074: the refusal names the real cause, in the words a part without a stored glue-up gets; the strip size only when
+  // some thickness is thick enough but no size holds a strip.
+  it('too thick for every size: says too thick, not the strip size', () => {
     const { e } = buy([pine('Top', 40, 22, 4, 2)], piece(size('W', 0.75, 11.25, 96, null)));
-    expect(e.notes).toEqual(['Top (2" × 22" × 40") fits no pine stock — its 4 glue-up strips are 5-5/8" × 41"']);
+    expect(e.notes).toEqual(['Top (2" × 22" × 40") fits no pine stock — too thick']);
+    expect(e.unplaceable).toBe(1);
+  });
+  it('no sizes listed: says so, not the strip size', () => {
+    const { e } = buy([pine('Top', 40, 22, 4)], piece());
+    expect(e.notes).toEqual(['Top (3/4" × 22" × 40") fits no pine stock — no pine sizes listed']);
     expect(e.unplaceable).toBe(1);
   });
 });
