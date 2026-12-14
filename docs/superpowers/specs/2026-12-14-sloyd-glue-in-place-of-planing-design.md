@@ -52,9 +52,10 @@ counts them. The board stays the DEFAULT; an option replaces it only by the firs
    material's purchase priced per option, strictly cheaper and both priced to replace, a tie keeping the earlier (the board, then
    the thinner).
 3. **The note when a glue-up wins** (new words, for the user's copy review):
-   `Shelf (3/4" × 10" × 36"): glue up from 2 strips, 3/4" × 5-1/8" × 37" — cheaper than planing 5/4 stock`
-   followed, as today, by a planing note only when the strips' thickness reads thicker than the part. (`5/4` is `tradeLength(t)`,
-   the same text the planing note it replaces would have used.) The existing glue-up note's `— no … stock is … wide` would be false
+   `Shelf (3/4" × 10" × 36"): glue up from 2 strips, 3/4" × 5-1/8" × 37" — cheaper than planing 1" stock`
+   followed, as today, by a planing note only when the strips' thickness reads thicker than the part. (`1"` is `tradeLength(t)`,
+   the same text the planing note it replaces would have used. Corrected while planning: the approved example read `5/4 stock`,
+   but `tradeLength` prints inches, as the planing note does: `plane 1-1/4" stock to 3/4"`.) The existing glue-up note's `— no … stock is … wide` would be false
    here, so it is not used.
 4. **Everything else follows the pick** with existing code: the strips on the layouts, the Cut List's strip numbering
    (`glueStripPart`), the buy line, the swap-down note, the total.
