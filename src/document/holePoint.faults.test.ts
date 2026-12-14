@@ -65,11 +65,11 @@ describe('pointed bottoms: pieces, rims, boxes (spec §7, RF1)', () => {
     expect(p.centre[2]).toBeCloseTo(0.75 - 0.375, 12);   // thickness is z
     expect('point' in p).toBe(false);
   });
-  it('the envelope gives the point as a cylinder to the tip', () => {
+  it('the envelope gives the point as cylinders to the tip (four slices since fu 1080, holeEnvelope.point.test.ts)', () => {
     const [h] = holeInstances(b, pointed);
     const env = holeEnvelope(h!);
-    expect(env.map(pieceRole)).toEqual(['bore', 'point']);
-    expect(env[1]!.tip).toBeUndefined();
+    expect(env.map(pieceRole)).toEqual(['bore', 'point', 'point', 'point', 'point']);
+    expect(env.every((p) => p.tip === undefined)).toBe(true);
   });
   it('a countersunk pointed hole is head, bore, point, and its rims are not doubled', () => {
     const cs = { id: 's', ...defaultCountersunkScrew(b, false), depth: 0.5, point: true as const };

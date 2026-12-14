@@ -145,18 +145,31 @@ function meetsCylinders(A: Hole, B: Hole): boolean {
 
 /** Two holes meet when any envelope piece of one meets any of the other (counterbores spec §6.3): a head counts only over
  *  its own span. A headless hole's envelope is itself, so this is `meetsCylinders` exactly. */
-function meets(A: Hole, B: Hole, ea?: CutEntry | null, eb?: CutEntry | null): boolean {
+function meets(A: Hole, B: Hole, ea: CutEntry | null | undefined, eb: CutEntry | null | undefined, env: (h: Hole) => readonly Hole[], box?: (h: Hole) => Box): boolean {
   const wa = woodEntry(A, ea);
   const wb = woodEntry(B, eb);
-  if (wa || wb) return woodMeets(A, B, wa, wb);
-  const envB = holeEnvelope(B);
-  return holeEnvelope(A).some((a) => envB.some((b) => meetsCylinders(a, b)));
+  if (wa || wb) return woodMeets(A, B, wa, wb, env);
+  if (box && !boxesTouch(box(A), box(B))) return false;
+  const envB = env(B);
+  return env(A).some((a) => envB.some((b) => meetsCylinders(a, b)));
 }
+/** A hole's broad-phase box (fu 1080): every envelope piece's capsule (`capsuleOf`, any tilt) grown by its radius, so a
+ *  pair whose boxes do not touch cannot meet by `meetsCylinders` (each of its tests stays inside these boxes). */
+type Box = readonly [V3, V3];
+function envelopeBox(pieces: readonly Hole[]): Box {
+  const lo: V3 = [Infinity, Infinity, Infinity];
+  const hi: V3 = [-Infinity, -Infinity, -Infinity];
+  for (const p of pieces) for (const q of capsuleOf(p)) for (let i = 0; i < 3; i += 1) {
+    lo[i] = Math.min(lo[i]!, q[i]! - p.radius); hi[i] = Math.max(hi[i]!, q[i]! + p.radius);
+  }
+  return [lo, hi];
+}
+const boxesTouch = (a: Box, b: Box) => [0, 1, 2].every((i) => a[0][i]! <= b[1][i]! + HOLE_EPS && b[0][i]! <= a[1][i]! + HOLE_EPS);
 /** meets-hole with a tilted entering bore on either side (spec §4): its capsule is its wood piece's (`woodPiece`, from axial
  *  `run − spread`, never the air run from the stored mouth); the other hole's pieces keep theirs (`capsuleOf`). CONSERVATIVE. */
-function woodMeets(A: Hole, B: Hole, ea: CutEntry | null, eb: CutEntry | null): boolean {
+function woodMeets(A: Hole, B: Hole, ea: CutEntry | null, eb: CutEntry | null, env: (h: Hole) => readonly Hole[]): boolean {
   const caps = (h: Hole, e: CutEntry | null): { c: [V3, V3]; r: number }[] =>
-    e ? [{ c: woodPiece(h, e).capsule, r: h.radius }] : holeEnvelope(h).map((p) => ({ c: capsuleOf(p), r: p.radius }));
+    e ? [{ c: woodPiece(h, e).capsule, r: h.radius }] : env(h).map((p) => ({ c: capsuleOf(p), r: p.radius }));
   const cb = caps(B, eb);
   return caps(A, ea).some((a) => cb.some((b) => segmentDistance(a.c[0], a.c[1], b.c[0], b.c[1]) <= a.r + b.r + HOLE_EPS));
 }
@@ -765,6 +778,12 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     ...mine.map((h) => [h, entryOf(checks, h, row.count === 1)] as const),
     ...others.map((o) => [o, entryOf(checks, o, singleRow(board, o))] as const),
   ]);
+  // Each hole's envelope, once: the instances here are fresh (unfrozen, so `holeEnvelope` does not memoise them), and the
+  // meets-hole pass asks for every pair's (fu 1080: a point's envelope is five pieces).
+  const envelopes = new Map<Hole, readonly Hole[]>();
+  const env = (h: Hole) => { let v = envelopes.get(h); if (!v) { v = holeEnvelope(h); envelopes.set(h, v); } return v; };
+  const boxes = new Map<Hole, Box>();
+  const box = (h: Hole) => { let v = boxes.get(h); if (!v) { v = envelopeBox(env(h)); boxes.set(h, v); } return v; };
   const out: HoleFault[] = [];
   for (const h of mine) {
     const e = entries.get(h) ?? null;
@@ -773,7 +792,7 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     const curve = intoCurve(board, h, e);
     if (curve) out.push({ index: h.index, kind: 'breaks-out', curve });
     if (offFlat(checks, h, e?.cut, e)) out.push({ index: h.index, kind: 'off-flat' });
-    const hit = [...mine.filter((o) => o.index !== h.index), ...others].find((o) => partners?.get(h) !== o && meets(h, o, e, entries.get(o)));
+    const hit = [...mine.filter((o) => o.index !== h.index), ...others].find((o) => partners?.get(h) !== o && meets(h, o, e, entries.get(o), env, box));
     if (hit) {
       const near = camFloorPast(h, hit);
       out.push({ index: h.index, kind: 'meets-hole', other: { row: hit.row, index: hit.index },
