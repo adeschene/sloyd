@@ -307,3 +307,39 @@ describe('sameHoles', () => {
     expect(sameHoles(r, { ...r, from: 'min' }, b)).toBe(false);
   });
 });
+
+describe('the point in the design form (fu 1078, design-form-point spec §3–§5)', () => {
+  const pointed: Row[] = [{ ...ROWS[0]!, point: true }, ROWS[1]!, { ...ROWS[2]!, point: true }];
+  it('worldHoles writes the STORED point, a through row included, and false on a flat row', () => {
+    for (const b of POSTURES.flatMap((p) => TURNS.map((t) => holed(p, t, pointed)))) {
+      const w = worldHoles(b);
+      const byDiameter = (d: number) => w.find((r) => r.diameter === d)!.point;
+      expect(byDiameter(0.25)).toBe(true);
+      expect(byDiameter(5 / 25.4)).toBe(false);
+      expect(byDiameter(0.375)).toBe(true);
+    }
+  });
+  it('holeRowsFor stores point: true from true, and NO point key from false', () => {
+    const b = holed('flat', 0, pointed);
+    const rows = store(b, worldHoles(b), exactOf(worldHoles(b)));
+    const byDiameter = (d: number) => rows.find((r) => r.diameter === d)!;
+    expect(byDiameter(0.25).point).toBe(true);
+    expect(byDiameter(0.375).point).toBe(true);
+    expect('point' in byDiameter(5 / 25.4)).toBe(false);
+    const flat = store(b, worldHoles(b).map((r) => ({ ...r, point: false })));
+    for (const r of flat) expect('point' in r).toBe(false);
+  });
+  it('a pointed row round-trips through the form in every pose', () => {
+    for (const b of POSTURES.flatMap((p) => TURNS.map((t) => holed(p, t, pointed)))) {
+      const back = store(b, worldHoles(b), exactOf(worldHoles(b)));
+      matchAll(b, back, pointed);
+    }
+  });
+  it('sameHoles tells a pointed row from the same holes flat', () => {
+    const b = holed('flat', 0, []);
+    const r = ROWS[0]!;
+    expect(sameHoles({ ...r, point: true }, { ...r, point: true }, b)).toBe(true);
+    expect(sameHoles({ ...r, point: true }, r, b)).toBe(false);
+    expect(sameHoles(r, { ...r, point: true }, b)).toBe(false);
+  });
+});

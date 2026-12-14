@@ -83,11 +83,12 @@ Angles:
 
 Holes:
 - A part may carry rows of round holes, in "holes". "face" is the side drilled into (any of the six, like "+x"); the drill runs inward from it. "diameter" is in inches, "depth" is inches from the face, and "through": true drills right through (depth is then ignored; give the part's thickness).
+- "point": true gives a blind hole the cone a twist bit leaves below its depth (about 0.3 times the diameter deeper at the centre); false is a flat bottom. Use false unless the request asks for twist-bit or pointed holes, and when refining keep each hole's "point" as it was.
 - "offset" is the FIRST hole's centre, measured from the part's own "at" (its minimum corner) along x, y and z, so it does not change when the part moves. On the face you drill, that coordinate is 0 for a "-" face or the part's size for a "+" face; the other two are distances along the face.
 - "toward" is the direction the row continues from the first hole (perpendicular to "face"; give one even when "count" is 1), "count" is how many holes, and "pitch" is centre to centre.
 - Shelf pins: drill the INSIDE faces of case sides, in two rows 2in in from the front and back edges, 1/4in diameter, 3/8in deep, 1-1/4in apart, starting and ending a few inches from the top and bottom. For the metric 32 mm system write 0.197 (5 mm) and 1.26 (32 mm); Sloyd stores them as exact millimetres.
 - Pulls and knobs: a through hole of 3/16in, centred on a drawer front or near a door's opening edge.
-- Example: the left side of a case (at x 0, 12in deep, 3/4in thick) with a row of 20 shelf pins on its inside face: { "face": "+x", "diameter": 0.25, "depth": 0.375, "through": false, "offset": { "x": 0.75, "y": 6, "z": 2 }, "toward": "+y", "count": 20, "pitch": 1.25 }.
+- Example: the left side of a case (at x 0, 12in deep, 3/4in thick) with a row of 20 shelf pins on its inside face: { "face": "+x", "diameter": 0.25, "depth": 0.375, "through": false, "offset": { "x": 0.75, "y": 6, "z": 2 }, "toward": "+y", "count": 20, "pitch": 1.25, "point": false }.
 - Keep holes at least 1in away from where parts join, because joinery will not cut a joint through a hole.
 - Use "holes": [] for every part without them.
 

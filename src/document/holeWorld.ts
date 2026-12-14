@@ -134,7 +134,8 @@ export function holeRowsFor(b: Board, rows: readonly WorldHoleRow[], exact?: Rea
     if (![diameter, pitch, station, inset, ...(depth === 'through' ? [] : [depth])].every((v) => Number.isFinite(v) && Math.abs(v) <= MAX_MAGNITUDE)) {
       return { fault: `${on} with a number that is not finite or is beyond 10,000in` };
     }
-    out.push({ face: face.dim, from: face.from, diameter, depth, along: along.dim, alongFrom, station, count: r.count, pitch, acrossFrom, inset });
+    // fu 1078: the model's point stored as a person's Bottom choice is (`true` or no key); `pointHonoured` decides its use.
+    out.push({ face: face.dim, from: face.from, diameter, depth, along: along.dim, alongFrom, station, count: r.count, pitch, acrossFrom, inset, ...(r.point === true ? { point: true as const } : {}) });
   }
   return { rows: sortHoleRows(out) };
 }
@@ -162,6 +163,7 @@ export function worldHoles(b: Board): WorldHoleRow[] {
       face: localToDir(b, r.face, r.from), diameter: r.diameter,
       depth: r.depth === 'through' ? b[r.face] : r.depth, through: r.depth === 'through',
       offset, toward: localToDir(b, r.along, 'max'), count: r.count, pitch: r.count === 1 ? 0 : r.pitch,
+      point: r.point === true,   // fu 1078: the STORED field, used or not (design-form-point spec §3)
     };
   });
   return out.sort((x, y) => {
@@ -181,6 +183,7 @@ export function worldHoles(b: Board): WorldHoleRow[] {
  */
 export function sameHoles(a: Row, c: Row, board: Board): boolean {
   if (a.face !== c.face || a.from !== c.from || a.diameter !== c.diameter || a.depth !== c.depth || a.count !== c.count) return false;
+  if ((a.point === true) !== (c.point === true)) return false;   // fu 1078: a flipped point is a real change
   const left = holeInstances(board, { id: 'a', ...a }).map((h) => h.centre);
   const right = holeInstances(board, { id: 'c', ...c }).map((h) => h.centre);
   for (const p of left) {

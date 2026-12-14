@@ -115,7 +115,12 @@ export interface GeneratedPart {
  * `at` along the world axes (on the face plane), continuing `toward` for `count` holes `pitch` apart. `through` means
  * `depth` is ignored. The converter (holeWorld.ts) derives the stored `HoleRow` and checks every number.
  */
-export interface WorldHoleRow { face: Dir; diameter: number; depth: number; through: boolean; offset: Vec3; toward: Dir; count: number; pitch: number }
+export interface WorldHoleRow {
+  face: Dir; diameter: number; depth: number; through: boolean; offset: Vec3; toward: Dir; count: number; pitch: number;
+  /** fu 1078 (design-form-point spec §2): a twist bit's cone below the depth. Required from the model (`isHole` checks it);
+   *  optional here, absent read as false. Mirrors the stored `HoleRow.point`, used only where `pointHonoured` says. */
+  point?: boolean;
+}
 /** Where an assembly's local origin goes in the world. No turn (spec §2). */
 export interface GeneratedPlacement { name: string; at: Vec3 }
 /** Parts in the assembly's OWN frame, placed by translation; one level, parts only. */
@@ -165,9 +170,9 @@ const holeSchema = {
   type: 'object',
   properties: {
     face: dirSchema, diameter: { type: 'number' }, depth: { type: 'number' }, through: { type: 'boolean' },
-    offset: vec3Schema, toward: dirSchema, count: { type: 'number' }, pitch: { type: 'number' },
+    offset: vec3Schema, toward: dirSchema, count: { type: 'number' }, pitch: { type: 'number' }, point: { type: 'boolean' },
   },
-  required: ['face', 'diameter', 'depth', 'through', 'offset', 'toward', 'count', 'pitch'],
+  required: ['face', 'diameter', 'depth', 'through', 'offset', 'toward', 'count', 'pitch', 'point'],
   additionalProperties: false,
 };
 
@@ -288,7 +293,7 @@ const isTaperFault = (f: string) => f.startsWith('has a taper ');
 /** A fault `angleFaultOf` wrote for a curve entry: its reason is `'curve'` (AI-curves spec §3.2), every other kind's `'angle'`. */
 const isCurveFault = (f: string) => f.startsWith('has an arch ') || f.startsWith('has a bow ') || f.startsWith('has a corner ');
 const isCurveKind = (k: WorldAngle['kind']): k is WorldCurve['kind'] => k === 'arch' || k === 'bow' || k === 'corner';
-const isHole = (h: unknown): boolean => isObj(h) && isDir(h.face) && isDir(h.toward) && typeof h.through === 'boolean' &&
+const isHole = (h: unknown): boolean => isObj(h) && isDir(h.face) && isDir(h.toward) && typeof h.through === 'boolean' && typeof h.point === 'boolean' &&
   isVec3(h.offset) && (['diameter', 'depth', 'count', 'pitch'] as const).every((k) => typeof h[k] === 'number');
 
 const isBand = (b: unknown, edgings: ReadonlySet<string>): boolean => isObj(b) && isDir(b.edge) && typeof b.edging === 'string' && edgings.has(b.edging);
@@ -325,7 +330,7 @@ const partOf = (o: unknown): GeneratedPart => {
   return { name: p.name, role: p.role, material: p.material, at: vec(p.at), size: vec(p.size),
     tapers, miters, bevels, chamfers, curves, ...(angleFaults.length > 0 ? { angleFaults } : {}),
     holes: (p.holes ?? []).map((h) => ({ face: h.face, diameter: h.diameter, depth: h.depth, through: h.through, offset: vec(h.offset),
-      toward: h.toward, count: h.count, pitch: h.pitch })),
+      toward: h.toward, count: h.count, pitch: h.pitch, point: h.point })),
     bands: (p.bands ?? []).map((b) => ({ edge: b.edge, edging: b.edging })),
     profiles: (p.profiles ?? []).map((f) => ({ edge: [...f.edge], kind: f.kind, size: f.size, fillet: f.fillet, depth: f.depth, facing: f.facing,
       allRound: f.allRound, start: f.start, end: f.end })) };
@@ -343,7 +348,7 @@ const wirePart = (p: GeneratedPart): WirePart => ({
     ...(p.curves ?? []).map((c): WorldAngle => ({ kind: c.kind, dirs: [...c.dirs], toward: c.dirs[0]!, values: [...c.values] })),
   ],
   holes: (p.holes ?? []).map((h) => ({ face: h.face, diameter: h.diameter, depth: h.depth, through: h.through, offset: vec(h.offset),
-    toward: h.toward, count: h.count, pitch: h.pitch })),
+    toward: h.toward, count: h.count, pitch: h.pitch, point: h.point === true })),
   bands: (p.bands ?? []).map((b) => ({ edge: b.edge, edging: b.edging })),
   profiles: (p.profiles ?? []).map((f) => ({ edge: [...f.edge], kind: f.kind, size: f.size, fillet: f.fillet, depth: f.depth, facing: f.facing,
     allRound: f.allRound, start: f.start, end: f.end })),

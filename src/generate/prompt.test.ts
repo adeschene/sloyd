@@ -175,7 +175,16 @@ describe('prompt', () => {
 });
 
 describe('keyed miters (spec §9): Generate is unchanged', () => {
+  // Moved by fu 1078 (a hole row's `point`, the only change; no key added).
   it('DESIGN_SCHEMA is byte-identical to its pre-keys pin (fu 322: no key in the design format)', () => {
-    expect(createHash('sha256').update(JSON.stringify(DESIGN_SCHEMA)).digest('hex')).toBe('dd59c709fa7e903eee209177fc0af2b097ef70f214b7d7576f4035b48cb05335');
+    expect(createHash('sha256').update(JSON.stringify(DESIGN_SCHEMA)).digest('hex')).toBe('87bc24a9e10eb55cf9f93b38cf6c3df4665a7cd0c4db6ce1abafbd7727a9549c');
+  });
+});
+
+describe('the hole point (fu 1078, design-form-point spec §7)', () => {
+  it('teaches point, defaults it to false, and asks Refine to keep it', () => {
+    expect(SYSTEM_PROMPT).toContain('- "point": true gives a blind hole the cone a twist bit leaves below its depth (about 0.3 times the diameter deeper at the centre); false is a flat bottom. Use false unless the request asks for twist-bit or pointed holes, and when refining keep each hole\'s "point" as it was.');
+    expect(SYSTEM_PROMPT).toContain('"count": 20, "pitch": 1.25, "point": false }');
+    expect(SYSTEM_PROMPT.indexOf('"point": true gives')).toBeGreaterThan(SYSTEM_PROMPT.indexOf('"through": true drills right through'));
   });
 });
