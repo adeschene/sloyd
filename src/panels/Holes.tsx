@@ -5,7 +5,7 @@ import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, default
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
-import { pointHonoured } from '../document/holeFaults';
+import { pointHonoured, pointRefusal, type PointRefusal } from '../document/holeFaults';
 import { camLockEndWord } from '../document/camJoint';
 import { leans, slopeOf } from '../document/lean';
 import { staleTenonOf } from '../document/tenonJoints';
@@ -71,7 +71,12 @@ function cleanPoint(r: HoleRow): HoleRow {
   return rest;
 }
 /** The note on a row whose stored point is not used (pointed bottoms spec §6): kept, ignored, never dropped. */
-const POINT_UNUSED = 'The point is kept but not used on this hole (only a straight blind hole takes one)';
+/** fu 1083: the note under a row whose stored point is not used, one per `pointRefusal` reason (wording approved 2026-12-14). */
+const POINT_UNUSED: Record<PointRefusal, string> = {
+  shape: 'The point is kept but not used: only a straight blind hole takes one.',
+  cam: 'The point is kept but not used: a cam-and-bolt hole keeps a flat bottom.',
+  'end-cut': 'The point is kept but not used: a hole entering through an end cut keeps a flat bottom.',
+};
 const HEAD_NONE = { head: undefined, headDiameter: undefined, headDepth: undefined, headAngle: undefined } as const;
 /** The end (or side) a stored slope leans toward: a positive slope leans to the far one from its flag. Null at 0. */
 const toward = (slope: number | undefined, from: CutFrom): CutFrom | null => (!slope ? null : slope > 0 ? flipEnd(from) : from);
@@ -221,6 +226,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
   // Pointed bottoms spec §6: the select shows only where a point would be used (`pointHonoured` asked as if the row were
   // pointed); a stored point that is not used reads as one note.
   const honoured = pointHonoured(board, { ...row, point: true });
+  const unused = row.point === true ? pointRefusal(board, row) : null;
   return (
     <div className="cut">
       <div className="cut-head">
@@ -327,7 +333,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
         </div>
       </div>
       {tilted && row.head === undefined && <p className="field-note">{HEAD_ON_TILT}</p>}
-      {row.point === true && !honoured && <p className="field-note">{POINT_UNUSED}</p>}
+      {unused !== null && <p className="field-note">{POINT_UNUSED[unused]}</p>}
       {row.head === 'countersink' && reach !== null && <p className="field-note">{`Depth ${formatLength(reach, units)}`}</p>}
       {/* Takes (hardware-from-holes spec §4.4): the part's hardware linked to THIS row; the products come from hardware.ts only. */}
       <TakesBlock board={board} row={row} types={hardwareTypes} set={setHoleHardware} />

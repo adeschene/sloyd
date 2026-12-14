@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { IMPERIAL } from '../units/length';
 import { createBoard } from './document';
 import { partGeometry } from './bodies';
-import { holeFaults, honouredHoles, pointHonoured } from './holeFaults';
+import { holeFaults, honouredHoles, pointHonoured, pointRefusal } from './holeFaults';
 import { holeLine } from './holeText';
 import { holeRegion, mm } from './holes';
 import { depthAt } from './angleCuts';
@@ -17,6 +17,7 @@ describe('a partly paired cam row is flat through and through (review I1)', () =
   const b = { ...createBoard({ id: 'p', length: 30, width: 11.25, thickness: 0.7 }), holes: [{ ...CAM, point: true as const }, { ...BOLT, count: 1 }] };
   it('no hole of the row carries the point, none is too deep, and the line says nothing of it', () => {
     expect(pointHonoured(b, b.holes[0]!)).toBe(false);
+    expect(pointRefusal(b, b.holes[0]!)).toBe('cam');
     expect(pointsOf(b)).toEqual([]);
     expect(holeFaults(b, b.holes[0]!).map((f) => f.kind)).not.toContain('too-deep');
     expect(holeLine(b, b.holes[0]!, IMPERIAL)).not.toMatch(/point/);
@@ -30,11 +31,14 @@ describe('a square bore entering through an end miter is flat (review I2, spec Â
   const b = { ...createBoard({ id: 'p', length: 20, width: 3, thickness: 0.75, posture: 'on-edge', angleCuts: [MITER] }), holes: [r] };
   it('not honoured, drawn flat', () => {
     expect(pointHonoured(b, r)).toBe(false);
+    expect(pointRefusal(b, r)).toBe('end-cut');
     expect(pointsOf(b)).toEqual([]);
   });
   it('the same bore with no miter is honoured', () => {
     const plain = { ...b, angleCuts: [] };
     expect(pointHonoured(plain, r)).toBe(true);
+    expect(pointRefusal(plain, r)).toBeNull();
+    expect(pointRefusal(plain, { ...r, depth: 'through' })).toBe('shape');
     expect(pointsOf(plain)).toEqual(['h:0']);
   });
 });

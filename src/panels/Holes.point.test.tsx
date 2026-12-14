@@ -3,13 +3,18 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
-import type { Board, HoleRow } from '../document/document';
+import type { AngleCut, Board, HoleRow } from '../document/document';
+import { depthAt } from '../document/angleCuts';
 import { Properties } from './Properties';
 import { CAM, BOLT, camPart } from '../document/camBoltFixtures';
 
 // fu 334, pointed bottoms spec §5 and §6 (the Bottom select, the unhonoured note); plan Task 4, RF3.
 const pin: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 2 };
-const NOTE = 'The point is kept but not used on this hole (only a straight blind hole takes one)';
+// fu 1083: one note per reason `pointRefusal` gives (wording approved 2026-12-14).
+const NOTE = 'The point is kept but not used: only a straight blind hole takes one.';
+const CAM_NOTE = 'The point is kept but not used: a cam-and-bolt hole keeps a flat bottom.';
+const END_NOTE = 'The point is kept but not used: a hole entering through an end cut keeps a flat bottom.';
+const ANY_NOTE = /The point is kept but not used/;
 const side = (holes: HoleRow[], thickness = 0.75) => createBoard({ id: 'side', name: 'Side', length: 30, width: 11.25, thickness, holes });
 const open = (b: Board) => {
   useStore.getState().replaceDocument({ ...createDocument('T'), boards: [b] });
@@ -49,14 +54,24 @@ describe('the Bottom select (pointed bottoms spec §5)', () => {
   it('hidden on a through row and on a cam row; no note on a flat one', () => {
     open(side([{ ...pin, depth: 'through' }]));
     expect(bottom()).toBeNull();
-    expect(screen.queryByText(NOTE)).toBeNull();
+    expect(screen.queryByText(ANY_NOTE)).toBeNull();
     cleanup();
     open(camPart({ id: 'side' }));
     expect(bottom()).toBeNull();
   });
-  it('a cam row that stores a point shows the note', () => {
+  it('a cam row that stores a point shows the cam note, and only it (fu 1083)', () => {
     open(camPart({ id: 'side', holes: [{ ...CAM, point: true }, { ...BOLT }] }));
-    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(screen.getByText(CAM_NOTE)).toBeInTheDocument();
+    expect(screen.getAllByText(ANY_NOTE)).toHaveLength(1);
+  });
+  it('a straight blind row entering through an end miter shows the end-cut note, and only it (fu 1083)', () => {
+    const T12 = Math.tan((12 * Math.PI) / 180);
+    const miter: AngleCut = { id: 'm', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [3, 3 * T12]] };
+    const r: HoleRow = { id: 'h', face: 'length', from: 'max', diameter: 0.375, depth: depthAt(miter, 1.5) + 1, along: 'width', alongFrom: 'min', station: 1.5, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.375, point: true };
+    open(createBoard({ id: 'side', name: 'Rail', length: 20, width: 3, thickness: 0.75, posture: 'on-edge', angleCuts: [miter], holes: [r] }));
+    expect(screen.getByText(END_NOTE)).toBeInTheDocument();
+    expect(screen.getAllByText(ANY_NOTE)).toHaveLength(1);
+    expect(bottom()).toBeNull();
   });
   it('RF3: a pointed row made through keeps point: true and shows the note; made blind again shows Pointed', async () => {
     const user = userEvent.setup();
@@ -65,10 +80,15 @@ describe('the Bottom select (pointed bottoms spec §5)', () => {
     expect(rows()[0]!.depth).toBe('through');
     expect(rows()[0]!.point).toBe(true);
     expect(screen.getByText(NOTE)).toBeInTheDocument();
+    expect(screen.getAllByText(ANY_NOTE)).toHaveLength(1);
     expect(bottom()).toBeNull();
     await user.click(screen.getByLabelText('Through'));
     expect(rows()[0]!.depth).not.toBe('through');
     expect(bottom()!.value).toBe('pointed');
-    expect(screen.queryByText(NOTE)).toBeNull();
+    expect(screen.queryByText(ANY_NOTE)).toBeNull();
+  });
+  it('a tilted pointed row shows the shape note (fu 1083)', () => {
+    open(side([{ ...pin, point: true, tiltAlong: 0.2 }], 1.5));
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
   });
 });

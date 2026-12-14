@@ -491,9 +491,18 @@ export function entryWoodDepth(board: Board, r: HoleRow): number | undefined {
  * edit or an add in hand replaces or joins its stored row). Text, Properties and `honourPoints` read it; nothing re-derives it.
  */
 export function pointHonoured(board: Board, row: HoleRow): boolean {
-  if (!pointCandidate(row)) return false;
+  return pointRefusal(board, row) === null;
+}
+
+/** Why a point is not used (fu 1083), in `pointHonoured`'s order: `shape` (no point, or not blind and straight), `cam`
+ *  (cam-paired), `end-cut` (entering through an end cut); null when it is used. THE decider's body: `pointHonoured` is
+ *  `=== null`, so the reasons can never disagree with what is drawn. Properties words each reason. */
+export type PointRefusal = 'shape' | 'cam' | 'end-cut';
+export function pointRefusal(board: Board, row: HoleRow): PointRefusal | null {
+  if (!pointCandidate(row)) return 'shape';
   const b = { ...board, holes: [...board.holes.filter((r) => r.id !== row.id), row] };
-  return !camRowIds(b).has(row.id) && (b.angleCuts.length === 0 || rowEntry(b, row) === null);
+  if (camRowIds(b).has(row.id)) return 'cam';
+  return b.angleCuts.length === 0 || rowEntry(b, row) === null ? null : 'end-cut';
 }
 
 /** `holes` (instances of `board`'s rows) with every point `pointHonoured` refuses dropped: such a hole is copied without
