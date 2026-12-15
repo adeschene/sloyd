@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `7d40e69d` (master: merge of `plug-wood-1084`, fu 1084, a picked plug wood), bundle `index-BUP29n15.js`, CSS `index-9Z4SfWA8.css`, SCHEMA 67** (2026-12-15; `docs/rounds.md`).
-- **Rollback:** any earlier build REFUSES every project saved at 67 (nearest `809b6f9d`, `index-Cg84i23U.js`, schema 66): export first; from there to `7166838f` is free; before `7166838f` also every project saved at 66 (nearest `fc78667e`, `index-B8wxYNuH.js`, schema 65); from there to `6ce5317f` or `d3587ef7` is free; before `d3587ef7` also every project saved at 65 (nearest `4f25cce0`), before `4f25cce0` also at 64, before `bd196ece` also at 63. The list and each build's caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". (1084 closed 2026-12-15, merge `7d40e69d`, schema 67; 1095 and 1096 closed 2026-12-15, merge `809b6f9d`; 1093 closed 2026-12-15, merge `7166838f`, schema 66; 1094 closed 2026-12-15, merge `fc78667e`; 1090 closed 2026-12-15, merge `6ce5317f`; 572 closed 2026-12-15, merge `d3587ef7`, schema 65; 573 closed 2026-12-15, merge `4f25cce0`, schema 64; 1079 closed 2026-12-15, merge `c98dffa2`; 1080 closed 2026-12-14, merge `7a7078f4`; 1081 closed 2026-12-14, merge `bd196ece`; 1078 closed 2026-12-14, merge `b53b882d`; 1083 closed 2026-12-14, merge `904633b2`; 1045 closed 2026-12-14, merge `23b1f7dc`, and 946 closed 2026-12-13, merge `ec47c46d`: lockfiles only, bundle unchanged.)
+- **Production: `924bcef0` (master: merge of `exit-plug-1087`, fu 1087, a plug in the far-side counterbore), bundle `index-DAZf4Xaf.js`, CSS `index-9Z4SfWA8.css`, SCHEMA 68** (2026-12-15; `docs/rounds.md`).
+- **Rollback:** any earlier build REFUSES every project saved at 68 (nearest `7d40e69d`, `index-BUP29n15.js`, schema 67): export first; before `7d40e69d` also every project saved at 67 (nearest `809b6f9d`, `index-Cg84i23U.js`, schema 66); from there to `7166838f` is free; before `7166838f` also every project saved at 66 (nearest `fc78667e`, `index-B8wxYNuH.js`, schema 65); from there to `6ce5317f` or `d3587ef7` is free; before `d3587ef7` also every project saved at 65 (nearest `4f25cce0`), before `4f25cce0` also at 64, before `bd196ece` also at 63. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". (1087 closed 2026-12-15, merge `924bcef0`, schema 68; 1084 closed 2026-12-15, merge `7d40e69d`, schema 67; 1095 and 1096 closed 2026-12-15, merge `809b6f9d`; 1093 closed 2026-12-15, merge `7166838f`, schema 66; 1094 closed 2026-12-15, merge `fc78667e`; 1090 closed 2026-12-15, merge `6ce5317f`; 572 closed 2026-12-15, merge `d3587ef7`, schema 65; 573 closed 2026-12-15, merge `4f25cce0`, schema 64; 1079 closed 2026-12-15, merge `c98dffa2`; 1080 closed 2026-12-14, merge `7a7078f4`; 1081 closed 2026-12-14, merge `bd196ece`; 1078 closed 2026-12-14, merge `b53b882d`; 1083 closed 2026-12-14, merge `904633b2`; 1045 closed 2026-12-14, merge `23b1f7dc`, and 946 closed 2026-12-13, merge `ec47c46d`: lockfiles only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **67**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **68**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 20454 tests (3 todo) across 729 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 20477 tests (3 todo) across 731 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

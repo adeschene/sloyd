@@ -9711,3 +9711,14 @@ The first full run failed 47 tests: the bump's sed of `toBe(66)` missed the `new
 assertion on the next line), `sameHoleRow`'s every-field test, and an exported refusal no production module imported. Fixed;
 the second run was green. Merged `7d40e69d`, DEPLOYED as `index-BUP29n15.js`. Residue 1097 (an unpicked plug on a sheet-good
 part, record-only).
+
+## fu 1087: a plug in the far-side counterbore (2026-12-15)
+
+A through bolt counterbored on both faces could plug only its mouth (fu 573); the far plug was cut by hand and never listed.
+Claude picked 1087 as the next logical follow-up; the user approved the design and words in chat. A flat `exitPlug: true` beside
+the exit keys (fu 572's flat-key rule), SCHEMA 68; `plugsOf` adds a blank per hole from the exit counterbore and `hasPlugs` reads
+either end; a `Far side plugged` checkbox; the bench line's far `, plugged`. Claude's calls: one `plugMaterial` per row covers both
+plugs (the `Plug wood` select shows once, under whichever plugged box comes first, also under a countersunk mouth); the far plug goes
+with the far counterbore; the Bolt and nut preset stays unplugged. The version literals were bumped `newer` first this time (fu
+1084's lesson), so the first full run had only one red test, a `holesPerf` timing guard under load (12/12 alone twice). Merged
+`924bcef0`, DEPLOYED as `index-DAZf4Xaf.js`.
