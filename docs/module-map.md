@@ -1101,6 +1101,7 @@ src/
 │   │                     curveWord (THE one home of hole-into-curve words: "the roundover", "the cove", … or the curve kind)
 │   │                     camPairLine (a WHOLE cam pair's ONE line, cut list and Holes panel; metric depths at 0.1 mm), CAM_PAIR_ALONG,
 │   │                     CAM_PAIR_PARTIAL (the pair-edit refusals)
+│   │                     boltTypeName / nutTypeName / washerTypeName (fu 1090: the bolt, nut and washer type names `5/16" × 1" hex bolts`, `5/16" nuts`, `5/16" washers`; boltHardware.ts reads them)
 │   ├── tenonText.ts      THE round tenon words (→ units: it produces strings): tenonFaultText (the fault copy, verbatim), tenonLine (THE
 │   │                     bench line; the diameter at hole precision, holeLengthText; a faulted one's `— check:`), shoulderFromFarEnd
 │   │                     (THE shoulder number, bench line and Properties readout), TENON_END_TAKEN / TENON_END_FIXED /
@@ -1314,6 +1315,7 @@ src/
 │   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); `holderEach` (one holder's per-type each-copy total, typed + linked: Properties' per-copy note); memoised and deep-frozen (a WeakMap per document: PlansSheet and CutList call it directly, no `useMemo`); a link whose row is not on the holder adds nothing and prints no line (fu 671; unreachable past load and `edit()`); a type marked `biscuit` adds ONE derived line `Biscuit joints` (`each` = the biscuit joints' PAIRS of its size over `flatDocument`, `times` 1, after its stored lines; hidden parts and every copy count), `hardwareUsedBy` +1 while that count is > 0; with NO marked type neither `flatDocument` nor `biscuitJoints` is called (pinned), and the count is read now, never stored (biscuits spec §7)
 │   │                     butt biscuits (inv 70): face pairs carry `size`, so the Biscuit joints line counts both kinds unchanged; hasBiscuitSlotOf reads
 │   │                     biscuitSlots too (BI-R17 for a face slot)
+│   ├── boltHardware.ts   boltHardwarePlan(doc, row, faceDim, metric) (fu 1090; THE Bolt-and-nut hardware plan, no `units`): the bolt length from the row's face dimension (spec §3), the bolt, nut and washer types REUSED by exact name when unmarked else new (pack 1, price null), the row's links; the unexported `boltLength` is its one length rule. Names come from holeText's boltTypeName / nutTypeName / washerTypeName. Counted only in `hardware.ts` (inv 55).
 │   ├── outline.ts        unionOutline + SECTION_EPS, moved from section.ts (re-exported there): the caps' and
 │   │                     curvedEdges' boundary of coplanar convex pieces
 │   ├── angleWorld.ts     WorldMiter/WorldBevel/WorldChamfer: design miters, bevels, chamfers in world words; angleCutsFor (design →
