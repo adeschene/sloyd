@@ -722,6 +722,11 @@ export interface Definition {
 }
 
 /** A kind of hardware (hardware spec §2.1): bought in packs of `packSize`, at `pricePerPack` when known. */
+/** The bolt sizes the Bolt and nut preset makes (fu 1093): each picks its nut and washer allowances and its stock table. */
+export type BoltSize = '5/16' | 'M8';
+/** fu 1093: a bolt type's declaration, `length` in inches, finite and > 0. */
+export interface BoltDeclaration { size: BoltSize; length: number }
+
 export interface HardwareType {
   id: string;
   name: string;
@@ -737,6 +742,10 @@ export interface HardwareType {
   /** Present only on a project's CAM type (schema 54, fu 600, ruling R1): this type counts ONE set (cam + bolt) per drilled fitting
    *  of every recognised cam pair (`camPairRows`), joined or not. One marked type per document. */
   cam?: true;
+  /** fu 1093 (schema 66): a BOLT type's declared size and length (inches), written by the Bolt and nut preset; `boltFit`
+   *  (`boltHardware.ts`) reads it. A declaration, not a counted marker: the type is linked as any type is. Absent on every other
+   *  type, never `undefined`; nothing is ever read from the type's name (inv 55). */
+  bolt?: BoltDeclaration;
   /** POUNDS per piece (schema 53, fu 522): finite and > 0; absent = no weight (never stored 0). `weight.ts`' hardware term reads
    *  it; a Domino- or dowel-marked type is never weighed as hardware (its wood is already weighed), so its weight is ignored. */
   weight?: number;

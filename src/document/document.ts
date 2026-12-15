@@ -3,7 +3,7 @@ import { GLUE_MAX_STRIPS } from './glueStrips';
 import { DEFAULT_MATERIAL, DEFAULT_KERF, DEFAULT_GLUE_LENGTH, DEFAULT_GLUE_WIDTH, GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, isSheetGood, isCustomMaterialId, materialKind } from './types';
 import type {
   Board, BoardGlueUp, BiscuitSize, DominoSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
-  Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
+  Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, BoltDeclaration, HardwareUse, Lean,
 } from './types';
 import type { SharedField } from './links';
 import { validSection, type Section } from './section';
@@ -466,7 +466,13 @@ export type { Section, SectionAxis } from './section';
  * key and drops the three exit keys without a word, so it drills a plain exit and the next autosave erases the far-side
  * counterbore. So a v65 file must be refused by a v64 build.
  */
-export const CURRENT_VERSION = 65;
+/**
+ * v66 (fu 1093, bolt length spec §1): a hardware type may carry `bolt: { size, length }`, the declared bolt the Bolt and nut
+ * preset made it for; a Holes row whose linked bolt no longer fits says so. No step. Harm a v65 build would do: it rebuilds each
+ * type from the keys it knows, drops `bolt` without a word, and its next autosave erases the declaration for good, so a bolt the
+ * part outgrew is never flagged again and the wrong bolts get bought. So a v66 file must be refused by a v65 build.
+ */
+export const CURRENT_VERSION = 66;
 
 export class DocumentError extends Error {
   /**
@@ -1373,6 +1379,16 @@ function hardwareFields(t: Record<string, unknown>): { name: string; packSize: n
  * The browser's hardware LIBRARY (fu 405), validated on read: the same field rules as a document's types, but it holds NO marked
  * types (§2.1): an entry carrying a `biscuit`, `domino`, `dowel` or `cam` key is dropped. Ids through `takeRefId`, names deduped.
  */
+/** fu 1093: a valid bolt declaration (size `5/16` or `M8`, a finite length > 0), rebuilt from its two keys; else undefined (the FIELD
+ *  is dropped, the type kept, as the weight's rule). */
+function boltDeclaration(v: unknown): BoltDeclaration | undefined {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const o = v as Record<string, unknown>;
+  if (o.size !== '5/16' && o.size !== 'M8') return undefined;
+  if (typeof o.length !== 'number' || !Number.isFinite(o.length) || o.length <= 0) return undefined;
+  return { size: o.size, length: o.length };
+}
+
 export function validateHardwareLibrary(raw: unknown): HardwareType[] {
   const out: HardwareType[] = [];
   const seen = new Set<string>();
@@ -1382,7 +1398,8 @@ export function validateHardwareLibrary(raw: unknown): HardwareType[] {
     if (t.biscuit !== undefined || t.domino !== undefined || t.dowel !== undefined || t.cam !== undefined) continue;
     const f = hardwareFields(t);
     if (!f) continue;
-    out.push({ id: takeRefId(t.id, seen), name: f.name, packSize: f.packSize, pricePerPack: f.price, ...(f.weight !== undefined ? { weight: f.weight } : {}) });
+    const bolt = boltDeclaration(t.bolt);
+    out.push({ id: takeRefId(t.id, seen), name: f.name, packSize: f.packSize, pricePerPack: f.price, ...(bolt ? { bolt } : {}), ...(f.weight !== undefined ? { weight: f.weight } : {}) });
   }
   return dedupeNames(out);
 }
@@ -1444,7 +1461,9 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
     // The cam marker (schema 54, fu 600): exactly `true`, once per DOCUMENT, the first type keeps it; anything else drops the FIELD.
     const camMarker = t.cam === true && !camMarked;
     if (camMarker) camMarked = true;
-    out.push({ id: takeRefId(t.id, seen), name: f.name, packSize: f.packSize, pricePerPack: f.price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}), ...(dowelMarker !== undefined ? { dowel: dowelMarker } : {}), ...(camMarker ? { cam: true as const } : {}), ...(f.weight !== undefined ? { weight: f.weight } : {}) });
+    // The bolt declaration (schema 66, fu 1093): not a marker, so no once-per-value rule; malformed drops the FIELD.
+    const bolt = boltDeclaration(t.bolt);
+    out.push({ id: takeRefId(t.id, seen), name: f.name, packSize: f.packSize, pricePerPack: f.price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}), ...(dowelMarker !== undefined ? { dowel: dowelMarker } : {}), ...(camMarker ? { cam: true as const } : {}), ...(bolt ? { bolt } : {}), ...(f.weight !== undefined ? { weight: f.weight } : {}) });
   }
   return dedupeNames(out);
 }
