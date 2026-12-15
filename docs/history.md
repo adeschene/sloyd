@@ -9677,3 +9677,24 @@ reused and never repriced. The review found that a library name spelled differen
 and flipped the Hinge default again; the bolt preset now matches names ignoring case throughout. The browser check found
 that fu 1090's check had written `5/16" nuts` into the user's library through a Materials & prices price edit (such edits
 auto-write to the library); it was removed. Merged `fc78667e`, DEPLOYED as `index-B8wxYNuH.js`.
+
+## fu 1093: a bolt type declares its length (2026-12-15)
+
+Picked as the last open residue of fu 1090. The follow-up said flagging a stale bolt needed a stored marker; checked as a
+hypothesis, it held: inv 55 says a type's name is never parsed, and the name was the only place the length lived. The user
+chose a schema bump over relaxing that rule (SCHEMA 66): `HardwareType.bolt: { size, length }`, a declaration rather than a
+counted marker. `boltFit` judges it against the row (too short for the washer and nut, or standing out past the far
+counterbore AND longer than the preset's own pick, so a still-fitting bolt never nags), and the Holes note offers
+`Use X bolts`, one edit. The builder check settled two calls (a type declaring another bolt is never reused for this one; a
+bolt type is named in its own system). Before review, Materials & prices' Save was found to rebuild types from named keys and
+drop the declaration; the review found the library's `Differs` note could not be cleared once the preset declared an adopted
+entry. The VPS rebooted mid-round (scratchpad, dev server and the user's tunnel lost; the suite re-run). Merged `7166838f`,
+DEPLOYED as `index-BlFo1P-u.js`. Residue 1095, 1096.
+
+## fu 1095 and 1096: the bolt note in the bolt's own system; a minted name beside a library entry (2026-12-15)
+
+1095 was a wording question the review raised: after a units switch the note read in the project's units while the type
+its button made was named in the bolt's own (`Use 1-3/16" bolts` making `M8 × 30 mm hex bolts`). The user picked the bolt's
+own system, and spec §4 was amended. 1096 (Claude's call): a bolt type minted beside a library entry that declares another
+bolt took that entry's name, which Materials & prices flags as a clash; it now takes `<name> (1)`, matched by name key as the
+clash is. Merged `809b6f9d`, DEPLOYED as `index-Cg84i23U.js`, no schema change.
