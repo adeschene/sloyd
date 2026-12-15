@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, partGeometry } from './document';
 import { holeInStock, holeVoid, openPieces, pluggedEnds } from './holeFaults';
 import { holePieces, pieceRole, type Hole } from './holes';
+import { sectionCaps, type Section } from './section';
+import { chooseFace, slopeOf } from './lean';
 import { sharedOf } from './links';
 import { resolveBoard } from './shapes';
 import type { Board, HoleRow, Shape } from './types';
@@ -119,5 +121,72 @@ describe('holeVoid with plugged ends (spec §5)', () => {
     const v = holeVoid(b, h);
     expect(v).toHaveLength(1);
     expect(v[0]!.caps).toEqual([{ outer: v[0]!.walls[0] }, { outer: v[0]!.walls[1] }]);
+  });
+});
+
+describe('section caps over a plugged counterbore (spec §4)', () => {
+  type P3 = readonly [number, number, number];
+  const area = (poly: readonly P3[]) => {
+    let x = 0, y = 0, z = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i]!, b = poly[(i + 1) % poly.length]!;
+      x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    return Math.hypot(x, y, z) / 2;
+  };
+  const capArea = (b: Board, s: Section): number => {
+    const cap = sectionCaps(b, s);
+    return cap ? (cap.pieces as P3[][]).reduce((t, p) => t + area(p), 0) : 0;
+  };
+  // The 30 x 12 x 0.75 side lies flat (length X, thickness Y); its first hole is at x = 2, bored down from the top face. The
+  // plane x = 2 is square to the row's `along` axis and passes through the hole's centre.
+  const AT: Section = { axis: 'side', at: 2, flip: false };
+  const SLAB = 12 * 0.75;
+  const BORE = (3 / 16) * 0.375;      // bore: 3/16 wide, 3/8 deep (0.75 - the 3/8 counterbore)
+  const HEAD = (3 / 8) * 0.375;       // counterbore: 3/8 wide, 3/8 deep
+  it('unplugged: the head and the bore are both cut out of the cap, as today', () => {
+    expect(capArea(side([ROW]), AT)).toBeCloseTo(SLAB - BORE - HEAD, 6);
+  });
+  it('plugged head: the cap keeps the wood over the step, only the bore (3/16) is cut below it', () => {
+    expect(capArea(side([{ ...ROW, plug: true }]), AT)).toBeCloseTo(SLAB - BORE, 6);
+  });
+  it('a plugged exit counterbore: the far-side piece is solid too (head open, bore 1/4 deep)', () => {
+    expect(capArea(side([EXIT]), AT)).toBeCloseTo(SLAB - (3 / 16) * 0.25 - HEAD - (3 / 8) * 0.125, 6);
+    expect(capArea(side([{ ...EXIT, exitPlug: true }]), AT)).toBeCloseTo(SLAB - (3 / 16) * 0.25 - HEAD, 6);
+    expect(capArea(side([{ ...EXIT, plug: true, exitPlug: true }]), AT)).toBeCloseTo(SLAB - (3 / 16) * 0.25, 6);
+  });
+  it('a toggle of plug gives a different cap on the same board id (the slice cache keys on the flag)', () => {
+    const a = capArea(side([ROW]), AT), b = capArea(side([{ ...ROW, plug: true }]), AT), c = capArea(side([ROW]), AT);
+    expect(b).toBeGreaterThan(a + HEAD / 2);
+    expect(c).toBeCloseTo(a, 12);
+  });
+  it('a plug over a hole that is not in stock draws open, as today (a plug never hides a fault)', () => {
+    // the 3/8 counterbore 7/16 deep on a 0.75 part, bore 3/16 through, but placed 0.1 from the edge: the head breaks out.
+    const row: HoleRow = { ...ROW, inset: 0.1, station: 2 };
+    const open = capArea(side([row]), AT);
+    expect(capArea(side([{ ...row, plug: true }]), AT)).toBeCloseTo(open, 12);
+    expect(open).toBeLessThan(SLAB);
+  });
+  describe('a leaning part (buildLeaningPieces)', () => {
+    const T12 = slopeOf(12), T8 = slopeOf(8);
+    const leg = (rows: HoleRow[]): Board => {
+      const base = createBoard({ id: 'lean-leg', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', position: [1.25, 0.5, -2.75], holes: rows });
+      return { ...base, lean: { x: T12, z: T8, face: chooseFace(base, T12, T8) } };
+    };
+    const rowOf = (over: Partial<HoleRow>): HoleRow => ({ id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 10, count: 1, pitch: 4, acrossFrom: 'min', inset: 0.75, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8, ...over });
+    // The head-only void as its own headless blind bore: an independent input for what the plug removes from the void.
+    const headOnly = rowOf({ head: undefined, headDiameter: undefined, headDepth: undefined, diameter: 3 / 8, depth: 3 / 8 });
+    it('the plugged cap equals the unplugged cap plus the head void, on sections that cut the hole', () => {
+      // sections swept over the hole's height; the cap must differ from the unplugged one (guard) on at least one
+      let cut = 0;
+      for (let at = 10.8; at <= 11.4; at += 0.05) {
+        const s: Section = { axis: 'top', at, flip: false };
+        const none = capArea(leg([]), s), open = capArea(leg([rowOf({})]), s), plugged = capArea(leg([rowOf({ plug: true })]), s), head = capArea(leg([headOnly]), s);
+        // unplugged void = head void + bore void (disjoint), so plugged = open + (none - head)
+        expect(plugged).toBeCloseTo(open + (none - head), 6);
+        if (plugged > open + 1e-6) cut += 1;
+      }
+      expect(cut).toBeGreaterThan(0);
+    });
   });
 });
