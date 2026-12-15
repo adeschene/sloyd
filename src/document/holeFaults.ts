@@ -591,6 +591,34 @@ function pieceBreaksOut(board: Board, h: Hole): { dim: Dimension; side: CutFrom 
   return null;
 }
 
+/** Every in-plane side of its face a SQUARE bore's circle runs past (`pieceBreaksOut`'s tests, both sides of both dimensions;
+ *  tangent allowed). Open holes spec §4 (fu 331): `breaksOut` reports the first only; an open notch must cross exactly one. */
+export function crossedEdges(board: Board, h: Hole): { dim: Dimension; side: CutFrom }[] {
+  const out: { dim: Dimension; side: CutFrom }[] = [];
+  for (const i of inPlane(h)) {
+    const d = DIMENSION_ORDER[i]!;
+    if (h.centre[i]! - h.radius < -HOLE_EPS) out.push({ dim: d, side: 'min' });
+    if (h.centre[i]! + h.radius > board[d] + HOLE_EPS) out.push({ dim: d, side: 'max' });
+  }
+  return out;
+}
+
+/**
+ * THE open-notch predicate (open holes spec §4, §5; fu 331): the edge an OPEN hole opens at, or null. An open hole (`h.open`:
+ * set only on an `openPlain` row's holes, so untilted, headless and pointless) that is not a cam pair's (`mate`), crosses
+ * exactly ONE in-plane edge, and keeps its centre on the face along that edge's dimension (a centre ON the edge is a
+ * half-hole; past it, a sliver). Pure geometry of the hole and the part's size, so every drawing reader may read it (memo-safe
+ * under `geometryKey`); the fault exemption in `holeFaults` adds the part's bands, its cam rows and an end-cut entry.
+ */
+export function openNotch(board: Board, h: Hole): { dim: Dimension; side: CutFrom } | null {
+  if (h.open !== true || h.mate !== undefined || h.head !== undefined || h.point !== undefined || tiltedHole(h)) return null;
+  const edges = crossedEdges(board, h);
+  if (edges.length !== 1) return null;
+  const e = edges[0]!;
+  const c = h.centre[DIMENSION_ORDER.indexOf(e.dim)]!;
+  return c >= -HOLE_EPS && c <= board[e.dim] + HOLE_EPS ? e : null;
+}
+
 /** A tilted bore (exact, spec §6.3): per in-plane dimension i, the bore's extent is its two end curves' — the mouth
  *  ellipse `c_i ± r·√(1 + m_i²)` and the exit ellipse (the same half-extent) or the bottom disc (`r·√(1 − m_i²/L²)`)
  *  about `c_i + reach·m_i` — tangent allowed. A bore leaving by a side below the mouth (its exit or bottom past it) is
@@ -794,6 +822,14 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
   const others = all.slice(mineCount);
   const checks = stockChecks(board);
   const partners = opts?.camPairs === false ? undefined : camPartners([...mine, ...others]);
+  // Open holes spec §4 (fu 331): a cam-paired hole takes no exemption, whatever `camPairs` asks of meets-hole.
+  const paired = mine.some((h) => h.open) ? (partners ?? camPartners([...mine, ...others])) : null;
+  // The edge an open hole may cross without a fault: `openNotch`'s, on an unbanded side, not cam-paired, not entering an end cut.
+  const exempt = (h: Hole, e: CutEntry | null): { dim: Dimension; side: CutFrom } | null => {
+    if (!h.open || e !== null || paired?.has(h)) return null;
+    const edge = openNotch(board, h);
+    return edge && !board.bands.some((b) => b.side.across === edge.dim && b.side.from === edge.side) ? edge : null;
+  };
   // Each hole's entry, once (`row` may not be on the board: its own count decides; the others are the board's rows).
   const entries = new Map<Hole, CutEntry | null>([
     ...mine.map((h) => [h, entryOf(checks, h, row.count === 1)] as const),
@@ -809,7 +845,7 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
   for (const h of mine) {
     const e = entries.get(h) ?? null;
     const edge = breaksOut(board, h, e);
-    if (edge) out.push({ index: h.index, kind: 'breaks-out', edge });
+    if (edge && !exempt(h, e)) out.push({ index: h.index, kind: 'breaks-out', edge });
     const curve = intoCurve(board, h, e);
     if (curve) out.push({ index: h.index, kind: 'breaks-out', curve });
     if (offFlat(checks, h, e?.cut, e)) out.push({ index: h.index, kind: 'off-flat' });
