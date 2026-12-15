@@ -9627,3 +9627,15 @@ five-piece envelope tripled meets-hole on pointed shelf-pin rows (42 → 135 ms 
 already 7× flat for want of a broad phase; caching each envelope per call and skipping pairs by a capsule box brought it
 to 12.7 ms, with a perf guard. Countersinks keep their mouth cylinder (noted). Merged `7a7078f4`, DEPLOYED as
 `index-DB3ztnez.js`.
+
+## fu 1079: points on tilted rows (2026-12-15)
+
+Next after fu 1080. Tilted blind rows are real (rung sockets, dowelled legs, dowelled miters) and a twist bit's cone runs
+0.23" past a ¾" socket's depth, so a point that could not be set left breakthroughs unjudged. The point now runs along the
+bit from the bottom disc; the one subtle rule is that a point piece STARTS square to the bit, never on the face-plane
+ellipse every other tilted piece starts on, so every tilted reader of a piece's start asks `pieceRole`. Tilted too-deep takes
+the deeper of the apex and the downhill rim. Plans draws the cone's true silhouette (in a view along the tilt the cylinder's
+generators would be wrong). Mutation testing found three conservative widenings no test caught (a slid slice start in
+breaks-out, off-flat and the prism); each got a case that only the widening faults. In the browser check Claude's script
+closed overlays by clicking every "✕" on the page, which deleted the four hole rows; the user saw a plain leg, and the
+store's undo restored them. The user: "Points look right". Merged `c98dffa2`, DEPLOYED as `index-DS3vmDCM.js`.
