@@ -332,3 +332,15 @@ export const HINGE_LINK_NEW = 'New Hinge type';
 export const HINGE_LINK_NONE = "Don't link";
 /** The choice that links the cup to an existing type, named as stored (never parsed, inv 55). Draft words (copy review fu 1014). */
 export const hingeLinkTo = (type: string) => `Link to ${type}`;
+
+/*
+ * ---- Bolt and nut hardware (fu 1090). Draft words (copy review owed). ----
+ */
+/** The hex bolt type a Bolt and nut row brings, e.g. `5/16" × 1" hex bolts` (metric `M8 × 25 mm hex bolts`). The size word is fixed;
+ *  the length goes through `formatLength` with the document's units (inv 52). The `×` is U+00D7. */
+export const boltTypeName = (length: number, units: Units, metric: boolean) =>
+  `${metric ? 'M8' : '5/16"'} × ${formatLength(length, units)} hex bolts`;
+/** The nut type a Bolt and nut row brings: `5/16" nuts` (metric `M8 nuts`). */
+export const nutTypeName = (metric: boolean) => (metric ? 'M8 nuts' : '5/16" nuts');
+/** The washer type a Bolt and nut row brings: `5/16" washers` (metric `M8 washers`). */
+export const washerTypeName = (metric: boolean) => (metric ? 'M8 washers' : '5/16" washers');
