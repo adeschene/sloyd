@@ -472,7 +472,13 @@ export type { Section, SectionAxis } from './section';
  * type from the keys it knows, drops `bolt` without a word, and its next autosave erases the declaration for good, so a bolt the
  * part outgrew is never flagged again and the wrong bolts get bought. So a v66 file must be refused by a v65 build.
  */
-export const CURRENT_VERSION = 66;
+/**
+ * v67 (fu 1084, plug wood spec §2): a plugged row may carry `plugMaterial`, the plugs' solid wood (absent: the part's own). No
+ * step. Harm a v66 build would do: `validateHoleRows` rebuilds each row key by key and drops `plugMaterial` without a word, so
+ * the Plugs block quietly goes back to the part's wood and the next autosave erases the pick for good. So a v67 file must be
+ * refused by a v66 build.
+ */
+export const CURRENT_VERSION = 67;
 
 export class DocumentError extends Error {
   /**
@@ -752,7 +758,7 @@ function validateAngleCuts(raw: unknown, board: Pick<Board, Dimension>): AngleCu
  * station, pitch or inset; along === face; an unknown dimension or side. A FAULTED but well-formed row (holeFaults) is
  * KEPT: no stored value changes on load. Ids are scoped to this board, or this shape (invariant 33).
  */
-function validateHoleRows(raw: unknown): HoleRow[] {
+function validateHoleRows(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): HoleRow[] {
   if (!Array.isArray(raw)) return [];
   const out: HoleRow[] = [];
   const seen = new Set<string>();
@@ -796,6 +802,11 @@ function validateHoleRows(raw: unknown): HoleRow[] {
     // counterbore is a STRAY key, dropped (the row kept): the store never writes one (`PLUG_NOT_COUNTERBORE`).
     if (r.plug !== undefined && r.plug !== true) continue;
     const plug: Pick<HoleRow, 'plug'> = r.plug === true && r.head === 'counterbore' ? { plug: true } : {};
+    // Schema 67 (plug wood spec §2, fu 1084): a non-string `plugMaterial` drops the ROW; one on a row that keeps no plug is a
+    // STRAY key, dropped; an unknown or non-solid id drops the KEY, the row kept (a loose tenon `material`'s rule, fu 900, 1067).
+    if (r.plugMaterial !== undefined && typeof r.plugMaterial !== 'string') continue;
+    const plugWood: Pick<HoleRow, 'plugMaterial'> = plug.plug === true && typeof r.plugMaterial === 'string' && known.has(r.plugMaterial)
+      && materialKind(r.plugMaterial) === 'solid' ? { plugMaterial: r.plugMaterial } : {};
     const row: Omit<HoleRow, 'id'> = {
       face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
@@ -805,7 +816,7 @@ function validateHoleRows(raw: unknown): HoleRow[] {
     out.push({
       id: takeId(r.id, seen), face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
-      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...plug,
+      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...plug, ...plugWood,
     });
   }
   return out;
@@ -1749,7 +1760,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const curves = allCurves.filter((c) => !profileOf(c));
   const moved = allCurves.flatMap((c) => { const p = profileOf(c); return p ? [{ id: c.id, ...p }] : []; });
   // Holes validate FIRST: a hardware link resolves against these rows' final ids (takeId keeps the FIRST of a duplicate).
-  const holes = validateHoleRows(b.holes);
+  const holes = validateHoleRows(b.holes, known);
   return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}), ...(rectTenons ? { rectTenons } : {}), ...(mortises ? { mortises } : {}), ...(miterSlots ? { miterSlots } : {}), ...(miterKeys ? { miterKeys } : {}), ...(biscuitSlots ? { biscuitSlots } : {}), ...(glueUp ? { glueUp } : {}) } };
 }
 

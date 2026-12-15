@@ -73,7 +73,7 @@ import { newCamType, type HardwareTarget } from '../document/hardware';
 import { camPairRows } from '../document/camBolt';
 import { boltHardwarePlan, boltRelinkPlan, withBoltDeclarations } from '../document/boltHardware';
 import type { BiscuitSize } from '../document/types';
-import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT } from '../document/types';
+import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, materialKind } from '../document/types';
 import { copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
 import { honouredHoles } from '../document/holeFaults';
 import { withinTiltBound } from '../document/holeTilt';
@@ -130,7 +130,7 @@ function storedTilt(r: HoleRow): HoleRow {
 /** The stored form of a row's head (counterbores spec §3.1): the head keys (and the three exit keys) are present together or not at all, so an
  *  explicit `undefined` key is removed (`storedTilt`'s twin). */
 function storedHead(r: HoleRow): HoleRow {
-  const keys = ['head', 'headDiameter', 'headDepth', 'headAngle', 'plug', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth'] as const;
+  const keys = ['head', 'headDiameter', 'headDepth', 'headAngle', 'plug', 'plugMaterial', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth'] as const;
   if (!keys.some((k) => k in r && r[k] === undefined)) return r;
   const out = { ...r };
   for (const k of keys) if (k in out && out[k] === undefined) delete out[k];
@@ -144,18 +144,29 @@ export const TILT_ON_HEAD = 'Remove the counterbore or countersink before tiltin
 export const HEAD_MALFORMED = "That counterbore or countersink isn't valid.";
 /** addHoleRows' and updateHoleRow's plug refusal (plugs spec §2, fu 573), verbatim; the loader drops a stray `plug`. */
 const PLUG_NOT_COUNTERBORE = 'Only a counterbore takes a plug.';
+/** The plug wood refusal (plug wood spec §3, fu 1084), verbatim (approved). */
+const PLUG_WOOD_NOT_SOLID = 'A plug is cut from solid wood.';
 /**
  * A row's plug as the store writes it (plugs spec §2): `next` unchanged when its plug is legal (absent, or `true` on a
  * counterbore); with the plug CLEARED when the stored row `cur` was a plugged counterbore and the edit changes or removes
  * the head (the user's ruling: the plug goes with the counterbore); else the refusal.
  */
-function plugged<R extends Omit<HoleRow, 'id'>>(next: R, cur?: HoleRow): R | string {
-  if (next.plug === undefined || (next.plug === true && next.head === 'counterbore')) return next;
-  if (next.plug === true && cur?.plug === true && cur.head === 'counterbore' && next.head !== 'counterbore') {
+function plugged<R extends Omit<HoleRow, 'id'>>(next: R, cur: HoleRow | undefined, catalogIds: readonly string[]): R | string {
+  let out: R;
+  if (next.plug === undefined || (next.plug === true && next.head === 'counterbore')) out = next;
+  else if (next.plug === true && cur?.plug === true && cur.head === 'counterbore' && next.head !== 'counterbore') {
     const { plug: _p, ...rest } = next;
+    out = rest as R;
+  } else return PLUG_NOT_COUNTERBORE;
+  // Plug wood spec §3 (fu 1084): the wood goes with the plug (unticked, or cleared with its counterbore), so a re-plug starts
+  // at `Same as the part`; a NEW or changed pick that is not a solid material of the catalog is refused.
+  if (out.plugMaterial === undefined) return out;
+  if (out.plug !== true) {
+    const { plugMaterial: _w, ...rest } = out;
     return rest as R;
   }
-  return PLUG_NOT_COUNTERBORE;
+  if (out.plugMaterial !== cur?.plugMaterial && (!catalogIds.includes(out.plugMaterial) || materialKind(out.plugMaterial) !== 'solid')) return PLUG_WOOD_NOT_SOLID;
+  return out;
 }
 /** Far-side counterbore refusals (fu 572, spec §3, §4), verbatim; the loader drops the same rows. */
 const EXIT_NOT_THROUGH = 'Only a through hole can be counterbored on the far side.';
@@ -3378,9 +3389,10 @@ export const useStore = create<StoreState>((set, get) => {
       for (const r of rows) {
         const refused = headRefusal(r);
         if (refused) return refused;
-        if (typeof plugged(r) === 'string') return PLUG_NOT_COUNTERBORE;
+        const p = plugged(r, undefined, catalogOf(get().doc).ids);
+        if (typeof p === 'string') return p;
       }
-      const added = rows.map((r) => ({ ...storedHead(storedTilt(copyHoleRow(r as HoleRow))), id: nextId() }));
+      const added = rows.map((r) => ({ ...storedHead(storedTilt(copyHoleRow(plugged(r, undefined, catalogOf(get().doc).ids) as HoleRow))), id: nextId() }));
       const zone = holesZoneRefusal(get().doc, board, added); // dovetails spec §3.6
       if (zone) return zone;
       const slot = slotRefusal(get().doc, board, { ...board, holes: [...board.holes, ...added] }); // splined miters spec §4
@@ -3420,7 +3432,7 @@ export const useStore = create<StoreState>((set, get) => {
         if (!tiltWithin(next)) return HOLE_TILT_PAST_BOUND;
         const headRefused = headRefusal(next, cur);
         if (headRefused) return headRefused;
-        const plug = plugged(next, cur);
+        const plug = plugged(next, cur, catalogOf(get().doc).ids);
         if (typeof plug === 'string') return plug;
         const after: HoleRow = { ...storedHead(storedTilt(copyHoleRow(plug as HoleRow))), id: rowId };
         if (!sameHoleRow(cur, after)) changed.set(rowId, after); // a no-op edit pushes no undo entry (invariant 4)

@@ -149,6 +149,8 @@ export function materialUses(doc: Pick<SloydDocument, 'boards' | 'definitions' |
     for (const m of ('mortises' in b ? (b as Board).mortises ?? [] : [])) if (m.material !== undefined) out.add(m.material);
     // A mortise's pegs' wood (peg wood spec P1, fu 1067) likewise.
     for (const m of ('mortises' in b ? (b as Board).mortises ?? [] : [])) if (m.pegMaterial !== undefined) out.add(m.pegMaterial);
+    // A plugged row's picked plug wood (plug wood spec §1, fu 1084) likewise.
+    for (const r of ('holes' in b ? (b as Board).holes ?? [] : [])) if (r.plugMaterial !== undefined) out.add(r.plugMaterial);
     // A rect tenon's picked wedge wood (fu 1053, schema 56 spec W4) likewise.
     for (const t of ('rectTenons' in b ? (b as Board).rectTenons ?? [] : [])) if (t.wedgeMaterial !== undefined) out.add(t.wedgeMaterial);
   }
@@ -159,6 +161,7 @@ export function materialUses(doc: Pick<SloydDocument, 'boards' | 'definitions' |
     for (const m of s.mortises ?? []) if (m.material !== undefined) out.add(m.material);
     for (const m of s.mortises ?? []) if (m.pegMaterial !== undefined) out.add(m.pegMaterial);
     for (const t of s.rectTenons ?? []) if (t.wedgeMaterial !== undefined) out.add(t.wedgeMaterial);
+    for (const r of s.holes ?? []) if (r.plugMaterial !== undefined) out.add(r.plugMaterial);
   }
   for (const t of doc.bandTypes ?? []) if (t.kind === 'solid') out.add(t.material);
   return out;

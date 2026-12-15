@@ -782,6 +782,15 @@ describe('the Plugs block (fu 573, plugs spec §4)', () => {
     render(<CutList onClose={() => {}} />);
     expect(screen.queryByRole('region', { name: 'Plugs' })).toBeNull();
   });
+  it('a picked plug wood (fu 1084) names its row; a second, unpicked row keeps the part\'s wood', () => {
+    const doc = shelf(true);
+    const b = doc.boards[0] as Board;
+    useStore.getState().replaceDocument({ ...doc, boards: [{ ...b, material: 'maple', holes: [{ ...b.holes[0]!, plugMaterial: 'walnut' }, { ...b.holes[0]!, id: 'r2', inset: 3 }] }] });
+    render(<CutList onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Plugs' });
+    expect(within(section).getByText(/^4 × 3\/8" dia × 1\/2" long, Walnut, cut with/)).toBeInTheDocument();
+    expect(within(section).getByText(/^4 × 3\/8" dia × 1\/2" long, Maple, cut with/)).toBeInTheDocument();
+  });
 });
 
 describe('the stale-dovetail warning (fu 514)', () => {
