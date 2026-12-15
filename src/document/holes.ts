@@ -52,7 +52,7 @@ export function openPlain(r: Pick<HoleRow, 'tiltAlong' | 'tiltAcross' | 'head' |
 }
 
 /** Tapered sockets spec §3 (fu 449): the steepest included taper, in degrees. */
-export const TAPER_MAX = 20;
+const TAPER_MAX = 20;
 
 /** Whether `x` is a storable taper: a finite number of degrees above 0 and at most `TAPER_MAX`. */
 export function validTaper(x: unknown): x is number {
@@ -841,8 +841,41 @@ function radiusAt(h: Hole, t: number): number {
 /** A reamed bore's radius (fu 449, tapered sockets spec §3, §4) at `s` inches ALONG THE UNIT BIT from the mouth centre: `R − k·s`.
  *  NOT clamped at the mouth: a tilted bore's slid mouth ring reaches behind the mouth centre's square disc on its uphill side
  *  (s < 0), where the reamed cone is wider than R. A straight hole's is its radius. The ONE reader of `Hole.taper`. */
-export function radiusAlong(h: Pick<Hole, 'radius' | 'taper'>, s: number): number {
+function radiusAlong(h: Pick<Hole, 'radius' | 'taper'>, s: number): number {
   return h.taper === undefined ? h.radius : h.radius - h.taper * s;
+}
+
+/**
+ * A REAMED bore's two silhouette generators seen along `toward` (fu 449, tapered sockets spec §4), board-local, each from its
+ * crossing of the mouth plane to the far face (through) or to `depth` along the bit (blind). With b̂ the unit bit the cone is
+ * `X(σ) = c + σ·b̂ + (R − kσ)·ρ̂`, outward normal `ρ̂ + k·b̂` on the generator at ρ̂, a silhouette where that is square to the view
+ * d: with `e = d − (d·b̂)b̂`, `cos θ = −k(b̂·d)/|e|` (`tiltedPointLines`' rule). The end crossings are linear in σ. None looking
+ * down the bit, or when |cos θ| > 1. THE one home of the cone's silhouette, read by Plans and the cut-list diagram.
+ */
+export function coneSilhouettes(h: Hole, toward: readonly number[]): [V3, V3][] {
+  const k = h.taper ?? 0;
+  const L = Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+  const b: V3 = [h.bit[0] / L, h.bit[1] / L, h.bit[2] / L];
+  const N: V3 = [0, 0, 0]; N[frameOf(h).a] = h.dir;
+  const tn = Math.hypot(toward[0]!, toward[1]!, toward[2]!);
+  const d: V3 = [toward[0]! / tn, toward[1]! / tn, toward[2]! / tn];
+  const db = dot(b, d);
+  const e: V3 = [d[0] - db * b[0], d[1] - db * b[1], d[2] - db * b[2]];
+  const en = Math.hypot(e[0], e[1], e[2]);
+  const co = en <= 1e-12 ? Infinity : (-k * db) / en;
+  if (!(Math.abs(co) <= 1)) return [];
+  const w1: V3 = [e[0] / en, e[1] / en, e[2] / en];
+  const w2: V3 = [b[1] * w1[2] - b[2] * w1[1], b[2] * w1[0] - b[0] * w1[2], b[0] * w1[1] - b[1] * w1[0]];
+  const si = Math.sqrt(1 - co * co);
+  const bN = dot(b, N);
+  return [1, -1].map((sg): [V3, V3] => {
+    const rho: V3 = [co * w1[0] + sg * si * w2[0], co * w1[1] + sg * si * w2[1], co * w1[2] + sg * si * w2[2]];
+    const rN = dot(rho, N);
+    // (X(σ) − c)·N = q: σ·(b̂·N) + (R − kσ)(ρ̂·N) = q, so σ = (q − R·ρ̂·N) / (b̂·N − k·ρ̂·N).
+    const at = (q: number) => (q - h.radius * rN) / (bN - k * rN);
+    const X = (s: number): V3 => [0, 1, 2].map((i) => h.centre[i]! + s * b[i]! + (h.radius - k * s) * rho[i]!) as V3;
+    return [X(at(0)), X(h.through ? at(h.reach * L * bN) : h.depth)];
+  });
 }
 
 /** A hole's widest radius (fu 449): its radius, or a TILTED reamed bore's mouth ring at its uphill extreme, `R / (1 − k·L·m)`

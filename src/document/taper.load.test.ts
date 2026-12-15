@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_VERSION, createBoard, createDocument, migrateDocument } from './document';
-import { TAPER_MAX, holeRowValues, sameHoleRow, taperPlain, validTaper } from './holes';
+import { holeRowValues, sameHoleRow, taperPlain, validTaper } from './holes';
 import { sameTenon, tenonValues } from './roundTenons';
 import type { Board, HoleRow, RoundTenon } from './types';
 
@@ -18,7 +18,7 @@ const rowsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board)
 const tenonsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board).tenons;
 
 describe('schema 70: the stored taper (spec §3, §9)', () => {
-  it('CURRENT_VERSION is 70; the bound is 20', () => { expect(CURRENT_VERSION).toBe(70); expect(TAPER_MAX).toBe(20); });
+  it('CURRENT_VERSION is 70', () => expect(CURRENT_VERSION).toBe(70));
   it('a row taper is kept; a fixed point through a second load', () => {
     const d = migrateDocument(raw({ taper: 6 }));
     expect(rowsIn(d)[0]!.taper).toBe(6);

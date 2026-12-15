@@ -978,7 +978,11 @@ function mortised(body: Body, mortises: readonly MortiseShape[]): boolean {
 function ringDisc(h: Hole, t: number): [V3, number] {
   if (!tiltedHole(h)) return [h.centre, h.radius];
   const b = h.bit;
-  return [[h.centre[0] + t * b[0], h.centre[1] + t * b[1], h.centre[2] + t * b[2]], h.radius * Math.hypot(b[0], b[1], b[2])];
+  const c: V3 = [h.centre[0] + t * b[0], h.centre[1] + t * b[1], h.centre[2] + t * b[2]];
+  // A TILTED reamed bore's ring (fu 449) is no ellipse centred on the bit's line: the circle round that centre through its
+  // farthest vertex holds it.
+  if (h.taper !== undefined) return [c, Math.max(...holeRing(h, t).map((p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]))) + HOLE_EPS];
+  return [c, h.radius * Math.hypot(b[0], b[1], b[2])];
 }
 
 /**
@@ -1662,7 +1666,13 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     // vertex k shares ring vertex k's angle about the bit, so each quad is ruled along the bit.
     const far = !tilt ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
     const plan = planFor([...top, ...far]);
-    band(top, far, wallNormal, radialFacet, plan);
+    if (h.taper !== undefined) {
+      // A reamed bore (fu 449, tapered sockets spec §4): a cone narrowing along the unit bit, its true normals into the air,
+      // inward with a component back toward the mouth: (inward − k·into) / √(1 + k²), as the countersink's (slope −k).
+      const m = Math.hypot(1, h.taper);
+      const coneNormal = (p: V3): V3 => { const n = inward(p); return vecOf([0, 1, 2].map((i) => (n[i]! - h.taper! * into[i]!) / m) as V3); };
+      band(top, far, coneNormal, coneNormal, plan);
+    } else band(top, far, wallNormal, radialFacet, plan);
     if (pointPiece) pointBottom(far, pointPiece);
     else if (!h.through) disc(far, plan);
   }

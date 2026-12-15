@@ -2,7 +2,7 @@ import type { BandType, Board } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
-import { camGroove, camGrooveRims, camLoop, FLOOR_SNAP, HOLE_EPS, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type Hole } from './holes';
+import { camGroove, camGrooveRims, camLoop, coneSilhouettes, FLOOR_SNAP, HOLE_EPS, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type Hole } from './holes';
 import { boxPlanes, cutEntry, holeInStock, notchLines, openNotch, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { fromWorld, toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
@@ -50,6 +50,9 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
   const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
   // Per hole: its rims, then its wall silhouettes; the sheet takes every hole's rims first, then every wall.
   const lines = holes.map((h): { rims: Line[]; walls: Line[] } => {
+    // A reamed bore (fu 449, tapered sockets spec §4), square or tilted: its own rims and cone silhouettes. One entering
+    // through an end cut keeps the straight paths' cut mouth (a residue: the cone drawn as its mouth cylinder there).
+    if (h.taper !== undefined && !h.mate && !(b.angleCuts.length > 0 && cutEntry(b, h))) return taperedLines(b, h, P, toward, inside(h));
     if (h.mate && !h.head && !tiltedHole(h)) return h.mate.role === 'cam' ? boltLines(h, P, toward, inside(h)) : camLines(h, P, toward, inside(h));
     if (tiltedHole(h)) {
       const l = tiltedLines(h, P, toward, inside(h), b.angleCuts.length > 0 ? cutEntry(b, h) : null);
@@ -451,6 +454,43 @@ function tiltedPointLines(h: Hole, P: ToWorld, toward: readonly number[], clean:
   const w2 = cross(b, w1);
   const si = Math.sqrt(1 - co * co);
   return [1, -1].map((s) => ({ A: [0, 1, 2].map((i) => C[i]! + h.radius * (co * w1[i]! + s * si * w2[i]!)) as Vec3, E: apex, row: h.row }));
+}
+
+/**
+ * A REAMED bore's lines (fu 449, tapered sockets spec §4), square or tilted, in world coordinates (`P` is rigid): the mouth rim
+ * and the far rim (a through bore's on the far face; a blind bottom square to the bit, hidden as ever under `clean`), each as its
+ * ring's chords or, edge-on (ruling R2), the ONE segment between its extreme vertices; then the two silhouette generators
+ * (`coneSilhouettes`), hidden as a clean hole's walls are.
+ */
+function taperedLines(board: Board, h: Hole, P: ToWorld, toward: readonly number[], clean: boolean): { rims: Line[]; walls: Line[] } {
+  const rims: Line[] = [];
+  const walls: Line[] = [];
+  const a = DIMENSION_ORDER.indexOf(h.axis);
+  const C = P(h.centre);
+  const minus = (p: readonly number[], q: readonly number[]): Vec3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
+  const unit = (p: readonly number[]): Vec3 => { const m = Math.hypot(p[0]!, p[1]!, p[2]!); return [p[0]! / m, p[1]! / m, p[2]! / m]; };
+  const b = unit(minus(P([h.centre[0] + h.bit[0], h.centre[1] + h.bit[1], h.centre[2] + h.bit[2]]), C));
+  const ax: V3 = [h.centre[0], h.centre[1], h.centre[2]]; ax[a] += h.dir;
+  const N = minus(P(ax), C);                                  // the face normal, mouth toward the far face (unit: P is rigid)
+  const rings: { ring: Vec3[]; normal: Vec3 }[] = [{ ring: holeRing(h, 0, DRAWING_HOLE_SEGMENTS).map(P), normal: N }];
+  if (h.through) rings.push({ ring: holeRing(h, h.reach, DRAWING_HOLE_SEGMENTS).map(P), normal: N });
+  else if (!clean) rings.push({ ring: holeBottom(h, DRAWING_HOLE_SEGMENTS).map(P), normal: b });
+  for (const { ring, normal } of rings) {
+    const s = cross(normal, toward);
+    if (Math.abs(dot(normal, toward)) <= 1e-9 && Math.hypot(s[0], s[1], s[2]) > 0) {
+      let lo = ring[0]!, hi = ring[0]!;
+      for (const p of ring) { if (dot(p, s) < dot(lo, s)) lo = p; if (dot(p, s) > dot(hi, s)) hi = p; }
+      rims.push({ A: lo, E: hi, row: h.row });
+      continue;
+    }
+    for (let i = 0; i < ring.length; i += 1) rims.push({ A: ring[i]!, E: ring[(i + 1) % ring.length]!, row: h.row });
+  }
+  if (clean) return { rims, walls };
+  // The silhouettes in the part's own frame (`coneSilhouettes`, THE one home), the view carried back through the rigid map.
+  const o = fromWorld(board, [0, 0, 0]);
+  const t = fromWorld(board, [toward[0]!, toward[1]!, toward[2]!]);
+  for (const [p, q] of coneSilhouettes(h, [t.length - o.length, t.width - o.width, t.thickness - o.thickness])) walls.push({ A: P(p), E: P(q), row: h.row });
+  return { rims, walls };
 }
 
 /** A square piece's world frame from mapped points only: centre C, axis A (mouth to far rim), the silhouette radial r (length

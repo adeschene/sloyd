@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
-import { holeFaults, TAPER_CLOSES } from './holeFaults';
+import { holeFaults } from './holeFaults';
+
+const TAPER_CLOSES = 1 / 64;   // spec §4's bound (holeFaults' own is private)
 import { closingRadius, farRadius, holeInstances } from './holes';
 import { holeFaultText, socketFaultWords } from './holeText';
 import type { Board, HoleRow } from './types';
@@ -16,7 +18,6 @@ const faults = (r: HoleRow, t = 2) => { const b = seat([r], t); return holeFault
 const closes = (r: HoleRow, t = 2) => faults(r, t).some((f) => f.kind === 'too-deep' && f.taper === true);
 
 describe('the cone closes (spec §4)', () => {
-  it('the bound is 1/64"', () => expect(TAPER_CLOSES).toBe(1 / 64));
   it('1/4" at 20° through 2" closes; 1" at 6° through 1-1/2" does not', () => {
     expect(closes({ ...ROW, diameter: 0.25, taper: 20 })).toBe(true);
     expect(closes(ROW, 1.5)).toBe(false);

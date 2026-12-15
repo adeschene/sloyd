@@ -12,7 +12,7 @@ import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
 
 /** Fu 449 (tapered sockets spec §4): the smallest radius, in inches, a reamed bore may narrow to at its far end. */
-export const TAPER_CLOSES = 1 / 64;
+const TAPER_CLOSES = 1 / 64;
 
 export type HoleFaultKind = 'breaks-out' | 'off-flat' | 'meets-hole' | 'meets-mortise' | 'too-deep' | 'too-shallow';
 export interface FaultCurve { id: string; kind: CurveKind | null; profile?: ProfileKind }

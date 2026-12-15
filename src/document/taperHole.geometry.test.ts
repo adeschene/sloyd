@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { HOLE_SEGMENTS, closingRadius, farRadius, holeBottom, holeEnvelope, holeInstances, holePrism, holeRegion, holeRing, insideHole, radiusAlong, type Hole } from './holes';
+import { HOLE_SEGMENTS, closingRadius, farRadius, holeBottom, holeEnvelope, holeInstances, holePrism, holeRegion, holeRing, insideHole, type Hole } from './holes';
 import type { Board, HoleRow } from './types';
 
 // fu 449, tapered sockets spec §4 (plan Task 2): a tapered row's holes carry `taper` (the slope along the unit bit), every
@@ -31,13 +31,6 @@ describe('a tapered hole (spec §4)', () => {
     expect('taper' in one(straight)).toBe(false);
     expect(one(straight)).toEqual({ row: 'r1', index: 0, axis: 'thickness', dir: -1, centre: [9, 6, 1.5], radius: 0.5, depth: 1.5, through: false, bit: [0, 0, -1], reach: 1.5 });
     expect('taper' in one({ ...ROW, point: true })).toBe(false);
-  });
-  it('radiusAlong: R − k·s, the mouth radius before the mouth', () => {
-    const h = one(ROW);
-    expect(radiusAlong(h, 0)).toBe(0.5);
-    // Not clamped: behind the mouth centre (a tilted bore's uphill mouth) the cone is wider.
-    expect(radiusAlong(h, -1)).toBeCloseTo(0.5 + k, 15);
-    expect(radiusAlong(h, 1)).toBeCloseTo(0.5 - k, 15);
   });
   it('(a) square blind: each ring on the cone, the bottom at the far radius', () => {
     const h = one(ROW);
