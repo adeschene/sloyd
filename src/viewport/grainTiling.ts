@@ -6,6 +6,7 @@ import {
 } from '../document/document';
 import type { Board, Body, BodyFace, CurveCut, Hole, LocalArc, P2, Plane, Region, Span, StockChecks, V3 } from '../document/document';
 import type { BandType } from '../document/types';
+import { pluggedEnds, type PluggedEnds } from '../document/holeFaults';
 
 /** bodyMesh's options: `twins` (TEST-ONLY reference route) and the document's band types, which decide whether a mortise is
  *  CLEAN (`mortiseInStock`: a band strip it reaches is a fault); BoardMesh passes them. */
@@ -1190,6 +1191,9 @@ function notchOf(poly: readonly V3[], n: V3, ring: readonly V3[]): V3[] | null {
   return null;
 }
 
+/** No end of a hole plugged: what holeMesh and plugFacesMesh read for a part with no plugged row (fu 1085). */
+const NOT_PLUGGED: PluggedEnds = { head: false, exit: false };
+
 /** One hole-mesh vertex: position (centred), world normal, UV from the facet's plan (holeMesh's emit). */
 interface WallSink { out: { pos: number[]; nor: number[]; uv: number[] }; plan: FacePlan; extents: [number, number, number]; ou: number; ov: number }
 function putWall({ out, plan, extents, ou, ov }: WallSink, q: V3, nw: V3): void {
@@ -1306,11 +1310,12 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
   const back: V3 = [0, 0, 0];
   if (tilt) { back[0] = -bx; back[1] = -by; back[2] = -bz; } else back[a] = -h.dir;
   const backWorld = vecOf(back);
-  const disc = (ring: V3[], plan: Plane[][]) => {
+  // `nw` its normal: back toward the mouth by default; a plugged counterbore's cap on the bore (fu 1085) faces into it.
+  const disc = (ring: V3[], plan: Plane[][], nw: V3 = backWorld) => {
     const ringW = ring.map(offsetOf);
     for (const ps of plan) {
       const piece = ps.length === 0 ? ring : clip(ring, ps);
-      if (piece.length) emit(piece === ring ? ringW : piece.map(offsetOf), piece.map(() => backWorld), backWorld);
+      if (piece.length) emit(piece === ring ? ringW : piece.map(offsetOf), piece.map(() => nw), nw);
     }
   };
   const radialFacet = (mid: V3) => vecOf(inward(mid));
@@ -1608,7 +1613,14 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     const hasBore = bore.depth > HOLE_EPS;
     const boreTop = holeRing(bore, 0);
     const headTop = holeRing(head, 0);
-    if (head.tip !== undefined) {
+    // Fu 1085 (plug-drawn spec §2): a PLUGGED counterbore (pluggedEnds: the ONE decider; only ever a clean hole) draws no wall
+    // and no step: the plug fills it (its face disc is plugFacesMesh's), and the bore is closed where the plug sits by a disc
+    // facing into it (the plug's underside). Judged only when a row is plugged: every other hole runs today's code.
+    const plugged = board.holes.some((r) => r.plug || r.exitPlug) ? pluggedEnds(board, h, checks) : NOT_PLUGGED;
+    const toExit = vecOf(back.map((x) => -x + 0) as V3);
+    if (plugged.head) {
+      if (hasBore) disc(boreTop, planFor(boreTop), toExit);
+    } else if (head.tip !== undefined) {
       // A countersink's cone ends on the bore's mouth ring: the SAME vertex array. Its true normals point into the air,
       // inward with an axial component back toward the mouth: (inward + slope·dir·e_a) / √(1 + slope²), slope = dρ/dt.
       const headFar = hasBore ? boreTop : holeRing(head, head.depth);
@@ -1640,11 +1652,15 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
       // the EXIT mouth (+dir). Heads that meet (no bore) draw the two walls only.
       const exitTop = holeRing(exit, 0);
       const exitFar = holeRing(exit, exit.depth);
-      band(exitTop, exitFar, wallNormal, radialFacet, planFor([...exitTop, ...exitFar]));
-      if (hasBore) {
-        const boreFar = holeRing(bore, bore.depth);
-        const toExit = vecOf(back.map((x) => -x + 0) as V3);
-        band(exitFar, boreFar, () => toExit, () => toExit, planFor([...exitFar, ...boreFar]));
+      // A plugged exit (fu 1085): no wall, no step; the bore's far ring closed by a disc facing back up the bore.
+      if (plugged.exit) {
+        if (hasBore) { const boreFar = holeRing(bore, bore.depth); disc(boreFar, planFor(boreFar)); }
+      } else {
+        band(exitTop, exitFar, wallNormal, radialFacet, planFor([...exitTop, ...exitFar]));
+        if (hasBore) {
+          const boreFar = holeRing(bore, bore.depth);
+          band(exitFar, boreFar, () => toExit, () => toExit, planFor([...exitFar, ...boreFar]));
+        }
       }
     }
   } else if (h.mate?.role === 'cam') {
@@ -1690,6 +1706,63 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
 export function holesMesh(board: Board, holes: readonly Hole[], bodies: readonly Body[], checks: StockChecks = stockChecks(board)): PartMeshData | null {
   if (holes.length === 0) return null;
   return concatMeshes(holes.map((h) => holeMesh(board, h, bodies, checks)));
+}
+
+/**
+ * The flush face of every PLUGGED counterbore of a part (fu 1085, plug-drawn spec §2): per plugged end (`pluggedEnds`, the ONE
+ * decider) a disc on the face it opens on, from the SAME ring vertices the face is cut at (`holeRing(head, 0)`, or the exit's:
+ * what faceTriangles cuts by, so the face, the disc and the rim share every vertex), its normal outward from that face and its
+ * triangles wound along it. The face itself stays cut at the ring (its triangulation unchanged). UVs and material slot are the
+ * face's own (the facet's plan as bodyMesh's: `p[axis] / tile + offset` on the world offset, slot `axis·2 + sign`), so a plug
+ * in the part's own wood is grain matched, seamless but for its rim line. Grouped by the plug's wood, `plugMaterial` or the
+ * part's own: each entry is drawn with that wood's six grain materials. Empty for a part with no plugged row (nothing added).
+ */
+export function plugFacesMesh(board: Board, holes: readonly Hole[], checks?: StockChecks): { material: string; mesh: PartMeshData }[] {
+  if (!board.holes.some((r) => r.plug || r.exitPlug)) return [];
+  const sc = checks ?? stockChecks(board);
+  const plans = facePlans(board);
+  const frame = axisFrame(board);
+  const extents = boardExtents(board);
+  const [ou, ov] = boardUVOffset(board.id);
+  const offsetOf = worldOffsets(board);
+  const dims = frame.map((f) => DIMENSION_ORDER.indexOf(f.dim)) as [number, number, number];
+  const signs = frame.map((f) => (f.reversed ? -1 : 1));
+  const vecOf = (n: V3): V3 => [n[dims[0]]! * signs[0]!, n[dims[1]]! * signs[1]!, n[dims[2]]! * signs[2]!];
+  const woods = new Map<string, { pos: number[]; nor: number[]; uv: number[] }[]>();
+  for (const h of holes) {
+    if (!h.head) continue;
+    const pl = pluggedEnds(board, h, sc);
+    if (!pl.head && !pl.exit) continue;
+    const row = board.holes.find((r) => r.id === h.row)!;
+    const wood = row.plugMaterial ?? board.material;
+    let byMaterial = woods.get(wood);
+    if (!byMaterial) { byMaterial = Array.from({ length: 6 }, () => ({ pos: [] as number[], nor: [] as number[], uv: [] as number[] })); woods.set(wood, byMaterial); }
+    const ps = holePieces(h);
+    const a = DIMENSION_ORDER.indexOf(h.axis);
+    for (const [on, role, sign] of [[pl.head, 'head', -1], [pl.exit, 'exit', 1]] as const) {
+      const p = on ? ps.find((q) => pieceRole(q) === role) : undefined;
+      if (!p) continue;
+      // Outward: back toward the mouth on the entry face (−dir), on toward the far side on the exit's (+dir).
+      const local: V3 = [0, 0, 0];
+      local[a] = sign * h.dir;
+      const nw = vecOf(local);
+      let axis = 0;
+      for (let i = 1; i < 3; i += 1) if (Math.abs(nw[i]!) > Math.abs(nw[axis]!) + 1e-9) axis = i;
+      const material = axis * 2 + (nw[axis]! > 0 ? 0 : 1);
+      const at = { out: byMaterial[material]!, plan: plans[material]!, extents, ou, ov };
+      const ws = holeRing(p, 0).map(offsetOf);
+      for (let i = 1; i + 1 < ws.length; i += 1) {
+        const d = facing(ws[0]!, ws[i]!, ws[i + 1]!, nw);
+        if (d === null) continue;
+        putWall(at, ws[0]!, nw);
+        if (d < 0) { putWall(at, ws[i + 1]!, nw); putWall(at, ws[i]!, nw); } else { putWall(at, ws[i]!, nw); putWall(at, ws[i + 1]!, nw); }
+      }
+    }
+  }
+  return [...woods].map(([material, byMaterial]) => {
+    const { groups, out: [positions, normals, uvs] } = packGroups(byMaterial.map((m) => [m.pos, m.nor, m.uv]));
+    return { material, mesh: { positions: positions!, normals: normals!, uvs: uvs!, groups } };
+  });
 }
 
 /**
