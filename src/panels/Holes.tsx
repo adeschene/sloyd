@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useStore, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../store/store';
+import { useStore, HOLE_OPEN_NOT_PLAIN, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../store/store';
 import { formatLength, isMetric, type Units } from '../units/length';
 import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultBoltAndNut, exitDefault, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo, boltFitText, boltUseLabel } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
-import { pointHonoured, pointRefusal, type PointRefusal } from '../document/holeFaults';
+import { pointHonoured, pointRefusal, rowEntry, type PointRefusal } from '../document/holeFaults';
+import { openPlain } from '../document/holes';
 import { camLockEndWord } from '../document/camJoint';
 import { leans, slopeOf } from '../document/lean';
 import { staleTenonOf } from '../document/tenonJoints';
@@ -65,6 +66,12 @@ function cleanHead(r: HoleRow): HoleRow {
   const out = { ...r };
   for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth', 'exitPlug'] as const) if (out[k] === undefined) delete out[k];
   return out;
+}
+/** Open holes spec §3 (fu 331): `open` is stored only as `true`; unticking patches it to undefined, written without the key. */
+function cleanOpen(r: HoleRow): HoleRow {
+  if (r.open !== undefined) return r;
+  const { open: _o, ...rest } = r;
+  return rest;
 }
 /** A point key is stored only as `true` or `'brad'` (pointed bottoms spec §3, brad-point spec §2): Flat patches it to
  *  undefined, and the row is written without the key. */
@@ -165,13 +172,20 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
     // Angled holes §3.1 (ruling T2c, final review F2): an edit of the row's frame keeps the bit's board-local line (or
     // squares it for a new face); a typed tilt is written by its own field, never re-derived.
     if (FRAME_KEYS.some((k) => next[k] !== row[k])) next = retilt(row, next);
-    next = cleanPoint(cleanHead(cleanTilt(next)));
+    next = cleanOpen(cleanPoint(cleanHead(cleanTilt(next))));
     // The store's ONE bound, judged first so a steep pair reads as the bound, not as whatever fault it would cause.
     if (!withinTiltBound(next.tiltAlong ?? 0, next.tiltAcross ?? 0)) return HOLE_TILT_PAST_BOUND;
     // The store's head rules (counterbores spec §3.2), before the fault check: a head the loader would drop is never
     // judged as a hole. A tilt typed on a headed row reads as TILT_ON_HEAD.
     const headRefused = headRefusal(next, row);
     if (headRefused) return headRefused;
+    // Open holes spec §7 (fu 331), before the fault check: an open row stays straight, headless and pointless (the store's
+    // rule, judged here first so a head added to a notch reads as this, not as the breakout it would cause); ticking it on a
+    // cam pair's row or on a bore entering through an end cut is refused with the same words (those need the part).
+    if (next.open === true && !openPlain(next)) return HOLE_OPEN_NOT_PLAIN;
+    if (next.open === true && row.open !== true && (camRowIds(board).has(row.id) || rowEntry(board, next) !== null)) return HOLE_OPEN_NOT_PLAIN;
+    // Unticking `Open at the edge` is never refused (spec §7): a hole that crosses its edge keeps its place, its breakout a note.
+    const unopening = row.open === true && next.open === undefined;
     // Ruling R5: a single hole becoming a row gets a real pitch in the SAME edit (Every is hidden at count 1, and a
     // stored pitch of 0 would stack hole 2 on hole 1); the fault check below judges the seeded row.
     if (row.count === 1 && next.count > 1 && next.pitch < next.diameter) next = { ...next, pitch: seedPitch(next.diameter) };
@@ -193,7 +207,7 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
     // resize faulted can still be edited toward fitting. Judged per row with every edited row replaced.
     const edited = new Map(edits.map((e) => [e.row.id, e.next]));
     const judged = { ...board, holes: board.holes.map((r) => edited.get(r.id) ?? r) };
-    for (const e of edits) {
+    for (const e of unopening ? [] : edits) {
       const had = new Set(distinctFaults(holeFaults(board, e.row)).map(key));
       const added = holeFaults(judged, e.next).find((f) => !had.has(key(f)));
       if (added) return refusal(added, e.next, e.row.id, units);
@@ -328,6 +342,14 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
             <option value="max">{`${cap(across)} max ${end(across)}`}</option>
           </select>
         </div>
+        {/* Open holes spec §7 (fu 331): a straight, headless, pointless row may cross one edge of its face as a notch. */}
+        {(openPlain(row) || row.open === true) && (
+          <div className="field">
+            <label htmlFor={`hole-open-${row.id}`}>Open at the edge</label>
+            <input id={`hole-open-${row.id}`} type="checkbox" checked={row.open === true}
+              onChange={(e) => set({ open: e.target.checked ? true : undefined })} />
+          </div>
+        )}
         <div className="field">
           <label htmlFor={`hole-head-${row.id}`}>Head</label>
           <select id={`hole-head-${row.id}`} className="input" value={row.head ?? ''} disabled={tilted && row.head === undefined} onChange={pickHead}>
