@@ -354,6 +354,11 @@ export interface Hole {
   /** An OPEN row's hole (open holes spec §3, fu 331), set by holeInstances ONLY for `open: true` on an `openPlain` row; any
    *  other hole has no `open` key at all. Which edge it opens at, if any, is `openNotch`'s. */
   open?: true;
+  /** A TAPERED (reamed) row's hole (fu 449, tapered sockets spec §4), set by holeInstances ONLY for a valid taper on a
+   *  `taperPlain` row: the SLOPE `tan(θ/2)`, the radius lost per inch ALONG THE UNIT BIT from the mouth centre. Read only
+   *  through `radiusAlong`. Deliberately not `tip` (every `tip` reader means a countersink or point piece). Any other hole has
+   *  no `taper` key at all; `holeEnvelope` drops it (faults judge the mouth cylinder). */
+  taper?: number;
 }
 
 /** The polygon a hole is rendered as, vertices on the true circle (spec §3.2). */
@@ -440,6 +445,7 @@ export function holeInstances(board: Pick<Board, Dimension>, row: HoleRow): Hole
   const point = pointCandidate(row) ? pointReach(row) : null;
   const spur = point !== null ? spurRadius(row) : null;
   const open = row.open === true && openPlain(row);
+  const taper = validTaper(row.taper) && taperPlain(row) ? Math.tan((row.taper * Math.PI) / 360) : null;
   const out: Hole[] = [];
   for (let k = 0; k < row.count; k += 1) {
     const s = row.station + k * row.pitch;
@@ -453,6 +459,7 @@ export function holeInstances(board: Pick<Board, Dimension>, row: HoleRow): Hole
     if (point !== null) h.point = point;
     if (spur !== null) h.pointRadius = spur;
     if (open) h.open = true;
+    if (taper !== null) h.taper = taper;
     out.push(h);
   }
   return out;
@@ -536,6 +543,14 @@ const POINT_SLICES = 4;
  *  MOUTH cylinder (`tip` dropped, spec §6.3), a point as POINT_SLICES stacked cylinders (fu 1080). Headless: `[h]`; a
  *  counterbore's are its pieces (the same array). Memoised as they are. */
 export function holeEnvelope(h: Hole): readonly Hole[] {
+  // Fu 449 (tapered sockets spec §4): a reamed bore is judged as its MOUTH cylinder (the mouth is its widest), `taper` dropped.
+  if (h.taper !== undefined) {
+    const strip = (): Hole[] => { const { taper: _k, ...cyl } = h; return [frozen(h) ? freezePiece({ ...cyl, centre: [...cyl.centre], bit: [...cyl.bit] }) : cyl]; };
+    if (!frozen(h)) return strip();
+    const memo = memoOf(h);
+    if (!memo.envelope) memo.envelope = Object.freeze(strip());
+    return memo.envelope;
+  }
   if (!multi(h)) return [h];
   const ps = holePieces(h);
   if (!ps.some((p) => p.tip !== undefined)) return ps;
@@ -617,9 +632,10 @@ function ringOf(h: Hole, t: number, n: number): V3[] {
   // A tilted POINT piece or slice (tilted-point spec §3): `t` is the distance ALONG THE BIT (its `depth` is), each ring square
   // to it at the interpolated radius; every other tilted ring slides to the face-parallel plane at axial `t`.
   if (tilted(h) && pieceRole(h) === 'point') return tiltedRingOf(h, t / Math.hypot(h.bit[0], h.bit[1], h.bit[2]), n, false, radiusAt(h, t));
+  if (tilted(h) && h.taper !== undefined) return taperedRingOf(h, t, n);
   if (tilted(h)) return tiltedRingOf(h, t, n, true);
   const { a, u, v } = frameOf(h);
-  const r = radiusAt(h, t);
+  const r = h.taper !== undefined ? radiusAlong(h, t) : radiusAt(h, t);
   return Array.from({ length: n }, (_, k) => {
     const th = (2 * Math.PI * k) / n;
     const p: V3 = [h.centre[0], h.centre[1], h.centre[2]];
@@ -819,6 +835,51 @@ function radiusAt(h: Hole, t: number): number {
   return h.radius + ((h.tip - h.radius) * t) / h.depth;
 }
 
+/** A reamed bore's radius (fu 449, tapered sockets spec §3, §4) at `s` inches ALONG THE UNIT BIT from the mouth centre: `R − k·s`,
+ *  the mouth's radius before the mouth. A straight hole's is its radius. The ONE reader of `Hole.taper`. */
+export function radiusAlong(h: Pick<Hole, 'radius' | 'taper'>, s: number): number {
+  return h.taper === undefined ? h.radius : h.radius - h.taper * Math.max(0, s);
+}
+
+/** A reamed bore's radius at its far end ON THE AXIS (spec §8's printed far size): the bottom disc's (blind: `depth` is along the
+ *  bit), or where the axis crosses the far face (through: `reach·|bit|`). A straight hole's is its radius. */
+export function farRadius(h: Hole): number {
+  return radiusAlong(h, h.through ? h.reach * Math.hypot(h.bit[0], h.bit[1], h.bit[2]) : h.depth);
+}
+
+/** The smallest radius at a reamed bore's far end (spec §4's closing test): a square or blind bore's far ring is square to the
+ *  bit, so it is `farRadius`; a TILTED THROUGH bore's far ring is slid to the far face and its downhill side runs farther along
+ *  the bit: exactly `(R − k·L·t) / (1 + k·L·m)` there (`taperedRingOf`'s ρ at its extreme, `m = |ŵ[a]|` at most). May be ≤ 0
+ *  (closed). */
+export function closingRadius(h: Hole): number {
+  if (h.taper === undefined || !h.through || !tilted(h)) return farRadius(h);
+  const { a } = frameOf(h);
+  const { w1, w2 } = boreFrame(h);
+  const L = Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+  const top = h.radius - h.taper * L * h.reach;
+  return top <= 0 ? top : top / (1 + h.taper * L * Math.hypot(w1[a]!, w2[a]!));
+}
+
+/**
+ * A TILTED REAMED bore's ring at axial `t` (fu 449, spec §4): as `tiltedRingOf`'s slid ring, but each vertex at its own radius
+ * on the cone. Vertex k is `c + s·bit + ρ·ŵ` with `s = t − dir·ρ·ŵ[a]` (on the plane) and `ρ = R − k·L·s` (on the cone, `L = |bit|`,
+ * `s` in the bit's own parameter): linear in ρ, so `ρ = (R − k·L·t) / (1 − k·L·dir·ŵ[a])` exactly.
+ */
+function taperedRingOf(h: Hole, t: number, n: number): V3[] {
+  const { a } = frameOf(h);
+  const { w1, w2 } = boreFrame(h);
+  const c = h.centre; const m = h.bit;
+  const kL = h.taper! * Math.hypot(m[0], m[1], m[2]);
+  return Array.from({ length: n }, (_, j) => {
+    const th = (2 * Math.PI * j) / n;
+    const co = Math.cos(th); const si = Math.sin(th);
+    const w: V3 = [co * w1[0] + si * w2[0], co * w1[1] + si * w2[1], co * w1[2] + si * w2[2]];
+    const rho = (h.radius - kL * t) / (1 - kL * h.dir * w[a]!);
+    const s = t - h.dir * rho * w[a]!;
+    return [c[0] + s * m[0] + rho * w[0], c[1] + s * m[1] + rho * w[1], c[2] + s * m[2] + rho * w[2]];
+  });
+}
+
 /** A tilted bore's ring: slid to the face-parallel plane at axial `t` (`slide`), or the circle square to the bit at `t`. */
 function tiltedRingOf(h: Hole, t: number, n: number, slide: boolean, r = h.radius): V3[] {
   const { a } = frameOf(h);
@@ -839,9 +900,11 @@ function tiltedRingOf(h: Hole, t: number, n: number, slide: boolean, r = h.radiu
  */
 export function holeBottom(h: Hole, n = HOLE_SEGMENTS): V3[] {
   if (!tilted(h)) return holeRing(h, h.depth, n);
-  if (n !== HOLE_SEGMENTS || !frozen(h)) return tiltedRingOf(h, h.reach, n, false);
+  // A reamed bore's bottom disc (fu 449) is at the cone's radius there; `depth` runs along the bit.
+  const r = radiusAlong(h, h.depth);
+  if (n !== HOLE_SEGMENTS || !frozen(h)) return tiltedRingOf(h, h.reach, n, false, r);
   const memo = memoOf(h);
-  if (!memo.bottom) memo.bottom = freezeRing(tiltedRingOf(h, h.reach, n, false));
+  if (!memo.bottom) memo.bottom = freezeRing(tiltedRingOf(h, h.reach, n, false, r));
   return memo.bottom;
 }
 
@@ -863,7 +926,7 @@ function prismOf(h: Hole, n: number): Plane[] {
   const out: Plane[] = [];
   const ax: V3 = [0, 0, 0];
   ax[a] = h.dir;
-  if (h.tip !== undefined) return frustumPrismOf(h, n, out, ax);
+  if (h.tip !== undefined || h.taper !== undefined) return frustumPrismOf(h, n, out, ax);
   const inner = h.radius * Math.cos(Math.PI / n);
   for (let k = 0; k < n; k += 1) {
     const phi = (2 * Math.PI * (k + 0.5)) / n;
@@ -892,7 +955,9 @@ function prismOf(h: Hole, n: number): Plane[] {
 function frustumPrismOf(h: Hole, n: number, out: Plane[], ax: V3): Plane[] {
   const { a, u, v } = frameOf(h);
   const c = Math.cos(Math.PI / n);
-  const slope = (h.tip! - h.radius) / h.depth;                                 // dρ/dt
+  // A reamed bore (fu 449): its own slope, the far radius derived; a countersink piece's from its `tip`.
+  const slope = h.taper !== undefined ? -h.taper : (h.tip! - h.radius) / h.depth;   // dρ/dt
+  const far = h.tip ?? radiusAlong(h, h.depth);
   const m = Math.hypot(1, c * slope);
   for (let k = 0; k < n; k += 1) {
     const phi = (2 * Math.PI * (k + 0.5)) / n;
@@ -907,7 +972,7 @@ function frustumPrismOf(h: Hole, n: number, out: Plane[], ax: V3): Plane[] {
   }
   out.push({ n: ax, d: -h.dir * h.centre[a] + PRISM_EPS });                                         // t ≥ -ε
   out.push({ n: [-ax[0], -ax[1], -ax[2]], d: h.dir * h.centre[a] + h.depth + PRISM_EPS });          // t ≤ depth + ε
-  const w = Math.max(h.radius, h.tip!) + Math.abs(slope) * PRISM_EPS;
+  const w = Math.max(h.radius, far) + Math.abs(slope) * PRISM_EPS;
   const lo: V3 = [h.centre[0] - w, h.centre[1] - w, h.centre[2] - w];
   const hi: V3 = [h.centre[0] + w, h.centre[1] + w, h.centre[2] + w];
   const end = h.centre[a] + h.dir * h.depth;
@@ -925,13 +990,14 @@ function tiltedPrismOf(h: Hole, n: number): Plane[] {
   // A tilted frustum (a point piece, tilted-point spec §3): facet k through ring vertices k and k+1 at the base (radius R)
   // and at the far end (`tip`), as `frustumPrismOf` along the unit bit: c·R + c·slope·t − s ≥ 0, t = b·(x − centre).
   const c = Math.cos(Math.PI / n);
-  const slope = h.tip === undefined ? 0 : (h.tip - h.radius) / h.depth;
+  // A reamed bore (fu 449): its own slope along the unit bit (`t` here is along it already).
+  const slope = h.taper !== undefined ? -h.taper : h.tip === undefined ? 0 : (h.tip - h.radius) / h.depth;
   const m = Math.hypot(1, c * slope);
   for (let k = 0; k < n; k += 1) {
     const phi = (2 * Math.PI * (k + 0.5)) / n;
     const co = Math.cos(phi); const si = Math.sin(phi);
     const radial: V3 = [co * w1[0] + si * w2[0], co * w1[1] + si * w2[1], co * w1[2] + si * w2[2]];
-    if (h.tip === undefined) { out.push({ n: [-radial[0], -radial[1], -radial[2]], d: inner + dot(radial, h.centre) }); continue; }
+    if (slope === 0) { out.push({ n: [-radial[0], -radial[1], -radial[2]], d: inner + dot(radial, h.centre) }); continue; }
     const nv: V3 = [-radial[0] + c * slope * b[0], -radial[1] + c * slope * b[1], -radial[2] + c * slope * b[2]];
     const d = c * h.radius + dot(radial, h.centre) - c * slope * dot(b, h.centre);
     out.push({ n: [nv[0] / m, nv[1] / m, nv[2] / m], d: d / m });
@@ -1329,7 +1395,7 @@ export function insideHole(h: Hole, p: V3): boolean {
   if (tilted(h)) return insideTilted(h, p);
   const { a, u, v } = frameOf(h);
   const t = h.dir * (p[a] - h.centre[a]);
-  const r = h.tip === undefined ? h.radius : radiusAt(h, Math.min(Math.max(t, 0), h.depth));
+  const r = h.taper !== undefined ? radiusAlong(h, Math.min(t, h.depth)) : h.tip === undefined ? h.radius : radiusAt(h, Math.min(Math.max(t, 0), h.depth));
   return t >= -HOLE_EPS && t <= h.depth + HOLE_EPS && Math.hypot(p[u] - h.centre[u], p[v] - h.centre[v]) < r - HOLE_EPS;
 }
 
@@ -1345,6 +1411,7 @@ function insideTilted(h: Hole, p: V3): boolean {
   if (pieceRole(h) === 'point' ? along / Math.sqrt(mm2) < -HOLE_EPS : t < -HOLE_EPS) return false;
   if (h.through ? t > h.reach + HOLE_EPS : along / Math.sqrt(mm2) > h.depth + HOLE_EPS) return false;
   const s = along / mm2;
-  const r = h.tip === undefined ? h.radius : radiusAt(h, Math.min(Math.max(along / Math.sqrt(mm2), 0), h.depth));
+  const r = h.taper !== undefined ? radiusAlong(h, along / Math.sqrt(mm2))
+    : h.tip === undefined ? h.radius : radiusAt(h, Math.min(Math.max(along / Math.sqrt(mm2), 0), h.depth));
   return Math.hypot(q[0] - s * h.bit[0], q[1] - s * h.bit[1], q[2] - s * h.bit[2]) < r - HOLE_EPS;
 }
