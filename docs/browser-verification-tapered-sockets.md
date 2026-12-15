@@ -4,7 +4,7 @@ Branch `tapered-sockets-449` (schema 70), the dev server (`localhost:5199`) in t
 driving claude-in-chrome. No paid calls. Test projects are LEFT in place on dev; overlays closed only by their own scoped close
 button.
 
-**Status: NOT RUN** (the tunnel was down when the branch was ready, 2026-12-15).
+**Status: NOT RUN.** 2026-12-15: the dev server answered on the VPS (`curl localhost:5199` → 200), but the user's Chrome got an error page for `http://localhost:5199/`, so the tunnel looked down.
 
 ## Setup
 
@@ -22,4 +22,7 @@ Project menu (the user's active project is never replaced).
 | 6 | Bore again at 12.8° | rows re-bored in place (same ids), the tenons refitted; clean | |
 | 7 | A plain part: Holes > Add > Hole, blind, Taper 6 | accepted; bench line `…, reamed 6° taper (<size> at the bottom)`; drawn as a cone | |
 | 8 | That row: Bottom → pointed | refused: `Only a plain hole can be tapered: no head, point or open edge, and not half of a cam pair.` | |
-| 9 | Reload | every taper back (version 70) | |
+| 9 | The Plans key | the socket row's line with `reamed 6° taper (… at the far face)`; the leg's `Round tenon <D> dia × <L> long, 6° taper (<tip> at the tip)` | |
+| 10 | A flat, uncut part (no angle cut) with a hand-typed tapered tenon (Round tenons row: Taper 6) | the 3D view draws the cone (the bodies path on an unangled part); retyped 8°, the mesh follows at once (the UV memo keys on it) | |
+| 11 | A section cut through a reamed socket | the cap's hole narrows with the cone (not a cylinder) | |
+| 12 | Reload | every taper back (version 70) | |

@@ -174,7 +174,7 @@ export function withoutTenon(faces: BodyFace[][], b: Board, t: RoundTenon): Body
 
 /**
  * Whether tenon `t` of `a`, not seated in `b`, runs where one of `b`'s single bores is (spec §5.2's hint): a bore on its
- * axis (any diameter) that it enters by more than `TOUCH`, or one of its diameter on another line whose axis segment
+ * axis (any diameter) that it enters by more than `TOUCH`, or one of its diameter (a reamed one: of its angle, fu 449) on another line whose axis segment
  * comes within the two radii of the tenon's (the two cylinders can meet). A bore elsewhere in `b` is not "there".
  */
 export function tenonMeetsBore(a: Board, t: RoundTenon, b: Board): boolean {
@@ -191,7 +191,11 @@ export function tenonMeetsBore(a: Board, t: RoundTenon, b: Board): boolean {
       const [sm, sf] = [along(m), along(f)];
       return Math.min(tip, Math.max(sm, sf)) - Math.max(0, Math.min(sm, sf)) > TOUCH;
     }
-    return Math.abs(row.diameter - t.diameter) <= EPS && segmentDistance(shoulder, tipPoint, m, f) < (row.diameter + t.diameter) / 2;
+    // A reamed pair (fu 449, spec §6) never shares a diameter (the socket's is its mouth's, the tenon's its shoulder's): it
+    // matches by ONE angle, as `seatedIn` does; a straight pair by diameter, as before.
+    const tapered = t.taper !== undefined || row.taper !== undefined;
+    const mate = tapered ? Math.abs((t.taper ?? 0) - (row.taper ?? 0)) <= EPS : Math.abs(row.diameter - t.diameter) <= EPS;
+    return mate && segmentDistance(shoulder, tipPoint, m, f) < (row.diameter + t.diameter) / 2;
   });
 }
 

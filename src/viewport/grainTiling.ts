@@ -19,6 +19,7 @@ import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../documen
 import { spanOf } from '../document/curves';
 import { camGroove, camLoop, mateHole, type CamGroove } from '../document/holes';
 import { builtRectTenons, rectTenonValues } from '../document/rectTenons';
+import { taperedTenons, tenonValues } from '../document/roundTenons';
 import { drawnBottom, drawnMouth, mortiseDrawState, mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
 import { partGeometry } from '../document/bodies';
 import { axisDimensions, faceGrainKinds, grainFamily } from './grainFaces';
@@ -1890,6 +1891,11 @@ export function boardUVSignature(board: Board): string {
     // byte otherwise). Built, never stored: a faulted tenon builds nothing, and what faults it (a band, a mortise) is not above.
     ...(board.rectTenons && builtRectTenons(board).length > 0
       ? [`rt:${builtRectTenons(board).map((t) => `${t.id}:${rectTenonValues(t)}`).join(';')}`]
+      : []),
+    // TAPERED round tenons (fu 449) are bodies, not view curves, so the curves above miss them; appended only when one builds
+    // (a straight round tenon is in its view curves).
+    ...(board.tenons && taperedTenons(board).length > 0
+      ? [`tt:${taperedTenons(board).map((t) => `${t.id}:${tenonValues(t)}`).join(';')}`]
       : []),
     // Mortises (apron tenons spec §5.2) open faces and add walls, as holes do; appended only when the part has one (byte for
     // byte otherwise). Every stored one, faulted or not (a faulted mortise is still drawn).

@@ -59,11 +59,15 @@ export function shoulderFromFarEnd(b: Board, t: RoundTenon): number {
  * corner chamfer, which leaves the axis on the square face; approximate for a cut that crosses the axis. Printed for every
  * STORED tenon; a faulted one (kept, not built) ends with its first fault and how many more (ruling T6b, `holeLine`'s shape).
  */
+/** A tapered tenon's words (fu 449, tapered sockets spec §8), after its length on the bench line and in the Plans key: `, 6° taper
+ *  (7/8" at the tip)`; empty for a straight tenon. THE one home of the string (inv 19). */
+export function tenonTaperWords(t: RoundTenon, units: Units): string {
+  return t.taper !== undefined ? `, ${taperAngleText(t.taper)} taper (${holeLengthText(tenonTip(t), units, 'diameter')} at the tip)` : '';
+}
+
 export function tenonLine(b: Board, t: RoundTenon, units: Units): string {
   const s = shoulderFromFarEnd(b, t);
-  // Fu 449 (tapered sockets spec §8): a tapered tenon's angle and tip diameter follow its length.
-  const taper = t.taper !== undefined ? `, ${taperAngleText(t.taper)} taper (${holeLengthText(tenonTip(t), units, 'diameter')} at the tip)` : '';
-  const base = `${holeLengthText(t.diameter, units, 'diameter')} round tenon, ${formatLength(t.length, units)} long${taper} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
+  const base = `${holeLengthText(t.diameter, units, 'diameter')} round tenon, ${formatLength(t.length, units)} long${tenonTaperWords(t, units)} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
   const faults = tenonFaults(b, t);
   if (faults.length === 0) return base;
   return `${base} — check: ${tenonFaultText(faults[0]!)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;

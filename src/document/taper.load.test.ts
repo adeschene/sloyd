@@ -68,6 +68,8 @@ describe('taperPlain and validTaper (spec §3)', () => {
     expect(taperPlain({ ...ROW, head: 'counterbore' })).toBe(false);
     expect(taperPlain({ ...ROW, point: true })).toBe(false);
     expect(taperPlain({ ...ROW, open: true })).toBe(false);
+    // A file may carry an exit counterbore with no entry head (a kept fault): never on a cone.
+    expect(taperPlain({ ...ROW, exitHead: 'counterbore' })).toBe(false);
   });
   it('valid: finite, above 0, at most 20', () => {
     for (const v of [0.5, 6, 12.8, 20]) expect(validTaper(v)).toBe(true);

@@ -59,10 +59,11 @@ export function validTaper(x: unknown): x is number {
   return typeof x === 'number' && Number.isFinite(x) && x > 0 && x <= TAPER_MAX;
 }
 
-/** Tapered sockets spec §3 (fu 449): a row that may be tapered: no head (hence no exit head), no point, no open edge; a tilt is
+/** Tapered sockets spec §3 (fu 449): a row that may be tapered: no head and no exit head (a file may carry an exit head
+ *  without an entry head, a kept fault: never a cone's), no point, no open edge; a tilt is
  *  allowed (a leg socket is tilted). The ONE row-local legality test (the loader drops a stray `taper`, the store refuses one). */
-export function taperPlain(r: Pick<HoleRow, 'head' | 'point' | 'open'>): boolean {
-  return r.head === undefined && r.point === undefined && r.open === undefined;
+export function taperPlain(r: Pick<HoleRow, 'head' | 'exitHead' | 'point' | 'open'>): boolean {
+  return r.head === undefined && r.exitHead === undefined && r.point === undefined && r.open === undefined;
 }
 
 /** Row-local half of `pointHonoured` (spec §6): a stored point on a BLIND row, tilted or not (fu 1079). Cam pairing, the other half,

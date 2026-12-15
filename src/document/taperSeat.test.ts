@@ -4,7 +4,7 @@ import { createBoard } from './document';
 import { builtTenons } from './roundTenons';
 import { holeFaults } from './holeFaults';
 import { boreAlongAxis, partAxis } from './legSockets';
-import { seatedIn } from './tenonJoints';
+import { seatedIn, tenonMeetsBore } from './tenonJoints';
 
 // fu 449, tapered sockets spec §6: a reamed joint seats only both-tapered, one angle, coaxial, agreeing at the mouth within 1/64".
 // An upright 2 x 2 x 20 leg at the origin, a 1" tenon 3" long at its top (shoulder y = 17, tip y = 20); a flat 10 x 10 x 1-1/2
@@ -26,6 +26,17 @@ describe('seating a reamed joint (spec §6)', () => {
     expect(builtTenons(leg())).toHaveLength(1);
   });
   it('a fitted pair seats', () => expect(seated(leg(), seat())).toBe(true));
+  it('the hint: a reamed socket off the axis meets a tenon of its angle, never one of another (spec §6)', () => {
+    // Raked 0.05 across (off the leg's axis, the tenon still inside its circle): not seated, but "there".
+    const off = seat({ ...ROW, tiltAcross: 0.05 });
+    expect(boreAlongAxis(off, off.holes[0]!, partAxis(leg()))).toBe(false);
+    expect(seated(leg(), off)).toBe(false);
+    const meets = (t: RoundTenon) => tenonMeetsBore(leg(t), builtTenons(leg(t))[0]!, off);
+    expect(meets(T)).toBe(true);
+    expect(meets({ ...T, taper: 8 })).toBe(false);
+    const { taper: _t, ...straight } = T;
+    expect(meets({ ...straight, diameter: mouthD })).toBe(false);
+  });
   it('the mouth diameter off by 1/128" seats; by 1/32" does not', () => {
     expect(seated(leg(), seat({ ...ROW, diameter: mouthD + 1 / 128 }))).toBe(true);
     expect(seated(leg(), seat({ ...ROW, diameter: mouthD - 1 / 128 }))).toBe(true);

@@ -16,6 +16,10 @@ import { toWorld } from './snapPoints';
 import { levelPlan } from './levelEnds';
 import { slopeOf } from './lean';
 import { IMPERIAL } from '../units/length';
+import { checkDesign } from './designCheck';
+import type { DesignLimits } from './designCheck';
+
+const NO_LIMITS: DesignLimits = { width: null, depth: null, height: null, maxParts: 100 };
 import { staleSocketOf } from './legSockets';
 
 // fu 449, tapered sockets spec §7: Bore leg sockets on a taper. The stool (four raked legs under a 1-1/2" seat).
@@ -96,6 +100,22 @@ describe('Bore leg sockets at 1", 6° (spec §7)', () => {
     const steep = bore(doc, 1, true, 12.8);
     for (const r of seatOf(steep).holes) expect(r.taper).toBe(12.8);
     expect(tenonJoints(flatDocument(steep))).toHaveLength(4);
+    expect(checkDesign(flatDocument(steep), NO_LIMITS)).toEqual([]);
+  });
+
+  it('the design check is clean on the reamed stool', () => expect(checkDesign(flatDocument(doc), NO_LIMITS)).toEqual([]));
+
+  it('in metric the shoulder is a 0.5 mm size, and the joint seats and checks clean', () => {
+    const m0: SloydDocument = { ...doc0, units: { ...doc0.units, display: 'metric-mm' } };
+    const m = bore(m0, 25 / 25.4, true, 6);
+    for (const leg of legsOf(m)) {
+      const mm = builtTenons(leg)[0]!.diameter * 25.4;
+      expect(Math.abs(mm * 2 - Math.round(mm * 2)), leg.name).toBeLessThan(1e-9);
+      // Not merely a 1/64" size: 0.5 mm and 1/64" grids rarely agree.
+      expect(Math.abs(builtTenons(leg)[0]!.diameter * 64 - Math.round(builtTenons(leg)[0]!.diameter * 64)), leg.name).toBeGreaterThan(1e-6);
+    }
+    expect(tenonJoints(flatDocument(m))).toHaveLength(4);
+    expect(checkDesign(flatDocument(m), NO_LIMITS)).toEqual([]);
   });
 
   it('without a taper the rows are exactly today\'s', () => {

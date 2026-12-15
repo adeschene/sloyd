@@ -9,6 +9,7 @@ import { tenonFaultText, tenonLine } from './tenonText';
 import { IMPERIAL } from '../units/length';
 import type { Segment } from './cuts';
 import { buildDiagrams } from './diagram';
+import { partFeatures } from './featureKeys';
 
 // fu 449, tapered sockets spec §5: a tapered round tenon is convex bodies (not view curves), a cone from the shoulder.
 const leg = (tenons: RoundTenon[]): Board => createBoard({ name: 'Leg', length: 20, width: 2, thickness: 2, tenons });
@@ -70,6 +71,12 @@ describe('the tapered tenon (spec §5)', () => {
     const at = (taper: number) => { const t = { ...T, taper }; return tenonFaults(leg([t]), t).map((f) => f.kind); };
     expect(at(18.3)).toEqual(['taper-closes']);
     expect(at(17)).toEqual([]);
+  });
+  it('the Plans key line: the same taper words, without the place; a straight tenon\'s unchanged', () => {
+    const key = (t: RoundTenon) => partFeatures(leg([t]), IMPERIAL).find((x) => x.text.startsWith('Round tenon'))!.text;
+    expect(key(T)).toMatch(/^Round tenon 1" dia × 3" long, 6° taper \([^)]+ at the tip\)$/);
+    const { taper: _t, ...straight } = T;
+    expect(key(straight)).toBe('Round tenon 1" dia × 3" long');
   });
   it('the bench line: angle and tip diameter after the length', () => {
     expect(tenonLine(leg([T]), T, IMPERIAL)).toMatch(/^1" round tenon, 3" long, 6° taper \([^)]+ at the tip\) — at the length max end/);
