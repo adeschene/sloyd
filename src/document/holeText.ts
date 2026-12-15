@@ -2,7 +2,7 @@ import type { Board, CutFrom, Dimension, HoleRow } from './types';
 import { MM_PER_INCH, ceilToTick, formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
 import { endWord } from './checkedText';
 import { faceName } from './angleText';
-import { acrossOf, pointReach } from './holes';
+import { acrossOf, hasExitHead, pointReach } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
 import { entryWoodDepth, holeFaults, pointHonoured, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
@@ -35,7 +35,12 @@ export function holeFaultText(f: HoleFault, r: HoleRow): string {
     case 'meets-mortise': return `hole ${n} meets a mortise`;
     case 'too-deep':
       if (f.point) return `the point runs through the ${r.face}`;   // pointed bottoms spec §5
-      return r.head && r.depth === 'through' ? `the ${r.head} runs through the ${r.face}` : `the holes are deeper than the ${r.face}`;
+      if (r.head && r.depth === 'through') {
+        // Fu 572: with a far-side counterbore the two heads meet (the entry head's name first; lower case, no stop).
+        if (hasExitHead(r)) return `the ${r.head === 'countersink' ? 'countersink and counterbore' : 'counterbores'} meet inside the ${r.face}`;
+        return `the ${r.head} runs through the ${r.face}`;
+      }
+      return `the holes are deeper than the ${r.face}`;
     case 'too-shallow': return 'too shallow for its angle';
   }
 }
@@ -144,15 +149,26 @@ const diameterText = (v: number, units: Units) => `${holeLengthText(v, units, 'd
  *  aside, byte for byte as before (fu 1021: a 10.5 mm cam bore is not 11 on the Plans key). */
 const depthText = (v: number, units: Units) => holeLengthText(v, units, 'diameter');
 
+/** Fu 572: the far-side counterbore's suffix on the bench line, empty for a row without one. */
+const farText = (r: HoleRow, units: Units) => hasExitHead(r) && r.exitHeadDiameter !== undefined
+  ? `, far side ${diameterText(r.exitHeadDiameter, units)} counterbore × ${depthText(r.exitHeadDepth ?? 0, units)} deep` : '';
+
+/** Fu 572: the panel's refusal for an edit that makes a HEADED THROUGH row's heads run through the thickness (ONE home of
+ *  the words, invariant 19): with a far-side counterbore they would meet inside it; without, the entry head would run through. */
+export function headsRunText(r: Omit<HoleRow, 'id'>): string {
+  if (hasExitHead(r)) return r.head === 'countersink' ? `The countersink and counterbore would meet inside the ${r.face}.` : `The counterbores would meet inside the ${r.face}.`;
+  return `The ${r.head === 'countersink' ? 'countersink' : 'counterbore'} would run through the ${r.face}.`;
+}
+
 /** A row's counterbore or countersink in words (`3/8" counterbore × 3/8" deep`, `3/8" countersink at 82°`): ONE home
  *  (invariant 19), null for a headless row so its text is byte for byte as before. The diameter reads as the bore's does,
  *  the counterbore's depth as the bore's depth does (a countersink's depth is derived, so it is not printed). */
 export function holeHeadText(r: HoleRow, units: Units): string | null {
   if (!r.head || r.headDiameter === undefined) return null;
   const dia = diameterText(r.headDiameter, units);
-  if (r.head === 'countersink') return `${dia} countersink at ${r.headAngle}°`;
+  if (r.head === 'countersink') return `${dia} countersink at ${r.headAngle}°${farText(r, units)}`;
   // Fu 573: a plugged counterbore says so (`, plugged`); its plugs are the cut list's Plugs block.
-  return `${dia} counterbore × ${depthText(r.headDepth ?? 0, units)} deep${r.plug === true ? ', plugged' : ''}`;
+  return `${dia} counterbore × ${depthText(r.headDepth ?? 0, units)} deep${r.plug === true ? ', plugged' : ''}${farText(r, units)}`;
 }
 
 /** A hole's size as the bench line prints it (`1/4" dia × 3/8" deep`; imperial with the mm aside; a head appended after a

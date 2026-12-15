@@ -751,12 +751,13 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
   }
   for (const h of clean) {
     const a = DIMENSION_ORDER.indexOf(h.axis);
-    // A headed hole's entry plane opens on its HEAD piece (radius R) and a through exit on its BORE piece (counterbores
-    // spec §6.1); the step between them lies inside the wood. A headless hole is its own one piece.
+    // A headed hole's entry plane opens on its HEAD piece (radius R) and a through exit on its EXIT piece when it has one
+    // (fu 572, radius R₂), else its BORE piece (counterbores spec §6.1); each step lies inside the wood. A headless hole is
+    // its own one piece. The entry head is `ps[0]` by design (holePieces keeps it first); the exit piece is found by role.
     const ps = holePieces(h);
     planeOf(a, -h.dir, h.centre[a]!).holes.push(ps[0]!);
     // The exit face, `reach` axially from the mouth (a square hole's reach IS its depth).
-    if (h.through) planeOf(a, h.dir, h.centre[a]! + h.dir * h.reach).holes.push(ps[ps.length - 1]!);
+    if (h.through) planeOf(a, h.dir, h.centre[a]! + h.dir * h.reach).holes.push(ps.find((p) => pieceRole(p) === 'exit') ?? ps.find((p) => pieceRole(p) === 'bore')!);
   }
   for (const pl of planes) {
     const { a } = pl;
@@ -1019,8 +1020,8 @@ function ringsClear(discs: readonly [V3, number][], rings: readonly (readonly V3
 
 /**
  * The convex pieces that cut a part's faces (counterbores spec §6.1): every hole's holePieces — a headless hole itself,
- * a headed one its head then its bore — so the entry face meets only the head (ring radius R), the bore's mouth lies
- * inside the wood (at the step), and a through exit meets the bore. A piece with no length is dropped: a through head
+ * a headed one its head then its bore (then its exit, fu 572) — so the entry face meets only the head (ring radius R), the
+ * bore's mouth lies inside the wood (at the step), and a through exit meets the bore, or the exit piece (R₂). A piece with no length is dropped: a through head
  * that reaches the far face (a kept too-deep fault) leaves its bore piece nothing, or less. A list with no headed hole
  * is returned as it came, so a headless part runs exactly the code it always did.
  */
@@ -1203,7 +1204,8 @@ function putWall({ out, plan, extents, ou, ov }: WallSink, q: V3, nw: V3): void 
  * or the bottom disc square to the bit (holeBottom), the wall's normals point square to the bit toward its line, and the
  * bottom faces back up the bit (−b̂); a square hole runs exactly the expressions it always did. A HEADED bore
  * (counterbores spec §6.1) draws its pieces (holePieces): the head's wall (a countersink's cone with its true normals),
- * a counterbore's annulus at its depth, then the bore's wall and bottom or exit, every ring shared with its neighbours.
+ * a counterbore's annulus at its depth, then the bore's wall and bottom or exit, every ring shared with its neighbours;
+ * a far-side counterbore (fu 572) mirrors the entry's at the far face: its wall, and its annulus facing the exit mouth.
  */
 export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks: StockChecks = stockChecks(board)): PartMeshData {
   const plans = facePlans(board);
@@ -1596,7 +1598,9 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     const ps = holePieces(h);
     const head = ps.find((p) => pieceRole(p) === 'head')!;
     const bore = ps.find((p) => pieceRole(p) === 'bore')!;
-    const hasBore = bore.depth > HOLE_EPS;   // a through head reaching the far face (too-deep, kept) leaves no bore
+    const exit = ps.find((p) => pieceRole(p) === 'exit');
+    // A through head reaching the far face, or an entry head meeting the exit's (too-deep, kept), leaves no bore.
+    const hasBore = bore.depth > HOLE_EPS;
     const boreTop = holeRing(bore, 0);
     const headTop = holeRing(head, 0);
     if (head.tip !== undefined) {
@@ -1623,6 +1627,20 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
       band(boreTop, boreFar, wallNormal, radialFacet, plan);
       if (pointPiece) pointBottom(boreFar, pointPiece);
       else if (!h.through) disc(boreFar, plan);
+    }
+    if (exit) {
+      // fu 572 (far-side counterbore spec §7): the entry's counterbore mirrored at the far face. The exit's wall from the far
+      // face's ring (the ring that face opens on) to its step ring, then the step: quads from that ring in to the bore's far
+      // ring, index-aligned (both rings' vertex k at the same angle: frameOf reads the axis, not dir), facing back toward
+      // the EXIT mouth (+dir). Heads that meet (no bore) draw the two walls only.
+      const exitTop = holeRing(exit, 0);
+      const exitFar = holeRing(exit, exit.depth);
+      band(exitTop, exitFar, wallNormal, radialFacet, planFor([...exitTop, ...exitFar]));
+      if (hasBore) {
+        const boreFar = holeRing(bore, bore.depth);
+        const toExit = vecOf(back.map((x) => -x + 0) as V3);
+        band(exitFar, boreFar, () => toExit, () => toExit, planFor([...exitFar, ...boreFar]));
+      }
     }
   } else if (h.mate?.role === 'cam') {
     // A BOLT (cam-and-bolt spec §5.1): its wall runs from the mouth ring to the intersection loop on the cam's wall, index-

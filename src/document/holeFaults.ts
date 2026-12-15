@@ -395,8 +395,9 @@ export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; cap
  * A hole's VOID as convex pieces (X-ray hole voids, fu 830), from the SAME ring helpers the rims (`cutHoleRims`) and the real
  * bore walls (`holeMesh`) use, never re-derived: every rim loop is one of its rings. Each piece is CLOSED but where it opens
  * into another void: a counterbore's step is an ANNULUS (head ring to bore ring, no disc across the bore) and its bore piece
- * has no mouth cap; a countersink's cone meets its bore with no cap; a cam BOLT's far end opens into the cam (no far cap).
- * An entering bore's mouth is slid onto the cut face, as its rim is.
+ * has no mouth cap; a countersink's cone meets its bore with no cap; a cam BOLT's far end opens into the cam (no far cap);
+ * a far-side counterbore's (fu 572) bore has no far cap, opening into the exit piece, whose step is the ANNULUS (exit ring
+ * to the bore's far ring) and whose mouth is capped on the far face. An entering bore's mouth is slid onto the cut face, as its rim is.
  *
  * A cam pair touching or dipping into the cam's floor (fu 599, spec §5.5) takes every point from `camGroove`, the far run
  * from `camFloorRun` (the rims'). Touching: the bolt runs to the groove's closed loop (P in place of the extreme generator's
@@ -426,14 +427,29 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
     const ps = holePieces(h);
     const head = ps.find((p) => pieceRole(p) === 'head')!;
     const bore = ps.find((p) => pieceRole(p) === 'bore')!;
+    const exit = ps.find((p) => pieceRole(p) === 'exit');
     const mouth = holeRing(head, 0);
     const step = holeRing(head, head.depth);
     const bored = bore.depth > HOLE_EPS;
-    if (!bored) return [{ walls: [mouth, step], caps: [{ outer: mouth }, { outer: step }] }];
+    // Fu 572 (far-side counterbore spec §7): the exit piece mirrors the head at the far face, its mouth capped on that face.
+    const exitMouth = exit ? holeRing(exit, 0) : null;
+    const exitStep = exit ? holeRing(exit, exit.depth) : null;
+    if (!bored) {
+      // Heads that meet (a kept too-deep fault; the ghost draws only clean holes): each head closed, no bore.
+      const closed: VoidPiece[] = [{ walls: [mouth, step], caps: [{ outer: mouth }, { outer: step }] }];
+      if (exit) closed.push({ walls: [exitMouth!, exitStep!], caps: [{ outer: exitMouth! }, { outer: exitStep! }] });
+      return closed;
+    }
     const boreMouth = holeRing(bore, 0);
     const boreFar = holeRing(bore, bore.depth);
     const headCaps: VoidCap[] = head.tip !== undefined ? [{ outer: mouth }] : [{ outer: mouth }, { outer: step, inner: boreMouth }];
     if (pt) return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [] }, coneVoid(boreFar)];
+    // With an exit the bore opens into it: its far ring is the exit step's inner ring, an ANNULUS (R₂ to r), never a disc.
+    // Index-aligned: both rings' vertex k sit at one angle (frameOf reads the axis, not dir).
+    if (exit) {
+      return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [] },
+        { walls: [exitMouth!, exitStep!], caps: [{ outer: exitMouth! }, { outer: exitStep!, inner: boreFar }] }];
+    }
     return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [{ outer: boreFar }] }];
   }
   const mouth = holeRing(h, 0);
@@ -727,7 +743,8 @@ function tiltedOffFlat({ regions, planes }: Pick<StockChecks, 'regions' | 'plane
 export function tooDeep(board: Board, h: Hole): boolean {
   // A headed THROUGH row: its head is blind, and reaching the far face (the bore is already through) is the fault. A
   // headed blind row's head is strictly shallower than its depth (spec §3.2), so the whole row's own depth decides.
-  if (h.head && h.through) return holeEnvelope(h)[0]!.depth > board[h.axis] - HOLE_EPS;
+  // Fu 572: a far-side counterbore (`h.exit`) adds its own reach from the exit face; the two heads touching is the fault.
+  if (h.head && h.through) return holeEnvelope(h)[0]!.depth + (h.exit?.reach ?? 0) > board[h.axis] - HOLE_EPS;
   if (h.through) return false;
   // A tilted bore: the bottom disc's downhill rim, or a point's apex `point` along the bit, whichever is deeper (fu 1079).
   if (tiltedHole(h)) return h.reach + Math.max(h.radius * tanOf(h), h.point ?? 0) / lenOf(h) > board[h.axis] - HOLE_EPS;

@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **64**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **65**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -182,7 +182,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 47. **Exploded is read-only** (`edit()`, `undo`, `redo` are the gate); drawings come from `drawView`.
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles and tenons become geometry; bodies stay CONVEX.**
 49. **A custom material's KIND is in its id**; a document carries exactly the materials it uses (`pruneMaterials`).
-50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only. A pointed blind hole's cone (or brad spur) is its last piece (`holePieces`); `pointReach` its ONE reach; `pointHonoured` decides where a stored point is used.
+50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only. A pointed blind hole's cone (or brad spur) is its last piece (`holePieces`); `pointReach` its ONE reach; `pointHonoured` decides where a stored point is used. A far-side (exit) counterbore (fu 572, schema 65) is a third piece, role `'exit'`, found by `pieceRole` (`[0]` stays the entry head by design); `exit-blind` is judged before the entry reach test.
 51. **The section cut is view state with ONE writer (`setSection`)**; caps only from `sectionCaps`.
 52. **Length ↔ text only through `units/length.ts`, with the document's `Units`**; stored values are inches.
 53. **`curves.ts` makes outlines, `curveFaults` decides**; profiles through `geometryBoard`; `shoulders.ts` the ONE shoulder home.
@@ -242,7 +242,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1085; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1092; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

@@ -126,10 +126,10 @@ function storedTilt(r: HoleRow): HoleRow {
   return { ...rest, ...(tiltAlong ? { tiltAlong } : {}), ...(tiltAcross ? { tiltAcross } : {}) };
 }
 
-/** The stored form of a row's head (counterbores spec §3.1): the four keys are present together or not at all, so an
+/** The stored form of a row's head (counterbores spec §3.1): the head keys (and the three exit keys) are present together or not at all, so an
  *  explicit `undefined` key is removed (`storedTilt`'s twin). */
 function storedHead(r: HoleRow): HoleRow {
-  const keys = ['head', 'headDiameter', 'headDepth', 'headAngle', 'plug'] as const;
+  const keys = ['head', 'headDiameter', 'headDepth', 'headAngle', 'plug', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth'] as const;
   if (!keys.some((k) => k in r && r[k] === undefined)) return r;
   const out = { ...r };
   for (const k of keys) if (k in out && out[k] === undefined) delete out[k];
@@ -156,15 +156,26 @@ function plugged<R extends Omit<HoleRow, 'id'>>(next: R, cur?: HoleRow): R | str
   }
   return PLUG_NOT_COUNTERBORE;
 }
-/** The sentence for a row's head problem (`headProblem`, the loader's own decider), or null. `hadHead`: the STORED row
- *  already had a head, so a tilt is what was added (TILT_ON_HEAD) rather than the head (HEAD_ON_TILT). */
-export function headRefusal(r: Omit<HoleRow, 'id'>, hadHead: boolean): string | null {
+/** Far-side counterbore refusals (fu 572, spec §3, §4), verbatim; the loader drops the same rows. */
+const EXIT_NOT_THROUGH = 'Only a through hole can be counterbored on the far side.';
+const EXIT_NEEDS_HEAD = 'Add a counterbore or countersink at the mouth first, or drill from the other face.';
+const EXIT_NOT_WIDER = 'The far counterbore must be wider than the hole.';
+const EXIT_BLOCKS_BLIND = 'Remove the far-side counterbore before making the hole blind.';
+const EXIT_BLOCKS_HEADLESS = 'Remove the far-side counterbore before removing the head.';
+/** The sentence for a row's head problem (`headProblem`, the loader's own decider), or null. `cur`: the STORED row (absent for
+ *  a new one). A stored head means a tilt is what was added (TILT_ON_HEAD) rather than the head (HEAD_ON_TILT); a stored exit
+ *  means the edit would take away what the exit needs (EXIT_BLOCKS_*) rather than add an exit that cannot stand (EXIT_NOT_THROUGH,
+ *  EXIT_NEEDS_HEAD). */
+export function headRefusal(r: Omit<HoleRow, 'id'>, cur?: HoleRow): string | null {
   switch (headProblem(r)) {
     case null: return null;
     case 'malformed': return HEAD_MALFORMED;
     case 'not-wider': return HEAD_NOT_WIDER;
     case 'too-deep': return HEAD_TOO_DEEP;
-    case 'tilted': return hadHead ? TILT_ON_HEAD : HEAD_ON_TILT;
+    case 'tilted': return cur?.head !== undefined ? TILT_ON_HEAD : HEAD_ON_TILT;
+    case 'exit-not-wider': return EXIT_NOT_WIDER;
+    case 'exit-blind': return cur?.exitHead !== undefined && cur.depth === 'through' ? EXIT_BLOCKS_BLIND : EXIT_NOT_THROUGH;
+    case 'exit-headless': return cur?.exitHead !== undefined && cur.head !== undefined ? EXIT_BLOCKS_HEADLESS : EXIT_NEEDS_HEAD;
   }
 }
 
@@ -3349,7 +3360,7 @@ export const useStore = create<StoreState>((set, get) => {
       // Angled holes §3.1: the loader's ONE bound, decided before edit(). A leaning part takes holes (§7).
       if (!rows.every(tiltWithin)) return HOLE_TILT_PAST_BOUND;
       for (const r of rows) {
-        const refused = headRefusal(r, false);
+        const refused = headRefusal(r);
         if (refused) return refused;
         if (typeof plugged(r) === 'string') return PLUG_NOT_COUNTERBORE;
       }
@@ -3380,7 +3391,7 @@ export const useStore = create<StoreState>((set, get) => {
         const cur = board.holes.find((r) => r.id === rowId);
         if (!cur) return null; // a stale id: as the hole actions (updateHoleRow)
         if (!tiltWithin(next)) return HOLE_TILT_PAST_BOUND;
-        const headRefused = headRefusal(next, cur.head !== undefined);
+        const headRefused = headRefusal(next, cur);
         if (headRefused) return headRefused;
         const plug = plugged(next, cur);
         if (typeof plug === 'string') return plug;

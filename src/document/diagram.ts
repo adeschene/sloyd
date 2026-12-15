@@ -102,6 +102,12 @@ export interface DiagramHoleSide {
    */
   head?: { h: Span; v: Span; cone: boolean; mouth: 'hmin' | 'hmax' | 'vmin' | 'vmax' };
   /**
+   * A FAR-SIDE counterbore only (fu 572, far-side counterbore spec §7): its box in (h, v), built as `head`'s, from the far
+   * face over its reach (clamped to the hole's depth), laterally ±R₂; drawn stepped. `mouth` is the side of the hole's box it
+   * opens on, the far side (from `dir`, the end opposite the head's). Absent unless the row has one.
+   */
+  exit?: { h: Span; v: Span; mouth: 'hmin' | 'hmax' | 'vmin' | 'vmax' };
+  /**
    * A POINTED hole only (pointed bottoms spec §7): the cone's box beyond the bore's bottom, axially from the bottom over
    * `coneReach`, laterally the bore's ±r (a brad point's spur: `pointReach`, ±pointRadius, brad-point spec §7). Drawn as
    * two lines from the box's base corners to the apex (the box's far end, on the axis); the bottom line stays (the crease). Absent for a flat hole, and for a point the hole does not honour.
@@ -594,7 +600,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         // The exit ellipse sits `reach` along the bit: T·tan θ along the tilt (angled holes spec §8).
         const k = view === exit ? h.reach : 0;
         view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]! + k * h.bit[hi]!, v: h.centre[vi]! + k * h.bit[vi]!, r: h.radius, ...tiltedEllipse(h, hi, vi) });
-      } else view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: h.radius, ...(h.head && view === entry ? { headR: h.head.radius } : {}) });
+      } else view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: h.radius, ...(h.head && view === entry ? { headR: h.head.radius } : h.exit && view === exit ? { headR: h.exit.radius } : {}) });
       mark(view, r);
     }
   }
@@ -714,6 +720,19 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const mouth = axisIsH ? (h.dir > 0 ? 'hmin' : 'hmax') : (h.dir > 0 ? 'vmin' : 'vmax');
         head = { h: headSpan(view.horizontal), v: headSpan(view.vertical), cone: h.head.kind === 'countersink', mouth };
       }
+      let exitBox: DiagramHoleSide['exit'];
+      if (h.exit) {
+        // Fu 572: the far face over min(reach, depth) back toward the mouth (heads that meet, a kept fault, never outrun it), ±R₂.
+        const e = s1 - h.dir * Math.min(h.exit.reach, h.depth);
+        const exitAxial: Span = [Math.min(s1, e), Math.max(s1, e)];
+        const exitSpan = (d: Dimension): Span => {
+          if (d === r.face) return exitAxial;
+          const i = DIMENSION_ORDER.indexOf(d);
+          return [h.centre[i]! - h.exit!.radius, h.centre[i]! + h.exit!.radius];
+        };
+        const mouth = axisIsH ? (h.dir > 0 ? 'hmax' : 'hmin') : (h.dir > 0 ? 'vmax' : 'vmin');
+        exitBox = { h: exitSpan(view.horizontal), v: exitSpan(view.vertical), mouth };
+      }
       let point: DiagramHoleSide['point'];
       if (h.point !== undefined) {
         const tip = s0 + h.dir * (h.depth + h.point);
@@ -722,7 +741,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const coneSpan = (d: Dimension): Span => (d === r.face ? [Math.min(s1, tip), Math.max(s1, tip)] : h.pointRadius !== undefined ? across(d) : spanOf(d));
         point = { h: coneSpan(view.horizontal), v: coneSpan(view.vertical) };
       }
-      view.holeSides.push({ row: r.id, index: h.index, h: spanOf(view.horizontal), v: spanOf(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(head ? { head } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}) });
+      view.holeSides.push({ row: r.id, index: h.index, h: spanOf(view.horizontal), v: spanOf(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(head ? { head } : {}), ...(exitBox ? { exit: exitBox } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}) });
       if (groove) view.holeSides.push(groove);
       mark(view, r);
     }

@@ -531,9 +531,19 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             const seg: [[number, number], [number, number]][] = [
               [pt(a0, L0), pt(a1, h.cone ? l0 : L0)], [pt(a0, L1), pt(a1, h.cone ? l1 : L1)],
             ];
-            // A head that outruns a through bore leaves no bore wall (a1 = a2): nothing to draw there.
-            if (a1 !== a2) seg.push([pt(a1, l0), pt(a2, l0)], [pt(a1, l1), pt(a2, l1)]);
+            // A far-side counterbore (fu 572, spec §7) is drawn as a counterbore head at the far mouth: R₂ walls from the far end
+            // to its step, then the step in to r. The bore's walls end at that step.
+            const x = s.exit;
+            const [x0, x1] = x ? ax(x) : [0, 0];
+            const xStep = x ? (x.mouth.endsWith('min') ? x1 : x0) : a2;
+            // A head that outruns a through bore leaves no bore wall (a1 = a2), nor do heads that meet (the steps meet or cross,
+            // a kept fault): nothing to draw there.
+            if (!x ? a1 !== a2 : (xStep - a1) * (a2 - a0) > 0) seg.push([pt(a1, l0), pt(xStep, l0)], [pt(a1, l1), pt(xStep, l1)]);
             if (!h.cone) seg.push([pt(a1, L0), pt(a1, l0)], [pt(a1, L1), pt(a1, l1)]);
+            if (x) {
+              const [M0, M1] = lat(x);
+              seg.push([pt(a2, M0), pt(xStep, M0)], [pt(a2, M1), pt(xStep, M1)], [pt(xStep, M0), pt(xStep, l0)], [pt(xStep, M1), pt(xStep, l1)]);
+            }
             if (s.bottomAt) seg.push([pt(a2, l0), pt(a2, l1)]);
             return [...seg.map(([[x1, y1], [x2, y2]], i) => (
               <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
