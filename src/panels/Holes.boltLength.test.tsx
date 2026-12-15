@@ -57,13 +57,23 @@ describe('a bolt that no longer fits (fu 1093)', () => {
     expect(notes()).toHaveLength(0);
   });
 
-  it('a units switch alone: no note on a fitting bolt; the note reads in mm on a short one', () => {
+  it('a units switch alone: no note on a fitting bolt; a short one reads in the BOLT\'s own system (fu 1095)', () => {
     const mmUnits = { display: 'metric-mm' as const, precision: 16 };
     open(1.5, BOLT, mmUnits);
     expect(notes()).toHaveLength(0);
     cleanup();
     open(2, BOLT, mmUnits);
-    // Lengths read in the document's units (spec §4), the display's whole millimetre: the inch bolt is "25 mm".
+    // A 5/16" bolt reads in inches in a mm project, as its type is named (`5/16" × 1-1/2" hex bolts`).
+    expect(screen.getByText(SHORT)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Use 1-1/2" bolts on this row' })).toBeTruthy();
+  });
+
+  it('an M8 bolt in an inch project reads in mm, as the type the button makes is named (fu 1095)', async () => {
+    const user = userEvent.setup();
+    // M8 at 2": Lmin = 2 - 7/8 + 8.1 mm = 1.444" (36.7 mm), Lmax 1-5/8" (41.3 mm): 25 mm is short; the pick is 40 mm.
+    open(2, { id: 'm', name: 'M8 × 25 mm hex bolts', packSize: 1, pricePerPack: null, bolt: { size: 'M8', length: 25 / 25.4 } });
     expect(screen.getByText('This 25 mm bolt is now too short to take the washer and nut.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Use 40 mm bolts on this row' }));
+    expect(useStore.getState().doc.hardwareTypes.map((t) => t.name)).toContain('M8 × 40 mm hex bolts');
   });
 });

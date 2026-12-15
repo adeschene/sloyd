@@ -116,6 +116,20 @@ describe('boltHardwarePlan declares the bolt (fu 1093 §3)', () => {
     expect(plan.types[0]!.id).not.toBe('lib-b');
     expect(plan.types[0]!.bolt).toEqual(in516(1));
   });
+
+  it('the type minted beside a skipped library entry does not take its name, in any case (fu 1096)', () => {
+    for (const libName of ['5/16" × 1" hex bolts', '5/16" × 1" Hex Bolts']) {
+      const plan = boltHardwarePlan(imperial(), row(1.5), 1.5, false, [t('lib-b', libName, { bolt: in516(2) })])!;
+      expect(plan.types[0]!.name).toBe('5/16" × 1" hex bolts (1)');
+    }
+  });
+
+  it('a library entry that is adopted, or none at all, leaves the name as planned (fu 1096)', () => {
+    expect(boltHardwarePlan(imperial(), row(1.5), 1.5, false, [t('lib-b', '5/16" × 1" hex bolts', { bolt: in516(1) })])!.types[0]!.name)
+      .toBe('5/16" × 1" hex bolts');
+    expect(boltHardwarePlan(imperial(), row(1.5), 1.5, false, [t('lib-n', 'Wing nuts', { bolt: in516(2) })])!.types[0]!.name)
+      .toBe('5/16" × 1" hex bolts');
+  });
 });
 
 describe('boltRelinkPlan (fu 1093 §4)', () => {
@@ -149,5 +163,17 @@ describe('boltRelinkPlan (fu 1093 §4)', () => {
     const p = boltRelinkPlan(doc, board(2, { ...row(2), id: 'r' }), 'r', 's')!;
     expect(p.to).toBe('m');
     expect(p.types).toEqual([]);
+  });
+});
+
+describe('the note reads in the bolt size\'s own system (fu 1095)', () => {
+  it('both sentences and the button, either way round', async () => {
+    const { boltFitText, boltUseLabel } = await import('./holeText');
+    const inch = createDocument('T').units;
+    expect(boltFitText('long', mm(30), inch, 'M8')).toBe('This 30 mm bolt now stands out past the far counterbore.');
+    expect(boltFitText('short', mm(30), inch, 'M8')).toBe('This 30 mm bolt is now too short to take the washer and nut.');
+    expect(boltUseLabel(mm(25), inch, 'M8')).toBe('Use 25 mm bolts');
+    expect(boltFitText('long', 1.5, metricUnits, '5/16')).toBe('This 1-1/2" bolt now stands out past the far counterbore.');
+    expect(boltUseLabel(1.25, metricUnits, '5/16')).toBe('Use 1-1/4" bolts');
   });
 });

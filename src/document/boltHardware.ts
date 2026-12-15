@@ -123,7 +123,10 @@ function planNamed(
   const found = reusable(project.filter(fits), name);
   if (found) return { id: found.id, ...(decl && found.bolt === undefined ? { declare: { id: found.id, bolt: decl } } : {}) };
   const all = [...project, ...minted];
-  const unique = uniqueName(name, all);
+  // Fu 1096: a library entry skipped for declaring another bolt still holds its name: the new type must not take it (Materials &
+  // prices would show the library clash and refuse Add to library). Matched by name key, as the clash is.
+  const skipped = library.filter((t) => !fits(t) && nameKey(t.name) === nameKey(name)).map((t) => ({ id: t.id, name }));
+  const unique = uniqueName(name, [...all, ...skipped]);
   const lib = libraryMatch(library.filter(fits), all, unique);
   const base = lib ?? plain(unique);
   const t = decl && base.bolt === undefined ? declared(base, decl) : base;

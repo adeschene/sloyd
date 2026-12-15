@@ -113,7 +113,9 @@ In each row's Takes block, under the Takes line, one note per linked type that d
 - long: `This 3" bolt now stands out past the far counterbore.`
 
 then a button `Use 3" bolts` (the length `pick`), with the accessible name `Use 3" bolts on this row`. Lengths in the
-document's units (`formatLength`), so the text lives in `holeText.ts` (already a `→ units` module). The name in the
+bolt SIZE's own system, as its type is named (**Amended 2026-12-15, fu 1095, the user's pick "Bolt's own system"**; was
+"the document's units": after a units switch an M8 note read `Use 1-3/16" bolts` while the type it made was
+`M8 × 30 mm hex bolts`), so the text lives in `holeText.ts` (already a `→ units` module). The name in the
 note is the declared length, not the type's name (a renamed type still reads right).
 
 The button is ONE store edit, one undo (`relinkBolt(boardId, rowId, typeId)`): it plans the bolt type as §3 does
