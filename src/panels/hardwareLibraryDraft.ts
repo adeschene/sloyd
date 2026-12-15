@@ -67,11 +67,18 @@ export function hardwareRowNotes(r: HardwareRow, rows: readonly HardwareRow[], l
   const key = keyOf(r.draft.name);
   return {
     notInLibrary: r.source === 'project' && lib === undefined,
-    differs: r.source === 'project' && lib !== undefined && parsed !== null && !sameHardwareType(lib, parsed),
+    // fu 1093 review: a bolt's declaration is never shown here, and "Use library version" cannot change it, so it is no difference.
+    differs: r.source === 'project' && lib !== undefined && parsed !== null && !sameHardwareType(withoutBolt(lib), withoutBolt(parsed)),
     sameNameAsProject: r.source === 'library' && live(rows).some((o) => o.source !== 'library' && keyOf(o.draft.name) === key),
     // fu 1042: judged against the library as this dialog's library rows leave it (a rename or delete here clears it at once).
     libraryClash: r.source !== 'library' && libraryClash(plannedLibraryNames(library, rows, (t) => t.name, (x) => x.draft.name), r.id, key, keyOf),
   };
+}
+
+/** `t` without its bolt declaration (fu 1093): the library's "Differs" note compares what the dialog shows. */
+function withoutBolt(t: HardwareType): HardwareType {
+  const { bolt: _b, ...rest } = t;
+  return rest;
 }
 
 const clashText = (name: string) => `Your library already has a hardware type called "${name}" — rename one first.`;

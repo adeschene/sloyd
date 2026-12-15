@@ -1375,10 +1375,6 @@ function hardwareFields(t: Record<string, unknown>): { name: string; packSize: n
   return { name: cleanName(t.name.trim()), packSize: t.packSize, price, weight };
 }
 
-/**
- * The browser's hardware LIBRARY (fu 405), validated on read: the same field rules as a document's types, but it holds NO marked
- * types (§2.1): an entry carrying a `biscuit`, `domino`, `dowel` or `cam` key is dropped. Ids through `takeRefId`, names deduped.
- */
 /** fu 1093: a valid bolt declaration (size `5/16` or `M8`, a finite length > 0), rebuilt from its two keys; else undefined (the FIELD
  *  is dropped, the type kept, as the weight's rule). */
 function boltDeclaration(v: unknown): BoltDeclaration | undefined {
@@ -1389,6 +1385,11 @@ function boltDeclaration(v: unknown): BoltDeclaration | undefined {
   return { size: o.size, length: o.length };
 }
 
+/**
+ * The browser's hardware LIBRARY (fu 405), validated on read: the same field rules as a document's types, but it holds NO marked
+ * types (§2.1): an entry carrying a `biscuit`, `domino`, `dowel` or `cam` key is dropped. A valid bolt declaration is kept (fu 1093). Ids through
+ * `takeRefId`, names deduped.
+ */
 export function validateHardwareLibrary(raw: unknown): HardwareType[] {
   const out: HardwareType[] = [];
   const seen = new Set<string>();

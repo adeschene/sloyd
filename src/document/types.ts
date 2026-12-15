@@ -721,12 +721,12 @@ export interface Definition {
   hardware: HardwareUse[];
 }
 
-/** A kind of hardware (hardware spec §2.1): bought in packs of `packSize`, at `pricePerPack` when known. */
 /** The bolt sizes the Bolt and nut preset makes (fu 1093): each picks its nut and washer allowances and its stock table. */
 export type BoltSize = '5/16' | 'M8';
 /** fu 1093: a bolt type's declaration, `length` in inches, finite and > 0. */
 export interface BoltDeclaration { size: BoltSize; length: number }
 
+/** A kind of hardware (hardware spec §2.1): bought in packs of `packSize`, at `pricePerPack` when known. */
 export interface HardwareType {
   id: string;
   name: string;

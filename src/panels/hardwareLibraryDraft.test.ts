@@ -150,3 +150,18 @@ describe('final review fixes', () => {
     expect(rebaseHardwareRows(rows, [hinge], [])[0]).toMatchObject({ source: 'project', deleted: true });
   });
 });
+
+describe('a bolt declaration is not a library difference (fu 1093 review)', () => {
+  // The preset declares the bolt on a type it adopted from (or reused after) a library entry with no declaration: the library is a
+  // price store, so the row must not read "Differs" for a field the dialog never shows, which "Use library version" cannot clear.
+  const lib: HardwareType = { id: 'L1', name: '5/16" × 1" hex bolts', packSize: 10, pricePerPack: 5 };
+  const proj: HardwareType = { ...lib, bolt: { size: '5/16', length: 1 } };
+  it('no Differs note for the declaration alone', () => {
+    const rows = initialRowsWithLibrary([proj], [lib]);
+    expect(hardwareRowNotes(rows[0]!, rows, [lib]).differs).toBe(false);
+  });
+  it('a price difference still reads Differs', () => {
+    const rows = initialRowsWithLibrary([{ ...proj, pricePerPack: 6 }], [lib]);
+    expect(hardwareRowNotes(rows[0]!, rows, [lib]).differs).toBe(true);
+  });
+});
