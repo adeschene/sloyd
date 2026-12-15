@@ -74,24 +74,35 @@ describe('openPieces (spec §3)', () => {
 
 describe('holeVoid with plugged ends (spec §5)', () => {
   const ringOf = (v: ReturnType<typeof holeVoid>[number], i: 0 | 1) => v.walls[i];
-  it('unplugged rows: exactly the pre-change pieces (compared with the rows lacking the flag)', () => {
-    for (const r of [ROW, EXIT]) {
-      const unflagged = first([r]);
-      const flaggedFalse = first([{ ...r, plug: undefined, exitPlug: undefined }]);
-      expect(holeVoid(flaggedFalse.b, flaggedFalse.h)).toEqual(holeVoid(unflagged.b, unflagged.h));
-    }
+  // Geometry worked out from the row, not read from holeVoid: a ring's radius is its vertices' mean distance from their centroid,
+  // a piece's depth the distance between its two rings' centroids.
+  const centroid = (r: readonly (readonly number[])[]) => [0, 1, 2].map((k) => r.reduce((s, p) => s + p[k]!, 0) / r.length);
+  const dist = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+  const radius = (r: readonly (readonly number[])[]) => { const c = centroid(r); return r.reduce((s, p) => s + dist([...p], c), 0) / r.length; };
+  const depth = (w: readonly [readonly (readonly number[])[], readonly (readonly number[])[]]) => dist(centroid(w[0]), centroid(w[1]));
+  it('an unplugged exit row: head, bore and exit pieces, as before (literal geometry and caps)', () => {
     const { b, h } = first([EXIT]);
-    expect(holeVoid(b, h)).toHaveLength(3);
-    expect(holeVoid(b, h)[1]!.caps).toEqual([]);
+    const v = holeVoid(b, h);
+    expect(v).toHaveLength(3);
+    const [hd, bo, ex] = v as [typeof v[number], typeof v[number], typeof v[number]];
+    // head: 3/8 wide counterbore 3/8 deep; bore 3/16 wide, 3/4 - 3/8 - 1/8 = 1/4 deep; exit 3/8 wide, 1/8 deep.
+    expect([radius(hd.walls[0]), radius(hd.walls[1]), depth(hd.walls)].map((x) => +x.toFixed(4))).toEqual([0.1875, 0.1875, 0.375]);
+    expect([radius(bo.walls[0]), radius(bo.walls[1]), depth(bo.walls)].map((x) => +x.toFixed(4))).toEqual([0.0938, 0.0938, 0.25]);
+    expect([radius(ex.walls[0]), radius(ex.walls[1]), depth(ex.walls)].map((x) => +x.toFixed(4))).toEqual([0.1875, 0.1875, 0.125]);
+    // head: a disc at the mouth, an annulus at the step opening onto the bore's mouth ring.
+    expect(hd.caps).toEqual([{ outer: hd.walls[0] }, { outer: hd.walls[1], inner: bo.walls[0] }]);
+    // bore: open at both ends (into the head and into the exit).
+    expect(bo.caps).toEqual([]);
+    // exit: a disc at the far face, an annulus at its step opening onto the bore's far ring.
+    expect(ex.caps).toEqual([{ outer: ex.walls[0] }, { outer: ex.walls[1], inner: bo.walls[1] }]);
   });
   it('a plugged head (no exit): one piece, the bore, capped at mouth and far end', () => {
     const { b, h } = first([{ ...ROW, plug: true }]);
     const v = holeVoid(b, h);
     expect(v).toHaveLength(1);
     expect(v[0]!.caps).toEqual([{ outer: ringOf(v[0]!, 0) }, { outer: ringOf(v[0]!, 1) }]);
-    const bore = holePieces(h).find((p) => pieceRole(p) === 'bore')!;
     expect(v[0]!.walls[0]).toEqual(holeVoid({ ...b, holes: [ROW] }, h)[1]!.walls[0]);
-    expect(bore.depth).toBeGreaterThan(0);
+    expect(depth(v[0]!.walls)).toBeCloseTo(0.375, 4); // 3/4 - the 3/8 counterbore: the bore alone
   });
   it('a plugged exit only: the head piece unchanged, the bore ends in a disc, no exit piece', () => {
     const open = first([EXIT]);

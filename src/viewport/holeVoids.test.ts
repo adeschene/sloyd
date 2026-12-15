@@ -105,6 +105,22 @@ describe('holeVoidGeometry (fu 830)', () => {
     near(volume(geo(b)), prism(bore.radius, bore.depth));
   });
 
+  // fu 1085: a plugged counterbore is solid wood. One hole per case (geo draws every hole), 3/4 thick: counterbore 3/8 x 3/8
+  // (radius 3/16), bore radius 3/32, exit counterbore 3/8 x 1/8; the bore runs 3/4 - 3/8 - 1/8 = 1/4 between them.
+  const EXITROW: HoleRow = { ...ROW, id: 'r', diameter: 3 / 16, depth: 'through', count: 1, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8, exitHead: 'counterbore', exitHeadDiameter: 3 / 8, exitHeadDepth: 1 / 8 };
+  const slab = (r: HoleRow) => withRows([r], { length: 12, width: 4, thickness: 0.75 });
+  const cases: [string, HoleRow, number][] = [
+    ['open exit row', EXITROW, prism(3 / 16, 3 / 8) + prism(3 / 32, 1 / 4) + prism(3 / 16, 1 / 8)],
+    ['plugged exit only', { ...EXITROW, exitPlug: true }, prism(3 / 16, 3 / 8) + prism(3 / 32, 1 / 4)],
+    ['plugged head only', { ...EXITROW, plug: true }, prism(3 / 32, 1 / 4) + prism(3 / 16, 1 / 8)],
+    ['both plugged', { ...EXITROW, plug: true, exitPlug: true }, prism(3 / 32, 1 / 4)],
+  ];
+  it.each(cases)('plugged void (fu 1085): %s is watertight and has the open prisms\' volume', (_, row, want) => {
+    const g = geo(slab(row));
+    expect(edgeUses(g).every((n) => n === 2)).toBe(true);
+    near(volume(g), want);
+  });
+
   it('signed volume: a countersink is its n-gon frustum plus the rest of its bore', () => {
     const b = headed('countersink');
     const h = partGeometry(b).holes[0]!;
