@@ -81,6 +81,20 @@ describe('the tapered tenon (spec §5)', () => {
   it('the bench line: angle and tip diameter after the length', () => {
     expect(tenonLine(leg([T]), T, IMPERIAL)).toMatch(/^1" round tenon, 3" long, 6° taper \([^)]+ at the tip\) — at the length max end/);
   });
+  it('a 1/64" shoulder prints as one on the bench line and in the Plans key, though the document is at 1/16 (Bore leg sockets fits to 1/64")', () => {
+    const fit: RoundTenon = { ...T, diameter: 1 + 1 / 64 };
+    expect(IMPERIAL.precision).toBe(16);
+    expect(tenonLine(leg([fit]), fit, IMPERIAL)).toMatch(/^1-1\/64" round tenon, 3" long, 6° taper \([^)]+ at the tip\)/);
+    expect(partFeatures(leg([fit]), IMPERIAL).find((x) => x.text.startsWith('Round tenon'))!.text).toMatch(/^Round tenon 1-1\/64" dia/);
+    // The tip too: 1-1/64 − 2·3·tan 3° ≈ 0.7012, 45/64 at 1/64 (11/16 at 1/16).
+    expect(tenonLine(leg([fit]), fit, IMPERIAL)).toContain('(45/64" at the tip)');
+    // A straight tenon keeps a hole's precision.
+    const { taper: _t, ...straight } = fit;
+    expect(tenonLine(leg([straight]), straight, IMPERIAL)).toMatch(/^1" round tenon/);
+    // Metric: mm to one decimal, as a hole's (the 0.5 mm fit reads exactly).
+    const mm: RoundTenon = { ...T, diameter: 25.5 / 25.4 };
+    expect(tenonLine(leg([mm]), mm, { display: 'metric-mm', precision: 16 })).toMatch(/^25\.5 mm round tenon/);
+  });
 });
 
 describe('the tapered tenon in the cut-list diagram (fu 449)', () => {

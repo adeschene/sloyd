@@ -16,9 +16,8 @@ import { endToEnd, geometryBoard, profileFields, viewProfileFaults } from './pro
 import { BAND_SIDES, bandFaults, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
 import { degreesOf, leanMap, resultantDeg, sightlineDeg, worldSlopes } from './lean';
-import { holeLengthText } from './holeText';
 import { tenonFaults } from './roundTenons';
-import { tenonTaperWords } from './tenonText';
+import { tenonDiameterText, tenonTaperWords } from './tenonText';
 import { rectTenonFaults } from './rectTenons';
 import { mortiseAcrossPlace, mortiseFaults } from './mortises';
 import { mortiseTenonKeyText, rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
@@ -221,7 +220,7 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
   const out: PartFeature[] = [];
   for (const t of b.tenons ?? []) {
     // A tapered tenon (fu 449, tapered sockets spec §8): the bench line's taper words, without the place.
-    out.push(jointFeature(b, 'tenon', t.id, `Round tenon ${holeLengthText(t.diameter, units, 'diameter')} dia × ${f(t.length)} long${tenonTaperWords(t, units)}`,
+    out.push(jointFeature(b, 'tenon', t.id, `Round tenon ${tenonDiameterText(t, t.diameter, units)} dia × ${f(t.length)} long${tenonTaperWords(t, units)}`,
       tenonFaults(b, t).length > 0, null, axisOf(b, 'length')));
   }
   // Rectangular tenons share the round tenons' tag kind AND id scope (one `takeId` set per board), so a key never collides.

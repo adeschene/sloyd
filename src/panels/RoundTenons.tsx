@@ -4,8 +4,7 @@ import { flatDocument } from '../document/document';
 import type { Board, RoundTenon } from '../document/document';
 import { defaultTenon, tenonAt, tenonFaults } from '../document/roundTenons';
 import { tenonJoints } from '../document/tenonJoints';
-import { shoulderFromFarEnd, tenonFaultText } from '../document/tenonText';
-import { holeLengthText } from '../document/holeText';
+import { shoulderFromFarEnd, tenonDiameterText, tenonFaultText } from '../document/tenonText';
 import { formatLength, isMetric } from '../units/length';
 import { DimensionField } from './DimensionField';
 import { AngleField } from './AngleField';
@@ -40,7 +39,7 @@ function TenonControls({ board, tenon, seatedIn }: { board: Board; tenon: RoundT
     <>
       <div className="field-grid field-grid-2">
         {/* Fu 449 (tapered sockets spec §8): a tapered tenon's diameter is the shoulder's. */}
-        <DimensionField label={tenon.taper !== undefined ? 'Diameter at the shoulder' : 'Diameter'} value={tenon.diameter} units={units} format={(v) => holeLengthText(v, units, 'diameter')}
+        <DimensionField label={tenon.taper !== undefined ? 'Diameter at the shoulder' : 'Diameter'} value={tenon.diameter} units={units} format={(v) => tenonDiameterText(tenon, v, units)}
           onCommit={(diameter) => attempt({ diameter })} />
         <DimensionField label="Length" value={tenon.length} units={units} onCommit={(length) => attempt({ length })} />
         {/* Fu 449: a reamed tenon's included angle; 0 (or blank) is straight (the store writes no key). */}
