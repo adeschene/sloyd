@@ -1504,8 +1504,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A row may carry a POINT: a twist bit's cone below a blind bore (pointed bottoms, schema 62, fu 334; spec
     `2026-12-14-sloyd-pointed-bottoms-design.md`).** One optional flag, `HoleRow.point?: true` (the loader keeps it only as `true`);
     `depth` stays the FULL-DIAMETER depth and the cone adds `coneReach(d) = (d/2) / tan 59°` (a 118° bit) beyond it. **The point is
-    honoured only on a blind, straight (untilted) row that is not cam-paired and does not enter through an end cut**:
-    `pointCandidate(row)` (blind, untilted) is the row-local half; **`pointHonoured(board, row)` in `holeFaults.ts` is THE decider**
+    honoured only on a blind row (tilted or not since fu 1079) that is not cam-paired and does not enter through an end cut**:
+    `pointCandidate(row)` (blind) is the row-local half; **`pointHonoured(board, row)` in `holeFaults.ts` is THE decider**
     (adding `camRowIds` — ANY hole of the row paired makes the whole row flat — and `rowEntry`, square or tilted); its body is
     `pointRefusal(board, row)` (fu 1083), which names WHICH test refused (`'shape' | 'cam' | 'end-cut'`, in that order) for
     Properties' note, and `pointHonoured` is `pointRefusal(...) === null`, so the words cannot disagree with the drawing; and
@@ -1535,6 +1535,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Plans (the spur's generators from ±D/8; the floor line kept) and the part diagram (the point box ±pointRadius across) draw it
     from the piece. `holeEnvelope` judges the spur as a cylinder of ITS radius; `too-deep` is at the spur's tip, same words. The
     bench line reads `, brad point (tip …)`; the change list `now brad point` / `…, brad point`.
+    **A POINT ON A TILTED ROW (fu 1079, NO schema change; spec `2026-12-14-sloyd-tilted-point-design.md`)** runs along the BIT
+    from the bottom disc's centre (`holeBottom`'s ring is the twist cone's base), never along the face axis: the point piece's
+    `centre` is that disc centre, `depth` its length along the bit and `reach` the same in the bit's own parameter. **A tilted
+    point piece (and every envelope slice of it) STARTS on a ring square to the bit, never on the face-plane ellipse a tilted
+    bore's mouth is**: every tilted reader of a piece's start asks `pieceRole` first (`ringOf`, `tiltedBox`, `tiltedPrismOf`'s
+    start cap and tapered facets, `insideTilted`, `tiltedBreaksOut`, `tiltedOffFlat`'s start disc, `capsuleOf`'s mouth allowance,
+    which a point slice does not take). `holeEnvelope`'s slices run along the bit. **Tilted `too-deep` is
+    `reach + max(r·tanθ, point)/|bit| > face − HOLE_EPS`** (the bottom's downhill rim or the apex, whichever is deeper; past about
+    31° a twist apex is the shallower). Plans draws the cone's TRUE silhouette (`tiltedPointLines`: the generators where
+    `ρ̂ + (r/h)·b̂` is square to the view; none when the apex projects inside the base); the part diagram's tilted band carries
+    `pointTri` (base points ±ρ on the band's normal, the apex). The bench line's tip is depth + reach, both along the bit.
     **A CAM PAIR (cam-and-bolt chunk 1, NO schema change; spec `2026-10-30-sloyd-cam-and-bolt-design.md` and its *Amended (build)*
     block): a blind face bore (the cam) and a blind edge bore (the bolt) in one part that meet on purpose.** **`camBolt.ts` is the ONE
     recogniser** (`camPartners(holes)`, on `Hole` instances, so count and pitch line up hole for hole; `camRole`, `camPairRows` (WHOLE

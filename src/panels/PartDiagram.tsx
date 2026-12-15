@@ -491,6 +491,8 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             const [m1, f1, f2, m2] = s.quad;
             const band: [number, number, number, number][] = [[X(m1[0]), Y(m1[1]), X(f1[0]), Y(f1[1])], [X(m2[0]), Y(m2[1]), X(f2[0]), Y(f2[1])]];
             if (s.bottomAt) band.push([X(f1[0]), Y(f1[1]), X(f2[0]), Y(f2[1])]);
+            // A tilted point (fu 1079): two lines from its base points to the apex; the bottom line stays (the crease).
+            if (s.pointTri) { const [b1, b2, ap] = s.pointTri; band.push([X(b1[0]), Y(b1[1]), X(ap[0]), Y(ap[1])], [X(b2[0]), Y(b2[1]), X(ap[0]), Y(ap[1])]); }
             return band.map(([x1, y1, x2, y2], i) => (
               <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
             ));

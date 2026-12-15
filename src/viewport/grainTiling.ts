@@ -1310,12 +1310,14 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
   // A pointed hole's cone (pointed bottoms spec §7) in place of its bottom disc: one triangle per ring edge, from the bore's
   // far ring (the SAME vertex array as the wall's) to the apex. Normals as the countersink's cone, (inward + slope·dir·e_a)
   // / √(1 + slope²), slope = −r / reach; the apex vertex takes its facet's normal (the radial is undefined on the axis).
+  // A tilted bore's (fu 1079, tilted-point spec §5): the same along the unit bit b̂ in place of dir·e_a.
+  const into: V3 = [0, 0, 0];
+  if (tilt) { into[0] = bx; into[1] = by; into[2] = bz; } else into[a] = h.dir;
   const cone = (base: V3[], pt: Hole, plan: Plane[][]) => {
-    const apex: V3 = [pt.centre[0], pt.centre[1], pt.centre[2]];
-    apex[a] += h.dir * pt.depth;
+    const apex: V3 = [0, 1, 2].map((i) => pt.centre[i]! + pt.depth * into[i]!) as V3;
     const slope = -pt.radius / pt.depth;
     const m = Math.hypot(1, slope);
-    const nOf = (dir: V3): V3 => { const n: V3 = [dir[0], dir[1], dir[2]]; n[a] += slope * h.dir; return vecOf([n[0] / m, n[1] / m, n[2] / m]); };
+    const nOf = (dir: V3): V3 => vecOf([0, 1, 2].map((i) => (dir[i]! + slope * into[i]!) / m) as V3);
     const apexW = offsetOf(apex);
     for (let k = 0; k < base.length; k += 1) {
       const k1 = (k + 1) % base.length;

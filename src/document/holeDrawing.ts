@@ -51,7 +51,12 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
   // Per hole: its rims, then its wall silhouettes; the sheet takes every hole's rims first, then every wall.
   const lines = holes.map((h): { rims: Line[]; walls: Line[] } => {
     if (h.mate && !h.head && !tiltedHole(h)) return h.mate.role === 'cam' ? boltLines(h, P, toward, inside(h)) : camLines(h, P, toward, inside(h));
-    if (tiltedHole(h)) return tiltedLines(h, P, toward, inside(h), b.angleCuts.length > 0 ? cutEntry(b, h) : null);
+    if (tiltedHole(h)) {
+      const l = tiltedLines(h, P, toward, inside(h), b.angleCuts.length > 0 ? cutEntry(b, h) : null);
+      if (h.point === undefined) return l;
+      // A tilted point (fu 1079, tilted-point spec §5): the bore as before, then the cone's two silhouette generators.
+      return { rims: l.rims, walls: [...l.walls, ...tiltedPointLines(holePieces(h).find((p) => pieceRole(p) === 'point')!, P, toward, inside(h))] };
+    }
     // A bore entering through an end cut's face (aprons spec §3.4) draws its mouth on the cut plane; every other hole is as ever.
     if (h.head) return headedLines(h, P, toward, inside(h));
     const l = squareLines(h, P, toward, inside(h), true, b.angleCuts.length > 0 ? cutEntry(b, h) : null);
@@ -389,6 +394,33 @@ function pointLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boole
   if (!r || clean) return [];
   const apex: Vec3 = [C[0] + A[0]!, C[1] + A[1]!, C[2] + A[2]!];
   return [1, -1].map((s) => ({ A: [C[0] + s * r[0]!, C[1] + s * r[1]!, C[2] + s * r[2]!] as Vec3, E: apex, row: h.row }));
+}
+
+/**
+ * A TILTED point piece's two silhouette generators (fu 1079, tilted-point spec §5), hidden as `pointLines`' are: from the
+ * base ring (centre c, radius r, square to the unit bit b̂) to the apex `h = depth` along it. The cone's outward normal on
+ * the generator at radial ρ̂ is `ρ̂ + (r/h)·b̂`; it is a silhouette where that is square to the view `d`. With
+ * `e = d − (d·b̂)b̂`, `k = |e|`, `w1 = e/k`, `w2 = b̂ × w1`: `cos θ = −(r/h)(b̂·d)/k`, the generators from `c + r(cos θ·w1 ±
+ * sin θ·w2)`. None when the apex projects inside the base (|cos θ| > 1: looking nearly down the bit). Square to the bit
+ * (b̂·d = 0) it is `c ± r·w2`, the straight path's. In world coordinates throughout: `P` is rigid.
+ */
+function tiltedPointLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean): Line[] {
+  if (clean) return [];
+  const l = Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+  const C = P(h.centre);
+  const apex = P([0, 1, 2].map((i) => h.centre[i]! + (h.depth * h.bit[i]!) / l));
+  const B: Vec3 = [apex[0] - C[0], apex[1] - C[1], apex[2] - C[2]];
+  const bn = Math.hypot(B[0], B[1], B[2]);
+  const b: Vec3 = [B[0] / bn, B[1] / bn, B[2] / bn];
+  const db = dot(b, toward);
+  const e = [0, 1, 2].map((i) => toward[i]! - db * b[i]!);
+  const k = Math.hypot(e[0]!, e[1]!, e[2]!);
+  const co = k <= 1e-12 ? Infinity : (-(h.radius / h.depth) * db) / k;
+  if (!(Math.abs(co) <= 1)) return [];
+  const w1: Vec3 = [e[0]! / k, e[1]! / k, e[2]! / k];
+  const w2 = cross(b, w1);
+  const si = Math.sqrt(1 - co * co);
+  return [1, -1].map((s) => ({ A: [0, 1, 2].map((i) => C[i]! + h.radius * (co * w1[i]! + s * si * w2[i]!)) as Vec3, E: apex, row: h.row }));
 }
 
 /** A square piece's world frame from mapped points only: centre C, axis A (mouth to far rim), the silhouette radial r (length

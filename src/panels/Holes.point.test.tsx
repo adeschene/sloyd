@@ -11,7 +11,7 @@ import { CAM, BOLT, camPart } from '../document/camBoltFixtures';
 // fu 334, pointed bottoms spec §5 and §6 (the Bottom select, the unhonoured note); plan Task 4, RF3.
 const pin: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 2 };
 // fu 1083: one note per reason `pointRefusal` gives (wording approved 2026-12-14).
-const NOTE = 'The point is kept but not used: only a straight blind hole takes one.';
+const NOTE = 'The point is kept but not used: only a blind hole takes one.';   // fu 1079 (was "a straight blind hole")
 const CAM_NOTE = 'The point is kept but not used: a cam-and-bolt hole keeps a flat bottom.';
 const END_NOTE = 'The point is kept but not used: a hole entering through an end cut keeps a flat bottom.';
 const ANY_NOTE = /The point is kept but not used/;
@@ -87,8 +87,13 @@ describe('the Bottom select (pointed bottoms spec §5)', () => {
     expect(bottom()!.value).toBe('pointed');
     expect(screen.queryByText(ANY_NOTE)).toBeNull();
   });
-  it('a tilted pointed row shows the shape note (fu 1083)', () => {
+  it('a tilted blind pointed row shows the Bottom select and no note (fu 1079)', () => {
     open(side([{ ...pin, point: true, tiltAlong: 0.2 }], 1.5));
+    expect(bottom()!.value).toBe('pointed');
+    expect(screen.queryByText(ANY_NOTE)).toBeNull();
+  });
+  it('a through pointed row shows the shape note in its new words (fu 1079)', () => {
+    open(side([{ ...pin, point: true, depth: 'through' }]));
     expect(screen.getByText(NOTE)).toBeInTheDocument();
   });
 });
@@ -119,8 +124,11 @@ describe('the Bottom select: brad point (fu 1081, brad-point spec §5)', () => {
     open(camPart({ id: 'side', holes: [{ ...CAM, point: 'brad' }, { ...BOLT }] }));
     expect(screen.getByText(CAM_NOTE)).toBeInTheDocument();
   });
-  it('a tilted brad row shows the shape note', () => {
-    open(side([{ ...pin, point: 'brad', tiltAlong: 0.2 }]));
-    expect(screen.getByText(NOTE)).toBeInTheDocument();
+  it('a tilted blind row can be made brad-point (fu 1079)', async () => {
+    const user = userEvent.setup();
+    open(side([{ ...pin, tiltAlong: 0.2 }]));
+    await user.selectOptions(bottom()!, 'brad');
+    expect(rows()[0]!.point).toBe('brad');
+    expect(screen.queryByText(ANY_NOTE)).toBeNull();
   });
 });

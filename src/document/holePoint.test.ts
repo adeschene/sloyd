@@ -27,16 +27,16 @@ describe('pointed bottoms: the stored point and the mark', () => {
 
   it("a flat row's holes have no point key", () => expect('point' in holeInstances(part(), row())[0]!).toBe(false));
 
-  it('through and tilted rows carry no mark', () => {
+  it('a through row carries no mark; a tilted blind row does (fu 1079)', () => {
     expect('point' in holeInstances(part(), row({ point: true, depth: 'through' }))[0]!).toBe(false);
-    expect('point' in holeInstances(part(), row({ point: true, tiltAlong: 0.2 }))[0]!).toBe(false);
+    expect('point' in holeInstances(part(), row({ point: true, tiltAlong: 0.2 }))[0]!).toBe(true);
   });
 
-  it('pointCandidate: blind and straight', () => {
+  it('pointCandidate: blind, tilted or not (fu 1079)', () => {
     expect(pointCandidate(row({ point: true }))).toBe(true);
     expect(pointCandidate(row())).toBe(false);
     expect(pointCandidate(row({ point: true, depth: 'through' }))).toBe(false);
-    expect(pointCandidate(row({ point: true, tiltAcross: -0.1 }))).toBe(false);
+    expect(pointCandidate(row({ point: true, tiltAcross: -0.1 }))).toBe(true);
   });
 
   it('a cam-paired row loses the mark; an unpaired one keeps the same objects', () => {
@@ -48,12 +48,12 @@ describe('pointed bottoms: the stored point and the mark', () => {
     expect(honouredHoles(soloBoard).every((h) => h.point !== undefined)).toBe(true);
   });
 
-  it('pointHonoured: blind, straight and unpaired only', () => {
+  it('pointHonoured: blind and unpaired only (tilted rows since fu 1079)', () => {
     const b = { ...part(), holes: [row({ point: true })] };
     expect(pointHonoured(b, b.holes[0]!)).toBe(true);
     expect(pointHonoured(b, row())).toBe(false);
     expect(pointHonoured(b, row({ point: true, depth: 'through' }))).toBe(false);
-    expect(pointHonoured(b, row({ point: true, tiltAlong: 0.2 }))).toBe(false);
+    expect(pointHonoured(b, row({ point: true, tiltAlong: 0.2 }))).toBe(true);
     const c = camBoard(true);
     for (const r of c.holes) expect(pointHonoured(c, r)).toBe(false);
   });
