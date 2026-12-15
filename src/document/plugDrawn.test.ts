@@ -161,11 +161,29 @@ describe('section caps over a plugged counterbore (spec §4)', () => {
     expect(c).toBeCloseTo(a, 12);
   });
   it('a plug over a hole that is not in stock draws open, as today (a plug never hides a fault)', () => {
-    // the 3/8 counterbore 7/16 deep on a 0.75 part, bore 3/16 through, but placed 0.1 from the edge: the head breaks out.
+    // the 3/8 counterbore sits 0.1 from the edge of the part: the head breaks out of the stock.
     const row: HoleRow = { ...ROW, inset: 0.1, station: 2 };
-    const open = capArea(side([row]), AT);
-    expect(capArea(side([{ ...row, plug: true }]), AT)).toBeCloseTo(open, 12);
-    expect(open).toBeLessThan(SLAB);
+    const b = side([row]);
+    expect(holeInStock(b, holesOf(b)[0]!)).toBe(false);
+    const plugged = side([{ ...row, plug: true }]);
+    expect(holeInStock(plugged, holesOf(plugged)[0]!)).toBe(false);
+    // the open cap (head cut through): the board is the fixture's, so the area is the open row's own, not the plugged formula's
+    expect(capArea(plugged, AT)).toBeCloseTo(capArea(b, AT), 12);
+    expect(capArea(plugged, AT)).toBeLessThan(SLAB - BORE - HEAD / 2);
+  });
+  it('a plugged head over a POINTED blind bore: the point still cuts the cap below the bore', () => {
+    const pointed: HoleRow = { ...ROW, depth: 0.6, point: true };
+    const open = capArea(side([pointed]), AT);
+    const plugged = capArea(side([{ ...pointed, plug: true }]), AT);
+    expect(plugged).toBeCloseTo(open + HEAD, 6);               // exactly the head's rectangle is wood again; the bore and cone stay cut
+    expect(capArea(side([{ ...pointed, point: undefined, plug: true }]), AT)).not.toBeCloseTo(plugged, 6);
+  });
+  it('plugged head: no cap vertex at the head radius from the face to the step (inclusive); the unplugged cap has one', () => {
+    // the plane x = 2 holds (y, z); the axis is z = 1, the mouth y = 0.75, the step y = 0.375
+    const nearHeadWall = (b: Board) => (sectionCaps(b, AT)!.pieces as P3[][]).flat()
+      .filter((p) => Math.abs(Math.abs(p[2] - 1) - 3 / 16) < 1e-3 && p[1] >= 0.375 - 1e-6 && p[1] <= 0.75 + 1e-6);
+    expect(nearHeadWall(side([ROW])).length).toBeGreaterThan(0);
+    expect(nearHeadWall(side([{ ...ROW, plug: true }]))).toEqual([]);
   });
   describe('a leaning part (buildLeaningPieces)', () => {
     const T12 = slopeOf(12), T8 = slopeOf(8);

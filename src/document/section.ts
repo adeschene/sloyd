@@ -186,7 +186,7 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
   const capN: V3 = [-n[0], -n[1], -n[2]];          // the cap faces the removed side
   const onPlane = (p: readonly number[]) => Math.abs(p[li]! - u) <= BODY_EPS;
   const { bodies, holes, mortises } = partGeometry(board);
-  const checks = stockChecks(board);
+  const checks = board.holes.some((r) => r.plug || r.exitPlug) ? stockChecks(board) : undefined;   // only a plugged row asks (once per board)
   let pieces: V3[][] = [];
   for (const body of bodies) {
     const faces = body.faces as BodyFace[];
@@ -331,7 +331,7 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
  *  bore, each a convex prism, skipping a piece with no depth (a through counterbore deeper than the part: legal, faulted).
  *  A PLUGGED counterbore is solid wood, so its piece is not subtracted (`openPieces`, fu 1085 spec §4: the cap shows the plug
  *  as the part's own wood). `checks` is `stockChecks(board)`, read once per build. */
-const boredPieces = (board: Board, checks: StockChecks) => (h: Hole): readonly Hole[] => openPieces(board, h, checks).filter((p) => p.depth > 0);
+const boredPieces = (board: Board, checks?: StockChecks) => (h: Hole): readonly Hole[] => openPieces(board, h, checks).filter((p) => p.depth > 0);
 
 /** Twice the signed area of a polygon projected along index `li` (Newell's component `li`). */
 function newellAlong(poly: readonly V3[], li: number): number {
@@ -394,7 +394,7 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
     ];
   };
   const { bodies, holes, mortises } = partGeometry(board);
-  const checks = stockChecks(board);
+  const checks = board.holes.some((r) => r.plug || r.exitPlug) ? stockChecks(board) : undefined;   // only a plugged row asks (once per board)
   let local: V3[][] = [];
   for (const body of bodies) {
     const faces = body.faces as BodyFace[];
