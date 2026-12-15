@@ -67,3 +67,24 @@ describe('addHoleRows with a hinge link (fu 665)', () => {
     expect(worldParts(s().doc).map((b) => b.hardware)).toEqual([[{ type: 'h-hinge', count: 1, row: row.id }], [{ type: 'h-hinge', count: 1, row: row.id }]]);
   });
 });
+
+describe('the preset types take the library version (fu 1094)', () => {
+  const LIB_HINGE: HardwareType = { id: 'lib-hinge', name: 'Hinge', packSize: 2, pricePerPack: 4.5, weight: 0.1 };
+  it('a new Hinge type is the library entry, and the link follows its id; one undo', () => {
+    const before = s().doc;
+    expect(s().addHoleRows('a', [cup()], { type: 'h-new', create: true }, { library: [LIB_HINGE] })).toBeNull();
+    expect(s().doc.hardwareTypes).toEqual([LIB_HINGE]);
+    expect(at('a').hardware).toEqual([{ type: 'lib-hinge', count: 1, row: at('a').holes[0]!.id }]);
+    s().undo();
+    expect(s().doc).toBe(before);
+  });
+  it('no match, or the name made unique past it: the preset type as before', () => {
+    s().replaceDocument(base([{ ...HINGE, id: 'h-old' }]));
+    expect(s().addHoleRows('a', [cup()], { type: 'h-new', create: true }, { library: [LIB_HINGE] })).toBeNull();
+    expect(s().doc.hardwareTypes[1]).toEqual({ id: 'h-new', name: 'Hinge (1)', packSize: 1, pricePerPack: null });
+  });
+  it('an invalid library entry is not adopted', () => {
+    expect(s().addHoleRows('a', [cup()], { type: 'h-new', create: true }, { library: [{ ...LIB_HINGE, packSize: 0 }] })).toBeNull();
+    expect(s().doc.hardwareTypes).toEqual([{ id: 'h-new', name: 'Hinge', packSize: 1, pricePerPack: null }]);
+  });
+});

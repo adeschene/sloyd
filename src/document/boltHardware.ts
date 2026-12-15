@@ -1,6 +1,6 @@
 import type { HardwareType, HoleRow, SloydDocument } from './types';
 import { mm } from './holes';
-import { isCountedType } from './hardwareModel';
+import { isCountedType, libraryMatch } from './hardwareModel';
 import { nextId } from './ids';
 import { uniqueName } from './names';
 import { boltTypeName, nutTypeName, washerTypeName } from './holeText';
@@ -67,9 +67,11 @@ export function isBoltPresetType(t: HardwareType): boolean {
 const plain = (name: string): HardwareType => ({ id: nextId(), name, packSize: 1, pricePerPack: null });
 
 /** The new types (0-3, bolt, nut, washer) and the three links for a Bolt and nut row; null unless the row is a headed through row
- *  with an exit counterbore. `faceDim` is the part's size along the row's face axis; `metric` picks the table. */
+ *  with an exit counterbore. `faceDim` is the part's size along the row's face axis; `metric` picks the table. Per name (fu 1094):
+ *  a project type that `reusable` finds; else one the project already took from `library` under another case (found by its id);
+ *  else the `library` entry `libraryMatch` gives, whole; else a plain new type (pack 1, no price). `library` is VALIDATED. */
 export function boltHardwarePlan(
-  doc: SloydDocument, row: Omit<HoleRow, 'id'>, faceDim: number, metric: boolean,
+  doc: SloydDocument, row: Omit<HoleRow, 'id'>, faceDim: number, metric: boolean, library: readonly HardwareType[] = [],
 ): { types: HardwareType[]; links: { type: string; count: 1 }[] } | null {
   if (row.depth !== 'through' || row.head !== 'counterbore' || row.headDepth === undefined) return null;
   if (row.exitHead !== 'counterbore' || row.exitHeadDepth === undefined) return null;
@@ -77,9 +79,12 @@ export function boltHardwarePlan(
   const types: HardwareType[] = [];
   const links: { type: string; count: 1 }[] = [];
   for (const name of [boltTypeName(length, doc.units, metric), nutTypeName(metric), washerTypeName(metric)]) {
-    const found = reusable(doc.hardwareTypes, name);
+    const found = reusable(doc.hardwareTypes, name)
+      ?? library.find((l) => libraryMatch([l], [], name) && doc.hardwareTypes.some((t) => t.id === l.id && !isCountedType(t)));
     if (found) { links.push({ type: found.id, count: 1 }); continue; }
-    const t = plain(uniqueName(name, [...doc.hardwareTypes, ...types]));
+    const all = [...doc.hardwareTypes, ...types];
+    const unique = uniqueName(name, all);
+    const t = libraryMatch(library, all, unique) ?? plain(unique);
     types.push(t);
     links.push({ type: t.id, count: 1 });
   }

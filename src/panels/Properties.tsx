@@ -871,7 +871,7 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       <AddCut board={board} />
 
       <AngleCuts board={board} />
-      <Holes board={board} />
+      <Holes board={board} hardwareLibrary={hardwareLibrary} />
       <RoundTenons board={board} />
       <RectTenons board={board} />
       <DovetailsPart board={board} />

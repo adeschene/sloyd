@@ -78,3 +78,16 @@ describe('addHoleRows with opts.bolt (fu 1090)', () => {
     expect(s().doc.hardwareTypes.map((t) => t.name)).toEqual(['M8 × 25 mm hex bolts', 'M8 nuts', 'M8 washers']);
   });
 });
+
+describe('opts.library with opts.bolt (fu 1094)', () => {
+  it('the priced library nut is adopted in the same edit; a second use reuses it', () => {
+    const nut = { id: 'lib-nut', name: '5/16" nuts', packSize: 50, pricePerPack: 7 };
+    const past = s().past.length;
+    expect(s().addHoleRows('a', [bolted()], undefined, { bolt: true, library: [nut] })).toBeNull();
+    expect(s().past.length).toBe(past + 1);
+    expect(s().doc.hardwareTypes[1]).toEqual(nut);
+    s().addHoleRows('a', [{ ...bolted(), station: 5 }], undefined, { bolt: true, library: [nut] });
+    expect(s().doc.hardwareTypes).toHaveLength(3);
+    expect(hardwareTotals(s().doc).map((t) => t.total)).toEqual([2, 2, 2]);
+  });
+});

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
@@ -150,5 +150,38 @@ describe('the Hinge cup after the Bolt and nut preset (fu 1090, fu 1015 (d))', (
     expect(types).toHaveLength(4);
     const hinge = types.find((t) => t.name === 'Hinge')!;
     expect((useStore.getState().doc.boards[0] as Board).hardware.some((h) => h.type === hinge.id)).toBe(true);
+  });
+});
+
+describe('the presets take the library version (fu 1094)', () => {
+  const LIB = [
+    { id: 'lib-hinge', name: 'Hinge', packSize: 2, pricePerPack: 4.5 },
+    { id: 'lib-nut', name: '5/16" nuts', packSize: 50, pricePerPack: 7 },
+  ];
+  const start = () => {
+    const b = createBoard({ id: 'side', name: 'Side', length: 20, width: 15, thickness: 1.5 });
+    useStore.getState().replaceDocument({ ...createDocument('T'), boards: [b] });
+    useStore.getState().selectBoard('side');
+    render(<Properties hardwareLibrary={LIB} />);
+  };
+  it('Bolt and nut adopts the library nut, priced', async () => {
+    const user = userEvent.setup();
+    start();
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    await user.click(screen.getByRole('button', { name: 'Bolt and nut' }));
+    expect(useStore.getState().doc.hardwareTypes[1]).toEqual(LIB[1]);
+  });
+  it('Hinge cup adopts the library Hinge, and the next cup defaults to linking it', async () => {
+    const user = userEvent.setup();
+    start();
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    await user.click(screen.getByRole('button', { name: 'Hinge cup' }));
+    expect(useStore.getState().doc.hardwareTypes).toEqual([LIB[0]]);
+    expect((useStore.getState().doc.boards[0] as Board).hardware.map((h) => h.type)).toEqual(['lib-hinge']);
+    // Move the cup aside so the preset fits again and its picker shows (the picker is the cup's, only while it fits).
+    const { id, ...cup } = rows()[0];
+    act(() => { useStore.getState().updateHoleRow('side', id, { ...cup, station: cup.station + 8 }); });
+    const choice = screen.getByLabelText('Hinge cup takes') as HTMLSelectElement;
+    expect(choice.value).toBe('lib-hinge');
   });
 });

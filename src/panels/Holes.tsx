@@ -373,10 +373,11 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
  */
 let lastHinge: string | null = null;
 const NEW_HINGE = '__new';
+const NO_LIBRARY: readonly HardwareType[] = [];
 const NO_LINK = '__none';
 
 /** The Holes section (holes spec §7, as amended): one row per stored HoleRow, and + Add hole ▾. */
-export function Holes({ board }: { board: Board }) {
+export function Holes({ board, hardwareLibrary = NO_LIBRARY }: { board: Board; hardwareLibrary?: readonly HardwareType[] }) {
   const addHoleRows = useStore((s) => s.addHoleRows);
   // The store's refusal of an add (a tilt past the bound; angled holes §3.1) shows here, as the panel's other refusals do.
   // A leaning part takes holes like any other (angled holes §7).
@@ -406,9 +407,12 @@ export function Holes({ board }: { board: Board }) {
     ? hingeDefault : hingePick;
   const addCup = (row: Omit<HoleRow, 'id'>) => {
     const link = hingeChoice === NO_LINK ? undefined : hingeChoice === NEW_HINGE ? { type: nextId(), create: true } : { type: hingeChoice };
-    const r = addHoleRows(board.id, [row], link);
+    const had = new Set(useStore.getState().doc.hardwareTypes.map((t) => t.id));
+    const r = addHoleRows(board.id, [row], link, { library: hardwareLibrary });
     show(r);
-    if (r === null && link) { lastHinge = link.type; setHingePick(null); }
+    // A created type may be the library's entry under ITS id (fu 1094): remember the id the store wrote, so the next cup links it.
+    const made = link?.create ? useStore.getState().doc.hardwareTypes.find((t) => !had.has(t.id))?.id : undefined;
+    if (r === null && link) { lastHinge = made ?? link.type; setHingePick(null); }
   };
   // Bore leg sockets (angled holes spec §5): on an unleaned part with a leaning part standing under it. Derived in memos
   // over the document, never a selector returning an array (inv 43's lesson).
@@ -477,7 +481,7 @@ export function Holes({ board }: { board: Board }) {
     ...(fits(cup) ? [{ label: 'Hinge cup', detail: `35 mm cup, ${cupDeep} deep, 22.5 mm in from the edge`, run: () => addCup(cup) }] : []),
     ...(fits(sunk) ? [{ label: 'Countersunk screw', detail: screwDetail('sink', sunk), run: () => add([sunk]) }] : []),
     ...(fits(bored) ? [{ label: 'Counterbored screw', detail: screwDetail('bore', bored), run: () => add([bored]) }] : []),
-    ...(fits(bolted) ? [{ label: 'Bolt and nut', detail: boltDetail(), run: () => show(addHoleRows(board.id, [bolted], undefined, { bolt: true })) }] : []),
+    ...(fits(bolted) ? [{ label: 'Bolt and nut', detail: boltDetail(), run: () => show(addHoleRows(board.id, [bolted], undefined, { bolt: true, library: hardwareLibrary })) }] : []),
     // The fitting is metric hardware in both unit systems (cam-and-bolt spec §4.1), so its sizes are named in mm, as the
     // Hinge cup's 35 mm is (browser check 1: an imperial project read "9/16" cam").
     ...camLocks.flatMap(({ e, pair }) => (fitsAll(pair)

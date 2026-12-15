@@ -148,3 +148,33 @@ describe('isBoltPresetType (fu 1090)', () => {
     expect(isBoltPresetType(t('5/16" nuts', { cam: true }))).toBe(false);
   });
 });
+
+describe('boltHardwarePlan with a library (fu 1094)', () => {
+  const lib = (id: string, name: string, more: Partial<HardwareType> = {}): HardwareType => ({ id, name, packSize: 1, pricePerPack: null, ...more });
+  const row = () => defaultBoltAndNut(createBoard({ thickness: 1.5 }), false);
+  const nut = lib('lib-nut', '5/16" nuts', { packSize: 100, pricePerPack: 9.5, weight: 0.02 });
+  it('a library entry by the planned name is the new type, whole (id, pack, price, weight); the rest as before', () => {
+    const plan = boltHardwarePlan(imperial(), row(), 1.5, false, [lib('lib-w', 'Wood screws'), nut])!;
+    expect(plan.types[1]).toEqual(nut);
+    expect(plan.links[1]).toEqual({ type: 'lib-nut', count: 1 });
+    expect(plan.types[0]!.pricePerPack).toBeNull();
+    expect(plan.types[2]!.pricePerPack).toBeNull();
+  });
+  it('matches ignoring case: the library name is kept', () => {
+    const plan = boltHardwarePlan(imperial(), row(), 1.5, false, [lib('lib-b', '5/16" × 1" Hex Bolts', { pricePerPack: 0.4 })])!;
+    expect(plan.types[0]).toEqual(lib('lib-b', '5/16" × 1" Hex Bolts', { pricePerPack: 0.4 }));
+  });
+  it('a project type of the name is reused, never replaced by the library entry', () => {
+    const own = lib('p-nut', '5/16" nuts', { pricePerPack: 0.1 });
+    const plan = boltHardwarePlan({ ...imperial(), hardwareTypes: [own] }, row(), 1.5, false, [nut])!;
+    expect(plan.types.map((t) => t.name)).toEqual(['5/16" × 1" hex bolts', '5/16" washers']);
+    expect(plan.links[1]).toEqual({ type: 'p-nut', count: 1 });
+  });
+  it('an adopted entry under another case is found again by its id: a second use mints nothing', () => {
+    const libBolt = lib('lib-b', '5/16" × 1" Hex Bolts', { pricePerPack: 0.4 });
+    const doc = { ...imperial(), hardwareTypes: [libBolt] };
+    const plan = boltHardwarePlan(doc, row(), 1.5, false, [libBolt])!;
+    expect(plan.links[0]).toEqual({ type: 'lib-b', count: 1 });
+    expect(plan.types.map((t) => t.name)).toEqual(['5/16" nuts', '5/16" washers']);
+  });
+});

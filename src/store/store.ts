@@ -38,7 +38,7 @@ import { allFinite } from '../document/finite';
 import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile, stoppedChamferOf } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
-import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, pruneHardwareLinks, sameHardware, withHardwareLink, withRememberedHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
+import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, HARDWARE_PRESETS, libraryMatch, pruneHardwareLinks, sameHardware, withHardwareLink, withRememberedHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
@@ -690,8 +690,10 @@ interface StoreState {
    *  new marked `Cam fittings` type (`newCamType`) lands in the SAME edit; never a link to it.
    *  `opts.bolt` (the Bolt and nut preset, fu 1090): for one added headed through row with an exit counterbore, `boltHardwarePlan`'s
    *  new bolt, nut and washer types (those not already there) and its three links (count 1 per hole, on the row) land in the SAME
-   *  edit (one undo entry); any other row writes the rows only. */
-  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[], link?: { type: string; create?: boolean }, opts?: { cam?: boolean; bolt?: boolean }) => string | null;
+   *  edit (one undo entry); any other row writes the rows only.
+   *  `opts.library` (fu 1094, the user's hardware library, validated here): a `create` Hinge type and the bolt plan's new types are
+   *  the library entry of that name, whole (`libraryMatch`), when there is one; the hinge link then follows the entry's id. */
+  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[], link?: { type: string; create?: boolean }, opts?: { cam?: boolean; bolt?: boolean; library?: readonly HardwareType[] }) => string | null;
   /** As addHoleRows: `HOLE_TILT_PAST_BOUND` past the bound, `dovetailMoveClear` (`boxMoveClear`) for an edited row touching
    *  a dovetailed end's zone (a finger zone), decided before any mutation; null otherwise. */
   updateHoleRow: (boardId: string, rowId: string, next: Omit<HoleRow, 'id'>) => string | null;
@@ -3358,9 +3360,13 @@ export const useStore = create<StoreState>((set, get) => {
       const taken = link !== undefined && types0.some((t) => t.id === link.type);
       if (link !== undefined && taken === (link.create === true)) return null;
       const hinge = HARDWARE_PRESETS.find((t) => t.name === 'Hinge')!;
+      // Fu 1094: the presets' new types are the library's version when it holds one by that name (validated here, as `adoptedType`).
+      const library = validateHardwareLibrary(opts?.library ?? []);
+      const hingeName = uniqueName(hinge.name, types0);
       const newType: HardwareType | null = link?.create
-        ? { id: link.type, name: uniqueName(hinge.name, types0), packSize: hinge.packSize, pricePerPack: null }
+        ? libraryMatch(library, types0, hingeName) ?? { id: link.type, name: hingeName, packSize: hinge.packSize, pricePerPack: null }
         : null;
+      const linkType = newType?.id ?? link?.type;
       // Angled holes §3.1: the loader's ONE bound, decided before edit(). A leaning part takes holes (§7).
       if (!rows.every(tiltWithin)) return HOLE_TILT_PAST_BOUND;
       for (const r of rows) {
@@ -3379,12 +3385,12 @@ export const useStore = create<StoreState>((set, get) => {
       const camType = opts?.cam && camPairRows(after).some((p) => added.some((r) => r.id === p.cam.id)) ? newCamType(get().doc) : null;
       // Fu 1090: the Bolt and nut preset's bolt, nut and washer (spec §5), planned from the row as stored, after every refusal.
       const bolt = opts?.bolt && added.length === 1
-        ? boltHardwarePlan(get().doc, added[0]!, board[added[0]!.face], isMetric(get().doc.units))
+        ? boltHardwarePlan(withAdopted(get().doc, newType), added[0]!, board[added[0]!.face], isMetric(get().doc.units), library)
         : null;
       const types = [...(newType ? [newType] : []), ...(camType ? [camType] : []), ...(bolt ? bolt.types : [])];
       // One edit: the new types (if any), the rows, and the first row's links (shared fields: a Shape user's land on its Shape).
       const linked = (hw: Board['hardware']) => {
-        let out = link ? withHardwareLink(hw, link.type, added[0]!.id, 1) : hw;
+        let out = linkType !== undefined ? withHardwareLink(hw, linkType, added[0]!.id, 1) : hw;
         for (const l of bolt?.links ?? []) out = withHardwareLink(out, l.type, added[0]!.id, l.count);
         return out;
       };

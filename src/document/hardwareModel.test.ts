@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { libraryPicks, canonicalHardware, copyHardwareUse, mergeHardware, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from './hardwareModel';
+import { libraryMatch, libraryPicks, canonicalHardware, copyHardwareUse, mergeHardware, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from './hardwareModel';
 import { createBoard, createDocument } from './document';
 import { defaultHole } from './holes';
 import { sameShared } from './links';
@@ -129,5 +129,22 @@ describe('libraryPicks', () => {
   });
   it('keeps library order', () => {
     expect(libraryPicks([], [t('c', 'C'), t('a', 'A'), t('b', 'B')]).map((x) => x.id)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('libraryMatch (fu 1094)', () => {
+  const t = (id: string, name: string, more: Partial<HardwareType> = {}): HardwareType => ({ id, name, packSize: 1, pricePerPack: null, ...more });
+  const nut = t('lib-nut', '5/16" Nuts', { packSize: 25, pricePerPack: 6, weight: 0.01 });
+  it('the library entry whose name matches ignoring case and surrounding spaces, whole', () => {
+    expect(libraryMatch([t('x', 'Hinge'), nut], [], '5/16" nuts')).toEqual(nut);
+    expect(libraryMatch([t('lib-h', '  hinge ')], [], 'Hinge')).toEqual(t('lib-h', '  hinge '));
+  });
+  it('none: no name match; the project holds the id; the project holds the name key', () => {
+    expect(libraryMatch([nut], [], '5/16" washers')).toBeNull();
+    expect(libraryMatch([nut], [t('lib-nut', 'Renamed')], '5/16" nuts')).toBeNull();
+    expect(libraryMatch([nut], [t('p', '5/16" NUTS')], '5/16" nuts')).toBeNull();
+  });
+  it('never a marked library entry', () => {
+    expect(libraryMatch([t('c', 'Cam fittings', { cam: true })], [], 'Cam fittings')).toBeNull();
   });
 });
