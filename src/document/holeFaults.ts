@@ -6,10 +6,13 @@ import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanO
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners, camRowIds } from './camBolt';
 import { clipSegment } from './hulls';
-import { HOLE_EPS, boardHoles, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
+import { HOLE_EPS, boardHoles, closingRadius, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
+
+/** Fu 449 (tapered sockets spec §4): the smallest radius, in inches, a reamed bore may narrow to at its far end. */
+export const TAPER_CLOSES = 1 / 64;
 
 export type HoleFaultKind = 'breaks-out' | 'off-flat' | 'meets-hole' | 'meets-mortise' | 'too-deep' | 'too-shallow';
 export interface FaultCurve { id: string; kind: CurveKind | null; profile?: ProfileKind }
@@ -28,6 +31,8 @@ export interface HoleFault {
   camFloor?: { past: number; max: number };
   /** too-deep on a pointed hole (pointed bottoms spec §5): its note names the point. Absent otherwise. */
   point?: true;
+  /** too-deep on a REAMED bore (fu 449, tapered sockets spec §4): the cone closes before its far end (`TAPER_CLOSES`). */
+  taper?: true;
 }
 
 const idx = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
@@ -905,6 +910,9 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     // Apron tenons spec §6: a bore meeting one of the part's mortises (`boreMeetsMortise`, `mortiseFaults`' own `meets` test).
     if (boreMeetsMortise(board, h)) out.push({ index: h.index, kind: 'meets-mortise' });
     if (tooDeep(board, h)) out.push(h.point !== undefined ? { index: h.index, kind: 'too-deep', point: true } : { index: h.index, kind: 'too-deep' });
+    // Fu 449 (tapered sockets spec §4): a reamed bore whose cone closes before its far end, judged at the far end's NARROWEST
+    // point (`closingRadius`: a tilted through bore's downhill side). Never doubled with a plain too-deep.
+    else if (h.taper !== undefined && closingRadius(h) < TAPER_CLOSES - HOLE_EPS) out.push({ index: h.index, kind: 'too-deep', taper: true });
     // too-shallow is not judged on a tilted entering bore (spec §4): its entry face is the miter, and §3.1's strict crossing
     // condition is its analogue.
     if (!woodEntry(h, e) && tooShallow(h)) out.push({ index: h.index, kind: 'too-shallow' });

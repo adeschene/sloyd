@@ -36,6 +36,8 @@ export function holeFaultText(f: HoleFault, r: HoleRow): string {
     case 'meets-mortise': return `hole ${n} meets a mortise`;
     case 'too-deep':
       if (f.point) return `the point runs through the ${r.face}`;   // pointed bottoms spec §5
+      // Fu 449 (tapered sockets spec §4, approved words; a blind bore's far end is its bottom, Claude's call).
+      if (f.taper) return `the taper closes before the ${r.depth === 'through' ? 'far face' : 'bottom'} — reduce the taper or the depth`;
       if (r.head && r.depth === 'through') {
         // Fu 572: with a far-side counterbore the two heads meet (the entry head's name first; lower case, no stop).
         if (hasExitHead(r)) return `the ${r.head === 'countersink' ? 'countersink and counterbore' : 'counterbores'} meet inside the ${r.face}`;
@@ -66,7 +68,7 @@ export function socketFaultWords(f: HoleFault): string {
     case 'off-flat': return 'sit where a cut has removed the wood';
     case 'meets-hole': return 'meet another hole';
     case 'meets-mortise': return 'meet a mortise';
-    case 'too-deep': return 'run deeper than the part';
+    case 'too-deep': return f.taper ? 'close before the far face' : 'run deeper than the part';
     case 'too-shallow': return 'be too shallow for its angle';
   }
 }
