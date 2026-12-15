@@ -1,6 +1,6 @@
 # Sloyd — points on tilted rows (fu 1079)
 
-**Date:** 2026-12-14. **Follow-up:** 1079 (fu 334's residue). **Status:** draft for the user's approval.
+**Date:** 2026-12-14. **Follow-up:** 1079 (fu 334's residue). **Status:** approved 2026-12-14 ("Design and wording approved, build it yourself"); built on `tilted-point-1079`.
 
 ## 1. Why this one (and not 1082)
 
