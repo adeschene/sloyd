@@ -151,7 +151,7 @@ const depthText = (v: number, units: Units) => holeLengthText(v, units, 'diamete
 
 /** Fu 572: the far-side counterbore's suffix on the bench line, empty for a row without one. */
 const farText = (r: HoleRow, units: Units) => hasExitHead(r) && r.exitHeadDiameter !== undefined
-  ? `, far side ${diameterText(r.exitHeadDiameter, units)} counterbore × ${depthText(r.exitHeadDepth ?? 0, units)} deep` : '';
+  ? `, far side ${diameterText(r.exitHeadDiameter, units)} counterbore × ${depthText(r.exitHeadDepth ?? 0, units)} deep${r.exitPlug === true ? ', plugged' : ''}` : '';
 
 /** Fu 572: the panel's refusal for an edit that makes a HEADED THROUGH row's heads run through the thickness (ONE home of
  *  the words, invariant 19): with a far-side counterbore they would meet inside it; without, the entry head would run through. */

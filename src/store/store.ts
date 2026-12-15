@@ -130,7 +130,7 @@ function storedTilt(r: HoleRow): HoleRow {
 /** The stored form of a row's head (counterbores spec §3.1): the head keys (and the three exit keys) are present together or not at all, so an
  *  explicit `undefined` key is removed (`storedTilt`'s twin). */
 function storedHead(r: HoleRow): HoleRow {
-  const keys = ['head', 'headDiameter', 'headDepth', 'headAngle', 'plug', 'plugMaterial', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth'] as const;
+  const keys = ['head', 'headDiameter', 'headDepth', 'headAngle', 'plug', 'plugMaterial', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth', 'exitPlug'] as const;
   if (!keys.some((k) => k in r && r[k] === undefined)) return r;
   const out = { ...r };
   for (const k of keys) if (k in out && out[k] === undefined) delete out[k];
@@ -146,6 +146,8 @@ export const HEAD_MALFORMED = "That counterbore or countersink isn't valid.";
 const PLUG_NOT_COUNTERBORE = 'Only a counterbore takes a plug.';
 /** The plug wood refusal (plug wood spec §3, fu 1084), verbatim (approved). */
 const PLUG_WOOD_NOT_SOLID = 'A plug is cut from solid wood.';
+/** The far plug refusal (exit plug spec §4, fu 1087), verbatim (approved). */
+const EXIT_PLUG_NOT_COUNTERBORE = 'Only a far-side counterbore takes a far plug.';
 /**
  * A row's plug as the store writes it (plugs spec §2): `next` unchanged when its plug is legal (absent, or `true` on a
  * counterbore); with the plug CLEARED when the stored row `cur` was a plugged counterbore and the edit changes or removes
@@ -158,10 +160,18 @@ function plugged<R extends Omit<HoleRow, 'id'>>(next: R, cur: HoleRow | undefine
     const { plug: _p, ...rest } = next;
     out = rest as R;
   } else return PLUG_NOT_COUNTERBORE;
+  // Exit plug spec §4 (fu 1087): the far plug likewise, on the far-side counterbore only; cleared when the edit removes a
+  // plugged far counterbore (the plug goes with its counterbore).
+  if (out.exitPlug !== undefined && !(out.exitPlug === true && out.exitHead === 'counterbore')) {
+    if (out.exitPlug !== true || cur?.exitPlug !== true || cur.exitHead !== 'counterbore') return EXIT_PLUG_NOT_COUNTERBORE;
+    const { exitPlug: _x, ...rest } = out;
+    out = rest as R;
+  }
   // Plug wood spec §3 (fu 1084): the wood goes with the plug (unticked, or cleared with its counterbore), so a re-plug starts
-  // at `Same as the part`; a NEW or changed pick that is not a solid material of the catalog is refused.
+  // at `Same as the part`; a NEW or changed pick that is not a solid material of the catalog is refused. Fu 1087: the row's one
+  // wood is every plug's, kept while EITHER plug remains.
   if (out.plugMaterial === undefined) return out;
-  if (out.plug !== true) {
+  if (out.plug !== true && out.exitPlug !== true) {
     const { plugMaterial: _w, ...rest } = out;
     return rest as R;
   }
