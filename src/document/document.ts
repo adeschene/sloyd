@@ -478,7 +478,13 @@ export type { Section, SectionAxis } from './section';
  * the Plugs block quietly goes back to the part's wood and the next autosave erases the pick for good. So a v67 file must be
  * refused by a v66 build.
  */
-export const CURRENT_VERSION = 67;
+/**
+ * v68 (fu 1087, exit plug spec §3): a row's far-side counterbore may carry `exitPlug: true`, a plug blank per hole in the Plugs
+ * block; `plugMaterial` is kept beside either plug. No step. Harm a v67 build would do: `validateHoleRows` rebuilds each row
+ * key by key and drops `exitPlug` without a word, so the far plugs leave the cut list and the next autosave erases them. So a
+ * v68 file must be refused by a v67 build.
+ */
+export const CURRENT_VERSION = 68;
 
 export class DocumentError extends Error {
   /**
@@ -805,7 +811,11 @@ function validateHoleRows(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     // Schema 67 (plug wood spec §2, fu 1084): a non-string `plugMaterial` drops the ROW; one on a row that keeps no plug is a
     // STRAY key, dropped; an unknown or non-solid id drops the KEY, the row kept (a loose tenon `material`'s rule, fu 900, 1067).
     if (r.plugMaterial !== undefined && typeof r.plugMaterial !== 'string') continue;
-    const plugWood: Pick<HoleRow, 'plugMaterial'> = plug.plug === true && typeof r.plugMaterial === 'string' && known.has(r.plugMaterial)
+    // Schema 68 (exit plug spec §3, fu 1087): `exitPlug` is `true` or absent (any other value drops the ROW); on a row that keeps
+    // no exit counterbore it is a STRAY key, dropped. The wood is kept beside either plug.
+    if (r.exitPlug !== undefined && r.exitPlug !== true) continue;
+    const exitPlug: Pick<HoleRow, 'exitPlug'> = r.exitPlug === true && r.exitHead === 'counterbore' ? { exitPlug: true } : {};
+    const plugWood: Pick<HoleRow, 'plugMaterial'> = (plug.plug === true || exitPlug.exitPlug === true) && typeof r.plugMaterial === 'string' && known.has(r.plugMaterial)
       && materialKind(r.plugMaterial) === 'solid' ? { plugMaterial: r.plugMaterial } : {};
     const row: Omit<HoleRow, 'id'> = {
       face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
@@ -816,7 +826,7 @@ function validateHoleRows(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     out.push({
       id: takeId(r.id, seen), face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
-      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...plug, ...plugWood,
+      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...plug, ...plugWood, ...exitPlug,
     });
   }
   return out;

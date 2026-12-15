@@ -86,3 +86,42 @@ describe('the Plug wood select (plug wood spec §4)', () => {
     expect(pick()!.value).toBe('');
   });
 });
+
+// fu 1087, exit plug spec §6: the Far side plugged checkbox, and the wood select under it when only the far end is plugged.
+describe('the Far side plugged checkbox (exit plug spec §6)', () => {
+  const FAR_ROW: HoleRow = { ...ROW, diameter: 11 / 32, headDiameter: 7 / 8, exitHead: 'counterbore', exitHeadDiameter: 3 / 4, exitHeadDepth: 1 / 4 };
+  const thick = (holes: HoleRow[]) => createBoard({ id: 'side', name: 'Side', length: 30, width: 11.25, thickness: 1.5, holes });
+  const far = () => screen.queryByLabelText('Far side plugged') as HTMLInputElement | null;
+  const pick = () => screen.queryByLabelText('Plug wood') as HTMLSelectElement | null;
+  it('absent without a far counterbore', () => {
+    open(thick([ROW]));
+    expect(far()).toBeNull();
+  });
+  it('ticking stores exitPlug and the bench line says the far side is plugged; unticking removes it', async () => {
+    const user = userEvent.setup();
+    open(thick([FAR_ROW]));
+    expect(far()!.checked).toBe(false);
+    await user.click(far()!);
+    expect(rows()[0]!.exitPlug).toBe(true);
+    expect(screen.getByText(/far side 3\/4" counterbore × 1\/4" deep, plugged/)).toBeInTheDocument();
+    await user.click(far()!);
+    expect('exitPlug' in rows()[0]!).toBe(false);
+  });
+  it('a countersunk mouth with a plugged far side shows one Plug wood select, and a pick stores', async () => {
+    const user = userEvent.setup();
+    open(thick([{ ...FAR_ROW, head: 'countersink', headDepth: undefined, headAngle: 82, headDiameter: 3 / 4, exitPlug: true }]));
+    expect(screen.getAllByLabelText('Plug wood')).toHaveLength(1);
+    await user.selectOptions(pick()!, 'cherry');
+    expect(rows()[0]!.plugMaterial).toBe('cherry');
+  });
+  it('both ends plugged: still one Plug wood select', () => {
+    open(thick([{ ...FAR_ROW, plug: true, exitPlug: true }]));
+    expect(screen.getAllByLabelText('Plug wood')).toHaveLength(1);
+  });
+  it('unticking Counterbore the far side clears the far plug', async () => {
+    const user = userEvent.setup();
+    open(thick([{ ...FAR_ROW, exitPlug: true }]));
+    await user.click(screen.getByLabelText('Counterbore the far side'));
+    expect('exitHead' in rows()[0]! || 'exitPlug' in rows()[0]!).toBe(false);
+  });
+});

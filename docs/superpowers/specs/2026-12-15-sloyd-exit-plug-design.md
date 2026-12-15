@@ -37,7 +37,7 @@ the far one is plugged by hand and never reaches the cut list.
    plug.` (approved), unless the stored row had a plugged exit counterbore and the edit removes it: then the far plug is cleared
    (the plug goes with its counterbore, fu 573's ruling). The wood is stripped when NEITHER plug remains. `storedHead` lists
    `exitPlug`.
-5. **Plugs (`plugsOf`):** per hole, after the mouth's plug, a far plug: `exitHeadDiameter`, `ceilToGrid(exitHeadDepth +
+5. **Plugs (`plugsOf`):** per row, after the mouth's plugs, one far plug per hole: `exitHeadDiameter`, `ceilToGrid(exitHeadDepth +
    PLUG_PROUD)`, the row's `plugMaterial` else the part's. The Plugs block collapses equal blanks already.
 6. **Panel:** under `Far depth`, a checkbox `Far side plugged`; the `Plug wood` select follows the Plugged box, or the Far side
    plugged box when only the far end is plugged.

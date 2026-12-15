@@ -63,7 +63,7 @@ function cleanTilt(r: HoleRow): HoleRow {
 /** A head key is stored only when present (counterbores spec §3.1): `None` patches all four to undefined. */
 function cleanHead(r: HoleRow): HoleRow {
   const out = { ...r };
-  for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth'] as const) if (out[k] === undefined) delete out[k];
+  for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth', 'exitPlug'] as const) if (out[k] === undefined) delete out[k];
   return out;
 }
 /** A point key is stored only as `true` or `'brad'` (pointed bottoms spec §3, brad-point spec §2): Flat patches it to
@@ -210,6 +210,19 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
   // stored value, so the row-level alert can never sit beside a stale control).
   const field = (patch: Partial<Omit<HoleRow, 'id'>>): string | undefined => attempt(patch) ?? undefined;
   const set = (patch: Partial<Omit<HoleRow, 'id'>>) => { const r = attempt(patch); if (r) setError(r); };
+  // Fu 1084 (plug wood spec §4): solid woods only (a plug cutter needs face grain); a pick no longer in the catalog reads ''.
+  // Fu 1087: the row's one wood, under whichever Plugged box comes first.
+  const plugWood = (
+    <div className="field">
+      <label htmlFor={`hole-plug-wood-${row.id}`}>Plug wood</label>
+      <select id={`hole-plug-wood-${row.id}`} className="input"
+        value={row.plugMaterial !== undefined && catalog.ids.includes(row.plugMaterial) ? row.plugMaterial : ''}
+        onChange={(e) => set({ plugMaterial: e.target.value === '' ? undefined : e.target.value })}>
+        <option value="">Same as the part</option>
+        {catalog.ids.filter((id) => materialKind(id) === 'solid').map((id) => <option key={id} value={id}>{catalog.label(id)}</option>)}
+      </select>
+    </div>
+  );
   /** A typed magnitude (degrees) in its ONE slope, toward the end or side the select names; the other slope is kept
    *  exactly (degrees only in typed input: `slopeOf`). 0 removes the key. */
   const typedTilt = (k: 'tiltAlong' | 'tiltAcross', from: CutFrom, to: CutFrom, remember: (f: CutFrom) => void) => (d: number): string | undefined => {
@@ -336,18 +349,7 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
               onChange={(e) => set({ plug: e.target.checked ? true : undefined })} />
           </div>
         )}
-        {/* Fu 1084 (plug wood spec §4): solid woods only (a plug cutter needs face grain); a pick no longer in the catalog reads ''. */}
-        {row.head === 'counterbore' && row.plug === true && (
-          <div className="field">
-            <label htmlFor={`hole-plug-wood-${row.id}`}>Plug wood</label>
-            <select id={`hole-plug-wood-${row.id}`} className="input"
-              value={row.plugMaterial !== undefined && catalog.ids.includes(row.plugMaterial) ? row.plugMaterial : ''}
-              onChange={(e) => set({ plugMaterial: e.target.value === '' ? undefined : e.target.value })}>
-              <option value="">Same as the part</option>
-              {catalog.ids.filter((id) => materialKind(id) === 'solid').map((id) => <option key={id} value={id}>{catalog.label(id)}</option>)}
-            </select>
-          </div>
-        )}
+        {row.head === 'counterbore' && row.plug === true && plugWood}
         {row.head === 'countersink' && (
           <div className="field">
             <label htmlFor={`hole-angle-${row.id}`}>Angle</label>
@@ -371,6 +373,15 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
         {row.exitHead !== undefined && (
           <DimensionField label="Far depth" value={row.exitHeadDepth ?? null} units={units} format={diameterText} onCommit={(exitHeadDepth) => field({ exitHeadDepth })} />
         )}
+        {/* Fu 1087 (exit plug spec §6): the far-side counterbore's plug. */}
+        {row.exitHead === 'counterbore' && (
+          <div className="field">
+            <label htmlFor={`hole-exit-plug-${row.id}`}>Far side plugged</label>
+            <input id={`hole-exit-plug-${row.id}`} type="checkbox" checked={row.exitPlug === true}
+              onChange={(e) => set({ exitPlug: e.target.checked ? true : undefined })} />
+          </div>
+        )}
+        {row.exitHead === 'counterbore' && row.exitPlug === true && !(row.head === 'counterbore' && row.plug === true) && plugWood}
         <AngleField label="Tilt toward end" value={Math.abs(deg.along)} max={45} min0 onCommit={typedTilt('tiltAlong', row.alongFrom, tiltEnd, setEndPick)} />
         <div className="field">
           <label htmlFor={`hole-tilt-end-${row.id}`}>Tilt end</label>
