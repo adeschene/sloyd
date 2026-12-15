@@ -222,6 +222,33 @@ describe('sectionCaps: headed bores (counterbores spec §6.2)', () => {
   });
 });
 
+// fu 572 (far-side counterbore spec §7): the section of an exit row is the union of its three pieces, so it shows both
+// steps: the head's width (2R) near the entry face, the bore's (2r) between, the exit's (2R₂ = 7/8") near the far face.
+describe('sectionCaps: a far-side counterbore (fu 572)', () => {
+  const T = 1.5, R = 7 / 16, r = 11 / 64, R2 = 7 / 16, d1 = 3 / 8, d2 = 1 / 2;
+  const exitRow = (over: Partial<HoleRow> = {}): HoleRow => ({ id: 'x1', face: 'thickness', from: 'max', diameter: 2 * r,
+    depth: 'through', along: 'length', alongFrom: 'min', station: 6, count: 1, pitch: 0, acrossFrom: 'min', inset: 3,
+    head: 'counterbore', headDiameter: 2 * R, headDepth: d1, exitHead: 'counterbore', exitHeadDiameter: 2 * R2, exitHeadDepth: d2, ...over });
+  const part = (over: Partial<HoleRow> = {}, thickness = T) =>
+    createBoard({ id: 'h', length: 20, width: 6, thickness, position: [0, 0, 0], holes: [exitRow(over)] });
+  const gon = (48 / 2) * Math.sin((2 * Math.PI) / 48);
+  it.each(['max', 'min'] as const)('through the axis (from %s): cut at R by the entry head, r between, R₂ by the exit', (from) => {
+    const cut = totalArea(sectionCaps(part({ from }), { axis: 'front', at: 3, flip: false })!.pieces as P3[][]);
+    const want = 2 * R * d1 + 2 * r * (T - d1 - d2) + 2 * R2 * d2;
+    expect(Math.abs((20 * T - cut) / want - 1)).toBeLessThan(0.01);
+  });
+  it('top planes: a ring of R in the entry head, r in the bore, R₂ in the exit head', () => {
+    const at = (y: number) => totalArea(sectionCaps(part(), { axis: 'top', at: y, flip: false })!.pieces as P3[][]);
+    expect(at(T - d1 / 2)).toBeCloseTo(120 - gon * R * R, 6);
+    expect(at(T / 2 + 0.1)).toBeCloseTo(120 - gon * r * r, 6);
+    expect(at(d2 / 2)).toBeCloseTo(120 - gon * R2 * R2, 6);
+  });
+  it('a faulted row whose heads meet (3/4" part) is capped: the two heads\' union, no bore', () => {
+    const cut = totalArea(sectionCaps(part({}, 0.75), { axis: 'front', at: 3, flip: false })!.pieces as P3[][]);
+    expect(Math.abs((20 * 0.75 - cut) / (2 * R * 0.75) - 1)).toBeLessThan(0.01);
+  });
+});
+
 describe('sectionCaps: plane on a seam between cells is capped (spec amendment)', () => {
   // A dado across the width, 0.75 wide at x 10 … 10.75, 0.25 deep from the top, on a drilled part (so bodyMesh
   // subtracts seam faces). A plane exactly on the dado's shoulder must still read solid.

@@ -9,7 +9,7 @@ import { runoutReach } from '../document/runout';
 import { capFill } from './capFill';
 import { bodyMesh, drawsAsBox, holeMesh, holesMesh, partMesh } from './grainTiling';
 import { axisFrame, boardExtents, DIMENSION_ORDER, toWorldOffset } from '../document/document';
-import { camFloorCase, camGroove, camLoop, DIP_MIN, holeRims, mm } from '../document/holes';
+import { camFloorCase, camGroove, camLoop, DIP_MIN, holeRims, mm, pieceRole } from '../document/holes';
 import { BOLT, CAM, camPart, hafele } from '../document/camBoltFixtures';
 import { ARCH } from '../document/curveFixtures';
 import { chamferCut } from '../document/angleCuts';
@@ -649,6 +649,106 @@ describe('a headed bore\'s mesh is watertight and stepped (counterbores Task 4)'
     expect(tris.every((t) => Math.abs(t.ny) < 1e-9)).toBe(true);
     // ...and it is the HEAD's (radius R = 1/4"), not the bore's: every vertex 1/4" from the axis (world x −5, z −2).
     for (let i = 0; i < m.positions.length; i += 3) expect(Math.hypot(m.positions[i]! + 5, m.positions[i + 2]! + 2)).toBeCloseTo(0.25, 6);
+    for (const body of bodies) for (const x of bodyMesh(board, body, holes, bodies).positions) expect(Number.isFinite(x)).toBe(true);
+  });
+});
+
+// fu 572 (far-side counterbore spec §7): an exit row's mesh is the entry's mirrored at the far face: the exit's wall from
+// the far face's ring (radius R₂), its step annulus facing back toward the exit mouth, and the bore's wall between the
+// two steps. The far face opens on the EXIT piece's ring. A faulted row (heads meet) builds, clipped, finite.
+const exitRow: HoleRow = {
+  id: 'x1', face: 'thickness', from: 'max', diameter: 11 / 32, depth: 'through', along: 'length', alongFrom: 'min',
+  station: 2, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5,
+  head: 'counterbore', headDiameter: 7 / 8, headDepth: 3 / 8, exitHead: 'counterbore', exitHeadDiameter: 7 / 8, exitHeadDepth: 1 / 2,
+};
+const sinkExitRow: HoleRow = { ...exitRow, head: 'countersink', headDiameter: 7 / 8, headDepth: undefined, headAngle: 82 };
+const exitPart = (thickness: number, row: HoleRow, curves: CurveCut[] = []) => createBoard({ length: 12, width: 4, thickness, curves, holes: [row] });
+/** The area of a part's faces lying in the thickness plane y = ±T/2 (sign ±1), as topArea's. */
+function faceArea(board: Board, sign: number): number {
+  const { bodies, holes } = partGeometry(board);
+  const y = (sign * board.thickness) / 2;
+  let sum = 0;
+  for (const body of bodies) {
+    const p = bodyMesh(board, body, holes, bodies).positions;
+    for (let t = 0; t < p.length / 9; t += 1) {
+      const o = 9 * t;
+      if (Math.abs(p[o + 1]! - y) > 1e-6 || Math.abs(p[o + 4]! - y) > 1e-6 || Math.abs(p[o + 7]! - y) > 1e-6) continue;
+      sum += Math.abs((p[o + 3]! - p[o]!) * (p[o + 8]! - p[o + 2]!) - (p[o + 6]! - p[o]!) * (p[o + 5]! - p[o + 2]!)) / 2;
+    }
+  }
+  return sum;
+}
+const exitCases: [string, Board][] = [
+  ['a counterbore with a far counterbore, from max', exitPart(1.5, exitRow)],
+  ['a counterbore with a far counterbore, from min', exitPart(1.5, { ...exitRow, from: 'min' })],
+  ['a countersink with a far counterbore', exitPart(1.5, sinkExitRow)],
+  ['a counterbore with a far counterbore on the arched apron', createBoard({ ...apron, thickness: 1.5, curves: [arch],
+    holes: [{ ...exitRow, station: 15, inset: 2.5 }] })],
+];
+describe('an exit counterbore\'s mesh is watertight and stepped at both faces (fu 572)', () => {
+  it('the fixtures are what they claim: every row clean, with an exit piece of radius 7/16', () => {
+    for (const [name, b] of exitCases) {
+      for (const r of b.holes) expect(holeFaults(b, r), name).toEqual([]);
+      const { holes } = partGeometry(b);
+      for (const h of holes) {
+        expect(holeInStock(b, h, stockChecks(b)), name).toBe(true);
+        const exit = holePieces(h).find((p) => pieceRole(p) === 'exit');
+        expect(exit?.radius, name).toBe(7 / 16);
+      }
+      for (const c of b.curves) expect(curvePlan(b, c)?.clip, name).toBe(false);
+    }
+  });
+  it.each(exitCases)('%s', (_name, board) => {
+    const { triangles, unmatched } = unmatchedEdges(board);
+    expect(triangles).toBeGreaterThan(0);
+    expect(unmatched).toBe(0);
+  });
+  // Five bands of 96 (a countersink: its cone in place of the head's wall and step, so four): the head's wall, its step,
+  // the bore's wall, the exit's step, the exit's wall. Each step lies at its depth and faces back toward ITS mouth.
+  it.each(exitCases.slice(0, 3))('%s: the head, the bore, the exit step facing the far face, the exit wall', (_name, board) => {
+    const { bodies, holes } = partGeometry(board);
+    const h = holes[0]!;
+    const cone = h.head!.kind === 'countersink';
+    const tris = facesOf(holesMesh(board, holes, bodies, stockChecks(board))!);
+    expect(tris.length).toBe(cone ? 384 : 480);
+    const axial = tris.filter((t) => Math.abs(t.ny) === 1);
+    const y = (t: number) => h.centre[2] + h.dir * t - board.thickness / 2;
+    const entry = axial.filter((t) => Math.sign(t.ny) === -h.dir);
+    const exit = axial.filter((t) => Math.sign(t.ny) === h.dir);
+    expect(entry.length).toBe(cone ? 0 : 96);
+    expect(exit.length).toBe(96);
+    for (const t of entry) for (const v of t.ys) expect(v).toBeCloseTo(y(h.head!.reach), 6);
+    for (const t of exit) for (const v of t.ys) expect(v).toBeCloseTo(y(board.thickness - 0.5), 6);
+  });
+  it.each(exitCases)('%s: the far face loses exactly the exit\'s mouth (radius 7/16), the entry face the head\'s', (_name, board) => {
+    const plain = { ...board, holes: [] };
+    const h = partGeometry(board).holes[0]!;
+    const ps = holePieces(h);
+    const exit = ps.find((p) => pieceRole(p) === 'exit')!;
+    const head = ps.find((p) => pieceRole(p) === 'head')!;
+    const ring = holeRing(exit, 0);
+    for (const p of ring) expect(Math.hypot(p[0] - exit.centre[0], p[1] - exit.centre[1])).toBeCloseTo(7 / 16, 12);
+    const far = h.dir;   // entered from the face at −dir, so the far face is on the +dir side
+    expect(faceArea(board, far)).toBeCloseTo(faceArea(plain, far) - polyArea(ring), 5);
+    expect(faceArea(board, -far)).toBeCloseTo(faceArea(plain, -far) - polyArea(holeRing(head, 0)), 5);
+  });
+  // A 3/4" part: 3/8 + 1/2 > 3/4, the heads meet (too-deep, kept and noted). No bore wall, no step: the two heads' walls,
+  // each clipped to the stock, every position finite and inside the part.
+  it.each(['max', 'min'] as const)('a faulted exit row (heads meet in a 3/4" part, from %s) builds, clipped, finite', (from) => {
+    const board = exitPart(0.75, { ...exitRow, from });
+    expect(holeFaults(board, board.holes[0]!).map((f) => f.kind)).toEqual(['too-deep']);
+    const { bodies, holes } = partGeometry(board);
+    const bore = holePieces(holes[0]!).find((p) => pieceRole(p) === 'bore')!;
+    expect(bore.depth).toBeLessThanOrEqual(0);
+    const m = holesMesh(board, holes, bodies, stockChecks(board))!;
+    const half = [6, 0.375, 2];
+    for (let i = 0; i < m.positions.length; i += 1) {
+      expect(Number.isFinite(m.positions[i]!)).toBe(true);
+      expect(Math.abs(m.positions[i]!)).toBeLessThanOrEqual(half[i % 3]! + 1e-6);
+    }
+    const tris = facesOf(m);
+    expect(tris.length).toBe(192);
+    expect(tris.every((t) => Math.abs(t.ny) < 1e-9)).toBe(true);
     for (const body of bodies) for (const x of bodyMesh(board, body, holes, bodies).positions) expect(Number.isFinite(x)).toBe(true);
   });
 });
