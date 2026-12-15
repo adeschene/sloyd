@@ -2,7 +2,7 @@ import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, 
 import { camGroove, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
-import { cutEntry, honouredHoles, slideToCut, type CutEntry } from './holeFaults';
+import { cutEntry, honouredHoles, openNotch, slideToCut, type CutEntry } from './holeFaults';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
 import { pocketCells, clippedRegion, cutShape, cutRemovesNothing, type CutKind } from './cuts';
@@ -78,7 +78,12 @@ export interface DiagramCut {
  * mouth on the cut plane instead (`slidEllipse`: centred on `c + run·bit`, `rx` the major semi-axis). A HEADED row's entry circle also carries `headR`, the counterbore's or countersink's
  * radius, concentric with `r` (counterbores spec §8); the exit circle never does, and a headless hole has no such key.
  */
-export interface DiagramHole { row: string; index: number; h: number; v: number; r: number; rx?: number; ry?: number; rot?: number; headR?: number }
+export interface DiagramHole {
+  row: string; index: number; h: number; v: number; r: number; rx?: number; ry?: number; rot?: number; headR?: number;
+  /** An OPEN notch's circle (open holes spec §5, fu 331: `openNotch`): drawn clipped to the outline, which is broken across its
+   *  chord; its centre cross only where the centre is on the part. Absent on every other hole. */
+  open?: true;
+}
 /** A hole seen across its axis: the box of its depth, drawn dashed (the two walls and, when blind, the bottom). */
 export interface DiagramHoleSide {
   row: string; index: number; h: Span; v: Span;
@@ -86,6 +91,9 @@ export interface DiagramHoleSide {
   axis: 'h' | 'v';
   /** Where the bottom line is drawn (blind holes only); null for a through hole. */
   bottomAt: 'hmin' | 'hmax' | 'vmin' | 'vmax' | null;
+  /** An OPEN notch seen in the view of the side it opens through (open holes spec §5, fu 331): the opening is visible, so its
+   *  box is drawn SOLID. Absent on every other side (a closed hole's, or a notch's seen from any other side: dashed). */
+  open?: true;
   /**
    * A TILTED bore only (angled holes spec §8): the slanted band's four corners in (h, v) — `[mouth₊, far₊, far₋, mouth₋]`.
    * The walls are mouth₊→far₊ and mouth₋→far₋, the silhouette generators r either side of the bit's projected line; the
@@ -600,7 +608,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         // The exit ellipse sits `reach` along the bit: T·tan θ along the tilt (angled holes spec §8).
         const k = view === exit ? h.reach : 0;
         view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]! + k * h.bit[hi]!, v: h.centre[vi]! + k * h.bit[vi]!, r: h.radius, ...tiltedEllipse(h, hi, vi) });
-      } else view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: h.radius, ...(h.head && view === entry ? { headR: h.head.radius } : h.exit && view === exit ? { headR: h.exit.radius } : {}) });
+      } else view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: h.radius, ...(openNotch(board, h) ? { open: true as const } : {}), ...(h.head && view === entry ? { headR: h.head.radius } : h.exit && view === exit ? { headR: h.exit.radius } : {}) });
       mark(view, r);
     }
   }
@@ -741,7 +749,17 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const coneSpan = (d: Dimension): Span => (d === r.face ? [Math.min(s1, tip), Math.max(s1, tip)] : h.pointRadius !== undefined ? across(d) : spanOf(d));
         point = { h: coneSpan(view.horizontal), v: coneSpan(view.vertical) };
       }
-      view.holeSides.push({ row: r.id, index: h.index, h: spanOf(view.horizontal), v: spanOf(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(head ? { head } : {}), ...(exitBox ? { exit: exitBox } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}) });
+      // Open holes spec §5 (fu 331): seen from the side it opens through, a notch's opening is the CHORD wide, not the bore.
+      const notch = openNotch(board, h);
+      const seen = notch !== null && view.face === notch.dim && view.from === notch.side;
+      const ni = notch ? DIMENSION_ORDER.indexOf(notch.dim) : -1;
+      const half = notch ? Math.sqrt(Math.max(0, h.radius ** 2 - ((notch.side === 'min' ? 0 : board[notch.dim]) - h.centre[ni]!) ** 2)) : 0;
+      const sideSpan = (d: Dimension): Span => {
+        if (!seen || d === r.face) return spanOf(d);
+        const i = DIMENSION_ORDER.indexOf(d);
+        return [h.centre[i]! - half, h.centre[i]! + half];
+      };
+      view.holeSides.push({ row: r.id, index: h.index, h: sideSpan(view.horizontal), v: sideSpan(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(seen ? { open: true as const } : {}), ...(head ? { head } : {}), ...(exitBox ? { exit: exitBox } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}) });
       if (groove) view.holeSides.push(groove);
       mark(view, r);
     }

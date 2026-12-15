@@ -1,8 +1,8 @@
 import type { Board, Region } from './types';
 import { CUT_GEOMETRY_KEYS, pocketCells, pocketEdges, type Point, type Segment } from './cuts';
 import { withMates } from './camBolt';
-import { honouredHoles } from './holeFaults';
-import { holeRowValues, HOLE_SEGMENTS, type Hole } from './holes';
+import { honouredHoles, openNotch } from './holeFaults';
+import { holePrism, holeRowValues, HOLE_SEGMENTS, type Hole, type Plane } from './holes';
 import { angleCutValues, keptHalfSpace, type V3 } from './angleCuts';
 import { curveOutline, curvePlan, curveValues, smoothLines, spanOf, splitPieces, uvDims, type ViewCurve } from './curves';
 import { profileSection, runoutPieces, stopRunoutPieces } from './runout';
@@ -1280,8 +1280,11 @@ function minusCovered(seg: [V3, V3], u: V3, cover: readonly [V3, V3][]): [V3, V3
 
 /** The three-way choice over a part's bodies: pocketEdges' grid for a plain part, curvedEdges for a curved one,
  *  bodyEdges for an angled one. */
-function edgesOf(board: Board, bodies: () => readonly Body[], mortises: readonly MortiseShape[]): Segment[] {
-  return withoutRunOutSlots(bodyEdgesOf(board, bodies), board, mortises);
+function edgesOf(board: Board, bodies: () => readonly Body[], mortises: readonly MortiseShape[], holes: readonly Hole[]): Segment[] {
+  // Open holes spec §5 (fu 331): an open notch takes the stock edges it opens away (the edge across its mouth, and the far
+  // face's when through), as a run-out step's slot does.
+  const notches = holes.flatMap((h) => (openNotch(board, h) ? [holePrism(h)] : []));
+  return withoutRunOutSlots(bodyEdgesOf(board, bodies), board, mortises, notches);
 }
 function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   // A built rectangular tenon (apron tenons spec §3.2) takes the bodies path: pocketEdges' grid knows only rectangular cuts.
@@ -1308,8 +1311,8 @@ function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
  * where it crosses the slot's air — the stock edge across the slot's top lies on the mouth's cap and the end plane) is
  * dropped and the parts outside kept, cut exactly at the slot's walls. A part with no such step gets the SAME array.
  */
-function withoutRunOutSlots(edges: Segment[], board: Board, mortises: readonly MortiseShape[]): Segment[] {
-  const slots = mortises.flatMap((m) => (stepLeavesStock(board, m) ? [stepPrism(m)!] : []));
+function withoutRunOutSlots(edges: Segment[], board: Board, mortises: readonly MortiseShape[], notches: readonly (readonly Plane[])[] = []): Segment[] {
+  const slots = [...mortises.flatMap((m) => (stepLeavesStock(board, m) ? [stepPrism(m)!] : [])), ...notches];
   if (slots.length === 0) return edges;
   const EPS = 1e-9;
   const cut = ([P, Q]: Segment, prism: readonly { n: V3; d: number }[]): Segment[] => {
@@ -1357,7 +1360,7 @@ export function smoothJoins(board: Board): readonly SmoothJoin[] {
 export function boardEdges(board: Board): Segment[] {
   board = geometryBoard(board);
   // A run-out step's slot is taken out of the edges (review fix 1b); a part without a step never builds shapes here.
-  return edgesOf(board, () => boardBodies(board), board.mortises?.some(hasStep) ? mortiseShapes(board) : NO_MORTISES);
+  return edgesOf(board, () => boardBodies(board), board.mortises?.some(hasStep) ? mortiseShapes(board) : NO_MORTISES, withMates(honouredHoles(board)));
 }
 
 /** A part's board-local geometry, shared by every part with the same geometry key. NEVER mutate it (frozen). */
@@ -1463,7 +1466,7 @@ export function partGeometry(board: Board): PartGeometry {
     mortises,
     get edges() {
       if (!edges) {
-        edges = deepFreeze(edgesOf(board, () => bodies, mortises));
+        edges = deepFreeze(edgesOf(board, () => bodies, mortises, holes));
       }
       return edges;
     },

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-15. **Follow-up:** 331 ("half-holes and holes breaking out of an edge", holes spec §11). **Status:** the user:
 "go ahead with 331", then "use your best judgement" on which case and how. Every call below is therefore Claude's, recorded with
-its reason. Words marked *(for approval)* go to the user with this document. One schema bump (68 → 69): rolling back past it
+its reason. Words marked *(for approval)* went to the user with this document; the user: "use your best judgement" (2026-12-15), so the design and words stand as Claude's call. One schema bump (68 → 69): rolling back past it
 refuses every project saved at 69; export first.
 
 ## 1. Why, and the case it serves

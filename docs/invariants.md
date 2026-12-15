@@ -1632,6 +1632,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     sentence), and the loader DROPS a row whose exit is illegal, as it drops any illegal head. The exit piece is found
     by `pieceRole`; `exit-blind` is judged before the entry reach test. Plugs
     (fu 573) are the ENTRY counterbore only: an exit counterbore takes none (fu 1087).
+    **OPEN HOLES (fu 331, schema 69):** a row's `open: true` (only on an `openPlain` row: no tilt, head or point) lets each
+    hole cross ONE in-plane edge of its face as an intended notch. `openNotch` is THE predicate (exactly one crossed edge, the
+    centre on the face along it, not a cam mate; pure geometry, so every drawing reader may read it); `holeFaults` skips that
+    hole's EDGE `breaks-out` only when, besides, the crossed side carries no band, the row is not cam-paired and the bore does
+    not enter through an end cut. `holeInStock` is unchanged (an open notch is not in the stock: every renderer keeps the
+    clipped path). Rims are clipped to the stock box and the notch's side-face lines added (`cutHoleRims`, `notchLines`, on
+    the drawn polygon); the stock edges across the notch are cut (`edgesOf`); Plans clips likewise; snaps at the notch's
+    corners sit on the EXACT circle. The whole-cylinder fault tests (meets-hole, meets-mortise, joinery blockers) stay
+    conservative.
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no

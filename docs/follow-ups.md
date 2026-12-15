@@ -6214,6 +6214,7 @@ refuses both today. **Status:** open (spec §11, a non-goal of chunk 1).
 **331. Half-holes and holes breaking out of an edge.** `breaks-out` refuses them; they would need a hole to cross body
 edges (inv 50's convex bodies stay). **Status:** open (spec §11).
 **Status:** open (feature; needs a spec). (triaged 2026-10-16)
+**Status:** BUILT 2026-12-15 on branch `open-holes-331` (schema 69; the user: "go ahead with 331", then "use your best judgement" on the case, the design and the words, so every call is Claude's; spec `2026-12-15-sloyd-open-holes-design.md`, plan `docs/superpowers/plans/2026-12-15-sloyd-open-holes.md`). The case: a straight, headless hole crossing ONE edge of its face (a Forstner bit at the edge: finger pull, rod cradle, half-hole), marked by `HoleRow.open` and the `Open at the edge` checkbox; `openNotch` the predicate; rims clipped, notch lines, edges cut, Plans and the cut-list diagram, corner snaps, `, open at <edge>`. Residue: fu 1098 (record-only). Browser check 7/7 PASS (`docs/browser-verification-open-holes.md`); full suite 738 files / 20540 + 3 todo green; build clean. Owed: merge and deploy on the user's word.
 
 **332. Dowels as hardware.** A dowel joint is two holes placed by hand (the user's ruling); dowels as objects belong with
 the hardware bill of materials (fu 267). **Status:** open (spec §11).
@@ -14423,3 +14424,6 @@ bought at the same thickness.`). **Status:** open (for the user's eye).
 **Status:** DEPLOYED 2026-12-15, merge `809b6f9d` of `bolt-residue-1095-1096` (the user: "Yes, merge and deploy once the suite passes"); bundle `index-Cg84i23U.js`; no schema change, rollback to `7166838f` free; full suite 727 files / 20422 + 3 todo green; CLOSED.
 
 **1097. An unpicked plug on a sheet-good part (fu 1084 non-goal; fu 1072's analogue).** A plywood or MDF part's plugged row with no `Plug wood` still lists its plugs as the sheet (`plugsOf`), which a plug cutter cannot make a face-grain plug from. A note under the select (as fu 1072's `pegSheetNote`) or a different default would say so; any document without a pick must stay as it is. **Status:** open (record-only; ask first).
+
+
+**1098. Open holes' residue (fu 331 non-goals).** (a) `meets-hole`, `meets-mortise`, joinery blockers and stretch spans judge an open notch's WHOLE cylinder, so two notches whose circles overlap only past the edge "meet" (conservative); (b) a notch through an edge band keeps `breaks-out`; (c) an open hole that is tilted, headed, pointed, cam-paired, entering an end cut, or crossing two edges (a corner); (d) a hole on the joint line between two parts (each gets half); (e) the X-ray void of an open notch (drawn as a faulted hole's: none); (f) Generate/Refine authoring `open` (fu 322). **Status:** open (record-only; ask first).

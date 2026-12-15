@@ -198,6 +198,8 @@ export function PartDiagram({ view }: { view: DiagramView }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const hatch = `hatch${uid}`;
   const cross = `cross${uid}`;
+  const notchMask = `notch${uid}`;
+  const outlineClip = `outline${uid}`;
   const fit = fitView(view.h, view.v);
 
   const hCuts = view.cuts.filter((c) => c.axis === 'h');
@@ -267,6 +269,12 @@ export function PartDiagram({ view }: { view: DiagramView }) {
 
   const top = TOP + lift;
   const bottom = top + fit.drawnV;
+  // A hole's centre in the figure, and the open notches (open holes spec §5, fu 331) whose circles break the outline.
+  const holeX = (c: DiagramView['holes'][number]) => left + fit.offsetX + c.h * fit.sx;
+  const holeY = (c: DiagramView['holes'][number]) => top + (view.vUp ? view.v - c.v : c.v) * fit.sy;
+  const notches = view.holes.filter((c) => c.open);
+  // A centre ON the outline (a half-hole) counts as on the part; past it (never an exempt notch) it does not.
+  const onPart = (x: number, y: number) => x >= left + fit.offsetX - 1e-6 && x <= left + fit.offsetX + fit.drawnH + 1e-6 && y >= top - 1e-6 && y <= bottom + 1e-6;
   const leaders = bottom + GAP;
   const columns = layoutColumns(top);
   // The figure grows to fit whichever column's deepest label runs lowest (the order of an unflipped
@@ -328,12 +336,25 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           </pattern>
         </defs>
 
+        {notches.length > 0 && (
+          <defs>
+            {/* Open holes spec §5 (fu 331): an open notch breaks the outline across its chord, and its circle stays on the part. */}
+            <mask id={notchMask} maskUnits="userSpaceOnUse" x={left + fit.offsetX - 1} y={top - 1} width={fit.drawnH + 2} height={fit.drawnV + 2}>
+              <rect x={left + fit.offsetX - 1} y={top - 1} width={fit.drawnH + 2} height={fit.drawnV + 2} fill="white" />
+              {notches.map((c) => <ellipse key={`${c.row}:${c.index}`} cx={holeX(c)} cy={holeY(c)} rx={c.r * fit.sx} ry={c.r * fit.sy} fill="black" />)}
+            </mask>
+            <clipPath id={outlineClip}>
+              <rect x={left + fit.offsetX} y={top} width={fit.drawnH} height={fit.drawnV} />
+            </clipPath>
+          </defs>
+        )}
         <rect
           className="cutlist-diagram-outline"
           x={left + fit.offsetX}
           y={top}
           width={fit.drawnH}
           height={fit.drawnV}
+          {...(notches.length > 0 ? { mask: `url(#${notchMask})` } : {})}
         />
 
         {view.cells.map((cell, i) => {
@@ -455,8 +476,8 @@ export function PartDiagram({ view }: { view: DiagramView }) {
         })}
 
         {view.holes.map((c) => {
-          const x = left + fit.offsetX + c.h * fit.sx;
-          const y = top + (view.vUp ? view.v - c.v : c.v) * fit.sy;
+          const x = holeX(c);
+          const y = holeY(c);
           const k = HOLE_MARK;
           // A tilted bore's ellipse (angled holes spec §8): TILT_ELLIPSE_POINTS points ON it, mapped through the view
           // like the outline (v flipped on a vUp view), so it stays exact under the sliver clamp (sx ≠ sy) and its
@@ -475,9 +496,9 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             <g key={`${c.row}:${c.index}`}>
               {c.rx !== undefined
                 ? <path className="cutlist-diagram-hole" d={ellipse()} />
-                : <ellipse className="cutlist-diagram-hole" cx={x} cy={y} rx={c.r * fit.sx} ry={c.r * fit.sy} />}
+                : <ellipse className="cutlist-diagram-hole" cx={x} cy={y} rx={c.r * fit.sx} ry={c.r * fit.sy} {...(c.open ? { clipPath: `url(#${outlineClip})` } : {})} />}
               {c.headR !== undefined && <ellipse className="cutlist-diagram-hole" cx={x} cy={y} rx={c.headR * fit.sx} ry={c.headR * fit.sy} />}
-              <path className="cutlist-diagram-hole-centre" d={`M${x - k} ${y}H${x + k}M${x} ${y - k}V${y + k}`} />
+              {(!c.open || onPart(x, y)) && <path className="cutlist-diagram-hole-centre" d={`M${x - k} ${y}H${x + k}M${x} ${y - k}V${y + k}`} />}
             </g>
           );
         })}
@@ -570,8 +591,9 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             const pieces = [piece(lo, Math.max(lo, g0)), piece(Math.min(hi, g1), hi)].filter((l) => Math.abs(alongV ? l[3] - l[1] : l[2] - l[0]) > 1e-9);
             lines.splice(i, 1, ...pieces);
           }
+          // An open notch seen from the side it opens through (open holes spec §5): its opening is visible, drawn solid.
           return [...lines.map(([x1, y1, x2, y2], i) => (
-            <line key={`${s.row}:${s.index}:${si}:${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
+            <line key={`${s.row}:${s.index}:${si}:${i}`} className={s.open ? 'cutlist-diagram-hole-side cutlist-diagram-hole-side-open' : 'cutlist-diagram-hole-side'} x1={x1} y1={y1} x2={x2} y2={y2} />
           )), ...coneLines];
         })}
 

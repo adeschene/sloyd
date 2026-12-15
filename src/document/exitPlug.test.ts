@@ -20,7 +20,7 @@ const raw = (r: object, version = CURRENT_VERSION) =>
 const rowsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board).holes;
 
 describe('schema 68: the stored exitPlug (spec §1, §3)', () => {
-  it('CURRENT_VERSION is 68', () => expect(CURRENT_VERSION).toBe(68));
+  it('CURRENT_VERSION is 68', () => expect(CURRENT_VERSION).toBe(69));
   it('kept on a far counterbore; a fixed point through a second load', () => {
     const d = migrateDocument(raw({ exitPlug: true }));
     expect(rowsIn(d)[0]!.exitPlug).toBe(true);
@@ -41,10 +41,10 @@ describe('schema 68: the stored exitPlug (spec §1, §3)', () => {
   });
   it('a v67 document migrates byte-identical but the version', () => {
     const a = migrateDocument(raw({}, 67));
-    const b = migrateDocument(raw({}, 68));
+    const b = migrateDocument(raw({}, 69));
     expect(JSON.stringify({ ...a, version: 0 })).toBe(JSON.stringify({ ...b, version: 0 }));
   });
-  it('a 69 file is refused', () => expect(() => migrateDocument(raw({}, 69))).toThrow(/newer version/));
+  it('a 70 file is refused', () => expect(() => migrateDocument(raw({}, 70))).toThrow(/newer version/));
   it('is part of the row (inv 40): sameHoleRow and holeRowValues see it, key-name prefixed', () => {
     expect(sameHoleRow(ROW, FAR)).toBe(false);
     const { id: _id, ...r } = FAR;
