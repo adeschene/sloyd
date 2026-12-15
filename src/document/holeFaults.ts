@@ -852,6 +852,29 @@ export function holeInStock(board: Board, h: Hole, checks: StockChecks = stockCh
   return !breaksOut(board, h) && !offFlat(checks, h) && !tooDeep(board, h) && !tooShallow(h) && !intoCurve(board, h);
 }
 
+/** Which counterbores of a hole are drawn PLUGGED (fu 1085, plug-drawn spec §3; inv 50): THE one decider of the finished views'
+ *  filled counterbore and the X-ray's closed void. `head`: the row's `plug` on a counterbore mouth; `exit`: its `exitPlug` on a
+ *  far-side counterbore (the stored flags, fu 573 and fu 1087, are `plugs.ts`' too). Both false for a hole whose row is not on
+ *  `board` or that is not wholly in the stock (`holeInStock`): the ghost and the views draw only clean holes. */
+export interface PluggedEnds { head: boolean; exit: boolean }
+export function pluggedEnds(board: Board, h: Hole, checks?: StockChecks): PluggedEnds {
+  const row = board.holes.find((r) => r.id === h.row);
+  if (!row) return { head: false, exit: false };
+  const head = row.plug === true && row.head === 'counterbore';
+  const exit = row.exitPlug === true && row.exitHead === 'counterbore';
+  if (!head && !exit) return { head: false, exit: false };
+  return holeInStock(board, h, checks) ? { head, exit } : { head: false, exit: false };
+}
+
+/** `holePieces(h)` less the plugged counterbores' pieces (the open bore the views and the section draw; fu 1085). The very
+ *  pieces of `holePieces` when nothing is plugged. */
+export function openPieces(board: Board, h: Hole, checks?: StockChecks): readonly Hole[] {
+  const ps = holePieces(h);
+  const pl = pluggedEnds(board, h, checks);
+  if (!pl.head && !pl.exit) return ps;
+  return ps.filter((p) => { const r = pieceRole(p); return !(r === 'head' && pl.head) && !(r === 'exit' && pl.exit); });
+}
+
 /**
  * THE strict-rule decider (holes spec §2.4): every fault of every hole of `row` on `board`, hole by hole, each hole's
  * faults in the order breaks-out, off-flat, meets-hole, meets-mortise (apron tenons spec §6: CONSERVATIVE, `boreMeetsMortise`),
