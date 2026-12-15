@@ -90,10 +90,19 @@ describe('holeVoidGeometry (fu 830)', () => {
   });
 
   it("signed volume: a counterbore is its head prism plus the rest of its bore", () => {
-    const b = headed('counterbore');
+    // The preset is plugged (fu 573); an UNPLUGGED row keeps its head void.
+    const { plug: _plug, ...open } = headed('counterbore').holes[0]!;
+    const b = withRows([open]);
     const h = partGeometry(b).holes[0]!;
     const [head, bore] = holePieces(h) as [Hole, Hole];
     near(volume(geo(b)), prism(head.radius, head.depth) + prism(bore.radius, bore.depth));
+  });
+
+  it('signed volume: a PLUGGED counterbore (fu 1085) is its bore alone, the head solid wood', () => {
+    const b = headed('counterbore');
+    expect(b.holes[0]!.plug).toBe(true);
+    const bore = holePieces(partGeometry(b).holes[0]!)[1]!;
+    near(volume(geo(b)), prism(bore.radius, bore.depth));
   });
 
   it('signed volume: a countersink is its n-gon frustum plus the rest of its bore', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, partGeometry } from './document';
-import { holeInStock, openPieces, pluggedEnds } from './holeFaults';
+import { holeInStock, holeVoid, openPieces, pluggedEnds } from './holeFaults';
 import { holePieces, pieceRole, type Hole } from './holes';
 import { sharedOf } from './links';
 import { resolveBoard } from './shapes';
@@ -72,3 +72,41 @@ describe('openPieces (spec §3)', () => {
   });
 });
 
+describe('holeVoid with plugged ends (spec §5)', () => {
+  const ringOf = (v: ReturnType<typeof holeVoid>[number], i: 0 | 1) => v.walls[i];
+  it('unplugged rows: exactly the pre-change pieces (compared with the rows lacking the flag)', () => {
+    for (const r of [ROW, EXIT]) {
+      const unflagged = first([r]);
+      const flaggedFalse = first([{ ...r, plug: undefined, exitPlug: undefined }]);
+      expect(holeVoid(flaggedFalse.b, flaggedFalse.h)).toEqual(holeVoid(unflagged.b, unflagged.h));
+    }
+    const { b, h } = first([EXIT]);
+    expect(holeVoid(b, h)).toHaveLength(3);
+    expect(holeVoid(b, h)[1]!.caps).toEqual([]);
+  });
+  it('a plugged head (no exit): one piece, the bore, capped at mouth and far end', () => {
+    const { b, h } = first([{ ...ROW, plug: true }]);
+    const v = holeVoid(b, h);
+    expect(v).toHaveLength(1);
+    expect(v[0]!.caps).toEqual([{ outer: ringOf(v[0]!, 0) }, { outer: ringOf(v[0]!, 1) }]);
+    const bore = holePieces(h).find((p) => pieceRole(p) === 'bore')!;
+    expect(v[0]!.walls[0]).toEqual(holeVoid({ ...b, holes: [ROW] }, h)[1]!.walls[0]);
+    expect(bore.depth).toBeGreaterThan(0);
+  });
+  it('a plugged exit only: the head piece unchanged, the bore ends in a disc, no exit piece', () => {
+    const open = first([EXIT]);
+    const plugged = first([{ ...EXIT, exitPlug: true }]);
+    const o = holeVoid(open.b, open.h);
+    const v = holeVoid(plugged.b, plugged.h);
+    expect(v).toHaveLength(2);
+    expect(v[0]).toEqual(o[0]);
+    expect(v[1]!.walls).toEqual(o[1]!.walls);
+    expect(v[1]!.caps).toEqual([{ outer: v[1]!.walls[1] }]);
+  });
+  it('both plugged: the bore alone, capped at both ends', () => {
+    const { b, h } = first([{ ...EXIT, plug: true, exitPlug: true }]);
+    const v = holeVoid(b, h);
+    expect(v).toHaveLength(1);
+    expect(v[0]!.caps).toEqual([{ outer: v[0]!.walls[0] }, { outer: v[0]!.walls[1] }]);
+  });
+});

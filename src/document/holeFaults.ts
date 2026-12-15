@@ -455,14 +455,19 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
     const boreMouth = holeRing(bore, 0);
     const boreFar = holeRing(bore, bore.depth);
     const headCaps: VoidCap[] = head.tip !== undefined ? [{ outer: mouth }] : [{ outer: mouth }, { outer: step, inner: boreMouth }];
-    if (pt) return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [] }, coneVoid(boreFar)];
+    // Fu 1085 (plug-drawn spec §5): a PLUGGED counterbore is solid wood, no void: its piece is omitted and the bore's mouth (or
+    // far end, past a plugged exit) is a disc, not an annulus. Unplugged rows build exactly the pieces below.
+    const pl = pluggedEnds(board, h);
+    const headPieces: VoidPiece[] = pl.head ? [] : [{ walls: [mouth, step], caps: headCaps }];
+    const mouthCap: VoidCap[] = pl.head ? [{ outer: boreMouth }] : [];
+    if (pt) return [...headPieces, { walls: [boreMouth, boreFar], caps: mouthCap }, coneVoid(boreFar)];
     // With an exit the bore opens into it: its far ring is the exit step's inner ring, an ANNULUS (R₂ to r), never a disc.
     // Index-aligned: both rings' vertex k sit at one angle (frameOf reads the axis, not dir).
-    if (exit) {
-      return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [] },
+    if (exit && !pl.exit) {
+      return [...headPieces, { walls: [boreMouth, boreFar], caps: mouthCap },
         { walls: [exitMouth!, exitStep!], caps: [{ outer: exitMouth! }, { outer: exitStep!, inner: boreFar }] }];
     }
-    return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [{ outer: boreFar }] }];
+    return [...headPieces, { walls: [boreMouth, boreFar], caps: [...mouthCap, { outer: boreFar }] }];
   }
   const mouth = holeRing(h, 0);
   const groove = h.mate ? camGroove(h) : null;
