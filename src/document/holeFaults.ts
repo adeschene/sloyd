@@ -6,7 +6,7 @@ import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanO
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners, camRowIds } from './camBolt';
 import { clipSegment } from './hulls';
-import { HOLE_EPS, boardHoles, closingRadius, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
+import { HOLE_EPS, HOLE_SEGMENTS, boardHoles, closingRadius, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -384,6 +384,26 @@ export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
 export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
   const e = cutEntry(board, h);
   if (!e) {
+    // Fu 1085 (plug-drawn spec §3): a PLUGGED counterbore is drawn filled, so its STEP ring (the head's far ring, the exit's step
+    // ring) is no crease; its mouth ring and the bore's rings stay. Each is the very ring `holeRims` builds (`holeRing` at the same
+    // depth), withheld by its points. Judged only when a row is plugged: every other hole is `holeRims` itself.
+    const ends = h.head && board.holes.some((r) => r.plug || r.exitPlug) ? pluggedEnds(board, h) : null;
+    if (ends && (ends.head || ends.exit)) {
+      const ps = holePieces(h);
+      const key = (r: readonly V3[]) => r.map((p) => p.join(',')).join(';');
+      const gone = new Set<string>();
+      for (const [on, role] of [[ends.head, 'head'], [ends.exit, 'exit']] as const) {
+        const p = on ? ps.find((q) => pieceRole(q) === role) : undefined;
+        if (p) gone.add(key(holeRing(p, Math.min(p.depth, h.depth))));
+      }
+      const rings = holeRims(h);
+      const out: [V3, V3][] = [];
+      for (let i = 0; i < rings.length; i += HOLE_SEGMENTS) {
+        const ring = rings.slice(i, i + HOLE_SEGMENTS);
+        if (!gone.has(key(ring.map(([a]) => a)))) out.push(...ring);
+      }
+      return out;
+    }
     // Open holes spec §5 (fu 331): an open notch's rims clipped to the stock (no arc in air), and its side-face lines.
     const edge = openNotch(board, h);
     if (!edge) return holeRims(h);

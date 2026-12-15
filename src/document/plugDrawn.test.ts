@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, partGeometry } from './document';
-import { holeInStock, holeVoid, openPieces, pluggedEnds } from './holeFaults';
-import { holePieces, pieceRole, type Hole } from './holes';
+import { cutHoleRims, holeInStock, holeVoid, openPieces, pluggedEnds } from './holeFaults';
+import { holePieces, holeRims, pieceRole, type Hole } from './holes';
+import { snapPointsFor, toWorld } from './snapPoints';
 import { sectionCaps, type Section } from './section';
 import { chooseFace, slopeOf } from './lean';
 import { sharedOf } from './links';
@@ -206,5 +207,76 @@ describe('section caps over a plugged counterbore (spec §4)', () => {
       }
       expect(cut).toBeGreaterThan(0);
     });
+  });
+});
+
+// Rims and snaps (spec §3, §7). The hole's axis is thickness (index 2); the mouth is at thickness 0.75, `dir` -1.
+describe('cutHoleRims and the floor snaps (plug-drawn spec §3, §7)', () => {
+  type Seg = [readonly number[], readonly number[]];
+  // The segments lying on the plane `depth` in from the mouth, on a circle of radius `r` about the hole's axis: independent of the
+  // helpers under test (the geometry is read from the stored row: centre, dir, and the radii).
+  const ringAt = (rims: readonly Seg[], h: Hole, depth: number, r: number): Seg[] => rims.filter(([a, b]) =>
+    [a, b].every((p) => Math.abs(p[2]! - (h.centre[2]! + h.dir * depth)) < 1e-9
+      && Math.abs(Math.hypot(p[0]! - h.centre[0]!, p[1]! - h.centre[1]!) - r) < 1e-9));
+  const R = 3 / 16, r = 3 / 32;
+  it('an unplugged row: exactly holeRims', () => {
+    const { b, h } = first([EXIT]);
+    expect(cutHoleRims(b, h)).toEqual(holeRims(h));
+  });
+  it('a plugged head: the step ring (R at the head depth) goes; the mouth ring and both bore rings stay', () => {
+    const { b, h } = first([{ ...ROW, plug: true }]);
+    const rims = cutHoleRims(b, h);
+    expect(ringAt(rims, h, 3 / 8, R)).toEqual([]);
+    expect(ringAt(rims, h, 0, R)).toHaveLength(48);
+    expect(ringAt(rims, h, 3 / 8, r)).toHaveLength(48);
+    expect(ringAt(rims, h, 0.75, r)).toHaveLength(48);
+    expect(rims).toHaveLength(holeRims(h).length - 48);
+    // the open row has the ring (the filter is not vacuous)
+    const open = first([ROW]);
+    expect(ringAt(cutHoleRims(open.b, open.h), open.h, 3 / 8, R)).toHaveLength(48);
+  });
+  it('a plugged exit: the exit step ring goes; the far mouth ring and the head\'s rings stay', () => {
+    const { b, h } = first([{ ...EXIT, exitPlug: true }]);
+    const rims = cutHoleRims(b, h);
+    expect(ringAt(rims, h, 0.625, R)).toEqual([]);
+    expect(ringAt(rims, h, 0.75, R)).toHaveLength(48);
+    expect(ringAt(rims, h, 0, R)).toHaveLength(48);
+    expect(ringAt(rims, h, 3 / 8, R)).toHaveLength(48);
+    expect(ringAt(rims, h, 0.625, r)).toHaveLength(48);
+    expect(rims).toHaveLength(holeRims(h).length - 48);
+  });
+  it('both plugged: both step rings go', () => {
+    const { b, h } = first([{ ...EXIT, plug: true, exitPlug: true }]);
+    expect(cutHoleRims(b, h)).toHaveLength(holeRims(h).length - 96);
+  });
+  it('a plugged hole outside the stock draws its rims open, as today', () => {
+    const { b, h } = first([{ ...ROW, plug: true, inset: -1 }]);
+    expect(cutHoleRims(b, h)).toEqual(holeRims(h));
+  });
+
+  // Is there a face-center snap `t` in from the mouth on this hole's axis? The world point is built from the stored hole alone.
+  const hasSnap = (b: Board, h: Hole, t: number): boolean => {
+    const c = [...h.centre];
+    c[2] = c[2]! + h.dir * t;
+    const want = toWorld(b, { length: c[0]!, width: c[1]!, thickness: c[2]! });
+    return snapPointsFor(b).some((p) => p.kind === 'face-center' && p.at.every((v, i) => Math.abs(v - want[i]!) < 1e-9));
+  };
+  it('a plugged head: no snap at the head depth; the mouth and the far face centres stay', () => {
+    const open = first([ROW]);
+    const plugged = first([{ ...ROW, plug: true }]);
+    expect([0, 3 / 8, 0.75].map((t) => hasSnap(open.b, open.h, t))).toEqual([true, true, true]);
+    expect([0, 3 / 8, 0.75].map((t) => hasSnap(plugged.b, plugged.h, t))).toEqual([true, false, true]);
+  });
+  it('a plugged hole outside the stock keeps its floor snap (drawn open)', () => {
+    const { b, h } = first([{ ...ROW, plug: true, inset: -1 }]);
+    expect(holeInStock(b, h)).toBe(false);
+    expect(hasSnap(b, h, 3 / 8)).toBe(true);
+  });
+  it('a plugged exit: no exit floor snap; the far face centre and the head floor stay', () => {
+    const open = first([EXIT]);
+    const plugged = first([{ ...EXIT, exitPlug: true }]);
+    const at = [0, 3 / 8, 0.625, 0.75];
+    expect(at.map((t) => hasSnap(open.b, open.h, t))).toEqual([true, true, true, true]);
+    expect(at.map((t) => hasSnap(plugged.b, plugged.h, t))).toEqual([true, true, false, true]);
   });
 });
