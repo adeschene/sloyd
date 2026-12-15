@@ -753,7 +753,7 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
     const a = DIMENSION_ORDER.indexOf(h.axis);
     // A headed hole's entry plane opens on its HEAD piece (radius R) and a through exit on its EXIT piece when it has one
     // (fu 572, radius R₂), else its BORE piece (counterbores spec §6.1); each step lies inside the wood. A headless hole is
-    // its own one piece. By role, never by position.
+    // its own one piece. The entry head is `ps[0]` by design (holePieces keeps it first); the exit piece is found by role.
     const ps = holePieces(h);
     planeOf(a, -h.dir, h.centre[a]!).holes.push(ps[0]!);
     // The exit face, `reach` axially from the mouth (a square hole's reach IS its depth).

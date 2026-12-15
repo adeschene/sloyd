@@ -51,6 +51,10 @@ describe('the words', () => {
     expect(holeSizeText({ ...RX, plug: true }, IMPERIAL)).toBe('3/8" dia × through, 7/8" counterbore × 3/8" deep, plugged, far side 7/8" counterbore × 1/2" deep');
     expect(holeSizeText(R, IMPERIAL)).toBe('3/8" dia × through, 7/8" counterbore × 3/8" deep');
   });
+  it('the bench line after a COUNTERSINK entry: the far-side clause follows the angle', () => {
+    const sink: HoleRow = { ...RX, head: 'countersink', headDepth: undefined, headAngle: 82 };
+    expect(holeSizeText(sink, IMPERIAL)).toBe('3/8" dia × through, 7/8" countersink at 82°, far side 7/8" counterbore × 1/2" deep');
+  });
 });
 
 describe('the exit piece is judged', () => {

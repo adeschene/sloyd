@@ -131,7 +131,8 @@ describe('the exit rims (fu 572, spec §7)', () => {
 
 describe('fu 577 (1): every rim point lies within the stock on a faulted row', () => {
   const cases: [string, HoleRow][] = [
-    ['entry 3/8 + exit 1/2 on 3/4"', RX],
+    // A CONTROL: 3/8 + 1/2 meet inside 3/4" (a heads-meet fault) but neither piece alone outruns the part, so no clamp runs.
+    ['entry 3/8 + exit 1/2 on 3/4" (control: no clamp)', RX],
     ['a through head 1" deep on 3/4", no exit', { ...R, headDepth: 1 }],
     ['an exit 1" deep on 3/4"', { ...RX, exitHeadDepth: 1 }],
     ['a countersink deeper than 3/4", no exit', (() => { const r: HoleRow = { ...R, head: 'countersink', headDiameter: 2, headAngle: 82 }; delete (r as Partial<HoleRow>).headDepth; return r; })()],

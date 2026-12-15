@@ -261,6 +261,22 @@ describe('a headed hole on the sheet (counterbores spec §8)', () => {
     expect(b.holes).toHaveLength(1);
     for (const v of [[0, 0, 1], [0, 1, 0], ISO.toward]) expect(holeDrawingSegments(b, v).length).toBeGreaterThan(0);
   });
+  it('a through countersink past the far face (faulted) is drawn to the far face ON its own cone (final review, fu 572)', () => {
+    // 90 degrees, R = 9/8 over r = 1/8: the cone reaches 1" in 3/4" stock. Clamped at the far face (y = 0) its silhouette
+    // ends where the true cone is, R - 3/4 = 3/8 off the axis, not at r (which would steepen the slope).
+    const deep: HoleRow = { ...pin, depth: 'through', head: 'countersink', headDiameter: 2.25, headAngle: 90 };
+    const b = side([deep]);
+    expect(b.holes).toHaveLength(1);
+    const slants = holeDrawingSegments(b, [0, 0, 1]).filter(([a, e]) => Math.abs(a[1]! - e[1]!) > 1e-9 && Math.abs(a[0]! - e[0]!) > 1e-9);
+    expect(slants).toHaveLength(2);
+    for (const [a, e] of slants) {
+      const [m, f] = a[1]! > e[1]! ? [a, e] : [e, a];
+      expect(m[1]).toBeCloseTo(0.75, 12);
+      expect(Math.abs(m[0]! - 5)).toBeCloseTo(1.125, 12);
+      expect(f[1]).toBeCloseTo(0, 12);
+      expect(Math.abs(f[0]! - 5)).toBeCloseTo(0.375, 12);
+    }
+  });
   it('a headless row draws the same lines as before (one cylinder piece)', () => {
     expect(holeDrawingSegments(side([pin]), ISO.toward)).toHaveLength(2 * DRAWING_HOLE_SEGMENTS + 2);
   });

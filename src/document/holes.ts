@@ -284,8 +284,11 @@ export function exitDefault(
   if (r.depth !== 'through' || r.head === undefined || r.headDiameter === undefined || reach === null) return null;
   let depth = r.head === 'counterbore' ? r.headDepth! : metric ? mm(10) : 3 / 8;
   if (reach + depth >= faceDim) {
+    // Count grid steps, then build the value as mm(n) (n/16): n * mm(1) can differ from mm(n) in the last bit, which would
+    // break inv 40's exact match against the same depth typed in.
     const grid = metric ? mm(1) : 1 / 16;
-    depth = Math.floor((faceDim - reach) / 2 / grid + 1e-9) * grid;
+    const n = Math.floor((faceDim - reach) / 2 / grid + 1e-9);
+    depth = metric ? mm(n) : n / 16;
   }
   return depth > 0 ? { exitHeadDiameter: r.headDiameter, exitHeadDepth: depth } : null;
 }
@@ -318,7 +321,7 @@ export interface Hole {
    *  absent for a twist bit's cone (it starts at `radius`). Never on a piece. */
   pointRadius?: number;
   /** ON PIECES ONLY (holePieces): a head piece's, a point piece's or an exit piece's role; absent on a bore piece and on
-   *  every whole hole, so a whole hole gains no key. Read through `pieceRole`, never by a piece's position. */
+   *  every whole hole, so a whole hole gains no key. Read through `pieceRole`; only the entry head is taken by position (`[0]`, by design). */
   role?: 'head' | 'point' | 'exit';
   /** ON PIECES ONLY (holePieces): a frustum's far-end radius, the countersink's cone narrowing from `radius` at the mouth to
    *  `tip` at `depth`. Never set by holeInstances. */

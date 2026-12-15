@@ -366,8 +366,11 @@ function headedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
     const role = pieceRole(q);
     if (role === 'point') { walls.push(...pointLines(q, P, toward, clean)); continue; }
     // A head or exit that outruns the part (a kept too-deep fault) is drawn to the far face only (fu 577 (1)'s clamp, as
-    // `holeRims`): no ring or wall in air. A clean row's piece is passed as it is.
-    const p = q.depth > h.depth ? { ...q, depth: h.depth, reach: h.depth } : q;
+    // `holeRims`): no ring or wall in air. A clean row's piece is passed as it is. A clamped frustum (an over-deep
+    // countersink) keeps its slope: its `tip` becomes the cone's radius at the far face, not the bore's.
+    const p = q.depth > h.depth
+      ? { ...q, depth: h.depth, reach: h.depth, ...(q.tip !== undefined ? { tip: q.radius + ((q.tip - q.radius) * h.depth) / q.depth } : {}) }
+      : q;
     // The MOUTH pieces: the head (on the entry face) and the exit (fu 572, on the far face): neither is `into`-tagged.
     const l = p.tip !== undefined ? coneLines(p, P, toward, clean) : squareLines(p, P, toward, clean, role === 'head' || role === 'exit', null, exit && role === 'bore');
     rims.push(...l.rims);

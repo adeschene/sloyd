@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_VERSION, createBoard, createDocument, migrateDocument } from './document';
-import { defaultBoltAndNut, exitDefault, hasExitHead, headProblem, holeRowValues, mirrorHoleRow, sameHoleRow } from './holes';
+import { defaultBoltAndNut, exitDefault, hasExitHead, headProblem, holeRowValues, mirrorHoleRow, mm, sameHoleRow } from './holes';
+import { MAX_MAGNITUDE } from './geometry';
 import type { Board, HoleRow } from './types';
 
 // fu 572, far-side counterbore spec §3: the three exit keys, their legality, the loader and the mirror.
@@ -26,7 +27,14 @@ describe('headProblem on an exit row', () => {
     }
     expect(headProblem({ ...RX, exitHead: 'countersink' } as unknown as Row)).toBe('malformed');
     for (const d of [0, NaN, -1, Infinity]) expect(headProblem({ ...RX, exitHeadDepth: d }), String(d)).toBe('malformed');
-    for (const d of [0, NaN, -1]) expect(headProblem({ ...RX, exitHeadDiameter: d }), String(d)).toBe('malformed');
+    for (const d of [0, NaN, -1, Infinity]) expect(headProblem({ ...RX, exitHeadDiameter: d }), String(d)).toBe('malformed');
+  });
+  it('an exit number past MAX_MAGNITUDE is malformed; exactly MAX_MAGNITUDE is not', () => {
+    // The bound itself, not finiteness: MAX_MAGNITUDE * 2 is finite and positive.
+    expect(headProblem({ ...RX, exitHeadDiameter: MAX_MAGNITUDE * 2 })).toBe('malformed');
+    expect(headProblem({ ...RX, exitHeadDepth: MAX_MAGNITUDE * 2 })).toBe('malformed');
+    expect(headProblem({ ...RX, exitHeadDiameter: MAX_MAGNITUDE })).not.toBe('malformed');
+    expect(headProblem({ ...RX, exitHeadDepth: MAX_MAGNITUDE })).not.toBe('malformed');
   });
   it('an equal diameter is exit-not-wider; a blind row is exit-blind; no entry head is exit-headless', () => {
     expect(headProblem({ ...RX, exitHeadDiameter: 3 / 16 })).toBe('exit-not-wider');
@@ -91,6 +99,11 @@ describe('exitDefault and defaultBoltAndNut', () => {
   it('a countersink entry takes 3/8" (metric 10 mm)', () => {
     expect(exitDefault(SINK, 0.75, false)).toEqual({ exitHeadDiameter: 3 / 8, exitHeadDepth: 3 / 8 });
     expect(exitDefault(SINK, 3, true)?.exitHeadDepth).toBeCloseTo(10 / 25.4, 12);
+  });
+  it('a metric clamp lands on exactly mm(n), the value a typed n mm stores (inv 40)', () => {
+    // n * mm(1) differs from mm(n) in the last bit for n = 5 and 6 (mm()'s doc comment), so these pin the form.
+    expect(exitDefault({ ...R, headDiameter: mm(24), headDepth: mm(10) }, mm(20), true)?.exitHeadDepth).toBe(mm(5));
+    expect(exitDefault({ ...R, headDiameter: mm(24), headDepth: mm(12) }, mm(24), true)?.exitHeadDepth).toBe(mm(6));
   });
   it('null within 1/16" of the far face, for a blind row and for a headless row', () => {
     expect(exitDefault({ ...R, headDepth: 11 / 16 }, 0.75, false)).toBeNull();
