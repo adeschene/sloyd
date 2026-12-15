@@ -1012,3 +1012,24 @@ describe('mortises: band types and faults (Task 4 review fixes 3, 4)', () => {
     for (const s of lines) for (const p of [s.a, s.b]) expect(p[0] + p[1]).toBeLessThanOrEqual(20 + 1e-9);
   });
 });
+
+describe('a plugged counterbore in Plan (fu 1085)', () => {
+  const row: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 2, head: 'counterbore', headDiameter: 0.5, headDepth: 0.25 };
+  const part = (plug: boolean) => createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75, holes: [{ ...row, ...(plug ? { plug: true } : {}) }] });
+  // Screen segments on the ring of radius `rad` about the hole's centre (TOP: right = x, up = -z; the centre is (5, -2)).
+  const onRing = (segs: readonly { a: number[]; b: number[] }[], rad: number) =>
+    segs.filter(({ a, b }) => [a, b].every((p) => Math.abs(Math.hypot(p[0]! - 5, p[1]! + 2) - rad) < 1e-6));
+  it('without hidden lines nothing is drawn at the step or the bore: the into exemption is gone end to end', () => {
+    const open = drawView([part(false)], TOP, undefined, { hiddenLines: false });
+    expect(onRing(open.visible, 0.125)).toHaveLength(96);            // unplugged: the step's inner ring is seen into the head
+    const d = drawView([part(true)], TOP, undefined, { hiddenLines: false });
+    expect(onRing(d.visible, 0.25)).toHaveLength(96);                // the plug's edge, the mouth ring
+    expect(onRing(d.visible, 0.125)).toHaveLength(0);
+    expect(onRing([...d.visible, ...d.hidden], 0.125)).toHaveLength(0);
+  });
+  it('with hidden lines the bore\'s rings are hidden, not visible', () => {
+    const d = drawView([part(true)], TOP);
+    expect(onRing(d.visible, 0.125)).toHaveLength(0);
+    expect(onRing(d.hidden, 0.125).length).toBeGreaterThan(0);
+  });
+});

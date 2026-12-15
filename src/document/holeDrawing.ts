@@ -3,7 +3,7 @@ import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
 import { camGroove, camGrooveRims, camLoop, coneSilhouettes, FLOOR_SNAP, HOLE_EPS, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type Hole } from './holes';
-import { boxPlanes, cutEntry, holeInStock, notchLines, openNotch, slideToCut, stockChecks, type CutEntry } from './holeFaults';
+import { boxPlanes, cutEntry, holeInStock, notchLines, openNotch, pluggedEnds, slideToCut, stockChecks, type CutEntry, type PluggedEnds } from './holeFaults';
 import { fromWorld, toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
 import { clipSegment, stadiumRings } from './hulls';
@@ -47,6 +47,9 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
   if (holes.length === 0) return [];
   const checks = visibleOnly ? stockChecks(b) : null;
   const inside = (h: (typeof holes)[number]) => checks !== null && holeInStock(b, h, checks);
+  // A plugged counterbore (fu 1085): the checks are computed only when a row asks for them, so an unplugged board pays nothing.
+  const plugRows = b.holes.some((r) => r.plug === true || r.exitPlug === true);
+  const plugChecks = plugRows ? (checks ?? stockChecks(b)) : undefined;
   const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
   // Per hole: its rims, then its wall silhouettes; the sheet takes every hole's rims first, then every wall.
   const lines = holes.map((h): { rims: Line[]; walls: Line[] } => {
@@ -61,7 +64,7 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
       return { rims: l.rims, walls: [...l.walls, ...tiltedPointLines(holePieces(h).find((p) => pieceRole(p) === 'point')!, P, toward, inside(h))] };
     }
     // A bore entering through an end cut's face (aprons spec §3.4) draws its mouth on the cut plane; every other hole is as ever.
-    if (h.head) return headedLines(h, P, toward, inside(h));
+    if (h.head) return headedLines(h, P, toward, inside(h), plugRows ? pluggedEnds(b, h, plugChecks) : NO_PLUG);
     // Open holes spec §5 (fu 331): an open notch's lines clipped to the stock box (no arc in air), and its side-face lines.
     const edge = openNotch(b, h);
     if (edge) {
@@ -88,18 +91,23 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
  *  part's own wood hide it. Absent on every other line. */
 type Line = { A: Vec3; E: Vec3; row: string; into?: Vec3 };
 type ToWorld = (p: readonly number[]) => Vec3;
+/** How a plugged counterbore (fu 1085) changes `squareLines`: `mouthOnly` draws a plugged piece as its mouth ring alone (the
+ *  plug's visible edge: no wall, no ring at its step); `noInto` leaves the `into` tag off a bore's mouth ring when the head
+ *  above it is plugged (no open void to see into). Absent: as ever. */
+type SquarePlug = { mouthOnly?: boolean; noInto?: boolean };
+const NO_PLUG: PluggedEnds = { head: false, exit: false };
 
 /** A square hole's lines, as they always were (drawingIdentity): its world frame from mapped points only — centre C,
  *  axis A (entry to far rim), silhouette radial r (null when the view looks down the axis), and whether the rim's plane
  *  is edge-on to the view. */
-function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean, mouth = true, cut: CutEntry | null = null, farInner = false): { rims: Line[]; walls: Line[] } {
+function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean, mouth = true, cut: CutEntry | null = null, farInner = false, plug: SquarePlug = {}): { rims: Line[]; walls: Line[] } {
   const rims: Line[] = [];
   const walls: Line[] = [];
   const f = frameLines(h, P, toward);
   const { C, A, r, edgeOn } = f;
   // A headed bore's mouth is the head's inner ring (`!mouth`): seen INTO the head along the axis it is visible (code review R9).
   const len = Math.hypot(A[0]!, A[1]!, A[2]!);
-  const into: Vec3 | null = !mouth && len > 0 ? [A[0]! / len, A[1]! / len, A[2]! / len] : null;
+  const into: Vec3 | null = !mouth && !plug.noInto && len > 0 ? [A[0]! / len, A[1]! / len, A[2]! / len] : null;
   const intoView = into !== null && into[0] * toward[0]! + into[1] * toward[1]! + into[2] * toward[2]! <= -(1 - 1e-9);
   const tag = (l: Line): Line => (into ? { ...l, into } : l);
   // R9 mirrored (fu 572): a bore under a far-side counterbore (`farInner`) has its FAR ring as the exit step's inner ring,
@@ -109,6 +117,7 @@ function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
   const farTag = (l: Line): Line => (farInto ? { ...l, into: farInto } : l);
   const tagAt = (t: number, l: Line): Line => (t === 0 ? tag(l) : farTag(l));
   for (const t of [0, h.depth]) {
+    if (plug.mouthOnly && t !== 0) continue;   // a plugged counterbore: the plug's edge only, no ring at the step
     if (clean && !h.through && t === h.depth) continue;   // visibleOnly: a clean blind bottom is always hidden
     if (clean && !mouth && t === 0 && !intoView) continue;   // visibleOnly: a head's inner ring is inside the stock, unless seen into the head
     if (clean && farInto && t === h.depth && !farIntoView) continue;   // likewise the exit step's inner ring, unless seen into the exit head
@@ -142,7 +151,7 @@ function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
       q[a] += h.dir * h.depth;
       walls.push({ A: P(slideToCut(cut, h, p)), E: P(q), row: h.row });
     }
-  } else if (r && !clean) {   // visibleOnly: a clean hole's wall is always hidden
+  } else if (r && !clean && !plug.mouthOnly) {   // visibleOnly: a clean hole's wall is always hidden
     for (const s of [1, -1]) {
       const p0: Vec3 = [C[0] + s * r[0]!, C[1] + s * r[1]!, C[2] + s * r[2]!];
       walls.push({ A: p0, E: [p0[0] + A[0]!, p0[1] + A[1]!, p0[2] + A[2]!], row: h.row });
@@ -372,7 +381,7 @@ function farRimLines(h: Hole, g: CamGroove, P: ToWorld, toward: readonly number[
  *  drawn once, by the bore). A bore with no depth (a through counterbore deeper than the part: faulted) is skipped. A
  *  far-side counterbore (fu 572, spec §7) is a second MOUTH piece: its far-face rim R₂ is never `into`-tagged, and the bore's
  *  far ring, the exit step's inner ring, is R9 mirrored (`into` along the axis into the exit head). */
-function headedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean): { rims: Line[]; walls: Line[] } {
+function headedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean, plugged: PluggedEnds = NO_PLUG): { rims: Line[]; walls: Line[] } {
   const rims: Line[] = [];
   const walls: Line[] = [];
   const exit = h.exit !== undefined;
@@ -387,7 +396,10 @@ function headedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
       ? { ...q, depth: h.depth, reach: h.depth, ...(q.tip !== undefined ? { tip: q.radius + ((q.tip - q.radius) * h.depth) / q.depth } : {}) }
       : q;
     // The MOUTH pieces: the head (on the entry face) and the exit (fu 572, on the far face): neither is `into`-tagged.
-    const l = p.tip !== undefined ? coneLines(p, P, toward, clean) : squareLines(p, P, toward, clean, role === 'head' || role === 'exit', null, exit && role === 'bore');
+    // A plugged end (fu 1085) is its mouth ring alone, and never `into`-tagged: the sight line from the bore's step-end ring
+    // (or, under an exit, its far ring) no longer runs up an open head void.
+    const plug: SquarePlug = { mouthOnly: (role === 'head' && plugged.head) || (role === 'exit' && plugged.exit), noInto: role === 'bore' && plugged.head };
+    const l = p.tip !== undefined ? coneLines(p, P, toward, clean) : squareLines(p, P, toward, clean, role === 'head' || role === 'exit', null, exit && !plugged.exit && role === 'bore', plug);
     rims.push(...l.rims);
     walls.push(...l.walls);
   }
