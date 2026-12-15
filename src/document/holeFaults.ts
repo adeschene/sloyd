@@ -727,7 +727,8 @@ function tiltedOffFlat({ regions, planes }: Pick<StockChecks, 'regions' | 'plane
 export function tooDeep(board: Board, h: Hole): boolean {
   // A headed THROUGH row: its head is blind, and reaching the far face (the bore is already through) is the fault. A
   // headed blind row's head is strictly shallower than its depth (spec §3.2), so the whole row's own depth decides.
-  if (h.head && h.through) return holeEnvelope(h)[0]!.depth > board[h.axis] - HOLE_EPS;
+  // Fu 572: a far-side counterbore (`h.exit`) adds its own reach from the exit face; the two heads touching is the fault.
+  if (h.head && h.through) return holeEnvelope(h)[0]!.depth + (h.exit?.reach ?? 0) > board[h.axis] - HOLE_EPS;
   if (h.through) return false;
   // A tilted bore: the bottom disc's downhill rim, or a point's apex `point` along the bit, whichever is deeper (fu 1079).
   if (tiltedHole(h)) return h.reach + Math.max(h.radius * tanOf(h), h.point ?? 0) / lenOf(h) > board[h.axis] - HOLE_EPS;

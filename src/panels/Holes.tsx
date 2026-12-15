@@ -3,7 +3,7 @@ import { useStore, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../st
 import { formatLength, isMetric, type Units } from '../units/length';
 import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
-import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo } from '../document/holeText';
+import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
 import { pointHonoured, pointRefusal, type PointRefusal } from '../document/holeFaults';
 import { camLockEndWord } from '../document/camJoint';
@@ -31,7 +31,7 @@ function refusal(f: HoleFault, r: Omit<HoleRow, 'id'>, rowId: string, units: Uni
     case 'off-flat': return `Puts hole ${n} where a cut has removed the wood — move it first.`;
     case 'meets-hole': return `Puts hole ${n} into ${f.other!.row === rowId ? `hole ${f.other!.index + 1}` : `hole ${f.other!.index + 1} of another row`} — move it or widen the spacing first.`;
     case 'meets-mortise': return `Puts hole ${n} into a mortise — move it first.`;
-    case 'too-deep': return f.point ? `The point runs through the ${r.face} — make the hole shallower, or keep it flat.` : `Deeper than the ${r.face} — use Through.`;
+    case 'too-deep': return f.point ? `The point runs through the ${r.face} — make the hole shallower, or keep it flat.` : r.head && r.depth === 'through' ? headsRunText(r) : `Deeper than the ${r.face} — use Through.`;
     case 'too-shallow': return 'Too shallow for its angle — deepen it, or use Through.';
   }
 }
