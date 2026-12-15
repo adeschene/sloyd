@@ -104,7 +104,7 @@ export function isBoltPresetType(t: HardwareType): boolean {
 const plain = (name: string): HardwareType => ({ id: nextId(), name, packSize: 1, pricePerPack: null });
 
 /** An existing project type that gains a bolt declaration in the same edit (fu 1093 §3: one the plan reuses by name, undeclared). */
-export interface BoltDeclare { id: string; bolt: BoltDeclaration }
+interface BoltDeclare { id: string; bolt: BoltDeclaration }
 
 const sameBolt = (a: BoltDeclaration, b: BoltDeclaration) => a.size === b.size && Math.abs(a.length - b.length) <= TOL;
 /** `t` with `bolt` written after the markers, before `weight` (the loader's key order). */
