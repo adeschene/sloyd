@@ -75,3 +75,10 @@ describe('addHoleRows', () => {
     expect(s().doc).toBe(before);
   });
 });
+
+describe('Through off on a thin part (review fix)', () => {
+  it('a seed depth equal to the entry reach reads EXIT_BLOCKS_BLIND, not too-deep', () => {
+    setup({ ...createDocument('T'), boards: [createBoard({ id: 'p', length: 30, width: 11.25, thickness: 0.75, holes: [RX] })] });
+    refused({ ...RX, depth: 0.375 }, EXIT_BLOCKS_BLIND);
+  });
+});

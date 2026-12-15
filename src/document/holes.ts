@@ -97,7 +97,7 @@ export function headReach(
  *  angle, any head key without `head`), a number that is not finite, positive and within MAX_MAGNITUDE, or an angle outside
  *  HEAD_ANGLES. Then `not-wider`, `too-deep` (a blind row only: the head must stop short of the bottom) and `tilted`.
  *  Null when legal, and for a headless row. Fu 572 (far-side counterbore, spec §3): the three exit keys are judged here too, after
- *  the entry head's checks: `malformed` (not all three, a kind other than 'counterbore', a bad number), then `exit-blind` (not a
+ *  the entry head's checks (`exit-blind` before the entry reach test; `exit-headless` comes from the headless branch): `malformed` (not all three, a kind other than 'counterbore', a bad number), then `exit-blind` (not a
  *  through row), `exit-not-wider` (not wider than the bore), and `exit-headless` (an exit without an entry head: one hole, one
  *  stored form). */
 export type HeadProblem = 'malformed' | 'not-wider' | 'too-deep' | 'tilted' | 'exit-not-wider' | 'exit-blind' | 'exit-headless';
@@ -117,12 +117,15 @@ export function headProblem(r: Omit<HoleRow, 'id'>): HeadProblem | null {
     return 'malformed';
   }
   if (!(r.headDiameter > r.diameter)) return 'not-wider';
+  // Fu 572: an exit on a blind row is `exit-blind`, judged ahead of the entry reach (a Through-off seed depth would otherwise read too-deep).
+  if (exitPresent) {
+    if (!exitFormed) return 'malformed';
+    if (r.depth !== 'through') return 'exit-blind';
+  }
   const reach = headReach(r);
   if (r.depth !== 'through' && (reach === null || !(reach < r.depth))) return 'too-deep';
   if (isTilted(r)) return 'tilted';
   if (exitPresent) {
-    if (!exitFormed) return 'malformed';
-    if (r.depth !== 'through') return 'exit-blind';
     if (!(r.exitHeadDiameter! > r.diameter)) return 'exit-not-wider';
   }
   return null;

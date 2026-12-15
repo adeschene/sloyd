@@ -126,7 +126,7 @@ function storedTilt(r: HoleRow): HoleRow {
   return { ...rest, ...(tiltAlong ? { tiltAlong } : {}), ...(tiltAcross ? { tiltAcross } : {}) };
 }
 
-/** The stored form of a row's head (counterbores spec §3.1): the four keys are present together or not at all, so an
+/** The stored form of a row's head (counterbores spec §3.1): the head keys (and the three exit keys) are present together or not at all, so an
  *  explicit `undefined` key is removed (`storedTilt`'s twin). */
 function storedHead(r: HoleRow): HoleRow {
   const keys = ['head', 'headDiameter', 'headDepth', 'headAngle', 'plug', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth'] as const;
