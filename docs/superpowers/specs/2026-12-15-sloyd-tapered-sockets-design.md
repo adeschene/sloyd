@@ -63,7 +63,7 @@ diameter, the angle and the part).
 
 ## 4. The tapered hole (`holes.ts`, `holeFaults.ts`; inv 50)
 
-A tapered row's holes are whole holes carrying `tip` (the far radius along the bit: at the bottom for a blind bore, at the axis's
+*(Amended at planning, Claude's call: a tapered hole carries its own derived key `Hole.taper`, the slope along the unit bit, NOT `tip`: every `tip` reader means a countersink or point piece. Read every `tip` below as "the far radius, derived".)* A tapered row's holes are whole holes carrying `tip` (the far radius along the bit: at the bottom for a blind bore, at the axis's
 crossing of the far face for a through bore, square to the bit). `tip` is documented today as "on pieces only, never set by
 `holeInstances`" (holes.ts:332): that comment changes, and `holeEnvelope` (which returns a non-`multi` hole as itself) gains a
 tapered branch returning the MOUTH cylinder, so faults judge the mouth cylinder as §4 says. It is a NARROWING frustum: every existing cone helper's assumption (the mouth the
