@@ -26,7 +26,7 @@ import { biscuitSlotSignature, biscuitSlotsOf, faceSlotLines } from '../document
 import { biscuitSlotInStock } from '../document/biscuitSlotFaults';
 import { miterKeyLines, miterKeysOf, miterKeySignature } from '../document/miterKeys';
 import { miterKeyInStock } from '../document/miterKeyFaults';
-import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
+import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh, plugFacesMesh } from './grainTiling';
 import { capFill } from './capFill';
 import { geometryBoard, shapedPart } from '../document/profiles';
 import { grainTexture } from './grainTexture';
@@ -162,6 +162,10 @@ interface Props {
   splineHalves?: readonly { pieces: ConvexPiece[]; material: string }[];
 }
 
+/** One drawn geometry of a part, at `center` in its group. `wood` (fu 1085): a plugged counterbore's flush face, drawn in that
+ *  wood's grain (absent: the part's own materials, bands included). */
+type GeoItem = { geo: THREE.BufferGeometry; center: [number, number, number]; wood?: string };
+
 /** A faded look (a part's, a spline half's): the material's hue at FADED_SATURATION of its saturation. */
 function fadedOf(color: string): THREE.Color {
   const c = new THREE.Color(color);
@@ -227,17 +231,18 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
       const { center, size } = solidWorldBox(board, wholeBoard(board));
       return {
         placeholder: true,
-        items: [{ geo: new THREE.BoxGeometry(size[0], size[1], size[2]), center }],
+        items: [{ geo: new THREE.BoxGeometry(size[0], size[1], size[2]), center }] as GeoItem[],
       };
     }
     // Explicit normals: no computeVertexNormals.
-    const meshGeo = (m: { positions: Float32Array; normals: Float32Array; uvs: Float32Array; groups: { start: number; count: number; materialIndex: number }[] }) => {
+    // `wood` (fu 1085): a plug face's wood, drawn with that wood's six grain materials; absent on every other item.
+    const meshGeo = (m: { positions: Float32Array; normals: Float32Array; uvs: Float32Array; groups: { start: number; count: number; materialIndex: number }[] }, wood?: string) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(m.uvs, 2));
       for (const g of m.groups) geo.addGroup(g.start, g.count, g.materialIndex);
-      return { geo, center: [0, 0, 0] as [number, number, number] };
+      return { geo, center: [0, 0, 0] as [number, number, number], wood };
     };
     // Chunk c2 (stage 1, spec §2.1): a shaped part (curves or swept profiles) is ONE geometry, its bodies' meshes re-laid by
     // material (partMesh): one <mesh>, not one per body (313 for an ogee loop). Every other part is drawn as before.
@@ -284,7 +289,10 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
         // Every mortise's walls and bottom (apron tenons spec §5.2), beside the holes', in ONE geometry. A part with none
         // adds nothing.
         ...[mortisesMesh(board, mortises, bodies, bandTypes)].flatMap((m) => (m ? [meshGeo(m)] : [])),
-      ],
+        // Every PLUGGED counterbore's flush face (fu 1085, plug-drawn spec §2), one geometry per plug wood, after the rest (the
+        // indices above unmoved). A part with no plugged row adds nothing. Its wood's colour is read in JSX, as a band's is.
+        ...plugFacesMesh(board, holes, checks).map(({ material, mesh }) => meshGeo(mesh, material)),
+      ] as GeoItem[],
     };
   }, [
     extents[0], extents[1], extents[2],
@@ -331,7 +339,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     const rims: number[] = [];
     for (const h of partGeometry(board).holes) {
       const out = drawsVoid(board, h, checks) ? holeRims : rims;
-      for (const [a, b] of cutHoleRims(board, h)) out.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
+      for (const [a, b] of cutHoleRims(board, h, checks)) out.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
     }
     // Each mortise's MOUTH outline (apron tenons spec §5.2, inv 16: the mouth, no wall facets), beside the holes' rims; a
     // faulted one's clipped to the stock (`mortiseLines`), so no rim sits in air.
@@ -583,7 +591,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   return (
     <>
     <group {...groupProps}>
-      {geometries.items.map(({ geo, center: offset }, index) => (
+      {geometries.items.map(({ geo, center: offset, wood }, index) => (
         <mesh
           key={index}
           geometry={geo}
@@ -623,8 +631,9 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
             <meshStandardMaterial
               key={`${i}-${kind}-${faded}`}
               attach={`material-${i}`}
-              map={faded ? null : grainTexture(family, kind)}
-              color={faded ? fadedColor : color}
+              // A plug face (fu 1085) in its wood's grain and colour, as a band's look (below); the part's own otherwise.
+              map={faded ? null : grainTexture(wood ? grainFamily(wood) : family, kind)}
+              color={faded ? fadedColor : wood && wood !== board.material ? catalog.color(wood) : color}
               roughness={0.72}
               metalness={0}
               emissive={selected ? SELECTED : '#000000'}
@@ -638,7 +647,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
               // Without it the removed half still casts its shadow (Material.clipShadows defaults to false).
               clipShadows
             />
-          )), ...looks.map((look, i) => (
+          )), ...(wood ? [] : looks).map((look, i) => (
             // A band's look (Q3), group 6 + i: tape in the part's own colour, a solid band in its material's. Keyed as the
             // six are, so the map's coming and going recompiles.
             <meshStandardMaterial

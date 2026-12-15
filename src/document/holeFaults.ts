@@ -380,14 +380,15 @@ export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
 }
 
 /** A hole's rim segments for the edge lines (`holeRims`), the entering bore's mouth ring on the cut plane. A TILTED
- *  entering bore's far loop is its bottom disc square to the bit (`holeBottom`, as `holeRims`): an entering bore is blind. */
-export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
+ *  entering bore's far loop is its bottom disc square to the bit (`holeBottom`, as `holeRims`): an entering bore is blind.
+ *  `checks`: the board's stockChecks, when the caller has built them (BoardMesh, once per rebuild). */
+export function cutHoleRims(board: Board, h: Hole, checks?: StockChecks): [V3, V3][] {
   const e = cutEntry(board, h);
   if (!e) {
     // Fu 1085 (plug-drawn spec §3): a PLUGGED counterbore is drawn filled, so its STEP ring (the head's far ring, the exit's step
     // ring) is no crease; its mouth ring and the bore's rings stay. Each is the very ring `holeRims` builds (`holeRing` at the same
     // depth), withheld by its points. Judged only when a row is plugged: every other hole is `holeRims` itself.
-    const ends = h.head && board.holes.some((r) => r.plug || r.exitPlug) ? pluggedEnds(board, h) : null;
+    const ends = h.head && board.holes.some((r) => r.plug || r.exitPlug) ? pluggedEnds(board, h, checks) : null;
     if (ends && (ends.head || ends.exit)) {
       const ps = holePieces(h);
       const key = (r: readonly V3[]) => r.map((p) => p.join(',')).join(';');
