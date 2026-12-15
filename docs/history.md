@@ -9650,3 +9650,30 @@ decisions (preset plugged, the part's wood, not in Buying, the counterbore still
 change takes the plug with it). The exports guard turned the store's helper and refusal constant private (its allow list
 only shrinks). In the browser check the overlays were closed by their own labelled button, after fu 1079's "✕" incident.
 Merged `4f25cce0`, DEPLOYED as `index-CyW4HJV7.js`.
+
+## fu 572: a far-side counterbore on a through hole (2026-12-15)
+
+Asked to dive in and design for the bolt-and-nut case: a through bore counterbored from both faces, so a bolt head sits
+below one face and its nut below the other. The far-side head is a third hole piece with role `'exit'`, found by `pieceRole`
+(the entry head stays `[0]` by design); `exit-blind` is judged before the entry reach test, and making the hole blind is
+refused while the far-side counterbore is set. SCHEMA 65 (an older build would silently drop the stored head). The user
+approved the design and wording and left the build to Claude. Merged `d3587ef7`, DEPLOYED as `index-DUgsZoGT.js`.
+Residue 1086–1092; fu 577 (1) closed with it.
+
+## fu 1090: the Bolt and nut preset brings its bolt, nut and washer (2026-12-15)
+
+Next after fu 572, built with Claude's defaults. The preset adds and links a `5/16" × <L> hex bolts` type (or `M8 × <L> mm`),
+a nut and a washer; the length is the longest stock length that seats the nut without standing proud, else the
+shortest that is long enough. Types are reused
+by unmarked name, nothing counted is stored (inv 55), and one undo takes it all back. The final review caught the Hinge cup
+default going to "Don't link" once the preset's three types existed (fu 1015 (d) again), fixed with `isBoltPresetType`.
+Merged `6ce5317f`, DEPLOYED as `index-nKZan7HM.js`. Residue 1093, 1094.
+
+## fu 1094: preset-made hardware types take the library's version (2026-12-15)
+
+Next after fu 1090, widened to the Hinge cup preset (same gap). A preset's NEW type is the browser hardware library's entry
+of that name, whole, id included (`libraryMatch`), so Materials & prices shows it as in the library; project types are
+reused and never repriced. The review found that a library name spelled differently (`M8 Nuts`) broke `isBoltPresetType`
+and flipped the Hinge default again; the bolt preset now matches names ignoring case throughout. The browser check found
+that fu 1090's check had written `5/16" nuts` into the user's library through a Materials & prices price edit (such edits
+auto-write to the library); it was removed. Merged `fc78667e`, DEPLOYED as `index-B8wxYNuH.js`.
