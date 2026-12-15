@@ -1645,7 +1645,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     corners sit on the EXACT circle. The whole-cylinder fault tests (meets-hole, meets-mortise, joinery blockers) stay
     conservative.
     **A REAMED (TAPERED) row (fu 449, schema 70):** `HoleRow.taper` is the INCLUDED angle in degrees (0 < θ ≤ 20, `validTaper`),
-    kept only on a `taperPlain` row (no head, point or open; a tilt allowed; never half of a cam pair: the store refuses with
+    kept only on a `taperPlain` row (no head, exit head, point or open; a tilt allowed; never half of a cam pair: the store refuses with
     `TAPER_NOT_PLAIN`). `diameter` is the MOUTH's. The instance carries the derived slope `Hole.taper = tan(θ/2)` (never `tip`: every
     `tip` reader means a countersink or a point). `radiusAlong` (R − k·s, UNCLAMPED: a tilted bore's uphill mouth sits at s < 0,
     wider than R) is the ONE radius; `widest` the ONE bound the envelope and `tiltedBox` read; `farRadius` the printed far size;
@@ -2437,7 +2437,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `taperedTenonPlanes`, tagged `ttenon`); `geometryKey` appends it (`|tt:`) only when one builds. A tip under 1/16" is the
     `taper-closes` fault. **Seating a reamed joint** (`seatedIn` 3a): both halves tapered at ONE angle (1e-9; a straight half and a
     tapered one never), the socket opening toward the shoulder, the shoulder outside the mouth, and the tenon's diameter at the
-    mouth within `SEAT_TOL` = 1/64" of the socket's `diameter`. A straight pair seats exactly as before. Tenon the legs on a
+    mouth within `SEAT_TOL` = 1/64" of the socket's `diameter`. A straight pair seats exactly as before. The off-axis hint
+    (`tenonMeetsBore`) matches a reamed pair by that one angle, never by diameter (the two never share one). The tenon's
+    taper words (`tenonTaperWords`) are ONE string for the bench line and the Plans key; `boardUVSignature` keys on a built
+    tapered tenon (it is not in the view curves). Tenon the legs on a
     reamed seat fits the shoulder on the socket's cone, rounded to 1/64" (0.5 mm metric).
 
 59. **A lean may be SQUARE-SET, and a square-set leg's level ends are COMPOUND miters** (splayed legs chunk 2c, schema 25; spec
