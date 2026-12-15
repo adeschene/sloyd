@@ -152,7 +152,19 @@ export function withHardwareTypes<T extends { hardwareTypes: HardwareType[] }>(d
   return { ...doc, hardwareTypes: [...next] };
 }
 
-const nameKey = (name: string): string => cleanName(name.trim()).toLowerCase();
+/** A hardware type name's key: cleaned, trimmed, lower-case (the library's and the presets' one name match). */
+export const nameKey = (name: string): string => cleanName(name.trim()).toLowerCase();
+
+/** Fu 1094: the library entry a preset's NEW type named `name` becomes, whole (id, name, pack, price, weight), as a "From your
+ *  library" pick adopts it: an unmarked entry whose name key (cleaned, trimmed, lower-case) is `name`'s, unless the project holds
+ *  its id or a type of that name key (`adoptedType`'s refusal). null = none; the preset then makes its own type. The caller passes
+ *  a VALIDATED library (`validateHardwareLibrary`). */
+export function libraryMatch(library: readonly HardwareType[], project: readonly HardwareType[], name: string): HardwareType | null {
+  const key = nameKey(name);
+  const lib = library.find((t) => !isCountedType(t) && nameKey(t.name) === key);
+  if (!lib || project.some((t) => t.id === lib.id || nameKey(t.name) === key)) return null;
+  return lib;
+}
 
 /** The library types an Add menu may offer (hardware library spec §3): those whose id is not a project type's and whose
  *  name (cleaned, trimmed, lower-case) is not a project type's. Library order. */

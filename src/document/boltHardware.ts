@@ -1,6 +1,6 @@
 import type { HardwareType, HoleRow, SloydDocument } from './types';
 import { mm } from './holes';
-import { isCountedType } from './hardwareModel';
+import { isCountedType, libraryMatch, nameKey } from './hardwareModel';
 import { nextId } from './ids';
 import { uniqueName } from './names';
 import { boltTypeName, nutTypeName, washerTypeName } from './holeText';
@@ -45,31 +45,36 @@ function boltLength(T: number, hd: number, ed: number, metric: boolean): number 
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The unmarked type a name finds: the exact name first, else `<name> (<n>)` (`uniqueName`'s form, what a first use made while a
- *  marked type held the exact name), so a second use does not mint another. Never a marked type. */
+/** The unmarked type a name finds: the exact name first, else the name ignoring case and surrounding spaces (`nameKey`: a type
+ *  adopted from the library under its own case, fu 1094, or one the user typed), else `<name> (<n>)` (`uniqueName`'s form, what a
+ *  first use made while a marked type held the exact name), so a second use does not mint another. Never a marked type. */
 function reusable(types: readonly HardwareType[], name: string): HardwareType | undefined {
   const plainOnes = types.filter((t) => !isCountedType(t));
-  const suffixed = new RegExp(`^${escapeRe(name)} \\(\\d+\\)$`);
-  return plainOnes.find((t) => t.name === name) ?? plainOnes.find((t) => suffixed.test(t.name));
+  const key = nameKey(name);
+  const suffixed = new RegExp(`^${escapeRe(key)} \\(\\d+\\)$`);
+  return plainOnes.find((t) => t.name === name) ?? plainOnes.find((t) => nameKey(t.name) === key)
+    ?? plainOnes.find((t) => suffixed.test(nameKey(t.name)));
 }
 
-const BOLT_NAME = /^(?:5\/16"|M8) × .+ hex bolts(?: \(\d+\))?$/;
+const BOLT_NAME = /^(?:5\/16"|m8) × .+ hex bolts(?: \(\d+\))?$/; // matched against `nameKey` (lower-case)
 
-/** True for an UNMARKED type whose name is one the Bolt and nut preset writes (its bolt, nut or washer, either unit system,
+/** True for an UNMARKED type whose name (ignoring case) is one the Bolt and nut preset writes (its bolt, nut or washer, either unit system,
  *  also with a `uniqueName` ` (n)` suffix): the Hinge cup link's "no types" default does not count these (fu 1015 (d)). */
 export function isBoltPresetType(t: HardwareType): boolean {
   if (isCountedType(t)) return false;
-  if (BOLT_NAME.test(t.name)) return true;
-  return [false, true].some((m) =>
-    [nutTypeName(m), washerTypeName(m)].some((n) => t.name === n || new RegExp(`^${escapeRe(n)} \\(\\d+\\)$`).test(t.name)));
+  const key = nameKey(t.name); // ignoring case (fu 1094: a library version keeps its own case)
+  if (BOLT_NAME.test(key)) return true;
+  return [false, true].some((m) => [nutTypeName(m), washerTypeName(m)].map(nameKey)
+    .some((n) => key === n || new RegExp(`^${escapeRe(n)} \\(\\d+\\)$`).test(key)));
 }
 
 const plain = (name: string): HardwareType => ({ id: nextId(), name, packSize: 1, pricePerPack: null });
 
 /** The new types (0-3, bolt, nut, washer) and the three links for a Bolt and nut row; null unless the row is a headed through row
- *  with an exit counterbore. `faceDim` is the part's size along the row's face axis; `metric` picks the table. */
+ *  with an exit counterbore. `faceDim` is the part's size along the row's face axis; `metric` picks the table. Per name (fu 1094):
+ *  a project type that `reusable` finds (by name, ignoring case); else the `library` entry `libraryMatch` gives, whole; else a plain new type (pack 1, no price). `library` is VALIDATED. */
 export function boltHardwarePlan(
-  doc: SloydDocument, row: Omit<HoleRow, 'id'>, faceDim: number, metric: boolean,
+  doc: SloydDocument, row: Omit<HoleRow, 'id'>, faceDim: number, metric: boolean, library: readonly HardwareType[] = [],
 ): { types: HardwareType[]; links: { type: string; count: 1 }[] } | null {
   if (row.depth !== 'through' || row.head !== 'counterbore' || row.headDepth === undefined) return null;
   if (row.exitHead !== 'counterbore' || row.exitHeadDepth === undefined) return null;
@@ -79,7 +84,9 @@ export function boltHardwarePlan(
   for (const name of [boltTypeName(length, doc.units, metric), nutTypeName(metric), washerTypeName(metric)]) {
     const found = reusable(doc.hardwareTypes, name);
     if (found) { links.push({ type: found.id, count: 1 }); continue; }
-    const t = plain(uniqueName(name, [...doc.hardwareTypes, ...types]));
+    const all = [...doc.hardwareTypes, ...types];
+    const unique = uniqueName(name, all);
+    const t = libraryMatch(library, all, unique) ?? plain(unique);
     types.push(t);
     links.push({ type: t.id, count: 1 });
   }
