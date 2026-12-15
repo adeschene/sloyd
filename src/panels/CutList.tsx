@@ -18,6 +18,7 @@ import { KEYS_HEADING } from '../document/keyText';
 import { LOOSE_TENONS_HEADING } from '../document/looseTenonText';
 import { WEDGES_HEADING } from '../document/wedgeText';
 import { PEGS_HEADING } from '../document/pegText';
+import { PLUGS_HEADING } from '../document/plugText';
 
 const DEFAULT_SHOP = defaultShop();
 
@@ -351,6 +352,24 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
                   <tr key={r.key}>
                     <td className="cutlist-num">{r.number}</td>
                     <td className="cutlist-pegs-line">{r.line}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {/* The Plugs block (fu 573, plugs spec), after Pegs: absent with no plugged counterbore. Numbered in the cut list's series
+            (its tail), never balloons; not packed in Buying. */}
+        {list.plugs && (
+          <section className="cutlist-plugs" aria-label={PLUGS_HEADING}>
+            <h3>{PLUGS_HEADING}</h3>
+            <table>
+              <tbody>
+                {list.plugs.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td className="cutlist-num">{r.number}</td>
+                    <td className="cutlist-plugs-line">{r.line}</td>
                   </tr>
                 ))}
               </tbody>

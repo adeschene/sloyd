@@ -1524,17 +1524,17 @@ select.input { cursor: pointer; }
 }
 
 /* The cut list's Buying section (lumber yield and cost spec §4). */
-.cutlist-hardware, .cutlist-splines, .cutlist-keys, .cutlist-loose, .cutlist-wedges, .cutlist-pegs { margin-top: 28px; padding-top: 12px; border-top: 2px solid var(--rule-strong); break-inside: avoid; }
-.cutlist-hardware h3, .cutlist-splines h3, .cutlist-keys h3, .cutlist-loose h3, .cutlist-wedges h3, .cutlist-pegs h3 { margin: 0 0 8px; }
+.cutlist-hardware, .cutlist-splines, .cutlist-keys, .cutlist-loose, .cutlist-wedges, .cutlist-pegs, .cutlist-plugs { margin-top: 28px; padding-top: 12px; border-top: 2px solid var(--rule-strong); break-inside: avoid; }
+.cutlist-hardware h3, .cutlist-splines h3, .cutlist-keys h3, .cutlist-loose h3, .cutlist-wedges h3, .cutlist-pegs h3, .cutlist-plugs h3 { margin: 0 0 8px; }
 /* The hardware table, shared by the cut list's section and the Plans sheet's (fu 671); the Plans one adds a header row. */
-.cutlist-hardware table, .plans-hardware table, .cutlist-splines table, .cutlist-keys table, .cutlist-loose table, .cutlist-wedges table, .cutlist-pegs table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.cutlist-hardware td, .plans-hardware td, .cutlist-splines td, .cutlist-keys td, .cutlist-loose td, .cutlist-wedges td, .cutlist-pegs td { padding: 3px 12px 3px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.cutlist-hardware table, .plans-hardware table, .cutlist-splines table, .cutlist-keys table, .cutlist-loose table, .cutlist-wedges table, .cutlist-pegs table, .cutlist-plugs table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.cutlist-hardware td, .plans-hardware td, .cutlist-splines td, .cutlist-keys td, .cutlist-loose td, .cutlist-wedges td, .cutlist-pegs td, .cutlist-plugs td { padding: 3px 12px 3px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
 .cutlist-hardware-total, .plans-hardware-total { text-align: right; font-weight: 600; }
 .cutlist-hardware-uses, .plans-hardware-uses { color: var(--ink-dim); }
 /* fu 667: the key the exploded view balloons, in the balloon's own face. */
 .plans-hardware-key { font-family: var(--font-num); white-space: nowrap; width: 1%; }
 /* The Splines block (splined miters spec §6): the hardware table's look, the row number in the cut list's own column style. */
-.cutlist-splines .cutlist-num, .cutlist-keys .cutlist-num, .cutlist-loose .cutlist-num, .cutlist-wedges .cutlist-num, .cutlist-pegs .cutlist-num { width: 2.5em; }
+.cutlist-splines .cutlist-num, .cutlist-keys .cutlist-num, .cutlist-loose .cutlist-num, .cutlist-wedges .cutlist-num, .cutlist-pegs .cutlist-num, .cutlist-plugs .cutlist-num { width: 2.5em; }
 .plans-hardware th { padding: 3px 12px 3px 0; text-align: left; font-weight: 600; border-bottom: 2px solid var(--rule-strong); }
 .plans-hardware th:nth-child(2) { text-align: right; }
 .cutlist-buying { margin-top: 28px; padding-top: 12px; border-top: 2px solid var(--rule-strong); }

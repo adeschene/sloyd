@@ -52,6 +52,8 @@ import { looseTenonPieceName, looseTenonRowLine } from './looseTenonText';
 import { hasWedges, wedgesOf } from './wedges';
 import { wedgePieceName, wedgeRowLine } from './wedgeText';
 import { hasPins, pegsOf } from './pegs';
+import { hasPlugs, plugsOf, type Plug } from './plugs';
+import { plugRowLine } from './plugText';
 import { pegPieceName, pegRowLine } from './pegText';
 import { biscuitSlotsOf, biscuitSlotValues, faceSlotPlace, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
@@ -302,6 +304,22 @@ interface PegRow {
  *  pack, `length` × `section` × `section`, grain along its length. */
 interface CutListPegs { rows: PegRow[]; pieces: Board[] }
 
+/** One row of the Plugs block (fu 573): plugs of one exact blank, `diameter` × `length`. */
+interface PlugRow {
+  key: string;
+  number: number;
+  qty: number;
+  diameter: number;
+  /** The blank's length, already rounded UP to the grid (`plugsOf`). */
+  length: number;
+  material: string;
+  /** e.g. `12 × 3/8" dia × 1/2" long, Walnut, cut with a 3/8" plug cutter; glue in with the grain matched, trim flush` (`plugRowLine`). */
+  line: string;
+}
+
+/** The Plugs block (fu 573): its rows only. Plugs are NOT packed in Buying (plugs spec §4: cut from offcuts), so no pieces. */
+interface CutListPlugs { rows: PlugRow[] }
+
 export interface CutList {
   groups: CutListGroup[];
   /**
@@ -323,6 +341,9 @@ export interface CutList {
   /** The Pegs block (fu 1057): present ONLY when the document has a DRAWBORED joint, absent — never `[]` or `undefined` — otherwise;
    *  not weighed (a pin never enters a body, inv 50) nor nested with the parts. */
   pegs?: CutListPegs;
+  /** The Plugs block (fu 573): present ONLY when the document has a plugged counterbore, absent — never `[]` or `undefined` —
+   *  otherwise; not weighed (holes are ignored in weight) nor nested with the parts, nor packed in Buying. */
+  plugs?: CutListPlugs;
   /** The stale-dovetail warning (fu 514): the whole sentence, naming each part whose dovetail no longer fits its partner. ABSENT
    *  (never '' or undefined) when every dovetail fits; rows, keys, setup lines and benches are untouched by it. */
   dovetailMisfits?: string;
@@ -866,11 +887,13 @@ export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutLi
   const wedges = after(doc.boards.some(hasWedges) ? wedgeBlockOf(doc, last) : null);
   // The Pegs block (fu 1057): after the Wedges block, numbered after its rows; absent with no drawbored joint.
   const pegs = after(doc.boards.some(hasPins) ? pegBlockOf(doc, last) : null);
+  // The Plugs block (fu 573): after the Pegs block, numbered after its rows; absent with no plugged counterbore.
+  const plugs = after(doc.boards.some(hasPlugs) ? plugBlockOf(doc, last) : null);
   const misfitText = misfitWarning(doc);
   const boxMisfitText = boxMisfitWarning(doc);
   const orphanText = orphanWarning(doc, dovetailOrphans(doc.boards), dovetailOrphanWarning);
   const boxOrphanText = orphanWarning(doc, boxJointOrphans(doc.boards), boxJointOrphanWarning);
-  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(wedges ? { wedges } : {}), ...(pegs ? { pegs } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), ...(orphanText ? { dovetailOrphans: orphanText } : {}), ...(boxOrphanText ? { boxJointOrphans: boxOrphanText } : {}), notes, pounds, weight };
+  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), ...(wedges ? { wedges } : {}), ...(pegs ? { pegs } : {}), ...(plugs ? { plugs } : {}), ...(misfitText ? { dovetailMisfits: misfitText } : {}), ...(boxMisfitText ? { boxJointMisfits: boxMisfitText } : {}), ...(orphanText ? { dovetailOrphans: orphanText } : {}), ...(boxOrphanText ? { boxJointOrphans: boxOrphanText } : {}), notes, pounds, weight };
 }
 
 /** The fields every thin-piece row shares (fu 1069); each block's row adds its own sizes. */
@@ -1086,6 +1109,22 @@ function pegBlockOf(doc: FlatDocument, last: number): CutListPegs | null {
     fields: (p) => ({ length: p.length, section: p.section, diameter: p.diameter }),
   });
 }
+
+/** The Plugs block (fu 573): every plug collapsed EXACTLY by (material, diameter, length), rows numbered from `last + 1`
+ *  through `thinBlock`; its pieces are dropped (plugs are not packed in Buying, plugs spec §4). Null when there is none. */
+function plugBlockOf(doc: FlatDocument, last: number): CutListPlugs | null {
+  const block = thinBlock<Plug, { diameter: number; length: number }>(doc, last, plugsOf(doc), {
+    tag: PLUG_TAG,
+    key: (p) => [p.material, String(p.diameter), String(p.length)].join('|'),
+    sizes: (p) => [p.diameter, p.length],
+    piece: (p) => ({ length: p.length, width: p.diameter, thickness: p.diameter, grain: 'length' }),
+    pieceName: () => '',
+    line: plugRowLine,
+    fields: (p) => ({ diameter: p.diameter, length: p.length }),
+  });
+  return block ? { rows: block.rows.map(({ pieceIds: _ids, ...r }) => r) } : null;
+}
+const PLUG_TAG = '#plug:';
 
 const LOOSE_TAG = '#loose:';
 /** Whether `id` is a loose tenon piece's (`CutListLooseTenons.pieces`). */

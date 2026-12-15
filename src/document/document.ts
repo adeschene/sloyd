@@ -454,7 +454,13 @@ export type { Section, SectionAxis } from './section';
  * floor and centre spur). No step. Harm a v62 build would do: its loader keeps `point` only as `true` and drops the WHOLE ROW for
  * any other value, so every brad-point hole vanishes on load and the next autosave erases it. So a v63 file must be refused by a v62 build.
  */
-export const CURRENT_VERSION = 63;
+/**
+ * v64 (fu 573, plugs spec §2): `HoleRow.plug` (`true`, on a counterbore only) marks a counterbore taking a wood plug; the
+ * cut list derives the plugs (`plugs.ts`), nothing counted is stored. No step. Harm a v63 build would do: its loader rebuilds
+ * each row from the keys it knows, so `plug` is silently dropped and the next autosave erases every plug. So a v64 file must
+ * be refused by a v63 build.
+ */
+export const CURRENT_VERSION = 64;
 
 export class DocumentError extends Error {
   /**
@@ -773,6 +779,10 @@ function validateHoleRows(raw: unknown): HoleRow[] {
     // Schema 63 (brad-point spec §2): `'brad'` too; anything else still drops the row.
     if (r.point !== undefined && r.point !== true && r.point !== 'brad') continue;
     const point: Pick<HoleRow, 'point'> = r.point === true ? { point: true } : r.point === 'brad' ? { point: 'brad' } : {};
+    // Schema 64 (plugs spec §2): `plug` is `true` or absent; any other value drops the ROW. A plug on anything but a
+    // counterbore is a STRAY key, dropped (the row kept): the store never writes one (`PLUG_NOT_COUNTERBORE`).
+    if (r.plug !== undefined && r.plug !== true) continue;
+    const plug: Pick<HoleRow, 'plug'> = r.plug === true && r.head === 'counterbore' ? { plug: true } : {};
     const row: Omit<HoleRow, 'id'> = {
       face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
@@ -782,7 +792,7 @@ function validateHoleRows(raw: unknown): HoleRow[] {
     out.push({
       id: takeId(r.id, seen), face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
-      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point,
+      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...plug,
     });
   }
   return out;

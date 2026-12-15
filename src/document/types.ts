@@ -155,6 +155,9 @@ export interface HoleRow {
    *  Schema 63 (brad-point spec §2, fu 1081): `'brad'` is a brad-point bit's flat floor with a centre spur (D/4 long, D/4
    *  across); every rule about WHERE a point is used is the same for both. */
   point?: true | 'brad';
+  /** Schema 64 (plugs spec §2, fu 573): the counterbore takes a wood plug, listed in the cut list's Plugs block (`plugs.ts`;
+   *  nothing counted is stored). Present only as `true`, and only on a counterbore (`head: 'counterbore'`). */
+  plug?: true;
 }
 
 /**

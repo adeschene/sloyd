@@ -13,7 +13,7 @@ export { acrossOf };
 export const HOLE_FIELDS = {
   face: true, from: true, diameter: true, depth: true, along: true, alongFrom: true,
   station: true, count: true, pitch: true, acrossFrom: true, inset: true, tiltAlong: true, tiltAcross: true,
-  head: true, headDiameter: true, headDepth: true, headAngle: true, point: true,
+  head: true, headDiameter: true, headDepth: true, headAngle: true, point: true, plug: true,
 } as const satisfies Record<Exclude<keyof HoleRow, 'id'>, true>;
 
 export const HOLE_KEYS = Object.keys(HOLE_FIELDS) as (keyof typeof HOLE_FIELDS)[];
@@ -32,7 +32,7 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
   for (const k of HOLE_KEYS) {
     const v = r[k];
     if (v === undefined) continue;
-    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point') out.push(k);
+    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'plug') out.push(k);
     out.push(k === 'pitch' && r.count === 1 ? 0 : v === true ? 1 : v);
   }
   return out;
@@ -232,12 +232,12 @@ export function defaultCountersunkScrew(b: Board, metric: boolean): Omit<HoleRow
 }
 
 /** "Counterbored screw" (counterbores spec §5): as the countersunk screw, under a 3/8" × 3/8" deep counterbore
- *  (metric: 10 mm × 10 mm). */
+ *  (metric: 10 mm × 10 mm), plugged (fu 573, plugs spec §2 decision A: the preset takes a plug). */
 export function defaultCounterboredScrew(b: Board, metric: boolean): Omit<HoleRow, 'id'> {
   const base = defaultHole(b);
   return {
     ...base, diameter: metric ? mm(4.5) : 3 / 16, depth: b[base.face] <= 1.5 ? 'through' : 1.25,
-    head: 'counterbore', headDiameter: metric ? mm(10) : 3 / 8, headDepth: metric ? mm(10) : 3 / 8,
+    head: 'counterbore', headDiameter: metric ? mm(10) : 3 / 8, headDepth: metric ? mm(10) : 3 / 8, plug: true,
   };
 }
 
