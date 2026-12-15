@@ -600,7 +600,7 @@ function pieceBreaksOut(board: Board, h: Hole): { dim: Dimension; side: CutFrom 
 
 /** Every in-plane side of its face a SQUARE bore's circle runs past (`pieceBreaksOut`'s tests, both sides of both dimensions;
  *  tangent allowed). Open holes spec §4 (fu 331): `breaksOut` reports the first only; an open notch must cross exactly one. */
-export function crossedEdges(board: Board, h: Hole): { dim: Dimension; side: CutFrom }[] {
+function crossedEdges(board: Board, h: Hole): { dim: Dimension; side: CutFrom }[] {
   const out: { dim: Dimension; side: CutFrom }[] = [];
   for (const i of inPlane(h)) {
     const d = DIMENSION_ORDER[i]!;
