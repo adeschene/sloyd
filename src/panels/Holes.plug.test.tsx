@@ -5,6 +5,7 @@ import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import type { Board, HoleRow } from '../document/document';
 import { Properties } from './Properties';
+import { plugSheetNote } from '../document/plugText';
 
 // fu 573, plugs spec §2: the Plugged checkbox, on a counterbore only.
 const ROW: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 2, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8 };
@@ -84,6 +85,51 @@ describe('the Plug wood select (plug wood spec §4)', () => {
   it('a stored pick no longer in the catalog reads Same as the part', () => {
     open(side([{ ...ROW, plug: true, plugMaterial: 'm-s-gone' }]));
     expect(pick()!.value).toBe('');
+  });
+});
+
+// fu 1097 (fu 1072's analogue): an unpicked plug on a sheet-good part takes the sheet (`plugsOf`); a note says so.
+describe('the sheet-good plug note (fu 1097)', () => {
+  const note = () => screen.queryByText(plugSheetNote('Plywood'));
+  const ply = (holes: HoleRow[]) => ({ ...side(holes), material: 'plywood' });
+  // The exit-plug fixtures' (fu 1087), on plywood.
+  const FAR: HoleRow = { ...ROW, diameter: 11 / 32, headDiameter: 7 / 8, exitHead: 'counterbore', exitHeadDiameter: 3 / 4, exitHeadDepth: 1 / 4 };
+  const thickPly = (holes: HoleRow[]) => createBoard({ id: 'side', name: 'Side', length: 30, width: 11.25, thickness: 1.5, material: 'plywood', holes });
+  it('the words', () => {
+    expect(plugSheetNote('Plywood')).toBe('Plywood is a sheet, not solid wood: pick a solid wood for the plugs.');
+  });
+  it('shown on a plywood part while Plugged and unpicked, a status, gone once a solid wood is picked', async () => {
+    const user = userEvent.setup();
+    open(ply([{ ...ROW, plug: true }]));
+    expect(note()).not.toBeNull();
+    expect(note()!.getAttribute('role')).toBe('status');
+    await user.selectOptions(screen.getByLabelText('Plug wood'), 'walnut');
+    expect(note()).toBeNull();
+    await user.selectOptions(screen.getByLabelText('Plug wood'), '');
+    expect(note()).not.toBeNull();
+  });
+  it('names the part\'s own sheet (MDF)', () => {
+    open({ ...side([{ ...ROW, plug: true }]), material: 'mdf' });
+    expect(screen.queryByText(plugSheetNote('MDF'))).not.toBeNull();
+  });
+  it('absent on a solid-wood part, and on a plywood part not plugged', () => {
+    open(side([{ ...ROW, plug: true }]));
+    expect(screen.queryByText(/is a sheet, not solid wood/)).toBeNull();
+    cleanup();
+    open(ply([ROW]));
+    expect(note()).toBeNull();
+  });
+  it('shown for a far-side-only plug, once', () => {
+    open(thickPly([{ ...FAR, head: 'countersink', headDepth: undefined, headAngle: 82, headDiameter: 3 / 4, exitPlug: true }]));
+    expect(screen.getAllByText(plugSheetNote('Plywood'))).toHaveLength(1);
+  });
+  it('both ends plugged: once', () => {
+    open(thickPly([{ ...FAR, plug: true, exitPlug: true }]));
+    expect(screen.getAllByText(plugSheetNote('Plywood'))).toHaveLength(1);
+  });
+  it('a stored pick no longer in the catalog reads Same as the part, and notes', () => {
+    open(ply([{ ...ROW, plug: true, plugMaterial: 'm-s-gone' }]));
+    expect(note()).not.toBeNull();
   });
 });
 

@@ -16,3 +16,8 @@ export function plugRowLine(qty: number, p: Plug, materialLabel: string, units: 
   const dia = formatLength(p.diameter, units);
   return `${qty} × ${dia} dia × ${formatLength(ceilToTick(p.length, units), units)} long, ${materialLabel}, cut with a ${dia} plug cutter; glue in with the grain matched, trim flush`;
 }
+
+/** Fu 1097 (fu 1072's `pegSheetNote` analogue): the note under `Plug wood` when the plugs take the part's own sheet good (unpicked,
+ *  `plugsOf`), which a plug cutter cannot make a face-grain plug from. `sheet` is the catalog label. A note only: nothing written.
+ *  Words approved 2026-12-15. */
+export const plugSheetNote = (sheet: string) => `${sheet} is a sheet, not solid wood: pick a solid wood for the plugs.`;
