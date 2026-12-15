@@ -14,6 +14,7 @@ export const HOLE_FIELDS = {
   face: true, from: true, diameter: true, depth: true, along: true, alongFrom: true,
   station: true, count: true, pitch: true, acrossFrom: true, inset: true, tiltAlong: true, tiltAcross: true,
   head: true, headDiameter: true, headDepth: true, headAngle: true, point: true, plug: true,
+  exitHead: true, exitHeadDiameter: true, exitHeadDepth: true,
 } as const satisfies Record<Exclude<keyof HoleRow, 'id'>, true>;
 
 export const HOLE_KEYS = Object.keys(HOLE_FIELDS) as (keyof typeof HOLE_FIELDS)[];
@@ -32,7 +33,7 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
   for (const k of HOLE_KEYS) {
     const v = r[k];
     if (v === undefined) continue;
-    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'plug') out.push(k);
+    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'plug' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth') out.push(k);
     out.push(k === 'pitch' && r.count === 1 ? 0 : v === true ? 1 : v);
   }
   return out;
@@ -72,6 +73,12 @@ export function hasHead(r: Pick<HoleRow, 'head'>): boolean {
   return r.head !== undefined;
 }
 
+/** The row carries a far-side (exit) counterbore (fu 572, schema 65): `exitHead` is its kind and the three keys agree
+ *  (`headProblem` judges that). */
+export function hasExitHead(r: Pick<HoleRow, 'exitHead'>): boolean {
+  return r.exitHead !== undefined;
+}
+
 /** The head's AXIAL depth from the face, or null for a headless row: a counterbore's `headDepth`; a countersink's is
  *  DERIVED, `(headDiameter - diameter) / 2 / tan(headAngle / 2)`, never stored. The ONE home of that formula. */
 export function headReach(
@@ -89,11 +96,18 @@ export function headReach(
  *  keys disagree with the kind (a counterbore with an angle or without a depth, a countersink with a depth or without an
  *  angle, any head key without `head`), a number that is not finite, positive and within MAX_MAGNITUDE, or an angle outside
  *  HEAD_ANGLES. Then `not-wider`, `too-deep` (a blind row only: the head must stop short of the bottom) and `tilted`.
- *  Null when legal, and for a headless row. */
-export function headProblem(r: Omit<HoleRow, 'id'>): 'malformed' | 'not-wider' | 'too-deep' | 'tilted' | null {
+ *  Null when legal, and for a headless row. Fu 572 (far-side counterbore, spec §3): the three exit keys are judged here too, after
+ *  the entry head's checks: `malformed` (not all three, a kind other than 'counterbore', a bad number), then `exit-blind` (not a
+ *  through row), `exit-not-wider` (not wider than the bore), and `exit-headless` (an exit without an entry head: one hole, one
+ *  stored form). */
+export type HeadProblem = 'malformed' | 'not-wider' | 'too-deep' | 'tilted' | 'exit-not-wider' | 'exit-blind' | 'exit-headless';
+export function headProblem(r: Omit<HoleRow, 'id'>): HeadProblem | null {
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= MAX_MAGNITUDE;
+  const exitPresent = r.exitHead !== undefined || r.exitHeadDiameter !== undefined || r.exitHeadDepth !== undefined;
+  const exitFormed = r.exitHead === 'counterbore' && ok(r.exitHeadDiameter) && ok(r.exitHeadDepth);
   if (r.head === undefined) {
-    return r.headDiameter !== undefined || r.headDepth !== undefined || r.headAngle !== undefined ? 'malformed' : null;
+    if (r.headDiameter !== undefined || r.headDepth !== undefined || r.headAngle !== undefined) return 'malformed';
+    return exitPresent ? (exitFormed ? 'exit-headless' : 'malformed') : null;
   }
   if (r.head !== 'counterbore' && r.head !== 'countersink') return 'malformed';
   if (!ok(r.headDiameter)) return 'malformed';
@@ -106,6 +120,11 @@ export function headProblem(r: Omit<HoleRow, 'id'>): 'malformed' | 'not-wider' |
   const reach = headReach(r);
   if (r.depth !== 'through' && (reach === null || !(reach < r.depth))) return 'too-deep';
   if (isTilted(r)) return 'tilted';
+  if (exitPresent) {
+    if (!exitFormed) return 'malformed';
+    if (r.depth !== 'through') return 'exit-blind';
+    if (!(r.exitHeadDiameter! > r.diameter)) return 'exit-not-wider';
+  }
   return null;
 }
 

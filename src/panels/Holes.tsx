@@ -60,7 +60,7 @@ function cleanTilt(r: HoleRow): HoleRow {
 /** A head key is stored only when present (counterbores spec §3.1): `None` patches all four to undefined. */
 function cleanHead(r: HoleRow): HoleRow {
   const out = { ...r };
-  for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle'] as const) if (out[k] === undefined) delete out[k];
+  for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth'] as const) if (out[k] === undefined) delete out[k];
   return out;
 }
 /** A point key is stored only as `true` or `'brad'` (pointed bottoms spec §3, brad-point spec §2): Flat patches it to
@@ -149,7 +149,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
     if (!withinTiltBound(next.tiltAlong ?? 0, next.tiltAcross ?? 0)) return HOLE_TILT_PAST_BOUND;
     // The store's head rules (counterbores spec §3.2), before the fault check: a head the loader would drop is never
     // judged as a hole. A tilt typed on a headed row reads as TILT_ON_HEAD.
-    const headRefused = headRefusal(next, row.head !== undefined);
+    const headRefused = headRefusal(next, row);
     if (headRefused) return headRefused;
     // Ruling R5: a single hole becoming a row gets a real pitch in the SAME edit (Every is hidden at count 1, and a
     // stored pitch of 0 would stack hole 2 on hole 1); the fault check below judges the seeded row.

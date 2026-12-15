@@ -158,6 +158,12 @@ export interface HoleRow {
   /** Schema 64 (plugs spec §2, fu 573): the counterbore takes a wood plug, listed in the cut list's Plugs block (`plugs.ts`;
    *  nothing counted is stored). Present only as `true`, and only on a counterbore (`head: 'counterbore'`). */
   plug?: true;
+  /** Schema 65 (far-side counterbore spec §3, fu 572): a counterbore at the EXIT of a through row, present as all three keys or
+   *  none (`headProblem` is the ONE decider). Only on a row with an entry head, `depth: 'through'`, `exitHeadDiameter > diameter`.
+   *  `exitHeadDepth` is measured from the EXIT face. `exitHead` is `'counterbore'` only in this round. */
+  exitHead?: 'counterbore';
+  exitHeadDiameter?: number;
+  exitHeadDepth?: number;
 }
 
 /**

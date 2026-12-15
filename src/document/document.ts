@@ -460,7 +460,13 @@ export type { Section, SectionAxis } from './section';
  * each row from the keys it knows, so `plug` is silently dropped and the next autosave erases every plug. So a v64 file must
  * be refused by a v63 build.
  */
-export const CURRENT_VERSION = 64;
+/**
+ * v65 (fu 572, far-side counterbore spec §3): a through row with an entry head may carry `exitHead` / `exitHeadDiameter` /
+ * `exitHeadDepth`, a counterbore at its exit. No step. Harm a v64 build would do: `validateHoleRows` rebuilds each row key by
+ * key and drops the three exit keys without a word, so it drills a plain exit and the next autosave erases the far-side
+ * counterbore. So a v65 file must be refused by a v64 build.
+ */
+export const CURRENT_VERSION = 65;
 
 export class DocumentError extends Error {
   /**
@@ -770,8 +776,9 @@ function validateHoleRows(raw: unknown): HoleRow[] {
     if (badTilt || !withinTiltBound(tilts.tiltAlong ?? 0, tilts.tiltAcross ?? 0)) continue;
     // Schema 30 (counterbores spec §3.2): any head key present is carried to headProblem, which drops the ROW (never
     // clamps) when the head is illegal; a head key without `head` is malformed, so it never survives as a stray.
-    const heads: Pick<HoleRow, 'head' | 'headDiameter' | 'headDepth' | 'headAngle'> = {};
-    for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle'] as const) {
+    // Schema 65 (fu 572): the three exit keys ride along with them, so `headProblem` judges the exit too.
+    const heads: Pick<HoleRow, 'head' | 'headDiameter' | 'headDepth' | 'headAngle' | 'exitHead' | 'exitHeadDiameter' | 'exitHeadDepth'> = {};
+    for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle', 'exitHead', 'exitHeadDiameter', 'exitHeadDepth'] as const) {
       if (r[k] !== undefined) (heads as Record<string, unknown>)[k] = r[k];
     }
     // Schema 62 (pointed bottoms spec §3): `point` is `true` or absent; any other value drops the ROW. A point on a row
