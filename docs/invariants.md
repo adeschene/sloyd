@@ -2439,7 +2439,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     tapered one never), the socket opening toward the shoulder, the shoulder outside the mouth, and the tenon's diameter at the
     mouth within `SEAT_TOL` = 1/64" of the socket's `diameter`. A straight pair seats exactly as before. The off-axis hint
     (`tenonMeetsBore`) matches a reamed pair by that one angle, never by diameter (the two never share one). The tenon's
-    taper words (`tenonTaperWords`) are ONE string for the bench line and the Plans key; `boardUVSignature` keys on a built
+    taper words (`tenonTaperWords`) are ONE string for the bench line and the Plans key, and its diameters print through
+    `tenonDiameterText` (a tapered tenon's at 1/64" at least, since its shoulder is fitted to 1/64"; browser check row 9); `boardUVSignature` keys on a built
     tapered tenon (it is not in the view curves). Tenon the legs on a
     reamed seat fits the shoulder on the socket's cone, rounded to 1/64" (0.5 mm metric).
 

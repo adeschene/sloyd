@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **fu 449 (tapered sockets; SCHEMA 70; the user picked it, "use your best judgement", "Design and wording approved, build it yourself"):** BUILT 2026-12-15 on `tapered-sockets-449`. Owed: the browser check on dev (`docs/browser-verification-tapered-sockets.md`), then merge and deploy on the user's word; any earlier build will refuse projects saved at 70.
+- **fu 449 (tapered sockets; SCHEMA 70; the user picked it, "use your best judgement", "Design and wording approved, build it yourself"):** BUILT 2026-12-15 on `tapered-sockets-449`; browser check on dev 12/12 PASS. Owed: merge and deploy on the user's word; any earlier build will refuse projects saved at 70.
 
 - **fu 331 (holes open at an edge; SCHEMA 69; the user: "go ahead with 331", "use your best judgement", "Yes, merge and deploy"):** DEPLOYED 2026-12-15 (merge `8a0e1d78`, `index-B3EnilcL.js`); any earlier build refuses projects saved at 69 (nearest `924bcef0`): export first. Browser 7/7 PASS (`docs/browser-verification-open-holes.md`). Nothing owed; residue fu 1098 (record-only).
 - **fu 1087 (a plug in the far-side counterbore; SCHEMA 68; Claude picked it, the user: "Design and wording approved, build it yourself", "Yes, merge and deploy once the suite passes"):** DEPLOYED 2026-12-15 (merge `924bcef0`, `index-DAZf4Xaf.js`); any earlier build refuses projects saved at 68 (nearest `7d40e69d`): export first. Browser 6/6 PASS (`docs/browser-verification-exit-plug.md`). Nothing owed.
@@ -7624,7 +7624,9 @@ words, faults), the tapered tenon as convex cone bodies, seating at one angle wi
 from the underside with the legs' shoulders fitted to the cone (1/64" sizes), the leg follow keeping the taper; a reamed row
 matches no other joint and Refine keeps its part whole. Claude's calls (recorded in the spec): `Hole.taper` not `tip`; "bottom"
 for a blind bore's far size; the tenon fault's words in the tenon copy's sentence form; the Bore form's field labelled `Taper`.
-Residue: fu 1099. Owed: the browser check on dev, then merge and deploy on the user's word.
+Residue: fu 1099. Browser check on dev RUN 2026-12-15, 12/12 PASS (`docs/browser-verification-tapered-sockets.md`); it found a
+1-1/64" fitted shoulder printed `1"`: Claude's call, a tapered tenon's diameters print at 1/64" at least (`tenonDiameterText`,
+`bd329162`). Owed: merge and deploy on the user's word.
 
 **450. Generate and Refine authoring a tilt.** The design form has no tilt (`WorldHoleRow` is square; fu 322's grammar cap), so
 Generate never bores at an angle and Refine KEEPS a part with a tilted row exactly (`keepsExactly`, inv 56) instead of letting the
