@@ -320,6 +320,7 @@ describe('Fit again: what is adopted and what never is (spec §3.1)', () => {
     it('a bore 10 mm deep', () => variant((r) => ({ ...r, depth: mm(10) })));
     it('a headed bore', () => variant((r) => ({ ...r, head: 'counterbore', headDiameter: mm(10), headDepth: mm(3) })));
     it('a tilted bore', () => variant((r) => ({ ...r, tiltAlong: 5 })));
+    it('a reamed bore (fu 449)', () => variant((r) => ({ ...r, taper: 6 })));
     it('a two-count row (its first hole where the old bore was)', () => variant((r) => ({ ...r, count: 2, pitch: 1 })));
     it("a bore on the side's OUTER face", () => variant((r, b) => {
       const [m, f] = boreEnds(b, r);

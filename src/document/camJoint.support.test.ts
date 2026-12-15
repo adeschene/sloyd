@@ -42,6 +42,12 @@ const shelfFaults = (doc: SloydDocument) => checkDesign(flatDocument(doc), LIMIT
 const isAlready = (doc: SloydDocument, ids: [string, string], a: string, b: string) => camJointPlan(doc, ids, null, null) === CAM_JOINT_ALREADY(a, b);
 
 describe('camJoints: THE recogniser', () => {
+  it('a reamed B bore is not the planned bore (fu 449): the joint is not recognised', () => {
+    const d = joinedCantilever();
+    expect(camJoints(d)).toEqual([{ a: 'shelf', b: 'left' }]);
+    const reamed = mapWorld(d, (w) => w.map((b) => (b.id === 'left' ? { ...b, holes: b.holes.map((r) => ({ ...r, taper: 6 })) } : b)));
+    expect(camJoints(reamed)).toEqual([]);
+  });
   it('none on a document with no cam pair, and none on a Cam lock whose side was never bored', () => {
     expect(camJoints(cantilever())).toEqual([]);
     const d = cantilever();

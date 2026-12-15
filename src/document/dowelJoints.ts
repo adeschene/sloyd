@@ -38,7 +38,8 @@ const unit = (p: readonly number[]): V3 => { const n = Math.hypot(p[0]!, p[1]!, 
  *  not a recognised cam pair's cam or bolt (as `seatedIn` excludes them, inv 58). A through row takes no part (spec §5.1,
  *  builder's call: a dowel pair is blind on both sides). */
 export const dowelRow = (b: Board, r: HoleRow): boolean =>
-  r.count === 1 && r.depth !== 'through' && r.head === undefined && !camRowIds(b).has(r.id);
+  // A reamed row (fu 449, tapered sockets spec §6) is a tenon's socket, never a dowel's: no pair, no apron dowel, no count.
+  r.count === 1 && r.depth !== 'through' && r.head === undefined && r.taper === undefined && !camRowIds(b).has(r.id);
 
 /** The bore's world MOUTH centre — on the cut plane for a bore entering through an end cut's face (`cutMouthT`, aprons spec
  *  §3.4), else on the stock face — and its world bit (unit, into the part). */

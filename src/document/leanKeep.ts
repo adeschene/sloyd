@@ -77,6 +77,10 @@ export const cornerJointed = (b: Board): boolean => fingerSets(b).length > 0 || 
 /** A part with a counterbored or countersunk hole row (counterbores spec §9): the design format has no word for a head. */
 export const hasHeads = (b: Board): boolean => b.holes.some(hasHead);
 
+/** A reamed hole or tenon (fu 449, tapered sockets spec §9): the design form has no word for the angle, so Refine keeps the part
+ *  whole, as a headed one. */
+const hasTaper = (b: Board): boolean => b.holes.some((r) => r.taper !== undefined) || (b.tenons ?? []).some((t) => t.taper !== undefined);
+
 /** A part Refine keeps exactly AND keeps its assembly whole for (counterbores spec §9, the user's ruling 2026-10-29, "Keep
  *  assembly whole"): a corner joint, a head, a rectangular tenon or a mortise (apron tenons spec §6, the user's ruling: the
  *  design format has no word for either, and a tenoned apron is one unit with its mortised legs). Read ONLY at Refine's keep
@@ -85,7 +89,7 @@ export const hasHeads = (b: Board): boolean => b.holes.some(hasHead);
  *  `changedDovetailed`, the finger claim sites) keep their meaning, so joinery may still resize a headed part, its rows
  *  keeping their stations, as for any holed part (spec §9's boundary); joinery leaves a tenoned or mortised part's size and
  *  place alone by its own widened `jointed` (`recipes.ts`, fu 905 D2), not through this predicate. A face biscuit slot (butt biscuits spec §9) likewise: the design format has no word for one. */
-export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
+export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b) || hasTaper(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
 
 /** `keepsExactly` without its box-joint clause: the kinds that, inside an assembly, still refuse (`leaningInAssembly`; box-joints
  *  spec §7, Amended: widening those is a follow-up). */

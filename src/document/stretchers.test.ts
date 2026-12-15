@@ -911,6 +911,11 @@ describe('stretchers: Fit again, fix round 1 (review I1, I2, M-3, M-4, M-5)', ()
     expect(row).toEqual(headed);
   });
 
+  it('fu 449: a stale tenon never takes a nearer REAMED bore of its diameter as its socket', () => {
+    const doc = staleWith((a, tip) => ({ ...boreRow(a, 'thickness', 'min', [tip[0] - 0.4, tip[1], -0.75], [0, 0, 1], 5 / 8, 0.75), taper: 6 }));
+    refitsOwnSocket(doc);
+  });
+
   it('I2: a stale tenon never takes a nearer THROUGH bore of its diameter as its socket', () => {
     const doc = staleWith((a, tip) => boreRow(a, 'thickness', 'min', [tip[0] - 0.4, tip[1], -0.75], [0, 0, 1], 5 / 8, 'through'));
     refitsOwnSocket(doc);

@@ -10,7 +10,8 @@ import type { CamFloorCase, Hole } from './holes';
 const idx = (d: Hole['axis']) => DIMENSION_ORDER.indexOf(d);
 
 /** Clause 1 for one hole: square, headless, blind. */
-const plain = (h: Hole): boolean => !tiltedHole(h) && h.head === undefined && !h.through;
+// A reamed bore (fu 449, tapered sockets spec §6) is neither half of a cam pair.
+const plain = (h: Hole): boolean => !tiltedHole(h) && h.head === undefined && !h.through && h.taper === undefined;
 
 /** Clauses 2–6 with `f` the face bore and `e` the edge bore. */
 function meets(f: Hole, e: Hole): boolean {
