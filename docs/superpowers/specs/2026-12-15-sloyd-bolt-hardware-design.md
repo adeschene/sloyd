@@ -49,11 +49,12 @@ window, the SHORTEST stock length `≥ Lmin` (it stands proud of the far face; b
 
 | | Nut `n` | Washer `w` | Stock lengths |
 |---|---|---|---|
-| Imperial (5/16"-18) | 17/64" | 1/16" | 1/2" to 3" by 1/4", then 3-1/2" to 6" by 1/2", then 7", 8", 9", 10", 12"; past 12", the next whole inch |
-| Metric (M8) | 6.5 mm | 1.6 mm | 10, 12, 16, 20, 25, 30 … 80 by 5, 90 … 200 by 10; past 200, the next 10 mm |
+| Imperial (5/16"-18) | 17/64" | 1/16" | 1/2" to 3" by 1/4", then 3-1/2" to 6" by 1/2", then 6-1/2", 7", 8", 9", 10", 11", 12"; past 12", the next whole inch |
+| Metric (M8) | 6.5 mm | 1.6 mm | 10, 12, 16, 20, 25, 30 … 85 by 5, 90 … 200 by 10; past 200, the next 10 mm |
 
 The values are the preset's own sizes (a 5/16" hex nut, an SAE 5/16" flat washer; ISO 4032 M8 nut, ISO 7089 M8 washer), not
 read from the row's diameter: the row is the preset's, and its diameter is the bolt's clearance, not the bolt (my call).
+Amended (final review): 6-1/2", 11", 85 mm added.
 Worked case: 1-1/2" stock, 3/8" and 1/2" counterbores: g = 5/8", Lmin = 61/64", Lmax = 1-1/8" → **1"**.
 
 Units: the preset's own `metric` choice (the panel's, as `defaultBoltAndNut(board, metric)` is called today) picks the table.

@@ -16,3 +16,5 @@ overlays closed only by their own scoped close button, never a page-wide "✕" m
 | 4 | Undo once; Undo again | once: the second row and its links are gone, the types kept; again: the first row, links and types all gone | PENDING |
 | 5 | New metric (mm) project, a 38 mm part, add `Bolt and nut` | the Hardware section lists `M8 × 25 mm hex bolts` (with its nut and washer) | PENDING |
 | 6 | Remove one link in Takes | the count drops, the type stays listed | PENDING |
+| 7 | In a project with no other types, add `Bolt and nut`, then add `Hinge cup` | the Hinge cup's Takes picker reads `New Hinge type`; the Hinge cup creates and links a new `Hinge` type by default | PENDING |
+| 8 | Without renaming anything, set a price on `5/16" nuts` in Hardware, then add `Bolt and nut` again | the same nut type is reused (no new type) and its price is kept | PENDING |

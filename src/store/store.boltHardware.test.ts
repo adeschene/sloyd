@@ -67,4 +67,14 @@ describe('addHoleRows with opts.bolt (fu 1090)', () => {
     expect(at('a').hardware).toEqual(links);
     expect(at('b').hardware).toEqual(links);
   });
+
+  it('on a metric document the three types are named M8', () => {
+    const T = 38 / 25.4;
+    s().replaceDocument({
+      ...createDocument('T'), units: { display: 'metric-mm', precision: 16 },
+      boards: [createBoard({ id: 'm', name: 'm', length: 30, width: 11.25, thickness: T })],
+    });
+    expect(s().addHoleRows('m', [defaultBoltAndNut(at('m'), true)], undefined, { bolt: true })).toBeNull();
+    expect(s().doc.hardwareTypes.map((t) => t.name)).toEqual(['M8 × 25 mm hex bolts', 'M8 nuts', 'M8 washers']);
+  });
 });

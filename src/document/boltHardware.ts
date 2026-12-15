@@ -16,12 +16,13 @@ const TOL = 1e-9;
 const IMPERIAL_STOCK: readonly number[] = [
   ...Array.from({ length: 11 }, (_, i) => (2 + i) / 4), // 1/2 .. 3
   ...Array.from({ length: 6 }, (_, i) => 3.5 + i * 0.5), // 3-1/2 .. 6
-  7, 8, 9, 10, 12,
+  6.5, 7, 8, 9, 10, 11, 12,
 ];
-/** Metric stock, each built as `mm(k)` (exact-match discipline, as `exitDefault`): 10, 12, 16, 20, 25, 30..80 by 5, 90..200 by 10. */
+/** Metric stock, each built as `mm(k)` (exact-match discipline, as `exitDefault`): 10, 12, 16, 20, 25, 30..85 by 5, 90..200 by 10. */
 const METRIC_STOCK_MM: readonly number[] = [
   10, 12, 16, 20, 25,
-  ...Array.from({ length: 11 }, (_, i) => 30 + i * 5),
+  ...Array.from({ length: 11 }, (_, i) => 30 + i * 5), // 30 .. 80
+  85,
   ...Array.from({ length: 12 }, (_, i) => 90 + i * 10),
 ];
 
@@ -42,6 +43,27 @@ function boltLength(T: number, hd: number, ed: number, metric: boolean): number 
   return stock.find((s) => s >= lmin - TOL)!;
 }
 
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The unmarked type a name finds: the exact name first, else `<name> (<n>)` (`uniqueName`'s form, what a first use made while a
+ *  marked type held the exact name), so a second use does not mint another. Never a marked type. */
+function reusable(types: readonly HardwareType[], name: string): HardwareType | undefined {
+  const plainOnes = types.filter((t) => !isCountedType(t));
+  const suffixed = new RegExp(`^${escapeRe(name)} \\(\\d+\\)$`);
+  return plainOnes.find((t) => t.name === name) ?? plainOnes.find((t) => suffixed.test(t.name));
+}
+
+const BOLT_NAME = /^(?:5\/16"|M8) × .+ hex bolts(?: \(\d+\))?$/;
+
+/** True for an UNMARKED type whose name is one the Bolt and nut preset writes (its bolt, nut or washer, either unit system,
+ *  also with a `uniqueName` ` (n)` suffix): the Hinge cup link's "no types" default does not count these (fu 1015 (d)). */
+export function isBoltPresetType(t: HardwareType): boolean {
+  if (isCountedType(t)) return false;
+  if (BOLT_NAME.test(t.name)) return true;
+  return [false, true].some((m) =>
+    [nutTypeName(m), washerTypeName(m)].some((n) => t.name === n || new RegExp(`^${escapeRe(n)} \\(\\d+\\)$`).test(t.name)));
+}
+
 const plain = (name: string): HardwareType => ({ id: nextId(), name, packSize: 1, pricePerPack: null });
 
 /** The new types (0-3, bolt, nut, washer) and the three links for a Bolt and nut row; null unless the row is a headed through row
@@ -55,7 +77,7 @@ export function boltHardwarePlan(
   const types: HardwareType[] = [];
   const links: { type: string; count: 1 }[] = [];
   for (const name of [boltTypeName(length, doc.units, metric), nutTypeName(metric), washerTypeName(metric)]) {
-    const found = doc.hardwareTypes.find((t) => !isCountedType(t) && t.name === name);
+    const found = reusable(doc.hardwareTypes, name);
     if (found) { links.push({ type: found.id, count: 1 }); continue; }
     const t = plain(uniqueName(name, [...doc.hardwareTypes, ...types]));
     types.push(t);
