@@ -5,7 +5,7 @@ import { formatLength, type Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
 import { toWorld } from './snapPoints';
 import { holeFaults } from './holeFaults';
-import { edgeName, entryInWood, holePitchText, holeSizeText } from './holeText';
+import { edgeName, entryInWood, holePitchText, holeSizeText, openEdges } from './holeText';
 import { pointHonoured } from './holeFaults';
 import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
@@ -76,8 +76,12 @@ const radiusOf = (span: number, rise: number) => (span * span / 4 + rise * rise)
 
 function holeText(b: Board, r: HoleRow, units: Units): string {
   // A bore entering through an end cut's face prints its depth from the cut, as the bench line does (aprons spec §3.4).
-  const size = holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r));
+  const size = holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r)) + openKey(b, r);
   return r.count === 1 ? `Hole ${size}` : `Row of ${r.count} holes, ${size}, every ${holePitchText(r, units)}`;
+}
+/** Open holes spec §7 (fu 331): the hole key line's words for a row with an open notch; part of the grouping text too. */
+function openKey(b: Board, r: HoleRow): string {
+  return openEdges(b, r).length > 0 ? ', open at the edge' : '';
 }
 
 /** A dowel joint's key line for ONE part's side (fu 678, dowel hardware spec §4; a draft for the copy review fu 1008):
@@ -343,7 +347,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   const holeGroups = new Map<string, Entry>();
   for (const r of b.holes) {
     walk(holeEntries, holeGroups, 'hole', r.id, 'hole', holeText(b, r, units), holeFaults(b, r).length > 0, null, { hole: r },
-      isTilted(r) ? null : axisOf(b, r.face), holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r)));
+      isTilted(r) ? null : axisOf(b, r.face), holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r)) + openKey(b, r));
   }
   out.push(...settle(holeEntries));
   for (const c of b.angleCuts) {

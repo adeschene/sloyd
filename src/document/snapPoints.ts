@@ -22,7 +22,7 @@ import { leanMap } from './lean';
 import { HOLE_EPS, tiltedHole } from './holes';
 import { builtRectTenons, haunchCorners, rectTenonCorners, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
-import { cutEntry, cutMouthT, stockChecks } from './holeFaults';
+import { cutEntry, cutMouthT, openNotch, stockChecks } from './holeFaults';
 import { grownRegion, inRegionClosed, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
 import { biscuitSlotsOf, faceSlotLines, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
@@ -255,6 +255,25 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
       else c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * (t + (t === 0 ? cutMouthT(board, h) : 0));
       const at = placed(board, { length: c[0]!, width: c[1]!, thickness: c[2]! });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'face-center', at, owner });
+    }
+    // An OPEN notch (open holes spec §5, fu 331): its corners, where the mouth circle and the far one (floor or far face) meet the
+    // crossed edge, on the EXACT circle (a held point is a measurement: a tape across the chord reads the true chord). Through,
+    // the far ring's two are the far face's notch corners (Claude's call, beside spec §5's stopped floor).
+    const edge = openNotch(board, h);
+    if (edge) {
+      const i = DIMENSION_ORDER.indexOf(edge.dim);
+      const j = [0, 1, 2].find((k) => k !== i && k !== DIMENSION_ORDER.indexOf(h.axis))!;
+      const e = edge.side === 'min' ? 0 : board[edge.dim];
+      const half = Math.sqrt(Math.max(0, h.radius * h.radius - (e - h.centre[i]!) ** 2));
+      const a = DIMENSION_ORDER.indexOf(h.axis);
+      for (const t of [0, h.depth]) for (const sgn of [-1, 1]) {
+        const c = [...h.centre];
+        c[i] = e;
+        c[j] = h.centre[j]! + sgn * half;
+        c[a] = h.centre[a]! + h.dir * t;
+        const at = placed(board, { length: c[0]!, width: c[1]!, thickness: c[2]! });
+        if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'corner', at, owner });
+      }
     }
   }
   // A mortise's mouth (apron tenons spec §5.2): its four corners ('corner', on the drawn rim) and its centre ('face-center',

@@ -2,13 +2,14 @@ import type { Board, BoltSize, CutFrom, Dimension, HoleRow } from './types';
 import { MM_PER_INCH, ceilToTick, formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
 import { endWord } from './checkedText';
 import { faceName } from './angleText';
-import { acrossOf, hasExitHead, pointReach } from './holes';
+import { acrossOf, hasExitHead, holeInstances, pointReach } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
-import { entryWoodDepth, holeFaults, pointHonoured, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
+import { entryWoodDepth, holeFaults, openNotch, pointHonoured, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
 import { tiltedHole } from './holes';
 import { miterFacePoint, slotFace } from './miterSlots';
 import type { ProfileKind } from './profiles';
+import { geometryBoard } from './profiles';
 
 /** "end" for the length, "side" for width and thickness: THE one home of the word (the Properties labels read it too). */
 export { endWord };
@@ -107,10 +108,25 @@ export function holeLengthText(v: number, units: Units, kind: 'diameter' | 'pitc
  * at" is computed from the exact stored values, then rounded. A faulted row (a later edit ran it off the part, spec §2.4)
  * ends with its first fault and how many more — the user's ruling: the bench must not read a wrong row silently.
  */
+/** Open holes spec §7 (fu 331): the distinct edges an open row's holes open at (`openNotch`), in hole order; empty for a closed
+ *  row or one that crosses nothing. Read by the bench line and the Plans key line. */
+export function openEdges(board: Board, r: HoleRow): { dim: Dimension; side: CutFrom }[] {
+  if (r.open !== true) return [];
+  const g = geometryBoard(board);
+  const out: { dim: Dimension; side: CutFrom }[] = [];
+  for (const h of holeInstances(g, r)) {
+    const e = openNotch(g, h);
+    if (e && !out.some((o) => o.dim === e.dim && o.side === e.side)) out.push(e);
+  }
+  return out;
+}
+
 export function holeLine(board: Board, r: HoleRow, units: Units): string {
   const face = miterFacePlace(board, r);
-  const base = face?.square ? squareDowelLine(board, r, units, face)
-    : holeLineBase(face ? r : atTrueMouth(board, r), units, entryInWood(board, r), miterFaceWhere(board, r, units), pointHonoured(board, r));
+  const open = openEdges(board, r);
+  const opened = open.length > 0 ? `, open at ${open.map(edgeName).join(' and ')}` : '';
+  const base = (face?.square ? squareDowelLine(board, r, units, face)
+    : holeLineBase(face ? r : atTrueMouth(board, r), units, entryInWood(board, r), miterFaceWhere(board, r, units), pointHonoured(board, r))) + opened;
   const faults = distinctFaults(holeFaults(board, r));
   if (faults.length === 0) return base;
   return `${base} — check: ${holeFaultText(faults[0]!, r)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;

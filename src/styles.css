@@ -1393,6 +1393,11 @@ select.input { cursor: pointer; }
   stroke-dasharray: 3 2;
 }
 
+/* An open notch seen from the side it opens through (open holes spec §5, fu 331): the opening is visible. */
+.cutlist-diagram-hole-side-open {
+  stroke-dasharray: none;
+}
+
 .cutlist-diagram-crossings,
 .cutlist-diagram-angle-note,
 .cutlist-diagram-hole-note,

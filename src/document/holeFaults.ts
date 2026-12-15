@@ -627,7 +627,7 @@ export function openNotch(board: Board, h: Hole): { dim: Dimension; side: CutFro
 }
 
 /** The stock box as kept half-spaces (`n·p + d ≥ 0` inside): an open notch's lines are clipped to it (spec §5). */
-function boxPlanes(board: Pick<Board, Dimension>): Plane[] {
+export function boxPlanes(board: Pick<Board, Dimension>): Plane[] {
   return DIMENSION_ORDER.flatMap((d, i) => {
     const lo: V3 = [0, 0, 0]; lo[i] = 1;
     const hi: V3 = [0, 0, 0]; hi[i] = -1;

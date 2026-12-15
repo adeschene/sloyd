@@ -3,10 +3,10 @@ import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
 import { camGroove, camGrooveRims, camLoop, FLOOR_SNAP, HOLE_EPS, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type Hole } from './holes';
-import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
-import { toWorld } from './snapPoints';
+import { boxPlanes, cutEntry, holeInStock, notchLines, openNotch, slideToCut, stockChecks, type CutEntry } from './holeFaults';
+import { fromWorld, toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
-import { stadiumRings } from './hulls';
+import { clipSegment, stadiumRings } from './hulls';
 import { biscuitLens, hasMiterSlots, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
 import { isBiscuitSlot } from './biscuitModel';
@@ -59,6 +59,18 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
     }
     // A bore entering through an end cut's face (aprons spec §3.4) draws its mouth on the cut plane; every other hole is as ever.
     if (h.head) return headedLines(h, P, toward, inside(h));
+    // Open holes spec §5 (fu 331): an open notch's lines clipped to the stock box (no arc in air), and its side-face lines.
+    const edge = openNotch(b, h);
+    if (edge) {
+      const box = boxPlanes(b);
+      const local = (v: Vec3): V3 => { const q = fromWorld(b, v); return [q.length, q.width, q.thickness]; };
+      const clip = (ls: Line[]): Line[] => ls.flatMap((l) => {
+        const c = clipSegment(box, local(l.A), local(l.E));
+        return c ? [{ ...l, A: P(c[0]), E: P(c[1]) }] : [];
+      });
+      const l = squareLines(h, P, toward, false, true, null);
+      return { rims: [...clip(l.rims), ...notchLines(b, h, edge).map(([a, e]): Line => ({ A: P(a), E: P(e), row: h.row }))], walls: clip(l.walls) };
+    }
     const l = squareLines(h, P, toward, inside(h), true, b.angleCuts.length > 0 ? cutEntry(b, h) : null);
     if (h.point === undefined) return l;
     // Pointed bottoms spec §7: the bore as before, then the cone's two generators to the apex (no rim of its own).

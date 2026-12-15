@@ -44,8 +44,8 @@ describe('an open notch\'s lines (spec §5)', () => {
   });
   it('a half-hole: the crossings are the chord ends, a full diameter apart', () => {
     const { b, h } = one({ ...PULL, inset: 0 });
-    const [[a], [c]] = notchLines(b, h, openNotch(b, h)!) as [[number[], number[]], [number[], number[]]];
-    expect(Math.abs(a![0]! - c![0]!)).toBeCloseTo(1.5, 2);
+    const l = notchLines(b, h, openNotch(b, h)!);
+    expect(Math.abs(l[0]![0][0] - l[1]![0][0])).toBeCloseTo(1.5, 2);
   });
   it('no body edge runs through the notch\'s mouth; the edge either side of it stays', () => {
     const b = part([PULL]);
