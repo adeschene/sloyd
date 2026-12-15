@@ -1,6 +1,6 @@
 # Sloyd: a stored glue-up on the part (fu 556)
 
-**Date:** 2026-12-14 · **Status:** draft, for the user's approval.
+**Date:** 2026-12-14 · **Status:** approved and shipped: merge `e0c48b10` (fu 556, schema 61), DEPLOYED 2026-12-14 (`docs/rounds.md`).
 
 **Origin:** fu 556 (glue-ups spec `2026-10-29-sloyd-glue-ups-design.md` §2, option B). The user: "go ahead with 556", then, asked
 what it is for, "use your best judgement". So every call below is Claude's, each with its reason.

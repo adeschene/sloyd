@@ -1,6 +1,6 @@
 # Sloyd: a Labels-sheet sticker per glue-up piece (fu 563)
 
-**Date:** 2026-12-14 · **Status:** draft, for the user's approval.
+**Date:** 2026-12-14 · **Status:** approved and shipped: merge `9ed32178` (fu 563), DEPLOYED 2026-12-14 (`docs/rounds.md`).
 
 **Origin:** fu 563 (glue-ups spec §9): "A Labels-sheet sticker per glue strip." The user: "go ahead with 563"; what the stickers are
 for: "keeping strips together until glue-up"; every other call: "use your best judgement" (so each call below is Claude's, with its

@@ -1,6 +1,6 @@
 # Sloyd: gluing in place of planing, by price (fu 558, second half)
 
-**Date:** 2026-12-14 · **Status:** draft, for the user's approval.
+**Date:** 2026-12-14 · **Status:** approved and shipped: merge `f94ce646` (fu 558 second half), DEPLOYED 2026-12-14 (`docs/rounds.md`).
 
 **Origin:** fu 558, "Glue-ups: choosing N, or gluing in place of planing, by price". The first half (a glue-up's thickness by
 price) DEPLOYED 2026-12-14 (`38cc115c`; spec `2026-12-14-sloyd-glue-thickness-by-price-design.md`). The user's words for this

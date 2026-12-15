@@ -1,6 +1,6 @@
 # Sloyd — a closer envelope for a hole's point (fu 1080)
 
-**Date:** 2026-12-14. **Follow-up:** 1080 (fu 334's residue). **Status:** draft for the user's approval.
+**Date:** 2026-12-14. **Follow-up:** 1080 (fu 334's residue). **Status:** approved ("Design approved with 4 slices, build it yourself") and shipped: merge `7a7078f4`, DEPLOYED 2026-12-14.
 
 ## 1. The problem, measured
 

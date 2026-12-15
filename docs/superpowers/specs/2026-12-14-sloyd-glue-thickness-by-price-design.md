@@ -1,6 +1,6 @@
 # Sloyd: a glue-up's thickness chosen by price (fu 558, first half)
 
-**Date:** 2026-12-14 · **Status:** draft, for the user's approval.
+**Date:** 2026-12-14 · **Status:** approved and shipped: merge `38cc115c` (fu 558 first half), DEPLOYED 2026-12-14 (`docs/rounds.md`).
 
 **Origin:** fu 558, "Glue-ups: choosing N, or gluing in place of planing, by price". The user's words: "just closing it out; do the
 first half only", then "go with price picking the thickness, fewest strips". Builds on the glue-ups spec

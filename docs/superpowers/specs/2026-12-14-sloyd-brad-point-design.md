@@ -1,6 +1,6 @@
 # Sloyd — brad-point bottoms (fu 1081)
 
-**Date:** 2026-12-14. **Follow-up:** 1081 (fu 334's residue). **Status:** draft for the user's approval.
+**Date:** 2026-12-14. **Follow-up:** 1081 (fu 334's residue). **Status:** approved ("Design approved with the D/4 spur, wording approved, build it yourself") and shipped: merge `bd196ece` (schema 63), DEPLOYED 2026-12-14.
 **The user:** "go ahead with 1081". Every call below is Claude's, with its reason; the ones worth a second look are marked.
 
 ## 1. Intent
