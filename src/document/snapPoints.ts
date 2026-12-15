@@ -19,7 +19,7 @@ import { geometryBoard, shapedPart } from './profiles';
 import { builtSwept, keptSection, oneSideCurve, sweptStops } from './sweep';
 import { sectionFrame } from './runout';
 import { leanMap } from './lean';
-import { tiltedHole } from './holes';
+import { HOLE_EPS, tiltedHole } from './holes';
 import { builtRectTenons, haunchCorners, rectTenonCorners, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
 import { cutEntry, cutMouthT, stockChecks } from './holeFaults';
@@ -345,6 +345,14 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
   // A counterbore's FLOOR centre (counterbores spec §6.2): on the axis at `headDepth` (= its head's reach), beside the mouth
   // centre; the rim of the step is drawn, so the centre is a drawn ring's, in air. A countersink adds nothing.
   for (const h of geometry.holes) {
+    // A far-side counterbore's floor centre (fu 572, spec §7), as the entry's: on the axis `exit.reach` in from the far face;
+    // none when the heads meet (the bore has no length: no floor). Its own guard: the entry may be a countersink.
+    if (h.exit && h.head && !tiltedHole(h) && h.depth - h.head.reach - h.exit.reach > HOLE_EPS) {
+      const c = [...h.centre];
+      c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * (h.depth - h.exit.reach);
+      const at = placed(board, { length: c[0]!, width: c[1]!, thickness: c[2]! });
+      if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'face-center', at, owner });
+    }
     if (h.head?.kind !== 'counterbore' || tiltedHole(h) || h.head.reach >= h.depth) continue;   // no floor past the far face
     const c = [...h.centre];
     c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * h.head.reach;

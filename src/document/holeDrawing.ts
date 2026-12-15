@@ -77,7 +77,7 @@ type ToWorld = (p: readonly number[]) => Vec3;
 /** A square hole's lines, as they always were (drawingIdentity): its world frame from mapped points only — centre C,
  *  axis A (entry to far rim), silhouette radial r (null when the view looks down the axis), and whether the rim's plane
  *  is edge-on to the view. */
-function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean, mouth = true, cut: CutEntry | null = null): { rims: Line[]; walls: Line[] } {
+function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean, mouth = true, cut: CutEntry | null = null, farInner = false): { rims: Line[]; walls: Line[] } {
   const rims: Line[] = [];
   const walls: Line[] = [];
   const f = frameLines(h, P, toward);
@@ -87,9 +87,16 @@ function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
   const into: Vec3 | null = !mouth && len > 0 ? [A[0]! / len, A[1]! / len, A[2]! / len] : null;
   const intoView = into !== null && into[0] * toward[0]! + into[1] * toward[1]! + into[2] * toward[2]! <= -(1 - 1e-9);
   const tag = (l: Line): Line => (into ? { ...l, into } : l);
+  // R9 mirrored (fu 572): a bore under a far-side counterbore (`farInner`) has its FAR ring as the exit step's inner ring,
+  // seen into the exit head along the axis from the far face into the stock (−A).
+  const farInto: Vec3 | null = farInner && len > 0 ? [-A[0]! / len + 0, -A[1]! / len + 0, -A[2]! / len + 0] : null;
+  const farIntoView = farInto !== null && farInto[0] * toward[0]! + farInto[1] * toward[1]! + farInto[2] * toward[2]! <= -(1 - 1e-9);
+  const farTag = (l: Line): Line => (farInto ? { ...l, into: farInto } : l);
+  const tagAt = (t: number, l: Line): Line => (t === 0 ? tag(l) : farTag(l));
   for (const t of [0, h.depth]) {
     if (clean && !h.through && t === h.depth) continue;   // visibleOnly: a clean blind bottom is always hidden
     if (clean && !mouth && t === 0 && !intoView) continue;   // visibleOnly: a head's inner ring is inside the stock, unless seen into the head
+    if (clean && farInto && t === h.depth && !farIntoView) continue;   // likewise the exit step's inner ring, unless seen into the exit head
     if (cut && t === 0) { rims.push(...cutMouthLines(h, cut, P, toward)); continue; }   // the mouth is the ring ON the cut plane
     if (edgeOn && r) {
       // Edge-on, the rim projects to exactly the diameter across r (ruling R2): ONE segment, not 96 chords folded back
@@ -101,13 +108,13 @@ function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
         E: [c[0]! + r[0]!, c[1]! + r[1]!, c[2]! + r[2]!],
         row: h.row,
       };
-      rims.push(t === 0 ? tag(l) : l);
+      rims.push(tagAt(t, l));
       continue;
     }
     const ring = holeRing(h, t, DRAWING_HOLE_SEGMENTS).map(P);
     for (let i = 0; i < ring.length; i += 1) {
       const l: Line = { A: ring[i]!, E: ring[(i + 1) % ring.length]!, row: h.row };
-      rims.push(t === 0 ? tag(l) : l);
+      rims.push(tagAt(t, l));
     }
   }
   if (r && !clean && cut) {
@@ -347,14 +354,22 @@ function farRimLines(h: Hole, g: CamGroove, P: ToWorld, toward: readonly number[
 /** A headed hole's lines (counterbores spec §8), piece by piece: a cylinder piece through `squareLines` unchanged, a frustum
  *  through `coneLines`. A counterbore draws the mouth rim R, the step's outer rim R and inner rim r, the bore's far rim r,
  *  with R walls over the head and r walls past it; a countersink the mouth rim R and the bore's mouth (the cone's far rim,
- *  drawn once, by the bore). A bore with no depth (a through counterbore deeper than the part: faulted) is skipped. */
+ *  drawn once, by the bore). A bore with no depth (a through counterbore deeper than the part: faulted) is skipped. A
+ *  far-side counterbore (fu 572, spec §7) is a second MOUTH piece: its far-face rim R₂ is never `into`-tagged, and the bore's
+ *  far ring, the exit step's inner ring, is R9 mirrored (`into` along the axis into the exit head). */
 function headedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean): { rims: Line[]; walls: Line[] } {
   const rims: Line[] = [];
   const walls: Line[] = [];
-  for (const [i, p] of holePieces(h).entries()) {
-    if (p.depth <= 0) continue;
-    if (pieceRole(p) === 'point') { walls.push(...pointLines(p, P, toward, clean)); continue; }
-    const l = p.tip !== undefined ? coneLines(p, P, toward, clean) : squareLines(p, P, toward, clean, i === 0);
+  const exit = h.exit !== undefined;
+  for (const q of holePieces(h)) {
+    if (q.depth <= 0) continue;
+    const role = pieceRole(q);
+    if (role === 'point') { walls.push(...pointLines(q, P, toward, clean)); continue; }
+    // A head or exit that outruns the part (a kept too-deep fault) is drawn to the far face only (fu 577 (1)'s clamp, as
+    // `holeRims`): no ring or wall in air. A clean row's piece is passed as it is.
+    const p = q.depth > h.depth ? { ...q, depth: h.depth, reach: h.depth } : q;
+    // The MOUTH pieces: the head (on the entry face) and the exit (fu 572, on the far face): neither is `into`-tagged.
+    const l = p.tip !== undefined ? coneLines(p, P, toward, clean) : squareLines(p, P, toward, clean, role === 'head' || role === 'exit', null, exit && role === 'bore');
     rims.push(...l.rims);
     walls.push(...l.walls);
   }

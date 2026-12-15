@@ -27,6 +27,12 @@ const headed = (head: 'counterbore' | 'countersink'): Board => {
   const r = head === 'counterbore' ? defaultCounterboredScrew(b, false) : defaultCountersunkScrew(b, false);
   return withRows([{ ...r, id: 'r', depth: 1.25 }]);
 };
+/** Fu 572: a through headed row with a far-side counterbore 3/4" across, 1/2" deep. */
+const exitRow = (head: 'counterbore' | 'countersink'): Board => {
+  const b = withRows([]);
+  const r = head === 'counterbore' ? defaultCounterboredScrew(b, false) : defaultCountersunkScrew(b, false);
+  return withRows([{ ...r, id: 'r', depth: 'through', exitHead: 'counterbore', exitHeadDiameter: 0.75, exitHeadDepth: 0.5 }]);
+};
 
 const CASES: [string, () => Board][] = [
   ['blind square', () => withRows([ROW])],
@@ -34,6 +40,8 @@ const CASES: [string, () => Board][] = [
   ['tilted blind', () => withRows([{ ...ROW, tiltAlong: 0.2 }])],
   ['counterbore', () => headed('counterbore')],
   ['countersink', () => headed('countersink')],
+  ['counterbore with a far-side counterbore (fu 572)', () => exitRow('counterbore')],
+  ['countersink with a far-side counterbore (fu 572)', () => exitRow('countersink')],
   ['entering', entering],
   ['cam pair', () => camPart()],
   ['touching cam pair', () => hafele(mm(19))],

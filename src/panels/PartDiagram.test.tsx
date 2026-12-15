@@ -1138,6 +1138,54 @@ describe('PartDiagram headed holes (counterbores spec §8)', () => {
   });
 });
 
+describe('PartDiagram far-side counterbore (fu 572, spec §7)', () => {
+  // A 1/4" through bore under a 1/2" counterbore 1/4" deep, and a 5/8" far-side one 1/4" deep, in a 3/4" part entered from max:
+  // thickness runs down the page (as the headed tests': from max the mouth is at fraction 1 of the outline, the far face at 0).
+  const row = { id: 'h1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 'through' as const, along: 'length' as const, alongFrom: 'min' as const, station: 2, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 1.5,
+    head: 'counterbore' as const, headDiameter: 0.5, headDepth: 0.25, exitHead: 'counterbore' as const, exitHeadDiameter: 0.625, exitHeadDepth: 0.25 };
+  const rabbet = { id: 'c1', face: 'width' as const, from: 'min' as const, across: 'length' as const, offset: 0, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
+  const sideOf = (extra: Partial<HoleRow>, thickness = 0.75) => {
+    const views = buildDiagrams(createBoard({ length: 30, width: 11.25, thickness, cuts: [rabbet], holes: [{ ...row, ...extra } as HoleRow] }), IMPERIAL);
+    return render(<PartDiagram view={views.find((v) => v.key === 'width|min')!} />).container;
+  };
+  const linesOf = (c: HTMLElement) => [...c.querySelectorAll('line.cutlist-diagram-hole-side')].map((l) => ['x1', 'y1', 'x2', 'y2'].map((k) => Number(l.getAttribute(k))));
+  const outline = (c: HTMLElement) => {
+    const o = c.querySelector('.cutlist-diagram-outline')!;
+    return { x: Number(o.getAttribute('x')), y: Number(o.getAttribute('y')), w: Number(o.getAttribute('width')), h: Number(o.getAttribute('height')) };
+  };
+  it.each(['max', 'min'] as const)('stepped at both mouths (from %s): head 4 lines, bore walls 2, exit 4', (from) => {
+    const c = sideOf({ from });
+    const ls = linesOf(c);
+    expect(ls).toHaveLength(10);
+    const o = outline(c);
+    // The exit's two walls run from the far face to 1/3 of the thickness in, 5/16" either side of the axis.
+    const far = from === 'max' ? 0 : 1, step = from === 'max' ? 1 / 3 : 2 / 3;
+    const exitWalls = ls.filter(([x1, y1, x2, y2]) => x1 === x2 && Math.abs(y1! - (o.y + far * o.h)) < 1e-6 && Math.abs(y2! - (o.y + step * o.h)) < 1e-6);
+    expect(exitWalls).toHaveLength(2);
+    expect(Math.abs(exitWalls[0]![0]! - exitWalls[1]![0]!) / (Math.abs((o.w / 30) * 0.625))).toBeCloseTo(1, 6);
+    // The bore's two walls run between the steps (1/3 to 2/3 of the thickness), never on to the far face.
+    const spans = ls.filter(([x1, , x2]) => x1 === x2).map(([, y1, , y2]) => [Math.min(y1!, y2!), Math.max(y1!, y2!)].map((y) => (y - o.y) / o.h));
+    expect(spans.filter(([p, q]) => Math.abs(p! - 1 / 3) < 1e-6 && Math.abs(q! - 2 / 3) < 1e-6)).toHaveLength(2);
+    expect(spans).toHaveLength(6);
+    cleanup();
+  });
+  it('a through counterbore without the exit draws as before (6 lines)', () => {
+    expect(linesOf(sideOf({ exitHead: undefined, exitHeadDiameter: undefined, exitHeadDepth: undefined }))).toHaveLength(6);
+    cleanup();
+  });
+  it('heads that meet (a kept fault, 3/8" + 1/2" in a 3/4" part) draw no bore wall and no line outside the outline', () => {
+    const c = sideOf({ headDepth: 0.375, exitHeadDepth: 0.5 });
+    const ls = linesOf(c);
+    expect(ls).toHaveLength(8);
+    const o = outline(c);
+    for (const [x1, y1, x2, y2] of ls) for (const [x, y] of [[x1!, y1!], [x2!, y2!]]) {
+      expect(x).toBeGreaterThanOrEqual(o.x - 1e-6); expect(x).toBeLessThanOrEqual(o.x + o.w + 1e-6);
+      expect(y).toBeGreaterThanOrEqual(o.y - 1e-6); expect(y).toBeLessThanOrEqual(o.y + o.h + 1e-6);
+    }
+    cleanup();
+  });
+});
+
 describe('PartDiagram curves (curves spec §5.2)', () => {
   const arch = { id: 'a', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 24, rise: 1.5 }) };
   const rabbet = { id: 'r', face: 'width' as const, from: 'min' as const, across: 'length' as const, offset: 0, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
