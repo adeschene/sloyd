@@ -692,7 +692,8 @@ function usedRow(world: readonly Board[], rung: Board, t: RoundTenon, leg: Board
   // Another part's tenon seated in a row holds it: never taken for this tenon's (review M-3).
   const held = (r: HoleRow) => holderOf(world, leg, r, rung.id) !== undefined;
   const near = leg.holes
-    .filter((r) => r.count === 1 && r.depth !== 'through' && r.head === undefined && !camRowIds(leg).has(r.id) && Math.abs(r.diameter - t.diameter) <= EPS && !held(r))
+    // A reamed row (fu 449) is no straight rung's socket to reuse.
+    .filter((r) => r.count === 1 && r.depth !== 'through' && r.head === undefined && r.taper === undefined && !camRowIds(leg).has(r.id) && Math.abs(r.diameter - t.diameter) <= EPS && !held(r))
     .map((r) => ({ r, d: Math.hypot(...sub(boreEnds(leg, r)[1], tip)) }))
     .sort((p, q) => p.d - q.d);
   if (near.length === 0) return null;

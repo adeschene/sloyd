@@ -16,7 +16,7 @@ const raw = (r: object, version = CURRENT_VERSION) =>
 const rowsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board).holes;
 
 describe('schema 69: the stored open flag (spec §3, §8)', () => {
-  it('CURRENT_VERSION is 69', () => expect(CURRENT_VERSION).toBe(69));
+  it('CURRENT_VERSION is 69', () => expect(CURRENT_VERSION).toBe(70));
   it('kept on a plain row; a fixed point through a second load', () => {
     const d = migrateDocument(raw({ open: true }));
     expect(rowsIn(d)[0]!.open).toBe(true);
@@ -37,10 +37,10 @@ describe('schema 69: the stored open flag (spec §3, §8)', () => {
   it('a closed row has no open key', () => expect('open' in rowsIn(migrateDocument(raw({})))[0]!).toBe(false));
   it('a v68 document migrates byte-identical but the version', () => {
     const a = migrateDocument(raw({}, 68));
-    const b = migrateDocument(raw({}, 69));
+    const b = migrateDocument(raw({}, 70));
     expect(JSON.stringify({ ...a, version: 0 })).toBe(JSON.stringify({ ...b, version: 0 }));
   });
-  it('a 70 file is refused', () => expect(() => migrateDocument(raw({}, 70))).toThrow(/newer version/));
+  it('a 71 file is refused', () => expect(() => migrateDocument(raw({}, 71))).toThrow(/newer version/));
   it('is part of the row (inv 40): sameHoleRow and holeRowValues see it, key-name prefixed', () => {
     expect(sameHoleRow(ROW, OPEN)).toBe(false);
     const { id: _id, ...r } = OPEN;

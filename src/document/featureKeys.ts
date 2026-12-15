@@ -5,7 +5,7 @@ import { formatLength, type Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
 import { toWorld } from './snapPoints';
 import { holeFaults } from './holeFaults';
-import { edgeName, entryInWood, holePitchText, holeSizeText, openEdges } from './holeText';
+import { edgeName, entryInWood, holePitchText, holeSizeText, openEdges, taperWords } from './holeText';
 import { pointHonoured } from './holeFaults';
 import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
@@ -16,8 +16,8 @@ import { endToEnd, geometryBoard, profileFields, viewProfileFaults } from './pro
 import { BAND_SIDES, bandFaults, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
 import { degreesOf, leanMap, resultantDeg, sightlineDeg, worldSlopes } from './lean';
-import { holeLengthText } from './holeText';
 import { tenonFaults } from './roundTenons';
+import { tenonDiameterText, tenonTaperWords } from './tenonText';
 import { rectTenonFaults } from './rectTenons';
 import { mortiseAcrossPlace, mortiseFaults } from './mortises';
 import { mortiseTenonKeyText, rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
@@ -76,12 +76,13 @@ const radiusOf = (span: number, rise: number) => (span * span / 4 + rise * rise)
 
 function holeText(b: Board, r: HoleRow, units: Units): string {
   // A bore entering through an end cut's face prints its depth from the cut, as the bench line does (aprons spec §3.4).
-  const size = holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r)) + openKey(b, r);
+  const size = holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r)) + openKey(b, r, units);
   return r.count === 1 ? `Hole ${size}` : `Row of ${r.count} holes, ${size}, every ${holePitchText(r, units)}`;
 }
 /** Open holes spec §7 (fu 331): the hole key line's words for a row with an open notch; part of the grouping text too. */
-function openKey(b: Board, r: HoleRow): string {
-  return openEdges(b, r).length > 0 ? ', open at the edge' : '';
+function openKey(b: Board, r: HoleRow, units: Units): string {
+  // Fu 449: a reamed row's taper words follow (`taperWords`, the bench line's own), in the grouping text too.
+  return (openEdges(b, r).length > 0 ? ', open at the edge' : '') + taperWords(b, r, units);
 }
 
 /** A dowel joint's key line for ONE part's side (fu 678, dowel hardware spec §4; a draft for the copy review fu 1008):
@@ -218,7 +219,8 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
   const f = (n: number) => formatLength(n, units);
   const out: PartFeature[] = [];
   for (const t of b.tenons ?? []) {
-    out.push(jointFeature(b, 'tenon', t.id, `Round tenon ${holeLengthText(t.diameter, units, 'diameter')} dia × ${f(t.length)} long`,
+    // A tapered tenon (fu 449, tapered sockets spec §8): the bench line's taper words, without the place.
+    out.push(jointFeature(b, 'tenon', t.id, `Round tenon ${tenonDiameterText(t, t.diameter, units)} dia × ${f(t.length)} long${tenonTaperWords(t, units)}`,
       tenonFaults(b, t).length > 0, null, axisOf(b, 'length')));
   }
   // Rectangular tenons share the round tenons' tag kind AND id scope (one `takeId` set per board), so a key never collides.
@@ -347,7 +349,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   const holeGroups = new Map<string, Entry>();
   for (const r of b.holes) {
     walk(holeEntries, holeGroups, 'hole', r.id, 'hole', holeText(b, r, units), holeFaults(b, r).length > 0, null, { hole: r },
-      isTilted(r) ? null : axisOf(b, r.face), holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r)) + openKey(b, r));
+      isTilted(r) ? null : axisOf(b, r.face), holeSizeText(r, units, entryInWood(b, r), pointHonoured(b, r)) + openKey(b, r, units));
   }
   out.push(...settle(holeEntries));
   for (const c of b.angleCuts) {

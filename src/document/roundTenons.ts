@@ -15,7 +15,7 @@ import { EPS } from './tolerance';
  * TYPE (invariant 40's pattern): a new `RoundTenon` field fails `tsc` here until it is listed.
  */
 export const TENON_FIELDS = {
-  end: true, diameter: true, length: true, depth: true,
+  end: true, diameter: true, length: true, depth: true, taper: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
@@ -140,7 +140,7 @@ export function tenonZone(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<Round
 
 export type TenonFeature = 'cut' | 'angle-cut' | 'hole' | 'curve' | 'profile' | 'band' | 'mortise';
 export interface TenonFault {
-  kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'meets-feature';
+  kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'meets-feature' | 'taper-closes';
   feature?: TenonFeature;
 }
 
@@ -185,6 +185,8 @@ export function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], 
 export function tenonFaults(b: Board, t: RoundTenon): TenonFault[] {
   const out: TenonFault[] = [];
   if (t.diameter >= Math.min(b.width, b.thickness) - EPS) out.push({ kind: 'too-wide' });
+  // Fu 449 (tapered sockets spec §5): a tapered tenon's cone must keep 1/16" of diameter at its tip.
+  if (t.taper !== undefined && tenonTip(t) < TENON_TIP_MIN - EPS) out.push({ kind: 'taper-closes' });
 
   const other = tenonAt(b, t.end === 'min' ? 'max' : 'min');
   const mine = shoulderAt(b, t);
@@ -231,6 +233,30 @@ export function builtTenons(b: Board): readonly RoundTenon[] {
   return out;
 }
 
+/** Fu 449 (tapered sockets spec §5): the smallest tip diameter, in inches, a tapered tenon may narrow to. */
+const TENON_TIP_MIN = 1 / 16;
+
+/** A tenon's slope (fu 449): `tan(taper/2)`, the radius lost per inch from the shoulder toward the tip; 0 for a straight tenon. */
+export function tenonSlope(t: Pick<RoundTenon, 'taper'>): number {
+  return t.taper === undefined ? 0 : Math.tan((t.taper * Math.PI) / 360);
+}
+
+/** A tenon's diameter at its tip (fu 449, tapered sockets spec §3): `diameter − 2·length·tan(taper/2)`, the diameter itself when
+ *  straight. Derived, never stored. */
+export function tenonTip(t: Pick<RoundTenon, 'diameter' | 'length' | 'taper'>): number {
+  return t.diameter - 2 * t.length * tenonSlope(t);
+}
+
+/** A tenon's radius at length station `l` (fu 449): `diameter / 2` at the shoulder, narrowing toward the tip; constant when straight. */
+function tenonRadiusAt(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon, l: number): number {
+  return t.diameter / 2 - tenonSlope(t) * Math.abs(l - shoulderAt(b, t));
+}
+
+/** The built TAPERED tenons (fu 449): built in `bodies.ts` as convex pieces, never as view curves (a view curve has one section). */
+export function taperedTenons(b: Board): readonly RoundTenon[] {
+  return builtTenons(b).filter((t) => t.taper !== undefined);
+}
+
 /** Whether a board-local point lies on a built tenon's ROUND surface: past the shoulder (inside the zone) and at the
  *  tenon's radius from the axis, within 1e-9. The tip's outline and the rings are chains of chords whose vertices lie on
  *  it; a reader that offers edge endpoints (snapPoints' sloped-face corners) asks this so a tenon's ring is never mistaken
@@ -242,7 +268,8 @@ export function onTenonSurface(b: Board, p: { length: number; width: number; thi
 function onSurfaceOf(b: Board, t: RoundTenon, p: { length: number; width: number; thickness: number }): boolean {
   const s = shoulderAt(b, t);
   const inZone = t.end === 'max' ? p.length >= s - EPS : p.length <= s + EPS;
-  return inZone && Math.abs(Math.hypot(p.width - b.width / 2, p.thickness - b.thickness / 2) - t.diameter / 2) <= EPS;
+  // A tapered tenon's (fu 449) at the station's radius: its facets are inscribed in the cone.
+  return inZone && Math.abs(Math.hypot(p.width - b.width / 2, p.thickness - b.thickness / 2) - tenonRadiusAt(b, t, p.length)) <= EPS;
 }
 
 /** The BUILT tenon whose round surface (`onTenonSurface`'s test) holds both board-local ends `p` and `q`, or null: the tenon a

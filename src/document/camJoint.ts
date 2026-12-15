@@ -261,7 +261,7 @@ function boreFor(b: Board, joint: CamJoint, axis: WorldAxis): Omit<HoleRow, 'id'
  *  through a mirrored Shape user reads its `alongFrom`/`acrossFrom` flipped from what `boreRow` picks. */
 function existingBore(b: Board, row: Omit<HoleRow, 'id'>): HoleRow | undefined {
   const [m, f] = boreEnds(b, { ...row, id: '' });
-  return b.holes.find((r) => r.count === 1 && r.head === undefined && r.diameter === row.diameter && r.depth === row.depth
+  return b.holes.find((r) => r.count === 1 && r.head === undefined && r.taper === undefined && r.diameter === row.diameter && r.depth === row.depth
     && (([rm, rf]) => same(rm, m) && same(rf, f))(boreEnds(b, r)));
 }
 
@@ -313,7 +313,7 @@ export function camJoints(doc: SloydDocument): { a: string; b: string }[] {
 /** A stored row of B shaped as the planner's B bore (Fit again, fu 602; spec §3.1): one square, headless 5 mm × 12 mm bore
  *  (each to 1e-9) entering the planned rows' `face` from their `from`. */
 function boreShaped(r: HoleRow, like: Omit<HoleRow, 'id'>): boolean {
-  return r.count === 1 && r.head === undefined && (r.tiltAlong ?? 0) === 0 && (r.tiltAcross ?? 0) === 0
+  return r.count === 1 && r.head === undefined && r.taper === undefined && (r.tiltAlong ?? 0) === 0 && (r.tiltAcross ?? 0) === 0
     && Math.abs(r.diameter - mm(5)) <= EPS && typeof r.depth === 'number' && Math.abs(r.depth - mm(12)) <= EPS
     && r.face === like.face && r.from === like.from;
 }

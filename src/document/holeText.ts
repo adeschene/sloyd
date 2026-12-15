@@ -2,7 +2,7 @@ import type { Board, BoltSize, CutFrom, Dimension, HoleRow } from './types';
 import { MM_PER_INCH, ceilToTick, formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
 import { endWord } from './checkedText';
 import { faceName } from './angleText';
-import { acrossOf, hasExitHead, holeInstances, pointReach } from './holes';
+import { acrossOf, farRadius, hasExitHead, holeInstances, pointReach } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
 import { entryWoodDepth, holeFaults, openNotch, pointHonoured, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
@@ -36,6 +36,8 @@ export function holeFaultText(f: HoleFault, r: HoleRow): string {
     case 'meets-mortise': return `hole ${n} meets a mortise`;
     case 'too-deep':
       if (f.point) return `the point runs through the ${r.face}`;   // pointed bottoms spec §5
+      // Fu 449 (tapered sockets spec §4, approved words; a blind bore's far end is its bottom, Claude's call).
+      if (f.taper) return `the taper closes before the ${r.depth === 'through' ? 'far face' : 'bottom'} — reduce the taper or the depth`;
       if (r.head && r.depth === 'through') {
         // Fu 572: with a far-side counterbore the two heads meet (the entry head's name first; lower case, no stop).
         if (hasExitHead(r)) return `the ${r.head === 'countersink' ? 'countersink and counterbore' : 'counterbores'} meet inside the ${r.face}`;
@@ -66,7 +68,7 @@ export function socketFaultWords(f: HoleFault): string {
     case 'off-flat': return 'sit where a cut has removed the wood';
     case 'meets-hole': return 'meet another hole';
     case 'meets-mortise': return 'meet a mortise';
-    case 'too-deep': return 'run deeper than the part';
+    case 'too-deep': return f.taper ? 'close before the far face' : 'run deeper than the part';
     case 'too-shallow': return 'be too shallow for its angle';
   }
 }
@@ -121,12 +123,27 @@ export function openEdges(board: Board, r: HoleRow): { dim: Dimension; side: Cut
   return out;
 }
 
+/** A taper's included angle in words (fu 449, tapered sockets spec §8): whole degrees as `6°`, else one decimal, `12.8°`. */
+export function taperAngleText(t: number): string {
+  const x = Math.round(t * 10) / 10;
+  return Number.isInteger(x) ? `${x}°` : `${x.toFixed(1)}°`;
+}
+
+/** A reamed row's words (fu 449, tapered sockets spec §8, approved): `, reamed 6° taper (3/4" at the far face)` (a blind bore's
+ *  `at the bottom`), the far size the bore's diameter where its axis ends (`farRadius`). Empty for a straight row. THE one home,
+ *  read by the bench line and the Plans key. */
+export function taperWords(board: Pick<Board, Dimension>, r: HoleRow, units: Units): string {
+  const h = holeInstances(board, r)[0];
+  if (h?.taper === undefined || r.taper === undefined) return '';
+  return `, reamed ${taperAngleText(r.taper)} taper (${holeLengthText(2 * farRadius(h), units, 'diameter')} at the ${h.through ? 'far face' : 'bottom'})`;
+}
+
 export function holeLine(board: Board, r: HoleRow, units: Units): string {
   const face = miterFacePlace(board, r);
   const open = openEdges(board, r);
   const opened = open.length > 0 ? `, open at ${open.map(edgeName).join(' and ')}` : '';
   const base = (face?.square ? squareDowelLine(board, r, units, face)
-    : holeLineBase(face ? r : atTrueMouth(board, r), units, entryInWood(board, r), miterFaceWhere(board, r, units), pointHonoured(board, r))) + opened;
+    : holeLineBase(face ? r : atTrueMouth(board, r), units, entryInWood(board, r), miterFaceWhere(board, r, units), pointHonoured(board, r))) + opened + taperWords(board, r, units);
   const faults = distinctFaults(holeFaults(board, r));
   if (faults.length === 0) return base;
   return `${base} — check: ${holeFaultText(faults[0]!, r)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;

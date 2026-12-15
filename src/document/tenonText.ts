@@ -1,7 +1,7 @@
 import type { Board, RoundTenon } from './types';
-import { shoulderAt, tenonFaults, type TenonFault, type TenonFeature } from './roundTenons';
-import { formatLength, type Units } from '../units/length';
-import { holeLengthText } from './holeText';
+import { shoulderAt, tenonFaults, tenonTip, type TenonFault, type TenonFeature } from './roundTenons';
+import { formatLength, imperialAt, isMetric, type Units } from '../units/length';
+import { holeLengthText, taperAngleText } from './holeText';
 
 /** The words for a feature a tenon would run into (round tenons spec §3.2), verbatim. */
 const FEATURE_WORD: Record<TenonFeature, string> = {
@@ -38,6 +38,8 @@ export function tenonFaultText(f: TenonFault): string {
     case 'cut-reaches-shoulder': return "The end's cut reaches the shoulder — lengthen the tenon.";
     case 'meets-feature':
       return `The tenon would run into ${f.feature ? FEATURE_WORD[f.feature] : 'a feature'} — move it or remove it first.`;
+    // Fu 449 (tapered sockets spec §8, approved words, in this copy's sentence form).
+    case 'taper-closes': return 'The taper closes before the tip — shorten the tenon or reduce the taper.';
   }
 }
 
@@ -57,9 +59,24 @@ export function shoulderFromFarEnd(b: Board, t: RoundTenon): number {
  * corner chamfer, which leaves the axis on the square face; approximate for a cut that crosses the axis. Printed for every
  * STORED tenon; a faulted one (kept, not built) ends with its first fault and how many more (ruling T6b, `holeLine`'s shape).
  */
+/** A tapered tenon's words (fu 449, tapered sockets spec §8), after its length on the bench line and in the Plans key: `, 6° taper
+ *  (7/8" at the tip)`; empty for a straight tenon. THE one home of the string (inv 19). */
+export function tenonTaperWords(t: RoundTenon, units: Units): string {
+  return t.taper !== undefined ? `, ${taperAngleText(t.taper)} taper (${tenonDiameterText(t, tenonTip(t), units)} at the tip)` : '';
+}
+
+/** A round tenon's diameter `v` (its shoulder's, or a tapered one's tip) as printed: THE one home for the bench line, the Plans
+ *  key and the Round tenons field. A hole's diameter (`holeLengthText`) for a straight tenon; a TAPERED one's (fu 449) at 1/64"
+ *  at least, as a pitch is, because Bore leg sockets fits its shoulder to a 1/64" size and the seat tolerance is 1/64": a
+ *  1-1/64" shoulder printed `1"` would be cut wrong by the whole tolerance. Metric: mm to one decimal either way. */
+export function tenonDiameterText(t: Pick<RoundTenon, 'taper'>, v: number, units: Units): string {
+  if (t.taper === undefined || isMetric(units)) return holeLengthText(v, units, 'diameter');
+  return formatLength(v, imperialAt(Math.max(units.precision, 64)));
+}
+
 export function tenonLine(b: Board, t: RoundTenon, units: Units): string {
   const s = shoulderFromFarEnd(b, t);
-  const base = `${holeLengthText(t.diameter, units, 'diameter')} round tenon, ${formatLength(t.length, units)} long — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
+  const base = `${tenonDiameterText(t, t.diameter, units)} round tenon, ${formatLength(t.length, units)} long${tenonTaperWords(t, units)} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
   const faults = tenonFaults(b, t);
   if (faults.length === 0) return base;
   return `${base} — check: ${tenonFaultText(faults[0]!)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;

@@ -136,7 +136,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (`ends: 'round'`, fu 926) draws its shoulder and tip outlines (its stadium rings) and NO facet line on its round side: ONE
     smooth rule for both edge paths (`rectTenonSmoothPair`, `bodies.ts`) — two faces of one tenon (`rtenon` tag), both parallel to
     the length axis, turning by at most one chord (`2π / HOLE_SEGMENTS`), meet without a line; a square tenon's sides turn by 90°
-    and never qualify, and a part with no round tenon never installs the rule (byte for byte as before). Its suppressed facets are
+    and never qualify, and a part with no round tenon never installs the rule (byte for byte as before). A TAPERED round tenon (fu
+    449) takes the same rule widened (`tenonSmoothPair`): two `ttenon` faces of one tenon whose normals lean off the length axis by
+    the cone's facet slope (1e-9), turning by at most one chord; its sides on paper come from the true cone
+    (`taperedTenonSilhouettes`), its edges are tagged as the tenon and lifted off its own wood (`taperedEdgeLift`). Its suppressed facets are
     NOT recorded as profile joins (dropped before `joinsOf`); its Plans silhouettes come from its own stadium
     (`rectTenonSilhouettes`, `rectTenonDrawing.ts`, the round mortise's generator rule). Its snap points are its two APEXES and its
     section CENTRE at the shoulder and at the tip, plus the shoulder face's four outer corners (the section's rectangle corners are
@@ -1641,6 +1644,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the drawn polygon); the stock edges across the notch are cut (`edgesOf`); Plans clips likewise; snaps at the notch's
     corners sit on the EXACT circle. The whole-cylinder fault tests (meets-hole, meets-mortise, joinery blockers) stay
     conservative.
+    **A REAMED (TAPERED) row (fu 449, schema 70):** `HoleRow.taper` is the INCLUDED angle in degrees (0 < θ ≤ 20, `validTaper`),
+    kept only on a `taperPlain` row (no head, exit head, point or open; a tilt allowed; never half of a cam pair: the store refuses with
+    `TAPER_NOT_PLAIN`). `diameter` is the MOUTH's. The instance carries the derived slope `Hole.taper = tan(θ/2)` (never `tip`: every
+    `tip` reader means a countersink or a point). `radiusAlong` (R − k·s, UNCLAMPED: a tilted bore's uphill mouth sits at s < 0,
+    wider than R) is the ONE radius; `widest` the ONE bound the envelope and `tiltedBox` read; `farRadius` the printed far size;
+    `closingRadius` the narrowest wall a fault reads. A cone that closes to under 1/64" is `too-deep` with `taper: true`.
+    `coneSilhouettes` (over `coneGenerators`, the ONE silhouette rule a tapered tenon shares) is the ONE home of the cone's outline
+    on paper and in the cut-list diagram. A reamed row is NO other joint's: dowels (`dowelRow`), cam pairs (`camBolt` `plain`, the
+    cam planner's `existingBore`/`boreShaped`), stretchers' reuse, `sameHoles` (only at its angle); a part carrying one is
+    `keptWhole` by Refine. Bore leg sockets reams from the seat's UNDERSIDE (`socketRow` with a taper; `rowEntry` decides a row's
+    entry by its taper).
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no
@@ -2417,6 +2431,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A FAULTED bore seats nothing (code review R10, the user's ruling 2026-11-24):** `seatedIn`'s seventh condition is a fault-free
     row (`holeFaults`, asked last), as `seatedInMortise` requires a fault-free mortise: a socket whose fault was KEPT after a later edit
     (inv 50) no longer joins, holds (inv 39 (d)) or lifts the overlap check; `staleTenonOf`, `holderOf` and the stretchers inherit it.
+    **A TAPERED round tenon (fu 449, schema 70):** `RoundTenon.taper` (degrees, `validTaper`), `diameter` the SHOULDER's;
+    `tenonSlope`/`tenonTip` derived, never stored. It is NOT a view curve: `geometryBoard` skips it and `bodies.ts` builds it, after
+    rect tenons, as convex pieces (each body split at the shoulder, the end side intersected with `HOLE_SEGMENTS` cone facets,
+    `taperedTenonPlanes`, tagged `ttenon`); `geometryKey` appends it (`|tt:`) only when one builds. A tip under 1/16" is the
+    `taper-closes` fault. **Seating a reamed joint** (`seatedIn` 3a): both halves tapered at ONE angle (1e-9; a straight half and a
+    tapered one never), the socket opening toward the shoulder, the shoulder outside the mouth, and the tenon's diameter at the
+    mouth within `SEAT_TOL` = 1/64" of the socket's `diameter`. A straight pair seats exactly as before. The off-axis hint
+    (`tenonMeetsBore`) matches a reamed pair by that one angle, never by diameter (the two never share one). The tenon's
+    taper words (`tenonTaperWords`) are ONE string for the bench line and the Plans key, and its diameters print through
+    `tenonDiameterText` (a tapered tenon's at 1/64" at least, since its shoulder is fitted to 1/64"; browser check row 9); `boardUVSignature` keys on a built
+    tapered tenon (it is not in the view curves). Tenon the legs on a
+    reamed seat fits the shoulder on the socket's cone, rounded to 1/64" (0.5 mm metric).
 
 59. **A lean may be SQUARE-SET, and a square-set leg's level ends are COMPOUND miters** (splayed legs chunk 2c, schema 25; spec
     `2026-10-25-sloyd-square-set-legs-design.md` and its *Amended (build)* block). A square-set leg is tilted onto its slopes and

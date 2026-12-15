@@ -458,15 +458,19 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           const r = t.diameter / 2;
           const key = `tenon:${t.end}`;
           if (view.face === 'length') {
-            return <ellipse key={key} className="cutlist-diagram-tenon" cx={X(view.h / 2)} cy={Y(view.v / 2)} rx={r * fit.sx} ry={r * fit.sy} />;
+            // A tapered tenon (fu 449): the tip's circle inside the shoulder's.
+            const ring = (rr: number, k: string) => <ellipse key={k} className="cutlist-diagram-tenon" cx={X(view.h / 2)} cy={Y(view.v / 2)} rx={rr * fit.sx} ry={rr * fit.sy} />;
+            return t.taper ? <g key={key}>{ring(r, 'shoulder')}{ring(t.taper.tip / 2, 'tip')}</g> : ring(r, key);
           }
-          // Each side stops at the end: the part's end face, or on a mitered tip the miter line (`tip`, built in diagram.ts).
+          // Each side stops at the end: the part's end face, or on a mitered tip the miter line (`tip`, built in diagram.ts). A
+          // tapered tenon's (fu 449) narrows from the shoulder's radius to its radius at that stop.
           const end = t.end === 'max' ? view.h : 0;
           const [lo, hi] = t.tip ?? [end, end];
+          const at = (x: number) => r - (t.taper ? t.taper.slope * Math.abs(x - t.shoulder) : 0);
           const lines: [number, number, number, number][] = [
             [X(t.shoulder), Y(0), X(t.shoulder), Y(view.v)],
-            [X(t.shoulder), Y(view.v / 2 - r), X(lo), Y(view.v / 2 - r)],
-            [X(t.shoulder), Y(view.v / 2 + r), X(hi), Y(view.v / 2 + r)],
+            [X(t.shoulder), Y(view.v / 2 - r), X(lo), Y(view.v / 2 - at(lo))],
+            [X(t.shoulder), Y(view.v / 2 + r), X(hi), Y(view.v / 2 + at(hi))],
           ];
           return (
             <g key={key}>

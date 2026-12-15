@@ -189,7 +189,8 @@ export function worldHoles(b: Board): WorldHoleRow[] {
  * applies the model's point to the matched row.
  */
 export function sameHoles(a: Row, c: Row, board: Board): boolean {
-  if (a.face !== c.face || a.from !== c.from || a.diameter !== c.diameter || a.depth !== c.depth || a.count !== c.count) return false;
+  // A reamed row (fu 449) matches only a row reamed at its angle.
+  if (a.face !== c.face || a.from !== c.from || a.diameter !== c.diameter || a.depth !== c.depth || a.count !== c.count || a.taper !== c.taper) return false;
   const left = holeInstances(board, { id: 'a', ...a }).map((h) => h.centre);
   const right = holeInstances(board, { id: 'c', ...c }).map((h) => h.centre);
   for (const p of left) {

@@ -1,4 +1,5 @@
-import type { Board, Region } from './types';
+import type { Board, Dimension, Region, RoundTenon } from './types';
+import { shoulderAt, taperedTenons, tenonSlope, tenonValues } from './roundTenons';
 import { CUT_GEOMETRY_KEYS, pocketCells, pocketEdges, type Point, type Segment } from './cuts';
 import { withMates } from './camBolt';
 import { honouredHoles, openNotch } from './holeFaults';
@@ -51,6 +52,9 @@ export interface BodyFace {
   /** A face on a rectangular tenon's shoulder plane or one of its four section sides (apron tenons spec §3.2): the tenon's
    *  id, so the drawings can tag the joint's lines. Absent everywhere else. */
   rtenon?: string;
+  /** A face on a TAPERED round tenon's shoulder plane or one of its cone facets (fu 449, tapered sockets spec §5): the tenon's id.
+   *  Absent everywhere else. */
+  ttenon?: string;
 }
 
 /**
@@ -122,7 +126,7 @@ function ring(points: V3[], n: V3): V3[] {
  * clipped body from an untouched one. A face lying on the plane is kept as is
  * and no cap is added (the plane is already a face).
  */
-function clip(faces: BodyFace[], h: { n: V3; d: number }, tag: { cut?: string; curve?: string; runout?: 'lo' | 'hi'; profileEdge?: string; sweep?: number; overlap?: true; stop?: true; rtenon?: string }): BodyFace[] {
+function clip(faces: BodyFace[], h: { n: V3; d: number }, tag: { cut?: string; curve?: string; runout?: 'lo' | 'hi'; profileEdge?: string; sweep?: number; overlap?: true; stop?: true; rtenon?: string; ttenon?: string }): BodyFace[] {
   // Chunk c1: every vertex's g is `n0 * p[0] + n1 * p[1] + n2 * p[2] + d` — dot(h.n, p) + h.d, the same float — evaluated
   // as each edge is walked rather than kept in per-face arrays (re-evaluating gives the same number); sides, kept points,
   // crossings and cap points in the same order as before.
@@ -183,6 +187,7 @@ function clip(faces: BodyFace[], h: { n: V3; d: number }, tag: { cut?: string; c
       if (tag.overlap) capFace.overlap = true;
       if (tag.stop) capFace.stop = true;
       if (tag.rtenon !== undefined) capFace.rtenon = tag.rtenon;
+      if (tag.ttenon !== undefined) capFace.ttenon = tag.ttenon;
       out.push(capFace);
     }
   }
@@ -327,7 +332,50 @@ function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
       });
     }
   }
+  // TAPERED round tenons (fu 449, tapered sockets spec §5), last as rect tenons are: each body split at the shoulder plane (square
+  // to the length at `shoulderAt`), the stock's side kept whole, the end's side intersected with the cone's facets
+  // (`taperedTenonPlanes`), so every piece stays convex and inside the stock box. A body wholly on the stock's side keeps its
+  // object. A part with no tapered tenon never enters the loop.
+  for (const t of board.tenons ? taperedTenons(board) : []) {
+    const u = t.end === 'max' ? 1 : -1;
+    const s = shoulderAt(board, t);
+    const stock = { n: [-u, 0, 0] as V3, d: u * s };
+    const back = { n: [u, 0, 0] as V3, d: -u * s };
+    const tag = { ttenon: t.id };
+    const facets = taperedTenonPlanes(board, t);
+    bodies = bodies.flatMap((body) => {
+      const main = clip(body.faces, stock, tag);
+      if (main === body.faces) return [body];
+      const out: Body[] = main.length >= 4 ? [{ box: null, faces: main }] : [];
+      let end = clip(body.faces, back, tag);
+      for (const h of facets) { if (end.length === 0) break; end = clip(end, h, tag); }
+      if (end.length >= 4) out.push({ box: null, faces: end });
+      return out;
+    });
+  }
   return bodies;
+}
+
+/**
+ * A TAPERED round tenon's cone as `HOLE_SEGMENTS` half-spaces, inside `n·x + d ≥ 0` (fu 449, tapered sockets spec §5): facet j
+ * between ring angles θ_j and θ_{j+1} about the axis (the section's centre, along the length), inscribed in the cone of radius
+ * `ρ(x) = D/2 − k·u·(x − s)` (s the shoulder, u toward the tip, k `tenonSlope`): `c·ρ(x) − r̂·(p − axis) ≥ 0`, c = cos(π/n), r̂ the
+ * facet's mid direction — as `holes.ts`' `frustumPrismOf`, normalised. Every ring vertex lies on two facets' planes.
+ */
+function taperedTenonPlanes(board: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon): Plane[] {
+  const n = HOLE_SEGMENTS;
+  const c = Math.cos(Math.PI / n);
+  const u = t.end === 'max' ? 1 : -1;
+  const k = tenonSlope(t);
+  const s = shoulderAt(board, t);
+  const cy = board.width / 2, cz = board.thickness / 2;
+  const m = Math.hypot(1, c * k);
+  return Array.from({ length: n }, (_, j): Plane => {
+    const phi = (2 * Math.PI * (j + 0.5)) / n;
+    const ry = Math.cos(phi), rz = Math.sin(phi);
+    // c·D/2 − c·k·u·(x − s) − ry·(y − cy) − rz·(z − cz) ≥ 0
+    return { n: [(-c * k * u) / m, -ry / m, -rz / m], d: (c * (t.diameter / 2) + c * k * u * s + ry * cy + rz * cz) / m };
+  });
 }
 
 /**
@@ -1025,7 +1073,7 @@ export function curvedEdges(board: Board, bodies: readonly Body[], joins?: Smoot
   const sweptPair = sweptSmoothPair(board, swept);
   const profilePair = a2Pair && sweptPair ? (a: BodyFace, b: BodyFace) => a2Pair(a, b) || sweptPair(a, b) : a2Pair ?? sweptPair;
   // A round rect tenon's arc (fu 926, inv 16), the same rule as the plain path's.
-  const tenonPair = rectTenonSmoothPair(board);
+  const tenonPair = tenonSmoothPair(board);
   const smoothPair = profilePair && tenonPair ? (a: BodyFace, b: BodyFace) => profilePair(a, b) || tenonPair(a, b) : profilePair ?? tenonPair;
   // The fast path's section seams (above), decided by the swept rule alone: two section faces of one profile.
   const loops = new Map(swept.map((p) => [p.id, loopLength(board, swept, p.id)]));
@@ -1288,18 +1336,19 @@ function edgesOf(board: Board, bodies: () => readonly Body[], mortises: readonly
 }
 function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   // A built rectangular tenon (apron tenons spec §3.2) takes the bodies path: pocketEdges' grid knows only rectangular cuts.
-  if (board.angleCuts.length === 0 && !shapedPart(board) && builtRectTenons(board).length === 0) return pocketEdges(board);
+  if (board.angleCuts.length === 0 && !shapedPart(board) && builtRectTenons(board).length === 0 && taperedTenons(board).length === 0) return pocketEdges(board);
   const b = bodies();
   if (!shapedPart(board)) {
-    // A ROUND rect tenon's arc facets (fu 926, inv 16): no line between two of them, nor where a flat meets the first chord.
-    const pair = rectTenonSmoothPair(board);
+    // A ROUND rect tenon's arc facets (fu 926, inv 16), and a TAPERED round tenon's cone facets (fu 449): no line between two.
+    const pair = tenonSmoothPair(board);
     return (pair ? bodyEdges(b, undefined, undefined, pair) : bodyEdges(b)).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
   }
   const all: SmoothJoin[] = [];
   const edges = curvedEdges(board, b, all).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
   // A round rect tenon's suppressed facets are not a profile's joins (their one reader, `profileSilhouettes`, assumes a profile):
   // its silhouettes come from its own stadium (`rectTenonDrawing.ts`).
-  const joins = all.some((j) => j.f1.rtenon !== undefined || j.f2.rtenon !== undefined) ? all.filter((j) => j.f1.rtenon === undefined && j.f2.rtenon === undefined) : all;
+  const tenonFace = (f: BodyFace) => f.rtenon !== undefined || f.ttenon !== undefined;
+  const joins = all.some((j) => tenonFace(j.f1) || tenonFace(j.f2)) ? all.filter((j) => !tenonFace(j.f1) && !tenonFace(j.f2)) : all;
   if (joins.length > 0) joinsOf.set(b, deepFreeze(joins));
   return edges;
 }
@@ -1405,7 +1454,11 @@ export function geometryKey(board: Board): string {
   // appended ONLY when one builds, so every other part's key is byte for byte what it was. Built, never stored: whether a
   // tenon builds reads features this key does not (bands, mortises), and a faulted tenon's part IS its plain twin.
   const tenons = builtRectTenons(board);
-  const withTenons = tenons.length === 0 ? withSwept : `${withSwept}|rt:${tenons.map((t) => `${JSON.stringify(t.id)}:${rectTenonValues(t)}`).join(';')}`;
+  const withRect = tenons.length === 0 ? withSwept : `${withSwept}|rt:${tenons.map((t) => `${JSON.stringify(t.id)}:${rectTenonValues(t)}`).join(';')}`;
+  // A TAPERED round tenon (fu 449) builds no view curve, so the curves above do not carry it: its id and values, appended ONLY
+  // when one builds (a straight tenon is in its view curves).
+  const tapered = board.tenons ? taperedTenons(board) : [];
+  const withTenons = tapered.length === 0 ? withRect : `${withRect}|tt:${tapered.map((t) => `${JSON.stringify(t.id)}:${tenonValues(t)}`).join(';')}`;
   // Mortises (apron tenons spec §5.2): every stored one's id (its shape carries it, PartGeometry.mortises) and values,
   // appended ONLY when the part has one, so every other part's key is byte for byte what it was.
   if (!board.mortises || board.mortises.length === 0) return withTenons;
@@ -1486,6 +1539,26 @@ const ROUND_TENON_TURN = Math.cos((2 * Math.PI) / HOLE_SEGMENTS + 1e-9);
  * without a line. A square tenon's sides turn by 90° and never qualify; the shoulder and tip faces are not parallel to the axis.
  * Undefined for a part with no built round tenon, so its edges are byte for byte as before.
  */
+/**
+ * Both tenon smooth rules (inv 16): a round rect tenon's arc facets (`rectTenonSmoothPair`) and a TAPERED round tenon's cone
+ * facets (fu 449): two faces of one tapered tenon (the same `ttenon` tag) whose normals both lean off the length axis by the
+ * cone's facet slope (`|n_x| = c·k / √(1 + c²k²)`, 1e-9: the shoulder's cap, |n_x| = 1, and any end miter are not facets) and turn
+ * by at most one chord. Undefined for a part with neither, so its edges are byte for byte as before.
+ */
+function tenonSmoothPair(board: Board): ((a: BodyFace, b: BodyFace) => boolean) | undefined {
+  const rect = rectTenonSmoothPair(board);
+  const tapered = board.tenons ? taperedTenons(board) : [];
+  if (tapered.length === 0) return rect;
+  const c = Math.cos(Math.PI / HOLE_SEGMENTS);
+  const lean = new Map(tapered.map((t) => { const k = c * tenonSlope(t); return [t.id, k / Math.hypot(1, k)]; }));
+  const cone = (a: BodyFace, b: BodyFace) => {
+    if (a.ttenon === undefined || a.ttenon !== b.ttenon) return false;
+    const x = lean.get(a.ttenon);
+    return x !== undefined && Math.abs(Math.abs(a.n[0]) - x) <= 1e-9 && Math.abs(Math.abs(b.n[0]) - x) <= 1e-9
+      && a.n[0] * b.n[0] + a.n[1] * b.n[1] + a.n[2] * b.n[2] >= ROUND_TENON_TURN;
+  };
+  return rect ? (a, b) => rect(a, b) || cone(a, b) : cone;
+}
 function rectTenonSmoothPair(board: Board): ((a: BodyFace, b: BodyFace) => boolean) | undefined {
   if (!board.rectTenons || !builtRectTenons(board).some((t) => t.ends === 'round')) return undefined;
   return (a, b) => a.rtenon !== undefined && a.rtenon === b.rtenon && Math.abs(a.n[0]) <= 1e-9 && Math.abs(b.n[0]) <= 1e-9

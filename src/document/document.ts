@@ -15,7 +15,7 @@ import { nextId } from './ids';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, BAND_KINDS, CORNER_RULES, canonicalBands } from './bandModel';
 import { canonicalHardware, HARDWARE_COUNT_MAX, PACK_SIZE_MAX, rememberedFor } from './hardwareModel';
 import { ANGLE_KINDS, deriveKind } from './angleCuts';
-import { HOLE_COUNT_MAX, headProblem, openPlain } from './holes';
+import { HOLE_COUNT_MAX, headProblem, openPlain, taperPlain, validTaper } from './holes';
 import { withTenons } from './roundTenons';
 import { withRectTenons } from './rectTenons';
 import { withMiterSlots } from './miterSlots';
@@ -49,7 +49,7 @@ export { HOLE_COUNT_MAX, HOLE_EPS, headReach, acrossOf, axialOffset, bodyPlanes,
 export type { Hole, HeadKind, Plane } from './holes';
 export { isTilted, retilt, tiltDegrees, withinTiltBound } from './holeTilt';
 
-export { boredDiameter, legsUnder, orphanSockets, staleSocketOf, socketStale } from './legSockets';
+export { boredDiameter, boredTaper, legsUnder, orphanSockets, staleSocketOf, socketStale } from './legSockets';
 export { CURVE_EPS, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, curveValues, uvDims, curveOutline, localSegments, arcChords, curveFaults, archCurve, archFields, bowCurve, bowFields, cornerCurve, cornerFields, deriveCurveKind, curveAs, curveKindChoice, defaultArch, defaultNotch, defaultBow, defaultCorner, defaultCorners } from './curves';
 export type { P2, LocalArc, CurveKindChoice } from './curves';
 export { DEFAULT_PROFILE_EDGE, PROFILE_EDGES, PROFILE_KINDS, defaultProfile, profileAsymmetric, profileFields, profileOf, profileFromFields, profileToFields, geometryBoard } from './profiles';
@@ -490,7 +490,13 @@ export type { Section, SectionAxis } from './section';
  * a word; every notch then loads as a `breaks-out` fault and the next autosave erases the flag for good. So a v69 file must be
  * refused by a v68 build.
  */
-export const CURRENT_VERSION = 69;
+/**
+ * v70 (fu 449, tapered sockets spec §3): a plain hole row (no head, point or open edge) and a round tenon may carry `taper`, the
+ * included angle in degrees (`0 < taper ≤ 20`): a reamed socket and its tapered tenon. No step. Harm a v69 build would do:
+ * `validateHoleRows` and `validateTenons` rebuild key by key and drop `taper` without a word, so the joint draws straight, Bore
+ * leg sockets re-bores from the top, and the next autosave erases the angle. So a v70 file must be refused by a v69 build.
+ */
+export const CURRENT_VERSION = 70;
 
 export class DocumentError extends Error {
   /**
@@ -833,10 +839,14 @@ function validateHoleRows(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     };
     if (headProblem(row) !== null) continue;
     const open: Pick<HoleRow, 'open'> = r.open === true && openPlain(row) ? { open: true } : {};
+    // Schema 70 (tapered sockets spec §9, fu 449): a present `taper` must be `validTaper`, else the ROW is dropped (the size
+    // rule); on a row that is not `taperPlain` (a head, a point, an open edge) it is a STRAY key, dropped, the row kept.
+    if (r.taper !== undefined && !validTaper(r.taper)) continue;
+    const taper: Pick<HoleRow, 'taper'> = r.taper !== undefined && taperPlain({ ...row, ...open }) ? { taper: r.taper as number } : {};
     out.push({
       id: takeId(r.id, seen), face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
-      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...plug, ...plugWood, ...exitPlug, ...open,
+      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...plug, ...plugWood, ...exitPlug, ...open, ...taper,
     });
   }
   return out;
@@ -865,8 +875,10 @@ function validateTenons(raw: unknown, seen: Set<string>): RoundTenon[] | undefin
     if (!positive(t.diameter) || !positive(t.length) || ends.has(t.end)) continue;
     // A present `depth` (fu 479, v51) must be finite and > 0, else the tenon is dropped (as a dovetail's bad `lap`).
     if (t.depth !== undefined && !positive(t.depth)) continue;
+    // A present `taper` (fu 449, v70) must be `validTaper`, else the tenon is dropped.
+    if (t.taper !== undefined && !validTaper(t.taper)) continue;
     ends.add(t.end);
-    out.push({ id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length, ...(t.depth !== undefined ? { depth: t.depth as number } : {}) });
+    out.push({ id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length, ...(t.depth !== undefined ? { depth: t.depth as number } : {}), ...(t.taper !== undefined ? { taper: t.taper as number } : {}) });
   }
   return out.length ? withTenons({} as Pick<Board, 'tenons'>, out).tenons : undefined;
 }

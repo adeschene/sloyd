@@ -9,7 +9,7 @@ import { angleCutRemovesNothing, keptHalfSpace } from './angleCuts';
 import { featureTag } from './featureKeys';
 import { miterSlotsOf } from './miterSlots';
 import { isBiscuitSlot } from './biscuitModel';
-import { rectTenonSilhouettes } from './rectTenonDrawing';
+import { rectTenonSilhouettes, taperedEdgeLift, taperedTenonSilhouettes } from './rectTenonDrawing';
 import { curveDrawEdges, curveEdgeLifts, ownWoodLift, profileSilhouettes, silhouetteLines } from './curveDrawing';
 import { sectionAxisIndex, sectionCaps, SECTION_EPS, type Section } from './section';
 import { geometryBoard, shapedPart } from './profiles';
@@ -17,7 +17,7 @@ import { BAND_SIDES, bandFaults, glueLines, sameSide } from './banding';
 import { glueSeams } from './glueSeams';
 import { faceOutline, sideStretch } from './profilePath';
 import { leanMap, leans } from './lean';
-import { builtTenons, endCutOf, hasTenons, onTenonSurface, tenonHolding, tenonOfViewCurve } from './roundTenons';
+import { builtTenons, endCutOf, hasTenons, onTenonSurface, taperedTenons, tenonHolding, tenonOfViewCurve } from './roundTenons';
 import { builtRectTenons, onRectTenonSurface } from './rectTenons';
 import { builtDovetails, dovetailJRabbetSource, dovetailJStrips, dovetailTagZone, jointLineOf } from './dovetails';
 import { fingerSets, fingerSetZone } from './boxJoints';
@@ -352,12 +352,17 @@ function partSegments(b: Board, toward: readonly number[], bandTypes?: readonly 
   const leanLift = leanLifts(b, toward);
   const rectTag = rectTenonTagger(b);
   if (!shapedPart(b)) {
+    const taper = b.tenons ? taperedTenons(b).length > 0 : false;
     return partGeometry(b).edges.map(([p, q]) => {
       const lp = local(p);
       const lq = local(q);
-      const lift = leanLift?.(lp, lq);
+      // A TAPERED round tenon's own edges (fu 449; it builds as bodies, so its part takes this path): the tenon's tag, a mitered
+      // tip's ring keeping its miter's (ruling T6a), and the cone's own-wood lift (`taperedEdgeLift`).
+      const tapered = taper ? tenonHolding(b, lp, lq) : null;
+      const lift = tapered ? taperedEdgeLift(b, tapered, lp, lq) : leanLift?.(lp, lq);
       return withTag(lift ? { A: toWorld(b, p), E: toWorld(b, q), lift } : { A: toWorld(b, p), E: toWorld(b, q) },
-        angleTag(b, lp, lq) ?? rectTag?.(lp, lq) ?? (planes.length ? bandTag(planes, lp, lq) : undefined) ?? (zones.length ? zoneTag(zones, lp, lq) : undefined));
+        tapered ? tenonEdgeTag(b, lp, lq) ?? featureTag(b.id, 'tenon', tapered.id)
+          : angleTag(b, lp, lq) ?? rectTag?.(lp, lq) ?? (planes.length ? bandTag(planes, lp, lq) : undefined) ?? (zones.length ? zoneTag(zones, lp, lq) : undefined));
     });
   }
   const W = (p: readonly number[]) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
@@ -507,6 +512,8 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       ...profileSilhouettes(b, view.toward).map(({ curve, ...s }) => ({ ...s, feature: featureTag(b.id, 'curve', curve) })),
       // A round rect tenon's side (fu 926, spec §7): its silhouette generators from its own stadium, tagged as the tenon.
       ...rectTenonSilhouettes(b, view.toward).map(({ A, E, lift, id }) => ({ A, E, lift, feature: featureTag(b.id, 'tenon', id) })),
+      // A TAPERED round tenon's side (fu 449): its silhouette generators from its own cone, tagged as the tenon.
+      ...taperedTenonSilhouettes(b, view.toward).map(({ A, E, lift, id }) => ({ A, E, lift, feature: featureTag(b.id, 'tenon', id) })),
       // Edge banding chunk 2 (Q4/Q5): a solid band's glue lines, board-local through `toWorld` (inv 44), in this one pass.
       ...(bandTypes ? glueLines(b, bandTypes).map(({ a, b: e, type }) => ({ A: toWorld(b, a), E: toWorld(b, e), feature: featureTag(b.id, 'band', type) })) : []),
       // A stored glue-up's seams (glue seams spec §6, fu 562): the same pass and occluders, kept apart below; none on any other part.

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useStore, HOLE_OPEN_NOT_PLAIN, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../store/store';
+import { useStore, HOLE_OPEN_NOT_PLAIN, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, TAPER_BOUND, TAPER_NOT_PLAIN, headRefusal } from '../store/store';
 import { formatLength, isMetric, type Units } from '../units/length';
-import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultBoltAndNut, exitDefault, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
+import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultBoltAndNut, exitDefault, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, boredTaper, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo, boltFitText, boltUseLabel } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
 import { pointHonoured, pointRefusal, rowEntry, type PointRefusal } from '../document/holeFaults';
-import { openPlain } from '../document/holes';
+import { openPlain, taperPlain, validTaper } from '../document/holes';
 import { camLockEndWord } from '../document/camJoint';
 import { leans, slopeOf } from '../document/lean';
 import { staleTenonOf } from '../document/tenonJoints';
@@ -71,6 +71,12 @@ function cleanHead(r: HoleRow): HoleRow {
 function cleanOpen(r: HoleRow): HoleRow {
   if (r.open !== undefined) return r;
   const { open: _o, ...rest } = r;
+  return rest;
+}
+/** Tapered sockets spec §3 (fu 449): `taper` is stored only above 0; a blank or 0 patches it to undefined, written without the key. */
+function cleanTaper(r: HoleRow): HoleRow {
+  if (r.taper !== undefined && r.taper !== 0) return r;
+  const { taper: _t, ...rest } = r;
   return rest;
 }
 /** A point key is stored only as `true` or `'brad'` (pointed bottoms spec §3, brad-point spec §2): Flat patches it to
@@ -172,7 +178,7 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
     // Angled holes §3.1 (ruling T2c, final review F2): an edit of the row's frame keeps the bit's board-local line (or
     // squares it for a new face); a typed tilt is written by its own field, never re-derived.
     if (FRAME_KEYS.some((k) => next[k] !== row[k])) next = retilt(row, next);
-    next = cleanOpen(cleanPoint(cleanHead(cleanTilt(next))));
+    next = cleanTaper(cleanOpen(cleanPoint(cleanHead(cleanTilt(next)))));
     // The store's ONE bound, judged first so a steep pair reads as the bound, not as whatever fault it would cause.
     if (!withinTiltBound(next.tiltAlong ?? 0, next.tiltAcross ?? 0)) return HOLE_TILT_PAST_BOUND;
     // The store's head rules (counterbores spec §3.2), before the fault check: a head the loader would drop is never
@@ -184,6 +190,11 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
     // cam pair's row or on a bore entering through an end cut is refused with the same words (those need the part).
     if (next.open === true && !openPlain(next)) return HOLE_OPEN_NOT_PLAIN;
     if (next.open === true && row.open !== true && (camRowIds(board).has(row.id) || rowEntry(board, next) !== null)) return HOLE_OPEN_NOT_PLAIN;
+    // Tapered sockets spec §8 (fu 449), before the fault check (a point added to a reamed bore reads as this, not as the fault it
+    // would cause): the store's plain-row rule, and a cam pair's row (that needs the part) in the same words. The bound is the
+    // store's alone: an out-of-bound taper is no cone (`holeInstances`), so it can add no fault to read first.
+    if (next.taper !== undefined && !taperPlain(next)) return TAPER_NOT_PLAIN;
+    if (next.taper !== undefined && row.taper === undefined && camRowIds(board).has(row.id)) return TAPER_NOT_PLAIN;
     // Unticking `Open at the edge` is never refused (spec §7): a hole that crosses its edge keeps its place, its breakout a note.
     const unopening = row.open === true && next.open === undefined;
     // Ruling R5: a single hole becoming a row gets a real pitch in the SAME edit (Every is hidden at count 1, and a
@@ -304,6 +315,10 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
         </div>
         {row.depth !== 'through' && (
           <DimensionField label="Depth" value={row.depth} units={units} format={diameterText} onCommit={(depth) => field({ depth })} />
+        )}
+        {/* Tapered sockets spec §8 (fu 449): a plain row may be reamed; 0 (or blank) is straight. */}
+        {(taperPlain(row) || row.taper !== undefined) && (
+          <AngleField label="Taper" value={row.taper ?? 0} min0 onCommit={(taper) => field({ taper: taper === 0 ? undefined : taper })} />
         )}
         {honoured && (
           <div className="field">
@@ -491,6 +506,9 @@ export function Holes({ board, hardwareLibrary = NO_LIBRARY }: { board: Board; h
   const legs = useMemo(() => (isLeaning ? [] : legsUnder(worldParts(doc), board)), [doc, board, isLeaning]);
   // The field starts at the sockets already bored, when they agree (fu 453: a press re-bores every socket at it), else 1".
   const [socketDiameter, setSocketDiameter] = useState(() => boredDiameter(board, legs) ?? 1);
+  // Fu 449 (tapered sockets spec §7): one taper per seat, starting from the sockets already bored (`boredTaper`), so a press
+  // never un-reams by accident; 0 is straight.
+  const [socketTaper, setSocketTaper] = useState(() => boredTaper(board, legs) ?? 0);
   const stale = useMemo(() => {
     if (legs.length === 0) return [];
     const names = displayNames(doc);
@@ -576,13 +594,15 @@ export function Holes({ board, hardwareLibrary = NO_LIBRARY }: { board: Board; h
       {staleTenons.map((n) => <p key={`tenon-${n.id}`} className="field-note" role="status">{n.text}</p>)}
       {legs.length > 0 && (
         <div className="field-grid field-grid-2">
-          <DimensionField label="Socket diameter" value={socketDiameter} units={units} format={(v) => holeLengthText(v, units, 'diameter')}
+          <DimensionField label={socketTaper > 0 ? 'Socket diameter (at the underside)' : 'Socket diameter'} value={socketDiameter} units={units} format={(v) => holeLengthText(v, units, 'diameter')}
             onCommit={(d) => { setSocketDiameter(d); }} onErrorChange={setDiameterRefused} />
+          <AngleField label="Taper" value={socketTaper} min0
+            onCommit={(t) => { if (t !== 0 && !validTaper(t)) return TAPER_BOUND; setSocketTaper(t); }} />
           <div className="field">
             <label htmlFor={`tenon-legs-${board.id}`}>Tenon the legs (replaces their top tenons)</label>
             <input id={`tenon-legs-${board.id}`} type="checkbox" checked={tenonLegs} onChange={(e) => setTenonLegs(e.target.checked)} />
           </div>
-          <button className="add-cut" disabled={diameterRefused} onClick={() => show(boreLegSockets(board.id, socketDiameter, tenonLegs))}>Bore leg sockets</button>
+          <button className="add-cut" disabled={diameterRefused} onClick={() => show(boreLegSockets(board.id, socketDiameter, tenonLegs, socketTaper))}>Bore leg sockets</button>
         </div>
       )}
       {error && <p className="field-error" role="alert">{error}</p>}

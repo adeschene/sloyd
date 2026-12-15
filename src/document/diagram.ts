@@ -1,5 +1,5 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
-import { camGroove, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
+import { camGroove, coneSilhouettes, farRadius, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
 import { cutEntry, honouredHoles, openNotch, slideToCut, type CutEntry } from './holeFaults';
@@ -11,7 +11,7 @@ import { formatLengthBare, type Units } from '../units/length';
 import { angleCutsThatRemoveStock, keptHalfSpace, throughOf } from './angleCuts';
 import { angleLine } from './angleText';
 import { curveOutline, spanOf, squareSpan, twiceArea, uvDims } from './curves';
-import { builtTenons, endCutOf, shoulderAt } from './roundTenons';
+import { builtTenons, endCutOf, shoulderAt, tenonSlope, tenonTip } from './roundTenons';
 import { curveLineEntries } from './curveText';
 import { DRAWING_CURVE_TOLERANCE, DRAWING_CURVE_SEGMENTS_MAX } from './curveDrawing';
 import { fingerSets, type FingerSet } from './boxJoints';
@@ -137,10 +137,10 @@ export interface DiagramHoleSide {
 }
 
 /** A tilted bore's entry or exit ellipse (DiagramHole's doc): the view draws `hi` horizontal, `vi` vertical. */
-function tiltedEllipse(h: Hole, hi: number, vi: number): { rx: number; ry: number; rot: number } {
+function tiltedEllipse(h: Hole, hi: number, vi: number, r = h.radius): { rx: number; ry: number; rot: number } {
   let rot = (Math.atan2(h.bit[vi]!, h.bit[hi]!) * 180) / Math.PI - 90;
   if (rot <= -90) rot += 180;
-  return { rx: h.radius, ry: h.radius * Math.hypot(h.bit[0], h.bit[1], h.bit[2]), rot };
+  return { rx: r, ry: r * Math.hypot(h.bit[0], h.bit[1], h.bit[2]), rot };
 }
 
 /**
@@ -226,6 +226,10 @@ export interface DiagramTenon {
    * tenon carries.
    */
   tip?: [number, number];
+  /** A TAPERED tenon (fu 449): its slope (radius lost per inch from the shoulder, `tenonSlope`) and its tip's diameter (`tenonTip`).
+   *  A side view draws each side from the shoulder's radius to the radius at its stop; an end view the tip's circle inside the
+   *  shoulder's. Absent on a straight tenon. */
+  taper?: { slope: number; tip: number };
 }
 
 /** A side view's tip stations for a tenon on a mitered end (`DiagramTenon.tip`): each side's generator against the miter's
@@ -238,9 +242,12 @@ function tipStations(b: Board, t: RoundTenon, vertical: Dimension): [number, num
   const vi = DIMENSION_ORDER.indexOf(vertical);
   const di = 3 - vi;                          // the view's depth axis (length is 0; width 1, thickness 2)
   const depth = DIMENSION_ORDER[di]!;
-  const at = (v: number) => -(h.d + h.n[vi]! * v + h.n[di]! * (b[depth] / 2)) / h.n[0];
+  // A side's generator at the section's centre in depth: v = c + sg·ρ(x), ρ(x) = r − k·u·(x − s) (k = 0 straight; fu 449), which is
+  // linear in x, so n·p + d = 0 solves for x: x·(n_0 − sg·n_v·k·u) = −(d + n_d·D/2 + n_v·(c + sg·(r + k·u·s))).
   const c = b[vertical] / 2, r = t.diameter / 2;
-  return [at(c - r), at(c + r)];
+  const k = tenonSlope(t), u = t.end === 'max' ? 1 : -1, s = shoulderAt(b, t);
+  const at = (sg: number) => -(h.d + h.n[di]! * (b[depth] / 2) + h.n[vi]! * (c + sg * (r + k * u * s))) / (h.n[0] - sg * h.n[vi]! * k * u);
+  return [at(-1), at(1)];
 }
 
 /** A curve's waste outline seen down its `through`, clipped to the face, board inches. */
@@ -607,8 +614,10 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       } else if (tiltedHole(h)) {
         // The exit ellipse sits `reach` along the bit: T·tan θ along the tilt (angled holes spec §8).
         const k = view === exit ? h.reach : 0;
-        view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]! + k * h.bit[hi]!, v: h.centre[vi]! + k * h.bit[vi]!, r: h.radius, ...tiltedEllipse(h, hi, vi) });
-      } else view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: h.radius, ...(openNotch(board, h) ? { open: true as const } : {}), ...(h.head && view === entry ? { headR: h.head.radius } : h.exit && view === exit ? { headR: h.exit.radius } : {}) });
+        // A reamed bore's exit (fu 449) at its far radius on the axis: schematic, the ellipse round the axis crossing.
+        const rad = view === exit ? farRadius(h) : h.radius;
+        view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]! + k * h.bit[hi]!, v: h.centre[vi]! + k * h.bit[vi]!, r: rad, ...tiltedEllipse(h, hi, vi, rad) });
+      } else view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: view === exit ? farRadius(h) : h.radius, ...(openNotch(board, h) ? { open: true as const } : {}), ...(h.head && view === entry ? { headR: h.head.radius } : h.exit && view === exit ? { headR: h.exit.radius } : {}) });
       mark(view, r);
     }
   }
@@ -686,6 +695,22 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         }
       }
       const bottomAt = h.through || paired ? null : axisIsH ? (h.dir > 0 ? 'hmax' : 'hmin') : (h.dir > 0 ? 'vmax' : 'vmin');
+      // A reamed bore (fu 449, tapered sockets spec §4), square or tilted: the band is the cone's two silhouettes seen along the
+      // view's normal (`coneSilhouettes`, Plans' own), `[mouth₊, far₊, far₋, mouth₋]` in (axial, lateral).
+      const cone = h.taper !== undefined && !mate && !(board.angleCuts.length > 0 && cutEntry(board, h)) ? (() => {
+        const d = DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal);
+        const toward: [number, number, number] = [0, 0, 0]; toward[3 - a - d] = 1;
+        const g = coneSilhouettes(h, toward);
+        if (g.length !== 2) return null;
+        const at = (p: readonly number[]) => (axisIsH ? [p[a]!, p[d]!] : [p[d]!, p[a]!]) as [number, number];
+        return [at(g[0]![0]), at(g[0]![1]), at(g[1]![1]), at(g[1]![0])] as NonNullable<DiagramHoleSide['quad']>;
+      })() : null;
+      if (cone) {
+        const box = (i: 0 | 1): Span => [Math.min(...cone.map((p) => p[i])), Math.max(...cone.map((p) => p[i]))];
+        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: cone });
+        mark(view, r);
+        continue;
+      }
       if (tiltedHole(h)) {
         const d = DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal);
         const quad = tiltedBand(h, a, d, board.angleCuts.length > 0 ? cutEntry(board, h) : null).map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
@@ -841,7 +866,8 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       if (here.length === 0) continue;
       v.tenons = here.map((t) => {
         const tip = v.face === 'length' ? null : tipStations(stored, t, v.vertical);
-        return { end: t.end, diameter: t.diameter, shoulder: shoulderAt(stored, t), ...(tip ? { tip } : {}) };
+        return { end: t.end, diameter: t.diameter, shoulder: shoulderAt(stored, t), ...(tip ? { tip } : {}),
+          ...(t.taper !== undefined ? { taper: { slope: tenonSlope(t), tip: tenonTip(t) } } : {}) };
       });
     }
   }

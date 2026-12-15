@@ -3,7 +3,7 @@ import { holeFaults } from './holeFaults';
 import type { V3 } from './angleCuts';
 import { depthAt } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
-import { builtTenons, endCutOf, sameTenon, shoulderAt, tenonAt } from './roundTenons';
+import { builtTenons, endCutOf, sameTenon, shoulderAt, tenonAt, tenonSlope } from './roundTenons';
 import { boreAlongAxis, boreEnds, partAxis } from './legSockets';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
@@ -87,14 +87,25 @@ export function tipFarthest(b: Board, t: RoundTenon): number {
  *    one), never the centre alone. A through bore takes
  *    any tenon. A blind bore that opens AWAY from the tenon never passes 5 and 6 together (its bottom is the bore's near
  *    end: entering by more than TOUCH puts the tip that far past it), so no separate direction test is needed;
+ * 3a. a REAMED joint (fu 449, tapered sockets spec §6) instead: both halves tapered at one angle (1e-9; a straight half and a
+ *    tapered one never), the socket opening toward the shoulder, the shoulder outside the mouth (`TOUCH`), and the tenon's
+ *    diameter where the axis crosses the mouth within `SEAT_TOL` of the socket's `diameter` (checked after 5);
  * 7. the bore is FAULT-FREE (`holeFaults`, code review R10, the user's ruling 2026-11-24): a socket whose fault was kept after a
  *    later edit (inv 50) holds nothing, as a faulted mortise holds nothing (`seatedInMortise`). Asked LAST, so it runs only
  *    for a bore every geometric condition already seats.
  */
+/** Inches: how far a reamed tenon's diameter at the socket's mouth may miss the socket's and still seat (fu 449, tapered sockets
+ *  spec §6: a shop fit, the reamer's and the cutter's own slop; covers Bore leg sockets' 1/64" shoulder rounding). */
+const SEAT_TOL = 1 / 64;
+
 export function seatedIn(a: Board, t: RoundTenon, b: Board, row: HoleRow): boolean {
   if (a === b || a.id === b.id || row.count !== 1 || row.head !== undefined) return false; // a headed bore is not a tenon's seat
   if (camRowIds(b).has(row.id)) return false; // nor is the bolt (or cam) of a recognised cam pair (cam-and-bolt §6.4)
-  if (Math.abs(row.diameter - t.diameter) > EPS) return false;
+  // Fu 449 (tapered sockets spec §6): a reamed joint is both halves or neither, at one angle; a straight pair matches exactly.
+  const tapered = t.taper !== undefined || row.taper !== undefined;
+  // (A valid taper is > 0, so a straight half, read as 0, never matches a tapered one.)
+  if (tapered && Math.abs((t.taper ?? 0) - (row.taper ?? 0)) > EPS) return false;
+  if (!tapered && Math.abs(row.diameter - t.diameter) > EPS) return false;
   if (!builtTenons(a).some((x) => x === t || (x.id === t.id && sameTenon(x, t)))) return false;
   if (!boreAlongAxis(b, row, partAxis(a))) return false;
   const out = outward(a, t);
@@ -103,6 +114,9 @@ export function seatedIn(a: Board, t: RoundTenon, b: Board, row: HoleRow): boole
   const tip = along(onAxis(a, tipFarthest(a, t)));
   const [mouth, far] = boreEnds(b, row).map(along) as [number, number];
   if (Math.min(tip, Math.max(mouth, far)) - Math.max(0, Math.min(mouth, far)) <= TOUCH) return false;
+  // A reamed joint (fu 449): the socket opens toward the shoulder (its cone narrows as the tenon's does), the shoulder outside
+  // its mouth, and the tenon's diameter where the axis crosses the mouth within SEAT_TOL of the socket's.
+  if (tapered && (mouth > far || mouth < -TOUCH || Math.abs(t.diameter - 2 * tenonSlope(t) * mouth - row.diameter) > SEAT_TOL)) return false;
   if (row.depth !== 'through' && tip > far + TOUCH) return false;
   return holeFaults(b, row).length === 0;
 }
@@ -160,7 +174,7 @@ export function withoutTenon(faces: BodyFace[][], b: Board, t: RoundTenon): Body
 
 /**
  * Whether tenon `t` of `a`, not seated in `b`, runs where one of `b`'s single bores is (spec §5.2's hint): a bore on its
- * axis (any diameter) that it enters by more than `TOUCH`, or one of its diameter on another line whose axis segment
+ * axis (any diameter) that it enters by more than `TOUCH`, or one of its diameter (a reamed one: of its angle, fu 449) on another line whose axis segment
  * comes within the two radii of the tenon's (the two cylinders can meet). A bore elsewhere in `b` is not "there".
  */
 export function tenonMeetsBore(a: Board, t: RoundTenon, b: Board): boolean {
@@ -177,7 +191,11 @@ export function tenonMeetsBore(a: Board, t: RoundTenon, b: Board): boolean {
       const [sm, sf] = [along(m), along(f)];
       return Math.min(tip, Math.max(sm, sf)) - Math.max(0, Math.min(sm, sf)) > TOUCH;
     }
-    return Math.abs(row.diameter - t.diameter) <= EPS && segmentDistance(shoulder, tipPoint, m, f) < (row.diameter + t.diameter) / 2;
+    // A reamed pair (fu 449, spec §6) never shares a diameter (the socket's is its mouth's, the tenon's its shoulder's): it
+    // matches by ONE angle, as `seatedIn` does; a straight pair by diameter, as before.
+    const tapered = t.taper !== undefined || row.taper !== undefined;
+    const mate = tapered ? Math.abs((t.taper ?? 0) - (row.taper ?? 0)) <= EPS : Math.abs(row.diameter - t.diameter) <= EPS;
+    return mate && segmentDistance(shoulder, tipPoint, m, f) < (row.diameter + t.diameter) / 2;
   });
 }
 
