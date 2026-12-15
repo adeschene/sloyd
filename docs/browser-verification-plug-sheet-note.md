@@ -18,4 +18,4 @@ is plugged).
 | 4 | Part material Maple | no note; Plug wood still shown | PASS |
 | 5 | Part material MDF; reload; select the part | the note names MDF | PASS. `MDF is a sheet, not solid wood: pick a solid wood for the plugs.`, role `status` |
 
-Test project `fu 1097 plug sheet note check` left in place on dev (its part is now MDF). Owed: merge and deploy on the user's word.
+Test project `fu 1097 plug sheet note check` left in place on dev (its part is now MDF). Merged `2f14ade9` and DEPLOYED 2026-12-15 (`index-tt9FaAYj.js`). Owed: nothing.

@@ -9749,3 +9749,12 @@ design-check hint comparing diameters a reamed pair never shares: all fixed and 
 fitted 1-1/64" shoulder printed `1"` (the document's 1/16" precision): a tapered tenon's diameters now print at 1/64" at least.
 In-page store reads need the app's own `?t=` module URL; the canvas takes wheel and pointer events dispatched in-page. Merged
 `eecf5dd6`, DEPLOYED as `index-BWnoeNEJ.js`.
+
+## fu 1097: the sheet-good plug note (2026-12-15)
+
+With nothing asked-for open, Claude proposed fu 1097 as the next task. When no `Plug wood` is picked, the plugs take the part's own
+wood (`plugsOf`), and a plywood or MDF part's plugs were listed as the sheet, which no plug cutter can turn into a face-grain plug.
+The user approved fu 1072's peg-note wording for plugs. `plugSheetNote` (`plugText.ts`) shows under `Plug wood` at either end while
+unpicked (or the pick is no longer in the catalog) on a part that is not solid wood. It is a note only. Four mutations were killed.
+The browser check (5/5) was read from the DOM because this window's screenshots came back black. Merged `2f14ade9`, DEPLOYED as
+`index-tt9FaAYj.js`; verified by curl.
