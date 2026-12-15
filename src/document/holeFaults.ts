@@ -5,7 +5,8 @@ import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners, camRowIds } from './camBolt';
-import { HOLE_EPS, boardHoles, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole } from './holes';
+import { clipSegment } from './hulls';
+import { HOLE_EPS, boardHoles, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -377,7 +378,13 @@ export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
  *  entering bore's far loop is its bottom disc square to the bit (`holeBottom`, as `holeRims`): an entering bore is blind. */
 export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
   const e = cutEntry(board, h);
-  if (!e) return holeRims(h);
+  if (!e) {
+    // Open holes spec §5 (fu 331): an open notch's rims clipped to the stock (no arc in air), and its side-face lines.
+    const edge = openNotch(board, h);
+    if (!edge) return holeRims(h);
+    const box = boxPlanes(board);
+    return [...holeRims(h).flatMap(([a, b]) => { const c = clipSegment(box, a, b); return c ? [c] : []; }), ...notchLines(board, h, edge)];
+  }
   const loop = (r: V3[]) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]);
   return [...loop(holeRing(h, 0).map((p) => slideToCut(e, h, p))), ...loop(tiltedHole(h) ? holeBottom(h) : holeRing(h, h.depth))];
 }
@@ -617,6 +624,46 @@ export function openNotch(board: Board, h: Hole): { dim: Dimension; side: CutFro
   const e = edges[0]!;
   const c = h.centre[DIMENSION_ORDER.indexOf(e.dim)]!;
   return c >= -HOLE_EPS && c <= board[e.dim] + HOLE_EPS ? e : null;
+}
+
+/** The stock box as kept half-spaces (`n·p + d ≥ 0` inside): an open notch's lines are clipped to it (spec §5). */
+function boxPlanes(board: Pick<Board, Dimension>): Plane[] {
+  return DIMENSION_ORDER.flatMap((d, i) => {
+    const lo: V3 = [0, 0, 0]; lo[i] = 1;
+    const hi: V3 = [0, 0, 0]; hi[i] = -1;
+    return [{ n: lo, d: 0 }, { n: hi, d: board[d] }];
+  });
+}
+
+/**
+ * An open notch's own lines on the side face it opens through (open holes spec §5, inv 16): where the drawn 48-gon mouth ring
+ * and far ring cross the edge's plane, an AXIAL line per side from mouth to far ring, and (stopped) the floor's chord between
+ * the far ring's two crossings. A through notch has no chord: its far face's edge across the notch is air, like the mouth's.
+ * Each ring is drawn polygon, so these lines meet the clipped rims exactly.
+ */
+export function notchLines(board: Board, h: Hole, edge: { dim: Dimension; side: CutFrom }): [V3, V3][] {
+  const i = DIMENSION_ORDER.indexOf(edge.dim);
+  const at = edge.side === 'min' ? 0 : board[edge.dim];
+  const inside = (p: V3) => (edge.side === 'min' ? p[i]! - at : at - p[i]!);
+  const crossings = (ring: V3[]): V3[] => {
+    const out: V3[] = [];
+    ring.forEach((p, k) => {
+      const q = ring[(k + 1) % ring.length]!;
+      const sp = inside(p), sq = inside(q);
+      if ((sp >= 0) === (sq >= 0)) return;
+      const t = sp / (sp - sq);
+      const x: V3 = [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]), p[2] + t * (q[2] - p[2])];
+      x[i] = at;
+      out.push(x);
+    });
+    return out;
+  };
+  const mouth = crossings(holeRing(h, 0));
+  const far = crossings(holeRing(h, h.depth));
+  if (mouth.length !== 2 || far.length !== 2) return [];
+  const lines: [V3, V3][] = [[mouth[0]!, far[0]!], [mouth[1]!, far[1]!]];
+  if (!h.through) lines.push([far[0]!, far[1]!]);
+  return lines;
 }
 
 /** A tilted bore (exact, spec §6.3): per in-plane dimension i, the bore's extent is its two end curves' — the mouth
