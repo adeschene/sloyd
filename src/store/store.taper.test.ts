@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from '../document/document';
 import type { Board, HoleRow, RoundTenon } from '../document/types';
-import { TAPER_BOUND, TAPER_NOT_PLAIN, useStore } from './store';
+import { TAPER_NOT_PLAIN, useStore } from './store';
+
+/** The bound's words, verbatim (the store keeps them private). */
+const TAPER_BOUND = 'A taper must be between 0° and 20°.';
 
 // fu 449, tapered sockets spec §3, §8: the store refuses a taper on a headed, pointed or open row, and out of bound.
 const ROW: HoleRow = {
@@ -19,7 +22,6 @@ describe('the store and a taper (spec §8)', () => {
 
   it('the words', () => {
     expect(TAPER_NOT_PLAIN).toBe('Only a plain hole can be tapered: no head, point or open edge, and not half of a cam pair.');
-    expect(TAPER_BOUND).toBe('A taper must be between 0° and 20°.');
   });
   it('a taper is added and edited; 0 or undefined leaves no key', () => {
     setup([]);

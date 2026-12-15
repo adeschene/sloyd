@@ -11,7 +11,7 @@ import { formatLengthBare, type Units } from '../units/length';
 import { angleCutsThatRemoveStock, keptHalfSpace, throughOf } from './angleCuts';
 import { angleLine } from './angleText';
 import { curveOutline, spanOf, squareSpan, twiceArea, uvDims } from './curves';
-import { builtTenons, endCutOf, shoulderAt } from './roundTenons';
+import { builtTenons, endCutOf, shoulderAt, tenonSlope, tenonTip } from './roundTenons';
 import { curveLineEntries } from './curveText';
 import { DRAWING_CURVE_TOLERANCE, DRAWING_CURVE_SEGMENTS_MAX } from './curveDrawing';
 import { fingerSets, type FingerSet } from './boxJoints';
@@ -226,6 +226,10 @@ export interface DiagramTenon {
    * tenon carries.
    */
   tip?: [number, number];
+  /** A TAPERED tenon (fu 449): its slope (radius lost per inch from the shoulder, `tenonSlope`) and its tip's diameter (`tenonTip`).
+   *  A side view draws each side from the shoulder's radius to the radius at its stop; an end view the tip's circle inside the
+   *  shoulder's. Absent on a straight tenon. */
+  taper?: { slope: number; tip: number };
 }
 
 /** A side view's tip stations for a tenon on a mitered end (`DiagramTenon.tip`): each side's generator against the miter's
@@ -238,9 +242,12 @@ function tipStations(b: Board, t: RoundTenon, vertical: Dimension): [number, num
   const vi = DIMENSION_ORDER.indexOf(vertical);
   const di = 3 - vi;                          // the view's depth axis (length is 0; width 1, thickness 2)
   const depth = DIMENSION_ORDER[di]!;
-  const at = (v: number) => -(h.d + h.n[vi]! * v + h.n[di]! * (b[depth] / 2)) / h.n[0];
+  // A side's generator at the section's centre in depth: v = c + sg·ρ(x), ρ(x) = r − k·u·(x − s) (k = 0 straight; fu 449), which is
+  // linear in x, so n·p + d = 0 solves for x: x·(n_0 − sg·n_v·k·u) = −(d + n_d·D/2 + n_v·(c + sg·(r + k·u·s))).
   const c = b[vertical] / 2, r = t.diameter / 2;
-  return [at(c - r), at(c + r)];
+  const k = tenonSlope(t), u = t.end === 'max' ? 1 : -1, s = shoulderAt(b, t);
+  const at = (sg: number) => -(h.d + h.n[di]! * (b[depth] / 2) + h.n[vi]! * (c + sg * (r + k * u * s))) / (h.n[0] - sg * h.n[vi]! * k * u);
+  return [at(-1), at(1)];
 }
 
 /** A curve's waste outline seen down its `through`, clipped to the face, board inches. */
@@ -859,7 +866,8 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       if (here.length === 0) continue;
       v.tenons = here.map((t) => {
         const tip = v.face === 'length' ? null : tipStations(stored, t, v.vertical);
-        return { end: t.end, diameter: t.diameter, shoulder: shoulderAt(stored, t), ...(tip ? { tip } : {}) };
+        return { end: t.end, diameter: t.diameter, shoulder: shoulderAt(stored, t), ...(tip ? { tip } : {}),
+          ...(t.taper !== undefined ? { taper: { slope: tenonSlope(t), tip: tenonTip(t) } } : {}) };
       });
     }
   }

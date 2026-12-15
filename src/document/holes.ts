@@ -857,6 +857,23 @@ export function coneSilhouettes(h: Hole, toward: readonly number[]): [V3, V3][] 
   const L = Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
   const b: V3 = [h.bit[0] / L, h.bit[1] / L, h.bit[2] / L];
   const N: V3 = [0, 0, 0]; N[frameOf(h).a] = h.dir;
+  const bN = dot(b, N);
+  return coneGenerators(b, k, toward).map((rho): [V3, V3] => {
+    const rN = dot(rho, N);
+    // (X(σ) − c)·N = q: σ·(b̂·N) + (R − kσ)(ρ̂·N) = q, so σ = (q − R·ρ̂·N) / (b̂·N − k·ρ̂·N).
+    const at = (q: number) => (q - h.radius * rN) / (bN - k * rN);
+    const X = (s: number): V3 => [0, 1, 2].map((i) => h.centre[i]! + s * b[i]! + (h.radius - k * s) * rho[i]!) as V3;
+    return [X(at(0)), X(h.through ? at(h.reach * L * bN) : h.depth)];
+  });
+}
+
+/**
+ * The radial directions ρ̂ of a cone's two silhouette generators seen along `toward` (fu 449): the cone narrowing along the UNIT
+ * axis `b` at slope `k` (radius `R − kσ`), outward normal `ρ̂ + k·b̂`, square to the view d where, with `e = d − (d·b̂)b̂`,
+ * `cos θ = −k(b̂·d)/|e|`. None looking down the axis, or when |cos θ| > 1. THE one home of that rule: a reamed bore's
+ * (`coneSilhouettes`) and a tapered tenon's (`taperedTenonSilhouettes`) generators are both its.
+ */
+export function coneGenerators(b: V3, k: number, toward: readonly number[]): V3[] {
   const tn = Math.hypot(toward[0]!, toward[1]!, toward[2]!);
   const d: V3 = [toward[0]! / tn, toward[1]! / tn, toward[2]! / tn];
   const db = dot(b, d);
@@ -867,15 +884,7 @@ export function coneSilhouettes(h: Hole, toward: readonly number[]): [V3, V3][] 
   const w1: V3 = [e[0] / en, e[1] / en, e[2] / en];
   const w2: V3 = [b[1] * w1[2] - b[2] * w1[1], b[2] * w1[0] - b[0] * w1[2], b[0] * w1[1] - b[1] * w1[0]];
   const si = Math.sqrt(1 - co * co);
-  const bN = dot(b, N);
-  return [1, -1].map((sg): [V3, V3] => {
-    const rho: V3 = [co * w1[0] + sg * si * w2[0], co * w1[1] + sg * si * w2[1], co * w1[2] + sg * si * w2[2]];
-    const rN = dot(rho, N);
-    // (X(σ) − c)·N = q: σ·(b̂·N) + (R − kσ)(ρ̂·N) = q, so σ = (q − R·ρ̂·N) / (b̂·N − k·ρ̂·N).
-    const at = (q: number) => (q - h.radius * rN) / (bN - k * rN);
-    const X = (s: number): V3 => [0, 1, 2].map((i) => h.centre[i]! + s * b[i]! + (h.radius - k * s) * rho[i]!) as V3;
-    return [X(at(0)), X(h.through ? at(h.reach * L * bN) : h.depth)];
-  });
+  return [1, -1].map((sg): V3 => [co * w1[0] + sg * si * w2[0], co * w1[1] + sg * si * w2[1], co * w1[2] + sg * si * w2[2]]);
 }
 
 /** A hole's widest radius (fu 449): its radius, or a TILTED reamed bore's mouth ring at its uphill extreme, `R / (1 − k·L·m)`

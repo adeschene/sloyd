@@ -8,6 +8,7 @@ import { shoulderFromFarEnd, tenonFaultText } from '../document/tenonText';
 import { holeLengthText } from '../document/holeText';
 import { formatLength, isMetric } from '../units/length';
 import { DimensionField } from './DimensionField';
+import { AngleField } from './AngleField';
 
 type End = RoundTenon['end'];
 const ENDS: readonly End[] = ['min', 'max'];
@@ -31,16 +32,19 @@ function TenonControls({ board, tenon, seatedIn }: { board: Board; tenon: RoundT
   // Every refusal is the store's (decided before edit(): refused only when the edit ADDS a fault), returned to the field
   // as ITS error, the typed text and focus kept (DimensionField's contract, holes ruling R7).
   const attempt = (patch: Partial<Omit<RoundTenon, 'id' | 'end'>>): string | undefined =>
-    updateTenon(board.id, tenon.id, { end: tenon.end, diameter: tenon.diameter, length: tenon.length, ...patch }) ?? undefined;
+    updateTenon(board.id, tenon.id, { end: tenon.end, diameter: tenon.diameter, length: tenon.length, ...(tenon.taper !== undefined ? { taper: tenon.taper } : {}), ...patch }) ?? undefined;
   // A fault the stored tenon already has (a later resize, or a feature added in its zone, caused it): KEPT, noted, and the
   // tenon builds nothing until it is fixed (spec §7) — this note is what says so.
   const kept = useMemo(() => tenonFaults(board, tenon), [board, tenon]);
   return (
     <>
       <div className="field-grid field-grid-2">
-        <DimensionField label="Diameter" value={tenon.diameter} units={units} format={(v) => holeLengthText(v, units, 'diameter')}
+        {/* Fu 449 (tapered sockets spec §8): a tapered tenon's diameter is the shoulder's. */}
+        <DimensionField label={tenon.taper !== undefined ? 'Diameter at the shoulder' : 'Diameter'} value={tenon.diameter} units={units} format={(v) => holeLengthText(v, units, 'diameter')}
           onCommit={(diameter) => attempt({ diameter })} />
         <DimensionField label="Length" value={tenon.length} units={units} onCommit={(length) => attempt({ length })} />
+        {/* Fu 449: a reamed tenon's included angle; 0 (or blank) is straight (the store writes no key). */}
+        <AngleField label="Taper" value={tenon.taper ?? 0} min0 onCommit={(taper) => attempt({ taper })} />
       </div>
       <p className="field-note">{`Shoulder ${formatLength(shoulderFromFarEnd(board, tenon), units)} from the ${endWords(board, other(tenon.end)).phrase}`}</p>
       {seatedIn !== null && <p className="field-note">{`Seated in ${seatedIn}'s socket.`}</p>}

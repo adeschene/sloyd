@@ -685,7 +685,8 @@ export function geometryBoard<T extends Pick<Board, Dimension | 'curves'> & { pr
   const pv = profileView(b);
   const board = b as unknown as Board;
   const extra = [
-    ...builtTenons(board).flatMap((t) => tenonViewCurves(board, t)),
+    // A TAPERED tenon (fu 449) is no view curve (one section along its span): `bodies.ts` builds it.
+    ...builtTenons(board).filter((t) => t.taper === undefined).flatMap((t) => tenonViewCurves(board, t)),
     ...builtDovetails(board).flatMap((d) => dovetailViewCurves(board, d)),
   ];
   const view = extra.length === 0 ? pv : { ...pv, curves: [...pv.curves, ...extra] } as T;

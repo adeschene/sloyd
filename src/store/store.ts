@@ -151,7 +151,7 @@ export const HOLE_OPEN_NOT_PLAIN = 'Only a straight hole into a flat face, with 
 /** Tapered sockets spec §8 (fu 449), verbatim (approved): a taper on a headed, pointed or open row (the panel gives the same words for
  *  a cam pair's row), and a taper out of bound (holes and tenons alike). */
 export const TAPER_NOT_PLAIN = 'Only a plain hole can be tapered: no head, point or open edge, and not half of a cam pair.';
-export const TAPER_BOUND = 'A taper must be between 0° and 20°.';
+const TAPER_BOUND = 'A taper must be between 0° and 20°.';
 /** A row's taper refusal, or null: absent or 0 (stored as no key) is straight; anything else must be `validTaper` on a `taperPlain` row. */
 const taperRefusal = (r: Omit<HoleRow, 'id'>): string | null => (r.taper === undefined || r.taper === 0 ? null
   : !validTaper(r.taper) ? TAPER_BOUND : !taperPlain(r) ? TAPER_NOT_PLAIN : null);

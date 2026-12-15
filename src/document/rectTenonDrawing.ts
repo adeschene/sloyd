@@ -1,7 +1,10 @@
-import type { Board } from './types';
+import type { Board, RoundTenon } from './types';
 import type { Vec3 } from './lineModel';
 import { builtRectTenons, shoulderPlane, tenonSectionRing } from './rectTenons';
-import { toWorld } from './snapPoints';
+import { fromWorld, toWorld } from './snapPoints';
+import { endCutOf, shoulderAt, taperedTenons, tenonSlope } from './roundTenons';
+import { coneGenerators } from './holes';
+import { keptHalfSpace, type V3 } from './angleCuts';
 
 /** Inches: the hidden-line probe's step off the wood, 4 × drawing.ts' DRAW_EPS (curveDrawing.ts' PROBE, not imported: drawing.ts
  *  imports this file). */
@@ -67,4 +70,60 @@ export function rectTenonSilhouettes(b: Board, toward: readonly number[]): { A: 
     }
   }
   return out;
+}
+
+/**
+ * A TAPERED round tenon's SILHOUETTE generators on paper (fu 449, tapered sockets spec §5): its cone facets draw no lines between
+ * them (`tenonSmoothPair`, inv 16), so its sides come from the true cone, `coneGenerators`' rule (the reamed bore's), each from the
+ * shoulder (σ = 0) to where it leaves the wood: the end face (σ = the tenon's run to it) or, nearer, the end's miter plane. World
+ * points, each lifted by PROBE along the cone's outward normal (the round rect tenon's hidden-line rule), tagged with the tenon's
+ * id. Empty for a part with no built tapered tenon.
+ */
+export function taperedTenonSilhouettes(b: Board, toward: readonly number[]): { A: Vec3; E: Vec3; lift: Vec3; id: string }[] {
+  if (!b.tenons) return [];
+  const out: { A: Vec3; E: Vec3; lift: Vec3; id: string }[] = [];
+  const o = fromWorld(b, [0, 0, 0]);
+  const tw = fromWorld(b, [toward[0]!, toward[1]!, toward[2]!]);
+  const d = [tw.length - o.length, tw.width - o.width, tw.thickness - o.thickness];
+  for (const t of taperedTenons(b)) {
+    const u = t.end === 'max' ? 1 : -1;
+    const k = tenonSlope(t);
+    const s = shoulderAt(b, t);
+    const axis: V3 = [u, 0, 0];
+    const X = (rho: V3, sg: number): V3 => [s + u * sg, b.width / 2 + (t.diameter / 2 - k * sg) * rho[1], b.thickness / 2 + (t.diameter / 2 - k * sg) * rho[2]];
+    const c = endCutOf(b, t.end);
+    const h = c && c !== 'other' ? keptHalfSpace(b, c) : null;
+    for (const rho of coneGenerators(axis, k, d)) {
+      let run = t.end === 'max' ? b.length - s : s;
+      if (h) {
+        // h(X(σ)) is linear in σ: its root, when it falls short of the end face, is where the miter takes the generator.
+        const g = (p: V3) => h.n[0] * p[0] + h.n[1] * p[1] + h.n[2] * p[2] + h.d;
+        const g0 = g(X(rho, 0)), g1 = g(X(rho, run));
+        if (g1 < 0 && g0 > g1) run = (run * g0) / (g0 - g1);
+      }
+      const nl = Math.hypot(1, k);
+      const n: V3 = [(k * u) / nl, rho[1] / nl, rho[2] / nl];
+      const A = X(rho, 0), E = X(rho, run);
+      const W = (p: V3) => toWorld(b, { length: p[0], width: p[1], thickness: p[2] }) as Vec3;
+      const wA = W(A), wn = W([A[0] + n[0], A[1] + n[1], A[2] + n[2]]);
+      out.push({ A: wA, E: W(E), lift: [PROBE * (wn[0] - wA[0]), PROBE * (wn[1] - wA[1]), PROBE * (wn[2] - wA[2])], id: t.id });
+    }
+  }
+  return out;
+}
+
+/**
+ * The hidden-line probe lift for an edge on a TAPERED tenon `t` (fu 449; the silhouettes' rule above): PROBE along the cone's world
+ * outward normal at the edge's midpoint, so an edge on a near-edge-on facet (the tip ring's ends) is not grazed hidden in its own
+ * wood. The drawn position is never moved. `p`, `q` board-local.
+ */
+export function taperedEdgeLift(b: Board, t: RoundTenon, p: readonly number[], q: readonly number[]): Vec3 {
+  const u = t.end === 'max' ? 1 : -1;
+  const k = tenonSlope(t);
+  const ry = (p[1]! + q[1]!) / 2 - b.width / 2, rz = (p[2]! + q[2]!) / 2 - b.thickness / 2;
+  const r = Math.hypot(ry, rz), nl = Math.hypot(1, k);
+  const n: V3 = r <= 1e-12 ? [u, 0, 0] : [(k * u) / nl, ry / r / nl, rz / r / nl];
+  const W = (x: readonly number[]) => toWorld(b, { length: x[0]!, width: x[1]!, thickness: x[2]! }) as Vec3;
+  const a = W(p), e = W([p[0]! + n[0], p[1]! + n[1], p[2]! + n[2]]);
+  return [PROBE * (e[0] - a[0]), PROBE * (e[1] - a[1]), PROBE * (e[2] - a[2])];
 }

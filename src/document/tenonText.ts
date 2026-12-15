@@ -1,7 +1,7 @@
 import type { Board, RoundTenon } from './types';
-import { shoulderAt, tenonFaults, type TenonFault, type TenonFeature } from './roundTenons';
+import { shoulderAt, tenonFaults, tenonTip, type TenonFault, type TenonFeature } from './roundTenons';
 import { formatLength, type Units } from '../units/length';
-import { holeLengthText } from './holeText';
+import { holeLengthText, taperAngleText } from './holeText';
 
 /** The words for a feature a tenon would run into (round tenons spec §3.2), verbatim. */
 const FEATURE_WORD: Record<TenonFeature, string> = {
@@ -38,6 +38,8 @@ export function tenonFaultText(f: TenonFault): string {
     case 'cut-reaches-shoulder': return "The end's cut reaches the shoulder — lengthen the tenon.";
     case 'meets-feature':
       return `The tenon would run into ${f.feature ? FEATURE_WORD[f.feature] : 'a feature'} — move it or remove it first.`;
+    // Fu 449 (tapered sockets spec §8, approved words, in this copy's sentence form).
+    case 'taper-closes': return 'The taper closes before the tip — shorten the tenon or reduce the taper.';
   }
 }
 
@@ -59,7 +61,9 @@ export function shoulderFromFarEnd(b: Board, t: RoundTenon): number {
  */
 export function tenonLine(b: Board, t: RoundTenon, units: Units): string {
   const s = shoulderFromFarEnd(b, t);
-  const base = `${holeLengthText(t.diameter, units, 'diameter')} round tenon, ${formatLength(t.length, units)} long — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
+  // Fu 449 (tapered sockets spec §8): a tapered tenon's angle and tip diameter follow its length.
+  const taper = t.taper !== undefined ? `, ${taperAngleText(t.taper)} taper (${holeLengthText(tenonTip(t), units, 'diameter')} at the tip)` : '';
+  const base = `${holeLengthText(t.diameter, units, 'diameter')} round tenon, ${formatLength(t.length, units)} long${taper} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
   const faults = tenonFaults(b, t);
   if (faults.length === 0) return base;
   return `${base} — check: ${tenonFaultText(faults[0]!)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
