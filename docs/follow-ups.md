@@ -25,6 +25,8 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **fu 449 (tapered sockets; SCHEMA 70; the user picked it, "use your best judgement", "Design and wording approved, build it yourself"):** BUILT 2026-12-15 on `tapered-sockets-449`. Owed: the browser check on dev (`docs/browser-verification-tapered-sockets.md`), then merge and deploy on the user's word; any earlier build will refuse projects saved at 70.
+
 - **fu 331 (holes open at an edge; SCHEMA 69; the user: "go ahead with 331", "use your best judgement", "Yes, merge and deploy"):** DEPLOYED 2026-12-15 (merge `8a0e1d78`, `index-B3EnilcL.js`); any earlier build refuses projects saved at 69 (nearest `924bcef0`): export first. Browser 7/7 PASS (`docs/browser-verification-open-holes.md`). Nothing owed; residue fu 1098 (record-only).
 - **fu 1087 (a plug in the far-side counterbore; SCHEMA 68; Claude picked it, the user: "Design and wording approved, build it yourself", "Yes, merge and deploy once the suite passes"):** DEPLOYED 2026-12-15 (merge `924bcef0`, `index-DAZf4Xaf.js`); any earlier build refuses projects saved at 68 (nearest `7d40e69d`): export first. Browser 6/6 PASS (`docs/browser-verification-exit-plug.md`). Nothing owed.
 - **fu 1084 (a picked plug wood; SCHEMA 67; the user picked it, then "Design and wording approved, build it yourself", "Yes, merge and deploy once the suite passes"):** DEPLOYED 2026-12-15 (merge `7d40e69d`, `index-BUP29n15.js`); any earlier build refuses projects saved at 67 (nearest `809b6f9d`): export first. Browser 6/6 PASS (`docs/browser-verification-plug-wood.md`). Nothing owed; residue 1097 record-only.
@@ -7615,6 +7617,14 @@ in the leg edit's own undo entry, with its refusals (copies that disagree, a fau
 bore is a cylinder (inv 50); a tapered bore would need a cone in `holes.ts` (geometry, faults, rings, mesh, caps, drawings, bench
 line) and pairs naturally with chunk 2b's tapered tenon (fu 447).
 **Status:** open (feature-sized; after fu 447).
+**Status:** BUILT 2026-12-15 on branch `tapered-sockets-449` (schema 70; the user picked it, "use your best judgement" on approach and
+scope, then "Design and wording approved, build it yourself"). Spec `docs/superpowers/specs/2026-12-15-sloyd-tapered-sockets-design.md`,
+plan beside it. A hole row's and a round tenon's `taper` (included °, 0–20): the reamed bore drawn true (mesh, Plans, diagram,
+words, faults), the tapered tenon as convex cone bodies, seating at one angle within 1/64" at the mouth, Bore leg sockets reaming
+from the underside with the legs' shoulders fitted to the cone (1/64" sizes), the leg follow keeping the taper; a reamed row
+matches no other joint and Refine keeps its part whole. Claude's calls (recorded in the spec): `Hole.taper` not `tip`; "bottom"
+for a blind bore's far size; the tenon fault's words in the tenon copy's sentence form; the Bore form's field labelled `Taper`.
+Residue: fu 1099. Owed: the browser check on dev, then merge and deploy on the user's word.
 
 **450. Generate and Refine authoring a tilt.** The design form has no tilt (`WorldHoleRow` is square; fu 322's grammar cap), so
 Generate never bores at an angle and Refine KEEPS a part with a tilted row exactly (`keepsExactly`, inv 56) instead of letting the
@@ -14429,3 +14439,11 @@ bought at the same thickness.`). **Status:** open (for the user's eye).
 
 
 **1098. Open holes' residue (fu 331 non-goals).** (a) `meets-hole`, `meets-mortise`, joinery blockers and stretch spans judge an open notch's WHOLE cylinder, so two notches whose circles overlap only past the edge "meet" (conservative); (b) a notch through an edge band keeps `breaks-out`; (c) an open hole that is tilted, headed, pointed, cam-paired, entering an end cut, or crossing two edges (a corner); (d) a hole on the joint line between two parts (each gets half); (e) the X-ray void of an open notch (drawn as a faulted hole's: none); (f) Generate/Refine authoring `open` (fu 322). **Status:** open (record-only; ask first).
+
+**1099. Tapered sockets' residue (fu 449 non-goals).** (a) Rungs and stretchers stay straight (Fit stretcher never reams; a
+hand-tapered rung tenon is kept as typed and seats nothing straight); (b) wedges in a reamed tenon (fu 447's wedges are rect
+tenons'); (c) Generate and Refine authoring a taper (the design form has no angle, fu 322: Refine keeps such a part whole); (d)
+pegs or pins through a reamed joint; (e) a reamed bore ENTERING through an end cut (`cutEntry`) draws its walls straight on paper
+(the cut-entry path is the straight bore's); (f) the cut-list diagram's tilted bores stay schematic ellipses (its cone side is
+exact only along a square view); (g) the cone facets shade flat in the viewport (48 facets, as round rect tenons'). **Status:**
+open (record-only; ask first).
