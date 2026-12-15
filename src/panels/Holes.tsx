@@ -22,6 +22,7 @@ import { cap } from '../document/textCase';
 import { nextId } from '../document/ids';
 import { catalogOf } from '../document/materials';
 import { materialKind } from '../document/types';
+import { plugSheetNote } from '../document/plugText';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 
@@ -248,6 +249,10 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
       </select>
     </div>
   );
+  // Fu 1097 (fu 1072's analogue): unpicked (the select reads Same as the part), the plugs take the part's wood (`plugsOf`); a sheet
+  // good cannot be cut into face-grain plugs. Full width, below the select; a note only, nothing written.
+  const plugSheet = (row.plugMaterial === undefined || !catalog.ids.includes(row.plugMaterial)) && materialKind(board.material) !== 'solid'
+    && <p className="field-note field-wide" role="status">{plugSheetNote(catalog.label(board.material))}</p>;
   /** A typed magnitude (degrees) in its ONE slope, toward the end or side the select names; the other slope is kept
    *  exactly (degrees only in typed input: `slopeOf`). 0 removes the key. */
   const typedTilt = (k: 'tiltAlong' | 'tiltAcross', from: CutFrom, to: CutFrom, remember: (f: CutFrom) => void) => (d: number): string | undefined => {
@@ -386,7 +391,7 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
               onChange={(e) => set({ plug: e.target.checked ? true : undefined })} />
           </div>
         )}
-        {row.head === 'counterbore' && row.plug === true && plugWood}
+        {row.head === 'counterbore' && row.plug === true && <>{plugWood}{plugSheet}</>}
         {row.head === 'countersink' && (
           <div className="field">
             <label htmlFor={`hole-angle-${row.id}`}>Angle</label>
@@ -418,7 +423,7 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
               onChange={(e) => set({ exitPlug: e.target.checked ? true : undefined })} />
           </div>
         )}
-        {row.exitHead === 'counterbore' && row.exitPlug === true && !(row.head === 'counterbore' && row.plug === true) && plugWood}
+        {row.exitHead === 'counterbore' && row.exitPlug === true && !(row.head === 'counterbore' && row.plug === true) && <>{plugWood}{plugSheet}</>}
         <AngleField label="Tilt toward end" value={Math.abs(deg.along)} max={45} min0 onCommit={typedTilt('tiltAlong', row.alongFrom, tiltEnd, setEndPick)} />
         <div className="field">
           <label htmlFor={`hole-tilt-end-${row.id}`}>Tilt end</label>
