@@ -19,6 +19,8 @@ import { boltFit, boltPick, isBoltPresetType } from '../document/boltHardware';
 import { AngleField } from './AngleField';
 import { cap } from '../document/textCase';
 import { nextId } from '../document/ids';
+import { catalogOf } from '../document/materials';
+import { materialKind } from '../document/types';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 
@@ -137,6 +139,8 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
   const removeHoleRow = useStore((s) => s.removeHoleRow);
   const setHoleHardware = useStore((s) => s.setHoleHardware);
   const hardwareTypes = useStore((s) => s.doc.hardwareTypes);
+  const materials = useStore((s) => s.doc.materials);
+  const catalog = useMemo(() => catalogOf({ materials }), [materials]);
   const [error, setError] = useState<string | null>(null);
   // A row of a WHOLE cam-and-bolt pair reads as the pair's one line (spec §6.3), whichever row it is.
   const pair = camPairRows(board).find((p) => p.cam.id === row.id || p.bolt.id === row.id);
@@ -330,6 +334,18 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
             <label htmlFor={`hole-plug-${row.id}`}>Plugged</label>
             <input id={`hole-plug-${row.id}`} type="checkbox" checked={row.plug === true}
               onChange={(e) => set({ plug: e.target.checked ? true : undefined })} />
+          </div>
+        )}
+        {/* Fu 1084 (plug wood spec §4): solid woods only (a plug cutter needs face grain); a pick no longer in the catalog reads ''. */}
+        {row.head === 'counterbore' && row.plug === true && (
+          <div className="field">
+            <label htmlFor={`hole-plug-wood-${row.id}`}>Plug wood</label>
+            <select id={`hole-plug-wood-${row.id}`} className="input"
+              value={row.plugMaterial !== undefined && catalog.ids.includes(row.plugMaterial) ? row.plugMaterial : ''}
+              onChange={(e) => set({ plugMaterial: e.target.value === '' ? undefined : e.target.value })}>
+              <option value="">Same as the part</option>
+              {catalog.ids.filter((id) => materialKind(id) === 'solid').map((id) => <option key={id} value={id}>{catalog.label(id)}</option>)}
+            </select>
           </div>
         )}
         {row.head === 'countersink' && (

@@ -35,7 +35,7 @@ describe('schema 53: stock.glueWidth and stock.glueLength (fu 557)', () => {
     expect(migrateDocument(raw([0.1, 0.2, 3])).stock).toEqual({ kerf: 0.125, glueWidth: 0.125, glueLength: 1 });
   });
   it('a file newer than this build is refused', () => {
-    expect(CURRENT_VERSION).toBe(66);
+    expect(CURRENT_VERSION).toBe(67);
     expect(() => migrateDocument(raw({ kerf: 0.125 }, 67))).toThrow(/newer version of Sloyd/i);
   });
 });
