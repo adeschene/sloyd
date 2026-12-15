@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `c98dffa2` (master: merge of `tilted-point-1079`, fu 1079, points on tilted rows), bundle `index-DS3vmDCM.js`, CSS `index-DLq48C4y.css`, SCHEMA 63** (2026-12-15; `docs/rounds.md`).
-- **Rollback:** to `7a7078f4` (`index-DB3ztnez.js`) or `bd196ece` (`index-CsZtsGfD.js`) free; any build before `bd196ece` REFUSES every project saved at 63 (nearest `b53b882d`, `index-aBLwGGb_.js`, schema 62): export first. The list and each build's caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". (1079 closed 2026-12-15, merge `c98dffa2`; 1080 closed 2026-12-14, merge `7a7078f4`; 1081 closed 2026-12-14, merge `bd196ece`; 1078 closed 2026-12-14, merge `b53b882d`; 1083 closed 2026-12-14, merge `904633b2`; 1045 closed 2026-12-14, merge `23b1f7dc`, and 946 closed 2026-12-13, merge `ec47c46d`: lockfiles only, bundle unchanged.)
+- **Production: `4f25cce0` (master: merge of `plugs-573`, fu 573, plugs as cut-list pieces), bundle `index-CyW4HJV7.js`, CSS `index-DLq48C4y.css`, SCHEMA 64** (2026-12-15; `docs/rounds.md`).
+- **Rollback:** no free rollback: any build before `4f25cce0` REFUSES every project saved at 64 (nearest `c98dffa2`, `index-DS3vmDCM.js`, schema 63): export first; before `bd196ece` also every project saved at 63. The list and each build's caveats: `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". (573 closed 2026-12-15, merge `4f25cce0`, schema 64; 1079 closed 2026-12-15, merge `c98dffa2`; 1080 closed 2026-12-14, merge `7a7078f4`; 1081 closed 2026-12-14, merge `bd196ece`; 1078 closed 2026-12-14, merge `b53b882d`; 1083 closed 2026-12-14, merge `904633b2`; 1045 closed 2026-12-14, merge `23b1f7dc`, and 946 closed 2026-12-13, merge `ec47c46d`: lockfiles only, bundle unchanged.)
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 20191 tests (3 todo) across 712 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 20218 tests (3 todo) across 715 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

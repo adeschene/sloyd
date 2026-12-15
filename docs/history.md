@@ -9639,3 +9639,14 @@ generators would be wrong). Mutation testing found three conservative widenings 
 breaks-out, off-flat and the prism); each got a case that only the widening faults. In the browser check Claude's script
 closed overlays by clicking every "✕" on the page, which deleted the four hole rows; the user saw a plain leg, and the
 store's undo restored them. The user: "Points look right". Merged `c98dffa2`, DEPLOYED as `index-DS3vmDCM.js`.
+
+## fu 573: plugs as cut-list pieces (2026-12-15)
+
+Asked for the next logical follow-up after the point rounds, Claude listed every plainly open entry (all feature-sized) and
+proposed fu 573: the Counterbored screw preset already said it "takes a 3/8" plug" but nothing counted plugs. Built on fu 1057's
+pegs (derived pieces in a thin-piece block, nothing counted stored). A counterbore row stores only `plug: true` (SCHEMA 64:
+the loader rebuilds rows from known keys, so an older build would silently drop it); the user took all four recommended
+decisions (preset plugged, the part's wood, not in Buying, the counterbore still drawn open) and the clearing rule (a head
+change takes the plug with it). The exports guard turned the store's helper and refusal constant private (its allow list
+only shrinks). In the browser check the overlays were closed by their own labelled button, after fu 1079's "✕" incident.
+Merged `4f25cce0`, DEPLOYED as `index-CyW4HJV7.js`.
