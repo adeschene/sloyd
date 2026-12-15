@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../store/store';
 import { formatLength, isMetric, type Units } from '../units/length';
-import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
+import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultBoltAndNut, exitDefault, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
@@ -223,6 +223,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
     }
   };
   const reach = headReach(row);
+  const exitFill = row.head !== undefined && row.depth === 'through' ? exitDefault(row, board[row.face], metric) : null;
   // Pointed bottoms spec §6: the select shows only where a point would be used (`pointHonoured` asked as if the row were
   // pointed); a stored point that is not used reads as one note.
   const honoured = pointHonoured(board, { ...row, point: true });
@@ -322,6 +323,20 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
               <option value={90}>90°</option>
             </select>
           </div>
+        )}
+        {/* Fu 572 (far-side counterbore, spec §4): offered on a headed through row where a default fits; an existing exit stays untickable. */}
+        {row.head !== undefined && row.depth === 'through' && (exitFill !== null || row.exitHead !== undefined) && (
+          <div className="field">
+            <label htmlFor={`hole-exit-${row.id}`}>Counterbore the far side</label>
+            <input id={`hole-exit-${row.id}`} type="checkbox" checked={row.exitHead !== undefined}
+              onChange={(e) => set(e.target.checked && exitFill ? { exitHead: 'counterbore', ...exitFill } : { exitHead: undefined, exitHeadDiameter: undefined, exitHeadDepth: undefined })} />
+          </div>
+        )}
+        {row.exitHead !== undefined && (
+          <DimensionField label="Far diameter" value={row.exitHeadDiameter ?? null} units={units} format={diameterText} onCommit={(exitHeadDiameter) => field({ exitHeadDiameter })} />
+        )}
+        {row.exitHead !== undefined && (
+          <DimensionField label="Far depth" value={row.exitHeadDepth ?? null} units={units} format={diameterText} onCommit={(exitHeadDepth) => field({ exitHeadDepth })} />
         )}
         <AngleField label="Tilt toward end" value={Math.abs(deg.along)} max={45} min0 onCommit={typedTilt('tiltAlong', row.alongFrom, tiltEnd, setEndPick)} />
         <div className="field">
@@ -448,6 +463,10 @@ export function Holes({ board }: { board: Board }) {
   };
   const sunk = defaultCountersunkScrew(board, metric);
   const bored = defaultCounterboredScrew(board, metric);
+  const bolted = defaultBoltAndNut(board, metric);
+  const boltDetail = () => (metric
+    ? `M8 bolt, ${holeLengthText(bolted.headDiameter!, units, 'diameter')} counterbores both sides`
+    : '5/16" bolt, 7/8" counterbores both sides');
   const camLocks = (['min', 'max'] as const).map((e) => ({ e, pair: defaultCamLock(board, e) }));
   const camBore = defaultCamBoltBore(board);
   const items = [
@@ -456,6 +475,7 @@ export function Holes({ board }: { board: Board }) {
     ...(fits(cup) ? [{ label: 'Hinge cup', detail: `35 mm cup, ${cupDeep} deep, 22.5 mm in from the edge`, run: () => addCup(cup) }] : []),
     ...(fits(sunk) ? [{ label: 'Countersunk screw', detail: screwDetail('sink', sunk), run: () => add([sunk]) }] : []),
     ...(fits(bored) ? [{ label: 'Counterbored screw', detail: screwDetail('bore', bored), run: () => add([bored]) }] : []),
+    ...(fits(bolted) ? [{ label: 'Bolt and nut', detail: boltDetail(), run: () => add([bolted]) }] : []),
     // The fitting is metric hardware in both unit systems (cam-and-bolt spec §4.1), so its sizes are named in mm, as the
     // Hinge cup's 35 mm is (browser check 1: an imperial project read "9/16" cam").
     ...camLocks.flatMap(({ e, pair }) => (fitsAll(pair)

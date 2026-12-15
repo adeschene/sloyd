@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_VERSION, createBoard, createDocument, migrateDocument } from './document';
-import { hasExitHead, headProblem, holeRowValues, mirrorHoleRow, sameHoleRow } from './holes';
+import { defaultBoltAndNut, exitDefault, hasExitHead, headProblem, holeRowValues, mirrorHoleRow, sameHoleRow } from './holes';
 import type { Board, HoleRow } from './types';
 
 // fu 572, far-side counterbore spec §3: the three exit keys, their legality, the loader and the mirror.
@@ -77,5 +77,35 @@ describe('schema 65 loader', () => {
   it('a v64 document loads unchanged; a v66 one is refused', () => {
     expect(load(R, 64).holes).toEqual([{ id: 'h', ...R }]);
     expect(() => load(RX, 66)).toThrow(/newer version of Sloyd/i);
+  });
+});
+
+describe('exitDefault and defaultBoltAndNut', () => {
+  const SINK: Row = { ...R, head: 'countersink', headDiameter: 3 / 8, headDepth: undefined, headAngle: 82 };
+  it('a counterbore entry in 1-1/2" takes the entry diameter and depth', () => {
+    expect(exitDefault({ ...R, headDiameter: 7 / 8 }, 1.5, false)).toEqual({ exitHeadDiameter: 7 / 8, exitHeadDepth: 3 / 8 });
+  });
+  it('in 3/4" the depth is half what the entry leaves, floored to 1/16"', () => {
+    expect(exitDefault({ ...R, headDiameter: 7 / 8 }, 0.75, false)).toEqual({ exitHeadDiameter: 7 / 8, exitHeadDepth: 3 / 16 });
+  });
+  it('a countersink entry takes 3/8" (metric 10 mm)', () => {
+    expect(exitDefault(SINK, 0.75, false)).toEqual({ exitHeadDiameter: 3 / 8, exitHeadDepth: 3 / 8 });
+    expect(exitDefault(SINK, 3, true)?.exitHeadDepth).toBeCloseTo(10 / 25.4, 12);
+  });
+  it('null within 1/16" of the far face, for a blind row and for a headless row', () => {
+    expect(exitDefault({ ...R, headDepth: 11 / 16 }, 0.75, false)).toBeNull();
+    expect(exitDefault({ ...R, headDepth: 0.7 }, 0.75, false)).toBeNull();
+    expect(exitDefault({ ...R, depth: 0.5 }, 3, false)).toBeNull();
+    expect(exitDefault(without(R, 'head', 'headDiameter', 'headDepth'), 3, false)).toBeNull();
+  });
+  it('Bolt and nut: the exact sizes, no plug', () => {
+    const b = createBoard({ id: 'b', name: 'B', length: 30, width: 11.25, thickness: 1.5 });
+    const i = defaultBoltAndNut(b, false);
+    expect(i).toMatchObject({ depth: 'through', diameter: 11 / 32, headDiameter: 7 / 8, headDepth: 3 / 8, exitHeadDiameter: 7 / 8, exitHeadDepth: 1 / 2 });
+    expect(i).not.toHaveProperty('plug');
+    const m = defaultBoltAndNut(b, true);
+    expect(m.diameter).toBeCloseTo(9 / 25.4, 12);
+    expect(m.exitHeadDepth).toBeCloseTo(12 / 25.4, 12);
+    expect(headProblem(i)).toBeNull();
   });
 });

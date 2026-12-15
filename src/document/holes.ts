@@ -263,6 +263,33 @@ export function defaultCounterboredScrew(b: Board, metric: boolean): Omit<HoleRo
   };
 }
 
+/** "Bolt and nut" (fu 572, far-side counterbore spec §4): the default hole's place, a through 11/32" bore with a 7/8" × 3/8"
+ *  counterbore at the mouth and a 7/8" × 1/2" one at the far face, no plug (metric: 9 mm under 24 × 10 mm and 24 × 12 mm). */
+export function defaultBoltAndNut(b: Board, metric: boolean): Omit<HoleRow, 'id'> {
+  const base = defaultHole(b);
+  return {
+    ...base, diameter: metric ? mm(9) : 11 / 32, depth: 'through',
+    head: 'counterbore', headDiameter: metric ? mm(24) : 7 / 8, headDepth: metric ? mm(10) : 3 / 8,
+    exitHead: 'counterbore', exitHeadDiameter: metric ? mm(24) : 7 / 8, exitHeadDepth: metric ? mm(12) : 1 / 2,
+  };
+}
+
+/** The far-side counterbore a tick of "Counterbore the far side" stores (fu 572, spec §4): the entry's diameter; its depth
+ *  (a counterbore entry's own, else 3/8", metric 10 mm), halved against what the entry leaves of the `faceDim` when the two
+ *  would not clear, floored to 1/16" (metric 1 mm). Null for a row that is not a headed through row, or with no room. */
+export function exitDefault(
+  r: Omit<HoleRow, 'id'>, faceDim: number, metric: boolean,
+): { exitHeadDiameter: number; exitHeadDepth: number } | null {
+  const reach = headReach(r);
+  if (r.depth !== 'through' || r.head === undefined || r.headDiameter === undefined || reach === null) return null;
+  let depth = r.head === 'counterbore' ? r.headDepth! : metric ? mm(10) : 3 / 8;
+  if (reach + depth >= faceDim) {
+    const grid = metric ? mm(1) : 1 / 16;
+    depth = Math.floor((faceDim - reach) / 2 / grid + 1e-9) * grid;
+  }
+  return depth > 0 ? { exitHeadDiameter: r.headDiameter, exitHeadDepth: depth } : null;
+}
+
 /** Board-local half-space; the kept side is n·x + d ≥ 0. */
 export interface Plane { n: V3; d: number }
 
