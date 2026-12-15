@@ -140,11 +140,10 @@ describe('plugFacesMesh: the plug\'s flush face (spec §2)', () => {
       const x = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
       expect(x[0]! * up[0] + x[1]! * up[1] + x[2]! * up[2]).toBeGreaterThan(0);
     }
-    for (const h of holes) {
-      const mine = ts.filter((t) => t.local.every((q) => radiusOf(h, q) < R + 1e-6));
-      for (const t of mine) for (const q of t.local) expect(radiusOf(h, q)).toBeLessThanOrEqual(R + 1e-6);
-      expect(mine.reduce((s, t) => s + t.area, 0)).toBeCloseTo(ngon(R), 6);
-    }
+    // No stray triangle: every one lies within some hole's ring, and each hole's disc covers its ring's area.
+    const inDisc = (h: Hole, t: Tri) => t.local.every((q) => radiusOf(h, q) < R + 1e-6);
+    for (const t of ts) expect(holes.some((h) => inDisc(h, t))).toBe(true);
+    for (const h of holes) expect(ts.filter((t) => inDisc(h, t)).reduce((s, t) => s + t.area, 0)).toBeCloseTo(ngon(R), 6);
     expect(ts.reduce((s, t) => s + t.area, 0)).toBeCloseTo(2 * ngon(R), 6);
   });
   it('a plugged exit: discs on the bottom face, facing down', () => {
@@ -156,28 +155,32 @@ describe('plugFacesMesh: the plug\'s flush face (spec §2)', () => {
     for (const t of ts) { for (const q of t.local) expect(q[2]).toBeCloseTo(0, 6); expect(sameDir(t.normal, down)).toBe(true); }
     expect(ts.reduce((s, t) => s + t.area, 0)).toBeCloseTo(2 * ngon(R), 6);
   });
-  it('grain matched: each disc vertex takes the UV the face around it has at that point (the same group)', () => {
-    for (const rows of [[{ ...ROW, plug: true }], [{ ...EXIT, exitPlug: true }]] as HoleRow[][]) {
-      const b = side(rows);
-      const { bodies, holes } = partGeometry(b);
-      const faceUV = new Map<string, string>();
-      for (const body of bodies) {
-        expect(drawsAsBox(b, body, holes)).toBe(false);
-        const m = bodyMesh(b, body, holes, bodies);
-        for (const g of m.groups) for (let i = g.start; i < g.start + g.count; i += 1) {
-          faceUV.set(`${g.materialIndex}:${m.positions[3 * i]},${m.positions[3 * i + 1]},${m.positions[3 * i + 2]}`, `${m.uvs[2 * i]},${m.uvs[2 * i + 1]}`);
-        }
-      }
-      const m = plugFacesMesh(b, holes)[0]!.mesh;
-      let matched = 0;
+  // Every posture and turn (the axisFrame's dims and signs), the head and the exit plugged.
+  const turned: [Board['posture'], Board['rotation'], string, HoleRow[]][] = [];
+  for (const posture of ['flat', 'on-edge', 'upright'] as const) for (const rotation of [0, 90, 180, 270] as const) {
+    turned.push([posture, rotation, 'head', [{ ...ROW, plug: true }]], [posture, rotation, 'exit', [{ ...EXIT, exitPlug: true }]]);
+  }
+  it.each(turned)('grain matched (%s, %s°, %s plugged): each disc vertex takes the UV the face around it has at that point', (posture, rotation, _end, rows) => {
+    const b = createBoard({ id: 's', name: 'Side', length: 30, width: 12, thickness: T, posture, rotation, holes: rows });
+    const { bodies, holes } = partGeometry(b);
+    const faceUV = new Map<string, string>();
+    for (const body of bodies) {
+      expect(drawsAsBox(b, body, holes)).toBe(false);
+      const m = bodyMesh(b, body, holes, bodies);
       for (const g of m.groups) for (let i = g.start; i < g.start + g.count; i += 1) {
-        const want = faceUV.get(`${g.materialIndex}:${m.positions[3 * i]},${m.positions[3 * i + 1]},${m.positions[3 * i + 2]}`);
-        expect(want).toBeDefined();
-        expect(`${m.uvs[2 * i]},${m.uvs[2 * i + 1]}`).toBe(want);
-        matched += 1;
+        faceUV.set(`${g.materialIndex}:${m.positions[3 * i]},${m.positions[3 * i + 1]},${m.positions[3 * i + 2]}`, `${m.uvs[2 * i]},${m.uvs[2 * i + 1]}`);
       }
-      expect(matched).toBe(m.positions.length / 3);
     }
+    const m = plugFacesMesh(b, holes)[0]!.mesh;
+    let matched = 0;
+    for (const g of m.groups) for (let i = g.start; i < g.start + g.count; i += 1) {
+      const want = faceUV.get(`${g.materialIndex}:${m.positions[3 * i]},${m.positions[3 * i + 1]},${m.positions[3 * i + 2]}`);
+      expect(want).toBeDefined();
+      expect(`${m.uvs[2 * i]},${m.uvs[2 * i + 1]}`).toBe(want);
+      matched += 1;
+    }
+    expect(matched).toBe(m.positions.length / 3);
+    expect(matched).toBeGreaterThan(0);
   });
   it('a picked plug wood: the entry is that wood\'s; rows of two woods give two entries', () => {
     expect(faces(side([{ ...ROW, plug: true, plugMaterial: 'walnut' }])).map((e) => e.material)).toEqual(['walnut']);
