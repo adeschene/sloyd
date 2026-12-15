@@ -9698,3 +9698,16 @@ its button made was named in the bolt's own (`Use 1-3/16" bolts` making `M8 × 3
 own system, and spec §4 was amended. 1096 (Claude's call): a bolt type minted beside a library entry that declares another
 bolt took that entry's name, which Materials & prices flags as a clash; it now takes `<name> (1)`, matched by name key as the
 clash is. Merged `809b6f9d`, DEPLOYED as `index-Cg84i23U.js`, no schema change.
+
+## fu 1084: a picked plug wood (2026-12-15)
+
+Plugs took the part's own wood (fu 573 decision B); contrasting plugs are common, and a plywood part's plugs read as plywood.
+The user picked 1084 as the next follow-up and approved the design and words in chat. A plugged counterbore row now stores
+`plugMaterial` (SCHEMA 67), read only by `plugsOf`; a `Plug wood` select sits under `Plugged`. Claude's calls: stored on the
+row (a part or document setting could not tell two rows apart); solid woods only (the store refuses a sheet pick with `A plug
+is cut from solid wood.`, the loader drops one); the wood goes with the plug (unticking or losing the counterbore clears it);
+only a NEW or changed pick is judged, so a stale stored id never blocks an unrelated edit; the bench line stays `, plugged`.
+The first full run failed 47 tests: the bump's sed of `toBe(66)` missed the `newer version` literals (67, some as a second
+assertion on the next line), `sameHoleRow`'s every-field test, and an exported refusal no production module imported. Fixed;
+the second run was green. Merged `7d40e69d`, DEPLOYED as `index-BUP29n15.js`. Residue 1097 (an unpicked plug on a sheet-good
+part, record-only).
