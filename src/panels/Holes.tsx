@@ -113,10 +113,10 @@ function TakesBlock({ board, row, types, set, library }: { board: Board; row: Ho
         const fit = type?.bolt ? boltFit(row, board[row.face], type.bolt) : null;
         const pick = fit && type?.bolt ? boltPick(row, board[row.face], type.bolt.size) : null;
         if (!fit || !type?.bolt || pick === null) return null;
-        const label = boltUseLabel(pick, units);
+        const label = boltUseLabel(pick, units, type.bolt.size);
         return (
           <div className="bolt-fit" key={`bolt-${u.type}`}>
-            <p className="field-note">{boltFitText(fit, type.bolt.length, units)}</p>
+            <p className="field-note">{boltFitText(fit, type.bolt.length, units, type.bolt.size)}</p>
             <button aria-label={`${label} on this row`} onClick={() => relinkBolt(board.id, row.id, type.id, library)}>{label}</button>
           </div>
         );

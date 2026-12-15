@@ -344,12 +344,13 @@ export const boltTypeName = (length: number, units: Units, size: BoltSize) =>
  *  inches (at the document's precision) for 5/16 and millimetres for M8, so a units switch alone never changes the name planned. */
 const boltNameUnits = (units: Units, size: BoltSize): Units =>
   isMetric(units) === (size === 'M8') ? units : size === 'M8' ? { display: 'metric-mm', precision: units.precision } : imperialAt(units.precision);
-/** fu 1093 (spec §4): the Holes row's note for a linked bolt that no longer fits, its declared `length` in the document's units. */
-export const boltFitText = (fit: 'short' | 'long', length: number, units: Units) => fit === 'short'
-  ? `This ${formatLength(length, units)} bolt is now too short to take the washer and nut.`
-  : `This ${formatLength(length, units)} bolt now stands out past the far counterbore.`;
-/** fu 1093: the note's button, the length the preset would pick now. */
-export const boltUseLabel = (pick: number, units: Units) => `Use ${formatLength(pick, units)} bolts`;
+/** fu 1093 (spec §4): the Holes row's note for a linked bolt that no longer fits, its declared `length` in the bolt SIZE's own system
+ *  (fu 1095, the user's pick: `boltNameUnits`, as the type the button makes is named). */
+export const boltFitText = (fit: 'short' | 'long', length: number, units: Units, size: BoltSize) => fit === 'short'
+  ? `This ${formatLength(length, boltNameUnits(units, size))} bolt is now too short to take the washer and nut.`
+  : `This ${formatLength(length, boltNameUnits(units, size))} bolt now stands out past the far counterbore.`;
+/** fu 1093: the note's button, the length the preset would pick now, in the size's own system (fu 1095). */
+export const boltUseLabel = (pick: number, units: Units, size: BoltSize) => `Use ${formatLength(pick, boltNameUnits(units, size))} bolts`;
 /** The nut type a Bolt and nut row brings: `5/16" nuts` (metric `M8 nuts`). */
 export const nutTypeName = (metric: boolean) => (metric ? 'M8 nuts' : '5/16" nuts');
 /** The washer type a Bolt and nut row brings: `5/16" washers` (metric `M8 washers`). */
