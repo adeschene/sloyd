@@ -100,7 +100,7 @@ export function headReach(
  *  the entry head's checks (`exit-blind` before the entry reach test; `exit-headless` comes from the headless branch): `malformed` (not all three, a kind other than 'counterbore', a bad number), then `exit-blind` (not a
  *  through row), `exit-not-wider` (not wider than the bore), and `exit-headless` (an exit without an entry head: one hole, one
  *  stored form). */
-export type HeadProblem = 'malformed' | 'not-wider' | 'too-deep' | 'tilted' | 'exit-not-wider' | 'exit-blind' | 'exit-headless';
+type HeadProblem = 'malformed' | 'not-wider' | 'too-deep' | 'tilted' | 'exit-not-wider' | 'exit-blind' | 'exit-headless';
 export function headProblem(r: Omit<HoleRow, 'id'>): HeadProblem | null {
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= MAX_MAGNITUDE;
   const exitPresent = r.exitHead !== undefined || r.exitHeadDiameter !== undefined || r.exitHeadDepth !== undefined;

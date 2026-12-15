@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useStore, EXIT_NOT_THROUGH, EXIT_NEEDS_HEAD, EXIT_NOT_WIDER, EXIT_BLOCKS_BLIND, EXIT_BLOCKS_HEADLESS } from './store';
+import { useStore } from './store';
 import { createBoard, createDocument } from '../document/document';
 import type { Board, HoleRow, SloydDocument } from '../document/types';
 import { worldParts } from '../document/tree';
@@ -26,12 +26,12 @@ const refused = (next: Omit<HoleRow, 'id'>, sentence: string) => {
 
 describe('exit-head store refusals', () => {
   beforeEach(() => load(RX));
-  it('making an exit row blind is refused', () => refused({ ...RX, depth: 1 }, EXIT_BLOCKS_BLIND));
+  it('making an exit row blind is refused', () => refused({ ...RX, depth: 1 }, 'Remove the far-side counterbore before making the hole blind.'));
   it('removing the head of an exit row is refused', () => {
     const { head: _h, headDiameter: _d, headDepth: _e, ...headless } = RX;
-    refused({ ...headless, head: undefined, headDiameter: undefined, headDepth: undefined }, EXIT_BLOCKS_HEADLESS);
+    refused({ ...headless, head: undefined, headDiameter: undefined, headDepth: undefined }, 'Remove the far-side counterbore before removing the head.');
   });
-  it('a narrow exit diameter is refused', () => refused({ ...RX, exitHeadDiameter: 3 / 16 }, EXIT_NOT_WIDER));
+  it('a narrow exit diameter is refused', () => refused({ ...RX, exitHeadDiameter: 3 / 16 }, 'The far counterbore must be wider than the hole.'));
   it('changing the head to a countersink keeps the exit', () => {
     const { headDepth: _e, plug: _p, ...rest } = RX;
     expect(s().updateHoleRow('p', 'h', { ...rest, head: 'countersink', headAngle: 82 })).toBeNull();
@@ -43,12 +43,12 @@ describe('exit-head store refusals', () => {
 describe('adding exit keys', () => {
   it('on a blind headed row: EXIT_NOT_THROUGH', () => {
     load({ ...R, depth: 1 });
-    refused({ ...R, depth: 1, ...EXIT }, EXIT_NOT_THROUGH);
+    refused({ ...R, depth: 1, ...EXIT }, 'Only a through hole can be counterbored on the far side.');
   });
   it('on a headless through row: EXIT_NEEDS_HEAD', () => {
     const { head: _h, headDiameter: _d, headDepth: _e, ...headless } = R;
     load(headless);
-    refused({ ...headless, ...EXIT }, EXIT_NEEDS_HEAD);
+    refused({ ...headless, ...EXIT }, 'Add a counterbore or countersink at the mouth first, or drill from the other face.');
   });
   it('a legal exit is stored on a headed through row', () => {
     load(R);
@@ -71,14 +71,14 @@ describe('addHoleRows', () => {
   });
   it('an exit on a blind new row is refused', () => {
     const before = s().doc;
-    expect(s().addHoleRows('p', [{ ...plain, depth: 1, ...EXIT }])).toBe(EXIT_NOT_THROUGH);
+    expect(s().addHoleRows('p', [{ ...plain, depth: 1, ...EXIT }])).toBe('Only a through hole can be counterbored on the far side.');
     expect(s().doc).toBe(before);
   });
 });
 
 describe('Through off on a thin part (review fix)', () => {
-  it('a seed depth equal to the entry reach reads EXIT_BLOCKS_BLIND, not too-deep', () => {
+  it('a seed depth equal to the entry reach reads the blind refusal, not too-deep', () => {
     setup({ ...createDocument('T'), boards: [createBoard({ id: 'p', length: 30, width: 11.25, thickness: 0.75, holes: [RX] })] });
-    refused({ ...RX, depth: 0.375 }, EXIT_BLOCKS_BLIND);
+    refused({ ...RX, depth: 0.375 }, 'Remove the far-side counterbore before making the hole blind.');
   });
 });

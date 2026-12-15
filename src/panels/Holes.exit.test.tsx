@@ -6,7 +6,6 @@ import { createBoard, createDocument } from '../document/document';
 import type { Board, HoleRow } from '../document/document';
 import { Properties } from './Properties';
 import { defaultBoltAndNut } from '../document/holes';
-import { EXIT_BLOCKS_BLIND, EXIT_BLOCKS_HEADLESS } from '../store/store';
 
 // fu 572, far-side counterbore spec §6: the too-deep refusal of a headed through row, by its words.
 const ROW: HoleRow = { id: 'h1', face: 'thickness', from: 'max', diameter: 11 / 32, depth: 'through', along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 2, head: 'counterbore', headDiameter: 7 / 8, headDepth: 3 / 8 };
@@ -86,13 +85,13 @@ describe('the far-side checkbox and fields', () => {
     const before = rows();
     await user.selectOptions(screen.getByLabelText('Head'), '');
     expect(rows()).toBe(before);
-    expect(screen.getByRole('alert').textContent).toBe(EXIT_BLOCKS_HEADLESS);
+    expect(screen.getByRole('alert').textContent).toBe('Remove the far-side counterbore before removing the head.');
     cleanup();
     open({ ...ROW, ...EXIT }, 1.5);
     const before2 = rows();
     await user.click(screen.getByLabelText('Through'));
     expect(rows()).toBe(before2);
-    expect(screen.getByRole('alert').textContent).toBe(EXIT_BLOCKS_BLIND);
+    expect(screen.getByRole('alert').textContent).toBe('Remove the far-side counterbore before making the hole blind.');
   });
 });
 
@@ -108,6 +107,15 @@ describe('the Bolt and nut preset', () => {
     await user.click(screen.getByRole('button', { name: 'Bolt and nut' }));
     const { id: _id, ...row } = rows()[0];
     expect(row).toEqual(defaultBoltAndNut(b, false));
+  });
+  it('absent on exactly 7/8" stock (the heads touch)', async () => {
+    const user = userEvent.setup();
+    const b = createBoard({ id: 'side', name: 'Side', length: 30, width: 11.25, thickness: 7 / 8 });
+    useStore.getState().replaceDocument({ ...createDocument('T'), boards: [b] });
+    useStore.getState().selectBoard('side');
+    render(<Properties />);
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    expect(screen.queryByRole('button', { name: 'Bolt and nut' })).toBeNull();
   });
   it('absent on 3/4" stock', async () => {
     const user = userEvent.setup();

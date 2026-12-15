@@ -157,11 +157,11 @@ function plugged<R extends Omit<HoleRow, 'id'>>(next: R, cur?: HoleRow): R | str
   return PLUG_NOT_COUNTERBORE;
 }
 /** Far-side counterbore refusals (fu 572, spec §3, §4), verbatim; the loader drops the same rows. */
-export const EXIT_NOT_THROUGH = 'Only a through hole can be counterbored on the far side.';
-export const EXIT_NEEDS_HEAD = 'Add a counterbore or countersink at the mouth first, or drill from the other face.';
-export const EXIT_NOT_WIDER = 'The far counterbore must be wider than the hole.';
-export const EXIT_BLOCKS_BLIND = 'Remove the far-side counterbore before making the hole blind.';
-export const EXIT_BLOCKS_HEADLESS = 'Remove the far-side counterbore before removing the head.';
+const EXIT_NOT_THROUGH = 'Only a through hole can be counterbored on the far side.';
+const EXIT_NEEDS_HEAD = 'Add a counterbore or countersink at the mouth first, or drill from the other face.';
+const EXIT_NOT_WIDER = 'The far counterbore must be wider than the hole.';
+const EXIT_BLOCKS_BLIND = 'Remove the far-side counterbore before making the hole blind.';
+const EXIT_BLOCKS_HEADLESS = 'Remove the far-side counterbore before removing the head.';
 /** The sentence for a row's head problem (`headProblem`, the loader's own decider), or null. `cur`: the STORED row (absent for
  *  a new one). A stored head means a tilt is what was added (TILT_ON_HEAD) rather than the head (HEAD_ON_TILT); a stored exit
  *  means the edit would take away what the exit needs (EXIT_BLOCKS_*) rather than add an exit that cannot stand (EXIT_NOT_THROUGH,
