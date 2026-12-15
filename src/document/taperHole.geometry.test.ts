@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { HOLE_SEGMENTS, closingRadius, farRadius, holeBottom, holeEnvelope, holeInstances, holePrism, holeRing, insideHole, radiusAlong, type Hole } from './holes';
+import { HOLE_SEGMENTS, closingRadius, farRadius, holeBottom, holeEnvelope, holeInstances, holePrism, holeRegion, holeRing, insideHole, radiusAlong, type Hole } from './holes';
 import type { Board, HoleRow } from './types';
 
 // fu 449, tapered sockets spec §4 (plan Task 2): a tapered row's holes carry `taper` (the slope along the unit bit), every
@@ -35,7 +35,8 @@ describe('a tapered hole (spec §4)', () => {
   it('radiusAlong: R − k·s, the mouth radius before the mouth', () => {
     const h = one(ROW);
     expect(radiusAlong(h, 0)).toBe(0.5);
-    expect(radiusAlong(h, -1)).toBe(0.5);
+    // Not clamped: behind the mouth centre (a tilted bore's uphill mouth) the cone is wider.
+    expect(radiusAlong(h, -1)).toBeCloseTo(0.5 + k, 15);
     expect(radiusAlong(h, 1)).toBeCloseTo(0.5 - k, 15);
   });
   it('(a) square blind: each ring on the cone, the bottom at the far radius', () => {
@@ -101,14 +102,32 @@ describe('a tapered hole (spec §4)', () => {
       expect(insideHole(h, at(0.5 - k * s + 1e-4))).toBe(false);
     }
   });
-  it('(f) the envelope is the mouth cylinder: no taper, radius R', () => {
-    const env = holeEnvelope(one(TILT));
+  it('(f) the envelope is one cylinder, no taper, holding the whole cone: R square, wider at a tilted mouth', () => {
+    expect(holeEnvelope(one(ROW))[0]!.radius).toBe(0.5);
+    const h = one(TILT);
+    const env = holeEnvelope(h);
     expect(env).toHaveLength(1);
     expect('taper' in env[0]!).toBe(false);
-    expect(env[0]!.radius).toBe(0.5);
+    const widestVertex = Math.max(...holeRing(h, 0).map((p) => onBit(h, p).perp));
+    expect(env[0]!.radius).toBeGreaterThan(0.5);
+    expect(env[0]!.radius).toBeGreaterThanOrEqual(widestVertex - 1e-12);
+    expect(env[0]!.radius).toBeLessThan(widestVertex + 1e-4);
     const { taper: _t, ...straight } = ROW;
-    const h = one(straight);
-    expect(holeEnvelope(h)[0]).toBe(h);
+    const plain = one(straight);
+    expect(holeEnvelope(plain)[0]).toBe(plain);
+  });
+  it('the region (the box) holds every ring vertex of a tilted reamed bore', () => {
+    for (const r of [TILT, { ...ROW, depth: 1, tiltAcross: -0.3 }]) {
+      const h = one(r as HoleRow);
+      const reg = holeRegion(h);
+      const far = h.through ? holeRing(h, h.reach) : holeBottom(h);
+      for (const p of [...holeRing(h, 0), ...far]) {
+        (['length', 'width', 'thickness'] as const).forEach((d, i) => {
+          expect(p[i]!).toBeGreaterThanOrEqual(reg[d][0] - 1e-12);
+          expect(p[i]!).toBeLessThanOrEqual(reg[d][1] + 1e-12);
+        });
+      }
+    }
   });
   it('a straight tilted ring is unchanged (no taper path taken)', () => {
     const { taper: _t, ...r } = TILT;

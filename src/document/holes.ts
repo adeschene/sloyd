@@ -419,10 +419,12 @@ function tiltedBox(h: Hole): { lo: V3; hi: V3 } {
   const lo: V3 = [0, 0, 0]; const hi: V3 = [0, 0, 0];
   // A point piece or slice starts on a ring square to the bit (tilted-point spec §3), not slid to the face plane.
   const square = pieceRole(h) === 'point';
+  // A reamed bore (fu 449) as the cylinder of its widest radius: every ring radius is at most that, so the box holds it.
+  const R = widest(h);
   for (let i = 0; i < 3; i += 1) {
-    const slid = square ? h.radius * Math.hypot(w1[i]!, w2[i]!)
-      : i === a ? 0 : h.radius * Math.hypot(w1[i]! - h.dir * h.bit[i]! * w1[a]!, w2[i]! - h.dir * h.bit[i]! * w2[a]!);
-    const far = h.through ? slid : h.radius * Math.hypot(w1[i]!, w2[i]!);
+    const slid = square ? R * Math.hypot(w1[i]!, w2[i]!)
+      : i === a ? 0 : R * Math.hypot(w1[i]! - h.dir * h.bit[i]! * w1[a]!, w2[i]! - h.dir * h.bit[i]! * w2[a]!);
+    const far = h.through ? slid : R * Math.hypot(w1[i]!, w2[i]!);
     lo[i] = Math.min(h.centre[i]! - slid, end[i]! - far);
     hi[i] = Math.max(h.centre[i]! + slid, end[i]! + far);
   }
@@ -545,7 +547,8 @@ const POINT_SLICES = 4;
 export function holeEnvelope(h: Hole): readonly Hole[] {
   // Fu 449 (tapered sockets spec §4): a reamed bore is judged as its MOUTH cylinder (the mouth is its widest), `taper` dropped.
   if (h.taper !== undefined) {
-    const strip = (): Hole[] => { const { taper: _k, ...cyl } = h; return [frozen(h) ? freezePiece({ ...cyl, centre: [...cyl.centre], bit: [...cyl.bit] }) : cyl]; };
+    // Its widest radius (`widest`: a tilted bore's uphill mouth is wider than R), so the cylinder holds the cone.
+    const strip = (): Hole[] => { const { taper: _k, ...cyl } = h; const c = { ...cyl, radius: widest(h) }; return [frozen(h) ? freezePiece({ ...c, centre: [...c.centre], bit: [...c.bit] }) : c]; };
     if (!frozen(h)) return strip();
     const memo = memoOf(h);
     if (!memo.envelope) memo.envelope = Object.freeze(strip());
@@ -835,10 +838,20 @@ function radiusAt(h: Hole, t: number): number {
   return h.radius + ((h.tip - h.radius) * t) / h.depth;
 }
 
-/** A reamed bore's radius (fu 449, tapered sockets spec §3, §4) at `s` inches ALONG THE UNIT BIT from the mouth centre: `R − k·s`,
- *  the mouth's radius before the mouth. A straight hole's is its radius. The ONE reader of `Hole.taper`. */
+/** A reamed bore's radius (fu 449, tapered sockets spec §3, §4) at `s` inches ALONG THE UNIT BIT from the mouth centre: `R − k·s`.
+ *  NOT clamped at the mouth: a tilted bore's slid mouth ring reaches behind the mouth centre's square disc on its uphill side
+ *  (s < 0), where the reamed cone is wider than R. A straight hole's is its radius. The ONE reader of `Hole.taper`. */
 export function radiusAlong(h: Pick<Hole, 'radius' | 'taper'>, s: number): number {
-  return h.taper === undefined ? h.radius : h.radius - h.taper * Math.max(0, s);
+  return h.taper === undefined ? h.radius : h.radius - h.taper * s;
+}
+
+/** A hole's widest radius (fu 449): its radius, or a TILTED reamed bore's mouth ring at its uphill extreme, `R / (1 − k·L·m)`
+ *  (`taperedRingOf`'s ρ at t = 0, `m = |ŵ[a]|` at most) — the cylinder that holds the whole cone, read by the envelope and the box. */
+function widest(h: Hole): number {
+  if (h.taper === undefined || !tilted(h)) return h.radius;
+  const { a } = frameOf(h);
+  const { w1, w2 } = boreFrame(h);
+  return h.radius / (1 - h.taper * Math.hypot(h.bit[0], h.bit[1], h.bit[2]) * Math.hypot(w1[a]!, w2[a]!));
 }
 
 /** A reamed bore's radius at its far end ON THE AXIS (spec §8's printed far size): the bottom disc's (blind: `depth` is along the
