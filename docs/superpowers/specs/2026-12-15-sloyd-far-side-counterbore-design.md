@@ -1,7 +1,6 @@
 # Sloyd — a counterbore on the far side of a through hole (fu 572)
 
-**Date:** 2026-12-15. **Follow-up:** 572 (counterbores spec non-goal). **Status:** draft, for the user's approval (design and
-wording). The user: "dive in, design for the bolt-and-nut case".
+**Date:** 2026-12-15. **Follow-up:** 572 (counterbores spec non-goal). **Status:** approved 2026-12-15 ("Design and wording approved, build it yourself"); building on `exit-head-572`. The user: "dive in, design for the bolt-and-nut case".
 
 ## 1. Why this one, and the case it serves
 
