@@ -37,7 +37,7 @@ part, read while drilling (the plug goes in after assembly).
 
 ## The design
 
-1. **The decider (one home, `src/document/plugs.ts`, beside `plugsOf`):** `pluggedEnds(board, h, checks?)` returns
+1. **The decider (one home, `src/document/holeFaults.ts` (build: moved from plugs.ts to avoid an import cycle)):** `pluggedEnds(board, h, checks?)` returns
    `{ head: boolean; exit: boolean }`. It finds the row by `h.row` (the lookup `drawsVoid` uses; a drawbore pin's `pin:<id>`
    and a mate's `''` never match), and says `head` when the row has `plug === true` and `head === 'counterbore'`, `exit` when
    `exitPlug === true` and `exitHead === 'counterbore'`, and BOTH false unless `holeInStock(board, h, checks)` (**Claude's

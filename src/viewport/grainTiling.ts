@@ -27,6 +27,7 @@ import { axisDimensions, faceGrainKinds, grainFamily } from './grainFaces';
 import type { Dimension, GrainFamily, GrainKind } from './grainFaces';
 import { candidates as sortedCandidates, centroidFan, CONFORM_EPS, insertOnEdges, welder } from './conform';
 import type { Candidates } from './conform';
+import { hasPlugs } from '../document/plugs';
 
 /** A world axis: 0 = X, 1 = Y, 2 = Z. */
 type Axis = 0 | 1 | 2;
@@ -1616,7 +1617,7 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     // Fu 1085 (plug-drawn spec §2): a PLUGGED counterbore (pluggedEnds: the ONE decider; only ever a clean hole) draws no wall
     // and no step: the plug fills it (its face disc is plugFacesMesh's), and the bore is closed where the plug sits by a disc
     // facing into it (the plug's underside). Judged only when a row is plugged: every other hole runs today's code.
-    const plugged = board.holes.some((r) => r.plug || r.exitPlug) ? pluggedEnds(board, h, checks) : NOT_PLUGGED;
+    const plugged = hasPlugs(board) ? pluggedEnds(board, h, checks) : NOT_PLUGGED;
     const toExit = vecOf(back.map((x) => -x + 0) as V3);
     if (plugged.head) {
       if (hasBore) disc(boreTop, planFor(boreTop), toExit);
@@ -1718,7 +1719,7 @@ export function holesMesh(board: Board, holes: readonly Hole[], bodies: readonly
  * part's own: each entry is drawn with that wood's six grain materials. Empty for a part with no plugged row (nothing added).
  */
 export function plugFacesMesh(board: Board, holes: readonly Hole[], checks?: StockChecks): { material: string; mesh: PartMeshData }[] {
-  if (!board.holes.some((r) => r.plug || r.exitPlug)) return [];
+  if (!hasPlugs(board)) return [];
   const sc = checks ?? stockChecks(board);
   const plans = facePlans(board);
   const frame = axisFrame(board);

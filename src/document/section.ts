@@ -1,5 +1,6 @@
 import type { Board } from './types';
 import type { V3 } from './angleCuts';
+import { hasPlugs } from './plugs';
 import { axisFrame, boardExtents, DIMENSION_ORDER, fromWorldOffset, toWorldOffset } from './geometry';
 import { leanMap, leans, type LeanMap } from './lean';
 import { partBounds } from './worldBounds';
@@ -186,7 +187,7 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
   const capN: V3 = [-n[0], -n[1], -n[2]];          // the cap faces the removed side
   const onPlane = (p: readonly number[]) => Math.abs(p[li]! - u) <= BODY_EPS;
   const { bodies, holes, mortises } = partGeometry(board);
-  const checks = board.holes.some((r) => r.plug || r.exitPlug) ? stockChecks(board) : undefined;   // only a plugged row asks (once per board)
+  const checks = hasPlugs(board) ? stockChecks(board) : undefined;   // only a plugged row asks (once per board)
   let pieces: V3[][] = [];
   for (const body of bodies) {
     const faces = body.faces as BodyFace[];
@@ -394,7 +395,7 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
     ];
   };
   const { bodies, holes, mortises } = partGeometry(board);
-  const checks = board.holes.some((r) => r.plug || r.exitPlug) ? stockChecks(board) : undefined;   // only a plugged row asks (once per board)
+  const checks = hasPlugs(board) ? stockChecks(board) : undefined;   // only a plugged row asks (once per board)
   let local: V3[][] = [];
   for (const body of bodies) {
     const faces = body.faces as BodyFace[];

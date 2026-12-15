@@ -3,6 +3,7 @@ import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
 import { camGroove, camGrooveRims, camLoop, coneSilhouettes, FLOOR_SNAP, HOLE_EPS, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type Hole } from './holes';
+import { hasPlugs } from './plugs';
 import { boxPlanes, cutEntry, holeInStock, notchLines, openNotch, pluggedEnds, slideToCut, stockChecks, type CutEntry, type PluggedEnds } from './holeFaults';
 import { fromWorld, toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
@@ -48,7 +49,7 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
   const checks = visibleOnly ? stockChecks(b) : null;
   const inside = (h: (typeof holes)[number]) => checks !== null && holeInStock(b, h, checks);
   // A plugged counterbore (fu 1085): the checks are computed only when a row asks for them, so an unplugged board pays nothing.
-  const plugRows = b.holes.some((r) => r.plug === true || r.exitPlug === true);
+  const plugRows = hasPlugs(b);
   const plugChecks = plugRows ? (checks ?? stockChecks(b)) : undefined;
   const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
   // Per hole: its rims, then its wall silhouettes; the sheet takes every hole's rims first, then every wall.
@@ -94,7 +95,7 @@ type ToWorld = (p: readonly number[]) => Vec3;
 /** How a plugged counterbore (fu 1085) changes `squareLines`: `mouthOnly` draws a plugged piece as its mouth ring alone (the
  *  plug's visible edge: no wall, no ring at its step); `noInto` leaves the `into` tag off a bore's mouth ring when the head
  *  above it is plugged (no open void to see into). Absent: as ever. */
-type SquarePlug = { mouthOnly?: boolean; noInto?: boolean };
+type SquarePlug = { mouthOnly?: boolean; noInto?: boolean; skipFar?: boolean };
 const NO_PLUG: PluggedEnds = { head: false, exit: false };
 
 /** A square hole's lines, as they always were (drawingIdentity): its world frame from mapped points only — centre C,
@@ -120,6 +121,7 @@ function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
     if (plug.mouthOnly && t !== 0) continue;   // a plugged counterbore: the plug's edge only, no ring at the step
     if (clean && !h.through && t === h.depth) continue;   // visibleOnly: a clean blind bottom is always hidden
     if (clean && !mouth && t === 0 && !intoView) continue;   // visibleOnly: a head's inner ring is inside the stock, unless seen into the head
+    if (clean && plug.skipFar && t === h.depth) continue;   // a plugged exit: the bore's far ring is inside the wood, culled anyway
     if (clean && farInto && t === h.depth && !farIntoView) continue;   // likewise the exit step's inner ring, unless seen into the exit head
     if (cut && t === 0) { rims.push(...cutMouthLines(h, cut, P, toward)); continue; }   // the mouth is the ring ON the cut plane
     if (edgeOn && r) {
@@ -398,7 +400,7 @@ function headedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
     // The MOUTH pieces: the head (on the entry face) and the exit (fu 572, on the far face): neither is `into`-tagged.
     // A plugged end (fu 1085) is its mouth ring alone, and never `into`-tagged: the sight line from the bore's step-end ring
     // (or, under an exit, its far ring) no longer runs up an open head void.
-    const plug: SquarePlug = { mouthOnly: (role === 'head' && plugged.head) || (role === 'exit' && plugged.exit), noInto: role === 'bore' && plugged.head };
+    const plug: SquarePlug = { mouthOnly: (role === 'head' && plugged.head) || (role === 'exit' && plugged.exit), noInto: role === 'bore' && plugged.head, skipFar: role === 'bore' && exit && plugged.exit };
     const l = p.tip !== undefined ? coneLines(p, P, toward, clean) : squareLines(p, P, toward, clean, role === 'head' || role === 'exit', null, exit && !plugged.exit && role === 'bore', plug);
     rims.push(...l.rims);
     walls.push(...l.walls);

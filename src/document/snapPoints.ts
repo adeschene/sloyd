@@ -7,6 +7,7 @@ import type { P2 } from './curves';
 import { clippedRegion, cutRemovesNothing, stockProbe } from './cuts';
 import type { Point } from './cuts';
 import { DIMENSION_ORDER, axisFrame, boardExtents, fromWorldOffset, positionAxisOf, toWorldOffset } from './geometry';
+import { hasPlugs } from './plugs';
 import type { BandType, Board, Cut, Guide, RectTenon, TapeAxis } from './types';
 import { isAnyLine, isGuidePoint } from './types';
 import type { AnyLine, GuideLine } from './types';
@@ -365,7 +366,7 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
   // centre; the rim of the step is drawn, so the centre is a drawn ring's, in air. A countersink adds nothing.
   // Fu 1085 (plug-drawn spec §7): a PLUGGED counterbore has no floor (it is solid wood, drawn filled), so its floor centre is not
   // offered; its mouth centre and the far face's stay. Judged only when some row is plugged: an unplugged part pays nothing.
-  const plugRows = board.holes.some((r) => r.plug || r.exitPlug);
+  const plugRows = hasPlugs(board);
   const plugChecks = plugRows ? stockChecks(board) : undefined;
   for (const h of geometry.holes) {
     const pl = plugRows ? pluggedEnds(board, h, plugChecks) : { head: false, exit: false };

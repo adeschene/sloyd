@@ -762,6 +762,11 @@ describe('fu 1085 plugged counterbores on the sheet', () => {
     expect(side0).toHaveLength(2);                                   // only the (open) head's R walls: none belong to the exit
     for (const w of side0) expect([w.A[1]!, w.E[1]!].sort()).toEqual([0.5, 0.75]);
   });
+  it('a plugged exit, visibleOnly: no ring of the bore radius at the exit step (inside the wood); hidden lines keep it', () => {
+    const b = side([{ ...thru, exitPlug: true }]);
+    expect(ring(segs(b, BOTV, true), r, 0.125)).toHaveLength(0);
+    expect(ring(segs(b, BOTV, false), r, 0.125)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+  });
   it('a plugged exit with an open head: the head\'s step-end ring (the bore\'s t=0 ring, radius r) stays tagged into', () => {
     const s = segs(side([{ ...thru, exitPlug: true }]), TOPV, false);
     const tagged = ring(s.filter((x) => x.into), r, 0.5);

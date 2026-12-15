@@ -1,5 +1,6 @@
 import type { AngleCut, Board, CutFrom, Dimension, HoleRow, Region } from './types';
 import { DIMENSION_ORDER } from './geometry';
+import { hasPlugs } from './plugs';
 import { clippedRegion } from './cuts';
 import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
@@ -388,7 +389,7 @@ export function cutHoleRims(board: Board, h: Hole, checks?: StockChecks): [V3, V
     // Fu 1085 (plug-drawn spec §3): a PLUGGED counterbore is drawn filled, so its STEP ring (the head's far ring, the exit's step
     // ring) is no crease; its mouth ring and the bore's rings stay. Each is the very ring `holeRims` builds (`holeRing` at the same
     // depth), withheld by its points. Judged only when a row is plugged: every other hole is `holeRims` itself.
-    const ends = h.head && board.holes.some((r) => r.plug || r.exitPlug) ? pluggedEnds(board, h, checks) : null;
+    const ends = h.head && hasPlugs(board) ? pluggedEnds(board, h, checks) : null;
     if (ends && (ends.head || ends.exit)) {
       const ps = holePieces(h);
       const key = (r: readonly V3[]) => r.map((p) => p.join(',')).join(';');
@@ -443,7 +444,7 @@ export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; cap
  * crossing facet whole, R9, but one piece across the floor would not be convex), so the two mouth chords the floor
  * crosses are the only rim segments that are not void edges: each is two (through its M).
  */
-export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
+export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly VoidPiece[] {
   const e = cutEntry(board, h);
   if (e) {
     const mouth = holeRing(h, 0).map((p) => slideToCut(e, h, p));
@@ -478,7 +479,7 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
     const headCaps: VoidCap[] = head.tip !== undefined ? [{ outer: mouth }] : [{ outer: mouth }, { outer: step, inner: boreMouth }];
     // Fu 1085 (plug-drawn spec §5): a PLUGGED counterbore is solid wood, no void: its piece is omitted and the bore's mouth (or
     // far end, past a plugged exit) is a disc, not an annulus. Unplugged rows build exactly the pieces below.
-    const pl = pluggedEnds(board, h);
+    const pl = pluggedEnds(board, h, checks);
     const headPieces: VoidPiece[] = pl.head ? [] : [{ walls: [mouth, step], caps: headCaps }];
     const mouthCap: VoidCap[] = pl.head ? [{ outer: boreMouth }] : [];
     if (pt) return [...headPieces, { walls: [boreMouth, boreFar], caps: mouthCap }, coneVoid(boreFar)];

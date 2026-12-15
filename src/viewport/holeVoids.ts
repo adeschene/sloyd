@@ -16,7 +16,7 @@ import { axisFrame, boardExtents, toWorldOffset } from '../document/geometry';
 export function holeVoidGeometry(board: Board, holes: readonly Hole[]): THREE.BufferGeometry | null {
   const checks = stockChecks(board);
   const local = localMap(board);
-  const pieces = holes.filter((h) => drawsVoid(board, h, checks)).flatMap((h) => holeVoid(board, h));
+  const pieces = holes.filter((h) => drawsVoid(board, h, checks)).flatMap((h) => holeVoid(board, h, checks));
   // Sized exactly up front (a growing number[] cost more than the triangulation): a band is 2 triangles per ring vertex
   // (per ring EDGE when the rings are open), a fanned cap or a triangulated simple polygon its vertex count less 2.
   const tris = pieces.reduce((n, p) => n + 2 * (p.walls[0].length - (p.open ? 1 : 0))

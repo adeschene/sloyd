@@ -135,7 +135,7 @@
 
 **Files:** `docs/invariants.md` (inv 50, full), `docs/invariants-condensed.md`, `CLAUDE.md` (inv 50's line), `docs/module-map.md` (`plugs.ts`, `grainTiling.ts`, `holeDrawing.ts`, `section.ts`, `snapPoints.ts` entries), `docs/follow-ups.md` (fu 1085 Status in its own entry; a new residue entry 1100 with the spec's non-goals, record-only), `docs/browser-verification-plug-drawn.md` (new).
 
-- [ ] **Step 1:** Inv 50 sentence, verbatim in all three: "A plugged counterbore end (`plug`, `exitPlug`) is drawn FILLED in the finished views (viewport, X-ray, section, Plans, snaps) through ONE decider, `pluggedEnds` (`openPieces`), in `plugs.ts`; the part diagram draws it open; a hole not in the stock draws open."
+- [ ] **Step 1:** Inv 50 sentence, verbatim in all three: "A plugged counterbore end (`plug`, `exitPlug`) is drawn FILLED in the finished views (viewport, X-ray, section, Plans, snaps) through ONE decider, `pluggedEnds` (`openPieces`), in `holeFaults.ts`; the part diagram draws it open; a hole not in the stock draws open."
 - [ ] **Step 2:** Full suite in a worktree (memory: run-full-suite-in-a-worktree) and `npm run build` → green; record the counts.
 - [ ] **Step 3:** Browser check on dev (`npm run dev -- --port 5199 --strictPort`, the user's Chrome): rows — (1) a plugged counterbored screw row shows flush discs with a rim circle; (2) a picked contrasting plug wood; (3) X-ray shows the bore, no counterbore; (4) a section through the plug: solid cap, bore below; (5) Plans front/top with hidden lines: plug circle, bore dashed; (6) a plugged far side on a bolt row; (7) a faulted plugged row draws open. Look left to the user's eye. Write the record.
 - [ ] **Step 4: Commit** the records; merge with `--no-ff` only after the user's "merge and deploy".
