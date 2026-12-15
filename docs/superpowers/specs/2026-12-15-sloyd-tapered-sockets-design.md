@@ -1,6 +1,6 @@
 # Tapered (reamed) sockets and tenons (fu 449): schema 70 — design
 
-**Date:** 2026-12-15. **Follow-up:** 449 ("tapered (reamed) sockets", after fu 447's round tenons). **Status:** builder check done 2026-12-15 (its four questions settled as Claude's calls, marked). The user picked 449
+**Date:** 2026-12-15. **Follow-up:** 449 ("tapered (reamed) sockets", after fu 447's round tenons). **Status:** approved ("Design and wording approved, build it yourself"), built and DEPLOYED 2026-12-15 (merge `eecf5dd6`; `docs/follow-ups.md` 449 governs). Three amendments after review and the browser check are marked *(amended)* in §3, §6 and §8. Builder check done 2026-12-15 (its four questions settled as Claude's calls, marked). The user picked 449
 from four, then "use your best judgement" on the approach and the scope, so every call below is Claude's, recorded with its
 reason. Words marked *(for approval)* go to the user with this document. One schema bump (69 → 70): rolling back past it refuses
 every project saved at 70; export first.
@@ -53,8 +53,9 @@ diameter, the angle and the part).
   square to the bit. On a tilted through bore `s` runs to the axis's crossing of the far face (`|bit|·depth`, NOT `depth`: the
   builder check found `tiltedPrismOf` and `insideTilted` spread a point piece's slope over `h.depth`; a tapered whole bore must
   use the axial length along the unit bit, and the plan pins it with a tilted through test).
-- Absent = straight; never stored as `0` (the store and the loader drop a zero). Not on a row with a `head` or `point` or
-  `open` (`taperPlain`; the store refuses, the loader drops the KEY). Not on a cam pair's row (the panel refuses; a stored one is
+- Absent = straight; never stored as `0` (the store and the loader drop a zero). Not on a row with a `head`, an `exitHead`, a `point` or
+  `open` (`taperPlain`; *(amended: the exit head added after review, Claude's call: a file may carry an exit head with no
+  entry head, a kept fault, and a cone was never designed under one)* the store refuses, the loader drops the KEY). Not on a cam pair's row (the panel refuses; a stored one is
   kept and the pair is not recognised — a tapered row is never a cam, dowel, hardware or stretcher-socket match, §6).
 - Inv 40: `HOLE_FIELDS` and `TENON_FIELDS` gain `taper`; `holeRowValues`' key-name list too. Mirror (inv 44): nothing (a scalar
   about the axis).
@@ -116,6 +117,8 @@ drawn. A straight round tenon keeps its view curves, byte for byte.
 - **Every other diameter matcher** (`isDowelPair`, hardware `sameDiameter`, the cam recogniser, `stretchers.ts`' socket reuse,
   `aprons.ts`' matches, `holeWorld.ts` `sameHoles`): a tapered row never matches. *(Claude's call: none of them is a reamed joint.)*
 - **The design-check hint** (`tenonMeetsBore`) and the stale note (`staleTenonOf`): read through `seatedIn`'s new rule.
+  *(amended after review: the hint's off-axis branch compared diameters, which a reamed pair never shares (the socket's is the
+  mouth's, the tenon's the shoulder's); it matches a reamed pair by ONE angle instead, as `seatedIn` does.)*
 
 ## 7. Bore leg sockets and Tenon the legs (`legSockets.ts`)
 
@@ -152,6 +155,9 @@ drawn. A straight round tenon keeps its view curves, byte for byte.
 - Bench line, hole: `…, reamed 6° taper (3/4" at the far face)` (the far size at the axis's crossing) (blind: `at the bottom`), after the size and place, before any
   check. Tenon line: `1-1/8" round tenon, 2" long, 6° taper (7/8" at the tip) — at …`. The Plans key lines: the same taper
   words, without the place. Angles print as today's tilt angles do (whole degrees as `6°`, else one decimal, `12.8°`).
+  *(amended after the browser check, Claude's call: a TAPERED tenon's diameters, shoulder and tip, print at 1/64" at least, as
+  a pitch does (`tenonDiameterText`), in the bench line, the Plans key and the field: §7 fits the shoulder to a 1/64" size, and
+  at the document's 1/16" a 1-1/64" shoulder read `1"`, the whole seating tolerance off. Straight tenons and metric unchanged.)*
 - Bound refusal for both fields: **`A taper must be between 0° and 20°.`**
 
 ## 9. Load, links, Refine

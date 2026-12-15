@@ -18,8 +18,8 @@ were read again after it: `1-3/64" round tenon, 1-3/4" long, 12.8° taper (21/32
 
 ## Setup
 
-A new project `fu 449 tapered sockets check`: the stool fixture (`stoolDocument()`: four raked, levelled legs under a 14 × 14 ×
-1-1/2" seat), made with `storage.createProject(…, { activate: false })` from the dev server's own modules and opened from the
+A new project `fu 449 tapered sockets check (2026-12-15)`: the stool fixture (`stoolDocument()`: four raked, levelled legs under
+a 14 × 14 × 1-1/2" seat) plus a plain flat `Block` (12 × 3 × 1-1/2" at x = 20, for rows 7, 8 and 10), made with `storage.createProject(…, { activate: false })` from the dev server's own modules and opened from the
 Project menu (the user's active project is never replaced).
 
 | # | Check | Expected | Result |
