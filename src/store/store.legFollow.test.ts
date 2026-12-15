@@ -4,9 +4,10 @@ import { worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
 import { stoolDocument, squareStoolDocument } from '../document/stoolFixture';
 import { levelledOnFloor } from '../document/levelEnds';
-import { isSocketOf, staleSocketOf } from '../document/legSockets';
+import { fittedTop, isSocketOf, staleSocketOf } from '../document/legSockets';
 import { levelFaces } from '../document/leanContacts';
 import { leanMap } from '../document/lean';
+import { seatedIn } from '../document/tenonJoints';
 
 /**
  * The leg follow (fu 436 + 448, `docs/superpowers/specs/2026-12-09-sloyd-leg-follow-design.md`): a lean or section edit on a
@@ -202,5 +203,39 @@ describe('the leg follow touches only what was levelled or socketed before', () 
     expect(topY(part('Front right'))).toBeCloseTo(16, 9);
     expect(socketed('Front right')).toBe(true);
     expect(holeIds()).toEqual(ids);
+  });
+});
+
+describe('the leg follow keeps the taper (fu 449, tapered sockets spec §7)', () => {
+  it('a Splay edit on a reamed, tenoned stool re-bores the socket reamed from the underside and re-fits the tenon to it', () => {
+    setup(stoolDocument());
+    expect(s().boreLegSockets(part('Seat').id, 1, true, 6)).toBeNull();
+    const ids = holeIds();
+    expect(part('Seat').holes.every((r) => r.taper === 6)).toBe(true);
+    expect(s().setLean([part('Front right').id], { splay: 15 })).toBeNull();
+    expect(holeIds()).toEqual(ids);
+    for (const n of ['Front right', 'Back left']) {
+      expect(socketed(n), n).toBe(true);
+      const seat = part('Seat');
+      const row = seat.holes.find((r) => isSocketOf(seat, r, part(n)))!;
+      expect(row.taper, n).toBe(6);
+      expect(row.from, n).toBe('min');
+      expect(part(n).tenons?.find((t) => t.end === 'max')?.taper, n).toBe(6);
+      expect(seat.holes.some((r) => seatedIn(part(n), part(n).tenons!.find((t) => t.end === 'max')!, seat, r)), n).toBe(true);
+      // Re-fitted, not merely carried along: exactly what Tenon the legs would fit now.
+      expect(fittedTop(seat, part(n), 1, s().doc.units, 6), n).toBe(true);
+    }
+  });
+
+  it('one taper per seat: sockets reamed at two angles are not followed (the edit stands, the rows are kept)', () => {
+    setup(stoolDocument());
+    expect(s().boreLegSockets(part('Seat').id, 1, false, 6)).toBeNull();
+    const seat0 = part('Seat');
+    const bl = seat0.holes.find((r) => isSocketOf(seat0, r, part('Back left')))!;
+    const mixed = { ...s().doc, boards: s().doc.boards.map((b) => (b.id === seat0.id ? { ...b, holes: (b as Board).holes.map((r) => (r.id === bl.id ? { ...r, taper: 8 } : r)) } : b)) };
+    setup(mixed as SloydDocument);
+    const rows = part('Seat').holes;
+    expect(s().setLean([part('Front right').id], { splay: 15 })).toBeNull();
+    expect(part('Seat').holes).toEqual(rows);
   });
 });

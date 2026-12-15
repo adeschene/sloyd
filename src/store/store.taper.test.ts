@@ -64,3 +64,17 @@ describe('the store and a taper (spec §8)', () => {
     expect('taper' in t()).toBe(false);
   });
 });
+
+describe('boreLegSockets\' taper (fu 449)', () => {
+  it('25 is refused with the bound\'s words, nothing written; 0 bores straight', async () => {
+    const { stoolDocument } = await import('../document/stoolFixture');
+    const { worldParts } = await import('../document/tree');
+    useStore.getState().replaceDocument(stoolDocument());
+    const seat = () => worldParts(useStore.getState().doc).find((b) => b.name === 'Seat')!;
+    expect(useStore.getState().boreLegSockets(seat().id, 1, false, 25)).toBe(TAPER_BOUND);
+    expect(seat().holes).toEqual([]);
+    expect(useStore.getState().boreLegSockets(seat().id, 1, false, 0)).toBeNull();
+    expect(seat().holes).toHaveLength(4);
+    expect(seat().holes.every((r) => !('taper' in r))).toBe(true);
+  });
+});

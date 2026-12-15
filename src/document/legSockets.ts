@@ -56,10 +56,14 @@ const sign = (f: CutFrom) => (f === 'min' ? 1 : -1);
 /** A socket's entry: the seat dimension on world Y, from its upper side — world y max is the face dimension's max unless
  *  that axis is reversed (no turn or posture reverses world Y today, `axisFrame`; read through the frame all the same,
  *  inv 44). */
-function entryOf(seat: Board): { face: Dimension; from: CutFrom } {
+function entryOf(seat: Board, under = false): { face: Dimension; from: CutFrom } {
   const y = axisFrame(seat)[1]!;
-  return { face: y.dim, from: y.reversed ? 'min' : 'max' };
+  // A REAMED socket (fu 449, tapered sockets spec §7) enters from the LOWER side, the face the leg meets.
+  return { face: y.dim, from: y.reversed !== under ? 'min' : 'max' };
 }
+
+/** A socket row's entry (fu 449): a reamed one's from the seat's underside, a straight one's from its top. */
+const rowEntry = (seat: Board, row: Pick<HoleRow, 'taper'>) => entryOf(seat, row.taper !== undefined);
 
 /** A line in the world: a point on it and a unit direction. */
 export interface WorldAxis { p: V3; u: V3 }
@@ -192,11 +196,20 @@ export function boreRow(holder: Board, face: Dimension, from: CutFrom, mouth: V3
  * seat's face OPPOSITE the one the leg meets (the face dimension on world Y, from its upper side), its mouth centre where
  * the leg's axis meets that face, its bit down the axis. The leg must lean (`legsUnder` only returns leaning parts).
  */
-export function socketRow(seat: Board, leg: Board, diameter: number): Omit<HoleRow, 'id'> {
+export function socketRow(seat: Board, leg: Board, diameter: number, taper?: number): Omit<HoleRow, 'id'> {
   const ax = legAxis(leg);
   if (!ax) throw new Error(`socketRow: ${leg.id} does not lean`);
   const { face, from } = entryOf(seat);
   const top = seat.position[1] + seat[face];
+  if (taper !== undefined) {
+    // A REAMED socket (fu 449, tapered sockets spec §7): from the underside, its mouth where the axis meets it, its bit UP the
+    // axis, `diameter` the reamed size there.
+    const under = entryOf(seat, true);
+    const y0 = seat.position[1];
+    const t = (y0 - ax.p[1]) / ax.u[1];
+    const at: V3 = [ax.p[0] + t * ax.u[0], y0, ax.p[2] + t * ax.u[2]];
+    return { ...boreRow(seat, under.face, under.from, at, [ax.u[0], ax.u[1], ax.u[2]], diameter, 'through'), taper };
+  }
   const t = (top - ax.p[1]) / ax.u[1];
   const at: V3 = [ax.p[0] + t * ax.u[0], top, ax.p[2] + t * ax.u[2]];
   return boreRow(seat, face, from, at, [0 - ax.u[0], 0 - ax.u[1], 0 - ax.u[2]], diameter, 'through');
@@ -295,12 +308,13 @@ export function boreAlongAxis(holder: Board, row: HoleRow, axis: WorldAxis): boo
   return norm(cross(sub(m, axis.p), axis.u)) <= EPS && norm(cross(unit(sub(f, m)), axis.u)) <= EPS;
 }
 
-/** Whether `row` is `leg`'s socket: a single THROUGH bore entering where `socketRow` enters (the seat's top) whose world
+/** Whether `row` is `leg`'s socket: a single THROUGH bore entering where `socketRow` enters (the seat's top; a reamed row's
+ *  underside, fu 449) whose world
  *  axis IS the leg's axis (`boreAlongAxis`, spec §5). A blind bore along the same axis is not the socket. */
 export function isSocketOf(seat: Board, row: HoleRow, leg: Board): boolean {
   const ax = legAxis(leg);
   if (!ax || row.count !== 1 || row.depth !== 'through' || row.head !== undefined) return false;
-  const entry = entryOf(seat);
+  const entry = rowEntry(seat, row);
   if (row.face !== entry.face || row.from !== entry.from) return false;
   return boreAlongAxis(seat, row, ax);
 }
@@ -311,6 +325,15 @@ export function isSocketOf(seat: Board, row: HoleRow, leg: Board): boolean {
 export function boredDiameter(seat: Board, legs: readonly Board[]): number | null {
   const ds = legs.flatMap((leg) => seat.holes.filter((r) => isSocketOf(seat, r, leg)).map((r) => r.diameter));
   return ds.length > 0 && ds.every((d) => Math.abs(d - ds[0]!) <= EPS) ? ds[0]! : null;
+}
+
+/** The taper of the sockets `seat` already has for `legs` (fu 449, tapered sockets spec §7, `boredDiameter`'s rule), when every
+ *  one is reamed at the same angle; undefined when none is bored, one is straight, or they differ. The Taper field starts from
+ *  it, so a press never un-reams by accident. */
+export function boredTaper(seat: Board, legs: readonly Board[]): number | undefined {
+  const ts = legs.flatMap((leg) => seat.holes.filter((r) => isSocketOf(seat, r, leg)).map((r) => r.taper));
+  const t0 = ts[0];
+  return t0 !== undefined && ts.every((t) => t !== undefined && Math.abs(t - t0) <= EPS) ? t0 : undefined;
 }
 
 /** Whether plan point `q` is inside (or on) convex polygon `poly`, either winding. */
@@ -351,10 +374,11 @@ export function staleSocketOf(seat: Board, leg: Board, skip: ReadonlySet<string>
     ? (tenonInSeat(leg, downs, seatUps) ? levelFaces(leg).filter((f) => f.up) : [])
     : levelFaces(leg).filter((f) => f.up && downs.some((d) => Math.abs(f.y - d.y) <= TOUCH));
   if (ups.length === 0) return null;
-  const entry = entryOf(seat);
   for (const row of seat.holes) {
     // Only a row socketRow could have written (final review M4, the T10d precedent): a tilted single THROUGH bore entering
-    // from the seat's top, as `isSocketOf` requires. A user's blind or underside bore along the old line is left alone.
+    // from the seat's top (a reamed one from its underside, fu 449), as `isSocketOf` requires. A user's blind bore, or a straight
+    // underside bore, along the old line is left alone.
+    const entry = rowEntry(seat, row);
     if (row.count !== 1 || row.depth !== 'through' || row.face !== entry.face || row.from !== entry.from) continue;
     if (!isTilted(row) || skip.has(row.id)) continue;
     const [m, f] = boreEnds(seat, row);
@@ -383,7 +407,6 @@ export function staleSocketOf(seat: Board, leg: Board, skip: ReadonlySet<string>
  */
 export function orphanSockets(seat: Board, legs: readonly Board[]): Map<string, HoleRow> {
   const out = new Map<string, HoleRow>();
-  const entry = entryOf(seat);
   const taken = new Set<string>();
   const needing: { leg: Board; u: V3 }[] = [];
   for (const leg of legs) {
@@ -395,7 +418,7 @@ export function orphanSockets(seat: Board, legs: readonly Board[]): Map<string, 
   }
   if (needing.length === 0) return out;
   const rows = seat.holes.filter((r) => !taken.has(r.id) && r.count === 1 && r.depth === 'through' && r.head === undefined
-    && r.face === entry.face && r.from === entry.from && isTilted(r));
+    && r.face === rowEntry(seat, r).face && r.from === rowEntry(seat, r).from && isTilted(r));
   const along = (r: HoleRow, u: V3) => { const [m, f] = boreEnds(seat, r); return norm(cross(unit(sub(f, m)), u)) <= EPS; };
   const fits = new Map(needing.map((n) => [n.leg.id, rows.filter((r) => along(r, n.u))]));
   for (const n of needing) {
@@ -420,8 +443,8 @@ const trialId = (k: number) => `__socket${k}`;
  * `holeFaults` on the seat holding every row accepted so far; a faulted one is not added, and named (one sentence each).
  */
 function copyPlan(world: readonly Board[], seat: Board, diameter: number, names: ReadonlyMap<string, string>,
-  follow?: ReadonlyMap<string, string>): CopyPlan {
-  if (follow) return followPlan(world, seat, diameter, follow);
+  follow?: ReadonlyMap<string, string>, taper?: number): CopyPlan {
+  if (follow) return followPlan(world, seat, diameter, follow, taper);
   let rows = seat.holes;
   const claimed = new Set<string>();
   const bored: Board[] = [];
@@ -436,12 +459,14 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
     // A matched socket of THIS diameter (1e-9) is left alone; one of another is re-bored at it in place (fu 453): every
     // other field and the id kept, judged as a new socket is (too wide, its faults). A re-bore that faults leaves the old
     // socket, which the leg still has (Tenon the legs fits that, T9c).
-    if (mine && Math.abs(mine.diameter - diameter) <= EPS) { claimed.add(mine.id); socketed.push({ leg, row: mine }); continue; }
+    // A socket reamed otherwise (fu 449: straight ↔ tapered, or another angle) is re-bored likewise, from its own entry.
+    const sameTaper = mine !== undefined && sameAngle(mine.taper, taper);
+    if (mine && sameTaper && Math.abs(mine.diameter - diameter) <= EPS) { claimed.add(mine.id); socketed.push({ leg, row: mine }); continue; }
     if (mine) claimed.add(mine.id);
     if (diameter >= Math.min(leg.width, leg.thickness)) { tooWide ??= leg; continue; }
     const orphan = orphans.get(leg.id);
     const stale = mine ?? staleSocketOf(seat, leg, claimed) ?? (orphan && !claimed.has(orphan.id) ? orphan : null);
-    const row: HoleRow = mine ? { ...mine, diameter } : { ...socketRow(seat, leg, diameter), id: stale ? stale.id : trialId(k++) };
+    const row: HoleRow = mine && sameTaper ? { ...mine, diameter } : { ...socketRow(seat, leg, diameter, taper), id: stale ? stale.id : trialId(k++) };
     // Past the ONE tilt bound the loader would drop the row (final review F1): a faulted socket, named, nothing written.
     if (!withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0)) {
       faulted.push(socketTooSteep(names.get(leg.id) ?? leg.name));
@@ -469,7 +494,7 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
  * (no sentence: a follow never refuses, the Holes panel's stale note says it). A leg `follow` does not name is not planned.
  * It NEVER adds a row: the copy's row ids and count are the seat's (asserted).
  */
-function followPlan(world: readonly Board[], seat: Board, diameter: number, follow: ReadonlyMap<string, string>): CopyPlan {
+function followPlan(world: readonly Board[], seat: Board, diameter: number, follow: ReadonlyMap<string, string>, taper?: number): CopyPlan {
   let rows = seat.holes;
   const bored: Board[] = [];
   const socketed: { leg: Board; row: HoleRow }[] = [];
@@ -477,9 +502,9 @@ function followPlan(world: readonly Board[], seat: Board, diameter: number, foll
     const id = follow.get(leg.id);
     const old = id === undefined ? undefined : rows.find((r) => r.id === id);
     if (!old) continue;
-    if (isSocketOf({ ...seat, holes: rows }, old, leg) && Math.abs(old.diameter - diameter) <= EPS) { socketed.push({ leg, row: old }); continue; }
+    if (isSocketOf({ ...seat, holes: rows }, old, leg) && Math.abs(old.diameter - diameter) <= EPS && sameAngle(old.taper, taper)) { socketed.push({ leg, row: old }); continue; }
     if (diameter >= Math.min(leg.width, leg.thickness)) continue;
-    const row: HoleRow = { ...socketRow(seat, leg, diameter), id: old.id };
+    const row: HoleRow = { ...socketRow(seat, leg, diameter, taper), id: old.id };
     if (!withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0)) continue;
     const trial = rows.map((r) => (r.id === old.id ? row : r));
     if (holeFaults({ ...seat, holes: trial }, row, { camPairs: false }).length > 0) continue;
@@ -552,7 +577,7 @@ export type LegPatch = Partial<LegTenonPlan>;
  * (its id kept), or a new one; its `min` tenon is never touched. Or Level the ends' refusal (an end already cut another
  * way, a hole the new length would cut away).
  */
-function fitTop(seat: Board, leg: Board, diameter: number, units: Units, name: string): LegTenonPlan | string {
+function fitTop(seat: Board, leg: Board, diameter: number, units: Units, name: string, taper?: number): LegTenonPlan | string {
   const { face } = entryOf(seat);
   const under = seat.position[1];
   const lv = levelPlan(leg, units, { topAt: under + seat[face], name });
@@ -563,9 +588,22 @@ function fitTop(seat: Board, leg: Board, diameter: number, units: Units, name: s
     .map(([w, t]) => (under - toWorld(nb, { length: 0, width: w!, thickness: t! })[1]) / uy));
   const tip = shoulderAt(nb, { end: 'max', length: 0 });
   const old = tenonAt(leg, 'max');
-  const top: RoundTenon = { id: old?.id ?? nextId(), end: 'max', diameter, length: roundUp(tip - ls, tenonStep(units)) };
+  const length = roundUp(tip - ls, tenonStep(units));
+  const top: RoundTenon = taper === undefined ? { id: old?.id ?? nextId(), end: 'max', diameter, length }
+    // A reamed socket (fu 449, tapered sockets spec §7): the SHOULDER's diameter on the socket's cone, `diameter` at the
+    // underside crossing (the tip less the seat's thickness along the axis, `/ u_y`), `a` below it, rounded to a size a maker
+    // reads (`shoulderStep`).
+    : { id: old?.id ?? nextId(), end: 'max', diameter: roundTo(diameter + 2 * (length - seat[face] / uy) * Math.tan((taper * Math.PI) / 360), shoulderStep(units)), length, taper };
   return { ...lv, tenons: [...tenonsOf(leg).filter((t) => t.end !== 'max'), top] };
 }
+
+/** Fu 449: the grid a reamed leg's shoulder diameter rounds to: 1/64" (metric: 0.5 mm). */
+const shoulderStep = (units: Units): number => (units.display === 'metric-mm' ? 0.5 / 25.4 : 1 / 64);
+/** `x` to the nearest multiple of `step`. */
+const roundTo = (x: number, step: number): number => Math.round(x / step) * step;
+/** Two tapers the same (fu 449): both straight, or both reamed at one angle (1e-9). */
+const sameAngle = (a: number | undefined, b: number | undefined): boolean =>
+  a === undefined ? b === undefined : b !== undefined && Math.abs(a - b) <= EPS;
 
 /** The fitted top tenon's faults, judged on the fitted board (`tenonFaults`, THE decider). */
 function fitFaults(leg: Board, plan: LegTenonPlan) {
@@ -578,8 +616,8 @@ function fitFaults(leg: Board, plan: LegTenonPlan) {
  * is returned — a fault gives one sentence naming the leg (`<name>'s tenon: <fault>`, `legTenonFaulted`) — or Level the
  * ends' refusal. `diameter` is the socket's. Pure; `socketPlan` judges every copy and writes nothing itself.
  */
-export function legTenonPlan(seat: Board, leg: Board, diameter: number, units: Units, name = leg.name): LegTenonPlan | string {
-  const plan = fitTop(seat, leg, diameter, units, name);
+export function legTenonPlan(seat: Board, leg: Board, diameter: number, units: Units, name = leg.name, taper?: number): LegTenonPlan | string {
+  const plan = fitTop(seat, leg, diameter, units, name, taper);
   if (typeof plan === 'string') return plan;
   const faults = fitFaults(leg, plan);
   return faults.length > 0 ? legTenonFaulted(name, faults[0]!) : plan;
@@ -587,9 +625,9 @@ export function legTenonPlan(seat: Board, leg: Board, diameter: number, units: U
 
 /** Whether `leg`'s top tenon is exactly what Tenon the legs would fit under `seat` at `diameter` (`fitTop` would change
  *  nothing, 1e-9): the leg follow (fu 436 + 448) re-fits such a tenon, and leaves a hand-typed one alone. */
-export function fittedTop(seat: Board, leg: Board, diameter: number, units: Units): boolean {
+export function fittedTop(seat: Board, leg: Board, diameter: number, units: Units, taper?: number): boolean {
   if (!tenonAt(leg, 'max')) return false;
-  const p = fitTop(seat, leg, diameter, units, leg.name);
+  const p = fitTop(seat, leg, diameter, units, leg.name, taper);
   return typeof p !== 'string' && changesNothing(leg, p);
 }
 
@@ -597,7 +635,7 @@ const near = (a: number, b: number) => Math.abs(a - b) <= EPS;
 const sameCuts = (a: readonly AngleCut[], b: readonly AngleCut[], size: Pick<Board, Dimension>) => a.length === b.length
   && a.every((c, i) => { const d = b[i]!; return c === d || sameLevelLine(c, d, size[c.along]) || JSON.stringify({ ...c, id: '' }) === JSON.stringify({ ...d, id: '' }); });
 const sameTenons = (a: readonly RoundTenon[], b: readonly RoundTenon[]) => a.length === b.length
-  && a.every((t, i) => { const u = b[i]!; return t.end === u.end && near(t.diameter, u.diameter) && near(t.length, u.length); });
+  && a.every((t, i) => { const u = b[i]!; return t.end === u.end && near(t.diameter, u.diameter) && near(t.length, u.length) && sameAngle(t.taper, u.taper); });
 
 /** The plan would change nothing on world part `w` (1e-9; inv 4: a second press pushes no entry). */
 function changesNothing(w: Board, p: LegTenonPlan): boolean {
@@ -652,11 +690,13 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
   const units = doc.units;
   const name = (b: Board) => names.get(b.id) ?? b.name;
   const fits = new Map<string, LegTenonPlan>();
+  const rows = new Map<string, HoleRow>();
   const order: Board[] = [];
   for (let i = 0; i < copies.length; i += 1) {
     for (const { leg, row } of plans[i]!.socketed) {
       if (fits.has(leg.id)) continue;
-      const p = fitTop(copies[i]!, leg, row.diameter, units, name(leg));
+      rows.set(leg.id, row);
+      const p = fitTop(copies[i]!, leg, row.diameter, units, name(leg), row.taper);
       if (typeof p === 'string') return p;
       fits.set(leg.id, p);
       order.push(leg);
@@ -681,9 +721,13 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
     for (const u of users) {
       let p = fits.get(u.id);
       if (!p) {
-        // Not under any copy of this seat: judged against the seat it stands under, with this tenon's diameter.
+        // Not under any copy of this seat: judged against the seat it stands under, with this tenon's diameter; a REAMED one
+        // (fu 449) from that seat's own socket row (diameter and taper: the representative's tenon diameter is its shoulder's),
+        // else from the representative's socket.
         const own = world.find((s) => s.id !== u.id && !leans(s) && legsUnder(world, s).some((x) => x.id === u.id));
-        const q = own ? fitTop(own, u, tenonAt({ tenons: repFit.tenons }, 'max')!.diameter, units, name(u)) : null;
+        const repTenon = tenonAt({ tenons: repFit.tenons }, 'max')!;
+        const socket = own && repTenon.taper !== undefined ? own.holes.find((r) => isSocketOf(own, r, u)) ?? rows.get(rep.id) : undefined;
+        const q = !own ? null : socket ? fitTop(own, u, socket.diameter, units, name(u), socket.taper) : fitTop(own, u, repTenon.diameter, units, name(u));
         if (typeof q === 'string') return q;
         if (!q) { off.push(u); continue; }
         p = q;
@@ -745,7 +789,7 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
  * `fittedTop`). The copies must still agree; a refusal here is the follow's SKIP, never shown.
  */
 export function socketPlan(doc: SloydDocument, seatId: string, diameter: number, tenonLegs = false,
-  follow?: ReadonlyMap<string, string>):
+  follow?: ReadonlyMap<string, string>, taper?: number):
   { holes: HoleRow[]; legs?: { id: string; patch: LegPatch }[]; note?: string } | string {
   const world = worldParts(doc);
   const seat = world.find((b) => b.id === seatId);
@@ -753,7 +797,7 @@ export function socketPlan(doc: SloydDocument, seatId: string, diameter: number,
   const names = displayNames(doc);
   const key = storageKey(doc, seatId);
   const copies = world.filter((w) => (seat.shape !== undefined ? w.shape === seat.shape : storageKey(doc, w.id) === key));
-  const plans = copies.map((c) => copyPlan(world, c, diameter, names, follow));
+  const plans = copies.map((c) => copyPlan(world, c, diameter, names, follow, taper));
   const wide = plans.find((p) => p.tooWide)?.tooWide;
   if (wide) return socketTooWide(names.get(wide.id) ?? wide.name);
   const own = plans[copies.indexOf(seat)]!;

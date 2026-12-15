@@ -151,7 +151,7 @@ export const HOLE_OPEN_NOT_PLAIN = 'Only a straight hole into a flat face, with 
 /** Tapered sockets spec §8 (fu 449), verbatim (approved): a taper on a headed, pointed or open row (the panel gives the same words for
  *  a cam pair's row), and a taper out of bound (holes and tenons alike). */
 export const TAPER_NOT_PLAIN = 'Only a plain hole can be tapered: no head, point or open edge, and not half of a cam pair.';
-const TAPER_BOUND = 'A taper must be between 0° and 20°.';
+export const TAPER_BOUND = 'A taper must be between 0° and 20°.';
 /** A row's taper refusal, or null: absent or 0 (stored as no key) is straight; anything else must be `validTaper` on a `taperPlain` row. */
 const taperRefusal = (r: Omit<HoleRow, 'id'>): string | null => (r.taper === undefined || r.taper === 0 ? null
   : !validTaper(r.taper) ? TAPER_BOUND : !taperPlain(r) ? TAPER_NOT_PLAIN : null);
@@ -904,7 +904,9 @@ interface StoreState {
    * tenon — the seat's rows and every leg's patch (`socketPlan`'s `legs`: a linked leg's shared fields once, on its Shape,
    * each other user its own position) in ONE `edit` through `mapWorld`. Off (the default), no leg is touched.
    */
-  boreLegSockets: (seatId: string, diameter: number, tenonLegs?: boolean) => { note: string } | string | null;
+  /** Fu 449: `taper` (degrees; absent or 0 straight) reams every socket from the seat's underside, and Tenon the legs fits each
+   *  leg's top tenon to that cone (`socketPlan`); out of bound it is refused with the bound's words. */
+  boreLegSockets: (seatId: string, diameter: number, tenonLegs?: boolean, taper?: number) => { note: string } | string | null;
   /**
    * Add stretcher (stretchers spec §6.1) between world legs `legIds` at world height `height`, a `size` square rung with
    * `diameter` round tenons: `stretcherPlan` decides every refusal before `edit()` (its sentence returned), then ONE
@@ -1483,10 +1485,10 @@ function axisAt(b: Board, y: number): [number, number] {
  * refusal sentence, or `{ note }` / null when nothing would change. The button's body, extracted unchanged for the leg follow
  * (fu 436 + 448), which passes `follow` (`socketPlan`'s).
  */
-function socketDoc(doc0: SloydDocument, seatId: string, diameter: number, tenonLegs: boolean, follow?: ReadonlyMap<string, string>):
-  { doc?: SloydDocument; note?: string } | string | null {
+function socketDoc(doc0: SloydDocument, seatId: string, diameter: number, tenonLegs: boolean, follow?: ReadonlyMap<string, string>,
+  taper?: number): { doc?: SloydDocument; note?: string } | string | null {
   // Every refusal (sockets, copies, Level the ends' for a leg, tenons that disagree) is decided here, before edit().
-  const plan = socketPlan(doc0, seatId, diameter, tenonLegs, follow);
+  const plan = socketPlan(doc0, seatId, diameter, tenonLegs, follow, taper);
   if (typeof plan === 'string') return plan;
   const world0 = worldParts(doc0);
   const seat = world0.find((b) => b.id === seatId);
@@ -1567,25 +1569,27 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
     if (r !== null && typeof r !== 'string') doc = r;
   }
   // Sockets: the BEFORE pairing, grouped per seat storage (every copy's legs in one plan, so the copies are compared whole).
-  const groups = new Map<string, { seat: string; follow: Map<string, string>; diameters: number[]; fitted: boolean[] }>();
+  const groups = new Map<string, { seat: string; follow: Map<string, string>; diameters: number[]; tapers: (number | undefined)[]; fitted: boolean[] }>();
   for (const seat of world0) {
     if (leans(seat) || seat.holes.length === 0) continue;
     for (const row of seat.holes) {
       for (const leg of edited.values()) {
         if (!isSocketOf(seat, row, leg)) continue;
         const key = seat.shape ?? storageKey(before, seat.id) ?? seat.id;
-        const g = groups.get(key) ?? { seat: seat.id, follow: new Map<string, string>(), diameters: [], fitted: [] };
+        const g = groups.get(key) ?? { seat: seat.id, follow: new Map<string, string>(), diameters: [], tapers: [], fitted: [] };
         g.follow.set(leg.id, row.id);
         g.diameters.push(row.diameter);
-        g.fitted.push(fittedTop(seat, leg, row.diameter, before.units));
+        g.tapers.push(row.taper);
+        g.fitted.push(fittedTop(seat, leg, row.diameter, before.units, row.taper));
         groups.set(key, g);
       }
     }
   }
   for (const g of groups.values()) {
     if (g.diameters.some((d) => Math.abs(d - g.diameters[0]!) > 1e-9)) continue; // one diameter per seat (spec)
+    if (g.tapers.some((t) => t !== g.tapers[0])) continue; // and one taper (fu 449)
     // A FITTED top tenon (Tenon the legs' own) is re-fitted with its socket; a hand-typed one, or a mix, is left alone.
-    const r = socketDoc(doc, g.seat, g.diameters[0]!, g.fitted.every((f) => f), g.follow);
+    const r = socketDoc(doc, g.seat, g.diameters[0]!, g.fitted.every((f) => f), g.follow, g.tapers[0]);
     if (r !== null && typeof r !== 'string' && r.doc) doc = r.doc;
   }
   return doc;
@@ -3964,10 +3968,13 @@ export const useStore = create<StoreState>((set, get) => {
       return null;
     },
 
-    boreLegSockets: (seatId, diameter, tenonLegs = false) => {
+    boreLegSockets: (seatId, diameter, tenonLegs = false, taper) => {
       if (readOnly() || get().gesturing) return null;
       if (!(Number.isFinite(diameter) && diameter > 0)) return null;
-      const r = socketDoc(get().doc, seatId, diameter, tenonLegs);
+      // Fu 449: 0 is straight; out of bound, the row's own words.
+      const reamed = taper === 0 ? undefined : taper;
+      if (reamed !== undefined && !validTaper(reamed)) return TAPER_BOUND;
+      const r = socketDoc(get().doc, seatId, diameter, tenonLegs, undefined, reamed);
       if (typeof r === 'string' || r === null) return r;
       if (r.doc) {
         const next = r.doc;
