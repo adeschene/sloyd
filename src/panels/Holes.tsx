@@ -475,7 +475,7 @@ export function Holes({ board }: { board: Board }) {
     ...(fits(cup) ? [{ label: 'Hinge cup', detail: `35 mm cup, ${cupDeep} deep, 22.5 mm in from the edge`, run: () => addCup(cup) }] : []),
     ...(fits(sunk) ? [{ label: 'Countersunk screw', detail: screwDetail('sink', sunk), run: () => add([sunk]) }] : []),
     ...(fits(bored) ? [{ label: 'Counterbored screw', detail: screwDetail('bore', bored), run: () => add([bored]) }] : []),
-    ...(fits(bolted) ? [{ label: 'Bolt and nut', detail: boltDetail(), run: () => add([bolted]) }] : []),
+    ...(fits(bolted) ? [{ label: 'Bolt and nut', detail: boltDetail(), run: () => show(addHoleRows(board.id, [bolted], undefined, { bolt: true })) }] : []),
     // The fitting is metric hardware in both unit systems (cam-and-bolt spec §4.1), so its sizes are named in mm, as the
     // Hinge cup's 35 mm is (browser check 1: an imperial project read "9/16" cam").
     ...camLocks.flatMap(({ e, pair }) => (fitsAll(pair)

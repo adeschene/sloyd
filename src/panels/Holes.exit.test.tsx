@@ -107,6 +107,10 @@ describe('the Bolt and nut preset', () => {
     await user.click(screen.getByRole('button', { name: 'Bolt and nut' }));
     const { id: _id, ...row } = rows()[0];
     expect(row).toEqual(defaultBoltAndNut(b, false));
+    const doc = useStore.getState().doc;
+    expect(doc.hardwareTypes.map((t) => t.name)).toEqual(['5/16" × 1" hex bolts', '5/16" nuts', '5/16" washers']);
+    const board = doc.boards[0] as Board;
+    expect(board.hardware).toEqual(doc.hardwareTypes.map((t) => ({ type: t.id, count: 1, row: rows()[0].id })));
   });
   it('absent on exactly 7/8" stock (the heads touch)', async () => {
     const user = userEvent.setup();
