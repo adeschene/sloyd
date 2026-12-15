@@ -9722,3 +9722,15 @@ plugs (the `Plug wood` select shows once, under whichever plugged box comes firs
 with the far counterbore; the Bolt and nut preset stays unplugged. The version literals were bumped `newer` first this time (fu
 1084's lesson), so the first full run had only one red test, a `holesPerf` timing guard under load (12/12 alone twice). Merged
 `924bcef0`, DEPLOYED as `index-DAZf4Xaf.js`.
+
+## fu 331: holes open at an edge (2026-12-15)
+
+A Forstner bit at the edge of a board (a finger pull, a closet-rod cradle, a half-hole rack) was a `breaks-out` fault and refused.
+The user said "go ahead with 331" and twice "use your best judgement", so the case, the design and the words were Claude's
+calls (recorded in the spec). A research pass found the viewport already drew a breaking-out hole's true shape through its
+faulted (clipped) path, so the round was a flag and the readers that draw lines: `HoleRow.open` (schema 69), `openNotch` as the
+ONE predicate, the `breaks-out` exemption (unbanded side, no cam pair, no end-cut entry), rims clipped and the notch's side-face
+lines, the stock edges cut, Plans clipped, the cut-list diagram's masked outline, exact corner snaps, `, open at <edge>`, and the
+`Open at the edge` checkbox. Mutation passes caught two redundant guards (removed) and a sed mutant that never applied (bracket
+expression in the pattern: python for mutations since). Merged `8a0e1d78`, DEPLOYED as `index-B3EnilcL.js`. fu 1086 (an exit
+countersink) was closed by measurement first: the mixed hole is drawn from the countersink face.
