@@ -12,7 +12,7 @@ import {
 import { capEditSentence, capFault } from '../document/caps';
 import { sectionAxisIndex, validSection } from '../document/document';
 import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, RectTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
-import type { LengthDisplay } from '../units/length';
+import { isMetric, type LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
 import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, withinBound, worldSlopes } from '../document/lean';
@@ -71,6 +71,7 @@ import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TEN
 import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
 import { newCamType, type HardwareTarget } from '../document/hardware';
 import { camPairRows } from '../document/camBolt';
+import { boltHardwarePlan } from '../document/boltHardware';
 import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT } from '../document/types';
 import { copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
@@ -686,8 +687,11 @@ interface StoreState {
    *  the rows in the SAME edit (one undo entry); `create` first adds a new type `type` made from `HARDWARE_PRESETS`' Hinge (its
    *  name through `uniqueName`). A link to a type not in the project, or a `create` whose id is taken, writes nothing (null). */
   /** `opts.cam` (the Cam lock preset, fu 600): when the added rows make a cam pair on the part and no type is marked `cam`, a
-   *  new marked `Cam fittings` type (`newCamType`) lands in the SAME edit; never a link to it. */
-  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[], link?: { type: string; create?: boolean }, opts?: { cam?: boolean }) => string | null;
+   *  new marked `Cam fittings` type (`newCamType`) lands in the SAME edit; never a link to it.
+   *  `opts.bolt` (the Bolt and nut preset, fu 1090): for one added headed through row with an exit counterbore, `boltHardwarePlan`'s
+   *  new bolt, nut and washer types (those not already there) and its three links (count 1 per hole, on the row) land in the SAME
+   *  edit (one undo entry); any other row writes the rows only. */
+  addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[], link?: { type: string; create?: boolean }, opts?: { cam?: boolean; bolt?: boolean }) => string | null;
   /** As addHoleRows: `HOLE_TILT_PAST_BOUND` past the bound, `dovetailMoveClear` (`boxMoveClear`) for an edited row touching
    *  a dovetailed end's zone (a finger zone), decided before any mutation; null otherwise. */
   updateHoleRow: (boardId: string, rowId: string, next: Omit<HoleRow, 'id'>) => string | null;
@@ -3373,10 +3377,19 @@ export const useStore = create<StoreState>((set, get) => {
       // the part. Never a link to it (the type counts every fitting itself; a link would count twice).
       const after = { ...board, holes: [...board.holes, ...added] };
       const camType = opts?.cam && camPairRows(after).some((p) => added.some((r) => r.id === p.cam.id)) ? newCamType(get().doc) : null;
-      const types = [...(newType ? [newType] : []), ...(camType ? [camType] : [])];
-      // One edit: the new type (if any), the rows, and the first row's link (shared fields: a Shape user's land on its Shape).
+      // Fu 1090: the Bolt and nut preset's bolt, nut and washer (spec §5), planned from the row as stored, after every refusal.
+      const bolt = opts?.bolt && added.length === 1
+        ? boltHardwarePlan(get().doc, added[0]!, board[added[0]!.face], isMetric(get().doc.units))
+        : null;
+      const types = [...(newType ? [newType] : []), ...(camType ? [camType] : []), ...(bolt ? bolt.types : [])];
+      // One edit: the new types (if any), the rows, and the first row's links (shared fields: a Shape user's land on its Shape).
+      const linked = (hw: Board['hardware']) => {
+        let out = link ? withHardwareLink(hw, link.type, added[0]!.id, 1) : hw;
+        for (const l of bolt?.links ?? []) out = withHardwareLink(out, l.type, added[0]!.id, l.count);
+        return out;
+      };
       edit((doc) => mapWorld(types.length > 0 ? { ...doc, hardwareTypes: [...doc.hardwareTypes, ...types] } : doc, (w) => w.map((b) => (b.id === boardId
-        ? { ...b, holes: [...b.holes, ...added], ...(link ? { hardware: withHardwareLink(b.hardware, link.type, added[0]!.id, 1) } : {}) }
+        ? { ...b, holes: [...b.holes, ...added], ...(link || bolt ? { hardware: linked(b.hardware) } : {}) }
         : b))));
       judgeHeld();
       return null;

@@ -107,6 +107,10 @@ describe('the Bolt and nut preset', () => {
     await user.click(screen.getByRole('button', { name: 'Bolt and nut' }));
     const { id: _id, ...row } = rows()[0];
     expect(row).toEqual(defaultBoltAndNut(b, false));
+    const doc = useStore.getState().doc;
+    expect(doc.hardwareTypes.map((t) => t.name)).toEqual(['5/16" × 1" hex bolts', '5/16" nuts', '5/16" washers']);
+    const board = doc.boards[0] as Board;
+    expect(board.hardware).toEqual(doc.hardwareTypes.map((t) => ({ type: t.id, count: 1, row: rows()[0].id })));
   });
   it('absent on exactly 7/8" stock (the heads touch)', async () => {
     const user = userEvent.setup();
@@ -125,5 +129,26 @@ describe('the Bolt and nut preset', () => {
     render(<Properties />);
     await user.click(screen.getByRole('button', { name: '+ Add hole' }));
     expect(screen.queryByRole('button', { name: 'Bolt and nut' })).toBeNull();
+  });
+});
+
+describe('the Hinge cup after the Bolt and nut preset (fu 1090, fu 1015 (d))', () => {
+  it('still defaults to New Hinge type, and one press creates and links a Hinge type', async () => {
+    const user = userEvent.setup();
+    const b = createBoard({ id: 'side', name: 'Side', length: 20, width: 15, thickness: 1.5 });
+    useStore.getState().replaceDocument({ ...createDocument('T'), boards: [b] });
+    useStore.getState().selectBoard('side');
+    render(<Properties />);
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    await user.click(screen.getByRole('button', { name: 'Bolt and nut' }));
+    expect(useStore.getState().doc.hardwareTypes).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    const choice = screen.getByLabelText('Hinge cup takes') as HTMLSelectElement;
+    expect(choice.selectedOptions[0]!.textContent).toBe('New Hinge type');
+    await user.click(screen.getByRole('button', { name: 'Hinge cup' }));
+    const types = useStore.getState().doc.hardwareTypes;
+    expect(types).toHaveLength(4);
+    const hinge = types.find((t) => t.name === 'Hinge')!;
+    expect((useStore.getState().doc.boards[0] as Board).hardware.some((h) => h.type === hinge.id)).toBe(true);
   });
 });

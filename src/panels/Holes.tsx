@@ -15,6 +15,7 @@ import { CountField } from './CountField';
 import { Popover } from './Popover';
 import { HARDWARE_COUNT_MAX, isCountedType } from '../document/hardwareModel';
 import { linkedCount, takesText } from '../document/hardware';
+import { isBoltPresetType } from '../document/boltHardware';
 import { AngleField } from './AngleField';
 import { cap } from '../document/textCase';
 import { nextId } from '../document/ids';
@@ -399,7 +400,8 @@ export function Holes({ board }: { board: Board }) {
   // Counted types (biscuit, Domino, dowel, cam) are neither offered nor counted toward "no types" (fu 1015 (a), (d)): a cam joint's
   // auto-created type must not turn the New Hinge type default off.
   const hingeTypes = useMemo(() => hardwareTypes.filter((t) => !isCountedType(t)), [hardwareTypes]);
-  const hingeDefault = hingeTypes.length === 0 ? NEW_HINGE : hingeTypes.some((t) => t.id === lastHinge) ? lastHinge! : NO_LINK;
+  // The Bolt and nut preset's own types do not count either (fu 1090): using it first must not turn New Hinge type off.
+  const hingeDefault = hingeTypes.filter((t) => !isBoltPresetType(t)).length === 0 ? NEW_HINGE : hingeTypes.some((t) => t.id === lastHinge) ? lastHinge! : NO_LINK;
   const hingeChoice = hingePick === null || (hingePick !== NEW_HINGE && hingePick !== NO_LINK && !hingeTypes.some((t) => t.id === hingePick))
     ? hingeDefault : hingePick;
   const addCup = (row: Omit<HoleRow, 'id'>) => {
@@ -475,7 +477,7 @@ export function Holes({ board }: { board: Board }) {
     ...(fits(cup) ? [{ label: 'Hinge cup', detail: `35 mm cup, ${cupDeep} deep, 22.5 mm in from the edge`, run: () => addCup(cup) }] : []),
     ...(fits(sunk) ? [{ label: 'Countersunk screw', detail: screwDetail('sink', sunk), run: () => add([sunk]) }] : []),
     ...(fits(bored) ? [{ label: 'Counterbored screw', detail: screwDetail('bore', bored), run: () => add([bored]) }] : []),
-    ...(fits(bolted) ? [{ label: 'Bolt and nut', detail: boltDetail(), run: () => add([bolted]) }] : []),
+    ...(fits(bolted) ? [{ label: 'Bolt and nut', detail: boltDetail(), run: () => show(addHoleRows(board.id, [bolted], undefined, { bolt: true })) }] : []),
     // The fitting is metric hardware in both unit systems (cam-and-bolt spec §4.1), so its sizes are named in mm, as the
     // Hinge cup's 35 mm is (browser check 1: an imperial project read "9/16" cam").
     ...camLocks.flatMap(({ e, pair }) => (fitsAll(pair)
