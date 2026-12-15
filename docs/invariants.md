@@ -1610,6 +1610,27 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     spec G3):** with `pinStagger`, each bore also sits at its OWN depth along the pin axis, index 0 at `pinAt − pinStagger/2` and
     index 1 at `pinAt + pinStagger/2` (`mortises.ts` `pinBores`, `pinBoreOffsets`' sibling and the ONE place a bore's `(offset, at)`
     is decided, read by both homes); the axis bore (`tenonPinAxis`/`mortisePinAxis`) stays at `pinAt`, the pair's midpoint.
+    **A FAR-SIDE (EXIT) COUNTERBORE (fu 572, schema 65, far-side counterbore spec):** a through row with an entry head may carry
+    `exitHead: 'counterbore'`, `exitHeadDiameter` and `exitHeadDepth` (measured from the EXIT face), present as all three or none.
+    `headProblem` is the ONE decider of its legality, for the loader and the store alike: `malformed` (not all three, a kind other than
+    `'counterbore'`, a bad number), then `exit-blind` (not a `through` row; judged BEFORE the entry reach test, so a Through-off seed
+    depth never reads as `too-deep`), `exit-not-wider` (not wider than the bore), `exit-headless` (an exit without an entry head: one
+    hole, one stored form); a tilted row stays refused (a head and a tilt are refused together, so an exit never rides a tilt). The
+    exit is square (a headed row is square). `holeInstances` sets `Hole.exit` `{ radius, reach }` only for such a row, so every other
+    hole gains no key. `holePieces` is `[head, bore, exit]`, the exit LAST (so `holeEnvelope(h)[0]` stays the entry head): a blind
+    cylinder of radius R₂ entered from the FAR face (`dir` and `bit` reversed, its centre on that face), role `'exit'`, which every
+    reader finds through `pieceRole`, NEVER by position (`grainTiling`'s through-exit plane takes the exit piece when there is one,
+    else the bore). The bore keeps `through: true` and runs from the entry step to the exit step (it draws no floor: the exit piece
+    owns the far face); with the two heads meeting it is air (depth <= 0). **Too-deep is `entry reach + exit reach >= the face
+    dimension`** (touching counts), in `holeFaults`' `tooDeep`; it is a kept fault like any other, worded "the counterbores meet
+    inside the <face>" (`holeText`), and `headsRunText` is the ONE home of the panel's refusal sentence. Fu 577 (1): a head's and an
+    exit's far ring are clamped to the hole's depth (`holeRims`, and `holeDrawing`'s `headedLines`), so on a faulted row no rim lies
+    outside the stock on the face axis. `holeVoid` builds the exit's annulus (exit step ring to the bore's far ring, never a disc
+    across the bore) and caps the exit mouth on the far face; heads that meet draw two closed heads and no bore. The store REFUSES
+    (never clears) a Through-off or a Head-None edit on an exit row (`headRefusal(r, cur)` with `cur` the STORED row picks the
+    sentence), and the loader DROPS a row whose exit is illegal, as it drops any illegal head. **PROHIBITION: an
+    exit is found by `pieceRole`, never by a piece's position, and `exit-blind` is judged before the entry reach test.** Plugs
+    (fu 573) are the ENTRY counterbore only: an exit counterbore takes none (fu 1087).
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no

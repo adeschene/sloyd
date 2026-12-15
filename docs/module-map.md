@@ -25,7 +25,7 @@
 | shapes / links | `shapes.ts`, `links.ts`, `linksToShapes.ts` (inv 45) |
 | rectangular cuts | `cuts.ts` (inv 40) |
 | angle cuts | `angleCuts.ts`; AI `angleWorld.ts` / `taperWorld.ts` (inv 48, 59) |
-| holes | `holes.ts`, `holeFaults.ts`, tilt `holeTilt.ts`, `holeRebase.ts`, `legSockets.ts`, stretchers `stretchers.ts`; cam `camBolt.ts` `camPartners`, `camJoint.ts`; AI `holeWorld.ts` (inv 50, 60) |
+| holes | `holes.ts`, `holeFaults.ts`, tilt `holeTilt.ts`, `holeRebase.ts`, `legSockets.ts`, stretchers `stretchers.ts`; cam `camBolt.ts` `camPartners`, `camJoint.ts`; AI `holeWorld.ts` (inv 50, 60); far-side counterbore (fu 572, schema 65): `holes.ts` `exitDefault`/`defaultBoltAndNut`, the panel `Holes.tsx` (`Counterbore the far side`, `Far diameter`, `Far depth`, the Bolt and nut preset), `PartDiagram.tsx` (the exit drawn stepped), `grainTiling.ts` (the exit piece's mesh and annulus) |
 | curves | `curves.ts`; AI `curveWorld.ts`, `curveDesignFaults.ts` (inv 53) |
 | edge profiles | `profiles.ts`, `profilePath.ts`, `sweep.ts` and kin; AI `profileWorld.ts` (inv 48, 53) |
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
@@ -1046,6 +1046,11 @@ src/
 │   ├── camJointText.ts   THE cam-and-bolt joint's copy: every refusal sentence, the link note, the panel's words (no → units edge:
 │   │                     no length is printed); names come in as given (displayNames); fit-again words: camJointStale / camJointStaleNote (the stale line), camJointStaleFromNote (B's readout, fu 609), FIT_CAM_JOINT (the button), camJointMovedNote, CAM_JOINT_TWO_FITS; camEndWord (fu 606: an end by the world direction it faces, the Align words lower-cased; the joint line and camJoint.ts' camLockEndWord for the Add hole Cam lock presets); the cam hardware words (fu 600, drafts for fu 1014): CAM_LOCKS_HOLDER, CAM_TYPE_NOTE, CAM_TYPE_NAME
 │   ├── holes.ts          THE hole geometry (inv 50): POINTED BOTTOMS (fu 334, schema 62): `coneReach` (118° bit), `pointCandidate` (the row half of the decider: point, blind; tilted rows too since fu 1079), `Hole.point` on a candidate's instances, the point piece (`role: 'point'`, a `tip = 0` frustum) last in `holePieces`, found by `pieceRole` (on a TILTED hole it runs along the bit from the bottom disc's centre and starts square to the bit: `ringOf`, `tiltedBox`, `tiltedPrismOf`, `insideTilted` and the envelope's slices ask `pieceRole`; fu 1079, tests `holeTiltPoint.test.ts` and `holeTiltPoint.draw.test.ts`); the multi-piece gates are head OR point; the cam's FLOOR WINDOW (fu 599; `DIP_MIN` 1e-4", `CamFloorCase`/`camFloorCase` THE case decision by `δ = t + r − D`, `CamGroove`/`camGroove(h, n)` THE ONE home of every floor-window point (P, P₁/P₂, Q₁/Q₂, the open loop, computed once; `camGroove(mateHole(cam))` is bit for bit `camGroove(bolt)`; a point within `FLOOR_SNAP` of a far-ring vertex IS that vertex), `camGrooveRims` (the rim segments of the groove), `camFloorRun` (the cam's floor contour P … P around the notch)); HOLE_FIELDS (inv 40; holeRowValues appends each PRESENT tilt key's name BRAD POINTS (fu 1081, schema 63): `pointReach` the ONE reach (twist `coneReach`, brad D/4), `Hole.pointRadius` (D/8, brad only), the point piece from that radius (the floor an annulus). fu 1080: `holeEnvelope` slices a point into POINT_SLICES (4) cylinders.
+│   │                     FAR-SIDE COUNTERBORE (fu 572, schema 65, inv 50): `HoleRow.exitHead`/`exitHeadDiameter`/`exitHeadDepth` (all three or none; depth from the EXIT
+│   │                     face), `hasExitHead`, headProblem's `exit-blind` (judged BEFORE the entry reach test) / `exit-not-wider` / `exit-headless`, `Hole.exit` {radius, reach}
+│   │                     (holeInstances sets it only on a headed through row), `defaultBoltAndNut` (the 'Bolt and nut' preset), `exitDefault` (what the tick of 'Counterbore the
+│   │                     far side' stores; null with no room), holePieces' `[head, bore, exit]` (the exit LAST, role 'exit', read by `pieceRole`, never by position; the bore
+│   │                     `through` kept, ends at the exit step, air when the heads meet), holeRims (fu 577 (1): a head's and an exit's far ring clamped to the hole's depth); tests holeExit.test.ts (legality, loader), holeExit.geometry.test.ts (pieces, rims, mesh), holeExit.faults.test.ts, holeExit.draw.test.ts (drawings, void, diagram, snaps), store.exit.test.ts (the refusals), panels/Holes.exit.test.tsx (checkbox, fields, preset)
 │   │                     HEAD (counterbores, schema 30, inv 50): HeadKind, HEAD_ANGLES, hasHead, headReach (THE countersink depth formula), headProblem (THE
 │   │                     legality decider: malformed / not-wider / too-deep / tilted; loader and store), Hole.head and .tip, holePieces (the head and the bore, frozen
 │   │                     and memoised by the Hole), holeEnvelope (pieces with tip dropped: the conservative form the faults read), radiusAt (exact at both ends),
@@ -1066,6 +1071,8 @@ src/
 │   ├── holeDesignFaults.ts holeDesignFaults: a strict fault in a model-authored row → 'hole-fault' violations (message names the row's first centre; `shown`
 │   │                     copy through holeText, so this module takes the → units edge, not holeWorld) fu 1078: a too-deep whose fault names the point reads `has a point that runs through the part`.
 │   ├── holeFaults.ts     POINTED BOTTOMS (fu 334): `pointHonoured` THE point decider (pointCandidate + not cam-paired + not entering; its body `pointRefusal` names which, fu 1083: Properties words each), `honourPoints` THE drop, `honouredHoles` what every reader outside holes.ts takes; holeFaults (THE strict rule: breaks-out, off-flat, meets-hole (with `camFloor` on a cam-and-bolt near miss, fu 599: words only; `holeVoid` gives a touching or dipping pair's cam and bolt the groove's pieces, open where they meet, R12), meets-mortise (inv 67, mortises.ts boreMeetsMortise), too-deep, too-shallow; a tilted bore exact or fu 1081: `honourPoints` drops `pointRadius` with `point`; `holeVoid` caps a brad point's floor annulus. fu 1080: meets-hole caches each envelope per call and skips pairs by `envelopeBox`.
+│   │                     FAR-SIDE COUNTERBORE (fu 572): `tooDeep` = entry reach + exit reach >= the face dimension (touching counts); holeVoid's exit annulus (the bore opens
+│   │                     into the exit piece: step ring to the bore's far ring, never a disc; heads that meet draw two closed heads, no bore)
 │   │                     Headed rows (inv 50): faults judged per piece over holeEnvelope; a through row's head reaching the far face is too-deep;
 │   │                     a countersink is CONSERVATIVE (its mouth cylinder) except against an edge
 │   │                     CONSERVATIVE, never under — the unclipped mesh trusts it), tooShallow, stockChecks (each plane carries its cut), holeInStock (clean;
@@ -1080,6 +1087,8 @@ src/
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,
 │   │                     inv 50); `{ camPairs: false }` for the planners (stretchers, legSockets)
 │   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`), camFloorRefusal (fu 599: the Holes
+│   │                     FAR-SIDE COUNTERBORE (fu 572): `, far side <D> counterbore × <L> deep` on the bench line (`farText`), the too-deep note 'the counterbores meet inside the
+│   │                     <face>' (hasExitHead), `headsRunText` (ONE home of the panel's heads-run-through refusal, inv 19)
 │   │                     refusal for a cam-and-bolt near miss, the shallowest cam depth on the hole grid STRICTLY past `camFloorPast`'s depth (the bolt's centre line on the floor), null when it would not stay blind),
 │   │                     faceOptionText (THE Face select's option words, Holes and Mortises), the Hinge cup link's words (HINGE_LINK_*, hingeLinkTo, fu 665),
 │   │                     holeHeadText (THE head words in the bench line; metric 0.1 mm), holeSizeText carries it; every DEPTH (row, end-cut, head, a dowel square to a miter face) prints through the private `depthText` = holeLengthText's diameter format (metric 0.1 mm, imperial byte for byte; fu 1021); headless lines byte for byte;
@@ -1104,6 +1113,8 @@ src/
 │   │                     and `rectJointKindsNoun(tenons, mortises)` (the joined Refine's unjoined note, run.ts `joinChangedText`): all three over the private
 │   │                     `rectJointWords`, THE one home of `a mortise` / `mortises` / `a tenon` / `tenons` / `tenons and mortises` (copy review fu 972).
 │   ├── holeDrawing.ts    a cam pair's groove (fu 599): `boltLines`, `farRimLines` (the cam's own floor rim) and `grooveRimLines` draw each projected line ONCE (clear pairs byte for byte, `drawingIdentity`); miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
+│   │                     FAR-SIDE COUNTERBORE (fu 572): the exit is a second MOUTH piece (its far-face rim never `into`-tagged), the bore's far ring (the exit step's inner ring)
+│   │                     is R9 mirrored (`farInner`), and a head or exit outrunning the part is clamped to the far face (fu 577 (1))
 │   │                     headedLines/squareLines tag a head's inner ring (each piece's mouth past the head) with `into`, and keep it under visibleOnly when seen into the head (R9)
 │   │                     BISCUIT slots (biscuits spec §5): after the mouth, the two DRAWN arcs (`miterSlotLines`' walls) through `arcOutline` (a chain whose plane is edge-on to the view is ONE
 │   │                     segment; a faulted biscuit draws its edge-on segments as other faulted lines do); drawing.ts tags the segments `biscuit`
@@ -1365,6 +1376,7 @@ src/
 │   │                     buildCutList carries ONE running `last` through the five in order, then Plugs (fu 573, rows only). A sixth block is a spec, not a copy of the loop
 │   ├── depthField.ts     buildDepthField (inv 20)
 │   ├── diagram.ts        buildDiagrams (a dipping pair's groove band, and the width view's SECOND band below the floor line, fu 599 R11), one view per (face, from); per view `holes` (circles down the axis), `holeSides`
+│   │                     FAR-SIDE COUNTERBORE (fu 572): `DiagramHoleSide.exit` {h, v, mouth} (the far face over min(reach, depth), ±R₂; drawn stepped), the far view's hole `headR`
 │   │                     the band fallback opens its thickness view beside the tenon fallback, BEFORE the hole and curve passes (R9)
 │   │                     an entering bore's side band starts on the cut plane (a quad; aprons inv 50)
 │   │                     DiagramHole.headR / DiagramHoleSide.head: a concentric head circle and a stepped or tapered side band (headless diagrams unchanged)
@@ -1465,6 +1477,7 @@ src/
 │                         the wedged part's material; folded into rough lumber as `the <T> wedges`); a wedge piece is a `thinPiece` and takes
 │                         its own planing note, wedgePlaneNote, said once per row
 │   ├── snapPoints.ts     board/cut/guide snap points (and sameSnapPoint, here because the store needs it), towardFor, offsetPoint (inv 26); toWorld (then the lean) and its
+│   │                     FAR-SIDE COUNTERBORE (fu 572): a far floor-centre `face-center` offered on the axis `exit.reach` in from the far face (none when the heads meet)
 │   │                     a counterbore adds its floor centre (inv 50)
 │   │                     inverse fromWorld (exact for an unleaned part; ~1e-15 through a lean); a leaning part's lattice is built and stockProbe-filtered pre-lean, then mapped;
 │   │                     hole centres ('face-center', entry
@@ -1602,6 +1615,7 @@ src/
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
 │   │                     caps differ; boxes first)
 │   ├── section.ts        THE section cut (inv 51; also exports sliceOutline and sliceGeometryKey for the glue seams, fu 562, never caps): Section, validSection (THE judge of a section: the loader's saved views and
+│   │                     (fu 572: no change; the exit counterbore sections through holePieces like the entry head)
 │   │                     the store's setSection, fu 993 (f)), keptBySection (THE side test), sectionPlaneOf, sectionSpan,
 │   │                     caps subtract a headed bore's stepped profile (head radius within its span, bore past it)
 │   │                     sectionCaps (board-local caps minus bores, a per-part local cache; a leaning part's caps clipped in the
@@ -1639,6 +1653,8 @@ src/
 │                         shelf between two sides);
 ├── store/
 │   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, setDrawbore (fu 711: the closure of joints sharing
+│   │                     FAR-SIDE COUNTERBORE (fu 572): `headRefusal(r, cur?)` (cur = the STORED row) with the EXIT_* sentences (verbatim; a blind or headless edit on an exit row
+│   │                     is REFUSED, never clears the exit); `holeHeads` carries the three exit keys with the head's
 │   │                     a tenon's or mortise's storage, ONE edit, an added pin fault on any member refuses; D11: the mortise offsets as given or
 │   │                     back-projected, the tenon offsets computed, a closure that cannot line up refused; the decision is `document/drawborePlan.ts` `drawborePlan`; `storageMates`), the leg follow (fu 436 + 448: followLegs over the
 │   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), `ownPatch` (updateBoards' LATER
