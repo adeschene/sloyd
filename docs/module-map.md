@@ -1049,7 +1049,7 @@ src/
 │   │                     FAR-SIDE COUNTERBORE (fu 572, schema 65, inv 50): `HoleRow.exitHead`/`exitHeadDiameter`/`exitHeadDepth` (all three or none; depth from the EXIT
 │   │                     face), `hasExitHead`, headProblem's `exit-blind` (judged BEFORE the entry reach test) / `exit-not-wider` / `exit-headless`, `Hole.exit` {radius, reach}
 │   │                     (holeInstances sets it only on a headed through row), `defaultBoltAndNut` (the 'Bolt and nut' preset), `exitDefault` (what the tick of 'Counterbore the
-│   │                     far side' stores; null with no room), holePieces' `[head, bore, exit]` (the exit LAST, role 'exit', read by `pieceRole`, never by position; the bore
+│   │                     far side' stores; null with no room), holePieces' `[head, bore, exit]` (the exit LAST, role 'exit', read by `pieceRole`; `[0]` stays the entry head by design; the bore
 │   │                     `through` kept, ends at the exit step, air when the heads meet), holeRims (fu 577 (1): a head's and an exit's far ring clamped to the hole's depth); tests holeExit.test.ts (legality, loader), holeExit.geometry.test.ts (pieces, rims, mesh), holeExit.faults.test.ts, holeExit.draw.test.ts (drawings, void, diagram, snaps), store.exit.test.ts (the refusals), panels/Holes.exit.test.tsx (checkbox, fields, preset)
 │   │                     HEAD (counterbores, schema 30, inv 50): HeadKind, HEAD_ANGLES, hasHead, headReach (THE countersink depth formula), headProblem (THE
 │   │                     legality decider: malformed / not-wider / too-deep / tilted; loader and store), Hole.head and .tip, holePieces (the head and the bore, frozen
@@ -1087,9 +1087,9 @@ src/
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,
 │   │                     inv 50); `{ camPairs: false }` for the planners (stretchers, legSockets)
 │   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`), camFloorRefusal (fu 599: the Holes
+│   │                     refusal for a cam-and-bolt near miss, the shallowest cam depth on the hole grid STRICTLY past `camFloorPast`'s depth (the bolt's centre line on the floor), null when it would not stay blind),
 │   │                     FAR-SIDE COUNTERBORE (fu 572): `, far side <D> counterbore × <L> deep` on the bench line (`farText`), the too-deep note 'the counterbores meet inside the
 │   │                     <face>' (hasExitHead), `headsRunText` (ONE home of the panel's heads-run-through refusal, inv 19)
-│   │                     refusal for a cam-and-bolt near miss, the shallowest cam depth on the hole grid STRICTLY past `camFloorPast`'s depth (the bolt's centre line on the floor), null when it would not stay blind),
 │   │                     faceOptionText (THE Face select's option words, Holes and Mortises), the Hinge cup link's words (HINGE_LINK_*, hingeLinkTo, fu 665),
 │   │                     holeHeadText (THE head words in the bench line; metric 0.1 mm), holeSizeText carries it; every DEPTH (row, end-cut, head, a dowel square to a miter face) prints through the private `depthText` = holeLengthText's diameter format (metric 0.1 mm, imperial byte for byte; fu 1021); headless lines byte for byte;
 │   │                     holeSizeText's `inWood` (`… deep from the end cut`) and entryInWood (an entering single-hole row's depth from the cut face)
@@ -1615,8 +1615,8 @@ src/
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
 │   │                     caps differ; boxes first)
 │   ├── section.ts        THE section cut (inv 51; also exports sliceOutline and sliceGeometryKey for the glue seams, fu 562, never caps): Section, validSection (THE judge of a section: the loader's saved views and
-│   │                     (fu 572: no change; the exit counterbore sections through holePieces like the entry head)
 │   │                     the store's setSection, fu 993 (f)), keptBySection (THE side test), sectionPlaneOf, sectionSpan,
+│   │                     (fu 572: no change; the exit counterbore sections through holePieces like the entry head)
 │   │                     caps subtract a headed bore's stepped profile (head radius within its span, bore past it)
 │   │                     sectionCaps (board-local caps minus bores, a per-part local cache; a leaning part's caps clipped in the
 │   │                     pivot frame, its bores subtracted board-local first, and returned in leaned WORLD coordinates,
@@ -1653,8 +1653,6 @@ src/
 │                         shelf between two sides);
 ├── store/
 │   ├── store.ts          state, edit(), undo/redo/restore, selectionPatch, held points, setDrawbore (fu 711: the closure of joints sharing
-│   │                     FAR-SIDE COUNTERBORE (fu 572): `headRefusal(r, cur?)` (cur = the STORED row) with the EXIT_* sentences (verbatim; a blind or headless edit on an exit row
-│   │                     is REFUSED, never clears the exit); `holeHeads` carries the three exit keys with the head's
 │   │                     a tenon's or mortise's storage, ONE edit, an added pin fault on any member refuses; D11: the mortise offsets as given or
 │   │                     back-projected, the tenon offsets computed, a closure that cannot line up refused; the decision is `document/drawborePlan.ts` `drawborePlan`; `storageMates`), the leg follow (fu 436 + 448: followLegs over the
 │   │                     button planners levelDoc and socketDoc, called by setLean and updateBoards' section edits; inv 57), `MATE_KEYS`/`mateOnly` (a shape-mate's patch: posture and the three sizes only, fu 672, inv 45), `ownPatch` (updateBoards' LATER
@@ -1712,6 +1710,9 @@ src/
 │                     (both hidden sets); store.guideSelection.test.ts, store.guideHiding.test.ts
 │   │                     (source's Shape users keep theirs, others take the source's); store.mirrorLinks.test.ts
 │   │                     addHoleRows/updateHoleRow/removeHoleRow (one edit, held points re-judged after);
+│   │                     FAR-SIDE COUNTERBORE (fu 572): `headRefusal(r, cur?)` (cur = the STORED row) with the EXIT_* sentences (verbatim; a blind or headless edit on an exit row
+│   │                     is REFUSED, never clears the exit); `storedHead` carries the three exit keys with the head's (all present or all removed);
+│   │                     the loader's side is `document.ts` `validateHoleRows`' head-key loop, which copies the three exit keys with the head's;
 │   │                     addCurves/updateCurve/removeCurve, the same shape
 │   ├── assemblyPick.ts   clickTarget (inv 46)
 │   ├── selectionGesture.ts  selectByClick, clearOnMiss (shared by viewport and parts list)

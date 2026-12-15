@@ -182,8 +182,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 47. **Exploded is read-only** (`edit()`, `undo`, `redo` are the gate); drawings come from `drawView`.
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles and tenons become geometry; bodies stay CONVEX.**
 49. **A custom material's KIND is in its id**; a document carries exactly the materials it uses (`pruneMaterials`).
-50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only. A pointed blind hole's cone (or brad spur) is its last piece (`holePieces`); `pointReach` its ONE reach; `pointHonoured` decides where a stored point is used. A far-side (exit) counterbore (fu 572, schema 65) is a third piece, role `'exit'`.
-   - **PROHIBITION: an exit is found by `pieceRole`, never by a piece's position, and `exit-blind` is judged before the entry reach test.**
+50. **`holes.ts` makes hole geometry; `holeFaults` is the ONE decider**; heads and cam pairs have their own ONE homes; drawbore pin bores ride `partGeometry().holes` only. A pointed blind hole's cone (or brad spur) is its last piece (`holePieces`); `pointReach` its ONE reach; `pointHonoured` decides where a stored point is used. A far-side (exit) counterbore (fu 572, schema 65) is a third piece, role `'exit'`, found by `pieceRole` (`[0]` stays the entry head by design); `exit-blind` is judged before the entry reach test.
 51. **The section cut is view state with ONE writer (`setSection`)**; caps only from `sectionCaps`.
 52. **Length ↔ text only through `units/length.ts`, with the document's `Units`**; stored values are inches.
 53. **`curves.ts` makes outlines, `curveFaults` decides**; profiles through `geometryBoard`; `shoulders.ts` the ONE shoulder home.

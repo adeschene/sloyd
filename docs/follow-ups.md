@@ -14387,7 +14387,7 @@ bought at the same thickness.`). **Status:** open (for the user's eye).
 
 **1088. Exit heads on tilted rows (fu 572 non-goal; with 569).** A head and a tilt are refused together (569), so an exit never rides a tilt. When 569 lifts that, the exit piece needs the tilted ring and a bore step on the bit. **Status:** open (feature, with 569; ask first as 569 is).
 
-**1089. Generate/Refine authoring an exit head (fu 572 non-goal; with 571, 322).** The design form and `holeWorld.ts` do not carry the three exit keys, and a Refine round trip would drop them (inv 56). Needs `DESIGN_SCHEMA` care (322). **Status:** open (feature, with 571; ask first).
+**1089. Generate/Refine authoring an exit head (fu 572 non-goal; with 571, 322).** The design form and `holeWorld.ts` do not carry the three exit keys, so Generate cannot author an exit head. Refine does not drop one today: an exit row always has `head`, so `hasHeads` (`leanKeep.ts` `keptWhole`) keeps the part whole, as it keeps every headed part. Needs `DESIGN_SCHEMA` care (322). **Status:** open (feature, with 571; ask first).
 
 **1090. Nut and washer counted automatically from a Bolt and nut row (fu 572 non-goal).** The preset draws the bolt's holes; the hardware list does not count a nut and washer for them (the user adds hardware by hand). A link from the row to a hardware type, as `per` does for screws (inv 55: computed only in `hardware.ts`, nothing counted stored). **Status:** open (feature).
 

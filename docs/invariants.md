@@ -1619,8 +1619,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     exit is square (a headed row is square). `holeInstances` sets `Hole.exit` `{ radius, reach }` only for such a row, so every other
     hole gains no key. `holePieces` is `[head, bore, exit]`, the exit LAST (so `holeEnvelope(h)[0]` stays the entry head): a blind
     cylinder of radius R₂ entered from the FAR face (`dir` and `bit` reversed, its centre on that face), role `'exit'`, which every
-    reader finds through `pieceRole`, NEVER by position (`grainTiling`'s through-exit plane takes the exit piece when there is one,
-    else the bore). The bore keeps `through: true` and runs from the entry step to the exit step (it draws no floor: the exit piece
+    reader finds through `pieceRole` (`grainTiling`'s through-exit plane takes the exit piece when there is one, else the bore);
+    `[0]` stays the entry head BY DESIGN, and readers of the entry head take it there (`holeFaults`' `tooDeep` reads
+    `holeEnvelope(h)[0]`, `grainTiling`'s `mergeHoledPlanes` its entry plane's `ps[0]`; spec §5). The bore keeps `through: true` and runs from the entry step to the exit step (it draws no floor: the exit piece
     owns the far face); with the two heads meeting it is air (depth <= 0). **Too-deep is `entry reach + exit reach >= the face
     dimension`** (touching counts), in `holeFaults`' `tooDeep`; it is a kept fault like any other, worded "the counterbores meet
     inside the <face>" (`holeText`), and `headsRunText` is the ONE home of the panel's refusal sentence. Fu 577 (1): a head's and an
@@ -1628,8 +1629,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     outside the stock on the face axis. `holeVoid` builds the exit's annulus (exit step ring to the bore's far ring, never a disc
     across the bore) and caps the exit mouth on the far face; heads that meet draw two closed heads and no bore. The store REFUSES
     (never clears) a Through-off or a Head-None edit on an exit row (`headRefusal(r, cur)` with `cur` the STORED row picks the
-    sentence), and the loader DROPS a row whose exit is illegal, as it drops any illegal head. **PROHIBITION: an
-    exit is found by `pieceRole`, never by a piece's position, and `exit-blind` is judged before the entry reach test.** Plugs
+    sentence), and the loader DROPS a row whose exit is illegal, as it drops any illegal head. The exit piece is found
+    by `pieceRole`; `exit-blind` is judged before the entry reach test. Plugs
     (fu 573) are the ENTRY counterbore only: an exit counterbore takes none (fu 1087).
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
