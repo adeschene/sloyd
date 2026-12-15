@@ -185,3 +185,19 @@ describe('the presets take the library version (fu 1094)', () => {
     expect(choice.value).toBe('lib-hinge');
   });
 });
+
+describe('the Hinge cup after Bolt and nut took a library version in another case (fu 1094 review)', () => {
+  it('still defaults to New Hinge type', async () => {
+    const user = userEvent.setup();
+    const b = createBoard({ id: 'side', name: 'Side', length: 20, width: 15, thickness: 1.5 });
+    useStore.getState().replaceDocument({ ...createDocument('T'), boards: [b] });
+    useStore.getState().selectBoard('side');
+    render(<Properties hardwareLibrary={[{ id: 'lib-b', name: '5/16" × 1" Hex Bolts', packSize: 1, pricePerPack: 0.4 }, { id: 'lib-n', name: '5/16" Nuts', packSize: 1, pricePerPack: 0.2 }]} />);
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    await user.click(screen.getByRole('button', { name: 'Bolt and nut' }));
+    expect(useStore.getState().doc.hardwareTypes.map((t) => t.name)).toEqual(['5/16" × 1" Hex Bolts', '5/16" Nuts', '5/16" washers']);
+    await user.click(screen.getByRole('button', { name: '+ Add hole' }));
+    const choice = screen.getByLabelText('Hinge cup takes') as HTMLSelectElement;
+    expect(choice.selectedOptions[0]!.textContent).toBe('New Hinge type');
+  });
+});

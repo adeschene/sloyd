@@ -178,3 +178,23 @@ describe('boltHardwarePlan with a library (fu 1094)', () => {
     expect(plan.types.map((t) => t.name)).toEqual(['5/16" nuts', '5/16" washers']);
   });
 });
+
+describe('names ignoring case (fu 1094 review)', () => {
+  const t = (id: string, name: string): HardwareType => ({ id, name, packSize: 1, pricePerPack: null });
+  const row = () => defaultBoltAndNut(createBoard({ thickness: 1.5 }), false);
+  it('isBoltPresetType ignores case: a library version keeps its own', () => {
+    for (const n of ['5/16" × 1" Hex Bolts', 'M8 Nuts', 'm8 washers (2)', '5/16" NUTS']) expect(isBoltPresetType(t('x', n))).toBe(true);
+    expect(isBoltPresetType(t('x', 'Hinge'))).toBe(false);
+  });
+  it('a project type named in another case is reused, never a key-duplicate minted beside it', () => {
+    const plan = boltHardwarePlan({ ...imperial(), hardwareTypes: [t('p', '5/16" NUTS')] }, row(), 1.5, false)!;
+    expect(plan.links[1]).toEqual({ type: 'p', count: 1 });
+    expect(plan.types.map((x) => x.name)).toEqual(['5/16" × 1" hex bolts', '5/16" washers']);
+  });
+  it('a library entry renamed to the planned name never links the project type that holds its id under another name', () => {
+    const lib = [t('X', '5/16" nuts')];
+    const plan = boltHardwarePlan({ ...imperial(), hardwareTypes: [t('X', 'Wing nuts')] }, row(), 1.5, false, lib)!;
+    expect(plan.links[1]!.type).not.toBe('X');
+    expect(plan.types[1]!.name).toBe('5/16" nuts');
+  });
+});

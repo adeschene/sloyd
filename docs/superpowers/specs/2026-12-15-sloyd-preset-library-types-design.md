@@ -16,8 +16,9 @@ entry, whole: its id, name, pack size, price and weight, as the validated copy (
 "From your library" in the Add menu adopts it. It then reads as in the library in Materials & prices (membership is by id).
 
 It is NOT adopted when the project already holds the entry's id, or a type whose name has the same key (the
-`adoptedType` refusal); the preset then behaves as before. One exception, for the bolt preset's reuse: when the project
-holds the library entry's id on an UNMARKED type (an earlier adoption), that type is reused and linked, never a new one.
+`adoptedType` refusal); the preset then behaves as before. The bolt preset's reuse matches names ignoring case
+(amended, review): a library version adopted in its own case (`5/16" Nuts`) is found again by name, and `isBoltPresetType`
+ignores case too, so the Hinge cup's default stays `New Hinge type` after it.
 
 - A type already in the project is reused as before; its price is never overwritten.
 - No match: as today (pack 1, price null).

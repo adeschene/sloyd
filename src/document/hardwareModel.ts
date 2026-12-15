@@ -152,7 +152,8 @@ export function withHardwareTypes<T extends { hardwareTypes: HardwareType[] }>(d
   return { ...doc, hardwareTypes: [...next] };
 }
 
-const nameKey = (name: string): string => cleanName(name.trim()).toLowerCase();
+/** A hardware type name's key: cleaned, trimmed, lower-case (the library's and the presets' one name match). */
+export const nameKey = (name: string): string => cleanName(name.trim()).toLowerCase();
 
 /** Fu 1094: the library entry a preset's NEW type named `name` becomes, whole (id, name, pack, price, weight), as a "From your
  *  library" pick adopts it: an unmarked entry whose name key (cleaned, trimmed, lower-case) is `name`'s, unless the project holds
