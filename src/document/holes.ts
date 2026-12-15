@@ -14,7 +14,7 @@ export const HOLE_FIELDS = {
   face: true, from: true, diameter: true, depth: true, along: true, alongFrom: true,
   station: true, count: true, pitch: true, acrossFrom: true, inset: true, tiltAlong: true, tiltAcross: true,
   head: true, headDiameter: true, headDepth: true, headAngle: true, point: true, plug: true, plugMaterial: true,
-  exitHead: true, exitHeadDiameter: true, exitHeadDepth: true, exitPlug: true, open: true,
+  exitHead: true, exitHeadDiameter: true, exitHeadDepth: true, exitPlug: true, open: true, taper: true,
 } as const satisfies Record<Exclude<keyof HoleRow, 'id'>, true>;
 
 export const HOLE_KEYS = Object.keys(HOLE_FIELDS) as (keyof typeof HOLE_FIELDS)[];
@@ -33,7 +33,7 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
   for (const k of HOLE_KEYS) {
     const v = r[k];
     if (v === undefined) continue;
-    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open') out.push(k);
+    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open' || k === 'taper') out.push(k);
     out.push(k === 'pitch' && r.count === 1 ? 0 : v === true ? 1 : v);
   }
   return out;
@@ -49,6 +49,20 @@ function coneReach(diameter: number): number {
  *  row-local legality test (the loader drops a stray `open`, the store refuses one). */
 export function openPlain(r: Pick<HoleRow, 'tiltAlong' | 'tiltAcross' | 'head' | 'point'>): boolean {
   return !isTilted(r) && r.head === undefined && r.point === undefined;
+}
+
+/** Tapered sockets spec §3 (fu 449): the steepest included taper, in degrees. */
+export const TAPER_MAX = 20;
+
+/** Whether `x` is a storable taper: a finite number of degrees above 0 and at most `TAPER_MAX`. */
+export function validTaper(x: unknown): x is number {
+  return typeof x === 'number' && Number.isFinite(x) && x > 0 && x <= TAPER_MAX;
+}
+
+/** Tapered sockets spec §3 (fu 449): a row that may be tapered: no head (hence no exit head), no point, no open edge; a tilt is
+ *  allowed (a leg socket is tilted). The ONE row-local legality test (the loader drops a stray `taper`, the store refuses one). */
+export function taperPlain(r: Pick<HoleRow, 'head' | 'point' | 'open'>): boolean {
+  return r.head === undefined && r.point === undefined && r.open === undefined;
 }
 
 /** Row-local half of `pointHonoured` (spec §6): a stored point on a BLIND row, tilted or not (fu 1079). Cam pairing, the other half,

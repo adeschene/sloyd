@@ -174,6 +174,12 @@ export interface HoleRow {
    *  edge: a finger pull, a rod cradle, a half-hole). Present only as `true`, and only on a row with no tilt, head or point
    *  (`openPlain`). Which edge is never stored: `openNotch` derives it from the row and the part. */
   open?: true;
+  /**
+   * A REAMED (tapered) bore (fu 449, tapered sockets spec §3, schema 70): the INCLUDED angle in degrees, `0 < taper ≤ 20`.
+   * `diameter` is the MOUTH's (the large end); the bore narrows along the bit. Only on a `taperPlain` row (no head, point or
+   * open edge; a tilt allowed). Absent — never 0 — means straight.
+   */
+  taper?: number;
 }
 
 /**
@@ -542,6 +548,11 @@ export interface RoundTenon {
    * depth-free document keeps its bytes. Fit the stretcher again keeps it (`fitOn`); nothing else reads it. Finite and > 0.
    */
   depth?: number;
+  /**
+   * A TAPERED tenon (fu 449, tapered sockets spec §3, schema 70): the INCLUDED angle in degrees, `0 < taper ≤ 20`; `diameter`
+   * is then the diameter AT THE SHOULDER (the large end), the tip's derived (`tenonTip`). Absent — never 0 — means straight.
+   */
+  taper?: number;
 }
 
 /**

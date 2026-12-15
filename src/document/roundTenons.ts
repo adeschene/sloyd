@@ -15,7 +15,7 @@ import { EPS } from './tolerance';
  * TYPE (invariant 40's pattern): a new `RoundTenon` field fails `tsc` here until it is listed.
  */
 export const TENON_FIELDS = {
-  end: true, diameter: true, length: true, depth: true,
+  end: true, diameter: true, length: true, depth: true, taper: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];

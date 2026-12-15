@@ -13,18 +13,18 @@ const load = (dimensions: unknown) => migrateDocument({ ...createDocument('T'), 
 describe('schema 33: PlacedDimension (placed-dimensions spec §2)', () => {
   it('createDocument has no dimensions', () => {
     expect(createDocument().dimensions).toEqual([]);
-    expect(CURRENT_VERSION).toBe(69);
+    expect(CURRENT_VERSION).toBe(70);
   });
 
   it('a 32 file loads with dimensions [] at version 34', () => {
     const { dimensions: _d, ...rest } = createDocument('T');
     const back = migrateDocument({ ...rest, version: 32 });
     expect(back.dimensions).toEqual([]);
-    expect(back.version).toBe(69);
+    expect(back.version).toBe(70);
   });
 
   it('a 35 file is refused', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 70 })).toThrow(DocumentError);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 71 })).toThrow(DocumentError);
   });
 
   it('each anchor kind round-trips unchanged', () => {
