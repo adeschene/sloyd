@@ -762,6 +762,18 @@ describe('fu 1085 plugged counterbores on the sheet', () => {
     expect(side0).toHaveLength(2);                                   // only the (open) head's R walls: none belong to the exit
     for (const w of side0) expect([w.A[1]!, w.E[1]!].sort()).toEqual([0.5, 0.75]);
   });
+  it('a plugged exit with an open head: the head\'s step-end ring (the bore\'s t=0 ring, radius r) stays tagged into', () => {
+    const s = segs(side([{ ...thru, exitPlug: true }]), TOPV, false);
+    const tagged = ring(s.filter((x) => x.into), r, 0.5);
+    expect(tagged).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    for (const x of tagged) expect(x.into).toEqual([0, -1, 0]);
+  });
+  it('a plugged head with an open exit, from below, visibleOnly: the bore\'s far ring (radius r) stays tagged into', () => {
+    const s = segs(side([{ ...thru, plug: true }]), BOTV, true);
+    const tagged = ring(s.filter((x) => x.into), r, 0.125);
+    expect(tagged).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    for (const x of tagged) expect(x.into).toEqual([0, 1, 0]);
+  });
   it('an unplugged exit looked into from below keeps its bore far ring tagged into (the plug is what removes it)', () => {
     const s = segs(side([thru]), BOTV, true);
     expect(s.filter((x) => x.into && ring([x], r, 0.125).length === 1).length).toBeGreaterThan(0);
