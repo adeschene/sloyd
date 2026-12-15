@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { buildCutList, createBoard, createDocument, flatDocument } from '../document/document';
-import type { Board, SloydDocument } from '../document/document';
+import type { Board, HoleRow, SloydDocument } from '../document/document';
 import { boxJointedDrawer, dovetailedDrawer } from '../document/jointCalloutFixtures';
 import { assemblyDoc } from '../document/treeFixtures';
 import { CutList } from './CutList';
@@ -760,6 +760,27 @@ describe('Pegs (fu 1057, drawbore pegs spec)', () => {
     useStore.getState().replaceDocument(frontTable(false));
     render(<CutList onClose={() => {}} />);
     expect(screen.queryByRole('region', { name: 'Pegs' })).toBeNull();
+  });
+});
+
+describe('the Plugs block (fu 573, plugs spec §4)', () => {
+  const ROW: HoleRow = { id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 2, count: 4, pitch: 6, acrossFrom: 'min', inset: 1, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8 };
+  const shelf = (plug: boolean) => ({ ...createDocument('Plugs'), boards: [createBoard({ id: 's', name: 'Shelf', length: 30, width: 10, thickness: 0.75, holes: [plug ? { ...ROW, plug: true } : ROW] })] });
+  it('after the part rows, before Buying: one numbered row, the series\' tail; never in Buying', () => {
+    useStore.getState().replaceDocument(shelf(true));
+    render(<CutList onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Plugs' });
+    expect(within(section).getByRole('heading', { name: 'Plugs' })).toBeInTheDocument();
+    const row = within(section).getByText(/^4 × 3\/8" dia × 1\/2" long, .*, cut with a 3\/8" plug cutter; glue in with the grain matched, trim flush$/).closest('tr')!;
+    const last = Math.max(...[...document.querySelectorAll('.cutlist-group .cutlist-num')].map((e) => Number(e.textContent)));
+    expect(within(row).getByText(String(last + 1))).toBeInTheDocument();
+    expect(section.nextElementSibling?.classList.contains('cutlist-buying')).toBe(true);
+    expect(within(screen.getByRole('region', { name: 'Buying' })).queryByText(/plug/i)).toBeNull();
+  });
+  it('absent with no plugged counterbore', () => {
+    useStore.getState().replaceDocument(shelf(false));
+    render(<CutList onClose={() => {}} />);
+    expect(screen.queryByRole('region', { name: 'Plugs' })).toBeNull();
   });
 });
 

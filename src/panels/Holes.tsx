@@ -307,6 +307,13 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
         {row.head === 'counterbore' && (
           <DimensionField label="Head depth" value={row.headDepth ?? null} units={units} format={diameterText} onCommit={(headDepth) => field({ headDepth })} />
         )}
+        {row.head === 'counterbore' && (
+          <div className="field">
+            <label htmlFor={`hole-plug-${row.id}`}>Plugged</label>
+            <input id={`hole-plug-${row.id}`} type="checkbox" checked={row.plug === true}
+              onChange={(e) => set({ plug: e.target.checked ? true : undefined })} />
+          </div>
+        )}
         {row.head === 'countersink' && (
           <div className="field">
             <label htmlFor={`hole-angle-${row.id}`}>Angle</label>

@@ -151,7 +151,8 @@ export function holeHeadText(r: HoleRow, units: Units): string | null {
   if (!r.head || r.headDiameter === undefined) return null;
   const dia = diameterText(r.headDiameter, units);
   if (r.head === 'countersink') return `${dia} countersink at ${r.headAngle}°`;
-  return `${dia} counterbore × ${depthText(r.headDepth ?? 0, units)} deep`;
+  // Fu 573: a plugged counterbore says so (`, plugged`); its plugs are the cut list's Plugs block.
+  return `${dia} counterbore × ${depthText(r.headDepth ?? 0, units)} deep${r.plug === true ? ', plugged' : ''}`;
 }
 
 /** A hole's size as the bench line prints it (`1/4" dia × 3/8" deep`; imperial with the mm aside; a head appended after a

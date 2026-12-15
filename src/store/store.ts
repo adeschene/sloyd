@@ -129,7 +129,7 @@ function storedTilt(r: HoleRow): HoleRow {
 /** The stored form of a row's head (counterbores spec §3.1): the four keys are present together or not at all, so an
  *  explicit `undefined` key is removed (`storedTilt`'s twin). */
 function storedHead(r: HoleRow): HoleRow {
-  const keys = ['head', 'headDiameter', 'headDepth', 'headAngle'] as const;
+  const keys = ['head', 'headDiameter', 'headDepth', 'headAngle', 'plug'] as const;
   if (!keys.some((k) => k in r && r[k] === undefined)) return r;
   const out = { ...r };
   for (const k of keys) if (k in out && out[k] === undefined) delete out[k];
@@ -141,6 +141,21 @@ export const HEAD_TOO_DEEP = 'The counterbore or countersink must be shallower t
 export const HEAD_ON_TILT = "A tilted hole can't take a counterbore or countersink yet.";
 export const TILT_ON_HEAD = 'Remove the counterbore or countersink before tilting the hole.';
 export const HEAD_MALFORMED = "That counterbore or countersink isn't valid.";
+/** addHoleRows' and updateHoleRow's plug refusal (plugs spec §2, fu 573), verbatim; the loader drops a stray `plug`. */
+const PLUG_NOT_COUNTERBORE = 'Only a counterbore takes a plug.';
+/**
+ * A row's plug as the store writes it (plugs spec §2): `next` unchanged when its plug is legal (absent, or `true` on a
+ * counterbore); with the plug CLEARED when the stored row `cur` was a plugged counterbore and the edit changes or removes
+ * the head (the user's ruling: the plug goes with the counterbore); else the refusal.
+ */
+function plugged<R extends Omit<HoleRow, 'id'>>(next: R, cur?: HoleRow): R | string {
+  if (next.plug === undefined || (next.plug === true && next.head === 'counterbore')) return next;
+  if (next.plug === true && cur?.plug === true && cur.head === 'counterbore' && next.head !== 'counterbore') {
+    const { plug: _p, ...rest } = next;
+    return rest as R;
+  }
+  return PLUG_NOT_COUNTERBORE;
+}
 /** The sentence for a row's head problem (`headProblem`, the loader's own decider), or null. `hadHead`: the STORED row
  *  already had a head, so a tilt is what was added (TILT_ON_HEAD) rather than the head (HEAD_ON_TILT). */
 export function headRefusal(r: Omit<HoleRow, 'id'>, hadHead: boolean): string | null {
@@ -3336,6 +3351,7 @@ export const useStore = create<StoreState>((set, get) => {
       for (const r of rows) {
         const refused = headRefusal(r, false);
         if (refused) return refused;
+        if (typeof plugged(r) === 'string') return PLUG_NOT_COUNTERBORE;
       }
       const added = rows.map((r) => ({ ...storedHead(storedTilt(copyHoleRow(r as HoleRow))), id: nextId() }));
       const zone = holesZoneRefusal(get().doc, board, added); // dovetails spec §3.6
@@ -3366,7 +3382,9 @@ export const useStore = create<StoreState>((set, get) => {
         if (!tiltWithin(next)) return HOLE_TILT_PAST_BOUND;
         const headRefused = headRefusal(next, cur.head !== undefined);
         if (headRefused) return headRefused;
-        const after: HoleRow = { ...storedHead(storedTilt(copyHoleRow(next as HoleRow))), id: rowId };
+        const plug = plugged(next, cur);
+        if (typeof plug === 'string') return plug;
+        const after: HoleRow = { ...storedHead(storedTilt(copyHoleRow(plug as HoleRow))), id: rowId };
         if (!sameHoleRow(cur, after)) changed.set(rowId, after); // a no-op edit pushes no undo entry (invariant 4)
       }
       if (changed.size === 0) return null;
