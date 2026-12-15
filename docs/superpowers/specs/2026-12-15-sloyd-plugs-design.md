@@ -1,6 +1,6 @@
 # Sloyd — plugs as cut-list pieces (fu 573)
 
-**Date:** 2026-12-15. **Follow-up:** 573 (counterbores spec non-goal). **Status:** draft for the user's approval.
+**Date:** 2026-12-15. **Follow-up:** 573 (counterbores spec non-goal). **Status:** approved 2026-12-15 ("Design and wording approved, build it yourself"; decisions A–D and the clearing rule as recommended); built on `plugs-573`.
 
 ## 1. Why this one
 
