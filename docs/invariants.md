@@ -2030,6 +2030,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     counts ("no types → New Hinge type"), only the OTHER types, so a cam joint's auto-created type never turns that default off. A
     link stored before the rule is still shown and removable, never dropped.
     **Remembered joint hardware (fu 1032, 2026-12-11; no schema change):** A NEW marked type's price, pack size and (biscuit, cam) weight may be filled from the browser's remembered joint hardware, in `edit()` only (`withRememberedHardware`); never a count. The store is `sloyd.jointHardware.v1` (`getJointHardware`/`setJointHardware`, `validateJointHardware`); matching is by marker (`sameMarker`, `rememberedFor`), never by id.
+    **A bolt type DECLARES its length (fu 1093, schema 66; spec `2026-12-15-sloyd-bolt-length-design.md`):** `HardwareType.bolt`
+    (`{ size: '5/16' | 'M8', length }`, inches) is written only by the Bolt and nut preset (a new, adopted or reused-undeclared bolt type)
+    and by `relinkBolt`; it is a DECLARATION, not a counted marker (`isCountedType` false; the type is linked as any type is), kept
+    through Materials & prices and the library, never shown or edited. `boltFit` (`boltHardware.ts`) is the ONE judgement of a linked
+    bolt against its row (`'short'` below `Lmin`; `'long'` past `Lmax` AND past the preset's own pick; null otherwise or on a row no
+    longer a bolt row), in the DECLARED size's table; the Holes note and `Use X bolts` read it. A type found by name that declares
+    ANOTHER bolt is never reused for this one (its declaration wins over its name). A bolt's length is never recognised from a type's
+    name (a type's name is still never parsed) or from a hole's shape; an undeclared type is never judged.
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest, and even then still a smallest among the axes the original TIED with it, fu 429). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec

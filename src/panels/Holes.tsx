@@ -3,7 +3,7 @@ import { useStore, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../st
 import { formatLength, isMetric, type Units } from '../units/length';
 import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultBoltAndNut, exitDefault, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
-import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo } from '../document/holeText';
+import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo, boltFitText, boltUseLabel } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
 import { pointHonoured, pointRefusal, type PointRefusal } from '../document/holeFaults';
 import { camLockEndWord } from '../document/camJoint';
@@ -15,7 +15,7 @@ import { CountField } from './CountField';
 import { Popover } from './Popover';
 import { HARDWARE_COUNT_MAX, isCountedType } from '../document/hardwareModel';
 import { linkedCount, takesText } from '../document/hardware';
-import { isBoltPresetType } from '../document/boltHardware';
+import { boltFit, boltPick, isBoltPresetType } from '../document/boltHardware';
 import { AngleField } from './AngleField';
 import { cap } from '../document/textCase';
 import { nextId } from '../document/ids';
@@ -82,7 +82,9 @@ const HEAD_NONE = { head: undefined, headDiameter: undefined, headDepth: undefin
 /** The end (or side) a stored slope leans toward: a positive slope leans to the far one from its flag. Null at 0. */
 const toward = (slope: number | undefined, from: CutFrom): CutFrom | null => (!slope ? null : slope > 0 ? flipEnd(from) : from);
 
-function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; types: readonly HardwareType[]; set: (b: string, r: string, t: string, n: number | null, per?: number) => void }) {
+function TakesBlock({ board, row, types, set, library }: { board: Board; row: HoleRow; types: readonly HardwareType[]; set: (b: string, r: string, t: string, n: number | null, per?: number) => void; library: readonly HardwareType[] }) {
+  const units = useStore((st) => st.doc.units);
+  const relinkBolt = useStore((st) => st.relinkBolt);
   const links = useMemo(() => board.hardware.filter((u) => u.row === row.id), [board.hardware, row.id]);
   const total = useMemo(() => takesText(links.flatMap((u) => { const type = types.find((t) => t.id === u.type); return type ? [{ type, total: linkedCount([row], u) }] : []; })), [links, types, row]);
   // A counted type (biscuit, Domino, dowel, cam) is never offered: its count is derived, a link would count it twice (fu 1015 (a)).
@@ -105,6 +107,20 @@ function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; ty
         );
       })}
       {total && <p className="field-note">{total}</p>}
+      {/* fu 1093 (bolt length spec §4): a linked bolt that no longer fits, judged from its DECLARED size and length (`boltFit`). */}
+      {links.map((u) => {
+        const type = types.find((t) => t.id === u.type);
+        const fit = type?.bolt ? boltFit(row, board[row.face], type.bolt) : null;
+        const pick = fit && type?.bolt ? boltPick(row, board[row.face], type.bolt.size) : null;
+        if (!fit || !type?.bolt || pick === null) return null;
+        const label = boltUseLabel(pick, units);
+        return (
+          <div className="bolt-fit" key={`bolt-${u.type}`}>
+            <p className="field-note">{boltFitText(fit, type.bolt.length, units)}</p>
+            <button aria-label={`${label} on this row`} onClick={() => relinkBolt(board.id, row.id, type.id, library)}>{label}</button>
+          </div>
+        );
+      })}
       {free.length > 0 && (
         <Popover className="add-hardware" label="Add hardware…" title="Add hardware" items={() => free.map((t) => ({ label: t.name, run: () => set(board.id, row.id, t.id, 1) }))} />
       )}
@@ -112,7 +128,7 @@ function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; ty
   );
 }
 
-function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
+function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; library: readonly HardwareType[] }) {
   const units = useStore((s) => s.doc.units);
   // Diameter and Every read as a hole is specified (spec R7), through the bench line's own formatter (holeText.ts).
   const diameterText = (v: number) => holeLengthText(v, units, 'diameter');
@@ -360,7 +376,7 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
       {unused !== null && <p className="field-note">{POINT_UNUSED[unused]}</p>}
       {row.head === 'countersink' && reach !== null && <p className="field-note">{`Depth ${formatLength(reach, units)}`}</p>}
       {/* Takes (hardware-from-holes spec §4.4): the part's hardware linked to THIS row; the products come from hardware.ts only. */}
-      <TakesBlock board={board} row={row} types={hardwareTypes} set={setHoleHardware} />
+      <TakesBlock board={board} row={row} types={hardwareTypes} set={setHoleHardware} library={library} />
       {readout && <p className="field-note">{readout}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>
@@ -493,7 +509,7 @@ export function Holes({ board, hardwareLibrary = NO_LIBRARY }: { board: Board; h
   return (
     <>
       <h3>Holes{board.holes.length > 0 && <span className="h3-count"> · {board.holes.length}</span>}</h3>
-      {board.holes.map((row) => <HoleRowView key={row.id} board={board} row={row} />)}
+      {board.holes.map((row) => <HoleRowView key={row.id} board={board} row={row} library={hardwareLibrary} />)}
       {items.length > 0
         ? <Popover className="add-hole" label={<>+ Add hole<span aria-hidden="true"> ▾</span></>} title="Add a hole" items={items} />
         : <p className="field-note">No hole preset fits this part.</p>}

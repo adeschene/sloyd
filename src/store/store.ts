@@ -71,7 +71,7 @@ import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TEN
 import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
 import { newCamType, type HardwareTarget } from '../document/hardware';
 import { camPairRows } from '../document/camBolt';
-import { boltHardwarePlan } from '../document/boltHardware';
+import { boltHardwarePlan, boltRelinkPlan, withBoltDeclarations } from '../document/boltHardware';
 import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT } from '../document/types';
 import { copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
@@ -709,6 +709,12 @@ interface StoreState {
    *  `per` (fu 666): one `count` per group of `per` holes (rounded up per row); omitted KEEPS the link's stored `per`; a whole
    *  number in 1..HARDWARE_COUNT_MAX (1 removes it), anything else does nothing; ignored when `count` is null (the link goes). */
   setHoleHardware: (boardId: string, rowId: string, type: string, count: number | null, per?: number) => void;
+  /** fu 1093 (bolt length spec §4): the Holes note's "Use X bolts". Moves hole row `rowId`'s link from bolt type `typeId` (one that
+   *  declares a bolt which no longer fits, `boltFit`) to the bolt `boltRelinkPlan` plans (reuse by name, the `library` entry, or a
+   *  new declared type), keeping `count` and `per`; when the row already links that bolt, the stale link is removed and the other kept
+   *  as it is. Nuts and washers untouched; the stale type is kept. ONE edit; nothing (no undo entry) while exploded, for a stale part,
+   *  row or link, or when the bolt fits. Where the row lives, as `setHoleHardware` (`oneEditPerTarget`). */
+  relinkBolt: (boardId: string, rowId: string, typeId: string, library?: readonly HardwareType[]) => void;
   /**
    * Round tenons (round tenons spec §4) on the WORLD part `boardId`, `end` in its world frame (a mirrored Shape user's
    * end is lowered through its mirror by `mapWorld`, inv 46). Refused, with the first fault's `tenonFaultText`, on ANY
@@ -3394,7 +3400,9 @@ export const useStore = create<StoreState>((set, get) => {
         for (const l of bolt?.links ?? []) out = withHardwareLink(out, l.type, added[0]!.id, l.count);
         return out;
       };
-      edit((doc) => mapWorld(types.length > 0 ? { ...doc, hardwareTypes: [...doc.hardwareTypes, ...types] } : doc, (w) => w.map((b) => (b.id === boardId
+      // Fu 1093: a reused undeclared bolt type gains its declaration in the same edit.
+      const declared = (list: HardwareType[]) => withBoltDeclarations(list, bolt?.declare ?? []);
+      edit((doc) => mapWorld(types.length > 0 || (bolt?.declare.length ?? 0) > 0 ? { ...doc, hardwareTypes: [...declared(doc.hardwareTypes), ...types] } : doc, (w) => w.map((b) => (b.id === boardId
         ? { ...b, holes: [...b.holes, ...added], ...(link || bolt ? { hardware: linked(b.hardware) } : {}) }
         : b))));
       judgeHeld();
@@ -4459,6 +4467,25 @@ export const useStore = create<StoreState>((set, get) => {
       if (partIds.length > 0) judgeHeld();
     },
 
+    relinkBolt: (boardId, rowId, typeId, library) => {
+      if (readOnly()) return;
+      const doc0 = get().doc;
+      const board = worldParts(doc0).find((b) => b.id === boardId);
+      if (!board) return;
+      const link = board.hardware.find((u) => u.row === rowId && u.type === typeId);
+      if (!link) return;
+      const plan = boltRelinkPlan(doc0, board, rowId, typeId, validateHardwareLibrary(library ?? []));
+      if (!plan) return; // the bolt fits again (or is no bolt): nothing is written, no undo entry (inv 4)
+      const t = oneEditPerTarget(doc0, [boardId]);
+      edit((doc) => mapWorld({ ...doc, hardwareTypes: [...withBoltDeclarations(doc.hardwareTypes, plan.declare), ...plan.types] }, (w) => w.map((b) => {
+        if (!t.has(b.id)) return b;
+        const gone = withHardwareLink(b.hardware, typeId, rowId, null);
+        // Already linked to the planned bolt: that link is kept as it is; else the new link takes the stale one's count and per.
+        const hw = gone.some((u) => u.row === rowId && u.type === plan.to) ? gone : withHardwareLink(gone, plan.to, rowId, link.count, link.per);
+        return { ...b, hardware: hw };
+      })));
+      judgeHeld();
+    },
     setHoleHardware: (boardId, rowId, type, count, per) => {
       if (readOnly()) return;
       const doc0 = get().doc;

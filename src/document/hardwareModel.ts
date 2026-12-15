@@ -141,7 +141,8 @@ export function withRememberedHardware(prev: SloydDocument, next: SloydDocument,
 }
 
 export function sameHardwareType(a: HardwareType, b: HardwareType): boolean {
-  return a.id === b.id && a.name === b.name && a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && a.biscuit === b.biscuit && a.domino === b.domino && a.dowel === b.dowel && a.cam === b.cam && a.weight === b.weight;
+  return a.id === b.id && a.name === b.name && a.packSize === b.packSize && a.pricePerPack === b.pricePerPack && a.biscuit === b.biscuit && a.domino === b.domino && a.dowel === b.dowel && a.cam === b.cam && a.weight === b.weight
+    && a.bolt?.size === b.bolt?.size && a.bolt?.length === b.bolt?.length; // fu 1093: the bolt declaration
 }
 
 /** `doc` with its hardware types replaced by `next`: the SAME object when `next` is undefined or equal type by type

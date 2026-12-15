@@ -1,4 +1,4 @@
-import type { HardwareType, HoleRow, SloydDocument } from './types';
+import type { Board, BoltDeclaration, BoltSize, HardwareType, HoleRow, SloydDocument } from './types';
 import { mm } from './holes';
 import { isCountedType, libraryMatch, nameKey } from './hardwareModel';
 import { nextId } from './ids';
@@ -26,12 +26,17 @@ const METRIC_STOCK_MM: readonly number[] = [
   ...Array.from({ length: 12 }, (_, i) => 90 + i * 10),
 ];
 
-/** The bolt length for a part `T` thick with counterbores `hd` (mouth) and `ed` (far side) deep. */
-function boltLength(T: number, hd: number, ed: number, metric: boolean): number {
+/** The fit window for a part `T` thick with counterbores `hd` (mouth) and `ed` (far side) deep: `Lmin` takes the washer and nut,
+ *  `Lmax` keeps the bolt's end inside the far counterbore. */
+function boltWindow(T: number, hd: number, ed: number, metric: boolean): { lmin: number; lmax: number } {
   const n = metric ? mm(6.5) : 17 / 64;
   const w = metric ? mm(1.6) : 1 / 16;
-  const lmin = T - hd - ed + w + n;
-  const lmax = T - hd;
+  return { lmin: T - hd - ed + w + n, lmax: T - hd };
+}
+
+/** The bolt length for a part `T` thick with counterbores `hd` (mouth) and `ed` (far side) deep. */
+function boltLength(T: number, hd: number, ed: number, metric: boolean): number {
+  const { lmin, lmax } = boltWindow(T, hd, ed, metric);
   const stock = metric ? METRIC_STOCK_MM.map(mm) : [...IMPERIAL_STOCK];
   // Past the table: the next whole inch (metric: the next 10 mm), offered up to the window's top and as the proud fallback.
   const step = metric ? mm(10) : 1;
@@ -41,6 +46,34 @@ function boltLength(T: number, hd: number, ed: number, metric: boolean): number 
   const inWindow = stock.filter((s) => s >= lmin - TOL && s <= lmax + TOL);
   if (inWindow.length > 0) return inWindow[inWindow.length - 1]!;
   return stock.find((s) => s >= lmin - TOL)!;
+}
+
+/** A Bolt and nut row's two counterbore depths: a headed through row with an entry and an exit counterbore; else null (fu 1093:
+ *  such a row's bolt cannot be judged). */
+function boltDepths(row: Omit<HoleRow, 'id'>): { hd: number; ed: number } | null {
+  if (row.depth !== 'through' || row.head !== 'counterbore' || row.headDepth === undefined) return null;
+  if (row.exitHead !== 'counterbore' || row.exitHeadDepth === undefined) return null;
+  return { hd: row.headDepth, ed: row.exitHeadDepth };
+}
+
+/** The bolt the preset would pick for `row` on a part `T` thick (its size on the row's face axis), in `size`'s table; null unless a
+ *  bolt row (`boltDepths`). */
+export function boltPick(row: Omit<HoleRow, 'id'>, T: number, size: BoltSize): number | null {
+  const d = boltDepths(row);
+  return d ? boltLength(T, d.hd, d.ed, size === 'M8') : null;
+}
+
+/** fu 1093 (spec §2), the ONE fit judgement of a declared bolt: `'short'` when it cannot take the washer and nut (`< Lmin`), `'long'`
+ *  when it stands out past the far counterbore (`> Lmax`) AND is longer than the preset's own pick (an empty window's proud pick, or
+ *  anything no longer than it, is not flagged); null when it fits, or when the row is not a bolt row. In the DECLARED size's table. */
+export function boltFit(row: Omit<HoleRow, 'id'>, T: number, decl: BoltDeclaration): 'short' | 'long' | null {
+  const d = boltDepths(row);
+  if (!d) return null;
+  const metric = decl.size === 'M8';
+  const { lmin, lmax } = boltWindow(T, d.hd, d.ed, metric);
+  if (decl.length < lmin - TOL) return 'short';
+  if (decl.length > lmax + TOL && decl.length > boltLength(T, d.hd, d.ed, metric) + TOL) return 'long';
+  return null;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -70,25 +103,80 @@ export function isBoltPresetType(t: HardwareType): boolean {
 
 const plain = (name: string): HardwareType => ({ id: nextId(), name, packSize: 1, pricePerPack: null });
 
-/** The new types (0-3, bolt, nut, washer) and the three links for a Bolt and nut row; null unless the row is a headed through row
- *  with an exit counterbore. `faceDim` is the part's size along the row's face axis; `metric` picks the table. Per name (fu 1094):
- *  a project type that `reusable` finds (by name, ignoring case); else the `library` entry `libraryMatch` gives, whole; else a plain new type (pack 1, no price). `library` is VALIDATED. */
+/** An existing project type that gains a bolt declaration in the same edit (fu 1093 §3: one the plan reuses by name, undeclared). */
+interface BoltDeclare { id: string; bolt: BoltDeclaration }
+
+const sameBolt = (a: BoltDeclaration, b: BoltDeclaration) => a.size === b.size && Math.abs(a.length - b.length) <= TOL;
+/** `t` with `bolt` written after the markers, before `weight` (the loader's key order). */
+function declared(t: HardwareType, bolt: BoltDeclaration): HardwareType {
+  const { weight, ...rest } = t;
+  return { ...rest, bolt, ...(weight !== undefined ? { weight } : {}) };
+}
+
+/** One planned type by name (fu 1094's order: reuse → the library entry → a plain new type). With `decl` (the bolt, fu 1093 §3), a
+ *  type or entry declaring ANOTHER bolt is skipped (its declaration wins over its name), a reused undeclared type gains `decl`
+ *  (`declare`), and a new or adopted one carries it (an adopted entry keeps its own when equal). */
+function planNamed(
+  project: readonly HardwareType[], minted: readonly HardwareType[], library: readonly HardwareType[], name: string, decl?: BoltDeclaration,
+): { id: string; type?: HardwareType; declare?: BoltDeclare } {
+  const fits = (t: HardwareType) => decl === undefined || t.bolt === undefined || sameBolt(t.bolt, decl);
+  const found = reusable(project.filter(fits), name);
+  if (found) return { id: found.id, ...(decl && found.bolt === undefined ? { declare: { id: found.id, bolt: decl } } : {}) };
+  const all = [...project, ...minted];
+  const unique = uniqueName(name, all);
+  const lib = libraryMatch(library.filter(fits), all, unique);
+  const base = lib ?? plain(unique);
+  const t = decl && base.bolt === undefined ? declared(base, decl) : base;
+  return { id: t.id, type: t };
+}
+
+/** `types` with each `declare` entry's type gaining its bolt declaration (fu 1093 §3); the rest as they are. */
+export function withBoltDeclarations(types: readonly HardwareType[], declare: readonly BoltDeclare[]): HardwareType[] {
+  if (declare.length === 0) return [...types];
+  return types.map((t) => { const d = declare.find((x) => x.id === t.id); return d ? declared(t, d.bolt) : t; });
+}
+
+const sizeOf = (metric: boolean): BoltSize => (metric ? 'M8' : '5/16');
+
+/** The new types (0-3, bolt, nut, washer), the three links and any declarations for a Bolt and nut row; null unless the row is a
+ *  headed through row with an exit counterbore. `faceDim` is the part's size along the row's face axis; `metric` picks the table.
+ *  Per name (`planNamed`, fu 1094): a project type `reusable` finds (by name, ignoring case); else the `library` entry `libraryMatch`
+ *  gives, whole; else a plain new type (pack 1, no price). The BOLT carries `bolt: { size, length }` (fu 1093). `library` is VALIDATED. */
 export function boltHardwarePlan(
   doc: SloydDocument, row: Omit<HoleRow, 'id'>, faceDim: number, metric: boolean, library: readonly HardwareType[] = [],
-): { types: HardwareType[]; links: { type: string; count: 1 }[] } | null {
-  if (row.depth !== 'through' || row.head !== 'counterbore' || row.headDepth === undefined) return null;
-  if (row.exitHead !== 'counterbore' || row.exitHeadDepth === undefined) return null;
-  const length = boltLength(faceDim, row.headDepth, row.exitHeadDepth, metric);
+): { types: HardwareType[]; links: { type: string; count: 1 }[]; declare: BoltDeclare[] } | null {
+  const size = sizeOf(metric);
+  const length = boltPick(row, faceDim, size);
+  if (length === null) return null;
   const types: HardwareType[] = [];
   const links: { type: string; count: 1 }[] = [];
-  for (const name of [boltTypeName(length, doc.units, metric), nutTypeName(metric), washerTypeName(metric)]) {
-    const found = reusable(doc.hardwareTypes, name);
-    if (found) { links.push({ type: found.id, count: 1 }); continue; }
-    const all = [...doc.hardwareTypes, ...types];
-    const unique = uniqueName(name, all);
-    const t = libraryMatch(library, all, unique) ?? plain(unique);
-    types.push(t);
-    links.push({ type: t.id, count: 1 });
+  const declare: BoltDeclare[] = [];
+  const planned: [string, BoltDeclaration | undefined][] = [
+    [boltTypeName(length, doc.units, size), { size, length }], [nutTypeName(metric), undefined], [washerTypeName(metric), undefined],
+  ];
+  for (const [name, decl] of planned) {
+    const p = planNamed(doc.hardwareTypes, types, library, name, decl);
+    if (p.type) types.push(p.type);
+    if (p.declare) declare.push(p.declare);
+    links.push({ type: p.id, count: 1 });
   }
-  return { types, links };
+  return { types, links, declare };
+}
+
+/** fu 1093 (spec §4): the "Use X bolts" relink for `row` (on the resolved part `board`) linked to `staleTypeId`: the bolt the preset
+ *  would pick now, in the stale type's declared size, planned as `boltHardwarePlan` plans its bolt. Null when the type declares no
+ *  bolt, the row is not a bolt row, or the bolt still fits (`boltFit`). `to` is never the stale type (it declares another length). */
+export function boltRelinkPlan(
+  doc: SloydDocument, board: Board, rowId: string, staleTypeId: string, library: readonly HardwareType[] = [],
+): { types: HardwareType[]; declare: BoltDeclare[]; to: string; pick: number } | null {
+  const row = board.holes.find((r) => r.id === rowId);
+  const stale = doc.hardwareTypes.find((t) => t.id === staleTypeId);
+  if (!row || !stale?.bolt) return null;
+  const T = board[row.face];
+  if (boltFit(row, T, stale.bolt) === null) return null;
+  const size = stale.bolt.size;
+  const pick = boltPick(row, T, size)!;
+  const p = planNamed(doc.hardwareTypes, [], library, boltTypeName(pick, doc.units, size), { size, length: pick });
+  if (p.id === staleTypeId) return null;
+  return { types: p.type ? [p.type] : [], declare: p.declare ? [p.declare] : [], to: p.id, pick };
 }

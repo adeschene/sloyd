@@ -162,7 +162,8 @@ describe('boltHardwarePlan with a library (fu 1094)', () => {
   });
   it('matches ignoring case: the library name is kept', () => {
     const plan = boltHardwarePlan(imperial(), row(), 1.5, false, [lib('lib-b', '5/16" × 1" Hex Bolts', { pricePerPack: 0.4 })])!;
-    expect(plan.types[0]).toEqual(lib('lib-b', '5/16" × 1" Hex Bolts', { pricePerPack: 0.4 }));
+    // fu 1093: an adopted bolt entry with no declaration gains the planned one.
+    expect(plan.types[0]).toEqual(lib('lib-b', '5/16" × 1" Hex Bolts', { pricePerPack: 0.4, bolt: { size: '5/16', length: 1 } }));
   });
   it('a project type of the name is reused, never replaced by the library entry', () => {
     const own = lib('p-nut', '5/16" nuts', { pricePerPack: 0.1 });

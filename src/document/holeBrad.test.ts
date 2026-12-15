@@ -16,7 +16,7 @@ const load = (point: unknown) => {
 };
 
 describe('brad-point storage (schema 63)', () => {
-  it('the version is 65', () => expect(CURRENT_VERSION).toBe(65));
+  it('the version is 66', () => expect(CURRENT_VERSION).toBe(66));
   it("the loader keeps 'brad' and true, and drops the ROW for any other value", () => {
     expect(load('brad')[0]!.point).toBe('brad');
     expect(load(true)[0]!.point).toBe(true);

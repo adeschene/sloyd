@@ -191,3 +191,20 @@ describe('the Weight each field (fu 522)', () => {
     expect(planHardwareTypes(typed(bis, '0.1'), [bis], none)).toEqual([{ ...bis, weight: 0.1 / 16 }]);
   });
 });
+
+describe('the bolt declaration (fu 1093)', () => {
+  const bolt: HardwareType = { id: 'bl', name: '5/16" × 1" hex bolts', packSize: 1, pricePerPack: null, bolt: { size: '5/16', length: 1 }, weight: 0.05 };
+  it('sameHardwareType tells a declaration change apart', () => {
+    expect(sameHardwareType(bolt, { ...bolt, bolt: { size: '5/16', length: 1 } })).toBe(true);
+    const { bolt: _b, ...stripped } = bolt;
+    expect(sameHardwareType(bolt, stripped)).toBe(false);
+    expect(sameHardwareType(bolt, { ...bolt, bolt: { size: '5/16', length: 1.5 } })).toBe(false);
+    expect(sameHardwareType(bolt, { ...bolt, bolt: { size: 'M8', length: 1 } })).toBe(false);
+  });
+  it('Save after editing the bolt row\'s price keeps its declaration (never shown, never edited)', () => {
+    const rows = initialHardwareRows([bolt]).map((r) => ({ ...r, draft: { ...r.draft, pricePerPack: '4' } }));
+    const plan = planHardwareTypes(rows, [bolt], none) as HardwareType[];
+    expect(plan[0]).toEqual({ ...bolt, pricePerPack: 4 });
+    expect(Object.keys(plan[0]!)).toEqual(['id', 'name', 'packSize', 'pricePerPack', 'bolt', 'weight']);
+  });
+});
