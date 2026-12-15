@@ -14,7 +14,7 @@ export const HOLE_FIELDS = {
   face: true, from: true, diameter: true, depth: true, along: true, alongFrom: true,
   station: true, count: true, pitch: true, acrossFrom: true, inset: true, tiltAlong: true, tiltAcross: true,
   head: true, headDiameter: true, headDepth: true, headAngle: true, point: true, plug: true, plugMaterial: true,
-  exitHead: true, exitHeadDiameter: true, exitHeadDepth: true, exitPlug: true,
+  exitHead: true, exitHeadDiameter: true, exitHeadDepth: true, exitPlug: true, open: true,
 } as const satisfies Record<Exclude<keyof HoleRow, 'id'>, true>;
 
 export const HOLE_KEYS = Object.keys(HOLE_FIELDS) as (keyof typeof HOLE_FIELDS)[];
@@ -33,7 +33,7 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
   for (const k of HOLE_KEYS) {
     const v = r[k];
     if (v === undefined) continue;
-    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug') out.push(k);
+    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open') out.push(k);
     out.push(k === 'pitch' && r.count === 1 ? 0 : v === true ? 1 : v);
   }
   return out;
@@ -43,6 +43,12 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
  *  included). The ONE home of that formula. */
 function coneReach(diameter: number): number {
   return diameter / 2 / Math.tan((59 * Math.PI) / 180);
+}
+
+/** Open holes spec §3 (fu 331): a row that may be open at the edge: no tilt, no head (hence no exit head), no point. The ONE
+ *  row-local legality test (the loader drops a stray `open`, the store refuses one). */
+export function openPlain(r: Pick<HoleRow, 'tiltAlong' | 'tiltAcross' | 'head' | 'point'>): boolean {
+  return !isTilted(r) && r.head === undefined && r.point === undefined;
 }
 
 /** Row-local half of `pointHonoured` (spec §6): a stored point on a BLIND row, tilted or not (fu 1079). Cam pairing, the other half,
@@ -331,6 +337,9 @@ export interface Hole {
    *  has no `mate` key at all. Frozen with the hole; the per-hole memo is safe because the partner's geometry is part of the
    *  hole's identity (a different partner is a different hole object). */
   mate?: { role: 'cam' | 'bolt'; axis: Dimension; dir: 1 | -1; centre: V3; radius: number; depth: number };
+  /** An OPEN row's hole (open holes spec §3, fu 331), set by holeInstances ONLY for `open: true` on an `openPlain` row; any
+   *  other hole has no `open` key at all. Which edge it opens at, if any, is `openNotch`'s. */
+  open?: true;
 }
 
 /** The polygon a hole is rendered as, vertices on the true circle (spec §3.2). */
@@ -416,6 +425,7 @@ export function holeInstances(board: Pick<Board, Dimension>, row: HoleRow): Hole
     ? { radius: row.exitHeadDiameter / 2, reach: row.exitHeadDepth } : null;
   const point = pointCandidate(row) ? pointReach(row) : null;
   const spur = point !== null ? spurRadius(row) : null;
+  const open = row.open === true && openPlain(row);
   const out: Hole[] = [];
   for (let k = 0; k < row.count; k += 1) {
     const s = row.station + k * row.pitch;
@@ -428,6 +438,7 @@ export function holeInstances(board: Pick<Board, Dimension>, row: HoleRow): Hole
     if (exit) h.exit = { ...exit };
     if (point !== null) h.point = point;
     if (spur !== null) h.pointRadius = spur;
+    if (open) h.open = true;
     out.push(h);
   }
   return out;

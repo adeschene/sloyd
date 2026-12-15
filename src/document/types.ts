@@ -170,6 +170,10 @@ export interface HoleRow {
   /** Schema 68 (exit plug spec §1, fu 1087): the far-side counterbore takes a wood plug too (one more blank per hole in the Plugs
    *  block). Present only as `true`, and only beside `exitHead: 'counterbore'`. `plugMaterial` is every plug of the row's wood. */
   exitPlug?: true;
+  /** Schema 69 (open holes spec §3, fu 331): each hole may cross ONE edge of its face as an intended notch (a Forstner bit at the
+   *  edge: a finger pull, a rod cradle, a half-hole). Present only as `true`, and only on a row with no tilt, head or point
+   *  (`openPlain`). Which edge is never stored: `openNotch` derives it from the row and the part. */
+  open?: true;
 }
 
 /**
