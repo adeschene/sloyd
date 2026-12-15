@@ -1,4 +1,4 @@
-import type { Board, CutFrom, Dimension, HoleRow } from './types';
+import type { Board, BoltSize, CutFrom, Dimension, HoleRow } from './types';
 import { MM_PER_INCH, ceilToTick, formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
 import { endWord } from './checkedText';
 import { faceName } from './angleText';
@@ -337,9 +337,19 @@ export const hingeLinkTo = (type: string) => `Link to ${type}`;
  * ---- Bolt and nut hardware (fu 1090). Draft words (copy review owed). ----
  */
 /** The hex bolt type a Bolt and nut row brings, e.g. `5/16" × 1" hex bolts` (metric `M8 × 25 mm hex bolts`). The size word is fixed;
- *  the length goes through `formatLength` with the document's units (inv 52). The `×` is U+00D7. */
-export const boltTypeName = (length: number, units: Units, metric: boolean) =>
-  `${metric ? 'M8' : '5/16"'} × ${formatLength(length, units)} hex bolts`;
+ *  the length goes through `formatLength` in the size's own system (`boltNameUnits`, fu 1093; inv 52). The `×` is U+00D7. */
+export const boltTypeName = (length: number, units: Units, size: BoltSize) =>
+  `${size === 'M8' ? 'M8' : '5/16"'} × ${formatLength(length, boltNameUnits(units, size))} hex bolts`;
+/** fu 1093 (spec §3): a bolt type is named in its SIZE's own system: the document's units when they are of that system, else
+ *  inches (at the document's precision) for 5/16 and millimetres for M8, so a units switch alone never changes the name planned. */
+const boltNameUnits = (units: Units, size: BoltSize): Units =>
+  isMetric(units) === (size === 'M8') ? units : size === 'M8' ? { display: 'metric-mm', precision: units.precision } : imperialAt(units.precision);
+/** fu 1093 (spec §4): the Holes row's note for a linked bolt that no longer fits, its declared `length` in the document's units. */
+export const boltFitText = (fit: 'short' | 'long', length: number, units: Units) => fit === 'short'
+  ? `This ${formatLength(length, units)} bolt is now too short to take the washer and nut.`
+  : `This ${formatLength(length, units)} bolt now stands out past the far counterbore.`;
+/** fu 1093: the note's button, the length the preset would pick now. */
+export const boltUseLabel = (pick: number, units: Units) => `Use ${formatLength(pick, units)} bolts`;
 /** The nut type a Bolt and nut row brings: `5/16" nuts` (metric `M8 nuts`). */
 export const nutTypeName = (metric: boolean) => (metric ? 'M8 nuts' : '5/16" nuts');
 /** The washer type a Bolt and nut row brings: `5/16" washers` (metric `M8 washers`). */
