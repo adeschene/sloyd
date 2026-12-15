@@ -24,7 +24,7 @@ describe('schema 33: PlacedDimension (placed-dimensions spec §2)', () => {
   });
 
   it('a 35 file is refused', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 67 })).toThrow(DocumentError);
+    expect(() => migrateDocument({ ...createDocument('T'), version: 68 })).toThrow(DocumentError);
   });
 
   it('each anchor kind round-trips unchanged', () => {

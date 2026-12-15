@@ -144,6 +144,8 @@ export const TILT_ON_HEAD = 'Remove the counterbore or countersink before tiltin
 export const HEAD_MALFORMED = "That counterbore or countersink isn't valid.";
 /** addHoleRows' and updateHoleRow's plug refusal (plugs spec §2, fu 573), verbatim; the loader drops a stray `plug`. */
 const PLUG_NOT_COUNTERBORE = 'Only a counterbore takes a plug.';
+/** The plug wood refusal (plug wood spec §3, fu 1084), verbatim (approved). */
+const PLUG_WOOD_NOT_SOLID = 'A plug is cut from solid wood.';
 /**
  * A row's plug as the store writes it (plugs spec §2): `next` unchanged when its plug is legal (absent, or `true` on a
  * counterbore); with the plug CLEARED when the stored row `cur` was a plugged counterbore and the edit changes or removes
@@ -166,8 +168,6 @@ function plugged<R extends Omit<HoleRow, 'id'>>(next: R, cur: HoleRow | undefine
   if (out.plugMaterial !== cur?.plugMaterial && (!catalogIds.includes(out.plugMaterial) || materialKind(out.plugMaterial) !== 'solid')) return PLUG_WOOD_NOT_SOLID;
   return out;
 }
-/** The plug wood refusal (plug wood spec §3, fu 1084), verbatim (approved). */
-export const PLUG_WOOD_NOT_SOLID = 'A plug is cut from solid wood.';
 /** Far-side counterbore refusals (fu 572, spec §3, §4), verbatim; the loader drops the same rows. */
 const EXIT_NOT_THROUGH = 'Only a through hole can be counterbored on the far side.';
 const EXIT_NEEDS_HEAD = 'Add a counterbore or countersink at the mouth first, or drill from the other face.';
