@@ -9734,3 +9734,18 @@ lines, the stock edges cut, Plans clipped, the cut-list diagram's masked outline
 `Open at the edge` checkbox. Mutation passes caught two redundant guards (removed) and a sed mutant that never applied (bracket
 expression in the pattern: python for mutations since). Merged `8a0e1d78`, DEPLOYED as `index-B3EnilcL.js`. fu 1086 (an exit
 countersink) was closed by measurement first: the mixed hole is drawn from the countersink face.
+
+## fu 449: tapered (reamed) sockets (2026-12-15)
+
+Staked furniture reams the seat's socket to a taper and shaves the leg's tenon to match; Sloyd could only bore a cylinder. The
+user picked it, said "use your best judgement" on approach and scope (Claude chose the whole joint drawn true, legs only, a typed
+included angle, schema 70), then "Design and wording approved, build it yourself". Built inline in nine tasks: `taper` on a hole
+row and a round tenon; the cone in `holes.ts` (`radiusAlong`, `widest`, `coneSilhouettes`/`coneGenerators`), its fault
+(`too-deep` with `taper`), drawings and words; the tapered tenon as convex cone bodies (`ttenon`), not view curves; seating at one
+angle within 1/64" at the mouth; a reamed row refused by every other joint's matcher; Bore leg sockets reaming from the underside
+with the legs' shoulders fitted to 1/64". An advisor review before the browser check found the viewport's UV memo blind to a
+tapered tenon (a stale mesh no unit test sees), the Plans key without the taper words, an exit head not excluded, and the
+design-check hint comparing diameters a reamed pair never shares: all fixed and mutation-tested. The browser check then found a
+fitted 1-1/64" shoulder printed `1"` (the document's 1/16" precision): a tapered tenon's diameters now print at 1/64" at least.
+In-page store reads need the app's own `?t=` module URL; the canvas takes wheel and pointer events dispatched in-page. Merged
+`eecf5dd6`, DEPLOYED as `index-BWnoeNEJ.js`.
