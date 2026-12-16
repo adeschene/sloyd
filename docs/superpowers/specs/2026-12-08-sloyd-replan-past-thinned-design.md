@@ -53,7 +53,8 @@ must be selected. Otherwise moving `P` would leave that corner wrong: refuse, na
    refuses anyway is never told to move itself); then (a) a HOLE between ANY world occurrence of `P`'s storage and another world
    part, either way round: a bore of the occurrence whose world box comes within `TOUCH` of the part, or a bore of the part reaching
    the occurrence (a pilot drilled into `P`'s edge from below) (`holeAgainst`; CONSERVATIVE: it may pair with something no
-   recogniser reads, a cam's bolt or a screw pilot), judged before the move; (b) a face BISCUIT joint (`biscuitJoints`) with an occurrence of `P`'s storage that the WRITTEN
+   recogniser reads, a cam's bolt or a screw pilot; *amended 2026-12-16, fu 1098: an open notch's box stops at the part along its
+   open edge, `notchClipped`, so its air reaches nothing*), judged before the move; (b) a face BISCUIT joint (`biscuitJoints`) with an occurrence of `P`'s storage that the WRITTEN
    plan no longer recognises (`lostJoint`, beside D4.4). Words: `<P> would move <d> out to meet the ends, which would pull its <holes |
    biscuit slots> away from <X>: move it yourself first.` Every other joint feature never reaches this step: a moved part is a corner
    part, so the kind's plain-stock rule refuses a tenon, mortise, miter slot or key kerf on it; a pairing bore's mouth lies on its

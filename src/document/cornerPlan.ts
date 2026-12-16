@@ -1,11 +1,11 @@
 import type { BandType, Board, Cut, CutFrom, Dimension, Region, Shape, SloydDocument, StoredBoard } from './types';
-import { honouredHoles } from './holeFaults';
+import { honouredHoles, openNotch } from './holeFaults';
 import type { Units } from '../units/length';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { axisDimensions, axisFrame, boardExtents, endFacing, positionAxisOf, spanToWorldOffset } from './geometry';
 import { EndCutIntoError, resizeEnd } from './resizeEnd';
 import { leans } from './lean';
-import { holeRegion, holeTouchesBox } from './holes';
+import { holeRegion, holeTouchesBox, type Hole } from './holes';
 import { TOUCH } from './checkTolerances';
 import { mirrorDim } from './frames';
 import { SHARED_KEYS, sharedOf } from './links';
@@ -1061,6 +1061,14 @@ function moveOutPlan<P, F extends string>(
   return { boards, moves };
 }
 
+/** A hole's board-local box, cut back to the part along an open notch's edge dimension (fu 1098); any other hole's box as given. */
+function notchClipped(b: Board, h: Hole, r: Region): Region {
+  const edge = openNotch(b, h);
+  if (edge === null) return r;
+  const [lo, hi] = r[edge.dim];
+  return { ...r, [edge.dim]: [Math.max(lo, 0), Math.min(hi, b[edge.dim])] };
+}
+
 /**
  * D4.3, holes (fu 989, CONSERVATIVE): the first other world part that a hole meets across EVERY world occurrence `O` of `P`'s
  * storage (a Definition edit moves every copy, as D4.4 judges): a hole of `O` whose bore's world box comes within `TOUCH` of the
@@ -1069,6 +1077,8 @@ function moveOutPlan<P, F extends string>(
  * off; a hole of `P` reaching no other part (a pull's bore, a slide's screw holes on an outside face, shelf-pin rows) pairs with
  * nothing and moves with `P`. Only `P`'s own storage is skipped: a corner partner counts (its end runs into `P`'s slab, so a hole
  * in the joint reaches it and refuses). A LEANING part's holes are taken as its whole extent (its bores' boxes are not placed here).
+ * An open notch's box stops at the part (`notchClipped`, fu 1098): its air past the open edge reaches nothing, so a part standing off
+ * that edge refuses only as it would for a closed hole at the edge (within `TOUCH`).
  */
 function holeAgainst(P: Board, world: readonly Board[], doc: SloydDocument): Board | null {
   const key = storageKey(doc, P.id);
@@ -1084,7 +1094,9 @@ function holeAgainst(P: Board, world: readonly Board[], doc: SloydDocument): Boa
     else {
       const frame = axisFrame(b);
       out = honouredHoles(b).map((h) => {
-        const r = holeRegion(h);
+        // Fu 1098: an open notch's air past its open edge reaches nothing; its box stops at the part (`openNotch`, inv 50), so it
+        // reaches what a closed hole at that edge reaches. Every other hole keeps its whole box (one that breaks out still reaches).
+        const r = notchClipped(b, h, holeRegion(h));
         const spans = [0, 1, 2].map((k) => spanToWorldOffset(b, k, r[frame[k]!.dim]).map((v) => b.position[k]! + v));
         return { min: spans.map((x) => x[0]!) as Bounds['min'], max: spans.map((x) => x[1]!) as Bounds['max'] };
       });

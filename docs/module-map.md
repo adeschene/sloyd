@@ -305,7 +305,7 @@ src/
 │   │                     (fu 983: `engages`/`engagedCorner`, the misfit deciders' engagement filter; fu 979: `meetsEnd`, THE orphan meeting test)
 │   │                     (fu 982: `restoredToward`, the misfit retries' twin, keeping its face toward the other part (fu 979 review); step 3b `moveOutPlan`:
 │   │                     the optional `JointKind.restored` hook — both kinds implement it, their misfit retry — recognises a corner past a
-│   │                     part thinned on the max side, the part moves out onto the ends; refusals disagree, closure, the kind's plain-stock rule, a hole reaching another part from or into ANY occurrence (`holeAgainst`, fu 989), a face biscuit joint the plan breaks (`lostJoint`, `biscuitJoints`, fu 989); and
+│   │                     part thinned on the max side, the part moves out onto the ends; refusals disagree, closure, the kind's plain-stock rule, a hole reaching another part from or into ANY occurrence (`holeAgainst`, fu 989; an open notch's box stops at the part, `notchClipped`, fu 1098), a face biscuit joint the plan breaks (`lostJoint`, `biscuitJoints`, fu 989); and
 │   │                     `moveOutContact` on the written plan, three contact states on `partBounds` for every occurrence; CornerCopy's optional
 │   │                     `moveOut`, CornerPlan's `moved` lines; imports `partBounds`, a cycle already present through bodies.ts)
 │   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd (`at`: where the end is judged on `k`, a stored lip backed off; `far`: the other part's outside face; fu 891) / Corner / EndOp, EndFlips
