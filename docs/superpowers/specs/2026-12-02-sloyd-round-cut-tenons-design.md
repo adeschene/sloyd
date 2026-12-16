@@ -132,7 +132,7 @@ the tenon is built, drawn, weighed and described with its stadium section.
 - **Snap points:** `rectTenonCorners`' eight section corners (shoulder and tip) are in AIR on a stadium. For a round tenon the snap list
   takes, in their place, the four APEXES (each rounded end's farthest point, at the shoulder and at the tip) and the shoulder and tip
   section CENTRES; the four stock corners (indices 8–11) and every centre/plane reader of `rectTenonCorners` are unchanged.
-- **Viewport:** flat-shaded facets as the round mortise; the grain on each facet follows its nearest stock face (non-goal: exact grain).
+- **Viewport:** flat-shaded facets as the round mortise *(superseded 2026-12-16 by fu 1101, the user's pick: the round sides and the round mortise's walls shade as one surface, `stadiumNormal`)*; the grain on each facet follows its nearest stock face (non-goal: exact grain).
 
 ## 8. Words (drafts for a copy review, fu 928)
 
