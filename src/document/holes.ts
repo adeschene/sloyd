@@ -575,7 +575,7 @@ export function headsMeet(h: Hole): HeadsMeet | null {
 /** The rings a heads-meet union draws (fu 1091, spec §3), at `n` segments, index-aligned (vertex k at one angle): `entry` on the
  *  entry face and `exit` on the far face (each the piece that reaches that face), and `junction`, the creases at `at`: a step's
  *  two rings (the near piece's end, then the far piece's), a crease's one, or none for one smooth wall. */
-export function headsMeetRings(m: HeadsMeet, n = HOLE_SEGMENTS): { entry: V3[]; exit: V3[]; junction: V3[][] } {
+function headsMeetRings(m: HeadsMeet, n = HOLE_SEGMENTS): { entry: V3[]; exit: V3[]; junction: V3[][] } {
   const { near, far } = m;
   const entry = near ? holeRing(near, 0, n) : holeRing(far!, far!.depth, n);
   const exit = far ? holeRing(far, 0, n) : holeRing(near!, near!.depth, n);
