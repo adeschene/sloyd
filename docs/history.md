@@ -9758,3 +9758,16 @@ The user approved fu 1072's peg-note wording for plugs. `plugSheetNote` (`plugTe
 unpicked (or the pick is no longer in the catalog) on a part that is not solid wood. It is a note only. Four mutations were killed.
 The browser check (5/5) was read from the DOM because this window's screenshots came back black. Merged `2f14ade9`, DEPLOYED as
 `index-tt9FaAYj.js`; verified by curl.
+
+## fu 1085: plugged counterbores drawn filled (2026-12-16)
+
+With nothing asked-for open, the user picked fu 1085 from Claude's list and approved the split: the finished views (viewport,
+X-ray, section, Plans, snaps) draw a plugged counterbore FILLED, the cut list's part diagram (a drilling view) draws it open.
+One decider, `pluggedEnds` in `holeFaults.ts` (in `plugs.ts` it would have closed an import cycle), with `openPieces` the
+solid-side reader; a hole not in the stock draws open, so a plug never hides a fault. The viewport draws a flush disc from the
+counterbore's own ring vertices with the face's UVs, in the part's grain or the picked plug wood. Spec, plan and subagent-driven
+build in 6 tasks with a review each, then an opus whole-branch review and one fix wave (`hasPlugs` reused at every gate, `holeVoid`
+given the stock checks, a culled ring). Three older fixtures used the now-plugged preset and were unplugged so they still pin the
+open geometry. One more madge cycle accepted (310 to 311; no guard in the repo). Full suite 755 files / 20778 + 3 todo; build
+clean. Browser 7/7 on dev, Plans judged from `drawView`'s data because the dialog's drawings are too small to read in a
+screenshot. Residue fu 1100 (record-only). Merged `acb10e18`, DEPLOYED as `index-BsJdGlJ2.js`; verified by curl.
