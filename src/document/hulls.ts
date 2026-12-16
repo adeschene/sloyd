@@ -258,3 +258,27 @@ export function stadiumRings(mouth: readonly V3[], bottom: readonly V3[], perEnd
   return { mouth: on(mouth), bottom: on(bottom) };
 }
 const sub3 = (p: V3, q: V3): V3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+
+/**
+ * The TRUE outward normal of `stadiumRings`' stadium (fu 1101) at a point `p` on (or near) its side: in the section plane, away from
+ * the segment joining the two arcs' centres: on a straight side the side's own normal, on an arc the radial from its centre, so
+ * every ring vertex gets the surface's normal and a flat meets its first chord without a crease. `rect` the same four corners
+ * `stadiumRings` reads (any of a prism's section rectangles: the normal is along the section, so `p`'s depth does not matter). Read at the point, so a vertex a clip adds mid-wall is right too. For shading
+ * only: nothing judged reads it.
+ */
+export function stadiumNormal(rect: readonly V3[], p: readonly number[]): V3 {
+  const eA = sub3(rect[1]!, rect[0]!), eB = sub3(rect[3]!, rect[0]!);
+  const L = len(eA), S = len(eB);
+  const uA: V3 = [eA[0] / L, eA[1] / L, eA[2] / L], uB: V3 = [eB[0] / S, eB[1] / S, eB[2] / S];
+  const d = [p[0]! - rect[0]![0], p[1]! - rect[0]![1], p[2]! - rect[0]![2]];
+  const a = d[0]! * uA[0] + d[1]! * uA[1] + d[2]! * uA[2], b = d[0]! * uB[0] + d[1]! * uB[1] + d[2]! * uB[2];
+  const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+  // The centres' segment along the longer side; a square section's collapses to its centre (a circle) in either branch, so no
+  // tolerance is needed here.
+  let ca: number, cb: number;
+  if (L > S) { const r = S / 2; ca = clamp(a, r, L - r); cb = r; }
+  else { const r = L / 2; ca = r; cb = clamp(b, r, S - r); }
+  const da = a - ca, db = b - cb;
+  const l = Math.hypot(da, db);
+  return [(da * uA[0] + db * uB[0]) / l, (da * uA[1] + db * uB[1]) / l, (da * uA[2] + db * uB[2]) / l];
+}
