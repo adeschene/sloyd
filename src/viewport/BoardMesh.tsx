@@ -587,8 +587,9 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
           the cap's colour rule on the plug's wood. Not on a faded part: it is one faded colour throughout, as the plug's face,
           and a second transparent layer would darken the plug. */}
       {!faded && cap.plugGeos.map(({ material, geo }) => (
+        // No castShadow: the cap beneath already casts this area (a second coplanar caster is fu 347's speckle).
         <mesh key={`plug-cap-${material}`} geometry={geo} onClick={onClick} onDoubleClick={onDoubleClick} userData={PART_MESH_DATA}
-          castShadow receiveShadow>
+          receiveShadow>
           <meshStandardMaterial color={new THREE.Color(catalog.color(material)).multiplyScalar(CAP_DARKEN)} roughness={0.9} metalness={0}
             side={THREE.DoubleSide} shadowSide={THREE.BackSide}
             emissive={selected ? SELECTED : '#000000'} emissiveIntensity={selected ? 0.16 : 0}

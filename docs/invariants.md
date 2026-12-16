@@ -1740,7 +1740,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     faces (`pluggedEnds`, inv 50's ONE decider; `pieceRole`), the wood `plugMaterial ?? material`; a plug in the part's own wood
     joins no group. The key is ABSENT when there are none, and `pieces` and `outline` are unchanged in every case (the plug is
     solid wood since fu 1085), so Plans, cap snaps, `localCapPieces` and the glue seams read what they read before. Cached frozen
-    with the local cap, split board-local before `toPivot` on the leaning path, mapped into new arrays by `sectionCaps`. BoardMesh
+    with the local cap, split board-local before `toPivot` on the leaning path, mapped into new arrays by `sectionCaps`. Whether a
+    plug joins a group reads the PART's material, which `geometryKey` does not carry: both cache slots key on `capKey`, which
+    appends the material only for a part with a row that picks a plug wood (every other key as before). BoardMesh
     fills each group OVER the cap's fill (`polygonOffset` −2 against the cap's −1), `catalog.color(wood) × CAP_DARKEN`, and not on
     a FADED part.
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the DOCUMENT's own `Units`**

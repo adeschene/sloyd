@@ -144,6 +144,14 @@ export function sliceOutline(board: Board, li: number, u: number): [V3, V3][] {
   return built.outline ?? unionOutline(built.pieces, li);
 }
 
+/** The cap cache's geometry key: `sliceGeometryKey`, plus the part's material when a row picks a plug wood (fu 1100 (a)): whether
+ *  a plug joins `plugs` reads the material (a plug in the part's own wood does not), which `geometryKey` does not carry.
+ *  Appended only then, so every other part's key is as before. */
+function capKey(board: Board): string {
+  const key = sliceGeometryKey(board);
+  return board.holes.some((r) => r.plugMaterial !== undefined) ? `${key}|m:${JSON.stringify(board.material)}` : key;
+}
+
 const LOCAL_CAPS = new Map<string, { geo: string; u: number; cap: LocalCap | null }>();
 const LOCAL_CAPS_MAX = 64;
 
@@ -157,7 +165,7 @@ function localCap(board: Board, s: Section, offset?: readonly number[]): LocalCa
   // Kept side in local terms: the world kept side, reflected when this axis runs reversed.
   const keepLow = s.flip === reversed;
   const key = `${li}|${keepLow ? 'lo' : 'hi'}|${board.id}`;
-  const geo = sliceGeometryKey(board);
+  const geo = capKey(board);
   const hit = LOCAL_CAPS.get(key);
   if (hit) LOCAL_CAPS.delete(key);                     // re-inserted below: most recently used
   // Object.is: exact, and -0 is not 0 (the halfspace's `d` would differ in sign).
@@ -511,7 +519,7 @@ function leaningCap(board: Board, map: LeanMap, s: Section, offset?: readonly nu
   const u = s.at - (offset?.[k] ?? 0) - map.pivot[k]!;
   const lean = board.lean!;
   const key = `lean|${k}|${s.flip ? 'near' : 'far'}|${board.id}`;
-  const geo = `${sliceGeometryKey(board)}|${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}|${board.rotation}|${board.posture}`;
+  const geo = `${capKey(board)}|${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}|${board.rotation}|${board.posture}`;
   const hit = LOCAL_CAPS.get(key);
   if (hit) LOCAL_CAPS.delete(key);
   if (hit && hit.geo === geo && Object.is(hit.u, u)) { LOCAL_CAPS.set(key, hit); return hit.cap; }

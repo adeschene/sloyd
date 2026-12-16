@@ -285,6 +285,24 @@ describe('section caps: a picked plug wood (fu 1100 (a))', () => {
     expect(sectionCaps(side([{ ...WALNUT, plugMaterial: 'cherry' }]), AT)!.plugs![0]!.material).toBe('cherry');
     expect(sectionCaps(side([WALNUT]), AT)!.plugs![0]!.material).toBe('walnut');
   });
+  it('the PART\'s material changing on the same id is a new cap (walnut plug: own wood, then not, then own again)', () => {
+    const inWood = (m: string) => ({ ...side([WALNUT]), material: m });
+    expect('plugs' in sectionCaps(inWood('walnut'), AT)!).toBe(false);
+    expect(sectionCaps(inWood('maple'), AT)!.plugs!.map((g) => g.material)).toEqual(['walnut']);
+    expect('plugs' in sectionCaps(inWood('walnut'), AT)!).toBe(false);
+    // the leaning path's cache too
+    const T12 = slopeOf(12), T8 = slopeOf(8);
+    const leg = (m: string): Board => {
+      const base = createBoard({ id: 'lean-leg-material', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', material: m, position: [1.25, 0.5, -2.75], holes: [{ id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 10, count: 1, pitch: 4, acrossFrom: 'min', inset: 0.75, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8, plug: true, plugMaterial: 'walnut' }] });
+      return { ...base, lean: { x: T12, z: T8, face: chooseFace(base, T12, T8) } };
+    };
+    const at = [10.8, 10.9, 11, 11.1, 11.2, 11.3].find((y) => sectionCaps(leg('maple'), { axis: 'top', at: y, flip: false })?.plugs)!;
+    expect(at).toBeDefined();
+    const s: Section = { axis: 'top', at, flip: false };
+    expect('plugs' in sectionCaps(leg('walnut'), s)!).toBe(false);
+    expect(sectionCaps(leg('maple'), s)!.plugs).toBeDefined();
+    expect('plugs' in sectionCaps(leg('walnut'), s)!).toBe(false);
+  });
   it('a returned plug point mutated does not reach the next call', () => {
     const a = sectionCaps(side([WALNUT]), AT)!;
     const before = a.plugs![0]!.pieces[0]![0]![1];
