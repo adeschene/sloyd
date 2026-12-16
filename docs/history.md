@@ -9805,3 +9805,13 @@ wall. Every drawing and snapping reader takes it; `holePieces`, faults and joine
 Float32; recorded as defensive). Browser 6/6 on dev; the user judged the sections by eye ("Sections look right; merge and deploy").
 Full suite 756 files / 20838 + 3 todo, 4 `curvesPerf` timing guards red under load (34/34 alone twice). No schema change; rollback to
 `8e26773c` free. Verified by curl: sha256 local = edge = in-network, old bundle 404, CSP intact.
+
+### 2026-12-16 — a reamed bore entering through its end cut drawn as its cone (fu 1099 (e); merge `c681bd64`, DEPLOYED, `index-B01dTSYN.js`)
+
+Everything open was "ask first"; Claude listed four and recommended 1099 (e); the user took it. Measured first: reachable (the store
+takes a taper on an entering row, and no fault), the mesh cut the cone correctly, but Plans and the diagram's side band fell back to
+the straight bore, and the viewport rims and the X-ray void slid the mouth ring along the axis, off the cone (~0.017" on the fixture).
+`slideToCut` now slides a reamed bore's point along its own generator (`coneGenerator`, `holes.ts`); the two exclusions went. Faults
+never slide, so nothing judged changed. The diagram's tilted face-view ellipse improved (0.0195" → 0.0059" off) and stays schematic
+(recorded). Every test mutated red, the removed exclusions put back included. Full suite 757 / 20860 + 3 todo green; browser 5/5;
+the user: "Looks right; merge and deploy". No schema change; rollback to `707cc190` free. Verified by curl.
