@@ -250,6 +250,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     rebuild). **Caps come only from `sectionCaps`** (board-local; bores subtracted). **Picking and snapping read only `keptBySection`**,
     guides exempt; cap snap points come only from `sectionSnapPointsFor` (drawn sharp lines crossing the plane, at an outline CORNER; a bore's centre cut across; none on a leaning part). Never hand out the local-cap cache's arrays. On the Plans sheet the section drawing comes
     only from `drawView`'s `section` option, always of the ASSEMBLED piece; a sheet with no section is byte-for-byte unchanged.
+    A plug in a wood not the part's own is the cap's `plugs` (fu 1100 (a)): the final pieces split by the plugged pieces'
+    prisms (`pluggedEnds`), absent when none; `pieces` and `outline` unchanged; BoardMesh fills it over the cap, not when faded.
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the
     DOCUMENT's own `Units`.** Stored values are inches always; a units switch moves no number.
     Imperial output is byte-for-byte as before (two ruled changes; a zero prints `0"`, R15). Metric: whole mm, a bare

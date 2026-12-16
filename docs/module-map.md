@@ -1637,6 +1637,7 @@ src/
 │   │                     the same way, local and leaning, inv 67), unionOutline
 │   │                     (moved to outline.ts and re-exported)
 │   │                     Face biscuit slots (inv 70): capGeometryKey appends biscuitSlotSignature; the bound list and the leaning path subtract faceSlotVoid
+│   │                     A plug in a wood not the part's own (fu 1100 (a)): SectionCap.plugs, by wood (woodPlugs → splitPlugs over the final pieces, insidePrism); absent when none
 │   ├── dimensions.ts     overall + chain dimension values and strings per axis (fitting is panels/planDims.ts)
 │   ├── plans.ts          planAssemblies: what the sheet draws (copies, mirrored parity); `keyed` / pieceKeyed: which trio keys a part
 │   ├── hardwareTree.test.ts  (hardware through the tree: copy, Ungroup merge, Make Unique, repairTree, joinery split)

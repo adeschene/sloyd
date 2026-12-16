@@ -1734,6 +1734,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `capGeometryKey` (`geometryKey` plus `miterSlotSignature`, appended only for a slotted part, so every other key is as before).
     **A MITER KEY kerf (inv 69) likewise** (`keyPlanes`, the stock-lying walls pushed out by `PRISM_EPS`, the bottom exact; the void, no
     key fill: fu 805); `capGeometryKey` also appends `miterKeySignature` ('' for a key-free part).
+    **A PLUG in a wood not the part's own (fu 1100 (a), plug-cap spec) is the cap's `plugs`:** `SectionCap.plugs` groups, by wood, the
+    parts of the FINAL cap pieces (every bore, mortise, slot and kerf already subtracted) inside each plugged piece's `holePrism`
+    (`insidePrism`, `holes.ts`, `minusPrism`'s complement), the plugged pieces chosen exactly as `plugFacesMesh` chooses the plug
+    faces (`pluggedEnds`, inv 50's ONE decider; `pieceRole`), the wood `plugMaterial ?? material`; a plug in the part's own wood
+    joins no group. The key is ABSENT when there are none, and `pieces` and `outline` are unchanged in every case (the plug is
+    solid wood since fu 1085), so Plans, cap snaps, `localCapPieces` and the glue seams read what they read before. Cached frozen
+    with the local cap, split board-local before `toPivot` on the leaning path, mapped into new arrays by `sectionCaps`. BoardMesh
+    fills each group OVER the cap's fill (`polygonOffset` −2 against the cap's −1), `catalog.color(wood) × CAP_DARKEN`, and not on
+    a FADED part.
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the DOCUMENT's own `Units`**
     (`formatLength`/`parseLength` take `Units`; there is no module- or browser-level unit setting, so a background run or a
     sheet formats with its own document). Stored values are inches always; a units switch (`setUnitsDisplay`, one edit,
