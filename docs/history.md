@@ -9859,3 +9859,11 @@ closed hole at that edge plans from 1/10". `holeAgainst`'s `holeBoxes` now reads
 box cut back to the part along the edge's dimension; holes that break out and slivers keep their whole box. Four tests beside D4.3's;
 three mutations, all red. Full suite 760 / 20902 + 3 todo; build clean, bundle `index-n7DsAIu5.js`; browser 2/2 PASS in the
 user's Chrome. No schema change: rollback free. "merge and deploy"; verified by curl.
+
+### 2026-12-16 — a plug in an end-grain face shows long grain (fu 1100 (b); merge `45d7057a`, DEPLOYED, `index-N2llQxS6.js`)
+
+The user picked it from Claude's list. A plug's flush face took the slot of the face it sits in, so on an end the plug showed the
+end's rings; a plug is cut across a board's grain, so its top is long grain anywhere. `plugFacesMesh` now draws a plug on an
+end-grain face in a face-grain slot with `crossGrainPlan`: the plug wood's face tile, the grain along the end face's longer side
+(Claude's call, passed by the user's eye). Long-grain faces stay grain matched. Twelve tests over every posture and turn, four
+mutations red; full suite 760 / 20914 + 3 todo; browser 3/3; "Looks right; merge and deploy". No schema change; verified by curl.
