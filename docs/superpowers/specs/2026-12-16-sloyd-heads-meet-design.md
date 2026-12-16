@@ -18,7 +18,7 @@ face), entered from thickness max.
 | part diagram side view | both boxes drawn whole, overlapping | the same | the same | the same |
 | floor snaps | entry floor at 3/8" offered (no floor there) | entry floor offered (correct, by luck) | entry floor offered (wrong); the exit floor (correct) withheld | none |
 | X-ray void (`holeVoid`) | each head closed: two discs in air | the same | the same | the same |
-| section caps | correct: each piece's prism subtracted in turn = the union | correct | correct | correct |
+| section caps (by reading `section.ts`, not measured) | correct: each piece's prism subtracted in turn = the union | correct | correct | correct |
 
 fu 572's spec ruled the mesh's "two walls only" and the void's "each closed" for this case; this round revises that ruling.
 
@@ -59,12 +59,19 @@ and snapped.
 - Snaps: the step's centre when there is a step (a drawn ring's centre: the hole-centre exception), at `at`; otherwise no
   floor centre. A held floor snap that a resize withdraws is dropped (inv 24; a store test).
 - Section: unchanged (§1).
+- Part diagram FACE views (added in the build, Claude's call): there is no bore, so a face view's `r` is the union's narrowest
+  opening (the step's inner ring, or the one radius) and `headR` that face's mouth ring only when wider. `r` is draw-only (the
+  circle; the notes come from the row's text).
+- X-ray: `drawsVoid` draws only holes `holeInStock` passes, and a meeting row is out of stock (measured), so `holeVoid`'s union
+  is unreachable from the viewport today; it is corrected anyway (the ONE void).
 
 ## 4. Claude's calls
 
 - Equal radii draw as one wall: no ring where the heads overlap (there is no edge in the wood).
 - The crease ring is `into`-tagged toward the entry (the cone side; from the far side it lies on the wall it grazes).
 - `holePieces` unchanged (above); `headsMeet` sits beside it in holes.ts.
+- Where the radii agree the mesh's two walls end on ONE ring (the far piece's end): defensive (Float32 positions absorb the
+  double's ulp; the mutation survives, recorded in the test).
 
 ## 5. Verification
 
