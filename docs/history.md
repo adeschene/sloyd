@@ -9784,3 +9784,11 @@ held-point case, pinned by a store test (a held guide hit on the plug face is dr
 mutation-tested. One more madge cycle (311 to 312) accepted. Browser 5/5: a guide down the exact axis shows nothing new (the
 hole's mouth centre was always a snap), so the check used a guide 0.15" off the axis. Merged `8e26773c`, DEPLOYED as
 `index-FGarVpU1.js`; verified by curl.
+
+**2026-12-16: fu 1092 closed by measurement, fu 577 (2) closed (test-only, branch `faulted-head-tests-1092-577`).** Nothing
+asked-for was open; Claude took the record-only items carrying no ask-first mark. fu 1092 (a clamped head's far ring on the far
+face dropped under `visibleOnly`) did not reproduce: only clean rows are culled, and the ring on the near face is drawn visible,
+hidden lines on or off, from below, from above and through a flipped section. Pinned, and mutated red two ways. Full suite 755 files / 20789 + 3 todo green; build clean. fu 577 (2)
+gained the line-count test its entry asked for (4 lines on an outrun head, none zero-length); the existing fu 576 position test
+had stayed green with the guard removed. Bundle unchanged (`index-FGarVpU1.js`): nothing to deploy. fu 1091 (heads that meet:
+step rings in the other head's air) stays open; it touches the viewport and wants a browser check.
