@@ -20,7 +20,7 @@ import { geometryBoard, shapedPart } from './profiles';
 import { builtSwept, keptSection, oneSideCurve, sweptStops } from './sweep';
 import { sectionFrame } from './runout';
 import { leanMap } from './lean';
-import { HOLE_EPS, tiltedHole } from './holes';
+import { HOLE_EPS, headsMeet, tiltedHole } from './holes';
 import { builtRectTenons, haunchCorners, rectTenonCorners, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
 import { cutEntry, cutMouthT, openNotch, pluggedEnds, stockChecks } from './holeFaults';
@@ -369,6 +369,18 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
   const plugRows = hasPlugs(board);
   const plugChecks = plugRows ? stockChecks(board) : undefined;
   for (const h of geometry.holes) {
+    // Heads that meet (fu 1091, heads-meet spec §3): the only floor is the step's annulus, when there is one (a drawn ring's
+    // centre, at `at`); equal heads are one smooth wall and a crease is no floor, so neither offers one. Never plugged (faulted).
+    const meet = headsMeet(h);
+    if (meet) {
+      if (meet.step) {
+        const c = [...h.centre];
+        c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * meet.at;
+        const at = placed(board, { length: c[0]!, width: c[1]!, thickness: c[2]! });
+        if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'face-center', at, owner });
+      }
+      continue;
+    }
     const pl = plugRows ? pluggedEnds(board, h, plugChecks) : { head: false, exit: false };
     // A far-side counterbore's floor centre (fu 572, spec §7), as the entry's: on the axis `exit.reach` in from the far face;
     // none when the heads meet (the bore has no length: no floor). Its own guard: the entry may be a countersink.

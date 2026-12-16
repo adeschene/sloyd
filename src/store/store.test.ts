@@ -4435,6 +4435,21 @@ describe('plugging a counterbore re-judges held points (invariant 24, fu 1085)',
     s().updateHoleRow('P', 'r1', bare({ ...ROW, plug: true }));
     expect(s().tapeAnchor).toEqual(mouth);
   });
+  // fu 1091: heads that meet offer only the step's floor. A part made thinner until an exit row's heads meet withdraws the entry
+  // floor when the heads are equal (one smooth wall): a tape anchor held on it is dropped. Entered from min, so the entry floor
+  // keeps its world position through the resize; with the entry head wider the step IS that floor, and the anchor survives.
+  it('a tape anchor on the entry floor is dropped when a resize makes equal heads meet, kept when the entry head is wider', () => {
+    const EXIT = { ...ROW, from: 'min' as const, exitHead: 'counterbore' as const, exitHeadDiameter: 3 / 8, exitHeadDepth: 1 / 2 };
+    for (const [row, kept] of [[EXIT, false], [{ ...EXIT, headDiameter: 1 / 2 }, true]] as const) {
+      s().replaceDocument({ ...createDocument('Meet'), boards: [createBoard({ id: 'P', name: 'Side', length: 30, width: 12, thickness: 1.5, holes: [row] })] });
+      const floor = boardSnapPoints(part()).find((p) => p.kind === 'face-center' && Math.abs(p.at[1] - 0.375) < 1e-9)!;
+      expect(floor).toBeDefined();
+      s().setTapeAnchor(floor);
+      expect(s().updateBoard('P', { thickness: 0.75 })).toBeUndefined();
+      expect(part().thickness).toBe(0.75);
+      expect(s().tapeAnchor, `kept ${kept}`).toEqual(kept ? floor : null);
+    }
+  });
   // fu 1100 (e): a plug is wood to guide face hits, so a guide down the hole's axis meets the plug's face; unticking Plugged
   // takes that hit away, and a tape anchor held on it is dropped (dropHeldIfGone judges a face hit by `lineFaceHits`).
   it('a tape anchor on a guide\'s hit on the plug face is dropped when the plug is unticked', () => {

@@ -5,7 +5,7 @@ import { headsMeet, HOLE_SEGMENTS, holePieces, holeRims, pieceRole, type Hole } 
 import type { HoleRow } from './types';
 import { DRAWING_HOLE_SEGMENTS, holeDrawingTagged } from './holeDrawing';
 import { drawView, ISO, TOP } from './drawing';
-import { fromWorld } from './snapPoints';
+import { boardSnapPoints, fromWorld } from './snapPoints';
 
 // fu 1091, heads-meet spec §2: the ONE decider of what a heads-meet row's union looks like along its axis. Fixture: an 11/32"
 // through bore, a 3/8"-deep counterbore at the mouth and a 1/2"-deep far-side one; in 3/4" stock they meet (the exit's floor
@@ -200,5 +200,25 @@ describe('Plans lines of a heads-meet row (fu 1091, spec §3: headedLines)', () 
       // The inner ring (7/16) of the step: no mouth has that radius on this side, so a visible 7/16 ring is the step's.
       expect(d.visible.filter(({ a, b: e }) => Math.abs(rad(a) - 7 / 16) < 1e-6 && Math.abs(rad(e) - 7 / 16) < 1e-6)).toHaveLength(DRAWING_HOLE_SEGMENTS);
     }
+  });
+});
+
+describe('floor snaps of a heads-meet row (fu 1091, spec §3)', () => {
+  /** The local thickness of every snap point on the hole's axis (length 5, width 2), from the far face (0) up. */
+  const onAxis = (row: HoleRow, thickness = 0.75) => {
+    const b = createBoard({ id: 's', length: 12, width: 4, thickness, holes: [row] });
+    return boardSnapPoints(b).map((q) => fromWorld(b, q.at)).filter((q) => Math.abs(q.length - 5) < 1e-9 && Math.abs(q.width - 2) < 1e-9).map((q) => Number(q.thickness.toFixed(6))).sort();
+  };
+  it.each([
+    ['equal heads: the two mouth centres only', RX, [0, 0.75]],
+    ['entry wider: the step at the entry floor', { ...RX, headDiameter: 1 }, [0, 0.375, 0.75]],
+    ['exit wider: the step at the exit floor', { ...RX, exitHeadDiameter: 1 }, [0, 0.5, 0.75]],
+    ['a countersink narrower than R₂ there: the step at the exit floor', SINK, [0, 0.5, 0.75]],
+    ['a countersink crossing R₂: no floor', { ...SINK, headDiameter: 1, exitHeadDiameter: 1 / 2 }, [0, 0.75]],
+  ] as const)('%s', (_n, row, want) => {
+    expect(onAxis(row as HoleRow)).toEqual(want);
+  });
+  it('a clean exit row keeps both floors (the control)', () => {
+    expect(onAxis(RX, 1.5)).toEqual([0, 0.5, 1.125, 1.5]);
   });
 });
