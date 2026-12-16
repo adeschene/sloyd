@@ -9875,3 +9875,13 @@ plywood ran 24" along the grain (its own tile is 16"), in MDF 8", and on a plywo
 thickness. A plug whose wood's family is not the part's now takes `crossGrainPlan` on every face, as an end-grain plug does since
 1100 (b); same-family plugs stay grain matched. Thirteen tests, two mutations red; full suite 760 / 20927 + 3 todo; browser 3/3;
 "Looks right; merge and deploy". No schema change; verified by curl.
+
+### 2026-12-16 — an open notch through an edge band; band glue lines drawn only on wood (fu 1098 (b); merge `3e4ae88d`, DEPLOYED, `index-CkG2iw_j.js`)
+
+The user picked it from Claude's list. Measured first: any open notch across a banded side faulted (fu 331's conservative
+call), yet a mid-run rect notch through the same band was accepted, the shop order being band first, then cut. The harm the
+clause guarded against already existed: a solid band's glue line ran straight across a rect notch's gap, through air, and
+over a face hole or a dado crossing the seam. The spec put that to the user, who approved it. The band clause is dropped, and
+`bandGlueLines` (`glueSeams.ts`) draws each run `glueLines` decides as the seam plane sliced through the part, the slicer
+glue-up seams already use. The browser check caught a wall line oriented downward by a float rounding error, fixed and
+pinned. Full suite 762 / 20943 + 3 todo; browser 4/4; "Looks right; merge and deploy". No schema change; verified by curl.
