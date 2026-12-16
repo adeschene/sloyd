@@ -13,8 +13,8 @@ import { rectTenonSilhouettes, taperedEdgeLift, taperedTenonSilhouettes } from '
 import { curveDrawEdges, curveEdgeLifts, ownWoodLift, profileSilhouettes, silhouetteLines } from './curveDrawing';
 import { sectionAxisIndex, sectionCaps, SECTION_EPS, type Section } from './section';
 import { geometryBoard, shapedPart } from './profiles';
-import { BAND_SIDES, bandFaults, glueLines, sameSide } from './banding';
-import { glueSeams } from './glueSeams';
+import { BAND_SIDES, bandFaults, sameSide } from './banding';
+import { bandGlueLines, glueSeams } from './glueSeams';
 import { faceOutline, sideStretch } from './profilePath';
 import { leanMap, leans } from './lean';
 import { builtTenons, endCutOf, hasTenons, onTenonSurface, taperedTenons, tenonHolding, tenonOfViewCurve } from './roundTenons';
@@ -516,7 +516,7 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       // A TAPERED round tenon's side (fu 449): its silhouette generators from its own cone, tagged as the tenon.
       ...taperedTenonSilhouettes(b, view.toward).map(({ A, E, lift, id }) => ({ A, E, lift, feature: featureTag(b.id, 'tenon', id) })),
       // Edge banding chunk 2 (Q4/Q5): a solid band's glue lines, board-local through `toWorld` (inv 44), in this one pass.
-      ...(bandTypes ? glueLines(b, bandTypes).map(({ a, b: e, type }) => ({ A: toWorld(b, a), E: toWorld(b, e), feature: featureTag(b.id, 'band', type) })) : []),
+      ...(bandTypes ? bandGlueLines(b, bandTypes).map(({ a, b: e, type }) => ({ A: toWorld(b, a), E: toWorld(b, e), feature: featureTag(b.id, 'band', type) })) : []),
       // A stored glue-up's seams (glue seams spec §6, fu 562): the same pass and occluders, kept apart below; none on any other part.
       ...glueSeams(b, bandTypes ?? []).map(([a, e]) => ({ A: toWorld(b, a), E: toWorld(b, e), seam: true as const })),
     ];

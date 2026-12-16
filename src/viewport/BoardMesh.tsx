@@ -9,8 +9,7 @@ import {
 } from '../document/document';
 import { leans } from '../document/lean';
 import type { Board, Section, V3 } from '../document/document';
-import { glueLines } from '../document/banding';
-import { glueSeams } from '../document/glueSeams';
+import { bandGlueLines, glueSeams } from '../document/glueSeams';
 import type { BandType } from '../document/types';
 import type { MaterialCatalog } from '../document/materials';
 import { bandedMesh, bandLooks, bandReadSignature, bandViewSignature } from './bandFaces';
@@ -379,7 +378,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     }
     // A solid band's glue lines (edge banding chunk 2, Q4/Q5), board-local points like the part's own edges; the same
     // material, so the section plane clips them too (inv 51). A band-free part adds nothing.
-    const glue = glueLines(board, bandTypes).flatMap(({ a, b }) => [...pointToLocalXYZ(board, a), ...pointToLocalXYZ(board, b)]);
+    const glue = bandGlueLines(board, bandTypes).flatMap(({ a, b }) => [...pointToLocalXYZ(board, a), ...pointToLocalXYZ(board, b)]);
     const edges = new THREE.BufferGeometry();
     edges.setAttribute('position', new THREE.Float32BufferAttribute([...points, ...glue], 3));
     let featureLines: THREE.BufferGeometry | null = null;

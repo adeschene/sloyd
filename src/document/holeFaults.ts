@@ -673,7 +673,8 @@ function crossedEdges(board: Board, h: Hole): { dim: Dimension; side: CutFrom }[
  * set only on an `openPlain` row's holes, so untilted, headless and pointless) that is not a cam pair's (`mate`), crosses
  * exactly ONE in-plane edge, and keeps its centre on the face along that edge's dimension (a centre ON the edge is a
  * half-hole; past it, a sliver). Pure geometry of the hole and the part's size, so every drawing reader may read it (memo-safe
- * under `geometryKey`); the fault exemption in `holeFaults` adds the part's bands, its cam rows and an end-cut entry.
+ * under `geometryKey`); the fault exemption in `holeFaults` adds its cam rows and an end-cut entry (a banded side is a notch
+ * too, fu 1098 (b)).
  */
 export function openNotch(board: Board, h: Hole): { dim: Dimension; side: CutFrom } | null {
   if (h.open !== true || h.mate !== undefined || h.head !== undefined || h.point !== undefined || tiltedHole(h)) return null;
@@ -968,11 +969,11 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
   const partners = opts?.camPairs === false ? undefined : camPartners([...mine, ...others]);
   // Open holes spec §4 (fu 331): a cam-paired hole takes no exemption, whatever `camPairs` asks of meets-hole.
   const paired = mine.some((h) => h.open) ? (partners ?? camPartners([...mine, ...others])) : null;
-  // The edge an open hole may cross without a fault: `openNotch`'s, on an unbanded side, not cam-paired, not entering an end cut.
+  // The edge an open hole may cross without a fault: `openNotch`'s, not cam-paired, not entering an end cut. A banded side
+  // too (fu 1098 (b): band first, then bore through band and core, as a rect notch mid-run; strips unchanged).
   const exempt = (h: Hole, e: CutEntry | null): { dim: Dimension; side: CutFrom } | null => {
     if (!h.open || e !== null || paired?.has(h)) return null;
-    const edge = openNotch(board, h);
-    return edge && !board.bands.some((b) => b.side.across === edge.dim && b.side.from === edge.side) ? edge : null;
+    return openNotch(board, h);
   };
   // Each hole's entry, once (`row` may not be on the board: its own count decides; the others are the board's rows).
   const entries = new Map<Hole, CutEntry | null>([
