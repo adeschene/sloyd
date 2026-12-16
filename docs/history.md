@@ -9770,7 +9770,8 @@ build in 6 tasks with a review each, then an opus whole-branch review and one fi
 given the stock checks, a culled ring). Three older fixtures used the now-plugged preset and were unplugged so they still pin the
 open geometry. One more madge cycle accepted (310 to 311; no guard in the repo). Full suite 755 files / 20778 + 3 todo; build
 clean. Browser 7/7 on dev, Plans judged from `drawView`'s data because the dialog's drawings are too small to read in a
-screenshot. Residue fu 1100 (record-only). Merged `acb10e18`, DEPLOYED as `index-BsJdGlJ2.js`; verified by curl.
+screenshot. Residue fu 1100 (record-only). Merged `acb10e18`, DEPLOYED as `index-BsJdGlJ2.js`; verified by curl. The
+user then passed the plug faces by eye ("plugs look good").
 
 ## fu 1100 (e): a plug is wood to guide hits and snaps (2026-12-16)
 
