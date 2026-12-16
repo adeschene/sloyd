@@ -37,7 +37,9 @@ FACE (`plugFacesMesh`) is drawn in the picked wood; cut through, the plug vanish
 
 ## 3. Non-goals (recorded in fu 1100)
 
-- Plans: the hatched section draws no plug edge and no second hatch (a drafting question; record-only).
+- Plans: ~~the hatched section draws no plug edge~~ (built as fu 1100 (h), 2026-12-16, the user's pick: `drawView`'s
+  `CapDrawing.plugLines`, `SectionBlock` draws it at a part edge's weight, 1.5, between the visible lines and the cap outline)
+  and no second hatch (the hatch runs through the plug; record-only).
 - ~~An outline at the plug's edge in the viewport cap.~~ Built as `plugLines` (§2.5), drawn only.
 
 ## 4. Verification
