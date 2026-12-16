@@ -158,6 +158,31 @@ describe('refusals before any mutation (fu 982 (a) D4)', () => {
     expect(typeof k.plan(d, ['b', 'l', 'r'])).not.toBe('string');
   });
 
+  // Fu 1098: an open notch's box stops at the part. A 1" half-hole notch on Back's outside face, opening at its bottom edge (its
+  // air runs 1/2" below Back), and a Bottom set `gap` below Back's bottom edge.
+  const notch = (patch: Record<string, unknown> = {}) => ({ ...row('thickness', 'max', 0), diameter: 1, open: true, ...patch });
+  const bottomAt = (d: SloydDocument, gap: number): SloydDocument => ({ ...d, boards: [...d.boards,
+    createBoard({ id: 'bt', name: 'Bottom', posture: 'flat', rotation: 0, length: 13, width: 17, thickness: 0.5, position: [0, -0.5 - gap, 0] })] });
+  const pulled = 'Back would move 1/8" out to meet the ends, which would pull its holes away from Bottom: move it yourself first.';
+
+  it('fu 1098: an open notch on Back\'s bottom edge, Bottom 1/10" below: its air reaches nothing, Back moves with its notch', () => {
+    const d = bottomAt(withBack(d0(), { holes: [notch()] as Board['holes'] }), 0.1);
+    const after = k.apply(d, ok(k.plan(d, ['b', 'l', 'r'])) as never);
+    const moved = byId(after, 'b');
+    expect(moved.position[2]).toBe(byId(d, 'b').position[2]! + 0.125);
+    expect(moved.holes).toEqual(byId(d, 'b').holes);
+  });
+
+  it('fu 1098: the same notch with Bottom flush under Back still refuses (as a closed hole at that edge does)', () => {
+    expect(k.plan(bottomAt(withBack(d0(), { holes: [notch()] as Board['holes'] }), 0), ['b', 'l', 'r'])).toBe(pulled);
+  });
+
+  it('fu 1098: a closed hole breaking out of the same edge, and an open sliver (no notch), still reach Bottom 1/10" below', () => {
+    const { open: _o, ...closed } = notch();
+    expect(k.plan(bottomAt(withBack(d0(), { holes: [closed] as Board['holes'] }), 0.1), ['b', 'l', 'r'])).toBe(pulled);
+    expect(k.plan(bottomAt(withBack(d0(), { holes: [notch({ inset: -0.1 })] as Board['holes'] }), 0.1), ['b', 'l', 'r'])).toBe(pulled);
+  });
+
   it('D4.3 (fu 989 review): a pilot drilled up into Back\'s bottom edge from the Bottom refuses though Back has no hole', () => {
     // The Bottom's top face is its thickness max; a bore from there at Back's middle (x 6.5, z 16.6875 in the Bottom's frame).
     const pilot = { id: 'p1', face: 'thickness' as const, from: 'max' as const, diameter: 0.125, depth: 0.25, along: 'length' as const,

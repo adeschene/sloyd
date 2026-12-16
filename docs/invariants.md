@@ -1642,8 +1642,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     not enter through an end cut. `holeInStock` is unchanged (an open notch is not in the stock: every renderer keeps the
     clipped path). Rims are clipped to the stock box and the notch's side-face lines added (`cutHoleRims`, `notchLines`, on
     the drawn polygon); the stock edges across the notch are cut (`edgesOf`); Plans clips likewise; snaps at the notch's
-    corners sit on the EXACT circle. The whole-cylinder fault tests (meets-hole, meets-mortise, joinery blockers) stay
-    conservative.
+    corners sit on the EXACT circle. The whole-cylinder fault tests (meets-hole, meets-mortise, joinery blockers) judge
+    the whole cylinder and never over-report for it (fu 1098 (a), measured: a notch meets anything past its edge inside the
+    stock too, `openHole.meets.test.ts`). The one reader that compares against OTHER parts, D4.3's `holeAgainst`, reads a
+    notch's box cut back to the part along its edge (`notchClipped`, fu 1098): its air reaches nothing.
     **A REAMED (TAPERED) row (fu 449, schema 70):** `HoleRow.taper` is the INCLUDED angle in degrees (0 < θ ≤ 20, `validTaper`),
     kept only on a `taperPlain` row (no head, exit head, point or open; a tilt allowed; never half of a cam pair: the store refuses with
     `TAPER_NOT_PLAIN`). `diameter` is the MOUTH's. The instance carries the derived slope `Hole.taper = tan(θ/2)` (never `tip`: every
