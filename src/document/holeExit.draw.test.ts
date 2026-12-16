@@ -120,6 +120,26 @@ describe('headedLines of an exit row (fu 572, spec §7: R9 mirrored)', () => {
   });
 });
 
+describe('a head that outruns the part, drawn without hidden lines (fu 1092, closed by measurement)', () => {
+  // fu 577 (1) clamps the head's far ring onto the far face. Seen from that face it is the head's visible edge there: with
+  // hidden lines off (the exploded isometric, the section figure) it must still be drawn, and drawn VISIBLE. A faulted row is
+  // never culled under visibleOnly (only clean rows are), and drawView classes a ring on the near face as seen.
+  const ISO_BELOW = { ...ISO, toward: [ISO.toward[0], -ISO.toward[1], ISO.toward[2]] as [number, number, number], up: [ISO.up[0], -ISO.up[1], ISO.up[2]] as [number, number, number] };
+  it.each([['max', ISO_BELOW, 0], ['min', ISO, 0.75], ['max', BOTTOM, 0]] as const)('from %s, the far ring is in visibleOnly\'s lines and drawn visible', (from, view, farY) => {
+    const b = part({ ...R, from, headDepth: 1 }, 0.75);
+    const far = holeDrawingTagged(b, view.toward, true).filter((l) => [l.A, l.E].every((p) => Math.abs(fromWorld(b, p).thickness - farY) < 1e-9));
+    expect(far).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    const proj = (p: readonly number[]) => [0, 1].map((k) => { const ax = k === 0 ? view.right : view.up; return p[0]! * ax[0] + p[1]! * ax[1] + p[2]! * ax[2]; });
+    const key = (a: readonly number[], e: readonly number[]) => [a, e].map((q) => q.map((x) => x.toFixed(6)).join(',')).sort().join('|');
+    const want = new Set(far.map((l) => key(proj(l.A), proj(l.E))));
+    for (const hiddenLines of [false, true]) {
+      const d = drawView([b], view, undefined, { hiddenLines });
+      const seen = new Set(d.visible.filter((s) => s.feature).map((s) => key(s.a, s.b)));
+      for (const k of want) expect(seen.has(k), `${from} hiddenLines ${hiddenLines}`).toBe(true);
+    }
+  });
+});
+
 describe('the part diagram of an exit row (fu 572, spec §7)', () => {
   // A rabbet opens the width view (the side view); a dado on thickness min opens the exit face's view.
   const rabbet = { id: 'c1', face: 'width' as const, from: 'min' as const, across: 'length' as const, offset: 0, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
