@@ -6,6 +6,8 @@ import { holeRing, tiltedHole } from './holes';
 import { drawnBottom, drawnMouth, type MortiseShape } from './mortises';
 import { leanMap } from './lean';
 import { sectionAxisIndex, sectionCaps, type Section } from './section';
+import { glueSeams, seamAcross } from './glueSeams';
+import type { Segment } from './cuts';
 import { snapPointsFor, toWorld, type BoardSnapPoint } from './snapPoints';
 
 /**
@@ -143,12 +145,121 @@ function capOnly(board: Board, s: Section, lattice: readonly BoardSnapPoint[]): 
   return out;
 }
 
+type LocalSnap = { kind: 'corner' | 'edge-mid'; at: V3 };
+/** Part-local seam points by the frozen seam array they came from (`glueSeams` caches on geometry, strips and core). */
+const SEAM_POINTS = new WeakMap<readonly Segment[], readonly LocalSnap[]>();
+const kk = (p: readonly number[]) => p.map((v) => (Math.round(v * 1e9) / 1e9).toFixed(9)).join(',');
+
 /**
- * A part's snap points with a section on: `snapPointsFor` and then the cap's own points (cap snaps spec §2). With no section it
- * is `snapPointsFor` exactly. The ONE reader both tools and the store's held-point survival take (invs 24, 51).
+ * The seam points of a stored glue-up (seam snaps spec §2, fu 1075), part-local, per seam plane `across = u`: a CORNER where a
+ * drawn sharp line (the part's edges, a mortise's drawn edges, as `capOnly` takes them) crosses the plane ON the seam at a TURN of
+ * it; a CORNER at an OPEN end (the seam clipped to the core at an end band); an EDGE-MID at the middle of each straight run whose
+ * two ends are both offered. A bore's rim and wall offer nothing (facets; inv 16).
+ */
+function seamLocal(board: Board, seams: readonly Segment[]): readonly LocalSnap[] {
+  const hit = SEAM_POINTS.get(seams);
+  if (hit) return hit;
+  const li = DIMENSION_ORDER.indexOf(seamAcross(board));
+  const v = (p: Segment[0]): V3 => [p.length, p.width, p.thickness];
+  const byPlane = new Map<string, { u: number; segs: [V3, V3][] }>();
+  for (const [a, b] of seams) {
+    const [p, q] = [v(a), v(b)];
+    const id = (Math.round(p[li]! * 1e9) / 1e9).toFixed(9);
+    const g = byPlane.get(id) ?? { u: p[li]!, segs: [] };
+    g.segs.push([p, q]);
+    byPlane.set(id, g);
+  }
+  const g = partGeometry(board);
+  const sharp: [readonly number[], readonly number[]][] = [
+    ...g.edges.map(([a, b]) => [[a.length, a.width, a.thickness], [b.length, b.width, b.thickness]] as [number[], number[]]),
+    ...g.mortises.flatMap(mortiseEdges),
+  ];
+  const out: LocalSnap[] = [];
+  const have = new Set<string>();
+  const offer = (kind: LocalSnap['kind'], at: V3) => { const k = kk(at); if (!have.has(k)) { have.add(k); out.push({ kind, at }); } };
+  for (const { u, segs } of byPlane.values()) {
+    // Each vertex's incident segments' unit directions (away from it).
+    const at = new Map<string, { p: V3; dirs: V3[]; next: V3[] }>();
+    const touch = (p: V3, q: V3) => {
+      const d: V3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+      const n = Math.hypot(...d);
+      if (n === 0) return;
+      const e = at.get(kk(p)) ?? { p, dirs: [], next: [] };
+      e.dirs.push([d[0] / n, d[1] / n, d[2] / n]);
+      e.next.push(q);
+      at.set(kk(p), e);
+    };
+    for (const [p, q] of segs) { touch(p, q); touch(q, p); }
+    const parallel = (e: V3, f: V3) => Math.hypot(e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]) <= 1e-9;
+    const turns = (dirs: readonly V3[]) => dirs.some((e) => dirs.some((f) => !parallel(e, f)));
+    // Offered vertices (by the seam vertex's key) and the EXACT point offered for each: a drawn line's crossing, not the slice's
+    // vertex, which may sit a void's PRISM_EPS (1e-7) off it (a mortise's floor).
+    const offered = new Map<string, V3>();
+    const mark = (k: string, p: V3) => { if (!offered.has(k)) { offered.set(k, p); offer('corner', p); } };
+    // Open ends.
+    for (const [k, { p, dirs }] of at) if (dirs.length === 1) mark(k, p);
+    // Drawn sharp lines crossing the plane at a turn of the seam: the seam vertex within OUTLINE_EPS of the crossing (the slice's
+    // own corner there).
+    const vertices = [...at];
+    for (const [a, b] of sharp) {
+      if (Math.abs(a[li]! - u) <= PLANE_EPS && Math.abs(b[li]! - u) <= PLANE_EPS) continue;
+      for (const p of crossings(a, b, li, u)) {
+        const hit = vertices.find(([, e]) => Math.hypot(e.p[0] - p[0], e.p[1] - p[1], e.p[2] - p[2]) <= OUTLINE_EPS);
+        if (hit && turns(hit[1].dirs)) mark(hit[0], p);
+      }
+    }
+    // Straight runs: walk from each vertex that is not a straight pass-through (two collinear, opposite segments).
+    const through = (dirs: readonly V3[]) => dirs.length === 2 && parallel(dirs[0]!, dirs[1]!);
+    const walked = new Set<string>();
+    for (const { p, dirs } of at.values()) {
+      if (through(dirs)) continue;
+      for (const d of dirs) {
+        let cur = p, dir = d;
+        const seg0 = `${kk(p)}>${kk(dir)}`;
+        if (walked.has(seg0)) continue;
+        // Follow the run: the next vertex along `dir` is the nearest one reached by a segment from `cur` in that direction.
+        for (;;) {
+          const next = at.get(kk(cur))!.next.find((q) => { const n = Math.hypot(q[0] - cur[0], q[1] - cur[1], q[2] - cur[2]); return n > 0 && parallel([(q[0] - cur[0]) / n, (q[1] - cur[1]) / n, (q[2] - cur[2]) / n], dir) && (q[0] - cur[0]) * dir[0] + (q[1] - cur[1]) * dir[1] + (q[2] - cur[2]) * dir[2] > 0; });
+          if (!next) break;
+          cur = next;
+          const e = at.get(kk(cur))!;
+          if (!through(e.dirs)) break;
+        }
+        walked.add(seg0);
+        walked.add(`${kk(cur)}>${kk([-dir[0], -dir[1], -dir[2]])}`);
+        const [e0, e1] = [offered.get(kk(p)), offered.get(kk(cur))];
+        if (cur !== p && e0 && e1) offer('edge-mid', [(e0[0] + e1[0]) / 2, (e0[1] + e1[1]) / 2, (e0[2] + e1[2]) / 2]);
+      }
+    }
+  }
+  const frozen = Object.freeze(out);
+  SEAM_POINTS.set(seams, frozen);
+  return frozen;
+}
+
+/** The part's seam points in world inches (`toWorld`, the lean included), but those equal to a point in `known`. */
+function seamOnly(board: Board, bandTypes: readonly BandType[] | undefined, known: readonly BoardSnapPoint[]): BoardSnapPoint[] {
+  const seams = glueSeams(board, bandTypes ?? []);
+  if (seams.length === 0) return [];
+  const owner: BoardSnapPoint['owner'] = { type: 'board', id: board.id };
+  const out: BoardSnapPoint[] = [];
+  for (const { kind, at } of seamLocal(board, seams)) {
+    const w = toWorld(board, { length: at[0], width: at[1], thickness: at[2] });
+    if (known.some((q) => close(q.at, w)) || out.some((q) => close(q.at, w))) continue;
+    out.push({ kind, at: w, owner });
+  }
+  return out;
+}
+
+/**
+ * A part's snap points: `snapPointsFor`, then its glue seams' points (seam snaps spec, fu 1075), then with a section on the cap's
+ * own points (cap snaps spec §2). With no section and no glue-up it is `snapPointsFor` exactly. The ONE reader both tools and the
+ * store's held-point survival take (invs 24, 51).
  */
 export function sectionSnapPointsFor(board: Board, section: Section | null, bandTypes?: readonly BandType[]): BoardSnapPoint[] {
-  const lattice = snapPointsFor(board, bandTypes);
+  const base = snapPointsFor(board, bandTypes);
+  const seam = seamOnly(board, bandTypes, base);
+  const lattice = seam.length === 0 ? base : [...base, ...seam];
   if (!section) return lattice;
   const cap = capOnly(board, section, lattice);
   return cap.length === 0 ? lattice : [...lattice, ...cap];
