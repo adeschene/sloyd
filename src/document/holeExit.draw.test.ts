@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import { partGeometry } from './bodies';
-import { holeVoid } from './holeFaults';
+import { holeVoid, type VoidPiece } from './holeFaults';
 import { holePieces, holeRing, pieceRole, type Hole } from './holes';
 import { DRAWING_HOLE_SEGMENTS, holeDrawingTagged } from './holeDrawing';
 import { drawView, ISO, TOP } from './drawing';
@@ -54,11 +54,21 @@ describe('holeVoid of an exit row (fu 572, spec §7)', () => {
     expect(pieces).toHaveLength(2);
     expect(pieces[1]!.caps).toHaveLength(1);
   });
-  it('heads that meet (a faulted 3/4" part): the head and the exit, each closed, no bore piece', () => {
-    const b = part(RX, 0.75);
-    const pieces = holeVoid(b, holeOf(b));
-    expect(pieces).toHaveLength(2);
-    for (const p of pieces) expect(p.caps).toHaveLength(2);
+  it('heads that meet (a faulted 3/4" part): the union, each piece capped on its face, the step an annulus on the wider (fu 1091)', () => {
+    // Equal heads open into each other at the junction (no cap there); a wider head carries the step's annulus.
+    for (const [row, toward] of [[RX, null], [{ ...RX, headDiameter: 1 }, 'entry'], [{ ...RX, exitHeadDiameter: 1 }, 'exit']] as const) {
+      const b = part(row, 0.75);
+      const pieces = holeVoid(b, holeOf(b));
+      expect(pieces).toHaveLength(2);
+      expect(pieces.map((p) => p.caps.length)).toEqual([toward === 'entry' ? 2 : 1, toward === 'exit' ? 2 : 1]);
+      // Every ring lies within the part (nothing in air past either face) and the junction rings agree across the pieces.
+      for (const p of pieces) for (const r of p.walls) for (const q of r) { expect(q[2]).toBeGreaterThanOrEqual(-1e-9); expect(q[2]).toBeLessThanOrEqual(0.75 + 1e-9); }
+      const [n, f] = pieces as [VoidPiece, VoidPiece];
+      expect(n.walls[1][0]![2]).toBeCloseTo(f.walls[1][0]![2], 12);
+      const ann = [...n.caps, ...f.caps].find((c) => c.inner);
+      if (toward) expect(ann!.inner![0]![2]).toBeCloseTo(ann!.outer![0]![2], 12);
+      else expect(ann).toBeUndefined();
+    }
   });
 });
 
