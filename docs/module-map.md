@@ -1843,7 +1843,7 @@ src/
 │                     grainTiling.ts' cam floor window (fu 599): one planar crossing polygon per side (R9), the cam's floor notched and triangulated through earcut, watertight;
 │                     holeVoids.ts (fu 830; `VoidCap.polygon` a planar SIMPLE polygon cap, triangulated in its plane, the cam's notched floor; `VoidPiece.open` open rings, no closing quad where a piece opens into another void, fu 599): holeVoidGeometry, the X-ray ghost of a part's holes (holeVoid's pieces, wound outward, flat
 │                     normals, typed arrays sized up front), and drawsVoid, the ONE decision of which holes get one (clean, or an entering
-│                     bore with no `holeFaults` fault; `holeInStock` does not judge meets-hole or meets-mortise, so such a hole gets a void) — BoardMesh's rim split reads it too;
+│                     bore or an OPEN notch (fu 1098 (e): its void cut back at its edge, `holeFaults.ts` `notchVoid`) with no `holeFaults` fault; `holeInStock` does not judge meets-hole or meets-mortise, so such a hole gets a void) — BoardMesh's rim split reads it too;
 │                     a STEPPED mortise (haunched tenons chunk 2): `steppedWalls` / `notchOf` build the pocket with its step watertight over `mouthRing`, `stepRoles` and `stepPrism` (a run-out step trimmed to the end, `mortiseWatertight.test.ts`);
 │                     a tilted bore: elliptical rings on the face planes, ringDisc (its conservative disc for the clearance
 │                     tests, fu 451), the far ring at `reach` or the bottom disc square to the bit (holeBottom); watertight
