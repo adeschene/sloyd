@@ -450,6 +450,8 @@ export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; cap
  * mouth `[M₁, below…, M₂]` to bottom `[Q₁, below…, Q₂]`, both capped. The mouth is SPLIT at M₁, M₂ (the mesh keeps each
  * crossing facet whole, R9, but one piece across the floor would not be convex), so the two mouth chords the floor
  * crosses are the only rim segments that are not void edges: each is two (through its M).
+ *
+ * An open notch (fu 1098 (e)) is one piece cut back to the stock and open across its edge (`notchVoid`).
  */
 export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly VoidPiece[] {
   const e = cutEntry(board, h);
@@ -517,6 +519,9 @@ export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly 
     }
     return [...headPieces, { walls: [boreMouth, boreFar], caps: [...mouthCap, { outer: boreFar }] }];
   }
+  // An open notch (fu 1098 (e)): its one piece cut back to the stock at the edge it opens through, open there.
+  const notch = openNotch(board, h);
+  if (notch) return [notchVoid(board, h, notch)];
   const mouth = holeRing(h, 0);
   const groove = h.mate ? camGroove(h) : null;
   if (groove) return camGrooveVoid(h, mouth, groove);
@@ -524,6 +529,44 @@ export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly 
   const far = !tiltedHole(h) ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
   if (pt) return [{ walls: [mouth, far], caps: [{ outer: mouth }] }, coneVoid(far)];
   return [{ walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] }];
+}
+
+/**
+ * An open notch's void (fu 1098 (e)): the bore's piece cut back to the stock at the edge it opens through (`openNotch`). Its
+ * mouth and far rings become the kept ARCS, each from the crossing where it enters the stock to the one where it leaves (the
+ * crossings `notchLines` draws), and the piece is `open` across that chord: the notch's open side is air, no wall. Both caps
+ * are kept (each arc closed by its chord: convex, fanned). An open notch is untilted, so the far ring is the mouth's
+ * translate along the axis, which lies in the edge's plane: both arcs keep the same vertices, index-aligned. A ring vertex ON
+ * the plane (within HOLE_EPS, as `crossedEdges`) is kept and takes no crossing beside it.
+ */
+function notchVoid(board: Board, h: Hole, edge: { dim: Dimension; side: CutFrom }): VoidPiece {
+  const i = DIMENSION_ORDER.indexOf(edge.dim);
+  const at = edge.side === 'min' ? 0 : board[edge.dim];
+  const inside = (p: V3) => (edge.side === 'min' ? p[i]! - at : at - p[i]!);
+  // Within HOLE_EPS of the plane a vertex is ON it (as `crossedEdges` judges): kept, no crossing beside it.
+  const kept = (p: V3) => inside(p) > -HOLE_EPS;
+  const on = (p: V3) => Math.abs(inside(p)) <= HOLE_EPS;
+  const arc = (ring: V3[]): V3[] => {
+    const n = ring.length;
+    const s = ring.findIndex((p, k) => kept(p) && !kept(ring[(k + n - 1) % n]!));
+    const cross = (p: V3, q: V3): V3 => {
+      const sp = inside(p), sq = inside(q);
+      const t = sp / (sp - sq);
+      const x: V3 = [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]), p[2] + t * (q[2] - p[2])];
+      x[i] = at;
+      return x;
+    };
+    const first = ring[s]!;
+    const out: V3[] = on(first) ? [] : [cross(ring[(s + n - 1) % n]!, first)];
+    let k = s;
+    while (kept(ring[k]!)) { out.push(ring[k]!); k = (k + 1) % n; }
+    const last = ring[(k + n - 1) % n]!;
+    if (!on(last)) out.push(cross(last, ring[k]!));
+    return out;
+  };
+  const mouth = arc(holeRing(h, 0));
+  const far = arc(holeRing(h, h.depth));
+  return { walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }], open: true };
 }
 
 /** `holeVoid`'s pieces of a cam pair touching or dipping into the cam's floor (fu 599; the layout is `holeVoid`'s doc). */

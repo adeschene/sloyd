@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { holeFaults, holeInStock, holeVoid, stockChecks, type VoidPiece } from '../document/document';
-import { cutEntry } from '../document/holeFaults';
+import { cutEntry, openNotch } from '../document/holeFaults';
 import type { Board } from '../document/types';
 import type { V3 } from '../document/angleCuts';
 import type { Hole } from '../document/holes';
@@ -9,7 +9,7 @@ import { axisFrame, boardExtents, toWorldOffset } from '../document/geometry';
 /**
  * The X-ray ghost of a part's holes (fu 830): every CLEAN hole's void (`holeVoid`, the rims' own rings) as one non-indexed
  * geometry in BoardMesh's board-local frame (mapped as the rims are), flat normals written per triangle. Each triangle is wound to face AWAY from
- * its convex piece's centroid, so a `BackSide` material shows the void's inside. Only a CLEAN hole draws one (`drawsVoid`):
+ * its convex piece's centroid, so a `BackSide` material shows the void's inside. Only a CLEAN hole (or clean open notch) draws one (`drawsVoid`):
  * a faulted hole's real walls are clipped to the stock and a ghost would not be (it keeps its rims on top instead). Null when
  * no hole is drawn.
  */
@@ -98,11 +98,12 @@ function triangulatePlanar(poly: readonly V3[]): number[][] {
 /**
  * Whether a hole draws a void, the ONE decision BoardMesh's rim split reads too: a hole wholly in the stock (`holeInStock`),
  * or a bore entering through an end cut's face (`cutEntry`; `holeInStock` is false for it by design, its stored mouth lies in
- * the waste) with no fault of its own, whose void runs from the mouth slid onto the cut face, so it is all wood.
+ * the waste) with no fault of its own, whose void runs from the mouth slid onto the cut face, so it is all wood; or an OPEN
+ * notch (`openNotch`, fu 1098 (e)) with no fault of its own, whose void is cut back to the stock at its edge (`holeVoid`).
  */
 export function drawsVoid(board: Board, h: Hole, checks = stockChecks(board)): boolean {
   if (holeInStock(board, h, checks)) return true;
-  if (!cutEntry(board, h)) return false;
+  if (!cutEntry(board, h) && !openNotch(board, h)) return false;
   const row = board.holes.find((r) => r.id === h.row);
   return row !== undefined && !holeFaults(board, row).some((f) => f.index === h.index);
 }

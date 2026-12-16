@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type * as THREE from 'three';
 import { boardExtents, createBoard, partGeometry } from '../document/document';
-import { HOLE_SEGMENTS, camGroove, defaultCounterboredScrew, defaultCountersunkScrew, holePieces, mm, type Hole } from '../document/holes';
+import { HOLE_SEGMENTS, camGroove, defaultCounterboredScrew, defaultCountersunkScrew, holePieces, holeRing, mm, type Hole } from '../document/holes';
 import { holeVoid } from '../document/document';
 import type { V3 } from '../document/angleCuts';
 import { camPart, hafele } from '../document/camBoltFixtures';
 import type { AngleCut, Board, HoleRow } from '../document/types';
-import { holeVoidGeometry } from './holeVoids';
+import { drawsVoid, holeVoidGeometry } from './holeVoids';
 
 /*
  * fu 830: the X-ray ghost of a part's holes. Bounds come from outside the code under test: an edge count (a closed surface
@@ -220,4 +220,74 @@ describe('holeVoidGeometry of a dipping cam pair (fu 599)', () => {
       const A = above!.walls[0].length; const B = under!.walls[0].length;
       expect(ts.length).toBe(2 * (A - 1) + (A - 2) + 2 * (B - 1) + 2 * (B - 2));
     });
+});
+
+/*
+ * fu 1098 (e): a clean OPEN notch draws its void, cut back to the stock at the edge it opens through and left open there.
+ * Bounds from outside the emitter: the open side's four boundary edges (two cap chords, two wall seams) are each used once,
+ * every other edge twice; the volume is the clipped n-gon's own shoelace area (clipped here, in the test) times the depth.
+ */
+const notchRow = (over: Partial<HoleRow> = {}): HoleRow => ({ ...ROW, id: 'n', diameter: 1, acrossFrom: 'min', inset: 0.25, open: true, ...over });
+/** The n-gon of radius r about (cx, cy), clipped to y ≥ 0, by its own shoelace area: the holeRing phase is read from the ring. */
+const clippedArea = (ring: readonly V3[]) => {
+  const pts: [number, number][] = [];
+  for (let k = 0; k < ring.length; k += 1) {
+    const p = ring[k]!, q = ring[(k + 1) % ring.length]!;
+    if (p[1] >= 0) pts.push([p[0], p[1]]);
+    if ((p[1] >= 0) !== (q[1] >= 0)) { const t = p[1] / (p[1] - q[1]); pts.push([p[0] + t * (q[0] - p[0]), 0]); }
+  }
+  let a = 0;
+  for (let k = 0; k < pts.length; k += 1) { const [x0, y0] = pts[k]!, [x1, y1] = pts[(k + 1) % pts.length]!; a += x0 * y1 - x1 * y0; }
+  return Math.abs(a) / 2;
+};
+
+describe('holeVoidGeometry of an open notch (fu 1098 (e))', () => {
+  it.each<[string, Partial<HoleRow>]>([
+    ['stopped', {}],
+    ['through', { depth: 'through' }],
+    ['a half-hole (centre on the edge)', { inset: 0 }],
+  ])('%s: drawn, open on the edge side only (four edges used once), inside the stock', (_, over) => {
+    const b = withRows([notchRow(over)]);
+    const h = partGeometry(b).holes[0]!;
+    expect(drawsVoid(b, h)).toBe(true);
+    const g = geo(b);
+    const uses = edgeUses(g);
+    expect(uses.filter((n) => n === 1).length).toBe(4);
+    expect(uses.filter((n) => n !== 1).every((n) => n === 2)).toBe(true);
+    const [ex, ey, ez] = boardExtents(b);
+    const a = g.getAttribute('position').array as ArrayLike<number>;
+    for (let i = 0; i < a.length; i += 3) {
+      expect(Math.abs(a[i]!)).toBeLessThanOrEqual(ex / 2 + 1e-6);
+      expect(Math.abs(a[i + 1]!)).toBeLessThanOrEqual(ey / 2 + 1e-6);
+      expect(Math.abs(a[i + 2]!)).toBeLessThanOrEqual(ez / 2 + 1e-6);
+    }
+  });
+  it("signed volume: the clipped n-gon's area times the depth", () => {
+    const b = withRows([notchRow()]);
+    const h = partGeometry(b).holes[0]!;
+    // The surface is OPEN on the edge side, so the divergence sum depends on its origin: taken ON the open face's plane (a
+    // vertex of an edge used once), the missing face adds nothing and the sum is the solid's volume.
+    const g = geo(b);
+    const t = tris(g);
+    const k = (t: number[], i: number) => [t[3 * i]!, t[3 * i + 1]!, t[3 * i + 2]!].map((x) => Math.round(x * 1e6)).join(',');
+    const count = new Map<string, number>();
+    for (const x of t) for (let i = 0; i < 3; i += 1) { const e = [k(x, i), k(x, (i + 1) % 3)].sort().join('|'); count.set(e, (count.get(e) ?? 0) + 1); }
+    const o = [...count].find(([, c]) => c === 1)![0].split('|')[0]!.split(',').map((x) => Number(x) / 1e6);
+    const v = t.reduce((sum, x) => {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = x.map((c, i) => c - o[i % 3]!) as [number, number, number, number, number, number, number, number, number];
+      return sum + (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+    }, 0);
+    expect(Math.abs(v - clippedArea(holeRing(h, 0)) * 0.5) / (clippedArea(holeRing(h, 0)) * 0.5)).toBeLessThan(1e-5);
+  });
+  it('its rims go with the clean holes (depth-tested), and a faulted notch (a corner) draws none', () => {
+    const corner = withRows([notchRow({ station: 0.25 })]);
+    expect(drawsVoid(corner, partGeometry(corner).holes[0]!)).toBe(false);
+    expect(holeVoidGeometry(corner, partGeometry(corner).holes)).toBeNull();
+    const closed = withRows([{ ...notchRow(), open: undefined }]);
+    expect(holeVoidGeometry(closed, partGeometry(closed).holes)).toBeNull();
+  });
+  it('a notch through a banded side (fu 1098 (b)) draws its void too', () => {
+    const b = withRows([notchRow()], { bands: [{ side: { across: 'width', from: 'min' }, type: 't' }] });
+    expect(drawsVoid(b, partGeometry(b).holes[0]!)).toBe(true);
+  });
 });
