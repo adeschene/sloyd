@@ -9,4 +9,4 @@ one with `plugMaterial: 'walnut'`) and one in maple on the top face. No row has 
 |---|---|---|
 | 1 | Side view (looking at the end): the maple plug on the end shows long-grain lines, not the end's rings; the walnut plug is its own wood | PASS (Claude): the maple plug shows a long-grain streak across it, against the rings of the end around it; walnut reads dark |
 | 2 | Iso view: the top-face plug is still grain matched (only its rim line shows) | PASS (Claude) |
-| 3 | The look, by the user's eye | owed |
+| 3 | The look, by the user's eye | PASS (the user: "Looks right; merge and deploy") |
