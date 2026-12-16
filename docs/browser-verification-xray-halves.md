@@ -21,3 +21,21 @@ predates fu 1102.
 
 Not run: an X-ray void (a selected part's clean hole) beside a faded half. By the order (voids -2, halves -1.5, faded parts -1)
 the voids still draw against opaque-only depth, as fu 830 needs.
+
+## The user's second finding: ghost edges popping near Front
+
+The user, on the branch: zoomed out, a few degrees either side of Front, the faded leg's corner edge and the apron's end edges
+vanished across the tenon's band (seen on the square tenon too). Reproduced on Leg S, 2° off Front, camera 45" out: the leg's
+corner line and the apron's end line stopped inside the band. The same frame rendered three ways in the page (the halves' materials
+toggled live): as built, the lines broken; the halves' polygon offset off, the lines whole; the halves' depth writes off, the lines
+whole. Cause: the faded half draws first and writes depth, and its -1/-4 offset's slope term grows as its mouth face turns edge-on,
+pulling it in front of the lines (lines take no offset). The opaque half was tried the same way and KEEPS its offset: without it its
+far end showed through the selected apron's face as a dark line.
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 6 | The fix (faded halves, no polygon offset), Leg S, 2° off Front, 45" out | the leg's corner and the apron's end lines run through the band | PASS |
+| 7 | The same at Leg D (Domino), 2° the other way | the same | PASS |
+| 8 | Front and Iso (rows 2 and 3 again) | the halves still show | PASS |
+
+The look across a slow orbit is owed to the user's eye.

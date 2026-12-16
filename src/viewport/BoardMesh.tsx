@@ -107,6 +107,12 @@ const FADED_RENDER_ORDER = -1;
  * front of it blend over it. AFTER the X-ray voids (`XRAY_VOID_RENDER_ORDER`, -2), which need a depth buffer holding only opaque
  * wood: hence between the two (three compares render orders as numbers). Opaque parts are untouched (0): the opaque pass precedes
  * every transparent one.
+ *
+ * A faded half takes NO polygon offset (fu 1103, the user's second finding). It draws first and writes depth, and the offset's slope term grows without bound
+ * as a face turns edge-on: the half's mouth face, seen nearly edge-on (a few degrees off Front, zoomed out), was pulled in front of
+ * the leg's corner edge and the apron's end edges (lines take no offset) and hid them across the tenon's band. It needs none: the
+ * part's own faces (+1/+1) already lose to it where they coincide. An OPAQUE half keeps its -1/-4, which stops its far end showing
+ * through its own part's face.
  */
 const FADED_HALF_RENDER_ORDER = -1.5;
 /**
@@ -710,7 +716,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
           <meshStandardMaterial key={`spline-${faded}`} color={faded ? fc : c} roughness={0.72} metalness={0}
             emissive={selected ? SELECTED : '#000000'} emissiveIntensity={selected ? 0.16 : 0}
             transparent={faded} opacity={faded ? FADED_OPACITY : 1}
-            polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-4}
+            polygonOffset={!faded} polygonOffsetFactor={-1} polygonOffsetUnits={-4}
             clippingPlanes={clip} clipShadows />
         </mesh>
       ))}
