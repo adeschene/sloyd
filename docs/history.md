@@ -9876,6 +9876,16 @@ thickness. A plug whose wood's family is not the part's now takes `crossGrainPla
 1100 (b); same-family plugs stay grain matched. Thirteen tests, two mutations red; full suite 760 / 20927 + 3 todo; browser 3/3;
 "Looks right; merge and deploy". No schema change; verified by curl.
 
+### 2026-12-16 — a clean open notch draws its X-ray void (fu 1098 (e); merge `c76e8d5b`, DEPLOYED, `index-DK-4u70h.js`)
+
+The user picked it from Claude's list. A clean open notch drew no X-ray void and kept its rims on top, as a faulted hole does,
+because `drawsVoid` admitted only holes wholly in the stock and clean end-cut entries. It now admits a notch with no fault of
+its own, and `notchVoid` cuts the bore's piece back to the stock at its edge. The first build left the piece open on the edge
+plane (that side is air); the user's eye caught the ghost cut off from one angle: the ghost draws only BACK faces, so an
+open side drops whatever the missing face would have covered. The piece is now closed on that plane. Shown the faulted
+corner notch (full rims, the board's straight edges: the faulted path's drawing by design), the user ruled "Leave as is for
+now". Full suite 762 / 20949 + 3 todo; no schema change; verified by curl.
+
 ### 2026-12-16 — an open notch through an edge band; band glue lines drawn only on wood (fu 1098 (b); merge `3e4ae88d`, DEPLOYED, `index-CkG2iw_j.js`)
 
 The user picked it from Claude's list. Measured first: any open notch across a banded side faulted (fu 331's conservative
