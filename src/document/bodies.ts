@@ -1547,17 +1547,51 @@ const ROUND_TENON_TURN = Math.cos((2 * Math.PI) / HOLE_SEGMENTS + 1e-9);
  */
 function tenonSmoothPair(board: Board): ((a: BodyFace, b: BodyFace) => boolean) | undefined {
   const rect = rectTenonSmoothPair(board);
-  const tapered = board.tenons ? taperedTenons(board) : [];
-  if (tapered.length === 0) return rect;
-  const c = Math.cos(Math.PI / HOLE_SEGMENTS);
-  const lean = new Map(tapered.map((t) => { const k = c * tenonSlope(t); return [t.id, k / Math.hypot(1, k)]; }));
-  const cone = (a: BodyFace, b: BodyFace) => {
-    if (a.ttenon === undefined || a.ttenon !== b.ttenon) return false;
-    const x = lean.get(a.ttenon);
-    return x !== undefined && Math.abs(Math.abs(a.n[0]) - x) <= 1e-9 && Math.abs(Math.abs(b.n[0]) - x) <= 1e-9
-      && a.n[0] * b.n[0] + a.n[1] * b.n[1] + a.n[2] * b.n[2] >= ROUND_TENON_TURN;
-  };
+  const facet = coneFacetOf(board);
+  if (!facet) return rect;
+  const cone = (a: BodyFace, b: BodyFace) => a.ttenon !== undefined && a.ttenon === b.ttenon && facet(a) !== null && facet(b) !== null
+    && a.n[0] * b.n[0] + a.n[1] * b.n[1] + a.n[2] * b.n[2] >= ROUND_TENON_TURN;
   return rect ? (a, b) => rect(a, b) || cone(a, b) : cone;
+}
+
+/**
+ * THE cone-facet test for a part's TAPERED round tenons (fu 449; shared by the edge rule, `tenonSmoothPair`, and the shading,
+ * `taperedConeNormal`): a face carrying a tapered tenon's `ttenon` tag whose normal leans off the length axis by the cone's facet
+ * slope (`|n_x| = c·k / √(1 + c²k²)`, c = cos(π / HOLE_SEGMENTS), 1e-9; the shoulder's cap, |n_x| = 1, is not a facet) → that
+ * tenon; any other face → null. Undefined for a part with no built tapered tenon.
+ */
+function coneFacetOf(board: Board): ((f: BodyFace) => RoundTenon | null) | undefined {
+  const tapered = board.tenons ? taperedTenons(board) : [];
+  if (tapered.length === 0) return undefined;
+  const c = Math.cos(Math.PI / HOLE_SEGMENTS);
+  const lean = new Map(tapered.map((t) => { const k = c * tenonSlope(t); return [t.id, { t, x: k / Math.hypot(1, k) }]; }));
+  return (f) => {
+    const e = f.ttenon === undefined ? undefined : lean.get(f.ttenon);
+    return e !== undefined && Math.abs(Math.abs(f.n[0]) - e.x) <= 1e-9 ? e.t : null;
+  };
+}
+
+/**
+ * A TAPERED round tenon's TRUE surface normal (fu 1099 (g)), for shading its cone as one surface: for a cone facet
+ * (`coneFacetOf`, the edge rule's own test, so the shading is smooth exactly where no facet line is drawn), the cone's outward
+ * normal at the board-local point `p`, `(k·u, r̂_w, r̂_t) / √(1 + k²)`: r̂ from the tenon's axis (the section's centre) to `p`
+ * across the length, k `tenonSlope`, u toward the tip. Read at the point, so a vertex a seam or a hole adds mid-facet is right
+ * too. Null for any other face (the shoulder's cap keeps its flat normal). Undefined for a part with no built tapered tenon.
+ */
+export function taperedConeNormal(board: Board): ((f: BodyFace, p: readonly number[]) => V3 | null) | undefined {
+  const facet = coneFacetOf(board);
+  if (!facet) return undefined;
+  const cy = board.width / 2, cz = board.thickness / 2;
+  return (f, p) => {
+    const t = facet(f);
+    if (!t) return null;
+    const k = tenonSlope(t);
+    const u = t.end === 'max' ? 1 : -1;
+    const ry = p[1]! - cy, rz = p[2]! - cz;
+    const r = Math.hypot(ry, rz);
+    const m = Math.hypot(1, k);
+    return [(k * u) / m, ry / r / m, rz / r / m];
+  };
 }
 function rectTenonSmoothPair(board: Board): ((a: BodyFace, b: BodyFace) => boolean) | undefined {
   if (!board.rectTenons || !builtRectTenons(board).some((t) => t.ends === 'round')) return undefined;

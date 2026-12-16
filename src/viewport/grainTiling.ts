@@ -13,7 +13,7 @@ import { pluggedEnds, type PluggedEnds } from '../document/holeFaults';
 export interface MeshOpts { twins?: boolean; bandTypes?: readonly BandType[] }
 import { faceCover, seamIndex, uncovered } from '../document/seams';
 import { geometryBoard, profileValues, shapedPart, sweptProfiles } from '../document/profiles';
-import { profileEdgeOf } from '../document/bodies';
+import { profileEdgeOf, taperedConeNormal } from '../document/bodies';
 import { runoutAxis, runoutNormals, sectionFrame, stopAxis, stopRunoutNormals, type StopFrame } from '../document/runout';
 import { builtPath } from '../document/profilePath';
 import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../document/sweep';
@@ -426,7 +426,9 @@ function memoChords(board: Board): Map<string, Chord[]> {
  * A curved part (curves spec §3.4) also returns `normals`: a face lying on one of an arc's chords takes the RADIAL
  * normal of that arc at each vertex (so the facets shade as one smooth surface, and run into a tangent straight face
  * without a crease), every other face its flat normal. A part without curves returns none — byte-for-byte what it
- * returned before — and BoardMesh computes its normals as it always did. Every body of a curved part drops its seams
+ * returned before — and BoardMesh computes its normals as it always did — unless it has a TAPERED round tenon (fu 1099 (g)):
+ * then it returns normals too, its cone facets the cone's true normal at each vertex (`taperedConeNormal`), every other face
+ * its flat one. Every body of a curved part drops its seams
  * as a holed body does (`uncovered`): the internal walls on its chord planes and diagonals, and a box cell's walls against
  * the slices, are never drawn. And its faces are conformed (conformedTriangles): the merged mesh is watertight.
  */
@@ -439,6 +441,9 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
   const dimIndex = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
   const offsetOf = worldOffsets(board);
   const curved = shapedPart(board);
+  // A tapered round tenon's cone facets (fu 1099 (g)) take the cone's true normal, so it shades as one surface; a part with
+  // one returns normals (every other face its flat one), part-level so a banded part's meshes all carry them (bandedMesh).
+  const cone = taperedConeNormal(board);
   const byMaterial: { pos: F32Stream; uv: F32Stream; nor: F32Stream }[] = Array.from({ length: 6 }, () => ({ pos: new F32Stream(), uv: new F32Stream(), nor: new F32Stream() }));
   // A curved part's faces come from curvedPart: seams dropped, vertices welded, and every part vertex lying inside one of
   // their edges inserted when triangulated (conform.ts: no T-junctions between a split curve's slices, or a slice and a
@@ -566,7 +571,13 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
     const swept = chordsOf && f.sweep !== undefined ? profileEdgeOf(f) : null;
     const sw = swept ? sweptOf(swept.curve) : null;
     const nor = (p: V3) => {
-      if (!chordsOf) return;
+      if (!chordsOf && !cone) return;
+      const cn = cone ? cone(f, p) : null;
+      if (cn) {
+        const w = toWorld(cn);
+        out.nor.push3(w[0], w[1], w[2]);
+        return;
+      }
       const sn = sw ? sw(f, p) : null;
       if (sn) {
         const w = toWorld(sn);
@@ -606,7 +617,7 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
       if (d < 0) { put(w2); nor(t[2]!); put(w1); nor(t[1]!); } else { put(w1); nor(t[1]!); put(w2); nor(t[2]!); }
     }
   }
-  if (!curved) {
+  if (!curved && !cone) {
     const { groups, out: [positions, uvs] } = packStreams(byMaterial.map((m) => [m.pos, m.uv]));
     return { positions: positions!, uvs: uvs!, groups };
   }
