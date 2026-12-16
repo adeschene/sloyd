@@ -9815,3 +9815,27 @@ the straight bore, and the viewport rims and the X-ray void slid the mouth ring 
 never slide, so nothing judged changed. The diagram's tilted face-view ellipse improved (0.0195" → 0.0059" off) and stays schematic
 (recorded). Every test mutated red, the removed exclusions put back included. Full suite 757 / 20860 + 3 todo green; browser 5/5;
 the user: "Looks right; merge and deploy". No schema change; rollback to `707cc190` free. Verified by curl.
+
+### 2026-12-16 — a plug's section cap in its own wood, and a glue line round every plug (fu 1100 (a); merge `92e7b951`, DEPLOYED, `index-CpUrlVEd.js`)
+
+Nothing asked-for was open; Claude listed the ask-first items and recommended 1100 (a); the user took it. `SectionCap.plugs`
+fills a plug in another wood in that wood over the cap, chosen by `pluggedEnds`; `pieces` and `outline` stay as they were, so
+Plans and cap snaps did not move. The final review found the cap cache blind to the part's own material (`capKey` fixed it).
+On the user's eye the colour was right, but a plug in the part's OWN wood vanished on the cut; of a glue line and a shade shift
+they picked the glue line: `SectionCap.plugLines`, drawn with the cap outline and never part of it (no new snap points).
+Full suite 757 / 20879 + 3 todo; browser 6/6; "merge and deploy". No schema change; verified by curl.
+
+### 2026-12-16 — the plug glue line on the Plans section (fu 1100 (h); merge `0ce2fc23`, DEPLOYED, `index-DNwM8hJJ.js`)
+
+The user picked it next from Claude's list. `CapDrawing.plugLines` projects the cap's plug lines; `SectionBlock` draws them at a
+part edge's weight between the visible lines and the heavy cap outline, the hatch running through. Three mutations, all red.
+Full suite 757 / 20883 + 3 todo; browser row 7; "Looks right; merge and deploy". A second hatch in the plug stays residue (j).
+
+### 2026-12-16 — glue seams as snap points and tape targets (fu 1075; merge `afea6ce5`, DEPLOYED, `index-CQJQ4mhN.js`)
+
+The user picked fu 1075 (fu 562's residue) from Claude's list. `sectionSnapPointsFor` now adds a stored glue-up's seam points,
+section on or off: a corner where a drawn sharp line or an end band meets a seam, and the middle of each straight run between
+two. A mortise's floor void sits 1e-7" off the drawn floor, so the drawn crossing is offered, not the slice vertex (an
+exact-value test pins it). One more madge cycle (312 to 313). Eight mutations, seven red; the survivor (the turn test) is
+equivalent. Full suite 759 / 20896 + 3 todo; browser 3/3; "Looks right; merge and deploy". No schema change; verified by curl.
+Residue (record-only): placed-dimension anchors, bore-rim points, a marker colour.

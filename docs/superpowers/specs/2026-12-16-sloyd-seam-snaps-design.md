@@ -1,7 +1,8 @@
 # Sloyd — glue seams as snap points and tape targets (fu 1075)
 
 Date 2026-12-16. The user picked fu 1075 from Claude's list ("1075 seams as snap points (Recommended)"). No schema change (70);
-every call below is Claude's (the user delegates design calls; recorded here with the reason).
+every call below is Claude's (the user delegates design calls; recorded here with the reason). **Status:** built and DEPLOYED
+2026-12-16 (merge `afea6ce5`, `index-CQJQ4mhN.js`; the user: "Looks right; merge and deploy"); `docs/follow-ups.md` 1075 governs.
 
 ## 1. Measured (before)
 

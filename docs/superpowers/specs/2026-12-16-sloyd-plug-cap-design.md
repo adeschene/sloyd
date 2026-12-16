@@ -2,7 +2,7 @@
 
 Date 2026-12-16. The user picked fu 1100 (a) from Claude's list ("1100 (a) plug section cap (Recommended)"). No schema change (70);
 rollback free. No new words (no copy review). Every call below is Claude's. Supersedes fu 1085's spec non-goal "a section cap
-in the plug's own colour". **Status:** built on branch `plug-cap-1100a`; `docs/follow-ups.md` 1100 governs.
+in the plug's own colour". **Status:** built and DEPLOYED 2026-12-16 (merge `92e7b951`, `index-CpUrlVEd.js`; the glue line added on the user's eye, then "merge and deploy"); the Plans half (h) DEPLOYED 2026-12-16 (merge `0ce2fc23`, `index-DNwM8hJJ.js`); `docs/follow-ups.md` 1100 governs.
 
 ## 1. Measured (before)
 

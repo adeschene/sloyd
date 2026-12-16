@@ -130,6 +130,7 @@ src/
 │   ├── glueSeams.ts      the ONE home of a stored glue-up's seams (fu 562, glue seams spec §5): glueSeams(part, bandTypes), part-local
 │   │                     [Point, Point] segments: N − 1 planes across the grain dividing the CORE equally, each sliced by section.ts'
 │   │                     sliceOutline and clipped to the core along the grain; cached by sliceGeometryKey, N and the core (never position).
+│   │                     seamAcross(part): the axis the seams divide (the one table; read by capSnaps.ts' seam points, fu 1075).
 │   ├── lean.ts           the ONE home of the lean math (splayed legs §3.3): slopes ↔ degrees, resultant, sightline;
 │   │                     leanMap (rotation about the top-face centre; apply/applyDir/inverse/inverseDir on WORLD points of the
 │   │                     pre-lean placement; null for no or zero lean), worldSlopes, chooseFace, seamFree, leanFlip (mirrors),
