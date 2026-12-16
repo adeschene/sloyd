@@ -142,7 +142,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 13. *Retired in v3.* Number kept.
 14. **`bandRadius` is `hypot(d, k·delta)`** (`grainTexture.ts`' `woodCut` comment).
 15. **Memos over what `boardUVs` reads key on `boardUVSignature`** (+ `bandViewSignature`, `bandReadSignature`, `halvesSignature`).
-16. **Edge lines come from `edgesOf`** (`partGeometry(b).edges`); a line sits only on a drawn feature; no facet lines. Glue seams are not edges: only `glueSeams.ts`.
+16. **Edge lines come from `edgesOf`** (`partGeometry(b).edges`); a line sits only on a drawn feature; no facet lines. Glue seams are not edges: only `glueSeams.ts`; their snap points only from `sectionSnapPointsFor` (fu 1075).
 17. **UVs are parent-relative; `FIT` resolves against the board.**
 18. **Cut list: stock collapses at display precision; cuts match EXACTLY.**
 19. **`LABEL_SIZE` has one home**; the measured string is the drawn string (built in `nesting.ts`/`diagram.ts`).
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 20883 tests (3 todo) across 757 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 20896 tests (3 todo) across 759 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 

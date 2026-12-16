@@ -64,7 +64,7 @@
 | saved views | `document/views.ts`, `viewCamera.ts`, `ViewsFooter.tsx` (invs 43, 47); views out (fu 541): `panels/captureViews.ts` `viewCapturer` (THE capture loop), store `viewSnapshot` / `showViewForCapture` / `restoreViewSnapshot`, `ViewportHandle.settled` |
 | weight | `weight.ts`; text `units/quantity.ts` (inv 63) |
 | drawings | `drawing.ts` `drawView` (inv 47), `plans.ts`, `section.ts` (inv 51) |
-| section cap snap points | `capSnaps.ts` `sectionSnapPointsFor` (fu 349; invs 24, 51): read by `viewport/moveCandidates.ts`, `TapeTool.tsx` and the store's held-point survival (`dropHeldIfGone`, `dropCapPointsIfGone`) |
+| section cap snap points, glue seam snap points | `capSnaps.ts` `sectionSnapPointsFor` (fu 349, fu 1075; invs 16, 24, 51): read by `viewport/moveCandidates.ts`, `TapeTool.tsx` and the store's held-point survival (`dropHeldIfGone`, `dropCapPointsIfGone`) |
 | X-ray view | store `xray`/`setXray` (view state), `viewport/xray.ts` `fadedFor`, `ViewportControls.tsx` |
 | design checks / AI | `designCheck.ts` (inv 38, 39), `generated.ts`, `generate/` (inv 41) |
 | state | `store/store.ts` (inv 4, 24, 34, 42–47), `visibility.ts` (inv 43) |
@@ -1514,7 +1514,11 @@ src/
 │   │                     and then the cap's own points: each `partGeometry(b).edges` segment and each mortise's drawn rings (and, square-ended, walls;
 │   │                     a step's too) crossing the plane, board-local at the plane's coordinate, kept only at a CORNER of `sectionCaps`' outline (a
 │   │                     vertex where it turns), the section axis ASSIGNED `s.at`; a square headless bore's centre cut across it (`face-center`). None on a
-│   │                     leaning part. Deduped against the lattice. Tests capSnaps.test.ts, perf guard capSnaps.perf.test.ts, store store.capSnaps.test.ts (no → units)
+│   │                     leaning part. Deduped against the lattice. Tests capSnaps.test.ts, perf guard capSnaps.perf.test.ts, store store.capSnaps.test.ts (no → units).
+│   │                     Also a stored glue-up's SEAM points, section on or off (fu 1075, seam snaps spec): per seam plane, a corner where a drawn sharp line
+│   │                     crosses the seam at a turn (matched to the slice vertex within OUTLINE_EPS, the drawn point offered) or at an open end (an end
+│   │                     band), an edge-mid at each straight run between two; part-local, cached on the frozen `glueSeams` array (WeakMap); `toWorld` (lean
+│   │                     included); deduped. Tests seamSnaps.test.ts, store store.seamSnaps.test.ts. Imports glueSeams.ts (one more madge cycle, 312 to 313)
 │   ├── planLines.ts      `planLines(lines, view, bounds)`: the Plans sheet's construction lines (round 2 §6): each line projected into a view and clipped to the
 │   │                     drawing's `bounds`; an end-on line draws nothing; pure, no → units
 │   ├── row.ts            rowLayout (gap/pitch/fit-across; refusal CODES; no rounding, inv 25)

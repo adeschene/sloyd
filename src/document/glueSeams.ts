@@ -19,7 +19,7 @@ import { sliceGeometryKey, sliceOutline } from './section';
 export function glueSeams(part: Board, bandTypes: readonly BandType[]): readonly Segment[] {
   const n = glueUpStrips(part);
   if (n === null) return EMPTY;
-  const across: Dimension = part.grain === 'width' ? 'length' : 'width';
+  const across = seamAcross(part);
   const along: Dimension = across === 'width' ? 'length' : 'width';
   // BAND_SIDES order: width min, width max, length min, length max.
   const t = bandSideThicknesses(part, bandTypes);
@@ -46,6 +46,11 @@ export function glueSeams(part: Board, bandTypes: readonly BandType[]): readonly
   CACHE.set(key, frozen);
   if (CACHE.size > CACHE_MAX) CACHE.delete(CACHE.keys().next().value!);
   return frozen;
+}
+
+/** The dimension the seams lie across (each seam is a plane `across = u`): the part's width, or its length on a width-grain part. */
+export function seamAcross(part: Board): Dimension {
+  return part.grain === 'width' ? 'length' : 'width';
 }
 
 const EMPTY: readonly Segment[] = Object.freeze([]);

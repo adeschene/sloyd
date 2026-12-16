@@ -148,7 +148,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `mortiseLines`); its snap points are the mouth's four corners and its centre (the hole-centre exception: the centre sits in
     air, offered only when it lies on the stock), and its prism is air to `stockProbe` and to `lineFaces` through `inMortiseAir`
     (open across the section, closed at the caps: the mouth is air, as `insideHole`).
-    Glue seams (fu 562) are NOT edges: they come only from `glueSeams.ts` (a stored glue-up's strip planes sliced through the part's own bodies), sit only on the part's surface, and are never part of `edges`, `visible` or `hidden`.
+    Glue seams (fu 562) are NOT edges: they come only from `glueSeams.ts` (a stored glue-up's strip planes sliced through the part's own bodies), sit only on the part's surface, and are never part of `edges`, `visible` or `hidden`. Their snap points (fu 1075, seam snaps spec) come only from `capSnaps.ts`' `sectionSnapPointsFor`: a corner where a drawn sharp line crosses a seam at a turn of it, or at an open end (an end band), and an edge-mid at the middle of a straight run between two of those; never from a bore's rim or wall.
 17. **UVs are parent-relative and `FIT` resolves against the board, not the solid**, so
     figure runs continuously across a cut.
 18. **On the cut list, stock dimensions collapse at display precision; cuts match
