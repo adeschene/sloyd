@@ -16,7 +16,8 @@ FACE (`plugFacesMesh`) is drawn in the picked wood; cut through, the plug vanish
    lie inside a plug whose wood is NOT the part's own, grouped by that wood. The key is ABSENT when there are none, so every
    document without such a plug gets byte for byte today's cap. `pieces` and `outline` are unchanged in every case (the plug
    stays inside the cap's area): Plans (`drawing.ts`), cap snaps (`capSnaps.ts`), `localCapPieces` and the glue seams read
-   exactly what they read today. No outline at the plug's edge (an outline corner would be a new cap snap point, inv 51).
+   exactly what they read today. The plug's edge is not in `outline` (an outline corner would be a new cap snap point, inv 51);
+   it is `plugLines` (item 5).
 2. **Which plugs:** exactly `plugFacesMesh`'s — `pluggedEnds` (inv 50's ONE decider: a faulted hole draws open), the piece by
    `pieceRole` (`'head'`, `'exit'`), the wood `row.plugMaterial ?? board.material`; a plug in the part's own wood joins no group
    (its cap is the part's colour already, as today).
@@ -28,11 +29,16 @@ FACE (`plugFacesMesh`) is drawn in the picked wood; cut through, the plug vanish
    forward (`polygonOffset` −2/−2 against the cap's −1/−1), colour `catalog.color(wood) × CAP_DARKEN`, the cap's handlers,
    `PART_MESH_DATA`, emissive and shadow side. Not drawn on a FADED part (one faded colour throughout, as the plug's face; two
    coplanar transparent layers would darken the plug).
+5. **The glue line (added after the user's eye, 2026-12-16: "no way to see the same-colour plugs when sectioned"):**
+   `SectionCap.plugLines?: [V3, V3][]`, the outline round EVERY plug's part of the cap, the part's own wood included:
+   `unionOutline` over that plug's split pieces (so a void crossing the plug is gone round), per plug. Absent when the plane
+   meets no plug. It reads no material, so `capKey` is not widened for it. BoardMesh draws it with the cap's outline (the same
+   `lineSegments`, lift and colour, faded or not); never in `outline`, so `capSnaps` reads nothing new.
 
 ## 3. Non-goals (recorded in fu 1100)
 
 - Plans: the hatched section draws no plug edge and no second hatch (a drafting question; record-only).
-- An outline at the plug's edge in the viewport cap.
+- ~~An outline at the plug's edge in the viewport cap.~~ Built as `plugLines` (§2.5), drawn only.
 
 ## 4. Verification
 

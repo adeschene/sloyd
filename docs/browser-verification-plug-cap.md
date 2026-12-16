@@ -25,4 +25,6 @@ the rail at x = 4 (between its holes) no `plugs` key.
 | 4 | Faded: X-ray on, the Shelf selected, Front section at z = 10-3/4" (the Rail faded) | the Rail's cap one faded colour, no cherry | PASS. Uniform faded cap, the bore showing, no plug colour |
 | 5 | The Shelf's Material select switched Maple → Walnut with the row-1 section on, then undone (the cap cache's material key, `capKey`) | Walnut: the cap one colour, no plug group; after undo the walnut plugs return | PASS. Walnut: a uniform dark cap, only the six bores; undo: the three walnut plugs back over maple |
 
-X-ray was turned off after row 4; row 5's section is left on for the user's look. Test project left in place on dev.
+| 6 | After the user's eye ("no way to see the same-colour plugs"): `plugLines`. Shelf, Front view, Front section at z = 2-3/4" | a thin line round each of the six plugs, the three own-wood ones included | PASS. The three maple plugs on the right each outlined on the uniform cap; the walnut ones outlined too (`/tmp/claude-chrome-screenshots-5GJ744/screenshot-1797406517673-8.png`) |
+
+X-ray was turned off after row 4; row 5's section is left on for the user's look; row 6's too. Test project left in place on dev.

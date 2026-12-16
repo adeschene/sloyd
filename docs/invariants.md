@@ -1744,7 +1744,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     plug joins a group reads the PART's material, which `geometryKey` does not carry: both cache slots key on `capKey`, which
     appends the material only for a part with a row that picks a plug wood (every other key as before). BoardMesh
     fills each group OVER the cap's fill (`polygonOffset` −2 against the cap's −1), `catalog.color(wood) × CAP_DARKEN`, and not on
-    a FADED part.
+    a FADED part. **The glue line round EVERY plug, own wood included, is the cap's `plugLines`** (`unionOutline` over each plug's
+    split pieces; absent when the plane meets no plug; no material read, so `capKey` is not widened): drawn with the cap's outline,
+    NEVER in `outline`, so no cap snap point comes from a plug's edge.
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the DOCUMENT's own `Units`**
     (`formatLength`/`parseLength` take `Units`; there is no module- or browser-level unit setting, so a background run or a
     sheet formats with its own document). Stored values are inches always; a units switch (`setUnitsDisplay`, one edit,
