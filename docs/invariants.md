@@ -1666,6 +1666,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `insideHole` against `airHoles(board, holes)`, which replaces a hole with a plugged end by its `openPieces`, so the plug's
     face and body are wood and the bore beyond it stays air. `holePieces`, `Hole`, faults, counts, joinery and `diagram.ts` never
     read a plug. `hasPlugs` gates the stock checks so an unplugged board pays nothing.
+    **Heads that MEET drawn (fu 1091, no schema):** an exit row whose bore has no length (entry reach + exit reach ≥ the face
+    dimension, a kept `too-deep`) is drawn and snapped as the UNION of its entry head and exit through ONE decider, `headsMeet`
+    (`holes.ts`): `near` (the entry head cut to the junction `at`; a countersink's `tip` its radius there) and `far` (the exit cut
+    back to it), either null when it has no length; a `step` annulus at `at` when the radii differ (facing the wider side's mouth),
+    a `crease` ring where a cone meets the exit at its own radius; two cylinders of one radius are one smooth wall with no ring
+    (inv 16). Readers: `holeRims` (and so `cutHoleRims`), `headedLines` (`meetLines`: junction rings `into`-tagged toward the mouth
+    they face), the mesh (`holeMesh`'s union branch and `cuttingPieces`, watertight), `holeVoid`, the floor snaps (the step's
+    centre only), `diagram.ts` (the side boxes end at `at`, `meet`; a face view's `r` is the union's narrowest opening, `headR` the
+    mouth when wider) and `PartDiagram.tsx`. `holePieces`, faults, hulls and every judging reader keep the stored pieces; section
+    caps were already the union (each piece's prism subtracted). A meeting row is never plugged (`pluggedEnds` is clean-only).
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no

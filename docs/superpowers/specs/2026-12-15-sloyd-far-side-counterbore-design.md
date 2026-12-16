@@ -117,6 +117,10 @@ Far diameter    [7/8"   ]   Far depth  [1/2"]
 
 ## 7. Drawing, mesh, section, snaps
 
+**Amended 2026-12-16 (fu 1091, the user: "True shape everywhere"):** heads that meet are no longer "two walls only" (mesh)
+or "each closed" (void): every drawing, the mesh, the void and the snaps read the union through `headsMeet`
+(`2026-12-16-sloyd-heads-meet-design.md`).
+
 - **Mesh** (`grainTiling.ts`): the exit face opens on the exit piece (radius R₂); an exit step annulus faces back toward the
   exit mouth; the bore's wall runs between the steps. Watertight (`curvesWatertight.test.ts` gains exit cases).
 - **Readers that pick pieces by role or position** (each must learn the exit; the plan sweeps every `holePieces`/`pieceRole`

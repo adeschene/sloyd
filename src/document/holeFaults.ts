@@ -7,7 +7,7 @@ import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanO
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners, camRowIds } from './camBolt';
 import { clipSegment } from './hulls';
-import { HOLE_EPS, HOLE_SEGMENTS, boardHoles, closingRadius, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
+import { HOLE_EPS, HOLE_SEGMENTS, boardHoles, closingRadius, camFloorRun, camGroove, camLoop, headsMeet, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -468,11 +468,30 @@ export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly 
     // Fu 572 (far-side counterbore spec §7): the exit piece mirrors the head at the far face, its mouth capped on that face.
     const exitMouth = exit ? holeRing(exit, 0) : null;
     const exitStep = exit ? holeRing(exit, exit.depth) : null;
+    const meet = headsMeet(h);
+    if (meet) {
+      // Heads that meet (fu 1091, heads-meet spec §3; a kept too-deep fault, so `drawsVoid` never asks today): the union,
+      // `near` then `far`, each capped on its own face; at the junction they open into each other, the step (when the radii
+      // differ) an ANNULUS capping the wider piece. A piece that reaches both faces (the other has no length) caps both.
+      const { near, far } = meet;
+      if (!near || !far) {
+        const p = (near ?? far)!;
+        const a = holeRing(p, 0), b = holeRing(p, p.depth);
+        return [{ walls: [a, b], caps: [{ outer: a }, { outer: b }] }];
+      }
+      const nearEnd = holeRing(near, near.depth);
+      const farEnd = holeRing(far, far.depth);
+      const entry = holeRing(near, 0);
+      const exitFace = holeRing(far, 0);
+      return [
+        { walls: [entry, nearEnd], caps: [{ outer: entry }, ...(meet.step?.toward === 'entry' ? [{ outer: nearEnd, inner: farEnd }] : [])] },
+        { walls: [exitFace, farEnd], caps: [{ outer: exitFace }, ...(meet.step?.toward === 'exit' ? [{ outer: farEnd, inner: nearEnd }] : [])] },
+      ];
+    }
     if (!bored) {
-      // Heads that meet (a kept too-deep fault; the ghost draws only clean holes): each head closed, no bore.
-      const closed: VoidPiece[] = [{ walls: [mouth, step], caps: [{ outer: mouth }, { outer: step }] }];
-      if (exit) closed.push({ walls: [exitMouth!, exitStep!], caps: [{ outer: exitMouth! }, { outer: exitStep! }] });
-      return closed;
+      // A through head that outruns the part (a kept too-deep fault; an exit row here is heads that meet, above): the head
+      // alone, closed.
+      return [{ walls: [mouth, step], caps: [{ outer: mouth }, { outer: step }] }];
     }
     const boreMouth = holeRing(bore, 0);
     const boreFar = holeRing(bore, bore.depth);

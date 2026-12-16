@@ -1191,14 +1191,73 @@ describe('PartDiagram far-side counterbore (fu 572, spec §7)', () => {
     cleanup();
   });
   it('heads that meet (a kept fault, 3/8" + 1/2" in a 3/4" part) draw no bore wall and no line outside the outline', () => {
+    // fu 1091 (heads-meet spec §3): the exit (5/8") is the wider, so the head's walls end at the exit's floor and the step
+    // lies there (1/2" to 5/8"): 2 + 2 + 2 (fu 572's 8 drew both boxes whole, each stepping in to the bore, in air).
     const c = sideOf({ headDepth: 0.375, exitHeadDepth: 0.5 });
     const ls = linesOf(c);
-    expect(ls).toHaveLength(8);
+    expect(ls).toHaveLength(6);
     const o = outline(c);
     for (const [x1, y1, x2, y2] of ls) for (const [x, y] of [[x1!, y1!], [x2!, y2!]]) {
       expect(x).toBeGreaterThanOrEqual(o.x - 1e-6); expect(x).toBeLessThanOrEqual(o.x + o.w + 1e-6);
       expect(y).toBeGreaterThanOrEqual(o.y - 1e-6); expect(y).toBeLessThanOrEqual(o.y + o.h + 1e-6);
     }
+    cleanup();
+  });
+});
+
+describe('PartDiagram heads that meet (fu 1091, heads-meet spec §3)', () => {
+  // A 1/4" through bore in a 3/4" part entered from max (thickness down the page: the mouth at fraction 1, the far face at 0),
+  // a 3/8"-deep counterbore and a 1/2"-deep far one: they meet (the exit's floor at 2/3 of the outline, the entry's at 1/2).
+  const row = { id: 'h1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 'through' as const, along: 'length' as const, alongFrom: 'min' as const, station: 2, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 1.5,
+    head: 'counterbore' as const, headDiameter: 0.625, headDepth: 0.375, exitHead: 'counterbore' as const, exitHeadDiameter: 0.625, exitHeadDepth: 0.5 };
+  const rabbet = { id: 'c1', face: 'width' as const, from: 'min' as const, across: 'length' as const, offset: 0, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
+  const draw = (extra: Partial<HoleRow>) => {
+    const views = buildDiagrams(createBoard({ length: 30, width: 11.25, thickness: 0.75, cuts: [rabbet], holes: [{ ...row, ...extra } as HoleRow] }), IMPERIAL);
+    const c = render(<PartDiagram view={views.find((v) => v.key === 'width|min')!} />).container;
+    const o = c.querySelector('.cutlist-diagram-outline')!;
+    const oy = Number(o.getAttribute('y')), oh = Number(o.getAttribute('height')), ow = Number(o.getAttribute('width'));
+    // Each line as [fraction down from the far face at each end (0 far face, 1 mouth), its across length in inches].
+    return [...c.querySelectorAll('line.cutlist-diagram-hole-side')].map((l) => {
+      const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((k) => Number(l.getAttribute(k)));
+      return { f: [(y1! - oy) / oh, (y2! - oy) / oh].sort(), across: (Math.abs(x2! - x1!) / ow) * 30 };
+    });
+  };
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+  it.each([
+    // [name, row, the junction's fraction, the step's across length (null: no step)]
+    ['equal heads: two straight walls each side (4 lines), no step', {}, 2 / 3, null],
+    ['entry wider: walls meet at the entry floor, the step 3/4" to 5/8"', { headDiameter: 0.75 }, 1 / 2, 0.0625],
+    ['exit wider: walls meet at the exit floor, the step 3/4" to 5/8"', { exitHeadDiameter: 0.75 }, 2 / 3, 0.0625],
+  ] as const)('%s', (_n, extra, at, step) => {
+    const ls = draw(extra);
+    const walls = ls.filter((l) => l.across < 1e-6);
+    const steps = ls.filter((l) => l.across > 1e-6);
+    expect(walls).toHaveLength(4);
+    // Every wall runs from a face to the junction, never past it.
+    for (const w of walls) expect(near(w.f[0]!, at) || near(w.f[1]!, at)).toBe(true);
+    expect(walls.filter((w) => near(w.f[0]!, 0) || near(w.f[1]!, 0))).toHaveLength(2);
+    expect(walls.filter((w) => near(w.f[0]!, 1) || near(w.f[1]!, 1))).toHaveLength(2);
+    expect(steps).toHaveLength(step === null ? 0 : 2);
+    for (const s of steps) { expect(s.f[0]).toBeCloseTo(at, 6); expect(s.f[1]).toBeCloseTo(at, 6); expect(s.across).toBeCloseTo(step!, 6); }
+    cleanup();
+  });
+  it.each([
+    ['the entry head swallows the far end', { headDiameter: 0.75, headDepth: 0.8 }],
+    ['the exit swallows the entry end', { exitHeadDiameter: 0.75, exitHeadDepth: 0.8 }],
+  ] as const)('%s: one wall each side, face to face, no zero-length line, no step', (_n, extra) => {
+    const ls = draw(extra);
+    expect(ls).toHaveLength(2);
+    for (const l of ls) { expect(l.across).toBeLessThan(1e-6); expect(l.f[0]).toBeCloseTo(0, 6); expect(l.f[1]).toBeCloseTo(1, 6); }
+    cleanup();
+  });
+  it('a countersink narrower than the far counterbore at its floor: its walls end on its radius there, the step out to R₂', () => {
+    // 82° sink 3/4" across: it would reach (3/8 − 1/8)/tan 41° ≈ 0.2876" deep, so at the exit's floor (1/4") it is ~0.155" in radius.
+    const ls = draw({ head: 'countersink', headDiameter: 0.75, headDepth: undefined, headAngle: 82, exitHeadDiameter: 0.5 });
+    const cAt = 0.375 + ((0.125 - 0.375) * 0.25) / ((0.375 - 0.125) / Math.tan((41 * Math.PI) / 180));
+    const steps = ls.filter((l) => near(l.f[0]!, l.f[1]!));
+    expect(steps).toHaveLength(2);
+    for (const s of steps) { expect(s.f[0]).toBeCloseTo(2 / 3, 6); expect(s.across).toBeCloseTo(0.25 - cAt, 6); }
+    expect(ls).toHaveLength(6);
     cleanup();
   });
 });

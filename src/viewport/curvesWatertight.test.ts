@@ -9,7 +9,7 @@ import { runoutReach } from '../document/runout';
 import { capFill } from './capFill';
 import { bodyMesh, drawsAsBox, holeMesh, holesMesh, partMesh } from './grainTiling';
 import { axisFrame, boardExtents, DIMENSION_ORDER, toWorldOffset } from '../document/document';
-import { camFloorCase, camGroove, camLoop, DIP_MIN, holeRims, mm, pieceRole } from '../document/holes';
+import { camFloorCase, camGroove, camLoop, DIP_MIN, headsMeet, holeRims, mm, pieceRole } from '../document/holes';
 import { BOLT, CAM, camPart, hafele } from '../document/camBoltFixtures';
 import { ARCH } from '../document/curveFixtures';
 import { chamferCut } from '../document/angleCuts';
@@ -732,24 +732,52 @@ describe('an exit counterbore\'s mesh is watertight and stepped at both faces (f
     expect(faceArea(board, far)).toBeCloseTo(faceArea(plain, far) - polyArea(ring), 5);
     expect(faceArea(board, -far)).toBeCloseTo(faceArea(plain, -far) - polyArea(holeRing(head, 0)), 5);
   });
-  // A 3/4" part: 3/8 + 1/2 > 3/4, the heads meet (too-deep, kept and noted). No bore wall, no step: the two heads' walls,
-  // each clipped to the stock, every position finite and inside the part.
-  it.each(['max', 'min'] as const)('a faulted exit row (heads meet in a 3/4" part, from %s) builds, clipped, finite', (from) => {
-    const board = exitPart(0.75, { ...exitRow, from });
-    expect(holeFaults(board, board.holes[0]!).map((f) => f.kind)).toEqual(['too-deep']);
-    const { bodies, holes } = partGeometry(board);
-    const bore = holePieces(holes[0]!).find((p) => pieceRole(p) === 'bore')!;
-    expect(bore.depth).toBeLessThanOrEqual(0);
-    const m = holesMesh(board, holes, bodies, stockChecks(board))!;
-    const half = [6, 0.375, 2];
-    for (let i = 0; i < m.positions.length; i += 1) {
-      expect(Number.isFinite(m.positions[i]!)).toBe(true);
-      expect(Math.abs(m.positions[i]!)).toBeLessThanOrEqual(half[i % 3]! + 1e-6);
-    }
-    const tris = facesOf(m);
-    expect(tris.length).toBe(192);
-    expect(tris.every((t) => Math.abs(t.ny) < 1e-9)).toBe(true);
-    for (const body of bodies) for (const x of bodyMesh(board, body, holes, bodies).positions) expect(Number.isFinite(x)).toBe(true);
+  // A 3/4" part: 3/8 + 1/2 > 3/4, the heads meet (too-deep, kept and noted). fu 1091 (heads-meet spec §3): the UNION, one
+  // closed surface with the faces: watertight, every position finite and inside the part, and a step only where the radii
+  // differ, at the junction, facing the wider side's mouth (fu 572 drew the two walls whole: 96 open edges, a gap).
+  const meetCases: [string, HoleRow, 'entry' | 'exit' | null][] = [
+    ['equal heads', exitRow, null],
+    ['entry wider', { ...exitRow, headDiameter: 1 }, 'entry'],
+    ['exit wider', { ...exitRow, exitHeadDiameter: 1 }, 'exit'],
+    ['a countersink narrower than R\u2082 at the exit floor', sinkExitRow, 'exit'],
+    ['a countersink crossing R\u2082 (a crease)', { ...sinkExitRow, headDiameter: 1, exitHeadDiameter: 1 / 2 }, null],
+    ['an entry head swallowing the far end', { ...exitRow, headDiameter: 1, headDepth: 0.8 }, null],
+    ['an exit swallowing the entry end', { ...exitRow, exitHeadDiameter: 1, exitHeadDepth: 0.8 }, null],
+  ];
+  it.each(['max', 'min'] as const)('equal heads in 0.7" stock, from %s: watertight where the junction does not round-trip in doubles', (from) => {
+    // From min the near end is 0 + 0.2 and the far end (0 + 0.7) − (0.7 − 0.2) = 0.20000000000000007. Both walls end on the ONE
+    // far-end ring anyway (grainTiling); the mesh's Float32 positions would absorb that ulp too, so this pins the result, not
+    // the sharing (mutated 2026-12-16: two rings stay watertight here).
+    const board = exitPart(0.7, { ...exitRow, from, headDepth: 0.3, exitHeadDepth: 0.5 });
+    expect(headsMeet(partGeometry(board).holes[0]!)!.step).toBeNull();
+    expect(unmatchedEdges(board).unmatched).toBe(0);
+  });
+  describe.each(['max', 'min'] as const)('heads that meet, from %s (fu 1091)', (from) => {
+    it.each(meetCases)('%s: watertight, finite, inside the part, the step where it belongs', (_n, row, toward) => {
+      const board = exitPart(0.75, { ...row, from });
+      expect(holeFaults(board, board.holes[0]!).map((f) => f.kind)).toEqual(['too-deep']);
+      const { triangles, unmatched } = unmatchedEdges(board);
+      expect(triangles).toBeGreaterThan(0);
+      expect(unmatched).toBe(0);
+      const { bodies, holes } = partGeometry(board);
+      const m = holesMesh(board, holes, bodies, stockChecks(board))!;
+      const half = [6, 0.375, 2];
+      for (let i = 0; i < m.positions.length; i += 1) {
+        expect(Number.isFinite(m.positions[i]!)).toBe(true);
+        expect(Math.abs(m.positions[i]!)).toBeLessThanOrEqual(half[i % 3]! + 1e-6);
+      }
+      const h = holes[0]!;
+      const axial = facesOf(m).filter((t) => Math.abs(t.ny) === 1);
+      expect(axial.length).toBe(toward ? 96 : 0);
+      if (toward) {
+        const at = headsMeet(h)!.at;
+        // Facing the entry mouth is −dir along the axis (back toward it), the exit mouth +dir.
+        for (const t of axial) {
+          expect(Math.sign(t.ny)).toBe(toward === 'entry' ? -h.dir : h.dir);
+          for (const v of t.ys) expect(v).toBeCloseTo(h.centre[2] + h.dir * at - board.thickness / 2, 6);
+        }
+      }
+    });
   });
 });
 

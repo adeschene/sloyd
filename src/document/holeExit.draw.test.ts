@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import { partGeometry } from './bodies';
-import { holeVoid } from './holeFaults';
+import { holeVoid, type VoidPiece } from './holeFaults';
 import { holePieces, holeRing, pieceRole, type Hole } from './holes';
 import { DRAWING_HOLE_SEGMENTS, holeDrawingTagged } from './holeDrawing';
 import { drawView, ISO, TOP } from './drawing';
@@ -54,11 +54,21 @@ describe('holeVoid of an exit row (fu 572, spec §7)', () => {
     expect(pieces).toHaveLength(2);
     expect(pieces[1]!.caps).toHaveLength(1);
   });
-  it('heads that meet (a faulted 3/4" part): the head and the exit, each closed, no bore piece', () => {
-    const b = part(RX, 0.75);
-    const pieces = holeVoid(b, holeOf(b));
-    expect(pieces).toHaveLength(2);
-    for (const p of pieces) expect(p.caps).toHaveLength(2);
+  it('heads that meet (a faulted 3/4" part): the union, each piece capped on its face, the step an annulus on the wider (fu 1091)', () => {
+    // Equal heads open into each other at the junction (no cap there); a wider head carries the step's annulus.
+    for (const [row, toward] of [[RX, null], [{ ...RX, headDiameter: 1 }, 'entry'], [{ ...RX, exitHeadDiameter: 1 }, 'exit']] as const) {
+      const b = part(row, 0.75);
+      const pieces = holeVoid(b, holeOf(b));
+      expect(pieces).toHaveLength(2);
+      expect(pieces.map((p) => p.caps.length)).toEqual([toward === 'entry' ? 2 : 1, toward === 'exit' ? 2 : 1]);
+      // Every ring lies within the part (nothing in air past either face) and the junction rings agree across the pieces.
+      for (const p of pieces) for (const r of p.walls) for (const q of r) { expect(q[2]).toBeGreaterThanOrEqual(-1e-9); expect(q[2]).toBeLessThanOrEqual(0.75 + 1e-9); }
+      const [n, f] = pieces as [VoidPiece, VoidPiece];
+      expect(n.walls[1][0]![2]).toBeCloseTo(f.walls[1][0]![2], 12);
+      const ann = [...n.caps, ...f.caps].find((c) => c.inner);
+      if (toward) expect(ann!.inner![0]![2]).toBeCloseTo(ann!.outer![0]![2], 12);
+      else expect(ann).toBeUndefined();
+    }
   });
 });
 
@@ -151,6 +161,24 @@ describe('the part diagram of an exit row (fu 572, spec §7)', () => {
     expect(v.find((x) => x.key === 'thickness|max')!.holes[0]).toMatchObject({ r: r, headR: 7 / 16 });
     // Without the exit, the far view's circle has no head ring.
     expect('headR' in views(R).find((x) => x.key === 'thickness|min')!.holes[0]!).toBe(false);
+  });
+  it('heads that meet (fu 1091): no bore circle; the union\'s narrowest opening, and each face\'s mouth ring when wider', () => {
+    const meetViews = (row: HoleRow) => {
+      const v = buildDiagrams(part(row, 0.75, { cuts: [rabbet, dado] }), IMPERIAL);
+      return { entry: v.find((x) => x.key === 'thickness|max')!.holes[0]!, exit: v.find((x) => x.key === 'thickness|min')!.holes[0]! };
+    };
+    // Equal heads: one 7/8" opening straight through, no second ring on either face.
+    const eq = meetViews(RX);
+    expect(eq.entry.r).toBe(7 / 16); expect('headR' in eq.entry).toBe(false);
+    expect(eq.exit.r).toBe(7 / 16); expect('headR' in eq.exit).toBe(false);
+    // Entry wider (1"): seen through, the 7/8" exit; the entry face's mouth ring is the 1".
+    const ew = meetViews({ ...RX, headDiameter: 1 });
+    expect(ew.entry).toMatchObject({ r: 7 / 16, headR: 0.5 });
+    expect(ew.exit.r).toBe(7 / 16); expect('headR' in ew.exit).toBe(false);
+    // Exit wider (1"): mirrored.
+    const xw = meetViews({ ...RX, exitHeadDiameter: 1 });
+    expect(xw.exit).toMatchObject({ r: 7 / 16, headR: 0.5 });
+    expect(xw.entry.r).toBe(7 / 16); expect('headR' in xw.entry).toBe(false);
   });
   it.each(['max', 'min'] as const)('the side view\'s exit box spans the far 1/2" axially and ±R₂ across (from %s)', (from) => {
     const s = views({ ...RX, from }).find((x) => x.key === 'width|min')!.holeSides[0]!;

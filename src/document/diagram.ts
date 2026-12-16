@@ -1,5 +1,5 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
-import { camGroove, coneSilhouettes, farRadius, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
+import { camGroove, coneSilhouettes, farRadius, HOLE_EPS, headsMeet, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
 import { cutEntry, honouredHoles, openNotch, slideToCut, type CutEntry } from './holeFaults';
@@ -115,6 +115,12 @@ export interface DiagramHoleSide {
    * opens on, the far side (from `dir`, the end opposite the head's). Absent unless the row has one.
    */
   exit?: { h: Span; v: Span; mouth: 'hmin' | 'hmax' | 'vmin' | 'vmax' };
+  /**
+   * Heads that MEET only (fu 1091, heads-meet spec §3, `headsMeet`): `head` then runs from the mouth to the junction and `exit`
+   * from the far face back to it, so the two boxes share that end. `step`: draw the floor annulus there (outer to inner);
+   * `end`: a countersink's box at the junction, ±its radius there (its walls end on that, not on the bore). Absent otherwise.
+   */
+  meet?: { step: boolean; end?: { h: Span; v: Span } };
   /**
    * A POINTED hole only (pointed bottoms spec §7): the cone's box beyond the bore's bottom, axially from the bottom over
    * `coneReach`, laterally the bore's ±r (a brad point's spur: `pointReach`, ±pointRadius, brad-point spec §7). Drawn as
@@ -617,6 +623,13 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         // A reamed bore's exit (fu 449) at its far radius on the axis: schematic, the ellipse round the axis crossing.
         const rad = view === exit ? farRadius(h) : h.radius;
         view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]! + k * h.bit[hi]!, v: h.centre[vi]! + k * h.bit[vi]!, r: rad, ...tiltedEllipse(h, hi, vi, rad) });
+      } else if (headsMeet(h)) {
+        // Heads that meet (fu 1091, heads-meet spec §3): there is no bore. `r` is the union's narrowest opening (seen through
+        // from either face: the step's inner ring, or the one radius where they agree), `headR` this face's mouth ring when wider.
+        const m = headsMeet(h)!;
+        const narrow = m.near && m.far ? (m.step ? m.step.inner : m.far.radius) : m.near ? (m.near.tip ?? m.near.radius) : m.far!.radius;
+        const mouthR = view === entry ? (m.near ? m.near.radius : m.far!.radius) : (m.far ? m.far.radius : (m.near!.tip ?? m.near!.radius));
+        view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: narrow, ...(mouthR - narrow > HOLE_EPS ? { headR: mouthR } : {}) });
       } else view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: view === exit ? farRadius(h) : h.radius, ...(openNotch(board, h) ? { open: true as const } : {}), ...(h.head && view === entry ? { headR: h.head.radius } : h.exit && view === exit ? { headR: h.exit.radius } : {}) });
       mark(view, r);
     }
@@ -741,9 +754,21 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         continue;
       }
       let head: DiagramHoleSide['head'];
+      // Heads that meet (fu 1091): each box ends at the junction, never in the other head's air.
+      const meetH = headsMeet(h);
+      let meet: DiagramHoleSide['meet'];
+      if (meetH) {
+        const nearEnd = meetH.near?.tip;
+        const endSpan = (d: Dimension): Span => {
+          if (d === r.face) { const e = s0 + h.dir * meetH.at; return [e, e]; }
+          const i = DIMENSION_ORDER.indexOf(d);
+          return [h.centre[i]! - nearEnd!, h.centre[i]! + nearEnd!];
+        };
+        meet = { step: meetH.step !== null, ...(nearEnd !== undefined ? { end: { h: endSpan(view.horizontal), v: endSpan(view.vertical) } } : {}) };
+      }
       if (h.head) {
         // The head's box: the mouth over min(reach, depth) axially (a faulted head can outrun a through bore), ±R across.
-        const e = s0 + h.dir * Math.min(h.head.reach, h.depth);
+        const e = s0 + h.dir * (meetH ? meetH.at : Math.min(h.head.reach, h.depth));
         const headAxial: Span = [Math.min(s0, e), Math.max(s0, e)];
         const headSpan = (d: Dimension): Span => {
           if (d === r.face) return headAxial;
@@ -755,8 +780,8 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       }
       let exitBox: DiagramHoleSide['exit'];
       if (h.exit) {
-        // Fu 572: the far face over min(reach, depth) back toward the mouth (heads that meet, a kept fault, never outrun it), ±R₂.
-        const e = s1 - h.dir * Math.min(h.exit.reach, h.depth);
+        // Fu 572: the far face over min(reach, depth) back toward the mouth, ±R₂; heads that meet (fu 1091) end at the junction.
+        const e = s1 - h.dir * (meetH ? h.depth - meetH.at : Math.min(h.exit.reach, h.depth));
         const exitAxial: Span = [Math.min(s1, e), Math.max(s1, e)];
         const exitSpan = (d: Dimension): Span => {
           if (d === r.face) return exitAxial;
@@ -784,7 +809,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const i = DIMENSION_ORDER.indexOf(d);
         return [h.centre[i]! - half, h.centre[i]! + half];
       };
-      view.holeSides.push({ row: r.id, index: h.index, h: sideSpan(view.horizontal), v: sideSpan(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(seen ? { open: true as const } : {}), ...(head ? { head } : {}), ...(exitBox ? { exit: exitBox } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}) });
+      view.holeSides.push({ row: r.id, index: h.index, h: sideSpan(view.horizontal), v: sideSpan(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(seen ? { open: true as const } : {}), ...(head ? { head } : {}), ...(exitBox ? { exit: exitBox } : {}), ...(meet ? { meet } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}) });
       if (groove) view.holeSides.push(groove);
       mark(view, r);
     }
