@@ -162,6 +162,24 @@ describe('the part diagram of an exit row (fu 572, spec §7)', () => {
     // Without the exit, the far view's circle has no head ring.
     expect('headR' in views(R).find((x) => x.key === 'thickness|min')!.holes[0]!).toBe(false);
   });
+  it('heads that meet (fu 1091): no bore circle; the union\'s narrowest opening, and each face\'s mouth ring when wider', () => {
+    const meetViews = (row: HoleRow) => {
+      const v = buildDiagrams(part(row, 0.75, { cuts: [rabbet, dado] }), IMPERIAL);
+      return { entry: v.find((x) => x.key === 'thickness|max')!.holes[0]!, exit: v.find((x) => x.key === 'thickness|min')!.holes[0]! };
+    };
+    // Equal heads: one 7/8" opening straight through, no second ring on either face.
+    const eq = meetViews(RX);
+    expect(eq.entry.r).toBe(7 / 16); expect('headR' in eq.entry).toBe(false);
+    expect(eq.exit.r).toBe(7 / 16); expect('headR' in eq.exit).toBe(false);
+    // Entry wider (1"): seen through, the 7/8" exit; the entry face's mouth ring is the 1".
+    const ew = meetViews({ ...RX, headDiameter: 1 });
+    expect(ew.entry).toMatchObject({ r: 7 / 16, headR: 0.5 });
+    expect(ew.exit.r).toBe(7 / 16); expect('headR' in ew.exit).toBe(false);
+    // Exit wider (1"): mirrored.
+    const xw = meetViews({ ...RX, exitHeadDiameter: 1 });
+    expect(xw.exit).toMatchObject({ r: 7 / 16, headR: 0.5 });
+    expect(xw.entry.r).toBe(7 / 16); expect('headR' in xw.entry).toBe(false);
+  });
   it.each(['max', 'min'] as const)('the side view\'s exit box spans the far 1/2" axially and ±R₂ across (from %s)', (from) => {
     const s = views({ ...RX, from }).find((x) => x.key === 'width|min')!.holeSides[0]!;
     expect(s.exit).toBeDefined();

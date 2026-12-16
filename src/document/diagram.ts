@@ -1,5 +1,5 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
-import { camGroove, coneSilhouettes, farRadius, headsMeet, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
+import { camGroove, coneSilhouettes, farRadius, HOLE_EPS, headsMeet, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
 import { cutEntry, honouredHoles, openNotch, slideToCut, type CutEntry } from './holeFaults';
@@ -623,6 +623,13 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         // A reamed bore's exit (fu 449) at its far radius on the axis: schematic, the ellipse round the axis crossing.
         const rad = view === exit ? farRadius(h) : h.radius;
         view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]! + k * h.bit[hi]!, v: h.centre[vi]! + k * h.bit[vi]!, r: rad, ...tiltedEllipse(h, hi, vi, rad) });
+      } else if (headsMeet(h)) {
+        // Heads that meet (fu 1091, heads-meet spec §3): there is no bore. `r` is the union's narrowest opening (seen through
+        // from either face: the step's inner ring, or the one radius where they agree), `headR` this face's mouth ring when wider.
+        const m = headsMeet(h)!;
+        const narrow = m.near && m.far ? (m.step ? m.step.inner : m.far.radius) : m.near ? (m.near.tip ?? m.near.radius) : m.far!.radius;
+        const mouthR = view === entry ? (m.near ? m.near.radius : m.far!.radius) : (m.far ? m.far.radius : (m.near!.tip ?? m.near!.radius));
+        view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: narrow, ...(mouthR - narrow > HOLE_EPS ? { headR: mouthR } : {}) });
       } else view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]!, v: h.centre[vi]!, r: view === exit ? farRadius(h) : h.radius, ...(openNotch(board, h) ? { open: true as const } : {}), ...(h.head && view === entry ? { headR: h.head.radius } : h.exit && view === exit ? { headR: h.exit.radius } : {}) });
       mark(view, r);
     }
