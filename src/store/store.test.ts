@@ -24,6 +24,7 @@ import { dragTarget } from '../viewport/Gizmo';
 import { stoolDocument, stoolLegs, stoolSeat } from '../document/stoolFixture';
 import { checkDesign, type DesignLimits } from '../document/designCheck';
 import { flatDocument } from '../document/document';
+import { lineFaceHits } from '../document/lineFaces';
 import { isSocketOf, legsUnder } from '../document/legSockets';
 import { builtTenons, shoulderAt, tenonFaults } from '../document/roundTenons';
 import { staleTenonOf, tenonJoints } from '../document/tenonJoints';
@@ -4433,6 +4434,22 @@ describe('plugging a counterbore re-judges held points (invariant 24, fu 1085)',
     s().setTapeAnchor(mouth);
     s().updateHoleRow('P', 'r1', bare({ ...ROW, plug: true }));
     expect(s().tapeAnchor).toEqual(mouth);
+  });
+  // fu 1100 (e): a plug is wood to guide face hits, so a guide down the hole's axis meets the plug's face; unticking Plugged
+  // takes that hit away, and a tape anchor held on it is dropped (dropHeldIfGone judges a face hit by `lineFaceHits`).
+  it('a tape anchor on a guide\'s hit on the plug face is dropped when the plug is unticked', () => {
+    const plugged = { ...ROW, plug: true as const };
+    s().replaceDocument({ ...createDocument('Plug'), guides: [{ id: 'G', at: [6, 0, 4], axis: 'y' }],
+      boards: [createBoard({ id: 'P', name: 'Side', length: 30, width: 12, thickness: 0.75, posture: 'flat', position: [0, 0, 0], holes: [plugged] })] });
+    const guide = s().doc.guides.find((g) => g.id === 'G')!;
+    const hits = lineFaceHits(guide as Parameters<typeof lineFaceHits>[0], part());
+    expect(hits.map((p) => p.at)).toEqual([[6, 0.75, 4]]);
+    s().setTapeAnchor(hits[0]!);
+    expect(s().tapeAnchor).toEqual(hits[0]);
+    expect(s().updateHoleRow('P', 'r1', bare(ROW))).toBeNull();
+    expect(part().holes[0]!.plug).toBeUndefined();
+    expect(lineFaceHits(guide as Parameters<typeof lineFaceHits>[0], part())).toEqual([]);
+    expect(s().tapeAnchor).toBeNull();
   });
 });
 
