@@ -1241,6 +1241,15 @@ describe('PartDiagram heads that meet (fu 1091, heads-meet spec §3)', () => {
     for (const s of steps) { expect(s.f[0]).toBeCloseTo(at, 6); expect(s.f[1]).toBeCloseTo(at, 6); expect(s.across).toBeCloseTo(step!, 6); }
     cleanup();
   });
+  it.each([
+    ['the entry head swallows the far end', { headDiameter: 0.75, headDepth: 0.8 }],
+    ['the exit swallows the entry end', { exitHeadDiameter: 0.75, exitHeadDepth: 0.8 }],
+  ] as const)('%s: one wall each side, face to face, no zero-length line, no step', (_n, extra) => {
+    const ls = draw(extra);
+    expect(ls).toHaveLength(2);
+    for (const l of ls) { expect(l.across).toBeLessThan(1e-6); expect(l.f[0]).toBeCloseTo(0, 6); expect(l.f[1]).toBeCloseTo(1, 6); }
+    cleanup();
+  });
   it('a countersink narrower than the far counterbore at its floor: its walls end on its radius there, the step out to R₂', () => {
     // 82° sink 3/4" across: it would reach (3/8 − 1/8)/tan 41° ≈ 0.2876" deep, so at the exit's floor (1/4") it is ~0.155" in radius.
     const ls = draw({ head: 'countersink', headDiameter: 0.75, headDepth: undefined, headAngle: 82, exitHeadDiameter: 0.5 });

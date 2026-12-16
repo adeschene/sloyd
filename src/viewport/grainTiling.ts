@@ -1644,7 +1644,7 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     const head = ps.find((p) => pieceRole(p) === 'head')!;
     const bore = ps.find((p) => pieceRole(p) === 'bore')!;
     const exit = ps.find((p) => pieceRole(p) === 'exit');
-    // A through head reaching the far face, or an entry head meeting the exit's (too-deep, kept), leaves no bore.
+    // A through head reaching the far face (too-deep, kept) leaves no bore. Heads that meet never come here (fu 1091: above).
     const hasBore = bore.depth > HOLE_EPS;
     const boreTop = holeRing(bore, 0);
     const headTop = holeRing(head, 0);
@@ -1684,7 +1684,7 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
       // fu 572 (far-side counterbore spec §7): the entry's counterbore mirrored at the far face. The exit's wall from the far
       // face's ring (the ring that face opens on) to its step ring, then the step: quads from that ring in to the bore's far
       // ring, index-aligned (both rings' vertex k at the same angle: frameOf reads the axis, not dir), facing back toward
-      // the EXIT mouth (+dir). Heads that meet (no bore) draw the two walls only.
+      // the EXIT mouth (+dir). Heads that meet are the union branch above (fu 1091), so an exit here always has a bore.
       const exitTop = holeRing(exit, 0);
       const exitFar = holeRing(exit, exit.depth);
       // A plugged exit (fu 1085): no wall, no step; the bore's far ring closed by a disc facing back up the bore.

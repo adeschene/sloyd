@@ -489,10 +489,9 @@ export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly 
       ];
     }
     if (!bored) {
-      // A through head that outruns the part with no exit (a kept too-deep fault): the head alone, closed.
-      const closed: VoidPiece[] = [{ walls: [mouth, step], caps: [{ outer: mouth }, { outer: step }] }];
-      if (exit) closed.push({ walls: [exitMouth!, exitStep!], caps: [{ outer: exitMouth! }, { outer: exitStep! }] });
-      return closed;
+      // A through head that outruns the part (a kept too-deep fault; an exit row here is heads that meet, above): the head
+      // alone, closed.
+      return [{ walls: [mouth, step], caps: [{ outer: mouth }, { outer: step }] }];
     }
     const boreMouth = holeRing(bore, 0);
     const boreFar = holeRing(bore, bore.depth);

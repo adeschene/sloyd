@@ -383,7 +383,7 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
     }
     const pl = plugRows ? pluggedEnds(board, h, plugChecks) : { head: false, exit: false };
     // A far-side counterbore's floor centre (fu 572, spec §7), as the entry's: on the axis `exit.reach` in from the far face;
-    // none when the heads meet (the bore has no length: no floor). Its own guard: the entry may be a countersink.
+    // heads that meet were handled above (fu 1091), so the length test is a guard. Its own guard: the entry may be a countersink.
     if (h.exit && h.head && !pl.exit && !tiltedHole(h) && h.depth - h.head.reach - h.exit.reach > HOLE_EPS) {
       const c = [...h.centre];
       c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * (h.depth - h.exit.reach);

@@ -583,8 +583,8 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             const x = s.exit;
             const [x0, x1] = x ? ax(x) : [0, 0];
             const xStep = x ? (x.mouth.endsWith('min') ? x1 : x0) : a2;
-            // A head that outruns a through bore leaves no bore wall (a1 = a2), nor do heads that meet (the steps meet or cross,
-            // a kept fault): nothing to draw there.
+            // A head that outruns a through bore leaves no bore wall (a1 = a2): nothing to draw there. Heads that meet are the
+            // branch above (fu 1091); the exit test stays as a guard.
             if (!x ? a1 !== a2 : (xStep - a1) * (a2 - a0) > 0) seg.push([pt(a1, l0), pt(xStep, l0)], [pt(a1, l1), pt(xStep, l1)]);
             if (!h.cone) seg.push([pt(a1, L0), pt(a1, l0)], [pt(a1, L1), pt(a1, l1)]);
             if (x) {

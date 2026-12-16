@@ -780,7 +780,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       }
       let exitBox: DiagramHoleSide['exit'];
       if (h.exit) {
-        // Fu 572: the far face over min(reach, depth) back toward the mouth (heads that meet, a kept fault, never outrun it), ±R₂.
+        // Fu 572: the far face over min(reach, depth) back toward the mouth, ±R₂; heads that meet (fu 1091) end at the junction.
         const e = s1 - h.dir * (meetH ? h.depth - meetH.at : Math.min(h.exit.reach, h.depth));
         const exitAxial: Span = [Math.min(s1, e), Math.max(s1, e)];
         const exitSpan = (d: Dimension): Span => {
