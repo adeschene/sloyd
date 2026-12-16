@@ -1298,6 +1298,21 @@ export function minusPrism(poly: V3[], prism: Plane[]): V3[][] {
 }
 
 /**
+ * The part of a convex planar polygon INSIDE a convex prism (every plane's kept side), or null when none of it is (or only a
+ * sliver under MIN_AREA): `minusPrism`'s complement, the same planes in the same order, so the two meet along the same cuts.
+ * The section cap's plug pieces (fu 1100 (a), `section.ts`).
+ */
+export function insidePrism(poly: V3[], prism: Plane[]): V3[] | null {
+  if (!touchesPrism(prism, poly)) return null;
+  let rest = poly;
+  for (const q of prism) {
+    rest = clipPolygon(rest, q);
+    if (!rest.length) return null;
+  }
+  return twiceArea(rest) > MIN_AREA ? rest : null;
+}
+
+/**
  * A convex planar polygon minus a convex COPLANAR polygon `cover` (the face normal `n` is shared), as disjoint convex
  * pieces: piece i is the polygon outside cover edge i and inside edges 0…i-1, a piece under MIN_AREA dropped (an edge
  * the two share would otherwise leave an on-the-line sliver). A polygon the cover does not overlap comes back as the

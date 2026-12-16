@@ -488,16 +488,24 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     const capN: V3 = [-normal[0], -normal[1], -normal[2]];
     // Each piece fanned counter-clockwise about capN (front-facing to the viewer), a curved part's pieces conformed
     // first (no T-junction specks): capFill.
-    const fill = capFill(c.pieces, capN, shapedPart(geometryBoard(board)));
-    const fillGeo = new THREE.BufferGeometry();
-    fillGeo.setAttribute('position', new THREE.Float32BufferAttribute(fill, 3));
-    // EXPLICIT normals (lit by meshStandardMaterial), all capN. Without them the normal is zero and the lighting
-    // undefined — software GL may hide that (26a).
-    const normals = new Float32Array(fill.length);
-    for (let k = 0; k < normals.length; k += 3) {
-      normals[k] = capN[0]; normals[k + 1] = capN[1]; normals[k + 2] = capN[2];
-    }
-    fillGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    const conform = shapedPart(geometryBoard(board));
+    const fillOf = (pieces: V3[][]) => {
+      const fill = capFill(pieces, capN, conform);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(fill, 3));
+      // EXPLICIT normals (lit by meshStandardMaterial), all capN. Without them the normal is zero and the lighting
+      // undefined — software GL may hide that (26a).
+      const normals = new Float32Array(fill.length);
+      for (let k = 0; k < normals.length; k += 3) {
+        normals[k] = capN[0]; normals[k + 1] = capN[1]; normals[k + 2] = capN[2];
+      }
+      geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      return geo;
+    };
+    const fillGeo = fillOf(c.pieces);
+    // A plug in a wood not the part's own (fu 1100 (a), plug-cap spec §2.4): its part of the cap, filled again in its wood and
+    // drawn OVER the cap's fill (below). Empty for every other part.
+    const plugGeos = (c.plugs ?? []).map((g) => ({ material: g.material, geo: fillOf(g.pieces) }));
     // The outline is lifted CAP_LINE_LIFT toward the viewer (fu 347, the real-hardware pass): the fill is pulled forward by its
     // polygonOffset and a line cannot take one, so an outline ON the plane lost the depth test to its own fill and a tenon or
     // tail inside its socket could not be seen.
@@ -505,14 +513,14 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(
       c.outline.flatMap(([a, b]) => [a[0] + lift[0]!, a[1] + lift[1]!, a[2] + lift[2]!, b[0] + lift[0]!, b[1] + lift[1]!, b[2] + lift[2]!]), 3));
-    return { fillGeo, lineGeo };
+    return { fillGeo, lineGeo, plugGeos };
   }, [section, offset?.[0], offset?.[1], offset?.[2], board.position[0], board.position[1], board.position[2],
     board.rotation, board.posture, extents[0], extents[1], extents[2], boardUVSignature(board),
     // The lean: not in boardUVSignature (UVs are part-local, splayed legs spec §6.2), but a leaning cap is cut by it.
     board.lean?.x, board.lean?.z, board.lean?.face, board.lean?.square,
     // The miter slots: cut out of the cap (inv 51) but not in boardUVSignature (they are not in the meshes).
     slotSig]);
-  useEffect(() => () => { cap?.fillGeo.dispose(); cap?.lineGeo.dispose(); }, [cap]);
+  useEffect(() => () => { cap?.fillGeo.dispose(); cap?.lineGeo.dispose(); cap?.plugGeos.forEach((g) => g.geo.dispose()); }, [cap]);
   const capColor = useMemo(
     () => (faded ? fadedColor : new THREE.Color(color)).clone().multiplyScalar(CAP_DARKEN),
     [faded, fadedColor, color],
@@ -575,6 +583,18 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
           transparent={faded} opacity={faded ? FADED_OPACITY : 1}
           polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
       </mesh>
+      {/* The plugs in their own wood (fu 1100 (a)): coplanar with the cap, pulled one step further forward (−2 against its −1),
+          the cap's colour rule on the plug's wood. Not on a faded part: it is one faded colour throughout, as the plug's face,
+          and a second transparent layer would darken the plug. */}
+      {!faded && cap.plugGeos.map(({ material, geo }) => (
+        <mesh key={`plug-cap-${material}`} geometry={geo} onClick={onClick} onDoubleClick={onDoubleClick} userData={PART_MESH_DATA}
+          castShadow receiveShadow>
+          <meshStandardMaterial color={new THREE.Color(catalog.color(material)).multiplyScalar(CAP_DARKEN)} roughness={0.9} metalness={0}
+            side={THREE.DoubleSide} shadowSide={THREE.BackSide}
+            emissive={selected ? SELECTED : '#000000'} emissiveIntensity={selected ? 0.16 : 0}
+            polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+        </mesh>
+      ))}
       <lineSegments geometry={cap.lineGeo}>
         <lineBasicMaterial color={selected ? selectedEdge : faded ? fadedEdgeColor : capOutline}
           transparent opacity={faded ? FADED_EDGE_OPACITY : selected ? 1 : 0.8} />
