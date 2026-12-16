@@ -7,6 +7,7 @@ import { fromWorld, toWorld } from '../document/snapPoints';
 import type { Board, HoleRow } from '../document/types';
 import type { V3 } from '../document/angleCuts';
 import { bodyMesh, drawsAsBox, holeMesh, holesMesh, partMesh, plugFacesMesh, type PartMeshData } from './grainTiling';
+import { faceGrainKinds } from './grainFaces';
 
 // fu 1085 (plug-drawn spec §2): a PLUGGED counterbore's viewport solid. The rows are plugDrawn.test.ts's: a 30 x 12 x 3/4 side,
 // 3/16 through, 3/8 x 3/8 counterbore from the top; EXIT adds a 3/8 x 1/8 far-side counterbore.
@@ -182,6 +183,35 @@ describe('plugFacesMesh: the plug\'s flush face (spec §2)', () => {
     expect(matched).toBe(m.positions.length / 3);
     expect(matched).toBeGreaterThan(0);
   });
+  // Fu 1100 (b): a plug in an END-grain face shows long grain: a face-grain slot, the grain along the end face's longer side
+  // (the width's world axis here, 12" against 3/4"), the wood's face tile (16" along the grain, 6" across).
+  const END: HoleRow = { id: 'e1', face: 'length', from: 'max', diameter: 3 / 16, depth: 1, along: 'width', alongFrom: 'min', station: 6,
+    count: 1, pitch: 0, acrossFrom: 'min', inset: T / 2, head: 'counterbore', headDiameter: 3 / 8, headDepth: 1 / 4, plug: true };
+  const ends: [Board['posture'], Board['rotation']][] = [];
+  for (const posture of ['flat', 'on-edge', 'upright'] as const) for (const rotation of [0, 90, 180, 270] as const) ends.push([posture, rotation]);
+  it.each(ends)('a plug in the end grain (%s, %s°): a face-grain slot, the grain along the end face\'s long side', (posture, rotation) => {
+    const b = createBoard({ id: 's', name: 'Side', length: 30, width: 12, thickness: T, posture, rotation, holes: [END] });
+    const out = faces(b);
+    expect(out).toHaveLength(1);
+    const m = out[0]!.mesh;
+    const kinds = faceGrainKinds(b);
+    expect(m.groups.length).toBeGreaterThan(0);
+    for (const g of m.groups) expect(kinds[g.materialIndex]).toBe('face');
+    // The end face's normal and its in-plane world axes: the long one (the width's) carries u at 1/16 per inch, the short v at 1/6.
+    const along = worldDir(b, [1, 0, 0]), wide = worldDir(b, [0, 1, 0]), thick = worldDir(b, [0, 0, 1]);
+    const ax = (d: V3) => d.findIndex((x) => Math.abs(x) > 0.5);
+    const [n, lu, lv] = [ax(along), ax(wide), ax(thick)];
+    const ts = tris(b, m);
+    expect(ts.length).toBeGreaterThan(0);
+    for (const t of ts) expect(Math.abs(t.normal[n]!)).toBeCloseTo(1, 6);
+    const count = m.positions.length / 3;
+    for (let i = 1; i < count; i += 1) {
+      const dp = (k: number) => m.positions[3 * i + k]! - m.positions[k]!;
+      expect(m.uvs[2 * i]! - m.uvs[0]!).toBeCloseTo(dp(lu) / 16, 6);
+      expect(m.uvs[2 * i + 1]! - m.uvs[1]!).toBeCloseTo(dp(lv) / 6, 6);
+    }
+  });
+
   it('a picked plug wood: the entry is that wood\'s; rows of two woods give two entries', () => {
     expect(faces(side([{ ...ROW, plug: true, plugMaterial: 'walnut' }])).map((e) => e.material)).toEqual(['walnut']);
     const b = side([{ ...ROW, plug: true, plugMaterial: 'walnut' }, { ...ROW, id: 'r2', inset: 4, plug: true }]);

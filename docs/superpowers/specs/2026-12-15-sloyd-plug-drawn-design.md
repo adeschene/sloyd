@@ -17,7 +17,8 @@ part, read while drilling (the plug goes in after assembly).
   edge) filled with wood, the counterbore's walls and step are gone, the bore behind it stays (hidden in Plans, a void in X-ray
   and section). The part diagram keeps the open counterbore (its line already says `, plugged`).
 - **Non-goals (recorded in the residue follow-up):** a section cap in the plug's own colour (the cap stays the part's one flat
-  colour); the plug's end grain or face-grain direction drawn differently from the face it sits in; plugs on faulted rows
+  colour); the plug's end grain or face-grain direction drawn differently from the face it sits in (*amended 2026-12-16, fu 1100 (b):
+  on an END-grain face the plug now shows long grain, `crossGrainPlan`*); plugs on faulted rows
   (below); pegs, dowels or wedges drawn in their holes (the same question for them, ask first).
 - **Anti-goals:** changing `holePieces`, `Hole`, any fault, bolt length, hardware count, joinery, weight or the cut list; any
   document without a plugged row drawing differently (byte for byte the same meshes, caps, lines and snaps); a fault hidden

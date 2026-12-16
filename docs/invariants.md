@@ -1666,7 +1666,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     in: `holeVoid` (the plugged piece omitted, the bore capped by a disc), `boredPieces` (section), `headedLines` (the mouth ring
     alone, never `into`-tagged), `cutHoleRims` (no step ring), the floor snaps, `holeMesh` (no wall or step; the bore closed by a
     disc facing into it) and `plugFacesMesh` (a flush disc on the face from the SAME ring vertices the face is cut by, the face's own
-    UVs, the row's `plugMaterial` else the part's wood). The two "is this point air?" readers read the same decider (fu 1100 (e)):
+    UVs, the row's `plugMaterial` else the part's wood; on an END-grain face the plug shows LONG grain, fu 1100 (b): a face-grain
+    slot and its own plan, `crossGrainPlan`, the wood's face tile with the grain along the face's longer side). The two "is this point air?" readers read the same decider (fu 1100 (e)):
     guide-line face hits (`lineFaces.ts`) and the stock probe behind the lattice and pocket snaps (`cuts.ts` `stockProbe`) test
     `insideHole` against `airHoles(board, holes)`, which replaces a hole with a plugged end by its `openPieces`, so the plug's
     face and body are wood and the bore beyond it stays air. `holePieces`, `Hole`, faults, counts, joinery and `diagram.ts` never

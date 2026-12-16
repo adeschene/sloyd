@@ -1764,6 +1764,10 @@ export function plugFacesMesh(board: Board, holes: readonly Hole[], checks?: Sto
   const signs = frame.map((f) => (f.reversed ? -1 : 1));
   const vecOf = (n: V3): V3 => [n[dims[0]]! * signs[0]!, n[dims[1]]! * signs[1]!, n[dims[2]]! * signs[2]!];
   const woods = new Map<string, { pos: number[]; nor: number[]; uv: number[] }[]>();
+  // Fu 1100 (b): a plug is cut across the grain of a board, so its top is LONG grain wherever it sits. On an end-grain face it
+  // takes a face-grain slot and its own plan (`crossGrainPlan`); on a long-grain face the face's own, grain matched.
+  const kinds = faceGrainKinds(board);
+  const faceSlot = kinds.indexOf('face');
   for (const h of holes) {
     if (!h.head) continue;
     const pl = pluggedEnds(board, h, sc);
@@ -1784,7 +1788,10 @@ export function plugFacesMesh(board: Board, holes: readonly Hole[], checks?: Sto
       let axis = 0;
       for (let i = 1; i < 3; i += 1) if (Math.abs(nw[i]!) > Math.abs(nw[axis]!) + 1e-9) axis = i;
       const material = axis * 2 + (nw[axis]! > 0 ? 0 : 1);
-      const at = { out: byMaterial[material]!, plan: plans[material]!, extents, ou, ov };
+      const across = kinds[material] === 'end';
+      const at = across
+        ? { out: byMaterial[faceSlot]!, plan: crossGrainPlan(wood, axis as Axis, extents), extents, ou, ov }
+        : { out: byMaterial[material]!, plan: plans[material]!, extents, ou, ov };
       const ws = holeRing(p, 0).map(offsetOf);
       for (let i = 1; i + 1 < ws.length; i += 1) {
         const d = facing(ws[0]!, ws[i]!, ws[i + 1]!, nw);
@@ -1798,6 +1805,24 @@ export function plugFacesMesh(board: Board, holes: readonly Hole[], checks?: Sto
     const { groups, out: [positions, normals, uvs] } = packGroups(byMaterial.map((m) => [m.pos, m.nor, m.uv]));
     return { material, mesh: { positions: positions!, normals: normals!, uvs: uvs!, groups } };
   });
+}
+
+/**
+ * A plug's top on an END-grain face (fu 1100 (b)): the face-grain tiling of the plug's own wood over the face's two in-plane
+ * world axes, the grain (the tile's u) along the face's LONGER extent (a tie keeps the lower axis). Never FIT in practice (no
+ * family's face tile is), honoured if one were.
+ */
+function crossGrainPlan(wood: string, normal: Axis, extents: readonly number[]): FacePlan {
+  const [a, b] = ([0, 1, 2] as Axis[]).filter((i) => i !== normal) as [Axis, Axis];
+  const [du, dv]: [Axis, Axis] = extents[b]! > extents[a]! + 1e-9 ? [b, a] : [a, b];
+  const [tu, tv] = TILES[grainFamily(wood)].face;
+  return {
+    kind: 'face',
+    swap: false,
+    axes: [du, dv],
+    tileInches: [tu === FIT ? extents[du]! : tu, tv === FIT ? extents[dv]! : tv],
+    fit: [tu === FIT, tv === FIT],
+  };
 }
 
 /**
