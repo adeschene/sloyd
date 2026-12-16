@@ -1654,7 +1654,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     on paper and in the cut-list diagram. A reamed row is NO other joint's: dowels (`dowelRow`), cam pairs (`camBolt` `plain`, the
     cam planner's `existingBore`/`boreShaped`), stretchers' reuse, `sameHoles` (only at its angle); a part carrying one is
     `keptWhole` by Refine. Bore leg sockets reams from the seat's UNDERSIDE (`socketRow` with a taper; `rowEntry` decides a row's
-    entry by its taper).
+    entry by its taper). A reamed bore ENTERING through its end cut (fu 1099 (e), no schema) is drawn as its cone: `slideToCut`
+    slides a reamed bore's point along its OWN generator (`coneGenerator`, `holes.ts`, the ONE generator direction: `b̂ − k·ρ̂`),
+    never along the axis, so the rims, the X-ray void, Plans (`taperedLines` with the entry) and the diagram's side band all sit
+    on the cone the mesh cuts. Faults never slide (they judge the mouth cylinder).
     **A PLUGGED counterbore drawn (fu 1085, no schema):** a plugged counterbore end (`plug`, `exitPlug`) is drawn FILLED in the
     finished views (viewport, X-ray, section, Plans, snaps) through ONE decider, `pluggedEnds` (`openPieces`), in `holeFaults.ts`;
     the part diagram draws it open; a hole not in the stock draws open (a plug never hides a fault). Every finished-view reader opts

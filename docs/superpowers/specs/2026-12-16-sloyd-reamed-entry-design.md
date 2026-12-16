@@ -28,11 +28,16 @@ only), `cutEntry` admits the bore (run 0.319"), and it carries no fault.
   the cut plane to the bottom. The dispatch's exclusion goes.
 - **Diagram side views:** the cone band takes the entry the same way (each silhouette's mouth slid onto the cut plane); the
   exclusion goes.
-- **Not changed (residue, recorded):** the diagram's FACE view of an entering reamed bore keeps the schematic circle (square) or
-  slid ellipse (tilted: its conjugate-diameter rule is exact for a cylinder, within k·spread for the cone, ~0.002" here).
+- **The diagram's FACE view (residue, recorded):** a square entering reamed bore keeps the schematic circle; a tilted one's slid
+  ellipse (`slidEllipse`) now takes cone-slid points, but its conjugate-diameter rule is exact only for a cylinder. MEASURED on the
+  tilted fixture (`tiltAlong` 0.1, 6°), the largest distance from the true mouth to the drawn ellipse: 0.0195" before (the ring
+  slid along the axis at R), 0.0059" after. Schematic; recorded under fu 1099 (e)'s status.
 
 ## 3. Verification
 
-Unit tests per reader (Plans lines on the cone and in no waste; diagram quad corners on the cut plane and on the cone; rims and
-void mouth on the cone and on the plane; a straight entering bore's output identical), each mutated red. Browser: the Plans
+Unit tests per reader (`reamedEntry.test.ts`: Plans lines on the cone and in no waste, the mouth edge-on only when the CUT plane
+is; diagram quad corners on the cut plane and on the cone; rims and void mouth on the cone and on the plane; `holeCutMesh.test.ts`:
+every rim vertex on the cut face is a mesh vertex), each mutated red, the two removed exclusions put back included. A straight
+entering bore's output is unchanged by construction (its `slideToCut` branches are byte for byte) and pinned by the existing
+suites (`holeCutEntry`, `tiltedEntryReaders`, the dowelled-miter identity cases). Browser: the Plans
 sheet and the cut list on dev, by the user's eye.
