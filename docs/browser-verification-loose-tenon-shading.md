@@ -17,7 +17,9 @@ the first try, used the planner's default 1/4" tenon: too thin to judge by eye; 
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 1 | Leg R's half, close up (X-ray) | the round ends shade as one surface into the flats, no facet bands; the cap flat | PASS by Claude on the close-up; the user's eye owed |
-| 2 | Leg D's half (Domino 14 × 100), close up (X-ray) | the same | PASS by Claude on the close-up; the user's eye owed |
+| 1 | Leg R's half, close up (X-ray) | the round ends shade as one surface into the flats, no facet bands; the cap flat | PASS by Claude on the close-up; PASSED by the user's eye 2026-12-16 |
+| 2 | Leg D's half (Domino 14 × 100), close up (X-ray) | the same | PASS by Claude on the close-up; PASSED by the user's eye 2026-12-16 |
 | 3 | Leg S's half (square control), close up | a plain box, crisp corners, as before (byte for byte by test: `halfGeometry.test.ts`) | PASS |
 | 4 | The console, after a reload | no errors | PASS |
+
+**Outcome:** the look passed by the user's eye (2026-12-16, "looks good; merge and deploy"); DEPLOYED with fu 1103, merge `fb59c694`, `index-M9fY3VWN.js`.

@@ -34,8 +34,10 @@ far end showed through the selected apron's face as a dark line.
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 6 | The fix (faded halves, no polygon offset), Leg S, 2° off Front, 45" out | the leg's corner and the apron's end lines run through the band | PASS |
+| 6 | The fix (faded halves, no polygon offset; on `3e2e5e9b`), Leg S, 2° off Front, 45" out | the leg's corner and the apron's end lines run through the band | PASS |
 | 7 | The same at Leg D (Domino), 2° the other way | the same | PASS |
 | 8 | Front and Iso (rows 2 and 3 again) | the halves still show | PASS |
 
-The look across a slow orbit is owed to the user's eye.
+The look across a slow orbit: PASSED by the user's eye 2026-12-16 ("looks good; merge and deploy").
+
+**Outcome:** DEPLOYED 2026-12-16 with fu 1102, merge `fb59c694`, `index-M9fY3VWN.js`. Branch deleted.

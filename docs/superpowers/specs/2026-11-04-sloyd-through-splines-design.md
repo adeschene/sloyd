@@ -189,7 +189,9 @@ part, keyed by the part's world occurrence, with the spline's material (§5.1). 
 inside the part's group. So a half explodes with its part, fades with it in X-ray, hides with it (inv 43) and is clipped by the
 section plane. The part's mesh is not cut (inv 48: bodies stay slot-free). The half therefore coincides with the part's width
 faces where the spline shows, and wins there by a polygon offset toward the camera. Inside the wood the part's own faces hide
-it. The shade (the material's colour as is, or a step darker so it reads as cross grain) is judged by eye at the browser check:
+it. *(Amended 2026-12-16 by fu 1103: a FADED part's half draws BEFORE the part, at `FADED_HALF_RENDER_ORDER` -1.5, and takes no
+polygon offset; the part's own +1/+1 already lets it win where they coincide, and the offset's slope term, near edge-on, hid the
+ghost edge lines. An opaque half keeps the offset. Deployed `fb59c694`.)* The shade (the material's colour as is, or a step darker so it reads as cross grain) is judged by eye at the browser check:
 I'll show the fixture and ask (memory: the user judges visual changes by eye).
 
 The viewport has no unit tests by design. `throughSplineHalves` is unit-tested (pairs only, through only, the halves' corners
