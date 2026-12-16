@@ -18,7 +18,7 @@ import { runoutAxis, runoutNormals, sectionFrame, stopAxis, stopRunoutNormals, t
 import { builtPath } from '../document/profilePath';
 import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../document/sweep';
 import { spanOf } from '../document/curves';
-import { camGroove, camLoop, mateHole, type CamGroove } from '../document/holes';
+import { camGroove, camLoop, headsMeet, mateHole, type CamGroove } from '../document/holes';
 import { builtRectTenons, rectTenonValues } from '../document/rectTenons';
 import { taperedTenons, tenonValues } from '../document/roundTenons';
 import { drawnBottom, drawnMouth, mortiseDrawState, mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
@@ -1036,7 +1036,13 @@ function cuttingPieces(holes: readonly Hole[]): readonly Hole[] {
   // A pointed hole cuts by its pieces too (pointed bottoms spec §7): its cone punches a seam it crosses.
   const many = (h: Hole) => h.head !== undefined || h.point !== undefined;
   if (!holes.some(many)) return holes;
-  return holes.flatMap((h) => (many(h) ? holePieces(h).filter((p) => p.depth > HOLE_EPS) : [h]));
+  // Heads that meet (fu 1091): the union's pieces (`headsMeet`), so each face meets only the piece that opens on it.
+  return holes.flatMap((h) => {
+    if (!many(h)) return [h];
+    const meet = headsMeet(h);
+    if (meet) return [meet.near, meet.far].filter((p): p is Hole => p !== null);
+    return holePieces(h).filter((p) => p.depth > HOLE_EPS);
+  });
 }
 
 /**
@@ -1603,7 +1609,35 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     if (ftris.length < ring.length - 2) { disc(far, plan); return; }
     for (const [i, j, k] of ftris) piece([ring[i!]!, ring[j!]!, ring[k!]!], () => backWorld, backWorld, plan);
   };
-  if (h.head) {
+  const meet = headsMeet(h);
+  if (meet) {
+    // Heads that MEET (fu 1091, heads-meet spec §3; a kept too-deep fault, never plugged): the union. The near piece's wall
+    // (or cone) from the entry face to the junction, the far piece's from the far face back to it, and the step's annulus
+    // there when the radii differ, facing the wider side's mouth. Where the radii agree (one smooth wall, or a cone's
+    // crease) both walls end on the ONE far-end ring, so they share its vertices exactly. A piece that reaches both faces
+    // (the other has no length) is one wall. Clipped on their own rings, as every faulted piece.
+    const { near, far } = meet;
+    const toExitW = vecOf(back.map((x) => -x + 0) as V3);
+    const wallOf = (p: Hole, from: V3[], to: V3[]) => {
+      if (p.tip === undefined) { band(from, to, wallNormal, radialFacet, planFor([...from, ...to])); return; }
+      // A cone (the near piece only: the exit is a counterbore), its normals as the countersink's below.
+      const slope = (p.tip - p.radius) / p.depth;
+      const m = Math.hypot(1, slope);
+      const coneNormal = (q: V3): V3 => { const n = inward(q); n[a] += slope * h.dir; return vecOf([n[0] / m, n[1] / m, n[2] / m]); };
+      band(from, to, coneNormal, coneNormal, planFor([...from, ...to]));
+    };
+    if (!near || !far) {
+      const p = (near ?? far)!;
+      wallOf(p, holeRing(p, 0), holeRing(p, p.depth));
+    } else {
+      const farEnd = holeRing(far, far.depth);
+      const nearEnd = meet.step ? holeRing(near, near.depth) : farEnd;
+      wallOf(near, holeRing(near, 0), nearEnd);
+      wallOf(far, holeRing(far, 0), farEnd);
+      if (meet.step?.toward === 'entry') band(nearEnd, farEnd, () => backWorld, () => backWorld, planFor([...nearEnd, ...farEnd]));
+      else if (meet.step) band(farEnd, nearEnd, () => toExitW, () => toExitW, planFor([...farEnd, ...nearEnd]));
+    }
+  } else if (h.head) {
     // A headed bore (counterbores spec §6.1; never tilted): the head's wall, a counterbore's annulus at its depth, then
     // the bore's wall and bottom. Each piece's quads clipped on their own rings when the hole is faulted.
     const ps = holePieces(h);
