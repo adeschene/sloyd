@@ -100,6 +100,16 @@ const SEAM_OPACITY = 1;
 const FADED_SATURATION = 0.15;
 const FADED_RENDER_ORDER = -1;
 /**
+ * A FADED part's drawn halves (through splines, keys, loose tenons; fu 1103): one step BEFORE every faded part. A half lies inside
+ * its part, and faded parts still write depth; at the same render order three sorts transparent meshes by depth alone, and a
+ * half whose centre is as far as its part's (a Front or Side view along the half's own section) could draw AFTER the part and
+ * fail the depth test against the part's near face: the half vanished. Drawn first, it writes its depth and the part's faces in
+ * front of it blend over it. AFTER the X-ray voids (`XRAY_VOID_RENDER_ORDER`, -2), which need a depth buffer holding only opaque
+ * wood: hence between the two (three compares render orders as numbers). Opaque parts are untouched (0): the opaque pass precedes
+ * every transparent one.
+ */
+const FADED_HALF_RENDER_ORDER = -1.5;
+/**
  * X-ray's "feature lines on top" (SM-R16, the user's ruling 2026-11-04): the SELECTED part's feature lines draw with no depth test,
  * after everything faded (FADED_RENDER_ORDER) and the grid (0), so a slot or mortise buried in a joint shows. Below the shadow
  * receiver (2), guides and axes (3) and the markers, which keep drawing over them. Amended by fu 830: a CLEAN hole's rims left the
@@ -695,7 +705,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
           through it shows the kerf's void (C12). Clickable as the part (the same handlers, raycast and tag). Keyed on `faded`, as the grain
           materials are (three bakes `transparent` into the program). */}
       {splines?.map(({ geo, color: c, faded: fc }, index) => (
-        <mesh key={`spline-${index}`} geometry={geo} receiveShadow renderOrder={faded ? FADED_RENDER_ORDER : 0}
+        <mesh key={`spline-${index}`} geometry={geo} receiveShadow renderOrder={faded ? FADED_HALF_RENDER_ORDER : 0}
           raycast={raycast} onClick={onClick} onDoubleClick={onDoubleClick} userData={PART_MESH_DATA}>
           <meshStandardMaterial key={`spline-${faded}`} color={faded ? fc : c} roughness={0.72} metalness={0}
             emissive={selected ? SELECTED : '#000000'} emissiveIntensity={selected ? 0.16 : 0}
