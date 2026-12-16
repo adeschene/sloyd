@@ -1557,7 +1557,7 @@ function tenonSmoothPair(board: Board): ((a: BodyFace, b: BodyFace) => boolean) 
 
 /**
  * THE cone-facet test for a part's TAPERED round tenons (fu 449; shared by the edge rule, `tenonSmoothPair`, and the shading,
- * `taperedConeNormal`): a face carrying a tapered tenon's `ttenon` tag whose normal leans off the length axis by the cone's facet
+ * `tenonSurfaceNormal`): a face carrying a tapered tenon's `ttenon` tag whose normal leans off the length axis by the cone's facet
  * slope (`|n_x| = c·k / √(1 + c²k²)`, c = cos(π / HOLE_SEGMENTS), 1e-9; the shoulder's cap, |n_x| = 1, is not a facet) → that
  * tenon; any other face → null. Undefined for a part with no built tapered tenon.
  */

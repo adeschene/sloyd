@@ -105,7 +105,7 @@ Each switches to the stadium when `shape.round` is present, and is byte for byte
 
 - **Viewport mesh** (`grainTiling.ts`): the mouth hole ring (`mergeHoledPlanes`, `mortisedFace`: their 4-corner centroid and
   convex-quad `mouthHome` test generalise to the N-gon, which is convex), the through exit ring, and `mortisesMesh`'s walls (N quads,
-  each with its own outward normal; flat-shaded, NO edge lines on the arc facets, inv 16) and floor (the N-gon). The fallback split
+  each with its own outward normal; flat-shaded *(superseded 2026-12-16 by fu 1101: the walls take the stadium's true normal per vertex, `stadiumNormal`)*, NO edge lines on the arc facets, inv 16) and floor (the N-gon). The fallback split
   uses the drawn prism (§4).
 - **Viewport rim lines** (`mortiseLines` → `BoardMesh`): the mouth ring, the bottom ring where it is drawn today, the exit ring; NO
   wall lines (a stadium's walls meet tangentially: like a hole, rims only, inv 16). A faulted round mortise's lines likewise.

@@ -27,7 +27,7 @@ staked-chair makers (Galbert, Manney, Bizzarri) mostly use about 6°; some use 7
 **Non-goals (each a follow-up if wanted):** tapered rung tenons and their sockets (Fit stretcher, `rungSocketRow`: rungs stay
 straight; a hand-typed taper on a rung is stored and drawn but nothing fits it); a taper on a headed, pointed or open row; a
 tapered tenon on a rectangular tenon; wedges in a round tenon's tip (today's kerfs are rect tenons only); Generate and Refine
-authoring a taper (`DESIGN_SCHEMA`, fu 322); a tapered peg or dowel counted as hardware.
+authoring a taper (`DESIGN_SCHEMA`, fu 322); a tapered peg or dowel counted as hardware. *(Amended 2026-12-16: the cone's flat facet shading, recorded as fu 1099 (g), was fixed then: `tenonSurfaceNormal`.)*
 
 **Anti-goals:** any document without `taper` changing in meaning, geometry, drawing or words (byte for byte but `version`); a
 straight joint and a tapered one ever reading as seated together; a stored apex, tip size or reamed size (all derived from the

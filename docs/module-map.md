@@ -1873,6 +1873,9 @@ src/
 │                     tangent point); `runoutFor` falls back to `runoutOf` for every view-curve id; b2: a `stop` face takes its cutter from the
 │                     stop frames only (`stopRunoutNormals`), any other run-out face from `sweptRunouts` only; a vertex ON a stop plane takes the
 │                     band's normal (`stopJunctions`); stopNormals.test.ts
+│                     fu 1099 (g), 1101: bodyMesh shades a tapered tenon's cone facets and a ROUND rect tenon's sides by `tenonSurfaceNormal`
+│                     (bodies.ts; returns normals part-level for such a part, so `bandedMesh` keeps them), `mortisesMesh` a round-ended
+│                     mortise's walls by `stadiumNormal` (hulls.ts), reversed into the air; tenonNormals.test.ts
 ├── panels/           UnitsSwitch.tsx (the project's in/mm switch: a document edit, undoable, locked while exploded); docBound.ts (`useDocBound`: an action section's message bound to the document it was about, shown only while
 │                     that document is current — box joints, dovetails, Cam-and-bolt, the Stretcher and Apron add sections; R14);
 │                     DimensionField/NameField (invs 5, 9; optional `label` (aria-label, default `Part name`) and `focusOnMount` (focus and select once on mount) for the Views rows; `className`, `disabled`, `title` for the toolbar's project name, which is a NameField since review R2 (V2, S5): commits once, never owns `gesturing`), Properties (the Mirrored checkbox on a linked part), CopyInRow,

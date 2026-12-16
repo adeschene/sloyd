@@ -14,7 +14,9 @@ its mortises facing down; left in place, unused.)
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 1 | Iso view, A's tenon | its round ends shade as one surface into the flats; shoulder and tip edges crisp | PASS by Claude; the look is the user's eye |
-| 2 | Iso view, the leg's round mortise | its walls shade as one surface; the floor flat; the square mortise unchanged | PASS by Claude; the look is the user's eye |
+| 1 | Iso view, A's tenon | its round ends shade as one surface into the flats; shoulder and tip edges crisp | PASS by Claude; the user's eye PASSED 2026-12-16 |
+| 2 | Iso view, the leg's round mortise | its walls shade as one surface; the floor flat; the square mortise unchanged | PASS by Claude; the user's eye PASSED 2026-12-16 |
 | 3 | B and the square mortise | unchanged (flat walls, as before) | PASS |
 | 4 | The console | no errors | PASS |
+
+The user: "Looks right; merge and deploy when green". Outcome: merged `85a1eac6` and DEPLOYED 2026-12-16 (`index-BfVHOjzb.js`). Nothing owed.

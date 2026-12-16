@@ -14,6 +14,8 @@ invalid position"; left in place, unused.)
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 1 | Iso view, the three tenons side by side | A's and C's cones shade as one smooth surface, like B's straight view-curve tenon; shoulder and tip rings still crisp | PASS by Claude; the look is the user's eye |
+| 1 | Iso view, the three tenons side by side | A's and C's cones shade as one smooth surface, like B's straight view-curve tenon; shoulder and tip rings still crisp | PASS by Claude; the user's eye PASSED 2026-12-16 ("Looks right; merge and deploy when green") |
 | 2 | In the page: `bodyMesh` over every body of each part | every body of A and C carries normals (part-level) | PASS: A 2/2, C 3/3 (B 3/3, a shaped part as before) |
 | 3 | The console | no errors | PASS |
+
+Outcome: merged `84479441` and DEPLOYED 2026-12-16 (`index-DsU4rfN7.js`). Nothing owed.
