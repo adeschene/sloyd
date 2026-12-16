@@ -1655,6 +1655,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     cam planner's `existingBore`/`boreShaped`), stretchers' reuse, `sameHoles` (only at its angle); a part carrying one is
     `keptWhole` by Refine. Bore leg sockets reams from the seat's UNDERSIDE (`socketRow` with a taper; `rowEntry` decides a row's
     entry by its taper).
+    **A PLUGGED counterbore drawn (fu 1085, no schema):** a plugged counterbore end (`plug`, `exitPlug`) is drawn FILLED in the
+    finished views (viewport, X-ray, section, Plans, snaps) through ONE decider, `pluggedEnds` (`openPieces`), in `holeFaults.ts`;
+    the part diagram draws it open; a hole not in the stock draws open (a plug never hides a fault). Every finished-view reader opts
+    in: `holeVoid` (the plugged piece omitted, the bore capped by a disc), `boredPieces` (section), `headedLines` (the mouth ring
+    alone, never `into`-tagged), `cutHoleRims` (no step ring), the floor snaps, `holeMesh` (no wall or step; the bore closed by a
+    disc facing into it) and `plugFacesMesh` (a flush disc on the face from the SAME ring vertices the face is cut by, the face's own
+    UVs, the row's `plugMaterial` else the part's wood). `holePieces`, `Hole`, faults, counts, joinery and `diagram.ts` never read a
+    plug. `hasPlugs` gates the stock checks so an unplugged board pays nothing.
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no

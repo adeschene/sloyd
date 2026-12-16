@@ -704,3 +704,89 @@ describe('a head\'s inner ring is seen through its own open head (code review R9
 });
 // The screen `up` coordinate of the hole's centre (5, y, 2) in a view.
 const dotUp = (v: { up: readonly number[] }) => 5 * v.up[0]! + 2 * v.up[2]!;
+
+describe('fu 1085 plugged counterbores on the sheet', () => {
+  // `pin` deepened under a 1/2" counterbore 1/4" deep (R = 1/4, step at y = 1/2, r = 1/8); the part is 3/4 thick, the mouth at y = 3/4.
+  const cbore: HoleRow = { ...pin, depth: 0.5, head: 'counterbore', headDiameter: 0.5, headDepth: 0.25 };
+  const thru: HoleRow = { ...cbore, depth: 'through', exitHead: 'counterbore', exitHeadDiameter: 0.5, exitHeadDepth: 0.125 };
+  type S = { A: number[]; E: number[]; into?: number[] };
+  const R = 0.25; const r = 0.125;
+  // Segments with both ends on the ring of radius `rad` about the hole's axis at height `y` (axis x = 5, z = 2; a ring is flat in y).
+  const ring = (segs: S[], rad: number, y: number) => segs.filter(({ A, E }) => [A, E].every((p) => Math.abs(Math.hypot(p[0]! - 5, p[2]! - 2) - rad) < 1e-6 && Math.abs(p[1]! - y) < 1e-6));
+  const TOPV = [0, 1, 0]; const BOTV = [0, -1, 0];
+  const segs = (b: ReturnType<typeof side>, v: number[], vis: boolean): S[] => holeDrawingTagged(b, v, vis);
+
+  it('baseline (unplugged, from the face, visibleOnly): the mouth ring and the bore\'s step-end ring r tagged into', () => {
+    const s = segs(side([cbore]), TOPV, true);
+    expect(s).toHaveLength(2 * DRAWING_HOLE_SEGMENTS);
+    expect(ring(s, R, 0.75)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    const tagged = s.filter((x) => x.into);
+    expect(tagged).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    expect(ring(tagged, r, 0.5)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+  });
+  it('a plugged head, visibleOnly, from the face: the mouth ring R alone, nothing tagged into', () => {
+    const s = segs(side([{ ...cbore, plug: true }]), TOPV, true);
+    expect(s).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    expect(ring(s, R, 0.75)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    expect(s.filter((x) => x.into)).toHaveLength(0);
+  });
+  it('a plugged head, hidden lines kept, from the face: mouth R, then the bore\'s own rings r at the step depth and the bottom (none at R past the mouth)', () => {
+    const s = segs(side([{ ...cbore, plug: true }]), TOPV, false);
+    expect(s).toHaveLength(3 * DRAWING_HOLE_SEGMENTS);
+    expect(ring(s, R, 0.75)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    expect(ring(s, r, 0.5)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    expect(ring(s, r, 0.25)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    expect(ring(s, R, 0.5)).toHaveLength(0);
+    expect(s.filter((x) => x.into)).toHaveLength(0);
+  });
+  it('a plugged head from the side: no R walls over the head (the bore\'s r walls run from the step to the bottom), the mouth edge-on as one segment', () => {
+    const s = segs(side([{ ...cbore, plug: true }]), [0, 0, 1], false);
+    const walls = s.filter(({ A, E }) => Math.abs(A[1]! - E[1]!) > 1e-9);
+    expect(walls).toHaveLength(2);
+    for (const w of walls) {
+      expect(Math.abs(w.A[0]! - 5)).toBeCloseTo(r, 9);
+      expect([w.A[1]!, w.E[1]!].sort()).toEqual([0.25, 0.5]);   // the bore alone: step to bottom
+    }
+    const mouth = s.filter(({ A, E }) => Math.abs(A[1]! - 0.75) < 1e-9 && Math.abs(E[1]! - 0.75) < 1e-9);
+    expect(mouth).toHaveLength(1);
+    expect(Math.abs(mouth[0]!.A[0]! - mouth[0]!.E[0]!)).toBeCloseTo(2 * R, 9);
+  });
+  it('a plugged exit: the far face shows the exit mouth ring alone, no exit wall, and the bore\'s far ring is not tagged into', () => {
+    const b = side([{ ...thru, exitPlug: true }]);
+    const s = segs(b, BOTV, false);
+    expect(ring(s, R, 0)).toHaveLength(DRAWING_HOLE_SEGMENTS);       // the exit mouth, on the far face
+    expect(ring(s, R, 0.125)).toHaveLength(0);                       // no ring at the exit step
+    expect(ring(s, r, 0.125)).toHaveLength(DRAWING_HOLE_SEGMENTS);   // the bore's far ring, kept
+    expect(ring(s.filter((x) => x.into), r, 0.125)).toHaveLength(0);   // the open head's own step-end ring above is still tagged
+    const side0 = segs(b, [0, 0, 1], false).filter(({ A, E }) => Math.abs(A[1]! - E[1]!) > 1e-9 && Math.abs(Math.abs(A[0]! - 5) - R) < 1e-9);
+    expect(side0).toHaveLength(2);                                   // only the (open) head's R walls: none belong to the exit
+    for (const w of side0) expect([w.A[1]!, w.E[1]!].sort()).toEqual([0.5, 0.75]);
+  });
+  it('a plugged exit, visibleOnly: no ring of the bore radius at the exit step (inside the wood); hidden lines keep it', () => {
+    const b = side([{ ...thru, exitPlug: true }]);
+    expect(ring(segs(b, BOTV, true), r, 0.125)).toHaveLength(0);
+    expect(ring(segs(b, BOTV, false), r, 0.125)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+  });
+  it('a plugged exit with an open head: the head\'s step-end ring (the bore\'s t=0 ring, radius r) stays tagged into', () => {
+    const s = segs(side([{ ...thru, exitPlug: true }]), TOPV, false);
+    const tagged = ring(s.filter((x) => x.into), r, 0.5);
+    expect(tagged).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    for (const x of tagged) expect(x.into).toEqual([0, -1, 0]);
+  });
+  it('a plugged head with an open exit, from below, visibleOnly: the bore\'s far ring (radius r) stays tagged into', () => {
+    const s = segs(side([{ ...thru, plug: true }]), BOTV, true);
+    const tagged = ring(s.filter((x) => x.into), r, 0.125);
+    expect(tagged).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    for (const x of tagged) expect(x.into).toEqual([0, 1, 0]);
+  });
+  it('an unplugged exit looked into from below keeps its bore far ring tagged into (the plug is what removes it)', () => {
+    const s = segs(side([thru]), BOTV, true);
+    expect(s.filter((x) => x.into && ring([x], r, 0.125).length === 1).length).toBeGreaterThan(0);
+  });
+  it('a plug on a hole outside the stock draws open, as the unplugged row', () => {
+    const out = { ...cbore, inset: -1 };
+    const open = segs(side([out]), TOPV, false);
+    expect(open.length).toBeGreaterThan(0);
+    expect(segs(side([{ ...out, plug: true }]), TOPV, false)).toEqual(open);
+  });
+});

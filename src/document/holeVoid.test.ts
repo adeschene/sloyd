@@ -24,13 +24,15 @@ const entering = (): Board => ({
 });
 const headed = (head: 'counterbore' | 'countersink'): Board => {
   const b = withRows([]);
-  const r = head === 'counterbore' ? defaultCounterboredScrew(b, false) : defaultCountersunkScrew(b, false);
+  // fu 1085: the preset's `plug` (fu 573) would draw it plugged; these tests pin the OPEN counterbore.
+  const { plug: _p, ...r } = head === 'counterbore' ? defaultCounterboredScrew(b, false) : defaultCountersunkScrew(b, false);
   return withRows([{ ...r, id: 'r', depth: 1.25 }]);
 };
 /** Fu 572: a through headed row with a far-side counterbore 3/4" across, 1/2" deep. */
 const exitRow = (head: 'counterbore' | 'countersink'): Board => {
   const b = withRows([]);
-  const r = head === 'counterbore' ? defaultCounterboredScrew(b, false) : defaultCountersunkScrew(b, false);
+  // fu 1085: the preset's `plug` (fu 573) would draw it plugged; these tests pin the OPEN counterbore.
+  const { plug: _p, ...r } = head === 'counterbore' ? defaultCounterboredScrew(b, false) : defaultCountersunkScrew(b, false);
   return withRows([{ ...r, id: 'r', depth: 'through', exitHead: 'counterbore', exitHeadDiameter: 0.75, exitHeadDepth: 0.5 }]);
 };
 

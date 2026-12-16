@@ -4406,6 +4406,36 @@ describe('levelEnds (splayed legs spec §5): every user and placement in one edi
   });
 });
 
+describe('plugging a counterbore re-judges held points (invariant 24, fu 1085)', () => {
+  const s = () => useStore.getState();
+  const ROW = { id: 'r1', face: 'thickness' as const, from: 'max' as const, diameter: 3 / 16, depth: 'through' as const, along: 'length' as const, alongFrom: 'min' as const, station: 6, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 4, head: 'counterbore' as const, headDiameter: 3 / 8, headDepth: 3 / 8 };
+  const bare = (r: typeof ROW & { plug?: true }) => { const { id: _id, ...x } = r; return x; };
+  const part = () => worldParts(s().doc).find((b) => b.id === 'P')!;
+  // The counterbore's floor centre: a face-center on the hole's axis at the head depth, found as the point the plug removes.
+  const floorOf = () => {
+    const open = boardSnapPoints(part());
+    const plugged = boardSnapPoints({ ...part(), holes: [{ ...ROW, plug: true }] });
+    return open.find((p) => !plugged.some((q) => sameSnapPoint(p, q)))!;
+  };
+  it('a tape anchor on the floor snap is dropped when the row is plugged; one on the mouth centre survives', () => {
+    s().replaceDocument({ ...createDocument('Plug'), boards: [createBoard({ id: 'P', name: 'Side', length: 30, width: 12, thickness: 0.75, holes: [ROW] })] });
+    const floor = floorOf();
+    expect(floor.kind).toBe('face-center');
+    s().setTapeAnchor(floor);
+    expect(s().tapeAnchor).toEqual(floor);
+    expect(s().updateHoleRow('P', 'r1', bare({ ...ROW, plug: true }))).toBeNull();
+    expect(part().holes[0]!.plug).toBe(true);
+    expect(s().tapeAnchor).toBeNull();
+    // the mouth centre is a snap of the plugged part too: the same edit leaves a point on it held
+    s().replaceDocument({ ...createDocument('Plug'), boards: [createBoard({ id: 'P', name: 'Side', length: 30, width: 12, thickness: 0.75, holes: [ROW] })] });
+    const fl = floorOf();
+    const mouth = boardSnapPoints(part()).find((p) => p.kind === 'face-center' && Math.abs(Math.hypot(...p.at.map((v, k) => v - fl.at[k]!)) - 0.375) < 1e-9)!;
+    s().setTapeAnchor(mouth);
+    s().updateHoleRow('P', 'r1', bare({ ...ROW, plug: true }));
+    expect(s().tapeAnchor).toEqual(mouth);
+  });
+});
+
 describe('tilted rows and holes on leaning parts (angled holes §4, §7)', () => {
   const s = () => useStore.getState();
   const occ = (id: string) => worldParts(s().doc).find((b) => b.id === id)!;

@@ -7,6 +7,7 @@ import type { P2 } from './curves';
 import { clippedRegion, cutRemovesNothing, stockProbe } from './cuts';
 import type { Point } from './cuts';
 import { DIMENSION_ORDER, axisFrame, boardExtents, fromWorldOffset, positionAxisOf, toWorldOffset } from './geometry';
+import { hasPlugs } from './plugs';
 import type { BandType, Board, Cut, Guide, RectTenon, TapeAxis } from './types';
 import { isAnyLine, isGuidePoint } from './types';
 import type { AnyLine, GuideLine } from './types';
@@ -22,7 +23,7 @@ import { leanMap } from './lean';
 import { HOLE_EPS, tiltedHole } from './holes';
 import { builtRectTenons, haunchCorners, rectTenonCorners, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
-import { cutEntry, cutMouthT, openNotch, stockChecks } from './holeFaults';
+import { cutEntry, cutMouthT, openNotch, pluggedEnds, stockChecks } from './holeFaults';
 import { grownRegion, inRegionClosed, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
 import { biscuitSlotsOf, faceSlotLines, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
@@ -363,16 +364,21 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
   }
   // A counterbore's FLOOR centre (counterbores spec §6.2): on the axis at `headDepth` (= its head's reach), beside the mouth
   // centre; the rim of the step is drawn, so the centre is a drawn ring's, in air. A countersink adds nothing.
+  // Fu 1085 (plug-drawn spec §7): a PLUGGED counterbore has no floor (it is solid wood, drawn filled), so its floor centre is not
+  // offered; its mouth centre and the far face's stay. Judged only when some row is plugged: an unplugged part pays nothing.
+  const plugRows = hasPlugs(board);
+  const plugChecks = plugRows ? stockChecks(board) : undefined;
   for (const h of geometry.holes) {
+    const pl = plugRows ? pluggedEnds(board, h, plugChecks) : { head: false, exit: false };
     // A far-side counterbore's floor centre (fu 572, spec §7), as the entry's: on the axis `exit.reach` in from the far face;
     // none when the heads meet (the bore has no length: no floor). Its own guard: the entry may be a countersink.
-    if (h.exit && h.head && !tiltedHole(h) && h.depth - h.head.reach - h.exit.reach > HOLE_EPS) {
+    if (h.exit && h.head && !pl.exit && !tiltedHole(h) && h.depth - h.head.reach - h.exit.reach > HOLE_EPS) {
       const c = [...h.centre];
       c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * (h.depth - h.exit.reach);
       const at = placed(board, { length: c[0]!, width: c[1]!, thickness: c[2]! });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'face-center', at, owner });
     }
-    if (h.head?.kind !== 'counterbore' || tiltedHole(h) || h.head.reach >= h.depth) continue;   // no floor past the far face
+    if (h.head?.kind !== 'counterbore' || pl.head || tiltedHole(h) || h.head.reach >= h.depth) continue;   // no floor past the far face
     const c = [...h.centre];
     c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * h.head.reach;
     const at = placed(board, { length: c[0]!, width: c[1]!, thickness: c[2]! });

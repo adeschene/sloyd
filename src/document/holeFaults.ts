@@ -1,12 +1,13 @@
 import type { AngleCut, Board, CutFrom, Dimension, HoleRow, Region } from './types';
 import { DIMENSION_ORDER } from './geometry';
+import { hasPlugs } from './plugs';
 import { clippedRegion } from './cuts';
 import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners, camRowIds } from './camBolt';
 import { clipSegment } from './hulls';
-import { HOLE_EPS, boardHoles, closingRadius, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
+import { HOLE_EPS, HOLE_SEGMENTS, boardHoles, closingRadius, camFloorRun, camGroove, camLoop, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -380,10 +381,31 @@ export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
 }
 
 /** A hole's rim segments for the edge lines (`holeRims`), the entering bore's mouth ring on the cut plane. A TILTED
- *  entering bore's far loop is its bottom disc square to the bit (`holeBottom`, as `holeRims`): an entering bore is blind. */
-export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
+ *  entering bore's far loop is its bottom disc square to the bit (`holeBottom`, as `holeRims`): an entering bore is blind.
+ *  `checks`: the board's stockChecks, when the caller has built them (BoardMesh, once per rebuild). */
+export function cutHoleRims(board: Board, h: Hole, checks?: StockChecks): [V3, V3][] {
   const e = cutEntry(board, h);
   if (!e) {
+    // Fu 1085 (plug-drawn spec §3): a PLUGGED counterbore is drawn filled, so its STEP ring (the head's far ring, the exit's step
+    // ring) is no crease; its mouth ring and the bore's rings stay. Each is the very ring `holeRims` builds (`holeRing` at the same
+    // depth), withheld by its points. Judged only when a row is plugged: every other hole is `holeRims` itself.
+    const ends = h.head && hasPlugs(board) ? pluggedEnds(board, h, checks) : null;
+    if (ends && (ends.head || ends.exit)) {
+      const ps = holePieces(h);
+      const key = (r: readonly V3[]) => r.map((p) => p.join(',')).join(';');
+      const gone = new Set<string>();
+      for (const [on, role] of [[ends.head, 'head'], [ends.exit, 'exit']] as const) {
+        const p = on ? ps.find((q) => pieceRole(q) === role) : undefined;
+        if (p) gone.add(key(holeRing(p, Math.min(p.depth, h.depth))));
+      }
+      const rings = holeRims(h);
+      const out: [V3, V3][] = [];
+      for (let i = 0; i < rings.length; i += HOLE_SEGMENTS) {
+        const ring = rings.slice(i, i + HOLE_SEGMENTS);
+        if (!gone.has(key(ring.map(([a]) => a)))) out.push(...ring);
+      }
+      return out;
+    }
     // Open holes spec §5 (fu 331): an open notch's rims clipped to the stock (no arc in air), and its side-face lines.
     const edge = openNotch(board, h);
     if (!edge) return holeRims(h);
@@ -422,7 +444,7 @@ export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; cap
  * crossing facet whole, R9, but one piece across the floor would not be convex), so the two mouth chords the floor
  * crosses are the only rim segments that are not void edges: each is two (through its M).
  */
-export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
+export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly VoidPiece[] {
   const e = cutEntry(board, h);
   if (e) {
     const mouth = holeRing(h, 0).map((p) => slideToCut(e, h, p));
@@ -455,14 +477,19 @@ export function holeVoid(board: Board, h: Hole): readonly VoidPiece[] {
     const boreMouth = holeRing(bore, 0);
     const boreFar = holeRing(bore, bore.depth);
     const headCaps: VoidCap[] = head.tip !== undefined ? [{ outer: mouth }] : [{ outer: mouth }, { outer: step, inner: boreMouth }];
-    if (pt) return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [] }, coneVoid(boreFar)];
+    // Fu 1085 (plug-drawn spec §5): a PLUGGED counterbore is solid wood, no void: its piece is omitted and the bore's mouth (or
+    // far end, past a plugged exit) is a disc, not an annulus. Unplugged rows build exactly the pieces below.
+    const pl = pluggedEnds(board, h, checks);
+    const headPieces: VoidPiece[] = pl.head ? [] : [{ walls: [mouth, step], caps: headCaps }];
+    const mouthCap: VoidCap[] = pl.head ? [{ outer: boreMouth }] : [];
+    if (pt) return [...headPieces, { walls: [boreMouth, boreFar], caps: mouthCap }, coneVoid(boreFar)];
     // With an exit the bore opens into it: its far ring is the exit step's inner ring, an ANNULUS (R₂ to r), never a disc.
     // Index-aligned: both rings' vertex k sit at one angle (frameOf reads the axis, not dir).
-    if (exit) {
-      return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [] },
+    if (exit && !pl.exit) {
+      return [...headPieces, { walls: [boreMouth, boreFar], caps: mouthCap },
         { walls: [exitMouth!, exitStep!], caps: [{ outer: exitMouth! }, { outer: exitStep!, inner: boreFar }] }];
     }
-    return [{ walls: [mouth, step], caps: headCaps }, { walls: [boreMouth, boreFar], caps: [{ outer: boreFar }] }];
+    return [...headPieces, { walls: [boreMouth, boreFar], caps: [...mouthCap, { outer: boreFar }] }];
   }
   const mouth = holeRing(h, 0);
   const groove = h.mate ? camGroove(h) : null;
@@ -850,6 +877,29 @@ export function holeInStock(board: Board, h: Hole, checks: StockChecks = stockCh
   // waste, so it takes the clipped path.
   if (entryOf(checks, h, singleRow(board, h))) return false;
   return !breaksOut(board, h) && !offFlat(checks, h) && !tooDeep(board, h) && !tooShallow(h) && !intoCurve(board, h);
+}
+
+/** Which counterbores of a hole are drawn PLUGGED (fu 1085, plug-drawn spec §3; inv 50): THE one decider of the finished views'
+ *  filled counterbore and the X-ray's closed void. `head`: the row's `plug` on a counterbore mouth; `exit`: its `exitPlug` on a
+ *  far-side counterbore (the stored flags, fu 573 and fu 1087, are `plugs.ts`' too). Both false for a hole whose row is not on
+ *  `board` or that is not wholly in the stock (`holeInStock`): the ghost and the views draw only clean holes. */
+export interface PluggedEnds { head: boolean; exit: boolean }
+export function pluggedEnds(board: Board, h: Hole, checks?: StockChecks): PluggedEnds {
+  const row = board.holes.find((r) => r.id === h.row);
+  if (!row) return { head: false, exit: false };
+  const head = row.plug === true && row.head === 'counterbore';
+  const exit = row.exitPlug === true && row.exitHead === 'counterbore';
+  if (!head && !exit) return { head: false, exit: false };
+  return holeInStock(board, h, checks) ? { head, exit } : { head: false, exit: false };
+}
+
+/** `holePieces(h)` less the plugged counterbores' pieces (the open bore the views and the section draw; fu 1085). The very
+ *  pieces of `holePieces` when nothing is plugged. */
+export function openPieces(board: Board, h: Hole, checks?: StockChecks): readonly Hole[] {
+  const ps = holePieces(h);
+  const pl = pluggedEnds(board, h, checks);
+  if (!pl.head && !pl.exit) return ps;
+  return ps.filter((p) => { const r = pieceRole(p); return !(r === 'head' && pl.head) && !(r === 'exit' && pl.exit); });
 }
 
 /**
