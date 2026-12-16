@@ -1757,7 +1757,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     split pieces; absent when the plane meets no plug; no material read, so `capKey` is not widened): drawn with the cap's outline,
     NEVER in `outline`, so no cap snap point comes from a plug's edge. **The Plans section draws the same glue line (fu 1100 (h)):**
     `drawView`'s `CapDrawing.plugLines` (absent when none) is `plugLines` projected, drawn by `SectionBlock` at a part edge's
-    weight between the visible lines and the heavy cap outline; the hatch runs through the plug (no second hatch).
+    weight between the visible lines and the heavy cap outline. **Every plug's part of the cap, own wood included, is the cap's
+    `plugPieces` (fu 1100 (j))**: present exactly when `plugLines` is, no material read (so `capKey` is not widened), never in
+    `pieces` or `outline`; `drawView` projects it as `CapDrawing.plugPolys`, and `SectionBlock` lays paper over the part's hatch
+    there and hatches the plug as its own piece (`plugHatches`, `sectionView.ts`: the part's hatch at the other angle, or the
+    other spacing at that angle when a cap touching the plug's glue line already uses it).
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the DOCUMENT's own `Units`**
     (`formatLength`/`parseLength` take `Units`; there is no module- or browser-level unit setting, so a background run or a
     sheet formats with its own document). Stored values are inches always; a units switch (`setUnitsDisplay`, one edit,

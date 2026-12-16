@@ -1636,7 +1636,8 @@ src/
 │   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted), EXPLODE_SPREAD/INNER
 │   ├── sectionView.ts    section views on the Plans sheet (fu 256): sectionViewOf (flipped = the proper opposite view), markedView,
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
-│   │                     caps differ; boxes first)
+│   │                     caps differ; boxes first), plugHatches (fu 1100 (j): a plug's hatch, its part's at the other angle; the
+│   │                     other spacing where a cap touching the plug uses that)
 │   ├── section.ts        THE section cut (inv 51; also exports sliceOutline and sliceGeometryKey for the glue seams, fu 562, never caps): Section, validSection (THE judge of a section: the loader's saved views and
 │   │                     the store's setSection, fu 993 (f)), keptBySection (THE side test), sectionPlaneOf, sectionSpan,
 │   │                     (fu 572: no change; the exit counterbore sections through holePieces like the entry head)
@@ -1647,7 +1648,7 @@ src/
 │   │                     the same way, local and leaning, inv 67), unionOutline
 │   │                     (moved to outline.ts and re-exported)
 │   │                     Face biscuit slots (inv 70): capGeometryKey appends biscuitSlotSignature; the bound list and the leaning path subtract faceSlotVoid
-│   │                     A plug in a wood not the part's own (fu 1100 (a)): SectionCap.plugs, by wood (plugPrisms → plugParts over the final pieces, insidePrism → plugCap); absent when none; plugLines: every plug's glue line (own wood too), drawn only, never in outline; drawing.ts projects it as CapDrawing.plugLines, PlanFigure's SectionBlock draws it (.plans-plug-line, fu 1100 (h))
+│   │                     A plug in a wood not the part's own (fu 1100 (a)): SectionCap.plugs, by wood (plugPrisms → plugParts over the final pieces, insidePrism → plugCap); absent when none; plugLines: every plug's glue line (own wood too), drawn only, never in outline; drawing.ts projects it as CapDrawing.plugLines, PlanFigure's SectionBlock draws it (.plans-plug-line, fu 1100 (h)); plugPieces: every plug's part of the cap (own wood too, with plugLines), projected as CapDrawing.plugPolys, hatched by SectionBlock over paper (.plans-plug-ground, .plans-plug; fu 1100 (j))
 │   ├── dimensions.ts     overall + chain dimension values and strings per axis (fitting is panels/planDims.ts)
 │   ├── plans.ts          planAssemblies: what the sheet draws (copies, mirrored parity); `keyed` / pieceKeyed: which trio keys a part
 │   ├── hardwareTree.test.ts  (hardware through the tree: copy, Ungroup merge, Make Unique, repairTree, joinery split)
