@@ -212,6 +212,47 @@ describe('plugFacesMesh: the plug\'s flush face (spec §2)', () => {
     }
   });
 
+  // Fu 1100 (c): a solid plug wood in a SHEET good takes its own wood's face tile (16" along the grain, 6" across) on every face,
+  // the grain along the face's longer side, never the sheet's tiling (plywood's face 24 × 16, its edge's FIT, MDF's 8 × 8).
+  const sheetRow = (face: 'thickness' | 'width' | 'length', extra: Partial<HoleRow> = {}): HoleRow => ({
+    id: 'p', face, from: 'max', diameter: 3 / 16, depth: face === 'thickness' ? 0.5 : 1, along: face === 'length' ? 'width' : 'length',
+    alongFrom: 'min', station: 4, count: 1, pitch: 0, acrossFrom: 'min', inset: face === 'thickness' ? 3 : T / 2,
+    head: 'counterbore', headDiameter: 0.5, headDepth: 0.25, plug: true, plugMaterial: 'walnut', ...extra });
+  /** The plug face's u and v per world inch along the face's long and short in-plane axes, checked over every vertex. */
+  const tiled = (b: Board, normal: V3, long: V3, short: V3, tu: number, tv: number) => {
+    const m = faces(b)[0]!.mesh;
+    const ax = (d: V3) => worldDir(b, d).findIndex((x) => Math.abs(x) > 0.5);
+    const [n, lu, lv] = [ax(normal), ax(long), ax(short)];
+    expect(new Set([n, lu, lv]).size).toBe(3);
+    const count = m.positions.length / 3;
+    expect(count).toBeGreaterThan(0);
+    for (let i = 1; i < count; i += 1) {
+      const dp = (k: number) => m.positions[3 * i + k]! - m.positions[k]!;
+      expect(m.uvs[2 * i]! - m.uvs[0]!).toBeCloseTo(dp(lu) / tu, 6);
+      expect(m.uvs[2 * i + 1]! - m.uvs[1]!).toBeCloseTo(dp(lv) / tv, 6);
+    }
+    return m;
+  };
+  const sheets: [string, Board['posture'], Board['rotation']][] = [];
+  for (const material of ['plywood', 'mdf']) for (const posture of ['flat', 'on-edge', 'upright'] as const) for (const rotation of [0, 90] as const) sheets.push([material, posture, rotation]);
+  it.each(sheets)('a walnut plug in %s (%s, %s°): its own face tile on the top, the edge and the end, in a face-grain slot', (material, posture, rotation) => {
+    const make = (row: HoleRow) => createBoard({ id: 's', name: 'Side', material, length: 30, width: 12, thickness: T, posture, rotation, holes: [row] });
+    for (const [row, normal, long, short] of [
+      [sheetRow('thickness'), [0, 0, 1], [1, 0, 0], [0, 1, 0]],
+      [sheetRow('width'), [0, 1, 0], [1, 0, 0], [0, 0, 1]],
+      [sheetRow('length'), [1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    ] as [HoleRow, V3, V3, V3][]) {
+      const b = make(row);
+      const m = tiled(b, normal, long, short, 16, 6);
+      for (const g of m.groups) expect(faceGrainKinds(b)[g.materialIndex]).toBe('face');
+    }
+  });
+  it('a plug in the part\'s own wood, or a solid wood in a solid part, keeps the face\'s own tiling (grain matched)', () => {
+    // Plywood's own face: 24" along, 16" across; maple's face with a walnut plug: maple's 16 × 6 (one family: the same tiles).
+    tiled(createBoard({ id: 's', name: 'Side', material: 'plywood', length: 30, width: 12, thickness: T, holes: [sheetRow('thickness', { plugMaterial: undefined })] }), [0, 0, 1], [1, 0, 0], [0, 1, 0], 24, 16);
+    tiled(createBoard({ id: 's', name: 'Side', material: 'maple', length: 30, width: 12, thickness: T, holes: [sheetRow('width')] }), [0, 1, 0], [1, 0, 0], [0, 0, 1], 16, 4);
+  });
+
   it('a picked plug wood: the entry is that wood\'s; rows of two woods give two entries', () => {
     expect(faces(side([{ ...ROW, plug: true, plugMaterial: 'walnut' }])).map((e) => e.material)).toEqual(['walnut']);
     const b = side([{ ...ROW, plug: true, plugMaterial: 'walnut' }, { ...ROW, id: 'r2', inset: 4, plug: true }]);

@@ -1765,8 +1765,11 @@ export function plugFacesMesh(board: Board, holes: readonly Hole[], checks?: Sto
   const vecOf = (n: V3): V3 => [n[dims[0]]! * signs[0]!, n[dims[1]]! * signs[1]!, n[dims[2]]! * signs[2]!];
   const woods = new Map<string, { pos: number[]; nor: number[]; uv: number[] }[]>();
   // Fu 1100 (b): a plug is cut across the grain of a board, so its top is LONG grain wherever it sits. On an end-grain face it
-  // takes a face-grain slot and its own plan (`crossGrainPlan`); on a long-grain face the face's own, grain matched.
+  // takes a face-grain slot and its own plan (`crossGrainPlan`); on a long-grain face the face's own, grain matched. Fu 1100 (c):
+  // a plug whose wood is of ANOTHER family than the part's (a picked solid wood in a sheet good) takes its own plan on every face,
+  // its wood's tile, never the sheet's (a sheet's tiles, FIT among them, would stretch or squeeze its grain).
   const kinds = faceGrainKinds(board);
+  const family = grainFamily(board.material);
   const faceSlot = kinds.indexOf('face');
   for (const h of holes) {
     if (!h.head) continue;
@@ -1788,7 +1791,7 @@ export function plugFacesMesh(board: Board, holes: readonly Hole[], checks?: Sto
       let axis = 0;
       for (let i = 1; i < 3; i += 1) if (Math.abs(nw[i]!) > Math.abs(nw[axis]!) + 1e-9) axis = i;
       const material = axis * 2 + (nw[axis]! > 0 ? 0 : 1);
-      const across = kinds[material] === 'end';
+      const across = kinds[material] === 'end' || grainFamily(wood) !== family;
       const at = across
         ? { out: byMaterial[faceSlot]!, plan: crossGrainPlan(wood, axis as Axis, extents), extents, ou, ov }
         : { out: byMaterial[material]!, plan: plans[material]!, extents, ou, ov };
@@ -1808,7 +1811,8 @@ export function plugFacesMesh(board: Board, holes: readonly Hole[], checks?: Sto
 }
 
 /**
- * A plug's top on an END-grain face (fu 1100 (b)): the face-grain tiling of the plug's own wood over the face's two in-plane
+ * A plug's top on an END-grain face (fu 1100 (b)), or on any face of a part of another family (fu 1100 (c): a picked solid wood
+ * in a sheet good): the face-grain tiling of the plug's own wood over the face's two in-plane
  * world axes, the grain (the tile's u) along the face's LONGER extent (a tie keeps the lower axis). Never FIT in practice (no
  * family's face tile is), honoured if one were.
  */
