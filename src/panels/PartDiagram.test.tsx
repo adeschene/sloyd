@@ -1136,6 +1136,23 @@ describe('PartDiagram headed holes (counterbores spec §8)', () => {
       cleanup();
     }
   });
+  it('a head that outruns a through bore (a kept fault) draws no bore wall: 4 lines, none of zero length (fu 577 (2))', () => {
+    // Head walls 2 + the step's two short lines (on the far face) = 4; the bore's two walls would run from the far face to
+    // itself (a1 = a2) and are skipped. A clean through counterbore keeps them: 6.
+    const lens = (extra: Partial<HoleRow>) => {
+      const views = buildDiagrams(createBoard({ length: 30, width: 11.25, thickness: 0.75, cuts: [rabbet], holes: [{ ...row, depth: 'through', ...extra } as HoleRow] }), IMPERIAL);
+      return [...render(<PartDiagram view={views.find((v) => v.key === 'width|min')!} />).container.querySelectorAll('line.cutlist-diagram-hole-side')]
+        .map((l) => Math.hypot(Number(l.getAttribute('x2')) - Number(l.getAttribute('x1')), Number(l.getAttribute('y2')) - Number(l.getAttribute('y1'))));
+    };
+    for (const from of ['max', 'min'] as const) {
+      const outrun = lens({ from, head: 'counterbore', headDiameter: 0.5, headDepth: 1 });
+      expect(outrun, from).toHaveLength(4);
+      expect(outrun.every((d) => d > 1e-6), from).toBe(true);
+      cleanup();
+      expect(lens({ from, head: 'counterbore', headDiameter: 0.5, headDepth: 0.25 }), from).toHaveLength(6);
+      cleanup();
+    }
+  });
 });
 
 describe('PartDiagram far-side counterbore (fu 572, spec §7)', () => {
