@@ -3,6 +3,7 @@ import { isAnyLine } from './types';
 import { worldBodies, type WorldBody } from './drawing';
 import { partGeometry } from './bodies';
 import { insideHole, type Hole } from './holes';
+import { airHoles } from './holeFaults';
 import { inMortiseAir, type MortiseShape } from './mortises';
 import { keptBySection, type Section } from './section';
 import { fromWorld, lineDir, type SnapPoint, type Vec3 } from './snapPoints';
@@ -72,7 +73,8 @@ function clip(w: WorldBody, at: Vec3, u: Vec3, axis: number): [End, End] | null 
 interface Prepared { board: Board; bodies: WorldBody[]; holes: readonly Hole[]; mortises: readonly MortiseShape[] }
 const prepare = (board: Board): Prepared => {
   const g = partGeometry(board);
-  return { board, bodies: worldBodies(board), holes: g.holes, mortises: g.mortises };
+  // A plugged counterbore is wood (fu 1100 (e)): `airHoles` keeps only what the views draw open.
+  return { board, bodies: worldBodies(board), holes: airHoles(board, g.holes), mortises: g.mortises };
 };
 
 function hitsOn(line: AnyLine, p: Prepared): SnapPoint[] {
