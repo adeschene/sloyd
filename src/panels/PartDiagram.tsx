@@ -543,6 +543,28 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           // A HEADED hole (counterbores spec §8): stepped, R walls over the head and r walls past it, or for a countersink the
           // head box's mouth corners joined to the bore's. Drawn in (axial, lateral) and mapped; the mouth is the box end the
           // head opens on (`head.mouth`, from the hole's direction).
+          if (s.head && s.meet && s.exit) {
+            // Heads that MEET (fu 1091, heads-meet spec §3): the head's walls from its mouth to the junction (a countersink's to
+            // its radius there, `meet.end`), the exit's from the far face back to it, and the step there (head side to exit
+            // side) when the radii differ. Nothing in either head's air; a box with no length draws nothing.
+            const h = s.head, x = s.exit;
+            const ax = (b: { h: [number, number]; v: [number, number] }) => (s.axis === 'h' ? b.h : b.v);
+            const lat = (b: { h: [number, number]; v: [number, number] }) => (s.axis === 'h' ? b.v : b.h);
+            const [b0, b2] = ax(s), [e0, e1] = ax(h);
+            const mouthMin = h.mouth.endsWith('min');
+            const a0 = mouthMin ? b0 : b2, a2 = mouthMin ? b2 : b0;
+            const a1 = mouthMin ? e1 : e0;
+            const [L0, L1] = lat(h), [M0, M1] = lat(x);
+            const [n0, n1] = s.meet.end ? lat(s.meet.end) : [L0, L1];
+            const pt = (a: number, l: number): [number, number] => (s.axis === 'h' ? [X(a), Y(l)] : [X(l), Y(a)]);
+            const seg: [[number, number], [number, number]][] = [
+              [pt(a0, L0), pt(a1, n0)], [pt(a0, L1), pt(a1, n1)], [pt(a2, M0), pt(a1, M0)], [pt(a2, M1), pt(a1, M1)],
+            ];
+            if (s.meet.step) seg.push([pt(a1, n0), pt(a1, M0)], [pt(a1, n1), pt(a1, M1)]);
+            return seg.filter(([[x1, y1], [x2, y2]]) => Math.hypot(x2 - x1, y2 - y1) > 1e-9).map(([[x1, y1], [x2, y2]], i) => (
+              <line key={`${s.row}:${s.index}:${si}:m${i}`} className="cutlist-diagram-hole-side" x1={x1} y1={y1} x2={x2} y2={y2} />
+            ));
+          }
           if (s.head) {
             const h = s.head;
             const ax = (b: { h: [number, number]; v: [number, number] }) => (s.axis === 'h' ? b.h : b.v);
