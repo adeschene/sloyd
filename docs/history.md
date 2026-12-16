@@ -9771,3 +9771,15 @@ given the stock checks, a culled ring). Three older fixtures used the now-plugge
 open geometry. One more madge cycle accepted (310 to 311; no guard in the repo). Full suite 755 files / 20778 + 3 todo; build
 clean. Browser 7/7 on dev, Plans judged from `drawView`'s data because the dialog's drawings are too small to read in a
 screenshot. Residue fu 1100 (record-only). Merged `acb10e18`, DEPLOYED as `index-BsJdGlJ2.js`; verified by curl.
+
+## fu 1100 (e): a plug is wood to guide hits and snaps (2026-12-16)
+
+With nothing asked-for open, the user picked fu 1100 (e) from Claude's list. Round 1085 drew a plug filled, but the two "is this
+point air?" readers, guide-line face hits (`lineFaces.ts`) and the stock probe behind the lattice and pocket snaps (`cuts.ts`
+`stockProbe`), still tested `insideHole` against the whole hole, counterbore included. `airHoles` (`holeFaults.ts`) replaces a
+hole with a plugged end by its `openPieces` through the same decider (`pluggedEnds`), gated by `hasPlugs`. Tests in
+`plugDrawn.test.ts`, mutation-tested (the stock gate, the exit clause, the whole hole dropped); an advisor review asked for the
+held-point case, pinned by a store test (a held guide hit on the plug face is dropped when the plug is unticked), itself
+mutation-tested. One more madge cycle (311 to 312) accepted. Browser 5/5: a guide down the exact axis shows nothing new (the
+hole's mouth centre was always a snap), so the check used a guide 0.15" off the axis. Merged `8e26773c`, DEPLOYED as
+`index-FGarVpU1.js`; verified by curl.
