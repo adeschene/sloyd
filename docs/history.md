@@ -9792,3 +9792,16 @@ hidden lines on or off, from below, from above and through a flipped section. Pi
 gained the line-count test its entry asked for (4 lines on an outrun head, none zero-length); the existing fu 576 position test
 had stayed green with the guard removed. Bundle unchanged (`index-FGarVpU1.js`): nothing to deploy. fu 1091 (heads that meet:
 step rings in the other head's air) stays open; it touches the viewport and wants a browser check.
+
+### 2026-12-16 — heads that meet drawn as their true shape (fu 1091; merge `707cc190`, DEPLOYED, `index-B5pjA7lB.js`)
+
+The user: "go ahead with 1091". Measuring first showed more than the entry named: beside the step rings in the other head's air and
+the floor snap at a floor that isn't there, the mesh had 96 open edges in every meeting case (a gap you could see through when the
+radii differed), the part diagram drew both heads whole and overlapping, and its face views drew an 11/32" bore circle that no longer
+exists. Claude asked how far to go; the user chose "True shape everywhere". ONE decider, `headsMeet` (`holes.ts`), returns the union's
+`near`/`far` pieces, the junction `at`, a `step` (facing the wider side's mouth) or a countersink `crease`; equal cylinders are one
+wall. Every drawing and snapping reader takes it; `holePieces`, faults and joinery keep the stored pieces. This revises fu 572's
+"two walls only / each closed" (its spec §7 amended). Every test mutated red but one (the shared junction ring survives under
+Float32; recorded as defensive). Browser 6/6 on dev; the user judged the sections by eye ("Sections look right; merge and deploy").
+Full suite 756 files / 20838 + 3 todo, 4 `curvesPerf` timing guards red under load (34/34 alone twice). No schema change; rollback to
+`8e26773c` free. Verified by curl: sha256 local = edge = in-network, old bundle 404, CSP intact.
