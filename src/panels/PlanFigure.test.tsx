@@ -219,6 +219,20 @@ describe('section views (fu 256)', () => {
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Front cut 127 mm from the back');
   });
 
+  it('SectionBlock: a plug\'s glue line between the visible lines and the heavy outline (fu 1100 (h)); none unplugged', () => {
+    const row: HoleRow = { id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 4, acrossFrom: 'min', inset: 1, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8 };
+    const part = (rows: HoleRow[]) => createBoard({ id: 'p', length: 30, width: 12, thickness: 0.75, holes: rows });
+    const cut = { axis: 'side', at: 2, flip: false } as const;
+    const a = render(<SectionBlock parts={[part([{ ...row, plug: true }])]} section={cut} units={IMPERIAL} scale={10} exploded={false} />);
+    const order = [...a.container.querySelectorAll('svg.plans-figure > path')].map((n) => n.getAttribute('class'));
+    expect(order.filter((c) => c === 'plans-plug-line')).toHaveLength(1);
+    expect(order.indexOf('plans-plug-line')).toBeGreaterThan(order.indexOf('plan-visible'));
+    expect(order.indexOf('plans-plug-line')).toBeLessThan(order.indexOf('plans-cap-outline'));
+    a.unmount();
+    const b = render(<SectionBlock parts={[part([row])]} section={cut} units={IMPERIAL} scale={10} exploded={false} />);
+    expect(b.container.querySelector('path.plans-plug-line')).toBeNull();
+  });
+
   it('the section is drawn at the trio scale', () => {
     const parts = [shelf];
     const scale = trioScale(parts);

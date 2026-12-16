@@ -1447,6 +1447,7 @@ select.input { cursor: pointer; }
 .plans-figure .plans-cap-ground { fill: var(--surface); stroke: none; }
 .plans-figure .plans-cap { stroke: none; }
 .plans-figure .plans-cap-outline { stroke-width: 2.5; }
+.plans-figure .plans-plug-line { stroke-width: 1.5; } /* fu 1100 (h): a plug's glue line on the cut, a part edge's weight */
 .plans-figure .plans-hatch-line { stroke-width: 0.75; }
 
 /* `.cutlist-sheet` is the printable modal itself — every class this round adds

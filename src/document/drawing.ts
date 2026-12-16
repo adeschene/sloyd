@@ -54,7 +54,8 @@ export type P2 = [number, number];
  *  not undefined, on every other segment, so a featureless part's drawing is byte-for-byte what it was. */
 export interface Seg2 { a: P2; b: P2; part: string; feature?: string }
 /** A part's section cap on paper (section views spec §3.1): the cut faces' pieces, projected, and their outline. */
-export interface CapDrawing { part: string; polys: P2[][]; outline: Seg2[] }
+/** `plugLines` (fu 1100 (h)): the glue line round every plug the cut meets (`SectionCap.plugLines`, projected); absent when none. */
+export interface CapDrawing { part: string; polys: P2[][]; outline: Seg2[]; plugLines?: Seg2[] }
 /** `caps`: present only when drawn with a section, so a section-less drawing is byte-for-byte what it was. `seams` (glue
  *  seams spec §6, fu 562): a stored glue-up's VISIBLE seam spans (hidden ones are not drawn), present only when there is one. */
 export interface Drawing { visible: Seg2[]; hidden: Seg2[]; bounds: { min: P2; max: P2 }; caps?: CapDrawing[]; seams?: Seg2[] }
@@ -596,6 +597,7 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       part: b.id,
       polys: cap.pieces.map((poly) => poly.map(proj)),
       outline: cap.outline.map(([p, q]) => ({ a: proj(p), b: proj(q), part: b.id })),
+      ...(cap.plugLines ? { plugLines: cap.plugLines.map(([p, q]) => ({ a: proj(p), b: proj(q), part: b.id })) } : {}),
     });
   }
   return withSeams({ visible, hidden, bounds, caps });

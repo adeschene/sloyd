@@ -124,3 +124,27 @@ describe('drawView with a section', () => {
     expect(drawView([b], SIDE, undefined, { section: { axis: 'front', at: 22, flip: false } }).caps).toEqual([]);
   });
 });
+
+// fu 1100 (h): the glue line round every plug on the Plans section (the viewport's `plugLines`, projected).
+describe('drawView with a section: the plug glue line (fu 1100 (h))', () => {
+  // 30 x 12 x 3/4, a 3/16 through bore with a 3/8 x 3/8 counterbore from the top at x = 2, z = 1 (plugDrawn.test.ts's ROW).
+  const ROW = { id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 4, acrossFrom: 'min', inset: 1, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8 } as const;
+  const side = (rows: Board['holes']) => createBoard({ id: 's', name: 'Side', length: 30, width: 12, thickness: 0.75, holes: rows });
+  const AT: Section = { axis: 'side', at: 2, flip: false };   // through the hole's axis
+  const capOf = (b: Board, s: Section) => drawView([b], SIDE, undefined, { section: s }).caps![0]!;
+  it('a plugged counterbore: the head rectangle\'s perimeter, own wood and picked wood alike', () => {
+    const own = capOf(side([{ ...ROW, plug: true }]), AT);
+    expect(total(own.plugLines!)).toBeCloseTo(4 * (3 / 8), 5);
+    expect(own.plugLines!.every((s) => s.part === 's')).toBe(true);
+    expect(capOf(side([{ ...ROW, plug: true, plugMaterial: 'walnut' }]), AT).plugLines).toEqual(own.plugLines);
+  });
+  it('plugLines is the cap\'s only new key (polys and outline as before)', () => {
+    const b = side([{ ...ROW, plug: true }]);
+    const withSection = capOf(b, AT);
+    expect(Object.keys(withSection).sort()).toEqual(['outline', 'part', 'plugLines', 'polys']);
+  });
+  it('no plugLines key: an unplugged row, and a plane that misses the plug', () => {
+    expect('plugLines' in capOf(side([ROW]), AT)).toBe(false);
+    expect('plugLines' in capOf(side([{ ...ROW, plug: true }]), { axis: 'side', at: 10, flip: false })).toBe(false);
+  });
+});
