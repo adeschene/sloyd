@@ -2235,7 +2235,7 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   lines stay depth-tested, and outside X-ray `featureLines` takes exactly the edges' material (SM-R16). Amended by fu 830: a hole that
   `drawsVoid` has its rims in a third set, `holeLines`, always depth-tested; in X-ray the selected, unfaded part draws those holes as
   faint voids (`holeVoidGeometry`; `GreaterDepth`, no depth write, a -1/-4 polygon offset, `BackSide`, `XRAY_VOID_RENDER_ORDER` -2
-  before the faded parts; never picked, no shadow, section-clipped). A faulted hole's rims stay in `featureLines`. A selected part's LINE colour
+  before the faded parts; never picked, no shadow, section-clipped). A faulted hole's rims stay in `featureLines`. A FADED part's drawn halves (splines, keys, loose tenons) draw at `FADED_HALF_RENDER_ORDER` -1.5 (fu 1103): after the voids, before every faded part, so a part seen straight on never hides its own halves by the depth sort. A selected part's LINE colour
   (edges, feature lines, cap outline) is `edgeContrast.ts` `selectedEdgeColor(color)`, dark or light by WCAG contrast with the wood;
   `SELECTED` stays the emissive glow only (SM-R15).
 - **`Viewport.tsx`**: the projection swap re-frames only once `controls.object === camera`,
