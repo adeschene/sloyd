@@ -223,9 +223,10 @@ describe('holeVoidGeometry of a dipping cam pair (fu 599)', () => {
 });
 
 /*
- * fu 1098 (e): a clean OPEN notch draws its void, cut back to the stock at the edge it opens through and left open there.
- * Bounds from outside the emitter: the open side's four boundary edges (two cap chords, two wall seams) are each used once,
- * every other edge twice; the volume is the clipped n-gon's own shoelace area (clipped here, in the test) times the depth.
+ * fu 1098 (e): a clean OPEN notch draws its void, cut back to the stock at the edge it opens through and CLOSED there by the
+ * face on the edge plane (the ghost draws only back faces, so an open side dropped part of the ghost at some angles: the
+ * user's eye, 2026-12-16). Bounds from outside the emitter: every edge used twice, some triangles lie on the edge plane;
+ * the volume is the clipped n-gon's own shoelace area (clipped here, in the test) times the depth.
  */
 const notchRow = (over: Partial<HoleRow> = {}): HoleRow => ({ ...ROW, id: 'n', diameter: 1, acrossFrom: 'min', inset: 0.25, open: true, ...over });
 /** The n-gon of radius r about (cx, cy), clipped to y ≥ 0, by its own shoelace area: the holeRing phase is read from the ring. */
@@ -246,16 +247,16 @@ describe('holeVoidGeometry of an open notch (fu 1098 (e))', () => {
     ['stopped', {}],
     ['through', { depth: 'through' }],
     ['a half-hole (centre on the edge)', { inset: 0 }],
-  ])('%s: drawn, open on the edge side only (four edges used once), inside the stock', (_, over) => {
+  ])('%s: drawn, closed (on the edge plane too), inside the stock', (_, over) => {
     const b = withRows([notchRow(over)]);
     const h = partGeometry(b).holes[0]!;
     expect(drawsVoid(b, h)).toBe(true);
     const g = geo(b);
-    const uses = edgeUses(g);
-    expect(uses.filter((n) => n === 1).length).toBe(4);
-    expect(uses.filter((n) => n !== 1).every((n) => n === 2)).toBe(true);
+    expect(edgeUses(g).every((n) => n === 2)).toBe(true);
     const [ex, ey, ez] = boardExtents(b);
     const a = g.getAttribute('position').array as ArrayLike<number>;
+    // The closing face: triangles wholly on the edge plane (a flat part's width is local z; acrossFrom 'min': z = -ez/2).
+    expect(tris(g).some((t) => [2, 5, 8].every((i) => Math.abs(t[i]! + ez / 2) < 1e-6))).toBe(true);
     for (let i = 0; i < a.length; i += 3) {
       expect(Math.abs(a[i]!)).toBeLessThanOrEqual(ex / 2 + 1e-6);
       expect(Math.abs(a[i + 1]!)).toBeLessThanOrEqual(ey / 2 + 1e-6);
@@ -265,16 +266,8 @@ describe('holeVoidGeometry of an open notch (fu 1098 (e))', () => {
   it("signed volume: the clipped n-gon's area times the depth", () => {
     const b = withRows([notchRow()]);
     const h = partGeometry(b).holes[0]!;
-    // The surface is OPEN on the edge side, so the divergence sum depends on its origin: taken ON the open face's plane (a
-    // vertex of an edge used once), the missing face adds nothing and the sum is the solid's volume.
-    const g = geo(b);
-    const t = tris(g);
-    const k = (t: number[], i: number) => [t[3 * i]!, t[3 * i + 1]!, t[3 * i + 2]!].map((x) => Math.round(x * 1e6)).join(',');
-    const count = new Map<string, number>();
-    for (const x of t) for (let i = 0; i < 3; i += 1) { const e = [k(x, i), k(x, (i + 1) % 3)].sort().join('|'); count.set(e, (count.get(e) ?? 0) + 1); }
-    const o = [...count].find(([, c]) => c === 1)![0].split('|')[0]!.split(',').map((x) => Number(x) / 1e6);
-    const v = t.reduce((sum, x) => {
-      const [ax, ay, az, bx, by, bz, cx, cy, cz] = x.map((c, i) => c - o[i % 3]!) as [number, number, number, number, number, number, number, number, number];
+    const v = tris(geo(b)).reduce((sum, x) => {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = x as [number, number, number, number, number, number, number, number, number];
       return sum + (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
     }, 0);
     expect(Math.abs(v - clippedArea(holeRing(h, 0)) * 0.5) / (clippedArea(holeRing(h, 0)) * 0.5)).toBeLessThan(1e-5);

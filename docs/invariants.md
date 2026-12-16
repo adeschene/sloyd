@@ -1648,8 +1648,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     stock too, `openHole.meets.test.ts`). The one reader that compares against OTHER parts, D4.3's `holeAgainst`, reads a
     notch's box cut back to the part along its edge (`notchClipped`, fu 1098): its air reaches nothing. In X-ray a clean notch
     (no fault of its own) draws its void (`drawsVoid`, fu 1098 (e)): one piece cut back to the stock at its edge (`notchVoid`,
-    the kept arcs between `notchLines`' crossings), OPEN across the edge (its open side is air), both caps kept; its rims go with
-    the clean holes' (depth-tested).
+    the kept arcs between `notchLines`' crossings), CLOSED on the edge's plane by the walls' wrap-around quad, both caps kept
+    (the ghost draws only back faces, so a piece left open there lost part of itself from some angles: the user's eye,
+    2026-12-16); its rims go with the clean holes' (depth-tested).
     **A REAMED (TAPERED) row (fu 449, schema 70):** `HoleRow.taper` is the INCLUDED angle in degrees (0 < θ ≤ 20, `validTaper`),
     kept only on a `taperPlain` row (no head, exit head, point or open; a tilt allowed; never half of a cam pair: the store refuses with
     `TAPER_NOT_PLAIN`). `diameter` is the MOUTH's. The instance carries the derived slope `Hole.taper = tan(θ/2)` (never `tip`: every

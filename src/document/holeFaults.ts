@@ -451,7 +451,7 @@ export interface VoidPiece { walls: readonly [readonly V3[], readonly V3[]]; cap
  * crossing facet whole, R9, but one piece across the floor would not be convex), so the two mouth chords the floor
  * crosses are the only rim segments that are not void edges: each is two (through its M).
  *
- * An open notch (fu 1098 (e)) is one piece cut back to the stock and open across its edge (`notchVoid`).
+ * An open notch (fu 1098 (e)) is one piece cut back to the stock and closed on its edge's plane (`notchVoid`).
  */
 export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly VoidPiece[] {
   const e = cutEntry(board, h);
@@ -519,7 +519,7 @@ export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly 
     }
     return [...headPieces, { walls: [boreMouth, boreFar], caps: [...mouthCap, { outer: boreFar }] }];
   }
-  // An open notch (fu 1098 (e)): its one piece cut back to the stock at the edge it opens through, open there.
+  // An open notch (fu 1098 (e)): its one piece cut back to the stock at the edge it opens through, closed on that plane.
   const notch = openNotch(board, h);
   if (notch) return [notchVoid(board, h, notch)];
   const mouth = holeRing(h, 0);
@@ -534,8 +534,9 @@ export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly 
 /**
  * An open notch's void (fu 1098 (e)): the bore's piece cut back to the stock at the edge it opens through (`openNotch`). Its
  * mouth and far rings become the kept ARCS, each from the crossing where it enters the stock to the one where it leaves (the
- * crossings `notchLines` draws), and the piece is `open` across that chord: the notch's open side is air, no wall. Both caps
- * are kept (each arc closed by its chord: convex, fanned). An open notch is untilted, so the far ring is the mouth's
+ * crossings `notchLines` draws), and the piece is CLOSED across those chords by the walls' wrap-around quad, a face on the
+ * edge's plane where the void meets the air (the ghost draws only back faces: open there, it lost part of itself from some
+ * angles, the user's eye 2026-12-16). Both caps are kept (each arc closed by its chord: convex, fanned). An open notch is untilted, so the far ring is the mouth's
  * translate along the axis, which lies in the edge's plane: both arcs keep the same vertices, index-aligned. A ring vertex ON
  * the plane (within HOLE_EPS, as `crossedEdges`) is kept and takes no crossing beside it.
  */
@@ -566,7 +567,9 @@ function notchVoid(board: Board, h: Hole, edge: { dim: Dimension; side: CutFrom 
   };
   const mouth = arc(holeRing(h, 0));
   const far = arc(holeRing(h, h.depth));
-  return { walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }], open: true };
+  // CLOSED: the walls' wrap-around quad (mouth's ends to far's ends) is the face on the edge plane, where the notch meets the
+  // air. The ghost draws only BACK faces, so an open side dropped part of it from some angles (the user's eye, 2026-12-16).
+  return { walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] };
 }
 
 /** `holeVoid`'s pieces of a cam pair touching or dipping into the cam's floor (fu 599; the layout is `holeVoid`'s doc). */
