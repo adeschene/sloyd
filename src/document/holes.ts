@@ -530,6 +530,59 @@ function piecesOf(h: Hole, freeze: boolean): Hole[] {
   return freeze ? out.map(freezePiece) : out;
 }
 
+/**
+ * Heads that MEET (fu 1091, heads-meet spec §2): THE decider of what an exit row's void looks like when its bore has no length
+ * (entry reach + exit reach ≥ the face dimension: a kept `too-deep`). The void is the UNION of the entry head and the exit;
+ * along the axis (t from the entry face, 0, to the far face, `h.depth`) it is `near` (the entry head cut to `at`; a
+ * countersink's `tip` becomes its radius there) then `far` (the exit cut to `h.depth − at`, from the far face). Either is null
+ * when it has no length (a head that swallows the other end). `step`: the floor annulus at `at` when the radii there differ,
+ * facing the wider side's mouth. `crease`: a cone meeting the exit's wall at its own radius (one ring, no step). Two
+ * cylinders of one radius: one smooth wall, no ring. Null for every other hole. `holePieces` is unchanged: every judging
+ * reader keeps the stored pieces; this is what is drawn and snapped (rims, drawings, the mesh, the X-ray, the diagram, snaps).
+ */
+export interface HeadsMeet {
+  near: Hole | null;
+  far: Hole | null;
+  at: number;
+  step: { outer: number; inner: number; toward: 'entry' | 'exit' } | null;
+  crease: boolean;
+}
+export function headsMeet(h: Hole): HeadsMeet | null {
+  if (!h.head || !h.exit || h.depth - h.head.reach - h.exit.reach > HOLE_EPS) return null;
+  const ps = holePieces(h);
+  const head = ps.find((p) => pieceRole(p) === 'head')!;
+  const exit = ps.find((p) => pieceRole(p) === 'exit')!;
+  const T = h.depth;
+  const R1 = head.radius;
+  const R2 = exit.radius;
+  const b = Math.max(T - exit.depth, 0);   // the exit's floor
+  const tip = head.tip;
+  const c = (t: number) => (tip === undefined ? R1 : R1 + ((tip - R1) * t) / head.depth);
+  // A counterbore: the wider head's floor (equal: the exit's). A countersink: the exit's floor while the cone is no wider
+  // than R₂ there, else where the cone narrows to R₂ (inside its reach: the exit is wider than the bore, `exit-not-wider`).
+  const at = tip === undefined
+    ? (R1 > R2 ? Math.min(head.depth, T) : b)
+    : (c(b) <= R2 ? b : Math.min((head.depth * (R1 - R2)) / (R1 - tip), T));
+  const near: Hole | null = at > HOLE_EPS ? { ...head, depth: at, reach: at, ...(tip !== undefined ? { tip: c(at) } : {}) } : null;
+  const far: Hole | null = T - at > HOLE_EPS ? { ...exit, depth: T - at, reach: T - at } : null;
+  const rn = c(at);
+  const step = near && far && Math.abs(rn - R2) > HOLE_EPS
+    ? { outer: Math.max(rn, R2), inner: Math.min(rn, R2), toward: rn > R2 ? 'entry' as const : 'exit' as const }
+    : null;
+  return { near, far, at, step, crease: tip !== undefined && near !== null && far !== null && step === null };
+}
+
+/** The rings a heads-meet union draws (fu 1091, spec §3), at `n` segments, index-aligned (vertex k at one angle): `entry` on the
+ *  entry face and `exit` on the far face (each the piece that reaches that face), and `junction`, the creases at `at`: a step's
+ *  two rings (the near piece's end, then the far piece's), a crease's one, or none for one smooth wall. */
+export function headsMeetRings(m: HeadsMeet, n = HOLE_SEGMENTS): { entry: V3[]; exit: V3[]; junction: V3[][] } {
+  const { near, far } = m;
+  const entry = near ? holeRing(near, 0, n) : holeRing(far!, far!.depth, n);
+  const exit = far ? holeRing(far, 0, n) : holeRing(near!, near!.depth, n);
+  const junction = m.step ? [holeRing(near!, near!.depth, n), holeRing(far!, far!.depth, n)] : m.crease ? [holeRing(far!, far!.depth, n)] : [];
+  return { entry, exit, junction };
+}
+
 /** A whole hole that is more than one piece: headed, or pointed (pointed bottoms spec §7). */
 const multi = (h: Hole): boolean => h.head !== undefined || h.point !== undefined;
 
@@ -1314,6 +1367,12 @@ export function holeRims(h: Hole): [V3, V3][] {
     // Pointed bottoms spec §7: the mouth and the crease where the wall meets the cone; no ring at the apex. A tilted
     // pointed hole's rims are its flat ones below (the mouth and the bottom disc's ring; tilted-point spec §3).
     return [holeRing(h, 0), holeRing(h, h.depth)].flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]));
+  }
+  const meet = headsMeet(h);
+  if (meet) {
+    // Heads that meet (fu 1091): the union's rings only, never a piece's end inside the other's air.
+    const { entry, exit, junction } = headsMeetRings(meet);
+    return [entry, exit, ...junction].flatMap(closedSegs);
   }
   if (h.head) {
     // Every piece's rims; a countersink's cone ends on the bore's mouth ring (the same points), drawn once.
