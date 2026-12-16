@@ -101,7 +101,10 @@ into is the real opening it already is (the part's mesh has its holes cut, inv 5
   faintly (accepted; noted for the browser check).
 - **A faulted hole (`holeInStock` false) draws no void and keeps its rim lines on top**, as today. Its real walls are clipped to
   the stock while a ghost would not be, and the part of the void in air would show wherever the part's wood is in front of it
-  (the original sentence here, "invisible by construction", was wrong).
+  (the original sentence here, "invisible by construction", was wrong). *Amended 2026-12-16 (fu 1098 (e), merge `c76e8d5b`): a
+  clean OPEN notch (`openNotch`, no fault of its own) is not faulted and draws its void, cut back to the stock at its edge and
+  CLOSED on that plane (`notchVoid`): the ghost draws only back faces, so a piece left open there lost part of itself from some
+  angles (the user's eye). A faulted notch (a corner) still draws none.*
 - **Inert.** The ghost is never picked or snapped (`raycast` null, not tagged a part mesh), casts and receives no shadow.
 - **What else the depth test sees.** Anything OPAQUE drawn before it counts as "in front": other selected parts (intended:
   their wood hides the hole too), guide and axis lines. A guide line crossing a hidden bore gets the faint tint over its own

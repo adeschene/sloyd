@@ -1090,7 +1090,8 @@ src/
 │   │                     end miter, exactly one reached cut (fu 828), every generator crossing inside the depth; off-flat then judges every OTHER angle cut over the
 │   │                     bore's WOOD piece, squareEntryOffFlat), cutMouthT, slideToCut (a reamed bore's along its generator, fu 1099 (e)), cutHoleRims, holeVoid (fu 830: a hole's void as convex pieces of the rims' OWN
 │   │                     rings and caps — an annulus at a counterbore's step, none where a countersink meets its bore or a cam bolt meets its
-│   │                     cam; X-ray's ghost reads it); offFlat's `skip` (the entered cut's run is air);
+│   │                     cam; an open notch's one piece cut back to the stock at its edge and CLOSED on that plane, `notchVoid`, fu 1098 (e); X-ray's ghost
+│   │                     reads it); offFlat's `skip` (the entered cut's run is air);
 │   │                     intoCurve: a hole meeting a curve's waste is a breaks-out carrying `curve` (not `edge`); a round
 │   │                     tenon's square-span view curves are skipped (its own meets-feature judges a hole in its zone)
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,

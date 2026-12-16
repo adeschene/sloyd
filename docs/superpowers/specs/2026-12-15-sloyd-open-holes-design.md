@@ -18,7 +18,8 @@ into, stopped or through, and is drawn, sectioned, snapped to and printed as the
 
 **Non-goals (each a follow-up if wanted):** a hole on the joint line between two parts (two parts sharing one hole); an open hole
 that is tilted, headed (counterbore or countersink), pointed or far-side counterbored; an open hole that crosses two edges (a
-corner); the X-ray void of an open hole (drawn as a faulted hole's is today: none, its rims on top); Generate and Refine authoring
+corner); the X-ray void of an open hole (drawn as a faulted hole's is today: none, its rims on top; *Amended 2026-12-16: built as fu
+1098 (e), merge `c76e8d5b`: a clean notch's void cut back to the stock and closed on its edge plane*); Generate and Refine authoring
 `open` (`DESIGN_SCHEMA`, fu 322); the conservative over-reports in §6.
 
 **Anti-goals:** any document without `open` changing in meaning, drawing or wording (byte for byte but `version`); an accidental
@@ -83,7 +84,7 @@ hole that crosses its edge ("an open notch" below):
 |---|---|---|
 | `grainTiling.ts` `faceTriangles` / `mortisedFace` | entry and side faces cut by `minusPrism` (right shape, T-junctions) | none in v1 (*Claude's call*: the fan is the shape; if the browser check shows cracks, splice the two crossing points as `notchOf` does for a mortise step) |
 | `holeMesh` | wall, floor clipped to the bodies | none |
-| `holeVoids.ts` `drawsVoid` | false: no X-ray void | none (non-goal) |
+| `holeVoids.ts` `drawsVoid` | false: no X-ray void | none (non-goal). *Amended 2026-12-16 (fu 1098 (e), merge `c76e8d5b`): a clean notch draws its void (`notchVoid`)* |
 | `cutHoleRims` / `holeRims` → BoardMesh `rims` | FULL rings, the arc in air drawn | clip every rim segment of an open notch to the stock box (the `mortiseLines` precedent: `stockPlanes` + `clipSegment`) |
 | `partGeometry(b).edges` (bodies.ts) | the stock edge runs straight across the mouth, on the entry face and the side face | cut each body edge where it passes through an open notch's prism (the `withoutRunOutSlots` precedent), and ADD the notch's side-face lines: the two segments along the axis at the chord ends, from the entry face to the floor (or to the far face if through), and, stopped, the floor's chord on the side face |
 | `sectionCaps` | outline from the pieces' union | none (degrades right) |
