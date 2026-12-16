@@ -131,6 +131,9 @@ src/
 │   │                     [Point, Point] segments: N − 1 planes across the grain dividing the CORE equally, each sliced by section.ts'
 │   │                     sliceOutline and clipped to the core along the grain; cached by sliceGeometryKey, N and the core (never position).
 │   │                     seamAcross(part): the axis the seams divide (the one table; read by capSnaps.ts' seam points, fu 1075).
+│   │                     bandGlueLines(part, bandTypes) (fu 1098 (b)): THE DRAWN band glue lines: banding.ts' glueLines decides, each run
+│   │                     line is the seam plane sliced the same way within the decided run (never across air, inv 16); read by drawing.ts
+│   │                     and BoardMesh, never glueLines; cached by sliceGeometryKey and the decision.
 │   ├── lean.ts           the ONE home of the lean math (splayed legs §3.3): slopes ↔ degrees, resultant, sightline;
 │   │                     leanMap (rotation about the top-face centre; apply/applyDir/inverse/inverseDir on WORLD points of the
 │   │                     pre-lean placement; null for no or zero lean), worldSlopes, chooseFace, seamFree, leanFlip (mirrors),
@@ -1263,7 +1266,7 @@ src/
 │   │                     `endModesOf`: Mitred only where a mitre can be cut, fu 419; a mitre at `atan(n / t)`), tapeRuns (true arcs; a corner arc shared by two taped sides half each), bandFaults
 │   │                     (needs-straight, no-side, too-thick, tape-narrow) / bandFaultText, bandsMeetAtCorner (THE corner-words and
 │   │                     Corners-select rule), cutStock (core copies, `bands: []`), stripBoard, stripId, bandSignature; memoised per
-│   │                     (part, band types), deep-frozen; glueLines (chunk 2: THE glue-line geometry, board-local, per corner rule);
+│   │                     (part, band types), deep-frozen; glueLines (chunk 2: THE glue-line geometry, board-local, per corner rule; the DECISION: drawn through glueSeams.ts' bandGlueLines, fu 1098 (b));
 │   │                     visibleRun(part, side, t) (joinery-features chunk 3, P12: THE visible run from the stored rectangular cuts — a
 │   │                     cut through the thickness and through the band at a run end shortens it; memoised per part, side and t, frozen),
 │   │                     read by strips, tapeRuns (line chords clipped, arcs whole) and glueLines (F1: nothing after give-way, nothing);

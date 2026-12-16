@@ -1,6 +1,6 @@
 # Sloyd — a notch through an edge band (fu 1098 (b))
 
-Status: DRAFT, for the user's approval (design and wording). Amends the open holes spec (2026-12-15) §4.
+Status: APPROVED by the user 2026-12-16 ("Design and wording approved, build it yourself"); BUILT on branch `banded-notch-1098b`. Amends the open holes spec (2026-12-15) §4.
 
 ## 1. What was measured (2026-12-16, scratch test on `2c964577`, removed)
 
