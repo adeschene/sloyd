@@ -65,7 +65,7 @@ describe('band glue lines drawn only on wood (fu 1098 (b))', () => {
     const lines = bandGlueLines(front({ holes: [{ ...PULL, depth: 'through' }] }), TYPES);
     expect(lines.some((s) => covers(s, T, 9) || covers(s, 0, 9))).toBe(false);
     expect(walls(lines).length).toBe(2);
-    expect(walls(lines).every((s) => near(Math.abs(s.a.thickness - s.b.thickness), T))).toBe(true);
+    expect(walls(lines).every((s) => near(s.b.thickness - s.a.thickness, T))).toBe(true);   // each runs UP its wall
   });
   it('a mid-run rect notch (accepted before this round, its line drawn through air): stops at the notch both faces, two walls', () => {
     const lines = bandGlueLines(front({ cuts: [NOTCH] }), TYPES);

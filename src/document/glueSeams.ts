@@ -106,7 +106,7 @@ function sliceRun(part: Board, g: GlueLine): GlueLine[] | null {
     let [p, q] = [fix(c[0]), fix(c[1])];
     const flatR = Math.abs(p[ri]! - q[ri]!) <= SNAP_EPS;
     if (flatR && (p[ri] === lo || p[ri] === hi)) continue;                     // a wall at a run end: never drawn
-    if (p[ri]! > q[ri]! || (flatR && p[ti]! > q[ti]!)) [p, q] = [q, p];       // along the run, or up a wall
+    if (flatR ? p[ti]! > q[ti]! : p[ri]! > q[ri]!) [p, q] = [q, p];           // up a wall, or along the run
     segs.push([p, q]);
   }
   // Faces first (thickness 0, then the part's), then walls and floors by place. `sliceOutline` returns its outline merged
