@@ -488,6 +488,8 @@ export const SectionBlock = memo(function SectionBlock({ parts, section, units, 
               style={{ fill: `url(#${CSS.escape(`${pid}-h${hatch.get(c.part)}`)})` }} d={polysPath(c.polys, map)} />
           ))}
           <Lines d={d} map={map} hidden={false} />
+          {/* The glue line round each plug (fu 1100 (h)): a part edge's weight over the hatch, under the heavy cap outline. */}
+          {caps.map((c) => c.plugLines && <path key={`p${c.part}`} className="plans-plug-line" d={pathOf(c.plugLines, map)} />)}
           {caps.map((c) => <path key={`o${c.part}`} className="plans-cap-outline" d={pathOf(c.outline, map)} />)}
         </svg>
         {note}

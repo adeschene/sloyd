@@ -27,4 +27,6 @@ the rail at x = 4 (between its holes) no `plugs` key.
 
 | 6 | After the user's eye ("no way to see the same-colour plugs"): `plugLines`. Shelf, Front view, Front section at z = 2-3/4" | a thin line round each of the six plugs, the three own-wood ones included | PASS. The three maple plugs on the right each outlined on the uniform cap; the walnut ones outlined too (`/tmp/claude-chrome-screenshots-5GJ744/screenshot-1797406517673-8.png`) |
 
+| 7 | fu 1100 (h): the same project's Plans, Section A–A (Front cut 2-3/4") | a rectangle round each of the six plugs on the shelf's hatched cut, the hatch running through, the bore below each | PASS. In the page: one `path.plans-plug-line` (all six plugs). By eye on an enlarged copy of the figure (removed after): the three walnut plugs (`/tmp/claude-chrome-screenshots-5GJ744/screenshot-1797408648129-10.png`) and the three maple ones (`…-1797408656335-11.png`) each outlined at the counterbore, under the heavy cap outline |
+
 X-ray was turned off after row 4; row 5's section is left on for the user's look; row 6's too. Test project left in place on dev.
