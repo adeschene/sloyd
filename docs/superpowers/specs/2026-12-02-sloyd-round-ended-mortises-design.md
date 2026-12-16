@@ -124,7 +124,8 @@ Each switches to the stadium when `shape.round` is present, and is byte for byte
   is the convex hull of a stadium ring built from THAT side's rectangle by the ONE stadium builder (whatever that side's own `ends`),
   and the same ring lerped toward its bottom by `h / depth` (today's construction over the N-gon). On a round side it coincides with the
   drawn air (flush); on a square half (an imported mixed pair only) it is a round tenon sitting in a square mortise, which is what
-  would be in the wood.
+  would be in the wood. *(Amended 2026-12-16 by fu 1102: a round half also carries that side's rectangle, `stadium`, and is drawn
+  by `halfGeometry` with the stadium's true normal per vertex on its sides, so it shades as one surface; its caps stay flat.)*
 
 ## 7. Planner, panel, Properties, recognisers
 

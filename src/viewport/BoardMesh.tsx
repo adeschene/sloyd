@@ -1,7 +1,7 @@
 import type { ToggleModifiers } from '../store/selectionGesture';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
+import { halfGeometry } from './halfGeometry';
 import { CAP_DARKEN, EDGE_DARKEN, capOutlineColor } from './capOutline';
 import {
   boardCenter, boardExtents, cutHoleRims, keptBySection, leanMap, partGeometry, pointToLocalXYZ, sectionCaps,
@@ -156,9 +156,10 @@ interface Props {
    * This part's through spline halves (through splines spec §5.2, C4): `throughSplineHalves`' entry for its flat id, each half's
    * convex pieces board-local, in the spline's material. Viewport computes the map ONCE per document; absent on a part with
    * none, which then draws exactly as before (no object, material or memo churn). A keyed miter's key halves (`keyHalves`,
-   * keyed miters spec §5) ride the same prop and are drawn the same way.
+   * keyed miters spec §5) ride the same prop and are drawn the same way, as do loose tenon halves; a ROUND one's `stadium`
+   * (fu 1102) shades it as one surface (`halfGeometry`).
    */
-  splineHalves?: readonly { pieces: ConvexPiece[]; material: string }[];
+  splineHalves?: readonly { pieces: ConvexPiece[]; material: string; stadium?: readonly V3[] }[];
 }
 
 /** One drawn geometry of a part, at `center` in its group. `wood` (fu 1085): a plugged counterbore's flush face, drawn in that
@@ -431,10 +432,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     return splineHalves.flatMap((h) => {
       const splineColor = catalog.color(h.material);
       const faded = fadedOf(splineColor);
-      return h.pieces.map((p) => {
-        const pts = p.verts.map((v) => new THREE.Vector3(...pointToLocalXYZ(board, { length: v[0], width: v[1], thickness: v[2] })));
-        return { geo: new ConvexGeometry(pts), color: splineColor, faded };
-      });
+      return h.pieces.map((p) => ({ geo: halfGeometry(board, p, h.stadium), color: splineColor, faded }));
     });
   }, [halvesSig, board, catalog]); // eslint-disable-line react-hooks/exhaustive-deps -- splineHalves: what the memo reads of it is halvesSig
   useEffect(() => () => splines?.forEach(({ geo }) => geo.dispose()), [splines]);

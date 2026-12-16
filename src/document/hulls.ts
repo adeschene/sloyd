@@ -264,7 +264,8 @@ const sub3 = (p: V3, q: V3): V3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
  * the segment joining the two arcs' centres: on a straight side the side's own normal, on an arc the radial from its centre, so
  * every ring vertex gets the surface's normal and a flat meets its first chord without a crease. `rect` the same four corners
  * `stadiumRings` reads (any of a prism's section rectangles: the normal is along the section, so `p`'s depth does not matter). Read at the point, so a vertex a clip adds mid-wall is right too. For shading
- * only: nothing judged reads it.
+ * only: nothing judged reads it (its readers: `bodies.ts` `tenonSurfaceNormal`, `grainTiling.ts` `mortisesMesh`, and a round
+ * loose tenon's drawn half, `viewport/halfGeometry.ts`, fu 1102).
  */
 export function stadiumNormal(rect: readonly V3[], p: readonly number[]): V3 {
   const eA = sub3(rect[1]!, rect[0]!), eB = sub3(rect[3]!, rect[0]!);
