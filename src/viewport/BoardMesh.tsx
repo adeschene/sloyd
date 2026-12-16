@@ -1,7 +1,7 @@
 import type { ToggleModifiers } from '../store/selectionGesture';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
+import { halfGeometry } from './halfGeometry';
 import { CAP_DARKEN, EDGE_DARKEN, capOutlineColor } from './capOutline';
 import {
   boardCenter, boardExtents, cutHoleRims, keptBySection, leanMap, partGeometry, pointToLocalXYZ, sectionCaps,
@@ -100,6 +100,22 @@ const SEAM_OPACITY = 1;
 const FADED_SATURATION = 0.15;
 const FADED_RENDER_ORDER = -1;
 /**
+ * A FADED part's drawn halves (through splines, keys, loose tenons; fu 1103): one step BEFORE every faded part. A half lies inside
+ * its part, and faded parts still write depth; at the same render order three sorts transparent meshes by depth alone, and a
+ * half whose centre is as far as its part's (a Front or Side view along the half's own section) could draw AFTER the part and
+ * fail the depth test against the part's near face: the half vanished. Drawn first, it writes its depth and the part's faces in
+ * front of it blend over it. AFTER the X-ray voids (`XRAY_VOID_RENDER_ORDER`, -2), which need a depth buffer holding only opaque
+ * wood: hence between the two (three compares render orders as numbers). Opaque parts are untouched (0): the opaque pass precedes
+ * every transparent one.
+ *
+ * A faded half takes NO polygon offset (fu 1103, the user's second finding). It draws first and writes depth, and the offset's slope term grows without bound
+ * as a face turns edge-on: the half's mouth face, seen nearly edge-on (a few degrees off Front, zoomed out), was pulled in front of
+ * the leg's corner edge and the apron's end edges (lines take no offset) and hid them across the tenon's band. It needs none: the
+ * part's own faces (+1/+1) already lose to it where they coincide. An OPAQUE half keeps its -1/-4, which stops its far end showing
+ * through its own part's face.
+ */
+const FADED_HALF_RENDER_ORDER = -1.5;
+/**
  * X-ray's "feature lines on top" (SM-R16, the user's ruling 2026-11-04): the SELECTED part's feature lines draw with no depth test,
  * after everything faded (FADED_RENDER_ORDER) and the grid (0), so a slot or mortise buried in a joint shows. Below the shadow
  * receiver (2), guides and axes (3) and the markers, which keep drawing over them. Amended by fu 830: a CLEAN hole's rims left the
@@ -156,9 +172,10 @@ interface Props {
    * This part's through spline halves (through splines spec §5.2, C4): `throughSplineHalves`' entry for its flat id, each half's
    * convex pieces board-local, in the spline's material. Viewport computes the map ONCE per document; absent on a part with
    * none, which then draws exactly as before (no object, material or memo churn). A keyed miter's key halves (`keyHalves`,
-   * keyed miters spec §5) ride the same prop and are drawn the same way.
+   * keyed miters spec §5) ride the same prop and are drawn the same way, as do loose tenon halves; a ROUND one's `stadium`
+   * (fu 1102) shades it as one surface (`halfGeometry`).
    */
-  splineHalves?: readonly { pieces: ConvexPiece[]; material: string }[];
+  splineHalves?: readonly { pieces: ConvexPiece[]; material: string; stadium?: readonly V3[] }[];
 }
 
 /** One drawn geometry of a part, at `center` in its group. `wood` (fu 1085): a plugged counterbore's flush face, drawn in that
@@ -431,10 +448,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     return splineHalves.flatMap((h) => {
       const splineColor = catalog.color(h.material);
       const faded = fadedOf(splineColor);
-      return h.pieces.map((p) => {
-        const pts = p.verts.map((v) => new THREE.Vector3(...pointToLocalXYZ(board, { length: v[0], width: v[1], thickness: v[2] })));
-        return { geo: new ConvexGeometry(pts), color: splineColor, faded };
-      });
+      return h.pieces.map((p) => ({ geo: halfGeometry(board, p, h.stadium), color: splineColor, faded }));
     });
   }, [halvesSig, board, catalog]); // eslint-disable-line react-hooks/exhaustive-deps -- splineHalves: what the memo reads of it is halvesSig
   useEffect(() => () => splines?.forEach(({ geo }) => geo.dispose()), [splines]);
@@ -697,12 +711,12 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
           through it shows the kerf's void (C12). Clickable as the part (the same handlers, raycast and tag). Keyed on `faded`, as the grain
           materials are (three bakes `transparent` into the program). */}
       {splines?.map(({ geo, color: c, faded: fc }, index) => (
-        <mesh key={`spline-${index}`} geometry={geo} receiveShadow renderOrder={faded ? FADED_RENDER_ORDER : 0}
+        <mesh key={`spline-${index}`} geometry={geo} receiveShadow renderOrder={faded ? FADED_HALF_RENDER_ORDER : 0}
           raycast={raycast} onClick={onClick} onDoubleClick={onDoubleClick} userData={PART_MESH_DATA}>
           <meshStandardMaterial key={`spline-${faded}`} color={faded ? fc : c} roughness={0.72} metalness={0}
             emissive={selected ? SELECTED : '#000000'} emissiveIntensity={selected ? 0.16 : 0}
             transparent={faded} opacity={faded ? FADED_OPACITY : 1}
-            polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-4}
+            polygonOffset={!faded} polygonOffsetFactor={-1} polygonOffsetUnits={-4}
             clippingPlanes={clip} clipShadows />
         </mesh>
       ))}
