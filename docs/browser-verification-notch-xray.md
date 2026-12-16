@@ -17,4 +17,4 @@ X-ray was on, with each part selected in turn from the parts list.
 | 2 | A selected, X-ray, Front view (wood in front of the notches): the stopped notch at 4" shows its ghost void like the closed hole's at 14". The through notch at 9" sits behind the move gizmo; it is covered by row 1 and the geometry tests. | PASS (Claude) |
 | 3 | B selected, X-ray, Front view: the corner notch shows its real cut at the end, and no ghost | PASS (Claude) |
 | 4 | The look, by the user's eye (orbit round A in X-ray) | FAIL (the user): from their angle the notch ghost was cut off. Cause: the ghost draws only BACK faces (`BackSide`) and the notch piece was left open on the edge plane, so where that missing face would be the back face nothing drew. Fixed: `notchVoid` closes the piece on the edge plane (tests: every edge used twice, a face on the plane, the volume with any origin; restoring `open` fails all four) |
-| 5 | The look again, after the fix, by the user's eye | owed |
+| 5 | The look again, after the fix, by the user's eye | PASS (the user: "looks right") |
