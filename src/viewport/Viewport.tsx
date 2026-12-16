@@ -8,14 +8,12 @@ import { visibleBoards } from '../store/visibility';
 import { catalogOf, flatDocument, isCovered, worldParts } from '../document/document';
 import { throughSplineHalves } from '../document/splines';
 import { keyHalves } from '../document/keyedMiters';
-import { hasBlindMortise, looseJointsOf, looseTenonHalves } from '../document/looseTenons';
+import { hasBlindMortise, looseJointsOf, looseTenonHalves, type LooseHalf } from '../document/looseTenons';
 import { hasMiterKeys } from '../document/miterKeys';
 import { isThroughSlot, miterSlotsOf } from '../document/miterSlots';
 import { fadedFor } from './xray';
 import { itemExtents } from '../document/align';
 import type { Board } from '../document/document';
-import type { ConvexPiece } from '../document/hulls';
-import type { V3 } from '../document/angleCuts';
 import { explodeOffsets, EXPLODE_SPREAD } from '../document/explode';
 import { BoardMesh } from './BoardMesh';
 import { Gizmo } from './Gizmo';
@@ -533,8 +531,7 @@ export interface ViewportHandle {
 }
 
 /** The stable empty halves map (never written to): a through-slot-free document's, so no BoardMesh prop churns. */
-type DrawnHalf = { pieces: ConvexPiece[]; material: string; stadium?: readonly V3[] };
-const NO_SPLINE_HALVES: ReadonlyMap<string, DrawnHalf[]> = new Map();
+const NO_SPLINE_HALVES: ReadonlyMap<string, LooseHalf[]> = new Map();
 
 export function Viewport({
   orthographic = false,
@@ -578,7 +575,7 @@ export function Viewport({
     const flat = flatDocument(doc);
     const through = slotted ? throughSplineHalves(flat) : NO_SPLINE_HALVES;
     if (!keyed && !loose) return through;
-    const merged = new Map<string, DrawnHalf[]>(through);
+    const merged = new Map<string, LooseHalf[]>(through);
     if (keyed) for (const [id, hs] of keyHalves(flat)) merged.set(id, [...(merged.get(id) ?? []), ...hs]);
     if (loose) for (const [id, hs] of looseTenonHalves(flat, looseJointsOf(doc))) merged.set(id, [...(merged.get(id) ?? []), ...hs]);
     return merged.size === 0 && !slotted ? NO_SPLINE_HALVES : merged;
