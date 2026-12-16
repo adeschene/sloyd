@@ -13,7 +13,8 @@ import { pluggedEnds, type PluggedEnds } from '../document/holeFaults';
 export interface MeshOpts { twins?: boolean; bandTypes?: readonly BandType[] }
 import { faceCover, seamIndex, uncovered } from '../document/seams';
 import { geometryBoard, profileValues, shapedPart, sweptProfiles } from '../document/profiles';
-import { profileEdgeOf, taperedConeNormal } from '../document/bodies';
+import { profileEdgeOf, tenonSurfaceNormal } from '../document/bodies';
+import { stadiumNormal } from '../document/hulls';
 import { runoutAxis, runoutNormals, sectionFrame, stopAxis, stopRunoutNormals, type StopFrame } from '../document/runout';
 import { builtPath } from '../document/profilePath';
 import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../document/sweep';
@@ -426,9 +427,9 @@ function memoChords(board: Board): Map<string, Chord[]> {
  * A curved part (curves spec §3.4) also returns `normals`: a face lying on one of an arc's chords takes the RADIAL
  * normal of that arc at each vertex (so the facets shade as one smooth surface, and run into a tangent straight face
  * without a crease), every other face its flat normal. A part without curves returns none — byte-for-byte what it
- * returned before — and BoardMesh computes its normals as it always did — unless it has a TAPERED round tenon (fu 1099 (g)):
- * then it returns normals too, its cone facets the cone's true normal at each vertex (`taperedConeNormal`), every other face
- * its flat one. Every body of a curved part drops its seams
+ * returned before — and BoardMesh computes its normals as it always did — unless it has a TAPERED round tenon (fu 1099 (g))
+ * or a ROUND rect tenon (fu 1101): then it returns normals too, the tenon's round surface its true normal at each vertex
+ * (`tenonSurfaceNormal`), every other face its flat one. Every body of a curved part drops its seams
  * as a holed body does (`uncovered`): the internal walls on its chord planes and diagonals, and a box cell's walls against
  * the slices, are never drawn. And its faces are conformed (conformedTriangles): the merged mesh is watertight.
  */
@@ -441,9 +442,10 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
   const dimIndex = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
   const offsetOf = worldOffsets(board);
   const curved = shapedPart(board);
-  // A tapered round tenon's cone facets (fu 1099 (g)) take the cone's true normal, so it shades as one surface; a part with
-  // one returns normals (every other face its flat one), part-level so a banded part's meshes all carry them (bandedMesh).
-  const cone = taperedConeNormal(board);
+  // A tapered round tenon's cone facets (fu 1099 (g)) and a round rect tenon's sides (fu 1101) take the surface's true normal, so
+  // each shades as one surface; a part with either returns normals (every other face its flat one), part-level so a banded
+  // part's meshes all carry them (bandedMesh).
+  const smooth = tenonSurfaceNormal(board);
   const byMaterial: { pos: F32Stream; uv: F32Stream; nor: F32Stream }[] = Array.from({ length: 6 }, () => ({ pos: new F32Stream(), uv: new F32Stream(), nor: new F32Stream() }));
   // A curved part's faces come from curvedPart: seams dropped, vertices welded, and every part vertex lying inside one of
   // their edges inserted when triangulated (conform.ts: no T-junctions between a split curve's slices, or a slice and a
@@ -571,8 +573,8 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
     const swept = chordsOf && f.sweep !== undefined ? profileEdgeOf(f) : null;
     const sw = swept ? sweptOf(swept.curve) : null;
     const nor = (p: V3) => {
-      if (!chordsOf && !cone) return;
-      const cn = cone ? cone(f, p) : null;
+      if (!chordsOf && !smooth) return;
+      const cn = smooth ? smooth(f, p) : null;
       if (cn) {
         const w = toWorld(cn);
         out.nor.push3(w[0], w[1], w[2]);
@@ -617,7 +619,7 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
       if (d < 0) { put(w2); nor(t[2]!); put(w1); nor(t[1]!); } else { put(w1); nor(t[1]!); put(w2); nor(t[2]!); }
     }
   }
-  if (!curved && !cone) {
+  if (!curved && !smooth) {
     const { groups, out: [positions, uvs] } = packStreams(byMaterial.map((m) => [m.pos, m.uv]));
     return { positions: positions!, uvs: uvs!, groups };
   }
@@ -1844,7 +1846,8 @@ function crossGrainPlan(wood: string, normal: Axis, extents: readonly number[]):
  * Every mortise of a part as ONE geometry (apron tenons spec §5.2), beside `holesMesh`: per mortise its four walls (quad i
  * from mouth corner i to i + 1 and down to the bottom's) and its bottom, from the shape's OWN corners — the vertices the face
  * around the mouth is triangulated with (faceTriangles), so the pocket closes the part's mesh exactly. Flat explicit normals
- * facing into the pocket's air (each wall's the prism's side plane's inward normal; the bottom's back toward the mouth), the
+ * facing into the pocket's air (each wall's the prism's side plane's inward normal; the bottom's back toward the mouth; a
+ * ROUND-ended mortise's sides, fu 1101, the stadium's true normal at each vertex, `stadiumNormal`), the
  * triangles wound along them (FrontSide). UVs and materials as holeMesh's facets: the plan of the world axis the facet's
  * normal is nearest. A CLEAN mortise (`mortiseInStock`) is drawn whole; a faulted one is clipped to every body (holes' rule),
  * so its walls stop at the stock. Null for a part with none: it adds no mesh.
@@ -1860,16 +1863,18 @@ export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bo
   const [s0, s1, s2] = frame.map((x) => (x.reversed ? -1 : 1));
   const vecOf = (n: V3): V3 => [n[d0]! * s0!, n[d1]! * s1!, n[d2]! * s2!];
   const byMaterial = Array.from({ length: 6 }, () => ({ pos: [] as number[], nor: [] as number[], uv: [] as number[] }));
-  const emit = (ws: V3[], fw: V3) => {
+  // `ns` (a round-ended mortise's side, fu 1101): each vertex's own normal; absent, every vertex takes the facet's `fw`.
+  const emit = (ws: V3[], fw: V3, ns?: V3[]) => {
     let axis = 0;
     for (let i = 1; i < 3; i += 1) if (Math.abs(fw[i]!) > Math.abs(fw[axis]!) + 1e-9) axis = i;
     const material = axis * 2 + (fw[axis]! > 0 ? 0 : 1);
     const at = { out: byMaterial[material]!, plan: plans[material]!, extents, ou, ov };
+    const nv = (k: number) => (ns ? ns[k]! : fw);
     for (let i = 1; i + 1 < ws.length; i += 1) {
       const d = facing(ws[0]!, ws[i]!, ws[i + 1]!, fw);
       if (d === null) continue;
-      putWall(at, ws[0]!, fw);
-      if (d < 0) { putWall(at, ws[i + 1]!, fw); putWall(at, ws[i]!, fw); } else { putWall(at, ws[i]!, fw); putWall(at, ws[i + 1]!, fw); }
+      putWall(at, ws[0]!, nv(0));
+      if (d < 0) { putWall(at, ws[i + 1]!, nv(i + 1)); putWall(at, ws[i]!, nv(i)); } else { putWall(at, ws[i]!, nv(i)); putWall(at, ws[i + 1]!, nv(i + 1)); }
     }
   };
   let planes: Plane[][] | null = null;
@@ -1885,17 +1890,22 @@ export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bo
     const n = mouth.length;
     const polys: [V3[], V3][] = m.haunch ? steppedWalls(m, prism, clean)
       : mouth.map((_, i) => [[mouth[i]!, mouth[(i + 1) % n]!, bottom[(i + 1) % n]!, bottom[i]!], prism[i]!.n]);
+    // A ROUND-ended mortise's sides (fu 1101) shade as one surface: each vertex the stadium's true normal, into the air
+    // (`stadiumNormal` on the mouth's rectangle, reversed). The floor stays flat.
+    const sideN = m.round && !m.haunch ? (q: V3): V3 => { const o = stadiumNormal(m.mouth, q); return vecOf([-o[0], -o[1], -o[2]]); } : null;
+    const walls = polys.length;
     // A THROUGH mortise has no bottom: its exit is open (the prism opens the exit plane's face as it does the entry's).
     if (!m.through) polys.push([[...bottom], prism[prism.length - 1]!.n]);
-    for (const [poly, n] of polys) {
+    for (const [j, [poly, n]] of polys.entries()) {
       const fw = vecOf(n);
-      if (clean) { emit(poly.map(offsetOf), fw); continue; }
+      const nOf = sideN && j < walls ? sideN : null;
+      if (clean) { emit(poly.map(offsetOf), fw, nOf ? poly.map(nOf) : undefined); continue; }
       for (const ps of planes!) {
         const plan = clipPlan(ps, poly);
         if (plan === null) continue;
         let piece = poly;
         for (const q of plan) { piece = clipPolygon(piece, q); if (!piece.length) break; }
-        if (piece.length) emit(piece.map(offsetOf), fw);
+        if (piece.length) emit(piece.map(offsetOf), fw, nOf ? piece.map(nOf) : undefined);
       }
     }
   }

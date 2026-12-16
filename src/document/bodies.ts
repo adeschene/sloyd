@@ -16,10 +16,11 @@ import type { CurveCut, ProfileCut } from './types';
 import { builtPath } from './profilePath';
 import { faceCover, twinFaces } from './seams';
 import { sweptSmoothPair } from './sweptEdges';
-import { builtRectTenons, haunchHalfSpaces, kerfBottomPlane, kerfSlabs, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
+import { builtRectTenons, haunchHalfSpaces, kerfBottomPlane, kerfSlabs, rectTenonValues, sectionOf, shoulderPlane, tenonHalfSpaces } from './rectTenons';
 import { hasStep, mortiseShapes, mortiseValues, stepLeavesStock, stepPrism, type MortiseShape } from './mortises';
 import { pinHoles } from './drawbore';
 import { add, cross, dot, len, scale, sub } from './vec';
+import { stadiumNormal } from './hulls';
 
 /** Inches. Below any bench precision, above float drift on part-sized numbers. */
 export const BODY_EPS = 1e-9;
@@ -1572,25 +1573,45 @@ function coneFacetOf(board: Board): ((f: BodyFace) => RoundTenon | null) | undef
 }
 
 /**
- * A TAPERED round tenon's TRUE surface normal (fu 1099 (g)), for shading its cone as one surface: for a cone facet
- * (`coneFacetOf`, the edge rule's own test, so the shading is smooth exactly where no facet line is drawn), the cone's outward
- * normal at the board-local point `p`, `(k·u, r̂_w, r̂_t) / √(1 + k²)`: r̂ from the tenon's axis (the section's centre) to `p`
- * across the length, k `tenonSlope`, u toward the tip. Read at the point, so a vertex a seam or a hole adds mid-facet is right
- * too. Null for any other face (the shoulder's cap keeps its flat normal). Undefined for a part with no built tapered tenon.
+ * A built tenon's TRUE surface normal, for shading its round surface as one (fu 1099 (g), fu 1101); the edge rule's own faces, so
+ * the shading is smooth exactly where no facet line is drawn (inv 16):
+ * - a TAPERED round tenon's cone facet (`coneFacetOf`): the cone's outward normal at the board-local point `p`,
+ *   `(k·u, r̂_w, r̂_t) / √(1 + k²)`: r̂ from the tenon's axis (the section's centre) to `p` across the length, k `tenonSlope`, u
+ *   toward the tip;
+ * - a ROUND rect tenon's side (fu 926; a face with its `rtenon` tag lying on one of `tenonHalfSpaces`' planes, so a kerf wall is
+ *   not one): the stadium's outward normal at `p` (`stadiumNormal`, on its section rectangle): a flat side keeps its own, an arc
+ *   facet takes the radial.
+ * Read at the point, so a vertex a seam or a hole adds mid-face is right too. Null for any other face (shoulders and tips keep
+ * their flat normals). Undefined for a part with neither, which is drawn as before.
  */
-export function taperedConeNormal(board: Board): ((f: BodyFace, p: readonly number[]) => V3 | null) | undefined {
+export function tenonSurfaceNormal(board: Board): ((f: BodyFace, p: readonly number[]) => V3 | null) | undefined {
   const facet = coneFacetOf(board);
-  if (!facet) return undefined;
+  const round = board.rectTenons ? builtRectTenons(board).filter((t) => t.ends === 'round') : [];
+  if (!facet && round.length === 0) return undefined;
   const cy = board.width / 2, cz = board.thickness / 2;
+  const sides = new Map(round.map((t) => {
+    const sec = sectionOf(board, t);
+    const [w0, w1] = sec.width, [t0, t1] = sec.thickness;
+    const rect: V3[] = [[0, w0, t0], [0, w1, t0], [0, w1, t1], [0, w0, t1]];
+    return [t.id, { rect, planes: tenonHalfSpaces(board, t) }];
+  }));
   return (f, p) => {
-    const t = facet(f);
-    if (!t) return null;
-    const k = tenonSlope(t);
-    const u = t.end === 'max' ? 1 : -1;
-    const ry = p[1]! - cy, rz = p[2]! - cz;
-    const r = Math.hypot(ry, rz);
-    const m = Math.hypot(1, k);
-    return [(k * u) / m, ry / r / m, rz / r / m];
+    const t = facet ? facet(f) : null;
+    if (t) {
+      const k = tenonSlope(t);
+      const u = t.end === 'max' ? 1 : -1;
+      const ry = p[1]! - cy, rz = p[2]! - cz;
+      const r = Math.hypot(ry, rz);
+      const m = Math.hypot(1, k);
+      return [(k * u) / m, ry / r / m, rz / r / m];
+    }
+    const side = f.rtenon === undefined ? undefined : sides.get(f.rtenon);
+    if (!side || Math.abs(f.n[0]) > 1e-9) return null;
+    const v = f.verts[0]!;
+    // The face's outward normal is its side plane's inward one reversed, and the face lies on that plane.
+    const on = side.planes.some((q) => Math.abs(f.n[1] + q.n[1]) <= 1e-9 && Math.abs(f.n[2] + q.n[2]) <= 1e-9
+      && Math.abs(q.n[0] * v[0] + q.n[1] * v[1] + q.n[2] * v[2] + q.d) <= 1e-9);
+    return on ? stadiumNormal(side.rect, p) : null;
   };
 }
 function rectTenonSmoothPair(board: Board): ((a: BodyFace, b: BodyFace) => boolean) | undefined {
