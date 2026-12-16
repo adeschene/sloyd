@@ -1068,7 +1068,7 @@ src/
 │   │                     Cam pairs (inv 50): Hole.mate (the partner's geometry, set only by withMates), camLoop (THE intersection loop,
 │   │                     memoised per frozen hole), mateHole (the partner rebuilt from `mate`; never memoised), holeRims draws a bolt's
 │   │                     mouth and loop, defaultCamLock (two rows, or null) / defaultCamBoltBore (5 mm × 12 mm)
-│   │                     fu 449 (schema 70): a REAMED row: `taperPlain` / `validTaper` (the row-local legality, `TAPER_MAX` 20°), `Hole.taper` = tan(θ/2), `radiusAlong` (unclamped), `widest`, `farRadius`, `closingRadius`, `coneGenerators` (shared with the tenon) / `coneSilhouettes`
+│   │                     fu 449 (schema 70): a REAMED row: `taperPlain` / `validTaper` (the row-local legality, `TAPER_MAX` 20°), `Hole.taper` = tan(θ/2), `radiusAlong` (unclamped), `widest`, `farRadius`, `closingRadius`, `coneGenerators` (shared with the tenon) / `coneSilhouettes`, `coneGenerator` (fu 1099 (e): the generator's direction through a point, read by `slideToCut`)
 │   ├── holeWorld.ts      THE world-words hole converter (inv 50; model-facing, no → units edge): holeSnap (nearer of 1/64 in and whole mm), worldHoles
 │   │                     (stored rows → WorldHoleRow), holeRowsFor (world rows → stored, the grid on the STORED distances; shape faults = loader drop rules + the 1/32 plane rule + MAX_MAGNITUDE; canonical
 │   │                     alongFrom 'min', 'max' when min cannot express a loader-legal row; across side nearer, else far), sameHoles (centres as a SET),
@@ -1084,7 +1084,7 @@ src/
 │   │                     false for an entering bore); cutEntry (THE recogniser of a bore entering through an end cut's face, aprons inv 50/66: square,
 │   │                     headless, blind, `length` face, a single-hole row, the end's END MITER (endCuts) when it reaches the bore, else, when the end has no single
 │   │                     end miter, exactly one reached cut (fu 828), every generator crossing inside the depth; off-flat then judges every OTHER angle cut over the
-│   │                     bore's WOOD piece, squareEntryOffFlat), cutMouthT, slideToCut, cutHoleRims, holeVoid (fu 830: a hole's void as convex pieces of the rims' OWN
+│   │                     bore's WOOD piece, squareEntryOffFlat), cutMouthT, slideToCut (a reamed bore's along its generator, fu 1099 (e)), cutHoleRims, holeVoid (fu 830: a hole's void as convex pieces of the rims' OWN
 │   │                     rings and caps — an annulus at a counterbore's step, none where a countersink meets its bore or a cam bolt meets its
 │   │                     cam; X-ray's ghost reads it); offFlat's `skip` (the entered cut's run is air);
 │   │                     intoCurve: a hole meeting a curve's waste is a breaks-out carrying `curve` (not `edge`); a round

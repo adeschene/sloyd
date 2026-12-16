@@ -184,3 +184,6 @@ Helper names, the body tag's name, how the cone's silhouettes share code with `t
 ## 12. Rollback
 
 Schema 70: any earlier build (nearest `8a0e1d78`, `index-B3EnilcL.js`, schema 69) refuses every project saved at 70. Export first.
+
+*Amended 2026-12-16 (fu 1099 (e)):* a reamed bore entering through its end cut, left drawn as its mouth cylinder on paper and in the
+diagram (and its rims and X-ray void slid along the axis, off the cone), is drawn as its cone: `docs/superpowers/specs/2026-12-16-sloyd-reamed-entry-design.md`.

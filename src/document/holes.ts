@@ -900,6 +900,23 @@ function radiusAlong(h: Pick<Hole, 'radius' | 'taper'>, s: number): number {
 }
 
 /**
+ * The direction of a REAMED bore's generator through `p` (fu 1099 (e), reamed-entry spec §2), board-local: `b̂ − k·ρ̂` for the
+ * unit bit b̂ and ρ̂ the unit radial from the axis to `p`, so `p + t·g` stays on the cone `X(σ) = c + σ·b̂ + (R − kσ)·ρ̂` for every
+ * t (σ grows by t). A point on the axis, or a straight bore's, takes b̂. The slope is `radiusAlong`'s.
+ */
+export function coneGenerator(h: Hole, p: readonly number[]): V3 {
+  const L = Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+  const b: V3 = [h.bit[0] / L, h.bit[1] / L, h.bit[2] / L];
+  const k = radiusAlong(h, 0) - radiusAlong(h, 1);
+  const w = [0, 1, 2].map((i) => p[i]! - h.centre[i]!);
+  const s = w[0]! * b[0] + w[1]! * b[1] + w[2]! * b[2];
+  const r = [0, 1, 2].map((i) => w[i]! - s * b[i]!);
+  const rn = Math.hypot(r[0]!, r[1]!, r[2]!);
+  if (k === 0 || rn <= 1e-12) return b;
+  return [b[0] - (k * r[0]!) / rn, b[1] - (k * r[1]!) / rn, b[2] - (k * r[2]!) / rn];
+}
+
+/**
  * A REAMED bore's two silhouette generators seen along `toward` (fu 449, tapered sockets spec §4), board-local, each from its
  * crossing of the mouth plane to the far face (through) or to `depth` along the bit (blind). With b̂ the unit bit the cone is
  * `X(σ) = c + σ·b̂ + (R − kσ)·ρ̂`, outward normal `ρ̂ + k·b̂` on the generator at ρ̂, a silhouette where that is square to the view
