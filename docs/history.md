@@ -9840,7 +9840,7 @@ exact-value test pins it). One more madge cycle (312 to 313). Eight mutations, s
 equivalent. Full suite 759 / 20896 + 3 todo; browser 3/3; "Looks right; merge and deploy". No schema change; verified by curl.
 Residue (record-only): placed-dimension anchors, bore-rim points, a marker colour.
 
-### 2026-12-16 — open notches' meets-hole measured (fu 1098 (a); closed by measurement, test-only, bundle unchanged)
+### 2026-12-16 — open notches' meets-hole measured (fu 1098 (a); closed by measurement, merge `47ff1bfe`, test-only, bundle unchanged)
 
 Nothing asked-for was open; the user picked 1098 (a) from Claude's list. The entry's example (two notches whose circles overlap
 only past the edge) cannot be built: `openNotch` keeps the centre on the face and one edge crossed, so a meeting past that edge

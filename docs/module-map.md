@@ -1094,7 +1094,8 @@ src/
 │   │                     inv 50); `{ camPairs: false }` for the planners (stretchers, legSockets)
 │   │                     PLUGS DRAWN (fu 1085, inv 50): `pluggedEnds` THE decider (a row's `plug`/`exitPlug` on a counterbore, only for a hole
 │   │                     `holeInStock`), `openPieces` (the pieces less the plugged ones), `airHoles` (fu 1100 (e): the air the guide hits and
-│   │                     `stockProbe` test, gated by `hasPlugs`)
+│   │                     `stockProbe` test, gated by `hasPlugs`); a plug's top is long grain: on an end-grain face, or in a part of another family
+│   │                     (a solid plug wood in a sheet good), `plugFacesMesh` takes `crossGrainPlan` (`grainTiling.ts`, fu 1100 (b), (c))
 │   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`), camFloorRefusal (fu 599: the Holes
 │   │                     refusal for a cam-and-bolt near miss, the shallowest cam depth on the hole grid STRICTLY past `camFloorPast`'s depth (the bolt's centre line on the floor), null when it would not stay blind),
 │   │                     FAR-SIDE COUNTERBORE (fu 572): `, far side <D> counterbore × <L> deep` on the bench line (`farText`), the too-deep note 'the counterbores meet inside the
