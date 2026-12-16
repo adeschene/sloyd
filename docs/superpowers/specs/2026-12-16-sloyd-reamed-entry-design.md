@@ -1,6 +1,7 @@
 # Sloyd — a reamed bore entering through an end cut, drawn as its cone (fu 1099 (e))
 
-Date 2026-12-16. The user picked fu 1099 (e) ("1099 (e) reamed bore (Recommended)"). No schema change (70).
+Date 2026-12-16. The user picked fu 1099 (e) ("1099 (e) reamed bore (Recommended)"). No schema change (70). **Status:** built and
+DEPLOYED 2026-12-16 (merge `c681bd64`, `index-B01dTSYN.js`; the user: "Looks right; merge and deploy"); `docs/follow-ups.md` 1099 governs.
 
 ## 1. Measured (before)
 

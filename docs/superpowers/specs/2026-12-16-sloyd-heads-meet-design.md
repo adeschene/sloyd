@@ -1,6 +1,8 @@
 # Sloyd: heads that meet, drawn as their true shape (fu 1091)
 
-Date 2026-12-16. Branch `heads-meet-1091`. No schema change, no new words. The user: "go ahead with 1091".
+Date 2026-12-16. Branch `heads-meet-1091`. No schema change, no new words. The user: "go ahead with 1091", then "True shape
+everywhere". **Status:** built and DEPLOYED 2026-12-16 (merge `707cc190`, `index-B5pjA7lB.js`; the user checked the sections by eye,
+"Sections look right; merge and deploy"); `docs/follow-ups.md` 1091 governs.
 
 ## 1. The problem (measured 2026-12-16)
 

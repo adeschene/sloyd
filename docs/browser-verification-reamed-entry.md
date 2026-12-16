@@ -22,4 +22,5 @@ and one 3/8" blind bore 2" deep from the miter end at the centre station: **A** 
 
 Not judged on screen (too small at any framing the app offers): the viewport rim on the miter face and the X-ray void's mouth.
 Both are pinned in tests: every rim vertex on the cut face is a mesh vertex (`holeCutMesh.test.ts`), and the void's mouth is on the
-cone and the cut plane (`reamedEntry.test.ts`). Owed: the user's eye (project `fu 1099e reamed entry check`).
+cone and the cut plane (`reamedEntry.test.ts`). The user's eye (project `fu 1099e reamed entry check`): PASSED 2026-12-16 ("Looks right; merge and deploy"). Nothing
+owed.

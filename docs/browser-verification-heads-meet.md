@@ -29,5 +29,6 @@ the heads meet (kept `too-deep`, "the counterbores meet inside the thickness"):
 | 6 | The X-ray | no void on a meeting part (`drawsVoid` is clean-only; unchanged) | PASS by reading (`holeInStock` false, measured) |
 
 Not covered here: the side-view part diagram (this fixture has no cut that opens a side view; `PartDiagram.test.tsx` pins it), and
-the mesh seen from below (the section shows the step annulus; `curvesWatertight.test.ts` pins every case watertight). Owed:
-the user's eye on the five sections (project `fu 1091 heads meet check`, Section on, front axis at 2").
+the mesh seen from below (the section shows the step annulus; `curvesWatertight.test.ts` pins every case watertight). The
+user's eye on the five sections (project `fu 1091 heads meet check`, Section on, front axis at 2"): PASSED 2026-12-16 ("Sections look
+right; merge and deploy"). Nothing owed.
