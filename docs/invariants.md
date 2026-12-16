@@ -1638,8 +1638,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **OPEN HOLES (fu 331, schema 69):** a row's `open: true` (only on an `openPlain` row: no tilt, head or point) lets each
     hole cross ONE in-plane edge of its face as an intended notch. `openNotch` is THE predicate (exactly one crossed edge, the
     centre on the face along it, not a cam mate; pure geometry, so every drawing reader may read it); `holeFaults` skips that
-    hole's EDGE `breaks-out` only when, besides, the crossed side carries no band, the row is not cam-paired and the bore does
-    not enter through an end cut. `holeInStock` is unchanged (an open notch is not in the stock: every renderer keeps the
+    hole's EDGE `breaks-out` only when, besides, the row is not cam-paired and the bore does not enter through an end cut. A
+    BANDED crossed side is a notch too (fu 1098 (b)): band first, then bore through band and core, as a mid-run rect notch;
+    strips, tape runs and every band number unchanged. `holeInStock` is unchanged (an open notch is not in the stock: every renderer keeps the
     clipped path). Rims are clipped to the stock box and the notch's side-face lines added (`cutHoleRims`, `notchLines`, on
     the drawn polygon); the stock edges across the notch are cut (`edgesOf`); Plans clips likewise; snaps at the notch's
     corners sit on the EXACT circle. The whole-cylinder fault tests (meets-hole, meets-mortise, joinery blockers) judge
@@ -2006,7 +2007,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     byte for byte as before (`bandFreeIdentity.test.ts`, FIXED ids: `nesting.ts` breaks ties by id string).
     **On screen and on paper (chunk 2):** `glueLines` (`banding.ts`) is the ONE glue-line geometry (unfaulted SOLID bands only, both
     broad faces; a strip that runs through draws full length, one that gives way or any under Mitred core corner to core corner, a
-    mitre line once — on the long strip when it is solid; since joinery-features chunk 3 every line follows the visible run, P14). The viewport paints a band by MOVING triangles that lie on the side's
+    mitre line once — on the long strip when it is solid; since joinery-features chunk 3 every line follows the visible run, P14).
+    It is the DECISION; what is DRAWN is `bandGlueLines` (`glueSeams.ts`, fu 1098 (b)): each run line is the seam plane sliced
+    through the part's own bodies (`sliceOutline`) within the decided run, so it stops at a notch's, hole's or dado's rim and
+    runs down its walls and over a floor, never across air (inv 16); a wall at a run end is not drawn; mitres as decided; an
+    unbroken run draws exactly the decided lines. Plans and the viewport read `bandGlueLines`, never `glueLines`. The viewport paints a band by MOVING triangles that lie on the side's
     outline stretch into material groups 6+ (`bandedMesh`, float32 tolerance `8·2⁻²³·max(extents)`) — never by recolouring a
     material slot (a slot holds dado walls, hole facets and seams) — and leaves `bodyMesh`/`partMesh`/`boardBodies` untouched; a
     banded part's bodies all draw through `bodyMesh` (pinned equal to BoxGeometry's UVs). A faulted band paints, draws and marks

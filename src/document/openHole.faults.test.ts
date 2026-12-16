@@ -52,13 +52,21 @@ describe('the open notch (spec §4)', () => {
     const b = part([r]);
     expect(openNotch(b, holeInstances(b, r)[0]!)).toBeNull();
   });
-  it('a banded crossed side breaks out, yet openNotch still names it (the drawing is the cut); another side\'s band does not', () => {
-    const band = (across: 'length' | 'width', from: 'min' | 'max') => ({ bands: [{ side: { across, from }, type: 't' }] });
-    expect(faultsOf(PULL, band('width', 'max'))).toEqual([{ index: 0, kind: 'breaks-out', edge: WIDTH_MAX }]);
+  it('a banded crossed side is a notch too (fu 1098 (b): band first, then bore), tape or solid, stopped or through', () => {
+    const band = (across: 'length' | 'width', from: 'min' | 'max', type = 't') => ({ bands: [{ side: { across, from }, type }] });
+    for (const type of ['t', 's']) {
+      expect(faultsOf(PULL, band('width', 'max', type))).toEqual([]);
+      expect(faultsOf({ ...PULL, depth: 'through' }, band('width', 'max', type))).toEqual([]);
+    }
     const b = part([PULL], band('width', 'max'));
     expect(openNotch(b, holeInstances(b, PULL)[0]!)).toEqual(WIDTH_MAX);
     expect(faultsOf(PULL, band('width', 'min'))).toEqual([]);
     expect(faultsOf(PULL, band('length', 'max'))).toEqual([]);
+  });
+  it('on a banded side a corner and a sliver still break out', () => {
+    const band = { bands: [{ side: { across: 'width' as const, from: 'max' as const }, type: 't' }] };
+    expect(faultsOf({ ...PULL, station: 0.25 }, band).map((f) => f.kind)).toEqual(['breaks-out']);
+    expect(faultsOf({ ...PULL, inset: -0.1 }, band)).toEqual([{ index: 0, kind: 'breaks-out', edge: WIDTH_MAX }]);
   });
   it('a row of three where only one crosses: only that one is a notch, none faults', () => {
     const r = { ...PULL, along: 'width' as const, alongFrom: 'min' as const, station: 2, count: 3, pitch: 2, acrossFrom: 'min' as const, inset: 9 };

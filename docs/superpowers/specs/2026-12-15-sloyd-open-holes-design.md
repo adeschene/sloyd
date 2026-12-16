@@ -67,6 +67,7 @@ derived from the row and the part (it changes when the part is resized, as the h
   sliver, not a notch: *Claude's call*);
 - the crossed side carries no edge band (`bands`): a band would be cut through; such a hole keeps `breaks-out` (*Claude's call*,
   the conservative reading; a banded notch is a later follow-up if a project needs it);
+  **Amended 2026-12-16 (fu 1098 (b), `2026-12-16-sloyd-banded-notch-design.md`): dropped; a banded side is a notch too.**
 - the row is not cam-paired and its bore does not enter through an end cut (§3).
 
 Otherwise the hole's `breaks-out` is reported exactly as today (two edges: the first, as today). Every other fault kind is judged

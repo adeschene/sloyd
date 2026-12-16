@@ -30,7 +30,6 @@
  "document/aprons.ts:outsideSign",
  "document/bandModel.ts:BAND_FIELDS",
  "document/banding.ts:BandFault",
- "document/banding.ts:GlueLine",
  "document/banding.ts:StripEnd",
  "document/banding.ts:TapeRun",
  "document/banding.ts:VisibleRun",

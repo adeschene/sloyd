@@ -62,3 +62,17 @@ describe('openPlain and the instances (spec §3)', () => {
     expect('open' in holeInstances(b, { ...OPEN, point: true })[0]!).toBe(false);
   });
 });
+
+// fu 1098 (b), banded notch spec §3: no bump. A banded notch saved by this build loads on a 70 build with its band and
+// its flag (a faulted there, well-formed row is KEPT), and round-trips here unchanged.
+describe('a notch through a banded side loads whole (fu 1098 (b))', () => {
+  it('the row keeps `open` and the part its band; a fixed point through a second load', () => {
+    const bt = { id: 's', name: 'Maple edging', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+    const doc = JSON.parse(JSON.stringify({ ...createDocument('T'), bandTypes: [bt],
+      boards: [{ ...part([OPEN]), bands: [{ side: { across: 'width', from: 'max' }, type: 's' }] }] }));
+    const d = migrateDocument(doc);
+    expect(rowsIn(d)[0]!.open).toBe(true);
+    expect((d.boards[0] as Board).bands).toEqual([{ side: { across: 'width', from: 'max' }, type: 's' }]);
+    expect(migrateDocument(JSON.parse(JSON.stringify(d)))).toEqual(d);   // by value: band types' key order is the loader's own
+  });
+});
