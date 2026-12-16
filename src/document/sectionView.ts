@@ -103,3 +103,22 @@ export function hatchPatterns(caps: readonly CapDrawing[]): Map<string, Hatch> {
   });
   return out;
 }
+
+/** A plug's hatch on Plans (fu 1100 (j)): the plug is its own piece of wood, so it takes its part's hatch at the OTHER angle
+ *  (`h ^ 1`: 45° and 135°, the same spacing). Where another cap that touches the plug's glue line already uses that (a part
+ *  glued over a plugged face), the other spacing at that angle (`h ^ 3`). One hatch per part's plugs; keyed by part, only
+ *  for caps with `plugPolys`. */
+export function plugHatches(caps: readonly CapDrawing[], hatch: ReadonlyMap<string, Hatch>): Map<string, Hatch> {
+  const out = new Map<string, Hatch>();
+  const boxes = caps.map((c) => (c.outline.length > 0 ? boxOf(c.outline) : null));
+  for (const c of caps) {
+    if (!c.plugPolys || !c.plugLines || c.plugLines.length === 0) continue;
+    const h = hatch.get(c.part) ?? 0;
+    const lines: CapDrawing = { ...c, outline: c.plugLines };
+    const box = boxOf(c.plugLines);
+    const near = new Set(caps.filter((o, j) => o.part !== c.part && boxes[j] && touching(lines, o, box, boxes[j]!)).map((o) => hatch.get(o.part)));
+    const flip = (h ^ 1) as Hatch;
+    out.set(c.part, near.has(flip) ? ((h ^ 3) as Hatch) : flip);
+  }
+  return out;
+}

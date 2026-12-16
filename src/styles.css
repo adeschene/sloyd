@@ -1446,6 +1446,7 @@ select.input { cursor: pointer; }
 .plans-figure .plans-cut-arrow { stroke-width: 1.5; }
 .plans-figure .plans-cap-ground { fill: var(--surface); stroke: none; }
 .plans-figure .plans-cap { stroke: none; }
+.plans-figure .plans-plug-ground { fill: var(--surface); stroke: var(--surface); stroke-width: 0.5; } /* fu 1100 (j): paper under a plug's own hatch; the stroke closes the seams between its pieces */
 .plans-figure .plans-cap-outline { stroke-width: 2.5; }
 .plans-figure .plans-plug-line { stroke-width: 1.5; } /* fu 1100 (h): a plug's glue line on the cut, a part edge's weight */
 .plans-figure .plans-hatch-line { stroke-width: 0.75; }
@@ -1687,6 +1688,7 @@ select.input { cursor: pointer; }
   .plans-key-tag { fill: #fff; }
   .plan-dim-label { stroke: #fff; }
   .plans-figure .plans-cap-ground { fill: #fff; }
+  .plans-figure .plans-plug-ground { fill: #fff; stroke: #fff; }
   .plans-leader-dot { fill: #000; }
 
   .cutlist-overlay,

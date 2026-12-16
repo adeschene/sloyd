@@ -141,10 +141,18 @@ describe('drawView with a section: the plug glue line (fu 1100 (h))', () => {
   it('plugLines is the cap\'s only new key (polys and outline as before)', () => {
     const b = side([{ ...ROW, plug: true }]);
     const withSection = capOf(b, AT);
-    expect(Object.keys(withSection).sort()).toEqual(['outline', 'part', 'plugLines', 'polys']);
+    expect(Object.keys(withSection).sort()).toEqual(['outline', 'part', 'plugLines', 'plugPolys', 'polys']);
+  });
+  it('plugPolys (fu 1100 (j)): the head rectangle projected, own wood and picked wood alike', () => {
+    const shoelace = (p: readonly (readonly number[])[]) => Math.abs(p.reduce((t, a, i) => { const b = p[(i + 1) % p.length]!; return t + a[0]! * b[1]! - b[0]! * a[1]!; }, 0)) / 2;
+    const own = capOf(side([{ ...ROW, plug: true }]), AT);
+    expect(own.plugPolys!.reduce((t, p) => t + shoelace(p), 0)).toBeCloseTo((3 / 8) * (3 / 8), 6);
+    expect(capOf(side([{ ...ROW, plug: true, plugMaterial: 'walnut' }]), AT).plugPolys).toEqual(own.plugPolys);
   });
   it('no plugLines key: an unplugged row, and a plane that misses the plug', () => {
     expect('plugLines' in capOf(side([ROW]), AT)).toBe(false);
+    expect('plugPolys' in capOf(side([ROW]), AT)).toBe(false);
+    expect('plugPolys' in capOf(side([{ ...ROW, plug: true }]), { axis: 'side', at: 10, flip: false })).toBe(false);
     expect('plugLines' in capOf(side([{ ...ROW, plug: true }]), { axis: 'side', at: 10, flip: false })).toBe(false);
   });
 });

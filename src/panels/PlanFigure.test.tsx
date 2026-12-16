@@ -233,6 +233,28 @@ describe('section views (fu 256)', () => {
     expect(b.container.querySelector('path.plans-plug-line')).toBeNull();
   });
 
+  it('SectionBlock: a plug hatched as its own piece, over paper, under the visible lines (fu 1100 (j)); none unplugged', () => {
+    const row: HoleRow = { id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 4, acrossFrom: 'min', inset: 1, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8 };
+    const part = (rows: HoleRow[]) => createBoard({ id: 'p', length: 30, width: 12, thickness: 0.75, holes: rows });
+    const cut = { axis: 'side', at: 2, flip: false } as const;
+    const a = render(<SectionBlock parts={[part([{ ...row, plug: true }])]} section={cut} units={IMPERIAL} scale={10} exploded={false} />);
+    const paths = [...a.container.querySelectorAll('svg.plans-figure > path')];
+    const order = paths.map((n) => n.getAttribute('class'));
+    const at = (c: string) => order.indexOf(c);
+    expect(order.filter((c) => c === 'plans-plug-ground')).toHaveLength(1);
+    expect(order.filter((c) => c === 'plans-cap plans-plug')).toHaveLength(1);
+    expect(at('plans-plug-ground')).toBeGreaterThan(at('plans-cap'));
+    expect(at('plans-cap plans-plug')).toBeGreaterThan(at('plans-plug-ground'));
+    expect(at('plans-cap plans-plug')).toBeLessThan(at('plan-visible'));
+    const host = paths.find((n) => n.getAttribute('class') === 'plans-cap')!;
+    const plug = paths.find((n) => n.getAttribute('class') === 'plans-cap plans-plug')!;
+    expect([host.getAttribute('data-hatch'), plug.getAttribute('data-hatch')]).toEqual(['0', '1']);
+    expect(plug.getAttribute('style')).toContain('-h1');
+    a.unmount();
+    const b = render(<SectionBlock parts={[part([row])]} section={cut} units={IMPERIAL} scale={10} exploded={false} />);
+    expect(b.container.querySelector('path.plans-plug-ground, path.plans-plug')).toBeNull();
+  });
+
   it('the section is drawn at the trio scale', () => {
     const parts = [shelf];
     const scale = trioScale(parts);

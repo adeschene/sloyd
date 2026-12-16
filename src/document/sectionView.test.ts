@@ -2,7 +2,7 @@ import { createBoard } from './document';
 import { IMPERIAL, type Units } from '../units/length';
 import { drawView, FRONT, SIDE, TOP, type View } from './drawing';
 import type { Section } from './section';
-import { cuttingLine, hatchPatterns, markedView, sectionTitle, sectionViewOf } from './sectionView';
+import { cuttingLine, hatchPatterns, markedView, plugHatches, sectionTitle, sectionViewOf, type Hatch } from './sectionView';
 
 const METRIC: Units = { display: 'metric-mm', precision: 16 } as Units;
 const cross = (a: number[], b: number[]) => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
@@ -125,5 +125,35 @@ describe('hatchPatterns cost (review M1)', () => {
     const h = hatchPatterns(caps);
     expect(performance.now() - t0).toBeLessThan(100);
     expect([...h.values()]).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('plugHatches (fu 1100 (j))', () => {
+  // A 30 x 12 x 3/4 side with a plugged 3/8 x 3/8 counterbore in its top face at x = 2; cut through the hole's axis.
+  const ROW = { id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 4, acrossFrom: 'min', inset: 1, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8, plug: true } as const;
+  const side = createBoard({ id: 's', name: 'Side', length: 30, width: 12, thickness: 0.75, holes: [ROW] });
+  const capsOf = (parts: ReturnType<typeof box>[]) => drawView(parts, SIDE, undefined, { section: { axis: 'side', at: 2, flip: false } }).caps!;
+  it('alone: its part\'s hatch at the other angle, the same spacing', () => {
+    const caps = capsOf([side]);
+    expect(plugHatches(caps, hatchPatterns(caps)).get('s')).toBe(1);
+    for (const h of [0, 1, 2, 3] as Hatch[]) expect(plugHatches(caps, new Map([['s', h]])).get('s')).toBe(h ^ 1);
+  });
+  it('a part glued over the plugged face using that hatch: the other spacing at that angle', () => {
+    const top = box('t', 30, 12, 0.75, [0, 0.75, 0]);
+    const caps = capsOf([side, top]);
+    const h = hatchPatterns(caps);
+    expect([h.get('s'), h.get('t')]).toEqual([0, 1]);
+    expect(plugHatches(caps, h).get('s')).toBe(3);
+  });
+  it('a part touching the side but not the plug does not count', () => {
+    const under = box('u', 30, 12, 0.75, [0, -0.75, 0]);
+    const caps = capsOf([side, under]);
+    const h = hatchPatterns(caps);
+    expect([h.get('s'), h.get('u')]).toEqual([0, 1]);
+    expect(plugHatches(caps, h).get('s')).toBe(1);
+  });
+  it('no plug: no entry', () => {
+    const caps = capsOf([box('b', 30, 12, 0.75)]);
+    expect(plugHatches(caps, hatchPatterns(caps)).size).toBe(0);
   });
 });
