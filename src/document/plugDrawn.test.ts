@@ -212,6 +212,192 @@ describe('section caps over a plugged counterbore (spec §4)', () => {
   });
 });
 
+// The plug's own wood in the cap (fu 1100 (a), plug-cap spec §2).
+describe('section caps: a picked plug wood (fu 1100 (a))', () => {
+  type P3 = readonly [number, number, number];
+  const area = (poly: readonly P3[]) => {
+    let x = 0, y = 0, z = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i]!, b = poly[(i + 1) % poly.length]!;
+      x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    return Math.hypot(x, y, z) / 2;
+  };
+  const sum = (ps: readonly (readonly P3[])[]) => ps.reduce((t, p) => t + area(p), 0);
+  const capArea = (b: Board, s: Section) => { const c = sectionCaps(b, s); return c ? sum(c.pieces as P3[][]) : 0; };
+  const plugArea = (b: Board, s: Section, wood?: string) => {
+    const c = sectionCaps(b, s);
+    return sum((c?.plugs ?? []).filter((g) => wood === undefined || g.material === wood).flatMap((g) => g.pieces) as P3[][]);
+  };
+  const AT: Section = { axis: 'side', at: 2, flip: false };      // x = 2: through the first hole's axis
+  const ACROSS: Section = { axis: 'top', at: 0.6, flip: false };  // y = 0.6: across both holes, inside the 3/8 head depth
+  const HEAD = (3 / 8) * 0.375;
+  const WALNUT: HoleRow = { ...ROW, plug: true, plugMaterial: 'walnut' };
+
+  it('an axial plane: the plug is exactly the head rectangle, in walnut; pieces and outline as the unpicked plug\'s', () => {
+    const cap = sectionCaps(side([WALNUT]), AT)!;
+    expect(cap.plugs!.map((g) => g.material)).toEqual(['walnut']);
+    expect(plugArea(side([WALNUT]), AT)).toBeCloseTo(HEAD, 6);
+    const own = sectionCaps(side([{ ...ROW, plug: true }]), AT)!;
+    expect(cap.pieces).toEqual(own.pieces);
+    expect(cap.outline).toEqual(own.outline);
+  });
+  it('a plane across the head: the plugs are the head discs the unpicked plug fills (both holes)', () => {
+    const filled = capArea(side([{ ...ROW, plug: true }]), ACROSS) - capArea(side([ROW]), ACROSS);
+    expect(filled).toBeGreaterThan(0.2);
+    expect(plugArea(side([WALNUT]), ACROSS)).toBeCloseTo(filled, 6);
+    expect(sectionCaps(side([WALNUT]), ACROSS)!.plugs![0]!.pieces.length).toBeGreaterThanOrEqual(2);
+  });
+  it('an exit plug, and both: each plugged piece, one wood', () => {
+    const exit: HoleRow = { ...EXIT, exitPlug: true, plugMaterial: 'cherry' };
+    expect(plugArea(side([exit]), AT, 'cherry')).toBeCloseTo((3 / 8) * 0.125, 6);
+    expect(plugArea(side([{ ...exit, plug: true }]), AT, 'cherry')).toBeCloseTo(HEAD + (3 / 8) * 0.125, 6);
+  });
+  it('two rows in two woods: two groups', () => {
+    const b = side([WALNUT, { ...ROW, id: 'r2', inset: 6, plug: true, plugMaterial: 'cherry' }]);
+    expect(sectionCaps(b, AT)!.plugs!.map((g) => g.material).sort()).toEqual(['cherry', 'walnut']);
+    expect(plugArea(b, AT, 'walnut')).toBeCloseTo(HEAD, 6);
+    expect(plugArea(b, AT, 'cherry')).toBeCloseTo(HEAD, 6);
+  });
+  it('no `plugs` key: no plug, a plug in the part\'s own wood (unpicked or picked), a picked wood on an unplugged row, a faulted row', () => {
+    const none = (rows: HoleRow[]) => 'plugs' in sectionCaps(side(rows), AT)!;
+    expect(none([ROW])).toBe(false);
+    expect(none([{ ...ROW, plug: true }])).toBe(false);
+    expect(none([{ ...ROW, plug: true, plugMaterial: 'pine' }])).toBe(false);
+    expect(none([{ ...ROW, plugMaterial: 'walnut' }])).toBe(false);
+    const faulted: HoleRow = { ...WALNUT, inset: 0.1 };
+    expect(holeInStock(side([faulted]), holesOf(side([faulted]))[0]!)).toBe(false);
+    expect(none([faulted])).toBe(false);
+    expect(none([WALNUT])).toBe(true);    // guard: the fixture does take the key
+  });
+  it('a bore crossing the plug stays out of it (split off the FINAL pieces)', () => {
+    // a 1/8 bore through the width at x = 2, y = 9/16: its axial slice is a 1/8 band across the plug's 3/8 head
+    const cross: HoleRow = { id: 'x', face: 'width', from: 'min', diameter: 1 / 8, depth: 'through', along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 1, acrossFrom: 'min', inset: 9 / 16 };
+    const b = side([WALNUT, cross]);
+    expect(holeInStock(b, holesOf(b).find((h) => h.row === 'r1')!)).toBe(true);
+    expect(plugArea(b, AT)).toBeCloseTo(HEAD - (3 / 8) * (1 / 8), 6);
+  });
+  it('a plane that misses the plug: no `plugs` key', () => {
+    expect('plugs' in sectionCaps(side([WALNUT]), { axis: 'top', at: 0.2, flip: false })!).toBe(false);   // below the step
+  });
+  it('a wood change on the same part id is a new cap (the cache keys on it)', () => {
+    expect(sectionCaps(side([WALNUT]), AT)!.plugs![0]!.material).toBe('walnut');
+    expect(sectionCaps(side([{ ...WALNUT, plugMaterial: 'cherry' }]), AT)!.plugs![0]!.material).toBe('cherry');
+    expect(sectionCaps(side([WALNUT]), AT)!.plugs![0]!.material).toBe('walnut');
+  });
+  it('the PART\'s material changing on the same id is a new cap (walnut plug: own wood, then not, then own again)', () => {
+    const inWood = (m: string) => ({ ...side([WALNUT]), material: m });
+    expect('plugs' in sectionCaps(inWood('walnut'), AT)!).toBe(false);
+    expect(sectionCaps(inWood('maple'), AT)!.plugs!.map((g) => g.material)).toEqual(['walnut']);
+    expect('plugs' in sectionCaps(inWood('walnut'), AT)!).toBe(false);
+    // the leaning path's cache too
+    const T12 = slopeOf(12), T8 = slopeOf(8);
+    const leg = (m: string): Board => {
+      const base = createBoard({ id: 'lean-leg-material', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', material: m, position: [1.25, 0.5, -2.75], holes: [{ id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 10, count: 1, pitch: 4, acrossFrom: 'min', inset: 0.75, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8, plug: true, plugMaterial: 'walnut' }] });
+      return { ...base, lean: { x: T12, z: T8, face: chooseFace(base, T12, T8) } };
+    };
+    const at = [10.8, 10.9, 11, 11.1, 11.2, 11.3].find((y) => sectionCaps(leg('maple'), { axis: 'top', at: y, flip: false })?.plugs)!;
+    expect(at).toBeDefined();
+    const s: Section = { axis: 'top', at, flip: false };
+    expect('plugs' in sectionCaps(leg('walnut'), s)!).toBe(false);
+    expect(sectionCaps(leg('maple'), s)!.plugs).toBeDefined();
+    expect('plugs' in sectionCaps(leg('walnut'), s)!).toBe(false);
+  });
+  it('a returned plug point mutated does not reach the next call', () => {
+    const a = sectionCaps(side([WALNUT]), AT)!;
+    const before = a.plugs![0]!.pieces[0]![0]![1];
+    (a.plugs![0]!.pieces[0]![0] as number[])[1] = 999;
+    expect(sectionCaps(side([WALNUT]), AT)!.plugs![0]!.pieces[0]![0]![1]).toBe(before);
+  });
+  it('a leaning part: the plug is the head void the plugged cap fills, on sections that cut it', () => {
+    const T12 = slopeOf(12), T8 = slopeOf(8);
+    const leg = (rows: HoleRow[]): Board => {
+      const base = createBoard({ id: 'lean-leg-wood', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', position: [1.25, 0.5, -2.75], holes: rows });
+      return { ...base, lean: { x: T12, z: T8, face: chooseFace(base, T12, T8) } };
+    };
+    const rowOf = (over: Partial<HoleRow>): HoleRow => ({ id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 10, count: 1, pitch: 4, acrossFrom: 'min', inset: 0.75, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8, ...over });
+    const headOnly = rowOf({ head: undefined, headDiameter: undefined, headDepth: undefined, diameter: 3 / 8, depth: 3 / 8 });
+    let cut = 0;
+    for (let at = 10.8; at <= 11.4; at += 0.05) {
+      const s: Section = { axis: 'top', at, flip: false };
+      const want = capArea(leg([]), s) - capArea(leg([headOnly]), s);
+      expect(plugArea(leg([rowOf({ plug: true, plugMaterial: 'walnut' })]), s)).toBeCloseTo(want, 6);
+      if (want > 1e-6) cut += 1;
+    }
+    expect(cut).toBeGreaterThan(0);
+  });
+});
+
+// The glue line round every plug on the cap (fu 1100 (a), the user's eye: a plug in the part's own wood vanished on the cut).
+describe('section caps: the glue line round every plug (fu 1100 (a))', () => {
+  type P3 = readonly [number, number, number];
+  const len = (segs: readonly (readonly [P3, P3])[] | undefined) => (segs ?? []).reduce((t, [a, b]) => t + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), 0);
+  const lines = (b: Board, s: Section) => sectionCaps(b, s)!.plugLines as (readonly [P3, P3])[] | undefined;
+  const AT: Section = { axis: 'side', at: 2, flip: false };
+  const ACROSS: Section = { axis: 'top', at: 0.6, flip: false };
+  const OWN: HoleRow = { ...ROW, plug: true };
+  it('an axial plane: the head rectangle\'s perimeter, own wood and picked wood alike', () => {
+    expect(len(lines(side([OWN]), AT))).toBeCloseTo(4 * (3 / 8), 5);
+    expect(lines(side([{ ...OWN, plugMaterial: 'walnut' }]), AT)).toEqual(lines(side([OWN]), AT));
+    expect(lines(side([{ ...OWN, plugMaterial: 'pine' }]), AT)).toEqual(lines(side([OWN]), AT));
+  });
+  it('a plane across the heads: one ring per plug (both holes)', () => {
+    const ring = 48 * 2 * (3 / 16) * Math.sin(Math.PI / 48);
+    expect(len(lines(side([OWN]), ACROSS))).toBeCloseTo(2 * ring, 6);
+  });
+  it('an exit plug and a head plug: a rectangle each', () => {
+    expect(len(lines(side([{ ...EXIT, plug: true, exitPlug: true }]), AT))).toBeCloseTo(4 * (3 / 8) + 2 * (3 / 8 + 1 / 8), 5);
+  });
+  it('the pieces and outline are untouched by it (no new snap source)', () => {
+    const own = sectionCaps(side([OWN]), AT)!;
+    expect(own.outline.length).toBeGreaterThan(0);
+    expect(own.pieces.length).toBeGreaterThan(0);
+    const keys = Object.keys(own).sort();
+    expect(keys).toEqual(['outline', 'pieces', 'plugLines']);
+  });
+  it('a bore crossing the plug: the line goes round what is left of the plug', () => {
+    const cross: HoleRow = { id: 'x', face: 'width', from: 'min', diameter: 1 / 8, depth: 'through', along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 1, acrossFrom: 'min', inset: 9 / 16 };
+    expect(len(lines(side([OWN, cross]), AT))).toBeCloseTo(2 * 2 * (3 / 8 + 1 / 8), 5);
+  });
+  it('no `plugLines` key: no plug, a picked wood on an unplugged row, a faulted row, a plane that misses the plug', () => {
+    const has = (rows: HoleRow[], s: Section = AT) => 'plugLines' in sectionCaps(side(rows), s)!;
+    expect(has([ROW])).toBe(false);
+    expect(has([{ ...ROW, plugMaterial: 'walnut' }])).toBe(false);
+    expect(has([{ ...OWN, inset: 0.1 }])).toBe(false);
+    expect(has([OWN], { axis: 'top', at: 0.2, flip: false })).toBe(false);
+    expect(has([OWN])).toBe(true);
+  });
+  it('a returned line point mutated does not reach the next call', () => {
+    const a = sectionCaps(side([OWN]), AT)!;
+    const before = a.plugLines![0]![0][1];
+    (a.plugLines![0]![0] as number[])[1] = 999;
+    expect(sectionCaps(side([OWN]), AT)!.plugLines![0]![0][1]).toBe(before);
+  });
+  it('a leaning part: the line closes round the plug\'s cut, on every section that cuts it', () => {
+    const T12 = slopeOf(12), T8 = slopeOf(8);
+    const leg = (rows: HoleRow[]): Board => {
+      const base = createBoard({ id: 'lean-leg-line', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', position: [1.25, 0.5, -2.75], holes: rows });
+      return { ...base, lean: { x: T12, z: T8, face: chooseFace(base, T12, T8) } };
+    };
+    const row: HoleRow = { id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 10, count: 1, pitch: 4, acrossFrom: 'min', inset: 0.75, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8, plug: true };
+    let cut = 0;
+    for (let at = 10.8; at <= 11.4; at += 0.05) {
+      const c = sectionCaps(leg([row]), { axis: 'top', at, flip: false })!;
+      const fill = (sectionCaps(leg([{ ...row, plugMaterial: 'walnut' }]), { axis: 'top', at, flip: false })!.plugs ?? []).length > 0;
+      expect('plugLines' in c).toBe(fill);
+      if (!c.plugLines) continue;
+      cut += 1;
+      // closed: every endpoint is met an even number of times
+      const count = new Map<string, number>();
+      for (const [a, b] of c.plugLines) for (const p of [a, b]) { const k = p.map((v) => v.toFixed(6)).join(); count.set(k, (count.get(k) ?? 0) + 1); }
+      expect([...count.values()].every((n) => n % 2 === 0)).toBe(true);
+      // on the plane
+      expect(c.plugLines.every(([a, b]) => Math.abs(a[1] - at) < 1e-9 && Math.abs(b[1] - at) < 1e-9)).toBe(true);
+    }
+    expect(cut).toBeGreaterThan(0);
+  });
+});
+
 // Rims and snaps (spec §3, §7). The hole's axis is thickness (index 2); the mouth is at thickness 0.75, `dir` -1.
 describe('cutHoleRims and the floor snaps (plug-drawn spec §3, §7)', () => {
   type Seg = [readonly number[], readonly number[]];

@@ -5,8 +5,8 @@ import { axisFrame, boardExtents, DIMENSION_ORDER, fromWorldOffset, toWorldOffse
 import { leanMap, leans, type LeanMap } from './lean';
 import { partBounds } from './worldBounds';
 import { clipConvex, geometryKey, partGeometry, BODY_EPS, type BodyFace } from './bodies';
-import { HOLE_EPS, type Hole, holePrism, holeRegion, holeRing, minusPrism, ringInside, tiltedHole } from './holes';
-import { openPieces, stockChecks, type StockChecks } from './holeFaults';
+import { HOLE_EPS, type Hole, holePieces, holePrism, holeRegion, holeRing, insidePrism, minusPrism, pieceRole, ringInside, tiltedHole, type Plane } from './holes';
+import { openPieces, pluggedEnds, stockChecks, type StockChecks } from './holeFaults';
 import { mortisePrism, shapeRegion, stepPrism } from './mortises';
 import { miterSlotsOf, miterSlotSignature, slotVoid } from './miterSlots';
 import { biscuitSlotSignature, biscuitSlotsOf, faceSlotVoid } from './biscuitSlots';
@@ -83,7 +83,12 @@ export function sectionSpan(
   return [lo, hi];
 }
 
-export interface SectionCap { pieces: V3[][]; outline: [V3, V3][] }
+/** `plugs` (fu 1100 (a), plug-cap spec §2): the parts of `pieces` inside a plug whose wood is not the part's own, by wood; the key
+ *  is ABSENT when there are none. `pieces` and `outline` cover the plugs as they always did (the plug is solid wood, fu 1085).
+ *  `plugLines`: the glue line round EVERY plug's part of the cap, its own wood's too (else a plug in the part's wood vanishes
+ *  on the cut); absent when the plane meets no plug. Drawn only: never in `outline`, so no snap reads it (`capSnaps`). */
+interface CapPlugs { material: string; pieces: V3[][] }
+export interface SectionCap { pieces: V3[][]; outline: [V3, V3][]; plugs?: CapPlugs[]; plugLines?: [V3, V3][] }
 
 /**
  * A part's cap in its own coordinates: the plane is one of the part's axis planes, because a placed part turns only in
@@ -102,7 +107,11 @@ export function localCapPieces(
 }
 
 /** A part's cap in its own coordinates, pieces AND outline. Cached and shared between calls: never mutated. */
-interface LocalCap { pieces: readonly (readonly V3[])[]; outline: readonly (readonly [V3, V3])[]; li: number; u: number }
+interface LocalCap {
+  pieces: readonly (readonly V3[])[]; outline: readonly (readonly [V3, V3])[]; li: number; u: number;
+  plugs?: readonly { material: string; pieces: readonly (readonly V3[])[] }[];
+  plugLines?: readonly (readonly [V3, V3])[];
+}
 
 /**
  * The local cap depends only on the part's geometry (`sliceGeometryKey`: what `partGeometry` reads, and any miter slots), the local axis `li`,
@@ -138,6 +147,14 @@ export function sliceOutline(board: Board, li: number, u: number): [V3, V3][] {
   return built.outline ?? unionOutline(built.pieces, li);
 }
 
+/** The cap cache's geometry key: `sliceGeometryKey`, plus the part's material when a row picks a plug wood (fu 1100 (a)): whether
+ *  a plug joins `plugs` reads the material (a plug in the part's own wood does not), which `geometryKey` does not carry.
+ *  Appended only then, so every other part's key is as before. */
+function capKey(board: Board): string {
+  const key = sliceGeometryKey(board);
+  return board.holes.some((r) => r.plugMaterial !== undefined) ? `${key}|m:${JSON.stringify(board.material)}` : key;
+}
+
 const LOCAL_CAPS = new Map<string, { geo: string; u: number; cap: LocalCap | null }>();
 const LOCAL_CAPS_MAX = 64;
 
@@ -151,25 +168,83 @@ function localCap(board: Board, s: Section, offset?: readonly number[]): LocalCa
   // Kept side in local terms: the world kept side, reflected when this axis runs reversed.
   const keepLow = s.flip === reversed;
   const key = `${li}|${keepLow ? 'lo' : 'hi'}|${board.id}`;
-  const geo = sliceGeometryKey(board);
+  const geo = capKey(board);
   const hit = LOCAL_CAPS.get(key);
   if (hit) LOCAL_CAPS.delete(key);                     // re-inserted below: most recently used
   // Object.is: exact, and -0 is not 0 (the halfspace's `d` would differ in sign).
   if (hit && hit.geo === geo && Object.is(hit.u, u)) { LOCAL_CAPS.set(key, hit); return hit.cap; }
   const built = buildLocalPieces(board, li, u, keepLow);
   const cap: LocalCap | null = built
-    ? freezeContainers({ pieces: built.pieces, outline: built.outline ?? unionOutline(built.pieces, li), li, u }) : null;
+    ? freezeContainers({ pieces: built.pieces, outline: built.outline ?? unionOutline(built.pieces, li), li, u, ...plugFields(built) }) : null;
   LOCAL_CAPS.set(key, { geo, u, cap });
   if (LOCAL_CAPS.size > LOCAL_CAPS_MAX) LOCAL_CAPS.delete(LOCAL_CAPS.keys().next().value!);
   return cap;
 }
 
-function freezeContainers(o: { pieces: V3[][]; outline: [V3, V3][]; li: number; u: number }): LocalCap {
+/** The plug fields of a build, each only when present (the keys stay absent otherwise). */
+function plugFields(b: { plugs?: CapPlugs[]; plugLines?: [V3, V3][] }): { plugs?: CapPlugs[]; plugLines?: [V3, V3][] } {
+  return { ...(b.plugs ? { plugs: b.plugs } : {}), ...(b.plugLines ? { plugLines: b.plugLines } : {}) };
+}
+
+function freezeContainers(o: { pieces: V3[][]; outline: [V3, V3][]; li: number; u: number; plugs?: CapPlugs[]; plugLines?: [V3, V3][] }): LocalCap {
   for (const poly of o.pieces) Object.freeze(poly);
   for (const seg of o.outline) Object.freeze(seg);
   Object.freeze(o.pieces);
   Object.freeze(o.outline);
+  if (o.plugs) {
+    for (const g of o.plugs) { for (const poly of g.pieces) Object.freeze(poly); Object.freeze(g.pieces); Object.freeze(g); }
+    Object.freeze(o.plugs);
+  }
+  if (o.plugLines) { for (const seg of o.plugLines) Object.freeze(seg); Object.freeze(o.plugLines); }
   return Object.freeze(o);
+}
+
+/** Every plug a cap meets (fu 1100 (a), plug-cap spec §2): each plugged piece's prism, chosen exactly as `plugFacesMesh`
+ *  chooses the plug faces (`pluggedEnds`, the ONE decider, inv 50; `pieceRole`), with its wood (`plugMaterial ?? material`)
+ *  and whether that is the part's own (its fill is the part's already; it still gets its glue line). `checks` absent (a part
+ *  with no plugged row): none. */
+function plugPrisms(board: Board, holes: readonly Hole[], checks?: StockChecks): { material: string; own: boolean; prism: Plane[] }[] {
+  if (!checks) return [];
+  const out: { material: string; own: boolean; prism: Plane[] }[] = [];
+  for (const h of holes) {
+    if (!h.head) continue;
+    const pl = pluggedEnds(board, h, checks);
+    if (!pl.head && !pl.exit) continue;
+    const wood = board.holes.find((r) => r.id === h.row)!.plugMaterial ?? board.material;
+    const own = wood === board.material;
+    for (const p of holePieces(h)) {
+      const role = pieceRole(p);
+      if (p.depth > 0 && ((role === 'head' && pl.head) || (role === 'exit' && pl.exit))) out.push({ material: wood, own, prism: holePrism(p) });
+    }
+  }
+  return out;
+}
+
+/** The final cap pieces' parts inside each plug, one entry per plug the plane meets, in `plugPrisms`' order. */
+function plugParts(pieces: readonly V3[][], prisms: readonly { material: string; own: boolean; prism: Plane[] }[]): { material: string; own: boolean; pieces: V3[][] }[] {
+  const out: { material: string; own: boolean; pieces: V3[][] }[] = [];
+  for (const { material, own, prism } of prisms) {
+    const inside: V3[][] = [];
+    for (const poly of pieces) { const p = insidePrism(poly, prism); if (p) inside.push(p); }
+    if (inside.length) out.push({ material, own, pieces: inside });
+  }
+  return out;
+}
+
+/** The plug fields of a cap from its plug parts (already in the cap's frame, wound as its pieces; `li` the plane's axis):
+ *  the fills of the plugs NOT in the part's wood, grouped by wood in first-met order, and the glue line round EVERY plug
+ *  (`unionOutline` over that plug's parts, so a void crossing it is gone round). Each key only when non-empty. */
+function plugCap(parts: readonly { material: string; own: boolean; pieces: V3[][] }[], li: number): { plugs?: CapPlugs[]; plugLines?: [V3, V3][] } {
+  const by = new Map<string, V3[][]>();
+  const lines: [V3, V3][] = [];
+  for (const { material, own, pieces } of parts) {
+    if (!own) { const list = by.get(material); if (list) list.push(...pieces); else by.set(material, [...pieces]); }
+    lines.push(...unionOutline(pieces, li));
+  }
+  return plugFields({
+    plugs: by.size === 0 ? undefined : [...by].map(([material, ps]) => ({ material, pieces: ps })),
+    plugLines: lines.length === 0 ? undefined : lines,
+  });
 }
 
 /**
@@ -180,7 +255,7 @@ function freezeContainers(o: { pieces: V3[][]; outline: [V3, V3][]; li: number; 
  * across a pin row are never walked (measured: ~5 ms of a drilled side's ~15). Otherwise `outline` is undefined and the
  * caller unions the pieces, as before. The pieces are minusPrism's either way.
  */
-function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean): { pieces: V3[][]; outline?: [V3, V3][] } | null {
+function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean): { pieces: V3[][]; outline?: [V3, V3][]; plugs?: CapPlugs[]; plugLines?: [V3, V3][] } | null {
   const n: V3 = [0, 0, 0];
   n[li] = keepLow ? -1 : 1;
   const h = { n, d: keepLow ? u : -u };          // kept where n·x + d ≥ 0
@@ -324,8 +399,11 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
   }
   pieces = boxed.map((b) => b.poly);
   if (!pieces.length) return null;
-  if (!rings || rings.length === 0) return { pieces };
-  return { pieces, outline: [...unionOutline(base, li), ...rings.flatMap((r) => r.map((p, k) => [p, r[(k + 1) % r.length]!] as [V3, V3]))] };
+  // The plugs (fu 1100 (a)): split off the FINAL pieces, so a void crossing a plug stays out of it. The pieces and outline are
+  // untouched.
+  const withPlugs = plugCap(plugParts(pieces, plugPrisms(board, holes, checks)), li);
+  if (!rings || rings.length === 0) return { pieces, ...withPlugs };
+  return { pieces, outline: [...unionOutline(base, li), ...rings.flatMap((r) => r.map((p, k) => [p, r[(k + 1) % r.length]!] as [V3, V3]))], ...withPlugs };
 }
 
 /** The pieces whose prisms a section subtracts (counterbores spec §6.2): a headless hole is itself; a headed one's head and
@@ -434,11 +512,15 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
     const prism = keyPlanes(board, k);
     if (prism) local = local.flatMap((poly) => minusPrism(poly, prism));
   }
+  // The plugs (fu 1100 (a)), split off board-local as the voids were subtracted, then carried and wound as the pieces are.
+  const parts = plugParts(local, plugPrisms(board, holes, checks));
+  const wind = (poly: V3[]) => (newellAlong(poly, k) * -N[k]! < 0 ? [...poly].reverse() : poly);
   let pieces = local.map((poly) => poly.map(toPivot));
   if (!pieces.length) return null;
   // ONE winding, counter-clockwise about the cap's normal −N (it faces the removed side), for unionOutline's cancellation.
-  pieces = pieces.map((poly) => (newellAlong(poly, k) * -N[k]! < 0 ? [...poly].reverse() : poly));
-  return freezeContainers({ pieces, outline: unionOutline(pieces, k), li: k, u });
+  pieces = pieces.map(wind);
+  const pivotPlugs = plugCap(parts.map((g) => ({ ...g, pieces: g.pieces.map((poly) => wind(poly.map(toPivot))) })), k);
+  return freezeContainers({ pieces, outline: unionOutline(pieces, k), li: k, u, ...pivotPlugs });
 }
 
 /** `v` exactly, `-0` apart from 0, for a cache key. */
@@ -456,7 +538,7 @@ function leaningCap(board: Board, map: LeanMap, s: Section, offset?: readonly nu
   const u = s.at - (offset?.[k] ?? 0) - map.pivot[k]!;
   const lean = board.lean!;
   const key = `lean|${k}|${s.flip ? 'near' : 'far'}|${board.id}`;
-  const geo = `${sliceGeometryKey(board)}|${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}|${board.rotation}|${board.posture}`;
+  const geo = `${capKey(board)}|${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}|${board.rotation}|${board.posture}`;
   const hit = LOCAL_CAPS.get(key);
   if (hit) LOCAL_CAPS.delete(key);
   if (hit && hit.geo === geo && Object.is(hit.u, u)) { LOCAL_CAPS.set(key, hit); return hit.cap; }
@@ -481,6 +563,7 @@ export function sectionCaps(board: Board, s: Section, offset?: readonly number[]
     return {
       pieces: cap.pieces.map((poly) => poly.map(w)),
       outline: cap.outline.map(([a, b]) => [w(a), w(b)] as [V3, V3]),
+      ...worldPlugs(cap, w),
     };
   }
   const local = localCap(board, s, offset);
@@ -501,5 +584,14 @@ export function sectionCaps(board: Board, s: Section, offset?: readonly number[]
   return {
     pieces: local.pieces.map((poly) => poly.map(w)),
     outline: local.outline.map(([a, b]) => [w(a), w(b)] as [V3, V3]),
+    ...worldPlugs(local, w),
   };
+}
+
+/** A cap's plugs mapped by `w` into NEW arrays (no cached point leaves this module), or nothing: the key stays absent. */
+function worldPlugs(cap: LocalCap, w: (p: readonly number[]) => V3): { plugs?: CapPlugs[]; plugLines?: [V3, V3][] } {
+  return plugFields({
+    plugs: cap.plugs?.map((g) => ({ material: g.material, pieces: g.pieces.map((poly) => poly.map(w)) })),
+    plugLines: cap.plugLines?.map(([a, b]) => [w(a), w(b)] as [V3, V3]),
+  });
 }
