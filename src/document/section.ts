@@ -86,9 +86,12 @@ export function sectionSpan(
 /** `plugs` (fu 1100 (a), plug-cap spec §2): the parts of `pieces` inside a plug whose wood is not the part's own, by wood; the key
  *  is ABSENT when there are none. `pieces` and `outline` cover the plugs as they always did (the plug is solid wood, fu 1085).
  *  `plugLines`: the glue line round EVERY plug's part of the cap, its own wood's too (else a plug in the part's wood vanishes
- *  on the cut); absent when the plane meets no plug. Drawn only: never in `outline`, so no snap reads it (`capSnaps`). */
+ *  on the cut); absent when the plane meets no plug. Drawn only: never in `outline`, so no snap reads it (`capSnaps`).
+ *  `plugPieces` (fu 1100 (j)): EVERY plug's part of the cap, its own wood's too, so Plans can hatch a plug as its own piece;
+ *  absent with `plugLines`. Reads no material (as `plugLines`): `capKey` is not widened for it. */
 interface CapPlugs { material: string; pieces: V3[][] }
-export interface SectionCap { pieces: V3[][]; outline: [V3, V3][]; plugs?: CapPlugs[]; plugLines?: [V3, V3][] }
+type PlugFields = { plugs?: CapPlugs[]; plugLines?: [V3, V3][]; plugPieces?: V3[][] };
+export interface SectionCap extends PlugFields { pieces: V3[][]; outline: [V3, V3][] }
 
 /**
  * A part's cap in its own coordinates: the plane is one of the part's axis planes, because a placed part turns only in
@@ -111,6 +114,7 @@ interface LocalCap {
   pieces: readonly (readonly V3[])[]; outline: readonly (readonly [V3, V3])[]; li: number; u: number;
   plugs?: readonly { material: string; pieces: readonly (readonly V3[])[] }[];
   plugLines?: readonly (readonly [V3, V3])[];
+  plugPieces?: readonly (readonly V3[])[];
 }
 
 /**
@@ -182,11 +186,14 @@ function localCap(board: Board, s: Section, offset?: readonly number[]): LocalCa
 }
 
 /** The plug fields of a build, each only when present (the keys stay absent otherwise). */
-function plugFields(b: { plugs?: CapPlugs[]; plugLines?: [V3, V3][] }): { plugs?: CapPlugs[]; plugLines?: [V3, V3][] } {
-  return { ...(b.plugs ? { plugs: b.plugs } : {}), ...(b.plugLines ? { plugLines: b.plugLines } : {}) };
+function plugFields(b: PlugFields): PlugFields {
+  return {
+    ...(b.plugs ? { plugs: b.plugs } : {}), ...(b.plugLines ? { plugLines: b.plugLines } : {}),
+    ...(b.plugPieces ? { plugPieces: b.plugPieces } : {}),
+  };
 }
 
-function freezeContainers(o: { pieces: V3[][]; outline: [V3, V3][]; li: number; u: number; plugs?: CapPlugs[]; plugLines?: [V3, V3][] }): LocalCap {
+function freezeContainers(o: { pieces: V3[][]; outline: [V3, V3][]; li: number; u: number } & PlugFields): LocalCap {
   for (const poly of o.pieces) Object.freeze(poly);
   for (const seg of o.outline) Object.freeze(seg);
   Object.freeze(o.pieces);
@@ -196,6 +203,7 @@ function freezeContainers(o: { pieces: V3[][]; outline: [V3, V3][]; li: number; 
     Object.freeze(o.plugs);
   }
   if (o.plugLines) { for (const seg of o.plugLines) Object.freeze(seg); Object.freeze(o.plugLines); }
+  if (o.plugPieces) { for (const poly of o.plugPieces) Object.freeze(poly); Object.freeze(o.plugPieces); }
   return Object.freeze(o);
 }
 
@@ -233,17 +241,23 @@ function plugParts(pieces: readonly V3[][], prisms: readonly { material: string;
 
 /** The plug fields of a cap from its plug parts (already in the cap's frame, wound as its pieces; `li` the plane's axis):
  *  the fills of the plugs NOT in the part's wood, grouped by wood in first-met order, and the glue line round EVERY plug
- *  (`unionOutline` over that plug's parts, so a void crossing it is gone round). Each key only when non-empty. */
-function plugCap(parts: readonly { material: string; own: boolean; pieces: V3[][] }[], li: number): { plugs?: CapPlugs[]; plugLines?: [V3, V3][] } {
+ *  (`unionOutline` over that plug's parts, so a void crossing it is gone round), and every plug's parts whatever its wood
+ *  (`plugPieces`, fu 1100 (j)). Each key only when non-empty; `plugPieces` with `plugLines`. */
+function plugCap(parts: readonly { material: string; own: boolean; pieces: V3[][] }[], li: number): PlugFields {
   const by = new Map<string, V3[][]>();
   const lines: [V3, V3][] = [];
+  const all: V3[][] = [];
   for (const { material, own, pieces } of parts) {
     if (!own) { const list = by.get(material); if (list) list.push(...pieces); else by.set(material, [...pieces]); }
-    lines.push(...unionOutline(pieces, li));
+    const ring = unionOutline(pieces, li);
+    if (ring.length === 0) continue;
+    lines.push(...ring);
+    all.push(...pieces);
   }
   return plugFields({
     plugs: by.size === 0 ? undefined : [...by].map(([material, ps]) => ({ material, pieces: ps })),
     plugLines: lines.length === 0 ? undefined : lines,
+    plugPieces: all.length === 0 ? undefined : all,
   });
 }
 
@@ -255,7 +269,7 @@ function plugCap(parts: readonly { material: string; own: boolean; pieces: V3[][
  * across a pin row are never walked (measured: ~5 ms of a drilled side's ~15). Otherwise `outline` is undefined and the
  * caller unions the pieces, as before. The pieces are minusPrism's either way.
  */
-function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean): { pieces: V3[][]; outline?: [V3, V3][]; plugs?: CapPlugs[]; plugLines?: [V3, V3][] } | null {
+function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean): ({ pieces: V3[][]; outline?: [V3, V3][] } & PlugFields) | null {
   const n: V3 = [0, 0, 0];
   n[li] = keepLow ? -1 : 1;
   const h = { n, d: keepLow ? u : -u };          // kept where n·x + d ≥ 0
@@ -589,9 +603,10 @@ export function sectionCaps(board: Board, s: Section, offset?: readonly number[]
 }
 
 /** A cap's plugs mapped by `w` into NEW arrays (no cached point leaves this module), or nothing: the key stays absent. */
-function worldPlugs(cap: LocalCap, w: (p: readonly number[]) => V3): { plugs?: CapPlugs[]; plugLines?: [V3, V3][] } {
+function worldPlugs(cap: LocalCap, w: (p: readonly number[]) => V3): PlugFields {
   return plugFields({
     plugs: cap.plugs?.map((g) => ({ material: g.material, pieces: g.pieces.map((poly) => poly.map(w)) })),
     plugLines: cap.plugLines?.map(([a, b]) => [w(a), w(b)] as [V3, V3]),
+    plugPieces: cap.plugPieces?.map((poly) => poly.map(w)),
   });
 }

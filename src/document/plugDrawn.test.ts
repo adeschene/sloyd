@@ -353,7 +353,7 @@ describe('section caps: the glue line round every plug (fu 1100 (a))', () => {
     expect(own.outline.length).toBeGreaterThan(0);
     expect(own.pieces.length).toBeGreaterThan(0);
     const keys = Object.keys(own).sort();
-    expect(keys).toEqual(['outline', 'pieces', 'plugLines']);
+    expect(keys).toEqual(['outline', 'pieces', 'plugLines', 'plugPieces']);
   });
   it('a bore crossing the plug: the line goes round what is left of the plug', () => {
     const cross: HoleRow = { id: 'x', face: 'width', from: 'min', diameter: 1 / 8, depth: 'through', along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 1, acrossFrom: 'min', inset: 9 / 16 };
@@ -525,3 +525,69 @@ describe('a plug is wood to guide hits and the stock probe (fu 1100 (e))', () =>
   });
 });
 
+
+// Every plug's part of the cap, its wood regardless, for Plans' second hatch (fu 1100 (j)).
+describe('section caps: every plug\'s pieces (fu 1100 (j))', () => {
+  type P3 = readonly [number, number, number];
+  const area = (poly: readonly P3[]) => {
+    let x = 0, y = 0, z = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i]!, b = poly[(i + 1) % poly.length]!;
+      x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    return Math.hypot(x, y, z) / 2;
+  };
+  const sum = (ps: readonly (readonly P3[])[] | undefined) => (ps ?? []).reduce((t, p) => t + area(p), 0);
+  const capArea = (b: Board, s: Section) => { const c = sectionCaps(b, s); return c ? sum(c.pieces as P3[][]) : 0; };
+  const pieces = (b: Board, s: Section) => sectionCaps(b, s)!.plugPieces as P3[][] | undefined;
+  const AT: Section = { axis: 'side', at: 2, flip: false };
+  const ACROSS: Section = { axis: 'top', at: 0.6, flip: false };
+  const OWN: HoleRow = { ...ROW, plug: true };
+  const HEAD = (3 / 8) * (3 / 8);
+  it('an axial plane: the head rectangle, own wood and picked wood alike', () => {
+    expect(sum(pieces(side([OWN]), AT))).toBeCloseTo(HEAD, 6);
+    expect(pieces(side([{ ...OWN, plugMaterial: 'walnut' }]), AT)).toEqual(pieces(side([OWN]), AT));
+  });
+  it('a picked wood: the same area as its `plugs` fill', () => {
+    const c = sectionCaps(side([{ ...OWN, plugMaterial: 'walnut' }]), AT)!;
+    expect(sum(c.plugPieces as P3[][])).toBeCloseTo(sum(c.plugs!.flatMap((g) => g.pieces) as P3[][]), 9);
+  });
+  it('a plane across the heads: both discs', () => {
+    const disc = (48 / 2) * (3 / 16) ** 2 * Math.sin((2 * Math.PI) / 48);
+    expect(sum(pieces(side([OWN]), ACROSS))).toBeCloseTo(2 * disc, 6);
+  });
+  it('present exactly when `plugLines` is: no plug, a picked wood unplugged, a faulted row, a plane that misses', () => {
+    const cases: [HoleRow[], Section][] = [[[ROW], AT], [[{ ...ROW, plugMaterial: 'walnut' }], AT], [[{ ...OWN, inset: 0.1 }], AT],
+      [[OWN], { axis: 'top', at: 0.2, flip: false }], [[OWN], AT], [[OWN], ACROSS]];
+    for (const [rows, s] of cases) {
+      const c = sectionCaps(side(rows), s)!;
+      expect('plugPieces' in c).toBe('plugLines' in c);
+    }
+    expect('plugPieces' in sectionCaps(side([OWN]), AT)!).toBe(true);
+  });
+  it('a returned piece point mutated does not reach the next call', () => {
+    const a = sectionCaps(side([OWN]), AT)!;
+    const before = a.plugPieces![0]![0]![1];
+    (a.plugPieces![0]![0] as number[])[1] = 999;
+    expect(sectionCaps(side([OWN]), AT)!.plugPieces![0]![0]![1]).toBe(before);
+  });
+  it('a leaning part, own wood: the head void the plugged cap fills, on every section that cuts it', () => {
+    const T12 = slopeOf(12), T8 = slopeOf(8);
+    const leg = (rows: HoleRow[]): Board => {
+      const base = createBoard({ id: 'lean-leg-pieces', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', position: [1.25, 0.5, -2.75], holes: rows });
+      return { ...base, lean: { x: T12, z: T8, face: chooseFace(base, T12, T8) } };
+    };
+    const rowOf = (over: Partial<HoleRow>): HoleRow => ({ id: 'r1', face: 'thickness', from: 'max', diameter: 3 / 16, depth: 'through', along: 'length', alongFrom: 'min', station: 10, count: 1, pitch: 4, acrossFrom: 'min', inset: 0.75, head: 'counterbore', headDiameter: 3 / 8, headDepth: 3 / 8, ...over });
+    const headOnly = rowOf({ head: undefined, headDiameter: undefined, headDepth: undefined, diameter: 3 / 8, depth: 3 / 8 });
+    let cut = 0;
+    for (let at = 10.8; at <= 11.4; at += 0.05) {
+      const s: Section = { axis: 'top', at, flip: false };
+      const want = capArea(leg([]), s) - capArea(leg([headOnly]), s);
+      const c = sectionCaps(leg([rowOf({ plug: true })]), s)!;
+      expect(sum(c.plugPieces as P3[][] | undefined)).toBeCloseTo(want, 6);
+      expect('plugPieces' in c).toBe('plugLines' in c);
+      if (want > 1e-6) cut += 1;
+    }
+    expect(cut).toBeGreaterThan(0);
+  });
+});

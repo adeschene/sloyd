@@ -14,7 +14,7 @@ import { DIM_LABEL_PAD, EXT_GAP, fitChain, noRoomNote, offDrawingNote, packPlace
 import { DIM_BAND, DIM_ROW, ISO_MARGIN, PLACED_ROWS_MAX, PLAN_WIDTH, VIEW_GAP, layoutTrio, toSvg, type Placement, type TrioLayout, type TrioRows } from './planLayout';
 import { detachedNote, placedDimLines, type PlacedLine } from '../document/placedDims';
 import type { Section } from '../document/section';
-import { cuttingLine, hatchPatterns, HATCHES, markedView, sectionTitle, sectionViewOf, type CuttingLine } from '../document/sectionView';
+import { cuttingLine, hatchPatterns, HATCHES, plugHatches, markedView, sectionTitle, sectionViewOf, type CuttingLine } from '../document/sectionView';
 import { buildCutList, flatDocument } from '../document/document';
 import { anchorsFor, balloonNotes, keyAnchorsFor, layoutBalloons, type PlacedBalloon, type PlacedKey } from './planBalloons';
 import { hardwareKeys, hardwarePlacements } from '../document/hardware';
@@ -457,6 +457,7 @@ export const SectionBlock = memo(function SectionBlock({ parts, section, units, 
   const d = useMemo(() => drawView(parts, sectionViewOf(section), undefined, { hiddenLines: false, section, bandTypes }), [parts, section, bandTypes]);
   const caps = d.caps ?? [];
   const hatch = useMemo(() => hatchPatterns(caps), [caps]);
+  const plugHatch = useMemo(() => plugHatches(caps, hatch), [caps, hatch]);
   const title = sectionTitle(section, parts, units);
   const note = exploded && <ul className="plans-notes"><li>Cut through the assembled piece at the viewport's position.</li></ul>;
   if (caps.length === 0) {
@@ -486,6 +487,12 @@ export const SectionBlock = memo(function SectionBlock({ parts, section, units, 
           {caps.map((c) => (
             <path key={`h${c.part}`} className="plans-cap" data-hatch={hatch.get(c.part)}
               style={{ fill: `url(#${CSS.escape(`${pid}-h${hatch.get(c.part)}`)})` }} d={polysPath(c.polys, map)} />
+          ))}
+          {/* Each plug hatched as its own piece (fu 1100 (j)): paper over the part's hatch, then the plug's own. */}
+          {caps.map((c) => c.plugPolys && <path key={`pg${c.part}`} className="plans-plug-ground" d={polysPath(c.plugPolys, map)} />)}
+          {caps.map((c) => c.plugPolys && (
+            <path key={`ph${c.part}`} className="plans-cap plans-plug" data-hatch={plugHatch.get(c.part)}
+              style={{ fill: `url(#${CSS.escape(`${pid}-h${plugHatch.get(c.part)}`)})` }} d={polysPath(c.plugPolys, map)} />
           ))}
           <Lines d={d} map={map} hidden={false} />
           {/* The glue line round each plug (fu 1100 (h)): a part edge's weight over the hatch, under the heavy cap outline. */}
