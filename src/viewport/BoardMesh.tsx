@@ -510,9 +510,10 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     // polygonOffset and a line cannot take one, so an outline ON the plane lost the depth test to its own fill and a tenon or
     // tail inside its socket could not be seen.
     const lift = capN.map((v) => v * CAP_LINE_LIFT);
+    // The glue line round every plug (fu 1100 (a)) rides the outline's lines: drawn only, never in `outline` (no snap reads it).
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(
-      c.outline.flatMap(([a, b]) => [a[0] + lift[0]!, a[1] + lift[1]!, a[2] + lift[2]!, b[0] + lift[0]!, b[1] + lift[1]!, b[2] + lift[2]!]), 3));
+      [...c.outline, ...(c.plugLines ?? [])].flatMap(([a, b]) => [a[0] + lift[0]!, a[1] + lift[1]!, a[2] + lift[2]!, b[0] + lift[0]!, b[1] + lift[1]!, b[2] + lift[2]!]), 3));
     return { fillGeo, lineGeo, plugGeos };
   }, [section, offset?.[0], offset?.[1], offset?.[2], board.position[0], board.position[1], board.position[2],
     board.rotation, board.posture, extents[0], extents[1], extents[2], boardUVSignature(board),
