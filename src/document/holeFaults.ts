@@ -7,7 +7,7 @@ import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanO
 import { runoutReach } from './runout';
 import { camFloorPast, camPartners, camRowIds } from './camBolt';
 import { clipSegment } from './hulls';
-import { HOLE_EPS, HOLE_SEGMENTS, boardHoles, closingRadius, camFloorRun, camGroove, camLoop, headsMeet, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
+import { HOLE_EPS, HOLE_SEGMENTS, boardHoles, closingRadius, coneGenerator, camFloorRun, camGroove, camLoop, headsMeet, holeBottom, holeEnvelope, pieceRole, pointCandidate, holeInstances, holePieces, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type CamGroove, type Hole, type Plane } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -367,8 +367,15 @@ export const cutMouthT = (board: Board, h: Hole): number => cutEntry(board, h)?.
 /** A board-local point slid ALONG the bore's axis onto the cut's plane: the one move that takes a mouth-ring point (or a
  *  wall generator's start) from the stock end to the cut face. A TILTED bore's slides along its BIT (dowelled miters spec
  *  §5): `q = p + s·bit`, `s = −(n·p + d)/(n·bit)`, so a point on the cylinder stays on it. The square branch keeps
- *  `q[a] += dir·s` byte for byte (G4). */
+ *  `q[a] += dir·s` byte for byte (G4). A REAMED bore's slides along its generator (fu 1099 (e)). */
 export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
+  // A REAMED bore (fu 1099 (e), reamed-entry spec §2) slides along its generator through `p` (`coneGenerator`), square or
+  // tilted, so a point on the cone stays on it, as the mesh cuts it; a point on the axis slides along the bit.
+  if (h.taper !== undefined) {
+    const g = coneGenerator(h, p);
+    const s = -(e.n[0] * p[0]! + e.n[1] * p[1]! + e.n[2] * p[2]! + e.d) / (e.n[0] * g[0] + e.n[1] * g[1] + e.n[2] * g[2]);
+    return [p[0]! + s * g[0], p[1]! + s * g[1], p[2]! + s * g[2]];
+  }
   if (tiltedHole(h)) {
     const s = -(e.n[0] * p[0]! + e.n[1] * p[1]! + e.n[2] * p[2]! + e.d) / (e.n[0] * h.bit[0] + e.n[1] * h.bit[1] + e.n[2] * h.bit[2]);
     return [p[0]! + s * h.bit[0], p[1]! + s * h.bit[1], p[2]! + s * h.bit[2]];

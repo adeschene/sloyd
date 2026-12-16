@@ -709,14 +709,17 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       }
       const bottomAt = h.through || paired ? null : axisIsH ? (h.dir > 0 ? 'hmax' : 'hmin') : (h.dir > 0 ? 'vmax' : 'vmin');
       // A reamed bore (fu 449, tapered sockets spec §4), square or tilted: the band is the cone's two silhouettes seen along the
-      // view's normal (`coneSilhouettes`, Plans' own), `[mouth₊, far₊, far₋, mouth₋]` in (axial, lateral).
-      const cone = h.taper !== undefined && !mate && !(board.angleCuts.length > 0 && cutEntry(board, h)) ? (() => {
+      // view's normal (`coneSilhouettes`, Plans' own), `[mouth₊, far₊, far₋, mouth₋]` in (axial, lateral). One entering through
+      // its end cut (fu 1099 (e)): each mouth slid along its generator onto the cut plane (`slideToCut`), as Plans draws it.
+      const coneEntry = h.taper !== undefined && board.angleCuts.length > 0 ? cutEntry(board, h) : null;
+      const cone = h.taper !== undefined && !mate ? (() => {
         const d = DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal);
         const toward: [number, number, number] = [0, 0, 0]; toward[3 - a - d] = 1;
         const g = coneSilhouettes(h, toward);
         if (g.length !== 2) return null;
         const at = (p: readonly number[]) => (axisIsH ? [p[a]!, p[d]!] : [p[d]!, p[a]!]) as [number, number];
-        return [at(g[0]![0]), at(g[0]![1]), at(g[1]![1]), at(g[1]![0])] as NonNullable<DiagramHoleSide['quad']>;
+        const mouth = (p: readonly number[]) => at(coneEntry ? slideToCut(coneEntry, h, p) : p);
+        return [mouth(g[0]![0]), at(g[0]![1]), at(g[1]![1]), mouth(g[1]![0])] as NonNullable<DiagramHoleSide['quad']>;
       })() : null;
       if (cone) {
         const box = (i: 0 | 1): Span => [Math.min(...cone.map((p) => p[i])), Math.max(...cone.map((p) => p[i]))];
