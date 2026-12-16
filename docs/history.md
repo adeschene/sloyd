@@ -9850,3 +9850,12 @@ point) became `openHole.meets.test.ts`: the tightest legal pair, a bounded 600-d
 notch beside a hole that already breaks out, kept). Mutations: two red, one defensive skip survives. Full suite 760 / 20899 + 3 todo; build clean. Spec §6 amended. Residue:
 D4.3's `holeAgainst` refuses a corner move for a part standing off a notch's open edge by more than `TOUCH` but less than the radius
 (found by reading; record-only, in 1098).
+
+### 2026-12-16 — an open notch's air reaches nothing in D4.3 (fu 1098 (g); branch `notch-reach-1098`, BUILT)
+
+The residue found while measuring 1098 (a), picked by the user. Reproduced first: Box joint's move-out of a thinned Back refused
+("would pull its holes away from Bottom") for a 1" half-hole notch on Back's bottom edge with the Bottom 1/10" or 1/4" below, where a
+closed hole at that edge plans from 1/10". `holeAgainst`'s `holeBoxes` now reads `notchClipped`: a hole `openNotch` names has its
+box cut back to the part along the edge's dimension; holes that break out and slivers keep their whole box. Four tests beside D4.3's;
+three mutations, all red. Full suite 760 / 20902 + 3 todo; build clean, bundle `index-n7DsAIu5.js`; browser 2/2 PASS in the
+user's Chrome. No schema change: rollback free.
