@@ -32,5 +32,5 @@ Notes: the plan drawings are small at the dialog's size, so row 5 was judged fro
 enlarged screenshot showed the plug ring and a fainter inner ring, consistent with dashed hidden lines). The Plans SVG was enlarged
 by an inline style for that screenshot and reset before the dialog was closed with its own `Close plans` button.
 
-Test project `fu 1085 plugs drawn check` left in place on dev (Bolted rail's row now at 18"). Owed: the user's eye on the plug faces;
-merge and deploy on the user's word.
+Test project `fu 1085 plugs drawn check` left in place on dev (Bolted rail's row now at 18"). The plug faces passed by the user's eye
+("plugs look good", 2026-12-16). Merged `acb10e18` and deployed on the user's word.
