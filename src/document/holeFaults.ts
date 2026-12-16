@@ -899,7 +899,23 @@ export function openPieces(board: Board, h: Hole, checks?: StockChecks): readonl
   const ps = holePieces(h);
   const pl = pluggedEnds(board, h, checks);
   if (!pl.head && !pl.exit) return ps;
-  return ps.filter((p) => { const r = pieceRole(p); return !(r === 'head' && pl.head) && !(r === 'exit' && pl.exit); });
+  return unplugged(ps, pl);
+}
+
+const unplugged = (ps: readonly Hole[], pl: PluggedEnds): Hole[] =>
+  ps.filter((p) => { const r = pieceRole(p); return !(r === 'head' && pl.head) && !(r === 'exit' && pl.exit); });
+
+/** The AIR of a part's holes for the "is this point air?" readers (fu 1100 (e)): guide-line face hits (`lineFaces.ts`) and the
+ *  stock probe (`cuts.ts`), each testing `insideHole` against every entry. A hole with a plugged end (`pluggedEnds`, the views'
+ *  one decider) is replaced by its `openPieces`, so the plug is wood; every other hole is passed through as itself. `holes`
+ *  itself, untouched, for a part with no plugged row. */
+export function airHoles(board: Board, holes: readonly Hole[]): readonly Hole[] {
+  if (!hasPlugs(board)) return holes;
+  const checks = stockChecks(board);
+  return holes.flatMap((h) => {
+    const pl = pluggedEnds(board, h, checks);
+    return !pl.head && !pl.exit ? [h] : unplugged(holePieces(h), pl);
+  });
 }
 
 /**

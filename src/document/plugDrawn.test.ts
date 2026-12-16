@@ -3,6 +3,8 @@ import { createBoard, partGeometry } from './document';
 import { cutHoleRims, holeInStock, holeVoid, openPieces, pluggedEnds } from './holeFaults';
 import { holePieces, holeRims, pieceRole, type Hole } from './holes';
 import { snapPointsFor, toWorld } from './snapPoints';
+import { lineFaceHits } from './lineFaces';
+import { stockProbe } from './cuts';
 import { sectionCaps, type Section } from './section';
 import { chooseFace, slopeOf } from './lean';
 import { sharedOf } from './links';
@@ -280,3 +282,60 @@ describe('cutHoleRims and the floor snaps (plug-drawn spec §3, §7)', () => {
     expect(at.map((t) => hasSnap(plugged.b, plugged.h, t))).toEqual([true, true, false, true]);
   });
 });
+
+// fu 1100 (e): a plug is wood to the "is this point air?" readers too: guide-line face hits (`lineFaces.ts`) and the lattice's
+// stock probe (`cuts.ts` `stockProbe`). The same decider as the views (`pluggedEnds`): a hole not in the stock stays air.
+describe('a plug is wood to guide hits and the stock probe (fu 1100 (e))', () => {
+  // A guide ray down the hole's axis (or `off` from it along the length), from 1" above the top face to 1" below the bottom,
+  // built from the stored hole alone; the hits are reported as depths `t` in from the mouth.
+  const depthsOn = (b: Board, h: Hole, off = 0): number[] => {
+    const at = (t: number) => toWorld(b, { length: h.centre[0]! + off, width: h.centre[1]!, thickness: h.centre[2]! + h.dir * t });
+    const hits = lineFaceHits({ id: 'R', at: at(-1), to: at(1.75) }, b);
+    return hits.map((p) => [0, 0.75].find((t) => at(t).every((v, i) => Math.abs(v - p.at[i]!) < 1e-9)) ?? NaN);
+  };
+  it('a line down the axis: an open row meets neither face; a plugged head gives back the top face', () => {
+    const open = first([ROW]);
+    const plugged = first([{ ...ROW, plug: true }]);
+    expect(depthsOn(open.b, open.h)).toEqual([]);
+    expect(depthsOn(plugged.b, plugged.h)).toEqual([0]);
+  });
+  it('a plugged exit gives back the bottom face; both plugged, both faces', () => {
+    const exit = first([{ ...EXIT, exitPlug: true }]);
+    const both = first([{ ...EXIT, plug: true, exitPlug: true }]);
+    expect(depthsOn(first([EXIT]).b, first([EXIT]).h)).toEqual([]);
+    expect(depthsOn(exit.b, exit.h)).toEqual([0.75]);
+    expect(depthsOn(both.b, both.h)).toEqual([0, 0.75]);
+  });
+  it('a line through the counterbore beside the bore: the top face is air open, wood plugged; the bottom is wood either way', () => {
+    const open = first([ROW]);
+    const plugged = first([{ ...ROW, plug: true }]);
+    expect(depthsOn(open.b, open.h, 0.15)).toEqual([0.75]);
+    expect(depthsOn(plugged.b, plugged.h, 0.15)).toEqual([0, 0.75]);
+  });
+  it('a plugged hole outside the stock stays air (drawn open): beside the bore, the top face is no hit', () => {
+    const { b, h } = first([{ ...ROW, plug: true, inset: 0.1 }]);
+    expect(holeInStock(b, h)).toBe(false);
+    expect(depthsOn(b, h, 0.15)).toEqual([0.75]);
+  });
+
+  const probeAt = (b: Board, h: Hole, t: number, off = 0) =>
+    stockProbe(b)({ length: h.centre[0]! + off, width: h.centre[1]!, thickness: h.centre[2]! + h.dir * t });
+  it('the stock probe: the plug\'s face and body are stock, the bore below it is air', () => {
+    const open = first([ROW]);
+    const plugged = first([{ ...ROW, plug: true }]);
+    expect([0, 0.2].map((t) => probeAt(open.b, open.h, t, 0.15))).toEqual([false, false]);
+    expect([0, 0.2].map((t) => probeAt(plugged.b, plugged.h, t, 0.15))).toEqual([true, true]);
+    expect(probeAt(plugged.b, plugged.h, 0)).toBe(true);
+    expect(probeAt(plugged.b, plugged.h, 0.5)).toBe(false);
+  });
+  it('the stock probe: a plugged exit is stock, its bore above stays air; a hole outside the stock stays air', () => {
+    const { b, h } = first([{ ...EXIT, exitPlug: true }]);
+    expect(probeAt(b, h, 0.75)).toBe(true);
+    expect(probeAt(b, h, 0.7, 0.15)).toBe(true);
+    expect(probeAt(b, h, 0.5)).toBe(false);
+    expect(probeAt(b, h, 0, 0.15)).toBe(false);
+    const out = first([{ ...ROW, plug: true, inset: 0.1 }]);
+    expect(probeAt(out.b, out.h, 0, 0.15)).toBe(false);
+  });
+});
+

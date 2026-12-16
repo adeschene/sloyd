@@ -1504,7 +1504,7 @@ src/
 │   │                     `lineThrough(a, b)` (the one two-point decider: null when equal, an AXIS line when exactly axis-parallel, else oblique), `sameNewLine`
 │   │                     (an exact unordered pair for oblique), `canonicalLine`/`sameLine`, `newLineOf`; `snapPoints.ts` re-exports it (no → units)
 │   ├── lineFaces.ts      where a line meets a part's surface (round 2 §3): `lineFaceHits(line, board)` (Cyrus–Beck on `worldBodies`; an entry or exit kept only
-│   │                     where `FACE_PROBE` along the line is in none of the part's bodies; a hit in a bore dropped by `holes.ts` `insideHole`; an axis line on
+│   │                     where `FACE_PROBE` along the line is in none of the part's bodies; a hit in a bore dropped by `holes.ts` `insideHole` over `airHoles` (a plug is wood, fu 1100 (e)); an axis line on
 │   │                     a face square to it ASSIGNS the plane's constant, inv 25), `lineFaceCandidates(guides, boards, extent)` (memoised by the callers on `doc`),
 │   │                     `keepsCandidate(section, p)` (inv 51). Owner: the line, the part on `board` (inv 24, 26). Perf guard `lineFacePerf.test.ts` (no → units)
 │   ├── capSnaps.ts       section cap snap points (fu 349, cap snaps spec; invs 24, 51): `sectionSnapPointsFor(board, section, bandTypes?)` is `snapPointsFor`
