@@ -9839,3 +9839,14 @@ two. A mortise's floor void sits 1e-7" off the drawn floor, so the drawn crossin
 exact-value test pins it). One more madge cycle (312 to 313). Eight mutations, seven red; the survivor (the turn test) is
 equivalent. Full suite 759 / 20896 + 3 todo; browser 3/3; "Looks right; merge and deploy". No schema change; verified by curl.
 Residue (record-only): placed-dimension anchors, bore-rim points, a marker colour.
+
+### 2026-12-16 — open notches' meets-hole measured (fu 1098 (a); closed by measurement, test-only, bundle unchanged)
+
+Nothing asked-for was open; the user picked 1098 (a) from Claude's list. The entry's example (two notches whose circles overlap
+only past the edge) cannot be built: `openNotch` keeps the centre on the face and one edge crossed, so a meeting past that edge
+with another notch or an in-stock hole always has an in-stock point too. The mortise, joint-zone and stretch readers compare
+against regions in the part, so none over-reports. A scratch probe (4,000 random pairs, 2,500 meetings, none without an in-stock
+point) became `openHole.meets.test.ts`: the tightest legal pair, a bounded 600-draw search, and the one meeting only in air (a
+notch beside a hole that already breaks out, kept). Mutations: two red, one defensive skip survives. Full suite 760 / 20899 + 3 todo; build clean. Spec §6 amended. Residue:
+D4.3's `holeAgainst` refuses a corner move for a part standing off a notch's open edge by more than `TOUCH` but less than the radius
+(found by reading; record-only, in 1098).

@@ -104,7 +104,10 @@ hole's dashed depth box is unchanged.
 
 `meets-hole`, `meets-mortise`, joinery blockers (`holeTouchesBox`, `holeRegion`) and stretch spans judge the WHOLE cylinder, so an
 open notch over-reports where its air part meets something (two notches whose circles overlap only past the edge "meet"). Kept:
-conservative is the codebase's rule; a new follow-up records it. `off-flat` and `intoCurve` still fault a notch at an edge that a
+conservative is the codebase's rule; a new follow-up records it. *Amended 2026-12-16 (fu 1098 (a), measured): the example cannot
+happen, and none of these readers over-reports. A notch's centre is on its face, so any meeting past its edge with another notch or
+an in-stock hole is also a meeting inside the stock; the mortise, joint-zone and stretch readers compare against regions in the
+part. The one meeting only in air is with a hole that already breaks out. Pinned in `openHole.meets.test.ts`.* `off-flat` and `intoCurve` still fault a notch at an edge that a
 rabbet, profile or curve has changed: right. `too-deep`/`too-shallow` are axial: unchanged. Weight ignores holes (inv 63).
 
 ## 7. The panel and the words *(for approval)*
