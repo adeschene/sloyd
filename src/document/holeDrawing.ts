@@ -2,7 +2,7 @@ import type { BandType, Board } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
-import { camGroove, camGrooveRims, camLoop, coneSilhouettes, FLOOR_SNAP, HOLE_EPS, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type Hole } from './holes';
+import { camGroove, camGrooveRims, camLoop, coneSilhouettes, FLOOR_SNAP, HOLE_EPS, headsMeet, holeBottom, holePieces, holeRing, pieceRole, tiltedHole, type CamGroove, type HeadsMeet, type Hole } from './holes';
 import { hasPlugs } from './plugs';
 import { boxPlanes, cutEntry, holeInStock, notchLines, openNotch, pluggedEnds, slideToCut, stockChecks, type CutEntry, type PluggedEnds } from './holeFaults';
 import { fromWorld, toWorld } from './snapPoints';
@@ -384,6 +384,8 @@ function farRimLines(h: Hole, g: CamGroove, P: ToWorld, toward: readonly number[
  *  far-side counterbore (fu 572, spec §7) is a second MOUTH piece: its far-face rim R₂ is never `into`-tagged, and the bore's
  *  far ring, the exit step's inner ring, is R9 mirrored (`into` along the axis into the exit head). */
 function headedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean, plugged: PluggedEnds = NO_PLUG): { rims: Line[]; walls: Line[] } {
+  const meet = headsMeet(h);
+  if (meet) return meetLines(h, meet, P, toward, clean);
   const rims: Line[] = [];
   const walls: Line[] = [];
   const exit = h.exit !== undefined;
@@ -405,6 +407,44 @@ function headedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
     rims.push(...l.rims);
     walls.push(...l.walls);
   }
+  return { rims, walls };
+}
+
+/** Heads that meet (fu 1091, heads-meet spec §3): the union's rings (`headsMeetRings`' set) and each piece's own walls (a
+ *  cylinder's or a cone's silhouettes over its span). The two mouths are never `into`-tagged; a step's two rings are, along
+ *  the axis from the mouth whose side the step faces (R9: seen into that head the part's wood does not hide them), and a
+ *  crease's ring from the entry (the cone side). Nothing is drawn where one head lies in the other's air. */
+function meetLines(h: Hole, m: HeadsMeet, P: ToWorld, toward: readonly number[], clean: boolean): { rims: Line[]; walls: Line[] } {
+  const rims: Line[] = [];
+  const walls: Line[] = [];
+  const { A } = frameLines(h, P, toward);
+  const len = Math.hypot(A[0]!, A[1]!, A[2]!);
+  const down: Vec3 = [A[0]! / len + 0, A[1]! / len + 0, A[2]! / len + 0];
+  const up: Vec3 = [-down[0] + 0, -down[1] + 0, -down[2] + 0];
+  const ring = (p: Hole, t: number, into?: Vec3) => {
+    // A cone piece's ring at t is a cylinder's of the cone's radius there (one frame, so the edge-on segment is its diameter).
+    const { tip, ...rest } = p;
+    const cyl: Hole = { ...rest, radius: tip === undefined ? p.radius : p.radius + ((tip - p.radius) * t) / p.depth };
+    const tag = (l: Line): Line => (into ? { ...l, into } : l);
+    const f = frameLines(cyl, P, toward);
+    if (f.edgeOn && f.r) {
+      const k = t / cyl.depth;
+      const c = [0, 1, 2].map((i) => f.C[i]! + k * f.A[i]!);
+      rims.push(tag({ A: [c[0]! - f.r![0]!, c[1]! - f.r![1]!, c[2]! - f.r![2]!], E: [c[0]! + f.r![0]!, c[1]! + f.r![1]!, c[2]! + f.r![2]!], row: h.row }));
+      return;
+    }
+    const pts = holeRing(cyl, t, DRAWING_HOLE_SEGMENTS).map(P);
+    for (let i = 0; i < pts.length; i += 1) rims.push(tag({ A: pts[i]!, E: pts[(i + 1) % pts.length]!, row: h.row }));
+  };
+  const { near, far } = m;
+  if (near) ring(near, 0); else ring(far!, far!.depth);
+  if (far) ring(far, 0); else ring(near!, near!.depth);
+  if (m.step) {
+    const into = m.step.toward === 'entry' ? down : up;
+    ring(near!, near!.depth, into);
+    ring(far!, far!.depth, into);
+  } else if (m.crease) ring(far!, far!.depth, down);
+  for (const p of [near, far]) if (p) walls.push(...(p.tip !== undefined ? coneLines(p, P, toward, clean) : squareLines(p, P, toward, clean)).walls);
   return { rims, walls };
 }
 

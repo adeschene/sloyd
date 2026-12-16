@@ -3,6 +3,9 @@ import { createBoard } from './document';
 import { partGeometry } from './bodies';
 import { headsMeet, HOLE_SEGMENTS, holePieces, holeRims, pieceRole, type Hole } from './holes';
 import type { HoleRow } from './types';
+import { DRAWING_HOLE_SEGMENTS, holeDrawingTagged } from './holeDrawing';
+import { drawView, ISO, TOP } from './drawing';
+import { fromWorld } from './snapPoints';
 
 // fu 1091, heads-meet spec §2: the ONE decider of what a heads-meet row's union looks like along its axis. Fixture: an 11/32"
 // through bore, a 3/8"-deep counterbore at the mouth and a 1/2"-deep far-side one; in 3/4" stock they meet (the exit's floor
@@ -140,5 +143,62 @@ describe('holeRims of a heads-meet row (fu 1091, spec §3)', () => {
   ] as const)('%s', (_n, row, want) => {
     const h = holeOf(row as HoleRow);
     expect(loopsOf(h, holeRims(h))).toEqual([...want(h)].sort());
+  });
+});
+
+describe('Plans lines of a heads-meet row (fu 1091, spec §3: headedLines)', () => {
+  const boardOf = (row: HoleRow) => createBoard({ id: 's', length: 12, width: 4, thickness: 0.75, holes: [row] });
+  const rimKey = (b: ReturnType<typeof boardOf>, p: readonly number[]) => {
+    const q = fromWorld(b, p as [number, number, number]);
+    return `${(0.75 - q.thickness).toFixed(4)}@${Math.hypot(q.length - 5, q.width - 2).toFixed(4)}`;
+  };
+  const cases = [
+    ['equal heads', RX],
+    ['entry wider', { ...RX, headDiameter: 1 }],
+    ['exit wider', { ...RX, exitHeadDiameter: 1 }],
+    ['a countersink narrower than R₂ there', SINK],
+    ['a countersink crossing R₂', { ...SINK, headDiameter: 1, exitHeadDiameter: 1 / 2 }],
+  ] as const;
+  it.each(cases)('%s: the rings are holeRims\' (iso), the walls two per piece, all within the part', (_n, row) => {
+    const b = boardOf(row as HoleRow);
+    const h = partGeometry(b).holes[0]!;
+    const m = headsMeet(h)!;
+    const lines = holeDrawingTagged(b, ISO.toward);
+    const rims = lines.filter((l) => rimKey(b, l.A) === rimKey(b, l.E));
+    const walls = lines.filter((l) => rimKey(b, l.A) !== rimKey(b, l.E));
+    const got = [...new Set(rims.map((l) => rimKey(b, l.A)))].sort();
+    expect(got).toEqual(loopsOf(h, holeRims(h)));
+    expect(rims).toHaveLength(got.length * DRAWING_HOLE_SEGMENTS);
+    expect(walls).toHaveLength(2 * [m.near, m.far].filter(Boolean).length);
+    for (const l of lines) for (const p of [l.A, l.E]) {
+      const q = fromWorld(b, p);
+      expect(q.thickness).toBeGreaterThanOrEqual(-1e-9);
+      expect(q.thickness).toBeLessThanOrEqual(0.75 + 1e-9);
+    }
+    // Only a junction ring is into-tagged: along the axis from the mouth the step faces (entry: down, −Y; exit: up), a crease from the entry.
+    const tagged = rims.filter((l) => l.into);
+    expect(tagged).toHaveLength(m.step ? 2 * DRAWING_HOLE_SEGMENTS : m.crease ? DRAWING_HOLE_SEGMENTS : 0);
+    for (const l of tagged) {
+      expect(Math.abs(0.75 - fromWorld(b, l.A).thickness - m.at)).toBeLessThan(1e-9);
+      expect(l.into![1]).toBeCloseTo(m.step?.toward === 'exit' ? 1 : -1, 12);
+    }
+  });
+  it.each(cases)('%s: edge-on (front), one segment per ring', (_n, row) => {
+    const b = boardOf(row as HoleRow);
+    const h = partGeometry(b).holes[0]!;
+    const rings = loopsOf(h, holeRims(h)).length;
+    const m = headsMeet(h)!;
+    expect(holeDrawingTagged(b, [0, 0, 1])).toHaveLength(rings + 2 * [m.near, m.far].filter(Boolean).length);
+  });
+  it('drawView: a step is seen from the mouth it faces (entry wider from the top, exit wider from below), solid', () => {
+    const BOTTOM = { ...TOP, toward: [0, -1, 0] as [number, number, number], up: [0, 0, 1] as [number, number, number] };
+    for (const [row, view] of [[{ ...RX, headDiameter: 1 }, TOP], [{ ...RX, exitHeadDiameter: 1 }, BOTTOM]] as const) {
+      const d = drawView([boardOf(row)], view);
+      // The axis at local (length 5, width 2): world (5, ·, 2), projected onto the view's right and up.
+      const cx = 5 * view.right[0] + 2 * view.right[2], cy = 5 * view.up[0] + 2 * view.up[2];
+      const rad = (p: readonly number[]) => Math.hypot(p[0]! - cx, p[1]! - cy);
+      // The inner ring (7/16) of the step: no mouth has that radius on this side, so a visible 7/16 ring is the step's.
+      expect(d.visible.filter(({ a, b: e }) => Math.abs(rad(a) - 7 / 16) < 1e-6 && Math.abs(rad(e) - 7 / 16) < 1e-6)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+    }
   });
 });
