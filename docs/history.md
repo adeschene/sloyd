@@ -9867,3 +9867,11 @@ end's rings; a plug is cut across a board's grain, so its top is long grain anyw
 end-grain face in a face-grain slot with `crossGrainPlan`: the plug wood's face tile, the grain along the end face's longer side
 (Claude's call, passed by the user's eye). Long-grain faces stay grain matched. Twelve tests over every posture and turn, four
 mutations red; full suite 760 / 20914 + 3 todo; browser 3/3; "Looks right; merge and deploy". No schema change; verified by curl.
+
+### 2026-12-16 — a solid plug wood in a sheet good takes its own wood's tile (fu 1100 (c); merge `f267a490`, DEPLOYED, `index-CZphE1Nr.js`)
+
+The user picked it from Claude's list. Measured first: a picked solid plug wood drew at the part's tiling, so a walnut plug in
+plywood ran 24" along the grain (its own tile is 16"), in MDF 8", and on a plywood edge the FIT axis squeezed its grain to the
+thickness. A plug whose wood's family is not the part's now takes `crossGrainPlan` on every face, as an end-grain plug does since
+1100 (b); same-family plugs stay grain matched. Thirteen tests, two mutations red; full suite 760 / 20927 + 3 todo; browser 3/3;
+"Looks right; merge and deploy". No schema change; verified by curl.
