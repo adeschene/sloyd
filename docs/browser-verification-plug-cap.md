@@ -2,7 +2,7 @@
 
 Branch `plug-cap-1100a` (no schema change; 70), the dev server (`localhost:5199`) in the user's Chrome over the MobaXterm tunnel,
 Claude driving claude-in-chrome. Store and document modules read through the page's own module URLs. No paid calls. Test project
-LEFT in place on dev; the dev profile was not cleared. Run 2026-12-16 on `e2a4e9b3`: ALL 4 PASS by Claude; the colour is for the
+LEFT in place on dev; the dev profile was not cleared. Run 2026-12-16 on `e2a4e9b3` (rows 1–4) and `8dbf6d05` (row 5, after the cache fix): ALL 5 PASS by Claude; the colour is for the
 user's eye.
 
 ## Setup
@@ -23,5 +23,6 @@ the rail at x = 4 (between its holes) no `plugs` key.
 | 2 | Rail, Front section at z = 10-3/4" | cherry at both ends of each bore, the bore cut between | PASS. Two cherry blocks (the 3/8" mouth plug, the 1/2" far plug) with the bore between |
 | 3 | Leaning leg, Top section at y = 20-1/4" (the leaning path) | the plug in walnut at the face, the bore running in | PASS. A walnut square at the leg's face, the bore's slot behind it, on the leaned cap |
 | 4 | Faded: X-ray on, the Shelf selected, Front section at z = 10-3/4" (the Rail faded) | the Rail's cap one faded colour, no cherry | PASS. Uniform faded cap, the bore showing, no plug colour |
+| 5 | The Shelf's Material select switched Maple → Walnut with the row-1 section on, then undone (the cap cache's material key, `capKey`) | Walnut: the cap one colour, no plug group; after undo the walnut plugs return | PASS. Walnut: a uniform dark cap, only the six bores; undo: the three walnut plugs back over maple |
 
-X-ray and the section were turned off afterwards. Test project left in place on dev.
+X-ray was turned off after row 4; row 5's section is left on for the user's look. Test project left in place on dev.
