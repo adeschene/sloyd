@@ -10,12 +10,14 @@ project menu; LEFT in place; the dev profile was not cleared. Run 2026-12-16 on 
 `fu 1102 loose tenon shading check (2)`: three pairs, each a 12 × 3 × 3 walnut upright **Leg** and an 8 × 4 × 1 3/4 oak on-edge
 **Apron** butted into it, joined by Loose tenon the joints: **R** a 3/4 × 2 1/2 shop-made tenon, both mortises then written
 `ends: 'round'`; **D** a Domino 14 × 100; **S** the same 3/4 × 2 1/2 tenon left square (the control). Viewed in Iso with X-ray on
-and Leg S selected, so the R and D pairs are faded and their tenon halves show through. (`fu 1102 loose tenon shading check`,
+and the joint's apron hidden; another part selected, so the leg is faded and its tenon half shows through; the camera framed
+on the leg (`f`) and orbited to look along the mortise's long side, then zoomed. (The overview shot first taken, with every half
+~40 px, could not tell facets from smooth; these close-ups replace it.) Parts shown again afterwards (`showAll`). (`fu 1102 loose tenon shading check`,
 the first try, used the planner's default 1/4" tenon: too thin to judge by eye; left in place, unused.)
 
 | # | Check | Expected | Result |
 |---|---|---|---|
-| 1 | R's halves (X-ray) | the round edges shade as one surface into the flats; the caps flat | PASS by Claude; the user's eye owed |
-| 2 | D's halves (X-ray) | the same, a Domino's stadium | PASS by Claude; the user's eye owed |
-| 3 | S's halves | unchanged (a square half: the plain hull, byte for byte, pinned in `halfGeometry.test.ts`) | PASS |
+| 1 | Leg R's half, close up (X-ray) | the round ends shade as one surface into the flats, no facet bands; the cap flat | PASS by Claude on the close-up; the user's eye owed |
+| 2 | Leg D's half (Domino 14 × 100), close up (X-ray) | the same | PASS by Claude on the close-up; the user's eye owed |
+| 3 | Leg S's half (square control), close up | a plain box, crisp corners, as before (byte for byte by test: `halfGeometry.test.ts`) | PASS |
 | 4 | The console, after a reload | no errors | PASS |
