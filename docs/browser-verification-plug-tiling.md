@@ -10,4 +10,4 @@ the top counterbores' floors, `meets-hole`, and was moved). Iso view, framed.
 |---|---|---|
 | 1 | The top plugs show solid-wood grain at the wood's own scale, along the piece's length (not plywood's 24 × 16 tile) | PASS (Claude) |
 | 2 | The edge plugs are plain wood, no plies through them (not the edge's FIT squeeze) | PASS (Claude) |
-| 3 | The look, by the user's eye | owed |
+| 3 | The look, by the user's eye | PASS (the user: "Looks right; merge and deploy") |
