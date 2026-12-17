@@ -1398,6 +1398,9 @@ src/
 │   │                     FAR-SIDE COUNTERBORE (fu 572): `DiagramHoleSide.exit` {h, v, mouth} (the far face over min(reach, depth), ±R₂; drawn stepped), the far view's hole `headR`
 │   │                     the band fallback opens its thickness view beside the tenon fallback, BEFORE the hole and curve passes (R9)
 │   │                     an entering bore's side band starts on the cut plane (a quad; aprons inv 50)
+│   │                     a REAMED bore's mouth or exit that is not a circle (tilted, or entering a cut; fu 1099 (f)): ringEllipse, the exact
+│   │                     conic through the true ring (holeRing, slid by slideToCut), DiagramHole.eh/ev its centre off the mark (PartDiagram
+│   │                     draws about it); straight and square-on-a-face reamed holes unchanged
 │   │                     DiagramHole.headR / DiagramHoleSide.head: a concentric head circle and a stepped or tapered side band (headless diagrams unchanged)
 │   │                     DiagramHoleSide.gap: a cam pair's bolt band ends on the cam's circle and the cam's wall breaks over it (mates from
 │   │                     partGeometry's holes; an unpaired band unchanged; PartDiagram.tsx draws the gap)

@@ -489,10 +489,13 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           const ellipse = () => {
             const phi = ((c.rot ?? 0) * Math.PI) / 180;
             const f = view.vUp ? -fit.sy : fit.sy;
+            // A reamed bore's ellipse may sit off the axis crossing (fu 1099 (f)): drawn about its own centre, the mark stays.
+            const ex = c.eh !== undefined ? holeX({ ...c, h: c.eh }) : x;
+            const ey = c.ev !== undefined ? holeY({ ...c, v: c.ev }) : y;
             const pts = Array.from({ length: TILT_ELLIPSE_POINTS }, (_, i) => {
               const t = (2 * Math.PI * i) / TILT_ELLIPSE_POINTS;
               const [a, b] = [c.rx! * Math.cos(t), c.ry! * Math.sin(t)];
-              return `${x + fit.sx * (a * Math.cos(phi) - b * Math.sin(phi))} ${y + f * (a * Math.sin(phi) + b * Math.cos(phi))}`;
+              return `${ex + fit.sx * (a * Math.cos(phi) - b * Math.sin(phi))} ${ey + f * (a * Math.sin(phi) + b * Math.cos(phi))}`;
             });
             return `M${pts.join('L')}Z`;
           };

@@ -32,7 +32,11 @@ only), `cutEntry` admits the bore (run 0.319"), and it carries no fault.
 - **The diagram's FACE view (residue, recorded):** a square entering reamed bore keeps the schematic circle; a tilted one's slid
   ellipse (`slidEllipse`) now takes cone-slid points, but its conjugate-diameter rule is exact only for a cylinder. MEASURED on the
   tilted fixture (`tiltAlong` 0.1, 6°), the largest distance from the true mouth to the drawn ellipse: 0.0195" before (the ring
-  slid along the axis at R), 0.0059" after. Schematic; recorded under fu 1099 (e)'s status.
+  slid along the axis at R), 0.0059" after. Schematic; recorded under fu 1099 (e)'s status. **Built as fu 1099 (f), 2026-12-16:**
+  every reamed bore whose face-view ring is not a circle (tilted on a face, its mouth and exit; any entering a cut, square
+  included) draws the EXACT ellipse through the true ring (`ringEllipse`, `diagram.ts`: a conic least-squares fit, exact since a
+  plane section of the cone, seen orthographically, is an ellipse), centred off the axis crossing (`DiagramHole.eh`, `ev`); the
+  centre mark stays at the crossing. `slidEllipse` stays for straight tilted entering bores.
 
 ## 3. Verification
 

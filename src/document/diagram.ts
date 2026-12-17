@@ -77,9 +77,13 @@ export interface DiagramCut {
  * has none of them (diagramIdentity). A tilted bore ENTERING through its end miter (dowelled miters spec §5) draws its
  * mouth on the cut plane instead (`slidEllipse`: centred on `c + run·bit`, `rx` the major semi-axis). A HEADED row's entry circle also carries `headR`, the counterbore's or countersink's
  * radius, concentric with `r` (counterbores spec §8); the exit circle never does, and a headless hole has no such key.
+ * A REAMED bore's mouth or exit whose true outline is not the circle (fu 1099 (f): tilted, or entering through an end cut) is
+ * the EXACT ellipse through that ring seen down the face axis (`ringEllipse`): `rx` its major semi-axis, and `eh`, `ev` its
+ * centre when it is not (h, v) — a cone's section sits off the axis crossing, which stays the centre mark (where the bit goes).
  */
 export interface DiagramHole {
   row: string; index: number; h: number; v: number; r: number; rx?: number; ry?: number; rot?: number; headR?: number;
+  eh?: number; ev?: number;
   /** An OPEN notch's circle (open holes spec §5, fu 331: `openNotch`): drawn clipped to the outline, which is broken across its
    *  chord; its centre cross only where the centre is on the part. Absent on every other hole. */
   open?: true;
@@ -166,6 +170,49 @@ function slidEllipse(h: Hole, cut: CutEntry, hi: number, vi: number): { h: numbe
   let rot = (Math.atan2(2 * b, a - d) * 90) / Math.PI;
   if (rot <= -90) rot += 180;
   return { h: c[hi]!, v: c[vi]!, r: h.radius, rx: Math.sqrt(mid + half), ry: Math.sqrt(Math.max(0, mid - half)), rot };
+}
+
+/**
+ * The exact ellipse through a planar ring's points seen down the face axis (fu 1099 (f)): a reamed bore's mouth or exit is the
+ * cone cut by a plane (the face, or an entered cut), an ellipse, and an orthographic view of an ellipse is an ellipse, so the
+ * conic `A x² + B xy + C y² + D x + E y = 1` (about the points' mean, which lies inside it) through every point is solved by
+ * least squares (exact up to rounding: the ring's points lie on it) and read back as centre, semi-axes (`rx` the major) and
+ * `rot`, the major axis's angle from +h toward +v in (−90, 90].
+ */
+function ringEllipse(pts: readonly (readonly [number, number])[]): { h: number; v: number; rx: number; ry: number; rot: number } {
+  const n = pts.length;
+  const mh = pts.reduce((t, p) => t + p[0], 0) / n;
+  const mv = pts.reduce((t, p) => t + p[1], 0) / n;
+  const M = Array.from({ length: 5 }, () => new Array<number>(6).fill(0));
+  for (const [ph, pv] of pts) {
+    const x = ph - mh, y = pv - mv;
+    const row = [x * x, x * y, y * y, x, y];
+    for (let i = 0; i < 5; i++) { for (let j = 0; j < 5; j++) M[i]![j]! += row[i]! * row[j]!; M[i]![5]! += row[i]!; }
+  }
+  // Gaussian elimination with partial pivoting on the 5×5 normal equations.
+  for (let c = 0; c < 5; c++) {
+    let p = c;
+    for (let r = c + 1; r < 5; r++) if (Math.abs(M[r]![c]!) > Math.abs(M[p]![c]!)) p = r;
+    [M[c], M[p]] = [M[p]!, M[c]!];
+    for (let r = 0; r < 5; r++) {
+      if (r === c) continue;
+      const f = M[r]![c]! / M[c]![c]!;
+      for (let k = c; k < 6; k++) M[r]![k]! -= f * M[c]![k]!;
+    }
+  }
+  const [A, B, C, Dx, Ey] = [0, 1, 2, 3, 4].map((i) => M[i]![5]! / M[i]![i]!) as [number, number, number, number, number];
+  // Centre: the gradient's zero, [2A B; B 2C]·c = −[D; E].
+  const det = 4 * A * C - B * B;
+  const cx = (B * Ey - 2 * C * Dx) / det;
+  const cy = (B * Dx - 2 * A * Ey) / det;
+  // About the centre: A x² + B xy + C y² = 1 − (D cx + E cy)/2 =: K; the semi-axes are √(K/λ) over the eigenvalues λ of [A B/2; B/2 C].
+  const K = 1 - (Dx * cx + Ey * cy) / 2;
+  const mid = (A + C) / 2, half = Math.hypot((A - C) / 2, B / 2);
+  const lo = mid - half, hi = mid + half;   // lo: the major axis
+  let rot = (Math.atan2(-B, C - A) * 90) / Math.PI;
+  if (rot <= -90) rot += 180;
+  if (rot > 90) rot -= 180;
+  return { h: mh + cx, v: mv + cy, rx: Math.sqrt(K / lo), ry: Math.sqrt(K / hi), rot };
 }
 
 /**
@@ -614,8 +661,19 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       const vi = DIMENSION_ORDER.indexOf(view.vertical);
       // A tilted bore ENTERING through its end miter (dowelled miters spec §5): its mouth is on the cut plane, not at the
       // stored mouth (in the waste, often off the end face): the slid ring seen down the face axis.
-      const cut = view === entry && tiltedHole(h) && board.angleCuts.length > 0 ? cutEntry(board, h) : null;
-      if (cut) {
+      const cut = view === entry && (tiltedHole(h) || h.taper !== undefined) && board.angleCuts.length > 0 ? cutEntry(board, h) : null;
+      // A REAMED bore's mouth or exit that is not a circle (fu 1099 (f)): the exact ellipse through its true ring, the one the
+      // mesh cuts (the face ring, `holeRims`' far ring, or the mouth ring slid along its generators onto the cut), centred off
+      // the axis crossing (the mark stays there). A square one on a face is a circle and keeps the branch below.
+      const reamed = h.taper !== undefined && (cut || tiltedHole(h))
+        ? (cut ? holeRing(h, 0).map((p) => slideToCut(cut, h, p)) : holeRing(h, view === exit ? h.reach : 0)) : null;
+      if (reamed) {
+        const c = cut ? slideToCut(cut, h, h.centre) : h.centre;
+        const k = cut || view !== exit ? 0 : h.reach;
+        const at = { h: c[hi]! + k * h.bit[hi]!, v: c[vi]! + k * h.bit[vi]! };
+        const e = ringEllipse(reamed.map((p) => [p[hi]!, p[vi]!] as const));
+        view.holes.push({ row: r.id, index: h.index, ...at, r: view === exit ? farRadius(h) : h.radius, rx: e.rx, ry: e.ry, rot: e.rot, eh: e.h, ev: e.v });
+      } else if (cut) {
         view.holes.push({ row: r.id, index: h.index, ...slidEllipse(h, cut, hi, vi) });
       } else if (tiltedHole(h)) {
         // The exit ellipse sits `reach` along the bit: T·tan θ along the tilt (angled holes spec §8).

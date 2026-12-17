@@ -39,3 +39,36 @@ describe('PartDiagram: a tapered tenon (fu 449)', () => {
     want.forEach((w, i) => w.forEach((c, j) => expect(lines[i]![j], `line ${i}`).toBeCloseTo(c, 6)));
   });
 });
+
+// fu 1099 (f): a tilted reamed bore's mouth and exit are drawn about the ellipse's own centre (`eh`, `ev`), the mark at (h, v).
+describe('PartDiagram: a tilted reamed bore\'s ellipse (fu 1099 (f))', () => {
+  const FAR = { id: 'far', face: 'thickness', from: 'min', diameter: 0.25, depth: 0.25, along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 0, acrossFrom: 'min', inset: 2 } as const;
+  const ROW = { id: 'r1', face: 'thickness', from: 'max', diameter: 1, depth: 'through', along: 'length', alongFrom: 'min', station: 9, count: 1, pitch: 0, acrossFrom: 'max', inset: 6, taper: 6, tiltAlong: 0.2 } as const;
+  // A compound tilt: the ellipse turned and its centre off the mark on both axes.
+  const vs = buildDiagrams(createBoard({ id: 'S', length: 18, width: 12, thickness: 1.5, holes: [{ ...ROW, tiltAcross: 0.15 }, FAR] }), IMPERIAL);
+  it.each(['thickness|max', 'thickness|min'])('%s: every path point on the board-inch ellipse about (eh, ev); the centre mark at (h, v)', (key) => {
+    const view = vs.find((x) => x.key === key)!;
+    const c = view.holes.find((x) => x.row === 'r1')!;
+    expect(Math.abs(c.eh! - c.h)).toBeGreaterThan(1e-4);
+    expect(Math.abs(c.ev! - c.v)).toBeGreaterThan(1e-4);
+    const { container } = render(<PartDiagram view={view} />);
+    const o = outlineOf(container);
+    const sx = o.w / view.h, sy = o.h / view.v;
+    const back = (x: number, y: number) => [(x - o.x) / sx, view.vUp ? view.v - (y - o.y) / sy : (y - o.y) / sy] as const;
+    const paths = [...container.querySelectorAll('path.cutlist-diagram-hole')];
+    const pts = paths.map((p) => p.getAttribute('d')!.replace(/^M|Z$/g, '').split('L').map((q) => q.split(' ').map(Number)))
+      .find((ps) => ps.length > 8)!;
+    const phi = (c.rot! * Math.PI) / 180;
+    for (const [x, y] of pts) {
+      const [h, v] = back(x!, y!);
+      const dx = h - c.eh!, dy = v - c.ev!;
+      const u = dx * Math.cos(phi) + dy * Math.sin(phi), w = -dx * Math.sin(phi) + dy * Math.cos(phi);
+      expect((u / c.rx!) ** 2 + (w / c.ry!) ** 2).toBeCloseTo(1, 9);
+    }
+    const marks = [...container.querySelectorAll('path.cutlist-diagram-hole-centre')].map((p) => p.getAttribute('d')!);
+    const [mx, my] = [o.x + c.h * sx, o.y + (view.vUp ? view.v - c.v : c.v) * sy];
+    // `M{x−k} {y}H{x+k}M{x} {y−k}V{y+k}`: the first move's y and the second move's x are the mark's centre.
+    const centre = (d: string) => { const [m1, m2] = d.split('M').slice(1); return [Number(m2!.split(' ')[0]), Number(m1!.split('H')[0]!.split(' ')[1])]; };
+    expect(marks.some((d) => { const [x, y] = centre(d); return Math.abs(x! - mx) < 1e-6 && Math.abs(y! - my) < 1e-6; })).toBe(true);
+  });
+});

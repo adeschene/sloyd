@@ -86,7 +86,8 @@ tilted through bore up to `r·tanθ` past the axis crossing: the downhill side c
 - **Plans** (`holeDrawing.ts`): the silhouette generators of a cone are view-dependent (`tiltedPointLines`/`coneLines` are the
   precedent); the far rim at `tip`.
 - **Cut-list diagram:** the exit circle (through) at `tip` (`DiagramHole` gains an optional far radius or the exit view's own
-  `r`); the side box becomes a trapezoid (`quad` for tilted; a square tapered bore uses the same quad form).
+  `r`); the side box becomes a trapezoid (`quad` for tilted; a square tapered bore uses the same quad form). A tilted one's mouth
+  and exit ellipses are exact since fu 1099 (f) (2026-12-16; `docs/superpowers/specs/2026-12-16-sloyd-reamed-entry-design.md`).
 - **Snaps:** unchanged (mouth and exit centres; a floor snap at its own centre).
 
 ## 5. The tapered tenon (`roundTenons.ts`, `bodies.ts`; inv 48, 58)
