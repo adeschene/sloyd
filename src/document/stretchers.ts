@@ -13,7 +13,7 @@ import { holeFaults, type HoleFaultKind } from './holeFaults';
 import { socketFaultWords } from './holeText';
 import { worldBodies } from './drawing';
 import { toWorld } from './snapPoints';
-import { boreAlongAxis, boreEnds, faceCrossing, partAxis, rungEntryOf, rungSocketRow, socketTooSteep, type WorldAxis } from './legSockets';
+import { boreAlongAxis, boreEnds, faceCrossing, partAxis, roundTo, rungEntryOf, rungSocketRow, shoulderStep, socketTooSteep, type WorldAxis } from './legSockets';
 import { builtTenons, shoulderAt, TENON_FIELDS, tenonAt, tenonFaults, tenonsOf, tenonStep, withTenons } from './roundTenons';
 import { tenonFaultText } from './tenonText';
 import { seatedIn } from './tenonJoints';
@@ -379,11 +379,21 @@ function endsFacing(rung: Board, line: RungLine, mid: V3): readonly [RoundTenon[
  *  short of the axis point) rounded up, or a typed `depth` EXACT (fu 479; the tip is then at most half a grid step short of
  *  its bottom), or `socketTooSteep`. Leg-local, so the holes already in the leg do not change it. */
 function socketFor(leg: Board, line: RungLine, atStart: boolean, diameter: number, tipAt: number, units: Units, name: string,
-  depth?: number): Omit<HoleRow, 'id'> | string {
+  depth?: number, ream?: { taper: number; shoulderAt: number }): Omit<HoleRow, 'id'> | string {
   const { p, w } = endOf(line, atStart);
   const axis: WorldAxis = { p: line.p0, u: line.axis === 0 ? [1, 0, 0] : [0, 0, 1] };
   const r = rungSocketRow(leg, axis, w, diameter, along(p, w, tipAt), tenonStep(units), depth);
-  return typeof r === 'string' ? socketTooSteep(name) : r;
+  if (typeof r === 'string') return socketTooSteep(name);
+  if (!ream) return r;
+  // Fu 1099 (a): a tapered rung tenon's socket is REAMED at its angle, its mouth the tenon's diameter where the axis crosses the
+  // mouth (`seatedIn`'s seat rule), from the shoulder toward the tip, rounded to a size a maker reads (`shoulderStep`, as a
+  // reamed leg's shoulder, well inside the 1/64" seat tolerance).
+  const mouth = boreEnds(leg, { id: '', ...r })[0];
+  const toward = Math.sign(tipAt - ream.shoulderAt);
+  const dist = dot(sub(mouth, along(p, w, ream.shoulderAt)), w) * toward;
+  const mouthDiameter = roundTo(diameter - 2 * dist * Math.tan((ream.taper * Math.PI) / 360), shoulderStep(units));
+  if (!(mouthDiameter > 0)) return stretcherOutOfReach(name);
+  return { ...r, diameter: mouthDiameter, taper: ream.taper };
 }
 
 /** The storage target a world part's holes are written to (a Shape, inv 45, or the stored part every placement of a
@@ -692,8 +702,11 @@ function usedRow(world: readonly Board[], rung: Board, t: RoundTenon, leg: Board
   // Another part's tenon seated in a row holds it: never taken for this tenon's (review M-3).
   const held = (r: HoleRow) => holderOf(world, leg, r, rung.id) !== undefined;
   const near = leg.holes
-    // A reamed row (fu 449) is no straight rung's socket to reuse.
-    .filter((r) => r.count === 1 && r.depth !== 'through' && r.head === undefined && r.taper === undefined && !camRowIds(leg).has(r.id) && Math.abs(r.diameter - t.diameter) <= EPS && !held(r))
+    // Fu 1099 (a): the stale socket is re-bored IN PLACE whichever way the tenon's taper changed: a straight row of the tenon's
+    // shoulder diameter, or a reamed row (its mouth is narrower than any shoulder, so no diameter test). Never held by another
+    // part's seated tenon (above), so a reamed row in use is never taken.
+    .filter((r) => r.count === 1 && r.depth !== 'through' && r.head === undefined && !camRowIds(leg).has(r.id) && !held(r)
+      && (r.taper !== undefined || Math.abs(r.diameter - t.diameter) <= EPS))
     .map((r) => ({ r, d: Math.hypot(...sub(boreEnds(leg, r)[1], tip)) }))
     .sort((p, q) => p.d - q.d);
   if (near.length === 0) return null;
@@ -835,7 +848,9 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
     }
     const rows: Omit<HoleRow, 'id'>[] = [];
     for (const [i, atStart] of ENDS.entries()) {
-      const r = socketFor(legs[i]!, line, atStart, tenons[i]!.diameter, fit.tips[i]!, doc.units, nameOf(legs[i]!), fit.depths[i]);
+      const tn = tenons[i]!;
+      const r = socketFor(legs[i]!, line, atStart, tn.diameter, fit.tips[i]!, doc.units, nameOf(legs[i]!), fit.depths[i],
+        tn.taper !== undefined ? { taper: tn.taper, shoulderAt: fit.shoulders[i]! } : undefined);
       if (typeof r === 'string') return r;
       const old = m.rows[i];
       rows.push(old && rowsAgree(old, r) ? old : r);
