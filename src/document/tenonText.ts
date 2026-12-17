@@ -50,6 +50,9 @@ export function tenonFaultText(f: TenonFault): string {
 export const WEDGE_SPREAD_LABEL = 'Wedge spreads along';
 export const WEDGE_SPREAD_OPTION = { width: 'The width', thickness: 'The thickness' } as const;
 
+/** Fu 1099 (h) (wedge angle spec §4, approved): the refusal of a typed turn outside the bound. */
+export const WEDGE_TURN_BOUND = 'Type a turn between \u221290\u00b0 and 90\u00b0.';
+
 /** Fu 1099 (b) (wedged round tenons spec §9, approved): a wedged round tenon whose wedge spreads across its through receiver's grain. */
 export const roundWedgeAcrossGrainNote = (receiver: string) =>
   `This wedge spreads across ${receiver}'s grain and could split it — turn it to spread along the grain, or check ${receiver}'s grain.`;

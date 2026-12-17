@@ -99,11 +99,17 @@ export function withTenons<B extends Pick<Board, 'tenons'>>(b: B, ts: readonly R
 }
 
 /** Tenons reflected along dimension `d` (round tenons spec §3.1, inv 44): a FLAG FLIP, never arithmetic. Along the length
- *  each `end` swaps and the list is re-sorted, `min` first; across the width or thickness nothing moves, so the SAME array
- *  comes back. Its own inverse. */
+ *  each `end` swaps and the list is re-sorted, `min` first. Across the width or thickness a TURNED kerf (fu 1099 (h), spec §4)
+ *  reverses its turn, `foldKerf(spread, -angle)` (which may flip the spread: width 45 becomes thickness 45); an unturned
+ *  tenon keeps its object and, with none turned, the SAME array comes back. Its own inverse. */
 export function mirrorTenons(ts: RoundTenon[], d: Dimension): RoundTenon[] {
-  if (d !== 'length') return ts;
-  return ts.map((t): RoundTenon => ({ ...t, end: t.end === 'min' ? 'max' : 'min' })).sort(byEnd);
+  if (d === 'length') return ts.map((t): RoundTenon => ({ ...t, end: t.end === 'min' ? 'max' : 'min' })).sort(byEnd);
+  if (!ts.some((t) => t.wedgeAngle !== undefined)) return ts;
+  return ts.map((t): RoundTenon => {
+    if (t.wedgeAngle === undefined || t.wedgeSpread === undefined) return t;
+    const { wedgeAngle: _a, ...rest } = t;
+    return { ...rest, ...foldKerf(t.wedgeSpread, -t.wedgeAngle) };
+  });
 }
 
 /**

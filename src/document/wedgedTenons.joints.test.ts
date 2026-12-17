@@ -74,6 +74,23 @@ describe('Fit seat keeps the wedge (spec §3)', () => {
   });
 });
 
+describe('Fit seat keeps the turn (fu 1099 (h), spec §4)', () => {
+  const refit = (extra: Partial<RoundTenon>) => {
+    const doc = wedge(fitted(), 'Front right', 'thickness', extra);
+    const fr = named(doc, 'Front right');
+    const low = { ...named(doc, 'Seat'), position: [-7, 15.5, -7] as [number, number, number] };
+    const p = legTenonPlan(low, fr, 1, IN);
+    if (typeof p === 'string') throw new Error(p);
+    return p.tenons!.find((t) => t.end === 'max')!;
+  };
+  it('a re-fit keeps wedgeAngle', () => {
+    expect(refit({ wedgeAngle: -30 })).toMatchObject({ wedgeSpread: 'thickness', wedgeAngle: -30 });
+  });
+  it('an unturned wedge re-fits with no wedgeAngle key', () => {
+    expect('wedgeAngle' in refit({})).toBe(false);
+  });
+});
+
 describe('the words (spec §9)', () => {
   const b = createBoard({ id: 'L', name: 'Leg', material: 'maple', posture: 'upright', length: 18, width: 1.5, thickness: 1.5, position: [0, 0, 0] });
   const t: RoundTenon = { id: 't', end: 'max', diameter: 1, length: 1.5, ...W, wedgeSpread: 'thickness' };
