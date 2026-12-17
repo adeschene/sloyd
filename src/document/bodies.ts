@@ -1,5 +1,5 @@
 import type { Board, Dimension, Region, RoundTenon } from './types';
-import { shoulderAt, taperedTenons, tenonSlope, tenonValues } from './roundTenons';
+import { bodyTenons, builtTenons, shoulderAt, tenonSlope, tenonValues } from './roundTenons';
 import { CUT_GEOMETRY_KEYS, pocketCells, pocketEdges, type Point, type Segment } from './cuts';
 import { withMates } from './camBolt';
 import { honouredHoles, openNotch } from './holeFaults';
@@ -337,7 +337,7 @@ function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
   // to the length at `shoulderAt`), the stock's side kept whole, the end's side intersected with the cone's facets
   // (`taperedTenonPlanes`), so every piece stays convex and inside the stock box. A body wholly on the stock's side keeps its
   // object. A part with no tapered tenon never enters the loop.
-  for (const t of board.tenons ? taperedTenons(board) : []) {
+  for (const t of board.tenons ? bodyTenons(board) : []) {
     const u = t.end === 'max' ? 1 : -1;
     const s = shoulderAt(board, t);
     const stock = { n: [-u, 0, 0] as V3, d: u * s };
@@ -354,7 +354,49 @@ function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
       return out;
     });
   }
+  // WEDGED round tenons (fu 1099 (b), wedged round tenons spec §5), straight or tapered, after every tenon is built: each body
+  // reaching past the kerf bottom (`roundKerf`) is split there, the root side kept whole, the tip side cut into the two slabs
+  // either side of the kerf. Every piece stays convex (a convex body between planes). A body wholly on the root side keeps its
+  // object; a part with no wedged tenon never enters the loop.
+  for (const t of board.tenons ? builtTenons(board) : []) {
+    const k = roundKerf(board, t);
+    if (!k) continue;
+    const tag = {};
+    bodies = bodies.flatMap((body) => {
+      const root = clip(body.faces, k.bottom, tag);
+      if (root === body.faces) return [body];
+      const out: Body[] = root.length >= 4 ? [{ box: null, faces: root }] : [];
+      const tip = clip(body.faces, k.above, tag);
+      for (const side of k.sides) {
+        if (tip.length === 0) break;
+        const s = clip(tip, side, tag);
+        if (s.length >= 4) out.push({ box: null, faces: s });
+      }
+      return out;
+    });
+  }
   return bodies;
+}
+
+/**
+ * A BUILT wedged round tenon's kerf as half-spaces (fu 1099 (b), spec §5), board-local, wood on `n·x + d ≥ 0`: `bottom` keeps the
+ * root (the plane square to the length `wedgeDepth` back from the tip, the tip `length` past the shoulder along the axis),
+ * `above` its complement, and `sides` the wood either side of the kerf, `wedgeKerf` wide, centred on the axis and square to
+ * `wedgeSpread`. Null for an unwedged tenon.
+ */
+export function roundKerf(board: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon): { bottom: Plane; above: Plane; sides: [Plane, Plane] } | null {
+  if (t.wedges === undefined || t.wedgeDepth === undefined || t.wedgeKerf === undefined || t.wedgeSpread === undefined) return null;
+  const u = t.end === 'max' ? 1 : -1;
+  const x = shoulderAt(board, t) + u * (t.length - t.wedgeDepth);
+  const axis = t.wedgeSpread === 'width' ? 1 : 2;
+  const c = (t.wedgeSpread === 'width' ? board.width : board.thickness) / 2;
+  const h = t.wedgeKerf / 2;
+  const n = (s: number): V3 => (axis === 1 ? [0, s, 0] : [0, 0, s]);
+  return {
+    bottom: { n: [-u, 0, 0], d: u * x },
+    above: { n: [u, 0, 0], d: -u * x },
+    sides: [{ n: n(-1), d: c - h }, { n: n(1), d: -(c + h) }],
+  };
 }
 
 /**
@@ -1337,7 +1379,7 @@ function edgesOf(board: Board, bodies: () => readonly Body[], mortises: readonly
 }
 function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   // A built rectangular tenon (apron tenons spec §3.2) takes the bodies path: pocketEdges' grid knows only rectangular cuts.
-  if (board.angleCuts.length === 0 && !shapedPart(board) && builtRectTenons(board).length === 0 && taperedTenons(board).length === 0) return pocketEdges(board);
+  if (board.angleCuts.length === 0 && !shapedPart(board) && builtRectTenons(board).length === 0 && bodyTenons(board).length === 0) return pocketEdges(board);
   const b = bodies();
   if (!shapedPart(board)) {
     // A ROUND rect tenon's arc facets (fu 926, inv 16), and a TAPERED round tenon's cone facets (fu 449): no line between two.
@@ -1457,8 +1499,8 @@ export function geometryKey(board: Board): string {
   const tenons = builtRectTenons(board);
   const withRect = tenons.length === 0 ? withSwept : `${withSwept}|rt:${tenons.map((t) => `${JSON.stringify(t.id)}:${rectTenonValues(t)}`).join(';')}`;
   // A TAPERED round tenon (fu 449) builds no view curve, so the curves above do not carry it: its id and values, appended ONLY
-  // when one builds (a straight tenon is in its view curves).
-  const tapered = board.tenons ? taperedTenons(board) : [];
+  // when one builds (a straight tenon is in its view curves). A WEDGED one (fu 1099 (b)) too: its view curves carry no kerf.
+  const tapered = board.tenons ? bodyTenons(board) : [];
   const withTenons = tapered.length === 0 ? withRect : `${withRect}|tt:${tapered.map((t) => `${JSON.stringify(t.id)}:${tenonValues(t)}`).join(';')}`;
   // Mortises (apron tenons spec §5.2): every stored one's id (its shape carries it, PartGeometry.mortises) and values,
   // appended ONLY when the part has one, so every other part's key is byte for byte what it was.
@@ -1562,7 +1604,7 @@ function tenonSmoothPair(board: Board): ((a: BodyFace, b: BodyFace) => boolean) 
  * tenon; any other face → null. Undefined for a part with no built tapered tenon.
  */
 function coneFacetOf(board: Board): ((f: BodyFace) => RoundTenon | null) | undefined {
-  const tapered = board.tenons ? taperedTenons(board) : [];
+  const tapered = board.tenons ? bodyTenons(board) : [];
   if (tapered.length === 0) return undefined;
   const c = Math.cos(Math.PI / HOLE_SEGMENTS);
   const lean = new Map(tapered.map((t) => { const k = c * tenonSlope(t); return [t.id, { t, x: k / Math.hypot(1, k) }]; }));

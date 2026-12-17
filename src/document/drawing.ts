@@ -17,7 +17,7 @@ import { BAND_SIDES, bandFaults, sameSide } from './banding';
 import { bandGlueLines, glueSeams } from './glueSeams';
 import { faceOutline, sideStretch } from './profilePath';
 import { leanMap, leans } from './lean';
-import { builtTenons, endCutOf, hasTenons, onTenonSurface, taperedTenons, tenonHolding, tenonOfViewCurve } from './roundTenons';
+import { builtTenons, endCutOf, hasTenons, onTenonSurface, bodyTenons, tenonHolding, tenonOfViewCurve } from './roundTenons';
 import { builtRectTenons, onRectTenonSurface } from './rectTenons';
 import { builtDovetails, dovetailJRabbetSource, dovetailJStrips, dovetailTagZone, jointLineOf } from './dovetails';
 import { fingerSets, fingerSetZone } from './boxJoints';
@@ -355,7 +355,7 @@ function partSegments(b: Board, toward: readonly number[], bandTypes?: readonly 
   const leanLift = leanLifts(b, toward);
   const rectTag = rectTenonTagger(b);
   if (!shapedPart(b)) {
-    const taper = b.tenons ? taperedTenons(b).length > 0 : false;
+    const taper = b.tenons ? bodyTenons(b).length > 0 : false;
     return partGeometry(b).edges.map(([p, q]) => {
       const lp = local(p);
       const lq = local(q);

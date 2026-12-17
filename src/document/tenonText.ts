@@ -40,6 +40,9 @@ export function tenonFaultText(f: TenonFault): string {
       return `The tenon would run into ${f.feature ? FEATURE_WORD[f.feature] : 'a feature'} — move it or remove it first.`;
     // Fu 449 (tapered sockets spec §8, approved words, in this copy's sentence form).
     case 'taper-closes': return 'The taper closes before the tip — shorten the tenon or reduce the taper.';
+    // Fu 1099 (b) (wedged round tenons spec §9, approved words); the fat end reuses the rect tenon's words verbatim.
+    case 'wedges': return "The wedge kerf doesn't fit: make it shallower than the tenon and narrower than its tip.";
+    case 'wedge-fat': return "The wedges' fat end must be thicker than the kerf — type a thicker fat end, or clear it for Auto.";
   }
 }
 

@@ -144,7 +144,7 @@ export function tenonZone(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<Round
 
 export type TenonFeature = 'cut' | 'angle-cut' | 'hole' | 'curve' | 'profile' | 'band' | 'mortise';
 export interface TenonFault {
-  kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'meets-feature' | 'taper-closes';
+  kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'meets-feature' | 'taper-closes' | 'wedges' | 'wedge-fat';
   feature?: TenonFeature;
 }
 
@@ -202,7 +202,21 @@ export function tenonFaults(b: Board, t: RoundTenon): TenonFault[] {
     out.push({ kind: 'cut-reaches-shoulder' });
   }
   for (const feature of featuresMeeting(b, tenonZone(b, t), t.end, endCut, t.diameter)) out.push({ kind: 'meets-feature', feature });
+  // Fu 1099 (b) (wedged round tenons spec §4): the kerf must stop short of the shoulder and leave wood both sides at the tip (one
+  // central kerf leaves `(tip − kerf)/2` each side: `kerf < tip` is the exact bound, the rect rule's "wood at both edges"); the
+  // fat end is judged only on a kerf that fits (as a rect tenon's).
+  if (wedgeFault(t)) out.push({ kind: 'wedges' });
+  else if (t.wedgeFat !== undefined && t.wedgeKerf !== undefined && !(Number.isFinite(t.wedgeFat) && t.wedgeFat > t.wedgeKerf)) out.push({ kind: 'wedge-fat' });
   return out;
+}
+
+/** The `wedges` fault (spec §4). A tenon with none of the four keys has none. */
+function wedgeFault(t: RoundTenon): boolean {
+  const { wedges: n, wedgeDepth: d, wedgeKerf: k, wedgeSpread: s } = t;
+  if (n === undefined && d === undefined && k === undefined && s === undefined) return false;
+  if (n !== 1 || (s !== 'width' && s !== 'thickness')) return true;
+  if (d === undefined || !Number.isFinite(d) || d <= 0 || d >= t.length - EPS) return true;
+  return k === undefined || !Number.isFinite(k) || k <= 0 || k >= tenonTip(t) - EPS;
 }
 
 /**
@@ -259,6 +273,13 @@ function tenonRadiusAt(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon, l
 /** The built TAPERED tenons (fu 449): built in `bodies.ts` as convex pieces, never as view curves (a view curve has one section). */
 export function taperedTenons(b: Board): readonly RoundTenon[] {
   return builtTenons(b).filter((t) => t.taper !== undefined);
+}
+
+/** The built tenons `bodies.ts` builds as convex pieces (the cone's facets, `taperedTenonPlanes`), never as view curves: every
+ *  TAPERED one (fu 449) and every WEDGED one (fu 1099 (b): a view curve has one section, so it carries no kerf; a straight
+ *  wedged tenon is a cone of slope 0). Every reader that once asked `taperedTenons` for "built as bodies" asks this. */
+export function bodyTenons(b: Board): readonly RoundTenon[] {
+  return builtTenons(b).filter((t) => t.taper !== undefined || t.wedges !== undefined);
 }
 
 /** Whether a board-local point lies on a built tenon's ROUND surface: past the shoulder (inside the zone) and at the
