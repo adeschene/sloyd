@@ -404,7 +404,7 @@ function buildBodies(board: Board, opts?: { events?: boolean; skipKerf?: (tenonI
  * `above` its complement, and `sides` the wood either side of the kerf, `wedgeKerf` wide, centred on the axis and square to
  * `wedgeSpread`. Null for an unwedged tenon.
  */
-export function roundKerf(board: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon): { bottom: Plane; above: Plane; sides: [Plane, Plane] } | null {
+function roundKerf(board: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon): { bottom: Plane; above: Plane; sides: [Plane, Plane] } | null {
   if (t.wedges === undefined || t.wedgeDepth === undefined || t.wedgeKerf === undefined || t.wedgeSpread === undefined) return null;
   const u = t.end === 'max' ? 1 : -1;
   const x = shoulderAt(board, t) + u * (t.length - t.wedgeDepth);

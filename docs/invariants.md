@@ -2504,7 +2504,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     or none, and the rect tenon's `wedgeMaterial`/`wedgeFat` beside them. `tenonFaults` decides it (`wedges`: depth below the
     length, kerf below the TIP's diameter, the exact bound for one central kerf; `wedge-fat`). A wedged tenon, straight or
     tapered, builds as BODIES, never as view curves (`bodyTenons`, a straight one a cone of slope 0): a view curve has one
-    section and cannot carry a kerf; every "built as bodies" reader asks `bodyTenons`, never `taperedTenons` (Refine's reason
+    section and cannot carry a kerf; every "built as bodies" reader asks `bodyTenons` (`taperedTenons` retired; Refine's reason is its own local
     only). The kerf is `bodies.ts`' `roundKerf`, cut after every tenon (two convex slabs past the kerf bottom); its wood is
     `roundKerfWood` (weight's one reader; never an unwedged twin, which would build by the view-curve path). Its wedge is
     `wedges.ts`' (`wedgedRoundTenons`), as wide as the tenon at the kerf bottom; the grain note is `roundWedgeGrainRisks` over

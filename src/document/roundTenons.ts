@@ -270,14 +270,9 @@ function tenonRadiusAt(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon, l
   return t.diameter / 2 - tenonSlope(t) * Math.abs(l - shoulderAt(b, t));
 }
 
-/** The built TAPERED tenons (fu 449): built in `bodies.ts` as convex pieces, never as view curves (a view curve has one section). */
-export function taperedTenons(b: Board): readonly RoundTenon[] {
-  return builtTenons(b).filter((t) => t.taper !== undefined);
-}
-
 /** The built tenons `bodies.ts` builds as convex pieces (the cone's facets, `taperedTenonPlanes`), never as view curves: every
  *  TAPERED one (fu 449) and every WEDGED one (fu 1099 (b): a view curve has one section, so it carries no kerf; a straight
- *  wedged tenon is a cone of slope 0). Every reader that once asked `taperedTenons` for "built as bodies" asks this. */
+ *  wedged tenon is a cone of slope 0). Every reader of "built as bodies" asks this (fu 1099 (b) retired `taperedTenons`, whose readers all meant this). */
 export function bodyTenons(b: Board): readonly RoundTenon[] {
   return builtTenons(b).filter((t) => t.taper !== undefined || t.wedges !== undefined);
 }

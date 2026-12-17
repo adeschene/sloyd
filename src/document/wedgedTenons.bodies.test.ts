@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { boardBodies, bodyVolume, partGeometry, roundKerf } from './bodies';
+import { boardBodies, bodyVolume, partGeometry } from './bodies';
 import { bodyTenons, builtTenons, tenonFaults, tenonTip } from './roundTenons';
 import type { Board, RoundTenon } from './types';
 
@@ -72,8 +72,6 @@ describe('the kerf as geometry (spec §5)', () => {
     const a = leg({ ...T, ...W });
     const b = leg({ ...T, ...W, wedgeSpread: 'thickness' });
     expect(Math.abs(vol(a) - vol(b))).toBeLessThan(1e-9);
-    const k = roundKerf(b, b.tenons![0]!)!;
-    expect(k.sides.map((s) => s.n)).toEqual([[0, 0, -1], [0, 0, 1]]);
     // No vertex of b strictly inside its kerf past the bottom.
     const tipX = 18 - 1;
     const inside = boardBodies(b).some((body) => body.faces.some((f) => f.verts.some((p) => p[0] > tipX + 1e-6 && Math.abs(p[2] - 0.75) < 1 / 32 - 1e-6)));
@@ -82,10 +80,9 @@ describe('the kerf as geometry (spec §5)', () => {
   it('a min-end tenon kerfs toward its own tip', () => {
     const t: RoundTenon = { ...T, end: 'min', ...W };
     const b = leg(t);
-    const k = roundKerf(b, t)!;
-    // the bottom plane keeps the root (x ≥ 1) side: 1.5 tenon, 1 deep → the bottom at x = 1 from... the tip at x = 0
-    expect(k.bottom.n[0] * 2 + k.bottom.d).toBeGreaterThan(0);
-    expect(k.bottom.n[0] * 0.5 + k.bottom.d).toBeLessThan(0);
+    // The tip at x = 0, the kerf bottom 1" in: no wood inside the kerf (y = 0.75 ± 1/32) short of x = 1, the root whole past it.
+    const inKerf = (x0: number, x1: number) => boardBodies(b).some((body) => body.faces.some((f) => f.verts.some((p) => p[0] > x0 + 1e-6 && p[0] < x1 - 1e-6 && Math.abs(p[1] - 0.75) < 1 / 32 - 1e-6)));
+    expect(inKerf(0, 1)).toBe(false);
     expect(Math.abs(vol(b) - vol(leg({ ...t, wedgeKerf: 1 / 8 })) - (1 / 16) * 1 * 1)).toBeLessThan(0.001);
   });
   it('the part\'s edges and geometry change with the wedge (the memo keys it)', () => {
