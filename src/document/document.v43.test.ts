@@ -104,7 +104,7 @@ describe('schema 43: Board.biscuitSlots (butt biscuits spec §3)', () => {
   });
 
   it('refuses a document at 46', () => {
-    expect(() => at(75)).toThrow(DocumentError);
+    expect(() => at(76)).toThrow(DocumentError);
   });
 
   // Review Focus 5: a project saved at 43 with face slots; nothing in a reader writes it. Load → serialise is byte for byte,

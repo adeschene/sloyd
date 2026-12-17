@@ -15,7 +15,7 @@ export const HOLE_FIELDS = {
   station: true, count: true, pitch: true, acrossFrom: true, inset: true, tiltAlong: true, tiltAcross: true,
   head: true, headDiameter: true, headDepth: true, headAngle: true, point: true, pointAngle: true, plug: true, plugMaterial: true,
   exitHead: true, exitHeadDiameter: true, exitHeadDepth: true, exitPlug: true, open: true, taper: true,
-  pinDiameter: true, pinAt: true, pinAcross: true, pinFrom: true,
+  pinDiameter: true, pinAt: true, pinAcross: true, pinFrom: true, pegMaterial: true,
 } as const satisfies Record<Exclude<keyof HoleRow, 'id'>, true>;
 
 export const HOLE_KEYS = Object.keys(HOLE_FIELDS) as (keyof typeof HOLE_FIELDS)[];
@@ -35,7 +35,7 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
     const v = r[k];
     if (v === undefined) continue;
     if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'pointAngle' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open' || k === 'taper'
-      || k === 'pinDiameter' || k === 'pinAt' || k === 'pinAcross' || k === 'pinFrom') out.push(k);
+      || k === 'pinDiameter' || k === 'pinAt' || k === 'pinAcross' || k === 'pinFrom' || k === 'pegMaterial') out.push(k);
     out.push(k === 'pitch' && r.count === 1 ? 0 : v === true ? 1 : v);
   }
   return out;
@@ -175,9 +175,10 @@ export function hasSocketPin(r: Pick<HoleRow, 'pinDiameter'>): boolean {
 
 /** A row's pin group as stored, for a re-bore to keep (fu 1099 (d), round pins spec R8: every socket re-bore keeps the pin keys
  *  of the row it replaces, the rect Fit again rule); `{}` for an unpinned row. The decider judges the kept pin on the new bore. */
-export function socketPinKeys(r: Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom'>): Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom'> {
+export function socketPinKeys(r: Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom' | 'pegMaterial'>): Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom' | 'pegMaterial'> {
+  // The peg's wood rides with the group (fu 1108, round pegs spec D2).
   return r.pinDiameter === undefined || r.pinAt === undefined || r.pinAcross === undefined || r.pinFrom === undefined ? {}
-    : { pinDiameter: r.pinDiameter, pinAt: r.pinAt, pinAcross: r.pinAcross, pinFrom: r.pinFrom };
+    : { pinDiameter: r.pinDiameter, pinAt: r.pinAt, pinAcross: r.pinAcross, pinFrom: r.pinFrom, ...(r.pegMaterial !== undefined ? { pegMaterial: r.pegMaterial } : {}) };
 }
 
 /** A copy that is not the same object, so no two parts ever hold one row. */

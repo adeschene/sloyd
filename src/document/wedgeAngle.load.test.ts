@@ -15,9 +15,9 @@ const load = (t: object, version = CURRENT_VERSION) => migrateDocument(raw([{ ..
 const lineOf = (spread: string, angle: number) => (((angle + (spread === 'thickness' ? 90 : 0)) % 180) + 180) % 180;
 
 describe('schema 73: wedgeAngle (spec §4)', () => {
-  it('this build writes 74; a 75 file is refused', () => {
-    expect(CURRENT_VERSION).toBe(74);
-    expect(() => migrateDocument(raw([TENON], 75))).toThrow(/newer version of Sloyd/i);
+  it('this build writes 75; a 76 file is refused', () => {
+    expect(CURRENT_VERSION).toBe(75);
+    expect(() => migrateDocument(raw([TENON], 76))).toThrow(/newer version of Sloyd/i);
   });
 
   describe('foldKerf', () => {

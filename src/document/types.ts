@@ -193,6 +193,9 @@ export interface HoleRow {
   pinAt?: number;
   pinAcross?: Dimension;
   pinFrom?: CutFrom;
+  /** The PEG's picked wood (fu 1108, round pegs spec D2, schema 75): a known SOLID material id, only beside the pin group (else the
+   *  loader drops the key, the row kept); absent, the pegs are the socketed part's own wood (`pegsOf`). */
+  pegMaterial?: string;
 }
 
 /**
