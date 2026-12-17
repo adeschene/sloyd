@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { roundMouthOnSurface, roundPinFaults, roundPinHole, tenonPinDir } from './roundTenons';
+import { roundMouthOnSurface, roundPinFaults, roundPinHole } from './roundTenons';
 import type { Board, RoundTenon } from './types';
 
 // fu 1106 (staked pins spec K3, K5, K7; plan Task 3): the leg's half — an oblique bore through a round tenon.
@@ -10,8 +10,13 @@ const leg = (t: Partial<RoundTenon> = {}): Board =>
   createBoard({ id: 'leg', name: 'Leg', length: 20, width: 2, thickness: 2, position: [0, 0, 0], tenons: [{ ...T, ...t }] });
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const A = [19, 1, 1]; // the axis point the pin crosses: shoulder 18 + pinAt 1, the section centre
+/** The pin's unit direction as the bore carries it (`roundPinHole`'s bit, normalised), read through the production reader. */
+const tenonPinDir = (t: Partial<RoundTenon>): number[] => {
+  const b = leg(t); const h = roundPinHole(b, b.tenons![0]!)!;
+  const l = Math.hypot(h.bit[0], h.bit[1], h.bit[2]); return h.bit.map((x) => x / l);
+};
 
-describe('tenonPinDir (K3): the one direction', () => {
+describe('the pin\'s direction (K3), read off the bore', () => {
   it('square: along pinAcross', () => {
     expect(tenonPinDir({ ...T })).toEqual([0, 1, 0]);
     expect(tenonPinDir({ ...T, pinAcross: 'thickness' })).toEqual([0, 0, 1]);

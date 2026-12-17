@@ -10,7 +10,7 @@ import { stoolDocument } from './stoolFixture';
 import { isSocketOf, socketPlan } from './legSockets';
 import { builtTenons } from './roundTenons';
 import { socketPinFarWall } from './socketPins';
-import { defaultRoundPin, obliqueJoint, roundPinPlan, roundPinView } from './roundPinPlan';
+import { defaultRoundPin, roundPinPlan, roundPinView } from './roundPinPlan';
 import { faceOptionText, holeLine } from './holeText';
 import { roundPinSideOption, tenonPinWords } from './tenonText';
 import { IMPERIAL } from '../units/length';
@@ -34,7 +34,7 @@ const tid = builtTenons(leg(doc))[0]!.id;
 describe('defaults on a staked joint (K10)', () => {
   const d = defaultRoundPin(doc, leg(doc).id, tid, IMPERIAL)!;
 
-  it('the joint is staked', () => expect(obliqueJoint(doc, leg(doc).id, tid)).toBe(true));
+  it('the joint is staked: no Draw', () => expect(roundPinView(doc, leg(doc).id, tid)!.noDraw).toBe(true));
 
   it('bored from the side with the shortest stop, at far wall + d + 1/16, snapped up to 1/16, under the part less the skin', () => {
     const v = roundPinView(doc, leg(doc).id, tid)!;

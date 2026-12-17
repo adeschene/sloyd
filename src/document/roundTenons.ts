@@ -452,7 +452,7 @@ export function isOblique(t: Pick<RoundTenon, 'pinTurn' | 'pinTilt'>): boolean {
 /** A tenon pin's unit direction, board-local `[length, width, thickness]` (fu 1106, staked pins spec K3): THE one home. The section
  *  angle Φ = (width 0 | thickness 90) + `pinTurn` from +width toward +thickness, then `pinTilt` toward the tip. A square pin's is
  *  exactly its `pinAcross` axis. */
-export function tenonPinDir(t: Pick<RoundTenon, 'end' | 'pinAcross' | 'pinTurn' | 'pinTilt'>): V3 {
+function tenonPinDir(t: Pick<RoundTenon, 'end' | 'pinAcross' | 'pinTurn' | 'pinTilt'>): V3 {
   if (!isOblique(t)) return t.pinAcross === 'thickness' ? [0, 0, 1] : [0, 1, 0];
   const phi = (((t.pinAcross === 'thickness' ? 90 : 0) + (t.pinTurn ?? 0)) * Math.PI) / 180;
   const tilt = ((t.pinTilt ?? 0) * Math.PI) / 180;

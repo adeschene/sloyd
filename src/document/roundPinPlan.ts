@@ -124,7 +124,7 @@ const clean = (x: number) => (Math.abs(x - Math.round(x * 1e9) / 1e9) < 1e-12 ? 
 
 /** Whether the joint of tenon `tenonId` of world part `tenonPartId` is STAKED (fu 1106, staked pins spec K10): its tenon part leans
  *  or its socket row is tilted. False for a stale or unseated tenon. The panel's Draw gate and the default depth read it. */
-export function obliqueJoint(doc: SloydDocument, tenonPartId: string, tenonId: string): boolean {
+function obliqueJoint(doc: SloydDocument, tenonPartId: string, tenonId: string): boolean {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return false;
   const { a, r } = halves(c, c.members[0]!);
