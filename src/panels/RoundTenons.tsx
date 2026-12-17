@@ -4,7 +4,7 @@ import { displayNames, flatDocument, mm } from '../document/document';
 import type { Board, RoundTenon } from '../document/document';
 import { defaultTenon, tenonAt, tenonFaults } from '../document/roundTenons';
 import { tenonJoints } from '../document/tenonJoints';
-import { relationKey, roundWedgeGrainRisks, wedgeSpreadFor } from '../document/mortiseJoints';
+import { relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
 import { catalogOf } from '../document/materials';
 import { floorToGrid } from '../document/stretchers';
 import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME } from '../document/rectTenonText';
@@ -49,10 +49,10 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain }: { board: Board; 
   const catalog = useMemo(() => catalogOf(doc), [doc]);
   const wedged = tenon.wedges !== undefined;
   // Fu 1099 (b) (spec §9): a new wedge's defaults, the rect tenon's (kerf depth 3/4 of the tenon rounded DOWN to the grid, kerf
-  // 1/16" or 2 mm), spreading along the seated through receiver's grain (`wedgeSpreadFor`).
+  // 1/16" or 2 mm), spreading along the seated through receiver's grain (`wedgeSquareTo`).
   const addWedge = () => attempt({
     wedges: 1, wedgeDepth: floorToGrid(tenon.length * 0.75, units), wedgeKerf: isMetric(units) ? mm(2) : 1 / 16,
-    wedgeSpread: wedgeSpreadFor(flatDocument(doc).boards, board, tenon),
+    ...(wedgeSquareTo(flatDocument(doc).boards, board, tenon) ?? { wedgeSpread: 'width' }),
   });
   const clearWedge = () => attempt({ wedges: undefined, wedgeDepth: undefined, wedgeKerf: undefined, wedgeSpread: undefined, wedgeMaterial: undefined, wedgeFat: undefined });
   const kerf = tenon.wedgeKerf ?? 0;

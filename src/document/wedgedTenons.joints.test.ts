@@ -5,7 +5,7 @@ import { stoolDocument } from './stoolFixture';
 import { worldParts, flatDocument } from './tree';
 import { mapWorld } from './treeEdit';
 import { legTenonPlan, socketPlan } from './legSockets';
-import { relationKey, roundWedgeGrainRisks, wedgeSpreadFor } from './mortiseJoints';
+import { relationKey, roundWedgeGrainRisks, wedgeSquareTo } from './mortiseJoints';
 import { tenonAt } from './roundTenons';
 import { tenonJoints } from './tenonJoints';
 import { roundWedgeAcrossGrainNote, tenonLine } from './tenonText';
@@ -38,7 +38,7 @@ describe('the grain note and the default spread (spec §7, §9)', () => {
     expect(flat.boards[j.b]!.holes.find((r) => r.id === j.row)!.depth).toBe('through');
   });
   it('the default spread is the one along the seat\'s grain; the other is flagged, it is not', () => {
-    const along = wedgeSpreadFor(flatDocument(doc).boards, fr, top);
+    const along = wedgeSquareTo(flatDocument(doc).boards, fr, top)!.wedgeSpread;
     const across = along === 'width' ? 'thickness' : 'width';
     const risks = (s: 'width' | 'thickness') => roundWedgeGrainRisks(flatDocument(wedge(doc, 'Front right', s)).boards);
     expect(risks(along).size).toBe(0);
@@ -49,14 +49,14 @@ describe('the grain note and the default spread (spec §7, §9)', () => {
   });
   it('turning the seat\'s grain turns the default (the rule reads the receiver\'s grain)', () => {
     const turned = mapWorld(doc, (w) => w.map((b) => (b.name === 'Seat' ? { ...b, grain: b.grain === 'length' ? 'width' as const : 'length' as const } : b)));
-    expect(wedgeSpreadFor(flatDocument(turned).boards, fr, top)).not.toBe(wedgeSpreadFor(flatDocument(doc).boards, fr, top));
+    expect(wedgeSquareTo(flatDocument(turned).boards, fr, top)).not.toEqual(wedgeSquareTo(flatDocument(doc).boards, fr, top));
   });
   it('no note into a sheet good, nor a blind socket; width when unseated', () => {
     const ply = mapWorld(wedge(doc, 'Front right', 'width'), (w) => w.map((b) => (b.name === 'Seat' ? { ...b, material: 'plywood' } : b)));
     const ply2 = mapWorld(wedge(doc, 'Front right', 'thickness'), (w) => w.map((b) => (b.name === 'Seat' ? { ...b, material: 'plywood' } : b)));
     expect(roundWedgeGrainRisks(flatDocument(ply).boards).size + roundWedgeGrainRisks(flatDocument(ply2).boards).size).toBe(0);
     const loose = createBoard({ id: 'X', name: 'Loose', material: 'oak', length: 10, width: 1.5, thickness: 1.5, tenons: [{ id: 't', end: 'max', diameter: 1, length: 1.5 }] });
-    expect(wedgeSpreadFor([loose], loose, { id: 't' })).toBe('width');
+    expect(wedgeSquareTo([loose], loose, { id: 't' })).toBeNull();
   });
   it('the note\'s words (approved)', () => {
     expect(roundWedgeAcrossGrainNote('Seat')).toBe("This wedge spreads across Seat's grain and could split it — turn it to spread along the grain, or check Seat's grain.");
@@ -152,10 +152,10 @@ describe('the rules\' edges (mutation-found)', () => {
     const top = tenonAt(fr, 'max')!;
     // the grain that makes the solid default the thickness
     const thick = ['length', 'width'].map((g) => mapWorld(doc, (w) => w.map((b) => (b.name === 'Seat' ? { ...b, grain: g as 'length' | 'width' } : b))))
-      .find((d) => wedgeSpreadFor(flatDocument(d).boards, named(d, 'Front right'), top) === 'thickness')!;
+      .find((d) => wedgeSquareTo(flatDocument(d).boards, named(d, 'Front right'), top)?.wedgeSpread === 'thickness')!;
     expect(thick).toBeDefined();
     const ply = mapWorld(thick, (w) => w.map((b) => (b.name === 'Seat' ? { ...b, material: 'plywood' } : b)));
-    expect(wedgeSpreadFor(flatDocument(ply).boards, fr, top)).toBe('width');
+    expect(wedgeSquareTo(flatDocument(ply).boards, fr, top)).toBeNull();
   });
   it('no note for a wedge in a BLIND socket (a stretcher\'s rung into a leg, spreading across the leg\'s grain)', async () => {
     const { squareStoolDocument } = await import('./stoolFixture');
