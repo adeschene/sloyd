@@ -157,7 +157,7 @@ const taperRefusal = (r: Omit<HoleRow, 'id'>): string | null => (r.taper === und
   : !validTaper(r.taper) ? TAPER_BOUND : !taperPlain(r) ? TAPER_NOT_PLAIN : null);
 /** Bit angle spec §5 (fu 1082), verbatim (approved 2026-12-17): a `pointAngle` that is not 135 or 90, or one beside a point that is
  *  not a twist point (the loader drops a stray one). */
-export const POINT_ANGLE_NOT_TWIST = 'Only a twist-bit point takes a point angle.';
+const POINT_ANGLE_NOT_TWIST = 'Only a twist-bit point takes a point angle.';
 /**
  * A row's point angle as the store writes it (bit angle spec §5): `next` unchanged when it has none (an undefined key removed)
  * or a legal one beside `point: true`; with the angle CLEARED when the stored row `cur` had that angle and the edit makes the

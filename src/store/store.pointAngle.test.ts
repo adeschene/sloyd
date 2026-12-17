@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from '../document/document';
 import type { Board, HoleRow } from '../document/types';
-import { POINT_ANGLE_NOT_TWIST, useStore } from './store';
+import { useStore } from './store';
+
+/** The refusal's words, verbatim (approved 2026-12-17; the store keeps them private). */
+const POINT_ANGLE_NOT_TWIST = 'Only a twist-bit point takes a point angle.';
 
 // fu 1082, bit angle spec §5: the store refuses an angle that is not 135 or 90, or one beside a point that is not a twist
 // point; an angle the stored row had goes with its twist point when the edit makes the point flat or brad.
@@ -18,7 +21,6 @@ describe('the store and a point angle (spec §5)', () => {
   const row = () => (s().doc.boards[0] as Board).holes[0]!;
   const bare = (r: HoleRow | Record<string, unknown>) => { const { id: _id, ...x } = r as Record<string, unknown>; return x as never; };
 
-  it('the words (approved 2026-12-17)', () => expect(POINT_ANGLE_NOT_TWIST).toBe('Only a twist-bit point takes a point angle.'));
   it('added and edited on a twist point; undefined leaves no key', () => {
     setup([]);
     expect(s().addHoleRows('P', [bare({ ...ROW, pointAngle: 135 })])).toBeNull();
