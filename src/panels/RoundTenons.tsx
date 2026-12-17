@@ -73,7 +73,10 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
   const shown = current === undefined ? '' : String(listed.find((d) => Math.abs(d - current) <= EPS));
   // A stopped pin (fu 1106, staked pins spec K9) shows each side's default stop; a through pin, the part's length.
   const stopped = stored?.depth !== undefined;
-  const lengthOf = (s: (typeof view.sides)[number]) => formatLength(stopped && s.stoppedLength !== undefined ? s.stoppedLength : s.length, units);
+  // fu 1115 (A3): the CURRENT side's option shows the stored (typed) stop; every other side, its default.
+  const isCurrent = (s: (typeof view.sides)[number]) => stored !== null && s.across === stored.across && s.from === stored.from;
+  const lengthOf = (s: (typeof view.sides)[number]) => formatLength(!stopped ? s.length
+    : isCurrent(s) ? stored!.depth! : s.stoppedLength ?? s.length, units);
   const sideOf = (across: RoundPinSpec['across'], from: RoundPinSpec['from']) => view.sides.find((s) => s.across === across && s.from === from);
   // `Pin runs` on a joint whose current side can stop, or whose pin is stopped already.
   const canStop = stored !== null && (stopped || sideOf(stored.across, stored.from)?.stoppedLength !== undefined);
@@ -99,7 +102,7 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
               // A stopped pin moved to another side takes that side's default stop (through where it has no room).
               setRefusal(send(stopped ? { across, from, depth: sideOf(across, from)?.stoppedLength } : { across, from }));
             }}>
-            {view.sides.map((s) => <option key={`${s.across} ${s.from}`} value={`${s.across} ${s.from}`}>{roundPinSideOption(s.across, s.from, lengthOf(s), stopped && s.stoppedLength !== undefined)}</option>)}
+            {view.sides.map((s) => <option key={`${s.across} ${s.from}`} value={`${s.across} ${s.from}`}>{roundPinSideOption(s.across, s.from, lengthOf(s), stopped && (isCurrent(s) || s.stoppedLength !== undefined))}</option>)}
           </select>
         </div>
       )}

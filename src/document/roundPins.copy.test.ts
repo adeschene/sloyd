@@ -19,7 +19,7 @@ describe('fu 1111: the round pin words', () => {
   });
 
   it('C3: one pin, so its bores (not "pins") fail to line up', () => {
-    expect(roundPinText({ state: 'misaligned' }, IMPERIAL)).toBe("the pin's bores don't line up");
+    expect(roundPinText({ state: 'misaligned' }, IMPERIAL)).toBe("the pin's bores don't line up — choose the pin again to re-bore them");
   });
 
   it('D2: the draw bound in the document\'s own units, once', () => {
@@ -33,7 +33,7 @@ describe('fu 1111: the round pin words', () => {
   it('D5, D6: no field the user cannot reach, no promise of a later feature', () => {
     expect(ROUND_PIN_REAMED_DRAW).toBe('a reamed joint takes no draw.');
     // fu 1106 (K1): the leaning-part refusal is gone; its successor is a DRAFT for the next copy review (K12).
-    expect(ROUND_PIN_SQUARE).toBe('the pin would run too nearly along the socket to cross it — bore it from another side.');
+    expect(ROUND_PIN_SQUARE).toBe('the pin would run almost along the socket — bore it from another side.');
   });
 
   it('E3, E6: the socket faults (E4, `tilted`, retired by fu 1106)', () => {

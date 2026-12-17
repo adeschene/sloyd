@@ -67,3 +67,17 @@ Source: `socketPinFaultText` (`holeText.ts:174–175`). Both are new with stoppe
 - **Keep:** A1, A2, B1, D2, D3. **Optional, Claude would not:** A4's note.
 
 No schema change. Every change here is a string, or (A3) which number an option prints.
+
+---
+
+## Rulings (2026-12-17)
+
+The user: "Take all your proposals and build the fixes". Built on branch `staked-copy-1115`. Taken: A3, B2, C1, D1, E1, E2. Not
+taken: A4's optional note (offered, not proposed). Kept: A1, A2, B1, D2, D3.
+
+Built by Claude's call (recorded for the user's look):
+- **E1, E2 share one home.** The rect stopped pin's single-pin sentences moved to `holeText.ts` (`STOPPED_PIN_SHORT`,
+  `STOPPED_PIN_DEEP`); `mortisePinFaultText` and `socketPinFaultText` both read them (inv 19), so fu 1061's review of the rect words
+  changes both. The rect pair (two pins) sentences stay in `rectTenonText.ts`.
+- **A3 also marks the current side `deep`** even when its side would have no default stop, so an option never pairs a stored stop
+  with `through`.

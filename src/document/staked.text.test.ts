@@ -90,7 +90,7 @@ describe('the words (drafts, K12)', () => {
     const row = seat.holes.find((r) => r.pinDepth !== undefined && isSocketOf(seat, r, leg(next)))!;
     expect(holeLine(seat, row, IMPERIAL)).toMatch(/, stopped \S+ deep from the (length max end|width max side)$/);
     const t = builtTenons(leg(next))[0]!;
-    expect(tenonPinWords(t, IMPERIAL)).toMatch(/^, bored at \d+(\.\d)?° off square for a 1\/4" pin \S+ from the shoulder$/);
+    expect(tenonPinWords(t, IMPERIAL)).toMatch(/^, bored \d+(\.\d)?° off square for a 1\/4" pin \S+ from the shoulder$/);
     expect(tenonPinWords({ ...t, pinTilt: undefined, pinTurn: undefined }, IMPERIAL)).toMatch(/^, bored for a 1\/4" pin/);
   });
 });

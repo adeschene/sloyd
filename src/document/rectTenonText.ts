@@ -7,7 +7,7 @@ import { DIMENSION_ORDER, axisFrame } from './geometry';
 import { acrossOf } from './holes';
 import type { Drawbore, ThroughRelation } from './mortiseJoints';
 import { checked } from './checkedText';
-import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
+import { edgeName, endWord, holeFaceText, STOPPED_PIN_DEEP, STOPPED_PIN_SHORT, tiltText } from './holeText';
 import { formatLength, type Units } from '../units/length';
 import { dominoDims } from './dominos';
 import { dominoName } from './looseTenonText';
@@ -211,9 +211,9 @@ export function mortisePinFaultText(f: MortisePinFault, pair = false): string {
     case 'crowded': return PINS_CROWDED;
     // Stopped pin spec S4 (fu 1058; drafts for the copy review).
     case 'stops-short': return pair ? 'The stopped pins end too soon to grip — bore them deeper, past the tenon by at least their own diameter.'
-      : 'The stopped pin ends too soon to grip — bore it deeper, past the tenon by at least its own diameter.';
+      : STOPPED_PIN_SHORT;
     case 'breaks-out': return pair ? 'The stopped pins are bored so deep they would break out of the far face — bore them shallower, or right through.'
-      : 'The stopped pin is bored so deep it would break out of the far face — bore it shallower, or right through.';
+      : STOPPED_PIN_DEEP;
     case 'tilted': return pair ? "Pins can't be bored through a tilted mortise yet — remove the pins."
       : "A pin can't be bored through a tilted mortise yet — remove the pin.";
     case 'meets': return pair ? "A pin's bore would meet another mortise, another pin or a hole — move the pins along the mortise, or move the other feature."
