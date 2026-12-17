@@ -8,6 +8,7 @@ import { socketPlan, boreRow } from './legSockets';
 import { kerfOffSquare, roundWedgeGrainRisks, wedgeSquareTo } from './mortiseJoints';
 import { tenonAt, foldKerf } from './roundTenons';
 import { toWorld } from './snapPoints';
+import { boardBodies } from './bodies';
 import { dot, sub } from './vec';
 import { tenonJoints } from './tenonJoints';
 
@@ -160,5 +161,31 @@ describe('the grain note reads the grain PROJECTED across the tenon (round tenon
   it('a kerf turned 60 deg off the projected grain carries the note (either side)', () => {
     const a = sq().wedgeAngle ?? 0;
     for (const d of [60, -60]) expect(risks(setTenon(doc, 'Front right', foldKerf(sq().wedgeSpread, a + d))), String(d)).toBeGreaterThan(0);
+  });
+});
+
+describe('the built kerf is square to the grain (wedgeSquareTo composed with boardBodies)', () => {
+  const doc = setTenon(fit(stoolDocument()), 'Front right', { ...W, wedgeSpread: 'width' });
+  it("the kerf's side-plane normal, in world, is perpendicular to the tenon axis and parallel to the projected grain", () => {
+    const sq = wedgeSquareTo(flatDocument(doc).boards, named(doc, 'Front right'), top(doc, 'Front right'))!;
+    const fixed = setTenon(doc, 'Front right', { wedgeAngle: undefined, ...sq });
+    const b = named(fixed, 'Front right');
+    const dir = (p: Board, v: { length: number; width: number; thickness: number }) => sub(toWorld(p, v), toWorld(p, { length: 0, width: 0, thickness: 0 }));
+    const unit = (v: number[]) => { const n = Math.hypot(v[0]!, v[1]!, v[2]!); return [v[0]! / n, v[1]! / n, v[2]! / n] as [number, number, number]; };
+    // The kerf walls among the bodies' faces: normal across the tenon, plane h = wedgeKerf / 2 from the axis (the tenon's own facets are 0.5 out).
+    const h = W.wedgeKerf / 2;
+    const walls = boardBodies(b).flatMap((body) => body.faces).filter((f) => {
+      const p = f.verts[0]!;
+      return Math.abs(f.n[0]) < 1e-9 && Math.abs(Math.abs(f.n[1] * (p[1] - b.width / 2) + f.n[2] * (p[2] - b.thickness / 2)) - h) < 1e-9;
+    });
+    expect(walls.length).toBeGreaterThan(0);
+    const axis = dir(b, { length: 1, width: 0, thickness: 0 });
+    const g = dir(named(fixed, 'Seat'), { length: 0, width: 0, thickness: 0, [named(fixed, 'Seat').grain]: 1 });
+    const gp = unit(sub(g, axis.map((c) => c * dot(g, axis)) as [number, number, number]));
+    for (const f of walls) {
+      const n = unit(dir(b, { length: f.n[0], width: f.n[1], thickness: f.n[2] }));
+      expect(Math.abs(dot(n, unit(axis)))).toBeLessThan(Math.sin(0.1 * Math.PI / 180));
+      expect(Math.abs(dot(n, gp))).toBeGreaterThan(Math.cos(0.1 * Math.PI / 180));
+    }
   });
 });
