@@ -15,16 +15,16 @@ const ROW: HoleRow = {
 const T: RoundTenon = { id: 't', end: 'min', diameter: 1, length: 1.25 };
 // A hole on the thickness pin's line (length 19.5, width 1): either thickness side's pin meets it.
 const BLOCK: HoleRow = { id: 'x', face: 'thickness', from: 'min', diameter: 0.25, depth: 0.25, along: 'length', alongFrom: 'min', station: 19.5, count: 1, pitch: 0, acrossFrom: 'min', inset: 1 };
-function open({ x = 18.75, taper, rows = [ROW] }: { x?: number; taper?: number; rows?: HoleRow[] } = {}) {
+function open({ x = 18.75, taper, rows = [ROW], tenonPin, select = 'rung' }: { x?: number; taper?: number; rows?: HoleRow[]; tenonPin?: Partial<RoundTenon>; select?: string } = {}) {
   const doc: SloydDocument = {
     ...createDocument('Pair'),
     boards: [
       createBoard({ id: 'post', name: 'Post', length: 20, width: 2, thickness: 2, position: [0, 0, 0], holes: rows.map((r) => (r.id === 's' && taper ? { ...r, taper } : r)) }),
-      createBoard({ id: 'rung', name: 'Rung', length: 10, width: 2, thickness: 2, position: [x, 0, 0], tenons: [taper ? { ...T, taper } : T] }),
+      createBoard({ id: 'rung', name: 'Rung', length: 10, width: 2, thickness: 2, position: [x, 0, 0], tenons: [{ ...(taper ? { ...T, taper } : T), ...tenonPin }] }),
     ],
   };
   useStore.getState().replaceDocument(doc);
-  useStore.getState().selectBoard('rung');
+  useStore.getState().selectBoard(select);
   render(<Properties />);
 }
 const block = () => within(screen.getByRole('group', { name: PT.heading }));
@@ -91,5 +91,42 @@ describe('the Pin block (spec R7)', () => {
     await user.selectOptions(block().getByLabelText(PT.pin), '');
     expect(board('post').holes[0]!.pinDiameter).toBeUndefined();
     expect(board('rung').tenons![0]!.pinDiameter).toBeUndefined();
+  });
+});
+
+const TENON_PIN = { pinDiameter: 0.25, pinAt: 0.5, pinAcross: 'width' } as const;
+describe('pins the Pin block cannot reach (fu 1110 (d), (e))', () => {
+  it('a seated joint pinned on the tenon only shows that pin, and None clears it', async () => {
+    const user = userEvent.setup();
+    open({ tenonPin: TENON_PIN });
+    expect(block().getByText('Pinned on one side only.')).toBeInTheDocument();
+    const pin = block().getByLabelText(PT.pin) as HTMLSelectElement;
+    expect(pin.value).toBe('0.25');
+    await user.selectOptions(pin, '');
+    expect(board('rung').tenons![0]!.pinDiameter).toBeUndefined();
+  });
+
+  it('an unseated tenon still bored for a pin: Remove pin on its row clears it', async () => {
+    const user = userEvent.setup();
+    open({ x: 30, tenonPin: TENON_PIN });
+    expect(screen.queryByRole('group', { name: PT.heading })).toBeNull();
+    await user.click(within(screen.getByRole('group', { name: 'Length min end tenon' })).getByRole('button', { name: PT.remove }));
+    expect(board('rung').tenons![0]).toEqual(T);
+  });
+
+  it('a refused Remove pin says why (the store judges the whole part)', async () => {
+    const user = userEvent.setup();
+    open({ x: 30, tenonPin: TENON_PIN });
+    useStore.setState({ updateTenon: () => 'refused for a test' });
+    await user.click(within(screen.getByRole('group', { name: 'Length min end tenon' })).getByRole('button', { name: PT.remove }));
+    expect(screen.getByRole('alert')).toHaveTextContent('refused for a test');
+  });
+
+  it('a socket row bored for a pin: Remove pin on its Holes row clears that half', async () => {
+    const user = userEvent.setup();
+    open({ x: 30, rows: [{ ...ROW, pinDiameter: 0.25, pinAt: 0.5, pinAcross: 'width', pinFrom: 'min' }], select: 'post' });
+    await user.click(screen.getByRole('button', { name: PT.remove }));
+    expect(board('post').holes[0]).toEqual(ROW);
+    expect('pinDiameter' in board('post').holes[0]!).toBe(false);
   });
 });

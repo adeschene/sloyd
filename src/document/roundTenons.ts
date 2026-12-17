@@ -438,6 +438,27 @@ export function roundPinHole(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTe
   return { row: `pin:${t.id}`, index: 0, axis, dir: 1, centre, radius: (t.pinDiameter as number) / 2, depth: D, through: true, bit, reach: D, roundMouths: true };
 }
 
+/** A tenon pin bore's point (board-local) moved along the pin onto the tenon's ROUND surface (fu 1110 (a)): the bore's mouths are
+ *  saddle curves on the cylinder, never the flat rings on its bounding square that `roundPinHole`'s depth spans. Null for a hole
+ *  that is not a tenon pin (`roundMouths`) of `b`. Plans draws the pin's rims and wall ends through it. */
+export function roundMouthOnSurface(b: Board, h: Pick<Hole, 'row' | 'roundMouths'>): ((p: V3) => V3) | null {
+  if (!h.roundMouths) return null;
+  const t = tenonsOf(b).find((x) => `pin:${x.id}` === h.row);
+  if (!t || t.pinAt === undefined || t.pinAcross === undefined) return null;
+  const i = DIMENSION_ORDER.indexOf(t.pinAcross);
+  const j = i === 1 ? 2 : 1;
+  const c = [0, b.width / 2, b.thickness / 2];
+  const station = pinStation(b, t), sense = t.end === 'max' ? 1 : -1;
+  return (p) => {
+    // The tenon's radius at the point's own station (a tapered tenon narrows along the bore's width).
+    const R = diameterFrom(t, (t.pinAt as number) + sense * (p[0]! - station)) / 2;
+    const q = p[j]! - c[j]!;
+    const out = [...p] as V3;
+    out[i] = c[i]! + (p[i]! >= c[i]! ? 1 : -1) * Math.sqrt(Math.max(0, R * R - q * q));
+    return out;
+  };
+}
+
 export type RoundPinFault = 'leaves-tenon' | 'too-wide';
 
 /**

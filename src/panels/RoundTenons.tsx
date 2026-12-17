@@ -2,7 +2,7 @@ import { useMemo, useEffect, useId, useState } from 'react';
 import { useStore } from '../store/store';
 import { displayNames, flatDocument, mm } from '../document/document';
 import type { Board, RoundTenon } from '../document/document';
-import { defaultTenon, tenonAt, tenonFaults } from '../document/roundTenons';
+import { defaultTenon, hasRoundPin, tenonAt, tenonFaults } from '../document/roundTenons';
 import { tenonJoints } from '../document/tenonJoints';
 import { kerfOffSquare, relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
 import { catalogOf } from '../document/materials';
@@ -10,7 +10,7 @@ import { floorToGrid } from '../document/stretchers';
 import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME } from '../document/rectTenonText';
 import { ROUND_PIN_TEXT as PT, roundPinSideOption, roundPinText, roundWedgeAcrossGrainNote, shoulderFromFarEnd, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
-import { defaultRoundPin, roundPinView, type RoundPinSpec } from '../document/roundPinPlan';
+import { defaultRoundPin, roundPinView, suggestedRoundPin, type RoundPinSpec } from '../document/roundPinPlan';
 import { cap } from '../document/textCase';
 import { EPS } from '../document/tolerance';
 import { AutoField } from './SplineMiters';
@@ -54,7 +54,7 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   useEffect(() => setRefusal(null), [doc]);
   const view = useMemo(() => roundPinView(doc, board.id, tenon.id), [doc, board.id, tenon.id]);
-  const suggested = useMemo(() => defaultRoundPin(doc, board.id, tenon.id, units)?.diameter ?? null, [doc, board.id, tenon.id, units]);
+  const suggested = suggestedRoundPin(tenon, units); // the tenon alone: nothing planned per render (fu 1110 (f))
   if (view === null) return null;
   const stored = view.stored;
   const send = (patch: Partial<RoundPinSpec>) => (stored === null ? null : setRoundPin(board.id, tenon.id, { ...stored, ...patch }));
@@ -62,9 +62,11 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
     const d = defaultRoundPin(useStore.getState().doc, board.id, tenon.id, units);
     return d === null ? null : setRoundPin(board.id, tenon.id, { ...d, diameter });
   };
+  // A pin on the tenon half alone (fu 1110 (e)) shows its size, so None is a change that clears it.
+  const current = stored?.diameter ?? tenon.pinDiameter;
   const list = roundPinDiameters(units);
-  const listed = stored === null || list.some((d) => Math.abs(d - stored.diameter) <= EPS) ? [...list] : [...list, stored.diameter].sort((x, y) => x - y);
-  const shown = stored === null ? '' : String(listed.find((d) => Math.abs(d - stored.diameter) <= EPS));
+  const listed = current === undefined || list.some((d) => Math.abs(d - current) <= EPS) ? [...list] : [...list, current].sort((x, y) => x - y);
+  const shown = current === undefined ? '' : String(listed.find((d) => Math.abs(d - current) <= EPS));
   const lengthOf = (s: (typeof view.sides)[number]) => formatLength(s.length, units);
   return (
     <div className="field-grid field-grid-2" role="group" aria-label={PT.heading}>
@@ -74,7 +76,7 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
           onChange={(e) => setRefusal(e.target.value === '' ? setRoundPin(board.id, tenon.id, null)
             : stored === null ? fromNone(Number(e.target.value)) : send({ diameter: Number(e.target.value) }))}>
           <option value="">{PT.none}</option>
-          {listed.map((d) => <option key={d} value={String(d)}>{suggested !== null && Math.abs(d - suggested) <= EPS ? `${formatLength(d, units)} (suggested)` : formatLength(d, units)}</option>)}
+          {listed.map((d) => <option key={d} value={String(d)}>{Math.abs(d - suggested) <= EPS ? `${formatLength(d, units)} (suggested)` : formatLength(d, units)}</option>)}
         </select>
       </div>
       {stored !== null && <DimensionField label={PT.at} value={stored.at} units={units} onCommit={(at) => send({ at }) ?? undefined} />}
@@ -109,6 +111,8 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
   };
   const [wedgeError, setWedgeError] = useState<string | null>(null);
   useEffect(() => setWedgeError(null), [board]);
+  const [pinError, setPinError] = useState<string | null>(null);
+  useEffect(() => setPinError(null), [board]);
   const wedgesId = useId();
   const spreadId = useId();
   const woodId = useId();
@@ -182,6 +186,11 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
       <p className="field-note">{`Shoulder ${formatLength(shoulderFromFarEnd(board, tenon), units)} from the ${endWords(board, other(tenon.end)).phrase}`}</p>
       {seatedIn !== null && <p className="field-note">{`Seated in ${seatedIn}'s socket.`}</p>}
       {seatedIn !== null && <RoundPin board={board} tenon={tenon} />}
+      {/* Fu 1110 (d): a pin left on an unseated tenon is cleared here (the Pin block shows only on a seated one). */}
+      {seatedIn === null && hasRoundPin(tenon) && (
+        <div className="row"><button onClick={() => setPinError(attempt({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined }) ?? null)}>{PT.remove}</button></div>
+      )}
+      {pinError && <p className="field-error" role="alert">{pinError}</p>}
       {kept.length > 0 && (
         <p className="field-note" role="status">{tenonFaultText(kept[0]!)}{kept.length > 1 ? ` (and ${kept.length - 1} more)` : ''}</p>
       )}

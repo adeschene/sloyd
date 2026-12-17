@@ -3,8 +3,8 @@ import { IMPERIAL } from '../units/length';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import { SHARED_KEYS } from './links';
 import { roundPin, tenonJoints } from './tenonJoints';
-import { defaultRoundPin, roundPinPlan, roundPinView, type RoundPinSpec } from './roundPinPlan';
-import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
+import { defaultRoundPin, roundPinPlan, roundPinView, suggestedRoundPin, type RoundPinSpec } from './roundPinPlan';
+import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
 import { roundPinFaultText } from './tenonText';
 import { socketPinFaultText } from './holeText';
 import type { HoleRow, RoundTenon, Shape, SloydDocument, StoredBoard } from './types';
@@ -83,12 +83,28 @@ describe('roundPinPlan on one joint (spec R7)', () => {
     expect(roundPinView(d, 'rung', 't')?.stored).toEqual({ ...SPEC, at: expect.closeTo(0.5, 12) });
   });
 
+  it('two tenons seated from both ends of one through socket: refused with words that say the socket is shared (fu 1110 (b))', () => {
+    const d0 = pair({ from: 'min', depth: 'through' }, {}, 3);
+    const other = createBoard({ id: 'rung2', name: 'Rung 2', length: 10, width: 2, thickness: 2, position: [-8.75, 0, 0], tenons: [{ ...T, id: 't2', end: 'max' }] });
+    const d = migrateDocument({ ...d0, boards: [...d0.boards, other] });
+    expect(tenonJoints(flatDocument(d))).toHaveLength(2);
+    expect(roundPinPlan(d, 'rung', 't', SPEC)).toBe(roundPinRefused('Rung', ROUND_PIN_SHARED_SOCKET('Rung 2')));
+    expect(roundPinPlan(d, 'rung2', 't2', SPEC)).toBe(roundPinRefused('Rung 2', ROUND_PIN_SHARED_SOCKET('Rung')));
+  });
+
   it('sides: every side square to the socket, the shortest bore first', () => {
     const d = migrateDocument({ ...pair(), boards: pair().boards.map((b) => (b.id === 'post' ? { ...b, width: 3, holes: [{ ...ROW, station: 1.5 }] } : b.id === 'rung' ? { ...b, width: 3 } : b)) });
     expect(roundPinView(d, 'rung', 't')?.sides).toEqual([
       { across: 'thickness', from: 'min', length: 2 }, { across: 'thickness', from: 'max', length: 2 },
       { across: 'width', from: 'min', length: 3 }, { across: 'width', from: 'max', length: 3 },
     ]);
+  });
+
+  it('the suggested diameter needs only the tenon (fu 1110 (f)): 1/4", 3/16" under 5/8", at most a third of the tenon', () => {
+    expect(suggestedRoundPin({ diameter: 1 }, IMPERIAL)).toBe(0.25);
+    expect(suggestedRoundPin({ diameter: 0.6 }, IMPERIAL)).toBe(0.1875);
+    expect(suggestedRoundPin({ diameter: 0.5 }, IMPERIAL)).toBe(0.125);
+    expect(suggestedRoundPin({ diameter: 1 }, { display: 'metric-mm', precision: 16 } as never)).toBeCloseTo(6 / 25.4, 12);
   });
 
   it('the default: 1/4", half the engaged length (at most 1/2"), the first clean side, no draw', () => {

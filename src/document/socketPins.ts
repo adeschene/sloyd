@@ -6,6 +6,8 @@ import { honouredHoles } from './holeFaults';
 import { camRowIds } from './camBolt';
 import { hasMortisePin, mortiseHulls, mortisePinHoles, mortisesOf } from './mortises';
 import { boreHull, hullsMeet } from './hulls';
+import { roundPinHole, tenonsOf } from './roundTenons';
+import { hasTenonPin, rectTenonsOf, tenonPinHoles } from './rectTenons';
 import { EPS } from './tolerance';
 
 /*
@@ -55,8 +57,9 @@ export type SocketPinFault = 'not-plain' | 'tilted' | 'bad-axis' | 'leaves-socke
  *   through socket leaves it just as surely);
  * - `too-wide`: `pinDiameter ≥` the socket's diameter at `pinAt + r` (`radiusAlong` on a reamed row);
  * - `meets`: the pin's bounding prism meets another stored hole's (`honouredHoles`, the row's own skipped), another mortise's
- *   pieces, a pinned mortise's pin bore, or another socket's pin bore (read RAW, so two crossing pins each report it), touching
- *   included (the rect `mortisePinFaults` rule).
+ *   pieces, a pinned mortise's pin bore, another socket's pin bore (read RAW, so two crossing pins each report it), or a tenon pin's
+ *   bore on the same part, round (`roundPinHole`) or rect (`tenonPinHoles`), read RAW (fu 1110 (c); one-sided: the tenon pin's own
+ *   decider has no `meets`, as with a mortise pin), touching included (the rect `mortisePinFaults` rule).
  */
 export function socketPinFaults(b: Board, r: HoleRow): SocketPinFault[] {
   if (!hasSocketPin(r)) return [];
@@ -81,6 +84,9 @@ export function socketPinFaults(b: Board, r: HoleRow): SocketPinFault[] {
       ...mortiseHulls(b),
       ...mortisesOf(b).filter(hasMortisePin).flatMap((m) => mortisePinHoles(b, m).map(boreHull)),
       ...b.holes.filter((o) => o.id !== r.id).map((o) => socketPinHole(b, o)).filter((o): o is Hole => o !== null).map(boreHull),
+      // A tenon pin's bore on the same part (fu 1110 (c)): a round tenon's or a rect tenon's, met only by a socket in its end.
+      ...tenonsOf(b).map((t) => roundPinHole(b, t)).filter((o): o is Hole => o !== null).map(boreHull),
+      ...rectTenonsOf(b).filter(hasTenonPin).flatMap((t) => tenonPinHoles(b, t).map(boreHull)),
     ];
     if (others.some((o) => hullsMeet(mine, o))) out.push('meets');
   }

@@ -90,3 +90,21 @@ describe('socketPinFaults (spec R5)', () => {
     expect(holeFaults(b, b.holes[0]!)).toEqual(holeFaults(leg({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined, pinFrom: undefined }), ROW));
   });
 });
+
+describe('meets: a tenon pin\'s bore on the same part (fu 1110 (c))', () => {
+  // A socket bored into a round tenon's own end (1-1/4" tenon, 3" long, at the length max end), its pin crossing the tenon's pin.
+  const tenon = { id: 't', end: 'max' as const, diameter: 1.25, length: 3, pinDiameter: 0.25, pinAt: 1, pinAcross: 'thickness' as const };
+  const endRow: Partial<HoleRow> = { face: 'length', from: 'max', diameter: 0.5, depth: 2.5, along: 'width', station: 0.75, inset: 0.75, pinAcross: 'width', pinAt: 2 };
+  it('a round tenon\'s pin bore met: `meets`', () => {
+    expect(faults(endRow, { tenons: [tenon] })).toContain('meets');
+  });
+  it('clear of it: no `meets`', () => {
+    expect(faults({ ...endRow, pinAt: 1.25 }, { tenons: [tenon] })).not.toContain('meets');
+  });
+  it('a rect tenon\'s pin bore likewise (a 1 × 1 tenon 2" long, its pin at length 19 across the thickness)', () => {
+    const rect = { id: 'r', end: 'max' as const, length: 2, width: 1, widthFrom: 'min' as const, widthInset: 0.25, thickness: 1, thicknessFrom: 'min' as const, thicknessInset: 0.25, pinDiameter: 0.25, pinAt: 1 };
+    const row: Partial<HoleRow> = { face: 'length', from: 'max', diameter: 0.25, depth: 1.5, along: 'width', station: 0.75, inset: 0.75, pinAcross: 'width', pinDiameter: 0.125 };
+    expect(faults({ ...row, pinAt: 1 }, { rectTenons: [rect] })).toContain('meets');
+    expect(faults({ ...row, pinAt: 0.5 }, { rectTenons: [rect] })).not.toContain('meets');
+  });
+});
