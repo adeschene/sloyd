@@ -36,11 +36,21 @@ describe('schema 73: wedgeAngle (spec §4)', () => {
       ['width', 30.06, { wedgeSpread: 'width', wedgeAngle: 30.1 }],
       ['width', 0.04, { wedgeSpread: 'width' }],
       ['width', -0.04, { wedgeSpread: 'width' }],
+      ['width', 0.06, { wedgeSpread: 'width', wedgeAngle: 0.1 }],
+      ['width', 0.05, { wedgeSpread: 'width', wedgeAngle: 0.1 }],
+      ['width', 0.49, { wedgeSpread: 'width', wedgeAngle: 0.5 }],
+      ['width', -44.96, { wedgeSpread: 'thickness', wedgeAngle: 45 }],
       ['width', 180, { wedgeSpread: 'width' }],
     ] as const)('%s %s', (spread, angle, out) => {
       const r = foldKerf(spread, angle);
       expect(r).toEqual(out);
       expect('wedgeAngle' in r).toBe('wedgeAngle' in out);
+    });
+    it.each([['width', -44.96], ['width', 45.04], ['thickness', -44.96], ['thickness', 45.04], ['width', 44.96], ['width', 89.96]] as const)('%s %s: stored inside (-45, 45] and idempotent', (spread, angle) => {
+      const r = foldKerf(spread, angle);
+      expect(r.wedgeAngle ?? 0).toBeGreaterThan(-45);
+      expect(r.wedgeAngle ?? 0).toBeLessThanOrEqual(45);
+      expect(foldKerf(r.wedgeSpread, r.wedgeAngle ?? 0)).toEqual(r);
     });
     it('never writes -0', () => expect(Object.is(foldKerf('width', -0.0).wedgeAngle, -0)).toBe(false));
     it('every output is the same kerf line as its input, in (-45, 45] about its spread', () => {

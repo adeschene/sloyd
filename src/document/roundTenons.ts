@@ -36,16 +36,17 @@ const lineDeg = (d: number): number => { const r = ((d + 90) % 180 + 180) % 180 
 
 /**
  * Fold any kerf direction (a spread and a finite angle in degrees) to its ONE stored form: the angle in (-45°, 45°] about
- * whichever spread it is nearest, rounded to 0.1°, and no `wedgeAngle` key when |angle| < 0.05 (fu 1099 (h), spec §4: absent is
+ * whichever spread it is nearest, rounded to 0.1° BEFORE the spread is chosen, and no `wedgeAngle` key when it rounds to 0 (|angle| < 0.05 (fu 1099 (h), spec §4: absent is
  * never 0). Width 45 and thickness -45 are one kerf; exactly one of the two spreads has it in (-45, 45], so no tie rule.
  */
 export function foldKerf(spread: 'width' | 'thickness', angle: number): { wedgeSpread: 'width' | 'thickness'; wedgeAngle?: number } {
-  // Degrees from the radians θ, snapped to 1e-9 so a boundary (45°) survives the round trip exactly.
-  const deg = Math.round(lineDeg(kerfTheta({ wedgeSpread: spread, wedgeAngle: angle }) * 180 / Math.PI) * 1e9) / 1e9;
+  // Degrees from the radians θ, ROUNDED FIRST to 0.1° (which also absorbs the radian round trip's noise at the 45° boundary),
+  // and only then choose the spread, so a stored angle is always inside (-45, 45] and a second fold changes nothing.
+  const deg = Math.round(lineDeg(kerfTheta({ wedgeSpread: spread, wedgeAngle: angle }) * 180 / Math.PI) * 10) / 10;
   const onWidth = deg > -45 && deg <= 45;
   const wedgeSpread = onWidth ? 'width' : 'thickness';
   const a = Math.round(lineDeg(onWidth ? deg : deg - 90) * 10) / 10;
-  return Math.abs(a) < 0.05 ? { wedgeSpread } : { wedgeSpread, wedgeAngle: a === 0 ? 0 : a };
+  return a === 0 ? { wedgeSpread } : { wedgeSpread, wedgeAngle: a };
 }
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
