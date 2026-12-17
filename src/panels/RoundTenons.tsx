@@ -2,7 +2,7 @@ import { useMemo, useEffect, useId, useState } from 'react';
 import { useStore } from '../store/store';
 import { displayNames, flatDocument, mm } from '../document/document';
 import type { Board, RoundTenon } from '../document/document';
-import { defaultTenon, tenonAt, tenonFaults } from '../document/roundTenons';
+import { defaultTenon, hasRoundPin, tenonAt, tenonFaults } from '../document/roundTenons';
 import { tenonJoints } from '../document/tenonJoints';
 import { kerfOffSquare, relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
 import { catalogOf } from '../document/materials';
@@ -62,9 +62,11 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
     const d = defaultRoundPin(useStore.getState().doc, board.id, tenon.id, units);
     return d === null ? null : setRoundPin(board.id, tenon.id, { ...d, diameter });
   };
+  // A pin on the tenon half alone (fu 1110 (e)) shows its size, so None is a change that clears it.
+  const current = stored?.diameter ?? tenon.pinDiameter;
   const list = roundPinDiameters(units);
-  const listed = stored === null || list.some((d) => Math.abs(d - stored.diameter) <= EPS) ? [...list] : [...list, stored.diameter].sort((x, y) => x - y);
-  const shown = stored === null ? '' : String(listed.find((d) => Math.abs(d - stored.diameter) <= EPS));
+  const listed = current === undefined || list.some((d) => Math.abs(d - current) <= EPS) ? [...list] : [...list, current].sort((x, y) => x - y);
+  const shown = current === undefined ? '' : String(listed.find((d) => Math.abs(d - current) <= EPS));
   const lengthOf = (s: (typeof view.sides)[number]) => formatLength(s.length, units);
   return (
     <div className="field-grid field-grid-2" role="group" aria-label={PT.heading}>
@@ -182,6 +184,10 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
       <p className="field-note">{`Shoulder ${formatLength(shoulderFromFarEnd(board, tenon), units)} from the ${endWords(board, other(tenon.end)).phrase}`}</p>
       {seatedIn !== null && <p className="field-note">{`Seated in ${seatedIn}'s socket.`}</p>}
       {seatedIn !== null && <RoundPin board={board} tenon={tenon} />}
+      {/* Fu 1110 (d): a pin left on an unseated tenon is cleared here (the Pin block shows only on a seated one). */}
+      {seatedIn === null && hasRoundPin(tenon) && (
+        <div className="row"><button onClick={() => attempt({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined })}>{PT.remove}</button></div>
+      )}
       {kept.length > 0 && (
         <p className="field-note" role="status">{tenonFaultText(kept[0]!)}{kept.length > 1 ? ` (and ${kept.length - 1} more)` : ''}</p>
       )}

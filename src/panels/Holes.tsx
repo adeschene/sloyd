@@ -6,11 +6,11 @@ import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, Hole
 import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo, boltFitText, boltUseLabel } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
 import { pointHonoured, pointRefusal, rowEntry, type PointRefusal } from '../document/holeFaults';
-import { openPlain, taperPlain, validTaper } from '../document/holes';
+import { hasSocketPin, openPlain, taperPlain, validTaper } from '../document/holes';
 import { camLockEndWord } from '../document/camJoint';
 import { leans, slopeOf } from '../document/lean';
 import { staleTenonOf } from '../document/tenonJoints';
-import { tenonStale } from '../document/tenonText';
+import { ROUND_PIN_TEXT, tenonStale } from '../document/tenonText';
 import { DimensionField } from './DimensionField';
 import { CountField } from './CountField';
 import { Popover } from './Popover';
@@ -310,6 +310,13 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
         <button className="cut-remove" aria-label={`Remove hole row (${line})`} onClick={() => removeHoleRow(board.id, row.id)}>✕</button>
       </div>
       <p className="field-note">{line}</p>
+      {/* Fu 1110 (d): the row's own pin (fu 1099 (d)) cleared here, seated or not; a seated joint's Pin block clears both halves. */}
+      {hasSocketPin(row) && (
+        <div className="row"><button onClick={() => {
+          const { id: _id, pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, ...rest } = row;
+          setError(updateHoleRows(board.id, [{ rowId: row.id, next: rest }]));
+        }}>{ROUND_PIN_TEXT.remove}</button></div>
+      )}
       {stored.length > 0 && <p className="field-note" role="status">{note(stored[0]!, row)}{stored.length > 1 ? ` (and ${stored.length - 1} more)` : ''}</p>}
       <div className="field-grid field-grid-2">
         <div className="field field-wide">
