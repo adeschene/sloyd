@@ -391,12 +391,16 @@ function rectTenonLines(b: Board, t: RectTenon, v: Pick<DiagramView, 'face' | 'h
 /** The part of a segment p(t), t ∈ [−1, 1], where an affine g ≥ 0, from g's values at the two ends: [−1, 1] when both are wood
  *  (exactly, so an uncut wall keeps its ends), null when none is (fu 1099 (i) residue). */
 function clipSpan(g0: number, g1: number): [number, number] | null {
-  const e = 1e-12;
+  const e = WOOD_EPS;   // `floorSpan`'s tolerance, so a wall and the bottom line agree where a miter grazes them
   if (g0 >= -e && g1 >= -e) return [-1, 1];
   if (g0 < -e && g1 < -e) return null;
   const tz = -1 + (2 * g0) / (g0 - g1);   // where g = 0
-  return g0 >= -e ? [-1, tz] : [tz, 1];
+  const span: [number, number] = g0 >= -e ? [-1, Math.min(1, tz)] : [Math.max(-1, tz), 1];
+  return span[1] - span[0] > 1e-12 ? span : null;   // nothing of it is wood (final review: never a reversed dot)
 }
+
+/** The kerf clip's one tolerance (inches; fu 1099 (i) residue): a point this close to the end's plane, or the floor's edge, is wood. */
+const WOOD_EPS = 1e-9;
 
 /**
  * A kerf floor's extent along a side view's vertical `l` that is wood (fu 1099 (i) residue: the bottom line past a steep miter):
@@ -410,7 +414,7 @@ function floorSpan(n: readonly [number, number], w: number, R: number, l: readon
   const k: [number, number] = [-n[1], n[0]];
   const dot = (a: readonly [number, number], q: readonly [number, number]) => a[0] * q[0] + a[1] * q[1];
   const h = Math.sqrt(Math.max(0, R * R - w * w));
-  const inFloor = (q: readonly [number, number]) => Math.abs(dot(n, q)) <= w + 1e-9 && dot(q, q) <= R * R + 1e-9;
+  const inFloor = (q: readonly [number, number]) => Math.abs(dot(n, q)) <= w + WOOD_EPS && dot(q, q) <= R * R + WOOD_EPS;
   const cands: [number, number][] = [];
   for (const sg of [-1, 1]) for (const tg of [-1, 1]) cands.push([sg * w * n[0] + tg * h * k[0], sg * w * n[1] + tg * h * k[1]]);
   for (const sg of [-1, 1]) cands.push([sg * R * l[0], sg * R * l[1]]);
@@ -431,10 +435,10 @@ function floorSpan(n: readonly [number, number], w: number, R: number, l: readon
       cands.push([q0[0] + s * d[0], q0[1] + s * d[1]]);
     }
   }
-  const vs = cands.filter((q) => inFloor(q) && wood(q) >= -1e-9).map((q) => dot(l, q));
+  const vs = cands.filter((q) => inFloor(q) && wood(q) >= -WOOD_EPS).map((q) => dot(l, q));
   if (vs.length === 0) return null;
   const lo = Math.min(...vs), hi = Math.max(...vs);
-  return [lo <= -m + 1e-9 ? -m : lo, hi >= m - 1e-9 ? m : hi];
+  return [lo <= -m + WOOD_EPS ? -m : lo, hi >= m - WOOD_EPS ? m : hi];
 }
 
 /** Stations sampled along a TAPERED tenon's kerf edge in a side view (fu 1099 (i)): its reach is not linear in the length. */
@@ -467,11 +471,15 @@ function tenonKerf(b: Board, t: RoundTenon, face: Dimension, vertical: Dimension
     // Down the axis: the two walls n·q = ±w, from −√(R² − w²) to +√(R² − w²) along k, R the radius at the bottom; on a mitered
     // end each kept only where it is wood at the bottom (dropped where none is).
     const cw = b.width / 2, ct = b.thickness / 2, h = half(rho(xb));
+    if (!inWood) {   // no end plane: the walls exactly as before the clip (final review: same arithmetic, bit for bit)
+      const at0 = (sg: number, tg: number): [number, number] => [cw + sg * w * n[0] + tg * h * k[0], ct + sg * w * n[1] + tg * h * k[1]];
+      return [[at0(-1, -1), at0(-1, 1)], [at0(1, -1), at0(1, 1)]];
+    }
     const pt = (sg: number, tg: number): [number, number] => [sg * w * n[0] + tg * h * k[0], sg * w * n[1] + tg * h * k[1]];
     const at = (sg: number, tg: number): [number, number] => { const q = pt(sg, tg); return [cw + q[0], ct + q[1]]; };
     const out: [number, number][][] = [];
     for (const sg of [-1, 1]) {
-      const span = inWood ? clipSpan(inWood(pt(sg, -1)), inWood(pt(sg, 1))) : [-1, 1];
+      const span = clipSpan(inWood(pt(sg, -1)), inWood(pt(sg, 1)));
       if (span) out.push([at(sg, span[0]), at(sg, span[1])]);
     }
     return out;

@@ -59,8 +59,8 @@ the kerf bottom is at station `xb = shoulderAt + u·(length − wedgeDepth)` (as
     are clipped to the wood AT `xb`. The plane only loses wood toward the end, so what is air at the bottom is air above it.
     The bottom line is the floor's (`|n·q| ≤ w`, `|q| ≤ R`) extent along the view's vertical within the plane's wood side,
     exactly (`floorSpan`: the floor's corners, `±R·l`, and the plane's line against each wall and the circle); each end-view
-    wall keeps its stretch with `n·p + d ≥ 0` at `xb` (`clipSpan`) and is dropped when none is wood. A square end, or a
-    mitered one that cuts neither, draws exactly as before. Measured case: the 45° fixture with a 1/4" kerf drew the bottom
+    wall keeps its stretch with `n·p + d ≥ 0` at `xb` (`clipSpan`) and is dropped when none is wood. A square end draws
+    bit for bit as before; a mitered one that cuts neither, to rounding (final review). One tolerance, `WOOD_EPS`, for both clips. Measured case: the 45° fixture with a 1/4" kerf drew the bottom
     line to width 1.5 and the walls to 1.496 where wood ends at 1.25.
 - **Data:** `DiagramTenon.kerf?: [number, number][][]`, the polylines in the view's (h, v) board inches. It is present only
   on a built tenon with a wedge (`wedges` 1 and every wedge key: the `roundKerf` guard). An unwedged tenon's object keeps
