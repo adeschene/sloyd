@@ -64,6 +64,36 @@ describe('a rake edit on a pinned staked leg (spec test 1)', () => {
   });
 });
 
+describe('every leg of the stool at once, a splay change (spec test 1, the usual edit)', () => {
+  // The stool's four legs lean 8° in both rake and splay (compound: each tenon's pin carries a turn and a tilt); Front right's
+  // closure (with Back left) and Front left's (with Back right) are both pinned from the seat's width max side.
+  function bothPinned(): SloydDocument {
+    const d = pinnedStool();
+    const fl = legNamed(d, 'Front left');
+    const sp: Omit<RoundPinSpec, 'depth'> = { ...FR };
+    const row = { ...rowOf(d, fl), pinDiameter: sp.diameter, pinAt: sp.at, pinAcross: sp.across, pinFrom: sp.from };
+    const depth = Math.ceil((socketPinFarWall(seatOf(d), row)! + sp.diameter + 1 / 16) * 16) / 16;
+    return ok(roundPinPlan(d, fl.id, tenonId(d, 'Front left'), { ...sp, depth }));
+  }
+  beforeEach(() => load(bothPinned()));
+
+  it('all four joints read pinned after Splay 8° → 10° on every leg; one undo restores the document exactly', () => {
+    const before = s().doc;
+    expect(states(before).map((x) => x.state)).toEqual(['pinned', 'pinned', 'pinned', 'pinned']);
+    const ids = ['Front right', 'Front left', 'Back left', 'Back right'].map((n) => legNamed(before, n).id);
+    expect(s().setLean(ids, { splay: 10 }, { keepSign: true })).toBeNull();
+    const after = s().doc;
+    expect(after).not.toBe(before);
+    for (const n of ['Front right', 'Front left']) {
+      const t = builtTenons(legNamed(after, n))[0]!;
+      expect(t.pinTurn !== undefined && t.pinTilt !== undefined, n).toBe(true);
+    }
+    expect(states(after).map((x) => x.state)).toEqual(['pinned', 'pinned', 'pinned', 'pinned']);
+    s().undo();
+    expect(s().doc).toBe(before);
+  });
+});
+
 describe('P4: a typed stop the new rake leaves short takes the side\'s stop (spec test 2)', () => {
   // Measured: pinned at the tightest stop (far wall + the pin, on the grid: 2-7/8"), a rake 8° → 6° moves the far wall past it.
   beforeEach(() => load(pinnedStool((x) => depthFor(x, FR, 0))));

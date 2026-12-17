@@ -415,7 +415,7 @@ export function roundPinView(doc: SloydDocument, tenonPartId: string, tenonId: s
  * the ONE writer, `roundPinPlan`. Pure; `followLegs` calls it last, inside the edit's own `edit()`.
  * - P2: a joint whose TENON part is one of `legIds` and which read pinned or drawbored in `before`; one already misaligned is
  *   left alone, and one still reading as before in the current document (unbroken, or re-pinned with an earlier closure) too.
- * - P3: the spec is the BEFORE pin as the panel shows it (`currentRoundPin`).
+ * - P3: the spec is the BEFORE pin as the panel shows it (`roundPinView`'s `stored`: no draw on a staked or reamed joint).
  * - P4: a refused STOPPED spec is tried once more at that side's stop for the stored pin (`roundPinSides`, fu 1116 (b);
  *   through where the side has no room).
  * - P5 (A), the user's ruling: a re-pin still refused is SKIPPED (the leg follow's rule): the joint keeps its keys and reads
@@ -442,7 +442,8 @@ export function followPins(before: SloydDocument, after: SloydDocument, legIds: 
     const was = reading(before, k);
     if (was === null || (was.state !== 'pinned' && was.state !== 'drawbored')) continue;
     if (same(was, reading(doc, k))) continue;
-    const spec = currentRoundPin(before, a0.id, j.tenon);
+    // As the panel shows it (`roundPinView`): a staked or reamed joint's derived offset is not a draw (fu 1106 K11's finding).
+    const spec = roundPinView(before, a0.id, j.tenon)?.stored ?? null;
     if (spec === null) continue;
     let next = roundPinPlan(doc, a0.id, j.tenon, spec);
     if (typeof next === 'string' && spec.depth !== undefined) {
