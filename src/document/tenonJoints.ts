@@ -3,12 +3,14 @@ import { holeFaults } from './holeFaults';
 import type { V3 } from './angleCuts';
 import { depthAt } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
-import { builtTenons, endCutOf, sameTenon, shoulderAt, tenonAt, tenonSlope } from './roundTenons';
+import { builtTenons, endCutOf, hasRoundPin, roundPinFaults, roundPinHole, sameTenon, shoulderAt, tenonAt, tenonSlope } from './roundTenons';
+import { socketPinFaults, socketPinHole } from './socketPins';
+import { hasSocketPin, type Hole } from './holes';
 import { boreAlongAxis, boreEnds, partAxis } from './legSockets';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { camRowIds } from './camBolt';
-import { dot, sub } from './vec';
+import { cross, dot, sub } from './vec';
 import { EPS } from './tolerance';
 
 /**
@@ -225,4 +227,58 @@ function segmentDistance(p0: V3, p1: V3, q0: V3, q1: V3): number {
   }
   const cp = [p0[0] + d1[0] * s - q0[0] - d2[0] * u, p0[1] + d1[1] * s - q0[1] - d2[1] * u, p0[2] + d1[2] * s - q0[2] - d2[2] * u];
   return Math.hypot(cp[0]!, cp[1]!, cp[2]!);
+}
+
+/*
+ * ---- The pin through a round tenon (fu 1099 (d), round pins spec R4) ----
+ */
+
+/** The most draw a drawbored round tenon takes: the rect joint's 1/8" (drawbore pins spec D3). Inches. */
+const MAX_DRAW = 1 / 8;
+/** The pin axes may part ACROSS the draw by float drift only (the rect `COAXIAL`). Inches. */
+const COAXIAL = 1e-6;
+
+/** A seated round joint's pin state (spec R4): `pinned` (no draw), `drawbored` with its world `draw`, `misaligned`, or `half`. */
+export type RoundPin = { state: 'pinned' } | { state: 'drawbored'; draw: number } | { state: 'misaligned' } | { state: 'half' };
+
+/** A local bore's world direction (unit): the world image of its bit. */
+function worldBit(b: Board, h: Hole): V3 {
+  const at = (p: readonly number[]) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  const d = sub(at([h.centre[0] + h.bit[0], h.centre[1] + h.bit[1], h.centre[2] + h.bit[2]]), at(h.centre));
+  const l = Math.hypot(d[0]!, d[1]!, d[2]!);
+  return [d[0]! / l, d[1]! / l, d[2]! / l];
+}
+
+/**
+ * THE round pin recogniser (spec R4) for tenon `t` of world part `a` in socket `row` of world part `b`: null unless the tenon is
+ * SEATED there (`seatedIn`, unchanged) and at least one half stores a pin. `half` when only one does. Otherwise, in the WORLD: both
+ * pin deciders clean (`roundPinFaults`, `socketPinFaults`), the diameters equal (1e-9), the bores PARALLEL (1e-9) and their axes
+ * meeting but for the draw (across it within `COAXIAL`), else `misaligned`. The DRAW is the distance along the tenon's outward
+ * axis from the socket's pin axis to the tenon's, positive toward the shoulder (derived, never stored): `pinned` within 1e-9;
+ * `drawbored` for `0 < draw ≤ 1/8"` on a STRAIGHT tenon (a reamed tenon seats on its cone: a draw would only split the socket);
+ * anything else `misaligned`. A pin adds no holding (inv 39 unchanged), and nothing here is a tenon or hole fault (spec R11).
+ */
+export function roundPin(a: Board, t: RoundTenon, b: Board, row: HoleRow): RoundPin | null {
+  const tp = hasRoundPin(t), sp = hasSocketPin(row);
+  if (!tp && !sp) return null;
+  if (!seatedIn(a, t, b, row)) return null;
+  if (!tp || !sp) return { state: 'half' };
+  const th = roundPinHole(a, t), sh = socketPinHole(b, row);
+  if (!th || !sh || roundPinFaults(a, t).length > 0 || socketPinFaults(b, row).length > 0) return { state: 'misaligned' };
+  if (Math.abs(th.radius - sh.radius) > EPS / 2) return { state: 'misaligned' };
+  const td = worldBit(a, th), sd = worldBit(b, sh);
+  const c = cross(td, sd);
+  if (Math.hypot(c[0]!, c[1]!, c[2]!) > EPS) return { state: 'misaligned' };
+  // The tenon's pin centre (on its axis line) to the socket's, in the world: along the outward axis it is the draw; square to both
+  // the axis and the pins it must vanish.
+  const out = outward(a, t);
+  const tc = toWorld(a, { length: th.centre[0], width: th.centre[1], thickness: th.centre[2] });
+  const sc = toWorld(b, { length: sh.centre[0], width: sh.centre[1], thickness: sh.centre[2] });
+  const v = sub(sc, tc);
+  const draw = dot(v, out);
+  const across = cross(out, td);
+  if (Math.abs(dot(v, across)) > COAXIAL) return { state: 'misaligned' };
+  if (Math.abs(draw) <= EPS) return { state: 'pinned' };
+  if (t.taper === undefined && draw > EPS && draw <= MAX_DRAW + EPS) return { state: 'drawbored', draw };
+  return { state: 'misaligned' };
 }
