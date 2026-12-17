@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, migrateDocument } from './document';
-import type { Board, RoundTenon, SloydDocument } from './types';
-import { stoolDocument } from './stoolFixture';
+import type { Board, RoundTenon, Shape, SloydDocument } from './types';
+import { stoolDocument, stoolLegs, stoolSeat } from './stoolFixture';
 import { worldParts, flatDocument } from './tree';
 import { mapWorld } from './treeEdit';
 import { socketPlan, boreRow } from './legSockets';
@@ -187,5 +187,30 @@ describe('the built kerf is square to the grain (wedgeSquareTo composed with boa
       expect(Math.abs(dot(n, unit(axis)))).toBeLessThan(Math.sin(0.1 * Math.PI / 180));
       expect(Math.abs(dot(n, gp))).toBeGreaterThan(Math.cos(0.1 * Math.PI / 180));
     }
+  });
+});
+
+describe('a mirrored link user (Front left = Front right mirrored, one Shape)', () => {
+  const plain = fit(migrateDocument({ ...createDocument('M'), boards: [...stoolLegs(), stoolSeat()] }));
+  const fr = plain.boards.find((b) => b.name === 'Front right') as Board;
+  const fl = plain.boards.find((b) => b.name === 'Front left') as Board;
+  const { id: _i, name: _n, position: _p, rotation: _r, ...shared } = fr;
+  const linked = migrateDocument({ ...plain,
+    shapes: [{ id: 'leg', ...shared } as Shape],
+    boards: plain.boards.map((b) => (b === fr ? { id: fr.id, name: fr.name, position: fr.position, rotation: fr.rotation, shape: 'leg' }
+      : b === fl ? { id: fl.id, name: fl.name, position: fl.position, rotation: fl.rotation, shape: 'leg', mirrored: true } : b)) as Board[] });
+  const wedged = setTenon(linked, 'Front right', { ...W, wedgeSpread: 'width' });
+  const sq = wedgeSquareTo(flatDocument(wedged).boards, named(wedged, 'Front right'), top(wedged, 'Front right'))!;
+  const fixed = setTenon(wedged, 'Front right', { wedgeAngle: undefined, ...sq });
+  it('before: both copies are 34.3 deg off; after Square on Front right BOTH are square, the mirror storing the reversed turn', () => {
+    expect(Math.abs(off(wedged, 'Front right')!.off - 34.3)).toBeLessThan(0.1);
+    expect(Math.abs(off(wedged, 'Front left')!.off - 34.3)).toBeLessThan(0.1);
+    expect(off(fixed, 'Front right')!.off).toBeLessThan(0.05);
+    expect(off(fixed, 'Front left')!.off).toBeLessThan(0.05);
+    expect(top(fixed, 'Front right').wedgeAngle).toBeCloseTo(-34.3, 5);
+    expect(top(fixed, 'Front left').wedgeAngle).toBeCloseTo(34.3, 5);
+    // ONE shared definition holds the turn once; the mirrored user derives its reversed turn (never a second stored value).
+    expect(fixed.shapes).toHaveLength(1);
+    expect(fixed.shapes[0]!.tenons![0]!.wedgeAngle).toBeCloseTo(-34.3, 5);
   });
 });
