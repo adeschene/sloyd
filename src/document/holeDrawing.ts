@@ -66,7 +66,19 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
         const ring = holeRing(h, t, DRAWING_HOLE_SEGMENTS).map((p) => P(onSurface(p)));
         return ring.map((A, k): Line => ({ A, E: ring[(k + 1) % ring.length]!, row: h.row }));
       });
-      return { rims, walls: lift(squareLines(h, P, toward, false).walls) };
+      if (!tiltedHole(h)) return { rims, walls: lift(squareLines(h, P, toward, false).walls) };
+      // An OBLIQUE pin (fu 1106; final review, Important 3): its two silhouette generators run along the bit, r either side of the
+      // bore's centre line square to the view, each end then carried along the bore onto the round surface.
+      const C = P(h.centre), F = P([0, 1, 2].map((i) => h.centre[i]! + h.bit[i]!));
+      const B: Vec3 = [F[0] - C[0], F[1] - C[1], F[2] - C[2]];
+      const g = cross(B, toward), gn = Math.hypot(g[0], g[1], g[2]);
+      if (gn <= 1e-9) return { rims, walls: [] };   // looking down the bore: the rims cover its wall
+      const walls = [1, -1].map((sg): Line => {
+        const w = [0, 1, 2].map((i) => (sg * h.radius * g[i]!) / gn);
+        const at = (t: number): Vec3 => P(onSurface(local([C[0] + w[0]! + t * B[0], C[1] + w[1]! + t * B[1], C[2] + w[2]! + t * B[2]])));
+        return { A: at(0), E: at(h.depth), row: h.row };
+      });
+      return { rims, walls };
     }
     // A reamed bore (fu 449, tapered sockets spec §4), square or tilted: its own rims and cone silhouettes; one entering
     // through an end cut (fu 1099 (e)) from the cut plane, as the mesh cuts it.

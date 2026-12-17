@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import { roundMouthOnSurface, roundPinFaults, roundPinHole } from './roundTenons';
-import type { Board, RoundTenon } from './types';
+import type { AngleCut, Board, RoundTenon } from './types';
 
 // fu 1106 (staked pins spec K3, K5, K7; plan Task 3): the leg's half — an oblique bore through a round tenon.
 // A 20 × 2 × 2 leg, a 1" × 2" tenon at its max end (shoulder at 18), pinned 1" from the shoulder.
@@ -81,8 +81,10 @@ describe('the oblique bore (K5)', () => {
 });
 
 describe('faults by extent (K7)', () => {
-  // Extent along the axis: R·|tan t| + r·cos t.
-  const ext = (t: number) => 0.5 * Math.tan(rad(t)) + 0.125 * Math.cos(rad(t));
+  // Extent along the axis, worked in the plane of the axis and the pin: the bore's edge line s·(sin t, cos t) + r·(cos t, −sin t)
+  // meets the tenon surface (section coordinate R) at s = (R + r·sin t) / cos t, so its axial reach is R·tan t + r / cos t
+  // (final review, Important 2: r·cos t under-counted it).
+  const ext = (t: number) => 0.5 * Math.tan(rad(t)) + 0.125 / Math.cos(rad(t));
 
   it('leaves-tenon at the shoulder by the tilted extent', () => {
     const at = ext(15);
@@ -101,5 +103,28 @@ describe('faults by extent (K7)', () => {
   it('too-wide is the pin\'s width against the tenon\'s, whatever the angle', () => {
     expect(roundPinFaults(leg({ pinTilt: 15, pinDiameter: 0.99 }), leg({ pinTilt: 15, pinDiameter: 0.99 }).tenons![0]!)).not.toContain('too-wide');
     expect(roundPinFaults(leg({ pinTilt: 15, pinDiameter: 1 }), leg({ pinTilt: 15, pinDiameter: 1 }).tenons![0]!)).toContain('too-wide');
+  });
+});
+
+describe('an oblique pin at a mitered tip (final review, Important 2): judged on its true mouth', () => {
+  // A 20 × 2 × 2 leg, a 1" × 3" tenon at its max end (shoulder 16), a 45° miter along the width: the tip plane x + y = 20
+  // (x the length, y the width). A 1/4" pin across the thickness, tilted 15° toward the tip.
+  const steep = { id: 'm', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [2, 2]] } as AngleCut;
+  const mk = (pinAt: number): Board => createBoard({ id: 'leg', name: 'Leg', length: 20, width: 2, thickness: 2, angleCuts: [steep],
+    tenons: [{ id: 't', end: 'max', diameter: 1, length: 3, pinDiameter: 0.25, pinAt, pinAcross: 'thickness', pinTilt: 15 }] });
+  // Worked here: a wall point is s·p + η·ŷ + ζ·q (p = (sin t, 0, cos t), q = (cos t, 0, −sin t), η² + ζ² = r²) on the tenon
+  // surface where η² + (s·cos t − ζ·sin t)² = R²; its x + y past the crossing is √(R² − η²)·tan t + ζ / cos t + η. The pin
+  // stays in the wood while pinAt + that max < 3.
+  const t = rad(15), R = 0.5, r = 0.125;
+  let worst = -Infinity;
+  for (let i = 0; i < 3600; i++) {
+    const f = (i / 3600) * 2 * Math.PI, eta = r * Math.sin(f), zeta = r * Math.cos(f);
+    worst = Math.max(worst, Math.sqrt(R * R - eta * eta) * Math.tan(t) + zeta / Math.cos(t) + eta);
+  }
+  const limit = 3 - worst;
+
+  it('clean just inside the limit, leaves-tenon just past it', () => {
+    expect(roundPinFaults(mk(limit - 2e-3), mk(limit - 2e-3).tenons![0]!)).toEqual([]);
+    expect(roundPinFaults(mk(limit + 2e-3), mk(limit + 2e-3).tenons![0]!)).toEqual(['leaves-tenon']);
   });
 });

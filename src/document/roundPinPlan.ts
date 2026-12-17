@@ -298,13 +298,13 @@ function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string)
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return [];
   const { a, t, b, r } = halves(c, c.members[0]!);
-  // A STAKED joint (fu 1106, staked pins spec K9, K10): each side's default stop, from the default pin; ordered by it (a side
-  // with no room to stop sorts by its through length, after every stoppable side of equal length).
+  // Every side offers its stop (fu 1106, staked pins spec §2: `Stopped` on EVERY round socket pin; final review, Important 4), from
+  // the default pin. A STAKED joint (K9, K10) is ordered by it (a side with no room to stop sorts by its through length, after
+  // every stoppable side of equal length); any other joint by its through length, as before.
   const staked = obliqueJoint(doc, tenonPartId, tenonId);
   const { diameter, at } = pinDefaults(c, doc.units);
   const f = frameOf(a, t, b, r);
   const stop = (across: Dimension, from: CutFrom): number | undefined => {
-    if (!staked) return undefined;
     const far = socketPinFarWall(b, { ...r, pinDiameter: diameter, pinAt: f.entersAtMouth ? at : f.reach - at, pinAcross: across, pinFrom: from });
     if (far === null) return undefined;
     const metric = doc.units.display === 'metric-mm';
@@ -312,7 +312,7 @@ function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string)
     const v = clean(Math.ceil((far + diameter + (metric ? mm(2) : 1 / 16)) / grid - 1e-9) * grid);
     return v <= b[across] - MIN_PIN_SKIN + 1e-9 ? v : undefined;
   };
-  const key = (s: { length: number; stoppedLength?: number }) => s.stoppedLength ?? s.length;
+  const key = (s: { length: number; stoppedLength?: number }) => (staked ? s.stoppedLength ?? s.length : s.length);
   return DIMENSION_ORDER.filter((d) => d !== r.face)
     .flatMap((d) => (['min', 'max'] as const).map((from) => {
       const sl = stop(d, from);
@@ -369,9 +369,10 @@ export function defaultRoundPin(doc: SloydDocument, tenonPartId: string, tenonId
   if (c === null || typeof c === 'string') return null;
   const { diameter, at: atFace } = pinDefaults(c, units);
   const sides = roundPinSides(doc, tenonPartId, tenonId);
-  // A staked joint's pin stops (K10) where its side leaves room; through otherwise.
+  // A staked joint's pin stops (K10) where its side leaves room; through otherwise, and on every other joint.
+  const staked = obliqueJoint(doc, tenonPartId, tenonId);
   const spec = (s: (typeof sides)[number]): RoundPinSpec => ({ diameter, at: atFace, draw: 0, across: s.across, from: s.from,
-    ...(s.stoppedLength !== undefined ? { depth: s.stoppedLength } : {}) });
+    ...(staked && s.stoppedLength !== undefined ? { depth: s.stoppedLength } : {}) });
   const ok = sides.find((s) => typeof roundPinPlan(doc, tenonPartId, tenonId, spec(s)) !== 'string');
   return sides.length === 0 ? null : spec(ok ?? sides[0]!);
 }

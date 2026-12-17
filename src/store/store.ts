@@ -210,8 +210,9 @@ function plugged<R extends Omit<HoleRow, 'id'>>(next: R, cur: HoleRow | undefine
 /** Fu 1108 (final review): a socket row's peg wood goes with its pin group (as a plug's wood with its plug, `plugged`): a row
  *  that is not pinned keeps no `pegMaterial`, so no wood is kept that nothing uses (inv 49) and no cut-list row splits on it. */
 function pegWithPin(r: HoleRow): HoleRow {
-  if (r.pegMaterial === undefined || hasSocketPin(r)) return r;
-  const { pegMaterial: _w, ...rest } = r;
+  // A pin's stop (fu 1106) goes with its pin too: the loader drops a ROW whose `pinDepth` has no pin (final review, Critical 1).
+  if ((r.pegMaterial === undefined && r.pinDepth === undefined) || hasSocketPin(r)) return r;
+  const { pegMaterial: _w, pinDepth: _p, ...rest } = r;
   return rest as HoleRow;
 }
 /** Far-side counterbore refusals (fu 572, spec §3, §4), verbatim; the loader drops the same rows. */

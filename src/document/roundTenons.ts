@@ -539,7 +539,9 @@ export type RoundPinFault = 'leaves-tenon' | 'too-wide';
  *   plane at either of the bore's MOUTH centres (its two ends on the surface; the plane is affine along the pin, so its extremes
  *   are there, builder check Q5), each mouth's round wall reaching `r·√(1 + k²)` along the axis toward the plane, `k` the
  *   plane's slope along the section dimension square to the pin (final review #1: `±r` along the axis alone under-reports a
- *   miter sloping square to the pin; the board's square end, a miter never adding wood, is the length bound);
+ *   miter sloping square to the pin; the board's square end, a miter never adding wood, is the length bound). An OBLIQUE pin
+ *   (fu 1106) reaches `R·tan t + r / cos t` along the axis each side of its crossing in place of `r`, and at a cut tip its two
+ *   mouth rims, carried onto the round surface by `roundMouthOnSurface`, are tested against the end plane themselves;
  * - `too-wide`: `pinDiameter ≥` the tenon's diameter at `pinAt + r` (the narrow side on a taper).
  */
 export function roundPinFaults(b: Board, t: RoundTenon): RoundPinFault[] {
@@ -553,13 +555,36 @@ export function roundPinFaults(b: Board, t: RoundTenon): RoundPinFault[] {
   let reach = t.length - (t.wedges !== undefined ? (t.wedgeDepth ?? 0) : 0);
   const cut = endCutOf(b, t.end);
   const plane = cut && cut !== 'other' ? keptHalfSpace(b, cut) : null;
-  // The pin's reach along the tenon axis each side of its crossing (fu 1106, staked pins spec K7): its mouths sit `R·tan t` off
-  // the crossing and its radius projects as `r·cos t`; a square pin's is `r` exactly (tan 0 = 0, cos 0 = 1).
+  // The pin's reach along the tenon axis each side of its crossing (fu 1106, staked pins spec K7): `R·tan t + r / cos t` (the
+  // bore's edge line meets the surface at s = (R + r·sin t) / cos t; final review, Important 2); a square pin's is `r` exactly.
   const tilt = ((t.pinTilt ?? 0) * Math.PI) / 180;
   const half = diameterFrom(t, a) / 2;
-  const lean = half * Math.abs(Math.tan(tilt)), rim = r * Math.cos(tilt);
+  const lean = half * Math.abs(Math.tan(tilt)), rim = r / Math.cos(tilt);
   let tipReach = reach - lean - rim;
-  if (plane && Math.abs(plane.n[0]) > EPS) {
+  let pastTip = false;
+  if (plane && Math.abs(plane.n[0]) > EPS && isOblique(t)) {
+    // An OBLIQUE pin at a cut tip (final review, Important 2): its two mouth rims, carried along the bore onto the round surface
+    // (`roundMouthOnSurface`), must stay on the kept side of the end plane. Sampled every 3.75°; a square pin keeps the rule below.
+    const h = roundPinHole(b, t), on = h ? roundMouthOnSurface(b, h) : null;
+    if (h && on) {
+      const bl = Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+      const e: V3 = [h.bit[0] / bl, h.bit[1] / bl, h.bit[2] / bl];
+      const u0: V3 = Math.abs(e[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+      const dd = u0[0] * e[0] + u0[1] * e[1] + u0[2] * e[2];
+      const ur: V3 = [u0[0] - dd * e[0], u0[1] - dd * e[1], u0[2] - dd * e[2]];
+      const ul = Math.hypot(ur[0], ur[1], ur[2]);
+      const u: V3 = [ur[0] / ul, ur[1] / ul, ur[2] / ul];
+      const v: V3 = [e[1] * u[2] - e[2] * u[1], e[2] * u[0] - e[0] * u[2], e[0] * u[1] - e[1] * u[0]];
+      for (const s0 of [0, 1]) {
+        const c = [0, 1, 2].map((i) => h.centre[i]! + s0 * h.depth * h.bit[i]!);
+        for (let i = 0; i < 96 && !pastTip; i++) {
+          const f = (i / 96) * 2 * Math.PI;
+          const m = on([0, 1, 2].map((k) => c[k]! + r * (Math.cos(f) * u[k]! + Math.sin(f) * v[k]!)) as V3);
+          if (plane.n[0] * m[0] + plane.n[1] * m[1] + plane.n[2] * m[2] + plane.d <= EPS) pastTip = true;
+        }
+      }
+    }
+  } else if (plane && Math.abs(plane.n[0]) > EPS) {
     // The end plane's length coordinate at section point (y, z) (unclamped: the square end is `reach`'s own bound).
     const tipAt = (y: number, z: number) => -(plane.n[1] * y + plane.n[2] * z + plane.d) / plane.n[0];
     const p = tenonPinDir(t);
@@ -575,7 +600,7 @@ export function roundPinFaults(b: Board, t: RoundTenon): RoundPinFault[] {
       tipReach = Math.min(tipReach, k * (tipAt(b.width / 2 + sg * half * w[0]!, b.thickness / 2 + sg * half * w[1]!) - sh) - wall - at - rim);
     }
   }
-  if (a - lean - rim <= EPS || a >= tipReach - EPS) out.push('leaves-tenon');
+  if (a - lean - rim <= EPS || a >= tipReach - EPS || pastTip) out.push('leaves-tenon');
   if (d >= diameterFrom(t, a + lean + rim) - EPS) out.push('too-wide');
   return out;
 }
