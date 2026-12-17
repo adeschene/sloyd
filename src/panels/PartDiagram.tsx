@@ -486,6 +486,20 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           );
         })}
 
+        {(view.rectTenons ?? []).map((t) => {
+          // A rect tenon (fu 1104): its lines built in diagram.ts in board inches, mapped through the view (v flipped on a vUp
+          // view) as the round kerf's are. Solid what is seen; dashed what is inside the tenon (a kerf's bottom from the edge).
+          const X = (h: number) => left + fit.offsetX + h * fit.sx;
+          const Y = (v: number) => top + (view.vUp ? view.v - v : v) * fit.sy;
+          const pts = (pl: [number, number][]) => pl.map(([h, v]) => `${X(h)},${Y(v)}`).join(' ');
+          return (
+            <g key={`rect:${t.end}`}>
+              {t.lines.map((pl, i) => <polyline key={`l${i}`} className="cutlist-diagram-tenon" points={pts(pl)} />)}
+              {(t.hidden ?? []).map((pl, i) => <polyline key={`h${i}`} className="cutlist-diagram-kerf" points={pts(pl)} />)}
+            </g>
+          );
+        })}
+
         {view.holes.map((c) => {
           const x = holeX(c);
           const y = holeY(c);
