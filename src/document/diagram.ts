@@ -327,17 +327,21 @@ function tenonKerf(b: Board, t: RoundTenon, face: Dimension, vertical: Dimension
   const m = (r: number) => (r * nl <= w ? r : w * nl + half(r) * kl);
   // The section point (about the centre) that reaches m(ρ) on the `sg` side: ρ·l when the whole radius lies in the slab, else
   // where a wall meets the circle. Its depth coordinate is not 0 then, and a mitered end's stop depends on it.
+  const cut = endCutOf(b, t.end);
+  const plane = cut && cut !== 'other' ? keptHalfSpace(b, cut) : null;
   const reach = (r: number, sg: number): [number, number] => {
     if (r * nl <= w) return [sg * r * l[0], sg * r * l[1]];
-    const a = w * Math.sign(snl), z = half(r) * Math.sign(skl);
-    return [sg * (a * n[0] + z * k[0]), sg * (a * n[1] + z * k[1])];
+    // Seen edge-on (k ⊥ l) a wall is a segment along the view's depth, every point at the same reach: the edge runs until its
+    // LAST point leaves the wood, the end toward which the end's plane keeps more wood (final review 1; sign(k·l) is noise there).
+    const zs = kl < 1e-9 ? (plane ? Math.sign(plane.n[1] * k[0] + plane.n[2] * k[1]) : 0) : sg * Math.sign(skl);
+    const a = w * Math.sign(snl), z = half(r) * zs;
+    return [sg * (a * n[0]) + z * k[0], sg * (a * n[1]) + z * k[1]];
   };
   const c = b[vertical] / 2;
   const end = t.end === 'max' ? b.length : 0;
   // Where an edge stops: the part's end, or on a mitered end where its reach point meets the end's plane (wood on n·p + d ≥ 0),
-  // by bisection (ρ under a square root makes it nonlinear). Null when the plane already passes the kerf bottom there.
-  const cut = endCutOf(b, t.end);
-  const plane = cut && cut !== 'other' ? keptHalfSpace(b, cut) : null;
+  // by bisection: affine in the length on a straight tenon, the slope's small term on a taper. Null when the plane already
+  // passes the kerf bottom there.
   const stopOf = (sg: number): number | null => {
     if (!plane) return end;
     const f = (x: number) => {

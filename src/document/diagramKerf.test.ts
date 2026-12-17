@@ -126,6 +126,13 @@ describe('a kerf edge stops at a mitered end (fu 1099 (i), spec §4)', () => {
     near(kerfIn(b, 'thickness|min'), [[[18.75, 0.5], [18.75, 1.5]], [[18.75, 0.5], [19.5, 0.5]]]);
   });
 
+  it('an edge-on wall seen along the miter\'s slope stops where its LAST point leaves the wood (final review 1)', () => {
+    // Spread thickness, unturned, the width view: each wall runs across the view's depth (the width), so it is a segment, not a
+    // point. The miter is shallowest at the narrow width end, where the wall reaches 1 − √(0.25 − w²): both edges stop there.
+    const stop = 20 - depth(1 - s0);
+    near(kerfIn(leg({ wedgeSpread: 'thickness' }, { angleCuts: [miter], holes: [bore] }), 'width|min'), side(17.5, stop, w), 9);
+  });
+
   it('a square end is unchanged', () => {
     near(kerfIn(leg(), 'thickness|min'), side(18, 20, w));
   });
