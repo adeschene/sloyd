@@ -3,8 +3,8 @@ import { honouredHoles } from './holeFaults';
 import type { CurveSpan, ViewCurve } from './curves';
 import { DIMENSION_ORDER } from './geometry';
 import { clippedRegion, cutRemovesNothing } from './cuts';
-import { deepestCorner, depthAt, endCutOf, touchedRegion } from './angleCuts';
-import { holeRegion, mm } from './holes';
+import { deepestCorner, depthAt, endCutOf, keptHalfSpace, touchedRegion, type V3 } from './angleCuts';
+import { holeRegion, mm, type Hole } from './holes';
 import { featureMeetsBox, profileClearOfDisc, shapedFeatures } from './featureRegions';
 import { mortiseRegion, mortisesOf } from './mortises';
 import type { Units } from '../units/length';
@@ -401,4 +401,72 @@ export function tenonViewCurves(b: Pick<Board, Dimension | 'angleCuts'>, t: Roun
       line([W, 0]), line([W, T]), line([cx, T]), line(top), arc(right), arc(bottom), arc(left), line([0, cy]), line([0, 0]),
     ] },
   ];
+}
+
+// ---- The pin through a round tenon (fu 1099 (d), round pins spec R2, R5) ------------------------------------------------
+
+/** The pin's axis station along the length, board-local: `pinAt` from the shoulder toward the tip. */
+function pinStation(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon): number {
+  return shoulderAt(b, t) + (t.end === 'max' ? 1 : -1) * (t.pinAt as number);
+}
+
+/** The tenon's diameter `s` inches from the shoulder toward the tip: `diameter` when straight, narrowing on a taper. */
+const diameterFrom = (t: RoundTenon, s: number): number => t.diameter - 2 * tenonSlope(t) * s;
+
+/**
+ * A pinned tenon's bore as a `Hole` (spec R2), board-local, NOT judged (`roundPinFaults` decides; `pinHoles` draws only a clean
+ * pin on a BUILT tenon): a bore of `pinDiameter` along the part's `pinAcross`, square to the tenon's axis and crossing it `pinAt`
+ * from the shoulder toward the tip, through the tenon only: its mouth on the tenon's surface at the min side of `pinAcross`, its
+ * length the tenon's diameter at `pinAt` (on a taper, the cone's). Row `pin:<tenon id>`, index 0; `roundMouths` (builder check
+ * Q6). Null for an unpinned tenon.
+ */
+export function roundPinHole(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon): Hole | null {
+  if (!hasRoundPin(t) || t.pinAt === undefined || t.pinAcross === undefined) return null;
+  const D = diameterFrom(t, t.pinAt);
+  const axis = t.pinAcross;
+  const centre: V3 = [pinStation(b, t), b.width / 2, b.thickness / 2];
+  const bit: V3 = [0, 0, 0];
+  const i = DIMENSION_ORDER.indexOf(axis);
+  centre[i] -= D / 2;
+  bit[i] = 1;
+  return { row: `pin:${t.id}`, index: 0, axis, dir: 1, centre, radius: (t.pinDiameter as number) / 2, depth: D, through: true, bit, reach: D, roundMouths: true };
+}
+
+export type RoundPinFault = 'leaves-tenon' | 'too-wide';
+
+/**
+ * THE round tenon pin decider (spec R5), NEVER a kind of `tenonFaults` (a tenon fault would unbuild the tenon): the pin is judged
+ * on its own and a faulted pin draws no bore. Empty for an unpinned tenon. In order:
+ * - `leaves-tenon`: a pin number not finite and positive; or `pinAt − r ≤ 0` (it would cut the shoulder); or the bore reaches
+ *   the tip: `pinAt + r ≥` the length less `wedgeDepth` on a wedged tenon (the kerf), and on a mitered end at either of the
+ *   bore's MOUTH points (its two ends on the surface, ±r along the axis) against the end's plane (builder check Q5: the rect
+ *   `tenonPinFaults` precedent; the plane is affine, so its extremes over the bore are at those points);
+ * - `too-wide`: `pinDiameter ≥` the tenon's diameter at `pinAt + r` (the narrow side on a taper).
+ */
+export function roundPinFaults(b: Board, t: RoundTenon): RoundPinFault[] {
+  if (!hasRoundPin(t)) return [];
+  const d = t.pinDiameter as number, a = t.pinAt as number;
+  if (![d, a].every((x) => Number.isFinite(x) && x > 0) || (t.pinAcross !== 'width' && t.pinAcross !== 'thickness')) return ['leaves-tenon'];
+  const out: RoundPinFault[] = [];
+  const r = d / 2;
+  const k = t.end === 'max' ? 1 : -1;
+  const sh = shoulderAt(b, t);
+  let reach = t.length - (t.wedges !== undefined ? (t.wedgeDepth ?? 0) : 0);
+  const cut = endCutOf(b, t.end);
+  const plane = cut && cut !== 'other' ? keptHalfSpace(b, cut) : null;
+  if (plane && Math.abs(plane.n[0]) > EPS) {
+    // The tip's length coordinate at section point (y, z): the end plane, clamped to the board's end (a miter never adds wood).
+    const tipAt = (y: number, z: number) => {
+      const x = -(plane.n[1] * y + plane.n[2] * z + plane.d) / plane.n[0];
+      return t.end === 'max' ? Math.min(x, b.length) : Math.max(x, 0);
+    };
+    const half = diameterFrom(t, a) / 2;
+    const off = t.pinAcross === 'width' ? [half, 0] : [0, half];
+    for (const sg of [-1, 1]) {
+      reach = Math.min(reach, k * (tipAt(b.width / 2 + sg * off[0]!, b.thickness / 2 + sg * off[1]!) - sh));
+    }
+  }
+  if (a - r <= EPS || a + r >= reach - EPS) out.push('leaves-tenon');
+  if (d >= diameterFrom(t, a + r) - EPS) out.push('too-wide');
+  return out;
 }

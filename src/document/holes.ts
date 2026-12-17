@@ -374,6 +374,10 @@ export interface Hole {
    *  through `radiusAlong`. Deliberately not `tip` (every `tip` reader means a countersink or point piece). Any other hole has
    *  no `taper` key at all; `holeEnvelope` drops it (faults judge the mouth cylinder). */
   taper?: number;
+  /** A ROUND TENON's pin bore (fu 1099 (d), round pins spec R2, builder check Q6), set ONLY by `roundPinHole`: its mouths lie on
+   *  the tenon's round surface, not on a flat face, so its wall is cut to the stock and its rims draw no edge line and offer no
+   *  snap point. Any other hole has no `roundMouths` key at all. */
+  roundMouths?: true;
 }
 
 /** The polygon a hole is rendered as, vertices on the true circle (spec §3.2). */
