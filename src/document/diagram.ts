@@ -2,6 +2,7 @@ import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, 
 import { camGroove, coneSilhouettes, farRadius, HOLE_EPS, headsMeet, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
+import { pinHoles } from './drawbore';
 import { cutEntry, honouredHoles, openNotch, slideToCut, type CutEntry } from './holeFaults';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
@@ -303,6 +304,9 @@ export interface DiagramTenon {
  * bottom (hidden). Only a tenon that builds is drawn.
  */
 interface DiagramRectTenon { end: 'min' | 'max'; lines: [number, number][][]; hidden?: [number, number][][] }
+
+/** What `buildDiagrams`' hole passes read of a row: a stored `HoleRow`, or a drawbore pin's (fu 1105: `pin:<id>`, `pin` set). */
+type DrawnRow = Pick<HoleRow, 'id' | 'face' | 'from'> & { pin?: true };
 
 /** The section ring's extent in thickness at width `y`, `[min, max]`, or null where the line misses it (fu 1104). */
 function ringChord(ring: readonly [number, number][], y: number): [number, number] | null {
@@ -791,7 +795,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   // Three passes so the result never depends on row order: (1) every row opens its entry view; (2) circles, then sides,
   // over the views that now exist; (3) notes, per view, in STORED row order.
   const used = new Map<DiagramView, Set<string>>();
-  const mark = (view: DiagramView, r: HoleRow) => {
+  const mark = (view: DiagramView, r: DrawnRow) => {
     if (!used.has(view)) used.set(view, new Set());
     used.get(view)!.add(r.id);
   };
@@ -806,6 +810,19 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
     const vi = DIMENSION_ORDER.indexOf(view.vertical);
     (view.mortises ??= []).push({ id: m.id, poly: drawnMouth(shape).map((p) => [p[hi]!, p[vi]!] as [number, number]) });   // a stepped one's whole opening
   }
+  // Drawbore pins (fu 1105, diagram pins spec §4): each DRAWN pin bore (`pinHoles`, the ONE gather: clean pins on built tenons,
+  // never a `board.holes` row) is drawn as a hole row's bore, keyed by its `pin:<feature id>` row, and opens its ENTRY face's view
+  // (the face its bit enters: a tenon's min cheek, a mortise's `pinFrom`), as a row opens its entry view. No note: pass (3)
+  // reads `board.holes` only (the pin's bench line names it).
+  // A part with no pinned tenon or mortise never calls `pinHoles`.
+  const pins = stored.rectTenons?.some((t) => t.pinDiameter !== undefined) || mortisesOf(stored).some((m) => m.pinDiameter !== undefined)
+    ? pinHoles(stored) : [];
+  const pinRows: DrawnRow[] = [];
+  for (const h of pins) {
+    if (pinRows.some((r) => r.id === h.row)) continue;
+    pinRows.push({ id: h.row, face: h.axis, from: h.dir > 0 ? 'min' : 'max', pin: true });
+  }
+  for (const r of pinRows) ensure(r.face, r.from);
   // Curves (curves spec §5.2, ruling Q5): a curve opens its through face's min side when neither side exists — after
   // every hole has opened its entry view, so a hole's view takes the curve instead of a second view appearing.
   // A stopped profile (P16) counts only the end views it runs out through — the min one opened when neither exists — and,
@@ -835,8 +852,9 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   if (banded && ![...views.values()].some((v) => v.face === 'thickness')) ensure('thickness', 'min');
   // Every hole of the part once, with a cam-paired hole's stored point dropped (pointed bottoms spec §6: judged and drawn flat).
   const instances = honouredHoles(board);
-  const instancesOf = (r: HoleRow) => instances.filter((h) => h.row === r.id);
-  for (const r of board.holes) for (const h of instancesOf(r)) {
+  const instancesOf = (r: DrawnRow) => (r.pin ? pins : instances).filter((h) => h.row === r.id);
+  const drawnRows: DrawnRow[] = [...board.holes, ...pinRows];
+  for (const r of drawnRows) for (const h of instancesOf(r)) {
     const entry = views.get(`${r.face}|${r.from}`);
     const exit = h.through ? views.get(`${r.face}|${r.from === 'min' ? 'max' : 'min'}`) : undefined;
     for (const view of [entry, exit]) {
@@ -887,7 +905,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       if (g.mate.role === 'cam') { const gr = camGroove(g); if (gr?.case === 'dipping') grooves.set(`${g.row}:${g.index}`, gr); }
     }
   }
-  for (const r of board.holes) for (const h of instancesOf(r)) {
+  for (const r of drawnRows) for (const h of instancesOf(r)) {
     const mate = mates.get(`${r.id}:${h.index}`);
     for (const view of views.values()) {
       if (view.face === r.face) continue;

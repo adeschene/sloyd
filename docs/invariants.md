@@ -1603,7 +1603,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **Derived pin bores (fu 711, schema 57, drawbore pins spec D5):** `partGeometry(b).holes` also carries each built drawbore
     pin's bore (`drawbore.ts` `pinHoles`: a mortise's `pin:<id>` through the part, or blind `pinDepth` deep for a stopped pin, fu 1058,
     a built tenon's `pin:<id>` cheek to cheek), as
-    `Hole`s every DRAWING reader takes (mesh, caps, snaps, X-ray). They are NEVER in `boardHoles` or `board.holes`, so no fault
+    `Hole`s every DRAWING reader takes (mesh, caps, snaps, X-ray; the cut-list part diagram reads `pinHoles` itself, fu 1105:
+    drawn as a hole row's bore, opening its entry face's view, with no note). They are NEVER in `boardHoles` or `board.holes`, so no fault
     reader sees them; a pin's faults are its own feature's (inv 67). A reader that resolves `h.row` to a stored row must tolerate a
     `pin:` row. **A PAIR (fu 1063, schema 58, two pins spec T3):** a pinned half with `pinSpacing` carries TWO bores in one
     `pin:<id>` row, index 0 at `pinOffset − pinSpacing/2` and index 1 at `pinOffset + pinSpacing/2` in that half's own frame
