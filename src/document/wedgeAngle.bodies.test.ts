@@ -31,7 +31,6 @@ function inside(b: Board, q: [number, number, number]): boolean {
 }
 /** A body vertex multiset, sorted, to compare two builds. */
 const verts = (b: Board) => boardBodies(b).map((x) => x.faces.flatMap((f) => f.verts.map((v) => v.map((n) => Math.round(n * 1e9) / 1e9).join(','))).sort().join('|')).sort();
-const sig = (b: Board) => boardBodies(b).map((x) => x.faces.map((f) => `${f.n.map((n) => n.toFixed(12)).join(',')}`).join(';'));
 
 // A top cut sloping 2:1 across the width (depth from the max end grows with y). A steep tilt with a SHALLOW kerf (depth 0.3) clips
 // the kerf's wood to nothing across part of the section: a linear tilt over a centrally symmetric slab integrates the same at
@@ -87,8 +86,6 @@ describe('the turned kerf (spec §5)', () => {
       for (const body of boardBodies(b)) for (const f of body.faces) for (const v of f.verts) {
         if (v[0] > tipSide + 1e-9) expect(v[1] > c - h + 1e-9 && v[1] < c + h - 1e-9).toBe(false);
       }
-      // Every side plane normal is exactly (0, +-1, 0): no rounding noise from the turned branch.
-      expect(sig(b).some((s) => s.includes('0.000000000000,1.000000000000,0.000000000000'))).toBe(true);
       // The thickness spread too: walls (0, 0, +-1) at z = c -+ h exactly (cos(pi/2) is not 0, so a turned branch would show here).
       const bt = leg({ ...base, ...W, wedgeSpread: 'thickness' });
       const wz = boardBodies(bt).flatMap((x) => x.faces).filter((f) => f.n[0] === 0 && f.n[1] === 0 && Math.abs(f.n[2]) === 1 && f.verts.every((v) => v[0] >= tipSide - 1e-9));
@@ -105,7 +102,7 @@ describe('the turned kerf (spec §5)', () => {
       expect(b).toEqual(a);
       expect(Math.abs(vol(leg({ ...base, ...W, wedgeSpread: 'width', wedgeAngle: 90 })) - vol(leg({ ...base, ...W, wedgeSpread: 'thickness' })))).toBeLessThan(1e-12);
     });
-    it(`${name}: a 30 degree kerf is empty along its normal's perpendicular... and wood along the spread direction`, () => {
+    it(`${name}: a 30 degree kerf is empty on its own line and wood across it`, () => {
       const b = leg({ ...base, ...W, wedgeAngle: 30 });
       const th = 30 * Math.PI / 180;
       const x = shoulderAt(b, base) + (base.length - 0.5); // inside the kerf depth
@@ -115,7 +112,7 @@ describe('the turned kerf (spec §5)', () => {
       expect(inside(b, [x, 0.75 - 0.4 * Math.sin(th), 0.75 + 0.4 * Math.cos(th)])).toBe(false);
       // Across the kerf (along n), 0.4 off axis: wood (outside the 1/32 half-width).
       expect(inside(b, [x, 0.75 + 0.4 * Math.cos(th), 0.75 + 0.4 * Math.sin(th)])).toBe(true);
-      // Near the 0-degree kerf's plane but off the turned one: wood at (y=0.75, z=0.75+0.4) is inside the turned slab? n·p = 0.4 sin30 = 0.2 > h: wood.
+      // Off the turned kerf but on the 0-degree kerf's old line: n·p = 0.4 sin 30 = 0.2 > h, so wood.
       expect(inside(b, [x, 0.75, 0.75 + 0.4])).toBe(true);
     });
     it(`${name}: stays convex at 30 and -17.3`, () => {

@@ -25,7 +25,7 @@ const REQUIRED: ReadonlySet<string> = new Set(['end', 'diameter', 'length']);
 /**
  * The kerf's normal angle about the tenon's axis in RADIANS (fu 1099 (h), spec §4): in (width, thickness) section coordinates the
  * normal sits at θ = `wedgeAngle` from +width when the kerf spreads `width`, and at θ = `wedgeAngle` + 90° when it spreads
- * `thickness`. Needs `wedgeSpread` (a tenon without a wedge has no kerf). 
+ * `thickness`. Needs `wedgeSpread` (a tenon without a wedge has no kerf).
  */
 export function kerfTheta(t: Pick<RoundTenon, 'wedgeSpread' | 'wedgeAngle'>): number {
   return ((t.wedgeAngle ?? 0) + (t.wedgeSpread === 'thickness' ? 90 : 0)) * Math.PI / 180;
