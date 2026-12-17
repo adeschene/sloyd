@@ -140,3 +140,25 @@ describe('the grain note reads the turned kerf (spec §7)', () => {
   it('50 deg off: the note fires', () => expect(risks(50)).toBeGreaterThan(0));
   it('-50 deg off: the note fires', () => expect(risks(-50)).toBeGreaterThan(0));
 });
+
+describe('the grain note reads the grain PROJECTED across the tenon (round tenons, controller ruling)', () => {
+  // A seat whose grain is VERTICAL (its thickness): on the splayed stool the tenon's axis is within 45 deg of it, so the grain
+  // across the tenon is only the small splay component g-perp, and an UNPROJECTED g would call a kerf along g-perp "across".
+  const vertical = mapWorld(fit(stoolDocument()), (w) => w.map((b) => (b.name === 'Seat' ? { ...b, grain: 'thickness' as const } : b)));
+  const doc = setTenon(vertical, 'Front right', { ...W, wedgeSpread: 'width' });
+  const sq = () => wedgeSquareTo(flatDocument(doc).boards, named(doc, 'Front right'), top(doc, 'Front right'))!;
+  const risks = (d: SloydDocument) => roundWedgeGrainRisks(flatDocument(d).boards).size;
+  it('a kerf squared to the projected grain carries no note, though the axis is within 45 deg of the grain', () => {
+    const ax = (() => { const b = named(doc, 'Front right'); const o = toWorld(b, { length: 0, width: 0, thickness: 0 }); return sub(toWorld(b, { length: 1, width: 0, thickness: 0 }), o); })();
+    const seat = named(doc, 'Seat');
+    const g = sub(toWorld(seat, { length: 0, width: 0, thickness: 1 }), toWorld(seat, { length: 0, width: 0, thickness: 0 }));
+    expect(Math.abs(dot(ax, g))).toBeGreaterThan(Math.SQRT1_2);
+    const fixed = setTenon(doc, 'Front right', { wedgeAngle: undefined, ...sq() });
+    expect(off(fixed, 'Front right')!.off).toBeLessThan(0.05);
+    expect(risks(fixed)).toBe(0);
+  });
+  it('a kerf turned 60 deg off the projected grain carries the note (either side)', () => {
+    const a = sq().wedgeAngle ?? 0;
+    for (const d of [60, -60]) expect(risks(setTenon(doc, 'Front right', foldKerf(sq().wedgeSpread, a + d))), String(d)).toBeGreaterThan(0);
+  });
+});
