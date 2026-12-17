@@ -12,8 +12,10 @@ import { leans } from './lean';
 import { toWorld } from './snapPoints';
 import { dot, sub } from './vec';
 import { socketPinFaultText } from './holeText';
-import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
+import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_PEG_NOT_SOLID, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
 import { EPS } from './tolerance';
+import { catalogOf } from './materials';
+import { materialKind } from './types';
 
 /*
  * ---- Pins through round tenons: the store's decision, pure (fu 1099 (d), round pins spec R7; drawborePlan's pattern) ----
@@ -21,11 +23,13 @@ import { EPS } from './tolerance';
 
 /** A round pin's authored numbers (spec R7): the pin's diameter, its axis `at` in from the face the tenon ENTERS (builder check Q3:
  *  the panel's words; the row stores it from its own mouth), the `draw` (the tenon's bore that much nearer its shoulder; 0 a plain
- *  pin), and the side of the TARGET socket part it is bored from (`across`, `from`, in that part's words). */
-export type RoundPinSpec = { diameter: number; at: number; draw: number; across: Dimension; from: CutFrom };
+ *  pin), and the side of the TARGET socket part it is bored from (`across`, `from`, in that part's words). `pegMaterial` (fu 1108,
+ *  round pegs spec D3) is the PEG's picked wood, a solid wood of the document, written on every member socket row; absent, the
+ *  pegs are the socketed part's own wood (no key; a re-pin without it strips a stored one). */
+export type RoundPinSpec = { diameter: number; at: number; draw: number; across: Dimension; from: CutFrom; pegMaterial?: string };
 
 const unpinTenon = (t: RoundTenon): RoundTenon => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, ...rest } = t; return rest; };
-const unpinRow = (r: HoleRow): HoleRow => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, ...rest } = r; return rest; };
+const unpinRow = (r: HoleRow): HoleRow => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, pegMaterial: _w, ...rest } = r; return rest; };
 
 const pt = (p: readonly number[]) => ({ length: p[0]!, width: p[1]!, thickness: p[2]! });
 const unit = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -107,6 +111,8 @@ type RowPin = { pinAt: number; pinAcross: Dimension; pinFrom: CutFrom };
  *   member does not read as the pin asked (`roundPin`: pinned, or drawbored by the draw), `ROUND_PIN_TWO_PLACES`.
  */
 export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: string, spec: RoundPinSpec | null): SloydDocument | string | null {
+  // The peg wood (fu 1108, spec D3): a solid wood of the document, judged before anything is planned (fu 1067's rule).
+  if (spec?.pegMaterial !== undefined && (!catalogOf(doc).ids.includes(spec.pegMaterial) || materialKind(spec.pegMaterial) !== 'solid')) return ROUND_PIN_PEG_NOT_SOLID;
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return c;
   const { world, members, tKey, rKey, owner } = c;
@@ -175,7 +181,8 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
   };
   const pinR = (r: HoleRow, p: RowPin | null): HoleRow => {
     if (p === null || spec === null) return hasSocketPin(r) ? unpinRow(r) : r;
-    const next: HoleRow = { ...unpinRow(r), pinDiameter: spec.diameter, pinAt: clean(p.pinAt), pinAcross: p.pinAcross, pinFrom: p.pinFrom };
+    const next: HoleRow = { ...unpinRow(r), pinDiameter: spec.diameter, pinAt: clean(p.pinAt), pinAcross: p.pinAcross, pinFrom: p.pinFrom,
+      ...(spec.pegMaterial !== undefined ? { pegMaterial: spec.pegMaterial } : {}) };
     const { id: _i, ...x } = r; const { id: _j, ...y } = next;
     return sameHoleRow(x, y) ? r : next;
   };
@@ -247,7 +254,8 @@ function currentRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: strin
   const s = f.mouth.map((x, i) => x + r.pinAt! * f.bit[i]!) as V3;
   const draw = t.pinAt !== undefined ? dot(sub(s, f.shoulder), f.out) - t.pinAt : 0;
   const near = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
-  return { diameter: r.pinDiameter!, at: f.entersAtMouth ? r.pinAt : f.reach - r.pinAt, draw: near(draw), across: r.pinAcross, from: r.pinFrom };
+  return { diameter: r.pinDiameter!, at: f.entersAtMouth ? r.pinAt : f.reach - r.pinAt, draw: near(draw), across: r.pinAcross, from: r.pinFrom,
+    ...(r.pegMaterial !== undefined ? { pegMaterial: r.pegMaterial } : {}) };
 }
 
 /** The suggested pin diameter (spec R7), from the tenon alone (fu 1110 (f): the panel's "(suggested)" label reads it on every

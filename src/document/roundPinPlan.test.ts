@@ -4,7 +4,7 @@ import { createBoard, createDocument, flatDocument, migrateDocument } from './do
 import { SHARED_KEYS } from './links';
 import { roundPin, tenonJoints } from './tenonJoints';
 import { defaultRoundPin, roundPinPlan, roundPinView, suggestedRoundPin, type RoundPinSpec } from './roundPinPlan';
-import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
+import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_PEG_NOT_SOLID, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
 import { roundPinFaultText } from './tenonText';
 import { socketPinFaultText } from './holeText';
 import type { HoleRow, RoundTenon, Shape, SloydDocument, StoredBoard } from './types';
@@ -160,3 +160,23 @@ describe('the closure over shared storage (spec R7, builder check Q1)', () => {
   });
 });
 
+
+describe('the peg wood (fu 1108, round pegs spec D3)', () => {
+  const S4 = { diameter: 0.25, at: 0.375, draw: 0, across: 'width', from: 'min' } as const;
+  const padRows = (d: SloydDocument) => [0, 1, 2, 3].map((i) => partOf(d, `pad${i}`).holes[0]!);
+  it('written on every member socket row of the closure, and reported back', () => {
+    const d = plan(stool(), { ...S4, pegMaterial: 'walnut' }, 'leg0', 'lt');
+    expect(padRows(d).map((r) => r.pegMaterial)).toEqual(['walnut', 'walnut', 'walnut', 'walnut']);
+    expect(roundPinView(d, 'leg2', 'lt')?.stored?.pegMaterial).toBe('walnut');
+  });
+  it('a re-pin without it strips it (Review Focus 2: and None strips it with the group)', () => {
+    const d = plan(stool(), { ...S4, pegMaterial: 'walnut' }, 'leg0', 'lt');
+    expect(padRows(plan(d, S4, 'leg0', 'lt')).every((r) => !('pegMaterial' in r))).toBe(true);
+    expect(padRows(plan(d, null, 'leg0', 'lt')).every((r) => !('pegMaterial' in r) && !('pinDiameter' in r))).toBe(true);
+  });
+  it('a sheet good or an unknown id is refused, nothing planned', () => {
+    expect(roundPinPlan(stool(), 'leg0', 'lt', { ...S4, pegMaterial: 'plywood' })).toBe(ROUND_PIN_PEG_NOT_SOLID);
+    expect(roundPinPlan(stool(), 'leg0', 'lt', { ...S4, pegMaterial: 'nope' })).toBe(ROUND_PIN_PEG_NOT_SOLID);
+    expect(ROUND_PIN_PEG_NOT_SOLID).toBe('Pegs are split or ripped from solid wood: pick a solid wood or Same as the socketed part.');
+  });
+});
