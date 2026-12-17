@@ -3,7 +3,7 @@ import { IMPERIAL } from '../units/length';
 import { createBoard } from './document';
 import { buildDiagrams } from './diagram';
 import type { Board, HoleRow, RoundTenon } from './types';
-import { builtTenons } from './roundTenons';
+import { builtTenons, kerfTheta } from './roundTenons';
 
 // fu 1099 (i) (diagram kerf spec §4): a wedged round tenon's kerf on the cut-list part diagram. A 2 x 2 x 20 leg, a 1" tenon
 // 3" long at its max end (shoulder 17), one 1/8" kerf 2" deep (bottom at 18).
@@ -123,7 +123,64 @@ describe('a kerf edge stops at a mitered end (fu 1099 (i), spec §4)', () => {
     const b = leg({ wedgeDepth: 0.25, wedgeSpread: 'thickness' }, { angleCuts: [steep] });
     expect(builtTenons(b)).toHaveLength(1);
     // Shoulder 20 − 1 − 3 = 16, bottom 18.75; the high edge (width 1.5) would stop at 18.5, the low one (width 0.5) at 19.5.
-    near(kerfIn(b, 'thickness|min'), [[[18.75, 0.5], [18.75, 1.5]], [[18.75, 0.5], [19.5, 0.5]]]);
+    // The bottom line stops where the miter crosses the floor, width 1.25 (fu 1099 (i) residue: it ran on to 1.5, past the miter).
+    near(kerfIn(b, 'thickness|min'), [[[18.75, 0.5], [18.75, 1.25]], [[18.75, 0.5], [19.5, 0.5]]]);
+  });
+
+  it('the end view on that steep end: each wall stops where the miter crosses it at the bottom (fu 1099 (i) residue)', () => {
+    const steep = { ...miter, points: [[0, 0], [2, 2]] as [[number, number], [number, number]] };
+    const b = leg({ wedgeDepth: 0.25, wedgeSpread: 'thickness' }, { angleCuts: [steep] });
+    // The walls lie along the width at thickness 1 ∓ w; wood at the bottom (18.75) only to width 1.25.
+    near(kerfIn(b, 'length|max'), [[[1.25, 1 - w], [1 - s0, 1 - w]], [[1.25, 1 + w], [1 - s0, 1 + w]]]);
+  });
+
+  it('the miter crossing the floor\'s round end: the bottom line stops where it meets the circle\'s arc', () => {
+    // At wedge depth d the wood at the bottom (19 − d) reaches width offset d. At d = 0.498 that is past the floor's corners
+    // (√(1/4 − w²) ≈ 0.4961) but short of its tip (1/2): the line's end is the plane's crossing of the arc, width 1.498.
+    const steep = { ...miter, points: [[0, 0], [2, 2]] as [[number, number], [number, number]] };
+    const b = leg({ wedgeDepth: 0.498, wedgeSpread: 'thickness' }, { angleCuts: [steep] });
+    expect(builtTenons(b)).toHaveLength(1);
+    near([kerfIn(b, 'thickness|min')![0]!], [[[18.502, 0.5], [18.502, 1.498]]]);
+  });
+
+  it('a wall wholly past the miter at the bottom is dropped from the end view', () => {
+    // A 45° miter across the THICKNESS (wood x ≤ 20 − thickness), the walls at thickness 1 ∓ w, a 1/32" kerf depth: bottom
+    // 18.96875; wood there to thickness 1.03125, so the 1 + w wall (1.0625) is all air and the 1 − w wall all wood.
+    const across = { ...miter, along: 'thickness' as const, points: [[0, 0], [2, 2]] as [[number, number], [number, number]] };
+    const b = leg({ wedgeDepth: 1 / 32, wedgeSpread: 'thickness' }, { angleCuts: [across] });
+    expect(builtTenons(b)).toHaveLength(1);
+    near(kerfIn(b, 'length|max'), [[[1 + s0, 1 - w], [1 - s0, 1 - w]]]);
+  });
+
+  it('a turned kerf on the steep end: the bottom line\'s wood extent matches a brute-force sweep of the floor', () => {
+    const steep = { ...miter, points: [[0, 0], [2, 2]] as [[number, number], [number, number]] };
+    let clipped = 0;
+    for (const [spread, angle] of [['width', 20], ['width', 60], ['thickness', 0], ['thickness', 30], ['thickness', 75]] as const) {
+      const t = { ...T, wedgeDepth: 0.25, wedgeSpread: spread, ...(angle ? { wedgeAngle: angle } : {}) };
+      const b = leg(t, { angleCuts: [steep], holes: [bore] });
+      expect(builtTenons(b)).toHaveLength(1);
+      const th = kerfTheta(builtTenons(b)[0]!);
+      const nn = [Math.cos(th), Math.sin(th)];
+      for (const [key, vi] of [['thickness|min', 0], ['width|min', 1]] as const) {
+        // The oracle: floor points q (offsets in width, thickness) at the bottom 18.75, |n·q| ≤ w, |q| ≤ 1/2, wood where the
+        // 45° miter keeps x ≤ 20 − width (width = 1 + q₀); a 1500² grid, the extent along the view's vertical.
+        let lo = Infinity, hi = -Infinity, full = 0;
+        const N = 1500;
+        for (let a = 0; a <= N; a += 1) for (let c2 = 0; c2 <= N; c2 += 1) {
+          const q = [-0.5 + a / N, -0.5 + c2 / N];
+          if (q[0]! * q[0]! + q[1]! * q[1]! > 0.25 || Math.abs(nn[0]! * q[0]! + nn[1]! * q[1]!) > w) continue;
+          full = Math.max(full, Math.abs(q[vi]!));
+          if (18.75 > 20 - (1 + q[0]!)) continue;
+          lo = Math.min(lo, q[vi]!); hi = Math.max(hi, q[vi]!);
+        }
+        const [a0, a1] = kerfIn(b, key)![0]!;
+        expect(a0![0]).toBeCloseTo(18.75, 12);
+        expect(Math.abs(a0![1]! - (1 + lo)), `${angle}° ${key} lo`).toBeLessThan(2e-3);
+        expect(Math.abs(a1![1]! - (1 + hi)), `${angle}° ${key} hi`).toBeLessThan(2e-3);
+        if (Math.min(-lo, hi) < full - 0.01) clipped += 1;   // the miter cut this floor's extent
+      }
+    }
+    expect(clipped, 'cases the miter clips').toBeGreaterThan(0);
   });
 
   it('an edge-on wall seen along the miter\'s slope stops where its LAST point leaves the wood (final review 1)', () => {
