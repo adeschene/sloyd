@@ -62,3 +62,18 @@ describe('the Pin block on a staked leg', () => {
     expect(row().pinDepth).toBe(before + 0.25);
   });
 });
+
+describe('fu 1115 A3: the selected side shows the typed stop', () => {
+  it('after a typed Bore depth, the selected Bored from option reads that depth; the others keep their defaults', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.selectOptions(block().getByLabelText(PT.pin), '0.25');
+    const r0 = row();
+    const typed = r0.pinDepth! + 0.25;
+    const depth = block().getByLabelText(DT.depth);
+    await user.clear(depth); await user.type(depth, `${formatLength(typed, IMPERIAL)}{Enter}`);
+    const sel = block().getByLabelText(PT.from) as HTMLSelectElement;
+    const chosen = sel.options[sel.selectedIndex]!;
+    expect(chosen.textContent).toBe(roundPinSideOption(r0.pinAcross!, r0.pinFrom!, formatLength(typed, IMPERIAL), true));
+  });
+});

@@ -163,6 +163,10 @@ function socketPinWords(r: HoleRow, units: Units): string {
 }
 
 /** A socket pin fault's words (fu 1099 (d), spec R5; reviewed in fu 1111: E3, E6; E4's `tilted` retired by fu 1106). */
+/** A stopped pin's two faults in words (stopped pin spec S4, fu 1058; drafts under fu 1061): THE one home of the single-pin
+ *  sentences, read by the rect mortise pin's faults and, since fu 1115 (E1, E2), a stopped round socket pin's. */
+export const STOPPED_PIN_SHORT = 'The stopped pin ends too soon to grip — bore it deeper, past the tenon by at least its own diameter.';
+export const STOPPED_PIN_DEEP = 'The stopped pin is bored so deep it would break out of the far face — bore it shallower, or right through.';
 export function socketPinFaultText(f: SocketPinFault): string {
   switch (f) {
     case 'not-plain': return 'A pin is bored across a single hole with no counterbore, open edge or cam — remove the pin.';
@@ -170,9 +174,9 @@ export function socketPinFaultText(f: SocketPinFault): string {
     case 'leaves-socket': return "The pin's bore would miss the socket — move it toward the socket's middle.";
     case 'too-wide': return 'The pin is as wide as the socket — use a smaller pin.';
     case 'meets': return "The pin's bore would meet another hole, mortise or pin — bore it from another side, or move it.";
-    // fu 1106 (staked pins spec K7; drafts for the copy review, K12).
-    case 'stops-short': return 'The pin stops before it has crossed the socket — bore it deeper.';
-    case 'breaks-out': return "The pin's bore would leave too little wood past its end — bore it shallower, or right through.";
+    // fu 1106 (staked pins spec K7); fu 1115 (E1, E2): the rect stopped pin's sentences, one rule, one sentence.
+    case 'stops-short': return STOPPED_PIN_SHORT;
+    case 'breaks-out': return STOPPED_PIN_DEEP;
   }
 }
 
