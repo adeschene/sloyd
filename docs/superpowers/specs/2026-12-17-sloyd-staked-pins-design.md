@@ -91,6 +91,11 @@ far wall, snapped as K10. On a symmetric seat every row stores the same number; 
 direction that cannot be decomposed within K3's bounds refuses (K1's words). `ROUND_PIN_TWO_PLACES` keeps judging linked legs
 whose sockets would need the one stored tenon pin in two directions (a stool's four placements of one Leg Shape agree only when
 the seat is symmetric about them; that is the user's model to fix, and the refusal names it).
+**Three legs (the user's ruling, builder check Q1):** "Separate legs; refuse linked three-legged stools". The user models a stool's
+legs as SEPARATE parts: each leg's tenon stores its own oblique bore, so three legs at 120° (or any layout) pin, each from a seat
+edge. One linked Leg Shape placed at steps other than 90° cannot share one stored tenon bore against seat-dimension pins; the
+closure REFUSES it (`ROUND_PIN_TWO_PLACES` today, or its own sentence if the copy review asks), with a test on a three-placement
+fixture. A seat bore at a free angle in plan (what linked three-legged stools would need) is recorded as a follow-up.
 
 **K7. Faults.**
 - Socket (`socketPinFaults`): `tilted` removed. New, after `too-wide`: `stops-short` (the stopped bore does not cross the whole
@@ -146,12 +151,14 @@ fu 1111 followed 1108; the build does not wait on it.
 - The exact decomposition and normalisation math for K3, and the extent formulas for K7 (the spec gives the rule; the builder
   derives and tests them, mutating every bound).
 - Where the oblique-chord helper lives (one home, beside `roundPinHole`).
-- Test fixture: a seat 14 × 14 × 1-1/2 with four tilted 1" sockets and one Leg Shape (round tenon) placed four times, leaning
-  ~12° both ways toward its corner, turned 0/90/180/270; plus a single-lean variant and a reamed variant.
+- Test fixtures: a three-legged stool of SEPARATE legs (the user's model: three tilted 1" sockets at 120° in a 14 × 14 × 1-1/2
+  seat, each leg leaning ~12° outward along its own radius); a four-legged stool of one Leg Shape placed four times, turned
+  0/90/180/270, leaning both ways toward its corner; a linked three-placement Leg Shape (refused); a reamed variant.
 
 ## 7. Verification
 
 - Unit: the bores, faults, writer, defaults, loader (drops, round-trip), schema gate, mirrors; mutation-test every bound.
-- Browser (the user's Chrome, dev, a new project left in place): pin a staked stool's leg from the panel; the bore enters the seat
+- Browser (the user's Chrome, dev, a new project left in place): pin each leg of a three-legged stool of separate legs from the
+  panel; the bore enters the seat
   edge level and stops past the tenon; X-ray shows the tenon's oblique bore lined up; Plans and the cut list name it; all four legs
   pinned through the linked closure.
