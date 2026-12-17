@@ -9924,7 +9924,7 @@ plug as its own piece. Full suite 764 / 20982 + 3 todo; "Looks right; merge and 
 
 ### 2026-12-17 — a reamed bore's exact ellipses on the cut-list diagram (fu 1099 (f); merge `1d6f8672`, DEPLOYED, `index-C8M0XT-w.js`)
 
-The part diagram drew a reamed bore's mouth and exit as circles; it now draws the exact ellipse a cone makes on each face. Full
+The part diagram drew a tilted reamed bore's mouth and exit as schematic ellipses; it now draws the exact ellipse the cone makes on each face. Full
 suite 765 / 20996 + 3 todo; "Looks right; merge and deploy". No schema change; verified by curl.
 
 ### 2026-12-17 — a twist bit's point angle (fu 1082; merge `ff14f3b5`, DEPLOYED, `index-C3ZRmmNM.js`, SCHEMA 71)
