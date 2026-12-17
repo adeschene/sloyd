@@ -9978,3 +9978,24 @@ first: a rect tenon draws nothing at all on the part diagram, so the user ruled 
 reach point (off the centre in depth when it is a wall's) meets the plane, by bisection. Run natively (the user: "go native"). Merged as `c2041be7` and deployed the same day on the user's "merge and deploy" (`index-B1dtEXW_.js`, CSS `index-ChOG-bBq.css`), verified by curl only.
 
 **fu 1104, rect tenons on the cut-list part diagram (2026-12-17).** The user picked it from Claude's list after fu 1099 (i) found that a rect tenon adds nothing to the part diagram, and chose to open an end view per tenon, as round tenons do. `diagram.ts` builds each view's `rectTenons` polylines from `rectTenons.ts`' own planes and spans (`rectTenonLines`); the side views take round tenons' convention, the slice at the tenon's centre in depth. Measured at planning: every fixture fault-free and the miter's shoulder x = 18.5 − y/5. Two plan fixes, both test-side: the haunch test read a thickness view a bore had pre-empted, and the mid-depth mutation could not fail on a centred tenon (an off-centre miter test added). Drawbore pin bores, never on the diagram, recorded as fu 1105. The final review (opus) found two lines drawn where the part has no edge (a cheek past a haunch, a hidden kerf bottom past a round end); Claude fixed both test-first and amended the spec. Merged as `3994b735` and deployed the same day on the user's "merge and deploy once green" (`index-D9z3JnNq.js`), verified by curl only.
+
+**fu 1105, drawbore pin bores on the cut-list part diagram (2026-12-17).** Recorded by fu 1104. The user ruled that a pin opens its own drill face's view ("Open its view"). `buildDiagrams` takes `pinHoles` into its hole passes, so a pin bore is drawn as a hole row's bore, with no note. Inv 50 amended. The final review was clean. Merged as `f1056b0c` and deployed the same day, with no schema change.
+
+**fu 1099 (i)'s deferred Minor, a wedge kerf clipped at a steep miter (2026-12-17).** Measured reachable first: on a built tenon with a 45° end and a 1/4" kerf, the bottom line ran to 1.5" and the walls to 1.496" while the wood stopped at 1.25". The kerf's bottom line and end-view walls are now clipped to the wood. The final review was clean, and a 2500-case fuzz agreed. Merged as `bb5c0bbf` and deployed, with no schema change.
+
+**fu 1099 (d), pins through round tenons (2026-12-17, SCHEMA 74).** The user's call ("do pins first"). One pin goes through a seated round tenon and its plain, untilted socket. Each half is its own stored bore with its own decider (`roundPinFaults`, `socketPinFaults`), never a tenon or hole fault (a new inv 58 PROHIBITION). The world recogniser `roundPin` reads a joint as pinned, drawbored up to 1/8", misaligned, or pinned on one side only. One writer, `setRoundPin`, works over the shared-storage closure, so one leg Shape in four sockets is pinned from the same side of every leg. Leaning parts and tilted sockets are refused (fu 1106). The final review found a pin's wall wrong against a miter sloping square to it; fixed. Its minors became fu 1110. Merged as `007ef99f` and deployed.
+
+**fu 1110, the round pin review's minors (2026-12-17).** All seven were fixed test-first:
+- Plans draws the pin's mouths as saddle curves on the tenon's surface (`roundMouthOnSurface`, with the radius per station on a taper).
+- A through socket shared by two tenons is refused in words that name the other part.
+- Socket pins meet tenon pins on the same part.
+- `Remove pin` appears where the Pin block cannot reach.
+- A pin on the tenon only shows its size.
+- The suggested size comes from the tenon alone.
+- The draw bound reads 3.175 mm.
+
+The final review's Important was that a mouth seen along the tenon was a chord; fixed. Its side-view claim did not reproduce. Merged as `0c336c50` and deployed, with no schema change.
+
+**fu 1108, round pin pegs (2026-12-17, SCHEMA 75).** A pinned or drawbored round joint now gets a peg in the cut list's Pegs block, unlike a rect pin, whose recogniser has no draw-0 state. The blank is the socket bore plus 1" long and the pin plus 1/16" square, and it collapses with rect pegs of the same size and wood. The wood is the picked one or the socketed part's. The pick is stored on the socket row (`HoleRow.pegMaterial`), written over the closure, refused when it is not solid, and given the rect block's sheet note.
+
+The final review found that the Holes panel's `Remove pin` left the peg wood behind, which kept a dead material and split cut-list rows. `pegWithPin` in the store now drops the wood with the pin. On a bad stored value, the loader drops only the key. The spec had wrongly claimed that copied fu 1067's rule, which drops the whole mortise. The user ruled "keep it as built". Merged as `309d6bbe` and deployed.
