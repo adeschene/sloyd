@@ -2,7 +2,7 @@ import { axisFrame, boardExtents, cornerCurve, createBoard, fromWorldOffset, par
 import type { Board, RectTenon, RoundTenon } from '../document/document';
 import { mortiseShapes } from '../document/mortises';
 import { builtRectTenons } from '../document/rectTenons';
-import { taperedTenons } from '../document/roundTenons';
+import { bodyTenons as taperedTenons } from '../document/roundTenons';
 import { bodyMesh, mortisesMesh, partMesh } from './grainTiling';
 
 /*

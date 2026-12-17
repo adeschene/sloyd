@@ -1073,7 +1073,7 @@ const WEDGE_TAG = '#wedge:';
 /** Whether `id` is a wedge piece's (`CutListWedges.pieces`). */
 export const isWedgePiece = (id: string) => id.startsWith(WEDGE_TAG);
 
-/** Every wedge of `doc` (`wedgesOf`: BUILT wedged rect tenons only; hidden parts and every Definition copy count, inv 43),
+/** Every wedge of `doc` (`wedgesOf`: BUILT wedged rect tenons, and round ones (fu 1099 (b)); hidden parts and every Definition copy count, inv 43),
  *  collapsed EXACTLY by (material, length, width, thickness) (inv 18), rows numbered from `last + 1`, sorted by material label,
  *  then size descending (as keys); null when there is none. A piece's length, width and thickness are rounded UP to the display
  *  tick (`ceilToTick`, as `wedgeRowLine` prints them) so Buying never reads a blank short; the row keeps the EXACT sizes. */

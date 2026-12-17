@@ -3540,7 +3540,20 @@ export const useStore = create<StoreState>((set, get) => {
       if (!tenonSize(next.diameter) || !tenonSize(next.length)) return TENON_SIZE_POSITIVE;
       // Fu 449: a tenon taper as a row's (0 or absent is straight, no key).
       if (next.taper !== undefined && next.taper !== 0 && !validTaper(next.taper)) return TAPER_BOUND;
-      const after: RoundTenon = { id: tenonId, end: cur.end, diameter: next.diameter, length: next.length, ...(next.taper ? { taper: next.taper } : {}) };
+      // Every optional key by name, only when PRESENT (never `undefined`): a stretcher's typed `depth` (fu 479) and the wedge group
+      // (fu 1099 (b)) ride the edit, so a diameter, length or taper edit never strips them (the depth's loss was found by reading,
+      // fu 1099 (b), closed here). A partial or bad wedge group is the `wedges` fault, refused below.
+      const after: RoundTenon = {
+        id: tenonId, end: cur.end, diameter: next.diameter, length: next.length,
+        ...(next.depth !== undefined ? { depth: next.depth } : {}),
+        ...(next.taper ? { taper: next.taper } : {}),
+        ...(next.wedges !== undefined ? { wedges: next.wedges } : {}),
+        ...(next.wedgeDepth !== undefined ? { wedgeDepth: next.wedgeDepth } : {}),
+        ...(next.wedgeKerf !== undefined ? { wedgeKerf: next.wedgeKerf } : {}),
+        ...(next.wedgeSpread !== undefined ? { wedgeSpread: next.wedgeSpread } : {}),
+        ...(next.wedges !== undefined && next.wedgeMaterial !== undefined ? { wedgeMaterial: next.wedgeMaterial } : {}),
+        ...(next.wedges !== undefined && next.wedgeFat !== undefined ? { wedgeFat: next.wedgeFat } : {}),
+      };
       if (sameTenon(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const replaced = (b: Board) => withTenons(b, tenonsOf(b).map((t) => (t.id === tenonId ? after : t)));
       const fault = addedTenonFaults(board, replaced(board), cur.end)[0];

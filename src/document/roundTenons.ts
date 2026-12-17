@@ -16,17 +16,21 @@ import { EPS } from './tolerance';
  */
 export const TENON_FIELDS = {
   end: true, diameter: true, length: true, depth: true, taper: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeMaterial: true, wedgeFat: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
+const REQUIRED: ReadonlySet<string> = new Set(['end', 'diameter', 'length']);
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
 export function tenonValues(t: Omit<RoundTenon, 'id'>): string {
-  // An ABSENT optional field (a stretcher's `depth`, fu 479) adds nothing, so a depth-free tenon's string is what it was; a present
-  // one is last in the table and so last in the string, never mistaken for another field.
+  // An ABSENT optional field adds nothing; a present OPTIONAL one is named (`key=value`), so two different optional fields with
+  // one value (a stretcher's `depth` 5, fu 479, and a `taper` 5, fu 449) are never the same tenon (fu 1099 (b): found by reading,
+  // closed with the wedge keys). The three required fields keep their bare values.
   return TENON_KEYS.filter((k) => t[k] !== undefined).map((k) => {
     const v = t[k];
-    return typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v);
+    const s = typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v);
+    return REQUIRED.has(k) ? s : `${k}=${s}`;
   }).join('|');
 }
 
@@ -140,7 +144,7 @@ export function tenonZone(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<Round
 
 export type TenonFeature = 'cut' | 'angle-cut' | 'hole' | 'curve' | 'profile' | 'band' | 'mortise';
 export interface TenonFault {
-  kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'meets-feature' | 'taper-closes';
+  kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'meets-feature' | 'taper-closes' | 'wedges' | 'wedge-fat';
   feature?: TenonFeature;
 }
 
@@ -198,7 +202,21 @@ export function tenonFaults(b: Board, t: RoundTenon): TenonFault[] {
     out.push({ kind: 'cut-reaches-shoulder' });
   }
   for (const feature of featuresMeeting(b, tenonZone(b, t), t.end, endCut, t.diameter)) out.push({ kind: 'meets-feature', feature });
+  // Fu 1099 (b) (wedged round tenons spec §4): the kerf must stop short of the shoulder and leave wood both sides at the tip (one
+  // central kerf leaves `(tip − kerf)/2` each side: `kerf < tip` is the exact bound, the rect rule's "wood at both edges"); the
+  // fat end is judged only on a kerf that fits (as a rect tenon's).
+  if (wedgeFault(t)) out.push({ kind: 'wedges' });
+  else if (t.wedgeFat !== undefined && t.wedgeKerf !== undefined && !(Number.isFinite(t.wedgeFat) && t.wedgeFat > t.wedgeKerf)) out.push({ kind: 'wedge-fat' });
   return out;
+}
+
+/** The `wedges` fault (spec §4). A tenon with none of the four keys has none. */
+function wedgeFault(t: RoundTenon): boolean {
+  const { wedges: n, wedgeDepth: d, wedgeKerf: k, wedgeSpread: s } = t;
+  if (n === undefined && d === undefined && k === undefined && s === undefined) return false;
+  if (n !== 1 || (s !== 'width' && s !== 'thickness')) return true;
+  if (d === undefined || !Number.isFinite(d) || d <= 0 || d >= t.length - EPS) return true;
+  return k === undefined || !Number.isFinite(k) || k <= 0 || k >= tenonTip(t) - EPS;
 }
 
 /**
@@ -252,9 +270,11 @@ function tenonRadiusAt(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon, l
   return t.diameter / 2 - tenonSlope(t) * Math.abs(l - shoulderAt(b, t));
 }
 
-/** The built TAPERED tenons (fu 449): built in `bodies.ts` as convex pieces, never as view curves (a view curve has one section). */
-export function taperedTenons(b: Board): readonly RoundTenon[] {
-  return builtTenons(b).filter((t) => t.taper !== undefined);
+/** The built tenons `bodies.ts` builds as convex pieces (the cone's facets, `taperedTenonPlanes`), never as view curves: every
+ *  TAPERED one (fu 449) and every WEDGED one (fu 1099 (b): a view curve has one section, so it carries no kerf; a straight
+ *  wedged tenon is a cone of slope 0). Every reader of "built as bodies" asks this (fu 1099 (b) retired `taperedTenons`, whose readers all meant this). */
+export function bodyTenons(b: Board): readonly RoundTenon[] {
+  return builtTenons(b).filter((t) => t.taper !== undefined || t.wedges !== undefined);
 }
 
 /** Whether a board-local point lies on a built tenon's ROUND surface: past the shoulder (inside the zone) and at the

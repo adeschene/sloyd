@@ -686,7 +686,8 @@ export function geometryBoard<T extends Pick<Board, Dimension | 'curves'> & { pr
   const board = b as unknown as Board;
   const extra = [
     // A TAPERED tenon (fu 449) is no view curve (one section along its span): `bodies.ts` builds it.
-    ...builtTenons(board).filter((t) => t.taper === undefined).flatMap((t) => tenonViewCurves(board, t)),
+    // A WEDGED tenon (fu 1099 (b)) too: a view curve carries no kerf (`bodyTenons`).
+    ...builtTenons(board).filter((t) => t.taper === undefined && t.wedges === undefined).flatMap((t) => tenonViewCurves(board, t)),
     ...builtDovetails(board).flatMap((d) => dovetailViewCurves(board, d)),
   ];
   const view = extra.length === 0 ? pv : { ...pv, curves: [...pv.curves, ...extra] } as T;

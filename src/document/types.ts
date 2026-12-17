@@ -556,6 +556,18 @@ export interface RoundTenon {
    * is then the diameter AT THE SHOULDER (the large end), the tip's derived (`tenonTip`). Absent — never 0 — means straight.
    */
   taper?: number;
+  /**
+   * A WEDGED tenon (fu 1099 (b), wedged round tenons spec §3, schema 72): ONE kerf (`wedges: 1`), `wedgeDepth` back from the tip
+   * along the axis, `wedgeKerf` wide, through the axis and square to `wedgeSpread` (the part's own dimension the wedge spreads the
+   * tenon along: a round section has no width of its own). All four or none (the loader drops a partial group).
+   */
+  wedges?: 1;
+  wedgeDepth?: number;
+  wedgeKerf?: number;
+  wedgeSpread?: 'width' | 'thickness';
+  /** The wedge's picked wood and typed fat end, as a rect tenon's (fu 1053): only on a wedged tenon; absent: the part's own, Auto. */
+  wedgeMaterial?: string;
+  wedgeFat?: number;
 }
 
 /**

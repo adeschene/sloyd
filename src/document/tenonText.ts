@@ -40,8 +40,19 @@ export function tenonFaultText(f: TenonFault): string {
       return `The tenon would run into ${f.feature ? FEATURE_WORD[f.feature] : 'a feature'} — move it or remove it first.`;
     // Fu 449 (tapered sockets spec §8, approved words, in this copy's sentence form).
     case 'taper-closes': return 'The taper closes before the tip — shorten the tenon or reduce the taper.';
+    // Fu 1099 (b) (wedged round tenons spec §9, approved words); the fat end reuses the rect tenon's words verbatim.
+    case 'wedges': return "The wedge kerf doesn't fit: make it shallower than the tenon and narrower than its tip.";
+    case 'wedge-fat': return "The wedges' fat end must be thicker than the kerf — type a thicker fat end, or clear it for Auto.";
   }
 }
+
+/** Fu 1099 (b) (wedged round tenons spec §9, approved): the Round tenon row's spread select and its two options. */
+export const WEDGE_SPREAD_LABEL = 'Wedge spreads along';
+export const WEDGE_SPREAD_OPTION = { width: 'The width', thickness: 'The thickness' } as const;
+
+/** Fu 1099 (b) (wedged round tenons spec §9, approved): a wedged round tenon whose wedge spreads across its through receiver's grain. */
+export const roundWedgeAcrossGrainNote = (receiver: string) =>
+  `This wedge spreads across ${receiver}'s grain and could split it — turn it to spread along the grain, or check ${receiver}'s grain.`;
 
 /** The shoulder's distance from the OTHER end, at the centre (where the axis meets that end's face: `shoulderAt` with a
  *  zero length is that point). The ONE home of the number the bench line and the Properties readout both print. */
@@ -65,6 +76,14 @@ export function tenonTaperWords(t: RoundTenon, units: Units): string {
   return t.taper !== undefined ? `, ${taperAngleText(t.taper)} taper (${tenonDiameterText(t, tenonTip(t), units)} at the tip)` : '';
 }
 
+/** A wedged tenon's words (fu 1099 (b), wedged round tenons spec §9, approved), after its taper words on the bench line and in the
+ *  Plans key: the rect tenon's kerf words with the spread, `, 1 wedge kerf 1" deep, 1/16" kerf, spreading along the width — make 1
+ *  wedge per tenon`; empty for an unwedged tenon. THE one home of the string (inv 19). */
+export function tenonWedgeWords(t: RoundTenon, units: Units): string {
+  if (t.wedges === undefined || t.wedgeDepth === undefined || t.wedgeKerf === undefined || t.wedgeSpread === undefined) return '';
+  return `, 1 wedge kerf ${formatLength(t.wedgeDepth, units)} deep, ${formatLength(t.wedgeKerf, units)} kerf, spreading along the ${t.wedgeSpread} — make 1 wedge per tenon`;
+}
+
 /** A round tenon's diameter `v` (its shoulder's, or a tapered one's tip) as printed: THE one home for the bench line, the Plans
  *  key and the Round tenons field. A hole's diameter (`holeLengthText`) for a straight tenon; a TAPERED one's (fu 449) at 1/64"
  *  at least, as a pitch is, because Bore leg sockets fits its shoulder to a 1/64" size and the seat tolerance is 1/64": a
@@ -76,7 +95,7 @@ export function tenonDiameterText(t: Pick<RoundTenon, 'taper'>, v: number, units
 
 export function tenonLine(b: Board, t: RoundTenon, units: Units): string {
   const s = shoulderFromFarEnd(b, t);
-  const base = `${tenonDiameterText(t, t.diameter, units)} round tenon, ${formatLength(t.length, units)} long${tenonTaperWords(t, units)} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
+  const base = `${tenonDiameterText(t, t.diameter, units)} round tenon, ${formatLength(t.length, units)} long${tenonTaperWords(t, units)}${tenonWedgeWords(t, units)} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
   const faults = tenonFaults(b, t);
   if (faults.length === 0) return base;
   return `${base} — check: ${tenonFaultText(faults[0]!)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;

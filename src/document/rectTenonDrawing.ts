@@ -2,7 +2,7 @@ import type { Board, RoundTenon } from './types';
 import type { Vec3 } from './lineModel';
 import { builtRectTenons, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { fromWorld, toWorld } from './snapPoints';
-import { endCutOf, shoulderAt, taperedTenons, tenonSlope } from './roundTenons';
+import { endCutOf, shoulderAt, bodyTenons, tenonSlope } from './roundTenons';
 import { coneGenerators } from './holes';
 import { keptHalfSpace, type V3 } from './angleCuts';
 
@@ -85,7 +85,7 @@ export function taperedTenonSilhouettes(b: Board, toward: readonly number[]): { 
   const o = fromWorld(b, [0, 0, 0]);
   const tw = fromWorld(b, [toward[0]!, toward[1]!, toward[2]!]);
   const d = [tw.length - o.length, tw.width - o.width, tw.thickness - o.thickness];
-  for (const t of taperedTenons(b)) {
+  for (const t of bodyTenons(b)) {
     const u = t.end === 'max' ? 1 : -1;
     const k = tenonSlope(t);
     const s = shoulderAt(b, t);

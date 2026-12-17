@@ -64,3 +64,15 @@ describe('a kept reamed part is named (fu 449\'s gap)', () => {
     expect(sent).not.toContain('compound end cut');
   });
 });
+
+describe('Refine keeps a part with a wedged round tenon whole (fu 1099 (b), wedged round tenons spec §8)', () => {
+  const T: RoundTenon = { id: 't1', end: 'max', diameter: 0.5, length: 1, wedges: 1, wedgeDepth: 0.75, wedgeKerf: 1 / 16, wedgeSpread: 'width' };
+  it('the part comes back as stored, its wedge kept, and the reason is named', async () => {
+    const doc = docWith([], [T]);
+    const { out, side, sent } = await refine(doc);
+    expect(side.tenons).toEqual([T]);
+    expect(out.leaning!.kept).toEqual(['Side']);
+    expect(out.leaning!.why[0]).toContain('wedged round tenons');
+    expect(sent).toContain('has wedged round tenons');
+  });
+});
