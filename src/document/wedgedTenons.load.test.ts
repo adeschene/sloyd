@@ -11,9 +11,9 @@ const raw = (t: object, version = CURRENT_VERSION) =>
 const tenonsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board).tenons;
 
 describe('schema 72: the stored wedge (spec §3)', () => {
-  it('this build writes 72; a 73 file is refused', () => {
-    expect(CURRENT_VERSION).toBe(72);
-    expect(() => migrateDocument(raw({}, 73))).toThrow(/newer version of Sloyd/i);
+  it('a 72 file loads unchanged (the wedge group, no wedgeAngle key); this build writes 73 (wedgeAngle.load.test.ts)', () => {
+    expect(CURRENT_VERSION).toBe(73);
+    expect(tenonsIn(migrateDocument(raw(WEDGE, 72)))).toEqual([{ ...TENON, ...WEDGE }]);
   });
   it.each(['width', 'thickness'])('a whole group (spread %s) is kept; a fixed point through a second load', (s) => {
     const d = migrateDocument(raw({ ...WEDGE, wedgeSpread: s, wedgeMaterial: 'walnut', wedgeFat: 0.25 }));

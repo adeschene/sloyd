@@ -16,7 +16,7 @@ import { BUILT_IN_BAND, BUILT_IN_BAND_ID, BAND_KINDS, CORNER_RULES, canonicalBan
 import { canonicalHardware, HARDWARE_COUNT_MAX, PACK_SIZE_MAX, rememberedFor } from './hardwareModel';
 import { ANGLE_KINDS, deriveKind } from './angleCuts';
 import { HOLE_COUNT_MAX, headProblem, openPlain, taperPlain, validPointAngle, validTaper } from './holes';
-import { withTenons } from './roundTenons';
+import { foldKerf, withTenons } from './roundTenons';
 import { withRectTenons } from './rectTenons';
 import { withMiterSlots } from './miterSlots';
 import { BISCUIT_SIZES } from './biscuitModel';
@@ -508,7 +508,14 @@ export type { Section, SectionAxis } from './section';
  * rebuilds each tenon key by key and drops the group without a word, so the kerf vanishes from every drawing, the cut list and
  * Buying lose the wedge, and the next autosave erases it. So a v72 file must be refused by a v71 build.
  */
-export const CURRENT_VERSION = 72;
+/**
+ * v73 (fu 1099 (h), wedge angle spec §4): a wedged round tenon's kerf may turn about the axis, `wedgeAngle` (degrees, stored to 0.1°,
+ * folded into (-45°, 45°], absent when |a| < 0.05), only beside the wedge group. No step. Harm a v72 build would do: `validateTenons`
+ * rebuilds each tenon key by key and drops `wedgeAngle` without a word, so every turned kerf loads square to its spread, the
+ * drawings, the cut list's wedge and the weight change silently, and the next autosave erases the angle. So a v73 file must be
+ * refused by a v72 build.
+ */
+export const CURRENT_VERSION = 73;
 
 export class DocumentError extends Error {
   /**
@@ -899,13 +906,17 @@ function validateTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<stri
     const wedgeKeys = [t.wedges, t.wedgeDepth, t.wedgeKerf, t.wedgeSpread].filter((v) => v !== undefined).length;
     if (wedgeKeys !== 0 && (wedgeKeys !== 4 || t.wedges !== 1 || !positive(t.wedgeDepth) || !positive(t.wedgeKerf)
       || (t.wedgeSpread !== 'width' && t.wedgeSpread !== 'thickness'))) continue;
+    // `wedgeAngle` (fu 1099 (h), v73): only beside the group, finite, |a| <= 90, else the TENON is dropped; then FOLDED (any
+    // angle is one kerf, stored once: `foldKerf`), so a 60 loads as thickness -30 and a 0 loads with no key.
+    if (t.wedgeAngle !== undefined && (wedgeKeys !== 4 || typeof t.wedgeAngle !== 'number' || !Number.isFinite(t.wedgeAngle) || Math.abs(t.wedgeAngle) > 90)) continue;
+    const folded = wedgeKeys === 4 ? foldKerf(t.wedgeSpread as 'width' | 'thickness', (t.wedgeAngle as number | undefined) ?? 0) : undefined;
     if ((t.wedgeMaterial !== undefined || t.wedgeFat !== undefined) && wedgeKeys !== 4) continue;
     if (t.wedgeMaterial !== undefined && typeof t.wedgeMaterial !== 'string') continue;
     if (t.wedgeFat !== undefined && !positive(t.wedgeFat)) continue;
     ends.add(t.end);
     out.push({
       id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length, ...(t.depth !== undefined ? { depth: t.depth as number } : {}), ...(t.taper !== undefined ? { taper: t.taper as number } : {}),
-      ...(wedgeKeys === 4 ? { wedges: 1 as const, wedgeDepth: t.wedgeDepth as number, wedgeKerf: t.wedgeKerf as number, wedgeSpread: t.wedgeSpread as 'width' | 'thickness' } : {}),
+      ...(wedgeKeys === 4 ? { wedges: 1 as const, wedgeDepth: t.wedgeDepth as number, wedgeKerf: t.wedgeKerf as number, ...folded } : {}),
       ...(typeof t.wedgeMaterial === 'string' && known.has(t.wedgeMaterial) ? { wedgeMaterial: t.wedgeMaterial } : {}),
       ...(t.wedgeFat !== undefined ? { wedgeFat: t.wedgeFat as number } : {}),
     });

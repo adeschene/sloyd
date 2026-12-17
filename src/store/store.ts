@@ -65,9 +65,9 @@ import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
 import { slotFaultSentence } from '../document/splineText';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
-import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
+import { addedTenonFaults, copyTenon, foldKerf, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
-import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
+import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, WEDGE_TURN_BOUND, tenonFaultText } from '../document/tenonText';
 import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
 import { newCamType, type HardwareTarget } from '../document/hardware';
 import { camPairRows } from '../document/camBolt';
@@ -3540,6 +3540,9 @@ export const useStore = create<StoreState>((set, get) => {
       if (!tenonSize(next.diameter) || !tenonSize(next.length)) return TENON_SIZE_POSITIVE;
       // Fu 449: a tenon taper as a row's (0 or absent is straight, no key).
       if (next.taper !== undefined && next.taper !== 0 && !validTaper(next.taper)) return TAPER_BOUND;
+      // Fu 1099 (h): a typed kerf turn is bounded (|a| <= 90, finite) BEFORE it is folded to its one stored form.
+      if (next.wedgeAngle !== undefined && (!Number.isFinite(next.wedgeAngle) || Math.abs(next.wedgeAngle) > 90)) return WEDGE_TURN_BOUND;
+      const kerf = next.wedgeSpread !== undefined ? foldKerf(next.wedgeSpread, next.wedgeAngle ?? 0) : undefined;
       // Every optional key by name, only when PRESENT (never `undefined`): a stretcher's typed `depth` (fu 479) and the wedge group
       // (fu 1099 (b)) ride the edit, so a diameter, length or taper edit never strips them (the depth's loss was found by reading,
       // fu 1099 (b), closed here). A partial or bad wedge group is the `wedges` fault, refused below.
@@ -3550,7 +3553,8 @@ export const useStore = create<StoreState>((set, get) => {
         ...(next.wedges !== undefined ? { wedges: next.wedges } : {}),
         ...(next.wedgeDepth !== undefined ? { wedgeDepth: next.wedgeDepth } : {}),
         ...(next.wedgeKerf !== undefined ? { wedgeKerf: next.wedgeKerf } : {}),
-        ...(next.wedgeSpread !== undefined ? { wedgeSpread: next.wedgeSpread } : {}),
+        ...(kerf ? { wedgeSpread: kerf.wedgeSpread } : {}),
+        ...(kerf?.wedgeAngle !== undefined && next.wedges !== undefined ? { wedgeAngle: kerf.wedgeAngle } : {}),
         ...(next.wedges !== undefined && next.wedgeMaterial !== undefined ? { wedgeMaterial: next.wedgeMaterial } : {}),
         ...(next.wedges !== undefined && next.wedgeFat !== undefined ? { wedgeFat: next.wedgeFat } : {}),
       };

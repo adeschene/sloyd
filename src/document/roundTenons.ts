@@ -16,11 +16,38 @@ import { EPS } from './tolerance';
  */
 export const TENON_FIELDS = {
   end: true, diameter: true, length: true, depth: true, taper: true,
-  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeMaterial: true, wedgeFat: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeAngle: true, wedgeMaterial: true, wedgeFat: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
 const REQUIRED: ReadonlySet<string> = new Set(['end', 'diameter', 'length']);
+
+/**
+ * The kerf's normal angle about the tenon's axis in RADIANS (fu 1099 (h), spec §4): in (width, thickness) section coordinates the
+ * normal sits at θ = `wedgeAngle` from +width when the kerf spreads `width`, and at θ = `wedgeAngle` + 90° when it spreads
+ * `thickness`. Needs `wedgeSpread` (a tenon without a wedge has no kerf).
+ */
+export function kerfTheta(t: Pick<RoundTenon, 'wedgeSpread' | 'wedgeAngle'>): number {
+  return ((t.wedgeAngle ?? 0) + (t.wedgeSpread === 'thickness' ? 90 : 0)) * Math.PI / 180;
+}
+
+/** Reduce degrees into (-90, 90] (a kerf is a line: θ and θ + 180° are one). */
+const lineDeg = (d: number): number => { const r = ((d + 90) % 180 + 180) % 180 - 90; return r === -90 ? 90 : r; };
+
+/**
+ * Fold any kerf direction (a spread and a finite angle in degrees) to its ONE stored form: the angle in (-45°, 45°] about
+ * whichever spread it is nearest, rounded to 0.1° BEFORE the spread is chosen, and no `wedgeAngle` key when it rounds to 0 (|angle| < 0.05; fu 1099 (h), spec §4: absent is
+ * never 0). Width 45 and thickness -45 are one kerf; exactly one of the two spreads has it in (-45, 45], so no tie rule.
+ */
+export function foldKerf(spread: 'width' | 'thickness', angle: number): { wedgeSpread: 'width' | 'thickness'; wedgeAngle?: number } {
+  // Degrees from the radians θ, ROUNDED FIRST to 0.1° (which also absorbs the radian round trip's noise at the 45° boundary),
+  // and only then choose the spread, so a stored angle is always inside (-45, 45] and a second fold changes nothing.
+  const deg = Math.round(lineDeg(kerfTheta({ wedgeSpread: spread, wedgeAngle: angle }) * 180 / Math.PI) * 10) / 10;
+  const onWidth = deg > -45 && deg <= 45;
+  const wedgeSpread = onWidth ? 'width' : 'thickness';
+  const a = Math.round(lineDeg(onWidth ? deg : deg - 90) * 10) / 10;
+  return a === 0 ? { wedgeSpread } : { wedgeSpread, wedgeAngle: a };
+}
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
 export function tenonValues(t: Omit<RoundTenon, 'id'>): string {
@@ -72,11 +99,17 @@ export function withTenons<B extends Pick<Board, 'tenons'>>(b: B, ts: readonly R
 }
 
 /** Tenons reflected along dimension `d` (round tenons spec §3.1, inv 44): a FLAG FLIP, never arithmetic. Along the length
- *  each `end` swaps and the list is re-sorted, `min` first; across the width or thickness nothing moves, so the SAME array
- *  comes back. Its own inverse. */
+ *  each `end` swaps and the list is re-sorted, `min` first. Across the width or thickness a TURNED kerf (fu 1099 (h), spec §4)
+ *  reverses its turn, `foldKerf(spread, -angle)` (which may flip the spread: width 45 becomes thickness 45); an unturned
+ *  tenon keeps its object and, with none turned, the SAME array comes back. Its own inverse. */
 export function mirrorTenons(ts: RoundTenon[], d: Dimension): RoundTenon[] {
-  if (d !== 'length') return ts;
-  return ts.map((t): RoundTenon => ({ ...t, end: t.end === 'min' ? 'max' : 'min' })).sort(byEnd);
+  if (d === 'length') return ts.map((t): RoundTenon => ({ ...t, end: t.end === 'min' ? 'max' : 'min' })).sort(byEnd);
+  if (!ts.some((t) => t.wedgeAngle !== undefined)) return ts;
+  return ts.map((t): RoundTenon => {
+    if (t.wedgeAngle === undefined || t.wedgeSpread === undefined) return t;
+    const { wedgeAngle: _a, ...rest } = t;
+    return { ...rest, ...foldKerf(t.wedgeSpread, -t.wedgeAngle) };
+  });
 }
 
 /**

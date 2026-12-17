@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import type { AngleCut, Board, RoundTenon } from './types';
 import { IMPERIAL, type Units } from '../units/length';
-import { tenonLine } from './tenonText';
+import { tenonLine, tenonWedgeWords } from './tenonText';
 
 const MM: Units = { display: 'metric-mm', precision: 16 };
 // A 2 x 2 x 20 leg; a 1" tenon 3" long at its max end (shoulder 17 on a square end).
@@ -59,5 +59,19 @@ describe('tenonLine (round tenons spec §8)', () => {
     const z: RoundTenon = { id: 'z', end: 'min', diameter: 1, length: 9 };
     expect(tenonLine(leg({ tenons: [z, a] }), a, IMPERIAL))
       .toBe('2" round tenon, 12" long — at the length max end, shoulder 8" from the other end — check: A round tenon must be narrower than the part\'s section. (and 1 more)');
+  });
+});
+
+// fu 1099 (h), wedge angle spec §9: the bench words print the signed turn.
+describe('tenonWedgeWords: the turn (fu 1099 (h))', () => {
+  const t = { id: 't', end: 'max', diameter: 1, length: 2, wedges: 1, wedgeDepth: 1, wedgeKerf: 1 / 16, wedgeSpread: 'width' } as RoundTenon;
+  const U = IMPERIAL;
+  it('no angle is today\'s words exactly', () => {
+    expect(tenonWedgeWords(t, U)).toBe(', 1 wedge kerf 1" deep, 1/16" kerf, spreading along the width \u2014 make 1 wedge per tenon');
+  });
+  it('a turn prints signed, from the spread toward the other dimension, whole degrees without .0', () => {
+    expect(tenonWedgeWords({ ...t, wedgeAngle: 34 }, U)).toBe(', 1 wedge kerf 1" deep, 1/16" kerf, spreading 34\u00b0 from the width toward the thickness \u2014 make 1 wedge per tenon');
+    expect(tenonWedgeWords({ ...t, wedgeAngle: -34 }, U)).toContain('spreading \u221234\u00b0 from the width toward the thickness');
+    expect(tenonWedgeWords({ ...t, wedgeSpread: 'thickness', wedgeAngle: 12.5 }, U)).toContain('spreading 12.5\u00b0 from the thickness toward the width');
   });
 });

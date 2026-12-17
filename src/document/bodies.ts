@@ -1,5 +1,5 @@
 import type { Board, Dimension, Region, RoundTenon } from './types';
-import { bodyTenons, builtTenons, shoulderAt, tenonSlope, tenonValues } from './roundTenons';
+import { bodyTenons, builtTenons, kerfTheta, shoulderAt, tenonSlope, tenonValues } from './roundTenons';
 import { CUT_GEOMETRY_KEYS, pocketCells, pocketEdges, type Point, type Segment } from './cuts';
 import { withMates } from './camBolt';
 import { honouredHoles, openNotch } from './holeFaults';
@@ -402,15 +402,26 @@ function buildBodies(board: Board, opts?: { events?: boolean; skipKerf?: (tenonI
  * A BUILT wedged round tenon's kerf as half-spaces (fu 1099 (b), spec §5), board-local, wood on `n·x + d ≥ 0`: `bottom` keeps the
  * root (the plane square to the length `wedgeDepth` back from the tip, the tip `length` past the shoulder along the axis),
  * `above` its complement, and `sides` the wood either side of the kerf, `wedgeKerf` wide, centred on the axis and square to
- * `wedgeSpread`. Null for an unwedged tenon.
+ * `wedgeSpread` (turned by `wedgeAngle` about the axis, `kerfTheta`; absent keeps the axis-aligned planes exactly). Null for an unwedged tenon.
  */
 function roundKerf(board: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon): { bottom: Plane; above: Plane; sides: [Plane, Plane] } | null {
   if (t.wedges === undefined || t.wedgeDepth === undefined || t.wedgeKerf === undefined || t.wedgeSpread === undefined) return null;
   const u = t.end === 'max' ? 1 : -1;
   const x = shoulderAt(board, t) + u * (t.length - t.wedgeDepth);
+  const h = t.wedgeKerf / 2;
+  if (t.wedgeAngle !== undefined) {
+    // Fu 1099 (h), spec §5: the kerf turned about the axis, its normal (0, cos θ, sin θ) through the section's centre.
+    const th = kerfTheta(t);
+    const ny = Math.cos(th), nz = Math.sin(th);
+    const m = ny * board.width / 2 + nz * board.thickness / 2;
+    return {
+      bottom: { n: [-u, 0, 0], d: u * x },
+      above: { n: [u, 0, 0], d: -u * x },
+      sides: [{ n: [0, -ny, -nz], d: m - h }, { n: [0, ny, nz], d: -(m + h) }],
+    };
+  }
   const axis = t.wedgeSpread === 'width' ? 1 : 2;
   const c = (t.wedgeSpread === 'width' ? board.width : board.thickness) / 2;
-  const h = t.wedgeKerf / 2;
   const n = (s: number): V3 => (axis === 1 ? [0, s, 0] : [0, 0, s]);
   return {
     bottom: { n: [-u, 0, 0], d: u * x },

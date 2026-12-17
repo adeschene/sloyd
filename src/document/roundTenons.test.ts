@@ -21,7 +21,7 @@ const max: RoundTenon = { id: 't2', end: 'max', diameter: 1, length: 1.5 };
 describe('round tenons: the stored form (round tenons spec §3.1)', () => {
   it('TENON_FIELDS covers every key but id', () => {
     // Every optional key too (a stretcher's typed `depth`, fu 479): a tenon carrying all of them.
-    const full: Required<RoundTenon> = { ...min, depth: 0.75, taper: 6, wedges: 1, wedgeDepth: 1, wedgeKerf: 1 / 16, wedgeSpread: 'width', wedgeMaterial: 'oak', wedgeFat: 0.25 };
+    const full: Required<RoundTenon> = { ...min, depth: 0.75, taper: 6, wedges: 1, wedgeDepth: 1, wedgeKerf: 1 / 16, wedgeSpread: 'width', wedgeAngle: 10, wedgeMaterial: 'oak', wedgeFat: 0.25 };
     expect(Object.keys(TENON_FIELDS).sort()).toEqual(Object.keys(full).filter((k) => k !== 'id').sort());
   });
   it('a typed depth tells two tenons apart; an absent one leaves the string as it was (fu 479)', () => {
@@ -36,7 +36,7 @@ describe('round tenons: the stored form (round tenons spec §3.1)', () => {
   it('the wedge keys tell two tenons apart (fu 1099 (b))', () => {
     const w: RoundTenon = { ...min, wedges: 1, wedgeDepth: 1, wedgeKerf: 1 / 16, wedgeSpread: 'width' };
     expect(sameTenon(w, min)).toBe(false);
-    for (const patch of [{ wedgeDepth: 1.0000001 }, { wedgeKerf: 0.07 }, { wedgeSpread: 'thickness' as const }, { wedgeMaterial: 'oak' }, { wedgeFat: 0.25 }]) {
+    for (const patch of [{ wedgeDepth: 1.0000001 }, { wedgeKerf: 0.07 }, { wedgeSpread: 'thickness' as const }, { wedgeAngle: 10 }, { wedgeMaterial: 'oak' }, { wedgeFat: 0.25 }]) {
       expect(sameTenon(w, { ...w, ...patch })).toBe(false);
     }
     expect(sameTenon(w, { ...w })).toBe(true);
@@ -85,6 +85,34 @@ describe('round tenons: mirrors (round tenons spec §3.1, inv 44)', () => {
   const chiral = [max];
   const two: RoundTenon[] = [min, { ...max, diameter: 0.75 }];
 
+  describe('a mirror reverses the kerf turn (fu 1099 (h), spec §4)', () => {
+    const w = { wedges: 1 as const, wedgeDepth: 1, wedgeKerf: 1 / 16 };
+    const T = (over: Partial<RoundTenon>): RoundTenon => ({ id: 't', end: 'max', diameter: 1, length: 2, ...w, wedgeSpread: 'width', ...over });
+    it('mirror along width negates and folds 45', () => {
+      expect(mirrorTenons([T({ wedgeAngle: 30 })], 'width')).toEqual([T({ wedgeAngle: -30 })]);
+      expect(mirrorTenons([T({ wedgeAngle: 45 })], 'width')).toEqual([T({ wedgeSpread: 'thickness', wedgeAngle: 45 })]);
+    });
+    it('mirror along thickness negates', () => {
+      expect(mirrorTenons([T({ wedgeSpread: 'thickness', wedgeAngle: 20 })], 'thickness')).toEqual([T({ wedgeSpread: 'thickness', wedgeAngle: -20 })]);
+    });
+    it('mirror along length keeps the turn', () => {
+      const t = T({ wedgeAngle: 30 });
+      expect(mirrorTenons([t], 'length')).toEqual([{ ...t, end: 'min' }]);
+    });
+    it('an unturned tenon keeps its object; a mirror is its own inverse', () => {
+      const a = T({}), b = T({ id: 'u', end: 'min', wedgeAngle: -12.5 });
+      const out = mirrorTenons([b, a], 'width');
+      expect(out[1]).toBe(a);
+      expect(mirrorTenons(out, 'width')).toEqual([b, a]);
+      const c = T({ wedgeAngle: 45 });
+      expect(mirrorTenons(mirrorTenons([c], 'width'), 'width')).toEqual([c]);
+    });
+    it('lowerTenons round-trips a turned tenon to the stored object', () => {
+      const stored = [T({ wedgeAngle: 30 })];
+      const draft = { tenons: mirrorTenons(stored, 'width') };
+      expect(lowerTenons(stored, draft, 'width').tenons).toBe(stored);
+    });
+  });
   it('mirrorTenons twice is the identity', () => {
     const once = mirrorTenons(chiral, 'length');
     expect(once.map((t) => t.end)).toEqual(['min']);

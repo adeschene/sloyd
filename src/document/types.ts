@@ -565,6 +565,12 @@ export interface RoundTenon {
   wedgeDepth?: number;
   wedgeKerf?: number;
   wedgeSpread?: 'width' | 'thickness';
+  /**
+   * The kerf turned about the tenon's axis (fu 1099 (h), wedge angle spec §4, schema 73): degrees in (-45, 45] from `wedgeSpread`'s
+   * own direction, stored to 0.1°. Absent — never 0 — means square to the spread; only beside the wedge group. The loader folds
+   * any angle to this form (`foldKerf`).
+   */
+  wedgeAngle?: number;
   /** The wedge's picked wood and typed fat end, as a rect tenon's (fu 1053): only on a wedged tenon; absent: the part's own, Auto. */
   wedgeMaterial?: string;
   wedgeFat?: number;

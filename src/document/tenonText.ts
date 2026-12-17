@@ -50,6 +50,14 @@ export function tenonFaultText(f: TenonFault): string {
 export const WEDGE_SPREAD_LABEL = 'Wedge spreads along';
 export const WEDGE_SPREAD_OPTION = { width: 'The width', thickness: 'The thickness' } as const;
 
+/** Fu 1099 (h) (wedge angle spec §4, approved): the refusal of a typed turn outside the bound. */
+export const WEDGE_TURN_BOUND = 'Type a turn between \u221290\u00b0 and 90\u00b0.';
+
+/** Fu 1099 (h) (wedge angle spec §9, approved): the turn field's label, the button and the note when the kerf is already square. */
+export const WEDGE_TURN_LABEL = 'Wedge turned';
+export const squareButtonText = (receiver: string) => `Square to ${receiver}'s grain`;
+export const squareNoteText = (receiver: string) => `Square to ${receiver}'s grain.`;
+
 /** Fu 1099 (b) (wedged round tenons spec §9, approved): a wedged round tenon whose wedge spreads across its through receiver's grain. */
 export const roundWedgeAcrossGrainNote = (receiver: string) =>
   `This wedge spreads across ${receiver}'s grain and could split it — turn it to spread along the grain, or check ${receiver}'s grain.`;
@@ -81,7 +89,12 @@ export function tenonTaperWords(t: RoundTenon, units: Units): string {
  *  wedge per tenon`; empty for an unwedged tenon. THE one home of the string (inv 19). */
 export function tenonWedgeWords(t: RoundTenon, units: Units): string {
   if (t.wedges === undefined || t.wedgeDepth === undefined || t.wedgeKerf === undefined || t.wedgeSpread === undefined) return '';
-  return `, 1 wedge kerf ${formatLength(t.wedgeDepth, units)} deep, ${formatLength(t.wedgeKerf, units)} kerf, spreading along the ${t.wedgeSpread} — make 1 wedge per tenon`;
+  // Fu 1099 (h) (spec §9): a turned kerf prints the SIGNED turn as the Wedge turned field shows it (U+2212 minus), from the
+  // spread's own dimension toward the other; absent or 0 is today's words.
+  const a = t.wedgeAngle ?? 0;
+  const way = a === 0 ? `along the ${t.wedgeSpread}`
+    : `${a < 0 ? '\u2212' : ''}${taperAngleText(Math.abs(a))} from the ${t.wedgeSpread} toward the ${t.wedgeSpread === 'width' ? 'thickness' : 'width'}`;
+  return `, 1 wedge kerf ${formatLength(t.wedgeDepth, units)} deep, ${formatLength(t.wedgeKerf, units)} kerf, spreading ${way} — make 1 wedge per tenon`;
 }
 
 /** A round tenon's diameter `v` (its shoulder's, or a tapered one's tip) as printed: THE one home for the bench line, the Plans

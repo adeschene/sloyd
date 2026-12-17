@@ -597,6 +597,7 @@ function fitTop(seat: Board, leg: Board, diameter: number, units: Units, name: s
   // Fu 1099 (b): the old tenon's wedge rides the re-fit (the kerf is judged against the new length by `tenonFaults`).
   const wedge = old && old.wedges !== undefined ? {
     wedges: old.wedges, wedgeDepth: old.wedgeDepth, wedgeKerf: old.wedgeKerf, wedgeSpread: old.wedgeSpread,
+    ...(old.wedgeAngle !== undefined ? { wedgeAngle: old.wedgeAngle } : {}),
     ...(old.wedgeMaterial !== undefined ? { wedgeMaterial: old.wedgeMaterial } : {}), ...(old.wedgeFat !== undefined ? { wedgeFat: old.wedgeFat } : {}),
   } : {};
   return { ...lv, tenons: [...tenonsOf(leg).filter((t) => t.end !== 'max'), { ...top, ...wedge }] };

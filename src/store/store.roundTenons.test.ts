@@ -6,7 +6,7 @@ import { sharedOf } from '../document/links';
 import { toWorld } from '../document/snapPoints';
 import { builtTenons, tenonFaults } from '../document/roundTenons';
 import { holeFaults } from '../document/holeFaults';
-import { TENON_END_FIXED, TENON_END_TAKEN, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
+import { TENON_END_FIXED, TENON_END_TAKEN, TENON_SIZE_POSITIVE, WEDGE_TURN_BOUND, tenonFaultText } from '../document/tenonText';
 import type { Board, RoundTenon, Shape, SloydDocument, StoredBoard } from '../document/document';
 
 /**
@@ -290,5 +290,62 @@ describe('a hole added after the tenon (final review M2, ruling TFa; inv 58: a l
     expect(tenonFaults(b, b.tenons![0]!)).toEqual([{ kind: 'meets-feature', feature: 'hole' }]);
     expect(builtTenons(b)).toEqual([]);
     expect(s().past.length).toBe(1);
+  });
+});
+
+describe('the kerf turn through updateTenon (fu 1099 (h), spec §4)', () => {
+  const W = { wedges: 1 as const, wedgeDepth: 0.75, wedgeKerf: 0.0625 };
+  const wedged = (extra: Partial<RoundTenon> = {}): RoundTenon => ({ id: 't', end: 'max', diameter: 1, length: 1.5, ...W, wedgeSpread: 'width', ...extra });
+  const start = (t: RoundTenon) => setup({ ...createDocument('T'), boards: [rung({ tenons: [t] })] });
+  const cur = () => stored().tenons![0]!;
+  it('a diameter edit keeps the turn', () => {
+    const t = wedged({ wedgeAngle: 20 });
+    start(t);
+    expect(s().updateTenon('r', 't', { ...bare(t), diameter: 0.875 })).toBeNull();
+    expect(cur()).toEqual({ ...t, diameter: 0.875 });
+  });
+  it('typing 60 from the width stores thickness -30', () => {
+    const t = wedged();
+    start(t);
+    expect(s().updateTenon('r', 't', { ...bare(t), wedgeAngle: 60 })).toBeNull();
+    expect(cur()).toEqual({ ...t, wedgeSpread: 'thickness', wedgeAngle: -30 });
+  });
+  it('the same folded turn is a no-op (no undo entry)', () => {
+    const t = wedged({ wedgeSpread: 'thickness', wedgeAngle: -30 });
+    start(t);
+    expect(s().updateTenon('r', 't', { ...bare(wedged()), wedgeAngle: 60 })).toBeNull();
+    expect(s().past.length).toBe(0);
+    expect(cur()).toEqual(t);
+  });
+  it('95 and non-finite are refused with WEDGE_TURN_BOUND, nothing changed', () => {
+    const t = wedged();
+    start(t);
+    expect(WEDGE_TURN_BOUND).toBe('Type a turn between \u221290\u00b0 and 90\u00b0.');
+    expect(s().updateTenon('r', 't', { ...bare(t), wedgeAngle: 95 })).toBe(WEDGE_TURN_BOUND);
+    expect(s().updateTenon('r', 't', { ...bare(t), wedgeAngle: -91 })).toBe(WEDGE_TURN_BOUND);
+    expect(s().updateTenon('r', 't', { ...bare(t), wedgeAngle: NaN })).toBe(WEDGE_TURN_BOUND);
+    expect(s().past.length).toBe(0);
+    expect(cur()).toEqual(t);
+    expect(s().updateTenon('r', 't', { ...bare(t), wedgeAngle: 90 })).toBeNull(); // the bound itself is allowed
+    expect(cur()).toEqual({ ...t, wedgeSpread: 'thickness' });
+  });
+  it('clearing the wedge removes the turn', () => {
+    const t = wedged({ wedgeAngle: 20 });
+    start(t);
+    expect(s().updateTenon('r', 't', { ...bare(t), wedges: undefined, wedgeDepth: undefined, wedgeKerf: undefined, wedgeSpread: undefined, wedgeAngle: undefined })).toBeNull();
+    expect(Object.keys(cur())).toEqual(['id', 'end', 'diameter', 'length']);
+  });
+  it('a turn without the wedge group is not stored', () => {
+    const t: RoundTenon = { id: 't', end: 'max', diameter: 1, length: 1.5 };
+    start(t);
+    expect(s().updateTenon('r', 't', { ...bare(t), wedgeAngle: 20 })).toBeNull();
+    expect(Object.keys(cur())).toEqual(['id', 'end', 'diameter', 'length']);
+  });
+  it('0 writes no key', () => {
+    const t = wedged({ wedgeAngle: 20 });
+    start(t);
+    expect(s().updateTenon('r', 't', { ...bare(t), wedgeAngle: 0 })).toBeNull();
+    expect('wedgeAngle' in cur()).toBe(false);
+    expect(cur().wedgeSpread).toBe('width');
   });
 });

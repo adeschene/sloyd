@@ -1,4 +1,4 @@
-import { materialKind, type BandType, type Board, type Dimension, type FlatDocument, type Mortise, type RectTenon, type SloydDocument } from './types';
+import { materialKind, type BandType, type Board, type Dimension, type FlatDocument, type Mortise, type RectTenon, type RoundTenon, type SloydDocument } from './types';
 import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
@@ -8,7 +8,8 @@ import { toWorld } from './snapPoints';
 import type { Hole } from './holes';
 import { TOUCH } from './checkTolerances';
 import { tenonJoints } from './tenonJoints';
-import { add, cross, dot, sub } from './vec';
+import { add, cross, dot, scale, sub } from './vec';
+import { foldKerf, kerfTheta } from './roundTenons';
 import { EPS } from './tolerance';
 
 /**
@@ -364,7 +365,9 @@ function worldDirOf(b: Board, d: Dimension): V3 {
  * THE wedge-grain rule (fu 752; through spec §4.2, §11): a wedged tenon's wedges spread along its WIDTH (its part's width
  * dimension), which on a plumb leg presses the mortise's end-grain walls; spreading nearer ACROSS the receiver's grain than along
  * it (|cos| below √½: the nearer axis, so a few degrees of splay never fire it) risks a split. Only a SOLID receiver
- * (`materialKind`): a sheet good's veneer direction is not a splitting grain. Directions are world, the lean composed.
+ * (`materialKind`): a sheet good's veneer direction is not a splitting grain. Directions are world, the lean composed. A ROUND tenon's note
+ * does not come through here: `roundWedgeGrainRisks` tests the TURNED kerf (`kerfTheta`) against the grain projected across the tenon
+ * (`grainAcross`, spec §7).
  */
 function wedgesAcrossGrain(tenonPart: Board, receiver: Board, spread: Dimension = 'width'): boolean {
   if (materialKind(receiver.material) !== 'solid') return false;
@@ -383,21 +386,55 @@ export function roundWedgeGrainRisks(boards: readonly Board[]): Map<string, numb
     const b = boards[j.b]!;
     const row = b.holes.find((r) => r.id === j.row);
     if (!t || !row || t.wedgeSpread === undefined || row.depth !== 'through') continue;
-    if (wedgesAcrossGrain(a, b, t.wedgeSpread)) out.set(relationKey(a.id, t.id), j.b);
+    // The grain across the tenon, normalised (`grainAcross`): a kerf squared by `wedgeSquareTo` is never "across" it.
+    const f = materialKind(b.material) === 'solid' ? grainAcross(a, b) : null;
+    const th = kerfTheta(t);
+    if (f && Math.abs((Math.cos(th) * f.w + Math.sin(th) * f.h) / f.n) < Math.SQRT1_2 - EPS) out.set(relationKey(a.id, t.id), j.b);
   }
   return out;
 }
 
-/** The spread a NEW wedge on `t` takes (fu 1099 (b), spec §9): when `t` is seated in a THROUGH hole of a SOLID part, the dimension
- *  of `part` nearer that part's grain (the wedge then presses end grain, never splits it; width on a tie); else the width. */
-export function wedgeSpreadFor(boards: readonly Board[], part: Board, t: { id: string }): 'width' | 'thickness' {
+/** The seated THROUGH SOLID receiver of round tenon `t` of `part`, and the grain across the tenon (fu 1099 (h), spec §6): the
+ *  receiver's board index, the part's width and thickness in world, and `g⊥ = g − (g·x)x` (g the receiver's grain, x the tenon's
+ *  axis, the part's length) expressed as `w = g⊥·W`, `h = g⊥·T`. Null: unseated, not through, not solid, or the grain along the
+ *  tenon (|g⊥| below 1e-6, an end-grain receiver). */
+function squareFrame(boards: readonly Board[], part: Board, t: { id: string }): { receiver: number; w: number; h: number } | null {
   const i = boards.findIndex((b) => b.id === part.id);
   const j = i < 0 ? undefined : tenonJoints({ boards } as unknown as FlatDocument).find((x) => x.a === i && x.tenon === t.id);
   const b = j && boards[j.b]!;
   const row = j && b!.holes.find((r) => r.id === j.row);
-  if (!b || !row || row.depth !== 'through' || materialKind(b.material) !== 'solid') return 'width';
-  const g = worldDirOf(b, b.grain);
-  return Math.abs(dot(worldDirOf(part, 'thickness'), g)) > Math.abs(dot(worldDirOf(part, 'width'), g)) + EPS ? 'thickness' : 'width';
+  if (!j || !b || !row || row.depth !== 'through' || materialKind(b.material) !== 'solid') return null;
+  const f = grainAcross(part, b);
+  return f && { receiver: j.b, w: f.w, h: f.h };
+}
+
+/** THE projection of a receiver's grain across a round tenon (fu 1099 (h)): `g⊥ = g − (g·x)x` (x the tenon part's length in
+ *  world), as `w = g⊥·W`, `h = g⊥·T`, and `n = |g⊥|`. Null when the grain runs along the tenon (|g⊥| below 1e-6). */
+function grainAcross(part: Board, receiver: Board): { w: number; h: number; n: number } | null {
+  const g = worldDirOf(receiver, receiver.grain);
+  const x = worldDirOf(part, 'length');
+  const gp = sub(g, scale(x, dot(g, x)));
+  const n = Math.hypot(gp[0], gp[1], gp[2]);
+  return n < 1e-6 ? null : { w: dot(gp, worldDirOf(part, 'width')), h: dot(gp, worldDirOf(part, 'thickness')), n };
+}
+
+/** The kerf a NEW wedge on round tenon `t` takes, and what "Square to the grain" writes (fu 1099 (h), spec §6): the kerf's spread
+ *  direction along the receiver's grain as seen across the tenon, θ = atan2(h, w) from the part's width toward its thickness,
+ *  folded (`foldKerf`, so a plumb leg gets the nearer dimension and no angle). Null: unseated, not through, not solid, or the
+ *  grain along the tenon; a caller falls back to the width. */
+export function wedgeSquareTo(boards: readonly Board[], part: Board, t: { id: string }): { wedgeSpread: 'width' | 'thickness'; wedgeAngle?: number } | null {
+  const f = squareFrame(boards, part, t);
+  return f && foldKerf('width', Math.atan2(f.h, f.w) * 180 / Math.PI);
+}
+
+/** How far round tenon `t`'s stored kerf is from square to its receiver's grain: degrees, modulo 180° (a kerf is a line), in
+ *  [0, 90], with the receiver's board index. Null when `wedgeSquareTo` is. */
+export function kerfOffSquare(boards: readonly Board[], part: Board, t: RoundTenon): { receiver: number; off: number } | null {
+  const f = squareFrame(boards, part, t);
+  if (!f) return null;
+  const d = (kerfTheta(t) - Math.atan2(f.h, f.w)) * 180 / Math.PI;
+  const r = ((d % 180) + 180) % 180;
+  return { receiver: f.receiver, off: Math.min(r, 180 - r) };
 }
 
 /** Every WEDGED tenon of `boards` seated (`mortiseJointsOf`, THE recogniser; never by proximity) in a THROUGH mortise whose

@@ -1,6 +1,6 @@
 # Sloyd — a wedge kerf turned to the receiver's grain (fu 1099 (h)) — design
 
-2026-12-17. Status: DRAFT (builder check done; awaiting the user's approval). Picked by the user from Claude's list ("1099 (h) kerf angle
+2026-12-17. Status: BUILT 2026-12-17 on branch `wedge-angle-1099h` (not merged or deployed); words approved as written. Picked by the user from Claude's list ("1099 (h) kerf angle
 (Recommended)"), approach "Store an angle" chosen by the user over a derived kerf and a words-only fix.
 
 ## 1. The problem
@@ -8,7 +8,8 @@
 A wedged round tenon (fu 1099 (b), schema 72) stores `wedgeSpread: 'width' | 'thickness'`, the part's own dimension the wedge
 spreads the tenon along; `roundKerf` (`bodies.ts`) cuts the kerf slab square to that axis. On a leg whose section sits turned in
 plan (the splayed stool, `docs/browser-verification-wedged-round-tenons.md`), the default spread runs 33.5° off the seat's grain
-and the other 123.5°: neither choice squares the kerf to the grain, so the model draws, and the bench line instructs, a kerf
+in plan and the other 123.5° (measured at build: ACROSS the tenon the default kerf is 34.3° off square, the 33.5° being the leg
+section's plan-view turn): neither choice squares the kerf to the grain, so the model draws, and the bench line instructs, a kerf
 that is not the one a chairmaker cuts. (The grain note, fu 752's `|cos| < √½` rule, stays silent at 33.5°: by design.)
 
 **Why it matters:** the wedge's job is to spread the tenon toward the receiver's END grain; any turn off that puts some of the
@@ -32,8 +33,8 @@ spread across the grain, where it splits. The drawing and the bench line should 
   re-squaring automatically when the seat or leg moves (a stored value never follows another part, inv 1).
 - **Anti-goals:** a project saved at 72 changing on load (absent angle = today's kerf exactly); a kerf that moves when the
   receiver moves; any change to the wedge's size or the cut list's Wedges block (the wedge blank, `wedges.ts`, reads the
-  tenon's diameter at the kerf bottom, never the angle). Weight MAY change with the angle on an angle-cut tip, and that is
-  right (§8).
+  tenon's diameter at the kerf bottom, never the angle). Weight is angle-independent unless the tip cut reaches the kerf
+  bottom (§8, measured).
 
 ## 4. The stored field (schema 73)
 
@@ -90,8 +91,8 @@ default). When `t` is seated (`tenonJoints`, never by proximity) in a THROUGH ho
 1. `g` = `R`'s grain direction in world (`worldDirOf(R, R.grain)`), `x` = the tenon's axis in world (the part's length).
 2. `g⊥ = g − (g·x)x`, the grain as seen across the tenon. If `|g⊥|` is below 1e-6 (grain along the tenon: an end-grain
    receiver), there is no square: return null.
-3. `w = g⊥·W`, `h = g⊥·T` (the part's width and thickness in world). The spread is the nearer one (`|w| ≥ |h|` → width, a tie
-   to width as today), and the angle is the turn from it toward the other, folded into (−45°, 45°] — so the chosen spread is
+3. `w = g⊥·W`, `h = g⊥·T` (the part's width and thickness in world). The spread is the nearer one (`|w| ≥ |h|` → width, ties
+   fold per `foldKerf`), and the angle is the turn from it toward the other, folded into (−45°, 45°] — so the chosen spread is
    always the nearer dimension and the angle small. Rounded to 0.1°; under 0.05° stored absent.
 
 Returns `{ spread, angle }` or null. Uses: (a) **adding a wedge** takes it (null → `width`, no angle: today's fallback);
@@ -111,11 +112,9 @@ threshold, same words (fu 1099 (b), §9 item 3). The rect tenon's path unchanged
 
 ## 8. Cut list, weight, bench line
 
-- Cut list: unchanged (the wedge blank does not read the angle). Weight: `roundKerfWood` measures the kerf's real wood
-  (`bodies.ts`, bodies built from the angle-cut cells), so on a SQUARE tip it is the same at any angle (within the 48-facet
-  hull's tolerance, measured and stated by the builder) and on an ANGLE-CUT tip (a splayed leg's top cut level) it changes
-  with the angle: physics, and correct (`wedges.ts`: the fill is exact whatever the tip's angle). Tests: square tip equal at 0°
-  and 30°; an angle-cut tip's kerf wood equals an independent measure at 30° (not equal to 0°).
+- Cut list: unchanged (the wedge blank does not read the angle). Weight (corrected at build, measured): `roundKerfWood` is
+  angle-independent on a SQUARE tip AND on any planar tip cut that does not reach the kerf bottom (a linear tilt over a
+  centrally symmetric slab); it changes with the angle only when the cut reaches into the kerf's depth. Tests pin both.
 - Bench line (`tenonWedgeWords`, THE one home, inv 19) stays part-local (it takes no receiver): today's words at 0°; turned,
   the spread words become `, spreading 34° from the width toward the thickness` (whole degrees; sub-degree turns print to 0.1°
   as `taperAngleText` does). Claude's call: naming the seat here would make the string depend on another part and on links.
@@ -133,7 +132,7 @@ threshold, same words (fu 1099 (b), §9 item 3). The rect tenon's path unchanged
 
 Loader (carry, drop out-of-range / NaN / orphan key, v72→73 refusal pin), store (`updateTenon` and Fit seat keep it, clear
 removes it, 0 never written), mirror (negate, the ±90 fold, length mirror keeps), bodies (0° bit-identical; 90° from width =
-thickness kerf; kerf at 30° cut where expected; convex), `wedgeSquareTo` (the splayed stool fixture: 33.5° today → square after;
+thickness kerf; kerf at 30° cut where expected; convex), `wedgeSquareTo` (the splayed stool fixture: 34.3° across the tenon today (33.5° the plan-view turn) → square after;
 end-grain receiver null; a sheet good null; unseated null; the fold; `foldKerf` at ±45°, 60°, −90°, 90°; the select
 clearing the angle), grain note on the turned direction, cut list and weight
 unchanged (§8), bench words. Every test mutated (CLAUDE.md). Browser on dev (the user's Chrome): the splayed stool from the

@@ -9959,3 +9959,14 @@ Plans and the section on a STRAIGHT wedged tenon (a path only tapered tenons too
 edge (no cycle), and the spec's part-diagram claim (it draws no kerf; spec corrected, residue (i)). Measured on the splayed stool:
 the leg's section sits rotated in plan, so the default spread runs 33.5° off the seat's grain and the other choice 123.5°; residue
 (h). 29 mutations, 28 red, one equivalent; browser 7/7; full suite 774 / 21095 + 3 todo. Schema 72: no free rollback.
+
+### 2026-12-17 — a wedge's kerf turned about its axis (fu 1099 (h); BUILT on `wedge-angle-1099h`, not merged, SCHEMA 73)
+
+The user picked it from Claude's list ("1099 (h) kerf angle (Recommended)"), approach "Store an angle", words approved as written.
+A wedged round tenon gains `wedgeAngle?` (degrees, folded into (−45°, 45°] by `foldKerf`, rounded to 0.1° before the spread is
+chosen; no key at 0); `kerfTheta` is the one reader of the kerf's direction and `roundKerf` turns the slab by it, absent angle =
+the old planes exactly. A mirror along width or thickness reverses the turn. `wedgeSquareTo` (replacing `wedgeSpreadFor`) squares
+the default to the seated through receiver's grain; the panel gets `Wedge turned` and `Square to {Seat}'s grain`. Two corrections
+by measurement: the splayed stool's default kerf is 34.3° off square ACROSS the tenon (the (b) records' 33.5° was the leg
+section's plan-view turn), and the spec's weight claim was wrong: `roundKerfWood` is angle-independent on a square tip and on any
+planar tip cut that does not reach the kerf bottom, changing only when the cut reaches the kerf's depth. Schema 73: no free rollback.
