@@ -93,6 +93,8 @@ describe('drawbore pins on the part diagram (fu 1105)', () => {
     expect(view(b, 'width|max').holes.map((x) => x.row)).toEqual(['pin:n']);
   });
 
+  // A regression guard, not a proof (final review): `cutEntry` takes only a blind bore on the length axis, so no pin reaches the
+  // slid-ellipse branch today; this pins the plain circle should that change.
   it('a pin on a mitred tenon end is a plain circle, not a slid cut-entry ellipse', () => {
     const miter: AngleCut = { id: 'a', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [3, 0.5]] };
     const b = apron(PIN, { angleCuts: [miter] });
@@ -104,6 +106,7 @@ describe('drawbore pins on the part diagram (fu 1105)', () => {
     expect(c[0]).toEqual({ row: 'pin:t', index: 0, h: h!.centre[0], v: h!.centre[1], r: 0.125 });
   });
 
+  // A regression guard (final review): `openNotch` needs `h.open`, which no pin carries.
   it('a round-ended tenon\'s pin is never drawn as an open notch', () => {
     const b = apron({ ...PIN, ends: 'round' });
     expect(pinHoles(b)).toHaveLength(1);
