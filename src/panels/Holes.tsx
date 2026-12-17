@@ -81,12 +81,11 @@ function cleanTaper(r: HoleRow): HoleRow {
   return rest;
 }
 /** A point key is stored only as `true` or `'brad'` (pointed bottoms spec §3, brad-point spec §2): Flat patches it to
- *  undefined, and the row is written without the key; likewise a 118° twist point's `pointAngle` (bit angle spec §6, fu 1082). */
+ *  undefined, and the row is written without the key. (An undefined `pointAngle` the store drops itself: `pointAngled`, fu 1082.) */
 function cleanPoint(r: HoleRow): HoleRow {
-  let out = r;
-  if (out.point === undefined) { const { point: _p, ...rest } = out; out = rest; }
-  if (out.pointAngle === undefined) { const { pointAngle: _a, ...rest } = out; out = rest; }
-  return out;
+  if (r.point !== undefined) return r;
+  const { point: _p, ...rest } = r;
+  return rest;
 }
 /** The Bottom select's value for a row, and the row's point keys for a value (bit angle spec §6, fu 1082, labels approved). */
 type BottomValue = 'flat' | 'pointed' | 'pointed135' | 'pointed90' | 'brad';

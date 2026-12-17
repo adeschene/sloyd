@@ -56,7 +56,7 @@ The Bottom select (shown where a point is used) gains two options; the row write
 - Pointed (spotting bit, 90°)
 - Brad point
 
-`cleanPoint` drops an undefined `pointAngle` key as it drops an undefined `point`.
+An undefined `pointAngle` (118° or Flat chosen) is dropped by the store (`pointAngled`), so `cleanPoint` is unchanged.
 
 ## 7. Words
 
