@@ -2527,22 +2527,35 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     tenon's `pinDiameter`, `pinAt` (from the shoulder toward the tip) and `pinAcross` (`'width'` or `'thickness'` of its own part;
     all three or none, else the loader drops the TENON), and the socket row's `pinDiameter`, `pinAt` (along the bit from the row's
     own mouth), `pinAcross` (a dimension, never the row's face) and `pinFrom` (all four or none, else the loader drops the ROW).
+    A STAKED pin (fu 1106, staked pins spec, schema 76): the row may store `pinDepth` (a STOPPED bore from its `pinFrom` face;
+    absent = right through; finite and positive, else the loader drops the ROW), and the tenon `pinTurn`/`pinTilt` (degrees: turned
+    about its axis from `pinAcross` toward the other section dimension, then tilted toward the tip; `pinTurn` in (−45, 45],
+    |`pinTilt`| < 45, else the loader drops the TENON; zero is ABSENT, so every square pin is byte-identical). `tenonPinDir` is the
+    ONE reader of the direction; `foldPin` the ONE stored form of a pin LINE (a mirror flips signs and refolds, inv 44).
     The tenon's bore is `roundPinHole` (through, `roundMouths`: clipped to the round stock, so it carries no rim line, no stock
     probe and no mouth snap point in the viewport; on Plans its rims and wall ends are moved along the pin onto the tenon's round
-    surface by `roundMouthOnSurface`, the true saddle mouths, fu 1110 (a)) and is judged ONLY by `roundPinFaults` (`leaves-tenon`: within the tenon's reach, a wedge's
-    kerf and a mitered tip read at the bore's two mouth points; `too-wide`); the socket's is `socketPinHole`, judged ONLY by
-    `socketPinFaults` (`socketPins.ts`: `not-plain`, `tilted`, `bad-axis`, `leaves-socket`, `too-wide`, `meets`; `meets` reads a
-    tenon pin's bore on the same part too, round or rect, fu 1110 (c)). Two tenons in one world socket row refuse a pin in words
+    surface by `roundMouthOnSurface`, the true saddle mouths, fu 1110 (a); an oblique bore keeps the `Hole` contract, its bit along
+    the pin, and its mouths are moved ALONG THE BORE, fu 1106) and is judged ONLY by `roundPinFaults` (`leaves-tenon`: within the
+    tenon's reach, a wedge's kerf and a mitered tip read at the bore's two mouth points, an oblique pin by its extent along the axis,
+    `R·|tan tilt| + r·cos tilt`; `too-wide`); the socket's is `socketPinHole`, judged ONLY by `socketPinFaults` (`socketPins.ts`:
+    `not-plain`, `bad-axis`, `leaves-socket` (on a tilted socket by the pin's extent `r / sin θ` along the bit), `too-wide`,
+    `stops-short` (a stopped pin must reach `socketPinFarWall` + one pin diameter), `breaks-out` (`MIN_PIN_SKIN` past its tip),
+    `meets`; `tilted` retired by fu 1106; `meets` reads a tenon pin's bore on the same part too, round or rect, fu 1110 (c)). Two tenons in one world socket row refuse a pin in words
     that name the other (`ROUND_PIN_SHARED_SOCKET`, fu 1110 (b)). A pinned or drawbored round joint's PEG (fu 1108, schema 75) is
     derived in `pegsOf` (`pegs.ts`, one per joint, never stored), of the socket row's `pegMaterial` (a solid wood, written by
     `roundPinPlan` on every member row) else the socketed part's wood.
     **PROHIBITION: never judge a pin fault inside `tenonFaults`, `holeFaults` or `seatedIn`.** A pin never unseats, faults or reshapes its joint;
     a faulted pin is not gathered (`pinHoles`) and is noted in the part's line. The joint's pin is `roundPin` (`tenonJoints.ts`),
-    measured in the WORLD: `pinned` (coaxial), `drawbored` (straight tenons only, the socket's bore `0 < draw ≤ MAX_DRAW` (1/8")
-    farther from the shoulder along the axis), `misaligned` (anything else, a fault on either half included) or `half`. The ONE
+    measured in the WORLD between the bore LINES (fu 1106): `pinned` (coaxial), `drawbored` (straight SQUARE pins only, the
+    socket's bore `0 < draw ≤ MAX_DRAW` (1/8") farther from the shoulder along the axis; an oblique pin takes no draw),
+    `misaligned` (anything else, a fault on either half included) or `half`. The ONE
     writer is `setRoundPin` over `roundPinPlan` (`roundPinPlan.ts`): the CLOSURE over shared storage, the TARGET joint deciding,
     every other member worked through the world (a mirrored-side inconsistency is caught by re-reading every member and refused);
-    a leaning part, a tilted socket, a draw out of bound or on a reamed joint, and any ADDED pin fault refuse the whole action.
+    a pin within 45° of the socket's axis (`ROUND_PIN_SQUARE`), a draw out of bound, on a reamed joint or on an oblique pin
+    (`ROUND_PIN_OBLIQUE_DRAW`), a shared tenon whose one bore lands along no dimension of another member's socket part
+    (`ROUND_PIN_TWO_PLACES`), and any ADDED pin fault refuse the whole action. Each member row stores its OWN `pinDepth` (the
+    target's typed depth; every other row the target's bearing past its own far wall, snapped up to the grid). A leaning part's
+    pins are not carried by a lean, turn or move edit (they misalign and read so; fu 1106 K11).
     Carry: `TENON_FIELDS`/`HOLE_FIELDS`; a mirror flips a row's `pinFrom` along its `pinAcross` (the tenon's pin is symmetric
     through its axis); every re-bore and re-fit (`legSockets.ts`, Fit again) keeps the pin keys of what it replaces
     (`socketPinKeys`, `tenonPinKeys`); `updateTenon` keeps them; Refine keeps a pinned part whole (`keptWhole`).

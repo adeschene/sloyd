@@ -122,3 +122,19 @@ function level(b: Board): Board {
   if (typeof q === 'string') throw new Error(q);
   return { ...b, length: q.length, position: q.position, angleCuts: q.angleCuts };
 }
+
+describe('re-pinning a misaligned staked joint (K11; found in the browser check)', () => {
+  it('the view reports no draw on a joint that takes none, so re-picking the shown pin re-pins it', () => {
+    const d = defaultRoundPin(doc, leg(doc).id, tid, IMPERIAL)!;
+    const pinned = roundPinPlan(doc, leg(doc).id, tid, d) as SloydDocument;
+    // The leg's tenon pin moved 1/32" along the axis: what a changed rake leaves behind.
+    const moved = mapWorld(pinned, (ws) => ws.map((b) => (b.name === 'Front right' || b.name === 'Back left'
+      ? { ...b, tenons: (b.tenons ?? []).map((t) => (t.pinAt !== undefined ? { ...t, pinAt: t.pinAt + 1 / 32 } : t)) } : b)));
+    const v = roundPinView(moved, leg(moved).id, tid)!;
+    expect(v.state).toEqual({ state: 'misaligned' });
+    expect(v.stored!.draw).toBe(0);
+    const again = roundPinPlan(moved, leg(moved).id, tid, v.stored!);
+    expect(typeof again).not.toBe('string');
+    expect(roundPinView(again as SloydDocument, leg(moved).id, tid)!.state).toEqual({ state: 'pinned' });
+  });
+});

@@ -390,6 +390,10 @@ export function roundPinView(doc: SloydDocument, tenonPartId: string, tenonId: s
   if (c === null || typeof c === 'string') return null;
   const { a, t, b, r } = halves(c, c.members[0]!);
   const reamed = t.taper !== undefined || r.taper !== undefined;
-  return { stored: currentRoundPin(doc, tenonPartId, tenonId), state: roundPin(a, t, b, r), reamed,
-    noDraw: reamed || obliqueJoint(doc, tenonPartId, tenonId), sides: roundPinSides(doc, tenonPartId, tenonId), socketMaterial: b.material };
+  const noDraw = reamed || obliqueJoint(doc, tenonPartId, tenonId);
+  // A joint that takes no draw shows its pin with none (fu 1106 K11, found in the browser check): a misaligned staked or reamed
+  // joint's derived offset is not a draw, and carrying it into a re-pick would refuse the re-pin.
+  const stored = currentRoundPin(doc, tenonPartId, tenonId);
+  return { stored: stored !== null && noDraw ? { ...stored, draw: 0 } : stored, state: roundPin(a, t, b, r), reamed,
+    noDraw, sides: roundPinSides(doc, tenonPartId, tenonId), socketMaterial: b.material };
 }
