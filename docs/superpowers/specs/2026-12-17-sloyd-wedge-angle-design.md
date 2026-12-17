@@ -37,8 +37,10 @@ spread across the grain, where it splits. The drawing and the bench line should 
 
 ## 4. The stored field (schema 73)
 
-On `RoundTenon`: **`wedgeAngle?: number`** — degrees, the kerf's turn about the tenon's axis FROM the `wedgeSpread` dimension
-TOWARD the other section dimension (width → thickness, or thickness → width), in **(−90, 90]**. Absent = 0 (the store never
+On `RoundTenon`: **`wedgeAngle?: number`** — degrees, the kerf's turn about the tenon's axis away from the `wedgeSpread`
+dimension, ONE handedness for both spreads: positive turns +width toward +thickness, and +thickness toward −width (a rotation
+of the section, so the fold below is a plain modulo; corrected at planning: the draft's "toward the other" was a reflection
+and broke the fold at ±45°). Absent = 0 (the store never
 writes 0, as `taper`). Only on a wedged tenon (with the four wedge keys); stored to 0.1°.
 
 **One stored form per kerf (Claude's call, builder check).** Spread `width` at 90° and `thickness` at 0° are the same kerf, and
@@ -69,16 +71,16 @@ spreads along`** clears the angle (the select means "spread along this dimension
 
 ## 5. Geometry
 
-`roundKerf`: the kerf slab's normal, in the part's section, is `cos a · ê_spread + sin a · ê_other` (`a` = `wedgeAngle`, the
+`roundKerf`: the kerf slab's normal, in the part's section, is `(cos θ, sin θ)` in (width, thickness) (§5's θ) (`a` = `wedgeAngle`, the
 axes the part's width and thickness through the section's centre), the slab `wedgeKerf` wide, centred on the tenon's axis.
 `bottom`/`above` unchanged. Still half-spaces: bodies stay convex (inv 48). At `a = 0` the planes are today's exactly
 (bit-identical: a test pins it, so every schema-72 project draws as before). Section caps, Plans, X-ray and the exploded view
 read bodies: no change of their own expected; the builder confirms each draws the turned kerf (the Plans plan view's kerf lines
 in particular).
 
-**Sign convention:** positive `a` turns from `ê_spread` toward `ê_other`, with `ê_other` the other section axis's positive
-direction (the part's local +width or +thickness). Pinned by a test that turns a kerf 90° from `width` and gets the
-`thickness` kerf.
+**Sign convention** (§4): the kerf's normal in (width, thickness) section coordinates is at `θ = a` from +width for spread
+`width`, `θ = a + 90°` for spread `thickness`. Pinned by a test that turns a kerf 90° from `width` and gets the `thickness`
+kerf. The bench line prints the SIGNED turn as the field shows it (`−34°`).
 
 ## 6. The default and "square to the grain"
 
@@ -104,7 +106,7 @@ apart in plan and the kerf is symmetric by 180°: one angle squares both. Where 
 
 ## 7. The grain note
 
-`wedgesAcrossGrain` reads the spread as the TURNED direction for a round tenon (`cos a · W + sin a · T` in world). Same √½
+`wedgesAcrossGrain` reads the spread as the TURNED direction for a round tenon (`cos θ · W + sin θ · T` in world, §5's θ). Same √½
 threshold, same words (fu 1099 (b), §9 item 3). The rect tenon's path unchanged.
 
 ## 8. Cut list, weight, bench line
