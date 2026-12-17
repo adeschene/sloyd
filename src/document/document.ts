@@ -502,7 +502,13 @@ export type { Section, SectionAxis } from './section';
  * without a word, so every 135° and 90° hole loads as 118°, its tip and its `too-deep` verdict change silently, and the next
  * autosave erases the angle. So a v71 file must be refused by a v70 build.
  */
-export const CURRENT_VERSION = 71;
+/**
+ * v72 (fu 1099 (b), wedged round tenons spec §3): a round tenon may carry ONE wedge kerf (`wedges: 1`, `wedgeDepth`, `wedgeKerf`,
+ * `wedgeSpread`: all four or none) and the wedge's `wedgeMaterial`/`wedgeFat`. No step. Harm a v71 build would do: `validateTenons`
+ * rebuilds each tenon key by key and drops the group without a word, so the kerf vanishes from every drawing, the cut list and
+ * Buying lose the wedge, and the next autosave erases it. So a v72 file must be refused by a v71 build.
+ */
+export const CURRENT_VERSION = 72;
 
 export class DocumentError extends Error {
   /**
@@ -874,7 +880,7 @@ const pinOffsetOk = (v: unknown): v is number => typeof v === 'number' && Number
  * second tenon for an end (the first wins). A FAULTED but well-formed tenon (`too-wide`...) is KEPT. Ids are scoped to
  * this board (invariant 33), like a hole row's, and shared with the rectangular tenons' (`validateBoard`'s `tenonIds`). Rebuilt field by field, in canonical order (`withTenons`).
  */
-function validateTenons(raw: unknown, seen: Set<string>): RoundTenon[] | undefined {
+function validateTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): RoundTenon[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const ends = new Set<string>();
   const out: RoundTenon[] = [];
@@ -887,8 +893,22 @@ function validateTenons(raw: unknown, seen: Set<string>): RoundTenon[] | undefin
     if (t.depth !== undefined && !positive(t.depth)) continue;
     // A present `taper` (fu 449, v70) must be `validTaper`, else the tenon is dropped.
     if (t.taper !== undefined && !validTaper(t.taper)) continue;
+    // The wedge group (fu 1099 (b), v72): all four or none, `wedges` 1, depth and kerf > 0, `wedgeSpread` width | thickness, else
+    // the TENON is dropped (the rect tenon's rule); the wood and fat end only beside it, as a rect tenon's (fu 1053): a non-string
+    // wood or a fat end not > 0 drops the tenon, an unknown wood drops the key.
+    const wedgeKeys = [t.wedges, t.wedgeDepth, t.wedgeKerf, t.wedgeSpread].filter((v) => v !== undefined).length;
+    if (wedgeKeys !== 0 && (wedgeKeys !== 4 || t.wedges !== 1 || !positive(t.wedgeDepth) || !positive(t.wedgeKerf)
+      || (t.wedgeSpread !== 'width' && t.wedgeSpread !== 'thickness'))) continue;
+    if ((t.wedgeMaterial !== undefined || t.wedgeFat !== undefined) && wedgeKeys !== 4) continue;
+    if (t.wedgeMaterial !== undefined && typeof t.wedgeMaterial !== 'string') continue;
+    if (t.wedgeFat !== undefined && !positive(t.wedgeFat)) continue;
     ends.add(t.end);
-    out.push({ id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length, ...(t.depth !== undefined ? { depth: t.depth as number } : {}), ...(t.taper !== undefined ? { taper: t.taper as number } : {}) });
+    out.push({
+      id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length, ...(t.depth !== undefined ? { depth: t.depth as number } : {}), ...(t.taper !== undefined ? { taper: t.taper as number } : {}),
+      ...(wedgeKeys === 4 ? { wedges: 1 as const, wedgeDepth: t.wedgeDepth as number, wedgeKerf: t.wedgeKerf as number, wedgeSpread: t.wedgeSpread as 'width' | 'thickness' } : {}),
+      ...(typeof t.wedgeMaterial === 'string' && known.has(t.wedgeMaterial) ? { wedgeMaterial: t.wedgeMaterial } : {}),
+      ...(t.wedgeFat !== undefined ? { wedgeFat: t.wedgeFat as number } : {}),
+    });
   }
   return out.length ? withTenons({} as Pick<Board, 'tenons'>, out).tenons : undefined;
 }
@@ -1781,7 +1801,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   // Round and rectangular tenons share ONE id scope per board: both tag their drawing edges `featureTag(id, 'tenon', tid)`, so a
   // collision would merge two keys. The round ones take their ids first (the first keeps its id, inv 33).
   const tenonIds = new Set<string>();
-  const tenons = validateTenons(b.tenons, tenonIds);
+  const tenons = validateTenons(b.tenons, tenonIds, known);
   const dovetails = validateDovetails(b.dovetails);
   const rectTenons = validateRectTenons(b.rectTenons, tenonIds, known);
   const mortises = validateMortises(b.mortises, known);

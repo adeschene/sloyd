@@ -16,17 +16,21 @@ import { EPS } from './tolerance';
  */
 export const TENON_FIELDS = {
   end: true, diameter: true, length: true, depth: true, taper: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeMaterial: true, wedgeFat: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
+const REQUIRED: ReadonlySet<string> = new Set(['end', 'diameter', 'length']);
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
 export function tenonValues(t: Omit<RoundTenon, 'id'>): string {
-  // An ABSENT optional field (a stretcher's `depth`, fu 479) adds nothing, so a depth-free tenon's string is what it was; a present
-  // one is last in the table and so last in the string, never mistaken for another field.
+  // An ABSENT optional field adds nothing; a present OPTIONAL one is named (`key=value`), so two different optional fields with
+  // one value (a stretcher's `depth` 5, fu 479, and a `taper` 5, fu 449) are never the same tenon (fu 1099 (b): found by reading,
+  // closed with the wedge keys). The three required fields keep their bare values.
   return TENON_KEYS.filter((k) => t[k] !== undefined).map((k) => {
     const v = t[k];
-    return typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v);
+    const s = typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v);
+    return REQUIRED.has(k) ? s : `${k}=${s}`;
   }).join('|');
 }
 

@@ -21,13 +21,25 @@ const max: RoundTenon = { id: 't2', end: 'max', diameter: 1, length: 1.5 };
 describe('round tenons: the stored form (round tenons spec §3.1)', () => {
   it('TENON_FIELDS covers every key but id', () => {
     // Every optional key too (a stretcher's typed `depth`, fu 479): a tenon carrying all of them.
-    const full: Required<RoundTenon> = { ...min, depth: 0.75, taper: 6 };
+    const full: Required<RoundTenon> = { ...min, depth: 0.75, taper: 6, wedges: 1, wedgeDepth: 1, wedgeKerf: 1 / 16, wedgeSpread: 'width', wedgeMaterial: 'oak', wedgeFat: 0.25 };
     expect(Object.keys(TENON_FIELDS).sort()).toEqual(Object.keys(full).filter((k) => k !== 'id').sort());
   });
   it('a typed depth tells two tenons apart; an absent one leaves the string as it was (fu 479)', () => {
     expect(sameTenon({ ...min, depth: 0.5 }, min)).toBe(false);
     expect(sameTenon({ ...min, depth: 0.5 }, { ...min, depth: 0.5 })).toBe(true);
     expect(tenonValues(min)).toBe('min|1|1.5');
+  });
+  it('two optional fields with one value are not the same tenon (fu 1099 (b): a depth 5 is no taper 5)', () => {
+    expect(sameTenon({ ...min, depth: 5 }, { ...min, taper: 5 })).toBe(false);
+    expect(tenonValues({ ...min, depth: 5 })).toBe('min|1|1.5|depth=5');
+  });
+  it('the wedge keys tell two tenons apart (fu 1099 (b))', () => {
+    const w: RoundTenon = { ...min, wedges: 1, wedgeDepth: 1, wedgeKerf: 1 / 16, wedgeSpread: 'width' };
+    expect(sameTenon(w, min)).toBe(false);
+    for (const patch of [{ wedgeDepth: 1.0000001 }, { wedgeKerf: 0.07 }, { wedgeSpread: 'thickness' as const }, { wedgeMaterial: 'oak' }, { wedgeFat: 0.25 }]) {
+      expect(sameTenon(w, { ...w, ...patch })).toBe(false);
+    }
+    expect(sameTenon(w, { ...w })).toBe(true);
   });
 
   it('sameTenon ignores the id and nothing else; -0 is told apart', () => {
