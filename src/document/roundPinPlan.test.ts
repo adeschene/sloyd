@@ -3,7 +3,7 @@ import { IMPERIAL } from '../units/length';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import { SHARED_KEYS } from './links';
 import { roundPin, tenonJoints } from './tenonJoints';
-import { defaultRoundPin, roundPinPlan, roundPinView, type RoundPinSpec } from './roundPinPlan';
+import { defaultRoundPin, roundPinPlan, roundPinView, suggestedRoundPin, type RoundPinSpec } from './roundPinPlan';
 import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
 import { roundPinFaultText } from './tenonText';
 import { socketPinFaultText } from './holeText';
@@ -98,6 +98,13 @@ describe('roundPinPlan on one joint (spec R7)', () => {
       { across: 'thickness', from: 'min', length: 2 }, { across: 'thickness', from: 'max', length: 2 },
       { across: 'width', from: 'min', length: 3 }, { across: 'width', from: 'max', length: 3 },
     ]);
+  });
+
+  it('the suggested diameter needs only the tenon (fu 1110 (f)): 1/4", 3/16" under 5/8", at most a third of the tenon', () => {
+    expect(suggestedRoundPin({ diameter: 1 }, IMPERIAL)).toBe(0.25);
+    expect(suggestedRoundPin({ diameter: 0.6 }, IMPERIAL)).toBe(0.1875);
+    expect(suggestedRoundPin({ diameter: 0.5 }, IMPERIAL)).toBe(0.125);
+    expect(suggestedRoundPin({ diameter: 1 }, { display: 'metric-mm', precision: 16 } as never)).toBeCloseTo(6 / 25.4, 12);
   });
 
   it('the default: 1/4", half the engaged length (at most 1/2"), the first clean side, no draw', () => {

@@ -250,9 +250,19 @@ function currentRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: strin
   return { diameter: r.pinDiameter!, at: f.entersAtMouth ? r.pinAt : f.reach - r.pinAt, draw: near(draw), across: r.pinAcross, from: r.pinFrom };
 }
 
+/** The suggested pin diameter (spec R7), from the tenon alone (fu 1110 (f): the panel's "(suggested)" label reads it on every
+ *  render, so it plans nothing): 1/4" (3/16" under a 5/8" tenon; metric 6 mm, 5 mm under 16 mm), stepped down by 1/16" (1 mm)
+ *  until it is at most a third of the tenon's diameter, never below 1/16" (2 mm). */
+export function suggestedRoundPin(t: Pick<RoundTenon, 'diameter'>, units: Units): number {
+  const metric = units.display === 'metric-mm';
+  const [step, floor] = metric ? [mm(1), mm(2)] : [1 / 16, 1 / 16];
+  let diameter = metric ? (t.diameter < mm(16) - EPS ? mm(5) : mm(6)) : (t.diameter < 5 / 8 - EPS ? 3 / 16 : 1 / 4);
+  while (diameter > t.diameter / 3 + EPS && diameter - step >= floor - EPS) diameter -= step;
+  return diameter;
+}
+
 /**
- * The panel's pin from None (spec R7): 1/4" (3/16" under a 5/8" tenon; metric 6 mm, 5 mm under 16 mm), stepped down by 1/16" (1 mm)
- * until it is at most a third of the tenon's diameter; `at` half the tenon's engaged length in the socket, on the grid, at most 1/2"
+ * The panel's pin from None (spec R7): `suggestedRoundPin`'s diameter; `at` half the tenon's engaged length in the socket, on the grid, at most 1/2"
  * (12 mm); no draw; the first side (`roundPinSides`' order) whose pin the plan accepts on the WHOLE closure, else the first side
  * (the store then refuses with its words). Null for a stale or unseated tenon.
  */
@@ -261,9 +271,7 @@ export function defaultRoundPin(doc: SloydDocument, tenonPartId: string, tenonId
   if (c === null || typeof c === 'string') return null;
   const { a, t, b, r } = halves(c, c.members[0]!);
   const metric = units.display === 'metric-mm';
-  const [step, floor] = metric ? [mm(1), mm(2)] : [1 / 16, 1 / 16];
-  let diameter = metric ? (t.diameter < mm(16) - EPS ? mm(5) : mm(6)) : (t.diameter < 5 / 8 - EPS ? 3 / 16 : 1 / 4);
-  while (diameter > t.diameter / 3 + EPS && diameter - step >= floor - EPS) diameter -= step;
+  const diameter = suggestedRoundPin(t, units);
   const f = frameOf(a, t, b, r);
   const tip = (t.end === 'max' ? 1 : -1) * (tipFarthest(a, t) - shoulderAt(a, t));
   const engaged = Math.min(tip, Math.max(f.mouthAlong, f.farAlong)) - Math.max(0, Math.min(f.mouthAlong, f.farAlong));
