@@ -884,7 +884,9 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   // (the face its bit enters: a tenon's min cheek, a mortise's `pinFrom`), as a row opens its entry view. No note: pass (3)
   // reads `board.holes` only (the pin's bench line names it).
   // A part with no pinned tenon or mortise never calls `pinHoles`.
+  // Round pins (fu 1099 (d)): a pinned round tenon or socket row too.
   const pins = stored.rectTenons?.some((t) => t.pinDiameter !== undefined) || mortisesOf(stored).some((m) => m.pinDiameter !== undefined)
+    || stored.tenons?.some((t) => t.pinDiameter !== undefined) || stored.holes.some((r) => r.pinDiameter !== undefined)
     ? pinHoles(stored) : [];
   const pinRows: DrawnRow[] = [];
   for (const h of pins) {

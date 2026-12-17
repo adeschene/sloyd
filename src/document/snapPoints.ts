@@ -245,6 +245,8 @@ function preLeanSnapPoints(board: Board, bandTypes?: readonly BandType[]): Board
   const close = (a: readonly number[], b: readonly number[]) => a.every((v, i) => Math.abs(v - b[i]!) <= 1e-9);
   // A tilted bore's exit centre is where the bit's line meets the exit face (angled holes spec §8): `reach` along the bit.
   for (const h of geometry.holes) {
+    // A round tenon's pin (fu 1099 (d), builder check Q6) draws no rim, so no rim's centre.
+    if (h.roundMouths) continue;
     const ends = h.through ? [0, h.depth] : [0];
     for (const t of ends) {
       const c = [...h.centre];
