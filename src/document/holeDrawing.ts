@@ -14,6 +14,7 @@ import { isBiscuitSlot } from './biscuitModel';
 import { biscuitSlotsOf, faceBiscuitLens, faceSlotLines, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotInStock } from './biscuitSlotFaults';
 import { hasMiterKeys, miterKeyLineSet, miterKeysOf } from './miterKeys';
+import { roundMouthOnSurface } from './roundTenons';
 import { miterKeyInStock } from './miterKeyFaults';
 import { cross, dot } from './vec';
 
@@ -54,6 +55,14 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
   const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
   // Per hole: its rims, then its wall silhouettes; the sheet takes every hole's rims first, then every wall.
   const lines = holes.map((h): { rims: Line[]; walls: Line[] } => {
+    // A round tenon's pin bore (fu 1110 (a)): its lines moved along the pin onto the tenon's round surface (true saddle mouths).
+    const onSurface = roundMouthOnSurface(b, h);
+    if (onSurface) {
+      const local = (v: Vec3): V3 => { const q = fromWorld(b, v); return [q.length, q.width, q.thickness]; };
+      const lift = (ls: Line[]) => ls.map((l) => ({ ...l, A: P(onSurface(local(l.A))), E: P(onSurface(local(l.E))) }));
+      const l = squareLines(h, P, toward, false);
+      return { rims: lift(l.rims), walls: lift(l.walls) };
+    }
     // A reamed bore (fu 449, tapered sockets spec §4), square or tilted: its own rims and cone silhouettes; one entering
     // through an end cut (fu 1099 (e)) from the cut plane, as the mesh cuts it.
     if (h.taper !== undefined && !h.mate) return taperedLines(b, h, P, toward, inside(h), b.angleCuts.length > 0 ? cutEntry(b, h) : null);
