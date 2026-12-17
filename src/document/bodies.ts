@@ -221,7 +221,27 @@ export function boardBodiesForTest(board: Board, opts: { events?: boolean }): Bo
   return buildBodies(geometryBoard(board), opts);
 }
 
-function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
+/**
+ * The wood a part's round-tenon wedge KERFS carve (fu 1099 (b), spec §6), cubic inches: the part's bodies built with those kerfs
+ * left uncut, less its bodies as built, so it is exactly the kerf slab within the tenon's own facets (an unwedged straight
+ * tenon's twin would take the view-curve path, a different polygon: never used here). `only` limits it to that tenon's kerf.
+ * Memoised per part object and tenon; 0 for a part with no built wedged round tenon. Weight's one reader (`weight.ts`).
+ */
+export function roundKerfWood(board: Board, only?: string): number {
+  if (!board.tenons || !bodyTenons(board).some((t) => t.wedges !== undefined && (only === undefined || t.id === only))) return 0;
+  let per = KERF_WOOD.get(board);
+  if (!per) { per = new Map(); KERF_WOOD.set(board, per); }
+  const key = only ?? '';
+  const hit = per.get(key);
+  if (hit !== undefined) return hit;
+  const sum = (xs: readonly Body[]) => xs.reduce((s, x) => s + bodyVolume(x), 0);
+  const v = sum(buildBodies(geometryBoard(board), { skipKerf: (id) => only === undefined || id === only })) - sum(boardBodies(board));
+  per.set(key, v);
+  return v;
+}
+const KERF_WOOD = new WeakMap<Board, Map<string, number>>();
+
+function buildBodies(board: Board, opts?: { events?: boolean; skipKerf?: (tenonId: string) => boolean }): Body[] {
   const cells = pocketCells(board);
   const planes = board.angleCuts.flatMap((c) => {
     const h = keptHalfSpace(board, c);
@@ -360,7 +380,7 @@ function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
   // object; a part with no wedged tenon never enters the loop.
   for (const t of board.tenons ? builtTenons(board) : []) {
     const k = roundKerf(board, t);
-    if (!k) continue;
+    if (!k || opts?.skipKerf?.(t.id)) continue;
     const tag = {};
     bodies = bodies.flatMap((body) => {
       const root = clip(body.faces, k.bottom, tag);

@@ -1,13 +1,13 @@
 import type { BandType, Board, FlatDocument, HardwareType, SloydDocument } from './types';
 import { hardwareTotals, selectionHardware, unmarkedBiscuitNames, unmarkedCamNames } from './hardware';
-import { bodyVolume, partGeometry, type PartGeometry } from './bodies';
+import { bodyVolume, partGeometry, roundKerfWood, type PartGeometry } from './bodies';
 import { strips, type Strip } from './banding';
 import { catalogOf, type MaterialCatalog } from './materials';
 import { splineFills } from './splines';
 import { keyFills } from './keyedMiters';
 import { hasMiterKeys } from './miterKeys';
 import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
-import { hasWedges, unwedged } from './wedges';
+import { hasWedges, unwedged, wedgedRoundTenons } from './wedges';
 import { builtRectTenons } from './rectTenons';
 
 /**
@@ -176,12 +176,17 @@ function wedgeFills(flat: FlatDocument): Map<string, SplineFill[]> {
   const out = new Map<string, SplineFill[]>();
   for (const b of flat.boards) {
     if (!hasWedges(b)) continue;
-    const fills: SplineFill[] = [{ volume: -(woodVolume(unwedged(b)) - woodVolume(b)), material: null }];
+    // Fu 1099 (b): a round tenon's kerf wood is measured on its own path (`roundKerfWood`), added to the rect twin's.
+    const fills: SplineFill[] = [{ volume: -(woodVolume(unwedged(b)) - woodVolume(b) + roundKerfWood(b)), material: null }];
     // fu 1053 (W6): a tenon whose wedges are a picked wood other than the part's moves ITS kerf wood (that tenon alone unwedged)
     // to that wood: with the restoring fill above, `pounds(V_t, ρ_wedge)` exactly; a wood with no density is named, partial.
     for (const t of builtRectTenons(b)) {
       if (t.wedges === undefined || t.wedgeMaterial === undefined || t.wedgeMaterial === b.material) continue;
       fills.push({ volume: woodVolume(unwedged(b, t.id)) - woodVolume(b), material: t.wedgeMaterial });
+    }
+    for (const t of wedgedRoundTenons(b)) {
+      if (t.wedgeMaterial === undefined || t.wedgeMaterial === b.material) continue;
+      fills.push({ volume: roundKerfWood(b, t.id), material: t.wedgeMaterial });
     }
     out.set(b.id, fills);
   }

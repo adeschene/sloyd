@@ -1,5 +1,6 @@
-import type { Board, FlatDocument } from './types';
+import type { Board, FlatDocument, RoundTenon } from './types';
 import { builtRectTenons } from './rectTenons';
+import { builtTenons, tenonSlope } from './roundTenons';
 import { ceilToGrid } from './splines';
 
 /**
@@ -21,7 +22,10 @@ const WEDGE_FAT_MIN = 3 / 16;
 export interface Wedge { length: number; width: number; thickness: number; material: string }
 
 /** Whether `b` has a BUILT wedged rect tenon. */
-export const hasWedges = (b: Board) => builtRectTenons(b).some((t) => t.wedges !== undefined);
+export const hasWedges = (b: Board) => builtRectTenons(b).some((t) => t.wedges !== undefined) || wedgedRoundTenons(b).length > 0;
+
+/** `b`'s BUILT wedged ROUND tenons (fu 1099 (b), wedged round tenons spec §6): a faulted one draws no kerf and gets no wedge. */
+export const wedgedRoundTenons = (b: Board): readonly RoundTenon[] => (b.tenons ? builtTenons(b).filter((t) => t.wedges !== undefined) : []);
 
 /** Every wedge of `flat` (hidden parts and every Definition copy count, inv 43): board order, then tenon order, one entry per
  *  wedge (a tenon with `wedges: 2` gives two). */
@@ -39,12 +43,24 @@ export function wedgesOf(flat: FlatDocument): Wedge[] {
       };
       for (let i = 0; i < t.wedges; i += 1) out.push({ ...w });
     }
+    // Fu 1099 (b) (spec §6): a wedged round tenon's one wedge, as wide as the tenon at the KERF BOTTOM (the widest the kerf reaches:
+    // a tapered tenon narrows toward its tip, so the blank is never short); after the part's rect tenons' wedges.
+    for (const t of wedgedRoundTenons(b)) {
+      if (t.wedgeDepth === undefined || t.wedgeKerf === undefined) continue;
+      out.push({
+        length: ceilToGrid(t.wedgeDepth + WEDGE_DRIVE, flat.units),
+        width: t.diameter - 2 * tenonSlope(t) * (t.length - t.wedgeDepth),
+        thickness: t.wedgeFat ?? Math.max(WEDGE_FAT_FACTOR * t.wedgeKerf, WEDGE_FAT_MIN),
+        material: t.wedgeMaterial ?? b.material,
+      });
+    }
   }
   return out;
 }
 
 /**
- * `b`'s UNWEDGED twin (fu 751): every BUILT wedged rect tenon (or, given `only`, that one tenon alone: fu 1053's per-tenon wood)
+ * `b`'s UNWEDGED twin (fu 751): RECT tenons only (a round tenon's kerf wood is `bodies.ts`' `roundKerfWood`: its twin would build
+ * by another path). Every BUILT wedged rect tenon (or, given `only`, that one tenon alone: fu 1053's per-tenon wood)
  * with its wedge keys (`wedges`, `wedgeDepth`, `wedgeKerf`, `wedgeMaterial`, `wedgeFat`) taken off, nothing else changed (a
  * faulted tenon is left as stored: it draws no kerfs). Weight reads its wood (`weight.ts` `wedgeFills`): the wedges fill exactly
  * what the kerfs carve, whatever the tenon's ends or tip and shoulder angles.
