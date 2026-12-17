@@ -70,6 +70,13 @@ describe('roundPinFaults (spec R5)', () => {
     expect(faults({ pinAcross: 'thickness', pinAt: 2.4 }, { angleCuts: [steep] })).toEqual([]);
   });
 
+  it('a miter sloping square to the pin: the bore\'s round wall reaches r·√(1+k²) toward it, not r (final review #1)', () => {
+    // Across the thickness, the 45° miter along the width slopes square to the pin and to the axis: the wall's farthest point
+    // toward the plane is r·√2 along the axis from the centre line, so the limit is 3 − (1/8)·√2 ≈ 2.823, not 3 − 1/8.
+    expect(faults({ pinAcross: 'thickness', pinAt: 2.84 }, { angleCuts: [steep] })).toEqual(['leaves-tenon']);
+    expect(faults({ pinAcross: 'thickness', pinAt: 2.81 }, { angleCuts: [steep] })).toEqual([]);
+  });
+
   it('too-wide against the tenon\'s diameter, read at the narrow side on a taper', () => {
     expect(faults({ pinDiameter: 1 })).toContain('too-wide');
     expect(faults({ pinDiameter: 0.99 })).not.toContain('too-wide');

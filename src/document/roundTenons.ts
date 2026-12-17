@@ -444,9 +444,11 @@ export type RoundPinFault = 'leaves-tenon' | 'too-wide';
  * THE round tenon pin decider (spec R5), NEVER a kind of `tenonFaults` (a tenon fault would unbuild the tenon): the pin is judged
  * on its own and a faulted pin draws no bore. Empty for an unpinned tenon. In order:
  * - `leaves-tenon`: a pin number not finite and positive; or `pinAt − r ≤ 0` (it would cut the shoulder); or the bore reaches
- *   the tip: `pinAt + r ≥` the length less `wedgeDepth` on a wedged tenon (the kerf), and on a mitered end at either of the
- *   bore's MOUTH points (its two ends on the surface, ±r along the axis) against the end's plane (builder check Q5: the rect
- *   `tenonPinFaults` precedent; the plane is affine, so its extremes over the bore are at those points);
+ *   the tip: `pinAt + r ≥` the length less `wedgeDepth` on a wedged tenon (the kerf), and on a mitered end against the end's
+ *   plane at either of the bore's MOUTH centres (its two ends on the surface; the plane is affine along the pin, so its extremes
+ *   are there, builder check Q5), each mouth's round wall reaching `r·√(1 + k²)` along the axis toward the plane, `k` the
+ *   plane's slope along the section dimension square to the pin (final review #1: `±r` along the axis alone under-reports a
+ *   miter sloping square to the pin; the board's square end, a miter never adding wood, is the length bound);
  * - `too-wide`: `pinDiameter ≥` the tenon's diameter at `pinAt + r` (the narrow side on a taper).
  */
 export function roundPinFaults(b: Board, t: RoundTenon): RoundPinFault[] {
@@ -461,15 +463,15 @@ export function roundPinFaults(b: Board, t: RoundTenon): RoundPinFault[] {
   const cut = endCutOf(b, t.end);
   const plane = cut && cut !== 'other' ? keptHalfSpace(b, cut) : null;
   if (plane && Math.abs(plane.n[0]) > EPS) {
-    // The tip's length coordinate at section point (y, z): the end plane, clamped to the board's end (a miter never adds wood).
-    const tipAt = (y: number, z: number) => {
-      const x = -(plane.n[1] * y + plane.n[2] * z + plane.d) / plane.n[0];
-      return t.end === 'max' ? Math.min(x, b.length) : Math.max(x, 0);
-    };
+    // The end plane's length coordinate at section point (y, z) (unclamped: the square end is `reach`'s own bound).
+    const tipAt = (y: number, z: number) => -(plane.n[1] * y + plane.n[2] * z + plane.d) / plane.n[0];
     const half = diameterFrom(t, a) / 2;
     const off = t.pinAcross === 'width' ? [half, 0] : [0, half];
+    // The plane's slope along the section dimension square to the pin: the wall's extra reach past `r` along the axis.
+    const slope = (t.pinAcross === 'width' ? plane.n[2] : plane.n[1]) / plane.n[0];
+    const wall = r * (Math.hypot(1, slope) - 1);
     for (const sg of [-1, 1]) {
-      reach = Math.min(reach, k * (tipAt(b.width / 2 + sg * off[0]!, b.thickness / 2 + sg * off[1]!) - sh));
+      reach = Math.min(reach, k * (tipAt(b.width / 2 + sg * off[0]!, b.thickness / 2 + sg * off[1]!) - sh) - wall);
     }
   }
   if (a - r <= EPS || a + r >= reach - EPS) out.push('leaves-tenon');
