@@ -701,12 +701,15 @@ function usedRow(world: readonly Board[], rung: Board, t: RoundTenon, leg: Board
   const tip = tenonSegment(rung, t)[1];
   // Another part's tenon seated in a row holds it: never taken for this tenon's (review M-3).
   const held = (r: HoleRow) => holderOf(world, leg, r, rung.id) !== undefined;
-  const near = leg.holes
-    // Fu 1099 (a): the stale socket is re-bored IN PLACE whichever way the tenon's taper changed: a straight row of the tenon's
-    // shoulder diameter, or a reamed row (its mouth is narrower than any shoulder, so no diameter test). Never held by another
-    // part's seated tenon (above), so a reamed row in use is never taken.
-    .filter((r) => r.count === 1 && r.depth !== 'through' && r.head === undefined && !camRowIds(leg).has(r.id) && !held(r)
-      && (r.taper !== undefined || Math.abs(r.diameter - t.diameter) <= EPS))
+  const free = leg.holes.filter((r) => r.count === 1 && r.depth !== 'through' && r.head === undefined && !camRowIds(leg).has(r.id) && !held(r));
+  // A row of the tenon's OWN kind first: a straight tenon's is a straight row of its diameter (fu 449: never a nearer reamed
+  // bore while its own straight socket is there); a tapered tenon's (fu 1099 (a)) a reamed row at its angle (its mouth is
+  // narrower than the shoulder: no diameter test). Only when there is none, the OTHER kind, so a taper typed, changed or
+  // cleared re-bores the stale socket IN PLACE: a straight row of the tenon's diameter, or any reamed row.
+  const straightOwn = (r: HoleRow) => r.taper === undefined && Math.abs(r.diameter - t.diameter) <= EPS;
+  const own = free.filter((r) => (t.taper === undefined ? straightOwn(r) : r.taper !== undefined && Math.abs(r.taper - t.taper) <= EPS));
+  const pool = own.length > 0 ? own : free.filter((r) => r.taper !== undefined || straightOwn(r));
+  const near = pool
     .map((r) => ({ r, d: Math.hypot(...sub(boreEnds(leg, r)[1], tip)) }))
     .sort((p, q) => p.d - q.d);
   if (near.length === 0) return null;
