@@ -9970,3 +9970,9 @@ the default to the seated through receiver's grain; the panel gets `Wedge turned
 by measurement: the splayed stool's default kerf is 34.3° off square ACROSS the tenon (the (b) records' 33.5° was the leg
 section's plan-view turn), and the spec's weight claim was wrong: `roundKerfWood` is angle-independent on a square tip and on any
 planar tip cut that does not reach the kerf bottom, changing only when the cut reaches the kerf's depth. Schema 73: no free rollback.
+
+**fu 1099 (i), a wedged round tenon's kerf on the part diagram (2026-12-17).** The user picked it from Claude's list. Measured
+first: a rect tenon draws nothing at all on the part diagram, so the user ruled "round tenons only" and the rect half became fu 1104.
+`diagram.ts` builds the kerf per view (`tenonKerf`): the end view's two wall chords, and a side view's hidden outline reaching
+`m(ρ) = ρ` while the whole radius lies in the slab, else `w·|n·l| + √(ρ² − w²)·|k·l|`. On a mitered end each edge stops where its
+reach point (off the centre in depth when it is a wall's) meets the plane, by bisection. Run natively (the user: "go native").

@@ -11,7 +11,7 @@ import { formatLengthBare, type Units } from '../units/length';
 import { angleCutsThatRemoveStock, keptHalfSpace, throughOf } from './angleCuts';
 import { angleLine } from './angleText';
 import { curveOutline, spanOf, squareSpan, twiceArea, uvDims } from './curves';
-import { builtTenons, endCutOf, shoulderAt, tenonSlope, tenonTip } from './roundTenons';
+import { builtTenons, endCutOf, kerfTheta, shoulderAt, tenonSlope, tenonTip } from './roundTenons';
 import { curveLineEntries } from './curveText';
 import { DRAWING_CURVE_TOLERANCE, DRAWING_CURVE_SEGMENTS_MAX } from './curveDrawing';
 import { fingerSets, type FingerSet } from './boxJoints';
@@ -283,6 +283,93 @@ export interface DiagramTenon {
    *  A side view draws each side from the shoulder's radius to the radius at its stop; an end view the tip's circle inside the
    *  shoulder's. Absent on a straight tenon. */
   taper?: { slope: number; tip: number };
+  /**
+   * A WEDGED tenon's kerf (fu 1099 (i), diagram kerf spec §4): polylines in this view's (h, v) board inches. On an END view
+   * the kerf's two walls seen down the axis, `[chord at n·q = −w, chord at n·q = +w]`, each reaching the radius at the kerf
+   * bottom; on a SIDE view its hidden outline, `[bottom, low edge, high edge]`: the line across at the kerf bottom, then each
+   * edge from the bottom toward the tip at `V/2 ∓ m(ρ)` (two points straight, `KERF_EDGE_POINTS` tapered). Absent unless the
+   * tenon carries a wedge, so an unwedged tenon keeps exactly its keys.
+   */
+  kerf?: [number, number][][];
+}
+
+/** Stations sampled along a TAPERED tenon's kerf edge in a side view (fu 1099 (i)): its reach is not linear in the length. */
+const KERF_EDGE_POINTS = 16;
+
+/**
+ * A wedged tenon's kerf in one view (fu 1099 (i), diagram kerf spec §4), board inches; null on an unwedged tenon. The kerf's
+ * normal is n = (cos θ, sin θ) in (width, thickness), θ = `kerfTheta` (inv 58), its in-plane direction k = (−sin θ, cos θ),
+ * its half-width w; its bottom at `xb` (as `roundKerf`), the radius ρ(x) narrowing from the shoulder on a taper.
+ */
+function tenonKerf(b: Board, t: RoundTenon, face: Dimension, vertical: Dimension): [number, number][][] | null {
+  if (t.wedges === undefined || t.wedgeDepth === undefined || t.wedgeKerf === undefined || t.wedgeSpread === undefined) return null;
+  const th = kerfTheta(t);
+  const n: [number, number] = [Math.cos(th), Math.sin(th)];
+  const k: [number, number] = [-Math.sin(th), Math.cos(th)];
+  const w = t.wedgeKerf / 2;
+  const u = t.end === 'max' ? 1 : -1;
+  const s = shoulderAt(b, t);
+  const xb = s + u * (t.length - t.wedgeDepth);
+  const slope = tenonSlope(t);
+  const rho = (x: number) => t.diameter / 2 - slope * Math.abs(x - s);
+  const half = (r: number) => Math.sqrt(Math.max(0, r * r - w * w));
+  if (face === 'length') {
+    // Down the axis: the two walls n·q = ±w, from −√(R² − w²) to +√(R² − w²) along k, R the radius at the bottom.
+    const cw = b.width / 2, ct = b.thickness / 2, h = half(rho(xb));
+    const at = (sg: number, tg: number): [number, number] => [cw + sg * w * n[0] + tg * h * k[0], ct + sg * w * n[1] + tg * h * k[1]];
+    return [[at(-1, -1), at(-1, 1)], [at(1, -1), at(1, 1)]];
+  }
+  // A side view: l the view's vertical as a unit vector in (width, thickness); the slab |n·q| ≤ w inside the disc of radius ρ
+  // reaches m(ρ) along l.
+  const l: [number, number] = vertical === 'width' ? [1, 0] : [0, 1];
+  const snl = n[0] * l[0] + n[1] * l[1], skl = k[0] * l[0] + k[1] * l[1];
+  const nl = Math.abs(snl), kl = Math.abs(skl);
+  const m = (r: number) => (r * nl <= w ? r : w * nl + half(r) * kl);
+  // The section point (about the centre) that reaches m(ρ) on the `sg` side: ρ·l when the whole radius lies in the slab, else
+  // where a wall meets the circle. Its depth coordinate is not 0 then, and a mitered end's stop depends on it.
+  const cut = endCutOf(b, t.end);
+  const plane = cut && cut !== 'other' ? keptHalfSpace(b, cut) : null;
+  const reach = (r: number, sg: number): [number, number] => {
+    if (r * nl <= w) return [sg * r * l[0], sg * r * l[1]];
+    // Seen edge-on (k ⊥ l) a wall is a segment along the view's depth, every point at the same reach: the edge runs until its
+    // LAST point leaves the wood, the end toward which the end's plane keeps more wood (final review 1; sign(k·l) is noise there).
+    const zs = kl < 1e-9 ? (plane ? Math.sign(plane.n[1] * k[0] + plane.n[2] * k[1]) : 0) : sg * Math.sign(skl);
+    const a = w * Math.sign(snl), z = half(r) * zs;
+    return [sg * (a * n[0]) + z * k[0], sg * (a * n[1]) + z * k[1]];
+  };
+  const c = b[vertical] / 2;
+  const end = t.end === 'max' ? b.length : 0;
+  // Where an edge stops: the part's end, or on a mitered end where its reach point meets the end's plane (wood on n·p + d ≥ 0),
+  // by bisection: affine in the length on a straight tenon, the slope's small term on a taper. Null when the plane already
+  // passes the kerf bottom there.
+  const stopOf = (sg: number): number | null => {
+    if (!plane) return end;
+    const f = (x: number) => {
+      const q = reach(rho(x), sg);
+      return plane.n[0] * x + plane.n[1] * (b.width / 2 + q[0]) + plane.n[2] * (b.thickness / 2 + q[1]) + plane.d;
+    };
+    if (f(xb) < 0) return null;
+    if (f(end) >= 0) return end;
+    let lo = xb, hi = end;
+    for (let i = 0; i < 60; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (f(mid) >= 0) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  };
+  const count = slope === 0 ? 2 : KERF_EDGE_POINTS;
+  const edge = (sg: number): [number, number][] | null => {
+    const stop = stopOf(sg);
+    if (stop === null) return null;
+    return Array.from({ length: count }, (_, i) => xb + ((stop - xb) * i) / (count - 1)).map((x) => [x, c + sg * m(rho(x))]);
+  };
+  const mb = m(rho(xb));
+  const out: [number, number][][] = [[[xb, c - mb], [xb, c + mb]]];
+  for (const sg of [-1, 1]) {
+    const e = edge(sg);
+    if (e) out.push(e);
+  }
+  return out;
 }
 
 /** A side view's tip stations for a tenon on a mitered end (`DiagramTenon.tip`): each side's generator against the miter's
@@ -952,8 +1039,10 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       if (here.length === 0) continue;
       v.tenons = here.map((t) => {
         const tip = v.face === 'length' ? null : tipStations(stored, t, v.vertical);
+        const kerf = tenonKerf(stored, t, v.face, v.vertical);
         return { end: t.end, diameter: t.diameter, shoulder: shoulderAt(stored, t), ...(tip ? { tip } : {}),
-          ...(t.taper !== undefined ? { taper: { slope: tenonSlope(t), tip: tenonTip(t) } } : {}) };
+          ...(t.taper !== undefined ? { taper: { slope: tenonSlope(t), tip: tenonTip(t) } } : {}),
+          ...(kerf ? { kerf } : {}) };
       });
     }
   }

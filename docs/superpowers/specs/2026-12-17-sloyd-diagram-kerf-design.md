@@ -48,9 +48,12 @@ the kerf bottom is at station `xb = shoulderAt + u·(length − wedgeDepth)` (as
 - **Where an edge stops:** on a square end, at the part's end (0 or L). On a mitered end, at the station where the edge's
   extreme point meets the end's kept half-space plane (`keptHalfSpace(endCutOf)`, as `tipStations` does for the silhouette).
   - The extreme point is `ρ·l` (centre depth) in the first case of `m`. Otherwise it is `±w·sign(n·l)·n + √(ρ²−w²)·sign(k·l)·k`;
-    the depth coordinate is not 0 there.
-  - The station is solved by bisection on `[xb, end]`: the plane test is monotone along a generator for any end that builds,
-    because the cut does not reach the shoulder (`cut-reaches-shoulder`).
+    the depth coordinate is not 0 there. AMENDED after the final review (finding 1, Claude's ruling): when the kerf is seen
+    edge-on (`k·l` = 0), a wall is a segment along the view's depth, all at one reach, and `sign(k·l)` is noise. Both edges
+    then take the segment's end toward which the end's plane keeps more wood (the last point to leave it), so an unturned
+    kerf draws symmetric.
+  - The station is solved by bisection on `[xb, end]`. On a straight tenon the plane test is affine in the length (the reach
+    point is fixed); on a taper the slope's term is small beside the plane's length component (final review, finding 3).
   - If the plane already passes `xb`, that edge draws nothing; the bottom line still draws.
 - **Data:** `DiagramTenon.kerf?: [number, number][][]`, the polylines in the view's (h, v) board inches. It is present only
   on a built tenon with a wedge (`wedges` 1 and every wedge key: the `roundKerf` guard). An unwedged tenon's object keeps
