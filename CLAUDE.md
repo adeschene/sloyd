@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `50bc5c88` (master: merge of `reamed-stretchers-1099a`, fu 1099 (a), Fit again reams a tapered rung tenon's socket), bundle `index-D2C8dWlm.js`, CSS `index-BSMRbRpS.css`, SCHEMA 71** (2026-12-17; `docs/rounds.md`).
-- **Rollback:** to `ff14f3b5` (`index-C3ZRmmNM.js`) is free; before it, no free rollback: any earlier build REFUSES every project saved at 71 (nearest `1d6f8672`, `index-C8M0XT-w.js`, schema 70): export first. Further back, each schema boundary strands more: the nearest build refusing 70 is `8a0e1d78`, 69 `924bcef0`, 68 `7d40e69d`, 67 `809b6f9d`, 66 `fc78667e`, 65 `4f25cce0` (64 and 63 further still). Every build, its bundle and caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 1099 (a) 2026-12-17, merge `50bc5c88`; 1100 (d) 2026-12-17 by measurement; 1082 2026-12-17, merge `ff14f3b5`, schema 71. Every earlier closure, with its merge and schema: `docs/rounds.md` (table and Status log).
+- **Production: `ecf8563e` (master: merge of `wedged-tapers-1099b`, fu 1099 (b), wedged round tenons), bundle `index-C_8MAV9v.js`, CSS `index-BSMRbRpS.css`, SCHEMA 72** (2026-12-17; `docs/rounds.md`).
+- **Rollback:** no free rollback: any earlier build REFUSES every project saved at 72 (nearest `50bc5c88`, `index-D2C8dWlm.js`, schema 71): export first. From `50bc5c88`, to `ff14f3b5` (`index-C3ZRmmNM.js`) is free; before it, also every project saved at 71 (nearest `1d6f8672`, schema 70). Further back, each schema boundary strands more: the nearest build refusing 70 is `8a0e1d78`, 69 `924bcef0`, 68 `7d40e69d`, 67 `809b6f9d`, 66 `fc78667e`, 65 `4f25cce0` (64 and 63 further still). Every build, its bundle and caveats: `docs/rounds.md`'s rollback table.
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 1099 (b) 2026-12-17, merge `ecf8563e`, schema 72; 1099 (a) 2026-12-17, merge `50bc5c88`; 1100 (d) 2026-12-17 by measurement; 1082 2026-12-17, merge `ff14f3b5`, schema 71. Every earlier closure, with its merge and schema: `docs/rounds.md` (table and Status log).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -234,7 +234,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 21036 tests (3 todo) across 769 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 21095 tests (3 todo) across 774 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
