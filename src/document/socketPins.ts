@@ -6,6 +6,8 @@ import { honouredHoles } from './holeFaults';
 import { camRowIds } from './camBolt';
 import { hasMortisePin, mortiseHulls, mortisePinHoles, mortisesOf } from './mortises';
 import { boreHull, hullsMeet } from './hulls';
+import { roundPinHole, tenonsOf } from './roundTenons';
+import { hasTenonPin, rectTenonsOf, tenonPinHoles } from './rectTenons';
 import { EPS } from './tolerance';
 
 /*
@@ -81,6 +83,9 @@ export function socketPinFaults(b: Board, r: HoleRow): SocketPinFault[] {
       ...mortiseHulls(b),
       ...mortisesOf(b).filter(hasMortisePin).flatMap((m) => mortisePinHoles(b, m).map(boreHull)),
       ...b.holes.filter((o) => o.id !== r.id).map((o) => socketPinHole(b, o)).filter((o): o is Hole => o !== null).map(boreHull),
+      // A tenon pin's bore on the same part (fu 1110 (c)): a round tenon's or a rect tenon's, met only by a socket in its end.
+      ...tenonsOf(b).map((t) => roundPinHole(b, t)).filter((o): o is Hole => o !== null).map(boreHull),
+      ...rectTenonsOf(b).filter(hasTenonPin).flatMap((t) => tenonPinHoles(b, t).map(boreHull)),
     ];
     if (others.some((o) => hullsMeet(mine, o))) out.push('meets');
   }
