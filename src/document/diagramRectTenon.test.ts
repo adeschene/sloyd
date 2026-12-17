@@ -67,7 +67,9 @@ describe('a rect tenon on the part diagram (fu 1104)', () => {
 
   it('haunch: the thickness view adds its step, the end view its strip, the width view nothing', () => {
     const b = apron(haunch);
-    same(rect(b, 'thickness|min').lines, [...THICK, [[18.5, 0.25], [19, 0.25]], [[19, 0.25], [19, 1]]]);
+    // The haunch-side cheek starts at the haunch's end: the haunch is flush with the tenon, so no edge runs from the shoulder
+    // to it along y = 1 (final review 1).
+    same(rect(b, 'thickness|min').lines, [[[18.5, 0], [18.5, 5]], [[19, 1], [20, 1]], [[18.5, 4], [20, 4]], [[18.5, 0.25], [19, 0.25]], [[19, 0.25], [19, 1]]]);
     same(rect(b, 'length|max').lines, [RING, [[0.25, 0.25], [1, 0.25], [1, 0.75], [0.25, 0.75], [0.25, 0.25]]]);
     // The bore opens the width view (and so no thickness view is opened for the tenon).
     same(rect(apron(haunch, { holes: [bore] }), 'width|min').lines, WIDE);
@@ -125,6 +127,23 @@ describe('a rect tenon on the part diagram (fu 1104)', () => {
     expect(Math.abs(inEnd[1]![1] - inEnd[0]![1])).toBeLessThan(0.5 - 1e-6);
     const mid = wall(2.4375);
     expect(Math.abs(mid[1]![1] - mid[0]![1])).toBeCloseTo(0.5, 12);
+  });
+
+  it('round ends, taller than wide: a width view\'s hidden kerf bottom is clipped to the stadium at the kerf\'s centre (final review 2)', () => {
+    const t = { width: 0.5, widthInset: 2, thickness: 0.8, thicknessInset: 0.1, ends: 'round' as const, wedges: 3 as const, wedgeDepth: 1, wedgeKerf: 1 / 32 };
+    const b = apron(t, { holes: [bore] });
+    const ring = tenonSectionRing(b, { ...T, ...t });
+    const chord = (y: number) => {
+      const zs: number[] = [];
+      ring.forEach((a, i) => {
+        const q = ring[(i + 1) % ring.length]!;
+        if (a[0] !== q[0] && (a[0] - y) * (q[0] - y) <= 0) zs.push(a[1] + ((y - a[0]) / (q[0] - a[0])) * (q[1] - a[1]));
+      });
+      return [Math.min(...zs), Math.max(...zs)];
+    };
+    const [z0, z1] = chord(2.125);
+    expect(z0).toBeGreaterThan(0.1 + 1e-3);   // the case is real: the stadium is shorter there than the full span
+    same(rect(b, 'width|min').hidden, [[[19, z0], [19, z1]], [[19, 0.1], [19, 0.9]], [[19, chord(2.375)[0]], [19, chord(2.375)[1]]]]);
   });
 
   it('a faulted tenon draws and opens nothing', () => {

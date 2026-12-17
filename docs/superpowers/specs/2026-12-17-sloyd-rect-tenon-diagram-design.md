@@ -48,14 +48,18 @@ every length line runs `length` from shoulder to tip (apron tenons spec §3.2), 
   axis). In `lines`:
   - the shoulder line across the whole part, from `v = 0` to `v = V`, on the shoulder plane at depth `m` (slanted where a
     miter's slope shows in this view, otherwise square);
-  - each cheek, at the tenon's two faces along the vertical, from the shoulder station to the tip station at depth `m`;
+  - each cheek, at the tenon's two faces along the vertical, from the shoulder station to the tip station at depth `m`; on a
+    THICKNESS view of a haunched tenon the haunch-side cheek starts at the haunch's end instead (the haunch is flush with the
+    tenon's faces: there is no edge between the shoulder and the haunch's end. Amended 2026-12-17 after the final review,
+    Claude's ruling);
   - on a THICKNESS view (vertical = width) of a haunched tenon, the haunch's step: its outer edge from the shoulder to the
     haunch's end (the shoulder moved `haunchLength` toward the tip), then its end across to the tenon's face. A width view
     does not draw the haunch (it lies beside the tenon in depth: the slice at `m` does not cut it);
   - on a THICKNESS view of a wedged tenon, each kerf as a slot that breaks through the broad face: its two walls from the
     kerf bottom to the tip and its bottom line between them (solid).
   - on a WIDTH view of a wedged tenon, each kerf is inside the tenon: its bottom only, one line across the tenon's thickness
-    span at the kerf's centre in width, in `hidden` (dashed, as the round kerf's).
+    span at the kerf's centre in width, clipped to the section ring there (a round-ended tenon is shorter off its apex; amended
+    2026-12-17 after the final review, Claude's ruling), in `hidden` (dashed, as the round kerf's).
 - Views: in `buildDiagrams`, every built rect tenon `ensure`s `length|end` where round tenons do theirs (before the angle
   cuts), and the "no side view → `thickness|min`" rule fires for round OR rect tenons. The lines are built where the round
   tenons' are, over every view, once all views exist.

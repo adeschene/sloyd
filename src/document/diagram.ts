@@ -304,6 +304,17 @@ export interface DiagramTenon {
  */
 interface DiagramRectTenon { end: 'min' | 'max'; lines: [number, number][][]; hidden?: [number, number][][] }
 
+/** The section ring's extent in thickness at width `y`, `[min, max]`, or null where the line misses it (fu 1104). */
+function ringChord(ring: readonly [number, number][], y: number): [number, number] | null {
+  const zs: number[] = [];
+  ring.forEach((a, i) => {
+    const q = ring[(i + 1) % ring.length]!;
+    if (a[0] === q[0]) { if (a[0] === y) zs.push(a[1], q[1]); return; }
+    if ((a[0] - y) * (q[0] - y) <= 0) zs.push(a[1] + ((y - a[0]) / (q[0] - a[0])) * (q[1] - a[1]));
+  });
+  return zs.length > 0 ? [Math.min(...zs), Math.max(...zs)] : null;
+}
+
 /** A rect tenon's lines in one view (fu 1104, spec §4), from `rectTenons.ts`' own planes and spans. `t` builds. */
 function rectTenonLines(b: Board, t: RectTenon, v: Pick<DiagramView, 'face' | 'horizontal' | 'vertical'>): DiagramRectTenon {
   const hi = DIMENSION_ORDER.indexOf(v.horizontal), vi = DIMENSION_ORDER.indexOf(v.vertical);
@@ -326,13 +337,8 @@ function rectTenonLines(b: Board, t: RectTenon, v: Pick<DiagramView, 'face' | 'h
     }
     // Each kerf wall across the section at its width, clipped to the ring (exact for the faceted stadium too).
     for (const y of gaps.flat()) {
-      const zs: number[] = [];
-      ring.forEach((a, i) => {
-        const q = ring[(i + 1) % ring.length]!;
-        if (a[0] === q[0]) { if (a[0] === y) zs.push(a[1], q[1]); return; }
-        if ((a[0] - y) * (q[0] - y) <= 0) zs.push(a[1] + ((y - a[0]) / (q[0] - a[0])) * (q[1] - a[1]));
-      });
-      if (zs.length > 0) lines.push([at([0, y, Math.min(...zs)]), at([0, y, Math.max(...zs)])]);
+      const c = ringChord(ring, y);
+      if (c) lines.push([at([0, y, c[0]]), at([0, y, c[1]])]);
     }
     return { end: t.end, lines };
   }
@@ -349,8 +355,14 @@ function rectTenonLines(b: Board, t: RectTenon, v: Pick<DiagramView, 'face' | 'h
     return p;
   };
   lines.push([at(on(sh, 0, m)), at(on(sh, b[v.vertical], m))]);
-  for (const a of span(vi)) lines.push([at(on(sh, a, m)), at(on(sh, a, m, u * t.length))]);
-  if (v.face === 'thickness' && strip) {
+  // A haunch is flush with the tenon's faces, so on a thickness view the haunch-side cheek starts at the haunch's end (final
+  // review 1: drawn from the shoulder it was an edge the part does not have).
+  const haunchHere = v.face === 'thickness' && strip !== null;
+  for (const a of span(vi)) {
+    const from = haunchHere && a === strip!.inner ? u * t.haunchLength! : 0;
+    lines.push([at(on(sh, a, m, from)), at(on(sh, a, m, u * t.length))]);
+  }
+  if (haunchHere) {
     const k = u * t.haunchLength!;
     lines.push([at(on(sh, strip.outer, m)), at(on(sh, strip.outer, m, k))]);
     lines.push([at(on(sh, strip.outer, m, k)), at(on(sh, strip.inner, m, k))]);
@@ -362,8 +374,10 @@ function rectTenonLines(b: Board, t: RectTenon, v: Pick<DiagramView, 'face' | 'h
         for (const y of [lo, hiY]) lines.push([at(on(bottom, y, m)), at(on(sh, y, m, u * t.length))]);
         lines.push([at(on(bottom, lo, m)), at(on(bottom, hiY, m))]);
       } else {
+        // Clipped to the section at the kerf's centre (final review 2: a round end is shorter there than the full span).
         const c = (lo + hiY) / 2;
-        hidden.push([at(on(bottom, s.thickness[0], c)), at(on(bottom, s.thickness[1], c))]);
+        const [z0, z1] = ringChord(tenonSectionRing(b, t), c) ?? s.thickness;
+        hidden.push([at(on(bottom, z0, c)), at(on(bottom, z1, c))]);
       }
     }
   }
