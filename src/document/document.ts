@@ -15,7 +15,7 @@ import { nextId } from './ids';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, BAND_KINDS, CORNER_RULES, canonicalBands } from './bandModel';
 import { canonicalHardware, HARDWARE_COUNT_MAX, PACK_SIZE_MAX, rememberedFor } from './hardwareModel';
 import { ANGLE_KINDS, deriveKind } from './angleCuts';
-import { HOLE_COUNT_MAX, headProblem, openPlain, taperPlain, validTaper } from './holes';
+import { HOLE_COUNT_MAX, headProblem, openPlain, taperPlain, validPointAngle, validTaper } from './holes';
 import { withTenons } from './roundTenons';
 import { withRectTenons } from './rectTenons';
 import { withMiterSlots } from './miterSlots';
@@ -496,7 +496,13 @@ export type { Section, SectionAxis } from './section';
  * `validateHoleRows` and `validateTenons` rebuild key by key and drop `taper` without a word, so the joint draws straight, Bore
  * leg sockets re-bores from the top, and the next autosave erases the angle. So a v70 file must be refused by a v69 build.
  */
-export const CURRENT_VERSION = 70;
+/**
+ * v71 (fu 1082, bit angle spec §2): a pointed row (`point: true`) may carry `pointAngle`, the twist bit's included angle, 135 or 90
+ * (absent is 118°). No step. Harm a v70 build would do: `validateHoleRows` rebuilds each row key by key and drops `pointAngle`
+ * without a word, so every 135° and 90° hole loads as 118°, its tip and its `too-deep` verdict change silently, and the next
+ * autosave erases the angle. So a v71 file must be refused by a v70 build.
+ */
+export const CURRENT_VERSION = 71;
 
 export class DocumentError extends Error {
   /**
@@ -816,6 +822,10 @@ function validateHoleRows(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     // Schema 63 (brad-point spec §2): `'brad'` too; anything else still drops the row.
     if (r.point !== undefined && r.point !== true && r.point !== 'brad') continue;
     const point: Pick<HoleRow, 'point'> = r.point === true ? { point: true } : r.point === 'brad' ? { point: 'brad' } : {};
+    // Schema 71 (bit angle spec §2, fu 1082): `pointAngle` is 135 or 90 or absent (any other value drops the ROW); beside a
+    // `point` that is not `true` it is a STRAY key, dropped, the row kept. Kept on a pointed row whose point waits.
+    if (r.pointAngle !== undefined && !validPointAngle(r.pointAngle)) continue;
+    const pointAngle: Pick<HoleRow, 'pointAngle'> = point.point === true && validPointAngle(r.pointAngle) ? { pointAngle: r.pointAngle } : {};
     // Schema 64 (plugs spec §2): `plug` is `true` or absent; any other value drops the ROW. A plug on anything but a
     // counterbore is a STRAY key, dropped (the row kept): the store never writes one (`PLUG_NOT_COUNTERBORE`).
     if (r.plug !== undefined && r.plug !== true) continue;
@@ -846,7 +856,7 @@ function validateHoleRows(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     out.push({
       id: takeId(r.id, seen), face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
-      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...plug, ...plugWood, ...exitPlug, ...open, ...taper,
+      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...pointAngle, ...plug, ...plugWood, ...exitPlug, ...open, ...taper,
     });
   }
   return out;

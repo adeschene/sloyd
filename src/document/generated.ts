@@ -661,10 +661,12 @@ function restoreHoles(board: Board, rows: readonly Omit<HoleRow, 'id'>[], origin
 }
 
 /** fu 1078 (design-form-point spec §5, the user's ruling): `sameHoles` is blind to the point, so a matched original keeps its
- *  id, encoding, links and order, and takes the MODEL's point (`true`, `'brad'` (fu 1081), or no key). */
+ *  id, encoding, links and order, and takes the MODEL's point (`true`, `'brad'` (fu 1081), or no key). The design form has no
+ *  point angle (bit angle spec §8, fu 1082): the original's `pointAngle` is kept while the model's point is still a twist
+ *  point, and dropped with it (never a stray). */
 function withPoint(o: HoleRow, point: HoleRow['point']): HoleRow {
-  const { point: _p, ...rest } = o;
-  return point !== undefined ? { ...rest, point } : rest;
+  const { point: _p, pointAngle, ...rest } = o;
+  return point === true ? { ...rest, point, ...(pointAngle !== undefined ? { pointAngle } : {}) } : point !== undefined ? { ...rest, point } : rest;
 }
 
 /**

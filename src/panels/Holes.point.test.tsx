@@ -31,7 +31,7 @@ describe('the Bottom select (pointed bottoms spec §5)', () => {
     const user = userEvent.setup();
     open(side([pin]));
     expect(bottom()!.value).toBe('flat');
-    expect([...bottom()!.options].map((o) => o.text)).toEqual(['Flat', 'Pointed (twist bit)', 'Brad point']);
+    expect([...bottom()!.options].map((o) => o.text)).toEqual(['Flat', 'Pointed (twist bit, 118°)', 'Pointed (split point, 135°)', 'Pointed (spotting bit, 90°)', 'Brad point']);
     await user.selectOptions(bottom()!, 'pointed');
     expect(rows()[0]!.point).toBe(true);
     expect(bottom()!.value).toBe('pointed');
@@ -99,10 +99,10 @@ describe('the Bottom select (pointed bottoms spec §5)', () => {
 });
 
 describe('the Bottom select: brad point (fu 1081, brad-point spec §5)', () => {
-  it('offers three bottoms; Brad point stores \'brad\', and reads back', async () => {
+  it('offers five bottoms; Brad point stores \'brad\', and reads back', async () => {
     const user = userEvent.setup();
     open(side([pin]));
-    expect([...bottom()!.options].map((o) => o.text)).toEqual(['Flat', 'Pointed (twist bit)', 'Brad point']);
+    expect([...bottom()!.options].map((o) => o.text)).toEqual(['Flat', 'Pointed (twist bit, 118°)', 'Pointed (split point, 135°)', 'Pointed (spotting bit, 90°)', 'Brad point']);
     await user.selectOptions(bottom()!, 'brad');
     expect(rows()[0]!.point).toBe('brad');
     expect(bottom()!.value).toBe('brad');
@@ -130,5 +130,42 @@ describe('the Bottom select: brad point (fu 1081, brad-point spec §5)', () => {
     await user.selectOptions(bottom()!, 'brad');
     expect(rows()[0]!.point).toBe('brad');
     expect(screen.queryByText(ANY_NOTE)).toBeNull();
+  });
+});
+
+describe('the Bottom select: twist point angles (fu 1082, bit angle spec §6)', () => {
+  it('135° and 90° store the angle beside point: true, read back, and say it on the bench line; 118° and Brad drop it', async () => {
+    const user = userEvent.setup();
+    open(side([pin]));
+    await user.selectOptions(bottom()!, 'pointed135');
+    expect(rows()[0]!.point).toBe(true);
+    expect(rows()[0]!.pointAngle).toBe(135);
+    expect(bottom()!.value).toBe('pointed135');
+    expect(screen.getByText(/pointed 135° \(tip/)).toBeInTheDocument();
+    await user.selectOptions(bottom()!, 'pointed90');
+    expect(rows()[0]!.pointAngle).toBe(90);
+    expect(bottom()!.value).toBe('pointed90');
+    await user.selectOptions(bottom()!, 'pointed');
+    expect(rows()[0]!.point).toBe(true);
+    expect('pointAngle' in rows()[0]!).toBe(false);
+    expect(bottom()!.value).toBe('pointed');
+    await user.selectOptions(bottom()!, 'pointed135');
+    await user.selectOptions(bottom()!, 'brad');
+    expect(rows()[0]!.point).toBe('brad');
+    expect('pointAngle' in rows()[0]!).toBe(false);
+    await user.selectOptions(bottom()!, 'pointed90');
+    await user.selectOptions(bottom()!, 'flat');
+    expect('point' in rows()[0]!).toBe(false);
+    expect('pointAngle' in rows()[0]!).toBe(false);
+  });
+  it('a 90° point that would break through is refused where 118° fits: 1/4" bore 3/8" deep in 15/32" stock (tips 0.450 and 0.500)', async () => {
+    const user = userEvent.setup();
+    open(side([{ ...pin, depth: 0.375 }], 15 / 32));
+    await user.selectOptions(bottom()!, 'pointed');
+    expect(rows()[0]!.point).toBe(true);
+    const before = rows();
+    await user.selectOptions(bottom()!, 'pointed90');
+    expect(rows()).toBe(before);
+    expect(screen.getByRole('alert').textContent).toMatch(/point runs through/);
   });
 });
