@@ -6,7 +6,7 @@ import { boardExtents, snapStep, snapToGrid } from './geometry';
 import { createBoard } from './document';
 import { nextId } from './ids';
 import { uniqueName } from './names';
-import { holeRowValues, mm } from './holes';
+import { holeRowValues, mm, socketPinKeys } from './holes';
 import { camRowIds } from './camBolt';
 import { leans, leanTwist } from './lean';
 import { holeFaults, type HoleFaultKind } from './holeFaults';
@@ -883,7 +883,8 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
         placed.push({ p, i, legId: leg.id, rowId: reused.id });
         continue;
       }
-      const row: HoleRow = { ...p.rows[i]!, id: old?.id ?? nextId() };
+      // Fu 1099 (d), spec R8: Fit again keeps the pin keys of the row it re-bores (the rect Fit again rule).
+      const row: HoleRow = { ...p.rows[i]!, id: old?.id ?? nextId(), ...(old ? socketPinKeys(old) : {}) };
       const key = keyOf(leg, row);
       const by = old ? writer.get(key) : undefined;
       if (by) {

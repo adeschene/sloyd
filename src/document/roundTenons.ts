@@ -77,6 +77,12 @@ export function hasRoundPin(t: Pick<RoundTenon, 'pinDiameter'>): boolean {
   return t.pinDiameter !== undefined;
 }
 
+/** A tenon's pin group as stored, for a re-fit or a field edit to keep (fu 1099 (d), round pins spec R8); `{}` when unpinned. */
+export function tenonPinKeys(t: Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross'>): Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross'> {
+  return t.pinDiameter === undefined || t.pinAt === undefined || t.pinAcross === undefined ? {}
+    : { pinDiameter: t.pinDiameter, pinAt: t.pinAt, pinAcross: t.pinAcross };
+}
+
 const NONE: readonly RoundTenon[] = [];
 
 /** Canonical order: `min` first. */

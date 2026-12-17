@@ -9,7 +9,7 @@ import { leanMap, leans } from './lean';
 import { levelFaces, overlapArea } from './leanContacts';
 import { REST_AREA, TOUCH } from './checkTolerances';
 import { fromWorld, toWorld } from './snapPoints';
-import { holeInstances, holeRowValues, othersOf } from './holes';
+import { holeInstances, holeRowValues, othersOf, socketPinKeys } from './holes';
 import { holeFaults } from './holeFaults';
 import { isTilted, withinTiltBound } from './holeTilt';
 import { socketFaultWords } from './holeText';
@@ -18,7 +18,7 @@ import { mapWorld, storageKey } from './treeEdit';
 import { isShaped, shapeMap } from './shapes';
 import { nextId } from './ids';
 import { levelForLean, levelPlan, roundUp, sameLevelLine } from './levelEnds';
-import { shoulderAt, tenonAt, tenonFaults, tenonsOf, tenonStep } from './roundTenons';
+import { shoulderAt, tenonAt, tenonFaults, tenonsOf, tenonStep, tenonPinKeys } from './roundTenons';
 import { legTenonFaulted } from './tenonText';
 import { dot, sub } from './vec';
 
@@ -466,7 +466,9 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
     if (diameter >= Math.min(leg.width, leg.thickness)) { tooWide ??= leg; continue; }
     const orphan = orphans.get(leg.id);
     const stale = mine ?? staleSocketOf(seat, leg, claimed) ?? (orphan && !claimed.has(orphan.id) ? orphan : null);
-    const row: HoleRow = mine && sameTaper ? { ...mine, diameter } : { ...socketRow(seat, leg, diameter, taper), id: stale ? stale.id : trialId(k++) };
+    // Fu 1099 (d), spec R8: a re-bore keeps the pin keys of the row it replaces.
+    const row: HoleRow = mine && sameTaper ? { ...mine, diameter }
+      : { ...socketRow(seat, leg, diameter, taper), id: stale ? stale.id : trialId(k++), ...(stale ? socketPinKeys(stale) : {}) };
     // Past the ONE tilt bound the loader would drop the row (final review F1): a faulted socket, named, nothing written.
     if (!withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0)) {
       faulted.push(socketTooSteep(names.get(leg.id) ?? leg.name));
@@ -504,7 +506,7 @@ function followPlan(world: readonly Board[], seat: Board, diameter: number, foll
     if (!old) continue;
     if (isSocketOf({ ...seat, holes: rows }, old, leg) && Math.abs(old.diameter - diameter) <= EPS && sameAngle(old.taper, taper)) { socketed.push({ leg, row: old }); continue; }
     if (diameter >= Math.min(leg.width, leg.thickness)) continue;
-    const row: HoleRow = { ...socketRow(seat, leg, diameter, taper), id: old.id };
+    const row: HoleRow = { ...socketRow(seat, leg, diameter, taper), id: old.id, ...socketPinKeys(old) }; // fu 1099 (d), spec R8
     if (!withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0)) continue;
     const trial = rows.map((r) => (r.id === old.id ? row : r));
     if (holeFaults({ ...seat, holes: trial }, row, { camPairs: false }).length > 0) continue;
@@ -600,7 +602,8 @@ function fitTop(seat: Board, leg: Board, diameter: number, units: Units, name: s
     ...(old.wedgeAngle !== undefined ? { wedgeAngle: old.wedgeAngle } : {}),
     ...(old.wedgeMaterial !== undefined ? { wedgeMaterial: old.wedgeMaterial } : {}), ...(old.wedgeFat !== undefined ? { wedgeFat: old.wedgeFat } : {}),
   } : {};
-  return { ...lv, tenons: [...tenonsOf(leg).filter((t) => t.end !== 'max'), { ...top, ...wedge }] };
+  // Fu 1099 (d), spec R8: and its pin group, judged on the new tenon by `roundPinFaults`.
+  return { ...lv, tenons: [...tenonsOf(leg).filter((t) => t.end !== 'max'), { ...top, ...wedge, ...(old ? tenonPinKeys(old) : {}) }] };
 }
 
 /** Fu 449: the grid a reamed leg's shoulder diameter rounds to: 1/64" (metric: 0.5 mm). A reamed rung socket's mouth too (fu 1099 (a)). */

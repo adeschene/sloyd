@@ -66,7 +66,7 @@ import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
 import { slotFaultSentence } from '../document/splineText';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
-import { addedTenonFaults, copyTenon, foldKerf, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
+import { addedTenonFaults, copyTenon, foldKerf, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons, tenonPinKeys } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, WEDGE_TURN_BOUND, tenonFaultText } from '../document/tenonText';
 import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
@@ -3561,6 +3561,8 @@ export const useStore = create<StoreState>((set, get) => {
         ...(kerf?.wedgeAngle !== undefined && next.wedges !== undefined ? { wedgeAngle: kerf.wedgeAngle } : {}),
         ...(next.wedges !== undefined && next.wedgeMaterial !== undefined ? { wedgeMaterial: next.wedgeMaterial } : {}),
         ...(next.wedges !== undefined && next.wedgeFat !== undefined ? { wedgeFat: next.wedgeFat } : {}),
+        // Fu 1099 (d): the pin group rides a field edit whole (spec R8); `setRoundPin` is its writer.
+        ...tenonPinKeys(next),
       };
       if (sameTenon(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const replaced = (b: Board) => withTenons(b, tenonsOf(b).map((t) => (t.id === tenonId ? after : t)));

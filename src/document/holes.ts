@@ -173,6 +173,13 @@ export function hasSocketPin(r: Pick<HoleRow, 'pinDiameter'>): boolean {
   return r.pinDiameter !== undefined;
 }
 
+/** A row's pin group as stored, for a re-bore to keep (fu 1099 (d), round pins spec R8: every socket re-bore keeps the pin keys
+ *  of the row it replaces, the rect Fit again rule); `{}` for an unpinned row. The decider judges the kept pin on the new bore. */
+export function socketPinKeys(r: Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom'>): Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom'> {
+  return r.pinDiameter === undefined || r.pinAt === undefined || r.pinAcross === undefined || r.pinFrom === undefined ? {}
+    : { pinDiameter: r.pinDiameter, pinAt: r.pinAt, pinAcross: r.pinAcross, pinFrom: r.pinFrom };
+}
+
 /** A copy that is not the same object, so no two parts ever hold one row. */
 export function copyHoleRow(r: HoleRow): HoleRow {
   return { ...r };
@@ -182,7 +189,9 @@ const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 
 /** A row reflected along dimension `d` (inv 44): a FLAG FLIP, never arithmetic on positions — the flag on whichever of
  *  face / along / across is `d`. Its own inverse. */
-export function mirrorHoleRow(r: HoleRow, d: Dimension): HoleRow {
+export function mirrorHoleRow(row: HoleRow, d: Dimension): HoleRow {
+  // A socket pin (fu 1099 (d), spec R8) bored across `d` enters from the other side; its `pinAt`, from the row's own mouth, holds.
+  const r = row.pinFrom !== undefined && row.pinAcross === d ? { ...row, pinFrom: flip(row.pinFrom) } : row;
   if (r.face === d) return { ...r, from: flip(r.from) };
   if (r.along === d) return { ...r, alongFrom: flip(r.alongFrom) };
   return { ...r, acrossFrom: flip(r.acrossFrom) };
