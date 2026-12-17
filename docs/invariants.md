@@ -2510,6 +2510,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `wedges.ts`' (`wedgedRoundTenons`), as wide as the tenon at the kerf bottom; the grain note is `roundWedgeGrainRisks` over
     THE rule `wedgesAcrossGrain` (a through hole in a solid part only). Every place that rebuilds a tenon carries the group
     (`updateTenon`, Fit seat's `fitTop`); a turn or mirror needs no remap (a part-local dimension, no side).
+    **The kerf's TURN** (fu 1099 (h), wedge angle spec, schema 73): `wedgeAngle?` (degrees, a number only beside a wedge group, no key
+    when 0) turns the kerf about the tenon's axis. `foldKerf` is its ONE normaliser: it rounds to 0.1° BEFORE choosing the spread and
+    folds the angle into (−45°, 45°] about the nearer spread; `kerfTheta` (`roundTenons.ts`) is the ONE reader of the kerf's direction
+    (θ = a from +width for spread `width`, a + 90° for `thickness`), read by `roundKerf`, `wedgesAcrossGrain` and the bench words.
+    An absent angle builds today's planes exactly. The loader DROPS a tenon whose angle is malformed (not finite, beyond ±90°, or
+    beside no wedge group) and folds a kept one; `updateTenon` bounds |a| ≤ 90 and folds; Fit seat keeps it; a mirror along width or
+    thickness REVERSES the turn. A default or "Square to the grain" angle is STORED (`wedgeSquareTo`), never derived: it does not
+    follow the seat when the seat or leg moves. `roundKerfWood` is angle-independent on a square tip and on any planar tip cut that
+    does not reach the kerf bottom (measured); it changes only when the cut reaches into the kerf's depth.
 
 59. **A lean may be SQUARE-SET, and a square-set leg's level ends are COMPOUND miters** (splayed legs chunk 2c, schema 25; spec
     `2026-10-25-sloyd-square-set-legs-design.md` and its *Amended (build)* block). A square-set leg is tilted onto its slopes and
