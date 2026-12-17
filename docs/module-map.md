@@ -1409,7 +1409,11 @@ src/
 │   │                     per view `curves` (waste polygons, hatched), `curveLines` (sharp-vertex lines, only on a face
 │   │                     the vertex lies on) and `curveNotes` (`curveLineEntries`); a curve opens its through face's min view only when
 │   │                     neither side exists, AFTER holes' entry views; per view `tenons` (DiagramTenon: end, diameter, shoulder, and
-│   │                     `tip` — each side's station at the miter plane — on a mitered end's side views; round tenons §8): built tenons
+│   │                     `tip` — each side's station at the miter plane — on a mitered end's side views; round tenons §8; and on a WEDGED
+│   │                     tenon `kerf`, fu 1099 (i), tenonKerf: the end view's two wall chords to the radius at the kerf bottom, a side
+│   │                     view's hidden outline [bottom, low edge, high edge] (KERF_EDGE_POINTS on a taper), each edge stopping at a
+│   │                     mitered end where its reach point meets the plane, left out when that passes the bottom; PartDiagram.tsx strokes
+│   │                     them solid on an end view, dashed `cutlist-diagram-kerf` on a side view): built tenons
 │   │                     only, on their own end view and every side view (a tenoned part with no side view opens thickness/min); a
 │   │                     tenon's square-span view curves are never drawn as curves; an angle cut's wedge through wedgeOn (a single-slope
 │   │                     cut the old expression; a COMPOUND one, inv 59, through compoundWedges: both cross faces, each side's polygon on

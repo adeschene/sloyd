@@ -457,9 +457,15 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           const Y = (v: number) => top + (view.vUp ? view.v - v : v) * fit.sy;
           const r = t.diameter / 2;
           const key = `tenon:${t.end}`;
+          // A wedged tenon's kerf (fu 1099 (i)): built in diagram.ts, mapped here as the tenon's lines are. Down the axis its
+          // two walls are seen (solid); from the side it is inside the tenon (dashed, as a bore's sides).
+          const kerf = (cls: string) => (t.kerf ?? []).map((pl, i) => (
+            <polyline key={`kerf${i}`} className={cls} points={pl.map(([h, v]) => `${X(h)},${Y(v)}`).join(' ')} />
+          ));
           if (view.face === 'length') {
             // A tapered tenon (fu 449): the tip's circle inside the shoulder's.
             const ring = (rr: number, k: string) => <ellipse key={k} className="cutlist-diagram-tenon" cx={X(view.h / 2)} cy={Y(view.v / 2)} rx={rr * fit.sx} ry={rr * fit.sy} />;
+            if (t.kerf) return <g key={key}>{ring(r, 'shoulder')}{t.taper ? ring(t.taper.tip / 2, 'tip') : null}{kerf('cutlist-diagram-tenon')}</g>;
             return t.taper ? <g key={key}>{ring(r, 'shoulder')}{ring(t.taper.tip / 2, 'tip')}</g> : ring(r, key);
           }
           // Each side stops at the end: the part's end face, or on a mitered tip the miter line (`tip`, built in diagram.ts). A
@@ -475,6 +481,7 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           return (
             <g key={key}>
               {lines.map(([x1, y1, x2, y2], i) => <line key={i} className="cutlist-diagram-tenon" x1={x1} y1={y1} x2={x2} y2={y2} />)}
+              {kerf('cutlist-diagram-kerf')}
             </g>
           );
         })}

@@ -1393,6 +1393,14 @@ select.input { cursor: pointer; }
   stroke-dasharray: 3 2;
 }
 
+/* A wedged round tenon's kerf seen from the side (fu 1099 (i)): inside the tenon, dashed as a bore's sides. */
+.cutlist-diagram-kerf {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
 /* An open notch seen from the side it opens through (open holes spec §5, fu 331): the opening is visible. */
 .cutlist-diagram-hole-side-open {
   stroke-dasharray: none;
