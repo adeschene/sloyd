@@ -24,7 +24,8 @@ export function AngleField({ label, value, onCommit, max, min0, min, invalid }: 
     <DimensionField label={label} value={value} onCommit={onCommit} max={limit} min={min ?? (min0 ? 0 : undefined)}
       units={IMPERIAL} // unused: parse and format are supplied
       parse={(t) => {
-        const v = parseDegrees(t, signed);
+        // A signed field (the wedge's turn) reads a blank as 0, no turn (spec §9): the store then writes no key.
+        const v = signed && t.trim() === '' ? 0 : parseDegrees(t, signed);
         // A caller's own `invalid` words also refuse an out-of-range entry (fu 1099 (h): "Type a turn between −90° and 90°.").
         return v !== null && invalid !== undefined && (v > limit + 1e-9 || (min !== undefined && v < min - 1e-9)) ? null : v;
       }} format={formatDegrees} invalid={invalid ?? 'Enter an angle in degrees, e.g. 45 or 22.5'} />

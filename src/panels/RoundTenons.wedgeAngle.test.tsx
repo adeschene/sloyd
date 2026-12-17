@@ -84,6 +84,18 @@ describe('the Wedge turned field and Square to the grain (fu 1099 (h))', () => {
     expect(screen.getByText('Type a turn between −90° and 90°.')).toBeInTheDocument();
     expect(t().wedgeAngle).toBe(-20);
   });
+  it('a blank turn means 0: no wedgeAngle stored, no error (spec §9)', async () => {
+    const user = userEvent.setup();
+    openStool();
+    await user.selectOptions(row().getByLabelText('Tenon wedges'), '1');
+    expect(t().wedgeAngle).toBeDefined();
+    const f = row().getByLabelText('Wedge turned');
+    await user.clear(f);
+    await user.tab();
+    expect(t().wedgeAngle).toBeUndefined();
+    expect(f).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByText('Type a turn between −90° and 90°.')).toBeNull();
+  });
   it('an unseated tenon shows neither the note nor the button', async () => {
     const user = userEvent.setup();
     const T: RoundTenon = { id: 't', end: 'max', diameter: 1, length: 2, depth: 0.75 } as RoundTenon;
