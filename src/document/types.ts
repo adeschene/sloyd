@@ -193,6 +193,10 @@ export interface HoleRow {
   pinAt?: number;
   pinAcross?: Dimension;
   pinFrom?: CutFrom;
+  /** A STOPPED socket pin (fu 1106, staked pins spec K2, schema 76): the bore's depth from its `pinFrom` face along `pinAcross`,
+   *  finite and > 0, only beside the pin group (else the loader drops the ROW); absent = right through. A mirror keeps it (it is
+   *  measured from `pinFrom`'s face, which flips with the mirror, inv 44). */
+  pinDepth?: number;
   /** The PEG's picked wood (fu 1108, round pegs spec D2, schema 75): a known SOLID material id, only beside the pin group (else the
    *  loader drops the key, the row kept); absent, the pegs are the socketed part's own wood (`pegsOf`). */
   pegMaterial?: string;
@@ -595,6 +599,12 @@ export interface RoundTenon {
   pinDiameter?: number;
   pinAt?: number;
   pinAcross?: 'width' | 'thickness';
+  /** An OBLIQUE pin (fu 1106, staked pins spec K3, schema 76), degrees, only beside the pin group (else the loader drops the
+   *  TENON): `pinTurn` turns the pin about the tenon's axis from `pinAcross` (width toward thickness, thickness toward −width),
+   *  in (−45, 45]; `pinTilt` tilts it toward the TIP, |·| < 45. The pin is a LINE: `foldPin` keeps one stored form. Absent = 0
+   *  (never stored as 0): a square pin, as schema 74's. */
+  pinTurn?: number;
+  pinTilt?: number;
 }
 
 /**

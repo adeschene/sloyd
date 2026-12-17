@@ -17,7 +17,7 @@ import { EPS } from './tolerance';
 export const TENON_FIELDS = {
   end: true, diameter: true, length: true, depth: true, taper: true,
   wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeAngle: true, wedgeMaterial: true, wedgeFat: true,
-  pinDiameter: true, pinAt: true, pinAcross: true,
+  pinDiameter: true, pinAt: true, pinAcross: true, pinTurn: true, pinTilt: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
@@ -78,9 +78,27 @@ export function hasRoundPin(t: Pick<RoundTenon, 'pinDiameter'>): boolean {
 }
 
 /** A tenon's pin group as stored, for a re-fit or a field edit to keep (fu 1099 (d), round pins spec R8); `{}` when unpinned. */
-export function tenonPinKeys(t: Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross'>): Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross'> {
+export function tenonPinKeys(t: Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinTurn' | 'pinTilt'>): Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinTurn' | 'pinTilt'> {
   return t.pinDiameter === undefined || t.pinAt === undefined || t.pinAcross === undefined ? {}
-    : { pinDiameter: t.pinDiameter, pinAt: t.pinAt, pinAcross: t.pinAcross };
+    : { pinDiameter: t.pinDiameter, pinAt: t.pinAt, pinAcross: t.pinAcross, ...(t.pinTurn !== undefined ? { pinTurn: t.pinTurn } : {}),
+      ...(t.pinTilt !== undefined ? { pinTilt: t.pinTilt } : {}) };
+}
+
+/**
+ * An oblique pin's ONE stored form (fu 1106, staked pins spec K3). The pin is a LINE: its section angle Φ = (width 0 | thickness
+ * 90) + `turn` is stored in (−45, 135], and Φ + 180 is the same line with the tilt negated (the tilt is toward the tip along the
+ * pin's own sense). Sign flips and ±90/±180 shifts only, so a fold of a folded value, and a mirror pair, are byte-exact. Zero
+ * angles are written ABSENT.
+ */
+export function foldPin(across: 'width' | 'thickness', turn: number, tilt: number): { pinAcross: 'width' | 'thickness'; pinTurn?: number; pinTilt?: number } {
+  let a = across, tu = turn, ti = tilt;
+  // Into (−45, 45] on one base: past 45 the other base (Φ unchanged), below −45 likewise; a step across 135/−45 is the Φ+180 wrap.
+  for (let k = 0; k < 4 && !(tu > -45 && tu <= 45); k++) {
+    if (tu > 45) {
+      if (a === 'width') { a = 'thickness'; tu -= 90; } else { a = 'width'; tu -= 90; ti = -ti; }
+    } else if (a === 'thickness') { a = 'width'; tu += 90; } else { a = 'thickness'; tu += 90; ti = -ti; }
+  }
+  return { pinAcross: a, ...(tu !== 0 ? { pinTurn: tu } : {}), ...(ti !== 0 ? { pinTilt: ti } : {}) };
 }
 
 const NONE: readonly RoundTenon[] = [];
@@ -115,12 +133,22 @@ export function withTenons<B extends Pick<Board, 'tenons'>>(b: B, ts: readonly R
  *  reverses its turn, `foldKerf(spread, -angle)` (which may flip the spread: width 45 becomes thickness 45); an unturned
  *  tenon keeps its object and, with none turned, the SAME array comes back. Its own inverse. */
 export function mirrorTenons(ts: RoundTenon[], d: Dimension): RoundTenon[] {
+  // An oblique pin's tilt is toward the tip, which moves with the end: a length mirror keeps both angles (fu 1106, K3).
   if (d === 'length') return ts.map((t): RoundTenon => ({ ...t, end: t.end === 'min' ? 'max' : 'min' })).sort(byEnd);
-  if (!ts.some((t) => t.wedgeAngle !== undefined)) return ts;
+  if (!ts.some((t) => t.wedgeAngle !== undefined || t.pinTurn !== undefined || t.pinTilt !== undefined)) return ts;
   return ts.map((t): RoundTenon => {
-    if (t.wedgeAngle === undefined || t.wedgeSpread === undefined) return t;
-    const { wedgeAngle: _a, ...rest } = t;
-    return { ...rest, ...foldKerf(t.wedgeSpread, -t.wedgeAngle) };
+    let out = t;
+    if (t.wedgeAngle !== undefined && t.wedgeSpread !== undefined) {
+      const { wedgeAngle: _a, ...rest } = t;
+      out = { ...rest, ...foldKerf(t.wedgeSpread, -t.wedgeAngle) };
+    }
+    if (out.pinAcross !== undefined && (out.pinTurn !== undefined || out.pinTilt !== undefined)) {
+      // Across a section dimension the turn negates; the tilt negates when the mirror reverses the pin's own base direction
+      // (the line is then re-read pointing the other way, staked pins spec K3).
+      const { pinTurn: tu = 0, pinTilt: ti = 0, ...rest } = out;
+      out = { ...rest, ...foldPin(out.pinAcross, -tu, out.pinAcross === d ? -ti : ti) };
+    }
+    return out;
   });
 }
 

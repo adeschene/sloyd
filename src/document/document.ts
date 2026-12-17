@@ -527,8 +527,15 @@ export type { Section, SectionAxis } from './section';
  * Harm a v74 build would do: `validateHoleRows` rebuilds the pin group from its four keys and drops `pegMaterial` without a word,
  * then `pruneMaterials` drops the wood if nothing else uses it, so the pegs silently turn back into the socketed part's wood and
  * the next autosave erases the pick. So a v75 file must be refused.
+ *
+ * v76 (fu 1106, staked pins spec K2–K4): a socket pin may carry `pinDepth` (a STOPPED bore, finite > 0, only beside the group; else
+ * the ROW is dropped) and a round tenon's pin `pinTurn` and `pinTilt` (an OBLIQUE bore, degrees, the turn in (−45, 45], |tilt| < 45,
+ * only beside the group; else the TENON is dropped). No step: absent, a pin is today's square through pin.
+ * Harm a v75 build would do: `validateHoleRows` and the round tenon validator rebuild the pin groups from their known keys and drop
+ * the stop and the angles without a word, so a staked leg's pin reads as a square through pin: its tenon bore is drawn square, the
+ * seat's bore runs out of the far edge, the joint reads misaligned, and the next autosave erases them. So a v76 file must be refused.
  */
-export const CURRENT_VERSION = 75;
+export const CURRENT_VERSION = 76;
 
 export class DocumentError extends Error {
   /**
@@ -883,8 +890,11 @@ function validateHoleRows(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     const pinKeys = [r.pinDiameter, r.pinAt, r.pinAcross, r.pinFrom].filter((v) => v !== undefined).length;
     if (pinKeys !== 0 && (pinKeys !== 4 || !positive(r.pinDiameter) || !positive(r.pinAt)
       || !VALID_DIMENSIONS.includes(r.pinAcross as Dimension) || r.pinAcross === face || !side(r.pinFrom))) continue;
-    const pin: Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom'> = pinKeys === 4
-      ? { pinDiameter: r.pinDiameter as number, pinAt: r.pinAt as number, pinAcross: r.pinAcross as Dimension, pinFrom: r.pinFrom as CutFrom } : {};
+    // Schema 76 (staked pins spec K2): the stop, only beside the group, finite and > 0, else the ROW is dropped.
+    if (r.pinDepth !== undefined && (pinKeys !== 4 || !positive(r.pinDepth))) continue;
+    const pin: Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom' | 'pinDepth'> = pinKeys === 4
+      ? { pinDiameter: r.pinDiameter as number, pinAt: r.pinAt as number, pinAcross: r.pinAcross as Dimension, pinFrom: r.pinFrom as CutFrom,
+        ...(r.pinDepth !== undefined ? { pinDepth: r.pinDepth as number } : {}) } : {};
     // Schema 75 (round pegs spec D2): the peg's wood, only beside the pin group, a known SOLID id; otherwise the key alone is dropped.
     const pegWood: Pick<HoleRow, 'pegMaterial'> = pinKeys === 4 && typeof r.pegMaterial === 'string' && known.has(r.pegMaterial)
       && materialKind(r.pegMaterial) === 'solid' ? { pegMaterial: r.pegMaterial } : {};
@@ -938,13 +948,20 @@ function validateTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<stri
     // Schema 74 (round pins spec R9): the pin group, all three or none, else the TENON is dropped.
     const pinKeys = [t.pinDiameter, t.pinAt, t.pinAcross].filter((v) => v !== undefined).length;
     if (pinKeys !== 0 && (pinKeys !== 3 || !positive(t.pinDiameter) || !positive(t.pinAt) || (t.pinAcross !== 'width' && t.pinAcross !== 'thickness'))) continue;
+    // Schema 76 (staked pins spec K3): an oblique pin's angles, only beside the group, finite, the turn in (−45, 45] and |tilt| < 45
+    // (the one stored form, `foldPin`), else the TENON is dropped; a 0 loads with no key.
+    const angle = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+    if (t.pinTurn !== undefined && (pinKeys !== 3 || !angle(t.pinTurn) || !((t.pinTurn as number) > -45 && (t.pinTurn as number) <= 45))) continue;
+    if (t.pinTilt !== undefined && (pinKeys !== 3 || !angle(t.pinTilt) || !(Math.abs(t.pinTilt as number) < 45))) continue;
     ends.add(t.end);
     out.push({
       id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length, ...(t.depth !== undefined ? { depth: t.depth as number } : {}), ...(t.taper !== undefined ? { taper: t.taper as number } : {}),
       ...(wedgeKeys === 4 ? { wedges: 1 as const, wedgeDepth: t.wedgeDepth as number, wedgeKerf: t.wedgeKerf as number, ...folded } : {}),
       ...(typeof t.wedgeMaterial === 'string' && known.has(t.wedgeMaterial) ? { wedgeMaterial: t.wedgeMaterial } : {}),
       ...(t.wedgeFat !== undefined ? { wedgeFat: t.wedgeFat as number } : {}),
-      ...(pinKeys === 3 ? { pinDiameter: t.pinDiameter as number, pinAt: t.pinAt as number, pinAcross: t.pinAcross as 'width' | 'thickness' } : {}),
+      ...(pinKeys === 3 ? { pinDiameter: t.pinDiameter as number, pinAt: t.pinAt as number, pinAcross: t.pinAcross as 'width' | 'thickness',
+        ...(t.pinTurn !== undefined && t.pinTurn !== 0 ? { pinTurn: t.pinTurn as number } : {}),
+        ...(t.pinTilt !== undefined && t.pinTilt !== 0 ? { pinTilt: t.pinTilt as number } : {}) } : {}),
     });
   }
   return out.length ? withTenons({} as Pick<Board, 'tenons'>, out).tenons : undefined;

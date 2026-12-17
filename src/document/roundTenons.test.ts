@@ -21,7 +21,7 @@ const max: RoundTenon = { id: 't2', end: 'max', diameter: 1, length: 1.5 };
 describe('round tenons: the stored form (round tenons spec §3.1)', () => {
   it('TENON_FIELDS covers every key but id', () => {
     // Every optional key too (a stretcher's typed `depth`, fu 479): a tenon carrying all of them.
-    const full: Required<RoundTenon> = { ...min, depth: 0.76, taper: 6, wedges: 1, wedgeDepth: 1, wedgeKerf: 1 / 16, wedgeSpread: 'width', wedgeAngle: 10, wedgeMaterial: 'oak', wedgeFat: 0.25, pinDiameter: 0.25, pinAt: 1, pinAcross: 'thickness' };
+    const full: Required<RoundTenon> = { ...min, depth: 0.76, taper: 6, wedges: 1, wedgeDepth: 1, wedgeKerf: 1 / 16, wedgeSpread: 'width', wedgeAngle: 10, wedgeMaterial: 'oak', wedgeFat: 0.25, pinDiameter: 0.25, pinAt: 1, pinAcross: 'thickness', pinTurn: 10, pinTilt: 5 };
     expect(Object.keys(TENON_FIELDS).sort()).toEqual(Object.keys(full).filter((k) => k !== 'id').sort());
   });
   it('a typed depth tells two tenons apart; an absent one leaves the string as it was (fu 479)', () => {
