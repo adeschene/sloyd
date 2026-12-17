@@ -2528,9 +2528,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     all three or none, else the loader drops the TENON), and the socket row's `pinDiameter`, `pinAt` (along the bit from the row's
     own mouth), `pinAcross` (a dimension, never the row's face) and `pinFrom` (all four or none, else the loader drops the ROW).
     The tenon's bore is `roundPinHole` (through, `roundMouths`: clipped to the round stock, so it carries no rim line, no stock
-    probe and no mouth snap point) and is judged ONLY by `roundPinFaults` (`leaves-tenon`: within the tenon's reach, a wedge's
+    probe and no mouth snap point in the viewport; on Plans its rims and wall ends are moved along the pin onto the tenon's round
+    surface by `roundMouthOnSurface`, the true saddle mouths, fu 1110 (a)) and is judged ONLY by `roundPinFaults` (`leaves-tenon`: within the tenon's reach, a wedge's
     kerf and a mitered tip read at the bore's two mouth points; `too-wide`); the socket's is `socketPinHole`, judged ONLY by
-    `socketPinFaults` (`socketPins.ts`: `not-plain`, `tilted`, `bad-axis`, `leaves-socket`, `too-wide`, `meets`).
+    `socketPinFaults` (`socketPins.ts`: `not-plain`, `tilted`, `bad-axis`, `leaves-socket`, `too-wide`, `meets`; `meets` reads a
+    tenon pin's bore on the same part too, round or rect, fu 1110 (c)). Two tenons in one world socket row refuse a pin in words
+    that name the other (`ROUND_PIN_SHARED_SOCKET`, fu 1110 (b)).
     **PROHIBITION: never judge a pin fault inside `tenonFaults`, `holeFaults` or `seatedIn`.** A pin never unseats, faults or reshapes its joint;
     a faulted pin is not gathered (`pinHoles`) and is noted in the part's line. The joint's pin is `roundPin` (`tenonJoints.ts`),
     measured in the WORLD: `pinned` (coaxial), `drawbored` (straight tenons only, the socket's bore `0 < draw ≤ MAX_DRAW` (1/8")
