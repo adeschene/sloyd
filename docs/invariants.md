@@ -2513,7 +2513,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **The kerf's TURN** (fu 1099 (h), wedge angle spec, schema 73): `wedgeAngle?` (degrees, a number only beside a wedge group, no key
     when 0) turns the kerf about the tenon's axis. `foldKerf` is its ONE normaliser: it rounds to 0.1° BEFORE choosing the spread and
     folds the angle into (−45°, 45°] about the nearer spread; `kerfTheta` (`roundTenons.ts`) is the ONE reader of the kerf's direction
-    (θ = a from +width for spread `width`, a + 90° for `thickness`), read by `roundKerf`, `wedgesAcrossGrain` and the bench words.
+    (θ = a from +width for spread `width`, a + 90° for `thickness`), read by `roundKerf` and `wedgesAcrossGrain`; the stored angle is
+    displayed (the bench words, the panel) and mirrored (`mirrorTenons`) as stored, never through `kerfTheta`.
     An absent angle builds today's planes exactly. The loader DROPS a tenon whose angle is malformed (not finite, beyond ±90°, or
     beside no wedge group) and folds a kept one; `updateTenon` bounds |a| ≤ 90 and folds; Fit seat keeps it; a mirror along width or
     thickness REVERSES the turn. A default or "Square to the grain" angle is STORED (`wedgeSquareTo`), never derived: it does not

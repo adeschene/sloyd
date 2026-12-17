@@ -91,8 +91,8 @@ default). When `t` is seated (`tenonJoints`, never by proximity) in a THROUGH ho
 1. `g` = `R`'s grain direction in world (`worldDirOf(R, R.grain)`), `x` = the tenon's axis in world (the part's length).
 2. `g⊥ = g − (g·x)x`, the grain as seen across the tenon. If `|g⊥|` is below 1e-6 (grain along the tenon: an end-grain
    receiver), there is no square: return null.
-3. `w = g⊥·W`, `h = g⊥·T` (the part's width and thickness in world). The spread is the nearer one (`|w| ≥ |h|` → width, a tie
-   to width as today), and the angle is the turn from it toward the other, folded into (−45°, 45°] — so the chosen spread is
+3. `w = g⊥·W`, `h = g⊥·T` (the part's width and thickness in world). The spread is the nearer one (`|w| ≥ |h|` → width, ties
+   fold per `foldKerf`), and the angle is the turn from it toward the other, folded into (−45°, 45°] — so the chosen spread is
    always the nearer dimension and the angle small. Rounded to 0.1°; under 0.05° stored absent.
 
 Returns `{ spread, angle }` or null. Uses: (a) **adding a wedge** takes it (null → `width`, no angle: today's fallback);
