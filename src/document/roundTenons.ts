@@ -445,11 +445,13 @@ export function roundMouthOnSurface(b: Board, h: Pick<Hole, 'row' | 'roundMouths
   if (!h.roundMouths) return null;
   const t = tenonsOf(b).find((x) => `pin:${x.id}` === h.row);
   if (!t || t.pinAt === undefined || t.pinAcross === undefined) return null;
-  const R = diameterFrom(t, t.pinAt) / 2;
   const i = DIMENSION_ORDER.indexOf(t.pinAcross);
   const j = i === 1 ? 2 : 1;
   const c = [0, b.width / 2, b.thickness / 2];
+  const station = pinStation(b, t), sense = t.end === 'max' ? 1 : -1;
   return (p) => {
+    // The tenon's radius at the point's own station (a tapered tenon narrows along the bore's width).
+    const R = diameterFrom(t, (t.pinAt as number) + sense * (p[0]! - station)) / 2;
     const q = p[j]! - c[j]!;
     const out = [...p] as V3;
     out[i] = c[i]! + (p[i]! >= c[i]! ? 1 : -1) * Math.sqrt(Math.max(0, R * R - q * q));

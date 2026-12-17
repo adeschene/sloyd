@@ -60,8 +60,13 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
     if (onSurface) {
       const local = (v: Vec3): V3 => { const q = fromWorld(b, v); return [q.length, q.width, q.thickness]; };
       const lift = (ls: Line[]) => ls.map((l) => ({ ...l, A: P(onSurface(local(l.A))), E: P(onSurface(local(l.E))) }));
-      const l = squareLines(h, P, toward, false);
-      return { rims: lift(l.rims), walls: lift(l.walls) };
+      // The mouths as the saddle curves they are, never `squareLines`' edge-on segment (a saddle is not flat: seen along the tenon
+      // that segment is a chord inside the tenon); the wall generators run along the pin, so lifting them along it is exact.
+      const rims = [0, h.depth].flatMap((t) => {
+        const ring = holeRing(h, t, DRAWING_HOLE_SEGMENTS).map((p) => P(onSurface(p)));
+        return ring.map((A, k): Line => ({ A, E: ring[(k + 1) % ring.length]!, row: h.row }));
+      });
+      return { rims, walls: lift(squareLines(h, P, toward, false).walls) };
     }
     // A reamed bore (fu 449, tapered sockets spec §4), square or tilted: its own rims and cone silhouettes; one entering
     // through an end cut (fu 1099 (e)) from the cut plane, as the mesh cuts it.

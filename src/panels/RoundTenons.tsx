@@ -111,6 +111,8 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
   };
   const [wedgeError, setWedgeError] = useState<string | null>(null);
   useEffect(() => setWedgeError(null), [board]);
+  const [pinError, setPinError] = useState<string | null>(null);
+  useEffect(() => setPinError(null), [board]);
   const wedgesId = useId();
   const spreadId = useId();
   const woodId = useId();
@@ -186,8 +188,9 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
       {seatedIn !== null && <RoundPin board={board} tenon={tenon} />}
       {/* Fu 1110 (d): a pin left on an unseated tenon is cleared here (the Pin block shows only on a seated one). */}
       {seatedIn === null && hasRoundPin(tenon) && (
-        <div className="row"><button onClick={() => attempt({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined })}>{PT.remove}</button></div>
+        <div className="row"><button onClick={() => setPinError(attempt({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined }) ?? null)}>{PT.remove}</button></div>
       )}
+      {pinError && <p className="field-error" role="alert">{pinError}</p>}
       {kept.length > 0 && (
         <p className="field-note" role="status">{tenonFaultText(kept[0]!)}{kept.length > 1 ? ` (and ${kept.length - 1} more)` : ''}</p>
       )}

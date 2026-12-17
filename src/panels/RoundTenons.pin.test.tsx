@@ -114,6 +114,14 @@ describe('pins the Pin block cannot reach (fu 1110 (d), (e))', () => {
     expect(board('rung').tenons![0]).toEqual(T);
   });
 
+  it('a refused Remove pin says why (the store judges the whole part)', async () => {
+    const user = userEvent.setup();
+    open({ x: 30, tenonPin: TENON_PIN });
+    useStore.setState({ updateTenon: () => 'refused for a test' });
+    await user.click(within(screen.getByRole('group', { name: 'Length min end tenon' })).getByRole('button', { name: PT.remove }));
+    expect(screen.getByRole('alert')).toHaveTextContent('refused for a test');
+  });
+
   it('a socket row bored for a pin: Remove pin on its Holes row clears that half', async () => {
     const user = userEvent.setup();
     open({ x: 30, rows: [{ ...ROW, pinDiameter: 0.25, pinAt: 0.5, pinAcross: 'width', pinFrom: 'min' }], select: 'post' });
