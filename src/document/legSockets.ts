@@ -594,7 +594,12 @@ function fitTop(seat: Board, leg: Board, diameter: number, units: Units, name: s
     // underside crossing (the tip less the seat's thickness along the axis, `/ u_y`), `a` below it, rounded to a size a maker
     // reads (`shoulderStep`).
     : { id: old?.id ?? nextId(), end: 'max', diameter: roundTo(diameter + 2 * (length - seat[face] / uy) * Math.tan((taper * Math.PI) / 360), shoulderStep(units)), length, taper };
-  return { ...lv, tenons: [...tenonsOf(leg).filter((t) => t.end !== 'max'), top] };
+  // Fu 1099 (b): the old tenon's wedge rides the re-fit (the kerf is judged against the new length by `tenonFaults`).
+  const wedge = old && old.wedges !== undefined ? {
+    wedges: old.wedges, wedgeDepth: old.wedgeDepth, wedgeKerf: old.wedgeKerf, wedgeSpread: old.wedgeSpread,
+    ...(old.wedgeMaterial !== undefined ? { wedgeMaterial: old.wedgeMaterial } : {}), ...(old.wedgeFat !== undefined ? { wedgeFat: old.wedgeFat } : {}),
+  } : {};
+  return { ...lv, tenons: [...tenonsOf(leg).filter((t) => t.end !== 'max'), { ...top, ...wedge }] };
 }
 
 /** Fu 449: the grid a reamed leg's shoulder diameter rounds to: 1/64" (metric: 0.5 mm). A reamed rung socket's mouth too (fu 1099 (a)). */

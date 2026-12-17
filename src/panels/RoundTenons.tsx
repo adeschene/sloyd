@@ -1,11 +1,16 @@
-import { useMemo, useEffect, useState } from 'react';
+import { useMemo, useEffect, useId, useState } from 'react';
 import { useStore } from '../store/store';
-import { flatDocument } from '../document/document';
+import { displayNames, flatDocument, mm } from '../document/document';
 import type { Board, RoundTenon } from '../document/document';
 import { defaultTenon, tenonAt, tenonFaults } from '../document/roundTenons';
 import { tenonJoints } from '../document/tenonJoints';
-import { shoulderFromFarEnd, tenonDiameterText, tenonFaultText } from '../document/tenonText';
-import { formatLength, isMetric } from '../units/length';
+import { relationKey, roundWedgeGrainRisks, wedgeSpreadFor } from '../document/mortiseJoints';
+import { catalogOf } from '../document/materials';
+import { floorToGrid } from '../document/stretchers';
+import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME } from '../document/rectTenonText';
+import { roundWedgeAcrossGrainNote, shoulderFromFarEnd, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION } from '../document/tenonText';
+import { formatLength, isMetric, parseLength } from '../units/length';
+import { AutoField } from './SplineMiters';
 import { DimensionField } from './DimensionField';
 import { AngleField } from './AngleField';
 
@@ -24,14 +29,34 @@ function endWords(b: Board, end: End): { title: string; phrase: string } {
 const other = (end: End): End => (end === 'min' ? 'max' : 'min');
 
 /** One stored tenon's controls (every hook above every branch: AngleCuts' crash class). */
-function TenonControls({ board, tenon, seatedIn }: { board: Board; tenon: RoundTenon; seatedIn: string | null }) {
-  const units = useStore((s) => s.doc.units);
+function TenonControls({ board, tenon, seatedIn, acrossGrain }: { board: Board; tenon: RoundTenon; seatedIn: string | null; acrossGrain: string | null }) {
+  const doc = useStore((s) => s.doc);
+  const units = doc.units;
   const updateTenon = useStore((s) => s.updateTenon);
   const removeTenon = useStore((s) => s.removeTenon);
   // Every refusal is the store's (decided before edit(): refused only when the edit ADDS a fault), returned to the field
-  // as ITS error, the typed text and focus kept (DimensionField's contract, holes ruling R7).
-  const attempt = (patch: Partial<Omit<RoundTenon, 'id' | 'end'>>): string | undefined =>
-    updateTenon(board.id, tenon.id, { end: tenon.end, diameter: tenon.diameter, length: tenon.length, ...(tenon.taper !== undefined ? { taper: tenon.taper } : {}), ...patch }) ?? undefined;
+  // as ITS error, the typed text and focus kept (DimensionField's contract, holes ruling R7). Every stored key rides the edit
+  // (fu 1099 (b): a stretcher's typed depth and the wedge group were dropped by a diameter edit); a patch's `undefined` clears one.
+  const attempt = (patch: Partial<Omit<RoundTenon, 'id' | 'end'>>): string | undefined => {
+    const { id: _id, ...stored } = tenon;
+    return updateTenon(board.id, tenon.id, { ...stored, ...patch }) ?? undefined;
+  };
+  const [wedgeError, setWedgeError] = useState<string | null>(null);
+  useEffect(() => setWedgeError(null), [board]);
+  const wedgesId = useId();
+  const spreadId = useId();
+  const woodId = useId();
+  const catalog = useMemo(() => catalogOf(doc), [doc]);
+  const wedged = tenon.wedges !== undefined;
+  // Fu 1099 (b) (spec §9): a new wedge's defaults, the rect tenon's (kerf depth 3/4 of the tenon rounded DOWN to the grid, kerf
+  // 1/16" or 2 mm), spreading along the seated through receiver's grain (`wedgeSpreadFor`).
+  const addWedge = () => attempt({
+    wedges: 1, wedgeDepth: floorToGrid(tenon.length * 0.75, units), wedgeKerf: isMetric(units) ? mm(2) : 1 / 16,
+    wedgeSpread: wedgeSpreadFor(flatDocument(doc).boards, board, tenon),
+  });
+  const clearWedge = () => attempt({ wedges: undefined, wedgeDepth: undefined, wedgeKerf: undefined, wedgeSpread: undefined, wedgeMaterial: undefined, wedgeFat: undefined });
+  const kerf = tenon.wedgeKerf ?? 0;
+  const parseFat = (t: string) => { const n = parseLength(t, units); return n !== null && n > kerf ? n : null; };
   // A fault the stored tenon already has (a later resize, or a feature added in its zone, caused it): KEPT, noted, and the
   // tenon builds nothing until it is fixed (spec §7) — this note is what says so.
   const kept = useMemo(() => tenonFaults(board, tenon), [board, tenon]);
@@ -44,7 +69,40 @@ function TenonControls({ board, tenon, seatedIn }: { board: Board; tenon: RoundT
         <DimensionField label="Length" value={tenon.length} units={units} onCommit={(length) => attempt({ length })} />
         {/* Fu 449: a reamed tenon's included angle; 0 (or blank) is straight (the store writes no key). */}
         <AngleField label="Taper" value={tenon.taper ?? 0} min0 onCommit={(taper) => attempt({ taper })} />
+        <div className="field">
+          <label htmlFor={wedgesId}>{TF.wedges}</label>
+          <select id={wedgesId} className="input" value={wedged ? 1 : 0}
+            onChange={(e) => setWedgeError((Number(e.target.value) === 0 ? clearWedge() : addWedge()) ?? null)}>
+            <option value={0}>{WEDGES_NONE}</option>
+            <option value={1}>1</option>
+          </select>
+        </div>
+        {wedged && (
+          <>
+            <DimensionField label={TF.wedgeDepth} value={tenon.wedgeDepth!} units={units} onCommit={(wedgeDepth) => attempt({ wedgeDepth })} />
+            <DimensionField label={TF.wedgeKerf} value={tenon.wedgeKerf!} units={units} onCommit={(wedgeKerf) => attempt({ wedgeKerf })} />
+            <div className="field">
+              <label htmlFor={spreadId}>{WEDGE_SPREAD_LABEL}</label>
+              <select id={spreadId} className="input" value={tenon.wedgeSpread}
+                onChange={(e) => setWedgeError(attempt({ wedgeSpread: e.target.value as 'width' | 'thickness' }) ?? null)}>
+                {(['width', 'thickness'] as const).map((s) => <option key={s} value={s}>{WEDGE_SPREAD_OPTION[s]}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor={woodId}>{TF.wedgeMaterial}</label>
+              <select id={woodId} className="input" value={tenon.wedgeMaterial !== undefined && catalog.ids.includes(tenon.wedgeMaterial) ? tenon.wedgeMaterial : ''}
+                onChange={(e) => setWedgeError(attempt({ wedgeMaterial: e.target.value === '' ? undefined : e.target.value }) ?? null)}>
+                <option value="">{WEDGE_WOOD_SAME}</option>
+                {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
+              </select>
+            </div>
+            <AutoField label={TF.wedgeFat} value={tenon.wedgeFat ?? null} show={(v) => formatLength(v, units)} parse={parseFat} error={WEDGE_FAT_ERROR}
+              onCommit={(n) => setWedgeError(attempt({ wedgeFat: n ?? undefined }) ?? null)} onErrorChange={() => {}} />
+          </>
+        )}
       </div>
+      {wedgeError && <p className="field-error" role="alert">{wedgeError}</p>}
+      {acrossGrain !== null && <p className="field-note">{roundWedgeAcrossGrainNote(acrossGrain)}</p>}
       <p className="field-note">{`Shoulder ${formatLength(shoulderFromFarEnd(board, tenon), units)} from the ${endWords(board, other(tenon.end)).phrase}`}</p>
       {seatedIn !== null && <p className="field-note">{`Seated in ${seatedIn}'s socket.`}</p>}
       {kept.length > 0 && (
@@ -58,7 +116,7 @@ function TenonControls({ board, tenon, seatedIn }: { board: Board; tenon: RoundT
 }
 
 /** One end's row: its tenon's controls, or Add round tenon with the spec §4 default. */
-function TenonEnd({ board, end, seatedIn }: { board: Board; end: End; seatedIn: string | null }) {
+function TenonEnd({ board, end, seatedIn, acrossGrain }: { board: Board; end: End; seatedIn: string | null; acrossGrain: string | null }) {
   const units = useStore((s) => s.doc.units);
   const addTenon = useStore((s) => s.addTenon);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +140,7 @@ function TenonEnd({ board, end, seatedIn }: { board: Board; end: End; seatedIn: 
     <div className="cut" role="group" aria-label={`${words.title} tenon`}>
       <div className="cut-head"><span className="cut-label">{words.title}</span></div>
       {tenon
-        ? <TenonControls board={board} tenon={tenon} seatedIn={seatedIn} />
+        ? <TenonControls board={board} tenon={tenon} seatedIn={seatedIn} acrossGrain={acrossGrain} />
         : withheld !== null
           ? <p className="field-note">{withheld}</p>
           : <button className="add-cut" onClick={() => setError(addTenon(board.id, end, proposal!.diameter, proposal!.length))}>Add round tenon</button>}
@@ -108,13 +166,24 @@ export function RoundTenons({ board }: { board: Board }) {
     }
     return out;
   }, [doc, board]);
+  // Fu 1099 (b) (spec §7): a wedge spreading across its through receiver's grain (`roundWedgeGrainRisks`, THE rule), the
+  // receiver's display name per tenon; one scan per document, none on a part with no wedged tenon.
+  const wedged = board.tenons?.some((t) => t.wedges !== undefined) ?? false;
+  const acrossGrain = useMemo(() => {
+    const out = new Map<string, string>();
+    if (!wedged) return out;
+    const boards = flatDocument(doc).boards;
+    const names = displayNames(doc);
+    for (const [k, i] of roundWedgeGrainRisks(boards)) out.set(k, names.get(boards[i]!.id) ?? boards[i]!.name);
+    return out;
+  }, [doc, wedged]);
   const count = board.tenons?.length ?? 0;
   return (
     <>
       <h3>Round tenons{count > 0 && <span className="h3-count"> · {count}</span>}</h3>
       {ENDS.map((end) => {
         const t = tenonAt(board, end);
-        return <TenonEnd key={end} board={board} end={end} seatedIn={t ? seated.get(t.id) ?? null : null} />;
+        return <TenonEnd key={end} board={board} end={end} seatedIn={t ? seated.get(t.id) ?? null : null} acrossGrain={t ? acrossGrain.get(relationKey(board.id, t.id)) ?? null : null} />;
       })}
     </>
   );

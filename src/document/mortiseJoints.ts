@@ -7,6 +7,7 @@ import { hasMortisePin, hasStep, isThrough, mortiseDepth, mortiseFaults, mortise
 import { toWorld } from './snapPoints';
 import type { Hole } from './holes';
 import { TOUCH } from './checkTolerances';
+import { tenonJoints } from './tenonJoints';
 import { add, cross, dot, sub } from './vec';
 import { EPS } from './tolerance';
 
@@ -365,9 +366,38 @@ function worldDirOf(b: Board, d: Dimension): V3 {
  * it (|cos| below √½: the nearer axis, so a few degrees of splay never fire it) risks a split. Only a SOLID receiver
  * (`materialKind`): a sheet good's veneer direction is not a splitting grain. Directions are world, the lean composed.
  */
-function wedgesAcrossGrain(tenonPart: Board, receiver: Board): boolean {
+function wedgesAcrossGrain(tenonPart: Board, receiver: Board, spread: Dimension = 'width'): boolean {
   if (materialKind(receiver.material) !== 'solid') return false;
-  return Math.abs(dot(worldDirOf(tenonPart, 'width'), worldDirOf(receiver, receiver.grain))) < Math.SQRT1_2 - EPS;
+  return Math.abs(dot(worldDirOf(tenonPart, spread), worldDirOf(receiver, receiver.grain))) < Math.SQRT1_2 - EPS;
+}
+
+/** Every WEDGED round tenon of `boards` (fu 1099 (b), wedged round tenons spec §7) seated (`tenonJoints`, THE recogniser) in a
+ *  THROUGH hole whose wedge spreads (`wedgeSpread`, the tenon part's own dimension) across the receiver's grain
+ *  (`wedgesAcrossGrain`, THE rule): the receiver's board index, keyed `relationKey(board.id, tenon id)`. A readout note only. */
+export function roundWedgeGrainRisks(boards: readonly Board[]): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!boards.some((b) => b.tenons?.some((t) => t.wedges !== undefined))) return out;
+  for (const j of tenonJoints({ boards } as unknown as FlatDocument)) {
+    const a = boards[j.a]!;
+    const t = a.tenons?.find((x) => x.id === j.tenon);
+    const b = boards[j.b]!;
+    const row = b.holes.find((r) => r.id === j.row);
+    if (!t || !row || t.wedgeSpread === undefined || row.depth !== 'through') continue;
+    if (wedgesAcrossGrain(a, b, t.wedgeSpread)) out.set(relationKey(a.id, t.id), j.b);
+  }
+  return out;
+}
+
+/** The spread a NEW wedge on `t` takes (fu 1099 (b), spec §9): when `t` is seated in a THROUGH hole of a SOLID part, the dimension
+ *  of `part` nearer that part's grain (the wedge then presses end grain, never splits it; width on a tie); else the width. */
+export function wedgeSpreadFor(boards: readonly Board[], part: Board, t: { id: string }): 'width' | 'thickness' {
+  const i = boards.findIndex((b) => b.id === part.id);
+  const j = i < 0 ? undefined : tenonJoints({ boards } as unknown as FlatDocument).find((x) => x.a === i && x.tenon === t.id);
+  const b = j && boards[j.b]!;
+  const row = j && b!.holes.find((r) => r.id === j.row);
+  if (!b || !row || row.depth !== 'through' || materialKind(b.material) !== 'solid') return 'width';
+  const g = worldDirOf(b, b.grain);
+  return Math.abs(dot(worldDirOf(part, 'thickness'), g)) > Math.abs(dot(worldDirOf(part, 'width'), g)) + EPS ? 'thickness' : 'width';
 }
 
 /** Every WEDGED tenon of `boards` seated (`mortiseJointsOf`, THE recogniser; never by proximity) in a THROUGH mortise whose
