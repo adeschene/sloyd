@@ -12,7 +12,7 @@ import { leans } from './lean';
 import { toWorld } from './snapPoints';
 import { dot, sub } from './vec';
 import { socketPinFaultText } from './holeText';
-import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
+import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
 import { EPS } from './tolerance';
 
 /*
@@ -115,6 +115,14 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
   const tenons = new Map<string, TenonPin>();
   const rows = new Map<string, RowPin>();
   if (spec !== null) {
+    // Two tenons in one world socket (fu 1110 (b)): the row stores one pin, so it cannot cross both; named, before anything else.
+    const target = members[0]!;
+    const isTarget = (m: TenonJoint) => m.a === target.a && m.tenon === target.tenon;
+    for (const j of members) {
+      const k = members.find((m) => m.b === j.b && m.row === j.row && (m.a !== j.a || m.tenon !== j.tenon));
+      // Named: the sharing tenon that is not the target's (either of the two when neither is).
+      if (k) return roundPinRefused(nameOf(world[target.a]!), ROUND_PIN_SHARED_SOCKET(nameOf(world[isTarget(j) ? k.a : j.a]!)));
+    }
     // The bound `roundPin` reads (spec R4); past it no member could read drawbored, and the "two places" words would mislead.
     if (!(spec.draw >= 0 && spec.draw <= MAX_DRAW + EPS)) return roundPinRefused(nameOf(halves(c, members[0]!).a), ROUND_PIN_DRAW_BOUND);
     for (const j of members) {

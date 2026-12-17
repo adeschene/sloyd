@@ -4,7 +4,7 @@ import { createBoard, createDocument, flatDocument, migrateDocument } from './do
 import { SHARED_KEYS } from './links';
 import { roundPin, tenonJoints } from './tenonJoints';
 import { defaultRoundPin, roundPinPlan, roundPinView, type RoundPinSpec } from './roundPinPlan';
-import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
+import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
 import { roundPinFaultText } from './tenonText';
 import { socketPinFaultText } from './holeText';
 import type { HoleRow, RoundTenon, Shape, SloydDocument, StoredBoard } from './types';
@@ -81,6 +81,15 @@ describe('roundPinPlan on one joint (spec R7)', () => {
     expect(partOf(d, 'post').holes[0]!.pinAt).toBeCloseTo(2.5, 12);
     expect(stateOf(d)).toEqual([{ state: 'pinned' }]);
     expect(roundPinView(d, 'rung', 't')?.stored).toEqual({ ...SPEC, at: expect.closeTo(0.5, 12) });
+  });
+
+  it('two tenons seated from both ends of one through socket: refused with words that say the socket is shared (fu 1110 (b))', () => {
+    const d0 = pair({ from: 'min', depth: 'through' }, {}, 3);
+    const other = createBoard({ id: 'rung2', name: 'Rung 2', length: 10, width: 2, thickness: 2, position: [-8.75, 0, 0], tenons: [{ ...T, id: 't2', end: 'max' }] });
+    const d = migrateDocument({ ...d0, boards: [...d0.boards, other] });
+    expect(tenonJoints(flatDocument(d))).toHaveLength(2);
+    expect(roundPinPlan(d, 'rung', 't', SPEC)).toBe(roundPinRefused('Rung', ROUND_PIN_SHARED_SOCKET('Rung 2')));
+    expect(roundPinPlan(d, 'rung2', 't2', SPEC)).toBe(roundPinRefused('Rung 2', ROUND_PIN_SHARED_SOCKET('Rung')));
   });
 
   it('sides: every side square to the socket, the shortest bore first', () => {

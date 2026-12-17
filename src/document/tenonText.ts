@@ -141,6 +141,9 @@ export const roundPinRefused = (part: string, why: string) => `Can't pin ${part}
 export const ROUND_PIN_NOT_SEATED = 'Seat the tenon in a socket first — a pin crosses both parts.';
 /** The draw's bound (spec R4: a drawbore draws 0 to 1/8"); a draft for the copy review. */
 export const ROUND_PIN_DRAW_BOUND = 'the draw runs from 0 to 1/8" (3 mm).';
+/** Two tenons seated in one socket (fu 1110 (b); a draft for the copy review): one socket row stores one pin, which can cross only
+ *  one of them. */
+export const ROUND_PIN_SHARED_SOCKET = (other: string) => `its socket also seats ${other}'s tenon — one pin can cross only one of them.`;
 export const ROUND_PIN_REAMED_DRAW = 'a reamed joint takes a plain pin — set the draw to 0.';
 export const ROUND_PIN_SQUARE = "its pin can't be bored square to both parts here — a leaning part or a tilted socket can't take a pin yet.";
 export const ROUND_PIN_TWO_PLACES = "its linked joints would need the pin in two places — pin each joint where the other's pin lines up.";
