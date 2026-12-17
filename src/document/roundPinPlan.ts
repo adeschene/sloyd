@@ -6,6 +6,7 @@ import { DIMENSION_ORDER, snapToGrid } from './geometry';
 import { foldPin, hasRoundPin, roundPinFaults, sameTenon, shoulderAt, tenonsOf, withTenons } from './roundTenons';
 import { hasSocketPin, holeInstances, mm, sameHoleRow } from './holes';
 import { socketPinFarWall, socketPinFaults } from './socketPins';
+import { MIN_PIN_SKIN } from './mortises';
 import { MAX_DRAW, roundPin, tenonJoints, tipFarthest, type TenonJoint } from './tenonJoints';
 import { featureOwner } from './drawborePlan';
 import { leans } from './lean';
@@ -293,13 +294,41 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
 
 /** The target joint's socket sides (spec R7, builder check Q4): every side of the socket part square to the socket, the pin bore's
  *  length through the part shortest first, ties in dimension order then min before max. Empty for a stale or unseated tenon. */
-function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string): { across: Dimension; from: CutFrom; length: number }[] {
+function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string): { across: Dimension; from: CutFrom; length: number; stoppedLength?: number }[] {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return [];
-  const { b, r } = halves(c, c.members[0]!);
+  const { a, t, b, r } = halves(c, c.members[0]!);
+  // A STAKED joint (fu 1106, staked pins spec K9, K10): each side's default stop, from the default pin; ordered by it (a side
+  // with no room to stop sorts by its through length, after every stoppable side of equal length).
+  const staked = obliqueJoint(doc, tenonPartId, tenonId);
+  const { diameter, at } = pinDefaults(c, doc.units);
+  const f = frameOf(a, t, b, r);
+  const stop = (across: Dimension, from: CutFrom): number | undefined => {
+    if (!staked) return undefined;
+    const far = socketPinFarWall(b, { ...r, pinDiameter: diameter, pinAt: f.entersAtMouth ? at : f.reach - at, pinAcross: across, pinFrom: from });
+    if (far === null) return undefined;
+    const metric = doc.units.display === 'metric-mm';
+    const grid = metric ? mm(1) : 1 / 16;
+    const v = clean(Math.ceil((far + diameter + (metric ? mm(2) : 1 / 16)) / grid - 1e-9) * grid);
+    return v <= b[across] - MIN_PIN_SKIN + 1e-9 ? v : undefined;
+  };
+  const key = (s: { length: number; stoppedLength?: number }) => s.stoppedLength ?? s.length;
   return DIMENSION_ORDER.filter((d) => d !== r.face)
-    .flatMap((d) => (['min', 'max'] as const).map((from) => ({ across: d, from, length: b[d] })))
-    .map((s, i) => ({ s, i })).sort((p, q) => p.s.length - q.s.length || p.i - q.i).map(({ s }) => s);
+    .flatMap((d) => (['min', 'max'] as const).map((from) => {
+      const sl = stop(d, from);
+      return { across: d, from, length: b[d], ...(sl !== undefined ? { stoppedLength: sl } : {}) };
+    }))
+    .map((s, i) => ({ s, i })).sort((p, q) => key(p.s) - key(q.s) || p.i - q.i).map(({ s }) => s);
+}
+
+/** The default pin's diameter and `at` (spec R7): `suggestedRoundPin`, and half the engaged length on the grid (at most 1/2"). */
+function pinDefaults(c: Closure, units: Units): { diameter: number; at: number } {
+  const { a, t, b, r } = halves(c, c.members[0]!);
+  const metric = units.display === 'metric-mm';
+  const f = frameOf(a, t, b, r);
+  const tip = (t.end === 'max' ? 1 : -1) * (tipFarthest(a, t) - shoulderAt(a, t));
+  const engaged = Math.min(tip, Math.max(f.mouthAlong, f.farAlong)) - Math.max(0, Math.min(f.mouthAlong, f.farAlong));
+  return { diameter: suggestedRoundPin(t, units), at: Math.min(snapToGrid(engaged / 2, units), metric ? mm(12) : 0.5) };
 }
 
 /** The target joint's stored pin as the panel shows it (spec R7, Q3): `at` from the face the tenon ENTERS, the draw derived (the
@@ -315,6 +344,7 @@ function currentRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: strin
   const draw = t.pinAt !== undefined ? dot(sub(s, f.shoulder), f.out) - t.pinAt : 0;
   const near = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
   return { diameter: r.pinDiameter!, at: f.entersAtMouth ? r.pinAt : f.reach - r.pinAt, draw: near(draw), across: r.pinAcross, from: r.pinFrom,
+    ...(r.pinDepth !== undefined ? { depth: r.pinDepth } : {}),
     ...(r.pegMaterial !== undefined ? { pegMaterial: r.pegMaterial } : {}) };
 }
 
@@ -337,15 +367,11 @@ export function suggestedRoundPin(t: Pick<RoundTenon, 'diameter'>, units: Units)
 export function defaultRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: string, units: Units): RoundPinSpec | null {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return null;
-  const { a, t, b, r } = halves(c, c.members[0]!);
-  const metric = units.display === 'metric-mm';
-  const diameter = suggestedRoundPin(t, units);
-  const f = frameOf(a, t, b, r);
-  const tip = (t.end === 'max' ? 1 : -1) * (tipFarthest(a, t) - shoulderAt(a, t));
-  const engaged = Math.min(tip, Math.max(f.mouthAlong, f.farAlong)) - Math.max(0, Math.min(f.mouthAlong, f.farAlong));
-  const atFace = Math.min(snapToGrid(engaged / 2, units), metric ? mm(12) : 0.5);
+  const { diameter, at: atFace } = pinDefaults(c, units);
   const sides = roundPinSides(doc, tenonPartId, tenonId);
-  const spec = (s: (typeof sides)[number]): RoundPinSpec => ({ diameter, at: atFace, draw: 0, across: s.across, from: s.from });
+  // A staked joint's pin stops (K10) where its side leaves room; through otherwise.
+  const spec = (s: (typeof sides)[number]): RoundPinSpec => ({ diameter, at: atFace, draw: 0, across: s.across, from: s.from,
+    ...(s.stoppedLength !== undefined ? { depth: s.stoppedLength } : {}) });
   const ok = sides.find((s) => typeof roundPinPlan(doc, tenonPartId, tenonId, spec(s)) !== 'string');
   return sides.length === 0 ? null : spec(ok ?? sides[0]!);
 }
@@ -355,12 +381,15 @@ export function defaultRoundPin(doc: SloydDocument, tenonPartId: string, tenonId
  *  sides in order (`roundPinSides`). */
 export function roundPinView(doc: SloydDocument, tenonPartId: string, tenonId: string): {
   stored: RoundPinSpec | null; state: ReturnType<typeof roundPin>; reamed: boolean; sides: ReturnType<typeof roundPinSides>;
+  /** No Draw field (fu 1106, K8): the joint is reamed or staked. */
+  noDraw: boolean;
   /** The SOCKETED part's wood, the pegs' unpicked wood (fu 1108, spec D4: the panel's sheet note). */
   socketMaterial: string;
 } | null {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return null;
   const { a, t, b, r } = halves(c, c.members[0]!);
-  return { stored: currentRoundPin(doc, tenonPartId, tenonId), state: roundPin(a, t, b, r), reamed: t.taper !== undefined || r.taper !== undefined,
-    sides: roundPinSides(doc, tenonPartId, tenonId), socketMaterial: b.material };
+  const reamed = t.taper !== undefined || r.taper !== undefined;
+  return { stored: currentRoundPin(doc, tenonPartId, tenonId), state: roundPin(a, t, b, r), reamed,
+    noDraw: reamed || obliqueJoint(doc, tenonPartId, tenonId), sides: roundPinSides(doc, tenonPartId, tenonId), socketMaterial: b.material };
 }

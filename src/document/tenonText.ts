@@ -120,7 +120,10 @@ export function tenonLine(b: Board, t: RoundTenon, units: Units): string {
  *  shoulder`; empty for an unpinned tenon. THE one home of the string (inv 19). */
 export function tenonPinWords(t: RoundTenon, units: Units): string {
   if (t.pinDiameter === undefined || t.pinAt === undefined) return '';
-  return `, bored for a ${holeLengthText(t.pinDiameter, units, 'diameter')} pin ${formatLength(t.pinAt, units)} from the shoulder`;
+  // An OBLIQUE pin (fu 1106, staked pins spec K9; a draft for the copy review, K12) names its angle off square to the tenon (its
+  // tilt; a turn alone keeps it square to the tenon and reads as before).
+  const off = t.pinTilt !== undefined ? ` at ${taperAngleText(Math.abs(t.pinTilt))} off square` : '';
+  return `, bored${off} for a ${holeLengthText(t.pinDiameter, units, 'diameter')} pin ${formatLength(t.pinAt, units)} from the shoulder`;
 }
 
 /** A tenon pin fault's words (fu 1099 (d), spec R5; a draft for the copy review). */
@@ -166,4 +169,5 @@ export const ROUND_PIN_TEXT = { heading: 'Pin', pin: 'Pin', none: 'None', at: "I
   pegWood: 'Peg wood', pegSame: 'Same as the socketed part' } as const;
 /** A `Bored from` option (spec R7, Q4): the socket part's side in the app's face words (`faceOptionText`, fu 1111 A7: a length
  *  side is an END), and how far the pin's bore runs through it. */
-export const roundPinSideOption = (across: Dimension, from: CutFrom, length: string) => `${faceOptionText(across, from)}, ${length} through`;
+export const roundPinSideOption = (across: Dimension, from: CutFrom, length: string, stopped = false) =>
+  `${faceOptionText(across, from)}, ${length} ${stopped ? 'deep' : 'through'}`;

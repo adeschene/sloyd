@@ -7,7 +7,7 @@ import { tenonJoints } from '../document/tenonJoints';
 import { kerfOffSquare, relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
 import { catalogOf } from '../document/materials';
 import { floorToGrid } from '../document/stretchers';
-import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, drawborePinOption, pegSheetNote } from '../document/rectTenonText';
+import { DRAWBORE_TEXT as DT, TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, drawborePinOption, pegSheetNote } from '../document/rectTenonText';
 import { materialKind } from '../document/types';
 import { ROUND_PIN_TEXT as PT, roundPinSideOption, roundPinText, roundWedgeAcrossGrainNote, shoulderFromFarEnd, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
@@ -53,6 +53,7 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
   const pinId = useId();
   const fromId = useId();
   const pegId = useId();
+  const runsId = useId();
   const catalog = useMemo(() => catalogOf(doc), [doc]);
   const [refusal, setRefusal] = useState<string | null>(null);
   useEffect(() => setRefusal(null), [doc]);
@@ -70,7 +71,12 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
   const list = roundPinDiameters(units);
   const listed = current === undefined || list.some((d) => Math.abs(d - current) <= EPS) ? [...list] : [...list, current].sort((x, y) => x - y);
   const shown = current === undefined ? '' : String(listed.find((d) => Math.abs(d - current) <= EPS));
-  const lengthOf = (s: (typeof view.sides)[number]) => formatLength(s.length, units);
+  // A stopped pin (fu 1106, staked pins spec K9) shows each side's default stop; a through pin, the part's length.
+  const stopped = stored?.depth !== undefined;
+  const lengthOf = (s: (typeof view.sides)[number]) => formatLength(stopped && s.stoppedLength !== undefined ? s.stoppedLength : s.length, units);
+  const sideOf = (across: RoundPinSpec['across'], from: RoundPinSpec['from']) => view.sides.find((s) => s.across === across && s.from === from);
+  // `Pin runs` on a joint whose current side can stop, or whose pin is stopped already.
+  const canStop = stored !== null && (stopped || sideOf(stored.across, stored.from)?.stoppedLength !== undefined);
   return (
     <div className="field-grid field-grid-2" role="group" aria-label={PT.heading}>
       <div className="field field-wide">
@@ -83,16 +89,31 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
         </select>
       </div>
       {stored !== null && <DimensionField label={PT.at} value={stored.at} units={units} onCommit={(at) => send({ at }) ?? undefined} />}
-      {stored !== null && !view.reamed && <DimensionField label={PT.draw} value={stored.draw} units={units} onCommit={(draw) => send({ draw }) ?? undefined} />}
+      {stored !== null && !view.noDraw && <DimensionField label={PT.draw} value={stored.draw} units={units} onCommit={(draw) => send({ draw }) ?? undefined} />}
       {stored !== null && (
         <div className="field field-wide">
           <label htmlFor={fromId}>{PT.from}</label>
           <select id={fromId} className="input" value={`${stored.across} ${stored.from}`}
-            onChange={(e) => { const [across, from] = e.target.value.split(' ') as [RoundPinSpec['across'], RoundPinSpec['from']]; setRefusal(send({ across, from })); }}>
-            {view.sides.map((s) => <option key={`${s.across} ${s.from}`} value={`${s.across} ${s.from}`}>{roundPinSideOption(s.across, s.from, lengthOf(s))}</option>)}
+            onChange={(e) => {
+              const [across, from] = e.target.value.split(' ') as [RoundPinSpec['across'], RoundPinSpec['from']];
+              // A stopped pin moved to another side takes that side's default stop (through where it has no room).
+              setRefusal(send(stopped ? { across, from, depth: sideOf(across, from)?.stoppedLength } : { across, from }));
+            }}>
+            {view.sides.map((s) => <option key={`${s.across} ${s.from}`} value={`${s.across} ${s.from}`}>{roundPinSideOption(s.across, s.from, lengthOf(s), stopped && s.stoppedLength !== undefined)}</option>)}
           </select>
         </div>
       )}
+      {stored !== null && canStop && (
+        <div className="field">
+          <label htmlFor={runsId}>{DT.runs}</label>
+          <select id={runsId} className="input" value={stopped ? 'stopped' : 'through'}
+            onChange={(e) => setRefusal(send({ depth: e.target.value === 'stopped' ? sideOf(stored.across, stored.from)?.stoppedLength : undefined }))}>
+            <option value="through">{DT.through}</option>
+            <option value="stopped">{DT.stopped}</option>
+          </select>
+        </div>
+      )}
+      {stored !== null && stored.depth !== undefined && <DimensionField label={DT.depth} value={stored.depth} units={units} onCommit={(depth) => send({ depth }) ?? undefined} />}
       {/* Fu 1108 (spec D4): the pegs' wood, stored on the socket row; `send` carries it on every re-pin. */}
       {stored !== null && (
         <div className="field field-wide">
