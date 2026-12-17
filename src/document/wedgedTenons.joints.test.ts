@@ -121,3 +121,39 @@ describe('the store (spec §3)', () => {
     expect(tenon()).toEqual(t);
   });
 });
+
+describe('the rules\' edges (mutation-found)', () => {
+  it('Refine\'s keep-whole predicate holds a wedged round tenon (its assembly kept whole, as a tapered one)', async () => {
+    const { keptWhole } = await import('./leanKeep');
+    const rail = createBoard({ id: 'R', name: 'Rail', material: 'oak', length: 10, width: 1.5, thickness: 1.5 });
+    expect(keptWhole({ ...rail, tenons: [{ id: 't', end: 'max', diameter: 0.5, length: 1 }] })).toBe(false);
+    expect(keptWhole({ ...rail, tenons: [{ id: 't', end: 'max', diameter: 0.5, length: 1, wedges: 1, wedgeDepth: 0.75, wedgeKerf: 1 / 16, wedgeSpread: 'width' }] })).toBe(true);
+  });
+  it('a seat in a sheet good takes the width by default, whatever its grain', () => {
+    const doc = fitted();
+    const fr = named(doc, 'Front right');
+    const top = tenonAt(fr, 'max')!;
+    // the grain that makes the solid default the thickness
+    const thick = ['length', 'width'].map((g) => mapWorld(doc, (w) => w.map((b) => (b.name === 'Seat' ? { ...b, grain: g as 'length' | 'width' } : b))))
+      .find((d) => wedgeSpreadFor(flatDocument(d).boards, named(d, 'Front right'), top) === 'thickness')!;
+    expect(thick).toBeDefined();
+    const ply = mapWorld(thick, (w) => w.map((b) => (b.name === 'Seat' ? { ...b, material: 'plywood' } : b)));
+    expect(wedgeSpreadFor(flatDocument(ply).boards, fr, top)).toBe('width');
+  });
+  it('no note for a wedge in a BLIND socket (a stretcher\'s rung into a leg, spreading across the leg\'s grain)', async () => {
+    const { squareStoolDocument } = await import('./stoolFixture');
+    const { stretcherPlan } = await import('./stretchers');
+    const doc0 = squareStoolDocument();
+    const p = stretcherPlan(doc0, [named(doc0, 'Front right').id, named(doc0, 'Front left').id], { height: 6, size: 1, diameter: 5 / 8 });
+    if (typeof p === 'string') throw new Error(p);
+    let doc: SloydDocument = { ...doc0, boards: [...doc0.boards, p.rung] };
+    for (const e of p.legs) doc = mapWorld(doc, (w) => w.map((b) => (b.id === e.id ? { ...b, holes: e.holes } : b)));
+    const rung = (d: SloydDocument) => worldParts(d).find((b) => b.id === p.rung.id)!;
+    for (const s of ['width', 'thickness'] as const) {
+      const d = mapWorld(doc, (w) => w.map((b) => (b.id !== p.rung.id ? b : { ...b, tenons: b.tenons!.map((t) => ({ ...t, wedges: 1 as const, wedgeDepth: 0.5, wedgeKerf: 1 / 16, wedgeSpread: s })) })));
+      const flat = flatDocument(d);
+      expect(tenonJoints(flat).filter((j) => flat.boards[j.a]!.id === rung(d).id)).toHaveLength(2);
+      expect(roundWedgeGrainRisks(flat.boards).size).toBe(0);
+    }
+  });
+});
