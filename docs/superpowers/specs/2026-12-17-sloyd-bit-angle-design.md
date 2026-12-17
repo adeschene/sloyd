@@ -65,9 +65,13 @@ otherwise.
 
 ## 8. Refine and Generate
 
-The design form has no angle (fu 322 before any `DESIGN_SCHEMA` change). `restoreHoles`' matched row keeps its stored
-`pointAngle` when the model's point is still a twist point (`withPoint`), and drops it when the model makes it flat or
-brad (never a stray). A row the model moves (unmatched) comes back at 118°: residue, as a moved reamed row loses its taper.
+The design form has no angle (fu 322 before any `DESIGN_SCHEMA` change). **The user's ruling (2026-12-17, "Keep the part
+whole"):** a part with a 135° or 90° point is `keptWhole` (`leanKeep.ts` `hasPointAngle`), as a reamed part is: Refine never
+sends it, so it never comes back at 118°. Its reason is named: the dialog `135° or 90° points`, the model `has holes with a
+135° or 90° bit point` (Claude's words, pending the user's review). Found on the way and closed: a kept REAMED part (fu 449) was
+named nothing in the dialog and `has a compound end cut` to the model; it now reads `reamed holes` / `has reamed holes` (a
+tapered tenon `tapered tenons` / `has tapered tenons`). `withPoint` still keeps a matched row's angle while the model's point
+is twist and drops it otherwise (never a stray), for any path that reaches it.
 
 ## 9. Non-goals (residue)
 

@@ -490,10 +490,10 @@ src/
 │   │                     there; the lean composed; a body face's `curve` tag carried, no other tag — AI-curves B5, spec Amended (build) A1), levelFaces (±Y within
 │   │                     LEVEL_EPS 1e-9; skips a `curve`-tagged face, an arc chord is never level wood, fu 633), overlapArea (plan polygons)
 │   ├── leanKeep.ts       Refine's keep (inv 56, 57): keepsExactly (THE predicate: leans, a tilted hole row — angled holes §9 —, a
-│   │                     hasHeads / keptWhole (cornerJointed || hasHeads || hasRectTenons || hasMortises || hasMiterSlots || hasMiterKeys, invs 67, 68, 69; read ONLY at Refine's keep sites: keepsExactly, keptParts' definitions filter,
+│   │                     hasHeads / keptWhole (cornerJointed || hasHeads || hasTaper (fu 449) || hasPointAngle (fu 1082: a 135°/90° twist point, the user's ruling) || hasRectTenons || hasMortises || hasMiterSlots || hasMiterKeys, invs 67, 68, 69; read ONLY at Refine's keep sites: keepsExactly, keptParts' definitions filter,
 │   │                     run.ts' guardedKept; inv 56), CornerKind is a string (definitionKind lists box joints, dovetails, counterbores or countersinks, tenons, mortises, splined miters, biscuited miters — both as the ONE joined form `splined and biscuited miters`, fu 831 D —, keyed miters; kindHasTenons / kindHasMortises / kindHasSplines (the mixed form too) / kindHasBiscuits / kindHasKeys), headJoinChanged, tenonJoinChanged (fu 905)
 │   │                     round tenon, hasTenons, faulted included — round tenons §9 — or a compound end cut, hasCompoundCut — inv 59),
-│   │                     whyKept (the note's reason words; `has a compound end cut` only when nothing else applies, a cleared leg),
+│   │                     whyKept (the note's reason words; `has a compound end cut` only when nothing else applies, a cleared leg; `has reamed holes`, `has tapered tenons`, `has holes with a 135° or 90° bit point`, fu 1082, which closed fu 449's unnamed reamed part),
 │   │                     keptWhy (the done view's per-name reasons, nouns — `leaning`, `round tenon`, `dovetails`, a placement's kind —
 │   │                     `Kept exactly as is: Drawer (dovetails)`; the copy review 2026-10-27; model-facing words stay in whyKept),
 │   │                     keptParts (THE decision: ROOT stored parts whose resolved form keepsExactly + their
