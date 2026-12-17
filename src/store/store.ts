@@ -43,7 +43,7 @@ import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTen
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { carryDrawbore, drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
-import { roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
+import { followPins, roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
 import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots, withBiscuitSlots } from '../document/biscuitSlots';
@@ -1561,7 +1561,8 @@ function mateOnly(shared: Partial<Board>): Partial<Board> {
 /**
  * The LEG FOLLOW (fu 436 + 448, `docs/superpowers/specs/2026-12-09-sloyd-leg-follow-design.md`): `after` (a lean or section
  * edit of the world parts `ids`, applied to `before`) with every edited leg that was LEVELLED ON THE FLOOR before re-levelled
- * at its old top height, and every socket it HAD before re-bored into the same row. A follow that would refuse is SKIPPED
+ * at its old top height, every socket it HAD before re-bored into the same row, and every pin of its round tenons that the edit
+ * broke re-pinned (`followPins`, fu 1113). A follow that would refuse is SKIPPED
  * (never refuses the edit; the panels' stale notes say it). Pure; the caller writes the result in the edit's own `edit()`.
  */
 function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<string>): SloydDocument {
@@ -1619,7 +1620,8 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
     const r = socketDoc(doc, g.seat, g.diameters[0]!, g.fitted.every((f) => f), g.follow, g.tapers[0]);
     if (r !== null && typeof r !== 'string' && r.doc) doc = r.doc;
   }
-  return doc;
+  // Pins (fu 1113): every round-tenon joint of an edited leg that the edit broke is re-pinned with its old pin; skipped as above.
+  return followPins(before, doc, edited.keys());
 }
 
 export const useStore = create<StoreState>((set, get) => {

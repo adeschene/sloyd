@@ -1,6 +1,6 @@
 # Sloyd — pins follow the leg (fu 1113) — design
 
-2026-12-17. Status: DRAFT, awaiting the user's approval. Short design (the user: "write the fu 1113 design").
+2026-12-17. Status: APPROVED with P5 (A), skip (the user: "write the fu 1113 design", then "Design approved with skip; write the plan and build it").
 
 ## The problem (measured, not assumed)
 

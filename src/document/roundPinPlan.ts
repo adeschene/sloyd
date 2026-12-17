@@ -408,3 +408,48 @@ export function roundPinView(doc: SloydDocument, tenonPartId: string, tenonId: s
   return { stored: stored !== null && noDraw ? { ...stored, draw: 0 } : stored, state: roundPin(a, t, b, r), reamed,
     noDraw, sides: roundPinSides(doc, tenonPartId, tenonId, stored ?? undefined), socketMaterial: b.material };
 }
+
+/**
+ * The PIN FOLLOW (fu 1113, `docs/superpowers/specs/2026-12-17-sloyd-pin-follow-design.md`): `after` (the leg follow's result for
+ * an edit of the world parts `legIds`, applied to `before`) with every round-tenon joint that the edit broke re-pinned through
+ * the ONE writer, `roundPinPlan`. Pure; `followLegs` calls it last, inside the edit's own `edit()`.
+ * - P2: a joint whose TENON part is one of `legIds` and which read pinned or drawbored in `before`; one already misaligned is
+ *   left alone, and one still reading as before in the current document (unbroken, or re-pinned with an earlier closure) too.
+ * - P3: the spec is the BEFORE pin as the panel shows it (`currentRoundPin`).
+ * - P4: a refused STOPPED spec is tried once more at that side's stop for the stored pin (`roundPinSides`, fu 1116 (b);
+ *   through where the side has no room).
+ * - P5 (A), the user's ruling: a re-pin still refused is SKIPPED (the leg follow's rule): the joint keeps its keys and reads
+ *   misaligned, and the edit is written. Returns `after` itself when nothing was re-pinned.
+ */
+export function followPins(before: SloydDocument, after: SloydDocument, legIds: Iterable<string>): SloydDocument {
+  const ids = new Set(legIds);
+  if (ids.size === 0 || after === before) return after;
+  const w0 = worldParts(before);
+  type Key = { a: string; t: string; b: string; r: string };
+  const reading = (doc: SloydDocument, k: Key) => {
+    const w = worldParts(doc);
+    const a = w.find((x) => x.id === k.a), b = w.find((x) => x.id === k.b);
+    const t = a && tenonsOf(a).find((x) => x.id === k.t), r = b?.holes.find((x) => x.id === k.r);
+    return a && b && t && r ? roundPin(a, t, b, r) : null;
+  };
+  const same = (p: ReturnType<typeof roundPin>, q: ReturnType<typeof roundPin>) =>
+    p !== null && q !== null && p.state === q.state && (p.state !== 'drawbored' || (q.state === 'drawbored' && Math.abs(p.draw - q.draw) <= 1e-6));
+  let doc = after;
+  for (const j of tenonJoints(flatDocument(before))) {
+    const a0 = w0[j.a]!, b0 = w0[j.b]!;
+    if (!ids.has(a0.id)) continue;
+    const k: Key = { a: a0.id, t: j.tenon, b: b0.id, r: j.row };
+    const was = reading(before, k);
+    if (was === null || (was.state !== 'pinned' && was.state !== 'drawbored')) continue;
+    if (same(was, reading(doc, k))) continue;
+    const spec = currentRoundPin(before, a0.id, j.tenon);
+    if (spec === null) continue;
+    let next = roundPinPlan(doc, a0.id, j.tenon, spec);
+    if (typeof next === 'string' && spec.depth !== undefined) {
+      const side = roundPinSides(doc, a0.id, j.tenon, spec).find((x) => x.across === spec.across && x.from === spec.from);
+      next = roundPinPlan(doc, a0.id, j.tenon, { ...spec, depth: side?.stoppedLength });
+    }
+    if (next !== null && typeof next !== 'string') doc = next;
+  }
+  return doc;
+}
