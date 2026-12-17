@@ -1094,7 +1094,7 @@ const PEG_TAG = '#peg:';
 /** Whether `id` is a peg piece's (`CutListPegs.pieces`). */
 export const isPegPiece = (id: string) => id.startsWith(PEG_TAG);
 
-/** Every peg of `doc` (`pegsOf`: DRAWBORED joints only; hidden parts and every Definition copy count, inv 43), collapsed EXACTLY by
+/** Every peg of `doc` (`pegsOf`: DRAWBORED rect joints, PINNED or DRAWBORED round ones, fu 1108; hidden parts and every Definition copy count, inv 43), collapsed EXACTLY by
  *  (material, length, section, diameter) (inv 18), rows numbered from `last + 1`, sorted by material label, then size descending
  *  (as wedges); null when there is none. A piece's length and section are rounded UP to the display tick (`ceilToTick`, as
  *  `pegRowLine` prints them) so Buying never reads a blank short; the row keeps the EXACT sizes. */
