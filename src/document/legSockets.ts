@@ -597,10 +597,10 @@ function fitTop(seat: Board, leg: Board, diameter: number, units: Units, name: s
   return { ...lv, tenons: [...tenonsOf(leg).filter((t) => t.end !== 'max'), top] };
 }
 
-/** Fu 449: the grid a reamed leg's shoulder diameter rounds to: 1/64" (metric: 0.5 mm). */
-const shoulderStep = (units: Units): number => (units.display === 'metric-mm' ? 0.5 / 25.4 : 1 / 64);
+/** Fu 449: the grid a reamed leg's shoulder diameter rounds to: 1/64" (metric: 0.5 mm). A reamed rung socket's mouth too (fu 1099 (a)). */
+export const shoulderStep = (units: Units): number => (units.display === 'metric-mm' ? 0.5 / 25.4 : 1 / 64);
 /** `x` to the nearest multiple of `step`. */
-const roundTo = (x: number, step: number): number => Math.round(x / step) * step;
+export const roundTo = (x: number, step: number): number => Math.round(x / step) * step;
 /** Two tapers the same (fu 449): both straight, or both reamed at one angle (1e-9). */
 const sameAngle = (a: number | undefined, b: number | undefined): boolean =>
   a === undefined ? b === undefined : b !== undefined && Math.abs(a - b) <= EPS;
