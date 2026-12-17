@@ -3,6 +3,10 @@ import { drawbore, mortiseJoints } from './mortiseJoints';
 import { mortisePinHoles, mortisesOf } from './mortises';
 import { rectTenonsOf } from './rectTenons';
 import { ceilToGrid } from './splines';
+import { roundPin, tenonJoints } from './tenonJoints';
+import { tenonsOf } from './roundTenons';
+import { hasSocketPin } from './holes';
+import { socketPinHole } from './socketPins';
 
 /**
  * Drawbore pegs as cut-list pieces (fu 1057, drawbore pegs spec): THE one home of a peg's BLANK. No peg count, size or product is
@@ -10,6 +14,10 @@ import { ceilToGrid } from './splines';
  * or an unpinned joint gets none), one per bore of the mortise's pin (`mortisePinHoles`: a pair gives two), each at its own bore's
  * depth. The peg is the mortise's picked wood (`pegMaterial`, fu 1067, stored on the mortise only), else the MORTISED part's (`b.material`). Weight needs nothing: a pin never enters a body (inv 50), so the
  * peg's wood is already in the part. Words are `pegText.ts`'; this file imports no `units` value (the `→ units` edge rule).
+ *
+ * A ROUND pin (fu 1108, round pegs spec D1) gives one peg per joint whose `roundPin` is `pinned` or `drawbored` (a round pin is
+ * one bore; draw 0 is a peg too), at the socket's pin bore depth (`socketPinHole`: right across the socketed part), of the socket
+ * row's picked wood (`pegMaterial`), else the SOCKETED part's. Rect pegs come first, then round, each in joint order.
  */
 
 /** The drive-and-trim allowance added to a bore's depth (the peg stands proud of the bore and is pointed at one end). */
@@ -22,7 +30,7 @@ const PEG_OVER = 1 / 16;
 export interface Peg { length: number; section: number; diameter: number; material: string }
 
 /** Whether `b` has a pinned mortise (the gate: only then are the joints walked). */
-export const hasPins = (b: Board) => mortisesOf(b).some((m) => m.pinDiameter !== undefined);
+export const hasPins = (b: Board) => mortisesOf(b).some((m) => m.pinDiameter !== undefined) || b.holes.some(hasSocketPin);
 
 /** Every peg of `flat` (hidden parts and every Definition copy count, inv 43): joint order (`mortiseJoints`), then bore order;
  *  empty when no part carries a pin. */
@@ -36,6 +44,16 @@ export function pegsOf(flat: FlatDocument): Peg[] {
     for (const h of mortisePinHoles(b, m)) {
       out.push({ length: ceilToGrid(h.depth + PEG_DRIVE, flat.units), section: m.pinDiameter + PEG_OVER, diameter: m.pinDiameter, material: m.pegMaterial ?? b.material });
     }
+  }
+  for (const j of tenonJoints(flat)) {
+    const a = flat.boards[j.a]!, b = flat.boards[j.b]!;
+    const t = tenonsOf(a).find((x) => x.id === j.tenon), r = b.holes.find((x) => x.id === j.row);
+    if (!t || !r || !hasSocketPin(r)) continue;
+    const state = roundPin(a, t, b, r)?.state;
+    const h = socketPinHole(b, r);
+    if ((state !== 'pinned' && state !== 'drawbored') || !h) continue;
+    const d = r.pinDiameter as number;
+    out.push({ length: ceilToGrid(h.depth + PEG_DRIVE, flat.units), section: d + PEG_OVER, diameter: d, material: r.pegMaterial ?? b.material });
   }
   return out;
 }

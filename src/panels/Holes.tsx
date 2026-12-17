@@ -313,7 +313,7 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
       {/* Fu 1110 (d): the row's own pin (fu 1099 (d)) cleared here, seated or not; a seated joint's Pin block clears both halves. */}
       {hasSocketPin(row) && (
         <div className="row"><button onClick={() => {
-          const { id: _id, pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, ...rest } = row;
+          const { id: _id, pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, pegMaterial: _w, ...rest } = row;
           setError(updateHoleRows(board.id, [{ rowId: row.id, next: rest }]));
         }}>{ROUND_PIN_TEXT.remove}</button></div>
       )}

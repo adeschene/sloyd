@@ -7,7 +7,8 @@ import { tenonJoints } from '../document/tenonJoints';
 import { kerfOffSquare, relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
 import { catalogOf } from '../document/materials';
 import { floorToGrid } from '../document/stretchers';
-import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME } from '../document/rectTenonText';
+import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, pegSheetNote } from '../document/rectTenonText';
+import { materialKind } from '../document/types';
 import { ROUND_PIN_TEXT as PT, roundPinSideOption, roundPinText, roundWedgeAcrossGrainNote, shoulderFromFarEnd, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
 import { defaultRoundPin, roundPinView, suggestedRoundPin, type RoundPinSpec } from '../document/roundPinPlan';
@@ -51,6 +52,8 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
   const setRoundPin = useStore((s) => s.setRoundPin);
   const pinId = useId();
   const fromId = useId();
+  const pegId = useId();
+  const catalog = useMemo(() => catalogOf(doc), [doc]);
   const [refusal, setRefusal] = useState<string | null>(null);
   useEffect(() => setRefusal(null), [doc]);
   const view = useMemo(() => roundPinView(doc, board.id, tenon.id), [doc, board.id, tenon.id]);
@@ -89,6 +92,21 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
             {view.sides.map((s) => <option key={`${s.across} ${s.from}`} value={`${s.across} ${s.from}`}>{roundPinSideOption(s.across, s.from, lengthOf(s))}</option>)}
           </select>
         </div>
+      )}
+      {/* Fu 1108 (spec D4): the pegs' wood, stored on the socket row; `send` carries it on every re-pin. */}
+      {stored !== null && (
+        <div className="field field-wide">
+          <label htmlFor={pegId}>{PT.pegWood}</label>
+          <select id={pegId} className="input" value={stored.pegMaterial !== undefined && catalog.ids.includes(stored.pegMaterial) ? stored.pegMaterial : ''}
+            onChange={(e) => setRefusal(send({ pegMaterial: e.target.value === '' ? undefined : e.target.value }))}>
+            <option value="">{PT.pegSame}</option>
+            {catalog.ids.filter((id) => materialKind(id) === 'solid').map((id) => <option key={id} value={id}>{catalog.label(id)}</option>)}
+          </select>
+        </div>
+      )}
+      {/* fu 1072's note, as the rect block: unpicked pegs take the socketed part's wood, and a sheet cannot be split into pegs. */}
+      {stored !== null && stored.pegMaterial === undefined && materialKind(view.socketMaterial) !== 'solid' && (
+        <p className="field-note field-wide" role="status">{pegSheetNote(catalog.label(view.socketMaterial))}</p>
       )}
       {refusal && <p className="field-error field-wide" role="alert">{refusal}</p>}
       {view.state !== null && <p className="field-note field-wide" role={view.state.state === 'pinned' || view.state.state === 'drawbored' ? undefined : 'status'}>{`${cap(roundPinText(view.state, units))}.`}</p>}

@@ -521,7 +521,14 @@ export type { Section, SectionAxis } from './section';
  * Harm a v73 build would do: `validateTenons` and `validateHoleRows` rebuild key by key and drop the pins without a word, so the
  * joint quietly unpins, the bores vanish from every drawing, and the next autosave erases them. So a v74 file must be refused.
  */
-export const CURRENT_VERSION = 74;
+/**
+ * v75 (fu 1108, round pegs spec D2): a pinned socket row may carry `pegMaterial`, its peg's picked wood (a known solid id, only
+ * beside the pin group; otherwise the KEY is dropped, the row kept). No step: absent, the pegs are the socketed part's wood.
+ * Harm a v74 build would do: `validateHoleRows` rebuilds the pin group from its four keys and drops `pegMaterial` without a word,
+ * then `pruneMaterials` drops the wood if nothing else uses it, so the pegs silently turn back into the socketed part's wood and
+ * the next autosave erases the pick. So a v75 file must be refused.
+ */
+export const CURRENT_VERSION = 75;
 
 export class DocumentError extends Error {
   /**
@@ -878,10 +885,13 @@ function validateHoleRows(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
       || !VALID_DIMENSIONS.includes(r.pinAcross as Dimension) || r.pinAcross === face || !side(r.pinFrom))) continue;
     const pin: Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom'> = pinKeys === 4
       ? { pinDiameter: r.pinDiameter as number, pinAt: r.pinAt as number, pinAcross: r.pinAcross as Dimension, pinFrom: r.pinFrom as CutFrom } : {};
+    // Schema 75 (round pegs spec D2): the peg's wood, only beside the pin group, a known SOLID id; otherwise the key alone is dropped.
+    const pegWood: Pick<HoleRow, 'pegMaterial'> = pinKeys === 4 && typeof r.pegMaterial === 'string' && known.has(r.pegMaterial)
+      && materialKind(r.pegMaterial) === 'solid' ? { pegMaterial: r.pegMaterial } : {};
     out.push({
       id: takeId(r.id, seen), face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
-      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...pointAngle, ...plug, ...plugWood, ...exitPlug, ...open, ...taper, ...pin,
+      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...pointAngle, ...plug, ...plugWood, ...exitPlug, ...open, ...taper, ...pin, ...pegWood,
     });
   }
   return out;

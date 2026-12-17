@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument, migrateDocument } from '../document/document';
 import { ROUND_PIN_NOT_SEATED } from '../document/tenonText';
-import type { HoleRow, RoundTenon, SloydDocument } from '../document/types';
+import type { Board, HoleRow, RoundTenon, SloydDocument } from '../document/types';
 
 // fu 1099 (d), round pins spec R7: `setRoundPin`, one edit and one undo entry.
 const ROW: HoleRow = {
@@ -41,5 +41,24 @@ describe('setRoundPin (spec R7)', () => {
     setup(pair(30));
     expect(s().setRoundPin('rung', 't', SPEC)).toBe(ROUND_PIN_NOT_SEATED);
     expect(s().past).toHaveLength(0);
+  });
+});
+
+describe('the peg wood goes with the socket pin (fu 1108, final review)', () => {
+  beforeEach(() => setup(pair()));
+  it('an edit that removes the pin group drops pegMaterial (no stray wood kept, no split cut-list row)', () => {
+    expect(s().setRoundPin('rung', 't', { ...SPEC, pegMaterial: 'walnut' })).toBeNull();
+    const row = (s().doc.boards.find((b) => b.id === 'post') as Board).holes[0]!;
+    expect(row.pegMaterial).toBe('walnut');
+    const { id: _id, pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, ...rest } = row;
+    expect(s().updateHoleRows('post', [{ rowId: row.id, next: rest }])).toBeNull();
+    expect('pegMaterial' in (s().doc.boards.find((b) => b.id === 'post') as Board).holes[0]!).toBe(false);
+  });
+  it('a pinned row keeps it through an unrelated edit', () => {
+    s().setRoundPin('rung', 't', { ...SPEC, pegMaterial: 'walnut' });
+    const row = (s().doc.boards.find((b) => b.id === 'post') as Board).holes[0]!;
+    const { id: _id, ...rest } = row;
+    s().updateHoleRows('post', [{ rowId: row.id, next: { ...rest, depth: 1.625 } }]);
+    expect((s().doc.boards.find((b) => b.id === 'post') as Board).holes[0]!.pegMaterial).toBe('walnut');
   });
 });

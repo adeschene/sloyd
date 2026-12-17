@@ -75,7 +75,7 @@ import { camPairRows } from '../document/camBolt';
 import { boltHardwarePlan, boltRelinkPlan, withBoltDeclarations } from '../document/boltHardware';
 import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, materialKind } from '../document/types';
-import { copyHoleRow, headProblem, holeTouchesBox, openPlain, sameHoleRow, taperPlain, validPointAngle, validTaper } from '../document/holes';
+import { copyHoleRow, hasSocketPin, headProblem, holeTouchesBox, openPlain, sameHoleRow, taperPlain, validPointAngle, validTaper } from '../document/holes';
 import { honouredHoles } from '../document/holeFaults';
 import { withinTiltBound } from '../document/holeTilt';
 import { pruneMaterials, upsertMaterials, materialUses, validateCustomMaterial, pickerLibrary, catalogOf } from '../document/materials';
@@ -206,6 +206,13 @@ function plugged<R extends Omit<HoleRow, 'id'>>(next: R, cur: HoleRow | undefine
   }
   if (out.plugMaterial !== cur?.plugMaterial && (!catalogIds.includes(out.plugMaterial) || materialKind(out.plugMaterial) !== 'solid')) return PLUG_WOOD_NOT_SOLID;
   return out;
+}
+/** Fu 1108 (final review): a socket row's peg wood goes with its pin group (as a plug's wood with its plug, `plugged`): a row
+ *  that is not pinned keeps no `pegMaterial`, so no wood is kept that nothing uses (inv 49) and no cut-list row splits on it. */
+function pegWithPin(r: HoleRow): HoleRow {
+  if (r.pegMaterial === undefined || hasSocketPin(r)) return r;
+  const { pegMaterial: _w, ...rest } = r;
+  return rest as HoleRow;
 }
 /** Far-side counterbore refusals (fu 572, spec §3, §4), verbatim; the loader drops the same rows. */
 const EXIT_NOT_THROUGH = 'Only a through hole can be counterbored on the far side.';
@@ -3490,7 +3497,8 @@ export const useStore = create<StoreState>((set, get) => {
         if (typeof angled === 'string') return angled;
         const plug = plugged(angled, cur, catalogOf(get().doc).ids);
         if (typeof plug === 'string') return plug;
-        const after: HoleRow = { ...storedHead(storedTilt(copyHoleRow(plug as HoleRow))), id: rowId };
+        // Fu 1108 (final review): the peg's wood goes with the socket pin, as a plug's wood with its plug (no stray key kept).
+        const after: HoleRow = { ...storedHead(storedTilt(copyHoleRow(pegWithPin(plug as HoleRow)))), id: rowId };
         if (!sameHoleRow(cur, after)) changed.set(rowId, after); // a no-op edit pushes no undo entry (invariant 4)
       }
       if (changed.size === 0) return null;

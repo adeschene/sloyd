@@ -28,7 +28,7 @@ describe('hole rows (holes spec §2)', () => {
       station: 2.5, count: 20, pitch: 1.25, acrossFrom: 'max', inset: 1, tiltAlong: 0.25, tiltAcross: 0.25,
       head: 'counterbore', headDiameter: 0.5, headDepth: 0.125, headAngle: 82, point: true, plug: true, plugMaterial: 'walnut',
       exitHead: 'counterbore', exitHeadDiameter: 0.75, exitHeadDepth: 0.25, exitPlug: true, open: true, taper: 6, pointAngle: 135,
-      pinDiameter: 0.25, pinAt: 0.5, pinAcross: 'thickness', pinFrom: 'max',
+      pinDiameter: 0.25, pinAt: 0.5, pinAcross: 'thickness', pinFrom: 'max', pegMaterial: 'oak',
     };
     for (const k of HOLE_KEYS) expect(sameHoleRow(PIN, { ...PIN, [k]: changed[k] } as HoleRow), k).toBe(false);
   });

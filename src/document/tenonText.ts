@@ -144,6 +144,8 @@ export const ROUND_PIN_DRAW_BOUND = 'the draw runs from 0 to 1/8" (3.175 mm).';
 /** Two tenons seated in one socket (fu 1110 (b); a draft for the copy review): one socket row stores one pin, which can cross only
  *  one of them. */
 export const ROUND_PIN_SHARED_SOCKET = (other: string) => `its socket also seats ${other}'s tenon — one pin can cross only one of them.`;
+/** A picked peg wood that is not a solid wood in the document (fu 1108, round pegs spec D4): fu 1067's sentence, this block's choice. */
+export const ROUND_PIN_PEG_NOT_SOLID = 'Pegs are split or ripped from solid wood: pick a solid wood or Same as the socketed part.';
 export const ROUND_PIN_REAMED_DRAW = 'a reamed joint takes a plain pin — set the draw to 0.';
 export const ROUND_PIN_SQUARE = "its pin can't be bored square to both parts here — a leaning part or a tilted socket can't take a pin yet.";
 export const ROUND_PIN_TWO_PLACES = "its linked joints would need the pin in two places — pin each joint where the other's pin lines up.";
@@ -151,7 +153,9 @@ export const ROUND_PIN_TWO_PLACES = "its linked joints would need the pin in two
 /** The Pin block's words on a seated round tenon (fu 1099 (d), round pins spec R7; drafts for the copy review). */
 export const ROUND_PIN_TEXT = { heading: 'Pin', pin: 'Pin', none: 'None', at: 'In from the face', draw: 'Draw', from: 'Bored from',
   // fu 1110 (d): a half's own pin cleared where the Pin block cannot reach it (an unseated tenon, a socket row).
-  remove: 'Remove pin' } as const;
+  remove: 'Remove pin',
+  // fu 1108 (round pegs spec D4): the peg's wood, unpicked the socketed part's.
+  pegWood: 'Peg wood', pegSame: 'Same as the socketed part' } as const;
 /** A `Bored from` option (spec R7, Q4): the socket part's side, in its own words, and how far the pin's bore runs through it. */
 export const roundPinSideOption = (across: string, from: string, length: string) =>
   `${across.charAt(0).toUpperCase()}${across.slice(1)} ${from} face, ${length} through`;

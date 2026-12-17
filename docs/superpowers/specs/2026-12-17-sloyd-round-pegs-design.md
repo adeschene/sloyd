@@ -40,7 +40,9 @@ block, collapsing EXACTLY with rect pegs of the same wood and sizes; its words a
 
 **D2. The stored pick (schema 75).** `HoleRow.pegMaterial?: string`: a known SOLID material id, only beside the four socket pin keys.
 Loader: a `pegMaterial` without the pin group, not a string, unknown or not solid is DROPPED (the key only; the row and its pin
-stay), as fu 1067's mortise rule. **Harm a v74 build would do:** its hole validator rebuilds the pin group from the four known keys
+stay). (Final review correction: this is NOT fu 1067's mortise rule, which drops the whole mortise for a non-string or
+group-less `pegMaterial`, nor `plugMaterial`'s, which drops the row for a non-string; as built, only the key goes. The user
+ruled 2026-12-17: keep it as built.) **Harm a v74 build would do:** its hole validator rebuilds the pin group from the four known keys
 and drops `pegMaterial`, and `pruneMaterials` then drops the wood if nothing else uses it, so the pegs silently turn back into the
 socketed part's wood: hence the bump to 75, refused by every earlier build. `pruneMaterials` and every materials-in-use walk count
 it (inv 49). `socketPinKeys` carries it (copy, follow, Fit, refit), and `mirrorHoleRow` leaves it alone (a wood has no side).
