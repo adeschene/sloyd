@@ -93,6 +93,14 @@ describe('the words (drafts, K12)', () => {
     expect(tenonPinWords(t, IMPERIAL)).toMatch(/^, bored \d+(\.\d)?° off square for a 1\/4" pin \S+ from the shoulder$/);
     expect(tenonPinWords({ ...t, pinTilt: undefined, pinTurn: undefined }, IMPERIAL)).toMatch(/^, bored for a 1\/4" pin/);
   });
+
+  // fu 1116 (f): the seat's tilted bore printed `13.0°` beside the leg's `13°` (two formatters); both are `tiltAngleText` now.
+  // (A rake-and-splay leg's pin angle off its tenon and its seat bore's resultant are different angles: only the format is shared.)
+  it('a whole-degree pin tilt prints at the seat bore\'s 0.1° (`13.0°`), as `tiltText` prints the seat row', () => {
+    const t = builtTenons(leg(doc))[0]!;
+    expect(tenonPinWords({ ...t, pinDiameter: 0.25, pinAt: 0.75, pinAcross: 'width', pinTilt: 13 }, IMPERIAL)).toMatch(/^, bored 13\.0° off square for/);
+    expect(tenonPinWords({ ...t, pinDiameter: 0.25, pinAt: 0.75, pinAcross: 'width', pinTilt: -12.84 }, IMPERIAL)).toMatch(/^, bored 12\.8° off square for/);
+  });
 });
 
 describe('a side with no room to stop (K10: under the part less the skin)', () => {

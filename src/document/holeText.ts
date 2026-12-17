@@ -262,6 +262,10 @@ export const holeFaceText = (r: Pick<HoleRow, 'face' | 'from'>) => faceName(r.fa
 
 const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 
+/** A bore's angle off square in words, at 0.1° (`13.0°`): ONE home (inv 19) for a tilted row's line (`tiltText`) and a tenon's
+ *  oblique pin (`tenonPinWords`), so a staked seat's bore and its leg's tenon print the same number (fu 1116 (f)). */
+export const tiltAngleText = (deg: number): string => `${deg.toFixed(1)}°`;
+
 /**
  * A tilted bore's bench words (angled holes spec §8): a bit leaning in ONE plane (`verb`: the tool's word; a mortise passes `chopped`) names the end or side it leans toward
  * (a positive slope leans to the far end from `alongFrom`, the far side from `acrossFrom`); a bit leaning in both gives
@@ -270,7 +274,7 @@ const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
  */
 export function tiltText(r: Pick<HoleRow, 'face' | 'along' | 'alongFrom' | 'acrossFrom' | 'tiltAlong' | 'tiltAcross' | 'depth'>, verb = 'bored'): string {
   if (!isTilted(r)) return '';
-  const deg = (n: number) => `${n.toFixed(1)}°`;
+  const deg = tiltAngleText;
   const t = tiltDegrees(r);
   const along = r.tiltAlong ? 1 : 0;
   const acr = r.tiltAcross ? 1 : 0;
