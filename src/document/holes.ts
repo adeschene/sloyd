@@ -913,7 +913,7 @@ function radiusAt(h: Hole, t: number): number {
 /** A reamed bore's radius (fu 449, tapered sockets spec §3, §4) at `s` inches ALONG THE UNIT BIT from the mouth centre: `R − k·s`.
  *  NOT clamped at the mouth: a tilted bore's slid mouth ring reaches behind the mouth centre's square disc on its uphill side
  *  (s < 0), where the reamed cone is wider than R. A straight hole's is its radius. The ONE reader of `Hole.taper`. */
-function radiusAlong(h: Pick<Hole, 'radius' | 'taper'>, s: number): number {
+export function radiusAlong(h: Pick<Hole, 'radius' | 'taper'>, s: number): number {
   return h.taper === undefined ? h.radius : h.radius - h.taper * s;
 }
 
