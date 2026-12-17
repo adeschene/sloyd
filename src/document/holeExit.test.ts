@@ -70,7 +70,7 @@ describe('schema 65 loader', () => {
     const b = { ...createBoard({ id: 'p', length: 30, width: 11.25, thickness: 0.75 }), holes: [{ id: 'h', ...row }] };
     return migrateDocument({ ...createDocument('T'), version, boards: [b] }).boards[0] as Board;
   };
-  it('the version is 66', () => expect(CURRENT_VERSION).toBe(75));
+  it('the version is 66', () => expect(CURRENT_VERSION).toBe(76));
   it('keeps a legal exit row exactly', () => {
     expect(load(RX).holes).toEqual([{ id: 'h', ...RX }]);
   });
@@ -84,7 +84,7 @@ describe('schema 65 loader', () => {
   });
   it('a v64 document loads unchanged; a v66 one is refused', () => {
     expect(load(R, 64).holes).toEqual([{ id: 'h', ...R }]);
-    expect(() => load(RX, 76)).toThrow(/newer version of Sloyd/i);
+    expect(() => load(RX, 77)).toThrow(/newer version of Sloyd/i);
   });
 });
 

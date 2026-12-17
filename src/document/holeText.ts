@@ -156,18 +156,23 @@ export function holeLine(board: Board, r: HoleRow, units: Units): string {
  *  the face` (the row's own mouth); empty for an unpinned row. THE one home of the string (inv 19). */
 function socketPinWords(r: HoleRow, units: Units): string {
   if (r.pinDiameter === undefined || r.pinAt === undefined) return '';
-  return `, bored across for a ${holeLengthText(r.pinDiameter, units, 'diameter')} pin ${formatLength(r.pinAt, units)} in from the face`;
+  // A STOPPED pin (fu 1106, staked pins spec K9) names its stop as the rect mortise line does (`rectTenonText.ts`).
+  const stop = r.pinDepth === undefined || r.pinAcross === undefined ? ''
+    : `, stopped ${formatLength(r.pinDepth, units)} deep from the ${r.pinAcross} ${r.pinFrom ?? 'min'} ${endWord(r.pinAcross)}`;
+  return `, bored across for a ${holeLengthText(r.pinDiameter, units, 'diameter')} pin ${formatLength(r.pinAt, units)} in from the face${stop}`;
 }
 
-/** A socket pin fault's words (fu 1099 (d), spec R5; reviewed in fu 1111: E3, E4, E6). */
+/** A socket pin fault's words (fu 1099 (d), spec R5; reviewed in fu 1111: E3, E6; E4's `tilted` retired by fu 1106). */
 export function socketPinFaultText(f: SocketPinFault): string {
   switch (f) {
     case 'not-plain': return 'A pin is bored across a single hole with no counterbore, open edge or cam — remove the pin.';
-    case 'tilted': return "A pin can't be bored across a tilted socket — remove the pin.";
     case 'bad-axis': return "The pin can't run along the socket — bore it from a side.";
     case 'leaves-socket': return "The pin's bore would miss the socket — move it toward the socket's middle.";
     case 'too-wide': return 'The pin is as wide as the socket — use a smaller pin.';
     case 'meets': return "The pin's bore would meet another hole, mortise or pin — bore it from another side, or move it.";
+    // fu 1106 (staked pins spec K7; drafts for the copy review, K12).
+    case 'stops-short': return 'The pin stops before it has crossed the socket — bore it deeper.';
+    case 'breaks-out': return "The pin's bore would leave too little wood past its end — bore it shallower, or right through.";
   }
 }
 

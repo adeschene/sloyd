@@ -3,16 +3,17 @@ import type { V3 } from './angleCuts';
 import type { Units } from '../units/length';
 import { displayNames, flatDocument, mapWorld, worldParts } from './document';
 import { DIMENSION_ORDER, snapToGrid } from './geometry';
-import { hasRoundPin, roundPinFaults, sameTenon, shoulderAt, tenonsOf, withTenons } from './roundTenons';
+import { foldPin, hasRoundPin, roundPinFaults, sameTenon, shoulderAt, tenonsOf, withTenons } from './roundTenons';
 import { hasSocketPin, holeInstances, mm, sameHoleRow } from './holes';
-import { socketPinFaults } from './socketPins';
+import { socketPinFarWall, socketPinFaults } from './socketPins';
+import { MIN_PIN_SKIN } from './mortises';
 import { MAX_DRAW, roundPin, tenonJoints, tipFarthest, type TenonJoint } from './tenonJoints';
 import { featureOwner } from './drawborePlan';
 import { leans } from './lean';
 import { toWorld } from './snapPoints';
 import { dot, sub } from './vec';
 import { socketPinFaultText } from './holeText';
-import { roundPinDrawBound, ROUND_PIN_NOT_SEATED, ROUND_PIN_PEG_NOT_SOLID, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
+import { roundPinDrawBound, ROUND_PIN_NOT_SEATED, ROUND_PIN_PEG_NOT_SOLID, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_OBLIQUE_DRAW, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
 import { EPS } from './tolerance';
 import { catalogOf } from './materials';
 import { materialKind } from './types';
@@ -26,10 +27,13 @@ import { materialKind } from './types';
  *  pin), and the side of the TARGET socket part it is bored from (`across`, `from`, in that part's words). `pegMaterial` (fu 1108,
  *  round pegs spec D3) is the PEG's picked wood, a solid wood of the document, written on every member socket row; absent, the
  *  pegs are the socketed part's own wood (no key; a re-pin without it strips a stored one). */
-export type RoundPinSpec = { diameter: number; at: number; draw: number; across: Dimension; from: CutFrom; pegMaterial?: string };
+export type RoundPinSpec = { diameter: number; at: number; draw: number; across: Dimension; from: CutFrom; pegMaterial?: string;
+  /** The TARGET socket's pin depth from its `pinFrom` face (fu 1106, staked pins spec K2, K6); absent, right through. Every other
+   *  member row bears the same distance past its OWN far wall (`socketPinFarWall`), snapped up to the grid. */
+  depth?: number };
 
-const unpinTenon = (t: RoundTenon): RoundTenon => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, ...rest } = t; return rest; };
-const unpinRow = (r: HoleRow): HoleRow => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, pegMaterial: _w, ...rest } = r; return rest; };
+const unpinTenon = (t: RoundTenon): RoundTenon => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, pinTurn: _u, pinTilt: _l, ...rest } = t; return rest; };
+const unpinRow = (r: HoleRow): HoleRow => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, pinDepth: _p, pegMaterial: _w, ...rest } = r; return rest; };
 
 const pt = (p: readonly number[]) => ({ length: p[0]!, width: p[1]!, thickness: p[2]! });
 const unit = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -92,8 +96,40 @@ const halves = (c: Closure, j: TenonJoint) => {
   return { a, b, t: tenonsOf(a).find((x) => x.id === j.tenon)!, r: b.holes.find((x) => x.id === j.row)! };
 };
 
-type TenonPin = { pinAt: number; pinAcross: 'width' | 'thickness'; sense: 1 | -1 };
-type RowPin = { pinAt: number; pinAcross: Dimension; pinFrom: CutFrom };
+/** A tenon's pin: its station, and its ENTRY direction in the tenon part's own frame (unit; from the socket's `pinFrom` side). */
+type TenonPin = { pinAt: number; dir: V3 };
+type RowPin = { pinAt: number; pinAcross: Dimension; pinFrom: CutFrom; pinDepth?: number };
+
+/** A world direction in part `b`'s own frame (unit). */
+const localDir = (b: Board, e: V3): V3 => unit([dot(e, dirOf(b, 'length')), dot(e, dirOf(b, 'width')), dot(e, dirOf(b, 'thickness'))]);
+/** Part `b`'s local direction in the world (unit). */
+const worldDir = (b: Board, p: V3): V3 => unit([0, 1, 2].map((i) => p[0] * dirOf(b, 'length')[i]! + p[1] * dirOf(b, 'width')[i]! + p[2] * dirOf(b, 'thickness')[i]!) as V3);
+const DEG = 180 / Math.PI;
+/** The pin's stored form from its local direction (K3): `pinAcross` with `pinTurn`/`pinTilt` folded by `foldPin`; a direction within
+ *  1e-9 of a section dimension is a SQUARE pin (no angles). Null past K1's bound (the tilt toward the tip 45° or more). */
+function pinForm(t: RoundTenon, p: V3): { pinAcross: 'width' | 'thickness'; pinTurn?: number; pinTilt?: number } | null {
+  const k = t.end === 'max' ? 1 : -1;
+  if (Math.abs(p[0]) <= 1e-9) {
+    if (Math.abs(p[2]) <= 1e-9) return { pinAcross: 'width' };
+    if (Math.abs(p[1]) <= 1e-9) return { pinAcross: 'thickness' };
+  }
+  const tilt = Math.asin(Math.max(-1, Math.min(1, k * p[0]))) * DEG;
+  if (Math.abs(tilt) >= 45 - 1e-9) return null;
+  const f = foldPin('width', Math.atan2(p[2], p[1]) * DEG, tilt);
+  const c = (x: number | undefined) => (x === undefined ? undefined : clean(x));
+  const turn = c(f.pinTurn), tl = c(f.pinTilt);
+  return { pinAcross: f.pinAcross, ...(turn ? { pinTurn: turn } : {}), ...(tl ? { pinTilt: tl } : {}) };
+}
+const clean = (x: number) => (Math.abs(x - Math.round(x * 1e9) / 1e9) < 1e-12 ? Math.round(x * 1e9) / 1e9 : x);
+
+/** Whether the joint of tenon `tenonId` of world part `tenonPartId` is STAKED (fu 1106, staked pins spec K10): its tenon part leans
+ *  or its socket row is tilted. False for a stale or unseated tenon. The panel's Draw gate and the default depth read it. */
+function obliqueJoint(doc: SloydDocument, tenonPartId: string, tenonId: string): boolean {
+  const c = closureOf(doc, tenonPartId, tenonId);
+  if (c === null || typeof c === 'string') return false;
+  const { a, r } = halves(c, c.members[0]!);
+  return leans(a) || (r.tiltAlong ?? 0) !== 0 || (r.tiltAcross ?? 0) !== 0;
+}
 
 /**
  * `setRoundPin`'s decision (spec R7) on `doc`: the next document (the SAME one for a no-op), the refusal, or null for a stale part or
@@ -104,8 +140,12 @@ type RowPin = { pinAt: number; pinAcross: Dimension; pinFrom: CutFrom };
  *   width or thickness running along the socket pin; its `pinAt` the socket pin's place along the axis, less the draw), with the
  *   SENSE of the socket's entry in the tenon's own frame; a socket not yet decided is worked back from its member's tenon: the pin's
  *   direction mapped into that part, entering from the side facing the same way in the tenon's frame (`sense`), `pinAt` from the
- *   row's mouth to the tenon pin's axis moved `draw` away from the shoulder. A direction square to no dimension (a leaning part), or
- *   along the socket, refuses with `ROUND_PIN_SQUARE`; a draw on a reamed joint with `ROUND_PIN_REAMED_DRAW`.
+ *   row's mouth to the tenon pin's axis moved `draw` away from the shoulder. A STAKED joint (fu 1106, staked pins spec K1, K6):
+ *   the tenon's pin is the socket pin's direction in the tenon's frame, stored as `pinAcross`/`pinTurn`/`pinTilt` (`pinForm`,
+ *   folded by `foldPin`); within 45° of the socket's axis, or a socket pin along the row's own face, refuses with `ROUND_PIN_SQUARE`;
+ *   a shared tenon whose one bore lands along no dimension of another member's socket part with `ROUND_PIN_TWO_PLACES`; a draw on an
+ *   oblique pin with `ROUND_PIN_OBLIQUE_DRAW`, on a reamed joint with `ROUND_PIN_REAMED_DRAW`. Each row stores its own `pinDepth`
+ *   (the target's typed depth; every other row the target's bearing past its own far wall, snapped up to the grid).
  * - ONE writer per owner (the first world part met in closure order), as `drawborePlan`.
  * - Refused when any pinned feature of any world part gains a pin fault it did not have, naming the first such part; then when a
  *   member does not read as the pin asked (`roundPin`: pinned, or drawbored by the draw), `ROUND_PIN_TWO_PLACES`.
@@ -132,34 +172,54 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
     // The bound `roundPin` reads (spec R4); past it no member could read drawbored, and the "two places" words would mislead.
     if (!(spec.draw >= 0 && spec.draw <= MAX_DRAW + EPS)) return roundPinRefused(nameOf(halves(c, members[0]!).a), roundPinDrawBound(MAX_DRAW, doc.units));
     for (const j of members) {
-      const { a, t, b, r } = halves(c, j);
-      if (leans(a) || leans(b)) return roundPinRefused(nameOf(leans(a) ? a : b), ROUND_PIN_SQUARE);
+      const { a, t, r } = halves(c, j);
       if (spec.draw !== 0 && (t.taper !== undefined || r.taper !== undefined)) return roundPinRefused(nameOf(a), ROUND_PIN_REAMED_DRAW);
     }
+    // The target's bearing past its socket's far wall (K6): each other row stops the same distance past its OWN far wall.
+    let bearing: number | undefined;
+    const grid = doc.units.display === 'metric-mm' ? mm(1) : 1 / 16;
     for (const [k, j] of members.entries()) {
       const { a, t, b, r } = halves(c, j);
       const f = frameOf(a, t, b, r);
       if (k === 0) {
-        rows.set(rKey(j), { pinAt: f.entersAtMouth ? spec.at : f.reach - spec.at, pinAcross: spec.across, pinFrom: spec.from });
+        const rp: RowPin = { pinAt: f.entersAtMouth ? spec.at : f.reach - spec.at, pinAcross: spec.across, pinFrom: spec.from };
+        if (spec.depth !== undefined) {
+          rp.pinDepth = spec.depth;
+          const far = socketPinFarWall(b, { ...r, pinDiameter: spec.diameter, ...rp });
+          if (far !== null) bearing = spec.depth - far;
+        }
+        rows.set(rKey(j), rp);
       }
       if (!rows.has(rKey(j))) {
         const tp = tenons.get(tKey(j))!;
-        const e: V3 = dirOf(a, tp.pinAcross).map((x) => x * tp.sense) as V3;
+        const e = worldDir(a, tp.dir);
         const d = dimAlong(b, e);
-        if (!d || d.dim === r.face) return roundPinRefused(nameOf(b), ROUND_PIN_SQUARE);
+        // The shared tenon's one bore lands along no dimension of this socket's part: it would need the pin in two directions.
+        if (!d) return roundPinRefused(nameOf(a), ROUND_PIN_TWO_PLACES);
+        if (d.dim === r.face) return roundPinRefused(nameOf(b), ROUND_PIN_SQUARE);
         // The tenon pin's axis point, then `draw` away from the shoulder: the socket pin's.
         const along = tp.pinAt + spec.draw;
         const s = f.shoulder.map((x, i) => x + along * f.out[i]!) as V3;
-        rows.set(rKey(j), { pinAt: dot(sub(s, f.mouth), f.bit), pinAcross: d.dim, pinFrom: d.sign > 0 ? 'min' : 'max' });
+        const rp: RowPin = { pinAt: dot(sub(s, f.mouth), f.bit), pinAcross: d.dim, pinFrom: d.sign > 0 ? 'min' : 'max' };
+        if (spec.depth !== undefined) {
+          const far = socketPinFarWall(b, { ...r, pinDiameter: spec.diameter, ...rp });
+          if (far !== null && bearing !== undefined) rp.pinDepth = clean(Math.ceil((far + bearing) / grid - 1e-9) * grid);
+        }
+        rows.set(rKey(j), rp);
       }
       if (!tenons.has(tKey(j))) {
         const rp = rows.get(rKey(j))!;
         // The socket pin's entry direction in the world, and its axis point on the socket's axis.
         const e = dirOf(b, rp.pinAcross).map((x) => x * (rp.pinFrom === 'min' ? 1 : -1)) as V3;
-        const d = dimAlong(a, e, ['width', 'thickness']);
-        if (!d) return roundPinRefused(nameOf(a), ROUND_PIN_SQUARE);
+        // K1: the pin must cross the socket at 45° or more.
+        if (Math.abs(dot(e, f.bit)) >= Math.SQRT1_2 - 1e-9) return roundPinRefused(nameOf(a), ROUND_PIN_SQUARE);
+        const dir = localDir(a, e);
+        const form = pinForm(t, dir);
+        if (!form) return roundPinRefused(nameOf(a), ROUND_PIN_SQUARE);
+        // An OBLIQUE pin takes no draw (K8).
+        if (spec.draw !== 0 && (form.pinTurn !== undefined || form.pinTilt !== undefined)) return roundPinRefused(nameOf(a), ROUND_PIN_OBLIQUE_DRAW);
         const s = f.mouth.map((x, i) => x + rp.pinAt * f.bit[i]!) as V3;
-        tenons.set(tKey(j), { pinAt: dot(sub(s, f.shoulder), f.out) - spec.draw, pinAcross: d.dim as 'width' | 'thickness', sense: d.sign });
+        tenons.set(tKey(j), { pinAt: dot(sub(s, f.shoulder), f.out) - spec.draw, dir });
       }
     }
   }
@@ -172,16 +232,17 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
     at(writer(j.b)).rows.set(j.row, spec === null ? null : rows.get(rKey(j))!);
     at(writer(j.a)).tenons.set(j.tenon, spec === null ? null : tenons.get(tKey(j))!);
   }
-  const clean = (x: number) => (Math.abs(x - Math.round(x * 1e9) / 1e9) < 1e-12 ? Math.round(x * 1e9) / 1e9 : x);
   const pinT = (t: RoundTenon, p: TenonPin | null): RoundTenon => {
     if (p === null || spec === null) return hasRoundPin(t) ? unpinTenon(t) : t;
-    const next: RoundTenon = { ...unpinTenon(t), pinDiameter: spec.diameter, pinAt: clean(p.pinAt), pinAcross: p.pinAcross };
+    const form = pinForm(t, p.dir)!;
+    const next: RoundTenon = { ...unpinTenon(t), pinDiameter: spec.diameter, pinAt: clean(p.pinAt), ...form };
     const { id: _i, ...x } = t; const { id: _j, ...y } = next;
     return sameTenon(x, y) ? t : next;
   };
   const pinR = (r: HoleRow, p: RowPin | null): HoleRow => {
     if (p === null || spec === null) return hasSocketPin(r) ? unpinRow(r) : r;
     const next: HoleRow = { ...unpinRow(r), pinDiameter: spec.diameter, pinAt: clean(p.pinAt), pinAcross: p.pinAcross, pinFrom: p.pinFrom,
+      ...(p.pinDepth !== undefined ? { pinDepth: clean(p.pinDepth) } : {}),
       ...(spec.pegMaterial !== undefined ? { pegMaterial: spec.pegMaterial } : {}) };
     const { id: _i, ...x } = r; const { id: _j, ...y } = next;
     return sameHoleRow(x, y) ? r : next;
@@ -233,13 +294,41 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
 
 /** The target joint's socket sides (spec R7, builder check Q4): every side of the socket part square to the socket, the pin bore's
  *  length through the part shortest first, ties in dimension order then min before max. Empty for a stale or unseated tenon. */
-function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string): { across: Dimension; from: CutFrom; length: number }[] {
+function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string): { across: Dimension; from: CutFrom; length: number; stoppedLength?: number }[] {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return [];
-  const { b, r } = halves(c, c.members[0]!);
+  const { a, t, b, r } = halves(c, c.members[0]!);
+  // Every side offers its stop (fu 1106, staked pins spec §2: `Stopped` on EVERY round socket pin; final review, Important 4), from
+  // the default pin. A STAKED joint (K9, K10) is ordered by it (a side with no room to stop sorts by its through length, after
+  // every stoppable side of equal length); any other joint by its through length, as before.
+  const staked = obliqueJoint(doc, tenonPartId, tenonId);
+  const { diameter, at } = pinDefaults(c, doc.units);
+  const f = frameOf(a, t, b, r);
+  const stop = (across: Dimension, from: CutFrom): number | undefined => {
+    const far = socketPinFarWall(b, { ...r, pinDiameter: diameter, pinAt: f.entersAtMouth ? at : f.reach - at, pinAcross: across, pinFrom: from });
+    if (far === null) return undefined;
+    const metric = doc.units.display === 'metric-mm';
+    const grid = metric ? mm(1) : 1 / 16;
+    const v = clean(Math.ceil((far + diameter + (metric ? mm(2) : 1 / 16)) / grid - 1e-9) * grid);
+    return v <= b[across] - MIN_PIN_SKIN + 1e-9 ? v : undefined;
+  };
+  const key = (s: { length: number; stoppedLength?: number }) => (staked ? s.stoppedLength ?? s.length : s.length);
   return DIMENSION_ORDER.filter((d) => d !== r.face)
-    .flatMap((d) => (['min', 'max'] as const).map((from) => ({ across: d, from, length: b[d] })))
-    .map((s, i) => ({ s, i })).sort((p, q) => p.s.length - q.s.length || p.i - q.i).map(({ s }) => s);
+    .flatMap((d) => (['min', 'max'] as const).map((from) => {
+      const sl = stop(d, from);
+      return { across: d, from, length: b[d], ...(sl !== undefined ? { stoppedLength: sl } : {}) };
+    }))
+    .map((s, i) => ({ s, i })).sort((p, q) => key(p.s) - key(q.s) || p.i - q.i).map(({ s }) => s);
+}
+
+/** The default pin's diameter and `at` (spec R7): `suggestedRoundPin`, and half the engaged length on the grid (at most 1/2"). */
+function pinDefaults(c: Closure, units: Units): { diameter: number; at: number } {
+  const { a, t, b, r } = halves(c, c.members[0]!);
+  const metric = units.display === 'metric-mm';
+  const f = frameOf(a, t, b, r);
+  const tip = (t.end === 'max' ? 1 : -1) * (tipFarthest(a, t) - shoulderAt(a, t));
+  const engaged = Math.min(tip, Math.max(f.mouthAlong, f.farAlong)) - Math.max(0, Math.min(f.mouthAlong, f.farAlong));
+  return { diameter: suggestedRoundPin(t, units), at: Math.min(snapToGrid(engaged / 2, units), metric ? mm(12) : 0.5) };
 }
 
 /** The target joint's stored pin as the panel shows it (spec R7, Q3): `at` from the face the tenon ENTERS, the draw derived (the
@@ -255,6 +344,7 @@ function currentRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: strin
   const draw = t.pinAt !== undefined ? dot(sub(s, f.shoulder), f.out) - t.pinAt : 0;
   const near = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
   return { diameter: r.pinDiameter!, at: f.entersAtMouth ? r.pinAt : f.reach - r.pinAt, draw: near(draw), across: r.pinAcross, from: r.pinFrom,
+    ...(r.pinDepth !== undefined ? { depth: r.pinDepth } : {}),
     ...(r.pegMaterial !== undefined ? { pegMaterial: r.pegMaterial } : {}) };
 }
 
@@ -277,15 +367,12 @@ export function suggestedRoundPin(t: Pick<RoundTenon, 'diameter'>, units: Units)
 export function defaultRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: string, units: Units): RoundPinSpec | null {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return null;
-  const { a, t, b, r } = halves(c, c.members[0]!);
-  const metric = units.display === 'metric-mm';
-  const diameter = suggestedRoundPin(t, units);
-  const f = frameOf(a, t, b, r);
-  const tip = (t.end === 'max' ? 1 : -1) * (tipFarthest(a, t) - shoulderAt(a, t));
-  const engaged = Math.min(tip, Math.max(f.mouthAlong, f.farAlong)) - Math.max(0, Math.min(f.mouthAlong, f.farAlong));
-  const atFace = Math.min(snapToGrid(engaged / 2, units), metric ? mm(12) : 0.5);
+  const { diameter, at: atFace } = pinDefaults(c, units);
   const sides = roundPinSides(doc, tenonPartId, tenonId);
-  const spec = (s: (typeof sides)[number]): RoundPinSpec => ({ diameter, at: atFace, draw: 0, across: s.across, from: s.from });
+  // A staked joint's pin stops (K10) where its side leaves room; through otherwise, and on every other joint.
+  const staked = obliqueJoint(doc, tenonPartId, tenonId);
+  const spec = (s: (typeof sides)[number]): RoundPinSpec => ({ diameter, at: atFace, draw: 0, across: s.across, from: s.from,
+    ...(staked && s.stoppedLength !== undefined ? { depth: s.stoppedLength } : {}) });
   const ok = sides.find((s) => typeof roundPinPlan(doc, tenonPartId, tenonId, spec(s)) !== 'string');
   return sides.length === 0 ? null : spec(ok ?? sides[0]!);
 }
@@ -295,12 +382,19 @@ export function defaultRoundPin(doc: SloydDocument, tenonPartId: string, tenonId
  *  sides in order (`roundPinSides`). */
 export function roundPinView(doc: SloydDocument, tenonPartId: string, tenonId: string): {
   stored: RoundPinSpec | null; state: ReturnType<typeof roundPin>; reamed: boolean; sides: ReturnType<typeof roundPinSides>;
+  /** No Draw field (fu 1106, K8): the joint is reamed or staked. */
+  noDraw: boolean;
   /** The SOCKETED part's wood, the pegs' unpicked wood (fu 1108, spec D4: the panel's sheet note). */
   socketMaterial: string;
 } | null {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return null;
   const { a, t, b, r } = halves(c, c.members[0]!);
-  return { stored: currentRoundPin(doc, tenonPartId, tenonId), state: roundPin(a, t, b, r), reamed: t.taper !== undefined || r.taper !== undefined,
-    sides: roundPinSides(doc, tenonPartId, tenonId), socketMaterial: b.material };
+  const reamed = t.taper !== undefined || r.taper !== undefined;
+  const noDraw = reamed || obliqueJoint(doc, tenonPartId, tenonId);
+  // A joint that takes no draw shows its pin with none (fu 1106 K11, found in the browser check): a misaligned staked or reamed
+  // joint's derived offset is not a draw, and carrying it into a re-pick would refuse the re-pin.
+  const stored = currentRoundPin(doc, tenonPartId, tenonId);
+  return { stored: stored !== null && noDraw ? { ...stored, draw: 0 } : stored, state: roundPin(a, t, b, r), reamed,
+    noDraw, sides: roundPinSides(doc, tenonPartId, tenonId), socketMaterial: b.material };
 }

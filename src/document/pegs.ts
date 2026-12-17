@@ -16,7 +16,7 @@ import { socketPinHole } from './socketPins';
  * peg's wood is already in the part. Words are `pegText.ts`'; this file imports no `units` value (the `→ units` edge rule).
  *
  * A ROUND pin (fu 1108, round pegs spec D1) gives one peg per joint whose `roundPin` is `pinned` or `drawbored` (a round pin is
- * one bore; draw 0 is a peg too), at the socket's pin bore depth (`socketPinHole`: right across the socketed part), of the socket
+ * one bore; draw 0 is a peg too), at the socket's pin bore depth (`socketPinHole`: right across the socketed part, or to its stop, `pinDepth`, fu 1106), of the socket
  * row's picked wood (`pegMaterial`), else the SOCKETED part's. Rect pegs come first, then round, each in joint order.
  */
 

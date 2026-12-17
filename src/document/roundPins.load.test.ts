@@ -19,9 +19,9 @@ const loadT = (t: object) => (migrateDocument(raw({ tenons: [{ ...TENON, ...t }]
 const loadR = (r: object) => (migrateDocument(raw({ holes: [{ ...ROW, ...r }] })).boards[0] as Board).holes;
 
 describe('schema 74: round pins (spec R9)', () => {
-  it('a 74 file loads; a 76 file is refused', () => {
+  it('a 74 file loads; a 77 file is refused', () => {
     expect(() => migrateDocument(raw({}, 74))).not.toThrow();
-    expect(() => migrateDocument(raw({}, 76))).toThrow(/newer version of Sloyd/i);
+    expect(() => migrateDocument(raw({}, 77))).toThrow(/newer version of Sloyd/i);
   });
 
   it('loads both groups verbatim', () => {

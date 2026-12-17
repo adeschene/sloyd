@@ -30,9 +30,9 @@ const def = (id: string, boards: Board[], instances: Instance[] = []): Definitio
 describe('schema 54: the HardwareType.cam marker (fu 600)', () => {
   const raw = (list: object[], version = CURRENT_VERSION) => JSON.parse(JSON.stringify({ ...createDocument('T'), version, hardwareTypes: list }));
   const type = (over: object = {}) => ({ id: 't1', name: 'Cam fittings', packSize: 100, pricePerPack: null, ...over });
-  it('this build writes 60', () => expect(CURRENT_VERSION).toBe(75));
+  it('this build writes 60', () => expect(CURRENT_VERSION).toBe(76));
   it('a 53 build would refuse this file: a v55 file is refused here', () => {
-    expect(() => migrateDocument({ version: 76, name: 'x', boards: [] })).toThrow(/newer version/);
+    expect(() => migrateDocument({ version: 77, name: 'x', boards: [] })).toThrow(/newer version/);
   });
   it('keeps `cam: true` on the FIRST marked type only; a later one is kept without it', () => {
     const got = migrateDocument(raw([type({ cam: true }), type({ id: 't2', name: 'More cams', cam: true })])).hardwareTypes;

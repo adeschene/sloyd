@@ -49,7 +49,8 @@ describe('socketPinFaults (spec R5)', () => {
     expect(faults({ open: true })).toContain('not-plain');
   });
 
-  it('tilted', () => expect(faults({ tiltAlong: 0.1 })).toContain('tilted'));
+  // fu 1106 (staked pins spec K7): a tilted socket is no longer a fault; its pin is judged by its extent along the axis.
+  it('a tilt alone is not a fault', () => expect(faults({ tiltAlong: 0.1 })).toEqual([]));
 
   it('bad-axis: across the socket\'s own face', () => expect(faults({ pinAcross: 'width' })).toContain('bad-axis'));
 

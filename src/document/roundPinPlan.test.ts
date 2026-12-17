@@ -92,12 +92,20 @@ describe('roundPinPlan on one joint (spec R7)', () => {
     expect(roundPinPlan(d, 'rung2', 't2', SPEC)).toBe(roundPinRefused('Rung 2', ROUND_PIN_SHARED_SOCKET('Rung')));
   });
 
-  it('sides: every side square to the socket, the shortest bore first', () => {
+  it('sides: every side square to the socket, the shortest bore first; each offers its stop (fu 1106 spec §2: Stopped on EVERY round socket pin)', () => {
+    // The 1" socket is centred 1-1/2" into the 3" width and 1" into the 2" thickness: the far wall + the 1/4" pin + 1/16".
     const d = migrateDocument({ ...pair(), boards: pair().boards.map((b) => (b.id === 'post' ? { ...b, width: 3, holes: [{ ...ROW, station: 1.5 }] } : b.id === 'rung' ? { ...b, width: 3 } : b)) });
     expect(roundPinView(d, 'rung', 't')?.sides).toEqual([
-      { across: 'thickness', from: 'min', length: 2 }, { across: 'thickness', from: 'max', length: 2 },
-      { across: 'width', from: 'min', length: 3 }, { across: 'width', from: 'max', length: 3 },
+      { across: 'thickness', from: 'min', length: 2, stoppedLength: 1.8125 }, { across: 'thickness', from: 'max', length: 2, stoppedLength: 1.8125 },
+      { across: 'width', from: 'min', length: 3, stoppedLength: 2.3125 }, { across: 'width', from: 'max', length: 3, stoppedLength: 2.3125 },
     ]);
+  });
+
+  it('a square joint stopped from the panel\'s numbers pins, stopped; its default stays through', () => {
+    expect(defaultRoundPin(pair(), 'rung', 't', IMPERIAL)?.depth).toBeUndefined();
+    const side = roundPinView(pair(), 'rung', 't')!.sides.find((s) => s.across === 'width' && s.from === 'min')!;
+    const out = plan(pair(), { ...SPEC, depth: side.stoppedLength });
+    expect(typeof out).not.toBe('string');
   });
 
   it('the suggested diameter needs only the tenon (fu 1110 (f)): 1/4", 3/16" under 5/8", at most a third of the tenon', () => {

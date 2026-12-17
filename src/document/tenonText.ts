@@ -120,7 +120,10 @@ export function tenonLine(b: Board, t: RoundTenon, units: Units): string {
  *  shoulder`; empty for an unpinned tenon. THE one home of the string (inv 19). */
 export function tenonPinWords(t: RoundTenon, units: Units): string {
   if (t.pinDiameter === undefined || t.pinAt === undefined) return '';
-  return `, bored for a ${holeLengthText(t.pinDiameter, units, 'diameter')} pin ${formatLength(t.pinAt, units)} from the shoulder`;
+  // An OBLIQUE pin (fu 1106, staked pins spec K9; a draft for the copy review, K12) names its angle off square to the tenon (its
+  // tilt; a turn alone keeps it square to the tenon and reads as before).
+  const off = t.pinTilt !== undefined ? ` at ${taperAngleText(Math.abs(t.pinTilt))} off square` : '';
+  return `, bored${off} for a ${holeLengthText(t.pinDiameter, units, 'diameter')} pin ${formatLength(t.pinAt, units)} from the shoulder`;
 }
 
 /** A tenon pin fault's words (fu 1099 (d), spec R5; a draft for the copy review). */
@@ -151,7 +154,10 @@ export const ROUND_PIN_PEG_NOT_SOLID = 'Pegs are split or ripped from solid wood
 // fu 1111 D5: the Draw field is hidden on a reamed joint, so the words name no field.
 export const ROUND_PIN_REAMED_DRAW = 'a reamed joint takes no draw.';
 // fu 1111 D6: no "yet" (fu 1106, pins through tilted sockets, is open and ask-first).
-export const ROUND_PIN_SQUARE = "a pin can't be bored square to both parts here — a leaning part or a tilted socket takes no pin.";
+/** K1's successor (fu 1106, staked pins spec K1; a draft for the copy review, K12): the pin would run within 45° of the socket. */
+export const ROUND_PIN_SQUARE = "the pin would run too nearly along the socket to cross it — bore it from another side.";
+/** An oblique pin takes no draw (fu 1106, K8; a draft for the copy review, K12). */
+export const ROUND_PIN_OBLIQUE_DRAW = "a pin bored at an angle to the tenon takes no draw.";
 export const ROUND_PIN_TWO_PLACES = "its linked joints would need the pin in two places — pin each joint where the other's pin lines up.";
 
 /** The Pin block's words on a seated round tenon (fu 1099 (d), round pins spec R7; reviewed in fu 1111). `at`: from the face of the
@@ -163,4 +169,5 @@ export const ROUND_PIN_TEXT = { heading: 'Pin', pin: 'Pin', none: 'None', at: "I
   pegWood: 'Peg wood', pegSame: 'Same as the socketed part' } as const;
 /** A `Bored from` option (spec R7, Q4): the socket part's side in the app's face words (`faceOptionText`, fu 1111 A7: a length
  *  side is an END), and how far the pin's bore runs through it. */
-export const roundPinSideOption = (across: Dimension, from: CutFrom, length: string) => `${faceOptionText(across, from)}, ${length} through`;
+export const roundPinSideOption = (across: Dimension, from: CutFrom, length: string, stopped = false) =>
+  `${faceOptionText(across, from)}, ${length} ${stopped ? 'deep' : 'through'}`;

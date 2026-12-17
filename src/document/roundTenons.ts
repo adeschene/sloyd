@@ -17,7 +17,7 @@ import { EPS } from './tolerance';
 export const TENON_FIELDS = {
   end: true, diameter: true, length: true, depth: true, taper: true,
   wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeAngle: true, wedgeMaterial: true, wedgeFat: true,
-  pinDiameter: true, pinAt: true, pinAcross: true,
+  pinDiameter: true, pinAt: true, pinAcross: true, pinTurn: true, pinTilt: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
@@ -78,9 +78,27 @@ export function hasRoundPin(t: Pick<RoundTenon, 'pinDiameter'>): boolean {
 }
 
 /** A tenon's pin group as stored, for a re-fit or a field edit to keep (fu 1099 (d), round pins spec R8); `{}` when unpinned. */
-export function tenonPinKeys(t: Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross'>): Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross'> {
+export function tenonPinKeys(t: Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinTurn' | 'pinTilt'>): Pick<RoundTenon, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinTurn' | 'pinTilt'> {
   return t.pinDiameter === undefined || t.pinAt === undefined || t.pinAcross === undefined ? {}
-    : { pinDiameter: t.pinDiameter, pinAt: t.pinAt, pinAcross: t.pinAcross };
+    : { pinDiameter: t.pinDiameter, pinAt: t.pinAt, pinAcross: t.pinAcross, ...(t.pinTurn !== undefined ? { pinTurn: t.pinTurn } : {}),
+      ...(t.pinTilt !== undefined ? { pinTilt: t.pinTilt } : {}) };
+}
+
+/**
+ * An oblique pin's ONE stored form (fu 1106, staked pins spec K3). The pin is a LINE: its section angle Φ = (width 0 | thickness
+ * 90) + `turn` is stored in (−45, 135], and Φ + 180 is the same line with the tilt negated (the tilt is toward the tip along the
+ * pin's own sense). Sign flips and ±90/±180 shifts only, so a fold of a folded value, and a mirror pair, are byte-exact. Zero
+ * angles are written ABSENT.
+ */
+export function foldPin(across: 'width' | 'thickness', turn: number, tilt: number): { pinAcross: 'width' | 'thickness'; pinTurn?: number; pinTilt?: number } {
+  let a = across, tu = turn, ti = tilt;
+  // Into (−45, 45] on one base: past 45 the other base (Φ unchanged), below −45 likewise; a step across 135/−45 is the Φ+180 wrap.
+  for (let k = 0; k < 4 && !(tu > -45 && tu <= 45); k++) {
+    if (tu > 45) {
+      if (a === 'width') { a = 'thickness'; tu -= 90; } else { a = 'width'; tu -= 90; ti = -ti; }
+    } else if (a === 'thickness') { a = 'width'; tu += 90; } else { a = 'thickness'; tu += 90; ti = -ti; }
+  }
+  return { pinAcross: a, ...(tu !== 0 ? { pinTurn: tu } : {}), ...(ti !== 0 ? { pinTilt: ti } : {}) };
 }
 
 const NONE: readonly RoundTenon[] = [];
@@ -115,12 +133,22 @@ export function withTenons<B extends Pick<Board, 'tenons'>>(b: B, ts: readonly R
  *  reverses its turn, `foldKerf(spread, -angle)` (which may flip the spread: width 45 becomes thickness 45); an unturned
  *  tenon keeps its object and, with none turned, the SAME array comes back. Its own inverse. */
 export function mirrorTenons(ts: RoundTenon[], d: Dimension): RoundTenon[] {
+  // An oblique pin's tilt is toward the tip, which moves with the end: a length mirror keeps both angles (fu 1106, K3).
   if (d === 'length') return ts.map((t): RoundTenon => ({ ...t, end: t.end === 'min' ? 'max' : 'min' })).sort(byEnd);
-  if (!ts.some((t) => t.wedgeAngle !== undefined)) return ts;
+  if (!ts.some((t) => t.wedgeAngle !== undefined || t.pinTurn !== undefined || t.pinTilt !== undefined)) return ts;
   return ts.map((t): RoundTenon => {
-    if (t.wedgeAngle === undefined || t.wedgeSpread === undefined) return t;
-    const { wedgeAngle: _a, ...rest } = t;
-    return { ...rest, ...foldKerf(t.wedgeSpread, -t.wedgeAngle) };
+    let out = t;
+    if (t.wedgeAngle !== undefined && t.wedgeSpread !== undefined) {
+      const { wedgeAngle: _a, ...rest } = t;
+      out = { ...rest, ...foldKerf(t.wedgeSpread, -t.wedgeAngle) };
+    }
+    if (out.pinAcross !== undefined && (out.pinTurn !== undefined || out.pinTilt !== undefined)) {
+      // Across a section dimension the turn negates; the tilt negates when the mirror reverses the pin's own base direction
+      // (the line is then re-read pointing the other way, staked pins spec K3).
+      const { pinTurn: tu = 0, pinTilt: ti = 0, ...rest } = out;
+      out = { ...rest, ...foldPin(out.pinAcross, -tu, out.pinAcross === d ? -ti : ti) };
+    }
+    return out;
   });
 }
 
@@ -416,6 +444,22 @@ function pinStation(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTenon): num
   return shoulderAt(b, t) + (t.end === 'max' ? 1 : -1) * (t.pinAt as number);
 }
 
+/** Whether a tenon's pin is OBLIQUE (fu 1106, staked pins spec K3): it carries a turn or a tilt. */
+export function isOblique(t: Pick<RoundTenon, 'pinTurn' | 'pinTilt'>): boolean {
+  return t.pinTurn !== undefined || t.pinTilt !== undefined;
+}
+
+/** A tenon pin's unit direction, board-local `[length, width, thickness]` (fu 1106, staked pins spec K3): THE one home. The section
+ *  angle Φ = (width 0 | thickness 90) + `pinTurn` from +width toward +thickness, then `pinTilt` toward the tip. A square pin's is
+ *  exactly its `pinAcross` axis. */
+function tenonPinDir(t: Pick<RoundTenon, 'end' | 'pinAcross' | 'pinTurn' | 'pinTilt'>): V3 {
+  if (!isOblique(t)) return t.pinAcross === 'thickness' ? [0, 0, 1] : [0, 1, 0];
+  const phi = (((t.pinAcross === 'thickness' ? 90 : 0) + (t.pinTurn ?? 0)) * Math.PI) / 180;
+  const tilt = ((t.pinTilt ?? 0) * Math.PI) / 180;
+  const k = t.end === 'max' ? 1 : -1;
+  return [k * Math.sin(tilt), Math.cos(tilt) * Math.cos(phi), Math.cos(tilt) * Math.sin(phi)];
+}
+
 /** The tenon's diameter `s` inches from the shoulder toward the tip: `diameter` when straight, narrowing on a taper. */
 const diameterFrom = (t: RoundTenon, s: number): number => t.diameter - 2 * tenonSlope(t) * s;
 
@@ -433,6 +477,14 @@ export function roundPinHole(b: Pick<Board, Dimension | 'angleCuts'>, t: RoundTe
   const centre: V3 = [pinStation(b, t), b.width / 2, b.thickness / 2];
   const bit: V3 = [0, 0, 0];
   const i = DIMENSION_ORDER.indexOf(axis);
+  if (isOblique(t)) {
+    // An OBLIQUE pin (fu 1106, staked pins spec K5): the Hole contract kept (its `axis` component exactly 1), the bit along the
+    // pin, the mouth where the line crosses the bounding square's `pinAcross` plane: A − R·bit, so the line meets the axis at A.
+    const p = tenonPinDir(t);
+    for (let k = 0; k < 3; k++) bit[k] = k === i ? 1 : p[k]! / p[i]!;
+    for (let k = 0; k < 3; k++) centre[k] = centre[k]! - (D / 2) * bit[k]!;
+    return { row: `pin:${t.id}`, index: 0, axis, dir: 1, centre, radius: (t.pinDiameter as number) / 2, depth: D, through: true, bit, reach: D, roundMouths: true };
+  }
   centre[i] -= D / 2;
   bit[i] = 1;
   return { row: `pin:${t.id}`, index: 0, axis, dir: 1, centre, radius: (t.pinDiameter as number) / 2, depth: D, through: true, bit, reach: D, roundMouths: true };
@@ -445,6 +497,24 @@ export function roundMouthOnSurface(b: Board, h: Pick<Hole, 'row' | 'roundMouths
   if (!h.roundMouths) return null;
   const t = tenonsOf(b).find((x) => `pin:${x.id}` === h.row);
   if (!t || t.pinAt === undefined || t.pinAcross === undefined) return null;
+  if (isOblique(t)) {
+    // An OBLIQUE pin (fu 1106, K5): the point moves ALONG THE BORE (never along `pinAcross`) onto the cylinder, the side its own
+    // offset from the axis crossing points to; R at the point's own station (a taper's change along the move ignored).
+    const w = tenonPinDir(t);
+    const st = pinStation(b, t), sn = t.end === 'max' ? 1 : -1;
+    const cy = b.width / 2, cz = b.thickness / 2;
+    return (p) => {
+      const R = diameterFrom(t, (t.pinAt as number) + sn * (p[0]! - st)) / 2;
+      const vy = p[1]! - cy, vz = p[2]! - cz;
+      const ww = w[1]! * w[1]! + w[2]! * w[2]!;
+      const vw = vy * w[1]! + vz * w[2]!;
+      const disc = Math.max(0, vw * vw - ww * (vy * vy + vz * vz - R * R));
+      // Which way along the bore: the side of the crossing the point sits on (its offset along the pin's own direction).
+      const side = (p[0]! - st) * w[0]! + vy * w[1]! + vz * w[2]! >= 0 ? 1 : -1;
+      const l = (-vw + side * Math.sqrt(disc)) / ww;
+      return [p[0]! + l * w[0]!, p[1]! + l * w[1]!, p[2]! + l * w[2]!] as V3;
+    };
+  }
   const i = DIMENSION_ORDER.indexOf(t.pinAcross);
   const j = i === 1 ? 2 : 1;
   const c = [0, b.width / 2, b.thickness / 2];
@@ -469,7 +539,9 @@ export type RoundPinFault = 'leaves-tenon' | 'too-wide';
  *   plane at either of the bore's MOUTH centres (its two ends on the surface; the plane is affine along the pin, so its extremes
  *   are there, builder check Q5), each mouth's round wall reaching `r·√(1 + k²)` along the axis toward the plane, `k` the
  *   plane's slope along the section dimension square to the pin (final review #1: `±r` along the axis alone under-reports a
- *   miter sloping square to the pin; the board's square end, a miter never adding wood, is the length bound);
+ *   miter sloping square to the pin; the board's square end, a miter never adding wood, is the length bound). An OBLIQUE pin
+ *   (fu 1106) reaches `R·tan t + r / cos t` along the axis each side of its crossing in place of `r`, and at a cut tip its two
+ *   mouth rims, carried onto the round surface by `roundMouthOnSurface`, are tested against the end plane themselves;
  * - `too-wide`: `pinDiameter ≥` the tenon's diameter at `pinAt + r` (the narrow side on a taper).
  */
 export function roundPinFaults(b: Board, t: RoundTenon): RoundPinFault[] {
@@ -483,19 +555,52 @@ export function roundPinFaults(b: Board, t: RoundTenon): RoundPinFault[] {
   let reach = t.length - (t.wedges !== undefined ? (t.wedgeDepth ?? 0) : 0);
   const cut = endCutOf(b, t.end);
   const plane = cut && cut !== 'other' ? keptHalfSpace(b, cut) : null;
-  if (plane && Math.abs(plane.n[0]) > EPS) {
+  // The pin's reach along the tenon axis each side of its crossing (fu 1106, staked pins spec K7): `R·tan t + r / cos t` (the
+  // bore's edge line meets the surface at s = (R + r·sin t) / cos t; final review, Important 2); a square pin's is `r` exactly.
+  const tilt = ((t.pinTilt ?? 0) * Math.PI) / 180;
+  const half = diameterFrom(t, a) / 2;
+  const lean = half * Math.abs(Math.tan(tilt)), rim = r / Math.cos(tilt);
+  let tipReach = reach - lean - rim;
+  let pastTip = false;
+  if (plane && Math.abs(plane.n[0]) > EPS && isOblique(t)) {
+    // An OBLIQUE pin at a cut tip (final review, Important 2): its two mouth rims, carried along the bore onto the round surface
+    // (`roundMouthOnSurface`), must stay on the kept side of the end plane. Sampled every 3.75°; a square pin keeps the rule below.
+    const h = roundPinHole(b, t), on = h ? roundMouthOnSurface(b, h) : null;
+    if (h && on) {
+      const bl = Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+      const e: V3 = [h.bit[0] / bl, h.bit[1] / bl, h.bit[2] / bl];
+      const u0: V3 = Math.abs(e[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+      const dd = u0[0] * e[0] + u0[1] * e[1] + u0[2] * e[2];
+      const ur: V3 = [u0[0] - dd * e[0], u0[1] - dd * e[1], u0[2] - dd * e[2]];
+      const ul = Math.hypot(ur[0], ur[1], ur[2]);
+      const u: V3 = [ur[0] / ul, ur[1] / ul, ur[2] / ul];
+      const v: V3 = [e[1] * u[2] - e[2] * u[1], e[2] * u[0] - e[0] * u[2], e[0] * u[1] - e[1] * u[0]];
+      for (const s0 of [0, 1]) {
+        const c = [0, 1, 2].map((i) => h.centre[i]! + s0 * h.depth * h.bit[i]!);
+        for (let i = 0; i < 96 && !pastTip; i++) {
+          const f = (i / 96) * 2 * Math.PI;
+          const m = on([0, 1, 2].map((k) => c[k]! + r * (Math.cos(f) * u[k]! + Math.sin(f) * v[k]!)) as V3);
+          if (plane.n[0] * m[0] + plane.n[1] * m[1] + plane.n[2] * m[2] + plane.d <= EPS) pastTip = true;
+        }
+      }
+    }
+  } else if (plane && Math.abs(plane.n[0]) > EPS) {
     // The end plane's length coordinate at section point (y, z) (unclamped: the square end is `reach`'s own bound).
     const tipAt = (y: number, z: number) => -(plane.n[1] * y + plane.n[2] * z + plane.d) / plane.n[0];
-    const half = diameterFrom(t, a) / 2;
-    const off = t.pinAcross === 'width' ? [half, 0] : [0, half];
-    // The plane's slope along the section dimension square to the pin: the wall's extra reach past `r` along the axis.
-    const slope = (t.pinAcross === 'width' ? plane.n[2] : plane.n[1]) / plane.n[0];
-    const wall = r * (Math.hypot(1, slope) - 1);
+    const p = tenonPinDir(t);
+    const pl = Math.hypot(p[1], p[2]);
+    const w = [p[1] / pl, p[2] / pl];
+    // The plane's slope along the section direction square to the pin: the wall's extra reach past `r` along the axis.
+    const slope = (-w[1]! * plane.n[1] + w[0]! * plane.n[2]) / plane.n[0];
+    const wall = rim * (Math.hypot(1, slope) - 1);
+    // Each mouth at its own section point, its own distance from the crossing along the axis (`k·p[0]` leans toward the tip).
+    const toward = Math.sign(k * p[0]);
     for (const sg of [-1, 1]) {
-      reach = Math.min(reach, k * (tipAt(b.width / 2 + sg * off[0]!, b.thickness / 2 + sg * off[1]!) - sh) - wall);
+      const at = sg * toward * lean;
+      tipReach = Math.min(tipReach, k * (tipAt(b.width / 2 + sg * half * w[0]!, b.thickness / 2 + sg * half * w[1]!) - sh) - wall - at - rim);
     }
   }
-  if (a - r <= EPS || a + r >= reach - EPS) out.push('leaves-tenon');
-  if (d >= diameterFrom(t, a + r) - EPS) out.push('too-wide');
+  if (a - lean - rim <= EPS || a >= tipReach - EPS || pastTip) out.push('leaves-tenon');
+  if (d >= diameterFrom(t, a + lean + rim) - EPS) out.push('too-wide');
   return out;
 }

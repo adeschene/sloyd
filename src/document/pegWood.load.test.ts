@@ -20,7 +20,7 @@ const mortisesIn = (d: ReturnType<typeof migrateDocument>) => mortisesOf(d.board
 
 describe('schema 60: a mortise pegMaterial (fu 1067)', () => {
   it('CURRENT_VERSION is 60', () => {
-    expect(CURRENT_VERSION).toBe(75);
+    expect(CURRENT_VERSION).toBe(76);
   });
   it('a solid known pegMaterial beside the pin group loads', () => {
     expect(mortisesIn(load({ pegMaterial: 'oak' }))[0]!.pegMaterial).toBe('oak');
@@ -56,13 +56,13 @@ describe('schema 60: a mortise pegMaterial (fu 1067)', () => {
   it('a v59 document without pegMaterial migrates byte-identical but the version', () => {
     const a = load({}, 59);
     const b = load({}, 60);
-    expect(a.version).toBe(75);
+    expect(a.version).toBe(76);
     expect(JSON.stringify({ ...a, version: 0 })).toBe(JSON.stringify({ ...b, version: 0 }));
     expect('pegMaterial' in mortisesIn(a)[0]!).toBe(false);
   });
-  it('a version  76 file is refused', () => {
-    expect(() => load({ pegMaterial: 'oak' }, 76)).toThrow(DocumentError);
-    expect(() => load({}, 76)).toThrow(/newer version of Sloyd/i);
+  it('a version  77 file is refused', () => {
+    expect(() => load({ pegMaterial: 'oak' }, 77)).toThrow(DocumentError);
+    expect(() => load({}, 77)).toThrow(/newer version of Sloyd/i);
   });
 });
 
