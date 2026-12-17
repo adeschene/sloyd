@@ -1413,7 +1413,11 @@ src/
 │   │                     tenon `kerf`, fu 1099 (i), tenonKerf: the end view's two wall chords to the radius at the kerf bottom, a side
 │   │                     view's hidden outline [bottom, low edge, high edge] (KERF_EDGE_POINTS on a taper), each edge stopping at a
 │   │                     mitered end where its reach point meets the plane, left out when that passes the bottom; PartDiagram.tsx strokes
-│   │                     them solid on an end view, dashed `cutlist-diagram-kerf` on a side view): built tenons
+│   │                     them solid on an end view, dashed `cutlist-diagram-kerf` on a side view); per view `rectTenons` (fu 1104, rect tenon diagram
+│   │                     spec §4, `rectTenonLines`, module-private `DiagramRectTenon {end, lines, hidden?}`: polylines from `rectTenons.ts`' planes;
+│   │                     the end view's section ring, haunch strip and kerf walls clipped to the ring; a side view's slice at the tenon's centre
+│   │                     in depth: shoulder, cheeks, a thickness view's haunch step and kerf slots, a width view's kerf bottoms hidden;
+│   │                     each built rect tenon opens its end view, as a round one does): built tenons
 │   │                     only, on their own end view and every side view (a tenoned part with no side view opens thickness/min); a
 │   │                     tenon's square-span view curves are never drawn as curves; an angle cut's wedge through wedgeOn (a single-slope
 │   │                     cut the old expression; a COMPOUND one, inv 59, through compoundWedges: both cross faces, each side's polygon on
