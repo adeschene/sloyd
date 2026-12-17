@@ -9895,3 +9895,67 @@ over a face hole or a dado crossing the seam. The spec put that to the user, who
 `bandGlueLines` (`glueSeams.ts`) draws each run `glueLines` decides as the seam plane sliced through the part, the slicer
 glue-up seams already use. The browser check caught a wall line oriented downward by a float rounding error, fixed and
 pinned. Full suite 762 / 20943 + 3 todo; browser 4/4; "Looks right; merge and deploy". No schema change; verified by curl.
+
+### 2026-12-16 — a tapered tenon's cone shades as one surface (fu 1099 (g); merge `84479441`, DEPLOYED, `index-DsU4rfN7.js`)
+
+Measured first: a reamed bore already shaded smooth. The faceted cone was the tapered round TENON, built as convex bodies and
+lit by flat `computeVertexNormals`. `coneFacetOf` (`bodies.ts`) became the ONE cone-facet test; the edge rule and the shading
+both read it, and `bodyMesh` hands such a part its normals part-level. Round rect tenons were left flat, as their own spec said.
+Full suite 763 / 20957 + 3 todo; "Looks right; merge and deploy when green". No schema change; verified by curl.
+
+### 2026-12-16 — round rect tenons and round-ended mortises shade as one surface (fu 1101; merge `85a1eac6`, DEPLOYED, `index-BfVHOjzb.js`)
+
+The user picked this over the round-cut-tenons spec's flat-shading note. `stadiumNormal` (`hulls.ts`) is the ONE stadium normal:
+`tenonSurfaceNormal` gives it to a round tenon's sides (wedge kerf walls stay flat) and keeps 1099 (g)'s cone; `mortisesMesh`
+gives it, reversed, to a round mortise's walls. Loose tenons and Dominos were left flat as residue (then 1102). Full suite 763 /
+20964 + 3 todo. No schema change; verified by curl.
+
+### 2026-12-16 — smooth loose tenons and Dominos, and a faded part's halves in X-ray (fu 1102, 1103; merge `fb59c694`, DEPLOYED, `index-M9fY3VWN.js`)
+
+1102 carried the stadium normal to loose tenons and Dominos. Its browser check found the halves invisible in Front with X-ray,
+reproduced on the production build (pre-existing); the user asked to check production and then build 1103 on the same branch.
+The user's next check found the faded legs' corner and the aprons' end edges popping a few degrees either side of Front when
+zoomed out: the faded half's polygon offset, fixed there too. Full suite on the merge 764 / 20970 + 3 todo. No schema change.
+
+### 2026-12-16 — a plug hatched as its own piece on the Plans section (fu 1100 (j); merge `5cec11e2`, DEPLOYED, `index-BAMq-DaK.js`)
+
+Every plug's piece became `plugPieces` (inv 51, beside `plugs` and `plugLines`, none in `outline`), so the Plans section hatches a
+plug as its own piece. Full suite 764 / 20982 + 3 todo; "Looks right; merge and deploy". No schema change; verified by curl.
+
+### 2026-12-17 — a reamed bore's exact ellipses on the cut-list diagram (fu 1099 (f); merge `1d6f8672`, DEPLOYED, `index-C8M0XT-w.js`)
+
+The part diagram drew a reamed bore's mouth and exit as circles; it now draws the exact ellipse a cone makes on each face. Full
+suite 765 / 20996 + 3 todo; "Looks right; merge and deploy". No schema change; verified by curl.
+
+### 2026-12-17 — a twist bit's point angle (fu 1082; merge `ff14f3b5`, DEPLOYED, `index-C3ZRmmNM.js`, SCHEMA 71)
+
+A pointed twist-bit hole row may carry `pointAngle` (135° split point, 90° spotting bit; absent = 118°). `pointReach` stays the
+ONE reach, `pointHonoured` decides where a stored point counts (inv 50). The user approved the angle set, the Bottom labels, the
+bench words and the refusal, and ruled "Keep the part whole" for Refine. One `keysPerf` timing guard went red under load and passed
+alone twice. Full suite 768 / 21028 + 3 todo. Schema 71: any earlier build refuses projects saved at 71.
+
+### 2026-12-17 — a plug in a banded face measured (fu 1100 (d); closed by measurement, docs-only merge `f6da3a5c`)
+
+Measured on dev: the plug draws its own wood through solid and tape bands, and no band line crosses it in the section. Correct as
+drawn; nothing built (`docs/browser-verification-plug-band.md`).
+
+### 2026-12-17 — Fit the stretcher again reams a tapered rung's socket (fu 1099 (a); merge `50bc5c88`, DEPLOYED, `index-D2C8dWlm.js`)
+
+Fit stretcher never reamed: a tapered rung tenon met a straight socket. It now reams the socket to the tenon's taper. Claude built
+it without the promised design write-up (small, no schema change, no new words) and said so. 12 mutations red; browser 5/5; full
+suite 769 / 21036 + 3 todo. Schema 71 unchanged.
+
+### 2026-12-17 — wedged round tenons (fu 1099 (b); merge `ecf8563e`, DEPLOYED, `index-C_8MAV9v.js`, SCHEMA 72)
+
+A round tenon, straight or tapered, may carry ONE wedge kerf (`wedges: 1`, `wedgeDepth`, `wedgeKerf`, `wedgeSpread`, all or none;
+optional `wedgeMaterial`, `wedgeFat`). The user approved schema 72, the spread as a setting (`width` or `thickness`), and every new
+word. A wedged tenon builds as bodies (`bodyTenons`, never view curves); `roundKerf` cuts the kerf last, two convex slabs past its
+bottom; `roundKerfWood` gives weight the kerf's wood back as wedge. The cut list's Wedges block gets one wedge as wide as the tenon
+at the kerf bottom. `wedgesAcrossGrain` grew a spread; `roundWedgeGrainRisks` notes a through socket's split risk, and a new wedge
+defaults along the receiver's grain (`wedgeSpreadFor`). Two latent losses fixed on the way: `updateTenon` dropped a stretcher's typed
+`depth`, and `TENON_FIELDS` let a typed-depth tenon match a tapered one. The full suite caught two exports with no production
+importer: `taperedTenons` was retired (every reader meant `bodyTenons`) and `roundKerf` went private. The final review asked for
+Plans and the section on a STRAIGHT wedged tenon (a path only tapered tenons took before), the new `mortiseJoints → tenonJoints`
+edge (no cycle), and the spec's part-diagram claim (it draws no kerf; spec corrected, residue (i)). Measured on the splayed stool:
+the leg's section sits rotated in plan, so the default spread runs 33.5° off the seat's grain and the other choice 123.5°; residue
+(h). 29 mutations, 28 red, one equivalent; browser 7/7; full suite 774 / 21095 + 3 todo. Schema 72: no free rollback.
