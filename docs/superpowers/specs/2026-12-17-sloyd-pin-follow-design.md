@@ -62,10 +62,15 @@ The Pin block, the Cut list and Plans read the re-pinned keys as they read any p
    in `followLegs` → `misaligned`.
 2. P4: a typed depth the new rake leaves `stops-short` → the side's stop for the stored pin is stored, still pinned. Mutate:
    no fallback → the joint stays misaligned.
-3. P5 (A): a lean whose re-pin refuses on both depths (the fixture is found at build time and its refusal asserted first, so
+3. **Amended at build (measured):** no rake up to 44° makes the stool's re-pin refuse (a level pin from the seat edge crosses
+   any rake under the lean bound at 45° or more, and every stop fits), so (A) is tested by calling `followPins` on a follow
+   result that unseats the tenon. P5 (A): a lean whose re-pin refuses on both depths (the fixture is found at build time and its refusal asserted first, so
    the test cannot pass for the wrong reason) → the lean is written, the joint reads misaligned, its pin keys untouched.
 4. P2: a joint misaligned BEFORE the edit stays as it was (keys byte for byte).
 5. A section edit (the leg's width, outside a gesture) on a pinned straight post (not staked) → re-pinned, through, `at` kept.
+   **Amended at build (measured):** a plumb post gets no sockets from Tenon the legs, and a hand-placed straight rung's width
+   edit moves its tenon off the hole (no joint left to re-pin), so the section case is the staked leg's: Front right's width
+   1-1/2" → 1-3/4" keeps the closure pinned, `at` and the typed depth kept.
 6. A section drag (a gesture) → no re-pin (the follow does not run), as today.
 7. Clear → no re-pin (Clear does not follow), as today.
 

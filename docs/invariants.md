@@ -2555,8 +2555,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     a pin within 45° of the socket's axis (`ROUND_PIN_SQUARE`), a draw out of bound, on a reamed joint or on an oblique pin
     (`ROUND_PIN_OBLIQUE_DRAW`), a shared tenon whose one bore lands along no dimension of another member's socket part
     (`ROUND_PIN_TWO_PLACES`), and any ADDED pin fault refuse the whole action. Each member row stores its OWN `pinDepth` (the
-    target's typed depth; every other row the target's bearing past its own far wall, snapped up to the grid). A leaning part's
-    pins are not carried by a lean, turn or move edit (they misalign and read so; fu 1106 K11).
+    target's typed depth; every other row the target's bearing past its own far wall, snapped up to the grid; a row whose far wall
+    is the target's stores the typed depth itself, fu 1116 (a)). The LEG FOLLOW (a lean or section edit, `followLegs`) re-pins
+    through that same writer (`followPins`, fu 1113): every joint of an edited leg that read pinned or drawbored before and that
+    the edit broke, with its old pin (a refused stopped depth tried once more at the side's stop for the stored pin); a re-pin
+    still refused is SKIPPED, never refusing the edit (it misaligns and reads so). Turns and moves run no follow and carry no pin
+    (they misalign and read so; fu 1106 K11).
     Carry: `TENON_FIELDS`/`HOLE_FIELDS`; a mirror flips a row's `pinFrom` along its `pinAcross` (the tenon's pin is symmetric
     through its axis); every re-bore and re-fit (`legSockets.ts`, Fit again) keeps the pin keys of what it replaces
     (`socketPinKeys`, `tenonPinKeys`); `updateTenon` keeps them; Refine keeps a pinned part whole (`keptWhole`).
