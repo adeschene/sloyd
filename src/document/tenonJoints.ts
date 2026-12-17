@@ -234,7 +234,7 @@ function segmentDistance(p0: V3, p1: V3, q0: V3, q1: V3): number {
  */
 
 /** The most draw a drawbored round tenon takes: the rect joint's 1/8" (drawbore pins spec D3). Inches. */
-const MAX_DRAW = 1 / 8;
+export const MAX_DRAW = 1 / 8;
 /** The pin axes may part ACROSS the draw by float drift only (the rect `COAXIAL`). Inches. */
 const COAXIAL = 1e-6;
 

@@ -316,7 +316,6 @@
  "document/sweep.ts:sweptPlan",
  "document/sweep.ts:sweptWasteStations",
  "document/taperWorld.ts:isStandardTaper",
- "document/tenonJoints.ts:tipFarthest",
  "document/tree.ts:TreeRow",
  "document/treeEdit.ts:POSTURE_ACROSS_MIRROR",
  "document/treeEdit.ts:POSTURE_WHILE_LEANING",

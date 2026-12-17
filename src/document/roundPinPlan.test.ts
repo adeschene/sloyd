@@ -3,8 +3,8 @@ import { IMPERIAL } from '../units/length';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import { SHARED_KEYS } from './links';
 import { roundPin, tenonJoints } from './tenonJoints';
-import { currentRoundPin, defaultRoundPin, roundPinPlan, roundPinSides, type RoundPinSpec } from './roundPinPlan';
-import { ROUND_PIN_NOT_SEATED, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
+import { defaultRoundPin, roundPinPlan, roundPinView, type RoundPinSpec } from './roundPinPlan';
+import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
 import { roundPinFaultText } from './tenonText';
 import { socketPinFaultText } from './holeText';
 import type { HoleRow, RoundTenon, Shape, SloydDocument, StoredBoard } from './types';
@@ -69,17 +69,23 @@ describe('roundPinPlan on one joint (spec R7)', () => {
     expect(roundPinPlan(pair(), 'rung', 'nope', SPEC)).toBeNull();
   });
 
+  it('a draw past 1/8" or below 0 refuses with the bound\'s own words', () => {
+    expect(roundPinPlan(pair(), 'rung', 't', { ...SPEC, draw: -1 / 16 })).toBe(roundPinRefused('Rung', ROUND_PIN_DRAW_BOUND));
+    expect(roundPinPlan(pair(), 'rung', 't', { ...SPEC, draw: 3 / 16 })).toBe(roundPinRefused('Rung', ROUND_PIN_DRAW_BOUND));
+    expect(typeof roundPinPlan(pair(), 'rung', 't', { ...SPEC, draw: 1 / 8 })).toBe('object');
+  });
+
   it('a through socket entered from its far face: `at` is from THAT face, the row stores it from its own mouth (Review Focus 2)', () => {
     const d0 = pair({ from: 'min', depth: 'through' }, {}, 3);
     const d = plan(d0, SPEC);
     expect(partOf(d, 'post').holes[0]!.pinAt).toBeCloseTo(2.5, 12);
     expect(stateOf(d)).toEqual([{ state: 'pinned' }]);
-    expect(currentRoundPin(d, 'rung', 't')).toEqual({ ...SPEC, at: expect.closeTo(0.5, 12) });
+    expect(roundPinView(d, 'rung', 't')?.stored).toEqual({ ...SPEC, at: expect.closeTo(0.5, 12) });
   });
 
   it('sides: every side square to the socket, the shortest bore first', () => {
     const d = migrateDocument({ ...pair(), boards: pair().boards.map((b) => (b.id === 'post' ? { ...b, width: 3, holes: [{ ...ROW, station: 1.5 }] } : b.id === 'rung' ? { ...b, width: 3 } : b)) });
-    expect(roundPinSides(d, 'rung', 't')).toEqual([
+    expect(roundPinView(d, 'rung', 't')?.sides).toEqual([
       { across: 'thickness', from: 'min', length: 2 }, { across: 'thickness', from: 'max', length: 2 },
       { across: 'width', from: 'min', length: 3 }, { across: 'width', from: 'max', length: 3 },
     ]);

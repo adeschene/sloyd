@@ -6,13 +6,13 @@ import { DIMENSION_ORDER, snapToGrid } from './geometry';
 import { hasRoundPin, roundPinFaults, sameTenon, shoulderAt, tenonsOf, withTenons } from './roundTenons';
 import { hasSocketPin, holeInstances, mm, sameHoleRow } from './holes';
 import { socketPinFaults } from './socketPins';
-import { roundPin, tenonJoints, tipFarthest, type TenonJoint } from './tenonJoints';
+import { MAX_DRAW, roundPin, tenonJoints, tipFarthest, type TenonJoint } from './tenonJoints';
 import { featureOwner } from './drawborePlan';
 import { leans } from './lean';
 import { toWorld } from './snapPoints';
 import { dot, sub } from './vec';
 import { socketPinFaultText } from './holeText';
-import { ROUND_PIN_NOT_SEATED, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
+import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
 import { EPS } from './tolerance';
 
 /*
@@ -115,6 +115,8 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
   const tenons = new Map<string, TenonPin>();
   const rows = new Map<string, RowPin>();
   if (spec !== null) {
+    // The bound `roundPin` reads (spec R4); past it no member could read drawbored, and the "two places" words would mislead.
+    if (!(spec.draw >= 0 && spec.draw <= MAX_DRAW + EPS)) return roundPinRefused(nameOf(halves(c, members[0]!).a), ROUND_PIN_DRAW_BOUND);
     for (const j of members) {
       const { a, t, b, r } = halves(c, j);
       if (leans(a) || leans(b)) return roundPinRefused(nameOf(leans(a) ? a : b), ROUND_PIN_SQUARE);
@@ -216,7 +218,7 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
 
 /** The target joint's socket sides (spec R7, builder check Q4): every side of the socket part square to the socket, the pin bore's
  *  length through the part shortest first, ties in dimension order then min before max. Empty for a stale or unseated tenon. */
-export function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string): { across: Dimension; from: CutFrom; length: number }[] {
+function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string): { across: Dimension; from: CutFrom; length: number }[] {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return [];
   const { b, r } = halves(c, c.members[0]!);
@@ -228,7 +230,7 @@ export function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: 
 /** The target joint's stored pin as the panel shows it (spec R7, Q3): `at` from the face the tenon ENTERS, the draw derived (the
  *  socket pin's place less the tenon's, along the axis). Null when the target's socket stores no pin, or for a stale or unseated
  *  tenon. */
-export function currentRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: string): RoundPinSpec | null {
+function currentRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: string): RoundPinSpec | null {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return null;
   const { a, t, b, r } = halves(c, c.members[0]!);
@@ -262,4 +264,17 @@ export function defaultRoundPin(doc: SloydDocument, tenonPartId: string, tenonId
   const spec = (s: (typeof sides)[number]): RoundPinSpec => ({ diameter, at: atFace, draw: 0, across: s.across, from: s.from });
   const ok = sides.find((s) => typeof roundPinPlan(doc, tenonPartId, tenonId, spec(s)) !== 'string');
   return sides.length === 0 ? null : spec(ok ?? sides[0]!);
+}
+
+/** The Pin block's reading of a tenon (spec R7): null unless it is seated; else the target joint's stored pin as shown
+ *  (`currentRoundPin`), its state (`roundPin`, null when neither half is pinned), whether the joint is reamed (no draw), the
+ *  sides in order (`roundPinSides`). */
+export function roundPinView(doc: SloydDocument, tenonPartId: string, tenonId: string): {
+  stored: RoundPinSpec | null; state: ReturnType<typeof roundPin>; reamed: boolean; sides: ReturnType<typeof roundPinSides>;
+} | null {
+  const c = closureOf(doc, tenonPartId, tenonId);
+  if (c === null || typeof c === 'string') return null;
+  const { a, t, b, r } = halves(c, c.members[0]!);
+  return { stored: currentRoundPin(doc, tenonPartId, tenonId), state: roundPin(a, t, b, r), reamed: t.taper !== undefined || r.taper !== undefined,
+    sides: roundPinSides(doc, tenonPartId, tenonId) };
 }
