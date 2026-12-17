@@ -47,7 +47,7 @@ describe('the Pin block (spec R7)', () => {
     expect(block().getByText('Pinned.')).toBeInTheDocument();
   });
 
-  it('In from the face, Draw and Bored from, while pinned; Bored from in the shortest-bore order, in the socket part\'s words', async () => {
+  it('In from the socket\'s face, Draw and Bored from, while pinned; Bored from in the shortest-bore order, in the socket part\'s words', async () => {
     const user = userEvent.setup();
     open();
     await user.selectOptions(block().getByLabelText(PT.pin), '0.25');
@@ -60,7 +60,7 @@ describe('the Pin block (spec R7)', () => {
     expect(block().getByText('Drawbored 1/16".')).toBeInTheDocument();
     const from = block().getByLabelText(PT.from) as HTMLSelectElement;
     expect([...from.options].map((o) => o.textContent)).toEqual([
-      'Width min face, 2" through', 'Width max face, 2" through', 'Thickness min face, 2" through', 'Thickness max face, 2" through',
+      'Width face — min side, 2" through', 'Width face — max side, 2" through', 'Thickness face — min side, 2" through', 'Thickness face — max side, 2" through',
     ]);
     await user.selectOptions(from, 'thickness max');
     expect(board('post').holes[0]).toMatchObject({ pinAcross: 'thickness', pinFrom: 'max' });

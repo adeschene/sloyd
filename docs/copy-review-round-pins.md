@@ -87,3 +87,21 @@ Tenon half: `roundPinFaultText` (`tenonText.ts:127`). Socket half: `socketPinFau
 - **Code nit, no words change:** A3.
 
 No schema change. Every change here is a string or a call to an existing helper.
+
+---
+
+## Rulings (2026-12-17)
+
+The user: "Take all your proposals and build the fixes". Built on branch `pin-copy-1111` (`852bb794`). Taken: A3, A4, A7, C3, D2,
+D5, D6, E3, E4, E6. Not taken: the optional C4 and D3 (offered, not proposed), and the rect state's wording (C3's aside).
+
+Built differently from the sheet, by Claude's call (each recorded here for the user's look):
+- **B2 kept as `in from the face`.** Its proposal was conditional ("change to match" A4). The rect mortise lines (`mortiseText`,
+  fu 711, 1058, 1063, 1064) say the same `…pin 1/2" in from the face` on the mortised part's own line, and there "the face" is that
+  line's own mouth face. Changing only the round socket line would split two lines that read alike. A4, the field, is the one that
+  needed the socket named, because it sits on the TENON's panel.
+- **D6 joined with a dash, not a colon.** The refusal already reads `Can't pin Leg: …`, so a second colon would stack.
+- **E3 names all of the conditions:** `A pin is bored across a single hole with no counterbore, open edge or cam — remove the pin.`
+  The sheet's words left out the open edge and the cam bore, which raise the same fault.
+- **D2 takes the bound as an argument** (`roundPinDrawBound(MAX_DRAW, units)`). Importing `MAX_DRAW` into `tenonText` would have made
+  a runtime cycle (`tenonText → tenonJoints → legSockets → tenonText`).

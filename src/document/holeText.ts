@@ -159,13 +159,13 @@ function socketPinWords(r: HoleRow, units: Units): string {
   return `, bored across for a ${holeLengthText(r.pinDiameter, units, 'diameter')} pin ${formatLength(r.pinAt, units)} in from the face`;
 }
 
-/** A socket pin fault's words (fu 1099 (d), spec R5; a draft for the copy review). */
+/** A socket pin fault's words (fu 1099 (d), spec R5; reviewed in fu 1111: E3, E4, E6). */
 export function socketPinFaultText(f: SocketPinFault): string {
   switch (f) {
-    case 'not-plain': return 'A pin can only be bored across one plain socket — remove the pin.';
-    case 'tilted': return "A pin can't be bored across a tilted socket yet — remove the pin.";
+    case 'not-plain': return 'A pin is bored across a single hole with no counterbore, open edge or cam — remove the pin.';
+    case 'tilted': return "A pin can't be bored across a tilted socket — remove the pin.";
     case 'bad-axis': return "The pin can't run along the socket — bore it from a side.";
-    case 'leaves-socket': return "The pin's bore would miss the socket — move it in from the face.";
+    case 'leaves-socket': return "The pin's bore would miss the socket — move it toward the socket's middle.";
     case 'too-wide': return 'The pin is as wide as the socket — use a smaller pin.';
     case 'meets': return "The pin's bore would meet another hole, mortise or pin — bore it from another side, or move it.";
   }

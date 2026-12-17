@@ -36,7 +36,7 @@ describe('the pin words (spec R10)', () => {
   it('the joint words', () => {
     expect(roundPinText({ state: 'pinned' }, IMPERIAL)).toBe('pinned');
     expect(roundPinText({ state: 'drawbored', draw: 0.0625 }, IMPERIAL)).toBe('drawbored 1/16"');
-    expect(roundPinText({ state: 'misaligned' }, IMPERIAL)).toBe("pins don't line up");
+    expect(roundPinText({ state: 'misaligned' }, IMPERIAL)).toBe("the pin's bores don't line up");
     expect(roundPinText({ state: 'half' }, IMPERIAL)).toBe('pinned on one side only');
   });
 

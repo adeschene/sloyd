@@ -12,7 +12,7 @@ import { leans } from './lean';
 import { toWorld } from './snapPoints';
 import { dot, sub } from './vec';
 import { socketPinFaultText } from './holeText';
-import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_PEG_NOT_SOLID, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
+import { roundPinDrawBound, ROUND_PIN_NOT_SEATED, ROUND_PIN_PEG_NOT_SOLID, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
 import { EPS } from './tolerance';
 import { catalogOf } from './materials';
 import { materialKind } from './types';
@@ -130,7 +130,7 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
       if (k) return roundPinRefused(nameOf(world[target.a]!), ROUND_PIN_SHARED_SOCKET(nameOf(world[isTarget(j) ? k.a : j.a]!)));
     }
     // The bound `roundPin` reads (spec R4); past it no member could read drawbored, and the "two places" words would mislead.
-    if (!(spec.draw >= 0 && spec.draw <= MAX_DRAW + EPS)) return roundPinRefused(nameOf(halves(c, members[0]!).a), ROUND_PIN_DRAW_BOUND);
+    if (!(spec.draw >= 0 && spec.draw <= MAX_DRAW + EPS)) return roundPinRefused(nameOf(halves(c, members[0]!).a), roundPinDrawBound(MAX_DRAW, doc.units));
     for (const j of members) {
       const { a, t, b, r } = halves(c, j);
       if (leans(a) || leans(b)) return roundPinRefused(nameOf(leans(a) ? a : b), ROUND_PIN_SQUARE);

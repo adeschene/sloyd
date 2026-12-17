@@ -1,8 +1,8 @@
-import type { Board, RoundTenon } from './types';
+import type { Board, CutFrom, Dimension, RoundTenon } from './types';
 import { roundPinFaults, shoulderAt, tenonFaults, tenonTip, type RoundPinFault, type TenonFault, type TenonFeature } from './roundTenons';
 import type { RoundPin } from './tenonJoints';
 import { formatLength, imperialAt, isMetric, type Units } from '../units/length';
-import { holeLengthText, taperAngleText } from './holeText';
+import { faceOptionText, holeLengthText, taperAngleText } from './holeText';
 
 /** The words for a feature a tenon would run into (round tenons spec §3.2), verbatim. */
 const FEATURE_WORD: Record<TenonFeature, string> = {
@@ -133,29 +133,34 @@ export function roundPinFaultText(f: RoundPinFault): string {
  *  <draw>`, `pins don't line up` or `pinned on one side only`. */
 export function roundPinText(p: RoundPin, units: Units): string {
   return p.state === 'pinned' ? 'pinned' : p.state === 'drawbored' ? `drawbored ${formatLength(p.draw, units)}`
-    : p.state === 'misaligned' ? "pins don't line up" : 'pinned on one side only';
+    : p.state === 'misaligned' ? "the pin's bores don't line up" : 'pinned on one side only';
 }
 
-/** `setRoundPin` refused (fu 1099 (d), round pins spec R7; drafts for the copy review): the drawbore's sentence shape. */
+/** `setRoundPin` refused (fu 1099 (d), round pins spec R7): the drawbore's sentence shape. Words of this block reviewed in fu 1111
+ *  (2026-12-17, `docs/copy-review-round-pins.md`; the user took every proposal). */
 export const roundPinRefused = (part: string, why: string) => `Can't pin ${part}: ${why}`;
 export const ROUND_PIN_NOT_SEATED = 'Seat the tenon in a socket first — a pin crosses both parts.';
-/** The draw's bound (spec R4: a drawbore draws 0 to 1/8"); a draft for the copy review. */
-export const ROUND_PIN_DRAW_BOUND = 'the draw runs from 0 to 1/8" (3.175 mm).';
+/** The draw's bound (spec R4: a drawbore draws 0 to `max`, the caller's `MAX_DRAW`, passed in so this module takes no edge to
+ *  `tenonJoints`), in the document's own units (fu 1111 D2). */
+export const roundPinDrawBound = (max: number, units: Units) => `the draw runs from 0 to ${formatLength(max, units)}.`;
 /** Two tenons seated in one socket (fu 1110 (b); a draft for the copy review): one socket row stores one pin, which can cross only
  *  one of them. */
 export const ROUND_PIN_SHARED_SOCKET = (other: string) => `its socket also seats ${other}'s tenon — one pin can cross only one of them.`;
 /** A picked peg wood that is not a solid wood in the document (fu 1108, round pegs spec D4): fu 1067's sentence, this block's choice. */
 export const ROUND_PIN_PEG_NOT_SOLID = 'Pegs are split or ripped from solid wood: pick a solid wood or Same as the socketed part.';
-export const ROUND_PIN_REAMED_DRAW = 'a reamed joint takes a plain pin — set the draw to 0.';
-export const ROUND_PIN_SQUARE = "its pin can't be bored square to both parts here — a leaning part or a tilted socket can't take a pin yet.";
+// fu 1111 D5: the Draw field is hidden on a reamed joint, so the words name no field.
+export const ROUND_PIN_REAMED_DRAW = 'a reamed joint takes no draw.';
+// fu 1111 D6: no "yet" (fu 1106, pins through tilted sockets, is open and ask-first).
+export const ROUND_PIN_SQUARE = "a pin can't be bored square to both parts here — a leaning part or a tilted socket takes no pin.";
 export const ROUND_PIN_TWO_PLACES = "its linked joints would need the pin in two places — pin each joint where the other's pin lines up.";
 
-/** The Pin block's words on a seated round tenon (fu 1099 (d), round pins spec R7; drafts for the copy review). */
-export const ROUND_PIN_TEXT = { heading: 'Pin', pin: 'Pin', none: 'None', at: 'In from the face', draw: 'Draw', from: 'Bored from',
+/** The Pin block's words on a seated round tenon (fu 1099 (d), round pins spec R7; reviewed in fu 1111). `at`: from the face of the
+ *  SOCKET the tenon enters (builder check Q3), named so (fu 1111 A4); the tenon's own line measures the same pin from its shoulder. */
+export const ROUND_PIN_TEXT = { heading: 'Pin', pin: 'Pin', none: 'None', at: "In from the socket's face", draw: 'Draw', from: 'Bored from',
   // fu 1110 (d): a half's own pin cleared where the Pin block cannot reach it (an unseated tenon, a socket row).
   remove: 'Remove pin',
   // fu 1108 (round pegs spec D4): the peg's wood, unpicked the socketed part's.
   pegWood: 'Peg wood', pegSame: 'Same as the socketed part' } as const;
-/** A `Bored from` option (spec R7, Q4): the socket part's side, in its own words, and how far the pin's bore runs through it. */
-export const roundPinSideOption = (across: string, from: string, length: string) =>
-  `${across.charAt(0).toUpperCase()}${across.slice(1)} ${from} face, ${length} through`;
+/** A `Bored from` option (spec R7, Q4): the socket part's side in the app's face words (`faceOptionText`, fu 1111 A7: a length
+ *  side is an END), and how far the pin's bore runs through it. */
+export const roundPinSideOption = (across: Dimension, from: CutFrom, length: string) => `${faceOptionText(across, from)}, ${length} through`;
