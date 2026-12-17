@@ -153,7 +153,9 @@ export const ROUND_PIN_TWO_PLACES = "its linked joints would need the pin in two
 /** The Pin block's words on a seated round tenon (fu 1099 (d), round pins spec R7; drafts for the copy review). */
 export const ROUND_PIN_TEXT = { heading: 'Pin', pin: 'Pin', none: 'None', at: 'In from the face', draw: 'Draw', from: 'Bored from',
   // fu 1110 (d): a half's own pin cleared where the Pin block cannot reach it (an unseated tenon, a socket row).
-  remove: 'Remove pin' } as const;
+  remove: 'Remove pin',
+  // fu 1108 (round pegs spec D4): the peg's wood, unpicked the socketed part's.
+  pegWood: 'Peg wood', pegSame: 'Same as the socketed part' } as const;
 /** A `Bored from` option (spec R7, Q4): the socket part's side, in its own words, and how far the pin's bore runs through it. */
 export const roundPinSideOption = (across: string, from: string, length: string) =>
   `${across.charAt(0).toUpperCase()}${across.slice(1)} ${from} face, ${length} through`;

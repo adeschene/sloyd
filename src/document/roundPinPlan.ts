@@ -295,10 +295,12 @@ export function defaultRoundPin(doc: SloydDocument, tenonPartId: string, tenonId
  *  sides in order (`roundPinSides`). */
 export function roundPinView(doc: SloydDocument, tenonPartId: string, tenonId: string): {
   stored: RoundPinSpec | null; state: ReturnType<typeof roundPin>; reamed: boolean; sides: ReturnType<typeof roundPinSides>;
+  /** The SOCKETED part's wood, the pegs' unpicked wood (fu 1108, spec D4: the panel's sheet note). */
+  socketMaterial: string;
 } | null {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return null;
   const { a, t, b, r } = halves(c, c.members[0]!);
   return { stored: currentRoundPin(doc, tenonPartId, tenonId), state: roundPin(a, t, b, r), reamed: t.taper !== undefined || r.taper !== undefined,
-    sides: roundPinSides(doc, tenonPartId, tenonId) };
+    sides: roundPinSides(doc, tenonPartId, tenonId), socketMaterial: b.material };
 }

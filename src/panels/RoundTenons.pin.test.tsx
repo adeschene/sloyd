@@ -15,11 +15,11 @@ const ROW: HoleRow = {
 const T: RoundTenon = { id: 't', end: 'min', diameter: 1, length: 1.25 };
 // A hole on the thickness pin's line (length 19.5, width 1): either thickness side's pin meets it.
 const BLOCK: HoleRow = { id: 'x', face: 'thickness', from: 'min', diameter: 0.25, depth: 0.25, along: 'length', alongFrom: 'min', station: 19.5, count: 1, pitch: 0, acrossFrom: 'min', inset: 1 };
-function open({ x = 18.75, taper, rows = [ROW], tenonPin, select = 'rung' }: { x?: number; taper?: number; rows?: HoleRow[]; tenonPin?: Partial<RoundTenon>; select?: string } = {}) {
+function open({ x = 18.75, taper, rows = [ROW], tenonPin, select = 'rung', postMaterial = 'pine' }: { x?: number; taper?: number; rows?: HoleRow[]; tenonPin?: Partial<RoundTenon>; select?: string; postMaterial?: string } = {}) {
   const doc: SloydDocument = {
     ...createDocument('Pair'),
     boards: [
-      createBoard({ id: 'post', name: 'Post', length: 20, width: 2, thickness: 2, position: [0, 0, 0], holes: rows.map((r) => (r.id === 's' && taper ? { ...r, taper } : r)) }),
+      createBoard({ id: 'post', name: 'Post', material: postMaterial, length: 20, width: 2, thickness: 2, position: [0, 0, 0], holes: rows.map((r) => (r.id === 's' && taper ? { ...r, taper } : r)) }),
       createBoard({ id: 'rung', name: 'Rung', length: 10, width: 2, thickness: 2, position: [x, 0, 0], tenons: [{ ...(taper ? { ...T, taper } : T), ...tenonPin }] }),
     ],
   };
@@ -128,5 +128,29 @@ describe('pins the Pin block cannot reach (fu 1110 (d), (e))', () => {
     await user.click(screen.getByRole('button', { name: PT.remove }));
     expect(board('post').holes[0]).toEqual(ROW);
     expect('pinDiameter' in board('post').holes[0]!).toBe(false);
+  });
+});
+
+const PINNED_ROW: HoleRow = { ...ROW, pinDiameter: 0.25, pinAt: 0.5, pinAcross: 'width', pinFrom: 'min' };
+describe('the peg wood (fu 1108, round pegs spec D4)', () => {
+  it('Same as the socketed part, then the solid woods only; a pick is stored on the socket row and survives a size change', async () => {
+    const user = userEvent.setup();
+    open({ rows: [PINNED_ROW], tenonPin: TENON_PIN });
+    const wood = block().getByLabelText(PT.pegWood) as HTMLSelectElement;
+    const options = [...wood.options].map((o) => o.textContent);
+    expect(options[0]).toBe('Same as the socketed part');
+    expect(options).toContain('Walnut');
+    expect(options.some((o) => /plywood|mdf/i.test(o ?? ''))).toBe(false);
+    await user.selectOptions(wood, 'Walnut');
+    expect(board('post').holes[0]!.pegMaterial).toBe('walnut');
+    await user.selectOptions(block().getByLabelText(PT.pin) as HTMLSelectElement, '0.375');
+    expect(board('post').holes[0]).toMatchObject({ pinDiameter: 0.375, pegMaterial: 'walnut' });
+    await user.selectOptions(block().getByLabelText(PT.pegWood) as HTMLSelectElement, '');
+    expect('pegMaterial' in board('post').holes[0]!).toBe(false);
+  });
+
+  it('a sheet-good socketed part with no pick: the sheet note', () => {
+    open({ rows: [PINNED_ROW], tenonPin: TENON_PIN, postMaterial: 'plywood' });
+    expect(block().getAllByRole('status').some((e) => /^Plywood is a sheet, not solid wood: pick a solid wood for the pegs\.$/i.test(e.textContent ?? ''))).toBe(true);
   });
 });
