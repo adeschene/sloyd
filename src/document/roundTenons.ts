@@ -36,7 +36,7 @@ const lineDeg = (d: number): number => { const r = ((d + 90) % 180 + 180) % 180 
 
 /**
  * Fold any kerf direction (a spread and a finite angle in degrees) to its ONE stored form: the angle in (-45°, 45°] about
- * whichever spread it is nearest, rounded to 0.1° BEFORE the spread is chosen, and no `wedgeAngle` key when it rounds to 0 (|angle| < 0.05 (fu 1099 (h), spec §4: absent is
+ * whichever spread it is nearest, rounded to 0.1° BEFORE the spread is chosen, and no `wedgeAngle` key when it rounds to 0 (|angle| < 0.05; fu 1099 (h), spec §4: absent is
  * never 0). Width 45 and thickness -45 are one kerf; exactly one of the two spreads has it in (-45, 45], so no tie rule.
  */
 export function foldKerf(spread: 'width' | 'thickness', angle: number): { wedgeSpread: 'width' | 'thickness'; wedgeAngle?: number } {

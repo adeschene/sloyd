@@ -11,11 +11,10 @@ const parseDegrees = (text: string, signed = false): number | null => {
 const formatDegrees = (v: number) => `${v < 0 ? '\u2212' : ''}${Math.abs(v).toFixed(1)}°`;
 
 /** Degrees, 0 < a < 90 and ≤ `max` (spec §7); `min0` admits 0 itself (the Lean section: no rake is a legal rake). A null
- *  `value` is MIXED (several parts differ; DimensionField's empty box, inv 5). DimensionField with a degree
- *  parse/format: one set of edit rules. */
-/** `min` (below 0 admits a signed entry, reaching ±90) and `invalid` (the words for unparseable AND out-of-range text) are optional;
- *  every other caller keeps today's bounds and message. */
-/** `onCommit` may return a refusal message: the field shows it as its own error and keeps focus (DimensionField, R7). */
+ *  `value` is MIXED (several parts differ; DimensionField's empty box, inv 5). `min` (below 0 admits a signed entry, reaching
+ *  ±90) and `invalid` (the words for unparseable AND out-of-range text) are optional; every other caller keeps today's bounds
+ *  and message. `onCommit` may return a refusal message: the field shows it as its own error and keeps focus (DimensionField,
+ *  R7). DimensionField with a degree parse/format: one set of edit rules. */
 export function AngleField({ label, value, onCommit, max, min0, min, invalid }: { label: string; value: number | null; onCommit: (degrees: number) => string | void; max?: number; min0?: boolean; min?: number; invalid?: string }) {
   // Floored to the 0.1° the field displays (epsilon keeps an exact 45.0): the stated bound is always typeable (fu 293). A
   // signed field (`min` below 0, fu 1099 (h)'s turn) may reach 90: its own bound is ±90.

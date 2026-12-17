@@ -195,6 +195,7 @@ export function RoundTenons({ board }: { board: Board }) {
     if (!wedged) return out;
     const boards = flatDocument(doc).boards;
     const names = displayNames(doc);
+    // The part is always in the flat document here, so the fallback is only a type-level guard.
     const self = boards.find((b) => b.id === board.id) ?? board;
     for (const t of board.tenons ?? []) {
       if (t.wedges === undefined) continue;
