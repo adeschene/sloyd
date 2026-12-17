@@ -515,7 +515,13 @@ export type { Section, SectionAxis } from './section';
  * drawings, the cut list's wedge and the weight change silently, and the next autosave erases the angle. So a v73 file must be
  * refused by a v72 build.
  */
-export const CURRENT_VERSION = 73;
+/**
+ * v74 (fu 1099 (d), round pins spec R9): a round tenon may carry a pin (`pinDiameter`, `pinAt`, `pinAcross`) and a hole row a
+ * socket pin (`pinDiameter`, `pinAt`, `pinAcross`, `pinFrom`), each all or none (a malformed group drops its entry). No step.
+ * Harm a v73 build would do: `validateTenons` and `validateHoleRows` rebuild key by key and drop the pins without a word, so the
+ * joint quietly unpins, the bores vanish from every drawing, and the next autosave erases them. So a v74 file must be refused.
+ */
+export const CURRENT_VERSION = 74;
 
 export class DocumentError extends Error {
   /**
@@ -866,10 +872,16 @@ function validateHoleRows(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     // rule); on a row that is not `taperPlain` (a head, a point, an open edge) it is a STRAY key, dropped, the row kept.
     if (r.taper !== undefined && !validTaper(r.taper)) continue;
     const taper: Pick<HoleRow, 'taper'> = r.taper !== undefined && taperPlain({ ...row, ...open }) ? { taper: r.taper as number } : {};
+    // Schema 74 (round pins spec R9): the socket pin group, all four or none, else the ROW is dropped.
+    const pinKeys = [r.pinDiameter, r.pinAt, r.pinAcross, r.pinFrom].filter((v) => v !== undefined).length;
+    if (pinKeys !== 0 && (pinKeys !== 4 || !positive(r.pinDiameter) || !positive(r.pinAt)
+      || !VALID_DIMENSIONS.includes(r.pinAcross as Dimension) || r.pinAcross === face || !side(r.pinFrom))) continue;
+    const pin: Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom'> = pinKeys === 4
+      ? { pinDiameter: r.pinDiameter as number, pinAt: r.pinAt as number, pinAcross: r.pinAcross as Dimension, pinFrom: r.pinFrom as CutFrom } : {};
     out.push({
       id: takeId(r.id, seen), face, from: r.from as CutFrom, diameter: r.diameter, depth: r.depth as number | 'through',
       along, alongFrom: r.alongFrom as CutFrom, station: r.station as number, count: r.count as number,
-      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...pointAngle, ...plug, ...plugWood, ...exitPlug, ...open, ...taper,
+      pitch: r.pitch as number, acrossFrom: r.acrossFrom as CutFrom, inset: r.inset as number, ...tilts, ...heads, ...point, ...pointAngle, ...plug, ...plugWood, ...exitPlug, ...open, ...taper, ...pin,
     });
   }
   return out;
@@ -913,12 +925,16 @@ function validateTenons(raw: unknown, seen: Set<string>, known: ReadonlySet<stri
     if ((t.wedgeMaterial !== undefined || t.wedgeFat !== undefined) && wedgeKeys !== 4) continue;
     if (t.wedgeMaterial !== undefined && typeof t.wedgeMaterial !== 'string') continue;
     if (t.wedgeFat !== undefined && !positive(t.wedgeFat)) continue;
+    // Schema 74 (round pins spec R9): the pin group, all three or none, else the TENON is dropped.
+    const pinKeys = [t.pinDiameter, t.pinAt, t.pinAcross].filter((v) => v !== undefined).length;
+    if (pinKeys !== 0 && (pinKeys !== 3 || !positive(t.pinDiameter) || !positive(t.pinAt) || (t.pinAcross !== 'width' && t.pinAcross !== 'thickness'))) continue;
     ends.add(t.end);
     out.push({
       id: takeId(t.id, seen), end: t.end, diameter: t.diameter, length: t.length, ...(t.depth !== undefined ? { depth: t.depth as number } : {}), ...(t.taper !== undefined ? { taper: t.taper as number } : {}),
       ...(wedgeKeys === 4 ? { wedges: 1 as const, wedgeDepth: t.wedgeDepth as number, wedgeKerf: t.wedgeKerf as number, ...folded } : {}),
       ...(typeof t.wedgeMaterial === 'string' && known.has(t.wedgeMaterial) ? { wedgeMaterial: t.wedgeMaterial } : {}),
       ...(t.wedgeFat !== undefined ? { wedgeFat: t.wedgeFat as number } : {}),
+      ...(pinKeys === 3 ? { pinDiameter: t.pinDiameter as number, pinAt: t.pinAt as number, pinAcross: t.pinAcross as 'width' | 'thickness' } : {}),
     });
   }
   return out.length ? withTenons({} as Pick<Board, 'tenons'>, out).tenons : undefined;

@@ -15,6 +15,7 @@ export const HOLE_FIELDS = {
   station: true, count: true, pitch: true, acrossFrom: true, inset: true, tiltAlong: true, tiltAcross: true,
   head: true, headDiameter: true, headDepth: true, headAngle: true, point: true, pointAngle: true, plug: true, plugMaterial: true,
   exitHead: true, exitHeadDiameter: true, exitHeadDepth: true, exitPlug: true, open: true, taper: true,
+  pinDiameter: true, pinAt: true, pinAcross: true, pinFrom: true,
 } as const satisfies Record<Exclude<keyof HoleRow, 'id'>, true>;
 
 export const HOLE_KEYS = Object.keys(HOLE_FIELDS) as (keyof typeof HOLE_FIELDS)[];
@@ -33,7 +34,8 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
   for (const k of HOLE_KEYS) {
     const v = r[k];
     if (v === undefined) continue;
-    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'pointAngle' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open' || k === 'taper') out.push(k);
+    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'pointAngle' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open' || k === 'taper'
+      || k === 'pinDiameter' || k === 'pinAt' || k === 'pinAcross' || k === 'pinFrom') out.push(k);
     out.push(k === 'pitch' && r.count === 1 ? 0 : v === true ? 1 : v);
   }
   return out;
@@ -164,6 +166,11 @@ export function sameHoleRow(a: Omit<HoleRow, 'id'>, b: Omit<HoleRow, 'id'>): boo
   const x = holeRowValues(a);
   const y = holeRowValues(b);
   return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
+/** Whether the row stores a socket pin (fu 1099 (d), round pins spec R3): the group is all or nothing, so one key decides. */
+export function hasSocketPin(r: Pick<HoleRow, 'pinDiameter'>): boolean {
+  return r.pinDiameter !== undefined;
 }
 
 /** A copy that is not the same object, so no two parts ever hold one row. */

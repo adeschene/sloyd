@@ -17,6 +17,7 @@ import { EPS } from './tolerance';
 export const TENON_FIELDS = {
   end: true, diameter: true, length: true, depth: true, taper: true,
   wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeAngle: true, wedgeMaterial: true, wedgeFat: true,
+  pinDiameter: true, pinAt: true, pinAcross: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
@@ -69,6 +70,11 @@ export function sameTenon(a: Omit<RoundTenon, 'id'>, b: Omit<RoundTenon, 'id'>):
 /** A copy that is not the same object, so no two parts ever hold one tenon. */
 export function copyTenon(t: RoundTenon): RoundTenon {
   return { ...t };
+}
+
+/** Whether the tenon stores a pin (fu 1099 (d), round pins spec R2): the group is all or nothing, so one key decides. */
+export function hasRoundPin(t: Pick<RoundTenon, 'pinDiameter'>): boolean {
+  return t.pinDiameter !== undefined;
 }
 
 const NONE: readonly RoundTenon[] = [];
