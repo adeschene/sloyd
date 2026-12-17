@@ -4,6 +4,9 @@ import type { Units } from '../units/length';
 import { snapToGrid } from './geometry';
 import { builtRectTenons, tenonPinFaults, tenonPinHoles } from './rectTenons';
 import { mortisePinFaults, mortisePinHoles, mortisesOf, roundEnded, withMortises } from './mortises';
+import { builtTenons, hasRoundPin, roundPinFaults, roundPinHole } from './roundTenons';
+import { socketPinFaults, socketPinHole } from './socketPins';
+import { hasSocketPin } from './holes';
 
 /**
  * A part's drawbore pin bores (drawbore pins spec D5, fu 711): DERIVED holes, appended ONLY to `partGeometry(b).holes` (bodies.ts),
@@ -12,6 +15,9 @@ import { mortisePinFaults, mortisePinHoles, mortisesOf, roundEnded, withMortises
  * pin's own decider is clean (`tenonPinFaults`, `mortisePinFaults`) and, for a tenon, the tenon BUILDS (`builtRectTenons`: a faulted
  * tenon has no pin). Rows are `pin:<feature id>`, never a stored row's; a PAIR (two pins spec T3, fu 1063) is two instances of its
  * row, index 0 and 1, both drawn or neither (one decider judges the pair). Tenons first (canonical order), then mortises (stored order).
+ * Round pins (fu 1099 (d), round pins spec R6): a pinned ROUND tenon's bore (`roundPinHole`, clean by `roundPinFaults`, on a BUILT
+ * tenon) after the rect tenons', and a socket row's (`socketPinHole`, clean by `socketPinFaults`) last, rows `pin:<tenon id>` and
+ * `pin:<row id>` (one `takeId` scope per board keeps them apart).
  */
 export function pinHoles(b: Board): Hole[] {
   const out: Hole[] = [];
@@ -21,9 +27,21 @@ export function pinHoles(b: Board): Hole[] {
       out.push(...tenonPinHoles(b, t));
     }
   }
+  if (b.tenons?.some(hasRoundPin)) {
+    for (const t of builtTenons(b)) {
+      if (!hasRoundPin(t) || roundPinFaults(b, t).length > 0) continue;
+      const h = roundPinHole(b, t);
+      if (h) out.push(h);
+    }
+  }
   for (const m of mortisesOf(b)) {
     if (m.pinDiameter === undefined || mortisePinFaults(b, m).length > 0) continue;
     out.push(...mortisePinHoles(b, m));
+  }
+  for (const r of b.holes) {
+    if (!hasSocketPin(r) || socketPinFaults(b, r).length > 0) continue;
+    const h = socketPinHole(b, r);
+    if (h) out.push(h);
   }
   return out;
 }

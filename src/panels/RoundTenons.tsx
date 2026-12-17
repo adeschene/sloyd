@@ -8,8 +8,11 @@ import { kerfOffSquare, relationKey, roundWedgeGrainRisks, wedgeSquareTo } from 
 import { catalogOf } from '../document/materials';
 import { floorToGrid } from '../document/stretchers';
 import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME } from '../document/rectTenonText';
-import { roundWedgeAcrossGrainNote, shoulderFromFarEnd, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
-import { formatLength, isMetric, parseLength } from '../units/length';
+import { ROUND_PIN_TEXT as PT, roundPinSideOption, roundPinText, roundWedgeAcrossGrainNote, shoulderFromFarEnd, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
+import { formatLength, isMetric, parseLength, type Units } from '../units/length';
+import { defaultRoundPin, roundPinView, type RoundPinSpec } from '../document/roundPinPlan';
+import { cap } from '../document/textCase';
+import { EPS } from '../document/tolerance';
 import { AutoField } from './SplineMiters';
 import { DimensionField } from './DimensionField';
 import { AngleField } from './AngleField';
@@ -29,6 +32,67 @@ function endWords(b: Board, end: End): { title: string; phrase: string } {
 const other = (end: End): End => (end === 'min' ? 'max' : 'min');
 
 type Squareness = { off: number; receiver: string };
+
+/** The Pin select's diameters (fu 1099 (d), spec R7), in the project's units: 1/8" to 3/8", or 3 to 10 mm. Stored in inches. */
+const roundPinDiameters = (units: Units): readonly number[] =>
+  isMetric(units) ? [mm(3), mm(4), mm(5), mm(6), mm(8), mm(10)] : [1 / 8, 3 / 16, 1 / 4, 5 / 16, 3 / 8];
+
+/**
+ * The Pin block on a SEATED round tenon's row (fu 1099 (d), round pins spec R7; the rect Drawbore pin block's pattern): `Pin` (None
+ * or a diameter), and while pinned `In from the face` (from the face the tenon enters, builder check Q3), `Draw` (not on a reamed
+ * joint) and `Bored from` (the socket part's sides square to the socket, shortest bore first, Q4). Every write is the store's
+ * `setRoundPin` over the closure (one undo entry); from None the rest are `defaultRoundPin`'s, read at the click. A select's
+ * refusal shows under the block, a field's at the field; both belong to the joint as it was (any change to the tenon retires
+ * them). The joint's state is noted (`roundPinText`).
+ */
+function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
+  const doc = useStore((s) => s.doc);
+  const units = doc.units;
+  const setRoundPin = useStore((s) => s.setRoundPin);
+  const pinId = useId();
+  const fromId = useId();
+  const [refusal, setRefusal] = useState<string | null>(null);
+  useEffect(() => setRefusal(null), [doc]);
+  const view = useMemo(() => roundPinView(doc, board.id, tenon.id), [doc, board.id, tenon.id]);
+  const suggested = useMemo(() => defaultRoundPin(doc, board.id, tenon.id, units)?.diameter ?? null, [doc, board.id, tenon.id, units]);
+  if (view === null) return null;
+  const stored = view.stored;
+  const send = (patch: Partial<RoundPinSpec>) => (stored === null ? null : setRoundPin(board.id, tenon.id, { ...stored, ...patch }));
+  const fromNone = (diameter: number) => {
+    const d = defaultRoundPin(useStore.getState().doc, board.id, tenon.id, units);
+    return d === null ? null : setRoundPin(board.id, tenon.id, { ...d, diameter });
+  };
+  const list = roundPinDiameters(units);
+  const listed = stored === null || list.some((d) => Math.abs(d - stored.diameter) <= EPS) ? [...list] : [...list, stored.diameter].sort((x, y) => x - y);
+  const shown = stored === null ? '' : String(listed.find((d) => Math.abs(d - stored.diameter) <= EPS));
+  const lengthOf = (s: (typeof view.sides)[number]) => formatLength(s.length, units);
+  return (
+    <div className="field-grid field-grid-2" role="group" aria-label={PT.heading}>
+      <div className="field field-wide">
+        <label htmlFor={pinId}>{PT.pin}</label>
+        <select id={pinId} className="input" value={shown}
+          onChange={(e) => setRefusal(e.target.value === '' ? setRoundPin(board.id, tenon.id, null)
+            : stored === null ? fromNone(Number(e.target.value)) : send({ diameter: Number(e.target.value) }))}>
+          <option value="">{PT.none}</option>
+          {listed.map((d) => <option key={d} value={String(d)}>{suggested !== null && Math.abs(d - suggested) <= EPS ? `${formatLength(d, units)} (suggested)` : formatLength(d, units)}</option>)}
+        </select>
+      </div>
+      {stored !== null && <DimensionField label={PT.at} value={stored.at} units={units} onCommit={(at) => send({ at }) ?? undefined} />}
+      {stored !== null && !view.reamed && <DimensionField label={PT.draw} value={stored.draw} units={units} onCommit={(draw) => send({ draw }) ?? undefined} />}
+      {stored !== null && (
+        <div className="field field-wide">
+          <label htmlFor={fromId}>{PT.from}</label>
+          <select id={fromId} className="input" value={`${stored.across} ${stored.from}`}
+            onChange={(e) => { const [across, from] = e.target.value.split(' ') as [RoundPinSpec['across'], RoundPinSpec['from']]; setRefusal(send({ across, from })); }}>
+            {view.sides.map((s) => <option key={`${s.across} ${s.from}`} value={`${s.across} ${s.from}`}>{roundPinSideOption(s.across, s.from, lengthOf(s))}</option>)}
+          </select>
+        </div>
+      )}
+      {refusal && <p className="field-error field-wide" role="alert">{refusal}</p>}
+      {view.state !== null && <p className="field-note field-wide" role={view.state.state === 'pinned' || view.state.state === 'drawbored' ? undefined : 'status'}>{`${cap(roundPinText(view.state, units))}.`}</p>}
+    </div>
+  );
+}
 
 /** One stored tenon's controls (every hook above every branch: AngleCuts' crash class). */
 function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { board: Board; tenon: RoundTenon; seatedIn: string | null; acrossGrain: string | null; squareness: Squareness | null }) {
@@ -117,6 +181,7 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { bo
         : <div className="row"><button onClick={squareUp}>{squareButtonText(squareness.receiver)}</button></div>)}
       <p className="field-note">{`Shoulder ${formatLength(shoulderFromFarEnd(board, tenon), units)} from the ${endWords(board, other(tenon.end)).phrase}`}</p>
       {seatedIn !== null && <p className="field-note">{`Seated in ${seatedIn}'s socket.`}</p>}
+      {seatedIn !== null && <RoundPin board={board} tenon={tenon} />}
       {kept.length > 0 && (
         <p className="field-note" role="status">{tenonFaultText(kept[0]!)}{kept.length > 1 ? ` (and ${kept.length - 1} more)` : ''}</p>
       )}

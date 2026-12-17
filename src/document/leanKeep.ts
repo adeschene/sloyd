@@ -1,8 +1,8 @@
 import type { Board, Definition, Instance, Shape, SloydDocument, StoredBoard } from './types';
 import { leans } from './lean';
 import { isTilted } from './holeTilt';
-import { hasHead } from './holes';
-import { hasTenons } from './roundTenons';
+import { hasHead, hasSocketPin } from './holes';
+import { hasRoundPin, hasTenons } from './roundTenons';
 import { hasCompoundCut } from './angleCuts';
 import { fingerSets } from './boxJoints';
 import { hasDovetails } from './dovetailModel';
@@ -88,6 +88,9 @@ const hasPointAngle = (b: Board): boolean => b.holes.some((r) => r.pointAngle !=
 /** A wedged round tenon (fu 1099 (b), wedged round tenons spec §8): the design form has no word for the kerf, so Refine keeps the
  *  part whole, as a tapered one; carried back, the wedge would be lost. */
 const wedgedRoundTenons = (b: Board): boolean => (b.tenons ?? []).some((t) => t.wedges !== undefined);
+/** A pin through a round tenon, either half (fu 1099 (d), round pins spec R8): the design form has no word for a pin, so Refine
+ *  keeps the part whole, as a wedged one; carried back, the pin would be lost. */
+const roundPinned = (b: Board): boolean => (b.tenons ?? []).some(hasRoundPin) || b.holes.some(hasSocketPin);
 
 /** A part Refine keeps exactly AND keeps its assembly whole for (counterbores spec §9, the user's ruling 2026-10-29, "Keep
  *  assembly whole"): a corner joint, a head, a rectangular tenon or a mortise (apron tenons spec §6, the user's ruling: the
@@ -97,7 +100,7 @@ const wedgedRoundTenons = (b: Board): boolean => (b.tenons ?? []).some((t) => t.
  *  `changedDovetailed`, the finger claim sites) keep their meaning, so joinery may still resize a headed part, its rows
  *  keeping their stations, as for any holed part (spec §9's boundary); joinery leaves a tenoned or mortised part's size and
  *  place alone by its own widened `jointed` (`recipes.ts`, fu 905 D2), not through this predicate. A face biscuit slot (butt biscuits spec §9) likewise: the design format has no word for one. */
-export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b) || hasTaper(b) || hasPointAngle(b) || wedgedRoundTenons(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
+export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b) || hasTaper(b) || hasPointAngle(b) || wedgedRoundTenons(b) || roundPinned(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
 
 /** `keepsExactly` without its box-joint clause: the kinds that, inside an assembly, still refuse (`leaningInAssembly`; box-joints
  *  spec §7, Amended: widening those is a follow-up). */
@@ -307,7 +310,7 @@ export function keptWhy(doc: SloydDocument, kept: KeptParts): string[] {
     return [leans(r) && 'leaning', r.holes.some(isTilted) && 'angled holes', hasTenons(r) && 'round tenon',
       hasCompoundCut(r) && 'compound end cut', fingerSets(r).length > 0 && 'box joints', hasDovetails(r) && 'dovetails',
       hasHeads(r) && HEADS_KIND, hasRectTenons(r) && 'tenon', hasMortises(r) && 'mortise', hasMiterSlots(r) && slotsKind(r), hasBiscuitSlots(r) && FACE_BISCUITS_KIND, hasMiterKeys(r) && KEYS_KIND,
-      reamedHoles(r) && 'reamed holes', taperedTenons(r) && 'tapered tenons', hasPointAngle(r) && '135° or 90° points', wedgedRoundTenons(r) && 'wedged round tenons',
+      reamedHoles(r) && 'reamed holes', taperedTenons(r) && 'tapered tenons', hasPointAngle(r) && '135° or 90° points', wedgedRoundTenons(r) && 'wedged round tenons', roundPinned(r) && 'pinned round tenons',
       j !== undefined && JOINED_WHY[j]]
       .filter((w): w is string => typeof w === 'string').join(', ');
   };
@@ -340,7 +343,7 @@ function whyKept(b: Board, joined?: 'dowel' | 'link'): string {
     fingerSets(b).length > 0 && 'has box joints', hasDovetails(b) && DOVETAIL_KEPT_WHY, hasHeads(b) && 'has counterbores or countersinks',
     hasRectTenons(b) && 'has tenons', hasMortises(b) && 'has mortises', hasMiterSlots(b) && slotsHas(b), hasBiscuitSlots(b) && `has ${FACE_BISCUITS_KIND}`, hasMiterKeys(b) && 'has keyed miters',
     reamedHoles(b) && 'has reamed holes', taperedTenons(b) && 'has tapered tenons', hasPointAngle(b) && 'has holes with a 135° or 90° bit point',
-    wedgedRoundTenons(b) && 'has wedged round tenons']
+    wedgedRoundTenons(b) && 'has wedged round tenons', roundPinned(b) && 'has pinned round tenons']
     .filter((w): w is string => w !== false);
   if (why.length === 0) return 'has a compound end cut';
   if (why.length === 1) return why[0]!;

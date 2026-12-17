@@ -1689,6 +1689,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     centre only), `diagram.ts` (the side boxes end at `at`, `meet`; a face view's `r` is the union's narrowest opening, `headR` the
     mouth when wider) and `PartDiagram.tsx`. `holePieces`, faults, hulls and every judging reader keep the stored pieces; section
     caps were already the union (each piece's prism subtracted). A meeting row is never plugged (`pluggedEnds` is clean-only).
+    **A socket row's PIN keys** (fu 1099 (d), schema 74: `pinDiameter`, `pinAt`, `pinAcross`, `pinFrom`) are never read by
+    `holeFaults`, `holeInstances` or any hole reader: the pin's bore is `socketPinHole`, judged by `socketPinFaults` alone (inv 58).
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no
@@ -2521,6 +2523,24 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     thickness REVERSES the turn. A default or "Square to the grain" angle is STORED (`wedgeSquareTo`), never derived: it does not
     follow the seat when the seat or leg moves. `roundKerfWood` is angle-independent on a square tip and on any planar tip cut that
     does not reach the kerf bottom (measured); it changes only when the cut reaches into the kerf's depth.
+    **A PIN through a round joint** (fu 1099 (d), round pins spec, schema 74) is each half's OWN bore, stored on each half: the
+    tenon's `pinDiameter`, `pinAt` (from the shoulder toward the tip) and `pinAcross` (`'width'` or `'thickness'` of its own part;
+    all three or none, else the loader drops the TENON), and the socket row's `pinDiameter`, `pinAt` (along the bit from the row's
+    own mouth), `pinAcross` (a dimension, never the row's face) and `pinFrom` (all four or none, else the loader drops the ROW).
+    The tenon's bore is `roundPinHole` (through, `roundMouths`: clipped to the round stock, so it carries no rim line, no stock
+    probe and no mouth snap point) and is judged ONLY by `roundPinFaults` (`leaves-tenon`: within the tenon's reach, a wedge's
+    kerf and a mitered tip read at the bore's two mouth points; `too-wide`); the socket's is `socketPinHole`, judged ONLY by
+    `socketPinFaults` (`socketPins.ts`: `not-plain`, `tilted`, `bad-axis`, `leaves-socket`, `too-wide`, `meets`).
+    **PROHIBITION: never judge a pin fault inside `tenonFaults`, `holeFaults` or `seatedIn`.** A pin never unseats, faults or reshapes its joint;
+    a faulted pin is not gathered (`pinHoles`) and is noted in the part's line. The joint's pin is `roundPin` (`tenonJoints.ts`),
+    measured in the WORLD: `pinned` (coaxial), `drawbored` (straight tenons only, the socket's bore `0 < draw ≤ MAX_DRAW` (1/8")
+    farther from the shoulder along the axis), `misaligned` (anything else, a fault on either half included) or `half`. The ONE
+    writer is `setRoundPin` over `roundPinPlan` (`roundPinPlan.ts`): the CLOSURE over shared storage, the TARGET joint deciding,
+    every other member worked through the world (a mirrored-side inconsistency is caught by re-reading every member and refused);
+    a leaning part, a tilted socket, a draw out of bound or on a reamed joint, and any ADDED pin fault refuse the whole action.
+    Carry: `TENON_FIELDS`/`HOLE_FIELDS`; a mirror flips a row's `pinFrom` along its `pinAcross` (the tenon's pin is symmetric
+    through its axis); every re-bore and re-fit (`legSockets.ts`, Fit again) keeps the pin keys of what it replaces
+    (`socketPinKeys`, `tenonPinKeys`); `updateTenon` keeps them; Refine keeps a pinned part whole (`keptWhole`).
 
 59. **A lean may be SQUARE-SET, and a square-set leg's level ends are COMPOUND miters** (splayed legs chunk 2c, schema 25; spec
     `2026-10-25-sloyd-square-set-legs-design.md` and its *Amended (build)* block). A square-set leg is tilted onto its slopes and

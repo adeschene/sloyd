@@ -183,6 +183,16 @@ export interface HoleRow {
    * open edge; a tilt allowed). Absent — never 0 — means straight.
    */
   taper?: number;
+  /**
+   * A SOCKET PIN (fu 1099 (d), round pins spec R3, schema 74): a bore of `pinDiameter` whose axis crosses this row's axis `pinAt`
+   * in from the row's OWN mouth along the bit, running along `pinAcross` (never the row's `face`) from that dimension's `pinFrom`
+   * side right through the part. All four or none (the loader drops the ROW otherwise). Judged only by `socketPinFaults`, never
+   * `holeFaults` (spec R5); drawn only through `pinHoles` (inv 50).
+   */
+  pinDiameter?: number;
+  pinAt?: number;
+  pinAcross?: Dimension;
+  pinFrom?: CutFrom;
 }
 
 /**
@@ -574,6 +584,14 @@ export interface RoundTenon {
   /** The wedge's picked wood and typed fat end, as a rect tenon's (fu 1053): only on a wedged tenon; absent: the part's own, Auto. */
   wedgeMaterial?: string;
   wedgeFat?: number;
+  /**
+   * A PIN through the tenon (fu 1099 (d), round pins spec R2, schema 74): a bore of `pinDiameter` square to the axis, its axis
+   * crossing the tenon's `pinAt` from the shoulder toward the tip, running along the part's `pinAcross`. All three or none (the
+   * loader drops the TENON otherwise). Judged only by `roundPinFaults`, never `tenonFaults` (spec R5).
+   */
+  pinDiameter?: number;
+  pinAt?: number;
+  pinAcross?: 'width' | 'thickness';
 }
 
 /**

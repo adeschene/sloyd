@@ -391,6 +391,8 @@ export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
  *  entering bore's far loop is its bottom disc square to the bit (`holeBottom`, as `holeRims`): an entering bore is blind.
  *  `checks`: the board's stockChecks, when the caller has built them (BoardMesh, once per rebuild). */
 export function cutHoleRims(board: Board, h: Hole, checks?: StockChecks): [V3, V3][] {
+  // A round tenon's pin (fu 1099 (d), builder check Q6): its flat mouth rings would float off the round surface; no rim (inv 16).
+  if (h.roundMouths) return [];
   const e = cutEntry(board, h);
   if (!e) {
     // Fu 1085 (plug-drawn spec §3): a PLUGGED counterbore is drawn filled, so its STEP ring (the head's far ring, the exit's step
@@ -945,6 +947,9 @@ export function tooShallow(h: Hole): boolean {
  * to the part's bodies (grainTiling's holeMesh). meets-hole does not matter for the wall.
  */
 export function holeInStock(board: Board, h: Hole, checks: StockChecks = stockChecks(board)): boolean {
+  // A round tenon's pin (fu 1099 (d), builder check Q6): its mouths lie on the tenon's round surface, so it is never drawn whole:
+  // its wall is clipped to the stock (the tenon's facets).
+  if (h.roundMouths) return false;
   board = geometryBoard(board);
   // A bore entering through an end cut's face (aprons spec §3.4) is never drawn whole: its stored mouth lies in the
   // waste, so it takes the clipped path.

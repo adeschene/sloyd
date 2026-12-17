@@ -43,6 +43,7 @@ import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTen
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { carryDrawbore, drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
+import { roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
 import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots, withBiscuitSlots } from '../document/biscuitSlots';
@@ -65,7 +66,7 @@ import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
 import { slotFaultSentence } from '../document/splineText';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
-import { addedTenonFaults, copyTenon, foldKerf, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
+import { addedTenonFaults, copyTenon, foldKerf, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons, tenonPinKeys } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, WEDGE_TURN_BOUND, tenonFaultText } from '../document/tenonText';
 import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
@@ -863,6 +864,9 @@ interface StoreState {
    * gesturing, and for a stale part or tenon id.
    */
   setDrawbore: (tenonPartId: string, tenonId: string, spec: DrawboreSpec | null) => string | null;
+  /** A pin through a seated ROUND tenon (fu 1099 (d), round pins spec R7): `roundPinPlan`'s decision, ONE `mapWorld` edit and ONE undo
+   *  entry over the closure; null clears. The refusal sentence, or null (also for a stale id, and while gesturing or exploded). */
+  setRoundPin: (tenonPartId: string, tenonId: string, spec: RoundPinSpec | null) => string | null;
   /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new curve is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
   /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. A curve edit that turns a profile swept is judged on that profile too. */
@@ -3557,6 +3561,8 @@ export const useStore = create<StoreState>((set, get) => {
         ...(kerf?.wedgeAngle !== undefined && next.wedges !== undefined ? { wedgeAngle: kerf.wedgeAngle } : {}),
         ...(next.wedges !== undefined && next.wedgeMaterial !== undefined ? { wedgeMaterial: next.wedgeMaterial } : {}),
         ...(next.wedges !== undefined && next.wedgeFat !== undefined ? { wedgeFat: next.wedgeFat } : {}),
+        // Fu 1099 (d): the pin group rides a field edit whole (spec R8); `setRoundPin` is its writer.
+        ...tenonPinKeys(next),
       };
       if (sameTenon(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const replaced = (b: Board) => withTenons(b, tenonsOf(b).map((t) => (t.id === tenonId ? after : t)));
@@ -3790,6 +3796,17 @@ export const useStore = create<StoreState>((set, get) => {
     setDrawbore:(tenonPartId, tenonId, spec) => {
       if (readOnly() || get().gesturing) return null;
       const plan = drawborePlan(get().doc, tenonPartId, tenonId, spec);
+      if (plan === null) return null;
+      if (typeof plan === 'string') return plan;
+      edit(() => plan);
+      judgeHeld();
+      return null;
+    },
+
+    // Round pins (fu 1099 (d), spec R7): as `setDrawbore`. A pin bore is air, so held points are re-judged (inv 24).
+    setRoundPin: (tenonPartId, tenonId, spec) => {
+      if (readOnly() || get().gesturing) return null;
+      const plan = roundPinPlan(get().doc, tenonPartId, tenonId, spec);
       if (plan === null) return null;
       if (typeof plan === 'string') return plan;
       edit(() => plan);

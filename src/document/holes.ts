@@ -15,6 +15,7 @@ export const HOLE_FIELDS = {
   station: true, count: true, pitch: true, acrossFrom: true, inset: true, tiltAlong: true, tiltAcross: true,
   head: true, headDiameter: true, headDepth: true, headAngle: true, point: true, pointAngle: true, plug: true, plugMaterial: true,
   exitHead: true, exitHeadDiameter: true, exitHeadDepth: true, exitPlug: true, open: true, taper: true,
+  pinDiameter: true, pinAt: true, pinAcross: true, pinFrom: true,
 } as const satisfies Record<Exclude<keyof HoleRow, 'id'>, true>;
 
 export const HOLE_KEYS = Object.keys(HOLE_FIELDS) as (keyof typeof HOLE_FIELDS)[];
@@ -33,7 +34,8 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
   for (const k of HOLE_KEYS) {
     const v = r[k];
     if (v === undefined) continue;
-    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'pointAngle' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open' || k === 'taper') out.push(k);
+    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'pointAngle' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open' || k === 'taper'
+      || k === 'pinDiameter' || k === 'pinAt' || k === 'pinAcross' || k === 'pinFrom') out.push(k);
     out.push(k === 'pitch' && r.count === 1 ? 0 : v === true ? 1 : v);
   }
   return out;
@@ -166,6 +168,18 @@ export function sameHoleRow(a: Omit<HoleRow, 'id'>, b: Omit<HoleRow, 'id'>): boo
   return x.length === y.length && x.every((v, i) => v === y[i]);
 }
 
+/** Whether the row stores a socket pin (fu 1099 (d), round pins spec R3): the group is all or nothing, so one key decides. */
+export function hasSocketPin(r: Pick<HoleRow, 'pinDiameter'>): boolean {
+  return r.pinDiameter !== undefined;
+}
+
+/** A row's pin group as stored, for a re-bore to keep (fu 1099 (d), round pins spec R8: every socket re-bore keeps the pin keys
+ *  of the row it replaces, the rect Fit again rule); `{}` for an unpinned row. The decider judges the kept pin on the new bore. */
+export function socketPinKeys(r: Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom'>): Pick<HoleRow, 'pinDiameter' | 'pinAt' | 'pinAcross' | 'pinFrom'> {
+  return r.pinDiameter === undefined || r.pinAt === undefined || r.pinAcross === undefined || r.pinFrom === undefined ? {}
+    : { pinDiameter: r.pinDiameter, pinAt: r.pinAt, pinAcross: r.pinAcross, pinFrom: r.pinFrom };
+}
+
 /** A copy that is not the same object, so no two parts ever hold one row. */
 export function copyHoleRow(r: HoleRow): HoleRow {
   return { ...r };
@@ -175,7 +189,9 @@ const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 
 /** A row reflected along dimension `d` (inv 44): a FLAG FLIP, never arithmetic on positions — the flag on whichever of
  *  face / along / across is `d`. Its own inverse. */
-export function mirrorHoleRow(r: HoleRow, d: Dimension): HoleRow {
+export function mirrorHoleRow(row: HoleRow, d: Dimension): HoleRow {
+  // A socket pin (fu 1099 (d), spec R8) bored across `d` enters from the other side; its `pinAt`, from the row's own mouth, holds.
+  const r = row.pinFrom !== undefined && row.pinAcross === d ? { ...row, pinFrom: flip(row.pinFrom) } : row;
   if (r.face === d) return { ...r, from: flip(r.from) };
   if (r.along === d) return { ...r, alongFrom: flip(r.alongFrom) };
   return { ...r, acrossFrom: flip(r.acrossFrom) };
@@ -367,6 +383,10 @@ export interface Hole {
    *  through `radiusAlong`. Deliberately not `tip` (every `tip` reader means a countersink or point piece). Any other hole has
    *  no `taper` key at all; `holeEnvelope` drops it (faults judge the mouth cylinder). */
   taper?: number;
+  /** A ROUND TENON's pin bore (fu 1099 (d), round pins spec R2, builder check Q6), set ONLY by `roundPinHole`: its mouths lie on
+   *  the tenon's round surface, not on a flat face, so its wall is cut to the stock and its rims draw no edge line and offer no
+   *  snap point. Any other hole has no `roundMouths` key at all. */
+  roundMouths?: true;
 }
 
 /** The polygon a hole is rendered as, vertices on the true circle (spec §3.2). */
@@ -902,7 +922,7 @@ function radiusAt(h: Hole, t: number): number {
 /** A reamed bore's radius (fu 449, tapered sockets spec §3, §4) at `s` inches ALONG THE UNIT BIT from the mouth centre: `R − k·s`.
  *  NOT clamped at the mouth: a tilted bore's slid mouth ring reaches behind the mouth centre's square disc on its uphill side
  *  (s < 0), where the reamed cone is wider than R. A straight hole's is its radius. The ONE reader of `Hole.taper`. */
-function radiusAlong(h: Pick<Hole, 'radius' | 'taper'>, s: number): number {
+export function radiusAlong(h: Pick<Hole, 'radius' | 'taper'>, s: number): number {
   return h.taper === undefined ? h.radius : h.radius - h.taper * s;
 }
 

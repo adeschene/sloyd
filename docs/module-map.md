@@ -51,6 +51,7 @@
 | shoulders (where a part's run ends) | `shoulders.ts` (`endShoulder`, `runOf`; fu 417) |
 | where a Bow or Rounded corner sits, and its run-aware writers (fu 417) | `curvePlace.ts` (`bowPlace`, `cornerPlace`, `bowOnRun`, `cornerOnRun`, `defaultBowOnRun`, `defaultCornerOnRun`, `defaultCornersOnRun`, `curveAsOnRun`) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58); TAPERED tenons (fu 449, schema 70) and WEDGED ones (fu 1099 (b), schema 72): `roundTenons.ts` `bodyTenons` (the ones built as bodies; `taperedTenons` retired), bodies `bodies.ts` (the kerf `roundKerf`, private; its wood `roundKerfWood`) (`taperedTenonPlanes`, `tenonSmoothPair`; the ONE cone-facet test `coneFacetOf`, read by the edge rule and `tenonSurfaceNormal`, fu 1099 (g), which also shades a round rect tenon's sides, fu 1101), shaded smooth by `grainTiling.ts` `bodyMesh` (`tenonNormals.test.ts`), drawn `rectTenonDrawing.ts`, the UV memo `grainTiling.ts` `boardUVSignature` (`tt:`), diagram `diagram.ts`/`PartDiagram.tsx`, the panel `RoundTenons.tsx` (`Diameter at the shoulder`, `Taper`) |
+| round pins (fu 1099 (d), schema 74) | each half's own bore: the tenon's `roundTenons.ts` (`roundPinHole`, `roundPinFaults`, `tenonPinKeys`), the socket's `socketPins.ts` (`socketPinHole`, `socketPinFaults`; `holes.ts` `hasSocketPin`, `socketPinKeys`); the recogniser `tenonJoints.ts` `roundPin` (`MAX_DRAW`); the decision `roundPinPlan.ts` (`roundPinPlan`, the closure, `defaultRoundPin`, `roundPinView`) and the ONE writer `store.ts` `setRoundPin`; the drawn bores `drawbore.ts` `pinHoles`; words `tenonText.ts` (`ROUND_PIN_*`, `roundPinText`) and `holeText.ts` (`socketPinFaultText`); the block `panels/RoundTenons.tsx` `RoundPin` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
 | cut list, nesting, Buying | `cutlist.ts`, `nesting.ts`, `purchase.ts` (glue-ups `gluePlan`), `materials.ts` (inv 18, 19, 22, 23, 49) |
@@ -652,6 +653,9 @@ src/
 │   │                     first; stopped when the far mouth is covered and the depth holds under `MIN_PIN_SKIN`; ONE mortise: the target's rule,
 │   │                     `defaultDrawborePlace`'s fallback). Here, not in drawbore.ts: it reads designCheck.ts, which imports bodies.ts, which
 │   │                     imports drawbore.ts (a cycle); stoppedPin.test.ts.
+│   ├── roundPinPlan.ts   `setRoundPin`'s decision, pure (fu 1099 (d), round pins spec R7): the closure over shared storage (`closureOf`), the target
+│   │                     deciding and every other member worked through the world; `defaultRoundPin`, `roundPinView` (the panel's reading).
+│   ├── socketPins.ts     the socket half of a round pin (fu 1099 (d), spec R3): `socketPinHole` and its ONE decider `socketPinFaults` (inv 58's PROHIBITION).
 │   ├── drawborePlan.ts   `setDrawbore`'s decision, pure (moved from store.ts, fu 1058; fu 1067: `DrawboreSpec.pegMaterial` onto every member mortise,
 │   │                     a non-solid id refused `PEG_WOOD_NOT_SOLID`, the carry and `keepsEveryPin` carry and compare it): drawborePlan (spec D4, D6, D11: the closure written in one
 │   │                     document, the offsets, ONE writer per owner, refusals), drawboreClosure (THE closure walk, private: every seated joint

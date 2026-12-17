@@ -10,6 +10,7 @@ import { tiltedHole } from './holes';
 import { miterFacePoint, slotFace } from './miterSlots';
 import type { ProfileKind } from './profiles';
 import { geometryBoard } from './profiles';
+import { socketPinFaults, type SocketPinFault } from './socketPins';
 
 /** "end" for the length, "side" for width and thickness: THE one home of the word (the Properties labels read it too). */
 export { endWord };
@@ -143,10 +144,31 @@ export function holeLine(board: Board, r: HoleRow, units: Units): string {
   const open = openEdges(board, r);
   const opened = open.length > 0 ? `, open at ${open.map(edgeName).join(' and ')}` : '';
   const base = (face?.square ? squareDowelLine(board, r, units, face)
-    : holeLineBase(face ? r : atTrueMouth(board, r), units, entryInWood(board, r), miterFaceWhere(board, r, units), pointHonoured(board, r))) + opened + taperWords(board, r, units);
-  const faults = distinctFaults(holeFaults(board, r));
+    : holeLineBase(face ? r : atTrueMouth(board, r), units, entryInWood(board, r), miterFaceWhere(board, r, units), pointHonoured(board, r))) + opened + taperWords(board, r, units)
+    + socketPinWords(r, units);
+  // The socket pin's own faults (fu 1099 (d), spec R5) after the hole's: never a hole fault, but named on the same line.
+  const faults = [...distinctFaults(holeFaults(board, r)).map((f) => holeFaultText(f, r)), ...socketPinFaults(board, r).map(socketPinFaultText)];
   if (faults.length === 0) return base;
-  return `${base} — check: ${holeFaultText(faults[0]!, r)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
+  return `${base} — check: ${faults[0]!}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
+}
+
+/** A socket pin's words (fu 1099 (d), round pins spec R10, a draft for the copy review): `, bored across for a <d> pin <a> in from
+ *  the face` (the row's own mouth); empty for an unpinned row. THE one home of the string (inv 19). */
+function socketPinWords(r: HoleRow, units: Units): string {
+  if (r.pinDiameter === undefined || r.pinAt === undefined) return '';
+  return `, bored across for a ${holeLengthText(r.pinDiameter, units, 'diameter')} pin ${formatLength(r.pinAt, units)} in from the face`;
+}
+
+/** A socket pin fault's words (fu 1099 (d), spec R5; a draft for the copy review). */
+export function socketPinFaultText(f: SocketPinFault): string {
+  switch (f) {
+    case 'not-plain': return 'A pin can only be bored across one plain socket — remove the pin.';
+    case 'tilted': return "A pin can't be bored across a tilted socket yet — remove the pin.";
+    case 'bad-axis': return "The pin can't run along the socket — bore it from a side.";
+    case 'leaves-socket': return "The pin's bore would miss the socket — move it in from the face.";
+    case 'too-wide': return 'The pin is as wide as the socket — use a smaller pin.';
+    case 'meets': return "The pin's bore would meet another hole, mortise or pin — bore it from another side, or move it.";
+  }
 }
 
 /** Refusals of an edit to a cam-and-bolt pair's row (cam-and-bolt spec §4.3), worded like the panel's other refusals. */

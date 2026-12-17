@@ -1,5 +1,5 @@
 import type { Board, Dimension, Region, RoundTenon } from './types';
-import { bodyTenons, builtTenons, kerfTheta, shoulderAt, tenonSlope, tenonValues } from './roundTenons';
+import { bodyTenons, builtTenons, hasRoundPin, kerfTheta, shoulderAt, tenonSlope, tenonValues } from './roundTenons';
 import { CUT_GEOMETRY_KEYS, pocketCells, pocketEdges, type Point, type Segment } from './cuts';
 import { withMates } from './camBolt';
 import { honouredHoles, openNotch } from './holeFaults';
@@ -1532,7 +1532,11 @@ export function geometryKey(board: Board): string {
   // A TAPERED round tenon (fu 449) builds no view curve, so the curves above do not carry it: its id and values, appended ONLY
   // when one builds (a straight tenon is in its view curves). A WEDGED one (fu 1099 (b)) too: its view curves carry no kerf.
   const tapered = board.tenons ? bodyTenons(board) : [];
-  const withTenons = tapered.length === 0 ? withRect : `${withRect}|tt:${tapered.map((t) => `${JSON.stringify(t.id)}:${tenonValues(t)}`).join(';')}`;
+  const withBodies = tapered.length === 0 ? withRect : `${withRect}|tt:${tapered.map((t) => `${JSON.stringify(t.id)}:${tenonValues(t)}`).join(';')}`;
+  // A PINNED round tenon (fu 1099 (d)): its view curves carry no pin bore, so each built pinned tenon's id and values, appended
+  // ONLY when one is pinned, so every other part's key is byte for byte what it was.
+  const pinned = board.tenons?.some(hasRoundPin) ? builtTenons(board).filter(hasRoundPin) : [];
+  const withTenons = pinned.length === 0 ? withBodies : `${withBodies}|tp:${pinned.map((t) => `${JSON.stringify(t.id)}:${tenonValues(t)}`).join(';')}`;
   // Mortises (apron tenons spec §5.2): every stored one's id (its shape carries it, PartGeometry.mortises) and values,
   // appended ONLY when the part has one, so every other part's key is byte for byte what it was.
   if (!board.mortises || board.mortises.length === 0) return withTenons;

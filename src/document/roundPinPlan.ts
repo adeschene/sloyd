@@ -1,0 +1,280 @@
+import type { Board, CutFrom, Dimension, HoleRow, RoundTenon, SloydDocument } from './types';
+import type { V3 } from './angleCuts';
+import type { Units } from '../units/length';
+import { displayNames, flatDocument, mapWorld, worldParts } from './document';
+import { DIMENSION_ORDER, snapToGrid } from './geometry';
+import { hasRoundPin, roundPinFaults, sameTenon, shoulderAt, tenonsOf, withTenons } from './roundTenons';
+import { hasSocketPin, holeInstances, mm, sameHoleRow } from './holes';
+import { socketPinFaults } from './socketPins';
+import { MAX_DRAW, roundPin, tenonJoints, tipFarthest, type TenonJoint } from './tenonJoints';
+import { featureOwner } from './drawborePlan';
+import { leans } from './lean';
+import { toWorld } from './snapPoints';
+import { dot, sub } from './vec';
+import { socketPinFaultText } from './holeText';
+import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
+import { EPS } from './tolerance';
+
+/*
+ * ---- Pins through round tenons: the store's decision, pure (fu 1099 (d), round pins spec R7; drawborePlan's pattern) ----
+ */
+
+/** A round pin's authored numbers (spec R7): the pin's diameter, its axis `at` in from the face the tenon ENTERS (builder check Q3:
+ *  the panel's words; the row stores it from its own mouth), the `draw` (the tenon's bore that much nearer its shoulder; 0 a plain
+ *  pin), and the side of the TARGET socket part it is bored from (`across`, `from`, in that part's words). */
+export type RoundPinSpec = { diameter: number; at: number; draw: number; across: Dimension; from: CutFrom };
+
+const unpinTenon = (t: RoundTenon): RoundTenon => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, ...rest } = t; return rest; };
+const unpinRow = (r: HoleRow): HoleRow => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, ...rest } = r; return rest; };
+
+const pt = (p: readonly number[]) => ({ length: p[0]!, width: p[1]!, thickness: p[2]! });
+const unit = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+/** The world direction of part `b`'s local `+d` (unit). */
+const dirOf = (b: Board, d: Dimension): V3 => {
+  const e = [0, 0, 0];
+  e[DIMENSION_ORDER.indexOf(d)] = 1;
+  return unit(sub(toWorld(b, pt(e)), toWorld(b, pt([0, 0, 0]))));
+};
+/** The dimension of `b` whose world direction runs along `w` (to 1e-9), with the sign of `+dim` against `w`; null when none. */
+function dimAlong(b: Board, w: V3, dims: readonly Dimension[] = DIMENSION_ORDER): { dim: Dimension; sign: 1 | -1 } | null {
+  for (const dim of dims) {
+    const c = dot(dirOf(b, dim), w);
+    if (Math.abs(Math.abs(c) - 1) <= 1e-9) return { dim, sign: c > 0 ? 1 : -1 };
+  }
+  return null;
+}
+
+/** A seated joint's world frame: the tenon's outward unit axis and its shoulder's world point; the socket's mouth and unit bit. */
+function frameOf(a: Board, t: RoundTenon, b: Board, r: HoleRow) {
+  const h = holeInstances(b, r)[0]!;
+  const out = unit(sub(toWorld(a, pt([t.end === 'max' ? 1 : 0, 0, 0])), toWorld(a, pt([t.end === 'max' ? 0 : 1, 0, 0]))));
+  const shoulder = toWorld(a, { length: shoulderAt(a, t), width: a.width / 2, thickness: a.thickness / 2 });
+  const mouth = toWorld(b, pt(h.centre));
+  const bit = unit(sub(toWorld(b, pt([h.centre[0] + h.bit[0], h.centre[1] + h.bit[1], h.centre[2] + h.bit[2]])), mouth));
+  // Along the tenon's outward axis from the shoulder: the mouth and the far end (`seatedIn`'s reading).
+  const mouthAlong = dot(sub(mouth, shoulder), out);
+  const farAlong = mouthAlong + h.reach * dot(bit, out);
+  return { out, shoulder, mouth, bit, reach: h.reach, entersAtMouth: mouthAlong <= farAlong, mouthAlong, farAlong };
+}
+
+interface Closure { world: Board[]; members: TenonJoint[]; tKey: (j: TenonJoint) => string; rKey: (j: TenonJoint) => string; owner: (i: number) => string }
+
+/** THE closure walk (spec R7; `drawboreClosure`'s): from the seated joint of tenon `tenonId` of world part `tenonPartId`, every
+ *  seated round joint whose tenon or socket row is the SAME STORED FEATURE as a member's, added until nothing new joins. */
+function closureOf(doc: SloydDocument, tenonPartId: string, tenonId: string): Closure | string | null {
+  const world = worldParts(doc);
+  const part = world.find((b) => b.id === tenonPartId);
+  if (!part || !tenonsOf(part).some((t) => t.id === tenonId)) return null;
+  const joints = tenonJoints(flatDocument(doc));
+  const target = joints.find((j) => world[j.a]!.id === tenonPartId && j.tenon === tenonId);
+  if (!target) return ROUND_PIN_NOT_SEATED;
+  const owner = (i: number) => featureOwner(doc, world[i]!);
+  const tKey = (j: TenonJoint) => `${owner(j.a)}\u0000t\u0000${j.tenon}`;
+  const rKey = (j: TenonJoint) => `${owner(j.b)}\u0000r\u0000${j.row}`;
+  const members = [target];
+  const keys = new Set([tKey(target), rKey(target)]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const j of joints) {
+      if (members.includes(j) || (!keys.has(tKey(j)) && !keys.has(rKey(j)))) continue;
+      members.push(j); keys.add(tKey(j)); keys.add(rKey(j)); grew = true;
+    }
+  }
+  return { world, members, tKey, rKey, owner };
+}
+
+const halves = (c: Closure, j: TenonJoint) => {
+  const a = c.world[j.a]!, b = c.world[j.b]!;
+  return { a, b, t: tenonsOf(a).find((x) => x.id === j.tenon)!, r: b.holes.find((x) => x.id === j.row)! };
+};
+
+type TenonPin = { pinAt: number; pinAcross: 'width' | 'thickness'; sense: 1 | -1 };
+type RowPin = { pinAt: number; pinAcross: Dimension; pinFrom: CutFrom };
+
+/**
+ * `setRoundPin`'s decision (spec R7) on `doc`: the next document (the SAME one for a no-op), the refusal, or null for a stale part or
+ * tenon id. Pure.
+ * - The CLOSURE: `closureOf`, the ONE walk. Per stored feature, in closure order, the target first (builder check Q1: THE TARGET
+ *   DECIDES): the target's socket takes `spec` (its `at` converted to the row's own mouth: `reach − at` when the tenon enters from
+ *   the far face, Q3); a tenon not yet decided is worked out from its member's socket through the world (its `pinAcross` the
+ *   width or thickness running along the socket pin; its `pinAt` the socket pin's place along the axis, less the draw), with the
+ *   SENSE of the socket's entry in the tenon's own frame; a socket not yet decided is worked back from its member's tenon: the pin's
+ *   direction mapped into that part, entering from the side facing the same way in the tenon's frame (`sense`), `pinAt` from the
+ *   row's mouth to the tenon pin's axis moved `draw` away from the shoulder. A direction square to no dimension (a leaning part), or
+ *   along the socket, refuses with `ROUND_PIN_SQUARE`; a draw on a reamed joint with `ROUND_PIN_REAMED_DRAW`.
+ * - ONE writer per owner (the first world part met in closure order), as `drawborePlan`.
+ * - Refused when any pinned feature of any world part gains a pin fault it did not have, naming the first such part; then when a
+ *   member does not read as the pin asked (`roundPin`: pinned, or drawbored by the draw), `ROUND_PIN_TWO_PLACES`.
+ */
+export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: string, spec: RoundPinSpec | null): SloydDocument | string | null {
+  const c = closureOf(doc, tenonPartId, tenonId);
+  if (c === null || typeof c === 'string') return c;
+  const { world, members, tKey, rKey, owner } = c;
+  const names = displayNames(doc);
+  const nameOf = (b: Board) => names.get(b.id) ?? b.name;
+  const tenons = new Map<string, TenonPin>();
+  const rows = new Map<string, RowPin>();
+  if (spec !== null) {
+    // The bound `roundPin` reads (spec R4); past it no member could read drawbored, and the "two places" words would mislead.
+    if (!(spec.draw >= 0 && spec.draw <= MAX_DRAW + EPS)) return roundPinRefused(nameOf(halves(c, members[0]!).a), ROUND_PIN_DRAW_BOUND);
+    for (const j of members) {
+      const { a, t, b, r } = halves(c, j);
+      if (leans(a) || leans(b)) return roundPinRefused(nameOf(leans(a) ? a : b), ROUND_PIN_SQUARE);
+      if (spec.draw !== 0 && (t.taper !== undefined || r.taper !== undefined)) return roundPinRefused(nameOf(a), ROUND_PIN_REAMED_DRAW);
+    }
+    for (const [k, j] of members.entries()) {
+      const { a, t, b, r } = halves(c, j);
+      const f = frameOf(a, t, b, r);
+      if (k === 0) {
+        rows.set(rKey(j), { pinAt: f.entersAtMouth ? spec.at : f.reach - spec.at, pinAcross: spec.across, pinFrom: spec.from });
+      }
+      if (!rows.has(rKey(j))) {
+        const tp = tenons.get(tKey(j))!;
+        const e: V3 = dirOf(a, tp.pinAcross).map((x) => x * tp.sense) as V3;
+        const d = dimAlong(b, e);
+        if (!d || d.dim === r.face) return roundPinRefused(nameOf(b), ROUND_PIN_SQUARE);
+        // The tenon pin's axis point, then `draw` away from the shoulder: the socket pin's.
+        const along = tp.pinAt + spec.draw;
+        const s = f.shoulder.map((x, i) => x + along * f.out[i]!) as V3;
+        rows.set(rKey(j), { pinAt: dot(sub(s, f.mouth), f.bit), pinAcross: d.dim, pinFrom: d.sign > 0 ? 'min' : 'max' });
+      }
+      if (!tenons.has(tKey(j))) {
+        const rp = rows.get(rKey(j))!;
+        // The socket pin's entry direction in the world, and its axis point on the socket's axis.
+        const e = dirOf(b, rp.pinAcross).map((x) => x * (rp.pinFrom === 'min' ? 1 : -1)) as V3;
+        const d = dimAlong(a, e, ['width', 'thickness']);
+        if (!d) return roundPinRefused(nameOf(a), ROUND_PIN_SQUARE);
+        const s = f.mouth.map((x, i) => x + rp.pinAt * f.bit[i]!) as V3;
+        tenons.set(tKey(j), { pinAt: dot(sub(s, f.shoulder), f.out) - spec.draw, pinAcross: d.dim as 'width' | 'thickness', sense: d.sign });
+      }
+    }
+  }
+  // ONE writer per owner: the first world part met in closure order (the target's socket part, then its tenon part).
+  const writerOf = new Map<string, number>();
+  const writer = (i: number) => { const o = owner(i); if (!writerOf.has(o)) writerOf.set(o, i); return writerOf.get(o)!; };
+  const writes = new Map<number, { tenons: Map<string, TenonPin | null>; rows: Map<string, RowPin | null> }>();
+  const at = (i: number) => { let w = writes.get(i); if (!w) writes.set(i, w = { tenons: new Map(), rows: new Map() }); return w; };
+  for (const j of members) {
+    at(writer(j.b)).rows.set(j.row, spec === null ? null : rows.get(rKey(j))!);
+    at(writer(j.a)).tenons.set(j.tenon, spec === null ? null : tenons.get(tKey(j))!);
+  }
+  const clean = (x: number) => (Math.abs(x - Math.round(x * 1e9) / 1e9) < 1e-12 ? Math.round(x * 1e9) / 1e9 : x);
+  const pinT = (t: RoundTenon, p: TenonPin | null): RoundTenon => {
+    if (p === null || spec === null) return hasRoundPin(t) ? unpinTenon(t) : t;
+    const next: RoundTenon = { ...unpinTenon(t), pinDiameter: spec.diameter, pinAt: clean(p.pinAt), pinAcross: p.pinAcross };
+    const { id: _i, ...x } = t; const { id: _j, ...y } = next;
+    return sameTenon(x, y) ? t : next;
+  };
+  const pinR = (r: HoleRow, p: RowPin | null): HoleRow => {
+    if (p === null || spec === null) return hasSocketPin(r) ? unpinRow(r) : r;
+    const next: HoleRow = { ...unpinRow(r), pinDiameter: spec.diameter, pinAt: clean(p.pinAt), pinAcross: p.pinAcross, pinFrom: p.pinFrom };
+    const { id: _i, ...x } = r; const { id: _j, ...y } = next;
+    return sameHoleRow(x, y) ? r : next;
+  };
+  const next = mapWorld(doc, (w) => w.map((b, i) => {
+    const ws = writes.get(i);
+    if (!ws) return b;
+    const ts = tenonsOf(b).map((t) => (ws.tenons.has(t.id) ? pinT(t, ws.tenons.get(t.id)!) : t));
+    const hs = b.holes.map((r) => (ws.rows.has(r.id) ? pinR(r, ws.rows.get(r.id)!) : r));
+    const tDone = ts.every((t, k) => t === tenonsOf(b)[k]);
+    const hDone = hs.every((r, k) => r === b.holes[k]);
+    if (tDone && hDone) return b;
+    const withT = tDone ? b : withTenons(b, ts);
+    return hDone ? withT : { ...withT, holes: hs };
+  }));
+  if (next === doc) return doc;
+  // A pin fault the write ADDS (spec R5), on every world part.
+  const before = new Map(world.map((b) => [b.id, b]));
+  const after = worldParts(next);
+  for (const a of after) {
+    const b0 = before.get(a.id)!;
+    for (const r of a.holes) {
+      if (!hasSocketPin(r)) continue;
+      const r0 = b0.holes.find((x) => x.id === r.id);
+      const had = new Set(r0 ? socketPinFaults(b0, r0) : []);
+      const gained = socketPinFaults(a, r).find((f) => !had.has(f));
+      if (gained) return roundPinRefused(nameOf(a), socketPinFaultText(gained));
+    }
+    for (const t of tenonsOf(a)) {
+      if (!hasRoundPin(t)) continue;
+      const t0 = tenonsOf(b0).find((x) => x.id === t.id);
+      const had = new Set(t0 ? roundPinFaults(b0, t0) : []);
+      const gained = roundPinFaults(a, t).find((f) => !had.has(f));
+      if (gained) return roundPinRefused(nameOf(a), roundPinFaultText(gained));
+    }
+  }
+  // Every member reads as asked (a stored feature its joints want in two places cannot).
+  if (spec !== null) {
+    const byId = new Map(after.map((b) => [b.id, b]));
+    for (const j of members) {
+      const a = byId.get(world[j.a]!.id)!, b = byId.get(world[j.b]!.id)!;
+      const p = roundPin(a, tenonsOf(a).find((x) => x.id === j.tenon)!, b, b.holes.find((x) => x.id === j.row)!);
+      const ok = spec.draw === 0 ? p?.state === 'pinned' : p?.state === 'drawbored' && Math.abs(p.draw - spec.draw) <= 1e-6;
+      if (!ok) return roundPinRefused(nameOf(a), ROUND_PIN_TWO_PLACES);
+    }
+  }
+  return next;
+}
+
+/** The target joint's socket sides (spec R7, builder check Q4): every side of the socket part square to the socket, the pin bore's
+ *  length through the part shortest first, ties in dimension order then min before max. Empty for a stale or unseated tenon. */
+function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string): { across: Dimension; from: CutFrom; length: number }[] {
+  const c = closureOf(doc, tenonPartId, tenonId);
+  if (c === null || typeof c === 'string') return [];
+  const { b, r } = halves(c, c.members[0]!);
+  return DIMENSION_ORDER.filter((d) => d !== r.face)
+    .flatMap((d) => (['min', 'max'] as const).map((from) => ({ across: d, from, length: b[d] })))
+    .map((s, i) => ({ s, i })).sort((p, q) => p.s.length - q.s.length || p.i - q.i).map(({ s }) => s);
+}
+
+/** The target joint's stored pin as the panel shows it (spec R7, Q3): `at` from the face the tenon ENTERS, the draw derived (the
+ *  socket pin's place less the tenon's, along the axis). Null when the target's socket stores no pin, or for a stale or unseated
+ *  tenon. */
+function currentRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: string): RoundPinSpec | null {
+  const c = closureOf(doc, tenonPartId, tenonId);
+  if (c === null || typeof c === 'string') return null;
+  const { a, t, b, r } = halves(c, c.members[0]!);
+  if (!hasSocketPin(r) || r.pinAt === undefined || r.pinAcross === undefined || r.pinFrom === undefined) return null;
+  const f = frameOf(a, t, b, r);
+  const s = f.mouth.map((x, i) => x + r.pinAt! * f.bit[i]!) as V3;
+  const draw = t.pinAt !== undefined ? dot(sub(s, f.shoulder), f.out) - t.pinAt : 0;
+  const near = (x: number) => (Math.abs(x) < 1e-9 ? 0 : x);
+  return { diameter: r.pinDiameter!, at: f.entersAtMouth ? r.pinAt : f.reach - r.pinAt, draw: near(draw), across: r.pinAcross, from: r.pinFrom };
+}
+
+/**
+ * The panel's pin from None (spec R7): 1/4" (3/16" under a 5/8" tenon; metric 6 mm, 5 mm under 16 mm), stepped down by 1/16" (1 mm)
+ * until it is at most a third of the tenon's diameter; `at` half the tenon's engaged length in the socket, on the grid, at most 1/2"
+ * (12 mm); no draw; the first side (`roundPinSides`' order) whose pin the plan accepts on the WHOLE closure, else the first side
+ * (the store then refuses with its words). Null for a stale or unseated tenon.
+ */
+export function defaultRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: string, units: Units): RoundPinSpec | null {
+  const c = closureOf(doc, tenonPartId, tenonId);
+  if (c === null || typeof c === 'string') return null;
+  const { a, t, b, r } = halves(c, c.members[0]!);
+  const metric = units.display === 'metric-mm';
+  const [step, floor] = metric ? [mm(1), mm(2)] : [1 / 16, 1 / 16];
+  let diameter = metric ? (t.diameter < mm(16) - EPS ? mm(5) : mm(6)) : (t.diameter < 5 / 8 - EPS ? 3 / 16 : 1 / 4);
+  while (diameter > t.diameter / 3 + EPS && diameter - step >= floor - EPS) diameter -= step;
+  const f = frameOf(a, t, b, r);
+  const tip = (t.end === 'max' ? 1 : -1) * (tipFarthest(a, t) - shoulderAt(a, t));
+  const engaged = Math.min(tip, Math.max(f.mouthAlong, f.farAlong)) - Math.max(0, Math.min(f.mouthAlong, f.farAlong));
+  const atFace = Math.min(snapToGrid(engaged / 2, units), metric ? mm(12) : 0.5);
+  const sides = roundPinSides(doc, tenonPartId, tenonId);
+  const spec = (s: (typeof sides)[number]): RoundPinSpec => ({ diameter, at: atFace, draw: 0, across: s.across, from: s.from });
+  const ok = sides.find((s) => typeof roundPinPlan(doc, tenonPartId, tenonId, spec(s)) !== 'string');
+  return sides.length === 0 ? null : spec(ok ?? sides[0]!);
+}
+
+/** The Pin block's reading of a tenon (spec R7): null unless it is seated; else the target joint's stored pin as shown
+ *  (`currentRoundPin`), its state (`roundPin`, null when neither half is pinned), whether the joint is reamed (no draw), the
+ *  sides in order (`roundPinSides`). */
+export function roundPinView(doc: SloydDocument, tenonPartId: string, tenonId: string): {
+  stored: RoundPinSpec | null; state: ReturnType<typeof roundPin>; reamed: boolean; sides: ReturnType<typeof roundPinSides>;
+} | null {
+  const c = closureOf(doc, tenonPartId, tenonId);
+  if (c === null || typeof c === 'string') return null;
+  const { a, t, b, r } = halves(c, c.members[0]!);
+  return { stored: currentRoundPin(doc, tenonPartId, tenonId), state: roundPin(a, t, b, r), reamed: t.taper !== undefined || r.taper !== undefined,
+    sides: roundPinSides(doc, tenonPartId, tenonId) };
+}
