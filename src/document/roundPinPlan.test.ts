@@ -4,7 +4,7 @@ import { createBoard, createDocument, flatDocument, migrateDocument } from './do
 import { SHARED_KEYS } from './links';
 import { roundPin, tenonJoints } from './tenonJoints';
 import { defaultRoundPin, roundPinPlan, roundPinView, suggestedRoundPin, type RoundPinSpec } from './roundPinPlan';
-import { ROUND_PIN_DRAW_BOUND, ROUND_PIN_NOT_SEATED, ROUND_PIN_PEG_NOT_SOLID, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
+import { roundPinDrawBound, ROUND_PIN_NOT_SEATED, ROUND_PIN_PEG_NOT_SOLID, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_REAMED_DRAW, roundPinRefused } from './tenonText';
 import { roundPinFaultText } from './tenonText';
 import { socketPinFaultText } from './holeText';
 import type { HoleRow, RoundTenon, Shape, SloydDocument, StoredBoard } from './types';
@@ -70,8 +70,8 @@ describe('roundPinPlan on one joint (spec R7)', () => {
   });
 
   it('a draw past 1/8" or below 0 refuses with the bound\'s own words', () => {
-    expect(roundPinPlan(pair(), 'rung', 't', { ...SPEC, draw: -1 / 16 })).toBe(roundPinRefused('Rung', ROUND_PIN_DRAW_BOUND));
-    expect(roundPinPlan(pair(), 'rung', 't', { ...SPEC, draw: 3 / 16 })).toBe(roundPinRefused('Rung', ROUND_PIN_DRAW_BOUND));
+    expect(roundPinPlan(pair(), 'rung', 't', { ...SPEC, draw: -1 / 16 })).toBe(roundPinRefused('Rung', roundPinDrawBound(1 / 8, IMPERIAL)));
+    expect(roundPinPlan(pair(), 'rung', 't', { ...SPEC, draw: 3 / 16 })).toBe(roundPinRefused('Rung', roundPinDrawBound(1 / 8, IMPERIAL)));
     expect(typeof roundPinPlan(pair(), 'rung', 't', { ...SPEC, draw: 1 / 8 })).toBe('object');
   });
 

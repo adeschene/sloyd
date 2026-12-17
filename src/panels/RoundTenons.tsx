@@ -7,7 +7,7 @@ import { tenonJoints } from '../document/tenonJoints';
 import { kerfOffSquare, relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
 import { catalogOf } from '../document/materials';
 import { floorToGrid } from '../document/stretchers';
-import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, pegSheetNote } from '../document/rectTenonText';
+import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME, drawborePinOption, pegSheetNote } from '../document/rectTenonText';
 import { materialKind } from '../document/types';
 import { ROUND_PIN_TEXT as PT, roundPinSideOption, roundPinText, roundWedgeAcrossGrainNote, shoulderFromFarEnd, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
 import { formatLength, isMetric, parseLength, type Units } from '../units/length';
@@ -79,7 +79,7 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
           onChange={(e) => setRefusal(e.target.value === '' ? setRoundPin(board.id, tenon.id, null)
             : stored === null ? fromNone(Number(e.target.value)) : send({ diameter: Number(e.target.value) }))}>
           <option value="">{PT.none}</option>
-          {listed.map((d) => <option key={d} value={String(d)}>{Math.abs(d - suggested) <= EPS ? `${formatLength(d, units)} (suggested)` : formatLength(d, units)}</option>)}
+          {listed.map((d) => <option key={d} value={String(d)}>{drawborePinOption(formatLength(d, units), Math.abs(d - suggested) <= EPS)}</option>)}
         </select>
       </div>
       {stored !== null && <DimensionField label={PT.at} value={stored.at} units={units} onCommit={(at) => send({ at }) ?? undefined} />}
