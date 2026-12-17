@@ -4,7 +4,7 @@ import { DIMENSION_ORDER } from './geometry';
 import { hasSocketPin, holeEnvelope, holeInstances, radiusAlong, type Hole } from './holes';
 import { honouredHoles } from './holeFaults';
 import { camRowIds } from './camBolt';
-import { hasMortisePin, mortiseHulls, mortisePinHoles, mortisesOf } from './mortises';
+import { hasMortisePin, MIN_PIN_SKIN, mortiseHulls, mortisePinHoles, mortisesOf } from './mortises';
 import { boreHull, hullsMeet } from './hulls';
 import { roundPinHole, tenonsOf } from './roundTenons';
 import { hasTenonPin, rectTenonsOf, tenonPinHoles } from './rectTenons';
@@ -23,39 +23,70 @@ function usable(r: HoleRow): boolean {
     && (r.pinFrom === 'min' || r.pinFrom === 'max');
 }
 
-/**
- * A socket row's pin bore as a `Hole` (spec R3), board-local, NOT judged (`socketPinFaults` decides; `pinHoles` draws only a clean
- * one): a bore of `pinDiameter` along `pinAcross`, its mouth on the `pinFrom` face, right through the part, its axis crossing the
- * row's FIRST bore's axis `pinAt` in from the row's OWN mouth along the bit (builder check Q3). Row `pin:<row id>`, index 0. Null
- * for an unpinned row or one whose numbers are unusable.
- */
-export function socketPinHole(b: Pick<Board, Dimension>, r: HoleRow): Hole | null {
+/** The pin's crossing with its socket (fu 1106, staked pins spec K5, K7): the socket's first bore, its UNIT bit `u`, the axis
+ *  point `s` the pin crosses (`pinAt` ALONG the bit from the row's own mouth: a hole's `bit` is not unit on a tilted row), the
+ *  pin's unit direction `e` (into the part from `pinFrom`), `sin θ` between the pin and the socket axis, and `L`, the socket's
+ *  length along its bit (`depth` when blind, `reach·|bit|` when through). Null for an unpinned or unusable row. */
+function crossing(b: Pick<Board, Dimension>, r: HoleRow): { h: Hole; u: V3; s: V3; e: V3; sin: number; L: number } | null {
   if (!hasSocketPin(r) || !usable(r)) return null;
   const h = holeInstances(b, r)[0];
   if (!h) return null;
+  const len = Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+  const u: V3 = [h.bit[0] / len, h.bit[1] / len, h.bit[2] / len];
   const at = r.pinAt as number;
+  const s: V3 = [h.centre[0] + at * u[0], h.centre[1] + at * u[1], h.centre[2] + at * u[2]];
+  const i = DIMENSION_ORDER.indexOf(r.pinAcross as Dimension);
+  const e: V3 = [0, 0, 0];
+  e[i] = r.pinFrom === 'min' ? 1 : -1;
+  const sin = Math.sqrt(Math.max(0, 1 - u[i]! * u[i]!));
+  return { h, u, s, e, sin, L: h.through ? h.reach * len : h.depth };
+}
+
+/**
+ * A socket row's pin bore as a `Hole` (spec R3), board-local, NOT judged (`socketPinFaults` decides; `pinHoles` draws only a clean
+ * one): a bore of `pinDiameter` along `pinAcross`, its mouth on the `pinFrom` face, right through the part or STOPPED `pinDepth`
+ * deep (fu 1106, staked pins spec K2, K5), its axis crossing the row's FIRST bore's axis `pinAt` in from the row's OWN mouth ALONG
+ * the bit (builder check Q3; fu 1106: along the unit bit, which a tilted row needs). Row `pin:<row id>`, index 0. Null for an
+ * unpinned row or one whose numbers are unusable.
+ */
+export function socketPinHole(b: Pick<Board, Dimension>, r: HoleRow): Hole | null {
+  const c = crossing(b, r);
+  if (!c) return null;
   const across = r.pinAcross as Dimension;
   const i = DIMENSION_ORDER.indexOf(across);
-  const centre: V3 = [h.centre[0] + at * h.bit[0], h.centre[1] + at * h.bit[1], h.centre[2] + at * h.bit[2]];
+  const centre: V3 = [...c.s];
   const dir = r.pinFrom === 'min' ? 1 : -1;
   centre[i] = dir > 0 ? 0 : b[across];
   const bit: V3 = [0, 0, 0];
   bit[i] = dir;
-  const depth = b[across];
-  return { row: `pin:${r.id}`, index: 0, axis: across, dir, centre, radius: (r.pinDiameter as number) / 2, depth, through: true, bit, reach: depth };
+  const stopped = r.pinDepth !== undefined;
+  const depth = stopped ? (r.pinDepth as number) : b[across];
+  return { row: `pin:${r.id}`, index: 0, axis: across, dir, centre, radius: (r.pinDiameter as number) / 2, depth, through: !stopped, bit, reach: depth };
 }
 
-export type SocketPinFault = 'not-plain' | 'tilted' | 'bad-axis' | 'leaves-socket' | 'too-wide' | 'meets';
+/** The distance from the pin's `pinFrom` face, along the pin, to the socket's FAR wall where the pin crosses it (fu 1106, staked
+ *  pins spec K7, K10): the axis point's distance plus the socket's radius there over `sin θ`. THE one home (the stop's fault and
+ *  the panel's default read it). Null for an unpinned or unusable row. */
+export function socketPinFarWall(b: Pick<Board, Dimension>, r: HoleRow): number | null {
+  const c = crossing(b, r);
+  if (!c || c.sin <= EPS) return null;
+  const i = DIMENSION_ORDER.indexOf(r.pinAcross as Dimension);
+  const fromFace = r.pinFrom === 'min' ? c.s[i]! : b[r.pinAcross as Dimension] - c.s[i]!;
+  return fromFace + radiusAlong(c.h, r.pinAt as number) / c.sin;
+}
+
+export type SocketPinFault = 'not-plain' | 'bad-axis' | 'leaves-socket' | 'too-wide' | 'stops-short' | 'breaks-out' | 'meets';
 
 /**
  * THE socket pin decider (spec R5), NEVER a kind of `holeFaults`. Empty for an unpinned row. In order:
  * - `not-plain`: the row is not one plain bore (`count` 1, no head or exit head, not `open`, not a cam row);
- * - `tilted`: the row carries a tilt (v1 pins only an untilted socket, spec R1);
  * - `bad-axis`: `pinAcross` is the row's own `face`;
- * - `leaves-socket`: a pin number not finite and positive, a side not min or max, `pinAt − r ≤ 0`, or `pinAt + r ≥` the socket's
- *   depth (a through socket's: the part's face dimension; Claude's call beyond the spec's "blind": a pin past the far face of a
- *   through socket leaves it just as surely);
- * - `too-wide`: `pinDiameter ≥` the socket's diameter at `pinAt + r` (`radiusAlong` on a reamed row);
+ * - `leaves-socket`: a pin number not finite and positive, a side not min or max, `pinAt − r/sin θ ≤ 0`, or `pinAt + r/sin θ ≥`
+ *   the socket's length along its bit (a through socket's included: a pin past its far face leaves it just as surely); θ the angle
+ *   between the pin and the socket axis, 90° on an untilted row (fu 1106, staked pins spec K7: a tilted row is no longer a fault);
+ * - `too-wide`: `pinDiameter ≥` the socket's diameter at `pinAt + r/sin θ` (`radiusAlong` on a reamed row);
+ * - `stops-short` (fu 1106, K7): a STOPPED pin's `pinDepth < socketPinFarWall + pinDiameter` (it must cross the socket and bear one
+ *   diameter past its far wall, the rect stopped pin's S4 rule); `breaks-out`: less than `MIN_PIN_SKIN` left past its tip;
  * - `meets`: the pin's bounding prism meets another stored hole's (`honouredHoles`, the row's own skipped), another mortise's
  *   pieces, a pinned mortise's pin bore, another socket's pin bore (read RAW, so two crossing pins each report it), or a tenon pin's
  *   bore on the same part, round (`roundPinHole`) or rect (`tenonPinHoles`), read RAW (fu 1110 (c); one-sided: the tenon pin's own
@@ -65,17 +96,23 @@ export function socketPinFaults(b: Board, r: HoleRow): SocketPinFault[] {
   if (!hasSocketPin(r)) return [];
   const out: SocketPinFault[] = [];
   if (r.count !== 1 || r.head !== undefined || r.exitHead !== undefined || r.open === true || camRowIds(b).has(r.id)) out.push('not-plain');
-  if ((r.tiltAlong ?? 0) !== 0 || (r.tiltAcross ?? 0) !== 0) out.push('tilted');
   if (r.pinAcross === r.face) out.push('bad-axis');
-  const h = holeInstances(b, r)[0];
-  if (!usable(r) || !h) {
+  const c = crossing(b, r);
+  if (!c || c.sin <= EPS) {
     if (!out.includes('bad-axis')) out.push('leaves-socket');
     return out;
   }
   const d = r.pinDiameter as number, a = r.pinAt as number, rad = d / 2;
-  const depth = r.depth === 'through' ? b[r.face] : r.depth;
-  if (a - rad <= EPS || a + rad >= depth - EPS) out.push('leaves-socket');
-  if (d >= 2 * radiusAlong(h, a + rad) - EPS) out.push('too-wide');
+  // Along the (tilted) socket axis the pin spans `r / sin θ` each side of its crossing (fu 1106, K7); its WIDTH square to both
+  // axes is `d` whatever the angle, so `too-wide` reads the socket's diameter at the narrow side of that span.
+  const ext = rad / c.sin;
+  if (a - ext <= EPS || a + ext >= c.L - EPS) out.push('leaves-socket');
+  if (d >= 2 * radiusAlong(c.h, a + ext) - EPS) out.push('too-wide');
+  if (r.pinDepth !== undefined) {
+    const far = socketPinFarWall(b, r);
+    if (far !== null && r.pinDepth < far + d - 1e-9) out.push('stops-short');
+    if (b[r.pinAcross as Dimension] - r.pinDepth < MIN_PIN_SKIN - 1e-9) out.push('breaks-out');
+  }
   const pin = socketPinHole(b, r);
   if (pin) {
     const mine = boreHull(pin);

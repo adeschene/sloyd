@@ -35,14 +35,13 @@ describe('fu 1111: the round pin words', () => {
     expect(ROUND_PIN_SQUARE).toBe("a pin can't be bored square to both parts here — a leaning part or a tilted socket takes no pin.");
   });
 
-  it('E3, E4, E6: the socket faults', () => {
+  it('E3, E6: the socket faults (E4, `tilted`, retired by fu 1106)', () => {
     expect(socketPinFaultText('not-plain')).toBe('A pin is bored across a single hole with no counterbore, open edge or cam — remove the pin.');
-    expect(socketPinFaultText('tilted')).toBe("A pin can't be bored across a tilted socket — remove the pin.");
     expect(socketPinFaultText('leaves-socket')).toBe("The pin's bore would miss the socket — move it toward the socket's middle.");
   });
 
   it('no round pin word says "yet"', () => {
-    for (const f of ['not-plain', 'tilted', 'bad-axis', 'leaves-socket', 'too-wide', 'meets'] as const) expect(socketPinFaultText(f)).not.toMatch(/\byet\b/);
+    for (const f of ['not-plain', 'bad-axis', 'leaves-socket', 'too-wide', 'stops-short', 'breaks-out', 'meets'] as const) expect(socketPinFaultText(f)).not.toMatch(/\byet\b/);
     expect(ROUND_PIN_SQUARE).not.toMatch(/\byet\b/);
   });
 });
