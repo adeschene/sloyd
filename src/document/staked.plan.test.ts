@@ -8,7 +8,7 @@ import { isSocketOf, legsUnder, socketPlan } from './legSockets';
 import { builtTenons, roundPinHole, tenonsOf } from './roundTenons';
 import { socketPinFarWall, socketPinHole } from './socketPins';
 import { roundPin, tenonJoints } from './tenonJoints';
-import { roundPinPlan, type RoundPinSpec } from './roundPinPlan';
+import { roundPinPlan, roundPinView, type RoundPinSpec } from './roundPinPlan';
 import { chooseFace, leanMap, slopeOf } from './lean';
 import { levelPlan } from './levelEnds';
 import { levelFaces } from './leanContacts';
@@ -190,3 +190,42 @@ function level(b: Board): Board {
   if (typeof p === 'string') throw new Error(p);
   return { ...b, length: p.length, position: p.position, angleCuts: p.angleCuts };
 }
+
+// fu 1116 (a): a typed OFF-GRID depth on a symmetric seat. Every row whose far wall is the target's stores the target's number
+// exactly (before: the target kept 1/64" over the grid and its twin was snapped up to the next 1/16", so the two differed).
+describe('fu 1116 (a): an off-grid typed depth on a symmetric seat', () => {
+  const doc = bore(stoolDocument());
+  const fr = legNamed(doc, 'Front right');
+  const spec: RoundPinSpec = { ...FR, depth: depthFor(doc, fr, FR) + 1 / 64 };
+  const next = roundPinPlan(doc, fr.id, tenonId(doc, 'Front right'), spec);
+
+  it('both rows store the typed depth, byte for byte', () => {
+    if (typeof next === 'string' || next === null) throw new Error(String(next));
+    const pinned = seatOf(next).holes.filter((r) => r.pinDiameter !== undefined);
+    expect(pinned).toHaveLength(2);
+    for (const r of pinned) expect(r.pinDepth).toBe(spec.depth);
+    for (const x of states(next)) expect(x.p, x.name).toEqual({ state: 'pinned' });
+  });
+});
+
+// fu 1116 (b): the panel's `Pin runs → Stopped` and a side change take `stoppedLength` from the view's sides. Those stops must be
+// the STORED pin's (its diameter and place), not the default pin's, or a widened pin is refused `stops-short`.
+describe('fu 1116 (b): the sides\' stops follow the stored pin', () => {
+  const doc = bore(stoolDocument());
+  const fr = legNamed(doc, 'Front right');
+  const wide = { ...FR, diameter: 5 / 16, at: 1 };
+  const pinned = roundPinPlan(doc, fr.id, tenonId(doc, 'Front right'), { ...wide, depth: depthFor(doc, fr, wide) });
+
+  it('the stored side\'s stop is the stored pin\'s, and stopping there pins', () => {
+    if (typeof pinned === 'string' || pinned === null) throw new Error(String(pinned));
+    // The panel's "Right through", then "Stopped": the through pin first (refused on the stool, so read the stops off the stopped one).
+    const view = roundPinView(pinned, fr.id, tenonId(pinned, 'Front right'))!;
+    const side = view.sides.find((s) => s.across === FR.across && s.from === FR.from)!;
+    // The stored row's own far wall (its `pinAt` from its own mouth) + the stored 5/16" + 1/16", up to the 1/16 grid.
+    const row = rowOf(pinned, legNamed(pinned, 'Front right'));
+    expect(row.pinDiameter).toBe(5 / 16);
+    expect(side.stoppedLength).toBe(Math.ceil((socketPinFarWall(seatOf(pinned), row)! + 5 / 16 + 1 / 16) * 16 - 1e-9) / 16);
+    const again = roundPinPlan(pinned, fr.id, tenonId(pinned, 'Front right'), { ...view.stored!, depth: side.stoppedLength });
+    expect(typeof again === 'string' ? again : 'ok').toBe('ok');
+  });
+});

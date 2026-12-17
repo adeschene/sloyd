@@ -2,7 +2,7 @@ import type { Board, CutFrom, Dimension, RoundTenon } from './types';
 import { roundPinFaults, shoulderAt, tenonFaults, tenonTip, type RoundPinFault, type TenonFault, type TenonFeature } from './roundTenons';
 import type { RoundPin } from './tenonJoints';
 import { formatLength, imperialAt, isMetric, type Units } from '../units/length';
-import { faceOptionText, holeLengthText, taperAngleText } from './holeText';
+import { faceOptionText, holeLengthText, taperAngleText, tiltAngleText } from './holeText';
 
 /** The words for a feature a tenon would run into (round tenons spec §3.2), verbatim. */
 const FEATURE_WORD: Record<TenonFeature, string> = {
@@ -122,7 +122,8 @@ export function tenonPinWords(t: RoundTenon, units: Units): string {
   if (t.pinDiameter === undefined || t.pinAt === undefined) return '';
   // An OBLIQUE pin (fu 1106, staked pins spec K9; a draft for the copy review, K12) names its angle off square to the tenon (its
   // tilt; a turn alone keeps it square to the tenon and reads as before).
-  const off = t.pinTilt !== undefined ? ` ${taperAngleText(Math.abs(t.pinTilt))} off square` : ''; // fu 1115 B2
+  // At the seat bore's own 0.1° (`tiltAngleText`, fu 1116 (f): the leg printed `13°` beside the seat's `13.0°`).
+  const off = t.pinTilt !== undefined ? ` ${tiltAngleText(Math.abs(t.pinTilt))} off square` : ''; // fu 1115 B2
   return `, bored${off} for a ${holeLengthText(t.pinDiameter, units, 'diameter')} pin ${formatLength(t.pinAt, units)} from the shoulder`;
 }
 

@@ -71,9 +71,10 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
   const list = roundPinDiameters(units);
   const listed = current === undefined || list.some((d) => Math.abs(d - current) <= EPS) ? [...list] : [...list, current].sort((x, y) => x - y);
   const shown = current === undefined ? '' : String(listed.find((d) => Math.abs(d - current) <= EPS));
-  // A stopped pin (fu 1106, staked pins spec K9) shows each side's default stop; a through pin, the part's length.
+  // A stopped pin (fu 1106, staked pins spec K9) shows each side's stop for the STORED pin (fu 1116 (b): its diameter and place,
+  // `roundPinView`'s sides); a through pin, the part's length.
   const stopped = stored?.depth !== undefined;
-  // fu 1115 (A3): the CURRENT side's option shows the stored (typed) stop; every other side, its default.
+  // fu 1115 (A3): the CURRENT side's option shows the stored (typed) stop; every other side, its stop for the stored pin.
   const isCurrent = (s: (typeof view.sides)[number]) => stored !== null && s.across === stored.across && s.from === stored.from;
   const lengthOf = (s: (typeof view.sides)[number]) => formatLength(!stopped ? s.length
     : isCurrent(s) ? stored!.depth! : s.stoppedLength ?? s.length, units);
@@ -99,7 +100,7 @@ function RoundPin({ board, tenon }: { board: Board; tenon: RoundTenon }) {
           <select id={fromId} className="input" value={`${stored.across} ${stored.from}`}
             onChange={(e) => {
               const [across, from] = e.target.value.split(' ') as [RoundPinSpec['across'], RoundPinSpec['from']];
-              // A stopped pin moved to another side takes that side's default stop (through where it has no room).
+              // A stopped pin moved to another side takes that side's stop for the stored pin (through where it has no room).
               setRefusal(send(stopped ? { across, from, depth: sideOf(across, from)?.stoppedLength } : { across, from }));
             }}>
             {view.sides.map((s) => <option key={`${s.across} ${s.from}`} value={`${s.across} ${s.from}`}>{roundPinSideOption(s.across, s.from, lengthOf(s), stopped && (isCurrent(s) || s.stoppedLength !== undefined))}</option>)}

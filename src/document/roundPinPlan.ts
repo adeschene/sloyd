@@ -29,7 +29,8 @@ import { materialKind } from './types';
  *  pegs are the socketed part's own wood (no key; a re-pin without it strips a stored one). */
 export type RoundPinSpec = { diameter: number; at: number; draw: number; across: Dimension; from: CutFrom; pegMaterial?: string;
   /** The TARGET socket's pin depth from its `pinFrom` face (fu 1106, staked pins spec K2, K6); absent, right through. Every other
-   *  member row bears the same distance past its OWN far wall (`socketPinFarWall`), snapped up to the grid. */
+   *  member row bears the same distance past its OWN far wall (`socketPinFarWall`), snapped up to the grid; a row whose far wall
+   *  is the target's stores the typed number itself (fu 1116 (a)). */
   depth?: number };
 
 const unpinTenon = (t: RoundTenon): RoundTenon => { const { pinDiameter: _d, pinAt: _a, pinAcross: _c, pinTurn: _u, pinTilt: _l, ...rest } = t; return rest; };
@@ -145,7 +146,8 @@ function obliqueJoint(doc: SloydDocument, tenonPartId: string, tenonId: string):
  *   folded by `foldPin`); within 45° of the socket's axis, or a socket pin along the row's own face, refuses with `ROUND_PIN_SQUARE`;
  *   a shared tenon whose one bore lands along no dimension of another member's socket part with `ROUND_PIN_TWO_PLACES`; a draw on an
  *   oblique pin with `ROUND_PIN_OBLIQUE_DRAW`, on a reamed joint with `ROUND_PIN_REAMED_DRAW`. Each row stores its own `pinDepth`
- *   (the target's typed depth; every other row the target's bearing past its own far wall, snapped up to the grid).
+ *   (the target's typed depth; every other row the target's bearing past its own far wall, snapped up to the grid, but a row
+ *   whose far wall is the target's, which stores the typed depth itself: fu 1116 (a)).
  * - ONE writer per owner (the first world part met in closure order), as `drawborePlan`.
  * - Refused when any pinned feature of any world part gains a pin fault it did not have, naming the first such part; then when a
  *   member does not read as the pin asked (`roundPin`: pinned, or drawbored by the draw), `ROUND_PIN_TWO_PLACES`.
@@ -177,6 +179,7 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
     }
     // The target's bearing past its socket's far wall (K6): each other row stops the same distance past its OWN far wall.
     let bearing: number | undefined;
+    let targetFar: number | undefined;
     const grid = doc.units.display === 'metric-mm' ? mm(1) : 1 / 16;
     for (const [k, j] of members.entries()) {
       const { a, t, b, r } = halves(c, j);
@@ -186,7 +189,7 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
         if (spec.depth !== undefined) {
           rp.pinDepth = spec.depth;
           const far = socketPinFarWall(b, { ...r, pinDiameter: spec.diameter, ...rp });
-          if (far !== null) bearing = spec.depth - far;
+          if (far !== null) { bearing = spec.depth - far; targetFar = far; }
         }
         rows.set(rKey(j), rp);
       }
@@ -203,7 +206,11 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
         const rp: RowPin = { pinAt: dot(sub(s, f.mouth), f.bit), pinAcross: d.dim, pinFrom: d.sign > 0 ? 'min' : 'max' };
         if (spec.depth !== undefined) {
           const far = socketPinFarWall(b, { ...r, pinDiameter: spec.diameter, ...rp });
-          if (far !== null && bearing !== undefined) rp.pinDepth = clean(Math.ceil((far + bearing) / grid - 1e-9) * grid);
+          // A row whose far wall is the target's takes the target's typed number exactly (fu 1116 (a): an off-grid typed depth
+          // would otherwise be snapped up on its twin alone, so a symmetric seat's rows differed); any other row, snapped up.
+          if (far !== null && bearing !== undefined) {
+            rp.pinDepth = targetFar !== undefined && Math.abs(far - targetFar) <= 1e-9 ? spec.depth : clean(Math.ceil((far + bearing) / grid - 1e-9) * grid);
+          }
         }
         rows.set(rKey(j), rp);
       }
@@ -293,16 +300,19 @@ export function roundPinPlan(doc: SloydDocument, tenonPartId: string, tenonId: s
 }
 
 /** The target joint's socket sides (spec R7, builder check Q4): every side of the socket part square to the socket, the pin bore's
- *  length through the part shortest first, ties in dimension order then min before max. Empty for a stale or unseated tenon. */
-function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string): { across: Dimension; from: CutFrom; length: number; stoppedLength?: number }[] {
+ *  length through the part shortest first, ties in dimension order then min before max; each side's stop from `pin` (the view's
+ *  stored pin), else the default pin (fu 1116 (b); `defaultRoundPin` passes none: its spec is the default's). Empty for a stale or unseated tenon. */
+function roundPinSides(doc: SloydDocument, tenonPartId: string, tenonId: string, pin?: { diameter: number; at: number }): { across: Dimension; from: CutFrom; length: number; stoppedLength?: number }[] {
   const c = closureOf(doc, tenonPartId, tenonId);
   if (c === null || typeof c === 'string') return [];
   const { a, t, b, r } = halves(c, c.members[0]!);
   // Every side offers its stop (fu 1106, staked pins spec §2: `Stopped` on EVERY round socket pin; final review, Important 4), from
-  // the default pin. A STAKED joint (K9, K10) is ordered by it (a side with no room to stop sorts by its through length, after
-  // every stoppable side of equal length); any other joint by its through length, as before.
+  // `pin` (the view passes the STORED pin's diameter and place), else the default pin's (fu 1116 (b): `Pin runs → Stopped` and a side change send this
+  // stop, so a widened pin took the default's and was refused `stops-short`). A STAKED joint (K9, K10) is ordered by it (a side
+  // with no room to stop sorts by its through length, after every stoppable side of equal length); any other joint by its
+  // through length, as before.
   const staked = obliqueJoint(doc, tenonPartId, tenonId);
-  const { diameter, at } = pinDefaults(c, doc.units);
+  const { diameter, at } = pin ?? pinDefaults(c, doc.units);
   const f = frameOf(a, t, b, r);
   const stop = (across: Dimension, from: CutFrom): number | undefined => {
     const far = socketPinFarWall(b, { ...r, pinDiameter: diameter, pinAt: f.entersAtMouth ? at : f.reach - at, pinAcross: across, pinFrom: from });
@@ -396,5 +406,5 @@ export function roundPinView(doc: SloydDocument, tenonPartId: string, tenonId: s
   // joint's derived offset is not a draw, and carrying it into a re-pick would refuse the re-pin.
   const stored = currentRoundPin(doc, tenonPartId, tenonId);
   return { stored: stored !== null && noDraw ? { ...stored, draw: 0 } : stored, state: roundPin(a, t, b, r), reamed,
-    noDraw, sides: roundPinSides(doc, tenonPartId, tenonId), socketMaterial: b.material };
+    noDraw, sides: roundPinSides(doc, tenonPartId, tenonId, stored ?? undefined), socketMaterial: b.material };
 }
