@@ -1123,6 +1123,7 @@ src/
 │   │                     CAM_PAIR_PARTIAL (the pair-edit refusals)
 │   │                     boltTypeName / nutTypeName / washerTypeName (fu 1090: the bolt, nut and washer type names `5/16" × 1" hex bolts`, `5/16" nuts`, `5/16" washers`; boltHardware.ts reads them); fu 1093: `boltTypeName(length, units, size)` names in the SIZE's own system (`boltNameUnits`), and `boltFitText` / `boltUseLabel` are the Holes note's two sentences and its button, in the size's own system too (fu 1095)
 │   │                     fu 449: `taperAngleText` (`6°`, `12.8°`) and `taperWords` (`, reamed 6° taper (… at the far face / at the bottom)`), on the bench line and the Plans key
+│   │                     fu 1116 (f): `tiltAngleText` (`13.0°`), the ONE 0.1° formatter of a bore's angle off square: `tiltText`'s tilted row line and `tenonText`'s oblique pin words (`tenonPinWords`)
 │   ├── tenonText.ts      THE round tenon words (→ units: it produces strings): tenonFaultText (the fault copy, verbatim), tenonLine (THE Fu 1099 (b) (approved words): `tenonWedgeWords` (bench line and Plans key), `WEDGE_SPREAD_LABEL`/`WEDGE_SPREAD_OPTION`, `roundWedgeAcrossGrainNote`, and the `wedges` fault's words (`wedge-fat` reuses the rect tenon's verbatim).
 │   │                     bench line; the diameter at hole precision, holeLengthText; a faulted one's `— check:`), shoulderFromFarEnd
 │   │                     (THE shoulder number, bench line and Properties readout), TENON_END_TAKEN / TENON_END_FIXED /
