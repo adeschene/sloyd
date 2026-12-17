@@ -4,11 +4,11 @@ import { displayNames, flatDocument, mm } from '../document/document';
 import type { Board, RoundTenon } from '../document/document';
 import { defaultTenon, tenonAt, tenonFaults } from '../document/roundTenons';
 import { tenonJoints } from '../document/tenonJoints';
-import { relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
+import { kerfOffSquare, relationKey, roundWedgeGrainRisks, wedgeSquareTo } from '../document/mortiseJoints';
 import { catalogOf } from '../document/materials';
 import { floorToGrid } from '../document/stretchers';
 import { TENON_FIELDS as TF, WEDGES_NONE, WEDGE_FAT_ERROR, WEDGE_WOOD_SAME } from '../document/rectTenonText';
-import { roundWedgeAcrossGrainNote, shoulderFromFarEnd, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION } from '../document/tenonText';
+import { roundWedgeAcrossGrainNote, shoulderFromFarEnd, squareButtonText, squareNoteText, tenonDiameterText, tenonFaultText, WEDGE_SPREAD_LABEL, WEDGE_SPREAD_OPTION, WEDGE_TURN_BOUND, WEDGE_TURN_LABEL } from '../document/tenonText';
 import { formatLength, isMetric, parseLength } from '../units/length';
 import { AutoField } from './SplineMiters';
 import { DimensionField } from './DimensionField';
@@ -28,8 +28,10 @@ function endWords(b: Board, end: End): { title: string; phrase: string } {
 }
 const other = (end: End): End => (end === 'min' ? 'max' : 'min');
 
+type Squareness = { off: number; receiver: string };
+
 /** One stored tenon's controls (every hook above every branch: AngleCuts' crash class). */
-function TenonControls({ board, tenon, seatedIn, acrossGrain }: { board: Board; tenon: RoundTenon; seatedIn: string | null; acrossGrain: string | null }) {
+function TenonControls({ board, tenon, seatedIn, acrossGrain, squareness }: { board: Board; tenon: RoundTenon; seatedIn: string | null; acrossGrain: string | null; squareness: Squareness | null }) {
   const doc = useStore((s) => s.doc);
   const units = doc.units;
   const updateTenon = useStore((s) => s.updateTenon);
@@ -54,6 +56,11 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain }: { board: Board; 
     wedges: 1, wedgeDepth: floorToGrid(tenon.length * 0.75, units), wedgeKerf: isMetric(units) ? mm(2) : 1 / 16,
     ...(wedgeSquareTo(flatDocument(doc).boards, board, tenon) ?? { wedgeSpread: 'width' }),
   });
+  // Fu 1099 (h) (spec §9): square to the receiver's grain: BOTH keys in ONE write (one undo step); a square result drops the turn.
+  const squareUp = () => setWedgeError(((): string | undefined => {
+    const sq = wedgeSquareTo(flatDocument(doc).boards, board, tenon);
+    return sq === null ? undefined : attempt({ wedgeAngle: undefined, ...sq });
+  })() ?? null);
   const clearWedge = () => attempt({ wedges: undefined, wedgeDepth: undefined, wedgeKerf: undefined, wedgeSpread: undefined, wedgeMaterial: undefined, wedgeFat: undefined });
   const kerf = tenon.wedgeKerf ?? 0;
   const parseFat = (t: string) => { const n = parseLength(t, units); return n !== null && n > kerf ? n : null; };
@@ -84,10 +91,12 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain }: { board: Board; 
             <div className="field">
               <label htmlFor={spreadId}>{WEDGE_SPREAD_LABEL}</label>
               <select id={spreadId} className="input" value={tenon.wedgeSpread}
-                onChange={(e) => setWedgeError(attempt({ wedgeSpread: e.target.value as 'width' | 'thickness' }) ?? null)}>
+                onChange={(e) => setWedgeError(attempt({ wedgeSpread: e.target.value as 'width' | 'thickness', wedgeAngle: undefined }) ?? null)}>
                 {(['width', 'thickness'] as const).map((s) => <option key={s} value={s}>{WEDGE_SPREAD_OPTION[s]}</option>)}
               </select>
             </div>
+            <AngleField label={WEDGE_TURN_LABEL} value={tenon.wedgeAngle ?? 0} min={-90} max={90} invalid={WEDGE_TURN_BOUND}
+              onCommit={(wedgeAngle) => attempt({ wedgeAngle })} />
             <div className="field">
               <label htmlFor={woodId}>{TF.wedgeMaterial}</label>
               <select id={woodId} className="input" value={tenon.wedgeMaterial !== undefined && catalog.ids.includes(tenon.wedgeMaterial) ? tenon.wedgeMaterial : ''}
@@ -103,6 +112,9 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain }: { board: Board; 
       </div>
       {wedgeError && <p className="field-error" role="alert">{wedgeError}</p>}
       {acrossGrain !== null && <p className="field-note">{roundWedgeAcrossGrainNote(acrossGrain)}</p>}
+      {wedged && squareness !== null && (squareness.off <= 0.5
+        ? <p className="field-note">{squareNoteText(squareness.receiver)}</p>
+        : <div className="row"><button onClick={squareUp}>{squareButtonText(squareness.receiver)}</button></div>)}
       <p className="field-note">{`Shoulder ${formatLength(shoulderFromFarEnd(board, tenon), units)} from the ${endWords(board, other(tenon.end)).phrase}`}</p>
       {seatedIn !== null && <p className="field-note">{`Seated in ${seatedIn}'s socket.`}</p>}
       {kept.length > 0 && (
@@ -116,7 +128,7 @@ function TenonControls({ board, tenon, seatedIn, acrossGrain }: { board: Board; 
 }
 
 /** One end's row: its tenon's controls, or Add round tenon with the spec §4 default. */
-function TenonEnd({ board, end, seatedIn, acrossGrain }: { board: Board; end: End; seatedIn: string | null; acrossGrain: string | null }) {
+function TenonEnd({ board, end, seatedIn, acrossGrain, squareness }: { board: Board; end: End; seatedIn: string | null; acrossGrain: string | null; squareness: Squareness | null }) {
   const units = useStore((s) => s.doc.units);
   const addTenon = useStore((s) => s.addTenon);
   const [error, setError] = useState<string | null>(null);
@@ -140,7 +152,7 @@ function TenonEnd({ board, end, seatedIn, acrossGrain }: { board: Board; end: En
     <div className="cut" role="group" aria-label={`${words.title} tenon`}>
       <div className="cut-head"><span className="cut-label">{words.title}</span></div>
       {tenon
-        ? <TenonControls board={board} tenon={tenon} seatedIn={seatedIn} acrossGrain={acrossGrain} />
+        ? <TenonControls board={board} tenon={tenon} seatedIn={seatedIn} acrossGrain={acrossGrain} squareness={squareness} />
         : withheld !== null
           ? <p className="field-note">{withheld}</p>
           : <button className="add-cut" onClick={() => setError(addTenon(board.id, end, proposal!.diameter, proposal!.length))}>Add round tenon</button>}
@@ -177,13 +189,27 @@ export function RoundTenons({ board }: { board: Board }) {
     for (const [k, i] of roundWedgeGrainRisks(boards)) out.set(k, names.get(boards[i]!.id) ?? boards[i]!.name);
     return out;
   }, [doc, wedged]);
+  // Fu 1099 (h) (spec §9): how far each wedged tenon's kerf is from square to its seated through receiver's grain (`kerfOffSquare`).
+  const squareness = useMemo(() => {
+    const out = new Map<string, Squareness>();
+    if (!wedged) return out;
+    const boards = flatDocument(doc).boards;
+    const names = displayNames(doc);
+    const self = boards.find((b) => b.id === board.id) ?? board;
+    for (const t of board.tenons ?? []) {
+      if (t.wedges === undefined) continue;
+      const k = kerfOffSquare(boards, self, t);
+      if (k) out.set(relationKey(board.id, t.id), { off: k.off, receiver: names.get(boards[k.receiver]!.id) ?? boards[k.receiver]!.name });
+    }
+    return out;
+  }, [doc, board, wedged]);
   const count = board.tenons?.length ?? 0;
   return (
     <>
       <h3>Round tenons{count > 0 && <span className="h3-count"> · {count}</span>}</h3>
       {ENDS.map((end) => {
         const t = tenonAt(board, end);
-        return <TenonEnd key={end} board={board} end={end} seatedIn={t ? seated.get(t.id) ?? null : null} acrossGrain={t ? acrossGrain.get(relationKey(board.id, t.id)) ?? null : null} />;
+        return <TenonEnd key={end} board={board} end={end} seatedIn={t ? seated.get(t.id) ?? null : null} acrossGrain={t ? acrossGrain.get(relationKey(board.id, t.id)) ?? null : null} squareness={t ? squareness.get(relationKey(board.id, t.id)) ?? null : null} />;
       })}
     </>
   );
