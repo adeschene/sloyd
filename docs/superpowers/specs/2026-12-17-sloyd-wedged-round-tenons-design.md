@@ -1,6 +1,6 @@
 # Sloyd — wedged round tenons (fu 1099 (b)) — design
 
-2026-12-17. Status: DRAFT, for the user's review before any code. Picked by the user from Claude's list ("1099 (b) wedged
+2026-12-17. Status: APPROVED by the user 2026-12-17 (schema 72 "Yes, bump to 72"; the spread "A setting"; every §9 word "Yes, as written"), then BUILT on branch `wedged-tapers-1099b`. Picked by the user from Claude's list ("1099 (b) wedged
 tapers (Recommended)").
 
 ## 1. The problem

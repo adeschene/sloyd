@@ -2499,6 +2499,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `tenonDiameterText` (a tapered tenon's at 1/64" at least, since its shoulder is fitted to 1/64"; browser check row 9); `boardUVSignature` keys on a built
     tapered tenon (it is not in the view curves). Tenon the legs on a
     reamed seat fits the shoulder on the socket's cone, rounded to 1/64" (0.5 mm metric).
+    **A WEDGED round tenon** (fu 1099 (b), wedged round tenons spec, schema 72) carries ONE kerf: `wedges: 1`, `wedgeDepth`,
+    `wedgeKerf`, `wedgeSpread` (the part's own dimension the wedge spreads along: a round section has none of its own), all four
+    or none, and the rect tenon's `wedgeMaterial`/`wedgeFat` beside them. `tenonFaults` decides it (`wedges`: depth below the
+    length, kerf below the TIP's diameter, the exact bound for one central kerf; `wedge-fat`). A wedged tenon, straight or
+    tapered, builds as BODIES, never as view curves (`bodyTenons`, a straight one a cone of slope 0): a view curve has one
+    section and cannot carry a kerf; every "built as bodies" reader asks `bodyTenons`, never `taperedTenons` (Refine's reason
+    only). The kerf is `bodies.ts`' `roundKerf`, cut after every tenon (two convex slabs past the kerf bottom); its wood is
+    `roundKerfWood` (weight's one reader; never an unwedged twin, which would build by the view-curve path). Its wedge is
+    `wedges.ts`' (`wedgedRoundTenons`), as wide as the tenon at the kerf bottom; the grain note is `roundWedgeGrainRisks` over
+    THE rule `wedgesAcrossGrain` (a through hole in a solid part only). Every place that rebuilds a tenon carries the group
+    (`updateTenon`, Fit seat's `fitTop`); a turn or mirror needs no remap (a part-local dimension, no side).
 
 59. **A lean may be SQUARE-SET, and a square-set leg's level ends are COMPOUND miters** (splayed legs chunk 2c, schema 25; spec
     `2026-10-25-sloyd-square-set-legs-design.md` and its *Amended (build)* block). A square-set leg is tilted onto its slopes and
