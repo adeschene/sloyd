@@ -135,3 +135,10 @@ export function roundPinText(p: RoundPin, units: Units): string {
   return p.state === 'pinned' ? 'pinned' : p.state === 'drawbored' ? `drawbored ${formatLength(p.draw, units)}`
     : p.state === 'misaligned' ? "pins don't line up" : 'pinned on one side only';
 }
+
+/** `setRoundPin` refused (fu 1099 (d), round pins spec R7; drafts for the copy review): the drawbore's sentence shape. */
+export const roundPinRefused = (part: string, why: string) => `Can't pin ${part}: ${why}`;
+export const ROUND_PIN_NOT_SEATED = 'Seat the tenon in a socket first — a pin crosses both parts.';
+export const ROUND_PIN_REAMED_DRAW = 'a reamed joint takes a plain pin — set the draw to 0.';
+export const ROUND_PIN_SQUARE = "its pin can't be bored square to both parts here — a leaning part or a tilted socket can't take a pin yet.";
+export const ROUND_PIN_TWO_PLACES = "its linked joints would need the pin in two places — pin each joint where the other's pin lines up.";

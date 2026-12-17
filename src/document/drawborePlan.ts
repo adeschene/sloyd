@@ -28,7 +28,7 @@ export type DrawboreSpec = { diameter: number; at: number; draw: number; from: C
 
 /** Who OWNS a world part's stored features (inv 45): its Shape when it uses one, else its stored part (`storageKey`, every
  *  placement of one definition's part), else itself. Prefixed, so a Shape id never collides with a storage key. */
-const featureOwner = (doc: SloydDocument, b: Board): string =>
+export const featureOwner = (doc: SloydDocument, b: Board): string =>
   (b.shape !== undefined ? `shape:${b.shape}` : `part:${storageKey(doc, b.id) ?? b.id}`);
 
 /** `t` without its drawbore pin keys (a clear, and the base of a re-pin: a stale `pinOffset`, `pinSpacing` or `pinStagger` never
