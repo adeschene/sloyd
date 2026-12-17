@@ -1,5 +1,6 @@
 import type { Board, RoundTenon } from './types';
-import { shoulderAt, tenonFaults, tenonTip, type TenonFault, type TenonFeature } from './roundTenons';
+import { roundPinFaults, shoulderAt, tenonFaults, tenonTip, type RoundPinFault, type TenonFault, type TenonFeature } from './roundTenons';
+import type { RoundPin } from './tenonJoints';
 import { formatLength, imperialAt, isMetric, type Units } from '../units/length';
 import { holeLengthText, taperAngleText } from './holeText';
 
@@ -108,8 +109,29 @@ export function tenonDiameterText(t: Pick<RoundTenon, 'taper'>, v: number, units
 
 export function tenonLine(b: Board, t: RoundTenon, units: Units): string {
   const s = shoulderFromFarEnd(b, t);
-  const base = `${tenonDiameterText(t, t.diameter, units)} round tenon, ${formatLength(t.length, units)} long${tenonTaperWords(t, units)}${tenonWedgeWords(t, units)} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
-  const faults = tenonFaults(b, t);
+  const base = `${tenonDiameterText(t, t.diameter, units)} round tenon, ${formatLength(t.length, units)} long${tenonTaperWords(t, units)}${tenonWedgeWords(t, units)}${tenonPinWords(t, units)} — at the length ${t.end} end, shoulder ${formatLength(s, units)} from the other end`;
+  // The pin's own faults (fu 1099 (d), spec R5) after the tenon's: never a tenon fault, but named on the same line.
+  const faults = [...tenonFaults(b, t).map(tenonFaultText), ...roundPinFaults(b, t).map(roundPinFaultText)];
   if (faults.length === 0) return base;
-  return `${base} — check: ${tenonFaultText(faults[0]!)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
+  return `${base} — check: ${faults[0]!}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
+}
+
+/** A pinned tenon's words (fu 1099 (d), round pins spec R10, a draft for the copy review): `, bored for a <d> pin <a> from the
+ *  shoulder`; empty for an unpinned tenon. THE one home of the string (inv 19). */
+export function tenonPinWords(t: RoundTenon, units: Units): string {
+  if (t.pinDiameter === undefined || t.pinAt === undefined) return '';
+  return `, bored for a ${holeLengthText(t.pinDiameter, units, 'diameter')} pin ${formatLength(t.pinAt, units)} from the shoulder`;
+}
+
+/** A tenon pin fault's words (fu 1099 (d), spec R5; a draft for the copy review). */
+export function roundPinFaultText(f: RoundPinFault): string {
+  return f === 'leaves-tenon' ? "The pin's bore would run out of the tenon — move it along the tenon, or use a smaller pin."
+    : 'The pin is as wide as the tenon — use a smaller pin.';
+}
+
+/** A seated round joint's pin words (fu 1099 (d), spec R10; the rect `drawboreText`'s, with `pinned`): `pinned`, `drawbored
+ *  <draw>`, `pins don't line up` or `pinned on one side only`. */
+export function roundPinText(p: RoundPin, units: Units): string {
+  return p.state === 'pinned' ? 'pinned' : p.state === 'drawbored' ? `drawbored ${formatLength(p.draw, units)}`
+    : p.state === 'misaligned' ? "pins don't line up" : 'pinned on one side only';
 }
