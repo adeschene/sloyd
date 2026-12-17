@@ -1531,7 +1531,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A BRAD POINT (schema 63, fu 1081; spec `2026-12-14-sloyd-brad-point-design.md`) is the same field's second value,
     `point: 'brad'`**: a flat floor at `depth` with a centre spur, a cone D/4 across and D/4 long (nominal). Every rule about
     WHERE a point is used (`pointCandidate`, `pointHonoured`, `pointRefusal`, `honourPoints`, the Bottom select, the notes) is the
-    same for both bits. **`pointReach(row)` in `holes.ts` is the ONE reach** (`coneReach` for `true`, D/4 for `'brad'`), read by
+    same for both bits. **`pointReach(row)` in `holes.ts` is the ONE reach** (`coneReach` for `true`, at the row's `pointAngle`, 135° or 90°, else 118°, fu 1082, schema 71; D/4 for `'brad'`), read by
     `holeInstances` (`Hole.point`) and the bench line; a brad hole also carries `Hole.pointRadius` (D/8; never on a piece, dropped
     with `point` by `honourPoints`), and its point piece starts at that radius on the floor, so the floor between is an ANNULUS:
     the mesh draws it as a counterbore's step (index-aligned rings, then the spur's cone), the X-ray void caps it, and section,

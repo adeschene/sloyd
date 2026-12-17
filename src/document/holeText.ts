@@ -209,12 +209,12 @@ export function holeHeadText(r: HoleRow, units: Units): string | null {
  *  entering through an end cut's face (`cutEntry`, aprons spec §3.4) prints its depth from the cut face, the one the drill
  *  sets (`… deep from the end cut`); such a bore is headless. Without it, the text is byte for byte as before. `pointed`
  *  (pointed bottoms spec §5): the caller's `pointHonoured(board, r)` — a row alone cannot say whether it is cam-paired — and
- *  then `, pointed (tip …)` (a brad point's `, brad point (tip …)`, fu 1081) follows the depth: depth + pointReach rounded UP to the display grid (`ceilToTick`, a shop fraction
+ *  then `, pointed (tip …)` (a brad point's `, brad point (tip …)`, fu 1081; a stored twist angle's `, pointed 135° (tip …)`, fu 1082) follows the depth: depth + pointReach rounded UP to the display grid (`ceilToTick`, a shop fraction
  *  or whole mm), so the tip never reads shallower than it is. */
 export function holeSizeText(r: HoleRow, units: Units, inWood?: number, pointed = false): string {
   if (inWood !== undefined) return `${diameterText(r.diameter, units)} dia × ${depthText(inWood, units)} deep from the end cut`;
   const tip = pointed && r.depth !== 'through'
-    ? `, ${r.point === 'brad' ? 'brad point' : 'pointed'} (tip ${formatLength(ceilToTick(r.depth + pointReach(r), units), units)})` : '';
+    ? `, ${r.point === 'brad' ? 'brad point' : r.pointAngle !== undefined ? `pointed ${r.pointAngle}°` : 'pointed'} (tip ${formatLength(ceilToTick(r.depth + pointReach(r), units), units)})` : '';
   const size = `${diameterText(r.diameter, units)} dia × ${r.depth === 'through' ? 'through' : `${depthText(r.depth, units)} deep`}${tip}`;
   const head = holeHeadText(r, units);
   return head ? `${size}, ${head}` : size;

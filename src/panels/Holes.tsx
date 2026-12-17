@@ -81,12 +81,23 @@ function cleanTaper(r: HoleRow): HoleRow {
   return rest;
 }
 /** A point key is stored only as `true` or `'brad'` (pointed bottoms spec §3, brad-point spec §2): Flat patches it to
- *  undefined, and the row is written without the key. */
+ *  undefined, and the row is written without the key. (An undefined `pointAngle` the store drops itself: `pointAngled`, fu 1082.) */
 function cleanPoint(r: HoleRow): HoleRow {
   if (r.point !== undefined) return r;
   const { point: _p, ...rest } = r;
   return rest;
 }
+/** The Bottom select's value for a row, and the row's point keys for a value (bit angle spec §6, fu 1082, labels approved). */
+type BottomValue = 'flat' | 'pointed' | 'pointed135' | 'pointed90' | 'brad';
+const bottomValue = (r: Pick<HoleRow, 'point' | 'pointAngle'>): BottomValue =>
+  r.point === 'brad' ? 'brad' : r.point !== true ? 'flat' : r.pointAngle === 135 ? 'pointed135' : r.pointAngle === 90 ? 'pointed90' : 'pointed';
+const BOTTOM_KEYS: Record<BottomValue, Pick<HoleRow, 'point' | 'pointAngle'>> = {
+  flat: { point: undefined, pointAngle: undefined },
+  pointed: { point: true, pointAngle: undefined },
+  pointed135: { point: true, pointAngle: 135 },
+  pointed90: { point: true, pointAngle: 90 },
+  brad: { point: 'brad', pointAngle: undefined },
+};
 /** The note on a row whose stored point is not used (pointed bottoms spec §6): kept, ignored, never dropped. */
 /** fu 1083: the note under a row whose stored point is not used, one per `pointRefusal` reason (wording approved 2026-12-14). */
 const POINT_UNUSED: Record<PointRefusal, string> = {
@@ -328,10 +339,12 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
         {honoured && (
           <div className="field">
             <label htmlFor={`hole-bottom-${row.id}`}>Bottom</label>
-            <select id={`hole-bottom-${row.id}`} className="input" value={row.point === 'brad' ? 'brad' : row.point ? 'pointed' : 'flat'}
-              onChange={(e) => set({ point: e.target.value === 'pointed' ? true : e.target.value === 'brad' ? 'brad' : undefined })}>
+            <select id={`hole-bottom-${row.id}`} className="input" value={bottomValue(row)}
+              onChange={(e) => set(BOTTOM_KEYS[e.target.value as BottomValue])}>
               <option value="flat">Flat</option>
-              <option value="pointed">Pointed (twist bit)</option>
+              <option value="pointed">Pointed (twist bit, 118°)</option>
+              <option value="pointed135">Pointed (split point, 135°)</option>
+              <option value="pointed90">Pointed (spotting bit, 90°)</option>
               <option value="brad">Brad point</option>
             </select>
           </div>

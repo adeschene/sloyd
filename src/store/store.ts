@@ -74,7 +74,7 @@ import { camPairRows } from '../document/camBolt';
 import { boltHardwarePlan, boltRelinkPlan, withBoltDeclarations } from '../document/boltHardware';
 import type { BiscuitSize } from '../document/types';
 import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, materialKind } from '../document/types';
-import { copyHoleRow, headProblem, holeTouchesBox, openPlain, sameHoleRow, taperPlain, validTaper } from '../document/holes';
+import { copyHoleRow, headProblem, holeTouchesBox, openPlain, sameHoleRow, taperPlain, validPointAngle, validTaper } from '../document/holes';
 import { honouredHoles } from '../document/holeFaults';
 import { withinTiltBound } from '../document/holeTilt';
 import { pruneMaterials, upsertMaterials, materialUses, validateCustomMaterial, pickerLibrary, catalogOf } from '../document/materials';
@@ -155,6 +155,21 @@ export const TAPER_BOUND = 'A taper must be between 0° and 20°.';
 /** A row's taper refusal, or null: absent or 0 (stored as no key) is straight; anything else must be `validTaper` on a `taperPlain` row. */
 const taperRefusal = (r: Omit<HoleRow, 'id'>): string | null => (r.taper === undefined || r.taper === 0 ? null
   : !validTaper(r.taper) ? TAPER_BOUND : !taperPlain(r) ? TAPER_NOT_PLAIN : null);
+/** Bit angle spec §5 (fu 1082), verbatim (approved 2026-12-17): a `pointAngle` that is not 135 or 90, or one beside a point that is
+ *  not a twist point (the loader drops a stray one). */
+const POINT_ANGLE_NOT_TWIST = 'Only a twist-bit point takes a point angle.';
+/**
+ * A row's point angle as the store writes it (bit angle spec §5): `next` unchanged when it has none (an undefined key removed)
+ * or a legal one beside `point: true`; with the angle CLEARED when the stored row `cur` had that angle and the edit makes the
+ * point flat or brad (the angle goes with the twist point, as a plug with its counterbore); else the refusal.
+ */
+function pointAngled<R extends Omit<HoleRow, 'id'>>(next: R, cur: HoleRow | undefined): R | string {
+  const { pointAngle, ...rest } = next;
+  if (pointAngle === undefined) return rest as R;
+  if (validPointAngle(pointAngle) && next.point === true) return next;
+  if (cur?.pointAngle !== undefined && pointAngle === cur.pointAngle && next.point !== true) return rest as R;
+  return POINT_ANGLE_NOT_TWIST;
+}
 /** Whether a row's `open` key would be refused: anything but `true`, or `true` on a row that is not `openPlain`. */
 const openRefused = (r: Omit<HoleRow, 'id'>): boolean => r.open !== undefined && (r.open !== true || !openPlain(r));
 /** The plug wood refusal (plug wood spec §3, fu 1084), verbatim (approved). */
@@ -3419,10 +3434,12 @@ export const useStore = create<StoreState>((set, get) => {
         if (openRefused(r)) return HOLE_OPEN_NOT_PLAIN;
         const tapered = taperRefusal(r);
         if (tapered) return tapered;
-        const p = plugged(r, undefined, catalogOf(get().doc).ids);
+        const angled = pointAngled(r, undefined);
+        if (typeof angled === 'string') return angled;
+        const p = plugged(angled, undefined, catalogOf(get().doc).ids);
         if (typeof p === 'string') return p;
       }
-      const added = rows.map((r) => ({ ...storedHead(storedTilt(copyHoleRow(plugged(r, undefined, catalogOf(get().doc).ids) as HoleRow))), id: nextId() }));
+      const added = rows.map((r) => ({ ...storedHead(storedTilt(copyHoleRow(plugged(pointAngled(r, undefined) as typeof r, undefined, catalogOf(get().doc).ids) as HoleRow))), id: nextId() }));
       const zone = holesZoneRefusal(get().doc, board, added); // dovetails spec §3.6
       if (zone) return zone;
       const slot = slotRefusal(get().doc, board, { ...board, holes: [...board.holes, ...added] }); // splined miters spec §4
@@ -3465,7 +3482,9 @@ export const useStore = create<StoreState>((set, get) => {
         if (openRefused(next)) return HOLE_OPEN_NOT_PLAIN;
         const tapered = taperRefusal(next);
         if (tapered) return tapered;
-        const plug = plugged(next, cur, catalogOf(get().doc).ids);
+        const angled = pointAngled(next, cur);
+        if (typeof angled === 'string') return angled;
+        const plug = plugged(angled, cur, catalogOf(get().doc).ids);
         if (typeof plug === 'string') return plug;
         const after: HoleRow = { ...storedHead(storedTilt(copyHoleRow(plug as HoleRow))), id: rowId };
         if (!sameHoleRow(cur, after)) changed.set(rowId, after); // a no-op edit pushes no undo entry (invariant 4)

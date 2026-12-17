@@ -13,7 +13,7 @@ export { acrossOf };
 export const HOLE_FIELDS = {
   face: true, from: true, diameter: true, depth: true, along: true, alongFrom: true,
   station: true, count: true, pitch: true, acrossFrom: true, inset: true, tiltAlong: true, tiltAcross: true,
-  head: true, headDiameter: true, headDepth: true, headAngle: true, point: true, plug: true, plugMaterial: true,
+  head: true, headDiameter: true, headDepth: true, headAngle: true, point: true, pointAngle: true, plug: true, plugMaterial: true,
   exitHead: true, exitHeadDiameter: true, exitHeadDepth: true, exitPlug: true, open: true, taper: true,
 } as const satisfies Record<Exclude<keyof HoleRow, 'id'>, true>;
 
@@ -33,16 +33,23 @@ export function holeRowValues(r: Omit<HoleRow, 'id'>): (string | number)[] {
   for (const k of HOLE_KEYS) {
     const v = r[k];
     if (v === undefined) continue;
-    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open' || k === 'taper') out.push(k);
+    if (k === 'tiltAlong' || k === 'tiltAcross' || k === 'head' || k === 'headDiameter' || k === 'headDepth' || k === 'headAngle' || k === 'point' || k === 'pointAngle' || k === 'plug' || k === 'plugMaterial' || k === 'exitHead' || k === 'exitHeadDiameter' || k === 'exitHeadDepth' || k === 'exitPlug' || k === 'open' || k === 'taper') out.push(k);
     out.push(k === 'pitch' && r.count === 1 ? 0 : v === true ? 1 : v);
   }
   return out;
 }
 
-/** A twist bit's point (pointed bottoms spec §4): the cone's axial reach past the full-diameter depth, `r / tan 59°` (118°
- *  included). The ONE home of that formula. */
-function coneReach(diameter: number): number {
-  return diameter / 2 / Math.tan((59 * Math.PI) / 180);
+/** A twist bit's point angle when the row stores none (pointed bottoms spec §4; bit angle spec §2, fu 1082). */
+const TWIST_ANGLE = 118;
+/** Whether `x` is a storable point angle (bit angle spec §2, fu 1082): 135 or 90; 118° is the absent key, never stored. */
+export function validPointAngle(x: unknown): x is 135 | 90 {
+  return x === 135 || x === 90;
+}
+
+/** A twist bit's point (pointed bottoms spec §4): the cone's axial reach past the full-diameter depth, `r / tan(angle / 2)`
+ *  (118° included unless the row stores another, fu 1082). The ONE home of that formula. */
+function coneReach(diameter: number, angle: number): number {
+  return diameter / 2 / Math.tan((angle / 2) * Math.PI / 180);
 }
 
 /** Open holes spec §3 (fu 331): a row that may be open at the edge: no tilt, no head (hence no exit head), no point. The ONE
@@ -78,8 +85,8 @@ export function pointCandidate(r: Pick<HoleRow, 'point' | 'depth'>): boolean {
 const SPUR = 0.25;
 /** The point's axial reach past the full-diameter depth (brad-point spec §4): the twist cone's `coneReach`, or a brad
  *  point's spur, D/4. The ONE reach every reader takes. 0 for a flat row. */
-export function pointReach(r: Pick<HoleRow, 'point' | 'diameter'>): number {
-  return r.point === 'brad' ? r.diameter * SPUR : r.point === true ? coneReach(r.diameter) : 0;
+export function pointReach(r: Pick<HoleRow, 'point' | 'pointAngle' | 'diameter'>): number {
+  return r.point === 'brad' ? r.diameter * SPUR : r.point === true ? coneReach(r.diameter, r.pointAngle ?? TWIST_ANGLE) : 0;
 }
 /** A brad-point spur's base radius (D/8), or null for a twist bit's cone (which starts at the bore's radius). */
 function spurRadius(r: Pick<HoleRow, 'point' | 'diameter'>): number | null {
