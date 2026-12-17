@@ -1,4 +1,4 @@
-import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
+import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RectTenon, RoundTenon, Span } from './types';
 import { camGroove, coneSilhouettes, farRadius, HOLE_EPS, headsMeet, holeRing, tiltedHole, type CamGroove, type Hole } from './holes';
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
@@ -12,6 +12,7 @@ import { angleCutsThatRemoveStock, keptHalfSpace, throughOf } from './angleCuts'
 import { angleLine } from './angleText';
 import { curveOutline, spanOf, squareSpan, twiceArea, uvDims } from './curves';
 import { builtTenons, endCutOf, kerfTheta, shoulderAt, tenonSlope, tenonTip } from './roundTenons';
+import { builtRectTenons, hasHaunch, kerfBottomPlane, kerfSlabs, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { curveLineEntries } from './curveText';
 import { DRAWING_CURVE_TOLERANCE, DRAWING_CURVE_SEGMENTS_MAX } from './curveDrawing';
 import { fingerSets, type FingerSet } from './boxJoints';
@@ -293,6 +294,82 @@ export interface DiagramTenon {
   kerf?: [number, number][][];
 }
 
+/**
+ * A rect tenon drawn in a view (fu 1104, rect tenon diagram spec §4): polylines in the view's (h, v) board inches. `lines`
+ * are drawn solid, `hidden` dashed (absent when empty). On its END view: the section ring (closed; a stadium on a round-ended
+ * tenon), a haunch's strip (closed) and each kerf wall across the thickness, clipped to the ring. On a SIDE view, the slice at
+ * the tenon's centre in depth (`tipStations`' convention): the shoulder line across the part, the two cheeks from the
+ * shoulder to the tip, and on a thickness view a haunch's step and each kerf's slot (solid); on a width view each kerf's
+ * bottom (hidden). Only a tenon that builds is drawn.
+ */
+interface DiagramRectTenon { end: 'min' | 'max'; lines: [number, number][][]; hidden?: [number, number][][] }
+
+/** A rect tenon's lines in one view (fu 1104, spec §4), from `rectTenons.ts`' own planes and spans. `t` builds. */
+function rectTenonLines(b: Board, t: RectTenon, v: Pick<DiagramView, 'face' | 'horizontal' | 'vertical'>): DiagramRectTenon {
+  const hi = DIMENSION_ORDER.indexOf(v.horizontal), vi = DIMENSION_ORDER.indexOf(v.vertical);
+  const at = (p: readonly number[]): [number, number] => [p[hi]!, p[vi]!];
+  const s = sectionOf(b, t);
+  const slabs = kerfSlabs(b, t);
+  const gaps = slabs.slice(1).map((q, i): [number, number] => [slabs[i]![1], q[0]]);   // the kerfs, between slabs
+  const lines: [number, number][][] = [];
+  const hidden: [number, number][][] = [];
+  const strip = hasHaunch(t) && t.haunchInset !== undefined && t.haunchLength !== undefined
+    ? (t.haunchFrom === 'min' ? { outer: t.haunchInset, inner: s.width[0] } : { outer: b.width - t.haunchInset, inner: s.width[1] })
+    : null;
+  if (v.face === 'length') {
+    const ring = tenonSectionRing(b, t);
+    lines.push([...ring, ring[0]!].map(([y, z]) => at([0, y, z])));
+    if (strip) {
+      const [y0, y1] = strip.outer < strip.inner ? [strip.outer, strip.inner] : [strip.inner, strip.outer];
+      const [z0, z1] = s.thickness;
+      lines.push(([[y0, z0], [y1, z0], [y1, z1], [y0, z1], [y0, z0]] as const).map(([y, z]) => at([0, y, z])));
+    }
+    // Each kerf wall across the section at its width, clipped to the ring (exact for the faceted stadium too).
+    for (const y of gaps.flat()) {
+      const zs: number[] = [];
+      ring.forEach((a, i) => {
+        const q = ring[(i + 1) % ring.length]!;
+        if (a[0] === q[0]) { if (a[0] === y) zs.push(a[1], q[1]); return; }
+        if ((a[0] - y) * (q[0] - y) <= 0) zs.push(a[1] + ((y - a[0]) / (q[0] - a[0])) * (q[1] - a[1]));
+      });
+      if (zs.length > 0) lines.push([at([0, y, Math.min(...zs)]), at([0, y, Math.max(...zs)])]);
+    }
+    return { end: t.end, lines };
+  }
+  const sh = shoulderPlane(b, t)!;
+  const u = t.end === 'max' ? 1 : -1;
+  const di = 3 - vi;
+  const span = (i: number) => (i === 1 ? s.width : s.thickness);
+  const m = (span(di)[0] + span(di)[1]) / 2;
+  // The point at (vertical = vv, depth = dd) on a plane, board-local; `shift` moves it along the length.
+  const on = (pl: { n: readonly number[]; d: number }, vv: number, dd: number, shift = 0): number[] => {
+    const p = [0, 0, 0];
+    p[vi] = vv; p[di] = dd;
+    p[0] = -(pl.n[1]! * p[1]! + pl.n[2]! * p[2]! + pl.d) / pl.n[0]! + shift;
+    return p;
+  };
+  lines.push([at(on(sh, 0, m)), at(on(sh, b[v.vertical], m))]);
+  for (const a of span(vi)) lines.push([at(on(sh, a, m)), at(on(sh, a, m, u * t.length))]);
+  if (v.face === 'thickness' && strip) {
+    const k = u * t.haunchLength!;
+    lines.push([at(on(sh, strip.outer, m)), at(on(sh, strip.outer, m, k))]);
+    lines.push([at(on(sh, strip.outer, m, k)), at(on(sh, strip.inner, m, k))]);
+  }
+  const bottom = gaps.length > 0 ? kerfBottomPlane(b, t) : null;
+  if (bottom) {
+    for (const [lo, hiY] of gaps) {
+      if (v.face === 'thickness') {
+        for (const y of [lo, hiY]) lines.push([at(on(bottom, y, m)), at(on(sh, y, m, u * t.length))]);
+        lines.push([at(on(bottom, lo, m)), at(on(bottom, hiY, m))]);
+      } else {
+        const c = (lo + hiY) / 2;
+        hidden.push([at(on(bottom, s.thickness[0], c)), at(on(bottom, s.thickness[1], c))]);
+      }
+    }
+  }
+  return hidden.length > 0 ? { end: t.end, lines, hidden } : { end: t.end, lines };
+}
+
 /** Stations sampled along a TAPERED tenon's kerf edge in a side view (fu 1099 (i)): its reach is not linear in the length. */
 const KERF_EDGE_POINTS = 16;
 
@@ -479,6 +556,9 @@ export interface DiagramView {
   /** Round tenons drawn here (round tenons spec §8): on the tenon's own end view and every side view. Present only on a
    *  tenoned part's view, so every other part's views are byte for byte as they were (diagramIdentity). */
   tenons?: DiagramTenon[];
+  /** Rect tenons drawn here (fu 1104, rect tenon diagram spec §4): on the tenon's own end view and every side view. Present
+   *  only on a view with one, so a part without a built rect tenon keeps exactly its keys. */
+  rectTenons?: DiagramRectTenon[];
 }
 
 const capitalise = (d: Dimension): string => d[0].toUpperCase() + d.slice(1);
@@ -669,6 +749,9 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   // (below), only when none exists.
   const tenons = builtTenons(stored);
   for (const t of tenons) ensure('length', t.end);
+  // Rect tenons (fu 1104, spec §4): the round tenons' rule, each opening its own END view here.
+  const rects = builtRectTenons(stored);
+  for (const t of rects) ensure('length', t.end);
 
   // Angle cuts: each wedge is drawn in EVERY view whose face is the cut's through dimension (spec §4.3,
   // "each face view where a slope shows"), and only the min-side view is opened when neither side exists.
@@ -729,7 +812,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   }
   // A tenoned part with no side view opens the thickness view (the band precedent), so it always shows its shoulder —
   // after every feature has opened its views and before the holes and curves are drawn into them.
-  if (tenons.length > 0 && ![...views.values()].some((v) => v.face !== 'length')) ensure('thickness', 'min');
+  if ((tenons.length > 0 || rects.length > 0) && ![...views.values()].some((v) => v.face !== 'length')) ensure('thickness', 'min');
   // A banded part's marks ride on every thickness view, so one is opened when there is none (edge banding 2, Q1) — here, with
   // the tenon's, so the holes and curves below are drawn into it like any other view (code review R9: opened after them, it
   // carried the band marks but not a hole's depth box or note). Nothing between here and the band marks opens a view, so the
@@ -1044,6 +1127,14 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
           ...(t.taper !== undefined ? { taper: { slope: tenonSlope(t), tip: tenonTip(t) } } : {}),
           ...(kerf ? { kerf } : {}) };
       });
+    }
+  }
+
+  // Rect tenons drawn (fu 1104, spec §4): on each tenon's own end view and on every side view.
+  if (rects.length > 0) {
+    for (const v of views.values()) {
+      const here = rects.filter((t) => v.face !== 'length' || v.from === t.end);
+      if (here.length > 0) v.rectTenons = here.map((t) => rectTenonLines(stored, t, v));
     }
   }
 
