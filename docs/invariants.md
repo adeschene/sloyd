@@ -2537,7 +2537,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     surface by `roundMouthOnSurface`, the true saddle mouths, fu 1110 (a); an oblique bore keeps the `Hole` contract, its bit along
     the pin, and its mouths are moved ALONG THE BORE, fu 1106) and is judged ONLY by `roundPinFaults` (`leaves-tenon`: within the
     tenon's reach, a wedge's kerf and a mitered tip read at the bore's two mouth points, an oblique pin by its extent along the axis,
-    `R·|tan tilt| + r·cos tilt`; `too-wide`); the socket's is `socketPinHole`, judged ONLY by `socketPinFaults` (`socketPins.ts`:
+    `R·|tan tilt| + r / cos tilt` (fu 1106's final review: `r·cos tilt` under-counted it), and at a cut tip by its two mouth rims
+    carried onto the round surface and tested against the end plane; `too-wide`); the socket's is `socketPinHole`, judged ONLY by `socketPinFaults` (`socketPins.ts`:
     `not-plain`, `bad-axis`, `leaves-socket` (on a tilted socket by the pin's extent `r / sin θ` along the bit), `too-wide`,
     `stops-short` (a stopped pin must reach `socketPinFarWall` + one pin diameter), `breaks-out` (`MIN_PIN_SKIN` past its tip),
     `meets`; `tilted` retired by fu 1106; `meets` reads a tenon pin's bore on the same part too, round or rect, fu 1110 (c)). Two tenons in one world socket row refuse a pin in words
