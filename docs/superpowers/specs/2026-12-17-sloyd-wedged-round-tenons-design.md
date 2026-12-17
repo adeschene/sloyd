@@ -68,8 +68,9 @@ A faulted tenon draws no kerf and gets no wedge (as rect: `builtTenons`).
 
 `boardBodies` cuts the kerf: the tenon's bodies split by the two kerf planes from the tip back to the kerf bottom (a plane
 `wedgeDepth` back from the tip, square to the axis). Each piece stays convex (inv 48: a slab of a convex body between planes is
-convex). The kerf is drawn as cut in the viewport, sections, Plans and the part diagram through the ONE geometry path; the
-exact round-tenon curves (`tenonViewCurves`, fu 1101/1099 (g) smoothing) get the kerf's straight lines where it opens.
+convex). The kerf is drawn as cut in the viewport, sections and Plans through the ONE geometry path (a wedged tenon builds as
+bodies, never as view curves: `bodyTenons`). AS BUILT: the cut-list PART DIAGRAM draws no kerf, as it draws none for a wedged rect
+tenon; its bench line names it (corrected 2026-12-17 after the final review; residue).
 Seating (`seatedIn`) reads the tenon's numbers, not its bodies: unchanged. Overlap reads a round-tenoned part's REAL bodies
 (`designCheck.ts`), where the kerf is air: it can only shrink an overlap, never make one. The cone smoothing (`coneFacetOf`,
 `tenonSurfaceNormal`, fu 1099 (g)/1101) must not take a kerf face for a cone facet: a test.

@@ -13,4 +13,15 @@ storage in pairs (Front right with Back left).
 | Wedge spreads along → The thickness | stored `thickness`; the note `This wedge spreads across Seat's grain and could split it — turn it to spread along the grain, or check Seat's grain.` | pass |
 | Top view | the kerf opens on the two wedged tips, not on the other two (`/tmp/claude-chrome-screenshots-5GJ744/screenshot-1797489537638-39.png`) | pass |
 
-5/5 PASS. The look is the user's eye.
+Second project `fu 1099b wedged straight tenons check` (LEFT on dev): the same stool with STRAIGHT 1" tenons (no taper), a
+1-1/4" deep, 1/8" kerf on Front right (and its linked Back left), spread `width` — the straight wedged tenon now builds as bodies
+(`bodyTenons`), a path only tapered tenons took before.
+
+| Check | Expected | Result |
+|---|---|---|
+| Plans, plan view and exploded view | the wedged tips show the kerf's two lines, the unwedged ones a plain circle; every tenon outline drawn, no stray line (`/tmp/claude-chrome-screenshots-5GJ744/screenshot-1797490374479-40.png`, `…-41.png`, `…-42.png`) | pass |
+| Section, Front, at 4.83" (through the front legs' tenons) | the kerf slot opens in Front right's tenon through the seat, Front left's is solid (`/tmp/claude-chrome-screenshots-5GJ744/screenshot-1797490439803-43.png`) | pass |
+
+7/7 PASS. The look is the user's eye. Measured on this splayed fixture: the leg's section sits rotated in plan, so the default
+spread (the width) runs 33.5° off the seat's grain and the other choice 123.5° off; neither puts the kerf square to the grain
+(residue, fu 1099 (b)).
