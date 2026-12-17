@@ -3,6 +3,7 @@ import { IMPERIAL } from '../units/length';
 import { createBoard } from './document';
 import { buildDiagrams } from './diagram';
 import type { Board, HoleRow, RoundTenon } from './types';
+import { builtTenons } from './roundTenons';
 
 // fu 1099 (i) (diagram kerf spec §4): a wedged round tenon's kerf on the cut-list part diagram. A 2 x 2 x 20 leg, a 1" tenon
 // 3" long at its max end (shoulder 17), one 1/8" kerf 2" deep (bottom at 18).
@@ -82,5 +83,50 @@ describe('a wedged round tenon\'s kerf on the part diagram (fu 1099 (i))', () =>
     const { wedges: _a, wedgeDepth: _b, wedgeKerf: _c, wedgeSpread: _d, ...plain } = T;
     const b = createBoard({ id: 'leg', name: 'Leg', length: 20, width: 2, thickness: 2, tenons: [plain] });
     for (const v of buildDiagrams(b, IMPERIAL)) expect(Object.keys(v.tenons![0]!), v.key).toEqual(['end', 'diameter', 'shoulder']);
+  });
+});
+
+describe('a kerf edge stops at a mitered end (fu 1099 (i), spec §4)', () => {
+  // The round tenons spec's mitered tip: depth 0.25 → 0.75 across the width at the max end, so the miter meets the axis 0.5 in,
+  // the shoulder at 16.5 and the kerf bottom at 17.5.
+  const miter = { id: 'm', kind: 'miter' as const, face: 'length' as const, from: 'max' as const, along: 'width' as const,
+    alongFrom: 'min' as const, points: [[0, 0.25], [2, 0.75]] as [[number, number], [number, number]] };
+  const depth = (wd: number) => 0.25 + 0.25 * wd;
+
+  it('a mitered end, the kerf edge-on (θ = 0): each edge stops at the miter', () => {
+    near(kerfIn(leg({}, { angleCuts: [miter] }), 'thickness|min'),
+      [[[17.5, 15 / 16], [17.5, 17 / 16]], [[17.5, 15 / 16], [20 - depth(15 / 16), 15 / 16]], [[17.5, 17 / 16], [20 - depth(17 / 16), 17 / 16]]]);
+  });
+
+  it('a mitered end, the kerf facing the width view: both edges stop where the miter meets width 1', () => {
+    near(kerfIn(leg({}, { angleCuts: [miter], holes: [bore] }), 'width|min'), side(17.5, 19.5, 0.5));
+  });
+
+  it('the extreme point\'s depth: a turned kerf\'s edge stops where ITS point (off the centre in depth) meets the miter', () => {
+    const m = w * sn + s0 * c;
+    const off = w * c - s0 * sn;   // the high edge's point's width offset (its depth in this view)
+    near(kerfIn(leg({ wedgeAngle: 30 }, { angleCuts: [miter], holes: [bore] }), 'width|min'),
+      [[[17.5, 1 - m], [17.5, 1 + m]], [[17.5, 1 - m], [20 - depth(1 - off), 1 - m]], [[17.5, 1 + m], [20 - depth(1 + off), 1 + m]]], 9);
+  });
+
+  it('a tapered tenon on a mitered end: 16 stations from the bottom to the miter', () => {
+    const got = kerfIn(leg({ taper: 6 }, { angleCuts: [miter] }), 'thickness|min')!;
+    [[1 - w, -1], [1 + w, 1]].forEach(([v, sg], i) => {
+      const stop = 20 - depth(v!);
+      const xs = Array.from({ length: 16 }, (_, j) => 17.5 + ((stop - 17.5) * j) / 15);
+      near([got[i + 1]!], [xs.map((x) => [x, 1 + sg! * w])], 9);
+    });
+  });
+
+  it('an edge that does not reach past the kerf bottom is left out', () => {
+    const steep = { ...miter, points: [[0, 0], [2, 2]] as [[number, number], [number, number]] };
+    const b = leg({ wedgeDepth: 0.25, wedgeSpread: 'thickness' }, { angleCuts: [steep] });
+    expect(builtTenons(b)).toHaveLength(1);
+    // Shoulder 20 − 1 − 3 = 16, bottom 18.75; the high edge (width 1.5) would stop at 18.5, the low one (width 0.5) at 19.5.
+    near(kerfIn(b, 'thickness|min'), [[[18.75, 0.5], [18.75, 1.5]], [[18.75, 0.5], [19.5, 0.5]]]);
+  });
+
+  it('a square end is unchanged', () => {
+    near(kerfIn(leg(), 'thickness|min'), side(18, 20, w));
   });
 });

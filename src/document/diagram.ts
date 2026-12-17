@@ -322,15 +322,50 @@ function tenonKerf(b: Board, t: RoundTenon, face: Dimension, vertical: Dimension
   // A side view: l the view's vertical as a unit vector in (width, thickness); the slab |n·q| ≤ w inside the disc of radius ρ
   // reaches m(ρ) along l.
   const l: [number, number] = vertical === 'width' ? [1, 0] : [0, 1];
-  const nl = Math.abs(n[0] * l[0] + n[1] * l[1]), kl = Math.abs(k[0] * l[0] + k[1] * l[1]);
+  const snl = n[0] * l[0] + n[1] * l[1], skl = k[0] * l[0] + k[1] * l[1];
+  const nl = Math.abs(snl), kl = Math.abs(skl);
   const m = (r: number) => (r * nl <= w ? r : w * nl + half(r) * kl);
+  // The section point (about the centre) that reaches m(ρ) on the `sg` side: ρ·l when the whole radius lies in the slab, else
+  // where a wall meets the circle. Its depth coordinate is not 0 then, and a mitered end's stop depends on it.
+  const reach = (r: number, sg: number): [number, number] => {
+    if (r * nl <= w) return [sg * r * l[0], sg * r * l[1]];
+    const a = w * Math.sign(snl), z = half(r) * Math.sign(skl);
+    return [sg * (a * n[0] + z * k[0]), sg * (a * n[1] + z * k[1])];
+  };
   const c = b[vertical] / 2;
-  const stop = t.end === 'max' ? b.length : 0;
+  const end = t.end === 'max' ? b.length : 0;
+  // Where an edge stops: the part's end, or on a mitered end where its reach point meets the end's plane (wood on n·p + d ≥ 0),
+  // by bisection (ρ under a square root makes it nonlinear). Null when the plane already passes the kerf bottom there.
+  const cut = endCutOf(b, t.end);
+  const plane = cut && cut !== 'other' ? keptHalfSpace(b, cut) : null;
+  const stopOf = (sg: number): number | null => {
+    if (!plane) return end;
+    const f = (x: number) => {
+      const q = reach(rho(x), sg);
+      return plane.n[0] * x + plane.n[1] * (b.width / 2 + q[0]) + plane.n[2] * (b.thickness / 2 + q[1]) + plane.d;
+    };
+    if (f(xb) < 0) return null;
+    if (f(end) >= 0) return end;
+    let lo = xb, hi = end;
+    for (let i = 0; i < 60; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (f(mid) >= 0) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  };
   const count = slope === 0 ? 2 : KERF_EDGE_POINTS;
-  const xs = Array.from({ length: count }, (_, i) => xb + ((stop - xb) * i) / (count - 1));
-  const edge = (sg: number): [number, number][] => xs.map((x) => [x, c + sg * m(rho(x))]);
+  const edge = (sg: number): [number, number][] | null => {
+    const stop = stopOf(sg);
+    if (stop === null) return null;
+    return Array.from({ length: count }, (_, i) => xb + ((stop - xb) * i) / (count - 1)).map((x) => [x, c + sg * m(rho(x))]);
+  };
   const mb = m(rho(xb));
-  return [[[xb, c - mb], [xb, c + mb]], edge(-1), edge(1)];
+  const out: [number, number][][] = [[[xb, c - mb], [xb, c + mb]]];
+  for (const sg of [-1, 1]) {
+    const e = edge(sg);
+    if (e) out.push(e);
+  }
+  return out;
 }
 
 /** A side view's tip stations for a tenon on a mitered end (`DiagramTenon.tip`): each side's generator against the miter's
