@@ -16,11 +16,37 @@ import { EPS } from './tolerance';
  */
 export const TENON_FIELDS = {
   end: true, diameter: true, length: true, depth: true, taper: true,
-  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeMaterial: true, wedgeFat: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, wedgeSpread: true, wedgeAngle: true, wedgeMaterial: true, wedgeFat: true,
 } as const satisfies Record<Exclude<keyof RoundTenon, 'id'>, true>;
 
 const TENON_KEYS = Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[];
 const REQUIRED: ReadonlySet<string> = new Set(['end', 'diameter', 'length']);
+
+/**
+ * The kerf's normal angle about the tenon's axis in RADIANS (fu 1099 (h), spec §4): in (width, thickness) section coordinates the
+ * normal sits at θ = `wedgeAngle` from +width when the kerf spreads `width`, and at θ = `wedgeAngle` + 90° when it spreads
+ * `thickness`. Needs `wedgeSpread` (a tenon without a wedge has no kerf). Module-private until `bodies.ts` imports it (Task 3).
+ */
+function kerfTheta(t: Pick<RoundTenon, 'wedgeSpread' | 'wedgeAngle'>): number {
+  return ((t.wedgeAngle ?? 0) + (t.wedgeSpread === 'thickness' ? 90 : 0)) * Math.PI / 180;
+}
+
+/** Reduce degrees into (-90, 90] (a kerf is a line: θ and θ + 180° are one). */
+const lineDeg = (d: number): number => { const r = ((d + 90) % 180 + 180) % 180 - 90; return r === -90 ? 90 : r; };
+
+/**
+ * Fold any kerf direction (a spread and a finite angle in degrees) to its ONE stored form: the angle in (-45°, 45°] about
+ * whichever spread it is nearest, rounded to 0.1°, and no `wedgeAngle` key when |angle| < 0.05 (fu 1099 (h), spec §4: absent is
+ * never 0). Width 45 and thickness -45 are one kerf; exactly one of the two spreads has it in (-45, 45], so no tie rule.
+ */
+export function foldKerf(spread: 'width' | 'thickness', angle: number): { wedgeSpread: 'width' | 'thickness'; wedgeAngle?: number } {
+  // Degrees from the radians θ, snapped to 1e-9 so a boundary (45°) survives the round trip exactly.
+  const deg = Math.round(lineDeg(kerfTheta({ wedgeSpread: spread, wedgeAngle: angle }) * 180 / Math.PI) * 1e9) / 1e9;
+  const onWidth = deg > -45 && deg <= 45;
+  const wedgeSpread = onWidth ? 'width' : 'thickness';
+  const a = Math.round(lineDeg(onWidth ? deg : deg - 90) * 10) / 10;
+  return Math.abs(a) < 0.05 ? { wedgeSpread } : { wedgeSpread, wedgeAngle: a === 0 ? 0 : a };
+}
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
 export function tenonValues(t: Omit<RoundTenon, 'id'>): string {
