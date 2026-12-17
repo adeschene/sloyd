@@ -32,7 +32,8 @@ describe('fu 1111: the round pin words', () => {
 
   it('D5, D6: no field the user cannot reach, no promise of a later feature', () => {
     expect(ROUND_PIN_REAMED_DRAW).toBe('a reamed joint takes no draw.');
-    expect(ROUND_PIN_SQUARE).toBe("a pin can't be bored square to both parts here — a leaning part or a tilted socket takes no pin.");
+    // fu 1106 (K1): the leaning-part refusal is gone; its successor is a DRAFT for the next copy review (K12).
+    expect(ROUND_PIN_SQUARE).toBe('the pin would run too nearly along the socket to cross it — bore it from another side.');
   });
 
   it('E3, E6: the socket faults (E4, `tilted`, retired by fu 1106)', () => {

@@ -151,7 +151,10 @@ export const ROUND_PIN_PEG_NOT_SOLID = 'Pegs are split or ripped from solid wood
 // fu 1111 D5: the Draw field is hidden on a reamed joint, so the words name no field.
 export const ROUND_PIN_REAMED_DRAW = 'a reamed joint takes no draw.';
 // fu 1111 D6: no "yet" (fu 1106, pins through tilted sockets, is open and ask-first).
-export const ROUND_PIN_SQUARE = "a pin can't be bored square to both parts here — a leaning part or a tilted socket takes no pin.";
+/** K1's successor (fu 1106, staked pins spec K1; a draft for the copy review, K12): the pin would run within 45° of the socket. */
+export const ROUND_PIN_SQUARE = "the pin would run too nearly along the socket to cross it — bore it from another side.";
+/** An oblique pin takes no draw (fu 1106, K8; a draft for the copy review, K12). */
+export const ROUND_PIN_OBLIQUE_DRAW = "a pin bored at an angle to the tenon takes no draw.";
 export const ROUND_PIN_TWO_PLACES = "its linked joints would need the pin in two places — pin each joint where the other's pin lines up.";
 
 /** The Pin block's words on a seated round tenon (fu 1099 (d), round pins spec R7; reviewed in fu 1111). `at`: from the face of the
