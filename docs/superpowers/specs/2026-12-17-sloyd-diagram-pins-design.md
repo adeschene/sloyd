@@ -30,12 +30,16 @@ A drawbore pin's bore is bored at the bench, but no part diagram shows it: the c
 
 - Gate: only when the stored part has a pinned rect tenon (`rectTenons` with `pinDiameter`) or a pinned mortise
   (`pinDiameter`), call `pinHoles(stored)`; otherwise nothing changes.
-- View opening: after the hole rows' and mortises' entry views (so existing views keep their order), each pin opens
-  `${h.axis}|${h.dir > 0 ? 'min' : 'max'}` (its entry face; tenon: thickness from its min cheek; mortise: its `pinFrom`).
+- View opening: after the hole rows' and mortises' entry views, each pin opens `${h.axis}|${h.dir > 0 ? 'min' : 'max'}` (its
+  entry face; tenon: thickness from its min cheek; mortise: its `pinFrom`). (Amended in the build: `buildDiagrams` sorts its
+  views by face, then min before max, at the end, so a new view takes its sorted place; no existing view moves relative to
+  another.)
 - Drawing: the entry view gets the circle; a THROUGH pin's exit view gets its circle when that view exists; every other view
   gets the depth box, as `buildDiagrams` draws a hole row's. A stopped mortise pin draws its blind box. A pair is two
   instances (index 0, 1). Only what `pinHoles` returns is drawn (clean pins on built tenons), so no new decider.
-- Keys: `row: 'pin:<feature id>'`, `index` the bore's; no `mark` (no hole note), so `holeNotes` is unchanged.
+- Keys: `row: 'pin:<feature id>'`, `index` the bore's. No hole note: the notes pass reads `board.holes` only (amended in the
+  build: a guard against marking pins was dead, its mutation survived, and was removed). A view a pin opens still carries the
+  note of any hole ROW whose depth box it draws (a row's own rule).
 - No cam mate, head, point, taper or tilt applies to a drawn pin (a tilted mortise pin is a `mortisePinFaults` fault and is
   not drawn); the plain-bore branches are the ones taken.
 
