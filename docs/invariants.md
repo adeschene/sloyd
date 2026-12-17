@@ -2533,7 +2533,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     kerf and a mitered tip read at the bore's two mouth points; `too-wide`); the socket's is `socketPinHole`, judged ONLY by
     `socketPinFaults` (`socketPins.ts`: `not-plain`, `tilted`, `bad-axis`, `leaves-socket`, `too-wide`, `meets`; `meets` reads a
     tenon pin's bore on the same part too, round or rect, fu 1110 (c)). Two tenons in one world socket row refuse a pin in words
-    that name the other (`ROUND_PIN_SHARED_SOCKET`, fu 1110 (b)).
+    that name the other (`ROUND_PIN_SHARED_SOCKET`, fu 1110 (b)). A pinned or drawbored round joint's PEG (fu 1108, schema 75) is
+    derived in `pegsOf` (`pegs.ts`, one per joint, never stored), of the socket row's `pegMaterial` (a solid wood, written by
+    `roundPinPlan` on every member row) else the socketed part's wood.
     **PROHIBITION: never judge a pin fault inside `tenonFaults`, `holeFaults` or `seatedIn`.** A pin never unseats, faults or reshapes its joint;
     a faulted pin is not gathered (`pinHoles`) and is noted in the part's line. The joint's pin is `roundPin` (`tenonJoints.ts`),
     measured in the WORLD: `pinned` (coaxial), `drawbored` (straight tenons only, the socket's bore `0 < draw ≤ MAX_DRAW` (1/8")
