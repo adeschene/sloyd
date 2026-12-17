@@ -3,14 +3,14 @@ import { holeFaults } from './holeFaults';
 import type { V3 } from './angleCuts';
 import { depthAt } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
-import { builtTenons, endCutOf, hasRoundPin, roundPinFaults, roundPinHole, sameTenon, shoulderAt, tenonAt, tenonSlope } from './roundTenons';
+import { builtTenons, endCutOf, hasRoundPin, isOblique, roundPinFaults, roundPinHole, sameTenon, shoulderAt, tenonAt, tenonSlope } from './roundTenons';
 import { socketPinFaults, socketPinHole } from './socketPins';
 import { hasSocketPin, type Hole } from './holes';
 import { boreAlongAxis, boreEnds, partAxis } from './legSockets';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { camRowIds } from './camBolt';
-import { cross, dot, sub } from './vec';
+import { cross, dot, scale, sub } from './vec';
 import { EPS } from './tolerance';
 
 /**
@@ -269,16 +269,23 @@ export function roundPin(a: Board, t: RoundTenon, b: Board, row: HoleRow): Round
   const td = worldBit(a, th), sd = worldBit(b, sh);
   const c = cross(td, sd);
   if (Math.hypot(c[0]!, c[1]!, c[2]!) > EPS) return { state: 'misaligned' };
-  // The tenon's pin centre (on its axis line) to the socket's, in the world: along the outward axis it is the draw; square to both
-  // the axis and the pins it must vanish.
-  const out = outward(a, t);
+  // Between the bore LINES (fu 1106, staked pins spec K4): the offset from the tenon's line to the socket's, square to the
+  // (parallel) bores; along the outward axis, made square to the bores, it is the draw; across it, it must vanish. A square pin's
+  // bores are square to the axis, so this is the offset between the mouth centres exactly as before.
+  const out0 = outward(a, t);
   const tc = toWorld(a, { length: th.centre[0], width: th.centre[1], thickness: th.centre[2] });
   const sc = toWorld(b, { length: sh.centre[0], width: sh.centre[1], thickness: sh.centre[2] });
-  const v = sub(sc, tc);
+  const v0 = sub(sc, tc);
+  const v = sub(v0, scale(td, dot(v0, td)));
+  const o = sub(out0, scale(td, dot(out0, td)));
+  const ol = Math.hypot(o[0]!, o[1]!, o[2]!);
+  const out = scale(o, 1 / ol);
   const draw = dot(v, out);
   const across = cross(out, td);
   if (Math.abs(dot(v, across)) > COAXIAL) return { state: 'misaligned' };
   if (Math.abs(draw) <= EPS) return { state: 'pinned' };
+  // An OBLIQUE joint takes no draw (K8): aligned or misaligned.
+  if (isOblique(t)) return { state: 'misaligned' };
   if (t.taper === undefined && draw > EPS && draw <= MAX_DRAW + EPS) return { state: 'drawbored', draw };
   return { state: 'misaligned' };
 }
