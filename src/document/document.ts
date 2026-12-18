@@ -49,7 +49,7 @@ export { HOLE_COUNT_MAX, HOLE_EPS, headReach, acrossOf, axialOffset, bodyPlanes,
 export type { Hole, HeadKind, Plane } from './holes';
 export { isTilted, retilt, tiltDegrees, withinTiltBound } from './holeTilt';
 
-export { boredDiameter, boredTaper, legsUnder, orphanSockets, staleSocketOf, socketStale } from './legSockets';
+export { boredDiameter, boredTaper, deadSockets, legsUnder, orphanSockets, SOCKET_DEAD, staleSocketOf, socketStale } from './legSockets';
 export { CURVE_EPS, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, curveValues, uvDims, curveOutline, localSegments, arcChords, curveFaults, archCurve, archFields, bowCurve, bowFields, cornerCurve, cornerFields, deriveCurveKind, curveAs, curveKindChoice, defaultArch, defaultNotch, defaultBow, defaultCorner, defaultCorners } from './curves';
 export type { P2, LocalArc, CurveKindChoice } from './curves';
 export { DEFAULT_PROFILE_EDGE, PROFILE_EDGES, PROFILE_KINDS, defaultProfile, profileAsymmetric, profileFields, profileOf, profileFromFields, profileToFields, geometryBoard } from './profiles';

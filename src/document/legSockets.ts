@@ -34,6 +34,11 @@ const EPS = 1e-9;
 
 /** Copy (verbatim, Global Constraints): a leg's socket no longer lies on its axis (a later lean edit, resize or move). */
 export const socketStale = (leg: string) => `${leg}'s socket no longer follows its leg — Bore leg sockets again.`;
+/** Copy (draft, fu 1121, the user's eye): a row of the shape Bore leg sockets writes that no leg stands in (`deadSockets`). */
+export const SOCKET_DEAD = 'No leg stands in this socket. Delete it if the build no longer needs it.';
+/** Copy (draft, fu 1121): Bore leg sockets' result when its press leaves such rows. */
+export const socketsDeadNote = (n: number) =>
+  n === 1 ? '1 old socket serves no leg: see its note in Holes.' : `${n} old sockets serve no leg: see their notes in Holes.`;
 /** Copy (verbatim): the seat's copies (placements and Shape users) would store different sockets. */
 export const socketsDisagree = (names: readonly string[]) =>
   `Its copies stand over different legs (${names.join(', ')}) — make them match, or make this part unique first.`;
@@ -428,6 +433,68 @@ export function orphanSockets(seat: Board, legs: readonly Board[]): Map<string, 
     if (needing.filter((m) => fits.get(m.leg.id)!.includes(row)).length === 1) out.set(n.leg.id, row);
   }
   return out;
+}
+
+/**
+ * fu 1121 (dead sockets spec): `seat`'s rows that no leg stands in, by id (`seat` a WORLD part of `doc`, as the Holes panel's).
+ * A row counts when, in EVERY world copy of the seat's storage (its Shape's users, or its definition's placements: `socketPlan`'s
+ * copy rule; final review 1: a copy over no legs must not call a live socket of another copy dead), ALL hold:
+ * - it has the shape `socketRow` writes: a single headless TILTED THROUGH bore entering at `rowEntry` (as `isSocketOf` and
+ *   `staleSocketOf` read), so a blind, headed or square bore is never one;
+ * - no leg under the copy waits to re-bore into it (`staleSocketOf`, `orphanSockets`): those have the per-leg stale note, and
+ *   Bore leg sockets replaces them in place;
+ * - no leaning part anywhere in the world is seated along it (`isSocketOf`; a leg slid down its own axis still is);
+ * - no leaning part with NO socket of its own in the copy runs PARALLEL to it with its axis meeting the copy's underside (a
+ *   down-facing level face, inside its plan polygon): a seat raised clear of its legs, which `legsUnder` no longer finds (final
+ *   review 2, Claude's call: lower it, not delete). A seated leg vouches for no other row, so a bench's deleted leg's socket and
+ *   a hand-bored hole parallel to a seated leg are still named.
+ * Asked only of a part that does not lean (the panel's Bore leg sockets gate). Read by the Holes row note (SOCKET_DEAD) and by
+ * the store's press note (`socketsDeadNote`). A hand-bored angled through hole along no leg counts too: the note states a fact
+ * and deletes nothing (spec, call 2).
+ */
+export function deadSockets(doc: SloydDocument, seat: Board, world?: readonly Board[]): Set<string> {
+  // Final review 3: most parts have no socket-shaped row; answer before any world walk.
+  if (socketShaped(seat).length === 0) return new Set();
+  const w = world ?? worldParts(doc);
+  const key = storageKey(doc, seat.id);
+  const copies = w.filter((c) => (seat.shape !== undefined ? c.shape === seat.shape : storageKey(doc, c.id) === key));
+  const leaning = w.flatMap((b) => { const ax = legAxis(b); return ax ? [{ b, ax }] : []; });
+  const sets = (copies.length > 0 ? copies : [seat]).map((c) => deadIn(c, w, leaning));
+  return new Set([...sets[0]!].filter((id) => sets.every((s) => s.has(id))));
+}
+
+/** The socket-shaped rows (`deadSockets`' first test): single, headless, through, entering at `rowEntry`, tilted. */
+function socketShaped(seat: Board): HoleRow[] {
+  return seat.holes.filter((r) => {
+    const e = rowEntry(seat, r);
+    return r.count === 1 && r.depth === 'through' && r.head === undefined && r.face === e.face && r.from === e.from && isTilted(r);
+  });
+}
+
+/** One copy's dead rows (`deadSockets`, every clause but the copies'). */
+function deadIn(c: Board, world: readonly Board[], leaning: readonly { b: Board; ax: WorldAxis }[]): Set<string> {
+  const legs = legsUnder(world, c);
+  const waiting = new Set<string>();
+  for (const leg of legs) {
+    const s = staleSocketOf(c, leg);
+    if (s) waiting.add(s.id);
+  }
+  for (const r of orphanSockets(c, legs).values()) waiting.add(r.id);
+  const downs = levelFaces(c).filter((f) => !f.up);
+  const others = leaning.filter((l) => l.b.id !== c.id);
+  // A leaning part whose axis meets one of the copy's down-facing level faces inside its plan polygon stands under it.
+  // Only a leaning part with NO socket of its own in this copy may vouch for a parallel row (advisor, after the final review: a
+  // seated leg vouching for its parallel neighbours hid a bench's deleted leg's socket and a parallel hand-bored hole).
+  const below = others.filter(({ b, ax }) => !c.holes.some((r) => isSocketOf(c, r, b)) && Math.abs(ax.u[1]) > EPS && downs.some((f) => {
+    const t = (f.y - ax.p[1]) / ax.u[1];
+    return inConvex(f.poly, [ax.p[0] + t * ax.u[0], ax.p[2] + t * ax.u[2]]);
+  }));
+  return new Set(socketShaped(c).filter((r) => {
+    if (waiting.has(r.id) || others.some(({ b }) => isSocketOf(c, r, b))) return false;
+    const [m, f] = boreEnds(c, r);
+    const dir = unit(sub(f, m));
+    return !below.some(({ ax }) => norm(cross(dir, ax.u)) <= EPS);
+  }).map((r) => r.id));
 }
 
 /** One copy's outcome: its new world rows (placeholder ids for new sockets), the legs it bores, its first fault, and every

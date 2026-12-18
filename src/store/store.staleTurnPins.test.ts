@@ -141,7 +141,7 @@ describe('T2: all four legs pinned, a stale quarter turn: every pin stays where 
   }
 });
 
-describe('T3: the three-legged stool, a stale turn: no old row pairs, the new rows take the pins', () => {
+describe('T3: the three-legged stool, a stale turn: no old row pairs, the new rows take the pins; the press names the old rows (fu 1121)', () => {
   for (const rot of [90, 180, 270]) {
     it(`${rot}°: every leg pinned on a new row, stopped, its tenon's pin unchanged; the old rows untouched (non-goal)`, () => {
       load(STOOL3);
@@ -150,7 +150,8 @@ describe('T3: the three-legged stool, a stale turn: no old row pairs, the new ro
       const LEGS3 = ['Leg 1', 'Leg 2', 'Leg 3'];
       const old = seatOf(d0).holes;
       load(stale(d0, rot));
-      press();
+      // fu 1121: the old rows stay (non-goal: the button deletes none), and its note now counts them.
+      expect(s().boreLegSockets(seatId(), 1, true)).toEqual({ note: '3 old sockets serve no leg: see their notes in Holes.' });
       const after = s().doc;
       expect(byState(after)).toEqual(LEGS3.map((n) => [n, 'pinned']));
       for (const n of LEGS3) {
