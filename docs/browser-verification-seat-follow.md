@@ -15,6 +15,7 @@ fitted tenons 1-3/4" (Leg 1) and 1-23/32" (Legs 2, 3).
 | 2 | Undo once, then Redo | Undo: the stool exactly as before (1-1/2", tenons 1-3/4" / 1-23/32", all pinned); Redo: row 1's state | pass |
 | 3 | Seat Width 16" → 17" (Leg 1's pinned edge moves away) | Leg 1 pinned at the side's stop, 6-1/16" (the figure fu 1118's button reached); Legs 2, 3 unchanged; no note | pass |
 | 4 | Seat Length 16" → 17" (Leg 3's end moves away) | Leg 3 pinned at its side's stop, 5-1/2" → 6-1/2"; Legs 1, 2 unchanged; no note | pass |
+| 5 | After the final review's fix (`31065778`) and a reload: Seat Thickness 1-3/4" → 2" | one undo entry; all three socketed and `pinned`, tenons re-fitted 1/4" longer, pin places and stops unchanged; no note | pass |
 
 Seen, as in fu 1118's check (Bore leg sockets' own re-expression of a re-paired socket): Leg 1's seat row reads from the width side
 (`5-3/8" from the width max side, 7-15/16" in from the length min end … 50.8° sightline`), the same hole.
