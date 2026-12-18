@@ -51,6 +51,9 @@ now judges each against the other followed rows' new places, dropping one faulti
 every faulting one, so two that meet only each other lose one), `socketed` kept in `legsUnder` order. Also found at build: a
 turned seat's rows store their pin side in the seat's OWN frame, so the kept side faced another way in the room (refused at 270°,
 silently a quarter turn off at 90°); `followSocketPins` maps it to the face now facing the same world way (`turnedSide`).
+Found in the browser check (row 5, `a66704c1`): the remap must cover every re-bored pin row of the turned part BEFORE any re-pin;
+one at a time, a closure of linked legs (one pin) was planned from a remapped row and an old one and refused ("the pin in two
+places"), so a half turn left the three-legged stool's linked legs misaligned.
 
 **D2. Paths.** `updateBoards` (the Position fields, the Turn select; its `follows` gate gains `position`, `rotation`,
 `mirrored`) and `translateBoards` (the Move tool's commit, `moveGroupTo` outside a gesture) call `followLegs` in their own
