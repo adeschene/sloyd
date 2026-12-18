@@ -4075,7 +4075,7 @@ export const useStore = create<StoreState>((set, get) => {
       // fu 1120 (a): a re-seated stale joint takes its pin from its LEG (`staleLegPins`), also when the re-bore changed nothing
       // (Q1 (b): a stale half turn leaves every leg seated); then fu 1118: every pinned joint the re-bore touched is re-pinned,
       // kept on the leg (`followSocketPins`). One edit.
-      const next = followSocketPins(before, staleLegPins(before, r?.doc ?? before));
+      const next = followSocketPins(before, staleLegPins(before, r?.doc ?? before, seatId));
       if (next !== before) {
         edit(() => next);
         // Inv 24: a bore swallows the lattice points in its mouth, and a fitted leg's length and ends move its points.

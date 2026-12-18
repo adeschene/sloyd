@@ -8,7 +8,7 @@ import { isSocketOf, socketPlan, staleSocketOf } from '../document/legSockets';
 import { builtTenons, tenonsOf } from '../document/roundTenons';
 import { socketPinFarWall } from '../document/socketPins';
 import { roundPin, tenonJoints } from '../document/tenonJoints';
-import { roundPinPlan, roundPinView, staleLegPins, type RoundPinSpec } from '../document/roundPinPlan';
+import { followSocketPins, roundPinPlan, roundPinView, type RoundPinSpec } from '../document/roundPinPlan';
 import { useStore } from './store';
 import { axisFrame } from '../document/geometry';
 
@@ -214,14 +214,30 @@ describe('T6: Q1 (b), a stale half turn with one leg pinned: every leg still sea
 });
 
 describe('T7: nothing pinned', () => {
-  it('a stale quarter turn of an unpinned stool: the pass returns the re-bore itself', () => {
-    const d0 = bore(stoolDocument());
-    const st = stale(d0, 90);
+  it('a stale quarter turn of an unpinned stool: the button\'s document is exactly the re-bore\'s (fu 1118\'s follow on socketDoc\'s)', () => {
+    const st = stale(bore(stoolDocument()), 90);
     load(st);
     press();
-    const after = s().doc;
-    expect(staleLegPins(st, after)).toBe(after);
-    expect(staleLegPins(d0, d0)).toBe(d0);
+    expect(s().doc).toEqual(followSocketPins(st, bore(st)));
+    expect(s().past).toHaveLength(1);
+  });
+});
+
+describe('scope (final review, Important 1): the pass touches only the pressed seat', () => {
+  it('two stools: Q1 (b)\'s stool B beside an unpinned, bored stool A; pressing Bore on Seat A changes nothing; on Seat B mends B', () => {
+    let d = lonePin();
+    d = stale(d, 180);
+    const a = bore(stoolDocument());
+    const extra = world(a).map(({ shape: _s, ...b }) => ({ ...b, id: `${b.id}_A`, name: `${b.name} A`, position: [b.position[0] + 200, b.position[1], b.position[2]] as Board['position'] }));
+    d = { ...d, boards: [...d.boards, ...extra] };
+    load(d);
+    const seatA = world(d).find((b) => b.name === 'Seat A')!;
+    expect(s().boreLegSockets(seatA.id, 1, true)).toBeNull();
+    expect(s().doc).toBe(d);
+    expect(s().past).toHaveLength(0);
+    press();
+    expect(byState(s().doc)).toEqual([['Front right', 'pinned']]);
+    expect(world(s().doc).find((b) => b.name === 'Seat A')).toEqual(seatA);
   });
 });
 

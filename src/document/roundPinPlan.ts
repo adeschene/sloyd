@@ -394,8 +394,12 @@ function legAt(f: ReturnType<typeof frameOf>, tenonPinAt: number): number {
  *   is not a candidate's; then each spec through `repinOne` (fu 1113 P4, P5 (A)), a joint already pinned skipped.
  * Returns `after` itself when nothing changed.
  */
-export function staleLegPins(before: SloydDocument, after: SloydDocument): SloydDocument {
+export function staleLegPins(before: SloydDocument, after: SloydDocument, seatId: string): SloydDocument {
   const w0 = worldParts(before);
+  // Only the pressed seat, and a copy of it whose rows the re-bore rewrote (final review, Important 1: a pin on ANOTHER seat is
+  // not the button's to touch, and a press that changes nothing writes nothing, inv 4).
+  const rows0 = new Map(w0.map((b) => [b.id, b.holes]));
+  const ours = (b: Board) => b.id === seatId || (rows0.has(b.id) && rows0.get(b.id) !== b.holes);
   const j0 = tenonJoints(flatDocument(before));
   const legKey = (aId: string, tenon: string) => `${aId}\u0000${tenon}`;
   const seated0 = new Map<string, { tp: boolean; sp: boolean; seat: string }>();
@@ -406,7 +410,7 @@ export function staleLegPins(before: SloydDocument, after: SloydDocument): Sloyd
     const t = tenonsOf(a).find((x) => x.id === j.tenon)!, r = b.holes.find((x) => x.id === j.row)!;
     const tp = hasRoundPin(t), sp = hasSocketPin(r);
     seated0.set(legKey(a.id, j.tenon), { tp, sp, seat: b.id });
-    if (tp !== sp) (kinds.get(b.id) ?? kinds.set(b.id, new Set()).get(b.id)!).add(tp ? 't' : 'r');
+    if (tp !== sp && b.id === seatId) (kinds.get(b.id) ?? kinds.set(b.id, new Set()).get(b.id)!).add(tp ? 't' : 'r');
     if (tp) underPinnedTenon.add(legKey(b.id, r.id));
   }
   const signed = new Set([...kinds].filter(([, k]) => k.size === 2).map(([id]) => id));
@@ -415,6 +419,7 @@ export function staleLegPins(before: SloydDocument, after: SloydDocument): Sloyd
   for (const b of w0) pool.set(b.id, b.holes.filter((r) => hasSocketPin(r) && !underPinnedTenon.has(legKey(b.id, r.id))));
   const w1 = worldParts(after);
   const candidates = tenonJoints(flatDocument(after)).filter((j) => {
+    if (!ours(w1[j.b]!)) return false;
     const was = seated0.get(legKey(w1[j.a]!.id, j.tenon));
     return was === undefined || (signed.has(was.seat) && was.tp !== was.sp);
   });
