@@ -305,6 +305,10 @@ describe('the printed-line solvers (fu 1122 D6, design E1)', () => {
     // from inside the socket's air (thickness 0.5) to 1.0: wholly inside
     expect(cavitySpan(pin, [p[0], p[1], 0.5], [p[0], p[1], 1])).toEqual([0, 1]);
     expect(cavitySpan(pin, [12, 0.5, 0], [12, 0.5, 1.5])).toBeNull();
+    // past the blind socket's bottom (width 1.0625): the infinite cylinder's roots are no wall
+    expect(cavitySpan(pin, [10, 1.2, 0], [10, 1.2, 1.5])).toBeNull();
+    // above the mouth plane (width < 0): none either
+    expect(cavitySpan(pin, [10, -0.1, 0], [10, -0.1, 1.5])).toBeNull();
   });
 
   it('boreSpan: the square socket\'s wall line through the pin\'s axis is in the bore 2r long, its ends on the pin', () => {
