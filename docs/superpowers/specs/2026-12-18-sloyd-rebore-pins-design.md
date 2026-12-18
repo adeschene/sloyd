@@ -70,8 +70,8 @@ deeper past the tenon (no fault; untouched, as today). Rung pins through Fit the
 
 ## Tests (TDD; mutate each)
 
-1. Thickness 1-1/2" → 1-3/4", then `boreLegSockets` → the pinned closure reads `pinned`; each tenon's pin keys byte for byte
-   as before (D4); one undo returns the post-edit document. Mutate: no re-pin call → `misaligned`; `at` from the row → the
+1. Thickness 1-1/2" → 1-3/4", then `boreLegSockets` → the pinned closure reads `pinned`; each tenon's pin keys as before (D4; amended
+   at build: `pinAt` exact, `pinTurn`/`pinTilt` to 1e-9, the writer recomputes them); one undo returns the post-edit document. Mutate: no re-pin call → `misaligned`; `at` from the row → the
    tenon's keys change.
 2. Width +1", then Bore again → Front right pinned with the side's stop (P4). Mutate: no fallback → misaligned.
 3. D2: a joint seated and misaligned before the button keeps its keys; a joint whose row the re-bore did not touch keeps
