@@ -4,7 +4,7 @@ import { partGeometry } from './bodies';
 import { socketPinFaults } from './socketPins';
 import { mortisePinFaults } from './mortises';
 import { holeRing, radiusAlong, type Hole } from './holes';
-import { withCrossings } from './pinCrossings';
+import { WINDOW_HALF, withCrossings } from './pinCrossings';
 import type { Board, HoleRow, Mortise } from './types';
 import type { V3 } from './angleCuts';
 
@@ -189,5 +189,17 @@ describe('the guard: no crossing unless every generator pierces both walls insid
     const r = withCrossings([pin], [shape]);
     expect(r.holes[0]).toBe(pin);
     expect(r.mortises[0]).toBe(shape);
+  });
+
+  it('a pin nearly as wide as its socket (windows past WINDOW_HALF) is left as it was', () => {
+    // two columns of 48 are 15°: WINDOW_HALF is 75°. r/R = 0.37/0.375 ≈ 0.987: the loop's sides asin 0.987 ≈ 80.6° from its
+    // centre, past it
+    expect(WINDOW_HALF).toBeCloseTo((75 * Math.PI) / 180, 12);
+    const b = leg({ pinDiameter: 0.74, depth: 1.25 });
+    expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
+    expect(pinOf(b, 's').crossing).toBeUndefined();
+    expect('windows' in sockOf(b, 's')).toBe(false);
+    // r/R = 0.8 (≈53°) is within it
+    expect(pinOf(leg({ pinDiameter: 0.6, depth: 1.25 }), 's').crossing).toBeDefined();
   });
 });

@@ -1,5 +1,5 @@
 import type { V3 } from './angleCuts';
-import { HOLE_EPS, holeRing, radiusAlong, tiltedHole, type Hole } from './holes';
+import { HOLE_EPS, HOLE_SEGMENTS, holeRing, radiusAlong, tiltedHole, type Hole } from './holes';
 import type { MortiseShape } from './mortises';
 
 /**
@@ -94,7 +94,25 @@ function socketLoops(pin: Hole, sock: Hole): { entry: V3[]; exit: V3[] } | null 
     if (!inside(q1) || !inside(q2)) return null;
     entry.push(q1); exit.push(q2);
   }
+  // The windows must fit the socket's unrolled wall (the viewport's `windowWall`): each loop within WINDOW_HALF of its own
+  // centre direction about the bit, so with a column's margin either side the two windows never meet round the back.
+  if (!fits(entry, sock, b) || !fits(exit, sock, b)) return null;
   return { entry, exit };
+}
+
+/** Radians: the most a socket window's loop may reach about the socket's bit from its own centre direction, a right angle less
+ *  two columns of the wall's `HOLE_SEGMENTS` (the window's margin column each side, `windowWall`): 75°, so r/R up to sin 75° ≈ 0.966
+ *  on a pin square to its socket. Past it the pin and its socket are drawn as before (whole), together. */
+export const WINDOW_HALF = Math.PI / 2 - (2 * 2 * Math.PI) / HOLE_SEGMENTS;
+function fits(loop: readonly V3[], sock: Hole, b: V3): boolean {
+  const pick: V3 = Math.abs(b[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const d0 = dot(pick, b);
+  const e1 = unit([pick[0] - d0 * b[0], pick[1] - d0 * b[1], pick[2] - d0 * b[2]]);
+  const e2: V3 = [b[1] * e1[2] - b[2] * e1[1], b[2] * e1[0] - b[0] * e1[2], b[0] * e1[1] - b[1] * e1[0]];
+  const angle = (q: readonly number[]) => { const w = sub(q, sock.centre); return Math.atan2(dot(w, e2), dot(w, e1)); };
+  const g = [0, 1, 2].map((i) => loop.reduce((t, q) => t + q[i]!, 0) / loop.length);
+  const phi = angle(g);
+  return loop.every((q) => { let t = angle(q) - phi; while (t <= -Math.PI) t += 2 * Math.PI; while (t > Math.PI) t -= 2 * Math.PI; return Math.abs(t) < WINDOW_HALF; });
 }
 
 /**

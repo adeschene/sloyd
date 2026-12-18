@@ -27,13 +27,21 @@ const MORTISE: Mortise = {
 };
 const mortised = (m: Partial<Mortise> = {}): Board => createBoard({ id: 'leg', name: 'Leg', length: 20, width: 1.5, thickness: 1.5, mortises: [{ ...MORTISE, ...m } as Mortise] });
 
-const SOCKETS: [string, Board][] = [
+const SOCKETS: [string, Board, number?][] = [
   ['square, through pin', leg()],
   ['square, stopped pin', leg({ pinDepth: 1.4 })],
   ['square, from max', leg({ pinFrom: 'max' })],
   ['tilted (staked seat), through pin', seat()],
   ['tilted, stopped pin', seat({ pinDepth: 6 })],
   ['reamed', leg({ taper: 4 })],
+  // r/R = 1/2: the loop's sides at exactly ±30° = 4 columns of 48 from its centre (the cam window's measured case): loop
+  // vertices ON column lines, collinear in 3D with that column's top and far vertices
+  ['square, r/R = 1/2', leg({ diameter: 0.5 })],
+  // a wide pin, r/R = 0.8: windows of ±53° plus their margins, nearly meeting round the back
+  // The walls are flat facets of curved surfaces, so they cross by a hair at the loop; here the window's long triangles reach
+  // 0.0023" into the pin's true bore (measured 2026-12-18; 0.0017" past its 48-gon facets): held to 1/256", a quarter of the
+  // 1/64" the inch fields show. Every other case is held to 1e-3.
+  ['square, r/R = 0.8', leg({ pinDiameter: 0.6, pinAt: 0.5, depth: 1.25 }), 1 / 256],
 ];
 const MORTISES: [string, Board][] = [
   ['plain', mortised()],
@@ -41,6 +49,10 @@ const MORTISES: [string, Board][] = [
   ['stopped', mortised({ pinDepth: 1.25 })],
   ['round-ended', mortised({ ends: 'round', long: 2.5 })],
   ['stepped', mortised({ haunchSide: 'max', haunchLong: 0.5, haunchDepth: 0.25 })],
+  // the pin 0.2 in from the mouth (spans 0.075–0.325): its loop straddles the L's split diagonal F–K (mouth corner at the far
+  // end, length 9, to the step floor's inner corner, length 11 at depth 1/4: depth 1/8 under the pin), so only the merged L
+  // can hold the window
+  ['stepped, pin near the mouth', mortised({ haunchSide: 'max', haunchLong: 0.5, haunchDepth: 0.25, pinAt: 0.2 })],
   ['a pair', mortised({ pinSpacing: 1 })],
   ['a staggered pair', mortised({ pinSpacing: 1, pinStagger: 0.25, depth: 1.25 })],
   ['through', mortised({ through: true })],
@@ -67,14 +79,14 @@ function areaIn(b: Board, p: Float32Array, f: (q: V) => boolean): number {
 }
 const unit = (p: readonly number[]): V => { const l = Math.hypot(p[0]!, p[1]!, p[2]!); return [p[0]! / l, p[1]! / l, p[2]! / l]; };
 /** Strictly inside a bore's air (1e-3 in from its true wall and its ends: a chord between two wall vertices sags inside it). */
-function inBore(h: Hole): (q: V) => boolean {
+function inBore(h: Hole, tol = 1e-3): (q: V) => boolean {
   const b = unit(h.bit);
   const len = h.through ? h.reach * Math.hypot(...h.bit) : h.depth;
   return (q) => {
     const w = [q[0] - h.centre[0], q[1] - h.centre[1], q[2] - h.centre[2]];
     const s = w[0]! * b[0] + w[1]! * b[1] + w[2]! * b[2];
     const r = Math.hypot(w[0]! - s * b[0], w[1]! - s * b[1], w[2]! - s * b[2]);
-    return s > 1e-3 && s < len - 1e-3 && r < radiusAlong(h, s) - 1e-3;
+    return s > tol && s < len - tol && r < radiusAlong(h, s) - tol;
   };
 }
 
@@ -101,7 +113,7 @@ function unmatchedEdges(board: Board): number {
 }
 
 describe('a socket pin (D2, D3)', () => {
-  for (const [name, b] of SOCKETS) {
+  for (const [name, b, tol] of SOCKETS) {
     it(`${name}: the pin's wall none in the socket's air, the socket's wall none in the pin's bore, watertight`, () => {
       expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
       const { holes, bodies } = partGeometry(b);
@@ -109,8 +121,8 @@ describe('a socket pin (D2, D3)', () => {
       expect(pin.crossing).toBeDefined();
       const checks = stockChecks(b);
       const pm = holeMesh(b, pin, bodies, checks).positions; const sm = holeMesh(b, sock, bodies, checks).positions;
-      expect(areaIn(b, pm, inBore(sock))).toBe(0);
-      expect(areaIn(b, sm, inBore(pin))).toBe(0);
+      expect(areaIn(b, pm, inBore(sock, tol))).toBe(0);
+      expect(areaIn(b, sm, inBore(pin, tol))).toBe(0);
       // and the walls are still there: the pin's over the wood on both sides, the socket's around the windows
       expect(areaIn(b, pm, (q) => !inBore(sock)(q))).toBeGreaterThan(0.1);
       expect(unmatchedEdges(b)).toBe(0);
@@ -141,6 +153,15 @@ describe('a mortise pin (D2, D4)', () => {
       expect(unmatchedEdges(b)).toBe(0);
     });
   }
+});
+
+describe('past WINDOW_HALF (fu 1122): a pin nearly as wide as its socket is drawn as before, its socket whole, watertight', () => {
+  it('r/R ≈ 0.987', () => {
+    const b = leg({ pinDiameter: 0.74, depth: 1.25 });
+    expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
+    expect(partGeometry(b).holes.find((h) => h.row === 'pin:s')!.crossing).toBeUndefined();
+    expect(unmatchedEdges(b)).toBe(0);
+  });
 });
 
 describe('byte identity: a cavity no pin crosses is drawn as on master (hashes taken on master e8955e49, 2026-12-18)', () => {
