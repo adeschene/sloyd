@@ -1,6 +1,6 @@
 # Seat paths that skip the follow (fu 1120 (b)) — short design
 
-**Status:** DRAFT 2026-12-18 (the user: "Yes, go ahead": measure fu 1120 (b)'s four paths, then a short design). Awaiting review.
+**Status:** APPROVED 2026-12-18 (the user: "Yes, go ahead, use your best judgement"; fu 1123 filed as proposed). Plan: `docs/superpowers/plans/2026-12-18-sloyd-seat-paths-plan.md`.
 
 ## Intent
 
