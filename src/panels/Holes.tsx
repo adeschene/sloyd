@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, HOLE_OPEN_NOT_PLAIN, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, TAPER_BOUND, TAPER_NOT_PLAIN, headRefusal } from '../store/store';
 import { formatLength, isMetric, type Units } from '../units/length';
-import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultBoltAndNut, exitDefault, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, boredTaper, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
+import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultBoltAndNut, exitDefault, defaultCamLock, defaultCamBoltBore, displayNames, boredDiameter, boredTaper, deadSockets, headReach, holeFaults, isTilted, legsUnder, orphanSockets, retilt, SOCKET_DEAD, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
 import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { camFloorRefusal, curveWord, distinctFaults, edgeName, endWord as end, faceOptionText, faultKey as key, headsRunText, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED, HINGE_LINK_LABEL, HINGE_LINK_NEW, HINGE_LINK_NONE, hingeLinkTo, boltFitText, boltUseLabel } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
@@ -155,7 +155,7 @@ function TakesBlock({ board, row, types, set, library }: { board: Board; row: Ho
   );
 }
 
-function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; library: readonly HardwareType[] }) {
+function HoleRowView({ board, row, library, dead = false }: { board: Board; row: HoleRow; library: readonly HardwareType[]; dead?: boolean }) {
   const units = useStore((s) => s.doc.units);
   // Diameter and Every read as a hole is specified (spec R7), through the bench line's own formatter (holeText.ts).
   const diameterText = (v: number) => holeLengthText(v, units, 'diameter');
@@ -310,6 +310,8 @@ function HoleRowView({ board, row, library }: { board: Board; row: HoleRow; libr
         <button className="cut-remove" aria-label={`Remove hole row (${line})`} onClick={() => removeHoleRow(board.id, row.id)}>✕</button>
       </div>
       <p className="field-note">{line}</p>
+      {/* fu 1121 (dead sockets spec): an angled through bore of the shape Bore leg sockets writes that no leg stands in. */}
+      {dead && <p className="field-note" role="status">{SOCKET_DEAD}</p>}
       {/* Fu 1110 (d): the row's own pin (fu 1099 (d)) cleared here, seated or not; a seated joint's Pin block clears both halves. */}
       {hasSocketPin(row) && (
         <div className="row"><button onClick={() => {
@@ -529,6 +531,8 @@ export function Holes({ board, hardwareLibrary = NO_LIBRARY }: { board: Board; h
   // not act on the stored value behind it (copy in a row's precedent, fu 218).
   const [diameterRefused, setDiameterRefused] = useState(false);
   const legs = useMemo(() => (isLeaning ? [] : legsUnder(worldParts(doc), board)), [doc, board, isLeaning]);
+  // fu 1121: the rows no leg stands in (`deadSockets`), on any part that does not lean, with or without legs under it now.
+  const dead = useMemo(() => (isLeaning ? new Set<string>() : deadSockets(board, worldParts(doc))), [doc, board, isLeaning]);
   // The field starts at the sockets already bored, when they agree (fu 453: a press re-bores every socket at it), else 1".
   const [socketDiameter, setSocketDiameter] = useState(() => boredDiameter(board, legs) ?? 1);
   // Fu 449 (tapered sockets spec §7): one taper per seat, starting from the sockets already bored (`boredTaper`), so a press
@@ -601,7 +605,7 @@ export function Holes({ board, hardwareLibrary = NO_LIBRARY }: { board: Board; h
   return (
     <>
       <h3>Holes{board.holes.length > 0 && <span className="h3-count"> · {board.holes.length}</span>}</h3>
-      {board.holes.map((row) => <HoleRowView key={row.id} board={board} row={row} library={hardwareLibrary} />)}
+      {board.holes.map((row) => <HoleRowView key={row.id} board={board} row={row} library={hardwareLibrary} dead={dead.has(row.id)} />)}
       {items.length > 0
         ? <Popover className="add-hole" label={<>+ Add hole<span aria-hidden="true"> ▾</span></>} title="Add a hole" items={items} />
         : <p className="field-note">No hole preset fits this part.</p>}

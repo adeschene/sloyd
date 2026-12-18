@@ -17,7 +17,7 @@ import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
 import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, withinBound, worldSlopes } from '../document/lean';
 import { cutLean, isLevelled, levelledOnFloor, levelManyRefusal, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
-import { fittedTop, isSocketOf, socketPlan } from '../document/legSockets';
+import { deadSockets, fittedTop, isSocketOf, socketPlan, socketsDeadNote } from '../document/legSockets';
 import { levelFaces } from '../document/leanContacts';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
@@ -4120,8 +4120,14 @@ export const useStore = create<StoreState>((set, get) => {
         // Inv 24: a bore swallows the lattice points in its mouth, and a fitted leg's length and ends move its points.
         judgeHeld();
       }
-      // fu 452: the faulted legs left out are an OUTCOME, not a refusal: `{ note }`, which the panel shows as a note.
-      return r?.note ? { note: r.note } : null;
+      // fu 452: the faulted legs left out are an OUTCOME, not a refusal: `{ note }`, which the panel shows as a note. fu 1121:
+      // so are the old sockets the press leaves serving no leg (`deadSockets`, read on the document the press wrote; the rows it
+      // replaces in place are never counted, so before and after agree by construction), each named by its row's own note.
+      const w1 = worldParts(next);
+      const seat1 = w1.find((b) => b.id === seatId);
+      const dead = seat1 ? deadSockets(seat1, w1).size : 0;
+      const notes = [r?.note, dead > 0 ? socketsDeadNote(dead) : undefined].filter((x): x is string => x !== undefined && x !== '');
+      return notes.length > 0 ? { note: notes.join(' ') } : null;
     },
 
     addStretcher: (legIds, height, size, diameter) => {
