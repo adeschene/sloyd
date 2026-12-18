@@ -2339,7 +2339,8 @@ export const useStore = create<StoreState>((set, get) => {
   const applyDeltas = (items: readonly AlignItem[], deltas: readonly (readonly number[])[]): null => {
     const moving = items.map((it, i) => ({ id: it.id, d: deltas[i]! })).filter(({ d }) => d.some((v) => v !== 0));
     if (moving.length === 0) return null;
-    edit((doc) => moving.reduce((acc, { id, d }) => translateItems(acc, [id], d), doc));
+    // fu 1120 (b): a seat moved (alone, or grouped alone) carries its legs (the seat follow), in this one edit; refused mid-gesture above.
+    edit((doc) => followLegs(doc, moving.reduce((acc, { id, d }) => translateItems(acc, [id], d), doc), worldIdsUnder(doc, moving.map(({ id }) => id))));
     judgeHeld();
     return null;
   };
@@ -2357,7 +2358,8 @@ export const useStore = create<StoreState>((set, get) => {
     // fu 1117: a moved SEAT carries its legs (the seat follow, by the BEFORE pairing) outside a gesture; a gizmo drag does not.
     edit((doc) => {
       const moved = translateItems(doc, [...ids], delta);
-      return get().gesturing ? moved : followLegs(doc, moved, ids);
+      // fu 1120 (b): over the items' WORLD parts, so a seat grouped alone (its instance selected) follows too.
+      return get().gesturing ? moved : followLegs(doc, moved, worldIdsUnder(doc, ids));
     });
     // Every held point, not only the moved occurrence's: a shared definition
     // moves the same part in every copy (components spec §4.2).

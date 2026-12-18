@@ -12,6 +12,8 @@ import { roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
 import { useStore } from './store';
 import { axisFrame } from '../document/geometry';
 import { turnInstance, setMirrored } from '../document/treeOps';
+import { translateItems } from '../document/treeEdit';
+import { partsBounds } from '../document/worldBounds';
 
 /**
  * fu 1120 (b) (seat paths spec, `docs/superpowers/specs/2026-12-18-sloyd-seat-paths-design.md`): every edit that moves, turns
@@ -162,5 +164,95 @@ describe('T5b: a leg reflected or turned alone is not followed (fu 1120 (c), sea
     const inst = s().doc.instances[0]!.id; const before = s().doc;
     if (op === 'mirror') { s().mirrorAssembly(inst, true); expect(s().doc).toEqual(setMirrored(before, inst, true)); }
     else { s().turnAssembly(inst, 90); expect(s().doc).toEqual(turnInstance(before, inst, 90)); }
+  });
+});
+
+/** Every plain board added beside the stool, in order. */
+const others = () => world(s().doc).filter((b) => !LEGS.includes(b.name) && b.name !== 'Seat');
+/** The seat's world box (its min and max corners). */
+const seatBox = () => partsBounds([seatOf(s().doc)])!;
+/** Place an added board (not a seat: its typed move follows nothing) by its world min x, below the stool. */
+const placeAt = (id: string, minX: number) => s().updateBoards([id], { position: [minX, 0, 30] } as Partial<Board>);
+const sizeX = (id: string) => { const b = partsBounds([world(s().doc).find((w) => w.id === id)!])!; return b.max[0] - b.min[0]; };
+
+describe('T6: a Move of the seat grouped alone (the instance selected) carries the legs', () => {
+  it('moveGroupTo +1" x', () => {
+    const d0 = pinnedStool(); load(d0); const inst = groupSeat(); const n = s().past.length;
+    const b = seatBox();
+    s().moveGroupTo([inst], [b.min[0] + 1, b.min[1], b.min[2]], [true, false, false]);
+    expect(seatBox().min[0]).toBeCloseTo(b.min[0] + 1, 9);
+    seatedAndKept(d0, s().doc);
+    expect(s().past.length).toBe(n + 1);
+  });
+});
+
+describe('T8: Align carries the legs (a plain seat, and the seat grouped alone)', () => {
+  for (const grouped of [false, true]) it(grouped ? 'grouped' : 'plain', () => {
+    const d0 = pinnedStool(); load(d0); const other = addOther();
+    placeAt(other, seatBox().min[0] + 0.25);
+    const item = grouped ? groupSeat() : seatId(); const n = s().past.length;
+    useStore.setState({ selectedIds: [other, item] });
+    const x0 = seatBox().min[0];
+    expect(s().alignItems(0, 'min')).toBeNull();
+    expect(seatBox().min[0]).toBeCloseTo(x0 + 0.25, 9);
+    seatedAndKept(d0, s().doc);
+    expect(s().past.length).toBe(n + 1);
+  });
+});
+
+describe('T9: distribute and space carry the legs', () => {
+  it('distribute: the seat between two boards, its equal-gap place 1/4" over', () => {
+    const d0 = pinnedStool(); load(d0); s().addBoard(); s().addBoard(); const [a, b] = others().map((o) => o.id) as [string, string];
+    const box = seatBox();
+    placeAt(a, box.min[0] - 1 - sizeX(a)); placeAt(b, box.max[0] + 1.5);
+    useStore.setState({ selectedIds: [a, seatId(), b] });
+    expect(s().distributeItems(0)).toBeNull();
+    expect(seatBox().min[0]).toBeCloseTo(box.min[0] + 0.25, 9);
+    seatedAndKept(d0, s().doc);
+  });
+  it('space: a 3/4" gap where there was 1"', () => {
+    const d0 = pinnedStool(); load(d0); const a = addOther();
+    const box = seatBox(); placeAt(a, box.min[0] - 1 - sizeX(a));
+    useStore.setState({ selectedIds: [a, seatId()] });
+    expect(s().spaceItems(0, 'gap', 0.75)).toBeNull();
+    expect(seatBox().min[0]).toBeCloseTo(box.min[0] - 0.25, 9);
+    seatedAndKept(d0, s().doc);
+  });
+});
+
+describe('T10: Align of the whole stool (every part moves, by different deltas)', () => {
+  it('one undo entry, no throw; every leg seated and pinned at its new place', () => {
+    load(pinnedStool()); const ids = world(s().doc).map((b) => b.id); const n = s().past.length;
+    useStore.setState({ selectedIds: ids }); const before = s().doc;
+    s().alignItems(0, 'min');
+    expect(s().past.length).toBe(n + 1);
+    // Every part's own min x set to the first's: the legs move under the seat, so its sockets no longer follow them.
+    const after = s().doc;
+    // The legs moved too: the seat follow re-bores each row at its leg's new place (as a typed move of the seat would), and
+    // every pin stays with its leg. A leg it could not seat would be left (skipped, never refused).
+    for (const x of LEGS) expect(socketed(after, x), x).toBe(true);
+    expect(byState(after)).toEqual(byState(before));
+    expect(after).not.toBe(before);
+  });
+});
+
+describe('T11: a gesture runs no follow (a gizmo drag of the grouped seat)', () => {
+  it('moveGroupTo inside a gesture leaves the legs unseated, as for a plain seat', () => {
+    load(pinnedStool()); const inst = groupSeat(); const b = seatBox();
+    s().beginGesture();
+    s().moveGroupTo([inst], [b.min[0] + 1, b.min[1], b.min[2]], [true, false, false]);
+    s().endGesture();
+    for (const n of LEGS) expect(socketed(s().doc, n), n).toBe(false);
+  });
+});
+
+describe('T12: the plain fold is untouched when no seat moves (a free board aligned)', () => {
+  it('equals translateItems', () => {
+    load(pinnedStool()); s().addBoard(); s().addBoard(); const [a, b] = others().map((o) => o.id) as [string, string];
+    placeAt(a, 40); placeAt(b, 41.5);
+    useStore.setState({ selectedIds: [a, b] }); const before = s().doc;
+    const d = (world(before).find((w) => w.id === a)!.position[0]) - (world(before).find((w) => w.id === b)!.position[0]);
+    s().alignItems(0, 'min');
+    expect(s().doc).toEqual(translateItems(before, [b], [d, 0, 0]));
   });
 });
