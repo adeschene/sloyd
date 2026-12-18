@@ -443,10 +443,11 @@ export function orphanSockets(seat: Board, legs: readonly Board[]): Map<string, 
  *   `staleSocketOf` read), so a blind, headed or square bore is never one;
  * - no leg under the copy waits to re-bore into it (`staleSocketOf`, `orphanSockets`): those have the per-leg stale note, and
  *   Bore leg sockets replaces them in place;
- * - no leaning part anywhere in the world runs PARALLEL to it with its axis meeting the copy's underside (a down-facing level
- *   face, inside its plan polygon). That covers a leg seated along it (`isSocketOf`: its axis runs through the bore, so it
- *   meets the underside), a leg slid down its own axis, and a seat raised clear of its legs, which `legsUnder` no longer finds
- *   (final review 2, Claude's call: lower it, not delete).
+ * - no leaning part anywhere in the world is seated along it (`isSocketOf`; a leg slid down its own axis still is);
+ * - no leaning part with NO socket of its own in the copy runs PARALLEL to it with its axis meeting the copy's underside (a
+ *   down-facing level face, inside its plan polygon): a seat raised clear of its legs, which `legsUnder` no longer finds (final
+ *   review 2, Claude's call: lower it, not delete). A seated leg vouches for no other row, so a bench's deleted leg's socket and
+ *   a hand-bored hole parallel to a seated leg are still named.
  * Asked only of a part that does not lean (the panel's Bore leg sockets gate). Read by the Holes row note (SOCKET_DEAD) and by
  * the store's press note (`socketsDeadNote`). A hand-bored angled through hole along no leg counts too: the note states a fact
  * and deletes nothing (spec, call 2).
@@ -482,12 +483,14 @@ function deadIn(c: Board, world: readonly Board[], leaning: readonly { b: Board;
   const downs = levelFaces(c).filter((f) => !f.up);
   const others = leaning.filter((l) => l.b.id !== c.id);
   // A leaning part whose axis meets one of the copy's down-facing level faces inside its plan polygon stands under it.
-  const below = others.filter(({ ax }) => Math.abs(ax.u[1]) > EPS && downs.some((f) => {
+  // Only a leaning part with NO socket of its own in this copy may vouch for a parallel row (advisor, after the final review: a
+  // seated leg vouching for its parallel neighbours hid a bench's deleted leg's socket and a parallel hand-bored hole).
+  const below = others.filter(({ b, ax }) => !c.holes.some((r) => isSocketOf(c, r, b)) && Math.abs(ax.u[1]) > EPS && downs.some((f) => {
     const t = (f.y - ax.p[1]) / ax.u[1];
     return inConvex(f.poly, [ax.p[0] + t * ax.u[0], ax.p[2] + t * ax.u[2]]);
   }));
   return new Set(socketShaped(c).filter((r) => {
-    if (waiting.has(r.id)) return false;
+    if (waiting.has(r.id) || others.some(({ b }) => isSocketOf(c, r, b))) return false;
     const [m, f] = boreEnds(c, r);
     const dir = unit(sub(f, m));
     return !below.some(({ ax }) => norm(cross(dir, ax.u)) <= EPS);

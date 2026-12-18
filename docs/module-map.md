@@ -159,8 +159,10 @@ src/
 │   │                     a tie), faceCrossing (THE line-meets-a-face test: the t, or null when parallel or off the face, 1e-9),
 │   │                     orphanSockets (fu 456 (2): a leg moved past its top — the line test misses its socket — paired ONE TO ONE with
 │   │                     the socket-shaped tilted row along its axis; ambiguity pairs nothing; read by the Holes note AND copyPlan),
-│   │                     deadSockets (fu 1121: the socket-shaped rows no leaning part stands in and no leg under the seat waits to re-bore
-│   │                     into, by id; read by the Holes row note SOCKET_DEAD and by boreLegSockets' note socketsDeadNote; deletes nothing),
+│   │                     deadSockets (fu 1121: the socket-shaped rows dead in EVERY copy of the seat's storage: no leaning part seated
+│   │                     along it, no leg under the copy waiting to re-bore into it, and no UNSOCKETED leaning part parallel to it with its
+│   │                     axis meeting the copy's underside (a raised seat); read by the Holes row note SOCKET_DEAD and by boreLegSockets'
+│   │                     note socketsDeadNote; deletes nothing),
 │   │                     rungSocketRow (a rung's BLIND row along its world axis, the depth to the tip rounded UP to the step, or a TYPED depth exact (fu 479; throws if the tip would pass it);
 │   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), dowelLegRow (a dowel's
 │   │                     BLIND row along its world line, depth EXACT, aprons inv 66; rungSocketRow and it share lineEntry, the ONE entry and mouth), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;

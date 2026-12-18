@@ -78,10 +78,12 @@ three-legged stool): delete a leg, read the note, delete the row with its ✕.
   or its definition's placements; `socketPlan`'s copy rule). Before, a linked copy standing over no legs showed the note on every
   row, and its ✕ removed a live, pinned socket from the stool that uses it.
 - **A seat raised clear of its legs (finding 2; Claude's call, the user may overrule):** a row is not dead when a leaning part
-  runs parallel to it with its axis meeting the seat's underside, inside its outline. A seat dragged up 2" (a gesture, no follow)
-  no longer tells the user to delete its sockets; the fix there is to lower it. A leg seated along a row meets this rule too, so
-  it replaces the separate `isSocketOf` test (mutation-checked: one rule, not two). A leg moved out from under (route C) still
-  counts.
+  with NO socket of its own in that copy runs parallel to it with its axis meeting the seat's underside, inside its outline. A
+  seat dragged up 2" (a gesture, no follow) leaves every leg unsocketed, so it no longer tells the user to delete its sockets;
+  the fix there is to lower it. A first cut let ANY parallel leg vouch; the advisor's check found that hid a bench's deleted
+  leg's socket (its partner shares the lean) and a hand-bored hole parallel to a seated leg, so a seated leg vouches for no row.
+  The trade-off: a raised bench with a deleted leg is not named (its partner, unsocketed, runs parallel). A leg moved out from
+  under (route C) still counts.
 - **Performance (finding 3):** an early exit when the part has no socket-shaped row, before any world walk. The signature is now
   `deadSockets(doc, seat, world?)`.
 - Kept as the spec says (finding 4): an angled through bore from the top of a part that is not a seat, with no leg, is named too.

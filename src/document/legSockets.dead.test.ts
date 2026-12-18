@@ -41,8 +41,8 @@ describe('deadSockets (fu 1121)', () => {
   it('a hand-added tilted through row along no leg is dead; blind, or straight, it is not', () => {
     const d = bored();
     const fr = rowOf(d, 'Front right');
-    // Not parallel to any leg (final review 2's clause exempts a row parallel to a leg standing under the seat).
-    const extra: HoleRow = { ...fr, id: 'extra', station: fr.station + 2, inset: fr.inset + 2, tiltAlong: (fr.tiltAlong ?? 0.2) * 0.5 };
+    // Parallel to Front right's socket, 2" over: Front right has its own socket, so it vouches for no other row.
+    const extra: HoleRow = { ...fr, id: 'extra', station: fr.station + 2, inset: fr.inset + 2 };
     expect(dead(seatRows(d, (rows) => [...rows, extra]))).toEqual(['extra']);
     expect(dead(seatRows(d, (rows) => [...rows, { ...extra, depth: 0.5 }]))).toEqual([]);
     expect(dead(seatRows(d, (rows) => [...rows, { ...extra, tiltAlong: undefined, tiltAcross: undefined }]))).toEqual([]);
@@ -62,6 +62,18 @@ describe('deadSockets (fu 1121)', () => {
     const up = mapWorld(d, (ws) => ws.map((b) => (b.name === 'Seat' ? { ...b, position: [b.position[0], b.position[1] + 2, b.position[2]] as Board['position'] } : b)));
     expect(legsUnder(worldParts(up), seatOf(up))).toEqual([]);
     expect(dead(up)).toEqual([]);
+  });
+  it('a bench whose legs share one lean: a deleted leg\'s socket is dead although its partner runs parallel (the partner has its own socket)', () => {
+    const d0 = stoolDocument();
+    const fr = d0.boards.find((b) => b.name === 'Front right')! as Board;
+    const bench: SloydDocument = { ...d0, boards: d0.boards.map((b) => (b.name === 'Back left' ? { ...b, lean: fr.lean, rotation: fr.rotation, posture: fr.posture } as Board : b)) };
+    const p = socketPlan(bench, seatOf(bench).id, 1, false);
+    if (p === null || typeof p === 'string') throw new Error(String(p));
+    const d = mapWorld(bench, (ws) => ws.map((b) => (b.name === 'Seat' ? { ...b, holes: p.holes } : b)));
+    const [m1, f1] = [legNamed(d, 'Front right'), legNamed(d, 'Back left')].map((l) => leanMap(l)!.applyDir([0, 1, 0]));
+    expect(Math.hypot(m1![1]! * f1![2]! - m1![2]! * f1![1]!, m1![2]! * f1![0]! - m1![0]! * f1![2]!, m1![0]! * f1![1]! - m1![1]! * f1![0]!)).toBeLessThan(1e-9);
+    expect(dead(d)).toEqual([]);
+    expect(dead(withoutLeg(d, 'Front right'))).toEqual([rowOf(d, 'Front right').id]);
   });
   it('the press note, verbatim', () => {
     expect(socketsDeadNote(1)).toBe('1 old socket serves no leg: see its note in Holes.');

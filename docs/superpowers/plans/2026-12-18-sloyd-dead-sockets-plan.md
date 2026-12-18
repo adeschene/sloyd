@@ -48,8 +48,8 @@ second press now returns the count).
 
 ### Task 3: records and browser
 
-- [ ] Invariant: inv 58's socket paragraph? No: sockets are angled holes (inv 50 area?). Record in `docs/module-map.md` (`deadSockets`,
-  the two tests); no invariant unless the review asks.
+- [x] Records: `docs/module-map.md` (`deadSockets`, the store test). No invariant: the predicate is a read-only note, no new ONE home
+  beside `legSockets.ts`'s existing pairing; the review asked for none.
 - [ ] Browser (dev :5199, a NEW duplicate of the three-legged stool): delete a leg, read the note, press Bore leg sockets, read the count,
   delete the row with its ✕. Record `docs/browser-verification-dead-sockets.md`. The user judges the wording.
 - [ ] Full suite in a worktree; final review (opus); fu 1121 BUILT status in its entry.
