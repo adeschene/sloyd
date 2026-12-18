@@ -70,3 +70,14 @@ one undo entry, the whole-stool group turn a no-op beyond the turn; the all-pinn
 own pin; a Move and an Align of the seat grouped alone (the instance selected) follow. Mutations:
 drop each call site, drop the reflection gate, reflect the pin side. Browser (dev): the seat grouped alone and turned 90°, then
 mirrored; an Align of the seat. No schema change, no new words.
+
+## Amendment after the final review (2026-12-18)
+
+- **A seat's own mirror (`mirrorLinkedPart`) is NOT followed.** The measurement behind it had a partner over no legs, and the
+  pin fixed itself only through the pin remap writing the SHARED rows. With a partner over its own legs, the re-bore is refused
+  (the mirrored user's legs stand at the reflection of the others'), and the remap breaks the partner. No re-bore can serve both
+  users of one Shape, so the path is left plain; its joints read `misaligned` or `half` in each leg's panel note, as before.
+- **Only a seat group whose re-bore was written has its pins followed** (`followSocketPins` takes only those rows). Before this,
+  a refused turn of one copy of a shared seat remapped the shared rows' pin sides and broke the copy that did not move.
+- **The placed-anew gate also asks that a fitted tenon still reach the seat's top.** A move exactly along parallel legs' axis keeps
+  every row coaxial and was skipped, leaving the tenon short.

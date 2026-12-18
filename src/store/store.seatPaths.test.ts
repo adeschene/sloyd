@@ -14,6 +14,9 @@ import { axisFrame } from '../document/geometry';
 import { turnInstance, setMirrored } from '../document/treeOps';
 import { translateItems } from '../document/treeEdit';
 import { partsBounds } from '../document/worldBounds';
+import { leanMap } from '../document/lean';
+import { fittedTop } from '../document/legSockets';
+import { isCovered } from '../document/tree';
 
 /**
  * fu 1120 (b) (seat paths spec, `docs/superpowers/specs/2026-12-18-sloyd-seat-paths-design.md`): every edit that moves, turns
@@ -69,6 +72,15 @@ const pinsOf = (doc: SloydDocument, n: string) => {
   return { tenon: pinKeys(builtTenons(leg)[0]!), row: row ? pinKeys(row) : null, rowId: row?.id };
 };
 const byState = (doc: SloydDocument) => states(doc).map((x) => [x.name, x.state]);
+/** Every seated pinned joint in the document, every stool's, as [tenon part, state], sorted. */
+const byStateAll = (doc: SloydDocument) => {
+  const w = world(doc);
+  return tenonJoints(flatDocument(doc)).flatMap((j) => {
+    const a = w[j.a]!, b = w[j.b]!;
+    const t = tenonsOf(a).find((x) => x.id === j.tenon)!, r = b.holes.find((x) => x.id === j.row)!;
+    return t.pinDiameter !== undefined || r.pinDiameter !== undefined ? [[a.name, roundPin(a, t, b, r)?.state ?? null]] : [];
+  }).sort((p, q) => String(p[0]).localeCompare(String(q[0])));
+};
 /** The world axis and sign of the face leg `n`'s socket pin enters from (`axisFrame`, the ONE turn table). */
 const pinWorldSide = (doc: SloydDocument, n: string) => {
   const seat = seatOf(doc), row = rowOf(doc, legNamed(doc, n));
@@ -138,13 +150,35 @@ describe('T3: an assembly mirror of the seat grouped alone keeps every pin with 
   });
 });
 
-describe('T4: a linked seat\'s own mirror keeps every pin with its leg', () => {
-  it('as T3', () => {
+describe('T4: a linked seat\'s own mirror', () => {
+  /** Two stools, the second a duplicate 30" over, their seats linked (one Shape). */
+  const twoStools = (d0: SloydDocument) => {
+    load(d0);
+    const all = world(s().doc).map((b) => b.id);
+    s().duplicateBoards(all);
+    const dup = [...s().selectedIds];
+    const box = partsBounds(world(s().doc).filter((b) => dup.includes(b.id)))!;
+    s().moveGroupTo(dup, [box.min[0] + 30, box.min[1], box.min[2]], [true, false, false]);
+    const seats = world(s().doc).filter((b) => b.name.startsWith('Seat')).map((b) => b.id);
+    s().linkBoards(seats);
+    return seats as [string, string];
+  };
+  const statesOf = (doc: SloydDocument) => byStateAll(doc);
+  // Not followed (the store's comment): the Shape's one row set cannot serve a mirrored user and an unmirrored one.
+  it('both stools over their legs: the plain mirror, the partner untouched', () => {
+    const [a] = twoStools(distinctPins()); const linked = s().doc;
+    s().mirrorLinkedPart(a, true);
+    const after = statesOf(s().doc);
+    expect(after.filter(([n]) => String(n).endsWith('(1)'))).toEqual(statesOf(linked).filter(([n]) => String(n).endsWith('(1)')));
+    expect(after.filter(([n]) => !String(n).endsWith('(1)')).map((x) => x[1])).toEqual(['misaligned', 'misaligned', 'misaligned', 'misaligned']);
+  });
+  it('a partner over no legs: the re-bore is refused and nothing is half-written (the plain mirror)', () => {
     const d0 = distinctPins(); load(d0);
     const other = addOther(); s().linkBoards([seatId(), other]);
-    const linked = s().doc;
+    const before = s().doc;
     s().mirrorLinkedPart(seatId(), true);
-    seatedAndKept(linked, s().doc);
+    const rows = (doc: SloydDocument) => seatOf(doc).holes.map((r) => [r.id, r.pinAcross ?? null, r.pinFrom ?? null]);
+    expect(rows(s().doc)).toEqual(rows(before));
   });
 });
 
@@ -157,6 +191,7 @@ describe('T5: mirrored and back again', () => {
   });
 });
 
+// A turn leaves a leg's WORLD lean as it was (measured), so only the mirror guards `seatsOnly`; the turn is kept as a no-op check.
 describe('T5b: a leg reflected or turned alone is not followed (fu 1120 (c), seatsOnly)', () => {
   for (const op of ['mirror', 'turn'] as const) it(op, () => {
     load(pinnedStool());
@@ -254,5 +289,46 @@ describe('T12: the plain fold is untouched when no seat moves (a free board alig
     const d = (world(before).find((w) => w.id === a)!.position[0]) - (world(before).find((w) => w.id === b)!.position[0]);
     s().alignItems(0, 'min');
     expect(s().doc).toEqual(translateItems(before, [b], [d, 0, 0]));
+  });
+});
+
+describe('T13: a refused re-bore writes no pin side (final review): the copy that did not move keeps its pins', () => {
+  it('the seat grouped alone, the legs and it duplicated 30" over, the first copy turned 90°', () => {
+    load(pinnedStool()); const i1 = groupSeat();
+    const legIds = LEGS.map((n) => legNamed(s().doc, n).id);
+    s().duplicateBoards([...legIds, i1]);
+    const copies = [...s().selectedIds];
+    const covered = world(s().doc).filter((b) => isCovered(b.id, new Set(copies)));
+    const box = partsBounds(covered)!;
+    s().moveGroupTo(copies, [box.min[0] + 30, box.min[1], box.min[2]], [true, false, false]);
+    const i2 = copies.find((id) => s().doc.instances.some((x) => x.id === id))!;
+    const copyStates = (doc: SloydDocument) => {
+      const w = world(doc);
+      return tenonJoints(flatDocument(doc)).filter((j) => w[j.b]!.id.startsWith(i2 + '/')).map((j) => {
+        const a = w[j.a]!, b = w[j.b]!;
+        const t = tenonsOf(a).find((x) => x.id === j.tenon)!, r = b.holes.find((x) => x.id === j.row)!;
+        return roundPin(a, t, b, r)?.state ?? null;
+      }).filter((x) => x !== null);
+    };
+    const before = copyStates(s().doc);
+    expect(before).toEqual(['pinned', 'pinned']);
+    s().turnAssembly(i1, 90);
+    expect(copyStates(s().doc)).toEqual(before);
+  });
+});
+
+describe('T14: a seat moved exactly along its one leg\'s axis re-fits the fitted tenon (final review)', () => {
+  it('the follow runs although the row stays coaxial', () => {
+    const d = stoolDocument(); load(d);
+    s().deleteBoards(['Front left', 'Back left', 'Back right'].map((n) => legNamed(s().doc, n).id));
+    const bored = bore(s().doc); load(bored);
+    const leg0 = legNamed(bored, 'Front right'), seat0 = seatOf(bored), row0 = rowOf(bored, leg0);
+    expect(fittedTop(seat0, leg0, row0.diameter, bored.units, row0.taper)).toBe(true);
+    const u = leanMap(leg0)!.applyDir([0, 1, 0]); const k = 0.5 / Math.hypot(u[0], u[1], u[2]);
+    const p = seat0.position.map((v, i) => v + k * u[i]!) as [number, number, number];
+    s().updateBoards([seat0.id], { position: p } as Partial<Board>);
+    const after = s().doc, leg1 = legNamed(after, 'Front right'), seat1 = seatOf(after), row1 = rowOf(after, leg1);
+    expect(fittedTop(seat1, leg1, row1.diameter, after.units, row1.taper)).toBe(true);
+    expect(leg1.length).toBeGreaterThan(leg0.length);
   });
 });

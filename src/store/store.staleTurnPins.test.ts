@@ -165,7 +165,7 @@ describe('T3: the three-legged stool, a stale turn: no old row pairs, the new ro
   }
 });
 
-describe('T5: the route in today\'s UI: the seat grouped alone, the assembly turned 90°, Bore leg sockets again', () => {
+describe('T5: the old route in the UI (the seat grouped alone, the assembly turned 90°) no longer goes stale (fu 1120 (b)); the button after it changes nothing', () => {
   // fu 1120 (b) closed this route: the assembly's turn now carries the legs (the seat follow), so no leg is left stale and
   // pressing the button afterwards keeps every pin with its leg (as T1's outcome, reached in one step).
   it('as T1', () => {
@@ -176,7 +176,10 @@ describe('T5: the route in today\'s UI: the seat grouped alone, the assembly tur
     const inst = s().doc.instances[0]!;
     s().turnAssembly(inst.id, 90);
     expect(LEGS.every((n) => socketed(s().doc, n))).toBe(true);
+    // Nothing is left for the button: staleLegPins' own path is covered from raw stale documents (T1, T6).
+    const followed = s().doc;
     press();
+    expect(s().doc).toEqual(followed);
     const after = s().doc;
     expect(byState(after)).toEqual([['Front right', 'pinned'], ['Back left', 'pinned']]);
     for (const n of ['Front right', 'Back left']) {

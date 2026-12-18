@@ -2600,13 +2600,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     seat's pin enters from the face now facing the same world way (`turnedSide`, through `axisFrame`, every re-bored pin row remapped
     before any re-pin, so a closure's rows agree); `followPlan` judges each
     re-bore where the other followed rows will be, dropping one faulting re-bore at a time. fu 1120 (b) (seat paths spec): so do an
-    assembly's turn or mirror (`turnAssembly`, `mirrorAssembly`), a part's own mirror (`mirrorLinkedPart`), a Move of a seat
+    assembly's turn or mirror (`turnAssembly`, `mirrorAssembly`), a Move of a seat
     grouped alone (its instance selected) and Align, distribute, pitch and space (`applyDeltas`): every caller hands `followLegs`
     its items' WORLD parts (`worldIdsUnder`: an instance path stands for every part under it); the seat gate also reads a
     REFLECTION (`sideAt` changed: a mirror may move no corner and turn nothing), and a seat only PLACED anew (its size unchanged)
-    follows only when a row no longer sits on the leg it served (each row read as the edit left it), so a stool moved, turned or
-    mirrored whole is the plain edit. The assembly and mirror paths follow SEATS only (`seatsOnly`): a reflection changes a
-    leaning leg's world lean with no lean edit. Not followed: a leg's own move, turn or mirror (fu 1120 (c)), a posture change
+    follows only when a row no longer sits on the leg it served, or a fitted tenon no longer reaches its top (each row read as the
+    edit left it; a move exactly along parallel legs keeps every row coaxial), so a stool moved, turned or mirrored whole is the
+    plain edit. Only a seat group whose re-bore was WRITTEN has its pins followed: a refused group's rows are shared by every
+    copy, and remapping their pin sides would break the copy that did not move (final review). The assembly and mirror paths follow SEATS only (`seatsOnly`): a reflection changes a
+    leaning leg's world lean with no lean edit. Not followed: a seat's OWN mirror (`mirrorLinkedPart`: it needs a Shape, whose one
+    row set serves every user, and the mirrored user's legs stand at the reflection of the others', so no re-bore agrees; measured
+    refused both with a partner over legs and with one over none), a leg's own move, turn or mirror (fu 1120 (c)), a posture change
     (a seat set upright or on edge has no legs under it), any edit inside a gesture.
     A seat ALREADY stale by a turn (a save from before fu 1117, or from before fu 1120 (b) by the paths above) has no BEFORE pairing, so Bore leg sockets
     pairs rows by place; the pin then follows the LEG (fu 1120 (a), stale-turn pins spec): `staleLegPins`, run by
