@@ -771,6 +771,9 @@ export interface MortiseShape {
    * `drawnBottom`, `mortisePrism`); every judged reader keeps `mouth` and `bottom`, the rectangle (inv 67).
    */
   round?: { mouth: V3[]; bottom: V3[] };
+  /** A pinned mortise's windows (fu 1122, `withCrossings`; set in `partGeometry` only): every loop where one of its pins meets
+   *  a long wall (the same arrays as the pin's `crossing`). Absent (no key) on every other shape. */
+  windows?: readonly (readonly V3[])[];
 }
 
 

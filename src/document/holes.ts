@@ -377,6 +377,11 @@ export interface Hole {
    *  has no `mate` key at all. Frozen with the hole; the per-hole memo is safe because the partner's geometry is part of the
    *  hole's identity (a different partner is a different hole object). */
   mate?: { role: 'cam' | 'bolt'; axis: Dimension; dir: 1 | -1; centre: V3; radius: number; depth: number };
+  /** A socket's or mortise's PIN crossing its cavity (fu 1122, `withCrossings`, the ONE home; set in `partGeometry` only): the
+   *  loops where its generators enter and leave the cavity's air, index-aligned with `holeRing(h, 0)`. Absent (no key) else. */
+  crossing?: { entry: readonly V3[]; exit: readonly V3[] };
+  /** A SOCKET a pin crosses (fu 1122): the pin's loops (the same arrays as its `crossing`), each a window in this wall. */
+  windows?: readonly (readonly V3[])[];
   /** An OPEN row's hole (open holes spec §3, fu 331), set by holeInstances ONLY for `open: true` on an `openPlain` row; any
    *  other hole has no `open` key at all. Which edge it opens at, if any, is `openNotch`'s. */
   open?: true;

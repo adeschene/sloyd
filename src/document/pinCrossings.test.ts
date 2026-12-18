@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest';
+import { createBoard } from './document';
+import { partGeometry } from './bodies';
+import { socketPinFaults } from './socketPins';
+import { mortisePinFaults } from './mortises';
+import { holeRing, radiusAlong, type Hole } from './holes';
+import { withCrossings } from './pinCrossings';
+import type { Board, HoleRow, Mortise } from './types';
+import type { V3 } from './angleCuts';
+
+// fu 1122 (pin crossings spec D1; plan Task 1): where a drawn pin crosses its socket or mortise, two loops index-aligned with the
+// pin's mouth ring, entry first; the socket hole and the mortise shape carry the same loops as `windows`.
+
+/** A 20 × 1-1/2 × 1-1/2 leg; a 3/4" blind socket 1-1/16" deep in its width-min face at length 10, its 1/4" pin through the
+ *  thickness 1/2" in (round pins spec R3's fixture). */
+const SOCKET: HoleRow = {
+  id: 's', face: 'width', from: 'min', diameter: 0.75, depth: 1.0625, along: 'length', alongFrom: 'min', station: 10, count: 1,
+  pitch: 0, acrossFrom: 'min', inset: 0.75, pinDiameter: 0.25, pinAt: 0.5, pinAcross: 'thickness', pinFrom: 'min',
+};
+const leg = (r: Partial<HoleRow> = {}): Board => createBoard({ id: 'leg', name: 'Leg', length: 20, width: 1.5, thickness: 1.5, holes: [{ ...SOCKET, ...r }] });
+/** The staked seat (staked pins spec's fixture): a 1" through socket from the underside, tilted 0.2 per inch along the length,
+ *  its 1/4" pin along +length from the length-min face, 3/4" in along the bit. */
+const STAKED: HoleRow = {
+  id: 's', face: 'thickness', from: 'min', diameter: 1, depth: 'through', along: 'length', alongFrom: 'min', station: 3, count: 1,
+  pitch: 0, acrossFrom: 'min', inset: 3, tiltAlong: 0.2, pinDiameter: 0.25, pinAt: 0.75, pinAcross: 'length', pinFrom: 'min',
+};
+const seat = (r: Partial<HoleRow> = {}): Board => createBoard({ id: 'seat', name: 'Seat', length: 14, width: 14, thickness: 1.5, holes: [{ ...STAKED, ...r }] });
+/** The drawbore pins spec's leg: a 2 × 1/4 × 1 mortise in its width-min face at length 10, its 1/4" pin through the thickness. */
+const MORTISE: Mortise = {
+  id: 'm', face: 'width', from: 'min', along: 'length', alongFrom: 'min', station: 10, acrossFrom: 'min', inset: 0.75, long: 2,
+  short: 0.25, depth: 1, pinDiameter: 0.25, pinAt: 0.5, pinFrom: 'min',
+};
+const mortised = (m: Partial<Mortise> = {}): Board => createBoard({ id: 'leg', name: 'Leg', length: 20, width: 1.5, thickness: 1.5, mortises: [{ ...MORTISE, ...m } as Mortise] });
+
+const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
+const dot = (p: readonly number[], q: readonly number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+const unit = (p: readonly number[]): V3 => { const l = Math.hypot(p[0]!, p[1]!, p[2]!); return [p[0]! / l, p[1]! / l, p[2]! / l]; };
+/** Distance from q to a hole's axis line, and q's distance along the unit bit from the mouth centre. */
+const radial = (h: Hole, q: readonly number[]) => { const b = unit(h.bit); const w = sub(q, h.centre); const s = dot(w, b); return { r: Math.hypot(w[0] - s * b[0], w[1] - s * b[1], w[2] - s * b[2]), s }; };
+
+const pinOf = (b: Board, id: string) => partGeometry(b).holes.find((h) => h.row === `pin:${id}`)!;
+const sockOf = (b: Board, id: string) => partGeometry(b).holes.find((h) => h.row === id)!;
+
+/** Every loop vertex k on the pin's generator k (radius r about its axis, same angle as ring vertex k) and on the socket's wall. */
+function onBoth(pin: Hole, cavityOn: (q: V3) => number): void {
+  const ring = holeRing(pin, 0);
+  for (const loop of [pin.crossing!.entry, pin.crossing!.exit]) {
+    expect(loop).toHaveLength(ring.length);
+    loop.forEach((q, k) => {
+      const d = sub(q, ring[k]!);
+      const along = dot(d, unit(pin.bit));
+      // on generator k: q − ring[k] is along the bit, no sideways part
+      expect(Math.hypot(d[0] - along * unit(pin.bit)[0], d[1] - along * unit(pin.bit)[1], d[2] - along * unit(pin.bit)[2])).toBeLessThan(1e-9);
+      expect(Math.abs(cavityOn(q as V3))).toBeLessThan(1e-9);
+    });
+  }
+}
+
+describe('a socket crossing (D1)', () => {
+  it('a square socket: two loops on the pin and on the socket wall, entry first, the socket carrying both', () => {
+    const b = leg();
+    expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
+    const pin = pinOf(b, 's'); const sock = sockOf(b, 's');
+    onBoth(pin, (q) => radial(sock, q).r - sock.radius);
+    const t = (q: readonly number[]) => dot(sub(q, pin.centre), unit(pin.bit));
+    // every entry vertex nearer the mouth than every exit vertex
+    expect(Math.max(...pin.crossing!.entry.map(t))).toBeLessThan(Math.min(...pin.crossing!.exit.map(t)));
+    // worked: generator k sits x = 0.125·cos θ off the socket's axis along the length and meets the wall at thickness
+    // 0.75 − √(0.375² − x²); the nearest, x = 0 (θ = ±90°, ring vertices 12 and 36 of 48), at 0.75 − 0.375
+    expect(Math.min(...pin.crossing!.entry.map(t))).toBeCloseTo(0.75 - 0.375, 3);
+    expect(sock.windows).toHaveLength(2);
+    expect(sock.windows![0]).toBe(pin.crossing!.entry);
+    expect(sock.windows![1]).toBe(pin.crossing!.exit);
+  });
+
+  it('a stopped pin crosses too (its far wall ahead of its end)', () => {
+    const b = leg({ pinDepth: 1.4 });   // the far wall 1-1/8" + d (stops-short), 0.1" of skin (breaks-out)
+    expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
+    const pin = pinOf(b, 's');
+    expect(pin.through).toBe(false);
+    onBoth(pin, (q) => radial(sockOf(b, 's'), q).r - 0.375);
+  });
+
+  it('a TILTED socket (the staked seat): on the tilted cylinder', () => {
+    const b = seat();
+    expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
+    const sock = sockOf(b, 's');
+    onBoth(pinOf(b, 's'), (q) => radial(sock, q).r - 0.5);
+    expect(sock.windows).toHaveLength(2);
+  });
+
+  it('a REAMED socket: on the cone (`radiusAlong`)', () => {
+    const b = leg({ taper: 4, depth: 1.0625 });
+    expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
+    const sock = sockOf(b, 's');
+    expect(sock.taper).toBeDefined();
+    onBoth(pinOf(b, 's'), (q) => { const { r, s } = radial(sock, q); return r - radiusAlong(sock, s); });
+  });
+
+  it('a socket with no pin, and every other hole: no keys at all', () => {
+    const b = leg({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined, pinFrom: undefined });
+    for (const h of partGeometry(b).holes) { expect('windows' in h).toBe(false); expect('crossing' in h).toBe(false); }
+  });
+});
+
+describe('a mortise crossing (D1)', () => {
+  /** On a long wall's plane: the cheek at thickness 0.625 (wall 0) or 0.875 (wall 2). */
+  const onCheek = (q: V3) => Math.min(Math.abs(q[2] - 0.625), Math.abs(q[2] - 0.875));
+  it('a plain mortise: loops on its two cheeks, the shape carrying them', () => {
+    const b = mortised();
+    expect(mortisePinFaults(b, b.mortises![0]!)).toEqual([]);
+    const pin = pinOf(b, 'm');
+    onBoth(pin, onCheek);
+    expect(pin.crossing!.entry.every((q) => Math.abs(q[2] - 0.625) < 1e-12)).toBe(true);
+    expect(pin.crossing!.exit.every((q) => Math.abs(q[2] - 0.875) < 1e-12)).toBe(true);
+    const shape = partGeometry(b).mortises[0]!;
+    expect(shape.windows).toEqual([pin.crossing!.entry, pin.crossing!.exit]);
+  });
+
+  it('from the max side the entry is the far cheek', () => {
+    const pin = pinOf(mortised({ pinFrom: 'max' }), 'm');
+    expect(pin.crossing!.entry.every((q) => Math.abs(q[2] - 0.875) < 1e-12)).toBe(true);
+  });
+
+  it('round-ended, stepped, a pair and a staggered pair', () => {
+    const cases: Partial<Mortise>[] = [
+      { ends: 'round', long: 2.5 },
+      { haunchSide: 'max', haunchLong: 0.5, haunchDepth: 0.25 },
+      { pinSpacing: 1 },
+      { pinSpacing: 1, pinStagger: 0.25, depth: 1.25 },
+    ];
+    for (const c of cases) {
+      const b = mortised(c);
+      expect(mortisePinFaults(b, b.mortises![0]!), JSON.stringify(c)).toEqual([]);
+      const pins = partGeometry(b).holes.filter((h) => h.row === 'pin:m');
+      for (const pin of pins) onBoth(pin, onCheek);
+      expect(partGeometry(b).mortises[0]!.windows).toHaveLength(2 * pins.length);
+    }
+  });
+
+  it('an unpinned mortise: no key', () => {
+    expect('windows' in partGeometry(mortised({ pinDiameter: undefined, pinAt: undefined, pinFrom: undefined })).mortises[0]!).toBe(false);
+  });
+});
+
+describe('the guard: no crossing unless every generator pierces both walls inside the cavity', () => {
+  it('a pin whose generators miss the socket is left as it was (the same object)', () => {
+    const b = leg();
+    const g = partGeometry(b);
+    const sock = { ...g.holes.find((h) => h.row === 's')!, windows: undefined };
+    delete (sock as { windows?: unknown }).windows;
+    const pin = { ...g.holes.find((h) => h.row === 'pin:s')!, centre: [12, 0.5, 0] as V3 };
+    delete (pin as { crossing?: unknown }).crossing;
+    const [s2, p2] = withCrossings([sock, pin], []).holes;
+    expect(s2).toBe(sock);
+    expect(p2).toBe(pin);
+  });
+
+  it('a pin that would end inside the socket is left as it was', () => {
+    const g = partGeometry(leg());
+    const sock = { ...g.holes.find((h) => h.row === 's')! };
+    delete (sock as { windows?: unknown }).windows;
+    const pin = { ...g.holes.find((h) => h.row === 'pin:s')!, through: false, depth: 0.7, reach: 0.7 };
+    delete (pin as { crossing?: unknown }).crossing;
+    const [s2, p2] = withCrossings([sock, pin], []).holes;
+    expect(s2).toBe(sock);
+    expect(p2).toBe(pin);
+  });
+
+  it('a pin whose ring pokes out past the socket\'s mouth (some loop points above the face) is left as it was', () => {
+    const g = partGeometry(leg());
+    const sock = { ...g.holes.find((h) => h.row === 's')! };
+    delete (sock as { windows?: unknown }).windows;
+    // the pin's axis 0.1" in from the socket's mouth face (width 0): its ring reaches width −0.025, above the face
+    const pin = { ...g.holes.find((h) => h.row === 'pin:s')!, centre: [10, 0.1, 0] as V3 };
+    delete (pin as { crossing?: unknown }).crossing;
+    const [s2, p2] = withCrossings([sock, pin], []).holes;
+    expect(s2).toBe(sock);
+    expect(p2).toBe(pin);
+  });
+
+  it('a pin running into a round-ended mortise\'s half circle is left as it was', () => {
+    // long 2.5, short 1/4: the flat run is ±1.125 about length 10; a pin at 11.05 reaches 11.175, inside the rectangle's 11.25
+    const g = partGeometry(mortised({ ends: 'round', long: 2.5 }));
+    const shape = { ...g.mortises[0]! };
+    delete (shape as { windows?: unknown }).windows;
+    const pin = { ...g.holes.find((h) => h.row === 'pin:m')!, centre: [11.05, 0.5, 0] as V3 };
+    delete (pin as { crossing?: unknown }).crossing;
+    const r = withCrossings([pin], [shape]);
+    expect(r.holes[0]).toBe(pin);
+    expect(r.mortises[0]).toBe(shape);
+  });
+});

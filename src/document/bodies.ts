@@ -19,6 +19,7 @@ import { sweptSmoothPair } from './sweptEdges';
 import { builtRectTenons, haunchHalfSpaces, kerfBottomPlane, kerfSlabs, rectTenonValues, sectionOf, shoulderPlane, tenonHalfSpaces } from './rectTenons';
 import { hasStep, mortiseShapes, mortiseValues, stepLeavesStock, stepPrism, type MortiseShape } from './mortises';
 import { pinHoles } from './drawbore';
+import { withCrossings } from './pinCrossings';
 import { add, cross, dot, len, scale, sub } from './vec';
 import { stadiumNormal } from './hulls';
 
@@ -1588,8 +1589,10 @@ export function partGeometry(board: Board): PartGeometry {
   const bodies = deepFreeze(boardBodies(board));
   // Drawbore pin bores (drawbore pins spec D5, fu 711): derived, appended HERE only (never to `boardHoles`), after the cam
   // pairing so no `pin:` row is ever a mate. Their inputs (the tenons and mortises, the stored holes) are all in `geometryKey`.
-  const holes = deepFreeze([...withMates(honouredHoles(board)), ...pinHoles(board)]);
-  const mortises = board.mortises ? deepFreeze(mortiseShapes(board)) : NO_MORTISES;
+  // fu 1122 (pin crossings spec D1): a pin's loops through its socket or mortise, on the pin and as the cavity's windows.
+  const crossed = withCrossings([...withMates(honouredHoles(board)), ...pinHoles(board)], board.mortises ? mortiseShapes(board) : NO_MORTISES);
+  const holes = deepFreeze(crossed.holes);
+  const mortises = board.mortises ? deepFreeze(crossed.mortises) : NO_MORTISES;
   let edges: readonly Segment[] | undefined;
   const entry: PartGeometry = {
     bodies,
