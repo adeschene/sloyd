@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { createBoard, partGeometry, stockChecks } from '../document/document';
+import { radiusAlong, type Hole } from '../document/holes';
+import { socketPinFaults } from '../document/socketPins';
+import { mortisePinFaults } from '../document/mortises';
+import { geometryBoard, shapedPart } from '../document/profiles';
+import type { Board, HoleRow, Mortise } from '../document/types';
+import { bodyMesh, drawsAsBox, holeMesh, holesMesh, mortisesMesh, partMesh } from './grainTiling';
+
+// fu 1122 (pin crossings spec D2–D4; plan Task 6): a pin's wall drawn over wood only, a window in its cavity's wall, watertight.
+
+type V = [number, number, number];
+const SOCKET: HoleRow = {
+  id: 's', face: 'width', from: 'min', diameter: 0.75, depth: 1.0625, along: 'length', alongFrom: 'min', station: 10, count: 1,
+  pitch: 0, acrossFrom: 'min', inset: 0.75, pinDiameter: 0.25, pinAt: 0.5, pinAcross: 'thickness', pinFrom: 'min',
+};
+const leg = (r: Partial<HoleRow> = {}): Board => createBoard({ id: 'leg', name: 'Leg', length: 20, width: 1.5, thickness: 1.5, holes: [{ ...SOCKET, ...r }] });
+const STAKED: HoleRow = {
+  id: 's', face: 'thickness', from: 'min', diameter: 1, depth: 'through', along: 'length', alongFrom: 'min', station: 3, count: 1,
+  pitch: 0, acrossFrom: 'min', inset: 3, tiltAlong: 0.2, pinDiameter: 0.25, pinAt: 0.75, pinAcross: 'length', pinFrom: 'min',
+};
+const seat = (r: Partial<HoleRow> = {}): Board => createBoard({ id: 'seat', name: 'Seat', length: 14, width: 14, thickness: 1.5, holes: [{ ...STAKED, ...r }] });
+const MORTISE: Mortise = {
+  id: 'm', face: 'width', from: 'min', along: 'length', alongFrom: 'min', station: 10, acrossFrom: 'min', inset: 0.75, long: 2,
+  short: 0.25, depth: 1, pinDiameter: 0.25, pinAt: 0.5, pinFrom: 'min',
+};
+const mortised = (m: Partial<Mortise> = {}): Board => createBoard({ id: 'leg', name: 'Leg', length: 20, width: 1.5, thickness: 1.5, mortises: [{ ...MORTISE, ...m } as Mortise] });
+
+const SOCKETS: [string, Board][] = [
+  ['square, through pin', leg()],
+  ['square, stopped pin', leg({ pinDepth: 1.4 })],
+  ['square, from max', leg({ pinFrom: 'max' })],
+  ['tilted (staked seat), through pin', seat()],
+  ['tilted, stopped pin', seat({ pinDepth: 6 })],
+  ['reamed', leg({ taper: 4 })],
+];
+const MORTISES: [string, Board][] = [
+  ['plain', mortised()],
+  ['from max', mortised({ pinFrom: 'max' })],
+  ['stopped', mortised({ pinDepth: 1.25 })],
+  ['round-ended', mortised({ ends: 'round', long: 2.5 })],
+  ['stepped', mortised({ haunchSide: 'max', haunchLong: 0.5, haunchDepth: 0.25 })],
+  ['a pair', mortised({ pinSpacing: 1 })],
+  ['a staggered pair', mortised({ pinSpacing: 1, pinStagger: 0.25, depth: 1.25 })],
+  ['through', mortised({ through: true })],
+];
+
+/** Mesh (centred on the part; X its length, Y its thickness, Z its width: an unturned flat part) to part-local. */
+const local = (b: Board, q: readonly number[]): V => [q[0]! + b.length / 2, q[2]! + b.width / 2, q[1]! + b.thickness / 2];
+const tris = (p: Float32Array) => { const out: V[][] = []; for (let i = 0; i < p.length; i += 9) out.push([[p[i]!, p[i + 1]!, p[i + 2]!], [p[i + 3]!, p[i + 4]!, p[i + 5]!], [p[i + 6]!, p[i + 7]!, p[i + 8]!]]); return out; };
+const area = (t: V[]) => { const a = t[1]!.map((x, i) => x - t[0]![i]!), c = t[2]!.map((x, i) => x - t[0]![i]!); return Math.hypot(a[1]! * c[2]! - a[2]! * c[1]!, a[2]! * c[0]! - a[0]! * c[2]!, a[0]! * c[1]! - a[1]! * c[0]!) / 2; };
+const N = 24;
+/** The area of a mesh's triangles whose (part-local) points lie in `f`, by barycentric sampling. */
+function areaIn(b: Board, p: Float32Array, f: (q: V) => boolean): number {
+  let s = 0;
+  for (const t of tris(p)) {
+    let hit = 0; let n = 0;
+    for (let i = 0; i <= N; i += 1) for (let j = 0; i + j <= N; j += 1) {
+      const k = N - i - j;
+      n += 1;
+      if (f(local(b, [0, 1, 2].map((d) => (i * t[0]![d]! + j * t[1]![d]! + k * t[2]![d]!) / N)))) hit += 1;
+    }
+    s += area(t) * hit / n;
+  }
+  return s;
+}
+const unit = (p: readonly number[]): V => { const l = Math.hypot(p[0]!, p[1]!, p[2]!); return [p[0]! / l, p[1]! / l, p[2]! / l]; };
+/** Strictly inside a bore's air (1e-3 in from its true wall and its ends: a chord between two wall vertices sags inside it). */
+function inBore(h: Hole): (q: V) => boolean {
+  const b = unit(h.bit);
+  const len = h.through ? h.reach * Math.hypot(...h.bit) : h.depth;
+  return (q) => {
+    const w = [q[0] - h.centre[0], q[1] - h.centre[1], q[2] - h.centre[2]];
+    const s = w[0]! * b[0] + w[1]! * b[1] + w[2]! * b[2];
+    const r = Math.hypot(w[0]! - s * b[0], w[1]! - s * b[1], w[2]! - s * b[2]);
+    return s > 1e-3 && s < len - 1e-3 && r < radiusAlong(h, s) - 1e-3;
+  };
+}
+
+/** mortiseWatertight.test.ts' criterion: every directed edge, as the Float32 numbers the GPU receives, matched by its reverse. */
+function unmatchedEdges(board: Board): number {
+  const { bodies, holes, mortises } = partGeometry(board);
+  for (const body of bodies) expect(drawsAsBox(board, body, holes)).toBe(false);
+  const meshes = shapedPart(geometryBoard(board)) ? [partMesh(board, bodies, holes).positions] : bodies.map((body) => bodyMesh(board, body, holes, bodies).positions);
+  const h = holesMesh(board, holes, bodies, stockChecks(board));
+  if (h) meshes.push(h.positions);
+  const m = mortisesMesh(board, mortises, bodies);
+  if (m) meshes.push(m.positions);
+  const count = new Map<string, number>();
+  for (const p of meshes) {
+    const key = (i: number) => `${p[3 * i]},${p[3 * i + 1]},${p[3 * i + 2]}`;
+    for (let t = 0; t < p.length / 9; t += 1) {
+      const k = [key(3 * t), key(3 * t + 1), key(3 * t + 2)];
+      for (let e = 0; e < 3; e += 1) { const edge = `${k[e]}|${k[(e + 1) % 3]}`; count.set(edge, (count.get(edge) ?? 0) + 1); }
+    }
+  }
+  let unmatched = 0;
+  for (const [edge, n] of count) { const [a, b] = edge.split('|'); if ((count.get(`${b}|${a}`) ?? 0) !== n) unmatched += 1; }
+  return unmatched;
+}
+
+describe('a socket pin (D2, D3)', () => {
+  for (const [name, b] of SOCKETS) {
+    it(`${name}: the pin's wall none in the socket's air, the socket's wall none in the pin's bore, watertight`, () => {
+      expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
+      const { holes, bodies } = partGeometry(b);
+      const sock = holes.find((h) => h.row === 's')!; const pin = holes.find((h) => h.row === 'pin:s')!;
+      expect(pin.crossing).toBeDefined();
+      const checks = stockChecks(b);
+      const pm = holeMesh(b, pin, bodies, checks).positions; const sm = holeMesh(b, sock, bodies, checks).positions;
+      expect(areaIn(b, pm, inBore(sock))).toBe(0);
+      expect(areaIn(b, sm, inBore(pin))).toBe(0);
+      // and the walls are still there: the pin's over the wood on both sides, the socket's around the windows
+      expect(areaIn(b, pm, (q) => !inBore(sock)(q))).toBeGreaterThan(0.1);
+      expect(unmatchedEdges(b)).toBe(0);
+    });
+  }
+});
+
+describe('a mortise pin (D2, D4)', () => {
+  /** The pocket's air, 1e-3 in from its walls, from its shape's corners (an untilted mortise: an axis-aligned box). */
+  const inPocket = (b: Board) => {
+    const m = partGeometry(b).mortises[0]!;
+    const pts = [...m.mouth, ...m.bottom];
+    const lo = [0, 1, 2].map((i) => Math.min(...pts.map((p) => p[i]!))); const hi = [0, 1, 2].map((i) => Math.max(...pts.map((p) => p[i]!)));
+    return (q: V) => q.every((x, i) => x > lo[i]! + 1e-3 && x < hi[i]! - 1e-3);
+  };
+  for (const [name, b] of MORTISES) {
+    it(`${name}: the pin's wall none in the pocket, the cheeks none in the pin's bore, watertight`, () => {
+      expect(mortisePinFaults(b, b.mortises![0]!)).toEqual([]);
+      const { holes, bodies, mortises } = partGeometry(b);
+      const pins = holes.filter((h) => h.row === 'pin:m');
+      const checks = stockChecks(b);
+      const mm = mortisesMesh(b, mortises, bodies)!.positions;
+      for (const pin of pins) {
+        expect(pin.crossing).toBeDefined();
+        expect(areaIn(b, holeMesh(b, pin, bodies, checks).positions, inPocket(b))).toBe(0);
+        expect(areaIn(b, mm, inBore(pin))).toBe(0);
+      }
+      expect(unmatchedEdges(b)).toBe(0);
+    });
+  }
+});
+
+describe('byte identity: a cavity no pin crosses is drawn as on master (hashes taken on master e8955e49, 2026-12-18)', () => {
+  const hash = (a: Float32Array | undefined) => (a ? createHash('sha256').update(Buffer.from(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16) : 'none');
+  const noPin = { pinDiameter: undefined, pinAt: undefined, pinAcross: undefined, pinFrom: undefined };
+  const cases: [string, Board, string, string][] = [
+    ['socket', leg(noPin), '782a8579db7e344d', 'none'],
+    ['staked', seat(noPin), 'f0fa29f6faca50cc', 'none'],
+    ['reamed', leg({ ...noPin, taper: 4 }), '0f23b36824e60fd9', 'none'],
+    ['mortise', mortised({ pinDiameter: undefined, pinAt: undefined, pinFrom: undefined }), 'none', 'c5e9133f791d93b2'],
+    ['stepped', mortised({ pinDiameter: undefined, pinAt: undefined, pinFrom: undefined, haunchSide: 'max', haunchLong: 0.5, haunchDepth: 0.25 }), 'none', '8f27fe5fb5f803f3'],
+  ];
+  for (const [name, b, holesHash, mortisesHash] of cases) {
+    it(name, () => {
+      const g = partGeometry(b);
+      expect(hash(holesMesh(b, g.holes, g.bodies, stockChecks(b))?.positions)).toBe(holesHash);
+      expect(hash(mortisesMesh(b, g.mortises, g.bodies)?.positions)).toBe(mortisesHash);
+    });
+  }
+});

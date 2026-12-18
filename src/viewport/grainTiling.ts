@@ -1998,7 +1998,9 @@ export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bo
     // the floor the bottom ring with the bottom cap's (the prism's last plane).
     const [mouth, bottom] = m.haunch ? [m.mouth, m.bottom] : [drawnMouth(m), drawnBottom(m)];
     const n = mouth.length;
-    const polys: [V3[], V3][] = m.haunch ? steppedWalls(m, prism, clean)
+    // A pinned mortise (fu 1122, pin crossings spec D3): a stepped one's side walls merged back into their L, so a window is
+    // cut from ONE polygon whatever the split diagonal would have crossed.
+    const polys: [V3[], V3][] = m.haunch ? steppedWalls(m, prism, clean, m.windows !== undefined)
       : mouth.map((_, i) => [[mouth[i]!, mouth[(i + 1) % n]!, bottom[(i + 1) % n]!, bottom[i]!], prism[i]!.n]);
     // A ROUND-ended mortise's sides (fu 1101) shade as one surface: each vertex the stadium's true normal, into the air
     // (`stadiumNormal` on the mouth's rectangle, reversed). The floor stays flat.
@@ -2006,21 +2008,62 @@ export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bo
     const walls = polys.length;
     // A THROUGH mortise has no bottom: its exit is open (the prism opens the exit plane's face as it does the entry's).
     if (!m.through) polys.push([[...bottom], prism[prism.length - 1]!.n]);
-    for (const [j, [poly, n]] of polys.entries()) {
+    for (const [j, [whole, n]] of polys.entries()) {
       const fw = vecOf(n);
       const nOf = sideN && j < walls ? sideN : null;
-      if (clean) { emit(poly.map(offsetOf), fw, nOf ? poly.map(nOf) : undefined); continue; }
-      for (const ps of planes!) {
-        const plan = clipPlan(ps, poly);
-        if (plan === null) continue;
-        let piece = poly;
-        for (const q of plan) { piece = clipPolygon(piece, q); if (!piece.length) break; }
-        if (piece.length) emit(piece.map(offsetOf), fw, nOf ? piece.map(nOf) : undefined);
+      // A wall holding pin loops (fu 1122, spec D3), or a merged L: triangulated in its plane with the loops as holes; every
+      // other wall is the one convex piece it always was.
+      const pieces = m.windows ? windowedWall(whole, n, m.windows) : [whole];
+      for (const poly of pieces) {
+        if (clean) { emit(poly.map(offsetOf), fw, nOf ? poly.map(nOf) : undefined); continue; }
+        for (const ps of planes!) {
+          const plan = clipPlan(ps, poly);
+          if (plan === null) continue;
+          let piece = poly;
+          for (const q of plan) { piece = clipPolygon(piece, q); if (!piece.length) break; }
+          if (piece.length) emit(piece.map(offsetOf), fw, nOf ? piece.map(nOf) : undefined);
+        }
       }
     }
   }
   const { groups, out: [positions, normals, uvs] } = packGroups(byMaterial.map((x) => [x.pos, x.nor, x.uv]));
   return { positions: positions!, normals: normals!, uvs: uvs!, groups };
+}
+
+/**
+ * A mortise wall with its pin windows (fu 1122, pin crossings spec D3): the loops of `windows` lying in this wall (on its
+ * plane, `n` its unit normal, within 1e-9, their centroid inside it) cut out as holes, the rest triangulated in the wall's plane
+ * (earcut, projected by dropping the axis `n` is largest along) into triangles, each emitted by the caller as a convex piece
+ * (its winding judged against the wall's normal there). A wall with no loop is returned whole, unless it is a merged L (more
+ * than four corners, `steppedWalls`' `merged`), which is triangulated with none. The loops are the pin's own `crossing` arrays,
+ * so the pin's wall ends on these very vertices. A triangulation short of its count (V + 2·holes − 2) cuts nothing: the wall's
+ * convex pieces whole (the watertight test catches it, never hides it).
+ */
+function windowedWall(poly: V3[], n: V3, windows: readonly (readonly V3[])[]): V3[][] {
+  const drop = Math.abs(n[0]) >= Math.abs(n[1]) && Math.abs(n[0]) >= Math.abs(n[2]) ? 0 : Math.abs(n[1]) >= Math.abs(n[2]) ? 1 : 2;
+  const [u, v] = [0, 1, 2].filter((i) => i !== drop) as [number, number];
+  const flat = (p: readonly number[]) => new Vector2(p[u]!, p[v]!);
+  const outer = poly.map(flat);
+  const insidePoly = (x: Vector2) => {
+    let inside = false;
+    for (let i = 0, j = outer.length - 1; i < outer.length; j = i, i += 1) {
+      const a = outer[i]!; const b = outer[j]!;
+      if ((a.y > x.y) !== (b.y > x.y) && x.x < ((b.x - a.x) * (x.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  };
+  const holes = windows.filter((loop) => {
+    if (!loop.every((q) => Math.abs((q[0]! - poly[0]![0]) * n[0] + (q[1]! - poly[0]![1]) * n[1] + (q[2]! - poly[0]![2]) * n[2]) < 1e-9)) return false;
+    const c = [0, 1, 2].map((i) => loop.reduce((t, q) => t + q[i]!, 0) / loop.length);
+    return insidePoly(flat(c));
+  });
+  if (holes.length === 0 && poly.length <= 4) return [poly];
+  const cut = (hs: readonly (readonly V3[])[]) => {
+    const all = [...poly, ...hs.flat() as V3[]];
+    const tris = ShapeUtils.triangulateShape(outer, hs.map((h) => h.map(flat)));
+    return tris.length === all.length + 2 * hs.length - 2 ? tris.map(([a, b, c]) => [all[a!]!, all[b!]!, all[c!]!]) : null;
+  };
+  return cut(holes) ?? (poly.length > 4 ? cut([]) : null) ?? [poly];
 }
 
 /**
@@ -2031,14 +2074,19 @@ export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bo
  * the step's floor (above it the two pieces are one air); the step's floor; and the step's outer wall — none when the step
  * runs out through the end (`trimmed` and `haunch.end`: its corners end on the end plane, whose face the ring opens).
  */
-function steppedWalls(m: MortiseShape, prism: readonly Plane[], trimmed: boolean): [V3[], V3][] {
+function steppedWalls(m: MortiseShape, prism: readonly Plane[], trimmed: boolean, merged = false): [V3[], V3][] {
   const { sides: [lo, hi], shared } = stepRoles(m, trimmed)!;
   const sp = stepPrism(m)!;
   const far = shared === 1 ? 3 : 1;
+  // `merged` (fu 1122, a pinned stepped mortise): each side's L as ONE polygon, F → X → Xb → K → Jb → Fb (the two quads with
+  // their shared diagonal F–K dropped), for `windowedWall` to triangulate; never drawn as a fan.
+  const sides: [V3[], V3][] = merged
+    ? [[[lo.F, lo.X, lo.Xb, lo.K, lo.Jb, lo.Fb], prism[0]!.n], [[hi.F, hi.X, hi.Xb, hi.K, hi.Jb, hi.Fb], prism[2]!.n]]
+    : [[[lo.F, lo.X, lo.Xb, lo.K], prism[0]!.n], [[lo.F, lo.K, lo.Jb, lo.Fb], prism[0]!.n],
+      [[hi.F, hi.X, hi.Xb, hi.K], prism[2]!.n], [[hi.F, hi.K, hi.Jb, hi.Fb], prism[2]!.n]];
   const out: [V3[], V3][] = [
     [[m.mouth[far]!, m.mouth[(far + 1) % 4]!, m.bottom[(far + 1) % 4]!, m.bottom[far]!], prism[far]!.n],
-    [[lo.F, lo.X, lo.Xb, lo.K], prism[0]!.n], [[lo.F, lo.K, lo.Jb, lo.Fb], prism[0]!.n],
-    [[hi.F, hi.X, hi.Xb, hi.K], prism[2]!.n], [[hi.F, hi.K, hi.Jb, hi.Fb], prism[2]!.n],
+    ...sides,
     [[lo.K, hi.K, hi.Jb, lo.Jb], prism[shared]!.n],
     [[lo.K, lo.Xb, hi.Xb, hi.K], sp[5]!.n],
   ];
