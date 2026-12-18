@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { Board, HoleRow, RoundTenon, SloydDocument } from '../document/types';
-import { createBoard, flatDocument } from '../document/document';
+import type { Board, HoleRow, SloydDocument } from '../document/types';
+import { flatDocument } from '../document/document';
 import { worldParts } from '../document/tree';
 import { mapWorld } from '../document/treeEdit';
 import { stoolDocument } from '../document/stoolFixture';
-import { fittedTop, isSocketOf, socketPlan, staleSocketOf } from '../document/legSockets';
+import { isSocketOf, socketPlan, staleSocketOf } from '../document/legSockets';
 import { builtTenons, tenonsOf } from '../document/roundTenons';
 import { socketPinFarWall } from '../document/socketPins';
 import { roundPin, tenonJoints } from '../document/tenonJoints';
-import { roundPinPlan, roundPinView, type RoundPinSpec } from '../document/roundPinPlan';
+import { roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
 import { useStore } from './store';
 import { partsBounds } from '../document/worldBounds';
 
@@ -53,7 +53,6 @@ function pinnedStool(): SloydDocument {
 const s = () => useStore.getState();
 const load = (doc: SloydDocument) => useStore.setState({ doc, selectedIds: [], openPath: null, hiddenIds: [], past: [], future: [], tool: 'select', grabbed: null, tapeAnchor: null, tapeHover: null, tapeAxis: null, explode: 0, gesturing: false, gestureSnapshotTaken: false });
 const pinKeys = (x: object) => Object.fromEntries(Object.entries(x).filter(([k]) => k.startsWith('pin')));
-const tenonPin = (doc: SloydDocument, n: string) => pinKeys(builtTenons(legNamed(doc, n))[0]!);
 /** The leg has a current socket in the seat and no stale one. */
 const socketed = (doc: SloydDocument, n: string) => {
   const seat = seatOf(doc), leg = legNamed(doc, n);
