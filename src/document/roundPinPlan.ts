@@ -497,31 +497,40 @@ function pinReading(doc: SloydDocument, k: { a: string; t: string; b: string; r:
  *   readings alone leave it alone (no "changed" test: a leg patch that moves no tenon field could still break a pin).
  * - D3, D4: every such joint is staked (Bore leg sockets bores leaning legs only), so the spec is the stored pin kept on the LEG
  *   (`pinOnLeg`), no draw.
- * - D5: fu 1113's P4 and P5 (A) (`repinOne`). Returns `after` itself when nothing was re-pinned.
+ * - D5: fu 1113's P4 and P5 (A) (`repinOne`). Returns `after` itself when nothing was re-pinned and no side remapped.
  * - fu 1119 (final review): `rows`, when given, limits the follow to joints in those socket rows (the seat follow's re-bored
  *   groups). A seat EDIT is not only a re-bore: the same edit can misalign another joint (a plumb drawbore), which D3's
  *   premise does not cover and which must keep its pin and draw.
  */
 export function followSocketPins(before: SloydDocument, after: SloydDocument, rows?: ReadonlySet<string>): SloydDocument {
   if (after === before) return after;
+  // fu 1117: a seat turned (or put in another posture) carries its rows' pin sides in its OWN frame, so a stored side now faces
+  // another way in the room; every re-bored pin row of such a part first takes the face now facing where it did (`turnedSide`),
+  // ALL at once, so a closure (linked legs, one pin) is planned from sides that agree (one at a time: "the pin in two places").
   const w0 = new Map(worldParts(before).map((b) => [b.id, b]));
-  const w1 = worldParts(after);
-  let doc = after;
-  for (const j of tenonJoints(flatDocument(after))) {
+  const remap = new Map<string, Map<string, Pick<HoleRow, 'pinAcross' | 'pinFrom'>>>();
+  for (const b1 of worldParts(after)) {
+    for (const r of b1.holes) {
+      if (rows !== undefined && !rows.has(r.id)) continue;
+      const side = turnedSide(w0.get(b1.id), b1, r.id);
+      if (side) remap.set(b1.id, (remap.get(b1.id) ?? new Map()).set(r.id, side));
+    }
+  }
+  let doc = remap.size === 0 ? after : mapWorld(after, (ws) => ws.map((b) => {
+    const m = remap.get(b.id);
+    return m ? { ...b, holes: b.holes.map((r) => (m.has(r.id) ? { ...r, ...m.get(r.id)! } : r)) } : b;
+  }));
+  const w1 = worldParts(doc);
+  for (const j of tenonJoints(flatDocument(doc))) {
     const a1 = w1[j.a]!, b1 = w1[j.b]!;
     if (rows !== undefined && !rows.has(j.row)) continue; // fu 1119: not a row the seat follow re-bored
     const k = { a: a1.id, t: j.tenon, b: b1.id, r: j.row };
     if (pinReading(doc, k)?.state !== 'misaligned') continue; // pinned already (an earlier closure), half or no pin
     const was = pinReading(before, k);
     if (was !== null && was.state !== 'pinned' && was.state !== 'drawbored') continue;
-    // fu 1117: a seat turned (or put in another posture) carries its rows' pin sides in its OWN frame, so the stored side now
-    // faces another way in the room; the pin is kept entering from the face that faces where it did (`turnedSide`).
-    const turned = turnedSide(w0.get(b1.id), b1, j.row);
-    const from = turned ? mapWorld(doc, (ws) => ws.map((b) => (b.id === b1.id
-      ? { ...b, holes: b.holes.map((r) => (r.id === j.row ? { ...r, ...turned } : r)) } : b))) : doc;
-    const spec = pinOnLeg(from, a1.id, j.tenon);
+    const spec = pinOnLeg(doc, a1.id, j.tenon);
     if (spec === null) continue;
-    doc = repinOne(from, a1.id, j.tenon, spec) ?? doc;
+    doc = repinOne(doc, a1.id, j.tenon, spec) ?? doc;
   }
   return doc;
 }
