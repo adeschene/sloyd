@@ -52,7 +52,10 @@ from the row's mouth, the seat's top, and so moved with a thickness edit). Reaso
 nor the re-bore moved, so a leg already bored at the bench stays right, and the user's `at` was typed from that face. Across,
 side, diameter, depth and peg wood: the stored pin's (`currentRoundPin`).
 
-**D5. Depth and refusals: fu 1113 unchanged.** P4: the stored depth first; refused, that side's stop for the stored pin
+**D5. Depth and refusals: fu 1113's, amended at build.** Amended (browser check row 4, `56002e00`): "refused" is read as "does
+not leave the joint pinned or drawbored", since a spec equal to the stored pin is the writer's no-op (the same document, no fault
+judged) and a pin already on the leg whose stop the edit left short was taken as re-pinned; `repinOne` (shared with `followPins`)
+judges the joint's reading. P4: the stored depth first; refused, that side's stop for the stored pin
 (`roundPinSides`' `stoppedLength`). P5 (A): still refused → skipped; the joint keeps its keys and reads misaligned, and the
 re-bore is written. One closure re-pinned once (a member already pinned is skipped).
 
