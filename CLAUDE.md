@@ -198,7 +198,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame`**; the carry lands before `migrateDocument`.
    - **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest and that axis is still a smallest among the axes the original tied with it (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
 57. **A lean is placement; `lean.ts` is its ONE home**; `position` stays the PRE-lean min corner.
-58. **A round tenon is a stored end feature; `roundTenons.ts` its ONE home**; tenon-free parts have NO `tenons` key. A TAPERED one (fu 449) is bodies, seated only at its angle within 1/64" at the mouth; a WEDGED one (fu 1099 (b)) is bodies too (`bodyTenons`), its kerf `roundKerf`; a wedge's turn is `wedgeAngle`, folded by `foldKerf`, its direction read only through `kerfTheta`. A PIN (fu 1099 (d)) is each half's own bore (`roundPinFaults`, `socketPinFaults`), recognised by `roundPin` (between bore lines), written by `setRoundPin`; a STAKED pin (fu 1106) stops in the socket (`pinDepth`) and crosses the tenon obliquely (`pinTurn`/`pinTilt`, read only by `tenonPinDir`).
+58. **A round tenon is a stored end feature; `roundTenons.ts` its ONE home**; tenon-free parts have NO `tenons` key. A TAPERED one (fu 449) is bodies, seated only at its angle within 1/64" at the mouth; a WEDGED one (fu 1099 (b)) is bodies too (`bodyTenons`), its kerf `roundKerf`; a wedge's turn is `wedgeAngle`, folded by `foldKerf`, its direction read only through `kerfTheta`. A PIN (fu 1099 (d)) is each half's own bore (`roundPinFaults`, `socketPinFaults`), recognised by `roundPin` (between bore lines), written by `setRoundPin` (the leg follow re-pins through it, `followPins`, fu 1113); a STAKED pin (fu 1106) stops in the socket (`pinDepth`) and crosses the tenon obliquely (`pinTurn`/`pinTilt`, read only by `tenonPinDir`).
    - **PROHIBITION: never judge a pin fault inside `tenonFaults`, `holeFaults` or `seatedIn`.**
 59. **A square-set lean is `m = T`** (`leanMap`); compound end miters via `hasCompoundCut`.
 60. **A stretcher is an ordinary part; `stretchers.ts` is the ONE planner**; only a typed tenon depth is stored.
@@ -235,7 +235,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 21466 tests (3 todo) across 807 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 21474 tests (3 todo) across 808 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -243,7 +243,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1116; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1118; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
