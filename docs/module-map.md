@@ -163,7 +163,7 @@ src/
 │   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), dowelLegRow (a dowel's
 │   │                     BLIND row along its world line, depth EXACT, aprons inv 66; rungSocketRow and it share lineEntry, the ONE entry and mouth), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;
 │   │                     the axis line through a leg top in the TOUCH band; none for a matched leg), boredDiameter (the found legs' sockets'
-│   │                     shared diameter, else null: the Holes section's Socket diameter starts at it, fu 453), socketPlan (fu 436 + 448: `follow`, leg id → row id paired BEFORE the edit, re-bores each named leg into its own row, never adds one — `followPlan`; `tenonLegs` with it re-fits only a top tenon `fittedTop` reports FITTED before the edit; every copy plans its own legs;
+│   │                     shared diameter, else null: the Holes section's Socket diameter starts at it, fu 453), socketPlan (fu 436 + 448: `follow`, leg id → row id paired BEFORE the edit, re-bores each named leg into its own row, never adds one — `followPlan`, which since fu 1117 judges every re-bore where the other followed rows will be and drops one faulting re-bore at a time, `socketed` in `legsUnder` order; `tenonLegs` with it re-fits only a top tenon `fittedTop` reports FITTED before the edit; every copy plans its own legs;
 │   │                     a matched socket of another diameter re-bored in place, fu 453; lowered
 │   │                     STORED row sets compared as a multiset, flag-free, 1e-9; a faulted socket left out as `note`); its five sentences, verbatim;
 │   │                     round tenons §6: socketPlan's `tenonLegs` → `legs` (world patches, one per storage target), fitTop (levelPlan with
@@ -654,7 +654,7 @@ src/
 │   │                     `defaultDrawborePlace`'s fallback). Here, not in drawbore.ts: it reads designCheck.ts, which imports bodies.ts, which
 │   │                     imports drawbore.ts (a cycle); stoppedPin.test.ts.
 │   ├── roundPinPlan.ts   `setRoundPin`'s decision, pure (fu 1099 (d), round pins spec R7): the closure over shared storage (`closureOf`), the target
-│   │                     deciding and every other member worked through the world; `defaultRoundPin`, `roundPinView` (the panel's reading).
+│   │                     deciding and every other member worked through the world; `defaultRoundPin`, `roundPinView` (the panel's reading). `followPins` (fu 1113, the leg follow's re-pin) and `followSocketPins(before, after, rows?)` (fu 1118, a re-bore's re-pin; fu 1119 limited to the re-bored rows; fu 1117: a turned part's pin rows first take the face now facing the same world way, `turnedSide` through `axisFrame`, all at once so a closure's rows agree).
 │   ├── socketPins.ts     the socket half of a round pin (fu 1099 (d), spec R3): `socketPinHole` and its ONE decider `socketPinFaults` (inv 58's PROHIBITION); fu 1106: a stopped bore (`pinDepth`), a tilted socket judged by extent along the bit, `socketPinFarWall` (the stop's ONE far-wall reading).
 │   ├── drawborePlan.ts   `setDrawbore`'s decision, pure (moved from store.ts, fu 1058; fu 1067: `DrawboreSpec.pegMaterial` onto every member mortise,
 │   │                     a non-solid id refused `PEG_WOOD_NOT_SOLID`, the carry and `keepsEveryPin` carry and compare it): drawborePlan (spec D4, D6, D11: the closure written in one
