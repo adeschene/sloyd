@@ -78,9 +78,11 @@ cavity is drawn in Plans, and nothing else on any sheet moves.
     segments. A loop on a flat cheek (a mortise) seen edge-on is the ONE segment it projects to (ruling R2, as `squareLines`).
     Each loop is drawn once, by the pin, never again by the cavity.
   - a socket with `windows`: each wall silhouette (square, tilted or reamed path) has E1's in-the-pin's-bore span cut out.
-  - a mortise with `windows` (`mortiseDrawingSegments`): each mortise line has E1's span cut out. The deciders place the pin
-    inside its cheek, so on today's fixtures this is expected to cut nothing; it is there so a pin near the mortise's end or
-    floor stays right, not as a known case.
+  - a mortise with `windows` (`mortiseDrawingSegments`): unchanged. (Amended at build, 2026-12-18: the draft cut each mortise
+    line by E1's span. The mutation that removed the cut survived every fixture, and by construction it must: `withCrossings`
+    attaches a crossing only when every loop vertex lies strictly inside its cheek's rectangle, within the flat run of a
+    round-ended one, and every mortise line is a cheek's boundary, a silhouette at the end of the flat run, or off the
+    cheeks, so none can enter the bore. Dead code, removed, as fu 1105's dead guard was. Claude's call 4 withdrawn.)
   - `visibleOnly` (the exploded isometric): a clean pin's walls are already left out; its loops are left out too (they lie
     inside the hole-free occluder, as a clean cam bolt's `camLoop` is). A faulted pin is never crossed (the deciders and
     `withCrossings`' guard), so nothing new is drawn there.
@@ -135,6 +137,6 @@ a break.
 1. Approach (A) over a generic clip (B) and schematic boxes (C).
 2. The diagram draws breaks but no loop line, as the cam pair's diagram does.
 3. A new `breaks` key rather than rewriting the cam's `gap`.
-4. Mortise lines get the cavity-line clip even though no fixture is expected to need it.
+4. ~~Mortise lines get the cavity-line clip~~ withdrawn at build: unreachable under the guard (E2, Amended at build).
 5. Socket walls on the diagram break by the exact 3D solve, as Plans (builder check Q1).
 6. A printed line that misses at its exact offset is clamped or drawn whole, per line (builder check Q3).

@@ -742,13 +742,10 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
   for (const m of shapes) {
     // Each mortise's lines, then drawn once on the sheet when its mouth is seen edge-on (fu 723).
     const out: { A: Vec3; E: Vec3; id: string }[] = [];
-    // A mortise a pin crosses (fu 1122 D6, E2): each line, once on the sheet, with every crossing pin's bore left out.
-    const pins = m.windows ? partGeometry(b).holes.filter((h) => { const c = h.crossing?.cavity; return c !== undefined && 'mortise' in c && c.mortise.id === m.id; }) : [];
-    const local = (v: Vec3): V3 => { const q = fromWorld(b, v); return [q.length, q.width, q.thickness]; };
-    const flush = () => {
-      const once = edgeOn(m.mouth.map(P), toward) ? onceOnSheet(out, toward) : out;
-      all.push(...pins.reduce((ls, p) => ls.flatMap((l) => cutOut(l, boreSpan(p, local(l.A), local(l.E)))), once));
-    };
+    // A mortise a pin crosses (fu 1122 D6) needs no cut here: `withCrossings` attaches a crossing only when every loop vertex
+    // lies strictly inside its cheek's rectangle (within the flat run), and every line drawn below lies on a cheek's boundary or
+    // off the cheeks, so none can enter the pin's bore (pin crossings drawn spec, Amended at build).
+    const flush = () => all.push(...(edgeOn(m.mouth.map(P), toward) ? onceOnSheet(out, toward) : out));
     const clean = mortiseInStock(b, m.id, bandTypes);
     const push = (segs: [V3, V3][]) => out.push(...segs.map(([A, E]) => ({ A: P(A), E: P(E), id: m.id })));
     if (!clean) {
