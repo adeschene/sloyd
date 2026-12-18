@@ -1,7 +1,7 @@
 # Sloyd — re-boring a stale-turned seat keeps each pin with its leg (fu 1120 (a)) — design
 
-2026-12-18. Status: DRAFT (the user: "Start fu 1120 (a), write up the short design"). Not approved, not built. For the
-user: D4's face rule, D5's depth and peg-wood rule, Q1 (the 180° case), and fu 1121 as a proposal only (not yet filed).
+2026-12-18. Status: APPROVED (the user: "Start fu 1120 (a), write up the short design", then "Design approved with widening
+for Q1; write the plan and build it"): D4, D5 as drafted; Q1 (b). fu 1121 still a proposal only.
 
 ## Intent
 
