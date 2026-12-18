@@ -3,7 +3,7 @@ import type { V3 } from './angleCuts';
 import type { Units } from '../units/length';
 import { displayNames, flatDocument, mapWorld, worldParts } from './document';
 import { axisFrame, DIMENSION_ORDER, snapToGrid } from './geometry';
-import { foldPin, hasRoundPin, roundPinFaults, sameTenon, shoulderAt, tenonsOf, withTenons } from './roundTenons';
+import { foldPin, hasRoundPin, roundPinFaults, roundPinHole, sameTenon, shoulderAt, tenonsOf, withTenons } from './roundTenons';
 import { hasSocketPin, holeInstances, mm, sameHoleRow } from './holes';
 import { socketPinFarWall, socketPinFaults } from './socketPins';
 import { MIN_PIN_SKIN } from './mortises';
@@ -368,9 +368,115 @@ function pinOnLeg(doc: SloydDocument, tenonPartId: string, tenonId: string): Rou
   if (stored === null || c === null || typeof c === 'string') return null;
   const { a, t, b, r } = halves(c, c.members[0]!);
   if (t.pinAt === undefined) return null;
-  const f = frameOf(a, t, b, r);
-  const x = (t.pinAt - f.mouthAlong) / dot(f.bit, f.out); // the row's own `pinAt` (from its mouth) that meets the tenon's pin
-  return { ...stored, at: f.entersAtMouth ? x : f.reach - x, draw: 0 };
+  return { ...stored, at: legAt(frameOf(a, t, b, r), t.pinAt), draw: 0 };
+}
+
+/** A pin's `at` as the panel shows it (from the face the tenon enters) that puts the socket pin on the tenon's pin at `tenonPinAt`
+ *  from the shoulder, no draw (fu 1118 D4; fu 1120 (a) D4). */
+function legAt(f: ReturnType<typeof frameOf>, tenonPinAt: number): number {
+  const x = (tenonPinAt - f.mouthAlong) / dot(f.bit, f.out); // the row's own `pinAt` (from its mouth) that meets the tenon's pin
+  return f.entersAtMouth ? x : f.reach - x;
+}
+
+/**
+ * The LEG's pin after Bore leg sockets re-seated a stale joint (fu 1120 (a), `docs/superpowers/specs/2026-12-18-sloyd-stale-turn-pins-design.md`):
+ * `after` (the button's re-bore of `before`, or `before` itself when it re-bored nothing) with every pin kept where the LEGS
+ * have it (D1). A seat already stale (turned without the follow) has no BEFORE pairing, so the button pairs rows to legs by
+ * place, and a row's pin half went with the row to another leg. Pure; `boreLegSockets` calls it before `followSocketPins`.
+ * - Candidates (D2, Q1 (b)): a joint seated now whose leg's tenon was seated NOWHERE in `before`; and, on a seat whose joints in
+ *   `before` carried both halves of the signature (a pinned tenon over a bare row AND a pinned row under a bare tenon), each of
+ *   those halves. A joint seated before is otherwise fu 1118's (left alone unless the button broke it).
+ * - Every spec is computed first, on `after` (D3's order): a candidate whose tenon is pinned takes the tenon's diameter, its
+ *   place kept on the leg (`legAt`), the side along the tenon pin's world line (D4: the row's own side when on it, else the
+ *   NEAREST face on it, `roundPinSides`' order for a staked joint; none → skipped), the row's depth and peg wood when its own
+ *   side was kept, else the displaced pins' (D5, `staleSpec`).
+ * - Then every candidate whose tenon is bare and row pinned is CLEARED (another leg's pin), unless its closure holds a pin that
+ *   is not a candidate's; then each spec through `repinOne` (fu 1113 P4, P5 (A)), a joint already pinned skipped.
+ * Returns `after` itself when nothing changed.
+ */
+export function staleLegPins(before: SloydDocument, after: SloydDocument, seatId: string): SloydDocument {
+  const w0 = worldParts(before);
+  // Only the pressed seat, and a copy of it whose rows the re-bore rewrote (final review, Important 1: a pin on ANOTHER seat is
+  // not the button's to touch, and a press that changes nothing writes nothing, inv 4).
+  const rows0 = new Map(w0.map((b) => [b.id, b.holes]));
+  const ours = (b: Board) => b.id === seatId || (rows0.has(b.id) && rows0.get(b.id) !== b.holes);
+  const j0 = tenonJoints(flatDocument(before));
+  const legKey = (aId: string, tenon: string) => `${aId}\u0000${tenon}`;
+  const seated0 = new Map<string, { tp: boolean; sp: boolean; seat: string }>();
+  const kinds = new Map<string, Set<'t' | 'r'>>();
+  const underPinnedTenon = new Set<string>();
+  for (const j of j0) {
+    const a = w0[j.a]!, b = w0[j.b]!;
+    const t = tenonsOf(a).find((x) => x.id === j.tenon)!, r = b.holes.find((x) => x.id === j.row)!;
+    const tp = hasRoundPin(t), sp = hasSocketPin(r);
+    seated0.set(legKey(a.id, j.tenon), { tp, sp, seat: b.id });
+    if (tp !== sp && b.id === seatId) (kinds.get(b.id) ?? kinds.set(b.id, new Set()).get(b.id)!).add(tp ? 't' : 'r');
+    if (tp) underPinnedTenon.add(legKey(b.id, r.id));
+  }
+  const signed = new Set([...kinds].filter(([, k]) => k.size === 2).map(([id]) => id));
+  // D5's pool: every socket pin in `before` that no pinned tenon is seated in (the pins the button displaces), per socket part.
+  const pool = new Map<string, HoleRow[]>();
+  for (const b of w0) pool.set(b.id, b.holes.filter((r) => hasSocketPin(r) && !underPinnedTenon.has(legKey(b.id, r.id))));
+  const w1 = worldParts(after);
+  const candidates = tenonJoints(flatDocument(after)).filter((j) => {
+    if (!ours(w1[j.b]!)) return false;
+    const was = seated0.get(legKey(w1[j.a]!.id, j.tenon));
+    return was === undefined || (signed.has(was.seat) && was.tp !== was.sp);
+  });
+  if (candidates.length === 0) return after;
+  const isCandidate = new Set(candidates.map((j) => legKey(w1[j.a]!.id, j.tenon)));
+  const specs: { a: string; t: string; b: string; r: string; spec: RoundPinSpec }[] = [];
+  const clears: { a: string; t: string }[] = [];
+  for (const j of candidates) {
+    const a = w1[j.a]!, b = w1[j.b]!;
+    const t = tenonsOf(a).find((x) => x.id === j.tenon)!, r = b.holes.find((x) => x.id === j.row)!;
+    if (hasRoundPin(t)) {
+      const spec = staleSpec(after, a, t, b, r, pool.get(b.id) ?? []);
+      if (spec) specs.push({ a: a.id, t: t.id, b: b.id, r: r.id, spec });
+    } else if (hasSocketPin(r)) {
+      const c = closureOf(after, a.id, t.id);
+      if (c === null || typeof c === 'string') continue;
+      const foreign = c.members.some((m) => {
+        const h = halves(c, m);
+        return !isCandidate.has(legKey(h.a.id, m.tenon)) && (hasRoundPin(h.t) || hasSocketPin(h.r));
+      });
+      if (!foreign) clears.push({ a: a.id, t: t.id });
+    }
+  }
+  let doc = after;
+  for (const c of clears) {
+    const next = roundPinPlan(doc, c.a, c.t, null);
+    if (next !== null && typeof next !== 'string') doc = next;
+  }
+  for (const p of specs) {
+    const now = pinReading(doc, { a: p.a, t: p.t, b: p.b, r: p.r });
+    if (now?.state === 'pinned') continue; // re-pinned with an earlier member of its closure
+    doc = repinOne(doc, p.a, p.t, p.spec) ?? doc;
+  }
+  return doc;
+}
+
+/** fu 1120 (a) D4, D5: the pin of a re-seated joint planned from its LEG (tenon `t` of world part `a`, in row `r` of `b`), or null
+ *  when no side of the socket part runs along the tenon pin's line. `pool`: the socket part's displaced pins (`staleLegPins`). */
+function staleSpec(doc: SloydDocument, a: Board, t: RoundTenon, b: Board, r: HoleRow, pool: readonly HoleRow[]): RoundPinSpec | null {
+  const h = roundPinHole(a, t);
+  if (!h || t.pinAt === undefined || t.pinDiameter === undefined) return null;
+  const line = dimAlong(b, worldDir(a, h.bit as V3));
+  if (!line) return null;
+  const at = legAt(frameOf(a, t, b, r), t.pinAt);
+  const diameter = t.pinDiameter;
+  if (hasSocketPin(r) && r.pinAcross === line.dim) {
+    return { diameter, at, draw: 0, across: r.pinAcross, from: r.pinFrom!,
+      ...(r.pinDepth !== undefined ? { depth: r.pinDepth } : {}), ...(r.pegMaterial !== undefined ? { pegMaterial: r.pegMaterial } : {}) };
+  }
+  const side = roundPinSides(doc, a.id, t.id, { diameter, at }).find((x) => x.across === line.dim);
+  if (!side) return null;
+  // A depth is a face's: a stopped pool takes this side's own stop, never a number typed from another face. No pool (nothing
+  // displaced), as the default pin on a staked joint: stopped.
+  const stopped = pool.every((x) => x.pinDepth !== undefined);
+  const peg = pool.length > 0 && pool.every((x) => x.pegMaterial !== undefined && x.pegMaterial === pool[0]!.pegMaterial) ? pool[0]!.pegMaterial : undefined;
+  return { diameter, at, draw: 0, across: side.across, from: side.from,
+    ...(stopped && side.stoppedLength !== undefined ? { depth: side.stoppedLength } : {}), ...(peg !== undefined ? { pegMaterial: peg } : {}) };
 }
 
 /** The suggested pin diameter (spec R7), from the tenon alone (fu 1110 (f): the panel's "(suggested)" label reads it on every

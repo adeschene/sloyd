@@ -43,7 +43,7 @@ import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTen
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { carryDrawbore, drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
-import { followPins, followSocketPins, roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
+import { followPins, followSocketPins, roundPinPlan, staleLegPins, type RoundPinSpec } from '../document/roundPinPlan';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
 import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots, withBiscuitSlots } from '../document/biscuitSlots';
@@ -4071,16 +4071,18 @@ export const useStore = create<StoreState>((set, get) => {
       if (reamed !== undefined && !validTaper(reamed)) return TAPER_BOUND;
       const before = get().doc;
       const r = socketDoc(before, seatId, diameter, tenonLegs, undefined, reamed);
-      if (typeof r === 'string' || r === null) return r;
-      if (r.doc) {
-        // fu 1118: every pinned joint the re-bore touched is re-pinned, kept on the leg, in the same edit (`followSocketPins`).
-        const next = followSocketPins(before, r.doc);
+      if (typeof r === 'string') return r;
+      // fu 1120 (a): a re-seated stale joint takes its pin from its LEG (`staleLegPins`), also when the re-bore changed nothing
+      // (Q1 (b): a stale half turn leaves every leg seated); then fu 1118: every pinned joint the re-bore touched is re-pinned,
+      // kept on the leg (`followSocketPins`). One edit.
+      const next = followSocketPins(before, staleLegPins(before, r?.doc ?? before, seatId));
+      if (next !== before) {
         edit(() => next);
         // Inv 24: a bore swallows the lattice points in its mouth, and a fitted leg's length and ends move its points.
         judgeHeld();
       }
       // fu 452: the faulted legs left out are an OUTCOME, not a refusal: `{ note }`, which the panel shows as a note.
-      return r.note ? { note: r.note } : null;
+      return r?.note ? { note: r.note } : null;
     },
 
     addStretcher: (legIds, height, size, diameter) => {
