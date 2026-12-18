@@ -63,7 +63,10 @@ describe('a seat thickness edit, then Bore leg sockets again (spec test 1)', () 
     const d0 = s().doc;
     expect(states(d0).map((x) => x.state)).toEqual(['pinned', 'pinned']);
     const fr0 = tenonPin(d0, 'Front right'), bl0 = tenonPin(d0, 'Back left');
+    // fu 1119: a typed seat edit now carries its legs; a gizmo drag (a gesture) does not, so it still leaves the sockets stale.
+    s().beginGesture();
     expect(s().updateBoard(seatOf(d0).id, { thickness: 1.75 })).toBeUndefined();
+    s().endGesture();
     const edited = s().doc;
     expect(states(edited)).toEqual([]); // every leg unseated: the sockets are stale
     expect(s().boreLegSockets(seatOf(edited).id, 1, true)).toBeNull();
@@ -93,7 +96,9 @@ describe('a seat width edit moves the pinned edge away: the side\'s stop (spec t
   it('width 14" → 15", then Bore again: Front right pinned at the stop for the stored pin, not the typed depth', () => {
     const d0 = s().doc;
     const typed = rowPin(d0, 'Front right').pinDepth;
+    s().beginGesture(); // fu 1119: a gesture, so the seat edit leaves the sockets stale for the button
     s().updateBoard(seatOf(d0).id, { width: 15 });
+    s().endGesture();
     expect(s().boreLegSockets(seatOf(s().doc).id, 1, true)).toBeNull();
     const after = s().doc;
     expect(states(after).map((x) => x.state)).toEqual(['pinned', 'pinned']);
@@ -127,7 +132,9 @@ describe('what the button did not break is left alone (spec test 3, D2)', () => 
     const d = pinnedStool();
     rowIds = new Map(['Front right', 'Back left'].map((n) => [n, rowOf(d, legNamed(d, n)).id]));
     load(d);
+    s().beginGesture(); // fu 1119: a gesture, so the seat edit leaves the sockets stale for the button
     s().updateBoard(seatOf(d).id, { width: 15 }); // moves the max edge: Front right's and Front left's sockets go stale
+    s().endGesture();
     const edited = s().doc;
     expect(states(edited).map((x) => x.name)).toEqual(['Back left']);
     const bl = seatOf(edited).holes.find((r) => r.id === rowIdOf('Back left'))!;

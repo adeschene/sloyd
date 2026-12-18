@@ -498,13 +498,17 @@ function pinReading(doc: SloydDocument, k: { a: string; t: string; b: string; r:
  * - D3, D4: every such joint is staked (Bore leg sockets bores leaning legs only), so the spec is the stored pin kept on the LEG
  *   (`pinOnLeg`), no draw.
  * - D5: fu 1113's P4 and P5 (A) (`repinOne`). Returns `after` itself when nothing was re-pinned.
+ * - fu 1119 (final review): `rows`, when given, limits the follow to joints in those socket rows (the seat follow's re-bored
+ *   groups). A seat EDIT is not only a re-bore: the same edit can misalign another joint (a plumb drawbore), which D3's
+ *   premise does not cover and which must keep its pin and draw.
  */
-export function followSocketPins(before: SloydDocument, after: SloydDocument): SloydDocument {
+export function followSocketPins(before: SloydDocument, after: SloydDocument, rows?: ReadonlySet<string>): SloydDocument {
   if (after === before) return after;
   const w1 = worldParts(after);
   let doc = after;
   for (const j of tenonJoints(flatDocument(after))) {
     const a1 = w1[j.a]!, b1 = w1[j.b]!;
+    if (rows !== undefined && !rows.has(j.row)) continue; // fu 1119: not a row the seat follow re-bored
     const k = { a: a1.id, t: j.tenon, b: b1.id, r: j.row };
     if (pinReading(doc, k)?.state !== 'misaligned') continue; // pinned already (an earlier closure), half or no pin
     const was = pinReading(before, k);

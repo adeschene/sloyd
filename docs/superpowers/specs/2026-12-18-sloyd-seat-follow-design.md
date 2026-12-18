@@ -1,6 +1,6 @@
 # Sloyd — a seat edit carries its legs (fu 1119) — design
 
-2026-12-18. Status: DRAFT (the user: "Start fu 1119, write up the short design"). The approach and the three open
+2026-12-18. Status: APPROVED (the user: "Start fu 1119, write up the short design", then "Design approved, write the plan and build it"). The approach and the three open
 questions of fu 1119 are Claude's calls below, each with its reason, for the user to approve or overturn.
 
 ## Intent
@@ -56,6 +56,11 @@ leg. A seat MOVE or turn still unseats every socket (fu 1117's ground).
 **D5. Refusals.** None new. A group the leg follow would skip is skipped (two socket diameters or tapers on one seat; a
 `socketDoc` refusal such as a dovetailed zone): the seat edit is written, the sockets stay stale, the existing stale-socket
 note says so. A pin that will not re-pin is skipped by `repinOne` (fu 1118 D5). The edit never refuses for a follow.
+
+**D5a. Amended at build (final review, `31065778`).** The pin follow is limited to the socket rows the seat groups re-bore
+(`followSocketPins(before, doc, rows)`): a seat edit is not only a re-bore, and the same edit can misalign another joint (a plumb
+drawbore on a part edited with the seat), which fu 1118 D3's "every such joint is staked" does not cover; re-pinned through
+`pinOnLeg` it lost its draw. Such a joint is left misaligned, as before this round. Test 8.
 
 **D6. Not followed.** A gesture (gizmo resize, `gesturing`): the leg follow skips gestures today and so does this. The
 Stretch tool (`stretchItems`, inv 64): its own planner moves features past the line by `+δ`; untouched.

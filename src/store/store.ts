@@ -1564,6 +1564,9 @@ function mateOnly(shared: Partial<Board>): Partial<Board> {
  * at its old top height, every socket it HAD before re-bored into the same row, and every pin of its round tenons that the edit
  * broke re-pinned (`followPins`, fu 1113). A follow that would refuse is SKIPPED
  * (never refuses the edit; the panels' stale notes say it). Pure; the caller writes the result in the edit's own `edit()`.
+ * fu 1119 (`docs/superpowers/specs/2026-12-18-sloyd-seat-follow-design.md`): an edited SEAT (a part whose width, thickness or
+ * length changed and that carried, before the edit, a socket of some leg) re-bores EVERY socket it had, the legs staying where
+ * they are, and its pins are re-pinned kept on the leg (`followSocketPins`, fu 1118).
  */
 function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<string>): SloydDocument {
   // Inv 4: an edit that changed nothing follows nothing (the store pushes no entry for the SAME document).
@@ -1581,7 +1584,18 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
     const b = byId.get(id);
     if (b && changed(b)) for (const w of storageMates(before, world0, b)) edited.set(w.id, w);
   }
-  if (edited.size === 0) return after;
+  // fu 1119: an edited seat. Its length counts too (a leg's does not): each of the three moves a face of the seat off the legs.
+  const resized = (b: Board) => { const a = now.get(b.id); return !!a && (changed(b) || a.length !== b.length); };
+  const seats = new Set<string>();
+  /** fu 1119: the socket rows an edited seat's follow re-bores; its pin follow touches only these (final review). */
+  const seatRows = new Set<string>();
+  for (const id of ids) {
+    const b = byId.get(id);
+    if (!b || leans(b) || b.holes.length === 0 || !resized(b)) continue;
+    if (!b.holes.some((row) => world0.some((leg) => isSocketOf(b, row, leg)))) continue;
+    for (const w of storageMates(before, world0, b)) seats.add(w.id);
+  }
+  if (edited.size === 0 && seats.size === 0) return after;
   let doc = after;
   // Level: one call per storage target, every user at its own old top (its highest level up face, the top cut's).
   const levelled = [...edited.values()].filter(levelledOnFloor);
@@ -1600,9 +1614,12 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
   const groups = new Map<string, { seat: string; follow: Map<string, string>; diameters: number[]; tapers: (number | undefined)[]; fitted: boolean[] }>();
   for (const seat of world0) {
     if (leans(seat) || seat.holes.length === 0) continue;
+    // An edited seat follows every leg it had a socket of; another seat, only the edited legs.
+    const legs = seats.has(seat.id) ? world0 : [...edited.values()];
     for (const row of seat.holes) {
-      for (const leg of edited.values()) {
+      for (const leg of legs) {
         if (!isSocketOf(seat, row, leg)) continue;
+        if (seats.has(seat.id)) seatRows.add(row.id);
         const key = seat.shape ?? storageKey(before, seat.id) ?? seat.id;
         const g = groups.get(key) ?? { seat: seat.id, follow: new Map<string, string>(), diameters: [], tapers: [], fitted: [] };
         g.follow.set(leg.id, row.id);
@@ -1621,7 +1638,9 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
     if (r !== null && typeof r !== 'string' && r.doc) doc = r.doc;
   }
   // Pins (fu 1113): every round-tenon joint of an edited leg that the edit broke is re-pinned with its old pin; skipped as above.
-  return followPins(before, doc, edited.keys());
+  doc = followPins(before, doc, edited.keys());
+  // fu 1119: an edited seat's pins, kept on the leg, as Bore leg sockets again re-pins them (fu 1118).
+  return seatRows.size > 0 ? followSocketPins(before, doc, seatRows) : doc;
 }
 
 export const useStore = create<StoreState>((set, get) => {
@@ -2783,8 +2802,9 @@ export const useStore = create<StoreState>((set, get) => {
         else shapeTaken.add(sh);
       }
       const secondPatch = { ...ownPatch(patch), ...shared };
-      // fu 436 + 448: a SECTION edit (width or thickness) outside a gesture carries the leg follow in the same edit.
-      const follows = ('width' in patch || 'thickness' in patch) && !get().gesturing;
+      // fu 436 + 448: a SECTION edit (width or thickness) outside a gesture carries the leg follow in the same edit; fu 1119:
+      // a LENGTH edit too, for a seat (the follow ignores a leg's length).
+      const follows = ('width' in patch || 'thickness' in patch || 'length' in patch) && !get().gesturing;
       edit((doc) => {
         const patched = mapWorld(withHardwareTypes(withBandTypes(adopt ? upsertMaterials(doc, adopt) : doc, bandTypes), hardwareTypes), (w) => w.map((b) =>
           secondary.has(b.id) ? patchBoard(b, secondPatch) : t.has(b.id) ? patchBoard(b, patch) : o.has(b.id) ? patchBoard(b, shared) : b));
