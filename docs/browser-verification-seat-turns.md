@@ -2,7 +2,7 @@
 
 Dev server `localhost:5199` (branch `seat-turns-1117`, `a00cf25b`; row 5 on `709c3351`, then `a66704c1`), the user's Chrome over the tunnel, Claude driving
 claude-in-chrome, 2026-12-18. Worked on a duplicate of `fu 1113 check: pin follow`, renamed `fu 1117 check: seat turns` (LEFT on
-dev; its Seat now at X -7-1/2", Turn 270°, every leg pinned). The original is untouched. The Turn select was set through the page's
+dev; its Seat now at X -7-1/2", Turn 90°, every leg pinned). The original is untouched. The Turn select was set through the page's
 own select (form input), the Position X field typed (real clicks and keys), Undo by Ctrl+Z; states were read from the page's store
 with the app's own recogniser (`roundPin`, `isSocketOf`, `staleSocketOf`) and the panel text.
 
@@ -27,5 +27,5 @@ Before this round, row 1's edit followed by Bore leg sockets again put the pins 
 four-legged stool: all four joints `half`; spec table).
 
 Not reachable here (unit-tested only, `store.seatTurns.test.ts`): a seat moved by the Move tool or the gizmo's `moveGroupTo`
-outside a gesture (and not inside one); a mirrored seat; the whole stool moved together; a leg moved or turned (not followed); a
+outside a gesture (and not inside one); the whole stool moved together; two turns in a row on the three-legged stool; a leg moved or turned (not followed); a
 seat moved off its legs; a followed re-bore that faults (dropped, its row kept).
