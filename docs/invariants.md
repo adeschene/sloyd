@@ -2577,6 +2577,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     before any re-pin, so a closure's rows agree); `followPlan` judges each
     re-bore where the other followed rows will be, dropping one faulting re-bore at a time. Not followed: a leg's move or turn,
     a linked seat's mirror (`mirrorLinkedPart`), Align and space evenly, a posture change, a turned assembly (fu 1120).
+    A seat ALREADY stale by a turn (one of those paths, or a save from before fu 1117) has no BEFORE pairing, so Bore leg sockets
+    pairs rows by place; the pin then follows the LEG (fu 1120 (a), stale-turn pins spec): `staleLegPins`, run by
+    `boreLegSockets` before `followSocketPins` and also when the re-bore changed nothing, re-plans through the one writer the pin
+    of every joint the press re-seated from stale (and, on the pressed seat only, a seated `half` pair: a pinned tenon over a
+    bare row AND a pinned row under a bare tenon), from the tenon: its diameter and place (`legAt`), the side along the tenon
+    pin's world line (the row's own side when on it, else the nearest face), depth and peg wood the row's or the displaced pins'
+    (a stopped pool takes the side's own stop); a stray row half under a bare tenon is cleared first, never in a closure holding
+    another pin; scoped to the pressed seat and a copy the re-bore rewrote.
     Carry: `TENON_FIELDS`/`HOLE_FIELDS`; a mirror flips a row's `pinFrom` along its `pinAcross` (the tenon's pin is symmetric
     through its axis); every re-bore and re-fit (`legSockets.ts`, Fit again) keeps the pin keys of what it replaces
     (`socketPinKeys`, `tenonPinKeys`); `updateTenon` keeps them; Refine keeps a pinned part whole (`keptWhole`).
