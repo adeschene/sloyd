@@ -3,6 +3,7 @@ import { camGroove, coneSilhouettes, farRadius, HOLE_EPS, headsMeet, holeRing, t
 import { holeLine } from './holeText';
 import { drawnMouth, mortisesOf } from './mortises';
 import { pinHoles } from './drawbore';
+import { boreSpan, cavitySpan } from './pinCrossings';
 import { cutEntry, honouredHoles, openNotch, slideToCut, type CutEntry } from './holeFaults';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
@@ -146,6 +147,14 @@ export interface DiagramHoleSide {
    * for every other band (diagramIdentity).
    */
   gap?: { wall: 'hmin' | 'hmax' | 'vmin' | 'vmax'; from: number; to: number };
+  /**
+   * A pin crossing its socket or mortise (fu 1122 D6, pin crossings drawn spec E3), on the PIN's band and on the crossed
+   * SOCKET's: each wall left open over `[from, to]` along the hole's axis (axial coordinates, `from < to`), where the pin's wall
+   * runs through the cavity's air or the socket's wall through the pin's bore. `wall` 0 is the band's first wall (a box's
+   * min-lateral one, a `quad`'s mouth₊ → far₊), 1 the other. Solved only by `pinCrossings.ts` (`cavitySpan`, `boreSpan`; inv 50).
+   * Absent on every other band, and never beside `gap` (a cam pair is no pin).
+   */
+  breaks?: { wall: 0 | 1; from: number; to: number }[];
 }
 
 /** A tilted bore's entry or exit ellipse (DiagramHole's doc): the view draws `hi` horizontal, `vi` vertical. */
@@ -925,6 +934,52 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   const instances = honouredHoles(board);
   const instancesOf = (r: DrawnRow) => (r.pin ? pins : instances).filter((h) => h.row === r.id);
   const drawnRows: DrawnRow[] = [...board.holes, ...pinRows];
+  // Pin crossings (fu 1122 D6, E3): only a pin `partGeometry` crossed (`withCrossings`, inv 50), and the socket it crosses, by
+  // `row:index`. A part with no pin never reads the geometry for it (diagramIdentity).
+  const crossedPins = new Map<string, Hole>();
+  const socketPins = new Map<string, { sock: Hole; pins: Hole[] }>();
+  if (pinRows.length > 0) for (const g of partGeometry(stored).holes) {
+    if (!g.crossing) continue;
+    crossedPins.set(`${g.row}:${g.index}`, g);
+    const c = g.crossing.cavity;
+    if (!('socket' in c)) continue;
+    const key = `${c.socket.row}:${c.socket.index}`;
+    const e = socketPins.get(key) ?? { sock: c.socket, pins: [] };
+    e.pins.push(g); socketPins.set(key, e);
+  }
+  /** A band's breaks (DiagramHoleSide.breaks) in a view: `a` the hole's face (axial) index, `d` the view's lateral index, `mouths`
+   *  the drawn walls' mouth corners in (axial, lateral), wall 0 first. A crossed pin's wall k is its generator ±r along `d`
+   *  (the box's walls); a crossed socket's are its two silhouettes seen along the view's normal (`coneSilhouettes`, a cylinder's
+   *  at k = 0), each the wall whose drawn mouth is nearer. */
+  const breaksOf = (key: string, a: number, d: number, mouths: readonly (readonly [number, number])[]): DiagramHoleSide['breaks'] => {
+    const out: NonNullable<DiagramHoleSide['breaks']> = [];
+    const push = (wall: 0 | 1, p: readonly number[], e: readonly number[], s: [number, number] | null) => {
+      if (!s) return;
+      const at = (f: number) => p[a]! + f * (e[a]! - p[a]!);
+      out.push({ wall, from: Math.min(at(s[0]), at(s[1])), to: Math.max(at(s[0]), at(s[1])) });
+    };
+    const pin = crossedPins.get(key);
+    if (pin) {
+      const L = pin.through ? pin.reach : pin.depth;
+      const bl = Math.hypot(pin.bit[0], pin.bit[1], pin.bit[2]);
+      for (const wall of [0, 1] as const) {
+        const p: [number, number, number] = [pin.centre[0], pin.centre[1], pin.centre[2]];
+        p[d] += (wall === 0 ? -1 : 1) * pin.radius;
+        const e = p.map((x, i) => x + (L * pin.bit[i]!) / bl);
+        push(wall, p, e, cavitySpan(pin, p, e));
+      }
+    }
+    const crossed = socketPins.get(key);
+    if (crossed) {
+      const toward: [number, number, number] = [0, 0, 0]; toward[3 - a - d] = 1;
+      for (const [M, F] of coneSilhouettes(crossed.sock, toward)) {
+        const dist = (m: readonly [number, number]) => Math.hypot(m[0] - M[a]!, m[1] - M[d]!);
+        const wall = dist(mouths[0]!) <= dist(mouths[1]!) ? 0 : 1;
+        for (const p of crossed.pins) push(wall, M, F, boreSpan(p, M, F));
+      }
+    }
+    return out.length > 0 ? out : undefined;
+  };
   for (const r of drawnRows) for (const h of instancesOf(r)) {
     const entry = views.get(`${r.face}|${r.from}`);
     const exit = h.through ? views.get(`${r.face}|${r.from === 'min' ? 'max' : 'min'}`) : undefined;
@@ -1054,17 +1109,20 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       })() : null;
       if (cone) {
         const box = (i: 0 | 1): Span => [Math.min(...cone.map((p) => p[i])), Math.max(...cone.map((p) => p[i]))];
-        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: cone });
+        const coneBreaks = breaksOf(`${r.id}:${h.index}`, a, DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal), [0, 3].map((i) => (axisIsH ? cone[i]! : [cone[i]![1], cone[i]![0]]) as [number, number]));
+        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: cone, ...(coneBreaks ? { breaks: coneBreaks } : {}) });
         mark(view, r);
         continue;
       }
       if (tiltedHole(h)) {
         const d = DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal);
-        const quad = tiltedBand(h, a, d, board.angleCuts.length > 0 ? cutEntry(board, h) : null).map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
+        const band = tiltedBand(h, a, d, board.angleCuts.length > 0 ? cutEntry(board, h) : null);
+        const quad = band.map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
+        const tiltBreaks = breaksOf(`${r.id}:${h.index}`, a, d, [band[0]!, band[3]!]);
         const tri = h.point !== undefined && !h.through ? tiltedPointTri(h, a, d).map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]) : null;
         const pts = tri ? [...quad, ...tri] : quad;
         const box = (i: 0 | 1): Span => [Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))];
-        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']>, ...(tri ? { pointTri: tri as NonNullable<DiagramHoleSide['pointTri']> } : {}) });
+        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']>, ...(tri ? { pointTri: tri as NonNullable<DiagramHoleSide['pointTri']> } : {}), ...(tiltBreaks ? { breaks: tiltBreaks } : {}) });
         mark(view, r);
         continue;
       }
@@ -1083,7 +1141,10 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const [mm, fm] = wall(-1);
         const quad = [mp, fp, fm, mm].map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
         const box = (i: 0 | 1): Span => [Math.min(...quad.map((q) => q[i])), Math.max(...quad.map((q) => q[i]))];
-        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']> });
+        // A crossed socket entering through its end cut (fu 1122 D6, the final review): its walls broken over the pin, wall 0
+        // here the +r side (`mp`), matched by the nearer mouth as on every band.
+        const cutBreaks = breaksOf(`${r.id}:${h.index}`, a, d, [mp, mm]);
+        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']>, ...(cutBreaks ? { breaks: cutBreaks } : {}) });
         mark(view, r);
         continue;
       }
@@ -1143,7 +1204,10 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const i = DIMENSION_ORDER.indexOf(d);
         return [h.centre[i]! - half, h.centre[i]! + half];
       };
-      view.holeSides.push({ row: r.id, index: h.index, h: sideSpan(view.horizontal), v: sideSpan(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(seen ? { open: true as const } : {}), ...(head ? { head } : {}), ...(exitBox ? { exit: exitBox } : {}), ...(meet ? { meet } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}) });
+      // A pin's or crossed socket's breaks (fu 1122 D6): its box's walls at ∓ its radius along the view's lateral dimension.
+      const lat = DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal);
+      const breaks = mate ? undefined : breaksOf(`${r.id}:${h.index}`, a, lat, [[s0, h.centre[lat]! - h.radius], [s0, h.centre[lat]! + h.radius]]);
+      view.holeSides.push({ row: r.id, index: h.index, h: sideSpan(view.horizontal), v: sideSpan(view.vertical), axis: axisIsH ? 'h' : 'v', bottomAt, ...(seen ? { open: true as const } : {}), ...(head ? { head } : {}), ...(exitBox ? { exit: exitBox } : {}), ...(meet ? { meet } : {}), ...(gap ? { gap } : {}), ...(point ? { point } : {}), ...(breaks ? { breaks } : {}) });
       if (groove) view.holeSides.push(groove);
       mark(view, r);
     }

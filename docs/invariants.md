@@ -1702,8 +1702,19 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Readers, never re-solving it: the mesh (`holeMesh`: the pin's wall mouth → entry and exit → far only; `windowWall`
     triangulates `socketWindows`' layout, so it never falls back while the pin is trimmed; `mortisesMesh`'s `windowedWall` cuts it out of the cheek's plane, a stepped side merged into its L),
     watertight with no tolerance; the rims (`cutHoleRims`: each loop a closed rim, inv 16); the X-ray void (`holeVoid`: the pin's
-    two wood pieces, open at the loops; the cavity's void whole, the cam's rule). Faults, deciders, caps, snaps and Plans are
-    unchanged (Plans and the part diagram: fu 1122's next round). Every hole and shape no pin crosses keeps its bytes.
+    two wood pieces, open at the loops; the cavity's void whole, the cam's rule). Faults, deciders, caps and snaps are unchanged.
+    Every hole and shape no pin crosses keeps its bytes. **Plans and the part diagram** (fu 1122 D6, pin crossings drawn spec, no
+    schema) read the crossing only through `pinCrossings.ts`' three line solvers, built on the same per-generator solves as the
+    loops (`socketRoots`, `mortiseHits`): `cavitySpan` (a line along the pin inside the cavity's air), `boreSpan` (a cavity
+    line inside the pin's bore) and `crossingLoops` (the loops at a caller's segment count, Plans' 96; any generator failing
+    falls back to the 48 `crossing` carries, never a second judgement). `Hole.crossing.cavity` names the socket or mortise
+    crossed. Per printed line, a root past the cavity's span or the line's ends is clamped and a line with no root is drawn
+    whole. Plans (`holeDrawingTagged`): a crossed pin's walls cut by `cavitySpan`, its two loops drawn as rims (a mortise
+    loop seen edge-on as ONE segment, R2; a clean pin's left out under `visibleOnly`), a crossed socket's walls cut by
+    `boreSpan`; mortise lines need no cut (every loop lies strictly inside its cheek, and no mortise line can enter the bore).
+    The part diagram (`buildDiagrams` → `DiagramHoleSide.breaks`, axial `from`/`to` per wall; `PartDiagram` draws each wall
+    without them): a crossed pin's band over the cavity, a crossed socket's band over the pin (its silhouettes from
+    `coneSilhouettes`), no loop line; the cam pair's `gap` is untouched and never beside `breaks`.
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no

@@ -15,6 +15,7 @@ import { biscuitSlotsOf, faceBiscuitLens, faceSlotLines, faceSlotPrism, hasBiscu
 import { biscuitSlotInStock } from './biscuitSlotFaults';
 import { hasMiterKeys, miterKeyLineSet, miterKeysOf } from './miterKeys';
 import { roundMouthOnSurface } from './roundTenons';
+import { boreSpan, cavitySpan, crossingLoops } from './pinCrossings';
 import { miterKeyInStock } from './miterKeyFaults';
 import { cross, dot } from './vec';
 
@@ -109,7 +110,54 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
     // Pointed bottoms spec §7: the bore as before, then the cone's two generators to the apex (no rim of its own).
     return { rims: l.rims, walls: [...l.walls, ...pointLines(holePieces(h).find((p) => pieceRole(p) === 'point')!, P, toward, inside(h))] };
   });
+  // A pin crossing its socket or mortise (fu 1122 D6, pin crossings drawn spec E2): its walls stop at the cavity's air, its two
+  // loops are drawn, and a crossed socket's walls stop at the pin's bore. Read only through `pinCrossings.ts` (inv 50).
+  const crossed = holes.filter((h) => h.crossing);
+  if (crossed.length > 0) {
+    const local = (v: Vec3): V3 => { const q = fromWorld(b, v); return [q.length, q.width, q.thickness]; };
+    holes.forEach((h, i) => {
+      const l = lines[i]!;
+      if (h.crossing) {
+        l.walls = l.walls.flatMap((w) => cutOut(w, cavitySpan(h, local(w.A), local(w.E))));
+        if (!inside(h)) l.rims.push(...loopLines(h, P, toward));   // a clean pin's loops lie inside the occluder (visibleOnly)
+      } else if (h.windows) {
+        const pins = crossed.filter((p) => { const c = p.crossing!.cavity; return 'socket' in c && c.socket.row === h.row && c.socket.index === h.index; });
+        l.walls = pins.reduce((ws, p) => ws.flatMap((w) => cutOut(w, boreSpan(p, local(w.A), local(w.E)))), l.walls);
+      }
+    });
+  }
   return [...lines.flatMap((l) => l.rims), ...lines.flatMap((l) => l.walls)];
+}
+
+/** A line with the span [f0, f1] (fractions of A → E) left out: the pieces either side, a piece of no length dropped. The
+ *  world map is affine, so a fraction of the board-local segment is the same fraction of the world one. */
+function cutOut<T extends { A: Vec3; E: Vec3 }>(l: T, span: [number, number] | null): T[] {
+  if (!span) return [l];
+  const at = (f: number): Vec3 => [l.A[0] + f * (l.E[0] - l.A[0]), l.A[1] + f * (l.E[1] - l.A[1]), l.A[2] + f * (l.E[2] - l.A[2])];
+  const out: T[] = [];
+  if (span[0] > 1e-12) out.push({ ...l, E: at(span[0]) });
+  if (span[1] < 1 - 1e-12) out.push({ ...l, A: at(span[1]) });
+  return out;
+}
+
+/** A crossed pin's two loops at the drawing's segment count (`crossingLoops`), each a closed rim; a loop on a mortise's flat
+ *  cheek seen edge-on is the ONE segment it projects to (ruling R2), between its extremes along the in-plane line square to the
+ *  view. A socket's loop is a saddle, never flat. */
+function loopLines(h: Hole, P: ToWorld, toward: readonly number[]): Line[] {
+  const loops = crossingLoops(h, DRAWING_HOLE_SEGMENTS);
+  const flat = 'mortise' in h.crossing!.cavity;
+  const C = P(h.centre), F = P([0, 1, 2].map((i) => h.centre[i]! + h.bit[i]!));
+  const n: Vec3 = [F[0] - C[0], F[1] - C[1], F[2] - C[2]];   // a cheek's normal is the pin's bit
+  const s = cross(n, toward), sn = Math.hypot(s[0], s[1], s[2]);
+  const edgeOn = flat && Math.abs(dot(n, toward)) <= 1e-9 * Math.hypot(n[0], n[1], n[2]) && sn > 0;
+  return [loops.entry, loops.exit].flatMap((loop): Line[] => {
+    const ring = loop.map(P);
+    if (edgeOn) {
+      const along = ring.map((p) => dot(p, s) / sn);
+      return [{ A: ring[along.indexOf(Math.min(...along))]!, E: ring[along.indexOf(Math.max(...along))]!, row: h.row }];
+    }
+    return ring.map((A, k) => ({ A, E: ring[(k + 1) % ring.length]!, row: h.row }));
+  });
 }
 
 /** `into` (code review R9, the user's ruling 2026-11-24): on a headed hole's INNER ring only (the mouth of every piece past
@@ -694,6 +742,9 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
   for (const m of shapes) {
     // Each mortise's lines, then drawn once on the sheet when its mouth is seen edge-on (fu 723).
     const out: { A: Vec3; E: Vec3; id: string }[] = [];
+    // A mortise a pin crosses (fu 1122 D6) needs no cut here: `withCrossings` attaches a crossing only when every loop vertex
+    // lies strictly inside its cheek's rectangle (within the flat run), and every line drawn below lies on a cheek's boundary or
+    // off the cheeks, so none can enter the pin's bore (pin crossings drawn spec, Amended at build).
     const flush = () => all.push(...(edgeOn(m.mouth.map(P), toward) ? onceOnSheet(out, toward) : out));
     const clean = mortiseInStock(b, m.id, bandTypes);
     const push = (segs: [V3, V3][]) => out.push(...segs.map(([A, E]) => ({ A: P(A), E: P(E), id: m.id })));
