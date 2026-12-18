@@ -156,3 +156,26 @@ describe('what does not follow, and what follows to nothing (spec tests 4–6)',
     expect(LEGS.some((n) => socketed(s().doc, n))).toBe(false);
   });
 });
+
+describe('a followed re-bore that faults is dropped, the others kept (followPlan, fu 1117)', () => {
+  it('a small hole where Front right\'s socket would land after a 1" move: Front right stays stale, the rest follow', () => {
+    // Where the follow puts Front right's row after the move, measured on a copy without the decoy.
+    const d0 = pinnedStool();
+    load(d0);
+    const b = seatOf(d0);
+    const moveTo: Board['position'] = [b.position[0] + 1, b.position[1], b.position[2]];
+    s().updateBoard(b.id, { position: moveTo });
+    const landed = rowOf(s().doc, legNamed(s().doc, 'Front right'));
+    const { pinDiameter: _d, pinAt: _a, pinAcross: _c, pinFrom: _f, pinDepth: _p, tiltAlong: _ta, tiltAcross: _tc, ...plain } = landed;
+    const decoy: HoleRow = { ...plain, id: 'decoy', diameter: 0.25, depth: 0.25 };
+    const withDecoy = mapWorld(d0, (ws) => ws.map((x) => (x.name === 'Seat' ? { ...x, holes: [...x.holes, decoy] } : x)));
+    const frRow0 = rowOf(withDecoy, legNamed(withDecoy, 'Front right'));
+    load(withDecoy);
+    s().updateBoard(b.id, { position: moveTo });
+    const after = s().doc;
+    expect(seatOf(after).position).toEqual(moveTo);
+    expect(seatOf(after).holes.find((r) => r.id === frRow0.id)).toEqual(frRow0); // dropped: kept where it was
+    expect(socketed(after, 'Front right')).toBe(false);
+    for (const n of ['Front left', 'Back left', 'Back right']) expect(socketed(after, n), n).toBe(true);
+  });
+});
