@@ -49,7 +49,8 @@ sockets writes: no draw (K8). The spec's draw is 0, as `roundPinView` already sh
 **D4. Where the pin sits (Claude's call).** The pin keeps its place on the LEG: the spec's `at` is the tenon's stored pin
 place (`pinAt` from the shoulder), measured from the face the tenon enters, not the socket row's `pinAt` (which is measured
 from the row's mouth, the seat's top, and so moved with a thickness edit). Reason: the leg is the half neither the seat edit
-nor the re-bore moved, so a leg already bored at the bench stays right, and the user's `at` was typed from that face. Across,
+nor the re-bore moved, so a leg already bored at the bench stays right, and the user's `at` was typed from that face. (Final review's precision: "kept on the leg" is the same distance from the tenon's SHOULDER; a re-bore that re-fits the
+tenon and moves its shoulder moves the pin on the leg body with it, which is right for the joint.) Across,
 side, diameter, depth and peg wood: the stored pin's (`currentRoundPin`).
 
 **D5. Depth and refusals: fu 1113's, amended at build.** Amended (browser check row 4, `56002e00`): "refused" is read as "does
