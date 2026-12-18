@@ -140,3 +140,5 @@ a break.
 4. ~~Mortise lines get the cavity-line clip~~ withdrawn at build: unreachable under the guard (E2, Amended at build).
 5. Socket walls on the diagram break by the exact 3D solve, as Plans (builder check Q1).
 6. A printed line that misses at its exact offset is clamped or drawn whole, per line (builder check Q3).
+
+**Amended at build (final review, 2026-12-18):** E3's bands are square, tilted `quad`, reamed cone AND the cut-entry band (a bore entering through an end cut, drawn as a slanted `quad`): it takes `breaks` like the others. Its corners run `[mp, fp, fm, mm]`, so wall 0 there is the +r side, the reverse of the box branch; `breaksOf`'s nearer-mouth rule, given `[mp, mm]`, assigns it, so no per-band wall table. Found by the final review (a socket under an end miter kept both walls whole across the pin); pinned by `diagramPins.test.ts` (mutation red).
