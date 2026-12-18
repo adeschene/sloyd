@@ -4,7 +4,7 @@ import { partGeometry } from './bodies';
 import { socketPinFaults } from './socketPins';
 import { mortisePinFaults } from './mortises';
 import { holeRing, radiusAlong, type Hole } from './holes';
-import { WINDOW_HALF, withCrossings } from './pinCrossings';
+import { withCrossings } from './pinCrossings';
 import type { Board, HoleRow, Mortise } from './types';
 import type { V3 } from './angleCuts';
 
@@ -194,7 +194,6 @@ describe('the guard: no crossing unless every generator pierces both walls insid
   it('a pin nearly as wide as its socket (windows past WINDOW_HALF) is left as it was', () => {
     // two columns of 48 are 15°: WINDOW_HALF is 75°. r/R = 0.37/0.375 ≈ 0.987: the loop's sides asin 0.987 ≈ 80.6° from its
     // centre, past it
-    expect(WINDOW_HALF).toBeCloseTo((75 * Math.PI) / 180, 12);
     const b = leg({ pinDiameter: 0.74, depth: 1.25 });
     expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
     expect(pinOf(b, 's').crossing).toBeUndefined();
@@ -202,4 +201,49 @@ describe('the guard: no crossing unless every generator pierces both walls insid
     // r/R = 0.8 (≈53°) is within it
     expect(pinOf(leg({ pinDiameter: 0.6, depth: 1.25 }), 's').crossing).toBeDefined();
   });
+});
+
+describe("fu 1122's review: the window layout and the pairing", () => {
+  it('a socket with no pin sharing an id with a pinned mortise: the mortise pin pairs with its mortise (separate takeId scopes)', () => {
+    const b = createBoard({
+      id: 'leg', name: 'Leg', length: 20, width: 1.5, thickness: 1.5,
+      holes: [{ ...SOCKET, id: 'x', station: 4, pinDiameter: undefined, pinAt: undefined, pinAcross: undefined, pinFrom: undefined } as HoleRow],
+      mortises: [{ ...MORTISE, id: 'x' } as Mortise],
+    });
+    expect(b.holes[0]!.id).toBe('x'); expect(b.mortises![0]!.id).toBe('x');
+    const g = partGeometry(b);
+    expect(g.holes.find((h) => h.row === 'pin:x')!.crossing).toBeDefined();
+    expect(g.mortises[0]!.windows).toHaveLength(2);
+    expect('windows' in g.holes.find((h) => h.row === 'x')!).toBe(false);
+  });
+
+  it('a hole no pin crosses, beside a crossed pair, comes back as the SAME object', () => {
+    const plain: Hole = { ...partGeometry(leg()).holes.find((h) => h.row === 's')!, row: 'other', crossing: undefined, windows: undefined };
+    delete (plain as { crossing?: unknown }).crossing; delete (plain as { windows?: unknown }).windows;
+    const raw = withCrossings([...partGeometry(leg({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined, pinFrom: undefined } as Partial<HoleRow>)).holes, plain], []);
+    expect(raw.holes[1]).toBe(plain);
+    const b = leg();
+    const g = partGeometry(b);
+    const sock = g.holes.find((h) => h.row === 's')!; const pin = g.holes.find((h) => h.row === 'pin:s')!;
+    const strip = (h: Hole): Hole => { const c = { ...h }; delete (c as { crossing?: unknown }).crossing; delete (c as { windows?: unknown }).windows; return c; };
+    const out = withCrossings([strip(sock), plain, strip(pin)], []);
+    expect(out.holes[1]).toBe(plain);
+    expect(out.holes[0]!.windows).toHaveLength(2);
+  });
+
+  // The review's scenarios A and B: a tilted socket's top and far rows slope along the face planes, so a window-wide clearance
+  // (the highest top vertex, the lowest far vertex over the window's columns) refused windows whose loop clears the rows at its
+  // own X; withCrossings then attached loops the mesh would not cut. Both are laid out now, per loop vertex.
+  for (const [name, r] of [
+    ['A: tilted 0.2, a 0.8 pin across the width 1.1 in', { pinDiameter: 0.8, pinAt: 1.1, pinAcross: 'width' }],
+    ['B: tilted 0.4, a 1/4 pin across the width 0.2 in, blind 1.2', { tiltAlong: 0.4, pinAt: 0.2, pinAcross: 'width', depth: 1.2 }],
+  ] as [string, Partial<HoleRow>][]) {
+    it(`scenario ${name}: crossed`, () => {
+      const b = seat(r);
+      expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
+      const g = partGeometry(b);
+      expect(g.holes.find((h) => h.row === 'pin:s')!.crossing).toBeDefined();
+      expect(g.holes.find((h) => h.row === 's')!.windows).toHaveLength(2);
+    });
+  }
 });

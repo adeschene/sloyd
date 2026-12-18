@@ -1,5 +1,5 @@
 import type { V3 } from './angleCuts';
-import { HOLE_EPS, HOLE_SEGMENTS, holeRing, radiusAlong, tiltedHole, type Hole } from './holes';
+import { HOLE_EPS, HOLE_SEGMENTS, holeBottom, holeRing, radiusAlong, tiltedHole, type Hole } from './holes';
 import type { MortiseShape } from './mortises';
 
 /**
@@ -13,9 +13,12 @@ import type { MortiseShape } from './mortises';
  * mouth) and `exit` are the two loops, index-aligned with the ring, so a wall band runs ring → loop as a cam bolt's does
  * (`camLoop`). The cavity carries the SAME arrays as `windows`, so the two walls share every loop vertex exactly.
  *
- * Built only when every generator pierces both walls strictly inside the cavity and the pin's own length (the pin deciders
- * guarantee it for every DRAWN pin; this is the guard, never a judgement): otherwise nothing is attached and the pin and its
- * cavity are drawn as before. Holes and shapes with no crossing are returned as the SAME objects (no key added).
+ * Built only when every generator pierces both walls strictly inside the cavity and the pin's own length, and (a socket) its
+ * windows lay out on the socket's unrolled wall (`socketWindows`, the SAME layout the mesh draws): otherwise nothing is attached
+ * and the pin and its cavity are drawn as before, together. This is a guard, never a judgement: the pin deciders do NOT
+ * guarantee it (fu 1122's review: a wide pin in a reamed socket past `WINDOW_HALF`, a blind tilted socket whose pin reaches
+ * past its bottom at the wall), so such a pin draws as it did before fu 1122. Holes and shapes with no crossing are returned as
+ * the SAME objects (no key added).
  */
 export function withCrossings(holes: readonly Hole[], mortises: readonly MortiseShape[]): { holes: Hole[]; mortises: MortiseShape[] } {
   if (!holes.some((h) => h.row.startsWith('pin:'))) return { holes: holes as Hole[], mortises: mortises as MortiseShape[] };
@@ -25,12 +28,15 @@ export function withCrossings(holes: readonly Hole[], mortises: readonly Mortise
   for (const pin of holes) {
     if (!pin.row.startsWith('pin:') || tiltedHole(pin)) continue;
     const id = pin.row.slice(4);
+    // Hole rows and mortises are separate `takeId` scopes, so a hand-edited file may give a socket row and a mortise one id:
+    // the socket is tried first, then the mortise, and the pin pairs with whichever its generators actually cross.
     const sock = holes.find((h) => h.row === id && h.index === 0);
-    const shape = sock ? undefined : mortises.find((m) => m.id === id);
-    const loops = sock ? socketLoops(pin, sock) : shape ? mortiseLoops(pin, shape) : null;
+    const shape = mortises.find((m) => m.id === id);
+    const viaSocket = sock ? socketLoops(pin, sock) : null;
+    const loops = viaSocket ?? (shape ? mortiseLoops(pin, shape) : null);
     if (!loops) continue;
     pins.set(pin, loops);
-    if (sock) sockets.set(sock, [...(sockets.get(sock) ?? []), loops.entry, loops.exit]);
+    if (viaSocket) sockets.set(sock!, [...(sockets.get(sock!) ?? []), loops.entry, loops.exit]);
     else shapes.set(shape!, [...(shapes.get(shape!) ?? []), loops.entry, loops.exit]);
   }
   if (pins.size === 0) return { holes: holes as Hole[], mortises: mortises as MortiseShape[] };
@@ -94,25 +100,96 @@ function socketLoops(pin: Hole, sock: Hole): { entry: V3[]; exit: V3[] } | null 
     if (!inside(q1) || !inside(q2)) return null;
     entry.push(q1); exit.push(q2);
   }
-  // The windows must fit the socket's unrolled wall (the viewport's `windowWall`): each loop within WINDOW_HALF of its own
-  // centre direction about the bit, so with a column's margin either side the two windows never meet round the back.
-  if (!fits(entry, sock, b) || !fits(exit, sock, b)) return null;
+  // The windows must lay out on the socket's unrolled wall, exactly as the mesh will cut them (`socketWindows`).
+  if (!socketWindows(sock, [entry, exit])) return null;
   return { entry, exit };
 }
 
 /** Radians: the most a socket window's loop may reach about the socket's bit from its own centre direction, a right angle less
- *  two columns of the wall's `HOLE_SEGMENTS` (the window's margin column each side, `windowWall`): 75°, so r/R up to sin 75° ≈ 0.966
- *  on a pin square to its socket. Past it the pin and its socket are drawn as before (whole), together. */
-export const WINDOW_HALF = Math.PI / 2 - (2 * 2 * Math.PI) / HOLE_SEGMENTS;
-function fits(loop: readonly V3[], sock: Hole, b: V3): boolean {
+ *  two columns of the wall's `HOLE_SEGMENTS` (the window's margin column each side): 75°, so r/R up to sin 75° ≈ 0.966 on a pin
+ *  square to its socket. */
+const WINDOW_HALF = Math.PI / 2 - (2 * 2 * Math.PI) / HOLE_SEGMENTS;
+
+/** One socket window laid out on the wall's UNROLLED plane: X = R·(angle about the unit bit from the loop's centre direction),
+ *  S = distance along the bit from the mouth centre. Columns `k0 … k0 + span` (ring indices mod n, unwrapped), their top and far
+ *  vertices' (X, S) BOWED into the window by `sag` (interior ones only: earcut never drops a collinear row vertex), and the
+ *  loop's (X, S), a vertex ON a column's line given that column's X exactly. */
+interface SocketWindow { k0: number; span: number; outer: [number, number][]; hole: [number, number][] }
+
+/**
+ * THE layout of a socket's windows (fu 1122, pin crossings spec D3), read by `withCrossings` (attach only when it lays out) and
+ * by the viewport's `windowWall` (which only triangulates it), so the two can never disagree. The wall is drawn between the
+ * mouth ring and the far ring (`holeRing(h, 0)`; a square bore's `depth` ring, a tilted through bore's exit ring at axial
+ * `reach`, a tilted blind one's `holeBottom`), its columns the generators through ring vertex k. Per loop: the column nearest its
+ * centre direction, out one column past the loop on either side; every loop vertex within WINDOW_HALF of the centre; X monotone
+ * across the window; no column shared with another window. The clearance is measured PER LOOP VERTEX against the drawn top and
+ * far polylines at its own X (a tilted socket's rows slope along the face planes, so a window-wide bound refuses windows that
+ * close: fu 1122's review); the bow is a quarter of the least clearance, so the bowed rows stay clear of the loop. Null when any
+ * of it fails.
+ */
+export function socketWindows(h: Hole, loops: readonly (readonly V3[])[]): SocketWindow[] | null {
+  const top = holeRing(h, 0);
+  const far = !tiltedHole(h) ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
+  const n = top.length;
+  const b = unit(h.bit);
   const pick: V3 = Math.abs(b[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
   const d0 = dot(pick, b);
   const e1 = unit([pick[0] - d0 * b[0], pick[1] - d0 * b[1], pick[2] - d0 * b[2]]);
   const e2: V3 = [b[1] * e1[2] - b[2] * e1[1], b[2] * e1[0] - b[0] * e1[2], b[0] * e1[1] - b[1] * e1[0]];
-  const angle = (q: readonly number[]) => { const w = sub(q, sock.centre); return Math.atan2(dot(w, e2), dot(w, e1)); };
-  const g = [0, 1, 2].map((i) => loop.reduce((t, q) => t + q[i]!, 0) / loop.length);
-  const phi = angle(g);
-  return loop.every((q) => { let t = angle(q) - phi; while (t <= -Math.PI) t += 2 * Math.PI; while (t > Math.PI) t -= 2 * Math.PI; return Math.abs(t) < WINDOW_HALF; });
+  const angle = (q: readonly number[]) => { const w = sub(q, h.centre); return Math.atan2(dot(w, e2), dot(w, e1)); };
+  const S = (q: readonly number[]) => dot(sub(q, h.centre), b);
+  const wrap = (t: number) => { while (t <= -Math.PI) t += 2 * Math.PI; while (t > Math.PI) t -= 2 * Math.PI; return t; };
+  const at = (j: number) => ((j % n) + n) % n;
+  const col = top.map(angle);
+  const sigma = wrap(col[1]! - col[0]!) > 0 ? 1 : -1;   // the columns' sense about the bit
+  const R = h.radius;
+  const used = new Set<number>();
+  const out: SocketWindow[] = [];
+  for (const loop of loops) {
+    const g = [0, 1, 2].map((i) => loop.reduce((t, q) => t + q[i]!, 0) / loop.length);
+    const phi = angle(g);
+    const rel = loop.map((q) => wrap(angle(q) - phi));
+    if (!rel.every((t) => Math.abs(t) < WINDOW_HALF)) return null;
+    const X = (t: number) => R * sigma * wrap(t - phi);
+    const xs = rel.map((t) => R * sigma * t);
+    const lo = Math.min(...xs); const hi = Math.max(...xs);
+    let jc = 0;
+    for (let j = 1; j < n; j += 1) if (Math.abs(wrap(col[j]! - phi)) < Math.abs(wrap(col[jc]! - phi))) jc = j;
+    const colX = (j: number) => X(col[at(j)]!);
+    let k0 = jc; while (colX(k0) >= lo && jc - k0 < n) k0 -= 1;
+    k0 -= 1;
+    let kEnd = jc; while (colX(kEnd) <= hi && kEnd - jc < n) kEnd += 1;
+    kEnd += 1;
+    const span = kEnd - k0;
+    if (span >= n / 2) return null;
+    for (let j = k0; j < kEnd; j += 1) if (!(colX(j + 1) > colX(j))) return null;
+    for (let j = k0; j < kEnd; j += 1) { if (used.has(at(j))) return null; used.add(at(j)); }
+    const cx: number[] = []; const tS: number[] = []; const fS: number[] = [];
+    for (let j = k0; j <= kEnd; j += 1) { cx.push(colX(j)); tS.push(S(top[at(j)]!)); fS.push(S(far[at(j)]!)); }
+    const line = (ys: number[], x: number) => {
+      let i = 0;
+      while (i + 1 < cx.length - 1 && cx[i + 1]! < x) i += 1;
+      const f = (x - cx[i]!) / (cx[i + 1]! - cx[i]!);
+      return ys[i]! + f * (ys[i + 1]! - ys[i]!);
+    };
+    const hole: [number, number][] = loop.map((q, i) => {
+      let x = xs[i]!;
+      // A loop vertex ON a column's line is collinear in 3D with that column's top and far vertices: it takes the column's X
+      // exactly (camWall's rule), never a sliver earcut would draw as nothing.
+      for (const c of cx) if (Math.abs(c - x) < 1e-9 * Math.max(1, R)) { x = c; break; }
+      return [x, S(q)];
+    });
+    let clear = Infinity;
+    for (const [x, sq] of hole) clear = Math.min(clear, sq - line(tS, x), line(fS, x) - sq);
+    if (!(clear > 0)) return null;
+    const sag = clear / 4;
+    const bow = (i: number) => sag * Math.sin((Math.PI * i) / span);
+    const outer: [number, number][] = [];
+    for (let i = 0; i <= span; i += 1) outer.push([cx[i]!, tS[i]! + bow(i)]);
+    for (let i = span; i >= 0; i -= 1) outer.push([cx[i]!, fS[i]! - bow(i)]);
+    out.push({ k0, span, outer, hole });
+  }
+  return out;
 }
 
 /**

@@ -38,6 +38,10 @@ const SOCKETS: [string, Board, number?][] = [
   // r/R = 1/2: the loop's sides at exactly ±30° = 4 columns of 48 from its centre (the cam window's measured case): loop
   // vertices ON column lines, collinear in 3D with that column's top and far vertices
   ['square, r/R = 1/2', leg({ diameter: 0.5 })],
+  // fu 1122's review, scenarios A and B: tilted sockets whose windows a window-wide clearance refused (the mesh fell back to
+  // a whole wall while the pin was trimmed: 96 unmatched edges). A's r/R is 0.8: held as the r/R 0.8 case below.
+  ['tilted, review scenario A', seat({ pinDiameter: 0.8, pinAt: 1.1, pinAcross: 'width' }), 1 / 32],
+  ['tilted, review scenario B', seat({ tiltAlong: 0.4, pinAt: 0.2, pinAcross: 'width', depth: 1.2 })],
   // a wide pin, r/R = 0.8: windows of ±53° plus their margins, nearly meeting round the back
   // The walls are flat facets of curved surfaces, so they cross by a hair at the loop; here the window's long triangles reach
   // 0.0023" into the pin's true bore (measured 2026-12-18; 0.0017" past its 48-gon facets): held to 1/256", a quarter of the
