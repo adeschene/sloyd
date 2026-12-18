@@ -1,6 +1,6 @@
 # Old sockets that serve no leg (fu 1121) — short design
 
-Status: DRAFT (2026-12-18), for the user's approval.
+Status: APPROVED 2026-12-18 (the user: "Yes, go ahead"): approach 1 and every call below as written.
 
 ## Intent
 
