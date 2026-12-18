@@ -1585,7 +1585,13 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
     if (b && changed(b)) for (const w of storageMates(before, world0, b)) edited.set(w.id, w);
   }
   // fu 1119: an edited seat. Its length counts too (a leg's does not): each of the three moves a face of the seat off the legs.
-  const resized = (b: Board) => { const a = now.get(b.id); return !!a && (changed(b) || a.length !== b.length); };
+  // fu 1117: and its place and turn (world `position`, `rotation`): the follow re-bores by the BEFORE pairing, so
+  // each row, and its pin, stays with the leg it served (the button alone re-pairs by place: a 90° turn scrambles the pins).
+  const resized = (b: Board) => {
+    const a = now.get(b.id);
+    return !!a && (changed(b) || a.length !== b.length || a.rotation !== b.rotation
+      || a.position.some((v, i) => v !== b.position[i]));
+  };
   const seats = new Set<string>();
   /** fu 1119: the socket rows an edited seat's follow re-bores; its pin follow touches only these (final review). */
   const seatRows = new Set<string>();
@@ -2324,7 +2330,11 @@ export const useStore = create<StoreState>((set, get) => {
     if (readOnly()) return;
     // A world delta, rotated into each item's container frame and added
     // (assemblies spec §4.2). A root item gains it exactly, as before.
-    edit((doc) => translateItems(doc, [...ids], delta));
+    // fu 1117: a moved SEAT carries its legs (the seat follow, by the BEFORE pairing) outside a gesture; a gizmo drag does not.
+    edit((doc) => {
+      const moved = translateItems(doc, [...ids], delta);
+      return get().gesturing ? moved : followLegs(doc, moved, ids);
+    });
     // Every held point, not only the moved occurrence's: a shared definition
     // moves the same part in every copy (components spec §4.2).
     judgeHeld();
@@ -2803,8 +2813,9 @@ export const useStore = create<StoreState>((set, get) => {
       }
       const secondPatch = { ...ownPatch(patch), ...shared };
       // fu 436 + 448: a SECTION edit (width or thickness) outside a gesture carries the leg follow in the same edit; fu 1119:
-      // a LENGTH edit too, for a seat (the follow ignores a leg's length).
-      const follows = ('width' in patch || 'thickness' in patch || 'length' in patch) && !get().gesturing;
+      // a LENGTH edit too, for a seat (the follow ignores a leg's length); fu 1117: a seat's move or turn too (a leg's is ignored).
+      const follows = ('width' in patch || 'thickness' in patch || 'length' in patch || 'position' in patch || 'rotation' in patch)
+        && !get().gesturing;
       edit((doc) => {
         const patched = mapWorld(withHardwareTypes(withBandTypes(adopt ? upsertMaterials(doc, adopt) : doc, bandTypes), hardwareTypes), (w) => w.map((b) =>
           secondary.has(b.id) ? patchBoard(b, secondPatch) : t.has(b.id) ? patchBoard(b, patch) : o.has(b.id) ? patchBoard(b, shared) : b));

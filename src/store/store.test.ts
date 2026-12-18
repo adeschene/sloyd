@@ -4778,7 +4778,10 @@ describe('Bore leg sockets tenons the legs through the store (round tenons §6)'
     const socketOf = new Map(legs().map((b) => [b.id, seat().holes.find((r) => isSocketOf(seat(), r, b))!.id]));
     const tenonOf = new Map(legs().map((b) => [b.id, b.tenons![0]!.id]));
     const lengthOf = new Map(legs().map((b) => [b.id, b.length]));
+    // fu 1117: a typed seat move now carries its legs; a gizmo drag (a gesture) does not, so it still leaves them for the button.
+    s().beginGesture();
     s().updateBoard(seat().id, { position: [-7, 15.5, -7] });
+    s().endGesture();
     for (const b of legs()) expect(tipY(b) - 17, b.name).toBeGreaterThan(1 / 32);
     expect(legsUnder(w(), seat())).toHaveLength(4);
     const n = s().past.length;
