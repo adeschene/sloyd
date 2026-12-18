@@ -17,7 +17,8 @@ import { hasSocketPin } from './holes';
  * row, index 0 and 1, both drawn or neither (one decider judges the pair). Tenons first (canonical order), then mortises (stored order).
  * Round pins (fu 1099 (d), round pins spec R6): a pinned ROUND tenon's bore (`roundPinHole`, clean by `roundPinFaults`, on a BUILT
  * tenon) after the rect tenons', and a socket row's (`socketPinHole`, clean by `socketPinFaults`) last, rows `pin:<tenon id>` and
- * `pin:<row id>` (one `takeId` scope per board keeps them apart).
+ * `pin:<row id>`. Hole rows, mortises and tenons are SEPARATE `takeId` scopes (`document.ts`), so ids the app mints never
+ * collide (`nextId`) but a loaded file's may: `withCrossings` pairs a pin only with a cavity it actually crosses (fu 1122's review).
  */
 export function pinHoles(b: Board): Hole[] {
   const out: Hole[] = [];

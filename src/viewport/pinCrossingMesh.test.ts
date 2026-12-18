@@ -39,13 +39,16 @@ const SOCKETS: [string, Board, number?][] = [
   // vertices ON column lines, collinear in 3D with that column's top and far vertices
   ['square, r/R = 1/2', leg({ diameter: 0.5 })],
   // fu 1122's review, scenarios A and B: tilted sockets whose windows a window-wide clearance refused (the mesh fell back to
-  // a whole wall while the pin was trimmed: 96 unmatched edges). A's r/R is 0.8: held as the r/R 0.8 case below.
-  ['tilted, review scenario A', seat({ pinDiameter: 0.8, pinAt: 1.1, pinAcross: 'width' }), 1 / 32],
+  // a whole wall while the pin was trimmed: 96 unmatched edges). A's r/R is 0.8: its window's long triangles reach 0.011"
+  // into the pin's bore (measured 2026-12-18), held to 1/64".
+  ['tilted, review scenario A', seat({ pinDiameter: 0.8, pinAt: 1.1, pinAcross: 'width' }), 1 / 64],
   ['tilted, review scenario B', seat({ tiltAlong: 0.4, pinAt: 0.2, pinAcross: 'width', depth: 1.2 })],
   // a wide pin, r/R = 0.8: windows of ±53° plus their margins, nearly meeting round the back
   // The walls are flat facets of curved surfaces, so they cross by a hair at the loop; here the window's long triangles reach
   // 0.0023" into the pin's true bore (measured 2026-12-18; 0.0017" past its 48-gon facets): held to 1/256", a quarter of the
-  // 1/64" the inch fields show. Every other case is held to 1e-3.
+  // 1/64" the inch fields show. Every other case is held to 1e-3. These bounds are THESE fixtures', not general: a sweep of 185
+  // crossed clean socket pins (fu 1122's review) measured up to 0.020" for wide pins (r/R ≥ 0.7, tilted or reamed): earcut's
+  // long flat triangles across the curved wall. Cosmetic, recorded in fu 1122.
   ['square, r/R = 0.8', leg({ pinDiameter: 0.6, pinAt: 0.5, depth: 1.25 }), 1 / 256],
 ];
 const MORTISES: [string, Board][] = [
