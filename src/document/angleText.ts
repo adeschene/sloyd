@@ -107,7 +107,7 @@ export function shortPointLine(board: Board, units: Units): string | null {
   return `Short point ${formatLength(Math.max(0, least), units)}`;
 }
 
-/** "Stop it" (fu 894, stop-chamfer spec S8; owed to the copy review): the Angles chamfer row's button, its title (the seeded
+/** "Stop it" (fu 894, stop-chamfer spec S8; approved in copy review fu 1061): the Angles chamfer row's button, its title (the seeded
  *  inset, `stoppedSeed`'s, in the project's units) and the note when it is withheld (fu 388: the refusal's own words up to
  *  its dash, as `optionReason` reads them). */
 export const STOP_CHAMFER_BUTTON = 'Make it stopped';

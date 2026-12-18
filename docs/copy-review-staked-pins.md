@@ -7,7 +7,7 @@ Built 2026-12-17 from the source at `6b93c959` (production `c12fcc0d`). This she
 Reply by ID (for example "B2 take it", "E1 keep", "C1: <your words>"). Anything not mentioned stays as it is.
 
 Not under review here: the rect drawbore's own stopped-pin words (`Pin runs`, `Right through`, `Stopped`, `Bore depth`, its
-`stops-short` and `breaks-out` sentences). They are still drafts under fu 1061. The round block reuses the labels; E1 and E2 ask
+`stops-short` and `breaks-out` sentences). They were approved as drafted in copy review fu 1061 (2026-12-13; this sheet called them drafts in error, corrected 2026-12-18). The round block reuses the labels; E1 and E2 ask
 whether the round faults should reuse the sentences too. The fu 1111 words (reviewed today) are unchanged.
 
 The worked example throughout is the dev project `fu 1106 check: staked stool`: three oak legs raked 12°, under a 16 × 16 × 1-1/2

@@ -63,7 +63,7 @@ export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
     case 'end': return 'A tenon needs a square end or one end miter, and no other joint on that end.';
     case 'length': return 'The tenons would meet — shorten one.';
     case 'wedges': return "The wedge kerfs don't fit: use 1 to 3, each shallower than the tenon, with wood between them and at both edges.";
-    // fu 1053 (W3; copy-review draft).
+    // fu 1053 (W3; approved in copy review fu 1061).
     case 'wedge-fat': return "The wedges' fat end must be thicker than the kerf — type a thicker fat end, or clear it for Auto.";
     case 'haunch': return "The haunch doesn't fit: it must be shorter than the tenon, have some width beside it, and stay inside the part.";
     case 'round-haunch': return "A round-edged tenon can't have a haunch: its mortise can't be stepped. Square the tenon's edges, or remove the haunch.";
@@ -157,11 +157,11 @@ function tenonExtras(b: Board, t: RectTenon, units: Units, vertical: boolean): s
   const edge = haunchEdge(vertical ? b : undefined, t.haunchFrom ?? 'min');
   const haunch = t.haunchFrom === undefined || t.haunchLength === undefined ? ''
     : `, with a ${f(t.haunchLength)} haunch${(t.haunchInset ?? 0) > 0 ? ` stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
-  // Drawbore pins spec D9 (fu 711; a draft for the copy review): the tenon's bore, from the shoulder.
+  // Drawbore pins spec D9 (fu 711; approved in copy review fu 1061): the tenon's bore, from the shoulder.
   // D11: a bore off the width's centre says by how much and, since copy review fu 1061, toward which edge (never the sign).
-  // Two pins spec T9 (fu 1063; a draft for the copy review): a PAIR says how far apart, centre to centre.
+  // Two pins spec T9 (fu 1063; approved in copy review fu 1061): a PAIR says how far apart, centre to centre.
   const pins = t.pinSpacing === undefined ? `a ${f(t.pinDiameter ?? 0)} pin ` : `two ${f(t.pinDiameter ?? 0)} pins ${f(t.pinSpacing)} apart, `;
-  // Pin stagger spec G9 (fu 1064; a draft for the copy review): a STAGGERED pair gives each bore's distance (the bench marks both;
+  // Pin stagger spec G9 (fu 1064; approved in copy review fu 1061): a STAGGERED pair gives each bore's distance (the bench marks both;
   // `pinAt` is only their midpoint) and which way the farther one lies, in the haunch's edge words (`the top edge`, else the face's).
   const g = t.pinSpacing !== undefined && t.pinStagger ? t.pinStagger : 0;
   // The edge a signed offset or stagger points toward: `+` is away from the `widthFrom` side (`pinY`, `tenonPinOffsetFor`).
@@ -181,8 +181,8 @@ export function rectTenonLine(b: Board, t: RectTenon, units: Units, vertical = t
   return checked(rectTenonText(b, t, units, vertical), [...rectTenonFaultWords(b, t), ...tenonPinFaults(b, t).map((f) => tenonPinFaultText(f, t.pinSpacing !== undefined))]);
 }
 
-/** A faulted drawbore pin on a tenon (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. `pair`
- *  (two pins spec T4, T9, fu 1063; drafts for the copy review): a PAIR's words, whose remedy may be the spacing, not the pin. */
+/** A faulted drawbore pin on a tenon (drawbore pins spec D4, D9; fu 711; approved in copy review fu 1061): the note on its row. `pair`
+ *  (two pins spec T4, T9, fu 1063; approved in copy review fu 1061): a PAIR's words, whose remedy may be the spacing, not the pin. */
 export function tenonPinFaultText(f: TenonPinFault, pair = false): string {
   switch (f) {
     case 'leaves-tenon': return pair ? "A pin's bore would run out of the tenon — move the pins nearer the middle of the tenon's length."
@@ -195,11 +195,11 @@ export function tenonPinFaultText(f: TenonPinFault, pair = false): string {
   }
 }
 
-/** Two pins spec T4 (fu 1063; a draft for the copy review): `crowded`, on either half. */
+/** Two pins spec T4 (fu 1063; approved in copy review fu 1061): `crowded`, on either half. */
 const PINS_CROWDED = 'The two pins are too close together — set them farther apart.';
 
-/** A faulted drawbore pin on a mortise (drawbore pins spec D4, D9; fu 711; a draft for the copy review): the note on its row. `pair`
- *  (two pins spec T4, T9, fu 1063; drafts for the copy review): a PAIR's words. */
+/** A faulted drawbore pin on a mortise (drawbore pins spec D4, D9; fu 711; approved in copy review fu 1061): the note on its row. `pair`
+ *  (two pins spec T4, T9, fu 1063; approved in copy review fu 1061): a PAIR's words. */
 export function mortisePinFaultText(f: MortisePinFault, pair = false): string {
   switch (f) {
     case 'leaves-mortise': return pair ? "The pins' bores would run out past the mortise — move them nearer the middle of the mortise's depth."
@@ -209,7 +209,7 @@ export function mortisePinFaultText(f: MortisePinFault, pair = false): string {
     case 'off-centre': return pair ? "A pin's bore would run past the end of the mortise — set the pins closer together, or move them nearer the middle of the mortise."
       : "The pin's bore would run past the end of the mortise — move it nearer the middle of the mortise.";
     case 'crowded': return PINS_CROWDED;
-    // Stopped pin spec S4 (fu 1058; drafts for the copy review).
+    // Stopped pin spec S4 (fu 1058; approved in copy review fu 1061).
     case 'stops-short': return pair ? 'The stopped pins end too soon to grip — bore them deeper, past the tenon by at least their own diameter.'
       : STOPPED_PIN_SHORT;
     case 'breaks-out': return pair ? 'The stopped pins are bored so deep they would break out of the far face — bore them shallower, or right through.'
@@ -221,7 +221,7 @@ export function mortisePinFaultText(f: MortisePinFault, pair = false): string {
   }
 }
 
-/** A seated joint's drawbore words (drawbore pins spec D9; fu 711; a draft for the copy review): `drawbored <draw>`, `pins don't
+/** A seated joint's drawbore words (drawbore pins spec D9; fu 711; approved in copy review fu 1061): `drawbored <draw>`, `pins don't
  *  line up` or `pinned on one side only`. */
 export function drawboreText(d: Drawbore, units: Units): string {
   return d.state === 'drawbored' ? `drawbored ${formatLength(d.draw, units)}` : d.state === 'misaligned' ? "pins don't line up" : 'pinned on one side only';
@@ -255,14 +255,14 @@ function mortiseExtras(m: Mortise, units: Units, b: Board | undefined, vertical:
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
   const words = stepWords(m, units, b, vertical);
   const step = words ? `, ${words}` : '';
-  // Drawbore pins spec D9 (fu 711; a draft for the copy review): the mortised part's bore, in from the face. A STOPPED pin (stopped
-  // pin spec S8, fu 1058; a draft for the copy review) says how deep and from which side, which the bench needs to bore it.
+  // Drawbore pins spec D9 (fu 711; approved in copy review fu 1061): the mortised part's bore, in from the face. A STOPPED pin (stopped
+  // pin spec S8, fu 1058; approved in copy review fu 1061) says how deep and from which side, which the bench needs to bore it.
   const across = acrossOf(m);
   const stop = m.pinDepth === undefined ? '' : `, stopped ${formatLength(m.pinDepth, units)} deep from the ${across} ${m.pinFrom ?? 'min'} ${endWord(across)}`;
-  // Two pins spec T9 (fu 1063; a draft for the copy review): a PAIR says how far apart, centre to centre.
+  // Two pins spec T9 (fu 1063; approved in copy review fu 1061): a PAIR says how far apart, centre to centre.
   const pins = m.pinSpacing === undefined ? `a ${formatLength(m.pinDiameter ?? 0, units)} pin `
     : `two ${formatLength(m.pinDiameter ?? 0, units)} pins ${formatLength(m.pinSpacing, units)} apart, `;
-  // Pin stagger spec G9 (fu 1064; a draft for the copy review): a STAGGERED pair gives each bore's depth in from the face and which
+  // Pin stagger spec G9 (fu 1064; approved in copy review fu 1061): a STAGGERED pair gives each bore's depth in from the face and which
   // way the deeper one lies (`the top end` when that runs near world vertical, as the step's words do, else the face words).
   const g = m.pinSpacing !== undefined && m.pinStagger ? m.pinStagger : 0;
   const at = m.pinAt === undefined ? ''
@@ -427,7 +427,7 @@ export const MORTISE_TO_FIT = 'Mortise to fit';
 export const TENON_FIELDS = {
   end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length',
   wedges: 'Tenon wedges', wedgeDepth: 'Tenon kerf depth', wedgeKerf: 'Tenon kerf width',
-  // fu 1053 (schema 56 spec W7; copy-review drafts): the wedges' wood and their typed fat end (blank is Auto).
+  // fu 1053 (schema 56 spec W7; approved in copy review fu 1061): the wedges' wood and their typed fat end (blank is Auto).
   wedgeMaterial: 'Wedge wood', wedgeFat: 'Wedge fat end',
   // Haunched tenons spec §6.1 (copy-review candidates, fu 756): the select, the haunch's length and how far short of the edge it stops (0 = to the edge).
   haunch: 'Tenon haunch', haunchLength: 'Tenon haunch length', haunchInset: 'Tenon haunch stops short by',
@@ -437,7 +437,7 @@ export const TENON_FIELDS = {
 } as const;
 /** The Wedge wood select's default (fu 1053): the tenon part's own wood. */
 export const WEDGE_WOOD_SAME = 'Same as the part';
-/** The Wedge fat end field's refusal (fu 1053 W3; copy-review draft): not a length, or not thicker than the kerf. */
+/** The Wedge fat end field's refusal (fu 1053 W3; approved in copy review fu 1061): not a length, or not thicker than the kerf. */
 export const WEDGE_FAT_ERROR = 'Type a length thicker than the kerf, or leave it blank for Auto.';
 /** The Wedges select's None option (through-tenons spec §6.1); the others print as the count. */
 export const WEDGES_NONE = 'None';
@@ -486,23 +486,23 @@ export const rectTenonGrows = (length: number, units: Units) =>
 
 const more = (n: number) => (n > 1 ? ` (and ${n - 1} more)` : '');
 
-// ---- Drawbore pin authoring (drawbore pins spec D6, D7; fu 711; drafts for the copy review) ------------------------------
+// ---- Drawbore pin authoring (drawbore pins spec D6, D7; fu 711; approved in copy review fu 1061) ------------------------------
 
 /** The Drawbore pin block's heading and field labels (spec D6). */
 export const DRAWBORE_TEXT = {
   heading: 'Drawbore pin', pin: 'Pin', at: 'From the shoulder', draw: 'Draw', from: 'Bored from', none: 'None',
-  // D11: the mortise pin's offset along the mortise, signed (label owed to the copy review).
+  // D11: the mortise pin's offset along the mortise, signed (label approved in copy review fu 1061).
   along: 'Along the mortise',
-  // Stopped pin spec S8 (fu 1058; labels owed to the copy review): right through or stopped, and a stopped pin's depth.
+  // Stopped pin spec S8 (fu 1058; labels approved in copy review fu 1061): right through or stopped, and a stopped pin's depth.
   runs: 'Pin runs', through: 'Right through', stopped: 'Stopped', depth: 'Bore depth',
-  // Two pins spec T8 (fu 1063; labels owed to the copy review): one pin or a pair, and the pair's centre-to-centre spacing.
+  // Two pins spec T8 (fu 1063; labels approved in copy review fu 1061): one pin or a pair, and the pair's centre-to-centre spacing.
   pins: 'Pins', one: 'One', two: 'Two', spacing: 'Spacing',
-  // Pin stagger spec G8 (fu 1064; label owed to the copy review): how much farther in the pair's `+` bore sits, signed.
+  // Pin stagger spec G8 (fu 1064; label approved in copy review fu 1061): how much farther in the pair's `+` bore sits, signed.
   stagger: 'Stagger',
   // Peg wood (fu 1067, P4; labels owed to the copy review): the wood the pegs are made of, and the default.
   pegWood: 'Peg wood', pegSame: 'Same as the mortised part',
 } as const;
-/** The covered-mouth note (stopped pin spec S5, fu 1058; drafts for the copy review): which part sits over a mouth of the pin's bore.
+/** The covered-mouth note (stopped pin spec S5, fu 1058; approved in copy review fu 1061): which part sits over a mouth of the pin's bore.
  *  A note, never a fault: a covered tip may be trimmed flush before that part goes on. */
 const pinExitCovered = (part: string, pair: boolean) => (pair ? `The pins' far ends come out under ${part}.` : `The pin's far end comes out under ${part}.`);
 const pinEntryCovered = (part: string, pair: boolean) => (pair ? `The pins' entries are under ${part}.` : `The pin's entry is under ${part}.`);
@@ -527,7 +527,7 @@ export const drawboreRefused = (part: string, why: string) => `Can't pin ${part}
  *  bores in that tenon cannot both line up. */
 export const DRAWBORE_TWO_PLACES = "its linked joints would need the tenon's bore in two places — pin each joint where the other's pin lines up.";
 /** The note under a pinned tenon or mortise whose pin is faulted (spec D4: kept and noted, never refused after the fact). `pair` (two
- *  pins spec T9, fu 1063; a draft for the copy review): a PAIR's words (one decider: both bores drawn, or neither). */
+ *  pins spec T9, fu 1063; approved in copy review fu 1061): a PAIR's words (one decider: both bores drawn, or neither). */
 export const pinKept = (words: readonly string[], pair = false) =>
   `${words[0]!}${more(words.length)} ${pair ? "The pins' bores aren't drawn until they are fixed." : "The pin's bore isn't drawn until it is fixed."}`;
 /** The note under a stored tenon with a KEPT fault (spec §3.2, inv 67: a faulted tenon builds nothing). */
