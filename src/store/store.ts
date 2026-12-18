@@ -1587,6 +1587,8 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
   // fu 1119: an edited seat. Its length counts too (a leg's does not): each of the three moves a face of the seat off the legs.
   const resized = (b: Board) => { const a = now.get(b.id); return !!a && (changed(b) || a.length !== b.length); };
   const seats = new Set<string>();
+  /** fu 1119: the socket rows an edited seat's follow re-bores; its pin follow touches only these (final review). */
+  const seatRows = new Set<string>();
   for (const id of ids) {
     const b = byId.get(id);
     if (!b || leans(b) || b.holes.length === 0 || !resized(b)) continue;
@@ -1617,6 +1619,7 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
     for (const row of seat.holes) {
       for (const leg of legs) {
         if (!isSocketOf(seat, row, leg)) continue;
+        if (seats.has(seat.id)) seatRows.add(row.id);
         const key = seat.shape ?? storageKey(before, seat.id) ?? seat.id;
         const g = groups.get(key) ?? { seat: seat.id, follow: new Map<string, string>(), diameters: [], tapers: [], fitted: [] };
         g.follow.set(leg.id, row.id);
@@ -1637,7 +1640,7 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
   // Pins (fu 1113): every round-tenon joint of an edited leg that the edit broke is re-pinned with its old pin; skipped as above.
   doc = followPins(before, doc, edited.keys());
   // fu 1119: an edited seat's pins, kept on the leg, as Bore leg sockets again re-pins them (fu 1118).
-  return seats.size > 0 ? followSocketPins(before, doc) : doc;
+  return seatRows.size > 0 ? followSocketPins(before, doc, seatRows) : doc;
 }
 
 export const useStore = create<StoreState>((set, get) => {

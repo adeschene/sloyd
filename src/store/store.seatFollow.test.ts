@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Board, HoleRow, SloydDocument } from '../document/types';
-import { flatDocument } from '../document/document';
+import type { Board, HoleRow, RoundTenon, SloydDocument } from '../document/types';
+import { createBoard, flatDocument } from '../document/document';
 import { worldParts } from '../document/tree';
 import { mapWorld } from '../document/treeEdit';
 import { stoolDocument } from '../document/stoolFixture';
@@ -197,5 +197,40 @@ describe('a seat edit carries its legs (fu 1119)', () => {
     const after = s().doc;
     for (const n of ['Front left', 'Back left', 'Back right']) expect(socketed(after, n), n).toBe(true);
     expect(seatOf(after).holes.find((r) => r.id === stale.id)).toEqual(stale);
+  });
+
+  it('test 8 (final review): a drawbored joint elsewhere that the same edit misaligns keeps its pin and draw', () => {
+    // The roundPinPlan.test.ts pair (a post's end socket, a rung's tenon), far from the stool, drawbored 1/16".
+    const ROW: HoleRow = { id: 's', face: 'length', from: 'max', diameter: 1, depth: 1.5, along: 'width', alongFrom: 'min', station: 1,
+      count: 1, pitch: 0, acrossFrom: 'min', inset: 1 };
+    const T: RoundTenon = { id: 't', end: 'min', diameter: 1, length: 1.25 };
+    const stool = bore(stoolDocument());
+    const withPair: SloydDocument = { ...stool, boards: [...stool.boards,
+      createBoard({ id: 'post', name: 'Post', length: 20, width: 2, thickness: 2, position: [0, 0, 40], holes: [ROW] }),
+      createBoard({ id: 'rung', name: 'Rung', length: 10, width: 2, thickness: 2, position: [18.75, 0, 40], tenons: [T] })] };
+    const d0 = ok(roundPinPlan(withPair, 'rung', 't', { diameter: 0.25, at: 0.5, draw: 1 / 16, across: 'width', from: 'max', depth: 1.75 }));
+    const drawState = (doc: SloydDocument) => states(doc).find((x) => x.name === 'Rung')?.state;
+    expect(drawState(d0)).toBe('drawbored');
+    const rungPin = (doc: SloydDocument) => pinKeys(world(doc).find((b) => b.id === 'rung')!.tenons![0]!);
+    const postPin = (doc: SloydDocument) => pinKeys(world(doc).find((b) => b.id === 'post')!.holes[0]!);
+    // The post alone: the edit misaligns the drawbore and nothing re-pins it (the behaviour before fu 1119).
+    load(d0);
+    s().updateBoards(['post'], { width: 2.25 });
+    expect(drawState(s().doc)).toBe('misaligned');
+    // The seat and the post together: the seat's follow must not re-pin the post's joint (draw 0, kept on the "leg").
+    load(d0);
+    s().updateBoards([seatId(), 'post'], { width: 2.25 });
+    expect(drawState(s().doc)).toBe('misaligned');
+    expect(rungPin(s().doc)).toEqual(rungPin(d0));
+    expect(postPin(s().doc)).toEqual(postPin(d0));
+  });
+
+  it('a leaning leg\'s own length edit still does not follow (the gate now admits length)', () => {
+    const d0 = pinnedStool();
+    load(d0);
+    const seat0 = seatOf(d0);
+    s().updateBoards([legNamed(d0, 'Front right').id], { length: 15 });
+    expect(seatOf(s().doc)).toBe(seat0);
+    expect(builtTenons(legNamed(s().doc, 'Front right'))).toEqual(builtTenons(legNamed(d0, 'Front right')));
   });
 });
