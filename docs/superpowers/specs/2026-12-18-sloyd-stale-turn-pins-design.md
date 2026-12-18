@@ -61,7 +61,8 @@ face the pin entered from before the turn, every time. A pin a person deliberate
 near one: the pin's line and its place on the leg are kept, its entry face may change.
 
 **D5. Depth and peg wood.** From the row when its own side was kept (today's behaviour). Else carried from the POOL: the pin
-keys of every row that held a socket pin in `before` and that no leg was seated in there (the pins this button displaces). If
+keys of every row that held a socket pin in `before` and that no PINNED tenon was seated in there (the pins this button
+displaces; amended at build, final review: "no leg seated in" would miss Q1 (b)'s pinned row, which sits under a bare tenon). If
 the pool agrees: a through pool → through; a stopped pool → that side's own stop for the pin (`roundPinSides`' `stoppedLength`,
 fu 1116 (b); a depth typed from another face is not carried to this one); its `pegMaterial` if all agree. A pool that disagrees
 (two closures pinned differently) → through if any is through, else the side's stop; no peg wood (the part's, as an unpicked
@@ -76,6 +77,16 @@ only: within one seat's leg sockets, a pinned tenon over a bare row AND a pinned
 button. Claude recommends (b), gated by that signature (`roundPinPlan` writes both halves; whether any other path leaves one half alone is to be
 checked at plan time, and if one does, the gate narrows), with the
 caveat that the button is not what a person would press there (nothing reads stale): the fix only helps if they press it.
+
+**D7. Scope (final review, Important 1, fixed at build).** The pass takes the pressed seat's id: candidates only in that seat
+and in a copy of it whose rows the re-bore rewrote; the Q1 (b) signature only on that seat. Found: a press on one stool rewrote
+another stool's signed pins, and a press that should do nothing wrote an undo entry (inv 4). Test: two stools in one document.
+
+**Q1 (b)'s gate, checked at build (by reading, not measured).** Other ways a seat can carry both halves of the signature: a leg's tenon removed and added
+again (its row keeps the pin, the new tenon is bare) beside a leg whose socket row was deleted and bored again (the tenon keeps
+its pin over a bare row). Both are pins already broken (`half`); the pass makes each leg's pin whole from its tenon and clears
+the orphaned row half, which is the leg-is-truth rule, so the gate is not narrowed. A leg's own move or turn (fu 1120 (c)) does
+not make the signature: a moved leg is unseated (a candidate by D2 anyway), a turned one reads `misaligned`.
 
 **D6. One home.** Nothing new decides a pin: every write is `roundPinPlan` (inv 58). The side-from-line helper sits beside
 `turnedSide` and `sideDirection` in `roundPinPlan.ts` (it is `turnedSide`'s question asked of the tenon, not of a turn).
