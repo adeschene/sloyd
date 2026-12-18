@@ -2570,6 +2570,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     width, thickness or length changed and that carried, before the edit, a socket of some leg (`isSocketOf`) as a seat, re-bores
     every socket it had through `socketDoc` (the legs stay; a fitted top tenon re-fitted, a typed one or a mixed group left
     alone), then `followSocketPins` re-pins as Bore leg sockets does; a skipped group leaves the sockets stale (the panels' note).
+    A seat's TURN or MOVE carries both too (fu 1117, seat turns spec): its world `position` or `rotation` changed (typed through
+    `updateBoards`, or moved by `translateBoards` outside a gesture), each row re-bored at the leg it served BEFORE the edit, so a
+    row and its pin stay with their leg (the button alone pairs by place: a 90° turn put the pins on the wrong legs); a turned
+    seat's pin enters from the face now facing the same world way (`turnedSide`, through `axisFrame`); `followPlan` judges each
+    re-bore where the other followed rows will be, dropping one faulting re-bore at a time. Not followed: a leg's move or turn,
+    a linked seat's mirror (`mirrorLinkedPart`), Align and space evenly, a posture change, a turned assembly (fu 1120).
     Carry: `TENON_FIELDS`/`HOLE_FIELDS`; a mirror flips a row's `pinFrom` along its `pinAcross` (the tenon's pin is symmetric
     through its axis); every re-bore and re-fit (`legSockets.ts`, Fit again) keeps the pin keys of what it replaces
     (`socketPinKeys`, `tenonPinKeys`); `updateTenon` keeps them; Refine keeps a pinned part whole (`keptWhole`).

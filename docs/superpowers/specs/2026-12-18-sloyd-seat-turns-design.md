@@ -43,6 +43,15 @@ for a seat move, through fu 1119's seat follow, which already re-bores "by the B
 **D1. Trigger.** A seat (fu 1119's test: not leaning, carried a socket of some leg before the edit) is followed when its world
 size, position, `rotation` or `mirrored` changed. Legs are unchanged: a leg's move or turn still does not follow (D4).
 
+**D1a. Amended at build (final review).** `mirrored` is dropped from the trigger: it reaches `updateBoards` from no control (the
+Mirrored checkbox is `mirrorLinkedPart`, a linked part's own path) and does nothing on a plain part, so the planned mirror test
+passed with nothing changed. A linked seat's mirror is not followed (fu 1120). Found at build: `followPlan` judged each re-bore
+against the rows still in their OLD places, so after a 90° turn every re-bore met a row about to move and all were skipped; it
+now judges each against the other followed rows' new places, dropping one faulting re-bore at a time (final review: one, not
+every faulting one, so two that meet only each other lose one), `socketed` kept in `legsUnder` order. Also found at build: a
+turned seat's rows store their pin side in the seat's OWN frame, so the kept side faced another way in the room (refused at 270°,
+silently a quarter turn off at 90°); `followSocketPins` maps it to the face now facing the same world way (`turnedSide`).
+
 **D2. Paths.** `updateBoards` (the Position fields, the Turn select; its `follows` gate gains `position`, `rotation`,
 `mirrored`) and `translateBoards` (the Move tool's commit, `moveGroupTo` outside a gesture) call `followLegs` in their own
 `edit()`; a gesture (a gizmo drag) does not follow, as fu 1119 D6. `translateBoards` passes its item ids; a moved ASSEMBLY's
