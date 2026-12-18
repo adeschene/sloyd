@@ -215,3 +215,26 @@ describe('a three-legged stool, its linked legs one pin closure: two turns in a 
     });
   }
 });
+
+describe('a typed seat move does what Bore leg sockets again would (T9a\'s stool, fu 1117)', () => {
+  it('the seat LOWERED 1/2" under fitted legs: the follow shortens every leg exactly as the button does after a drag', () => {
+    const bored = bore(stoolDocument());
+    const seat0 = seatOf(bored);
+    const to: Board['position'] = [seat0.position[0], seat0.position[1] - 0.5, seat0.position[2]];
+    load(bored);
+    s().beginGesture();
+    s().updateBoard(seat0.id, { position: to });
+    s().endGesture();
+    expect(s().boreLegSockets(seat0.id, 1, true)).toBeNull();
+    const byButton = s().doc;
+    load(bored);
+    s().updateBoard(seat0.id, { position: to });
+    const byFollow = s().doc;
+    expect(s().past).toHaveLength(1);
+    for (const n of LEGS) {
+      expect(legNamed(byFollow, n).length, n).toBeLessThan(legNamed(bored, n).length);
+      expect(legNamed(byFollow, n), n).toEqual(legNamed(byButton, n));
+    }
+    expect(seatOf(byFollow).holes).toEqual(seatOf(byButton).holes);
+  });
+});
