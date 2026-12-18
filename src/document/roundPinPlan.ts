@@ -2,7 +2,7 @@ import type { Board, CutFrom, Dimension, HoleRow, RoundTenon, SloydDocument } fr
 import type { V3 } from './angleCuts';
 import type { Units } from '../units/length';
 import { displayNames, flatDocument, mapWorld, worldParts } from './document';
-import { DIMENSION_ORDER, snapToGrid } from './geometry';
+import { axisFrame, DIMENSION_ORDER, snapToGrid } from './geometry';
 import { foldPin, hasRoundPin, roundPinFaults, sameTenon, shoulderAt, tenonsOf, withTenons } from './roundTenons';
 import { hasSocketPin, holeInstances, mm, sameHoleRow } from './holes';
 import { socketPinFarWall, socketPinFaults } from './socketPins';
@@ -504,6 +504,7 @@ function pinReading(doc: SloydDocument, k: { a: string; t: string; b: string; r:
  */
 export function followSocketPins(before: SloydDocument, after: SloydDocument, rows?: ReadonlySet<string>): SloydDocument {
   if (after === before) return after;
+  const w0 = new Map(worldParts(before).map((b) => [b.id, b]));
   const w1 = worldParts(after);
   let doc = after;
   for (const j of tenonJoints(flatDocument(after))) {
@@ -513,9 +514,39 @@ export function followSocketPins(before: SloydDocument, after: SloydDocument, ro
     if (pinReading(doc, k)?.state !== 'misaligned') continue; // pinned already (an earlier closure), half or no pin
     const was = pinReading(before, k);
     if (was !== null && was.state !== 'pinned' && was.state !== 'drawbored') continue;
-    const spec = pinOnLeg(doc, a1.id, j.tenon);
+    // fu 1117: a seat turned (or put in another posture) carries its rows' pin sides in its OWN frame, so the stored side now
+    // faces another way in the room; the pin is kept entering from the face that faces where it did (`turnedSide`).
+    const turned = turnedSide(w0.get(b1.id), b1, j.row);
+    const from = turned ? mapWorld(doc, (ws) => ws.map((b) => (b.id === b1.id
+      ? { ...b, holes: b.holes.map((r) => (r.id === j.row ? { ...r, ...turned } : r)) } : b))) : doc;
+    const spec = pinOnLeg(from, a1.id, j.tenon);
     if (spec === null) continue;
-    doc = repinOne(doc, a1.id, j.tenon, spec) ?? doc;
+    doc = repinOne(from, a1.id, j.tenon, spec) ?? doc;
   }
   return doc;
+}
+
+/** A side's world direction: the world axis index its dimension runs along (`axisFrame`, the ONE turn table) and its sign. */
+function sideDirection(b: Board, across: Dimension, from: CutFrom): [number, number] | null {
+  const i = axisFrame(b).findIndex((m) => m.dim === across);
+  if (i < 0) return null;
+  const m = axisFrame(b)[i]!;
+  return [i, (from === 'max' ? 1 : -1) * (m.reversed ? -1 : 1)];
+}
+
+/** fu 1117: when the socket part `b1`'s frame turned since `b0` (the BEFORE world part), the side of row `rowId`'s stored pin
+ *  that faces the same world way as the stored side did; null when nothing turned, no pin is stored, or no side matches. */
+function turnedSide(b0: Board | undefined, b1: Board, rowId: string): Pick<HoleRow, 'pinAcross' | 'pinFrom'> | null {
+  const r0 = b0?.holes.find((r) => r.id === rowId);
+  if (!b0 || !r0 || r0.pinAcross === undefined || r0.pinFrom === undefined) return null;
+  if (b0.rotation === b1.rotation && b0.posture === b1.posture) return null;
+  const want = sideDirection(b0, r0.pinAcross, r0.pinFrom);
+  if (!want) return null;
+  for (const across of DIMENSION_ORDER) {
+    for (const from of ['min', 'max'] as const) {
+      const d = sideDirection(b1, across, from);
+      if (d && d[0] === want[0] && d[1] === want[1]) return across === r0.pinAcross && from === r0.pinFrom ? null : { pinAcross: across, pinFrom: from };
+    }
+  }
+  return null;
 }

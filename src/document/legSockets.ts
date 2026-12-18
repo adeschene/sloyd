@@ -497,23 +497,34 @@ function copyPlan(world: readonly Board[], seat: Board, diameter: number, names:
  * It NEVER adds a row: the copy's row ids and count are the seat's (asserted).
  */
 function followPlan(world: readonly Board[], seat: Board, diameter: number, follow: ReadonlyMap<string, string>, taper?: number): CopyPlan {
-  let rows = seat.holes;
-  const bored: Board[] = [];
   const socketed: { leg: Board; row: HoleRow }[] = [];
+  /** Each re-bore the follow would make: the leg and its row at the leg, keeping the old row's id and pin keys. */
+  const planned: { leg: Board; row: HoleRow }[] = [];
   for (const leg of legsUnder(world, seat)) {
     const id = follow.get(leg.id);
-    const old = id === undefined ? undefined : rows.find((r) => r.id === id);
+    const old = id === undefined ? undefined : seat.holes.find((r) => r.id === id);
     if (!old) continue;
-    if (isSocketOf({ ...seat, holes: rows }, old, leg) && Math.abs(old.diameter - diameter) <= EPS && sameAngle(old.taper, taper)) { socketed.push({ leg, row: old }); continue; }
+    if (isSocketOf(seat, old, leg) && Math.abs(old.diameter - diameter) <= EPS && sameAngle(old.taper, taper)) { socketed.push({ leg, row: old }); continue; }
     if (diameter >= Math.min(leg.width, leg.thickness)) continue;
     const row: HoleRow = { ...socketRow(seat, leg, diameter, taper), id: old.id, ...socketPinKeys(old) }; // fu 1099 (d), spec R8
     if (!withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0)) continue;
-    const trial = rows.map((r) => (r.id === old.id ? row : r));
-    if (holeFaults({ ...seat, holes: trial }, row, { camPairs: false }).length > 0) continue;
-    rows = trial;
-    bored.push(leg);
-    socketed.push({ leg, row });
+    planned.push({ leg, row });
   }
+  // fu 1117: every re-bore is judged where the OTHER followed rows will be, not where they are now (a seat turned 90° puts each
+  // row's new place on another row's old one: judged one at a time, each re-bore met a row about to move, and every one was
+  // skipped). A re-bore that still faults is dropped, its row kept where it is, and the rest judged again, until none faults.
+  let kept = planned;
+  for (;;) {
+    const next = new Map(kept.map((p) => [p.row.id, p.row]));
+    const trial = seat.holes.map((r) => next.get(r.id) ?? r);
+    const ok = kept.filter((p) => holeFaults({ ...seat, holes: trial }, p.row, { camPairs: false }).length === 0);
+    if (ok.length === kept.length) break;
+    kept = ok;
+  }
+  const next = new Map(kept.map((p) => [p.row.id, p.row]));
+  const rows = kept.length === 0 ? seat.holes : seat.holes.map((r) => next.get(r.id) ?? r);
+  const bored = kept.map((p) => p.leg);
+  socketed.push(...kept);
   if (rows.length !== seat.holes.length || rows.some((r, i) => r.id !== seat.holes[i]!.id)) {
     throw new Error('followPlan: a follow changed the seat\'s row ids');
   }
