@@ -246,6 +246,19 @@ describe('pin crossings on the part diagram (fu 1122 D6, E3)', () => {
     }
   });
 
+  it('a socket entering through an end miter (a slanted cut-entry band): its walls break over the pin too (the final review)', () => {
+    const SOCK: HoleRow = { id: 'c', face: 'length', from: 'max', diameter: 0.75, depth: 1.75, along: 'width', alongFrom: 'min', station: 0.75, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75, pinDiameter: 0.25, pinAt: 1.1, pinAcross: 'thickness', pinFrom: 'min' };
+    const SIDE: HoleRow = { id: 'w', face: 'width', from: 'min', diameter: 0.125, depth: 0.25, along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
+    const miter: AngleCut = { kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [1.5, 1]] } as unknown as AngleCut;
+    const b = createBoard({ name: 'Leg', length: 20, width: 1.5, thickness: 1.5, holes: [SOCK, SIDE], angleCuts: [miter] });
+    expect(partGeometry(b).holes.find((h) => h.row === 'pin:c')!.crossing).toBeDefined();
+    const s = side(view(b, 'width|min'), 'c');
+    expect(s.quad).toBeDefined();
+    expect(s.breaks).toHaveLength(2);
+    expect(s.breaks!.map((x) => x.wall).sort()).toEqual([0, 1]);
+    for (const x of s.breaks!) expect(x.to - x.from).toBeCloseTo(0.25, 9);
+  });
+
   it('no crossing, no breaks: an unpinned socket, a pin too wide to cross (r/R ≈ 0.987)', () => {
     for (const b of [sockLeg({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined, pinFrom: undefined }), sockLeg({ pinDiameter: 0.74, depth: 1.25 })])
       for (const v of views(b)) for (const s of v.holeSides) expect('breaks' in s).toBe(false);

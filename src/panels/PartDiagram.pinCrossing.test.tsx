@@ -35,12 +35,13 @@ describe('PartDiagram and a pin crossing (fu 1122 D6)', () => {
     const { c } = draw({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined, pinFrom: undefined });
     expect(sides(c)).toHaveLength(3);
   });
-  it('every piece lies on its wall\'s line, none inside a break', () => {
-    const { v, c } = draw({});
-    const ls = sides(c);
-    // pieces of one wall share a line: horizontal or vertical, and no two pieces of a wall overlap
-    for (const [x1, y1, x2, y2] of ls) expect(x1 === x2 || y1 === y2).toBe(true);
-    const n = v.holeSides.flatMap((s) => s.breaks ?? []).length;
-    expect(n).toBe(4);
+  it('the gaps land where the breaks are: the pieces\' lengths (the final review: a shifted break kept the count)', () => {
+    const { c } = draw({});
+    // The length view, width (h) × thickness (v), one scale both ways. The pin (along v, 0 … 1.5) breaks over 0.375 … 1.125:
+    // four pieces of 0.375. The socket (along h, 0 … 1.0625) breaks over 0.375 … 0.625: pieces of 0.375 and 0.4375 on each wall,
+    // and its bottom, 2R = 0.75.
+    const lens = sides(c).map(([x1, y1, x2, y2]) => Math.hypot(x2! - x1!, y2! - y1!)).sort((p, q) => p - q);
+    const unit = lens[lens.length - 1]! / 0.75;
+    expect(lens.map((l) => l / unit)).toEqual([0.375, 0.375, 0.375, 0.375, 0.375, 0.375, 0.4375, 0.4375, 0.75].map((x) => expect.closeTo(x, 6)));
   });
 });

@@ -1141,7 +1141,10 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const [mm, fm] = wall(-1);
         const quad = [mp, fp, fm, mm].map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
         const box = (i: 0 | 1): Span => [Math.min(...quad.map((q) => q[i])), Math.max(...quad.map((q) => q[i]))];
-        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']> });
+        // A crossed socket entering through its end cut (fu 1122 D6, the final review): its walls broken over the pin, wall 0
+        // here the +r side (`mp`), matched by the nearer mouth as on every band.
+        const cutBreaks = breaksOf(`${r.id}:${h.index}`, a, d, [mp, mm]);
+        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']>, ...(cutBreaks ? { breaks: cutBreaks } : {}) });
         mark(view, r);
         continue;
       }
