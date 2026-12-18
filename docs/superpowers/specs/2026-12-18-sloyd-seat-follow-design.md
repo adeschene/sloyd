@@ -1,6 +1,6 @@
 # Sloyd — a seat edit carries its legs (fu 1119) — design
 
-2026-12-18. Status: DRAFT (the user: "Start fu 1119, write up the short design"). The approach and the three open
+2026-12-18. Status: APPROVED (the user: "Start fu 1119, write up the short design", then "Design approved, write the plan and build it"). The approach and the three open
 questions of fu 1119 are Claude's calls below, each with its reason, for the user to approve or overturn.
 
 ## Intent
