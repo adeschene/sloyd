@@ -512,19 +512,24 @@ function followPlan(world: readonly Board[], seat: Board, diameter: number, foll
   }
   // fu 1117: every re-bore is judged where the OTHER followed rows will be, not where they are now (a seat turned 90° puts each
   // row's new place on another row's old one: judged one at a time, each re-bore met a row about to move, and every one was
-  // skipped). A re-bore that still faults is dropped, its row kept where it is, and the rest judged again, until none faults.
+  // skipped). A re-bore that still faults is dropped, its row kept where it is, and the rest judged again, until none faults:
+  // ONE at a time (the first that faults, in `legsUnder` order), so two re-bores that meet only each other's new places lose
+  // one, not both (final review).
   let kept = planned;
   for (;;) {
     const next = new Map(kept.map((p) => [p.row.id, p.row]));
     const trial = seat.holes.map((r) => next.get(r.id) ?? r);
-    const ok = kept.filter((p) => holeFaults({ ...seat, holes: trial }, p.row, { camPairs: false }).length === 0);
-    if (ok.length === kept.length) break;
-    kept = ok;
+    const bad = kept.findIndex((p) => holeFaults({ ...seat, holes: trial }, p.row, { camPairs: false }).length > 0);
+    if (bad < 0) break;
+    kept = kept.filter((_, i) => i !== bad);
   }
   const next = new Map(kept.map((p) => [p.row.id, p.row]));
   const rows = kept.length === 0 ? seat.holes : seat.holes.map((r) => next.get(r.id) ?? r);
   const bored = kept.map((p) => p.leg);
+  // `socketed` in `legsUnder` order, as before fu 1117 (the fitted tenons' storage writes read it in order).
+  const order = new Map(legsUnder(world, seat).map((l, i) => [l.id, i]));
   socketed.push(...kept);
+  socketed.sort((x, y) => order.get(x.leg.id)! - order.get(y.leg.id)!);
   if (rows.length !== seat.holes.length || rows.some((r, i) => r.id !== seat.holes[i]!.id)) {
     throw new Error('followPlan: a follow changed the seat\'s row ids');
   }

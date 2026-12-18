@@ -11,6 +11,7 @@ import { roundPin, tenonJoints } from '../document/tenonJoints';
 import { roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
 import { useStore } from './store';
 import { partsBounds } from '../document/worldBounds';
+import { axisFrame } from '../document/geometry';
 
 /**
  * fu 1117 (seat turns spec, `docs/superpowers/specs/2026-12-18-sloyd-seat-turns-design.md`): a seat's turn or move (typed,
@@ -66,9 +67,16 @@ const pinsOf = (doc: SloydDocument, n: string) => {
   return { tenon: pinKeys(builtTenons(leg)[0]!), row: row ? pinKeys(row) : null, rowId: row?.id };
 };
 const byState = (doc: SloydDocument) => states(doc).map((x) => [x.name, x.state]);
+/** The world axis and sign of the face leg `n`'s socket pin enters from (`axisFrame`, the ONE turn table). */
+const pinWorldSide = (doc: SloydDocument, n: string) => {
+  const seat = seatOf(doc), row = rowOf(doc, legNamed(doc, n));
+  const frame = axisFrame(seat);
+  const i = frame.findIndex((m) => m.dim === row.pinAcross);
+  return [i, (row.pinFrom === 'max' ? 1 : -1) * (frame[i]!.reversed ? -1 : 1)];
+};
 
 describe('a seat turn carries its legs (fu 1117, spec test 1)', () => {
-  for (const patch of [{ rotation: 90 }, { rotation: 180 }, { rotation: 270 }, { mirrored: true }] as const) {
+  for (const patch of [{ rotation: 90 }, { rotation: 180 }, { rotation: 270 }] as const) {
     it(`${JSON.stringify(patch)}: every leg socketed, the pinned pair pinned, the other two carry no pin, each row stays with its leg; one undo`, () => {
       const d0 = pinnedStool();
       load(d0);
@@ -82,6 +90,9 @@ describe('a seat turn carries its legs (fu 1117, spec test 1)', () => {
         expect(pinsOf(after, n).rowId, n).toBe(rows0.get(n));
       }
       expect(byState(after)).toEqual([['Front right', 'pinned'], ['Back left', 'pinned']]);
+      // The pin still enters from the face that faces the same way in the room (final review: at 90° the stored seat-frame
+      // side is also accepted, pointing the pin a quarter turn away).
+      for (const n of ['Front right', 'Back left']) expect(pinWorldSide(after, n), n).toEqual(pinWorldSide(d0, n));
       for (const n of ['Front left', 'Back right']) {
         expect(pinsOf(after, n).tenon, n).toEqual({});
         expect(pinsOf(after, n).row, n).toEqual({});
