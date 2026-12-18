@@ -71,3 +71,17 @@ Unit: the predicate on routes A, B, C, D2 (dead), D, G, H, J (none), a hand-bore
 (flagged), a blind angled hole (never), a stale or orphaned leg's row (not flagged: the per-leg note covers it). Panel
 test: the note on exactly those rows; the press note's count. Mutation-test each. Browser (dev, a new duplicate of the
 three-legged stool): delete a leg, read the note, delete the row with its ✕.
+
+## Amendment after the final review (2026-12-18)
+
+- **Copies (finding 1, a bug):** a row is dead only when it is dead in EVERY world copy of the seat's storage (its Shape's users,
+  or its definition's placements; `socketPlan`'s copy rule). Before, a linked copy standing over no legs showed the note on every
+  row, and its ✕ removed a live, pinned socket from the stool that uses it.
+- **A seat raised clear of its legs (finding 2; Claude's call, the user may overrule):** a row is not dead when a leaning part
+  runs parallel to it with its axis meeting the seat's underside, inside its outline. A seat dragged up 2" (a gesture, no follow)
+  no longer tells the user to delete its sockets; the fix there is to lower it. A leg seated along a row meets this rule too, so
+  it replaces the separate `isSocketOf` test (mutation-checked: one rule, not two). A leg moved out from under (route C) still
+  counts.
+- **Performance (finding 3):** an early exit when the part has no socket-shaped row, before any world walk. The signature is now
+  `deadSockets(doc, seat, world?)`.
+- Kept as the spec says (finding 4): an angled through bore from the top of a part that is not a seat, with no leg, is named too.

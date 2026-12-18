@@ -3,7 +3,7 @@ import type { Board, HoleRow, SloydDocument } from '../document/types';
 import { worldParts } from '../document/tree';
 import { mapWorld } from '../document/treeEdit';
 import { stoolDocument } from '../document/stoolFixture';
-import { isSocketOf, socketPlan } from '../document/legSockets';
+import { deadSockets, isSocketOf, socketPlan } from '../document/legSockets';
 import { builtTenons } from '../document/roundTenons';
 import { socketPinFarWall } from '../document/socketPins';
 import { roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
@@ -71,5 +71,24 @@ describe('the press note counts dead sockets (fu 1121)', () => {
     const r = pressR();
     expect(typeof r).toBe('string');
     expect(String(r)).not.toMatch(/old socket/);
+  });
+});
+
+describe('copies (final review 1): a seat linked to a part over no legs', () => {
+  it('no row is dead on either copy; a deleted leg\'s row is dead on both, and the press counts it once', () => {
+    base3();
+    const sid = seatId();
+    s().addBoard();
+    const other = world(s().doc).find((b) => b.name === 'Board')!.id;
+    s().linkBoards([sid, other]);
+    const copyOf = () => world(s().doc).find((b) => b.id !== seatId() && b.holes.length === seatOf(s().doc).holes.length && b.shape !== undefined && b.shape === seatOf(s().doc).shape)!;
+    expect(copyOf()).toBeDefined();
+    expect([...deadSockets(s().doc, seatOf(s().doc))]).toEqual([]);
+    expect([...deadSockets(s().doc, copyOf())]).toEqual([]);
+    const leg = legNamed(s().doc, 'Leg 1');
+    const row = seatOf(s().doc).holes.find((r) => isSocketOf(seatOf(s().doc), r, leg))!.id;
+    s().deleteBoards([leg.id]);
+    expect([...deadSockets(s().doc, seatOf(s().doc))]).toEqual([row]);
+    expect([...deadSockets(s().doc, copyOf())]).toEqual([row]);
   });
 });

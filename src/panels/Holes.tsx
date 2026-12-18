@@ -532,7 +532,7 @@ export function Holes({ board, hardwareLibrary = NO_LIBRARY }: { board: Board; h
   const [diameterRefused, setDiameterRefused] = useState(false);
   const legs = useMemo(() => (isLeaning ? [] : legsUnder(worldParts(doc), board)), [doc, board, isLeaning]);
   // fu 1121: the rows no leg stands in (`deadSockets`), on any part that does not lean, with or without legs under it now.
-  const dead = useMemo(() => (isLeaning ? new Set<string>() : deadSockets(board, worldParts(doc))), [doc, board, isLeaning]);
+  const dead = useMemo(() => (isLeaning ? new Set<string>() : deadSockets(doc, board)), [doc, board, isLeaning]);
   // The field starts at the sockets already bored, when they agree (fu 453: a press re-bores every socket at it), else 1".
   const [socketDiameter, setSocketDiameter] = useState(() => boredDiameter(board, legs) ?? 1);
   // Fu 449 (tapered sockets spec §7): one taper per seat, starting from the sockets already bored (`boredTaper`), so a press

@@ -159,6 +159,8 @@ src/
 │   │                     a tie), faceCrossing (THE line-meets-a-face test: the t, or null when parallel or off the face, 1e-9),
 │   │                     orphanSockets (fu 456 (2): a leg moved past its top — the line test misses its socket — paired ONE TO ONE with
 │   │                     the socket-shaped tilted row along its axis; ambiguity pairs nothing; read by the Holes note AND copyPlan),
+│   │                     deadSockets (fu 1121: the socket-shaped rows no leaning part stands in and no leg under the seat waits to re-bore
+│   │                     into, by id; read by the Holes row note SOCKET_DEAD and by boreLegSockets' note socketsDeadNote; deletes nothing),
 │   │                     rungSocketRow (a rung's BLIND row along its world axis, the depth to the tip rounded UP to the step, or a TYPED depth exact (fu 479; throws if the tip would pass it);
 │   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), dowelLegRow (a dowel's
 │   │                     BLIND row along its world line, depth EXACT, aprons inv 66; rungSocketRow and it share lineEntry, the ONE entry and mouth), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;
@@ -1749,7 +1751,7 @@ src/
 │                     a tenon fitted to a dovetailed leg refused too; finger zones too, boxMoveClear) — addCut, updateCut, addAngleCuts, addCurves, addProfiles and setBands
 │                     (and since joints on featured parts updateAngleCut, updateCurve and updateProfile)
 │                     now return `string | null` (Spec difference 2; callers that ignore it compile unchanged); store.dovetailCorners.test.ts,
-│                     store.dovetails.test.ts; store.legFollow.test.ts (the leg follow, fu 436 + 448); store.seatFollow.test.ts (the seat follow, fu 1119); store.seatTurns.test.ts (a seat's turn or move, fu 1117); store.staleTurnPins.test.ts (re-boring a stale-turned seat, fu 1120 (a)); store.seatPaths.test.ts (the paths that skipped the follow: an assembly's turn or mirror, a grouped seat's Move, Align and spacing; a seat's own mirror refused in both measured layouts, fu 1120 (b)); store.mateFeatures.test.ts (a mate's patch, fu 672); stretch (inv 64): stretchItems(axis, size, line) (refused at entry exploded, gesturing or
+│                     store.dovetails.test.ts; store.legFollow.test.ts (the leg follow, fu 436 + 448); store.seatFollow.test.ts (the seat follow, fu 1119); store.seatTurns.test.ts (a seat's turn or move, fu 1117); store.staleTurnPins.test.ts (re-boring a stale-turned seat, fu 1120 (a)); store.deadSockets.test.ts (the press note's count of sockets no leg stands in, fu 1121); store.seatPaths.test.ts (the paths that skipped the follow: an assembly's turn or mirror, a grouped seat's Move, Align and spacing; a seat's own mirror refused in both measured layouts, fu 1120 (b)); store.mateFeatures.test.ts (a mate's patch, fu 672); stretch (inv 64): stretchItems(axis, size, line) (refused at entry exploded, gesturing or
 │                     nothing selected; stretchPlan, then ONE edit, judgeHeld, the guide cleared; store.stretch.test.ts) and stretchGuide /
 │                     setStretchGuide (view state, ONE writer; cleared by a stretch, by selectionPatch when the selection CHANGES —
 │                     an undo or redo included, Ruling 5 —, by setExplode above 0 and by replaceDocument); selectable guides (fu 591,

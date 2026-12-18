@@ -4125,7 +4125,7 @@ export const useStore = create<StoreState>((set, get) => {
       // replaces in place are never counted, so before and after agree by construction), each named by its row's own note.
       const w1 = worldParts(next);
       const seat1 = w1.find((b) => b.id === seatId);
-      const dead = seat1 ? deadSockets(seat1, w1).size : 0;
+      const dead = seat1 ? deadSockets(next, seat1, w1).size : 0;
       const notes = [r?.note, dead > 0 ? socketsDeadNote(dead) : undefined].filter((x): x is string => x !== undefined && x !== '');
       return notes.length > 0 ? { note: notes.join(' ') } : null;
     },

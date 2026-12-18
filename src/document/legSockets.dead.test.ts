@@ -15,7 +15,7 @@ function bored(): SloydDocument {
   if (p === null || typeof p === 'string') throw new Error(String(p));
   return mapWorld(doc, (ws) => ws.map((b) => (b.name === 'Seat' ? { ...b, holes: p.holes } : b)));
 }
-const dead = (doc: SloydDocument) => [...deadSockets(seatOf(doc), worldParts(doc))].sort();
+const dead = (doc: SloydDocument) => [...deadSockets(doc, seatOf(doc))].sort();
 const rowOf = (doc: SloydDocument, n: string) => seatOf(doc).holes.find((r) => isSocketOf(seatOf(doc), r, legNamed(doc, n)))!;
 const withoutLeg = (doc: SloydDocument, n: string): SloydDocument => ({ ...doc, boards: doc.boards.filter((b) => b.name !== n) });
 const movedLeg = (doc: SloydDocument, n: string, dx: number): SloydDocument =>
@@ -41,7 +41,8 @@ describe('deadSockets (fu 1121)', () => {
   it('a hand-added tilted through row along no leg is dead; blind, or straight, it is not', () => {
     const d = bored();
     const fr = rowOf(d, 'Front right');
-    const extra: HoleRow = { ...fr, id: 'extra', station: fr.station + 2, inset: fr.inset + 2 };
+    // Not parallel to any leg (final review 2's clause exempts a row parallel to a leg standing under the seat).
+    const extra: HoleRow = { ...fr, id: 'extra', station: fr.station + 2, inset: fr.inset + 2, tiltAlong: (fr.tiltAlong ?? 0.2) * 0.5 };
     expect(dead(seatRows(d, (rows) => [...rows, extra]))).toEqual(['extra']);
     expect(dead(seatRows(d, (rows) => [...rows, { ...extra, depth: 0.5 }]))).toEqual([]);
     expect(dead(seatRows(d, (rows) => [...rows, { ...extra, tiltAlong: undefined, tiltAcross: undefined }]))).toEqual([]);
@@ -55,6 +56,12 @@ describe('deadSockets (fu 1121)', () => {
     expect(legsUnder(worldParts(slid), seatOf(slid)).some((b) => b.name === 'Front right')).toBe(false);
     expect(isSocketOf(seatOf(slid), rowOf(d, 'Front right'), legNamed(slid, 'Front right'))).toBe(true);
     expect(dead(slid)).toEqual([]);
+  });
+  it('a seat raised 2" clear of its legs (no longer under, legsUnder): its sockets still stand over them, not dead (final review 2)', () => {
+    const d = bored();
+    const up = mapWorld(d, (ws) => ws.map((b) => (b.name === 'Seat' ? { ...b, position: [b.position[0], b.position[1] + 2, b.position[2]] as Board['position'] } : b)));
+    expect(legsUnder(worldParts(up), seatOf(up))).toEqual([]);
+    expect(dead(up)).toEqual([]);
   });
   it('the press note, verbatim', () => {
     expect(socketsDeadNote(1)).toBe('1 old socket serves no leg: see its note in Holes.');
