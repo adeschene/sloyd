@@ -12,6 +12,7 @@ block, one row); read from the page's text.
 | 2 | Leg 1 deleted (Properties' Delete), the seat selected | one note, on the row Leg 1 stood in: "No leg stands in this socket. Delete it if the build no longer needs it."; still 3 rows | pass |
 | 3 | Bore leg sockets pressed | the note "1 old socket serves no leg: see its note in Holes."; no alert; nothing removed (3 rows, 1 dead note) | pass |
 | 4 | That row's own ✕ (`Remove hole row (Hole 1" dia × through … bored across for a 5/16" pin …)`) | the row gone (2 rows), the note gone, no stale-socket note; the hole gone from the 3D seat | pass |
+| 5 | After the final review's fixes (`77813081`, the page reloaded): the seat dragged up by its gizmo's Y arrow (a gesture, no follow) from 16" to 19-1/4", clear of both legs (Bore leg sockets hidden: no leg under it) | no "No leg stands" note on either live socket (before the fix every socket was named); Ctrl+Z puts it back at 16" | pass |
 
 Observed: after row 4 the press's outcome note ("1 old socket serves no leg …") stays shown until another action, as every Bore leg
 sockets outcome note does (fu 452: retired on another part or a lean change). Left as is.
