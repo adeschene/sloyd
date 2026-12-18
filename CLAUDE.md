@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `0b3a5ab6` (master: merge of `pin-crossings-1122`, fu 1122, a pin's crossing of its socket or mortise drawn as an opening), bundle `index-DtDgRcAV.js`, CSS `index-ChOG-bBq.css`, SCHEMA 76** (2026-12-18; `docs/rounds.md`).
 - **Rollback:** to `e8955e49` (`index-B3Sx4fPt.js`), `569f4d44` (`index-BI7fgYsw.js`), `07a0c818` (`index-CzZJupe7.js`), `1e6ab712` (`index-BB-56fuj.js`), `469e567a` (`index-djNuV7jU.js`), `7162f6d8` (`index-DQvAQNFA.js`), `bac47cf7` (`index-n6Ogdr3E.js`) or `c12fcc0d` (`index-B4uGD3ma.js`) is free; before it, no free rollback: any earlier build REFUSES every project saved at 76 (nearest `360d8e34`, `index-DYmwbXmE.js`, schema 75): export first. From `360d8e34`, to `309d6bbe` (`index-D105bXbc.js`) is free; before it, no free rollback: any earlier build REFUSES every project saved at 75 (nearest `0c336c50`, `index-CX4RONxX.js`, schema 74): export first. From `0c336c50`, to `007ef99f` (`index-BVMgs74O.js`) is free; before it, also every project saved at 74 (nearest `bb5c0bbf`, `index-BgxE7SXw.js`, schema 73): export first. From `bb5c0bbf`, to `f1056b0c` (`index-CW4ngz9w.js`), `3994b735` (`index-D9z3JnNq.js`), `c2041be7` (`index-B1dtEXW_.js`) or `c8b4627a` (`index-Dlf9qEcX.js`) is free; before it, also every project saved at 73 (nearest `ecf8563e`, `index-C_8MAV9v.js`, schema 72): export first. Before it, also every project saved at 72 (nearest `50bc5c88`, `index-D2C8dWlm.js`, schema 71); from `50bc5c88`, to `ff14f3b5` (`index-C3ZRmmNM.js`) is free; before it, also every project saved at 71 (nearest `1d6f8672`, schema 70). Further back, each schema boundary strands more: the nearest build refusing 70 is `8a0e1d78`, 69 `924bcef0`, 68 `7d40e69d`, 67 `809b6f9d`, 66 `fc78667e`, 65 `4f25cce0` (64 and 63 further still). Every build, its bundle and caveats: `docs/rounds.md`'s rollback table.
-- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 1122 2026-12-18, merge `0b3a5ab6`; 1120 (a) 2026-12-18, merge `e8955e49`; 1117 2026-12-18, merge `569f4d44`; 1119 2026-12-18, merge `07a0c818`; 1118 2026-12-18, merge `1e6ab712`; 1113 2026-12-18, merge `469e567a`; 1116 (a), (b), (f) 2026-12-17, merge `7162f6d8`; 1115 2026-12-17, merge `bac47cf7`; 1106 2026-12-17, merge `c12fcc0d`, schema 76; 1111 2026-12-17, merge `360d8e34`; 1108 2026-12-17, merge `309d6bbe`, schema 75; 1110 2026-12-17, merge `0c336c50`; 1099 (d) 2026-12-17, merge `007ef99f`, schema 74; 1099 (i)'s Minor 2026-12-17, merge `bb5c0bbf`; 1105 2026-12-17, merge `f1056b0c`; 1104 2026-12-17, merge `3994b735`; 1099 (i) 2026-12-17, merge `c2041be7`; 1099 (h) 2026-12-17, merge `c8b4627a`, schema 73; 1099 (b) 2026-12-17, merge `ecf8563e`, schema 72; 1099 (a) 2026-12-17, merge `50bc5c88`; 1100 (d) 2026-12-17 by measurement; 1082 2026-12-17, merge `ff14f3b5`, schema 71. Every earlier closure, with its merge and schema: `docs/rounds.md` (table and Status log).
+- **NEXT:** nothing asked-for is open. Owed: `docs/follow-ups.md` "Owed to the user (index)". Latest closures: 1122 2026-12-18, merge `0b3a5ab6`; 1120 (a) 2026-12-18, merge `e8955e49`; 1117 2026-12-18, merge `569f4d44`; 1119 2026-12-18, merge `07a0c818`; 1118 2026-12-18, merge `1e6ab712`; 1113 2026-12-18, merge `469e567a`; 1116 (a), (b), (f) 2026-12-17, merge `7162f6d8`; 1115 2026-12-17, merge `bac47cf7`; 1106 2026-12-17, merge `c12fcc0d`, schema 76. Every earlier closure, with its merge and schema: `docs/rounds.md` (table and Status log).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check a later commit's files before calling it pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -235,7 +235,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 21520 tests (3 todo) across 812 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 21565 tests (3 todo) across 814 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 ```
 
@@ -243,7 +243,7 @@ npm run build      # tsc -b && eslint src && vite build — the typecheck and ho
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–1121; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–1122; ~1.5MB: find entry N with `grep -n '^\*\*N\. '`). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

@@ -1,5 +1,7 @@
 # Sloyd — pin crossings (fu 1122) — plan
 
+Status: BUILT and DEPLOYED 2026-12-18 (merge `0b3a5ab6`, `index-DtDgRcAV.js`); the review's shared `socketWindows` layout came after this plan (fu 1122's Status, inv 50).
+
 Design: `2026-12-18-sloyd-pin-crossings-design.md` (APPROVED, Q1 (b): round sockets and mortise pins in the viewport). Branch
 `pin-crossings-1122`. TDD; every justified test mutated and seen red. Full suite in a detached worktree before merge.
 

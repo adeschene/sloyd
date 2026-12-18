@@ -1,6 +1,6 @@
 # Sloyd — a pin's bore drawn open where it crosses its socket or mortise (fu 1122) — design
 
-2026-12-18. Status: APPROVED (the user: "yes, go ahead" to file and measure, "yes, go ahead" to the short design, then
+2026-12-18. Status: DEPLOYED 2026-12-18 (merge `0b3a5ab6`, `index-DtDgRcAV.js`; record: fu 1122). APPROVED (the user: "yes, go ahead" to file and measure, "yes, go ahead" to the short design, then
 "Approved, use your best judgement"). Q1: (b), Claude's call on the user's delegation (the recommended scope: round sockets and
 mortise pins in the viewport; Plans and the part diagram, D6, the next round on the same loops).
 
