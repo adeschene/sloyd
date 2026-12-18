@@ -1,6 +1,8 @@
 # Sloyd — a pin's bore drawn open where it crosses its socket or mortise (fu 1122) — design
 
-2026-12-18. Status: DRAFT (the user: "yes, go ahead" to file and measure, then "yes, go ahead" to the short design). Q1 open.
+2026-12-18. Status: APPROVED (the user: "yes, go ahead" to file and measure, "yes, go ahead" to the short design, then
+"Approved, use your best judgement"). Q1: (b), Claude's call on the user's delegation (the recommended scope: round sockets and
+mortise pins in the viewport; Plans and the part diagram, D6, the next round on the same loops).
 
 ## Intent
 
@@ -59,8 +61,10 @@ step's shallower floor (if `leaves-mortise` reads the full depth, a pin under th
 - **D4. Lines.** Each loop is a rim line in the viewport (inv 16: the meeting is a drawn feature now), coloured as the cavity's
   rims. No snap points on a loop (Claude's call: inside a cavity, out of reach of a click from outside but through a section,
   and nothing measures to it today; a later ask if wanted).
-- **D5. X-ray.** The pin's void is its wood pieces (`VoidPiece.open` at the loops, fu 599's open-ring precedent), and the
-  cavity's void wall takes the same window, so the ghosts join as the solids do.
+- **D5. X-ray.** The pin's void is its wood pieces, each OPEN where it meets the cavity (no cap on a loop): the cam bolt's
+  void (`holeVoid`: the bolt's piece runs to `camLoop` with no far cap). The cavity's void stays whole, as the cam's does
+  (fu 599: "its wall stays the n-gon prism's"); a mortise has no void at all. (Amended at planning, 2026-12-18: the draft
+  windowed the cavity's void too; the shipped precedent keeps it whole, and a ghost is translucent, so nothing is hidden.)
 - **D6. Plans and the part diagram** (Q1): the pin's silhouettes stop at the loops, each loop is drawn (projected, hidden or
   seen as `drawView` decides), and a line on the cavity's wall (a socket's silhouette) breaks over a window: `boltLines`'
   precedent.

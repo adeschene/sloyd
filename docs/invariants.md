@@ -1691,6 +1691,19 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     caps were already the union (each piece's prism subtracted). A meeting row is never plugged (`pluggedEnds` is clean-only).
     **A socket row's PIN keys** (fu 1099 (d), schema 74: `pinDiameter`, `pinAt`, `pinAcross`, `pinFrom`) are never read by
     `holeFaults`, `holeInstances` or any hole reader: the pin's bore is `socketPinHole`, judged by `socketPinFaults` alone (inv 58).
+    **A pin's CROSSING of its cavity** (fu 1122, pin crossings spec, no schema): where a drawn socket or mortise pin bore crosses
+    its socket or mortise, `withCrossings` (`pinCrossings.ts`) is the ONE home of the two loops where its generators enter and
+    leave the cavity's air (`Hole.crossing`, index-aligned with the pin's mouth ring, entry first), attached in `partGeometry`
+    only, with the SAME arrays on the cavity (`Hole.windows` on the socket hole, `MortiseShape.windows`); built only when every
+    generator pierces both walls strictly inside the cavity and, on a socket, its windows lay out on the socket's unrolled wall
+    (`socketWindows`, the ONE layout: each loop within `WINDOW_HALF`, 75°, of its centre about the bit; clear of the drawn top and
+    far rows at every loop vertex's own X), else nothing is attached and both are drawn as before, together. The pin deciders do
+    NOT guarantee a crossing (a blind tilted socket whose pin reaches past its bottom at the wall; a wide pin in a reamed one).
+    Readers, never re-solving it: the mesh (`holeMesh`: the pin's wall mouth → entry and exit → far only; `windowWall`
+    triangulates `socketWindows`' layout, so it never falls back while the pin is trimmed; `mortisesMesh`'s `windowedWall` cuts it out of the cheek's plane, a stepped side merged into its L),
+    watertight with no tolerance; the rims (`cutHoleRims`: each loop a closed rim, inv 16); the X-ray void (`holeVoid`: the pin's
+    two wood pieces, open at the loops; the cavity's void whole, the cam's rule). Faults, deciders, caps, snaps and Plans are
+    unchanged (Plans and the part diagram: fu 1122's next round). Every hole and shape no pin crosses keeps its bytes.
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no

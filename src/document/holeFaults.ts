@@ -417,6 +417,11 @@ export function cutHoleRims(board: Board, h: Hole, checks?: StockChecks): [V3, V
     }
     // Open holes spec §5 (fu 331): an open notch's rims clipped to the stock (no arc in air), and its side-face lines.
     const edge = openNotch(board, h);
+    // A pin crossing its socket or mortise (fu 1122, pin crossings spec D4): each loop is a drawn rim too (inv 16), closed.
+    if (!edge && h.crossing) {
+      const closed = (r: readonly V3[]) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]);
+      return [...holeRims(h), ...closed(h.crossing.entry), ...closed(h.crossing.exit)];
+    }
     if (!edge) return holeRims(h);
     const box = boxPlanes(board);
     return [...holeRims(h).flatMap(([a, b]) => { const c = clipSegment(box, a, b); return c ? [c] : []; }), ...notchLines(board, h, edge)];
@@ -528,6 +533,12 @@ export function holeVoid(board: Board, h: Hole, checks?: StockChecks): readonly 
   const groove = h.mate ? camGroove(h) : null;
   if (groove) return camGrooveVoid(h, mouth, groove);
   if (h.mate?.role === 'cam') return [{ walls: [mouth, camLoop(h)], caps: [{ outer: mouth }] }];
+  // A pin crossing its socket or mortise (fu 1122, spec D5): its wood pieces, each OPEN at its loop into the cavity's void (the
+  // cam bolt's rule); a pin is square and plain, so its far ring is `depth` in, capped as a plain bore's.
+  if (h.crossing) {
+    const far = holeRing(h, h.depth);
+    return [{ walls: [mouth, h.crossing.entry], caps: [{ outer: mouth }] }, { walls: [h.crossing.exit, far], caps: [{ outer: far }] }];
+  }
   const far = !tiltedHole(h) ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
   if (pt) return [{ walls: [mouth, far], caps: [{ outer: mouth }] }, coneVoid(far)];
   return [{ walls: [mouth, far], caps: [{ outer: mouth }, { outer: far }] }];
