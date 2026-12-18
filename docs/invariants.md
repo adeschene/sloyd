@@ -2566,7 +2566,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     socket pin meets the tenon's, no draw: every joint it bores is staked), with the same stop retry and skip (`repinOne`). Both
     follows accept a re-pin only when the joint then READS pinned or drawbored (`repinOne`, fu 1118's browser check): a spec equal
     to the stored pin is the writer's no-op (the same document, no fault judged), so a stop left short is retried at the side's
-    stop, not kept. A seat edit itself carries no socket and no pin (fu 1119).
+    stop, not kept. A SEAT EDIT carries both (fu 1119, seat follow spec): the leg follow (`followLegs`) takes an edited part whose
+    width, thickness or length changed and that carried, before the edit, a socket of some leg (`isSocketOf`) as a seat, re-bores
+    every socket it had through `socketDoc` (the legs stay; a fitted top tenon re-fitted, a typed one or a mixed group left
+    alone), then `followSocketPins` re-pins as Bore leg sockets does; a skipped group leaves the sockets stale (the panels' note).
     Carry: `TENON_FIELDS`/`HOLE_FIELDS`; a mirror flips a row's `pinFrom` along its `pinAcross` (the tenon's pin is symmetric
     through its axis); every re-bore and re-fit (`legSockets.ts`, Fit again) keeps the pin keys of what it replaces
     (`socketPinKeys`, `tenonPinKeys`); `updateTenon` keeps them; Refine keeps a pinned part whole (`keptWhole`).
