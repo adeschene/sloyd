@@ -8,7 +8,7 @@ import { isSocketOf, socketPlan, staleSocketOf } from '../document/legSockets';
 import { builtTenons, tenonsOf } from '../document/roundTenons';
 import { socketPinFarWall } from '../document/socketPins';
 import { roundPin, tenonJoints } from '../document/tenonJoints';
-import { roundPinPlan, staleLegPins, type RoundPinSpec } from '../document/roundPinPlan';
+import { roundPinPlan, roundPinView, staleLegPins, type RoundPinSpec } from '../document/roundPinPlan';
 import { useStore } from './store';
 import { axisFrame } from '../document/geometry';
 
@@ -222,5 +222,32 @@ describe('T7: nothing pinned', () => {
     const after = s().doc;
     expect(staleLegPins(st, after)).toBe(after);
     expect(staleLegPins(d0, d0)).toBe(d0);
+  });
+});
+
+describe('D4: a stale row still on its leg\'s line keeps its own side (fu 1118\'s case, a pin entered from the FAR edge)', () => {
+  it('the three-legged stool\'s Leg 1 pinned (stopped) from the far face, the seat thickened under a gesture, Bore again: still the far face', () => {
+    load(STOOL3);
+    press();
+    let d = s().doc;
+    const leg1 = legNamed(d, 'Leg 1'), t1 = tenonId(d, 'Leg 1');
+    const v = roundPinView(d, leg1.id, t1)!;
+    const near = v.stored!;
+    const farSide = v.sides.find((x) => x.across === near.across && x.from !== near.from)!;
+    d = ok(roundPinPlan(d, leg1.id, t1, { ...near, from: farSide.from, depth: farSide.stoppedLength }));
+    expect(byState(d)).toEqual([['Leg 1', 'pinned'], ['Leg 2', 'pinned'], ['Leg 3', 'pinned']]);
+    const want = rowOf(d, legNamed(d, 'Leg 1')).pinFrom;
+    expect(want).toBe(farSide.from);
+    load(d);
+    s().beginGesture();
+    s().updateBoard(seatId(), { thickness: seatOf(d).thickness + 0.25 });
+    s().endGesture();
+    expect(socketed(s().doc, 'Leg 1')).toBe(false);
+    press();
+    const after = s().doc;
+    expect(byState(after)).toEqual([['Leg 1', 'pinned'], ['Leg 2', 'pinned'], ['Leg 3', 'pinned']]);
+    expect(rowOf(after, legNamed(after, 'Leg 1')).pinFrom).toBe(want);
+    expect(pinWorldSide(after, 'Leg 1')).toEqual(pinWorldSide(d, 'Leg 1'));
+    expectSameTenonPin(after, d, 'Leg 1');
   });
 });
