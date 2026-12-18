@@ -1,6 +1,6 @@
 # Sloyd — a seat's turn or move carries its legs (fu 1117, narrowed) — design
 
-2026-12-18. Status: DRAFT (the user: "Yes, go ahead, use your best judgement" to measuring fu 1117 first). Every call below is
+2026-12-18. Status: APPROVED (the user: "Yes, go ahead, use your best judgement" to measuring fu 1117 first, then "Yes, go ahead" to the design). Every call below is
 Claude's, recorded with its reason and its measurement, for the user to approve or overturn.
 
 ## The measurement (2026-12-18, the staked stool through the store, after fu 1118 and fu 1119 shipped)
