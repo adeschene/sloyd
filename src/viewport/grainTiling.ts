@@ -1450,6 +1450,101 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     }
     disc(far, plan);
   };
+  // A SOCKET a pin crosses (fu 1122, pin crossings spec D3): the wall band, except one WINDOW per loop (`h.windows`, the pin's
+  // `crossing` loops, the SAME arrays), each triangulated in the wall's unrolled plane as the cam's window is (camWall above):
+  // X = R·(angle about the unit bit from the loop's own centre direction), S = the distance along the bit from the mouth
+  // centre, the window's columns one past the loop on either side, the top and far rows bowed into it by a sag below the
+  // loop's clearance, the loop the hole. Square, tilted (columns are generators about the bit: ring vertex k keeps its angle)
+  // and reamed (a cone's generators) alike. A window that will not close (regions overlapping or wrapping, no clearance, or
+  // earcut short of V triangles) draws the wall whole: the watertight test catches it, never hides it.
+  const windowWall = (top: V3[], far: V3[], loops: readonly (readonly V3[])[], nOf: (p: V3) => V3, fwOf: (mid: V3) => V3, plan: Plane[][]): boolean => {
+    const n = top.length;
+    const bl = Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+    const b: V3 = [h.bit[0] / bl, h.bit[1] / bl, h.bit[2] / bl];
+    // Any unit e1 square to b, e2 = b × e1.
+    const pick: V3 = Math.abs(b[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const d0 = pick[0] * b[0] + pick[1] * b[1] + pick[2] * b[2];
+    const r1: V3 = [pick[0] - d0 * b[0], pick[1] - d0 * b[1], pick[2] - d0 * b[2]];
+    const l1 = Math.hypot(...r1);
+    const e1: V3 = [r1[0] / l1, r1[1] / l1, r1[2] / l1];
+    const e2: V3 = [b[1] * e1[2] - b[2] * e1[1], b[2] * e1[0] - b[0] * e1[2], b[0] * e1[1] - b[1] * e1[0]];
+    const c = h.centre;
+    const angle = (p: readonly number[]) => { const w = [p[0]! - c[0], p[1]! - c[1], p[2]! - c[2]]; return Math.atan2(w[0]! * e2[0] + w[1]! * e2[1] + w[2]! * e2[2], w[0]! * e1[0] + w[1]! * e1[1] + w[2]! * e1[2]); };
+    const S = (p: readonly number[]) => (p[0]! - c[0]) * b[0] + (p[1]! - c[1]) * b[1] + (p[2]! - c[2]) * b[2];
+    const wrap = (t: number) => { while (t <= -Math.PI) t += 2 * Math.PI; while (t > Math.PI) t -= 2 * Math.PI; return t; };
+    const at = (j: number) => ((j % n) + n) % n;
+    const col = top.map(angle);
+    const sigma = wrap(col[1]! - col[0]!) > 0 ? 1 : -1;   // the columns' sense about b
+    const R = h.radius;
+    type Win = { k0: number; span: number; tris: [V3, V3, V3][] };
+    const wins: Win[] = [];
+    const used = new Set<number>();
+    for (const loop of loops) {
+      // The loop's centre direction: its centroid's angle.
+      const g = [0, 1, 2].map((i) => loop.reduce((t, q) => t + q[i]!, 0) / loop.length);
+      const phi = angle(g);
+      const X = (t: number) => R * sigma * wrap(t - phi);
+      const xs = loop.map((q) => X(angle(q)));
+      const lo = Math.min(...xs); const hi = Math.max(...xs);
+      // The column nearest the centre, then out one past the loop on either side.
+      let jc = 0;
+      for (let j = 1; j < n; j += 1) if (Math.abs(wrap(col[j]! - phi)) < Math.abs(wrap(col[jc]! - phi))) jc = j;
+      const colX = (j: number) => X(col[at(j)]!);
+      let k0 = jc; while (colX(k0) >= lo && jc - k0 < n) k0 -= 1;
+      k0 -= 1;
+      let kEnd = jc; while (colX(kEnd) <= hi && kEnd - jc < n) kEnd += 1;
+      kEnd += 1;
+      const span = kEnd - k0;
+      if (span >= n / 2) return false;
+      // Monotone X across the window's columns (no wrap inside it).
+      for (let j = k0; j < kEnd; j += 1) if (!(colX(j + 1) > colX(j))) return false;
+      for (let j = k0; j < kEnd; j += 1) { if (used.has(at(j))) return false; used.add(at(j)); }
+      const ts = loop.map(S);
+      let topMax = -Infinity; let farMin = Infinity;
+      for (let j = k0; j <= kEnd; j += 1) { topMax = Math.max(topMax, S(top[at(j)]!)); farMin = Math.min(farMin, S(far[at(j)]!)); }
+      const sag = Math.min(Math.min(...ts) - topMax, farMin - Math.max(...ts)) / 4;
+      if (!(sag > 0)) return false;
+      const bow = (i: number) => sag * Math.sin((Math.PI * i) / span);
+      const outer3: V3[] = []; const outer: Vector2[] = [];
+      for (let i = 0; i <= span; i += 1) { const j = k0 + i; outer3.push(top[at(j)]!); outer.push(new Vector2(colX(j), S(top[at(j)]!) + bow(i))); }
+      for (let i = span; i >= 0; i -= 1) { const j = k0 + i; outer3.push(far[at(j)]!); outer.push(new Vector2(colX(j), S(far[at(j)]!) - bow(i))); }
+      // A loop vertex ON a column's line is collinear in 3D with that column's top and far vertices: it takes the column's own
+      // X exactly (camWall's rule), never a sliver earcut would draw as nothing.
+      const hole = loop.map((_, i) => {
+        let x = xs[i]!;
+        for (let j = k0; j <= kEnd; j += 1) if (Math.abs(colX(j) - x) < 1e-9 * Math.max(1, R)) { x = colX(j); break; }
+        return new Vector2(x, ts[i]!);
+      });
+      const tris = ShapeUtils.triangulateShape(outer, [hole]);
+      if (tris.length < outer.length + hole.length) return false;
+      const all = [...outer3, ...(loop as V3[])];
+      const flat = [...outer, ...hole];
+      // Winding from the unrolled plane: `sense` the 3D facing of a triangle counter-clockwise there (top k0 → top k0 + 1 →
+      // far k0: X grows with the column, S from top to far).
+      const c0 = top[at(k0)]!; const c1 = top[at(k0 + 1)]!;
+      const sense = facing(offsetOf(c0), offsetOf(c1), offsetOf(far[at(k0)]!), fwOf([0, 1, 2].map((x) => (c0[x]! + c1[x]!) / 2) as V3));
+      if (sense === null) return false;
+      const out: [V3, V3, V3][] = [];
+      for (const [i, j, k] of tris) {
+        const [p, q, r] = [flat[i!]!, flat[j!]!, flat[k!]!];
+        const ccw = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) > 0;
+        out.push(ccw === sense > 0 ? [all[i!]!, all[j!]!, all[k!]!] : [all[i!]!, all[k!]!, all[j!]!]);
+      }
+      wins.push({ k0, span, tris: out });
+    }
+    band(top, far, nOf, fwOf, plan, (k) => used.has(k));
+    for (const w of wins) {
+      for (const tri of w.tris) {
+        const mid: V3 = [0, 1, 2].map((x) => (tri[0]![x]! + tri[1]![x]! + tri[2]![x]!) / 3) as V3;
+        const fw = fwOf(mid);
+        for (const ps of plan) {
+          const piece = ps.length === 0 ? tri : clip(tri, ps);
+          if (piece.length) emit(piece.map(offsetOf), piece.map(nOf), fw, true);
+        }
+      }
+    }
+    return true;
+  };
   // One planar piece through emit: whole when the hole is clean, else fanned from its first vertex (every caller's piece is
   // star-shaped from it) and each triangle clipped, as the cam's window triangles are.
   const piece = (ws: V3[], nOf: (p: V3) => V3, fw: V3, plan: Plane[][]) => {
@@ -1725,19 +1820,34 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
     const groove = camGroove(h);
     if (groove === null) camWall(h, holeRing(h, 0), holeRing(h, h.depth));
     else camFloorWall(h, holeRing(h, 0), holeRing(h, h.depth), groove);
+  } else if (h.crossing) {
+    // A PIN crossing its socket or mortise (fu 1122, pin crossings spec D2): its wall over the wood only, mouth ring to the
+    // entry loop and the exit loop to the far ring (index-aligned: each quad ruled along the bit, as a cam bolt's to camLoop),
+    // the bottom when blind. Between the loops is the cavity's air. A pin is square and plain (no taper, point or head).
+    const top = holeRing(h, 0);
+    const far = holeRing(h, h.depth);
+    const entry = h.crossing.entry as V3[]; const exit = h.crossing.exit as V3[];
+    band(top, entry, wallNormal, radialFacet, planFor([...top, ...entry]));
+    const plan = planFor([...exit, ...far]);
+    band(exit, far, wallNormal, radialFacet, plan);
+    if (!h.through) disc(far, plan);
   } else {
     const top = holeRing(h, 0);
     // A tilted bore's far ring: the exit face's (`reach` axially) or the bottom disc square to the bit (holeBottom). Its
     // vertex k shares ring vertex k's angle about the bit, so each quad is ruled along the bit.
     const far = !tilt ? holeRing(h, h.depth) : h.through ? holeRing(h, h.reach) : holeBottom(h);
-    const plan = planFor([...top, ...far]);
+    const plan = planFor(h.windows ? [...top, ...far, ...h.windows.flat() as V3[]] : [...top, ...far]);
+    // A socket a pin crosses (fu 1122) keeps a window per loop (windowWall); falling back, or with none, the band whole.
+    const wall = (nOf: (p: V3) => V3, fwOf: (mid: V3) => V3) => {
+      if (!h.windows || !windowWall(top, far, h.windows, nOf, fwOf, plan)) band(top, far, nOf, fwOf, plan);
+    };
     if (h.taper !== undefined) {
       // A reamed bore (fu 449, tapered sockets spec §4): a cone narrowing along the unit bit, its true normals into the air,
       // inward with a component back toward the mouth: (inward − k·into) / √(1 + k²), as the countersink's (slope −k).
       const m = Math.hypot(1, h.taper);
       const coneNormal = (p: V3): V3 => { const n = inward(p); return vecOf([0, 1, 2].map((i) => (n[i]! - h.taper! * into[i]!) / m) as V3); };
-      band(top, far, coneNormal, coneNormal, plan);
-    } else band(top, far, wallNormal, radialFacet, plan);
+      wall(coneNormal, coneNormal);
+    } else wall(wallNormal, radialFacet);
     if (pointPiece) pointBottom(far, pointPiece);
     else if (!h.through) disc(far, plan);
   }
