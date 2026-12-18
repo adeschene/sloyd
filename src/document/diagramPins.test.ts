@@ -5,6 +5,7 @@ import { buildDiagrams, type DiagramView } from './diagram';
 import { pinHoles } from './drawbore';
 import { builtRectTenons } from './rectTenons';
 import { partGeometry } from './bodies';
+import { radiusAlong } from './holes';
 import type { AngleCut, Board, HoleRow, Mortise, RectTenon } from './types';
 
 // fu 1105 (diagram pins spec §4): a drawn drawbore pin bore (`pinHoles`) is drawn on the part diagram as a hole row's bore is,
@@ -227,6 +228,22 @@ describe('pin crossings on the part diagram (fu 1122 D6, E3)', () => {
     expect(s.breaks).toHaveLength(2);
     expect(s.breaks!.map((x) => x.wall).sort()).toEqual([0, 1]);
     for (const x of s.breaks!) { expect((x.from + x.to) / 2).toBeCloseTo(0.5, 2); expect(x.to - x.from).toBeGreaterThan(0.2); expect(x.to - x.from).toBeLessThan(0.3); }
+  });
+
+  it('a reamed socket: each PIN wall breaks where its own generator meets the cone (the cone narrows across the pin: walls differ)', () => {
+    const b = sockLeg({ taper: 4 });
+    const sock = partGeometry(b).holes.find((h) => h.row === 's' && h.index === 0)!;
+    const s = side(view(b, 'length|min'), 'pin:s');   // in-plane width (h), thickness (v); the pin's walls at width 0.5 ∓ r
+    expect(s.breaks).toHaveLength(2);
+    const [w0, w1] = [0, 1].map((w) => s.breaks!.find((x) => x.wall === w)!);
+    expect(Math.abs((w0!.to - w0!.from) - (w1!.to - w1!.from))).toBeGreaterThan(1e-4);
+    const L = Math.hypot(...sock.bit); const bb = sock.bit.map((x) => x / L);
+    for (const x of s.breaks!) for (const at of [x.from, x.to]) {
+      const q = [10, 0.5 + (x.wall === 0 ? -r : r), at];
+      const w = q.map((c, i) => c - sock.centre[i]!);
+      const d = w[0]! * bb[0]! + w[1]! * bb[1]! + w[2]! * bb[2]!;
+      expect(Math.hypot(w[0]! - d * bb[0]!, w[1]! - d * bb[1]!, w[2]! - d * bb[2]!)).toBeCloseTo(radiusAlong(sock, d), 9);
+    }
   });
 
   it('no crossing, no breaks: an unpinned socket, a pin too wide to cross (r/R ≈ 0.987)', () => {
