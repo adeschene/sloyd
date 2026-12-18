@@ -1,6 +1,6 @@
 # Sloyd — re-boring carries the pins (fu 1118) — design
 
-2026-12-18. Status: DRAFT (the user: "Go with re-boring carries the pins; write the short design").
+2026-12-18. Status: APPROVED (the user: "Go with re-boring carries the pins; write the short design", then "Design approved, write the plan and build it").
 
 ## Intent
 
