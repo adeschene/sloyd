@@ -4,6 +4,7 @@ import { createBoard } from './document';
 import { buildDiagrams, type DiagramView } from './diagram';
 import { pinHoles } from './drawbore';
 import { builtRectTenons } from './rectTenons';
+import { partGeometry } from './bodies';
 import type { AngleCut, Board, HoleRow, Mortise, RectTenon } from './types';
 
 // fu 1105 (diagram pins spec §4): a drawn drawbore pin bore (`pinHoles`) is drawn on the part diagram as a hole row's bore is,
@@ -145,5 +146,91 @@ describe('drawbore pins on the part diagram (fu 1105)', () => {
     expect(pinRows(views(apron()))).toEqual([]);
     expect(views(apron()).map((v) => v.key)).toEqual(['length|max', 'thickness|min']);
     expect(pinRows(views(leg()))).toEqual([]);
+  });
+});
+
+
+describe('pin crossings on the part diagram (fu 1122 D6, E3)', () => {
+  // The round socket leg of pinCrossings.test.ts (a 3/4" blind socket in the width-min face at length 10, thickness 3/4; its
+  // 1/4" pin through the thickness at width 1/2), with a small end hole so the LENGTH view (across both axes) exists.
+  const SOCKET: HoleRow = {
+    id: 's', face: 'width', from: 'min', diameter: 0.75, depth: 1.0625, along: 'length', alongFrom: 'min', station: 10, count: 1,
+    pitch: 0, acrossFrom: 'min', inset: 0.75, pinDiameter: 0.25, pinAt: 0.5, pinAcross: 'thickness', pinFrom: 'min',
+  };
+  const END: HoleRow = { id: 'e', face: 'length', from: 'min', diameter: 0.125, depth: 0.5, along: 'width', alongFrom: 'min', station: 1.25, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.25 };
+  const sockLeg = (r: Partial<HoleRow> = {}, end = true) => createBoard({ name: 'Leg', length: 20, width: 1.5, thickness: 1.5, holes: [{ ...SOCKET, ...r }, ...(end ? [END] : [])] });
+  const side = (v: DiagramView, row: string) => v.holeSides.find((s) => s.row === row)!;
+  const R = 0.375, r = 0.125;
+  const expectBreaks = (b: { wall: 0 | 1; from: number; to: number }[] | undefined, from: number, to: number) => {
+    expect(b).toHaveLength(2);
+    expect(b!.map((x) => x.wall).sort()).toEqual([0, 1]);
+    for (const x of b!) { expect(x.from).toBeCloseTo(from, 9); expect(x.to).toBeCloseTo(to, 9); }
+  };
+
+  it('across both axes (the length view): the pin breaks over the socket ±R, the socket over the pin ±r', () => {
+    const v = view(sockLeg(), 'length|min');
+    expectBreaks(side(v, 'pin:s').breaks, 0.75 - R, 0.75 + R);
+    expectBreaks(side(v, 's').breaks, 0.5 - r, 0.5 + r);
+  });
+
+  it('down the socket (its entry view): the pin breaks over ±√(R² − r²), the cam bolt\'s rule', () => {
+    const v = view(sockLeg(), 'width|min');
+    const w = Math.sqrt(R * R - r * r);
+    expectBreaks(side(v, 'pin:s').breaks, 0.75 - w, 0.75 + w);
+  });
+
+  it('down the pin: the socket\'s walls are not the ones it pierces, no break', () => {
+    const v = view(sockLeg(), 'thickness|min');
+    expect(side(v, 's').breaks).toBeUndefined();
+  });
+
+  it('a stopped pin breaks the same and keeps its bottom', () => {
+    const v = view(sockLeg({ pinDepth: 1.4 }), 'length|min');
+    expectBreaks(side(v, 'pin:s').breaks, 0.75 - R, 0.75 + R);
+    expect(side(v, 'pin:s').bottomAt).not.toBeNull();
+  });
+
+  it('a mortise pin breaks between the cheeks; the mortise has no side box', () => {
+    const v = view(leg(MPIN), 'width|min');
+    expectBreaks(side(v, 'pin:m').breaks, 0.625, 0.875);
+    expect(v.holeSides.some((s) => s.row === 'm')).toBe(false);
+  });
+
+  it('the staked seat (a tilted socket): each pin break ends on the socket\'s wall', () => {
+    const STAKED: HoleRow = {
+      id: 's', face: 'thickness', from: 'min', diameter: 1, depth: 'through', along: 'length', alongFrom: 'min', station: 3, count: 1,
+      pitch: 0, acrossFrom: 'min', inset: 3, tiltAlong: 0.2, pinDiameter: 0.25, pinAt: 0.75, pinAcross: 'length', pinFrom: 'min',
+    };
+    const b = createBoard({ name: 'Seat', length: 14, width: 14, thickness: 1.5, holes: [STAKED] });
+    const sock = partGeometry(b).holes.find((h) => h.row === 's')!;
+    const pin = partGeometry(b).holes.find((h) => h.row === 'pin:s')!;
+    const v = view(b, 'thickness|min');   // in-plane length (h) and width (v); the pin runs along the length
+    const s = side(v, 'pin:s');
+    expect(s.breaks).toHaveLength(2);
+    const L = Math.hypot(...sock.bit);
+    const bb = sock.bit.map((x) => x / L);
+    for (const x of s.breaks!) {
+      const lat = pin.centre[1] + (x.wall === 0 ? -1 : 1) * pin.radius;
+      for (const at of [x.from, x.to]) {
+        const q = [at, lat, pin.centre[2]];
+        const w = q.map((c, i) => c - sock.centre[i]!);
+        const d = w[0]! * bb[0]! + w[1]! * bb[1]! + w[2]! * bb[2]!;
+        expect(Math.hypot(w[0]! - d * bb[0]!, w[1]! - d * bb[1]!, w[2]! - d * bb[2]!)).toBeCloseTo(0.5, 9);
+      }
+    }
+  });
+
+  it('a reamed socket (a cone band): the socket\'s two walls break about the pin, one break each', () => {
+    const v = view(sockLeg({ taper: 4 }), 'length|min');
+    const s = side(v, 's');
+    expect(s.quad).toBeDefined();
+    expect(s.breaks).toHaveLength(2);
+    expect(s.breaks!.map((x) => x.wall).sort()).toEqual([0, 1]);
+    for (const x of s.breaks!) { expect((x.from + x.to) / 2).toBeCloseTo(0.5, 2); expect(x.to - x.from).toBeGreaterThan(0.2); expect(x.to - x.from).toBeLessThan(0.3); }
+  });
+
+  it('no crossing, no breaks: an unpinned socket, a pin too wide to cross (r/R ≈ 0.987)', () => {
+    for (const b of [sockLeg({ pinDiameter: undefined, pinAt: undefined, pinAcross: undefined, pinFrom: undefined }), sockLeg({ pinDiameter: 0.74, depth: 1.25 })])
+      for (const v of views(b)) for (const s of v.holeSides) expect('breaks' in s).toBe(false);
   });
 });

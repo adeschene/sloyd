@@ -183,6 +183,29 @@ const labelItems = (l: Leader, lo: number, hi: number, b: { start: number; size:
  * come first, so a diagram with no stopped cut draws exactly as it did before
  * (pinned by the characterisation test, by layout hash).
  */
+/**
+ * A band's two walls with their pin-crossing breaks left out (fu 1122 D6, pin crossings drawn spec E3), in screen coordinates:
+ * each wall is split where its AXIAL coordinate (x for an `h` band, y for a `v` one; a slanted `quad` wall runs monotone in
+ * it) meets a break's ends, and the pieces between breaks kept; a piece of no length is dropped. Wall 0's pieces, then wall 1's.
+ */
+function cutWalls(w0: [number, number, number, number], w1: [number, number, number, number], s: DiagramView['holeSides'][number], X: (h: number) => number, Y: (v: number) => number): [number, number, number, number][] {
+  const toScreen = (x: number) => (s.axis === 'h' ? X(x) : Y(x));
+  return [w0, w1].flatMap((l, wall) => {
+    const a1 = s.axis === 'h' ? l[0] : l[1], a2 = s.axis === 'h' ? l[2] : l[3];
+    if (Math.abs(a2 - a1) <= 1e-12) return [l];
+    const cuts = (s.breaks ?? []).filter((b) => b.wall === wall)
+      .map((b) => [(toScreen(b.from) - a1) / (a2 - a1), (toScreen(b.to) - a1) / (a2 - a1)].sort((p, q) => p - q))
+      .map(([t0, t1]) => [Math.max(0, t0!), Math.min(1, t1!)] as [number, number]).filter(([t0, t1]) => t1 > t0)
+      .sort((p, q) => p[0] - q[0]);
+    const at = (t: number): [number, number] => [l[0] + t * (l[2] - l[0]), l[1] + t * (l[3] - l[1])];
+    const out: [number, number, number, number][] = [];
+    let t = 0;
+    for (const [t0, t1] of cuts) { if (t0 > t) out.push([...at(t), ...at(t0)]); t = Math.max(t, t1); }
+    if (t < 1) out.push([...at(t), ...at(1)]);
+    return out.filter((p) => Math.hypot(p[2] - p[0], p[3] - p[1]) > 1e-9);
+  });
+}
+
 export function PartDiagram({ view }: { view: DiagramView }) {
   // A `<pattern>` id must be unique in the document: two diagrams sharing one
   // would leave the second silently reusing the first's fill.
@@ -539,6 +562,8 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           if (s.quad) {
             const [m1, f1, f2, m2] = s.quad;
             const band: [number, number, number, number][] = [[X(m1[0]), Y(m1[1]), X(f1[0]), Y(f1[1])], [X(m2[0]), Y(m2[1]), X(f2[0]), Y(f2[1])]];
+            // A pin crossing (fu 1122 D6): each wall open over its breaks, split where its axial coordinate meets them.
+            if (s.breaks) band.splice(0, 2, ...cutWalls(band[0]!, band[1]!, s, X, Y));
             if (s.bottomAt) band.push([X(f1[0]), Y(f1[1]), X(f2[0]), Y(f2[1])]);
             // A tilted point (fu 1079): two lines from its base points to the apex; the bottom line stays (the crease).
             if (s.pointTri) { const [b1, b2, ap] = s.pointTri; band.push([X(b1[0]), Y(b1[1]), X(ap[0]), Y(ap[1])], [X(b2[0]), Y(b2[1]), X(ap[0]), Y(ap[1])]); }
@@ -641,6 +666,8 @@ export function PartDiagram({ view }: { view: DiagramView }) {
             const pieces = [piece(lo, Math.max(lo, g0)), piece(Math.min(hi, g1), hi)].filter((l) => Math.abs(alongV ? l[3] - l[1] : l[2] - l[0]) > 1e-9);
             lines.splice(i, 1, ...pieces);
           }
+          // A pin crossing (fu 1122 D6): each wall open over its breaks (never beside a cam's `gap`).
+          if (s.breaks && !s.gap) lines.splice(0, 2, ...cutWalls(lines[0]!, lines[1]!, s, X, Y));
           // An open notch seen from the side it opens through (open holes spec §5): its opening is visible, drawn solid.
           return [...lines.map(([x1, y1, x2, y2], i) => (
             <line key={`${s.row}:${s.index}:${si}:${i}`} className={s.open ? 'cutlist-diagram-hole-side cutlist-diagram-hole-side-open' : 'cutlist-diagram-hole-side'} x1={x1} y1={y1} x2={x2} y2={y2} />
