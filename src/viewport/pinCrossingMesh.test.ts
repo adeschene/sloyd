@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { createBoard, partGeometry, stockChecks } from '../document/document';
+import { createBoard, cutHoleRims, holeVoid, partGeometry, stockChecks } from '../document/document';
+import { holeRing } from '../document/holes';
 import { radiusAlong, type Hole } from '../document/holes';
 import { socketPinFaults } from '../document/socketPins';
 import { mortisePinFaults } from '../document/mortises';
@@ -153,6 +154,31 @@ describe('a mortise pin (D2, D4)', () => {
       expect(unmatchedEdges(b)).toBe(0);
     });
   }
+});
+
+describe('rims and X-ray (D4, D5)', () => {
+  const segs = (ring: readonly (readonly number[])[]) => ring.map((p, i) => [p, ring[(i + 1) % ring.length]!]);
+  it('a crossing pin\'s rims: its mouth and far rings, then each loop closed (inv 16: the meeting is drawn)', () => {
+    for (const b of [leg(), seat({ pinDepth: 6 }), mortised()]) {
+      const pin = partGeometry(b).holes.find((h) => h.row.startsWith('pin:'))!;
+      const rims = cutHoleRims(b, pin, stockChecks(b));
+      expect(rims).toEqual([...segs(holeRing(pin, 0)), ...segs(holeRing(pin, pin.depth)), ...segs(pin.crossing!.entry), ...segs(pin.crossing!.exit)]);
+    }
+  });
+  it('a crossing pin\'s void: two pieces, mouth to entry and exit to far, open at both loops; the socket\'s void whole', () => {
+    for (const b of [leg(), leg({ pinDepth: 1.4 }), mortised()]) {
+      const g = partGeometry(b);
+      const pin = g.holes.find((h) => h.row.startsWith('pin:'))!;
+      const far = holeRing(pin, pin.depth);
+      expect(holeVoid(b, pin)).toEqual([
+        { walls: [holeRing(pin, 0), pin.crossing!.entry], caps: [{ outer: holeRing(pin, 0) }] },
+        { walls: [pin.crossing!.exit, far], caps: [{ outer: far }] },
+      ]);
+    }
+    const g = partGeometry(leg());
+    const sock = g.holes.find((h) => h.row === 's')!;
+    expect(holeVoid(leg(), sock)).toEqual([{ walls: [holeRing(sock, 0), holeRing(sock, sock.depth)], caps: [{ outer: holeRing(sock, 0) }, { outer: holeRing(sock, sock.depth) }] }]);
+  });
 });
 
 describe('past WINDOW_HALF (fu 1122): a pin nearly as wide as its socket is drawn as before, its socket whole, watertight', () => {
