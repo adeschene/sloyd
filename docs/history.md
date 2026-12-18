@@ -1,3 +1,11 @@
+### 2026-12-18 — fu 1120 (b): a seat's other paths carry its legs (`60b4f496`)
+
+fu 1117 made a seat's typed turn or move carry its legs. Measuring fu 1120 (b) found five more paths that skipped the follow: an assembly's turn (90°/270° unseated every leg), an assembly's or a linked seat's mirror (every joint `half`, or `misaligned` with distinct pins), Align and spacing (`applyDeltas`), and fu 1117's own hole, a Move of a seat grouped alone with the instance selected (`followLegs` matched world part ids only). The fix: every path hands `followLegs` its items' world parts (`worldIdsUnder`); the seat gate also reads a reflection (`sideAt`), and a seat only placed anew follows only when a row left its leg, so a stool moved, turned or mirrored whole stays the plain edit; the assembly and mirror paths follow seats only (`seatsOnly`), because a reflection changes a leaning leg's world lean with no lean edit.
+
+The final review (opus) found the round's one real regression: `seatRows` was filled before `socketDoc` ran, so a REFUSED re-bore (one copy of a shared seat turned) still remapped the shared rows' pin sides, and the copy that did not move went from `pinned` to `misaligned`. Fixed: a refused group's pins are left alone. That also undid the evidence for "a linked seat's own mirror follows": it had only come right through the same shared-row remap, with a partner over no legs. With the fix, both measured layouts are refused (the plain mirror). The wiring was briefly removed, then restored after the advisor's check showed it changes no measured result and is safe either way. A second, low finding: a move exactly along parallel legs' axis keeps every row coaxial, so the gate skipped the re-fit; the gate now also asks that a fitted tenon still reach the top.
+
+Browser (dev, the user's Chrome, duplicate `fu 1120b check: seat paths` of the three-legged staked stool): group, turn 90°, mirror, undo, Align: every leg seated and pinned, one undo entry each; the mirror re-run after the fixes. Merged `60b4f496`, deployed `index-COHzC0Bp.js`.
+
 # Sloyd — round history
 
 > Split out of `CLAUDE.md` on 2026-08-14, when that file passed 195KB. Everything here
