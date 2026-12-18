@@ -1668,10 +1668,11 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
     if (g.tapers.some((t) => t !== g.tapers[0])) continue; // and one taper (fu 449)
     // A FITTED top tenon (Tenon the legs' own) is re-fitted with its socket; a hand-typed one, or a mix, is left alone.
     const r = socketDoc(doc, g.seat, g.diameters[0]!, g.fitted.every((f) => f), g.follow, g.tapers[0]);
-    if (r === null || typeof r === 'string' || !r.doc) continue;
-    doc = r.doc;
-    // fu 1120 (b) final review: only a group the re-bore WROTE has its pins followed. A refused (skipped) group's rows keep
-    // their stored sides: they are shared by every copy of the seat, so a remap there would break the copy that did not move.
+    // fu 1120 (b) final review: a REFUSED group's pins are not followed. Its rows keep their stored sides: they are shared by
+    // every copy of the seat, so a remap there would break the copy that did not move. A re-bore with nothing to change still
+    // re-pins (a frame may change with every row in place).
+    if (typeof r === 'string') continue;
+    if (r !== null && r.doc) doc = r.doc;
     for (const id of g.rows) seatRows.add(id);
   }
   // Pins (fu 1113): every round-tenon joint of an edited leg that the edit broke is re-pinned with its old pin; skipped as above.
@@ -3117,10 +3118,10 @@ export const useStore = create<StoreState>((set, get) => {
       // would lower through it as a shared change. Stored only as true (spec §3): unticking removes the key.
       const a = containerLinear(get().doc, parentPath(path)).rotation;
       const next = { ...withoutFlag(p), rotation: inverseTurn(addTurns(addTurns(a, a), p.rotation)), ...(mirrored ? { mirrored: true as const } : {}) };
-      // fu 1120 (b): NOT followed. A part's own mirror needs a Shape (`isShaped`), whose ONE row set serves every user; the
-      // mirrored user's legs stand at the reflection of the others', so no re-bore can agree (measured: refused with a partner
-      // over its own legs and with one over none). The joints read `misaligned` or `half` (each leg's panel note).
-      edit((doc) => setStored(doc, path, next));
+      // fu 1120 (b): a seat's own mirror carries its legs, in this one edit. It needs a Shape (`isShaped`), whose ONE row set
+      // serves every user, so the re-bore is judged over every copy and refused unless they agree (both layouts measured were
+      // refused: a partner over its own legs, one over none); a refused group writes nothing, pins included: the plain mirror.
+      edit((doc) => followLegs(doc, setStored(doc, path, next), worldIdsUnder(doc, [path]), true));
       // Its features moved (reflected), in every copy if the part sits in a shared definition.
       judgeHeld();
     },

@@ -73,11 +73,16 @@ mirrored; an Align of the seat. No schema change, no new words.
 
 ## Amendment after the final review (2026-12-18)
 
-- **A seat's own mirror (`mirrorLinkedPart`) is NOT followed.** The measurement behind it had a partner over no legs, and the
-  pin fixed itself only through the pin remap writing the SHARED rows. With a partner over its own legs, the re-bore is refused
-  (the mirrored user's legs stand at the reflection of the others'), and the remap breaks the partner. No re-bore can serve both
-  users of one Shape, so the path is left plain; its joints read `misaligned` or `half` in each leg's panel note, as before.
-- **Only a seat group whose re-bore was written has its pins followed** (`followSocketPins` takes only those rows). Before this,
-  a refused turn of one copy of a shared seat remapped the shared rows' pin sides and broke the copy that did not move.
+- **A seat's own mirror (`mirrorLinkedPart`) stays wired, but in practice it is refused.** The measurement behind "it follows" had a
+  partner over no legs, and the pin came right only because the pin remap wrote the SHARED rows. A Shape's one row set serves
+  every user, so the re-bore is judged over every copy. Both layouts measured were refused: a partner over its own legs, and one
+  over none. A refused group now writes nothing, so the result is the plain mirror. Its joints read `misaligned` or `half` in
+  each leg's panel note, as before this round. A layout every copy agrees on would follow. No test distinguishes wired from
+  unwired; the wiring is kept because it is the approved path and is safe both ways. (Claude's call: unwired in `98645554`,
+  re-wired after the advisor's check that it changes no measured result.)
+- **A refused seat group has no pins followed** (`followSocketPins` takes only rows of groups whose re-bore was not refused; a
+  re-bore with nothing to change still re-pins). Before this, a refused turn of one copy of a shared seat remapped the shared
+  rows' pin sides and broke the copy that did not move. This also changes fu 1117's typed seat turn when its re-bore is refused:
+  the pin sides are no longer remapped; Bore leg sockets re-plans them from the leg (fu 1120 (a)).
 - **The placed-anew gate also asks that a fitted tenon still reach the seat's top.** A move exactly along parallel legs' axis keeps
   every row coaxial and was skipped, leaving the tenon short.

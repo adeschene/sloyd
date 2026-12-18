@@ -164,15 +164,15 @@ describe('T4: a linked seat\'s own mirror', () => {
     return seats as [string, string];
   };
   const statesOf = (doc: SloydDocument) => byStateAll(doc);
-  // Not followed (the store's comment): the Shape's one row set cannot serve a mirrored user and an unmirrored one.
-  it('both stools over their legs: the plain mirror, the partner untouched', () => {
+  // Followed, but the re-bore is judged over both users of the Shape and refused here: the plain mirror, nothing half-written.
+  it('both stools over their legs: refused, the plain mirror, the partner untouched', () => {
     const [a] = twoStools(distinctPins()); const linked = s().doc;
     s().mirrorLinkedPart(a, true);
     const after = statesOf(s().doc);
     expect(after.filter(([n]) => String(n).endsWith('(1)'))).toEqual(statesOf(linked).filter(([n]) => String(n).endsWith('(1)')));
     expect(after.filter(([n]) => !String(n).endsWith('(1)')).map((x) => x[1])).toEqual(['misaligned', 'misaligned', 'misaligned', 'misaligned']);
   });
-  it('a partner over no legs: the re-bore is refused and nothing is half-written (the plain mirror)', () => {
+  it('a partner over no legs: refused, nothing half-written (the plain mirror)', () => {
     const d0 = distinctPins(); load(d0);
     const other = addOther(); s().linkBoards([seatId(), other]);
     const before = s().doc;

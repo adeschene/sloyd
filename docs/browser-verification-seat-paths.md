@@ -25,6 +25,6 @@ Before this round (measured in the store on the four-legged stool, spec table): 
 left every joint `half`, row 4's Align unseated every leg.
 
 
-Not reached here (unit-tested only, `store.seatPaths.test.ts`): a linked seat's own mirror (NOT followed after the final review: T4); distribute, pitch and space; a Move-tool
+Not reached here (unit-tested only, `store.seatPaths.test.ts`): a linked seat's own mirror (refused in both measured layouts after the final review: T4); distribute, pitch and space; a Move-tool
 or gizmo move of the grouped seat (`moveGroupTo`), and none inside a gesture; the whole stool grouped and turned or mirrored (the
 plain edit); a leg grouped alone and turned or mirrored (not followed).
