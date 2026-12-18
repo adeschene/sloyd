@@ -181,6 +181,6 @@ describe('the taper\'s readers (spec §7)', () => {
     const p2 = socketPlan(doc0, seat2.id, 0.875, false, undefined, 6);
     if (typeof p2 === 'string') throw new Error(p2);
     const doc2 = mapWorld(doc0, (w) => w.map((b) => (b.id === seat2.id ? { ...b, holes: p2.holes } : b)));
-    expect(socketPlan(doc2, seatOf(doc2).id, 1, true, undefined, 6)).toMatch(/^Its copies stand over different legs \(.*Front right.*\) — make them match/);
+    expect(socketPlan(doc2, seatOf(doc2).id, 1, true, undefined, 6)).toMatch(/^Front right.* are copies of one leg but would take different tenons — /);
   });
 });

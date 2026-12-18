@@ -17,8 +17,9 @@ import { tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { toWorld } from './snapPoints';
 import { mapWorld } from './treeEdit';
 import { worldParts } from './tree';
+import { legCopiesDisagree, legCopiesOffSeat } from './tenonText';
 import { squareStoolDocument, stoolDocument, stoolLegs, stoolSeat } from './stoolFixture';
-import { boreAlongAxis, dowelLegRow, isSocketOf, legsUnder, legTenonPlan, partAxis, rungSocketRow, socketPlan, socketRow, socketsDisagree, socketTooSteep, staleSocketOf, socketStale, type WorldAxis } from './legSockets';
+import { boreAlongAxis, dowelLegRow, isSocketOf, legsUnder, legTenonPlan, partAxis, rungSocketRow, socketPlan, socketRow, socketTooSteep, staleSocketOf, socketStale, type WorldAxis } from './legSockets';
 import { isLevelled } from './levelEnds';
 import { builtTenons, shoulderAt, TENON_STEP, tenonAt } from './roundTenons';
 import { seatedIn, staleTenonOf, tenonJoints } from './tenonJoints';
@@ -955,7 +956,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     const s1 = seatOf(doc);
     expect(legsUnder(world(doc), s1)).toHaveLength(4);
     expect(legsUnder(world(doc), named(doc, 'Seat 2')[0]!)).toHaveLength(4);
-    expect(socketPlan(doc, s1.id, 1, true)).toBe(socketsDisagree([names.get(fr1.id)!, names.get(fr2.id)!]));
+    expect(socketPlan(doc, s1.id, 1, true)).toBe(legCopiesDisagree([names.get(fr1.id)!, names.get(fr2.id)!]));
     // Checkbox off, the sockets alone are bored as today (the legs are not written).
     expect(typeof socketPlan(doc, s1.id, 1, false)).toBe('object');
     // Equal seats agree: both stools' Front rights take one tenon and growth.
@@ -969,8 +970,32 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     const fr = named(doc0, 'Front right')[0]!;
     const spare = { id: 'spare', name: 'Spare', position: [fr.position[0] + 40, fr.position[1], fr.position[2]], rotation: 0, shape: fr.shape } as Board;
     const doc = migrateDocument({ ...doc0, boards: [...doc0.boards, spare] });
-    expect(socketPlan(doc, seatOf(doc).id, 1, true)).toBe(socketsDisagree(['Front right', 'Spare']));
+    expect(socketPlan(doc, seatOf(doc).id, 1, true)).toBe(legCopiesOffSeat('Front right', ['Spare']));
     expect(typeof socketPlan(doc, seatOf(doc).id, 1)).toBe('object');
+  });
+
+  it('fu 1123: two copies under no seat are both named, in the plural', () => {
+    const doc0 = stoolDocument();
+    const fr = named(doc0, 'Front right')[0]!;
+    const spare = (id: string, name: string, dx: number) => ({ id, name, position: [fr.position[0] + dx, fr.position[1], fr.position[2]], rotation: 0, shape: fr.shape } as Board);
+    const doc = migrateDocument({ ...doc0, boards: [...doc0.boards, spare('s1', 'Spare', 40), spare('s2', 'Extra', 60)] });
+    expect(socketPlan(doc, seatOf(doc).id, 1, true)).toBe(legCopiesOffSeat('Front right', ['Spare', 'Extra']));
+  });
+
+  it('fu 1123: a stray AND a copy whose tenon differs: the stray sentence, naming only the stray', () => {
+    const legs1 = stoolLegs();
+    const legs2 = stoolLegs().map((b) => ({ ...b, id: `${b.id}-2`, position: [b.position[0] + 30, b.position[1], b.position[2]] as [number, number, number] }));
+    const fr1 = legs1[0]!;
+    const fr2 = legs2[0]!;
+    const { id: _i, name: _n, position: _p, rotation: _r, ...shared } = fr1;
+    const doc = migrateDocument({ ...createDocument('Two stools and a spare'), shapes: [{ id: 'leg', ...shared } as Shape],
+      boards: [{ id: fr1.id, name: fr1.name, position: fr1.position, rotation: fr1.rotation, shape: 'leg' }, ...legs1.slice(1),
+        { id: fr2.id, name: fr2.name, position: fr2.position, rotation: fr2.rotation, shape: 'leg' }, ...legs2.slice(1),
+        { id: 'spare', name: 'Spare', position: [fr1.position[0] + 80, fr1.position[1], fr1.position[2]], rotation: 0, shape: 'leg' },
+        stoolSeat(), { ...stoolSeat(), name: 'Seat 2', thickness: 2.5, position: [23, 16, -7] }] as Board[] });
+    const names = displayNames(doc);
+    // Without the spare the copies disagree (the two-stools test above); with it, the stray is the sentence.
+    expect(socketPlan(doc, seatOf(doc).id, 1, true)).toBe(legCopiesOffSeat(names.get(fr1.id)!, ['Spare']));
   });
 
   it("the tenon takes its SOCKET's diameter: sockets bored at 1\", a 3/4\" press re-bores them (fu 453) and fits 3/4\" tenons", () => {
@@ -1090,7 +1115,7 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     // Named as every refusal here is: the group's representative (the first leg under the seat, in world order) and the
     // copy that disagrees.
     const names = displayNames(doc);
-    expect(socketPlan(doc, s1.id, 1, true)).toBe(socketsDisagree([names.get(bl.id)!, names.get(two.id)!]));
+    expect(socketPlan(doc, s1.id, 1, true)).toBe(legCopiesDisagree([names.get(bl.id)!, names.get(two.id)!]));
   });
 
   it('a stool inside a mirrored instance: one action from either copy fits both copies\' legs, stored once', () => {

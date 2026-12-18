@@ -3,6 +3,7 @@ import { roundPinFaults, shoulderAt, tenonFaults, tenonTip, type RoundPinFault, 
 import type { RoundPin } from './tenonJoints';
 import { formatLength, imperialAt, isMetric, type Units } from '../units/length';
 import { faceOptionText, holeLengthText, taperAngleText, tiltAngleText } from './holeText';
+import { joinNames } from './cornerText';
 
 /** The words for a feature a tenon would run into (round tenons spec §3.2), verbatim. */
 const FEATURE_WORD: Record<TenonFeature, string> = {
@@ -30,6 +31,20 @@ export const TENON_MEETS_RECT = 'The round tenon would run into the tenon at the
 export const tenonStale = (leg: string) => `${leg}'s tenon no longer fits its socket — Bore leg sockets again.`;
 /** Bore leg sockets' sentence for a leg whose fitted tenon would fault (spec §6.1): the leg named, then the fault. */
 export const legTenonFaulted = (leg: string, f: TenonFault) => `${leg}'s tenon: ${tenonFaultText(f)}`;
+
+/** Bore leg sockets with "Tenon the legs" ticked (fu 1123, the user's approved words 2026-12-18; the plural forms Claude's): a
+ *  leg's copies (Shape users or placements) that cannot all take one tenon. Never the seat-copies refusal (`socketsDisagree`,
+ *  `legSockets.ts`), whose "Its copies" are the seat's. The remedy ends name both copy kinds' actions (Unlink; Make Unique). */
+const BORE_ALONE = 'To bore the sockets alone, clear "Tenon the legs".';
+/** Case (i): `strays` are copies of `leg` that stand under no seat (`fitLegs` cannot judge them). */
+export const legCopiesOffSeat = (leg: string, strays: readonly string[]) =>
+  strays.length === 1
+    ? `${strays[0]} is a copy of ${leg} but stands under no seat, so it can't take the same tenon — move it back under, or unlink it or make it unique first. ${BORE_ALONE}`
+    : `${joinNames(strays)} are copies of ${leg} but stand under no seat, so they can't take the same tenon — move them back under, or unlink them or make them unique first. ${BORE_ALONE}`;
+/** Case (ii): every copy stands under a seat, but they would store different tenons, lengths or positions; `names` the
+ *  representative first, then each copy that differs. */
+export const legCopiesDisagree = (names: readonly string[]) =>
+  `${joinNames(names)} are copies of one leg but would take different tenons — stand them alike, or unlink one or make it unique first. ${BORE_ALONE}`;
 
 /** The ONE home of the tenon fault copy (Global Constraints, verbatim). Pure: imports nothing from store or panels. */
 export function tenonFaultText(f: TenonFault): string {

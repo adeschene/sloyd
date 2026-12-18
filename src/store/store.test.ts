@@ -4822,7 +4822,7 @@ describe('Bore leg sockets tenons the legs through the store (round tenons §6)'
       boards: [user(legs1[0]!), ...legs1.slice(1), user(legs2[0]!), ...legs2.slice(1),
         stoolSeat(), { ...stoolSeat(), name: 'Seat 2', thickness: 2.5, position: [23, 16, -7] }] as Board[] }));
     const doc = s().doc;
-    expect(s().boreLegSockets(seat().id, 1, true)).toBe('Its copies stand over different legs (Front right, Front right (1)) — make them match, or make this part unique first.');
+    expect(s().boreLegSockets(seat().id, 1, true)).toBe('Front right and Front right (1) are copies of one leg but would take different tenons — stand them alike, or unlink one or make it unique first. To bore the sockets alone, clear "Tenon the legs".');
     expect(s().doc).toBe(doc);
     expect(s().past.length).toBe(0);
   });
