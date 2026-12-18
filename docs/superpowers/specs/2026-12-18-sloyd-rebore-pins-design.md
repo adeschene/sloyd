@@ -36,9 +36,10 @@ The cure today: the stale note → Bore leg sockets again → choose the pin aga
 and its re-pins. The leg follow is unchanged (it already re-pins through `followPins`). Fit the stretcher again is not touched
 (rung joints: non-goal).
 
-**D2. Which joints.** Every round-tenon joint seated in the AFTER document (`tenonJoints`) whose socket part is the bored seat
-(any storage copy), whose row the re-bore rewrote or whose leg it patched, whose halves both store a pin, and which does not
-read pinned or drawbored after the re-bore. Left alone: a joint SEATED in the BEFORE document (pre-button) that already read
+**D2. Which joints.** Every round-tenon joint seated in the AFTER document (`tenonJoints`) that reads misaligned there (both
+halves store a pin, and they do not meet). Amended at build (measured by mutation): the planned "whose row the re-bore
+rewrote or whose leg it patched" test was redundant (an untouched joint reads as it did, so the two readings skip it) and
+could wrongly skip a joint whose leg patch moved no tenon field; it was dropped. Left alone: a joint SEATED in the BEFORE document (pre-button) that already read
 misaligned there (fu 1113 P2: the button did not break it); a joint whose row the re-bore did not touch. A joint unseated
 before the button (the stale socket) is a candidate: its pin was chosen, and the re-bore is what can mend it.
 

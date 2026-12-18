@@ -484,25 +484,20 @@ function pinReading(doc: SloydDocument, k: { a: string; t: string; b: string; r:
  * The RE-BORE's pin follow (fu 1118, `docs/superpowers/specs/2026-12-18-sloyd-rebore-pins-design.md`): `after` (Bore leg sockets'
  * re-bore of `before`) with every pinned joint the re-bore touched re-pinned through the ONE writer, `roundPinPlan`. Pure;
  * `boreLegSockets` calls it before its `edit()`.
- * - D2: a joint seated in the current document whose socket row or tenon the re-bore changed (by id, any field), reading
- *   misaligned there; one SEATED in `before` and not pinned or drawbored there (half, misaligned) is left alone: the button did
- *   not break it. One unseated in `before` (its socket stale after a seat edit) is re-pinned: its pin was chosen.
+ * - D2: a joint seated in the current document and reading misaligned there; one SEATED in `before` and not pinned or
+ *   drawbored there (half, misaligned) is left alone: the button did not break it. One unseated in `before` (its socket stale
+ *   after a seat edit) is re-pinned: its pin was chosen. A joint the re-bore did not touch reads as it did, so these two
+ *   readings alone leave it alone (no "changed" test: a leg patch that moves no tenon field could still break a pin).
  * - D3, D4: every such joint is staked (Bore leg sockets bores leaning legs only), so the spec is the stored pin kept on the LEG
  *   (`pinOnLeg`), no draw.
  * - D5: fu 1113's P4 and P5 (A) (`repinOne`). Returns `after` itself when nothing was re-pinned.
  */
 export function followSocketPins(before: SloydDocument, after: SloydDocument): SloydDocument {
   if (after === before) return after;
-  const w0 = new Map(worldParts(before).map((b) => [b.id, b]));
   const w1 = worldParts(after);
-  const changed = <X,>(x: X | undefined, y: X) => x === undefined || JSON.stringify(x) !== JSON.stringify(y);
   let doc = after;
   for (const j of tenonJoints(flatDocument(after))) {
     const a1 = w1[j.a]!, b1 = w1[j.b]!;
-    const t1 = tenonsOf(a1).find((x) => x.id === j.tenon)!, r1 = b1.holes.find((x) => x.id === j.row)!;
-    const t0 = w0.get(a1.id) && tenonsOf(w0.get(a1.id)!).find((x) => x.id === j.tenon);
-    const r0 = w0.get(b1.id)?.holes.find((x) => x.id === j.row);
-    if (!changed(r0, r1) && !changed(t0, t1)) continue;
     const k = { a: a1.id, t: j.tenon, b: b1.id, r: j.row };
     if (pinReading(doc, k)?.state !== 'misaligned') continue; // pinned already (an earlier closure), half or no pin
     const was = pinReading(before, k);
