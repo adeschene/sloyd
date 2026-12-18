@@ -57,7 +57,7 @@ const pinLength = (pin: Hole) => (pin.through ? pin.reach : pin.depth);
  * A socket's loops: generator p + t·u against the wall `|w⊥| = R(s)`, w = p + t·u − c, s = w·b̂, R(s) = radiusAlong(s) (R − k·s):
  * `(|w|² − s²) − (R − k·s)² = 0`, a quadratic in t. Each root's point strictly inside the wall's span: past the mouth's face
  * plane (axial, as every ring of the bore is laid on it) and short of the far end (a through bore's exit face, axial `reach`;
- * a blind one's bottom, along the bit: `depth` for a square bore, the bottom disc's `reach·|bit|` for a tilted one).
+ * a blind one's bottom, `depth` along the bit for a square and a tilted bore alike).
  */
 function socketLoops(pin: Hole, sock: Hole): { entry: V3[]; exit: V3[] } | null {
   const u = unit(pin.bit);
@@ -73,7 +73,7 @@ function socketLoops(pin: Hole, sock: Hole): { entry: V3[]; exit: V3[] } | null 
     const axial = w[a]! * sock.dir;
     if (!(axial > HOLE_EPS)) return false;
     if (sock.through) return axial < sock.reach - HOLE_EPS;
-    return dot(w, b) < (tiltedHole(sock) ? sock.reach * bl : sock.depth) - HOLE_EPS;
+    return dot(w, b) < sock.depth - HOLE_EPS;   // a blind bore's `depth` runs along the bit, tilted or square
   };
   const entry: V3[] = []; const exit: V3[] = [];
   for (const p of holeRing(pin, 0)) {
