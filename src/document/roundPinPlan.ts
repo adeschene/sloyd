@@ -358,6 +358,21 @@ function currentRoundPin(doc: SloydDocument, tenonPartId: string, tenonId: strin
     ...(r.pegMaterial !== undefined ? { pegMaterial: r.pegMaterial } : {}) };
 }
 
+/** fu 1118 D4 (re-bore pins spec): the target joint's stored pin kept on the LEG: `currentRoundPin` with the socket pin's place
+ *  moved onto the tenon's (`pinAt` from the shoulder, along the axis), so no draw. A re-bore moves the socket's mouth (a seat
+ *  edit moved its top), never the leg, and the row's `pinAt` is measured from that mouth. Null where `currentRoundPin` is, or
+ *  when the tenon stores no `pinAt`. */
+function pinOnLeg(doc: SloydDocument, tenonPartId: string, tenonId: string): RoundPinSpec | null {
+  const stored = currentRoundPin(doc, tenonPartId, tenonId);
+  const c = closureOf(doc, tenonPartId, tenonId);
+  if (stored === null || c === null || typeof c === 'string') return null;
+  const { a, t, b, r } = halves(c, c.members[0]!);
+  if (t.pinAt === undefined) return null;
+  const f = frameOf(a, t, b, r);
+  const x = (t.pinAt - f.mouthAlong) / dot(f.bit, f.out); // the row's own `pinAt` (from its mouth) that meets the tenon's pin
+  return { ...stored, at: f.entersAtMouth ? x : f.reach - x, draw: 0 };
+}
+
 /** The suggested pin diameter (spec R7), from the tenon alone (fu 1110 (f): the panel's "(suggested)" label reads it on every
  *  render, so it plans nothing): 1/4" (3/16" under a 5/8" tenon; metric 6 mm, 5 mm under 16 mm), stepped down by 1/16" (1 mm)
  *  until it is at most a third of the tenon's diameter, never below 1/16" (2 mm). */
@@ -426,12 +441,7 @@ export function followPins(before: SloydDocument, after: SloydDocument, legIds: 
   if (ids.size === 0 || after === before) return after;
   const w0 = worldParts(before);
   type Key = { a: string; t: string; b: string; r: string };
-  const reading = (doc: SloydDocument, k: Key) => {
-    const w = worldParts(doc);
-    const a = w.find((x) => x.id === k.a), b = w.find((x) => x.id === k.b);
-    const t = a && tenonsOf(a).find((x) => x.id === k.t), r = b?.holes.find((x) => x.id === k.r);
-    return a && b && t && r ? roundPin(a, t, b, r) : null;
-  };
+  const reading = pinReading;
   const same = (p: ReturnType<typeof roundPin>, q: ReturnType<typeof roundPin>) =>
     p !== null && q !== null && p.state === q.state && (p.state !== 'drawbored' || (q.state === 'drawbored' && Math.abs(p.draw - q.draw) <= 1e-6));
   let doc = after;
@@ -445,12 +455,63 @@ export function followPins(before: SloydDocument, after: SloydDocument, legIds: 
     // As the panel shows it (`roundPinView`): a staked or reamed joint's derived offset is not a draw (fu 1106 K11's finding).
     const spec = roundPinView(before, a0.id, j.tenon)?.stored ?? null;
     if (spec === null) continue;
-    let next = roundPinPlan(doc, a0.id, j.tenon, spec);
-    if (typeof next === 'string' && spec.depth !== undefined) {
-      const side = roundPinSides(doc, a0.id, j.tenon, spec).find((x) => x.across === spec.across && x.from === spec.from);
-      next = roundPinPlan(doc, a0.id, j.tenon, { ...spec, depth: side?.stoppedLength });
-    }
-    if (next !== null && typeof next !== 'string') doc = next;
+    doc = repinOne(doc, a0.id, j.tenon, spec) ?? doc;
+  }
+  return doc;
+}
+
+/** fu 1113 P4 and P5 (A), shared by `followPins` and `followSocketPins`: `spec` through the ONE writer; a STOPPED spec that does
+ *  not leave the joint pinned or drawbored once more at that side's stop for the stored pin (`roundPinSides`, fu 1116 (b); through
+ *  where the side has no room); still not, null: the caller skips the joint. "Does not leave it pinned" is the joint's READING,
+ *  not only a refusal (fu 1118's browser check): a spec equal to what is stored is the writer's no-op (the SAME document, no
+ *  fault judged), so a pin already on the leg whose stop the edit left short would otherwise be "re-pinned" as it was. */
+function repinOne(doc: SloydDocument, legId: string, tenonId: string, spec: RoundPinSpec): SloydDocument | null {
+  const pinned = (d: SloydDocument | string | null): d is SloydDocument => {
+    if (d === null || typeof d === 'string') return false;
+    const p = roundPinView(d, legId, tenonId)?.state;
+    return p?.state === 'pinned' || p?.state === 'drawbored';
+  };
+  let next = roundPinPlan(doc, legId, tenonId, spec);
+  if (!pinned(next) && spec.depth !== undefined) {
+    const side = roundPinSides(doc, legId, tenonId, spec).find((x) => x.across === spec.across && x.from === spec.from);
+    next = roundPinPlan(doc, legId, tenonId, { ...spec, depth: side?.stoppedLength });
+  }
+  return pinned(next) ? next : null;
+}
+
+/** A seated round joint's pin reading in `doc` by ids (`roundPin`), or null: a part, tenon or row gone, or not seated there. */
+function pinReading(doc: SloydDocument, k: { a: string; t: string; b: string; r: string }): ReturnType<typeof roundPin> {
+  const w = worldParts(doc);
+  const a = w.find((x) => x.id === k.a), b = w.find((x) => x.id === k.b);
+  const t = a && tenonsOf(a).find((x) => x.id === k.t), r = b?.holes.find((x) => x.id === k.r);
+  return a && b && t && r ? roundPin(a, t, b, r) : null;
+}
+
+/**
+ * The RE-BORE's pin follow (fu 1118, `docs/superpowers/specs/2026-12-18-sloyd-rebore-pins-design.md`): `after` (Bore leg sockets'
+ * re-bore of `before`) with every pinned joint the re-bore touched re-pinned through the ONE writer, `roundPinPlan`. Pure;
+ * `boreLegSockets` calls it before its `edit()`.
+ * - D2: a joint seated in the current document and reading misaligned there; one SEATED in `before` and not pinned or
+ *   drawbored there (half, misaligned) is left alone: the button did not break it. One unseated in `before` (its socket stale
+ *   after a seat edit) is re-pinned: its pin was chosen. A joint the re-bore did not touch reads as it did, so these two
+ *   readings alone leave it alone (no "changed" test: a leg patch that moves no tenon field could still break a pin).
+ * - D3, D4: every such joint is staked (Bore leg sockets bores leaning legs only), so the spec is the stored pin kept on the LEG
+ *   (`pinOnLeg`), no draw.
+ * - D5: fu 1113's P4 and P5 (A) (`repinOne`). Returns `after` itself when nothing was re-pinned.
+ */
+export function followSocketPins(before: SloydDocument, after: SloydDocument): SloydDocument {
+  if (after === before) return after;
+  const w1 = worldParts(after);
+  let doc = after;
+  for (const j of tenonJoints(flatDocument(after))) {
+    const a1 = w1[j.a]!, b1 = w1[j.b]!;
+    const k = { a: a1.id, t: j.tenon, b: b1.id, r: j.row };
+    if (pinReading(doc, k)?.state !== 'misaligned') continue; // pinned already (an earlier closure), half or no pin
+    const was = pinReading(before, k);
+    if (was !== null && was.state !== 'pinned' && was.state !== 'drawbored') continue;
+    const spec = pinOnLeg(doc, a1.id, j.tenon);
+    if (spec === null) continue;
+    doc = repinOne(doc, a1.id, j.tenon, spec) ?? doc;
   }
   return doc;
 }

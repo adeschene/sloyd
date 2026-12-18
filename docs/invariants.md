@@ -2560,7 +2560,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     through that same writer (`followPins`, fu 1113): every joint of an edited leg that read pinned or drawbored before and that
     the edit broke, with its old pin (a refused stopped depth tried once more at the side's stop for the stored pin); a re-pin
     still refused is SKIPPED, never refusing the edit (it misaligns and reads so). Turns and moves run no follow and carry no pin
-    (they misalign and read so; fu 1106 K11).
+    (they misalign and read so; fu 1106 K11). BORE LEG SOCKETS (`boreLegSockets`) re-pins through the same writer too
+    (`followSocketPins`, fu 1118, re-bore pins spec): every joint seated after its re-bore that reads misaligned there, but one
+    seated and not pinned or drawbored before the button; the pin kept on the LEG (`pinOnLeg`: the row's `pinAt` moved so the
+    socket pin meets the tenon's, no draw: every joint it bores is staked), with the same stop retry and skip (`repinOne`). Both
+    follows accept a re-pin only when the joint then READS pinned or drawbored (`repinOne`, fu 1118's browser check): a spec equal
+    to the stored pin is the writer's no-op (the same document, no fault judged), so a stop left short is retried at the side's
+    stop, not kept. A seat edit itself carries no socket and no pin (fu 1119).
     Carry: `TENON_FIELDS`/`HOLE_FIELDS`; a mirror flips a row's `pinFrom` along its `pinAcross` (the tenon's pin is symmetric
     through its axis); every re-bore and re-fit (`legSockets.ts`, Fit again) keeps the pin keys of what it replaces
     (`socketPinKeys`, `tenonPinKeys`); `updateTenon` keeps them; Refine keeps a pinned part whole (`keptWhole`).

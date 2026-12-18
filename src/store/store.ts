@@ -43,7 +43,7 @@ import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTen
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { carryDrawbore, drawborePlan, type DrawboreSpec } from '../document/drawborePlan';
-import { followPins, roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
+import { followPins, followSocketPins, roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
 import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots, withBiscuitSlots } from '../document/biscuitSlots';
@@ -4038,10 +4038,12 @@ export const useStore = create<StoreState>((set, get) => {
       // Fu 449: 0 is straight; out of bound, the row's own words.
       const reamed = taper === 0 ? undefined : taper;
       if (reamed !== undefined && !validTaper(reamed)) return TAPER_BOUND;
-      const r = socketDoc(get().doc, seatId, diameter, tenonLegs, undefined, reamed);
+      const before = get().doc;
+      const r = socketDoc(before, seatId, diameter, tenonLegs, undefined, reamed);
       if (typeof r === 'string' || r === null) return r;
       if (r.doc) {
-        const next = r.doc;
+        // fu 1118: every pinned joint the re-bore touched is re-pinned, kept on the leg, in the same edit (`followSocketPins`).
+        const next = followSocketPins(before, r.doc);
         edit(() => next);
         // Inv 24: a bore swallows the lattice points in its mouth, and a fitted leg's length and ends move its points.
         judgeHeld();
