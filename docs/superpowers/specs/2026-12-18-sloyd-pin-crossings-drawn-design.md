@@ -1,6 +1,6 @@
 # Sloyd — pin crossings in Plans and the part diagram (fu 1122 D6, with fu 1105's pin bores)
 
-Date: 2026-12-18. Status: DRAFT, awaiting the user's review. Follows `2026-12-18-sloyd-pin-crossings-design.md` (fu 1122,
+Date: 2026-12-18. Status: APPROVED 2026-12-18 (the user: "Approved, write the plan and build it"). Follows `2026-12-18-sloyd-pin-crossings-design.md` (fu 1122,
 DEPLOYED `0b3a5ab6`), whose D6 this is: the user approved that design ("Approved, use your best judgement") and Claude's Q1 call
 put Plans and the part diagram in this second round. The user asked for this design and for fu 1105 to be included (2026-12-18).
 
