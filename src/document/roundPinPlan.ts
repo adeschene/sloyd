@@ -460,16 +460,23 @@ export function followPins(before: SloydDocument, after: SloydDocument, legIds: 
   return doc;
 }
 
-/** fu 1113 P4 and P5 (A), shared by `followPins` and `followSocketPins`: `spec` through the ONE writer; a refused STOPPED spec
- *  once more at that side's stop for the stored pin (`roundPinSides`, fu 1116 (b); through where the side has no room); still
- *  refused (or a stale id), null: the caller skips the joint. */
+/** fu 1113 P4 and P5 (A), shared by `followPins` and `followSocketPins`: `spec` through the ONE writer; a STOPPED spec that does
+ *  not leave the joint pinned or drawbored once more at that side's stop for the stored pin (`roundPinSides`, fu 1116 (b); through
+ *  where the side has no room); still not, null: the caller skips the joint. "Does not leave it pinned" is the joint's READING,
+ *  not only a refusal (fu 1118's browser check): a spec equal to what is stored is the writer's no-op (the SAME document, no
+ *  fault judged), so a pin already on the leg whose stop the edit left short would otherwise be "re-pinned" as it was. */
 function repinOne(doc: SloydDocument, legId: string, tenonId: string, spec: RoundPinSpec): SloydDocument | null {
+  const pinned = (d: SloydDocument | string | null): d is SloydDocument => {
+    if (d === null || typeof d === 'string') return false;
+    const p = roundPinView(d, legId, tenonId)?.state;
+    return p?.state === 'pinned' || p?.state === 'drawbored';
+  };
   let next = roundPinPlan(doc, legId, tenonId, spec);
-  if (typeof next === 'string' && spec.depth !== undefined) {
+  if (!pinned(next) && spec.depth !== undefined) {
     const side = roundPinSides(doc, legId, tenonId, spec).find((x) => x.across === spec.across && x.from === spec.from);
     next = roundPinPlan(doc, legId, tenonId, { ...spec, depth: side?.stoppedLength });
   }
-  return next !== null && typeof next !== 'string' ? next : null;
+  return pinned(next) ? next : null;
 }
 
 /** A seated round joint's pin reading in `doc` by ids (`roundPin`), or null: a part, tenon or row gone, or not seated there. */
