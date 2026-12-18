@@ -19,3 +19,5 @@ socket row is pinned; E seated, pinned through `setRoundPin`.
 | 8 | Reload; console | the project persists (9 parts); no console errors | pass |
 
 Zooms `/tmp/claude-chrome-screenshots-5GJ744/screenshot-1797525959855-64.png` … `-66.png` (the sheet at its own scale). 8/8 PASS.
+
+The look, 2026-12-18: the user, by eye on dev (Claude driving their Chrome), "looks right" (recorded in `docs/follow-ups.md`).

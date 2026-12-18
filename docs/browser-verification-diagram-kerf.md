@@ -13,3 +13,5 @@ tunnel, Claude driving claude-in-chrome, 2026-12-17. Project `fu 1099i diagram k
 | 4 | Type 0 in Front right's `Wedge turned` and reopen the cut list | the chords turn to 90° (straight across the section); the side view shows the edge-on slot (`…-55.png`, `…-56.png`) | pass |
 
 No console errors. 4/4 PASS. Final state on dev: Front right's turn is 0. The look (stroke, dash) is the user's eye.
+
+The look, 2026-12-18: the user, by eye on dev (Claude driving their Chrome), "looks right" (recorded in `docs/follow-ups.md`).

@@ -22,3 +22,5 @@ upright socket of its own 4 × 4 × 1 pad. Pins written through the store's `set
 Screenshots `/tmp/claude-chrome-screenshots-5GJ744/screenshot-1797520960365-62.jpg` (taken mid-load, blank),
 `/tmp/claude-chrome-screenshots-5GJ744/screenshot-1797520971781-63.png` (the pads' pin mouths). 9/9 PASS. The look is the user's eye.
 Noted for the copy review: a socket's line says "bored across" without naming the side it is bored from.
+
+The look, 2026-12-18: the user, by eye on dev (Claude driving their Chrome), "looks right" (recorded in `docs/follow-ups.md`).

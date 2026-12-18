@@ -17,3 +17,5 @@ through the app's store, `replaceDocument`); sockets bored from the Seat's panel
 | 8 | Re-pick Leg 1's pin | first run: REFUSED (`…a pin bored at an angle to the tenon takes no draw.`), the misalignment carried as a draw — FIXED (`roundPinView` shows no draw on a joint that takes none; test `staked.text.test.ts`, red then green); after the fix `Pinned.` | pass after fix |
 
 The look of the bores in the viewport and on Plans: the user's eye.
+
+The look, 2026-12-18: the user, by eye on dev (Claude driving their Chrome), "looks right" (recorded in `docs/follow-ups.md`).
