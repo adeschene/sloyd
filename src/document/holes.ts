@@ -1,5 +1,6 @@
 import type { Board, CutFrom, Dimension, HoleRow, Region } from './types';
 import type { V3 } from './angleCuts';
+import type { MortiseShape } from './mortises';
 import { DIMENSION_ORDER, MAX_MAGNITUDE } from './geometry';
 import { acrossOf, bitVector, isTilted } from './holeTilt';
 import { dot } from './vec';
@@ -378,8 +379,10 @@ export interface Hole {
    *  hole's identity (a different partner is a different hole object). */
   mate?: { role: 'cam' | 'bolt'; axis: Dimension; dir: 1 | -1; centre: V3; radius: number; depth: number };
   /** A socket's or mortise's PIN crossing its cavity (fu 1122, `withCrossings`, the ONE home; set in `partGeometry` only): the
-   *  loops where its generators enter and leave the cavity's air, index-aligned with `holeRing(h, 0)`. Absent (no key) else. */
-  crossing?: { entry: readonly V3[]; exit: readonly V3[] };
+   *  loops where its generators enter and leave the cavity's air, index-aligned with `holeRing(h, 0)`, and the cavity crossed (the
+   *  socket hole or mortise shape as it was BEFORE its `windows` key; Plans and the diagram solve their lines against it, fu 1122
+   *  D6). Absent (no key) else. */
+  crossing?: { entry: readonly V3[]; exit: readonly V3[]; cavity: { socket: Hole } | { mortise: MortiseShape } };
   /** A SOCKET a pin crosses (fu 1122): the pin's loops (the same arrays as its `crossing`), each a window in this wall. */
   windows?: readonly (readonly V3[])[];
   /** An OPEN row's hole (open holes spec §3, fu 331), set by holeInstances ONLY for `open: true` on an `openPlain` row; any

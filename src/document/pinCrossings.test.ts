@@ -4,7 +4,7 @@ import { partGeometry } from './bodies';
 import { socketPinFaults } from './socketPins';
 import { mortisePinFaults } from './mortises';
 import { holeRing, radiusAlong, type Hole } from './holes';
-import { withCrossings } from './pinCrossings';
+import { boreSpan, cavitySpan, crossingLoops, withCrossings } from './pinCrossings';
 import type { Board, HoleRow, Mortise } from './types';
 import type { V3 } from './angleCuts';
 
@@ -246,4 +246,87 @@ describe("fu 1122's review: the window layout and the pairing", () => {
       expect(g.holes.find((h) => h.row === 's')!.windows).toHaveLength(2);
     });
   }
+});
+
+
+describe('the printed-line solvers (fu 1122 D6, design E1)', () => {
+  const near = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!);
+  const pinLen = (pin: Hole) => (pin.through ? pin.reach : pin.depth);
+  const lerp = (a: readonly number[], e: readonly number[], f: number): V3 => [0, 1, 2].map((i) => a[i]! + f * (e[i]! - a[i]!)) as V3;
+  const CASES: [string, Board, string][] = [
+    ['square socket', leg(), 's'], ['stopped pin', leg({ pinDepth: 1.4 }), 's'], ['staked seat', seat(), 's'],
+    ['reamed socket', leg({ taper: 4, depth: 1.0625 }), 's'], ['plain mortise', mortised(), 'm'], ['from max', mortised({ pinFrom: 'max' }), 'm'],
+  ];
+
+  it.each(CASES)('%s: crossingLoops at 48 are the crossing loops; the cavity is recorded', (_, b, id) => {
+    const pin = pinOf(b, id);
+    expect(pin.crossing).toBeDefined();
+    const c = pin.crossing!;
+    expect(id === 's' ? 'socket' in c.cavity && c.cavity.socket.row === 's' : 'mortise' in c.cavity && c.cavity.mortise.id === 'm').toBe(true);
+    const l = crossingLoops(pin, 48);
+    l.entry.forEach((q, k) => expect(near(q, c.entry[k]!)).toBeLessThan(1e-12));
+    l.exit.forEach((q, k) => expect(near(q, c.exit[k]!)).toBeLessThan(1e-12));
+  });
+
+  it.each(CASES)('%s: crossingLoops at 96 lie on the pin and on the cavity; each generator\'s cavitySpan ends at its loops', (_, b, id) => {
+    const pin = pinOf(b, id);
+    const l = crossingLoops(pin, 96);
+    expect(l.entry).toHaveLength(96); expect(l.exit).toHaveLength(96);
+    const ring = holeRing(pin, 0, 96);
+    const u = unit(pin.bit); const L = pinLen(pin);
+    ring.forEach((p, k) => {
+      const e = [p[0] + L * u[0], p[1] + L * u[1], p[2] + L * u[2]];
+      const s = cavitySpan(pin, p, e)!;
+      expect(near(lerp(p, e, s[0]), l.entry[k]!)).toBeLessThan(1e-9);
+      expect(near(lerp(p, e, s[1]), l.exit[k]!)).toBeLessThan(1e-9);
+      expect(radial(pin, l.entry[k]!).r - pin.radius).toBeCloseTo(0, 9);
+    });
+    // on the cavity: a socket's wall (cone or cylinder), a mortise's cheek planes
+    const sock = id === 's' ? sockOf(b, 's') : null;
+    for (const q of [...l.entry, ...l.exit]) {
+      if (sock) { const { r, s } = radial(sock, q); expect(Math.abs(r - radiusAlong(sock, s))).toBeLessThan(1e-9); }
+      else expect(Math.min(Math.abs(q[2] - 0.625), Math.abs(q[2] - 0.875))).toBeLessThan(1e-9);
+    }
+  });
+
+  it('worked: the square leg\'s pin generator on the socket\'s axis plane enters at 0.75 − 0.375', () => {
+    const pin = pinOf(leg(), 's');
+    const p = holeRing(pin, 0)[12]!;
+    expect(Math.abs(p[0] - 10)).toBeLessThan(1e-12);   // ring vertex 12 of 48 sits on length 10: x = 0
+    const u = unit(pin.bit); const L = pinLen(pin);
+    const s = cavitySpan(pin, p, [p[0] + L * u[0], p[1] + L * u[1], p[2] + L * u[2]])!;
+    expect(s[0] * L).toBeCloseTo(0.375, 9);
+    expect(s[1] * L).toBeCloseTo(1.125, 9);
+  });
+
+  it('a segment shorter than the cavity is clamped to its own ends; one beside it is null', () => {
+    const pin = pinOf(leg(), 's');
+    const p = holeRing(pin, 0)[12]!;
+    // from inside the socket's air (thickness 0.5) to 1.0: wholly inside
+    expect(cavitySpan(pin, [p[0], p[1], 0.5], [p[0], p[1], 1])).toEqual([0, 1]);
+    expect(cavitySpan(pin, [12, 0.5, 0], [12, 0.5, 1.5])).toBeNull();
+  });
+
+  it('boreSpan: the square socket\'s wall line through the pin\'s axis is in the bore 2r long, its ends on the pin', () => {
+    const pin = pinOf(leg(), 's');
+    const a: V3 = [10, 0, 1.125]; const e: V3 = [10, 1.0625, 1.125];
+    const s = boreSpan(pin, a, e)!;
+    expect((s[1] - s[0]) * 1.0625).toBeCloseTo(0.25, 9);
+    for (const f of s) expect(radial(pin, lerp(a, e, f)).r).toBeCloseTo(0.125, 9);
+    expect(boreSpan(pin, [11, 0, 1.125], [11, 1.0625, 1.125])).toBeNull();
+  });
+
+  it('boreSpan stops at the pin\'s length (a stopped pin ends inside the stock)', () => {
+    const pin = pinOf(leg({ pinDepth: 1.4 }), 's');
+    // a line along the pin's own axis: in the bore from its mouth to its bottom, 1.4 of 1.5
+    const s = boreSpan(pin, [10, 0.5, 0], [10, 0.5, 1.5])!;
+    expect(s[0]).toBeCloseTo(0, 12);
+    expect(s[1] * 1.5).toBeCloseTo(1.4, 9);
+  });
+
+  it('nothing for a pin with no crossing', () => {
+    const pin = pinOf(leg({ pinDiameter: 0.74, depth: 1.25 }), 's');
+    expect(pin.crossing).toBeUndefined();
+    expect(cavitySpan(pin, [10, 0.5, 0], [10, 0.5, 1.5])).toBeNull();
+  });
 });

@@ -24,7 +24,7 @@ export function withCrossings(holes: readonly Hole[], mortises: readonly Mortise
   if (!holes.some((h) => h.row.startsWith('pin:'))) return { holes: holes as Hole[], mortises: mortises as MortiseShape[] };
   const sockets = new Map<Hole, V3[][]>();
   const shapes = new Map<MortiseShape, V3[][]>();
-  const pins = new Map<Hole, { entry: V3[]; exit: V3[] }>();
+  const pins = new Map<Hole, NonNullable<Hole['crossing']>>();
   for (const pin of holes) {
     if (!pin.row.startsWith('pin:') || tiltedHole(pin)) continue;
     const id = pin.row.slice(4);
@@ -35,7 +35,7 @@ export function withCrossings(holes: readonly Hole[], mortises: readonly Mortise
     const viaSocket = sock ? socketLoops(pin, sock) : null;
     const loops = viaSocket ?? (shape ? mortiseLoops(pin, shape) : null);
     if (!loops) continue;
-    pins.set(pin, loops);
+    pins.set(pin, { ...loops, cavity: viaSocket ? { socket: sock! } : { mortise: shape! } });
     if (viaSocket) sockets.set(sock!, [...(sockets.get(sock!) ?? []), loops.entry, loops.exit]);
     else shapes.set(shape!, [...(shapes.get(shape!) ?? []), loops.entry, loops.exit]);
   }
@@ -60,48 +60,61 @@ const along = (p: readonly number[], u: V3, t: number): V3 => [p[0]! + t * u[0],
 const pinLength = (pin: Hole) => (pin.through ? pin.reach : pin.depth);
 
 /**
- * A socket's loops: generator p + t·u against the wall `|w⊥| = R(s)`, w = p + t·u − c, s = w·b̂, R(s) = radiusAlong(s) (R − k·s):
- * `(|w|² − s²) − (R − k·s)² = 0`, a quadratic in t. Each root's point strictly inside the wall's span: past the mouth's face
- * plane (axial, as every ring of the bore is laid on it) and short of the far end (a through bore's exit face, axial `reach`;
- * a blind one's bottom, `depth` along the bit for a square and a tilted bore alike).
+ * A socket's wall against one generator p + t·u (u UNIT): `|w⊥| = R(s)`, w = p + t·u − c, s = w·b̂, R(s) = radiusAlong(s) (R − k·s):
+ * `(|w|² − s²) − (R − k·s)² = 0`, a quadratic in t. The raw roots t1 < t2, null when the line runs along the bit or misses.
+ * THE one solve behind a socket's loops (`socketLoops`), its printed lines (`cavitySpan`) and its 96-segment loops.
  */
-function socketLoops(pin: Hole, sock: Hole): { entry: V3[]; exit: V3[] } | null {
-  const u = unit(pin.bit);
+function socketRoots(sock: Hole, p: readonly number[], u: V3): [number, number] | null {
+  const { b, k, R } = socketFrame(sock);
+  const ub = dot(u, b);
+  const w0 = sub(p, sock.centre);
+  const s0 = dot(w0, b);
+  // |w|² − s² − (R − k s)², w = w0 + t u, s = s0 + t ub
+  const A = 1 - ub * ub - k * k * ub * ub;
+  const B = 2 * (dot(w0, u) - s0 * ub + k * ub * (R - k * s0));
+  const C = dot(w0, w0) - s0 * s0 - (R - k * s0) ** 2;
+  const disc = B * B - 4 * A * C;
+  if (!(A > HOLE_EPS) || !(disc > 0)) return null;
+  const sq = Math.sqrt(disc);
+  return [(-B - sq) / (2 * A), (-B + sq) / (2 * A)];
+}
+
+const socketFrame = (sock: Hole) => {
   const bl = Math.hypot(sock.bit[0], sock.bit[1], sock.bit[2]);
   const b: V3 = [sock.bit[0] / bl, sock.bit[1] / bl, sock.bit[2] / bl];
   const k = sock.taper === undefined ? 0 : radiusAlong(sock, 0) - radiusAlong(sock, 1);
-  const R = radiusAlong(sock, 0);
-  const a = ['length', 'width', 'thickness'].indexOf(sock.axis);
-  const ub = dot(u, b);
+  return { b, k, R: radiusAlong(sock, 0), a: ['length', 'width', 'thickness'].indexOf(sock.axis) };
+};
+
+/** The socket wall's span as linear bounds g0 + g1·t &gt; 0 along p + t·u: past the mouth's face plane (axial, as every ring of the
+ *  bore is laid on it), short of the far end (a through bore's exit face, axial `reach`; a blind one's bottom, `depth` along
+ *  the bit for a square and a tilted bore alike), and on the cone's own sheet (R − k·s &gt; 0). */
+function socketBounds(sock: Hole, p: readonly number[], u: V3): [number, number][] {
+  const { b, k, R, a } = socketFrame(sock);
+  const w0 = sub(p, sock.centre);
+  const out: [number, number][] = [[w0[a]! * sock.dir, u[a]! * sock.dir]];
+  out.push(sock.through ? [sock.reach - w0[a]! * sock.dir, -u[a]! * sock.dir] : [sock.depth - dot(w0, b), -dot(u, b)]);
+  out.push([R - k * dot(w0, b), -k * dot(u, b)]);
+  return out;
+}
+
+/** A socket's loops: each generator's two roots strictly inside the wall's span (`socketBounds`) and the pin's own length. */
+function socketLoops(pin: Hole, sock: Hole, ring: readonly V3[] = holeRing(pin, 0), guard = true): { entry: V3[]; exit: V3[] } | null {
+  const u = unit(pin.bit);
   const L = pinLength(pin);
-  const inside = (q: V3) => {
-    const w = sub(q, sock.centre);
-    const axial = w[a]! * sock.dir;
-    if (!(axial > HOLE_EPS)) return false;
-    if (sock.through) return axial < sock.reach - HOLE_EPS;
-    return dot(w, b) < sock.depth - HOLE_EPS;   // a blind bore's `depth` runs along the bit, tilted or square
-  };
   const entry: V3[] = []; const exit: V3[] = [];
-  for (const p of holeRing(pin, 0)) {
-    const w0 = sub(p, sock.centre);
-    const s0 = dot(w0, b);
-    // |w|² − s² − (R − k s)², w = w0 + t u, s = s0 + t ub
-    const A = 1 - ub * ub - k * k * ub * ub;
-    const B = 2 * (dot(w0, u) - s0 * ub + k * ub * (R - k * s0));
-    const C = dot(w0, w0) - s0 * s0 - (R - k * s0) ** 2;
-    const disc = B * B - 4 * A * C;
-    if (!(A > HOLE_EPS) || !(disc > 0)) return null;
-    const sq = Math.sqrt(disc);
-    const t1 = (-B - sq) / (2 * A); const t2 = (-B + sq) / (2 * A);
+  for (const p of ring) {
+    const roots = socketRoots(sock, p, u);
+    if (!roots) return null;
+    const [t1, t2] = roots;
     if (!(t1 > HOLE_EPS && t2 < L - HOLE_EPS)) return null;
-    const q1 = along(p, u, t1); const q2 = along(p, u, t2);
-    // A cone's second sheet (R − k s < 0) is no wall.
-    if (R - k * dot(sub(q1, sock.centre), b) <= 0 || R - k * dot(sub(q2, sock.centre), b) <= 0) return null;
-    if (!inside(q1) || !inside(q2)) return null;
-    entry.push(q1); exit.push(q2);
+    const bounds = socketBounds(sock, p, u);
+    // Inside the span by HOLE_EPS; on the cone's own sheet (the third bound) by any margin.
+    for (const t of roots) for (const [i, [g0, g1]] of bounds.entries()) if (!(g0 + g1 * t > (i === 2 ? 0 : HOLE_EPS))) return null;
+    entry.push(along(p, u, t1)); exit.push(along(p, u, t2));
   }
   // The windows must lay out on the socket's unrolled wall, exactly as the mesh will cut them (`socketWindows`).
-  if (!socketWindows(sock, [entry, exit])) return null;
+  if (guard && !socketWindows(sock, [entry, exit])) return null;
   return { entry, exit };
 }
 
@@ -193,35 +206,126 @@ export function socketWindows(h: Hole, loops: readonly (readonly V3[])[]): Socke
 }
 
 /**
- * A mortise's loops: the pin is bored along the mortise's across dimension, square to its two LONG walls (mouth corners 0 → 1
- * and 2 → 3, `mortiseFrame`'s order −long−short, +long−short, +long+short, −long+short; the same planes on a round-ended or
- * stepped one). Each generator meets each wall's plane once; every point strictly inside that wall's rectangle, within the
- * FLAT run on a round-ended one (its ends are half circles of the short side).
+ * A mortise's two LONG walls (mouth corners 0 → 1 and 2 → 3, `mortiseFrame`'s order −long−short, +long−short, +long+short,
+ * −long+short; the same planes on a round-ended or stepped one): each wall's origin, edges and unit normal, and the half
+ * circle's run a round-ended one keeps off its ends.
  */
-function mortiseLoops(pin: Hole, m: MortiseShape): { entry: V3[]; exit: V3[] } | null {
-  const u = unit(pin.bit);
-  const L = pinLength(pin);
+function mortiseWalls(m: MortiseShape) {
   const walls = [0, 2].map((i) => {
     const o = m.mouth[i]!; const e1 = sub(m.mouth[i + 1]!, o); const e2 = sub(m.bottom[i]!, o);
     const n = unit([e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]);
-    return { o, e1, e2, n };
+    return { o, e1, e2, n, l1: Math.hypot(...e1), l2: Math.hypot(...e2) };
   });
   const run = m.round ? dot(sub(m.mouth[3]!, m.mouth[0]!), sub(m.mouth[3]!, m.mouth[0]!)) ** 0.5 / 2 : 0;
-  const loops: V3[][] = [[], []];
-  const ts: number[] = [0, 0];
-  for (const p of holeRing(pin, 0)) {
-    for (const [j, w] of walls.entries()) {
-      const nu = dot(w.n, u);
-      if (!(Math.abs(nu) > 1 - 1e-12)) return null;   // not square to the wall
-      const t = dot(w.n, sub(w.o, p)) / nu;
-      if (!(t > HOLE_EPS && t < L - HOLE_EPS)) return null;
-      const q = along(p, u, t);
-      const d = sub(q, w.o);
-      const l1 = Math.hypot(...w.e1); const l2 = Math.hypot(...w.e2);
-      const x = dot(d, w.e1) / l1; const y = dot(d, w.e2) / l2;
-      if (!(x > run + HOLE_EPS && x < l1 - run - HOLE_EPS && y > HOLE_EPS && y < l2 - HOLE_EPS)) return null;
-      loops[j]!.push(q); ts[j] = t;
-    }
+  return { walls, run };
+}
+
+/** One line p + t·u (u UNIT) against a mortise's two long walls: each wall's t, null when the line is not square to them or a
+ *  hit lies outside its wall's rectangle (within the FLAT run on a round-ended one). THE one solve behind a mortise's loops and
+ *  its printed lines. */
+function mortiseHits(m: MortiseShape, p: readonly number[], u: V3, mw = mortiseWalls(m)): [number, number] | null {
+  const ts: number[] = [];
+  for (const w of mw.walls) {
+    const nu = dot(w.n, u);
+    if (!(Math.abs(nu) > 1 - 1e-12)) return null;   // not square to the wall
+    const t = dot(w.n, sub(w.o, p)) / nu;
+    const d = sub(along(p, u, t), w.o);
+    const x = dot(d, w.e1) / w.l1; const y = dot(d, w.e2) / w.l2;
+    if (!(x > mw.run + HOLE_EPS && x < w.l1 - mw.run - HOLE_EPS && y > HOLE_EPS && y < w.l2 - HOLE_EPS)) return null;
+    ts.push(t);
   }
-  return ts[0]! < ts[1]! ? { entry: loops[0]!, exit: loops[1]! } : { entry: loops[1]!, exit: loops[0]! };
+  return [ts[0]!, ts[1]!];
+}
+
+/**
+ * A mortise's loops: the pin is bored along the mortise's across dimension, square to its two long walls; every generator meets
+ * each wall strictly inside that wall's rectangle and the pin's own length.
+ */
+function mortiseLoops(pin: Hole, m: MortiseShape, ring: readonly V3[] = holeRing(pin, 0)): { entry: V3[]; exit: V3[] } | null {
+  const u = unit(pin.bit);
+  const L = pinLength(pin);
+  const mw = mortiseWalls(m);
+  const loops: V3[][] = [[], []];
+  let first = true; let nearFirst = true;
+  for (const p of ring) {
+    const ts = mortiseHits(m, p, u, mw);
+    if (!ts) return null;
+    for (const t of ts) if (!(t > HOLE_EPS && t < L - HOLE_EPS)) return null;
+    if (first) { nearFirst = ts[0] < ts[1]; first = false; }
+    loops[0]!.push(along(p, u, ts[0])); loops[1]!.push(along(p, u, ts[1]));
+  }
+  return nearFirst ? { entry: loops[0]!, exit: loops[1]! } : { entry: loops[1]!, exit: loops[0]! };
+}
+
+/** A segment a → e as its unit direction and length; null when it has none. */
+function segment(a: readonly number[], e: readonly number[]): { u: V3; len: number } | null {
+  const d = sub(e, a);
+  const len = Math.hypot(d[0], d[1], d[2]);
+  return len > 1e-12 ? { u: [d[0] / len, d[1] / len, d[2] / len], len } : null;
+}
+
+/** [lo, hi] ∩ every bound g0 + g1·t ≥ 0, as fractions of `len`; null when empty or no longer than 1e-12. */
+function clipped(lo: number, hi: number, bounds: readonly (readonly [number, number])[], len: number): [number, number] | null {
+  for (const [g0, g1] of bounds) {
+    if (Math.abs(g1) <= 1e-15) { if (g0 < 0) return null; continue; }
+    const t = -g0 / g1;
+    if (g1 > 0) lo = Math.max(lo, t); else hi = Math.min(hi, t);
+  }
+  lo = Math.max(lo, 0); hi = Math.min(hi, len);
+  return hi - lo > 1e-12 ? [lo / len, hi / len] : null;
+}
+
+/**
+ * The part of a board-local segment a → e (a printed line along a CROSSED pin: one of its wall silhouettes) inside the air of the
+ * cavity it crosses (fu 1122 D6, design E1; inv 50), as fractions f0 &lt; f1 of the segment. The same solve as the pin's loops
+ * (`socketRoots` / `mortiseHits`), but per line, never judging the pin (design E1, the builder check's Q3): a root past the
+ * cavity's span or the segment's ends is clamped to it; a line with no real root (or a mortise hit outside its wall) is null, so
+ * the caller draws it whole. Null for a pin with no `crossing`.
+ */
+export function cavitySpan(pin: Hole, a: readonly number[], e: readonly number[]): [number, number] | null {
+  const c = pin.crossing?.cavity;
+  const s = segment(a, e);
+  if (!c || !s) return null;
+  if ('socket' in c) {
+    const roots = socketRoots(c.socket, a, s.u);
+    return roots ? clipped(roots[0], roots[1], socketBounds(c.socket, a, s.u), s.len) : null;
+  }
+  const ts = mortiseHits(c.mortise, a, s.u);
+  return ts ? clipped(Math.min(...ts), Math.max(...ts), [], s.len) : null;
+}
+
+/**
+ * The part of a board-local segment a → e (a printed line of the CAVITY a pin crosses: a socket's silhouette generator, a mortise's
+ * edge) inside that pin's bore (fu 1122 D6, design E1): the pin's cylinder, radius `pin.radius` about its axis, from its mouth
+ * plane to its length along the unit bit. Fractions f0 &lt; f1 of the segment, clamped to it; null when the line misses.
+ */
+export function boreSpan(pin: Hole, a: readonly number[], e: readonly number[]): [number, number] | null {
+  const s = segment(a, e);
+  if (!s) return null;
+  const b = unit(pin.bit);
+  const w0 = sub(a, pin.centre);
+  const db = dot(s.u, b); const wb = dot(w0, b);
+  // |w|² − (w·b̂)² − r², w = w0 + t·u
+  const A = 1 - db * db;
+  const B = 2 * (dot(w0, s.u) - wb * db);
+  const C = dot(w0, w0) - wb * wb - pin.radius * pin.radius;
+  const bounds: [number, number][] = [[wb, db], [pinLength(pin) - wb, -db]];
+  if (A <= 1e-12) return C < 0 ? clipped(-Infinity, Infinity, bounds, s.len) : null;   // along the bore: wholly in or out
+  const disc = B * B - 4 * A * C;
+  if (!(disc > 0)) return null;
+  const sq = Math.sqrt(disc);
+  return clipped((-B - sq) / (2 * A), (-B + sq) / (2 * A), bounds, s.len);
+}
+
+/**
+ * A crossed pin's loops through `holeRing(pin, 0, n)` (fu 1122 D6, design E1): Plans draws them at its own segment count, as
+ * `camLoop(h, n)`. The same per-generator solve and strict span test as `withCrossings`' 48; should any of the n generators
+ * fail it (a tilted or reamed limit between two of the 48), the pin's own `crossing` loops are returned instead (never a
+ * second judgement of the pin). Throws for a pin with no `crossing`.
+ */
+export function crossingLoops(pin: Hole, n: number): { entry: readonly V3[]; exit: readonly V3[] } {
+  const c = pin.crossing!;
+  const ring = holeRing(pin, 0, n);
+  const loops = 'socket' in c.cavity ? socketLoops(pin, c.cavity.socket, ring, false) : mortiseLoops(pin, c.cavity.mortise, ring);
+  return loops ?? { entry: c.entry, exit: c.exit };
 }
