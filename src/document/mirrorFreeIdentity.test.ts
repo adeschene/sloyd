@@ -12,12 +12,13 @@ import workbenchRaw from './fixtures/simple-workbench.sloyd?raw';
  * Mirrored links (fu 432, Global Constraints: byte for byte). A document with no mirrored part loads, re-saves and
  * resolves exactly as it did at schema 20. Every hash below was captured on the tree BEFORE schema 21 (the
  * `bandFreeIdentity` pattern); `version`, an empty `views` (schema 29), an empty `dimensions` (schema 33) and the DEFAULT glue-up allowances (schema 53, `stock.glueWidth`
- * 1/8" and `stock.glueLength` 1", fu 557) are the only keys dropped. Never re-capture a literal to make this pass.
+ * 1/8" and `stock.glueLength` 1", fu 557) with the default proud allowance (schema 77, `stock.proud` 0, fu 487/499) are the only keys dropped. Never re-capture a literal to make this pass.
  */
-const defaultGlue = (v: unknown) => typeof v === 'object' && v !== null && (v as { glueWidth?: unknown }).glueWidth === 0.125 && (v as { glueLength?: unknown }).glueLength === 1;
+const defaultGlue = (v: unknown) => typeof v === 'object' && v !== null && (v as { glueWidth?: unknown }).glueWidth === 0.125 && (v as { glueLength?: unknown }).glueLength === 1
+  && (v as { proud?: unknown }).proud === 0;
 const noVersion = (k: string, v: unknown) => {
   if (k === 'version' || ((k === 'views' || k === 'dimensions') && Array.isArray(v) && v.length === 0)) return undefined;
-  if (k === 'stock' && defaultGlue(v)) { const { glueWidth: _w, glueLength: _l, ...rest } = v as Record<string, unknown>; return rest; }
+  if (k === 'stock' && defaultGlue(v)) { const { glueWidth: _w, glueLength: _l, proud: _p, ...rest } = v as Record<string, unknown>; return rest; }
   return v;
 };
 /** Minted ids carry `Date.now()` (ids.ts), so each is renamed by first appearance; their relations are kept (bandFreeIdentity). */
