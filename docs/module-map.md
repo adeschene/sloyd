@@ -1301,7 +1301,7 @@ src/
 │   │                     under an end band), cutSize (the banding core plus the allowance per proud end; the core at 0), proudCutStock
 │   │                     (cutStock with the same; the same array at 0). Read by cutlist.ts (row size and key, setup lines), purchase.ts,
 │   │                     labels.ts, GlueUp.tsx. The model is never changed.
-│   ├── proudText.ts      proudLine (THE proud line: cut long at which ends, what stands proud, stations from the finished end, the
+│   ├── proudText.ts      proudLine (THE proud line: cut over at which ends, what stands proud, stations from the finished end, the
 │   │                     diagrams finished) (→ units)
 │   ├── bandWorld.ts      THE world-words band converter (inv 54; AI-bands; model-facing, no → units edge): mintBandTypes (ONE design-wide pass:
 │   │                     `veneer` → the built-in, a type id → itself, `solid <m>` → the project's first 1/4in solid type of m, else ONE minted

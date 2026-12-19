@@ -1,6 +1,6 @@
 # Proud fingers and tails (fu 487 + 499) — design
 
-Status: BUILT 2026-12-19 on branch `proud-ends-487` (amended as built: §4.3–§4.6 and §6 record the calls a review and the browser check made). Picked by Claude under the user's "Choose another feature-sized follow-up and build it"; every decision
+Status: DEPLOYED 2026-12-19 (merge `94a25b56`, `index-DWqgUBAX.js`, SCHEMA 77; built on branch `proud-ends-487`, amended as built: §4.3–§4.6 and §6 record the calls a review and the browser check made). Picked by Claude under the user's "Choose another feature-sized follow-up and build it"; every decision
 below is **Claude's call** (the user delegates questions: memory "delegates decisions; record them"). Schema 77.
 
 ## 1. What and why
