@@ -7,6 +7,18 @@ import { ceilToTick, formatLength, type Units } from '../units/length';
  * socket fault words (`socketFaultWords`, holeText.ts).
  */
 
+/** H stretchers (fu 476, spec §4.2, §4.2b): two rails a middle rung cannot join. Draft words (copy review). */
+export const STRETCHER_RAILS_NOT_PARALLEL =
+  "These rungs aren't parallel — a middle stretcher runs straight across between two parallel rungs.";
+export const stretcherRailsNoOverlap = (a: string, b: string) => `${a} and ${b} don't overlap enough for a rung between them.`;
+/** Fit again on a middle rung moved along its rails past either rail's shoulders. */
+export const stretcherPastShoulders = (rung: string, a: string, b: string) =>
+  `${rung} has moved past the shoulders of ${a} or ${b} — move it back between them.`;
+/** The two rails share one storage target (a link) and one shared socket cannot be where the rung needs it in both: they
+ *  face the same way (it lands on the other's outer face), or the rung is off their middle (a turned twin mirrors it). */
+export const stretcherRailsLinked = (a: string, b: string) =>
+  `${a} and ${b} are linked, so they share their sockets, and one socket can't sit where this rung needs it in both — unlink them first.`;
+
 /** A leg leaning TURNED with a non-zero twist (`leanTwist`): its faces are not square to a rung along the sides (spec
  *  Amended S1). Checked first. */
 export const stretcherTurnedLeg = (leg: string) => `Set ${leg} square to the sides first (Lean).`;

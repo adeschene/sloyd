@@ -37,6 +37,7 @@ import { Banding } from './Banding';
 import { Hardware, SelectionHardware } from './Hardware';
 import { AlignSection } from './AlignSection';
 import { StretchSection } from './StretchSection';
+import { railsPair } from '../document/stretchers';
 import type { BandType, CustomMaterial, HardwareType, MaterialKind, Rotation, Posture, Grain, Board, Cut, Dimension, Region } from '../document/document';
 
 const NO_NOTES: readonly string[] = [];
@@ -537,6 +538,8 @@ function GroupProperties({ library, bandLibrary, hardwareLibrary, onNewMaterial,
   const allParts = boards.length === selectedIds.length;
   const plan = useMemo(() => (allParts ? linkPlan(allBoards, selectedIds, (p) => storageKey(doc, p), (p) => mirroredAt(doc, p)) : null), [allParts, allBoards, selectedIds, doc]);
   const anyAssembly = useStore((s) => selectedIds.some((id) => instanceAt(s.doc, id) !== null));
+  // H stretchers spec §4.1: two stretchers (rails) a middle rung may join.
+  const rails = useMemo(() => boards.length === 2 && railsPair(allBoards, boards[0]!, boards[1]!), [boards, allBoards]);
   if (selectedIds.length === 0) return null;
 
   const set = (patch: Partial<Board>) => updateBoards(selectedIds, patch);
@@ -604,8 +607,8 @@ function GroupProperties({ library, bandLibrary, hardwareLibrary, onNewMaterial,
       </div>
       </div>
       <Lean boards={boards} />
-      {/* Stretchers spec §4: exactly two upright parts (leaning or not). */}
-      {boards.length === 2 && boards.every((b) => b.posture === 'upright') && (
+      {/* Stretchers spec §4: exactly two upright parts (leaning or not); or two rails (H stretchers spec §4.1). */}
+      {boards.length === 2 && (boards.every((b) => b.posture === 'upright') || rails) && (
         <StretcherSection legIds={[boards[0]!.id, boards[1]!.id]} onAdded={onStretcherAdded} />
       )}
       {/* Aprons spec §4: beside Stretcher, the same gate. */}

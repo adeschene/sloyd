@@ -26,7 +26,7 @@ import {
   STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees,
   stretcherDifferentSocket, stretcherLinkedDisagree, stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherSocketFaulted, stretcherTaken,
   stretcherOverlapNote, stretcherTooDeep, stretcherTurned, stretcherTurnedLeg,
-  stretcherTooShallow,
+  stretcherTooShallow, STRETCHER_RAILS_NOT_PARALLEL, stretcherRailsLinked, stretcherRailsNoOverlap, stretcherPastShoulders,
 } from './stretcherText';
 import { dot, sub } from './vec';
 
@@ -120,6 +120,84 @@ function endOf(line: Pick<RungLine, 'p0' | 'p1'>, atStart: boolean): { p: V3; w:
   const w: V3 = [0, 0, 0];
   w[k] = (d[k] > 0) === atStart ? 1 : -1;
   return { p: atStart ? line.p0 : line.p1, w };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// H stretchers (fu 476, H stretchers spec §4): a middle rung between two RAILS — two parallel stretchers. Only the line and
+// the finder differ from a leg-to-leg rung; the fit, the sockets and the re-fit are the same code.
+
+/** A rail (spec §4.1): an unleaned part whose length is level, found as a stretcher between two upright legs
+ *  (`legsStretcherOf`, never `stretcherOf`: the recursion is one level deep by construction). */
+function isRail(world: readonly Board[], b: Board): boolean {
+  return !leans(b) && b.posture !== 'upright' && rungAxisOf(b) !== null && legsStretcherOf(world, b) !== null;
+}
+
+/** Whether world parts `a` and `b` are both rails (the planner's dispatch: `railLine` then refuses any it cannot join). */
+function bothRails(world: readonly Board[], a: Board, b: Board): boolean {
+  return a.id !== b.id && isRail(world, a) && isRail(world, b);
+}
+
+/** Whether world parts `a` and `b` are two PARALLEL rails a middle rung may join (spec §4.1): the Properties gate, so the
+ *  section never shows for a pair whose Add could only refuse as not parallel. */
+export function railsPair(world: readonly Board[], a: Board, b: Board): boolean {
+  return bothRails(world, a, b) && rungAxisOf(a) === rungAxisOf(b);
+}
+
+/** A rail's span between its two tenons' shoulders along world axis `j` (spec §4.2: never its extents, a round tenon lies
+ *  inside `Board.length`), low first. */
+function shoulderSpan(rail: Board, j: 0 | 2): [number, number] {
+  const ts = tenonPair(rail)!;
+  const a = onAxis(rail, shoulderAt(rail, ts[0]))[j];
+  const b = onAxis(rail, shoulderAt(rail, ts[1]))[j];
+  return [Math.min(a, b), Math.max(a, b)];
+}
+
+/**
+ * A middle rung's axis between rails `a` and `b` at height `h` (spec §4.2): level, along the horizontal world axis `k`
+ * square to the rails' (both along one axis `j`, else `STRETCHER_RAILS_NOT_PARALLEL`), at station `station` on `j` (Fit
+ * again: the rung's own) or, absent, the middle of the rails' common shoulder span. Each axis point lies in its rail's
+ * vertical centre plane (`partAxis`' coordinate on `k`). Refusals, in order: not parallel (or one plane), a common span no
+ * longer than `cross` (the rung's section along `j`), a given station whose section leaves either span. Reach is `fitOn`'s.
+ */
+function railLine(a: Board, b: Board, h: number, cross: number, names: readonly [string, string], station?: { at: number; rung: string }):
+  RungLine | string {
+  const j = rungAxisOf(a);
+  if (j === null || rungAxisOf(b) !== j) return STRETCHER_RAILS_NOT_PARALLEL;
+  const k = j === 0 ? 2 : 0;
+  const pa = partAxis(a).p[k];
+  const pb = partAxis(b).p[k];
+  if (Math.abs(pa - pb) <= SQUARE_EPS) return STRETCHER_RAILS_NOT_PARALLEL;
+  const [a0, a1] = shoulderSpan(a, j);
+  const [b0, b1] = shoulderSpan(b, j);
+  const lo = Math.max(a0, b0);
+  const hi = Math.min(a1, b1);
+  let c: number;
+  if (station === undefined) {
+    if (hi - lo <= cross + EPS) return stretcherRailsNoOverlap(names[0], names[1]);
+    c = (lo + hi) / 2;
+  } else {
+    c = station.at;
+    if (c - cross / 2 < lo - EPS || c + cross / 2 > hi + EPS) return stretcherPastShoulders(station.rung, names[0], names[1]);
+  }
+  const p0: V3 = [0, h, 0];
+  const p1: V3 = [0, h, 0];
+  p0[k] = pa;
+  p1[k] = pb;
+  p0[j] = c;
+  p1[j] = c;
+  return { p0, p1, axis: k };
+}
+
+/**
+ * THE line between a stretcher's two holders (spec §4.2a): two rails (`railsPair`) → `railLine`; anything else → `rungLine`
+ * (unchanged, and Add apron's alone). `rung` (Fit again, the depth fields) gives a middle rung's own station and section.
+ */
+function lineBetween(world: readonly Board[], holders: readonly [Board, Board], h: number, names: readonly [string, string],
+  o: { cross: number; rung?: { board: Board; name: string } }): RungLine | string {
+  if (!bothRails(world, holders[0], holders[1])) return rungLine(holders[0], holders[1], h, names);
+  const j = rungAxisOf(holders[0]);
+  const station = o.rung && j !== null ? { at: partAxis(o.rung.board).p[j], rung: o.rung.name } : undefined;
+  return railLine(holders[0], holders[1], h, o.cross, names, station);
 }
 
 /** A rung's section in the world, square to its (horizontal) axis: `cross` across on the other horizontal axis, `up` on Y.
@@ -439,8 +517,9 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   if (legsRefuse) return refuse(legsRefuse);
   const container = parentPath(legs[0].id);
 
-  const line = rungLine(legs[0], legs[1], o.height, [nameOf(legs[0]), nameOf(legs[1])]);
+  const line = lineBetween(world, legs, o.height, [nameOf(legs[0]), nameOf(legs[1])], { cross: o.size });
   if (typeof line === 'string') return refuse(line);
+  const rails = bothRails(world, legs[0], legs[1]);
   const k = line.axis;
   const fit = fitOn(legs, line, squareSection(o.size), doc.units, nameOf);
   if (typeof fit === 'string') return refuse(fit);
@@ -481,6 +560,9 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
       if (holders.some((h) => h === undefined)) continue;
       return { sentence: stretcherTaken(nameOf(holders[0]!)), taken: true };
     }
+    // Two rails sharing one storage target (spec §4.2b): the first rail's socket is already in the second, on the face the
+    // first's local frame puts it on. Not seated (above), it is on the second rail's OUTER face: refused with its own words.
+    if (rails && i === 1 && written.has(keyOf(leg))) return refuse(stretcherRailsLinked(nameOf(legs[0]), nameOf(legs[1])));
     // A bore on the rung's axis the tenon would enter but not be seated in: never bored beside (spec §6.1).
     const shoulder = along(p, w, shoulders[i]!);
     const out: V3 = [0 - w[0], 0 - w[1], 0 - w[2]];
@@ -539,8 +621,11 @@ export function stretcherPlan(doc: SloydDocument, legIds: [string, string], o: {
  */
 export function defaultHeight(doc: SloydDocument, legIds: [string, string], diameter: number): number {
   const world = worldParts(doc);
-  const top = Math.min(...legIds.map((id) => axisTop(world.find((b) => b.id === id)!)));
+  const pair = legIds.map((id) => world.find((b) => b.id === id)!) as [Board, Board];
   const units = doc.units;
+  // A middle rung (spec §4.3): the rails' mean axis height, on the grid; no stagger (that is for two rungs in one leg).
+  if (bothRails(world, pair[0], pair[1])) return snapToGrid((partAxis(pair[0]).p[1] + partAxis(pair[1]).p[1]) / 2, units);
+  const top = Math.min(...pair.map(axisTop));
   const base = snapToGrid(top / 3, units);
   // Metric heights stay `k / 25.4` (snapToGrid's form).
   const at = (n: number) => (metric(units) ? (Math.round(base * 25.4) + Math.round(RUNG_STAGGER.metric * 25.4) * n) / 25.4 : base + n * RUNG_STAGGER.imperial);
@@ -595,7 +680,9 @@ interface StretcherEnd { end: RoundTenon['end']; leg: Board; depth: number; type
 export function stretcherEnds(world: readonly Board[], rung: Board): [StretcherEnd, StretcherEnd] | null {
   const found = stretcherOf(world, rung);
   if (!found || !found.seated) return null;
-  const line = rungLine(found.legs[0], found.legs[1], found.height);
+  const k = rungAxisOf(rung)!;
+  const line = lineBetween(world, found.legs, found.height, [found.legs[0].name, found.legs[1].name],
+    { cross: sectionOf(rung, k).cross, rung: { board: rung, name: rung.name } });
   if (typeof line === 'string') return null;
   const pair = tenonPair(rung)!;
   const out: StretcherEnd[] = [];
@@ -662,6 +749,11 @@ function rungAxisOf(rung: Board): 0 | 2 | null {
  * adds no gap.
  */
 export function stretcherOf(world: readonly Board[], rung: Board): FoundStretcher | null {
+  return legsStretcherOf(world, rung) ?? railsStretcherOf(world, rung);
+}
+
+/** The leg-to-leg finder (spec §6.2): `stretcherOf` as it was before fu 476, and the ONE test a rail must pass (`isRail`). */
+function legsStretcherOf(world: readonly Board[], rung: Board): FoundStretcher | null {
   if (leans(rung)) return null;
   const k = rungAxisOf(rung);
   const ts = tenonPair(rung);
@@ -669,6 +761,44 @@ export function stretcherOf(world: readonly Board[], rung: Board): FoundStretche
   const a = rungLegAt(world, rung, ts[0]);
   const b = rungLegAt(world, rung, ts[1]);
   if (!a || !b || a.id === b.id) return null;
+  return foundOn(rung, k, ts, [a, b]);
+}
+
+/**
+ * The rail a middle rung's tenon `t` sits in (H stretchers spec §4.4): the first part in world order, other than the rung,
+ * that is a rail (`isRail`) running SQUARE to the rung (its level axis the other horizontal one) and whose world bodies the
+ * tenon's centre segment meets by more than `TOUCH` (`rungLegAt`'s measure). Pre-filtered on the cheap tests first.
+ */
+function railAt(world: readonly Board[], rung: Board, t: RoundTenon, k: 0 | 2): Board | null {
+  const [s, tip] = tenonSegment(rung, t);
+  const d = sub(tip, s);
+  const n = Math.hypot(d[0], d[1], d[2]);
+  if (n <= EPS) return null;
+  const w: V3 = [d[0] / n, d[1] / n, d[2] / n];
+  for (const b of world) {
+    if (b.id === rung.id || b.posture === 'upright' || leans(b) || rungAxisOf(b) !== (k === 0 ? 2 : 0) || !tenonPair(b)) continue;
+    if (!bodySpans(b, s, w).some(([lo, hi]) => Math.min(n, hi) - Math.max(0, lo) > TOUCH)) continue;
+    if (isRail(world, b)) return b;
+  }
+  return null;
+}
+
+/** A middle rung as a stretcher (spec §4.4): unleaned, level, both tenons in two different rails, NEITHER in an upright part
+ *  (a rung with one end in a leg and one in a rail is not a stretcher). */
+function railsStretcherOf(world: readonly Board[], rung: Board): FoundStretcher | null {
+  if (leans(rung)) return null;
+  const k = rungAxisOf(rung);
+  const ts = tenonPair(rung);
+  if (k === null || !ts) return null;
+  if (rungLegAt(world, rung, ts[0]) || rungLegAt(world, rung, ts[1])) return null;
+  const a = railAt(world, rung, ts[0], k);
+  const b = railAt(world, rung, ts[1], k);
+  if (!a || !b || a.id === b.id) return null;
+  return foundOn(rung, k, ts, [a, b]);
+}
+
+/** A found stretcher's numbers between its two holders, either kind: seated, the gap (ruling P1), the height. */
+function foundOn(rung: Board, k: 0 | 2, ts: [RoundTenon, RoundTenon], [a, b]: [Board, Board]): FoundStretcher {
   const seated = ([[ts[0], a], [ts[1], b]] as const).every(([t, leg]) => leg.holes.some((r) => seatedIn(rung, t, leg, r)));
   const line = { p0: tenonSegment(rung, ts[0])[1], p1: tenonSegment(rung, ts[1])[1] };
   const sec = sectionOf(rung, k);
@@ -827,9 +957,11 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
     const legs = found.legs;
     const legsRefuse = legRefusal(doc, legs, nameOf);
     if (legsRefuse) return legsRefuse;
-    const line = rungLine(legs[0], legs[1], found.height, [nameOf(legs[0]), nameOf(legs[1])]);
+    const ownAxis = rungAxisOf(rung)!;
+    const line = lineBetween(world, legs, found.height, [nameOf(legs[0]), nameOf(legs[1])],
+      { cross: sectionOf(rung, ownAxis).cross, rung: { board: rung, name: nameOf(rung) } });
     if (typeof line === 'string') return line;
-    if (line.axis !== rungAxisOf(rung)) return stretcherTurned(nameOf(rung));
+    if (line.axis !== ownAxis) return stretcherTurned(nameOf(rung));
     // Each end's typed depth (fu 479), by tenon order: kept across every re-fit.
     const pair = tenonPair(rung)!;
     const fit = fitOn(legs, line, sectionOf(rung, line.axis), doc.units, nameOf, [pair[0].depth, pair[1].depth]);
@@ -883,12 +1015,23 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
         placed.push({ p, i, legId: leg.id, rowId: reused.id });
         continue;
       }
+      // A middle rung's second end needing a NEW row in a rail that shares its storage with the first (H stretchers spec
+      // §4.2b, Add's own guard): the row would land in both rails, beside whatever the first end uses. Refused with the link words.
+      if (!old && i === 1 && holesKey(doc, leg) === holesKey(doc, p.m.found.legs[0]) && bothRails(world, p.m.found.legs[0], p.m.found.legs[1])) {
+        return stretcherRailsLinked(nameOf(p.m.found.legs[0]), nameOf(p.m.found.legs[1]));
+      }
       // Fu 1099 (d), spec R8: Fit again keeps the pin keys of the row it re-bores (the rect Fit again rule).
       const row: HoleRow = { ...p.rows[i]!, id: old?.id ?? nextId(), ...(old ? socketPinKeys(old) : {}) };
       const key = keyOf(leg, row);
       const by = old ? writer.get(key) : undefined;
       if (by) {
-        if (!rowsAgree(leg.holes.find((r) => r.id === row.id)!, row)) return stretcherClosureDisagrees([nameOf(by.m.rung), nameOf(p.m.rung)]);
+        if (!rowsAgree(leg.holes.find((r) => r.id === row.id)!, row)) {
+          // One middle rung planning one shared row twice: its two rails are linked (H stretchers spec §4.2b).
+          if (by === p && bothRails(world, p.m.found.legs[0], p.m.found.legs[1])) {
+            return stretcherRailsLinked(nameOf(p.m.found.legs[0]), nameOf(p.m.found.legs[1]));
+          }
+          return stretcherClosureDisagrees([nameOf(by.m.rung), nameOf(p.m.rung)]);
+        }
       } else {
         writer.set(key, p);
         if (!firstLeg.has(holesKey(doc, leg))) firstLeg.set(holesKey(doc, leg), leg.id);
