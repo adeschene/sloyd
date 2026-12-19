@@ -1,6 +1,7 @@
 # Sloyd — a linked leg's height move refused on every followed path (fu 1126) — design
 
-2026-12-19. Status: DRAFT (the user: "Refuse them; yes, write the short design"). Ruling taken: refuse, with fu 1125's words.
+2026-12-19. Status: BUILT on `linked-moves-1126` (see "Amended at build"). APPROVED (the user: "Approved, drop the grab; write the plan and build it"); plan `docs/superpowers/plans/2026-12-19-sloyd-linked-moves-plan.md`.
+Was: DRAFT (the user: "Refuse them; yes, write the short design"). Ruling taken: refuse, with fu 1125's words.
 Precedent: `2026-12-19-sloyd-linked-height-design.md` (fu 1125, the typed move).
 
 ## The measurement (fu 1126's Status has it in full)
@@ -79,6 +80,32 @@ left (linked): unlink it to move it alone.` The first refused part only, as toda
 - Stretch: it runs no leg follow at all, linked or not (a leg wholly past the line is left stale); a separate question.
 - No schema change (still 76); rollback free. Inv 58's fu 1125 clause widens from "a linked leg's typed move" to "a linked
   leg's move (typed, the Move tool, a group move, Align, spacing)" in all three places.
+
+## Amended at build (2026-12-19)
+
+- **D1, the decider judged against the follow itself** (`store.linkedMovesMatrix.test.ts`: the store's actions run with
+  `movesRefusal` mocked off, linked and with every leg unlinked; refused must equal "the follow leaves a leg stale that the
+  unlinked stool does not"). Three corrections it forced, each measured:
+  - a moved leg is judged only while it still stands under its seat after the move (`legsUnder` over the moved world, as
+    `followPlan` pairs): a leg moved 2" or more down, or lifted 17" by a gap, is skipped by the follow, linked or not, and
+    "unlink it" would mend nothing (the first matrix refused 27 such moves);
+  - a COPY is re-fitted as `fitLegs` judges a Shape user (`copyFit`): under whatever seat it stands under at its new place,
+    no pairing needed (a copy nudged off its socket but under the seat re-fits fine; requiring its pairing over-refused an X move);
+  - the moved leg is re-fitted against the seat at the SEAT's new place (Align or a group move can move both).
+  fu 1125's keep-the-ends shortcut (`keepsStored`) is gone: the copies comparison decides it. Named `movesRefusal`;
+  `heightRefusal` kept as its typed form.
+- **The matrix:** 882 cases on the stool (Move tool by 8 moves, Align on 3 axes × 3 edges × 2 targets, gap, distribute,
+  pitch; every subset of the four legs and the seat), and the Move tool on a stool whose Back left is already off its socket
+  (nudged 1/2", or 8" down), legs only: 1,122 cases, no mismatch. Spacing never refuses on the stool (on Y it lifts a leg off
+  the seat; on X or Z the ends do not change); it is guarded by the same write as Align.
+- **D3, the notice:** the reader compares the document and the selection only; a new grab, a tool switch and an undo or redo
+  CLEAR it (`grabSnapPoint`, `setTool`, `restore`): compared alone, a cancelled grab, a tool switched back and a redo to the
+  same document each brought it back.
+- **Mutations:** every clause red but two dropped as redundant (a leaning seat for a copy: `legsUnder` lists none under a leaning
+  part; a reamed copy's own row: unreachable with one seat).
+- **Not modelled (record-only):** the seat follow's whole-or-nothing refusal over a copy ALREADY off its socket when the SEAT moves
+  too (the matrix found the decider both over- and under-refusing there; the seat follow, fu 1117 and fu 1120 (b), decides it); a
+  reamed copy under ANOTHER seat whose socket differs.
 
 ## Records
 

@@ -3,7 +3,7 @@ import { sectionSpan, worldParts, type SectionAxis } from '../document/document'
 import { explodeOffsets, EXPLODE_SPREAD } from '../document/explode';
 import { visibleBoards } from '../store/visibility';
 import { DimensionField } from './DimensionField';
-import { useStore } from '../store/store';
+import { shownMoveNotice, useStore } from '../store/store';
 import type { StandardView } from '../viewport/framing';
 
 const SECTION_AXES: readonly { axis: SectionAxis; text: string; title: string }[] = [
@@ -77,6 +77,8 @@ export function ViewportControls({
   const units = useStore((s) => s.doc.units);
   const setExplode = useStore((s) => s.setExplode);
   const hasSelection = useStore((s) => s.selectedIds.length > 0);
+  // fu 1126: the Move tool's refused commit, read only through its ONE reader.
+  const moveNotice = useStore(shownMoveNotice);
   const section = useStore((s) => s.section);
   const setSection = useStore((s) => s.setSection);
   const xray = useStore((s) => s.xray);
@@ -203,6 +205,7 @@ export function ViewportControls({
         // this needs none for, since deleteBoard already clears both.
         <p className="viewport-hint">Select a part to move</p>
       )}
+      {tool === 'move' && moveNotice !== null && <p className="viewport-hint" role="alert">{moveNotice}</p>}
     </>
   );
 }

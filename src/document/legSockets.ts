@@ -925,30 +925,74 @@ export function socketPlan(doc: SloydDocument, seatId: string, diameter: number,
  * seat and re-levels its ends; on a LINKED leg those ends are on the Shape another copy uses, which did not move, so the follow
  * refuses and the moved leg is left stale. So a target whose position changes, whose Shape has another user (by
  * `storageKey`, as `turnRefusal`: placements of one definition are not "another"), and which sits in a level seat's socket
- * (paired BEFORE the move) with a fitted top whose re-fit at the new place would change a stored field (`keepsStored`) refuses,
- * naming the first such target and its copies. Read by `updateBoards` and the Position fields (one decider). A re-fit that
- * faults is not refused here (the follow skips it, as for an unlinked leg).
+ * (paired BEFORE the move) with a fitted top whose re-fit at the new place its copies would not store alike refuses, naming the
+ * first such target and its copies. Read by `updateBoards` and the Position fields. A re-fit that is no plan is not refused here
+ * (the follow skips it, as for an unlinked leg). Since fu 1126 the TYPED form of `movesRefusal` (every id → `position`), the one decider.
  */
 export function heightRefusal(doc: SloydDocument, ids: readonly string[], position: readonly number[] | undefined): string | null {
   if (position === undefined) return null;
+  return movesRefusal(doc, new Map(ids.map((id) => [id, position] as const)));
+}
+
+/**
+ * fu 1126 (linked-moves spec D1, amended at build): fu 1125's `heightRefusal` over any set of moved world parts (`moves`: a world
+ * part id → its new pre-lean world position), judged as the leg follow judges it. A moved part with a Shape is judged when it sat,
+ * by the BEFORE pairing, in a seat's socket with a fitted top AND still stands under that seat once every move is made (the
+ * follow's `followPlan` reads `legsUnder` after the edit; one moved off the seat is skipped, linked or not). Its re-fit there
+ * (`fitTop` against the seat at ITS new place) is compared, as `fitLegs` compares, with every other user of the Shape re-fitted
+ * where it will stand (`copyFit`): any copy that would store a different fit (`storedFit`, `sameStoredFit`), or has none (under
+ * no seat, `fitLegs`' stray), refuses, naming the first such part and its copies (`fittedMoveLinked`). A linked pair moved
+ * together re-fits alike and is followed. Pinned against the follow itself by `store.linkedMovesMatrix.test.ts`. Read by
+ * `updateBoards` and the Position fields (through `heightRefusal`), and by the store's `translateBoards` and `applyDeltas`
+ * (the Move tool, a group move, Align and spacing) outside a gesture.
+ */
+export function movesRefusal(doc: SloydDocument, moves: ReadonlyMap<string, readonly number[]>): string | null {
+  if (moves.size === 0) return null;
   const world = worldParts(doc);
   const key = (x: Board) => storageKey(doc, x.id) ?? x.id;
-  for (const id of ids) {
+  const at = (x: Board): Board => { const p = moves.get(x.id); return p ? { ...x, position: [p[0]!, p[1]!, p[2]!] } : x; };
+  const after = world.map(at);
+  const under = new Map<string, Set<string>>();
+  /** The legs standing under `seat` once every move is made (the follow's `followPlan` reads `legsUnder` after the edit). */
+  const underAfter = (seat: Board) => {
+    let u = under.get(seat.id);
+    if (!u) { u = new Set(legsUnder(after, at(seat)).map((l) => l.id)); under.set(seat.id, u); }
+    return u;
+  };
+  /** Moved part `x`'s re-fit at its new place by its BEFORE pairing (a level seat's socket, a fitted top) while it still stands
+   *  under that seat, with the row, or null (the follow skips it). */
+  const refit = (x: Board): { plan: LegTenonPlan; row: HoleRow } | null => {
+    for (const seat of world) {
+      if (seat.id === x.id) continue;
+      const row = seat.holes.find((r) => isSocketOf(seat, r, x));
+      if (!row || !fittedTop(seat, x, row.diameter, doc.units, row.taper)) continue;
+      if (!underAfter(seat).has(x.id)) return null;
+      const p = fitTop(at(seat), at(x), row.diameter, doc.units, x.name, row.taper);
+      return typeof p === 'string' ? null : { plan: p, row };
+    }
+    return null;
+  };
+  /** A copy's re-fit as `fitLegs` judges a Shape user: against the seat it stands under at its new place (no pairing needed;
+   *  `legsUnder` lists none under a leaning part), at `row`'s diameter and taper. Null when it stands under no seat (`fitLegs`'
+   *  stray) or the fit is no plan. Not modelled (fu 1126 residue): `fitLegs` reads a REAMED copy's own row when it stands under
+   *  ANOTHER seat whose socket differs; unreachable with one seat. */
+  const copyFit = (u: Board, row: HoleRow): LegTenonPlan | null => {
+    const own = after.find((s) => s.id !== u.id && underAfter(s).has(u.id));
+    if (!own) return null;
+    const p = fitTop(own, at(u), row.diameter, doc.units, u.name, row.taper);
+    return typeof p === 'string' ? null : p;
+  };
+  for (const id of moves.keys()) {
     const b = world.find((x) => x.id === id);
     if (!b || !b.shape) continue;
     const copies = world.filter((x) => x.shape === b.shape && key(x) !== key(b));
-    if (copies.length === 0) continue;
-    const moved: Board = { ...b, position: [position[0]!, position[1]!, position[2]!] };
-    for (const seat of world) {
-      if (seat.id === b.id || leans(seat)) continue;
-      const row = seat.holes.find((r) => isSocketOf(seat, r, b));
-      if (!row || !fittedTop(seat, b, row.diameter, doc.units, row.taper)) continue;
-      const p = fitTop(seat, moved, row.diameter, doc.units, b.name, row.taper);
-      if (typeof p === 'string' || keepsStored(moved, p)) continue;
-      const names = displayNames(doc);
-      const nameOf = (x: Board) => names.get(x.id) ?? x.name;
-      return fittedMoveLinked(nameOf(b), [...new Set(copies.map(nameOf))]);
-    }
+    const fit = refit(b);
+    if (fit === null) continue;
+    const mine = storedFit(doc, b, fit.plan);
+    if (copies.every((u) => { const q = copyFit(u, fit.row); return q !== null && sameStoredFit(mine, storedFit(doc, u, q)); })) continue;
+    const names = displayNames(doc);
+    const nameOf = (x: Board) => names.get(x.id) ?? x.name;
+    return fittedMoveLinked(nameOf(b), [...new Set(copies.map(nameOf))]);
   }
   return null;
 }
