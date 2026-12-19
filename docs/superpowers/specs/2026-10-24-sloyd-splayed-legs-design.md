@@ -74,6 +74,9 @@ the only angled parts. Aprons and stretchers between splayed legs need compound-
   first set (the one needing the smaller twist; width on a tie) and is kept by later edits. Clear lean removes it.
 - **Frame:** the slopes are measured in the part's own frame at its stored posture, *before* its quarter turn and
   before any mirror. So the lean turns and mirrors with the part.
+  *Amended 2026-12-19 (fu 1120 (c), `2026-12-19-sloyd-leg-turns-design.md`): a part's own Turn now keeps its WORLD lean (the
+  stored slopes re-expressed, and the facing dimension swapped on a quarter turn of a twisted lean, `turnedLean`); a linked
+  leaning part's Turn is refused. An assembly's turn and every mirror are unchanged.*
 - **When stored:** only when non-zero. A part with no lean stores nothing, and the loader treats absent as `[0, 0]`.
 - **Why slopes and not degrees (the angle-cuts rule, CLAUDE.md "`angleCuts.ts` field conversions"):**
   - Degrees exist only in display and typed input.

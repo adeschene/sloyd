@@ -2856,7 +2856,7 @@ export const useStore = create<StoreState>((set, get) => {
       }
       const secondPatch = { ...ownPatch(patch), ...shared };
       // fu 436 + 448: a SECTION edit (width or thickness) outside a gesture carries the leg follow in the same edit; fu 1119:
-      // a LENGTH edit too, for a seat (the follow ignores a leg's length); fu 1117: a seat's move or turn too (a leg's is ignored).
+      // a LENGTH edit too, for a seat (the follow ignores a leg's length); fu 1117: a seat's move or turn too; fu 1120 (c): a leg's own move or Turn too.
       const follows = ('width' in patch || 'thickness' in patch || 'length' in patch || 'position' in patch || 'rotation' in patch)
         && !get().gesturing;
       edit((doc) => {

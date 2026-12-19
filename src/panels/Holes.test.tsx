@@ -686,7 +686,7 @@ describe('Bore leg sockets (angled holes §5)', () => {
 });
 
 describe('Bore leg sockets after a lean edit, through the store (spec §5)', () => {
-  it('bore, then move a leg 1/4" (a move does not follow, fu 436 + 448): the stale note shows; boring again replaces the socket and the note goes', async () => {
+  it('bore, then move a leg 1/4" (a gizmo drag does not follow, fu 436 + 448, 1120 (c)): the stale note shows; boring again replaces the socket and the note goes', async () => {
     const user = userEvent.setup();
     const st = () => useStore.getState();
     // Plain (unlinked) legs: a linked stool would carry the rake to Back left too.
@@ -696,7 +696,10 @@ describe('Bore leg sockets after a lean edit, through the store (spec §5)', () 
     const fr = part('Front right').id;
     const old = part('Seat').holes.find((r) => isSocketOf(part('Seat'), r, part('Front right')))!;
     const p = part('Front right').position;
+    // A gizmo drag (a gesture): unfollowed (fu 1120 (c): a typed move carries the socket).
+    st().beginGesture();
     st().updateBoard(fr, { position: [p[0] + 0.25, p[1], p[2]] });
+    st().endGesture();
     st().selectBoard(part('Seat').id);
     render(<Properties />);
     expect(screen.getByText("Front right's socket no longer follows its leg — Bore leg sockets again.")).toBeInTheDocument();
@@ -716,7 +719,9 @@ describe('Bore leg sockets after a lean edit, through the store (spec §5)', () 
     expect(st().boreLegSockets(part('Seat').id, 1)).toBeNull();
     const old = part('Seat').holes.find((r) => isSocketOf(part('Seat'), r, part('Front right')))!;
     const p = part('Front right').position;
+    st().beginGesture(); // a gizmo drag: unfollowed (fu 1120 (c))
     st().updateBoard(part('Front right').id, { position: [p[0] - 1.5, p[1], p[2]] });
+    st().endGesture();
     st().selectBoard(part('Seat').id);
     render(<Properties />);
     expect(screen.getByText("Front right's socket no longer follows its leg — Bore leg sockets again.")).toBeInTheDocument();
@@ -765,14 +770,16 @@ describe('Bore leg sockets tenons the legs (round tenons §6)', () => {
     expect(st().doc.shapes).toBe(shapes);
   });
 
-  it("the stale tenon note: after a 1/4\" move (a move does not follow, fu 436 + 448), \"Front right's tenon no longer fits its socket — Bore leg sockets again.\"; boring again clears it", async () => {
+  it("the stale tenon note: after a 1/4\" move (a gizmo drag does not follow, fu 436 + 448, 1120 (c)), \"Front right's tenon no longer fits its socket — Bore leg sockets again.\"; boring again clears it", async () => {
     const user = userEvent.setup();
     // Plain (unlinked) legs: a linked stool would carry the rake to Back left too.
     st().replaceDocument(migrateDocument({ ...createDocument('Stool'), boards: [...stoolLegs(), stoolSeat()] }));
     expect(st().boreLegSockets(part('Seat').id, 1, true)).toBeNull();
     const fr = part('Front right').id;
     const p = part('Front right').position;
+    st().beginGesture(); // a gizmo drag: unfollowed (fu 1120 (c))
     st().updateBoard(fr, { position: [p[0] + 0.25, p[1], p[2]] });
+    st().endGesture();
     openSeat();
     expect(screen.getByText("Front right's tenon no longer fits its socket — Bore leg sockets again.")).toBeInTheDocument();
     expect(screen.getAllByText(/tenon no longer fits its socket/)).toHaveLength(1);
