@@ -86,15 +86,16 @@ function moveTool(selected: string[], dx: readonly number[], grab = 'Front right
   return s().commitSnapMove(target);
 }
 /** `moveGroupTo` on Y only by `dy` (its min corner read back from a probe move, then undone; the probe leaves no entry). */
-function groupY(ids: string[], dy: number, gesture = false) {
+function groupY(ids: string[], dy: number, gesture = false): string | null {
   const p0 = s().doc.boards.find((b) => b.id === ids[0])!.position[1];
   const past = s().past;
   s().moveGroupTo(ids, [0, 0, 0], [false, true, false]);
   const m = p0 - s().doc.boards.find((b) => b.id === ids[0])!.position[1];
   if (s().past !== past) { s().undo(); useStore.setState({ future: [] }); }
   if (gesture) s().beginGesture();
-  s().moveGroupTo(ids, [0, m + dy, 0], [false, true, false]);
+  const r = s().moveGroupTo(ids, [0, m + dy, 0], [false, true, false]);
   if (gesture) s().endGesture();
+  return r;
 }
 const bottomOf = (names: string[]) => Math.min(...names.map((n) => pos(s().doc, n)[1]));
 
@@ -194,10 +195,10 @@ describe('the Move tool (D3): refused before any mutation, the grab dropped, the
 });
 
 describe('a group move (moveGroupTo), Align and spacing (D3)', () => {
-  it('moveGroupTo of one copy of each pair, outside a gesture: refused, nothing written', () => {
+  it('moveGroupTo of one copy of each pair, outside a gesture: refused, the sentence returned, nothing written', () => {
     const d0 = distinctPins();
     load(d0);
-    groupY([FR_ID(d0), legNamed(d0, 'Front left').id], -0.25);
+    expect(groupY([FR_ID(d0), legNamed(d0, 'Front left').id], -0.25)).toBe(SENTENCE);
     expect(s().doc).toBe(d0);
     expect(s().past.length).toBe(0);
   });

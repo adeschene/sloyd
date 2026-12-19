@@ -538,7 +538,8 @@ interface StoreState {
    * (invariant 2). A zero delta writes nothing (invariant 4).
    */
   /** `moved` names the axes the drag moved (review D5): an unmoved axis is left exactly as it is, never rounded. */
-  moveGroupTo: (ids: string[], minCorner: [number, number, number], moved?: readonly [boolean, boolean, boolean]) => void;
+  /** fu 1126: outside a gesture, a linked leg's move refused by `movesRefusal` is returned (the gizmo calls it mid-gesture: never refused). */
+  moveGroupTo: (ids: string[], minCorner: [number, number, number], moved?: readonly [boolean, boolean, boolean]) => string | null;
   deleteBoard: (id: string) => void;
   /** Delete every named part, as ONE undo entry. Unknown ids are ignored. */
   deleteBoards: (ids: string[]) => void;
@@ -628,7 +629,8 @@ interface StoreState {
   copyInRow: (ids: string[], count: number, axis: 0 | 1 | 2, sign: 1 | -1, step: number) => void;
   /**
    * Align the selection along a world axis to the item selected FIRST, which never moves (align spec §3, §5): exact, one
-   * undo entry, held points re-judged. Returns null (applied, a no-op, or refused at entry: exploded, gesturing, under 2).
+   * undo entry, held points re-judged. Returns null (applied, a no-op, or refused at entry: exploded, gesturing, under 2), or the
+   * sentence of a linked leg's move refused (fu 1126, `movesRefusal`).
    */
   /** Align (align spec §3); `to` (fu 534) a fixed target every item moves to: the floor, a typed value or a VISIBLE guide. */
   alignItems: (axis: 0 | 1 | 2, edge: 'min' | 'centre' | 'max', to?: AlignTarget) => string | null;
@@ -2732,13 +2734,13 @@ export const useStore = create<StoreState>((set, get) => {
     },
 
     moveGroupTo: (ids, minCorner, moved = [true, true, true]) => {
-      if (readOnly()) return; // exploded: refuse at entry, before any side effect (spec §4.2)
+      if (readOnly()) return null; // exploded: refuse at entry, before any side effect (spec §4.2)
       const wanted = new Set(ids);
       // Bounds over the WORLD parts under the named items (assemblies spec §4.2).
       const paths = itemPaths(get().doc);
       const moving = worldParts(get().doc).filter((b) => isCovered(b.id, wanted));
       const bounds = partsBounds(moving);
-      if (!bounds) return;
+      if (!bounds) return null;
       // Round the GROUP's min corner, once. Rounding each part's corner
       // instead would pull an off-grid part onto the grid and break the
       // layout by up to a sixteenth, invisibly (invariant 25).
@@ -2757,8 +2759,8 @@ export const useStore = create<StoreState>((set, get) => {
       // Round what the drag produced, nothing else (inv 25, review D5): an axis the drag did not move keeps the group
       // exactly where it is, even off the grid.
       const delta = [0, 1, 2].map((i) => (moved[i] ? rounded[i]! : 0)) as [number, number, number];
-      if (delta[0] === 0 && delta[1] === 0 && delta[2] === 0) return;
-      translateBoards(new Set([...wanted].filter((id) => paths.has(id))), delta);
+      if (delta[0] === 0 && delta[1] === 0 && delta[2] === 0) return null;
+      return translateBoards(new Set([...wanted].filter((id) => paths.has(id))), delta);
     },
 
     alignItems: (axis, edge, to = { kind: 'first' }) => {

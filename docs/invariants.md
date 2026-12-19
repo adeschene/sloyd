@@ -2634,12 +2634,20 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     D5. A LINKED leg's typed move that would re-fit its ends is REFUSED (fu 1125, linked-height spec): the follow re-fits a seated
     leg with a fitted top (`fittedTop`) by `fitTop`, which keeps its length, slides it along its axis back to the seat and
     re-levels its end cuts; those cuts are on the Shape a copy shares, which did not move, so the follow would refuse and leave the
-    leg stale. `heightRefusal` (`legSockets.ts`) is the ONE decider: a world part with a Shape another storage target uses, seated
-    (paired BEFORE the move) in a level seat's socket with a fitted top, whose re-fit at the typed place changes a stored field
-    (`keepsStored`, everything but `position`); read by `updateBoards` before any mutation (never inside a gesture: a gizmo drag
-    is not followed, final review F1) and by the Position fields (`PositionFields`). A typed X or Z that re-fits to the same ends,
-    a hand-typed top, an unseated or unlinked leg, and a linked pair moved together are unaffected; the Move tool, Align and spacing
-    still write such a move stale (no field to say why; record-only). And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
+    leg stale. `movesRefusal` (`legSockets.ts`) is the ONE decider (fu 1126, linked-moves spec; `heightRefusal` its typed form,
+    every id at one position): over the moved world parts and their new places, a part with a Shape another storage target uses,
+    seated (paired BEFORE the move) in a seat's socket with a fitted top and still standing under that seat once every move is made
+    (`legsUnder` after; one moved off the seat is skipped by the follow, linked or not), whose re-fit (`fitTop` against the seat at
+    ITS new place) some copy would not store alike, `fitLegs`' own comparison (`storedFit`, `sameStoredFit`; each copy re-fitted
+    where it will stand under whatever seat it stands under, `copyFit`; a copy under no seat disagrees). Read before any mutation,
+    never inside a gesture (a gizmo drag is not followed, fu 1125 final review F1), by `updateBoards` and the Position fields
+    (`PositionFields`), by `translateBoards` (the Move tool's `commitSnapMove`, which drops the grab and raises `moveNotice`,
+    read only through `shownMoveNotice`; `moveGroupTo`) and by `applyDeltas` (Align, space evenly, pitch, gap; the Align section
+    shows the returned sentence). A typed or moved X or Z that re-fits to the same ends, a hand-typed top, an unseated or unlinked
+    leg, and a linked pair moved together are unaffected. Pinned against the unguarded follow by `store.linkedMovesMatrix.test.ts`
+    (1,122 cases: every path, every subset of legs and the seat, linked and unlinked, a copy already stranded). Not modelled
+    (record-only): the seat follow's whole-or-nothing refusal over a copy already off its socket when the SEAT moves too; a reamed
+    copy under ANOTHER seat whose socket differs. Stretch runs no follow at all (record-only). And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
     draw and both halves' pin fields on the world parts, numbers within 1e-9); a re-pin that would is dropped, its joint left
     misaligned: a linked leg's re-pin rewriting its Shape's tenon keys moved its untouched copy's pin (measured, 270°).
     Not followed: an assembly's turn or mirror of a leg (`seatsOnly`, kept), a posture change (a seat set upright or on edge has no
