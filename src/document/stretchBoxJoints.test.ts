@@ -83,6 +83,13 @@ describe('stretchPlan: a box-jointed drawer heightened along J (fu 547 residue)'
     expect(now.filter((id) => id.includes('~')).every((id) => /~[12]$/.test(id))).toBe(true);
   });
 
+  it('the size limits: a re-lay landing exactly on 1,000 cuts a part passes; one past it refuses with the store\'s own sentence', () => {
+    // 1/16" fingers: 6" is 96. At 62-1/2" 1,000 fingers, 500 notches per end on each part: 1,000 cuts (the cap). 1/16" more: 1,001
+    // fingers, and the part with a notch at both ends of each set has 501 per end: 1,002.
+    const doc = boxJointedDrawer({ w: 1 / 16 });
+    ok(stretchPlan(doc, IDS, 1, 62.5, 3));
+    expect(refusal(stretchPlan(doc, IDS, 1, 62.5625, 3))).toMatch(/too many cuts/);
+  });
   it('shrunk below five fingers: refused, the first grown part named', () => {
     expect(refusal(stretchPlan(boxJointedDrawer(), IDS, 1, 2, 1))).toBe(boxJointsTooShort('Front'));
   });
@@ -93,6 +100,11 @@ describe('stretchPlan: a box-jointed drawer heightened along J (fu 547 residue)'
     expect(refusal(stretchPlan(doc, ['f', 'b', 'l'], 1, 8, 3))).toBe(boxJointMateStays('Front', 'Side right'));
   });
 
+  it('Front alone widened along X (its sets\' dim): plans as before, Side right left where it was (the pairing gate is for J only)', () => {
+    const p = ok(stretchPlan(boxJointedDrawer(), ['f'], 0, 17, 6.5));
+    expect(p.grows).toEqual(['f']);
+    expect(corners(p.doc)).toBe(3);
+  });
   it('deepened and widened clear of every zone: unchanged behaviour (the notches follow their end)', () => {
     const doc = boxJointedDrawer();
     const p = ok(stretchPlan(doc, IDS, 2, 21.5, 8.75));

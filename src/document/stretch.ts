@@ -11,6 +11,7 @@ import { fingerCorners, fingerSets } from './boxJoints';
 import { axisDimensions } from './geometry';
 import { EPS } from './tolerance';
 import { movesRefusal, placedMoves } from './legSockets';
+import { capEditSentence, capFault } from './caps';
 
 /**
  * A stretch's full result (parametric-resize spec §4): the after-document, and the node paths it grows, moves whole and
@@ -216,7 +217,7 @@ export function stretchPlan(
 
   // fu 547 residue R3 (stretch box-joint corners design): a box-jointed corner re-laid along its J (`stretchPart`) stays a corner
   // only with its mate re-laid alike. Post-condition over THE pairing (`fingerCorners`, inv 61), keyed by part id and end: every
-  // corner holding a grown part before still pairs after, with the same partner; a set along J (`dim !== d`) no corner held
+  // corner holding a grown part's along-J set (`dim !== d`) before still pairs after, with the same partner; such a set no corner held
   // before refuses, as every along-J set did before (an orphan, or a misfit the pairing does not read: re-laying it alone could
   // hide it). A mate that did not grow but is selected (it moved or stayed whole) gets the line sentence, not "select both".
   // Skipped unless a grown part has a set.
@@ -240,10 +241,10 @@ export function stretchPlan(
       for (const f of fingerSets(before)) {
         const key = `${path}|${f.dim}-${f.end}`;
         const partner = was.get(key);
-        if (partner === undefined) {
-          if (f.dim !== d) return { refused: boxJointsAcross(before.name) };
-          continue;
-        }
+        // Only sets along J (`dim !== d`, the ones `stretchPart` may re-lay): a stretch along a set's `dim` moves the joint with
+        // its end, and a mate left behind there is left as it always was (an orphan note, not a refusal; advisor's catch).
+        if (f.dim === d) continue;
+        if (partner === undefined) return { refused: boxJointsAcross(before.name) };
         if (now2.get(key) === partner) continue;
         const mate = idOf(partner);
         const across = grown.has(mate) || isCovered(mate, chosen);
@@ -257,6 +258,11 @@ export function stretchPlan(
   // preview and the action still read one plan.
   const movedApart = movesRefusal(doc, placedMoves(doc, after));
   if (movedApart !== null) return { refused: movedApart };
+
+  // The size limits (inv 64 review, fu 547 residue): a re-lay adds notches, so a stretch can cross `capFault`, which the store's
+  // `edit()` would refuse with this sentence; refused here so the preview reads it too (one plan).
+  const capped = capFault(after);
+  if (capped) return { refused: capEditSentence(capped) };
 
   const rows: RowCount[] = grows.flatMap((path) => {
     const before = byId.get(path)!;
