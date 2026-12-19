@@ -1,4 +1,4 @@
-import type { Board, CutFrom, ProfileCut, ProfileEnd } from './types';
+import type { Board, CutFrom, HoleRow, ProfileCut, ProfileEnd } from './types';
 import type { Units } from '../units/length';
 import { biscuitSlotsAcross, slotKindWord } from './biscuitText';
 import { hasBiscuitSlots } from './biscuitSlots';
@@ -6,7 +6,7 @@ import { stretchCut } from './cuts';
 import { rebaseAngleCuts, rebaseCurves, rebaseProfiles } from './resizeEnd';
 import { rebaseHoles } from './holeRebase';
 import { hasCompoundCut, throughOf, touchedRegion } from './angleCuts';
-import { holeRegion } from './holes';
+import { HOLE_COUNT_MAX, holeRegion } from './holes';
 import { honouredHoles } from './holeFaults';
 import { curveOutline, uvDims } from './curves';
 import { endPos, runDim } from './profiles';
@@ -23,7 +23,7 @@ import { leans } from './lean';
 import { axisDimensions, endFacing, fromWorldOffset } from './geometry';
 import { partBounds } from './worldBounds';
 import {
-  boxJointsAcross, compoundText, crosses, curvesAndStopped, dovetailsAcross, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
+  boxJointsAcross, compoundText, crosses, curvesAndStopped, offPitch, rowTooLong, dovetailsAcross, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
   thicker, tooShort,
 } from './stretchText';
 
@@ -126,6 +126,35 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
     return tmp.angleCuts[0]!;
   });
 
+  /** A crossing row re-laid at its pitch (fu 546), `null` when it cannot be (a bore across the band, or none left), `'pitch'`
+   *  when the holes kept in the wood do not lie on one lattice of its pitch, `'cap'` past `HOLE_COUNT_MAX` (the loader drops such a
+   *  row and `capFault` counts it as none: the store's gate would let it through). Each hole's distance from the row's own end `E` (`alongFrom`): a near one keeps it when `E` is the fixed end and gains `δ` when `E` moves; a far one
+   *  the other way round; a bore inside a shrink's removed band is dropped. The rest must sit on `first + j·pitch` (1e-9): the new
+   *  row runs from the least to the greatest, every lattice point a hole (a grow's gap filled). */
+  function relay(r: HoleRow): HoleRow | null | 'pitch' | 'cap' {
+    // A row NOT along `d`, or of one bore (or a zero pitch), has every bore at one span on `d`: crossing, each bore crosses the band
+    // (null below), or a shrink's band holds them all (none kept, null). So only a row along `d` reaches the lattice.
+    const moves = r.alongFrom === far;
+    const kept: number[] = [];
+    for (const h of bores) {
+      if (h.row !== r.id) continue;
+      const [a, z] = holeRegion(h)[d];
+      const inside = delta < 0 && a >= band[0] - EPS && z <= band[1] + EPS;
+      if (inside) continue;
+      const place = side([a, z]);
+      if (place === 'crosses') return null;
+      const at = r.station + h.index * r.pitch;
+      kept.push(at + ((place === 'near') === moves ? delta : 0));
+    }
+    if (kept.length === 0) return null;
+    const first = Math.min(...kept);
+    const last = Math.max(...kept);
+    const steps = Math.round((last - first) / r.pitch);
+    for (const v of kept) { const j = Math.round((v - first) / r.pitch); if (Math.abs(first + j * r.pitch - v) > EPS) return 'pitch'; }
+    if (steps + 1 > HOLE_COUNT_MAX) return 'cap';
+    return { ...r, station: first, count: steps + 1 };
+  }
+
   // Hole rows: the pitch can't stretch (S2). A row's span is every bore's box (`holeRegion`), so a row bored into the
   // end face that moves is far and keeps its numbers (`rebaseHoles` never shifts a `face === d` row).
   // Every hole once, a cam-paired hole's stored point dropped (pointed bottoms spec §6: judged flat).
@@ -141,8 +170,18 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
     }
     return side([lo, hi]);
   });
-  if (rowSide.includes('crosses')) return refuse(crosses(name, 'hole row'));
+  // fu 546 (stretch hole rows design R1–R3): a crossing row along `d` whose every bore lies on one side of the band is re-laid at
+  // its pitch, each hole kept in the wood; one with a bore across the band, or not along `d`, still refuses.
+  const relaid = b.holes.map((r, i) => (rowSide[i] === 'crosses' ? relay(r) : null));
+  for (const [i, x] of relaid.entries()) {
+    if (rowSide[i] !== 'crosses') continue;
+    if (x === null) return refuse(crosses(name, 'hole row'));
+    if (x === 'pitch') return refuse(offPitch(name, b.holes[i]!.pitch, units));
+    if (x === 'cap') return refuse(rowTooLong(name, HOLE_COUNT_MAX));
+  }
   const holes = sameList(b.holes, (r, i) => {
+    const x = relaid[i];
+    if (x !== null && x !== undefined && x !== 'pitch' && x !== 'cap') return x;
     const tmp = { ...b, holes: [r] };
     rebaseHoles(tmp, d, endFor(rowSide[i] as 'near' | 'far'), delta);
     return tmp.holes[0]!;

@@ -106,9 +106,10 @@ describe('stretchPart: holes', () => {
   it('far row (station 25 from min): station 31', () => {
     expect(ok(run(rail({ holes: [row({ station: 25 })] }), 0, 10, 6)).holes).toEqual([row({ station: 31 })]);
   });
-  it('a row spanning 8–14 crosses', () => {
-    expect(refused(run(rail({ holes: [row({ station: 8, count: 3, pitch: 3 })] }), 0, 10, 6)))
-      .toBe("Rail's hole row crosses the stretch line — move the line.");
+  it('a row spanning 8–14 (pitch 3) the line runs between: re-laid by whole pitches (fu 546), else refused naming the pitch', () => {
+    expect(ok(run(rail({ holes: [row({ station: 8, count: 3, pitch: 3 })] }), 0, 10, 6)).holes).toEqual([row({ station: 8, count: 5, pitch: 3 })]);
+    expect(refused(run(rail({ holes: [row({ station: 8, count: 3, pitch: 3 })] }), 0, 10, 4)))
+      .toBe("Rail's hole row crosses the stretch line — stretch by a whole number of its 3\" pitch, or move the line.");
   });
   it('a row bored into the max end face: the same object', () => {
     const h = row({ face: 'length', from: 'max', depth: 1, along: 'width', station: 1.5, acrossFrom: 'min', inset: 0.375 });
@@ -494,5 +495,66 @@ describe('biscuited miters (biscuits spec §9): a spanning slotted part refuses 
   it('every slot a biscuit slot reads biscuited; mixed names both', () => {
     expect(refused(run(rail({ miterSlots: [{ ...SLOT, biscuit: '10' }] }), 0, 15, 2))).toBe("Rail has biscuited miters, so it can't be stretched — move the line off it.");
     expect(refused(run(rail({ miterSlots: [SLOT, { ...SLOT, id: 's2', biscuit: '10' }] }), 0, 15, 2))).toBe("Rail has splined and biscuited miters, so it can't be stretched — move the line off it.");
+  });
+});
+
+// fu 546 (stretch hole rows design R1–R4): a row along the stretched dimension, the line between two of its bores, re-laid at its
+// pitch: every hole keeps its place in the wood (near fixed, far moving with the far end), the gap filled or closed by whole pitches.
+describe('stretchPart: a hole row re-laid at its pitch (fu 546)', () => {
+  const pins = (o: Partial<HoleRow> = {}) => row({ id: 'p', station: 3, count: 5, pitch: 2, ...o }); // u 3, 5, 7, 9, 11
+  /** Each bore's centre on the part's length, in the world (X; the rails here sit at x 0). */
+  const centres = (b: Board) => holeInstances(b, b.holes[0]!).map((h) => { const s = spanToWorldOffset(b, 0, holeRegion(h).length); return (s[0] + s[1]) / 2 + b.position[0]; }).sort((a, c) => a - c);
+  it('grow 6 (three pitches) at line 10: count 8, station kept; the far hole lands at u 17', () => {
+    const r = ok(run(rail({ holes: [pins()] }), 0, 10, 6));
+    expect(r.holes).toEqual([pins({ count: 8 })]);
+    expect(centres(r)).toEqual([3, 5, 7, 9, 11, 13, 15, 17]);
+  });
+  it('stored from the moving end (alongFrom max, station 19: u 11 … 3): count 8, station kept', () => {
+    const r = ok(run(rail({ holes: [pins({ alongFrom: 'max', station: 19 })] }), 0, 10, 6));
+    expect(r.holes).toEqual([pins({ alongFrom: 'max', station: 19, count: 8 })]);
+  });
+  it('shrink 4 (two pitches) at line 10, band [10, 14] holding the bores at 11 and 13: count 6, station kept', () => {
+    const r = ok(run(rail({ holes: [pins({ count: 8 })] }), 0, 10, -4)); // u 3 … 17
+    expect(r.holes).toEqual([pins({ count: 6 })]); // u 3 … 13: 15 and 17 moved to 11 and 13
+  });
+  it('a shrink that removes a row\'s last bores: count 4, the near ones kept', () => {
+    const r = ok(run(rail({ holes: [pins()] }), 0, 10, -4)); // band [10, 14] holds only u 11
+    expect(r.holes).toEqual([pins({ count: 4 })]);
+  });
+  it('a shrink that removes a row\'s FIRST bores, stored from the fixed end: the first far bore becomes the station', () => {
+    // u 11 … 19 (station 11, count 5); band [10, 14] holds 11 and 13; 15, 17, 19 move to 11, 13, 15
+    const r = ok(run(rail({ holes: [pins({ station: 11 })] }), 0, 10, -4));
+    expect(r.holes).toEqual([pins({ station: 11, count: 3 })]);
+  });
+  it('a turned part (rotation 180: its min end moves): re-laid the same, in its own frame', () => {
+    const near = pins({ station: 11, count: 5 }); // u 11 … 19, world 19 … 11 on a 30-long part turned 180 (world = 30 − u)
+    const b = { ...chiralPart('flat'), rotation: 180 as const, position: [0, 0, 0] as [number, number, number], cuts: [], holes: [near] };
+    const L = b.length;
+    const r = ok(run(b, 0, L - 14, 4)); // the line between world 13 and 15 (u 17 and 15)
+    const w = centres;
+    expect(w(r)).toEqual([...w(b).filter((x) => x < L - 14), ...w(b).filter((x) => x > L - 14).map((x) => x + 4), L - 14 + 1, L - 14 + 3].sort((a, c) => a - c));
+    expect(r.holes[0]!.count).toBe(7);
+  });
+  it('a stretch that is not a whole number of pitches: refused, the pitch named', () => {
+    expect(refused(run(rail({ holes: [pins()] }), 0, 10, 5)))
+      .toBe("Rail's hole row crosses the stretch line — stretch by a whole number of its 2\" pitch, or move the line.");
+  });
+  it('a re-lay past HOLE_COUNT_MAX refuses (the loader would drop the row); one landing exactly on it passes (fu 546 review)', () => {
+    const fine = (count: number) => pins({ station: 1, count, pitch: 1 / 16, diameter: 1 / 32 }); // u 1, 1 1/16, …
+    const at = 7.28125; // between the bores at 7 1/4 and 7 5/16
+    expect(refused(run(rail({ length: 40, holes: [fine(500)] }), 0, at, 1 / 4))).toBe("Rail's hole row would have more than 500 holes — stretch it less, or move the line.");
+    expect(ok(run(rail({ length: 40, holes: [fine(496)] }), 0, at, 1 / 4)).holes[0]!.count).toBe(500);
+  });
+  it('a metric pitch an imperial fraction cannot reach is named in millimetres too (fu 546 review)', () => {
+    const mm32 = 32 / 25.4;
+    expect(refused(run(rail({ length: 40, holes: [pins({ station: 3, count: 5, pitch: mm32 })] }), 0, 3 + 1.5 * mm32, 1)))
+      .toBe("Rail's hole row crosses the stretch line — stretch by a whole number of its 1-1/4\" (32 mm) pitch, or move the line.");
+  });
+  it('a line through a bore: the old sentence (only moving the line helps)', () => {
+    expect(refused(run(rail({ holes: [pins()] }), 0, 9, 6))).toBe("Rail's hole row crosses the stretch line — move the line.");
+  });
+  it('a row ACROSS the stretched dimension whose bores the line cuts: the old sentence', () => {
+    expect(refused(run(rail({ holes: [pins({ along: 'width', station: 0.5, count: 2, pitch: 1, alongFrom: 'min', inset: 10, acrossFrom: 'min', face: 'thickness' })] }), 0, 10, 6)))
+      .toBe("Rail's hole row crosses the stretch line — move the line.");
   });
 });
