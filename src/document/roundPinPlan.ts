@@ -594,7 +594,42 @@ function repinOne(doc: SloydDocument, legId: string, tenonId: string, spec: Roun
     const side = roundPinSides(doc, legId, tenonId, spec).find((x) => x.across === spec.across && x.from === spec.from);
     next = roundPinPlan(doc, legId, tenonId, { ...spec, depth: side?.stoppedLength });
   }
+  if (pinned(next) && !keepsPinned(doc, next)) {
+    // fu 1127: a closure re-pin (linked legs share one pin) re-plans every member row's stop from the target's bearing, so a
+    // partner that read pinned and did not move can come back 1/16" off its stored depth (a snap), which `keepsPinned` refuses.
+    // Its own stored depth put back, re-judged: the partner keeps its pin, the target its new stop.
+    const kept = keptDepths(doc, next);
+    if (kept !== next && pinned(kept) && keepsPinned(doc, kept)) return kept;
+  }
   return pinned(next) && keepsPinned(doc, next) ? next : null;
+}
+
+/** fu 1127: `next` with every socket row whose joint read pinned or drawbored in `doc` given back its stored `pinDepth` there (a
+ *  row with no stored depth, or one not pinned going in, is `next`'s). Returns `next` itself when no depth differs. */
+function keptDepths(doc: SloydDocument, next: SloydDocument): SloydDocument {
+  const w = worldParts(doc);
+  const held = new Map<string, number>();
+  for (const j of tenonJoints(flatDocument(doc))) {
+    const a = w[j.a]!, b = w[j.b]!;
+    const t = tenonsOf(a).find((x) => x.id === j.tenon), r = b.holes.find((x) => x.id === j.row);
+    if (!t || !r || r.pinDepth === undefined) continue;
+    const p = roundPin(a, t, b, r);
+    if (p !== null && (p.state === 'pinned' || p.state === 'drawbored')) held.set(b.id + '\x00' + r.id, r.pinDepth);
+  }
+  let changed = false;
+  const out = mapWorld(next, (ws) => ws.map((b) => {
+    let touched = false;
+    const holes = b.holes.map((r) => {
+      const d = held.get(b.id + '\x00' + r.id);
+      if (d === undefined || r.pinDepth === undefined || r.pinDepth === d) return r;
+      touched = true;
+      return { ...r, pinDepth: d };
+    });
+    if (!touched) return b;
+    changed = true;
+    return { ...b, holes };
+  }));
+  return changed ? out : next;
 }
 
 /** fu 1120 (c) D4 (leg turns spec): every joint that reads pinned or drawbored in `doc` reads the same in `next`: its state, its
