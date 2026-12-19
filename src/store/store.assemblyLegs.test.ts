@@ -4,7 +4,7 @@ import { flatDocument } from '../document/document';
 import { worldParts } from '../document/tree';
 import { mapWorld } from '../document/treeEdit';
 import { stoolDocument } from '../document/stoolFixture';
-import { isSocketOf, partAxis, socketPlan, staleSocketOf } from '../document/legSockets';
+import { isSocketOf, socketPlan, staleSocketOf } from '../document/legSockets';
 import { builtTenons, tenonsOf } from '../document/roundTenons';
 import { socketPinFarWall } from '../document/socketPins';
 import { roundPin, tenonJoints } from '../document/tenonJoints';
@@ -13,8 +13,6 @@ import { turnInstance, setMirrored } from '../document/treeOps';
 import { useStore } from './store';
 import { partsBounds } from '../document/worldBounds';
 import { axisFrame } from '../document/geometry';
-import { pivotKeptPosition, worldSlopes } from '../document/lean';
-import { turnRefusal } from '../document/document';
 
 const LEGS = ['Front right', 'Front left', 'Back left', 'Back right'];
 const world = (doc: SloydDocument) => worldParts(doc);
@@ -48,7 +46,6 @@ const socketed = (doc: SloydDocument, n: string) => {
   const seat = seatOf(doc), leg = legNamed(doc, n);
   return seat.holes.some((r) => isSocketOf(seat, r, leg)) && staleSocketOf(seat, leg) === null;
 };
-const seatId = () => seatOf(s().doc).id;
 
 /** Every leg's pin keys on both halves: its tenon's and its socket row's (the row it is seated in now). */
 const pinsOf = (doc: SloydDocument, n: string) => {
@@ -85,18 +82,7 @@ function distinctPins(): SloydDocument {
 
 const views = (d: SloydDocument) => JSON.stringify(pinView(d));
 function unlinkedPins(): SloydDocument { load(distinctPins()); s().unlinkBoards([legNamed(s().doc, 'Front right').id]); load(s().doc); return s().doc; }
-const near = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]!) <= 1e-9);
-const axisOf = (d: SloydDocument, n: string) => { const a = partAxis(legNamed(d, n)); return [...a.p, ...a.u]; };
 
-const FR_ID = (d: SloydDocument) => legNamed(d, 'Front right').id;
-const pinKeysOf = (d: SloydDocument, n: string) => JSON.stringify(pinsOf(d, n));
-/** Every leg seated in one current socket, every pinned joint still pinned, every pin where it was (place and world side). */
-function carried(d0: SloydDocument, d1: SloydDocument) {
-  expect(LEGS.map((n) => [n, socketed(d1, n)])).toEqual(LEGS.map((n) => [n, true]));
-  expect(byStateAll(d1)).toEqual(byStateAll(d0));
-  expect(views(d1)).toBe(views(d0));
-  expect(seatOf(d1).holes.length).toBe(seatOf(d0).holes.length);
-}
 
 /**
  * fu 1120 (c) residue (`docs/superpowers/specs/2026-12-19-sloyd-assembly-legs-design.md`): an assembly's turn or mirror of LEGS
