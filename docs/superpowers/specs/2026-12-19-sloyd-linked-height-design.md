@@ -73,6 +73,7 @@ followed as today. Named with the copies that share it, the first refused target
 
 ## Non-goals (record-only)
 
+- (Superseded for the Move tool, `moveGroupTo`, Align and spacing by fu 1126: `2026-12-19-sloyd-linked-moves-design.md`.)
 - **The other paths that can move one linked leg apart from its copy** (the Move tool's snap commit and `moveGroupTo`, Align and
   space evenly): they have no field to show a sentence in, and a silent refusal reads as a broken tool. They stay as today: the move
   is written, the leg is stale, and Bore leg sockets then says fu 1123's words. (A gizmo drag is a gesture and is not followed at
