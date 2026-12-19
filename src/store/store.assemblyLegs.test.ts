@@ -213,3 +213,48 @@ describe('T7: legs outside the group keep their pins (D4)', () => {
     expect(JSON.stringify(pinView(d1).slice(2))).toBe(JSON.stringify(pinView(d0).slice(2)));
   });
 });
+
+describe('T8: a group whose carried legs would leave one off the seat: only the op is written (D2, review finding 2)', () => {
+  for (const [stool, make] of STOOLS) for (const r of [90, 270] as const) {
+    it(`${stool}, front pair ${r}°`, () => {
+      const { doc: d0, path } = grouped(make(), GROUPS['front pair']!);
+      const plain = turnInstance(d0, path, r);
+      s().turnAssembly(path, r);
+      expect(JSON.stringify(seatOf(s().doc).holes)).toBe(JSON.stringify(seatOf(plain).holes));
+      expect(tenonsAll(s().doc)).toBe(tenonsAll(plain));
+    });
+  }
+});
+
+/** The stool without Back right: Front left's pin is its own, and a far face is free (review finding 4). */
+function threeLegs(make: () => SloydDocument): SloydDocument {
+  load(make());
+  s().deleteBoards([legNamed(s().doc, 'Back right').id]);
+  const d = s().doc;
+  load(d);
+  return d;
+}
+const THREE = ['Front right', 'Front left', 'Back left'];
+const sidesOf = (d: SloydDocument, names: string[]) => names.map((n) => [n, pinWorldSide(d, n)]);
+
+describe('T9: a mirror keeps each pin on its world side where it can (the row\'s own side first; review finding 4)', () => {
+  for (const [stool, make] of STOOLS) {
+    it(`${stool}, no Back right, the front pair mirrored: pinned, every pin's world side as before`, () => {
+      const { doc: d0, path } = grouped(threeLegs(make), GROUPS['front pair']!);
+      s().mirrorAssembly(path, true);
+      const d1 = s().doc;
+      expect(THREE.map((n) => socketed(d1, n))).toEqual([true, true, true]);
+      expect(allPinned(d1).every((st) => st === 'pinned')).toBe(true);
+      expect(sidesOf(d1, THREE)).toEqual(sidesOf(d0, THREE));
+    });
+  }
+});
+
+describe('T10: legs bored without tenons are carried too (review finding 3)', () => {
+  for (const r of [90, 270] as const) it(`all four ${r}°: every leg in a current socket, no button`, () => {
+    const { path } = grouped(bore(stoolDocument(), 1, false), LEGS);
+    s().turnAssembly(path, r);
+    expect(LEGS.map((n) => [n, socketed(s().doc, n)])).toEqual(LEGS.map((n) => [n, true]));
+    expect(s().past.length).toBe(1);
+  });
+});
