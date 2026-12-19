@@ -159,7 +159,7 @@ export function stretchPlan(
   const counts = placementsOf(doc);
   const now = worldParts(after);
   if (now.length !== world.length) throw new Error(`stretchPlan: ${world.length} parts in, ${now.length} out`);
-  let linkSuspect = false;
+  let linkSuspect: Board | null = null;
   for (const b of now) {
     const before = byId.get(b.id);
     if (!before) throw new Error(`stretchPlan: occurrence ${b.id} appeared`);
@@ -170,7 +170,7 @@ export function stretchPlan(
       if (inst && (counts.get(inst.definition) ?? 0) >= 2) return { refused: copiesDiffer(inst.name) };
     }
     if (typeof before.shape !== 'string') throw new Error(`stretchPlan: ${b.id} lowered unexpectedly`);
-    linkSuspect = true;
+    linkSuspect ??= before;
   }
 
   // The links post-condition (cornerPlan's own): every Shape with two or more storage keys keeps all its users.
@@ -185,7 +185,17 @@ export function stretchPlan(
     const other = users.find((u) => shapeOf(u.id) !== shapeOf(first.id));
     if (other) return { refused: linkDiffers(partAt(doc, first.id)!.name, partAt(doc, other.id)!.name) };
   }
-  if (linkSuspect) throw new Error('stretchPlan: a shaped part lowered unexpectedly, its links intact');
+  if (linkSuspect) {
+    // fu 547 residue (review): users of one Shape whose box joints re-lay differently (a user mirrored along J at the same turn,
+    // an asymmetric new layout; `boxJointPlan` refuses the same layout with `boxLinkedDisagree`). The write-back kept the Shape,
+    // so the link post-condition above passes; refused here as a link the stretch changes differently, never split.
+    const users = world.filter((w) => w.shape === linkSuspect!.shape);
+    const other = users.find((u) => u.id !== linkSuspect!.id);
+    if (other && users.some((u) => grown.has(u.id) && fingerSets(u).length > 0)) {
+      return { refused: linkDiffers(linkSuspect.name, other.name) };
+    }
+    throw new Error('stretchPlan: a shaped part lowered unexpectedly, its links intact');
+  }
 
   // fu 547 R2 (stretch dovetail corners design): a dovetailed corner stretched along its J grows only with every mate
   // (`dovetailPartners`, to its fixed point); the misfit decider does not see a lone one (measured), so this is a rule of its own.
@@ -206,8 +216,10 @@ export function stretchPlan(
 
   // fu 547 residue R3 (stretch box-joint corners design): a box-jointed corner re-laid along its J (`stretchPart`) stays a corner
   // only with its mate re-laid alike. Post-condition over THE pairing (`fingerCorners`, inv 61), keyed by part id and end: every
-  // corner holding a grown part before still pairs after, with the same partner; a re-laid set no corner held before refuses
-  // (an orphan, or a misfit the pairing does not read: re-laying it alone could hide it). Skipped unless a grown part has a set.
+  // corner holding a grown part before still pairs after, with the same partner; a set along J (`dim !== d`) no corner held
+  // before refuses, as every along-J set did before (an orphan, or a misfit the pairing does not read: re-laying it alone could
+  // hide it). A mate that did not grow but is selected (it moved or stayed whole) gets the line sentence, not "select both".
+  // Skipped unless a grown part has a set.
   if (grows.some((path) => fingerSets(byId.get(path)!).length > 0)) {
     const pairs = (boards: readonly Board[]) => {
       const m = new Map<string, string>();
@@ -221,20 +233,21 @@ export function stretchPlan(
     const was = pairs(world);
     const now2 = pairs(now);
     const idOf = (key: string) => key.slice(0, key.lastIndexOf('|'));
+    const chosen = new Set(items);
     for (const path of grows) {
       const before = byId.get(path)!;
-      const afterSets = fingerSets(grown.get(path)!);
+      const d = axisDimensions(before)[k];
       for (const f of fingerSets(before)) {
         const key = `${path}|${f.dim}-${f.end}`;
         const partner = was.get(key);
-        const relaid = afterSets.find((g) => g.dim === f.dim && g.end === f.end)?.layout.length !== f.layout.length;
         if (partner === undefined) {
-          if (relaid) return { refused: boxJointsAcross(before.name) };
+          if (f.dim !== d) return { refused: boxJointsAcross(before.name) };
           continue;
         }
         if (now2.get(key) === partner) continue;
         const mate = idOf(partner);
-        return { refused: grown.has(mate) ? boxJointsAcross(before.name) : boxJointMateStays(before.name, byId.get(mate)!.name) };
+        const across = grown.has(mate) || isCovered(mate, chosen);
+        return { refused: across ? boxJointsAcross(before.name) : boxJointMateStays(before.name, byId.get(mate)!.name) };
       }
     }
   }

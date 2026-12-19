@@ -3,11 +3,13 @@ import type { Board, SloydDocument } from './types';
 import { stretchPlan, type StretchPlan } from './stretch';
 import { boxJointedDrawer } from './stretchFixtures';
 import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
-import { boxJointMisfits, fingerCorners, fingerSets } from './boxJoints';
+import { applyBoxJoints, boxJointMisfits, boxJointPlan, fingerCorners, fingerSets } from './boxJoints';
 import { clippedRegion } from './cuts';
 import { createBoard, createDocument, migrateDocument } from './document';
 import { worldParts } from './tree';
-import { boxJointMateStays, boxJointsAcross, boxJointsOdd, boxJointsTooShort, copiesDiffer } from './stretchText';
+import { sharedOf } from './links';
+import type { Rotation, Shape, ShapedBoard } from './types';
+import { boxJointMateStays, boxJointsAcross, boxJointsOdd, boxJointsTooShort, copiesDiffer, linkDiffers } from './stretchText';
 
 // fu 547 residue (stretch box-joint corners design): a box-jointed corner stretched along its J re-lays its fingers. The ORACLE is
 // the planner: the drawer planned fresh at the new height (`boxJointedDrawer({ h })`, `unevenBoxDrawer({ h })`) cuts exactly the
@@ -156,6 +158,86 @@ describe('stretchPlan: an uneven box-jointed drawer heightened along J (fu 547 r
     expect(p.grows).toEqual(['f']);
     expect(fingerSets(part(p.doc, 'f')).map((s) => s.span)).toEqual([[1, 6.25], [1, 6.25]]);
     expect(corners(p.doc)).toBe(4);
+  });
+});
+
+describe('stretchPlan: linked carcass sides, one mirrored (review, fu 547 residue)', () => {
+  // boxJoints.test.ts' linked carcass: two upright sides linked to one Shape (J = their width = world Z = mirrorDim), a top
+  // between them; the combinations the planner accepts. A mirrored user reads the Shape's J reversed, so re-laid ids and cut
+  // order are counted from the anchor end: every user writes the same Shape (before the fix: the copies check threw).
+  const carcass = (lm: boolean, rm: boolean, rRot: Rotation, h: number) => {
+    const side = (id: string, name: string, x: number, rotation: Rotation) =>
+      createBoard({ id, name, posture: 'upright', rotation, length: 30, width: h, thickness: 0.75, position: [x, 0, 0] });
+    const l = side('l', 'Side left', 0, 90);
+    const r = side('r', 'Side right', 24.75, rRot);
+    const top = createBoard({ id: 't', name: 'Top', posture: 'flat', rotation: 0, length: 24, width: h, thickness: 0.75, position: [0.75, 29.25, 0] });
+    const shape: Shape = { id: 's1', ...sharedOf(l) };
+    const user = (b: Board, mirrored: boolean): ShapedBoard =>
+      ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 's1', ...(mirrored ? { mirrored: true as const } : {}) });
+    return migrateDocument({ ...createDocument('Carcass'), boards: [user(l, lm), user(r, rm), top] as Board[], shapes: [shape] });
+  };
+  const jointed = (lm: boolean, rm: boolean, rRot: Rotation, h: number) => {
+    const doc = carcass(lm, rm, rRot, h);
+    const plan = boxJointPlan(doc, ['l', 'r', 't'], { width: 0.75, swap: false });
+    if (typeof plan === 'string') throw new Error(plan);
+    return applyBoxJoints(doc, plan);
+  };
+  const CASES: [boolean, boolean, Rotation, number][] = [
+    [false, true, 270, 11], [true, true, 90, 11], [false, true, 90, 11.25], [false, true, 270, 10.5], [true, true, 90, 10.5],
+  ];
+  for (const [lm, rm, rRot, h] of CASES) {
+    it(`mirrored ${lm}/${rm}, right turned ${rRot}, ${h}" along J: every height the planner makes, the Shape kept`, () => {
+      const doc = jointed(lm, rm, rRot, h);
+      for (const to of [9.75, 10.5, 11.25, 12, 13.5]) {
+        if (to === h) continue;
+        // A mirrored user at the SAME turn is a Z-reflection: only a symmetric layout (odd count, no odd finger) fits both, as
+        // at Box joint (`boxLinkedDisagree`): 10 1/2 (14) and 12 (16, even) refuse; 13 1/2 (18 fingers) too.
+        if (!lm && rm && rRot === 90 && [10.5, 12, 13.5].includes(to)) {
+          expect(refusal(stretchPlan(doc, ['l', 'r', 't'], 2, to, 5)), `to ${to}`).toBe(linkDiffers('Side left', 'Side right'));
+          continue;
+        }
+        const p = ok(stretchPlan(doc, ['l', 'r', 't'], 2, to, 5));
+        const shapes = ['l', 'r'].map((id) => (p.doc.boards.find((b) => b.id === id) as ShapedBoard).shape);
+        expect(shapes[1], `to ${to}`).toBe(shapes[0]);
+        const fresh = jointed(lm, rm, rRot, to);
+        for (const id of ['l', 'r', 't']) expectSameNotches(part(p.doc, id), part(fresh, id));
+        expect(corners(p.doc)).toBe(2);
+        expect(boxJointMisfits(worldParts(p.doc))).toEqual([]);
+      }
+    });
+  }
+});
+
+describe('stretchPlan: linked mirrored sides whose cut list interleaves a groove among the notches', () => {
+  it('the re-laid notches take the LIST place of the set\'s first cut, so both users write one Shape', () => {
+    const side = (id: string, name: string, x: number, rotation: Rotation) =>
+      createBoard({ id, name, posture: 'upright', rotation, length: 30, width: 11, thickness: 0.75, position: [x, 0, 0] });
+    const l = side('l', 'Side left', 0, 90);
+    const top = createBoard({ id: 't', name: 'Top', posture: 'flat', rotation: 0, length: 24, width: 11, thickness: 0.75, position: [0.75, 29.25, 0] });
+    const user = (id: string, name: string, x: number, rotation: Rotation, mirrored: boolean): ShapedBoard =>
+      ({ id, name, position: [x, 0, 0], rotation, shape: 's1', ...(mirrored ? { mirrored: true as const } : {}) });
+    const doc0 = migrateDocument({ ...createDocument('Carcass'), boards: [user('l', 'Side left', 0, 90, false), user('r', 'Side right', 24.75, 270, true), top] as Board[],
+      shapes: [{ id: 's1', ...sharedOf(l) }] });
+    const plan = boxJointPlan(doc0, ['l', 'r', 't'], { width: 0.75, swap: false });
+    if (typeof plan === 'string') throw new Error(plan);
+    const jointed = applyBoxJoints(doc0, plan);
+    // A groove along the length, stopped 5 from each end (no corner zone), put third in the Shape's list.
+    const groove = { id: 'g', face: 'thickness' as const, from: 'max' as const, across: 'length' as const, offset: 1, width: 0.25, depth: 0.25, stopMin: 5, stopMax: 5 };
+    const shape = jointed.shapes[0]!;
+    const doc = { ...jointed, shapes: [{ ...shape, cuts: [...shape.cuts.slice(0, 3), groove, ...shape.cuts.slice(3)] }] };
+    expect(fingerSets(part(doc, 'l')).length).toBe(1);
+    const p = ok(stretchPlan(doc, ['l', 'r', 't'], 2, 12, 5));
+    expect(corners(p.doc)).toBe(2);
+    const shapes = ['l', 'r'].map((id) => (p.doc.boards.find((b) => b.id === id) as ShapedBoard).shape);
+    expect(shapes[1]).toBe(shapes[0]);
+  });
+});
+
+describe('stretchPlan: a selected mate that moves whole (review, fu 547 residue)', () => {
+  it('an uneven Front with plain wood only below, the line under the sides: the line sentence, not "select both"', () => {
+    // The Front's margin reads as a finger (pass 1, UC-SD5), so its whole-J set is re-laid and the corner no longer pairs.
+    const doc = unevenBoxDrawer({ below: 0.5, above: 0 });
+    expect(refusal(stretchPlan(doc, IDS, 1, 6.5, -0.4))).toBe(boxJointsAcross('Front'));
   });
 });
 

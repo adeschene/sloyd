@@ -20,6 +20,7 @@ import { dovetailFaults, dovetailZones } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { fingerSets, relaidFingerCuts } from './boxJoints';
 import { leans } from './lean';
+import { mirrorDim } from './frames';
 import { axisDimensions, endFacing, fromWorldOffset } from './geometry';
 import { partBounds } from './worldBounds';
 import {
@@ -104,11 +105,14 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
     const span: [number, number] = f.span ?? [0, b[d]];
     if (side(span) !== 'crosses') continue;
     if (sets.some((g) => g.dim === d) || band[0] < span[0] - EPS || band[1] > span[1] + EPS) return refuse(boxJointsAcross(name));
-    const out = relaidFingerCuts(f, f.layout.length + delta, far);
+    // Ids counted from the STORED J min: a user mirrored along J (inv 44, by the flag) reads it at its part-local max.
+    const out = relaidFingerCuts(f, f.layout.length + delta, far, b.mirrored && mirrorDim(b) === d ? 'max' : 'min');
     if (out === 'short') return refuse(boxJointsTooShort(name));
     if (out === 'even') return refuse(boxJointsOdd(name));
-    relaidSets.set(f.cutIds[0]!, out);
-    for (const id of f.cutIds.slice(1)) relaidSets.set(id, []);
+    // The new notches take the place of the set's first cut in LIST order (frame-free: a mirrored linked user's part-local
+    // order is reversed, its list order is the Shape's).
+    const first = b.cuts.find((c) => f.cutIds.includes(c.id))!.id;
+    for (const id of f.cutIds) relaidSets.set(id, id === first ? out : []);
   }
   const dovetails = dovetailsOf(b);
   if (dovetails.length > 0) {

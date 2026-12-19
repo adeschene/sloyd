@@ -380,9 +380,10 @@ describe('stretchPart: dovetails and box joints', () => {
     expect(refused(run(boxed(), 0, 28, -1.5))).toBe('Rail has box joints across the stretch line — move the line.');
   });
   it('box joints: d is J (fu 547 residue R1): the set re-laid over the grown width, its finger at the far (+Z) edge kept', () => {
-    // 5 → 6 wide: six 1-wide segments, a finger at the max edge, so notches at [0, 1], [2, 3], [4, 5]; ids n1, n2, then n2~1.
+    // 5 → 6 wide: six 1-wide segments, a finger at the max edge, so notches at [0, 1], [2, 3], [4, 5].
     const r = ok(run(boxed(), 2, 2.5, 1));
     expect(r.width).toBe(6);
+    // Ids and order counted from the stored J min (the rail is not mirrored): n1, n2, then the added n2~1.
     expect(r.cuts.map((c) => [c.id, ...cutRegion(r, c).width])).toEqual([['n1', 0, 1], ['n2', 2, 3], ['n2~1', 4, 5]]);
     expect(fingerSets(r).map((f) => [f.layout.count, f.fingerAtMin])).toEqual([[6, false]]);
   });

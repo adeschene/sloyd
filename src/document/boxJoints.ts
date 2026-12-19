@@ -105,12 +105,13 @@ export function notchCuts(
  * end and where its span starts (`span[0]`, or 0); its odd finger stays at the end it is at, full fingers starting from the
  * other end, the finger-or-notch state there kept (with no odd finger, from `start`: the caller passes the planner's start edge,
  * J's world max). Both parts of a corner stretched together re-lay from the same world end with the same layout, so they stay
- * exact complements (the caller confirms it: `stretchPlan`'s pairing post-condition). Ids: the set's own, in segment order; an
- * added notch takes `<the last id>~<n>`, so the result is a pure function of the part (the preview and the action, and every
+ * exact complements (the caller confirms it: `stretchPlan`'s pairing post-condition). Ids: the set's own, counted from `idsFrom`
+ * (the stored board's J min, read through the mirror flag by the caller); an added notch takes `<the id farthest from it>~<n>`;
+ * the cuts are returned in that order too, so the result is a pure function of the part (the preview and the action, and every
  * occurrence of one storage, agree). `'short'` when the new layout has fewer than five fingers; `'even'` when a set read over a
  * `span` (an uneven corner's taller part, notched at both edges) would get an even count.
  */
-export function relaidFingerCuts(set: FingerSet, length: number, start: CutFrom): Cut[] | 'short' | 'even' {
+export function relaidFingerCuts(set: FingerSet, length: number, start: CutFrom, idsFrom: CutFrom = 'min'): Cut[] | 'short' | 'even' {
   const layout = fingerLayout(length, set.layout.width);
   if (!layout) return 'short';
   if (set.span && layout.count % 2 === 0) return 'even';
@@ -119,10 +120,14 @@ export function relaidFingerCuts(set: FingerSet, length: number, start: CutFrom)
   const fingerAtAnchor = anchor === 'min' ? set.fingerAtMin : fingerAtMaxOf(was, set.fingerAtMin);
   const fingerAtMin = anchor === 'min' ? fingerAtAnchor : fingerAtMaxOf(layout.count, fingerAtAnchor);
   const notches = Math.floor((layout.count - (fingerAtMin ? 1 : 0) + 1) / 2);
-  const last = set.cutIds[set.cutIds.length - 1]!;
-  const ids = Array.from({ length: notches }, (_, i) => set.cutIds[i] ?? `${last}~${i - set.cutIds.length + 1}`);
+  // Ids and order are counted from `idsFrom`: the caller passes the end that is the STORED board's J min (a linked user mirrored
+  // along J reads the Shape's J reversed, review of fu 547 residue), so every user of one Shape writes the same cuts in the same order.
+  const flip = <T,>(xs: readonly T[]): T[] => (idsFrom === 'min' ? [...xs] : [...xs].reverse());
+  const old = flip(set.cutIds);
+  const last = old[old.length - 1]!;
+  const ids = Array.from({ length: notches }, (_, i) => old[i] ?? `${last}~${i - old.length + 1}`);
   const along = positionAxisOf(set.dim, 'thickness');
-  return notchCuts(layout, fingerAtMin, flipEnd(anchor), set.dim, set.end, along, set.depth, ids, set.span?.[0] ?? 0);
+  return flip(notchCuts(layout, fingerAtMin, flipEnd(anchor), set.dim, set.end, along, set.depth, flip(ids), set.span?.[0] ?? 0));
 }
 
 /** A recognised box joint at one end of one dimension (§5.1). `layout` is rebuilt from what was read; `fingerAtMin`
