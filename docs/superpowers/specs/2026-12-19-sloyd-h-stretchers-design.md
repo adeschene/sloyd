@@ -1,6 +1,7 @@
 # H stretchers: a rung between two rungs (fu 476) — design
 
-Status: DRAFT 2026-12-19. The user asked Claude to pick a feature-sized follow-up and "use your best judgement when it comes
+Status: APPROVED as Claude's call 2026-12-19 (under "use your best judgement"); reviewed by the advisor (support probed:
+a hand-built middle rung on the square stool seats both ends and checks clean). The user asked Claude to pick a feature-sized follow-up and "use your best judgement when it comes
 to questions, and build it", so every decision below is **Claude's call** (recorded as such, with its reason). No schema change.
 
 ## 1. What and why
@@ -56,15 +57,35 @@ lengths along the SAME world axis `j` (X or Z), in the same container. The middl
 stays upright-only.
 
 ### 4.2 The line (`railLine`)
-- Station `c` on `j`: Add uses the middle of the two rails' common span along `j` (their world extents' overlap);
-  Fit again uses the rung's current axis coordinate on `j`. No common span longer than the rung's section refuses
-  (`<A> and <B> don't overlap enough for a rung between them.`).
+- Station `c` on `j`: Add uses the middle of the two rails' common SHOULDER span along `j` (each rail's span between its
+  two tenons' shoulders, never its world extents: a round tenon lies inside `Board.length`, inside a leg). A common span
+  no longer than the rung's section refuses (`<A> and <B> don't overlap enough for a rung between them.`). Fit again uses
+  the rung's current axis coordinate on `j`, and refuses when the rung's section no longer lies inside both shoulder spans
+  (`<Rung> has moved past the shoulders of <A> or <B> — move it back between them.`), so a socket is never bored into a
+  rail's tenon.
 - Axis points: `p_i` = (`k`: rail `i`'s axis coordinate, i.e. its vertical centre plane; `j`: `c`; `Y`: `h`). They must differ on
   `k` by more than 1e-6 (else not parallel-and-apart: `STRETCHER_RAILS_NOT_PARALLEL`, below). The line is exactly
   axis-aligned by construction, so the sockets seat at 1e-9 as today.
 - Reach is `fitOn`'s, unchanged: the section must lie on each rail's entry face with the tip inside (T1a), else
   `<Rail> doesn't reach that height.`
 - Rails not along one world axis: `These rungs aren't parallel — a middle stretcher runs straight across between two parallel rungs.`
+
+### 4.2a Every place a line is built (the dispatch)
+`rungLine` (where a LEG's axis crosses `y = h`) has no answer on a level rail, so every stretcher caller goes through ONE
+dispatch, `lineBetween(holders, h, station?)`: two upright holders → `rungLine` (unchanged); two rails → `railLine`.
+Callers: `plan` (and `defaultHeight` through it, which for rails returns the mean height without stepping),
+`stretcherEnds` (and `mouthAt` under it: the fu 479 depth fields), `refitPlan`. Add apron's two `rungLine` calls
+(`aprons.ts`) are untouched.
+
+### 4.2b Linked side rungs (Claude's call, measured 2026-12-19)
+A rail's holes are shared with every user of its storage target (a Shape, inv 45, or one definition's part placed twice,
+`holesKey`). When the two rails SHARE one target, rail A's socket appears on B where A's local face is, and B's on A:
+- if the second end's planned tenon is SEATED in the row the first end just bored (B is the mate turned to face A), the row
+  is reused, as Add stretcher reuses a linked leg's row today;
+- otherwise (B faces the same way as A, so the shared row lands on B's OUTER face) the whole action refuses with its own
+  sentence, `<A> and <B> are linked, so each would get the other's socket on its outer face — unlink them first.`,
+  rather than the misleading `meets-hole` advice two half-depth sockets from opposite faces would give.
+A rail linked to a THIRD part gets the existing link note (`<part> got this socket too, through its link.`).
 
 ### 4.3 The fit, tenons, sockets
 Unchanged (`fitOn`, `socketFor`): each tip wants the rail's centre plane (or a typed depth from its mouth, fu 479); the stock
@@ -79,8 +100,11 @@ rungs at one height). No stagger loop (`defaultHeight`'s stepping is for two run
 `rungLegAt` keeps its upright scan first, unchanged. Only when no upright part is met does it scan for a RAIL: a part
 `stretcherOf` finds (legs kind), unleaned, its length along the world axis PERPENDICULAR to the rung's, whose bodies the
 tenon's centre segment meets by more than `TOUCH` (the same `bodySpans` measure). `stretcherOf` then requires both ends of
-one kind (two legs or two rails); mixed is not a stretcher. A rail's own `stretcherOf` needs upright legs, so the recursion
-is one level deep.
+one kind (two legs or two rails); mixed is not a stretcher. The rail test calls the LEGS-ONLY finder
+(`legsStretcherOf`: today's `stretcherOf` body), never `stretcherOf`, so the recursion is one level deep by construction.
+The rail scan pre-filters: the rung has a tenon pair and a level axis, the candidate a level axis perpendicular to it.
+Before merge, a read-only sweep of the dev profile's projects compares the old and new finders over every part
+(the fu 1122 (b) precedent): any part newly found is recorded.
 
 ### 4.5 Fit again
 `refitPlan` re-plans a rails-kind member through `railLine` at its height and its current station; everything after the line
