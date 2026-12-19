@@ -2875,6 +2875,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Shared with Add apron (inv 66):** `rungLine` (the apron passes its own not-square sentence), `legRefusal` (its own mirrored-copy
       sentence), `bodySpans`, `floorToGrid`, `holesKey`, `rowsAgree` and `legsByTarget` (the ONE per-storage-target grouping of a plan's
       `legs`) are exported for it; a stretcher's results are byte for byte as before.
+    - **A middle rung (H stretchers, fu 476, 2026-12-19, no schema change; spec `2026-12-19-sloyd-h-stretchers-design.md`)** is the
+      same planner between two RAILS (`railsPair`: two unleaned, level parts each found as a stretcher between upright legs by
+      `legsStretcherOf`, never `stretcherOf`, so the recursion is one level deep by construction). Only the LINE differs: every
+      stretcher caller (`plan`, `defaultHeight`, `stretcherEnds`, `refitPlan`) goes through ONE dispatch, `lineBetween` — two
+      rails → `railLine` (level at the height, square to the rails, each axis point in its rail's vertical centre plane, the station
+      the middle of the rails' common SHOULDER span on Add, the rung's own on Fit, which refuses a section past either span),
+      anything else → `rungLine`, unchanged and still Add apron's alone. `stretcherOf` is `legsStretcherOf` (the upright-first
+      finder, unchanged) else `railsStretcherOf`: both tenons in two different rails (`railAt`, square to the rung) and NEITHER
+      in an upright part — a rung of one kind or the other, never mixed. Two rails sharing one holes storage target whose shared
+      row would land on the second rail's outer face refuse with their own words (`stretcherRailsLinked`). A re-fit of a rail
+      does not carry its middle rung (no cascade: it reads stale and has its own Fit).
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they are
     each other's inverse** (box joints, dovetails chunk 1; NO schema change; spec `2026-10-26-sloyd-box-joints-design.md` and its

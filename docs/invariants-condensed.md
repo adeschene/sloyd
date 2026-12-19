@@ -318,7 +318,9 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     nothing about one is stored but a TYPED tenon depth** (a stretcher-free project is byte for
     byte as before; inv 39 (d) holds it). Its legs are FOUND every time. Its axis is EXACTLY axis-aligned; `L` and `S` round DOWN to
     the grid, socket depth UP to `tenonStep` (a typed depth bored EXACT); any socket fault refuses the WHOLE action, judged without the cam-pair exemption. Every refusal before `edit()`; ONE undo
-    entry, none for a fitted rung's Fit. Fit re-fits the CLOSURE (every shape-mate too).
+    entry, none for a fitted rung's Fit. Fit re-fits the CLOSURE (every shape-mate too). A MIDDLE rung (H, fu 476) is the same planner
+    between two RAILS (`railsPair`, rails found by `legsStretcherOf` only): ONE line dispatch `lineBetween` (`railLine` / `rungLine`,
+    the latter unchanged and Add apron's); `stretcherOf` finds one kind or the other, never mixed; station from SHOULDER spans.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they
     are each other's inverse** (box-joint-free is byte for byte as before). The recogniser reads SHAPE.

@@ -8026,6 +8026,7 @@ posture, or a lean-like placement for a flat part), and its sockets would enter 
 joins two level rungs, its sockets bored across a rung's section, its length from the two rungs' faces (no leaning axis to cross).
 `rungLegAt` finds only upright legs, so the middle rung would never be found as a stretcher either.
 **Status:** open (feature-sized; needs a spec).
+**Status:** BUILT 2026-12-19 on branch `h-stretchers-476` (Claude's pick under "choose a feature-sized task … use your best judgement … and build it"; spec `docs/superpowers/specs/2026-12-19-sloyd-h-stretchers-design.md`, every decision Claude's call): with two parallel stretchers selected, the Stretcher section adds a middle rung between them (centred on their common shoulder span, at their mean height), found again, depth fields and Fit again as any stretcher; no schema change (inv 60 amended). NOT merged, NOT deployed. Residue (record-only): no cascade (a rail's Fit leaves its middle rung stale); a typed station; a middle rung between non-stretcher rails; non-parallel rails; the rail scan's perpendicular pre-filter is not pinned by a red test; the new sentences to the next copy review.
 
 **477. Round (turned) rung stock (spec §2, §5.3, §11).** The rung is square stock (Sloyd's parts are boxes) with round tenons, so
 its square shoulder meets a leaning leg at one corner and stands off it at the others (the readout's `shoulder gap up to <g>`,
