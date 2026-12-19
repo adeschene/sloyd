@@ -15,6 +15,7 @@ import { dot, sub } from './vec';
 import { socketPinFaultText } from './holeText';
 import { roundPinDrawBound, ROUND_PIN_NOT_SEATED, ROUND_PIN_PEG_NOT_SOLID, ROUND_PIN_SHARED_SOCKET, ROUND_PIN_OBLIQUE_DRAW, ROUND_PIN_REAMED_DRAW, ROUND_PIN_SQUARE, ROUND_PIN_TWO_PLACES, roundPinFaultText, roundPinRefused } from './tenonText';
 import { EPS } from './tolerance';
+import { storageKey } from './treeEdit';
 import { catalogOf } from './materials';
 import { materialKind } from './types';
 
@@ -596,8 +597,9 @@ function repinOne(doc: SloydDocument, legId: string, tenonId: string, spec: Roun
   }
   if (pinned(next) && !keepsPinned(doc, next)) {
     // fu 1127: a closure re-pin (linked legs share one pin) re-plans every member row's stop from the target's bearing, so a
-    // partner that read pinned and did not move can come back 1/16" off its stored depth (a snap), which `keepsPinned` refuses.
-    // Its own stored depth put back, re-judged: the partner keeps its pin, the target its new stop.
+    // partner whose joint reads pinned or drawbored in `doc` (AFTER the edit: one the edit broke reads misaligned and is not kept)
+    // can come back 1/16" off its stored depth (a snap), which `keepsPinned` refuses. Its stored depth put back, re-judged: the
+    // partner keeps its pin, the target its new stop.
     const kept = keptDepths(doc, next);
     if (kept !== next && pinned(kept) && keepsPinned(doc, kept)) return kept;
   }
@@ -605,7 +607,12 @@ function repinOne(doc: SloydDocument, legId: string, tenonId: string, spec: Roun
 }
 
 /** fu 1127: `next` with every socket row whose joint read pinned or drawbored in `doc` given back its stored `pinDepth` there (a
- *  row with no stored depth, or one not pinned going in, is `next`'s). Returns `next` itself when no depth differs. */
+ *  row with no stored depth, or one not pinned going in, is `next`'s). Keyed by where the rows are STORED (`rowsKey`), so every
+ *  world copy of a shared seat gets the same rows (`mapWorld` refuses copies written differently; review finding). Returns `next`
+ *  itself when no depth differs. */
+/** Where a world part's hole rows are stored: its Shape (`holes` is a shared link field, inv 45), else its record. */
+const rowsKey = (doc: SloydDocument, b: Board): string => b.shape ?? storageKey(doc, b.id) ?? b.id;
+
 function keptDepths(doc: SloydDocument, next: SloydDocument): SloydDocument {
   const w = worldParts(doc);
   const held = new Map<string, number>();
@@ -614,13 +621,13 @@ function keptDepths(doc: SloydDocument, next: SloydDocument): SloydDocument {
     const t = tenonsOf(a).find((x) => x.id === j.tenon), r = b.holes.find((x) => x.id === j.row);
     if (!t || !r || r.pinDepth === undefined) continue;
     const p = roundPin(a, t, b, r);
-    if (p !== null && (p.state === 'pinned' || p.state === 'drawbored')) held.set(b.id + '\x00' + r.id, r.pinDepth);
+    if (p !== null && (p.state === 'pinned' || p.state === 'drawbored')) held.set(rowsKey(doc, b) + '\x00' + r.id, r.pinDepth);
   }
   let changed = false;
   const out = mapWorld(next, (ws) => ws.map((b) => {
     let touched = false;
     const holes = b.holes.map((r) => {
-      const d = held.get(b.id + '\x00' + r.id);
+      const d = held.get(rowsKey(next, b) + '\x00' + r.id);
       if (d === undefined || r.pinDepth === undefined || r.pinDepth === d) return r;
       touched = true;
       return { ...r, pinDepth: d };
