@@ -14,9 +14,10 @@ export const stretcherRailsNoOverlap = (a: string, b: string) => `${a} and ${b} 
 /** Fit again on a middle rung moved along its rails past either rail's shoulders. */
 export const stretcherPastShoulders = (rung: string, a: string, b: string) =>
   `${rung} has moved past the shoulders of ${a} or ${b} — move it back between them.`;
-/** The two rails share one storage target and face the same way: each would get the other's socket on its outer face. */
+/** The two rails share one storage target (a link) and one shared socket cannot be where the rung needs it in both: they
+ *  face the same way (it lands on the other's outer face), or the rung is off their middle (a turned twin mirrors it). */
 export const stretcherRailsLinked = (a: string, b: string) =>
-  `${a} and ${b} are linked, so each would get the other's socket on its outer face — unlink them first.`;
+  `${a} and ${b} are linked, so they share their sockets, and one socket can't sit where this rung needs it in both — unlink them first.`;
 
 /** A leg leaning TURNED with a non-zero twist (`leanTwist`): its faces are not square to a rung along the sides (spec
  *  Amended S1). Checked first. */

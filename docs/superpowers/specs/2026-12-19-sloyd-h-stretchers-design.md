@@ -1,6 +1,6 @@
 # H stretchers: a rung between two rungs (fu 476) — design
 
-Status: APPROVED as Claude's call 2026-12-19 (under "use your best judgement"); reviewed by the advisor (support probed:
+Status: BUILT 2026-12-19 on branch `h-stretchers-476` (browser 6/6, `docs/browser-verification-h-stretchers.md`); NOT merged. Amended at build (review): §4.2b's refusal fires whenever one shared row cannot serve both rails (same-facing twins, or a rung off the middle of facing twins, whose turned copy mirrors the row), so its words say exactly that, and Fit again routes its own case to them. APPROVED as Claude's call 2026-12-19 (under "use your best judgement"); reviewed by the advisor (support probed:
 a hand-built middle rung on the square stool seats both ends and checks clean). The user asked Claude to pick a feature-sized follow-up and "use your best judgement when it comes
 to questions, and build it", so every decision below is **Claude's call** (recorded as such, with its reason). No schema change.
 

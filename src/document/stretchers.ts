@@ -1015,7 +1015,13 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
       const key = keyOf(leg, row);
       const by = old ? writer.get(key) : undefined;
       if (by) {
-        if (!rowsAgree(leg.holes.find((r) => r.id === row.id)!, row)) return stretcherClosureDisagrees([nameOf(by.m.rung), nameOf(p.m.rung)]);
+        if (!rowsAgree(leg.holes.find((r) => r.id === row.id)!, row)) {
+          // One middle rung planning one shared row twice: its two rails are linked (H stretchers spec §4.2b).
+          if (by === p && railsPair(world, p.m.found.legs[0], p.m.found.legs[1])) {
+            return stretcherRailsLinked(nameOf(p.m.found.legs[0]), nameOf(p.m.found.legs[1]));
+          }
+          return stretcherClosureDisagrees([nameOf(by.m.rung), nameOf(p.m.rung)]);
+        }
       } else {
         writer.set(key, p);
         if (!firstLeg.has(holesKey(doc, leg))) firstLeg.set(holesKey(doc, leg), leg.id);

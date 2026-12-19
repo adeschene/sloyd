@@ -3,7 +3,7 @@ import { squareStoolDocument } from './stoolFixture';
 import { flatDocument, worldParts } from './tree';
 import { mapWorld } from './treeEdit';
 import {
-  defaultHeight, railsPair, refitPlan, stretcherEnds, stretcherOf, stretcherPlan, type RefitPlan, type StretcherPlan,
+  defaultHeight, railsPair, refitPlan, stretcherEnds, stretcherOf, stretcherPlan, withTenonDepth, type RefitPlan, type StretcherPlan,
 } from './stretchers';
 import { checkDesign, type DesignLimits } from './designCheck';
 import { seatedIn } from './tenonJoints';
@@ -202,5 +202,77 @@ describe('H stretchers: Fit again', () => {
 describe('H stretchers: nothing else changes', () => {
   it('the no-overlap sentence names both rails', () => {
     expect(stretcherRailsNoOverlap('A', 'B')).toBe("A and B don't overlap enough for a rung between them.");
+  });
+});
+
+describe('H stretchers: review follow-ups', () => {
+  /** The side rails linked (one Shape), Right side turned 270 so its local faces mirror Left side's: facing each other. */
+  function facingLinked() {
+    const s = sides();
+    const turned = mapWorld(s.doc, (w) => w.map((b) => (b.id === s.right ? { ...b, rotation: 270 as const } : b)));
+    expect(stretcherOf(world(turned), byId(turned, s.right))!.seated).toBe(true);
+    const linked = linkByRole(turned, new Map([[s.left, 'rail'], [s.right, 'rail']]));
+    expect(byId(linked, s.left).shape).toBe(byId(linked, s.right).shape);
+    return { ...s, doc: linked };
+  }
+
+  it('linked rails facing each other: Add reuses the shared row, both ends seated, the design clean', () => {
+    const s = facingLinked();
+    const p = stretcherPlan(s.doc, [s.left, s.right], { height: 6, ...O });
+    if (typeof p === 'string') throw new Error(p);
+    const d = apply(s.doc, p);
+    const rung = byId(d, p.rung.id);
+    expect(stretcherOf(world(d), rung)!.seated).toBe(true);
+    expect(byId(d, s.left).holes).toHaveLength(1);
+    expect(byId(d, s.right).holes).toHaveLength(1);
+    expect(kindsOf(d)).toEqual([]);
+  });
+
+  it('linked rails facing each other: Fit again off their middle refuses with the link words; at the middle it fits', () => {
+    const s = facingLinked();
+    const m = add(s.doc, [s.left, s.right], 6);
+    const moved = mapWorld(m.doc, (w) => w.map((b) => (b.id === m.rung ? { ...b, position: [b.position[0], b.position[1], b.position[2] + 2] } : b)));
+    // Off their middle, the turned twin's copy of the shared row is mirrored about the middle: refused with the link words
+    // (never the closure's "linked legs" sentence naming the rung twice).
+    expect(refitPlan(moved, m.rung)).toBe(stretcherRailsLinked(byId(moved, s.left).name, byId(moved, s.right).name));
+    // Back at their middle it fits: one shared row, seated at both ends.
+    const p = refitPlan(m.doc, m.rung);
+    if (typeof p === 'string') throw new Error(p);
+    const d = applyRefit(m.doc, p);
+    expect(stretcherOf(world(d), byId(d, m.rung))!.seated).toBe(true);
+    expect(byId(d, s.left).holes).toHaveLength(1);
+    expect(kindsOf(d)).toEqual([]);
+  });
+
+  it('a typed depth on a middle rung (fu 479): bored exact; one past the rail is a socket refusal, never a throw', () => {
+    const s = sides();
+    const m = add(s.doc, [s.left, s.right], 6);
+    const rung = byId(m.doc, m.rung);
+    const end = tenonsOf(rung)[0]!.end;
+    const deeper = mapWorld(m.doc, (w) => w.map((b) => (b.id === m.rung ? withTenonDepth(b, end, 0.75) : b)));
+    const p = refitPlan(deeper, m.rung);
+    if (typeof p === 'string') throw new Error(p);
+    const d = applyRefit(deeper, p);
+    expect(stretcherOf(world(d), byId(d, m.rung))!.seated).toBe(true);
+    const depths = [...byId(d, s.left).holes, ...byId(d, s.right).holes].map((r) => r.depth);
+    expect(depths).toContain(0.75);
+    expect(kindsOf(d)).toEqual([]);
+    const tooDeep = mapWorld(m.doc, (w) => w.map((b) => (b.id === m.rung ? withTenonDepth(b, end, 1.25) : b)));
+    expect(() => refitPlan(tooDeep, m.rung)).not.toThrow();
+    expect(typeof refitPlan(tooDeep, m.rung)).toBe('string');
+  });
+
+  it('a rail running ALONG the rung is never its holder (the perpendicular rule)', () => {
+    const post = (name: string, x: number, z: number) =>
+      createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, z - 0.75] });
+    // A Z-rail at x 0 (posts z 0, 10) and an X-rail along z 5 from x 12 to x 22 (posts at x 12, 22, z 5).
+    const d0 = migrateDocument({ ...createDocument('Posts'), boards: [post('P1', 0, 0), post('P2', 0, 10), post('P3', 12, 5), post('P4', 22, 5)] });
+    const a = add(d0, [byName(d0, 'P1').id, byName(d0, 'P2').id], 6);
+    const b = add(a.doc, [byName(a.doc, 'P3').id, byName(a.doc, 'P4').id], 6);
+    // A rung along X on z 5 from x 0 to x 14: its min tenon ends in the Z-rail, its max tenon in the X-rail's end (x 12.75+).
+    const base = createBoard({ name: 'Along', posture: 'flat', rotation: 0, length: 14, width: 1, thickness: 1, position: [0, 5.5, 4.5] });
+    const rung = withTenons(base, [{ id: 't0', end: 'min', diameter: 0.5, length: 1 }, { id: 't1', end: 'max', diameter: 0.5, length: 1 }]);
+    const d = { ...b.doc, boards: [...b.doc.boards, rung] };
+    expect(stretcherOf(world(d), byId(d, rung.id))).toBeNull();
   });
 });
