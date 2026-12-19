@@ -379,8 +379,24 @@ describe('stretchPart: dovetails and box joints', () => {
   it('box joints: a shrink whose band meets the zone gets the box-joint sentence, not the cut one (corner joints first)', () => {
     expect(refused(run(boxed(), 0, 28, -1.5))).toBe('Rail has box joints across the stretch line — move the line.');
   });
-  it('box joints: d is J (the line between two notches, so no notch crosses)', () => {
-    expect(refused(run(boxed(), 2, 2.5, 1))).toBe('Rail has box joints across the stretch line — move the line.');
+  it('box joints: d is J (fu 547 residue R1): the set re-laid over the grown width, its finger at the far (+Z) edge kept', () => {
+    // 5 → 6 wide: six 1-wide segments, a finger at the max edge, so notches at [0, 1], [2, 3], [4, 5].
+    const r = ok(run(boxed(), 2, 2.5, 1));
+    expect(r.width).toBe(6);
+    // Ids and order counted from the stored J min (the rail is not mirrored): n1, n2, then the added n2~1.
+    expect(r.cuts.map((c) => [c.id, ...cutRegion(r, c).width])).toEqual([['n1', 0, 1], ['n2', 2, 3], ['n2~1', 4, 5]]);
+    expect(fingerSets(r).map((f) => [f.layout.count, f.fingerAtMin])).toEqual([[6, false]]);
+  });
+  it('box joints: a part jointed on both dims refuses a line along either set\'s J (conservative: fu 882 B-1 reads corner cuts across ends)', () => {
+    // The rail's width-max end notched too: fifteen notches 1 wide along the length, 1/2 deep, every other segment from 1.
+    const side = Array.from({ length: 15 }, (_, i): Cut =>
+      ({ id: `w${i}`, face: 'width', from: 'max', across: 'thickness', offset: 1 + 2 * i, width: 1, depth: 0.5, stopMin: 0, stopMax: 0 }));
+    const b = rail({ width: 5, cuts: [notch('n1', 1), notch('n2', 3), ...side] });
+    expect(fingerSets(b).map((f) => [f.dim, f.end])).toEqual([['length', 'max'], ['width', 'max']]);
+    expect(refused(run(b, 2, 2.5, 1))).toBe('Rail has box joints across the stretch line — move the line.');
+  });
+  it('box joints: d is J, a shrink to fewer than five fingers refuses (5 → 4 wide)', () => {
+    expect(refused(run(boxed(), 2, 2.5, -1))).toBe('Rail would be too short for its box joints — shrink less, or Box joint the corners again with narrower fingers.');
   });
 });
 
@@ -446,10 +462,16 @@ describe('stretchPart: an uneven Front\'s finger set (uneven corners)', () => {
   it('the fixture is a set with a span at each end', () => {
     expect(fingerSets(front()).map((f) => [f.dim, f.end, f.span])).toEqual([['length', 'min', [0.5, 5.75]], ['length', 'max', [0.5, 5.75]]]);
   });
-  it('a line along J refuses, in the joint\'s span and in the plain wood alike', () => {
-    for (const y of [-0.25, 2.5, 5.5]) {
-      expect(refused(run(front(), 1, y, 1)), `y ${y}`).toBe('Front has box joints across the stretch line — move the line.');
-    }
+  it('a line along J (fu 547 residue): in the plain wood below, the sets follow (far); in the span, re-laid; above, kept (near)', () => {
+    const spans = (y: number, delta: number) => fingerSets(ok(run(front(), 1, y, delta))).map((f) => [f.span, f.layout.count]);
+    expect(spans(-0.25, 1)).toEqual([[[1.5, 6.75], 7], [[1.5, 6.75], 7]]);
+    expect(spans(2.5, 1.5)).toEqual([[[0.5, 7.25], 9], [[0.5, 7.25], 9]]);
+    expect(spans(5.5, 1)).toEqual([[[0.5, 5.75], 7], [[0.5, 5.75], 7]]);
+  });
+  it('a line along J: a span-read set with an even new count refuses; a shrink running out of the span refuses', () => {
+    expect(refused(run(front(), 1, 2.5, 0.75))).toBe("Front's box joints need an odd number of fingers at its uneven corner — stretch by a finger more or less, or move the line.");
+    // The span ends at y 5.25 (part-local 5.75): the band [5.0, 5.5] runs past it into the plain wood above.
+    expect(refused(run(front(), 1, 5, -0.5))).toBe('Front has box joints across the stretch line — move the line.');
   });
   it('a line along the length outside both zones passes, the set still has its span; one in a zone refuses', () => {
     const out = ok(run(front(), 0, 6, 2));

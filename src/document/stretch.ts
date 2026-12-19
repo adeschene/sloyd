@@ -4,12 +4,14 @@ import { itemExtents } from './align';
 import { partsBounds } from './worldBounds';
 import { itemKey, storageKey, translateItems, writeBackParts } from './treeEdit';
 import { stretchPart } from './stretchPart';
-import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, copiesDiffer, dovetailMateStays, inRemovedBand, linkDiffers, type RowCount } from './stretchText';
+import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, boxJointMateStays, boxJointsAcross, copiesDiffer, dovetailMateStays, inRemovedBand, linkDiffers, type RowCount } from './stretchText';
 import { dovetailPartners } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
+import { fingerCorners, fingerSets } from './boxJoints';
 import { axisDimensions } from './geometry';
 import { EPS } from './tolerance';
 import { movesRefusal, placedMoves } from './legSockets';
+import { capEditSentence, capFault } from './caps';
 
 /**
  * A stretch's full result (parametric-resize spec §4): the after-document, and the node paths it grows, moves whole and
@@ -158,7 +160,7 @@ export function stretchPlan(
   const counts = placementsOf(doc);
   const now = worldParts(after);
   if (now.length !== world.length) throw new Error(`stretchPlan: ${world.length} parts in, ${now.length} out`);
-  let linkSuspect = false;
+  let linkSuspect: Board | null = null;
   for (const b of now) {
     const before = byId.get(b.id);
     if (!before) throw new Error(`stretchPlan: occurrence ${b.id} appeared`);
@@ -169,7 +171,7 @@ export function stretchPlan(
       if (inst && (counts.get(inst.definition) ?? 0) >= 2) return { refused: copiesDiffer(inst.name) };
     }
     if (typeof before.shape !== 'string') throw new Error(`stretchPlan: ${b.id} lowered unexpectedly`);
-    linkSuspect = true;
+    linkSuspect ??= before;
   }
 
   // The links post-condition (cornerPlan's own): every Shape with two or more storage keys keeps all its users.
@@ -184,7 +186,17 @@ export function stretchPlan(
     const other = users.find((u) => shapeOf(u.id) !== shapeOf(first.id));
     if (other) return { refused: linkDiffers(partAt(doc, first.id)!.name, partAt(doc, other.id)!.name) };
   }
-  if (linkSuspect) throw new Error('stretchPlan: a shaped part lowered unexpectedly, its links intact');
+  if (linkSuspect) {
+    // fu 547 residue (review): users of one Shape whose box joints re-lay differently (a user mirrored along J at the same turn,
+    // an asymmetric new layout; `boxJointPlan` refuses the same layout with `boxLinkedDisagree`). The write-back kept the Shape,
+    // so the link post-condition above passes; refused here as a link the stretch changes differently, never split.
+    const users = world.filter((w) => w.shape === linkSuspect!.shape);
+    const other = users.find((u) => u.id !== linkSuspect!.id);
+    if (other && users.some((u) => grown.has(u.id) && fingerSets(u).length > 0)) {
+      return { refused: linkDiffers(linkSuspect.name, other.name) };
+    }
+    throw new Error('stretchPlan: a shaped part lowered unexpectedly, its links intact');
+  }
 
   // fu 547 R2 (stretch dovetail corners design): a dovetailed corner stretched along its J grows only with every mate
   // (`dovetailPartners`, to its fixed point); the misfit decider does not see a lone one (measured), so this is a rule of its own.
@@ -203,11 +215,54 @@ export function stretchPlan(
     }
   }
 
+  // fu 547 residue R3 (stretch box-joint corners design): a box-jointed corner re-laid along its J (`stretchPart`) stays a corner
+  // only with its mate re-laid alike. Post-condition over THE pairing (`fingerCorners`, inv 61), keyed by part id and end: every
+  // corner holding a grown part's along-J set (`dim !== d`) before still pairs after, with the same partner; such a set no corner held
+  // before refuses, as every along-J set did before (an orphan, or a misfit the pairing does not read: re-laying it alone could
+  // hide it). A mate that did not grow but is selected (it moved or stayed whole) gets the line sentence, not "select both".
+  // Skipped unless a grown part has a set.
+  if (grows.some((path) => fingerSets(byId.get(path)!).length > 0)) {
+    const pairs = (boards: readonly Board[]) => {
+      const m = new Map<string, string>();
+      for (const c of fingerCorners(boards)) {
+        const [a, b] = c.ends.map((e) => `${boards[e.part]!.id}|${e.dim}-${e.end}`) as [string, string];
+        m.set(a, b);
+        m.set(b, a);
+      }
+      return m;
+    };
+    const was = pairs(world);
+    const now2 = pairs(now);
+    const idOf = (key: string) => key.slice(0, key.lastIndexOf('|'));
+    const chosen = new Set(items);
+    for (const path of grows) {
+      const before = byId.get(path)!;
+      const d = axisDimensions(before)[k];
+      for (const f of fingerSets(before)) {
+        const key = `${path}|${f.dim}-${f.end}`;
+        const partner = was.get(key);
+        // Only sets along J (`dim !== d`, the ones `stretchPart` may re-lay): a stretch along a set's `dim` moves the joint with
+        // its end, and a mate left behind there is left as it always was (an orphan note, not a refusal; advisor's catch).
+        if (f.dim === d) continue;
+        if (partner === undefined) return { refused: boxJointsAcross(before.name) };
+        if (now2.get(key) === partner) continue;
+        const mate = idOf(partner);
+        const across = grown.has(mate) || isCovered(mate, chosen);
+        return { refused: across ? boxJointsAcross(before.name) : boxJointMateStays(before.name, byId.get(mate)!.name) };
+      }
+    }
+  }
+
   // fu 1126 residue: the store runs the leg follow (inv 58) on this document; a LINKED seated leg this stretch moves apart from its
   // copies, whose re-fit the follow would refuse, is refused here (`movesRefusal`, the Move tool's and Align's decider), so the
   // preview and the action still read one plan.
   const movedApart = movesRefusal(doc, placedMoves(doc, after));
   if (movedApart !== null) return { refused: movedApart };
+
+  // The size limits (inv 64 review, fu 547 residue): a re-lay adds notches, so a stretch can cross `capFault`, which the store's
+  // `edit()` would refuse with this sentence; refused here so the preview reads it too (one plan).
+  const capped = capFault(after);
+  if (capped) return { refused: capEditSentence(capped) };
 
   const rows: RowCount[] = grows.flatMap((path) => {
     const before = byId.get(path)!;

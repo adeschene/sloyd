@@ -3173,6 +3173,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     states on `partBounds`). The success note names it (`MOVE_OUT_COPY.moved`). A selection with no restored corner plans byte for
     byte as before; the misfit notes are unchanged (their "move … first" stays true). **A corner planner MOVES a part only through
     `kind.restored`, never by proximity** (a back set in from the ends on purpose carries no joint cut for a thicker back).
+    **A stretch re-lays a set through the layout (fu 547 residue, 2026-12-19; inv 64):** `relaidFingerCuts(set, length, start, idsFrom)` is the
+    ONE re-lay: `fingerLayout` over the new J length at the set's own width, `notchCuts` with its depth, end and span start; the odd finger
+    kept at its end, the other end's state kept; ids counted from `idsFrom` (the stored J min); `'short'` under five fingers, `'even'` for a
+    span-read set. Nothing else in `stretchPart` lays out fingers.
+
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE
     view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`, laid over the ONE J span `dovetailSpan`** (dovetails chunk 2,
     through dovetails; spec `2026-10-27-sloyd-dovetails-design.md` and its *Amended (build)* block; half-blind dovetails, chunk 3, spec
@@ -3849,8 +3854,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       tenons. **Since fu 547 (2026-12-19)** a dovetail along J (`dim !== d`) no longer refuses: its entry is kept and its layout
       re-derives from the grown span (measured: through, half-blind, lipped and uneven corners partition exactly); `stretchPlan`
       refuses unless every mate (`dovetailPartners`) grows too (`dovetailMateStays`; the misfit decider does not see a lone one),
-      and `stretchPart` refuses a result that faults such a dovetail (`dovetailsTooNarrow`). The tail count is kept. Box joints
-      along J still refuse (their fingers are cuts laid out for one span).
+      and `stretchPart` refuses a result that faults such a dovetail (`dovetailsTooNarrow`). The tail count is kept. **Since fu 547's residue (2026-12-19, box joints)** a finger
+      set along J whose span the line crosses is RE-LAID over the grown span (`relaidFingerCuts`, `boxJoints.ts`, inv 61's layout: the finger
+      width, depth, end and span start kept; the odd finger at its end, full fingers from the other, that end's finger-or-notch state kept,
+      no odd finger: from J's world max; ids the set's own counted from the STORED J min, read through the mirror flag, an added notch
+      `<id>~<n>`; the new notches take the LIST place of the set's first cut), its cuts out of the `stretchCut` pass; one wholly on one
+      side follows its side; refused: a part jointed on both dims or a shrink not inside the span (`boxJointsAcross`), under five fingers
+      (`boxJointsTooShort`), an even count on a span-read (uneven) set (`boxJointsOdd`). `stretchPlan`, after the copies and links
+      post-conditions, keeps THE pairing: every `fingerCorners` corner holding a grown part before pairs after with the same partner
+      (`boxJointMateStays` when the mate did not grow and is not selected, else `boxJointsAcross`), and an unpaired along-J set refuses
+      (`boxJointsAcross`). The finger WIDTH is kept, so the count follows the span (as the planner lays it). Users of one Shape whose
+      re-laid joints disagree refuse with `linkDiffers` (defensive; an asymmetric layout on a reflected user already splits the Shape).
     - **Features follow their side by the per-side rule, through each kind's own rebase helper, or refuse.** Every feature is judged
       in part terms on `d` against the BAND (`[u, u]` on a grow; the removed wood on a shrink, `[u, u + |δ|]` toward a max far end,
       `[u − |δ|, u]` toward a min one), its span from its ONE home (`cutRegion`, `touchedRegion`, `holeInstances`/`holeRegion`,
@@ -3885,9 +3899,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         every profile is station-free passes, its path re-derived from the grown outline once no curve crosses (fu 550).
       - Round tenons: a tenoned part spanning across its section (`d !== 'length'`) refuses (`… round tenon is centred on its
         section …`); along the length the line must clear each `tenonZone`. A tenon is stored end-relative, so it follows its end.
-      - **Corner joints** (box joints, inv 61; dovetails, inv 62) refuse when `d` is the corner's J (the layout is a function of
-        J's span and the mate is a partition partner, follow-up S3) or the line reaches a zone on `dim`; otherwise they follow their
-        end unchanged.
+      - **Corner joints** (box joints, inv 61; dovetails, inv 62) refuse when the line reaches a zone on `dim`; otherwise they follow
+        their end unchanged. Along J (follow-up S3) they were refused until fu 547: dovetails re-lay themselves, box joints are re-laid
+        (above), each with its mate.
       - Bands, hardware, `cornerRule`, grain, material, posture and rotation are unchanged (bands follow their side automatically).
       The faults rule (invs 50, 53, 54, 58, 62) is unchanged: a fault a followed feature takes is KEPT and noted, never clamped.
       A list nothing changes is the SAME array, an entry the SAME object; an absent `tenons`/`dovetails` key stays absent.

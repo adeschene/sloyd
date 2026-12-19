@@ -327,7 +327,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     and ASSEMBLIES whole; finger sets are claimed BEFORE the gate**; a joined Refine fixes every
     NEW site touching a kept part as BUTT and **(c)** returns the design UNJOINED when the
     re-join would change a kept part (`changedKept`; one not box-jointed or dovetailed may have joinery POCKETS re-cut). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a
-    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing; the partner never supplies a number; presence-only readers keep `fingerSets`.** **`boxJointMisfits` is THE misfit decider (the full text), notes only. PROHIBITION: never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.** **A corner planner MOVES a part only through `kind.restored` (the misfit retry), never by proximity** (inv 62 too). **`meetsEnd` is THE orphan test (notes only); deciders keep ENGAGED corners; a restore keeps the face TOWARD the other part.**
+    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing; the partner never supplies a number; presence-only readers keep `fingerSets`.** **`boxJointMisfits` is THE misfit decider (the full text), notes only. PROHIBITION: never decide a box-joint misfit through `fingerCorners`, and never make it a check kind.** **A corner planner MOVES a part only through `kind.restored` (the misfit retry), never by proximity** (inv 62 too). A stretch re-lays a set only through `relaidFingerCuts` (inv 64). **`meetsEnd` is THE orphan test (notes only); deciders keep ENGAGED corners; a restore keeps the face TOWARD the other part.**
 
 62. **A dovetail is a STORED parametric feature of a part's end; `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner; the ONE layout is `dovetailLayout`,
@@ -353,7 +353,9 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     everything past the line moves `+δ` exactly. A spanning part grows on `d`, never on its thickness. Features follow their
     side one at a time through each kind's own rebase helper, or refuse; a hole row the line runs between is re-laid at its pitch
     (fu 546: each hole kept in the wood, by whole pitches, else refused naming the pitch); a dovetail along its J re-lays
-    itself, every mate grown with it (fu 547: `dovetailMateStays`, `dovetailsTooNarrow`; box joints along J still refuse). Every refusal before `edit()`; ONE undo entry. The store
+    itself, every mate grown with it (fu 547: `dovetailMateStays`, `dovetailsTooNarrow`); a box-joint set along its J is re-laid at its finger width
+    (`relaidFingerCuts`, ids from the stored J min), every `fingerCorners` corner of a grown part still paired after (fu 547 residue:
+    `boxJointMateStays`, `boxJointsTooShort`, `boxJointsOdd`). Every refusal before `edit()`; ONE undo entry. The store
     runs the leg follow (inv 58) in that edit: a stretched seat's sockets re-bored under the legs that stayed (fu 1126 residue).
     Copies and links refuse; they are never split. Write-back is keepWorld.
     **PROHIBITION: do not stretch a feature with `resizeEnd`'s rebase (it keeps far features in the world, which breaks every joint

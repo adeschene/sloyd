@@ -259,7 +259,8 @@ src/
 │   ├── boxJoints.ts      Box joints (dovetails chunk 1, inv 61), THE layout, THE recogniser and THE planner, pure, no → units edge (a TYPE-only
 │   │                     `Units`): fingerLayout (equal fingers `w`, ONE odd finger `odd`, a sliver under w/4 merged; null when N < 5),
 │   │                     segment (direct from the start edge, the odd one at `oddEnd`, never a running sum), notchCuts (full-thickness
-│   │                     notches, `along` asserted), fingerSets / fingerSetAt (SHAPE only; FingerSet nests `layout`, reports `fingerAtMin`
+│   │                     notches, `along` asserted), relaidFingerCuts (fu 547 residue: a set re-laid over a stretched J length, the stretch's ONE
+│   │                     layout use, ids from the stored J min), fingerSets / fingerSetAt (SHAPE only; FingerSet nests `layout`, reports `fingerAtMin`
 │   │                     and `oddEnd`, part-local), fingerAtMaxOf (re-exported from the leaf
 │   │                     `fingerParity.ts`, the even-N parity, which `boxJointText.ts` imports too: no cycle),
 │   │                     defaultFingerWidth, boxJointPlan (every refusal in order, corners found by touching ends AND overlapping J
@@ -1468,17 +1469,20 @@ src/
 │   │                     curve through === d) pass unchanged (Ruling 2); near / far features through rebaseAngleCuts / rebaseHoles /
 │   │                     rebaseCurves / rebaseProfiles, one feature at a time; a hole row the line runs between re-laid at its pitch (`relay`, fu 546;
 │   │                     off its lattice `offPitch`, past HOLE_COUNT_MAX `rowTooLong`; `StretchPlan.rows` lists re-laid counts for the preview); a
-│   │                     dovetail along J kept as stored (fu 547; `dovetailsTooNarrow` if the result faults it; stretchPlan's mate gate). A TYPE-only `Units` (no → units edge)
+│   │                     dovetail along J kept as stored (fu 547; `dovetailsTooNarrow` if the result faults it; stretchPlan's mate gate); a finger set along J the line
+│   │                     crosses re-laid by boxJoints.ts' relaidFingerCuts (fu 547 residue; its cuts out of the stretchCut pass; both dims, a shrink
+│   │                     out of the span refuse; stretchPlan keeps every fingerCorners corner of a grown part paired). A TYPE-only `Units` (no → units edge)
 │   │                     a SPANNING part with face biscuit slots refuses whole (biscuitSlotsAcross, inv 70); a part wholly on one side moves with them
 │   ├── stretchText.ts    THE stretch words (→ units: it prints lengths): the refusals (STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
 │   │                     leansText, compoundText, crosses, boxJointsAcross, dovetailsAcross, tenonCentred, curvesAndStopped, tooShort,
-│   │                     copiesDiffer, linkDiffers, inRemovedBand; fu 546 offPitch, rowTooLong; fu 547 dovetailMateStays, dovetailsTooNarrow), the panel's words (STRETCH_HEADING, STRETCH_AT, AXIS_LABEL, FROM_WORD, STRETCH_MIDDLE,
+│   │                     copiesDiffer, linkDiffers, inRemovedBand; fu 546 offPitch, rowTooLong; fu 547 dovetailMateStays, dovetailsTooNarrow; its residue boxJointMateStays, boxJointsTooShort, boxJointsOdd), the panel's words (STRETCH_HEADING, STRETCH_AT, AXIS_LABEL, FROM_WORD, STRETCH_MIDDLE,
 │   │                     STRETCH_GO, STRETCH_CANCEL; STRETCH_PART_HEADING `Stretch` for one part, fu 545) and previewText (`<from> → <to>: grows <names> · moves <n> · <m> stay`,
 │   │                     the two counts left off when both are 0: one part, fu 545 C5)
 │   ├── stretchFixtures.ts TEST-ONLY (never import it from a module): the 48 × 30 × 24 apron table (mortises stored from either end, tenon
 │   │                     cheeks), the same table with its end frames as two placements of one definition, `placedTable` (the table as
 │   │                     ONE placement, turned 90 or mirrored), `bookcase` (pin rows full-height or short, dadoed shelves, plywood back),
-│   │                     `dovetailedDrawer` (dovetailPlan's drawer, planned) and `placedChiral`; every number dyadic
+│   │                     `dovetailedDrawer` (dovetailPlan's drawer, planned), `boxJointedDrawer` (the same boards, boxJointPlan'd; fu 547 residue,
+│   │                     `stretchBoxJoints.test.ts`) and `placedChiral`; every number dyadic
 │   ├── views.ts          saved views (saved views spec §2): `rekeyViews(doc, rekey, lift)` applies an edit's item-path re-key (and a dissolved
 │   │                     assembly's `lift`) to every view's `hidden`, in the SAME edit as the live `hiddenIds`; `validateViews` is in document.ts (schema 29)
 │   ├── placedDims.ts     THE placed-dimensions home (inv 65, fu 253): `resolveAnchor` (the ONE anchor→world reader; `frac` scales the part's CURRENT
