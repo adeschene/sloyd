@@ -3,6 +3,8 @@
 2026-12-19. Picked by Claude under the user's "pick another feature-sized follow-up and build it". Every decision below is
 **Claude's call** (the user delegates decisions; memory "Delegates decisions; record them"), with the measurement behind it.
 
+**Status:** DEPLOYED 2026-12-19, merge `e1d50de3` (`index-BeFNkVF-.js`), schema 76 unchanged. Residue: fu 1128.
+
 ## 1. What and why
 
 A drawer whose front is dovetailed (through, half-blind or lipped) and whose back is box-jointed is ordinary shop work: the

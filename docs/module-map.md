@@ -271,7 +271,7 @@ src/
 │   │                     Since dovetails: the box-joint KIND (`JointKind`) of cornerPlan.ts's shared planner (the corner finding, run-out,
 │   │                     region refusals and linked-Shape planning moved there unchanged); since fu 503 (mixed corner joints) featureOf no longer
 │   │                     refuses a dovetailed part: the kind's endRefusal refuses an END holding a dovetail (R1) and a part whose dovetail
-│   │                     carriesJLips (R4), its crossDimRefusal one dovetailed on another dimension (R2), all read from the leaf dovetailModel.ts; fingerSetZone (a set's part-local zone: the drawing's box-joint tag, joint callouts)
+│   │                     carriesJLips (R4), its crossDimRefusal one dovetailed on another dimension (R2), its crossJoints a part's dovetails (the move-out's D4.3), all read from the leaf dovetailModel.ts; fingerSetZone (a set's part-local zone: the drawing's box-joint tag, joint callouts)
 │   │                     Uneven corners (inv 61's Uneven clause): the kind's `unevenCorners`; planCorner's `H` from the shared span, an EVEN count
 │   │                     refused (boxOddCount, oddFingerWidth: the nearest grid width below the typed one giving an odd count, to 1/4"/6 mm), Hi
 │   │                     notched at both span edges (`fingerAtMin` false), Swap set aside (`swapKept`); FingerCornerPlan's `hi`, `base`, `baseAtMax`;
@@ -381,7 +381,7 @@ src/
 │   │                     touchingNeighbours, one restored-thickness retry, `pastPartner`; inv 62's misfit clause; its corner walk is the
 │   │                     private `storedCorners`, shared with dovetailPartners); fu 503 (mixed corner joints): the kind's endRefusal refuses an
 │   │                     end holding a finger set (R1) and a J face a lipped corner moves on a part with one (R3), its crossDimRefusal a part
-│   │                     box-jointed on another dimension (R2), and dovetailPlan's post-condition `partedBoxCorner` (fingerCorners before and
+│   │                     box-jointed on another dimension (R2), its crossJoints a part's finger sets (the move-out's D4.3), and dovetailPlan's post-condition `partedBoxCorner` (fingerCorners before and
 │   │                     after the written plan) refuses a plan that would part a box-joint corner; dovetailPartners (fu 504: the set Remove takes, the
 │   │                     joint and every sharer's, to a fixed point; faulted partners followed); dovetailOrphans (fu 979: THE orphan decider,
 │   │                     over meetsEnd) and DovetailOrphan; dovetailJointZones (joints on featured parts: one
