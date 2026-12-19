@@ -60,8 +60,8 @@ the side rule is lifted out of `staleSpec` and called by both, not copied.
 
 **D4. Never move an untouched leg's pin.** `keepsPinned` (fu 1120 (c) D4) stays the guard: a re-pin that changes any joint reading
 `pinned` or `drawbored` going in is dropped. It judges the document after the op and D2 (where the moved legs' joints read
-`misaligned`, so they are free and the legs outside the group are not). Measured: it is not what blocks the turn cases (the
-stored-side rule is).
+`misaligned`, so they are free and the legs outside the group are not). By reading, not measured: it is not what blocks the turn
+cases (`pinOnLeg` keeps the stored side, which the moved leg's pin no longer runs along); the plan's first test confirms it.
 
 **D5. Still not followed.** A gizmo drag (it never turns or mirrors an assembly). A posture change (fu 1120 (b): out of scope). A leg
 whose top the op takes off every seat (D2's refusal; the notes say it). A leg's non-socket joints (stretchers, aprons) as today.
