@@ -3866,7 +3866,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         that removes nothing (`touchedRegion` null) is kept as it is.
       - A crossing angle cut (a taper's angle would change), hole row (the pitch can't stretch, follow-up S2), curve (an arc can't
         stretch) or profile station refuses: `<part>'s <word> crosses the stretch line — move the line.` A hole row's span is every
-        bore's box; a row bored into an end face that moves is far and keeps its numbers.
+        bore's box; a row bored into an end face that moves is far and keeps its numbers. **Since fu 546 (2026-12-19)** a crossing
+        row whose every bore lies wholly on one side of the band is RE-LAID at its pitch (`relay` in `stretchPart`): each hole kept
+        in the wood (near fixed, far moving `δ` with the far end, a bore inside a shrink's removed wood dropped), the rest required
+        on one lattice of the pitch (1e-9), the new row from the least to the greatest with every lattice point a hole (a grow's
+        gap filled by whole pitches); off the lattice it refuses naming the pitch (`offPitch`); a bore across a band edge keeps the
+        crossing sentence. A row's mate (a dowel or cam partner) is not re-planned with it.
       - **Profiles are judged per STATION**: each station on a side running along `d` is judged by its position and rebased alone
         (a one-station probe through `rebaseProfiles`), so a run along `d` across the line grows by `δ`; `through` ends and `loop`
         runs need nothing. A part with curves and a STOPPED profile (any station: not `loop`, not `through` at both ends) refuses

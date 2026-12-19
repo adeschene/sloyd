@@ -19,6 +19,9 @@ export const compoundText = (part: string) => `${part} has a compound end cut, s
 /** One feature straddles the line (spec §5): `word` is `hole row`, `curve`, `round tenon`, `profile`, `cut`, or an angle
  *  cut's `kind`. */
 export const crosses = (part: string, word: string) => `${part}'s ${word} crosses the stretch line — move the line.`;
+/** A hole row the line runs between, re-laid only by whole pitches (fu 546): the stretch is not one. */
+export const offPitch = (part: string, pitch: number, units: Units) =>
+  `${part}'s hole row crosses the stretch line — stretch by a whole number of its ${formatLength(pitch, units)} pitch, or move the line.`;
 /** A box-jointed corner the line reaches (its zone on `dim`, or `d` is the corner's J). */
 export const boxJointsAcross = (part: string) => `${part} has box joints across the stretch line — move the line.`;
 /** A dovetailed corner the line reaches (its zone on `dim`, or `d` is the corner's J). */

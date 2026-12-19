@@ -461,9 +461,21 @@ describe('stretchPlan: a bookcase (spec §10)', () => {
     expect(refusal(stretchPlan(doc, rootIds(doc), 1, 40, 12.375))).toBe(thicker('Lower shelf'));
     expect(doc).toEqual(before);
   });
-  it('heightened with full-height pin rows: the hole-row sentence, wherever the line goes', () => {
+  it('heightened two pitches with full-height pin rows (fu 546): re-laid, 16 → 18 holes per row, wherever the line falls between bores', () => {
     const doc = bookcase({ full: true });
-    for (const line of [6, 18, 30]) expect(refusal(stretchPlan(doc, rootIds(doc), 1, 40, line))).toBe(crosses('Left side', 'hole row'));
+    for (const line of [6, 18, 30]) {
+      const p = ok(stretchPlan(doc, rootIds(doc), 1, 40, line));
+      for (const side of ['Left side', 'Right side']) {
+        const b = worldParts(p.doc).find((x) => x.name === side)!;
+        expect(b.length).toBe(40);
+        expect(b.holes.map((r) => [r.station, r.count, r.pitch])).toEqual([[3, 18, 2], [3, 18, 2]]);
+      }
+    }
+  });
+  it('full-height pin rows: a line through a bore, or a stretch that is not whole pitches, still refuses (fu 546)', () => {
+    const doc = bookcase({ full: true });
+    expect(refusal(stretchPlan(doc, rootIds(doc), 1, 40, 5))).toBe(crosses('Left side', 'hole row'));
+    expect(refusal(stretchPlan(doc, rootIds(doc), 1, 39, 6))).toBe('Left side\'s hole row crosses the stretch line — stretch by a whole number of its 2" pitch, or move the line.');
   });
   it('pin rows that stop short, the line at y 18 between their ends: passes; the upper rows and dado shift 4, the lower ones keep', () => {
     const doc = bookcase();
@@ -484,11 +496,17 @@ describe('stretchPlan: a bookcase (spec §10)', () => {
     expect(byName(p.doc, 'Top').position[1]).toBe(39.25);
     expect(byName(p.doc, 'Back').length).toBe(40);
   });
-  it('a shrink whose band hits a pin row refuses: 36 → 34 at y 25.5 (band 25.5–27.5; the upper bores start at 26.875)', () => {
+  it('a shrink whose band holds a pin row\'s first bore (fu 546): 36 → 34 at y 25.5 (band 25.5–27.5) drops the bore at 27, the rest close up', () => {
     const doc = bookcase();
     const before = structuredClone(doc);
-    expect(refusal(stretchPlan(doc, rootIds(doc), 1, 34, 25.5))).toBe(crosses('Left side', 'hole row'));
+    const p = ok(stretchPlan(doc, rootIds(doc), 1, 34, 25.5));
+    const high = worldParts(p.doc).find((x) => x.name === 'Left side')!.holes.filter((r) => r.id.includes('high'));
+    expect(high.map((r) => [r.station, r.count])).toEqual([[27, 3], [27, 3]]); // 27 removed; 29, 31, 33 → 27, 29, 31
     expect(doc).toEqual(before);
+  });
+  it('a shrink whose band cuts a pin bore still refuses: 36 → 34 at y 26.95 (band 26.95–28.95 through the bore at 26.875–27.125)', () => {
+    const doc = bookcase();
+    expect(refusal(stretchPlan(doc, rootIds(doc), 1, 34, 26.95))).toBe(crosses('Left side', 'hole row'));
   });
 });
 

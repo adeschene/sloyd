@@ -1466,7 +1466,8 @@ src/
 │   │                     lean, compound, too short, finger sets, dovetails (Ruling 1: corner joints first), cuts (stretchCut), angle cuts,
 │   │                     holes, curves, curves-and-stopped-profiles (fu 550), profiles (per station), round tenons; prisms along `d` (throughOf === d,
 │   │                     curve through === d) pass unchanged (Ruling 2); near / far features through rebaseAngleCuts / rebaseHoles /
-│   │                     rebaseCurves / rebaseProfiles, one feature at a time. A TYPE-only `Units` (no → units edge)
+│   │                     rebaseCurves / rebaseProfiles, one feature at a time; a hole row the line runs between re-laid at its pitch (`relay`, fu 546;
+│   │                     off its lattice `offPitch`). A TYPE-only `Units` (no → units edge)
 │   │                     a SPANNING part with face biscuit slots refuses whole (biscuitSlotsAcross, inv 70); a part wholly on one side moves with them
 │   ├── stretchText.ts    THE stretch words (→ units: it prints lengths): the refusals (STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
 │   │                     leansText, compoundText, crosses, boxJointsAcross, dovetailsAcross, tenonCentred, curvesAndStopped, tooShort,
