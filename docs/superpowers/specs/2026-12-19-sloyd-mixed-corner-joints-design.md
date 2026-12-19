@@ -51,6 +51,19 @@ sides carry tails at one end and fingers at the other. Today each planner refuse
 - `featureOf` loses `'dovetails'` and `'box joints'` (and their `FEATURE_WORDS`): the plain-stock sentences for those two
   are gone.
 
+## 3a. Amended after review (fresh-subagent review at `b2f737be`)
+
+- **Finding 1 (fixed):** the fu 982 move-out (step 3b) guarded a moved part's joints through `featureOf` (D4.3), so lifting the
+  other kind there let a box re-plan MOVE a thinned Back off a sound dovetail with Side left (only an overlap check line said so;
+  "no stored dovetail is reached" was wrong for a part moved whole). New optional `JointKind.crossJoints` (the other kind's word
+  and ends); D4.3 refuses a moved part carrying any, naming the part meeting that end (`meetsEnd`, as it stands:
+  `Back would move 1/4" out to meet the ends, which would pull its dovetails away from Side left: move it yourself first.`),
+  else `MOVE_OUT_COPY.carried` (conservative, as D4.3's holes).
+- **Finding 2 (fixed by the same):** the dovetail net was reachable through that path; it now gets D4.3's sentence first. The
+  net stays a net (R3 off still reaches it).
+- **Finding 3 (fixed):** the test oracle compared part-local notch regions; it now compares world boxes (`worldBox`), with a
+  sides-turned-270 case.
+
 ## 4. Unchanged
 
 Joinery leaves a part with either kind alone (box sentence first, as before); Refine keeps it (`cornerJointed`); a cut or

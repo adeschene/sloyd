@@ -3,7 +3,8 @@ import { createBoard, createDocument, flatDocument, migrateDocument } from './do
 import { applyBoxJoints, boxJointMisfits, boxJointPlan, fingerCorners, fingerSets, type BoxJointOptions } from './boxJoints';
 import { applyDovetails, dovetailMisfits, dovetailPlan, type DovetailOptions } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
-import { checkDesign } from './designCheck';
+import { checkDesign, worldBox } from './designCheck';
+import { MOVE_OUT_COPY } from './cornerText';
 import { buildCutList } from './cutlist';
 import { clippedRegion } from './cuts';
 import { stretchPlan } from './stretch';
@@ -23,9 +24,9 @@ const DT: DovetailOptions = { slope: 8, count: null, swap: false };
 /** A butt drawer on the floor: Front (`f`) and Back (`b`) 13 long on X, on edge, at z 0–0.75 and 16.75–17.5; the sides (`l`, `r`)
  *  between them, on edge turned 90, 16 long on Z, at x 0–0.5 and 12.5–13. Every corner's J is Y. `link` makes the sides one
  *  Shape's users (Side right turned `rot`, mirrored or not). */
-function drawer(link?: { rot: Rotation; mirrored: boolean }): SloydDocument {
+function drawer(link?: { rot: Rotation; mirrored: boolean }, sideRot: Rotation = 90): SloydDocument {
   const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 13, width: 6, thickness: 0.75, position: [0, 0, z] });
-  const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 16, width: 6, thickness: 0.5, position: [x, 0, 0.75] });
+  const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: sideRot, length: 16, width: 6, thickness: 0.5, position: [x, 0, 0.75] });
   const l = side('l', 'Side left', 0);
   if (!link) return { ...createDocument('Mixed'), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16.75), l, side('r', 'Side right', 12.5)] };
   const user = (id: string, name: string, x: number, rotation: Rotation, mirrored: boolean): ShapedBoard =>
@@ -46,10 +47,11 @@ const ok = (d: SloydDocument | string): SloydDocument => {
   return d;
 };
 const part = (doc: SloydDocument, id: string) => worldParts(doc).find((b) => b.id === id)!;
-/** A part's joints in WORLD terms, ids dropped: its notches as world boxes (sorted), its dovetails' fields and its world box. */
+/** A part's joints, ids dropped: its notches as WORLD boxes (sorted; review finding 3: part-local regions passed only because the
+ *  sides are turned 90), its dovetails' fields and its world box. */
 const world = (b: Board) => ({
   box: [b.position, b.length, b.width, b.thickness, b.rotation, b.posture],
-  notches: fingerSets(b).flatMap((s) => s.cutIds).map((id) => clippedRegion(b, b.cuts.find((c) => c.id === id)!)).map((r) => JSON.stringify(r)).sort(),
+  notches: fingerSets(b).flatMap((s) => s.cutIds).map((id) => worldBox(b, clippedRegion(b, b.cuts.find((c) => c.id === id)!))).map((r) => JSON.stringify(r)).sort(),
   dovetails: dovetailsOf(b).map(({ id: _id, ...rest }) => JSON.stringify(rest)).sort(),
 });
 const sound = (doc: SloydDocument) => {
@@ -89,6 +91,15 @@ describe('a drawer dovetailed at the front and box-jointed at the back (R1)', ()
       expect(world(part(doc, id)).notches, id).toEqual(world(part(ok(boxed(drawer(), ['b', 'l', 'r'])), id)).notches);
       expect(world(part(doc, id)).dovetails, id).toEqual(world(part(ok(dovetailed(drawer(), ['f', 'l', 'r'])), id)).dovetails);
     }
+  });
+  it('sides turned 270 (their length toward world −Z): still exactly each kind alone, in world terms', () => {
+    const doc = ok(dovetailed(ok(boxed(drawer(undefined, 270), ['b', 'l', 'r'])), ['f', 'l', 'r']));
+    for (const id of ['l', 'r']) {
+      expect(world(part(doc, id)).notches, id).toEqual(world(part(ok(boxed(drawer(undefined, 270), ['b', 'l', 'r'])), id)).notches);
+      expect(world(part(doc, id)).dovetails, id).toEqual(world(part(ok(dovetailed(drawer(undefined, 270), ['f', 'l', 'r'])), id)).dovetails);
+    }
+    expect(fingerCorners(worldParts(doc)).length).toBe(2);
+    sound(doc);
   });
   it('re-planning either kind keeps the other exactly', () => {
     const doc = both('dovetails first');
@@ -187,6 +198,32 @@ describe('R3 and R4: dovetail lips along the edges never meet box joints on one 
   it('the words', () => {
     expect(dovetailLipsBesideBox('Front')).toBe('Front has box joints, so its lips can\'t run along its edges — choose Lip edges Ends only, or remove the box joints first.');
     expect(boxBesideEdgeLips('Front')).toBe('Front\'s dovetail lips run along its edges, so box joints can\'t go on its other end — Dovetail the corners again with Lip edges Ends only first.');
+  });
+});
+
+describe('the move-out (fu 982 D4.3): a part moved out whole carries the other kind with it (review finding 1)', () => {
+  /** `doc` with root part `id`'s thickness set to `t`, its min corner kept (a Back thinned after it was jointed). */
+  const thinned = (doc: SloydDocument, id: string, t: number): SloydDocument =>
+    ({ ...doc, boards: doc.boards.map((b) => (b.id === id ? { ...(b as Board), thickness: t } : b)) });
+  it('box joints re-planned at a thinned Back that is dovetailed to Side left refuse, naming Side left', () => {
+    const doc = ok(dovetailed(thinned(ok(boxed(drawer(), ['b', 'r'])), 'b', 0.5), ['b', 'l']));
+    expect(dovetailMisfits(worldParts(doc))).toEqual([]);
+    expect(boxJointPlan(doc, ['b', 'r'], BOX)).toBe(MOVE_OUT_COPY.feature('Back', 0.25, 'dovetails', 'Side left', doc.units));
+  });
+  it('the control: Side left plain, the same re-plan refuses by D4.4 (a contact the move breaks), as before', () => {
+    const doc = thinned(ok(boxed(drawer(), ['b', 'r'])), 'b', 0.5);
+    expect(boxJointPlan(doc, ['b', 'r'], BOX)).toBe(MOVE_OUT_COPY.contact('Back', 0.25, 'Side left', false, doc.units));
+  });
+  it('dovetails re-planned at a thinned Back box-jointed to Side right refuse, naming Side right (not the net)', () => {
+    const doc = ok(boxed(thinned(ok(dovetailed(drawer(), ['b', 'l'])), 'b', 0.5), ['b', 'r']));
+    expect(boxJointMisfits(worldParts(doc))).toEqual([]);
+    expect(dovetailPlan(doc, ['b', 'l'], DT)).toBe(MOVE_OUT_COPY.feature('Back', 0.25, 'box joints', 'Side right', doc.units));
+  });
+  it('the words', () => {
+    expect(MOVE_OUT_COPY.feature('Back', 0.25, 'dovetails', 'Side left', drawer().units))
+      .toBe('Back would move 1/4" out to meet the ends, which would pull its dovetails away from Side left: move it yourself first.');
+    expect(MOVE_OUT_COPY.carried('Back', 0.25, 'box joints', drawer().units))
+      .toBe('Back would move 1/4" out to meet the ends, and its box joints would move with it: move it yourself first.');
   });
 });
 

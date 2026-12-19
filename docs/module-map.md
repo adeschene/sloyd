@@ -313,7 +313,8 @@ src/
 │   │                     (touchingNeighbours exported since fu 514: dovetailMisfits drops flush-neighbour candidates through it)
 │   │                     (fu 660: `NotedZone`, `zoneHits` (THE zone reading: notClear's four kinds, hole rows, cuts) and `keptAt`; a kind's optional
 │   │                     `storedZones` (dovetailNotedZones, fingerNotedZones) makes step 4 / 4b exempt a feature already in the STORED zone at that end)
-│   │                     (fu 503: the optional `JointKind.crossDimRefusal`, step 3 after jointedDims' test: the OTHER kind on another dimension)
+│   │                     (fu 503: the optional `JointKind.crossDimRefusal`, step 3 after jointedDims' test: the OTHER kind on another dimension;
+│   │                     the optional `JointKind.crossJoints`, the move-out's D4.3: a part moved whole carrying the other kind refuses)
 │   │                     (fu 983: `engages`/`engagedCorner`, the misfit deciders' engagement filter; fu 979: `meetsEnd`, THE orphan meeting test)
 │   │                     (fu 982: `restoredToward`, the misfit retries' twin, keeping its face toward the other part (fu 979 review); step 3b `moveOutPlan`:
 │   │                     the optional `JointKind.restored` hook — both kinds implement it, their misfit retry — recognises a corner past a

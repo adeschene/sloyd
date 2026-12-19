@@ -806,6 +806,8 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
       ?? (fingerSetAt(b, d, end) ? dovetailOnBoxEnd(name, d, end) : null)
       ?? (fingerSets(b).some((s) => s.dim !== d) ? dovetailLipsBesideBox(name) : null),
     jointedDims: (b) => dovetailsOf(b).map((x) => x.dim),
+    // The move-out's D4.3 (fu 503, review finding 1): a moved part's box joints move with it.
+    crossJoints: (b) => ({ word: 'box joints', ends: fingerSets(b).map((s) => ({ dim: s.dim, end: s.end })) }),
     // R2: box joints stored on another dimension would make a three-way corner.
     crossDimRefusal: (b, d, name) => (fingerSets(b).some((s) => s.dim !== d) ? dovetailBoxTwoEdges(name) : null),
     /** The existing dovetail at this end goes (a re-plan re-lays it in place); a part left with none has no key. */

@@ -150,6 +150,8 @@ export interface CornerCopy<F extends string> {
  *   off (a feature set out from the end is `resizeEnd`'s to rebase).
  * - `jointedDims`: the dimensions of this kind's joints STORED on a part (dovetails' `dim`, finger sets' `dim`), read by step
  *   3's three-way refusal (fu 509) and the restored retry's gate (fu 982), so this kind's only.
+ * - `crossJoints` (optional; mixed corner joints, fu 503, review finding 1): the OTHER corner kind's joints stored on `b`, as
+ *   its word and their ends; read by the move-out's D4.3 (`moveOutPlan`), which `featureOf` guarded while it named the other kind.
  * - `crossDimRefusal` (optional; mixed corner joints spec R2, fu 503): the OTHER corner kind stored on `b` on a dimension other
  *   than `d` (the one this action joints), as the refusal sentence, or null. Read in step 3 right after `jointedDims`' test: a
  *   part may carry both kinds only at the ends of ONE dimension (no three-way corner); the per-end rule is `endRefusal`'s.
@@ -202,6 +204,7 @@ export interface JointKind<P, F extends string = string> {
   endRefusal?(b: Board, d: Dimension, end: CutFrom, name: string): string | null;
   jointedDims(b: Board): Dimension[];
   crossDimRefusal?(b: Board, d: Dimension, name: string): string | null;
+  crossJoints?(b: Board): { word: string; ends: { dim: Dimension; end: CutFrom }[] };
   removeAt(b: Board, d: Dimension, end: CutFrom): void;
   planCorner(c: Corner, ops: [EndOp, EndOp], doc: SloydDocument, nameOf: (b: Board) => string): P | string;
   addAt(b: Board, op: EndOp, end: CutFrom, plan: P, side: 0 | 1, flips: EndFlips): void;
@@ -1057,6 +1060,15 @@ function moveOutPlan<P, F extends string>(
     if (f) return kind.copy.plainStock(nameOf(P), f);
     const X = holeAgainst(P, world, doc);
     if (X !== null) return mo.feature(nameOf(P), Math.abs(by[0]!), 'holes', nameOf(X), doc.units);
+    // D4.3, the OTHER corner kind (fu 503, review finding 1; CONSERVATIVE, as holes): it moves with P, so P's corner there would
+    // part. Named by the part meeting that end as it stands (`meetsEnd`, one board at a time), else unnamed: a misfit or an
+    // orphan there is refused too, never moved silently.
+    const cross = kind.crossJoints?.(P);
+    if (cross && cross.ends.length > 0) {
+      const delta = Math.abs(by[0]!);
+      const meets = world.find((y) => y.id !== P.id && cross.ends.some((e) => meetsEnd(P, e.dim, e.end, [], [y], () => [])));
+      return meets ? mo.feature(nameOf(P), delta, cross.word, nameOf(meets), doc.units) : mo.carried(nameOf(P), delta, cross.word, doc.units);
+    }
   }
   const boards = new Map<string, Board>();
   const moves = new Map<string, MoveOut>();
