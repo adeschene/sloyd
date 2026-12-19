@@ -2656,7 +2656,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     height move); a 1,215-case scratch matrix over the stool's own parts (every subset of legs and the seat, X, Y and Z, grow and
     shrink, linked, unlinked, a copy nudged off) found no mismatch with the unguarded follow. And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
     draw and both halves' pin fields on the world parts, numbers within 1e-9); a re-pin that would is dropped, its joint left
-    misaligned: a linked leg's re-pin rewriting its Shape's tenon keys moved its untouched copy's pin (measured, 270°).
+    misaligned: a linked leg's re-pin rewriting its Shape's tenon keys moved its untouched copy's pin (measured, 270°). A
+    re-pin refused there only because a closure partner that read pinned came back at another stop (`roundPinPlan` re-plans every
+    member row's depth from the target's bearing, snapped up: 2-15/16" where the partner stored 3") is judged again with every such
+    row's STORED `pinDepth` put back (`keptDepths`, fu 1127): the partner keeps its pin as it was, the target takes its new stop.
     Not followed: an assembly's turn or mirror of a leg (`seatsOnly`, kept), a posture change (a seat set upright or on edge has no
     legs under it), any edit inside a gesture.
     A seat ALREADY stale by a turn (a save from before fu 1117, or from before fu 1120 (b) by the paths above) has no BEFORE pairing, so Bore leg sockets
