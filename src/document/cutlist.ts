@@ -820,7 +820,7 @@ export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutLi
     visit(board, cutParts[i]!, keyOf[i]!,
       () => {
         // The bench drawings (dovetails spec §5.2): on the TAIL part's row only, the key absent otherwise.
-        const benches = dovetailBenches(board, units, doc.stock.proud);
+        const benches = dovetailBenches(board, units);
         return {
           setup: [...setupLines(board, units, doc.bandTypes, vertical, rowPrinted, doc.stock.proud), ...glueSetupLines(cutParts[i]!, doc.stock, units)],
           diagrams: buildDiagrams(board, units, doc.bandTypes, rowPrinted, doc.stock.proud),

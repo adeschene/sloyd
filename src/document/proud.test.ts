@@ -143,7 +143,7 @@ describe('the cut list, Buying and labels read the cut size', () => {
     for (const l of box) expect(l).toContain('9/16" deep');
     expect(front.setup.filter((l) => l.startsWith('Proud'))).toEqual([
       'Proud 1/16": cut this part 1/16" over at each of the length min and max ends, so its fingers stand proud; sand or plane flush after glue-up. '
-      + 'Every other mark on it is from the finished ends, 1/16" in from the cut ends; its diagrams show the finished joint.',
+      + 'Every other mark on it is from the finished ends, 1/16" in from the cut ends; its drawings show the finished joint.',
     ]);
     // The proud line sits after the joint lines.
     expect(front.setup.findIndex((l) => l.startsWith('Proud'))).toBeGreaterThan(front.setup.map((l) => l.startsWith('Box joint')).lastIndexOf(true));
@@ -185,11 +185,15 @@ describe('the drawings that print what is cut (final review)', () => {
     expect(coreNote(b, types, IMPERIAL)).toContain(`cut 20" × `);
     expect(coreNote(plain({ dovetails: [dt({})] }), types, IMPERIAL, P)).toBeNull();
   });
-  it('the dovetail bench gauges its baseline at the depth to cut on a proud end; at 0 the finished depth', () => {
-    const b = plain({ dovetails: [dt({})] });
-    expect(JSON.stringify(dovetailBenches(b, IMPERIAL, P))).toContain('baseline 13/16');
-    expect(JSON.stringify(dovetailBenches(b, IMPERIAL))).toContain('baseline 3/4');
-    expect(JSON.stringify(dovetailBenches(b, IMPERIAL, P))).not.toContain('baseline 3/4');
+  it('the dovetail bench stays the finished joint on a proud row (its baseline a mark from the finished end): the same drawing', () => {
+    // Deepening the bench's dovetail would move every tail outline (the slope over a deeper baseline, the pin fixed at the end):
+    // measured 2026-12-19, 40 values moved. The cut list must call it exactly as before, with the stored dovetail.
+    const d = flat(drawer(P));
+    const tails = { ...plain({ dovetails: [dt({})] }) };
+    const withProud: FlatDocument = { ...d, boards: [tails] };
+    const row = buildCutList(withProud).groups[0]!.rows[0]!;
+    expect(JSON.stringify(row.benches)).toBe(JSON.stringify(dovetailBenches(tails, IMPERIAL)));
+    expect(JSON.stringify(row.benches)).toContain('baseline 3/4');
   });
 });
 
@@ -197,7 +201,7 @@ describe('proudLine', () => {
   it('one end, one kind', () => {
     expect(proudLine([{ dim: 'width', end: 'max', what: 'tails' }], 0.125, IMPERIAL))
       .toBe('Proud 1/8": cut this part 1/8" over at the width max end, so its tails stand proud; sand or plane flush after glue-up. '
-        + 'Every other mark on it is from the finished end, 1/8" in from the cut end; its diagrams show the finished joint.');
+        + 'Every other mark on it is from the finished end, 1/8" in from the cut end; its drawings show the finished joint.');
   });
   it('two dimensions, two kinds', () => {
     expect(proudLine([{ dim: 'length', end: 'min', what: 'pins' }, { dim: 'width', end: 'min', what: 'fingers' }], P, IMPERIAL))

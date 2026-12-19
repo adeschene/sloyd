@@ -58,7 +58,7 @@ nor `lip`. Recognised, never stored. A part's cut size grows by `proud` on `dim`
   (finger sets and THROUGH dovetails, the stored depth plus the allowance; `setupLines` only). The reader never adds it in their head.
 - One proud line per part, after its joint lines:
   `Proud 1/16": cut this part 1/16" over at each of the length min and max ends, so its fingers stand proud; sand or plane flush after
-  glue-up. Every other mark on it is from the finished ends, 1/16" in from the cut ends; its diagrams show the finished joint.`
+  glue-up. Every other mark on it is from the finished ends, 1/16" in from the cut ends; its drawings show the finished joint.`
   Kinds join (`its pins and fingers`); ends join by dimension (`the length min end and the width min end`).
 
 ### 4.4 Stations: measured from the FINISHED end (Claude's call)
@@ -69,14 +69,16 @@ model's, and the proud line says where they are measured from. A woodworker mark
 
 ### 4.5 Diagrams and Plans stay the finished joint (Claude's call)
 The part diagrams (cut list and Plans) are the model's drawing; their finger and dovetail notes keep the finished depth. The proud
-line says so (`its diagrams show the finished joint`). Seen in the browser check: a row reads 9/16" in its joint lines and 1/2"
+line says so (`its drawings show the finished joint`). Seen in the browser check: a row reads 9/16" in its joint lines and 1/2"
 under its diagrams; the sentence is the reconciliation. The user's eye on this is owed.
 
 ### 4.6 Readers of "what is cut" (all through `proud.ts`)
 The cut list's row size AND row key (`cutSize`), `proudCutStock` for the cut list's cut parts (nesting, glue-up setup lines) and
 Buying (`buildPurchase`), part labels' `Finished` line (`cutSize`; a proud piece's label reads its cut size and `Finished <size>`),
-the glue-up panel's strip size, a banded part's diagram note (`coreNote`, `cut … before banding`, now `cutSize`), and the dovetail
-bench's baseline (the marking-out, gauged from the cut end: the depth to cut). The last two were found by the final review. Weight stays the finished piece (`coreWeight`). At 0, `proudCutStock` returns `cutStock`'s array
+the glue-up panel's strip size, and a banded part's diagram note (`coreNote`, `cut … before banding`, now `cutSize`; found by the final review). The dovetail
+bench stays the finished joint: the review proposed gauging its baseline at the depth to cut, but measured, that re-slopes every
+tail (40 values moved, the pin fixed at the end), so it was reverted; its baseline is a mark from the finished end like every
+other station. Weight stays the finished piece (`coreWeight`). At 0, `proudCutStock` returns `cutStock`'s array
 itself and `cutSize` the core, so nothing churns and the identity hashes hold.
 
 ### 4.4 Invariant
@@ -92,7 +94,7 @@ New inv 72: **A proud allowance is what is CUT, never the model; `proud.ts` is i
 3. Half-blind and lipped dovetails are not proud (their tails stop in sockets): fu 499 narrowed, not closed.
 4. Glue clearance (fu 487's second half) is a layout change, left open.
 5. An end with an end band is left flush (a band's core and a proud end contradict).
-6. Stations from the finished end (§4.4); diagrams finished (§4.5); joint lines the depth to cut (§4.3).
+6. Stations from the finished end (§4.4); diagrams and dovetail benches finished (§4.5); joint lines the depth to cut (§4.3).
 7. Schema 77: the bump exists for the refusal gate (a 76 build would erase the field and under-cut every jointed part).
 
 ## 6a. Residue (record-only, fu 1129)

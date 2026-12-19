@@ -4,8 +4,8 @@ import type { ProudEnd } from './proud';
 /**
  * The cut list's proud line (proud ends spec §4.3; copy review owed): what to cut long, what stands proud, and where the part's
  * other marks are measured from (the finished end, never the cut one: every station on the sheet is the model's). `ends` is
- * `proudEnds`' answer, never empty. The part diagrams stay the finished joint (the model's drawing, Plans' too), so the line says so:
- * the depth to cut is in the joint lines, the finished depth under the diagrams.
+ * `proudEnds`' answer, never empty. The part diagrams and the dovetail benches stay the finished joint (the model's drawing; a bench's baseline is a mark from the
+ * finished end, and deepening it would re-slope every tail), so the line says so: the depth to cut is in the joint lines.
  */
 export function proudLine(ends: readonly ProudEnd[], proud: number, units: Units): string {
   const P = formatLength(proud, units);
@@ -19,5 +19,5 @@ export function proudLine(ends: readonly ProudEnd[], proud: number, units: Units
   const one = ends.length === 1;
   // `over` per end (copy: "1/16\" over at each of …"), never "long": a width end makes the part wider, and the amount is per end.
   return `Proud ${P}: cut this part ${P} over at ${ends.length > 1 ? 'each of ' : ''}${where}, so its ${what} stand proud; sand or plane flush after glue-up. `
-    + `Every other mark on it is from the finished ${one ? 'end' : 'ends'}, ${P} in from the cut ${one ? 'end' : 'ends'}; its diagrams show the finished joint.`;
+    + `Every other mark on it is from the finished ${one ? 'end' : 'ends'}, ${P} in from the cut ${one ? 'end' : 'ends'}; its drawings show the finished joint.`;
 }
