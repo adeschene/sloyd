@@ -20,7 +20,7 @@ import { builtPath } from '../document/profilePath';
 import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../document/sweep';
 import { spanOf } from '../document/curves';
 import { camGroove, camLoop, headsMeet, mateHole, type CamGroove } from '../document/holes';
-import { socketWindows } from '../document/pinCrossings';
+import { socketWindows, windowTriangles } from '../document/pinCrossings';
 import { builtRectTenons, rectTenonValues } from '../document/rectTenons';
 import { bodyTenons, tenonValues } from '../document/roundTenons';
 import { drawnBottom, drawnMouth, mortiseDrawState, mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
@@ -1475,8 +1475,9 @@ export function holeMesh(board: Board, h: Hole, bodies: readonly Body[], checks:
       for (let i = span; i >= 0; i -= 1) outer3.push(far[at(k0 + i)]!);
       const outer = win.outer.map(([x, y]) => new Vector2(x, y));
       const hole = win.hole.map(([x, y]) => new Vector2(x, y));
-      const tris = ShapeUtils.triangulateShape(outer, [hole]);
-      if (tris.length < outer.length + hole.length) return false;
+      // fu 1122 (a): zipped column by column where it checks (no triangle across many columns), else earcut.
+      const tris = windowTriangles(win) ?? ShapeUtils.triangulateShape(outer, [hole]);
+      if (tris.length < outer.length + hole.length) return false;   // earcut's shortfall; the zip always gives exactly this many
       const all = [...outer3, ...(loops[w] as V3[])];
       const flat = [...outer, ...hole];
       // Winding from the unrolled plane: `sense` the 3D facing of a triangle counter-clockwise there (top k0 → top k0 + 1 →

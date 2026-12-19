@@ -39,17 +39,14 @@ const SOCKETS: [string, Board, number?][] = [
   // vertices ON column lines, collinear in 3D with that column's top and far vertices
   ['square, r/R = 1/2', leg({ diameter: 0.5 })],
   // fu 1122's review, scenarios A and B: tilted sockets whose windows a window-wide clearance refused (the mesh fell back to
-  // a whole wall while the pin was trimmed: 96 unmatched edges). A's r/R is 0.8: its window's long triangles reach 0.011"
-  // into the pin's bore (measured 2026-12-18), held to 1/64".
-  ['tilted, review scenario A', seat({ pinDiameter: 0.8, pinAt: 1.1, pinAcross: 'width' }), 1 / 64],
+  // a whole wall while the pin was trimmed: 96 unmatched edges). A's r/R is 0.8: earcut's long triangles reached 0.011" into
+  // the pin's bore (measured 2026-12-18); zipped column by column (fu 1122 (a)) it is held to the sweep's 1/512" below.
+  ['tilted, review scenario A', seat({ pinDiameter: 0.8, pinAt: 1.1, pinAcross: 'width' }), 1 / 512],
   ['tilted, review scenario B', seat({ tiltAlong: 0.4, pinAt: 0.2, pinAcross: 'width', depth: 1.2 })],
   // a wide pin, r/R = 0.8: windows of ±53° plus their margins, nearly meeting round the back
-  // The walls are flat facets of curved surfaces, so they cross by a hair at the loop; here the window's long triangles reach
-  // 0.0023" into the pin's true bore (measured 2026-12-18; 0.0017" past its 48-gon facets): held to 1/256", a quarter of the
-  // 1/64" the inch fields show. Every other case is held to 1e-3. These bounds are THESE fixtures', not general: a sweep of 185
-  // crossed clean socket pins (fu 1122's review) measured up to 0.020" for wide pins (r/R ≥ 0.7, tilted or reamed): earcut's
-  // long flat triangles across the curved wall. Cosmetic, recorded in fu 1122.
-  ['square, r/R = 0.8', leg({ pinDiameter: 0.6, pinAt: 0.5, depth: 1.25 }), 1 / 256],
+  // The walls are flat facets of curved surfaces, so they cross by a hair at the loop: held to 1/512" (the sweep below). Every
+  // other case is held to 1e-3.
+  ['square, r/R = 0.8', leg({ pinDiameter: 0.6, pinAt: 0.5, depth: 1.25 }), 1 / 512],
 ];
 const MORTISES: [string, Board][] = [
   ['plain', mortised()],
@@ -136,6 +133,49 @@ describe('a socket pin (D2, D3)', () => {
       expect(unmatchedEdges(b)).toBe(0);
     });
   }
+});
+
+/** How far a mesh's points (sampled) reach into a bore's air: the least of the distances in from its wall and its two ends. */
+function reachInto(b: Board, p: Float32Array, h: Hole): number {
+  const u = unit(h.bit);
+  const len = h.through ? h.reach * Math.hypot(...h.bit) : h.depth;
+  let d = 0;
+  for (const t of tris(p)) for (let i = 0; i <= 12; i += 1) for (let j = 0; i + j <= 12; j += 1) {
+    const k = 12 - i - j;
+    const q = local(b, [0, 1, 2].map((x) => (i * t[0]![x]! + j * t[1]![x]! + k * t[2]![x]!) / 12));
+    const w = [q[0] - h.centre[0], q[1] - h.centre[1], q[2] - h.centre[2]];
+    const s = w[0]! * u[0] + w[1]! * u[1] + w[2]! * u[2];
+    const r = Math.hypot(w[0]! - s * u[0], w[1]! - s * u[1], w[2]! - s * u[2]);
+    d = Math.max(d, Math.min(s, len - s, radiusAlong(h, s) - r));
+  }
+  return d;
+}
+
+// fu 1122 (a): a window's triangles zipped column by column (`windowTriangles`), never across many columns. Earcut's long flat
+// triangles cut chords through the curved wall into a wide pin's bore: up to 0.023" on this sweep (measured 2026-12-19, seat r/R
+// 0.9 at tilt 0.4); zipped, 0.0010", about one 48-gon facet's own sag on a 1" socket (0.0011"). Held to 1/512".
+describe('a wide pin\'s window stays out of its bore (fu 1122 (a))', () => {
+  it('square, tilted and reamed sockets, r/R 0.3 to 0.9, both pin directions on a staked seat', () => {
+    const out: string[] = []; let n = 0;
+    for (const f of [0.3, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9]) {
+      const cases: [string, Board][] = [];
+      for (const taper of [undefined, 3]) for (const tiltAcross of [undefined, 0.2]) {
+        cases.push([`leg r/R ${f} taper ${taper} tilt ${tiltAcross}`, leg({ depth: 1.25, pinAt: 0.6, pinDiameter: 0.75 * f, ...(taper ? { taper } : {}), ...(tiltAcross ? { tiltAcross } : {}) })]);
+      }
+      for (const tiltAlong of [0.2, 0.4]) for (const pinAcross of ['length', 'width'] as const) cases.push([`seat r/R ${f} tilt ${tiltAlong} ${pinAcross}`, seat({ pinDiameter: f, tiltAlong, pinAcross })]);
+      for (const [name, b] of cases) {
+        expect(socketPinFaults(b, b.holes[0]!)).toEqual([]);
+        const { holes, bodies } = partGeometry(b);
+        const sock = holes.find((h) => h.row === 's')!; const pin = holes.find((h) => h.row === 'pin:s')!;
+        if (!pin.crossing || !sock.windows) continue;
+        n += 1;
+        const d = reachInto(b, holeMesh(b, sock, bodies, stockChecks(b)).positions, pin);
+        if (d > 1 / 512) out.push(`${name}: ${d.toFixed(4)}`);
+      }
+    }
+    expect(out).toEqual([]);
+    expect(n).toBe(56);
+  });
 });
 
 describe('a mortise pin (D2, D4)', () => {
