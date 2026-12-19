@@ -39,6 +39,18 @@ test oracle: the drawer planned fresh at the new height cuts exactly the notches
 - **R4. Count follows the span** (Claude's call): the finger WIDTH is the design (typed at Box joint), so the count changes with
   the height, as the planner would lay it; this differs from dovetails (R4 there kept the tail count, whose width is derived).
 
+## Amended after review (fresh agent, 2026-12-19)
+
+- **Ids from the stored frame (Important).** Linked sides, one mirrored along J, made `stretchPlan` throw: R1's ids were counted in
+  part-local order, which a mirrored user reads reversed, so the two users wrote different cut lists to one Shape and the copies
+  check hit its "lowered unexpectedly" assertion. Ids and the returned order are now counted from the STORED J min
+  (`relaidFingerCuts`' `idsFrom`: `stretchPart` passes `'max'` when the world part is mirrored along `d`, inv 44's flag), and the
+  new notches take the LIST place of the set's first cut. A Shape whose re-laid users still disagree refuses with `linkDiffers`
+  (defensive: an asymmetric layout on a reflected user already splits the Shape and the links post-condition refuses it).
+- **A selected mate that moved whole** gets `boxJointsAcross` ("move the line"), not "select both".
+- **The orphan rule** no longer infers which sets were re-laid: any along-J set of a grown part that no corner paired before refuses,
+  exactly as before this change.
+
 ## Non-goals (record-only residue)
 
 - A pass-1-read uneven Front (UC-SD5: plain margins finger-shaped) re-lays its whole-J reading; the pairing post-condition then
