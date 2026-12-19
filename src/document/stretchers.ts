@@ -132,10 +132,15 @@ function isRail(world: readonly Board[], b: Board): boolean {
   return !leans(b) && b.posture !== 'upright' && rungAxisOf(b) !== null && legsStretcherOf(world, b) !== null;
 }
 
-/** Whether world parts `a` and `b` are two rails a middle rung may join (spec §4.1; the Properties gate). Parallel-ness is
- *  `railLine`'s refusal, not the gate's. */
-export function railsPair(world: readonly Board[], a: Board, b: Board): boolean {
+/** Whether world parts `a` and `b` are both rails (the planner's dispatch: `railLine` then refuses any it cannot join). */
+function bothRails(world: readonly Board[], a: Board, b: Board): boolean {
   return a.id !== b.id && isRail(world, a) && isRail(world, b);
+}
+
+/** Whether world parts `a` and `b` are two PARALLEL rails a middle rung may join (spec §4.1): the Properties gate, so the
+ *  section never shows for a pair whose Add could only refuse as not parallel. */
+export function railsPair(world: readonly Board[], a: Board, b: Board): boolean {
+  return bothRails(world, a, b) && rungAxisOf(a) === rungAxisOf(b);
 }
 
 /** A rail's span between its two tenons' shoulders along world axis `j` (spec §4.2: never its extents, a round tenon lies
@@ -189,7 +194,7 @@ function railLine(a: Board, b: Board, h: number, cross: number, names: readonly 
  */
 function lineBetween(world: readonly Board[], holders: readonly [Board, Board], h: number, names: readonly [string, string],
   o: { cross: number; rung?: { board: Board; name: string } }): RungLine | string {
-  if (!railsPair(world, holders[0], holders[1])) return rungLine(holders[0], holders[1], h, names);
+  if (!bothRails(world, holders[0], holders[1])) return rungLine(holders[0], holders[1], h, names);
   const j = rungAxisOf(holders[0]);
   const station = o.rung && j !== null ? { at: partAxis(o.rung.board).p[j], rung: o.rung.name } : undefined;
   return railLine(holders[0], holders[1], h, o.cross, names, station);
@@ -514,7 +519,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
 
   const line = lineBetween(world, legs, o.height, [nameOf(legs[0]), nameOf(legs[1])], { cross: o.size });
   if (typeof line === 'string') return refuse(line);
-  const rails = railsPair(world, legs[0], legs[1]);
+  const rails = bothRails(world, legs[0], legs[1]);
   const k = line.axis;
   const fit = fitOn(legs, line, squareSection(o.size), doc.units, nameOf);
   if (typeof fit === 'string') return refuse(fit);
@@ -619,7 +624,7 @@ export function defaultHeight(doc: SloydDocument, legIds: [string, string], diam
   const pair = legIds.map((id) => world.find((b) => b.id === id)!) as [Board, Board];
   const units = doc.units;
   // A middle rung (spec §4.3): the rails' mean axis height, on the grid; no stagger (that is for two rungs in one leg).
-  if (railsPair(world, pair[0], pair[1])) return snapToGrid((partAxis(pair[0]).p[1] + partAxis(pair[1]).p[1]) / 2, units);
+  if (bothRails(world, pair[0], pair[1])) return snapToGrid((partAxis(pair[0]).p[1] + partAxis(pair[1]).p[1]) / 2, units);
   const top = Math.min(...pair.map(axisTop));
   const base = snapToGrid(top / 3, units);
   // Metric heights stay `k / 25.4` (snapToGrid's form).
@@ -1010,6 +1015,11 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
         placed.push({ p, i, legId: leg.id, rowId: reused.id });
         continue;
       }
+      // A middle rung's second end needing a NEW row in a rail that shares its storage with the first (H stretchers spec
+      // §4.2b, Add's own guard): the row would land in both rails, beside whatever the first end uses. Refused with the link words.
+      if (!old && i === 1 && holesKey(doc, leg) === holesKey(doc, p.m.found.legs[0]) && bothRails(world, p.m.found.legs[0], p.m.found.legs[1])) {
+        return stretcherRailsLinked(nameOf(p.m.found.legs[0]), nameOf(p.m.found.legs[1]));
+      }
       // Fu 1099 (d), spec R8: Fit again keeps the pin keys of the row it re-bores (the rect Fit again rule).
       const row: HoleRow = { ...p.rows[i]!, id: old?.id ?? nextId(), ...(old ? socketPinKeys(old) : {}) };
       const key = keyOf(leg, row);
@@ -1017,7 +1027,7 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
       if (by) {
         if (!rowsAgree(leg.holes.find((r) => r.id === row.id)!, row)) {
           // One middle rung planning one shared row twice: its two rails are linked (H stretchers spec §4.2b).
-          if (by === p && railsPair(world, p.m.found.legs[0], p.m.found.legs[1])) {
+          if (by === p && bothRails(world, p.m.found.legs[0], p.m.found.legs[1])) {
             return stretcherRailsLinked(nameOf(p.m.found.legs[0]), nameOf(p.m.found.legs[1]));
           }
           return stretcherClosureDisagrees([nameOf(by.m.rung), nameOf(p.m.rung)]);

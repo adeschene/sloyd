@@ -111,7 +111,8 @@ describe('H stretchers: the add', () => {
   it('refuses rails that are not parallel: a side rung and the front rung', () => {
     const s = sides();
     const f = add(s.doc, [byName(s.doc, 'Front right').id, byName(s.doc, 'Front left').id], 8);
-    expect(railsPair(world(f.doc), byId(f.doc, s.left), byId(f.doc, f.rung))).toBe(true);
+    // Not offered (the gate wants parallel rails), and the planner refuses it in so many words.
+    expect(railsPair(world(f.doc), byId(f.doc, s.left), byId(f.doc, f.rung))).toBe(false);
     expect(stretcherPlan(f.doc, [s.left, f.rung], { height: 7, ...O })).toBe(STRETCHER_RAILS_NOT_PARALLEL);
   });
 
@@ -242,6 +243,28 @@ describe('H stretchers: review follow-ups', () => {
     expect(stretcherOf(world(d), byId(d, m.rung))!.seated).toBe(true);
     expect(byId(d, s.left).holes).toHaveLength(1);
     expect(kindsOf(d)).toEqual([]);
+  });
+
+  it('linked rails with a socket removed: Fit again refuses with the link words, never a second row (final review)', () => {
+    // A: facing twins, the shared row removed, the rung moved off the middle.
+    const s = facingLinked();
+    const m = add(s.doc, [s.left, s.right], 6);
+    const bare = mapWorld(m.doc, (w) => w.map((b) => (b.id === s.left ? { ...b, holes: [] } : b)));
+    expect(byId(bare, s.right).holes).toHaveLength(0);
+    const movedA = mapWorld(bare, (w) => w.map((b) => (b.id === m.rung ? { ...b, position: [b.position[0], b.position[1], b.position[2] + 2] } : b)));
+    expect(refitPlan(movedA, m.rung)).toBe(stretcherRailsLinked(byId(movedA, s.left).name, byId(movedA, s.right).name));
+    // B: same-facing rails, the rung added unlinked, both sockets removed, then the rails linked.
+    const u = sides();
+    const mu = add(u.doc, [u.left, u.right], 6);
+    const stripped = mapWorld(mu.doc, (w) => w.map((b) => (b.id === u.left || b.id === u.right ? { ...b, holes: [] } : b)));
+    const linked = linkByRole(stripped, new Map([[u.left, 'rail'], [u.right, 'rail']]));
+    expect(refitPlan(linked, mu.rung)).toBe(stretcherRailsLinked(byId(linked, u.left).name, byId(linked, u.right).name));
+    // At the middle of facing twins with the shared row removed, it re-bores ONE shared row and seats both ends.
+    const p = refitPlan(bare, m.rung);
+    if (typeof p === 'string') throw new Error(p);
+    const d = applyRefit(bare, p);
+    expect(byId(d, s.left).holes).toHaveLength(1);
+    expect(stretcherOf(world(d), byId(d, m.rung))!.seated).toBe(true);
   });
 
   it('a typed depth on a middle rung (fu 479): bored exact; one past the rail is a socket refusal, never a throw', () => {
