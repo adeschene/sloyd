@@ -1,6 +1,6 @@
 # Sloyd — an assembly's turn or mirror carries its legs' joints (fu 1120 (c) residue) — design
 
-2026-12-19. Status: APPROVED by the user with Q1 ruled (a) ("Approved, leave the button unchanged; write the plan and build it");
+2026-12-19. Status: DEPLOYED 2026-12-19 (merge `440991e1`, `index-DXPihx_A.js`; see "Amended at build"). APPROVED by the user with Q1 ruled (a) ("Approved, leave the button unchanged; write the plan and build it");
 plan `docs/superpowers/plans/2026-12-19-sloyd-assembly-legs-plan.md`. Was: DRAFT ("Yes, write the short design").
 
 **This amends two shipped rules:** fu 1120 (b)'s `seatsOnly` (an assembly's turn or mirror follows SEATS only) and fu 1120 (c) D5 (an

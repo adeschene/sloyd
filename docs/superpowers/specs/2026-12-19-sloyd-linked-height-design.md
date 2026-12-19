@@ -1,6 +1,6 @@
 # Sloyd — a linked leg's height move refused (fu 1125) — design
 
-2026-12-19. Status: APPROVED (the user: "Approved, write the plan and build it"); built on `linked-height-1125`, see "Amended at build".
+2026-12-19. Status: DEPLOYED 2026-12-19 (merge `1a9ab22c`, `index-CxQKIh89.js`; the words approved: "Yes, go ahead"). APPROVED (the user: "Approved, write the plan and build it"); built on `linked-height-1125`, see "Amended at build"; plan `docs/superpowers/plans/2026-12-19-sloyd-linked-height-plan.md`.
 Was: DRAFT (the user: "Refuse it; yes, write the short design"). Ruling taken: (a), refuse; (b), carry the copies, declined.
 
 ## The measurement (fu 1125's Status has it in full)
