@@ -48,6 +48,8 @@ test oracle: the drawer planned fresh at the new height cuts exactly the notches
   new notches take the LIST place of the set's first cut. A Shape whose re-laid users still disagree refuses with `linkDiffers`
   (defensive: an asymmetric layout on a reflected user already splits the Shape and the links post-condition refuses it).
 - **A selected mate that moved whole** gets `boxJointsAcross` ("move the line"), not "select both".
+- **The pairing gate is for J only** (advisor): a stretch along a set's own `dim` leaves a mate behind as before (an orphan note).
+- **The size limits:** `stretchPlan` reads `capFault` (a re-lay adds notches), so the preview refuses what the store's `edit()` would.
 - **The orphan rule** no longer infers which sets were re-laid: any along-J set of a grown part that no corner paired before refuses,
   exactly as before this change.
 
