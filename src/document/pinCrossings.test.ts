@@ -4,7 +4,7 @@ import { partGeometry } from './bodies';
 import { socketPinFaults } from './socketPins';
 import { mortisePinFaults } from './mortises';
 import { holeRing, radiusAlong, type Hole } from './holes';
-import { boreSpan, cavitySpan, crossingLoops, withCrossings } from './pinCrossings';
+import { boreSpan, cavitySpan, crossingLoops, withCrossings, windowTriangles } from './pinCrossings';
 import type { Board, HoleRow, Mortise } from './types';
 import type { V3 } from './angleCuts';
 
@@ -332,5 +332,38 @@ describe('the printed-line solvers (fu 1122 D6, design E1)', () => {
     const pin = pinOf(leg({ pinDiameter: 0.74, depth: 1.25 }), 's');
     expect(pin.crossing).toBeUndefined();
     expect(cavitySpan(pin, [10, 0.5, 0], [10, 0.5, 1.5])).toBeNull();
+  });
+});
+
+// fu 1122 (a): `windowTriangles` zips a window column by column; it covers the region exactly (area and count) and refuses a layout
+// it cannot triangulate (the caller falls back to earcut).
+describe('windowTriangles (fu 1122 (a))', () => {
+  const area2 = (p: readonly number[], q: readonly number[], r: readonly number[]) => (q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!);
+  const polyArea = (ps: readonly (readonly number[])[]) => Math.abs(ps.reduce((t, p, i) => { const q = ps[(i + 1) % ps.length]!; return t + p[0]! * q[1]! - q[0]! * p[1]!; }, 0)) / 2;
+  // A 6-column window, X 0..6, S 0..4, its loop an octagon round (3, 2).
+  const span = 6;
+  const outer: [number, number][] = [];
+  for (let i = 0; i <= span; i += 1) outer.push([i, 0]);
+  for (let i = span; i >= 0; i -= 1) outer.push([i, 4]);
+  const loop = (cx: number, cy: number, rx: number, ry: number): [number, number][] => Array.from({ length: 8 }, (_, k) => [cx + rx * Math.cos((k * Math.PI) / 4 + 0.1), cy + ry * Math.sin((k * Math.PI) / 4 + 0.1)]);
+  it('covers the window less its loop exactly, every triangle wound as the outer, none wider than two columns', () => {
+    const hole = loop(3, 2, 1.6, 1);
+    const t = windowTriangles({ k0: 0, span, outer, hole })!;
+    expect(t).not.toBeNull();
+    expect(t.length).toBe(outer.length + hole.length);
+    const P = (i: number) => (i < outer.length ? outer[i]! : hole[i - outer.length]!);
+    const s0 = Math.sign(area2(outer[0]!, outer[1]!, outer[2 * span + 1]!));
+    let sum = 0;
+    for (const [a, b, c] of t) {
+      expect(Math.sign(area2(P(a), P(b), P(c)))).toBe(s0);
+      sum += Math.abs(area2(P(a), P(b), P(c))) / 2;
+      expect(Math.max(P(a)[0], P(b)[0], P(c)[0]) - Math.min(P(a)[0], P(b)[0], P(c)[0])).toBeLessThanOrEqual(2);
+    }
+    expect(sum).toBeCloseTo(polyArea(outer) - polyArea(hole), 12);
+  });
+  it('refuses a loop that breaks out of the window (null: the caller earcuts, and the layout guard draws the wall whole)', () => {
+    expect(windowTriangles({ k0: 0, span, outer, hole: loop(3, 0.5, 1.6, 1) })).toBeNull();     // through the top row: a zip step
+    expect(windowTriangles({ k0: 0, span, outer, hole: loop(1.2, 2, 1.6, 1) })).toBeNull();     // past the edge column: a side triangle
+    expect(windowTriangles({ k0: 0, span, outer, hole: loop(3, 2, 0.9, 1) })).not.toBeNull();
   });
 });

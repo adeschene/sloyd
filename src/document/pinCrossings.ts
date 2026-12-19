@@ -207,6 +207,66 @@ export function socketWindows(h: Hole, loops: readonly (readonly V3[])[]): Socke
 }
 
 /**
+ * A window's triangles (fu 1122 (a)), as indices into `[...outer, ...hole]`: the region between the window's top and far rows and
+ * its loop cut into an UPPER band (the top row against the loop's chain nearer the mouth), a LOWER band (the far row against the
+ * other chain) and one triangle at each side (the window's edge column to the loop's end vertex), each band ZIPPED in X order,
+ * so no triangle reaches much past a column's width: a flat triangle across many columns cuts a chord through the curved wall,
+ * into a wide pin's bore (earcut's long triangles reached 0.023"). Only the layout's own vertices, so the window's edges are
+ * unchanged and the mesh stays watertight. Checked: every triangle wound as `outer` in the unrolled plane; null (the caller
+ * earcuts) when one is not.
+ */
+export function windowTriangles(win: SocketWindow): [number, number, number][] | null {
+  const { span, outer, hole } = win;
+  const no = outer.length; const nh = hole.length;
+  const P = (i: number) => (i < no ? outer[i]! : hole[i - no]!);
+  const topI = (k: number) => k;                       // top row, column k0 + k
+  const farI = (k: number) => 2 * span + 1 - k;        // far row, column k0 + k
+  // The loop's ends in X (the first of a tie) and its two chains between them, each listed in X order.
+  let lm = 0; let rm = 0;
+  for (let i = 1; i < nh; i += 1) { if (hole[i]![0] < hole[lm]![0]) lm = i; if (hole[i]![0] > hole[rm]![0]) rm = i; }
+  if (lm === rm) return null;
+  const walk = (step: 1 | -1) => { const c = [lm]; let i = lm; while (i !== rm) { i = (i + step + nh) % nh; c.push(i); } return c; };
+  const a = walk(1); const b = walk(-1);
+  const meanS = (c: number[]) => c.reduce((t, i) => t + hole[i]![1], 0) / c.length;
+  const [upper, lower] = meanS(a) < meanS(b) ? [a, b] : [b, a];
+  const tris: [number, number, number][] = [];
+  const ccwOuter = Math.sign(area2(P(topI(0)), P(topI(1)), P(farI(0))));
+  // Zip two X-ordered chains (indices into P) from (u0, v0) to their ends: each step adds (u_i, u_i+1, v_j) or (u_i, v_j, v_j+1) as
+  // `wind` orders it, preferring the chain whose next vertex comes first in X, else the other when the preferred one would not be
+  // wound as the outer (a loop's end curls back, or two of its vertices share a column's X); null when neither is.
+  const ok = (t: [number, number, number]) => Math.sign(area2(P(t[0]), P(t[1]), P(t[2]))) === ccwOuter;
+  const zip = (u: number[], v: number[], wind: (p: number, q: number, r: number, onU: boolean) => [number, number, number]): boolean => {
+    let i = 0; let j = 0;
+    while (i < u.length - 1 || j < v.length - 1) {
+      const tu = i < u.length - 1 ? wind(u[i]!, u[i + 1]!, v[j]!, true) : null;
+      const tv = j < v.length - 1 ? wind(u[i]!, v[j]!, v[j + 1]!, false) : null;
+      const preferU = tv === null || (tu !== null && P(u[i + 1]!)[0] <= P(v[j + 1]!)[0]);
+      const [first, second] = preferU ? [tu, tv] : [tv, tu];
+      const pick = first && ok(first) ? first : second && ok(second) ? second : null;
+      if (!pick) return false;
+      tris.push(pick);
+      if (pick === tu) i += 1; else j += 1;
+    }
+    return true;
+  };
+  const rowTop = Array.from({ length: span + 1 }, (_, k) => topI(k));
+  const rowFar = Array.from({ length: span + 1 }, (_, k) => farI(k));
+  const up = upper.map((i) => no + i); const low = lower.map((i) => no + i);
+  // Wound as the outer: a top-row step (top, top', loop) as (top₀, top₁, far₀); a loop step below the top row reversed; in the
+  // lower band, the far row under the loop, the other way round.
+  if (!zip(rowTop, up, (p, q, r, onU) => (onU ? [p, q, r] : [p, r, q]))) return null;
+  if (!zip(rowFar, low, (p, q, r, onU) => (onU ? [p, r, q] : [p, q, r]))) return null;
+  tris.push([topI(0), up[0]!, farI(0)]);
+  tris.push([topI(span), farI(span), up[up.length - 1]!]);
+  // The check: every triangle wound as the outer. The zip shares each inner edge by construction and the window and its loop are
+  // simple, so a strip wound one way throughout covers the window less its loop exactly once.
+  for (const t of tris) if (Math.sign(area2(P(t[0]), P(t[1]), P(t[2]))) !== ccwOuter) return null;
+  return tris;
+}
+
+const area2 = (p: readonly number[], q: readonly number[], r: readonly number[]) => (q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!);
+
+/**
  * A mortise's two LONG walls (mouth corners 0 → 1 and 2 → 3, `mortiseFrame`'s order −long−short, +long−short, +long+short,
  * −long+short; the same planes on a round-ended or stepped one): each wall's origin, edges and unit normal, and the half
  * circle's run a round-ended one keeps off its ends.
