@@ -6,6 +6,7 @@ import { itemKey, storageKey, translateItems, writeBackParts } from './treeEdit'
 import { stretchPart } from './stretchPart';
 import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, copiesDiffer, inRemovedBand, linkDiffers } from './stretchText';
 import { EPS } from './tolerance';
+import { movesRefusal, placedMoves } from './legSockets';
 
 /**
  * A stretch's full result (parametric-resize spec §4): the after-document, and the node paths it grows, moves whole and
@@ -180,6 +181,12 @@ export function stretchPlan(
     if (other) return { refused: linkDiffers(partAt(doc, first.id)!.name, partAt(doc, other.id)!.name) };
   }
   if (linkSuspect) throw new Error('stretchPlan: a shaped part lowered unexpectedly, its links intact');
+
+  // fu 1126 residue: the store runs the leg follow (inv 58) on this document; a LINKED seated leg this stretch moves apart from its
+  // copies, whose re-fit the follow would refuse, is refused here (`movesRefusal`, the Move tool's and Align's decider), so the
+  // preview and the action still read one plan.
+  const movedApart = movesRefusal(doc, placedMoves(doc, after));
+  if (movedApart !== null) return { refused: movedApart };
 
   return { axis, line, delta, from, to: size, doc: after, grows, moves, stays };
 }

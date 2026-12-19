@@ -11,6 +11,8 @@ import { roundPin, tenonJoints } from '../document/tenonJoints';
 import { roundPinPlan, type RoundPinSpec } from '../document/roundPinPlan';
 import { useStore } from './store';
 import { partsBounds } from '../document/worldBounds';
+import { createBoard } from '../document/document';
+import { stretchPlan } from '../document/stretch';
 
 const world = (doc: SloydDocument) => worldParts(doc);
 const seatOf = (doc: SloydDocument) => world(doc).find((b) => b.name === 'Seat')!;
@@ -126,6 +128,25 @@ describe('Stretch carries the legs (fu 1126 residue)', () => {
     expect(s().past.length).toBe(1);
     s().undo();
     expect(s().doc).toBe(d0);
+  });
+  // Review finding (fresh subagent): the refusal is reachable. A plain board under the floor selected with ONE linked leg, stretched on
+  // Y below the leg, moves the leg up whole (fu 1125's height move): refused by the plan itself, so the preview says it too.
+  const withBlock = (d: SloydDocument): SloydDocument => ({ ...d, boards: [...d.boards, { ...createBoard({ length: 4, width: 4, thickness: 0.75 }), name: 'Block', position: [20, -3, 0] }] });
+  it('a linked leg moved up by the stretch is refused, by the plan (the preview) and the action, nothing written', () => {
+    const d0 = withBlock(distinctPins()); load(d0);
+    const SENT = 'Front right shares its fitted ends with Back left (linked): unlink it to move it alone.';
+    const ids = ['Block', 'Front right'].map((n) => legNamed(d0, n).id);
+    const plan = stretchPlan(d0, ids, 1, partsBounds(world(d0).filter((b) => ids.includes(b.id)))!.max[1]! + 3 + 0.125, -1);
+    expect(plan !== null && 'refused' in plan ? plan.refused : plan).toBe(SENT);
+    expect(stretch(['Block', 'Front right'], 1, 0.125, 0.1)).toBe(SENT);
+    expect(s().doc).toBe(d0);
+  });
+  it('the same stretch with the legs unlinked: the leg moves up and is re-fitted, seated and pinned', () => {
+    const d0 = unlinked(withBlock(distinctPins()));
+    expect(stretch(['Block', 'Front right'], 1, 0.125, 0.1)).toBeNull();
+    expect(legNamed(s().doc, 'Front right').position[1]).not.toBe(legNamed(d0, 'Front right').position[1]);
+    expect(unseated(s().doc)).toEqual([]);
+    expect(notPinned(s().doc)).toEqual([]);
   });
   it('a leg moved off the seat by the stretch is skipped, linked or not (as the Move tool): left stale, no refusal', () => {
     unlinked(distinctPins());
