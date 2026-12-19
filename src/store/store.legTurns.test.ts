@@ -251,7 +251,9 @@ describe('fu 1120 (c) T4: a leg\'s own move and mirror carry its joint, in the s
     expect(seatOf(d1).holes).toEqual(seatOf(d0).holes);
     for (const n of LEGS) expect(JSON.stringify(builtTenons(legNamed(d1, n)))).toBe(JSON.stringify(builtTenons(legNamed(d0, n))));
   });
-  it('an assembly\'s turn of a leg grouped alone stays unfollowed (fu 1120 (b)\'s seatsOnly kept): stale, the seat untouched', () => {
+  // fu 1120 (c) residue: an assembly's turn now carries its legs, but a lone leg's turn takes its top off the seat (its splay turns
+  // with it), so its re-bore refuses and only the turn is written (store.assemblyLegs.test.ts T5).
+  it('an assembly\'s turn of a leg grouped alone: its top leaves the seat, so nothing follows: stale, the seat untouched', () => {
     const d = distinctPins();
     load(d);
     s().selectBoard(FR_ID(d));

@@ -2620,7 +2620,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     broken by the seat's own test, `holds`) goes in its OWN set: never levelled, no mates, its rows re-bored and its pins kept on
     the LEG (`followSocketPins`, as the button); a linked part's own mirror (`mirrorLinkedPart`, no `seatsOnly`) follows as a lean
     edit. A leg moved off every seat follows to nothing (its re-bore refuses; fu 1121 and 1123 say what is left). Reverses fu 1117
-    D4. And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
+    D4. An ASSEMBLY's turn or mirror carries its LEGS too (fu 1120 (c) residue, assembly-legs spec; amends `seatsOnly` above and
+    fu 1120 (c) D5): a leaning leg among its world parts whose BEFORE pairing broke goes in the moved set (never levelled: the op
+    is rigid; never a lean edit: re-levelled at its old top a reflected leg is dragged back under its old corner), unless it has a
+    seated round tenon and every joint of it reads as it did (`legJointsKept`: a half turn of a stool whose diagonal legs share a
+    pin re-bores nothing); its rows are re-bored by the BEFORE pairing and re-pinned kept on the leg; a carried joint the re-pin
+    left NOT pinned has its row's side set, all such rows at once, to the NEAREST face on its tenon pin's world line (`lineSides`,
+    `lineSpecs` nearest first: a quarter turn moves the pin off the row's stored side, a half turn leaves a staked pin's own side on
+    the line but facing away, and one row at a time each re-pin meets its neighbours' stale pins), then re-pinned; a joint the
+    re-pin left pinned keeps its face (a far-face pin keeps its world side). The carry is WHOLE OR NOTHING: a carried leg not
+    standing in its row afterwards, or a carried joint pinned before and not pinned again (`lineJointsHeld`), and the follow
+    runs again without legs: the op is written as before (stale, the button's to mend), never seated and misaligned. And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
     draw and both halves' pin fields on the world parts, numbers within 1e-9); a re-pin that would is dropped, its joint left
     misaligned: a linked leg's re-pin rewriting its Shape's tenon keys moved its untouched copy's pin (measured, 270°).
     Not followed: an assembly's turn or mirror of a leg (`seatsOnly`, kept), a posture change (a seat set upright or on edge has no
