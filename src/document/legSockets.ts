@@ -19,7 +19,7 @@ import { isShaped, shapeMap } from './shapes';
 import { nextId } from './ids';
 import { levelForLean, levelPlan, roundUp, sameLevelLine } from './levelEnds';
 import { shoulderAt, tenonAt, tenonFaults, tenonsOf, tenonStep, tenonPinKeys } from './roundTenons';
-import { legTenonFaulted } from './tenonText';
+import { legCopiesDisagree, legCopiesOffSeat, legTenonFaulted } from './tenonText';
 import { dot, sub } from './vec';
 
 /**
@@ -807,6 +807,8 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
     const repFit = fits.get(rep.id)!;
     const userFits = new Map<string, LegTenonPlan>();
     const off: Board[] = [];
+    // fu 1123: copies standing under NO seat, named apart (their remedy is to move them back under).
+    const stray: Board[] = [];
     const ref = storedFit(doc, rep, repFit);
     // Each storage target's first fit: a later placement of it must store the same position (`sameStoredFit`'s key rule).
     const byKey = new Map<string, StoredFit>([[ref.key, ref]]);
@@ -821,7 +823,7 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
         const socket = own && repTenon.taper !== undefined ? own.holes.find((r) => isSocketOf(own, r, u)) ?? rows.get(rep.id) : undefined;
         const q = !own ? null : socket ? fitTop(own, u, socket.diameter, units, name(u), socket.taper) : fitTop(own, u, repTenon.diameter, units, name(u));
         if (typeof q === 'string') return q;
-        if (!q) { off.push(u); continue; }
+        if (!q) { stray.push(u); continue; }
         p = q;
       }
       if (u !== rep) {
@@ -832,7 +834,9 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
       }
       userFits.set(u.id, p);
     }
-    if (off.length > 0) return socketsDisagree([...new Set([rep, ...off].map(name))]);
+    // A stray wins over a disagreeing copy: moving it back is the first fix, and a re-press reports what remains.
+    if (stray.length > 0) return legCopiesOffSeat(name(rep), [...new Set(stray.map(name))]);
+    if (off.length > 0) return legCopiesDisagree([...new Set([rep, ...off].map(name))]);
     // Judged ONCE, on the representative's fit, and the sentence given to every member under THIS seat: every member's fit
     // stores the same fields (just checked, to 1e-9), and a tenon's faults read only board-local fields (its zone, the end
     // cuts, the part's features; never the pose), so each member's own fit would fault alike (Task 9 review, Minor 5).
@@ -873,7 +877,7 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
  * `tenonLegs` (round tenons spec §6, the checkbox): every leg that has its socket after the plan also gets its top tenon
  * fitted (`fitLegs`), as `legs` — the WORLD patches the store writes in the same `mapWorld` edit. Refused, before anything,
  * on Level the ends' refusal for a leg, or when a leg's copies (Shape users, placements) would store different tenons or
- * lengths (`socketsDisagree`, naming them). A leg whose tenon would fault is named in `note` (`<leg>'s tenon: …`) and not
+ * lengths (`legCopiesOffSeat` for copies under no seat, else `legCopiesDisagree`, `tenonText.ts`, fu 1123; naming them). A leg whose tenon would fault is named in `note` (`<leg>'s tenon: …`) and not
  * patched; its socket is still bored. Off, no leg is touched and `legs` is absent: today's plan.
  *
  * `follow` (fu 436 + 448): the leg follow's plan, `followPlan` per copy (world leg id → the row id it had BEFORE the edit, every

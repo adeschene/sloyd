@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import type { AngleCut, Board, RoundTenon } from './types';
 import { IMPERIAL, type Units } from '../units/length';
-import { tenonLine, tenonWedgeWords } from './tenonText';
+import { legCopiesDisagree, legCopiesOffSeat, tenonLine, tenonWedgeWords } from './tenonText';
 
 const MM: Units = { display: 'metric-mm', precision: 16 };
 // A 2 x 2 x 20 leg; a 1" tenon 3" long at its max end (shoulder 17 on a square end).
@@ -73,5 +73,19 @@ describe('tenonWedgeWords: the turn (fu 1099 (h))', () => {
     expect(tenonWedgeWords({ ...t, wedgeAngle: 34 }, U)).toBe(', 1 wedge kerf 1" deep, 1/16" kerf, spreading 34\u00b0 from the width toward the thickness \u2014 make 1 wedge per tenon');
     expect(tenonWedgeWords({ ...t, wedgeAngle: -34 }, U)).toContain('spreading \u221234\u00b0 from the width toward the thickness');
     expect(tenonWedgeWords({ ...t, wedgeSpread: 'thickness', wedgeAngle: 12.5 }, U)).toContain('spreading 12.5\u00b0 from the thickness toward the width');
+  });
+});
+
+describe('Bore leg sockets\' leg-copies refusals (fu 1123, approved words)', () => {
+  it('a copy under no seat: singular, naming the stray and the leg it copies', () => {
+    expect(legCopiesOffSeat('Front right', ['Back left'])).toBe('Back left is a copy of Front right but stands under no seat, so it can\'t take the same tenon — move it back under, or unlink it or make it unique first. To bore the sockets alone, clear "Tenon the legs".');
+  });
+  it('several strays: plural, joined "A and B" and "A, B and C"', () => {
+    expect(legCopiesOffSeat('Front right', ['Back left', 'Spare'])).toBe('Back left and Spare are copies of Front right but stand under no seat, so they can\'t take the same tenon — move them back under, or unlink them or make them unique first. To bore the sockets alone, clear "Tenon the legs".');
+    expect(legCopiesOffSeat('Front right', ['A', 'B', 'C'])).toMatch(/^A, B and C are copies of Front right but stand under no seat/);
+  });
+  it('copies all under seats whose tenons differ: every copy named', () => {
+    expect(legCopiesDisagree(['Front right', 'Front right (1)'])).toBe('Front right and Front right (1) are copies of one leg but would take different tenons — stand them alike, or unlink one or make it unique first. To bore the sockets alone, clear "Tenon the legs".');
+    expect(legCopiesDisagree(['A', 'B', 'C'])).toMatch(/^A, B and C are copies of one leg/);
   });
 });
