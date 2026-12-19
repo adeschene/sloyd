@@ -1,5 +1,6 @@
 import type { Board, Dovetail } from './types';
 import { builtDovetails } from './dovetails';
+import { proudEnds } from './proud';
 import { dovetailLayout, dovetailSpan } from './dovetailModel';
 import { BENCH_BOTH_ENDS, BENCH_INSIDE_FACE, BENCH_OUTSIDE_FACE, benchBaseline, benchEnd, benchLap, benchStations, slopeText } from './dovetailText';
 import { formatLengthBare, type Units } from '../units/length';
@@ -134,9 +135,13 @@ function figures(b: Board, d: Dovetail, ends: 'one' | 'both', units: Units): Pic
  * The part's bench drawings: one per distinct fault-free TAILS layout, in canonical dovetail order (length min, length max,
  * width min, width max); two equal ends are ONE bench, `ends: 'both'`. A part with no built tails dovetail has none.
  */
-export function dovetailBenches(b: Board, units: Units): DovetailBench[] {
+export function dovetailBenches(b: Board, units: Units, proud = 0): DovetailBench[] {
   const groups = new Map<string, Dovetail[]>();
-  for (const d of builtDovetails(b)) {
+  // A proud end (inv 72): the bench is the marking-out, gauged from the CUT end, so its baseline is the depth to cut (the joint
+  // line's number); the layout along the joint is unchanged. At 0 every dovetail is the built one.
+  const ends = proud > 0 ? proudEnds(b) : [];
+  for (const built of builtDovetails(b)) {
+    const d = ends.some((e) => e.dim === built.dim && e.end === built.end) ? { ...built, depth: built.depth + proud } : built;
     if (d.role !== 'tails') continue;
     const k = layoutKey(b, d);
     const g = groups.get(k);

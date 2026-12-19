@@ -17,6 +17,7 @@ export function proudLine(ends: readonly ProudEnd[], proud: number, units: Units
   const kinds = [...new Set(ends.map((e) => e.what))];
   const what = kinds.length === 1 ? kinds[0]! : `${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)!}`;
   const one = ends.length === 1;
-  return `Proud ${P}: cut this part ${P} long at ${where}, so its ${what} stand proud; sand or plane flush after glue-up. `
+  // `over` per end (copy: "1/16\" over at each of …"), never "long": a width end makes the part wider, and the amount is per end.
+  return `Proud ${P}: cut this part ${P} over at ${ends.length > 1 ? 'each of ' : ''}${where}, so its ${what} stand proud; sand or plane flush after glue-up. `
     + `Every other mark on it is from the finished ${one ? 'end' : 'ends'}, ${P} in from the cut ${one ? 'end' : 'ends'}; its diagrams show the finished joint.`;
 }

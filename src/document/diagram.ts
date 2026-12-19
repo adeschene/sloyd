@@ -756,7 +756,7 @@ function compoundWedges(board: Board, c: AngleCut, h: { n: readonly number[]; d:
  * this module does not recompute what counts as a crossing (see
  * `depthField.ts`'s own doc comment for that rule).
  */
-export function buildDiagrams(board: Board, units: Units, bandTypes: readonly BandType[] = [], printed: FingerSet[] | null = null): DiagramView[] {
+export function buildDiagrams(board: Board, units: Units, bandTypes: readonly BandType[] = [], printed: FingerSet[] | null = null, proud = 0): DiagramView[] {
   const stored = board;
   board = geometryBoard(board);
   const u = units;
@@ -1356,7 +1356,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   }
   if (banded) {
     // The notes ride on the FIRST thickness view in the final order, once (Q1).
-    const note = [bandLine(stored, bandTypes, units)!, coreNote(stored, bandTypes, units)].filter((x): x is string => x !== null);
+    const note = [bandLine(stored, bandTypes, units)!, coreNote(stored, bandTypes, units, proud)].filter((x): x is string => x !== null);
     out.find((v) => v.face === 'thickness')!.bandNotes = note;
   }
   return out;

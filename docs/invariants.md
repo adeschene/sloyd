@@ -5763,6 +5763,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **The model is never changed**: no stored size, cut, joint or position moves; checks, joinery, weight, Plans and the part
       diagrams read the finished joint. Every station on the sheet is the model's, measured from the FINISHED end; the proud line
       says so (`proudText.ts` `proudLine`, after the part's joint lines), and that the diagrams show the finished joint.
+    - **What prints a CUT size or a depth to gauge agrees with the row** (final review): a banded part's diagram note (`coreNote`,
+      `cut … before banding`) prints `cutSize`, and the dovetail bench (`dovetailBenches`, the marking-out) gauges its baseline at
+      the depth to cut on a proud end (the layout along the joint unchanged). Both take the allowance from `cutlist.ts`.
     - **The joint lines print the depth to CUT** at a proud end (finger sets, through dovetails: the stored depth plus the allowance,
       in `cutlist.ts` `setupLines` only); the diagrams' notes keep the finished depth.
     - **At 0 everything is byte for byte as before** (no proud line, no row or size change; the identity hashes hold).

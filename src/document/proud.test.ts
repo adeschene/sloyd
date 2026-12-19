@@ -4,6 +4,8 @@ import { applyBoxJoints, boxJointPlan, fingerSets } from './boxJoints';
 import { coreSize, cutStock } from './banding';
 import { cutSize, proudCutStock, proudEnds } from './proud';
 import { proudLine } from './proudText';
+import { coreNote } from './bandText';
+import { dovetailBenches } from './dovetailBench';
 import { buildCutList } from './cutlist';
 import { labelsOf } from './labels';
 import { buildPurchase, defaultShop } from './purchase';
@@ -121,7 +123,10 @@ describe('cutSize and proudCutStock', () => {
 });
 
 describe('the cut list, Buying and labels read the cut size', () => {
-  it('at 0 the cut list is byte for byte the same as a document with no allowance at all', () => {
+  // At 0 the sheet is byte for byte as before: pinned by the rest of the suite (no expected cut list, Buying or label output changed
+  // in this round) and the two identity renders' hashes (CutList.dovetailIdentity, CutList.splineIdentity). This one pins only that
+  // an in-memory document with no `proud` key (one built before the loader ran) reads as off.
+  it('a document with no allowance key reads as off', () => {
     const d = flat(drawer());
     const { proud: _p, ...rest } = d.stock;
     const without = { ...d, stock: rest } as unknown as FlatDocument;
@@ -137,7 +142,7 @@ describe('the cut list, Buying and labels read the cut size', () => {
     expect(box).toHaveLength(2);
     for (const l of box) expect(l).toContain('9/16" deep');
     expect(front.setup.filter((l) => l.startsWith('Proud'))).toEqual([
-      'Proud 1/16": cut this part 1/16" long at the length min and max ends, so its fingers stand proud; sand or plane flush after glue-up. '
+      'Proud 1/16": cut this part 1/16" over at each of the length min and max ends, so its fingers stand proud; sand or plane flush after glue-up. '
       + 'Every other mark on it is from the finished ends, 1/16" in from the cut ends; its diagrams show the finished joint.',
     ]);
     // The proud line sits after the joint lines.
@@ -168,14 +173,34 @@ describe('the cut list, Buying and labels read the cut size', () => {
   });
 });
 
+describe('the drawings that print what is cut (final review)', () => {
+  const band = { side: { across: 'width' as const, from: 'min' as const }, type: 'm' };
+  const maple = { id: 'm', name: 'Maple edging', kind: 'solid' as const, thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+  it('coreNote: a banded part cut proud prints the cut size, as its row does; band-free, no note at all', () => {
+    const types = [...createDocument('T').bandTypes, maple];
+    const b = plain({ dovetails: [dt({})], bands: [band] });
+    const core = coreSize(b, types);
+    expect(core.width).toBeLessThan(6);
+    expect(coreNote(b, types, IMPERIAL, P)).toContain(`cut 20-1/16" × `);
+    expect(coreNote(b, types, IMPERIAL)).toContain(`cut 20" × `);
+    expect(coreNote(plain({ dovetails: [dt({})] }), types, IMPERIAL, P)).toBeNull();
+  });
+  it('the dovetail bench gauges its baseline at the depth to cut on a proud end; at 0 the finished depth', () => {
+    const b = plain({ dovetails: [dt({})] });
+    expect(JSON.stringify(dovetailBenches(b, IMPERIAL, P))).toContain('baseline 13/16');
+    expect(JSON.stringify(dovetailBenches(b, IMPERIAL))).toContain('baseline 3/4');
+    expect(JSON.stringify(dovetailBenches(b, IMPERIAL, P))).not.toContain('baseline 3/4');
+  });
+});
+
 describe('proudLine', () => {
   it('one end, one kind', () => {
     expect(proudLine([{ dim: 'width', end: 'max', what: 'tails' }], 0.125, IMPERIAL))
-      .toBe('Proud 1/8": cut this part 1/8" long at the width max end, so its tails stand proud; sand or plane flush after glue-up. '
+      .toBe('Proud 1/8": cut this part 1/8" over at the width max end, so its tails stand proud; sand or plane flush after glue-up. '
         + 'Every other mark on it is from the finished end, 1/8" in from the cut end; its diagrams show the finished joint.');
   });
   it('two dimensions, two kinds', () => {
     expect(proudLine([{ dim: 'length', end: 'min', what: 'pins' }, { dim: 'width', end: 'min', what: 'fingers' }], P, IMPERIAL))
-      .toContain('at the length min end and the width min end, so its pins and fingers stand proud');
+      .toContain('1/16" over at each of the length min end and the width min end, so its pins and fingers stand proud');
   });
 });

@@ -57,7 +57,7 @@ nor `lip`. Recognised, never stored. A part's cut size grows by `proud` on `dim`
 - At a proud end the joint line prints the depth to CUT: `Box joint — 8 fingers 1/2" wide, 9/16" deep, …` for a finished 1/2"
   (finger sets and THROUGH dovetails, the stored depth plus the allowance; `setupLines` only). The reader never adds it in their head.
 - One proud line per part, after its joint lines:
-  `Proud 1/16": cut this part 1/16" long at the length min and max ends, so its fingers stand proud; sand or plane flush after
+  `Proud 1/16": cut this part 1/16" over at each of the length min and max ends, so its fingers stand proud; sand or plane flush after
   glue-up. Every other mark on it is from the finished ends, 1/16" in from the cut ends; its diagrams show the finished joint.`
   Kinds join (`its pins and fingers`); ends join by dimension (`the length min end and the width min end`).
 
@@ -75,7 +75,8 @@ under its diagrams; the sentence is the reconciliation. The user's eye on this i
 ### 4.6 Readers of "what is cut" (all through `proud.ts`)
 The cut list's row size AND row key (`cutSize`), `proudCutStock` for the cut list's cut parts (nesting, glue-up setup lines) and
 Buying (`buildPurchase`), part labels' `Finished` line (`cutSize`; a proud piece's label reads its cut size and `Finished <size>`),
-the glue-up panel's strip size. Weight stays the finished piece (`coreWeight`). At 0, `proudCutStock` returns `cutStock`'s array
+the glue-up panel's strip size, a banded part's diagram note (`coreNote`, `cut … before banding`, now `cutSize`), and the dovetail
+bench's baseline (the marking-out, gauged from the cut end: the depth to cut). The last two were found by the final review. Weight stays the finished piece (`coreWeight`). At 0, `proudCutStock` returns `cutStock`'s array
 itself and `cutSize` the core, so nothing churns and the identity hashes hold.
 
 ### 4.4 Invariant
@@ -93,6 +94,11 @@ New inv 72: **A proud allowance is what is CUT, never the model; `proud.ts` is i
 5. An end with an end band is left flush (a band's core and a proud end contradict).
 6. Stations from the finished end (§4.4); diagrams finished (§4.5); joint lines the depth to cut (§4.3).
 7. Schema 77: the bump exists for the refusal gate (a 76 build would erase the field and under-cut every jointed part).
+
+## 6a. Residue (record-only, fu 1129)
+Edging strips and tape runs are sized from the finished length (a long-edge band on a part with proud length ends is 2 × the
+allowance short of the cut part when the band type's length allowance is 0); the nominal stock name (`sectionName(cut)`) can stop
+matching for a part proud on its width; the tails line's `each <Te> wide at the end` names neither end (cut or finished).
 
 ## 7. Tests
 `src/document/proud.test.ts` (loader, store, `proudEnds`, `cutSize`/`proudCutStock`, the cut list, Buying, labels, `proudLine`), the
