@@ -925,9 +925,9 @@ export function socketPlan(doc: SloydDocument, seatId: string, diameter: number,
  * seat and re-levels its ends; on a LINKED leg those ends are on the Shape another copy uses, which did not move, so the follow
  * refuses and the moved leg is left stale. So a target whose position changes, whose Shape has another user (by
  * `storageKey`, as `turnRefusal`: placements of one definition are not "another"), and which sits in a level seat's socket
- * (paired BEFORE the move) with a fitted top whose re-fit at the new place would change a stored field (`keepsStored`) refuses,
- * naming the first such target and its copies. Read by `updateBoards` and the Position fields (one decider). A re-fit that
- * faults is not refused here (the follow skips it, as for an unlinked leg).
+ * (paired BEFORE the move) with a fitted top whose re-fit at the new place its copies would not store alike refuses, naming the
+ * first such target and its copies. Read by `updateBoards` and the Position fields. A re-fit that is no plan is not refused here
+ * (the follow skips it, as for an unlinked leg). Since fu 1126 the TYPED form of `movesRefusal` (every id → `position`), the one decider.
  */
 export function heightRefusal(doc: SloydDocument, ids: readonly string[], position: readonly number[] | undefined): string | null {
   if (position === undefined) return null;
@@ -935,13 +935,14 @@ export function heightRefusal(doc: SloydDocument, ids: readonly string[], positi
 }
 
 /**
- * fu 1126 (linked-moves spec D1): `heightRefusal` over any set of moved world parts: `moves` maps a world part id to its new
- * (pre-lean) world position. fu 1125's clauses for each moved part, in the map's order; and one more (the follow re-fits EVERY
- * copy at its own place and compares what they would store, `fitLegs`): the move is not refused when every other user of the
- * part's Shape, moved or standing, re-fits by its BEFORE pairing to the same stored fit (`storedFit`, `sameStoredFit`). A
- * copy with no such fit (off its socket, a hand-typed top, a re-fit that is no plan) disagrees, as `fitLegs` counts it. A part
- * is re-fitted only while it still stands under that seat at its new place (`legsUnder` over the moved world, as the follow's
- * `followPlan` pairs): one moved off the seat is skipped by the follow, linked or not, so it is not refused here (fu 1126 matrix). Read by
+ * fu 1126 (linked-moves spec D1, amended at build): fu 1125's `heightRefusal` over any set of moved world parts (`moves`: a world
+ * part id → its new pre-lean world position), judged as the leg follow judges it. A moved part with a Shape is judged when it sat,
+ * by the BEFORE pairing, in a seat's socket with a fitted top AND still stands under that seat once every move is made (the
+ * follow's `followPlan` reads `legsUnder` after the edit; one moved off the seat is skipped, linked or not). Its re-fit there
+ * (`fitTop` against the seat at ITS new place) is compared, as `fitLegs` compares, with every other user of the Shape re-fitted
+ * where it will stand (`copyFit`): any copy that would store a different fit (`storedFit`, `sameStoredFit`), or has none (under
+ * no seat, `fitLegs`' stray), refuses, naming the first such part and its copies (`fittedMoveLinked`). A linked pair moved
+ * together re-fits alike and is followed. Pinned against the follow itself by `store.linkedMovesMatrix.test.ts`. Read by
  * `updateBoards` and the Position fields (through `heightRefusal`), and by the store's `translateBoards` and `applyDeltas`
  * (the Move tool, a group move, Align and spacing) outside a gesture.
  */
@@ -971,14 +972,14 @@ export function movesRefusal(doc: SloydDocument, moves: ReadonlyMap<string, read
     }
     return null;
   };
-  /** A copy's re-fit as `fitLegs` judges a Shape user: against the level seat it stands under at its new place (no pairing
-   *  needed), at `row`'s diameter; a reamed socket's own row where the seat has one at the copy (fu 449). Null when it stands
-   *  under no seat (`fitLegs`' stray) or the fit is no plan. */
+  /** A copy's re-fit as `fitLegs` judges a Shape user: against the seat it stands under at its new place (no pairing needed;
+   *  `legsUnder` lists none under a leaning part), at `row`'s diameter and taper. Null when it stands under no seat (`fitLegs`'
+   *  stray) or the fit is no plan. Not modelled (fu 1126 residue): `fitLegs` reads a REAMED copy's own row when it stands under
+   *  ANOTHER seat whose socket differs; unreachable with one seat. */
   const copyFit = (u: Board, row: HoleRow): LegTenonPlan | null => {
-    const own = after.find((s) => s.id !== u.id && !leans(s) && underAfter(s).has(u.id));
+    const own = after.find((s) => s.id !== u.id && underAfter(s).has(u.id));
     if (!own) return null;
-    const ownRow = row.taper !== undefined ? own.holes.find((r) => isSocketOf(own, r, at(u))) ?? row : row;
-    const p = fitTop(own, at(u), ownRow.diameter, doc.units, u.name, ownRow.taper);
+    const p = fitTop(own, at(u), row.diameter, doc.units, u.name, row.taper);
     return typeof p === 'string' ? null : p;
   };
   for (const id of moves.keys()) {
