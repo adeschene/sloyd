@@ -2630,7 +2630,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the line but facing away, and one row at a time each re-pin meets its neighbours' stale pins), then re-pinned; a joint the
     re-pin left pinned keeps its face (a far-face pin keeps its world side). The carry is WHOLE OR NOTHING: a carried leg not
     standing in its row afterwards, or a carried joint pinned before and not pinned again (`lineJointsHeld`), and the follow
-    runs again without legs: the op is written as before (stale, the button's to mend), never seated and misaligned. And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
+    runs again without legs: the op is written as before (stale, the button's to mend), never seated and misaligned.
+    D5. A LINKED leg's typed move that would re-fit its ends is REFUSED (fu 1125, linked-height spec): the follow re-fits a seated
+    leg with a fitted top (`fittedTop`) by `fitTop`, which keeps its length, slides it along its axis back to the seat and
+    re-levels its end cuts; those cuts are on the Shape a copy shares, which did not move, so the follow would refuse and leave the
+    leg stale. `heightRefusal` (`legSockets.ts`) is the ONE decider: a world part with a Shape another storage target uses, seated
+    (paired BEFORE the move) in a level seat's socket with a fitted top, whose re-fit at the typed place changes a stored field
+    (`keepsStored`, everything but `position`); read by `updateBoards` before any mutation (never inside a gesture: a gizmo drag
+    is not followed, final review F1) and by the Position fields (`PositionFields`). A typed X or Z that re-fits to the same ends,
+    a hand-typed top, an unseated or unlinked leg, and a linked pair moved together are unaffected; the Move tool, Align and spacing
+    still write such a move stale (no field to say why; record-only). And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
     draw and both halves' pin fields on the world parts, numbers within 1e-9); a re-pin that would is dropped, its joint left
     misaligned: a linked leg's re-pin rewriting its Shape's tenon keys moved its untouched copy's pin (measured, 270°).
     Not followed: an assembly's turn or mirror of a leg (`seatsOnly`, kept), a posture change (a seat set upright or on edge has no

@@ -1,7 +1,7 @@
 # Sloyd — a linked leg's height move refused (fu 1125) — design
 
-2026-12-19. Status: DRAFT (the user: "Refuse it; yes, write the short design"). Ruling taken: (a), refuse; (b), carry the copies,
-declined.
+2026-12-19. Status: APPROVED (the user: "Approved, write the plan and build it"); built on `linked-height-1125`, see "Amended at build".
+Was: DRAFT (the user: "Refuse it; yes, write the short design"). Ruling taken: (a), refuse; (b), carry the copies, declined.
 
 ## The measurement (fu 1125's Status has it in full)
 
@@ -53,6 +53,23 @@ followed as today. Named with the copies that share it, the first refused target
 - the decider alone: each clause mutated off turns a case red.
 - Browser (dev, the user's Chrome): type Y on Front right of a duplicate stool: the sentence, the field back to its stored value,
   nothing in the undo stack; type Y on an unlinked leg: followed.
+
+## Amended at build (2026-12-19)
+
+- **The cause, corrected (measured with `legTenonPlan` on the moved leg):** the re-fit does NOT change `length`. `fitTop` keeps the
+  length, slides the leg along its own axis back to the seat (a typed Y −1/4" nets about −0.008" in Y and ±0.05" in X/Z), and
+  re-levels both end cuts (by about 0.008"). The end cuts are what the linked copies share and would disagree on. The measurement
+  table above stands; its "Why" and D2's word "length" were wrong (the "linked pair moved together" case does not lengthen either).
+- **D2, the sentence:** `Front right shares its fitted ends with Back left (linked): unlink it to move it alone.` (`fittedMoveLinked`,
+  `tenonText.ts`). "Move them together" dropped: it re-seats both copies too, so it is no way to change a height. Owed the user's eye.
+- **D1, placed in `legSockets.ts`** (it owns `fitTop`/`fittedTop`; `legSockets` already imports `treeEdit`, so the other way
+  round would cycle). Two clauses dropped as mutation survivors no test could reach: "`b` leans" (only leaning legs are bored) and
+  an unchanged-position skip (an unmoved fitted leg's re-fit changes nothing). The copies check (a Shape whose only users are
+  placements of one definition) survives mutation: deleting the copy drops the Shape; kept as `turnRefusal`'s guard.
+- **D3, not inside a gesture** (final review F1): a gizmo drag writes `updateBoard` every frame inside `beginGesture`, where the
+  follow does not run; refusing there froze the drag with no sentence. `updateBoards` reads the decider only when not gesturing.
+- **Seen in the browser, record-only:** a typed Y on an UNLINKED fitted, seated leg is re-seated by the follow, so the field shows
+  where the leg went (typed −1-1/16", stored −3/4"), not what was typed. Pre-existing (fu 436 + 448's re-fit), not changed here.
 
 ## Non-goals (record-only)
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
-import { isSheetGood, pocketCells, cutShape, storedAsShape, cutRemovesNothing, findTenons, positionAxisOf, linkPlan, postureRefusal, turnRefusal, storageKey, mirroredAt, worldParts, catalogOf, pickerLibrary, materialKind, instanceAt, parentPath, placementsOf, instanceRefs, containerAt, partAt, isShaped, flatDocument, selectionWeight } from '../document/document';
+import { isSheetGood, pocketCells, cutShape, storedAsShape, cutRemovesNothing, findTenons, positionAxisOf, linkPlan, postureRefusal, turnRefusal, heightRefusal, storageKey, mirroredAt, worldParts, catalogOf, pickerLibrary, materialKind, instanceAt, parentPath, placementsOf, instanceRefs, containerAt, partAt, isShaped, flatDocument, selectionWeight } from '../document/document';
 import { looseJointsOf } from '../document/looseTenons';
 import { weightSentence } from '../document/cutlist';
 import { selectionHardwareWeight, withHardware } from '../document/weight';
@@ -321,6 +321,34 @@ function PostureField({ board }: { board: Board }) {
           <option value="on-edge">On edge</option>
           <option value="upright">Upright</option>
         </select>
+      </div>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </>
+  );
+}
+
+/**
+ * The Position fields (fu 1125, linked-height spec D3): shaped as `TurnField`. A typed move of a linked, seated leg with fitted ends
+ * is refused (`heightRefusal`, the store's own decider): nothing is written, so the field settles on the STORED value (inv 5), and
+ * the sentence shows under the fields while the attempt is still refused.
+ */
+function PositionFields({ board, units }: { board: Board; units: Units }) {
+  const updateBoard = useStore((s) => s.updateBoard);
+  const [attempt, setAttempt] = useState<[number, number, number] | null>(null);
+  const error = useStore((s) => (attempt === null ? null : heightRefusal(s.doc, [board.id], attempt)));
+  const setPos = (axis: 0 | 1 | 2) => (v: number) => {
+    const position = [...board.position] as [number, number, number];
+    position[axis] = v;
+    if (heightRefusal(useStore.getState().doc, [board.id], position) !== null) { setAttempt(position); return; }
+    setAttempt(null);
+    updateBoard(board.id, { position });
+  };
+  return (
+    <>
+      <div className="field-grid field-grid-3">
+      <DimensionField label="X" units={units} allowNegative value={board.position[0]} onCommit={setPos(0)} />
+      <DimensionField label="Y" units={units} allowNegative value={board.position[1]} onCommit={setPos(1)} />
+      <DimensionField label="Z" units={units} allowNegative value={board.position[2]} onCommit={setPos(2)} />
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
@@ -774,12 +802,6 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
   // Once per render, shared by every CutRow's label (no memo key to go stale — inv 15).
   const solids = pocketCells(board);
 
-  const setPos = (axis: 0 | 1 | 2) => (v: number) => {
-    const position = [...board.position] as [number, number, number];
-    position[axis] = v;
-    updateBoard(board.id, { position });
-  };
-
   /**
    * Store a renamed part and report the name that was actually stored, so the
    * field can show it. `renameItem` is the one home of the rule: it dedupes
@@ -829,11 +851,7 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
       <NominalSize ids={[board.id]} boards={[board]} />
 
       <h3>Position</h3>
-      <div className="field-grid field-grid-3">
-      <DimensionField label="X" units={units} allowNegative value={board.position[0]} onCommit={setPos(0)} />
-      <DimensionField label="Y" units={units} allowNegative value={board.position[1]} onCommit={setPos(1)} />
-      <DimensionField label="Z" units={units} allowNegative value={board.position[2]} onCommit={setPos(2)} />
-      </div>
+      <PositionFields board={board} units={units} />
       {/* A stretch line for this one part (fu 545); already inside this block's EditLock (inv 47). */}
       <StretchSection />
 

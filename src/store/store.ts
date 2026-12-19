@@ -17,7 +17,7 @@ import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
 import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, turnedLean, withinBound, worldSlopes } from '../document/lean';
 import { cutLean, isLevelled, levelledOnFloor, levelManyRefusal, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
-import { deadSockets, fittedTop, isSocketOf, socketPlan, socketsDeadNote } from '../document/legSockets';
+import { deadSockets, fittedTop, heightRefusal, isSocketOf, socketPlan, socketsDeadNote } from '../document/legSockets';
 import { levelFaces } from '../document/leanContacts';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
@@ -2800,7 +2800,9 @@ export const useStore = create<StoreState>((set, get) => {
       // mirror would write two different cut sets to it; and any posture
       // change on a leaning part (splayed legs spec §3.2), returned so a
       // caller can show it (the Posture field reads the same decider).
-      const refused = postureRefusal(get().doc, [...targets], patch.posture) ?? turnRefusal(get().doc, [...targets], patch.rotation);
+      const refused = postureRefusal(get().doc, [...targets], patch.posture) ?? turnRefusal(get().doc, [...targets], patch.rotation)
+        // fu 1125: not inside a gesture (a gizmo drag): the follow does not run there, so nothing is left stale (final review F1).
+        ?? (get().gesturing ? null : heightRefusal(get().doc, [...targets], patch.position));
       if (refused !== null) return refused;
 
       // Invariant 24: a grab holds a world position captured at grab time, not

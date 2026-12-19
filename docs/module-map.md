@@ -146,7 +146,7 @@ src/
 │   │                     (Level the ends' end-face rule: rows follow the wood, a tilted row's mouth slides along its bit;
 │   │                     angled holes §7), storableRow (the loader's keep test for a re-anchored row); mortises the same way (apron tenons
 │   │                     spec §6, inv 57): rebaseMortises (no production caller yet), levelEndMortises, storableMortise
-│   ├── legSockets.ts     Bore leg sockets (angled holes §5), the ONE decider, pure: legsUnder(world, seat) (leaning parts whose Fu 1099 (b): `fitTop` (Fit seat) carries the old top tenon's wedge group onto the re-fitted tenon (judged by `tenonFaults`).
+│   ├── legSockets.ts     Bore leg sockets (angled holes §5), the ONE decider, pure: legsUnder(world, seat) (leaning parts whose Fu 1099 (b): `fitTop` (Fit seat) carries the old top tenon's wedge group onto the re-fitted tenon (judged by `tenonFaults`). Fu 1125: `heightRefusal(doc, ids, position)`, the ONE decider refusing a LINKED seated leg's typed move whose re-fit (`fitTop`) would change a field its Shape stores (`keepsStored`: all but `position`; its words `fittedMoveLinked` in `tenonText.ts`), read by `updateBoards` (not in a gesture) and Properties' `PositionFields`.
 │   │                     level top is within TOUCH of a down face, overlap > REST_AREA — from checkTolerances.ts —, OR a TENONED leg:
 │   │                     tenonInSeat — its top tenon's centre segment, shoulder centre → tip centre, in the seat's stock over a down face,
 │   │                     the axis meeting that face inside its outline; the ONE predicate staleSocketOf shares, ruling T9a — and

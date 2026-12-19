@@ -41,6 +41,10 @@ export const legCopiesOffSeat = (leg: string, strays: readonly string[]) =>
   strays.length === 1
     ? `${strays[0]} is a copy of ${leg} but stands under no seat, so it can't take the same tenon — move it back under, or unlink it or make it unique first. ${BORE_ALONE}`
     : `${joinNames(strays)} are copies of ${leg} but stand under no seat, so they can't take the same tenon — move them back under, or unlink them or make them unique first. ${BORE_ALONE}`;
+/** fu 1125 (linked-height spec D2, amended at build): a linked, seated leg with fitted ends refuses a typed move that would re-fit
+ *  them (the follow re-seats the leg along its axis and re-levels its ends, which are stored on the Shape its copies share). */
+export const fittedMoveLinked = (name: string, copies: readonly string[]) =>
+  `${name} shares its fitted ends with ${joinNames(copies)} (linked): unlink it to move it alone.`;
 /** Case (ii): every copy stands under a seat, but they would store different tenons, lengths or positions; `names` the
  *  representative first, then each copy that differs. */
 export const legCopiesDisagree = (names: readonly string[]) =>
