@@ -46,8 +46,10 @@ sides carry tails at one end and fingers at the other. Today each planner refuse
   corners again with Lip edges Ends only first.`
 - **Safety net (post-condition).** Each planner, when the document holds the other kind, writes its plan and checks every
   corner of the other kind still pairs (box: the dovetail pairs `storedCorners` reads; dovetails: `fingerCorners`), else
-  refuses naming the pair: `Box joints here would part Front's dovetails from Side left — that isn't supported yet.` and
-  the twin. No input is known to reach it once R1–R4 hold; it is mutation-tested by switching R3 off.
+  refuses naming the pair: `Dovetails here would part Front's box joints from Side left — that isn't supported yet.` The
+  dovetail planner only (amended at build): the box planner cannot read the dovetail pairing without an import cycle; its guards are
+  R1, R2, R4 and the move-out's D4.3 (§3a). No input is known to reach the net once R1–R3 and D4.3 hold; it is mutation-tested by
+  switching R3 off.
 - `featureOf` loses `'dovetails'` and `'box joints'` (and their `FEATURE_WORDS`): the plain-stock sentences for those two
   are gone.
 

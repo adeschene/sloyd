@@ -3367,9 +3367,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **The net:** `dovetailPlan` writes its plan and refuses (`dovetailPartsBoxJoints`) when a box-joint corner that paired before
       (`fingerCorners`, by part ids and ends) no longer does (`partedBoxCorner`; a document with none is not written twice). No input
       reaches it past R1–R3 (with R3 switched off the lipped cases refuse through it: mutation-tested). The box planner has none:
-      it moves only its corners' run ends, and R1, R2 and R4 leave a dovetail only at the other end of that dimension, an end
-      feature `resizeEnd` keeps (Claude's call; a net there would have no input to catch, and `storedCorners` pairs by geometry those
-      moves do not touch). **But a part MOVED whole (fu 982's move-out, step 3b) carries its other end along** (review finding 1: a
+      its guards are named instead (Claude's call): its run ends move, and R1, R2 and R4 leave a dovetail only at the other end of
+      that dimension, an end feature `resizeEnd` keeps; a part moved whole is D4.3's (below); and a net would need the dovetail
+      pairing (`storedCorners`, `dovetails.ts`), which `boxJoints.ts` cannot import without a cycle. **A part MOVED whole (fu 982's move-out, step 3b) carries its other end along** (review finding 1: a
       box re-plan moved a thinned Back off a sound dovetail; `featureOf` had been D4.3's guard): the optional `JointKind.crossJoints`
       (the other kind's word and ends) makes D4.3 refuse a moved part carrying any, naming the part meeting that end (`meetsEnd` as it
       stands; `MOVE_OUT_COPY.feature`), else `MOVE_OUT_COPY.carried`; CONSERVATIVE, as D4.3's holes.
