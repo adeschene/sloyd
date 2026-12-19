@@ -3,7 +3,7 @@ import type { Board, Cut, SloydDocument } from './types';
 import { stretchPlan, type StretchPlan } from './stretch';
 import { apronTable, bookcase, dovetailedDrawer, framedTable, linkedApronTable, placedChiral, placedTable } from './stretchFixtures';
 import { stoolDocument } from './stoolFixture';
-import { createBoard, createDocument } from './document';
+import { createBoard, createDocument, migrateDocument } from './document';
 import { applyDovetails, dovetailPlan, dovetailRun } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { expectPartition, type WorldBox } from './dovetailFixtures';
@@ -371,6 +371,17 @@ describe('stretchPlan: a dovetailed drawer box (spec §10)', () => {
     }
     expect(doc).toEqual(before);
   });
+  it('a drawer definition placed twice, one placement heightened: the copies sentence, not the mate one (fu 547 review)', () => {
+    const twice = migrateDocument({
+      ...createDocument('Two drawers'),
+      definitions: [{ id: 'dw', boards: doc.boards, instances: [], hardware: [] }],
+      instances: [
+        { id: 'A', name: 'Drawer A', definition: 'dw', position: [0, 0, 0], rotation: 0 },
+        { id: 'B', name: 'Drawer B', definition: 'dw', position: [0, 10, 0], rotation: 0 },
+      ],
+    });
+    expect(refusal(stretchPlan(twice, ['A'], 1, 8, 3))).toBe(copiesDiffer('Drawer B'));
+  });
   it('heightened with a mate left out (fu 547 R2): refused naming the part and its mate, whichever way it is left', () => {
     expect(refusal(stretchPlan(doc, ['f'], 1, 8, 3))).toBe(dovetailMateStays('Front', 'Side left'));
     expect(refusal(stretchPlan(doc, ['f', 'b', 'l'], 1, 8, 3))).toBe(dovetailMateStays('Front', 'Side right'));
@@ -382,20 +393,24 @@ describe('stretchPlan: a dovetailed drawer box (spec §10)', () => {
 });
 
 describe('stretchPlan: half-blind and lipped drawers heightened along J (fu 547)', () => {
-  for (const joint of ['half-blind', 'lipped'] as const) {
-    it(`${joint}: 6 → 8 at y 3, every entry kept, each corner partitions`, () => {
+  for (const [joint, lipEdges] of [['half-blind', undefined], ['lipped', undefined], ['lipped', 'all'], ['lipped', 'ends-top']] as const) {
+    it(`${joint}${lipEdges ? ` (lips: ${lipEdges})` : ''}: 6 → 8 at y 3, every entry kept, each corner partitions`, () => {
       const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: 6, thickness: 0.75, position: [0.5, 0, z] });
       const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [x, 0, 0] });
       const d0: SloydDocument = { ...createDocument('Drawer'), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16.75), side('l', 'Side left', 0), side('r', 'Side right', 12.5)] };
-      const plan = dovetailPlan(d0, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false, joint, lap: null });
+      const plan = dovetailPlan(d0, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false, joint, lap: null, ...(lipEdges ? { lipEdges } : {}) });
       if (typeof plan === 'string') throw new Error(plan);
       const doc = applyDovetails(d0, plan);
+      if (lipEdges) expect(dovetailsOf(worldParts(doc).find((b) => b.id === 'f')!).every((d) => d.lipEdges === (lipEdges === 'all' ? 'both' : 'max') || d.lipEdges === 'min')).toBe(true);
       const p = ok(stretchPlan(doc, ['f', 'b', 'l', 'r'], 1, 8, 3));
       const w = (d: SloydDocument, id: string) => worldParts(d).find((b) => b.id === id)!;
       for (const id of ['f', 'b', 'l', 'r']) expect(dovetailsOf(w(p.doc, id))).toEqual(dovetailsOf(w(doc, id)));
       for (const [f, z] of [['f', [0, 0.75]], ['b', [16.75, 17.5]]] as const) for (const [sd, x] of [['l', [0, 0.5]], ['r', [12.5, 13]]] as const) {
-        expectPartition(w(p.doc, sd), w(p.doc, f), { min: [x[0], 0, z[0]], max: [x[1], 8, z[1]] });
+        // The corner is the tails part's own J span (a lip on the top edge puts the overall 8 past the sides: 7-1/2 or 7-3/4).
+        const t = w(p.doc, sd);
+        expectPartition(t, w(p.doc, f), { min: [x[0], t.position[1], z[0]], max: [x[1], t.position[1] + t.width, z[1]] });
       }
+      expect(w(p.doc, 'l').width).toBe(lipEdges === 'all' ? 7.5 : lipEdges === 'ends-top' ? 7.75 : 8);
     });
   }
 });

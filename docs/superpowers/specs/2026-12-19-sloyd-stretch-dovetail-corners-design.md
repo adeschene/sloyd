@@ -28,6 +28,8 @@ read off `dovetailMisfits`: it is a rule of its own.
   be grown too; else refused naming the first part and its mate:
   `<part>'s dovetails meet <mate>, which would not stretch with it — select both, or move the line.` One δ, one line: a grown
   mate's J grows by the same amount at the same world line, and a mate spans the line exactly when its shared span does.
+  *Amended after review:* R2 runs AFTER the copies and links post-conditions, so a definition placed twice gets the copies
+  sentence (Make Unique), not one naming its own copy as the mate.
 - **R3. No new fault.** A grown part whose across-J dovetail gains a fault it did not have (a shrink making the tails too
   narrow for their count) is refused: `<part> would be too narrow for its dovetails — stretch less, or Dovetail the corners
   again with fewer tails.`

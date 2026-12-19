@@ -1472,7 +1472,7 @@ src/
 │   │                     a SPANNING part with face biscuit slots refuses whole (biscuitSlotsAcross, inv 70); a part wholly on one side moves with them
 │   ├── stretchText.ts    THE stretch words (→ units: it prints lengths): the refusals (STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
 │   │                     leansText, compoundText, crosses, boxJointsAcross, dovetailsAcross, tenonCentred, curvesAndStopped, tooShort,
-│   │                     copiesDiffer, linkDiffers, inRemovedBand), the panel's words (STRETCH_HEADING, STRETCH_AT, AXIS_LABEL, FROM_WORD, STRETCH_MIDDLE,
+│   │                     copiesDiffer, linkDiffers, inRemovedBand; fu 546 offPitch, rowTooLong; fu 547 dovetailMateStays, dovetailsTooNarrow), the panel's words (STRETCH_HEADING, STRETCH_AT, AXIS_LABEL, FROM_WORD, STRETCH_MIDDLE,
 │   │                     STRETCH_GO, STRETCH_CANCEL; STRETCH_PART_HEADING `Stretch` for one part, fu 545) and previewText (`<from> → <to>: grows <names> · moves <n> · <m> stay`,
 │   │                     the two counts left off when both are 0: one part, fu 545 C5)
 │   ├── stretchFixtures.ts TEST-ONLY (never import it from a module): the 48 × 30 × 24 apron table (mortises stored from either end, tenon
