@@ -138,7 +138,7 @@ describe('the cut list, Buying and labels read the cut size', () => {
     for (const l of box) expect(l).toContain('9/16" deep');
     expect(front.setup.filter((l) => l.startsWith('Proud'))).toEqual([
       'Proud 1/16": cut this part 1/16" long at the length min and max ends, so its fingers stand proud; sand or plane flush after glue-up. '
-      + 'Every other mark on it is from the finished ends, 1/16" in from the cut ends.',
+      + 'Every other mark on it is from the finished ends, 1/16" in from the cut ends; its diagrams show the finished joint.',
     ]);
     // The proud line sits after the joint lines.
     expect(front.setup.findIndex((l) => l.startsWith('Proud'))).toBeGreaterThan(front.setup.map((l) => l.startsWith('Box joint')).lastIndexOf(true));
@@ -172,7 +172,7 @@ describe('proudLine', () => {
   it('one end, one kind', () => {
     expect(proudLine([{ dim: 'width', end: 'max', what: 'tails' }], 0.125, IMPERIAL))
       .toBe('Proud 1/8": cut this part 1/8" long at the width max end, so its tails stand proud; sand or plane flush after glue-up. '
-        + 'Every other mark on it is from the finished end, 1/8" in from the cut end.');
+        + 'Every other mark on it is from the finished end, 1/8" in from the cut end; its diagrams show the finished joint.');
   });
   it('two dimensions, two kinds', () => {
     expect(proudLine([{ dim: 'length', end: 'min', what: 'pins' }, { dim: 'width', end: 'min', what: 'fingers' }], P, IMPERIAL))

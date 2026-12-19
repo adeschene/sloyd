@@ -5752,3 +5752,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       unlinked (`treeEdit.ts` `unlinkParts`) only where the plan would write a mortise at a contact no chosen site names or to a part
       none names, or refuses for a link reason; a union mortise on a chosen part away from every contact is kept (fu 938).
     - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.
+
+72. **A proud allowance is what is CUT, never the model; `proud.ts` is its ONE home** (fu 487/499, proud ends spec
+    `2026-12-19-sloyd-proud-ends-design.md`, schema 77). `stock.proud` (inches, [0, 1/4"), 0 = off, defaulted on load like `kerf`)
+    lengthens each PROUD END: an end with a recognised finger set (`fingerSets`) or a stored THROUGH dovetail (no `lap`; a half-blind
+    or lipped one stops in its sockets), and no band on that end (`proudEnds`, recognised, never stored). `cutSize` (the banding core,
+    inv 54, plus the allowance per proud end on its dimension) and `proudCutStock` (`cutStock` with the same, the SAME array at 0 and
+    the same part object where a part has none) are the ONE answers to "what is cut": the cut list's row size and row key, Buying and
+    nesting, part labels' `Finished` line and the glue-up panel's strips read them; nothing else adds the allowance.
+    - **The model is never changed**: no stored size, cut, joint or position moves; checks, joinery, weight, Plans and the part
+      diagrams read the finished joint. Every station on the sheet is the model's, measured from the FINISHED end; the proud line
+      says so (`proudText.ts` `proudLine`, after the part's joint lines), and that the diagrams show the finished joint.
+    - **The joint lines print the depth to CUT** at a proud end (finger sets, through dovetails: the stored depth plus the allowance,
+      in `cutlist.ts` `setupLines` only); the diagrams' notes keep the finished depth.
+    - **At 0 everything is byte for byte as before** (no proud line, no row or size change; the identity hashes hold).

@@ -91,7 +91,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **76**. Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **77**. Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11), but for two (below).
 The step table (each step and its harm) is `docs/versioning.md`; update it with every bump.
 
@@ -124,7 +124,7 @@ condensed, then the line here (rule: Working agreements).
 By area: storage/autosave 7, 29–32, 36; store/undo/selection 4, 24, 34, 42, 43, 47; snapping and moves 24–26, 42; fields and keys 5, 9,
 27, 28; geometry/turns/tree 1, 2, 44–46, 48, 57, 59; viewport/gizmo/textures 3, 10, 12, 14–17, 21, 35, 51;
 load/ids/names 8, 11, 33, 49; cut list/drawings/nesting 18–20, 22, 23, 52, 65; checks 38, 39; joinery and
-Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; nginx 6.
+Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–72; nginx 6.
 
 1. **The document is the source of truth**; the scene is derived, never written back.
 2. **`position` is the min corner**; `reorientedPosition` is the one reorient pivot.
@@ -229,6 +229,7 @@ Generate/Refine 37, 41, 56; features 40, 50, 53–55, 58, 60–64, 66–71; ngin
    - **PROHIBITION: never pair a face slot with a miter slot or with a slot of another size, and never widen a fault rule to let a face slot pass.**
 71. **A loose tenon is two ordinary blind mortises; `looseTenons.ts` recognises (`looseTenonJoints`), `looseTenonPlan` plans**; Dominos via `dominos.ts`.
    - **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
+72. **A proud allowance is what is CUT, never the model; `proud.ts` is its ONE home** (`cutSize`, `proudCutStock`); stations stay from the finished end.
 
 ## Commands
 
