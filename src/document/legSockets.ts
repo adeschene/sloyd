@@ -935,7 +935,7 @@ export function heightRefusal(doc: SloydDocument, ids: readonly string[], positi
   const key = (x: Board) => storageKey(doc, x.id) ?? x.id;
   for (const id of ids) {
     const b = world.find((x) => x.id === id);
-    if (!b || !b.shape || !leans(b) || b.position.every((v, i) => v === position[i])) continue;
+    if (!b || !b.shape) continue;
     const copies = world.filter((x) => x.shape === b.shape && key(x) !== key(b));
     if (copies.length === 0) continue;
     const moved: Board = { ...b, position: [position[0]!, position[1]!, position[2]!] };
