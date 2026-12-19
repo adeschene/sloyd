@@ -19,7 +19,7 @@ import { mapWorld } from './treeEdit';
 import { keyedAcross } from './keyText';
 import { biscuitSlotsAcross } from './biscuitText';
 import {
-  copiesDiffer, crosses, dovetailsAcross, inRemovedBand, leansText, linkDiffers, STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
+  copiesDiffer, crosses, dovetailMateStays, dovetailsAcross, dovetailsTooNarrow, inRemovedBand, leansText, linkDiffers, STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
 } from './stretchText';
 
 // Every expectation is computed by hand off the fixtures' input numbers (stretchFixtures.ts), never by the code under test.
@@ -331,11 +331,11 @@ describe('stretchPlan: the apron table lowered on Y by 2 at the middle (the rais
 });
 
 describe('stretchPlan: a dovetailed drawer box (spec §10)', () => {
-  const box = (x: [number, number], z: [number, number]): WorldBox => ({ min: [x[0], 0, z[0]], max: [x[1], 6, z[1]] });
-  const partition = (doc: SloydDocument, X: { l: [number, number]; r: [number, number] }, Z: { f: [number, number]; b: [number, number] }) => {
+  const box = (x: [number, number], z: [number, number], H = 6): WorldBox => ({ min: [x[0], 0, z[0]], max: [x[1], H, z[1]] });
+  const partition = (doc: SloydDocument, X: { l: [number, number]; r: [number, number] }, Z: { f: [number, number]; b: [number, number] }, H = 6) => {
     for (const fb of ['f', 'b'] as const) for (const sd of ['l', 'r'] as const) {
       const w = (id: string) => worldParts(doc).find((b) => b.id === id)!;
-      expectPartition(w(sd), w(fb), box(X[sd], Z[fb]));
+      expectPartition(w(sd), w(fb), box(X[sd], Z[fb], H));
     }
   };
   const doc = dovetailedDrawer();
@@ -361,11 +361,43 @@ describe('stretchPlan: a dovetailed drawer box (spec §10)', () => {
     expect(p.stays).toEqual(['l']);
     partition(p.doc, { l: [0, 0.5], r: [16.5, 17] }, { f: [0, 0.75], b: [16.75, 17.5] });
   });
-  it('heightened on Y (the corners\' J): the dovetails sentence, naming Front (first in tree order)', () => {
+  it('heightened on Y (the corners\' J, fu 547): all four grow, every entry kept, each corner re-lays itself and partitions', () => {
     const before = structuredClone(doc);
-    expect(refusal(stretchPlan(doc, ids, 1, 8, 3))).toBe(dovetailsAcross('Front'));
+    for (const [to, at] of [[8, 3], [4.5, 2]] as const) {
+      const p = ok(stretchPlan(doc, ids, 1, to, at));
+      expect(p.grows).toEqual(['f', 'b', 'l', 'r']);
+      for (const id of ids) expect(dovetailsOf(worldParts(p.doc).find((b) => b.id === id)!)).toEqual(dovetailsOf(worldParts(doc).find((b) => b.id === id)!));
+      partition(p.doc, { l: [0, 0.5], r: [12.5, 13] }, { f: [0, 0.75], b: [16.75, 17.5] }, to);
+    }
     expect(doc).toEqual(before);
   });
+  it('heightened with a mate left out (fu 547 R2): refused naming the part and its mate, whichever way it is left', () => {
+    expect(refusal(stretchPlan(doc, ['f'], 1, 8, 3))).toBe(dovetailMateStays('Front', 'Side left'));
+    expect(refusal(stretchPlan(doc, ['f', 'b', 'l'], 1, 8, 3))).toBe(dovetailMateStays('Front', 'Side right'));
+  });
+  it('shrunk on Y past what its tails need (fu 547 R3): refused, the first part named; 4 still passes', () => {
+    expect(refusal(stretchPlan(doc, ids, 1, 3.5, 1))).toBe(dovetailsTooNarrow('Front'));
+    ok(stretchPlan(doc, ids, 1, 4, 1));
+  });
+});
+
+describe('stretchPlan: half-blind and lipped drawers heightened along J (fu 547)', () => {
+  for (const joint of ['half-blind', 'lipped'] as const) {
+    it(`${joint}: 6 → 8 at y 3, every entry kept, each corner partitions`, () => {
+      const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: 6, thickness: 0.75, position: [0.5, 0, z] });
+      const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [x, 0, 0] });
+      const d0: SloydDocument = { ...createDocument('Drawer'), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16.75), side('l', 'Side left', 0), side('r', 'Side right', 12.5)] };
+      const plan = dovetailPlan(d0, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false, joint, lap: null });
+      if (typeof plan === 'string') throw new Error(plan);
+      const doc = applyDovetails(d0, plan);
+      const p = ok(stretchPlan(doc, ['f', 'b', 'l', 'r'], 1, 8, 3));
+      const w = (d: SloydDocument, id: string) => worldParts(d).find((b) => b.id === id)!;
+      for (const id of ['f', 'b', 'l', 'r']) expect(dovetailsOf(w(p.doc, id))).toEqual(dovetailsOf(w(doc, id)));
+      for (const [f, z] of [['f', [0, 0.75]], ['b', [16.75, 17.5]]] as const) for (const [sd, x] of [['l', [0, 0.5]], ['r', [12.5, 13]]] as const) {
+        expectPartition(w(p.doc, sd), w(p.doc, f), { min: [x[0], 0, z[0]], max: [x[1], 8, z[1]] });
+      }
+    });
+  }
 });
 
 describe('stretchPlan: an uneven dovetailed drawer (fu 485)', () => {
@@ -382,10 +414,18 @@ describe('stretchPlan: an uneven dovetailed drawer (fu 485)', () => {
   it('the fixture: the Front carries the margin on its pins', () => {
     expect(dovetailsOf(byName(doc, 'Front')).every((d) => d.plainMax === 1)).toBe(true);
   });
-  it('heightened on Y (along the corners\' J): the dovetails sentence, the document untouched', () => {
-    const before = structuredClone(doc);
-    expect(refusal(stretchPlan(doc, ids, 1, 8, 3))).toBe(dovetailsAcross('Front'));
-    expect(doc).toEqual(before);
+  it('heightened on Y along the shared span (fu 547): every entry kept, the Front keeps its margin; partitioned', () => {
+    const p = ok(stretchPlan(doc, ids, 1, 9, 3));
+    expect(dovetailsOf(byName(p.doc, 'Front'))).toEqual(dovetailsOf(byName(doc, 'Front')));
+    expect(byName(p.doc, 'Front').width).toBe(9);
+    expect(byName(p.doc, 'Side left').width).toBe(8);
+    const w = (id: string) => worldParts(p.doc).find((b) => b.id === id)!;
+    for (const [fb, z] of [['f', [0, 0.75]], ['b', [16.75, 17.5]]] as const) for (const [sd, x] of [['l', [0, 0.5]], ['r', [12.5, 13]]] as const) {
+      expectPartition(w(sd), w(fb), { min: [x[0], 0, z[0]], max: [x[1], 8, z[1]] });
+    }
+  });
+  it('heightened in the Front\'s plain margin (y 6.5): the sides stay, so refused naming the mate (fu 547 R2)', () => {
+    expect(refusal(stretchPlan(doc, ['f'], 1, 9, 6.5))).toBe(dovetailMateStays('Front', 'Side left'));
   });
   it('deepened on Z clear of every zone: plans, the Front keeps its margin key exactly', () => {
     const p = ok(stretchPlan(doc, ids, 2, 21.5, 8.75));

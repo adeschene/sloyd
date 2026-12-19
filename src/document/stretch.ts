@@ -4,7 +4,10 @@ import { itemExtents } from './align';
 import { partsBounds } from './worldBounds';
 import { itemKey, storageKey, translateItems, writeBackParts } from './treeEdit';
 import { stretchPart } from './stretchPart';
-import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, copiesDiffer, inRemovedBand, linkDiffers, type RowCount } from './stretchText';
+import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, copiesDiffer, dovetailMateStays, inRemovedBand, linkDiffers, type RowCount } from './stretchText';
+import { dovetailPartners } from './dovetails';
+import { dovetailsOf } from './dovetailModel';
+import { axisDimensions } from './geometry';
 import { EPS } from './tolerance';
 import { movesRefusal, placedMoves } from './legSockets';
 
@@ -135,6 +138,20 @@ export function stretchPlan(
   };
   const refusedInWalk = walk(items);
   if (refusedInWalk !== null) return { refused: refusedInWalk };
+  // fu 547 R2 (stretch dovetail corners design): a dovetailed corner stretched along its J grows only with every mate
+  // (`dovetailPartners`, to its fixed point); the misfit decider does not see a lone one (measured), so this is a rule of its own.
+  const carriers = new Map<string, string[]>();
+  for (const p of world) for (const dv of dovetailsOf(p)) carriers.set(dv.id, [...(carriers.get(dv.id) ?? []), p.id]);
+  for (const path of grows) {
+    const before = byId.get(path)!;
+    const d = axisDimensions(before)[k];
+    for (const dv of dovetailsOf(before)) {
+      if (dv.dim === d) continue;
+      for (const id of dovetailPartners(world, dv.id)) for (const mate of carriers.get(id) ?? []) {
+        if (!grown.has(mate)) return { refused: dovetailMateStays(before.name, byId.get(mate)!.name) };
+      }
+    }
+  }
 
   // The after-document. The grown parts first (keepWorld), then the moved nodes, ONE path per storage target.
   let after = grown.size === 0 ? doc : writeBackParts(doc, [...grown].map(([id, a]) => ({ before: byId.get(id)!, after: a })));

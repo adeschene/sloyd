@@ -40,8 +40,14 @@ export const rowTooLong = (part: string, max: number) =>
 export interface RowCount { part: string; from: number; to: number }
 /** A box-jointed corner the line reaches (its zone on `dim`, or `d` is the corner's J). */
 export const boxJointsAcross = (part: string) => `${part} has box joints across the stretch line — move the line.`;
-/** A dovetailed corner the line reaches (its zone on `dim`, or `d` is the corner's J). */
+/** A dovetailed corner the line reaches on its `dim` (fu 547: along its J it re-lays itself, with its mate). */
 export const dovetailsAcross = (part: string) => `${part} has dovetails across the stretch line — move the line.`;
+/** A dovetailed corner stretched along its J without its mate (fu 547 R2). */
+export const dovetailMateStays = (part: string, mate: string) =>
+  `${part}'s dovetails meet ${mate}, which would not stretch with it — select both, or move the line.`;
+/** A stretch along J that would fault a dovetail (fu 547 R3: a shrink crowding the tails). */
+export const dovetailsTooNarrow = (part: string) =>
+  `${part} would be too narrow for its dovetails — stretch less, or Dovetail the corners again with fewer tails.`;
 /** A tenoned part spanning across its section (`d` is the width): the tenon is centred on it. */
 export const tenonCentred = (part: string) =>
   `${part}'s round tenon is centred on its section, so it can't be stretched across it — move the line off it.`;
