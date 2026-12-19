@@ -146,15 +146,17 @@ describe('what does not follow, and what follows to nothing (spec tests 4–6)',
     expect(s().past).toHaveLength(1);
   });
 
-  it('test 5: a leg moved or turned is not followed (stale, as today)', () => {
-    for (const patch of [{ rotation: 90 }, 'move'] as const) {
-      const d0 = pinnedStool();
-      load(d0);
-      const fr = legNamed(d0, 'Front right');
-      s().updateBoard(fr.id, patch === 'move' ? { position: [fr.position[0] + 0.5, fr.position[1], fr.position[2]] } : patch);
-      expect(socketed(s().doc, 'Front right'), String(patch)).toBe(false);
-      expect(seatOf(s().doc)).toBe(seatOf(d0));
-    }
+  // Reversed by fu 1120 (c) (leg turns spec D2, Q1 (b)); its own tests: store.legTurns.test.ts. A linked leaning leg's Turn is
+  // refused, nothing written; its move carries its socket in the same edit.
+  it('test 5 (fu 1120 (c)): a linked leg\'s Turn is refused; its move is followed', () => {
+    const d0 = pinnedStool();
+    load(d0);
+    const fr = legNamed(d0, 'Front right');
+    expect(s().updateBoard(fr.id, { rotation: 90 })).toBe('Front right shares its lean with Back left (linked): unlink it to turn it alone.');
+    expect(s().doc).toBe(d0);
+    s().updateBoard(fr.id, { position: [fr.position[0] + 0.5, fr.position[1], fr.position[2]] });
+    expect(socketed(s().doc, 'Front right')).toBe(true);
+    expect(seatOf(s().doc)).not.toBe(seatOf(d0));
   });
 
   it('test 6: a seat moved 20" off its legs: the edit lands, the sockets stay stale, nothing throws', () => {

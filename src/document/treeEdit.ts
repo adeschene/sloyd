@@ -15,6 +15,7 @@ import { addTurns, cornerShift, inverseTurn, mirrorDim, mirrorPart, placeBoard, 
 import type { Frame } from './frames';
 import { mirrorCut } from './mirrorCut';
 import { leanFlip, leans } from './lean';
+import { joinNames } from './cornerText';
 import { copyTenon, hasTenons, lowerTenons, tenonValues } from './roundTenons';
 import { copyDovetail, dovetailValues, hasDovetails } from './dovetailModel';
 import { lowerDovetails } from './dovetails';
@@ -24,7 +25,7 @@ import { copyMiterSlot, hasMiterSlots, lowerMiterSlots, miterSlotValues } from '
 import { copyMiterKey, hasMiterKeys, lowerMiterKeys, miterKeyValues } from './miterKeys';
 import { biscuitSlotValues, copyBiscuitSlot, hasBiscuitSlots, lowerBiscuitSlots } from './biscuitSlots';
 import type { Container } from './tree';
-import { PATH_SEPARATOR, containerLinear, definitionAt, instanceAt, instancesOn, isCovered, itemPaths, lastSegment, parentPath, partAt, resolvedPartAt, sideAt, worldParts } from './tree';
+import { PATH_SEPARATOR, containerLinear, definitionAt, displayNames, instanceAt, instancesOn, isCovered, itemPaths, lastSegment, parentPath, partAt, resolvedPartAt, sideAt, worldParts } from './tree';
 import { sub } from './vec';
 
 /**
@@ -235,6 +236,33 @@ function lower(inst: Instance, upperBefore: Board, lowerBefore: Board, upperAfte
 export const POSTURE_ACROSS_MIRROR = "Linked parts on both sides of a mirror can't change between flat and upright. Unlink first.";
 /** A posture change on a leaning part (splayed legs spec §3.2: only an upright part can lean). */
 export const POSTURE_WHILE_LEANING = 'Clear the lean first — only an upright part can lean.';
+/** fu 1120 (c) Q1 (b): a linked leaning part's Turn refused (`turnRefusal`): its lean is on the Shape, so keeping its world splay would
+ *  swing every other copy's. Named with the copies that share it. */
+const leanTurnLinked = (name: string, copies: readonly string[]) =>
+  `${name} shares its lean with ${joinNames(copies)} (linked): unlink it to turn it alone.`;
+
+/**
+ * fu 1120 (c) Q1 (b) (leg turns spec): the refusal of a Turn to `rotation` of world parts `ids`, or null. A leaning part keeps its
+ * WORLD lean through a Turn (`turnedLean`, D1), but a linked one's lean is a SHARED field: re-expressing it on the Shape would
+ * swing every other copy's splay (the stool's Back left is Front right's Shape turned 180°). So a leaning target whose turn
+ * changes and whose Shape has another user (by `storageKey`: copies of one definition turn together and are not "another")
+ * refuses, naming the first such target and its copies. Read by `updateBoards` and the Turn field (one decider).
+ */
+export function turnRefusal(doc: SloydDocument, ids: readonly string[], rotation: Board['rotation'] | undefined): string | null {
+  if (rotation === undefined) return null;
+  const world = worldParts(doc);
+  const key = (x: Board) => storageKey(doc, x.id) ?? x.id;
+  for (const id of ids) {
+    const b = world.find((x) => x.id === id);
+    if (!b || !b.shape || b.rotation === rotation || !leans(b)) continue;
+    const copies = world.filter((x) => x.shape === b.shape && key(x) !== key(b));
+    if (copies.length === 0) continue;
+    const names = displayNames(doc);
+    const nameOf = (x: Board) => names.get(x.id) ?? x.name;
+    return leanTurnLinked(nameOf(b), [...new Set(copies.map(nameOf))]);
+  }
+  return null;
+}
 
 /**
  * Why a posture patch on `ids` must be refused, or null (mirrored-instances spec

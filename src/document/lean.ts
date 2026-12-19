@@ -1,6 +1,6 @@
-import type { Board, Lean } from './types';
+import type { Board, Lean, Rotation } from './types';
 import { axisFrame, boardExtents } from './geometry';
-import { rotateVec, type Vec3 } from './frames';
+import { inverseTurn, rotateVec, type Vec3 } from './frames';
 
 /**
  * The ONE home of the lean math (splayed legs spec §3.3): slopes ↔ degrees, the resultant and sightline, and the
@@ -45,6 +45,26 @@ export function withinBound(x: number, z: number): boolean {
  *  the foot's world travel per inch of drop along X and Z. [0, 0] for a part with no lean. */
 export function worldSlopes(b: Board): [number, number] {
   return slopesAt(b, b.lean?.x ?? 0, b.lean?.z ?? 0);
+}
+
+/**
+ * fu 1120 (c) D1 (leg turns spec): the lean part `b` stores once turned to `rotation`, keeping its WORLD lean (`worldSlopes`),
+ * so the part spins about its own axis by the turn and its foot, axis and joints stay put. The world slopes turned back by the
+ * new turn (`rotateVec` only swaps and negates: exact; a −0 stored as +0); a QUARTER turn of a twisted lean swaps the facing
+ * dimension (`face`), without which a 90° turn spins the part 180° and a 270° turn not at all (the facing rule re-squares it to
+ * its sightline); a square-set lean ignores `face` and keeps it. A seam-free lean stays seam-free (a quarter turn swaps x and z
+ * with the face; a half turn negates them), so no `seamFree` here (tested). The stored lean itself when the turn is
+ * unchanged or the part does not lean. A RULE CHANGE to spec §3.1's "the lean turns with the part" (inv 57): a Turn writes this.
+ */
+export function turnedLean(b: Board, rotation: Rotation): Lean | undefined {
+  const l = b.lean;
+  if (!l || rotation === b.rotation || (l.x === 0 && l.z === 0)) return l;
+  const [wx, wz] = worldSlopes(b);
+  const v = rotateVec(inverseTurn(rotation), [wx, 0, wz]);
+  const plus = (n: number) => (n === 0 ? 0 : n);
+  const quarter = (rotation - b.rotation + 360) % 180 === 90;
+  const face = quarter && !l.square ? (l.face === 'width' ? 'thickness' : 'width') : l.face;
+  return { ...l, x: plus(v[0]), z: plus(v[2]), face };
 }
 
 function slopesAt(b: Board, x: number, z: number): [number, number] {

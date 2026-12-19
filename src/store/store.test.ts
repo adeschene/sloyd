@@ -4650,7 +4650,10 @@ describe('Bore leg sockets through the store (angled holes §5)', () => {
     expect(s().boreLegSockets(seat().id, 1)).toBeNull();
     const fr = worldParts(s().doc).find((b) => b.name === 'Front right')!;
     const ids = seat().holes.map((r) => r.id);
+    // A gizmo drag (a gesture): unfollowed, so the socket is stale for the button (a typed move carries it, fu 1120 (c)).
+    s().beginGesture();
     s().updateBoard(fr.id, { position: [fr.position[0], fr.position[1] - 1 / 64, fr.position[2]] });
+    s().endGesture();
     const n = s().past.length;
     expect(s().boreLegSockets(seat().id, 1)).toBeNull();
     expect(s().past.length).toBe(n + 1);

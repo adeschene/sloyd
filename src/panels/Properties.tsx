@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
-import { isSheetGood, pocketCells, cutShape, storedAsShape, cutRemovesNothing, findTenons, positionAxisOf, linkPlan, postureRefusal, storageKey, mirroredAt, worldParts, catalogOf, pickerLibrary, materialKind, instanceAt, parentPath, placementsOf, instanceRefs, containerAt, partAt, isShaped, flatDocument, selectionWeight } from '../document/document';
+import { isSheetGood, pocketCells, cutShape, storedAsShape, cutRemovesNothing, findTenons, positionAxisOf, linkPlan, postureRefusal, turnRefusal, storageKey, mirroredAt, worldParts, catalogOf, pickerLibrary, materialKind, instanceAt, parentPath, placementsOf, instanceRefs, containerAt, partAt, isShaped, flatDocument, selectionWeight } from '../document/document';
 import { looseJointsOf } from '../document/looseTenons';
 import { weightSentence } from '../document/cutlist';
 import { selectionHardwareWeight, withHardware } from '../document/weight';
@@ -320,6 +320,36 @@ function PostureField({ board }: { board: Board }) {
           <option value="flat">Flat</option>
           <option value="on-edge">On edge</option>
           <option value="upright">Upright</option>
+        </select>
+      </div>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </>
+  );
+}
+
+/**
+ * The Turn select (fu 1120 (c)): shaped as `PostureField`, for the same reasons. A linked leaning part's Turn is refused
+ * (`turnRefusal`, the store's own decider), the select snapping back, the sentence shown while the attempt is still refused.
+ */
+function TurnField({ board }: { board: Board }) {
+  const updateBoard = useStore((s) => s.updateBoard);
+  const [attempt, setAttempt] = useState<Rotation | null>(null);
+  const error = useStore((s) => (attempt === null ? null : turnRefusal(s.doc, [board.id], attempt)));
+  return (
+    <>
+      <div className="field">
+        <label htmlFor="turn">Turn</label>
+        <select id="turn" className="input" value={board.rotation}
+          onChange={(e) => {
+            const next = Number(e.target.value) as Rotation;
+            if (turnRefusal(useStore.getState().doc, [board.id], next) !== null) { setAttempt(next); return; }
+            setAttempt(null);
+            updateBoard(board.id, { rotation: next });
+          }}>
+          <option value={0}>0°</option>
+          <option value={90}>90°</option>
+          <option value={180}>180°</option>
+          <option value={270}>270°</option>
         </select>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}
@@ -815,16 +845,7 @@ export function Properties({ library = [], bandLibrary = [], hardwareLibrary = [
           longer the only thing that rotates the board. */}
       <div className="field-grid field-grid-2">
       <PostureField board={board} />
-      <div className="field">
-        <label htmlFor="turn">Turn</label>
-        <select id="turn" className="input" value={board.rotation}
-          onChange={(e) => updateBoard(board.id, { rotation: Number(e.target.value) as Rotation })}>
-          <option value={0}>0°</option>
-          <option value={90}>90°</option>
-          <option value={180}>180°</option>
-          <option value={270}>270°</option>
-        </select>
-      </div>
+      <TurnField board={board} />
       {/* A LINKED part only (fu 432, spec §5.2): its mirror image left to right, in place — this part alone. */}
       {ownMirrored !== null && (
         <label className="checkbox field-grid-checkbox">
