@@ -17,7 +17,7 @@ import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
 import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, turnedLean, withinBound, worldSlopes } from '../document/lean';
 import { cutLean, isLevelled, levelledOnFloor, levelManyRefusal, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
-import { deadSockets, fittedTop, heightRefusal, isSocketOf, movesRefusal, socketPlan, socketsDeadNote } from '../document/legSockets';
+import { deadSockets, fittedTop, heightRefusal, isSocketOf, movesRefusal, placedMoves, socketPlan, socketsDeadNote } from '../document/legSockets';
 import { levelFaces } from '../document/leanContacts';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
@@ -1594,17 +1594,6 @@ function worldIdsUnder(doc: SloydDocument, ids: Iterable<string>): string[] {
   return worldParts(doc).filter((b) => isCovered(b.id, set)).map((b) => b.id);
 }
 
-/** fu 1126: the world parts an edit placed anew, each with its new world position (`movesRefusal`'s `moves`). */
-function placedMoves(before: SloydDocument, after: SloydDocument): Map<string, readonly number[]> {
-  const was = new Map(worldParts(before).map((b) => [b.id, b.position]));
-  const out = new Map<string, readonly number[]>();
-  for (const b of worldParts(after)) {
-    const p = was.get(b.id);
-    if (p && b.position.some((v, i) => v !== p[i])) out.set(b.id, b.position);
-  }
-  return out;
-}
-
 function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<string>, seatsOnly = false, carryLegs = seatsOnly): SloydDocument {
   // Inv 4: an edit that changed nothing follows nothing (the store pushes no entry for the SAME document).
   if (after === before) return after;
@@ -2808,8 +2797,12 @@ export const useStore = create<StoreState>((set, get) => {
       if (get().selectedIds.length === 0) return null;
       const plan = stretchPlan(get().doc, get().selectedIds, axis, size, line);
       if (plan === null) return null;
+      // fu 1126 residue: a linked leg moved apart from its copies, whose re-fit the follow would refuse, is the plan's own refusal
+      // (`stretchPlan` reads `movesRefusal`), so the preview shows it too.
       if ('refused' in plan) return plan.refused;
-      edit(() => plan.doc);
+      // fu 1126 residue: the leg follow (fu 1117, 1119, 1120): a stretched or moved seat re-bores its sockets under the legs that
+      // stayed, and a leg moved off its socket is re-bored with its seat, in this one edit.
+      edit((doc) => followLegs(doc, plan.doc, worldIdsUnder(doc, get().selectedIds)));
       judgeHeld();
       set({ stretchGuide: null });
       return null;

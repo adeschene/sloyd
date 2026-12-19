@@ -2647,7 +2647,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     leg, and a linked pair moved together are unaffected. Pinned against the unguarded follow by `store.linkedMovesMatrix.test.ts`
     (1,122 cases: every path, every subset of legs and the seat, linked and unlinked, a copy already stranded). Not modelled
     (record-only): the seat follow's whole-or-nothing refusal over a copy already off its socket when the SEAT moves too; a reamed
-    copy under ANOTHER seat whose socket differs. Stretch runs no follow at all (record-only). And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
+    copy under ANOTHER seat whose socket differs. Stretch runs the follow (fu 1126 residue, 2026-12-19): `stretchPlan` itself reads
+    `movesRefusal` over its placed parts (`placedMoves`, `legSockets.ts`), so the preview shows the refusal the action returns, and
+    the store's `stretchItems` writes `followLegs` over the selection's world parts (`worldIdsUnder`) in the stretch's one edit: a
+    stretched seat re-bores its sockets under the legs that stayed (the seat follow), a leg moved past the line is re-bored with its
+    seat (a moved leg), a leg moved off the seat is skipped; pinned by `store.stretchLegs.test.ts`. The refusal is reached by a
+    stretch on Y whose line runs below a linked leg (a part under the floor selected with it: the leg moves up whole, fu 1125's
+    height move); a 1,215-case scratch matrix over the stool's own parts (every subset of legs and the seat, X, Y and Z, grow and
+    shrink, linked, unlinked, a copy nudged off) found no mismatch with the unguarded follow. And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
     draw and both halves' pin fields on the world parts, numbers within 1e-9); a re-pin that would is dropped, its joint left
     misaligned: a linked leg's re-pin rewriting its Shape's tenon keys moved its untouched copy's pin (measured, 270°).
     Not followed: an assembly's turn or mirror of a leg (`seatsOnly`, kept), a posture change (a seat set upright or on edge has no
@@ -3877,6 +3884,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       Unique first.` Then cornerPlan's link post-condition, before `edit()`: every Shape with users in two or more storage keys still
       holds them all, else `<part> is linked to <other part>, which this stretch changes differently — Unlink first.` **Write-back
       is keepWorld** (inv 46): `writeBackParts` over the grown parts (one edit per storage key), then the ONE `translateItems`.
+    - **The leg follow runs after the plan** (fu 1126 residue, inv 58): the store's `stretchItems` writes `followLegs` over the
+      plan's document in the same edit, so a socket row past the line that served a leg which stayed is re-bored under that leg
+      (not left `+δ` away), and a leg moved past the line off its socket is re-bored with its seat. A linked leg's move the follow
+      would refuse is the PLAN's last refusal (`movesRefusal` over `placedMoves`, after the links post-condition), so the preview
+      and the action still read one plan.
     - **The guide** (`stretchGuide`, `{ axis, at }`, a WORLD coordinate) is view state like `section` (inv 51): never in the
       document, undo or autosave; `setStretchGuide` its ONE writer (a non-finite `at` ignored). Cleared by a successful stretch, by
       `selectionPatch` when the selection actually CHANGES (an undo or redo that changes the selection clears it, Ruling 5; one that

@@ -996,3 +996,15 @@ export function movesRefusal(doc: SloydDocument, moves: ReadonlyMap<string, read
   }
   return null;
 }
+
+/** fu 1126: the world parts an edit placed anew (`after` against `before`), each with its new world position: `movesRefusal`'s
+ *  `moves`. Read by the store's `translateBoards` and `applyDeltas`, and by `stretchPlan` (fu 1126 residue). */
+export function placedMoves(before: SloydDocument, after: SloydDocument): Map<string, readonly number[]> {
+  const was = new Map(worldParts(before).map((b) => [b.id, b.position]));
+  const out = new Map<string, readonly number[]>();
+  for (const b of worldParts(after)) {
+    const p = was.get(b.id);
+    if (p && b.position.some((v, i) => v !== p[i])) out.set(b.id, b.position);
+  }
+  return out;
+}
