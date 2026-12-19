@@ -11,7 +11,7 @@ import { sharedOf } from './links';
 import { worldParts } from './tree';
 import type { Board, Rotation, ShapedBoard, SloydDocument } from './types';
 import { boxBesideEdgeLips, boxDovetailsTwoEdges, boxOnDovetailEnd } from './boxJointText';
-import { dovetailBoxTwoEdges, dovetailLipsBesideBox, dovetailOnBoxEnd } from './dovetailText';
+import { dovetailBoxTwoEdges, dovetailLipsBesideBox, dovetailOnBoxEnd, dovetailPartsBoxJoints } from './dovetailText';
 
 // fu 503 (mixed corner joints design): box joints and dovetails on one part, at different ENDS of one dimension (R1, R2), never
 // with dovetail lips along a box-jointed part's edges (R3, R4). The oracle is each kind planned ALONE on the same parts.
@@ -177,6 +177,9 @@ describe('R3 and R4: dovetail lips along the edges never meet box joints on one 
       for (const width of [0.5, 5 / 16, 3 / 8]) expect(boxJointPlan(doc, ['f', 'l'], { width, swap: false }), String(width)).toBe(boxBesideEdgeLips('Front'));
     });
   }
+  it('the safety net\'s words (reached only past R1–R3: switching R3 off, the lipped cases refuse with it, mutation-tested)', () => {
+    expect(dovetailPartsBoxJoints('Front', 'Side left')).toBe('Dovetails here would part Front\'s box joints from Side left — that isn\'t supported yet.');
+  });
   it('Ends only lips beside box joints are fine, either order', () => {
     sound(ok(dovetailed(ok(boxed(drawer(), ['f', 'l'])), ['f', 'r'], { joint: 'lipped', lipEdges: 'ends' })));
     sound(ok(boxed(ok(dovetailed(drawer(), ['f', 'r'], { joint: 'lipped', lipEdges: 'ends' })), ['f', 'l'])));

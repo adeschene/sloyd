@@ -269,8 +269,9 @@ src/
 │   │                     store's finger-cut judgement, its ONE home: cornerPlan.ts' meetsRegion over each set's whole-J zone, a set's own cutIds and
 │   │                     cutRunsThrough exempt; read by store.ts' cutZoneRefusal); boxJoints.test.ts.
 │   │                     Since dovetails: the box-joint KIND (`JointKind`) of cornerPlan.ts's shared planner (the corner finding, run-out,
-│   │                     region refusals and linked-Shape planning moved there unchanged); featureOf refuses a dovetailed part (`dovetails`,
-│   │                     read from the leaf dovetailModel.ts); fingerSetZone (a set's part-local zone: the drawing's box-joint tag, joint callouts)
+│   │                     region refusals and linked-Shape planning moved there unchanged); since fu 503 (mixed corner joints) featureOf no longer
+│   │                     refuses a dovetailed part: the kind's endRefusal refuses an END holding a dovetail (R1) and a part whose dovetail
+│   │                     carriesJLips (R4), its crossDimRefusal one dovetailed on another dimension (R2), all read from the leaf dovetailModel.ts; fingerSetZone (a set's part-local zone: the drawing's box-joint tag, joint callouts)
 │   │                     Uneven corners (inv 61's Uneven clause): the kind's `unevenCorners`; planCorner's `H` from the shared span, an EVEN count
 │   │                     refused (boxOddCount, oddFingerWidth: the nearest grid width below the typed one giving an odd count, to 1/4"/6 mm), Hi
 │   │                     notched at both span edges (`fingerAtMin` false), Swap set aside (`swapKept`); FingerCornerPlan's `hi`, `base`, `baseAtMax`;
@@ -312,6 +313,7 @@ src/
 │   │                     (touchingNeighbours exported since fu 514: dovetailMisfits drops flush-neighbour candidates through it)
 │   │                     (fu 660: `NotedZone`, `zoneHits` (THE zone reading: notClear's four kinds, hole rows, cuts) and `keptAt`; a kind's optional
 │   │                     `storedZones` (dovetailNotedZones, fingerNotedZones) makes step 4 / 4b exempt a feature already in the STORED zone at that end)
+│   │                     (fu 503: the optional `JointKind.crossDimRefusal`, step 3 after jointedDims' test: the OTHER kind on another dimension)
 │   │                     (fu 983: `engages`/`engagedCorner`, the misfit deciders' engagement filter; fu 979: `meetsEnd`, THE orphan meeting test)
 │   │                     (fu 982: `restoredToward`, the misfit retries' twin, keeping its face toward the other part (fu 979 review); step 3b `moveOutPlan`:
 │   │                     the optional `JointKind.restored` hook — both kinds implement it, their misfit retry — recognises a corner past a
@@ -376,7 +378,10 @@ src/
 │   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): dovetailMisfits
 │   │                     (fu 514: THE misfit decider, world parts in, `DovetailMisfit[]` out; the planner's pairing with the kind, less
 │   │                     touchingNeighbours, one restored-thickness retry, `pastPartner`; inv 62's misfit clause; its corner walk is the
-│   │                     private `storedCorners`, shared with dovetailPartners); dovetailPartners (fu 504: the set Remove takes, the
+│   │                     private `storedCorners`, shared with dovetailPartners); fu 503 (mixed corner joints): the kind's endRefusal refuses an
+│   │                     end holding a finger set (R1) and a J face a lipped corner moves on a part with one (R3), its crossDimRefusal a part
+│   │                     box-jointed on another dimension (R2), and dovetailPlan's post-condition `partedBoxCorner` (fingerCorners before and
+│   │                     after the written plan) refuses a plan that would part a box-joint corner; dovetailPartners (fu 504: the set Remove takes, the
 │   │                     joint and every sharer's, to a fixed point; faulted partners followed); dovetailOrphans (fu 979: THE orphan decider,
 │   │                     over meetsEnd) and DovetailOrphan; dovetailJointZones (joints on featured parts: one
 │   │                     JointZone per dovetailZones region, the J strips the first carriesJLips entry's; a lapped pins entry's show-face slab;
@@ -1008,7 +1013,7 @@ src/
 │   │                     before the kerfs), biscuitSlotInStock (the drawing's clean test), faceSlotJointRefusal(before, parts, bandTypes, nameOf, joint) (the
 │   │                     dovetail, box-joint and Dowel the miters planners' TRIAL-part check, BB-R24, fu 858: an added `meets` worded as the joint cutting the slot; reports the first
 │   │                     added fault in map order); biscuitSlotFaults.test.ts, store.biscuitSlots.test.ts
-│   ├── biscuitText.ts    THE biscuit words (inv 19; `biscuitSizeLabel` / `biscuitSizeWithArticle` the one size label, fu 848; the Auto too-narrow tail `buttPickSmall(fits)`, naming only the sizes that fit (fu 861); the Rows field `BISCUIT_FIELD_ROWS`, the two-row sentences `biscuitNoRoomRows`, `buttTooThinRows`; copy review fu 831 closed; takes the → units edge for a slot's place on its miter face, `biscuitPlace`, a face slot's centres, and the too narrow / too thin skips' lengths, fu 847 C): biscuitSlotNoun, BISCUIT_FAULT_PHRASE /
+│   ├── biscuitText.ts    THE biscuit words (inv 19; `FACE_NOUN`, a dimension's face word, exported since fu 503 for the corner joints' end sentences; `biscuitSizeLabel` / `biscuitSizeWithArticle` the one size label, fu 848; the Auto too-narrow tail `buttPickSmall(fits)`, naming only the sizes that fit (fu 861); the Rows field `BISCUIT_FIELD_ROWS`, the two-row sentences `biscuitNoRoomRows`, `buttTooThinRows`; copy review fu 831 closed; takes the → units edge for a slot's place on its miter face, `biscuitPlace`, a face slot's centres, and the too narrow / too thin skips' lengths, fu 847 C): biscuitSlotNoun, BISCUIT_FAULT_PHRASE /
 │   │                     biscuitSlotFaultSentence (the edit refusal), biscuitSlotKeyText (the Plans key), biscuitJointKeyText (a JOINED joint's key: `Biscuited miter, 3 #20 biscuits` / `Biscuit joint, …`, doubled `2 rows of 3 #20 biscuits each`, count the TOTAL; slot joint callouts), biscuitSlotNote (the diagram's note and, via biscuitSlotRow, Properties' row: `#20 biscuit slot, its centre <along>[ and <across>], in the miter …`) / biscuitSlotCutLine (the cut list's line: a SLID group's `, centres <across>,`, nothing for a centred one), each from miterSlots.ts' biscuitPlace (fu 831),
 │   │                     slotKindWord (`splined` / `biscuited` / mixed, the joinery, Refine and Stretch words), BISCUIT_JOINTS_HOLDER / BISCUIT_TYPE_NOTE / biscuitTypeName (hardware),
 │   │                     the planner's refusals (biscuitLeaning … biscuitLinkSplit, biscuitCutInTheWay) and the both-ways pair (biscuitAlready, and the splineAlready… / keyAlready… /

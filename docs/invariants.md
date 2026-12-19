@@ -3018,7 +3018,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       unchanged to `cornerPlan.ts` (`planCorners`, `writeCorners`, `cutRunsThrough`; the shared sentences to `cornerText.ts`,
       re-exported from `boxJointText.ts` under their old names), and box joints is one `JointKind` of it. Every KEEP and LEAVE-ALONE
       site above reads `cornerJointed` (a finger set OR a stored dovetail); the finger CLAIM sites stay finger-only, so the
-      PROHIBITION above is unchanged. A dovetailed part refuses Box joint the corners with the plain-stock sentence (`dovetails`).
+      PROHIBITION above is unchanged. ~~A dovetailed part refuses Box joint the corners with the plain-stock sentence (`dovetails`).~~
+      Since fu 503 (mixed corner joints, 2026-12-19, spec `2026-12-19-sloyd-mixed-corner-joints-design.md`): see inv 62's Mixed clause.
     - **Uneven corners (fu 485, 2026-11-01; spec `2026-11-01-sloyd-uneven-corners-design.md` §4 and its *Amended (build)* block; no
       schema change).** The box-joint kind takes `JointKind.unevenCorners` (inv 62's Uneven clause: the shared heights test, `Corner.uneven
       = { hi, shared, below, above }`, a staggered pair refused with `cornerStaggered`). On an uneven corner the layout is
@@ -3074,7 +3075,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       one per recognised set, `fingerSetZone` over the set's WHOLE J (its `span` dropped, so an uneven set's plain wood is in it), with
       no slab (a box joint never has one). Every document with no part carrying both a finger set and one of the four kinds is byte for
       byte as before.
-      - **The planner:** `featureOf` narrows to lean, round tenon and dovetails (the plain-stock sentence, unchanged); step 4 judges the
+      - **The planner:** `featureOf` narrows to lean, round tenon and dovetails (the plain-stock sentence, unchanged; dovetails left it in
+        fu 503, inv 62's Mixed clause); step 4 judges the
         four kinds after each end moves, after the cut and the hole, against the corner region, and the first not clear refuses with
         `boxFeatureInTheWay` (`<part> has <an angle cut | a curve | an edge profile | edge banding> where the fingers go — move or
         remove it first.`; `CLEAR_WORDS`, `cornerText.ts`).
@@ -3346,8 +3348,28 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         store's `dovetailCorners(ids, slope, count, swap, joint = 'keep', lap = null)`: ONE undo entry, refused while exploded.
     - **What a dovetailed part may carry** (spec §3.6; widened by joints on featured parts, the Featured clause below): **a dovetailed
       part refuses any feature not clear of its joint (the ONE predicate), the show-face slab exempt; leans and round tenons refuse.**
-      Still plain stock: a lean, round tenon or box joint refuses dovetails (`<part> has <…> — dovetails work on plain stock for
-      now.`), and Box joint the corners refuses a dovetailed part (`<part> has dovetails — box joints work on plain stock for now.`).
+      Still plain stock: a lean or round tenon refuses dovetails (`<part> has <…> — dovetails work on plain stock for
+      now.`). (Until fu 503 a box joint did too, and Box joint the corners refused a dovetailed part: the Mixed clause below.)
+    - **Mixed corner joints (fu 503, 2026-12-19; spec `2026-12-19-sloyd-mixed-corner-joints-design.md`; no schema change).** A part may
+      carry box joints AND dovetails at the two ends of ONE dimension (a drawer side, tails at the front, fingers at the back), each
+      planned, re-planned, recognised, judged, printed and stretched by its own kind exactly as alone (measured: either order, the
+      sides or the front and back running out, half-blind and Ends-only lipped fronts, linked sides plain or mirrored, Stretch on
+      every axis, all exact against each kind planned alone). Neither `featureOf` names the other kind. Four rules, each in the
+      kinds, none in the readers: **R1** an end holding one kind refuses the other (`JointKind.endRefusal`, read before `removeAt`,
+      which removes only its own kind: `boxOnDovetailEnd`, `dovetailOnBoxEnd`, the biscuit-slot sentence's form); **R2** a part
+      holding the other kind on ANOTHER dimension refuses (step 3, the new optional `JointKind.crossDimRefusal`, after
+      `jointedDims`' test; kept out of `jointedDims`, which also gates the restored retry, fu 982: `boxDovetailsTwoEdges`,
+      `dovetailBoxTwoEdges`); **R3** a lipped corner's J move refuses on a part with a finger set (the dovetail kind's `endRefusal`
+      asked for each J face that moves, step 4b; at that point any set is on another dimension, R2 having run:
+      `dovetailLipsBesideBox`); **R4** Box joint the corners refuses a part whose stored dovetail `carriesJLips` (`boxBesideEdgeLips`).
+      Without them (measured): R1 stored both kinds at one end; R2 ran a dovetailed Front's top face up into a lid (the sides 0.406"
+      into it); R3 lost the box corner (1 → 0); R4 planned plain margins under a lip rabbet; each SILENT (no misfit, no check).
+      **The net:** `dovetailPlan` writes its plan and refuses (`dovetailPartsBoxJoints`) when a box-joint corner that paired before
+      (`fingerCorners`, by part ids and ends) no longer does (`partedBoxCorner`; a document with none is not written twice). No input
+      reaches it past R1–R3 (with R3 switched off the lipped cases refuse through it: mutation-tested). The box planner has none:
+      it moves only its corners' run ends, and R1, R2 and R4 leave a dovetail only at the other end of that dimension, an end
+      feature `resizeEnd` keeps (Claude's call; a net there would have no input to catch, and `storedCorners` pairs by geometry those
+      moves do not touch).
       On a dovetailed part the Lean and Round tenons ADDS refuse (`<part> has dovetails — remove them first.`; a clear never does; Bore
       leg sockets' Tenon the legs too); an angle cut, curve, profile or band is judged by `notClear` (the Featured clause). **A cut or
       hole reaching a dovetailed end's ZONE** (`dovetailZones`: `dovetailRun` — `depth`, plus a lipped pins
