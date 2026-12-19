@@ -123,6 +123,15 @@ describe('the store (D3): updateBoard refuses before any mutation', () => {
       expect(s().past.length).toBe(0);
     });
   }
+  it('inside a gesture (a gizmo drag): not refused, the move written unfollowed, as before (final review F1)', () => {
+    const d0 = distinctPins();
+    load(d0);
+    s().beginGesture();
+    expect(s().updateBoard(FR_ID(d0), { position: moved(d0, [0, -0.25, 0]) })).toBeUndefined();
+    s().endGesture();
+    expect(legNamed(s().doc, 'Front right').position).toEqual(moved(d0, [0, -0.25, 0]));
+    expect(s().past.length).toBe(1);
+  });
   it('unlinked, typed Y: followed, every leg seated and pinned, one undo entry', () => {
     const d0 = unlinkedPins();
     load(d0);

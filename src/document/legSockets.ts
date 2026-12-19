@@ -923,7 +923,7 @@ export function socketPlan(doc: SloydDocument, seatId: string, diameter: number,
  * fu 1125 (linked-height spec D1): the refusal of a typed move of world parts `ids` to `position`, or null. The leg follow re-fits
  * a seated leg whose top is FITTED (`fittedTop`, Tenon the legs' own) with `fitTop`, which slides it along its axis back to the
  * seat and re-levels its ends; on a LINKED leg those ends are on the Shape another copy uses, which did not move, so the follow
- * refuses and the moved leg is left stale. So a leaning target whose position changes, whose Shape has another user (by
+ * refuses and the moved leg is left stale. So a target whose position changes, whose Shape has another user (by
  * `storageKey`, as `turnRefusal`: placements of one definition are not "another"), and which sits in a level seat's socket
  * (paired BEFORE the move) with a fitted top whose re-fit at the new place would change a stored field (`keepsStored`) refuses,
  * naming the first such target and its copies. Read by `updateBoards` and the Position fields (one decider). A re-fit that

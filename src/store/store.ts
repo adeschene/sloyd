@@ -2801,7 +2801,8 @@ export const useStore = create<StoreState>((set, get) => {
       // change on a leaning part (splayed legs spec §3.2), returned so a
       // caller can show it (the Posture field reads the same decider).
       const refused = postureRefusal(get().doc, [...targets], patch.posture) ?? turnRefusal(get().doc, [...targets], patch.rotation)
-        ?? heightRefusal(get().doc, [...targets], patch.position);
+        // fu 1125: not inside a gesture (a gizmo drag): the follow does not run there, so nothing is left stale (final review F1).
+        ?? (get().gesturing ? null : heightRefusal(get().doc, [...targets], patch.position));
       if (refused !== null) return refused;
 
       // Invariant 24: a grab holds a world position captured at grab time, not
