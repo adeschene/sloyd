@@ -17,7 +17,7 @@ import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
 import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, turnedLean, withinBound, worldSlopes } from '../document/lean';
 import { cutLean, isLevelled, levelledOnFloor, levelManyRefusal, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
-import { deadSockets, fittedTop, heightRefusal, isSocketOf, socketPlan, socketsDeadNote } from '../document/legSockets';
+import { deadSockets, fittedTop, heightRefusal, isSocketOf, movesRefusal, socketPlan, socketsDeadNote } from '../document/legSockets';
 import { levelFaces } from '../document/leanContacts';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
@@ -91,6 +91,13 @@ const HISTORY_LIMIT = 50;
 export function shownTapeNotice(s: Pick<StoreState, 'tapeNotice' | 'tapeAnchor' | 'tapeHover' | 'tapeAxis' | 'tapeTyped'>): string | null {
   const n = s.tapeNotice;
   return n && s.tapeAnchor === n.anchor && s.tapeHover === n.hover && s.tapeAxis === n.axis && s.tapeTyped === n.typed ? n.text : null;
+}
+
+/** The ONE reader of `moveNotice` (fu 1126): its text while the document and the selection are the ones it was raised against
+ *  (`===`), else null (a new grab, a tool switch, an undo and a redo clear it outright). */
+export function shownMoveNotice(s: Pick<StoreState, 'moveNotice' | 'doc' | 'selectedIds'>): string | null {
+  const n = s.moveNotice;
+  return n && s.doc === n.doc && s.selectedIds === n.selectedIds ? n.text : null;
 }
 
 /** D's refusal while a typed distance is pending (placed-dimensions spec §3, final review): the preview shows the offset
@@ -322,7 +329,14 @@ interface StoreState {
   setTool: (tool: ToolMode) => void;
   grabSnapPoint: (point: BoardSnapPoint) => void;
   cancelGrab: () => void;
-  commitSnapMove: (target: SnapPoint) => void;
+  /** The Move tool's commit; a refusal (fu 1126, `movesRefusal`) is returned, the grab dropped and `moveNotice` raised. */
+  commitSnapMove: (target: SnapPoint) => string | null;
+  /**
+   * fu 1126 (linked-moves spec D3): the Move tool's last refused commit, with the document and selection it was raised against.
+   * Read ONLY through `shownMoveNotice`, which hides it once either changes; cleared for good by a new grab, a tool switch, and
+   * an undo or redo (`restore`), so a cancelled grab, a tool switched back or a redo to the same document never brings it back.
+   */
+  moveNotice: { text: string; doc: SloydDocument; selectedIds: readonly string[] } | null;
 
   /**
    * The point the Tape tool is measuring from.
@@ -1578,6 +1592,17 @@ function worldIdsUnder(doc: SloydDocument, ids: Iterable<string>): string[] {
   return worldParts(doc).filter((b) => isCovered(b.id, set)).map((b) => b.id);
 }
 
+/** fu 1126: the world parts an edit placed anew, each with its new world position (`movesRefusal`'s `moves`). */
+function placedMoves(before: SloydDocument, after: SloydDocument): Map<string, readonly number[]> {
+  const was = new Map(worldParts(before).map((b) => [b.id, b.position]));
+  const out = new Map<string, readonly number[]>();
+  for (const b of worldParts(after)) {
+    const p = was.get(b.id);
+    if (p && b.position.some((v, i) => v !== p[i])) out.set(b.id, b.position);
+  }
+  return out;
+}
+
 function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<string>, seatsOnly = false, carryLegs = seatsOnly): SloydDocument {
   // Inv 4: an edit that changed nothing follows nothing (the store pushes no entry for the SAME document).
   if (after === before) return after;
@@ -2046,6 +2071,8 @@ export const useStore = create<StoreState>((set, get) => {
         : {}),
       ...selectionPatch(surviving.length === selectedIds.length ? selectedIds : surviving, hidden, open),
       ...(entry.doc === current ? {} : { grabbed: null, tapeAnchor: null, tapeHover: null, tapeAxis: null }),
+      // fu 1126: an undo or redo hides the Move tool's refusal for good (a redo can return to the very document it was raised on).
+      moveNotice: null,
     };
   };
 
@@ -2378,11 +2405,15 @@ export const useStore = create<StoreState>((set, get) => {
    * ONE edit (one undo entry), never rounded (inv 25) and never through `moveGroupTo` (inv 42); then held points are re-judged
    * (inv 24). Every delta zero writes nothing.
    */
-  const applyDeltas = (items: readonly AlignItem[], deltas: readonly (readonly number[])[]): null => {
+  const applyDeltas = (items: readonly AlignItem[], deltas: readonly (readonly number[])[]): string | null => {
     const moving = items.map((it, i) => ({ id: it.id, d: deltas[i]! })).filter(({ d }) => d.some((v) => v !== 0));
     if (moving.length === 0) return null;
+    const place = (doc: SloydDocument) => moving.reduce((acc, { id, d }) => translateItems(acc, [id], d), doc);
+    // fu 1126: a linked leg moved apart from its copies, whose re-fit the follow would refuse, is refused before any mutation (inv 4).
+    const refused = movesRefusal(get().doc, placedMoves(get().doc, place(get().doc)));
+    if (refused !== null) return refused;
     // fu 1120 (b): a seat moved (alone, or grouped alone) carries its legs (the seat follow), in this one edit; refused mid-gesture above.
-    edit((doc) => followLegs(doc, moving.reduce((acc, { id, d }) => translateItems(acc, [id], d), doc), worldIdsUnder(doc, moving.map(({ id }) => id))));
+    edit((doc) => followLegs(doc, place(doc), worldIdsUnder(doc, moving.map(({ id }) => id))));
     judgeHeld();
     return null;
   };
@@ -2393,8 +2424,15 @@ export const useStore = create<StoreState>((set, get) => {
    * translate both group moves use (the Move tool's commit and the gizmo).
    * The delta is computed once by the caller; nothing here rounds.
    */
-  const translateBoards = (ids: ReadonlySet<string>, delta: readonly [number, number, number]) => {
-    if (readOnly()) return;
+  const translateBoards = (ids: ReadonlySet<string>, delta: readonly [number, number, number]): string | null => {
+    if (readOnly()) return null;
+    // fu 1126: outside a gesture (where the follow runs), a linked leg moved apart from its copies whose re-fit the follow would
+    // refuse is refused before any mutation (inv 4); a gizmo drag is neither followed nor refused (fu 1120 (c), fu 1125 F1).
+    if (!get().gesturing) {
+      const doc0 = get().doc;
+      const refused = movesRefusal(doc0, placedMoves(doc0, translateItems(doc0, [...ids], delta)));
+      if (refused !== null) return refused;
+    }
     // A world delta, rotated into each item's container frame and added
     // (assemblies spec §4.2). A root item gains it exactly, as before.
     // fu 1117: a moved SEAT carries its legs (the seat follow, by the BEFORE pairing) outside a gesture; a gizmo drag does not.
@@ -2406,6 +2444,7 @@ export const useStore = create<StoreState>((set, get) => {
     // Every held point, not only the moved occurrence's: a shared definition
     // moves the same part in every copy (components spec §4.2).
     judgeHeld();
+    return null;
   };
 
   /**
@@ -2539,6 +2578,7 @@ export const useStore = create<StoreState>((set, get) => {
 
     tool: 'select',
     grabbed: null,
+    moveNotice: null,
     tapeAnchor: null,
     tapeHover: null,
     tapeTyped: '',
@@ -2564,10 +2604,11 @@ export const useStore = create<StoreState>((set, get) => {
       // gizmo mid-drag, and three-stdlib never fires its 'dragging-changed' false, so the camera stayed locked
       // (review V4).
       if (get().gesturing) return;
-      set({ tool, grabbed: null, tapeAnchor: null, tapeHover: null, tapeTyped: '', tapeAxis: null });
+      set({ tool, grabbed: null, tapeAnchor: null, tapeHover: null, tapeTyped: '', tapeAxis: null, moveNotice: null });
     },
 
-    grabSnapPoint: (point) => set({ grabbed: point }),
+    // fu 1126: a new grab hides the Move tool's last refusal for good (a cancelled grab must not bring it back).
+    grabSnapPoint: (point) => set({ grabbed: point, moveNotice: null }),
 
     cancelGrab: () => set({ grabbed: null }),
 
@@ -2619,9 +2660,9 @@ export const useStore = create<StoreState>((set, get) => {
      * Position only — a snap move translates, it never turns (invariant 2).
      */
     commitSnapMove: (target) => {
-      if (readOnly()) return; // exploded: refuse at entry, before any side effect (spec §4.2)
+      if (readOnly()) return null; // exploded: refuse at entry, before any side effect (spec §4.2)
       const grabbed = get().grabbed;
-      if (!grabbed) return;
+      if (!grabbed) return null;
       // MoveTool's candidate memo offers only the selected parts' points,
       // and every writer of the selection (selectionPatch) drops a grab that stops matching (see
       // edit() and selectBoard). This guard is deliberately redundant with
@@ -2633,7 +2674,7 @@ export const useStore = create<StoreState>((set, get) => {
       // discarding it quietly would hide that it had become reachable.
       const selected = new Set(get().selectedIds);
       // A part under a selected assembly counts as selected (assemblies spec §4.2).
-      if (!isCovered(grabbed.owner.id, selected)) return;
+      if (!isCovered(grabbed.owner.id, selected)) return null;
       // No selected part can be a target. It is a legal subtraction — it
       // would translate the group by a member's own offset — but never what anyone
       // means. MoveTool also withholds these candidates so the case cannot be
@@ -2647,12 +2688,12 @@ export const useStore = create<StoreState>((set, get) => {
       // so the case cannot be clicked; this makes the rule true of the action.
       // OWNERS are compared, not bare ids: a guide is a legal target, and a
       // guide whose id collided with a selected board's must not read as one.
-      if (target.owner.type === 'board' && isCovered(target.owner.id, selected)) return;
+      if (target.owner.type === 'board' && isCovered(target.owner.id, selected)) return null;
       // Nor can ANOTHER PLACEMENT of a selected stored part: i1/b1 and i2/b1 are
       // one stored part, so the move carries the twin along and the target runs
       // away from the grab (fu 230). The same predicate moveCandidates filters by.
       const docNow = get().doc;
-      if (target.owner.type === 'board' && sharesStorageWith([...selected], (p) => itemKey(docNow, p))(target.owner.id)) return;
+      if (target.owner.type === 'board' && sharesStorageWith([...selected], (p) => itemKey(docNow, p))(target.owner.id)) return null;
 
       // The moving set is the selected items (parts or assemblies); the grab's
       // owner must be a world part under one of them (assemblies spec §4.2).
@@ -2660,7 +2701,7 @@ export const useStore = create<StoreState>((set, get) => {
       const moving = new Set([...selected].filter((id) => paths.has(id)));
       if (!worldParts(get().doc).some((b) => b.id === grabbed.owner.id) || !isCovered(grabbed.owner.id, moving)) {
         set({ grabbed: null });
-        return;
+        return null;
       }
 
       const delta = [
@@ -2673,14 +2714,21 @@ export const useStore = create<StoreState>((set, get) => {
       // no-op undo entry and silently wipe the redo stack.
       if (delta[0] === 0 && delta[1] === 0 && delta[2] === 0) {
         set({ grabbed: null });
-        return;
+        return null;
       }
 
       // Every selected part by the SAME exact delta, unrounded (invariant 25),
       // as one edit. The selection is unchanged: the moved parts are exactly
       // the selected ones.
-      translateBoards(moving, delta);
+      const refused = translateBoards(moving, delta);
+      // fu 1126 (spec Q1): a refused commit drops the grab (the user grabs again) and says why, under the tool.
+      if (refused !== null) {
+        const { doc, selectedIds } = get();
+        set({ grabbed: null, moveNotice: { text: refused, doc, selectedIds } });
+        return refused;
+      }
       set({ grabbed: null });
+      return null;
     },
 
     moveGroupTo: (ids, minCorner, moved = [true, true, true]) => {

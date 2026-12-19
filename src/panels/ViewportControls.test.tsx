@@ -320,3 +320,18 @@ describe('ViewportControls X-ray', () => {
     expect(btn('X-ray')).not.toBeDisabled();
   });
 });
+
+describe('ViewportControls: the Move tool notice (fu 1126)', () => {
+  afterEach(() => { act(() => useStore.setState({ moveNotice: null, tool: 'select' })); });
+  it('shows a refused commit under the Move tool while it stands, and hides it on any change', () => {
+    renderControls();
+    act(() => { useStore.getState().addBoard(); useStore.getState().setTool('move'); });
+    const { doc, selectedIds } = useStore.getState();
+    act(() => useStore.setState({ moveNotice: { text: 'Refused here.', doc, selectedIds } }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Refused here.');
+    act(() => useStore.getState().setTool('select'));
+    expect(screen.queryByText('Refused here.')).not.toBeInTheDocument();
+    act(() => useStore.getState().setTool('move'));
+    expect(screen.queryByText('Refused here.')).not.toBeInTheDocument();
+  });
+});
