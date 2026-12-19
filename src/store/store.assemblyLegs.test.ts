@@ -258,3 +258,46 @@ describe('T10: legs bored without tenons are carried too (review finding 3)', ()
     expect(s().past.length).toBe(1);
   });
 });
+
+/** The pin's world axis and sign for leg `n`'s socket row (null when unseated or unpinned). */
+const sideOf = (d: SloydDocument, n: string) => {
+  const r = seatOf(d).holes.find((x) => isSocketOf(seatOf(d), x, legNamed(d, n)));
+  if (!r || r.pinAcross === undefined) return null;
+  const f = axisFrame(seatOf(d)); const i = f.findIndex((m) => m.dim === r.pinAcross);
+  return [i, (r.pinFrom === 'max' ? 1 : -1) * (f[i]!.reversed ? -1 : 1)];
+};
+/** The stool with legs `del` deleted BEFORE boring (fitted tenons), then Front right pinned across width from `from` at that
+ *  side's stop (the final review's fixtures: a far face is free only with the legs gone before the bore). */
+function pinFR(del: string[], from: 'min' | 'max'): SloydDocument {
+  load(stoolDocument());
+  if (del.length) s().deleteBoards(del.map((n) => legNamed(s().doc, n).id));
+  const b = bore(s().doc);
+  const fr = legNamed(b, 'Front right').id, t = tenonId(b, 'Front right');
+  const side = roundPinView(b, fr, t)!.sides.find((x) => x.across === 'width' && x.from === from)!;
+  return ok(roundPinPlan(b, fr, t, { ...FR, from, depth: side.stoppedLength }));
+}
+
+describe('T11: a far-face pin keeps its world side through a mirror (the row\'s own side first; final review finding 4)', () => {
+  it('both back legs gone, Front right pinned from width min, the front pair mirrored', () => {
+    const { doc: d0, path } = grouped(pinFR(['Back left', 'Back right'], 'min'), ['Front right', 'Front left']);
+    expect(sideOf(d0, 'Front right')).toEqual([2, -1]);
+    s().mirrorAssembly(path, true);
+    expect(socketed(s().doc, 'Front right')).toBe(true);
+    expect(new Map(byStateAll(s().doc) as [string, string][]).get('Front right')).toBe('pinned');
+    expect(sideOf(s().doc, 'Front right')).toEqual([2, -1]); // nearest face first: [2, 1]
+  });
+});
+
+describe('T12: a carried leg standing in its row whose re-pin is refused: the op alone (final review finding 1)', () => {
+  it('the linked stool, Front left\'s socket removed, the front pair turned 90°: equals the plain turn', () => {
+    let p = pinFR([], 'max');
+    const seat = seatOf(p), fl = legNamed(p, 'Front left');
+    p = mapWorld(p, (ws) => ws.map((b) => (b.id === seat.id ? { ...b, holes: b.holes.filter((r) => !isSocketOf(seat, r, fl)) } : b)));
+    const { doc: d0, path } = grouped(p, ['Front right', 'Front left']);
+    const plain = turnInstance(d0, path, 90);
+    expect(socketed(plain, 'Front right')).toBe(false); // stale: the button's to mend
+    s().turnAssembly(path, 90);
+    expect(JSON.stringify(seatOf(s().doc).holes)).toBe(JSON.stringify(seatOf(plain).holes));
+    expect(tenonsAll(s().doc)).toBe(tenonsAll(plain));
+  });
+});

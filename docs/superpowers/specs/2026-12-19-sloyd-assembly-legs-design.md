@@ -68,15 +68,21 @@ whose top the op takes off every seat (D2's refusal; the notes say it). A leg's 
 
 ## Amended at build (2026-12-19)
 
-- **D1, narrowed:** a leg whose every joint reads as it did after the op (`legJointsKept`) is left alone. Found by T3: the half turn of
-  a stool whose diagonal legs share a pin lands each leg in its diagonal's row already pinned; without this the follow re-bored every
-  row across the seat for nothing (inv 4).
-- **D3, the side rule:** not `staleSpec`'s order (the row's own side first). On a half turn a staked pin's own side is still on the
-  line but faces away (it enters from one face only), and re-pinning one row at a time, each new pin met its neighbours' stale ones
-  ("meets"). So `lineSides` sets every carried row's side FIRST, all at once, to the NEAREST face on the tenon pin's world line
-  (`lineSpecs`, nearest first; `staleSpec` is now `lineSpecs`' first entry, unchanged), sides only (as `turnedSide`); then
-  `followSocketPins` re-pins as before (`pinOnLeg`, `repinOne` retrying at the side's own stop). Setting the stop in `lineSides` too
-  was tried and dropped: no test could tell (the retry covers it).
+- **D1, narrowed:** a TENONED leg whose every joint reads as it did after the op (`legJointsKept`) is left alone. Found by T3: the
+  half turn of a stool whose diagonal legs share a pin lands each leg in its diagonal's row already pinned; without this the follow
+  re-bored every row across the seat for nothing (inv 4). A leg with no seated round tenon is never "kept" (final review finding 3:
+  sockets bored without tenons are carried, T10).
+- **D2, made whole or nothing (final review findings 1 and 2):** the plan bored the legs it could and left the rest out, and a carried
+  leg whose re-pin was refused stayed seated and `misaligned`, which the button (Q1 (a)) cannot mend, where the plain op leaves it
+  stale. Now, if any carried leg does not stand in its row afterwards, or any carried joint pinned before is not pinned again
+  (`lineJointsHeld`), the follow runs again without legs (fu 1120 (b)'s seats-only follow): the op is written as before. T8, T12.
+- **D3, the side rule:** not `staleSpec`'s order. The re-bored rows are re-pinned kept on the leg first (as every follow); only a
+  joint that leaves NOT pinned has its row's side set, ALL such rows at once (one row at a time each new pin met its neighbours'
+  stale ones: "meets"), to the NEAREST face on the tenon pin's world line (`lineSides`, `lineSpecs` nearest first; `staleSpec` is
+  `lineSpecs`' first entry, unchanged), then re-pinned. On a half turn a staked pin's own side is still on the line but faces away
+  (it enters from one face only), so own-side-first fails T4. A joint the first re-pin already pins keeps its face: a far-face pin
+  keeps its world side through a mirror (final review finding 4, T11). Tried and dropped, no test could tell: setting the stop in
+  `lineSides` (`repinOne` retries at the side's own stop); an own-side-first pass before the nearest one; restoring a refused row.
 
 ## Q1 (for the user): a document already saved swapped
 

@@ -671,20 +671,16 @@ export function followSocketPins(before: SloydDocument, after: SloydDocument, ro
     return m ? { ...b, holes: b.holes.map((r) => (m.has(r.id) ? { ...r, ...m.get(r.id)! } : r)) } : b;
   }));
   const lines = lineRows ?? new Set<string>();
-  doc = repinRows(before, doc, (row) => (rows === undefined || rows.has(row)) && !lines.has(row));
+  doc = repinRows(before, doc, (row) => rows === undefined || rows.has(row));
   if (lines.size === 0) return doc;
   // fu 1120 (c) residue D3 (assembly-legs spec, amended at build): a leg an assembly's turn or mirror carried sits in its re-bored
   // row with the row's OLD side, which may no longer run along its pin (a quarter turn) or face it (a half turn: a staked pin
-  // enters from one face only). Two tries, each setting every pending row's side ALL at once (one row at a time, each re-pin met its
-  // neighbours' stale pins: "meets") and then re-pinning it kept on the leg: first `staleSpec`'s order (the row's own side when on
-  // the tenon pin's world line, so a pin keeps its world side where it can), then the NEAREST face on the line. A joint neither try
-  // pins fails the whole carry (`lineJointsHeld`; the caller then writes the op alone, review finding 1).
-  for (const nearestFirst of [false, true]) {
-    const pending = lineJoints(before, doc, lines).filter((k) => !reads(doc, k));
-    if (pending.length === 0) break;
-    doc = repinRows(before, lineSides(doc, pending, nearestFirst), (row) => pending.some((k) => k.r === row));
-  }
-  return doc;
+  // enters from one face only). Only a joint the re-bore left NOT pinned is touched (one it left pinned keeps its face: a far-face pin
+  // keeps its world side, final review finding 4). Every such row's side is set ALL at once (one row at a time, each re-pin met
+  // its neighbours' stale pins: "meets") to the NEAREST face on the tenon pin's world line, then re-pinned kept on the leg. A joint
+  // this does not pin fails the whole carry (`lineJointsHeld`; the caller then writes the op alone, review finding 1).
+  const pending = lineJoints(before, doc, lines).filter((k) => !reads(doc, k));
+  return pending.length === 0 ? doc : repinRows(before, lineSides(doc, pending), (row) => pending.some((k) => k.r === row));
 }
 
 /** The re-pin pass of `followSocketPins` (fu 1118): every joint on a row `take` accepts that reads `misaligned` now and read pinned
@@ -748,17 +744,17 @@ export function legJointsKept(before: SloydDocument, after: SloydDocument, legId
   return r0.size > 0 && [...r0].every(([t, s]) => r1.get(t) === s);
 }
 
-/** fu 1120 (c) residue D3: `doc` with each joint `ks`'s row set to the first face `lineSpecs` gives on its tenon pin's world line
- *  (`nearestFirst`: the nearest face; else the row's own side when on the line): the side only, as `turnedSide`; a stopped pin's
+/** fu 1120 (c) residue D3: `doc` with each joint `ks`'s row set to the NEAREST face on its tenon pin's world line (`lineSpecs`,
+ *  nearest first): the side only, as `turnedSide`; a stopped pin's
  *  depth is the re-pin's (`repinOne` retries at the side's own stop). */
-function lineSides(doc: SloydDocument, ks: readonly JointKey[], nearestFirst: boolean): SloydDocument {
+function lineSides(doc: SloydDocument, ks: readonly JointKey[]): SloydDocument {
   const w = worldParts(doc);
   const sides = new Map<string, Map<string, Pick<HoleRow, 'pinAcross' | 'pinFrom'>>>();
   for (const k of ks) {
     const a = w.find((x) => x.id === k.a), b = w.find((x) => x.id === k.b);
     const t = a && tenonsOf(a).find((x) => x.id === k.t), r = b?.holes.find((x) => x.id === k.r);
     if (!a || !b || !t || !r) continue;
-    const spec = lineSpecs(doc, a, t, b, r, [r], nearestFirst)[0];
+    const spec = lineSpecs(doc, a, t, b, r, [r], true)[0];
     if (spec) sides.set(b.id, (sides.get(b.id) ?? new Map()).set(r.id, { pinAcross: spec.across, pinFrom: spec.from }));
   }
   if (sides.size === 0) return doc;
