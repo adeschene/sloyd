@@ -352,7 +352,8 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
 64. **`stretchPlan` is the ONE stretch decider** (preview and action); nothing stored. The min side is fixed;
     everything past the line moves `+δ` exactly. A spanning part grows on `d`, never on its thickness. Features follow their
     side one at a time through each kind's own rebase helper, or refuse; a hole row the line runs between is re-laid at its pitch
-    (fu 546: each hole kept in the wood, by whole pitches, else refused naming the pitch). Every refusal before `edit()`; ONE undo entry. The store
+    (fu 546: each hole kept in the wood, by whole pitches, else refused naming the pitch); a dovetail along its J re-lays
+    itself, every mate grown with it (fu 547: `dovetailMateStays`, `dovetailsTooNarrow`; box joints along J still refuse). Every refusal before `edit()`; ONE undo entry. The store
     runs the leg follow (inv 58) in that edit: a stretched seat's sockets re-bored under the legs that stayed (fu 1126 residue).
     Copies and links refuse; they are never split. Write-back is keepWorld.
     **PROHIBITION: do not stretch a feature with `resizeEnd`'s rebase (it keeps far features in the world, which breaks every joint

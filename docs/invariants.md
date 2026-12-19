@@ -3846,7 +3846,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       a lean's resize keeps a pivot a crossing line can't honour; a leaning part that MOVES whole is fine), compound end cut (inv
       59, `hasCompoundCut`), too short (a shrink removing past the far end: `<part> is too short to shrink by <δ> at this line.`),
       finger sets (`fingerSets`), dovetails, rectangular cuts, angle cuts, hole rows, curves, curves-and-stopped-profiles, profiles, round
-      tenons.
+      tenons. **Since fu 547 (2026-12-19)** a dovetail along J (`dim !== d`) no longer refuses: its entry is kept and its layout
+      re-derives from the grown span (measured: through, half-blind, lipped and uneven corners partition exactly); `stretchPlan`
+      refuses unless every mate (`dovetailPartners`) grows too (`dovetailMateStays`; the misfit decider does not see a lone one),
+      and `stretchPart` refuses a result that faults such a dovetail (`dovetailsTooNarrow`). The tail count is kept. Box joints
+      along J still refuse (their fingers are cuts laid out for one span).
     - **Features follow their side by the per-side rule, through each kind's own rebase helper, or refuse.** Every feature is judged
       in part terms on `d` against the BAND (`[u, u]` on a grow; the removed wood on a shrink, `[u, u + |δ|]` toward a max far end,
       `[u − |δ|, u]` toward a min one), its span from its ONE home (`cutRegion`, `touchedRegion`, `holeInstances`/`holeRegion`,

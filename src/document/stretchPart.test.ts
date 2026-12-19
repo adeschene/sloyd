@@ -351,8 +351,11 @@ describe('stretchPart: dovetails and box joints', () => {
   it('dovetails: the line in the zone', () => {
     expect(refused(run(rail({ dovetails }), 0, 29.5, 6))).toBe('Rail has dovetails across the stretch line — move the line.');
   });
-  it('dovetails: d is J', () => {
-    expect(refused(run(rail({ dovetails }), 2, 1.5, 1))).toBe('Rail has dovetails across the stretch line — move the line.');
+  it('dovetails: d is J (fu 547 R1): passes alone, the entries the SAME object (stretchPlan holds the mate gate)', () => {
+    const b = rail({ dovetails });
+    const r = ok(run(b, 2, 1.5, 1));
+    expect(r.dovetails).toBe(b.dovetails);
+    expect(r.width).toBe(b.width + 1);
   });
 
   // A 30 × 5 × 0.75 rail, notched at its max end: five 1-wide segments across the width, notches at [1, 2] and [3, 4].

@@ -1467,11 +1467,12 @@ src/
 │   │                     holes, curves, curves-and-stopped-profiles (fu 550), profiles (per station), round tenons; prisms along `d` (throughOf === d,
 │   │                     curve through === d) pass unchanged (Ruling 2); near / far features through rebaseAngleCuts / rebaseHoles /
 │   │                     rebaseCurves / rebaseProfiles, one feature at a time; a hole row the line runs between re-laid at its pitch (`relay`, fu 546;
-│   │                     off its lattice `offPitch`, past HOLE_COUNT_MAX `rowTooLong`; `StretchPlan.rows` lists re-laid counts for the preview). A TYPE-only `Units` (no → units edge)
+│   │                     off its lattice `offPitch`, past HOLE_COUNT_MAX `rowTooLong`; `StretchPlan.rows` lists re-laid counts for the preview); a
+│   │                     dovetail along J kept as stored (fu 547; `dovetailsTooNarrow` if the result faults it; stretchPlan's mate gate). A TYPE-only `Units` (no → units edge)
 │   │                     a SPANNING part with face biscuit slots refuses whole (biscuitSlotsAcross, inv 70); a part wholly on one side moves with them
 │   ├── stretchText.ts    THE stretch words (→ units: it prints lengths): the refusals (STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
 │   │                     leansText, compoundText, crosses, boxJointsAcross, dovetailsAcross, tenonCentred, curvesAndStopped, tooShort,
-│   │                     copiesDiffer, linkDiffers, inRemovedBand), the panel's words (STRETCH_HEADING, STRETCH_AT, AXIS_LABEL, FROM_WORD, STRETCH_MIDDLE,
+│   │                     copiesDiffer, linkDiffers, inRemovedBand; fu 546 offPitch, rowTooLong; fu 547 dovetailMateStays, dovetailsTooNarrow), the panel's words (STRETCH_HEADING, STRETCH_AT, AXIS_LABEL, FROM_WORD, STRETCH_MIDDLE,
 │   │                     STRETCH_GO, STRETCH_CANCEL; STRETCH_PART_HEADING `Stretch` for one part, fu 545) and previewText (`<from> → <to>: grows <names> · moves <n> · <m> stay`,
 │   │                     the two counts left off when both are 0: one part, fu 545 C5)
 │   ├── stretchFixtures.ts TEST-ONLY (never import it from a module): the 48 × 30 × 24 apron table (mortises stored from either end, tenon

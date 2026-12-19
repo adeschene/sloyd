@@ -16,14 +16,14 @@ import { hasMortises } from './mortises';
 import { hasMiterSlots } from './miterSlots';
 import { hasMiterKeys } from './miterKeys';
 import { keyedAcross } from './keyText';
-import { dovetailZones } from './dovetails';
+import { dovetailFaults, dovetailZones } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { fingerSets } from './boxJoints';
 import { leans } from './lean';
 import { axisDimensions, endFacing, fromWorldOffset } from './geometry';
 import { partBounds } from './worldBounds';
 import {
-  boxJointsAcross, compoundText, crosses, curvesAndStopped, offPitch, rowTooLong, dovetailsAcross, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
+  boxJointsAcross, compoundText, crosses, curvesAndStopped, offPitch, rowTooLong, dovetailsAcross, dovetailsTooNarrow, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
   thicker, tooShort,
 } from './stretchText';
 
@@ -97,7 +97,9 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   const dovetails = dovetailsOf(b);
   if (dovetails.length > 0) {
     const zones = dovetailZones(b);
-    if (dovetails.some((dv, i) => dv.dim !== d || side(zones[i]![d]) === 'crosses')) return refuse(dovetailsAcross(name));
+    // fu 547 (stretch dovetail corners design R1): along its J (`dim !== d`) a dovetail re-lays itself from the grown span, its
+    // entry kept; `stretchPlan` requires every mate grown with it (R2), and the result must not fault it (R3, below).
+    if (dovetails.some((dv, i) => dv.dim === d && side(zones[i]![d]) === 'crosses')) return refuse(dovetailsAcross(name));
   }
 
   // Rectangular cuts: `stretchCut` holds the per-side rule, and a crossing cut's growth (spec §5's `cuts` row).
@@ -245,7 +247,12 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
 
   // Bands, hardware, dovetails and tenons are unchanged once they pass: bands follow their side automatically, the
   // rest are measured from their end.
-  return { ...b, [d]: b[d] + delta, cuts, angleCuts, holes, curves, profiles };
+  const out: Board = { ...b, [d]: b[d] + delta, cuts, angleCuts, holes, curves, profiles };
+  // fu 547 R3: an across-J dovetail gains no fault (a shrink crowding its tails for their stored count).
+  if (dovetails.some((dv) => dv.dim !== d && dovetailFaults(out, dv).some((f) => !dovetailFaults(b, dv).includes(f)))) {
+    return refuse(dovetailsTooNarrow(name));
+  }
+  return out;
 }
 
 /** A run with no station: All round, or End to end (through at both ends). */
