@@ -1,6 +1,6 @@
 # Sloyd — a linked leg's height move refused on every followed path (fu 1126) — design
 
-2026-12-19. Status: APPROVED (the user: "Approved, drop the grab; write the plan and build it"); plan `docs/superpowers/plans/2026-12-19-sloyd-linked-moves-plan.md`.
+2026-12-19. Status: BUILT on `linked-moves-1126` (see "Amended at build"). APPROVED (the user: "Approved, drop the grab; write the plan and build it"); plan `docs/superpowers/plans/2026-12-19-sloyd-linked-moves-plan.md`.
 Was: DRAFT (the user: "Refuse them; yes, write the short design"). Ruling taken: refuse, with fu 1125's words.
 Precedent: `2026-12-19-sloyd-linked-height-design.md` (fu 1125, the typed move).
 
