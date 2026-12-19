@@ -64,7 +64,7 @@ describe('StretchSection', () => {
     const u = { display: 'imperial-fractional', precision: 16 } as const;
     const rows = [{ part: 'Side', from: 16, to: 18 }, { part: 'Side', from: 16, to: 18 }, { part: 'Rail', from: 2, to: 1 }];
     expect(previewText({ from: 36, to: 40, moves: [], stays: [], rows }, ['Side', 'Rail'], u))
-      .toBe('36" → 40": grows Side, Rail · Side\'s hole row 16 → 18 holes ×2 · Rail\'s hole row 2 → 1 holes');
+      .toBe('36" → 40": grows Side, Rail · Side\'s hole row 16 → 18 holes ×2 · Rail\'s hole row 2 → 1 hole');
     expect(previewText({ from: 36, to: 40, moves: [], stays: [], rows: [] }, ['Side'], u)).toBe('36" → 40": grows Side');
   });
 

@@ -27,7 +27,12 @@ wherever the line goes (`stretch.test.ts`, "heightened with full-height pin rows
   <pitch> pitch, or move the line.` (`stretchText.ts`, units through `formatLength`, inv 52). A line through a bore keeps the
   old sentence (moving the line is the only remedy).
 - **R4. Nothing else changes.** Counts derived from `count` (hardware, inv 55; the cut list's hole callouts) follow on their own;
-  every other feature's rule is unchanged; the size limits are the store's (`edit`'s cap gate).
+  every other feature's rule is unchanged; the size limits are the store's (`edit`'s cap gate). *Amended after review:* not
+  for a re-laid row's count: `capFault` counts a row past `HOLE_COUNT_MAX` as NONE (and the loader drops it), so the gate
+  cannot see it; `relay` refuses it (`rowTooLong`, one landing exactly on 500 passes). And a count change is not silent:
+  `StretchPlan.rows` lists every row whose count changed, the preview names them (`Side's hole row 16 → 18 holes`, a repeat
+  `×n`, `1 hole` singular). An imperial project's metric pitch that no fraction at its precision reaches is named in mm too
+  (`1-1/4" (32 mm)`), since a length field reads `32mm` in either units.
 - **Non-goals (record-only):** a row's mate (a dowel row paired with another part, a cam row) is not re-planned with it; when
   both mates are stretched at one line they re-lay alike, otherwise the pairing is the user's to redo, as with any stretch that
   moves one half of a joint. Rows across `d` (`along ≠ d`) whose bores straddle the line still refuse.

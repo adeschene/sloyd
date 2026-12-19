@@ -90,7 +90,7 @@ export function previewText(
 function rowsText(rows: readonly RowCount[]): string {
   const seen = new Map<string, number>();
   for (const r of rows) {
-    const t = `${r.part}'s hole row ${r.from} → ${r.to} holes`;
+    const t = `${r.part}'s hole row ${r.from} → ${r.to} hole${r.to === 1 ? '' : 's'}`;
     seen.set(t, (seen.get(t) ?? 0) + 1);
   }
   return [...seen].map(([t, n]) => ` · ${t}${n > 1 ? ` ×${n}` : ''}`).join('');
