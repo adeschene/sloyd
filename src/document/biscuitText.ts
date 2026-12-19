@@ -44,7 +44,8 @@ export const BISCUIT_FAULT_PHRASE: Record<MiterSlotFault, string> = {
 
 /** A face slot's face in words (butt biscuits spec §9's `end / edge / face`): `the length min end`, `the width max edge`,
  *  `the thickness min face`, the side as stored (as a miter slot's `the length min end`). */
-const FACE_NOUN: Record<Dimension, string> = { length: 'end', width: 'edge', thickness: 'face' };
+/** What a part's face across each dimension is called: its length END, width EDGE, thickness FACE (also the corner joints' end words, fu 503). */
+export const FACE_NOUN: Record<Dimension, string> = { length: 'end', width: 'edge', thickness: 'face' };
 const faceWords = (s: Pick<BiscuitSlot, 'face' | 'from'>) => `the ${s.face} ${s.from} ${FACE_NOUN[s.face]}`;
 
 /** A biscuit slot fault an edit would ADD, as the refusal: `name` is the slotted part's display name. A miter biscuit slot

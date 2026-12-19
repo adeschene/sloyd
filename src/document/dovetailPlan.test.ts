@@ -521,7 +521,8 @@ describe('dovetailPlan: refusals (each leaves the document unchanged)', () => {
         return p;
       })());
       expect(fingerSets(part(doc, 'f')).length).toBeGreaterThan(0);
-      refuses(doc, DRAWER_IDS, 'Front has box joints — dovetails work on plain stock for now.');
+      // Mixed corner joints R1 (fu 503): the same corners, so the same ends.
+      refuses(doc, DRAWER_IDS, 'Front has box joints in its length min end, where the dovetails go — remove them first.');
     });
 
     it('the copy order: a part with two features gets the earlier word', () => {
@@ -594,7 +595,7 @@ describe('box joints on a dovetailed part (spec §3.6)', () => {
     const doc = applyDovetails(doc0, ok(dovetailPlan(doc0, DRAWER_IDS, DEFAULTS)));
     const before = JSON.stringify(doc);
     const boards = doc.boards;
-    expect(boxJointPlan(doc, DRAWER_IDS, { width: 0.5, swap: false })).toBe('Front has dovetails — box joints work on plain stock for now.');
+    expect(boxJointPlan(doc, DRAWER_IDS, { width: 0.5, swap: false })).toBe('Front has dovetails in its length min end, where the box joints go — remove them first.');
     expect(doc.boards).toBe(boards);
     expect(JSON.stringify(doc)).toBe(before);
   });
