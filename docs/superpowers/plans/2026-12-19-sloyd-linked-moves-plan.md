@@ -1,5 +1,7 @@
 # fu 1126 plan: a linked leg's move refused on the Move tool, Align and spacing
 
+As written before the build (2026-12-19); what changed at build is in the spec's "Amended at build" (the decider judged against the follow itself: a leg moved off its seat skipped, a copy re-fitted under whatever seat it stands, the seat at its new place; fu 1125's keep-the-ends shortcut retired). DEPLOYED 2026-12-19, merge `904b2355`, `index-hQEq8voW.js`.
+
 Spec: docs/superpowers/specs/2026-12-19-sloyd-linked-moves-design.md (approved; Q1: a refused Move-tool commit drops the grab).
 Branch: linked-moves-1126 from master. No schema change; rollback free.
 
