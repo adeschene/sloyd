@@ -227,8 +227,12 @@ export function windowTriangles(win: SocketWindow): [number, number, number][] |
   if (lm === rm) return null;
   const walk = (step: 1 | -1) => { const c = [lm]; let i = lm; while (i !== rm) { i = (i + step + nh) % nh; c.push(i); } return c; };
   const a = walk(1); const b = walk(-1);
-  const meanS = (c: number[]) => c.reduce((t, i) => t + hole[i]![1], 0) / c.length;
-  const [upper, lower] = meanS(a) < meanS(b) ? [a, b] : [b, a];
+  // From its leftmost vertex a loop wound as the outer runs first along its side nearer the top row (as the outer runs from top₀
+  // along the top row): its winding, never its points' mean S, picks the chains (the final review: a badly sampled loop's mean
+  // can pick wrong, and the strips then cover the loop twice, every triangle still wound right).
+  const signed = (n: number, at: (i: number) => readonly number[]) => { let s = 0; for (let i = 0; i < n; i += 1) { const p = at(i); const q = at((i + 1) % n); s += p[0]! * q[1]! - q[0]! * p[1]!; } return s; };
+  const sameWay = Math.sign(signed(nh, (i) => hole[i]!)) === Math.sign(signed(no, (i) => outer[i]!));
+  const [upper, lower] = sameWay ? [a, b] : [b, a];
   const tris: [number, number, number][] = [];
   const ccwOuter = Math.sign(area2(P(topI(0)), P(topI(1)), P(farI(0))));
   // Zip two X-ordered chains (indices into P) from (u0, v0) to their ends: each step adds (u_i, u_i+1, v_j) or (u_i, v_j, v_j+1) as

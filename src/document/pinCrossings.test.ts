@@ -361,6 +361,18 @@ describe('windowTriangles (fu 1122 (a))', () => {
     }
     expect(sum).toBeCloseTo(polyArea(outer) - polyArea(hole), 12);
   });
+  it('picks the loop\'s chains by its winding, not its points (the final review: a thin slanted loop sampled unevenly)', () => {
+    // Its mouth-side chain's points crowd its far-S end, the other's its near-S end: by mean S the chains swap and the strips
+    // covered the loop twice (area 25.337 for 22.663), every triangle wound right.
+    const hole: [number, number][] = [[1.5, 1], [4.2, 2.6], [4.3, 2.68], [4.4, 2.76], [4.5, 3], [4.4, 3.3], [1.8, 1.54], [1.7, 1.47], [1.6, 1.4]];
+    for (const h of [hole, [...hole].reverse()]) {
+      const t = windowTriangles({ k0: 0, span, outer, hole: h });
+      if (t === null) continue;
+      const P = (i: number) => (i < outer.length ? outer[i]! : h[i - outer.length]!);
+      const sum = t.reduce((s, [a, b, c]) => s + Math.abs(area2(P(a), P(b), P(c))) / 2, 0);
+      expect(sum).toBeCloseTo(polyArea(outer) - polyArea(h), 9);
+    }
+  });
   it('refuses a loop that breaks out of the window (null: the caller earcuts, and the layout guard draws the wall whole)', () => {
     expect(windowTriangles({ k0: 0, span, outer, hole: loop(3, 0.5, 1.6, 1) })).toBeNull();     // through the top row: a zip step
     expect(windowTriangles({ k0: 0, span, outer, hole: loop(1.2, 2, 1.6, 1) })).toBeNull();     // past the edge column: a side triangle
