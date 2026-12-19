@@ -336,7 +336,7 @@ Each cost real debugging. The numbers are cited from code, specs and `docs/follo
     a later one is KEPT and noted; a faulted dovetail builds NOTHING.** **Every reader is correct or refuses** (`notClear` the
     ONE clear predicate). Joinery leaves its size and place alone, Refine keeps it (and its assembly) whole, Repair never
     changes it. **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the pin part
-    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **`dovetailMisfits` is THE misfit decider; its readers are notes only, never a check kind.** A part is MOVED only through `kind.restored` (inv 61). Orphans: inv 61's `meetsEnd`. **`dovetailPartners` is the ONE set Remove takes.**
+    refuses before any mutation. Re-plan keeps the stored count, pin width, tail side and kind. **Box joints and dovetails share a part only at the two ends of ONE dimension** (fu 503): an end holding one kind refuses the other (`endRefusal`), the other kind on another dimension refuses (`crossDimRefusal`), and edge lips never meet box joints on one part; `dovetailPlan` refuses a plan that would part a box-joint corner (`partedBoxCorner`). **`dovetailMisfits` is THE misfit decider; its readers are notes only, never a check kind.** A part is MOVED only through `kind.restored` (inv 61). Orphans: inv 61's `meetsEnd`. **`dovetailPartners` is the ONE set Remove takes.**
 
 63. **`weight.ts` is the ONE place weight is computed**: the wood the MODEL keeps times the catalog's density, holes
     ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's WOOD total is exactly the sum

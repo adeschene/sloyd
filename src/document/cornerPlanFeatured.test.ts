@@ -5,8 +5,8 @@ import type { AngleCut, BandType, Board, CurveCut, Lean, ProfileCut, SloydDocume
 import { dovetailsOf } from './dovetailModel';
 import { builtDovetails } from './dovetails';
 import { fingerSets } from './boxJoints';
-import { boxPlainStock, boxFeatureInTheWay } from './boxJointText';
-import { dovetailFeatureInTheWay, dovetailPlainStock } from './dovetailText';
+import { boxOnDovetailEnd, boxPlainStock, boxFeatureInTheWay } from './boxJointText';
+import { dovetailFeatureInTheWay, dovetailOnBoxEnd, dovetailPlainStock } from './dovetailText';
 import { archCurve, cornerCurve } from './curves';
 import { chamferCut, miterCut, taperCut } from './angleCuts';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, withBands } from './bandModel';
@@ -314,11 +314,12 @@ describe('still plain stock: a lean, a round tenon, the other corner kind (sente
     succeeds(() => boxJoint(IDS));
     expect(fingerSets(part('f')).length).toBeGreaterThan(0);
     setup(s().doc);
-    expectRefused(() => dovetail(IDS, 'through'), dovetailPlainStock('Front', 'box joints'));
+    // Mixed corner joints R1 (fu 503): the same corners, so the same ENDS: the per-end sentence (the plain-stock one is gone).
+    expectRefused(() => dovetail(IDS, 'through'), dovetailOnBoxEnd('Front', 'length', 'min'));
     setup(docOf(drawer()));
     succeeds(() => dovetail(IDS, 'through'));
     setup(s().doc);
-    expectRefused(() => boxJoint(IDS), boxPlainStock('Front', 'dovetails'));
+    expectRefused(() => boxJoint(IDS), boxOnDovetailEnd('Front', 'length', 'min'));
   });
 });
 

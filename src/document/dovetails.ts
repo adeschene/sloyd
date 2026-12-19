@@ -16,7 +16,7 @@ import { hasRectTenons } from './rectTenons';
 import { hasMortises } from './mortises';
 import { hasMiterSlots } from './miterSlots';
 import { hasMiterKeys } from './miterKeys';
-import { fingerSets } from './boxJoints';
+import { fingerCorners, fingerSetAt, fingerSets } from './boxJoints';
 import { nextId } from './ids';
 import { displayNames, worldParts } from './tree';
 import {
@@ -30,6 +30,7 @@ import {
   DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, dovetailLipMixing, dovetailLipsDisagree, dovetailLipsFacing, dovetailSwapLip, dovetailTooShort, dovetailTooThin,
   dovetailLipsOnTaller, dovetailStoredLipsUneven, dovetailTailsTaller, dovetailTailsTallerLipped,
   dovetailTopNotUp, dovetailTwoCorners, lipWhere, dovetailStaggered, dovetailPlainLine, type DovetailFeature,
+  dovetailBoxTwoEdges, dovetailLipsBesideBox, dovetailOnBoxEnd, dovetailPartsBoxJoints,
 } from './dovetailText';
 import { MOVE_OUT_COPY } from './cornerText';
 
@@ -621,7 +622,6 @@ function featureOf(b: Board): DovetailFeature | null {
   if (hasMortises(b)) return 'mortises';
   if (hasMiterSlots(b)) return 'miter slots'; // splined miters C15: an end move would leave them behind, as mortises
   if (hasMiterKeys(b)) return 'miter keys'; // keyed miters §9 (C15 there): an end move would leave the kerfs behind, as slots
-  if (fingerSets(b).length > 0) return 'box joints';
   return null;
 }
 
@@ -799,8 +799,17 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
     // Butt biscuits spec §12 C10, narrowed by fu 857: a face slot refuses here only at the end it lies ON. One set out from either
     // end keeps its world place through the end move (`resizeEnd` rebases it), and one the joint would cut is refused on the trial
     // parts (`faceSlotJointRefusal`), so a carcase side biscuited on its broad face can be jointed at either end.
-    endRefusal: faceSlotEndRefusal('dovetails'),
+    // Mixed corner joints (fu 503): box joints may sit at the OTHER end of the jointed dimension (R1: never at this end). Asked for
+    // a run end (step 4) every finger set is on this dimension (R2 has run), so a set on ANOTHER dimension means this is a J face a
+    // lipped corner moves (step 4b), which would carry the set's corner off (R3).
+    endRefusal: (b, d, end, name) => faceSlotEndRefusal('dovetails')(b, d, end, name)
+      ?? (fingerSetAt(b, d, end) ? dovetailOnBoxEnd(name, d, end) : null)
+      ?? (fingerSets(b).some((s) => s.dim !== d) ? dovetailLipsBesideBox(name) : null),
     jointedDims: (b) => dovetailsOf(b).map((x) => x.dim),
+    // The move-out's D4.3 (fu 503, review finding 1): a moved part's box joints move with it.
+    crossJoints: (b) => ({ word: 'box joints', ends: fingerSets(b).map((s) => ({ dim: s.dim, end: s.end })) }),
+    // R2: box joints stored on another dimension would make a three-way corner.
+    crossDimRefusal: (b, d, name) => (fingerSets(b).some((s) => s.dim !== d) ? dovetailBoxTwoEdges(name) : null),
     /** The existing dovetail at this end goes (a re-plan re-lays it in place); a part left with none has no key. */
     removeAt(b, d, end) {
       const all = dovetailsOf(b);
@@ -1188,6 +1197,8 @@ export function dovetailPlan(doc: SloydDocument, ids: readonly string[], opts: D
   // Fix round 1 ruling (butt biscuits C10): a face slot the planned joint cuts into, or any other face slot fault it ADDS, refuses.
   const faceSlotHit = faceSlotJointRefusal(byId, planned.parts, doc.bandTypes, nameOf, 'dovetails');
   if (faceSlotHit) return faceSlotHit;
+  const parted = partedBoxCorner(doc, planned.parts, nameOf);
+  if (parted) return parted;
   const corners = planned.corners.map(({ a, b, plan }) => ({
     a, b, tails: plan.tails === 0 ? a : b, N: plan.N, s: plan.s, lap: plan.lap, lip: plan.lip,
   }));
@@ -1201,6 +1212,20 @@ export function dovetailPlan(doc: SloydDocument, ids: readonly string[], opts: D
     ...planned.moved, ...planned.plain, ...planned.lengths, ...planned.ignored,
   ];
   return { parts: planned.parts, corners, notes };
+}
+
+/** Mixed corner joints' post-condition (fu 503, spec §3): every box-joint corner that pairs before the plan (`fingerCorners`, named
+ *  by its two parts' ids and ends) still pairs once it is written, else the sentence naming the first one lost. A document with
+ *  no box-joint corner is not written twice (nothing to keep). R1–R3 are what keep them; this is the net for a path they miss. */
+function partedBoxCorner(doc: SloydDocument, parts: ReadonlyMap<string, Board>, nameOf: (id: string) => string): string | null {
+  const keys = (boards: readonly Board[]) => fingerCorners(boards).map((c) => ({
+    key: c.ends.map((e) => `${boards[e.part]!.id}:${e.dim}-${e.end}`).sort().join('|'), ids: c.ends.map((e) => boards[e.part]!.id),
+  }));
+  const before = keys(worldParts(doc));
+  if (before.length === 0) return null;
+  const after = new Set(keys(worldParts(writeCorners(doc, parts as Map<string, Board>))).map((c) => c.key));
+  const lost = before.find((c) => !after.has(c.key));
+  return lost ? dovetailPartsBoxJoints(nameOf(lost.ids[0]!), nameOf(lost.ids[1]!)) : null;
 }
 
 /** Write a plan: `writeCorners` (`writeBackParts`, one `{ before, after }` per planned world part, with `keepWorld`), so

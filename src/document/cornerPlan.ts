@@ -149,7 +149,12 @@ export interface CornerCopy<F extends string> {
  *   `featureOf` and before the end's old joint is removed or the end moves: a feature on the end itself, which the move would carry
  *   off (a feature set out from the end is `resizeEnd`'s to rebase).
  * - `jointedDims`: the dimensions of this kind's joints STORED on a part (dovetails' `dim`, finger sets' `dim`), read by step
- *   3's three-way refusal (fu 509); the other kind's joints are `featureOf`'s (step 4).
+ *   3's three-way refusal (fu 509) and the restored retry's gate (fu 982), so this kind's only.
+ * - `crossJoints` (optional; mixed corner joints, fu 503, review finding 1): the OTHER corner kind's joints stored on `b`, as
+ *   its word and their ends; read by the move-out's D4.3 (`moveOutPlan`), which `featureOf` guarded while it named the other kind.
+ * - `crossDimRefusal` (optional; mixed corner joints spec R2, fu 503): the OTHER corner kind stored on `b` on a dimension other
+ *   than `d` (the one this action joints), as the refusal sentence, or null. Read in step 3 right after `jointedDims`' test: a
+ *   part may carry both kinds only at the ends of ONE dimension (no three-way corner); the per-end rule is `endRefusal`'s.
  * - `removeAt`: remove this kind's existing joint at one end (before the end moves).
  * - `planCorner`: the corner's plan, or a refusal sentence. Called after every end has moved, once per corner in corner
  *   order, each followed at once by `addAt` for side 0 then side 1. `nameOf` gives a world part's display name.
@@ -198,6 +203,8 @@ export interface JointKind<P, F extends string = string> {
   featureOf(b: Board): F | null;
   endRefusal?(b: Board, d: Dimension, end: CutFrom, name: string): string | null;
   jointedDims(b: Board): Dimension[];
+  crossDimRefusal?(b: Board, d: Dimension, name: string): string | null;
+  crossJoints?(b: Board): { word: string; ends: { dim: Dimension; end: CutFrom }[] };
   removeAt(b: Board, d: Dimension, end: CutFrom): void;
   planCorner(c: Corner, ops: [EndOp, EndOp], doc: SloydDocument, nameOf: (b: Board) => string): P | string;
   addAt(b: Board, op: EndOp, end: CutFrom, plan: P, side: 0 | 1, flips: EndFlips): void;
@@ -579,7 +586,8 @@ function shapeFields(s: Shape): Omit<Shape, 'id'> {
  *    `unevenCorners` (uneven corners spec §3.1) a span CONTAINING the other (each end inside to 1e-9) is no refusal: the
  *    corner is uneven (`Corner.uneven`); only a staggered pair refuses (`copy.staggered`). Then one end in two corners, then
  *    a part jointed at ends of two different dimensions, or at a dimension other than one its STORED joints of this kind
- *    are on (`kind.jointedDims`, fu 509; no three-way corners).
+ *    are on (`kind.jointedDims`, fu 509; no three-way corners), or beside the other kind stored on another dimension
+ *    (`kind.crossDimRefusal`, fu 503).
  *    (A candidate end with a stored lip is judged `lip` back from its face: `kind.storedLip`.)
  * 3a. Per corner, then per side (0, 1), the kind's `inset` then its `outset` when it has them (a string refuses); then per
  *    corner the kind's `jLips` (a string refuses); then, once, the kind's `agree` over every corner (a string refuses). All
@@ -688,6 +696,9 @@ export function planCorners<P, F extends string>(
     // action's corners, so a second action could joint a part's other dimension. A re-plan on the same one is untouched.
     const d = axisDimensions(b)[endsOf.get(b.id)![0]!.k]!;
     if (kind.jointedDims(b).some((x) => x !== d)) return copy.threeWay(nameOf(b));
+    // Mixed corner joints R2 (fu 503): nor beside the OTHER kind stored on another dimension.
+    const cross = kind.crossDimRefusal?.(b, d, nameOf(b)) ?? null;
+    if (cross !== null) return cross;
   }
 
   // 3a. The kind's insets (half-blind spec §3.1) and outsets (lipped fronts spec §3.1), then its agreement, all decided
@@ -1049,6 +1060,15 @@ function moveOutPlan<P, F extends string>(
     if (f) return kind.copy.plainStock(nameOf(P), f);
     const X = holeAgainst(P, world, doc);
     if (X !== null) return mo.feature(nameOf(P), Math.abs(by[0]!), 'holes', nameOf(X), doc.units);
+    // D4.3, the OTHER corner kind (fu 503, review finding 1; CONSERVATIVE, as holes): it moves with P, so P's corner there would
+    // part. Named by the part meeting that end as it stands (`meetsEnd`, one board at a time), else unnamed: a misfit or an
+    // orphan there is refused too, never moved silently.
+    const cross = kind.crossJoints?.(P);
+    if (cross && cross.ends.length > 0) {
+      const delta = Math.abs(by[0]!);
+      const meets = world.find((y) => y.id !== P.id && cross.ends.some((e) => meetsEnd(P, e.dim, e.end, [], [y], () => [])));
+      return meets ? mo.feature(nameOf(P), delta, cross.word, nameOf(meets), doc.units) : mo.carried(nameOf(P), delta, cross.word, doc.units);
+    }
   }
   const boards = new Map<string, Board>();
   const moves = new Map<string, MoveOut>();

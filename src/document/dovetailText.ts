@@ -4,6 +4,7 @@ import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetail
 import { formatLength, type Units } from '../units/length';
 import type { ClearKind } from './jointClear';
 import { CLEAR_WORDS, joinNames, ORPHAN_CAUSE, overlapSubject, type OverlapKind } from './cornerText';
+import { FACE_NOUN } from './biscuitText';
 
 /**
  * The through dovetails' copy (dovetails spec §3, §4, §6, §7; plan Global Constraints, verbatim): the ONE home of every
@@ -37,11 +38,21 @@ export const dovetailHoleInTheWay = (part: string) => `${part} has a hole where 
 export const dovetailFeatureInTheWay = (part: string, f: ClearKind) => `${part} has ${CLEAR_WORDS[f]} where the dovetails go — move or remove it first.`;
 /** What a part may not carry yet (spec §3.6; joints on featured parts spec §4.1: angle cuts, curves, profiles and bands are
  *  judged by `dovetailFeatureInTheWay` instead), in the order the planner tests them. */
-export type DovetailFeature = 'lean' | 'round tenon' | 'tenon' | 'mortises' | 'miter slots' | 'miter keys' | 'box joints';
+export type DovetailFeature = 'lean' | 'round tenon' | 'tenon' | 'mortises' | 'miter slots' | 'miter keys';
 const FEATURE_WORDS: Record<DovetailFeature, string> = {
-  lean: 'a lean', 'round tenon': 'a round tenon', tenon: 'a tenon', mortises: 'mortises', 'miter slots': 'spline slots', 'miter keys': 'miter keys', 'box joints': 'box joints',
+  lean: 'a lean', 'round tenon': 'a round tenon', tenon: 'a tenon', mortises: 'mortises', 'miter slots': 'spline slots', 'miter keys': 'miter keys',
 };
 export const dovetailPlainStock = (part: string, f: DovetailFeature) => `${part} has ${FEATURE_WORDS[f]} — dovetails work on plain stock for now.`;
+/** Box joints and dovetails on one part (fu 503, mixed corner joints spec R1): an end that already holds box joints. */
+export const dovetailOnBoxEnd = (part: string, d: Dimension, end: CutFrom) =>
+  `${part} has box joints in its ${d} ${end} ${FACE_NOUN[d]}, where the dovetails go — remove them first.`;
+/** R2: the part is box-jointed on another dimension (a three-way corner; `dovetailThreeWay`'s form). */
+export const dovetailBoxTwoEdges = (part: string) => `${part} would be dovetailed and box-jointed on two different edges — that isn't supported yet.`;
+/** R3: a lipped corner's J move (lips along the edges) on a part with box joints. */
+export const dovetailLipsBesideBox = (part: string) =>
+  `${part} has box joints, so its lips can't run along its edges — choose Lip edges ${DOVETAIL_LIP_EDGES_ENDS}, or remove the box joints first.`;
+/** The post-condition (spec §3): a box-joint corner that paired before the plan no longer pairs after it. */
+export const dovetailPartsBoxJoints = (part: string, mate: string) => `Dovetails here would part ${part}'s box joints from ${mate} — that isn't supported yet.`;
 /** A part reached through a mirrored instance. */
 export const dovetailMirrored = (part: string) => `Dovetails can't reach a part inside a mirrored copy yet: ${part}.`;
 /** The users of one Shape would need different dovetails. */

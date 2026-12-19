@@ -4,7 +4,7 @@ import { createBoard, createDocument, migrateDocument, snapPointsFor, worldParts
 import type { BandType, Board, Cut, Dovetail, HoleRow, SloydDocument } from '../document/document';
 import { applyDovetails, dovetailPlan } from '../document/dovetails';
 import { dovetailMoveClear, dovetailRemoveFirst, dovetailThreeWay, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE } from '../document/dovetailText';
-import { boxPlainStock } from '../document/boxJointText';
+import { boxOnDovetailEnd } from '../document/boxJointText';
 import { defaultMiter } from '../document/angleCuts';
 import { archCurve } from '../document/curves';
 import { defaultProfile, profileOf } from '../document/profiles';
@@ -226,8 +226,8 @@ describe('a dovetailed part refuses another feature\'s ADD (spec §3.6): lean an
     expect(s().setLean(['l'], null)).toBeNull();
   });
   it('addTenon', () => expectRefused(() => s().addTenon('l', 'max', 0.25, 0.5), NO));
-  it('boxJointCorners: box joints\' plain-stock sentence with `dovetails`', () =>
-    expectRefused(() => s().boxJointCorners(IDS, 0.5, false), boxPlainStock('Front', 'dovetails')));
+  it('boxJointCorners: the dovetailed end refuses (mixed corner joints R1, fu 503)', () =>
+    expectRefused(() => s().boxJointCorners(IDS, 0.5, false), boxOnDovetailEnd('Front', 'length', 'min')));
 });
 
 describe('a cut or hole reaching a dovetailed end refuses (spec §3.6): `<part> has dovetails at that end — keep cuts and holes clear of the joint.`', () => {

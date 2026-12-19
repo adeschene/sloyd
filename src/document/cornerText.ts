@@ -102,6 +102,10 @@ export const MOVE_OUT_COPY = {
    *  (which may pair with something there no recogniser reads). Worded as D4.4. */
   feature: (part: string, delta: number, word: string, other: string, units: Units) =>
     `${part} would move ${formatLength(delta, units)} out to meet the ends, which would pull its ${word} away from ${other}: move it yourself first.`,
+  /** D4.3 (fu 503, mixed corner joints): the OTHER corner kind on the moved part, which moves with it; `other` the part meeting
+   *  that end (`feature`'s sentence names it), else this. */
+  carried: (part: string, delta: number, word: string, units: Units) =>
+    `${part} would move ${formatLength(delta, units)} out to meet the ends, and its ${word} would move with it: move it yourself first.`,
   /** D4.4: the move would break a contact (`into`: make an overlap; else lose a touch or an engagement). */
   contact: (part: string, delta: number, other: string, into: boolean, units: Units) =>
     `${part} would move ${formatLength(delta, units)} out to meet the ends, which would ${into ? 'push it into' : 'pull it away from'} ${other}: move it yourself first.`,

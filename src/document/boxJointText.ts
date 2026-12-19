@@ -5,6 +5,8 @@ import { fingerAtMaxOf } from './fingerParity';
 import type { CutFrom, Dimension } from './types';
 import type { ClearKind } from './jointClear';
 import { CLEAR_WORDS, joinNames, ORPHAN_CAUSE, overlapSubject, type OverlapKind } from './cornerText';
+import { FACE_NOUN } from './biscuitText';
+import { DOVETAIL_LIP_EDGES_ENDS } from './dovetailText';
 
 /**
  * The box joints' copy (box-joints spec §3, §4, §5.2, §6; plan Global Constraints, verbatim): the ONE home of every
@@ -58,11 +60,20 @@ export const boxFeatureInTheWay = (part: string, f: ClearKind) => `${part} has $
 /** What a part may not carry yet (spec §3.5; dovetails, dovetails spec §3.6; a rectangular tenon and mortises, apron tenons
  *  spec §6; joints on featured parts spec §4.1: angle cuts,
  *  curves, profiles and bands are judged by `boxFeatureInTheWay` instead), in the order the planner tests them. */
-export type BoxFeature = 'lean' | 'round tenon' | 'tenon' | 'mortises' | 'miter slots' | 'miter keys' | 'dovetails';
+export type BoxFeature = 'lean' | 'round tenon' | 'tenon' | 'mortises' | 'miter slots' | 'miter keys';
 const FEATURE_WORDS: Record<BoxFeature, string> = {
-  lean: 'a lean', 'round tenon': 'a round tenon', tenon: 'a tenon', mortises: 'mortises', 'miter slots': 'spline slots', 'miter keys': 'miter keys', dovetails: 'dovetails',
+  lean: 'a lean', 'round tenon': 'a round tenon', tenon: 'a tenon', mortises: 'mortises', 'miter slots': 'spline slots', 'miter keys': 'miter keys',
 };
 export const boxPlainStock = (part: string, f: BoxFeature) => `${part} has ${FEATURE_WORDS[f]} — box joints work on plain stock for now.`;
+/** Box joints and dovetails on one part (fu 503, mixed corner joints spec R1): an end that already holds dovetails (the biscuit
+ *  slot sentence's form, `faceSlotsOnJointEnd`). */
+export const boxOnDovetailEnd = (part: string, d: Dimension, end: CutFrom) =>
+  `${part} has dovetails in its ${d} ${end} ${FACE_NOUN[d]}, where the box joints go — remove them first.`;
+/** R2: the part is dovetailed on another dimension (a three-way corner; `boxThreeWay`'s form). */
+export const boxDovetailsTwoEdges = (part: string) => `${part} would be box-jointed and dovetailed on two different edges — that isn't supported yet.`;
+/** R4: the part's stored dovetail lips run along its edges (`carriesJLips`). */
+export const boxBesideEdgeLips = (part: string) =>
+  `${part}'s dovetail lips run along its edges, so box joints can't go on its other end — Dovetail the corners again with Lip edges ${DOVETAIL_LIP_EDGES_ENDS} first.`;
 /** A part reached through a mirrored instance (spec §6). */
 export const boxMirrored = (part: string) => `Box joints can't reach a part inside a mirrored copy yet: ${part}.`;
 /** The users of one Shape would need different joints (spec §6). */

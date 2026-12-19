@@ -11,7 +11,7 @@ import { hasRectTenons } from './rectTenons';
 import { hasMortises } from './mortises';
 import { hasMiterSlots } from './miterSlots';
 import { hasMiterKeys } from './miterKeys';
-import { hasDovetails } from './dovetailModel';
+import { carriesJLips, dovetailAt, dovetailsOf } from './dovetailModel';
 import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
@@ -23,6 +23,7 @@ import {
   BOX_NO_CORNER, BOX_WIDTH_POSITIVE, boxContainers, boxCutInTheWay, boxFeatureInTheWay, boxHeights, boxHoleInTheWay, boxIgnored, boxJointedLines,
   boxLengthLine, boxLinkedDisagree, boxLinkedMate, boxLinkSplit, boxMirrored, boxOddCount, boxOddCountAny, boxPlainLine,
   boxPlainStock, boxStaggered, boxSwapKept, boxThreeWay, boxTooShort, boxTwoCorners, type BoxFeature,
+  boxBesideEdgeLips, boxDovetailsTwoEdges, boxOnDovetailEnd,
 } from './boxJointText';
 import { MOVE_OUT_COPY } from './cornerText';
 import { EPS } from './tolerance';
@@ -639,7 +640,6 @@ function featureOf(b: Board): BoxFeature | null {
   if (hasMortises(b)) return 'mortises';
   if (hasMiterSlots(b)) return 'miter slots'; // splined miters C15: an end move would leave them behind, as mortises
   if (hasMiterKeys(b)) return 'miter keys'; // keyed miters §9 (C15 there): an end move would leave the kerfs behind, as slots
-  if (hasDovetails(b)) return 'dovetails';
   return null;
 }
 
@@ -667,8 +667,17 @@ function boxKind(opts: BoxJointOptions): JointKind<FingerCornerPlan, BoxFeature>
     // Butt biscuits spec §12 C10, narrowed by fu 857: a face slot refuses here only at the end it lies ON. One set out from either
     // end keeps its world place through the end move (`resizeEnd` rebases it), and one the joint would cut is refused on the trial
     // parts (`faceSlotJointRefusal`), so a carcase side biscuited on its broad face can be jointed at either end.
-    endRefusal: faceSlotEndRefusal('box joints'),
+    // Mixed corner joints (fu 503): dovetails may sit at the OTHER end of the jointed dimension (R1: never at this end; R4: never
+    // with lips along the part's edges, `carriesJLips`). The box planner moves its corners' run ends, so with R1, R2 and R4 a stored
+    // dovetail sits only at the other end, an end feature `resizeEnd` keeps; a part MOVED out whole (fu 982) is `crossJoints`' D4.3.
+    endRefusal: (b, d, end, name) => faceSlotEndRefusal('box joints')(b, d, end, name)
+      ?? (d !== 'thickness' && dovetailAt(b, d, end) ? boxOnDovetailEnd(name, d, end) : null)
+      ?? (dovetailsOf(b).some(carriesJLips) ? boxBesideEdgeLips(name) : null),
     jointedDims: (b) => fingerSets(b).map((x) => x.dim),
+    // The move-out's D4.3 (fu 503, review finding 1): a moved part's dovetails move with it.
+    crossJoints: (b) => ({ word: 'dovetails', ends: dovetailsOf(b).map((x) => ({ dim: x.dim, end: x.end })) }),
+    // R2: dovetails stored on another dimension would make a three-way corner.
+    crossDimRefusal: (b, d, name) => (dovetailsOf(b).some((x) => x.dim !== d) ? boxDovetailsTwoEdges(name) : null),
     removeAt(b, d, end) {
       const set = fingerSetAt(b, d, end);
       if (set) b.cuts = b.cuts.filter((c) => !set.cutIds.includes(c.id));
