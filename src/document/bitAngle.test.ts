@@ -18,9 +18,9 @@ const raw = (r: object, version = CURRENT_VERSION) =>
 const rowsIn = (d: ReturnType<typeof migrateDocument>) => (d.boards[0] as Board).holes;
 
 describe('schema 71: the stored point angle (spec §2)', () => {
-  it('this build writes 75; a 77 file is refused', () => {
-    expect(CURRENT_VERSION).toBe(76);
-    expect(() => migrateDocument(raw({}, 77))).toThrow(/newer version of Sloyd/i);
+  it('this build writes 75; a 78 file is refused', () => {
+    expect(CURRENT_VERSION).toBe(77);
+    expect(() => migrateDocument(raw({}, 78))).toThrow(/newer version of Sloyd/i);
   });
   it.each([135, 90] as const)('%s° is kept, a fixed point through a second load', (a) => {
     const d = migrateDocument(raw({ pointAngle: a }));

@@ -1,6 +1,7 @@
 import type { Board, FlatDocument, SheetStock, SloydDocument, TapeBand } from './types';
 import { GLUE_MAX_STRIPS, GLUE_TAG, glueStrips, glueUpStrips, stockFace, type GlueAllowances } from './glueStrips';
-import { cutStock, tapeRuns } from './banding';
+import { tapeRuns } from './banding';
+import { proudCutStock } from './proud';
 import { MATERIALS, isCustomMaterialId, isSheetGood } from './types';
 import type { HardwareTotal } from './hardware';
 import { catalogOf } from './materials';
@@ -888,7 +889,7 @@ function hardwareToBuy(hardware: readonly HardwareTotal[]): { hardware: Purchase
  */
 export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettings, hardwareList: readonly HardwareTotal[] = [], bought = new Map<string, number>(), glueUps: GlueUp[] = []): Purchase {
   const catalog = catalogOf(doc);
-  const stock = cutStock(doc);
+  const stock = proudCutStock(doc);
   // Edging strips follow the parts in `cutStock`; they are never glued up (glue-ups spec §3).
   const edging = new Set(stock.slice(doc.boards.length).map((b) => b.id));
   // Groups' materials first, then a spline-only one (a picked spline material, through splines spec §6a), then a key-only one

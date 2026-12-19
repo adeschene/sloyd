@@ -859,8 +859,11 @@ export interface SloydDocument {
    * Sheet SIZE deliberately lives on MATERIALS instead; see SheetStock.
    * `glueWidth` / `glueLength` (schema 53, fu 557): the glue-up allowances, inches, a strip's extra width and length
    * (`gluePlan`); always present, defaulted on load like `kerf`.
+   * `proud` (schema 77, fu 487/499): the proud allowance, inches: each box-jointed or through-dovetailed end is CUT this much long,
+   * so its fingers, tails or pins stand proud to be sanded flush (`proud.ts`, inv 72; the model stays the finished joint). Always
+   * present, 0 = off, defaulted on load like `kerf`.
    */
-  stock: { kerf: number; glueWidth: number; glueLength: number };
+  stock: { kerf: number; glueWidth: number; glueLength: number; proud: number };
   /**
    * Tape-measure guide points. Document-level like `stock`, so the v5 -> v6
    * migration step has no rawBoards.map — see document.ts.
@@ -958,6 +961,10 @@ export const DEFAULT_GLUE_LENGTH = 1;
 /** Inches, exclusive: the loader keeps a glue allowance in [0, max) and DEFAULTS one outside (as `kerf`'s "a typo, not a saw"). */
 export const GLUE_WIDTH_LIMIT = 1;
 export const GLUE_LENGTH_LIMIT = 12;
+/** Inches: the proud allowance's default (fu 487/499, schema 77; `stock.proud`): off. */
+export const DEFAULT_PROUD = 0;
+/** Inches, exclusive: the loader keeps a proud allowance in [0, 1/4") and DEFAULTS one outside (a typo, not an allowance). */
+export const PROUD_LIMIT = 0.25;
 
 /** How a material is made, fixed at creation (custom materials spec §2.2). */
 export type MaterialKind = 'solid' | 'sheet-veneered' | 'sheet-plain';

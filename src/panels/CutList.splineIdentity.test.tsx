@@ -30,8 +30,8 @@ function slotFree(): SloydDocument {
 // fu 271: finished-thickness pricing, as this test was written (the default shop buys board-foot materials rough).
 const unrough = (s: ShopSettings = defaultShop()): ShopSettings => ({ ...s, materials: Object.fromEntries(Object.entries(s.materials).map(([k, v]) => [k, v.mode === 'board-foot' ? { ...v, rough: false as const } : v])) });
 /** Fu 557's two fields each take a `useId` tick (DimensionField) BEFORE the part diagrams render, so every diagram's pattern id
- *  (`hatchr<n>`, `crossr<n>`: PartDiagram's stripped `useId`) moves up by exactly 2: moved back here, nothing else touched. */
-const unshifted = (html: string) => html.replace(/(hatch|cross)r([0-9a-z]+)/g, (_m, kind: string, n: string) => `${kind}r${(parseInt(n, 32) - 2).toString(32)}`);
+ *  (`hatchr<n>`, `crossr<n>`: PartDiagram's stripped `useId`) moves up by exactly 2 (3 with fu 487/499's Proud allowance): moved back here, nothing else touched. */
+const unshifted = (html: string) => html.replace(/(hatch|cross)r([0-9a-z]+)/g, (_m, kind: string, n: string) => `${kind}r${(parseInt(n, 32) - 3).toString(32)}`);
 
 it('identity: a slot-free cut list, Buying and Plans key are unchanged (JSON)', () => {
   const flat = flatDocument(slotFree());
@@ -53,6 +53,10 @@ it('identity: a slot-free sheet renders byte for byte as before (the one render 
   const glue = [...container.querySelectorAll('.cutlist-glue')];
   expect(glue.map((e) => e.textContent)).toEqual(['Glue-up width allowance', 'Glue-up length allowance']);
   for (const e of glue) e.remove();
+  // fu 487/499's proud allowance field (beside them, a third `useId` tick, moved back in `unshifted`): asserted, then removed.
+  const proud = [...container.querySelectorAll('.cutlist-proud')];
+  expect(proud.map((e) => e.textContent)).toEqual(['Proud allowance']);
+  for (const e of proud) e.remove();
   // fu 996's total stock weight: asserted, then removed.
   const total = container.querySelector('.cutlist-buying-weight-total')!;
   expect(total.textContent).toBe('Stock to buy: about 78 lb');

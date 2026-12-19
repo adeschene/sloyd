@@ -27,7 +27,9 @@ import { nominalName } from '../units/nominal';
 import { approxWeight, formatBoardFeet, formatSquareFeet, formatWeight } from '../units/quantity';
 import { coreWeight, fillDelta, jointFills, stripWeight, weightOf, withHardware, type WeightSummary } from './weight';
 import { geometryBoard, profileValues, sweptProfiles } from './profiles';
-import { bandSignature, coreSize, cutStock, stripBoard, strips } from './banding';
+import { bandSignature, stripBoard, strips } from './banding';
+import { cutSize, proudCutStock, proudEnds } from './proud';
+import { proudLine } from './proudText';
 import type { Strip } from './banding';
 import { bandLine } from './bandText';
 import { tenonLine as roundTenonLine } from './tenonText';
@@ -448,7 +450,7 @@ const endsKey = (s: Strip) => s.ends.map((e) => (e.mitre === null ? 'sq' : Strin
  *  order: after the finger sets, before the square tenons — a corner joint's lines together, the controller's call); one per
  *  tenon (where its first cut stood), the rest one per cut, unchanged; then one per ROUND tenon (round tenons spec §8, every
  *  stored one), before the angle-cut lines; the band line last. */
-function setupLines(board: Board, units: Units, types: readonly BandType[], vertical = true, printed: FingerSet[] | null = null): string[] {
+function setupLines(board: Board, units: Units, types: readonly BandType[], vertical = true, printed: FingerSet[] | null = null, proud = 0): string[] {
   // Box joints (spec §5.2): finger sets are claimed FIRST, so no notch of one reaches the tenon finder or the per-cut loop;
   // one line per set, before the tenon lines. A board with none is untouched (`fingerSets` is empty, `board` the same object).
   const sets = fingerSets(board);
@@ -458,9 +460,14 @@ function setupLines(board: Board, units: Units, types: readonly BandType[], vert
   const owner = new Map(tenons.flatMap((t) => t.cutIds.map((id) => [id, t] as const)));
   const done = new Set<Tenon>();
   // The words come from the printed (paired) sets when the row agrees (PR-3); the claim above stays on `fingerSets`' cutIds.
-  const lines: string[] = (printed ?? sets).map((s) => fingerSetLine(s, units));
+  // Proud ends (fu 487/499, inv 72): at a proud end the joint line prints the depth to CUT (the finished depth plus the allowance),
+  // and one proud line follows the joint lines. With the allowance at 0, `ends` is empty and every line is byte for byte as before.
+  const ends = proud > 0 ? proudEnds(board) : [];
+  const deeper = (dim: string, end: string) => (ends.some((e) => e.dim === dim && e.end === end) ? proud : 0);
+  const lines: string[] = (printed ?? sets).map((s) => fingerSetLine({ ...s, depth: s.depth + deeper(s.dim, s.end) }, units));
   // Dovetails: a dovetail-free board adds nothing (`dovetailsOf` is empty).
-  for (const d of dovetailsOf(board)) lines.push(dovetailLine(board, d, units));
+  for (const d of dovetailsOf(board)) lines.push(dovetailLine(board, d.lap === undefined ? { ...d, depth: d.depth + deeper(d.dim, d.end) } : d, units));
+  if (ends.length > 0) lines.push(proudLine(ends, proud, units));
   const solids = pocketCells(board);
   for (const cut of cutsThatRemoveStock(rest)) {
     const t = owner.get(cut.id);
@@ -619,10 +626,11 @@ function glueSetupLines(cut: Board, allow: GlueAllowances, units: Units): string
   return [`Glue up from ${n} strips, each ${formatSize([s.thickness, s.width, s.length], units)}`];
 }
 
-function rowKey(board: Board, units: Units, types: readonly BandType[]): string {
+function rowKey(board: Board, units: Units, types: readonly BandType[], proud = 0): string {
   const f = (n: number) => formatLength(n, units);
-  // A banded part is cut at its CORE size (edge banding spec §4.1); a band-free part's core is its own size.
-  const core = coreSize(board, types);
+  // A banded part is cut at its CORE size (edge banding spec §4.1); a band-free part's core is its own size; a proud end adds the
+  // allowance (fu 487/499, inv 72: `cutSize`, the core itself at 0).
+  const core = cutSize(board, types, proud);
   const bands = bandSignature(board, types);
   return [
     ...groupFields(board, units),
@@ -785,11 +793,11 @@ export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutLi
 
   // What is cut from stock (banding.ts): every part at its core size, index for index with `doc.boards`. Nesting reads
   // these, never the stored boards (edge banding spec §4.3).
-  const cutParts = cutStock(doc).slice(0, doc.boards.length);
+  const cutParts = proudCutStock(doc).slice(0, doc.boards.length);
   // Copy review fu 756 (the user's ruling): a row's haunch / slot words say top / bottom only when EVERY member of the row
   // gives the same vertical words (the key has no posture, so members may sit differently); otherwise face words. Words only:
   // no row splits and the grouping is untouched.
-  const keyOf = doc.boards.map((b) => rowKey(b, units, doc.bandTypes));
+  const keyOf = doc.boards.map((b) => rowKey(b, units, doc.bandTypes, doc.stock.proud));
   const seenWords = new Map<string, Set<string>>();
   doc.boards.forEach((b, i) => {
     const k = keyOf[i]!;
@@ -814,7 +822,7 @@ export function buildCutList(doc: FlatDocument, hardware?: WeightSummary): CutLi
         // The bench drawings (dovetails spec §5.2): on the TAIL part's row only, the key absent otherwise.
         const benches = dovetailBenches(board, units);
         return {
-          setup: [...setupLines(board, units, doc.bandTypes, vertical, rowPrinted), ...glueSetupLines(cutParts[i]!, doc.stock, units)],
+          setup: [...setupLines(board, units, doc.bandTypes, vertical, rowPrinted, doc.stock.proud), ...glueSetupLines(cutParts[i]!, doc.stock, units)],
           diagrams: buildDiagrams(board, units, doc.bandTypes, rowPrinted),
           ...(benches.length > 0 ? { benches } : {}),
         };

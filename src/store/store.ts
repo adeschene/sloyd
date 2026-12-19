@@ -74,7 +74,7 @@ import { newCamType, type HardwareTarget } from '../document/hardware';
 import { camPairRows } from '../document/camBolt';
 import { boltHardwarePlan, boltRelinkPlan, withBoltDeclarations } from '../document/boltHardware';
 import type { BiscuitSize } from '../document/types';
-import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, materialKind } from '../document/types';
+import { GLUE_LENGTH_LIMIT, GLUE_WIDTH_LIMIT, PROUD_LIMIT, materialKind } from '../document/types';
 import { copyHoleRow, hasSocketPin, headProblem, holeTouchesBox, openPlain, sameHoleRow, taperPlain, validPointAngle, validTaper } from '../document/holes';
 import { honouredHoles } from '../document/holeFaults';
 import { withinTiltBound } from '../document/holeTilt';
@@ -700,6 +700,9 @@ interface StoreState {
    *  keeps (`GLUE_WIDTH_LIMIT`, `GLUE_LENGTH_LIMIT`). A no-op when unchanged. */
   setGlueWidth: (inches: number) => void;
   setGlueLength: (inches: number) => void;
+  /** The project's proud allowance (fu 487/499, schema 77): one edit; refused outside [0, 1/4"), the range the loader keeps
+   *  (`PROUD_LIMIT`). A no-op when unchanged. */
+  setProud: (inches: number) => void;
   replaceDocument: (doc: SloydDocument) => void;
   undo: () => void;
   redo: () => void;
@@ -3349,6 +3352,11 @@ export const useStore = create<StoreState>((set, get) => {
     setGlueLength: (inches) => {
       if (!Number.isFinite(inches) || inches < 0 || inches >= GLUE_LENGTH_LIMIT || get().doc.stock.glueLength === inches) return;
       edit((doc) => ({ ...doc, stock: { ...doc.stock, glueLength: inches } }));
+    },
+    // Fu 487/499: refused outside the loader's range, never clamped (setKerf's rule).
+    setProud: (inches) => {
+      if (!Number.isFinite(inches) || inches < 0 || inches >= PROUD_LIMIT || get().doc.stock.proud === inches) return;
+      edit((doc) => ({ ...doc, stock: { ...doc.stock, proud: inches } }));
     },
 
     // `tapeHover` goes with the anchor in all three wholesale-rewrite actions

@@ -2,7 +2,7 @@ import type { Board, FlatDocument, SloydDocument } from './types';
 import { materialKind } from './types';
 import { catalogOf } from './materials';
 import type { CutList } from './cutlist';
-import { coreSize } from './banding';
+import { cutSize } from './proud';
 import { hardwareTotals, hardwareUseText } from './hardware';
 import { glueStripPart, type GlueUp } from './purchase';
 import { formatLength, formatSize, isMetric, type Units } from '../units/length';
@@ -139,10 +139,11 @@ export function hardwareLabelsOf(doc: SloydDocument): HardwareLabel[] {
   }));
 }
 
-/** `Finished <length> × <width>` when a banded piece's core is smaller than the piece, else null (fu 531). Thickness never changes. */
+/** `Finished <length> × <width>` when a piece is cut at another size than it finishes (a banded piece's core, fu 531; a proud end, fu
+ *  487/499: `cutSize`), else null. Thickness never changes. */
 function finishedLine(board: Board | undefined, flat: FlatDocument): string | null {
   if (!board) return null;
-  const core = coreSize(board, flat.bandTypes);
+  const core = cutSize(board, flat.bandTypes, flat.stock.proud);
   return core.length === board.length && core.width === board.width ? null : `Finished ${formatSize([board.length, board.width], flat.units)}`;
 }
 
