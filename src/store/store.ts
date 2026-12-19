@@ -6,7 +6,7 @@ import {
   partsBounds, cleanName, validateHardwareLibrary, validateBandLibrary, createBoard, createDocument, createGuide, canonicalLine, lineThrough, newLineOf, sameNewLine, ownedByGuide, heldBoard, heldRoot, isAnyLine, isGuideLine, reorientedPosition, uniqueName, isSheetGood, nextId, sameSnapPoint, sectionSnapPointsFor,
   linkPlan, sharedOf, sharedPatch, LINK_FIELDS, isShaped, pruneShapes,
   childrenOf, instanceAt, isCovered, itemPaths, parentPath, worldParts, mapWorld,
-  translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
+  translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, turnRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
   toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment, unlinkParts,
 } from '../document/document';
 import { capEditSentence, capFault } from '../document/caps';
@@ -15,7 +15,7 @@ import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, Profi
 import { isMetric, type LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
-import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, withinBound, worldSlopes } from '../document/lean';
+import { chooseFace, leanMap, leans, leanTwist, pivotKeptPosition, seamFree, slopeOf, turnedLean, withinBound, worldSlopes } from '../document/lean';
 import { cutLean, isLevelled, levelledOnFloor, levelManyRefusal, levelPlan, levelUsersDisagree, type LevelPlan } from '../document/levelEnds';
 import { deadSockets, fittedTop, isSocketOf, socketPlan, socketsDeadNote } from '../document/legSockets';
 import { levelFaces } from '../document/leanContacts';
@@ -1589,12 +1589,30 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
     const a = now.get(b.id);
     return !!a && (a.width !== b.width || a.thickness !== b.thickness || JSON.stringify(a.lean) !== JSON.stringify(b.lean));
   };
+  /** Row `row` of `seat` still serves `leg` as the edit left them both (a reflection flips its features' flags, inv 44), and a
+   *  FITTED tenon is still fitted (fu 1120 (b) final review: a move exactly along parallel legs' axis keeps every row coaxial,
+   *  `isSocketOf` is coaxial only, but leaves the tenon short of the seat's top). */
+  const holds = (seat: Board, row: HoleRow, leg: Board) => {
+    const s1 = now.get(seat.id), row1 = s1?.holes.find((r) => r.id === row.id), leg1 = now.get(leg.id);
+    return !!s1 && !!row1 && !!leg1 && isSocketOf(s1, row1, leg1)
+      && (!fittedTop(seat, leg, row.diameter, before.units, row.taper) || fittedTop(s1, leg1, row1.diameter, after.units, row1.taper));
+  };
   const edited = new Map<string, Board>();
-  // fu 1120 (b): `seatsOnly` (an assembly's turn or mirror, a part's own mirror) follows seats alone: a reflection changes a
-  // leaning leg's WORLD lean without any lean edit, and a leg's own move, turn or mirror stays unfollowed (fu 1120 (c)).
+  // fu 1120 (b): `seatsOnly` (an assembly's turn or mirror) follows seats alone: a reflection changes a leaning leg's WORLD lean
+  // without any lean edit. A leg's own Turn re-expresses its lean (fu 1120 (c) D1), so it is a lean change here; a linked part's
+  // own mirror (`mirrorLinkedPart`) passes `seatsOnly` false, so a mirrored leg follows too (D2).
   if (!seatsOnly) for (const id of ids) {
     const b = byId.get(id);
     if (b && changed(b)) for (const w of storageMates(before, world0, b)) edited.set(w.id, w);
+  }
+  // fu 1120 (c) D2 (reverses fu 1117 D4): a leg PLACED anew (its world position changed, its lean and section not) whose
+  // BEFORE pairing broke is re-bored with its seat in this edit, as the button would. Its own set: never levelled (a level is
+  // the lean's), no mates (position is an own field), and its pins kept on the LEG (`followSocketPins`, as the button).
+  const moved = new Map<string, Board>();
+  if (!seatsOnly) for (const id of ids) {
+    const b = byId.get(id), a = now.get(id);
+    if (!b || !a || edited.has(id) || changed(b) || a.position.every((v, i) => v === b.position[i])) continue;
+    if (world0.some((seat) => !leans(seat) && seat.holes.some((row) => isSocketOf(seat, row, b) && !holds(seat, row, b)))) moved.set(id, b);
   }
   // fu 1119: an edited seat. Its length counts too (a leg's does not): each of the three moves a face of the seat off the legs.
   // fu 1117: and its place and turn (world `position`, `rotation`): the follow re-bores by the BEFORE pairing, so
@@ -1613,22 +1631,13 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
     const b = byId.get(id);
     if (!b || leans(b) || b.holes.length === 0 || !resized(b)) continue;
     if (!b.holes.some((row) => world0.some((leg) => isSocketOf(b, row, leg)))) continue;
-    // fu 1120 (b): a seat only PLACED anew (moved, turned or reflected; its size unchanged) follows only when a pairing broke:
-    // a seat moved rigidly with its legs (the whole stool grouped and turned) keeps every row on its leg, so nothing re-bores.
+    // fu 1120 (b): a seat only PLACED anew (moved, turned or reflected; its size unchanged) follows only when a pairing broke
+    // (`holds`): a seat moved rigidly with its legs (the whole stool grouped and turned) keeps every row on its leg, so nothing re-bores.
     const a = now.get(b.id)!;
-    if (!changed(b) && a.length === b.length
-      && b.holes.every((row) => world0.every((leg) => {
-        if (!isSocketOf(b, row, leg)) return true;
-        // The row as the edit left it (a reflection flips its features' flags, inv 44), on the leg as it now stands.
-        const row1 = a.holes.find((r) => r.id === row.id), leg1 = now.get(leg.id);
-        // And a fitted tenon still fitted (final review): a seat moved exactly along its parallel legs' axis keeps every row
-        // coaxial (`isSocketOf` is coaxial only) but leaves the tenon short of the seat's top.
-        return !!row1 && !!leg1 && isSocketOf(a, row1, leg1)
-          && (!fittedTop(b, leg, row.diameter, before.units, row.taper) || fittedTop(a, leg1, row1.diameter, after.units, row1.taper));
-      }))) continue;
+    if (!changed(b) && a.length === b.length && b.holes.every((row) => world0.every((leg) => !isSocketOf(b, row, leg) || holds(b, row, leg)))) continue;
     for (const w of storageMates(before, world0, b)) seats.add(w.id);
   }
-  if (edited.size === 0 && seats.size === 0) return after;
+  if (edited.size === 0 && seats.size === 0 && moved.size === 0) return after;
   let doc = after;
   // Level: one call per storage target, every user at its own old top (its highest level up face, the top cut's).
   const levelled = [...edited.values()].filter(levelledOnFloor);
@@ -1647,14 +1656,14 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
   const groups = new Map<string, { seat: string; follow: Map<string, string>; diameters: number[]; tapers: (number | undefined)[]; fitted: boolean[]; rows: string[] }>();
   for (const seat of world0) {
     if (leans(seat) || seat.holes.length === 0) continue;
-    // An edited seat follows every leg it had a socket of; another seat, only the edited legs.
-    const legs = seats.has(seat.id) ? world0 : [...edited.values()];
+    // An edited seat follows every leg it had a socket of; another seat, only the edited and moved legs.
+    const legs = seats.has(seat.id) ? world0 : [...edited.values(), ...moved.values()];
     for (const row of seat.holes) {
       for (const leg of legs) {
         if (!isSocketOf(seat, row, leg)) continue;
         const key = seat.shape ?? storageKey(before, seat.id) ?? seat.id;
         const g = groups.get(key) ?? { seat: seat.id, follow: new Map<string, string>(), diameters: [], tapers: [], fitted: [], rows: [] };
-        if (seats.has(seat.id)) g.rows.push(row.id);
+        if (seats.has(seat.id) || moved.has(leg.id)) g.rows.push(row.id);
         g.follow.set(leg.id, row.id);
         g.diameters.push(row.diameter);
         g.tapers.push(row.taper);
@@ -1677,7 +1686,7 @@ function followLegs(before: SloydDocument, after: SloydDocument, ids: Iterable<s
   }
   // Pins (fu 1113): every round-tenon joint of an edited leg that the edit broke is re-pinned with its old pin; skipped as above.
   doc = followPins(before, doc, edited.keys());
-  // fu 1119: an edited seat's pins, kept on the leg, as Bore leg sockets again re-pins them (fu 1118).
+  // fu 1119: an edited seat's pins, kept on the leg, as Bore leg sockets again re-pins them (fu 1118); fu 1120 (c): a moved leg's too.
   return seatRows.size > 0 ? followSocketPins(before, doc, seatRows) : doc;
 }
 
@@ -2766,7 +2775,7 @@ export const useStore = create<StoreState>((set, get) => {
       // mirror would write two different cut sets to it; and any posture
       // change on a leaning part (splayed legs spec §3.2), returned so a
       // caller can show it (the Posture field reads the same decider).
-      const refused = postureRefusal(get().doc, [...targets], patch.posture);
+      const refused = postureRefusal(get().doc, [...targets], patch.posture) ?? turnRefusal(get().doc, [...targets], patch.rotation);
       if (refused !== null) return refused;
 
       // Invariant 24: a grab holds a world position captured at grab time, not
@@ -2847,12 +2856,15 @@ export const useStore = create<StoreState>((set, get) => {
       }
       const secondPatch = { ...ownPatch(patch), ...shared };
       // fu 436 + 448: a SECTION edit (width or thickness) outside a gesture carries the leg follow in the same edit; fu 1119:
-      // a LENGTH edit too, for a seat (the follow ignores a leg's length); fu 1117: a seat's move or turn too (a leg's is ignored).
+      // a LENGTH edit too, for a seat (the follow ignores a leg's length); fu 1117: a seat's move or turn too; fu 1120 (c): a leg's own move or Turn too.
       const follows = ('width' in patch || 'thickness' in patch || 'length' in patch || 'position' in patch || 'rotation' in patch)
         && !get().gesturing;
       edit((doc) => {
+        // fu 1120 (c) D1: a leaning target's Turn keeps its WORLD lean (`turnedLean`, on the world part: its own turn-0 frame,
+        // mirror-flipped); a linked one was refused above (`turnRefusal`). The lean edit then carries the leg follow (`changed`).
+        const turn = (b: Board, p: Partial<Board>) => (p.rotation !== undefined && leans(b) ? { ...p, lean: turnedLean(b, p.rotation) } : p);
         const patched = mapWorld(withHardwareTypes(withBandTypes(adopt ? upsertMaterials(doc, adopt) : doc, bandTypes), hardwareTypes), (w) => w.map((b) =>
-          secondary.has(b.id) ? patchBoard(b, secondPatch) : t.has(b.id) ? patchBoard(b, patch) : o.has(b.id) ? patchBoard(b, shared) : b));
+          secondary.has(b.id) ? patchBoard(b, turn(b, secondPatch)) : t.has(b.id) ? patchBoard(b, turn(b, patch)) : o.has(b.id) ? patchBoard(b, shared) : b));
         return follows ? followLegs(doc, patched, t) : patched;
       });
 
@@ -3121,7 +3133,8 @@ export const useStore = create<StoreState>((set, get) => {
       // fu 1120 (b): a seat's own mirror carries its legs, in this one edit. It needs a Shape (`isShaped`), whose ONE row set
       // serves every user, so the re-bore is judged over every copy and refused unless they agree (both layouts measured were
       // refused: a partner over its own legs, one over none); a refused group writes nothing, pins included: the plain mirror.
-      edit((doc) => followLegs(doc, setStored(doc, path, next), worldIdsUnder(doc, [path]), true));
+      // fu 1120 (c) D2: and a leg's own mirror carries its joint (no `seatsOnly`: its WORLD lean changed, so it follows as a lean edit).
+      edit((doc) => followLegs(doc, setStored(doc, path, next), worldIdsUnder(doc, [path])));
       // Its features moved (reflected), in every copy if the part sits in a shared definition.
       judgeHeld();
     },

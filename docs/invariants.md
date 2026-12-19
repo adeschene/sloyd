@@ -2266,7 +2266,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `2026-10-24-sloyd-splayed-legs-design.md` §3–§8 and its *Amended (build)* block). `Board.lean` (`{ x, z, face, square? }`, a SHARED
     field, `LINK_FIELDS.lean = 'shared'`, so a Shape carries it too) stores two SLOPES — the foot's travel per inch of drop along X
     and Z, in the part's frame at rotation 0, before any mirror — and the facing dimension (`width` | `thickness`), chosen when a
-    lean is first set (`chooseFace`: the smaller twist, width on a tie within 1e-9) and kept by later edits; `square: true`
+    lean is first set (`chooseFace`: the smaller twist, width on a tie within 1e-9) and kept by later edits but a Turn (fu 1120 (c),
+    leg turns spec D1, a RULE CHANGE: a part's Turn keeps its WORLD lean; `turnedLean` writes the world slopes turned back by the new
+    turn and, on a quarter turn of a twisted lean, the other facing dimension, so the part spins about its own axis by exactly the
+    turn, its axis, foot and joints in place; a seam-free lean stays seam-free; a LINKED leaning part's Turn is refused,
+    `turnRefusal`, since its lean is on the Shape; an assembly's turn still turns everything in it rigidly); `square: true`
     (schema 25, inv 59) marks a SQUARE-SET lean, whose map ignores `face`. Degrees exist only in
     display and typed input (`slopeOf` / `degreesOf`; the `angleCuts.ts` field-conversion rule: a typed rake replaces only its own
     slope, so editing one never drifts the other). The resultant is `atan(hypot(x, z))` and the sightline `atan2(|wz|, |wx|)` on WORLD
@@ -2609,8 +2613,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     plain edit. A seat group whose re-bore is REFUSED has no pins followed: its rows are shared by every copy, and remapping
     their pin sides would break the copy that did not move (final review). The assembly and mirror paths follow SEATS only (`seatsOnly`): a reflection changes a
     leaning leg's world lean with no lean edit. A seat's own mirror needs a Shape, whose one row set serves every user, so its re-bore is
-    refused unless every copy agrees (both layouts measured were refused: the plain mirror). Not followed: a leg's own move, turn or mirror (fu 1120 (c)), a posture change
-    (a seat set upright or on edge has no legs under it), any edit inside a gesture.
+    refused unless every copy agrees (both layouts measured were refused: the plain mirror). A LEG's own edits follow too (fu 1120 (c), leg turns spec): its Turn keeps its WORLD lean
+    (inv 57, `turnedLean`), so it follows as a lean edit (levelled, re-bored by the BEFORE pairing, re-pinned by `followPins`: the
+    SEAT's half holds the pin, the tenon's keys re-derived to meet it); a linked leaning leg's Turn is refused (`turnRefusal`); its
+    move (typed, Move, `moveGroupTo`, Align and spacing; its world position changed, its lean and section not, a BEFORE pairing
+    broken by the seat's own test, `holds`) goes in its OWN set: never levelled, no mates, its rows re-bored and its pins kept on
+    the LEG (`followSocketPins`, as the button); a linked part's own mirror (`mirrorLinkedPart`, no `seatsOnly`) follows as a lean
+    edit. A leg moved off every seat follows to nothing (its re-bore refuses; fu 1121 and 1123 say what is left). Reverses fu 1117
+    D4. And NO re-pin moves the pin of a joint that read pinned or drawbored going in (`keepsPinned` in `repinOne`: its state,
+    draw and both halves' pin fields on the world parts, numbers within 1e-9); a re-pin that would is dropped, its joint left
+    misaligned: a linked leg's re-pin rewriting its Shape's tenon keys moved its untouched copy's pin (measured, 270°).
+    Not followed: an assembly's turn or mirror of a leg (`seatsOnly`, kept), a posture change (a seat set upright or on edge has no
+    legs under it), any edit inside a gesture.
     A seat ALREADY stale by a turn (a save from before fu 1117, or from before fu 1120 (b) by the paths above) has no BEFORE pairing, so Bore leg sockets
     pairs rows by place; the pin then follows the LEG (fu 1120 (a), stale-turn pins spec): `staleLegPins`, run by
     `boreLegSockets` before `followSocketPins` and also when the re-bore changed nothing, re-plans through the one writer the pin

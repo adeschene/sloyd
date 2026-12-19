@@ -582,7 +582,39 @@ function repinOne(doc: SloydDocument, legId: string, tenonId: string, spec: Roun
     const side = roundPinSides(doc, legId, tenonId, spec).find((x) => x.across === spec.across && x.from === spec.from);
     next = roundPinPlan(doc, legId, tenonId, { ...spec, depth: side?.stoppedLength });
   }
-  return pinned(next) ? next : null;
+  return pinned(next) && keepsPinned(doc, next) ? next : null;
+}
+
+/** fu 1120 (c) D4 (leg turns spec): every joint that reads pinned or drawbored in `doc` reads the same in `next`: its state, its
+ *  draw, and both halves' stored pin fields on the WORLD parts (a re-pin moves no part, so these are its pin's place and side in
+ *  the room), numbers within 1e-9 (a staked pin's `pinTurn`/`pinTilt` are re-derived). A re-pin that moves one is dropped by
+ *  `repinOne`: the measured case was a linked leg's re-pin rewriting its Shape's tenon keys, which moved its untouched copy's pin.
+ *  A joint misaligned going in (the one being re-pinned, a seat follow's re-bored rows) is free to change. */
+function keepsPinned(doc: SloydDocument, next: SloydDocument): boolean {
+  if (next === doc) return true;
+  const pins = (d: SloydDocument) => {
+    const w = worldParts(d);
+    const out = new Map<string, { state: string; draw: number; fields: [string, unknown][] }>();
+    for (const j of tenonJoints(flatDocument(d))) {
+      const a = w[j.a]!, b = w[j.b]!;
+      const t = tenonsOf(a).find((x) => x.id === j.tenon), r = b.holes.find((x) => x.id === j.row);
+      if (!t || !r) continue;
+      const p = roundPin(a, t, b, r);
+      if (p === null) continue;
+      const own = (x: object) => Object.entries(x).filter(([k]) => k.startsWith('pin') || k === 'pegMaterial').sort(([p1], [q1]) => p1.localeCompare(q1));
+      out.set([a.id, j.tenon, b.id, j.row].join('\x00'), { state: p.state, draw: p.state === 'drawbored' ? p.draw : 0, fields: [...own(t), ...own(r)] });
+    }
+    return out;
+  };
+  const same = (x: unknown, y: unknown) => (typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) <= 1e-9 : x === y);
+  const was = pins(doc), now = pins(next);
+  for (const [k, p] of was) {
+    if (p.state !== 'pinned' && p.state !== 'drawbored') continue;
+    const q = now.get(k);
+    if (!q || q.state !== p.state || !same(q.draw, p.draw) || q.fields.length !== p.fields.length
+      || q.fields.some(([f, v], i) => f !== p.fields[i]![0] || !same(v, p.fields[i]![1]))) return false;
+  }
+  return true;
 }
 
 /** A seated round joint's pin reading in `doc` by ids (`roundPin`), or null: a part, tenon or row gone, or not seated there. */

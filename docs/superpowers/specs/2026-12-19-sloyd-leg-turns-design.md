@@ -1,6 +1,8 @@
 # Sloyd — a leg's own turn, move and mirror carry its joint (fu 1120 (c)) — design
 
-2026-12-19. Status: DRAFT for the user (amended after the advisor's review: Q1 first, D1 marked a rule change, D2 the reversal of
+2026-12-19. Status: APPROVED by the user with Q1 ruled (b) ("Refuse linked turns; design approved, write the plan and build it"); BUILT
+2026-12-19 on `leg-turns-1120c` (fu 1120's status line has what changed at build: the refusal's words, `seatsOnly` kept for
+assembly ops, `seamFree` dropped as unreachable). Was: DRAFT for the user (amended after the advisor's review: Q1 first, D1 marked a rule change, D2 the reversal of
 fu 1117 D4, the linked turn's pin rule, the square-section limit of the probe). The user ruled before it: a leg's turn **keeps its world splay** ("Keep the world splay;
 yes, write the short design"). Every other call below is Claude's, with its reason and its measurement, for the user to approve or
 overturn. One question is open (Q1).
