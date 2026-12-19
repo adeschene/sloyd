@@ -43,7 +43,7 @@ export const boxJointsAcross = (part: string) => `${part} has box joints across 
 /** A box-jointed corner stretched along its J without its mate (fu 547 residue, R3). */
 export const boxJointMateStays = (part: string, mate: string) =>
   `${part}'s box joints meet ${mate}, which would not stretch with it — select both, or move the line.`;
-/** A shrink along J leaving a box-jointed corner fewer than five fingers (fu 547 residue, R2). */
+/** A shrink along J leaving a box-jointed corner fewer than four fingers (fu 547 residue, R2; fu 489). */
 export const boxJointsTooShort = (part: string) =>
   `${part} would be too short for its box joints — shrink less, or Box joint the corners again with narrower fingers.`;
 /** An uneven corner's re-laid set with an even count (fu 547 residue, R2): the taller part holds a finger at both edges. */

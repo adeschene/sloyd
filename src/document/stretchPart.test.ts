@@ -395,8 +395,11 @@ describe('stretchPart: dovetails and box joints', () => {
     expect(fingerSets(b).map((f) => [f.dim, f.end])).toEqual([['length', 'max'], ['width', 'max']]);
     expect(refused(run(b, 2, 2.5, 1))).toBe('Rail has box joints across the stretch line — move the line.');
   });
-  it('box joints: d is J, a shrink to fewer than five fingers refuses (5 → 4 wide)', () => {
-    expect(refused(run(boxed(), 2, 2.5, -1))).toBe('Rail would be too short for its box joints — shrink less, or Box joint the corners again with narrower fingers.');
+  it('box joints: d is J, a shrink to four fingers plans (5 → 4 wide; fu 489)', () => {
+    expect(fingerSets(ok(run(boxed(), 2, 2.5, -1))).map((f) => f.layout.count)).toEqual([4]);
+  });
+  it('box joints: d is J, a shrink to fewer than four fingers refuses (5 → 3 wide; fu 489)', () => {
+    expect(refused(run(boxed(), 2, 2.5, -2))).toBe('Rail would be too short for its box joints — shrink less, or Box joint the corners again with narrower fingers.');
   });
 });
 

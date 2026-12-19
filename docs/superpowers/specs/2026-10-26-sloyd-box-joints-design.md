@@ -116,7 +116,7 @@ Inputs: the shared span along `J` of length `H`, and the typed **finger width** 
   **Swap fingers** checkbox inverts the phase for every corner in the action.
 - **Depth**: each part's notches are exactly the OTHER part's thickness deep (flush; proud fingers are a non-goal).
 
-**Why at least five fingers** (my call, measured against the code): with three, the outer-notch part's end is two edge
+**Why at least five fingers** (my call, measured against the code; AMENDED 2026-12-19 by fu 489: the floor is FOUR, see `2026-12-19-sloyd-four-finger-corners-design.md`; three stays refused): with three, the outer-notch part's end is two edge
 notches leaving one centre rectangle, which `findTenons` (`tenons.ts`: two or more cuts at a length end whose union leaves
 exactly one rectangle) already reads as a tenon. Five or more always leaves two or more rectangles on both parts, so the
 existing tenon finder never claims a finger. That holds even if the box-joint recogniser were bypassed. A corner too short

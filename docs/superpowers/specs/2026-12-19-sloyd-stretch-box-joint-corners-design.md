@@ -28,7 +28,7 @@ test oracle: the drawer planned fresh at the new height cuts exactly the notches
   `length + δ`; its notches leave the `stretchCut` pass and the new ones take the first one's place. A set wholly on one side follows
   its side through `stretchCut` (an uneven Front stretched in its plain wood). Refused (`boxJointsAcross`): a part jointed on both
   dims (conservative: fu 882 B-1 reads a corner cut across ends), and a shrink whose removed wood is not inside the span. Refused
-  with their own sentences: fewer than five fingers (`boxJointsTooShort`), an even count on a span-read (uneven, taller) set
+  with their own sentences: fewer than five fingers (four since fu 489) (`boxJointsTooShort`), an even count on a span-read (uneven, taller) set
   (`boxJointsOdd`, the uneven clause's odd-N rule). On `dim` unchanged (a line in a zone refuses).
 - **R3. Mates in lockstep, by THE pairing.** `stretchPlan`, after the copies and links post-conditions (the dovetail review's
   order), when a grown part has a finger set: every corner `fingerCorners` pairs before that holds a grown part must pair after
