@@ -75,6 +75,26 @@ export function socketPinFarWall(b: Pick<Board, Dimension>, r: HoleRow): number 
   return fromFace + radiusAlong(c.h, r.pinAt as number) / c.sin;
 }
 
+/**
+ * fu 1122 (b): the pin leaves its socket somewhere across it, not only on the axis. The pin runs along a part dimension other than
+ * the row's face, so it is PARALLEL to the face the socket enters (and to a through socket's far face): its distance below that
+ * face is the same all along it, `a·cos α` for α the bit's angle from the face's normal (`|u[face]|`). So it breaks the mouth
+ * face unless `a·cos α > r`, and a through socket's far face unless `(L − a)·cos α > r`. A blind socket's floor is square to the
+ * bit at `L`; across the socket the pin's axial reach grows by the wall's `R·|cot θ|`: its deepest point, on the far side of its
+ * circle where it meets the wall, is `a + R·|cot θ| + r/sin θ` (a reamed wall `R₀ − k·s` solved for that `s`), which must stay
+ * short of `L`. On an untilted row (cos α = sin θ = 1, cot θ = 0) these are the old axis tests `a ± r`; on a tilted row each is at
+ * least as strict, so a pin the old test faulted still faults. The 1e-9 margins are the old test's.
+ */
+function leavesSocket(r: HoleRow, c: { h: Hole; u: V3; sin: number; L: number }, a: number, rad: number): boolean {
+  const ca = Math.abs(c.u[DIMENSION_ORDER.indexOf(r.face)]!);
+  if (a * ca - rad <= EPS) return true;
+  if (c.h.through) return (c.L - a) * ca - rad <= EPS;
+  const cot = Math.sqrt(Math.max(0, 1 - c.sin * c.sin)) / c.sin;
+  const k = c.h.taper ?? 0;
+  const deepest = (a + radiusAlong(c.h, 0) * cot + rad / c.sin) / (1 + k * cot);
+  return deepest >= c.L - EPS;
+}
+
 export type SocketPinFault = 'not-plain' | 'bad-axis' | 'leaves-socket' | 'too-wide' | 'stops-short' | 'breaks-out' | 'meets';
 
 /**
@@ -106,7 +126,7 @@ export function socketPinFaults(b: Board, r: HoleRow): SocketPinFault[] {
   // Along the (tilted) socket axis the pin spans `r / sin θ` each side of its crossing (fu 1106, K7); its WIDTH square to both
   // axes is `d` whatever the angle, so `too-wide` reads the socket's diameter at the narrow side of that span.
   const ext = rad / c.sin;
-  if (a - ext <= EPS || a + ext >= c.L - EPS) out.push('leaves-socket');
+  if (leavesSocket(r, c, a, rad)) out.push('leaves-socket');
   if (d >= 2 * radiusAlong(c.h, a + ext) - EPS) out.push('too-wide');
   if (r.pinDepth !== undefined) {
     const far = socketPinFarWall(b, r);

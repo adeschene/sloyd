@@ -2567,7 +2567,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     tenon's reach, a wedge's kerf and a mitered tip read at the bore's two mouth points, an oblique pin by its extent along the axis,
     `R·|tan tilt| + r / cos tilt` (fu 1106's final review: `r·cos tilt` under-counted it), and at a cut tip by its two mouth rims
     carried onto the round surface and tested against the end plane; `too-wide`); the socket's is `socketPinHole`, judged ONLY by `socketPinFaults` (`socketPins.ts`:
-    `not-plain`, `bad-axis`, `leaves-socket` (on a tilted socket by the pin's extent `r / sin θ` along the bit), `too-wide`,
+    `not-plain`, `bad-axis`, `leaves-socket` (across the whole socket, fu 1122 (b), `leavesSocket`: the pin runs parallel to the
+    faces the socket meets, so it must stay `r` inside the mouth face, `a·cos α > r`, and a through socket's far face, `(L − a)·cos α > r`,
+    α the bit's angle from the face's normal; a blind floor, square to the bit, past its deepest point `a + R·|cot θ| + r / sin θ`
+    (a reamed wall's `R₀ − k·s` solved for that point); on an untilted row the old axis tests `a ± r`; never more lenient than
+    `a ± r / sin θ`, which missed the wall's `R·|cot θ|` and the face's `cos α`), `too-wide` (still on the axis's `r / sin θ` span),
     `stops-short` (a stopped pin must reach `socketPinFarWall` + one pin diameter), `breaks-out` (`MIN_PIN_SKIN` past its tip),
     `meets`; `tilted` retired by fu 1106; `meets` reads a tenon pin's bore on the same part too, round or rect, fu 1110 (c)). Two tenons in one world socket row refuse a pin in words
     that name the other (`ROUND_PIN_SHARED_SOCKET`, fu 1110 (b)). A pinned or drawbored round joint's PEG (fu 1108, schema 75) is
